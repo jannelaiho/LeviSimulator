@@ -239,8 +239,14 @@ function signMesh(v: VenueData): THREE.Mesh {
   tex.anisotropy = 4;
   const h = 1.1;
   const w = (h * c.width) / c.height;
-  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false, fog: true });
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  // Two front-facing planes back to back, so the text reads correctly from both sides.
+  const mat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide, toneMapped: false, fog: true });
+  const geo = new THREE.PlaneGeometry(w, h);
+  const front = new THREE.Mesh(geo, mat);
+  const back = new THREE.Mesh(geo, mat);
+  back.rotation.y = Math.PI;
+  front.add(back);
+  return front;
 }
 
 export class Town {

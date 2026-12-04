@@ -9,6 +9,7 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
   return {
     version: 1,
     time: START_TIME,
+    lastDay: 1,
     rng: seed || 1,
     player: {
       x: spawnX,

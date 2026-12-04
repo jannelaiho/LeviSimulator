@@ -85,6 +85,8 @@ export interface SimState {
   version: 1;
   /** Game minutes since Day 1 00:00 */
   time: number;
+  /** Day number last seen, to detect midnight / sleep rollovers */
+  lastDay: number;
   rng: number;
   player: PlayerState;
   stats: Stats;

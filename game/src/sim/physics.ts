@@ -1,0 +1,394 @@
+/** Movement for each player mode. Pure functions over SimState; no three.js. */
+import { CRASH_LINES } from "./items";
+import { clamp, pick, rand, toast } from "./state";
+import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
+
+const G = 9.81;
+export const MAX_SKI_SPEED = 30; // m/s ≈ 108 km/h
+const N: Vec3 = { x: 0, y: 1, z: 0 };
+const POS: Vec3 = { x: 0, y: 0, z: 0 };
+
+function angleDiff(a: number, b: number): number {
+  let d = b - a;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+/** Refresh surface info (piste / road). The adapter caches these, so calling per tick is cheap. */
+function sampleSurface(s: SimState, w: SimWorld): void {
+  const p = s.player;
+  p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
+  p.onRoad = w.isOnRoad(p.x, p.z);
+}
+
+function collide(s: SimState, w: SimWorld, r: number): boolean {
+  const p = s.player;
+  POS.x = p.x;
+  POS.y = p.y;
+  POS.z = p.z;
+  const hit = w.collide(POS, r);
+  p.x = POS.x;
+  p.z = POS.z;
+  return hit;
+}
+
+export function crash(s: SimState, line?: string): void {
+  const p = s.player;
+  p.mode = "crashed";
+  p.crashT = 3.5;
+  p.tuck = false;
+  p.plough = false;
+  s.record.crashes++;
+  s.stats.energy = clamp(s.stats.energy - 6, 0, 100);
+  s.stats.fun += 3; // it's funny for everyone else
+  toast(s, line ?? pick(s, CRASH_LINES), "bad");
+}
+
+// ---------------------------------------------------------------- WALK
+export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const st = s.stats;
+  const drunk = st.intox / 100;
+  sampleSurface(s, w);
+
+  let tvx = 0;
+  let tvz = 0;
+  const len = Math.hypot(inp.forward, inp.right);
+  if (len > 0.01) {
+    const f = inp.forward / len;
+    const r = inp.right / len;
+    // drunk: walking direction drifts
+    const drift = drunk > 0.3 ? (drunk - 0.3) * 0.8 * Math.sin(s.time * 1.7) : 0;
+    const cy = inp.camYaw + drift;
+    const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
+    const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
+    let speed = inp.run ? 6.5 : 3.0;
+    if (st.energy < 15) speed *= 0.6;
+    speed *= 1 - 0.35 * (st.hangover / 100);
+    if (!p.onRoad) speed *= 0.8; // knee-deep snow
+    // Steep uphill is slow: rise per metre along walking direction
+    w.normalAt(p.x, p.z, N);
+    const rise = -(N.x * dx + N.z * dz) / Math.max(N.y, 0.2);
+    if (rise > 0.3) speed *= clamp(1 - (rise - 0.3) * 1.6, 0.12, 1);
+    tvx = dx * speed;
+    tvz = dz * speed;
+    p.yaw += angleDiff(p.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt);
+  }
+  const k = 1 - Math.exp(-(10 - 6 * drunk) * dt);
+  p.vx += (tvx - p.vx) * k;
+  p.vz += (tvz - p.vz) * k;
+
+  // Random stumbles when drunk
+  if (drunk > 0.35 && rand(s) < dt * (drunk - 0.35) * 0.7) {
+    const a = rand(s) * Math.PI * 2;
+    const f = 2 + 3 * drunk;
+    p.stumbleX += Math.cos(a) * f;
+    p.stumbleZ += Math.sin(a) * f;
+    if (s.cooldown.stumbleMsg <= 0) {
+      toast(s, pick(s, ["You trip over absolutely nothing.", "The ground moved. Definitely the ground.", "Whoa! Ice. Invisible, personal ice.", "You perform an accidental pirouette."]), "drunk");
+      s.cooldown.stumbleMsg = 20;
+    }
+  }
+  const decay = Math.exp(-3 * dt);
+  p.stumbleX *= decay;
+  p.stumbleZ *= decay;
+
+  p.x += (p.vx + p.stumbleX) * dt;
+  p.z += (p.vz + p.stumbleZ) * dt;
+  collide(s, w, 0.4);
+  p.y = w.heightAt(p.x, p.z);
+  p.vy = 0;
+  p.grounded = true;
+  p.speed = Math.hypot(p.vx, p.vz);
+  p.walkPhase += p.speed * dt * 2.4;
+  p.tuck = false;
+  p.plough = false;
+}
+
+// ---------------------------------------------------------------- SKI
+export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const st = s.stats;
+  const drunk = st.intox / 100;
+  sampleSurface(s, w);
+
+  // Drunk steering: delayed response + slow wobble
+  const rate = 12 * (1 - 0.85 * drunk) + 0.8;
+  p.steer += (inp.right - p.steer) * (1 - Math.exp(-rate * dt));
+  const wobble = drunk > 0.25 ? (drunk - 0.25) * 1.0 * Math.sin(s.time * 2.1) * Math.sin(s.time * 0.73 + 1) : 0;
+  const steer = clamp(p.steer + wobble, -1, 1);
+
+  w.normalAt(p.x, p.z, N);
+  let v = Math.hypot(p.vx, p.vy, p.vz);
+
+  // Turn rate: pivot at low speed, radius grows with speed (R = 4 + 0.55 v)
+  const t = clamp(v / 5, 0, 1);
+  const yawRate = 1.6 * (1 - t) + t * clamp(v / (4 + 0.55 * v), 0.8, 2.0);
+  p.yaw -= steer * yawRate * dt * (p.grounded ? 1 : 0.4);
+
+  // Ski direction projected on the slope plane
+  const fx = -Math.sin(p.yaw);
+  const fz = -Math.cos(p.yaw);
+  const fn = fx * N.x + fz * N.z;
+  let dx = fx - fn * N.x;
+  let dy = -fn * N.y;
+  let dz = fz - fn * N.z;
+  const dl = Math.hypot(dx, dy, dz) || 1;
+  dx /= dl;
+  dy /= dl;
+  dz /= dl;
+
+  p.plough = inp.forward < -0.1;
+  p.tuck = inp.forward > 0.1 && v > 10;
+
+  if (p.grounded) {
+    // keep velocity on the surface
+    const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
+    p.vx -= vn * N.x;
+    p.vy -= vn * N.y;
+    p.vz -= vn * N.z;
+
+    // gravity along the slope
+    let ax = G * N.y * N.x;
+    let ay = -G + G * N.y * N.y;
+    let az = G * N.y * N.z;
+    // skating / poling on flats
+    if (inp.forward > 0.1 && v < 6) {
+      const push = 2.4 * (st.energy < 10 ? 0.5 : 1);
+      ax += dx * push;
+      ay += dy * push;
+      az += dz * push;
+    }
+    p.vx += ax * dt;
+    p.vy += ay * dt;
+    p.vz += az * dt;
+
+    // Carving: edges kill sideways sliding. Aligned skis keep their speed, a sideways skid brakes.
+    v = Math.hypot(p.vx, p.vy, p.vz);
+    if (v > 0.01) {
+      const along = p.vx * dx + p.vy * dy + p.vz * dz;
+      const lx = p.vx - along * dx;
+      const ly = p.vy - along * dy;
+      const lz = p.vz - along * dz;
+      const grip = p.pisteId ? 7 : 4.5;
+      const keep = Math.exp(-grip * dt);
+      p.vx = along * dx + lx * keep;
+      p.vy = along * dy + ly * keep;
+      p.vz = along * dz + lz * keep;
+      const nv = Math.hypot(p.vx, p.vy, p.vz);
+      const target = nv + (v - nv) * 0.6 * (Math.abs(along) / v);
+      if (nv > 1e-4) {
+        const sc = target / nv;
+        p.vx *= sc;
+        p.vy *= sc;
+        p.vz *= sc;
+      }
+    }
+
+    // Friction (snow type) + air drag, applied to speed magnitude
+    v = Math.hypot(p.vx, p.vy, p.vz);
+    if (v > 0) {
+      let mu = p.pisteId ? 0.035 : p.onRoad ? 0.5 : 0.12;
+      if (p.plough) mu += 0.35;
+      const drag = p.tuck ? 0.0042 : 0.0058;
+      let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
+      if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough)) nvMag = 0;
+      nvMag = Math.min(Math.max(nvMag, 0), MAX_SKI_SPEED);
+      const sc = nvMag / v;
+      p.vx *= sc;
+      p.vy *= sc;
+      p.vz *= sc;
+      v = nvMag;
+    }
+
+    // Jump
+    if (inp.jump) {
+      p.vx += N.x * 4.5;
+      p.vy += N.y * 4.5;
+      p.vz += N.z * 4.5;
+      p.grounded = false;
+      p.airTime = 0;
+    }
+  } else {
+    p.vy -= G * dt;
+    p.airTime += dt;
+  }
+
+  // Move
+  const nx = p.x + p.vx * dt;
+  const nz = p.z + p.vz * dt;
+  const ny = p.y + p.vy * dt;
+  const h = w.heightAt(nx, nz);
+  p.x = nx;
+  p.z = nz;
+  if (p.grounded) {
+    // fly off lips when the ground drops away faster than our path
+    if (ny > h + 0.4 && v > 9) {
+      p.grounded = false;
+      p.airTime = 0;
+      p.y = ny;
+    } else {
+      p.y = h;
+    }
+  } else if (ny <= h) {
+    // Landing
+    w.normalAt(p.x, p.z, N);
+    const vn = p.vx * N.x + p.vy * N.y + p.vz * N.z;
+    p.vx -= vn * N.x;
+    p.vy -= vn * N.y;
+    p.vz -= vn * N.z;
+    p.y = h;
+    p.grounded = true;
+    if (p.airTime > 0.7) {
+      st.fun += p.airTime * 4;
+      toast(s, `Big air! ${p.airTime.toFixed(1)} s of pure confidence.`, "good");
+    }
+    if (vn < -13 || (vn < -8 && drunk > 0.5)) crash(s, "You landed like a dropped wardrobe. YARD SALE!");
+    p.airTime = 0;
+  } else {
+    p.y = ny;
+  }
+
+  // Buildings
+  const bx = p.x;
+  const bz = p.z;
+  if (collide(s, w, 0.4) && p.mode === "ski") {
+    // Wall normal = direction we were pushed out. Remove the velocity going into the wall.
+    const nx = p.x - bx;
+    const nz = p.z - bz;
+    const nl = Math.hypot(nx, nz);
+    if (nl > 1e-6) {
+      const into = -(p.vx * nx + p.vz * nz) / nl;
+      if (into > 11) crash(s, "You skied into a building at full speed. The building won. YARD SALE!");
+      else if (into > 0) {
+        p.vx += (nx / nl) * into;
+        p.vz += (nz / nl) * into;
+        p.vx *= 0.9;
+        p.vz *= 0.9;
+      }
+    }
+  }
+
+  // Drunk on steep slopes → crash
+  if (p.mode === "ski" && p.grounded && st.intox > 55 && N.y < 0.94 && v > 6) {
+    if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!");
+  }
+
+  p.speed = Math.hypot(p.vx, p.vy, p.vz);
+  s.record.topSpeed = Math.max(s.record.topSpeed, p.speed);
+  s.record.distanceSkied += p.speed * dt;
+  if (p.speed > 8) st.fun += p.speed * 0.01 * dt; // speed is fun
+}
+
+// ---------------------------------------------------------------- CRASHED
+export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const k = Math.exp(-2.5 * dt);
+  p.vx *= k;
+  p.vz *= k;
+  p.vy = 0;
+  p.x += p.vx * dt;
+  p.z += p.vz * dt;
+  collide(s, w, 0.4);
+  p.y = w.heightAt(p.x, p.z);
+  p.grounded = true;
+  p.speed = Math.hypot(p.vx, p.vz);
+  p.crashT -= dt;
+  if (p.crashT <= 0) {
+    p.mode = "ski";
+    p.vx = p.vy = p.vz = 0;
+    p.steer = 0;
+    toast(s, pick(s, ["You collect your skis, poles and most of your dignity.", "Back up. Nobody saw that. (Everybody saw that.)"]));
+  }
+}
+
+// ---------------------------------------------------------------- LIFT
+export function liftSpeed(type: string): number {
+  if (type === "gondola" || type === "chair_lift") return 5;
+  if (type === "magic_carpet") return 1.5;
+  return 3;
+}
+
+export function isSurfaceLift(type: string): boolean {
+  return type === "t-bar" || type === "platter" || type === "drag_lift" || type === "magic_carpet";
+}
+
+export function stepLift(s: SimState, w: SimWorld, dt: number): void {
+  const p = s.player;
+  const path = p.liftId ? w.liftPath(p.liftId) : null;
+  if (!path || path.points.length < 2) {
+    p.mode = "walk";
+    p.liftId = null;
+    return;
+  }
+  const spd = liftSpeed(path.type);
+  p.liftS += spd * dt;
+  const pts = path.points;
+  if (p.liftS >= path.total) {
+    // Drop-off at the top, a few metres beyond the station
+    const a = pts[pts.length - 2];
+    const b = pts[pts.length - 1];
+    const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const ux = (b.x - a.x) / l;
+    const uz = (b.z - a.z) / l;
+    // Find a free spot past the top station (stations / restaurants sit right there)
+    let fx = b.x + ux * 6;
+    let fz = b.z + uz * 6;
+    search: for (const d of [6, 12, 20, 30, 45]) {
+      for (const side of [0, 1, -1, 2, -2]) {
+        const x = b.x + ux * d - uz * side * 8;
+        const z = b.z + uz * d + ux * side * 8;
+        POS.x = x;
+        POS.y = 0;
+        POS.z = z;
+        if (!w.collide(POS, 1.5)) {
+          fx = x;
+          fz = z;
+          break search;
+        }
+      }
+    }
+    p.x = fx;
+    p.z = fz;
+    collide(s, w, 0.4);
+    p.y = w.heightAt(p.x, p.z);
+    // Face down the fall line (or close to it) where nothing is in the way
+    w.normalAt(p.x, p.z, N);
+    const fall = Math.hypot(N.x, N.z) > 0.02 ? Math.atan2(-N.x, -N.z) : Math.atan2(-ux, -uz);
+    p.yaw = fall;
+    look: for (const off of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) {
+      const yaw = fall + off;
+      for (let d = 4; d <= 24; d += 5) {
+        POS.x = p.x - Math.sin(yaw) * d;
+        POS.z = p.z - Math.cos(yaw) * d;
+        if (w.collide(POS, 1)) continue look;
+      }
+      p.yaw = yaw;
+      break;
+    }
+    p.vx = p.vy = p.vz = 0;
+    p.grounded = true;
+    p.liftId = null;
+    p.fastForward = false;
+    p.mode = s.stats.hasSkis ? "ski" : "walk";
+    toast(s, s.stats.hasSkis ? `Top of ${path.name}. Off you go!` : `Top of ${path.name}. You rode up in boots. Enjoy the walk down.`, "good");
+    return;
+  }
+  let i = 0;
+  while (i < pts.length - 2 && path.cum[i + 1] < p.liftS) i++;
+  const a = pts[i];
+  const b = pts[i + 1];
+  const segLen = path.cum[i + 1] - path.cum[i] || 1;
+  const f = clamp((p.liftS - path.cum[i]) / segLen, 0, 1);
+  p.x = a.x + (b.x - a.x) * f;
+  p.z = a.z + (b.z - a.z) * f;
+  const ground = w.heightAt(p.x, p.z);
+  if (isSurfaceLift(path.type)) p.y = ground;
+  else p.y = Math.max(ground + 0.5, a.y + (b.y - a.y) * f - 2.5);
+  p.yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+  p.speed = spd;
+  p.vx = p.vy = p.vz = 0;
+  p.tuck = false;
+  p.plough = false;
+}

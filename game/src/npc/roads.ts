@@ -1,0 +1,210 @@
+/** Road graph built from OSM polylines: lets NPCs walk/drive along streets and turn at junctions. */
+import type { RoadData, RoadKind } from "../types";
+import type { Rng } from "./rng";
+
+export interface NetRoad {
+  kind: RoadKind;
+  width: number;
+  /** x,z pairs */
+  pts: Float32Array;
+  n: number;
+  /** per vertex: junction node id (vertices shared with other roads), or -1 */
+  node: Int32Array;
+}
+
+/** Position on the network: moving from vertex i towards i+dir, t metres along that segment. */
+export interface Cursor {
+  r: number;
+  i: number;
+  dir: 1 | -1;
+  t: number;
+}
+
+const CELL = 100;
+
+export class RoadNet {
+  readonly roads: NetRoad[] = [];
+  /** node id -> list of [road, vertex] */
+  readonly links: number[][] = [];
+  /** segment table for spawning: road, vertex, centre x, centre z, length */
+  readonly segR: number[] = [];
+  readonly segI: number[] = [];
+  readonly segX: number[] = [];
+  readonly segZ: number[] = [];
+  readonly segL: number[] = [];
+  private grid = new Map<number, number[]>();
+
+  constructor(data: RoadData[], kinds: RoadKind[]) {
+    const keep = new Set(kinds);
+    const key = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`;
+    const count = new Map<string, number>();
+    const sel = data.filter((r) => keep.has(r.kind) && r.points.length >= 2);
+    for (const r of sel) for (const [x, z] of r.points) count.set(key(x, z), (count.get(key(x, z)) ?? 0) + 1);
+    const nodeId = new Map<string, number>();
+    for (const rd of sel) {
+      const n = rd.points.length;
+      const pts = new Float32Array(n * 2);
+      const node = new Int32Array(n).fill(-1);
+      const ri = this.roads.length;
+      rd.points.forEach(([x, z], i) => {
+        pts[i * 2] = x;
+        pts[i * 2 + 1] = z;
+        const k = key(x, z);
+        if ((count.get(k) ?? 0) > 1 || i === 0 || i === n - 1) {
+          let id = nodeId.get(k);
+          if (id === undefined) {
+            id = this.links.length;
+            nodeId.set(k, id);
+            this.links.push([]);
+          }
+          node[i] = id;
+          this.links[id].push(ri, i);
+        }
+      });
+      this.roads.push({ kind: rd.kind, width: rd.width, pts, n, node });
+      for (let i = 0; i < n - 1; i++) {
+        const ax = pts[i * 2], az = pts[i * 2 + 1], bx = pts[i * 2 + 2], bz = pts[i * 2 + 3];
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.5) continue;
+        const s = this.segR.length;
+        this.segR.push(ri);
+        this.segI.push(i);
+        this.segX.push((ax + bx) / 2);
+        this.segZ.push((az + bz) / 2);
+        this.segL.push(len);
+        const ck = this.cellKey((ax + bx) / 2, (az + bz) / 2);
+        let c = this.grid.get(ck);
+        if (!c) this.grid.set(ck, (c = []));
+        c.push(s);
+      }
+    }
+  }
+
+  private cellKey(x: number, z: number): number {
+    return Math.floor(x / CELL) * 100000 + Math.floor(z / CELL);
+  }
+
+  /** Segment indices whose centre lies within radius of (x,z). */
+  segmentsNear(x: number, z: number, radius: number, out: number[] = []): number[] {
+    out.length = 0;
+    const r2 = radius * radius;
+    const c0 = Math.floor((x - radius) / CELL), c1 = Math.floor((x + radius) / CELL);
+    const d0 = Math.floor((z - radius) / CELL), d1 = Math.floor((z + radius) / CELL);
+    for (let cx = c0; cx <= c1; cx++)
+      for (let cz = d0; cz <= d1; cz++) {
+        const c = this.grid.get(cx * 100000 + cz);
+        if (!c) continue;
+        for (const s of c) if ((this.segX[s] - x) ** 2 + (this.segZ[s] - z) ** 2 < r2) out.push(s);
+      }
+    return out;
+  }
+
+  segLen(c: Cursor): number {
+    const p = this.roads[c.r].pts;
+    const a = c.i * 2, b = (c.i + c.dir) * 2;
+    return Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]);
+  }
+
+  /** Writes [x, z, dirX, dirZ] of the cursor's position into out (on the centreline). */
+  sample(c: Cursor, out: Float64Array | number[]): void {
+    const p = this.roads[c.r].pts;
+    const a = c.i * 2, b = (c.i + c.dir) * 2;
+    const dx = p[b] - p[a], dz = p[b + 1] - p[a + 1];
+    const l = Math.hypot(dx, dz) || 1;
+    const f = Math.min(1, c.t / l);
+    out[0] = p[a] + dx * f;
+    out[1] = p[a + 1] + dz * f;
+    out[2] = dx / l;
+    out[3] = dz / l;
+  }
+
+  /**
+   * Move the cursor by dist metres; at junctions pick a random continuation.
+   * weight(kind) biases the choice (0 = never take that road kind). Returns false on a dead end (it turned around).
+   */
+  advance(c: Cursor, dist: number, rng: Rng, weight?: (k: RoadKind) => number): boolean {
+    let ok = true;
+    let guard = 0;
+    c.t += dist;
+    while (guard++ < 16) {
+      const L = this.segLen(c);
+      if (c.t < L) break;
+      c.t -= L;
+      const road = this.roads[c.r];
+      const v = c.i + c.dir;
+      const node = road.node[v];
+      // candidate continuations
+      let choice: Cursor | null = null;
+      if (node >= 0) {
+        const ln = this.links[node];
+        let total = 0;
+        const cands: number[] = [];
+        for (let k = 0; k < ln.length; k += 2) {
+          const r2 = ln[k], i2 = ln[k + 1];
+          const rr = this.roads[r2];
+          const w = weight ? weight(rr.kind) : 1;
+          if (w <= 0) continue;
+          for (const d of [1, -1] as const) {
+            const j = i2 + d;
+            if (j < 0 || j >= rr.n) continue;
+            if (r2 === c.r && j === c.i) continue; // straight back
+            const straight = r2 === c.r ? 2.5 : 1;
+            cands.push(r2, i2, d, w * straight);
+            total += w * straight;
+          }
+        }
+        if (total > 0) {
+          let x = rng.next() * total;
+          for (let k = 0; k < cands.length; k += 4) {
+            x -= cands[k + 3];
+            if (x <= 0 || k + 4 >= cands.length) {
+              choice = { r: cands[k], i: cands[k + 1], dir: cands[k + 2] as 1 | -1, t: c.t };
+              break;
+            }
+          }
+        }
+      } else if (v + c.dir >= 0 && v + c.dir < road.n) {
+        choice = { r: c.r, i: v, dir: c.dir, t: c.t };
+      }
+      if (choice) {
+        c.r = choice.r;
+        c.i = choice.i;
+        c.dir = choice.dir;
+      } else {
+        // dead end: turn around
+        c.i = v;
+        c.dir = -c.dir as 1 | -1;
+        ok = false;
+      }
+    }
+    return ok;
+  }
+
+  /** Cursor at the start of segment s (random direction). */
+  cursorAt(s: number, rng: Rng): Cursor {
+    const r = this.segR[s], i = this.segI[s];
+    const t = rng.next() * this.segL[s];
+    if (rng.chance(0.5)) return { r, i, dir: 1, t };
+    return { r, i: i + 1, dir: -1, t: this.segL[s] - t };
+  }
+
+  /** Nearest vertex cursor to a point (within radius), or null. */
+  nearest(x: number, z: number, radius: number): Cursor | null {
+    const segs = this.segmentsNear(x, z, radius + 50);
+    let best: Cursor | null = null, bd = radius * radius;
+    for (const s of segs) {
+      const r = this.segR[s], i = this.segI[s];
+      const p = this.roads[r].pts;
+      const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3];
+      const dx = bx - ax, dz = bz - az;
+      const l2 = dx * dx + dz * dz || 1;
+      const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+      const d = (ax + dx * f - x) ** 2 + (az + dz * f - z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = { r, i, dir: 1, t: f * Math.sqrt(l2) };
+      }
+    }
+    return best;
+  }
+}

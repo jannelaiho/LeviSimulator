@@ -20,6 +20,7 @@ import type { MenuEntry } from "./sim/items";
 import { makeSimWorld } from "./player/worldAdapter";
 import { Controls } from "./player/controls";
 import { Avatar } from "./player/avatar";
+import { NpcSystem } from "./npc";
 import { playIntro } from "./intro";
 import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
@@ -67,8 +68,9 @@ async function main(): Promise<void> {
   const map = new TrailMap(hud.root, f, world.meta);
   const help = new HelpScreen(hud.root);
   const controls = new Controls(renderer.domElement);
-  const avatar = new Avatar();
+  const avatar = new Avatar(f);
   scene.add(avatar.root);
+  const npcs = new NpcSystem(scene, world, document.body);
   const rig = new CameraRig(camera);
 
   let state: SimState = newState(spawn.x, spawn.z);
@@ -109,7 +111,7 @@ async function main(): Promise<void> {
       title.hide();
       hud.root.style.display = "none";
       introPlaying = true;
-      await playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root] });
+      await playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root, npcs.root] });
       introPlaying = false;
       hud.root.style.display = "";
       last = performance.now();
@@ -188,6 +190,7 @@ async function main(): Promise<void> {
     if (code === "KeyQ") commands.push({ type: "toggleSkis" });
     if (code === "KeyF") commands.push({ type: "fastForward", on: true });
     if (code === "KeyE" && (p.mode === "walk" || p.mode === "ski")) {
+      if (world.venueNear(p.x, p.z, 1.5) === null && npcs.talk(p.x, p.z, p.yaw)) return;
       const v = world.venueNear(p.x, p.z, 4);
       if (v) {
         if (p.mode === "ski") commands.push({ type: "toggleSkis" });
@@ -212,6 +215,8 @@ async function main(): Promise<void> {
     if (p.mode === "lift") return "Hold <b>F</b> to fast-forward ▶▶";
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (p.mode !== "walk" && p.mode !== "ski") return "";
+    const npc = world.venueNear(p.x, p.z, 1.5) ? null : npcs.nearestTalkable(p.x, p.z, p.yaw);
+    if (npc) return `<b>E</b>: Talk to the ${escapeHtml(npc.label)}`;
     const v = world.venueNear(p.x, p.z, 4);
     if (v) return `<b>E</b>: Enter ${escapeHtml(v.name)}`;
     const lift = world.liftNear(p.x, p.z, 15);
@@ -221,6 +226,7 @@ async function main(): Promise<void> {
   };
 
   const camProbe = new THREE.Vector3();
+  const pushProbe = new THREE.Vector3();
   const camBlocked = (x: number, z: number) => {
     camProbe.set(x, 0, z);
     return world.collide(camProbe, 0.3);
@@ -262,6 +268,11 @@ async function main(): Promise<void> {
           break;
         }
       }
+      if (n > 0) npcs.pushPlayer(p, n * TICK, (x, z) => {
+        pushProbe.set(x, 0, z);
+        world.collide(pushProbe, 0.4);
+        return pushProbe;
+      });
       for (const t of state.events) hud.toast(t);
       state.events.length = 0;
 
@@ -305,6 +316,7 @@ async function main(): Promise<void> {
 
     world.setTimeOfDay(hourOfDay(state));
     world.update(dt, camera);
+    npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state) }, camera);
     renderer.render(scene, camera);
     effects.update(state, clock);
 
@@ -321,7 +333,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene };
 }
 
 main();

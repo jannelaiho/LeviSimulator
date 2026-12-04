@@ -1,83 +1,86 @@
-/** Player model from primitives + pose animation. */
+/**
+ * Player model: the same jointed procedural character the NPCs use (src/npc/rig.ts), posed from the
+ * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
+ * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
+ */
 import * as THREE from "three";
 import type { PlayerState, Stats } from "../sim";
+import type { WorldFeatures } from "../types";
+import { CharacterBatch, newPose, type Pose } from "../npc/rig";
+import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { playerLook } from "../npc/look";
 
-function box(w: number, h: number, d: number, mat: THREE.Material, y = 0): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-  m.position.y = y;
-  return m;
+const NUM_KEYS = [
+  "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
+  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
+  "elbowL", "elbowR", "poleL", "poleR", "skiYawL", "skiYawR",
+] as const;
+
+function chairProp(): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color: "#c0392b" });
+  const metal = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
+  const seat = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.1, 0.55), mat);
+  seat.position.set(0, -0.02, 0.0);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.65, 0.08), mat);
+  back.position.set(0, 0.33, 0.3);
+  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.07, 2.5, 0.07), metal);
+  hanger.position.set(0, 1.3, 0.3);
+  const bar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.05, 0.05), metal);
+  bar.position.set(0, 0.45, -0.5);
+  g.add(seat, back, hanger, bar);
+  return g;
+}
+function gondolaProp(): THREE.Group {
+  const g = new THREE.Group();
+  const frame = new THREE.MeshLambertMaterial({ color: "#d0302a" });
+  const glass = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 1.9), frame);
+  floor.position.y = -0.9;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.15, 2.0), new THREE.MeshLambertMaterial({ color: "#eeeeee" }));
+  roof.position.y = 1.05;
+  const win = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.85, 1.88), glass);
+  win.position.y = 0.08;
+  const benchMat = new THREE.MeshLambertMaterial({ color: "#333" });
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.08, 0.45), benchMat);
+  bench.position.set(0, -0.48, 0.1);
+  const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), benchMat);
+  hanger.position.y = 1.85;
+  g.add(floor, roof, win, bench, hanger);
+  for (const [x, z] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.95, 0.08), frame);
+    post.position.set(x, 0.08, z);
+    g.add(post);
+  }
+  return g;
 }
 
 export class Avatar {
   readonly root = new THREE.Group();
-  private rig = new THREE.Group(); // body, leans and bobs
-  private torso: THREE.Mesh;
-  private upper = new THREE.Group(); // torso + head + arms (tucks forward)
-  private legL = new THREE.Group();
-  private legR = new THREE.Group();
-  private armL = new THREE.Group();
-  private armR = new THREE.Group();
-  private skis = new THREE.Group();
-  private skiL: THREE.Mesh;
-  private skiR: THREE.Mesh;
-  private poleL: THREE.Mesh;
-  private poleR: THREE.Mesh;
+  private batch = new CharacterBatch(1, "player");
+  private look = playerLook();
+  private target: Pose = newPose();
+  private pose: Pose = newPose();
   private lean = 0;
   private tuckAmt = 0;
+  private prevMode = "";
+  private crashStyle = 0;
+  private crashSpin = 0;
+  private chair = chairProp();
+  private gondola = gondolaProp();
+  private liftTypes = new Map<string, string>();
 
-  constructor() {
-    const jacket = new THREE.MeshStandardMaterial({ color: 0xff5a1f, emissive: 0x5a1a00, roughness: 0.7 });
-    const pants = new THREE.MeshStandardMaterial({ color: 0x23324f, emissive: 0x0a0f1a, roughness: 0.8 });
-    const skin = new THREE.MeshStandardMaterial({ color: 0xf0c8a8, emissive: 0x3a2a20 });
-    const beanie = new THREE.MeshStandardMaterial({ color: 0x1fd1c1, emissive: 0x06403a });
-    const skiMat = new THREE.MeshStandardMaterial({ color: 0xffe14a, emissive: 0x4a3c00 });
-    const poleMat = new THREE.MeshStandardMaterial({ color: 0xdddddd });
+  constructor(features?: WorldFeatures) {
+    this.root.name = "player";
+    this.batch.glow.value = 0.12;
+    this.root.add(this.batch.group, this.chair, this.gondola);
+    this.chair.visible = this.gondola.visible = false;
+    if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
+  }
 
-    // Legs pivot at hips
-    for (const [leg, x] of [[this.legL, -0.11], [this.legR, 0.11]] as const) {
-      leg.position.set(x, 0.85, 0);
-      const m = box(0.17, 0.85, 0.2, pants, -0.425);
-      leg.add(m);
-      const boot = box(0.2, 0.18, 0.32, skiMat, -0.82);
-      boot.position.z = -0.04;
-      leg.add(boot);
-      this.rig.add(leg);
-    }
-
-    this.upper.position.y = 0.85;
-    this.torso = box(0.46, 0.62, 0.3, jacket, 0.33);
-    this.upper.add(this.torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 10), skin);
-    head.position.y = 0.8;
-    this.upper.add(head);
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), beanie);
-    hat.position.y = 0.83;
-    hat.scale.y = 1.2;
-    this.upper.add(hat);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x444444 }));
-    pom.position.y = 1.02;
-    this.upper.add(pom);
-    const goggles = box(0.24, 0.07, 0.05, new THREE.MeshStandardMaterial({ color: 0xff2fae, emissive: 0x501030 }), 0.8);
-    goggles.position.z = -0.13;
-    this.upper.add(goggles);
-
-    for (const [arm, x] of [[this.armL, -0.3], [this.armR, 0.3]] as const) {
-      arm.position.set(x, 0.6, 0);
-      arm.add(box(0.13, 0.6, 0.15, jacket, -0.28));
-      this.upper.add(arm);
-    }
-    this.poleL = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 5), poleMat);
-    this.poleR = this.poleL.clone();
-    this.poleL.position.set(0, -0.9, -0.1);
-    this.poleR.position.set(0, -0.9, -0.1);
-    this.armL.add(this.poleL);
-    this.armR.add(this.poleR);
-    this.rig.add(this.upper);
-
-    this.skiL = box(0.09, 0.03, 1.7, skiMat);
-    this.skiR = box(0.09, 0.03, 1.7, skiMat);
-    this.skis.add(this.skiL, this.skiR);
-    this.root.add(this.rig, this.skis);
+  /** Raise in the dark so the player stays readable (0..1). */
+  setNight(n: number): void {
+    this.batch.glow.value = 0.1 + 0.25 * n;
   }
 
   /**
@@ -86,72 +89,115 @@ export class Avatar {
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
     this.root.visible = mode !== "inside";
-    this.root.rotation.y = p.yaw;
-    const skiing = mode === "ski" || mode === "crashed" || (mode === "lift" && st.hasSkis);
-    this.skis.visible = skiing;
-    this.poleL.visible = this.poleR.visible = skiing;
-
+    this.root.rotation.set(0, 0, 0);
     const drunk = st.intox / 100;
     const k = 1 - Math.exp(-8 * dt);
-    const targetLean = mode === "ski" ? -p.steer * Math.min(1, p.speed / 12) * 0.55 : 0;
+    const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : 0) - this.tuckAmt) * k;
-
-    // defaults
-    this.rig.position.set(0, 0, 0);
-    this.rig.rotation.set(0, 0, 0);
-    this.upper.rotation.set(0, 0, 0);
-    this.legL.rotation.set(0, 0, 0);
-    this.legR.rotation.set(0, 0, 0);
-    this.armL.rotation.set(0, 0, 0.12);
-    this.armR.rotation.set(0, 0, -0.12);
-    this.skiL.position.set(-0.13, 0.02, -0.1);
-    this.skiR.position.set(0.13, 0.02, -0.1);
-    this.skiL.rotation.set(0, 0, 0);
-    this.skiR.rotation.set(0, 0, 0);
-    this.skis.rotation.set(slopePitch, 0, 0);
-
-    if (mode === "walk") {
-      const s = Math.sin(p.walkPhase);
-      const amp = Math.min(1, p.speed / 3) * 0.6;
-      this.legL.rotation.x = s * amp;
-      this.legR.rotation.x = -s * amp;
-      this.armL.rotation.x = -s * amp * 0.8;
-      this.armR.rotation.x = s * amp * 0.8;
-      this.rig.position.y = Math.abs(Math.cos(p.walkPhase)) * 0.06 * amp;
-      this.rig.rotation.z = drunk > 0.3 ? Math.sin(time * 1.3) * (drunk - 0.3) * 0.35 : 0;
-    } else if (mode === "ski") {
-      const crouch = 0.15 + this.tuckAmt * 0.3;
-      this.rig.position.y = -crouch;
-      this.legL.rotation.x = this.legR.rotation.x = 0.35 + this.tuckAmt * 0.4;
-      this.upper.rotation.x = -0.25 - this.tuckAmt * 0.6;
-      this.rig.rotation.z = this.lean;
-      this.armL.rotation.x = this.armR.rotation.x = 0.5 + this.tuckAmt * 0.6;
-      if (p.plough) {
-        this.skiL.rotation.y = -0.28;
-        this.skiR.rotation.y = 0.28;
-        this.skiL.position.x = -0.3;
-        this.skiR.position.x = 0.3;
-      }
-      if (!p.grounded) this.rig.rotation.x = Math.sin(time * 6) * 0.1; // flailing in the air
-    } else if (mode === "crashed") {
-      this.rig.rotation.x = -Math.PI / 2;
-      this.rig.position.y = 0.2;
-      this.armL.rotation.z = 1.4;
-      this.armR.rotation.z = -1.4;
-      // yard sale: skis scattered around
-      this.skis.rotation.set(0, 0, 0);
-      this.skiL.position.set(-1.6, 0.05, 1.2);
-      this.skiL.rotation.set(0, 1.1, 0.3);
-      this.skiR.position.set(1.3, 0.05, -2.1);
-      this.skiR.rotation.set(0, -0.6, -0.2);
-    } else if (mode === "lift") {
-      // sitting on the chair
-      this.legL.rotation.x = this.legR.rotation.x = 1.4;
-      this.rig.position.y = 0.3;
-      this.skis.position.set(0, 0.45, -0.8);
-      return;
+    if (mode === "crashed" && this.prevMode !== "crashed") {
+      this.crashStyle = Math.floor(Math.random() * 3);
+      this.crashSpin = 0;
     }
-    this.skis.position.set(0, 0, 0);
+    const liftType = mode === "lift" && p.liftId ? this.liftTypes.get(p.liftId) ?? "chair_lift" : "";
+    const snap = mode !== this.prevMode;
+    this.prevMode = mode;
+
+    const t = this.target;
+    let rate = 14;
+    this.chair.visible = liftType === "chair_lift";
+    this.gondola.visible = liftType === "gondola";
+    if (mode === "walk") {
+      if (p.speed < 0.25) idlePose(t, time, drunk > 0.4 ? 3 : 2, 1.3);
+      else walkPose(t, p.walkPhase, p.speed);
+      rate = 22;
+      if (st.hasSkis) t.skis = 2;
+      // drunk: sway, plus lean into stumbles
+      drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+      const sf = p.stumbleX * fx + p.stumbleZ * fz;
+      const sr = p.stumbleX * rx + p.stumbleZ * rz;
+      t.rootPitch += -sf * 0.06;
+      t.rootRoll += -sr * 0.06;
+      const flail = Math.min(1, Math.hypot(p.stumbleX, p.stumbleZ) / 3);
+      t.armOutL += flail * 1.1;
+      t.armOutR += flail * 1.1;
+      t.shL += flail * Math.sin(time * 13) * 0.6;
+      t.shR -= flail * Math.sin(time * 11) * 0.6;
+    } else if (mode === "ski") {
+      skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      if (!p.grounded) {
+        // flailing in the air
+        const f = Math.min(1, p.airTime * 2);
+        t.shL += Math.sin(time * 14) * 1.2 * f;
+        t.shR += Math.sin(time * 14 + 2) * 1.2 * f;
+        t.armOutL += 0.6 * f;
+        t.armOutR += 0.6 * f;
+        t.kneeL += Math.sin(time * 9) * 0.3 * f;
+        t.rootPitch = Math.sin(time * 6) * 0.12 * f;
+      }
+      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
+      rate = 12;
+    } else if (mode === "crashed") {
+      this.crashSpin += dt;
+      if (p.crashT < 0.9) {
+        // getting up
+        crashPose(t, 2, time, 0.6);
+        t.skis = 3;
+      } else {
+        crashPose(t, this.crashStyle === 2 ? 0 : this.crashStyle, time, this.crashSpin < 1.2 ? 1 : 0.15);
+        t.skis = 3;
+        if (this.crashSpin < 0.45) {
+          // tumbling
+          t.rootRoll += this.crashSpin * 14;
+          rate = 30;
+        }
+      }
+      t.poles = false;
+    } else if (mode === "lift") {
+      if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
+        seatedPose(t, time, 0.9, st.hasSkis);
+        t.crouch = 0.85;
+        if (liftType === "gondola") {
+          t.crouch = 1.15;
+          t.skis = 0;
+          t.poles = false;
+        }
+      } else {
+        // T-bar / platter / carpet: standing, towed, leaning back slightly, one hand up on the bar
+        skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
+        if (!st.hasSkis) {
+          t.skis = 0;
+          t.poles = false;
+        }
+        t.rootPitch = 0.12;
+        t.shR = 2.6;
+        t.elbowR = 0.5;
+        t.torsoPitch = 0.1;
+      }
+      rate = 10;
+    } else {
+      idlePose(t, time, 2, 0);
+    }
+
+    // smooth towards the target pose (snaps on mode change)
+    const cur = this.pose as unknown as Record<string, number>;
+    const tgt = t as unknown as Record<string, number>;
+    const a = snap ? 1 : 1 - Math.exp(-rate * dt);
+    for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    this.pose.skis = t.skis;
+    this.pose.poles = t.poles;
+    this.pose.board = t.board;
+    this.pose.sled = t.sled;
+    this.pose.cup = t.cup;
+
+    const yaw = p.yaw;
+    this.chair.rotation.y = this.gondola.rotation.y = yaw;
+    this.chair.position.set(0, 0.0, 0);
+    this.gondola.position.set(0, 0.2, 0);
+    this.batch.begin();
+    this.batch.add(0, 0, 0, yaw, this.pose, this.look, 0);
+    this.batch.end();
   }
 }

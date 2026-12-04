@@ -464,12 +464,12 @@ export class Pedestrians {
       let mx = 0, mz = 0;
       if (p.mode === 0) {
         const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
-        if (!ok && dPl > 80 && !special && this.rng.chance(0.5)) {
-          if (unseen(c, p.x, p.y, p.z)) {
-            this.deactivate(p);
-            continue;
-          }
-          p.cur.dir = -p.cur.dir as typeof p.cur.dir; // dead end in view: turn round instead of vanishing
+        // dead end: advance() has already turned the cursor round. Vanish only when unseen; in view just walk back.
+        // (Never flip p.cur.dir again here: on a 2-point dead-end road that points the cursor past the last vertex,
+        // sample() reads undefined and the ped's position goes NaN.)
+        if (!ok && dPl > 80 && !special && this.rng.chance(0.5) && unseen(c, p.x, p.y, p.z)) {
+          this.deactivate(p);
+          continue;
         }
         this.net.sample(p.cur, tmp);
         const road = this.net.roads[p.cur.r];

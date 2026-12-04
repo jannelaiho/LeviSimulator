@@ -28,6 +28,9 @@ import { Coop, type CoopNet } from "./coop";
 import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
 import { QuestTracker } from "./ui";
 
+/** how many of the nearest quest givers with something new to offer show a "!" */
+const NEAREST_OFFERS = 2;
+
 export interface QuestSave {
   v: 1;
   active: QuestRun[];
@@ -280,6 +283,7 @@ export class QuestSystem {
     this.actors.brawl = o.npcs.brawl;
     this.tracker = new QuestTracker(o.hudRoot);
     this.tracker.onClick = () => this.cycle();
+    this.tracker.onQuit = () => this.quitFocused();
 
     const self = this;
     this.ctx = {
@@ -678,6 +682,36 @@ export class QuestSystem {
     return out;
   }
 
+  /** armed by the first quit press: the second press within 4 s really quits */
+  private quitArm: { title: string; t: number } | null = null;
+
+  /** Quit the quest shown in the tracker (Backspace or "✖ quit"): press twice to confirm. */
+  quitFocused(): void {
+    const s = this.state;
+    if (!s) return;
+    const q = questsOf(s);
+    const views = this.views(s);
+    const v = views[q.focus];
+    if (!v) return;
+    const now = performance.now();
+    if (!this.quitArm || this.quitArm.title !== v.title || now - this.quitArm.t > 4000) {
+      this.quitArm = { title: v.title, t: now };
+      this.o.toast(`Quit "${v.title}"? Press Backspace (or ✖ quit) again.`, "info");
+      return;
+    }
+    this.quitArm = null;
+    const solo = q.active[q.focus];
+    if (solo && q.focus < q.active.length) {
+      q.active.splice(q.focus, 1);
+      if (q.focus >= q.active.length) q.focus = 0;
+      this.o.toast(`Quest dropped: ${v.title}.`, "info");
+    } else {
+      this.coop.leave();
+      q.focus = 0;
+    }
+    this.hudT = 1;
+  }
+
   private cycle(): void {
     const s = this.state;
     if (!s) return;
@@ -705,6 +739,12 @@ export class QuestSystem {
     this.actors.begin();
     const p = s.player;
     const mine = this.coop.mine();
+    // only the NEAREST_OFFERS closest givers with a new quest get a "!" (head + maps); ? and 👥 always show
+    const offers = this.givers
+      .filter((g) => QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d)))
+      .sort((a, b) => d2(p.x, p.z, a.rx, a.rz) - d2(p.x, p.z, b.rx, b.rz))
+      .slice(0, NEAREST_OFFERS)
+      .map((g) => g.id);
     for (const g of this.givers) {
       const at = this.giverNow(g.id, s);
       const moving = d2(at.x, at.z, g.rx, g.rz);
@@ -733,7 +773,7 @@ export class QuestSystem {
       let mark = "";
       if (this.turnInReady(s, g.id)) mark = "?";
       else if (this.coop.joinable(g.id).length) mark = "👥";
-      else if (QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d))) mark = "!";
+      else if (offers.includes(g.id)) mark = "!";
       const show = !!mark && !indoors && !hidden && dc < 300;
       g.sprite.visible = show;
       if (show) {

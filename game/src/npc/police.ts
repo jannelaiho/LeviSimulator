@@ -75,6 +75,11 @@ interface Officer extends Body {
   navGZ?: number;
   stuckT?: number;
   ghostT?: number;
+  /** grabbing the player: seconds held (undefined = not grabbing). The arrest fires after GRAB_HOLD. */
+  grabT?: number;
+  /** closest this officer got to the player recently, and how long they've failed to close in (can't reach) */
+  closeD?: number;
+  blockT?: number;
   /** wall-following detour: seconds left and side (-1 / 1) */
   detT?: number;
   detDir?: number;
@@ -102,11 +107,20 @@ export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 const RUN = 4.6; // the player sprints 6.5 m/s on a road: easy to outrun
 const SEE_R = 120;
 const MAX_VANS = 2;
+/** grab: start within GRAB_R (after TOUCH_T in touch range), hold for GRAB_HOLD s, the player slips free past FREE_R */
+const GRAB_R = 1.2;
+const TOUCH_T = 0.9;
+const GRAB_HOLD = 1.0;
+const FREE_R = 2.6;
+/** an officer who hasn't closed in on the player for this long can't reach them: stops counting as a lookout */
+const UNREACH_T = 12;
 
 const SHOUTS = ["Seis! Poliisi!", "Pysähdy!", "Seis tai… tai… SEIS!", "Poliisi! Seis!", "Älä juokse!", "Hei! Sinä siellä!", "Pysähdy heti!", "Me tiedetään missä sun hotelli on!", "Juokseminen on turhaa!"];
 const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "*KLONK*"];
 const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
 const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
+const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!"];
+const SLIPPED = ["Hups! Se pääsi irti!", "Perkele, liukas!", "Hei! Takaisin!"];
 const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
 const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
 const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
@@ -148,6 +162,10 @@ export class PoliceForce {
   /** an officer walked up for a chat (orders.talk); fired once per approach */
   onTalk: (() => void) | null = null;
   private talking = false;
+  /** after an arrest: no second grab for a moment (the sim clears the pursuit on the next step) */
+  private caughtCd = 0;
+  /** an officer started grabbing the player (UI toast hook) */
+  onGrab: (() => void) | null = null;
   private nav: GridNav;
   private frameNo = 0;
 
@@ -176,10 +194,10 @@ export class PoliceForce {
     return n;
   }
   /** debug / tests: officers and vans */
-  debug(): { vans: { x: number; z: number; state: string }[]; officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean }[] } {
+  debug(): { vans: { x: number; z: number; state: string }[]; officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean; grab: number | null; block: number }[] } {
     return {
       vans: this.vans.map((v) => ({ x: v.v.x, z: v.v.z, state: v.state })),
-      officers: this.vans.flatMap((v) => v.officers.filter((o) => o.mode !== "ride").map((o) => ({ x: o.x, z: o.z, mode: o.mode, fight: o.fight?.mode ?? null, slip: o.slipT > 0 }))),
+      officers: this.vans.flatMap((v) => v.officers.filter((o) => o.mode !== "ride").map((o) => ({ x: o.x, z: o.z, mode: o.mode, fight: o.fight?.mode ?? null, slip: o.slipT > 0, grab: o.grabT ?? null, block: o.blockT ?? 0 }))),
     };
   }
 
@@ -377,8 +395,10 @@ export class PoliceForce {
       return;
     }
     this.spawnCd -= dt;
+    this.caughtCd -= dt;
     this.frameNo++;
     if (!o.active || !o.talk) this.talking = false;
+    else if (this.talking && this.nearestOfficer(c.px, c.pz) > 6) this.talking = false; // walked off before the chat opened: ask again
     const pursue = o.active && !o.driving;
     if (o.handoff) {
       if (pursue && this.vans.length < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
@@ -429,10 +449,15 @@ export class PoliceForce {
     for (const van of this.vans) {
       if (van.state === "leave") continue;
       const obs: { x: number; z: number; y: number }[] = van.state === "arrive" ? [van.v] : [];
-      for (const of of van.officers) if (of.mode !== "ride" && of.mode !== "return" && of.slipT <= 0 && !(of.fight && of.fight.mode === "down")) obs.push(of);
+      for (const of of van.officers) {
+        if (of.mode === "ride" || of.mode === "return" || of.slipT > 0 || (of.fight && of.fight.mode === "down")) continue;
+        // can't reach the player (walls, outran them): they stop reporting, so the pursuit fades to a search
+        if ((of.blockT ?? 0) > UNREACH_T && Math.hypot(of.x - c.px, of.z - c.pz) > 3) continue;
+        obs.push(of);
+      }
       for (const b of obs) {
         const d = Math.hypot(b.x - c.px, b.z - c.pz);
-        if (d < 12) return true;
+        if (d < 3) return true; // right next to you
         if (d < SEE_R && this.los(b.x, b.z, c.px, c.pz, d)) return true;
       }
     }
@@ -564,6 +589,7 @@ export class PoliceForce {
     const f = of.fight;
     if (f) {
       // the brawl system moves / poses them; report the assault once
+      of.grabT = undefined; // punched / shoved off: they let go
       if (!of.hit && (f.mode === "stagger" || f.mode === "down" || f.mode === "air")) {
         of.hit = true;
         this.onAssault?.();
@@ -585,6 +611,42 @@ export class PoliceForce {
 
     const dx = c.px - of.x, dz = c.pz - of.z;
     const dp = Math.hypot(dx, dz) || 1e-3;
+    // only a player out in the open, at the officer's level, can be grabbed
+    const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 1.6;
+    if (!pursue) {
+      of.closeD = undefined;
+      of.blockT = 0;
+    }
+    // the grab: an officer has hold of the player. Hang on for GRAB_HOLD s (arms out, at the player's
+    // side), then the arrest. Get more than FREE_R away (sprint, punch them) and you wriggle free.
+    if (of.grabT !== undefined) {
+      if (mode !== "chase" || o.talk || !canGrab || dp > FREE_R || of.slipT > 0) {
+        of.grabT = undefined;
+        of.touchT = 0;
+        if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false);
+      } else {
+        of.grabT += dt;
+        if (dp > 0.6) {
+          const st = Math.min(dp - 0.6, RUN * 1.3 * dt);
+          of.x += (dx / dp) * st;
+          of.z += (dz / dp) * st;
+        }
+        of.yaw += angDiff(of.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 10);
+        of.spd = 0;
+        of.y = this.world.heightAt(of.x, of.z);
+        if (of.grabT >= GRAB_HOLD && this.caughtCd <= 0) {
+          this.caughtCd = 4;
+          for (const v of this.vans) for (const q of v.officers) {
+            q.grabT = undefined;
+            q.touchT = 0;
+          }
+          this.onCaught?.();
+        }
+        c.bodies.push(of);
+        c.obstacles.push(of.x, of.z);
+        return;
+      }
+    }
     let speed = 0;
     if (of.slipT > 0) {
       of.slipT -= dt;
@@ -598,7 +660,6 @@ export class PoliceForce {
           of.tz = seenNow ? c.pz : o.lz;
           speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85);
           if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) speed = 0;
-          const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive";
           if (o.talk) {
             // they just want a word: stroll over, stop at arm's length, have a chat
             speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
@@ -614,13 +675,17 @@ export class PoliceForce {
             }
             break;
           }
-          // grab: stay in touch range for a moment, or the player is lying in the snow
-          if (canGrab && dp < 1.2) of.touchT += dt;
+          // grab: stay in touch range for a moment, or the player is lying in the snow. Only with a clear
+          // line to the player (never through a wall) and never mid-"shortcut"; the arrest itself waits
+          // for the grab to hold (above).
+          if (canGrab && dp < GRAB_R) of.touchT += dt;
           else of.touchT = Math.max(0, of.touchT - dt * 0.5);
-          if (canGrab && (of.touchT > 0.9 || (o.playerDown && dp < 2.3))) {
+          if (canGrab && this.caughtCd <= 0 && (of.touchT > TOUCH_T || (o.playerDown && dp < 2.3)) && (of.ghostT ?? 0) <= 0
+            && !this.grabbing() && this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)) {
             of.touchT = 0;
-            c.say(this.rng.pick(["KIINNI!", "TACKLE!", "Sain sut!"]), of.x, of.y + of.h + 0.3, of.z, false);
-            this.onCaught?.();
+            of.grabT = 0;
+            c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false);
+            this.onGrab?.();
           }
           of.shoutT -= dt;
           if (of.shoutT <= 0 && dp < 45) {
@@ -696,7 +761,8 @@ export class PoliceForce {
       of.bestD = dTarget;
       of.stuckT = 0;
     } else if (step > 0) of.stuckT = (of.stuckT ?? 0) + dt;
-    if ((of.stuckT ?? 0) > 5) {
+    // (never right next to the player: no officer pops out of a wall to grab you)
+    if ((of.stuckT ?? 0) > 5 && dp > 20) {
       of.ghostT = 1.2;
       of.stuckT = 0;
       of.bestD = dTarget;
@@ -710,9 +776,33 @@ export class PoliceForce {
       if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2); // blocked: replan soon
     }
     of.y = this.world.heightAt(of.x, of.z);
+    // can they actually get to the player? Not closing in for UNREACH_T s (walls, a fence of buildings,
+    // simply outrun) = they stop counting as a lookout (canSee) and the pursuit fades to a search / gives up.
+    if (mode === "chase") {
+      const d = Math.hypot(c.px - of.x, c.pz - of.z);
+      if (of.closeD === undefined || d < of.closeD - 0.5) {
+        of.closeD = d;
+        of.blockT = 0;
+      } else {
+        of.blockT = (of.blockT ?? 0) + dt;
+        of.closeD += dt * 0.3;
+      }
+    }
     of.phase += dt * (speed > 3 ? 11 : 7) * Math.max(0.3, speed / 3);
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
+  }
+
+  private grabbing(): boolean {
+    for (const v of this.vans) for (const q of v.officers) if (q.grabT !== undefined) return true;
+    return false;
+  }
+
+  /** Distance from (x, z) to the nearest officer on foot (Infinity if none). */
+  nearestOfficer(x: number, z: number): number {
+    let best = Infinity;
+    for (const v of this.vans) for (const q of v.officers) if (q.mode !== "ride") best = Math.min(best, Math.hypot(q.x - x, q.z - z));
+    return best;
   }
 
   /** Where to walk this frame: straight at the target if the line is clear, else along an A* path. */
@@ -760,6 +850,13 @@ export class PoliceForce {
         const p = of.pose;
         if (of.fight && this.brawl.pose(of, p, c.time)) {
           // brawl pose
+        } else if (of.grabT !== undefined) {
+          // both hands on the player's arm
+          idlePose(p, c.time, 3, of.seed);
+          p.shL = p.shR = 1.35;
+          p.elbowL = p.elbowR = 0.35;
+          p.torsoPitch = 0.2;
+          p.expr = 1;
         } else if (of.slipT > 0) {
           crashPose(p, 1, c.time, of.slipT > 0.6 ? 1 : 0.3);
         } else if (of.spd > 0.3) {

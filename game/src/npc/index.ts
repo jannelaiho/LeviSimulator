@@ -273,6 +273,11 @@ export class NpcSystem {
   }
 
   /** Everyone near the player this frame (people, kids, reindeer, officers; rebuilt every frame). */
+  /** Was a character actually drawn within r of (x, z) this / last frame? */
+  drawnNear(x: number, z: number, r: number): boolean {
+    return this.batch.drawnNear(x, z, r);
+  }
+
   get bodies(): readonly Body[] {
     return this.ctx.bodies;
   }

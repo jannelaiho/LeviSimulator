@@ -235,7 +235,10 @@ export class DriveSystem {
       brd = dist;
       bestRide = { t: "ride", o, seat };
     }
-    if (bestRide && (!bestVeh || brd < bv + 0.3)) {
+    // (coop agent) a parked car that sits where a remote player's car is, is the very car they took from that spot
+    // (props aren't synced): the ride wins, so friends can hop in instead of "stealing" a ghost car.
+    const ghostProp = bestRide?.t === "ride" && bestVeh?.t === "prop" && Math.hypot(bestVeh.p.x - bestRide.o.car.x, bestVeh.p.z - bestRide.o.car.z) < 4;
+    if (bestRide && (!bestVeh || ghostProp || brd < bv + 0.3)) {
       // a venue door right here wins (E enters the bar, not your friend's car)
       const door = this.d.world.venueNear(p.x, p.z, 2.5);
       if (!door || Math.hypot(door.door[0] - p.x, door.door[1] - p.z) > brd) return bestRide;

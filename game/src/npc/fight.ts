@@ -348,8 +348,18 @@ export class Brawl {
           break;
         }
       }
-      b.x += mx;
-      b.z += mz;
+      if ((mx || mz) && b.fight?.mode !== "air") {
+        // chasing / fleeing on foot: slide along walls instead of walking through buildings
+        AIR.set(b.x + mx, 0, b.z + mz);
+        c.world.collide(AIR, Math.max(0.3, b.r));
+        if (Number.isFinite(AIR.x) && Number.isFinite(AIR.z)) {
+          b.x = AIR.x;
+          b.z = AIR.z;
+        }
+      } else {
+        b.x += mx;
+        b.z += mz;
+      }
       b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
       if (b.fight === null) this.list.splice(i, 1);
     }

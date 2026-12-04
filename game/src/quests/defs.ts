@@ -505,7 +505,7 @@ export const QUESTS: QuestDef[] = [
     pitch: "\"Gig at the Areena tonight! Somebody drives, everybody else rides along, all in ONE car. Taxis are for people with money.\"",
     steps: ["One member drives, the others ride in that car, to the Areena"],
     reward: { money: 30, fun: 30 },
-    coop: { min: 2 },
+    coop: { min: 2, max: 4 }, // a car has 4 seats,
     done: "🚗 Everyone arrived in one car! Nobody threw up. Teemu calls it a miracle.",
   },
   {

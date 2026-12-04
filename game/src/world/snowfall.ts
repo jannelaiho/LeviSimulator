@@ -2,6 +2,7 @@
 // chimney smoke and snow-cannon plumes. Each is a single Points draw call animated in the vertex shader.
 import * as THREE from "three";
 import { rng } from "./util";
+import { weather } from "../render/weather"; // snow amount / wind / particle budget
 
 const FOG_PARS_V = "#include <fog_pars_vertex>";
 const FOG_V = "#include <fog_vertex>";
@@ -19,7 +20,7 @@ export class Snowfall {
   private mat: THREE.ShaderMaterial;
   private gust = 0;
   private time = 0;
-  constructor(count = 9000, private box = 80) {
+  constructor(private count = 30000, private box = 60) {
     const r = rng(17);
     const pos = new Float32Array(count * 3);
     const seed = new Float32Array(count);
@@ -36,7 +37,7 @@ export class Snowfall {
       uniforms: {
         uTime: { value: 0 },
         uCam: { value: new THREE.Vector3() },
-        uWind: { value: new THREE.Vector3(0.6, 0, 0.3) },
+        uWind: { value: new THREE.Vector3() },
         uBright: { value: 1 },
         uDensity: { value: 0.6 },
         uScale: { value: 400 },
@@ -50,14 +51,14 @@ export class Snowfall {
           float B = ${box.toFixed(1)};
           vec3 size = vec3(B, B * 0.5, B);
           float fall = 0.7 + seed * 0.6;
-          vec3 p = position + vec3(uWind.x, -fall, uWind.z) * uTime;
+          vec3 p = position + vec3(uWind.x, -fall * uTime, uWind.z); // uWind: integrated wind drift (m)
           p.x += sin(uTime * (0.7 + seed) + seed * 40.0) * 0.6;
           p.z += cos(uTime * (0.6 + seed) + seed * 30.0) * 0.6;
           p = mod(p - uCam + size * 0.5, size) - size * 0.5 + uCam;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float d = -mv.z;
-          gl_PointSize = clamp(uScale * (0.035 + seed * 0.03) / max(d, 0.5), 1.0, 6.0);
+          gl_PointSize = clamp(uScale * (0.035 + seed * 0.03) / max(d, 0.5), 1.0, 12.0);
           // fade near the box edge and very close to the lens; thin out by density
           float edge = 1.0 - smoothstep(B * 0.3, B * 0.5, length(p.xz - uCam.xz));
           vA = edge * smoothstep(0.4, 2.0, d) * step(seed, uDensity);
@@ -80,7 +81,7 @@ export class Snowfall {
   }
 
   setNight(n: number): void {
-    this.mat.uniforms.uBright.value = 1.0 - 0.45 * n;
+    this.mat.uniforms.uBright.value = 1.0 - 0.3 * n;
   }
 
   /** `exposure` 0..1: how windy/exposed the camera is (fell top). */
@@ -91,10 +92,17 @@ export class Snowfall {
     (u.uCam.value as THREE.Vector3).copy(camera.position);
     // gusts: slow noise
     this.gust = 0.5 + 0.5 * Math.sin(this.time * 0.23) * Math.sin(this.time * 0.61 + 1.3);
-    const w = 0.6 + exposure * (5 + 9 * this.gust);
-    (u.uWind.value as THREE.Vector3).set(w * 0.85, 0, w * 0.5);
-    u.uDensity.value = 0.55 + 0.45 * exposure;
-    u.uScale.value = viewportH * 0.5;
+    // weather (render/weather.ts) sets the amount and wind; the open fell top adds gusts and spindrift
+    const w = exposure * (5 + 9 * this.gust);
+    const drift = u.uWind.value as THREE.Vector3; // integrated, so changing wind doesn't teleport flakes
+    drift.x = (drift.x + (weather.windX + w * 0.85) * dt) % this.box;
+    drift.z = (drift.z + (weather.windZ + w * 0.5) * dt) % this.box;
+    const amt = Math.min(1, weather.snow + exposure * (0.25 + 0.3 * weather.snow));
+    const n = Math.min(this.count, Math.round(amt * weather.maxFlakes));
+    this.points.geometry.setDrawRange(0, n);
+    this.points.visible = n > 0;
+    u.uDensity.value = 1;
+    u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow); // big wet flakes in heavy snow
   }
 }
 

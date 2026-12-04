@@ -39,6 +39,8 @@ export interface WheelsOptions {
   commands: Command[];
   getState: () => SimState;
   toggleMap: (on: boolean) => void;
+  /** the phone (src/player/phone.ts); falls back to the map */
+  openPhone?: () => void;
   toast: (text: string) => void;
 }
 
@@ -315,7 +317,7 @@ export class Wheels {
       ? { icon: "🖐️", label: "Hands free", sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out", run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }) }
       : { icon: "🖐️", label: "Hands free", sub: "already empty", disabled: true };
 
-    const phone: EquipSlot = { icon: "📱", label: "Phone & map", sub: "taxi · events · ping", run: () => o.toggleMap(true) };
+    const phone: EquipSlot = { icon: "📱", label: "Phone", sub: "taxi · friends · selfie · map", run: () => (o.openPhone ? o.openPhone() : o.toggleMap(true)) };
 
     const butt: EquipSlot =
       walk || (ski && !p.butt)

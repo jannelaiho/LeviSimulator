@@ -249,7 +249,14 @@ export class InteriorLife {
   pLook: Look = playerLook();
   /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
   pOverlay: ((p: Pose) => void) | null = null;
+  /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
+  pHold: ((p: Pose) => void) | null = null;
   private pPose = newPose();
+  /** where / how the player figure was drawn this frame (hand-held props: src/player/weaponView.ts) */
+  readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
+  get playerPose(): Pose {
+    return this.pPose;
+  }
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
   /** set each frame by the interior system: the arena band is mid-song (else: between songs / no gig) */
@@ -494,6 +501,7 @@ export class InteriorLife {
       }
     }
     if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
+    if (this.pHold && seatY === null && !anim) this.pHold(p);
     if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
     // smooth
     const cur = this.pPose as unknown as Record<string, number | boolean>;
@@ -503,6 +511,10 @@ export class InteriorLife {
       if (typeof v === "number") cur[k] = (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
       else cur[k] = v;
     }
+    this.pDrawn.x = rx;
+    this.pDrawn.y = ry;
+    this.pDrawn.z = rz;
+    this.pDrawn.yaw = ryaw;
     this.playerBatch.begin();
     this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pLook, 0);
     this.playerBatch.end();

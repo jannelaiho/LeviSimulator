@@ -15,6 +15,11 @@ type CarrierKind = "chair" | "gondola" | "tbar" | "platter";
 interface CarrierSet {
   mesh: THREE.InstancedMesh;
   kind: CarrierKind;
+  /**
+   * Riders per carrier, decided once when it starts up the line (-1 = not on the uphill line). Latched so
+   * nobody pops in or out mid-ride when the hour's slope life or the NPC budget changes.
+   */
+  load: Int8Array;
 }
 
 const LOOKS = 48;
@@ -50,7 +55,7 @@ export class LiftRiders {
       else if (w > 1.6 && bb.min.y < -3.4) kind = "gondola";
       else if (w > 0.8 && w < 1.3) kind = "tbar";
       else if (w < 0.6) kind = "platter";
-      if (kind) this.sets.push({ mesh: im, kind });
+      if (kind) this.sets.push({ mesh: im, kind, load: new Int8Array(im.count).fill(-1) });
     });
   }
 
@@ -61,28 +66,38 @@ export class LiftRiders {
   render(c: Ctx): void {
     this.drawn = 0;
     const life = slopeLife(c.hour);
-    if (life <= 0) return;
     const pose = this.pose;
     const arr = (s: CarrierSet) => s.mesh.instanceMatrix.array as Float32Array;
     for (const set of this.sets) {
       if (set.kind === "gondola") continue; // cabins are opaque
       const a = arr(set);
       const n = set.mesh.count;
+      const up = set.mesh.userData.up as Uint8Array | undefined;
       for (let i = 0; i < n; i++) {
         const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14];
+        // travel direction = carrier local +z; riders only on the uphill line
+        fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
+        const goingUp = up ? up[i] === 1 : this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6) > 0.2;
+        if (!goingUp) {
+          set.load[i] = -1;
+          continue;
+        }
+        const h = hash01(i, set.kind.length, 31);
+        if (set.load[i] < 0) {
+          // boarding (or first sight): decide once for the whole ride (lifts closed: nobody new gets on)
+          if (life <= 0) set.load[i] = 0;
+          else if (set.kind === "chair") {
+            const busy = h < (0.3 + 0.62 * life) * (0.6 + 0.4 * c.budget);
+            set.load[i] = busy ? Math.min(4, 1 + Math.floor(hash01(i, 3) * (life > 0.7 ? 4.6 : 3))) : 0;
+          } else set.load[i] = h > 0.45 + 0.5 * life ? 0 : set.kind === "tbar" && hash01(i, 9) < 0.6 ? 2 : 1;
+        }
+        const riders = set.load[i];
+        if (riders <= 0) continue;
         const dx = x - c.cam.x, dz = z - c.cam.z;
         if (dx * dx + dz * dz > 420 * 420) continue;
         m.fromArray(a, i * 16);
-        // travel direction = carrier local +z; riders only on the uphill line
-        fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
-        const ahead = this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6);
-        if (ahead <= 0.2) continue;
-        const h = hash01(i, set.kind.length, 31);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI; // our characters face -z
         if (set.kind === "chair") {
-          const busy = h < (0.3 + 0.62 * life) * (0.6 + 0.4 * c.budget);
-          if (!busy) continue;
-          const riders = Math.min(4, 1 + Math.floor(hash01(i, 3) * (life > 0.7 ? 4.6 : 3)));
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 7 + k * 13) % LOOKS];
             const sx = -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0);
@@ -96,9 +111,7 @@ export class LiftRiders {
           }
         } else {
           // T-bar / platter: rider stands on the snow at the end of the hanger, towed uphill
-          if (h > 0.45 + 0.5 * life) continue;
           m.decompose(p, q, sc);
-          const riders = set.kind === "tbar" && hash01(i, 9) < 0.6 ? 2 : 1;
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 5 + k * 11) % LOOKS];
             const lat = riders === 2 ? (k ? 0.38 : -0.38) : 0;
@@ -107,7 +120,7 @@ export class LiftRiders {
             const gy = this.world.heightAt(gx, gz);
             const lod = lodFor(c, gx, gy, gz, 420);
             if (lod < 0) continue;
-            const slope = Math.atan2(ahead, 12);
+            const slope = Math.atan2(this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6), 12);
             skiPose(pose, 0, 0.1, 0, slope, c.time, i + k);
             pose.rootPitch = 0.14;
             pose.torsoPitch = 0.05;

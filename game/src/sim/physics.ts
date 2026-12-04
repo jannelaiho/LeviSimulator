@@ -1,6 +1,6 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
 import { CRASH_LINES } from "./items";
-import { clamp, pick, rand, toast } from "./state";
+import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
@@ -44,7 +44,7 @@ export function crash(s: SimState, line?: string): void {
   s.record.crashes++;
   s.stats.energy = clamp(s.stats.energy - 6, 0, 100);
   s.stats.fun += 3; // it's funny for everyone else
-  toast(s, line ?? pick(s, CRASH_LINES), "bad");
+  quip(s, line ?? pick(s, CRASH_LINES), "bad");
 }
 
 // ---------------------------------------------------------------- WALK
@@ -89,7 +89,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.stumbleZ += Math.sin(a) * f;
     if (s.cooldown.stumbleMsg <= 0) {
       toast(s, pick(s, ["You trip over absolutely nothing.", "The ground moved. Definitely the ground.", "Whoa! Ice. Invisible, personal ice.", "You perform an accidental pirouette."]), "drunk");
-      s.cooldown.stumbleMsg = 20;
+      s.cooldown.stumbleMsg = 90;
     }
   }
   const decay = Math.exp(-3 * dt);
@@ -122,7 +122,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       if (drunk > 0.6 && rand(s) < (drunk - 0.6) * 0.5) {
         p.stumbleX += (rand(s) - 0.5) * 6;
         p.stumbleZ += (rand(s) - 0.5) * 6;
-        toast(s, pick(s, ["You stick the landing. With your face.", "Gravity: 1, You: 0.", "A graceful jump, a less graceful arrival."]), "drunk");
+        quip(s, pick(s, ["You stick the landing. With your face.", "Gravity: 1, You: 0."]), "drunk");
       }
     }
   } else {
@@ -293,7 +293,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       crash(s, bad);
     } else if (p.airTime > 0.7) {
       st.fun += p.airTime * 4;
-      toast(s, `Big air! ${p.airTime.toFixed(1)} s of pure confidence.`, "good");
+      if (p.airTime > 1.2) quip(s, `Big air! ${p.airTime.toFixed(1)} s`, "good", 20);
     }
     if (!bad && (vn < -17 || (vn < -12 && drunk > 0.6))) crash(s, "You landed like a dropped wardrobe. YARD SALE!");
     p.airTime = 0;
@@ -343,7 +343,6 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
         p.butt = false;
         p.buttStill = 0;
         p.vx = p.vy = p.vz = 0;
-        toast(s, pick(s, ["You come to a stop and stand up, glowing with childish joy.", "End of the line. You dust off your behind. It's still wet."]), "good");
       }
     }
   }
@@ -371,7 +370,6 @@ export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
     p.mode = s.stats.hasSkis ? "ski" : "walk"; // no skis: e.g. bailed out of a moving car
     p.vx = p.vy = p.vz = 0;
     p.steer = 0;
-    toast(s, pick(s, s.stats.hasSkis ? ["You collect your skis, poles and most of your dignity.", "Back up. Nobody saw that. (Everybody saw that.)"] : ["You peel yourself off the snow. Everything still attached.", "Back up. Nobody saw that. (Everybody saw that.)"]));
   }
 }
 
@@ -444,7 +442,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
     p.liftId = null;
     p.fastForward = false;
     p.mode = s.stats.hasSkis ? "ski" : "walk";
-    toast(s, s.stats.hasSkis ? `Top of ${path.name}. Off you go!` : `Top of ${path.name}. You rode up in boots. Enjoy the walk down.`, "good");
+    if (!s.stats.hasSkis) quip(s, `Top of ${path.name}. You rode up in boots.`, "info");
     return;
   }
   let i = 0;
@@ -517,7 +515,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
     p.stumbleZ += Math.sin(a) * (1.5 + 2 * drunk);
     if (s.cooldown.stumbleMsg <= 0) {
       toast(s, pick(s, ["You bump into a table. You apologise to the table.", "The floor is sticky AND moving. Bold combination.", "You do a little stumble-dance. Nobody saw. (Everybody saw.)"]), "drunk");
-      s.cooldown.stumbleMsg = 20;
+      s.cooldown.stumbleMsg = 90;
     }
   }
   const decay = Math.exp(-3 * dt);

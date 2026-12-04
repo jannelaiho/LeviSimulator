@@ -90,7 +90,9 @@ export class BrawlGlue {
     };
     npcs.onArrest = () => {
       const s = this.getState();
-      if (s.player.mode === "inside" || s.blackout) return;
+      // only an officer holding on to you out in the open (src/npc/police.ts grab) gets here
+      const m = s.player.mode;
+      if (m === "inside" || m === "lift" || m === "drive" || s.blackout || s.brawl?.putka) return;
       commands.push({ type: "brawl", cmd: { a: "arrested" } });
       npcs.dismissPolice();
     };

@@ -9,6 +9,8 @@ import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import { Path, type Places } from "./places";
 import {
+  bigairField,
+  karaokeField,
   celebOf,
   dayPlan,
   mmToClock,
@@ -35,6 +37,100 @@ export interface HappState {
   /** best slalom result per event */
   best?: { id: string; t: number; paid: boolean } | null;
   dares?: { id: string; n: number; cd: number } | null;
+  /** big air: registered rider (phase ready = in-run, air = flying, result = waiting for another go) */
+  air?: AirRun | null;
+  /** reindeer sled derby: the sled you're driving (heat = wall-clock heat index, see DERBY_HEAT) */
+  sled?: SledRun | null;
+  /** karaoke night: your best score + whether the bar-tab prize was paid */
+  kara?: { id: string; best: number; paid: boolean; sung: number } | null;
+}
+
+export interface AirResult {
+  air: number;
+  flips: number;
+  halfSpins: number;
+  name: string;
+  landed: boolean;
+  judges: number[];
+  total: number;
+  place: number;
+}
+export interface AirRun {
+  id: string;
+  phase: "ready" | "air" | "result";
+  tries: number;
+  t: number;
+  airT: number;
+  flip: number;
+  spin: number;
+  prevD: number;
+  best: number;
+  paid: boolean;
+  last: AirResult | null;
+}
+export interface SledRun {
+  id: string;
+  heat: number;
+  x: number;
+  z: number;
+  yaw: number;
+  vx: number;
+  vz: number;
+  stam: number;
+  /** lichen break (s) */
+  stop: number;
+  next: number;
+  missed: number;
+  t: number;
+  done: boolean;
+  doneT: number;
+  place: number;
+}
+
+/** Big air: jumps per rider per contest. */
+export const AIR_TRIES = 3;
+/** Kicker ramp: length before the lip (m) and lip height (m). */
+export const RAMP_L = 7, RAMP_H = 1.9;
+export const rampH = (d: number) => (d <= -RAMP_L || d >= 0 ? 0 : RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6));
+export const JUDGES = ["Kaarina (FIN)", "Hansi (AUT)", "Ludvig (SWE)"] as const;
+const TAU = Math.PI * 2;
+
+/** Reindeer derby heats run on the wall clock so everyone online races the same heat. */
+export const DERBY_HEAT = 100, DERBY_LINEUP = 12, DERBY_LAPS = 2, DERBY_CPS = 6;
+export const DERBY_LANES = [-4, -1.4, 1.4, 4];
+export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
+
+/** The three NPC sleds of a heat: who, their finish time (s after the start) and a lichen stop. */
+export function derbyHeat(heat: number, lapLen: number): { name: string; T: number; stopAt: number }[] {
+  const out: { name: string; T: number; stopAt: number }[] = [];
+  const off = Math.floor(hash01(heat, 91) * DERBY_NPCS.length);
+  for (let i = 0; i < 3; i++) {
+    const T = (lapLen * DERBY_LAPS) / 8.6 * (0.92 + hash01(heat, 92 + i) * 0.38);
+    out.push({ name: DERBY_NPCS[(off + i * 2) % DERBY_NPCS.length], T, stopAt: hash01(heat, 95 + i) < 0.3 ? 0.3 + hash01(heat, 98 + i) * 0.5 : -1 });
+  }
+  return out;
+}
+/** Distance along the race (0..laps*lap) an NPC sled has covered t s after the start. */
+export function derbyNpcS(n: { T: number; stopAt: number }, t: number, total: number): number {
+  if (t <= 0) return 0;
+  const stop = n.stopAt > 0 ? 3 : 0; // stood eating lichen for 3 s
+  const T = n.T;
+  const run = (tt: number) => {
+    const k = Math.min(1, tt / (T - stop));
+    return (k < 0.08 ? (k * k) / 0.16 : k - 0.04) / 0.96; // short acceleration
+  };
+  let tt = t;
+  if (stop && t > n.stopAt * T) tt = Math.max(n.stopAt * T, t - stop);
+  return Math.min(1, run(tt)) * total;
+}
+
+function airName(flips: number, dir: number, halfSpins: number): string {
+  const deg = halfSpins * 180;
+  const mult = flips === 2 ? "Double " : flips === 3 ? "Triple " : flips > 3 ? `${flips}x ` : "";
+  if (flips && deg) return `${mult}${dir > 0 ? "Back" : "Front"} cork ${deg}`;
+  if (flips) return `${mult}${dir > 0 ? "backflip" : "frontflip"}`.replace(/^./, (c) => c.toUpperCase());
+  if (deg) return `${deg}${halfSpins % 2 ? " (landed switch)" : ""}`;
+  return "Straight air";
 }
 
 type S = SimState & { happenings?: HappState };
@@ -52,6 +148,9 @@ export const ACHIEVEMENTS: Record<string, string> = {
   sauna: "Löyly legend — won the sauna marathon",
   coal: "Naughty list — Joulupukki gave you coal",
   storm: "Snow globe — survived a whiteout outdoors",
+  air: "Send it — Big Air podium",
+  derby: "Poromies — won a reindeer sled heat",
+  karaoke: "Karaoke legend — topped karaoke night",
 };
 
 const DARES = [
@@ -110,6 +209,11 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
 export class Rules {
   private plans = new Map<number, Happening[]>();
   private lastNow = -1;
+
+  /** derby sled controls (set by EventSystem from the keyboard each frame): f = W/S, r = D/A */
+  sledIn = { f: 0, r: 0 };
+  /** wall clock in seconds (derby heats are synced on it, like the arena band's setlist) */
+  clock: () => number = () => Date.now() / 1000;
 
   constructor(readonly P: Places) {}
 
@@ -244,6 +348,20 @@ export class Rules {
             this.toast(s, "A tourist with three suitcases asks you where Santa lives. You point vaguely north. Everyone is happy.");
           }
           break;
+        case "karaoke":
+          if (live && s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id && this.once(hs, h.id + ":in")) {
+            st.fun += 5;
+            this.attend(s, h);
+            this.toast(s, "🎤 Karaoke night! Somebody is murdering a tango on stage. Walk up to the KARAOKE sign and press E to sign up.", "good");
+          }
+          break;
+        case "derby":
+        case "bigair":
+          if (live && close(60) && this.once(hs, h.id + ":see")) {
+            st.fun += 4;
+            this.attend(s, h);
+          }
+          break;
         case "celeb":
         case "santa":
         case "sauna":
@@ -254,6 +372,8 @@ export class Rules {
       if (!live && this.once(hs, h.id + ":e")) this.endToast(s, h);
     }
     this.tickSlalom(s, dt, commands);
+    this.tickAir(s, dt);
+    this.tickSled(s, dt);
     // forget handled keys from more than 2 days ago
     if (hs.done.length > 200) {
       const d = dayOfTime(now);
@@ -284,6 +404,10 @@ export class Rules {
         return this.toast(s, "The storm has blown over. Lifts are running again. The world is very, very white.", "good");
       case "slalom":
         return this.slalomResults(s, h);
+      case "bigair":
+        return this.airResults(s, h);
+      case "karaoke":
+        return this.karaokeResults(s, h);
       case "aurora":
         return this.toast(s, "The revontulet fade. Somewhere, a camera roll has 400 blurry green photos.");
     }
@@ -424,6 +548,317 @@ export class Rules {
     if (mine !== null || near(s, h.x, h.z, 250)) this.toast(s, `🏁 Slalom final standings: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(2)}`).join(" · ")}`, "info");
   }
 
+  // ------------------------------------------------------------------ big air
+  /** Signed distance along the kicker direction (+ = past the lip) and lateral offset. */
+  kickerRel(x: number, z: number): [number, number] {
+    const K = this.P.kicker;
+    const rx = x - K.lip[0], rz = z - K.lip[1];
+    return [rx * K.dir[0] + rz * K.dir[1], rx * -K.dir[1] + rz * K.dir[0]];
+  }
+
+  private tickAir(s: S, dt: number): void {
+    const hs = this.state(s);
+    const a = hs.air;
+    if (!a) return;
+    const h = this.active(s.time, "bigair");
+    if (!h || h.id !== a.id) {
+      hs.air = null;
+      if (a.phase !== "result") this.toast(s, "The Big Air contest is over. The judges have gone to the bar to argue.", "info");
+      return;
+    }
+    const p = s.player;
+    const [d, lat] = this.kickerRel(p.x, p.z);
+    if (a.phase === "ready") {
+      a.t += dt;
+      if (p.mode === "ski" && Math.abs(lat) < 3) {
+        const gy = this.wy(p.x, p.z);
+        if (d > -RAMP_L && d < 0 && (p.grounded || p.y < gy + RAMP_H + 0.6)) {
+          // riding up the kicker: keep the rider glued to the ramp (the sim only knows the terrain)
+          p.y = gy + rampH(d);
+          p.grounded = true;
+          p.trick = null;
+          p.airTime = 0;
+        }
+        if (a.prevD < 0 && a.prevD > -30 && d >= 0 && d < 12) {
+          // LAUNCH: the lip throws you up; speed decides how big
+          const v = Math.hypot(p.vx, p.vz);
+          p.vy = Math.min(13, 2.8 + 0.62 * Math.max(v, 5));
+          p.y = this.wy(p.x, p.z) + RAMP_H;
+          p.grounded = false;
+          p.airTime = 0;
+          p.trick = null;
+          a.phase = "air";
+          a.airT = 0;
+          a.flip = a.spin = 0;
+          a.tries++;
+          a.prevD = d;
+          return;
+        }
+      }
+      a.prevD = d;
+      if (d > 14 && p.mode === "ski") {
+        a.phase = "result";
+        a.last = null;
+        return this.toast(s, "You went AROUND the kicker. Judge Ludvig writes something long in Swedish. (E at the landing: tow back up, no jump used.)", "bad");
+      }
+      if (a.t > 150) {
+        a.phase = "result";
+        a.last = null;
+        this.toast(s, "The starter got bored and waved the next rider through. (E at the judges' table: try again.)", "info");
+      }
+      return;
+    }
+    if (a.phase === "air") {
+      a.airT += dt;
+      if (p.trick) {
+        a.flip = p.trick.flip;
+        a.spin = p.trick.spin;
+      }
+      if (!(p.grounded || p.mode === "crashed") || a.airT < 0.15) return;
+      this.scoreJump(s, h, a);
+    }
+  }
+
+  private scoreJump(s: S, h: Happening, a: AirRun): void {
+    const st = s.stats;
+    const landed = s.player.mode !== "crashed";
+    const flips = Math.round(Math.abs(a.flip) / TAU), halfSpins = Math.round(Math.abs(a.spin) / Math.PI);
+    const air = Math.round(a.airT * 10) / 10;
+    const airPts = clamp(a.airT * 1.6, 0, 4.5);
+    const rotPts = Math.min(6, flips * 2.6 + halfSpins * 0.9 + (flips && halfSpins ? 0.8 : 0));
+    let raw = airPts + rotPts;
+    if (!landed) raw *= 0.25;
+    const judges = JUDGES.map((_, i) => {
+      let b = (hash01(h.start, a.tries * 7 + i, 33) - 0.5) * 1.2;
+      if (i === 1 && halfSpins) b += 0.5; // Hansi loves a spin
+      if (i === 2) b -= 0.4; // Ludvig is never impressed
+      if (i === 0 && st.intox > 40) b -= 0.5; // Kaarina saw you at the bar
+      return clamp(Math.round((raw + b) * 2) / 2, 0, 10);
+    });
+    const total = judges.reduce((q, j) => q + j, 0);
+    const field = bigairField(h);
+    a.best = Math.max(a.best, total);
+    const place = field.filter((f) => f.score > a.best).length + 1;
+    const name = landed ? airName(flips, Math.sign(a.flip), halfSpins) : "Spectacular bail";
+    a.last = { air, flips, halfSpins, name, landed, judges, total, place };
+    a.phase = "result";
+    st.fun += 6 + total * 0.6;
+    this.attend(s, h);
+    let msg = `🎿 ${name}, ${air.toFixed(1)} s air. Judges: ${JUDGES.map((j, i) => `${j.split(" ")[0]} ${judges[i].toFixed(1)}`).join(" · ")} = ${total.toFixed(1)}/30. Best so far: ${a.best.toFixed(1)}, place ${place}/${field.length + 1}.`;
+    if (place <= 3 && !a.paid) {
+      const prize = [200, 100, 50][place - 1];
+      a.paid = true;
+      st.money += prize;
+      st.fun += 20;
+      msg += ` Podium! €${prize}.`;
+      this.achieve(s, "air");
+    }
+    msg += a.tries < AIR_TRIES ? ` (E near the landing: tow back up, ${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)` : " That was your last jump.";
+    this.toast(s, msg, landed ? "good" : "bad");
+  }
+
+  airStatus(s: S): AirRun | null {
+    const a = this.state(s).air;
+    return a && this.active(s.time, "bigair")?.id === a.id ? a : null;
+  }
+
+  private airResults(s: S, h: Happening): void {
+    const hs = this.state(s);
+    const mine = hs.air && hs.air.id === h.id && hs.air.best > 0 ? hs.air.best : null;
+    const rows = [...bigairField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])].sort((a, b) => b.t - a.t).slice(0, 4);
+    if (mine !== null || near(s, h.x, h.z, 250)) this.toast(s, `🏁 Big Air final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(1)}`).join(" · ")}`, "info");
+  }
+
+  private wy(x: number, z: number): number {
+    return this.heightAt ? this.heightAt(x, z) : 0;
+  }
+  /** terrain height (set by EventSystem; rules stay three.js-free) */
+  heightAt: ((x: number, z: number) => number) | null = null;
+
+  // ------------------------------------------------------------------ reindeer sled derby
+  derbyGrid(lane: number): [number, number] {
+    const D = this.P.derby;
+    const l = DERBY_LANES[lane] ?? 0;
+    return [D.start[0] - D.dir[0] * 4 - D.dir[1] * l, D.start[1] - D.dir[1] * 4 + D.dir[0] * l];
+  }
+  /** Checkpoint k (0 .. laps*cps-1): the last one of every lap is the start/finish line. */
+  derbyCp(k: number, out: number[] = [0, 0, 0, 0]): number[] {
+    const L = this.P.derby.loop;
+    return L.at((((k % DERBY_CPS) + 1) / DERBY_CPS) * L.total - (k % DERBY_CPS === DERBY_CPS - 1 ? 0.5 : 0), out);
+  }
+  private offCourse(x: number, z: number): number {
+    const pts = this.P.derby.loop.pts;
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
+      best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return best;
+  }
+
+  private tickSled(s: S, dt: number): void {
+    const hs = this.state(s);
+    const r = hs.sled;
+    if (!r) return;
+    const p = s.player;
+    const D = this.P.derby;
+    const h = this.active(s.time, "derby");
+    if (!h || h.id !== r.id) {
+      hs.sled = null;
+      if (!r.done) this.toast(s, "The derby is over. The herders take the reindeer home. Yours looks relieved.", "info");
+      return;
+    }
+    if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || Math.hypot(p.x - r.x, p.z - r.z) > 12) {
+      hs.sled = null;
+      return this.toast(s, "You let go of the reins. Your reindeer trots off to eat someone's hat.", "bad");
+    }
+    const lap = D.loop.total;
+    const t = this.clock() - r.heat * DERBY_HEAT - DERBY_LINEUP;
+    if (r.done) {
+      r.doneT += dt;
+      if (r.doneT > 8) {
+        hs.sled = null;
+        return;
+      }
+    }
+    if (t < 0 && !r.done) {
+      [r.x, r.z] = this.derbyGrid(0);
+      r.yaw = Math.atan2(-D.dir[0], -D.dir[1]);
+      r.vx = r.vz = 0;
+    } else {
+      const inp = r.done ? { f: -1, r: 0 } : this.sledIn;
+      if (!r.done) r.t = t;
+      let target = inp.f > 0.1 ? 10 : inp.f < -0.1 ? 0.5 : 6;
+      if (r.stop > 0) {
+        r.stop -= dt;
+        target = 0;
+      } else if (inp.f > 0.1) {
+        r.stam -= 13 * dt;
+        if (r.stam <= 0) {
+          r.stam = 0;
+          r.stop = 2.5;
+          this.toast(s, "Your reindeer is out of puff and stops to eat lichen. Ease off the W!", "bad");
+        }
+      } else r.stam = Math.min(100, r.stam + 9 * dt);
+      if (this.offCourse(r.x, r.z) > 8) target *= 0.45; // deep snow off the track
+      const sp = Math.hypot(r.vx, r.vz);
+      const ns = sp + (target - sp) * (1 - Math.exp(-(target > sp ? 0.8 : 1.6) * dt));
+      r.yaw -= inp.r * 1.6 * dt * Math.min(1, 0.35 + sp / 6);
+      const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+      // ice: the sled slides, its velocity only slowly follows where the reindeer points
+      const k = 1 - Math.exp(-(D.lake ? 2.2 : 5) * dt);
+      let ux = sp > 0.2 ? r.vx / sp : fx, uz = sp > 0.2 ? r.vz / sp : fz;
+      ux += (fx - ux) * k;
+      uz += (fz - uz) * k;
+      const ul = Math.hypot(ux, uz) || 1;
+      r.vx = (ux / ul) * ns;
+      r.vz = (uz / ul) * ns;
+      r.x += r.vx * dt;
+      r.z += r.vz * dt;
+      if (!r.done) {
+        const total = DERBY_LAPS * DERBY_CPS;
+        while (r.next < total) {
+          const c = this.derbyCp(r.next);
+          if (Math.hypot(r.x - c[0], r.z - c[1]) < 9) {
+            r.next++;
+            if (r.next % DERBY_CPS === 0 && r.next < total) this.toast(s, `🛷 Lap ${r.next / DERBY_CPS} done! One more. ${r.t.toFixed(1)} s`, "info");
+            continue;
+          }
+          const c2 = r.next + 1 < total ? this.derbyCp(r.next + 1) : null;
+          if (c2 && Math.hypot(r.x - c2[0], r.z - c2[1]) < 9) {
+            r.next++;
+            r.missed++;
+            this.toast(s, "Missed a marker! +3 s. Follow the green pillar.", "bad");
+            continue;
+          }
+          break;
+        }
+        if (r.next >= total) {
+          r.done = true;
+          const time = Math.round((r.t + r.missed * 3) * 100) / 100;
+          const npcs = derbyHeat(r.heat, lap);
+          r.place = npcs.filter((n) => n.T < time).length + 1;
+          r.t = time;
+          s.stats.fun += 15 + (4 - r.place) * 5;
+          this.attend(s, h);
+          let msg = `🏁 FINISH! ${time.toFixed(2)} s${r.missed ? ` (+${r.missed * 3} s missed markers)` : ""}: place ${r.place}/4.`;
+          if (r.place === 1) {
+            s.stats.money += 80;
+            msg += " You WIN the heat: €80 and a reindeer-hide medal. Your reindeer expects a share.";
+            this.achieve(s, "derby");
+          } else msg += ` Winner: ${npcs.sort((a, b) => a.T - b.T)[0].name} ${npcs[0].T.toFixed(2)} s.`;
+          this.toast(s, msg, r.place === 1 ? "good" : "info");
+        } else if (t > DERBY_HEAT - DERBY_LINEUP - 3) {
+          hs.sled = null;
+          return this.toast(s, "DNF. The heat is over; your reindeer has unionised and refuses to continue.", "bad");
+        }
+      }
+    }
+    p.x = r.x;
+    p.z = r.z;
+    p.y = this.wy(r.x, r.z) + 0.5; // standing in the sleigh
+    p.yaw = r.yaw;
+    p.vx = p.vy = p.vz = 0;
+    p.speed = 0;
+    p.grounded = true;
+  }
+
+  sledStatus(s: S): (SledRun & { wait: number; lap: number; laps: number; cps: number }) | null {
+    const r = this.state(s).sled;
+    if (!r) return null;
+    const wait = r.heat * DERBY_HEAT + DERBY_LINEUP - this.clock();
+    return { ...r, wait, lap: Math.min(DERBY_LAPS, Math.floor(r.next / DERBY_CPS) + 1), laps: DERBY_LAPS, cps: DERBY_CPS };
+  }
+
+  // ------------------------------------------------------------------ karaoke
+  /** Inside the karaoke bar during karaoke night? */
+  karaokeHere(s: S): Happening | null {
+    const K = this.P.karaoke;
+    if (!K || !s.interior || s.interior.id.split(":")[0] !== K.id) return null;
+    return this.active(s.time, "karaoke");
+  }
+
+  /** Result of a song (applied from EventSystem.tick). */
+  karaokeResult(s: S, h: Happening, res: { score: number; acc: number; combo: number; song: string; quit: boolean }): void {
+    const hs = this.state(s);
+    const st = s.stats;
+    const k = hs.kara && hs.kara.id === h.id ? hs.kara : (hs.kara = { id: h.id, best: 0, paid: false, sung: 0 });
+    k.sung++;
+    this.attend(s, h);
+    if (res.quit) {
+      st.fun += 2;
+      return this.toast(s, "You flee the stage mid-song. The crowd politely applauds the empty microphone.", "bad");
+    }
+    k.best = Math.max(k.best, res.score);
+    const field = karaokeField(h);
+    const place = field.filter((f) => f.score > k.best).length + 1;
+    st.fun += 8 + res.score / 40;
+    const crowd =
+      res.acc > 0.85 ? "The whole bar sings the chorus back at you. A ski instructor cries into his lonkero."
+      : res.acc > 0.65 ? "Solid! People are swaying. One guy lifts his lighter (it's a phone torch, it's 2026)."
+      : res.acc > 0.4 ? "Mixed reviews. The bartender turned the volume down 'by accident'."
+      : "Brutal. A dog outside howls in sympathy. The crowd claps, mostly so it stops.";
+    let msg = `🎤 "${res.song}": ${res.score} pts (${Math.round(res.acc * 100)} % on beat, best combo ${res.combo}). ${crowd} Leaderboard place ${place}/${field.length + 1}.`;
+    if (place === 1 && !k.paid) {
+      k.paid = true;
+      st.money += 50;
+      st.fun += 15;
+      msg += " TOP OF THE BOARD: a €50 bar tab!";
+      this.achieve(s, "karaoke");
+    }
+    this.toast(s, msg, res.acc > 0.5 ? "good" : "info");
+  }
+
+  private karaokeResults(s: S, h: Happening): void {
+    const hs = this.state(s);
+    const mine = hs.kara && hs.kara.id === h.id && hs.kara.best > 0 ? hs.kara.best : null;
+    const rows = [...karaokeField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])].sort((a, b) => b.t - a.t).slice(0, 4);
+    if (mine !== null || this.karaokeHere(s) || (s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id))
+      this.toast(s, `🎤 Karaoke night final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t}`).join(" · ")}`, "info");
+  }
+
   // ------------------------------------------------------------------ P: join in
   /** What P would do here (null = nothing). */
   action(s: S): { label: string; h: Happening } | null {
@@ -445,6 +880,17 @@ export class Rules {
           break;
         case "slalom":
           if (t >= 0 && !hs.run && near(s, this.P.slalom.office[0], this.P.slalom.office[1], 12)) return { label: "Register for the slalom (free snowmobile ride to the start)", h };
+          break;
+        case "bigair": {
+          const K = this.P.kicker;
+          const a = hs.air && hs.air.id === h.id ? hs.air : null;
+          if (t >= 0 && !a && near(s, K.table[0], K.table[1], 12)) return { label: "Register for Big Air (free snowmobile tow to the in-run)", h };
+          if (a && a.phase === "result" && a.tries < AIR_TRIES && (near(s, K.land[0], K.land[1], 250) || near(s, K.table[0], K.table[1], 30)))
+            return { label: `Snowmobile tow back up: jump ${a.tries + 1}/${AIR_TRIES}`, h };
+          break;
+        }
+        case "derby":
+          if (t >= 0 && !hs.sled && near(s, this.P.derby.tent[0], this.P.derby.tent[1], 10)) return { label: "Sign up for the next reindeer heat", h };
           break;
         case "sculpture":
           if (now >= h.end - 60) {
@@ -503,6 +949,35 @@ export class Rules {
           hs.bet = { id: h.id, deer: 0, amount: 20 };
           this.toast(s, `€20 on ${REINDEER[0]} (${REINDEER_ODDS[0]}:1). Press E again to switch reindeer before the start.`, "good");
         }
+        return true;
+      }
+      case "bigair": {
+        if (!st.hasSkis) {
+          this.toast(s, "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first.)", "bad");
+          return true;
+        }
+        let a = hs.air && hs.air.id === h.id ? hs.air : null;
+        if (!a) a = hs.air = { id: h.id, phase: "ready", tries: 0, t: 0, airT: 0, flip: 0, spin: 0, prevD: -99, best: 0, paid: false, last: null };
+        a.phase = "ready";
+        a.t = 0;
+        a.prevD = -99;
+        const K = this.P.kicker;
+        commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) }); // facing the kicker
+        if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
+        if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
+        this.toast(s, `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`, "good");
+        return true;
+      }
+      case "derby": {
+        const D = this.P.derby;
+        const now = this.clock();
+        let heat = Math.floor(now / DERBY_HEAT);
+        if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
+        const [gx, gz] = this.derbyGrid(0);
+        hs.sled = { id: h.id, heat, x: gx, z: gz, yaw: Math.atan2(-D.dir[0], -D.dir[1]), vx: 0, vz: 0, stam: 100, stop: 0, next: 0, missed: 0, t: 0, done: false, doneT: 0, place: 0 };
+        if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
+        const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
+        this.toast(s, `🛷 A herder hands you the reins. Heat starts in ${wait} s. W = "Hyvä poro!" (faster, but it tires), S = brake, A/D = steer. ${DERBY_LAPS} laps through the green pillars; it's ice, so steer early!`, "good");
         return true;
       }
       case "slalom": {

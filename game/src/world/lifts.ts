@@ -392,6 +392,7 @@ export class Lifts {
       const im = new THREE.InstancedMesh(geos[k](), lambertVC, counts[k]);
       im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       im.frustumCulled = false; // they move; bounding sphere would go stale
+      im.userData.up = new Uint8Array(counts[k]); // 1 = carrier on the uphill line (read by src/npc/riders.ts)
       this.carriers.set(k, im);
       this.group.add(im);
     }
@@ -441,6 +442,7 @@ export class Lifts {
         this.q.setFromEuler(this.e);
         this.m.compose(this.tmp, this.q, this.one);
         im.setMatrixAt(rt.carrierStart + k, this.m);
+        (im.userData.up as Uint8Array)[rt.carrierStart + k] = goingUp ? 1 : 0;
       }
       im.instanceMatrix.needsUpdate = true;
     }

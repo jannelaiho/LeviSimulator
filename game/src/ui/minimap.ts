@@ -7,6 +7,7 @@ import type { SimState } from "../sim";
 import type { VenueData, World } from "../types";
 import type { RemotePlayer } from "../net/remotes";
 import { VENUE_COLOR } from "./map";
+import { DIFFICULTY_COLOR, type Pt } from "../types";
 import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
 
@@ -18,9 +19,12 @@ const CSS = `
 .minimap-zoom.show{opacity:1}
 `;
 const SIZE = 180;
-const SPANS = [250, 500, 1000, 2000]; // metres across the map
+const SPANS = [120, 200, 350, 700, 1500]; // metres across the map
+const DEFAULT_ZOOM = 1;
+/** below this span roads / buildings / pistes are drawn as sharp vectors over the (blurry when zoomed) base layer */
+const VECTOR_SPAN = 800;
 const REDRAW = 1 / 12;
-const STORE = "levisim.minimap.v1";
+const STORE = "levisim.minimap.v2"; // v2: closer zoom levels (old saved zoom index no longer matches)
 const TAU = Math.PI * 2;
 
 interface Net {
@@ -36,7 +40,9 @@ export class Minimap {
   private px: number; // device pixels
   private dpr: number;
   private on = true;
-  private zoom = 1;
+  private zoom = DEFAULT_ZOOM;
+  /** vector shapes with bounding boxes, for close zooms */
+  private shapes: { kind: "bld" | "road" | "piste" | "lift"; pts: Pt[]; w: number; col: string; fill: boolean; x0: number; z0: number; x1: number; z1: number }[] = [];
   private allowed = false;
   private t = 0;
   private zoomT = 0;
@@ -65,6 +71,7 @@ export class Minimap {
     this.zoomTag.className = "minimap-zoom";
     parent.append(this.root, this.zoomTag);
     for (const v of world.features.venues) this.venueById.set(v.id, v);
+    this.buildShapes();
 
     try {
       const s = JSON.parse(localStorage.getItem(STORE) ?? "null") as { on?: boolean; zoom?: number } | null;
@@ -169,6 +176,64 @@ export class Minimap {
     return this.doorOf(id) ?? this.doorOf(id.split(":")[0]);
   }
 
+  private buildShapes(): void {
+    const f = this.world.features;
+    const add = (kind: "bld" | "road" | "piste" | "lift", pts: Pt[], w: number, col: string, fill: boolean) => {
+      if (pts.length < 2) return;
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const [x, z] of pts) {
+        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+      }
+      this.shapes.push({ kind, pts, w, col, fill, x0, z0, x1, z1 });
+    };
+    for (const p of f.pistes) {
+      if (p.type !== "downhill" && p.type !== "snow_park" && p.type !== "sled") continue;
+      add("piste", p.points, p.area ? 0 : 14, DIFFICULTY_COLOR[p.difficulty], p.area);
+    }
+    for (const r of f.roads) {
+      if (r.kind === "track") continue;
+      const col = r.kind === "main" ? "#c9d2e3" : r.kind === "path" ? "rgba(200,210,230,0.45)" : "#9aa6bd";
+      add("road", r.points, Math.max(r.kind === "path" ? 1.5 : 4, r.width), col, false);
+    }
+    for (const b of f.buildings) add("bld", b.points, 0, b.venueId ? "#6d7fa6" : "#4a5878", true);
+    for (const l of f.lifts) add("lift", l.points, 0, "rgba(255,255,255,0.85)", false);
+  }
+
+  /** Sharp roads, pistes, buildings and lifts around the player (close zoom levels). */
+  private drawVectors(c: CanvasRenderingContext2D, cx: number, cz: number, span: number, k: number, R: number): void {
+    const half = span * 0.75;
+    const dpr = this.dpr;
+    c.lineCap = c.lineJoin = "round";
+    for (const pass of ["piste", "road", "bld", "lift"] as const) {
+      for (const sh of this.shapes) {
+        if (sh.kind !== pass || sh.x1 < cx - half || sh.x0 > cx + half || sh.z1 < cz - half || sh.z0 > cz + half) continue;
+        c.beginPath();
+        for (let i = 0; i < sh.pts.length; i++) {
+          const x = (sh.pts[i][0] - cx) * k + R, y = (sh.pts[i][1] - cz) * k + R;
+          if (i) c.lineTo(x, y);
+          else c.moveTo(x, y);
+        }
+        if (sh.fill) {
+          c.closePath();
+          c.fillStyle = pass === "piste" ? sh.col + "40" : sh.col;
+          c.fill();
+          if (pass === "bld") {
+            c.strokeStyle = "rgba(10,16,30,0.8)";
+            c.lineWidth = dpr;
+            c.stroke();
+          }
+        } else {
+          c.strokeStyle = sh.col;
+          c.lineWidth = pass === "lift" ? 1.5 * dpr : Math.max(pass === "piste" ? 3 * dpr : 1.5 * dpr, sh.w * k);
+          if (pass === "piste") c.globalAlpha = 0.75;
+          c.stroke();
+          c.globalAlpha = 1;
+        }
+      }
+    }
+  }
+
   private draw(): void {
     const c = this.ctx;
     const S = this.px;
@@ -192,8 +257,10 @@ export class Minimap {
     c.imageSmoothingEnabled = true;
     c.drawImage(this.layer, (cx - span / 2 + h) * lk, (cz - span / 2 + h) * lk, span * lk, span * lk, 0, 0, S, S);
 
+    if (span <= VECTOR_SPAN) this.drawVectors(c, cx, cz, span, k, R);
+
     // venues (closest zoom only, keeps it simple)
-    if (span <= 250) {
+    if (span <= 350) {
       const r = (span <= 500 ? 2.2 : 1.6) * dpr;
       c.strokeStyle = "rgba(0,0,0,0.7)";
       c.lineWidth = dpr;

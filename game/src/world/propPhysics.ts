@@ -79,6 +79,29 @@ export class PropPhysics {
     return true;
   }
 
+  /**
+   * A loaded save says this prop was carried off (e.g. the sign in your hands): take it down and hide it
+   * without the topple animation, so the post stays empty until giveBack(). True if it is now taken.
+   */
+  takeAwaySilently(id: number): boolean {
+    if (this.takeAway(id)) return true;
+    const props = propsRegistry.current;
+    const k = props?.knockables()[id];
+    if (!props || !k) return false;
+    const got = props.detachKnockable(id);
+    if (!got) return false;
+    const root = new THREE.Group();
+    for (const p of got.parts) root.add(new THREE.Mesh(p.geo, p.mat));
+    root.position.set(k.x, k.y, k.z);
+    root.visible = false;
+    this.group.add(root);
+    this.flying.push({
+      id, kind: k.kind, root, tall: KNOCK_SPEC[k.kind].tall, x: k.x, y: k.y, z: k.z, vx: 0, vy: 0, vz: 0, ang: 0, angV: 0,
+      axis: new THREE.Vector3(1, 0, 0), spin: new THREE.Vector3(), rest: true, age: 0, squash: 1, taken: true,
+    });
+    return true;
+  }
+
   /** Put a carried-off prop back up where it stood (its spot respawned). */
   giveBack(id: number): void {
     const i = this.flying.findIndex((q) => q.id === id && q.taken);

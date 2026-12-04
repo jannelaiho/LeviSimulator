@@ -75,7 +75,6 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   // forgiving: only a clearly botched rotation crashes you; on foot you'd have to really try
   const flipTol = onSkis ? 1.25 : 1.7;
   const spinTol = onSkis ? 1.3 : 1.7;
-  if (Math.abs(flipRes) > 0.5 && Math.abs(flipRes) <= flipTol) toast(s, pick(s, ["Sketchy landing, but you ride it out!", "Wobbly... and saved!"]), "info");
   if (Math.abs(flipRes) > flipTol) {
     return flipRes * Math.sign(t.flip || 1) > 0
       ? pick(s, ["Over-rotated. You land on your back and keep going. YARD SALE!", "Too much flip. The mountain catches you with your face."])

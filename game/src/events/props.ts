@@ -196,6 +196,45 @@ function steamStack(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.6, 0.8, 0.9, 8).translate(0, 0.45, 0), color: C("#3a3a40") }]);
 }
 
+/** Big-air kicker: snow wedge, lip at z = 0, in-run ramp rising from z = +len; forward is -z. */
+function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
+  const N = 8;
+  const prof: [number, number][] = [];
+  for (let i = 0; i <= N; i++) {
+    const z = len * (1 - i / N);
+    prof.push([z, H * Math.pow(i / N, 1.6)]);
+  }
+  const P: number[] = [];
+  const tri = (a: number[], b: number[], c: number[]) => P.push(...a, ...b, ...c);
+  const hw = W / 2, base = -0.6;
+  for (let i = 0; i < N; i++) {
+    const [z0, y0] = prof[i], [z1, y1] = prof[i + 1];
+    // top (snow), facing up/back
+    tri([-hw, y0, z0], [hw, y0, z0], [hw, y1, z1]);
+    tri([-hw, y0, z0], [hw, y1, z1], [-hw, y1, z1]);
+    // sides
+    tri([-hw, base, z0], [-hw, y0, z0], [-hw, y1, z1]);
+    tri([-hw, base, z0], [-hw, y1, z1], [-hw, base, z1]);
+    tri([hw, base, z0], [hw, y1, z1], [hw, y0, z0]);
+    tri([hw, base, z0], [hw, base, z1], [hw, y1, z1]);
+  }
+  // vertical front face under the lip
+  tri([-hw, base, 0], [-hw, H, 0], [hw, H, 0]);
+  tri([-hw, base, 0], [hw, H, 0], [hw, base, 0]);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.computeVertexNormals();
+  const lip = box(W + 0.05, 0.08, 0.12).translate(0, H + 0.02, 0.04);
+  const markL = box(0.12, 0.6, 0.12).translate(-hw - 0.2, H - 0.1, 0.1);
+  const markR = box(0.12, 0.6, 0.12).translate(hw + 0.2, H - 0.1, 0.1);
+  return protoGeo([
+    { geo: g, color: C("#f4f8ff") },
+    { geo: lip, color: C("#1f6fd1") },
+    { geo: markL, color: C("#ff8a1a") },
+    { geo: markR, color: C("#ff8a1a") },
+  ]);
+}
+
 export class EventProps {
   readonly group = new THREE.Group();
   readonly deer: InstBatch;
@@ -212,6 +251,7 @@ export class EventProps {
   readonly foam: InstBatch;
   readonly stalls: InstBatch;
   readonly stoves: InstBatch;
+  readonly kickers: InstBatch;
   private all: InstBatch[];
 
   constructor() {
@@ -234,7 +274,8 @@ export class EventProps {
     this.foam = new InstBatch(foamBlob(), new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#556070") }), 160, "ev-foam");
     this.stalls = new InstBatch(stall(), lam, 4, "ev-stalls");
     this.stoves = new InstBatch(steamStack(), lam, 2, "ev-stoves");
-    this.all = [this.deer, this.legs, this.sleighs, this.bus, this.poles, this.flags, this.cases, this.huts, this.banners, this.blocks, ...this.sculpt, this.foam, this.stalls, this.stoves];
+    this.kickers = new InstBatch(kicker(), snow, 1, "ev-kicker");
+    this.all = [this.deer, this.legs, this.sleighs, this.bus, this.poles, this.flags, this.cases, this.huts, this.banners, this.blocks, ...this.sculpt, this.foam, this.stalls, this.stoves, this.kickers];
     // per-instance colours for gate flags & suitcases
     for (const b of [this.flags, this.cases]) b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3);
     for (const b of this.all) this.group.add(b.mesh);

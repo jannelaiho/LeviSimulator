@@ -72,6 +72,8 @@ export const F = {
   sing: 512,
   sleep: 1024,
   plunge: 2048,
+  /** double-poling (mode "ski" outdoors only; reuses the indoor-only dance bit, so no server change is needed) */
+  pole: 256,
   cup: 4096,
   // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
   swingA: 8192,

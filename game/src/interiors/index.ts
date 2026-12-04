@@ -33,6 +33,7 @@ import { buildInterior, type BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { InteriorLife, dancePose, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
+import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 
@@ -77,6 +78,19 @@ interface ExtraDoor {
   kind: InteriorKind;
   door: [number, number];
   yaw: number;
+}
+
+/** A character drawn in the current interior (see InteriorSystem.afterDraw). id -1 = the local player. */
+export interface IndoorFigure {
+  id: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pose: Pose;
+  look: Look;
+  /** wire flags (remotes) */
+  flags: number;
 }
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
@@ -132,7 +146,13 @@ export class InteriorSystem {
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
   private remoteBatch = new CharacterBatch(44, "interior-remotes");
-  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number }>();
+  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number; x: number; y: number; z: number; yaw: number; look: Look; flags: number }>();
+  /**
+   * Called at the end of frame() while inside, once everybody is posed: hand-held props (weapons,
+   * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
+   */
+  afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
+  private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
@@ -671,6 +691,11 @@ export class InteriorSystem {
     this.life.pOverlay = fn;
   }
 
+  /** Held-weapon arm pose on the local player's indoor figure when standing / walking (src/player/crime.ts). */
+  set playerHold(fn: ((p: Pose) => void) | null) {
+    this.life.pHold = fn;
+  }
+
   /** Bits for the multiplayer wire (what the local player is doing in here). */
   wireFlags(): number {
     let f = 0;
@@ -791,6 +816,15 @@ export class InteriorSystem {
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
     this.updateRemotes(dt, clock, beat, e.lay);
+    if (this.afterDraw) {
+      // hand-held props: local figure + remotes in this room
+      const f = this.figs;
+      f.length = 0;
+      const d = this.life.pDrawn;
+      f.push({ id: -1, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pose: this.life.playerPose, look: this.life.pLook, flags: 0 });
+      for (const [id, rp] of this.remotePoses) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags });
+      this.afterDraw(f);
+    }
 
     // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
@@ -849,7 +883,7 @@ export class InteriorSystem {
       seen.add(r.id);
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
-        rp = { pose: newPose(), tag: makeTag(r.nick, r.look.jacket), phase: 0 };
+        rp = { pose: newPose(), tag: makeTag(r.nick, r.look.jacket), phase: 0, x: 0, y: 0, z: 0, yaw: 0, look: r.look, flags: 0 };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
       }
@@ -885,8 +919,17 @@ export class InteriorSystem {
       }
       if (c.flags & NF.plunge) y -= 1.1;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
-      if (!(c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge))) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
+      const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
+      // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
+      if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
+      if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
       rb.add(c.x, y, c.z, c.yaw, p, r.look, 0);
+      rp.x = c.x;
+      rp.y = y;
+      rp.z = c.z;
+      rp.yaw = c.yaw;
+      rp.look = r.look;
+      rp.flags = c.flags;
       rp.tag.position.set(c.x, headY, c.z);
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);

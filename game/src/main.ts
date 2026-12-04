@@ -45,8 +45,10 @@ import { IceView } from "./player/ice";
 import { ActionKeys, promptFor } from "./player/actions";
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
+import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
 import type { Look } from "./npc/rig";
 import { Graphics, mountQualitySetting } from "./render";
+import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -204,6 +206,7 @@ async function main(): Promise<void> {
   brawl.hooks = crime;
   brawl.toast = (text) => hud.toast({ text, kind: "bad" });
   crime.connectNet(net);
+  crime.connectInteriors(interiors); // held weapons drawn indoors too
   drive.connectNet(net, commands);
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
@@ -231,7 +234,7 @@ async function main(): Promise<void> {
   });
 
   renderer.domElement.addEventListener("click", () => {
-    if (playing && !menu.isOpen && !map.isOpen) controls.lock();
+    if (playing && !menu.isOpen && !map.isOpen && !phone.isOpen) controls.lock();
   });
 
   // ---- Menus
@@ -297,11 +300,21 @@ async function main(): Promise<void> {
   const wheels = new Wheels({
     hudRoot: hud.root, controls, avatar, npcs, interiors, net, rig, brawl, commands,
     getState: () => state, toggleMap, toast: (text) => hud.toast({ text, kind: "info" }),
+    openPhone: () => phone.open(),
+  });
+  // ---- phone (O / equipment wheel): src/player/phone.ts
+  const phone = new Phone({
+    hudRoot: hud.root, controls, rig, world, net, events, interiors, wheels: () => wheels, commands,
+    getState: () => state, toggleMap, toast: (text, kind = "info") => hud.toast({ text, kind }),
   });
 
+  /** seconds F has been held (-1 = not held / already fired): tap = punch, hold = haymaker */
+  let fHold = -1;
+  const F_HAYMAKER = 0.3;
   controls.onPress = (code, e) => {
     if (!playing) return;
     if (wheels.isOpen && wheels.onPress(code, e)) return;
+    if (phone.onPress(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
     if (net.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return;
     const p = state.player;
     if (code === "KeyH") return help.toggle();
@@ -317,6 +330,7 @@ async function main(): Promise<void> {
       return;
     }
     if (wheels.onPress(code, e)) return;
+    if (code === "Backspace") return quests.quitFocused(); // quit the tracked quest (press twice)
     if (code === "KeyM") return toggleMap(true);
     // old keys J (events panel) · Shift+J (arrow target) · P (join) · L (ping) still work, unlisted
     if (events.onKey(code, e, state, commands)) return;
@@ -333,17 +347,22 @@ async function main(): Promise<void> {
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else brawl.swing(shift ? "haymaker" : "punch");
+      else if (shift) brawl.swing("haymaker");
+      else fHold = 0; // tap F = punch on release, hold F = haymaker (see frame loop)
     }
     if (code === "KeyG") brawl.swing("shove"); // old alias for RMB
   };
   controls.onMouse = (button) => {
-    if (!playing || menu.isOpen || map.isOpen || help.isOpen) return;
+    if (!playing || menu.isOpen || map.isOpen || help.isOpen || phone.isOpen) return;
     if (button === 0) brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
     else if (button === 2) brawl.swing("shove");
   };
   controls.onRelease = (code) => {
     wheels.onRelease(code);
+    if (code === "KeyF" && fHold >= 0) {
+      fHold = -1;
+      if (playing && !state.interior && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
+    }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE") keys.release("E", state);
     if (code === "KeyQ") keys.release("Q", state);
@@ -458,6 +477,10 @@ async function main(): Promise<void> {
     const pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
     avatar.fight = state.brawl ?? null;
     wheels.update(paused ? 0 : dt);
+    if (fHold >= 0 && !paused && (fHold += dt) >= F_HAYMAKER) {
+      fHold = -1;
+      if (!state.interior && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker");
+    }
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
@@ -466,8 +489,10 @@ async function main(): Promise<void> {
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
     const mouse = wheels.filterMouse(controls.consumeMouse());
+    phone.update(dt); // selfie: swings the camera rig round in front of the player
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
+    weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k)); // shared weather (before the sky reads it)
     world.setTimeOfDay(hourOfDay(state));
     world.update(dt, camera);
     police.frame(playing && !map.isOpen && !help.isOpen);
@@ -511,6 +536,7 @@ async function main(): Promise<void> {
     gfx.setHour(hourOfDay(state));
     gfx.update(dt, pos);
     gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
+    phone.afterRender(renderer.domElement); // selfie snapshot (same frame as the render)
     effects.update(state, clock);
     audio.update(dt, state, camera, world, { playing, paused, menu: menu.isOpen, map: map.isOpen, help: help.isOpen, npcs });
 
@@ -519,7 +545,7 @@ async function main(): Promise<void> {
     if (hudT > 0.1 && playing) {
       hudT = 0;
       const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : null;
-      hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen);
+      hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
     }
   };
@@ -528,7 +554,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone };
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

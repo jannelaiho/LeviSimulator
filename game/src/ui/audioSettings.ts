@@ -7,7 +7,8 @@ import { audio, type AudioSettings } from "../audio";
 const CSS = `
 .snd-btn{position:fixed;left:14px;bottom:122px;z-index:60;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.25);
   background:rgba(12,20,34,.72);color:#e8f1ff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(4px)}
-.snd-btn:hover{background:rgba(30,46,72,.9)}
+.snd-btn{opacity:.3;transition:opacity .2s}
+.snd-btn:hover{background:rgba(30,46,72,.9);opacity:1}
 .snd-btn svg{width:20px;height:20px}
 .snd-panel{position:fixed;left:14px;bottom:168px;z-index:60;min-width:230px;padding:12px 14px;border-radius:10px;background:rgba(12,20,34,.9);
   color:#e8f1ff;font:13px/1.3 system-ui,sans-serif;border:1px solid rgba(255,255,255,.18);display:none;backdrop-filter:blur(6px)}

@@ -31,6 +31,9 @@ interface Run {
 
 interface Skier extends Body {
   active: boolean;
+  /** visual offset that eases out after a jump in the run position (run hand-offs), so nobody teleports */
+  jx: number;
+  jz: number;
   look: Look;
   seed: number;
   run: number;
@@ -182,7 +185,7 @@ export class Skiers {
       active: false, x: 0, y: 0, z: 0, r: 0.5, h: 1.9, role: "skier", look: makeLook(this.rng, "ski"), seed: 0, run: 0, s: 0,
       v: 0, vTarget: 8, amp: 4, wave: 22, phase: 0, base: 0, yaw: 0, yawRate: 0, board: false, plough: false, fallT: 0,
       fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0, patrol: false, akja: false, victim: null, groanT: 0,
-      kind: "person", fight: null, friends: null,
+      kind: "person", fight: null, friends: null, jx: 0, jz: 0,
     };
   }
 
@@ -224,6 +227,7 @@ export class Skiers {
     sk.seed = r.next() * 100;
     sk.fallT = 0;
     sk.restT = 0;
+    sk.jx = sk.jz = 0;
     sk.leader = null;
     sk.talkT = 0;
     sk.patrol = false;
@@ -290,7 +294,16 @@ export class Skiers {
         sk.vTarget = r.range(3, 4);
         sk.amp = 1.5;
         sk.wave = 14;
-        const kids = 3 + r.int(5);
+        let kids = 3 + r.int(5);
+        // the whole train spawns unseen (the kids trail the instructor by up to ~25 m)
+        if (!initial)
+          for (let k = 1; k <= kids; k++) {
+            this.at(run, Math.max(0, s - k * 3.2), pt);
+            if (!unseen(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760)) {
+              kids = k - 1;
+              break;
+            }
+          }
         const train: Skier[] = [sk];
         for (let k = 0; k < kids; k++) {
           const f = this.skiers.find((q) => !q.active);
@@ -307,9 +320,10 @@ export class Skiers {
           f.run = ri;
           f.s = Math.max(0, s - f.lag);
           f.active = true;
-          f.x = sk.x;
-          f.z = sk.z;
-          f.y = sk.y;
+          this.at(run, f.s, pt);
+          f.x = pt[0];
+          f.z = pt[1];
+          f.y = this.world.heightAt(f.x, f.z);
           train.push(f);
         }
         for (const t of train) t.friends = train;
@@ -341,7 +355,7 @@ export class Skiers {
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
       const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
       if (dPl > DESPAWN_R || ((atEnd || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
-        this.kill(sk);
+        this.kill(sk, c);
         active--;
         continue;
       }
@@ -403,7 +417,7 @@ export class Skiers {
             f.s = Math.max(0, sk.s - f.lag);
           }
         } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
-          this.kill(sk);
+          this.kill(sk, c);
           active--;
           continue;
         } else {
@@ -418,10 +432,20 @@ export class Skiers {
       const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
       const nx = -pt[3], nz = pt[2];
       const tx = pt[0] + nx * lat, tz = pt[1] + nz * lat;
-      const mx = tx - sk.x, mz = tz - sk.z;
+      // a jump in the run position (hand-off to a connecting run) eases out instead of teleporting
+      const ox = sk.x - (tx + sk.jx), oz = sk.z - (tz + sk.jz);
+      if (Math.hypot(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
+        sk.jx += ox;
+        sk.jz += oz;
+      }
+      const ek = Math.exp(-2.5 * dt);
+      sk.jx *= ek;
+      sk.jz *= ek;
+      if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
+      const mx = tx + sk.jx - sk.x, mz = tz + sk.jz - sk.z;
       const m = Math.hypot(mx, mz);
-      sk.x = tx;
-      sk.z = tz;
+      sk.x = tx + sk.jx;
+      sk.z = tz + sk.jz;
       sk.y = this.world.heightAt(sk.x, sk.z);
       if (m > 0.01 && sk.fallT <= 0) {
         const want = Math.atan2(-mx, -mz);
@@ -439,9 +463,14 @@ export class Skiers {
 
   budget = 1;
 
-  private kill(sk: Skier): void {
+  /** Despawn (the caller made sure sk is unseen). Followers still in view carry on as lone skiers. */
+  private kill(sk: Skier, c: Ctx): void {
     sk.active = false;
-    for (const f of this.skiers) if (f.leader === sk) f.active = false;
+    for (const f of this.skiers)
+      if (f.active && f.leader === sk) {
+        if (unseen(c, f.x, f.y, f.z, 760)) f.active = false;
+        else f.leader = null;
+      }
   }
 
   // ------------------------------------------------------------ lift queues
@@ -456,8 +485,9 @@ export class Skiers {
         want.add(`${l.id}|${h}`);
       }
     }
-    for (const k of this.queues.keys()) if (!want.has(k) && !this.queues.get(k)!.some((m) => m.fight)) this.queues.delete(k);
-    for (const k of want) if (!this.queues.has(k)) this.queues.set(k, this.makeQueue(k, life));
+    // queues are regenerated every game hour (= one real minute) and when you walk away: swap them only
+    // while nobody can see them, or whole crowds pop in / out at the bottom of the slope
+    this.syncGroups(c, this.queues, want, (k) => this.makeQueue(k, life));
     // selfie takers at viewpoints (lift tops, summit) in the blue-hour daylight
     const vw = new Set<string>();
     const hh = ((c.hour % 24) + 24) % 24;
@@ -467,8 +497,40 @@ export class Skiers {
         vw.add(`${i}|${h}|0`);
         if (hash01(i, h) < 0.6) vw.add(`${i}|${h}|1`);
       }
-    for (const k of this.views.keys()) if (!vw.has(k)) this.views.delete(k);
-    for (const k of vw) if (!this.views.has(k)) this.views.set(k, this.makeView(k));
+    this.syncGroups(c, this.views, vw, (k) => this.makeView(k));
+    this.primed = true;
+  }
+
+  private primed = false;
+  private pending = new Map<string, QueueMember[]>();
+
+  /**
+   * Bring a set of keyed groups in line with `want`, but only add or remove a group while all of its members
+   * are unseen (the first frame after start may place them freely). A group never shares its spot with its
+   * replacement: same prefix (lift / viewpoint) = same spot, so the new one waits for the old one to go.
+   */
+  private syncGroups(c: Ctx, groups: Map<string, QueueMember[]>, want: Set<string>, make: (k: string) => QueueMember[]): void {
+    const hidden = (g: QueueMember[]) => g.every((m) => unseen(c, m.x, m.y, m.z));
+    const spot = (k: string) => k.slice(0, k.indexOf("|"));
+    for (const [k, g] of groups) {
+      if (want.has(k) || g.some((m) => m.fight)) continue;
+      // an outdated group whose spot is still wanted stays until it can be swapped unseen
+      if (!this.primed || hidden(g)) groups.delete(k);
+    }
+    for (const k of want) {
+      if (groups.has(k)) continue;
+      const sp = spot(k);
+      let taken = false;
+      for (const o of groups.keys()) if (spot(o) === sp && o.split("|").slice(2).join("|") === k.split("|").slice(2).join("|")) taken = true;
+      if (taken) continue;
+      let g = this.pending.get(k);
+      if (!g) this.pending.set(k, (g = make(k)));
+      if (!this.primed || hidden(g)) {
+        groups.set(k, g);
+        this.pending.delete(k);
+      }
+    }
+    for (const k of this.pending.keys()) if (!want.has(k) && !groups.has(k)) this.pending.delete(k);
   }
 
   private makeView(key: string): QueueMember[] {

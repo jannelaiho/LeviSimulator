@@ -187,7 +187,8 @@ export class Graphics {
       }
       const n = m.name;
       const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
-      m.castShadow = !mat.transparent && !big && n !== "terrain" && n !== "terrain-detail" && n !== "trees-impostor" && n !== "trees-mid" && (mat as THREE.MeshLambertMaterial).alphaTest === 0;
+      // userData.noShadow: opt-out for fine detail that would only cost shadow-pass time (town facade trim)
+      m.castShadow = !m.userData.noShadow && !mat.transparent && !big && n !== "terrain" && n !== "terrain-detail" && n !== "trees-impostor" && n !== "trees-mid" && (mat as THREE.MeshLambertMaterial).alphaTest === 0;
     });
   }
 

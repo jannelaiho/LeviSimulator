@@ -26,8 +26,11 @@ import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { eventMarkers, type EvMarker } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps } from "./props";
-import { livePos, RACE_BETS, RACE_END, routePos, Rules, SCULPTURES, torchS } from "./rules";
-import { auroraForecast, celebOf, mmToClock, raceOrder, REINDEER, type Happening } from "./schedule";
+import { AIR_TRIES, DERBY_CPS, DERBY_HEAT, DERBY_LANES, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, JUDGES, livePos, RACE_BETS, RACE_END, RAMP_H, RAMP_L, routePos, Rules, SCULPTURES, torchS } from "./rules";
+import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, SONGS, type Happening } from "./schedule";
+import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
+import { registerAction, PRIORITY } from "../player/actions";
+import { hash01 } from "../npc/rng";
 import { EventsUi, type ArrowTarget } from "./ui";
 import type { Outfit } from "../npc/look";
 import type { Role } from "../npc/talk";
@@ -103,6 +106,13 @@ export class EventSystem {
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
+  /** karaoke night rhythm game (overlay) + where the mic is in the bar */
+  readonly karaoke: KaraokeGame;
+  private stage: { x: number; z: number; r: number } | null = null;
+  private pendingKara: { h: Happening; res: KaraokeResult } | null = null;
+  /** keys held (reindeer sled steering) */
+  private held = new Set<string>();
+  private airShown = "";
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
@@ -119,20 +129,76 @@ export class EventSystem {
     const sl = this.P.slalom;
     this.slalomLine = new Path([sl.start, ...sl.gates.map((q, i) => [q.x - q.ox * (i % 2 ? 1 : -1) * 1.2, q.z - q.oz * (i % 2 ? 1 : -1) * 1.2] as [number, number]), sl.finish]);
     if (o.net) o.net.onPing = (id, nick, x, z, label) => this.receivePing(id, nick, x, z, label);
+    this.rules.heightAt = (x, z) => o.world.heightAt(x, z);
+    // karaoke night: E at the stage of the karaoke bar starts the rhythm game (beats the plain "Grab the mic")
+    this.karaoke = new KaraokeGame(o.hudRoot);
+    try {
+      this.stage = this.P.karaoke ? karaokeStage(o.world, this.P.karaoke.venue) : null;
+    } catch (e) {
+      console.warn("karaoke stage", e);
+    }
+    registerAction({
+      id: "event:karaoke",
+      priority: PRIORITY.interior + 10,
+      where: "indoors",
+      label: (s) => {
+        if (this.karaoke.visible) return ""; // the overlay owns E (closes the board)
+        const h = this.karaokeAt(s);
+        return h ? `🎤 Sing at karaoke night: "${this.songFor(s, h).title.split(" (")[0]}"` : null;
+      },
+      run: (s, c) => {
+        if (this.karaoke.visible) return true;
+        const h = this.karaokeAt(s);
+        if (!h || !this.stage) return false;
+        const song = this.songFor(s, h);
+        c.push({ type: "interiorWarp", x: this.stage.x, z: this.stage.z - 0.6, yaw: Math.PI }); // on stage, facing the crowd
+        this.karaoke.start(song, h.start + this.sung(s, h) * 17, (res) => (this.pendingKara = { h, res }));
+        audio.play("cheer", null, { bus: "ui", gain: 0.3 });
+      },
+    });
+    addEventListener("keydown", (e) => this.held.add(e.code));
+    addEventListener("keyup", (e) => this.held.delete(e.code));
+    addEventListener("blur", () => this.held.clear());
+  }
+
+  private sung(s: SimState, h: Happening): number {
+    const k = (s as SimState & { happenings?: { kara?: { id: string; sung: number } | null } }).happenings?.kara;
+    return k && k.id === h.id ? k.sung : 0;
+  }
+  private songFor(s: SimState, h: Happening) {
+    return SONGS[(Math.floor(hash01(h.start, 61) * SONGS.length) + this.sung(s, h)) % SONGS.length];
+  }
+  /** Karaoke night is on, you're in the bar, near the mic and not singing already. */
+  private karaokeAt(s: SimState): Happening | null {
+    if (this.karaoke.visible || !this.stage || !s.interior || s.interior.seat >= 0) return null;
+    const h = this.rules.karaokeHere(s);
+    if (!h) return null;
+    return Math.hypot(s.interior.x - this.stage.x, s.interior.z - this.stage.z) <= Math.max(2.6, this.stage.r + 1) ? h : null;
   }
 
   // ------------------------------------------------------------------ sim hooks
   tick(s: SimState, dt: number, commands: Command[]): void {
     const before = s.events.length;
     this.lastState = s;
+    const k = this.held;
+    this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
+    this.rules.sledIn.r = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
     this.rules.tick(s, dt, commands);
+    if (this.pendingKara) {
+      const { h, res } = this.pendingKara;
+      this.pendingKara = null;
+      this.rules.karaokeResult(s, h, res);
+      if (!res.quit) {
+        const kb = (s as SimState & { happenings?: { kara?: { best: number } | null } }).happenings?.kara?.best ?? res.score;
+        const rows = [...karaokeField(h).map((f) => ({ name: f.name, score: f.score, me: false })), { name: "YOU", score: kb, me: true }].sort((a, b) => b.score - a.score);
+        this.karaoke.showBoard(rows);
+      }
+    }
     // mirror announcements into the chat so everyone online sees the same "📣" lines
     const net = this.o.net;
     if (net?.client.isOnline) for (let i = before; i < s.events.length; i++) if (s.events[i].text.startsWith("📣")) net.chat.line("sys", s.events[i].text);
-    for (let i = before; i < s.events.length; i++) {
-      const e = s.events[i];
-      if (e.text.startsWith("📣") || e.text.includes("Happening now")) e.text += e.text.startsWith("📣") ? "" : " Follow the beacon!";
-    }
+    // clean HUD: "📣 later today" announcements stay in the chat / map schedule, not as toasts
+    for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
     this.togetherBonus(s);
   }
 
@@ -288,6 +354,9 @@ export class EventSystem {
     // slalom run: pillar on the next gate (or the finish) + HUD race panel; the arrow points there
     const race = this.rules.slalomStatus(s);
     this.raceHud(race);
+    if (!race) this.contestHud(s, cam);
+    this.karaoke.frame();
+    if (this.karaoke.active && !this.rules.karaokeHere(s)) this.karaoke.hide();
     if (race) {
       const sl = this.P.slalom;
       const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
@@ -323,7 +392,7 @@ export class EventSystem {
         this.targets.push({ key: h.id, x: px, y: gy, z: pz, label: `${h.icon} ${h.title}${live ? "" : " " + mmToClock(h.start)}`, kind: "event" });
       }
       if (h.kind === "sculpture" && now >= h.start && now < h.start + 14 * 60) this.sculptures(h, now, cam);
-      if (!live && !(h.kind === "live" && soon) && !(h.kind === "reindeer" && soon) && !(h.kind === "slalom" && soon)) continue;
+      if (!live && !(h.kind === "live" && soon) && !(h.kind === "reindeer" && soon) && !(h.kind === "slalom" && soon) && !(h.kind === "bigair" && soon) && !(h.kind === "derby" && soon) && !(h.kind === "santa" && now >= h.end && now < h.end + 8)) continue;
       const d = Math.hypot(px - cam.x, pz - cam.z);
       switch (h.kind) {
         case "fireworks":
@@ -365,7 +434,16 @@ export class EventSystem {
           if (d < NEAR) this.celeb(h, now, pos);
           break;
         case "santa":
-          if (d < NEAR) this.santa(h, px, pz);
+          if (d < NEAR) this.santa(h, px, pz, now);
+          break;
+        case "bigair":
+          if (d < NEAR + 200) this.bigair(h, now, live);
+          break;
+        case "derby":
+          if (d < NEAR + 200) this.derby(h, now, live);
+          break;
+        case "karaoke":
+          if (d < NEAR && !indoors) this.karaokeDoor(h, px, pz, now);
           break;
       }
     }
@@ -425,26 +503,106 @@ export class EventSystem {
   }
 
   private raceEl: HTMLDivElement | null = null;
-  private raceHud(r: { next: number; total: number; t: number; missed: number; started: boolean } | null): void {
-    if (!r) {
+  /** The centred race / contest panel under the clock (null hides it). */
+  private hudPanel(html: string | null): void {
+    if (html === null || this.karaoke.visible) {
       if (this.raceEl) this.raceEl.style.display = "none";
       return;
     }
     if (!this.raceEl) {
       const e = (this.raceEl = document.createElement("div"));
-      e.className = "panel";
-      e.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:15px;pointer-events:none;min-width:320px";
+      e.className = "panel ev-race";
+      e.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:15px;pointer-events:none;min-width:320px;max-width:560px";
       this.o.hudRoot.append(e);
     }
     this.raceEl.style.display = "";
-    const gate = r.next < r.total ? `Gate <b>${r.next + 1}</b> / ${r.total}` : "<b>FINISH!</b> Go go go!";
-    const html = r.started
-      ? `<div style="font-size:20px;font-weight:700">⛷️ ${r.t.toFixed(1)} s${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 2} s</span>` : ""}</div><div>${gate} · follow the green pillar</div>`
-      : `<div style="font-size:18px;font-weight:700">⛷️ SLALOM: get ready!</div><div>Face downhill and push off (W). Ski through each gate at the <b>green pillar</b>.<br>Missed gate = +2 s · finish under the banner at the bottom.</div>`;
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
       this.raceEl.innerHTML = html;
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
     }
+  }
+
+  private raceHud(r: { next: number; total: number; t: number; missed: number; started: boolean } | null): void {
+    if (!r) return this.hudPanel(null);
+    const gate = r.next < r.total ? `Gate <b>${r.next + 1}</b> / ${r.total}` : "<b>FINISH!</b> Go go go!";
+    const html = r.started
+      ? `<div style="font-size:20px;font-weight:700">⛷️ ${r.t.toFixed(1)} s${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 2} s</span>` : ""}</div><div>${gate} · follow the green pillar</div>`
+      : `<div style="font-size:18px;font-weight:700">⛷️ SLALOM: get ready!</div><div>Face downhill and push off (W). Ski through each gate at the <b>green pillar</b>.<br>Missed gate = +2 s · finish under the banner at the bottom.</div>`;
+    this.hudPanel(html);
+  }
+
+  /** Big air / reindeer derby / karaoke: HUD panel, green beacon + arrow on the next thing to do. */
+  private contestHud(s: SimState, cam: THREE.Vector3): void {
+    const w = this.o.world;
+    const T = (h: string) => `<div style="font-size:18px;font-weight:700">${h}</div>`;
+    const a = this.rules.airStatus(s);
+    if (a) {
+      const K = this.P.kicker;
+      const h = this.rules.active(s.time, "bigair");
+      let html: string;
+      if (a.phase === "ready") {
+        const gy = w.heightAt(K.lip[0], K.lip[1]);
+        this.beacons.add(K.lip[0], gy + RAMP_H, K.lip[1], "🎿", "quest", cam, true);
+        this.targets.push({ key: "race", x: K.lip[0], y: gy, z: K.lip[1], label: "🎿 Kicker", kind: "quest" });
+        const kmh = Math.round(Math.hypot(s.player.vx, s.player.vz) * 3.6);
+        html = `${T(`🎿 BIG AIR · jump ${a.tries + 1}/${AIR_TRIES} · ${kmh} km/h`)}<div>Push off (<b>W</b>) and ride straight over the kicker at the <b>green pillar</b>.<br>In the air: let go of W, then hold <b>S</b> backflip · <b>W</b> frontflip · <b>A</b>/<b>D</b> spin. Land upright!</div>`;
+      } else if (a.phase === "air") {
+        const t = s.player.trick;
+        const deg = (v: number) => Math.round((Math.abs(v) * 180) / Math.PI);
+        html = `<div style="font-size:24px;font-weight:800;color:#7dff9a">AIR ${a.airT.toFixed(1)} s</div><div>flip ${deg(t?.flip ?? a.flip)}° · spin ${deg(t?.spin ?? a.spin)}°</div>`;
+      } else {
+        const L = a.last;
+        html = L
+          ? `${T(`${L.landed ? "🎿" : "💥"} ${L.name} · ${L.air.toFixed(1)} s air`)}<div>${JUDGES.map((j, i) => `${j} <b>${L.judges[i].toFixed(1)}</b>`).join(" · ")}<br>= <b style="font-size:18px">${L.total.toFixed(1)}</b> / 30</div>`
+          : T("🎿 BIG AIR");
+        if (h) {
+          const rows = [...bigairField(h).map((f) => ({ n: f.name, v: f.score, me: false })), ...(a.best > 0 ? [{ n: "YOU", v: a.best, me: true }] : [])].sort((x, y) => y.v - x.v).slice(0, 5);
+          html += `<div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v.toFixed(1)}</span>`).join(" · ")}</div>`;
+        }
+        if (a.tries < AIR_TRIES) {
+          html += `<div style="margin-top:4px"><b>E</b> at the landing or the judges' table: snowmobile tow back up (${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)</div>`;
+          const near = Math.hypot(s.player.x - K.land[0], s.player.z - K.land[1]) < 250 || Math.hypot(s.player.x - K.table[0], s.player.z - K.table[1]) < 30;
+          if (!near) {
+            const gy = w.heightAt(K.table[0], K.table[1]);
+            this.beacons.add(K.table[0], gy, K.table[1], "🎿", "quest", cam, true);
+            this.targets.push({ key: "race", x: K.table[0], y: gy, z: K.table[1], label: "🎿 Judges' table", kind: "quest" });
+          }
+        } else if (h) html += `<div style="margin-top:4px">No jumps left · final results at ${mmToClock(h.end)}</div>`;
+      }
+      return this.hudPanel(html);
+    }
+    const r = this.rules.sledStatus(s);
+    if (r) {
+      let html: string;
+      if (r.done) {
+        html = `${T(`🏁 ${r.t.toFixed(2)} s · place ${r.place}/4`)}<div>${r.place === 1 ? "Heat winner! Your reindeer demands lichen." : "Your reindeer is proud of you anyway. Probably."}</div>`;
+      } else if (r.wait > 0) {
+        html = `${T(`🛷 REINDEER DERBY · heat starts in ${Math.ceil(r.wait)} s`)}<div><b>W</b> = "Hyvä poro!" (faster, tires it) · <b>S</b> = brake · <b>A</b>/<b>D</b> = steer<br>${r.laps} laps through the <b>green pillars</b>. It's ice: the sled slides, steer early!</div>`;
+      } else {
+        const c = this.rules.derbyCp(r.next);
+        const gy = w.heightAt(c[0], c[1]);
+        const last = r.next === r.laps * r.cps - 1;
+        this.beacons.add(c[0], gy, c[1], last ? "🏁" : "🚩", "quest", cam, true);
+        this.targets.push({ key: "race", x: c[0], y: gy, z: c[1], label: last ? "🏁 FINISH" : `🚩 Marker ${(r.next % r.cps) + 1}/${r.cps}`, kind: "quest" });
+        const lap = this.P.derby.loop.total;
+        const me = (r.next / r.cps) * lap;
+        const pos = 1 + derbyHeat(r.heat, lap).filter((n) => derbyNpcS(n, r.t, lap * DERBY_LAPS) > me + 2).length;
+        const sp = Math.round(Math.hypot(r.vx, r.vz) * 3.6);
+        const bar = `<span style="display:inline-block;width:120px;height:8px;border-radius:4px;background:#333;vertical-align:middle"><span style="display:block;height:8px;border-radius:4px;width:${Math.round(r.stam * 1.2)}px;background:${r.stam > 30 ? "#7dff6a" : "#ff6a4a"}"></span></span>`;
+        html = `<div style="font-size:20px;font-weight:700">🛷 ${r.t.toFixed(1)} s · P${pos}/4${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 3} s</span>` : ""}</div><div>Lap <b>${r.lap}</b>/${r.laps} · marker ${(r.next % r.cps) + 1}/${r.cps} · ${sp} km/h</div><div>Reindeer stamina ${bar}${r.stop > 0 ? " <b style=\"color:#ff7a6a\">eating lichen…</b>" : ""}</div>`;
+      }
+      return this.hudPanel(html);
+    }
+    const kh = this.rules.karaokeHere(s);
+    if (kh && this.P.karaoke) {
+      const hs = (s as SimState & { happenings?: { kara?: { id: string; best: number } | null } }).happenings?.kara;
+      const best = hs && hs.id === kh.id && hs.best > 0 ? hs.best : 0;
+      const rows = [...karaokeField(kh).map((f) => ({ n: f.name, v: f.score, me: false })), ...(best ? [{ n: "YOU", v: best, me: true }] : [])].sort((x, y) => y.v - x.v).slice(0, 4);
+      return this.hudPanel(
+        `${T(`🎤 KARAOKE NIGHT at ${this.P.karaoke.name}`)}<div>Walk up to the pink <b>KARAOKE</b> sign on the stage and press <b>E</b> to sing.<br>Hit <b>← ↓ ↑ →</b> on the beat; the crowd is the jury.</div><div style="margin-top:4px;font-size:13px">${rows.map((r, i) => `<span style="${r.me ? "color:#7dff9a;font-weight:700" : ""}">${i + 1}. ${r.n} ${r.v}</span>`).join(" · ")}</div>`,
+      );
+    }
+    this.hudPanel(null);
   }
 
   private pickTarget(px: number, pz: number): ArrowTarget | null {
@@ -457,11 +615,13 @@ export class EventSystem {
     if (quest) return Math.hypot(quest.x - px, quest.z - pz) < 6 ? null : quest;
     const ping = this.targets.find((t) => t.kind === "ping");
     if (ping) return ping;
-    let best: ArrowTarget | null = null, bd = Infinity;
+    // clean HUD: no automatic arrow to far-away or upcoming happenings (pick one on the map, M)
+    let best: ArrowTarget | null = null, bd = 600;
     for (const t of this.targets) {
       if (t.kind === "hotspot" || t.kind === "quest") continue;
       const live = !/\d\d:\d\d$/.test(t.label);
-      const d = Math.hypot(t.x - px, t.z - pz) + (live ? 0 : 5000);
+      if (!live) continue;
+      const d = Math.hypot(t.x - px, t.z - pz);
       if (d < bd) {
         bd = d;
         best = t;
@@ -857,11 +1017,24 @@ export class EventSystem {
     this.chant(h.id, [`It's ${ce.name.split(" ")[0]}!!`, "Can I get a selfie?!", "Sign my helmet!", "I'm your biggest fan (since today)", "Ho-hoo, autograph!"], x, this.y(x, z) + 2.5, z, 3.5);
   }
 
-  private santa(h: Happening, x: number, z: number): void {
+  private santa(h: Happening, x0: number, z0: number, now: number): void {
     const sq = this.P.square;
-    const yaw = yawOf(sq[0] - x, sq[1] - z) + Math.PI / 2;
-    const y = this.y(x, z);
+    const yaw = yawOf(sq[0] - x0, sq[1] - z0) + Math.PI / 2;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    if (now >= h.end) {
+      // the visit is over: Joulupukki waves, the reindeer pull the sleigh away (the kids walk off by themselves)
+      const k = now - h.end;
+      const go = k < 0.6 ? 0 : (k - 0.6) * (k - 0.6) * 4;
+      const x = x0 + fx * go, z = z0 + fz * go, y = this.y(x, z);
+      this.props.sleighs.add(x, y, z, yaw, 1.3);
+      for (const lat of [-0.7, 0.7]) this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y, z + fz * 4 - Math.sin(yaw) * lat, yaw, this.time * 10, go > 0 ? 1 : 0);
+      const s = this.actors.get(`${h.id}:santa`, "local", "local");
+      this.actors.set(s, x - fx * 0.3, y + 0.55, z - fz * 0.3, yaw, k < 0.6 ? "wave" : "sit");
+      this.chant(`${h.id}:bye`, ["HO HO HOO! Hyvää joulua!", "Be nice, everyone!", "See you next year!"], x, y + 2.6, z, 3);
+      return;
+    }
+    const x = x0, z = z0;
+    const y = this.y(x, z);
     this.props.sleighs.add(x, y, z, yaw, 1.3);
     for (const lat of [-0.7, 0.7]) {
       const rx = Math.cos(yaw) * lat, rz = -Math.sin(yaw) * lat;
@@ -917,6 +1090,188 @@ export class EventSystem {
       }
       if (live && Math.hypot(x - cam.x, z - cam.z) < 25) this.chant(`${h.id}:${i}`, [`"${SCULPTURES[k]}"`, "Is that… a reindeer?", "Needs more nose", "Vote for this one! (E)"], x, y + 4.5 * build + 0.8, z, 7);
     });
+  }
+
+  // ------------------------------------------------------------------ big air
+  private bigair(h: Happening, now: number, live: boolean): void {
+    const K = this.P.kicker;
+    const [lx, lz] = K.lip;
+    const [dx, dz] = K.dir;
+    const yaw = yawOf(dx, dz);
+    const ly = this.y(lx, lz);
+    const back = this.y(lx - dx * RAMP_L, lz - dz * RAMP_L);
+    this.props.kickers.add(lx, ly, lz, yaw, 1, 1, 1, -Math.atan2(back - ly, RAMP_L));
+    // start hut at the top of the in-run, judges' table + banner at the landing
+    const [sx, sz] = K.start;
+    this.props.huts.add(sx - dz * 6, this.y(sx - dz * 6, sz + dx * 6), sz + dx * 6, yaw);
+    const [tx, tz] = K.table, [ax, az] = K.land;
+    this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(ax - tx, az - tz) + Math.PI);
+    this.props.banners.add(ax + dx * 18, this.y(ax + dx * 18, az + dz * 18), az + dz * 18, yaw + Math.PI / 2);
+    // three judges behind the table, holding up cards after each jump
+    const fx = (ax - tx) / 16, fz = (az - tz) / 16;
+    const rs = this.rules.airStatus(this.lastState!);
+    const shown = rs?.last ? `${rs.id}:${rs.tries}` : "";
+    const fresh = shown && shown !== this.airShown;
+    JUDGES.forEach((name, i) => {
+      const lat = (i - 1) * 1.1;
+      const jx = tx - fx * 0.9 - fz * lat, jz = tz - fz * 0.9 + fx * lat;
+      const a = this.actors.get(`${h.id}:j${i}`, "local", "local", (l) => {
+        l.jacket = C(["#1f3f9f", "#c8141c", "#ffd21a"][i]);
+        l.hatType = 2;
+      });
+      const card = !!rs?.last && this.time - this.airCardT < 6;
+      this.actors.set(a, jx, this.y(jx, jz), jz, yawOf(fx, fz), card ? "cheer" : i === 1 ? "phone" : "idle");
+      if (fresh && rs?.last) this.say(`${name.split(" ")[0]}: ${rs.last.judges[i].toFixed(1)}`, jx, this.y(jx, jz) + 2.3, jz, false);
+    });
+    if (fresh) {
+      this.airShown = shown;
+      this.airCardT = this.time;
+      audio.play(rs!.last!.landed ? "cheer" : "groan", { x: ax, y: this.y(ax, az) + 1.5, z: az }, { gain: 0.8, ref: 20 });
+    }
+    this.spectators(`${h.id}:fans`, 14, ax - dz * 13, az + dx * 13, 6, 25, now - h.start, "cheer", [ax, az], "ski", "skier");
+    if (!live) return;
+    // NPC demo jumpers: one every 40 s, straight down the in-run, launch, spin, land, ride out
+    const field = bigairField(h);
+    const cyc = 40;
+    const n = Math.floor((now - h.start) / cyc);
+    const t = (now - h.start) % cyc;
+    const rider = field[((n % field.length) + field.length) % field.length];
+    const a = this.actors.get(`${h.id}:rider${n % 5}`, "ski", "skier", (l) => (l.hatType = 1));
+    const v = 14, acc = (v * v) / (2 * 50), tIn = v / acc;
+    const P = K.path;
+    if (t < tIn) {
+      const sIn = 0.5 * acc * t * t;
+      o4[0] = K.start[0] + dx * sIn;
+      o4[1] = K.start[1] + dz * sIn;
+      o4[2] = dx;
+      o4[3] = dz;
+      let y = this.y(o4[0], o4[1]);
+      const d = (o4[0] - lx) * dx + (o4[1] - lz) * dz;
+      if (d > -RAMP_L && d < 0) y += RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6);
+      this.actors.set(a, o4[0], y, o4[1], yawOf(o4[2], o4[3]), "ski", v);
+    } else {
+      // ballistic flight from the lip, then down the landing
+      const vy = Math.min(13, 2.8 + 0.62 * v);
+      const y0 = ly + RAMP_H;
+      let tl = 0.2;
+      while (tl < 5 && y0 + vy * tl - 4.9 * tl * tl > this.y(lx + dx * v * tl, lz + dz * v * tl)) tl += 0.05;
+      const ta = t - tIn;
+      if (ta < tl) {
+        const x = lx + dx * v * ta, z = lz + dz * v * ta;
+        const spin = rider.spin * Math.PI * Math.min(1, ta / (tl * 0.85));
+        this.actors.set(a, x, y0 + vy * ta - 4.9 * ta * ta, z, yaw + spin, "ski", v);
+      } else {
+        const ro = ta - tl;
+        const sOut = K.s + v * tl + Math.min(v * ro - 1.2 * ro * ro, (v * v) / 2.4);
+        P.at(Math.min(P.total - 1, sOut), o4);
+        const stopped = ro > v / 1.2;
+        this.actors.set(a, o4[0], this.y(o4[0], o4[1]), o4[1], yawOf(o4[2], o4[3]) + (rider.spin % 2 ? Math.PI : 0), stopped ? "cheer" : "ski", stopped ? 0 : v - 1.2 * ro);
+        if (ro < 0.1) {
+          this.say(`${rider.name.split(" ")[0]}: ${rider.trick}!`, o4[0], this.y(o4[0], o4[1]) + 2.4, o4[1], false);
+          audio.play("cheer", { x: ax, y: this.y(ax, az) + 1.5, z: az }, { gain: 0.6, ref: 15 });
+        }
+        if (ro > 1 && ro < 1.2) JUDGES.forEach((_, i) => {
+          const lat = (i - 1) * 1.1;
+          const jx = tx - fx * 0.9 - fz * lat, jz = tz - fz * 0.9 + fx * lat;
+          this.say((Math.round((rider.score / 3 + (hash01(n, i) - 0.5) * 1.5) * 2) / 2).toFixed(1), jx, this.y(jx, jz) + 2.3, jz);
+        });
+      }
+    }
+    this.chant(`${h.id}:fans`, ["SEND IT!", "Hyvä!", "Was that a 720 or a fall?", "Do a backflip! (S)", "Land it, land it!"], ax - dz * 13, this.y(ax - dz * 13, az + dx * 13) + 2.4, az + dx * 13, 5);
+  }
+  private airCardT = -99;
+
+  // ------------------------------------------------------------------ reindeer derby
+  private derby(h: Happening, now: number, live: boolean): void {
+    const D = this.P.derby;
+    const L = D.loop;
+    const lap = L.total;
+    // course: a pole + flag pair at every marker, start/finish banner, herders' tent
+    for (let k = 0; k < DERBY_CPS; k++) {
+      const c = this.rules.derbyCp(k, o4);
+      const nx = -c[3], nz = c[2];
+      for (const side of [-1, 1]) {
+        const px = c[0] + nx * side * 7, pz = c[1] + nz * side * 7;
+        this.props.poles.add(px, this.y(px, pz), pz);
+      }
+      this.props.flags.add(c[0] + nx * 7.4, this.y(c[0], c[1]), c[1] + nz * 7.4, Math.atan2(nx, nz) + Math.PI / 2, 1, 1, 1);
+      this.props.tint(this.props.flags, k === DERBY_CPS - 1 ? C("#ffd21a") : k % 2 ? C("#e01e1e") : C("#1e5fe0"));
+    }
+    const [sx, sz] = D.start, [dx, dz] = D.dir;
+    this.props.banners.add(sx, this.y(sx, sz), sz, yawOf(dx, dz) + Math.PI / 2);
+    const [tx, tz] = D.tent;
+    this.props.stalls.add(tx, this.y(tx, tz), tz, yawOf(sx - tx, sz - tz));
+    const herder = this.actors.get(`${h.id}:herder`, "local", "local", (l) => {
+      l.jacket = C("#1f3f9f");
+      l.hat = C("#c8141c");
+      l.hatType = 2;
+    });
+    const hx = tx + (sx - tx) * 0.25, hz = tz + (sz - tz) * 0.25;
+    this.actors.set(herder, hx, this.y(hx, hz), hz, yawOf(sx - hx, sz - hz), "wave");
+    this.props.reindeer(hx + 2.2, this.y(hx + 2.2, hz), hz, yawOf(sx - hx, sz - hz) + 0.8, this.time, 0);
+    this.chant(`${h.id}:herder`, ["Sign up here! (E)", "Pertti bites. Only a little.", "Hold the reins, not the antlers!", "Next heat soon!"], hx, this.y(hx, hz) + 2.2, hz, 5);
+    const ox = (tx - sx) / 9, oz = (tz - sz) / 9; // away from the track
+    this.spectators(`${h.id}:fans`, 12, tx + ox * 7 + oz * 6, tz + oz * 7 - ox * 6, 4, 22, now - h.start, "cheer", [sx, sz], "street", "tourist");
+    if (!live) return;
+    // NPC sleds of the current heat (wall clock: the same heat for everyone online)
+    const clock = this.rules.clock();
+    const heat = Math.floor(clock / DERBY_HEAT);
+    const t = clock - heat * DERBY_HEAT - DERBY_LINEUP;
+    const total = lap * DERBY_LAPS;
+    derbyHeat(heat, lap).forEach((nn, i) => {
+      const lane = DERBY_LANES[i + 1];
+      let x: number, z: number, yaw: number, run = 0;
+      if (t <= 0) {
+        x = sx - dx * 4 - dz * lane;
+        z = sz - dz * 4 + dx * lane;
+        yaw = yawOf(dx, dz);
+      } else {
+        const sd = derbyNpcS(nn, t, total);
+        const fin = sd >= total - 0.01;
+        const ss = fin ? Math.min(lap, (sd % lap) + 6 + i * 3) : sd % lap;
+        L.at(ss, o4);
+        const ll = lane * (sd < 25 ? 1 - sd / 50 : 0.5);
+        x = o4[0] - o4[3] * ll;
+        z = o4[1] + o4[2] * ll;
+        yaw = yawOf(o4[2], o4[3]);
+        run = fin ? 0 : nn.stopAt > 0 && t > nn.stopAt * nn.T && t < nn.stopAt * nn.T + 3 ? 0 : 1;
+        if (!fin && run === 0) this.chant(`${h.id}:lichen${i}`, ["…munch…", "LICHEN!", "Not now!!"], x, this.y(x, z) + 2.3, z, 2);
+      }
+      this.sled(`${h.id}:npc${i}`, x, z, yaw, run, i);
+    });
+    // the player's own sled + reindeer
+    const r = this.rules.sledStatus(this.lastState!);
+    if (r) {
+      const sp = Math.hypot(r.vx, r.vz);
+      const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+      const y = this.y(r.x, r.z);
+      this.props.sleighs.add(r.x + fx * 0.2, y, r.z + fz * 0.2, r.yaw);
+      this.props.reindeer(r.x + fx * 3.0, y, r.z + fz * 3.0, r.yaw, this.time * (4 + sp * 1.1), sp > 0.5 && r.stop <= 0 ? Math.min(1, sp / 4) : 0);
+    }
+    if (t > 0 && t < 70) this.chant(`${h.id}:fans`, ["PORO! PORO!", "Go left! LEFT!", "Hyvä poro!", "That one's eating the course!"], tx, this.y(tx, tz) + 2.4, tz, 3.5);
+  }
+
+  /** NPC sled: reindeer in front, sleigh, driver sitting in it. */
+  private sled(key: string, x: number, z: number, yaw: number, run: number, i: number): void {
+    const y = this.y(x, z);
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    this.props.sleighs.add(x, y, z, yaw);
+    this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, yaw, this.time * 11 + i, run);
+    const drv = this.actors.get(key, "local", "local", (l) => (l.hat = C(["#e0302a", "#2a62e0", "#29a84a"][i % 3])));
+    this.actors.set(drv, x - fx * 0.3, y + 0.45, z - fz * 0.3, yaw, "sit");
+  }
+
+  // ------------------------------------------------------------------ karaoke (outside the bar)
+  private karaokeDoor(h: Happening, x: number, z: number, now: number): void {
+    for (let i = 0; i < 5; i++) {
+      const a = this.actors.get(`${h.id}:smk${i}`, "street", "partier");
+      a.drunk = 0.3 + (i % 2) * 0.3;
+      const ang = i * 1.3, r = 1.8 + (i % 2);
+      const px = x + Math.cos(ang) * r, pz = z + Math.sin(ang) * r;
+      this.actors.set(a, px, this.y(px, pz), pz, yawOf(x - px, z - pz), i % 2 ? "dance" : "phone");
+    }
+    this.chant(`${h.id}:door`, ["Who's singing?!", "Somebody is murdering a tango in there", "I'm doing 'Kossu ja kyyneleet' next", "Sign up on stage! (E)"], x, this.y(x, z) + 2.4, z, 5);
+    void now;
   }
 
   private auroraWatchers(h: Happening, px: number, pz: number): void {

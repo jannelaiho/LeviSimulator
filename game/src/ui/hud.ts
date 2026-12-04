@@ -44,6 +44,12 @@ export class Hud {
   private lockHint: HTMLDivElement;
   private toasts: HTMLDivElement;
   private heat: HTMLDivElement;
+  // clean HUD: these only show when they say something
+  private hint: HTMLDivElement;
+  private bl: HTMLDivElement;
+  private intoxBar: HTMLDivElement;
+  private shownAt = 0;
+  private lockSince = 0;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "ui", parent);
@@ -77,7 +83,9 @@ export class Hud {
     this.piste = el("div", "hud-piste", bl);
     this.prompt = el("div", "panel hud-prompt", this.root);
     this.lockHint = el("div", "panel hud-lock", this.root, "Click to grab the mouse");
-    el("div", "panel hud-hint", this.root, "H help · M map, events & taxi");
+    this.hint = el("div", "panel hud-hint", this.root, "H help · M map");
+    this.bl = bl;
+    this.intoxBar = this.bars.intox.fill.parentElement!.parentElement as HTMLDivElement;
     this.toasts = el("div", "toasts", this.root);
   }
 
@@ -89,6 +97,7 @@ export class Hud {
       this.bars[k].fill.style.width = `${Math.round(v)}%`;
       setText(this.bars[k].label, label);
     };
+    this.intoxBar.style.display = st.intox >= 5 || st.hangover > 10 ? "" : "none";
     const tier = st.intox < 10 ? "sober" : st.intox < 30 ? "tipsy" : st.intox < 55 ? "merry" : st.intox < 75 ? "drunk" : "legendary";
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
@@ -99,8 +108,9 @@ export class Hud {
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     setText(this.money, `€${Math.round(st.money)}`);
     const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0; // party tracker (sim/party.ts)
-    setText(this.fun, `Fun ★ ${Math.floor(st.fun)}${pt ? ` · ${pt} drink${pt === 1 ? "" : "s"} today` : ""}`);
-    setHTML(this.items, `<span class="${st.hasSkis ? "on" : ""}">Skis</span><span class="${st.hasLiftPass ? "on" : ""}">Lift pass</span>`);
+    setText(this.fun, pt ? `${pt} drink${pt === 1 ? "" : "s"} today` : "");
+    this.fun.style.display = pt ? "" : "none";
+    this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
 
     setText(this.mode, (p.butt && p.mode === "ski" ? "Butt-sliding" : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
@@ -112,19 +122,29 @@ export class Hud {
         setHTML(this.piste, `<span class="dot" style="background:${DIFFICULTY_COLOR[piste.difficulty]}"></span>${escapeHtml(name)}`);
       } else setHTML(this.piste, `<span class="dot" style="background:#fff"></span>Off-piste`);
     } else setHTML(this.piste, "");
+    this.bl.style.display = p.mode === "ski" || p.mode === "lift" || p.mode === "crashed" ? "" : "none"; // nothing to say on foot
 
     if (prompt) {
       setHTML(this.prompt, prompt);
       this.prompt.style.display = "block";
     } else this.prompt.style.display = "none";
-    this.lockHint.style.display = showLockHint ? "block" : "none";
+    // "click to grab the mouse": a few seconds, then it gets out of the way (keyboard-only works fine)
+    const now = performance.now();
+    if (!this.shownAt) this.shownAt = now;
+    if (!showLockHint) this.lockSince = 0;
+    else if (!this.lockSince) this.lockSince = now;
+    this.lockHint.style.display = showLockHint && now - this.lockSince < 5000 ? "block" : "none";
+    this.hint.style.display = now - this.shownAt < 60000 ? "" : "none";
   }
 
   toast(t: Toast): void {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
     e.textContent = t.text;
-    while (this.toasts.children.length > 5) this.toasts.firstElementChild!.remove();
-    const life = 4500 + t.text.length * 40;
+    // fewer, shorter messages: the same text twice in a row only shows once, max 3 on screen
+    const last = this.toasts.children[this.toasts.children.length - 2] as HTMLElement | undefined;
+    if (last && last.textContent === t.text && !last.classList.contains("out")) return void e.remove();
+    while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
+    const life = Math.min(7000, 3000 + t.text.length * 30);
     setTimeout(() => e.classList.add("out"), life);
     setTimeout(() => e.remove(), life + 700);
   }

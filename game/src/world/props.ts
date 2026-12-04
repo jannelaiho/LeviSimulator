@@ -9,7 +9,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
 import { VILLAGE } from "./town";
 import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
-import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
+import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
 import { polylineLength, rng, walkPolyline } from "./util";
 
@@ -349,9 +349,18 @@ function cannonProto(): Proto {
     { geo: cyl(0.5, 0.5, 0.06, 14).rotateX(Math.PI / 2 - 0.5).translate(0, 1.75 - Math.sin(0.5) * 0.55, 0.15 - Math.cos(0.5) * 0.55), color: C("#555") },
     { geo: rod(new THREE.Vector3(0, 0.45, -0.4), new THREE.Vector3(-1.3, 0.05, -1.4), 0.05), color: C("#1f4f8f") },
     { geo: box(0.3, 0.7, 0.3, -1.4, 0.35, -1.5), color: C("#3a6ab0") },
-    { geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.9, Math.max(v.y, -0.1) * 0.45, v.z * 1.9)).translate(0, 0, 2.2), color: SNOW },
   ];
   return new Proto(parts);
+}
+
+/**
+ * The pile of fresh snow in front of a cannon. Placed on its own, tilted to the ground under it
+ * (placeSnowCannons): baked into the cannon at the cannon's base height it floated over downhill
+ * slopes and showed its flat, dark, faceted underside from the distant-props layer.
+ */
+function snowPileProto(): Proto {
+  // dome plus a short skirt that reaches down into the snow (never a flat underside)
+  return new Proto([{ geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.9, v.y >= 0 ? v.y * 0.45 : v.y * 0.35, v.z * 1.9)), color: SNOW }]);
 }
 
 function lanceProto(): Proto {
@@ -1650,6 +1659,12 @@ export class Props {
         const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
         const lance = r() < 0.3;
         this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
+        if (!lance) {
+          // snow pile 2.2 m in front, sitting on (and tilted to) the ground there
+          const sx = cx + Math.sin(yaw) * 2.2, sz = cz + Math.cos(yaw) * 2.2;
+          const n = this.hf.normalAt(sx, sz, new THREE.Vector3());
+          this.far.at(sx, sz).add(P.snowPile, placeTilted(sx, this.y(sx, sz) - 0.06, sz, yaw, n, 1, this.m));
+        }
         this.q.addCircle(cx, cz, lance ? 0.6 : 1.0);
         this.occ.add(cx, cz, 2);
         this.avoid.push(cx, cz, 4);
@@ -1802,6 +1817,7 @@ const P = {
   stanchion: stanchionProto(),
   schoolFence: schoolFenceProto(),
   cannon: cannonProto(),
+  snowPile: snowPileProto(),
   lance: lanceProto(),
   spruce: (() => {
     const cache = new Map<number, Proto>();

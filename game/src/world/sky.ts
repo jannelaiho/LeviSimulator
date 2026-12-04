@@ -2,6 +2,10 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { FOG_A, FOG_B } from "../render/atmosphere";
+// weather + aurora (render/weather.ts, render/aurora.ts)
+import { Aurora } from "../render/aurora";
+import { weather } from "../render/weather";
+import { quality } from "../render/quality";
 
 // All sky objects are drawn at the far plane (z = w) and follow the camera,
 // so they work whatever near/far the game camera uses.
@@ -28,6 +32,15 @@ const TWILIGHT = {
   fogFar: 4200,
 };
 
+const OVERCAST = {
+  night: new THREE.Color("#1a1e2a"),
+  nightH: new THREE.Color("#363440"),
+  day: new THREE.Color("#4e5a72"),
+  dayH: new THREE.Color("#717b90"),
+};
+const _oc = new THREE.Color();
+const _aur = new THREE.Color("#5dffa0");
+
 export class Sky {
   readonly group = new THREE.Group();
   readonly hemi: THREE.HemisphereLight;
@@ -36,7 +49,7 @@ export class Sky {
   private dome: THREE.Mesh;
   private domeMat: THREE.ShaderMaterial;
   private starMat: THREE.ShaderMaterial;
-  private auroraMat: THREE.ShaderMaterial;
+  private aurora: Aurora;
   private moonDir = new THREE.Vector3(0.55, 0.38, 0.55).normalize();
   private southDir = new THREE.Vector3(0.3, 0.3, 1).normalize();
   private time = 0;
@@ -142,49 +155,9 @@ export class Sky {
     stars.renderOrder = -999;
     this.group.add(stars);
 
-    // ---- aurora: a few curved ribbons low in the northern sky
-    this.auroraMat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uStrength: { value: 1 } },
-      vertexShader: `
-        attribute float ribbon;
-        varying vec2 vUv;
-        varying float vRibbon;
-        void main() {
-          vUv = uv;
-          vRibbon = ribbon;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          ${FAR_Z}
-        }`,
-      fragmentShader: `
-        uniform float uTime, uStrength;
-        varying vec2 vUv;
-        varying float vRibbon;
-        float h1(float n) { return fract(sin(n) * 43758.5453); }
-        float n1(float x) { float i = floor(x); float f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(h1(i), h1(i + 1.0), f); }
-        void main() {
-          float u = vUv.x, v = vUv.y;
-          float t = uTime + vRibbon * 17.0;
-          float x = u * 10.0 + sin(u * 6.0 + t * 0.07) * 0.8;
-          float rays = 0.55 * n1(x * 9.0 + t * 0.25) + 0.45 * n1(x * 27.0 - t * 0.4);
-          rays = 0.3 + 0.7 * rays * rays;
-          float band = smoothstep(0.3, 0.8, n1(u * 4.0 + t * 0.03 + vRibbon * 5.0));
-          float vert = smoothstep(0.0, 0.12, v) * exp(-v * 2.6);
-          float edge = smoothstep(0.0, 0.25, u) * smoothstep(1.0, 0.75, u);
-          float a = rays * band * vert * edge * uStrength;
-          vec3 col = mix(vec3(0.15, 1.0, 0.5), vec3(0.6, 0.25, 0.95), smoothstep(0.2, 0.85, v));
-          gl_FragColor = vec4(col * a, 1.0);
-          #include <colorspace_fragment>
-        }`,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      fog: false,
-    });
-    const aurora = new THREE.Mesh(this.makeAuroraGeometry(), this.auroraMat);
-    aurora.frustumCulled = false;
-    aurora.renderOrder = -998;
-    this.group.add(aurora);
+    // ---- aurora: folded curtains over the northern sky (render/aurora.ts), strength from the weather
+    this.aurora = new Aurora(quality.tier === "low");
+    this.group.add(this.aurora.mesh);
 
     scene.add(this.group);
 
@@ -198,44 +171,6 @@ export class Sky {
     scene.fog = this.fog;
   }
 
-  private makeAuroraGeometry(): THREE.BufferGeometry {
-    const pos: number[] = [], uv: number[] = [], rib: number[] = [], idx: number[] = [];
-    const R = 80;
-    const ribbons = [
-      { a0: -1.4, a1: 0.5, base: 0.16, height: 0.7, wav: 0.08, freq: 3.0 },
-      { a0: -0.4, a1: 1.3, base: 0.24, height: 0.65, wav: 0.1, freq: 2.2 },
-      { a0: -1.0, a1: 1.0, base: 0.38, height: 0.5, wav: 0.12, freq: 4.0 },
-    ];
-    ribbons.forEach((rb, k) => {
-      const segs = 160;
-      const start = pos.length / 3;
-      for (let i = 0; i <= segs; i++) {
-        const u = i / segs;
-        const a = rb.a0 + (rb.a1 - rb.a0) * u; // azimuth around north (-z)
-        const bend = Math.sin(u * rb.freq * Math.PI + k) * rb.wav; // curtain folds
-        const e0 = rb.base + Math.sin(u * 5.0 + k * 2) * 0.03;
-        for (let j = 0; j < 2; j++) {
-          const e = e0 + j * rb.height;
-          const rr = R * (1 + bend);
-          const ce = Math.cos(e);
-          pos.push(Math.sin(a) * ce * rr, Math.sin(e) * R, -Math.cos(a) * ce * rr);
-          uv.push(u, j);
-          rib.push(k);
-        }
-      }
-      for (let i = 0; i < segs; i++) {
-        const a = start + i * 2;
-        idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-      }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-    g.setAttribute("ribbon", new THREE.Float32BufferAttribute(rib, 1));
-    g.setIndex(idx);
-    return g;
-  }
-
   setTimeOfDay(hours: number): void {
     const h = ((hours % 24) + 24) % 24;
     // Blue twilight peaks around noon; the sun stays below the horizon.
@@ -247,6 +182,14 @@ export class Sky {
     (u.uHorizon.value as THREE.Color).copy(NIGHT.horizon).lerp(TWILIGHT.horizon, t);
     u.uGlowAmt.value = t * 0.9;
     u.uMoonAmt.value = 1 - 0.6 * t;
+    // weather: overcast flattens the dome (lit faintly by the village at night) and hides moon / stars
+    const cl = weather.cloud;
+    if (cl > 0) {
+      (u.uZenith.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
+      (u.uHorizon.value as THREE.Color).lerp(_oc.copy(OVERCAST.nightH).lerp(OVERCAST.dayH, t), cl * 0.8);
+      u.uGlowAmt.value *= 1 - 0.7 * cl;
+      u.uMoonAmt.value *= 1 - cl;
+    }
     this.fog.color.copy(u.uHorizon.value as THREE.Color);
     // atmosphere extras (render/atmosphere.ts): the fog picks up the southern glow and a valley haze
     const glow = u.uGlow.value as THREE.Color;
@@ -259,24 +202,34 @@ export class Sky {
     FOG_B[2] = 195;
     FOG_B[3] = 75;
     this.fog.far = THREE.MathUtils.lerp(NIGHT.fogFar, TWILIGHT.fogFar, t);
+    // falling snow shortens the view and thickens the valley haze
+    this.fog.far *= weather.visibility;
+    FOG_A[3] *= 1 + 3 * weather.snow;
     this.fog.near = this.fog.far * 0.08;
     this.hemi.color.copy(NIGHT.hemiSky).lerp(TWILIGHT.hemiSky, t);
     this.hemi.groundColor.copy(NIGHT.hemiGround).lerp(TWILIGHT.hemiGround, t);
     this.hemi.intensity = THREE.MathUtils.lerp(NIGHT.hemiI, TWILIGHT.hemiI, t);
     this.dir.color.copy(NIGHT.dir).lerp(TWILIGHT.dir, t);
     this.dir.intensity = THREE.MathUtils.lerp(NIGHT.dirI, TWILIGHT.dirI, t);
+    this.dir.intensity *= 1 - 0.55 * cl; // moon / glow behind the clouds
     this.dir.position.copy(this.moonDir).lerp(this.southDir, t).normalize().multiplyScalar(1000);
-    this.starMat.uniforms.uAlpha.value = 1 - 0.95 * t;
+    this.starMat.uniforms.uAlpha.value = (1 - 0.95 * t) * (1 - cl) * (1 - cl);
     this.auroraBase = (1 - t) * (1 - t);
+    // a bright aurora tints the snow faintly green
+    this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
+  }
+
+  /** Visible aurora amount: darkness x activity x clear sky. */
+  private auroraVis(): number {
+    const clear = 1 - weather.cloud;
+    return this.auroraBase * weather.activity * clear * clear;
   }
 
   update(dt: number, camera: THREE.Camera): void {
     this.time += dt;
     this.group.position.copy(camera.position);
     this.starMat.uniforms.uTime.value = this.time;
-    this.auroraMat.uniforms.uTime.value = this.time;
-    // slow breathing of the aurora intensity
-    const pulse = 0.65 + 0.35 * Math.sin(this.time * 0.05) * Math.sin(this.time * 0.13 + 1.0);
-    this.auroraMat.uniforms.uStrength.value = this.auroraBase * pulse * 1.0;
+    this.aurora.setLow(quality.tier === "low");
+    this.aurora.update(dt, this.auroraVis(), weather.activity);
   }
 }

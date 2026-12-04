@@ -171,3 +171,10 @@ export function throwPose(p: ThrowPose, at: number): void {
     p.headPitch += 0.1;
   }
 }
+
+/** Carrying a weapon in the right fist, ready to swing (same arm as src/player/avatar.ts hold.weapon). */
+export function carryPose(p: ThrowPose): void {
+  p.shR = 0.45;
+  p.elbowR = 1.15;
+  p.armOutR = 0.25;
+}

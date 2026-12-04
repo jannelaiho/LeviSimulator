@@ -1,4 +1,5 @@
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
+import { SlopeJumps } from "./slopeJumps";
 import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
@@ -101,6 +102,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   const venueWindows = new VenueWindows(town, features.venues);
+  const jumps = new SlopeJumps(hf, features); // kickers on the pistes: part of the ground (heightAt / normalAt below)
+  root.add(jumps.group);
   root.add(venueWindows.group);
   const forest = new Forest(hf, features, forestImg, props.avoid);
   terrain.uniforms.uForestGain.value = forest.maskGain;
@@ -172,8 +175,12 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stats,
     root,
     venueWindows,
-    heightAt: (x, z) => hf.heightAt(x, z),
-    normalAt: (x, z, out) => hf.normalAt(x, z, out),
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z),
+    normalAt: (x, z, out) => {
+      if (!jumps.near(x, z)) return hf.normalAt(x, z, out);
+      const e = 0.35, H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true);
+      return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
+    },
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     collide: (pos, radius) => queries.collide(pos, radius),

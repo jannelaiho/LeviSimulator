@@ -202,6 +202,9 @@ export class WeaponView {
   /** weapons in other players' hands, by player id */
   private others = new Map<number, Holder>();
   private projectiles: Projectile[] = [];
+  /** weapons in hands inside an interior (its own scene: add this group to InteriorSystem.scene), by figure id (-1 = local) */
+  readonly indoor = new THREE.Group();
+  private indoorHeld = new Map<number, Holder>();
 
   constructor(scene: THREE.Scene, private world: World, private avatar: Avatar) {
     this.group.name = "weapons";
@@ -235,7 +238,31 @@ export class WeaponView {
     handFrame(av.root.position.x, av.root.position.y, av.root.position.z, yaw, av.pose, av.look);
   }
 
-  private makeHolder(id: WeaponId): Holder {
+  /** Weapon in an indoor figure's right hand (id null hides it). Call pruneIndoor with the ids drawn afterwards. */
+  updateIndoor(fig: number, id: WeaponId | null, x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
+    let o = this.indoorHeld.get(fig);
+    if (o && o.id !== id) {
+      this.indoor.remove(o.holder);
+      this.indoorHeld.delete(fig);
+      o = undefined;
+    }
+    if (!id) return;
+    if (!o) this.indoorHeld.set(fig, (o = this.makeHolder(id, this.indoor)));
+    handFrame(x, y, z, yaw, pose, look);
+    o.holder.visible = true;
+    o.holder.matrix.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
+    o.holder.matrixWorldNeedsUpdate = true;
+  }
+
+  pruneIndoor(seen: Set<number>): void {
+    for (const [fig, o] of this.indoorHeld) {
+      if (seen.has(fig)) continue;
+      this.indoor.remove(o.holder);
+      this.indoorHeld.delete(fig);
+    }
+  }
+
+  private makeHolder(id: WeaponId, parent: THREE.Group = this.group): Holder {
     const m = weaponModel(id);
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
@@ -244,7 +271,7 @@ export class WeaponView {
     m.obj.quaternion.copy(Q);
     m.obj.position.copy(m.grip).applyQuaternion(Q).multiplyScalar(-1);
     holder.add(m.obj);
-    this.group.add(holder);
+    parent.add(holder);
     return { id, m, holder };
   }
 

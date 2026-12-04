@@ -59,6 +59,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
   st.hangover = clamp(st.hangover, 0, 100);
 
   for (const k of ["patrol", "stumbleMsg"] as const) s.cooldown[k] -= m;
+  if (s.cooldown.quip) s.cooldown.quip = Math.max(0, s.cooldown.quip - m);
 
   // Ski patrol
   if (p.mode === "ski" && p.pisteId && st.intox > 60 && s.cooldown.patrol <= 0) {

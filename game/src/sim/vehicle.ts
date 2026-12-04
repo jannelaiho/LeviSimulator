@@ -16,6 +16,9 @@ import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
 
+/** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
+const BRAKE_MUL = 2.2;
+
 export type { DriveCommand, DriveState, VehicleKind, VehicleState } from "./driveTypes";
 
 const G = 9.81;
@@ -527,23 +530,24 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   }
   if (v.kind === "kicksled" && onRoad) maxV = sp.maxV;
 
-  // throttle / brake / reverse
+  // throttle / brake / reverse (S / down arrow brakes while rolling forward, then reverses)
   const thr = inp.forward;
   let a = 0;
   v.braking = false;
   if (thr > 0.1) {
     if (vl < -0.4) {
-      a = sp.brake;
+      a = sp.brake * BRAKE_MUL;
       v.braking = true;
     } else a = sp.accel * clamp(1 - vl / maxV, -1, 1);
   } else if (thr < -0.1) {
     if (vl > 0.4) {
-      a = -sp.brake;
+      a = -sp.brake * BRAKE_MUL;
       v.braking = true;
     } else a = -sp.accel * 0.7 * clamp(1 + vl / sp.maxRev, -1, 1);
   }
   // tyres can only push as hard as the snow lets them
-  const maxA = mu * G * (sp.offroad === "tank" ? 1 : 1.25);
+  // studded winter tyres + ABS: braking bites much harder than the drive wheels can push
+  const maxA = mu * G * (sp.offroad === "tank" ? 1 : v.braking ? 2.2 : 1.25);
   a = clamp(a, -maxA, maxA);
   if (deep && sp.offroad === "stuck" && Math.abs(thr) > 0.1 && !v.braking) {
     a *= 0.5;
@@ -879,7 +883,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   const pv = currentVehicle(s);
   const playerSpeed = pv ? Math.abs(pv.speed) : p.speed;
   let want = Math.min(42, Math.max(dist > 30 ? 16 : 6, playerSpeed + 9));
-  if (dist < 11) want = Math.min(want, Math.max(0, playerSpeed - 0.5));
+  if (dist < 11) want = Math.min(want, playerSpeed < 2.5 ? (dist > 8 ? 3 : 0) : Math.max(0, playerSpeed - 0.5)); // stopped: pull up behind
   if (searching) want = Math.min(want, 9);
   // a poliisi van in deep snow (off the road, off the pistes) is a very slow poliisi van
   const onRoad = w.isOnRoad(c.x, c.z);
@@ -919,7 +923,9 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     if (s.stats.intox > 15 && wantedStars(s) < 2) addHeat(s, Math.max(0, POLICE_HEAT + 1 - (s.brawl?.heat ?? 0)), "drunk driving");
   }
   if (p.mode === "drive" && pv) {
-    if (playerSpeed < 2.5 && dist < 24) {
+    // pulled over (or boxed in): only once the poliisi car is actually right behind you (it creeps up to
+    // ~7 m when you stop, see `want` above). A van wallowing in a drift 20 m back doesn't count.
+    if (playerSpeed < 2.5 && dist < 12) {
       c.stopT += dt;
       if (c.stopT > 1.6) return resolveStop(s, w, false);
     } else c.stopT = Math.max(0, c.stopT - dt);
@@ -928,10 +934,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       c.fleeT = (c.fleeT ?? 0) + dt;
       if (c.fleeT > 7 && wantedStars(s) < 3) escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
     }
-    if (c.nearT > 28) {
-      toast(s, "A second poliisi van boxes you in. The chase is over. The fun is over.", "bad");
-      return resolveStop(s, w, true);
-    }
+    // (no timer arrest: the old "nearT > 28 s → a second van boxes you in" busted players out of thin air;
+    // you're only stopped when you actually stop next to them)
   } else if (p.mode !== "drive") {
     // on foot: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
     if (dist < 150 && c.t > 1 && (wanted || s.stats.intox > 15 || d.heat > 30) && p.mode !== "inside" && !s.blackout && !s.brawl?.putka) {

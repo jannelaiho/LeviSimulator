@@ -21,7 +21,10 @@ export type HappeningKind =
   | "polttarit"
   | "storm"
   | "santa"
-  | "celeb";
+  | "celeb"
+  | "bigair"
+  | "karaoke"
+  | "derby";
 
 export interface Happening {
   id: string;
@@ -43,7 +46,7 @@ export interface Happening {
 }
 
 const SEED = 0x1e71;
-const KINDS: HappeningKind[] = ["torch", "fireworks", "aurora", "reindeer", "slalom", "foam", "live", "sculpture", "sauna", "bus", "polttarit", "storm", "santa", "celeb"];
+const KINDS: HappeningKind[] = ["torch", "fireworks", "aurora", "reindeer", "slalom", "foam", "live", "sculpture", "sauna", "bus", "polttarit", "storm", "santa", "celeb", "bigair", "karaoke", "derby"]; // append only: the index salts r()
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -91,14 +94,17 @@ export function dayPlan(day: number, P: Places): Happening[] {
 
   if (day === 1 || r(day, "sculpture") < 0.55)
     add("sculpture", "☃️", "Snow sculpture contest", "at the village square", "carving all day, vote 16:00–17:00 (E)", P.sculptures[0] ?? P.square, 10, 17, 30);
+  add("derby", "🛷", "Reindeer sled derby", `on the ice of ${P.derby.name}`, "drive a reindeer yourself! Sign up at the herders' tent (E), a new heat every couple of minutes", P.derby.tent, 10.5, 12, 45);
   add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
   add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 for the winner", P.slalom.office, 13, 15, 45);
   if (r(day, "reindeer") < 0.75 || day === 1)
     add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (E) until 14:20", P.field.stand, 14, 15, 45);
   if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))
     add("sauna", "🧖", "Sauna marathon & avanto dip", `at the ${P.sauna.name}`, "last one in the löyly wins €100", doorFront(P.sauna, 3), 15.5, 16.5, 40);
+  add("bigair", "🎿", "Big Air contest", `on ${P.kicker.name}`, "register at the judges' table (E), best jump wins €200", P.kicker.table, 15.5, 17, 45);
   if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
   add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, 18, 20, 50);
+  if (P.karaoke) add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E), the crowd is the jury", P.karaoke.door, 19, 22.5, 40);
   if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
   if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
     add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (E)", P.barRoute[0], 20, 25, 30);
@@ -141,3 +147,49 @@ export function slalomField(h: Happening, length: number): { name: string; t: nu
   const base = length / 10.5;
   return names.map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(h.start, i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 })).sort((a, b) => a.t - b.t);
 }
+
+// ------------------------------------------------------------------ big air / karaoke / derby fields
+
+/** NPC big-air jumpers for this event: name, trick and the judges' total (out of 30). */
+export function bigairField(h: Happening): { name: string; trick: string; score: number; spin: number }[] {
+  const riders = [
+    { name: "Eetu \"Pipo\" Lumilauta", trick: "Back cork 720", spin: 4 },
+    { name: "Venla Volttinen", trick: "Frontflip", spin: 0 },
+    { name: "Kalle Kumpare", trick: "360 (mostly)", spin: 2 },
+    { name: "Snowpark Sami", trick: "Backflip", spin: 0 },
+    { name: "Ski school Kevin", trick: "Straight air, screaming", spin: 0 },
+  ];
+  const base = [24, 20, 16, 17, 7];
+  return riders
+    .map((r0, i) => ({ ...r0, score: Math.round((base[i] + (hash01(h.start, 50 + i, SEED) - 0.5) * 6) * 2) / 2 }))
+    .sort((a, b) => b.score - a.score);
+}
+
+/** NPC karaoke singers for this event (score out of 1000). */
+export function karaokeField(h: Happening): { name: string; song: string; score: number }[] {
+  const who = ["Tiina from accounting", "Three Swedes as one", "Seppo (sober, allegedly)", "Hen party from Oulu"];
+  return who
+    .map((name, i) => ({ name, song: SONGS[(i * 3 + Math.floor(hash01(h.start, 60 + i, SEED) * SONGS.length)) % SONGS.length].title, score: Math.round(420 + hash01(h.start, 70 + i, SEED) * 430) }))
+    .sort((a, b) => b.score - a.score);
+}
+
+export interface Song {
+  title: string;
+  /** invented performer the song is "originally" by */
+  by: string;
+  bpm: number;
+  /** semitone root (relative to A3) */
+  key: number;
+  minor?: boolean;
+  lyrics: string[];
+}
+
+/** Parody Finnish schlager: invented songs, invented artists. */
+export const SONGS: Song[] = [
+  { title: "Lumihanki, rakkauteni (Snowdrift, My Love)", by: "Kari Karvalakki", bpm: 112, key: 0, lyrics: ["Oh lumihanki, you're so cold and white", "I fell in you at half past midnight", "My ski is gone, my heart is too", "Lumihanki, I'm stuck in you!"] },
+  { title: "Hiihtohissin hidas valssi (Slow Waltz of the T-Bar)", by: "Orkesteri Pakkasyö", bpm: 100, key: 5, lyrics: ["Between my knees the T-bar goes", "Up the fell where the north wind blows", "You on the left and me on the right", "Hold me close, don't let go tonight"] },
+  { title: "Kossu ja kyyneleet (Kossu & Tears)", by: "Tauno Tähtisumu", bpm: 120, key: 3, minor: true, lyrics: ["One more kossu, one more tear", "The bartender says: not in here", "I sing to the moon, the moon says no", "Kossu, kossu, where did you go"] },
+  { title: "Poro-rakkaus (Reindeer Romance)", by: "Sirkan Sydämet", bpm: 128, key: 7, lyrics: ["I saw your antlers across the bar", "You didn't need a ski or a car", "We danced till the herder came at four", "Poro, poro, I love you more!"] },
+  { title: "Pipo pois, sydän auki (Hat Off, Heart Open)", by: "Marja-Liisa ja Möhkäleet", bpm: 116, key: 2, lyrics: ["Take off your pipo, let me see", "The helmet hair you hide from me", "The sauna's hot, the night is long", "Pipo pois and sing this song!"] },
+  { title: "Mökkiyön tango (Cabin Night Tango)", by: "Reijo Revontuli", bpm: 104, key: 9, minor: true, lyrics: ["The cabin creaks, the fire is low", "Outside it's minus thirty-two below", "We tango slowly round the stove", "Mökkiyö, my frozen love"] },
+];

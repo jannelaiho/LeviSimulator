@@ -132,7 +132,7 @@ export interface SimState {
   venueLine: string;
   /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */
   interior?: InteriorState | null;
-  cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number };
+  cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number; /** flavour-text cooldown (game min), see quip() */ quip?: number };
   record: { topSpeed: number; distanceSkied: number; drinks: number; crashes: number };
   /** Vehicles, poliisi, taxis, stolen skis (sim/vehicle.ts; old saves lack it) */
   drive?: import("./driveTypes").DriveState;

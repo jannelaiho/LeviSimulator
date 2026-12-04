@@ -4,7 +4,7 @@
  * calls. Actors are persistent per key so brawls / talking keep working on them.
  */
 import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
-import { lodFor, type Body, type Ctx } from "../npc/common";
+import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
 import { newPose, type Look } from "../npc/rig";
@@ -24,6 +24,8 @@ export interface Actor extends Body {
   /** for "point": world target direction (yaw) */
   aim: number;
   variant: number;
+  /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
+  leaving?: number;
 }
 
 export class Actors {
@@ -44,6 +46,7 @@ export class Actors {
       this.map.set(key, a);
     }
     a.live = true;
+    a.leaving = undefined;
     return a;
   }
 
@@ -62,9 +65,9 @@ export class Actors {
   begin(): void {
     for (const a of this.map.values()) a.live = false;
   }
-  /** End of frame: drop actors nobody placed. */
+  /** End of frame: actors nobody placed walk off (draw() removes them once out of view, or after 60 s). */
   end(): void {
-    for (const [k, a] of this.map) if (!a.live && !a.fight) this.map.delete(k);
+    for (const a of this.map.values()) if (!a.live && !a.fight && a.leaving === undefined) a.leaving = 0;
   }
 
   get count(): number {
@@ -74,8 +77,21 @@ export class Actors {
   /** NpcSystem.extras callback. */
   draw = (c: Ctx): void => {
     const pose = this.pose;
-    for (const a of this.map.values()) {
-      if (!a.live && !a.fight) continue;
+    for (const [k, a] of this.map) {
+      if (!a.live && !a.fight && a.leaving !== undefined) {
+        // its happening ended (or moved on): never pop out in view, walk away and vanish once unseen
+        if (a.leaving > 60 || unseen(c, a.x, a.y, a.z)) {
+          this.map.delete(k);
+          continue;
+        }
+        if (a.leaving === 0) a.yaw += Math.PI * (0.6 + (a.seed % 0.8));
+        a.leaving += c.dt;
+        a.act = "walk";
+        a.speed = 1.3;
+        a.x += -Math.sin(a.yaw) * 1.3 * c.dt;
+        a.z += -Math.cos(a.yaw) * 1.3 * c.dt;
+        a.y = c.world.heightAt(a.x, a.z);
+      } else if (!a.live && !a.fight) continue;
       if (a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;

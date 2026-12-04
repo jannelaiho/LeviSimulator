@@ -156,16 +156,7 @@ export class Avatar {
       rate = 12;
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
-      if (p.pole !== undefined && p.grounded) {
-        // double-pole stroke: reach forward, plant, crunch and push both poles back past the hips
-        const c = Math.cos(p.pole * Math.PI * 2);
-        const push = Math.max(0, Math.sin(p.pole * Math.PI * 2));
-        t.shL = t.shR = 0.35 + 0.95 * c;
-        t.elbowL = t.elbowR = 0.35 + 0.35 * (1 - push);
-        t.poleL = t.poleR = -1.2 - 0.5 * push;
-        t.torsoPitch += 0.4 * push;
-        t.crouch += 0.05 * push;
-      }
+      if (p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) {
         // flailing in the air
         const f = Math.min(1, p.airTime * 2);
@@ -346,4 +337,15 @@ export class Avatar {
     }
     return 30;
   }
+}
+
+/** Double-pole stroke overlay on a ski pose (phase 0..1): reach forward, plant, crunch and push both poles back past the hips. Also used for remote players (src/net/remotes.ts). */
+export function poleStroke(t: Pose, phase: number): void {
+  const c = Math.cos(phase * Math.PI * 2);
+  const push = Math.max(0, Math.sin(phase * Math.PI * 2));
+  t.shL = t.shR = 0.35 + 0.95 * c;
+  t.elbowL = t.elbowR = 0.35 + 0.35 * (1 - push);
+  t.poleL = t.poleR = -1.2 - 0.5 * push;
+  t.torsoPitch += 0.4 * push;
+  t.crouch += 0.05 * push;
 }

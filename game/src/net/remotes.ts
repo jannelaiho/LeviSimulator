@@ -10,6 +10,7 @@ import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisO
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
+import { poleStroke } from "../player/avatar";
 import { THROW_TOTAL, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { seatOffset } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
@@ -183,6 +184,8 @@ export class RemotePlayer {
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
   private seed = Math.random() * 10;
+  /** double-pole stroke phase 0..1 (F.pole), animated locally */
+  private polePhase = 0;
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
   private throwT0 = -1;
@@ -325,6 +328,11 @@ export class RemotePlayer {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
       skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+      if (flags & F.pole && grounded) {
+        // double-poling: the stroke runs on our own clock (only the on/off flag is on the wire)
+        this.polePhase = (this.polePhase + dt * 1.45) % 1;
+        poleStroke(tp, this.polePhase);
+      } else this.polePhase = 0; // next stroke starts from the reach-forward (as locally)
       if (!grounded) {
         tp.shL += Math.sin(time * 14) * 1.2;
         tp.shR += Math.sin(time * 14 + 2) * 1.2;

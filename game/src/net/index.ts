@@ -465,6 +465,7 @@ export class Net {
     }
     if (p.mode === "crashed" && p.crashT < 0.9) flags |= F.gettingUp;
     if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
+    if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
     const b = s.brawl;
     if (b && !s.interior) {
       if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
@@ -483,7 +484,7 @@ export class Net {
       flags |= this.interiorFlags?.() ?? 0;
     }
     flags |= this.emoteBits?.() ?? 0;
-    if (!it) flags |= this.weaponBits?.() ?? 0;
+    flags |= this.weaponBits?.() ?? 0; // held weapon, indoors too (src/interiors draws it in the hand)
     return [
       Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,
       Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : rideSpeed >= 0 ? rideSpeed : p.speed)) * 100),
@@ -520,7 +521,7 @@ export class Net {
           : st === "connecting"
             ? "🟡 Connecting…"
             : "⚪ Offline mode";
-      this.chat.setStatus(text, this.started && (this.id.online || st !== "idle"));
+      this.chat.setStatus(text, this.started && st === "online"); // clean HUD: no "offline" / "connecting" pill
     }
   }
 

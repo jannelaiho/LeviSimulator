@@ -12,7 +12,7 @@
  * fence / scoop a snowball on E, put the weapon down on Q. main.ts calls extendMenu / onPick (menus) and update.
  */
 import * as THREE from "three";
-import { THROW_RELEASE, THROW_TOTAL, WEAPONS, attackMod, weaponAt, weaponIndex, weaponToBits, type AttackMod, type WeaponId } from "../combat/weapons";
+import { THROW_RELEASE, THROW_TOTAL, WEAPONS, attackMod, carryPose, weaponAt, weaponFromBits, weaponIndex, weaponToBits, type AttackMod, type WeaponId } from "../combat/weapons";
 import { BloodFx } from "../fx/blood";
 import type { Body, NpcSystem } from "../npc";
 import { idlePose } from "../npc/anim";
@@ -28,6 +28,7 @@ import type { MenuEntry } from "../sim/items";
 import { wantedOf } from "../sim/wanted";
 import type { World } from "../types";
 import type { Net } from "../net";
+import type { InteriorSystem } from "../interiors";
 import { F } from "../net/protocol";
 import { propsRegistry } from "../world/props";
 import { propPhysicsRegistry } from "../world/propPhysics";
@@ -225,6 +226,26 @@ export class CrimeGlue implements StrikeHooks {
       },
       run: (_s, c) => void c.push({ type: "crime", cmd: { a: "drop" } }),
     });
+  }
+
+  /** Weapons in hands inside interiors (their own scene): the local player's and other players' in the same room. */
+  connectInteriors(interiors: InteriorSystem): void {
+    interiors.scene.add(this.view.indoor);
+    interiors.playerHold = (p) => {
+      if (this.o.getState().crime?.weapon && !this.o.getState().carry?.hand) carryPose(p);
+    };
+    const seen = new Set<number>();
+    interiors.afterDraw = (figs) => {
+      seen.clear();
+      for (const f of figs) {
+        // no swinging / throwing indoors (sim/brawl.ts, sim/crime.ts): just carried
+        const id = f.id < 0 ? (this.o.getState().crime?.weapon?.id ?? null) : weaponFromBits(f.flags).id;
+        if (!id) continue;
+        this.view.updateIndoor(f.id, id, f.x, f.y, f.z, f.yaw, f.pose, f.look);
+        seen.add(f.id);
+      }
+      this.view.pruneIndoor(seen);
+    };
   }
 
   /** Multiplayer: weapon bursts over remote victims, robbing / being robbed. */
@@ -457,8 +478,10 @@ export class CrimeGlue implements StrikeHooks {
     for (const sp of this.spots.litter) if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && Math.hypot(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key)) return { k: "can", spot: sp };
     // 6. pickpocketing: someone standing with their back to you
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    let pb: Body | null = null, pd = 1.6;
+    // only on foot, sneaking up slowly, right behind them (not while skiing past or walking by)
+    let pb: Body | null = null, pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.3 : 0;
     for (const b of npcs.bodies) {
+      if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue; // someone you can actually see
       if (!b.role || b.fight || b.kind === "deer" || b.kind === "kid" || b.kind === "bouncer" || b.kind === "patrol" || b.role === "driver" || b.role === "reindeer" || b.role === "police") continue;
       if (this.robbed.has(b) || b === this.fence) continue;
       const dx = b.x - p.x, dz = b.z - p.z;
@@ -850,6 +873,15 @@ export class CrimeGlue implements StrikeHooks {
       this.seen.thr = c?.throwSeq ?? 0;
       this.groundKey = "";
       this.blood.clear();
+      // a loaded save may hold signs that were ripped off their poles (maybe the one in your hands):
+      // keep those poles empty until the spot respawns, like in the session that saved it
+      // (the per-frame loop below puts back any sign the new state no longer counts as taken)
+      for (const key of Object.keys(c?.taken ?? {})) {
+        const m = /^w:sign:(\d+)$/.exec(key);
+        if (!m || !spawnTaken(s, key)) continue;
+        const id = +m[1];
+        if (!this.signsTaken.has(id) && propPhysicsRegistry.current?.takeAwaySilently(id)) this.signsTaken.add(id);
+      }
     }
     const step = paused ? 0 : dt;
     this.throwCd -= step;
@@ -908,7 +940,8 @@ export class CrimeGlue implements StrikeHooks {
     if (this.talkPending && !this.o.hooks.menuOpen() && !paused) {
       this.talkPending = false;
       const wq = (s as SimState & { wanted?: { talk?: boolean; phase: string } }).wanted;
-      if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside") this.openTalk(s);
+      // only with an officer actually standing next to you (a chat queued behind another menu may be stale)
+      if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside" && this.o.npcs.police.nearestOfficer(p.x, p.z) < 4) this.openTalk(s);
     }
     if (this.talkOpen && !this.o.hooks.menuOpen()) {
       // closed with E / Esc: you just stand there and say nothing

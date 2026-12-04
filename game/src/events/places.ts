@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import type { Pt, VenueData, World } from "../types";
+import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
 
 export class Path {
   readonly cum: number[] = [0];
@@ -53,6 +54,12 @@ export interface Places {
   hotels: Pt[];
   santa: Pt;
   sculptures: Pt[];
+  /** big air: kicker on the Fun Park run (lip at path distance s, riders come from `start`) */
+  kicker: { path: Path; name: string; s: number; lip: Pt; dir: Pt; start: Pt; table: Pt; land: Pt };
+  /** reindeer sled derby: closed loop on a frozen lake (or a field), herders' tent by the start line */
+  derby: { name: string; loop: Path; tent: Pt; start: Pt; dir: Pt; lake: boolean };
+  /** karaoke night: a bar near the square (interior id = venue id) */
+  karaoke: { id: string; name: string; door: Pt; venue: VenueData } | null;
 }
 
 const v3 = new THREE.Vector3();
@@ -211,6 +218,103 @@ export function buildPlaces(w: World): Places {
   const santa = ring(10, 1, 1)[0] ?? [sq[0] + 10, sq[1]];
   const sculptures = ring(19, 4, 9).filter((p) => Math.hypot(p[0] - santa[0], p[1] - santa[1]) > 8);
 
+  // ---- big air kicker: on the Fun Park run where a ~70 m in-run meets a steeper landing
+  const kp = nearPiste(w, "piste1378406771", front.x, front.z, 250);
+  const kPath = new Path(kp.pts);
+  const grade = (s0: number, s1: number) => {
+    const a = kPath.at(s0), b = kPath.at(s1);
+    return (w.heightAt(a[0], a[1]) - w.heightAt(b[0], b[1])) / Math.max(1, s1 - s0);
+  };
+  // straight approach line from 50 m up the run to the lip
+  const approach = (s: number): [number, number] => {
+    const a = kPath.at(s - 50), b = kPath.at(s);
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  };
+  let kS = Math.min(kPath.total - 45, 90), kBest = -Infinity;
+  for (let s = 60; s < kPath.total - 45; s += 5) {
+    const inrun = grade(s - 50, s), landing = grade(s + 6, s + 34);
+    const a = kPath.at(s), [ux, uz] = approach(s);
+    const out = kPath.at(s + 25);
+    const bend = 1 - (ux * out[2] + uz * out[3]); // 0 = the run keeps going straight after the lip
+    // in-run steep enough to get going, landing steeper than the take-off, straight, nothing in the way
+    const sc = Math.min(inrun, 0.3) * 3 + Math.min(landing - inrun * 0.5, 0.25) * 4 - bend * 6 - (free(w, a[0], a[1], 3) ? 0 : 9);
+    if (sc > kBest) {
+      kBest = sc;
+      kS = s;
+    }
+  }
+  const kl = kPath.at(kS);
+  const [kux, kuz] = approach(kS);
+  const kLand = kPath.at(Math.min(kPath.total, kS + 30));
+  const kicker = {
+    path: kPath,
+    name: kp.name || "the Fun Park",
+    s: kS,
+    lip: [kl[0], kl[1]] as Pt,
+    dir: [kux, kuz] as Pt,
+    start: [kl[0] - kux * 50, kl[1] - kuz * 50] as Pt,
+    // judges' table beside the landing (on the side away from the run)
+    table: [kLand[0] - kLand[3] * 16, kLand[1] + kLand[2] * 16] as Pt,
+    land: [kLand[0], kLand[1]] as Pt,
+  };
+
+  // ---- reindeer sled derby: an oval on the nearest frozen lake with solid ice, else around the field
+  let derby: Places["derby"] | null = null;
+  const lakes = iceField(f).lakes
+    .filter((L) => L.lake.kind !== "river" && L.lake.area > 4000)
+    .sort((a, b) => Math.hypot((a.minX + a.maxX) / 2 - village.x, (a.minZ + a.maxZ) / 2 - village.z) - Math.hypot((b.minX + b.maxX) / 2 - village.x, (b.minZ + b.maxZ) / 2 - village.z));
+  for (const L of lakes.slice(0, 4)) {
+    if (derby) break;
+    const cx = (L.minX + L.maxX) / 2, cz = (L.minZ + L.maxZ) / 2;
+    const wide = L.maxX - L.minX >= L.maxZ - L.minZ;
+    for (let k = 0; k < 8 && !derby; k++) {
+      const shrink = 1 - k * 0.07;
+      let ra = ((wide ? L.maxX - L.minX : L.maxZ - L.minZ) / 2 - 16) * shrink, rb = ((wide ? L.maxZ - L.minZ : L.maxX - L.minX) / 2 - 12) * shrink;
+      ra = Math.min(ra, 70);
+      rb = Math.min(rb, 35);
+      if (ra < 20 || rb < 9) break;
+      const pts: Pt[] = [];
+      let ok = true;
+      const N = 28;
+      for (let i = 0; i <= N && ok; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const u = Math.cos(a) * ra, v = Math.sin(a) * rb;
+        const x = cx + (wide ? u : v), z = cz + (wide ? v : u);
+        for (const lat of [-6, 0, 6]) {
+          const nx = Math.cos(a) / ra, nz = Math.sin(a) / rb, nl = Math.hypot(nx, nz) || 1;
+          const qx = x + ((wide ? nx : nz) / nl) * lat, qz = z + ((wide ? nz : nx) / nl) * lat;
+          if (!pointInPoly(qx, qz, L.lake.outline) || shoreDist(qx, qz, L.lake.outline).d < 4 || thicknessAt(L, qx, qz).t < 20) ok = false;
+        }
+        pts.push([x, z]);
+      }
+      if (!ok) continue;
+      const loop = new Path(pts);
+      const st = loop.at(0);
+      // tent on the shore side of the start line
+      const ox = st[0] - cx, oz = st[1] - cz, ol = Math.hypot(ox, oz) || 1;
+      const tent: Pt = [st[0] + (ox / ol) * 9, st[1] + (oz / ol) * 9];
+      derby = { name: L.lake.name && L.lake.name !== "Lake" ? L.lake.name : "the village lake", loop, tent, start: [st[0], st[1]], dir: [st[2], st[3]], lake: true };
+    }
+  }
+  if (!derby) {
+    const [ax, az] = field.a, [bx, bz] = field.b;
+    const mx = (ax + bx) / 2, mz = (az + bz) / 2, ux = (bx - ax) / 150, uz = (bz - az) / 150;
+    const pts: Pt[] = [];
+    for (let i = 0; i <= 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      pts.push([mx + ux * Math.cos(a) * 60 - uz * Math.sin(a) * 14, mz + uz * Math.cos(a) * 60 + ux * Math.sin(a) * 14]);
+    }
+    const loop = new Path(pts);
+    const st = loop.at(0);
+    derby = { name: "the reindeer field", loop, tent: [st[0] + ux * 9, st[1] + uz * 9], start: [st[0], st[1]], dir: [st[2], st[3]], lake: false };
+  }
+
+  // ---- karaoke: the bar nearest the square
+  const kBar = f.venues
+    .filter((v) => v.kind === "bar")
+    .sort((a, b) => Math.hypot(a.door[0] - sq[0], a.door[1] - sq[1]) - Math.hypot(b.door[0] - sq[0], b.door[1] - sq[1]))[0];
+
   return {
     square: sq,
     torch: { path: torchPath, name: tp.name || "Front Slope", base: tb },
@@ -224,5 +328,8 @@ export function buildPlaces(w: World): Places {
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     santa,
     sculptures,
+    kicker,
+    derby,
+    karaoke: kBar ? { id: kBar.id, name: kBar.name, door: outside(kBar, 3), venue: kBar } : null,
   };
 }

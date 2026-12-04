@@ -763,6 +763,19 @@ export class CharacterBatch {
     NPC_TIME.value = performance.now() / 1000;
     this.counts.fill(0);
     this.drawn = 0;
+    const t = this.prevXZ;
+    this.prevXZ = this.curXZ;
+    this.curXZ = t;
+    t.length = 0;
+  }
+
+  /** where characters were drawn this frame and the last (x, z pairs): "is someone really standing there?" */
+  private curXZ: number[] = [];
+  private prevXZ: number[] = [];
+  drawnNear(x: number, z: number, r: number): boolean {
+    const r2 = r * r;
+    for (const a of [this.curXZ, this.prevXZ]) for (let i = 0; i < a.length; i += 2) if ((a[i] - x) ** 2 + (a[i + 1] - z) ** 2 < r2) return true;
+    return false;
   }
 
   private put(part: number, m: THREE.Matrix4, c: THREE.Color, c2: THREE.Color = this.c2): void {
@@ -795,6 +808,7 @@ export class CharacterBatch {
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0): void {
     if (this.drawn >= this.capacity) return;
     this.drawn++;
+    this.curXZ.push(x, z);
     const sc = look.scale;
     // per-character detail: features, expression, accent colour, blink / sway phase
     let bits = (look.feat ?? DEFAULT_FEAT) & ~MOUTHS;

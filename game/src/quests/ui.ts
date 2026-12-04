@@ -10,6 +10,8 @@ const CSS = `
 .qt-s{color:var(--text);margin-top:2px}
 .qt-p{color:#ffd76a;margin-top:1px;font-variant-numeric:tabular-nums}
 .qt-w{color:var(--muted);margin-top:2px;font-size:11px}
+.qt-x{color:#ff9a8a!important;cursor:pointer;margin-left:auto}
+.qt-x:hover{text-decoration:underline}
 .qt.flash{animation:qtFlash 1.2s ease-out}
 @keyframes qtFlash{0%{background:rgba(125,255,106,.35)}100%{background:transparent}}
 `;
@@ -26,6 +28,8 @@ export class QuestTracker {
   readonly el: HTMLDivElement;
   private html = "";
   onClick: (() => void) | null = null;
+  /** the "✖ quit" link in the header */
+  onQuit: (() => void) | null = null;
 
   constructor(hudRoot: HTMLElement) {
     if (!document.getElementById("qt-css")) {
@@ -39,7 +43,8 @@ export class QuestTracker {
     this.el.title = "Click to cycle quests";
     this.el.addEventListener("click", (e) => {
       e.stopPropagation();
-      this.onClick?.();
+      if ((e.target as HTMLElement).closest(".qt-x")) this.onQuit?.();
+      else this.onClick?.();
     });
     const tl = hudRoot.querySelector(".hud-tl");
     (tl ?? hudRoot).append(this.el);
@@ -47,7 +52,7 @@ export class QuestTracker {
 
   set(v: TrackerView | null): void {
     const html = v
-      ? `<div class="qt-h">${escapeHtml(v.header)}</div><div class="qt-t">${escapeHtml(v.title)}</div><div class="qt-s">▸ ${escapeHtml(v.step)}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">👥 ${escapeHtml(v.who)}</div>` : ""}`
+      ? `<div class="qt-h">${escapeHtml(v.header)}<span class="qt-x" title="Quit this quest (Backspace)">✖ quit</span></div><div class="qt-t">${escapeHtml(v.title)}</div><div class="qt-s">▸ ${escapeHtml(v.step)}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">👥 ${escapeHtml(v.who)}</div>` : ""}`
       : "";
     if (html === this.html) return;
     this.html = html;

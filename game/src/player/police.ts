@@ -4,6 +4,7 @@
  * Arrests go through NpcSystem.onArrest (BrawlGlue turns that into the "arrested" brawl command).
  */
 import type { SimState } from "../sim";
+import { toast } from "../sim/state";
 import { escalate, pursuitActive, seen, wantedOf, wantedStars } from "../sim/wanted";
 import type { NpcSystem } from "../npc";
 import type { PoliceOrders } from "../npc/police";
@@ -21,6 +22,11 @@ export class PoliceGlue {
     npcs.police.onSeen = (x, z) => {
       const s = this.getState();
       if (pursuitActive(s)) seen(s, x, z);
+    };
+    npcs.police.onGrab = () => {
+      const s = this.getState();
+      if (s.brawl?.putka || s.blackout) return;
+      toast(s, "A poliisi grabs your arm: \"KIINNI!\" Wriggle free — sprint or shove — or it's the van.", "bad");
     };
     npcs.police.onAssault = () => {
       const s = this.getState();

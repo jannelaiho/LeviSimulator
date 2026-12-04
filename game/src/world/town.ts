@@ -7,6 +7,8 @@ import type { WorldQueries } from "./queries";
 import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
 import { Chunked, MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
+import { WallFrame, board, ledge, logEnd, windowKit } from "./buildingTrim";
+import { yardRange } from "./yards";
 
 const CELL_M = 3;      // one window cell = 3 x 3 m of wall
 const ATLAS = 8;       // atlas has 8 x 8 cells
@@ -29,6 +31,7 @@ const SNOW_SHADE = new THREE.Color("#d5deea");
 const UNDERSIDE = new THREE.Color("#2a1e16");
 const FASCIA = new THREE.Color("#3a2a1e");
 const ICE = new THREE.Color("#cfe6f5");
+const WHITE_TRIM = new THREE.Color("#ece8de");
 
 /** Accumulates non-indexed triangles with colour, uv and the ground height under each vertex. */
 class Builder {
@@ -74,7 +77,7 @@ class Builder {
 }
 
 /** Window atlas: board-siding and log colour maps (walls are tinted by vertex colour) + a shared emissive map. */
-function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasTexture; emissive: THREE.CanvasTexture; lit: boolean[] } {
+function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasTexture; emissive: THREE.CanvasTexture; lit: boolean[]; rects: number[][] } {
   const px = 128;
   const size = px * ATLAS;
   const r = rng(99);
@@ -117,6 +120,10 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
   e.fillRect(0, 0, size, size);
 
   const lit: boolean[] = new Array(ATLAS * ATLAS).fill(false);
+  // glass rectangles per cell in metres from the cell's bottom-left corner: [x0, x1, y0, y1, ...]
+  // (buildingTrim.ts puts 3D casings and sills around them)
+  const rects: number[][] = Array.from({ length: ATLAS * ATLAS }, () => []);
+  const m = CELL_M / px;
   for (let cy = 0; cy < ATLAS; cy++)
     for (let cx = 0; cx < ATLAS; cx++) {
       if ((cx === 0 && cy === 0) || r() < 0.16) continue;
@@ -128,6 +135,7 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
         : [[x0 + 34, y0 + 26, 60, 64]];
       const isLit = r() < 0.6;
       lit[cy * ATLAS + cx] = isLit;
+      for (const [wx, wy, ww, wh] of wins) rects[cy * ATLAS + cx].push((wx - x0) * m, (wx - x0 + ww) * m, CELL_M - (wy - y0 + wh) * m, CELL_M - (wy - y0) * m);
       const warm = ["#ffb85a", "#ffcf7a", "#ff9e48", "#ffe0a0", "#ffc36a"][Math.floor(r() * 5)];
       const alpha = 0.6 + r() * 0.4;
       const curtains = r() < 0.45;
@@ -178,7 +186,7 @@ function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasText
     t.anisotropy = 4;
     return t;
   };
-  return { boards: mkTex(cb), logs: mkTex(cl), emissive: mkTex(ce), lit };
+  return { boards: mkTex(cb), logs: mkTex(cl), emissive: mkTex(ce), lit, rects };
 }
 
 function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number, color: THREE.Color): void {
@@ -436,7 +444,6 @@ function protos() {
       ...[-1.22, 1.22].map((x) => ({ geo: box(0.06, 1.0, 1.3, x, 0.5, 0.65), color: rail })),
       { geo: box(2.56, 0.1, 0.12, 0, 1.0, 1.28), color: SNOW },
     ]),
-    corner: (col: THREE.Color) => new Proto([{ geo: box(0.26, 1, 0.26, 0, 0.5, 0), color: col }]),
     icicle: new Proto([{ geo: new THREE.ConeGeometry(0.045, 1, 3, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), color: ICE }]),
     lampBox: new Proto([{ geo: box(0.2, 0.26, 0.12, 0, 0, 0.06), color: c("#ffd9a0") }]),
     glassDoor: new Proto([{ geo: box(1.6, 2.0, 0.06, 0, 1.05, 0.16), color: c("#ffc884") }]), // sits in front of the leaf (front face 0.19 vs 0.12): no z-fighting
@@ -497,6 +504,20 @@ interface DetailChunk {
   mesh: THREE.Object3D;
   cx: number;
   cz: number;
+  /** view distance (m); fine facade trim also scales with the quality tier */
+  range: number;
+  fine?: boolean;
+}
+
+/** Fine facade trim (window casings, sills, log corners): chunk size and view distance at yardRange 1. */
+const TRIM_CHUNK = 120;
+const TRIM_RANGE = 280;
+
+/** Per-build inputs for the facade trim pass. */
+interface TrimCtx {
+  fine: Chunked;
+  rects: number[][];
+  r: () => number;
 }
 
 export class Town {
@@ -533,6 +554,8 @@ export class Town {
     const col = new THREE.Color();
     const P = protos();
     const tex = windowTextures();
+    // separate rng so the facade trim never shifts the main sequence (door placement etc.)
+    const trim: TrimCtx = { fine: new Chunked(TRIM_CHUNK, hf.half), rects: tex.rects, r: rng(4242) };
     const venueByBuilding = new Map<string, VenueData>();
     for (const v of f.venues) {
       // venue -> building whose outline is nearest the door
@@ -545,7 +568,7 @@ export class Town {
     }
 
     for (const bd of f.buildings)
-      this.addBuilding(bd, hf, q, bd.kind === "cabin" ? logs : walls, roofs, det, glo, glow, col, r, P, tex.lit, venueByBuilding.get(bd.id));
+      this.addBuilding(bd, hf, q, bd.kind === "cabin" ? logs : walls, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
 
     this.wallMat = new THREE.MeshLambertMaterial({
       vertexColors: true,
@@ -577,14 +600,22 @@ export class Town {
       const m = new THREE.Mesh(b.geometry(), this.detailMat);
       m.name = "building-details";
       this.group.add(m);
-      this.details.push({ mesh: m, cx, cz });
+      this.details.push({ mesh: m, cx, cz, range: 1500 });
+    }
+    for (const [k, b] of trim.fine.map) {
+      const [cx, cz] = trim.fine.centre(k);
+      const m = new THREE.Mesh(b.geometry(), this.detailMat);
+      m.name = "building-trim";
+      m.userData.noShadow = true; // sills/casings are too small for the 1024 shadow map to resolve
+      this.group.add(m);
+      this.details.push({ mesh: m, cx, cz, range: TRIM_RANGE, fine: true });
     }
     for (const [k, b] of glo.map) {
       const [cx, cz] = glo.centre(k);
       const m = new THREE.Mesh(b.geometry(), glowMat);
       m.name = "building-lamps";
       this.group.add(m);
-      this.details.push({ mesh: m, cx, cz });
+      this.details.push({ mesh: m, cx, cz, range: 1500 });
     }
 
     // ---- street lamps along main roads and streets
@@ -658,7 +689,7 @@ export class Town {
 
   private addBuilding(
     bd: BuildingData, hf: Heightfield, q: WorldQueries, walls: Builder, roofs: Builder, det: Chunked, glo: Chunked,
-    glow: GlowMap, col: THREE.Color, r: () => number, P: ReturnType<typeof protos>, lit: boolean[], venue?: VenueData,
+    glow: GlowMap, col: THREE.Color, r: () => number, P: ReturnType<typeof protos>, lit: boolean[], trim: TrimCtx, venue?: VenueData,
   ): void {
     let pts = bd.points;
     if (pts.length < 3) return;
@@ -719,12 +750,6 @@ export class Town {
       if (centreDist < 420 && r() < 0.55) this.eaves.push(...info.eaves);
     }
 
-    // corner boards / log ends on small timber buildings
-    if (bd.kind === "cabin" || bd.kind === "house") {
-      const trim = bd.kind === "cabin" ? color.clone().multiplyScalar(0.75) : new THREE.Color("#e9e4da");
-      const cp = P.corner(trim);
-      for (const [x, z] of pts) D.add(cp, place(x, ground - 0.5, z, 0, bd.kind === "cabin" ? 1.25 : 1, top - ground + 0.5, bd.kind === "cabin" ? 1.25 : 1, m));
-    }
 
     // ---- entrance: venue door or the wall facing the nearest road
     let best = -1, bestScore = Infinity, bestT = 0.5;
@@ -744,7 +769,7 @@ export class Town {
         if (s < bestScore) { bestScore = s; best = i; bestT = 0.3 + r() * 0.4; }
       }
     }
-    let doorS = -1, doorEdge = -1;
+    let doorS = -1, doorEdge = -1, doorY = ground;
     if (best >= 0) {
       const [ax, az] = pts[best], [bx, bz] = pts[(best + 1) % pts.length];
       const len = Math.hypot(bx - ax, bz - az);
@@ -756,6 +781,7 @@ export class Town {
       const nx = -uz, nz = ux;
       const x = ax + ux * s, z = az + uz * s;
       const y = hf.heightAt(x + nx * 0.8, z + nz * 0.8);
+      doorY = y;
       const yaw = Math.atan2(nx, nz);
       const leaf = new THREE.Color(["#3a2618", "#5a2a20", "#2f3a2c", "#4a3a2a", "#20262e"][Math.floor(r() * 5)]);
       if (venue) {
@@ -775,6 +801,8 @@ export class Town {
       this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
       if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
+
+    this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue);
 
     // ---- balconies on apartments and hotels; snow drift along the walls; window light spill
     const vs = CELL_M;
@@ -824,6 +852,119 @@ export class Town {
     }
   }
 
+  /**
+   * Facade relief (buildingTrim.ts): plinth, corner boards / log-corner notches, floor belts (coarse
+   * detail chunks) and window casings with snowy sills (fine chunks, short view distance). Venue
+   * storefronts are left bare: venueWindows.ts cuts the wall there and frames them itself.
+   */
+  private addFacade(
+    bd: BuildingData, pts: Pt[], hf: Heightfield, ground: number, top: number, color: THREE.Color, D: MeshBuilder,
+    t: TrimCtx, doorEdge: number, doorS: number, doorY: number, venue: boolean,
+  ): void {
+    const r = t.r;
+    const kind = bd.kind;
+    const pick = (opts: [number, string | THREE.Color][]): THREE.Color => {
+      let x = r();
+      for (const [w, c] of opts) {
+        if ((x -= w) < 0) return typeof c === "string" ? new THREE.Color(c) : c.clone();
+      }
+      const c = opts[opts.length - 1][1];
+      return typeof c === "string" ? new THREE.Color(c) : c.clone();
+    };
+    const dark = color.clone().multiplyScalar(0.55);
+    const light = color.clone().lerp(WHITE_TRIM, 0.45);
+    const trimC =
+      kind === "cabin" ? pick([[0.55, "#e6e0d2"], [0.25, dark], [0.2, "#4d5e46"]])
+      : kind === "house" ? pick([[0.75, "#ebe6dc"], [0.25, dark]])
+      : kind === "apartments" || kind === "hotel" ? pick([[0.5, "#e2ded6"], [0.3, light], [0.2, dark]])
+      : pick([[0.6, "#3a3d42"], [0.4, "#dcd8d0"]]);
+    const sillC = trimC.clone().multiplyScalar(0.92);
+    const plinthC = new THREE.Color(kind === "cabin" ? "#57534f" : "#8c8882").multiplyScalar(0.85 + r() * 0.25);
+    const cornerC = kind === "house" ? trimC : kind === "apartments" || kind === "hotel" || kind === "commercial" ? (r() < 0.5 ? trimC : color.clone().multiplyScalar(0.78)) : null;
+    const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
+    const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
+    const logSide = color.clone().multiplyScalar(1.05);
+    const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
+
+    const Fn = t.fine.at(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length);
+    const F = new WallFrame();
+    const n = pts.length;
+    const plinthTop = ground + 0.6;
+    const logH = CELL_M / 14; // log course height of the log texture
+    let along = 0;
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
+      F.set(ax, az, bx, bz);
+      const len = F.len;
+      const u0 = Math.round(along / CELL_M); // atlas column of this wall's first cell (as addWalls)
+      along += len + CELL_M;
+      if (len < 0.5) continue;
+      // corners: convex if the next wall turns inwards (away from this wall's outward normal)
+      const [cx, cz] = pts[(i + 2) % n];
+      const nl = Math.hypot(cx - bx, cz - bz) || 1;
+      const convexEnd = ((cx - bx) * F.nx + (cz - bz) * F.nz) / nl < -0.3;
+      const [px, pz] = pts[(i + n - 1) % n];
+      const pl = Math.hypot(ax - px, az - pz) || 1;
+      const convexStart = ((ax - px) / pl) * F.nx + ((az - pz) / pl) * F.nz > 0.3;
+      const isDoor = i === doorEdge;
+      const store = venue && isDoor; // storefront band of a venue (cut by venueWindows)
+      const doorW = venue ? 1.15 : 0.75;
+
+      // plinth (concrete / stone foundation), wraps the corners, gap at the door
+      const ext0 = convexStart ? -0.09 : 0, ext1 = convexEnd ? len + 0.09 : len;
+      const plinthSegs: [number, number][] = isDoor ? [[ext0, doorS - doorW], [doorS + doorW, ext1]] : [[ext0, ext1]];
+      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 1.2, plinthTop, 0.09, plinthC, false);
+
+      // corner boards (L: one board per wall at each convex corner)
+      if (cornerC && len > 1) {
+        const w = kind === "house" ? 0.2 : 0.32, dep = kind === "house" ? 0.045 : 0.07;
+        const yb = plinthTop, yt = top - 0.02;
+        if (convexStart) board(D, F, -dep, w, yb, yt, dep, cornerC);
+        if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerC);
+      }
+
+      // log-cabin corner notches: alternate courses stick out past the corner
+      if (kind === "cabin" && len > 1.5) {
+        const k0 = Math.ceil((plinthTop - ground) / logH), k1 = Math.floor((top - ground) / logH) - 1;
+        for (let k = k0; k <= k1; k++) {
+          const y = ground + (k + 0.5) * logH;
+          // even courses belong to this wall at its start corner, odd ones at its end corner
+          if (convexStart && k % 2 === 0) logEnd(Fn, F, 0.1, -0.3, y, -0.02, logH * 0.56, logSide, logGrain);
+          if (convexEnd && k % 2 === 1) logEnd(Fn, F, len - 0.1, len + 0.3, y, -0.02, logH * 0.56, logSide, logGrain);
+        }
+      }
+
+      // floor belts with snow on top
+      if (belt && len > 2) {
+        for (let lv = 1; ground + lv * CELL_M < top - 1; lv++) {
+          const y = ground + lv * CELL_M;
+          const segs: [number, number][] = store && y - 0.16 < doorY + 2.8 ? [[0, doorS - 8.4], [doorS + 8.4, len]] : [[0, len]];
+          for (const [s0, s1] of segs) if (s1 - s0 > 0.5) ledge(D, F, Math.max(0, s0), Math.min(len, s1), y - 0.16, y - 0.04, 0.08, beltC, true);
+        }
+      }
+
+      // windows: the atlas cells this wall shows (same mapping as addWalls)
+      if (kind === "industrial") continue;
+      for (let k = 0; k * CELL_M < len; k++) {
+        const col = (((u0 + k) % ATLAS) + ATLAS) % ATLAS;
+        for (let row = 0; ground + row * CELL_M < top; row++) {
+          const rc = t.rects[(row % ATLAS) * ATLAS + col];
+          for (let j = 0; j < rc.length; j += 4) {
+            const gx0 = k * CELL_M + rc[j], gx1 = k * CELL_M + rc[j + 1];
+            const gy0 = ground + row * CELL_M + rc[j + 2], gy1 = ground + row * CELL_M + rc[j + 3];
+            if (gx0 < 0.3 || gx1 > len - 0.3 || gy1 + 0.3 > top) continue;
+            if (isDoor && gx1 + 0.2 > doorS - doorW && gx0 - 0.2 < doorS + doorW && gy0 < doorY + 2.5) continue;
+            if (store && gx1 > doorS - 8.4 && gx0 < doorS + 8.4 && gy0 < doorY + 2.8) continue;
+            const sm = (gx0 + gx1) / 2;
+            const h = hf.heightAt(F.ax + F.ux * sm + F.nx, F.az + F.uz * sm + F.nz);
+            if (gy0 < h + 0.55) continue; // buried in the drift / uphill ground
+            windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
+          }
+        }
+      }
+    }
+  }
+
   setNight(n: number): void {
     this.wallMat.emissiveIntensity = this.logMat.emissiveIntensity = 0.8 + 1.0 * n;
     // Not physical: lift the (dark) wall albedo a bit at night so streets stay readable.
@@ -835,7 +976,8 @@ export class Town {
 
   update(camera: THREE.Camera): void {
     const p = camera.position;
-    for (const d of this.details) d.mesh.visible = Math.hypot(d.cx - p.x, d.cz - p.z) < 1500;
+    const k = yardRange.scale;
+    for (const d of this.details) d.mesh.visible = Math.hypot(d.cx - p.x, d.cz - p.z) < (d.fine ? d.range * k : d.range);
     for (const s of this.signs) s.visible = Math.hypot(s.position.x - p.x, s.position.z - p.z) < 600;
   }
 }

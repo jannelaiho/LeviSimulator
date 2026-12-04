@@ -1,0 +1,702 @@
+/**
+ * The phone (O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
+ *
+ *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi", same flow as C)
+ *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
+ *   3 Frostagram   selfie mode: the camera swings round in front of you, emotes 1–8, Space = snap a PNG postcard
+ *   4 Moogle Maps  the trail map (M)
+ *
+ * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
+ * Keys: 1–4 open an app · ↑/↓ + Enter or the mouse · Esc = back / close · O = close.
+ *
+ * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
+ * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
+ */
+import type { Command, SimState } from "../sim";
+import { clockString, day } from "../sim";
+import { driveOf, taxiFee } from "../sim/vehicle";
+import type { World } from "../types";
+import type { Controls } from "./controls";
+import type { CameraRig } from "./cameraRig";
+import type { Net } from "../net";
+import type { EventSystem } from "../events";
+import type { InteriorSystem } from "../interiors";
+import type { Wheels } from "./wheels";
+import { EMOTES } from "./emotes";
+
+export interface PhoneOptions {
+  hudRoot: HTMLElement;
+  controls: Controls;
+  rig: CameraRig;
+  world: World;
+  net: Net;
+  events: EventSystem;
+  interiors: InteriorSystem;
+  wheels: () => Wheels;
+  commands: Command[];
+  getState: () => SimState;
+  toggleMap: (on: boolean) => void;
+  toast: (text: string, kind?: "info" | "good" | "bad") => void;
+}
+
+type App = "home" | "taxi" | "friends" | "selfie";
+
+const CSS = `
+.ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;
+  border-radius:34px;padding:14px 12px 16px;background:linear-gradient(160deg,#2b3344,#11151f);border:2px solid #3e4860;box-shadow:0 18px 60px #000a,inset 0 0 0 4px #0b0e15;
+  font:500 13px system-ui,sans-serif;color:#eef2fa;pointer-events:auto;z-index:30}
+.ph.show{display:flex}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:0 10px 6px;font:600 11px system-ui;opacity:.85}
+.ph-top .brand{letter-spacing:2px;font-weight:800;opacity:.6}
+.ph-scr{flex:1;min-height:0;border-radius:20px;background:linear-gradient(180deg,#0d2340,#143a5c 55%,#1b4a5a);overflow:hidden;display:flex;flex-direction:column}
+.ph-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0007;font:700 15px system-ui}
+.ph-head button{all:unset;cursor:pointer;padding:2px 8px;border-radius:8px;background:#ffffff1a;font:600 12px system-ui}
+.ph-head button:focus-visible{outline:2px solid #ffd36b}
+.ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:7px}
+.ph-foot{padding:6px 12px 8px;font:500 10.5px system-ui;opacity:.6;text-align:center}
+.ph-home{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:18px 14px}
+.ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;text-align:center}
+.ph-app:hover,.ph-app:focus-visible{background:#ffffff18;outline:2px solid #ffd36b55}
+.ph-app i{font-style:normal;font-size:30px;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;box-shadow:0 3px 10px #0006}
+.ph-app b{font:700 12.5px system-ui}
+.ph-app small{font:500 10px system-ui;opacity:.65}
+.ph-card{padding:9px 10px;border-radius:12px;background:#0006;border:1px solid #ffffff14;line-height:1.35}
+.ph-card.hi{border-color:#ffd36b88;background:#3a2d0a88}
+.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:#ffffff0d}
+.ph-row:hover,.ph-row:focus-visible{background:#ffffff22;outline:2px solid #ffd36b88}
+.ph-row[disabled]{opacity:.4;cursor:default}
+.ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph-row .m{opacity:.7;font-size:11.5px;white-space:nowrap}
+.ph-row .ar{display:inline-block;width:16px;text-align:center;color:#7fe0ff;font-weight:800}
+.ph-sec{font:700 10.5px system-ui;letter-spacing:1px;text-transform:uppercase;opacity:.55;margin-top:4px}
+.ph-in{display:flex;gap:6px}
+.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:10px;border:1px solid #ffffff33;background:#0009;color:#fff;outline:none}
+.ph-in input:focus{border-color:#ffd36b}
+.ph-btn{all:unset;cursor:pointer;padding:7px 11px;border-radius:10px;background:#ffb347;color:#1b1206;font:700 12.5px system-ui;text-align:center}
+.ph-btn:focus-visible,.ph-btn:hover{outline:2px solid #fff}
+.ph-btn.alt{background:#ffffff22;color:#fff}
+.ph-log{display:flex;flex-direction:column;gap:4px;font-size:12px}
+.ph-log div{padding:4px 8px;border-radius:9px;background:#ffffff12;word-wrap:break-word}
+.ph-log div.sys{background:none;opacity:.65;font-style:italic;padding:1px 4px}
+.ph-sf{position:absolute;inset:0;display:none;pointer-events:none;z-index:29}
+.ph-sf.show{display:block}
+.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid #ffffffaa;border-radius:18px;box-shadow:0 0 0 9999px #0005}
+.ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:3px 10px;border-radius:9px;background:#c0203099;font:800 13px system-ui;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px #000}
+.ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:18px;background:#0b1020e6;border:1px solid #ffffff22;pointer-events:auto;font:600 12px system-ui;color:#fff;white-space:nowrap}
+.ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;border-radius:10px;background:#ffffff14;font:600 12px system-ui}
+.ph-sf .bar button:hover,.ph-sf .bar button:focus-visible{background:#ffffff30}
+.ph-sf .bar button.snap{background:#fff;color:#111;font-weight:800;padding:0 14px;border-radius:17px}
+.ph-sf .bar .sep{width:1px;height:24px;background:#ffffff30;margin:0 3px}
+.ph-sf .bar img{height:34px;border-radius:6px;border:1px solid #fff8;display:none}
+.ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
+.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:500 11.5px system-ui;color:#fff;opacity:.8;text-shadow:0 1px 3px #000}
+`;
+
+/** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
+const FILTERS: { name: string; css: string; tint: string | null }[] = [
+  { name: "Kaamos", css: "saturate(1.15) contrast(1.08) brightness(1.08)", tint: "rgba(70,120,255,0.10)" },
+  { name: "Revontuli", css: "saturate(1.45) contrast(1.1) brightness(1.1) hue-rotate(-12deg)", tint: "rgba(60,255,170,0.12)" },
+  { name: "Sauna", css: "sepia(0.45) saturate(1.3) contrast(1.05) brightness(1.15)", tint: "rgba(255,120,40,0.12)" },
+  { name: "1987", css: "grayscale(1) contrast(1.25) brightness(1.15)", tint: null },
+  { name: "Raw", css: "none", tint: null },
+];
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+const KIND_ICON: Record<string, string> = { bar: "🍺", club: "🪩", restaurant: "🍽️", cafe: "☕", hotel: "🏨", shop: "🛒", rental: "🎿", sauna: "🧖" };
+const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+
+export class Phone {
+  private el: HTMLDivElement;
+  private scr: HTMLDivElement;
+  private clock: HTMLSpanElement;
+  private sf: HTMLDivElement;
+  private sfShot: HTMLImageElement;
+  private sfFilter: HTMLSpanElement;
+  private flash: HTMLDivElement;
+  private app: App | null = null;
+  private refreshT = 0;
+  private taxiFilter = "";
+  /** mirrored chat lines (from net.chat.log) */
+  private chatLog: { sys: boolean; text: string }[] = [];
+  // selfie
+  private saved: { pitch: number; dist: number } | null = null;
+  private angle = 0;
+  private filter = 0;
+  private wantShot = false;
+  /** last snapped postcard (data URL), for tests */
+  lastShot: string | null = null;
+  /** download the PNG on snap (tests switch it off) */
+  download = true;
+
+  constructor(private o: PhoneOptions) {
+    if (!document.getElementById("phone-css")) {
+      const st = document.createElement("style");
+      st.id = "phone-css";
+      st.textContent = CSS;
+      document.head.append(st);
+    }
+    this.el = document.createElement("div");
+    this.el.className = "ph";
+    this.el.innerHTML = `<div class="ph-top"><span class="clk">--:--</span><span class="brand">NOKKIA</span><span>📶 ▮▮▯ 🔋 12%</span></div><div class="ph-scr"></div>`;
+    this.clock = this.el.querySelector(".clk")!;
+    this.scr = this.el.querySelector(".ph-scr")!;
+    o.hudRoot.append(this.el);
+    // clicks inside the phone must not reach the canvas (which would re-lock the pointer)
+    this.el.addEventListener("mousedown", (e) => e.stopPropagation());
+
+    this.sf = document.createElement("div");
+    this.sf.className = "ph-sf";
+    const emo = EMOTES.map((d) => `<button data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
+    this.sf.innerHTML =
+      `<div class="vf"></div><div class="rec">● FROSTAGRAM · selfie</div>` +
+      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · Esc back</div>` +
+      `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
+      `<button data-a="left" title="Swing left (←)">◀</button><button data-a="right" title="Swing right (→)">▶</button>` +
+      `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
+      `<button data-a="snap" class="snap" title="Snap (Space)">📸 Snap</button><img alt=""></div><div class="flash"></div>`;
+    this.sfShot = this.sf.querySelector("img")!;
+    this.sfFilter = this.sf.querySelector(".fl")!;
+    this.flash = this.sf.querySelector(".flash")!;
+    this.sfFilter.textContent = FILTERS[0].name;
+    this.sf.addEventListener("mousedown", (e) => e.stopPropagation());
+    this.sf.addEventListener("click", (e) => {
+      const b = (e.target as HTMLElement).closest("button");
+      if (!b) return;
+      if (b.dataset.emo) this.o.wheels().start(Number(b.dataset.emo));
+      else this.selfieAct(b.dataset.a ?? "");
+      b.blur();
+    });
+    this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
+    o.hudRoot.parentElement?.append(this.sf);
+
+    // mirror the chat log so the WhatsSnow app shows the conversation
+    new MutationObserver((recs) => {
+      for (const r of recs)
+        for (const n of r.addedNodes) {
+          if (!(n instanceof HTMLElement)) continue;
+          this.chatLog.push({ sys: !n.classList.contains("chat"), text: n.textContent ?? "" });
+        }
+      if (this.chatLog.length > 60) this.chatLog.splice(0, this.chatLog.length - 60);
+      if (this.app === "friends") this.renderLog();
+    }).observe(o.net.chat.log, { childList: true });
+  }
+
+  get isOpen(): boolean {
+    return this.app !== null;
+  }
+
+  get selfie(): boolean {
+    return this.app === "selfie";
+  }
+
+  // ------------------------------------------------------------------ open / close
+
+  open(app: App = "home"): void {
+    const s = this.o.getState();
+    if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
+    this.o.controls.enabled = false;
+    this.o.controls.unlock();
+    this.show(app);
+  }
+
+  close(): void {
+    if (!this.app) return;
+    if (this.app === "selfie") this.exitSelfie();
+    this.app = null;
+    this.el.classList.remove("show");
+    this.sf.classList.remove("show");
+    this.o.controls.enabled = true;
+    this.o.controls.lock();
+  }
+
+  private show(app: App): void {
+    if (this.app === "selfie" && app !== "selfie") this.exitSelfie();
+    if (app === "selfie" && !this.enterSelfie()) app = "home";
+    this.app = app;
+    this.el.classList.toggle("show", app !== "selfie");
+    this.sf.classList.toggle("show", app === "selfie");
+    this.refreshT = 0;
+    this.render(true);
+  }
+
+  // ------------------------------------------------------------------ input
+
+  /** Key down (controls.onPress). True = consumed. blocked = another overlay is open (don't open the phone). */
+  onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
+    if (!this.app) {
+      if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
+      this.open();
+      return true;
+    }
+    if (code === "KeyO") return this.close(), true;
+    if (code === "Escape") {
+      if (this.app === "home") this.close();
+      else this.show("home");
+      return true;
+    }
+    if (this.app === "selfie") return this.selfieKey(code);
+    if (this.app === "home") {
+      const m = /^(Digit|Numpad)([1-4])$/.exec(code);
+      if (m) {
+        this.launch(Number(m[2]));
+        return true;
+      }
+    }
+    if (code === "ArrowDown" || code === "ArrowUp") {
+      this.moveFocus(code === "ArrowDown" ? 1 : -1);
+      e.preventDefault();
+    }
+    return true; // the phone eats every other key while it's out
+  }
+
+  private moveFocus(d: number): void {
+    const items = [...this.scr.querySelectorAll<HTMLElement>("button:not([disabled]),input")];
+    if (!items.length) return;
+    const i = items.indexOf(document.activeElement as HTMLElement);
+    items[(i + d + items.length) % items.length].focus();
+  }
+
+  private launch(n: number): void {
+    if (n === 1) this.show("taxi");
+    else if (n === 2) this.show("friends");
+    else if (n === 3) this.show("selfie");
+    else if (n === 4) {
+      this.close();
+      this.o.toggleMap(true);
+    }
+  }
+
+  // ------------------------------------------------------------------ rendering
+
+  /** Every frame, before the camera rig update. */
+  update(dt: number): void {
+    if (!this.app) return;
+    const s = this.o.getState();
+    if (s.blackout) return this.close();
+    if (this.app === "selfie") {
+      const m = s.player.mode;
+      if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") {
+        this.o.toast("Selfie over. Both hands needed for whatever this is.", "info");
+        return this.show("home");
+      }
+      // camera in front of the face, looking back at you (the rig orbits at its yaw: player yaw + π = in front)
+      const face = s.interior ? s.interior.yaw : s.player.yaw;
+      this.o.rig.yaw = face + Math.PI + this.angle;
+      if (!this.o.wheels().isOpen) this.o.controls.enabled = false; // the emote wheel re-enables on close
+    }
+    this.refreshT -= dt;
+    if (this.refreshT <= 0) {
+      this.refreshT = 0.5;
+      this.clock.textContent = clockString(s);
+      this.render(false);
+    }
+  }
+
+  private render(full: boolean): void {
+    switch (this.app) {
+      case "home":
+        if (full) this.renderHome();
+        break;
+      case "taxi":
+        this.renderTaxi(full);
+        break;
+      case "friends":
+        this.renderFriends(full);
+        break;
+    }
+  }
+
+  private frame(title: string, foot: string): HTMLDivElement {
+    this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button><span>${title}</span></div><div class="ph-body"></div><div class="ph-foot">${foot}</div>`;
+    this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => this.show("home");
+    return this.scr.querySelector(".ph-body")!;
+  }
+
+  private renderHome(): void {
+    const apps: [string, string, string, string][] = [
+      ["🚕", "Ruber", "taxi to you", "#f5c400"],
+      ["💬", "WhatsSnow", "friends · chat · ping", "#25b866"],
+      ["🤳", "Frostagram", "selfie", "linear-gradient(135deg,#7a5cff,#ff4f8b,#ffb347)"],
+      ["🗺️", "Moogle Maps", "map · events", "#3b82f6"],
+    ];
+    this.scr.innerHTML =
+      `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}">${i}</i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-foot" style="margin-top:auto">1–4 open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
+    this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
+  }
+
+  // ---- Ruber (taxi)
+
+  private renderTaxi(full: boolean): void {
+    const s = this.o.getState();
+    const p = s.player;
+    const t = driveOf(s).taxi;
+    const status = !t || t.phase === "leaving"
+      ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.round(s.stats.money)}</b>.</div>`
+      : t.phase === "coming"
+        ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>`
+        : t.phase === "waiting"
+          ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>`
+          : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
+    if (!full) {
+      const st = this.scr.querySelector(".ph-status");
+      if (st && st.innerHTML !== status) st.innerHTML = status;
+      return;
+    }
+    const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
+    body.innerHTML = `<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
+    const input = body.querySelector("input")!;
+    input.value = this.taxiFilter;
+    this.guardInput(input, () => {
+      const first = body.querySelector<HTMLButtonElement>(".ph-list button:not([disabled])");
+      first?.click();
+    });
+    input.addEventListener("input", () => {
+      this.taxiFilter = input.value;
+      this.fillTaxiList(body.querySelector(".ph-list")!);
+    });
+    this.fillTaxiList(body.querySelector(".ph-list")!);
+  }
+
+  private fillTaxiList(list: HTMLElement): void {
+    const s = this.o.getState();
+    const p = s.player;
+    const f = this.o.world.features;
+    const q = this.taxiFilter.trim().toLowerCase();
+    const canRide = (p.mode === "walk" || p.mode === "ski") && !s.interior;
+    const booked = !!driveOf(s).taxi;
+    type D = { icon: string; name: string; x: number; z: number; sec: string };
+    const dests: D[] = [];
+    for (const f2 of this.friends()) dests.push({ icon: "👤", name: f2.nick, x: f2.x, z: f2.z, sec: "Friends" });
+    for (const sp of f.spawns) dests.push({ icon: "📍", name: sp.name, x: sp.x, z: sp.z, sec: "Places" });
+    const venues = f.venues.filter((v) => !/^(bar|club|restaurant|cafe|hotel|shop|sauna|rental)$/i.test(v.name)); // skip unnamed OSM ones
+    for (const v of venues.sort((a, b) => a.name.localeCompare(b.name))) dests.push({ icon: KIND_ICON[v.kind] ?? "🏠", name: v.name, x: v.door[0], z: v.door[1], sec: "Venues" });
+    const shown = dests.filter((d) => Math.hypot(d.x - p.x, d.z - p.z) > 120 && (!q || d.name.toLowerCase().includes(q))).slice(0, 40);
+    let sec = "";
+    let html = canRide ? "" : `<div class="ph-card">${s.interior ? "Go outside first. Taxis don't do indoor pick-ups." : "Get out of the vehicle / off the lift first."}</div>`;
+    if (booked) html += `<div class="ph-card">One taxi at a time. Patience is a Finnish virtue.</div>`;
+    shown.forEach((d, i) => {
+      if (d.sec !== sec) {
+        sec = d.sec;
+        html += `<div class="ph-sec">${sec}</div>`;
+      }
+      const km = Math.hypot(d.x - p.x, d.z - p.z) / 1000;
+      html += `<button class="ph-row" data-i="${i}" ${canRide && !booked ? "" : "disabled"}><span>${d.icon}</span><span class="n">${esc(d.name)}</span><span class="m">${km.toFixed(1)} km · €${taxiFee(s, p.x, p.z, d.x, d.z)}</span></button>`;
+    });
+    if (!shown.length) html += `<div class="ph-card">Nothing called "${esc(q)}" more than 120 m away. Try walking?</div>`;
+    list.innerHTML = html;
+    list.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => {
+      b.onclick = () => {
+        const d = shown[Number(b.dataset.i)];
+        this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
+        this.refreshT = 0.15; // show "on the way" quickly
+        window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
+      };
+    });
+  }
+
+  // ---- WhatsSnow (friends + chat + ping)
+
+  /** Online players with a position (indoors: their venue door). */
+  private friends(): { id: number; nick: string; x: number; z: number; where: string }[] {
+    const out: { id: number; nick: string; x: number; z: number; where: string }[] = [];
+    const net = this.o.net;
+    if (!net.client.isOnline) return out;
+    for (const r of net.remotes.map.values()) {
+      const c = r.cur;
+      if (!c) continue;
+      let x = c.x, z = c.z, where = c.mode === "drive" ? "driving" : c.mode === "lift" ? "on a lift" : c.mode === "ski" ? "skiing" : "";
+      if (c.interior) {
+        const door = this.o.interiors.interiorWorld(c.interior)?.door;
+        if (door) {
+          x = door.x;
+          z = door.z;
+        }
+        const v = this.o.world.features.venues.find((q) => q.id === c.interior.split(":")[0]);
+        where = `inside ${v?.name ?? "somewhere warm"}`;
+      } else if (c.mode === "inside") where = "inside";
+      out.push({ id: r.id, nick: r.nick, x, z, where });
+    }
+    return out;
+  }
+
+  private renderFriends(full: boolean): void {
+    const s = this.o.getState();
+    const p = s.player;
+    const online = this.o.net.client.isOnline;
+    const fr = this.friends();
+    // facing bearing (0 = north = −z): forward is (−sin yaw, −cos yaw) → bearing = −yaw
+    const face = s.interior ? s.interior.yaw : p.yaw;
+    let rows = fr.length
+      ? fr
+          .map((f, i) => {
+            const dx = f.x - p.x, dz = f.z - p.z;
+            const d = Math.hypot(dx, dz);
+            const brg = Math.atan2(dx, -dz);
+            const oct = (a: number) => ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8;
+            const rel = ARROWS[oct(brg + face)];
+            const dist = d < 1000 ? `${Math.round(d)} m` : `${(d / 1000).toFixed(1)} km`;
+            return `<button class="ph-row" data-f="${i}" title="Call a taxi to ${esc(f.nick)}"><span class="ar">${rel}</span><span class="n"><b>${esc(f.nick)}</b>${f.where ? ` <span class="m">· ${esc(f.where)}</span>` : ""}</span><span class="m">${dist} ${COMPASS[oct(brg)]} 🚕</span></button>`;
+          })
+          .join("")
+      : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
+    rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
+    if (!full) {
+      const el = this.scr.querySelector(".ph-friends");
+      if (el && el.innerHTML !== rows) {
+        el.innerHTML = rows;
+        this.wireFriendRows(fr);
+      }
+      return;
+    }
+    const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
+    body.innerHTML =
+      `<div class="ph-friends" style="display:flex;flex-direction:column;gap:5px">${rows}</div>` +
+      `<button class="ph-btn" data-ping>📍 Ping my location ("meet me here")</button>` +
+      `<div class="ph-sec">Chat</div><div class="ph-log"></div>` +
+      `<div class="ph-in"><input type="text" placeholder="${online ? "Message everyone…" : "Offline (reindeer only)"}" maxlength="140"><button class="ph-btn" data-send>Send</button></div>`;
+    this.wireFriendRows(fr);
+    body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
+    const input = body.querySelector("input")!;
+    const send = () => {
+      const t = input.value.trim();
+      input.value = "";
+      if (!t) return;
+      if (this.o.net.client.isOnline) this.o.net.client.send(["c", t]);
+      else this.o.net.chat.line("err", "You're offline: only the reindeer can hear you.");
+    };
+    this.guardInput(input, send);
+    body.querySelector<HTMLButtonElement>("[data-send]")!.onclick = send;
+    this.renderLog();
+  }
+
+  private wireFriendRows(fr: ReturnType<Phone["friends"]>): void {
+    this.scr.querySelectorAll<HTMLButtonElement>("[data-f]").forEach((b) => {
+      b.onclick = () => {
+        const f = fr[Number(b.dataset.f)];
+        if (!f) return;
+        this.taxiFilter = f.nick;
+        this.show("taxi");
+      };
+    });
+  }
+
+  private renderLog(): void {
+    const log = this.scr.querySelector(".ph-log");
+    if (!log) return;
+    log.innerHTML = this.chatLog.slice(-14).map((l) => `<div class="${l.sys ? "sys" : ""}">${esc(l.text)}</div>`).join("") || `<div class="sys">No messages yet. Say "moi".</div>`;
+    const body = log.closest(".ph-body");
+    if (body) body.scrollTop = body.scrollHeight;
+  }
+
+  /** "Meet me here" (the events module's ping: beacon + chat line for everyone online). */
+  private ping(): void {
+    const s = this.o.getState();
+    this.o.events.onKey("KeyL", { shiftKey: false } as KeyboardEvent, s, this.o.commands);
+  }
+
+  /** Text inputs: keep keys away from the game; Enter = action, Esc = blur (then Esc again goes back). */
+  private guardInput(input: HTMLInputElement, onEnter: () => void): void {
+    input.addEventListener("keydown", (e) => {
+      if (e.isComposing) return;
+      if (e.key === "Escape") {
+        input.blur();
+        return; // let it reach the game: back / close
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") return; // focus moves through the list
+      e.stopPropagation();
+      if (e.key === "Enter") {
+        e.preventDefault();
+        onEnter();
+      }
+    });
+  }
+
+  // ------------------------------------------------------------------ Frostagram (selfie)
+
+  private enterSelfie(): boolean {
+    const s = this.o.getState();
+    const m = s.player.mode;
+    if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") {
+      this.o.toast("Not now. Selfies at the wheel are how you end up on the news.", "bad");
+      return false;
+    }
+    if (!this.saved) this.saved = { pitch: this.o.rig.pitch, dist: this.o.rig.dist };
+    this.angle = 0;
+    this.o.rig.pitch = 0.08;
+    this.o.rig.dist = 2.6; // selfie stick
+    this.lastShot = null;
+    this.sfShot.style.display = "none";
+    return true;
+  }
+
+  private exitSelfie(): void {
+    const s = this.o.getState();
+    const r = this.o.rig;
+    r.yaw = s.interior ? s.interior.yaw : s.player.yaw;
+    if (this.saved) {
+      r.pitch = this.saved.pitch;
+      r.dist = this.saved.dist;
+    }
+    this.saved = null;
+    this.wantShot = false;
+  }
+
+  private selfieKey(code: string): boolean {
+    const m = /^(Digit|Numpad)([1-8])$/.exec(code);
+    if (m) {
+      this.o.wheels().start(Number(m[2]));
+      return true;
+    }
+    if (code === "KeyY" || code === "Tab") return false; // the emote wheel still works
+    if (code === "ArrowLeft" || code === "KeyA") this.selfieAct("left");
+    else if (code === "ArrowRight" || code === "KeyD") this.selfieAct("right");
+    else if (code === "ArrowUp" || code === "KeyW") this.o.rig.pitch = Math.min(0.9, this.o.rig.pitch + 0.08);
+    else if (code === "ArrowDown" || code === "KeyS") this.o.rig.pitch = Math.max(-0.2, this.o.rig.pitch - 0.08);
+    else if (code === "KeyF") this.selfieAct("filter");
+    else if (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyP") this.selfieAct("snap");
+    return true;
+  }
+
+  private selfieAct(a: string): void {
+    if (a === "back") this.show("home");
+    else if (a === "left") this.angle = Math.max(-1.3, this.angle - 0.2);
+    else if (a === "right") this.angle = Math.min(1.3, this.angle + 0.2);
+    else if (a === "filter") {
+      this.filter = (this.filter + 1) % FILTERS.length;
+      this.sfFilter.textContent = FILTERS[this.filter].name;
+    } else if (a === "snap") this.wantShot = true;
+  }
+
+  private zoom(dir: number): void {
+    if (this.app !== "selfie") return;
+    this.o.rig.dist = Math.max(2.5, Math.min(8, this.o.rig.dist * (1 + dir * 0.12)));
+  }
+
+  /** Right after the frame was rendered: copy the GL canvas into a postcard if a snap is pending. */
+  afterRender(gl: HTMLCanvasElement): void {
+    if (!this.wantShot || this.app !== "selfie") return;
+    this.wantShot = false;
+    const url = this.postcard(gl);
+    this.lastShot = url;
+    this.sfShot.src = url;
+    this.sfShot.style.display = "block";
+    this.flash.style.transition = "none";
+    this.flash.style.opacity = "0.85";
+    requestAnimationFrame(() => {
+      this.flash.style.transition = "opacity .45s";
+      this.flash.style.opacity = "0";
+    });
+    if (this.download) {
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `greetings-from-levi-${Date.now()}.png`;
+      a.click();
+    }
+    this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
+  }
+
+  private postcard(gl: HTMLCanvasElement): string {
+    const s = this.o.getState();
+    const W = 1280;
+    const pad = 36;
+    const pw = W - pad * 2;
+    const ph = Math.round((pw * gl.height) / gl.width);
+    const band = 150;
+    const H = pad + ph + band;
+    const c = document.createElement("canvas");
+    c.width = W;
+    c.height = H;
+    const g = c.getContext("2d")!;
+    // card stock
+    const paper = g.createLinearGradient(0, 0, W, H);
+    paper.addColorStop(0, "#fbf3e1");
+    paper.addColorStop(1, "#efe0c0");
+    g.fillStyle = paper;
+    g.fillRect(0, 0, W, H);
+    // the photo, filtered
+    const F = FILTERS[this.filter];
+    g.save();
+    g.filter = F.css;
+    g.drawImage(gl, pad, pad, pw, ph);
+    g.restore();
+    if (F.tint) {
+      g.fillStyle = F.tint;
+      g.fillRect(pad, pad, pw, ph);
+    }
+    const vg = g.createRadialGradient(W / 2, pad + ph / 2, ph * 0.35, W / 2, pad + ph / 2, ph * 0.85);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.45)");
+    g.fillStyle = vg;
+    g.fillRect(pad, pad, pw, ph);
+    g.strokeStyle = "#fff";
+    g.lineWidth = 6;
+    g.strokeRect(pad, pad, pw, ph);
+    // "Greetings from / LEVI" on the left, the small print in a column next to it
+    const y0 = pad + ph;
+    g.textBaseline = "alphabetic";
+    g.fillStyle = "#7a2a1a";
+    g.font = "italic 600 30px Georgia, 'Times New Roman', serif";
+    g.fillText("Greetings from", pad + 4, y0 + 46);
+    g.font = "900 86px Impact, 'Arial Black', system-ui, sans-serif";
+    const tx = pad + 2;
+    const ty = y0 + 132;
+    const grad = g.createLinearGradient(0, ty - 72, 0, ty);
+    grad.addColorStop(0, "#1e5fbf");
+    grad.addColorStop(0.5, "#46b6ff");
+    grad.addColorStop(1, "#ff7a3d");
+    g.lineJoin = "round";
+    g.lineWidth = 9;
+    g.strokeStyle = "#1b1206";
+    g.strokeText("LEVI", tx, ty);
+    g.fillStyle = grad;
+    g.fillText("LEVI", tx, ty);
+    const p = s.player;
+    const where = s.interior
+      ? this.o.world.features.venues.find((v) => v.id === s.interior!.id.split(":")[0])?.name ?? "somewhere warm"
+      : this.o.world.venueNear(p.x, p.z, 50)?.name ?? this.o.world.pisteAt(p.x, p.z)?.name ?? "Levi fell, Lapland";
+    const col = pad + 340;
+    g.font = "600 20px system-ui, sans-serif";
+    g.fillStyle = "#3d2f1c";
+    g.fillText(`${this.o.net.id.nick || "A tourist"} was here. Wish you were too. (No you don't.)`, col, y0 + 50);
+    g.font = "500 17px system-ui, sans-serif";
+    g.fillStyle = "#5b4a33";
+    g.fillText(`📍 ${where} · Day ${day(s)} · ${clockString(s)} · −22 °C`, col, y0 + 84);
+    g.fillText(`Filter: ${F.name} · shot on a Nokkia with Frostagram`, col, y0 + 112);
+    // postage stamp
+    g.save();
+    g.translate(W - pad - 82, y0 + 78);
+    g.rotate(0.08);
+    g.fillStyle = "#fff";
+    g.fillRect(-62, -52, 124, 104);
+    g.setLineDash([6, 5]);
+    g.strokeStyle = "#b33";
+    g.lineWidth = 3;
+    g.strokeRect(-56, -46, 112, 92);
+    g.setLineDash([]);
+    g.font = "48px system-ui";
+    g.textAlign = "center";
+    g.fillText("🦌", 0, 14);
+    g.font = "800 12px system-ui";
+    g.fillStyle = "#b33";
+    g.fillText("SUOMI · 0,95 €", 0, 38);
+    g.fillText("FROSTAGRAM", 0, -30);
+    g.restore();
+    // a corner sticker on the photo
+    g.save();
+    g.translate(pad + pw - 120, pad + 70);
+    g.rotate(-0.18);
+    g.fillStyle = "#ffd36b";
+    g.beginPath();
+    g.arc(0, 0, 56, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#1b1206";
+    g.font = "900 17px system-ui";
+    g.textAlign = "center";
+    g.fillText("I SURVIVED", 0, -6);
+    g.fillText("KAAMOS", 0, 16);
+    g.restore();
+    return c.toDataURL("image/png");
+  }
+}

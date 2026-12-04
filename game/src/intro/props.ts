@@ -104,6 +104,10 @@ export interface CharacterOpts {
   beer?: "L" | "R" | "both";
   towel?: boolean; // sauna mode: bare skin + towel
   scale?: number;
+  noHat?: boolean;
+  hair?: THREE.ColorRepresentation;
+  mustache?: boolean;
+  shades?: boolean;
 }
 
 export function buildCharacter(o: CharacterOpts = {}): Character {
@@ -157,7 +161,12 @@ export function buildCharacter(o: CharacterOpts = {}): Character {
   skull.position.y = 0.2;
   skull.scale.set(1, 1.1, 1);
   head.add(skull);
-  if (!o.towel) {
+  if (o.noHat && !o.towel) {
+    const hair = sphere(0.142, sil ?? lambert(o.hair ?? "#3a2516"), 10);
+    hair.position.set(0, 0.25, -0.02);
+    hair.scale.set(1, 0.62, 1);
+    head.add(hair);
+  } else if (!o.towel) {
     const hat = cyl(0.14, 0.145, 0.13, m.beanie, 12);
     hat.position.y = 0.3;
     head.add(hat);
@@ -173,6 +182,8 @@ export function buildCharacter(o: CharacterOpts = {}): Character {
   if (o.goggles && !o.silhouette) {
     head.add(box(0.26, 0.08, 0.06, lambert("#ff8a00", { emissive: "#552200" }), 0, 0.26, 0.11));
   }
+  if (o.mustache && !o.silhouette) head.add(box(0.16, 0.035, 0.03, lambert(o.hair ?? "#3a2516"), 0, 0.13, 0.135));
+  if (o.shades && !o.silhouette) head.add(box(0.25, 0.06, 0.04, lambert("#050505", { emissive: "#111" }), 0, 0.215, 0.13));
   if (!o.silhouette) {
     // eyes, so close-ups read as a face
     head.add(box(0.03, 0.03, 0.01, lambert("#111"), 0.05, 0.21, 0.13));
@@ -513,51 +524,6 @@ export function buildGondolaCabin(): THREE.Group {
   return g;
 }
 
-export function buildKicker(width = 5): THREE.Mesh {
-  const s = new THREE.Shape();
-  s.moveTo(0, 0);
-  s.lineTo(5, 0);
-  s.quadraticCurveTo(6.2, 0.6, 6.4, 1.9);
-  s.lineTo(6.4, 0);
-  s.lineTo(0, 0);
-  const g = new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: false, curveSegments: 6 });
-  g.translate(-6.4, 0, -width / 2);
-  g.rotateY(-Math.PI / 2); // ramp rises along +z
-  const m = new THREE.Mesh(g, lambert("#f4f8ff"));
-  return m;
-}
-
-export function buildSaunaHut(): { group: THREE.Group; door: THREE.Object3D; chimney: THREE.Object3D } {
-  const g = new THREE.Group();
-  const log = lambert("#7a4a2a");
-  const roofM = lambert("#2d2622");
-  g.add(box(4.2, 2.6, 3.6, log, 0, 1.3, 0));
-  for (let i = 0; i < 6; i++) g.add(box(4.3, 0.06, 3.7, lambert("#5c361c"), 0, 0.3 + i * 0.42, 0));
-  for (const s of [1, -1]) {
-    const r = box(2.6, 0.18, 4.2, roofM, s * 1.1, 3.05, 0);
-    r.rotation.z = s * -0.55;
-    g.add(r);
-  }
-  // snow on roof
-  for (const s of [1, -1]) {
-    const r = box(2.6, 0.12, 4.2, lambert("#ffffff"), s * 1.12, 3.2, 0);
-    r.rotation.z = s * -0.55;
-    g.add(r);
-  }
-  const door = box(0.9, 1.9, 0.1, glow("#ffb35a"), 0.6, 0.95, 1.81);
-  g.add(door);
-  g.add(box(0.6, 0.45, 0.1, glow("#ff9a3a"), -1.1, 1.6, 1.81));
-  const chimney = box(0.4, 1.4, 0.4, lambert("#555"), -1.2, 3.6, -0.5);
-  g.add(chimney);
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.8, 0.45),
-    new THREE.MeshBasicMaterial({ map: textTexture("SAUNA 90°C", { bg: "#3b2414", fg: "#ffd28a" }), toneMapped: false }),
-  );
-  sign.position.set(0, 2.35, 1.82);
-  g.add(sign);
-  return { group: g, door, chimney };
-}
-
 /** Lumpy snowbank. */
 export function buildSnowbank(len = 6): THREE.Group {
   const g = new THREE.Group();
@@ -582,5 +548,114 @@ export function buildStringLights(a: THREE.Vector3, b: THREE.Vector3, n: number,
     s.position.copy(p);
     g.add(s);
   }
+  return g;
+}
+
+// ---------------------------------------------------------------- bar & mayhem props
+
+export function buildShotGlass(): THREE.Group {
+  const g = new THREE.Group();
+  const glass = new THREE.MeshLambertMaterial({ color: "#cfe8ff", transparent: true, opacity: 0.45, depthWrite: false });
+  g.add(cyl(0.035, 0.03, 0.08, glass, 8));
+  const liq = cyl(0.028, 0.026, 0.05, glow("#ffb347"), 8);
+  liq.position.y = -0.008;
+  liq.name = "liquid";
+  g.add(liq);
+  return g;
+}
+
+export function buildChair(color: THREE.ColorRepresentation = "#8a5a32"): THREE.Group {
+  const g = new THREE.Group();
+  const m = lambert(color);
+  g.add(box(0.45, 0.06, 0.45, m, 0, 0.45, 0));
+  g.add(box(0.45, 0.5, 0.05, m, 0, 0.72, -0.2));
+  for (const [x, z] of [[0.19, 0.19], [-0.19, 0.19], [0.19, -0.19], [-0.19, -0.19]]) g.add(box(0.05, 0.45, 0.05, m, x, 0.22, z));
+  return g;
+}
+
+/** Cardboard-looking table in two halves (so it can break). */
+export function buildTable(): { group: THREE.Group; halves: THREE.Group[] } {
+  const group = new THREE.Group();
+  const m = lambert("#c99a5b");
+  const halves: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    const h = new THREE.Group();
+    h.add(box(0.6, 0.06, 1.0, m, s * 0.3, 0.75, 0));
+    h.add(box(0.06, 0.75, 0.06, m, s * 0.5, 0.375, 0.4));
+    h.add(box(0.06, 0.75, 0.06, m, s * 0.5, 0.375, -0.4));
+    // "FRAGILE" stamp, because of course
+    h.add(box(0.3, 0.005, 0.12, lambert("#b02020"), s * 0.3, 0.785, 0.2));
+    group.add(h);
+    halves.push(h);
+  }
+  return { group, halves };
+}
+
+export function buildSkiBoot(color: THREE.ColorRepresentation = "#2a7fff"): THREE.Group {
+  const g = new THREE.Group();
+  const m = lambert(color);
+  g.add(box(0.14, 0.26, 0.14, m, 0, 0.13, -0.04));
+  g.add(box(0.14, 0.1, 0.32, m, 0, 0.05, 0.03));
+  return g;
+}
+
+export function buildSnowmobile(): { group: THREE.Group; seatY: number } {
+  const g = new THREE.Group();
+  const red = lambert("#e01e37");
+  const black = lambert("#151515");
+  g.add(box(0.9, 0.45, 2.4, red, 0, 0.55, 0.1));
+  const hood = box(0.85, 0.35, 0.9, red, 0, 0.85, 0.85);
+  hood.rotation.x = 0.35;
+  g.add(hood);
+  g.add(box(0.6, 0.2, 1.1, black, 0, 0.88, -0.5)); // seat
+  g.add(box(0.75, 0.35, 1.6, black, 0, 0.25, -0.45)); // track
+  const shield = box(0.8, 0.4, 0.04, new THREE.MeshLambertMaterial({ color: "#88aacc", transparent: true, opacity: 0.5 }), 0, 1.2, 1.05);
+  shield.rotation.x = -0.5;
+  g.add(shield);
+  g.add(box(0.8, 0.05, 0.05, black, 0, 1.12, 0.6)); // handlebar
+  for (const s of [-1, 1]) g.add(box(0.12, 0.05, 1.1, black, s * 0.45, 0.04, 1.1)); // skis
+  g.add(box(0.3, 0.12, 0.05, glow("#fff6d8"), 0, 0.85, 1.32));
+  const b = beam(10, 1.6, "#fff2c8", 0.04);
+  b.position.set(0, 0.85, 1.35);
+  g.add(b);
+  return { group: g, seatY: 0.98 };
+}
+
+export function buildKebabKiosk(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(3.2, 2.6, 2.2, lambert("#8a8478"), 0, 1.3, -1.6));
+  g.add(box(2.2, 0.9, 0.05, glow("#ffd98a"), 0, 1.45, -0.49));
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0, 0.6),
+    new THREE.MeshBasicMaterial({ map: textTexture("KEBAB · PIZZA · 24H", { w: 768, h: 128, bg: "#c8102e", fg: "#ffe14a" }), toneMapped: false }),
+  );
+  sign.position.set(0, 2.9, -0.48);
+  g.add(sign);
+  g.add(box(3.4, 0.12, 0.6, lambert("#c8102e"), 0, 2.62, -0.3));
+  // high table
+  g.add(box(0.7, 0.05, 0.7, lambert("#666"), 0, 1.05, 0.4));
+  g.add(box(0.07, 1.05, 0.07, lambert("#444"), 0, 0.52, 0.4));
+  return g;
+}
+
+export function buildKebab(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(0.36, 0.02, 0.28, lambert("#f4f4f4"), 0, 0, 0)); // plate
+  const roll = cyl(0.06, 0.06, 0.26, lambert("#d9a35c"), 10);
+  roll.rotation.z = Math.PI / 2;
+  roll.position.y = 0.06;
+  g.add(roll);
+  g.add(box(0.2, 0.03, 0.1, lambert("#6ccf3a"), 0.02, 0.11, 0.02));
+  g.add(box(0.18, 0.02, 0.08, lambert("#fff4e0"), -0.02, 0.125, 0));
+  return g;
+}
+
+export function buildPylon(height = 9): THREE.Group {
+  const g = new THREE.Group();
+  const m = lambert("#8c939c");
+  g.add(cyl(0.22, 0.4, height, m, 8));
+  g.children[0].position.y = height / 2;
+  g.add(box(3.4, 0.25, 0.25, m, 0, height, 0));
+  g.add(box(1.4, 0.8, 0.02, lambert("#ffd400"), 0, 2.6, 0.32)); // "do not hug" sign, ironically
   return g;
 }

@@ -62,6 +62,20 @@ const CSS = /* css */ `
   color:#fff;letter-spacing:.06em;background:#000;padding:.4em .8em;transform:rotate(-2deg);
   border-left:.4em solid #ffd400;animation:lsi-slide2 .35s both}
 @keyframes lsi-big{0%{transform:scale(4) rotate(-20deg);opacity:0}100%{opacity:1}}
+
+.lsi-pow{position:absolute;transform:translate(-50%,-50%) rotate(var(--rot,-8deg));padding:1.1em 1.5em;
+  font-size:clamp(22px,3.6vw,60px);line-height:1;white-space:nowrap;background:var(--bg,#fff15a);
+  clip-path:polygon(50% 0,61% 22%,85% 6%,78% 33%,100% 40%,80% 55%,96% 80%,70% 72%,62% 100%,48% 78%,30% 98%,28% 72%,2% 82%,18% 56%,0 38%,24% 32%,14% 6%,38% 22%);
+  animation:lsi-pop .22s cubic-bezier(.2,1.8,.4,1) both}
+.lsi-pow span{display:block;color:#fff;-webkit-text-stroke:.08em #000;paint-order:stroke fill;text-shadow:.06em .06em 0 #000}
+@keyframes lsi-pop{0%{transform:translate(-50%,-50%) scale(.1) rotate(30deg)}100%{transform:translate(-50%,-50%) scale(1) rotate(var(--rot,-8deg))}}
+.lsi-count{position:absolute;font-size:clamp(34px,6vw,100px);line-height:1;white-space:nowrap;
+  animation:lsi-pop .2s cubic-bezier(.2,1.8,.4,1) both}
+.lsi-lids::before,.lsi-lids::after{content:"";position:absolute;left:0;right:0;height:0;background:#000;
+  animation:lsi-blink var(--dur,.6s) ease-in both}
+.lsi-lids{position:absolute;inset:0}
+.lsi-lids::before{top:0}.lsi-lids::after{bottom:0}
+@keyframes lsi-blink{0%{height:0}25%{height:38%}35%{height:12%}60%{height:44%}70%{height:30%}100%{height:51%}}
 `;
 
 export interface OverlayItem {
@@ -215,4 +229,36 @@ export function bigTitle(t1: string, t2: string, sub: string): () => HTMLElement
       <span class="t2 lsi-ink" style="animation-delay:.3s">${esc(t2)}</span>
       <span class="sub" style="animation-delay:1.1s">${esc(sub)}</span>
     </div>`);
+}
+
+/** Comic sound-effect burst ("POW!"). */
+export function pow(text: string, x: number, y: number, rot = -8, bg = "#fff15a"): () => HTMLElement {
+  return () => {
+    const el = h(`<div class="lsi-pow"><span>${esc(text)}</span></div>`);
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.setProperty("--rot", rot + "deg");
+    el.style.setProperty("--bg", bg);
+    return el;
+  };
+}
+
+/** Small slammed counter text ("3..."). */
+export function counter(text: string, x: number, y: number, color = "#ffd400"): () => HTMLElement {
+  return () => {
+    const el = h(`<div class="lsi-count lsi-ink">${esc(text)}</div>`);
+    el.style.left = x + "%";
+    el.style.top = y + "%";
+    el.style.color = color;
+    return el;
+  };
+}
+
+/** Eyelids closing (blackout). */
+export function eyelids(dur: number): () => HTMLElement {
+  return () => {
+    const el = h(`<div class="lsi-lids"></div>`);
+    el.style.setProperty("--dur", dur + "s");
+    return el;
+  };
 }

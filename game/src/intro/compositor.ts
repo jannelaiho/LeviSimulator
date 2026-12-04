@@ -32,6 +32,8 @@ export interface PanelDraw {
   halftone: number; // 0..1
   bright: number; // flash multiplier (1 = normal)
   frame?: boolean; // draw a thick black frame around it (for panels overlapping others)
+  drunk?: number; // 0..1 double vision, wobble, colour drift
+  bloom?: number; // 0..1 hangover glare
 }
 
 const MAX_PANELS = 4;
@@ -44,7 +46,7 @@ const vert = /* glsl */ `
 const frag = /* glsl */ `
   uniform sampler2D tMap;
   uniform vec2 uTexel;
-  uniform float uExposure, uSat, uContrast, uVignette, uHalftone, uTime, uCell, uBright, uToneMap;
+  uniform float uExposure, uSat, uContrast, uVignette, uHalftone, uTime, uCell, uBright, uToneMap, uDrunk, uBloom;
   uniform vec3 uTint, uShadow, uHigh;
   varying vec2 vUv;
 
@@ -68,7 +70,28 @@ const frag = /* glsl */ `
   float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
 
   void main(){
-    vec3 c = display(vUv) * uBright;
+    vec2 uv = vUv;
+    if (uDrunk > 0.001) {
+      uv.x += sin(uv.y * 9.0 + uTime * 2.1) * 0.006 * uDrunk;
+      uv.y += cos(uv.x * 7.0 + uTime * 1.7) * 0.005 * uDrunk;
+    }
+    vec3 c = display(uv);
+    if (uDrunk > 0.001) {
+      vec2 o = vec2(sin(uTime * 1.3), cos(uTime * 0.9)) * 0.022 * uDrunk;
+      c = mix(c, display(uv + o), 0.45 * clamp(uDrunk * 1.6, 0.0, 1.0));
+      c = mix(c, c.gbr, 0.18 * uDrunk * (0.5 + 0.5 * sin(uTime * 0.8)));
+    }
+    if (uBloom > 0.001) {
+      vec3 b = vec3(0.0);
+      for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.785;
+        b += max(display(uv + vec2(cos(a), sin(a)) * uTexel * 14.0) - 0.5, 0.0);
+        b += max(display(uv + vec2(cos(a + 0.4), sin(a + 0.4)) * uTexel * 30.0) - 0.5, 0.0);
+      }
+      c += b * 0.12 * uBloom;
+      c = mix(c, vec3(1.0, 0.97, 0.9), 0.1 * uBloom);
+    }
+    c *= uBright;
     // grade
     c = (c - 0.5) * uContrast + 0.5;
     float l = clamp(luma(c), 0.0, 1.0);
@@ -142,6 +165,8 @@ export class Compositor {
           uTime: { value: 0 },
           uCell: { value: 7 },
           uBright: { value: 1 },
+          uDrunk: { value: 0 },
+          uBloom: { value: 0 },
           uTint: { value: new THREE.Vector3(1, 1, 1) },
           uShadow: { value: new THREE.Vector3() },
           uHigh: { value: new THREE.Vector3() },
@@ -285,6 +310,8 @@ export class Compositor {
       u.uTime.value = time;
       u.uCell.value = Math.max(5, this.H / 150);
       u.uBright.value = p.bright;
+      u.uDrunk.value = p.drunk ?? 0;
+      u.uBloom.value = p.bloom ?? 0;
       u.uTint.value.set(...g.tint);
       u.uShadow.value.set(...g.shadow);
       u.uHigh.value.set(...g.high);

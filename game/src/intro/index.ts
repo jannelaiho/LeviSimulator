@@ -39,7 +39,10 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   for (const s of sceneList) root.add(s.group);
   scene.add(root);
 
-  const hidden = (opts.hide ?? []).map((o) => [o, o.visible] as const);
+  // hide what the caller asked for, plus anything that looks like NPCs/traffic (they'd wander into shots)
+  const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
+  for (const c of scene.children) if (/^(npcs?|vehicles|reindeer|characters|avatar|player)$/i.test(c.name)) toHide.add(c);
+  const hidden = [...toHide].map((o) => [o, o.visible] as const);
   for (const [o] of hidden) o.visible = false;
 
   const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 9000);
@@ -184,6 +187,14 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
         sc.update(t);
         cam.aspect = compositor.layoutPanel(i, polys[i]);
         sc.views[pd.view](t, cam);
+        const drunk = typeof shot.drunk === "function" ? shot.drunk(st) : (shot.drunk ?? 0);
+        const ht = pd.halftone ? pd.halftone(st) : 0;
+        if (drunk > 0 && ht < 0.01) {
+          // wobbly drunk camera (in camera space, after the view placed it)
+          cam.rotateZ(Math.sin(T * 1.3 + i) * 0.07 * drunk);
+          cam.rotateX(Math.sin(T * 0.9 + i * 2) * 0.035 * drunk);
+          cam.rotateY(Math.sin(T * 0.7) * 0.04 * drunk);
+        }
         cam.updateProjectionMatrix();
         cam.updateMatrixWorld();
         rig.reset();
@@ -216,9 +227,11 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
           offset,
           scale: pscale,
           grade: sc.grade,
-          halftone: pd.halftone ? pd.halftone(st) : 0,
+          halftone: ht,
           bright: 1 + flash * 1.5,
           frame: pd.frame,
+          drunk: ht > 0.01 ? 0 : drunk,
+          bloom: shot.bloom ?? 0,
         });
       });
       compositor.composite(draws, T);

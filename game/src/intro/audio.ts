@@ -19,7 +19,17 @@ export type Sfx =
   | "scratch"
   | "riser"
   | "plane"
-  | "crash";
+  | "crash"
+  | "punch"
+  | "clink"
+  | "gulp"
+  | "chant"
+  | "cheer"
+  | "bell"
+  | "slurp"
+  | "engine"
+  | "groan"
+  | "snore";
 
 export interface Cue {
   t: number; // intro seconds
@@ -434,6 +444,126 @@ export class IntroAudio {
         bp.frequency.setValueAtTime(300, when);
         bp.frequency.exponentialRampToValueAtTime(6000, when + dur);
         this.noiseSrc(when, dur + 0.1, bp);
+        break;
+      }
+      case "punch": {
+        // cartoon thwack: low thump + bright slap
+        const g = this.gain(out);
+        this.env(g, when, 0.9, 0.002, 0.16);
+        const o = this.osc("sine", 190, when, 0.2, g);
+        o.frequency.exponentialRampToValueAtTime(55, when + 0.12);
+        const n = this.gain(out);
+        this.env(n, when, 0.7, 0.001, 0.06);
+        this.noiseSrc(when, 0.08, this.filter("bandpass", 1600, 1.2, n));
+        break;
+      }
+      case "clink": {
+        for (const [f, d] of [
+          [2350, 0],
+          [3120, 0.004],
+          [4410, 0.01],
+        ]) {
+          const g = this.gain(out);
+          this.env(g, when + d, 0.12, 0.001, 0.35);
+          this.osc("sine", f, when + d, 0.4, g);
+        }
+        break;
+      }
+      case "gulp": {
+        const g = this.gain(out);
+        this.env(g, when, 0.5, 0.005, 0.12);
+        const o = this.osc("sine", 320, when, 0.15, g);
+        o.frequency.exponentialRampToValueAtTime(110, when + 0.12);
+        break;
+      }
+      case "chant": {
+        // a crowd shouting "JUO!": detuned voices through two vowel formants
+        const g = this.gain(out);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.35, when + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.32);
+        const f1 = this.filter("bandpass", 380, 4, g);
+        const f2 = this.filter("bandpass", 850, 5, g);
+        f1.frequency.linearRampToValueAtTime(520, when + 0.25);
+        const mix = this.ctx.createGain();
+        mix.gain.value = 0.5;
+        mix.connect(f1);
+        mix.connect(f2);
+        for (let i = 0; i < 8; i++) {
+          const o = this.osc("sawtooth", 140 + ((i * 37) % 90), when, 0.34, mix);
+          o.frequency.linearRampToValueAtTime(160 + ((i * 37) % 90), when + 0.15);
+        }
+        const j = this.gain(out);
+        this.env(j, when, 0.2, 0.002, 0.04);
+        this.noiseSrc(when, 0.06, this.filter("highpass", 3000, 1, j));
+        break;
+      }
+      case "cheer": {
+        const dur = 1.4;
+        const g = this.gain(out);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.3, when + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        const bp = this.filter("bandpass", 1100, 0.8, g);
+        for (let i = 0; i < 10; i++) {
+          const o = this.osc("sawtooth", 220 + i * 23, when + i * 0.02, dur, bp);
+          o.frequency.exponentialRampToValueAtTime(380 + i * 31, when + 0.5);
+        }
+        this.noiseSrc(when, dur, this.filter("bandpass", 2200, 0.5, g));
+        break;
+      }
+      case "bell": {
+        for (const d of [0, 0.32]) {
+          for (const f of [820, 1290, 2010]) {
+            const g = this.gain(out);
+            this.env(g, when + d, 0.14, 0.001, 1.2);
+            this.osc("sine", f, when + d, 1.3, g);
+          }
+        }
+        break;
+      }
+      case "slurp": {
+        for (const d of [0, 0.45, 0.9]) {
+          const g = this.gain(out);
+          this.env(g, when + d, 0.35, 0.02, 0.25);
+          const bp = this.filter("bandpass", 700, 7, g);
+          bp.frequency.setValueAtTime(600, when + d);
+          bp.frequency.exponentialRampToValueAtTime(1900, when + d + 0.2);
+          this.noiseSrc(when + d, 0.3, bp);
+        }
+        break;
+      }
+      case "engine": {
+        const dur = BEAT * 4;
+        const g = this.gain(out);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.16, when + 0.1);
+        g.gain.setValueAtTime(0.16, when + dur - 0.2);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+        const lp = this.filter("lowpass", 900, 3, g);
+        const o = this.osc("sawtooth", 62, when, dur, lp);
+        o.frequency.linearRampToValueAtTime(118, when + dur);
+        const o2 = this.osc("square", 31, when, dur, lp);
+        o2.frequency.linearRampToValueAtTime(59, when + dur);
+        break;
+      }
+      case "groan": {
+        const g = this.gain(out);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.25, when + 0.1);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.9);
+        const f = this.filter("bandpass", 500, 3, g);
+        const o = this.osc("sawtooth", 120, when, 0.95, f);
+        o.frequency.linearRampToValueAtTime(82, when + 0.9);
+        break;
+      }
+      case "snore": {
+        const g = this.gain(out);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.3, when + 0.25);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 0.7);
+        this.noiseSrc(when, 0.75, this.filter("lowpass", 380, 6, g));
+        this.osc("sawtooth", 55, when, 0.7, this.filter("lowpass", 300, 2, g));
         break;
       }
       case "plane": {

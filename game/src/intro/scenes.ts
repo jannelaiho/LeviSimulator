@@ -17,15 +17,13 @@ import {
 } from "./camera";
 import { GRADE_DEFAULT, type Grade } from "./compositor";
 import { Particles, type EmitterSample } from "./particles";
+import { mayhemScenes } from "./mayhem";
 import {
   beam,
   buildCharacter,
   buildGondolaCabin,
-  buildKicker,
   buildPlane,
   buildReindeer,
-  buildSaunaHut,
-  buildSnowbank,
   buildStringLights,
   buildVan,
   dancePose,
@@ -70,8 +68,8 @@ export class LightRig {
   }
 }
 
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const grade = (g: Partial<Grade>): Grade => ({ ...GRADE_DEFAULT, ...g });
+export const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+export const grade = (g: Partial<Grade>): Grade => ({ ...GRADE_DEFAULT, ...g });
 
 // ---------------------------------------------------------------- data helpers
 
@@ -83,12 +81,12 @@ function findLift(world: World, name: string, type: string) {
   );
 }
 
-function roadPts(world: World, id: string, fallback: Pt[]): Pt[] {
+export function roadPts(world: World, id: string, fallback: Pt[]): Pt[] {
   return world.features.roads.find((r) => r.id === id)?.points ?? fallback;
 }
 
 /** A downhill piste centreline ordered top → bottom. */
-function pistePts(world: World, id: string, near: Pt): Pt[] {
+export function pistePts(world: World, id: string, near: Pt): Pt[] {
   let p = world.features.pistes.find((q) => q.id === id && !q.area);
   if (!p) {
     let bd = Infinity;
@@ -108,7 +106,7 @@ function pistePts(world: World, id: string, near: Pt): Pt[] {
 }
 
 /** Densify + smooth a polyline (Chaikin) so carving paths don't kink at vertices. */
-function smoothPts(pts: Pt[], iters = 2): Pt[] {
+export function smoothPts(pts: Pt[], iters = 2): Pt[] {
   let p = pts;
   for (let k = 0; k < iters; k++) {
     const out: Pt[] = [p[0]];
@@ -139,8 +137,8 @@ class Path3 {
   }
 }
 
-const right = (h: number) => V(-Math.cos(h), 0, Math.sin(h));
-const fwd = (h: number) => V(Math.sin(h), 0, Math.cos(h));
+export const right = (h: number) => V(-Math.cos(h), 0, Math.sin(h));
+export const fwd = (h: number) => V(Math.sin(h), 0, Math.cos(h));
 
 function exhaust(): Particles {
   return new Particles({ count: 60, life: 1.4, size: 0.5, color: "#dfe6f0", opacity: 0.35, spread: 0.5, gravity: 0.8, drag: 1.2, grow: 4 });
@@ -572,92 +570,7 @@ function skiScene(world: World): IntroScene {
   };
 }
 
-function kickerScene(world: World): IntroScene {
-  const group = new THREE.Group();
-  const path = new GroundPath(smoothPts(pistePts(world, "piste1378406771", [-1180, -1217])));
-  const sK = path.length * 0.62;
-  const p2 = new THREE.Vector2();
-  path.at(sK, p2);
-  const hK = path.heading(sK, 8);
-  const kicker = buildKicker(5);
-  group.add(kicker);
-  placeOnGround(world, kicker, p2.x, p2.y, hK, 6);
-  kicker.position.y -= 0.05;
-  const lip = V(p2.x, world.heightAt(p2.x, p2.y) + 1.85, p2.y);
-  // a couple of flags on the kicker for scale/colour
-  for (const s of [-1, 1]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 5), new THREE.MeshLambertMaterial({ color: "#222" }));
-    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.45), new THREE.MeshBasicMaterial({ color: s < 0 ? "#ff2d7a" : "#18c8ff", side: THREE.DoubleSide, toneMapped: false }));
-    flag.position.set(0.35, 0.8, 0);
-    pole.add(flag);
-    const r = right(hK);
-    pole.position.set(lip.x + r.x * 3 * s, world.heightAt(lip.x + r.x * 3 * s, lip.z + r.z * 3 * s) + 1.1, lip.z + r.z * 3 * s);
-    group.add(pole);
-  }
-  const hero = skierRig({ jacket: "#ff3b8d" });
-  group.add(hero.group);
-  const v = 15, ang = 0.42, approach = 9;
-  const tLip = approach / v;
-  const pos = V(), cp = V(), tgt = V();
-  const f = fwd(hK);
-  const at = (t: number, out: THREE.Vector3) => {
-    if (t < tLip) {
-      const d = -approach + v * t; // distance to the lip (negative = before)
-      out.set(lip.x + f.x * d, 0, lip.z + f.z * d);
-      const g = world.heightAt(out.x, out.z);
-      const k = clamp01((d + 6.4) / 6.4);
-      out.y = g + 1.85 * Math.pow(k, 2.2);
-      return false;
-    }
-    const tau = t - tLip;
-    const d = v * Math.cos(ang) * tau;
-    out.set(lip.x + f.x * d, lip.y + v * Math.sin(ang) * tau - 4.9 * tau * tau, lip.z + f.z * d);
-    out.y = Math.max(out.y, world.heightAt(out.x, out.z));
-    return true;
-  };
-  const apex = V();
-  at(tLip + (v * Math.sin(ang)) / 9.8, apex);
-  return {
-    id: "kicker",
-    group,
-    tod: 12,
-    grade: grade({ sat: 1.45, contrast: 1.25, tint: [1.05, 1, 0.95] }),
-    particles: [],
-    update(t) {
-      const air = at(t, pos);
-      hero.group.position.copy(pos);
-      resetPose(hero);
-      if (!air) {
-        hero.group.rotation.set(0, hK, 0);
-        skiPose(hero, 0, 0.6);
-      } else {
-        const tau = t - tLip;
-        const spin = Math.min(1, tau / 1.15) * Math.PI * 2; // a clean 360 (allegedly)
-        hero.group.rotation.set(0, hK + spin, 0);
-        hero.body.rotation.x = -0.1;
-        hero.legL.rotation.x = -0.9;
-        hero.legR.rotation.x = -0.9;
-        hero.torso.rotation.x = 0.5;
-        hero.armR.rotation.set(-1.2, 0, -0.3); // grab
-        hero.armL.rotation.set(0, 0, 2.6); // style arm
-      }
-    },
-    views: {
-      side(t, cam) {
-        const r = right(hK);
-        cp.copy(apex).addScaledVector(r, -12).addScaledVector(f, -3 + t * 1.5);
-        cp.y = Math.max(apex.y - 1.8, world.heightAt(cp.x, cp.z) + 0.8);
-        tgt.copy(pos).lerp(apex, 0.3);
-        lookFrom(world, cam, cp, tgt, 55, 0.1, 0.5);
-      },
-    },
-    light(rig) {
-      rig.set(rig.key, apex.clone().add(V(0, 5, 0)), "#ffffff", 50, 20);
-    },
-  };
-}
-
-function dancers(n: number, rows: number, spacing: number, opts: { silhouette: boolean }): Character[] {
+export function dancers(n: number, rows: number, spacing: number, opts: { silhouette: boolean }): Character[] {
   const out: Character[] = [];
   const cols = ["#ff3b8d", "#1fc2ff", "#ffd400", "#7dff5a", "#ff7a1a"];
   for (let i = 0; i < n; i++) {
@@ -675,7 +588,9 @@ function dancers(n: number, rows: number, spacing: number, opts: { silhouette: b
   return out;
 }
 
-function apresScene(world: World): IntroScene {
+type ApresMode = "dance" | "chug" | "table";
+
+function apresScene(world: World, mode: ApresMode = "dance"): IntroScene {
   const group = new THREE.Group();
   const D = V(-1300, 0, -1660);
   D.y = world.heightAt(D.x, D.z);
@@ -708,13 +623,44 @@ function apresScene(world: World): IntroScene {
   set.add(buildStringLights(V(-5.2, 3.5, -3.3), V(-5.2, 3.5, 3.3), 14, 0.4, ["#ffcf6a"]));
   set.add(buildStringLights(V(5.2, 3.5, -3.3), V(5.2, 3.5, 3.3), 14, 0.4, ["#ffcf6a"]));
   const crowd = dancers(8, 2, 1.25, { silhouette: true });
-  const hero = buildCharacter({ jacket: "#ff3b8d", beanie: "#ffd400", beer: "R" });
+  const hero = buildCharacter({ jacket: "#ff3b8d", beanie: "#ffd400", beer: mode === "dance" ? "R" : undefined });
   hero.group.position.set(0.3, 0, 1.4);
-  crowd.push(hero);
   for (const c of crowd) {
     c.group.position.y += 0.25;
     set.add(c.group);
   }
+  hero.group.position.y = 0.25;
+  set.add(hero.group);
+  const HERO = V(0, 0.25, 1.2);
+  if (mode === "chug") {
+    // the crowd forms a ring around the hero
+    crowd.forEach((c, i) => {
+      const a = -1.2 + (i / (crowd.length - 1)) * 2.4 + Math.PI;
+      c.group.position.set(HERO.x + Math.sin(a) * 1.9, 0.25, HERO.z + Math.cos(a) * 1.9 - 0.3);
+      c.group.rotation.y = a + Math.PI;
+    });
+    hero.group.position.copy(HERO);
+  } else if (mode === "table") {
+    hero.group.position.set(0, 1.35, -3.1);
+    crowd.forEach((c, i) => {
+      c.group.position.set(((i % 4) - 1.5) * 1.05 - 0.6, 0.25, -1.9 + Math.floor(i / 4) * 1.2);
+      c.group.rotation.y = Math.PI + (i % 3) * 0.2 - 0.2;
+    });
+  }
+  // giant beer for the chug
+  const mug = new THREE.Group();
+  const beerMat = new THREE.MeshBasicMaterial({ color: "#f2a81d", toneMapped: false });
+  const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.34, 12), beerMat);
+  liquid.position.y = 0.17;
+  mug.add(liquid);
+  const glassM = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.115, 0.115, 0.36, 12, 1, true),
+    new THREE.MeshLambertMaterial({ color: "#dff0ff", transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }),
+  );
+  glassM.position.y = 0.18;
+  mug.add(glassM);
+  mug.visible = mode === "chug";
+  hero.torso.add(mug);
   // patio heater
   const heater = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.15, 2.6, 6), new THREE.MeshLambertMaterial({ color: "#555" }));
   heater.position.set(-4.3, 1.5, 1.8);
@@ -724,8 +670,9 @@ function apresScene(world: World): IntroScene {
   set.add(cap);
   const cp = V(), tgt = V();
   const L = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(D.x + x, D.y + y, D.z + z);
+  const CHUG_END = 1.9;
   return {
-    id: "apres",
+    id: mode === "dance" ? "apres" : "apres-" + mode,
     group,
     tod: 19.5,
     grade: grade({ tint: [1.15, 1.0, 0.84], sat: 1.4, high: [1, 0.5, 0.1] }),
@@ -735,9 +682,47 @@ function apresScene(world: World): IntroScene {
       crowd.forEach((c, i) => {
         resetPose(c);
         dancePose(c, b + (i % 2) * 0.5, i);
+        if (mode !== "dance") {
+          // fist-pumping chant: every beat
+          const pump = Math.abs(Math.sin(b * Math.PI));
+          c.armR.rotation.z = -2.2 - pump * 0.8;
+          c.armL.rotation.z = i % 2 ? 2.2 + pump * 0.8 : 0.4;
+        }
       });
-      // the hero raises the beer extra high on every 4th beat
-      if (b % 4 > 3) hero.armR.rotation.z = -3.0;
+      resetPose(hero);
+      if (mode === "dance") {
+        dancePose(hero, b, 3);
+        if (b % 4 > 3) hero.armR.rotation.z = -3.0;
+      } else if (mode === "chug") {
+        const k = clamp01(t / CHUG_END);
+        if (t < CHUG_END) {
+          hero.armL.rotation.set(-2.0, 0, -0.3);
+          hero.armR.rotation.set(-2.0, 0, 0.3);
+          hero.head.rotation.x = -0.25 - 0.45 * k;
+          hero.torso.rotation.x = -0.15 - 0.25 * k;
+          mug.position.set(0, 0.92 + 0.12 * k, 0.45);
+          mug.rotation.set(-1.8 - 0.6 * k, 0, 0);
+          liquid.scale.y = Math.max(0.02, 1 - k);
+          liquid.position.y = 0.17 * liquid.scale.y;
+          hero.body.rotation.z = Math.sin(t * 3) * 0.04 * k;
+        } else {
+          // victory: empty glass overhead, slight wobble
+          const w = t - CHUG_END;
+          hero.armR.rotation.set(0, 0, -2.9);
+          hero.armL.rotation.set(0, 0, 2.2 + Math.sin(w * 10) * 0.3);
+          mug.position.set(-0.35, 1.25, 0);
+          mug.rotation.set(0, 0, 0.2);
+          liquid.scale.y = 0.02;
+          hero.body.rotation.z = Math.sin(w * 5) * 0.12;
+        }
+      } else {
+        // dancing on the bar in ski boots
+        dancePose(hero, b, 1);
+        hero.armL.rotation.z = 2.6 + Math.sin(b * Math.PI) * 0.3;
+        hero.legL.rotation.x = Math.max(0, Math.sin(b * Math.PI * 2)) * -1.1; // high kicks
+        hero.legR.rotation.x = Math.max(0, -Math.sin(b * Math.PI * 2)) * -1.1;
+        hero.group.rotation.y = Math.sin(b * 0.5) * 0.4;
+      }
     },
     views: {
       wide(t, cam) {
@@ -754,6 +739,21 @@ function apresScene(world: World): IntroScene {
         L(-1.2 + t * 0.4, 0.55, 3.6, cp);
         L(0.2, 0.55, 1.0, tgt);
         lookFrom(world, cam, cp, tgt, 50, -0.1);
+      },
+      chug(t, cam) {
+        L(2.0 - t * 0.1, 1.55, 2.3, cp);
+        L(0, 1.75, 1.2, tgt);
+        lookFrom(world, cam, cp, tgt, 40, 0.1);
+      },
+      chant(t, cam) {
+        L(-3.2 + t * 0.5, 2.4, 6.5, cp);
+        L(0, 1.5, 0.8, tgt);
+        lookFrom(world, cam, cp, tgt, 48, -0.06);
+      },
+      table(t, cam) {
+        L(3.3, 1.5, -1.4 + t * 0.2, cp);
+        L(-0.2, 2.3, -3.1, tgt);
+        lookFrom(world, cam, cp, tgt, 50, 0.12);
       },
     },
     light(rig) {
@@ -868,111 +868,6 @@ function clubScene(world: World): IntroScene {
       rig.set(rig.key, L(0, 5, -6, V()), pal[b % 5], 140, 22);
       rig.set(rig.fill, L(0, 3, 6, V()), "#5a3aff", 80, 18);
       rig.set(rig.accent, L(3, 4, 0, V()), pal[(b + 2) % 5], 60, 14);
-    },
-  };
-}
-
-function saunaScene(world: World): IntroScene {
-  const group = new THREE.Group();
-  const S = V(-2000, 0, -1100);
-  S.y = world.heightAt(S.x, S.z);
-  const set = new THREE.Group();
-  set.position.copy(S);
-  group.add(set);
-  const hut = buildSaunaHut();
-  set.add(hut.group);
-  const bank = buildSnowbank(6);
-  bank.position.set(6, 0, 5);
-  bank.rotation.y = -0.5;
-  set.add(bank);
-  const hero = buildCharacter({ towel: true });
-  set.add(hero.group);
-  const steam = new Particles({ count: 160, life: 1.6, size: 0.45, color: "#e8eef5", opacity: 0.4, spread: 1.4, gravity: 0.9, drag: 1.3, grow: 3.5 });
-  const smoke = new Particles({ count: 60, life: 3, size: 0.8, color: "#aab4c0", opacity: 0.35, spread: 0.3, gravity: 0.6, drag: 0.4, grow: 4 });
-  const puff = new Particles({ count: 90, life: 0.9, size: 0.25, color: "#ffffff", opacity: 0.95, spread: 5, gravity: -9, drag: 1.4, grow: 2 });
-  set.add(steam.points, smoke.points, puff.points);
-  const DIVE = 1.25, LAND = 1.6;
-  const door = V(0.6, 1.0, 1.9), bankP = V(5.6, 0.6, 4.8);
-  const emitSteam = (time: number, out: EmitterSample) => {
-    out.pos.copy(door);
-    out.vel.set(0, 0.6, 3.2);
-    out.rate = time < 0.9 ? 1 : time < 2.2 ? 0.25 : 0.1;
-  };
-  const emitSmoke = (_time: number, out: EmitterSample) => {
-    out.pos.set(-1.2, 4.4, -0.5);
-    out.vel.set(0.3, 1.2, 0);
-    out.rate = 1;
-  };
-  const emitPuff = (time: number, out: EmitterSample) => {
-    out.pos.copy(bankP);
-    out.pos.y += 0.4;
-    out.vel.set(0, 2, 0);
-    out.rate = time > LAND && time < LAND + 0.35 ? 1 : 0;
-  };
-  const cp = V(), tgt = V();
-  const L = (x: number, y: number, z: number, out: THREE.Vector3) => out.set(S.x + x, S.y + y, S.z + z);
-  const start = V(0.6, 0, 2.3), runEnd = V(3.6, 0, 3.9);
-  return {
-    id: "sauna",
-    group,
-    tod: 21,
-    grade: grade({ tint: [0.95, 1.05, 1.08], shadow: [-0.2, 0.6, 0.7], high: [1, 0.6, 0.3] }),
-    particles: [steam, smoke, puff],
-    update(t) {
-      resetPose(hero);
-      hero.group.rotation.set(0, 0, 0);
-      const dir = Math.atan2(runEnd.x - start.x, runEnd.z - start.z);
-      if (t < 0.25) {
-        hero.group.visible = t > 0.1;
-        hero.group.position.copy(start);
-        hero.group.rotation.y = dir;
-      } else if (t < DIVE) {
-        hero.group.visible = true;
-        const k = (t - 0.25) / (DIVE - 0.25);
-        hero.group.position.lerpVectors(start, runEnd, k);
-        hero.group.rotation.y = dir;
-        walkPose(hero, t * 16, 1.4);
-        hero.armL.rotation.z = 1.2; // flailing
-        hero.armR.rotation.z = -1.2;
-      } else if (t < LAND) {
-        // superman dive into the snowbank
-        const k = (t - DIVE) / (LAND - DIVE);
-        hero.group.position.lerpVectors(runEnd, bankP, k);
-        hero.group.position.y = Math.sin(k * Math.PI) * 0.9 + k * 0.6;
-        hero.group.rotation.set(0, dir, 0, "YXZ");
-        hero.body.rotation.x = lerp(0.2, 1.75, k);
-        hero.armL.rotation.x = -2.9;
-        hero.armR.rotation.x = -2.9;
-      } else {
-        // stuck head-first, legs kicking
-        hero.group.position.copy(bankP);
-        hero.group.position.y = 0.6;
-        hero.group.rotation.set(0, dir, 0, "YXZ");
-        hero.body.rotation.x = 2.5;
-        hero.body.position.set(0, 1.3, 0.3);
-        hero.legL.rotation.x = Math.sin(t * 20) * 0.5;
-        hero.legR.rotation.x = -Math.sin(t * 20) * 0.5;
-      }
-      steam.update(t, emitSteam);
-      smoke.update(t, emitSmoke);
-      puff.update(t, emitPuff);
-      steam.points.position.set(0, 0, 0);
-    },
-    views: {
-      door(t, cam) {
-        L(2.2 - t * 0.3, 1.5, 8.5 - t * 0.5, cp);
-        L(0.4, 1.9, 0, tgt);
-        lookFrom(world, cam, cp, tgt, 46, 0.05);
-      },
-      dive(t, cam) {
-        L(-1.0 + t * 0.3, 1.3, 11.5, cp);
-        L(4.2, 0.9, 4.2, tgt);
-        lookFrom(world, cam, cp, tgt, 42, -0.06);
-      },
-    },
-    light(rig) {
-      rig.set(rig.key, L(0.6, 2.2, 4, V()), "#ffa050", 30, 12);
-      rig.set(rig.fill, L(8, 4, 8, V()), "#8fd8ff", 30, 16);
     },
   };
 }
@@ -1168,10 +1063,11 @@ export function buildScenes(world: World): Record<string, IntroScene> {
     arrivalScene(world),
     gondolaScene(world),
     skiScene(world),
-    kickerScene(world),
     apresScene(world),
+    apresScene(world, "chug"),
+    apresScene(world, "table"),
+    ...mayhemScenes(world),
     clubScene(world),
-    saunaScene(world),
     yardSaleScene(world),
     finaleScene(world),
   ];

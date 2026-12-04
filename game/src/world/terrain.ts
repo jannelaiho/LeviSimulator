@@ -84,12 +84,11 @@ function makeDetailTexture(): THREE.DataTexture {
 export interface TerrainUniforms {
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
-  uSparkle: { value: number };
 }
 
 /**
  * Build the terrain mesh, sampling the height grid every `step` samples.
- * The material is Lambert + injected shader bits: snow detail, sparkle, and a
+ * The material is Lambert + injected shader bits: snow detail and a
  * world-space "glow map" (light pools of street lamps and piste floodlights).
  */
 export function buildTerrain(
@@ -139,14 +138,12 @@ export function buildTerrain(
   const uniforms: TerrainUniforms = {
     uGlowMap: { value: null },
     uGlowStrength: { value: 1 },
-    uSparkle: { value: 1 },
   };
   const detail = makeDetailTexture();
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uGlowMap = uniforms.uGlowMap;
     shader.uniforms.uGlowStrength = uniforms.uGlowStrength;
-    shader.uniforms.uSparkle = uniforms.uSparkle;
     shader.uniforms.uDetail = { value: detail };
     shader.uniforms.uHalf = { value: hf.half };
     shader.vertexShader = shader.vertexShader
@@ -160,9 +157,8 @@ varying vec3 vWPos;
 uniform sampler2D uGlowMap;
 uniform sampler2D uDetail;
 uniform float uGlowStrength;
-uniform float uSparkle;
 uniform float uHalf;
-float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`,
+`,
       )
       .replace(
         "#include <map_fragment>",
@@ -176,9 +172,7 @@ diffuseColor.rgb *= 0.86 + 0.28 * dn;`,
 vec2 guv = (vWPos.xz + uHalf) / (2.0 * uHalf);
 float glow = texture2D(uGlowMap, guv).r;
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
-float camD = distance(cameraPosition, vWPos);
-float sp = step(0.9975, hash12(floor(vWPos.xz * 4.0) + floor(cameraPosition.xz * 0.8)));
-totalEmissiveRadiance += vec3(0.8, 0.9, 1.0) * sp * uSparkle * smoothstep(45.0, 4.0, camD);`,
+`,
       );
   };
   const mesh = new THREE.Mesh(geo, mat);

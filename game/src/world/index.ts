@@ -1,0 +1,145 @@
+// World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
+import * as THREE from "three";
+import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
+import { Heightfield, buildTerrain } from "./terrain";
+import { Sky } from "./sky";
+import { Forest, setForestNight } from "./trees";
+import { Town } from "./town";
+import { Lifts } from "./lifts";
+import { PisteExtras } from "./pistes";
+import { WorldQueries } from "./queries";
+import { GlowMap, LightPool, type LightSource } from "./lights";
+import { loadImage } from "./util";
+
+const BASE = "/world/";
+
+async function fetchJson<T>(name: string): Promise<T> {
+  const r = await fetch(BASE + name);
+  if (!r.ok) throw new Error(`Failed to load ${name}: ${r.status}`);
+  return (await r.json()) as T;
+}
+
+export interface WorldStats {
+  trees: number;
+  buildings: number;
+  lamps: number;
+  floodlights: number;
+  markers: number;
+  loadMs: number;
+}
+
+/** Extra, non-contract handles for debugging/tuning. */
+export interface WorldInternals {
+  stats: WorldStats;
+  root: THREE.Group;
+}
+
+export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<World & WorldInternals> {
+  const t0 = performance.now();
+  const meta = await fetchJson<WorldMeta>("meta.json");
+  const [features, heightBuf, terrainImg, forestImg] = await Promise.all([
+    fetchJson<WorldFeatures>("features.json"),
+    fetch(BASE + meta.heightFile).then((r) => {
+      if (!r.ok) throw new Error("Failed to load " + meta.heightFile);
+      return r.arrayBuffer();
+    }),
+    loadImage(BASE + meta.terrainTexture),
+    loadImage(BASE + meta.forestMask),
+  ]);
+
+  // The look is tuned for ACES tone mapping in sRGB output.
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.0;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const root = new THREE.Group();
+  root.name = "world";
+  scene.add(root);
+
+  const hf = new Heightfield(meta, heightBuf);
+  const half = meta.size / 2;
+
+  // ---- terrain
+  const tex = new THREE.Texture(terrainImg);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.needsUpdate = true;
+  const terrain = buildTerrain(hf, tex, 2);
+  root.add(terrain.mesh);
+
+  // ---- queries, then everything that places things in the world
+  const queries = new WorldQueries(features, half);
+  const glow = new GlowMap(half);
+  const lightSources: LightSource[] = [];
+  const town = new Town(hf, features, queries, glow, lightSources);
+  const lifts = new Lifts(hf, features, glow, lightSources);
+  const pistes = new PisteExtras(hf, features, glow, lightSources);
+  const forest = new Forest(hf, features, forestImg);
+  root.add(town.group, lifts.group, pistes.group, forest.group);
+  terrain.uniforms.uGlowMap.value = glow.build();
+
+  const sky = new Sky(scene);
+  const pool = new LightPool(scene, lightSources, 6);
+
+  // nearest-first lookups
+  const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
+    let best: VenueData | null = null, bd = maxDist * maxDist;
+    for (const v of features.venues) {
+      const d = (v.door[0] - x) ** 2 + (v.door[1] - z) ** 2;
+      if (d <= bd) { bd = d; best = v; }
+    }
+    return best;
+  };
+  const liftNear = (x: number, z: number, maxDist: number): LiftData | null => {
+    let best: LiftData | null = null, bd = maxDist * maxDist;
+    for (const l of features.lifts) {
+      const [bx, bz] = l.points[0];
+      const d = (bx - x) ** 2 + (bz - z) ** 2;
+      if (d <= bd) { bd = d; best = l; }
+    }
+    return best;
+  };
+
+  const setTimeOfDay = (hours: number) => {
+    sky.setTimeOfDay(hours);
+    const night = 1 - sky.twilight;
+    town.setNight(night);
+    lifts.setNight(night);
+    setForestNight(forest, night);
+    terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
+    pool.strength = 0.5 + 0.5 * night;
+  };
+  setTimeOfDay(20);
+
+  const stats: WorldStats = {
+    trees: forest.count,
+    buildings: features.buildings.length,
+    lamps: town.lampCount,
+    floodlights: pistes.floodCount,
+    markers: pistes.markerCount,
+    loadMs: Math.round(performance.now() - t0),
+  };
+  console.info("[world] loaded", stats);
+
+  return {
+    meta,
+    features,
+    stats,
+    root,
+    heightAt: (x, z) => hf.heightAt(x, z),
+    normalAt: (x, z, out) => hf.normalAt(x, z, out),
+    pisteAt: (x, z) => queries.pisteAt(x, z),
+    isOnRoad: (x, z) => queries.isOnRoad(x, z),
+    collide: (pos, radius) => queries.collide(pos, radius),
+    venueNear,
+    liftNear,
+    liftPath: (lift) => lifts.path(lift),
+    setTimeOfDay,
+    update(dt, camera) {
+      sky.update(dt, camera);
+      lifts.update(dt);
+      pool.update(dt, camera);
+      forest.update(camera, sky.fog.far + 300);
+    },
+  };
+}

@@ -1,0 +1,132 @@
+// Cheap night lighting: a baked "glow map" for light pools on the terrain,
+// plus a small pool of real PointLights that follows the camera.
+import * as THREE from "three";
+
+export interface LightSource {
+  x: number;
+  y: number;
+  z: number;
+  color: THREE.Color;
+  intensity: number;
+  distance: number;
+}
+
+/** World-space greyscale texture of light pools, sampled by the terrain shader. */
+export class GlowMap {
+  private ctx: CanvasRenderingContext2D;
+  private canvas: HTMLCanvasElement;
+  private s: number;
+  constructor(private half: number, private res = 4096) {
+    this.canvas = document.createElement("canvas");
+    this.canvas.width = this.canvas.height = res;
+    this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
+    this.ctx.fillStyle = "#000";
+    this.ctx.fillRect(0, 0, res, res);
+    this.ctx.globalCompositeOperation = "lighter";
+    this.s = res / (half * 2);
+  }
+  /** Add a soft circular pool of light (radius in metres, strength 0..1). */
+  add(x: number, z: number, radius: number, strength: number): void {
+    const px = (x + this.half) * this.s, pz = (z + this.half) * this.s;
+    const r = Math.max(1.5, radius * this.s);
+    const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
+    const v = Math.round(255 * strength);
+    g.addColorStop(0, `rgb(${v},${v},${v})`);
+    const w = Math.round(v * 0.45);
+    g.addColorStop(0.4, `rgb(${w},${w},${w})`);
+    g.addColorStop(1, "rgb(0,0,0)");
+    this.ctx.fillStyle = g;
+    this.ctx.fillRect(px - r, pz - r, r * 2, r * 2);
+  }
+  build(): THREE.DataTexture {
+    const img = this.ctx.getImageData(0, 0, this.res, this.res).data;
+    const red = new Uint8Array(this.res * this.res);
+    for (let i = 0; i < red.length; i++) red[i] = img[i * 4];
+    const t = new THREE.DataTexture(red, this.res, this.res, THREE.RedFormat, THREE.UnsignedByteType);
+    t.magFilter = THREE.LinearFilter;
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.generateMipmaps = true;
+    t.needsUpdate = true;
+    this.canvas.width = this.canvas.height = 1; // free the big canvas
+    return t;
+  }
+}
+
+/** A fixed number of PointLights moved to the light sources closest to the camera. */
+export class LightPool {
+  private lights: THREE.PointLight[] = [];
+  private timer = 0;
+  private order: number[] = [];
+  strength = 1;
+  constructor(scene: THREE.Scene, private sources: LightSource[], count = 6) {
+    for (let i = 0; i < count; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 20, 2);
+      l.position.set(0, -9999, 0);
+      scene.add(l);
+      this.lights.push(l);
+    }
+    this.order = sources.map((_, i) => i);
+  }
+  update(dt: number, camera: THREE.Camera): void {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.25;
+    const p = camera.position;
+    const d = (i: number) => {
+      const s = this.sources[i];
+      return (s.x - p.x) ** 2 + (s.y - p.y) ** 2 + (s.z - p.z) ** 2;
+    };
+    // partial selection: just sort; a few thousand sources is cheap at 4 Hz
+    const dist = new Float32Array(this.sources.length);
+    for (let i = 0; i < dist.length; i++) dist[i] = d(i);
+    this.order.sort((a, b) => dist[a] - dist[b]);
+    this.lights.forEach((l, k) => {
+      const i = this.order[k];
+      if (i === undefined || dist[i] > 300 * 300) {
+        l.intensity = 0;
+        return;
+      }
+      const s = this.sources[i];
+      l.position.set(s.x, s.y, s.z);
+      l.color.copy(s.color);
+      l.distance = s.distance;
+      l.intensity = s.intensity * this.strength;
+    });
+  }
+}
+
+/** Soft round sprite texture used for lamp halos. */
+export function haloTexture(): THREE.Texture {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const ctx = c.getContext("2d")!;
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, "rgba(255,255,255,1)");
+  g.addColorStop(0.15, "rgba(255,240,200,0.8)");
+  g.addColorStop(0.45, "rgba(255,190,110,0.18)");
+  g.addColorStop(1, "rgba(255,160,80,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+/** Additive halo points (one per lamp head). Size is in metres. */
+export function haloPoints(positions: number[], color: THREE.ColorRepresentation, size: number): THREE.Points {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  const m = new THREE.PointsMaterial({
+    map: haloTexture(),
+    color,
+    size,
+    sizeAttenuation: true,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    fog: true,
+  });
+  const p = new THREE.Points(g, m);
+  p.renderOrder = 10;
+  return p;
+}

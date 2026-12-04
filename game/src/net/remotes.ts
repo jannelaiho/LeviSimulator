@@ -1,0 +1,431 @@
+/**
+ * Remote players: drawn with the shared NPC character rig (one CharacterBatch for everybody),
+ * interpolated ~INTERP_MS behind the server clock from buffered snapshots, with a floating
+ * nametag, chair / gondola / vehicle props and a drunk wobble.
+ */
+import * as THREE from "three";
+import type { World } from "../types";
+import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { F, MODES, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
+import { toLook } from "./identity";
+
+/** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
+export const INTERP_MS = 120;
+const MAX_EXTRAP_MS = 250;
+
+interface Sample {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  mode: (typeof MODES)[number];
+  speed: number;
+  intox: number;
+  flags: number;
+  steer: number;
+  veh: number;
+  vcol: number;
+  interior: string;
+}
+
+const NUM_KEYS = [
+  "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
+  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
+  "elbowL", "elbowR", "poleL", "poleR", "skiYawL", "skiYawR",
+] as const;
+
+export function sampleFrom(t: number, s: WireState): Sample {
+  return {
+    t,
+    x: s[0] / 100,
+    y: s[1] / 100,
+    z: s[2] / 100,
+    yaw: wireToYaw(s[3]),
+    mode: MODES[s[4]] ?? "walk",
+    speed: s[5] / 100,
+    intox: s[6],
+    flags: s[7],
+    steer: s[8] / 100,
+    veh: s[9],
+    vcol: s[10],
+    interior: s[11],
+  };
+}
+
+function lerpAngle(a: number, b: number, k: number): number {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
+}
+
+// ---------------------------------------------------------------- props (shared geometry)
+const BOX = new THREE.BoxGeometry(1, 1, 1);
+const MAT_CHAIR = new THREE.MeshLambertMaterial({ color: "#c0392b" });
+const MAT_METAL = new THREE.MeshLambertMaterial({ color: "#3a3d42" });
+const MAT_GLASS = new THREE.MeshLambertMaterial({ color: "#9fc4e0", transparent: true, opacity: 0.25, depthWrite: false });
+const MAT_DARK = new THREE.MeshLambertMaterial({ color: "#1a1d22" });
+
+function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number): THREE.Mesh {
+  const m = new THREE.Mesh(BOX, mat);
+  m.scale.set(sx, sy, sz);
+  m.position.set(x, y, z);
+  return m;
+}
+
+function chairProp(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(MAT_CHAIR, 1.2, 0.1, 0.55, 0, -0.02, 0), box(MAT_CHAIR, 1.2, 0.65, 0.08, 0, 0.33, 0.3), box(MAT_METAL, 0.07, 2.5, 0.07, 0, 1.3, 0.3), box(MAT_METAL, 1.2, 0.05, 0.05, 0, 0.45, -0.5));
+  return g;
+}
+function gondolaProp(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(box(MAT_CHAIR, 1.9, 0.12, 1.9, 0, -0.9, 0), box(MAT_GLASS, 1.88, 1.85, 1.88, 0, 0.08, 0), box(MAT_METAL, 2, 0.15, 2, 0, 1.05, 0), box(MAT_METAL, 0.1, 1.5, 0.1, 0, 1.85, 0));
+  return g;
+}
+/** [length, height, width, cabin?] per VEHICLES kind */
+const VDIM: Record<(typeof VEHICLES)[number], [number, number, number, boolean]> = {
+  car: [4.3, 0.75, 1.8, true],
+  van: [5, 1.4, 2, true],
+  taxi: [4.6, 0.75, 1.8, true],
+  pickup: [5.2, 0.9, 1.9, true],
+  police: [5, 1.3, 2, true],
+  snowmobile: [2.8, 0.55, 1.1, false],
+  kicksled: [1.6, 0.12, 0.5, false],
+  snowcat: [6, 1.6, 3.6, true],
+};
+function vehicleProp(kind: (typeof VEHICLES)[number], color: number): THREE.Group {
+  const [L, H, W, cabin] = VDIM[kind];
+  const g = new THREE.Group();
+  const paint = new THREE.MeshLambertMaterial({ color });
+  g.add(box(paint, W, H, L, 0, 0.3 + H / 2, 0));
+  if (cabin) g.add(box(MAT_GLASS, W * 0.92, 0.7, L * 0.45, 0, 0.3 + H + 0.35, 0.1), box(paint, W * 0.94, 0.06, L * 0.46, 0, 0.3 + H + 0.72, 0.1));
+  if (kind === "snowmobile") g.add(box(MAT_DARK, 1.4, 0.06, 0.25, 0, 0.03, -0.9), box(MAT_DARK, 0.5, 0.15, 1.6, 0, 0.1, 0.4));
+  if (kind === "car" || kind === "taxi" || kind === "pickup" || kind === "police" || kind === "van")
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(MAT_DARK, 0.25, 0.6, 0.6, (sx * W) / 2, 0.3, (sz * L) / 3));
+  if (kind === "kicksled") g.add(box(MAT_METAL, 0.04, 1.0, 0.04, -0.2, 0.6, 0.6), box(MAT_METAL, 0.04, 1.0, 0.04, 0.2, 0.6, 0.6));
+  return g;
+}
+
+// ---------------------------------------------------------------- nametag
+function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; redraw: (n: string) => void } {
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 64;
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.renderOrder = 999;
+  sprite.center.set(0.5, 0);
+  const redraw = (n: string) => {
+    const g = cv.getContext("2d")!;
+    g.clearRect(0, 0, 256, 64);
+    g.font = "bold 30px system-ui, sans-serif";
+    const w = Math.min(250, g.measureText(n).width + 52);
+    const x0 = (256 - w) / 2;
+    g.fillStyle = "rgba(10,14,24,0.62)";
+    g.beginPath();
+    g.roundRect(x0, 10, w, 44, 22);
+    g.fill();
+    g.fillStyle = `#${jacket.getHexString()}`;
+    g.beginPath();
+    g.arc(x0 + 22, 32, 8, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = "#fff";
+    g.textBaseline = "middle";
+    g.fillText(n, x0 + 38, 33, w - 44);
+    tex.needsUpdate = true;
+  };
+  redraw(nick);
+  return { sprite, redraw };
+}
+
+// ---------------------------------------------------------------- one remote player
+export class RemotePlayer {
+  look: Look;
+  samples: Sample[] = [];
+  cur: Sample | null = null;
+  visible = false;
+  readonly head = new THREE.Vector3();
+  readonly group = new THREE.Group();
+  private tag: { sprite: THREE.Sprite; redraw: (n: string) => void };
+  private target: Pose = newPose();
+  private pose: Pose = newPose();
+  private lean = 0;
+  private tuck = 0;
+  private phase = Math.random() * 6;
+  private prevMode = "";
+  private crashSpin = 0;
+  private crashStyle = 0;
+  private chair: THREE.Group | null = null;
+  private gondola: THREE.Group | null = null;
+  private vehicle: THREE.Group | null = null;
+  private vehKey = "";
+  private seed = Math.random() * 10;
+
+  constructor(readonly id: number, public nick: string, look: WireLook) {
+    this.look = toLook(look);
+    this.tag = makeTag(nick, this.look.jacket);
+    this.group.add(this.tag.sprite);
+    this.group.name = `remote-${id}`;
+  }
+
+  rename(n: string): void {
+    this.nick = n;
+    this.tag.redraw(n);
+  }
+
+  push(s: Sample): void {
+    const last = this.samples[this.samples.length - 1];
+    if (last && s.t <= last.t) s.t = last.t + 1;
+    this.samples.push(s);
+    if (this.samples.length > 40) this.samples.splice(0, this.samples.length - 40);
+  }
+
+  dispose(): void {
+    this.group.removeFromParent();
+    (this.tag.sprite.material as THREE.SpriteMaterial).map?.dispose();
+    this.tag.sprite.material.dispose();
+    this.vehicle?.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material !== MAT_GLASS && o.material !== MAT_DARK && o.material !== MAT_METAL) (o.material as THREE.Material).dispose();
+    });
+  }
+
+  /** Interpolated state at server time t. */
+  private sampleAt(t: number): Sample | null {
+    const S = this.samples;
+    if (!S.length) return null;
+    // drop samples we no longer need (keep one before t)
+    while (S.length > 2 && S[1].t < t - 1000) S.shift();
+    let i = S.length - 1;
+    while (i > 0 && S[i].t > t) i--;
+    const a = S[i];
+    const b = S[i + 1];
+    const out = { ...a };
+    if (b) {
+      const k = Math.max(0, Math.min(1, (t - a.t) / Math.max(1, b.t - a.t)));
+      if (Math.abs(b.x - a.x) + Math.abs(b.z - a.z) > 40) return k < 0.5 ? out : { ...b }; // teleport: no sliding
+      out.x = a.x + (b.x - a.x) * k;
+      out.y = a.y + (b.y - a.y) * k;
+      out.z = a.z + (b.z - a.z) * k;
+      out.yaw = lerpAngle(a.yaw, b.yaw, k);
+      out.speed = a.speed + (b.speed - a.speed) * k;
+      out.steer = a.steer + (b.steer - a.steer) * k;
+    } else if (i > 0 && t > a.t && (a.mode === "ski" || a.mode === "drive" || a.mode === "lift")) {
+      // short extrapolation when data is late
+      const p = S[i - 1];
+      const dt = Math.max(1, a.t - p.t);
+      const e = Math.min(t - a.t, MAX_EXTRAP_MS) / dt;
+      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40) {
+        out.x += (a.x - p.x) * e;
+        out.y += (a.y - p.y) * e;
+        out.z += (a.z - p.z) * e;
+      }
+    }
+    return out;
+  }
+
+  /** Fill the batch (returns false if hidden). */
+  update(t: number, dt: number, time: number, world: World, cam: THREE.Vector3, batch: CharacterBatch, hideAll: boolean): void {
+    const s = this.sampleAt(t);
+    this.cur = s;
+    const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
+    this.visible = !hidden;
+    this.group.visible = !hidden;
+    if (hidden || !s) return;
+
+    const flags = s.flags;
+    const grounded = (flags & F.grounded) !== 0;
+    let y = s.y;
+    if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) y = world.heightAt(s.x, s.z);
+    const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
+    if (dist > 2500) {
+      this.group.visible = false;
+      return;
+    }
+
+    // ---- pose (same logic as the local Avatar, driven by wire state)
+    const mode = s.mode;
+    const drunk = s.intox / 100;
+    const k = 1 - Math.exp(-8 * dt);
+    this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
+    this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
+    if (mode === "crashed" && this.prevMode !== "crashed") {
+      this.crashStyle = Math.floor(Math.random() * 2);
+      this.crashSpin = 0;
+    }
+    const snap = mode !== this.prevMode;
+    this.prevMode = mode;
+    const tp = this.target;
+    let rate = 14;
+    const hasSkis = (flags & F.hasSkis) !== 0;
+    const seated = mode === "lift" && (flags & F.seated) !== 0;
+    const gondola = seated && (flags & F.gondola) !== 0;
+    if (mode === "walk") {
+      this.phase += dt * s.speed * 3.9;
+      if (s.speed < 0.25) idlePose(tp, time, drunk > 0.4 ? 3 : 2, this.seed);
+      else walkPose(tp, this.phase, s.speed);
+      if (hasSkis) tp.skis = 2;
+      drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
+      rate = 22;
+    } else if (mode === "ski") {
+      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+      skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
+      if (!grounded) {
+        tp.shL += Math.sin(time * 14) * 1.2;
+        tp.shR += Math.sin(time * 14 + 2) * 1.2;
+        tp.armOutL += 0.6;
+        tp.armOutR += 0.6;
+      }
+      drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
+      rate = 12;
+    } else if (mode === "crashed") {
+      this.crashSpin += dt;
+      crashPose(tp, flags & F.gettingUp ? 2 : this.crashStyle, time, this.crashSpin < 1.2 ? 1 : 0.15);
+      tp.skis = hasSkis ? 3 : 0;
+      tp.poles = false;
+      if (this.crashSpin < 0.45) {
+        tp.rootRoll += this.crashSpin * 14;
+        rate = 30;
+      }
+    } else if (mode === "lift") {
+      if (seated) {
+        seatedPose(tp, time, this.seed, hasSkis && !gondola);
+        tp.crouch = gondola ? 1.15 : 0.85;
+      } else {
+        skiPose(tp, 0, 0, 0, 0, time, this.seed);
+        if (!hasSkis) {
+          tp.skis = 0;
+          tp.poles = false;
+        }
+        tp.rootPitch = 0.12;
+        tp.shR = 2.6;
+        tp.elbowR = 0.5;
+      }
+      rate = 10;
+    } else if (mode === "drive") {
+      seatedPose(tp, time, this.seed, false);
+      tp.crouch = 0.5;
+      tp.shL = tp.shR = 0.9;
+      tp.elbowL = tp.elbowR = 0.7;
+    } else idlePose(tp, time, 2, this.seed);
+
+    const cur = this.pose as unknown as Record<string, number>;
+    const tgt = tp as unknown as Record<string, number>;
+    const a = snap ? 1 : 1 - Math.exp(-rate * dt);
+    for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    this.pose.skis = tp.skis;
+    this.pose.poles = tp.poles;
+    this.pose.board = tp.board;
+    this.pose.cup = tp.cup;
+
+    // ---- props
+    if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
+    if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
+    if (this.chair) this.chair.visible = seated && !gondola;
+    if (this.gondola) this.gondola.visible = gondola;
+    const vk = s.veh > 0 ? `${s.veh}:${s.vcol}` : "";
+    if (vk !== this.vehKey) {
+      if (this.vehicle) {
+        this.vehicle.removeFromParent();
+        this.vehicle = null;
+      }
+      this.vehKey = vk;
+      if (vk) this.group.add((this.vehicle = vehicleProp(VEHICLES[s.veh - 1] ?? "car", s.vcol)));
+    }
+    for (const prop of [this.chair, this.gondola, this.vehicle]) {
+      if (!prop) continue;
+      prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
+      prop.rotation.set(0, s.yaw, 0);
+    }
+    let cy = y;
+    if (mode === "drive") cy = y + (s.veh === 6 || s.veh === 7 ? 0.35 : 0.25); // VEHICLES index+1: snowmobile/kicksled sit lower
+
+    const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
+    batch.add(s.x, cy, s.z, s.yaw, this.pose, this.look, lod);
+
+    // ---- nametag: roughly constant screen size, fades with distance
+    const headY = cy + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" ? 1.5 : 2.0);
+    this.head.set(s.x, headY, s.z);
+    const sp = this.tag.sprite;
+    sp.position.copy(this.head);
+    const h = Math.max(0.4, Math.min(14, dist * 0.055));
+    sp.scale.set(h * 4, h, 1);
+    const op = dist < 90 ? 1 : Math.max(0, 1 - (dist - 90) / 260);
+    sp.material.opacity = op;
+    sp.visible = op > 0.02;
+  }
+}
+
+// ---------------------------------------------------------------- all remote players
+export class RemotePlayers {
+  readonly root = new THREE.Group();
+  readonly map = new Map<number, RemotePlayer>();
+  private batch = new CharacterBatch(ROOM_CAP + 4, "remote-players");
+  /** local clock (performance.now) minus server clock, min-filtered */
+  private offset: number | null = null;
+  private camPos = new THREE.Vector3();
+
+  constructor(scene: THREE.Scene, private world: World) {
+    this.root.name = "remote-players";
+    this.root.add(this.batch.group);
+    scene.add(this.root);
+  }
+
+  add(id: number, nick: string, look: WireLook): RemotePlayer {
+    this.remove(id);
+    const r = new RemotePlayer(id, nick, look);
+    this.map.set(id, r);
+    this.root.add(r.group);
+    return r;
+  }
+
+  remove(id: number): void {
+    const r = this.map.get(id);
+    if (!r) return;
+    r.dispose();
+    this.map.delete(id);
+  }
+
+  clear(): void {
+    for (const id of [...this.map.keys()]) this.remove(id);
+    this.offset = null;
+  }
+
+  /** Feed the server clock so the render time can trail it. */
+  clock(serverMs: number): void {
+    const off = performance.now() - serverMs;
+    if (this.offset === null || off < this.offset) this.offset = off;
+    else this.offset += (off - this.offset) * 0.01; // slow drift up (clock skew, route changes)
+  }
+
+  serverNow(): number {
+    return performance.now() - (this.offset ?? 0);
+  }
+
+  ingest(serverMs: number, list: unknown[][], selfId: number): void {
+    this.clock(serverMs);
+    for (const e of list) {
+      const id = e[0] as number;
+      if (id === selfId) continue;
+      const r = this.map.get(id);
+      if (!r) continue;
+      r.push(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState));
+    }
+  }
+
+  update(dt: number, time: number, camera: THREE.Camera, hour: number, hideAll: boolean): void {
+    camera.getWorldPosition(this.camPos);
+    const h = ((hour % 24) + 24) % 24;
+    const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
+    this.batch.glow.value = 0.08 + 0.25 * dark;
+    const t = this.serverNow() - INTERP_MS;
+    this.batch.begin();
+    for (const r of this.map.values()) r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll);
+    this.batch.end();
+  }
+}

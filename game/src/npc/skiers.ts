@@ -2,7 +2,9 @@
  * Slope life: skiers and snowboarders carving S-turns down the real downhill pistes, ski-school
  * trains of kids in snowplough, the odd comedic wipe-out, and short queues at the busy lift bottoms.
  */
+import * as THREE from "three";
 import type { World } from "../types";
+import type { Brawl } from "./fight";
 import { boardPose, crashPose, idlePose, skiPose } from "./anim";
 import { lodFor, slopeLife, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
@@ -11,9 +13,9 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
 
 const STEP = 4;
-const MAX_SKIERS = 75;
-const SPAWN_R = 650;
-const DESPAWN_R = 800;
+const MAX_SKIERS = 160;
+const SPAWN_R = 700;
+const DESPAWN_R = 850;
 
 interface Run {
   /** x, z triples… actually [x, z] pairs, resampled every STEP m, ordered downhill */
@@ -53,6 +55,10 @@ interface Skier extends Body {
   slope: number;
   edge: number;
   talkT: number;
+  patrol: boolean;
+  akja: boolean;
+  victim: Look | null;
+  groanT: number;
 }
 
 interface QueueMember extends Body {
@@ -60,9 +66,14 @@ interface QueueMember extends Body {
   yaw: number;
   seed: number;
   board: boolean;
+  /** 0 queue, 1 selfie taker, 2 posing for the selfie */
+  act: number;
 }
 
 const pt = [0, 0, 0, 0];
+const PATROL_RED = new THREE.Color("#d0141a");
+const PATROL_BLACK = new THREE.Color("#18191c");
+const AKJA = new THREE.Color("#ff5a14");
 
 export class Skiers {
   private runs: Run[] = [];
@@ -70,6 +81,10 @@ export class Skiers {
   private rng: Rng;
   private pose = newPose();
   private queues = new Map<string, QueueMember[]>();
+  private views = new Map<string, QueueMember[]>();
+  private spots: number[] = [];
+  private hot: number[] = [];
+  brawl: Brawl | null = null;
 
   constructor(private world: World, seed: number) {
     this.rng = new Rng(seed);
@@ -133,12 +148,28 @@ export class Skiers {
       }
     }
     for (let i = 0; i < MAX_SKIERS; i++) this.skiers.push(this.blank());
+    // busy areas: the Front Slope base and the tops of the gondolas; viewpoints at lift tops and the summit
+    this.hot.push(-1360, -1605);
+    for (const l of f.lifts) {
+      const n = l.points.length;
+      const [tx, tz] = l.points[n - 1];
+      if (l.type === "gondola") this.hot.push(tx, tz);
+      if (l.type === "gondola" || l.type === "chair_lift") {
+        const [px, pz] = l.points[n - 2];
+        const d = Math.hypot(tx - px, tz - pz) || 1;
+        this.spots.push(tx + ((tx - px) / d) * 22, tz + ((tz - pz) / d) * 22);
+      }
+    }
+    for (const sp of f.spawns) if (sp.id === "summit") this.spots.push(sp.x, sp.z);
   }
 
   get activeCount(): number {
     let n = 0;
     for (const s of this.skiers) if (s.active) n++;
     return n;
+  }
+  get runLines(): Run[] {
+    return this.runs;
   }
   get queueCount(): number {
     let n = 0;
@@ -150,7 +181,8 @@ export class Skiers {
     return {
       active: false, x: 0, y: 0, z: 0, r: 0.5, h: 1.9, role: "skier", look: makeLook(this.rng, "ski"), seed: 0, run: 0, s: 0,
       v: 0, vTarget: 8, amp: 4, wave: 22, phase: 0, base: 0, yaw: 0, yawRate: 0, board: false, plough: false, fallT: 0,
-      fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0,
+      fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0, patrol: false, akja: false, victim: null, groanT: 0,
+      kind: "person", fight: null, friends: null,
     };
   }
 
@@ -194,6 +226,12 @@ export class Skiers {
     sk.restT = 0;
     sk.leader = null;
     sk.talkT = 0;
+    sk.patrol = false;
+    sk.akja = false;
+    sk.victim = null;
+    sk.fight = null;
+    sk.friends = null;
+    sk.kind = role === "kid" ? "kid" : "person";
     sk.h = 1.9 * sk.look.scale;
   }
 
@@ -207,6 +245,9 @@ export class Skiers {
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
       if (d > SPAWN_R || (!initial && d < 120)) continue;
+      let hot = 0;
+      for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
+      if (r.next() > 0.3 + hot) continue;
       this.setup(sk, run.diff);
       sk.run = ri;
       sk.s = s;
@@ -216,7 +257,30 @@ export class Skiers {
       sk.yaw = Math.atan2(-pt[2], -pt[3]);
       sk.active = true;
       // ski school: instructor leading a train of kids in snowplough
-      if ((run.diff === "novice" || run.diff === "easy") && r.chance(0.35)) {
+      if (!sk.board && r.chance(0.06)) {
+        // ski patrol: red jacket, white cross; sometimes towing a rescue sled with a groaning tourist
+        sk.patrol = true;
+        sk.role = "patrol";
+        sk.kind = "patrol";
+        sk.plough = false;
+        sk.look = makeLook(r, "ski");
+        sk.look.jacket = PATROL_RED;
+        sk.look.pants = PATROL_BLACK;
+        sk.look.hatType = 1;
+        sk.look.hat = PATROL_RED;
+        sk.look.scale = 1;
+        if (r.chance(0.55)) {
+          sk.akja = true;
+          sk.look.gear = AKJA;
+          sk.victim = makeLook(r, "ski");
+          sk.vTarget = r.range(4.5, 6.5);
+          sk.amp = 1.2;
+          sk.wave = 30;
+        } else sk.vTarget = r.range(9, 13);
+        sk.h = 1.9;
+        return true;
+      }
+      if ((run.diff === "novice" || run.diff === "easy") && r.chance(0.5)) {
         sk.board = false;
         sk.plough = false;
         sk.role = "instructor";
@@ -226,7 +290,8 @@ export class Skiers {
         sk.vTarget = r.range(3, 4);
         sk.amp = 1.5;
         sk.wave = 14;
-        const kids = 2 + r.int(4);
+        const kids = 3 + r.int(5);
+        const train: Skier[] = [sk];
         for (let k = 0; k < kids; k++) {
           const f = this.skiers.find((q) => !q.active);
           if (!f) break;
@@ -237,6 +302,7 @@ export class Skiers {
           f.look = makeLook(r, "kid");
           f.look.hatType = 1;
           f.leader = sk;
+          f.kind = "kid";
           f.lag = (k + 1) * 3.2;
           f.run = ri;
           f.s = Math.max(0, s - f.lag);
@@ -244,7 +310,9 @@ export class Skiers {
           f.x = sk.x;
           f.z = sk.z;
           f.y = sk.y;
+          train.push(f);
         }
+        for (const t of train) t.friends = train;
       }
       return true;
     }
@@ -254,14 +322,15 @@ export class Skiers {
   update(c: Ctx): void {
     if (!this.runs.length) return;
     const life = slopeLife(c.hour);
+    this.budget = c.budget;
     // fewer skiers when the player is far from any run
     let near = 0;
     for (const run of this.runs) if (Math.hypot(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
-    const target = Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1));
+    const target = Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget);
     let active = 0;
     for (const s of this.skiers) if (s.active) active++;
     const initial = active === 0;
-    for (let k = 0; k < (initial ? MAX_SKIERS : 2) && active < target; k++) {
+    for (let k = 0; k < (initial ? MAX_SKIERS : 3) && active < target; k++) {
       const s = this.skiers.find((q) => !q.active);
       if (!s) break;
       if (this.spawn(s, c, initial)) active = this.activeCount;
@@ -275,7 +344,16 @@ export class Skiers {
         active--;
         continue;
       }
+      if (sk.fight) continue;
       sk.talkT -= dt;
+      if (sk.akja && dPl < 45) {
+        sk.groanT -= dt;
+        if (sk.groanT <= 0) {
+          sk.groanT = this.rng.range(4, 9);
+          const fx = Math.sin(sk.yaw), fz = Math.cos(sk.yaw);
+          c.say(this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]), sk.x + fx * 2.7, sk.y + 1, sk.z + fz * 2.7, true);
+        }
+      }
       const run = this.runs[sk.run];
       if (sk.leader) {
         if (!sk.leader.active) {
@@ -353,6 +431,8 @@ export class Skiers {
     this.updateQueues(c, life);
   }
 
+  budget = 1;
+
   private kill(sk: Skier): void {
     sk.active = false;
     for (const f of this.skiers) if (f.leader === sk) f.active = false;
@@ -370,8 +450,39 @@ export class Skiers {
         want.add(`${l.id}|${h}`);
       }
     }
-    for (const k of this.queues.keys()) if (!want.has(k)) this.queues.delete(k);
+    for (const k of this.queues.keys()) if (!want.has(k) && !this.queues.get(k)!.some((m) => m.fight)) this.queues.delete(k);
     for (const k of want) if (!this.queues.has(k)) this.queues.set(k, this.makeQueue(k, life));
+    // selfie takers at viewpoints (lift tops, summit) in the blue-hour daylight
+    const vw = new Set<string>();
+    const hh = ((c.hour % 24) + 24) % 24;
+    if (hh >= 10 && hh < 16)
+      for (let i = 0; i < this.spots.length; i += 2) {
+        if (Math.hypot(this.spots[i] - c.px, this.spots[i + 1] - c.pz) > 350) continue;
+        vw.add(`${i}|${h}|0`);
+        if (hash01(i, h) < 0.6) vw.add(`${i}|${h}|1`);
+      }
+    for (const k of this.views.keys()) if (!vw.has(k)) this.views.delete(k);
+    for (const k of vw) if (!this.views.has(k)) this.views.set(k, this.makeView(k));
+  }
+
+  private makeView(key: string): QueueMember[] {
+    const [is, hs, gs] = key.split("|").map(Number);
+    const r = new Rng(Math.floor(hash01(is, hs, gs + 5) * 1e9));
+    const cx = this.spots[is] + r.range(-10, 10) + gs * 9, cz = this.spots[is + 1] + r.range(-10, 10);
+    const n = 1 + r.int(4);
+    const yaw = r.next() * 6.28;
+    const out: QueueMember[] = [];
+    for (let i = 0; i < n; i++) {
+      const lat = (i - (n - 1) / 2) * 0.55;
+      const x = cx + Math.cos(yaw) * lat, z = cz - Math.sin(yaw) * lat;
+      const look = makeLook(r, r.chance(0.7) ? "ski" : "street");
+      out.push({
+        x, y: this.world.heightAt(x, z), z, r: 0.4, h: 1.95 * look.scale, role: "tourist", look, yaw: yaw + r.range(-0.2, 0.2),
+        seed: r.next() * 100, board: false, act: i === 0 ? 1 : 2, kind: "person", fight: null, friends: null,
+      });
+    }
+    for (const m of out) m.friends = out;
+    return out;
   }
 
   private makeQueue(key: string, life: number): QueueMember[] {
@@ -387,7 +498,7 @@ export class Skiers {
     const px = -uz, pz = ux;
     const big = lift.type === "gondola" || lift.name.includes("Express");
     const half = lift.type === "gondola" ? 12 : lift.type === "chair_lift" ? 8.5 : 3;
-    const n = Math.round((big ? r.range(8, 16) : r.range(3, 9)) * Math.max(0.3, life));
+    const n = Math.round((big ? r.range(22, 40) : r.range(6, 14)) * Math.max(0.3, life) * (0.5 + 0.5 * this.budget));
     const perRow = lift.type === "t-bar" ? 2 : lift.type === "gondola" ? 3 : 4;
     const out: QueueMember[] = [];
     const yaw = Math.atan2(-ux, -uz);
@@ -400,7 +511,7 @@ export class Skiers {
       if (look.scale < 0.8) look.hatType = 1;
       out.push({
         x, y: this.world.heightAt(x, z), z, r: 0.45, h: 1.95 * look.scale, role: r.chance(0.2) ? "boarder" : "skier",
-        look, yaw: yaw + r.range(-0.4, 0.4), seed: r.next() * 100, board: false,
+        look, yaw: yaw + r.range(-0.4, 0.4), seed: r.next() * 100, board: false, act: 0, kind: look.scale < 0.8 ? "kid" : "person", fight: null, friends: null,
       });
       out[i].board = out[i].role === "boarder";
     }
@@ -409,6 +520,7 @@ export class Skiers {
 
   render(c: Ctx): void {
     const pose = this.pose;
+    const B = this.brawl;
     for (const sk of this.skiers) {
       if (!sk.active) continue;
       if (!sk.onTalk) {
@@ -417,10 +529,26 @@ export class Skiers {
           s.talkT = 5;
         };
       }
-      if (sk.v < 1.5 || sk.fallT > 0) c.bodies.push(sk);
-      const lod = lodFor(c, sk.x, sk.y, sk.z, 750);
+      if (sk.v < 1.5 || sk.fallT > 0 || sk.patrol || sk.fight) c.bodies.push(sk);
+      const lod = lodFor(c, sk.x, sk.y, sk.z, 760);
       if (lod < 0) continue;
       let yaw = sk.yaw;
+      if (sk.akja && sk.victim) {
+        // the groaning tourist in the rescue sled
+        const bx = sk.x + Math.sin(sk.yaw) * 2.7, bz = sk.z + Math.cos(sk.yaw) * 2.7;
+        crashPose(pose, 0, c.time, 0.05);
+        pose.rootY = 0.32;
+        pose.armOutL = pose.armOutR = 0.15;
+        pose.legOutL = pose.legOutR = 0.02;
+        pose.headYaw = Math.sin(c.time * 0.7) * 0.5;
+        c.batch.add(bx, this.world.heightAt(bx, bz), bz, sk.yaw + Math.PI, pose, sk.victim, lod);
+      }
+      if (B && B.pose(sk, pose, c.time)) {
+        pose.skis = sk.board ? 0 : 1;
+        pose.badge = sk.patrol;
+        c.batch.add(sk.x, sk.y, sk.z, yaw, pose, sk.look, lod);
+        continue;
+      }
       if (sk.fallT > 0) {
         crashPose(pose, sk.fallStyle, c.time, sk.fallT > 1.5 ? 0.6 : 0.1);
         if (sk.board) pose.board = true;
@@ -439,13 +567,45 @@ export class Skiers {
           pose.headYaw = Math.sin(c.time * 0.3 + sk.seed) * 0.6;
         }
       }
+      if (sk.patrol) {
+        pose.badge = true;
+        pose.akja = sk.akja;
+      }
       c.batch.add(sk.x, sk.y, sk.z, yaw, pose, sk.look, lod);
     }
-    for (const q of this.queues.values())
+    for (const q of [...this.queues.values(), ...this.views.values()])
       for (const m of q) {
         c.bodies.push(m);
         const lod = lodFor(c, m.x, m.y, m.z);
         if (lod < 0) continue;
+        if (B && B.pose(m, pose, c.time)) {
+          c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
+          continue;
+        }
+        if (m.act === 1) {
+          idlePose(pose, c.time, 0, m.seed);
+          pose.phone = true;
+          pose.shR = 1.9;
+          pose.elbowR = 0.35;
+          pose.armOutR = 0.35;
+          pose.headPitch = -0.1;
+          pose.headYaw = -0.25;
+          pose.torsoRoll = 0.08;
+          pose.shL = 0.1;
+          c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
+          continue;
+        }
+        if (m.act === 2) {
+          idlePose(pose, c.time, 3, m.seed);
+          // peace sign / arm around the shoulder
+          pose.shR = 1.5 + Math.sin(c.time * 0.7 + m.seed) * 0.2;
+          pose.elbowR = 1.6;
+          pose.armOutR = 0.5;
+          pose.headYaw = 0.3;
+          pose.torsoRoll = -0.1;
+          c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);
+          continue;
+        }
         if (m.board) {
           idlePose(pose, c.time, 2, m.seed);
           pose.board = true;

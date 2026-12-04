@@ -27,6 +27,7 @@ const MODE_LABEL: Record<string, string> = {
   lift: "On the lift",
   inside: "Inside",
   crashed: "Yard sale",
+  drive: "Driving",
 };
 
 export class Hud {
@@ -42,6 +43,7 @@ export class Hud {
   private prompt: HTMLDivElement;
   private lockHint: HTMLDivElement;
   private toasts: HTMLDivElement;
+  private heat: HTMLDivElement;
 
   constructor(parent: HTMLElement) {
     this.root = el("div", "ui", parent);
@@ -59,6 +61,14 @@ export class Hud {
       fill.style.background = color;
       this.bars[k] = { fill, label: lab };
     }
+    // brawl heat: only shown while the poliisi might care
+    this.heat = el("div", "bar hud-heat", tl);
+    const hl = el("div", "", this.heat, "Heat");
+    const ht = el("div", "track", this.heat);
+    const hf = el("div", "fill", ht);
+    hf.style.background = "linear-gradient(90deg,#ffb347,#ff3b3b)";
+    this.bars.heat = { fill: hf, label: hl };
+    this.heat.style.display = "none";
     const tr = el("div", "panel hud-tr", this.root);
     this.money = el("div", "hud-money", tr);
     this.fun = el("div", "hud-fun", tr);
@@ -85,6 +95,12 @@ export class Hud {
     set("warmth", st.warmth, `Warmth ${Math.round(st.warmth)}${st.warmth < 20 ? " — freezing!" : ""}`);
     const tier = st.intox < 10 ? "sober" : st.intox < 30 ? "tipsy" : st.intox < 55 ? "merry" : st.intox < 75 ? "drunk" : "legendary";
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
+    const br = s.brawl;
+    const heat = br ? br.heat : 0;
+    if (heat > 0.5 || (br && br.policeComing)) {
+      this.heat.style.display = "";
+      set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · POLIISI COMING" : heat > 45 ? " · people are calling" : ""} · Dignity ${Math.round(br?.dignity ?? 100)}`);
+    } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     setText(this.money, `€${Math.round(st.money)}`);
     setText(this.fun, `Fun ★ ${Math.floor(st.fun)}`);
     setHTML(this.items, `<span class="${st.hasSkis ? "on" : ""}">Skis</span><span class="${st.hasLiftPass ? "on" : ""}">Lift pass</span>`);

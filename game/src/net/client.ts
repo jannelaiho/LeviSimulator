@@ -1,0 +1,197 @@
+/** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
+import { cleanRoom, DEFAULT_ROOM, PROTO, type Welcome, type WireLook } from "./protocol";
+
+export type NetStatus = "idle" | "connecting" | "online" | "offline";
+
+export interface NetHandlers {
+  welcome(w: Welcome): void;
+  join(id: number, nick: string, look: WireLook): void;
+  leave(id: number): void;
+  states(serverMs: number, list: unknown[][]): void;
+  chat(id: number, nick: string, text: string, ts: number): void;
+  rename(id: number, nick: string): void;
+  notice(code: string, text: string): void;
+  status(s: NetStatus, why: string): void;
+}
+
+const BACKOFF = [3, 6, 12, 25, 45, 60];
+
+function serverUrl(room: string): string {
+  const q = new URLSearchParams(location.search).get("server");
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env?.VITE_NET_URL;
+  const base = q || env || `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/ws`;
+  return `${base}${base.includes("?") ? "&" : "?"}room=${encodeURIComponent(room)}`;
+}
+
+export class NetClient {
+  status: NetStatus = "idle";
+  room = DEFAULT_ROOM;
+  /** round-trip time in ms (smoothed), -1 unknown */
+  ping = -1;
+  private ws: WebSocket | null = null;
+  private hops = 0;
+  private fails = 0;
+  private retryTimer = 0;
+  private pingTimer = 0;
+  private pingSent = 0;
+  private openTimer = 0;
+  private stopped = true;
+  private fatal = false;
+
+  constructor(private h: NetHandlers, private hello: () => [string, WireLook]) {}
+
+  start(room = DEFAULT_ROOM): void {
+    this.stopped = false;
+    this.fatal = false;
+    this.room = cleanRoom(room) || DEFAULT_ROOM;
+    this.hops = 0;
+    this.open();
+  }
+
+  stop(): void {
+    this.stopped = true;
+    clearTimeout(this.retryTimer);
+    this.drop();
+    this.setStatus("offline", "stopped");
+  }
+
+  /** Switch room (e.g. /room sirkka-2). */
+  switchRoom(room: string): void {
+    this.room = room;
+    this.hops = 0;
+    this.drop();
+    this.open();
+  }
+
+  get isOnline(): boolean {
+    return this.status === "online";
+  }
+
+  send(m: unknown[]): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN || this.status !== "online") return false;
+    this.ws.send(JSON.stringify(m));
+    return true;
+  }
+
+  private setStatus(s: NetStatus, why: string): void {
+    if (this.status === s) return;
+    this.status = s;
+    this.h.status(s, why);
+  }
+
+  private drop(): void {
+    clearInterval(this.pingTimer);
+    clearTimeout(this.openTimer);
+    const ws = this.ws;
+    this.ws = null;
+    if (ws) {
+      ws.onopen = ws.onclose = ws.onerror = ws.onmessage = null;
+      try {
+        ws.close(1000);
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+
+  private open(): void {
+    clearTimeout(this.retryTimer);
+    this.drop();
+    if (this.stopped) return;
+    this.setStatus("connecting", "");
+    let ws: WebSocket;
+    try {
+      ws = new WebSocket(serverUrl(this.room));
+    } catch {
+      return this.failed("bad url");
+    }
+    this.ws = ws;
+    this.openTimer = window.setTimeout(() => {
+      if (this.ws === ws && ws.readyState !== WebSocket.OPEN) this.failed("timeout");
+    }, 6000);
+    ws.onopen = () => {
+      clearTimeout(this.openTimer);
+      const [nick, look] = this.hello();
+      ws.send(JSON.stringify(["h", PROTO, nick, look]));
+      this.pingTimer = window.setInterval(() => {
+        if (ws.readyState === WebSocket.OPEN) {
+          this.pingSent = performance.now();
+          ws.send("ping");
+        }
+      }, 4000);
+    };
+    ws.onmessage = (ev) => this.message(String(ev.data));
+    ws.onerror = () => {};
+    ws.onclose = (ev) => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      clearInterval(this.pingTimer);
+      if (ev.code === 4001) return; // room full: "f" already handled
+      this.failed(ev.reason || `closed ${ev.code}`);
+    };
+  }
+
+  private failed(why: string): void {
+    this.drop();
+    this.setStatus("offline", why);
+    if (this.stopped || this.fatal) return;
+    const s = BACKOFF[Math.min(this.fails, BACKOFF.length - 1)];
+    this.fails++;
+    this.retryTimer = window.setTimeout(() => this.open(), s * 1000);
+  }
+
+  private message(data: string): void {
+    if (data === "pong") {
+      const rtt = performance.now() - this.pingSent;
+      this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
+      return;
+    }
+    let m: unknown;
+    try {
+      m = JSON.parse(data);
+    } catch {
+      return;
+    }
+    if (!Array.isArray(m)) return;
+    const h = this.h;
+    switch (m[0]) {
+      case "w": {
+        const w = m[1] as Welcome;
+        this.room = w.room;
+        this.fails = 0;
+        this.setStatus("online", "");
+        h.welcome(w);
+        this.pingSent = performance.now();
+        this.ws?.send("ping");
+        break;
+      }
+      case "f": {
+        const next = cleanRoom(m[1]);
+        if (!next || ++this.hops > 20) return this.failed("all rooms full");
+        h.notice("full", `Room ${this.room} is full, heading over to ${next}.`);
+        this.room = next;
+        this.open();
+        break;
+      }
+      case "j":
+        h.join(m[1] as number, String(m[2]), m[3] as WireLook);
+        break;
+      case "l":
+        h.leave(m[1] as number);
+        break;
+      case "S":
+        h.states(m[1] as number, m[2] as unknown[][]);
+        break;
+      case "c":
+        h.chat(m[1] as number, String(m[2]), String(m[3]), m[4] as number);
+        break;
+      case "n":
+        h.rename(m[1] as number, String(m[2]));
+        break;
+      case "e":
+        if (m[1] === "version") this.fatal = true;
+        h.notice(String(m[1]), String(m[2]));
+        break;
+    }
+  }
+}

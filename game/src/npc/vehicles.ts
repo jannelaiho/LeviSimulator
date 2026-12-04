@@ -13,13 +13,22 @@ import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
 
-type VType = 0 | 1 | 2 | 3; // car, taxi, bus, snowmobile
-const NTYPES = 4;
-const CAP = [22, 6, 3, 6];
-const MAX_VEHICLES = 22;
-const SPAWN_R = 480;
-const DESPAWN_R = 560;
-const LEN = [4.4, 4.6, 12, 2.9];
+type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6; // car, taxi, bus, snowmobile, snowplough truck, piste groomer, police van
+const NTYPES = 7;
+const CAP = [34, 8, 4, 10, 2, 6, 1];
+const MAX_VEHICLES = 36;
+const MAX_GROOMERS = 5;
+const SPAWN_R = 500;
+const DESPAWN_R = 580;
+const LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
+/** a piste centreline, ordered downhill (x,z pairs, 4 m apart) */
+export interface RunLine {
+  pts: Float32Array;
+  n: number;
+  cx: number;
+  cz: number;
+  rad: number;
+}
 
 function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
   for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
@@ -88,11 +97,56 @@ function vehicleGeos(): THREE.BufferGeometry[][] {
     box(0.8, 0.04, 0.05, 0, 1.0, -0.3, 0x333333), // handlebar
   ]);
   const sledLights = merge([box(0.3, 0.1, 0.05, 0, 0.75, -1.32, HEAD), box(0.25, 0.08, 0.05, 0, 0.75, 1.46, TAIL)]);
+  // snowplough truck: orange cab + dump body, steel blade in front
+  const plowPaint = merge([box(2.5, 1.7, 2.1, 0, 2.0, -2.6, W), box(2.5, 1.3, 4.6, 0, 1.75, 1.1, W), box(2.4, 0.6, 1.0, 0, 1.0, -4.0, W)]);
+  const plowFixed = merge([
+    box(2.52, 0.8, 1.6, 0, 2.35, -2.75, GLASS),
+    box(3.4, 1.0, 0.18, 0, 0.6, -5.0, 0x9aa0a8),
+    box(2.6, 0.25, 8.0, 0, 0.75, -0.3, DARK),
+    box(2.3, 0.1, 4.3, 0, 2.46, 1.1, SNOW),
+    wheel(-1.15, -2.9, 0.55, 0.4), wheel(1.15, -2.9, 0.55, 0.4), wheel(-1.15, 1.8, 0.55, 0.4), wheel(1.15, 1.8, 0.55, 0.4),
+    wheel(-1.15, 3.0, 0.55, 0.4), wheel(1.15, 3.0, 0.55, 0.4),
+  ]);
+  const plowLights = merge([
+    box(0.3, 0.15, 0.05, -0.9, 1.3, -4.52, HEAD), box(0.3, 0.15, 0.05, 0.9, 1.3, -4.52, HEAD),
+    box(0.3, 0.2, 0.05, -1.1, 1.0, 3.42, TAIL), box(0.3, 0.2, 0.05, 1.1, 1.0, 3.42, TAIL),
+  ]);
+  // piste groomer (snowcat): red body, glass cab, wide tracks, front blade, rear tiller
+  const catPaint = merge([box(2.6, 1.2, 4.0, 0, 1.5, 0, W), box(2.2, 1.3, 2.0, 0, 2.7, -0.6, W)]);
+  const catFixed = merge([
+    box(2.22, 0.9, 2.02, 0, 2.85, -0.6, GLASS),
+    box(1.0, 1.0, 5.2, -1.75, 0.5, 0, 0x1d1f22), box(1.0, 1.0, 5.2, 1.75, 0.5, 0, 0x1d1f22),
+    box(5.2, 1.1, 0.25, 0, 0.7, -3.4, 0x8a9098),
+    box(4.6, 0.5, 1.3, 0, 0.45, 3.4, 0x6a7078),
+    box(2.0, 0.08, 1.8, 0, 3.4, -0.6, 0x222222),
+  ]);
+  const catLights = merge([
+    box(0.25, 0.15, 0.05, -0.75, 3.48, -1.55, HEAD), box(0.25, 0.15, 0.05, -0.25, 3.48, -1.55, HEAD),
+    box(0.25, 0.15, 0.05, 0.25, 3.48, -1.55, HEAD), box(0.25, 0.15, 0.05, 0.75, 3.48, -1.55, HEAD),
+    box(0.3, 0.2, 0.05, -1.0, 1.6, 2.02, TAIL), box(0.3, 0.2, 0.05, 1.0, 1.6, 2.02, TAIL),
+  ]);
+  // police van ("POLIISI"): white with a blue-yellow band
+  const vanPaint = merge([box(2.0, 1.9, 5.2, 0, 1.35, 0, W)]);
+  const vanFixed = merge([
+    box(2.02, 0.32, 5.22, 0, 0.95, 0, 0x1a3cff),
+    box(2.02, 0.12, 5.22, 0, 1.17, 0, 0xffd200),
+    box(1.9, 0.6, 0.06, 0, 1.9, -2.61, GLASS),
+    box(2.03, 0.55, 2.0, 0, 1.95, -1.3, GLASS),
+    box(1.6, 0.2, 0.05, 0, 2.5, -2.62, 0x1a3cff),
+    wheel(-0.9, -1.75, 0.36, 0.26), wheel(0.9, -1.75, 0.36, 0.26), wheel(-0.9, 1.75, 0.36, 0.26), wheel(0.9, 1.75, 0.36, 0.26),
+  ]);
+  const vanLights = merge([
+    box(0.32, 0.14, 0.05, -0.7, 0.9, -2.62, HEAD), box(0.32, 0.14, 0.05, 0.7, 0.9, -2.62, HEAD),
+    box(0.3, 0.2, 0.05, -0.8, 1.0, 2.62, TAIL), box(0.3, 0.2, 0.05, 0.8, 1.0, 2.62, TAIL),
+  ]);
   return [
     [carPaint, carFixed(false), carLights],
     [carPaint, carFixed(true), carLights],
     [busPaint, busFixed, busLights],
     [sledPaint, sledFixed, sledLights],
+    [plowPaint, plowFixed, plowLights],
+    [catPaint, catFixed, catLights],
+    [vanPaint, vanFixed, vanLights],
   ];
 }
 
@@ -132,7 +186,13 @@ interface Vehicle extends Body {
   look: Look | null;
   honkT: number;
   stopT: number;
+  /** groomers: run index and position (climbing = decreasing s) */
+  run: number;
+  s: number;
 }
+
+/** beacon height / offset per type (only 4, 5, 6 have beacons) */
+const BEACON: Record<number, [number, number, number]> = { 4: [3.0, -2.6, 0], 5: [3.55, -0.2, 0], 6: [2.42, -1.0, 0] };
 
 const PAINTS = ["#f2f2f2", "#111214", "#8a9099", "#b8bec6", "#2a3f66", "#7a1820", "#3a4a3a", "#c9c9c9", "#1f2a36", "#e8e8e8", "#5a1a1a", "#3c4f78"].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
@@ -142,6 +202,8 @@ const E = new THREE.Euler();
 const P = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Mb = new THREE.Matrix4();
+const BLUE_ON = new THREE.Color(0.3, 0.5, 4), BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
+const ORANGE_ON = new THREE.Color(4, 1.6, 0.1), ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
   readonly group = new THREE.Group();
@@ -157,6 +219,21 @@ export class Vehicles {
   private nearX = 1e9;
   private nearZ = 1e9;
   private riderPose = newPose();
+  private groomers: Vehicle[] = [];
+  private runs: RunLine[] = [];
+  private beacons: THREE.InstancedMesh;
+  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color }[] = [];
+  private extraPool: THREE.Matrix4[] = [];
+  /** the police van (one at most) */
+  police: Vehicle | null = null;
+  private policeLeaving = false;
+  /** the van is on its way to the player (not driving off) */
+  get policeChasing(): boolean {
+    return !!this.police && !this.policeLeaving;
+  }
+  private sirenT = 0;
+  /** called when the police van reaches the player */
+  onArrest: (() => void) | null = null;
   /** honk / driver comments */
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
 
@@ -187,22 +264,177 @@ export class Vehicles {
       polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
     });
     const bg = new THREE.PlaneGeometry(5, 18).rotateX(-Math.PI / 2).translate(0, 0.2, -11);
-    this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES);
+    this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES + MAX_GROOMERS + 2);
     this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.beams.frustumCulled = false;
     this.beams.count = 0;
     this.beams.renderOrder = 2;
     this.group.add(this.beams);
-    for (let i = 0; i < MAX_VEHICLES; i++)
-      this.list.push({
-        active: false, x: 0, y: 0, z: 0, r: 1.6, h: 1.8, role: "driver", type: 0, cur: { r: 0, i: 0, dir: 1, t: 0 }, v: 0, vmax: 10,
-        yaw: 0, pitch: 0, color: PAINTS[0], look: null, honkT: 0, stopT: 0,
-      });
+    this.beacons = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8),
+      new THREE.MeshBasicMaterial({ toneMapped: false }),
+      16,
+    );
+    this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(16 * 3), 3);
+    this.beacons.frustumCulled = false;
+    this.beacons.count = 0;
+    this.group.add(this.beacons);
+    for (let i = 0; i < MAX_GROOMERS; i++) this.groomers.push(this.blankV());
+    for (let i = 0; i < MAX_VEHICLES; i++) this.list.push(this.blankV());
+  }
+
+  private blankV(): Vehicle {
+    return {
+      active: false, x: 0, y: 0, z: 0, r: 1.6, h: 1.8, role: "driver", type: 0, cur: { r: 0, i: 0, dir: 1, t: 0 }, v: 0, vmax: 10,
+      yaw: 0, pitch: 0, color: PAINTS[0], look: null, honkT: 0, stopT: 0, run: 0, s: 0,
+    };
+  }
+
+  setRuns(runs: RunLine[]): void {
+    this.runs = runs;
+  }
+
+  /** Draw an extra vehicle this frame (e.g. the reindeer herder's snowmobile). */
+  drawExtra(t: VType, x: number, y: number, z: number, yaw: number, pitch: number, color: THREE.Color): THREE.Matrix4 {
+    const m = this.extraPool[this.extras.length] ?? (this.extraPool[this.extras.length] = new THREE.Matrix4());
+    E.set(pitch, yaw, 0, "YXZ");
+    Q.setFromEuler(E);
+    P.set(x, y, z);
+    m.compose(P, Q, ONE);
+    this.extras.push({ t, m, color });
+    return m;
+  }
+
+  get groomerCount(): number {
+    return this.groomers.filter((g) => g.active).length;
+  }
+
+  /** Send the police van towards (x, z). */
+  callPolice(c: Ctx): void {
+    if (this.police) {
+      this.policeLeaving = false;
+      return;
+    }
+    const v = this.blankV();
+    const a = this.rng.next() * Math.PI * 2;
+    // come in from a road ~120 m away if there is one, else from the open snow
+    const cur = this.net.nearest(c.px + Math.cos(a) * 120, c.pz + Math.sin(a) * 120, 80);
+    if (cur) {
+      this.net.sample(cur, tmp);
+      v.x = tmp[0];
+      v.z = tmp[1];
+    } else {
+      v.x = c.px + Math.cos(a) * 120;
+      v.z = c.pz + Math.sin(a) * 120;
+    }
+    v.type = 6;
+    v.color = new THREE.Color("#f4f6f8");
+    v.active = true;
+    v.vmax = 7.5;
+    v.r = 2;
+    v.role = null;
+    v.y = this.world.heightAt(v.x, v.z);
+    this.police = v;
+    this.policeLeaving = false;
+  }
+  dismissPolice(): void {
+    if (this.police) this.policeLeaving = true;
+  }
+
+  private updatePolice(c: Ctx): void {
+    const v = this.police;
+    if (!v) return;
+    const dt = c.dt;
+    const dx = c.px - v.x, dz = c.pz - v.z;
+    const d = Math.hypot(dx, dz);
+    if (this.policeLeaving) {
+      v.v = Math.min(v.vmax * 1.4, v.v + 3 * dt);
+      v.yaw += angDiff(v.yaw, Math.atan2(dx, dz)) * Math.min(1, dt * 2);
+      if (d > 220) this.police = null;
+    } else {
+      v.yaw += angDiff(v.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 2.5);
+      const want = d > 6 ? v.vmax : 0;
+      v.v += clamp(want - v.v, -8 * dt, 3 * dt);
+      if (d < 4.5 && c.pmode !== "inside") {
+        this.onArrest?.();
+        this.policeLeaving = true;
+      }
+      this.sirenT -= dt;
+      if (this.sirenT <= 0 && d < 120) {
+        this.sirenT = 3;
+        c.say("NII-NAU NII-NAU!", v.x, v.y + 3.2, v.z, true);
+      }
+    }
+    if (!this.police) return;
+    v.x += -Math.sin(v.yaw) * v.v * dt;
+    v.z += -Math.cos(v.yaw) * v.v * dt;
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5), by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
+    v.y = (fy + by) / 2;
+    v.pitch = Math.atan2(fy - by, 5);
+  }
+
+  /** Snowcats crawl up the pistes in the evening and night, grooming. */
+  private updateGroomers(c: Ctx): void {
+    const h = ((c.hour % 24) + 24) % 24;
+    const on = (h >= 17 || h < 8) && this.runs.length > 0;
+    const target = on ? Math.round(MAX_GROOMERS * c.budget) : 0;
+    let n = 0;
+    for (const g of this.groomers) if (g.active) n++;
+    const dt = c.dt;
+    for (const g of this.groomers) {
+      if (!g.active) {
+        if (n >= target) continue;
+        // spawn near the bottom half of a run close to the player
+        for (let tries = 0; tries < 8; tries++) {
+          const ri = this.rng.int(this.runs.length);
+          const run = this.runs[ri];
+          if (Math.hypot(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
+          g.run = ri;
+          g.s = (run.n - 1) * 4 * this.rng.range(0.3, 1);
+          g.type = 5;
+          g.color = new THREE.Color(this.rng.chance(0.7) ? "#c8141e" : "#f0f0f0");
+          g.active = true;
+          g.v = this.rng.range(2, 3.2);
+          g.role = null;
+          g.r = 3;
+          g.x = run.cx; // placed properly on the next update
+          g.z = run.cz;
+          n++;
+          break;
+        }
+        continue;
+      }
+      const run = this.runs[g.run];
+      g.s -= g.v * dt;
+      if (g.s <= 0 || n > target || Math.hypot(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
+        g.active = false;
+        n--;
+        continue;
+      }
+      let f = g.s / 4;
+      f = clamp(f, 0, run.n - 1.001);
+      const i = Math.floor(f), t = f - i;
+      const p = run.pts;
+      const x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t, z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t;
+      // climbing: facing up the run (towards decreasing s)
+      const yaw = Math.atan2(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]);
+      g.x = x + Math.cos(g.run) * 4;
+      g.z = z;
+      g.yaw += angDiff(g.yaw, yaw) * Math.min(1, dt * 1.5);
+      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw);
+      const fy = this.world.heightAt(g.x + fx * 2.5, g.z + fz * 2.5), by = this.world.heightAt(g.x - fx * 2.5, g.z - fz * 2.5);
+      g.y = Math.max(fy, by) - 0.2;
+      g.pitch = Math.atan2(fy - by, 5);
+      c.bodies.push(g);
+      c.obstacles.push(g.x, g.z);
+    }
   }
 
   get activeCount(): number {
     return this.list.filter((v) => v.active).length;
   }
+
 
   private lane(v: Vehicle): number {
     const road = (v.type === 3 ? this.snowNet : this.net).roads[v.cur.r];
@@ -212,7 +444,8 @@ export class Vehicles {
   private spawn(v: Vehicle, c: Ctx, initial: boolean): boolean {
     const r = this.rng;
     const roll = r.next();
-    const type: VType = roll < 0.07 ? 2 : roll < 0.22 ? 1 : roll < 0.3 ? 3 : 0;
+    const plows = this.list.filter((q) => q.active && q.type === 4).length;
+    const type: VType = roll < 0.06 ? 2 : roll < 0.2 ? 1 : roll < 0.28 ? 3 : roll < 0.31 && plows < 1 ? 4 : 0;
     const net = type === 3 ? this.snowNet : this.net;
     const list = type === 3 ? this.snowNear : this.near;
     if (!list.length) return false;
@@ -223,7 +456,7 @@ export class Vehicles {
     for (let tries = 0; tries < 8; tries++) {
       const s = list[r.int(list.length)];
       const road = net.roads[net.segR[s]];
-      if (type !== 3 && road.kind !== "main" && r.chance(0.5)) continue; // prefer main roads
+      if (type !== 3 && road.kind !== "main" && (type === 4 || r.chance(0.5))) continue; // prefer main roads
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
@@ -232,15 +465,16 @@ export class Vehicles {
       v.cur = cur;
       v.vmax = type === 3 ? r.range(7, 12) : road.kind === "main" ? r.range(11, 15) : r.range(6, 9);
       if (type === 2) v.vmax *= 0.8;
+      if (type === 4) v.vmax = 7;
       v.v = v.vmax * 0.8;
-      v.color = type === 1 ? PAINTS[r.chance(0.5) ? 1 : 0] : type === 2 ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7") : type === 3 ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"])) : r.pick(PAINTS);
+      v.color = type === 1 ? PAINTS[r.chance(0.5) ? 1 : 0] : type === 2 ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7") : type === 4 ? new THREE.Color("#ff7a00") : type === 3 ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"])) : r.pick(PAINTS);
       v.look = type === 3 ? makeLook(r, "local") : null;
       if (v.look) v.look.hatType = 1;
       v.x = tmp[0] - tmp[3] * 2;
       v.z = tmp[1] + tmp[2] * 2;
       v.y = this.world.heightAt(v.x, v.z);
       v.yaw = Math.atan2(-tmp[2], -tmp[3]);
-      v.r = type === 2 ? 2.5 : type === 3 ? 1.0 : 1.6;
+      v.r = type === 2 || type === 4 ? 2.5 : type === 3 ? 1.0 : 1.6;
       v.honkT = 0;
       v.stopT = 0;
       v.active = true;
@@ -259,7 +493,9 @@ export class Vehicles {
     const h = ((c.hour % 24) + 24) % 24;
     const traffic = h < 5 ? 0.25 : h < 7 ? 0.4 : h < 22 ? 1 : 0.6;
     const roadDensity = clamp(this.near.length / 60, 0, 1);
-    const target = Math.round(MAX_VEHICLES * traffic * roadDensity);
+    const target = Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget);
+    this.updateGroomers(c);
+    this.updatePolice(c);
     let active = this.activeCount;
     const initial = active === 0;
     for (let k = 0; k < (initial ? MAX_VEHICLES : 1) && active < target; k++) {
@@ -291,6 +527,7 @@ export class Vehicles {
       };
       for (let i = 0; i < obs.length; i += 2) check(obs[i], obs[i + 1], 1.5);
       check(c.px, c.pz, 1.8);
+      if (this.police) check(this.police.x, this.police.z, 2);
       for (const o of this.list) if (o !== v && o.active) check(o.x - fx * LEN[o.type] * 0.5, o.z - fz * LEN[o.type] * 0.5, 1.4);
       const want = Math.min(v.vmax, Math.max(0, (free - 3) * 0.9));
       const acc = want < v.v ? 6 : 2;
@@ -299,7 +536,7 @@ export class Vehicles {
         v.stopT += dt;
         if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
           v.honkT = 12;
-          this.onHonk(v.x, v.y + 2, v.z, this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]));
+          this.onHonk(v.x, v.y + 2, v.z, v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]));
         }
       } else v.stopT = 0;
       v.honkT -= dt;
@@ -321,14 +558,26 @@ export class Vehicles {
   }
 
   render(c: Ctx): void {
-    const counts = [0, 0, 0, 0];
+    const counts = [0, 0, 0, 0, 0, 0, 0];
     let nb = 0;
+    let nbc = 0;
+    const flash = Math.floor(c.time * 5) % 2;
+    const beacon = (m: THREE.Matrix4, t: number, i: number) => {
+      const b = BEACON[t];
+      if (!b || nbc >= 16) return;
+      const on = (flash + i) % 2 === 0;
+      Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(new THREE.Vector3(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8));
+      Mb.premultiply(m);
+      this.beacons.setMatrixAt(nbc, Mb);
+      this.beacons.setColorAt(nbc++, t === 6 ? (on ? BLUE_ON : BLUE_OFF) : on ? ORANGE_ON : ORANGE_OFF);
+    };
     const h = ((c.hour % 24) + 24) % 24;
     const dark = clamp(Math.abs(h - 12) / 2.5 - 0.3, 0, 1);
     this.beamMat.opacity = 0.55 * dark;
-    for (const v of this.list) {
+    const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
+    for (const v of all) {
       if (!v.active) continue;
-      if (lodFor(c, v.x, v.y, v.z, 600) < 0 && Math.hypot(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
+      if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && Math.hypot(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
       const t = v.type;
       E.set(v.pitch, v.yaw, 0, "YXZ");
       Q.setFromEuler(E);
@@ -338,11 +587,14 @@ export class Vehicles {
       if (i >= CAP[t]) continue;
       for (let k = 0; k < 3; k++) this.meshes[t][k].setMatrixAt(i, M);
       this.meshes[t][0].setColorAt(i, v.color);
-      if (dark > 0 && nb < MAX_VEHICLES) {
+      if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 2) {
         Mb.copy(M);
-        if (t === 2) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -3.8));
+        if (t === 2 || t === 4) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -3.8));
+        if (t === 5) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -1.5).scale(new THREE.Vector3(1.6, 1, 1.3)));
         this.beams.setMatrixAt(nb++, Mb);
       }
+      beacon(M, t, 0);
+      if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
         seatedPose(this.riderPose, c.time, 1, false);
         this.riderPose.crouch = 0.25;
@@ -358,6 +610,17 @@ export class Vehicles {
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
     }
+    for (const e of this.extras) {
+      const i = counts[e.t]++;
+      if (i >= CAP[e.t]) continue;
+      for (let k = 0; k < 3; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
+      this.meshes[e.t][0].setColorAt(i, e.color);
+    }
+    this.extras.length = 0;
+    this.beacons.count = nbc;
+    this.beacons.visible = nbc > 0;
+    this.beacons.instanceMatrix.needsUpdate = true;
+    if (this.beacons.instanceColor) this.beacons.instanceColor.needsUpdate = true;
     for (let t = 0; t < NTYPES; t++)
       for (let k = 0; k < 3; k++) {
         const im = this.meshes[t][k];

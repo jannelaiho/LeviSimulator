@@ -1,15 +1,15 @@
 /**
- * NPC system: village pedestrians, door crowds, skiers & snowboarders, lift riders and queues,
- * traffic and reindeer. Purely visual as far as the sim is concerned; the only feedback into the
- * game is a gentle push on the player (pushPlayer) and talking (talk / nearestTalkable).
- *
- * Usage (main.ts):
- *   const npcs = new NpcSystem(scene, world, overlayParent);
- *   each render frame:  npcs.update(dt, { x, y, z, yaw, mode, hour }, camera);
+ * NPC system: village pedestrians, door crowds and club queues, bouncers, bar staff, workers,
+ * skiers & snowboarders, ski patrol, lift riders and queues, selfie-takers, traffic (incl. snowplough,
+ * groomers, police), reindeer and their herder. Purely visual as far as the sim is concerned; the
+ * feedback into the game goes through small hooks: pushPlayer, talk, attack (brawls) and the
+ * onPlayerHit / onArrest callbacks.
  */
 import * as THREE from "three";
 import type { World } from "../types";
-import type { Body, Ctx } from "./common";
+import { LOD, type Body, type Ctx } from "./common";
+import { Brawl, headPos, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
+import { playFx } from "./fightfx";
 import { Pedestrians } from "./pedestrians";
 import { Reindeer } from "./reindeer";
 import { LiftRiders } from "./riders";
@@ -20,6 +20,7 @@ import { ambientLine, Bubbles, lineFor, ROLE_LABEL, type Role } from "./talk";
 import { Vehicles } from "./vehicles";
 
 export type { Role } from "./talk";
+export type { AttackKind, AttackResult, PlayerHit } from "./fight";
 
 export interface NpcPlayer {
   x: number;
@@ -29,25 +30,32 @@ export interface NpcPlayer {
   mode: string;
   /** game hour 0-24 */
   hour: number;
+  /** player is lying in the snow (NPCs stop hitting) */
+  down?: boolean;
 }
 
 export interface NpcStats {
   pedestrians: number;
   doorCrowds: number;
+  conga: number;
   skiers: number;
   liftQueue: number;
   liftRiders: number;
   vehicles: number;
+  groomers: number;
   reindeer: number;
   charactersDrawn: number;
+  fighting: number;
+  budget: number;
   updateMs: number;
 }
 
-const CAPACITY = 420;
+const CAPACITY = 900;
 
 export class NpcSystem {
   readonly root = new THREE.Group();
   readonly bubbles: Bubbles;
+  readonly brawl = new Brawl();
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
   private skiers: Skiers;
@@ -60,6 +68,14 @@ export class NpcSystem {
   private pm = new THREE.Matrix4();
   private time = 0;
   private lastMs = 0;
+  private lastNow = 0;
+  private slowT = 0;
+  private fastT = 0;
+  private budget = 1;
+  /** NPC hits on the player (main.ts turns these into sim commands) */
+  onPlayerHit: ((h: PlayerHit) => void) | null = null;
+  /** the police van reached the player */
+  onArrest: (() => void) | null = null;
   enabled = true;
 
   constructor(scene: THREE.Scene, private world: World, overlayParent: HTMLElement, seed = 1) {
@@ -69,28 +85,50 @@ export class NpcSystem {
     this.riders = new LiftRiders(scene, world, seed * 303);
     this.vehicles = new Vehicles(world, seed * 404);
     this.deer = new Reindeer(world, seed * 505);
+    this.deer.vehicles = this.vehicles;
+    this.vehicles.setRuns(this.skiers.runLines);
+    this.peds.setLamps(findLamps(scene));
+    this.peds.brawl = this.brawl;
+    this.skiers.brawl = this.brawl;
     this.root.add(this.batch.group, this.vehicles.group, this.deer.group);
     scene.add(this.root);
     this.bubbles = new Bubbles(overlayParent);
+    const v = new THREE.Vector3();
     this.ctx = {
       world, rng: this.rng, batch: this.batch, time: 0, dt: 0, hour: 12, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk",
-      cam: new THREE.Vector3(), frustum: this.frustum, bodies: [], obstacles: [],
+      cam: new THREE.Vector3(), frustum: this.frustum, bodies: [], obstacles: [], budget: 1,
+      say: (text, x, y, z, small) => this.bubbles.say(text, v.set(x, y, z), { small, seconds: 2.4 }),
     };
-    const v = new THREE.Vector3();
     this.peds.onAmbient = (x, y, z, role) => {
       if (role === "reindeer") return;
       this.bubbles.say(ambientLine(this.rng), v.set(x, y + 0.2, z), { small: true, seconds: 2.2 });
     };
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
+    this.vehicles.onArrest = () => this.onArrest?.();
+    this.brawl.onPlayerHit = (h) => {
+      playFx(h.strength > 1 ? "big" : "hit", 0.5);
+      if (h.by === "deer") playFx("boing", 0.6);
+      this.onPlayerHit?.(h);
+    };
+    this.brawl.onBurst = (text, x, y, z, big) => this.burst(text, x, y, z, big);
+    this.brawl.onStars = (b, seconds) => {
+      const p = new THREE.Vector3();
+      this.bubbles.say("★ ✦ ★", headPos(b, p), { cls: "stars", seconds, follow: () => (b.fight?.mode === "down" ? headPos(b, p).setY(p.y + 0.15) : null) });
+    };
   }
 
-  /** Call once per render frame, after the camera has been placed. */
+  private burst(text: string, x: number, y: number, z: number, big: boolean): void {
+    this.bubbles.say(text, new THREE.Vector3(x, y, z), { cls: "pow", small: !big, seconds: 0.9 });
+  }
+
+  /** Call once per render frame, after the camera has been placed. dt = 0 while paused. */
   update(dt: number, player: NpcPlayer, camera: THREE.Camera): void {
     this.root.visible = this.enabled;
     if (!this.enabled) {
       this.bubbles.clear();
       return;
     }
+    this.scaleQuality();
     const t0 = performance.now();
     this.time += dt;
     const c = this.ctx;
@@ -102,13 +140,14 @@ export class NpcSystem {
     c.pz = player.z;
     c.pyaw = player.yaw;
     c.pmode = player.mode;
+    c.budget = this.budget;
+    this.brawl.playerDown = !!player.down;
     camera.updateMatrixWorld();
     c.cam.setFromMatrixPosition(camera.matrixWorld);
     this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pm);
     c.bodies.length = 0;
     c.obstacles.length = 0;
-    // night glow so the crowd stays readable in the polar night
     const h = ((player.hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.05 + 0.22 * dark;
@@ -116,16 +155,42 @@ export class NpcSystem {
     this.batch.begin();
     this.peds.update(c);
     this.skiers.update(c);
-    this.peds.render(c); // pushes pedestrian obstacles for traffic
+    this.peds.render(c);
     this.skiers.render(c);
     this.riders.render(c);
     this.deer.update(c);
     this.deer.render(c);
     this.vehicles.update(c);
     this.vehicles.render(c);
+    if (c.dt > 0) this.brawl.update(c);
     this.batch.end();
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     this.lastMs = performance.now() - t0;
+  }
+
+  /** Automatic quality: shrink the NPC budget when frames are slow, grow it back with headroom. */
+  private scaleQuality(): void {
+    const now = performance.now();
+    const ft = this.lastNow ? now - this.lastNow : 16;
+    this.lastNow = now;
+    if (ft > 250) return; // tab switch / pause hitch
+    if (ft > 20) {
+      this.slowT += ft / 1000;
+      this.fastT = 0;
+    } else if (ft < 14.5) {
+      this.fastT += ft / 1000;
+      this.slowT = Math.max(0, this.slowT - ft / 2000);
+    } else this.slowT = Math.max(0, this.slowT - ft / 4000);
+    if (this.slowT > 2.5) {
+      this.budget = Math.max(0.35, this.budget * 0.8);
+      this.slowT = 0;
+    } else if (this.fastT > 5 && this.budget < 1) {
+      this.budget = Math.min(1, this.budget * 1.12);
+      this.fastT = 0;
+    }
+    LOD.budget = this.budget;
+    LOD.near = 55 * (0.55 + 0.45 * this.budget);
+    LOD.mid = 180 * (0.55 + 0.45 * this.budget);
   }
 
   /** Nearest NPC the player could talk to (in front of / very close to the player). */
@@ -133,7 +198,7 @@ export class NpcSystem {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let best: Body | null = null, bd = Infinity;
     for (const b of this.ctx.bodies) {
-      if (!b.role || b.role === "driver") continue;
+      if (!b.role || b.role === "driver" || b.fight) continue;
       const dx = b.x - x, dz = b.z - z;
       const d = Math.hypot(dx, dz);
       if (d > maxDist + b.r) continue;
@@ -164,9 +229,43 @@ export class NpcSystem {
     return line;
   }
 
-  /** Make a line appear above a point (for future sim/HUD use). */
+  /** Player throws a punch / haymaker / shove. miss = the sim rolled a miss (drunk, haymaker). */
+  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean): AttackResult {
+    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss);
+    if (r.hit) {
+      playFx(r.knockedDown || kind === "haymaker" ? "big" : "hit", 0.55);
+      if (r.victim?.kind === "deer") playFx("boing", 0.4);
+      this.burst(r.burst, r.x, r.y, r.z, r.knockedDown || kind === "haymaker");
+    } else {
+      playFx("whoosh", 0.35);
+      if (miss) this.burst(r.burst, r.x, this.ctx.py + 1.4, r.z, false);
+    }
+    return r;
+  }
+
+  /** Are any NPCs currently angry at the player? */
+  get angryCount(): number {
+    return this.brawl.angry;
+  }
+
+  /** Police van: comes for the player while heat is high. */
+  callPolice(): void {
+    this.vehicles.callPolice(this.ctx);
+  }
+  dismissPolice(): void {
+    this.vehicles.dismissPolice();
+  }
+  get policeComing(): boolean {
+    return this.vehicles.policeChasing;
+  }
+
+  /** Make a line appear above a point (for sim/HUD use). */
   say(text: string, x: number, y: number, z: number): void {
     this.bubbles.say(text, new THREE.Vector3(x, y, z));
+  }
+  /** Comic impact text at a world point. */
+  pow(text: string, x: number, y: number, z: number, big = true): void {
+    this.burst(text, x, y, z, big);
   }
 
   /**
@@ -178,6 +277,7 @@ export class NpcSystem {
     const R = 0.4;
     let pushed = false;
     for (const b of this.ctx.bodies) {
+      if (b.fight?.mode === "down") continue;
       const dx = p.x - b.x, dz = p.z - b.z;
       const min = R + b.r;
       const d2 = dx * dx + dz * dz;
@@ -201,13 +301,33 @@ export class NpcSystem {
     return {
       pedestrians: this.peds.activeCount,
       doorCrowds: this.peds.standerCount,
+      conga: this.peds.congaCount,
       skiers: this.skiers.activeCount,
       liftQueue: this.skiers.queueCount,
       liftRiders: this.riders.drawn,
       vehicles: this.vehicles.activeCount,
+      groomers: this.vehicles.groomerCount,
       reindeer: this.deer.activeCount,
       charactersDrawn: this.batch.drawn,
+      fighting: this.brawl.active,
+      budget: Math.round(this.budget * 100) / 100,
       updateMs: Math.round(this.lastMs * 100) / 100,
     };
   }
+}
+
+/** Street-lamp positions from the town's instanced lamp poles (tall, thin instanced mesh). */
+function findLamps(scene: THREE.Scene): number[] {
+  const out: number[] = [];
+  const town = scene.getObjectByName("town");
+  town?.traverse((o) => {
+    const im = o as THREE.InstancedMesh;
+    if (!im.isInstancedMesh || im.count < 20) return;
+    im.geometry.computeBoundingBox();
+    const bb = im.geometry.boundingBox!;
+    if (bb.max.y - bb.min.y < 5.5 || bb.max.x - bb.min.x > 1.5 || bb.min.y < -0.5) return;
+    const a = im.instanceMatrix.array as Float32Array;
+    for (let i = 0; i < im.count; i++) out.push(a[i * 16 + 12], a[i * 16 + 14]);
+  });
+  return out;
 }

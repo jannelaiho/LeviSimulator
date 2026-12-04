@@ -442,7 +442,7 @@ interface PropChunk { meshes: THREE.Object3D[]; cx: number; cz: number; range: n
 export interface PropStats { [name: string]: number }
 
 /** A parked vehicle or rack item the player can take (see src/drive/). Front of a vehicle = +z of the prop frame. */
-export type TakeableKind = "car" | "van" | "snowmobile" | "kicksled" | "skis" | "board";
+export type TakeableKind = "car" | "van" | "snowmobile" | "kicksled" | "skis" | "board" | "mound";
 export interface Takeable {
   id: number;
   kind: TakeableKind;
@@ -1113,6 +1113,7 @@ export class Props {
             const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
             if (r() < 0.13) {
               this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint });
+              this.takeable("mound", true);
               this.count("snowedInCars");
             } else {
               const van = r() < 0.22;

@@ -80,9 +80,9 @@ export class LiftRiders {
         const h = hash01(i, set.kind.length, 31);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI; // our characters face -z
         if (set.kind === "chair") {
-          const busy = h < 0.25 + 0.6 * life;
+          const busy = h < (0.3 + 0.62 * life) * (0.6 + 0.4 * c.budget);
           if (!busy) continue;
-          const riders = 1 + Math.floor(hash01(i, 3) * (life > 0.7 ? 4 : 2.5));
+          const riders = Math.min(4, 1 + Math.floor(hash01(i, 3) * (life > 0.7 ? 4.6 : 3)));
           for (let k = 0; k < riders; k++) {
             const look = this.looks[(i * 7 + k * 13) % LOOKS];
             const sx = -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0);
@@ -96,7 +96,7 @@ export class LiftRiders {
           }
         } else {
           // T-bar / platter: rider stands on the snow at the end of the hanger, towed uphill
-          if (h > 0.35 + 0.55 * life) continue;
+          if (h > 0.45 + 0.5 * life) continue;
           m.decompose(p, q, sc);
           const riders = set.kind === "tbar" && hash01(i, 9) < 0.6 ? 2 : 1;
           for (let k = 0; k < riders; k++) {

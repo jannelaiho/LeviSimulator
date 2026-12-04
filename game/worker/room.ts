@@ -1,0 +1,293 @@
+/**
+ * Room Durable Object: one instance per room id ("sirkka-1", "sirkka-2", …), up to ROOM_CAP players.
+ *
+ * Uses the WebSocket Hibernation API (ctx.acceptWebSocket): when nobody sends anything for a few
+ * seconds the object is evicted from memory while sockets stay open, so idle rooms cost no duration.
+ * Per-connection data that must survive that lives in the socket attachment; chat history lives in
+ * the object's SQLite storage (one row). Pings ("ping" -> "pong") are answered by the runtime's
+ * auto-response without waking the object.
+ *
+ * The server is a relay with validation; the game sim stays authoritative on each client.
+ */
+import { DurableObject } from "cloudflare:workers";
+import {
+  BATCH_MS,
+  CHAT_HISTORY,
+  cleanChat,
+  cleanNick,
+  cleanRoom,
+  DEFAULT_ROOM,
+  MAX_MSG_BYTES,
+  nextRoom,
+  NICK_MAX,
+  PROTO,
+  ROOM_CAP,
+  validLook,
+  validState,
+  type Welcome,
+  type WireLook,
+  type WireState,
+} from "../src/net/protocol";
+
+/** Survives hibernation (ws.serializeAttachment, max 16 KiB). */
+interface Attachment {
+  room: string;
+  /** 0 until the hello was accepted */
+  id: number;
+  nick: string;
+  look: WireLook | null;
+  s: WireState | null;
+  /** server ms when s was received */
+  rx: number;
+}
+
+/** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
+interface Conn {
+  a: Attachment;
+  stateTok: number;
+  stateT: number;
+  chatTok: number;
+  chatT: number;
+  nickT: number;
+  strikes: number;
+  dirty: boolean;
+}
+
+const STATE_RATE = 15; // per second, burst 15
+const CHAT_RATE = 1; // per second, burst 3
+const CHAT_BURST = 3;
+const NICK_COOLDOWN_MS = 10_000;
+const MAX_STRIKES = 300;
+
+const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, strikes: 0, dirty: false });
+
+export class Room extends DurableObject<Env> {
+  private conns = new Map<WebSocket, Conn>();
+  private history: [string, string, number][] = [];
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastFlush = 0;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    // Rebuild the roster after waking from hibernation.
+    for (const ws of ctx.getWebSockets()) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (a) this.conns.set(ws, newConn(a));
+    }
+    ctx.blockConcurrencyWhile(async () => {
+      this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
+    });
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
+    const room = cleanRoom(new URL(req.url).searchParams.get("room")) || DEFAULT_ROOM;
+    const pair = new WebSocketPair();
+    const [client, server] = [pair[0], pair[1]];
+    this.ctx.acceptWebSocket(server);
+    if (this.ctx.getWebSockets().length > ROOM_CAP) {
+      server.send(JSON.stringify(["f", nextRoom(room)]));
+      server.close(4001, "Room full");
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    const a: Attachment = { room, id: 0, nick: "", look: null, s: null, rx: 0 };
+    server.serializeAttachment(a);
+    this.conns.set(server, newConn(a));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws: WebSocket, msg: string | ArrayBuffer): Promise<void> {
+    const c = this.conn(ws);
+    if (!c) return;
+    if (typeof msg !== "string") return this.strike(ws, c, 5);
+    if (msg.length > MAX_MSG_BYTES) {
+      if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
+      return this.strike(ws, c, 5);
+    }
+    let m: unknown;
+    try {
+      m = JSON.parse(msg);
+    } catch {
+      return this.strike(ws, c, 2);
+    }
+    if (!Array.isArray(m) || typeof m[0] !== "string") return this.strike(ws, c, 2);
+    const now = Date.now();
+
+    if (c.a.id === 0) {
+      if (m[0] !== "h") return this.strike(ws, c, 1);
+      return this.hello(ws, c, m);
+    }
+
+    switch (m[0]) {
+      case "s": {
+        c.stateTok = Math.min(STATE_RATE, c.stateTok + ((now - c.stateT) / 1000) * STATE_RATE);
+        c.stateT = now;
+        if (c.stateTok < 1) return this.strike(ws, c, 1);
+        c.stateTok -= 1;
+        const s = validState(m, 1);
+        if (!s) return this.strike(ws, c, 2);
+        c.a.s = s;
+        c.a.rx = now;
+        c.dirty = true;
+        this.scheduleFlush();
+        return;
+      }
+      case "c": {
+        c.chatTok = Math.min(CHAT_BURST, c.chatTok + ((now - c.chatT) / 1000) * CHAT_RATE);
+        c.chatT = now;
+        if (c.chatTok < 1) {
+          this.send(ws, ["e", "rate", "Easy there, chatterbox. One message per second."]);
+          return this.strike(ws, c, 1);
+        }
+        const text = cleanChat(m[1]);
+        if (!text) return;
+        c.chatTok -= 1;
+        this.history.push([c.a.nick, text, now]);
+        if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
+        void this.ctx.storage.put("chat", this.history);
+        this.broadcast(["c", c.a.id, c.a.nick, text, now]);
+        return;
+      }
+      case "n": {
+        if (now - c.nickT < NICK_COOLDOWN_MS) {
+          this.send(ws, ["e", "rate", "You just changed your name. Give it a few seconds."]);
+          return;
+        }
+        const nick = cleanNick(m[1]);
+        if (!nick) {
+          this.send(ws, ["e", "nick", `Nicknames are ${2}–${NICK_MAX} letters, digits, _ . or -`]);
+          return;
+        }
+        c.nickT = now;
+        c.a.nick = this.uniqueNick(nick, ws);
+        ws.serializeAttachment(c.a);
+        this.broadcast(["n", c.a.id, c.a.nick]);
+        return;
+      }
+      default:
+        return this.strike(ws, c, 1);
+    }
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
+    this.leave(ws);
+    try {
+      if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) ws.close(code, reason);
+      else ws.close();
+    } catch {
+      /* already closed */
+    }
+  }
+
+  async webSocketError(ws: WebSocket): Promise<void> {
+    this.leave(ws);
+  }
+
+  // ------------------------------------------------------------------ internals
+
+  private conn(ws: WebSocket): Conn | null {
+    let c = this.conns.get(ws);
+    if (!c) {
+      const a = ws.deserializeAttachment() as Attachment | null;
+      if (!a) return null;
+      c = newConn(a);
+      this.conns.set(ws, c);
+    }
+    return c;
+  }
+
+  private hello(ws: WebSocket, c: Conn, m: unknown[]): void {
+    if (m[1] !== PROTO) {
+      this.send(ws, ["e", "version", "The game was updated. Please reload the page."]);
+      ws.close(4002, "Protocol mismatch");
+      return;
+    }
+    const look = validLook(m[3]);
+    if (!look) {
+      ws.close(1008, "Bad hello");
+      return;
+    }
+    const used = new Set<number>();
+    for (const o of this.conns.values()) used.add(o.a.id);
+    let id = 1;
+    while (used.has(id)) id++;
+    c.a.id = id;
+    c.a.look = look;
+    c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
+    ws.serializeAttachment(c.a);
+    const players: Welcome["players"] = [];
+    for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
+    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history };
+    this.send(ws, ["w", welcome]);
+    this.broadcast(["j", id, c.a.nick, look], ws);
+  }
+
+  private uniqueNick(nick: string, self: WebSocket): string {
+    const taken = new Set<string>();
+    for (const [w, o] of this.conns) if (w !== self && o.a.id > 0) taken.add(o.a.nick.toLowerCase());
+    if (!taken.has(nick.toLowerCase())) return nick;
+    for (let n = 2; n < 1000; n++) {
+      const suf = String(n);
+      const cand = [...nick].slice(0, NICK_MAX - suf.length).join("") + suf;
+      if (!taken.has(cand.toLowerCase())) return cand;
+    }
+    return nick;
+  }
+
+  private leave(ws: WebSocket): void {
+    const c = this.conns.get(ws) ?? this.conn(ws);
+    this.conns.delete(ws);
+    if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
+  }
+
+  private strike(ws: WebSocket, c: Conn, n: number): void {
+    c.strikes += n;
+    if (c.strikes > MAX_STRIKES) ws.close(1008, "Too many invalid or rate-limited messages");
+  }
+
+  /** At most one state batch per BATCH_MS; the timer only exists while states are pending, so the object can hibernate. */
+  private scheduleFlush(): void {
+    if (this.flushTimer) return;
+    const wait = Math.max(0, this.lastFlush + BATCH_MS - Date.now());
+    this.flushTimer = setTimeout(() => this.flush(), wait);
+  }
+
+  private flush(): void {
+    this.flushTimer = null;
+    const now = Date.now();
+    this.lastFlush = now;
+    const list: unknown[] = [];
+    for (const [ws, c] of this.conns) {
+      if (!c.dirty || !c.a.s) continue;
+      c.dirty = false;
+      list.push([c.a.id, Math.max(0, now - c.a.rx), ...c.a.s]);
+      try {
+        ws.serializeAttachment(c.a); // keep the last state across hibernation
+      } catch {
+        /* socket closing */
+      }
+    }
+    if (list.length) this.broadcast(["S", now, list]);
+  }
+
+  private send(ws: WebSocket, m: unknown): void {
+    try {
+      ws.send(JSON.stringify(m));
+    } catch {
+      /* closed */
+    }
+  }
+
+  private broadcast(m: unknown, except?: WebSocket): void {
+    const s = JSON.stringify(m);
+    for (const [ws, c] of this.conns) {
+      if (ws === except || c.a.id === 0) continue;
+      try {
+        ws.send(s);
+      } catch {
+        /* closed */
+      }
+    }
+  }
+}

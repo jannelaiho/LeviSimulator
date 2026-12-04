@@ -1,0 +1,922 @@
+/**
+ * Walkable building interiors.
+ *
+ * Every venue (and a few non-venue places: your friend's mökki) gets a procedural interior built from a
+ * deterministic layout (layout.ts) in its own THREE.Scene. The sim keeps plain-data state
+ * (SimState.interior: id + local x/z/yaw + seat); this module provides the collision (InteriorWorld)
+ * to the sim, renders the room, its NPCs and remote players who are in the same room, runs the indoor
+ * camera and turns E at points of interest into the existing commands / menus.
+ *
+ * main.ts wiring:
+ *   const interiors = new InteriorSystem({ world, outdoor: scene, parent: app, hooks });
+ *   simWorld.interior = (id) => interiors.interiorWorld(id);
+ *   outdoors E:   const d = interiors.doorNear(x, z, 4); if (d) interiors.requestEnter(d.id);
+ *   indoors E:    interiors.interact(state)
+ *   prompt:       interiors.prompt(state)
+ *   each frame (after net.update): const indoors = interiors.frame(dt, state, rig, clock, camera);
+ *                 renderer.render(indoors ? interiors.scene : scene, camera);
+ */
+import * as THREE from "three";
+import type { World } from "../types";
+import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
+import type { MenuEntry } from "../sim/items";
+import { ITEMS, venueMenu } from "../sim/items";
+import type { ItemId } from "../sim/types";
+import { hourOfDay } from "../sim/state";
+import type { CameraRig } from "../player/cameraRig";
+import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { idlePose, walkPose, drunkOverlay } from "../npc/anim";
+import { Bubbles } from "../npc/talk";
+import { audio } from "../audio";
+import { buildInterior, type BuiltInterior } from "./build";
+import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
+import { InteriorLife, dancePose, sitPose } from "./life";
+import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
+
+export interface InteriorHooks {
+  push(cmd: Command): void;
+  toast(text: string, kind?: ToastKind): void;
+  openMenu(title: string, sub: string, entries: MenuEntry[], line: string): void;
+  /** called once the camera should snap back outside */
+  exited?(): void;
+}
+
+/** Loose view of a remote player (src/net/remotes.ts RemotePlayer). */
+export interface RemoteLike {
+  id: number;
+  nick: string;
+  look: Look;
+  cur: { x: number; y: number; z: number; yaw: number; speed: number; intox: number; flags: number; interior: string } | null;
+}
+
+export interface InteriorOptions {
+  world: World;
+  outdoor: THREE.Scene;
+  parent: HTMLElement;
+  hooks: InteriorHooks;
+  /** outdoor speech bubbles (cleared while inside) */
+  outdoorBubbles?: { clear(): void };
+  /** the local player's current outfit (so the indoor character matches the outdoor avatar) */
+  playerLook?: () => Look | undefined;
+}
+
+interface Entry {
+  lay: InteriorLayout;
+  col: Collider;
+  iw: InteriorWorld;
+}
+interface ExtraDoor {
+  id: string;
+  name: string;
+  kind: InteriorKind;
+  door: [number, number];
+  yaw: number;
+}
+
+// net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
+const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
+
+const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
+  toilet: [
+    "You use the toilet. There is a framed photo of a reindeer watching you. You feel judged.",
+    "The toilet roll is sandpaper-grade. Character-building, a Finn would say.",
+    "You knock. A voice: \"Five more minutes!\" It has been five more minutes since 23:10.",
+    "You flush. The whole building hears it. A polite Finnish silence follows.",
+  ],
+  window: ["Polar night. Snow, stars, the floodlit fell and, if you squint, the aurora. Worth every euro of the minibar.", "You press your forehead against the cold glass. Somewhere out there, your skis are judging you."],
+  dryer: ["Your boots are on the dryer. They smell like a reindeer's armpit, but a WARM reindeer's armpit.", "The boot dryer hums. Tomorrow your feet will be toasty for the first eleven seconds."],
+  vip: ["Bouncer: \"VIP only. You are a VIP: a Very Intoxicated Person. Still no.\"", "Bouncer: \"Name?\" You say your name. \"Not on the list.\" There is no list. You checked.", "The VIPs are three retired dentists from Espoo sharing one bottle of cava."],
+  rack: ["You pick up a ski. It's 190 cm. You are not.", "A ski with a sticker: \"PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD.\""],
+  boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "You smell a boot. Never smell a rental boot."],
+  salmiakki: ["You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.", "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.", "\"Turkinpippuri\" extra strong. Your tongue files for divorce."],
+  shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
+  tv: ["Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)", "Ski jumping replays. A man in the corner says \"I could do that\" for the fourth time."],
+  towel: ["You grab a towel. It is small. It is very, very small.", "Towel acquired. In Finland it's mostly decorative."],
+  bell: ["Ding! The receptionist looks up slowly. \"Yes?\" You panic and ask about the weather. \"Cold.\""],
+  dj: ["You request a song. The DJ nods, keeps playing the same beat. Respect.", "\"Can you play something Finnish?\" The DJ plays a techno remix of a polka. The floor goes wild."],
+};
+
+export class InteriorSystem {
+  readonly scene = new THREE.Scene();
+  private entries = new Map<string, Entry>();
+  private built = new Map<string, BuiltInterior>();
+  private life = new InteriorLife();
+  private music = new InteriorAudio();
+  private extra: ExtraDoor[] = [];
+  private cur: string | null = null;
+  private fadeEl: HTMLDivElement;
+  private busy = false;
+  private pending: { id: string; t: number } | null = null;
+  private leaving = false;
+  private fp = { x: 0, y: 0, z: 0, yaw: 0 };
+  private camPos = new THREE.Vector3();
+  private camTgt = new THREE.Vector3();
+  private snapCam = true;
+  private anim = { kind: "", t: 0, dur: 0 };
+  private hasCup = 0;
+  private jukeIdx = -1;
+  private rnd = new Rand(Date.now() >>> 0);
+  private t = 0;
+  private hourT = 0;
+  private steam: THREE.Points | null = null;
+  private steamT = 0;
+  private fog = new THREE.Fog("#000000", 500, 1000);
+  private bubbles: Bubbles;
+  private remoteBatch = new CharacterBatch(44, "interior-remotes");
+  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number }>();
+  private remotes: () => Iterable<RemoteLike> = () => [];
+  private selfId: () => number = () => -1;
+  private headPos = new THREE.Vector3();
+  private lastLocal = { x: 0, y: 0, z: 0 };
+
+  constructor(private o: InteriorOptions) {
+    this.scene.name = "interiors";
+    this.scene.fog = this.fog;
+    this.scene.add(this.life.batch.group, this.life.playerBatch.group, this.remoteBatch.group);
+    this.remoteBatch.glow.value = 0.08;
+    this.fadeEl = document.createElement("div");
+    this.fadeEl.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .17s ease;z-index:40";
+    o.parent.append(this.fadeEl);
+    this.bubbles = new Bubbles(document.body);
+    this.setupMokki();
+  }
+
+  /** Connect multiplayer: remotes in the same interior are drawn inside. */
+  connectNet(remotes: () => Iterable<RemoteLike>, selfId: () => number): void {
+    this.remotes = remotes;
+    this.selfId = selfId;
+  }
+
+  // ------------------------------------------------------------------ data
+  private entry(id: string): Entry | null {
+    let e = this.entries.get(id);
+    if (e) return e;
+    const f = this.o.world.features;
+    let lay: InteriorLayout | null = null;
+    let door: { x: number; z: number; yaw: number } | null = null;
+    const v = f.venues.find((q) => q.id === id);
+    if (v) {
+      const b = f.buildings.find((q) => q.venueId === v.id);
+      lay = makeLayout({ id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
+      door = { x: v.door[0], z: v.door[1], yaw: Math.atan2(-(v.door[0] - v.x), -(v.door[1] - v.z)) };
+    } else {
+      const x = this.extra.find((q) => q.id === id);
+      if (x) {
+        lay = makeLayout({ id, kind: x.kind, name: x.name, area: 0 });
+        door = { x: x.door[0], z: x.door[1], yaw: x.yaw };
+      }
+    }
+    if (!lay || !door) return null;
+    const col = makeCollider(lay);
+    const iw: InteriorWorld = {
+      name: lay.name,
+      greeting: lay.greeting,
+      door,
+      spawn: lay.spawn,
+      seats: lay.seats,
+      collide: (pos, r) => col.collide(pos, r),
+      floorAt: (x2, z2) => col.floorAt(x2, z2),
+    };
+    e = { lay, col, iw };
+    this.entries.set(id, e);
+    return e;
+  }
+
+  /** For the sim (SimWorld.interior). */
+  interiorWorld(id: string): InteriorWorld | null {
+    return this.entry(id)?.iw ?? null;
+  }
+
+  layout(id: string): InteriorLayout | null {
+    return this.entry(id)?.lay ?? null;
+  }
+
+  /** Enterable door near (x,z): venues plus extra places (the mökki). */
+  doorNear(x: number, z: number, max: number): { id: string; name: string } | null {
+    const v = this.o.world.venueNear(x, z, max);
+    let best: { id: string; name: string } | null = v ? { id: v.id, name: v.name } : null;
+    let bd = v ? Math.hypot(v.door[0] - x, v.door[1] - z) : max;
+    for (const d of this.extra) {
+      const dd = Math.hypot(d.door[0] - x, d.door[1] - z);
+      if (dd < bd) {
+        bd = dd;
+        best = { id: d.id, name: d.name };
+      }
+    }
+    return best;
+  }
+
+  /** Pick a cabin near the village as your friend's mökki, with a lantern and a sign outside. */
+  private setupMokki(): void {
+    const f = this.o.world.features;
+    const sp = f.spawns.find((s) => s.id === "village") ?? f.spawns[0];
+    if (!sp) return;
+    let best: (typeof f.buildings)[number] | null = null;
+    let bd = Infinity;
+    for (const b of f.buildings) {
+      if (b.kind !== "cabin" && b.kind !== "house") continue;
+      const c = centroid(b.points);
+      const d = Math.hypot(c[0] - sp.x, c[1] - sp.z);
+      if (d < 70 || d > 400) continue;
+      const score = Math.abs(d - 140) + (b.kind === "cabin" ? 0 : 60);
+      if (score < bd) {
+        bd = score;
+        best = b;
+      }
+    }
+    if (!best) return;
+    const c = centroid(best.points);
+    // door: midpoint of the footprint edge facing the village, pushed outward
+    let ex = c[0], ez = c[1], el = Infinity;
+    const pts = best.points;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      const d = Math.hypot(mx - sp.x, mz - sp.z);
+      if (d < el && Math.hypot(b[0] - a[0], b[1] - a[1]) > 2) {
+        el = d;
+        ex = mx;
+        ez = mz;
+      }
+    }
+    const ox = ex - c[0], oz = ez - c[1];
+    const ol = Math.hypot(ox, oz) || 1;
+    const p = new THREE.Vector3();
+    let dx = ex + (ox / ol) * 1.2, dz = ez + (oz / ol) * 1.2;
+    for (let k = 1.2; k < 6; k += 0.4) {
+      dx = ex + (ox / ol) * k;
+      dz = ez + (oz / ol) * k;
+      p.set(dx, 0, dz);
+      if (!this.o.world.collide(p, 0.5)) break;
+    }
+    const yaw = Math.atan2(-(ox / ol), -(oz / ol));
+    this.extra.push({ id: "mokki", name: "your friend's mökki (cabin party!)", kind: "cabin", door: [dx, dz], yaw });
+    // outdoor marker: glowing lantern + sign (no lights: keeps the outdoor shaders unchanged)
+    const g = new THREE.Group();
+    const y = this.o.world.heightAt(dx, dz);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshLambertMaterial({ color: "#2a2a2a" }));
+    post.position.set(0, 0.8, 0);
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.32, 0.25), new THREE.MeshBasicMaterial({ color: "#ffb860" }));
+    lamp.position.set(0, 1.75, 0);
+    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff9a40", transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+    halo.position.copy(lamp.position);
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 96;
+    const cg = cv.getContext("2d")!;
+    cg.fillStyle = "#3a2416";
+    cg.fillRect(0, 0, 256, 96);
+    cg.fillStyle = "#ffe0a0";
+    cg.font = "bold 40px 'Trebuchet MS', sans-serif";
+    cg.textAlign = "center";
+    cg.fillText("BILEET! →", 128, 50);
+    cg.font = "20px 'Trebuchet MS', sans-serif";
+    cg.fillText("(party, shoes off)", 128, 80);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.42), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    sign.position.set(0, 1.2, 0.06);
+    g.add(post, lamp, halo, sign);
+    g.position.set(dx + Math.cos(yaw) * 1.2, y, dz - Math.sin(yaw) * 1.2);
+    g.rotation.y = yaw + Math.PI;
+    g.name = "mokki-marker";
+    this.o.outdoor.add(g);
+  }
+
+  // ------------------------------------------------------------------ enter / exit
+  private fade(mid: () => void, holdMs = 80, onDone?: () => void): void {
+    this.busy = true;
+    this.fadeEl.style.opacity = "1";
+    window.setTimeout(() => {
+      mid();
+      window.setTimeout(() => {
+        this.fadeEl.style.opacity = "0";
+        window.setTimeout(() => {
+          this.busy = false;
+          onDone?.();
+        }, 180);
+      }, holdMs);
+    }, 180);
+  }
+
+  /** Fade out, then ask the sim to enter (the fade lifts once the sim has put us inside). */
+  requestEnter(id: string): void {
+    if (this.busy || this.pending) return;
+    const e = this.entry(id);
+    if (!e) return;
+    this.busy = true;
+    this.fadeEl.style.opacity = "1";
+    audio.play("door", null, { gain: 0.8 });
+    window.setTimeout(() => {
+      const t0 = performance.now();
+      this.ensureBuilt(id);
+      if (performance.now() - t0 > 300) console.warn(`interior ${id} build took ${(performance.now() - t0).toFixed(0)} ms`);
+      this.pending = { id, t: performance.now() };
+      this.o.hooks.push({ type: "enter", venueId: id });
+    }, 180);
+  }
+
+  private ensureBuilt(id: string): BuiltInterior | null {
+    let b = this.built.get(id);
+    if (b) return b;
+    const e = this.entry(id);
+    if (!e) return null;
+    b = buildInterior(e.lay);
+    b.root.visible = false;
+    this.scene.add(b.root);
+    this.built.set(id, b);
+    // keep a small cache
+    if (this.built.size > 6) {
+      for (const [k, v] of this.built) {
+        if (k === id || k === this.cur) continue;
+        v.root.removeFromParent();
+        v.dispose();
+        this.built.delete(k);
+        break;
+      }
+    }
+    return b;
+  }
+
+  private activate(id: string, s: SimState, rig: CameraRig): void {
+    const e = this.entry(id)!;
+    const b = this.ensureBuilt(id)!;
+    for (const [k, v] of this.built) v.root.visible = k === id;
+    this.cur = id;
+    this.scene.background = new THREE.Color(e.lay.background);
+    this.fog.color.set(e.lay.background);
+    this.fog.near = 500;
+    this.fog.far = 1000;
+    this.life.setLayout(e.lay);
+    this.life.setHour(hourOfDay(s));
+    this.setupSteam(e.lay);
+    const it = s.interior!;
+    this.fp.x = it.x;
+    this.fp.y = it.y;
+    this.fp.z = it.z;
+    this.fp.yaw = it.yaw;
+    rig.yaw = it.yaw;
+    rig.pitch = 0.22;
+    this.snapCam = true;
+    this.anim.kind = "";
+    this.jukeIdx = -1;
+    audio.venueMusicGain = 1;
+    if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
+    else this.music.stop();
+    void b;
+  }
+
+  private deactivate(rig: CameraRig, s: SimState): void {
+    if (this.cur) {
+      const b = this.built.get(this.cur);
+      if (b) b.root.visible = false;
+    }
+    this.cur = null;
+    this.music.stop();
+    audio.venueMusicGain = 1;
+    this.bubbles.clear();
+    this.dropRemotes(new Set());
+    this.remoteBatch.begin();
+    this.remoteBatch.end();
+    rig.yaw = s.player.yaw;
+    rig.snap();
+    this.o.hooks.exited?.();
+  }
+
+  exit(): void {
+    if (this.busy || this.leaving) return;
+    this.leaving = true;
+    audio.play("door", null, { gain: 0.8 });
+    this.fade(() => this.o.hooks.push({ type: "leave" }), 120, () => (this.leaving = false));
+  }
+
+  // ------------------------------------------------------------------ interaction
+  private target(s: SimState): { kind: "point"; p: Point } | { kind: "seat"; i: number } | { kind: "npc"; label: string; line: string } | { kind: "stand" } | null {
+    const it = s.interior;
+    const e = it ? this.entry(it.id) : null;
+    if (!it || !e) return null;
+    let best: { kind: "point"; p: Point } | { kind: "seat"; i: number } | null = null;
+    let bs = Infinity;
+    for (const p of e.lay.points) {
+      const d = Math.hypot(p.x - it.x, p.z - it.z);
+      if (d > p.r) continue;
+      if (it.seat >= 0 && p.kind === "exit") continue;
+      const sc = d / p.r;
+      if (sc < bs) {
+        bs = sc;
+        best = { kind: "point", p };
+      }
+    }
+    if (it.seat >= 0) return best ?? { kind: "stand" };
+    e.lay.seats.forEach((st, i) => {
+      if (this.life.seatsTaken.has(i)) return;
+      const d = Math.hypot(st.x - it.x, st.z - it.z);
+      const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
+      if (d > r) return;
+      const sc = (d / r) * 0.5; // seats win when you're right next to them
+      if (sc < bs) {
+        bs = sc;
+        best = { kind: "seat", i };
+      }
+    });
+    if (best && bs < 0.6) return best;
+    const n = this.life.nearest(it.x, it.z, it.yaw);
+    if (n && (!best || bs > 0.45)) return { kind: "npc", label: n.label, line: n.line(() => this.rnd.next()) };
+    return best;
+  }
+
+  prompt(s: SimState): string {
+    if (this.busy || !s.interior) return "";
+    const t = this.target(s);
+    const seated = s.interior.seat >= 0;
+    const tail = seated ? " · <b>WASD</b>: stand up" : "";
+    if (!t) return seated ? "<b>WASD</b>: stand up" : "";
+    if (t.kind === "stand") return "<b>E</b>/<b>WASD</b>: Stand up";
+    if (t.kind === "npc") return `<b>E</b>: Talk to the ${esc(t.label)}`;
+    if (t.kind === "seat") {
+      const st = this.entry(s.interior.id)!.lay.seats[t.i];
+      return `<b>E</b>: ${st.type === "stool" ? "Sit on the stool" : st.type === "bench" ? "Sit on the bench" : st.type === "sofa" ? "Sink into the sofa" : "Sit down"}`;
+    }
+    let label = t.p.label;
+    if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
+    return `<b>E</b>: ${esc(label)}${tail}`;
+  }
+
+  private itemsMenu(ids: ItemId[]): MenuEntry[] {
+    return ids.map((id) => ({ kind: "item" as const, id, label: ITEMS[id].name, price: ITEMS[id].price }));
+  }
+
+  /** E pressed while inside. */
+  interact(s: SimState): void {
+    if (this.busy || !s.interior) return;
+    const e = this.entry(s.interior.id)!;
+    const lay = e.lay;
+    const t = this.target(s);
+    const H = this.o.hooks;
+    if (!t) return;
+    if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
+    if (t.kind === "npc") return H.toast(`${cap(t.label)}: ${t.line}`, "info");
+    if (t.kind === "seat") {
+      this.anim.kind = "";
+      return H.push({ type: "sit", seat: t.i });
+    }
+    const p = t.p;
+    const kind = lay.kind;
+    const say = (k: Point["kind"]) => {
+      const lines = POINT_LINES[k] ?? ["..."];
+      H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
+    };
+    switch (p.kind) {
+      case "exit":
+        return this.exit();
+      case "bar":
+        return H.openMenu(lay.name, "at the bar", venueMenu(kind === "club" ? "club" : "bar").filter((m) => m.kind === "item"), kind === "club" ? "The bartender leans in: \"WHAT CAN I GET YOU?\" (It's loud.)" : "The bartender polishes a glass and raises one eyebrow. That's Finnish for \"What'll it be?\"");
+      case "counter": {
+        if (kind === "hotel") return H.openMenu(lay.name, "reception", this.itemsMenu(["coffee", "water", "glogi"]), "\"Welcome! Breakfast is 7–10, the sauna is on floor -1, the lift is on your left. It mostly works.\"");
+        if (kind === "rental") return H.openMenu(lay.name, "rental counter", venueMenu("rental"), "\"Boot size?\" the teenager asks, without looking up from a phone.");
+        if (kind === "shop") return H.openMenu(lay.name, "checkout", venueMenu("shop"), "\"Bag? Points card? Salmiakki?\" the cashier recites, in one breath.");
+        return H.openMenu(lay.name, kind === "cafe" ? "café counter" : "order food", venueMenu(kind === "cafe" ? "cafe" : "restaurant").filter((m) => m.kind === "item"), kind === "cafe" ? "\"Coffee? Pulla? Both is the correct answer.\"" : "\"The reindeer is very fresh today.\" You decide not to ask how fresh.");
+      }
+      case "fridge":
+        return H.openMenu(lay.name, kind === "sauna" ? "beer cooler (honesty box)" : "fridges", this.itemsMenu(["beer", "lonkero", "water"]), kind === "sauna" ? "A sign: \"SAUNAOLUT. Pay in the box. Finland trusts you.\"" : "The fridge hums the song of its people.");
+      case "minibar":
+        return H.openMenu(lay.name, "minibar (hotel prices, sorry)", this.itemsMenu(["beer", "lonkero", "jager", "water"]), "A tiny fridge. A tiny price list. Enormous prices.");
+      case "party":
+        return H.openMenu(lay.name, "party table (chip in for the beer fund)", this.itemsMenu(["beer", "lonkero", "kossu", "glogi", "water"]), "Teemu: \"Help yourself! The beer fund accepts cash, cards and future favours.\"");
+      case "dance":
+        this.startAnim("dance", 7);
+        return H.push({ type: "act", action: "dance" });
+      case "stage":
+        this.startAnim("sing", 7);
+        audio.play("cheer", null, { gain: 0.6 });
+        return H.push({ type: "act", action: "karaoke" });
+      case "bed": {
+        const bi = lay.seats.findIndex((q) => q.type === "bed");
+        if (bi >= 0) H.push({ type: "sit", seat: bi });
+        this.startAnim("sleep", 2.5);
+        audio.play("snore", null, { gain: 0.7 });
+        this.busy = true;
+        this.fadeEl.style.transition = "opacity .6s ease";
+        this.fadeEl.style.opacity = "1";
+        window.setTimeout(() => {
+          H.push({ type: "act", action: "sleep" });
+          window.setTimeout(() => {
+            this.fadeEl.style.opacity = "0";
+            window.setTimeout(() => {
+              this.fadeEl.style.transition = "opacity .17s ease";
+              this.busy = false;
+            }, 650);
+          }, 900);
+        }, 700);
+        return;
+      }
+      case "kiuas":
+        if (kind === "cabin") return H.toast("Teemu: \"Sauna's almost warm! Ten more minutes.\" He has said this for two hours.", "info");
+        this.startAnim("loyly", 1.5);
+        this.steamT = 5;
+        audio.play("hiss", null, { gain: 0.9 });
+        return H.push({ type: "act", action: "sauna" });
+      case "avanto":
+        this.startAnim("plunge", 3.5);
+        window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 500);
+        return H.push({ type: "act", action: "avanto" });
+      case "jukebox": {
+        this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
+        const id = JUKEBOX[this.jukeIdx];
+        audio.venueMusicGain = 0;
+        this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
+        this.music.sfx("scratch");
+        return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
+      }
+      case "toilet":
+        if (kind === "club") {
+          this.music.sfx("knock");
+          return say("toilet");
+        }
+        this.music.sfx("flush");
+        return say("toilet");
+      case "lift":
+        if (!p.to) return;
+        audio.play("beep", null, { gain: 0.6 });
+        return this.fade(() => {
+          H.push({ type: "interiorWarp", x: p.to!.x, z: p.to!.z, yaw: p.to!.yaw });
+          this.snapCam = true;
+        }, 350);
+      case "bell":
+        this.music.sfx("bell");
+        return say("bell");
+      case "dj": {
+        say("dj");
+        const id = this.music.currentId === "eurodance" ? "techno" : "eurodance";
+        audio.venueMusicGain = 0;
+        this.music.play(id, 0.9);
+        return;
+      }
+      case "salmiakki":
+        audio.play("gulp", null, { gain: 0.6 });
+        return say("salmiakki");
+      default:
+        return say(p.kind);
+    }
+  }
+
+  /** A menu entry was picked (drink animation). */
+  onPick(e: MenuEntry): void {
+    if (!this.cur || e.kind !== "item") return;
+    const def = ITEMS[e.id as ItemId];
+    if (def && (def.intox ?? 0) > 0) {
+      this.hasCup = 40;
+      this.startAnim("drink", 2.2);
+    }
+  }
+
+  private startAnim(kind: string, dur: number): void {
+    this.anim.kind = kind;
+    this.anim.t = 0;
+    this.anim.dur = dur;
+  }
+
+  /** Bits for the multiplayer wire (what the local player is doing in here). */
+  wireFlags(): number {
+    let f = 0;
+    const k = this.anim.kind;
+    if (k === "dance") f |= NF.dance;
+    else if (k === "sing") f |= NF.sing;
+    else if (k === "sleep") f |= NF.sleep;
+    else if (k === "plunge") f |= NF.plunge;
+    if (this.hasCup > 0) f |= NF.cup;
+    return f;
+  }
+
+  /** Chat bubble while inside (returns true if handled, i.e. the local player is inside). */
+  chatBubble(id: number, nick: string, text: string, self: boolean): boolean {
+    if (!this.cur) return false;
+    if (self) {
+      const pos = new THREE.Vector3();
+      this.bubbles.say(text, pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z), { who: nick, seconds: 5, follow: () => pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z) });
+      return true;
+    }
+    for (const r of this.remotes()) {
+      if (r.id !== id || !r.cur || r.cur.interior !== this.cur) continue;
+      const pos = new THREE.Vector3(r.cur.x, r.cur.y + 2.1, r.cur.z);
+      this.bubbles.say(text, pos, {
+        who: nick,
+        seconds: 5,
+        follow: () => (r.cur && r.cur.interior === this.cur ? pos.set(r.cur.x, r.cur.y + 2.1, r.cur.z) : null),
+      });
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------------ per frame
+  /**
+   * Call every frame (after the outdoor camera / net update). Returns true when an interior is active
+   * and should be rendered instead of the outdoor scene (camera already placed).
+   */
+  frame(dt: number, s: SimState, rig: CameraRig, clock: number, camera: THREE.PerspectiveCamera): boolean {
+    const it = s.interior ?? null;
+    // pending enter: lift the fade once the sim has put us inside (or the bouncer said no)
+    if (this.pending) {
+      if (it && it.id === this.pending.id) {
+        this.activate(it.id, s, rig);
+        this.pending = null;
+        window.setTimeout(() => {
+          this.fadeEl.style.opacity = "0";
+          window.setTimeout(() => (this.busy = false), 180);
+        }, 60);
+      } else if (performance.now() - this.pending.t > 450) {
+        this.pending = null;
+        this.fadeEl.style.opacity = "0";
+        window.setTimeout(() => (this.busy = false), 180);
+      }
+    }
+    if (it && this.cur !== it.id && !this.pending) {
+      // loaded a save while inside, or warped by something else
+      if (this.entry(it.id)) this.activate(it.id, s, rig);
+    }
+    if (!it && this.cur) this.deactivate(rig, s);
+    if (!it || !this.cur) return false;
+    const e = this.entry(this.cur)!;
+    const b = this.built.get(this.cur)!;
+    this.o.outdoorBubbles?.clear();
+
+    this.t += dt;
+    const t = this.t;
+    if (this.anim.kind) {
+      this.anim.t += dt;
+      if (this.anim.t > this.anim.dur) this.anim.kind = "";
+    }
+    if (this.hasCup > 0) this.hasCup -= dt;
+    this.hourT -= dt;
+    if (this.hourT <= 0) {
+      this.hourT = 2;
+      this.life.setHour(hourOfDay(s));
+    }
+
+    // render position: smoothed toward the sim (snap on warps)
+    const fp = this.fp;
+    const far = Math.abs(it.x - fp.x) + Math.abs(it.z - fp.z) > 3;
+    const k = far ? 1 : 1 - Math.exp(-28 * dt);
+    fp.x += (it.x - fp.x) * k;
+    fp.y += (it.y - fp.y) * k;
+    fp.z += (it.z - fp.z) * k;
+    let dy = it.yaw - fp.yaw;
+    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+    fp.yaw += dy * (far ? 1 : 1 - Math.exp(-16 * dt));
+    if (far) this.snapCam = true;
+
+    // walked out through the street door?
+    if (!this.busy && !this.leaving && it.seat < 0) for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
+
+    // beat: the jukebox engine if it plays, else a 126 bpm clock
+    const beat = this.music.currentId && this.music.currentId !== "sauna" ? this.music.beat() : Math.max(0, 1 - ((clock * 126) / 60 % 1) * 5);
+    const bar = this.music.currentId ? this.music.bar : (clock * 126) / 240;
+    for (const a of b.anims) a({ t, dt, beat, bar });
+    for (const L of b.lights) {
+      if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));
+      else if (L.fx === "disco") {
+        L.light.color.setHSL((t * 0.15 + L.phase) % 1, 1, 0.55);
+        L.light.intensity = L.base * (0.5 + 0.7 * beat);
+        L.light.position.x += Math.sin(t * 0.9 + L.phase) * dt * 1.5;
+      } else if (L.fx === "pulse") L.light.intensity = L.base * (0.3 + 0.9 * beat);
+    }
+    const sr = e.lay.rooms.find((r) => r.name === "Sauna");
+    this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
+
+    // NPCs + player + remote players
+    this.life.update(t, beat);
+    const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
+    const p = s.player;
+    const pl = this.o.playerLook?.();
+    if (pl) this.life.pLook = pl;
+    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, this.anim.kind, this.anim.t, this.hasCup > 0);
+    this.lastLocal.x = fp.x;
+    this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
+    this.lastLocal.z = fp.z;
+    this.updateRemotes(dt, clock, beat, e.lay);
+
+    // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
+    this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
+    this.bubbles.update(dt, camera, innerWidth, innerHeight);
+    return true;
+  }
+
+  private placeCamera(dt: number, rig: CameraRig, camera: THREE.PerspectiveCamera, e: Entry, eyeY: number, intox: number, time: number): void {
+    const fp = this.fp;
+    const tgt = this.camTgt.set(fp.x, eyeY, fp.z);
+    const pitch = Math.max(-0.2, Math.min(0.95, rig.pitch));
+    let dist = Math.max(1.6, Math.min(4.2, rig.dist * 0.7));
+    const ceil = e.col.ceilingAt(fp.x, fp.z);
+    const sx = Math.sin(rig.yaw) * Math.cos(pitch), sz = Math.cos(rig.yaw) * Math.cos(pitch), sy = Math.sin(pitch);
+    if (sy > 0.01 && Number.isFinite(ceil)) dist = Math.min(dist, Math.max(0.6, (ceil - 0.25 - eyeY) / sy));
+    for (let i = 1; i <= 12; i++) {
+      const d = (dist * i) / 12;
+      const x = tgt.x + sx * d, z = tgt.z + sz * d;
+      if (!e.col.open(x, z, 0.16)) {
+        dist = Math.max(0.35, d - dist / 12);
+        break;
+      }
+    }
+    let cx = tgt.x + sx * dist, cy = tgt.y + sy * dist, cz = tgt.z + sz * dist;
+    const floor = e.col.floorAt(cx, cz) + 0.35;
+    if (cy < floor) cy = floor;
+    const dr = intox / 100;
+    if (dr > 0.15) {
+      const a = (dr - 0.15) * 0.4;
+      cx += Math.sin(time * 0.9) * a;
+      cy += Math.sin(time * 1.3 + 1) * a * 0.3;
+      cz += Math.cos(time * 0.7) * a;
+    }
+    if (this.snapCam) {
+      this.camPos.set(cx, cy, cz);
+      this.snapCam = false;
+    } else {
+      const k = 1 - Math.exp(-14 * dt);
+      this.camPos.x += (cx - this.camPos.x) * k;
+      this.camPos.y += (cy - this.camPos.y) * k;
+      this.camPos.z += (cz - this.camPos.z) * k;
+    }
+    camera.position.copy(this.camPos);
+    camera.lookAt(tgt);
+    if (dr > 0.1) camera.rotateZ((Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (dr - 0.1) * 0.25);
+  }
+
+  private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
+    const rb = this.remoteBatch;
+    rb.begin();
+    const seen = new Set<number>();
+    for (const r of this.remotes()) {
+      const c = r.cur;
+      if (!c || c.interior !== this.cur) continue;
+      seen.add(r.id);
+      let rp = this.remotePoses.get(r.id);
+      if (!rp) {
+        rp = { pose: newPose(), tag: makeTag(r.nick, r.look.jacket), phase: 0 };
+        this.remotePoses.set(r.id, rp);
+        this.scene.add(rp.tag);
+      }
+      const p = rp.pose;
+      let y = c.y;
+      const drunk = c.intox / 100;
+      let headY = c.y + 2.0;
+      if (c.flags & NF.dance) dancePose(p, time, r.id * 0.37, Math.floor(time / 3) % 3, beat);
+      else if (c.flags & NF.sing) {
+        idlePose(p, time, 0, 1);
+        p.shR = 1.3;
+        p.elbowR = 2.1;
+        p.shL = 1.6 + Math.sin(time * 2) * 0.6;
+        p.armOutL = 1.0;
+      } else if (c.flags & NF.seated) {
+        // find the seat it sits on (layouts are identical for everyone)
+        let sy = 0.46, best = 1.2;
+        for (const st of lay.seats) {
+          const d = Math.hypot(st.x - c.x, st.z - c.z);
+          if (d < best) {
+            best = d;
+            sy = st.y;
+          }
+        }
+        sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
+        y = c.y - sy;
+        headY = y + sy + 1.2;
+      } else if (c.speed > 0.25) {
+        rp.phase += dt * c.speed * 2.6;
+        walkPose(p, rp.phase, c.speed);
+      } else {
+        idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
+      }
+      if (c.flags & NF.plunge) y -= 1.1;
+      drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
+      rb.add(c.x, y, c.z, c.yaw, p, r.look, 0);
+      rp.tag.position.set(c.x, headY, c.z);
+      const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
+      rp.tag.scale.set(h * 4, h, 1);
+      rp.tag.visible = true;
+    }
+    rb.end();
+    this.dropRemotes(seen);
+    void this.headPos;
+  }
+
+  private dropRemotes(keep: Set<number>): void {
+    for (const [id, rp] of this.remotePoses) {
+      if (keep.has(id)) continue;
+      rp.tag.removeFromParent();
+      (rp.tag.material as THREE.SpriteMaterial).map?.dispose();
+      rp.tag.material.dispose();
+      this.remotePoses.delete(id);
+    }
+  }
+
+  // ------------------------------------------------------------------ steam (löyly)
+  private setupSteam(lay: InteriorLayout): void {
+    if (this.steam) {
+      this.steam.removeFromParent();
+      this.steam.geometry.dispose();
+      this.steam = null;
+    }
+    const k = lay.points.find((p) => p.kind === "kiuas");
+    if (!k || lay.kind !== "sauna") return;
+    const n = 70;
+    const g = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * 3);
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 64;
+    const cg = cv.getContext("2d")!;
+    const grd = cg.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, "rgba(255,255,255,0.8)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    cg.fillStyle = grd;
+    cg.fillRect(0, 0, 64, 64);
+    const m = new THREE.PointsMaterial({ map: new THREE.CanvasTexture(cv), size: 1.4, transparent: true, opacity: 0, depthWrite: false, color: "#f0ece4" });
+    this.steam = new THREE.Points(g, m);
+    this.steam.userData = { x: k.x - 0.9, z: k.z + 0.2, seeds: Array.from({ length: n }, () => [Math.random(), Math.random(), Math.random()]) };
+    this.steam.frustumCulled = false;
+    this.scene.add(this.steam);
+  }
+  private updateSteam(dt: number, inRoom: boolean): void {
+    const st = this.steam;
+    if (!st) {
+      this.fog.near = 500;
+      this.fog.far = 1000;
+      return;
+    }
+    this.steamT = Math.max(0, this.steamT - dt);
+    const a = Math.min(1, this.steamT / 2);
+    (st.material as THREE.PointsMaterial).opacity = 0.55 * a;
+    // the whole sauna room goes foggy for a moment
+    const fa = inRoom ? a : 0;
+    this.fog.color.set("#d8ccbc");
+    this.fog.near = 0.5 + (1 - fa) * 500;
+    this.fog.far = 7 + (1 - fa) * 1000;
+    if (a <= 0) return;
+    const pos = st.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const u = st.userData as { x: number; z: number; seeds: number[][] };
+    const t = 5 - this.steamT;
+    u.seeds.forEach(([r1, r2, r3], i) => {
+      const life = (t * (0.35 + r1 * 0.3) + r2) % 1;
+      pos.setXYZ(i, u.x + Math.cos(r3 * 6.28 + t) * life * 1.6, 0.9 + life * 1.5, u.z + Math.sin(r3 * 6.28 + t) * life * 1.6);
+    });
+    pos.needsUpdate = true;
+  }
+
+  /** Debug / tests. */
+  get currentId(): string | null {
+    return this.cur;
+  }
+  get npcCount(): number {
+    return this.life.count;
+  }
+}
+
+// ------------------------------------------------------------------ helpers
+function polyArea(pts: [number, number][]): number {
+  let a = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    a += p[0] * q[1] - q[0] * p[1];
+  }
+  return Math.abs(a) / 2;
+}
+function centroid(pts: [number, number][]): [number, number] {
+  let x = 0, z = 0;
+  for (const p of pts) {
+    x += p[0];
+    z += p[1];
+  }
+  return [x / pts.length, z / pts.length];
+}
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}
+function cap(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function makeTag(nick: string, jacket: THREE.Color): THREE.Sprite {
+  const cv = document.createElement("canvas");
+  cv.width = 256;
+  cv.height = 64;
+  const g = cv.getContext("2d")!;
+  g.font = "bold 30px system-ui, sans-serif";
+  const w = Math.min(250, g.measureText(nick).width + 52);
+  const x0 = (256 - w) / 2;
+  g.fillStyle = "rgba(10,14,24,0.62)";
+  g.beginPath();
+  g.roundRect(x0, 10, w, 44, 22);
+  g.fill();
+  g.fillStyle = `#${jacket.getHexString()}`;
+  g.beginPath();
+  g.arc(x0 + 22, 32, 8, 0, Math.PI * 2);
+  g.fill();
+  g.fillStyle = "#fff";
+  g.textBaseline = "middle";
+  g.fillText(nick, x0 + 38, 33, w - 44);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false }));
+  sp.center.set(0.5, 0);
+  sp.scale.set(1.6, 0.4, 1);
+  sp.renderOrder = 999;
+  return sp;
+}

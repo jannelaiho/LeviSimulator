@@ -1,6 +1,6 @@
 /** Random outfits for NPCs. Winter-resort palette: bright ski jackets, dark parkas, black pants. */
 import * as THREE from "three";
-import type { Look } from "./rig";
+import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
@@ -17,6 +17,10 @@ const SCARVES = ["#c1121f", "#f0f0f0", "#023e8a", "#ffb703", "#2d6a4f", "#9d4edd
 const SKINS = ["#f3d2bd", "#eac0a2", "#dca587", "#c68863", "#a8704c", "#7d4f33", "#f6dccb"].map(C);
 const GEAR = ["#f2f2f2", "#111111", "#e63946", "#ffd166", "#06d6a0", "#118ab2", "#ff7b00", "#8338ec"].map(C);
 const SLEDS = ["#e63946", "#1d4ed8", "#16a34a", "#f59e0b"].map(C);
+const HAIR = ["#2a1c14", "#4a3426", "#6b4a2e", "#a0703a", "#d8b46a", "#e8d08a", "#8a3a1a", "#151515"].map(C);
+const GREY_HAIR = ["#9a9a9a", "#c8c8c8", "#e8e8e8", "#7a7470"].map(C);
+/** accent colours for two-tone jackets, pom-poms, stripes, gaiters, backpacks, cans */
+const ACCENTS = ["#f2f2f2", "#111111", "#ffd23a", "#e8412c", "#2fb3e8", "#3ac46a", "#ff4f8b", "#1d5fd6", "#ff7a1a", "#7a3ad6", "#16a6a0"].map(C);
 
 export type Outfit = "ski" | "street" | "local" | "kid";
 
@@ -30,18 +34,66 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   if (ski) hatType = r.chance(kid ? 0.95 : 0.8) ? 1 : 0;
   else if (local) hatType = r.chance(0.3) ? 2 : 0;
   else hatType = r.chance(0.08) ? 2 : 0;
+  // age & build
+  const senior = !kid && !ski && r.chance(local ? 0.2 : 0.1);
+  const scale = kid ? r.range(0.55, 0.72) : senior ? r.range(0.88, 1.0) : r.range(0.88, 1.1);
+  const bulk = r.range(0.95, 1.14) * (local ? 1.04 : 1);
+  const limb = kid ? 0.95 : r.range(0.9, 1.12) * (0.6 + 0.4 * bulk);
+  const hat = hatType === 1 ? r.pick(HELMETS) : hatType === 2 ? r.pick(FURS) : r.pick(HATS);
+  let accent = r.pick(ACCENTS);
+  if (accent.equals(jacket)) accent = r.pick(ACCENTS);
+
+  // details
+  let f = 0;
+  const on = (bit: number, p: number) => {
+    if (r.chance(p)) f |= bit;
+  };
+  on(FEAT.TWO_TONE, ski ? 0.45 : 0.2);
+  on(FEAT.POCKETS, ski ? 0.75 : 0.55);
+  on(FEAT.REFLECT, ski ? 0.12 : 0.06);
+  on(FEAT.FUR_TRIM, ski || kid ? 0.04 : local ? 0.45 : 0.3);
+  on(FEAT.BACKPACK, kid ? 0.1 : ski ? 0.15 : 0.12);
+  on(FEAT.PASS, ski && !kid ? 0.6 : 0);
+  on(FEAT.MITTEN, kid ? 0.9 : local ? 0.7 : 0.5);
+  on(FEAT.GAITER, !ski && !kid ? 0.12 : 0);
+  if (ski) f |= FEAT.BUCKLES;
+  else f |= FEAT.LACES;
+  on(FEAT.STICKERS, hatType === 1 ? 0.55 : 0);
+  on(FEAT.GOGGLES_UP, ski && hatType === 0 ? 0.45 : 0);
+  on(FEAT.STRIPE, ski ? 0.3 : 0.18);
+  on(FEAT.CARGO, !ski && !kid ? 0.25 : 0);
+  on(FEAT.CAN, 0.4);
+  // hair & face
+  on(FEAT.HAIR, 0.85);
+  const long = r.next();
+  if (long < 0.12) f |= FEAT.BRAIDS;
+  else if (long < 0.28) f |= FEAT.PONYTAIL;
+  else if (!kid && long > 0.55) {
+    on(FEAT.BEARD, senior || local ? 0.45 : 0.25);
+    on(FEAT.MUSTACHE, f & FEAT.BEARD ? 0.7 : 0.12);
+  }
+  const m = r.next();
+  const mouth = m < 0.6 ? FEAT.SMILE : m < 0.9 ? FEAT.FLAT : FEAT.MOUTH_O;
+
   return {
     jacket,
     pants: ski && r.chance(0.35) ? r.pick(SKI_JACKETS) : r.pick(PANTS),
-    hat: hatType === 1 ? r.pick(HELMETS) : hatType === 2 ? r.pick(FURS) : r.pick(HATS),
+    hat,
     glove: r.pick(GLOVES),
     boot: ski ? r.pick(SKI_BOOTS) : r.pick(BOOTS),
     scarf: r.chance(0.5) ? jacket : r.pick(SCARVES),
     skin: r.pick(SKINS),
     gear: kid && !ski ? r.pick(SLEDS) : r.pick(GEAR),
     hatType,
-    scale: kid ? r.range(0.55, 0.72) : r.range(0.9, 1.06),
-    bulk: r.range(0.95, 1.12) * (local ? 1.04 : 1),
+    scale,
+    bulk,
+    accent,
+    hair: senior ? r.pick(GREY_HAIR) : r.pick(HAIR),
+    feat: f,
+    mouth,
+    stoop: senior ? r.range(0.1, 0.2) : 0,
+    limb,
+    seed: r.next(),
   };
 }
 
@@ -59,5 +111,12 @@ export function playerLook(): Look {
     hatType: 0,
     scale: 1,
     bulk: 1.05,
+    accent: C("#ffe14a"),
+    hair: C("#6b4a2e"),
+    feat: FEAT.HAIR | FEAT.POCKETS | FEAT.MITTEN | FEAT.STRIPE | FEAT.LACES,
+    mouth: FEAT.SMILE,
+    stoop: 0,
+    limb: 1,
+    seed: 0.61,
   };
 }

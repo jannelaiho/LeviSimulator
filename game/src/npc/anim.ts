@@ -54,6 +54,8 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.armOutR = 0.2 + g * 0.2;
       p.shL = 0.1 + g * 0.15 * Math.sin(t * 3.7);
       p.elbowL = 0.4;
+      // talking: the mouth opens and closes while gesturing
+      if (g > 0.2 && Math.sin(t * 9.3 + seed * 3) > 0.1) p.expr = 1;
       break;
     }
     case 1: {
@@ -173,6 +175,7 @@ export function seatedPose(p: Pose, t: number, seed: number, skis: boolean): Pos
 /** Lying in the snow after a crash. style 0 = on the back (starfish), 1 = face down, 2 = sitting. */
 export function crashPose(p: Pose, style: number, t: number, struggle: number): Pose {
   resetPose(p);
+  p.expr = 1;
   const w = Math.sin(t * 7) * struggle;
   if (style === 2) {
     p.hipL = p.hipR = 1.5;
@@ -206,6 +209,7 @@ export function crashPose(p: Pose, style: number, t: number, struggle: number): 
 /** Drunk overlay on any upright pose. d 0..1 */
 export function drunkOverlay(p: Pose, d: number, t: number, seed: number): void {
   if (d <= 0) return;
+  if (d > 0.35 && p.expr === 0) p.expr = Math.sin(t * 0.6 + seed) > 0.75 ? 1 : 2; // big grin, the odd "WOOO"
   const s1 = Math.sin(t * 1.3 + seed);
   const s2 = Math.sin(t * 0.71 + seed * 2.1);
   p.rootRoll += (s1 * 0.12 + s2 * 0.07) * d;

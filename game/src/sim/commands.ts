@@ -2,6 +2,8 @@
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
 import { clamp, pick, toast } from "./state";
 import { sleep } from "./stats";
+import { applyDriveCommand } from "./vehicle";
+import { applyBrawlCommand, bannedAt } from "./brawl";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
 export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
@@ -16,24 +18,58 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
     case "enter": {
       if (p.mode !== "walk") return;
       const v = w.features.venues.find((q) => q.id === cmd.venueId);
-      if (!v || Math.hypot(v.door[0] - p.x, v.door[1] - p.z) > 8) return;
-      if (v.kind === "club" && st.intox > 78) {
+      const iw = w.interior?.(cmd.venueId) ?? null;
+      const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
+      if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
+      if (v && v.kind === "club" && st.intox > 78) {
         toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
         return;
       }
       p.mode = "inside";
-      p.venueId = v.id;
+      p.venueId = cmd.venueId;
       p.vx = p.vy = p.vz = 0;
       p.speed = 0;
-      s.venueLine = VENUE_GREETING[v.kind];
+      s.venueLine = iw ? iw.greeting : v ? VENUE_GREETING[v.kind] : "";
+      if (iw) {
+        s.interior = { id: cmd.venueId, x: iw.spawn.x, y: iw.floorAt(iw.spawn.x, iw.spawn.z), z: iw.spawn.z, yaw: iw.spawn.yaw, seat: -1 };
+        p.stumbleX = p.stumbleZ = 0;
+        toast(s, iw.greeting);
+      }
       break;
     }
 
-    case "leave":
+    case "leave": {
       if (p.mode !== "inside") return;
+      const iw = s.interior ? w.interior?.(s.interior.id) ?? null : null;
+      if (iw) p.yaw = iw.door.yaw;
       p.mode = "walk";
       p.venueId = null;
+      p.vx = p.vy = p.vz = 0;
+      s.interior = null;
       break;
+    }
+
+    case "interiorWarp": {
+      const it = s.interior;
+      if (p.mode !== "inside" || !it) return;
+      it.x = cmd.x;
+      it.z = cmd.z;
+      it.yaw = cmd.yaw;
+      it.seat = -1;
+      it.y = w.interior?.(it.id)?.floorAt(cmd.x, cmd.z) ?? 0;
+      p.vx = p.vz = 0;
+      break;
+    }
+
+    case "sit": {
+      const it = s.interior;
+      if (p.mode !== "inside" || !it) return;
+      const seat = cmd.seat >= 0 ? w.interior?.(it.id)?.seats[cmd.seat] : undefined;
+      if (cmd.seat >= 0 && (!seat || Math.hypot(seat.x - it.x, seat.z - it.z) > 2.5)) return;
+      it.seat = seat ? cmd.seat : -1;
+      p.vx = p.vz = 0;
+      break;
+    }
 
     case "toggleSkis":
       if (p.mode === "ski") {
@@ -79,10 +115,19 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       act(s, cmd.action);
       break;
 
+    case "drive":
+      applyDriveCommand(s, cmd.cmd, w);
+      break;
+
+    case "brawl":
+      applyBrawlCommand(s, cmd.cmd, w);
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
       p.liftId = null;
       p.venueId = null;
+      s.interior = null;
       p.x = cmd.x;
       p.z = cmd.z;
       p.y = w.heightAt(cmd.x, cmd.z);
@@ -98,6 +143,8 @@ function buy(s: SimState, id: ItemId): void {
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
   if (id === "rental" && st.hasSkis) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (id !== "liftpass" && id !== "rental" && bannedAt(s, s.player.venueId))
+    return say(s, "\"You're the one who was punching people outside. Not tonight.\" The bartender serves the next person.", "bad");
   if (st.money < def.price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
   st.money -= def.price;
   const before = st.intox;
@@ -146,8 +193,22 @@ function act(s: SimState, action: string): void {
       return say(s, pick(s, SAUNA_LINES), "good");
     case "sleep":
       return sleep(s);
+    case "avanto":
+      st.warmth = clamp(st.warmth - 45, 0, 100);
+      st.energy = clamp(st.energy + 12, 0, 100);
+      st.intox = clamp(st.intox - 6, 0, 100);
+      st.hangover = clamp(st.hangover - 20, 0, 100);
+      st.fun += 8;
+      s.time += 5;
+      return say(s, pick(s, AVANTO_LINES), "good");
   }
 }
+
+const AVANTO_LINES = [
+  "You lower yourself into the ice hole. Your soul briefly leaves your body and files a complaint.",
+  "AVANTO! You make a sound only dolphins can hear. A Finn nods: \"Good for the blood.\"",
+  "Into the black water at 0 °C. Every hangover cell in your body evacuates at once.",
+];
 
 function say(s: SimState, text: string, kind: "info" | "good" | "bad" | "drunk" = "info"): void {
   s.venueLine = text;

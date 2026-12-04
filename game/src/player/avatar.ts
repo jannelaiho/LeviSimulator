@@ -4,7 +4,7 @@
  * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
  */
 import * as THREE from "three";
-import type { PlayerState, Stats } from "../sim";
+import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
 import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
@@ -69,6 +69,8 @@ export class Avatar {
   private chair = chairProp();
   private gondola = gondolaProp();
   private liftTypes = new Map<string, string>();
+  /** brawl state (swings, knockdowns); set by main.ts each frame */
+  fight: BrawlState | null = null;
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -190,6 +192,9 @@ export class Avatar {
       idlePose(t, time, 2, 0);
     }
 
+    const fr = this.fight;
+    if (fr && (mode === "walk" || mode === "ski")) rate = this.fightPose(t, fr, time, rate);
+
     // smooth towards the target pose (snaps on mode change)
     const cur = this.pose as unknown as Record<string, number>;
     const tgt = t as unknown as Record<string, number>;
@@ -200,6 +205,7 @@ export class Avatar {
     this.pose.board = t.board;
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
+    this.pose.expr = t.expr;
 
     const yaw = p.yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
@@ -208,5 +214,65 @@ export class Avatar {
     this.batch.begin();
     this.batch.add(0, 0, 0, yaw, this.pose, this.look, 0);
     this.batch.end();
+  }
+
+  /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */
+  private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
+    if (b.downT > 0) {
+      // flat on the back, limbs twitching; sits up for the last second
+      const up = b.downT < 0.9;
+      crashPose(t, up ? 2 : 0, time, up ? 0.6 : 0.25);
+      t.skis = t.skis === 1 ? 3 : t.skis;
+      t.poles = false;
+      return 16;
+    }
+    const sw = b.swing;
+    if (!sw) {
+      if (b.calm < 2.5) {
+        // fists up, bouncing on the toes
+        t.shL = 1.15; t.elbowL = 2.1; t.armOutL = 0.25;
+        t.shR = 0.95; t.elbowR = 2.2; t.armOutR = 0.25;
+        t.crouch = Math.max(t.crouch, 0.1 + 0.05 * Math.sin(time * 9));
+        t.torsoPitch += 0.1;
+        return Math.max(rate, 16);
+      }
+      return rate;
+    }
+    t.expr = 1; // battle cry
+    const u = sw.t / sw.hitAt; // <1 wind-up, >=1 follow-through
+    const after = Math.min(1, (sw.t - sw.hitAt) / Math.max(0.05, sw.dur - sw.hitAt));
+    // guard arm
+    t.shL = 1.1; t.elbowL = 2.0; t.armOutL = 0.2;
+    if (sw.kind === "punch") {
+      if (u < 1) {
+        t.shR = 0.6; t.elbowR = 2.3; t.armOutR = 0.3; t.torsoYaw = 0.3;
+      } else {
+        const r = 1 - after * 0.7;
+        t.shR = 1.55 * r + 0.6 * (1 - r); t.elbowR = 0.1 + 2 * (1 - r); t.armOutR = 0.05; t.torsoYaw = -0.45 * r;
+        t.torsoPitch += 0.15 * r;
+      }
+      return 34;
+    }
+    if (sw.kind === "haymaker") {
+      if (u < 1) {
+        // big telegraphed wind-up: arm way back, lean back
+        t.shR = -0.4 - 0.4 * u; t.elbowR = 1.2; t.armOutR = 1.3; t.torsoYaw = 0.8 * u; t.torsoPitch -= 0.15 * u;
+        t.kneeL += 0.25; t.kneeR += 0.25;
+      } else {
+        const r = 1 - after;
+        t.shR = 1.45; t.elbowR = 0.25; t.armOutR = 0.7 * r + 0.2; t.torsoYaw = -0.95 * (0.3 + 0.7 * r); t.torsoPitch += 0.35 * r;
+        if (sw.miss) t.rootRoll += 0.35 * Math.sin(after * Math.PI); // overbalanced
+      }
+      return 26;
+    }
+    // shove: both palms out
+    if (u < 1) {
+      t.shL = t.shR = 1.0; t.elbowL = t.elbowR = 1.9; t.armOutL = t.armOutR = 0.25; t.torsoPitch -= 0.05;
+    } else {
+      const r = 1 - after * 0.6;
+      t.shL = t.shR = 1.5; t.elbowL = t.elbowR = 0.2 + (1 - r) * 1.5; t.armOutL = t.armOutR = 0.12; t.torsoPitch += 0.3 * r;
+      t.hipL += 0.4 * r; t.kneeL += 0.3 * r;
+    }
+    return 30;
   }
 }

@@ -413,3 +413,76 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
   p.tuck = false;
   p.plough = false;
 }
+
+// ---------------------------------------------------------------- INSIDE (walkable interiors)
+/** Walking around inside a building: flat floors (with steps), interior walls, drunk drift and stumbles. */
+export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+  const it = s.interior;
+  const iw = it ? w.interior?.(it.id) ?? null : null;
+  const p = s.player;
+  if (!it || !iw) return; // legacy menu-only venue
+  const st = s.stats;
+  const drunk = st.intox / 100;
+  const moving = Math.hypot(inp.forward, inp.right) > 0.01;
+  const seat = it.seat >= 0 ? iw.seats[it.seat] : undefined;
+  if (seat) {
+    if (!moving) {
+      it.x = seat.x;
+      it.z = seat.z;
+      it.y = seat.y;
+      it.yaw = seat.yaw;
+      p.vx = p.vz = p.speed = 0;
+      return;
+    }
+    // stand up, one step forward
+    it.seat = -1;
+    it.x -= Math.sin(seat.yaw) * 0.55;
+    it.z -= Math.cos(seat.yaw) * 0.55;
+  } else it.seat = -1;
+
+  let tvx = 0;
+  let tvz = 0;
+  if (moving) {
+    const len = Math.hypot(inp.forward, inp.right);
+    const f = inp.forward / len;
+    const r = inp.right / len;
+    const drift = drunk > 0.3 ? (drunk - 0.3) * 0.8 * Math.sin(s.time * 1.7) : 0;
+    const cy = inp.camYaw + drift;
+    const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
+    const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
+    let speed = inp.run ? 4.6 : 2.4;
+    if (st.energy < 15) speed *= 0.6;
+    speed *= 1 - 0.35 * (st.hangover / 100);
+    tvx = dx * speed;
+    tvz = dz * speed;
+    it.yaw += angleDiff(it.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt);
+  }
+  const k = 1 - Math.exp(-(12 - 6 * drunk) * dt);
+  p.vx += (tvx - p.vx) * k;
+  p.vz += (tvz - p.vz) * k;
+  if (drunk > 0.4 && rand(s) < dt * (drunk - 0.4) * 0.6) {
+    const a = rand(s) * Math.PI * 2;
+    p.stumbleX += Math.cos(a) * (1.5 + 2 * drunk);
+    p.stumbleZ += Math.sin(a) * (1.5 + 2 * drunk);
+    if (s.cooldown.stumbleMsg <= 0) {
+      toast(s, pick(s, ["You bump into a table. You apologise to the table.", "The floor is sticky AND moving. Bold combination.", "You do a little stumble-dance. Nobody saw. (Everybody saw.)"]), "drunk");
+      s.cooldown.stumbleMsg = 20;
+    }
+  }
+  const decay = Math.exp(-3 * dt);
+  p.stumbleX *= decay;
+  p.stumbleZ *= decay;
+  POS.x = it.x + (p.vx + p.stumbleX) * dt;
+  POS.y = it.y;
+  POS.z = it.z + (p.vz + p.stumbleZ) * dt;
+  iw.collide(POS, 0.3);
+  it.x = POS.x;
+  it.z = POS.z;
+  const fy = iw.floorAt(it.x, it.z);
+  it.y += (fy - it.y) * Math.min(1, 18 * dt);
+  p.vy = 0;
+  p.speed = Math.hypot(p.vx, p.vz);
+  p.walkPhase += p.speed * dt * 2.6;
+  p.tuck = false;
+  p.plough = false;
+}

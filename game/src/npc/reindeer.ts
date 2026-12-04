@@ -5,11 +5,17 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
+import { seatedPose } from "./anim";
 import { lodFor, type Body, type Ctx } from "./common";
+import { makeLook } from "./look";
+import { newPose, type Look } from "./rig";
+import type { Vehicles } from "./vehicles";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
 
-const MAX_DEER = 16;
+const MAX_DEER = 36;
+const HERDS = 4;
+const HERDER = 4; // herd index of the herder's group
 const VILLAGE = { x: -1450, z: -1800, r: 380 };
 
 function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
@@ -126,12 +132,63 @@ export class Reindeer {
     for (let i = 0; i < MAX_DEER; i++)
       this.deer.push({
         active: false, x: 0, y: 0, z: 0, r: 0.8, h: 2.0, role: "reindeer", herd: 0, yaw: 0, v: 0, phase: 0, graze: 0, t: 0,
-        walking: false, tint: TINTS[0], blocker: false, bx: 0, bz: 0, blockT: 0, scale: 1,
+        walking: false, tint: TINTS[0], blocker: false, bx: 0, bz: 0, blockT: 0, scale: 1, kind: "deer", fight: null, friends: null,
       });
   }
 
   get activeCount(): number {
     return this.deer.filter((d) => d.active).length;
+  }
+
+  vehicles: Vehicles | null = null;
+  private herder: { active: boolean; x: number; y: number; z: number; yaw: number; ang: number; cx: number; cz: number; look: Look; color: THREE.Color } = {
+    active: false, x: 0, y: 0, z: 0, yaw: 0, ang: 0, cx: 0, cz: 0, look: makeLook(new Rng(9), "local"), color: new THREE.Color("#c81818"),
+  };
+  private herderPose = newPose();
+
+  private spawnHerder(c: Ctx): void {
+    const r = this.rng;
+    for (let tries = 0; tries < 10; tries++) {
+      const a = r.next() * Math.PI * 2;
+      const x = VILLAGE.x + Math.cos(a) * r.range(450, 650), z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
+      if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
+      const h = this.herder;
+      h.active = true;
+      h.cx = x;
+      h.cz = z;
+      h.ang = r.next() * 6.28;
+      h.x = x;
+      h.z = z;
+      h.look = makeLook(r, "local");
+      h.look.hatType = 2;
+      this.herdX[HERDER] = x;
+      this.herdZ[HERDER] = z;
+      this.placeHerd(HERDER, x, z, 4 + r.int(4));
+      return;
+    }
+  }
+
+  private placeHerd(herd: number, cx: number, cz: number, n: number): void {
+    const r = this.rng;
+    for (let k = 0; k < n; k++) {
+      const d = this.deer.find((q) => !q.active);
+      if (!d) return;
+      d.active = true;
+      d.herd = herd;
+      d.x = cx + r.range(-7, 7);
+      d.z = cz + r.range(-7, 7);
+      d.y = this.world.heightAt(d.x, d.z);
+      d.yaw = r.next() * 6.28;
+      d.v = 0;
+      d.t = r.range(1, 6);
+      d.walking = false;
+      d.graze = r.next();
+      d.phase = r.next() * 6;
+      d.tint = r.pick(TINTS);
+      d.blocker = false;
+      d.fight = null;
+      d.scale = r.range(0.85, 1.05) * (k === n - 1 && n > 2 ? 0.7 : 1); // a calf
+    }
   }
 
   private spawnHerd(c: Ctx, herd: number): void {
@@ -150,25 +207,7 @@ export class Reindeer {
       const cx = x0 + Math.cos(ang) * 12 * side, cz = z0 + Math.sin(ang) * 12 * side;
       this.herdX[herd] = cx;
       this.herdZ[herd] = cz;
-      const n = 2 + r.int(4);
-      for (let k = 0; k < n; k++) {
-        const d = this.deer.find((q) => !q.active);
-        if (!d) return;
-        d.active = true;
-        d.herd = herd;
-        d.x = cx + r.range(-6, 6);
-        d.z = cz + r.range(-6, 6);
-        d.y = this.world.heightAt(d.x, d.z);
-        d.yaw = r.next() * 6.28;
-        d.v = 0;
-        d.t = r.range(1, 6);
-        d.walking = false;
-        d.graze = r.next();
-        d.phase = r.next() * 6;
-        d.tint = r.pick(TINTS);
-        d.blocker = false;
-        d.scale = r.range(0.85, 1.05) * (k === n - 1 && n > 2 ? 0.7 : 1); // a calf
-      }
+      this.placeHerd(herd, cx, cz, 3 + r.int(5));
       return;
     }
   }
@@ -179,11 +218,31 @@ export class Reindeer {
     const herds = new Set<number>();
     for (const d of this.deer) {
       if (!d.active) continue;
-      if (Math.hypot(d.x - c.px, d.z - c.pz) > 560) d.active = false;
-      else herds.add(d.herd);
+      if (Math.hypot(d.x - c.px, d.z - c.pz) > 560) {
+        d.active = false;
+        d.fight = null;
+      } else herds.add(d.herd);
     }
-    if (herds.size < 3) {
-      for (let h = 0; h < 3; h++)
+    // the herder circles slowly on his snowmobile; his herd follows
+    const H = this.herder;
+    if (H.active) {
+      if (Math.hypot(H.x - c.px, H.z - c.pz) > 600) {
+        H.active = false;
+        for (const d of this.deer) if (d.herd === HERDER) d.active = false;
+      } else {
+        H.ang += dt * 0.025;
+        const tx = H.cx + Math.cos(H.ang) * 40, tz = H.cz + Math.sin(H.ang) * 40;
+        const mx = tx - H.x, mz = tz - H.z;
+        if (Math.hypot(mx, mz) > 0.01) H.yaw += angDiff(H.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2);
+        H.x += mx * Math.min(1, dt * 0.8);
+        H.z += mz * Math.min(1, dt * 0.8);
+        H.y = this.world.heightAt(H.x, H.z);
+        this.herdX[HERDER] = H.x + Math.sin(H.yaw) * 9;
+        this.herdZ[HERDER] = H.z + Math.cos(H.yaw) * 9;
+      }
+    } else if (Math.hypot(c.px - VILLAGE.x, c.pz - VILLAGE.z) < 1000) this.spawnHerder(c);
+    if (herds.size < HERDS + (H.active ? 1 : 0)) {
+      for (let h = 0; h < HERDS; h++)
         if (!herds.has(h)) {
           this.spawnHerd(c, h);
           break;
@@ -215,6 +274,15 @@ export class Reindeer {
     }
     for (const d of this.deer) {
       if (!d.active) continue;
+      if (d.fight) {
+        // charging / fleeing (moved by the brawl system)
+        d.v = 6;
+        d.walking = true;
+        d.phase += 6 * dt * 4.2;
+        d.graze += ((d.fight.mode === "charge" ? 0.55 : 0) - d.graze) * Math.min(1, dt * 4);
+        c.bodies.push(d);
+        continue;
+      }
       d.t -= dt;
       let tx = this.herdX[d.herd], tz = this.herdZ[d.herd];
       if (d.blocker) {
@@ -265,6 +333,22 @@ export class Reindeer {
 
   render(c: Ctx): void {
     let n = 0;
+    const H = this.herder;
+    if (H.active && this.vehicles && lodFor(c, H.x, H.y, H.z, 500) >= 0) {
+      const m = this.vehicles.drawExtra(3, H.x, H.y, H.z, H.yaw, 0, H.color);
+      const p = this.herderPose;
+      seatedPose(p, c.time, 2, false);
+      p.crouch = 0.25;
+      p.hipL = p.hipR = 1.2;
+      p.kneeL = p.kneeR = 1.6;
+      p.legOutL = p.legOutR = 0.35;
+      p.shL = p.shR = 1.1;
+      p.elbowL = p.elbowR = 0.6;
+      p.torsoPitch = 0.25;
+      p.headYaw = Math.sin(c.time * 0.4) * 0.8; // keeping an eye on the herd
+      P.set(0, 0, 0.45).applyMatrix4(m);
+      c.batch.add(P.x, P.y, P.z, H.yaw, p, H.look, lodFor(c, H.x, H.y, H.z, 500));
+    }
     for (const d of this.deer) {
       if (!d.active) continue;
       if (lodFor(c, d.x, d.y, d.z, 500) < 0) continue;

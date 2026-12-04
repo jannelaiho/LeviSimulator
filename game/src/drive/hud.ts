@@ -1,0 +1,295 @@
+/** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning, taxi picker and the taxi fade. */
+import type { SimState } from "../sim";
+import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS } from "../sim/vehicle";
+
+const CSS = `
+.drv-panel{position:absolute;left:14px;bottom:66px;min-width:190px;padding:10px 14px;text-align:left;display:none}
+.drv-speed{font:700 40px/1 system-ui,sans-serif;letter-spacing:-1px}
+.drv-speed small{font-size:15px;font-weight:600;opacity:.7;margin-left:4px}
+.drv-name{font:600 13px system-ui,sans-serif;opacity:.85;margin-top:2px}
+.drv-gear{display:inline-block;margin-right:8px;padding:0 6px;border-radius:4px;background:#ffffff22;font:700 14px system-ui}
+.drv-dmg{height:5px;background:#ffffff22;border-radius:3px;margin-top:6px;overflow:hidden}
+.drv-dmg>div{height:100%;background:linear-gradient(90deg,#7bd88f,#f6d365,#ff5a4a)}
+.drv-tag{font:600 12px system-ui,sans-serif;margin-top:4px;color:#ffd36b}
+.drv-heat{position:absolute;left:280px;top:14px;padding:4px 10px;font:700 14px system-ui;color:#9fc3ff;display:none}
+.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:8px 18px;font:800 20px system-ui;letter-spacing:2px;display:none;animation:drvflash .5s steps(2) infinite}
+@keyframes drvflash{0%{background:#1a3cffcc;color:#fff}100%{background:#ff2030cc;color:#fff}}
+.drv-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:none}
+.drv-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 20px;min-width:340px;display:none;z-index:40}
+.drv-pick h3{margin:0 0 8px;font:700 18px system-ui}
+.drv-pick .row{display:flex;justify-content:space-between;gap:16px;padding:3px 0;font:500 14px system-ui}
+.drv-pick .row b{display:inline-block;width:20px;color:#ffd36b}
+.drv-pick .sub{opacity:.7;font-size:12px;margin-top:8px}
+.drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 13px system-ui;color:#fff;text-shadow:0 1px 3px #000}
+.drv-ring svg{display:block;margin:0 auto 4px}
+.drv-vig{position:fixed;inset:0;pointer-events:none;opacity:0}
+.drv-screen{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+`;
+
+export interface TaxiDest {
+  name: string;
+  x: number;
+  z: number;
+}
+
+export class DriveHud {
+  private panel: HTMLDivElement;
+  private speed: HTMLDivElement;
+  private name: HTMLDivElement;
+  private dmg: HTMLDivElement;
+  private tag: HTMLDivElement;
+  private heat: HTMLDivElement;
+  private police: HTMLDivElement;
+  private fade: HTMLDivElement;
+  private pick: HTMLDivElement;
+  private last = "";
+  private ring!: HTMLDivElement;
+  private ringArc!: SVGCircleElement;
+  private ringLabel!: HTMLSpanElement;
+  private vig!: HTMLDivElement;
+  private screen!: HTMLCanvasElement;
+  private sctx!: CanvasRenderingContext2D;
+  private snowTex: HTMLCanvasElement | null = null;
+  private frostTex: HTMLCanvasElement | null = null;
+  private frostLayer: HTMLCanvasElement | null = null;
+  dests: TaxiDest[] = [];
+
+  constructor(root: HTMLElement) {
+    if (!document.getElementById("drive-css")) {
+      const st = document.createElement("style");
+      st.id = "drive-css";
+      st.textContent = CSS;
+      document.head.append(st);
+    }
+    const mk = (cls: string, parent: HTMLElement = root) => {
+      const e = document.createElement("div");
+      e.className = cls;
+      parent.append(e);
+      return e;
+    };
+    this.panel = mk("panel drv-panel");
+    this.speed = mk("drv-speed", this.panel);
+    this.name = mk("drv-name", this.panel);
+    const d = mk("drv-dmg", this.panel);
+    this.dmg = mk("", d);
+    this.tag = mk("drv-tag", this.panel);
+    this.heat = mk("panel drv-heat");
+    this.police = mk("panel drv-police");
+    this.police.textContent = "POLIISI — PULL OVER";
+    this.fade = document.createElement("div");
+    this.fade.className = "drv-fade";
+    document.body.append(this.fade);
+    this.pick = mk("panel drv-pick");
+    this.ring = mk("drv-ring");
+    this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#0008" stroke="#ffffff33" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#bfe3ff" stroke-width="6" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
+    this.ringArc = this.ring.querySelector(".arc")!;
+    this.ringLabel = this.ring.querySelector("span")!;
+    this.vig = document.createElement("div");
+    this.vig.className = "drv-vig";
+    this.vig.style.background = "radial-gradient(ellipse at center, rgba(240,246,255,0.15) 25%, rgba(240,246,255,0.92) 78%)";
+    this.screen = document.createElement("canvas");
+    this.screen.className = "drv-screen";
+    this.screen.width = 640;
+    this.screen.height = 360;
+    this.sctx = this.screen.getContext("2d")!;
+    root.parentElement?.insertBefore(this.vig, root);
+    root.parentElement?.insertBefore(this.screen, root);
+  }
+
+  get pickerOpen(): boolean {
+    return this.pick.style.display === "block";
+  }
+
+  openPicker(dests: TaxiDest[], fee: (d: TaxiDest) => number, money: number): void {
+    this.dests = dests;
+    const rows = dests
+      .map((d, i) => `<div class="row"><span><b>${(i + 1) % 10}</b>${esc(d.name)}</span><span>€${fee(d)}</span></div>`)
+      .join("");
+    this.pick.innerHTML = `<h3>Call a taxi</h3>${rows}<div class="sub">Number key to choose · C / Esc to cancel · you have €${Math.round(money)}<br>The sober, legal, boring and correct way to get around.</div>`;
+    this.pick.style.display = "block";
+  }
+  closePicker(): void {
+    this.pick.style.display = "none";
+  }
+
+  /** Brushing progress ring (null = hidden). */
+  setBrush(progress: number | null, label = ""): void {
+    if (progress === null) {
+      if (this.ring.style.display !== "none") this.ring.style.display = "none";
+      return;
+    }
+    this.ring.style.display = "block";
+    this.ringArc.setAttribute("stroke-dashoffset", (163.4 * (1 - Math.max(0, Math.min(1, progress)))).toFixed(1));
+    if (this.ringLabel.textContent !== label) this.ringLabel.textContent = label;
+  }
+
+  /**
+   * Snowy-windscreen view. hood: first-person overlay (snow with a wiper-cleared arc, frost on the inside);
+   * otherwise a white vignette. loss/screen/frost 0..1.
+   */
+  setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number): void {
+    if (!active || (screen < 0.03 && frost < 0.03)) {
+      this.vig.style.opacity = "0";
+      this.screen.style.display = "none";
+      return;
+    }
+    if (!hood) {
+      this.screen.style.display = "none";
+      this.vig.style.opacity = Math.min(0.95, Math.max(screen, frost * 0.8)).toFixed(2);
+      return;
+    }
+    this.vig.style.opacity = "0";
+    this.screen.style.display = "block";
+    const g = this.sctx;
+    const W = 640, H = 360;
+    g.clearRect(0, 0, W, H);
+    // snow outside, with the wiper arcs cut out
+    if (screen > 0.03) {
+      g.globalAlpha = Math.min(1, 0.55 + screen * 0.45);
+      g.drawImage(this.snow(), 0, 0);
+      g.globalAlpha = 1;
+      g.globalCompositeOperation = "destination-out";
+      const r = H * (0.3 + 0.5 * (1 - screen));
+      for (const px of [W * 0.3, W * 0.68]) {
+        g.beginPath();
+        g.moveTo(px, H + 10);
+        g.arc(px, H + 10, r, Math.PI * 1.08, Math.PI * 1.92);
+        g.closePath();
+        g.fill();
+      }
+      g.globalCompositeOperation = "source-over";
+      // the wiper blades
+      const a = Math.PI * (1.12 + 0.38 * (0.5 + 0.5 * Math.sin(time * 3.2)));
+      g.strokeStyle = "#111";
+      g.lineWidth = 5;
+      for (const px of [W * 0.3, W * 0.68]) {
+        g.beginPath();
+        g.moveTo(px, H + 10);
+        g.lineTo(px + Math.cos(a) * r, H + 10 + Math.sin(a) * r);
+        g.stroke();
+      }
+    }
+    // ice on the inside: the blower clears an oval from the bottom
+    if (frost > 0.03) {
+      // separate layer, so the blower hole doesn't also clear the snow outside
+      const fc = (this.frostLayer ??= document.createElement("canvas"));
+      fc.width = W;
+      fc.height = H;
+      const f = fc.getContext("2d")!;
+      f.drawImage(this.frost(), 0, 0);
+      f.globalCompositeOperation = "destination-out";
+      const k = 1 - frost;
+      f.beginPath();
+      f.ellipse(W / 2, H, W * (0.1 + 0.5 * k), H * (0.1 + 0.8 * k), 0, Math.PI, Math.PI * 2);
+      f.fill();
+      g.globalAlpha = Math.min(0.92, frost);
+      g.drawImage(fc, 0, 0);
+      g.globalAlpha = 1;
+    }
+  }
+
+  private snow(): HTMLCanvasElement {
+    if (this.snowTex) return this.snowTex;
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 360;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "rgba(236,242,250,0.93)";
+    g.fillRect(0, 0, 640, 360);
+    for (let i = 0; i < 900; i++) {
+      const x = Math.random() * 640, y = Math.random() * 360, r = 2 + Math.random() * 14;
+      g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.6)" : "rgba(190,205,225,0.35)";
+      g.beginPath();
+      g.arc(x, y, r, 0, Math.PI * 2);
+      g.fill();
+    }
+    return (this.snowTex = c);
+  }
+
+  private frost(): HTMLCanvasElement {
+    if (this.frostTex) return this.frostTex;
+    const c = document.createElement("canvas");
+    c.width = 640;
+    c.height = 360;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "rgba(200,225,245,0.75)";
+    g.fillRect(0, 0, 640, 360);
+    g.strokeStyle = "rgba(255,255,255,0.55)";
+    for (let i = 0; i < 260; i++) {
+      // ice ferns
+      let x = Math.random() * 640, y = Math.random() * 360, a = Math.random() * Math.PI * 2;
+      g.lineWidth = 0.5 + Math.random() * 1.5;
+      g.beginPath();
+      g.moveTo(x, y);
+      for (let k = 0; k < 6; k++) {
+        a += (Math.random() - 0.5) * 1.2;
+        x += Math.cos(a) * 9;
+        y += Math.sin(a) * 9;
+        g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+    return (this.frostTex = c);
+  }
+
+  setFade(v: number): void {
+    const s = v <= 0.001 ? "0" : v.toFixed(2);
+    if (this.fade.style.opacity !== s) this.fade.style.opacity = s;
+  }
+
+  update(s: SimState): void {
+    const d = driveOf(s);
+    const v = s.player.mode === "drive" ? currentVehicle(s) : null;
+    let key = "";
+    if (v) {
+      const kmh = Math.round(Math.abs(v.speed) * 3.6);
+      const gear = v.speed < -0.3 ? "R" : kmh === 0 ? "N" : "D";
+      const tags: string[] = [];
+      if (v.damage >= 100) tags.push("WRECKED");
+      else if (v.damage >= 50) tags.push("Engine smoking");
+      if (v.stuckT > 1.5) tags.push("Stuck in snow");
+      if (s.stats.intox > 15 && VEHICLE_SPECS[v.kind].licence) tags.push("Rattijuoppo!");
+      key = `${kmh}|${gear}|${v.name}|${Math.round(Math.min(100, v.damage))}|${tags.join(",")}`;
+      if (key !== this.last) {
+        this.speed.innerHTML = `<span class="drv-gear">${gear}</span>${kmh}<small>km/h</small>`;
+        this.name.textContent = v.name;
+        this.dmg.style.width = `${Math.min(100, v.damage)}%`;
+        this.tag.textContent = tags.join(" · ");
+      }
+      this.panel.style.display = "block";
+    } else if (s.player.mode === "drive" && d.taxi?.phase === "riding") {
+      key = "taxi";
+      if (key !== this.last) {
+        this.speed.innerHTML = `Taxi`;
+        this.name.textContent = `→ ${d.taxi.dest.name}`;
+        this.dmg.style.width = "0%";
+        this.tag.textContent = `€${d.taxi.fee}`;
+      }
+      this.panel.style.display = "block";
+    } else this.panel.style.display = "none";
+    this.last = key;
+
+    const stars = d.heat < 8 ? 0 : Math.ceil(d.heat / 20);
+    const ban = licenceBanned(s);
+    if (stars > 0 || ban || d.chaser) {
+      this.heat.style.display = "block";
+      const parts: string[] = [];
+      if (stars > 0) parts.push(`Poliisi interest ${"★".repeat(stars)}${"☆".repeat(5 - stars)}`);
+      if (ban) parts.push("No licence today");
+      if (d.chaser) parts.push("Ski owner chasing you!");
+      const t = parts.join(" · ");
+      if (this.heat.textContent !== t) this.heat.textContent = t;
+    } else this.heat.style.display = "none";
+
+    this.police.style.display = d.police && d.police.phase === "chase" ? "block" : "none";
+    // taxi fade
+    let f = 0;
+    const t = d.taxi;
+    if (t && t.phase === "riding") f = t.t < 1 ? 0 : t.t < 2 ? t.t - 1 : t.t < 3 ? 3 - t.t : 0;
+    this.setFade(f);
+  }
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}

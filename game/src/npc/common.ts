@@ -5,8 +5,33 @@ import type { CharacterBatch } from "./rig";
 import type { Rng } from "./rng";
 import type { Role } from "./talk";
 
-/** Something the player can bump into / talk to. */
+export type FightMode = "stagger" | "down" | "angry" | "flee" | "charge";
+/** Brawl state of an NPC (set by fight.ts; owners skip their normal behaviour while it is set). */
+export interface FightState {
+  mode: FightMode;
+  /** time left in this mode */
+  t: number;
+  hp: number;
+  /** swing timer: >0 winding up a punch, <0 cooling down */
+  swing: number;
+  vx: number;
+  vz: number;
+  /** total time spent in the brawl (gives up eventually) */
+  age: number;
+  /** what to do after a stagger / getting up */
+  after: FightMode | null;
+}
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer";
+
+/** Something the player can bump into / talk to / punch. */
 export interface Body {
+  yaw: number;
+  fight?: FightState | null;
+  /** group members who join in */
+  friends?: Body[] | null;
+  kind?: BodyKind;
+  /** 0..1 */
+  drunk?: number;
   x: number;
   y: number;
   z: number;
@@ -42,17 +67,23 @@ export interface Ctx {
   bodies: Body[];
   /** dynamic obstacles vehicles should stop for (x, z pairs) */
   obstacles: number[];
+  /** NPC budget 0.35..1 from the quality scaler */
+  budget: number;
+  /** speech-bubble hook */
+  say: (text: string, x: number, y: number, z: number, small?: boolean) => void;
 }
 
 const sph = new THREE.Sphere();
-/** -1 = don't draw, 0 = full detail, 1 = simplified. */
-export function lodFor(c: Ctx, x: number, y: number, z: number, far = 360): number {
+/** LOD distances (m); scaled down by the automatic quality scaler. */
+export const LOD = { near: 55, mid: 180, budget: 1 };
+/** -1 = don't draw, 0 = full detail, 1 = low-poly blocks, 2 = far single figure. */
+export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): number {
   const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
   if (d2 > far * far) return -1;
   sph.center.set(x, y + 0.9, z);
   sph.radius = 2.5;
   if (!c.frustum.intersectsSphere(sph)) return -1;
-  return d2 < 75 * 75 ? 0 : 1;
+  return d2 < LOD.near * LOD.near ? 0 : d2 < LOD.mid * LOD.mid ? 1 : 2;
 }
 
 /** Daylight-independent crowd level by game hour (0..1). */

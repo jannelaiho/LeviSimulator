@@ -1,0 +1,158 @@
+/**
+ * Multiplayer wire protocol, shared by the browser client (src/net) and the Cloudflare Worker /
+ * Durable Object (worker/). Pure TS: no DOM, no three.js, no Workers APIs.
+ *
+ * Transport: one WebSocket per player to  GET /api/ws?room=<room>  (JSON text frames).
+ * Every message is a JSON array whose first element is a one-letter tag. The literal text frame
+ * "ping" is answered with "pong" by the Durable Object's auto-response (does not wake it up).
+ *
+ * Client -> server
+ *   ["h", PROTO, nick, look]                 hello (must be first)
+ *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
+ *   ["c", text]                              chat line (<= 1/s, burst 3)
+ *   ["n", nick]                              rename
+ * Server -> client
+ *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
+ *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
+ *   ["j", id, nick, look]                    player joined
+ *   ["l", id]                                player left
+ *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
+ *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
+ *   ["n", id, nick]                          player renamed
+ *   ["e", code, text]                        error / notice (rate limit, bad nick…)
+ */
+
+export const PROTO = 1;
+export const DEFAULT_ROOM = "sirkka-1";
+export const ROOM_CAP = 40;
+export const MAX_MSG_BYTES = 1024;
+export const CHAT_MAX = 200;
+export const CHAT_HISTORY = 30;
+export const NICK_MIN = 2;
+export const NICK_MAX = 16;
+/** Server batch period (ms). */
+export const BATCH_MS = 100;
+
+/** Player modes on the wire (index). Unknown sim modes map to 0. */
+export const MODES = ["walk", "ski", "lift", "inside", "crashed", "drive"] as const;
+export const VEHICLES = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
+
+/** Bit flags in WireState.flags */
+export const F = {
+  grounded: 1,
+  tuck: 2,
+  plough: 4,
+  hasSkis: 8,
+  /** on a chair lift / gondola (seated) rather than a surface lift */
+  seated: 16,
+  gondola: 32,
+  /** crashed and getting up */
+  gettingUp: 64,
+  board: 128,
+  // inside an interior (interior != ""): seated reuses bit 16, plus one-shot activity bits
+  dance: 256,
+  sing: 512,
+  sleep: 1024,
+  plunge: 2048,
+  cup: 4096,
+} as const;
+
+/**
+ * [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior]
+ * x/y/z in cm (ints), yaw 0..4095 (12-bit turn), speed cm/s, intox 0..100, steer -100..100,
+ * veh = VEHICLES index + 1 (0 = none), vcol = 0xRRGGBB, interior = interior id or "".
+ * When interior != "", x/y/z/yaw are in that interior's LOCAL frame (src/interiors: deterministic per id),
+ * mode is "inside" and flags may carry F.seated / F.dance / F.sing / F.sleep / F.plunge / F.cup.
+ */
+export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string];
+export const STATE_LEN = 12;
+
+/** [jacket, pants, hat, scarf, gear (0xRRGGBB), skin index 0..6, hatType 0..2] */
+export type WireLook = [number, number, number, number, number, number, number];
+
+export interface Welcome {
+  id: number;
+  nick: string;
+  room: string;
+  cap: number;
+  players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
+  chat: [string, string, number][];
+}
+
+// ---------------------------------------------------------------- validation helpers (both sides)
+
+const NICK_CHAR = /[\p{L}\p{N}_.\-]/u;
+const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu;
+
+/** Keep only allowed nickname characters and clip to NICK_MAX. May return "" (too short). */
+export function cleanNick(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  let out = "";
+  for (const ch of raw.normalize("NFC")) {
+    if (NICK_CHAR.test(ch)) out += ch;
+    if ([...out].length >= NICK_MAX) break;
+  }
+  return [...out].length >= NICK_MIN ? out : "";
+}
+
+/** Strip control/format chars, collapse whitespace, clip to CHAT_MAX code points. */
+export function cleanChat(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const s = raw.slice(0, CHAT_MAX * 4).normalize("NFC").replace(BAD_CHARS, "").replace(/\s+/g, " ").trim();
+  const cps = [...s];
+  return cps.length > CHAT_MAX ? cps.slice(0, CHAT_MAX).join("") : s;
+}
+
+export function cleanRoom(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const s = raw.toLowerCase().trim();
+  return /^[a-z0-9][a-z0-9-]{0,31}$/.test(s) ? s : "";
+}
+
+/** "sirkka-1" -> "sirkka-2", "party" -> "party-2" */
+export function nextRoom(room: string): string {
+  const m = /^(.*)-(\d{1,4})$/.exec(room);
+  return m ? `${m[1]}-${Number(m[2]) + 1}` : `${room.slice(0, 29)}-2`;
+}
+
+const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
+
+export function validLook(v: unknown): WireLook | null {
+  if (!Array.isArray(v) || v.length !== 7) return null;
+  for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
+  if (!isInt(v[5], 0, 6) || !isInt(v[6], 0, 2)) return null;
+  return v.slice() as WireLook;
+}
+
+const clampInt = (v: unknown, lo: number, hi: number): number => {
+  const n = typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0;
+  return n < lo ? lo : n > hi ? hi : n;
+};
+
+/** Validate + clamp a state payload (the array after the "s" tag). Null if malformed. */
+export function validState(a: unknown[], from = 0): WireState | null {
+  if (a.length - from !== STATE_LEN) return null;
+  for (let i = 0; i < STATE_LEN - 1; i++) if (typeof a[from + i] !== "number" || !Number.isFinite(a[from + i])) return null;
+  const interior = a[from + 11];
+  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.\-]+$/.test(interior))) return null;
+  return [
+    clampInt(a[from], -1e7, 1e7),
+    clampInt(a[from + 1], -1e5, 1e6),
+    clampInt(a[from + 2], -1e7, 1e7),
+    clampInt(a[from + 3], 0, 4095),
+    clampInt(a[from + 4], 0, MODES.length - 1),
+    clampInt(a[from + 5], 0, 30000),
+    clampInt(a[from + 6], 0, 100),
+    clampInt(a[from + 7], 0, 0xffff),
+    clampInt(a[from + 8], -100, 100),
+    clampInt(a[from + 9], 0, VEHICLES.length),
+    clampInt(a[from + 10], 0, 0xffffff),
+    interior,
+  ];
+}
+
+export const yawToWire = (yaw: number): number => {
+  const t = yaw / (Math.PI * 2);
+  return Math.round((t - Math.floor(t)) * 4096) & 4095;
+};
+export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;

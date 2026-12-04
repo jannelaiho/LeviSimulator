@@ -20,6 +20,32 @@ export interface SimWorld {
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
   collide(pos: Vec3, radius: number): boolean;
   liftPath(liftId: string): LiftPath | null;
+  /** Walkable building interior by id (venue id or e.g. "mokki"); provided by src/interiors. */
+  interior?(id: string): InteriorWorld | null;
+}
+
+/** Walkable interior the player is in: plain data in that interior's local coordinates (y = floor height). */
+export interface InteriorState {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** index into InteriorWorld.seats, -1 = standing */
+  seat: number;
+}
+
+/** Deterministic collision / spawn info for one interior (built from the id, no three.js). */
+export interface InteriorWorld {
+  name: string;
+  greeting: string;
+  /** Outdoor door position and the facing when walking out. */
+  door: { x: number; z: number; yaw: number };
+  spawn: { x: number; z: number; yaw: number };
+  seats: { x: number; z: number; yaw: number; y: number }[];
+  /** Push a circle out of walls/furniture (mutates x/z). */
+  collide(pos: Vec3, r: number): boolean;
+  floorAt(x: number, z: number): number;
 }
 
 export interface LiftPath {
@@ -31,7 +57,7 @@ export interface LiftPath {
   total: number;
 }
 
-export type PlayerMode = "walk" | "ski" | "lift" | "inside" | "crashed";
+export type PlayerMode = "walk" | "ski" | "lift" | "inside" | "crashed" | "drive";
 
 export interface PlayerState {
   x: number;
@@ -96,8 +122,14 @@ export interface SimState {
   events: Toast[];
   /** Last line shown in a venue menu */
   venueLine: string;
+  /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */
+  interior?: InteriorState | null;
   cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number };
   record: { topSpeed: number; distanceSkied: number; drinks: number; crashes: number };
+  /** Vehicles, poliisi, taxis, stolen skis (sim/vehicle.ts; old saves lack it) */
+  drive?: import("./driveTypes").DriveState;
+  /** Brawls: heat, knockdowns, bar bans, putka (sim/brawl.ts; old saves lack it) */
+  brawl?: import("./brawl").BrawlState;
 }
 
 /** Continuous input sampled each tick. */
@@ -108,6 +140,10 @@ export interface SimInput {
   jump: boolean;
   /** Camera yaw, so walking is camera-relative */
   camYaw: number;
+  /** Held Space while driving (sim/vehicle.ts) */
+  handbrake?: boolean;
+  /** Held B: brush snow off / dig out a vehicle (sim/vehicle.ts) */
+  brush?: boolean;
 }
 
 export type ItemId =
@@ -122,7 +158,7 @@ export type ItemId =
   | "liftpass"
   | "rental";
 
-export type ActionId = "dance" | "karaoke" | "sleep" | "sauna";
+export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto";
 
 export type Command =
   | { type: "buy"; item: ItemId }
@@ -132,4 +168,12 @@ export type Command =
   | { type: "rideLift"; liftId: string }
   | { type: "fastForward"; on: boolean }
   | { type: "act"; action: ActionId }
-  | { type: "teleport"; x: number; z: number };
+  | { type: "teleport"; x: number; z: number }
+  /** Vehicles / taxi / stolen skis (sim/vehicle.ts) */
+  | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
+  /** Punches, getting hit, police (sim/brawl.ts) */
+  | { type: "brawl"; cmd: import("./brawl").BrawlCommand }
+  /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
+  | { type: "interiorWarp"; x: number; z: number; yaw: number }
+  /** Interior only: sit on seat index (-1 = stand up). */
+  | { type: "sit"; seat: number };

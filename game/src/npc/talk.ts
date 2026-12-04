@@ -13,7 +13,10 @@ export type Role =
   | "driver"
   | "liftop"
   | "partier"
-  | "reindeer";
+  | "reindeer"
+  | "patrol"
+  | "bouncer"
+  | "bartender";
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -27,10 +30,16 @@ export const ROLE_LABEL: Record<Role, string> = {
   liftop: "lift attendant",
   partier: "après-ski crowd",
   reindeer: "reindeer",
+  patrol: "ski patrol",
+  bouncer: "bouncer",
+  bartender: "bartender",
 };
 
 const LINES: Record<Role, string[]> = {
   reindeer: [],
+  patrol: [],
+  bouncer: [],
+  bartender: [],
   local: [
     "Moi!",
     "Moi moi. Cold today? No. This is normal.",
@@ -118,6 +127,25 @@ const LINES: Record<Role, string[]> = {
   ],
 };
 
+LINES.patrol = [
+  "Ski patrol. Helmet on, speed down, brain on. In that order.",
+  "Slow zone! That sign is not a suggestion.",
+  "I've pulled four tourists out of the trees today. Don't be number five.",
+  "Akja ride? It's free. You just have to break something first.",
+];
+LINES.bouncer = [
+  "ID.",
+  "Not tonight, reindeer.",
+  "Queue is over there. All the way over there.",
+  "Ski boots are fine. Ski poles are not.",
+  "I've seen you. I remember faces. Especially that one.",
+];
+LINES.bartender = [
+  "Lonkero, beer or glögi? Those are your choices. Choose wisely.",
+  "Après-ski special: two beers for the price of two beers.",
+  "Kippis! That'll be nine euros.",
+  "Warm glögi! Warms the hands, ruins the morning.",
+];
 LINES.reindeer = [
   "*chews lichen, judging you silently*",
   "The reindeer stares at you like you owe it money.",
@@ -163,15 +191,23 @@ export class Bubbles {
  white-space:normal;text-align:center;transition:opacity .25s}
 .npc-bubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:rgba(255,255,255,.94)}
 .npc-bubble.small{font-size:11px;padding:4px 8px;opacity:.85}
+.npc-bubble.pow{background:#ffd21a;color:#d0101a;font:900 26px/1 Impact,'Arial Black',system-ui,sans-serif;letter-spacing:.02em;
+ padding:10px 16px;border-radius:4px;clip-path:polygon(50% 0,61% 22%,86% 8%,78% 34%,100% 40%,80% 58%,96% 82%,68% 74%,60% 100%,46% 78%,22% 96%,26% 68%,0 62%,20% 46%,4% 22%,32% 28%);
+ box-shadow:none;-webkit-text-stroke:1px #600;animation:npcpow .5s ease-out}
+.npc-bubble.pow::after,.npc-bubble.stars::after{display:none}
+.npc-bubble.pow.small{font-size:18px;background:#fff3a0}
+.npc-bubble.stars{background:none;box-shadow:none;color:#ffe14a;font:700 20px system-ui;text-shadow:0 0 6px #000;animation:npcspin 1s linear infinite}
+@keyframes npcpow{0%{filter:brightness(2)}100%{filter:none}}
+@keyframes npcspin{0%{letter-spacing:.1em}50%{letter-spacing:.5em}100%{letter-spacing:.1em}}
 .npc-bubble .who{display:block;font:500 10px system-ui,sans-serif;color:#5a6270;text-transform:uppercase;letter-spacing:.06em}`;
     this.root.append(css);
   }
 
-  say(text: string, pos: THREE.Vector3, opts: { who?: string; seconds?: number; small?: boolean; follow?: () => THREE.Vector3 | null } = {}): void {
+  say(text: string, pos: THREE.Vector3, opts: { who?: string; seconds?: number; small?: boolean; cls?: string; follow?: () => THREE.Vector3 | null } = {}): void {
     // only one bubble per speaker position: drop older bubbles very close by
-    for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1) b.ttl = Math.min(b.ttl, 0.01);
+    if (!opts.cls) for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1 && !b.el.classList.contains("pow") && !b.el.classList.contains("stars")) b.ttl = Math.min(b.ttl, 0.01);
     const el = document.createElement("div");
-    el.className = "npc-bubble" + (opts.small ? " small" : "");
+    el.className = "npc-bubble" + (opts.small ? " small" : "") + (opts.cls ? " " + opts.cls : "");
     if (opts.who) {
       const w = document.createElement("span");
       w.className = "who";

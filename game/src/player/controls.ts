@@ -11,6 +11,8 @@ export class Controls {
   enabled = true;
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};
+  /** Mouse button pressed while the pointer is locked (0 = left, 2 = right). */
+  onMouse: (button: number, e: MouseEvent) => void = () => {};
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", (e) => {
@@ -31,6 +33,10 @@ export class Controls {
         this.mouseDY += e.movementY;
       }
     });
+    canvas.addEventListener("mousedown", (e) => {
+      if (this.locked && this.enabled) this.onMouse(e.button, e);
+    });
+    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     canvas.addEventListener(
       "wheel",
       (e) => {
@@ -69,6 +75,8 @@ export class Controls {
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
     out.camYaw = camYaw;
+    out.handbrake = this.down("Space");
+    out.brush = this.down("KeyB");
     return out;
   }
 

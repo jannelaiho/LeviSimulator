@@ -102,6 +102,8 @@ export interface PlayerState {
   trip?: { t: number; dur: number; ang: number } | null;
   /** seconds of arm-waving balance after a sketchy landing (render hint) */
   wobble?: number;
+  /** (pee) going for a pee right now (sim/pee.ts; render hint too) */
+  pee?: import("./pee").PeeAct | null;
 }
 
 export interface Stats {
@@ -113,6 +115,8 @@ export interface Stats {
   hangover: number; // 0-100
   hasLiftPass: boolean;
   hasSkis: boolean;
+  /** (pee) 0-100, sim/pee.ts (absent on old saves = 0) */
+  bladder?: number;
 }
 
 export type ToastKind = "info" | "good" | "bad" | "drunk";
@@ -152,6 +156,10 @@ export interface SimState {
   party?: import("./party").PartyState;
   /** Weapons in hand, petty crime, odd jobs (sim/crime.ts; old saves lack it) */
   crime?: import("./crime").CrimeState;
+  /** (pee) bladder bookkeeping (sim/pee.ts; old saves lack it) */
+  pee?: import("./pee").PeeState;
+  /** (outgames) ice fishing gear / catch / records, mölkky (sim/minigames.ts; old saves lack it) */
+  minigames?: import("./minigames").MinigameState;
 }
 
 /** Continuous input sampled each tick. */
@@ -215,4 +223,10 @@ export type Command =
   /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */
-  | { type: "sit"; seat: number };
+  | { type: "sit"; seat: number }
+  /** (pee) go for a pee outdoors / use the WC indoors (sim/pee.ts) */
+  | import("./pee").PeeCommand
+  /** (bargames) darts / arm wrestling result (sim/bargames.ts) */
+  | import("./bargames").BarGameCommand
+  /** (outgames) ice fishing + mölkky (sim/minigames.ts) */
+  | { type: "minigame"; cmd: import("./minigames").MinigameCommand };

@@ -11,6 +11,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
+import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 
 export const PART = {
   Pelvis: 0,
@@ -216,6 +217,8 @@ const INST = 0, FIXED = 1, ACC = 2, TWO = 3;
 const CLOTH = 31;
 /** vertex animation: 1 = eye blink, 2 = sway (scarf tail, braids, ponytail), 3 = pom-pom wobble */
 const BLINK = 1, SWAY = 2, WOBBLE = 3;
+/** (flags) 4 = flag cloth flutter (render/flagCloth.ts) */
+const FLUTTER = 4;
 function bitIndex(f: number): number {
   return f ? Math.round(Math.log2(f)) : 0;
 }
@@ -532,7 +535,8 @@ function phoneGeo(): THREE.BufferGeometry {
 }
 function flagGeo(): THREE.BufferGeometry {
   const pole = prep(new THREE.CylinderGeometry(0.012, 0.012, 1.4, 5), 0xdddddd).translate(0, -0.6, 0);
-  const cloth = prep(roundBox(0.015, 0.32, 0.48)).translate(0, -1.12, 0.25);
+  // (flags) subdivided along the fly so the flutter shader can wave it
+  const cloth = prep(new THREE.BoxGeometry(0.015, 0.32, 0.48, 1, 2, 8), WHITE, INST, 0, FLUTTER).translate(0, -1.12, 0.25);
   return merge(pole, cloth);
 }
 function counterGeo(): THREE.BufferGeometry {
@@ -648,6 +652,8 @@ export function crowdMaterial(glow: { value: number }): THREE.MeshLambertMateria
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
     sh.uniforms.uNpcTime = NPC_TIME;
+    sh.uniforms.uFlagTime = flagUniforms.uFlagTime;
+    sh.uniforms.uFlagWind = flagUniforms.uFlagWind;
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -656,7 +662,31 @@ attribute vec4 npcTone;
 attribute vec3 instanceColor2;
 attribute vec4 iParams;
 uniform float uNpcTime;
-float npcBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }`,
+float npcBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
+${FLAG_GLSL}`,
+      )
+      // (flags) carried flag cloth: hand frame has the pole along -y (raised arm), the cloth along +z
+      .replace(
+        "#include <beginnormal_vertex>",
+        `vec3 objectNormal = vec3(normal);
+vec3 npcFlagP = vec3(position);
+#ifdef USE_INSTANCING
+if (npcTone.z > 3.5) {
+  mat3 fm = mat3(modelMatrix) * mat3(instanceMatrix);
+  vec3 wl = transpose(fm) * vec3(uFlagWind.x, 0.0, uFlagWind.y);
+  vec2 dir = vec2(wl.z, wl.x);
+  float dl = length(dir);
+  float sc = max(length(fm[0]), 1e-3);
+  dir = dl > 1e-4 ? dir / dl : vec2(1.0, 0.0);
+  float ph = fract(iParams.y * 7.31);
+  // wind across the pole, but never quite still: the guide walks and waves it
+  float S = max(flagSpeed(uFlagWind.z, ph) * dl / sc, 1.3);
+  vec3 P, N;
+  flagClothPN(position.z, -position.y, position.x, dir, S, 0.49, ph, P, N);
+  npcFlagP = vec3(P.z, -P.y, P.x);
+  objectNormal = vec3(N.z, -N.y, N.x) * (normal.x < 0.0 ? -1.0 : 1.0);
+}
+#endif`,
       )
       .replace(
         "#include <color_vertex>",
@@ -673,7 +703,7 @@ vColor.rgb *= color;
       )
       .replace(
         "#include <begin_vertex>",
-        `vec3 transformed = vec3(position);
+        `vec3 transformed = npcFlagP;
 {
   float fid = npcTone.y;
   if (fid > 30.5) { if (iParams.w > 0.5) transformed = vec3(0.0); }
@@ -682,7 +712,7 @@ vColor.rgb *= color;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
     transformed.y = mix(transformed.y, 0.13, bl * 0.85);
-  } else if (an > 1.5) {
+  } else if (an > 1.5 && an < 3.5) {
     float wob = an > 2.5 ? 1.0 : 0.0;
     float ph = uNpcTime * mix(4.2, 7.5, wob) + iParams.y * 40.0;
     float amp = (0.35 + iParams.z) * mix(0.03, 0.018, wob) * clamp(abs(npcTone.w - transformed.y) * 9.0, 0.0, 1.0);
@@ -695,7 +725,7 @@ vColor.rgb *= color;
       .replace("void main() {", "uniform float uNpcGlow;\nvoid main() {")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
-  m.customProgramCacheKey = () => "npc-crowd-3";
+  m.customProgramCacheKey = () => "npc-crowd-3-flag";
   return m;
 }
 
@@ -704,6 +734,7 @@ const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const R0 = new THREE.Matrix4();
+const CM = new THREE.Matrix4();
 const R1 = new THREE.Matrix4();
 const R = new THREE.Matrix4();
 const Pm = new THREE.Matrix4();
@@ -780,6 +811,7 @@ export class CharacterBatch {
 
   begin(): void {
     NPC_TIME.value = performance.now() / 1000;
+    updateFlagUniforms();
     this.counts.fill(0);
     this.drawn = 0;
     const t = this.prevXZ;
@@ -980,9 +1012,17 @@ export class CharacterBatch {
       loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
       this.put(PART.Akja, Xm, look.gear);
     }
-    if (pose.counter) {
-      this.put(PART.Counter, R0, WHITE);
-    }
+    // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
+  }
+
+  /** A fixed outdoor bar counter (world position / facing), independent of whoever stands behind it. */
+  addCounter(x: number, y: number, z: number, yaw: number): void {
+    _e.set(0, yaw, 0, "YXZ");
+    CM.makeRotationFromEuler(_e);
+    CM.elements[12] = x;
+    CM.elements[13] = y;
+    CM.elements[14] = z;
+    this.put(PART.Counter, CM, WHITE);
   }
 
   end(): void {

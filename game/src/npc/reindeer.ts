@@ -9,7 +9,9 @@ import { seatedPose } from "./anim";
 import { lodFor, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
-import type { Vehicles } from "./vehicles";
+import { Vehicles, type TrafficCar } from "./vehicles";
+import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
+import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
 
@@ -88,7 +90,79 @@ interface Deer extends Body {
   bz: number;
   blockT: number;
   scale: number;
+  /** (deer crash) hit by a vehicle: stumbling, tumbling, lying stunned, getting up, limping off */
+  crash: DeerCrash | null;
 }
+
+/** A vehicle strike on a reindeer (src/drive/impacts.ts, traffic, remote players' cars). */
+export interface DeerHit {
+  /** unit direction the vehicle pushes (its travel direction) */
+  ux: number;
+  uz: number;
+  /** closing speed at the contact, m/s */
+  rel: number;
+  /** vehicle mass incl. rider, kg */
+  carMass: number;
+  /** contact height above the ground (bumper / ski nose), m */
+  hb: number;
+  /** live pose of the vehicle (the deer can tumble over it); return false once it's gone */
+  car?: ((out: CarProxy) => boolean) | null;
+  /** impulses the vehicle took from the tumbling deer after the strike (N s, world xz) and contact speeds (m/s) */
+  onCar?: ((jx: number, jz: number, glass: number, bonnet: number) => void) | null;
+}
+export interface DeerHitResult {
+  /** strike impulse (N s): the vehicle loses J / mass along (ux, uz) */
+  J: number;
+  /** knocked off its feet (true) or just shoved (false) */
+  down: boolean;
+  /** the deer's velocity right after the strike */
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
+type CrashPhase = "stumble" | "tumble" | "stun" | "rise" | "limp";
+interface DeerCrash {
+  phase: CrashPhase;
+  t: number;
+  dur: number;
+  body: DeerBody | null;
+  hit: DeerHit;
+  proxy: CarProxy;
+  carT: number;
+  /** stumble / limp ground velocity */
+  vx: number;
+  vz: number;
+  fromX: number;
+  fromZ: number;
+  /** render pose: orientation and centre of mass, leg folds (front / hind, 0 straight .. 1 tucked), flail */
+  q: THREE.Quaternion;
+  p: THREE.Vector3;
+  foldF: number;
+  foldH: number;
+  flail: number;
+  head: number;
+  /** rise: start orientation / COM height, target yaw */
+  q0: THREE.Quaternion;
+  h0: number;
+  yawT: number;
+  peak: number;
+  puffT: number;
+  thudT: number;
+  bonnet: boolean;
+  seed: number;
+}
+
+/** stand-in brawl state while a deer is down (keeps cars / fists / pushPlayer off it; fight.ts never ends it) */
+const downFight = (): FightState => ({ mode: "down", t: 1e9, hp: 99, swing: 0, vx: 0, vz: 0, age: 0, after: null });
+/** traffic masses / profiles by NPC vehicle type */
+const TRAFFIC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
+const TRAFFIC_KIND = ["car", "car", "flat", "snowmobile", "flat", "flat", "van"];
+const SNORT = ["*snort*", "*angry snort*", "*stomps*"];
+const smooth = (a: number, b: number, x: number) => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
 
 const TINTS = [new THREE.Color(1, 1, 1), new THREE.Color(0.85, 0.85, 0.85), new THREE.Color(1.15, 1.1, 1.05), new THREE.Color(0.7, 0.68, 0.66), new THREE.Color(1.5, 1.5, 1.5)];
 const M = new THREE.Matrix4();
@@ -98,6 +172,9 @@ const E = new THREE.Euler();
 const Q = new THREE.Quaternion();
 const P = new THREE.Vector3();
 const S = new THREE.Vector3();
+const V = new THREE.Vector3();
+const Y = new THREE.Vector3();
+const Mb = new THREE.Matrix4();
 
 export class Reindeer {
   readonly group = new THREE.Group();
@@ -132,7 +209,7 @@ export class Reindeer {
     for (let i = 0; i < MAX_DEER; i++)
       this.deer.push({
         active: false, x: 0, y: 0, z: 0, r: 0.8, h: 2.0, role: "reindeer", herd: 0, yaw: 0, v: 0, phase: 0, graze: 0, t: 0,
-        walking: false, tint: TINTS[0], blocker: false, bx: 0, bz: 0, blockT: 0, scale: 1, kind: "deer", fight: null, friends: null,
+        walking: false, tint: TINTS[0], blocker: false, bx: 0, bz: 0, blockT: 0, scale: 1, kind: "deer", fight: null, friends: null, crash: null,
       });
   }
 
@@ -141,6 +218,12 @@ export class Reindeer {
   }
 
   vehicles: Vehicles | null = null;
+  /** (deer crash) powder kicked up at (x, z), and sounds (wired by NpcSystem) */
+  onPuff: ((x: number, z: number, amount: number, dx: number, dz: number) => void) | null = null;
+  onSound: ((name: string, x: number, y: number, z: number, gain: number, pitch: number) => void) | null = null;
+  onSay: ((text: string, x: number, y: number, z: number) => void) | null = null;
+  /** counters / last crash trace (tests) */
+  readonly crashStats = { hits: 0, tumbles: 0, traffic: 0, last: null as null | { phase: string; x: number; y: number; z: number; up: number; v: number } };
   private herder: { active: boolean; x: number; y: number; z: number; yaw: number; ang: number; cx: number; cz: number; look: Look; color: THREE.Color } = {
     active: false, x: 0, y: 0, z: 0, yaw: 0, ang: 0, cx: 0, cz: 0, look: makeLook(new Rng(9), "local"), color: new THREE.Color("#c81818"),
   };
@@ -187,6 +270,7 @@ export class Reindeer {
       d.tint = r.pick(TINTS);
       d.blocker = false;
       d.fight = null;
+      d.crash = null;
       d.scale = r.range(0.85, 1.05) * (k === n - 1 && n > 2 ? 0.7 : 1); // a calf
     }
   }
@@ -221,6 +305,7 @@ export class Reindeer {
       if (Math.hypot(d.x - c.px, d.z - c.pz) > 560) {
         d.active = false;
         d.fight = null;
+        d.crash = null;
       } else herds.add(d.herd);
     }
     // the herder circles slowly on his snowmobile; his herd follows
@@ -274,6 +359,23 @@ export class Reindeer {
     }
     for (const d of this.deer) {
       if (!d.active) continue;
+      if (d.crash) {
+        this.stepCrash(d, c);
+        c.bodies.push(d);
+        c.obstacles.push(d.x, d.z);
+        continue;
+      }
+      // traffic that didn't stop in time (they brake for reindeer, see below): the same crash physics
+      const tc = this.vehicles?.trafficAt(d.x, d.z, d.r * d.scale) ?? null;
+      if (tc && !d.fight) {
+        this.trafficHit(d, tc);
+        if (d.crash) {
+          c.bodies.push(d);
+          c.obstacles.push(d.x, d.z);
+          continue;
+        }
+      }
+      if (!d.blocker) c.obstacles.push(d.x, d.z); // traffic brakes for any reindeer on the road (blockers push theirs below)
       if (d.fight) {
         // charging / fleeing (moved by the brawl system)
         d.v = 6;
@@ -331,6 +433,363 @@ export class Reindeer {
     }
   }
 
+
+  // ---------------------------------------------------------------- crashes (vehicle strikes)
+
+  /** Is b one of our reindeer? */
+  owns(b: object): boolean {
+    return this.deer.includes(b as Deer);
+  }
+
+  /**
+   * A vehicle hits reindeer b. Momentum exchange with both masses: a slow push shoves it (it stumbles and
+   * trots off); a real strike (> ~23 km/h closing) sweeps its legs at bumper height and it becomes a rigid
+   * body tumbling over the bonnet / windscreen and the snow. Returns null if it is already down.
+   */
+  hit(b: object, h: DeerHit, fromX: number, fromZ: number, time = 0): DeerHitResult | null {
+    const d = b as Deer;
+    if (!this.deer.includes(d) || !d.active) return null;
+    if (d.crash && d.crash.phase !== "limp" && d.crash.phase !== "stumble") return null;
+    if (!Number.isFinite(h.ux + h.uz + h.rel + h.carMass) || h.rel <= 0.3) return null;
+    this.crashStats.hits++;
+    const s = d.scale;
+    // the deer's own motion (walking / trotting)
+    const dvx = -Math.sin(d.yaw) * d.v, dvz = -Math.cos(d.yaw) * d.v;
+    const cr: DeerCrash = d.crash ?? {
+      phase: "stumble", t: 0, dur: 1, body: null, hit: h, proxy: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, len: 4, wid: 1.8, prof: [] },
+      carT: 0, vx: 0, vz: 0, fromX, fromZ, q: new THREE.Quaternion(), p: new THREE.Vector3(), foldF: 0, foldH: 0, flail: 0, head: 0,
+      q0: new THREE.Quaternion(), h0: 0, yawT: 0, peak: 0, puffT: 0, thudT: 0, bonnet: false, seed: (time * 7.13 + d.phase) % 6.28,
+    };
+    cr.hit = h;
+    cr.fromX = fromX;
+    cr.fromZ = fromZ;
+    cr.t = 0;
+    cr.bonnet = false;
+    const g = this.world.heightAt(d.x, d.z);
+    const res: DeerHitResult = { J: 0, down: false, vx: 0, vy: 0, vz: 0 };
+    if (h.rel > 6.5) {
+      // knocked off its feet: rigid body from here on
+      const body = new DeerBody(s);
+      body.pos.set(d.x, g + COM_H * s, d.z);
+      body.q.setFromEuler(E.set(0, d.yaw, 0, "YXZ"));
+      body.vel.set(dvx, 0, dvz);
+      res.J = body.impulse(h.ux, h.uz, h.rel, h.hb, h.carMass, g);
+      cr.body = body;
+      cr.phase = "tumble";
+      cr.carT = h.car ? 2.5 : 0;
+      cr.peak = h.rel;
+      res.down = true;
+      res.vx = body.vel.x;
+      res.vy = body.vel.y;
+      res.vz = body.vel.z;
+      this.crashStats.tumbles++;
+    } else {
+      // shoved: hooves scrabble, it stays up (linear momentum only, e = 0.15)
+      const m = 120 * s * s * s;
+      const J = (1.15 * h.rel) / (1 / m + 1 / h.carMass);
+      res.J = J;
+      cr.vx = dvx * 0.3 + (h.ux * J) / m;
+      cr.vz = dvz * 0.3 + (h.uz * J) / m;
+      cr.body = null;
+      cr.phase = "stumble";
+      cr.carT = h.car ? 1.5 : 0;
+      cr.dur = 0.5 + Math.hypot(cr.vx, cr.vz) * 0.12;
+      cr.peak = Math.max(cr.peak, h.rel);
+      res.vx = cr.vx;
+      res.vz = cr.vz;
+    }
+    d.crash = cr;
+    d.fight = downFight();
+    d.walking = true;
+    d.blocker = false;
+    this.onPuff?.(d.x, d.z, Math.min(1.4, 0.4 + h.rel / 12), h.ux * h.rel * 0.3, h.uz * h.rel * 0.3);
+    return res;
+  }
+
+  /** NPC traffic hit a deer that stepped out too late. */
+  private trafficHit(d: Deer, v: TrafficCar): void {
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const rel = v.v - (-Math.sin(d.yaw) * d.v * fx + -Math.cos(d.yaw) * d.v * fz);
+    const [len, wid] = Vehicles.dims(v.type);
+    const kind = TRAFFIC_KIND[v.type] ?? "car";
+    const prof = kind === "flat" ? [len / 2, 3.0, -len / 2, 3.0] : carProfile(kind, len);
+    const r = this.hit(d, {
+      ux: fx, uz: fz, rel, carMass: TRAFFIC_MASS[v.type] ?? 1400, hb: kind === "flat" ? 0.9 : kind === "snowmobile" ? 0.45 : 0.5,
+      car: (o) => {
+        if (!v.active) return false;
+        o.x = v.x;
+        o.y = v.y;
+        o.z = v.z;
+        o.yaw = v.yaw;
+        o.vx = -Math.sin(v.yaw) * v.v;
+        o.vz = -Math.cos(v.yaw) * v.v;
+        o.len = len;
+        o.wid = wid;
+        o.prof = prof;
+        return true;
+      },
+    }, v.x, v.z);
+    if (!r) return;
+    this.crashStats.traffic++;
+    this.onSound?.("thump", d.x, d.y + 0.8, d.z, Math.min(1.1, 0.4 + rel * 0.06), 0.75);
+    if (rel > 8) this.onSound?.("crunch", d.x, d.y + 0.8, d.z, 0.4, 0.8);
+  }
+
+  private stepCrash(d: Deer, c: Ctx): void {
+    const cr = d.crash!;
+    const dt = c.dt;
+    const s = d.scale;
+    cr.t += dt;
+    cr.puffT -= dt;
+    cr.thudT -= dt;
+    const w = this.world;
+    switch (cr.phase) {
+      case "stumble": {
+        // shoved sideways / forwards: hooves scrabble on the snow (~0.55 g), body leans away from the push
+        let v = Math.hypot(cr.vx, cr.vz);
+        if (v > 1e-3) {
+          const nv = Math.max(0, v - 5.5 * dt);
+          cr.vx *= nv / v;
+          cr.vz *= nv / v;
+        }
+        // it scrambles sideways, off the vehicle's line (legs find grip after ~0.25 s)
+        const ux = cr.hit.ux, uz = cr.hit.uz;
+        const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
+        const sg = Math.abs(lat) > 0.05 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
+        const vlat = cr.vx * -uz + cr.vz * ux;
+        if (cr.t > 0.25 && vlat * sg < 3) {
+          cr.vx += -uz * sg * 6 * dt;
+          cr.vz += ux * sg * 6 * dt;
+        }
+        // a vehicle still rolling into it keeps shoving it along (its bumper face is solid)
+        if (cr.carT > 0 && cr.hit.car) {
+          cr.carT -= dt;
+          const o = cr.proxy;
+          if (cr.hit.car(o)) {
+            const fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw);
+            const ddx = d.x - o.x, ddz = d.z - o.z;
+            const a = ddx * fx + ddz * fz, sd = ddx * -fz + ddz * fx;
+            const front = o.len / 2 + 0.35 * s;
+            if (a > 0 && a < front && Math.abs(sd) < o.wid / 2 + 0.2) {
+              d.x += fx * (front - a);
+              d.z += fz * (front - a);
+              const cv = o.vx * fx + o.vz * fz, dv = cr.vx * fx + cr.vz * fz;
+              if (dv < cv) {
+                const k = cv - dv;
+                cr.vx += fx * k;
+                cr.vz += fz * k;
+                const m = 120 * s * s * s;
+                cr.hit.onCar?.(-fx * k * m, -fz * k * m, 0, k);
+              }
+            }
+          } else cr.carT = 0;
+        }
+        v = Math.hypot(cr.vx, cr.vz);
+        P.set(d.x + cr.vx * dt, 0, d.z + cr.vz * dt);
+        if (w.collide(P, 0.5 * s)) (cr.vx *= 0.3), (cr.vz *= 0.3);
+        if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
+        d.y = w.heightAt(d.x, d.z);
+        cr.p.set(d.x, d.y + COM_H * s, d.z);
+        d.phase += dt * 14; // scrambling legs
+        d.v = Math.max(1, v);
+        if (cr.puffT <= 0 && v > 1.2) {
+          cr.puffT = 0.12;
+          this.onPuff?.(d.x, d.z, Math.min(0.8, v / 6), cr.vx, cr.vz);
+        }
+        if (cr.t > cr.dur + 0.4 || (cr.t > cr.dur && v < 0.6)) this.startLimp(d, cr, 3 + cr.peak * 0.4, false);
+        break;
+      }
+      case "tumble": {
+        const b = cr.body!;
+        b.car = null;
+        if (cr.carT > 0 && cr.hit.car) {
+          cr.carT -= dt;
+          if (cr.hit.car(cr.proxy)) b.car = cr.proxy;
+          else cr.carT = 0;
+        }
+        b.step(dt, w);
+        if (b.carJx || b.carJz || b.hitGlass || b.hitCar) cr.hit.onCar?.(b.carJx, b.carJz, b.hitGlass, b.hitCar);
+        b.carJx = b.carJz = 0;
+        // bonnet / windscreen contact: a dull body thud on sheet metal (once)
+        const onCar = Math.max(b.hitCar, b.hitGlass);
+        if (onCar > 2 && !cr.bonnet) {
+          cr.bonnet = true;
+          this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1.1, 0.5 + onCar * 0.06), 0.6);
+          this.onSound?.("clunk", b.pos.x, b.pos.y, b.pos.z, Math.min(0.8, 0.3 + onCar * 0.04), 0.7);
+        }
+        // landing in the snow: thud + powder; sliding fast: a spray trail
+        if (b.hitGround > 2.2 && cr.thudT <= 0) {
+          cr.thudT = 0.25;
+          this.onSound?.("thump", b.pos.x, b.pos.y, b.pos.z, Math.min(1, 0.35 + b.hitGround * 0.08), 0.7 + Math.random() * 0.15);
+          this.onPuff?.(b.pos.x, b.pos.z, Math.min(1.5, b.hitGround / 4), b.vel.x, b.vel.z);
+          cr.puffT = 0.1;
+        } else if (b.grounded && cr.puffT <= 0) {
+          const hv = Math.hypot(b.vel.x, b.vel.z);
+          if (hv > 2) {
+            cr.puffT = 0.09;
+            this.onPuff?.(b.pos.x, b.pos.z, Math.min(1, hv / 8), b.vel.x, b.vel.z);
+          }
+        }
+        cr.peak = Math.max(cr.peak, b.hitGround);
+        d.x = b.pos.x;
+        d.z = b.pos.z;
+        d.y = w.heightAt(d.x, d.z);
+        cr.q.copy(b.q);
+        cr.p.copy(b.pos);
+        const air = !b.grounded && !b.onCar;
+        const spin = b.w.length();
+        cr.flail += ((air ? 1 : Math.min(1, spin * 0.25)) - cr.flail) * Math.min(1, dt * 6);
+        cr.foldF = cr.foldH = 0;
+        cr.head = Math.sin(c.time * 9 + cr.seed) * 0.5 * cr.flail;
+        if (b.restT > 0.35 || cr.t > 9 || (b.restT > 0.1 && cr.t > 6)) {
+          cr.phase = "stun";
+          cr.t = 0;
+          // harder crash, longer daze (2.5 .. 6 s)
+          cr.dur = clamp(2.5 + cr.peak * 0.25, 2.5, 6) * (0.8 + Math.random() * 0.4);
+          cr.body = null;
+          cr.q0.copy(cr.q);
+          cr.h0 = cr.p.y - d.y;
+        }
+        break;
+      }
+      case "stun": {
+        // lying in the snow, breathing; the odd leg kick, the head comes up near the end
+        const up = Y.set(0, 1, 0).applyQuaternion(cr.q).y;
+        const side = Math.abs(up) < 0.6;
+        cr.flail = 0;
+        cr.foldF = cr.foldH = side ? 0.15 : 1;
+        const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
+        cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
+        cr.head = -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
+        d.phase += dt * 0.5;
+        if (cr.t >= cr.dur) {
+          cr.phase = "rise";
+          cr.t = 0;
+          cr.dur = 1.9;
+          cr.q0.copy(cr.q);
+          cr.h0 = cr.p.y - d.y;
+          // stand up facing the way the body points (its spine projected onto the snow)
+          V.set(0, 0, -1).applyQuaternion(cr.q);
+          cr.yawT = Math.hypot(V.x, V.z) > 0.25 ? Math.atan2(-V.x, -V.z) : d.yaw;
+        }
+        break;
+      }
+      case "rise": {
+        // roll onto the belly (legs tucked), front legs up, then the hind legs
+        const u = cr.t / cr.dur;
+        const u1 = smooth(0, 0.45, u), u2 = smooth(0.45, 1, u);
+        Q.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u2), cr.yawT, 0, "YXZ"));
+        if (u2 > 0) cr.q.copy(Q);
+        else cr.q.copy(cr.q0).slerp(Q, u1);
+        const g = w.heightAt(d.x, d.z);
+        const hS = 0.5 * s, hU = COM_H * s;
+        const hh = u2 > 0 ? hS + (hU - hS) * u2 : cr.h0 + (hS - cr.h0) * u1;
+        cr.p.set(d.x, g + hh, d.z);
+        cr.foldF = 1 - smooth(0.45, 0.75, u);
+        cr.foldH = 1 - smooth(0.65, 1, u);
+        cr.flail = 0;
+        cr.head = -0.3 + u * 0.3;
+        d.y = g;
+        if (u >= 1) {
+          d.yaw = cr.yawT;
+          if (Math.random() < 0.6) this.onSay?.(SNORT[Math.floor(Math.random() * SNORT.length)], d.x, d.y + 2.1 * s, d.z);
+          this.startLimp(d, cr, 5 + Math.random() * 3, true);
+        }
+        break;
+      }
+      case "limp": {
+        // trots off away from the car (and the player), favouring one leg, then calms down
+        // off the vehicle's line: sideways and onwards (diagonally off the road), away from the player on foot
+        const ux = cr.hit.ux, uz = cr.hit.uz;
+        const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
+        const sg = Math.abs(lat) > 0.3 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
+        const px = d.x - c.px, pz = d.z - c.pz;
+        const pd = Math.hypot(px, pz);
+        const foot = c.pmode !== "drive" && pd < 12 ? 1 : 0;
+        let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)), tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
+        if (Math.hypot(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
+        d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
+        const k = cr.t / cr.dur;
+        d.v = (cr.vx || 3.6) * (1 - 0.6 * smooth(0.5, 1, k));
+        d.walking = true;
+        P.set(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
+        w.collide(P, 0.6 * s);
+        if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
+        d.y = w.heightAt(d.x, d.z);
+        d.phase += d.v * dt * 4.2;
+        d.graze = Math.max(0, d.graze - dt);
+        if (cr.t >= cr.dur) {
+          d.crash = null;
+          d.t = 1;
+          d.walking = false;
+          d.v = 0;
+        }
+        break;
+      }
+    }
+    const tr = this.crashStats;
+    tr.last = { phase: cr.phase, x: d.x, y: cr.phase === "tumble" || cr.phase === "stun" || cr.phase === "rise" ? cr.p.y : d.y, z: d.z, up: Y.set(0, 1, 0).applyQuaternion(cr.q).y, v: cr.body ? cr.body.vel.length() : d.v };
+  }
+
+  private startLimp(d: Deer, cr: DeerCrash, dur: number, limp: boolean): void {
+    cr.phase = "limp";
+    cr.t = 0;
+    cr.dur = dur;
+    cr.vx = limp ? 3.2 + Math.random() * 1.2 : 2.6; // trot speed (vx reused)
+    cr.vz = limp ? 1 : 0; // limp flag
+    cr.body = null;
+    d.fight = null;
+    d.walking = true;
+  }
+
+  /** A reindeer in a crash: the rigid body's pose (COM + orientation), legs flailing / tucked / getting up. */
+  private renderCrash(d: Deer, cr: DeerCrash, n: number, time: number): void {
+    const s = d.scale;
+    if (cr.phase === "stumble") {
+      // upright, leaning away from the push, legs scrabbling
+      const v = Math.hypot(cr.vx, cr.vz);
+      const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
+      const rx = Math.cos(d.yaw), rz = -Math.sin(d.yaw);
+      const lean = Math.min(0.3, v * 0.07);
+      const pf = v > 1e-3 ? (cr.vx * fx + cr.vz * fz) / v : 0, pr = v > 1e-3 ? (cr.vx * rx + cr.vz * rz) / v : 0;
+      // pushed along +right: the top lags behind, i.e. rolls towards -right (rotation about forward)
+      Q.setFromEuler(E.set(pf * lean, d.yaw, pr * lean, "YXZ"));
+      cr.q.copy(Q);
+      cr.p.set(d.x, d.y + COM_H * s, d.z);
+      cr.flail = 0.5;
+      cr.foldF = cr.foldH = 0;
+      cr.head = 0.2;
+    }
+    // model origin = ground below the body centre = COM - R (0, COM_H, 0)
+    V.set(0, -COM_H * s, 0).applyQuaternion(cr.q).add(cr.p);
+    S.setScalar(s);
+    M.compose(V, cr.q, S);
+    this.body.setMatrixAt(n, M);
+    this.body.setColorAt(n, d.tint);
+    // head: flops with the tumble; lies on the snow while stunned
+    E.set(cr.head + (cr.phase === "stun" ? -0.2 : 0), Math.sin(time * 5 + cr.seed) * 0.3 * cr.flail, 0, "YXZ");
+    T.makeRotationFromEuler(E).setPosition(0, 1.12, -0.55);
+    Mh.multiplyMatrices(M, T);
+    this.head.setMatrixAt(n, Mh);
+    this.head.setColorAt(n, d.tint);
+    for (let k = 0; k < 4; k++) {
+      const front = k < 2;
+      const side = k % 2 ? 1 : -1;
+      const fold = front ? cr.foldF : cr.foldH;
+      // tucked: front legs fold back under the chest, hind legs forward under the belly
+      const tuck = fold * (front ? -1.45 : 1.45);
+      const ph = time * (cr.phase === "stumble" ? 16 : 11) + cr.seed + k * 1.9;
+      const fl = Math.sin(ph) * 0.9 * cr.flail + Math.sin(ph * 1.7) * 0.25 * cr.flail;
+      // lying on the side: legs a little apart and forward/back
+      const rest = cr.phase === "stun" && fold < 0.5 ? (front ? -0.35 : 0.3) : 0;
+      E.set(tuck + fl + rest, 0, side * (0.08 + 0.35 * cr.flail * Math.abs(Math.sin(ph * 0.6))), "XYZ");
+      T.makeRotationFromEuler(E).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
+      Mb.multiplyMatrices(M, T);
+      this.legs.setMatrixAt(n * 4 + k, Mb);
+      this.legs.setColorAt(n * 4 + k, d.tint);
+    }
+  }
+
   render(c: Ctx): void {
     let n = 0;
     const H = this.herder;
@@ -352,11 +811,18 @@ export class Reindeer {
     for (const d of this.deer) {
       if (!d.active) continue;
       if (lodFor(c, d.x, d.y, d.z, 500) < 0) continue;
+      const cr = d.crash;
+      if (cr && cr.phase !== "limp") {
+        this.renderCrash(d, cr, n, c.time);
+        n++;
+        continue;
+      }
+      const limp = cr && cr.vz > 0 ? 1 : 0;
       const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
       const pitch = Math.atan2(this.world.heightAt(d.x + fx, d.z + fz) - this.world.heightAt(d.x - fx, d.z - fz), 2);
       E.set(clamp(pitch, -0.4, 0.4), d.yaw, 0, "YXZ");
       Q.setFromEuler(E);
-      P.set(d.x, d.y + Math.abs(Math.sin(d.phase)) * 0.02 * d.v, d.z);
+      P.set(d.x, d.y + Math.abs(Math.sin(d.phase)) * 0.02 * d.v - limp * Math.max(0, Math.sin(d.phase)) * 0.06, d.z);
       S.setScalar(d.scale);
       M.compose(P, Q, S);
       this.body.setMatrixAt(n, M);
@@ -373,7 +839,8 @@ export class Reindeer {
         const front = k < 2;
         const side = k % 2 ? 1 : -1;
         const ph = d.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
-        const swing = Math.sin(ph) * 0.45 * Math.min(1, d.v);
+        // limping: the hind left leg is favoured (short, stiff steps)
+        const swing = Math.sin(ph) * 0.45 * Math.min(1, d.v) * (limp && k === 2 ? 0.35 : 1);
         T.makeRotationX(swing).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
         Mh.multiplyMatrices(M, T);
         this.legs.setMatrixAt(n * 4 + k, Mh);

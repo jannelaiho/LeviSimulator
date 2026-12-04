@@ -20,7 +20,7 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
-import { HIT_THROW, validParked, type WireParked } from "./protocol";
+import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 
@@ -80,7 +80,7 @@ export class Net {
   /** (crash) car damage / rollover bits while driving (src/drive/crash.ts; F.carDmgA/B, F.carFlip) */
   crashBits?: () => number;
   /** Another player hit us (src/player/brawl turns this into a getHit command). */
-  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw", nick: string, ax: number, az: number, weapon: number) => void;
+  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number) => void;
   /** Someone is robbing us while we're down (src/player/crime.ts answers with sendLoot). */
   onRobbed?: (robber: number, nick: string) => void;
   /** The player we robbed handed over euros. */
@@ -183,6 +183,7 @@ export class Net {
         quest: (id, nick, op, qid, data) => this.onQuest?.(id, nick, op, qid, data),
         robbed: (id, nick) => this.onRobbed?.(id, nick),
         parked: (id, pk) => this.onParked?.(id, pk), // (netsync)
+        shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch), // (guns)
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
         status: (s, why) => this.onStatus(s, why),
       },
@@ -309,6 +310,21 @@ export class Net {
     return best;
   }
 
+  // ---------------------------------------------------------------- (guns) src/player/guns.ts
+
+  /** Another player fired a gun (weapon index; their position; aim yaw / pitch in radians). */
+  onShot?: (id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number) => void;
+  /** We fired a gun: the others see the flash and hear the bang. */
+  sendShot(weapon: number, yaw: number, pitch: number): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["b", weapon, Math.round(yaw * 1000), Math.round(pitch * 1000)]);
+  }
+  /** Our shot hit remote player `id` (the server checks range; the victim is knocked down). */
+  shotHit(id: number, weapon: number): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["x", id, HIT_SHOT, weapon]);
+  }
+
   /** A thrown snowball / bottle (weapon index) hit remote player `id`. */
   throwHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
@@ -368,7 +384,7 @@ export class Net {
       }
       return;
     }
-    const k = kind === HIT_THROW ? "throw" : (SWING_KINDS[kind] ?? "punch");
+    const k = kind === HIT_SHOT ? "shot" : kind === HIT_THROW ? "throw" : (SWING_KINDS[kind] ?? "punch");
     const weapon = kind === 2 ? 0 : kmh; // swings / throws carry the improvised weapon index here
     const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
     if (target === this.selfId) {
@@ -381,7 +397,7 @@ export class Net {
     }
     if (attacker === this.selfId) return; // drawn locally already
     const r = this.remotes.map.get(target);
-    const wb = weapon ? this.weaponBurst?.(weapon) : null;
+    const wb = k === "shot" ? "" : weapon ? this.weaponBurst?.(weapon) : null; // (guns) no comic text for a gunshot
     if (r?.visible && r.cur) this.pow?.(wb ?? (k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!"), r.cur.x, r.head.y, r.cur.z, k === "haymaker");
   }
 

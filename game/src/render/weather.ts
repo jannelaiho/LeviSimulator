@@ -27,7 +27,7 @@ export interface WeatherState {
   /** aurora detail: 0 = simple (low tier), 1 = full */
   detail: number;
   /** debug: force values (e.g. window.__leviWeather.force = { snow: 1 }) */
-  force: Partial<Pick<WeatherState, "snow" | "cloud" | "activity">>;
+  force: Partial<Pick<WeatherState, "snow" | "cloud" | "activity" | "windX" | "windZ">>;
   /** debug: shift the weather clock (ms) */
   offsetMs: number;
 }
@@ -157,8 +157,8 @@ export function weatherFrame(s: SimState, dt: number, serverNow: number, active:
   weather.snow = f.snow ?? w.snow;
   weather.cloud = f.cloud ?? (f.snow !== undefined ? clamp01(Math.max(f.snow * 2.5, 0)) : w.cloud);
   weather.activity = f.activity ?? w.activity;
-  weather.windX = w.windX;
-  weather.windZ = w.windZ;
+  weather.windX = f.windX ?? w.windX; // (flags) force.windX / windZ: debug wind for the flag cloth
+  weather.windZ = f.windZ ?? w.windZ;
   const hour = (s.time % 1440) / 60;
   const clear = (1 - weather.cloud) * (1 - weather.cloud);
   weather.aurora = weather.activity * clear * darkness(hour);

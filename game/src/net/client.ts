@@ -21,6 +21,8 @@ export interface NetHandlers {
   robbed?(robber: number, nick: string): void;
   /** the player we robbed handed over `amount` euros */
   loot?(victim: number, nick: string, amount: number): void;
+  /** (guns) another player fired a gun (ax/az metres, yaw/pitch radians) */
+  shot?(id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number): void;
   /** (netsync) another player's sim moved a parked car (validated payload) */
   parked?(id: number, p: WireParked): void;
   status(s: NetStatus, why: string): void;
@@ -212,6 +214,10 @@ export class NetClient {
         if (pk) h.parked?.(m[1] as number, pk);
         break;
       }
+      case "B": // (guns) someone fired
+        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number" && typeof m[4] === "number" && typeof m[5] === "number" && typeof m[6] === "number")
+          h.shot?.(m[1], m[2], m[3] / 100, m[4] / 100, m[5] / 1000, m[6] / 1000);
+        break;
       case "R":
         if (typeof m[1] === "number") h.robbed?.(m[1], String(m[2] ?? "Someone"));
         break;

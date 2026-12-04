@@ -3,7 +3,7 @@
  * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
  * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
  */
-import { throwPose } from "../combat/weapons";
+import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
@@ -13,6 +13,7 @@ import { snowSoftness } from "../fx/snowDepth";
 import { playerLook } from "../npc/look";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
+import { peePose } from "./emotes"; // (pee)
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
@@ -109,7 +110,7 @@ export class Avatar {
   /** emote overlay on the target pose (src/player/wheels.ts) */
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
-  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1 };
+  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -297,6 +298,7 @@ export class Avatar {
       t.armOutR = 0.25;
       if (mode === "ski") t.poleR = 2.9;
     }
+    if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) gunPose(t, h.gun, h.aim, h.aimPitch); // (guns) low ready .. shouldered
     if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
       // throwing a snowball / bottle (src/player/crime.ts): wind-up, release, follow-through
       throwPose(t, h.throwAt);
@@ -350,6 +352,7 @@ export class Avatar {
     // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
+    if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // (pee) src/sim/pee.ts
 
     // smooth towards the target pose (snaps on mode change)
     const cur = this.pose as unknown as Record<string, number>;
@@ -444,7 +447,7 @@ export class Avatar {
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     this.gYaw = p.yaw;
     const tr = dy / dt;
-    this.gTurn += ((Number.isFinite(tr) && Math.abs(tr) < 12 ? tr : 0) - this.gTurn) * (1 - Math.exp(-6 * dt));
+    this.gTurn += ((Number.isFinite(tr) && Math.abs(tr) < 12 ? tr : 0) - this.gTurn) * (1 - Math.exp(-3 * dt)); // slow: mouse jitter shouldn't rock the body
     const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5);
     this.gSoft += ((Number.isFinite(soft) ? soft : 0) - this.gSoft) * (1 - Math.exp(-3 * dt));
     this.gPhase = (this.gPhase + stridePhase(dist, this.gSpeed, this.gSoft)) % (Math.PI * 200);

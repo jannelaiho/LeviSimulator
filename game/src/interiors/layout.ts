@@ -336,7 +336,7 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   const doorX = -W / 2 + 2.6;
   exitDoor(l, doorX, D);
   // coat hooks by the door
-  l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.4, { yaw: FACE.west, n: 5 });
+  l.prop("coatRack", -W / 2 + 0.15, D / 2 - 1.1, { yaw: FACE.west, n: 3 }); // (bargames) shorter: the games-room door is next to it
 
   // --- bar counter along the north wall
   const cx0 = -W / 2;
@@ -422,6 +422,8 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   l.point("jukebox", W / 2 - 1.2, D / 2 - 2.8, 1.0, "Jukebox: change the music");
   // WC behind the east wall
   toiletRoom(l, W / 2, D / 2 - 4.6, W / 2 + 2.2, D / 2 - 0.8, D / 2 - 1.6, 2.6);
+  // (bargames) games room behind the west wall: dartboard + oche, arm-wrestling table
+  gamesRoom(l, W, D, wood);
 
   l.light(-1, h - 0.3, 0, "#ffc27a", 5, 14);
   l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffb35a", 4, 9);
@@ -431,6 +433,40 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
     music: "schlager",
   });
+}
+
+/**
+ * (bargames) Small games room off a bar's west wall (door between the fireplace and the coat rack):
+ * a dartboard on its north wall with the oche 2.37 m in front, and a table where a large local waits
+ * for arm-wrestling challengers. Props "dartboard" / "oche" / "armTable" are found by
+ * src/interiors/darts.ts and armwrestle.ts; the wrestler and the darts local are NPC spots.
+ */
+function gamesRoom(l: L, W: number, D: number, wood: string): void {
+  const zd = D / 2 - 2.5;
+  const x1 = -W / 2, x0 = x1 - 4.2;
+  const z0 = zd - 3.6, z1 = zd + 1.9;
+  const h = 2.9;
+  l.room("Games", x0, z0, x1, z1, h, "#5e3d24", wood, "#4b2f1b", { logs: true });
+  l.door(x1, zd, "z", 1.0, "#5a3a22");
+  l.prop("sign", x1 + 0.07, zd, { y: 2.45, yaw: FACE.west, s: "DARTS", c: "#ffcf6a", c2: "#2a1608", w: 0.9, h: 0.28 });
+  // darts lane along the west side
+  const bx = x0 + 1.3;
+  l.prop("dartboard", bx, z0 + 0.02, { y: 1.73, yaw: FACE.south });
+  l.prop("sign", bx + 0.85, z0 + 0.03, { y: 1.95, w: 0.5, h: 0.62, s: "301", c: "#f4f4f0", c2: "#1d2a22", yaw: FACE.south });
+  l.prop("oche", bx, z0 + 2.37, { w: 0.7 });
+  l.prop("pendant", bx + 0.9, z0 + 1.6, { y: h, c: "#ffe2a8" }); // off the throwing line
+  l.spot(bx + 1.0, z0 + 2.85, -0.35, "drink", 0, "darts local", { outfit: "local" });
+  // arm-wrestling table on the east side (chairs west / east, the local sits west facing east)
+  const tx = x1 - 1.35, tz = z0 + 1.3;
+  l.prop("armTable", tx, tz, { w: 0.75, d: 0.75, c: "#5a3820" });
+  l.solid(tx, tz, 0.64, 0.64);
+  l.prop("chair", tx - 0.755, tz, { yaw: -H_PI, c: "#4a2f1b" });
+  l.prop("chair", tx + 0.755, tz, { yaw: H_PI, c: "#4a2f1b" });
+  l.seatNpc(tx - 0.755, tz, -H_PI, 0.47, "chair", 0, "arm wrestler", "sit", "local");
+  l.seat(tx + 0.755, tz, H_PI, 0.47, "chair");
+  l.prop("pendant", tx, tz, { y: h, c: "#ffb347" });
+  l.prop("antlers", x0 + 0.06, z0 + 3.2, { y: 2.2, yaw: FACE.west });
+  l.prop("pelt", x0 + 2.6, z1 - 0.05, { y: 1.9, yaw: 0 });
 }
 
 // ------------------------------------------------------------------ CLUB
@@ -805,6 +841,8 @@ function rental(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): 
   l.spot(-W / 2 + 1.4, 1.3, H_PI, "talk", 0.4, "skier", { outfit: "ski" });
   l.spot(2.4, 1.2, 0.3, "phone", 0.5, "skier", { outfit: "ski" });
   l.prop("poster", W / 2 - 0.06, D / 2 - 1.8, { y: 1.6, yaw: FACE.east, s: "LEVI" });
+  // (guns) the hunting & fishing corner: guns and ammo are sold at the counter (src/player/guns.ts)
+  l.prop("sign", W / 2 - 0.07, -0.6, { y: 2.75, w: 2.6, h: 0.42, s: "ERÄ-PÖLLÖ · HUNTING & FISHING", c: "#f2e6c8", c2: "#3d4a2a", yaw: FACE.west });
   l.light(-1.5, h - 0.2, 0, "#f4f8ff", 5, 12);
   l.light(2.5, h - 0.2, 0.5, "#f4f8ff", 4, 12);
   l.prop("tubeLights", 0, 0, { y: h - 0.05, w: W - 2, d: D - 2, n: 3 });

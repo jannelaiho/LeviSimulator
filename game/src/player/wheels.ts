@@ -15,7 +15,8 @@
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { drinkName, reachable } from "../sim";
-import { WEAPONS } from "../combat/weapons";
+import { GUNS, WEAPONS, isGun } from "../combat/weapons";
+import { ownedGuns } from "../sim/guns"; // (guns)
 import type { Controls } from "./controls";
 import type { Avatar } from "./avatar";
 import type { NpcSystem } from "../npc";
@@ -306,11 +307,21 @@ export class Wheels {
         ? { icon: "🚬", label: "Light up", sub: inside ? "…indoors? bold." : `${cigs} in the pack`, disabled: busy, run: push({ type: "carry", cmd: { a: "use", smoke: true } }) }
         : { icon: "🚬", label: "No smokes", sub: "the shop sells them", disabled: true };
 
-    const weapon: EquipSlot = wp && wdef
+    let weapon: EquipSlot = wp && wdef
       ? wdef.throwable && (walk || ski)
         ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
         : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
       : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
+    // (guns) src/player/guns.ts: draw an owned gun (the next one if one is drawn), or sling the only one
+    const guns = ownedGuns(s);
+    if (guns.length && (!wp || isGun(wp.id))) {
+      const cur = wp && isGun(wp.id) ? guns.indexOf(wp.id) : -1;
+      const next = guns[(cur + 1) % guns.length];
+      const rounds = (id: typeof next) => `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
+      if (cur >= 0 && guns.length === 1) weapon = { icon: "🎯", label: `Sling the ${WEAPONS[next].name.toLowerCase()}`, sub: rounds(next), run: push({ type: "crime", cmd: { a: "gun", op: "holster", w: next } }) };
+      else if (!(walk || ski)) weapon = { icon: "🎯", label: WEAPONS[next].name, sub: inside ? "not indoors" : "not now", disabled: true };
+      else weapon = { icon: "🎯", label: `${cur >= 0 ? "Swap to" : "Draw"} the ${WEAPONS[next].name.toLowerCase()}`, sub: `${rounds(next)} · RMB aim`, run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }) };
+    }
 
     const handsFull = !!(wp || hand || smoke);
     const free: EquipSlot = handsFull

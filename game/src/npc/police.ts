@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
-import { lodFor, type Body, type Ctx } from "./common";
+import { lodFor, unseen, type Body, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
@@ -418,7 +418,8 @@ export class PoliceForce {
       van.t += dt;
       this.updateVan(c, van, pursue);
       for (const of of van.officers) this.updateOfficer(c, of, pursue);
-      if (van.state === "leave" && (van.t > 25 || Math.hypot(van.v.x - c.px, van.v.z - c.pz) > 230)) this.vans.splice(i, 1);
+      // gone only when nobody sees it go (or it's far / it's been ages)
+      if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && (Math.hypot(van.v.x - c.px, van.v.z - c.pz) > 230 || (van.t > 8 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || van.t > 120)) this.vans.splice(i, 1);
     }
 
     // can they see the player?

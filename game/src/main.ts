@@ -45,12 +45,14 @@ import { IceView } from "./player/ice";
 import { ActionKeys, promptFor } from "./player/actions";
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
+import { PeeGlue } from "./player/pee"; // (pee)
 import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
 import type { Look } from "./npc/rig";
 import { Graphics, mountQualitySetting } from "./render";
 import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
+import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -215,6 +217,7 @@ async function main(): Promise<void> {
   brawl.toast = (text) => hud.toast({ text, kind: "bad" });
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
+  crime.guns.attach(rig, camera); // (guns) aiming camera, recoil, crosshair (src/player/guns.ts)
   drive.connectNet(net, commands);
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
@@ -310,6 +313,10 @@ async function main(): Promise<void> {
     getState: () => state, toggleMap, toast: (text) => hud.toast({ text, kind: "info" }),
     openPhone: () => phone.open(),
   });
+  // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
+  const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state });
+  // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
+  const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
     hudRoot: hud.root, controls, rig, world, net, events, interiors, wheels: () => wheels, commands,
@@ -548,6 +555,7 @@ async function main(): Promise<void> {
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
+    pee.update(paused ? 0 : dt, state); // (pee)
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
     gfx.setHour(hourOfDay(state));
@@ -571,7 +579,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear };
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

@@ -62,6 +62,8 @@ interface Ped extends Body {
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
 interface Stander extends Body {
   look: Look;
+  /** facing at its post (the outdoor bar counter keeps it) */
+  hyaw?: number;
   variant: number;
   seed: number;
   drunk: number;
@@ -715,7 +717,7 @@ export class Pedestrians {
   private stander(r: Rng, x: number, z: number, yaw: number, look: Look, sk: StandKind, role: Role, extra: Partial<Stander> = {}): Stander {
     const s: Stander = {
       x, y: this.world.heightAt(x, z), z, r: 0.38, h: 1.95 * look.scale, role, look, yaw, talkYaw: yaw, variant: 0,
-      seed: r.next() * 100, drunk: 0, skis: false, talkT: 0, sk, hx: x, hz: z, kind: "person", fight: null, friends: null,
+      seed: r.next() * 100, drunk: 0, skis: false, talkT: 0, sk, hx: x, hz: z, hyaw: yaw, kind: "person", fight: null, friends: null,
       ...extra,
     };
     s.onTalk = () => {
@@ -958,6 +960,8 @@ export class Pedestrians {
       for (const s of g) {
         c.bodies.push(s);
         const lod = lodFor(c, s.x, s.y, s.z);
+        // the outdoor bar counter stays put at the bartender's post (turning to talk / fleeing a fight doesn't move it)
+        if (s.sk === "bartender" && lodFor(c, s.hx, s.y, s.hz) >= 0) c.batch.addCounter(s.hx, this.world.heightAt(s.hx, s.hz), s.hz, s.hyaw ?? s.yaw);
         if (lod < 0) continue;
         if (B && B.pose(s, pose, c.time)) {
           c.batch.add(s.x, s.y, s.z, s.yaw, pose, s.look, lod);

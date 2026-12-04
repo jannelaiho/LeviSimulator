@@ -1,0 +1,76 @@
+/** (outgames) Shared bits of the outdoor minigames (src/minigames): context, overlay panel, small helpers. */
+import type * as THREE from "three";
+import type { Command, SimState } from "../sim";
+import type { World } from "../types";
+import type { NpcSystem } from "../npc";
+import type { CameraRig } from "../player/cameraRig";
+import type { Controls } from "../player/controls";
+import type { CharacterBatch, Pose } from "../npc/rig";
+
+export interface MgCtx {
+  scene: THREE.Scene;
+  world: World & { stats?: { square?: [number, number] } };
+  npcs: NpcSystem;
+  rig: CameraRig;
+  controls: Controls;
+  commands: Command[];
+  getState: () => SimState;
+  hudRoot: HTMLElement;
+  toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
+}
+
+/** One minigame (render + input side). */
+export interface Minigame {
+  /** takes over the keyboard while true */
+  readonly active: boolean;
+  /** key down/up while active (already filtered to non-repeat downs + all ups). */
+  key(code: string, down: boolean): void;
+  mouse(button: number, down: boolean): void;
+  /** player pose overlay while active (return smoothing rate) */
+  pose(t: Pose, time: number): number | null;
+  update(dt: number, s: SimState, camPos: THREE.Vector3): void;
+  /** NPC figures for the shared CharacterBatch (only called when near) */
+  figures(b: CharacterBatch, time: number, camPos: THREE.Vector3): void;
+  /** world position for distance culling / minimap */
+  readonly spot: { x: number; z: number } | null;
+  quit(): void;
+}
+
+const CSS = `
+.mg{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);padding:8px 12px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px}
+.mg.show{display:block}
+.mg h3{margin:0 0 4px;font-size:14px;color:#bfe3ff;letter-spacing:.03em}
+.mg canvas{display:block;margin:2px auto 4px;border-radius:6px}
+.mg .msg{font-size:13px;min-height:18px;color:#fff;text-shadow:0 1px 2px #000}
+.mg .help{font-size:11px;color:#9fb3d8;margin-top:3px}
+.mg table{margin:2px auto 4px;font-size:13px;border-collapse:collapse}
+.mg td{padding:1px 7px;text-align:left}
+.mg tr.turn td{color:#ffe680;font-weight:700}
+.mg tr.out td{color:#7a8496;text-decoration:line-through}
+`;
+
+export function mgPanel(parent: HTMLElement, title: string, w: number, h: number): { el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; msg: HTMLElement; help: HTMLElement; extra: HTMLElement; title: HTMLElement } {
+  if (!document.getElementById("mg-css")) {
+    const st = document.createElement("style");
+    st.id = "mg-css";
+    st.textContent = CSS;
+    document.head.append(st);
+  }
+  const el = document.createElement("div");
+  el.className = "panel mg";
+  el.innerHTML = `<h3></h3><div class="extra"></div><canvas width="${w}" height="${h}"></canvas><div class="msg"></div><div class="help"></div>`;
+  el.querySelector("h3")!.textContent = title;
+  parent.append(el);
+  const cv = el.querySelector("canvas")!;
+  return { el, cv, g: cv.getContext("2d")!, msg: el.querySelector(".msg")!, help: el.querySelector(".help")!, extra: el.querySelector(".extra")!, title: el.querySelector("h3")! };
+}
+
+export const TAU = Math.PI * 2;
+export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export function pickR<T>(a: readonly T[]): T {
+  return a[Math.floor(Math.random() * a.length)];
+}
+export function gauss(): number {
+  return (Math.random() + Math.random() + Math.random() - 1.5) / 0.5;
+}

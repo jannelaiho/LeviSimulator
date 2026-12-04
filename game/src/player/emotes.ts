@@ -33,6 +33,35 @@ export const EMOTES: EmoteDef[] = [
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
 ];
 export const EMOTE_COUNT = EMOTES.length;
+/** (pee) wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
+export const PEE_EMOTE = 9;
+
+/**
+ * (pee) Standing, feet apart, hands together in front at hip height, a small sway; head down, then a
+ * thoughtful look at the sky. at = seconds since it started. Returns the smoothing rate.
+ */
+export function peePose(p: Pose, at: number): number {
+  const k = smooth(clamp(at * 2.5, 0, 1));
+  p.crouch = 0.02;
+  p.hipL = p.hipR = 0.02;
+  p.kneeL = p.kneeR = 0.08;
+  p.legOutL = p.legOutR = 0.1;
+  p.torsoPitch = 0.08 * k;
+  p.torsoRoll = 0;
+  p.torsoYaw = 0;
+  p.pelvisYaw = 0;
+  p.shL = p.shR = 0.18 * k;
+  p.armOutL = p.armOutR = 0.04;
+  p.elbowL = p.elbowR = 0.15 + 0.6 * k;
+  p.twistL = p.twistR = 0.9 * k;
+  p.cup = false;
+  p.headPitch = at < 2.2 ? 0.3 * k : -0.25;
+  p.headYaw = at < 2.2 ? 0 : 0.2 * Math.sin(at * 0.7);
+  p.rootRoll = 0.025 * Math.sin(at * 1.3);
+  p.rootPitch = 0;
+  p.expr = 0;
+  return 8;
+}
 export const emoteDef = (id: number): EmoteDef | null => EMOTES[id - 1] ?? null;
 
 export const emoteToBits = (id: number): number => (id & 15) << EMOTE_SHIFT;
@@ -47,6 +76,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
  * Returns the pose smoothing rate to use.
  */
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
+  if (id === PEE_EMOTE) return peePose(p, at); // (pee)
   const def = emoteDef(id);
   if (!def) return 14;
   // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
@@ -236,7 +266,7 @@ export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (!id || !emoteDef(id)) {
+  if (!id || (!emoteDef(id) && id !== PEE_EMOTE)) {
     if (e) e.id = 0;
     return rate;
   }

@@ -38,7 +38,7 @@ export interface FightState {
   wph?: number;
   wsp?: number;
 }
-export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer";
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear"; // (bear) src/npc/bear.ts
 
 /** Something the player can bump into / talk to / punch. */
 export interface Body {
@@ -60,6 +60,19 @@ export interface Body {
   /** called when the player talks to it (e.g. to stop and face the player) */
   onTalk?: (px: number, pz: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */
+  /**
+   * (bear) Bodies with their own hit reactions (src/npc/bear.ts). When set, the brawl system never gives
+   * the body a `fight` state: strikes (punches, weapons, projectiles via npcs.hitBody) call strike(),
+   * car / skier launches call launch(), shoves / scares / chain bumps are ignored.
+   */
+  react?: BodyReact | null;
+}
+
+/** (bear) See Body.react. dmg = the blow's damage (bare fist 1, weapons / projectiles their AttackMod.dmg). */
+export interface BodyReact {
+  strike(dmg: number, fx: number, fz: number, weapon: boolean): void;
+  /** returns true when it took the hit (false = ignore, e.g. already down) */
+  launch(vx: number, vy: number, vz: number): boolean;
 }
 
 export interface Ctx {

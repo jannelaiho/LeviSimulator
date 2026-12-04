@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { box, C, cyl, deform, Proto, sphere, type Part } from "../world/mesh";
+import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 
 export function protoGeo(parts: Part[]): THREE.BufferGeometry {
   const p = new Proto(parts);
@@ -118,7 +119,8 @@ function pole(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.03, 0.03, 1.8, 5).translate(0, 0.9, 0), color: C("#ffffff") }]);
 }
 function gateFlag(): THREE.BufferGeometry {
-  return protoGeo([{ geo: box(0.9, 0.6, 0.02).translate(0, 1.4, 0), color: C("#ffffff") }]);
+  // (flags) subdivided so the billow shader (render/flagCloth.ts, "gate") can bend it between the poles
+  return protoGeo([{ geo: new THREE.BoxGeometry(0.9, 0.6, 0.02, 8, 4, 1).translate(0, 1.4, 0), color: C("#ffffff") }]);
 }
 function suitcase(): THREE.BufferGeometry {
   return protoGeo([
@@ -271,7 +273,10 @@ export class EventProps {
     this.sleighs = new InstBatch(sleigh(), lam, 10, "ev-sleigh");
     this.bus = new InstBatch(bus(), lam, 2, "ev-bus");
     this.poles = new InstBatch(pole(), lam, 80, "ev-poles");
+    const gateCloth = { hw: 0.45, y0: 1.7, h: 0.6 };
+    applyFlagCloth(flagMat, "gate", gateCloth);
     this.flags = new InstBatch(gateFlag(), flagMat, 40, "ev-flags");
+    hookFlagMesh(this.flags.mesh, flagDepthMaterial("gate", gateCloth));
     this.cases = new InstBatch(suitcase(), caseMat, 40, "ev-cases");
     this.huts = new InstBatch(hut(), lam, 4, "ev-huts");
     this.banners = new InstBatch(banner(), lam, 6, "ev-banners");

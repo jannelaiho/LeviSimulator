@@ -229,6 +229,9 @@ const ROLE_LINES: Record<string, string[]> = {
   bassist: ["\"Nobody notices the bass player. Thanks for noticing.\"", "*nods to the beat. Says nothing. A true Finnish bassist.*"],
   drummer: ["\"WHAT? I CAN'T HEAR YOU! I'M THE DRUMMER!\"", "*twirls a stick, drops it, pretends that was the plan*"],
   keyboardist: ["\"This keyboard has a 'humppa' button. I'm not allowed to press it. Yet.\""],
+  // (bargames) interiors/darts.ts, armwrestle.ts
+  "arm wrestler": ["\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"", "*cracks knuckles one at a time. It takes a while. He has big knuckles.*"],
+  "darts local": ["\"301, straight out. Loser buys the next round and tells nobody.\"", "\"I aim at the 20. Sometimes the 20 moves.\""],
   friend: ["\"You found it! Most people get lost at the third reindeer.\"", "\"Sauna in ten minutes. Then the snow. Then regret.\"", "\"Teemu is 30! Teemu, say something! ...Teemu is asleep.\"", "\"Have a sausage. Have two. It's a mökki law.\""],
 };
 
@@ -248,6 +251,11 @@ export class InteriorLife {
   pOverlay: ((p: Pose) => void) | null = null;
   /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
   pHold: ((p: Pose) => void) | null = null;
+  /** (bargames) minigame layer on the player's pose + drawn position (last word, darts / arm wrestling) */
+  pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
+  /** (bargames) minigame layer on an NPC's pose + drawn position (by spot role) */
+  npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
+  private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
   /** where / how the player figure was drawn this frame (hand-held props: src/player/weaponView.ts) */
   readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -425,6 +433,13 @@ export class InteriorLife {
         default:
           idlePose(p, t, n.spot.role === "bouncer" ? 2 : 3, n.seed);
       }
+      if (this.npcGame) {
+        // (bargames)
+        const d = this.gd;
+        d.x = x; d.y = y; d.z = z; d.yaw = yaw;
+        this.npcGame(s.role, p, d);
+        x = d.x; y = d.y; z = d.z; yaw = d.yaw;
+      }
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
@@ -538,6 +553,13 @@ export class InteriorLife {
     if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && seatY === null && !anim) this.pHold(p);
     if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
+    if (this.pGame) {
+      // (bargames)
+      const d = this.gd;
+      d.x = rx; d.y = ry; d.z = rz; d.yaw = ryaw;
+      this.pGame(p, d);
+      rx = d.x; ry = d.y; rz = d.z; ryaw = d.yaw;
+    }
     // smooth
     const cur = this.pPose as unknown as Record<string, number | boolean>;
     const tgt = p as unknown as Record<string, number | boolean>;

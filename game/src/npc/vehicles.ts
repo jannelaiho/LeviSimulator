@@ -22,6 +22,7 @@ const MAX_GROOMERS = 5;
 const SPAWN_R = 500;
 const DESPAWN_R = 640; // past the 600 m draw distance
 const LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
+const TRAFFIC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0]; // (deer) widths, as sim/carPhysics NPC_WID
 /** a piste centreline, ordered downhill (x,z pairs, 4 m apart) */
 export interface RunLine {
   pts: Float32Array;
@@ -173,6 +174,17 @@ function beamTexture(): THREE.Texture {
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
+}
+
+/** (deer) what reindeer see of a traffic vehicle */
+export interface TrafficCar {
+  readonly active: boolean;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly yaw: number;
+  readonly v: number;
+  readonly type: number;
 }
 
 interface Vehicle extends Body {
@@ -512,6 +524,22 @@ export class Vehicles {
     return this.list.filter((v) => v.active).length;
   }
 
+  /** (deer) A moving traffic vehicle whose front half overlaps a body of radius r at (x, z) (src/npc/reindeer.ts). The live object. */
+  trafficAt(x: number, z: number, r: number): TrafficCar | null {
+    for (const v of this.list) {
+      if (!v.active || v.wreck || v.v < 2) continue;
+      const dx = x - v.x, dz = z - v.z;
+      if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      const along = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
+      if (along > 0 && along < LEN[v.type] / 2 + r && side < TRAFFIC_WID[v.type] / 2 + r * 0.6) return v;
+    }
+    return null;
+  }
+  /** (deer) length / width of a traffic vehicle type */
+  static dims(type: number): [number, number] {
+    return [LEN[type] ?? 4.4, TRAFFIC_WID[type] ?? 1.8];
+  }
 
   private lane(v: Vehicle): number {
     const road = (v.type === 3 ? this.snowNet : this.net).roads[v.cur.r];

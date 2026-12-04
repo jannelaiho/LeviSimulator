@@ -5,7 +5,8 @@
  * 0 = bare fists). No three.js, no DOM.
  */
 
-export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign"] as const;
+// guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
+export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign", "rifle", "shotgun", "flaregun"] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export interface WeaponDef {
@@ -82,7 +83,102 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Street sign", a: "a bent street sign", dmg: 2.2, reach: 2.6, speed: 1.45, push: 3, dur: 5, strength: 2, throwable: false,
     hit: ["BONG!", "STOP!", "YIELD!", "*metal gong*"], breakText: "The sign folds in half. It now says \"ST\".", snd: "clunk", pitch: 1.3, heat: 6, blood: 1.1,
   },
+  // guns: LMB / F fires (src/player/guns.ts); these melee numbers are only a fallback
+  rifle: {
+    name: "Hunting rifle", a: "a bolt-action hunting rifle", dmg: 1.8, reach: 2.1, speed: 1.3, push: 2.2, dur: 999, strength: 3, throwable: false,
+    hit: ["*rifle butt*"], snd: "clunk", pitch: 0.8, heat: 20, blood: 1,
+  },
+  shotgun: {
+    name: "Shotgun", a: "a pump shotgun", dmg: 1.8, reach: 2, speed: 1.3, push: 2.2, dur: 999, strength: 3, throwable: false,
+    hit: ["*shotgun butt*"], snd: "clunk", pitch: 0.8, heat: 20, blood: 1,
+  },
+  flaregun: {
+    name: "Flare pistol", a: "an orange flare pistol", dmg: 0.6, reach: 1.6, speed: 0.8, push: 0.8, dur: 999, strength: 1, throwable: false,
+    hit: ["*plastic bonk*"], snd: "clack", pitch: 1.3, heat: 6, blood: 0.3,
+  },
 };
+
+// ---------------------------------------------------------------- guns
+
+export const GUN_IDS = ["rifle", "shotgun", "flaregun"] as const;
+export type GunId = (typeof GUN_IDS)[number];
+export const isGun = (id: unknown): id is GunId => typeof id === "string" && (GUN_IDS as readonly string[]).includes(id);
+
+export interface GunDef {
+  /** max range of a hit (m) */
+  range: number;
+  /** projectiles per shot (shotgun pellets) */
+  pellets: number;
+  /** cone half-angle (rad) aimed / from the hip */
+  spreadAim: number;
+  spreadHip: number;
+  /** seconds between shots (bolt / pump / reload) */
+  cycle: number;
+  /** damage + push per pellet at point blank (NPC hit, src/npc/fight.ts AttackMod) */
+  dmg: number;
+  push: number;
+  /** camera kick (rad) */
+  recoil: number;
+  /** price with the first box of ammo, ammo per box, box price */
+  price: number;
+  box: number;
+  boxPrice: number;
+  ammoName: string;
+  /** audio.play variant of "gunshot" and the panner reference distance (m) */
+  snd: number;
+  loud: number;
+  /** a slow glowing projectile instead of a hitscan (flare) */
+  flare?: boolean;
+}
+
+export const GUNS: Record<GunId, GunDef> = {
+  rifle: { range: 150, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.35, dmg: 6, push: 4.6, recoil: 0.07, price: 350, box: 10, boxPrice: 25, ammoName: "rifle rounds", snd: 0, loud: 60 },
+  shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 220, box: 10, boxPrice: 18, ammoName: "shells", snd: 1, loud: 50 },
+  flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 35, box: 3, boxPrice: 10, ammoName: "flares", snd: 2, loud: 18, flare: true },
+};
+
+/** Pose fields a gun touches (structurally matches src/npc/rig.ts Pose). */
+interface GunPose {
+  shR: number;
+  elbowR: number;
+  armOutR: number;
+  twistR: number;
+  shL: number;
+  elbowL: number;
+  armOutL: number;
+  twistL: number;
+  torsoYaw: number;
+  headPitch: number;
+}
+/**
+ * Holding a gun: low ready (aim 0) .. shouldered and pointing where you look (aim 1). pitch = aim elevation
+ * (rad, + = up). The gun lies along the right forearm (src/player/weaponView.ts), so the forearm angle is the
+ * barrel angle: shoulder + elbow flexion = PI/2 is level.
+ */
+export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
+  const k = Math.max(0, Math.min(1, aim));
+  const up = Math.max(-0.7, Math.min(0.9, pitch)) * k;
+  const L = (a: number, b: number) => a + (b - a) * k;
+  if (id === "flaregun") {
+    // one hand: hanging by the side, or arm straight out
+    p.shR = L(0.25, 1.5 + up);
+    p.elbowR = L(0.45, 0.05);
+    p.armOutR = L(0.12, -0.05);
+    p.twistR = 0;
+    return;
+  }
+  p.shR = L(0.55, 1.25 + up);
+  p.elbowR = L(0.6, 0.3);
+  p.armOutR = L(-0.05, -0.32);
+  p.twistR = 0;
+  // the left hand under the fore-end
+  p.shL = L(0.95, 1.4 + up);
+  p.elbowL = L(0.75, 0.45);
+  p.armOutL = L(-0.45, -0.55);
+  p.twistL = 0;
+  p.torsoYaw = L(0, 0.12);
+  p.headPitch = L(p.headPitch, -up * 0.6 + 0.08);
+}
 
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);
 export const weaponAt = (i: number): WeaponId | null => (Number.isInteger(i) && i >= 1 && i <= WEAPON_IDS.length ? WEAPON_IDS[i - 1] : null);
@@ -105,9 +201,10 @@ export function attackMod(id: WeaponId, kind: "punch" | "haymaker" | "shove", r 
 }
 
 /** PvP knock strength for a swing / throw with weapon index wi (0 = fists). */
-export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw", wi: number): number {
+export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "shot", wi: number): number {
   const id = weaponAt(wi);
   if (kind === "shove") return 1;
+  if (kind === "shot") return id === "flaregun" ? 2 : 3; // guns (src/player/guns.ts): always a knockdown
   if (!id) return kind === "haymaker" ? 2 : 1;
   const w = WEAPONS[id];
   return Math.max(1, Math.min(3, w.strength + (kind === "haymaker" ? 1 : 0)));
@@ -116,12 +213,12 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw", wi: 
 // ---------------------------------------------------------------- held weapon on the wire + throw animation
 
 /**
- * Held weapon in WireState.flags bits WEAPON_SHIFT..+3 (src/net/protocol.ts): 1..10 = WEAPON_IDS index + 1
+ * Held weapon in WireState.flags bits WEAPON_SHIFT..+3 (src/net/protocol.ts): 1..13 = WEAPON_IDS index + 1
  * (carried), THROW_BASE + i = mid-throw with THROWN[i] (wind-up + release), 0 = empty-handed.
  */
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
-const THROW_BASE = 11;
+const THROW_BASE = WEAPON_IDS.length + 1; // 14 (2 throwables -> 14, 15)
 const THROWN = WEAPON_IDS.filter((id) => WEAPONS[id].throwable);
 export function weaponToBits(id: WeaponId | null, throwing: boolean): number {
   if (!id) return 0;

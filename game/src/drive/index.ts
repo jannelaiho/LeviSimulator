@@ -522,7 +522,11 @@ export class DriveSystem {
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
   }
 
+  /** (bear) the player honked (src/player/bearGlue.ts: loud noises scare bears off) */
+  onHonk: ((v: VehicleState) => void) | null = null;
+
   private honk(v: VehicleState): void {
+    this.onHonk?.(v); // (bear)
     horn(v.kind === "snowmobile" || v.kind === "kicksled" || v.kind === "snowcat" ? v.kind : "car");
     const y = v.y + (v.kind === "snowcat" ? 4 : 2.2);
     this.d.npcs.say(v.kind === "kicksled" ? "*ring ring*" : v.kind === "snowcat" ? "BWAAAAMP" : "TÖÖÖT!", v.x, y, v.z);

@@ -66,7 +66,7 @@ export class HelpScreen {
       ["Space", "Jump · handbrake"],
       ["E / hold E", "Do the obvious thing (enter, talk, ride, get in, pick up) · hold: brush / push a car"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put down"],
-      ["F / G", "Punch (hold F: haymaker) · shove · mouse: LMB / RMB"],
+      ["F / G", "Punch (hold F: haymaker) · shove · with a gun: G aim, F fire"],
       ["Y / I", "Hold: emotes · equipment"],
       ["O / M", "Phone (taxi, friends, selfie, tow) · map & events"],
       ["T", "Chat"],

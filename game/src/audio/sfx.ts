@@ -430,3 +430,35 @@ def("heartbeat", 2, 0.5, (e, t, out, g) => {
   tone(e, t, out, "sine", 58, 0.9 * g, 0.008, 0.1, 40);
   tone(e, t + 0.24, out, "sine", 50, 0.6 * g, 0.008, 0.1, 36);
 });
+
+// (guns, src/player/guns.ts) v = 0 rifle (sharp crack + boom), 1 shotgun (wider, duller boom), 2 flare pistol (pop + hiss),
+// 3 = the echo rolling back off the fell (soft, low-passed, long)
+def("gunshot", 6, 2.2, (e, t, out, g, p, v) => {
+  if (v === 2) {
+    burst(e, t, out, "lowpass", 1600 * p, 0.7, 0.55 * g, 0.001, 0.08);
+    tone(e, t, out, "sine", 110 * p, 0.4 * g, 0.002, 0.12, 50);
+    burst(e, t + 0.04, out, "bandpass", 3000, 1.2, 0.12 * g, 0.05, 1.4); // the flare burning off
+    return;
+  }
+  if (v === 3) {
+    burst(e, t, out, "lowpass", 420 * p, 0.7, 0.32 * g, 0.03, 1.1, true);
+    burst(e, t + 0.25, out, "lowpass", 300 * p, 0.7, 0.18 * g, 0.05, 1.2, true);
+    return;
+  }
+  const sg = v === 1 ? 0.9 : 1;
+  burst(e, t, out, "highpass", v === 1 ? 1400 : 2600, 0.7, 1.0 * g * sg, 0.0005, v === 1 ? 0.05 : 0.025); // the crack
+  tone(e, t, out, "sine", (v === 1 ? 70 : 95) * p, 1.0 * g, 0.001, v === 1 ? 0.35 : 0.22, 32); // the thump in your chest
+  burst(e, t, out, "lowpass", (v === 1 ? 700 : 1100) * p, 0.7, 0.95 * g, 0.001, v === 1 ? 0.6 : 0.42, true); // the boom
+  burst(e, t + 0.012, out, "bandpass", 1800 * p, 0.9, 0.35 * g, 0.002, 0.18);
+});
+// (guns) working the bolt (v 0) / racking the pump (v 1) / an empty click (v 2)
+def("gunAction", 3, 0.5, (e, t, out, g, p, v) => {
+  if (v === 2) {
+    burst(e, t, out, "bandpass", 3800 * p, 4, 0.3 * g, 0.001, 0.025);
+    return;
+  }
+  const d = v === 1 ? 0.13 : 0.2;
+  burst(e, t, out, "bandpass", (v === 1 ? 1700 : 2600) * p, 3, 0.3 * g, 0.002, 0.04); // back
+  burst(e, t + d, out, "bandpass", (v === 1 ? 1400 : 2200) * p, 3, 0.35 * g, 0.002, 0.05); // forward
+  tone(e, t + d, out, "square", 240 * p, 0.04 * g, 0.001, 0.03);
+});

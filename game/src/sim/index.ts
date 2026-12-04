@@ -8,12 +8,14 @@ import { tickCarry } from "./carry";
 import { tickCrime } from "./crime";
 import { tickParty } from "./party";
 import { stepIce, tickIce } from "./ice";
+import { stepPee } from "./pee";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
 export { newState, serialize, deserialize, clockString, day, hourOfDay, TICK } from "./state";
 export { ITEMS, venueMenu } from "./items";
 export { BLACKOUT_FADE, BLACKOUT_TOTAL } from "./stats";
+export { bladderOf, canPee, PEE_SHOW, PEE_DUR } from "./pee"; // (pee)
 export { carryOf, reachable, groundLabel, drinkName, SIPS, type CarryState, type GroundItem } from "./carry";
 export { partyOf, sweet, type PartyState } from "./party";
 export { iceOf, SWIM_LIMIT, type IceState } from "./ice";
@@ -28,11 +30,12 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   for (let i = 0; i < sub; i++) {
     const stunned = stepBrawl(s, w, dt); // brawls: swings, knockdowns, heat, putka
     const swimming = stepIce(s, input, w, dt); // in a hole in the lake ice (sim/ice.ts)
+    const peeing = stepPee(s, input, dt); // (pee) bladder; standing still while going (sim/pee.ts)
     if (s.blackout) stepBlackout(s, w, dt);
     else if (!stunned && !swimming) {
       switch (p.mode) {
         case "walk":
-          stepWalk(s, input, w, dt);
+          stepWalk(s, peeing ? PEE_STILL : input, w, dt);
           break;
         case "ski":
           stepSki(s, input, w, dt);
@@ -81,6 +84,9 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     lastGood.yaw = p.yaw;
   }
 }
+
+/** (pee) no movement input while peeing */
+const PEE_STILL: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
 
 /** last finite player pose per sim state (the intro runs its own SimState) */
 const LAST_GOOD = new WeakMap<SimState, { x: number; y: number; z: number; yaw: number }>();

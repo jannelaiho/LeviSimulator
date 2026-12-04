@@ -12,7 +12,7 @@ import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
-import { THROW_TOTAL, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
+import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { seatOffset } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, snowSinkAt } from "../fx/snowDepth"; // (tracks)
@@ -205,6 +205,9 @@ export class RemotePlayer {
   private polePhase = 0;
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
+  /** (guns, src/player/guns.ts) shouldered until this performance.now()/1000 (set when they fire); aim pitch (rad) */
+  aimUntil = 0;
+  aimPitch = 0;
   private throwT0 = -1;
   private throwSeen = false;
   /** the smoothed pose drawn this frame (for hand-held props: src/player/crime.ts) */
@@ -407,6 +410,8 @@ export class RemotePlayer {
       tp.shR = 0.45;
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
+      // (guns) low ready, shouldered for a moment around each shot they fire
+      if (isGun(wb.id)) gunPose(tp, wb.id, performance.now() / 1000 < this.aimUntil ? 1 : 0, this.aimPitch);
     }
     // a throw plays out in full on our clock once its first sample arrives (10 Hz updates would clip it)
     const now = performance.now() / 1000;

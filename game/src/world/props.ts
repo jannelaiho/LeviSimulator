@@ -12,6 +12,7 @@ import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } 
 import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
 import { polylineLength, rng, walkPolyline } from "./util";
+import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 
 const CHUNK = 300;
 const NEAR_RANGE = 520;
@@ -513,6 +514,8 @@ export class Props {
   private glowB: Chunked;
   private signB: Chunked;
   private flameB: Chunked;
+  private flagB: Chunked;   // (flags) station flag cloth: textured, aExtra = pole base + yaw for the flutter shader
+  private flagMat!: THREE.MeshLambertMaterial;
   /** Occupied circles (also used by yards.ts so yard dressing keeps clear of props). */
   readonly occ = new Occupancy();
   private atlas: SignAtlas;
@@ -538,6 +541,7 @@ export class Props {
     this.banks = new Chunked(CHUNK, half);
     this.glowB = new Chunked(CHUNK, half);
     this.signB = new Chunked(CHUNK, half, true);
+    this.flagB = new Chunked(CHUNK, half, true, true);
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas();
 
@@ -831,6 +835,16 @@ export class Props {
     this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c; void s;
   }
+  /** Textured cloth flag hoisted on a pole at (x, y, z) (y = middle of the hoist), flying along the prop frame's +x. */
+  private flagCloth(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void {
+    const rect = this.atlas.rect[name];
+    if (!rect) return;
+    const b = this.flagB.at(x, z);
+    const ex = [x, y, z, yaw];
+    place(x, y, z, yaw, 1, 1, 1, this.m);
+    b.add(new Proto([{ geo: clothQuad(w, h, rect, 12, 4, w / 2 + 0.02, 0, 0.006), color: C("#ffffff") }], true), this.m, null, null, ex);
+    b.add(new Proto([{ geo: clothQuad(w, h, rect, 12, 4, w / 2 + 0.02, 0, -0.006, Math.PI), color: C("#ffffff") }], true), this.m, null, null, ex);
+  }
   private flame(x: number, y: number, z: number, r: number, h: number, seed: number): void {
     this.flameB.at(x, z).add(flameProto(r, h), place(x, y, z, seed * 6.28, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
   }
@@ -1103,8 +1117,8 @@ export class Props {
           const py = this.y(px, pz);
           this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
           const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
-          // flag hangs off the pole, offset along its own x
-          this.signQuad(flags[i], 1.8, 1.2, px + Math.cos(yaw) * 0.92, pz - Math.sin(yaw) * 0.92, py + 7.2, yaw);
+          // flag hangs off the pole, offset along its own x (cloth: flutters in the wind, see render/flagCloth.ts)
+          this.flagCloth(flags[i], 1.8, 1.2, px, pz, py + 7.2, yaw);
           this.occ.add(px, pz, 0.4);
           this.count("flags");
         }
@@ -1698,6 +1712,12 @@ export class Props {
     const signMat = new THREE.MeshLambertMaterial({ map: this.atlas.texture, emissiveMap: this.atlas.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
     this.signMat = signMat;
+    // (flags) same look as the signs, plus the cloth flutter
+    const flagMat = new THREE.MeshLambertMaterial({ map: this.atlas.texture, emissiveMap: this.atlas.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
+    applyGlow(flagMat, glowU, this.hf.half, { scale: 0.8 });
+    applyFlagCloth(flagMat, "world", { L: 1.8 });
+    this.flagMat = flagMat;
+    const flagDepth = flagDepthMaterial("world", { L: 1.8 });
     const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     this.glowMat = glowMat;
     const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
@@ -1750,6 +1770,8 @@ export class Props {
     add(this.far, solidMat, "props-far");
     add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
+    add(this.flagB, flagMat, "prop-flags");
+    for (const o of this.group.children) if (o.name === "prop-flags") hookFlagMesh(o as THREE.Mesh, flagDepth);
     add(this.glowB, glowMat, "prop-lights");
     add(this.flameB, flameMat, "flames", 5);
     this.chunks = [...chunks.values()];
@@ -1777,6 +1799,7 @@ export class Props {
 
   setNight(n: number): void {
     this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
+    this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
     this.solidMat.color.setScalar(1 + 0.25 * n);
     if (this.xmas) (this.xmas.material as THREE.PointsMaterial).opacity = 0.55 + 0.45 * n;
   }

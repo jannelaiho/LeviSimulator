@@ -15,6 +15,10 @@ export class CameraRig {
   /** eased unobstructed camera distance (snaps in, eases out) */
   private freeDist = NaN;
 
+  /** (guns, src/player/guns.ts) 0..1 aiming down the sights: over-the-shoulder, closer, narrower FOV */
+  aim = 0;
+  private fovBase = 0;
+
   constructor(private camera: THREE.PerspectiveCamera) {}
 
   snap(): void {
@@ -59,14 +63,16 @@ export class CameraRig {
     heightAt: (x: number, z: number) => number,
     blocked?: (x: number, z: number) => boolean,
   ): void {
-    this.yaw -= mouse.dx * 0.0025;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022, -0.25, 1.3);
+    const aim = this.aim;
+    this.yaw -= mouse.dx * 0.0025 * (1 - aim * 0.45);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022 * (1 - aim * 0.45), -0.25 - aim * 0.5, 1.3);
     this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), 2.5, 40);
 
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
     if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
+    if (aim > 0) dist += (2.1 - dist) * aim; // (guns) in close over the shoulder
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
     // steps) and stop just before the first wall, or where the line of sight dips into the terrain.
@@ -99,6 +105,12 @@ export class CameraRig {
       dist = Math.min(dist, this.freeDist);
     }
     this.target.set(px, py + this.lookH, pz);
+    if (aim > 0) {
+      // (guns) over the right shoulder
+      this.target.x += Math.cos(this.yaw) * 0.6 * aim;
+      this.target.z -= Math.sin(this.yaw) * 0.6 * aim;
+      this.target.y += 0.1 * aim;
+    }
     const cp = Math.cos(this.pitch);
     let cx = px + Math.sin(this.yaw) * cp * dist;
     let cz = pz + Math.cos(this.yaw) * cp * dist;
@@ -135,7 +147,25 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
+    if (aim > 0) {
+      // (guns) shift sideways with the target: over the right shoulder (not smoothed: no lag when you turn)
+      this.camera.position.x += Math.cos(this.yaw) * 0.6 * aim;
+      this.camera.position.z -= Math.sin(this.yaw) * 0.6 * aim;
+    }
     this.camera.lookAt(this.target);
+    // (guns) narrower field of view while aiming; restored when done
+    if (aim > 0.001) {
+      if (!this.fovBase) this.fovBase = this.camera.fov;
+      const f = this.fovBase * (1 - 0.28 * aim);
+      if (Math.abs(this.camera.fov - f) > 0.01) {
+        this.camera.fov = f;
+        this.camera.updateProjectionMatrix();
+      }
+    } else if (this.fovBase) {
+      this.camera.fov = this.fovBase;
+      this.camera.updateProjectionMatrix();
+      this.fovBase = 0;
+    }
     if (d > 0.1) {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       this.camera.rotateZ(roll * (d - 0.1) * 0.25);

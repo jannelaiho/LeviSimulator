@@ -9,7 +9,8 @@
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { crash } from "./physics";
 import { clamp, pick, toast } from "./state";
-import { driveOf } from "./vehicle";
+import { driveOf, exitVehicle } from "./vehicle";
+import type { VehicleState } from "./driveTypes";
 import type { SimState, SimWorld } from "./types";
 
 export type HitWhat = "person" | "kid" | "deer" | "patrol" | "player";
@@ -138,4 +139,54 @@ export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text
   p.vx = vx;
   p.vz = vz;
   s.stats.fun += 3;
+}
+
+// ---------------------------------------------------------------- reindeer strikes (src/drive/impacts.ts carDeer)
+
+export type DeerOutcome = "nudge" | "down" | "bonnet" | "thrown" | "kick";
+const DEER_LINES: Record<DeerOutcome, string[]> = {
+  nudge: ["Poro! You nudge a reindeer with the bumper. It glares at you and stomps off.", "Poro! A gentle bump. The reindeer is unhurt and deeply unimpressed."],
+  down: ["Poro! It goes down, gets back up and trots off, offended. Better check the front of the car.", "Poro! You knock a reindeer off its feet. It's fine, just furious. The bumper is less fine."],
+  bonnet: ["Poro! Over the bonnet and into the windscreen. The reindeer limps off, furious. Your insurer will be too.", "Poro! 120 kg of reindeer on the bonnet at speed. It gets up and leaves. The car stays dented."],
+  thrown: ["Poro! The sled stops dead, you don't. Over the handlebars into the snow.", "Poro! Snowmobile meets reindeer. You keep going without the snowmobile."],
+  kick: ["Poro! You kick-sled into a reindeer. It barely notices. You notice a lot."],
+};
+
+/**
+ * The player's vehicle struck a reindeer at `kmh`: heat (a reindeer collision must be reported to the
+ * poliisi in Lapland), fun, and exactly one toast. Sets the drive message cooldown so no other crash line
+ * follows it.
+ */
+export function hitDeer(s: SimState, kmh: number, outcome: DeerOutcome): void {
+  const d = driveOf(s);
+  d.heat = clamp(d.heat + 6 * (kmh > 30 ? 1.3 : 1), 0, 100);
+  s.stats.fun += outcome === "nudge" ? 1 : 3;
+  if (kmh > 20) s.record.crashes++;
+  if (d.msgCd > 0 && outcome === "nudge") return;
+  d.msgCd = 6;
+  toast(s, pick(s, DEER_LINES[outcome]), outcome === "nudge" ? "info" : "bad");
+}
+
+/**
+ * Snowmobile vs reindeer at speed: the sled stops hard, the rider keeps going (over the handlebars), then
+ * the usual "crashed" tumble (sim/fall.ts). (vx, vz) = the rider's velocity, the sled keeps (svx, svz).
+ */
+export function deerThrowRider(s: SimState, w: SimWorld, v: VehicleState, vx: number, vz: number, svx: number, svz: number): void {
+  const p = s.player;
+  if (p.mode !== "drive") return;
+  exitVehicle(s, v, w);
+  v.vx = svx;
+  v.vz = svz;
+  v.speed = svx * -Math.sin(v.yaw) + svz * -Math.cos(v.yaw);
+  v.rolling = true;
+  // off over the handlebars
+  const l = Math.hypot(vx, vz) || 1;
+  p.x = v.x + (vx / l) * 1.2;
+  p.z = v.z + (vz / l) * 1.2;
+  p.vx = vx;
+  p.vz = vz;
+  p.vy = Math.min(3, 1 + l * 0.12);
+  p.speed = l;
+  crash(s);
+  p.crashT = Math.max(p.crashT, 4 + Math.min(2, l * 0.1));
 }

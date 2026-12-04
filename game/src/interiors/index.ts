@@ -37,6 +37,7 @@ import { remoteEmote } from "../player/emotes";
 import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
+import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -158,6 +159,8 @@ export class InteriorSystem {
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private lastLocal = { x: 0, y: 0, z: 0 };
+  /** (bargames) darts (interiors/bargames.ts) */
+  readonly bar: BarGames;
 
   constructor(private o: InteriorOptions) {
     this.scene.name = "interiors";
@@ -170,6 +173,7 @@ export class InteriorSystem {
     this.bubbles = new Bubbles(document.body);
     this.setupMokki();
     addBandPoster(o.world, o.outdoor);
+    this.bar = new BarGames({ push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) }, o.parent);
   }
 
   /** Connect multiplayer: remotes in the same interior are drawn inside. */
@@ -408,6 +412,7 @@ export class InteriorSystem {
       if (b) b.root.visible = false;
     }
     this.cur = null;
+    this.bar.abort(); // (bargames)
     this.music.stop();
     audio.venueMusicGain = 1;
     this.bubbles.clear();
@@ -566,6 +571,7 @@ export class InteriorSystem {
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
+        H.push({ type: "pee", indoors: true }); // (pee) empties the bladder (src/sim/pee.ts); the jokes stay
         if (kind === "club") {
           this.music.sfx("knock");
           return say("toilet");
@@ -835,6 +841,7 @@ export class InteriorSystem {
     // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
+    this.bar.frame(dt, s, camera, rig); // (bargames) darts aim view overrides the camera
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
   }

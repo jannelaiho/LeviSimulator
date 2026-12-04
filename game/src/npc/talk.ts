@@ -17,7 +17,8 @@ export type Role =
   | "patrol"
   | "bouncer"
   | "bartender"
-  | "police";
+  | "police"
+  | "bear"; // (bear) src/npc/bear.ts
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -35,9 +36,12 @@ export const ROLE_LABEL: Record<Role, string> = {
   bouncer: "bouncer",
   bartender: "bartender",
   police: "poliisi",
+  bear: "brown bear", // (bear)
 };
 
 const LINES: Record<Role, string[]> = {
+  // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
+  bear: ["*huff*", "The bear listens. It does not reply. Bears don't do small talk.", "*a long, unimpressed sniff*", "The bear blinks slowly. You are being assessed."],
   reindeer: [],
   patrol: [],
   bouncer: [],

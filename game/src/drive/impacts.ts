@@ -21,9 +21,11 @@ import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { SimState, SimWorld } from "../sim";
 import type { VehicleState } from "../sim/driveTypes";
-import { flattened as flattenedSim, runOver, skiCrash as skiCrashSim, smashProp, type HitWhat } from "../sim/impacts";
+import { deerThrowRider, flattened as flattenedSim, hitDeer, runOver, skiCrash as skiCrashSim, smashProp, type DeerOutcome, type HitWhat } from "../sim/impacts";
+import { VEHICLE_MASS } from "../sim/carCrash";
+import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
-import { currentVehicle, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
+import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
 import { brawlState } from "../sim/brawl";
 import { toast } from "../sim/state";
 import { audio } from "../audio";
@@ -160,6 +162,7 @@ export class Impacts {
     this.yard.update(s, dt, paused);
     this.crash.update(s, dt, paused);
     if (s.blackout || s.interior) return;
+    this.remoteDeer(); // (deer crash)
     if (p.mode === "drive") {
       const v = currentVehicle(s);
       if (v) {
@@ -211,7 +214,8 @@ export class Impacts {
       const inBox = Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW;
       if (inBox) {
         if (aspd >= CAR_HIT && !this.recently(b, 1.5)) {
-          this.runOverNpc(s, v, b);
+          if (b.kind === "deer") this.carDeer(s, v, b);
+          else this.runOverNpc(s, v, b);
           continue;
         }
         // nudge: step out of the way
@@ -237,7 +241,7 @@ export class Impacts {
       if (!dd || this.time - dd.t > 4) {
         const drunk = b.drunk ?? 0;
         let pOk = Math.min(0.9, Math.max(0.25, 1.05 - aspd / 22)) - drunk * 0.35;
-        if (b.kind === "deer") pOk = 0.35;
+        if (b.kind === "deer" || b.kind === "bear") pOk = 0.35; // (bear)
         if (b.kind === "kid") pOk *= 0.7;
         dd = { t: this.time, ok: Math.random() < pOk };
         this.dodge.set(b, dd);
@@ -261,7 +265,9 @@ export class Impacts {
     const aspd = Math.abs(v.speed);
     const vl = Math.hypot(v.vx, v.vz);
     const ux = vl > 0.5 ? v.vx / vl : fx * Math.sign(v.speed || 1), uz = vl > 0.5 ? v.vz / vl : fz * Math.sign(v.speed || 1);
-    const deer = b.kind === "deer";
+    // (bear) src/npc/bear.ts: a ~250 kg animal hits like a reindeer (it rolls + toasts via its own react hook)
+    const bear = b.kind === "bear";
+    const deer = b.kind === "deer" || bear;
     const kick = (Math.random() - 0.5) * aspd * 0.3;
     const h = deer ? 0.35 : 0.85;
     this.d.npcs.launch(b, ux * aspd * h - uz * kick, deer ? 1.5 + aspd * 0.08 : Math.min(11, 2.2 + aspd * 0.42), uz * aspd * h + ux * kick, deer ? 2 : 5 + Math.random() * 3);
@@ -282,9 +288,169 @@ export class Impacts {
     audio.play("punch", b, { gain: 0.8, pitch: 0.7 });
     if (!deer) this.d.npcs.say(b.kind === "kid" ? pick(KID_VICTIM) : pick(VICTIM), b.x, b.y + b.h + 0.6, b.z);
     this.d.npcs.panic(b.x, b.z, 28, BYSTANDER, b);
+    if (bear) {
+      this.stats.runOver++; // (bear) no run-over heat / reindeer toast for a bear
+      return;
+    }
     const what: HitWhat = deer ? "deer" : b.kind === "kid" ? "kid" : b.kind === "patrol" || b.kind === "bouncer" ? "patrol" : "person";
     runOver(s, what, aspd * 3.6);
     this.stats.runOver++;
+  }
+
+  // ---------------------------------------------------------------- car vs reindeer
+
+  /**
+   * The player's vehicle strikes a reindeer (~120 kg): a real momentum exchange with both masses
+   * (src/npc/reindeer.ts hit / src/npc/deerTumble.ts). Slow: it is shoved and trots off. Fast: legs swept at
+   * bumper height, it rotates onto the bonnet / windscreen and is thrown on, tumbling. The car loses the
+   * strike impulse J / m (plus whatever the deer pushes on it while sliding over it), takes front damage from
+   * the energy absorbed, cracks the windscreen above ~50 km/h, fires the airbag on a hard hit. A snowmobile
+   * at speed throws its rider.
+   */
+  private carDeer(s: SimState, v: VehicleState, b: Body): void {
+    this.hitT.set(b, this.time);
+    const sp = VEHICLE_SPECS[v.kind];
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const vl = Math.hypot(v.vx, v.vz);
+    const sg = Math.sign(v.speed || 1);
+    const ux = vl > 0.5 ? v.vx / vl : fx * sg, uz = vl > 0.5 ? v.vz / vl : fz * sg;
+    const rel = Math.max(Math.abs(v.speed), vl);
+    const kmh = rel * 3.6;
+    const sled = v.kind === "snowmobile" || v.kind === "kicksled";
+    const enclosed = sp.enclosed;
+    const mCar = VEHICLE_MASS[v.kind] ?? 1400;
+    const hb = v.kind === "kicksled" ? 0.25 : v.kind === "snowmobile" ? 0.45 : v.kind === "snowcat" ? 1.0 : 0.5;
+    const prof = v.kind === "snowcat" ? [sp.len / 2, 2.6, -sp.len / 2, 2.6] : carProfile(v.kind, sp.len);
+    const id = v.id;
+    let cracked = !!v.cracked;
+    const live = (): VehicleState | null => {
+      const cv = currentVehicle(s);
+      return cv && cv.id === id ? cv : null;
+    };
+    const res = this.d.npcs.deerHit(b, {
+      ux, uz, rel, carMass: mCar, hb,
+      car: (o: CarProxy) => {
+        const q = driveOf(this.d.getState()).vehicles.find((x) => x.id === id);
+        if (!q) return false;
+        o.x = q.x;
+        o.y = q.y;
+        o.z = q.z;
+        o.yaw = q.yaw;
+        o.vx = q.vx;
+        o.vz = q.vz;
+        o.len = sp.len;
+        o.wid = sp.wid;
+        o.prof = prof;
+        return true;
+      },
+      onCar: (jx, jz, glass) => {
+        // the deer riding up the bonnet pushes back on the car; a hard hit on the glass cracks it
+        const q = live();
+        if (!q) return;
+        q.vx += jx / mCar;
+        q.vz += jz / mCar;
+        q.speed = q.vx * -Math.sin(q.yaw) + q.vz * -Math.cos(q.yaw);
+        if (glass > 4.5 && kmh > 40 && enclosed && !cracked) {
+          cracked = q.cracked = true;
+          audio.play("shatter", { x: q.x + -Math.sin(q.yaw) * 0.6, y: q.y + 1.3, z: q.z + -Math.cos(q.yaw) * 0.6 }, { gain: 0.55, pitch: 1.1 });
+        }
+      },
+    }, v.x, v.z);
+    if (!res) return;
+    this.stats.runOver++;
+    // momentum: the car loses J / m along the strike direction
+    const dv = res.J / mCar;
+    const pvx = v.vx, pvz = v.vz;
+    v.vx -= ux * dv;
+    v.vz -= uz * dv;
+    v.speed = v.vx * fx + v.vz * fz;
+    // energy taken out of the collision (crumple + deer): 1/2 mu v^2 (1 - e^2), mu = J / ((1 + e) v)
+    const mu = res.J / (1.15 * Math.max(0.5, rel));
+    const kJ = (0.5 * mu * rel * rel * (1 - 0.15 * 0.15)) / 1000;
+    const at = { x: v.x + fx * sp.len * 0.5, y: v.y + 0.7, z: v.z + fz * sp.len * 0.5 };
+    if (v.kind !== "snowcat" && v.kind !== "kicksled") {
+      v.damage += kJ * (sled ? 1.2 : 0.9);
+      const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);
+      dent[0] = Math.min(1, dent[0] + Math.min(0.9, kJ / 30));
+      if (!sled) {
+        const bumper = v.bumper ?? (v.bumper = [0, 0]);
+        if (bumper[0] === 0 && kmh > 35) bumper[0] = 1;
+      }
+      if (enclosed && kmh >= 55 && !v.cracked) {
+        cracked = v.cracked = true;
+        audio.play("shatter", { x: at.x - fx * 1.2, y: v.y + 1.3, z: at.z - fz * 1.2 }, { gain: 0.6, delay: 0.08, pitch: 1.1 });
+      }
+      if (enclosed && kmh >= 62 && !v.airbag) {
+        v.airbag = true;
+        s.stats.energy = Math.max(0, s.stats.energy - 4);
+        audio.play("airbag", at, { gain: 0.9, delay: 0.03 });
+      }
+    }
+    // sound: a heavy, dull body hit; panels crumple at speed
+    audio.play("thump", at, { gain: Math.min(1.2, 0.5 + rel * 0.04), pitch: 0.65 });
+    if (kmh > 30 && v.kind !== "kicksled") audio.play("crunch", at, { gain: Math.min(0.8, 0.2 + kmh / 200), variant: 0, pitch: 0.8 });
+    else if (kmh <= 30) audio.play("clunk", at, { gain: 0.5, pitch: 0.8 });
+    this.d.npcs.puffs.spawn(b.x, b.z, Math.min(1.5, 0.5 + rel / 10), ux * rel * 0.4, uz * rel * 0.4);
+    this.d.drive.shake = Math.max(this.d.drive.shake, Math.min(0.45, kmh / 180));
+    let outcome: DeerOutcome = res.down ? (kmh > 40 && !sled ? "bonnet" : "down") : "nudge";
+    if (v.kind === "kicksled") outcome = "kick";
+    // a snowmobile stops hard (it loses ~1/3 of its speed in a few ms); the rider is not strapped in
+    if (v.kind === "snowmobile" && (kmh >= 35 || dv > 3.5)) {
+      outcome = "thrown";
+      deerThrowRider(s, this.d.simWorld, v, pvx * 0.8, pvz * 0.8, v.vx * 0.7, v.vz * 0.7);
+      this.yard.mute = 0.6;
+    }
+    hitDeer(s, kmh, outcome);
+  }
+
+  /**
+   * Other players' cars hitting reindeer: our deer are local NPCs, so each client runs the strike itself
+   * (no protocol); the remote car is a kinematic proxy here.
+   */
+  private remoteDeer(): void {
+    const net = this.net;
+    if (!net) return;
+    let any = false;
+    for (const [, r] of net.remotes.map) if (r.visible && r.car && Math.abs(r.car.speed) > CAR_HIT) any = true;
+    if (!any) return;
+    const deer = this.d.npcs.hittables(this.bodies).filter((b) => b.kind === "deer" && !b.fight);
+    if (!deer.length) return;
+    for (const [id, r] of net.remotes.map) {
+      const car = r.car;
+      if (!r.visible || !car || Math.abs(car.speed) < CAR_HIT) continue;
+      const sp = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
+      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+      for (const b of deer) {
+        const dx = b.x - car.x, dz = b.z - car.z;
+        if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+        const along = (dx * fx + dz * fz) * Math.sign(car.speed);
+        const side = dx * -fz + dz * fx;
+        if (along < 0 || along > sp.len / 2 + b.r || Math.abs(side) > sp.wid / 2 + b.r * 0.6) continue;
+        if (this.recently(b, 1.5)) continue;
+        this.hitT.set(b, this.time);
+        const sg = Math.sign(car.speed);
+        const prof = carProfile(car.kind, sp.len);
+        const res = this.d.npcs.deerHit(b, {
+          ux: fx * sg, uz: fz * sg, rel: Math.abs(car.speed), carMass: VEHICLE_MASS[car.kind] ?? 1400,
+          hb: car.kind === "kicksled" ? 0.25 : car.kind === "snowmobile" ? 0.45 : 0.5,
+          car: (o: CarProxy) => {
+            const c = this.net?.remotes.map.get(id)?.car;
+            if (!c) return false;
+            o.x = c.x;
+            o.y = this.d.world.heightAt(c.x, c.z);
+            o.z = c.z;
+            o.yaw = c.yaw;
+            o.vx = -Math.sin(c.yaw) * c.speed;
+            o.vz = -Math.cos(c.yaw) * c.speed;
+            o.len = sp.len;
+            o.wid = sp.wid;
+            o.prof = prof;
+            return true;
+          },
+        }, car.x, car.z);
+        if (res) audio.play("thump", b, { gain: Math.min(1.1, 0.4 + Math.abs(car.speed) * 0.04), pitch: 0.65 });
+      }
+    }
   }
 
   // ---------------------------------------------------------------- car vs props / trees / towers / players
@@ -468,7 +634,7 @@ export class Impacts {
       if (segDist(b.x, b.z, p.x, p.z, qx, qz) > 0.42 + b.r) continue;
       if (this.recently(b, 2)) continue;
       this.hitT.set(b, this.time);
-      const deer = b.kind === "deer";
+      const deer = b.kind === "deer" || b.kind === "bear"; // (bear) skiing into a bear: like a reindeer
       if (spd >= PEOPLE_SKI) {
         // both go down
         const f = deer ? 0.15 : 0.65;

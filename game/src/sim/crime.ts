@@ -7,7 +7,8 @@
  * The render / input side (src/player/crime.ts) finds the NPC, the till, the driveway… and sends
  * CrimeCommands; this module owns the money, heat and the toasts.
  */
-import { WEAPONS, isWeaponId, type WeaponId } from "../combat/weapons";
+import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
+import { confiscateGuns } from "./guns";
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf } from "./carry";
 import { clamp, pick, rand, toast } from "./state";
@@ -50,6 +51,12 @@ export interface CrimeState {
   pop: { seq: number; amount: number };
   /** busking: seconds into the set (null = not busking) */
   busk: { t: number; coins: number; x?: number; z?: number } | null;
+  /** (guns) owned guns -> rounds left (old saves lack it); the drawn one is also `weapon` */
+  guns?: Partial<Record<GunId, number>>;
+  /** (guns) shots fired (render hint) */
+  shotSeq?: number;
+  /** (guns) bought a gun before ("hunting licence?" only once) */
+  licence?: boolean;
 }
 
 export type PoliceChoice = "apologise" | "pulla" | "argue" | "run" | "silent";
@@ -72,7 +79,11 @@ export type CrimeCommand =
   | { a: "busk"; on: boolean }
   /** a passer-by tosses a coin into your hat (generous ~0.5..2) */
   | { a: "coin"; generous: number }
-  | { a: "police"; choice: PoliceChoice };
+  | { a: "police"; choice: PoliceChoice }
+  /** (guns, src/player/guns.ts) buy a gun / a box of ammo at the hunting counter, draw it, sling it */
+  | { a: "gun"; op: "buy" | "ammo" | "draw" | "holster"; w: GunId }
+  /** (guns) a shot: one round less; heat = "escalate" (★★★) or an amount; text = an optional toast */
+  | { a: "fired"; w: GunId; heat?: "escalate" | number; reason?: string; text?: string; hitOnly?: boolean };
 
 export function crimeOf(s: SimState): CrimeState {
   if (!s.crime) {
@@ -124,7 +135,8 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
       if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
       const price = cmd.price ?? 0;
       if (price > 0 && st.money < price) return toast(s, `That costs €${price}. Your wallet disagrees.`, "bad");
-      if (c.weapon) drop(s); // swap: the old one goes in the snow
+      if (c.weapon && isGun(c.weapon.id)) c.weapon = null; // (guns) slung over the shoulder, not dropped
+      else if (c.weapon) drop(s); // swap: the old one goes in the snow
       if (s.carry?.hand) {
         // an empty glass: it goes on the snowbank
         s.carry.hand = null;
@@ -270,6 +282,69 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
     case "police":
       policeTalk(s, cmd.choice, w);
       return;
+    case "gun":
+      gunCommand(s, cmd.op, cmd.w);
+      return;
+    case "fired": {
+      const g = c.guns;
+      if (!isGun(cmd.w) || !g || g[cmd.w] === undefined) return;
+      if (!cmd.hitOnly) {
+        // a round fired (hitOnly: a slow flare landing on someone later)
+        if (!(g[cmd.w]! > 0)) return;
+        g[cmd.w] = g[cmd.w]! - 1;
+        c.shotSeq = (c.shotSeq ?? 0) + 1;
+      }
+      if (cmd.heat === "escalate") escalate(s, cmd.reason ?? "Firing a gun in the village", cmd.text);
+      else {
+        if (typeof cmd.heat === "number" && cmd.heat > 0) addHeat(s, cmd.heat, cmd.reason);
+        if (cmd.text) toast(s, cmd.text, "info");
+      }
+      return;
+    }
+  }
+}
+
+// ------------------------------------------------------------------ guns (src/player/guns.ts)
+
+function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster", id: GunId): void {
+  if (!isGun(id)) return;
+  const c = crimeOf(s);
+  const g = (c.guns ??= {});
+  const def = GUNS[id], wd = WEAPONS[id];
+  switch (op) {
+    case "buy": {
+      if (g[id] !== undefined) return gunCommand(s, "ammo", id);
+      if (s.stats.money < def.price) return toast(s, `${wd.name}: €${def.price}. Your wallet disagrees.`, "bad");
+      money(s, -def.price);
+      g[id] = def.box;
+      toast(s, !c.licence
+        ? `"Metsästyskortti?" (Hunting licence?) You show your lift pass. He studies it for a long time, shrugs, and rings up ${wd.a} with ${def.box} ${def.ammoName}. Draw it from the equipment wheel (hold I).`
+        : `${wd.name} and ${def.box} ${def.ammoName}. He doesn't ask this time. Equipment wheel (hold I) to draw it.`, "good");
+      c.licence = true;
+      return;
+    }
+    case "ammo": {
+      if (g[id] === undefined) return;
+      if (s.stats.money < def.boxPrice) return toast(s, `A box of ${def.ammoName} is €${def.boxPrice}. Your wallet disagrees.`, "bad");
+      if (g[id]! >= def.box * 4) return toast(s, `"That's plenty," he says. "Moose don't come in herds."`, "info");
+      money(s, -def.boxPrice);
+      g[id] = g[id]! + def.box;
+      toast(s, `+${def.box} ${def.ammoName} (${g[id]} now).`, "good");
+      return;
+    }
+    case "draw": {
+      const p = s.player;
+      if (g[id] === undefined || (p.mode !== "walk" && p.mode !== "ski")) return;
+      if (handsFull(s)) return toast(s, "Your hands are full of drink. Finish it (or put it down) first.", "info");
+      if (c.weapon?.id === id) return;
+      if (c.weapon && !isGun(c.weapon.id)) drop(s);
+      if (s.carry?.hand) s.carry.hand = null; // the empty glass goes on the snowbank
+      c.weapon = { id, dur: 999 };
+      return;
+    }
+    case "holster":
+      if (c.weapon?.id === id) c.weapon = null;
+      return;
   }
 }
 
@@ -280,6 +355,7 @@ function drop(s: SimState): void {
   if (!wp) return;
   c.weapon = null;
   const def = WEAPONS[wp.id];
+  if (isGun(wp.id)) return; // (guns) slung over the shoulder, never left in the snow
   if (p.mode === "inside") {
     toast(s, `You leave ${def.a} in the corner. The staff will find it eventually.`, "info");
     return;
@@ -299,6 +375,8 @@ export function tickCrime(s: SimState, dt: number): void {
   const c = s.crime;
   if (!c) return;
   const p = s.player;
+  // (guns) no guns indoors, at the wheel or on a lift: slung automatically
+  if (c.weapon && isGun(c.weapon.id) && (p.mode === "inside" || s.interior || p.mode === "drive" || p.mode === "lift")) c.weapon = null;
   if (c.busk) {
     c.busk.t += dt;
     const moved = Math.hypot(p.x - (c.busk.x ?? p.x), p.z - (c.busk.z ?? p.z)) > 2.5;
@@ -360,6 +438,7 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
     money(s, -fine);
     toast(s, `A €${fine} fine for ${why}. "Maksa eräpäivään mennessä." (Pay by the due date.) They wish you a nice holiday. They mean it.`, "bad");
   } else toast(s, pick(s, WARN).replace("{why}", why), "good");
+  if (isGun(crimeOf(s).weapon?.id)) confiscateGuns(s); // (guns) chatting with the poliisi with a gun in hand
   clearWanted(s);
   wq.arrests = arrests; // a chat is not an arrest
   b.knockdowns = Math.max(0, b.knockdowns - 2);

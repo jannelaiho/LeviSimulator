@@ -121,6 +121,8 @@ export interface World {
   isOnRoad(x: number, z: number): boolean;
   /** Push a circle (player) out of building footprints. Mutates pos.x / pos.z. Returns true if a collision happened. */
   collide(pos: THREE.Vector3, radius: number): boolean;
+  /** a bullet at (x, z), h m above the ground hits something solid (src/world/queries.ts) */
+  shotBlocked?(x: number, z: number, h: number): boolean;
   /** Nearest venue whose door is within maxDist metres, else null. */
   venueNear(x: number, z: number, maxDist: number): VenueData | null;
   /** Nearest lift BOTTOM station within maxDist metres, else null. */

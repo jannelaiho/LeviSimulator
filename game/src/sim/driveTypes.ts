@@ -25,6 +25,8 @@ export interface VehicleState {
   speed: number;
   /** 0..100+ (smoke from 50, wrecked at 100) */
   damage: number;
+  /** impounded by the poliisi: locked, stays parked until the player is well away, then towed */
+  impounded?: boolean;
   /** takeable prop id it was taken from (-1 = none) */
   propId: number;
   stuckT: number;

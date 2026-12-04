@@ -23,6 +23,10 @@ import {
   HIT_THROW,
   THROW_RANGE_CM,
   WEAPON_MAX,
+  GUN_MIN, // (guns)
+  HIT_SHOT,
+  SHOT_RANGE_CM,
+  SHOT_MIN_MS,
   ROB_RANGE_CM,
   ROB_MAX,
   ROB_ANSWER_MS,
@@ -85,6 +89,8 @@ interface Conn {
   /** quest message token bucket (src/quests) */
   questTok?: number;
   questT?: number;
+  /** (guns) last shot relayed (ms) */
+  shotT?: number;
   /** (netsync) parked-car message token bucket */
   parkTok?: number;
   parkT?: number;
@@ -219,11 +225,12 @@ export class Room extends DurableObject<Env> {
         if (c.hitTok < 1) return this.strike(ws, c, 1);
         c.hitTok -= 1;
         const tid = m[1], kind = m[2];
-        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW)) return this.strike(ws, c, 1);
+        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW && kind !== HIT_SHOT)) return this.strike(ws, c, 1);
         const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
         // improvised weapon index (swings / throws); fists = 0
         const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
         if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
+        if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1); // (guns) a shot needs a gun
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
         const a = c.a.s, t = target?.a.s;
@@ -237,10 +244,23 @@ export class Room extends DurableObject<Env> {
         }
         // swings and ski collisions: attacker on foot / skis (states are 10 Hz, so "walk" a moment ago is fine)
         if (!BRAWL_MODES.has(a[4])) return;
-        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
+        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
         if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
         else if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
         else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
+        return;
+      }
+      case "b": {
+        // (guns) a shot fired: relay to everyone else for the muzzle flash + bang (attacker outdoors on foot / skis)
+        const weapon = m[1], yaw = m[2], pitch = m[3];
+        if (typeof weapon !== "number" || !Number.isInteger(weapon) || weapon < GUN_MIN || weapon > WEAPON_MAX) return this.strike(ws, c, 1);
+        if (typeof yaw !== "number" || typeof pitch !== "number" || !Number.isFinite(yaw) || !Number.isFinite(pitch)) return this.strike(ws, c, 1);
+        if (now - (c.shotT ?? 0) < SHOT_MIN_MS) return;
+        const a = c.a.s;
+        if (!a || a[11] || !BRAWL_MODES.has(a[4])) return;
+        c.shotT = now;
+        const y = Math.max(-7000, Math.min(7000, Math.round(yaw))), p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
+        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
         return;
       }
       case "r": {

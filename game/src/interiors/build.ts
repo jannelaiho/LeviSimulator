@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture, type MatClass } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
 import { venueMenu, ITEMS } from "../sim/items";
+import { BOARD_R, dartboardTexture } from "./dartboard"; // (bargames)
 import type { VenueKind } from "../types";
 
 export interface AnimCtx {
@@ -1236,6 +1237,28 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(p.x, 0.77, p.z, 0.2, 0.08, "#f4f4f0", 12);
     b.sphere(p.x, 0.85, p.z, 0.14, "#d8a040", 6, "solid", 0.4); // chips
     b.box(p.x + 0.5, 0.77, p.z, 0.3, 0.06, 0.2, "#c83a3a"); // sausage
+  },
+  // (bargames) darts + arm wrestling (layout.ts gamesRoom)
+  dartboard(c, p) {
+    const y = p.y ?? 1.73;
+    c.b.push(p.x, y, p.z, p.yaw);
+    c.b.box(0, -0.42, 0.0, 0.84, 0.84, 0.03, "#3a2414"); // cabinet back
+    for (const s of [-1, 1]) c.b.box(s * 0.4, -0.42, -0.06, 0.04, 0.84, 0.1, "#5a3820"); // open doors' hinges side
+    c.b.cyl(0, 0, -0.03, BOARD_R, 0.04, "#151515", 24, "solid", 1, -Math.PI / 2);
+    c.b.pop();
+    const [x, z] = wpos(p, 0, -0.072);
+    plane(c, dartboardTexture(), x, y, z, p.yaw ?? 0, BOARD_R * 2, BOARD_R * 2, { transparent: true, lit: true });
+  },
+  oche(c, p) {
+    c.b.box(p.x, 0, p.z, p.w ?? 0.7, 0.012, 0.05, "#e8e8e0");
+  },
+  armTable(c, p) {
+    PROPS.table(c, p);
+    const b = c.b;
+    for (const s of [-1, 1]) {
+      b.cyl(p.x + s * 0.26, 0.77, p.z - 0.18, 0.05, 0.03, "#c83a3a", 8); // elbow pads
+      b.cyl(p.x + s * 0.3, 0.77, p.z + 0.25, 0.012, 0.12, "#bbb", 5); // grip pegs
+    }
   },
   stereo(c, p) {
     const b = c.b;

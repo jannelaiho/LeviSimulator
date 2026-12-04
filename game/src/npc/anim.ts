@@ -158,7 +158,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const turn = Math.max(-4, Math.min(4, o?.turn ?? 0));
   p.torsoPitch = 0.04 + 0.14 * run + 0.06 * sprint + 0.025 * acc + 0.06 * soft * k;
   p.rootPitch = -Math.max(-0.12, Math.min(0.12, 0.012 * acc * Math.min(1, sp)));
-  p.rootRoll += Math.max(-0.35, Math.min(0.35, Math.atan((sp * turn) / 9.81)));
+  // into the curve, but much less than a cyclist would: people mostly turn with their feet (max ~7°)
+  p.rootRoll += Math.max(-0.12, Math.min(0.12, 0.35 * Math.atan((sp * turn) / 9.81)));
   p.headPitch = -0.02 - 0.1 * run - p.torsoPitch * 0.3;
   if (!Number.isFinite(p.hipL + p.hipR + p.kneeL + p.kneeR + p.crouch)) {
     resetPose(p);

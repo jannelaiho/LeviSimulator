@@ -10,6 +10,7 @@ import { HIP_H, type Look, type Pose } from "../npc/rig";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
 import { SnowPuffs } from "../fx/snowPuff";
+import { PROJ_G, THROW_DRAG, throwVelocity } from "./throwArc";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 
@@ -54,7 +55,14 @@ export interface WeaponModel {
   axis: THREE.Vector3;
   /** how it lies in the world: leaning upright, flat on the snow, standing (chair) */
   rest: "lean" | "flat" | "stand";
+  /** (guns) direction in the forearm frame the axis points along (default: out of the fist, forward-down) */
+  hold?: THREE.Vector3;
+  /** (guns) muzzle point (model coords) */
+  muzzle?: THREE.Vector3;
 }
+
+/** (guns) the barrel lies along the forearm (the arm pose aims it: src/combat/weapons.ts gunPose) */
+const ALONG_FOREARM = new THREE.Vector3(0, -1, 0);
 
 /** A fresh mesh for weapon `id` (grip at `grip`, pointing along `axis`). */
 export function weaponModel(id: WeaponId): WeaponModel {
@@ -125,6 +133,41 @@ export function weaponModel(id: WeaponId): WeaponModel {
       g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
       return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
     }
+    // (guns) built along +Y (muzzle up), the top of the gun (sights / scope) towards -Z, grip at the trigger
+    case "rifle": {
+      const wood = "#6b4423", steel = "#2b2d31";
+      const stock = mesh(new THREE.BoxGeometry(0.045, 0.36, 0.1), wood, 0, -0.2, 0.025);
+      const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.39, 0.03);
+      const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
+      const fore = mesh(new THREE.BoxGeometry(0.045, 0.42, 0.05), wood, 0, 0.24, 0.012);
+      const recv = mesh(new THREE.BoxGeometry(0.04, 0.22, 0.045), steel, 0, 0.08, -0.02);
+      const barrel = mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.56, 8), steel, 0, 0.63, -0.02);
+      const scope = mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.3, 10), "#141414", 0, 0.12, -0.075);
+      const bell = mesh(new THREE.CylinderGeometry(0.025, 0.019, 0.06, 10), "#141414", 0, 0.29, -0.075);
+      const bolt = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), steel, 0.04, 0.02, -0.02);
+      bolt.rotation.z = Math.PI / 2;
+      g.add(stock, butt, grip, fore, recv, barrel, scope, bell, bolt);
+      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.91, -0.02) };
+    }
+    case "shotgun": {
+      const wood = "#4a3020", steel = "#232427";
+      const stock = mesh(new THREE.BoxGeometry(0.045, 0.34, 0.1), wood, 0, -0.19, 0.03);
+      const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
+      const recv = mesh(new THREE.BoxGeometry(0.045, 0.2, 0.06), steel, 0, 0.08, -0.005);
+      const barrel = mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.52, 8), steel, 0, 0.44, -0.02);
+      const tube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), steel, 0, 0.38, 0.012);
+      const pump = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), "#3a2a1e", 0, 0.32, 0.012);
+      g.add(stock, grip, recv, barrel, tube, pump);
+      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.7, -0.02) };
+    }
+    case "flaregun": {
+      const body = mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), "#ff6a10", 0, 0.05, -0.01);
+      const barrel = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 10), "#ff7a1a", 0, 0.13, -0.02);
+      const grip = mesh(new THREE.BoxGeometry(0.032, 0.05, 0.1), "#e85a08", 0, -0.0, 0.05);
+      grip.rotation.x = -0.25;
+      g.add(body, barrel, grip);
+      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.2, -0.02) };
+    }
     case "sign": {
       g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
       const plate = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 8), "#d21a1a", 0, 1.55);
@@ -193,10 +236,8 @@ interface Shard {
 }
 const SHARDS = 40;
 const SHARD_LIFE = 14;
-const PROJ_G = 9.81;
 /** quadratic drag k = rho Cd A / 2m (1/m): snowball ~0.15 kg, bottle ~0.35 kg tumbling */
-const DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009 };
-const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : 14);
+const DRAG = THROW_DRAG;
 
 const DIR = new THREE.Vector3(0, -0.55, -1).normalize();
 const Q = new THREE.Quaternion();
@@ -259,6 +300,21 @@ export class WeaponView {
     h.matrixWorldNeedsUpdate = true;
   }
 
+  /** (guns) World position of the held gun's muzzle this frame (null: nothing with a muzzle in hand / hidden). */
+  muzzlePos(out: THREE.Vector3): THREE.Vector3 | null {
+    const h = this.held;
+    if (!h || !h.m.muzzle || !h.holder.visible) return null;
+    h.m.obj.updateMatrix();
+    return out.copy(h.m.muzzle).applyMatrix4(h.m.obj.matrix).applyMatrix4(h.holder.matrix);
+  }
+  /** (guns) muzzle of the gun in another player's hand (after updateOther this frame) */
+  otherMuzzle(pid: number, out: THREE.Vector3): THREE.Vector3 | null {
+    const h = this.others.get(pid);
+    if (!h || !h.m.muzzle || !h.holder.visible) return null;
+    h.m.obj.updateMatrix();
+    return out.copy(h.m.muzzle).applyMatrix4(h.m.obj.matrix).applyMatrix4(h.holder.matrix);
+  }
+
   /** World position of the right hand (after updateHeld / rightHand). */
   handPos(out: THREE.Vector3, yaw: number): THREE.Vector3 {
     this.rightHand(yaw);
@@ -298,8 +354,8 @@ export class WeaponView {
     const m = weaponModel(id);
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
-    // grip to the origin, axis along DIR
-    Q.setFromUnitVectors(m.axis, DIR);
+    // grip to the origin, axis along DIR (guns: along the forearm)
+    Q.setFromUnitVectors(m.axis, m.hold ?? DIR);
     m.obj.quaternion.copy(Q);
     m.obj.position.copy(m.grip).applyQuaternion(Q).multiplyScalar(-1);
     holder.add(m.obj);
@@ -389,16 +445,8 @@ export class WeaponView {
     obj.add(m.obj);
     obj.position.copy(from);
     this.group.add(obj);
-    const speed = throwSpeed(w);
     const k = DRAG[w] ?? 0.01;
-    const v = new THREE.Vector3();
-    if (target) {
-      const dx = target.x - from.x, dz = target.z - from.z;
-      const d = Math.hypot(dx, dz) || 1;
-      // flight time with drag slowing the horizontal speed: d = ln(1 + k v t) / k
-      const t = Math.max(0.15, (Math.exp(k * d) - 1) / (k * speed));
-      v.set((dx / d) * speed, (target.y - from.y + 0.5 * PROJ_G * t * t) / t, (dz / d) * speed);
-    } else v.set(-Math.sin(yaw) * speed, 3.2, -Math.cos(yaw) * speed);
+    const v = throwVelocity(w, from, yaw, target, new THREE.Vector3()); // (shared with the aim arc, src/player/throwArc.ts)
     // an overarm throw: the thing tumbles end over end about the horizontal axis across the throw
     // (a snowball barely spins; a bottle flips ~2 turns a second)
     const hl = Math.hypot(v.x, v.z) || 1;

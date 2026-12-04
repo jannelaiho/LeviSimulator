@@ -63,7 +63,9 @@ export class BrawlGlue {
       const strength = pvpStrength(kind, weapon);
       const wid = weaponAt(weapon);
       const def = wid ? WEAPONS[wid] : null;
-      const text = def
+      const text = kind === "shot" // (guns) src/player/guns.ts
+        ? def ? `${nick} shoots you with ${def.a}. Everything goes very quiet for a moment.` : `${nick} shoots you.`
+        : def
         ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}.`
         : kind === "haymaker" ? `${nick} lands a haymaker on you.` : `${nick} sends you into the snow.`;
       this.commands.push({ type: "brawl", cmd: { a: "getHit", strength, dx, dz, by: "person", text } });
@@ -87,7 +89,7 @@ export class BrawlGlue {
   ) {
     npcs.onPlayerHit = (h) => {
       commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text } });
-      if (h.by !== "deer") this.hooks?.playerHit(h.strength, h.dx, h.dz);
+      if (h.by !== "deer" && h.by !== "bear") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore
     };
     npcs.onArrest = () => {
       const s = this.getState();
@@ -164,7 +166,8 @@ export class BrawlGlue {
         const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
         this.commands.push({
           type: "brawl",
-          cmd: { a: "landed", hit: r.hit, knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
+          // (bear) punching a bear (src/npc/bear.ts) is not brawling: no heat, no venue ban
+          cmd: { a: "landed", hit: r.hit && r.victim?.kind !== "bear", knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
         });
       }
     }

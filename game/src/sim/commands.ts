@@ -6,6 +6,9 @@ import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt } from "./brawl";
 import { applyCarryCommand, buyToHand } from "./carry";
 import { applyCrimeCommand } from "./crime";
+import { applyPeeCommand } from "./pee";
+import { applyMinigameCommand } from "./minigames"; // (outgames)
+import { applyBarGameCommand } from "./bargames"; // (bargames)
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -143,6 +146,18 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "crime":
       applyCrimeCommand(s, cmd.cmd, w);
+      break;
+
+    case "pee": // (pee) sim/pee.ts
+      applyPeeCommand(s, cmd);
+      break;
+
+    case "minigame": // (outgames) sim/minigames.ts
+      applyMinigameCommand(s, cmd.cmd);
+      break;
+
+    case "bargame": // (bargames) darts / arm wrestling result, sim/bargames.ts
+      applyBarGameCommand(s, cmd);
       break;
 
     case "teleport":

@@ -183,6 +183,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (c.a === "enterOwn") {
         v = d.vehicles.find((q) => q.id === c.id) ?? null;
         if (!v || Math.hypot(v.x - p.x, v.z - p.z) > VEHICLE_SPECS[v.kind].len / 2 + 3) return;
+        if (v.impounded) return toast(s, "Impounded. The poliisi have the keys and a sticker on the window.", "bad");
       } else {
         if (Math.hypot(c.x - p.x, c.z - p.z) > 6) return;
         if (c.a === "enterProp" && d.taken.includes(c.propId)) return;
@@ -981,6 +982,11 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     maybeSpawnPolice(s, v, dt);
   } else if (!d.police) d.trail.length = 0;
 
+  // impounded cars: towed away once the player is well away
+  for (let i = d.vehicles.length - 1; i >= 0; i--) {
+    const q = d.vehicles[i];
+    if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 180) d.vehicles.splice(i, 1);
+  }
   if (d.police) stepPolice(s, w, dt);
   if (d.taxi) stepTaxi(s, w, dt);
   if (d.chaser) stepChaser(s, dt);
@@ -1081,7 +1087,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   if (c.phase === "leave") {
     c.speed = Math.min(c.speed + 3 * dt, 14);
     movePolice(s, c, w, c.yaw, dt);
-    if (c.t > 7) d.police = null;
+    // drives off and is gone once well away (not a few seconds later in plain view)
+    if (Math.hypot(p.x - c.x, p.z - c.z) > 260 || c.t > 60) d.police = null;
     return;
   }
   const dist = Math.hypot(p.x - c.x, p.z - c.z);
@@ -1294,7 +1301,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
       st.money -= fine;
       d.heat = 0;
       clearWanted(s);
-      removeVehicle(s, v, w);
+      impound(s, v, w);
       toast(s, `Breath test: ${promille} ‰, clean! "…and whose car is this?" The ${v.name} is impounded. Fine €${fine}. You walk.`, "bad");
       return;
     }
@@ -1310,7 +1317,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   st.money -= paid;
   const unpaid = fine - paid;
   fine = paid;
-  if (v) removeVehicle(s, v, w);
+  if (v) impound(s, v, w);
   d.heat = 0;
   clearWanted(s);
   // booked at the roadside: no night in the putka / teleport, you walk on from here
@@ -1319,6 +1326,14 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   d.police = null;
   toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (O → taxi).`, "bad");
   void hourOfDay;
+}
+
+/** The poliisi take the vehicle: you get out, it stays parked and locked, and is towed once you've left. */
+function impound(s: SimState, v: VehicleState, w: SimWorld): void {
+  const d = driveOf(s);
+  if (d.current === v.id) exitVehicle(s, v, w);
+  v.impounded = true;
+  v.vx = v.vz = v.speed = 0;
 }
 
 function removeVehicle(s: SimState, v: VehicleState, w: SimWorld): void {

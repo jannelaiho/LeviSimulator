@@ -30,7 +30,7 @@ export interface PlayerHit {
   strength: number; // 1 = punch, 2 = big hit, 3 = thrown / headbutted
   dx: number; // push direction (unit)
   dz: number;
-  by: "person" | "bouncer" | "patrol" | "deer";
+  by: "person" | "bouncer" | "patrol" | "deer" | "bear"; // (bear) src/npc/bear.ts
   text: string;
 }
 
@@ -128,6 +128,7 @@ export class Brawl {
    * with stars for `downFor` seconds, then gets up angry or flees. Returns false if it is already flying.
    */
   launch(c: Ctx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
+    if (b.react) return b.react.launch(vx, vy, vz); // (bear) own reactions, no fight state
     if (b.fight && b.fight.mode === "air") return false;
     const was = b.fight?.mode;
     const f = this.start(b, "air", downFor);
@@ -159,6 +160,7 @@ export class Brawl {
 
   /** A low-speed bump: a short stagger with a push. */
   bump(c: Ctx, b: Body, vx: number, vz: number): void {
+    if (b.react) return; // (bear)
     if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
     if (!Number.isFinite(vx + vz)) return;
     const k = 1 / massOf(b);
@@ -171,6 +173,7 @@ export class Brawl {
 
   /** Caught pickpocketing / robbing: b shouts and either goes for the player or runs. */
   provoke(c: Ctx, b: Body, text: string, fightBack = 0.6): void {
+    if (b.react) return; // (bear)
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return;
     const m: FightMode = b.kind === "kid" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(fightBack + (b.drunk ?? 0) * 0.3) ? "angry" : "flee";
     this.start(b, m, m === "flee" ? 7 : 18);
@@ -181,7 +184,7 @@ export class Brawl {
 
   /** Bystander panic: run away from (x, z) for a few seconds. */
   scare(b: Body, seconds = 5): void {
-    if (b.fight) return;
+    if (b.fight || b.react) return; // (bear: react)
     this.start(b, "flee", seconds);
   }
 
@@ -275,6 +278,17 @@ export class Brawl {
    * the victim on the ground even with hp left (off balance); a drunk one goes down easier.
    */
   private strikeBody(c: Ctx, b: Body, kind: AttackKind, fx: number, fz: number, mod: AttackMod | null, res: AttackResult, run = 0): AttackResult {
+    if (b.react) {
+      // (bear) src/npc/bear.ts handles its own hits; a bare fist does 1 (and the bear doesn't care)
+      res.hit = true;
+      res.x = b.x;
+      res.y = b.y + b.h * 0.6;
+      res.z = b.z;
+      res.burst = mod ? mod.burst : "";
+      b.react.strike(mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4, fx, fz, !!mod);
+      this.stats.hits++;
+      return res;
+    }
     this.lastFight = c.time;
     this.stats.hits++;
     res.hit = true;
@@ -607,7 +621,7 @@ export class Brawl {
       f.vx -= (J / mb) * nx;
       f.vz -= (J / mb) * nz;
       const dvo = J / mo;
-      if (!Number.isFinite(dvo) || !o.role || o.role === "driver") continue;
+      if (!Number.isFinite(dvo) || !o.role || o.role === "driver" || o.react) continue; // (bear: react)
       if (of && (of.mode === "stagger" || of.mode === "down" || of.mode === "air")) {
         of.vx += dvo * nx;
         of.vz += dvo * nz;
@@ -726,6 +740,7 @@ export function massOf(b: Body): number {
     case "bouncer": return 1.4;
     case "patrol": return 1.1;
     case "deer": return 2.4;
+    case "bear": return 5; // (bear) ~250 kg
     default: return 1;
   }
 }

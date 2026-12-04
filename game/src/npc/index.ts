@@ -13,7 +13,8 @@ import { Brawl, type AttackKind, type AttackResult, type PlayerHit } from "./fig
 import { playFx } from "./fightfx";
 import { audio } from "../audio";
 import { Pedestrians } from "./pedestrians";
-import { Reindeer } from "./reindeer";
+import { Reindeer, type DeerHit, type DeerHitResult } from "./reindeer";
+import { Bears } from "./bear"; // (bear)
 import { LiftRiders } from "./riders";
 import { CharacterBatch } from "./rig";
 import { Rng } from "./rng";
@@ -26,6 +27,8 @@ import type { AttackMod } from "../combat/weapons";
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
 export type { Body } from "./common";
+export type { DeerHit, DeerHitResult } from "./reindeer";
+export type { CarProxy } from "./deerTumble";
 
 export interface NpcPlayer {
   x: number;
@@ -56,6 +59,8 @@ export interface NpcStats {
 }
 
 const CAPACITY = 900;
+/** (bear) what bystanders shout when a bear turns up */
+const BEAR_PANIC = ["KARHU!", "Bear! BEAR!", "Is that… a bear?"];
 
 export class NpcSystem {
   readonly root = new THREE.Group();
@@ -71,6 +76,8 @@ export class NpcSystem {
   /** the poliisi on the ground: vans + officers chasing on foot (src/npc/police.ts) */
   readonly police: PoliceForce;
   private deer: Reindeer;
+  /** (bear) rare brown-bear encounters in the forest (src/npc/bear.ts; game glue src/player/bearGlue.ts) */
+  readonly bears: Bears;
   private rng = new Rng(4242);
   private ctx: Ctx;
   private frustum = new THREE.Frustum();
@@ -98,11 +105,16 @@ export class NpcSystem {
     this.vehicles = new Vehicles(world, seed * 404);
     this.deer = new Reindeer(world, seed * 505);
     this.deer.vehicles = this.vehicles;
+    // (deer crash) powder, thuds and snorts from reindeer vehicle strikes
+    this.deer.onPuff = (x, z, a, dx, dz) => this.puffs.spawn(x, z, a, dx, dz);
+    this.deer.onSound = (name, x, y, z, gain, pitch) => audio.play(name, { x, y, z }, { gain, pitch });
+    this.deer.onSay = (text, x, y, z) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2 });
     this.vehicles.setRuns(this.skiers.runLines);
     this.peds.setLamps(findLamps(scene));
     this.peds.brawl = this.brawl;
     this.skiers.brawl = this.brawl;
-    this.root.add(this.batch.group, this.vehicles.group, this.deer.group);
+    this.bears = new Bears(world, seed * 707); // (bear)
+    this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group);
     scene.add(this.root);
     this.bubbles = new Bubbles(overlayParent);
     const v = new THREE.Vector3();
@@ -126,6 +138,9 @@ export class NpcSystem {
       if (h.strength > 1) this.snowPuff(this.ctx.px, this.ctx.pz, 0.6);
     };
     this.brawl.onBurst = (text, x, y, z, big) => this.burst(text, x, y, z, big);
+    // (bear) its swipe goes through the same player-hit path as brawls; bystanders run from it
+    this.bears.hitPlayer = (h) => this.brawl.onPlayerHit?.(h);
+    this.bears.panic = (x, z, r, except) => void this.panic(x, z, r, BEAR_PANIC, except);
     this.brawl.onLand = (b, final) => {
       audio.play(final ? "tumble" : "thump", b, { gain: final ? 0.8 : 0.6, pitch: b.kind === "kid" ? 1.3 : 1 });
       if (final && b.kind !== "deer" && this.rng.chance(0.5)) audio.play("groan", b, { gain: 0.6 });
@@ -188,6 +203,8 @@ export class NpcSystem {
     this.riders.render(c);
     this.deer.update(c);
     this.deer.render(c);
+    this.bears.update(c); // (bear)
+    this.bears.render(c);
     this.police.update(c);
     this.police.render(c);
     this.vehicles.update(c);
@@ -325,9 +342,23 @@ export class NpcSystem {
 
   /** Launch a body (see Brawl.launch). */
   launch(b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
+    if (b.kind === "deer" && this.deer.owns(b)) {
+      // (deer crash) reindeer use their own rigid-body crash physics (src/npc/deerTumble.ts)
+      const hs = Math.hypot(vx, vz);
+      if (hs < 0.05) return false;
+      return !!this.deer.hit(b, { ux: vx / hs, uz: vz / hs, rel: hs, carMass: 300, hb: 0.7 }, b.x - vx / hs, b.z - vz / hs, this.time);
+    }
     const ok = this.brawl.launch(this.ctx, b, vx, vy, vz, downFor);
     if (ok) this.onLaunched?.(b, Math.hypot(vx, vy, vz));
     return ok;
+  }
+  /** (deer crash) A vehicle strikes reindeer b (src/npc/reindeer.ts hit()); null if b isn't a standing reindeer. */
+  deerHit(b: Body, h: DeerHit, fromX: number, fromZ: number): DeerHitResult | null {
+    return this.deer.owns(b) ? this.deer.hit(b, h, fromX, fromZ, this.time) : null;
+  }
+  /** (deer crash) last reindeer crash trace / counters (tests) */
+  get deerCrash(): Reindeer["crashStats"] {
+    return this.deer.crashStats;
   }
   /** a body was sent flying (car / skier hit): src/fx/blood.ts splats */
   onLaunched: ((b: Body, speed: number) => void) | null = null;
@@ -359,6 +390,11 @@ export class NpcSystem {
       }
     }
     return n;
+  }
+
+  /** (bear) Debug / scripted: a bear `dist` m in front of the player (src/npc/bear.ts). */
+  spawnBear(dist = 30): import("./bear").Bear | null {
+    return this.bears.spawnNear(this.ctx, dist);
   }
 
   /** Make a line appear above a point (for sim/HUD use). */

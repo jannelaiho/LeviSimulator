@@ -192,6 +192,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     collide: (pos, radius) => queries.collide(pos, radius),
+    shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
     liftNear,
     liftPath: (lift) => lifts.path(lift),

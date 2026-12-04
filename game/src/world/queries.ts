@@ -231,6 +231,31 @@ export class WorldQueries {
     return this.obstacles.length;
   }
 
+  /**
+   * Does a bullet at (x, z), h metres above the ground, hit something solid? Buildings are solid (up to roof
+   * height-ish); big circles (trees, sculptures) only at their trunk; small props / fences only low down.
+   * (Walking collision is much fatter: a tree's circle covers its whole canopy.)
+   */
+  shotBlocked(x: number, z: number, h: number): boolean {
+    const list = this.obstacleGrid.at(x, z);
+    if (list)
+      for (const id of list) {
+        const o = this.obstacles[id];
+        const rx = x - o.x, rz = z - o.z;
+        if (o.circle) {
+          const r = o.hw > 1 ? 0.3 : o.hw;
+          if ((o.hw > 1 ? h < 8 : h < 2.2) && rx * rx + rz * rz < r * r) return true;
+        } else if (h < 2.2) {
+          const lx = rx * o.c - rz * o.s, lz = rx * o.s + rz * o.c;
+          if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) return true;
+        }
+      }
+    if (h > 12) return false;
+    const bl = this.buildingGrid.at(x, z);
+    if (bl) for (const i of bl) if (pointInPolygon(x, z, this.buildings[i].points)) return true;
+    return false;
+  }
+
   private collideObstacles(pos: THREE.Vector3, radius: number): boolean {
     const list = this.obstacleGrid.at(pos.x, pos.z);
     if (!list) return false;

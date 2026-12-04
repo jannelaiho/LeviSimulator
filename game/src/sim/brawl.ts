@@ -3,6 +3,7 @@
  * Plain TS over SimState; no three.js. The render side (src/npc) resolves who got hit and reports
  * back with BrawlCommands; the sim owns the player's state and the consequences.
  */
+import { confiscateGuns } from "./guns"; // (guns)
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
 import { WEAPONS } from "../combat/weapons";
@@ -265,6 +266,7 @@ function arrest(s: SimState, w: SimWorld): void {
   const drunkNote = st.intox >= 45 ? " They pour your drinks into the snow and tell you to go home." : " They suggest a sauna instead.";
   toast(s, `"Mitäs täällä tapahtuu?" A €${fine} fine for ${why.toLowerCase()}${paid < fine ? ` (€${fine - paid} invoiced)` : ""}.${drunkNote} You nod a lot.`, "bad");
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
+  confiscateGuns(s); // (guns) src/sim/guns.ts: every gun you own goes in the van
 }
 
 function wakeAtPoliceStation(s: SimState, w: SimWorld): void {

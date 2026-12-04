@@ -12,6 +12,11 @@ import type { DoorInfo, Town } from "./town";
 import { GlowMap, type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
+import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
+
+/** (flags) pennant cloth: fly length (m) and hoist height above the ground on the yard flagpole. */
+const PENNANT_L = 3.2;
+const PENNANT_Y = 8.75;
 
 // Smaller chunks than props.ts: yard clutter is small, so it can be culled tighter around the camera.
 const CHUNK = 150;
@@ -354,19 +359,20 @@ function laundryProto(seed: number): Proto {
 }
 
 function flagpoleProto(): Proto {
-  const pennant = (h: number, t: number, z: number) =>
-    deform(bx(3.2, h, t, 1.65, 0, z, 0, 0, 0, [4, 1, 1]), (v) => {
-      const k = 1 - ((v.x - 0.05) / 3.2) * 0.9;
-      v.y *= k;
-      v.z += 0.06 * Math.sin(v.x * 2.4);
-    }).rotateZ(-0.55).translate(0.05, 8.75, 0);
   return new Proto([
     pt(bx(0.34, 0.25, 0.34, 0, 0.1, 0), C("#9a9ea4")),
     pt(cy(0.04, 0.065, 9, 6, 0, 4.5, 0, true), C("#f2f2f2")),
     pt(sphere(0.08, 6, 4, 0, 9.05, 0), C("#d4b04a")),
-    pt(pennant(0.42, 0.02, 0), C("#f6f6f6")),
-    pt(pennant(0.2, 0.035, 0), C("#1f4fa8")),
   ]);
+}
+/** (flags) The pennant as flat tapered cloth in the pole frame (hoist at x = 0.05, centre height 0); the
+ *  flutter shader (render/flagCloth.ts) swings it downwind. Placed with put() via Item.cloth. */
+function pennantProto(): Proto {
+  const pennant = (h: number, t: number) =>
+    deform(bx(PENNANT_L, h, t, 0.05 + PENNANT_L / 2, 0, 0, 0, 0, 0, [12, 1, 1]), (v) => {
+      v.y *= 1 - ((v.x - 0.05) / PENNANT_L) * 0.9;
+    });
+  return new Proto([pt(pennant(0.42, 0.02), C("#f6f6f6")), pt(pennant(0.2, 0.035), C("#1f4fa8"))]);
 }
 
 function picnicProto(): Proto {
@@ -622,6 +628,8 @@ interface Item {
   glowMatch?: boolean;
   /** only this proto index gets the glow (lit fire vs cold pits) */
   glowOnly?: number;
+  /** (flags) fluttering cloth part: proto in the pole frame, hoist height above the ground */
+  cloth?: { proto: Proto; y: number };
 }
 
 const SHED_PAINT = ["#8a2a1e", "#7a2c20", "#5b3a24", "#c9a24a", "#6d6f73", "#4f5d6e", "#8a2a1e"];
@@ -656,7 +664,7 @@ function buildItems() {
     mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
     mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
     laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
-    flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], solid: 0.15, far: true }),
+    flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], cloth: { proto: pennantProto(), y: PENNANT_Y }, solid: 0.15, far: true }),
     picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], align: true }),
     swing: it({ name: "swings", mode: "back", r: 2.0, protos: [swingProto()], paints: ["#3b6fb0", "#d12a2a", "#2a8a3a", "#e0b020"], solid: [1.7, 0.2], align: true }),
     carpetRack: it({ name: "carpetRacks", mode: "back", r: 1.6, protos: [carpetRackProto()], align: true }),
@@ -717,6 +725,8 @@ export class Yards {
   private near: Chunked;
   private far: Chunked;
   private glowB: Chunked;
+  private clothB: Chunked;   // (flags) pennants: aExtra = pole base + yaw for the flutter shader
+  private clothMat: THREE.MeshLambertMaterial;
   private m = new THREE.Matrix4();
   private doorGrid = new Map<number, DoorInfo[]>();
   private col = new THREE.Color();
@@ -730,6 +740,7 @@ export class Yards {
     this.near = new Chunked(CHUNK, hf.half);
     this.far = new Chunked(CHUNK, hf.half);
     this.glowB = new Chunked(CHUNK, hf.half);
+    this.clothB = new Chunked(CHUNK, hf.half, false, true);
     for (const d of town.doors) {
       const k = this.cell(d.x, d.z);
       const l = this.doorGrid.get(k);
@@ -756,6 +767,13 @@ export class Yards {
     add(this.near, this.mat, "yards-near", NEAR_RANGE);
     add(this.far, this.mat, "yards-far", FAR_RANGE);
     add(this.glowB, glowMat, "yards-lights", GLOW_RANGE);
+    // (flags) pennants flutter in the wind (render/flagCloth.ts)
+    this.clothMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    applyGlow(this.clothMat, glowU, hf.half, { scale: 1.1 });
+    applyFlagCloth(this.clothMat, "world", { L: PENNANT_L });
+    const clothDepth = flagDepthMaterial("world", { L: PENNANT_L });
+    add(this.clothB, this.clothMat, "yards-flags", FAR_RANGE);
+    for (const c of this.chunks) if (c.mesh.name === "yards-flags") hookFlagMesh(c.mesh, clothDepth);
     let tris = 0;
     for (const c of this.chunks) tris += (c.mesh.geometry.index?.count ?? 0) / 3;
     this.counts.triangles = Math.round(tris);
@@ -953,6 +971,7 @@ export class Yards {
       this.glowB.at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
     }
+    if (item.cloth) this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
   }
 
   private count(name: string, n = 1): void {
@@ -961,6 +980,7 @@ export class Yards {
 
   setNight(n: number): void {
     this.mat.color.setScalar(1 + 0.25 * n);
+    this.clothMat.color.setScalar(1 + 0.25 * n);
   }
 
   update(camera: THREE.Camera): void {

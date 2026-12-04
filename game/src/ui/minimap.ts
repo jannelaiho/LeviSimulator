@@ -10,6 +10,7 @@ import { VENUE_COLOR } from "./map";
 import { DIFFICULTY_COLOR, type Pt } from "../types";
 import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
+import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 
 const CSS = `
 .minimap{position:absolute;right:14px;bottom:88px;width:180px;height:180px;border-radius:50%;padding:0;overflow:hidden;transition:opacity .3s}
@@ -344,6 +345,16 @@ export class Minimap {
     };
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
+    // (bear) a small brown dot while a bear is close and in view (src/npc/bear.ts)
+    for (const b of BEAR_BLIPS) {
+      c.fillStyle = "#6b4a2e";
+      c.strokeStyle = "#fff";
+      c.lineWidth = dpr;
+      c.beginPath();
+      c.arc((b.x - cx) * k + R, (b.z - cz) * k + R, 3.2 * dpr, 0, TAU);
+      c.fill();
+      c.stroke();
+    }
 
     // me: heading arrow (forward = (-sin yaw, -cos yaw) -> screen angle -yaw from north)
     c.translate(R, R);

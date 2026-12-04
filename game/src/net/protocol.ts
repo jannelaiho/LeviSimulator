@@ -15,6 +15,8 @@
  *   ["x", targetId, 3|4, kmh]                I ran that player over with my vehicle (3) / skied into them (4)
  *   ["x", targetId, 0|1|2|5, weapon]         … swung (0/1) / threw (5 = HIT_THROW) an improvised weapon at them: weapon = index in
  *                                            src/combat/weapons.ts WEAPON_IDS + 1 (0 = fists; <= WEAPON_MAX)
+ *   ["x", targetId, 6, weapon]               (guns) shot that player (HIT_SHOT; weapon GUN_MIN..WEAPON_MAX; <= SHOT_RANGE_CM)
+ *   ["b", weapon, yawMrad, pitchMrad]        (guns) I fired a gun (weapon GUN_MIN..WEAPON_MAX; <= 1 per SHOT_MIN_MS; outdoors)
  *   ["r", targetId]                          I'm going through that (knocked-down) player's pockets (<= 1 per 3 s)
  *   ["g", robberId, euros]                   victim's answer to "R": hand over euros (0..ROB_MAX, only within ROB_ANSWER_MS)
  *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
@@ -34,6 +36,8 @@
  *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh,
  *                                            swings 0/1 and throws 5 add the weapon index); the
  *                                            target applies the knock, everyone else draws the POW
+ *   ["B", id, weapon, ax, az, yawMrad, pitchMrad]  (guns) a player fired (not echoed to the sender; ax/az = their position, cm):
+ *                                            muzzle flash + bang on the other screens; old clients ignore it
  *   ["R", robberId, nick]                    (to the target only) someone is robbing you while you're down
  *   ["G", victimId, nick, euros]             (to the robber only) the victim's wallet contribution
  *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
@@ -92,12 +96,12 @@ export const F = {
 
 /**
  * Emotes (src/player/emotes.ts): emote id 1..EMOTE_MAX in flags bits 20..23 (0 = none). Bits 16..19: held
- * improvised weapon (src/combat/weapons.ts weaponToBits: 1..10 carried, 11..15 mid-throw, 0 = none). Old servers clamp flags to 16 bits (the emote is simply not shown); old clients
+ * improvised weapon (src/combat/weapons.ts weaponToBits: 1..13 carried (11..13 guns), 14..15 mid-throw, 0 = none). Old servers clamp flags to 16 bits (the emote is simply not shown); old clients
  * ignore the bits.
  */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 8;
+export const EMOTE_MAX = 9; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE
 /** Highest valid WireState.flags value. */
 export const FLAGS_MAX = 0xffffff;
 
@@ -111,7 +115,14 @@ export const HIT_SKI = 4;
 export const HIT_THROW = 5;
 export const THROW_RANGE_CM = 3500;
 /** Improvised weapons on the wire: 0 = fists, 1..WEAPON_MAX (src/combat/weapons.ts WEAPON_IDS order). */
-export const WEAPON_MAX = 10;
+export const WEAPON_MAX = 13;
+/** (guns, src/player/guns.ts) wire indices GUN_MIN..WEAPON_MAX are guns (rifle, shotgun, flare pistol). */
+export const GUN_MIN = 11;
+/** A gunshot hit ["x", target, HIT_SHOT, weapon] (weapon must be a gun): long range, capped. */
+export const HIT_SHOT = 6;
+export const SHOT_RANGE_CM = 16_000;
+/** Shots fired ["b", weapon, yawMrad, pitchMrad] (relayed as "B" to everyone else; min interval per player). */
+export const SHOT_MIN_MS = 250;
 /** Robbing a knocked-down player: max distance, max euros, how long the victim has to answer, min interval. */
 export const ROB_RANGE_CM = 400;
 export const ROB_MAX = 50;

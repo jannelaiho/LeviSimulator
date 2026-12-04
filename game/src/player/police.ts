@@ -26,7 +26,7 @@ export class PoliceGlue {
     npcs.police.onGrab = () => {
       const s = this.getState();
       if (s.brawl?.putka || s.blackout) return;
-      toast(s, "A poliisi grabs your arm: \"KIINNI!\" Wriggle free — sprint or shove — or it's the van.", "bad");
+      toast(s, "A poliisi grabs your arm: \"KIINNI!\" Wriggle free — sprint or shove — or you're booked.", "bad");
     };
     npcs.police.onAssault = () => {
       const s = this.getState();

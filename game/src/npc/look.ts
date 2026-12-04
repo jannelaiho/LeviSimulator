@@ -120,3 +120,36 @@ export function playerLook(): Look {
     seed: 0.61,
   };
 }
+
+const TOWELS = ["#f4f4f0", "#f4f4f0", "#e8eef6", "#f2e6c8", "#cfe3f0"].map(C);
+const SAUNA_HAT = C("#d8c8a0");
+/** body features a towel doesn't hide (hair, face); everything that belongs to clothes is dropped */
+const KEEP_BARE = FEAT.HAIR | FEAT.BEARD | FEAT.MUSTACHE | FEAT.BRAIDS | FEAT.PONYTAIL | FEAT.SMILE | FEAT.MOUTH_O | FEAT.FLAT;
+const bareCache = new WeakMap<Look, Look>();
+
+/**
+ * Finnish sauna style: bare skin, a towel wrapped round the hips (pelvis + thighs), barefoot, a felt
+ * sauna hat. Cached per source look (call it every frame).
+ */
+export function bareLook(look: Look): Look {
+  if (look.bare) return look;
+  let b = bareCache.get(look);
+  if (b) return b;
+  const seed = look.seed ?? 0.37;
+  b = {
+    ...look,
+    jacket: look.skin,
+    scarf: look.skin,
+    glove: look.skin,
+    boot: look.skin,
+    accent: look.skin,
+    pants: TOWELS[Math.floor(seed * 997) % TOWELS.length],
+    hat: SAUNA_HAT,
+    hatType: 0,
+    bulk: Math.min(look.bulk, 1) * 0.86,
+    feat: (look.feat ?? FEAT.HAIR | FEAT.SMILE) & KEEP_BARE, // no MITTEN: the rig draws the five-finger "glove" = a bare hand
+    bare: true,
+  };
+  bareCache.set(look, b);
+  return b;
+}

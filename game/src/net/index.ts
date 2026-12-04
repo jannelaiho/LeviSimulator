@@ -20,7 +20,7 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
-import { HIT_THROW } from "./protocol";
+import { HIT_THROW, validParked, type WireParked } from "./protocol";
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 
@@ -126,6 +126,11 @@ export class Net {
             saveIdentity(this.id);
           }
           this.lastSent = "";
+          // (netsync) parked cars other players knocked about before we arrived
+          for (const pk of w.parked ?? []) {
+            const v = validParked(pk);
+            if (v) this.onParked?.(0, v);
+          }
           // first connect this session with company online: main.ts drives us over by taxi
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
           if (!this.everOnline) for (const [nick, text] of w.chat) this.chat.line("chat", text, nick);
@@ -177,6 +182,7 @@ export class Net {
         ping: (id, nick, x, z, label) => this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
         quest: (id, nick, op, qid, data) => this.onQuest?.(id, nick, op, qid, data),
         robbed: (id, nick) => this.onRobbed?.(id, nick),
+        parked: (id, pk) => this.onParked?.(id, pk), // (netsync)
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
         status: (s, why) => this.onStatus(s, why),
       },
@@ -329,6 +335,14 @@ export class Net {
   sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["q", op, qid, data]);
+  }
+
+  /** (netsync) parked car poses from other players (src/net/parkedSync.ts); id 0 = from the room's memory on join */
+  onParked?: (id: number, p: WireParked) => void;
+  /** (netsync) broadcast a parked car pose our sim produced (src/net/parkedSync.ts). False when offline. */
+  sendParked(p: WireParked): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["k", ...p]);
   }
 
   sendPing(x: number, z: number, label: string): boolean {

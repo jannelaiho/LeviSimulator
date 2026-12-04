@@ -1,5 +1,5 @@
 /** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
-import { cleanRoom, DEFAULT_ROOM, PROTO, type Welcome, type WireLook } from "./protocol";
+import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -21,6 +21,8 @@ export interface NetHandlers {
   robbed?(robber: number, nick: string): void;
   /** the player we robbed handed over `amount` euros */
   loot?(victim: number, nick: string, amount: number): void;
+  /** (netsync) another player's sim moved a parked car (validated payload) */
+  parked?(id: number, p: WireParked): void;
   status(s: NetStatus, why: string): void;
 }
 
@@ -204,6 +206,12 @@ export class NetClient {
       case "Q":
         if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5])) h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);
         break;
+      case "K": {
+        // (netsync) parked car pose from another player
+        const pk = typeof m[1] === "number" ? validParked(m, 2) : null;
+        if (pk) h.parked?.(m[1] as number, pk);
+        break;
+      }
       case "R":
         if (typeof m[1] === "number") h.robbed?.(m[1], String(m[2] ?? "Someone"));
         break;

@@ -255,19 +255,16 @@ function arrest(s: SimState, w: SimWorld): void {
   b.downT = 0;
   const fine = 100 + 100 * level + Math.min(3, wq.arrests) * 50;
   const canPay = st.money >= fine;
-  // Sober-ish, solvent, didn't run: a fine. Drunk, broke, ★★★ or a repeat offender: a night in the putka.
-  if (canPay && st.intox < 45 && level < 3 && b.knockdowns < 4) {
-    st.money -= fine;
-    clearWanted(s);
-    b.knockdowns = 0;
-    st.fun += 2;
-    toast(s, `"Mitäs täällä tapahtuu?" The poliisi write you a €${fine} fine for ${why.toLowerCase()} and suggest a sauna instead. You nod a lot.`, "bad");
-    return;
-  }
+  // Booked on the spot, never carted off (no teleport): a fine (what you can't pay is invoiced) and a talking-to.
+  void canPay;
+  const paid = Math.min(st.money, fine);
+  st.money -= paid;
   clearWanted(s);
-  b.putka = { applied: false };
-  if (!s.blackout) s.blackout = { t: 0, applied: true }; // reuse the blackout fade; we do the teleport ourselves
-  toast(s, "The poliisi fold you neatly into the back of the van. \"Putka. Sleep it off.\"", "bad");
+  b.knockdowns = 0;
+  st.fun += 2;
+  const drunkNote = st.intox >= 45 ? " They pour your drinks into the snow and tell you to go home." : " They suggest a sauna instead.";
+  toast(s, `"Mitäs täällä tapahtuu?" A €${fine} fine for ${why.toLowerCase()}${paid < fine ? ` (€${fine - paid} invoiced)` : ""}.${drunkNote} You nod a lot.`, "bad");
+  if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 
 function wakeAtPoliceStation(s: SimState, w: SimWorld): void {

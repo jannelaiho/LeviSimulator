@@ -165,6 +165,11 @@ export interface Look {
   limb?: number;
   /** 0..1, de-syncs blinking and sway */
   seed?: number;
+  /**
+   * (sauna) undressed: shins in skin colour (look.pants = the towel round the hips), no scarf, and the
+   * clothing details (zip, hood, hem, cuffs, soles) collapsed. See bareLook() in look.ts.
+   */
+  bare?: boolean;
 }
 
 /**
@@ -207,6 +212,8 @@ const DEFAULT_HAIR = new THREE.Color("#4a3426");
 const WHITE = new THREE.Color(1, 1, 1);
 /** colour source per vertex: instance colour, fixed (vertex colour only), accent colour, accent-if-two-tone */
 const INST = 0, FIXED = 1, ACC = 2, TWO = 3;
+/** pseudo feature index: clothing detail, hidden on bare (sauna) characters (iParams.w) */
+const CLOTH = 31;
 /** vertex animation: 1 = eye blink, 2 = sway (scarf tail, braids, ponytail), 3 = pom-pom wobble */
 const BLINK = 1, SWAY = 2, WOBBLE = 3;
 function bitIndex(f: number): number {
@@ -228,7 +235,7 @@ function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation = WHITE, src
   const n = g.getAttribute("position").count;
   const a = new Float32Array(n * 3);
   const t = new Float32Array(n * 4);
-  const fb = bitIndex(feat);
+  const fb = feat === CLOTH ? CLOTH : bitIndex(feat);
   for (let i = 0; i < n; i++) {
     a[i * 3] = col.r;
     a[i * 3 + 1] = col.g;
@@ -300,12 +307,12 @@ function torsoGeo(): THREE.BufferGeometry {
     }
   }
   // hood rolled up at the back of the neck
-  const hood = prep(new THREE.SphereGeometry(1, 10, 6), 0xe8e8e8).scale(0.12, 0.075, 0.07).translate(0, 0.55, 0.1);
+  const hood = prep(new THREE.SphereGeometry(1, 10, 6), 0xe8e8e8, INST, CLOTH).scale(0.12, 0.075, 0.07).translate(0, 0.55, 0.1);
   // zip + pull
-  const zip = fixed(roundBox(0.016, 0.56, 0.02), 0x2e2e2e).translate(0, 0.25, -0.143);
-  const pull = fixed(roundBox(0.02, 0.035, 0.012), 0xc8c8c8).translate(0, 0.47, -0.15);
+  const zip = fixed(roundBox(0.016, 0.56, 0.02), 0x2e2e2e, CLOTH).translate(0, 0.25, -0.143);
+  const pull = fixed(roundBox(0.02, 0.035, 0.012), 0xc8c8c8, CLOTH).translate(0, 0.47, -0.15);
   // hem band
-  const hem = prep(new THREE.CylinderGeometry(0.168, 0.168, 0.04, 14, 1, true), 0xb0b0b0, TWO).scale(1.12, 1, 0.74).translate(0, -0.1, 0);
+  const hem = prep(new THREE.CylinderGeometry(0.168, 0.168, 0.04, 14, 1, true), 0xb0b0b0, TWO, CLOTH).scale(1.12, 1, 0.74).translate(0, -0.1, 0);
   // pockets: chest + two hand pockets with zips
   const chest = prep(roundBox(0.085, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).translate(-0.085, 0.36, -0.134);
   const chestZip = fixed(roundBox(0.07, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).translate(-0.085, 0.39, -0.134);
@@ -427,7 +434,7 @@ function scarfGeo(): THREE.BufferGeometry {
   return merge(...parts);
 }
 function gloveGeo(): THREE.BufferGeometry {
-  const cuff = prep(new THREE.CylinderGeometry(0.058, 0.055, 0.06, 8), 0xb8b8b8).translate(0, -FARM + 0.04, 0);
+  const cuff = prep(new THREE.CylinderGeometry(0.058, 0.055, 0.06, 8), 0xb8b8b8, INST, CLOTH).translate(0, -FARM + 0.04, 0);
   // mitten with a thumb
   const mitt = prep(new THREE.SphereGeometry(0.05, 8, 6), WHITE, INST, FEAT.MITTEN).scale(0.9, 1.25, 1.05).translate(0, -FARM - 0.02, 0);
   const thumb = prep(new THREE.SphereGeometry(0.022, 6, 4), WHITE, INST, FEAT.MITTEN).scale(0.9, 1.5, 0.9).rotateX(-0.5).translate(0, -FARM - 0.005, -0.045);
@@ -444,7 +451,7 @@ function bootGeo(): THREE.BufferGeometry {
   const shaft = prep(new THREE.CylinderGeometry(0.07, 0.075, 0.14, 8)).translate(0, 0.0, 0.005);
   const foot = prep(roundBox(0.11, 0.08, 0.26)).translate(0, -0.05, -0.05);
   const toe = prep(new THREE.SphereGeometry(0.055, 8, 5)).scale(1, 0.75, 1).translate(0, -0.05, -0.17);
-  const sole = fixed(roundBox(0.115, 0.025, 0.29), 0x2a2a2a).translate(0, -0.093, -0.06);
+  const sole = fixed(roundBox(0.115, 0.025, 0.29), 0x2a2a2a, CLOTH).translate(0, -0.093, -0.06);
   const parts = [shaft, foot, toe, sole];
   // ski-boot buckles
   for (let i = 0; i < 3; i++) parts.push(fixed(roundBox(0.1, 0.012, 0.022), 0xc8ccd2, FEAT.BUCKLES).rotateX(-0.2).translate(0, 0.045 - i * 0.04, -0.07 - i * 0.012));
@@ -565,7 +572,7 @@ function uArmGeo(): THREE.BufferGeometry {
 }
 function fArmGeo(): THREE.BufferGeometry {
   const arm = limb(0.056, FARM, 0.062, 10, TWO);
-  const cuff = prep(new THREE.CylinderGeometry(0.06, 0.06, 0.035, 8, 1, true), 0x9a9a9a, TWO).translate(0, -FARM + 0.035, 0);
+  const cuff = prep(new THREE.CylinderGeometry(0.06, 0.06, 0.035, 8, 1, true), 0x9a9a9a, TWO, CLOTH).translate(0, -FARM + 0.035, 0);
   return merge(arm, cuff);
 }
 /** ski pants: side stripes (accent) and cargo pockets */
@@ -576,7 +583,7 @@ function thighGeo(): THREE.BufferGeometry {
   parts.push(prep(roundBox(0.08, 0.1, 0.03), 0xc4c4c4, INST, FEAT.CARGO).translate(0, -0.22, -0.078));
   parts.push(fixed(roundBox(0.08, 0.008, 0.034), 0x2a2a2a, FEAT.CARGO).translate(0, -0.17, -0.078));
   // knee seam
-  parts.push(prep(new THREE.CylinderGeometry(0.077, 0.077, 0.012, 8, 1, true), 0xa0a0a0).translate(0, -THIGH + 0.03, 0));
+  parts.push(prep(new THREE.CylinderGeometry(0.077, 0.077, 0.012, 8, 1, true), 0xa0a0a0, INST, CLOTH).translate(0, -THIGH + 0.03, 0));
   return merge(...parts);
 }
 /** gaiters over the boots (accent) */
@@ -669,7 +676,8 @@ vColor.rgb *= color;
         `vec3 transformed = vec3(position);
 {
   float fid = npcTone.y;
-  if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
+  if (fid > 30.5) { if (iParams.w > 0.5) transformed = vec3(0.0); }
+  else if (fid > 0.5 && npcBit(iParams.x, fid) < 0.5) transformed = vec3(0.0);
   float an = npcTone.z;
   if (an > 0.5 && an < 1.5) {
     float bl = step(0.955, fract(uNpcTime * 0.29 + iParams.y * 7.0));
@@ -687,7 +695,7 @@ vColor.rgb *= color;
       .replace("void main() {", "uniform float uNpcGlow;\nvoid main() {")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += diffuseColor.rgb * uNpcGlow;");
   };
-  m.customProgramCacheKey = () => "npc-crowd-2";
+  m.customProgramCacheKey = () => "npc-crowd-3";
   return m;
 }
 
@@ -731,6 +739,7 @@ export class CharacterBatch {
   private bits = 0;
   private seed = 0;
   private sway = 0.5;
+  private bare = 0;
   private caps: number[] = [];
   /** characters drawn in the last frame */
   drawn = 0;
@@ -806,6 +815,7 @@ export class CharacterBatch {
     q[i * 4] = this.bits;
     q[i * 4 + 1] = this.seed;
     q[i * 4 + 2] = this.sway;
+    q[i * 4 + 3] = this.bare;
   }
   /** limb with the character's build applied (thickness only) */
   private putLimb(part: number, m: THREE.Matrix4, c: THREE.Color, k: number): void {
@@ -830,6 +840,7 @@ export class CharacterBatch {
     this.seed = look.seed ?? 0.37;
     this.sway = Math.min(1, Math.abs(pose.hipL - pose.hipR) * 0.8 + Math.abs(pose.rootRoll) + 0.15);
     this.c2 = look.accent ?? look.jacket;
+    this.bare = look.bare ? 1 : 0;
     const stoop = look.stoop ?? 0;
     const lk = look.limb ?? 1;
     // root frames: R0 without body lean (props lying on the snow), R with lean
@@ -889,7 +900,7 @@ export class CharacterBatch {
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
     this.put(PART.Torso, Xm, look.jacket);
-    this.put(PART.Scarf, Tm, look.scarf);
+    if (!look.bare) this.put(PART.Scarf, Tm, look.scarf);
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
@@ -937,7 +948,7 @@ export class CharacterBatch {
       loc(Lm, Pm, s * HIP_X, 0, 0, hip, 0, s * out, "ZXY");
       this.putLimb(PART.Thigh, Lm, look.pants, lk);
       loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
-      this.putLimb(PART.Shin, Km, look.pants, lk);
+      this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch, L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);

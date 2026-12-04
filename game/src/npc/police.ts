@@ -110,7 +110,7 @@ const MAX_VANS = 2;
 /** grab: start within GRAB_R (after TOUCH_T in touch range), hold for GRAB_HOLD s, the player slips free past FREE_R */
 const GRAB_R = 1.2;
 const TOUCH_T = 0.9;
-const GRAB_HOLD = 1.0;
+const GRAB_HOLD = 1.6;
 const FREE_R = 2.6;
 /** an officer who hasn't closed in on the player for this long can't reach them: stops counting as a lookout */
 const UNREACH_T = 12;

@@ -27,6 +27,7 @@ import { SIPS } from "../sim/carry";
 import type { CameraRig } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, walkPose, drunkOverlay, stridePhase } from "../npc/anim";
+import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import { buildInterior, type BuiltInterior } from "./build";
@@ -554,7 +555,7 @@ export class InteriorSystem {
         return H.push({ type: "act", action: "sauna" });
       case "avanto":
         this.startAnim("plunge", 3.5);
-        window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 500);
+        window.setTimeout(() => audio.play("splash", null, { gain: 1 }), 800); // as the body hits the water (life.ts plunge)
         return H.push({ type: "act", action: "avanto" });
       case "jukebox": {
         this.jukeIdx = (this.jukeIdx + 1) % JUKEBOX.length;
@@ -810,6 +811,11 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
+    // (sauna) undressed in the public sauna (changing room, löyly, avanto); clothes back on outside
+    const bare = e.lay.kind === "sauna";
+    this.life.pBare = bare;
+    const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
+    this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
     const sipT = s.carry?.sipT ?? 0; // sipping a carried drink (sim/carry.ts) reuses the drink animation
     this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, sipT > 0 && !this.anim.kind ? "drink" : this.anim.kind, sipT > 0 && !this.anim.kind ? (1.3 - sipT) * 1.5 : this.anim.t, this.hasCup > 0 || !!s.carry?.hand);
     this.lastLocal.x = fp.x;
@@ -821,7 +827,7 @@ export class InteriorSystem {
       const f = this.figs;
       f.length = 0;
       const d = this.life.pDrawn;
-      f.push({ id: -1, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pose: this.life.playerPose, look: this.life.pLook, flags: 0 });
+      f.push({ id: -1, x: d.x, y: d.y, z: d.z, yaw: d.yaw, pose: this.life.playerPose, look: bare ? bareLook(this.life.pLook) : this.life.pLook, flags: 0 });
       for (const [id, rp] of this.remotePoses) f.push({ id, x: rp.x, y: rp.y, z: rp.z, yaw: rp.yaw, pose: rp.pose, look: rp.look, flags: rp.flags });
       this.afterDraw(f);
     }
@@ -876,6 +882,10 @@ export class InteriorSystem {
   private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {
     const rb = this.remoteBatch;
     rb.begin();
+    // (sauna) remote players in the same sauna are undressed too (their interior id is on the wire already);
+    // the avanto (NF.plunge) puts them in the middle of the ice hole instead of sinking where they stand
+    const bare = lay.kind === "sauna";
+    const hole = bare ? lay.props.find((q) => q.t === "iceHole") : undefined;
     const seen = new Set<number>();
     for (const r of this.remotes()) {
       const c = r.cur;
@@ -917,18 +927,27 @@ export class InteriorSystem {
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      if (c.flags & NF.plunge) y -= 1.1;
+      let cx = c.x, cz = c.z;
+      if (c.flags & NF.plunge) {
+        y -= 1.1;
+        if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
+          cx = hole.x;
+          cz = hole.z;
+          y = c.y - 1.25;
+        }
+      }
+      const look = bare ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
       const busy = (c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge)) !== 0;
       // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
-      rb.add(c.x, y, c.z, c.yaw, p, r.look, 0);
-      rp.x = c.x;
+      rb.add(cx, y, cz, c.yaw, p, look, 0);
+      rp.x = cx;
       rp.y = y;
-      rp.z = c.z;
+      rp.z = cz;
       rp.yaw = c.yaw;
-      rp.look = r.look;
+      rp.look = look;
       rp.flags = c.flags;
       rp.tag.position.set(c.x, headY, c.z);
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));

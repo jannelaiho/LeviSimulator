@@ -31,6 +31,7 @@ import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
 import { Runner, type VehicleModel } from "./models";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
+import { ParkedSync } from "./parkedSync";
 
 export interface CrashDeps {
   scene: THREE.Scene;
@@ -301,7 +302,10 @@ export class CrashFx {
   connectNet(net: Net): void {
     this.net = net;
     net.crashBits = () => this.wireBits();
+    this.parked = new ParkedSync(net, this.d.world, this.d.drive); // (netsync) knocked parked cars shared in the room
   }
+  /** (netsync) parked-car sync (null offline-only builds / before connectNet) */
+  parked: ParkedSync | null = null;
 
   get particles(): { debris: number; sparks: number } {
     return { debris: this.debris.alive, sparks: this.sparks.alive };
@@ -333,6 +337,7 @@ export class CrashFx {
       this.remoteCars(s, v);
     }
     this.wakeProps(s);
+    this.parked?.update(s, dt); // (netsync)
     this.alarms(s);
     this.pushHelpers(s);
     this.updateDrivers(s, dt);

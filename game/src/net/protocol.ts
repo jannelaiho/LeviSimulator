@@ -20,6 +20,8 @@
  *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
  *   ["q", op, questId, data]                 quest / co-op party message (src/quests): op in QUEST_OPS, questId [a-z0-9_]{1,24},
  *                                            data = array of <= 8 ints / short strings (validQuest); 3/s, burst 6
+ *   ["k", ...WireParked]                     (netsync) a parked car (world prop id) I knocked moved / stopped (validParked;
+ *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -36,6 +38,8 @@
  *   ["G", victimId, nick, euros]             (to the robber only) the victim's wallet contribution
  *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
  *                                            old clients ignore unknown tags, so PROTO stays 1
+ *   ["K", id, ...WireParked]                 (netsync) a relayed parked-car pose (not echoed to the sender); the room keeps
+ *                                            the latest resting pose per car and hands them to joiners in Welcome.parked
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
  */
@@ -167,6 +171,39 @@ export interface Welcome {
   cap: number;
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
   chat: [string, string, number][];
+  /** (netsync) latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
+  parked?: WireParked[];
+}
+
+// ---------------------------------------------------------------- (netsync) parked cars knocked about
+
+/**
+ * [propId, x, z, yaw, damage, dent, roll, pitch, flags]: a parked car (world takeable prop id, src/world/props.ts)
+ * that a player's car shoved. x/z cm, yaw 0..4095, damage 0..200, dent = 4 crumple zones 0..100 packed base 101
+ * (front + rear*101 + left*101^2 + right*101^3), roll/pitch centiradians (flipped only), flags = PK.*  plus bumper
+ * states (2 bits each, front << 8, rear << 10).
+ */
+export type WireParked = [number, number, number, number, number, number, number, number, number];
+export const PARKED_LEN = 9;
+export const PK = { moving: 1, alarm: 2, flip: 4, airbag: 8, cracked: 16 } as const;
+/** Max distance (cm) between the sender's last state and the car (it may have driven on a bit). */
+export const PARK_RANGE_CM = 30_000;
+/** Parked-car messages per second per player (burst 2x). */
+export const PARK_RATE = 15;
+/** How many resting car poses a room remembers for joiners. */
+export const PARK_KEEP = 96;
+
+/** Validate a parked-car payload (the array after the tag). Null if malformed. */
+export function validParked(a: unknown[], from = 0): WireParked | null {
+  if (a.length - from !== PARKED_LEN) return null;
+  const lim: [number, number][] = [[0, 100_000], [-1e7, 1e7], [-1e7, 1e7], [0, 4095], [0, 200], [0, 101 ** 4 - 1], [-700, 700], [-700, 700], [0, 0xfff]];
+  const out: number[] = [];
+  for (let i = 0; i < PARKED_LEN; i++) {
+    const v = a[from + i];
+    if (!isInt(v, lim[i][0], lim[i][1])) return null;
+    out.push(v);
+  }
+  return out as WireParked;
 }
 
 // ---------------------------------------------------------------- validation helpers (both sides)

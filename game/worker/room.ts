@@ -42,6 +42,12 @@ import {
   ROOM_CAP,
   validQuest,
   validLook,
+  validParked,
+  PARK_KEEP,
+  PARK_RANGE_CM,
+  PARK_RATE,
+  PK,
+  type WireParked,
   validState,
   type Welcome,
   type WireLook,
@@ -79,6 +85,9 @@ interface Conn {
   /** quest message token bucket (src/quests) */
   questTok?: number;
   questT?: number;
+  /** (netsync) parked-car message token bucket */
+  parkTok?: number;
+  parkT?: number;
   strikes: number;
   dirty: boolean;
 }
@@ -99,6 +108,9 @@ export class Room extends DurableObject<Env> {
   private history: [string, string, number][] = [];
   private flushTimer: ReturnType<typeof setTimeout> | null = null;
   private lastFlush = 0;
+  /** (netsync) latest pose per knocked parked car (prop id -> [ms, ...WireParked]); resting ones persist */
+  private parked = new Map<number, [number, ...WireParked]>();
+  private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -110,6 +122,9 @@ export class Room extends DurableObject<Env> {
     }
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
+      // (netsync) parked cars knocked about in this room (forget after a day)
+      const pk = (await ctx.storage.get<[number, ...WireParked][]>("parked")) ?? [];
+      for (const e of pk) if (Array.isArray(e) && Date.now() - e[0] < 86_400_000) this.parked.set(e[1], e);
     });
   }
 
@@ -283,6 +298,26 @@ export class Room extends DurableObject<Env> {
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
       }
+      case "k": {
+        // (netsync) a parked car the sender's sim shoved: validated, rate-limited relay; the resting pose is kept for joiners
+        c.parkTok = Math.min(PARK_RATE * 2, (c.parkTok ?? PARK_RATE * 2) + ((now - (c.parkT ?? now)) / 1000) * PARK_RATE);
+        c.parkT = now;
+        if (c.parkTok < 1) return this.strike(ws, c, 1);
+        c.parkTok -= 1;
+        const pk = validParked(m, 1);
+        if (!pk) return this.strike(ws, c, 2);
+        const a = c.a.s;
+        if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
+        if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
+          let oldK = -1, oldT = Infinity;
+          for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
+          this.parked.delete(oldK);
+        }
+        this.parked.set(pk[0], [now, ...pk]);
+        if (!(pk[8] & PK.moving)) this.saveParked();
+        this.broadcast(["K", c.a.id, ...pk], ws);
+        return;
+      }
       default:
         return this.strike(ws, c, 1);
     }
@@ -337,6 +372,7 @@ export class Room extends DurableObject<Env> {
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history };
+    if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);
   }
@@ -387,6 +423,15 @@ export class Room extends DurableObject<Env> {
       }
     }
     if (list.length) this.broadcast(["S", now, list]);
+  }
+
+  /** (netsync) persist the parked-car poses, at most every 2 s (only resting poses trigger it). */
+  private saveParked(): void {
+    if (this.parkedSaveTimer) return;
+    this.parkedSaveTimer = setTimeout(() => {
+      this.parkedSaveTimer = null;
+      void this.ctx.storage.put("parked", [...this.parked.values()]);
+    }, 2000);
   }
 
   private send(ws: WebSocket, m: unknown): void {

@@ -25,6 +25,10 @@ const _s = new THREE.Vector3();
 export class InstBatch {
   readonly mesh: THREE.InstancedMesh;
   n = 0;
+  /** optional filter (ended-happening wind-down: drops instances once they're out of view) */
+  gate: ((b: InstBatch, x: number, y: number, z: number) => boolean) | null = null;
+  /** the last add() went in (tint() only colours added instances) */
+  ok = false;
   constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number, name: string) {
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -37,7 +41,9 @@ export class InstBatch {
     this.n = 0;
   }
   add(x: number, y: number, z: number, yaw = 0, sx = 1, sy = sx, sz = sx, pitch = 0, roll = 0): void {
-    if (this.n >= this.cap) return;
+    this.ok = false;
+    if (this.n >= this.cap || (this.gate && !this.gate(this, x, y, z))) return;
+    this.ok = true;
     _q.setFromEuler(_e.set(pitch, yaw, roll, "YXZ"));
     this.mesh.setMatrixAt(this.n++, _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
   }
@@ -284,13 +290,17 @@ export class EventProps {
   begin(): void {
     for (const b of this.all) b.begin();
   }
+  /** Filter for every batch's add() (null = draw everything). */
+  setGate(g: InstBatch["gate"]): void {
+    for (const b of this.all) b.gate = g;
+  }
   end(): void {
     for (const b of this.all) b.end();
   }
   /** Per-instance colour for the instance just added. */
   tint(b: InstBatch, c: THREE.Color): void {
     const idx = b.n - 1;
-    if (idx >= 0) {
+    if (idx >= 0 && b.ok) {
       b.mesh.setColorAt(idx, c);
       b.mesh.instanceColor!.needsUpdate = true;
     }

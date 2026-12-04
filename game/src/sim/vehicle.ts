@@ -1159,7 +1159,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     // you're only stopped when you actually stop next to them)
   } else if (p.mode !== "drive") {
     // on foot: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
-    if (dist < 150 && c.t > 1 && (wanted || s.stats.intox > 15 || d.heat > 30) && p.mode !== "inside" && !s.blackout && !s.brawl?.putka) {
+    if (dist < 150 && c.t > 1 && wanted && p.mode !== "inside" && !s.blackout && !s.brawl?.putka) {
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;
@@ -1313,28 +1313,11 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   if (v) removeVehicle(s, v, w);
   d.heat = 0;
   clearWanted(s);
-  if (putka) {
-    const before = s.events.length;
-    sleep(s); // the night passes (sets the clock to 09:00 next day, intox → hangover)
-    s.events.length = before;
-    s.time -= 60; // putka breakfast is at 08:00
-    if (drunk) d.licenceBanDay = day(s);
-    const sp = w.features.spawns.find((q) => q.id === "village") ?? w.features.spawns[0];
-    if (sp) {
-      const at = freeSpot(w, sp.x + 20, sp.z + 20, 0.5, 0, 30) ?? [sp.x, sp.z];
-      p.x = at[0];
-      p.z = at[1];
-      p.y = w.heightAt(p.x, p.z);
-    }
-    p.mode = "walk";
-    st.warmth = 60;
-    st.fun += 8; // a story for the group chat
-    d.police = null;
-    toast(s, `${what}. A night in the putka (drunk tank). 08:00: they release you with ${drunk ? "a hangover, " : ""}a €${fine} fine${unpaid ? ` (+€${unpaid} to be invoiced)` : ""}${drunk ? " and no driving licence for today" : ""}. Take a taxi next time.`, "bad");
-  } else {
-    if (drunk) d.licenceBanDay = day(s);
-    toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (M → Call a taxi).`, "bad");
-  }
+  // booked at the roadside: no night in the putka / teleport, you walk on from here
+  void putka;
+  if (drunk) d.licenceBanDay = day(s);
+  d.police = null;
+  toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (O → taxi).`, "bad");
   void hourOfDay;
 }
 

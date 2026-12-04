@@ -3,7 +3,7 @@
  * drawn through the NPC system's character batch (NpcSystem.extras hook) so they cost no extra draw
  * calls. Actors are persistent per key so brawls / talking keep working on them.
  */
-import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { lodFor, unseen, type Body, type Ctx } from "../npc/common";
 import type { Brawl } from "../npc/fight";
 import { makeLook, type Outfit } from "../npc/look";
@@ -26,23 +26,27 @@ export interface Actor extends Body {
   variant: number;
   /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
   leaving?: number;
+  /** last drawn position and the smoothed ground speed measured from it (drives the walk cycle) */
+  lx?: number;
+  lz?: number;
+  gsp?: number;
 }
 
 export class Actors {
   private map = new Map<string, Actor>();
   private pose = newPose();
   brawl: Brawl | null = null;
+  /** true while an ended happening's props are drawn: get() places nobody, set() is a no-op (its actors walk off) */
+  ghost = false;
+  private stub: Actor | null = null;
 
   /** Get (or create) the actor for key. `make` decides the outfit on first use. */
   get(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
     let a = this.map.get(key);
+    // wind-down of an ended happening (EventSystem linger): hand out a throwaway, nobody gets placed
+    if (this.ghost) return a ?? (this.stub ??= this.make("stub", "street", "tourist"));
     if (!a) {
-      let h = 2166136261;
-      for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-      const r = new Rng(h >>> 0);
-      const look = makeLook(r, outfit);
-      tweak?.(look, r);
-      a = { x: 0, y: 0, z: 0, yaw: 0, r: 0.38, h: 1.95 * look.scale, role, look, act: "idle", seed: r.next() * 100, phase: r.next() * 6, speed: 0, live: true, aim: 0, variant: r.int(5), kind: outfit === "kid" ? "kid" : "person", fight: null, friends: null, drunk: 0 };
+      a = this.make(key, outfit, role, tweak);
       this.map.set(key, a);
     }
     a.live = true;
@@ -50,9 +54,18 @@ export class Actors {
     return a;
   }
 
+  private make(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    const r = new Rng(h >>> 0);
+    const look = makeLook(r, outfit);
+    tweak?.(look, r);
+    return { x: 0, y: 0, z: 0, yaw: 0, r: 0.38, h: 1.95 * look.scale, role, look, act: "idle", seed: r.next() * 100, phase: r.next() * 6, speed: 0, live: true, aim: 0, variant: r.int(5), kind: outfit === "kid" ? "kid" : "person", fight: null, friends: null, drunk: 0 };
+  }
+
   /** Place an actor this frame. Skips position updates while it is in a brawl (fight.ts moves it). */
   set(a: Actor, x: number, y: number, z: number, yaw: number, act: Act, speed = 0): void {
-    if (a.fight) return;
+    if (a.fight || this.ghost) return;
     a.x = x;
     a.y = y;
     a.z = z;
@@ -100,10 +113,21 @@ export class Actors {
         continue;
       }
       const t = c.time;
-      a.phase += c.dt * Math.max(0.5, a.speed) * 3.2;
+      // walk cycle: happenings place actors by game time, so measure the ground actually covered (smoothed,
+      // the placement can step with the sim ticks) and advance the phase by it: feet stay planted (src/npc/anim.ts)
+      const sc = a.look.scale || 1;
+      if (c.dt > 0) {
+        const moved = a.lx === undefined ? 0 : Math.hypot(a.x - a.lx, a.z - (a.lz ?? a.z));
+        const v = Number.isFinite(moved) && moved < 15 * c.dt + 0.5 ? moved / c.dt : a.speed; // teleport: nominal
+        a.gsp = Math.min(8, (a.gsp ?? a.speed) + (v - (a.gsp ?? a.speed)) * Math.min(1, c.dt * 4));
+        a.lx = a.x;
+        a.lz = a.z;
+      }
+      const gsp = (a.gsp ?? 0) / sc;
+      if (a.act === "walk") a.phase = (a.phase + stridePhase(gsp * c.dt, Math.max(0.3, gsp))) % (Math.PI * 200);
       switch (a.act) {
         case "walk":
-          walkPose(pose, a.phase, Math.max(0.6, a.speed));
+          walkPose(pose, a.phase, gsp);
           break;
         case "ski":
           skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35, 0.1, 0, -0.25, t, a.seed);

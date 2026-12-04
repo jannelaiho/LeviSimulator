@@ -712,7 +712,11 @@ export class Tracks {
     if (!state.interior && near(p.x, p.z)) {
       const gy = this.world.heightAt(p.x, p.z);
       const onGround = p.grounded && p.y < gy + 0.4 && p.y > gy - 0.5;
-      if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
+      const knocked = (state.brawl?.downT ?? 0) > 0; // (netsync) knocked flat and sliding: a body trench, not footprints
+      if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
+        if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
+        else this.ems.delete("me");
+      } else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
         const sp = Math.hypot(p.vx, p.vz);
@@ -738,6 +742,10 @@ export class Tracks {
       const grounded = (s.flags & F.grounded) !== 0;
       if (s.mode === "drive" && r.car) {
         if (Math.abs(r.car.speed) > 0.3 && r.car.y < this.world.heightAt(r.car.x, r.car.z) + 0.5) this.vehicle(key + "car", r.car.kind, r.car.x, r.car.z, r.car.yaw, r.car.speed, life);
+      } else if (s.flags & F.down && (s.mode === "walk" || s.mode === "ski")) {
+        // (netsync) knocked down (brawl / run over): sliding body trench like the local player, no footprints
+        if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
+        else this.ems.delete(key);
       } else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);

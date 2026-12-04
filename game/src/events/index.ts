@@ -25,7 +25,7 @@ import { Beacons } from "./beacons";
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { eventMarkers, type EvMarker } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
-import { EventProps } from "./props";
+import { EventProps, type InstBatch } from "./props";
 import { AIR_TRIES, DERBY_CPS, DERBY_HEAT, DERBY_LANES, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, JUDGES, livePos, RACE_BETS, RACE_END, RAMP_H, RAMP_L, routePos, Rules, SCULPTURES, torchS } from "./rules";
 import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, SONGS, type Happening } from "./schedule";
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
@@ -73,6 +73,34 @@ const o4 = [0, 0, 0, 0];
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
+/**
+ * Ended happenings don't pop out of the world. Render-only (the sim never sees this):
+ *   hold  - the player is right there (talking to Santa, at the stand, quest waypoint on it): the whole
+ *           scene keeps going, frozen at its last moment, for up to HOLD_MAX s after they wander off;
+ *   leave - its actors walk off (Actors.ghost), its props stay put and each one is dropped only once the
+ *           camera can't see it (unseen()), or after LEAVE_MAX s. Santa's sleigh takes off instead.
+ */
+interface Linger {
+  h: Happening;
+  /** game time of the last live frame (the scene is redrawn frozen at this moment) */
+  t: number;
+  x: number;
+  z: number;
+  /** seconds spent in hold / leave */
+  hold: number;
+  leave: number;
+  /** props already taken away ("batch#n") */
+  gone: Set<string>;
+}
+const HOLD_MAX = 180;
+const LEAVE_MAX = 120;
+const ENGAGE = 16;
+/** kinds with nothing but actors (who walk off by themselves) */
+const ACTORS_ONLY = new Set(["live", "polttarit", "celeb", "karaoke"]);
+const _frustum = new THREE.Frustum();
+const _pv = new THREE.Matrix4();
+const _sph = new THREE.Sphere();
+
 export class EventSystem {
   readonly rules: Rules;
   readonly places: Places;
@@ -113,6 +141,11 @@ export class EventSystem {
   /** keys held (reindeer sled steering) */
   private held = new Set<string>();
   private airShown = "";
+  /** happenings drawn this / last frame, and ended ones still winding down (see Linger) */
+  private drawn = new Map<string, { h: Happening; t: number; x: number; z: number }>();
+  private drawnPrev = new Map<string, { h: Happening; t: number; x: number; z: number }>();
+  private linger = new Map<string, Linger>();
+  private quiet = false;
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
@@ -356,7 +389,8 @@ export class EventSystem {
     this.raceHud(race);
     if (!race) this.contestHud(s, cam);
     this.karaoke.frame();
-    if (this.karaoke.active && !this.rules.karaokeHere(s)) this.karaoke.hide();
+    // only when you leave the bar: a song still running when karaoke night ends gets finished
+    if (this.karaoke.active && !(s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id)) this.karaoke.hide();
     if (race) {
       const sl = this.P.slalom;
       const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
@@ -391,8 +425,8 @@ export class EventSystem {
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);
         this.targets.push({ key: h.id, x: px, y: gy, z: pz, label: `${h.icon} ${h.title}${live ? "" : " " + mmToClock(h.start)}`, kind: "event" });
       }
-      if (h.kind === "sculpture" && now >= h.start && now < h.start + 14 * 60) this.sculptures(h, now, cam);
-      if (!live && !(h.kind === "live" && soon) && !(h.kind === "reindeer" && soon) && !(h.kind === "slalom" && soon) && !(h.kind === "bigair" && soon) && !(h.kind === "derby" && soon) && !(h.kind === "santa" && now >= h.end && now < h.end + 8)) continue;
+      if (h.kind === "sculpture" && now >= h.start && now < h.start + 14 * 60 && this.sculptures(h, now, cam)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
+      if (!live && !(h.kind === "live" && soon) && !(h.kind === "reindeer" && soon) && !(h.kind === "slalom" && soon) && !(h.kind === "bigair" && soon) && !(h.kind === "derby" && soon)) continue;
       const d = Math.hypot(px - cam.x, pz - cam.z);
       switch (h.kind) {
         case "fireworks":
@@ -409,44 +443,16 @@ export class EventSystem {
         case "torch":
           this.torch(h, now, cam);
           break;
-        case "reindeer":
-          if (d < NEAR) this.race(h, now);
-          break;
-        case "slalom":
-          if (d < NEAR + 300) this.slalom(h, now, live);
-          break;
-        case "foam":
-          if (d < NEAR) this.foam(h, now);
-          break;
-        case "live":
-          if (d < NEAR && now >= h.start - 40 && now < h.start + 90) this.queue(h, px, pz);
-          break;
-        case "sauna":
-          if (d < NEAR) this.sauna(h, px, pz, now);
-          break;
         case "bus":
           if (d < NEAR + 200) this.bus(h, now, cam);
           break;
-        case "polttarit":
-          if (d < NEAR) this.polttarit(h, now, pos);
-          break;
-        case "celeb":
-          if (d < NEAR) this.celeb(h, now, pos);
-          break;
-        case "santa":
-          if (d < NEAR) this.santa(h, px, pz, now);
-          break;
-        case "bigair":
-          if (d < NEAR + 200) this.bigair(h, now, live);
-          break;
-        case "derby":
-          if (d < NEAR + 200) this.derby(h, now, live);
-          break;
-        case "karaoke":
-          if (d < NEAR && !indoors) this.karaokeDoor(h, px, pz, now);
-          break;
+        case "sculpture":
+          break; // drawn above
+        default:
+          if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
+    this.windDown(s, now, camera, dt);
     // pings + hotspots
     this.pings = this.pings.filter((q) => q.until > this.time);
     for (const q of this.pings) {
@@ -631,12 +637,146 @@ export class EventSystem {
     return best;
   }
 
+  /** The happenings that set up a scene in the world (props / crowds); false = not drawn (too far). */
+  private scene(h: Happening, now: number, live: boolean, pos: number[], d: number, indoors: boolean): boolean {
+    const px = pos[0], pz = pos[1];
+    switch (h.kind) {
+      case "reindeer":
+        if (d < NEAR) return this.race(h, now), true;
+        break;
+      case "slalom":
+        if (d < NEAR + 300) return this.slalom(h, now, live), true;
+        break;
+      case "foam":
+        if (d < NEAR) return this.foam(h, now), true;
+        break;
+      case "live":
+        if (d < NEAR && now >= h.start - 40 && now < h.start + 90) return this.queue(h, px, pz), true;
+        break;
+      case "sauna":
+        if (d < NEAR) return this.sauna(h, px, pz, now), true;
+        break;
+      case "polttarit":
+        if (d < NEAR) return this.polttarit(h, now, pos), true;
+        break;
+      case "celeb":
+        if (d < NEAR) return this.celeb(h, now, pos), true;
+        break;
+      case "santa":
+        if (d < NEAR) return this.santa(h, px, pz, now), true;
+        break;
+      case "bigair":
+        if (d < NEAR + 200) return this.bigair(h, now, live), true;
+        break;
+      case "derby":
+        if (d < NEAR + 200) return this.derby(h, now, live), true;
+        break;
+      case "karaoke":
+        if (d < NEAR && !indoors) return this.karaokeDoor(h, px, pz, now), true;
+        break;
+      case "sculpture":
+        return this.sculptures(h, now, this.camPos); // (only reached from windDown)
+    }
+    return false;
+  }
+
+  /** Ended happenings: hold the scene while the player is in it, then pack it away out of sight (see Linger). */
+  private windDown(s: SimState, now: number, camera: THREE.Camera, dt: number): void {
+    const cam = this.camPos;
+    // what was on screen last frame and has just ended starts winding down
+    for (const [id, r] of this.drawnPrev) {
+      if (this.drawn.has(id) || this.linger.has(id) || now < r.h.end || now - r.t > 5) continue; // (big time skips: sleep / blackout just end it)
+      this.linger.set(id, { h: r.h, t: r.t, x: r.x, z: r.z, hold: 0, leave: 0, gone: new Set() });
+    }
+    [this.drawn, this.drawnPrev] = [this.drawnPrev, this.drawn];
+    this.drawn.clear();
+    if (!this.linger.size) return;
+    camera.updateMatrixWorld();
+    _frustum.setFromProjectionMatrix(_pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const seen = (x: number, y: number, z: number, r: number) => {
+      if ((x - cam.x) ** 2 + (y - cam.y) ** 2 + (z - cam.z) ** 2 > 380 * 380) return false;
+      _sph.center.set(x, y + 1, z);
+      _sph.radius = r;
+      return _frustum.intersectsSphere(_sph);
+    };
+    const p = s.player;
+    const qt = this.questTarget;
+    for (const [id, L] of this.linger) {
+      if (this.drawnPrev.has(id) || now < L.t - 1) {
+        this.linger.delete(id); // live again (clock wound back)
+        continue;
+      }
+      const pd = s.interior ? Infinity : Math.hypot(p.x - L.x, p.z - L.z);
+      const engaged = pd < ENGAGE || (!!qt && Math.hypot(qt.x - L.x, qt.z - L.z) < 40 && pd < 80);
+      const pos = [L.x, L.z, 0, 0];
+      if (L.leave === 0 && engaged && L.hold < HOLD_MAX) {
+        // the player is in the middle of it: keep everything (and everyone) exactly as it was
+        L.hold += dt;
+        this.scene(L.h, L.t, L.t < L.h.end, pos, 0, false);
+        continue;
+      }
+      L.leave += dt;
+      if (ACTORS_ONLY.has(L.h.kind) || L.leave > LEAVE_MAX) {
+        this.linger.delete(id); // actors walk off by themselves (Actors.end); anything left goes now
+        continue;
+      }
+      // pack away: actors leave, every prop stays until the camera can't see it (then it's gone for good)
+      let kept = 0;
+      const seq = new Map<InstBatch, number>();
+      this.props.setGate((b, x, y, z) => {
+        const n = seq.get(b) ?? 0;
+        seq.set(b, n + 1);
+        const k = b.mesh.name + "#" + n;
+        if (L.gone.has(k)) return false;
+        if (!seen(x, y, z, 5)) {
+          L.gone.add(k);
+          return false;
+        }
+        kept++;
+        return true;
+      });
+      this.actors.ghost = this.quiet = true;
+      try {
+        if (L.h.kind === "santa") this.santaLeave(L);
+        else this.scene(L.h, L.t, L.t < L.h.end, pos, 0, false);
+      } finally {
+        this.actors.ghost = this.quiet = false;
+        this.props.setGate(null);
+      }
+      if (!kept) this.linger.delete(id);
+    }
+  }
+
+  /** Santa's goodbye: wave, then the reindeer pull the sleigh off and up into the sky (the kids walk off). */
+  private santaLeave(L: Linger): void {
+    const sq = this.P.square;
+    const x0 = L.x, z0 = L.z;
+    const yaw = yawOf(sq[0] - x0, sq[1] - z0) + Math.PI / 2;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const k = L.leave;
+    const go = k < 1.5 ? 0 : (k - 1.5) * (k - 1.5) * 3;
+    const x = x0 + fx * go, z = z0 + fz * go;
+    const lift = Math.max(0, go - 10) * 0.35;
+    const y = this.y(x, z) + lift;
+    this.props.sleighs.add(x, y, z, yaw, 1.3, 1.3, 1.3, -Math.min(0.35, lift * 0.02));
+    if (!this.props.sleighs.ok) return; // out of sight: gone (Santa with it)
+    for (const lat of [-0.7, 0.7]) this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y + lift * 0.15, z + fz * 4 - Math.sin(yaw) * lat, yaw, this.time * 10, go > 0 ? 1 : 0);
+    this.actors.ghost = false;
+    const s = this.actors.get(`${L.h.id}:santa`, "local", "local");
+    this.actors.set(s, x - fx * 0.3, y + 0.55, z - fz * 0.3, yaw, k < 1.5 ? "wave" : "sit");
+    this.actors.ghost = true;
+    this.quiet = false;
+    if (k < 6) this.chant(`${L.h.id}:bye`, ["HO HO HOO! Hyvää joulua!", "Be nice, everyone!", "See you next year!"], x, y + 2.6, z, 3);
+    this.quiet = true;
+  }
+
   // ------------------------------------------------------------------ helpers
   private y(x: number, z: number): number {
     return this.o.world.heightAt(x, z);
   }
 
   private say(text: string, x: number, y: number, z: number, small = true): void {
+    if (this.quiet) return; // a wind-down (Linger) says nothing
     if (Math.hypot(x - this.camPos.x, z - this.camPos.z) > 60) return;
     this.o.npcs.bubbles.say(text, new THREE.Vector3(x, y, z), { small, seconds: 2.6 });
   }
@@ -1021,18 +1161,8 @@ export class EventSystem {
     const sq = this.P.square;
     const yaw = yawOf(sq[0] - x0, sq[1] - z0) + Math.PI / 2;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    if (now >= h.end) {
-      // the visit is over: Joulupukki waves, the reindeer pull the sleigh away (the kids walk off by themselves)
-      const k = now - h.end;
-      const go = k < 0.6 ? 0 : (k - 0.6) * (k - 0.6) * 4;
-      const x = x0 + fx * go, z = z0 + fz * go, y = this.y(x, z);
-      this.props.sleighs.add(x, y, z, yaw, 1.3);
-      for (const lat of [-0.7, 0.7]) this.props.reindeer(x + fx * 4 + Math.cos(yaw) * lat, y, z + fz * 4 - Math.sin(yaw) * lat, yaw, this.time * 10, go > 0 ? 1 : 0);
-      const s = this.actors.get(`${h.id}:santa`, "local", "local");
-      this.actors.set(s, x - fx * 0.3, y + 0.55, z - fz * 0.3, yaw, k < 0.6 ? "wave" : "sit");
-      this.chant(`${h.id}:bye`, ["HO HO HOO! Hyvää joulua!", "Be nice, everyone!", "See you next year!"], x, y + 2.6, z, 3);
-      return;
-    }
+    // (when the visit is over the sleigh leaves in santaLeave())
+    void now;
     const x = x0, z = z0;
     const y = this.y(x, z);
     this.props.sleighs.add(x, y, z, yaw, 1.3);
@@ -1062,9 +1192,9 @@ export class EventSystem {
     this.chant(h.id, ["HO HO HOO!", "Have you been nice this year?", "Joulupukki has seen your bar tab", "Next! No pushing, Elias."], x, y + 2.6, z, 5);
   }
 
-  private sculptures(h: Happening, now: number, cam: THREE.Vector3): void {
+  private sculptures(h: Happening, now: number, cam: THREE.Vector3): boolean {
     const S = this.P.sculptures;
-    if (!S.length || Math.hypot(S[0][0] - cam.x, S[0][1] - cam.z) > NEAR) return;
+    if (!S.length || Math.hypot(S[0][0] - cam.x, S[0][1] - cam.z) > NEAR) return false;
     const build = Math.min(1, Math.max(0.12, (now - h.start) / (6 * 60)));
     const live = now < h.end;
     S.forEach(([x, z], i) => {
@@ -1090,6 +1220,7 @@ export class EventSystem {
       }
       if (live && Math.hypot(x - cam.x, z - cam.z) < 25) this.chant(`${h.id}:${i}`, [`"${SCULPTURES[k]}"`, "Is that… a reindeer?", "Needs more nose", "Vote for this one! (E)"], x, y + 4.5 * build + 0.8, z, 7);
     });
+    return true;
   }
 
   // ------------------------------------------------------------------ big air

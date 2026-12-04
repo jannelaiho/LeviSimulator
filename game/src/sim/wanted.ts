@@ -65,7 +65,7 @@ export function wantedOf(s: SimState): WantedState {
 }
 
 /** The poliisi are a side show: everything heats up at half speed, so they turn up rarely. */
-const HEAT_SCALE = 0.5;
+const HEAT_SCALE = 0.3;
 
 function heatStars(h: number): number {
   return h >= STAR3_HEAT ? 3 : h >= POLICE_HEAT ? 2 : h >= STAR1_HEAT ? 1 : 0;

@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose } from "../npc/anim";
-import { makeLook, playerLook } from "../npc/look";
+import { bareLook, makeLook, playerLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import type { InteriorKind, InteriorLayout, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
@@ -58,14 +58,7 @@ function lookFor(r: Rng, outfit: Spot["outfit"]): Look {
     look.bulk = 1.12;
     look.scale = 1.08;
   } else if (outfit === "towel") {
-    look.jacket = look.skin;
-    look.scarf = look.skin;
-    look.pants = C("#f4f4f0");
-    look.boot = look.skin;
-    look.glove = look.skin;
-    look.hat = C("#d8c8a0"); // felt sauna hat
-    look.hatType = 0;
-    look.bulk = 0.95;
+    return bareLook(look); // bare skin, towel round the hips, felt sauna hat
   }
   return look;
 }
@@ -247,6 +240,10 @@ export class InteriorLife {
   private active: Npc[] = [];
   private occ = -1;
   pLook: Look = playerLook();
+  /** (sauna) draw the player undressed: bareLook(pLook) */
+  pBare = false;
+  /** (sauna) centre of the avanto ice hole the "plunge" animation jumps into (null = sink in place) */
+  pPlungeAt: { x: number; z: number } | null = null;
   /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
   pOverlay: ((p: Pose) => void) | null = null;
   /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
@@ -272,7 +269,8 @@ export class InteriorLife {
     const r = new Rng(lay.seed ^ 0x9e3779b9);
     this.npcs = lay.spots.map((spot, i) => ({
       spot,
-      look: lookFor(r, spot.outfit),
+      // the public sauna: everyone but the staff undressed (towel, sauna hat)
+      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : lookFor(r, spot.outfit),
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
       style: r.int(3),
@@ -465,10 +463,47 @@ export class InteriorLife {
       rx -= Math.sin(yaw) * at * 0.9 * k;
       rz -= Math.cos(yaw) * at * 0.9 * k;
     } else if (anim === "plunge") {
+      // avanto: wind up, jump into the middle of the ice hole (pPlungeAt), bob in the water, climb back out
       idlePose(p, t, 2, 1);
-      ry = y - Math.min(1.3, at * 1.6) + Math.max(0, at - 2.2) * 1.4;
-      p.shL = p.shR = 2.6 + Math.sin(t * 14) * 0.4;
-      p.armOutL = p.armOutR = 0.6;
+      const H = this.pPlungeAt;
+      const hx = H ? H.x : x, hz = H ? H.z : z;
+      const dx = hx - x, dz = hz - z;
+      if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(-dx, -dz); // forward = (-sin, -cos): face the hole
+      const T0 = 0.3, T1 = 0.8, T2 = 1.05, T3 = 2.6, T4 = 3.4;
+      const DEEP = 1.3;
+      if (at < T0) {
+        p.crouch = 0.18 * (at / T0);
+        p.kneeL = p.kneeR = 0.6 * (at / T0);
+        p.shL = p.shR = -0.5;
+      } else if (at < T1) {
+        const u = (at - T0) / (T1 - T0);
+        rx = x + dx * u;
+        rz = z + dz * u;
+        ry = y + Math.sin(u * Math.PI) * 0.7 - u * 0.35;
+        p.kneeL = p.kneeR = 0.9 * Math.sin(u * Math.PI);
+        p.hipL = p.hipR = 0.8 * Math.sin(u * Math.PI);
+        p.shL = p.shR = 2.8;
+      } else if (at < T3) {
+        rx = hx;
+        rz = hz;
+        const u = Math.min(1, (at - T1) / (T2 - T1));
+        ry = y - 0.35 - (DEEP - 0.35) * u + (at > T2 ? Math.sin((at - T2) * 5) * 0.06 : 0);
+        p.shL = p.shR = 2.6 + Math.sin(t * 14) * 0.4;
+        p.armOutL = p.armOutR = 0.6;
+        p.expr = 1; // the scream
+      } else {
+        // climb back out towards where we jumped from (the ladder side)
+        // haul up inside the hole first, then step out onto the ice
+        const u = Math.min(1, (at - T3) / (T4 - T3));
+        const k = Math.max(0, (u - 0.35) / 0.65);
+        rx = hx - dx * k;
+        rz = hz - dz * k;
+        ry = y - DEEP * Math.max(0, 1 - u / 0.6);
+        if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(dx, dz);
+        p.shL = p.shR = 1.6;
+        p.elbowL = p.elbowR = 0.6;
+        p.torsoPitch = 0.4 * (1 - u);
+      }
     } else if (anim === "loyly") {
       idlePose(p, t, 0, 1);
       const k = Math.min(1, at * 2);
@@ -516,7 +551,7 @@ export class InteriorLife {
     this.pDrawn.z = rz;
     this.pDrawn.yaw = ryaw;
     this.playerBatch.begin();
-    this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pLook, 0);
+    this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pBare ? bareLook(this.pLook) : this.pLook, 0);
     this.playerBatch.end();
   }
 }

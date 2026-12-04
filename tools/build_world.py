@@ -151,7 +151,25 @@ BUILDING_KIND = {"house": "house", "detached": "house", "semidetached_house": "h
                  "garages": "industrial", "roof": "industrial", "greenhouse": "industrial"}
 DEFAULT_HEIGHT = {"house": 5.5, "cabin": 4.5, "apartments": 9, "hotel": 13, "commercial": 7, "industrial": 4.5, "other": 5}
 
-# Venues use their real OSM names; unnamed ones get a plain generic label.
+# Venues get a parody of their real OSM name (close to the original, but not the real brand).
+# Unknown or unnamed venues get a plain generic label, so a real name can never slip through.
+PARODY = {
+    "Ravintola V'inkkari": "Ravintola W'inkkari", "Kotipizza": "Kotipötsi", "Hullu Poro": "Hullu Porsas",
+    "Hullu Poro Areena": "Hullu Porsas Areena", "Palovartija": "Kahvivartija", "Ravintola Draivi": "Ravintola Kraivi",
+    "Rinneravintola Sivakka": "Rinneravintola Siwakka", "Gondoliravintolat": "Gondolikrapulat",
+    "Bar Ihku": "Bar Iihku", "Horizont": "Horizzzont", "Sokos Hotel Levi": "Sokkelo Hotel Levi",
+    "Bistro": "Bistro", "Panimo": "Panimö", "Ravintola Taivas": "Ravintola Taiwas",
+    "Lapland Hotels Sirkantähti": "Lapland Hotellit Sirkkatähti", "K5 Levi": "K6 Levi", "Riihi": "Riihimies",
+    "Pizza Factory": "Pitsa Factory", "Taika": "Taiga", "Myllyn Äijä": "Myllyn Pappa",
+    "Burger Xpress": "Burgeri Xpressi", "Tuikku": "Tuikkuu", "Burger King": "Burger Kuningas",
+    "Káfet - Food & Café": "Kahvet - Food & Café", "Cafe Zero": "Cafe Nolla", "King Crab House": "Queen Crab House",
+    "Old Mates": "Old Pals", "Subway": "Sabwei", "Boneless LEVI South Point": "Bonefull Levi South Point",
+    "Pannukakkutalo": "Pannukakkutalli", "Hölmöla": "Hölmöländ", "Lift Après Ski & Night Club": "Hissi Après Ski & Night Club",
+    "Sirkan Tähti": "Sirkan Tähdet", "Utsu": "Utsuu", "Hotel Levi Panorama": "Hotel Levi Panodraama",
+    "Levi Chalets 1": "Levi Chalets 1", "S-market": "Ä-market", "Pihvipirtti": "Pihvipörtti",
+    "Ravintola Messi": "Ravintola Mässy", "Hotel Lost in Levi": "Hotel Lost in Lappi",
+    "Lomakurun Keidas": "Lomakurun Keitaat", "Poron Bensis": "Porsaan Bensis",
+}
 GENERIC_NAME = {"bar": "Bar", "club": "Nightclub", "restaurant": "Restaurant", "cafe": "Café",
                 "hotel": "Hotel", "shop": "Shop"}
 OSM_VENUE = {("amenity", "bar"): "bar", ("amenity", "pub"): "bar", ("amenity", "nightclub"): "club",
@@ -322,7 +340,9 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
             taken.add(b["id"]); b["venueId"] = vid
             x, z = b["_c"]
         real = (tags.get("name") or "").strip()
-        venues.append({"id": vid, "name": real or GENERIC_NAME[kind], "kind": kind, "x": r1(x), "z": r1(z),
+        if real and real not in PARODY:
+            print(f"  WARNING: no parody for {real!r} -> generic label")
+        venues.append({"id": vid, "name": PARODY.get(real) or GENERIC_NAME[kind], "kind": kind, "x": r1(x), "z": r1(z),
                        "door": [float(c) for c in make_door(b, x, z)]})
 
     # Front Slope base (Zero Point) = bottom station of the gondola/chairlift closest to the village bars.

@@ -34,7 +34,7 @@ export class TitleScreen {
          ${hasSave ? `<button class="btn primary" data-a="continue">Continue trip</button><button class="btn" data-a="new">New trip</button>` : `<button class="btn primary" data-a="new">Click to start</button>`}
        </div>
        <p style="margin-top:22px">Levi Simulator — click to start · H for controls</p>
-       <div class="fine">${attribution.join("<br>")}<br>Real places, made-up events: nothing here depicts real staff, guests or service. Unofficial fan project, not affiliated with any business shown. Please drink responsibly — unlike your character.</div>`,
+       <div class="fine">${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.</div>`,
     );
     this.o.addEventListener("click", (e) => {
       const a = (e.target as HTMLElement).dataset.a;

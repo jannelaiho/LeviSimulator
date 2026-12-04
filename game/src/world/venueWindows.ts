@@ -12,7 +12,7 @@
 import * as THREE from "three";
 import type { Town, VenueFront } from "./town";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { idlePose, walkPose } from "../npc/anim";
+import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { dancePose, occupancy, sitPose } from "../interiors/life";
@@ -395,6 +395,7 @@ void main() {
    * Per frame (outdoors). `remotes`: remote players (those inside a venue are drawn behind its window);
    * `layoutOf`: interior layout by id (to map interior-local x/z onto the window wall).
    */
+  private lastT = 0;
   update(camera: THREE.Camera, hour: number, remotes: Iterable<RemoteLike> | null, layoutOf: (id: string) => InteriorLayout | null): void {
     const cp = camera.position;
     // ---- which storefronts are cut this frame
@@ -426,6 +427,8 @@ void main() {
     this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pv);
     const t = performance.now() / 1000;
+    const fdt = Math.max(0, Math.min(0.1, t - (this.lastT || t))); // frame time for the remotes' walk cycles
+    this.lastT = t;
     const nightlife = hour % 24 >= 22 || hour % 24 < 3.5;
     const shown = new Set<Win>();
     for (const { w, d } of near) {
@@ -483,7 +486,7 @@ void main() {
         if (c.flags & NF.dance) dancePose(p, t, r.id * 0.37, Math.floor(t / 3) % 3, 0);
         else if (seated) sitPose(p, t, r.id, 0.46, (c.flags & NF.cup) !== 0);
         else if (c.speed > 0.25) {
-          rp.phase += 0.016 * c.speed * 2.6;
+          rp.phase = (rp.phase + stridePhase(fdt * c.speed, c.speed)) % (Math.PI * 200); // distance-driven (src/npc/anim.ts)
           walkPose(p, rp.phase, c.speed);
         } else idlePose(p, t, c.flags & NF.cup ? 1 : 0, r.id);
         // interior facing -> world facing (yaw 0 faces -z)

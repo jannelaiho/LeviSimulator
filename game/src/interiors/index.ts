@@ -26,7 +26,7 @@ import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
 import type { CameraRig } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { idlePose, walkPose, drunkOverlay } from "../npc/anim";
+import { idlePose, walkPose, drunkOverlay, stridePhase } from "../npc/anim";
 import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import { buildInterior, type BuiltInterior } from "./build";
@@ -912,7 +912,7 @@ export class InteriorSystem {
         y = c.y - sy;
         headY = y + sy + 1.2;
       } else if (c.speed > 0.25) {
-        rp.phase += dt * c.speed * 2.6;
+        rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200); // distance-driven (src/npc/anim.ts)
         walkPose(p, rp.phase, c.speed);
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);

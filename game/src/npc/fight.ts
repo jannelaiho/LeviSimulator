@@ -5,7 +5,7 @@
  * movement and renders fightPose() instead.
  */
 import * as THREE from "three";
-import { drunkOverlay, walkPose } from "./anim";
+import { drunkOverlay, stridePhase, walkPose } from "./anim";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
@@ -494,6 +494,7 @@ export class Brawl {
         }
       }
       if (!Number.isFinite(mx + mz)) mx = mz = 0;
+      const ox = b.x, oz = b.z;
       if (mx || mz) {
         // walls: the body is pushed back out of building footprints, and a fast one bounces off with a thud
         const lying = f.mode === "down" || f.mode === "air";
@@ -513,6 +514,15 @@ export class Brawl {
           b.x = AIR.x;
           b.z = AIR.z;
         }
+      }
+      if (b.fight && (b.fight.mode === "flee" || b.fight.mode === "angry") && dt > 0) {
+        // walk cycle driven by the ground actually covered (walls / knockback included) so the feet stay planted
+        const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
+        const moved = Math.hypot(b.x - ox, b.z - oz) / sc;
+        const ff = b.fight;
+        const v = Number.isFinite(moved) ? moved / dt : 0;
+        ff.wsp = (ff.wsp ?? v) + (v - (ff.wsp ?? v)) * Math.min(1, dt * 10);
+        ff.wph = ((ff.wph ?? 0) + stridePhase(Number.isFinite(moved) ? moved : 0, Math.max(0.3, ff.wsp))) % (Math.PI * 200);
       }
       if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
       b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
@@ -670,15 +680,14 @@ export class Brawl {
         resetPose(p); // deer (own animation)
         break;
       case "flee":
-        walkPose(p, t * 11 + seed, 4.2);
+        walkPose(p, f.wph ?? seed, f.wsp ?? 0);
         p.torsoPitch += 0.15; // leaning into the run
         p.headYaw = Math.sin(t * 1.7 + seed) * 0.6; // glancing back
         break;
       case "charge":
         return false; // deer use their own animation
       case "angry": {
-        const moving = true;
-        walkPose(p, t * 8 + seed, moving ? 2.4 : 0);
+        walkPose(p, f.wph ?? seed, f.wsp ?? 0);
         // boxing guard, then a big wind-up and swing
         p.shL = p.shR = 1.25;
         p.elbowL = p.elbowR = 1.9;

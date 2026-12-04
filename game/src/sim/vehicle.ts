@@ -763,7 +763,7 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
         wcz = c.cz;
       }
       if (dvb > 2) registerImpact(s, q, dvb, -c.nx, -c.nz, c.cx, c.cz);
-      else q.damage += dvb;
+      else q.damage += dvb * 0.15; // nudges / pushing: (almost) no damage
       // an unattended car takes a knock: the alarm goes off (a parked one you never sat in)
       if (q.id !== d.current && !q.entered && imp > 1.5 && !(q.alarm && q.alarm > 0)) q.alarm = 6 + Math.min(6, imp);
     }
@@ -901,6 +901,15 @@ function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): 
   }
 }
 
+/**
+ * Damage (100 = wrecked) for a hit at `speed` m/s: grows with impact energy, so scrapes and parking bumps
+ * barely count (< 15 km/h: nothing), a 40 km/h wall hit ~12, a 70 km/h head-on ~40.
+ */
+function hitDamage(v: VehicleState, speed: number): number {
+  const e = Math.max(0, speed - 4);
+  return e * Math.sqrt(e) * (v.kind === "snowcat" ? 0.06 : 0.55);
+}
+
 /** nx/nz = contact normal from the obstacle towards the car (default: whatever is ahead in the direction of travel). */
 export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?: number, nz?: number, cx?: number, cz?: number): void {
   if (speed < 2.5) return;
@@ -913,11 +922,11 @@ export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?:
   crashHit(s, v, speed, nx, nz, cx, cz); // (crash) dents, bumpers, airbag, glass, rollovers
   if (v.id !== driveOf(s).current) {
     // somebody else's / an empty car: dents only, no toasts or records for us
-    v.damage += speed * (v.kind === "snowcat" ? 0.3 : 2.6);
+    v.damage += hitDamage(v, speed);
     return;
   }
   const d = driveOf(s);
-  v.damage += speed * (v.kind === "snowcat" ? 0.3 : 2.6);
+  v.damage += hitDamage(v, speed);
   if (speed > 5) {
     s.record.crashes++;
     s.stats.fun += 2;

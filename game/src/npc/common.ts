@@ -34,6 +34,9 @@ export interface FightState {
   feet?: boolean;
   /** touched the ground since the launch */
   landed?: boolean;
+  /** on foot (flee / angry): walk-cycle phase advanced by the distance actually covered, and the smoothed ground speed (src/npc/anim.ts stridePhase) */
+  wph?: number;
+  wsp?: number;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer";
 

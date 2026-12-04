@@ -10,7 +10,7 @@ import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
  *  the sim stays render-free), so footstep sounds land with the animated feet. */
 function gaitPhase(dist: number, speed: number): number {
   const v = Math.max(0.3, Math.min(8, speed));
-  const hz = Math.max(1.2, Math.min(3.1, 1.3 + 0.45 * v - 0.03 * v * v));
+  const hz = Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * v - 0.03 * v * v));
   return Number.isFinite(dist) ? (dist * 2 * Math.PI) / ((2 * v) / hz) : 0;
 }
 

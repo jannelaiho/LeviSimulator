@@ -7,6 +7,7 @@
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { GameAudio, type AudioFrameInfo } from "./index";
+import { stridePhase } from "../npc/anim";
 
 type Step = (t: number, s: SimState, ga: GameAudio, info: AudioFrameInfo) => void;
 interface Scenario {
@@ -38,7 +39,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     },
     step(t, s) {
       s.player.speed = t > 4 ? 5.5 : 1.6;
-      s.player.walkPhase += s.player.speed * (1 / 30) * 2.4;
+      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed); // same cadence as the game (src/sim/physics.ts)
       s.player.x += s.player.speed / 30;
     },
   },
@@ -52,7 +53,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     },
     step(t, s) {
       s.player.speed = 1.4;
-      s.player.walkPhase += s.player.speed * (1 / 30) * 2.4;
+      s.player.walkPhase += stridePhase(s.player.speed / 30, s.player.speed); // same cadence as the game (src/sim/physics.ts)
     },
   },
   ski_fast: {
@@ -111,7 +112,7 @@ export const SCENARIOS: Record<string, Scenario> = {
     step(t, s) {
       s.player.x -= 5 / 30;
       s.player.speed = 5;
-      s.player.walkPhase += 5 * (1 / 30) * 2.4;
+      s.player.walkPhase += stridePhase(5 / 30, 5);
     },
   },
   club_inside: {

@@ -9,6 +9,8 @@ import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
+import { Props, type PropStats } from "./props";
+import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";
 
 const BASE = "/world/";
@@ -26,6 +28,11 @@ export interface WorldStats {
   floodlights: number;
   markers: number;
   loadMs: number;
+  treeTypes: { spruce: number; tykky: number; pine: number; birch: number };
+  props: PropStats;
+  obstacles: number;
+  /** Village square (Christmas tree) position. */
+  square: [number, number];
 }
 
 /** Extra, non-contract handles for debugging/tuning. */
@@ -71,15 +78,18 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const queries = new WorldQueries(features, half);
   const glow = new GlowMap(half);
   const lightSources: LightSource[] = [];
-  const town = new Town(hf, features, queries, glow, lightSources);
+  const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
-  const forest = new Forest(hf, features, forestImg);
-  root.add(town.group, lifts.group, pistes.group, forest.group);
+  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
+  const forest = new Forest(hf, features, forestImg, props.avoid);
+  const snowfall = new Snowfall();
+  const plumes = new Plumes(town.chimneys, props.sprays);
+  root.add(town.group, lifts.group, pistes.group, props.group, forest.group, snowfall.points, plumes.group);
   terrain.uniforms.uGlowMap.value = glow.build();
 
   const sky = new Sky(scene);
-  const pool = new LightPool(scene, lightSources, 6);
+  const pool = new LightPool(scene, lightSources, 8);
 
   // nearest-first lookups
   const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
@@ -104,6 +114,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     sky.setTimeOfDay(hours);
     const night = 1 - sky.twilight;
     town.setNight(night);
+    props.setNight(night);
+    snowfall.setNight(night);
+    plumes.setNight(night);
     lifts.setNight(night);
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
@@ -118,6 +131,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     floodlights: pistes.floodCount,
     markers: pistes.markerCount,
     loadMs: Math.round(performance.now() - t0),
+    treeTypes: { spruce: forest.counts[0], tykky: forest.counts[1], pine: forest.counts[2], birch: forest.counts[3] },
+    props: props.counts,
+    obstacles: queries.obstacleCount,
+    square: props.square,
   };
   console.info("[world] loaded", stats);
 
@@ -140,6 +157,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       lifts.update(dt);
       pool.update(dt, camera);
       forest.update(camera, sky.fog.far + 300);
+      town.update(camera);
+      props.update(dt, camera);
+      const vh = renderer.domElement.height;
+      // wind exposure: open fell top (above ~450 m)
+      const exposure = THREE.MathUtils.smoothstep(camera.position.y, 445, 505);
+      snowfall.update(dt, camera, exposure, vh);
+      plumes.update(dt, vh);
     },
   };
 }

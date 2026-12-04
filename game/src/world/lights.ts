@@ -9,6 +9,68 @@ export interface LightSource {
   color: THREE.Color;
   intensity: number;
   distance: number;
+  /** Fire: intensity flickers. */
+  flicker?: boolean;
+}
+
+/** Uniforms shared by every material that samples the baked glow map. */
+export interface GlowUniforms {
+  uGlowMap: { value: THREE.Texture | null };
+  uGlowStrength: { value: number };
+}
+
+/**
+ * Make a Lambert material pick up the baked light pools (street lamps, fires, windows) as warm
+ * emissive light. With `groundAttr` the geometry must carry an `aGround` attribute (terrain height
+ * under the vertex) and the light fades with height above ground (facades).
+ */
+export function applyGlow(mat: THREE.Material, u: GlowUniforms, half: number, opts: { groundAttr?: boolean; scale?: number; fade?: number } = {}): void {
+  const scale = (opts.scale ?? 1).toFixed(3);
+  const fade = (opts.fade ?? 9).toFixed(2);
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uGlowMap = u.uGlowMap;
+    shader.uniforms.uGlowStrength = u.uGlowStrength;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vGWPos;
+varying float vGH;
+${opts.groundAttr ? "attribute float aGround;" : ""}`,
+      )
+      .replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+{
+  vec4 gwp = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+  gwp = instanceMatrix * gwp;
+  #endif
+  gwp = modelMatrix * gwp;
+  vGWPos = gwp.xyz;
+  vGH = ${opts.groundAttr ? "max(gwp.y - aGround, 0.0)" : "0.0"};
+}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+varying vec3 vGWPos;
+varying float vGH;
+uniform sampler2D uGlowMap;
+uniform float uGlowStrength;`,
+      )
+      .replace(
+        "#include <emissivemap_fragment>",
+        `#include <emissivemap_fragment>
+{
+  float gl = texture2D(uGlowMap, (vGWPos.xz + ${half.toFixed(1)}) / ${(half * 2).toFixed(1)}).r;
+  float fall = clamp(1.0 - vGH / ${fade}, 0.0, 1.0);
+  totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength * ${scale} * fall;
+}`,
+      );
+  };
+  mat.customProgramCacheKey = () => `glow-${scale}-${fade}-${opts.groundAttr ? 1 : 0}`;
 }
 
 /** World-space greyscale texture of light pools, sampled by the terrain shader. */
@@ -57,6 +119,8 @@ export class LightPool {
   private lights: THREE.PointLight[] = [];
   private timer = 0;
   private order: number[] = [];
+  private active: (LightSource | null)[] = [];
+  private time = 0;
   strength = 1;
   constructor(scene: THREE.Scene, private sources: LightSource[], count = 6) {
     for (let i = 0; i < count; i++) {
@@ -68,6 +132,14 @@ export class LightPool {
     this.order = sources.map((_, i) => i);
   }
   update(dt: number, camera: THREE.Camera): void {
+    this.time += dt;
+    // fires flicker every frame
+    this.lights.forEach((l, k) => {
+      const s = this.active[k];
+      if (!s || !s.flicker) return;
+      const t = this.time * 9 + k * 3.1;
+      l.intensity = s.intensity * this.strength * (0.78 + 0.14 * Math.sin(t) + 0.08 * Math.sin(t * 2.7 + 1.3));
+    });
     this.timer -= dt;
     if (this.timer > 0) return;
     this.timer = 0.25;
@@ -84,9 +156,11 @@ export class LightPool {
       const i = this.order[k];
       if (i === undefined || dist[i] > 300 * 300) {
         l.intensity = 0;
+        this.active[k] = null;
         return;
       }
       const s = this.sources[i];
+      this.active[k] = s;
       l.position.set(s.x, s.y, s.z);
       l.color.copy(s.color);
       l.distance = s.distance;

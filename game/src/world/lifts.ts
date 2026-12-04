@@ -225,6 +225,7 @@ export class Lifts {
     const counts: Record<string, number> = { chair: 0, gondola: 0, tbar: 0, platter: 0 };
     const towerMats: THREE.Matrix4[] = [];
     const barMats: THREE.Matrix4[] = [];
+    const padMats: THREE.Matrix4[] = [];
     const cablePts: number[] = [];
     const stationMats: { m: THREE.Matrix4; big: boolean }[] = [];
     const carpetPts: number[] = [];
@@ -277,6 +278,8 @@ export class Lifts {
         const rot = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.atan2(dir.x, dir.z));
         towerMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 1, p.z), rot, new THREE.Vector3(1, h + 1, 1)));
         barMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, top + 0.5, p.z), rot, new THREE.Vector3(spec.gap * 2 + 1, 1, 1)));
+        // crash padding around the base of towers that stand near skiers
+        if (!spec.surface) padMats.push(new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y - 0.3, p.z), rot, new THREE.Vector3(1, 1, 1)));
       }
       // cables: up and down lines as segments every ~10 m
       for (const line of [up, down]) {
@@ -324,6 +327,19 @@ export class Lifts {
     barMats.forEach((mm, i) => bars.setMatrixAt(i, mm));
     bars.computeBoundingSphere();
     this.group.add(towers, bars);
+    if (padMats.length) {
+      const padGeo = merge([
+        colored(new THREE.CylinderGeometry(0.62, 0.62, 1.2, 10).translate(0, 0.6, 0), "#d42a1e"),
+        colored(new THREE.CylinderGeometry(0.63, 0.63, 0.5, 10).translate(0, 1.45, 0), "#f2c200"),
+        colored(new THREE.CylinderGeometry(0.62, 0.62, 0.5, 10).translate(0, 1.95, 0), "#d42a1e"),
+        colored(new THREE.CylinderGeometry(0.64, 0.6, 0.12, 10).translate(0, 2.26, 0), "#eef3fa"),
+      ]);
+      const pads = new THREE.InstancedMesh(padGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), padMats.length);
+      padMats.forEach((mm, i) => pads.setMatrixAt(i, mm));
+      pads.computeBoundingSphere();
+      pads.name = "tower-pads";
+      this.group.add(pads);
+    }
 
     // ---- stations: box body + snowy roof slab
     const bodyGeo = merge([

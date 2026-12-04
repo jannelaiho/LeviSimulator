@@ -1,0 +1,1492 @@
+// Street furniture and ski-resort clutter, placed procedurally (and deterministically) from features.json:
+// snowbanks, parked cars, benches, bins, signs, bus stops, ski racks, fires, Christmas lights, kick sleds,
+// snowmobiles, snowmen, fences, lift-base dressing, snow cannons and the village square centrepiece.
+// Everything static is merged per 300 m chunk and per material (vertex colours), so draw calls stay low.
+import * as THREE from "three";
+import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
+import type { Heightfield } from "./terrain";
+import type { WorldQueries } from "./queries";
+import type { DoorInfo, Town } from "./town";
+import { VILLAGE } from "./town";
+import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
+import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, rod, sphere, type Part } from "./mesh";
+import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
+import { polylineLength, rng, walkPolyline } from "./util";
+
+const CHUNK = 300;
+const NEAR_RANGE = 520;
+const FAR_RANGE = 1400;
+const BANK_RANGE = 850;
+const SNOW = C("#eef3fa");
+const SNOW2 = C("#dfe7f1");
+const WOOD = C("#5e4230");
+const DARKWOOD = C("#3b2a1e");
+const METAL = C("#3a3f46");
+const STEEL = C("#9aa1a8");
+const BLACK = C("#16181b");
+
+const CAR_COLORS = ["#c9ccd1", "#2a2c30", "#9e2020", "#2b5596", "#ececec", "#6b7176", "#3b5e3a", "#9a9ea4", "#c8c2b2", "#ececec", "#d7d9dc", "#c46a12", "#f2f2ee", "#b0b4ba"];
+const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2bb673", "#ff4fa3", "#7b3fbf", "#ff8a00", "#14b8c8"];
+
+// ---------------------------------------------------------------- prototypes
+// Local frame: origin on the ground, +z = front (faces the street / viewer), x = across.
+function carProto(van: boolean): Proto {
+  const L = van ? 4.8 : 4.4, Hb = van ? 0.95 : 0.65;
+  const glass = C("#1a222c");
+  const parts: Part[] = [
+    { geo: box(1.8, Hb, L, 0, 0.3 + Hb / 2, 0), color: PAINT },
+    { geo: box(1.62, van ? 0.62 : 0.5, van ? 3.2 : 2.15, 0, 0.3 + Hb + (van ? 0.31 : 0.25), van ? -0.55 : -0.25), color: glass },
+    { geo: box(1.6, 0.06, van ? 3.1 : 1.9, 0, 0.3 + Hb + (van ? 0.64 : 0.52), van ? -0.55 : -0.3), color: PAINT },
+    { geo: deform(sphere(1, 6, 3), (v) => v.set(v.x * 0.78, Math.max(v.y, -0.2) * 0.15, v.z * (van ? 1.55 : 0.95))).translate(0, 0.3 + Hb + (van ? 0.68 : 0.56), van ? -0.55 : -0.3), color: SNOW },
+    { geo: deform(sphere(1, 6, 3), (v) => v.set(v.x * 0.8, Math.max(v.y, -0.1) * 0.08, v.z * 0.55)).translate(0, 0.32 + Hb, van ? 1.75 : 1.5), color: SNOW },
+    { geo: box(1.84, 0.2, 0.14, 0, 0.36, L / 2), color: BLACK },
+    { geo: box(1.84, 0.2, 0.14, 0, 0.36, -L / 2), color: BLACK },
+    { geo: box(0.32, 0.12, 0.05, -0.6, 0.3 + Hb * 0.7, L / 2 + 0.01), color: C("#e9eef2") },
+    { geo: box(0.32, 0.12, 0.05, 0.6, 0.3 + Hb * 0.7, L / 2 + 0.01), color: C("#e9eef2") },
+    { geo: box(0.3, 0.14, 0.05, -0.65, 0.3 + Hb * 0.75, -L / 2 - 0.01), color: C("#7a0d0d") },
+    { geo: box(0.3, 0.14, 0.05, 0.65, 0.3 + Hb * 0.75, -L / 2 - 0.01), color: C("#7a0d0d") },
+    { geo: box(0.52, 0.12, 0.03, 0, 0.5, L / 2 + 0.08), color: C("#f4f4f4") },
+    // snow crust along the sills
+    { geo: box(1.86, 0.08, L - 0.4, 0, 0.27, 0), color: SNOW2 },
+  ];
+  for (const sx of [-0.82, 0.82])
+    for (const sz of [-1, 1])
+      parts.push({ geo: cyl(0.33, 0.33, 0.24, 7, 0, 0, 0, true).rotateZ(Math.PI / 2).translate(sx, 0.33, sz * (L / 2 - 0.85)), color: C("#141414") });
+  return new Proto(parts);
+}
+
+function moundProto(): Proto {
+  const r = rng(77);
+  return new Proto([
+    { geo: deform(sphere(1, 8, 5), (v) => v.set(v.x * 1.05 + (r() - 0.5) * 0.06, Math.max(v.y, -0.3) * 0.85 + 0.05 * Math.sin(v.z * 4), v.z * 2.45)).translate(0, 0.55, 0), color: SNOW },
+    { geo: box(1.82, 0.22, 3.4, 0, 0.18, 0), color: PAINT },
+    { geo: box(0.25, 0.1, 0.06, -0.95, 0.95, 1.0), color: C("#202020") }, // a mirror sticking out
+  ]);
+}
+
+function heaterPostProto(): Proto {
+  return new Proto([
+    { geo: box(0.12, 1.0, 0.12, 0, 0.5, 0), color: C("#6a6e74") },
+    { geo: box(0.22, 0.28, 0.14, 0, 1.08, 0), color: C("#2f3338") },
+    { geo: box(0.24, 0.06, 0.17, 0, 1.25, 0), color: SNOW },
+  ]);
+}
+
+function benchProto(fur: boolean): Proto {
+  const parts: Part[] = [
+    { geo: box(1.7, 0.06, 0.46, 0, 0.46, 0), color: WOOD },
+    { geo: box(1.7, 0.36, 0.05, 0, 0.78, -0.22), color: WOOD },
+    { geo: box(0.06, 0.46, 0.5, -0.72, 0.23, 0), color: METAL },
+    { geo: box(0.06, 0.46, 0.5, 0.72, 0.23, 0), color: METAL },
+    { geo: box(0.06, 0.45, 0.05, -0.72, 0.7, -0.24), color: METAL },
+    { geo: box(0.06, 0.45, 0.05, 0.72, 0.7, -0.24), color: METAL },
+  ];
+  if (fur) {
+    parts.push({ geo: deform(sphere(1, 8, 4), (v) => v.set(v.x * 0.42, Math.max(v.y, 0) * 0.07, v.z * 0.26)).translate(-0.36, 0.49, 0.02), color: C("#8b7762") });
+    parts.push({ geo: deform(sphere(1, 8, 4), (v) => v.set(v.x * 0.42, Math.max(v.y, 0) * 0.07, v.z * 0.26)).translate(0.4, 0.49, 0.02), color: C("#d9d1c3") });
+  } else {
+    parts.push({ geo: box(1.66, 0.07, 0.42, 0, 0.52, 0), color: SNOW });
+    parts.push({ geo: box(1.66, 0.05, 0.08, 0, 0.98, -0.22), color: SNOW });
+  }
+  return new Proto(parts);
+}
+
+function binProto(): Proto {
+  return new Proto([
+    { geo: cyl(0.04, 0.04, 1.0, 5, 0, 0.5, -0.24), color: METAL },
+    { geo: cyl(0.24, 0.21, 0.62, 8, 0, 0.72, 0), color: C("#2f5a3a") },
+    { geo: cyl(0.26, 0.26, 0.05, 8, 0, 1.05, 0), color: C("#24282c") },
+    { geo: deform(sphere(0.27, 8, 4), (v) => v.set(v.x, Math.max(v.y, 0) * 0.35, v.z)).translate(0, 1.07, 0), color: SNOW },
+  ]);
+}
+
+function molokProto(): Proto {
+  return new Proto([
+    { geo: cyl(0.78, 0.78, 1.15, 12, 0, 0.55, 0), color: C("#5b4030") },
+    { geo: cyl(0.82, 0.82, 0.12, 12, 0, 1.16, 0), color: C("#2b2d30") },
+    { geo: deform(sphere(0.8, 12, 5), (v) => v.set(v.x, Math.max(v.y, 0) * 0.3, v.z)).translate(0, 1.2, 0), color: SNOW },
+  ]);
+}
+
+function busShelterProto(): Proto {
+  const glass = C("#40566a");
+  const frame = C("#2a2e33");
+  return new Proto([
+    ...[-1.6, 1.6].flatMap((x) => [-0.7, 0.7].map((z) => ({ geo: box(0.08, 2.35, 0.08, x, 1.17, z), color: frame }))),
+    { geo: box(3.6, 0.14, 1.8, 0, 2.38, 0), color: frame },
+    { geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.82, Math.max(v.y, 0) * 0.26, v.z * 0.92)).translate(0, 2.44, 0), color: SNOW },
+    { geo: box(3.2, 1.9, 0.04, 0, 1.25, -0.7), color: glass },
+    { geo: box(0.04, 1.9, 1.3, -1.6, 1.25, -0.05), color: glass },
+    { geo: box(2.4, 0.06, 0.42, 0, 0.46, -0.42), color: WOOD },
+    { geo: box(0.06, 0.44, 0.06, -1.0, 0.22, -0.42), color: frame },
+    { geo: box(0.06, 0.44, 0.06, 1.0, 0.22, -0.42), color: frame },
+    { geo: deform(sphere(1, 8, 4), (v) => v.set(v.x * 1.9, Math.max(v.y, 0) * 0.35, v.z * 0.5)).translate(0, 0, 1.25), color: SNOW2 },
+  ]);
+}
+
+function bikeRackProto(): Proto {
+  const parts: Part[] = [];
+  for (let i = 0; i < 5; i++) {
+    const x = -1.4 + i * 0.7;
+    const a = new THREE.Vector3(x, -0.1, -0.25), b = new THREE.Vector3(x, 0.7, -0.25), c = new THREE.Vector3(x, 0.7, 0.25), d = new THREE.Vector3(x, -0.1, 0.25);
+    parts.push({ geo: rod(a, b, 0.025), color: STEEL }, { geo: rod(b, c, 0.025), color: STEEL }, { geo: rod(c, d, 0.025), color: STEEL });
+  }
+  // a forgotten bike, half buried
+  parts.push({ geo: cyl(0.33, 0.33, 0.05, 10).rotateZ(Math.PI / 2).rotateY(Math.PI / 2).translate(0.35, 0.2, -0.55), color: BLACK });
+  parts.push({ geo: deform(sphere(1, 12, 6), (v) => v.set(v.x * 2.1, Math.max(v.y, -0.2) * 0.52, v.z * 0.85)).translate(0, 0, 0), color: SNOW });
+  return new Proto(parts);
+}
+
+function skiRackProto(seed: number): Proto {
+  const r = rng(seed);
+  const parts: Part[] = [
+    { geo: box(0.08, 1.4, 0.08, -1.55, 0.7, 0), color: METAL },
+    { geo: box(0.08, 1.4, 0.08, 1.55, 0.7, 0), color: METAL },
+    { geo: box(3.2, 0.07, 0.09, 0, 1.32, 0), color: METAL },
+    { geo: box(3.2, 0.07, 0.3, 0, 0.12, 0.25), color: METAL },
+    { geo: box(3.2, 0.04, 0.1, 0, 1.38, 0), color: SNOW },
+  ];
+  const tilt = new THREE.Matrix4();
+  let x = -1.38;
+  while (x < 1.4) {
+    const board = r() < 0.22;
+    const col = C(GEAR_COLORS[Math.floor(r() * GEAR_COLORS.length)]);
+    if (r() < 0.12) { x += 0.3; continue; } // empty slot
+    const lean = -0.2 - r() * 0.06;
+    const side = (r() - 0.5) * 0.1;
+    if (board) {
+      tilt.makeRotationX(lean).premultiply(new THREE.Matrix4().makeRotationZ(side)).setPosition(x + 0.14, 0.78, 0.24);
+      parts.push({ geo: box(0.27, 1.5, 0.03).applyMatrix4(tilt), color: col });
+      parts.push({ geo: box(0.2, 0.05, 0.14, 0, -0.2, 0.06).applyMatrix4(tilt), color: BLACK });
+      x += 0.36;
+    } else {
+      for (const dx of [0, 0.085]) {
+        tilt.makeRotationX(lean).premultiply(new THREE.Matrix4().makeRotationZ(side)).setPosition(x + dx, 0.9, 0.22);
+        parts.push({ geo: box(0.07, 1.78, 0.025).applyMatrix4(tilt), color: col });
+      }
+      if (r() < 0.6) {
+        // poles leaning next to the skis
+        tilt.makeRotationX(lean * 0.8).setPosition(x + 0.2, 0.7, 0.2);
+        parts.push({ geo: box(0.025, 1.3, 0.025).applyMatrix4(tilt), color: C("#aab0b8") });
+        x += 0.07;
+      }
+      x += 0.26;
+    }
+  }
+  return new Proto(parts);
+}
+
+function fireBasketProto(): Proto {
+  const parts: Part[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    parts.push({ geo: rod(new THREE.Vector3(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4), new THREE.Vector3(Math.cos(a) * 0.26, 0.75, Math.sin(a) * 0.26), 0.025), color: BLACK });
+  }
+  parts.push({ geo: cyl(0.4, 0.22, 0.32, 12, 0, 0.88, 0, true), color: C("#2a2420") });
+  parts.push({ geo: cyl(0.22, 0.22, 0.02, 8, 0, 0.73, 0), color: C("#2a2420") });
+  parts.push({ geo: box(0.55, 0.09, 0.09, 0, 0.95, 0).rotateY(0.5), color: C("#4a2f1c") });
+  parts.push({ geo: box(0.55, 0.09, 0.09, 0, 0.97, 0).rotateY(-0.7), color: C("#4a2f1c") });
+  parts.push({ geo: cyl(0.3, 0.3, 0.05, 10, 0, 0.92, 0), color: C("#ff5a10") }); // embers (lit by glow material? no: Lambert) -> bright orange
+  return new Proto(parts);
+}
+
+function logCandleProto(): Proto {
+  return new Proto([
+    { geo: cyl(0.16, 0.18, 0.75, 8, 0, 0.37, 0), color: C("#6a4a30") },
+    { geo: cyl(0.165, 0.165, 0.05, 8, 0, 0.76, 0), color: C("#1a1210") },
+  ]);
+}
+
+function torchProto(): Proto {
+  return new Proto([
+    { geo: cyl(0.025, 0.035, 1.3, 5, 0, 0.65, 0), color: C("#4a3020") },
+    { geo: cyl(0.06, 0.04, 0.16, 6, 0, 1.34, 0), color: C("#1a1410") },
+  ]);
+}
+
+function flameProto(r: number, h: number): Proto {
+  return new Proto([
+    { geo: new THREE.ConeGeometry(r, h, 7, 1, true).translate(0, h / 2, 0), color: C("#c83c08") },
+    { geo: new THREE.ConeGeometry(r * 0.75, h * 0.8, 6, 1, true).rotateY(0.5).translate(r * 0.15, h * 0.4, 0), color: C("#e0640e") },
+    { geo: new THREE.ConeGeometry(r * 0.45, h * 0.5, 6, 1, true).translate(0, h * 0.25, 0), color: C("#ffc04a") },
+  ]);
+}
+
+function kickSledProto(): Proto {
+  const seat = C("#8a2a1e");
+  return new Proto([
+    { geo: box(0.025, 0.03, 2.0, -0.2, 0.02, -0.35), color: STEEL },
+    { geo: box(0.025, 0.03, 2.0, 0.2, 0.02, -0.35), color: STEEL },
+    { geo: rod(new THREE.Vector3(-0.2, 0.02, 0.62), new THREE.Vector3(-0.2, 0.12, 0.72), 0.015), color: STEEL },
+    { geo: rod(new THREE.Vector3(0.2, 0.02, 0.62), new THREE.Vector3(0.2, 0.12, 0.72), 0.015), color: STEEL },
+    { geo: rod(new THREE.Vector3(-0.2, 0.02, 0.15), new THREE.Vector3(-0.2, 1.0, -0.05), 0.016), color: STEEL },
+    { geo: rod(new THREE.Vector3(0.2, 0.02, 0.15), new THREE.Vector3(0.2, 1.0, -0.05), 0.016), color: STEEL },
+    { geo: rod(new THREE.Vector3(-0.2, 0.02, 0.6), new THREE.Vector3(-0.2, 0.5, 0.55), 0.016), color: STEEL },
+    { geo: rod(new THREE.Vector3(0.2, 0.02, 0.6), new THREE.Vector3(0.2, 0.5, 0.55), 0.016), color: STEEL },
+    { geo: box(0.44, 0.035, 0.42, 0, 0.5, 0.38), color: seat },
+    { geo: box(0.44, 0.22, 0.03, 0, 0.62, 0.18), color: seat },
+    { geo: box(0.56, 0.035, 0.035, 0, 1.0, -0.05), color: C("#222") },
+  ]);
+}
+
+function snowmobileProto(): Proto {
+  const glass = C("#2c3a48");
+  return new Proto([
+    { geo: deform(sphere(1, 10, 6), (v) => v.set(v.x * 0.5, v.y * 0.32, v.z * 0.85)).translate(0, 0.62, 0.75), color: PAINT },
+    { geo: box(0.62, 0.32, 1.9, 0, 0.42, -0.55), color: C("#202326") },
+    { geo: box(0.48, 0.18, 1.1, 0, 0.7, -0.45), color: BLACK },
+    { geo: box(0.7, 0.32, 0.03, 0, 1.02, 0.62).rotateX(-0.45), color: glass },
+    { geo: box(0.78, 0.04, 0.04, 0, 0.98, 0.35), color: BLACK },
+    { geo: box(0.12, 0.04, 1.15, -0.48, 0.04, 1.0), color: BLACK },
+    { geo: box(0.12, 0.04, 1.15, 0.48, 0.04, 1.0), color: BLACK },
+    { geo: rod(new THREE.Vector3(-0.42, 0.05, 1.0), new THREE.Vector3(-0.3, 0.45, 0.9), 0.03), color: BLACK },
+    { geo: rod(new THREE.Vector3(0.42, 0.05, 1.0), new THREE.Vector3(0.3, 0.45, 0.9), 0.03), color: BLACK },
+    { geo: box(0.55, 0.22, 1.7, 0, 0.11, -0.55), color: C("#111") },
+    { geo: box(0.42, 0.05, 0.9, 0, 0.81, -0.5), color: SNOW },
+    { geo: box(0.25, 0.08, 0.05, 0, 0.66, 1.53), color: C("#e9eef2") },
+  ]);
+}
+
+function sledgeProto(): Proto {
+  return new Proto([
+    { geo: box(0.5, 0.1, 1.0, 0, 0.05, 0), color: PAINT },
+    { geo: box(0.5, 0.22, 0.07, 0, 0.14, 0.52).rotateX(-0.3), color: PAINT },
+    { geo: box(0.04, 0.08, 1.0, -0.25, 0.1, 0), color: PAINT },
+    { geo: box(0.04, 0.08, 1.0, 0.25, 0.1, 0), color: PAINT },
+  ]);
+}
+
+function snowmanProto(kind: number): Proto {
+  const lump = (g: THREE.BufferGeometry, s: number) => {
+    const r = rng(s);
+    const k: number[] = Array.from({ length: 6 }, () => r());
+    return deform(g, (v) => v.multiplyScalar(1 + 0.05 * Math.sin(v.x * 9 + k[0] * 6) * Math.sin(v.z * 7 + k[1] * 6) + 0.03 * Math.sin(v.y * 11 + k[2] * 6)));
+  };
+  // kind 0 = classic, 1 = lopsided, 2 = tiny, 3 = head fell off
+  const lean = kind === 1 ? 0.22 : 0;
+  const s = kind === 2 ? 0.55 : 1;
+  const p: Part[] = [];
+  const b = new THREE.Vector3(0, 0.42 * s, 0);
+  const m = new THREE.Vector3(kind === 1 ? 0.1 : 0, 1.05 * s, 0);
+  const h = kind === 3 ? new THREE.Vector3(0.75, 0.2, 0.35) : new THREE.Vector3(kind === 1 ? 0.3 : 0, 1.58 * s - (kind === 1 ? 0.06 : 0), 0);
+  p.push({ geo: lump(sphere(0.5 * s, 8, 5), 1).translate(b.x, b.y, b.z), color: SNOW });
+  p.push({ geo: lump(sphere(0.36 * s, 7, 5), 2).translate(m.x, m.y, m.z), color: SNOW });
+  p.push({ geo: lump(sphere(0.25 * s, 7, 5), 3).translate(h.x, h.y, h.z), color: SNOW });
+  const face = kind === 3 ? new THREE.Vector3(0, -0.2, 1).normalize() : new THREE.Vector3(lean * 0.5, 0, 1).normalize();
+  const hr = 0.25 * s;
+  p.push({ geo: new THREE.ConeGeometry(0.04 * s, 0.28 * s, 6).rotateX(Math.PI / 2).translate(h.x + face.x * (hr + 0.1 * s), h.y + face.y * hr, h.z + face.z * (hr + 0.1 * s)), color: C("#ff7a12") });
+  for (const ex of [-0.08, 0.08]) p.push({ geo: sphere(0.03 * s, 4, 3).translate(h.x + ex * s, h.y + 0.07 * s, h.z + hr * 0.92), color: BLACK });
+  for (const by of [0.95, 1.12]) p.push({ geo: sphere(0.035 * s, 4, 3).translate(m.x, by * s, m.z + 0.34 * s), color: BLACK });
+  p.push({ geo: rod(new THREE.Vector3(m.x - 0.3 * s, m.y, 0), new THREE.Vector3(m.x - 0.75 * s, m.y + (kind === 1 ? -0.2 : 0.35) * s, 0.1), 0.02 * s, 4), color: C("#4a3020") });
+  p.push({ geo: rod(new THREE.Vector3(m.x + 0.3 * s, m.y, 0), new THREE.Vector3(m.x + 0.75 * s, m.y + 0.4 * s, -0.05), 0.02 * s, 4), color: C("#4a3020") });
+  if (kind !== 2) p.push({ geo: cyl(0.16 * s, 0.18 * s, 0.22 * s, 8).rotateZ(kind === 1 ? 0.35 : 0.1).translate(h.x + (kind === 1 ? 0.05 : 0), h.y + 0.26 * s, h.z), color: kind === 3 ? C("#b11d1d") : BLACK });
+  return new Proto(p);
+}
+
+function fenceProto(): Proto {
+  const wood = C("#6b5844");
+  return new Proto([
+    { geo: box(0.1, 1.15, 0.1, -1.0, 0.45, 0), color: wood },
+    // traditional Lapland "riukuaita": slanted poles between the posts
+    ...[-0.75, -0.35, 0.05, 0.45, 0.85].map((x) => ({ geo: box(0.06, 1.25, 0.06, x, 0.55, 0.06).rotateZ(0.6), color: wood })),
+    { geo: box(2.1, 0.07, 0.07, 0, 0.95, -0.04), color: wood },
+    { geo: box(2.1, 0.06, 0.12, 0, 1.0, -0.04), color: SNOW },
+    { geo: deform(sphere(1, 10, 4), (v) => v.set(v.x * 1.15, Math.max(v.y, 0) * 0.3, v.z * 0.4)), color: SNOW },
+  ]);
+}
+
+function trailMapProto(): Proto {
+  return new Proto([
+    { geo: box(0.14, 2.9, 0.14, -1.65, 1.45, 0), color: DARKWOOD },
+    { geo: box(0.14, 2.9, 0.14, 1.65, 1.45, 0), color: DARKWOOD },
+    { geo: box(3.3, 2.3, 0.1, 0, 1.75, -0.02), color: DARKWOOD },
+    { geo: box(3.7, 0.1, 0.9, 0, 3.0, 0.1).rotateX(0.12), color: DARKWOOD },
+    { geo: deform(sphere(1, 10, 4), (v) => v.set(v.x * 1.85, Math.max(v.y, 0) * 0.22, v.z * 0.45)).translate(0, 3.06, 0.12), color: SNOW },
+  ]);
+}
+
+function boothProto(): Proto {
+  const wall = C("#7a2c20");
+  return new Proto([
+    { geo: box(2.6, 2.5, 2.2, 0, 1.25, 0), color: wall },
+    { geo: box(3.2, 0.16, 2.8, 0, 2.58, 0), color: DARKWOOD },
+    { geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.6, Math.max(v.y, 0) * 0.32, v.z * 1.4)).translate(0, 2.64, 0), color: SNOW },
+    { geo: box(1.9, 0.08, 0.4, 0, 1.05, 1.28), color: DARKWOOD },
+    { geo: box(0.1, 2.5, 0.1, -1.3, 1.25, 1.1), color: DARKWOOD },
+    { geo: box(0.1, 2.5, 0.1, 1.3, 1.25, 1.1), color: DARKWOOD },
+  ]);
+}
+
+function stanchionProto(): Proto {
+  return new Proto([
+    { geo: cyl(0.03, 0.03, 1.0, 5, 0, 0.5, 0), color: C("#c9ced4") },
+    { geo: cyl(0.16, 0.16, 0.04, 8, 0, 0.02, 0), color: C("#2a2e33") },
+  ]);
+}
+
+function schoolFenceProto(): Proto {
+  return new Proto([
+    { geo: box(0.05, 1.15, 0.05, -1.25, 0.55, 0), color: C("#d8d8d8") },
+    { geo: box(2.5, 0.85, 0.02, 0, 0.6, 0), color: C("#ff6a00") },
+  ]);
+}
+
+function cannonProto(): Proto {
+  const yellow = C("#f2c200");
+  const parts: Part[] = [
+    { geo: box(1.2, 0.14, 1.0, 0, 0.48, 0), color: C("#5a5f66") },
+    { geo: cyl(0.34, 0.34, 0.16, 10).rotateZ(Math.PI / 2).translate(-0.62, 0.34, 0), color: BLACK },
+    { geo: cyl(0.34, 0.34, 0.16, 10).rotateZ(Math.PI / 2).translate(0.62, 0.34, 0), color: BLACK },
+    { geo: box(0.16, 1.1, 0.16, 0, 1.05, -0.1), color: C("#5a5f66") },
+    { geo: cyl(0.58, 0.52, 1.25, 14, 0, 0, 0, true).rotateX(Math.PI / 2 - 0.5).translate(0, 1.75, 0.15), color: yellow },
+    { geo: cyl(0.6, 0.6, 0.1, 14).rotateX(Math.PI / 2 - 0.5).translate(0, 1.75 + Math.sin(0.5) * 0.62, 0.15 + Math.cos(0.5) * 0.62), color: C("#2a2a2a") },
+    { geo: cyl(0.5, 0.5, 0.06, 14).rotateX(Math.PI / 2 - 0.5).translate(0, 1.75 - Math.sin(0.5) * 0.55, 0.15 - Math.cos(0.5) * 0.55), color: C("#555") },
+    { geo: rod(new THREE.Vector3(0, 0.45, -0.4), new THREE.Vector3(-1.3, 0.05, -1.4), 0.05), color: C("#1f4f8f") },
+    { geo: box(0.3, 0.7, 0.3, -1.4, 0.35, -1.5), color: C("#3a6ab0") },
+    { geo: deform(sphere(1, 12, 5), (v) => v.set(v.x * 1.9, Math.max(v.y, -0.1) * 0.45, v.z * 1.9)).translate(0, 0, 2.2), color: SNOW },
+  ];
+  return new Proto(parts);
+}
+
+function lanceProto(): Proto {
+  return new Proto([
+    { geo: rod(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 6.5, 2.4), 0.06, 6), color: C("#c8ccd2") },
+    { geo: rod(new THREE.Vector3(-0.6, 0, -0.5), new THREE.Vector3(0, 1.6, 0.6), 0.04, 5), color: C("#8a8f96") },
+    { geo: rod(new THREE.Vector3(0.6, 0, -0.5), new THREE.Vector3(0, 1.6, 0.6), 0.04, 5), color: C("#8a8f96") },
+    { geo: box(0.2, 0.2, 0.35, 0, 6.5, 2.4), color: C("#2a2a2a") },
+    { geo: box(0.3, 0.6, 0.3, 0.5, 0.3, -0.6), color: C("#3a6ab0") },
+  ]);
+}
+
+function poleProto(h: number, r = 0.04, color = C("#8a9098")): Proto {
+  return new Proto([{ geo: cyl(r, r * 1.2, h, 6, 0, h / 2, 0), color }]);
+}
+
+function spruceProto(h: number, seed: number): Proto {
+  const r = rng(seed);
+  const parts: Part[] = [{ geo: cyl(0.12, 0.18, h * 0.2, 6, 0, h * 0.1, 0), color: C("#3a2a1e") }];
+  const tiers = 6;
+  for (let t = 0; t < tiers; t++) {
+    const f = t / tiers;
+    const rad = h * 0.2 * (1 - f * 0.8);
+    const y0 = h * (0.12 + f * 0.72);
+    const th = h * (0.26 - f * 0.06);
+    parts.push({ geo: new THREE.ConeGeometry(rad, th, 9).translate(0, y0 + th / 2, 0), color: C("#14301f").multiplyScalar(0.9 + r() * 0.2) });
+    parts.push({ geo: deform(new THREE.ConeGeometry(rad * 0.92, th * 0.45, 9), (v) => v.set(v.x, v.y, v.z)).translate(0, y0 + th * 0.78, 0), color: SNOW });
+  }
+  return new Proto(parts);
+}
+
+function reindeerSculptureProto(): Proto {
+  const s = C("#e6eef8");
+  const parts: Part[] = [
+    { geo: deform(box(6.5, 1.0, 8.5, 0, 0.45, 0, ), (v) => v.set(v.x, v.y, v.z)), color: SNOW2 },
+    { geo: deform(sphere(1, 14, 10), (v) => v.set(v.x * 1.5, v.y * 1.15, v.z * 2.6)).translate(0, 3.4, 0), color: s },
+    { geo: rod(new THREE.Vector3(0, 3.8, 1.8), new THREE.Vector3(0, 5.6, 3.0), 0.55, 10), color: s },
+    { geo: deform(sphere(1, 12, 8), (v) => v.set(v.x * 0.6, v.y * 0.6, v.z * 1.15)).translate(0, 5.9, 3.7), color: s },
+    { geo: sphere(0.28, 8, 6, 0, 5.75, 4.85), color: C("#d12a2a") }, // Rudolph, obviously
+  ];
+  for (const [x, z] of [[-0.8, 1.6], [0.8, 1.6], [-0.8, -1.6], [0.8, -1.6]]) parts.push({ geo: cyl(0.38, 0.45, 2.6, 8, x, 1.5, z), color: s });
+  for (const sx of [-1, 1]) {
+    const a = new THREE.Vector3(sx * 0.35, 6.4, 3.4), b = new THREE.Vector3(sx * 1.1, 7.8, 2.9), c = new THREE.Vector3(sx * 1.9, 8.6, 2.2);
+    parts.push({ geo: rod(a, b, 0.12), color: s }, { geo: rod(b, c, 0.1), color: s }, { geo: rod(b, new THREE.Vector3(sx * 1.0, 8.7, 3.6), 0.08), color: s });
+  }
+  return new Proto(parts);
+}
+
+function iceBarProto(): Proto {
+  const ice = C("#7fc8e8");
+  const parts: Part[] = [];
+  for (let i = 0; i < 6; i++) parts.push({ geo: box(0.95, 1.1, 0.7, -2.5 + i * 1.0, 0.55, 0), color: ice });
+  parts.push({ geo: box(6.2, 0.12, 0.95, 0, 1.16, 0), color: C("#bfe8f8") });
+  for (const x of [-3.2, 3.2]) parts.push({ geo: box(0.6, 3.0, 0.6, x, 1.5, -0.6), color: ice });
+  parts.push({ geo: box(7.0, 0.5, 0.6, 0, 3.2, -0.6), color: ice });
+  return new Proto(parts);
+}
+
+// ---------------------------------------------------------------- placement helpers
+
+interface Circle { x: number; z: number; r: number }
+
+/** Very small spatial hash of occupied circles. */
+class Occupancy {
+  private cells = new Map<number, Circle[]>();
+  private k(cx: number, cz: number) { return cz * 100003 + cx; }
+  add(x: number, z: number, r: number): void {
+    const c = { x, z, r };
+    for (let cz = Math.floor((z - r) / 8); cz <= Math.floor((z + r) / 8); cz++)
+      for (let cx = Math.floor((x - r) / 8); cx <= Math.floor((x + r) / 8); cx++) {
+        const key = this.k(cx, cz);
+        const l = this.cells.get(key);
+        if (l) l.push(c); else this.cells.set(key, [c]);
+      }
+  }
+  hit(x: number, z: number, r: number): boolean {
+    for (let cz = Math.floor((z - r) / 8); cz <= Math.floor((z + r) / 8); cz++)
+      for (let cx = Math.floor((x - r) / 8); cx <= Math.floor((x + r) / 8); cx++) {
+        const l = this.cells.get(this.k(cx, cz));
+        if (l) for (const c of l) if ((c.x - x) ** 2 + (c.z - z) ** 2 < (c.r + r) ** 2) return true;
+      }
+    return false;
+  }
+}
+
+interface PropChunk { meshes: THREE.Object3D[]; cx: number; cz: number; range: number }
+
+export interface PropStats { [name: string]: number }
+
+export class Props {
+  readonly group = new THREE.Group();
+  readonly counts: PropStats = {};
+  /** Circles the forest must keep clear of (x, z, r triples). */
+  readonly avoid: number[] = [];
+  /** Snow-cannon nozzles that are running: [x, y, z, dirX, dirZ] each. */
+  readonly sprays: number[] = [];
+  /** The village square (Christmas tree), for debugging/spawns. */
+  square: [number, number] = [VILLAGE[0], VILLAGE[1]];
+  solidMat!: THREE.MeshLambertMaterial;
+  signMat!: THREE.MeshLambertMaterial;
+  glowMat!: THREE.MeshBasicMaterial;
+  flameMat!: THREE.MeshBasicMaterial;
+  private flameTime = { value: 0 };
+  private chunks: PropChunk[] = [];
+  private xmas: THREE.Points | null = null;
+
+  private solid: Chunked;   // small props: hidden beyond NEAR_RANGE
+  private far: Chunked;     // big props: hidden beyond FAR_RANGE
+  private banks: Chunked;   // snowbanks: hidden beyond BANK_RANGE
+  private glowB: Chunked;
+  private signB: Chunked;
+  private flameB: Chunked;
+  private occ = new Occupancy();
+  private atlas: SignAtlas;
+  private m = new THREE.Matrix4();
+  private xmasPos: number[] = [];
+  private xmasCol: number[] = [];
+
+  constructor(
+    private hf: Heightfield, private f: WorldFeatures, private q: WorldQueries, private town: Town,
+    private glow: GlowMap, private lights: LightSource[], glowU: GlowUniforms,
+  ) {
+    this.group.name = "props";
+    const half = hf.half;
+    this.solid = new Chunked(CHUNK, half);
+    this.far = new Chunked(CHUNK, half);
+    this.banks = new Chunked(CHUNK, half);
+    this.glowB = new Chunked(CHUNK, half);
+    this.signB = new Chunked(CHUNK, half, true);
+    this.flameB = new Chunked(CHUNK, half, false, true);
+    this.atlas = buildSignAtlas();
+
+    // reserve doorways and lamp posts first
+    for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
+    for (let i = 0; i < town.lamps.length; i += 2) this.occ.add(town.lamps[i], town.lamps[i + 1], 0.5);
+    for (const l of f.lifts) this.occ.add(l.points[0][0], l.points[0][1], l.type === "gondola" ? 12 : 8);
+
+    const t0 = performance.now();
+    this.square = this.placeSquare();
+    this.placeBusStops();
+    this.placeLiftBases();
+    this.placeVenueDressing();
+    this.placeParking();
+    this.placeSnowbanks();
+    this.placeStreetFurniture();
+    this.placeYards();
+    this.placeSnowCannons();
+    this.placeEaveLights();
+    this.build(glowU);
+    console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
+  }
+
+  // ---------------------------------------------------------------- generic helpers
+  private count(name: string, n = 1): void {
+    this.counts[name] = (this.counts[name] ?? 0) + n;
+  }
+  private y(x: number, z: number): number {
+    return this.hf.heightAt(x, z);
+  }
+  /** Free spot: not on a road, not in a building, not on another prop. */
+  private free(x: number, z: number, r: number, roadMargin = 0.4, allowPiste = false, wallR = r): boolean {
+    if (this.occ.hit(x, z, r)) return false;
+    if (this.q.nearBuilding(x, z, wallR + 0.3)) return false;
+    const rd = this.q.nearestRoad(x, z);
+    if (rd && rd.edge < r + roadMargin) return false;
+    if (!allowPiste && this.q.pisteAt(x, z)) return false;
+    return true;
+  }
+  private put(p: Proto, x: number, z: number, yaw: number, opts: { paint?: THREE.Color; s?: number; dy?: number; builder?: Chunked; extra?: number[] } = {}): void {
+    const s = opts.s ?? 1;
+    const b = (opts.builder ?? this.solid).at(x, z);
+    b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
+  }
+  /** Double-sided textured sign quad (front faces +z of the prop frame). */
+  private signQuad(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number, doubleSided = true): void {
+    const rect = this.atlas.rect[name];
+    if (!rect) return;
+    const b = this.signB.at(x, z);
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    // front, nudged forward
+    b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    // thin backing board
+    this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
+    void c; void s;
+  }
+  private flame(x: number, y: number, z: number, r: number, h: number, seed: number): void {
+    this.flameB.at(x, z).add(flameProto(r, h), place(x, y, z, seed * 6.28, 1, 1, 1, this.m), null, null, [x, y, z, seed]);
+  }
+  private fire(x: number, z: number, kind: "basket" | "candle" | "torch", seed: number, light = true): void {
+    const g = this.y(x, z);
+    if (kind === "basket") {
+      this.put(P.basket(), x, z, seed * 6);
+      this.flame(x, g + 0.95, z, 0.3, 0.6 + seed * 0.25, seed);
+      this.q.addCircle(x, z, 0.45);
+      this.avoid.push(x, z, 1.5);
+      this.glow.add(x, z, 6, 0.42);
+      if (light) this.lights.push({ x, y: g + 1.6, z, color: new THREE.Color("#ff8a3a"), intensity: 45, distance: 14, flicker: true });
+    } else if (kind === "candle") {
+      this.put(P.candle(), x, z, seed * 6);
+      this.flame(x, g + 0.76, z, 0.17, 0.55 + seed * 0.2, seed);
+      this.glow.add(x, z, 4, 0.4);
+    } else {
+      this.put(P.torch(), x, z, seed * 6);
+      this.flame(x, g + 1.4, z, 0.09, 0.38, seed);
+      this.glow.add(x, z, 3.5, 0.35);
+    }
+    this.occ.add(x, z, kind === "basket" ? 0.8 : 0.4);
+    this.count(kind === "basket" ? "fireBaskets" : kind === "candle" ? "logCandles" : "torches");
+  }
+  private xmasString(a: THREE.Vector3, b: THREE.Vector3, spacing: number, palette: THREE.Color[], sag = 0.12): void {
+    const len = a.distanceTo(b);
+    const n = Math.max(2, Math.floor(len / spacing));
+    for (let i = 0; i <= n; i++) {
+      const t = i / n;
+      const c = palette[i % palette.length];
+      this.xmasPos.push(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * Math.abs(Math.sin(t * len * 0.9)), a.z + (b.z - a.z) * t);
+      this.xmasCol.push(c.r, c.g, c.b);
+    }
+  }
+  private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
+    this.put(P.spruce(Math.floor(seed * 3)), x, z, seed * 6, { s: h / 5, builder: this.far });
+    const g = this.y(x, z);
+    const pal = seed < 0.5 ? WARM : MULTI;
+    const turns = 5;
+    const pts = Math.floor(h * 18);
+    for (let i = 0; i < pts; i++) {
+      const t = i / pts;
+      const yy = g + h * (0.18 + t * 0.78);
+      const rad = h * 0.2 * (1 - t * 0.85) * 1.02 + 0.05;
+      const a = t * turns * Math.PI * 2 + seed * 10;
+      const c = pal[i % pal.length];
+      this.xmasPos.push(x + Math.cos(a) * rad, yy, z + Math.sin(a) * rad);
+      this.xmasCol.push(c.r, c.g, c.b);
+    }
+    this.occ.add(x, z, h * 0.22);
+    this.avoid.push(x, z, h * 0.3);
+    this.glow.add(x, z, h * 0.8, 0.25);
+    this.count("decoratedTrees");
+  }
+
+  // ---------------------------------------------------------------- village square
+  private placeSquare(): [number, number] {
+    // find the most open spot near the centre (far from buildings and roads)
+    let best: [number, number] = [VILLAGE[0], VILLAGE[1]], bestScore = -1;
+    for (let dz = -160; dz <= 160; dz += 4)
+      for (let dx = -160; dx <= 160; dx += 4) {
+        const x = VILLAGE[0] + 10 + dx, z = VILLAGE[1] + 20 + dz;
+        if (this.q.pisteAt(x, z)) continue;
+        let clear = 14;
+        for (let rr = 2; rr <= 14; rr += 2) {
+          let ok = true;
+          for (let a = 0; a < 8 && ok; a++) {
+            const px = x + Math.cos(a * 0.785) * rr, pz = z + Math.sin(a * 0.785) * rr;
+            if (this.q.nearBuilding(px, pz, 0.5) || this.q.isOnRoad(px, pz)) ok = false;
+          }
+          if (!ok) { clear = rr - 2; break; }
+        }
+        const score = clear - Math.hypot(dx, dz) * 0.02;
+        if (score > bestScore) { bestScore = score; best = [x, z]; }
+      }
+    const [x, z] = best;
+    const g = this.y(x, z);
+    // the big tree
+    this.put(P.spruce(7), x, z, 0, { s: 12 / 5, builder: this.far });
+    this.glowB.at(x, z).add(new Proto([{ geo: new THREE.OctahedronGeometry(0.55).translate(0, 12.3, 0), color: C("#fff2b0") }]), place(x, g, z, 0, 1, 1, 1, this.m));
+    const turns = 7;
+    for (let i = 0; i < 520; i++) {
+      const t = i / 520;
+      const rad = 12 * 0.2 * (1 - t * 0.82) + 0.12;
+      const a = t * turns * Math.PI * 2;
+      const c = MULTI[i % MULTI.length];
+      this.xmasPos.push(x + Math.cos(a) * rad, g + 12 * (0.14 + t * 0.8), z + Math.sin(a) * rad);
+      this.xmasCol.push(c.r, c.g, c.b);
+    }
+    this.q.addCircle(x, z, 2.9);
+    this.occ.add(x, z, 3.5);
+    this.avoid.push(x, z, 6);
+    this.glow.add(x, z, 12, 0.65);
+    this.lights.push({ x, y: g + 5, z, color: new THREE.Color("#ffd9a0"), intensity: 80, distance: 20 });
+    this.count("christmasTree");
+    // ring of fire baskets and fur benches
+    for (let i = 0; i < 4; i++) {
+      const a = i * (Math.PI / 2) + 0.4;
+      const fx = x + Math.cos(a) * 6.2, fz = z + Math.sin(a) * 6.2;
+      if (this.free(fx, fz, 0.6, 0.6)) this.fire(fx, fz, "basket", (i * 0.37) % 1, i < 2);
+      const bx = x + Math.cos(a + 0.6) * 7.5, bz = z + Math.sin(a + 0.6) * 7.5;
+      if (this.free(bx, bz, 1.0, 0.6)) {
+        const yaw = Math.atan2(x - bx, z - bz);
+        this.put(P.benchFur, bx, bz, yaw);
+        this.q.addBox(bx, bz, 0.9, 0.3, yaw);
+        this.occ.add(bx, bz, 1.0);
+        this.count("benches");
+      }
+    }
+    // snow sculpture and ice bar nearby
+    for (const [kind, rad] of [["sculpture", 5], ["icebar", 4.5]] as const) {
+      let done = false;
+      for (let k = 0; k < 40 && !done; k++) {
+        const a = k * 2.4, d = 14 + k * 0.8;
+        const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
+        if (!this.free(sx, sz, rad, 1.0)) continue;
+        const yaw = Math.atan2(x - sx, z - sz);
+        const gy = this.y(sx, sz);
+        if (kind === "sculpture") {
+          this.put(P.reindeer, sx, sz, yaw + Math.PI / 2, { dy: -0.2, builder: this.far });
+          this.q.addCircle(sx, sz, 3.2);
+          this.signQuad("sculpture", 2.4, 0.6, sx + Math.sin(yaw) * 4.6, sz + Math.cos(yaw) * 4.6, gy + 0.9, yaw, false);
+          this.glowB.at(sx, sz).add(new Proto([{ geo: box(0.3, 0.15, 0.3), color: C("#9fd8ff") }]), place(sx + Math.sin(yaw) * 3.6, gy + 0.9, sz + Math.cos(yaw) * 3.6, yaw, 1, 1, 1, this.m));
+          this.glow.add(sx, sz, 8, 0.45);
+        } else {
+          this.glowB.at(sx, sz).add(P.iceBar, place(sx, gy, sz, yaw, 1, 1, 1, this.m));
+          this.q.addBox(sx, sz, 3.5, 0.6, yaw);
+          this.signQuad("icebar", 3.6, 0.9, sx - Math.sin(yaw) * 0.25, sz - Math.cos(yaw) * 0.25, gy + 3.2, yaw);
+          this.lights.push({ x: sx + Math.sin(yaw) * 2, y: gy + 2, z: sz + Math.cos(yaw) * 2, color: new THREE.Color("#7fd0ff"), intensity: 50, distance: 14 });
+          this.glow.add(sx, sz, 7, 0.4);
+          this.fire(sx + Math.sin(yaw) * 2 + Math.cos(yaw) * 4.2, sz + Math.cos(yaw) * 2 - Math.sin(yaw) * 4.2, "candle", 0.3);
+          this.fire(sx + Math.sin(yaw) * 2 - Math.cos(yaw) * 4.2, sz + Math.cos(yaw) * 2 + Math.sin(yaw) * 4.2, "candle", 0.7);
+        }
+        this.occ.add(sx, sz, rad);
+        this.avoid.push(sx, sz, rad + 2);
+        this.count(kind);
+        done = true;
+      }
+    }
+    // "Hyvää joulua" banner and a couple of snowmen
+    const bx = x - 9, bz = z + 3;
+    if (this.free(bx, bz, 2, 0.5)) {
+      const yaw = Math.atan2(x - bx, z - bz);
+      for (const s of [-1.7, 1.7]) this.put(P.pole(2.6, 0.05, C("#ddd")), bx + Math.cos(yaw) * s, bz - Math.sin(yaw) * s, 0);
+      this.signQuad("welcome", 3.4, 0.85, bx, bz, this.y(bx, bz) + 2.1, yaw);
+      this.occ.add(bx, bz, 2);
+    }
+    const r = rng(3);
+    for (let i = 0; i < 4; i++) {
+      const a = r() * Math.PI * 2, d = 10 + r() * 8;
+      const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
+      if (this.free(sx, sz, 0.8, 0.5)) {
+        this.put(P.snowman[i % 4], sx, sz, Math.atan2(x - sx, z - sz) + (r() - 0.5));
+        this.q.addCircle(sx, sz, 0.45);
+        this.occ.add(sx, sz, 0.9);
+        this.count("snowmen");
+      }
+    }
+    return [x, z];
+  }
+
+  // ---------------------------------------------------------------- bus stops on the main road
+  private placeBusStops(): void {
+    const r = rng(11);
+    let n = 0;
+    this.f.roads.forEach((road) => {
+      if (road.kind !== "main" || n >= 6) return;
+      walkPolyline(road.points, 240, 60 + r() * 60, (x, z, dx, dz, i) => {
+        if (n >= 6 || Math.hypot(x - VILLAGE[0], z - VILLAGE[1]) > 900) return;
+        const side = i % 2 ? 1 : -1;
+        const nx = -dz * side, nz = dx * side;
+        const off = road.width / 2 + 3.2;
+        const sx = x + nx * off, sz = z + nz * off;
+        if (!this.free(sx, sz, 2.2, 0.6)) return;
+        if (this.q.crossingRoad(sx, sz, dx, dz, -1, 6)) return;
+        const yaw = Math.atan2(-nx, -nz); // open side faces the road
+        this.put(P.busShelter, sx, sz, yaw, { builder: this.far });
+        this.q.addBox(sx, sz, 1.8, 0.9, yaw);
+        // bus stop sign on a pole by the kerb
+        const px = x + nx * (road.width / 2 + 1.0) + dx * 2.6, pz = z + nz * (road.width / 2 + 1.0) + dz * 2.6;
+        this.put(P.pole(2.9), px, pz, 0);
+        this.signQuad("bus", 0.55, 0.55, px, pz, this.y(px, pz) + 2.6, yaw);
+        // lit advert panel
+        this.glowB.at(sx, sz).add(new Proto([{ geo: box(0.05, 1.5, 1.1, 1.64, 1.2, -0.05), color: C("#d9e6f0") }]), place(sx, this.y(sx, sz), sz, yaw, 1, 1, 1, this.m));
+        this.glow.add(sx, sz, 5, 0.35);
+        // keep the bank open in front of the shelter
+        this.occ.add(sx, sz, 2.6);
+        this.occ.add(x + nx * (road.width / 2 + 1), z + nz * (road.width / 2 + 1), 4.0);
+        this.avoid.push(sx, sz, 4);
+        n++;
+        this.count("busStops");
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- lift bases
+  private placeLiftBases(): void {
+    const r = rng(21);
+    const boothDone: [number, number][] = [];
+    for (const lift of this.f.lifts) {
+      if (lift.points.length < 2) continue;
+      const [bx, bz] = lift.points[0];
+      const [cx, cz] = lift.points[1];
+      const l = Math.hypot(cx - bx, cz - bz) || 1;
+      const dx = (cx - bx) / l, dz = (cz - bz) / l;      // up the lift
+      const sx = -dz, sz = dx;                           // sideways
+      const yawDown = Math.atan2(-dx, -dz);              // facing skiers arriving from below
+      if (lift.type === "magic_carpet") {
+        this.placeSkiSchool(lift);
+        continue;
+      }
+      const big = lift.type === "gondola" || lift.type === "chair_lift";
+      const halfL = lift.type === "gondola" ? 11 : big ? 7 : 2;
+      const halfW = big ? (lift.type === "gondola" ? 6.2 : 6) : 2.5;
+      // --- queue maze: lanes parallel to the lift, in front of the station
+      const lanes = big ? 4 : 2;
+      const laneW = 1.5, depth = big ? 12 : 7;
+      const q0 = halfL + 1.5;
+      const ropeCol = lift.type === "gondola" ? C("#c0392b") : C("#1f5fd1");
+      for (let k = 0; k <= lanes; k++) {
+        const off = (k - lanes / 2) * laneW;
+        let prev: THREE.Vector3 | null = null;
+        for (let s = 0; s <= depth; s += 2.5) {
+          // alternate lanes leave a gap at alternating ends to form the snake
+          if ((k > 0 && k < lanes) && ((k % 2 === 0 && s === 0) || (k % 2 === 1 && s >= depth - 0.1))) { prev = null; continue; }
+          const px = bx - dx * (q0 + s) + sx * off, pz = bz - dz * (q0 + s) + sz * off;
+          if (this.q.nearBuilding(px, pz, 0.5) || this.q.isOnRoad(px, pz)) { prev = null; continue; }
+          const py = this.y(px, pz);
+          this.put(P.stanchion, px, pz, 0);
+          const top = new THREE.Vector3(px, py + 0.92, pz);
+          if (prev) this.solid.at(px, pz).add(new Proto([{ geo: rod(prev, top, 0.02, 4), color: ropeCol }]), this.m.identity());
+          prev = top;
+          this.count("queueStanchions");
+        }
+      }
+      this.occ.add(bx - dx * (q0 + depth / 2), bz - dz * (q0 + depth / 2), depth / 2 + 1.5);
+      // --- trail map board + piste signs beside the queue
+      const mx = bx - dx * (q0 + depth + 3) + sx * (halfW + 4), mz = bz - dz * (q0 + depth + 3) + sz * (halfW + 4);
+      if (this.free(mx, mz, 2.0, 0.5, true)) {
+        this.put(P.trailMap, mx, mz, yawDown, { builder: this.far });
+        this.signQuad("map", 3.0, 2.1, mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, false);
+        this.q.addBox(mx, mz, 1.75, 0.25, yawDown);
+        this.occ.add(mx, mz, 2.2);
+        this.count("trailMaps");
+      }
+      for (const [k, col] of (["green", "blue", "red"] as const).entries()) {
+        if (!big && k > 0) break;
+        const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5), pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
+        if (!this.free(px, pz, 0.4, 0.3, true)) continue;
+        this.put(P.pole(2.4), px, pz, 0);
+        this.signQuad("piste_" + col, 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+        this.occ.add(px, pz, 0.5);
+        this.count("pisteSigns");
+      }
+      // --- flags along the station side
+      if (big) {
+        const flags = ["flag_fi", "flag_levi", "flag_lapland", "flag_cup", "flag_levi", "flag_fi"];
+        for (let i = 0; i < flags.length; i++) {
+          const along = -halfL + 2 + i * ((2 * halfL - 4) / (flags.length - 1)) - halfL - 6;
+          const px = bx + dx * along + sx * (halfW + 2.2), pz = bz + dz * along + sz * (halfW + 2.2);
+          if (!this.free(px, pz, 0.3, 0.3, true)) continue;
+          const py = this.y(px, pz);
+          this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
+          const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
+          // flag hangs off the pole, offset along its own x
+          this.signQuad(flags[i], 1.8, 1.2, px + Math.cos(yaw) * 0.92, pz - Math.sin(yaw) * 0.92, py + 7.2, yaw);
+          this.occ.add(px, pz, 0.4);
+          this.count("flags");
+        }
+      }
+      // --- ticket booth (one per base area)
+      if (big && !boothDone.some(([x, z]) => Math.hypot(x - bx, z - bz) < 120)) {
+        for (const sgn of [-1, 1]) {
+          const px = bx - dx * (q0 + depth + 5) + sx * sgn * (halfW + 9), pz = bz - dz * (q0 + depth + 5) + sz * sgn * (halfW + 9);
+          if (!this.free(px, pz, 2.2, 1.0, true)) continue;
+          const py = this.y(px, pz);
+          this.put(P.booth, px, pz, yawDown, { builder: this.far });
+          this.glowB.at(px, pz).add(new Proto([{ geo: box(1.6, 0.8, 0.05, 0, 1.55, 1.12), color: C("#ffcf88") }]), place(px, py, pz, yawDown, 1, 1, 1, this.m));
+          this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
+          this.q.addBox(px, pz, 1.35, 1.15, yawDown);
+          this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);
+          this.lights.push({ x: px + Math.sin(yawDown) * 2, y: py + 2, z: pz + Math.cos(yawDown) * 2, color: new THREE.Color("#ffd29a"), intensity: 40, distance: 12 });
+          this.occ.add(px, pz, 2.6);
+          this.avoid.push(px, pz, 4);
+          boothDone.push([bx, bz]);
+          this.count("ticketBooths");
+          // ski racks next to the booth
+          const rx = px + sx * sgn * 4.5, rz = pz + sz * sgn * 4.5;
+          if (this.free(rx, rz, 1.7, 0.5, true)) {
+            this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
+            this.q.addBox(rx, rz, 1.6, 0.35, yawDown);
+            this.occ.add(rx, rz, 1.8);
+            this.count("skiRacks");
+          }
+          break;
+        }
+      }
+      // --- slow-zone banners where pistes arrive at this base
+      if (big) this.placeSlowBanners(lift);
+    }
+  }
+
+  private placeSlowBanners(lift: LiftData): void {
+    const [bx, bz] = lift.points[0];
+    let n = 0;
+    for (const p of this.f.pistes) {
+      if (p.type !== "downhill" || p.area || p.points.length < 2 || n >= 2) continue;
+      const last = p.points[p.points.length - 1];
+      if (Math.hypot(last[0] - bx, last[1] - bz) > 70) continue;
+      // walk back up the piste ~35 m
+      const pts = p.points.slice().reverse();
+      let found = false;
+      walkPolyline(pts, 1000, 35, (x, z, dx, dz) => {
+        if (found) return;
+        found = true;
+        const yaw = Math.atan2(dx, dz); // facing skiers coming down (they move along -d)
+        for (const side of [-1, 1]) {
+          const ox = x - dz * side * 12, oz = z + dx * side * 12;
+          if (!this.free(ox, oz, 1.8, 0.5, true)) continue;
+          const gy = this.y(ox, oz);
+          for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#222")), ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0);
+          this.signQuad("slow", 3.2, 0.8, ox, oz, gy + 1.65, yaw);
+          this.occ.add(ox, oz, 1.8);
+          this.count("slowBanners");
+        }
+      });
+      n++;
+    }
+  }
+
+  private placeSkiSchool(lift: LiftData): void {
+    // orange fence rectangle around the beginner carpet, open at the bottom
+    const pts = lift.points;
+    const [ax, az] = pts[0], [bx, bz] = pts[pts.length - 1];
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    const dx = (bx - ax) / len, dz = (bz - az) / len, sx = -dz, sz = dx;
+    const W = 14, L0 = -12, L1 = len + 6;
+    const corners: [number, number][] = [[L0, -W], [L1, -W], [L1, W], [L0, W]];
+    const P0 = (u: number, v: number): [number, number] => [ax + dx * u + sx * v, az + dz * u + sz * v];
+    for (let e = 0; e < 3; e++) {
+      const [u0, v0] = corners[e], [u1, v1] = corners[e + 1];
+      const el = Math.hypot(u1 - u0, v1 - v0);
+      for (let s = 1.25; s < el; s += 2.5) {
+        const t = s / el;
+        const [x, z] = P0(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t);
+        if (this.q.nearBuilding(x, z, 0.5) || this.q.isOnRoad(x, z)) continue;
+        const yaw = Math.atan2((u1 - u0) * dx + (v1 - v0) * sx, (u1 - u0) * dz + (v1 - v0) * sz) + Math.PI / 2;
+        this.put(P.schoolFence, x, z, yaw);
+        this.count("skiSchoolFence");
+      }
+    }
+    const [hx, hz] = P0(L0 - 2, W - 3);
+    if (this.free(hx, hz, 1.8, 0.5, true)) {
+      const yaw = Math.atan2(-dx, -dz);
+      for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#ddd")), hx + Math.cos(yaw) * s, hz - Math.sin(yaw) * s, 0);
+      this.signQuad("skischool", 3.2, 0.8, hx, hz, this.y(hx, hz) + 1.7, yaw);
+      this.occ.add(hx, hz, 1.8);
+    }
+    // a snowman to supervise
+    const [mx, mz] = P0(L0 + 4, -W + 3);
+    if (this.free(mx, mz, 0.8, 0.5, true)) {
+      this.put(P.snowman[1], mx, mz, Math.atan2(sx, sz));
+      this.q.addCircle(mx, mz, 0.45);
+      this.count("snowmen");
+    }
+  }
+
+  // ---------------------------------------------------------------- venue entrances
+  private placeVenueDressing(): void {
+    const r = rng(31);
+    for (const d of this.town.doors) {
+      const v = d.venue;
+      if (!v) continue;
+      const tx = -d.nz, tz = d.nx;           // along the wall
+      const yawOut = Math.atan2(d.nx, d.nz); // facing the street
+      const at = (along: number, out: number): [number, number] => [d.x + tx * along + d.nx * out, d.z + tz * along + d.nz * out];
+      const tryPut = (along: number, out: number, rad: number, fn: (x: number, z: number) => void, wallR = 0.45) => {
+        for (const a of [along, along * 1.25, along * 0.8])
+          for (const o of [out, out * 0.7, out + 0.8]) {
+            const [x, z] = at(a, o);
+            if (this.free(x, z, rad, 0.3, false, wallR)) { fn(x, z); return true; }
+          }
+        return false;
+      };
+      const drinks = v.kind === "bar" || v.kind === "club" || v.kind === "restaurant";
+      if (drinks || v.kind === "hotel" || v.kind === "rental") {
+        // ski racks, full of skis (après-ski is serious business)
+        const nr = v.kind === "club" || v.kind === "hotel" || v.kind === "rental" ? 2 : 1;
+        for (let k = 0; k < nr; k++) {
+          const side = k === 0 ? 1 : -1;
+          tryPut(side * 4.2, 0.9, 1.7, (x, z) => {
+            this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yawOut);
+            this.q.addBox(x, z, 1.6, 0.35, yawOut);
+            this.occ.add(x, z, 1.8);
+            this.avoid.push(x, z, 2.5);
+            this.count("skiRacks");
+          });
+        }
+      }
+      if (drinks) {
+        // fire baskets either side of the door
+        for (const side of [-1, 1]) tryPut(side * 2.4, 1.6, 0.5, (x, z) => this.fire(x, z, "basket", r(), side > 0));
+      } else if (v.kind === "hotel" || v.kind === "cafe" || v.kind === "sauna") {
+        for (const side of [-1, 1]) tryPut(side * 1.6, 1.3, 0.3, (x, z) => this.fire(x, z, v.kind === "hotel" ? "torch" : "candle", r()));
+      }
+      if (v.kind === "cafe" || v.kind === "restaurant" || v.kind === "hotel") {
+        tryPut(-4.6, 1.2, 1.0, (x, z) => {
+          this.put(P.benchFur, x, z, yawOut);
+          this.q.addBox(x, z, 0.9, 0.3, yawOut);
+          this.occ.add(x, z, 1.0);
+          this.count("benches");
+        });
+      }
+      if (v.kind === "shop" || v.kind === "hotel" || v.kind === "cafe") {
+        for (let k = 0; k < 3; k++)
+          tryPut(-6 - k * 0.6, 1.5, 0.5, (x, z) => {
+            this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
+            this.occ.add(x, z, 0.4);
+            this.count("kickSleds");
+          });
+      }
+      if (v.kind === "rental") {
+        for (let k = 0; k < 4; k++)
+          tryPut(7 + k * 1.3, 2.5, 0.8, (x, z) => {
+            this.put(P.snowmobile, x, z, yawOut + Math.PI / 2, { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111"][k]) });
+            this.q.addBox(x, z, 0.5, 1.3, yawOut + Math.PI / 2);
+            this.occ.add(x, z, 1.4);
+            this.count("snowmobiles");
+          });
+      }
+      // Christmas lights over the entrance
+      const g = d.y;
+      const a = new THREE.Vector3(d.x + tx * -1.6 + d.nx * 0.1, g + 3.3, d.z + tz * -1.6 + d.nz * 0.1);
+      const b = new THREE.Vector3(d.x + tx * 1.6 + d.nx * 0.1, g + 3.3, d.z + tz * 1.6 + d.nz * 0.1);
+      this.xmasString(a, b, 0.22, r() < 0.5 ? WARM : MULTI, 0.25);
+    }
+  }
+
+  // ---------------------------------------------------------------- parked cars
+  private placeParking(): void {
+    const r = rng(41);
+    const hubs: [number, number][] = [];
+    for (const b of this.f.buildings) {
+      if (b.kind !== "apartments" && b.kind !== "hotel" && b.kind !== "commercial") continue;
+      const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length;
+      const cz = b.points.reduce((s, p) => s + p[1], 0) / b.points.length;
+      hubs.push([cx, cz]);
+    }
+    const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
+    const cars = [carProto(false), carProto(true)];
+    const mound = moundProto();
+    const post = heaterPostProto();
+    this.f.roads.forEach((road, ri) => {
+      if (road.kind !== "service" || polylineLength(road.points) < 12) return;
+      const mid = road.points[Math.floor(road.points.length / 2)];
+      if (!nearHub(mid[0], mid[1]) && !nearHub(road.points[0][0], road.points[0][1])) return;
+      for (const side of [-1, 1]) {
+        let run = 0;
+        walkPolyline(road.points, 2.7, 2 + r() * 2, (x, z, dx, dz) => {
+          const nx = -dz * side, nz = dx * side;
+          const off = road.width / 2 + 2.7;
+          const cx = x + nx * off, cz = z + nz * off;
+          // the whole car footprint must be clear
+          let ok = !this.occ.hit(cx, cz, 1.4) && !this.q.pisteAt(cx, cz);
+          for (const [a, b] of [[-1.05, -2.3], [1.05, -2.3], [-1.05, 2.3], [1.05, 2.3], [0, 0]]) {
+            if (!ok) break;
+            const px = cx + dx * a + nx * b, pz = cz + dz * a + nz * b;
+            if (this.q.nearBuilding(px, pz, 0.8)) ok = false;
+            const rd = this.q.nearestRoad(px, pz, ri);
+            if (rd && rd.edge < 1.2) ok = false;
+            if (this.q.crossingRoad(px, pz, dx, dz, ri, 1.0)) ok = false;
+          }
+          if (!ok) { run = 0; return; }
+          run++;
+          // nose towards the heater post (away from the road)
+          const yaw = Math.atan2(nx, nz);
+          const occupied = r() < 0.72;
+          // heater posts between every other bay
+          if (run % 2 === 0) {
+            const px = cx + nx * 2.75 + dx * 1.35, pz = cz + nz * 2.75 + dz * 1.35;
+            if (!this.q.nearBuilding(px, pz, 0.3)) {
+              this.put(post, px, pz, yaw + Math.PI);
+              this.count("heaterPosts");
+            }
+          }
+          if (occupied) {
+            const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
+            if (r() < 0.13) {
+              this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint });
+              this.count("snowedInCars");
+            } else {
+              const van = r() < 0.22;
+              this.put(cars[van ? 1 : 0], cx, cz, yaw + (r() - 0.5) * 0.12, { paint });
+              this.count(van ? "vans" : "cars");
+              // engine-heater cable to the post
+              if (r() < 0.45) {
+                const gy = this.y(cx, cz);
+                const a = new THREE.Vector3(cx + nx * 2.25, gy + 0.62, cz + nz * 2.25);
+                const b = new THREE.Vector3(cx + nx * 2.75 + dx * 1.35 * (run % 2 ? 1 : -1), this.y(cx, cz) + 1.0, cz + nz * 2.75 + dz * 1.35 * (run % 2 ? 1 : -1));
+                const m = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+                m.y -= 0.35;
+                this.solid.at(cx, cz).add(new Proto([{ geo: rod(a, m, 0.012, 3), color: C("#e07a10") }, { geo: rod(m, b, 0.012, 3), color: C("#e07a10") }]), this.m.identity());
+              }
+            }
+            this.q.addBox(cx, cz, 0.95, 2.3, yaw);
+            this.avoid.push(cx, cz, 3);
+          }
+          this.occ.add(cx, cz, 1.5);
+        });
+      }
+    });
+  }
+
+  // ---------------------------------------------------------------- snowbanks
+  private placeSnowbanks(): void {
+    const r = rng(51);
+    const crossKinds = new Set(["main", "street", "service", "path"]);
+    // profile across the bank: [offset from road edge (scaled by width), height factor, normal (out, up)]
+    const PROF: [number, number, number, number][] = [
+      [0.0, 0.0, -0.75, 0.66], [0.3, 0.72, -0.55, 0.83], [0.8, 1.0, 0, 1], [1.35, 0.68, 0.55, 0.83], [1.95, 0.0, 0.75, 0.66],
+    ];
+    const COLS = [C("#a9a7a2"), C("#d0d3d8"), C("#eef2f8"), C("#e6edf5"), C("#dfe7f1")];
+    const total = { m: 0 };
+    this.f.roads.forEach((road, ri) => {
+      const kind = road.kind;
+      if (kind !== "main" && kind !== "street" && kind !== "service") return;
+      const mid = road.points[Math.floor(road.points.length / 2)];
+      const dCentre = Math.hypot(mid[0] - VILLAGE[0], mid[1] - VILLAGE[1]);
+      if (kind === "service" && dCentre > 1300) return;
+      const H = kind === "main" ? 1.15 : kind === "street" ? 0.9 : 0.6;
+      const Wd = kind === "main" ? 1.1 : kind === "street" ? 0.95 : 0.7;
+      const step = 2.5;
+      for (const side of [-1, 1]) {
+        const phase = r() * 100;
+        let run: { x: number; z: number; nx: number; nz: number; h: number }[] = [];
+        const flush = () => {
+          if (run.length >= 3) this.bankStrip(run, PROF, COLS, Wd, road.width / 2 + 0.15);
+          total.m += run.length * step;
+          run = [];
+        };
+        walkPolyline(road.points, step, step / 2, (x, z, dx, dz) => {
+          const nx = -dz * side, nz = dx * side;
+          const e = road.width / 2 + 0.15 + 0.9 * Wd;
+          const px = x + nx * e, pz = z + nz * e;
+          const blocked =
+            this.q.crossingRoad(px, pz, dx, dz, ri, kind === "service" ? 1.2 : 2.2, crossKinds) ||
+            this.q.nearBuilding(px, pz, 1.2) ||
+            this.occ.hit(px, pz, 0.9) ||
+            this.q.pisteAt(px, pz) !== null ||
+            this.q.obstacleNear(px, pz, 0.8);
+          if (blocked) { flush(); return; }
+          // smooth random height along the road
+          const s = run.length + phase;
+          const h = H * (0.75 + 0.18 * Math.sin(s * 0.37) + 0.12 * Math.sin(s * 1.13 + 2.0) + 0.06 * (r() - 0.5));
+          run.push({ x, z, nx, nz, h });
+        });
+        flush();
+      }
+    });
+    this.count("snowbankMetres", Math.round(total.m));
+  }
+
+  private bankStrip(run: { x: number; z: number; nx: number; nz: number; h: number }[], PROF: [number, number, number, number][], COLS: THREE.Color[], wScale: number, edge: number): void {
+    const b: MeshBuilder = this.banks.at(run[Math.floor(run.length / 2)].x, run[Math.floor(run.length / 2)].z);
+    const base = b.pos.length / 3;
+    const np = PROF.length;
+    const n = run.length;
+    for (let i = 0; i < n; i++) {
+      const s = run[i];
+      // taper the ends
+      const taper = Math.min(1, (i + 0.3) / 2, (n - 1 - i + 0.3) / 2);
+      for (let k = 0; k < np; k++) {
+        const [d, hk, no, nu] = PROF[k];
+        const jit = k > 0 && k < np - 1 ? (Math.sin(i * 2.31 + k * 1.7) * 0.5 + Math.sin(i * 0.77 + k * 4.1) * 0.5) : 0;
+        const off = edge + d * wScale + jit * 0.18;
+        const x = s.x + s.nx * off, z = s.z + s.nz * off;
+        b.pos.push(x, this.y(x, z) - 0.05 + hk * s.h * taper * (1 + jit * 0.16), z);
+        const l = Math.hypot(no, nu);
+        b.nor.push((s.nx * no) / l, nu / l, (s.nz * no) / l);
+        const c = COLS[k];
+        b.col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < n - 1; i++)
+      for (let k = 0; k < np - 1; k++) {
+        const a = base + i * np + k, c = a + np;
+        // winding: we want normals facing up/outwards; orientation depends on side, so emit both consistently
+        const ax = run[i].x, az = run[i].z, bx = run[i + 1].x, bz = run[i + 1].z;
+        const along = (bx - ax) * run[i].nz - (bz - az) * run[i].nx; // sign of cross(along, n)
+        if (along > 0) b.idx.push(a, a + 1, c, a + 1, c + 1, c);
+        else b.idx.push(a, c, a + 1, a + 1, c, c + 1);
+      }
+  }
+
+  // ---------------------------------------------------------------- benches, bins, signs, bike racks, decorated trees
+  private placeStreetFurniture(): void {
+    const r = rng(61);
+    // along streets in the village
+    this.f.roads.forEach((road, ri) => {
+      if (road.kind !== "main" && road.kind !== "street" && road.kind !== "path") return;
+      walkPolyline(road.points, road.kind === "path" ? 70 : 55, 10 + r() * 30, (x, z, dx, dz, i) => {
+        const dc = Math.hypot(x - VILLAGE[0], z - VILLAGE[1]);
+        if (dc > (road.kind === "path" ? 650 : 800)) return;
+        const side = (i + ri) % 2 ? 1 : -1;
+        const nx = -dz * side, nz = dx * side;
+        const off = road.width / 2 + (road.kind === "path" ? 1.0 : 2.9);
+        const px = x + nx * off, pz = z + nz * off;
+        const yaw = Math.atan2(-nx, -nz); // face the road
+        const what = r();
+        if (what < 0.45) {
+          if (!this.free(px, pz, 1.0, 0.4)) return;
+          const fur = r() < 0.45 && dc < 450;
+          this.put(fur ? P.benchFur : P.benchSnow, px, pz, yaw);
+          this.q.addBox(px, pz, 0.9, 0.3, yaw);
+          this.occ.add(px, pz, 1.0);
+          this.count("benches");
+          const bx = px + dx * 1.4, bz = pz + dz * 1.4;
+          if (r() < 0.6 && this.free(bx, bz, 0.35, 0.3)) {
+            this.put(P.bin, bx, bz, yaw);
+            this.q.addCircle(bx, bz, 0.3);
+            this.occ.add(bx, bz, 0.4);
+            this.count("bins");
+          }
+        } else if (what < 0.62) {
+          if (!this.free(px, pz, 0.4, 0.3)) return;
+          this.put(P.bin, px, pz, yaw);
+          this.q.addCircle(px, pz, 0.3);
+          this.occ.add(px, pz, 0.4);
+          this.count("bins");
+        } else if (what < 0.72 && road.kind !== "path" && dc < 600) {
+          if (!this.free(px, pz, 1.8, 0.4)) return;
+          this.put(P.bikeRack, px, pz, yaw);
+          this.occ.add(px, pz, 2.0);
+          this.count("bikeRacksBuried");
+        } else if (what < 0.86 && dc < 550) {
+          // decorated village spruce
+          const tx = x + nx * (off + 1.5), tz = z + nz * (off + 1.5);
+          if (!this.free(tx, tz, 1.4, 0.8)) return;
+          this.decoratedSpruce(tx, tz, 3.5 + r() * 3, r());
+        }
+      });
+    });
+    // street-name signs at the start of streets, direction signs at main-road junctions
+    let dirN = 0;
+    this.f.roads.forEach((road, ri) => {
+      if (road.kind !== "street" && road.kind !== "main") return;
+      const [x0, z0] = road.points[0];
+      if (Math.hypot(x0 - VILLAGE[0], z0 - VILLAGE[1]) > 1100) return;
+      const [x1, z1] = road.points[1];
+      const l = Math.hypot(x1 - x0, z1 - z0) || 1;
+      const dx = (x1 - x0) / l, dz = (z1 - z0) / l;
+      const off = road.width / 2 + 1.3;
+      const px = x0 + dx * 6 - dz * off, pz = z0 + dz * 6 + dx * off;
+      if (!this.free(px, pz, 0.4, 0.4)) return;
+      const yaw = Math.atan2(dz, -dx) + Math.PI / 2; // board parallel to the road
+      const gy = this.y(px, pz);
+      this.put(P.pole(3.0, 0.045), px, pz, 0);
+      if (road.kind === "street") {
+        this.signQuad("street" + (ri % STREET_NAMES.length), 1.5, 0.31, px, pz, gy + 2.75, yaw);
+        this.count("streetSigns");
+      } else {
+        const k = dirN++ % 6;
+        this.signQuad("dir" + k, 1.7, 0.35, px, pz, gy + 2.75, yaw + 0.25);
+        this.signQuad("dir" + ((k + 3) % 6), 1.7, 0.35, px, pz, gy + 2.3, yaw - 0.35);
+        this.count("directionSigns");
+      }
+      this.occ.add(px, pz, 0.5);
+    });
+  }
+
+  // ---------------------------------------------------------------- cabins and houses: sleds, snowmobiles, snowmen, fences, moloks
+  private placeYards(): void {
+    const r = rng(71);
+    const molokDone: [number, number][] = [];
+    for (const d of this.town.doors) {
+      if (d.venue) continue;
+      const tx = -d.nz, tz = d.nx;
+      const yawOut = Math.atan2(d.nx, d.nz);
+      const dc = Math.hypot(d.x - VILLAGE[0], d.z - VILLAGE[1]);
+      const at = (along: number, out: number): [number, number] => [d.x + tx * along + d.nx * out, d.z + tz * along + d.nz * out];
+      if (d.kind === "cabin" || d.kind === "house") {
+        const roll = r();
+        if (roll < 0.3) {
+          const [x, z] = at(2.0 + r(), 1.4);
+          if (this.free(x, z, 0.5, 0.3)) {
+            this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.4);
+            this.occ.add(x, z, 0.6);
+            this.count("kickSleds");
+          }
+        } else if (roll < 0.48 && dc > 250) {
+          const [x, z] = at(-(4 + r() * 2), 3.5);
+          if (this.free(x, z, 1.3, 0.5)) {
+            this.put(P.snowmobile, x, z, yawOut + (r() < 0.5 ? 0.4 : -2.6), { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111", "#e8e8e8", "#2a8a3a"][Math.floor(r() * 6)]) });
+            this.q.addBox(x, z, 0.5, 1.3, yawOut);
+            this.occ.add(x, z, 1.4);
+            this.avoid.push(x, z, 2);
+            this.count("snowmobiles");
+          }
+        } else if (roll < 0.58) {
+          const [x, z] = at(3 + r() * 3, 5 + r() * 3);
+          if (this.free(x, z, 0.8, 0.8)) {
+            this.put(P.snowman[Math.floor(r() * 4)], x, z, yawOut + (r() - 0.5));
+            this.q.addCircle(x, z, 0.45);
+            this.occ.add(x, z, 0.9);
+            this.avoid.push(x, z, 1.5);
+            this.count("snowmen");
+          }
+        } else if (roll < 0.66) {
+          const [x, z] = at(1.8, 2.2);
+          if (this.free(x, z, 0.6, 0.3)) {
+            this.put(P.sledge, x, z, yawOut + r() * 3, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
+            this.occ.add(x, z, 0.6);
+            this.count("sledges");
+          }
+        }
+        if (r() < 0.25) this.fire(...at(-1.4, 1.2), "candle", r());
+        // split-rail fence across the front yard, leaving the path to the door open
+        if (r() < 0.22) {
+          const fo = 7 + r() * 3;
+          for (let s = -9; s <= 9; s += 2.1) {
+            if (Math.abs(s) < 2) continue;
+            const [x, z] = at(s, fo);
+            if (!this.free(x, z, 1.0, 0.6)) continue;
+            this.put(P.fence, x, z, yawOut + Math.PI);
+            this.occ.add(x, z, 0.9);
+            this.count("fenceSegments");
+          }
+        }
+      } else if ((d.kind === "apartments" || d.kind === "hotel") && !molokDone.some(([x, z]) => Math.hypot(x - d.x, z - d.z) < 60)) {
+        // deep-collection waste containers (molok), a Finnish courtyard staple
+        for (const along of [6, -6]) {
+          const [x, z] = at(along, 4.5);
+          if (!this.free(x, z, 2.6, 0.6)) continue;
+          for (let k = -1; k <= 1; k++) {
+            const mx = x + tx * k * 1.8, mz = z + tz * k * 1.8;
+            this.put(P.molok, mx, mz, 0);
+            this.q.addCircle(mx, mz, 0.8);
+          }
+          this.occ.add(x, z, 2.8);
+          this.avoid.push(x, z, 3);
+          molokDone.push([d.x, d.z]);
+          this.count("moloks", 3);
+          break;
+        }
+        // kick sleds at apartment doors
+        for (let k = 0; k < 2; k++) {
+          const [x, z] = at(2.2 + k * 0.6, 1.4);
+          if (r() < 0.5 && this.free(x, z, 0.4, 0.3)) {
+            this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
+            this.occ.add(x, z, 0.4);
+            this.count("kickSleds");
+          }
+        }
+      }
+    }
+    // a few lost snowmen and sledges on open snow around the centre
+    for (let i = 0; i < 60; i++) {
+      const a = r() * Math.PI * 2, dd = 60 + r() * 600;
+      const x = VILLAGE[0] + Math.cos(a) * dd, z = VILLAGE[1] + Math.sin(a) * dd;
+      if (!this.free(x, z, 0.9, 2.5)) continue;
+      this.put(P.snowman[Math.floor(r() * 4)], x, z, r() * 6.28);
+      this.q.addCircle(x, z, 0.45);
+      this.occ.add(x, z, 0.9);
+      this.avoid.push(x, z, 1.5);
+      this.count("snowmen");
+    }
+  }
+
+  // ---------------------------------------------------------------- snow cannons
+  private placeSnowCannons(): void {
+    const r = rng(81);
+    this.f.pistes.forEach((p: PisteData, pi) => {
+      if (p.type !== "downhill" || p.area || p.points.length < 2) return;
+      if (p.difficulty !== "easy" && p.difficulty !== "intermediate" && p.difficulty !== "novice") return;
+      if (polylineLength(p.points) < 250 || (pi * 7919) % 10 > 5) return;
+      walkPolyline(p.points, 75, 20 + r() * 30, (x, z, dx, dz, i) => {
+        const side = i % 2 ? 1 : -1;
+        const off = 16 + r() * 3;
+        const cx = x - dz * side * off, cz = z + dx * side * off;
+        if (this.occ.hit(cx, cz, 2) || this.q.nearBuilding(cx, cz, 2) || this.q.isOnRoad(cx, cz)) return;
+        // aim across and down the piste
+        const yaw = Math.atan2(dz * side, -dx * side) + (r() - 0.5) * 0.5;
+        const lance = r() < 0.3;
+        this.put(lance ? P.lance : P.cannon, cx, cz, yaw, { builder: this.far });
+        this.q.addCircle(cx, cz, lance ? 0.6 : 1.0);
+        this.occ.add(cx, cz, 2);
+        this.avoid.push(cx, cz, 4);
+        this.count(lance ? "snowLances" : "snowCannons");
+        if (r() < 0.35) {
+          const gy = this.y(cx, cz);
+          const fx = Math.sin(yaw), fz = Math.cos(yaw);
+          if (lance) this.sprays.push(cx + fx * 2.4, gy + 6.5, cz + fz * 2.4, fx, fz);
+          else this.sprays.push(cx + fx * 0.75, gy + 2.15, cz + fz * 0.75, fx, fz);
+        }
+      });
+    });
+    this.count("activeCannons", this.sprays.length / 5);
+  }
+
+  // ---------------------------------------------------------------- Christmas lights on eaves
+  private placeEaveLights(): void {
+    const r = rng(91);
+    for (const e of this.town.eaves) {
+      const pal = r() < 0.7 ? WARM : MULTI;
+      this.xmasString(new THREE.Vector3(e[0], e[1], e[2]), new THREE.Vector3(e[3], e[4], e[5]), 0.4, pal, 0.1);
+    }
+    this.count("christmasBulbs", this.xmasPos.length / 3);
+  }
+
+  // ---------------------------------------------------------------- build meshes
+  private build(glowU: GlowUniforms): void {
+    const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    applyGlow(solidMat, glowU, this.hf.half, { scale: 1.1 });
+    this.solidMat = solidMat;
+    const signMat = new THREE.MeshLambertMaterial({ map: this.atlas.texture, emissiveMap: this.atlas.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
+    applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
+    this.signMat = signMat;
+    const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    this.glowMat = glowMat;
+    const flameMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const time = this.flameTime;
+    flameMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = time;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec4 aExtra;\nuniform float uTime;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+{
+  // model matrix is identity (merged in world space): flicker around the flame base
+  vec3 b = aExtra.xyz;
+  float s = aExtra.w * 37.0;
+  vec3 d = transformed - b;
+  float h = max(d.y, 0.0);
+  float k = 1.0 + 0.22 * sin(uTime * 13.0 + s) + 0.12 * sin(uTime * 23.0 + s * 1.7);
+  d.y *= k;
+  d.x += h * h * 0.35 * sin(uTime * 7.0 + s + d.y * 4.0);
+  d.z += h * h * 0.35 * cos(uTime * 6.0 + s * 1.3 + d.y * 4.0);
+  d.xz *= 1.0 + 0.1 * sin(uTime * 17.0 + s * 2.1);
+  transformed = b + d;
+}`,
+        );
+    };
+    flameMat.customProgramCacheKey = () => "flame";
+    this.flameMat = flameMat;
+
+    const chunks = new Map<number, PropChunk>();
+    const add = (set: Chunked, mat: THREE.Material, name: string, order = 0, range = FAR_RANGE) => {
+      for (const [k, b] of set.map) {
+        if (b.empty) continue;
+        const mesh = new THREE.Mesh(b.geometry(), mat);
+        mesh.name = name;
+        mesh.matrixAutoUpdate = false;
+        mesh.renderOrder = order;
+        this.group.add(mesh);
+        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : 0);
+        let c = chunks.get(key);
+        if (!c) {
+          const [cx, cz] = set.centre(k);
+          chunks.set(key, (c = { meshes: [], cx, cz, range }));
+        }
+        c.meshes.push(mesh);
+      }
+    };
+    add(this.solid, solidMat, "props-near", 0, NEAR_RANGE);
+    add(this.far, solidMat, "props-far");
+    add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
+    add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
+    add(this.glowB, glowMat, "prop-lights");
+    add(this.flameB, flameMat, "flames", 5);
+    this.chunks = [...chunks.values()];
+
+    // Christmas bulbs: one Points object
+    if (this.xmasPos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute("position", new THREE.Float32BufferAttribute(this.xmasPos, 3));
+      g.setAttribute("color", new THREE.Float32BufferAttribute(this.xmasCol, 3));
+      g.computeBoundingSphere();
+      const m = new THREE.PointsMaterial({
+        size: 0.42, map: haloTexture(), vertexColors: true, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, sizeAttenuation: true, toneMapped: false,
+      });
+      // keep tiny far bulbs from vanishing entirely
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
+      };
+      this.xmas = new THREE.Points(g, m);
+      this.xmas.name = "christmas-lights";
+      this.xmas.renderOrder = 11;
+      this.group.add(this.xmas);
+    }
+  }
+
+  setNight(n: number): void {
+    this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
+    this.solidMat.color.setScalar(1 + 0.25 * n);
+    if (this.xmas) (this.xmas.material as THREE.PointsMaterial).opacity = 0.55 + 0.45 * n;
+  }
+
+  update(dt: number, camera: THREE.Camera): void {
+    this.flameTime.value += dt;
+    const p = camera.position;
+    for (const c of this.chunks) {
+      const d = Math.hypot(c.cx - p.x, c.cz - p.z);
+      const vis = d < c.range;
+      for (const m of c.meshes) m.visible = vis;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- shared prototype instances
+const WARM = [C("#ffd890"), C("#ffe2a8"), C("#ffc870")].map((c) => c.multiplyScalar(1.6));
+const MULTI = [C("#ff3030"), C("#30ff60"), C("#3a7bff"), C("#ffd030"), C("#ff60d0")].map((c) => c.multiplyScalar(1.5));
+
+const P = {
+  benchFur: benchProto(true),
+  benchSnow: benchProto(false),
+  bin: binProto(),
+  molok: molokProto(),
+  busShelter: busShelterProto(),
+  bikeRack: bikeRackProto(),
+  skiRack: [skiRackProto(1), skiRackProto(2), skiRackProto(3), skiRackProto(4), skiRackProto(5)],
+  basket: (() => { let p: Proto | null = null; return () => (p ??= fireBasketProto()); })(),
+  candle: (() => { let p: Proto | null = null; return () => (p ??= logCandleProto()); })(),
+  torch: (() => { let p: Proto | null = null; return () => (p ??= torchProto()); })(),
+  kickSled: kickSledProto(),
+  snowmobile: snowmobileProto(),
+  sledge: sledgeProto(),
+  snowman: [snowmanProto(0), snowmanProto(1), snowmanProto(2), snowmanProto(3)],
+  fence: fenceProto(),
+  trailMap: trailMapProto(),
+  booth: boothProto(),
+  stanchion: stanchionProto(),
+  schoolFence: schoolFenceProto(),
+  cannon: cannonProto(),
+  lance: lanceProto(),
+  spruce: (() => {
+    const cache = new Map<number, Proto>();
+    return (k: number) => {
+      let p = cache.get(k);
+      if (!p) cache.set(k, (p = spruceProto(5, 100 + k)));
+      return p;
+    };
+  })(),
+  pole: (() => {
+    const cache = new Map<string, Proto>();
+    return (h: number, r = 0.04, color = C("#8a9098")) => {
+      const key = `${h}-${r}-${color.getHexString()}`;
+      let p = cache.get(key);
+      if (!p) cache.set(key, (p = poleProto(h, r, color)));
+      return p;
+    };
+  })(),
+  reindeer: reindeerSculptureProto(),
+  iceBar: iceBarProto(),
+};
+// unused type import guard
+export type { DoorInfo, RoadData };

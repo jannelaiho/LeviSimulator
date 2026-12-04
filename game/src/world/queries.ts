@@ -38,6 +38,22 @@ interface Seg {
   r2: number;      // squared accept radius
 }
 
+/** Static obstacle used by collide(): circle (hw = radius, hd = 0) or oriented box. */
+interface Obstacle {
+  x: number; z: number;
+  hw: number; hd: number;   // half extents (box) or radius in hw (circle)
+  c: number; s: number;     // cos/sin of yaw (box local x axis = (c, -s))
+  circle: boolean;
+}
+
+export interface RoadHit {
+  /** distance from the road EDGE (negative = on the road) */
+  edge: number;
+  owner: number;
+  dx: number; dz: number;   // unit direction of the road segment
+  width: number;
+}
+
 function segmentsOf(points: Pt[], owner: number, r: number, out: Seg[], grid: Grid): void {
   for (let i = 1; i < points.length; i++) {
     const [ax, az] = points[i - 1];
@@ -60,8 +76,15 @@ export class WorldQueries {
   private areas: number[] = [];
 
   private edge: number;
+  private obstacles: Obstacle[] = [];
+  private obstacleGrid: Grid;
+  private nearRoadGrid: Grid;
+  private roads: RoadData[];
 
   constructor(f: WorldFeatures, half: number) {
+    this.obstacleGrid = new Grid(half);
+    this.nearRoadGrid = new Grid(half);
+    this.roads = f.roads;
     this.edge = half - 25; // invisible wall just inside the map edge
     this.buildings = f.buildings;
     this.pistes = f.pistes;
@@ -79,6 +102,11 @@ export class WorldQueries {
       this.buildingGrid.insertBox(i, x0 - 3, z0 - 3, x1 + 3, z1 + 3);
     });
     f.roads.forEach((r: RoadData, i) => segmentsOf(r.points, i, r.width / 2 + 1, this.roadSegs, this.roadGrid));
+    // same segments, inserted with a wide margin for "how far is the nearest road" queries
+    this.roadSegs.forEach((sg, id) => {
+      const m = this.roads[sg.owner].width / 2 + 14;
+      this.nearRoadGrid.insertBox(id, Math.min(sg.ax, sg.bx) - m, Math.min(sg.az, sg.bz) - m, Math.max(sg.ax, sg.bx) + m, Math.max(sg.az, sg.bz) + m);
+    });
     f.pistes.forEach((p, i) => {
       if (p.type !== "downhill" && p.type !== "snow_park") return; // skip nordic, sled, MTB etc.
       if (p.area) {
@@ -135,6 +163,118 @@ export class WorldQueries {
     return false;
   }
 
+  /** Nearest road (by edge distance) within ~14 m, optionally ignoring one road and/or kinds. */
+  nearestRoad(x: number, z: number, skipOwner = -1, kinds?: Set<string>): RoadHit | null {
+    const list = this.nearRoadGrid.at(x, z);
+    if (!list) return null;
+    let best: RoadHit | null = null;
+    for (const id of list) {
+      const sg = this.roadSegs[id];
+      if (sg.owner === skipOwner) continue;
+      const rd = this.roads[sg.owner];
+      if (kinds && !kinds.has(rd.kind)) continue;
+      const e = Math.sqrt(distSqToSegment(x, z, sg.ax, sg.az, sg.bx, sg.bz)) - rd.width / 2;
+      if (!best || e < best.edge) {
+        const l = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az) || 1;
+        best = { edge: e, owner: sg.owner, dx: (sg.bx - sg.ax) / l, dz: (sg.bz - sg.az) / l, width: rd.width };
+      }
+    }
+    return best;
+  }
+
+  /** Is the point within `extra` m of the edge of a road that crosses direction (dx,dz) (not a collinear continuation)? */
+  crossingRoad(x: number, z: number, dx: number, dz: number, skipOwner: number, extra: number, kinds?: Set<string>): boolean {
+    const list = this.nearRoadGrid.at(x, z);
+    if (!list) return false;
+    for (const id of list) {
+      const sg = this.roadSegs[id];
+      if (sg.owner === skipOwner) continue;
+      const rd = this.roads[sg.owner];
+      if (kinds && !kinds.has(rd.kind)) continue;
+      const lim = rd.width / 2 + extra;
+      if (distSqToSegment(x, z, sg.ax, sg.az, sg.bx, sg.bz) > lim * lim) continue;
+      const l = Math.hypot(sg.bx - sg.ax, sg.bz - sg.az) || 1;
+      const dot = Math.abs(((sg.bx - sg.ax) * dx + (sg.bz - sg.az) * dz) / l);
+      if (dot < 0.8) return true;
+    }
+    return false;
+  }
+
+  /** Register a solid circle the player cannot walk through. */
+  addCircle(x: number, z: number, r: number): void {
+    const id = this.obstacles.length;
+    this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true });
+    this.obstacleGrid.insertBox(id, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
+  }
+
+  /** Register a solid oriented box (half extents along its local x / z, yaw like Object3D.rotation.y). */
+  addBox(x: number, z: number, hw: number, hd: number, yaw: number): void {
+    const id = this.obstacles.length;
+    this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false });
+    const r = Math.hypot(hw, hd) + 2;
+    this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
+  }
+
+  /** Is there a registered obstacle overlapping the circle? (used for placing props) */
+  obstacleNear(x: number, z: number, r: number): boolean {
+    const list = this.obstacleGrid.at(x, z);
+    if (!list) return false;
+    for (const id of list) {
+      const o = this.obstacles[id];
+      const ext = o.circle ? o.hw : Math.hypot(o.hw, o.hd);
+      if ((o.x - x) ** 2 + (o.z - z) ** 2 < (ext + r) ** 2) return true;
+    }
+    return false;
+  }
+
+  get obstacleCount(): number {
+    return this.obstacles.length;
+  }
+
+  private collideObstacles(pos: THREE.Vector3, radius: number): boolean {
+    const list = this.obstacleGrid.at(pos.x, pos.z);
+    if (!list) return false;
+    let hit = false;
+    for (const id of list) {
+      const o = this.obstacles[id];
+      const rx = pos.x - o.x, rz = pos.z - o.z;
+      if (o.circle) {
+        const min = o.hw + radius;
+        const d2 = rx * rx + rz * rz;
+        if (d2 >= min * min) continue;
+        const d = Math.sqrt(d2) || 1e-3;
+        pos.x = o.x + (rx / d) * min;
+        pos.z = o.z + (rz / d) * min;
+        hit = true;
+        continue;
+      }
+      // box local coords: local x axis = (c, -s), local z axis = (s, c) (rotation.y = yaw)
+      const lx = rx * o.c - rz * o.s;
+      const lz = rx * o.s + rz * o.c;
+      if (Math.abs(lx) >= o.hw + radius || Math.abs(lz) >= o.hd + radius) continue;
+      const cx = Math.max(-o.hw, Math.min(o.hw, lx));
+      const cz = Math.max(-o.hd, Math.min(o.hd, lz));
+      let ox = lx - cx, oz = lz - cz;
+      let d = Math.hypot(ox, oz);
+      let nx: number, nz: number;
+      if (d > 1e-6) {
+        if (d >= radius) continue;
+        ox /= d; oz /= d;
+        nx = cx + ox * radius; nz = cz + oz * radius;
+      } else {
+        // centre inside the box: push out through the nearest face
+        const px = o.hw - Math.abs(lx), pz = o.hd - Math.abs(lz);
+        if (px < pz) { nx = Math.sign(lx || 1) * (o.hw + radius); nz = lz; }
+        else { nx = lx; nz = Math.sign(lz || 1) * (o.hd + radius); }
+      }
+      // back to world
+      pos.x = o.x + nx * o.c + nz * o.s;
+      pos.z = o.z - nx * o.s + nz * o.c;
+      hit = true;
+    }
+    return hit;
+  }
+
   collide(pos: THREE.Vector3, radius: number): boolean {
     let hit = false;
     const e = this.edge;
@@ -143,6 +283,7 @@ export class WorldQueries {
       pos.z = Math.max(-e, Math.min(e, pos.z));
       hit = true;
     }
+    if (this.collideObstacles(pos, radius)) hit = true;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {

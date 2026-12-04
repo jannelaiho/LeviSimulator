@@ -64,7 +64,7 @@ export class HelpScreen {
       ["W A S D", "Walk (camera-relative) · on skis: W push / tuck, A/D carve, S snowplough"],
       ["Shift", "Run"],
       ["Space", "Jump"],
-      ["Mouse", "Look around · wheel = zoom"],
+      ["Mouse", "Optional: look around · wheel = zoom (the camera follows you on its own)"],
       ["Q", "Skis on / off (rent them first)"],
       ["E", "Enter venue · ride lift · leave venue"],
       ["F (hold)", "Fast-forward the lift ×5"],

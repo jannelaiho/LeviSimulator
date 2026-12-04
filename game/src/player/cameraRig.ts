@@ -15,6 +15,31 @@ export class CameraRig {
 
   snap(): void {
     this.initialised = false;
+    this.lastX = NaN;
+  }
+
+  /** Auto-follow: swing the camera in behind the heading while moving (no mouse needed). */
+  autoFollow = true;
+  /** set by the interiors module: it feeds follow() with the indoor position instead */
+  indoors = false;
+  private lastX = NaN;
+  private lastZ = 0;
+  private moveSpeed = 0;
+  follow(heading: number, x: number, z: number, dt: number, always = false): void {
+    if (dt > 0 && Number.isFinite(this.lastX)) {
+      const v = Math.hypot(x - this.lastX, z - this.lastZ) / dt;
+      this.moveSpeed += (Math.min(v, 40) - this.moveSpeed) * Math.min(1, dt * 8);
+    }
+    this.lastX = x;
+    this.lastZ = z;
+    if (!this.autoFollow || this.idle < 0.8 || dt <= 0) return;
+    if (!always && this.moveSpeed < 0.8) return;
+    let d = heading - this.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    // walking back towards the camera: don't spin around
+    if (!always && Math.abs(d) > 2.2) return;
+    const rate = always ? 2 : 1.2 + Math.min(this.moveSpeed, 15) * 0.12;
+    this.yaw += d * Math.min(1, dt * rate);
   }
 
   update(
@@ -33,15 +58,8 @@ export class CameraRig {
     this.pitch = THREE.MathUtils.clamp(this.pitch + mouse.dy * 0.0022, -0.25, 1.3);
     this.dist = THREE.MathUtils.clamp(this.dist * (1 + mouse.wheel * 0.12), 2.5, 40);
 
-    // Auto-follow behind the skier / lift when the mouse is idle
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
-    if ((p.mode === "ski" && p.speed > 3) || p.mode === "lift") {
-      if (this.idle > 1.2) {
-        let d = p.yaw - this.yaw;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        this.yaw += d * Math.min(1, dt * 2);
-      }
-    }
+    if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
     // Don't put the camera inside a building: march out from the player and stop at the first wall

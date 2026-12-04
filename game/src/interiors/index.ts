@@ -357,6 +357,8 @@ export class InteriorSystem {
     this.fp.yaw = it.yaw;
     rig.yaw = it.yaw;
     rig.pitch = 0.22;
+    rig.indoors = true;
+    rig.snap();
     this.snapCam = true;
     this.anim.kind = "";
     this.jukeIdx = -1;
@@ -379,6 +381,7 @@ export class InteriorSystem {
     this.remoteBatch.begin();
     this.remoteBatch.end();
     rig.yaw = s.player.yaw;
+    rig.indoors = false;
     rig.snap();
     this.o.hooks.exited?.();
   }
@@ -696,6 +699,7 @@ export class InteriorSystem {
     this.updateRemotes(dt, clock, beat, e.lay);
 
     // camera: orbit using the rig's yaw / pitch / zoom, kept inside walls and under the ceiling
+    if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;

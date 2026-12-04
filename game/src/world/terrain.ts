@@ -84,18 +84,271 @@ function makeDetailTexture(): THREE.DataTexture {
 export interface TerrainUniforms {
   uGlowMap: { value: THREE.Texture | null };
   uGlowStrength: { value: number };
+  /** Surface mask (see surface.ts), lake mask, forest mask. */
+  uSurf: { value: THREE.Texture | null };
+  uLake: { value: THREE.Texture | null };
+  uForest: { value: THREE.Texture | null };
+  uForestGain: { value: number };
+  /** Building-yard mask (trampled snow), see surface.ts. */
+  uYard: { value: THREE.Texture | null };
+  /** Centre (snapped camera x/z) and half size of the near-field detail patch; 0 = off. */
+  uOff: { value: THREE.Vector2 };
+  uDetailR: { value: number };
+}
+
+/** GLSL: terrain height from the R32F height texture (uHeight, uN, uCell, uHalf): bilinear like heightAt, and the coarse (step 2) mesh. */
+export const HEIGHT_GLSL = `
+float Hf(ivec2 i) { i = clamp(i, ivec2(0), ivec2(int(uN) - 1)); return texelFetch(uHeight, i, 0).r; }
+float hBil(vec2 xz) {
+  vec2 g = clamp((xz + uHalf) / uCell, vec2(0.0), vec2(uN - 1.001));
+  vec2 f = floor(g); vec2 t = g - f; ivec2 i = ivec2(f);
+  return mix(mix(Hf(i), Hf(i + ivec2(1, 0)), t.x), mix(Hf(i + ivec2(0, 1)), Hf(i + ivec2(1, 1)), t.x), t.y);
+}
+float hCoarse(vec2 xz) {
+  vec2 g = clamp((xz + uHalf) / (uCell * 2.0), vec2(0.0), vec2((uN - 1.0) * 0.5 - 0.001));
+  vec2 f = floor(g); vec2 t = g - f; ivec2 i = ivec2(f) * 2;
+  float a = Hf(i), b = Hf(i + ivec2(2, 0)), d = Hf(i + ivec2(0, 2)), e = Hf(i + ivec2(2, 2));
+  return (t.x + t.y < 1.0) ? a + (b - a) * t.x + (d - a) * t.y : e + (d - e) * (1.0 - t.x) + (b - e) * (1.0 - t.y);
+}
+`;
+
+const COMMON_V = `
+varying vec3 vWPos;
+varying vec3 vWN;
+`;
+
+const COMMON_F = `
+varying vec3 vWPos;
+varying vec3 vWN;
+uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
+uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
+uniform vec2 uOff;
+float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float nz(vec2 p) { return texture2D(uDetail, p).r; }
+`;
+
+/** Surface detail: snow variation, groomed pistes, ski tracks, moguls, ice, roads, footpaths, lakes, fell top. */
+const SURFACE_F = `
+if (uIsBase > 0.5 && uDetailR > 0.0 && max(abs(vWPos.x - uOff.x), abs(vWPos.z - uOff.y)) < uDetailR - 1.5) discard;
+vec2 wp = vWPos.xz;
+vec2 suv = (wp + uHalf) / (2.0 * uHalf);
+vec4 sm = texture2D(uSurf, suv);
+vec2 pdv = sm.rg * 2.0 - 1.0;
+float n1 = nz(wp / 9.0), n2 = nz(wp / 61.0), n3 = nz(wp / 2.3);
+// crisp piste edge (vector data), slightly ragged; a strip of loose powder just outside it
+float plen = length(pdv);
+float pcov = smoothstep(0.5, 0.58, plen + (n3 - 0.5) * 0.08 + (n1 - 0.5) * 0.16);
+float berm = smoothstep(0.05, 0.4, plen) * (1.0 - pcov);
+float road = sm.b, fpath = sm.a;
+float lake = smoothstep(0.3, 0.7, texture2D(uLake, suv).r);
+float dist = length(wp - cameraPosition.xz);
+float nearF = 1.0 - smoothstep(40.0, 160.0, dist);
+float slope = 1.0 - clamp(vWN.y, 0.0, 1.0);
+float fr = clamp(texture2D(uForest, suv).r * uForestGain, 0.0, 1.0);
+float yard = texture2D(uYard, suv).r;
+vec3 surfN = vec3(0.0);
+// ---- ground colour: procedural snow close up; the aerial photo only far away and as a heavily blurred tint
+vec3 photo = diffuseColor.rgb;
+float loL = dot(textureLod(map, vMapUv, 7.0).rgb, vec3(0.3, 0.59, 0.11));
+vec3 col = vec3(0.56, 0.58, 0.635) * mix(1.0, clamp(loL / 0.555, 0.72, 1.08), 0.4);
+col *= 0.92 + 0.16 * (n1 * 0.5 + n2 * 0.5);
+col *= 0.96 + 0.08 * nz(wp / 0.7) * nearF;
+float rmask = smoothstep(0.0, 0.14, road) * (1.0 - lake);
+float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
+// forest floor: a ragged but clear edge, shaded uneven snow, needle and twig litter, dips around trunks
+float fe = smoothstep(0.3, 0.4, fr + (nz(wp / 7.0) - 0.5) * 0.3 + (n3 - 0.5) * 0.06);
+float under = fe * off * (1.0 - smoothstep(0.1, 0.5, yard));
+float well = smoothstep(0.62, 0.8, nz(wp / 4.3) * 0.7 + nz(wp / 1.3) * 0.3) * under;
+col *= 1.0 - under * (0.16 + 0.14 * n1) - well * 0.18;
+float litter = smoothstep(0.78, 0.84, nz(wp / 0.41) * 0.6 + nz(wp / 1.7) * 0.4) * nearF * under;
+col = mix(col, vec3(0.17, 0.13, 0.09), litter * 0.55);
+// open snow: soft powder undulations and fine wind ripples
+float open = off * (1.0 - fe);
+surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 + 0.5 * under) * (0.4 + 0.6 * nearF);
+{
+  vec2 wd = normalize(vec2(0.8, 0.6) + (vec2(nz(wp / 37.0), nz(wp / 37.0 + 0.5)) - 0.5) * 0.8);
+  float rp = dot(wp, wd) * 6.2832 / 0.33 + nz(wp / 3.0) * 2.5;
+  float rip = sin(rp) * (1.0 - smoothstep(0.12, 0.35, fwidth(rp) / 6.2832)) * smoothstep(0.35, 0.6, nz(wp / 19.0));
+  surfN.xz += wd * rip * 0.16 * open * nearF;
+}
+// building yards: trampled, greyer snow around houses
+float yt = smoothstep(0.08, 0.45, yard + (n3 - 0.5) * 0.25) * off;
+col = mix(col, col * vec3(0.86, 0.86, 0.88) * (0.92 + 0.16 * nz(wp / 0.9)), yt);
+surfN.xz = mix(surfN.xz, (vec2(nz(wp / 0.8), nz(wp / 0.8 + 0.5)) - 0.5) * 0.5 * nearF, yt);
+// powder berm along piste edges
+col *= 1.0 + 0.05 * berm * off;
+surfN.xz += (vec2(nz(wp / 1.6), nz(wp / 1.6 + 0.4)) - 0.5) * 0.6 * berm * off;
+// beyond a few hundred metres the photo takes over (forest texture, clearings)
+col = mix(col, photo, smoothstep(450.0, 950.0, dist));
+// ---- open fell top: wind-scoured snow, sastrugi, rime-covered rock, tundra specks
+float top = smoothstep(440.0, 485.0, vWPos.y);
+if (top > 0.0) {
+  vec2 wd = vec2(0.8, 0.6);
+  vec2 wq = vec2(-wd.y, wd.x);
+  float ph = dot(wp, wq) * 1.6 + nz(wp / 14.0) * 9.0 + nz(wp / 3.0) * 2.5;
+  float sas = cos(ph) * (1.0 - smoothstep(0.02, 0.06, fwidth(ph) / 6.2832));
+  surfN.xz += top * off * wq * sas * 0.45;
+  col = mix(col, col * vec3(0.9, 0.95, 1.04), top * 0.6);
+  float rock = smoothstep(0.66, 0.74, nz(wp / 23.0) * 0.6 + n3 * 0.15 + nz(wp / 7.0) * 0.25 + slope * 0.9) * smoothstep(468.0, 500.0, vWPos.y) * off;
+  col = mix(col, vec3(0.2, 0.19, 0.18) * (0.75 + 0.5 * n3), rock * 0.8);
+  float speck = smoothstep(0.70, 0.78, nz(wp / 1.3) * 0.7 + nz(wp / 0.37) * 0.3) * smoothstep(0.5, 0.7, nz(wp / 31.0));
+  col = mix(col, vec3(0.16, 0.13, 0.13), speck * top * off * 0.55 * (1.0 - rock));
+}
+// ---- groomed pistes
+if (pcov > 0.0) {
+  float th = atan(pdv.y, pdv.x) * 0.5;
+  vec2 dir = vec2(cos(th), sin(th)), perp = vec2(-dir.y, dir.x);
+  float a = dot(wp, perp), l = dot(wp, dir);
+  col = mix(col, vec3(0.64, 0.665, 0.72) * (0.95 + 0.08 * n2), pcov);
+  surfN.xz *= 1.0 - pcov * 0.85;
+  float mog = smoothstep(0.17, 0.3, slope) * smoothstep(0.55, 0.62, nz(wp / 97.0)) * pcov;
+  // corduroy ridges, anti-aliased with screen derivatives
+  float cph = a * 6.2832 / 0.07;
+  float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog);
+  surfN.xz += perp * cord * 0.35 * pcov;
+  col *= 1.0 - 0.03 * cord * pcov;
+  float sf = fract(a / 4.6);
+  float seam = 1.0 - smoothstep(0.03, 0.18, min(sf, 1.0 - sf) * 4.6);
+  col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog);
+  // ski tracks and a snowboard trench, gently curving down the run
+  float tr = 0.0;
+  for (int k = 0; k < 3; k++) {
+    float fk = float(k);
+    float s = a + 3.0 * sin(l / (11.0 + fk * 4.0) + fk * 2.3) + 1.1 * sin(l / 3.7 + fk * 1.7);
+    float u = s / 5.5 + fk * 0.37;
+    float on = step(0.5, hsh(vec2(floor(u), fk + floor(l / 45.0))));
+    float d = abs(fract(u) - 0.5) * 5.5;
+    float dd = k == 2 ? d : abs(d - 0.09);
+    float w = k == 2 ? 0.14 : 0.045;
+    tr = max(tr, on * (1.0 - smoothstep(w * 0.5, w, dd)) * (1.0 - smoothstep(0.03, 0.08, fwidth(s))));
+  }
+  col *= 1.0 - tr * 0.16 * pcov;
+  // icy patches on steep sections
+  float ice = smoothstep(0.6, 0.68, n2 * 0.55 + nz(wp / 17.0) * 0.45) * smoothstep(0.15, 0.28, slope) * pcov * (1.0 - mog);
+  col = mix(col, vec3(0.5, 0.58, 0.68) * (0.9 + 0.2 * n3), ice * 0.55);
+  // moguls on some steep runs
+  vec2 q = vec2(l, a) / 3.3;
+  vec2 b = vec2(cos(q.x * 6.2832 + sin(q.y * 2.0)), cos(q.y * 6.2832 + q.x));
+  surfN.xz += (dir * b.x + perp * b.y) * 0.6 * mog;
+  col *= 1.0 - 0.08 * mog * (b.x + b.y);
+}
+// ---- ploughed roads: packed, slightly brown snow with tyre tracks
+if (rmask > 0.0) {
+  col = mix(col, vec3(0.5, 0.48, 0.47) * (0.9 + 0.2 * n3), rmask * 0.85);
+  float tyre = max(1.0 - smoothstep(0.0, 0.08, abs(road - 0.34)), 1.0 - smoothstep(0.0, 0.08, abs(road - 0.72)));
+  tyre *= 0.55 + 0.45 * nz(wp / 1.7);
+  col = mix(col, vec3(0.36, 0.32, 0.28), tyre * rmask * 0.55);
+  surfN.xz *= 1.0 - rmask;
+}
+// ---- footpaths with footprints
+float pm = smoothstep(0.0, 0.3, fpath) * (1.0 - rmask) * (1.0 - pcov);
+if (pm > 0.0) {
+  col = mix(col, col * vec3(0.92, 0.93, 0.96), pm * 0.6);
+}
+// ---- frozen lakes: snow over ice, wind-swept blue ice with cracks, kick-sled tracks
+if (lake > 0.0) {
+  col = mix(col, vec3(0.85, 0.89, 0.95) * (0.95 + 0.1 * n1), lake * 0.7);
+  float ice = smoothstep(0.6, 0.66, nz(wp / 40.0) * 0.65 + nz(wp / 7.0) * 0.35);
+  col = mix(col, vec3(0.26, 0.4, 0.55) * (0.85 + 0.3 * n3), ice * lake * 0.75);
+  float cr = 1.0 - smoothstep(0.0, 0.025, abs(nz(wp / 3.1) - 0.5));
+  col = mix(col, vec3(0.7, 0.82, 0.93), cr * ice * lake * 0.5);
+  float s1 = wp.x * 0.6 + wp.y * 0.8 + 14.0 * sin(wp.x / 37.0) + 6.0 * sin(wp.y / 23.0);
+  float d1 = abs(fract(s1 / 31.0) - 0.5) * 31.0;
+  float tk = (1.0 - smoothstep(0.02, 0.06, abs(d1 - 0.25))) * step(0.5, hsh(vec2(floor(s1 / 31.0), 3.0))) * (1.0 - smoothstep(0.02, 0.06, fwidth(s1)));
+  col *= 1.0 - tk * lake * 0.15 * (1.0 - ice);
+  surfN.xz *= 1.0 - lake * 0.8;
+}
+// ---- distant forest: speckled darkening so far slopes read as dense snowy forest
+float farF = smoothstep(300.0, 1100.0, dist);
+float spk = nz(wp / 6.0) * 0.55 + hsh(floor(wp / 3.5)) * 0.45;
+col *= 1.0 - fr * farF * (1.0 - pcov) * (1.0 - rmask) * (0.18 + 0.4 * smoothstep(0.45, 0.85, spk)) * (1.0 - top * 0.4);
+diffuseColor.rgb = col;
+`;
+
+const NORMAL_F = `
+normal = normalize(normal + mat3(viewMatrix) * vec3(surfN.x, 0.0, surfN.z) * 0.55);
+`;
+
+const EMISSIVE_F = `
+float glow = texture2D(uGlowMap, suv).r;
+totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
+// sparkling snow crystals near the viewer, twinkling as the camera moves
+float spk2 = step(0.993, hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
+spk2 *= (1.0 - smoothstep(5.0, 30.0, dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
+totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
+`;
+
+function terrainMaterial(texture: THREE.Texture, u: TerrainUniforms, detail: THREE.Texture, half: number, hf: Heightfield | null, heightTex: THREE.Texture | null): THREE.MeshLambertMaterial {
+  const mat = new THREE.MeshLambertMaterial({ map: texture });
+  const isDetail = !!hf;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, {
+      uGlowMap: u.uGlowMap, uGlowStrength: u.uGlowStrength, uSurf: u.uSurf, uLake: u.uLake,
+      uForest: u.uForest, uForestGain: u.uForestGain, uYard: u.uYard, uOff: u.uOff, uDetailR: u.uDetailR,
+      uDetail: { value: detail }, uHalf: { value: half }, uIsBase: { value: isDetail ? 0 : 1 },
+    });
+    let vs = shader.vertexShader.replace("#include <common>", "#include <common>\n" + COMMON_V);
+    if (!isDetail) {
+      vs = vs.replace(
+        "#include <project_vertex>",
+        "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normal;",
+      );
+    } else {
+      shader.uniforms.uHeight = { value: heightTex };
+      shader.uniforms.uN = { value: hf!.n };
+      shader.uniforms.uCell = { value: hf!.cell };
+      vs = vs
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform sampler2D uHeight, uDetail, uSurf;
+uniform vec2 uOff;
+uniform float uN, uCell, uHalf, uDetailR;
+${HEIGHT_GLSL}`,
+        )
+        .replace(
+          "#include <uv_vertex>",
+          `vec2 dW = position.xz + uOff;
+vMapUv = vec2((dW.x + uHalf) / (2.0 * uHalf), 1.0 - (dW.y + uHalf) / (2.0 * uHalf));`,
+        )
+        .replace(
+          "#include <beginnormal_vertex>",
+          `float ec = uCell;
+vec3 objectNormal = normalize(vec3(hBil(dW - vec2(ec, 0.0)) - hBil(dW + vec2(ec, 0.0)), 2.0 * ec, hBil(dW - vec2(0.0, ec)) - hBil(dW + vec2(0.0, ec))));`,
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `float edgeD = max(abs(position.x), abs(position.z));
+float morph = smoothstep(uDetailR - 24.0, uDetailR - 3.0, edgeD);
+// small undulations (a few cm) so the snow is not perfectly planar between height samples
+float micro = (texture(uDetail, dW / 6.0).r - 0.5) * 0.12 + (texture(uDetail, dW / 1.7).r - 0.5) * 0.04;
+vec4 sRd = texture(uSurf, (dW + uHalf) / (2.0 * uHalf));
+micro *= 1.0 - smoothstep(0.0, 0.05, max(sRd.b, sRd.a));
+vec3 transformed = vec3(dW.x, mix(hBil(dW) + micro, hCoarse(dW), morph), dW.y);
+vWN = objectNormal;`,
+        )
+        .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = transformed;");
+    }
+    shader.vertexShader = vs;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\n" + COMMON_F)
+      .replace("#include <map_fragment>", "#include <map_fragment>\n" + SURFACE_F)
+      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n" + NORMAL_F)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n" + EMISSIVE_F);
+  };
+  mat.customProgramCacheKey = () => (isDetail ? "terrain-detail" : "terrain-base");
+  return mat;
 }
 
 /**
- * Build the terrain mesh, sampling the height grid every `step` samples.
- * The material is Lambert + injected shader bits: snow detail and a
- * world-space "glow map" (light pools of street lamps and piste floodlights).
+ * Build the terrain mesh, sampling the height grid every `step` samples, plus a camera-centred
+ * near-field patch (1 m grid, heights interpolated exactly like heightAt) that replaces it close up.
  */
 export function buildTerrain(
   hf: Heightfield,
   texture: THREE.Texture,
   step: number,
-): { mesh: THREE.Mesh; uniforms: TerrainUniforms } {
+): { mesh: THREE.Mesh; detail: THREE.Mesh; uniforms: TerrainUniforms; heightTex: THREE.DataTexture; detailTex: THREE.DataTexture } {
   const n = hf.n;
   const m = Math.floor((n - 1) / step) + 1;
   const pos = new Float32Array(m * m * 3);
@@ -138,45 +391,45 @@ export function buildTerrain(
   const uniforms: TerrainUniforms = {
     uGlowMap: { value: null },
     uGlowStrength: { value: 1 },
+    uSurf: { value: null },
+    uLake: { value: null },
+    uForest: { value: null },
+    uForestGain: { value: 1 },
+    uYard: { value: null },
+    uOff: { value: new THREE.Vector2() },
+    uDetailR: { value: 0 },
   };
-  const detail = makeDetailTexture();
-  const mat = new THREE.MeshLambertMaterial({ map: texture });
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.uGlowMap = uniforms.uGlowMap;
-    shader.uniforms.uGlowStrength = uniforms.uGlowStrength;
-    shader.uniforms.uDetail = { value: detail };
-    shader.uniforms.uHalf = { value: hf.half };
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vWPos;")
-      .replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-varying vec3 vWPos;
-uniform sampler2D uGlowMap;
-uniform sampler2D uDetail;
-uniform float uGlowStrength;
-uniform float uHalf;
-`,
-      )
-      .replace(
-        "#include <map_fragment>",
-        `#include <map_fragment>
-float dn = texture2D(uDetail, vWPos.xz / 9.0).r * 0.6 + texture2D(uDetail, vWPos.xz / 61.0).r * 0.4;
-diffuseColor.rgb *= 0.86 + 0.28 * dn;`,
-      )
-      .replace(
-        "#include <emissivemap_fragment>",
-        `#include <emissivemap_fragment>
-vec2 guv = (vWPos.xz + uHalf) / (2.0 * uHalf);
-float glow = texture2D(uGlowMap, guv).r;
-totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
-`,
-      );
-  };
-  const mesh = new THREE.Mesh(geo, mat);
+  const detailTex = makeDetailTexture();
+  const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null));
   mesh.name = "terrain";
   mesh.matrixAutoUpdate = false;
-  return { mesh, uniforms };
+
+  // ---- near-field detail patch: positions come from the height texture in the vertex shader
+  const heightTex = new THREE.DataTexture(hf.h, n, n, THREE.RedFormat, THREE.FloatType);
+  heightTex.minFilter = heightTex.magFilter = THREE.NearestFilter;
+  heightTex.needsUpdate = true;
+  const R = DETAIL_R;
+  const dgeo = new THREE.PlaneGeometry(2 * R, 2 * R, 2 * R, 2 * R).rotateX(-Math.PI / 2);
+  const dmat = terrainMaterial(texture, uniforms, detailTex, hf.half, hf, heightTex);
+  dmat.polygonOffset = true;
+  dmat.polygonOffsetFactor = -1;
+  dmat.polygonOffsetUnits = -2;
+  const detail = new THREE.Mesh(dgeo, dmat);
+  detail.name = "terrain-detail";
+  detail.frustumCulled = false;
+  detail.matrixAutoUpdate = false;
+  return { mesh, detail, uniforms, heightTex, detailTex };
+}
+
+/** Half size (m) of the near-field detail patch. */
+export const DETAIL_R = 100;
+
+/** Move the detail patch under the camera (snapped to the 1 m grid); disable it high above the ground. */
+export function updateTerrainDetail(u: TerrainUniforms, detail: THREE.Mesh, hf: Heightfield, camera: THREE.Camera): void {
+  const p = camera.position;
+  const above = p.y - hf.heightAt(p.x, p.z);
+  const on = above < 120;
+  detail.visible = on;
+  u.uDetailR.value = on ? DETAIL_R : 0;
+  u.uOff.value.set(Math.round(p.x), Math.round(p.z));
 }

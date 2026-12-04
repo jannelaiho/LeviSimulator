@@ -147,11 +147,13 @@ function skiRackProto(seed: number): Proto {
     { geo: box(3.2, 0.04, 0.1, 0, 1.38, 0), color: SNOW },
   ];
   const tilt = new THREE.Matrix4();
+  const items: { p0: number; p1: number; board: boolean; lx: number; color: string }[] = [];
   let x = -1.38;
   while (x < 1.4) {
     const board = r() < 0.22;
     const col = C(GEAR_COLORS[Math.floor(r() * GEAR_COLORS.length)]);
     if (r() < 0.12) { x += 0.3; continue; } // empty slot
+    items.push({ p0: parts.length, p1: 0, board, lx: x + (board ? 0.14 : 0.04), color: "#" + col.getHexString() });
     const lean = -0.2 - r() * 0.06;
     const side = (r() - 0.5) * 0.1;
     if (board) {
@@ -172,8 +174,12 @@ function skiRackProto(seed: number): Proto {
       }
       x += 0.26;
     }
+    items[items.length - 1].p1 = parts.length;
   }
-  return new Proto(parts);
+  // vertex ranges per item (for stealing single pairs of skis, see Props.takeables)
+  const vstart: number[] = [0];
+  for (const pt of parts) vstart.push(vstart[vstart.length - 1] + pt.geo.getAttribute("position").count);
+  return Object.assign(new Proto(parts), { rackItems: items.map((it) => ({ v0: vstart[it.p0], vn: vstart[it.p1] - vstart[it.p0], board: it.board, lx: it.lx, color: it.color })) });
 }
 
 function fireBasketProto(): Proto {
@@ -435,11 +441,30 @@ interface PropChunk { meshes: THREE.Object3D[]; cx: number; cz: number; range: n
 
 export interface PropStats { [name: string]: number }
 
+/** A parked vehicle or rack item the player can take (see src/drive/). Front of a vehicle = +z of the prop frame. */
+export type TakeableKind = "car" | "van" | "snowmobile" | "kicksled" | "skis" | "board";
+export interface Takeable {
+  id: number;
+  kind: TakeableKind;
+  x: number;
+  z: number;
+  /** prop yaw (rotation about +y; the prop's front faces +z, i.e. direction (sin yaw, cos yaw)) */
+  yaw: number;
+  color: string;
+  /** ski rack this item belongs to (rack items only) */
+  rack: number;
+}
+interface TakeableRec extends Takeable { b: MeshBuilder; v0: number; vn: number; obs: number; hidden: boolean; saved: Float32Array | null }
+/** The live Props instance (set by its constructor) so gameplay code can reach the takeables API. */
+export const propsRegistry: { current: Props | null } = { current: null };
+
 export class Props {
   readonly group = new THREE.Group();
   readonly counts: PropStats = {};
   /** Circles the forest must keep clear of (x, z, r triples). */
   readonly avoid: number[] = [];
+  /** Parking bays beside service roads: centre, direction along the road, outward normal (for the road surface pads). */
+  readonly parkingBays: { x: number; z: number; dx: number; dz: number; nx: number; nz: number }[] = [];
   /** Snow-cannon nozzles that are running: [x, y, z, dirX, dirZ] each. */
   readonly sprays: number[] = [];
   /** The village square (Christmas tree), for debugging/spawns. */
@@ -463,6 +488,10 @@ export class Props {
   private m = new THREE.Matrix4();
   private xmasPos: number[] = [];
   private xmasCol: number[] = [];
+  private lastPut: { b: MeshBuilder; v0: number; p: Proto; x: number; z: number; yaw: number; paint: THREE.Color | null } | null = null;
+  private takeRecs: TakeableRec[] = [];
+  private meshOf = new Map<MeshBuilder, THREE.Mesh>();
+  private rackCount = 0;
 
   constructor(
     private hf: Heightfield, private f: WorldFeatures, private q: WorldQueries, private town: Town,
@@ -495,7 +524,64 @@ export class Props {
     this.placeSnowCannons();
     this.placeEaveLights();
     this.build(glowU);
+    propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
+  }
+
+  // ---------------------------------------------------------------- takeables (parked vehicles, rack skis)
+  /** Register the prop placed by the last put() as takeable. hasObstacle: the next q.addBox belongs to it. */
+  private takeable(kind: TakeableKind, hasObstacle: boolean, rack = -1): TakeableRec | null {
+    const lp = this.lastPut;
+    if (!lp) return null;
+    const rec: TakeableRec = {
+      id: this.takeRecs.length, kind, x: lp.x, z: lp.z, yaw: lp.yaw, color: "#" + (lp.paint ?? C("#c9ccd1")).getHexString(), rack,
+      b: lp.b, v0: lp.v0, vn: lp.p.pos.length / 3, obs: hasObstacle ? this.q.obstacleCount : -1, hidden: false, saved: null,
+    };
+    this.takeRecs.push(rec);
+    return rec;
+  }
+  /** Register every pair of skis / board on the rack placed by the last put(). */
+  private takeRack(): void {
+    const lp = this.lastPut;
+    const items = (lp?.p as Proto & { rackItems?: { v0: number; vn: number; board: boolean; lx: number; color: string }[] }).rackItems;
+    if (!lp || !items) return;
+    const rack = this.rackCount++;
+    const c = Math.cos(lp.yaw), s = Math.sin(lp.yaw);
+    for (const it of items) {
+      this.takeRecs.push({
+        id: this.takeRecs.length, kind: it.board ? "board" : "skis", x: lp.x + it.lx * c + 0.22 * s, z: lp.z - it.lx * s + 0.22 * c, yaw: lp.yaw, color: it.color, rack,
+        b: lp.b, v0: lp.v0 + it.v0, vn: it.vn, obs: -1, hidden: false, saved: null,
+      });
+    }
+  }
+  /** Everything the player can take: parked cars, vans, snowmobiles, kick sleds and skis/boards on racks. */
+  takeables(): readonly Takeable[] {
+    return (this.takePublic ??= this.takeRecs.map(({ id, kind, x, z, yaw, color, rack }) => ({ id, kind, x, z, yaw, color, rack })));
+  }
+  private takePublic: Takeable[] | null = null;
+  /** Hide (taken) or show (returned) one takeable: collapses its vertices and disables its collision box. */
+  setTakeableHidden(id: number, hidden: boolean): void {
+    const t = this.takeRecs[id];
+    if (!t || t.hidden === hidden) return;
+    const mesh = this.meshOf.get(t.b);
+    if (!mesh) return;
+    const attr = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    const arr = attr.array as Float32Array;
+    const a = t.v0 * 3, n = t.vn * 3;
+    if (hidden) {
+      t.saved = arr.slice(a, a + n);
+      for (let i = 0; i < n; i += 3) { arr[a + i] = t.saved[0]; arr[a + i + 1] = t.saved[1] - 50; arr[a + i + 2] = t.saved[2]; }
+    } else if (t.saved) arr.set(t.saved, a);
+    attr.needsUpdate = true;
+    t.hidden = hidden;
+    if (t.obs >= 0) {
+      // WorldQueries keeps obstacles private; a negative half-size makes collide() skip it.
+      const o = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles[t.obs];
+      if (o) {
+        if (hidden) { o.hw0 = o.hw; o.hd0 = o.hd; o.hw = o.hd = -100; }
+        else if (o.hw0 !== undefined) { o.hw = o.hw0; o.hd = o.hd0 ?? 0; }
+      }
+    }
   }
 
   // ---------------------------------------------------------------- generic helpers
@@ -517,6 +603,7 @@ export class Props {
   private put(p: Proto, x: number, z: number, yaw: number, opts: { paint?: THREE.Color; s?: number; dy?: number; builder?: Chunked; extra?: number[] } = {}): void {
     const s = opts.s ?? 1;
     const b = (opts.builder ?? this.solid).at(x, z);
+    this.lastPut = { b, v0: b.pos.length / 3, p, x, z, yaw, paint: opts.paint ?? null };
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
   }
   /** Double-sided textured sign quad (front faces +z of the prop frame). */
@@ -822,6 +909,7 @@ export class Props {
           const rx = px + sx * sgn * 4.5, rz = pz + sz * sgn * 4.5;
           if (this.free(rx, rz, 1.7, 0.5, true)) {
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
+            this.takeRack();
             this.q.addBox(rx, rz, 1.6, 0.35, yawDown);
             this.occ.add(rx, rz, 1.8);
             this.count("skiRacks");
@@ -924,6 +1012,7 @@ export class Props {
           const side = k === 0 ? 1 : -1;
           tryPut(side * 4.2, 0.9, 1.7, (x, z) => {
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yawOut);
+            this.takeRack();
             this.q.addBox(x, z, 1.6, 0.35, yawOut);
             this.occ.add(x, z, 1.8);
             this.avoid.push(x, z, 2.5);
@@ -949,6 +1038,7 @@ export class Props {
         for (let k = 0; k < 3; k++)
           tryPut(-6 - k * 0.6, 1.5, 0.5, (x, z) => {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
+            this.takeable("kicksled", false);
             this.occ.add(x, z, 0.4);
             this.count("kickSleds");
           });
@@ -957,6 +1047,7 @@ export class Props {
         for (let k = 0; k < 4; k++)
           tryPut(7 + k * 1.3, 2.5, 0.8, (x, z) => {
             this.put(P.snowmobile, x, z, yawOut + Math.PI / 2, { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111"][k]) });
+            this.takeable("snowmobile", true);
             this.q.addBox(x, z, 0.5, 1.3, yawOut + Math.PI / 2);
             this.occ.add(x, z, 1.4);
             this.count("snowmobiles");
@@ -1006,6 +1097,7 @@ export class Props {
           }
           if (!ok) { run = 0; return; }
           run++;
+          this.parkingBays.push({ x: cx, z: cz, dx, dz, nx, nz });
           // nose towards the heater post (away from the road)
           const yaw = Math.atan2(nx, nz);
           const occupied = r() < 0.72;
@@ -1025,6 +1117,7 @@ export class Props {
             } else {
               const van = r() < 0.22;
               this.put(cars[van ? 1 : 0], cx, cz, yaw + (r() - 0.5) * 0.12, { paint });
+              this.takeable(van ? "van" : "car", true);
               this.count(van ? "vans" : "cars");
               // engine-heater cable to the post
               if (r() < 0.45) {
@@ -1218,6 +1311,7 @@ export class Props {
           const [x, z] = at(2.0 + r(), 1.4);
           if (this.free(x, z, 0.5, 0.3)) {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.4);
+            this.takeable("kicksled", false);
             this.occ.add(x, z, 0.6);
             this.count("kickSleds");
           }
@@ -1225,6 +1319,7 @@ export class Props {
           const [x, z] = at(-(4 + r() * 2), 3.5);
           if (this.free(x, z, 1.3, 0.5)) {
             this.put(P.snowmobile, x, z, yawOut + (r() < 0.5 ? 0.4 : -2.6), { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111", "#e8e8e8", "#2a8a3a"][Math.floor(r() * 6)]) });
+            this.takeable("snowmobile", true);
             this.q.addBox(x, z, 0.5, 1.3, yawOut);
             this.occ.add(x, z, 1.4);
             this.avoid.push(x, z, 2);
@@ -1281,6 +1376,7 @@ export class Props {
           const [x, z] = at(2.2 + k * 0.6, 1.4);
           if (r() < 0.5 && this.free(x, z, 0.4, 0.3)) {
             this.put(P.kickSled, x, z, yawOut + Math.PI / 2 + (r() - 0.5) * 0.3);
+            this.takeable("kicksled", false);
             this.occ.add(x, z, 0.4);
             this.count("kickSleds");
           }
@@ -1383,6 +1479,7 @@ export class Props {
       for (const [k, b] of set.map) {
         if (b.empty) continue;
         const mesh = new THREE.Mesh(b.geometry(), mat);
+        this.meshOf.set(b, mesh);
         mesh.name = name;
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;

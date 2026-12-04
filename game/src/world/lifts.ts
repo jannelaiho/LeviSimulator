@@ -343,7 +343,7 @@ export class Lifts {
 
     // ---- stations: box body + snowy roof slab
     const bodyGeo = merge([
-      colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#4b3626"),
+      colored(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), "#7a5a40"),
       colored(new THREE.BoxGeometry(1.08, 0.06, 1.08).translate(0, 1.03, 0), "#eef3fa"),
       colored(new THREE.BoxGeometry(1.01, 0.12, 0.6).translate(0, 0.55, 0), "#ffcf80"),
     ]);

@@ -291,6 +291,12 @@ export class Forest {
   readonly counts = [0, 0, 0, 0];
   readonly material: THREE.MeshLambertMaterial;
   readonly impostorMat: THREE.MeshLambertMaterial;
+  /** forest.png normalisation (so the 97th percentile = 1). */
+  maskGain = 1;
+  /** Normalised forest density 0..1 at a point. */
+  densityAt: (x: number, z: number) => number = () => 0;
+  /** Is the point kept clear (piste, road, building, lift, prop)? */
+  isBlocked: (x: number, z: number) => boolean = () => false;
 
   constructor(hf: Heightfield, f: WorldFeatures, forestImg: HTMLImageElement, avoidCircles: number[] = [], target = 240000) {
     this.group.name = "forest";
@@ -316,6 +322,8 @@ export class Forest {
       const v = Math.min(fh - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * fh)));
       return Math.min(1, fpx[(v * fw + u) * 4] / p97);
     };
+    this.maskGain = 255 / p97;
+    this.densityAt = density;
     const MRES = 2048;
     const mask = avoidMask(f, half, MRES, avoidCircles);
     const blocked = (x: number, z: number) => {
@@ -323,6 +331,7 @@ export class Forest {
       const v = Math.min(MRES - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * MRES)));
       return mask[(v * MRES + u) * 4] > 100;
     };
+    this.isBlocked = blocked;
 
     // candidate positions on a jittered grid, then keep a fraction to hit `target`
     const r = rng(1234);

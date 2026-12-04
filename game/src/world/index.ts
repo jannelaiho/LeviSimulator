@@ -1,7 +1,10 @@
 // World module entry: loads /world/* data and builds terrain, sky, forest, town, lifts and piste extras.
 import * as THREE from "three";
 import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../types";
-import { Heightfield, buildTerrain } from "./terrain";
+import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
+import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
+import { RoadSurface } from "./roads";
+import { Nature } from "./nature";
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { Town } from "./town";
@@ -30,6 +33,8 @@ export interface WorldStats {
   loadMs: number;
   treeTypes: { spruce: number; tykky: number; pine: number; birch: number };
   props: PropStats;
+  nature: Record<string, number>;
+  roads: Record<string, number>;
   obstacles: number;
   /** Village square (Christmas tree) position. */
   square: [number, number];
@@ -72,7 +77,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
   const terrain = buildTerrain(hf, tex, 2);
-  root.add(terrain.mesh);
+  root.add(terrain.mesh, terrain.detail);
+  terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
+  terrain.uniforms.uLake.value = buildLakeMask(hf);
+  terrain.uniforms.uYard.value = buildYardMask(features, half);
+  const forestTex = new THREE.Texture(forestImg);
+  forestTex.flipY = false; // row 0 = north, like the other world-space masks
+  forestTex.needsUpdate = true;
+  terrain.uniforms.uForest.value = forestTex;
 
   // ---- queries, then everything that places things in the world
   const queries = new WorldQueries(features, half);
@@ -82,10 +94,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
+  const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   const forest = new Forest(hf, features, forestImg, props.avoid);
+  terrain.uniforms.uForestGain.value = forest.maskGain;
+  const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
+  forest.isBlocked = () => false; // release the placement mask
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
-  root.add(town.group, lifts.group, pistes.group, props.group, forest.group, snowfall.points, plumes.group);
+  root.add(town.group, lifts.group, pistes.group, props.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
   terrain.uniforms.uGlowMap.value = glow.build();
 
   const sky = new Sky(scene);
@@ -115,6 +131,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     const night = 1 - sky.twilight;
     town.setNight(night);
     props.setNight(night);
+    nature.setNight(night);
     snowfall.setNight(night);
     plumes.setNight(night);
     lifts.setNight(night);
@@ -133,6 +150,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     loadMs: Math.round(performance.now() - t0),
     treeTypes: { spruce: forest.counts[0], tykky: forest.counts[1], pine: forest.counts[2], birch: forest.counts[3] },
     props: props.counts,
+    nature: nature.counts,
+    roads: roads.counts,
     obstacles: queries.obstacleCount,
     square: props.square,
   };
@@ -158,6 +177,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       pool.update(dt, camera);
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);
+      nature.update(camera);
+      roads.update(camera);
+      updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
       const vh = renderer.domElement.height;
       // wind exposure: open fell top (above ~450 m)

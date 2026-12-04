@@ -19,8 +19,17 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
-import { cleanNick, cleanRoom, F, MODES, NICK_MAX, ROOM_CAP, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
-import { RemotePlayers, sampleFrom } from "./remotes";
+import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
+import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
+
+/** A remote driver you could hop in with (src/drive target picking). */
+export interface RideOffer {
+  id: number;
+  nick: string;
+  car: CarPose;
+  /** passenger seats already taken (as seen from the remote passengers' states) */
+  used: Set<number>;
+}
 
 export interface NetOptions {
   scene: THREE.Scene;
@@ -62,8 +71,17 @@ export class Net {
   private bubblePos = new THREE.Vector3();
   /** Extra F.* bits while inside an interior (dance / sing / ...), provided by src/interiors. */
   interiorFlags?: () => number;
+  /** Another player hit us (src/player/brawl turns this into a getHit command). */
+  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number], nick: string, ax: number, az: number) => void;
+  /** Comic POW at a world point + sound (NpcSystem.pow), for fights between other players. */
+  pow?: (text: string, x: number, y: number, z: number, big: boolean) => void;
+  private hitToastT = 0;
   /** Chat bubble override (interiors draw their own); return true when handled. */
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
+  /** "Meet here" ping from any player incl. ourselves (src/events draws the beacon). x/z in metres. */
+  onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
+  /** remote passengers in the local player's car (id -> nick), for "hopped in" / "jumped out" toasts */
+  private passengers = new Map<number, string>();
 
   constructor(private o: NetOptions) {
     this.id = loadIdentity();
@@ -134,6 +152,8 @@ export class Net {
           }
         },
         notice: (_code, text) => this.chat.line("err", text),
+        hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
+        ping: (id, nick, x, z, label) => this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
         status: (s, why) => this.onStatus(s, why),
       },
       () => [this.id.nick, this.id.look],
@@ -232,6 +252,131 @@ export class Net {
     }
   }
 
+  /**
+   * The local player's swing reached its impact frame: is a remote player in the cone in front of us?
+   * If so, tell the server (which checks distance and relays to everyone) and return the victim.
+   */
+  strike(kind: (typeof SWING_KINDS)[number], px: number, pz: number, yaw: number): { nick: string; x: number; y: number; z: number } | null {
+    if (!this.client.isOnline) return null;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const range = (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6) + 0.6; // + lag slack
+    let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
+    let bd = Infinity;
+    for (const [id, r] of this.remotes.map) {
+      const c = r.cur;
+      if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+      const dx = c.x - px, dz = c.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > range) continue;
+      if (d > 0.4 && (dx * fx + dz * fz) / d < 0.4) continue;
+      if (d < bd) {
+        bd = d;
+        best = { id, nick: r.nick, x: c.x, y: r.head.y, z: c.z };
+      }
+    }
+    if (!best) return null;
+    this.client.send(["x", best.id, SWING_KINDS.indexOf(kind)]);
+    return best;
+  }
+
+  /**
+   * The local player ran a remote player over (kind HIT_CAR) / skied into them (HIT_SKI): tell the server,
+   * which checks modes + distance and relays to everyone (the victim applies the knockdown).
+   */
+  /** Broadcast a "meet here" ping (metres). False when offline. Server rate-limits to 1 per 20 s. */
+  sendPing(x: number, z: number, label: string): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["p", Math.round(x * 100), Math.round(z * 100), label.slice(0, 40)]);
+  }
+
+  sendImpact(targetId: number, kind: typeof HIT_CAR | typeof HIT_SKI, kmh: number): boolean {
+    if (!this.client.isOnline) return false;
+    this.client.send(["x", targetId, kind, Math.max(0, Math.min(200, Math.round(kmh)))]);
+    return true;
+  }
+  /** A remote player ran us over / skied into us (src/drive/impacts.ts knocks the local player down). */
+  onImpactByPlayer?: (kind: typeof HIT_CAR | typeof HIT_SKI, nick: string, ax: number, az: number, kmh: number) => void;
+
+  private onHit(attacker: number, target: number, kind: number, ax: number, az: number, kmh = 0): void {
+    if (kind === HIT_CAR || kind === HIT_SKI) {
+      const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
+      if (target === this.selfId) this.onImpactByPlayer?.(kind, an, ax, az, kmh);
+      else if (attacker !== this.selfId) {
+        const r = this.remotes.map.get(target);
+        if (r?.visible && r.cur) this.pow?.(kind === HIT_CAR ? "STRIKE!" : "YARD SALE!", r.cur.x, r.head.y, r.cur.z, true);
+      }
+      return;
+    }
+    const k = SWING_KINDS[kind] ?? "punch";
+    const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
+    if (target === this.selfId) {
+      this.onHitByPlayer?.(k, an, ax, az);
+      if (performance.now() - this.hitToastT > 4000) {
+        this.hitToastT = performance.now();
+        this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with LMB / F.`, kind: "bad" });
+      }
+      return;
+    }
+    if (attacker === this.selfId) return; // drawn locally already
+    const r = this.remotes.map.get(target);
+    if (r?.visible && r.cur) this.pow?.(k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!", r.cur.x, r.head.y, r.cur.z, k === "haymaker");
+  }
+
+  // ---------------------------------------------------------------- riding together (src/drive uses these)
+
+  /** The local player's rendered car (set by src/drive), so remote passengers are drawn in it. */
+  setLocalCar(fn: (() => CarPose | null) | null): void {
+    this.remotes.localCar = fn;
+  }
+
+  /** A remote player's car this frame (null if they are not driving / not visible / unknown). */
+  rideCar(id: number): CarPose | null {
+    if (!this.client.isOnline) return null;
+    const r = this.remotes.map.get(id);
+    return r?.visible ? r.car : null;
+  }
+
+  /** Remote drivers whose car is within `range` m of (x, z), with the seats already taken. */
+  rideOffers(x: number, z: number, range: number): RideOffer[] {
+    const out: RideOffer[] = [];
+    if (!this.client.isOnline) return out;
+    for (const [id, r] of this.remotes.map) {
+      const c = r.visible ? r.car : null;
+      if (c && Math.abs(c.x - x) < range && Math.abs(c.z - z) < range) out.push({ id, nick: r.nick, car: c, used: this.seatsTaken(id) });
+    }
+    return out;
+  }
+
+  /** Seats other passengers have claimed in this driver's vehicle (from their latest states). */
+  seatsTaken(driver: number): Set<number> {
+    const used = new Set<number>();
+    for (const r of this.remotes.map.values()) {
+      const last = r.samples[r.samples.length - 1];
+      if (last?.mode === "ride" && rideDriver(last.vcol) === driver) used.add(rideSeat(last.vcol));
+    }
+    return used;
+  }
+
+  /** Toast the driver when remote players hop in / out of the local car. */
+  private watchPassengers(s: SimState): void {
+    const d = (s as SimState & { drive?: DriveState }).drive;
+    const driving = s.player.mode === "drive" && !!d && d.current >= 0 && this.client.isOnline;
+    const now = new Map<number, string>();
+    if (driving) {
+      for (const [id, r] of this.remotes.map) {
+        const last = r.samples[r.samples.length - 1];
+        if (last?.mode === "ride" && rideDriver(last.vcol) === this.selfId) now.set(id, r.nick);
+      }
+      for (const [id, nick] of now) if (!this.passengers.has(id)) this.o.toast({ text: `${nick} hopped in. Drive nicely. (Or don't.)`, kind: "good" });
+      for (const [id, nick] of this.passengers)
+        if (!now.has(id)) {
+          const fast = Math.abs(d.vehicles.find((q) => q.id === d.current)?.speed ?? 0) > 4.2;
+          this.o.toast({ text: !this.remotes.map.has(id) ? `${nick} vanished from the passenger seat.` : fast ? `${nick} jumped out of the moving car!` : `${nick} got out.`, kind: "info" });
+        }
+    }
+    this.passengers = now;
+  }
+
   /** Snapshot of the local player in wire format. */
   private localWire(s: SimState): WireState {
     const p = s.player;
@@ -252,17 +397,33 @@ export class Net {
         vcol = new THREE.Color(v.color).getHex();
       }
     }
+    let rideSpeed = -1;
+    if (d?.ride && p.mode === "drive" && d.current < 0) {
+      // passenger: own seat position + who we ride with (receivers sit us in the driver's car)
+      mode = MODES.indexOf("ride");
+      veh = 0;
+      vcol = rideCode(d.ride.driver, d.ride.seat);
+      yaw = d.ride.yaw;
+      rideSpeed = Math.abs(d.ride.speed);
+    }
     let flags = 0;
     if (p.grounded) flags |= F.grounded;
     if (p.tuck) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
     if (s.stats.hasSkis) flags |= F.hasSkis;
+    if (s.carry?.hand) flags |= F.cup; // carried drink (sim/carry.ts), shown outdoors too
     if (p.mode === "lift" && p.liftId) {
       const lt = this.liftTypes.get(p.liftId) ?? "chair_lift";
       if (lt === "chair_lift" || lt === "gondola" || lt === "other") flags |= F.seated;
       if (lt === "gondola") flags |= F.gondola;
     }
     if (p.mode === "crashed" && p.crashT < 0.9) flags |= F.gettingUp;
+    if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
+    const b = s.brawl;
+    if (b && !s.interior) {
+      if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
+      if (b.downT > 0) flags |= F.down;
+    }
     const interior = (s.interior?.id ?? "").slice(0, 40).replace(/[^\w:.\-]/g, "_");
     const it = s.interior;
     if (it && interior) {
@@ -277,7 +438,7 @@ export class Net {
     }
     return [
       Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,
-      Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : p.speed)) * 100),
+      Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : rideSpeed >= 0 ? rideSpeed : p.speed)) * 100),
       Math.round(Math.max(0, Math.min(100, s.stats.intox))), flags, Math.round(Math.max(-1, Math.min(1, p.steer)) * 100), veh, vcol, interior,
     ];
   }
@@ -299,6 +460,7 @@ export class Net {
     }
     const localHidden = s.player.mode === "inside" || !!s.interior;
     this.remotes.update(dt, time, camera, hourOfDay(s), localHidden);
+    this.watchPassengers(s);
 
     this.hudT += dt;
     if (this.hudT > 0.25) {

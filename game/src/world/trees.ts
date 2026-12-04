@@ -284,8 +284,15 @@ const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) =
   return Math.hypot(dx, dz);
 };
 
+/** The live Forest (set by its constructor) so gameplay code can bump into trunks. */
+export const forestRegistry: { current: Forest | null } = { current: null };
+
 export class Forest {
   readonly group = new THREE.Group();
+  /** per small chunk: flat [x, z, trunkR, height] for collisions */
+  private trunks: Float32Array[] = [];
+  private tdim = 0;
+  private thalf = 0;
   private big: BigChunk[] = [];
   count = 0;
   readonly counts = [0, 0, 0, 0];
@@ -297,6 +304,23 @@ export class Forest {
   densityAt: (x: number, z: number) => number = () => 0;
   /** Is the point kept clear (piste, road, building, lift, prop)? */
   isBlocked: (x: number, z: number) => boolean = () => false;
+
+  /** Trunks overlapping the circle (x, z, r): calls fn(tx, tz, trunkR, height) for each. */
+  eachTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
+    const d = this.tdim;
+    if (!d) return;
+    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)), c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
+    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)), c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
+    for (let cz = c0z; cz <= c1z; cz++)
+      for (let cx = c0x; cx <= c1x; cx++) {
+        const a = this.trunks[cz * d + cx];
+        if (!a) continue;
+        for (let i = 0; i < a.length; i += 4) {
+          const dx = a[i] - x, dz = a[i + 1] - z, m = r + a[i + 2];
+          if (dx * dx + dz * dz < m * m) fn(a[i], a[i + 1], a[i + 2], a[i + 3]);
+        }
+      }
+  }
 
   constructor(hf: Heightfield, f: WorldFeatures, forestImg: HTMLImageElement, avoidCircles: number[] = [], target = 240000) {
     this.group.name = "forest";
@@ -376,6 +400,18 @@ export class Forest {
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
       buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.82 + r() * 0.3);
     }
+
+    // trunk circles for collisions (birches and pines are slim, spruces have skirts of branches)
+    this.tdim = sdim;
+    this.thalf = half;
+    this.trunks = buckets.map((types) => {
+      const out: number[] = [];
+      types.forEach((b, t) => {
+        for (let o = 0; o < b.length; o += 7) out.push(b[o], b[o + 1], (t === 2 || t === 3 ? 0.16 : 0.22) + b[o + 4] * 0.035, b[o + 5]);
+      });
+      return new Float32Array(out);
+    });
+    forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometry(t, 0), treeGeometry(t, 1)]);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });

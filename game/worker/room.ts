@@ -17,9 +17,17 @@ import {
   cleanNick,
   cleanRoom,
   DEFAULT_ROOM,
+  HIT_RANGE_CM,
+  HIT_CAR,
+  HIT_SKI,
+  CAR_HIT_RANGE_CM,
+  MODES,
   MAX_MSG_BYTES,
   nextRoom,
   NICK_MAX,
+  PING_LABEL_MAX,
+  PING_MIN_MS,
+  PING_RANGE_CM,
   PROTO,
   ROOM_CAP,
   validLook,
@@ -49,6 +57,10 @@ interface Conn {
   chatTok: number;
   chatT: number;
   nickT: number;
+  hitTok: number;
+  hitT: number;
+  /** last "meet here" ping (ms) */
+  pingT?: number;
   strikes: number;
   dirty: boolean;
 }
@@ -58,8 +70,11 @@ const CHAT_RATE = 1; // per second, burst 3
 const CHAT_BURST = 3;
 const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
+const HIT_RATE = 3; // per second, burst 3
+const DRIVE_MODE = MODES.indexOf("drive");
+const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
-const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, strikes: 0, dirty: false });
+const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, hitTok: HIT_RATE, hitT: Date.now(), strikes: 0, dirty: false });
 
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
@@ -163,6 +178,47 @@ export class Room extends DurableObject<Env> {
         c.a.nick = this.uniqueNick(nick, ws);
         ws.serializeAttachment(c.a);
         this.broadcast(["n", c.a.id, c.a.nick]);
+        return;
+      }
+      case "x": {
+        c.hitTok = Math.min(HIT_RATE, c.hitTok + ((now - c.hitT) / 1000) * HIT_RATE);
+        c.hitT = now;
+        if (c.hitTok < 1) return this.strike(ws, c, 1);
+        c.hitTok -= 1;
+        const tid = m[1], kind = m[2];
+        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI)) return this.strike(ws, c, 1);
+        const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
+        let target: Conn | null = null;
+        for (const o of this.conns.values()) if (o.a.id === tid) target = o;
+        const a = c.a.s, t = target?.a.s;
+        // both outdoors, on foot / skis, and actually close to each other (by their last reported states)
+        if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
+        if (kind === HIT_CAR) {
+          // run over: the attacker must be driving
+          if (a[4] !== DRIVE_MODE || Math.hypot(a[0] - t[0], a[2] - t[2]) > CAR_HIT_RANGE_CM) return;
+          this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
+          return;
+        }
+        // swings and ski collisions: attacker on foot / skis (states are 10 Hz, so "walk" a moment ago is fine)
+        if (!BRAWL_MODES.has(a[4])) return;
+        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > HIT_RANGE_CM) return;
+        this.broadcast(kind === HIT_SKI ? ["X", c.a.id, tid, kind, a[0], a[2], kmh] : ["X", c.a.id, tid, kind, a[0], a[2]]);
+        return;
+      }
+      case "p": {
+        // "meet here" ping: rate-limited, near the sender's last reported position
+        if (now - (c.pingT ?? 0) < PING_MIN_MS) {
+          this.send(ws, ["e", "rate", "One meet-up ping per 20 seconds."]);
+          return;
+        }
+        const x = m[1], z = m[2];
+        if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
+        const a = c.a.s;
+        // inside an interior the state is in local coordinates: only keep the ping on the map
+        if (!a || Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || (!a[11] && Math.hypot(a[0] - x, a[2] - z) > PING_RANGE_CM)) return;
+        const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
+        c.pingT = now;
+        this.broadcast(["P", c.a.id, c.a.nick, Math.round(x), Math.round(z), label, now]);
         return;
       }
       default:

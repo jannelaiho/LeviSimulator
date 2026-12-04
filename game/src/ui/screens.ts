@@ -64,21 +64,33 @@ export class HelpScreen {
       ["W A S D", "Walk (camera-relative) · on skis: W push / tuck, A/D carve, S snowplough"],
       ["Shift", "Run"],
       ["Space", "Jump"],
+      ["In the air: W / S · A / D", "Front / back flip · spin (let go to land straight; stick it or eat snow)"],
       ["Mouse", "Optional: look around · wheel = zoom (the camera follows you on its own)"],
-      ["Q", "Skis on / off (rent them first)"],
+      ["Q", "Skis on / off (rent them first) · no skis: slide down on your butt"],
+      ["Shift + Q", "Butt-slide even with skis · Q again to get up"],
       ["E", "Enter venue · ride lift · leave venue"],
       ["F (hold)", "Fast-forward the lift ×5"],
       ["LMB / F", "Punch (spamming tires you out)"],
       ["Shift + LMB / F", "Haymaker: slow, huge, can miss (especially drunk)"],
       ["RMB / G", "Shove"],
+      ["X", "Sip your drink (bar drinks are to go) · no drink: light up / take a drag"],
+      ["Shift + X", "Smoke while holding a drink (outside! lighting up indoors gets you thrown out)"],
+      ["Z", "Put down / pick up: drink, empty glass, skis (unattended skis get \"borrowed\")"],
+      ["Bars", "Happy hour 15–18 · round for the house · shot roulette · drinking contests · regulars get discounts"],
+      ["Areena", "Live band 21–01: E at the front to mosh (crowd-surf when drunk), tip the band for a song"],
       ["E (vehicle)", "Get in / out · steal skis from a rack"],
+      ["E (near a player's car)", "Hop in as a passenger · E again to get out"],
       ["W / S · A / D", "Drive: gas, brake/reverse · steer"],
       ["Space · R · V", "Handbrake · horn · hood camera"],
       ["C", "Call a taxi (the responsible option)"],
-      ["B (hold)", "Brush snow off a vehicle · dig out a snowed-in car"],
+      ["B (hold)", "Brush snow off a vehicle · dig out a snowed-in car · while driving: max wipers + lean out and swipe"],
       ["T / Enter", "Chat (online) · /who /nick /room"],
       ["1–9", "Choose in a venue menu"],
       ["M", "Trail map (click a dot to teleport)"],
+      ["K · − / =", "Minimap (bottom right) on / off · zoom out / in"],
+      ["J · Shift+J", "Today in Levi: event schedule · cycle what the on-screen arrow points at"],
+      ["P", "Join in at a happening: bet on reindeer, enter the slalom, vote, dares, selfies…"],
+      ["L", "Drop a \"meet here\" ping (beacon + chat line for everyone online)"],
       ["H", "This help"],
       ["N", "Mute / unmute sound (volumes: speaker button, bottom left)"],
       ["Esc", "Release mouse / close menus"],
@@ -86,9 +98,9 @@ export class HelpScreen {
     this.o = overlay(
       parent,
       "help",
-      `<div class="card"><h2>How to Lapland</h2><div class="sub">Rent skis and a lift pass at Rent-a-Ski or any lift's ticket booth. Stay warm. Drink water. Or don't.</div>
+      `<div class="card"><h2>How to Lapland</h2><div class="sub">Rent skis and a lift pass at Rent-a-Ski or any lift's ticket booth. Drink. Ski. Repeat.</div>
        <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>
-       <div class="menu-foot"><span>Ski patrol stops drunk skiers. Above ~85 intoxication you black out. Brawling builds heat: run or go indoors before the poliisi arrive.</span><span>H / Esc to close</span></div></div>`,
+       <div class="menu-foot"><span>Ski patrol stops drunk skiers. Above ~85 intoxication you black out. Brawls, theft and drunk driving earn wanted stars ★: outrun the poliisi, break line of sight, hide indoors or take a lift up the fell.</span><span>H / Esc to close</span></div></div>`,
     );
     this.o.addEventListener("click", () => this.toggle(false));
   }

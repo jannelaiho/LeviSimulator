@@ -10,6 +10,7 @@ import type { World } from "../types";
 import { LOD, type Body, type Ctx } from "./common";
 import { Brawl, headPos, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
 import { playFx } from "./fightfx";
+import { audio } from "../audio";
 import { Pedestrians } from "./pedestrians";
 import { Reindeer } from "./reindeer";
 import { LiftRiders } from "./riders";
@@ -18,6 +19,7 @@ import { Rng } from "./rng";
 import { Skiers } from "./skiers";
 import { ambientLine, Bubbles, lineFor, ROLE_LABEL, type Role } from "./talk";
 import { Vehicles } from "./vehicles";
+import { PoliceForce } from "./police";
 
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
@@ -61,6 +63,8 @@ export class NpcSystem {
   private skiers: Skiers;
   private riders: LiftRiders;
   private vehicles: Vehicles;
+  /** the poliisi on the ground: vans + officers chasing on foot (src/npc/police.ts) */
+  readonly police: PoliceForce;
   private deer: Reindeer;
   private rng = new Rng(4242);
   private ctx: Ctx;
@@ -77,6 +81,8 @@ export class NpcSystem {
   /** the police van reached the player */
   onArrest: (() => void) | null = null;
   enabled = true;
+  /** Scripted extra characters (src/events): called each frame inside the batch, after vehicles. */
+  readonly extras: ((c: Ctx) => void)[] = [];
 
   constructor(scene: THREE.Scene, private world: World, overlayParent: HTMLElement, seed = 1) {
     this.root.name = "npcs";
@@ -105,12 +111,18 @@ export class NpcSystem {
     };
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
     this.vehicles.onArrest = () => this.onArrest?.();
+    this.police = new PoliceForce(world, this.vehicles, this.brawl, seed * 606);
+    this.police.onCaught = () => this.onArrest?.();
     this.brawl.onPlayerHit = (h) => {
       playFx(h.strength > 1 ? "big" : "hit", 0.5);
       if (h.by === "deer") playFx("boing", 0.6);
       this.onPlayerHit?.(h);
     };
     this.brawl.onBurst = (text, x, y, z, big) => this.burst(text, x, y, z, big);
+    this.brawl.onLand = (b, final) => {
+      audio.play(final ? "tumble" : "thump", b, { gain: final ? 0.8 : 0.6, pitch: b.kind === "kid" ? 1.3 : 1 });
+      if (final && b.kind !== "deer" && this.rng.chance(0.5)) audio.play("groan", b, { gain: 0.6 });
+    };
     this.brawl.onStars = (b, seconds) => {
       const p = new THREE.Vector3();
       this.bubbles.say("★ ✦ ★", headPos(b, p), { cls: "stars", seconds, follow: () => (b.fight?.mode === "down" ? headPos(b, p).setY(p.y + 0.15) : null) });
@@ -160,8 +172,11 @@ export class NpcSystem {
     this.riders.render(c);
     this.deer.update(c);
     this.deer.render(c);
+    this.police.update(c);
+    this.police.render(c);
     this.vehicles.update(c);
     this.vehicles.render(c);
+    for (const f of this.extras) f(c);
     if (c.dt > 0) this.brawl.update(c);
     this.batch.end();
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
@@ -250,13 +265,58 @@ export class NpcSystem {
 
   /** Police van: comes for the player while heat is high. */
   callPolice(): void {
-    this.vehicles.callPolice(this.ctx);
+    // driven by the wanted level now (src/sim/wanted.ts -> PoliceForce orders)
   }
   dismissPolice(): void {
-    this.vehicles.dismissPolice();
+    // ditto: the officers walk back to their van when the pursuit ends
   }
   get policeComing(): boolean {
-    return this.vehicles.policeChasing;
+    return this.police.active;
+  }
+
+  // ---------------------------------------------------------------- crashes (src/drive/impacts.ts)
+
+  /** Everything a car / skier can hit: people, kids, reindeer (incl. moving skiers). Not vehicles. */
+  hittables(out: Body[] = []): Body[] {
+    out.length = 0;
+    if (!this.enabled) return out;
+    for (const b of this.ctx.bodies) if (b.r <= 1.2 && b.role !== "driver") out.push(b);
+    this.skiers.moving(out);
+    return out;
+  }
+
+  /** Launch a body (see Brawl.launch). */
+  launch(b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
+    return this.brawl.launch(this.ctx, b, vx, vy, vz, downFor);
+  }
+
+  /** Low-speed shove (stagger). */
+  bump(b: Body, vx: number, vz: number): void {
+    this.brawl.bump(this.ctx, b, vx, vz);
+  }
+
+  /** Bystanders within `radius` of (x, z) flee; a couple of them shout one of `lines`. Returns how many reacted. */
+  panic(x: number, z: number, radius: number, lines: readonly string[], except?: Body | null): number {
+    let n = 0, said = 0;
+    for (const b of this.ctx.bodies) {
+      if (b === except || b.fight || b.r > 1.2 || b.role === "driver" || !b.role) continue;
+      const d = Math.hypot(b.x - x, b.z - z);
+      if (d > radius) continue;
+      n++;
+      if (b.kind === "bouncer" || b.kind === "patrol") {
+        if (said < 3) {
+          said++;
+          this.ctx.say(b.kind === "patrol" ? (b.role === "police" ? "Poliisi! Nobody move!" : "Ski patrol! Nobody move!") : "Hey! HEY!", b.x, b.y + b.h + 0.3, b.z, true);
+        }
+        continue;
+      }
+      if (this.rng.chance(d < radius * 0.5 ? 0.75 : 0.4)) this.brawl.scare(b, this.rng.range(3, 7));
+      if (said < 2 && this.rng.chance(0.5)) {
+        said++;
+        this.ctx.say(this.rng.pick(lines), b.x, b.y + b.h + 0.3, b.z, true);
+      }
+    }
+    return n;
   }
 
   /** Make a line appear above a point (for sim/HUD use). */

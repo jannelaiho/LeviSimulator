@@ -498,6 +498,8 @@ def main():
         for k in [k for k in b if k.startswith("_")]:
             del b[k]
     feats = {"lifts": lifts, "pistes": pistes, "buildings": buildings, "roads": roads, "venues": venues, "spawns": spawns}
+    from build_lakes import lakes_from_osm  # frozen lakes (uses the height.bin written above)
+    feats["lakes"] = lakes_from_osm(nodes, ways)
     (OUT / "features.json").write_text(json.dumps(feats, ensure_ascii=False, separators=(",", ":")))
     meta = {"size": SIZE, "heightGrid": GRID, "heightMin": round(hmin, 2), "heightMax": round(hmax, 2),
             "heightFile": "height.bin", "terrainTexture": "terrain.jpg", "forestMask": "forest.png",

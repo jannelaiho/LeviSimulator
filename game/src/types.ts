@@ -89,6 +89,20 @@ export interface WorldFeatures {
   venues: VenueData[];
   /** Named points of interest for spawning / teleport menu. */
   spawns: { id: string; name: string; x: number; z: number }[];
+  /** Frozen lakes / ponds / river stretches (tools/build_lakes.py; absent in old data). */
+  lakes?: LakeData[];
+}
+
+/** natural=water from OSM. The height model is flat at `level` over the water (winter ice surface). */
+export interface LakeData {
+  id: string;
+  name: string;            // OSM name, or "Lake" / "Pond" / "River"
+  kind: "lake" | "pond" | "river";
+  level: number;           // ice surface elevation, metres
+  area: number;            // m^2
+  outline: Pt[];           // shoreline polygon (simplified ~5 m), closed implicitly
+  /** Shore points where another water body joins (currents: thin ice). */
+  inlets: Pt[];
 }
 
 // ---------- Runtime interfaces ----------

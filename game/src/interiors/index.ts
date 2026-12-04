@@ -23,6 +23,7 @@ import type { MenuEntry } from "../sim/items";
 import { ITEMS, venueMenu } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
+import { SIPS } from "../sim/carry";
 import type { CameraRig } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, walkPose, drunkOverlay } from "../npc/anim";
@@ -32,6 +33,10 @@ import { buildInterior, type BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { InteriorLife, dancePose, sitPose } from "./life";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
+import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
+
+/** drinking games offered at an indoor bar counter (sim/party.ts) */
+const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 
 export interface InteriorHooks {
   push(cmd: Command): void;
@@ -114,6 +119,9 @@ export class InteriorSystem {
   private snapCam = true;
   private anim = { kind: "", t: 0, dur: 0 };
   private hasCup = 0;
+  /** arena band state on this client: "" (unknown), "off", "break", "song:<idx>" */
+  private bandMode = "";
+  private bandTalkT = 0;
   private jukeIdx = -1;
   private rnd = new Rand(Date.now() >>> 0);
   private t = 0;
@@ -139,6 +147,7 @@ export class InteriorSystem {
     o.parent.append(this.fadeEl);
     this.bubbles = new Bubbles(document.body);
     this.setupMokki();
+    addBandPoster(o.world, o.outdoor);
   }
 
   /** Connect multiplayer: remotes in the same interior are drawn inside. */
@@ -363,6 +372,9 @@ export class InteriorSystem {
     this.anim.kind = "";
     this.jukeIdx = -1;
     audio.venueMusicGain = 1;
+    this.bandMode = "";
+    if (e.lay.music === "arena")
+      this.o.hooks.toast(gigOn(hourOfDay(s)) ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.` : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`, "good");
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
     else this.music.stop();
     void b;
@@ -422,7 +434,7 @@ export class InteriorSystem {
         best = { kind: "seat", i };
       }
     });
-    if (best && bs < 0.6) return best;
+    if (best && (bs < 0.6 || (best.kind === "point" && best.p.kind === "mosh"))) return best; // the gig crowd must not hide the mosh pit
     const n = this.life.nearest(it.x, it.z, it.yaw);
     if (n && (!best || bs > 0.45)) return { kind: "npc", label: n.label, line: n.line(() => this.rnd.next()) };
     return best;
@@ -473,7 +485,7 @@ export class InteriorSystem {
       case "exit":
         return this.exit();
       case "bar":
-        return H.openMenu(lay.name, "at the bar", venueMenu(kind === "club" ? "club" : "bar").filter((m) => m.kind === "item"), kind === "club" ? "The bartender leans in: \"WHAT CAN I GET YOU?\" (It's loud.)" : "The bartender polishes a glass and raises one eyebrow. That's Finnish for \"What'll it be?\"");
+        return H.openMenu(lay.name, "at the bar", venueMenu(kind === "club" ? "club" : "bar", hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), kind === "club" ? "The bartender leans in: \"WHAT CAN I GET YOU?\" (It's loud.)" : "The bartender polishes a glass and raises one eyebrow. That's Finnish for \"What'll it be?\"");
       case "counter": {
         if (kind === "hotel") return H.openMenu(lay.name, "reception", this.itemsMenu(["coffee", "water", "glogi"]), "\"Welcome! Breakfast is 7–10, the sauna is on floor -1, the lift is on your left. It mostly works.\"");
         if (kind === "rental") return H.openMenu(lay.name, "rental counter", venueMenu("rental"), "\"Boot size?\" the teenager asks, without looking up from a phone.");
@@ -485,7 +497,7 @@ export class InteriorSystem {
       case "minibar":
         return H.openMenu(lay.name, "minibar (hotel prices, sorry)", this.itemsMenu(["beer", "lonkero", "jager", "water"]), "A tiny fridge. A tiny price list. Enormous prices.");
       case "party":
-        return H.openMenu(lay.name, "party table (chip in for the beer fund)", this.itemsMenu(["beer", "lonkero", "kossu", "glogi", "water"]), "Teemu: \"Help yourself! The beer fund accepts cash, cards and future favours.\"");
+        return H.openMenu(lay.name, "party table (chip in for the beer fund)", this.itemsMenu(["beer", "lonkero", "kossu", "pontikka", "glogi", "water"]), "Teemu: \"Help yourself! The beer fund accepts cash, cards and future favours.\"");
       case "dance":
         this.startAnim("dance", 7);
         return H.push({ type: "act", action: "dance" });
@@ -548,6 +560,25 @@ export class InteriorSystem {
       case "bell":
         this.music.sfx("bell");
         return say("bell");
+      case "band": {
+        // the arena's live band (band.ts / sim/party.ts)
+        if (!gigOn(hourOfDay(s))) return H.toast("The stage is empty. A roadie tapes down a setlist: live music 21–01.", "info");
+        H.push({ type: "act", action: "request" });
+        return H.toast(`Up next: "${bandNow().next.name}". Excellent choice. (They had no choice.)`, "info");
+      }
+      case "mosh": {
+        if (!gigOn(hourOfDay(s))) {
+          this.startAnim("dance", 7);
+          return H.push({ type: "act", action: "dance" });
+        }
+        if (s.stats.intox >= 50) {
+          this.startAnim("surf", 4);
+          audio.play("cheer", null, { gain: 0.9 });
+          return H.push({ type: "act", action: "surf" });
+        }
+        this.startAnim("dance", 7);
+        return H.push({ type: "act", action: "mosh" });
+      }
       case "dj": {
         say("dj");
         const id = this.music.currentId === "eurodance" ? "techno" : "eurodance";
@@ -563,11 +594,66 @@ export class InteriorSystem {
     }
   }
 
+  /** Live band at the arena: music per song, banter between songs, crowd jumping (band.ts). */
+  private bandFrame(dt: number, s: SimState, e: Entry): void {
+    if (e.lay.music !== "arena") {
+      this.life.bandPlaying = false;
+      return;
+    }
+    const gig = gigOn(hourOfDay(s));
+    const b = bandNow();
+    this.life.bandPlaying = gig && b.playing;
+    if (!gig) {
+      if (this.bandMode !== "off") {
+        if (this.bandMode) this.music.stop();
+        this.bandMode = "off";
+        audio.venueMusicGain = 1;
+      }
+      return;
+    }
+    audio.venueMusicGain = 0; // the band replaces the house music
+    if (b.playing) {
+      const m = "song:" + b.idx;
+      if (this.bandMode !== m) {
+        const fresh = this.bandMode === "break";
+        this.bandMode = m;
+        this.music.play(b.song.style, 1.25);
+        if (fresh) this.bandSay(`"This one is called '${b.song.name}'! YKSI, KAKSI, KOLME, NELJÄ!"`);
+        this.o.hooks.toast(`♪ Now playing: "${b.song.name}" by ${BAND_NAME}`, "info");
+      }
+      return;
+    }
+    if (this.bandMode !== "break") {
+      if (this.bandMode.startsWith("song:")) audio.play("cheer", null, { gain: 0.9 });
+      this.music.stop();
+      this.bandMode = "break";
+      this.bandTalkT = 1.5;
+    }
+    this.bandTalkT -= dt;
+    if (this.bandTalkT <= 0) {
+      this.bandTalkT = 7;
+      this.bandSay(BANTER[Math.floor(this.rnd.next() * BANTER.length)]);
+    }
+  }
+
+  private bandSay(text: string): void {
+    const sp = this.cur ? this.entry(this.cur)?.lay.spots.find((q) => q.role === "band singer") : undefined;
+    if (!sp) return;
+    const pos = new THREE.Vector3(sp.x, (sp.y ?? 0) + 2.3, sp.z);
+    this.bubbles.say(text, pos, { who: "Pertti (singer)", seconds: 5 });
+  }
+
   /** A menu entry was picked (drink animation). */
   onPick(e: MenuEntry): void {
+    if (this.cur && (e.id === "kippis" || e.id === "metri")) {
+      audio.play("kippis", null, { gain: 0.9 });
+      audio.play("cheer", null, { delay: 0.5, gain: 0.8 });
+    }
+    if (this.cur && (e.id === "roulette" || e.id === "contest")) this.startAnim("drink", 2.2);
     if (!this.cur || e.kind !== "item") return;
     const def = ITEMS[e.id as ItemId];
-    if (def && (def.intox ?? 0) > 0) {
+    if (def && (def.intox ?? 0) > 0 && !SIPS[e.id as ItemId]) {
+      // shots are downed at the counter; take-away drinks go into your hand (sim/carry.ts)
       this.hasCup = 40;
       this.startAnim("drink", 2.2);
     }
@@ -655,6 +741,7 @@ export class InteriorSystem {
       this.hourT = 2;
       this.life.setHour(hourOfDay(s));
     }
+    this.bandFrame(dt, s, e);
 
     // render position: smoothed toward the sim (snap on warps)
     const fp = this.fp;
@@ -692,7 +779,8 @@ export class InteriorSystem {
     const p = s.player;
     const pl = this.o.playerLook?.();
     if (pl) this.life.pLook = pl;
-    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, this.anim.kind, this.anim.t, this.hasCup > 0);
+    const sipT = s.carry?.sipT ?? 0; // sipping a carried drink (sim/carry.ts) reuses the drink animation
+    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, sipT > 0 && !this.anim.kind ? "drink" : this.anim.kind, sipT > 0 && !this.anim.kind ? (1.3 - sipT) * 1.5 : this.anim.t, this.hasCup > 0 || !!s.carry?.hand);
     this.lastLocal.x = fp.x;
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;

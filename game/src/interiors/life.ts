@@ -9,6 +9,7 @@ import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose } from "../npc/
 import { makeLook, playerLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import type { InteriorKind, InteriorLayout, Spot } from "./layout";
+import { BAND_ROLES, gigOn } from "./band";
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
 export function occupancy(kind: InteriorKind, hour: number): number {
@@ -108,6 +109,75 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
   return p;
 }
 
+/** Live band poses: singer with the mic, guitar / bass strumming, drummer, keys. Between songs: chatting, waving. */
+export function bandPose(p: Pose, act: string, t: number, seed: number, beat: number, playing: boolean): Pose {
+  if (act === "drums") {
+    sitPose(p, t, seed, 0.5, false);
+    if (playing) {
+      const hit = Math.abs(Math.sin(t * Math.PI * 2.3 + seed));
+      p.shR = 0.7 + hit * 0.6;
+      p.elbowR = 1.2 - hit * 0.5;
+      p.shL = 0.7 + (1 - hit) * 0.6;
+      p.elbowL = 1.2 - (1 - hit) * 0.5;
+      p.armOutL = p.armOutR = 0.35;
+      p.headPitch = 0.1 + beat * 0.25;
+      p.kneeR += beat * 0.2;
+    } else {
+      p.shR = 1.9 + Math.sin(t * 3) * 0.3; // twirling a stick
+      p.elbowR = 0.6;
+    }
+    return p;
+  }
+  idlePose(p, t, 0, seed);
+  if (!playing) {
+    // between songs: waving, sipping, the singer talks with big gestures
+    if (act === "mic") {
+      p.shR = 1.4;
+      p.elbowR = 2.0;
+      p.shL = 1.3 + Math.sin(t * 2.2) * 0.6;
+      p.armOutL = 0.8;
+      p.elbowL = 0.4;
+    } else {
+      p.shL = 2.7;
+      p.armOutL = 0.4 + Math.sin(t * 4 + seed) * 0.3;
+      p.elbowL = 0.3;
+    }
+    return p;
+  }
+  const bob = Math.abs(Math.sin(t * Math.PI * 1.15 + seed));
+  p.crouch = 0.03 + bob * 0.07 + beat * 0.03;
+  p.kneeL = p.kneeR = 0.15 + bob * 0.25;
+  p.headPitch = 0.1 + beat * 0.3;
+  if (act === "mic") {
+    p.shR = 1.35;
+    p.elbowR = 2.15;
+    p.shL = 1.0 + Math.sin(t * 1.6) * 0.9;
+    p.armOutL = 0.9;
+    p.elbowL = 0.3;
+    p.headPitch = -0.2 + Math.sin(t * 0.9) * 0.15;
+    p.torsoRoll = Math.sin(t * 1.7) * 0.12;
+  } else if (act === "guitar" || act === "bass") {
+    p.shL = 0.9;
+    p.elbowL = 1.3;
+    p.armOutL = -0.1;
+    p.shR = 0.5 + Math.sin(t * (act === "bass" ? 9 : 14)) * 0.15;
+    p.elbowR = 1.3;
+    p.armOutR = 0.25;
+    p.torsoPitch = 0.12;
+    if (Math.sin(t * 0.37 + seed) > 0.85) {
+      p.torsoPitch = -0.25; // guitar hero lean-back
+      p.headPitch = -0.4;
+    }
+  } else {
+    p.shL = p.shR = 0.8;
+    p.elbowL = 1.0 + Math.sin(t * 11) * 0.2;
+    p.elbowR = 1.0 + Math.sin(t * 13 + 1) * 0.2;
+    p.armOutL = p.armOutR = 0.2;
+    p.torsoPitch = 0.2;
+  }
+  return p;
+}
+
 export function sitPose(p: Pose, t: number, seed: number, seatY: number, drink: boolean): Pose {
   seatedPose(p, t, seed, false);
   p.crouch = HIP_H - seatY - 0.1;
@@ -138,7 +208,7 @@ interface Npc {
 }
 
 const ROLE_LINES: Record<string, string[]> = {
-  bartender: ["\"Another one? I'm not judging. I'm counting.\"", "\"We have three beers: cold, colder and Lapin Kulta.\"", "\"Tip? In Finland the tip is silence.\""],
+  bartender: ["\"Another one? I'm not judging. I'm counting.\"", "\"We have three beers: cold, colder and Lapin Kultsi.\"", "\"Tip? In Finland the tip is silence.\""],
   regular: ["\"I've been on this stool since 1987. The stool is now part of me.\"", "\"Skiing? No. I come here for the après. Every year. Twenty years.\"", "\"Don't sit there. That's Pekka's spot. Pekka is in Thailand.\""],
   skier: ["\"Did you see my run? No? Nobody did. It was incredible.\"", "\"My legs are made of lingonberry jam now.\"", "\"Black run tomorrow. Probably. Maybe. We'll see.\""],
   dancer: ["\"WOOO! I CAN'T HEAR YOU! THIS IS MY SONG!\"", "\"Dance in ski boots, they said. It'll be fun, they said.\"", "\"I lost my friends three songs ago. Who are you? You're my friend now.\""],
@@ -161,6 +231,11 @@ const ROLE_LINES: Record<string, string[]> = {
   "rental clerk": ["\"Boot size? Doesn't matter, we only have 38 and 47.\""],
   cashier: ["\"Bag? Five cents. Salmiakki? That's on the house. Nobody else buys it.\""],
   shopper: ["\"Where's the normal candy? This is all salty liquorice!\"", "\"Lonkero, rye bread, sausage. Dinner of champions.\""],
+  "band singer": ["\"Thank you, thank you! Autographs are €5, selfies €10, hugs free.\"", "\"I wrote 'Levi Levi Levi' on a chairlift. It took the whole ride.\""],
+  guitarist: ["*plays a solo at you personally*", "\"Three chords and the truth. Mostly three chords.\""],
+  bassist: ["\"Nobody notices the bass player. Thanks for noticing.\"", "*nods to the beat. Says nothing. A true Finnish bassist.*"],
+  drummer: ["\"WHAT? I CAN'T HEAR YOU! I'M THE DRUMMER!\"", "*twirls a stick, drops it, pretends that was the plan*"],
+  keyboardist: ["\"This keyboard has a 'humppa' button. I'm not allowed to press it. Yet.\""],
   friend: ["\"You found it! Most people get lost at the third reindeer.\"", "\"Sauna in ten minutes. Then the snow. Then regret.\"", "\"Teemu is 30! Teemu, say something! ...Teemu is asleep.\"", "\"Have a sausage. Have two. It's a mökki law.\""],
 };
 
@@ -175,6 +250,8 @@ export class InteriorLife {
   private pPose = newPose();
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
+  /** set each frame by the interior system: the arena band is mid-song (else: between songs / no gig) */
+  bandPlaying = false;
 
   constructor() {
     this.batch.glow.value = 0.06;
@@ -199,7 +276,7 @@ export class InteriorLife {
   /** Re-evaluate who is here (call when the hour changes noticeably). */
   setHour(hour: number): void {
     if (!this.lay) return;
-    const o = Math.round(occupancy(this.lay.kind, hour) * 20) / 20;
+    const o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round(occupancy(this.lay.kind, hour) * 20) / 20; // gig night: packed
     if (o === this.occ) return;
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
@@ -207,6 +284,7 @@ export class InteriorLife {
     this.active = this.npcs.filter((n) => {
       if (n.spot.role === "DJ") return djOn;
       if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
+      if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
       return n.spot.p <= 0 || o >= n.spot.p;
     });
     this.seatsTaken.clear();
@@ -263,6 +341,10 @@ export class InteriorLife {
           break;
         }
         case "dance":
+          if (this.bandPlaying && n.style !== 1) {
+            // gig crowd: everyone jumps on the beat
+            y += Math.max(0, Math.sin(t * Math.PI * 2 * 1.15 + n.seed)) * 0.22;
+          }
           n.ox = Math.sin(t * 0.3 + n.seed) * 0.3;
           n.oz = Math.cos(t * 0.23 + n.seed * 2) * 0.3;
           x += n.ox;
@@ -302,6 +384,17 @@ export class InteriorLife {
           p.headPitch = -0.25;
           p.torsoRoll = Math.sin(t * 1.7) * 0.15;
           drunkOverlay(p, 0.5, t, n.seed);
+          break;
+        case "mic":
+        case "guitar":
+        case "bass":
+        case "drums":
+        case "keys":
+          bandPose(p, s.act, t, n.seed, beat, this.bandPlaying);
+          if (s.act === "drums") {
+            x -= Math.sin(yaw) * -0.08;
+            z -= Math.cos(yaw) * -0.08;
+          }
           break;
         case "queue":
           idlePose(p, t, 2, n.seed);
@@ -353,6 +446,15 @@ export class InteriorLife {
       p.hipL = p.hipR = 0;
       p.kneeL = p.kneeR = 0.1;
       p.headYaw = 0;
+    } else if (anim === "surf") {
+      // crowd-surfing: flat on your back, carried over the heads towards the stage (maybe dropped)
+      crashPose(p, 0, t, 0.3);
+      p.armOutL = p.armOutR = 1.2;
+      p.shL = p.shR = 2.6 + Math.sin(t * 6) * 0.3;
+      const k = Math.min(1, at * 2) * (at > 3.4 ? Math.max(0, 1 - (at - 3.4) * 3) : 1);
+      ry = y + 1.75 * k + Math.sin(t * 7) * 0.08 * k;
+      rx -= Math.sin(yaw) * at * 0.9 * k;
+      rz -= Math.cos(yaw) * at * 0.9 * k;
     } else if (anim === "plunge") {
       idlePose(p, t, 2, 1);
       ry = y - Math.min(1.3, at * 1.6) + Math.max(0, at - 2.2) * 1.4;
@@ -370,8 +472,16 @@ export class InteriorLife {
       rz -= Math.cos(yaw) * -0.08;
       ry = y - seatY; // y passed in = seat height; feet go to the floor
       if (seatType === "bench" && y > 0.8) ry = y - seatY;
-    } else if (speed > 0.25) walkPose(p, walkPhase, speed);
-    else {
+    } else if (speed > 0.25) {
+      walkPose(p, walkPhase, speed);
+      if (hasCup) {
+        // carrying a drink through the room
+        p.cup = true;
+        p.shR = 0.35;
+        p.elbowR = 1.5;
+        p.armOutR = 0.22;
+      }
+    } else {
       idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 0, 1.3);
       if (anim === "drink") {
         const s = Math.sin(Math.min(Math.PI, at * 1.6));

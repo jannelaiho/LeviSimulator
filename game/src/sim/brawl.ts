@@ -6,6 +6,7 @@
 import { BLACKOUT_FADE } from "./stats";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
+import { addHeat, clearWanted, coolRate, tickWanted, wantedOf } from "./wanted";
 
 export type SwingKind = "punch" | "haymaker" | "shove";
 
@@ -55,7 +56,7 @@ const SWING: Record<SwingKind, { dur: number; hitAt: number; energy: number }> =
 };
 
 /** Heat at which the police van is called (main.ts reads this). */
-export const POLICE_HEAT = 65;
+export const POLICE_HEAT = 80;
 export const BAN_MINUTES = 150;
 
 export function brawlState(s: SimState): BrawlState {
@@ -108,21 +109,17 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       if (!c.hit) return;
       const k = b.strikeKind;
       if (c.deer) {
-        b.heat = clamp(b.heat + 6, 0, 100);
+        addHeat(s, 6, "punching a reindeer");
         st.fun += 1;
         return;
       }
-      b.heat = clamp(b.heat + (k === "haymaker" ? 13 : k === "punch" ? 8 : 4) + (c.knockedDown ? 8 : 0), 0, 100);
+      addHeat(s, (k === "haymaker" ? 13 : k === "punch" ? 8 : 4) + (c.knockedDown ? 8 : 0), "brawling");
       st.fun += c.knockedDown ? 5 : k === "shove" ? 1 : 2;
       if (c.knockedDown) b.knockdowns++;
       if (c.venueId) {
         const was = bannedAt(s, c.venueId);
         b.bans[c.venueId] = s.time + BAN_MINUTES;
         if (!was) toast(s, `The staff at ${c.venueName ?? "the bar"} saw that. You're not getting served there for a while.`, "bad");
-      }
-      if (b.heat >= POLICE_HEAT - 15 && b.heat < POLICE_HEAT && b.msgCd <= 0) {
-        toast(s, "Someone is on the phone, pointing at you. Probably not ordering a taxi.", "bad");
-        b.msgCd = 10;
       }
       break;
     }
@@ -166,6 +163,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
  * normal movement step for this tick).
  */
 export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
+  tickWanted(s, w, dt); // the wanted level / pursuit phases (sim/wanted.ts)
   const b = s.brawl;
   if (!b) return false;
   const p = s.player;
@@ -206,13 +204,8 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
     }
   }
 
-  // heat cools down: faster when running away, much faster indoors
-  if (b.heat > 0) {
-    let rate = b.calm > 6 ? 0.9 : 0.15;
-    if (p.mode === "inside") rate = 6;
-    else if (p.speed > 4.5 && b.calm > 2) rate += 1.6;
-    b.heat = Math.max(0, b.heat - rate * dt);
-  }
+  // heat cools down (sim/wanted.ts): not while the poliisi can see you; faster running away / indoors
+  if (b.heat > 0) b.heat = Math.max(0, b.heat - coolRate(s, b) * dt);
 
   if (b.downT > 0) {
     b.downT -= dt;
@@ -242,20 +235,24 @@ function arrest(s: SimState, w: SimWorld): void {
   const st = s.stats;
   const p = s.player;
   if (b.putka || p.mode === "inside") return;
+  const wq = wantedOf(s);
+  const level = Math.max(wq.level, b.heat >= 90 ? 3 : b.heat >= POLICE_HEAT ? 2 : 1);
+  const why = wq.reason || "public brawling";
   b.policeComing = false;
   b.swing = null;
   b.downT = 0;
-  const fine = 200;
+  const fine = 100 + 100 * level + Math.min(3, wq.arrests) * 50;
   const canPay = st.money >= fine;
-  // Sober-ish and solvent: a fine. Drunk, broke or a repeat offender: a night in the putka.
-  if (canPay && st.intox < 45 && b.heat < 90 && b.knockdowns < 4) {
+  // Sober-ish, solvent, didn't run: a fine. Drunk, broke, ★★★ or a repeat offender: a night in the putka.
+  if (canPay && st.intox < 45 && level < 3 && b.knockdowns < 4) {
     st.money -= fine;
-    b.heat = 0;
+    clearWanted(s);
     b.knockdowns = 0;
     st.fun += 2;
-    toast(s, `"Mitäs täällä tapahtuu?" The poliisi write you a €${fine} fine for public brawling and suggest a sauna instead. You nod a lot.`, "bad");
+    toast(s, `"Mitäs täällä tapahtuu?" The poliisi write you a €${fine} fine for ${why.toLowerCase()} and suggest a sauna instead. You nod a lot.`, "bad");
     return;
   }
+  clearWanted(s);
   b.putka = { applied: false };
   if (!s.blackout) s.blackout = { t: 0, applied: true }; // reuse the blackout fade; we do the teleport ourselves
   toast(s, "The poliisi fold you neatly into the back of the van. \"Putka. Sleep it off.\"", "bad");

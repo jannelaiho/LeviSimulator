@@ -500,6 +500,8 @@ export class Town {
   readonly chimneys: number[] = [];
   /** Eave lines near the village centre for Christmas lights: [x0,y0,z0,x1,y1,z1]. */
   readonly eaves: number[][] = [];
+  /** Street lamp instanced meshes (knocking lamps over, see Props.detachKnockable). */
+  lampMeshes: { poles: THREE.InstancedMesh; heads: THREE.InstancedMesh; halo: THREE.Points | null; yaw: number[] } | null = null;
   /** Street lamp positions (x, z) so props can keep clear. */
   readonly lamps: number[] = [];
   private details: DetailChunk[] = [];
@@ -596,11 +598,13 @@ export class Town {
     const heads = new THREE.InstancedMesh(headGeo, this.lampHeadMat, n);
     const m = new THREE.Matrix4();
     const halo: number[] = [];
+    const lampYaw: number[] = [];
     const warm = new THREE.Color("#ffc27a");
     for (let i = 0; i < n; i++) {
       const x = lampPos[i * 3], y = lampPos[i * 3 + 1], z = lampPos[i * 3 + 2];
       // head points towards the road
       const yaw = Math.atan2(lampDir[i * 2], lampDir[i * 2 + 1]);
+      lampYaw.push(yaw);
       m.makeRotationY(yaw).setPosition(x, y, z);
       poles.setMatrixAt(i, m);
       heads.setMatrixAt(i, m);
@@ -611,7 +615,9 @@ export class Town {
     }
     poles.computeBoundingSphere();
     heads.computeBoundingSphere();
-    this.group.add(poles, heads, haloPoints(halo, "#ffcf8a", 3.4));
+    const lampHalo = haloPoints(halo, "#ffcf8a", 3.4);
+    this.group.add(poles, heads, lampHalo);
+    this.lampMeshes = { poles, heads, halo: lampHalo, yaw: lampYaw };
 
     // ---- venue signs
     const signHalo: number[] = [];

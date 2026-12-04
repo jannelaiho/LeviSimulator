@@ -11,6 +11,9 @@
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
+ *   ["x", targetId, kind]                    I punched (0) / haymakered (1) / shoved (2) that player (<= 3/s)
+ *   ["x", targetId, 3|4, kmh]                I ran that player over with my vehicle (3) / skied into them (4)
+ *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -20,6 +23,10 @@
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
  *   ["e", code, text]                        error / notice (rate limit, bad nick…)
+ *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh); the
+ *                                            target applies the knock, everyone else draws the POW
+ *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
+ *                                            old clients ignore unknown tags, so PROTO stays 1
  */
 
 export const PROTO = 1;
@@ -34,7 +41,7 @@ export const NICK_MAX = 16;
 export const BATCH_MS = 100;
 
 /** Player modes on the wire (index). Unknown sim modes map to 0. */
-export const MODES = ["walk", "ski", "lift", "inside", "crashed", "drive"] as const;
+export const MODES = ["walk", "ski", "lift", "inside", "crashed", "drive", "ride"] as const;
 export const VEHICLES = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
 
 /** Bit flags in WireState.flags */
@@ -55,7 +62,24 @@ export const F = {
   sleep: 1024,
   plunge: 2048,
   cup: 4096,
+  // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
+  swingA: 8192,
+  swingB: 16384,
+  down: 32768,
 } as const;
+
+export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
+/** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
+export const HIT_RANGE_CM = 700;
+/** Hit kinds beyond the swings: run over by a vehicle (attacker mode "drive"), skied into (attacker "ski"/"crashed"). */
+export const HIT_CAR = 3;
+export const HIT_SKI = 4;
+/** Max distance (cm) for a vehicle hit (the car is big and fast, states are 10 Hz). */
+export const CAR_HIT_RANGE_CM = 900;
+/** "Meet here" pings: max label length, min interval per player, max distance from the sender's state (cm, venue doors / lag). */
+export const PING_LABEL_MAX = 40;
+export const PING_MIN_MS = 20_000;
+export const PING_RANGE_CM = 30_000;
 
 /**
  * [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior]
@@ -63,6 +87,8 @@ export const F = {
  * veh = VEHICLES index + 1 (0 = none), vcol = 0xRRGGBB, interior = interior id or "".
  * When interior != "", x/y/z/yaw are in that interior's LOCAL frame (src/interiors: deterministic per id),
  * mode is "inside" and flags may carry F.seated / F.dance / F.sing / F.sleep / F.plunge / F.cup.
+ * mode "ride" = passenger in another player's vehicle: veh = 0, vcol = rideCode(driverId, seat), x/y/z = own seat
+ * (receivers draw the passenger at the driver's car instead; old clients fall back to a walker at the seat).
  */
 export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string];
 export const STATE_LEN = 12;
@@ -150,6 +176,11 @@ export function validState(a: unknown[], from = 0): WireState | null {
     interior,
   ];
 }
+
+/** Passenger packing in WireState.vcol while mode is "ride": driver id and seat 1..3. */
+export const rideCode = (driver: number, seat: number): number => driver * 4 + (seat & 3);
+export const rideDriver = (vcol: number): number => vcol >> 2;
+export const rideSeat = (vcol: number): number => vcol & 3;
 
 export const yawToWire = (yaw: number): number => {
   const t = yaw / (Math.PI * 2);

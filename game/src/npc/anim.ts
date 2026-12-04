@@ -222,3 +222,18 @@ export function drunkOverlay(p: Pose, d: number, t: number, seed: number): void 
   p.kneeL += 0.1 * d;
   p.kneeR += 0.1 * d;
 }
+
+/** Sliding downhill on your behind: sitting, legs forward, leaning on the hands; arms up "wheee" when fast. */
+export function buttPose(p: Pose, speed: number, steer: number, t: number): Pose {
+  crashPose(p, 2, t, 0);
+  p.skis = 0;
+  p.poles = false;
+  p.kneeL = 0.35 + Math.max(0, steer) * 0.5;
+  p.kneeR = 0.35 + Math.max(0, -steer) * 0.5;
+  p.torsoRoll = -steer * 0.25;
+  const wheee = Math.min(1, Math.max(0, (speed - 5) / 6));
+  p.shL = p.shR = -0.5 * (1 - wheee) + 2.8 * wheee + Math.sin(t * 9) * 0.15 * wheee;
+  p.armOutL = p.armOutR = 0.4 + 0.3 * wheee;
+  p.headPitch = -0.15 * wheee;
+  return p;
+}

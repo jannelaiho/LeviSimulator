@@ -6,6 +6,8 @@
 export type VehicleKind = "car" | "van" | "taxi" | "pickup" | "police" | "snowmobile" | "kicksled" | "snowcat";
 
 export interface VehicleState {
+  /** driverless: you bailed out and it keeps rolling until it stops or hits something */
+  rolling?: boolean;
   id: number;
   kind: VehicleKind;
   name: string;
@@ -56,6 +58,13 @@ export interface PoliceState {
   nearT: number;
   stopT: number;
   warned: boolean;
+  /** part of a wanted pursuit (sim/wanted.ts); leaves when it ends */
+  pursuit?: boolean;
+  /** metres off ploughed ground (deep snow = stuck) */
+  offD?: number;
+  stuckMsg?: boolean;
+  /** seconds of ignoring "stop" at speed */
+  fleeT?: number;
 }
 
 export interface TaxiState {
@@ -84,7 +93,28 @@ export interface StolenSkis {
   kind: "race" | "kids" | "normal" | "board";
 }
 
+/**
+ * Riding as a passenger in another (online) player's vehicle. The render/net side keeps x/y/z/yaw/speed
+ * in sync with the driver's car every frame (src/drive connectNet); the sim just sits us in the seat.
+ */
+export interface RideState {
+  /** driver's player id (net) */
+  driver: number;
+  nick: string;
+  kind: VehicleKind;
+  /** 1..3 (see RIDE_SEATS in sim/vehicle.ts; 0 is the driver's seat) */
+  seat: number;
+  /** the driver's car centre / heading / signed speed */
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  speed: number;
+}
+
 export interface DriveState {
+  /** 0..1 how far the driver is leaning out of the window swiping the windscreen (hold B while driving) */
+  leanOut?: number;
   vehicles: VehicleState[];
   /** id of the vehicle being driven, -1 = none */
   current: number;
@@ -111,6 +141,8 @@ export interface DriveState {
   /** vehicle id being brushed / dug out right now (-1 = none; render hint) */
   brushing?: number;
   snowMsgCd?: number;
+  /** passenger in another player's vehicle (player mode "drive", current -1) */
+  ride?: RideState | null;
 }
 
 /** Everything the player can ask for (wrapped as Command { type: "drive" }). */
@@ -123,5 +155,9 @@ export type DriveCommand =
   | { a: "exit" }
   | { a: "callTaxi"; name: string; x: number; z: number }
   | { a: "boardTaxi" }
+  /** hop in as a passenger next to another player (src/net) */
+  | { a: "hopIn"; driver: number; nick: string; kind: VehicleKind; seat: number; x: number; y: number; z: number; yaw: number }
+  /** get out of the ride; why = the driver left / vanished (then we are dropped beside the car, no jumping) */
+  | { a: "hopOut"; why?: string }
   | { a: "stealSkis"; itemId: number; board: boolean; x: number; z: number }
   | { a: "returnSkis"; x: number; z: number };

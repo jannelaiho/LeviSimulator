@@ -11,6 +11,10 @@ export interface NetHandlers {
   chat(id: number, nick: string, text: string, ts: number): void;
   rename(id: number, nick: string): void;
   notice(code: string, text: string): void;
+  /** a player hit another (ax/az: attacker position in metres) */
+  hit(attacker: number, target: number, kind: number, ax: number, az: number, kmh?: number): void;
+  /** a player dropped a "meet here" ping (x/z in metres) */
+  ping?(id: number, nick: string, x: number, z: number, label: string): void;
   status(s: NetStatus, why: string): void;
 }
 
@@ -187,6 +191,12 @@ export class NetClient {
         break;
       case "n":
         h.rename(m[1] as number, String(m[2]));
+        break;
+      case "X":
+        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? m[6] : 0);
+        break;
+      case "P":
+        if (typeof m[1] === "number" && typeof m[3] === "number" && typeof m[4] === "number") h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

@@ -22,18 +22,24 @@ import { Controls } from "./player/controls";
 import { Avatar } from "./player/avatar";
 import { NpcSystem } from "./npc";
 import { DriveSystem } from "./drive";
+import { Impacts } from "./drive/impacts";
 import { BrawlGlue } from "./player/brawl";
+import { PoliceGlue } from "./player/police";
 import { playIntro } from "./intro";
 import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
 import { Hud, escapeHtml } from "./ui/hud";
 import { VenueMenu } from "./ui/menu";
 import { TrailMap } from "./ui/map";
+import { Minimap } from "./ui/minimap";
+import { EventSystem } from "./events";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { audio } from "./audio";
 import { mountAudioSettings } from "./ui/audioSettings";
 import { InteriorSystem } from "./interiors";
+import { CarryView } from "./player/carry";
+import { IceView } from "./player/ice";
 import type { Look } from "./npc/rig";
 
 const SAVE_KEY = "levisim.save.v1";
@@ -81,6 +87,9 @@ async function main(): Promise<void> {
   const npcs = new NpcSystem(scene, world, document.body);
   const rig = new CameraRig(camera);
   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
+  const impacts = new Impacts({ scene, world, simWorld, npcs, drive, avatar, getState: () => state });
+  const carry = new CarryView(scene, world, avatar);
+  const ice = new IceView(scene, world);
 
   let state: SimState = newState(spawn.x, spawn.z);
   const commands: Command[] = [];
@@ -89,6 +98,7 @@ async function main(): Promise<void> {
   let menuKind: "venue" | "booth" | "counter" | null = null;
   const prev = { x: 0, y: 0, z: 0 };
   const brawl = new BrawlGlue(npcs, world, commands, () => state);
+  const police = new PoliceGlue(npcs, world, () => state, hud.root);
 
   const save = () => {
     if (playing) localStorage.setItem(SAVE_KEY, serialize(state));
@@ -166,7 +176,12 @@ async function main(): Promise<void> {
   simWorld.interior = (id) => interiors.interiorWorld(id);
   interiors.connectNet(() => net.remotes.map.values(), () => net.selfId);
   net.interiorFlags = () => interiors.wireFlags();
+  brawl.connectNet(net);
+  drive.connectNet(net, commands);
+  impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
+  const minimap = new Minimap(hud.root, world, map.layer, net, (id) => interiors.interiorWorld(id)?.door ?? null);
+  const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
 
   renderer.domElement.addEventListener("click", () => {
     if (playing && !menu.isOpen && !map.isOpen) controls.lock();
@@ -220,18 +235,20 @@ async function main(): Promise<void> {
       if (code === "KeyM" || code === "Escape") toggleMap(false);
       return;
     }
+    if ((code === "KeyX" || code === "KeyZ") && carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, menu.isOpen)) return;
     if (menu.isOpen) {
       if (code === "KeyE" || code === "Escape") closeMenu();
       else menu.key(code);
       return;
     }
     if (code === "KeyM") return toggleMap(true);
+    if (events.onKey(code, e, state, commands)) return;
     if (state.interior) {
       if (code === "KeyE") interiors.interact(state);
       return;
     }
     if (drive.onKey(code, state, commands)) return;
-    if (code === "KeyQ") commands.push({ type: "toggleSkis" });
+    if (code === "KeyQ") commands.push({ type: "toggleSkis", butt: controls.down("ShiftLeft") || controls.down("ShiftRight") });
     if (code === "KeyF") {
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
       else brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
@@ -246,6 +263,7 @@ async function main(): Promise<void> {
         return;
       }
       const lift = world.liftNear(p.x, p.z, 15);
+      if (lift && events.liftHold(state)) return;
       if (lift) {
         if (!state.stats.hasLiftPass) openBooth(lift.name);
         else commands.push({ type: "rideLift", liftId: lift.id });
@@ -266,12 +284,16 @@ async function main(): Promise<void> {
     const p = state.player;
     if (state.blackout) return "";
     if (state.interior) return interiors.prompt(state);
+    const ip = ice.prompt(state);
+    if (ip !== null) return ip;
     const dp = drive.prompt(state);
     if (dp !== null) return dp;
     if (p.mode === "lift") return "Hold <b>F</b> to fast-forward ▶▶";
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "Seeing stars… ★";
     if (p.mode !== "walk" && p.mode !== "ski") return "";
+    const ev = events.prompt(state);
+    if (ev) return ev;
     const npc = world.venueNear(p.x, p.z, 1.5) ? null : npcs.nearestTalkable(p.x, p.z, p.yaw);
     if (npc) return `<b>E</b>: Talk to the ${escapeHtml(npc.label)}`;
     const v = interiors.doorNear(p.x, p.z, 4);
@@ -326,6 +348,7 @@ async function main(): Promise<void> {
         }
       }
       if (n > 0) brawl.afterStep();
+      if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) npcs.pushPlayer(p, n * TICK, (x, z) => {
         pushProbe.set(x, 0, z);
         world.collide(pushProbe, 0.4);
@@ -339,7 +362,7 @@ async function main(): Promise<void> {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
           menuKind = "venue";
-          menu.open(v.name, v.kind, venueMenu(v.kind), pickEntry);
+          menu.open(v.name, v.kind, venueMenu(v.kind, hourOfDay(state)), pickEntry);
           controls.unlock();
           controls.enabled = false;
         }
@@ -370,12 +393,18 @@ async function main(): Promise<void> {
     const pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
     avatar.fight = state.brawl ?? null;
     avatar.update(p, state.stats, dt, pitch, clock);
+    applyTrickRotation(avatar.root, p);
+    carry.update(state, dt, clock);
+    ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
+    impacts.update(state, dt, paused);
     const mouse = controls.consumeMouse();
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
     world.setTimeOfDay(hourOfDay(state));
     world.update(dt, camera);
+    police.frame(playing && !map.isOpen && !help.isOpen);
+    events.update(paused ? 0 : dt, state, camera, paused || !playing);
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
@@ -383,11 +412,12 @@ async function main(): Promise<void> {
     effects.update(state, clock);
     audio.update(dt, state, camera, world, { playing, paused, menu: menu.isOpen, map: map.isOpen, help: help.isOpen, npcs });
 
+    minimap.update(dt, state, playing && !map.isOpen && !help.isOpen);
     hudT += dt;
     if (hudT > 0.1 && playing) {
       hudT = 0;
       const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : null;
-      hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen);
+      hud.update(state, piste, carry.prompt(state, promptText()), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
     }
   };
@@ -396,7 +426,21 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events };
+}
+
+const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();
+const _UP = new THREE.Vector3(0, 1, 0);
+/** Air tricks (sim/tricks.ts): flip about the body's left-right axis, spin about vertical, pivoting at the hips. */
+function applyTrickRotation(root: THREE.Object3D, p: import("./sim").PlayerState): void {
+  const t = p.trick;
+  if (!t || p.grounded || (p.mode !== "ski" && p.mode !== "walk") || (Math.abs(t.flip) < 1e-3 && Math.abs(t.spin) < 1e-3)) return;
+  _tv.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw)); // right-hand axis
+  _tq.setFromAxisAngle(_UP, t.spin).multiply(_tq2.setFromAxisAngle(_tv, t.flip));
+  root.quaternion.copy(_tq);
+  // keep the hips (≈0.95 m up) where they were
+  _tc.set(0, 0.95, 0);
+  root.position.add(_tc).sub(_tc.clone().applyQuaternion(_tq));
 }
 
 main();

@@ -1,8 +1,9 @@
 /** Trail map (M): 2D canvas from world.features. Wheel = zoom, drag = pan, click a dot = teleport (dev). */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
+import { drawEventMarkers } from "../events/markers";
 
 const STATIC = 2048;
-const VENUE_COLOR: Record<string, string> = {
+export const VENUE_COLOR: Record<string, string> = {
   bar: "#ffb347",
   club: "#ff4fd8",
   restaurant: "#ffd76a",
@@ -23,7 +24,8 @@ export class TrailMap {
   private overlay: HTMLDivElement;
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
-  private layer: HTMLCanvasElement;
+  /** Pre-rendered world (photo, roads, pistes, lifts); shared with the HUD minimap. */
+  readonly layer: HTMLCanvasElement;
   private size = 600;
   private cx = 0;
   private cz = 0;
@@ -113,6 +115,15 @@ export class TrailMap {
       if (close) c.closePath();
     };
     c.lineCap = c.lineJoin = "round";
+    // frozen lakes: pale icy blue (also shows on the HUD minimap, which draws from this layer)
+    c.fillStyle = "rgba(170,205,235,0.55)";
+    c.strokeStyle = "rgba(215,235,255,0.7)";
+    c.lineWidth = 1;
+    for (const l of this.f.lakes ?? []) {
+      path(l.outline, true);
+      c.fill();
+      c.stroke();
+    }
     c.strokeStyle = "rgba(230,230,240,0.35)";
     for (const r of this.f.roads) {
       c.lineWidth = r.kind === "main" ? 2 : 1;
@@ -219,6 +230,8 @@ export class TrailMap {
         c.fillText(t.name, x + 6, y + 4);
       }
     }
+
+    drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
 
     // Player arrow
     const [x, y] = this.toScreen(this.px, this.pz);

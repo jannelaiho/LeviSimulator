@@ -1,0 +1,140 @@
+/**
+ * Consequences of crashing into people and things (slapstick: nobody dies). Plain TS over SimState.
+ * The render side (src/drive/impacts.ts) detects the hits and calls these, the same way the vehicle
+ * renderer calls registerImpact().
+ *
+ * Heat: in a vehicle it goes to the drive heat (makes the poliisi pull you over sooner); on foot / skis
+ * it goes to the brawl heat (the poliisi van comes for you at POLICE_HEAT).
+ */
+import { applyBrawlCommand, brawlState } from "./brawl";
+import { crash } from "./physics";
+import { clamp, pick, toast } from "./state";
+import { driveOf } from "./vehicle";
+import type { SimState, SimWorld } from "./types";
+
+export type HitWhat = "person" | "kid" | "deer" | "patrol" | "player";
+
+const RUN_OVER = [
+  "Human bowling: STRIKE! Somebody is already dialling 112.",
+  "You hit a pedestrian. They bounce surprisingly well. Witnesses are filming.",
+  "Vakuutus! (Insurance!) …does not cover \"I was looking at the northern lights\".",
+  "KA-BLAM! A tourist goes for an unscheduled flight. The poliisi will want a word.",
+  "That person is fine. Angry, cold and fine. The poliisi are less fine about it.",
+  "Pedestrian launched. Style points: 9.5. Legal points: minus a lot.",
+];
+const RUN_OVER_KID = ["You bowled over a kid. They think it was AMAZING. Their parents do not.", "A small child goes flying into a snowbank, laughing. A mother does not laugh."];
+const RUN_OVER_DEER = [
+  "Poro-kolari! You hit a reindeer. It gets up, looks offended and trots off. Your bonnet does not.",
+  "Reindeer vs. car: reindeer wins on points. The herder will send you an invoice.",
+  "BOING. That reindeer weighs as much as a fridge and is twice as stubborn.",
+];
+const RUN_OVER_PLAYER = ["You ran over another tourist. Online. In front of everyone.", "Splat! Another player goes flying. The group chat will hear about this."];
+const SKI_INTO_PERSON = [
+  "You skied straight into somebody. Yard sale for two!",
+  "STRIKE! You took out a fellow skier. Skis, poles and apologies everywhere.",
+  "Two skiers, one line, zero brakes. YARD SALE!",
+  "\"Anteeksi!\" (Sorry!) You and a stranger are now one tangled pile of Gore-Tex.",
+];
+const SKI_INTO_DEER = ["You skied into a reindeer. It did not move. You did. A lot.", "Reindeer: 1, You: 0. It looks at you like you owe it money."];
+const SKI_INTO_PROP: Record<string, string> = {
+  snowman: "You skied through a snowman. Somewhere a child is crying. The snowman is everywhere.",
+  bin: "You took out a bin at full speed. Litter and dignity everywhere.",
+  bench: "You skied into a bench. The bench was not impressed.",
+  sign: "You hugged a signpost at speed. The sign now points at the sky.",
+  rack: "You skied into a ski rack. Now there are a LOT of skis on the ground.",
+  fence: "Through the fence! Like a cartoon. It hurt like a real one.",
+  lamp: "You hit a lamp post. Classic.",
+  sledge: "You flattened a kid's sledge. It was a nice sledge.",
+  heater: "You skied into an engine-heater post. Somebody's car won't start tomorrow.",
+  tree: "You hugged a pine tree at speed. The pine dumps its snow on you as a thank-you.",
+  tower: "You skied into a lift tower. The people on the chairlift above APPLAUD.",
+};
+const PROP_TOASTS = [
+  "Municipal property: demolished. Fun: extremely high.",
+  "That was street furniture. Now it's street furniture on the ground.",
+  "KLONK! The town's maintenance crew just got overtime.",
+];
+const FLATTENED = [
+  "You get run over. You fly. You land. Lapland is very soft and very cold.",
+  "Hit by a car! You do a triple axel into a snowbank. The judges give it a 6.",
+  "WHUMP. You're on the bonnet, then you're not. Mostly bruised pride.",
+];
+
+/** A vehicle the player drives hit something alive at `kmh`. */
+export function runOver(s: SimState, what: HitWhat, kmh: number): void {
+  const d = driveOf(s);
+  const b = brawlState(s);
+  const st = s.stats;
+  const heat = what === "deer" ? 6 : what === "player" ? 10 : what === "patrol" ? 35 : 22;
+  d.heat = clamp(d.heat + heat * (kmh > 30 ? 1.3 : 1), 0, 100);
+  if (d.heat > 55) d.policeCd = Math.min(d.policeCd, 2); // somebody called 112
+  st.fun += what === "deer" ? 3 : 5;
+  b.dignity = clamp(b.dignity - 2, 0, 100);
+  if (d.msgCd <= 0 || what === "deer") {
+    d.msgCd = 5;
+    const lines = what === "deer" ? RUN_OVER_DEER : what === "kid" ? RUN_OVER_KID : what === "player" ? RUN_OVER_PLAYER : RUN_OVER;
+    toast(s, pick(s, lines), "bad");
+  }
+}
+
+/** A driven vehicle knocked a prop over. */
+export function smashProp(s: SimState, kind: string, kmh: number): void {
+  const d = driveOf(s);
+  s.stats.fun += kind === "snowman" ? 2 : 1;
+  d.heat = clamp(d.heat + (kind === "lamp" ? 4 : 1.5), 0, 100);
+  if (kmh > 25 && d.msgCd <= 0) {
+    d.msgCd = 8;
+    toast(s, kind === "snowman" ? "POOF! You drove through a snowman. Its carrot nose is on your windscreen." : kind === "lamp" ? "You knocked over a lamp post. That street is a little darker now." : pick(s, PROP_TOASTS), "info");
+  }
+}
+
+/**
+ * The skiing / walking player crashed into something (person, reindeer, prop, tree). Big hits put the
+ * player into the "crashed" tumble with a slide of (vx, vz).
+ */
+export function skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): void {
+  const p = s.player;
+  const b = brawlState(s);
+  if (p.mode !== "ski" && p.mode !== "walk") return;
+  const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : SKI_INTO_PROP[into] ?? "YARD SALE!";
+  if (p.mode === "ski") crash(s, line);
+  else {
+    // on foot (running into things): just fall over
+    b.downT = b.downTotal = 2.2;
+    toast(s, line, "bad");
+  }
+  p.vx = vx;
+  p.vz = vz;
+  p.vy = 0;
+  b.dignity = clamp(b.dignity - (person ? 6 : 4), 0, 100);
+  s.stats.fun += person ? 4 : 2;
+  if (person && into !== "deer") {
+    b.heat = clamp(b.heat + (into === "patrol" ? 12 : 3), 0, 100);
+    b.calm = 0;
+  }
+}
+
+/**
+ * The player (on foot / skis) got hit by a vehicle (NPC traffic or another player's car).
+ * Skiers tumble ("crashed"), walkers get flattened like a brawl knockdown. Velocity (vx, vz) = the launch.
+ */
+export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text?: string): void {
+  const p = s.player;
+  const b = brawlState(s);
+  if (p.mode === "inside" || p.mode === "lift" || p.mode === "drive" || b.putka || s.blackout) return;
+  const sp = Math.hypot(vx, vz) || 1;
+  const line = text ?? pick(s, FLATTENED);
+  if (p.mode === "ski" || p.mode === "crashed") {
+    if (p.mode === "ski") crash(s, line);
+    else toast(s, line, "bad");
+    p.crashT = Math.max(p.crashT, 4.5);
+    b.dignity = clamp(b.dignity - 12, 0, 100);
+  } else {
+    if (b.downT > 0) return;
+    applyBrawlCommand(s, { a: "getHit", strength: 3, dx: vx / sp, dz: vz / sp, by: "car", text: line }, w);
+    b.downT = b.downTotal = Math.max(b.downT, 3.5);
+  }
+  p.vx = vx;
+  p.vz = vz;
+  s.stats.fun += 3;
+}

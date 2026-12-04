@@ -1,6 +1,7 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
 import { CRASH_LINES } from "./items";
 import { clamp, pick, rand, toast } from "./state";
+import { trickAir, trickLand } from "./tricks";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 const G = 9.81;
@@ -37,6 +38,7 @@ export function crash(s: SimState, line?: string): void {
   const p = s.player;
   p.mode = "crashed";
   p.crashT = 3.5;
+  p.trick = null;
   p.tuck = false;
   p.plough = false;
   s.record.crashes++;
@@ -107,10 +109,16 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   if (!p.grounded) {
     p.vy -= G * dt;
     p.y += p.vy * dt;
+    trickAir(s, inp, dt, false);
     if (p.y <= ground) {
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
+      const bad = trickLand(s, false);
+      if (bad) {
+        crash(s, bad);
+        return;
+      }
       if (drunk > 0.5 && rand(s) < (drunk - 0.5) * 0.8) {
         p.stumbleX += (rand(s) - 0.5) * 6;
         p.stumbleZ += (rand(s) - 0.5) * 6;
@@ -128,8 +136,11 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 }
 
 // ---------------------------------------------------------------- SKI
-export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
+export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
+  // on your butt: no pushing, lazy steering, S = heels in (plough), a lot more drag
+  // (W scoots you along with your hands when slow)
+  const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;
   const st = s.stats;
   const drunk = st.intox / 100;
   sampleSurface(s, w);
@@ -146,7 +157,16 @@ export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   // Turn rate: pivot at low speed, radius grows with speed (R = 4 + 0.55 v)
   const t = clamp(v / 5, 0, 1);
   const yawRate = 1.6 * (1 - t) + t * clamp(v / (4 + 0.55 * v), 0.8, 2.0);
-  p.yaw -= steer * yawRate * dt * (p.grounded ? 1 : 0.4);
+  p.yaw -= steer * yawRate * dt * (p.grounded ? 1 : 0.15); // in the air A/D spin you instead (sim/tricks.ts)
+  if (p.butt && p.grounded) {
+    // no edges on a behind: you swing round to face down the fall line (A/D still nudge you)
+    const hs = Math.hypot(N.x, N.z);
+    if (hs > 0.03) {
+      let d = Math.atan2(-N.x, -N.z) - p.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      p.yaw += d * Math.min(1, dt * (0.8 + hs * 6));
+    }
+  }
 
   // Ski direction projected on the slope plane
   const fx = -Math.sin(p.yaw);
@@ -214,7 +234,7 @@ export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       if (p.plough) mu += 0.35;
       const drag = p.tuck ? 0.0042 : 0.0058;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
-      if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough)) nvMag = 0;
+      if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;
       nvMag = Math.min(Math.max(nvMag, 0), MAX_SKI_SPEED);
       const sc = nvMag / v;
       p.vx *= sc;
@@ -234,6 +254,7 @@ export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   } else {
     p.vy -= G * dt;
     p.airTime += dt;
+    trickAir(s, inp, dt, true);
   }
 
   // Move
@@ -261,7 +282,11 @@ export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     p.vz -= vn * N.z;
     p.y = h;
     p.grounded = true;
-    if (p.airTime > 0.7) {
+    const bad = trickLand(s, true);
+    if (bad) {
+      p.airTime = 0;
+      crash(s, bad);
+    } else if (p.airTime > 0.7) {
       st.fun += p.airTime * 4;
       toast(s, `Big air! ${p.airTime.toFixed(1)} s of pure confidence.`, "good");
     }
@@ -296,6 +321,27 @@ export function stepSki(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
     if (rand(s) < dt * 0.12 * ((st.intox - 55) / 45)) crash(s, "Your skis went left. You went right. Alcohol went everywhere. YARD SALE!");
   }
 
+  if (p.butt) {
+    // trousers are not skis: extra drag, and you get up when you've stopped
+    const k = Math.exp(-(0.22 + (inp.forward < 0 ? 1.6 : 0)) * dt);
+    p.vx *= k;
+    p.vz *= k;
+    if (p.grounded) {
+      const sp = Math.hypot(p.vx, p.vz);
+      p.buttStill = sp < 0.4 ? (p.buttStill ?? 0) + dt : 0;
+      if (sp > 2.5) p.buttMoved = true;
+      if (sp > 6) s.stats.fun += sp * 0.01 * dt;
+      // get up once you've slid somewhere and stopped (not while sitting at the top deciding)
+      if (p.buttStill > (p.buttMoved ? 1.5 : 12)) {
+        p.buttMoved = false;
+        p.mode = "walk";
+        p.butt = false;
+        p.buttStill = 0;
+        p.vx = p.vy = p.vz = 0;
+        toast(s, pick(s, ["You come to a stop and stand up, glowing with childish joy.", "End of the line. You dust off your behind. It's still wet."]), "good");
+      }
+    }
+  }
   p.speed = Math.hypot(p.vx, p.vy, p.vz);
   s.record.topSpeed = Math.max(s.record.topSpeed, p.speed);
   s.record.distanceSkied += p.speed * dt;
@@ -317,10 +363,10 @@ export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
   p.speed = Math.hypot(p.vx, p.vz);
   p.crashT -= dt;
   if (p.crashT <= 0) {
-    p.mode = "ski";
+    p.mode = s.stats.hasSkis ? "ski" : "walk"; // no skis: e.g. bailed out of a moving car
     p.vx = p.vy = p.vz = 0;
     p.steer = 0;
-    toast(s, pick(s, ["You collect your skis, poles and most of your dignity.", "Back up. Nobody saw that. (Everybody saw that.)"]));
+    toast(s, pick(s, s.stats.hasSkis ? ["You collect your skis, poles and most of your dignity.", "Back up. Nobody saw that. (Everybody saw that.)"] : ["You peel yourself off the snow. Everything still attached.", "Back up. Nobody saw that. (Everybody saw that.)"]));
   }
 }
 

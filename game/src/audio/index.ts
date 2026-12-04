@@ -455,6 +455,7 @@ export class GameAudio {
     this.venues = f.venues.map((v) => {
       const [style, leak, open]: [MusicStyle | null, number, [number, number]] =
         v.kind === "bar" ? ["apres", 0.9, [12, 3]] :
+        /areena|arena/i.test(v.name) ? ["apres", 1.9, [21, 1]] : // live band (interiors/band.ts): loud through the doors
         v.kind === "club" ? ["techno", 1.1, [21, 4]] :
         v.kind === "cafe" ? ["jazz", 0.4, [8, 20]] :
         v.kind === "restaurant" ? ["lounge", 0.22, [11, 23]] :

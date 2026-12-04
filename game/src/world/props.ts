@@ -455,6 +455,27 @@ export interface Takeable {
   rack: number;
 }
 interface TakeableRec extends Takeable { b: MeshBuilder; v0: number; vn: number; obs: number; hidden: boolean; saved: Float32Array | null }
+/** Street furniture a car / skier can knock over (see src/world/propPhysics.ts). */
+export type KnockKind = "bench" | "bin" | "snowman" | "sign" | "rack" | "fence" | "sledge" | "heater" | "lamp";
+export interface Knockable {
+  id: number;
+  kind: KnockKind;
+  x: number;
+  z: number;
+  /** ground height at the base */
+  y: number;
+  /** hit radius (m) around the centre line */
+  r: number;
+  /** half length of the centre line along the prop's local x axis (cos yaw, -sin yaw); 0 = round */
+  hw: number;
+  yaw: number;
+}
+/** Geometry of a knocked-over prop, relative to its base point (x, y, z). */
+export interface KnockedParts {
+  parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[];
+}
+interface KnockRange { b: MeshBuilder; v0: number; vn: number; saved: Float32Array | null }
+interface KnockRec extends Knockable { ranges: KnockRange[]; obs: number[]; down: boolean; lamp: number }
 /** The live Props instance (set by its constructor) so gameplay code can reach the takeables API. */
 export const propsRegistry: { current: Props | null } = { current: null };
 
@@ -490,6 +511,9 @@ export class Props {
   private xmasCol: number[] = [];
   private lastPut: { b: MeshBuilder; v0: number; p: Proto; x: number; z: number; yaw: number; paint: THREE.Color | null } | null = null;
   private takeRecs: TakeableRec[] = [];
+  private knockRecs: KnockRec[] = [];
+  private knockPublic: Knockable[] | null = null;
+  private kSnap: { x: number; z: number; lens: Map<MeshBuilder, number>; obs: number } | null = null;
   private meshOf = new Map<MeshBuilder, THREE.Mesh>();
   private rackCount = 0;
 
@@ -523,6 +547,7 @@ export class Props {
     this.placeYards();
     this.placeSnowCannons();
     this.placeEaveLights();
+    this.addLampKnockables();
     this.build(glowU);
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
@@ -580,6 +605,183 @@ export class Props {
       if (o) {
         if (hidden) { o.hw0 = o.hw; o.hd0 = o.hd; o.hw = o.hd = -100; }
         else if (o.hw0 !== undefined) { o.hw = o.hw0; o.hd = o.hd0 ?? 0; }
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- knockables (benches, bins, snowmen, signs, lamps...)
+  /** Start recording the geometry + obstacles of one knockable prop placed at (x, z). */
+  private kBegin(x: number, z: number): void {
+    const lens = new Map<MeshBuilder, number>();
+    for (const set of [this.solid, this.far, this.signB]) {
+      const b = set.at(x, z);
+      lens.set(b, b.pos.length / 3);
+    }
+    this.kSnap = { x, z, lens, obs: this.q.obstacleCount };
+  }
+  /** Finish recording: everything added since kBegin() is one knockable. */
+  private kEnd(kind: KnockKind, r: number, yaw = 0, hw = 0): void {
+    const sn = this.kSnap;
+    this.kSnap = null;
+    if (!sn) return;
+    const ranges: KnockRange[] = [];
+    for (const [b, v0] of sn.lens) {
+      const vn = b.pos.length / 3 - v0;
+      if (vn > 0) ranges.push({ b, v0, vn, saved: null });
+    }
+    if (!ranges.length) return;
+    const obs: number[] = [];
+    for (let i = sn.obs; i < this.q.obstacleCount; i++) obs.push(i);
+    this.knockRecs.push({ id: this.knockRecs.length, kind, x: sn.x, z: sn.z, y: this.y(sn.x, sn.z), r, hw, yaw, ranges, obs, down: false, lamp: -1 });
+  }
+  /** Street lamps (instanced in the town) count as knockables too. */
+  private addLampKnockables(): void {
+    const t = this.town;
+    for (let i = 0; i < t.lamps.length / 2; i++) {
+      const x = t.lamps[i * 2], z = t.lamps[i * 2 + 1];
+      this.knockRecs.push({ id: this.knockRecs.length, kind: "lamp", x, z, y: this.y(x, z), r: 0.22, hw: 0, yaw: 0, ranges: [], obs: [], down: false, lamp: i });
+    }
+  }
+  /** Everything that can be knocked over (static list; check knockedDown() for the current state). */
+  knockables(): readonly Knockable[] {
+    return (this.knockPublic ??= this.knockRecs.map(({ id, kind, x, z, y, r, hw, yaw }) => ({ id, kind, x, z, y, r, hw, yaw })));
+  }
+  knockedDown(id: number): boolean {
+    return !!this.knockRecs[id]?.down;
+  }
+  /**
+   * Knock a prop over: hide its static geometry, drop its collision and return a copy of its geometry
+   * (relative to its base point) for the caller to animate. Null if it is already down.
+   */
+  detachKnockable(id: number): KnockedParts | null {
+    const k = this.knockRecs[id];
+    if (!k || k.down) return null;
+    const parts: KnockedParts["parts"] = [];
+    if (k.lamp >= 0) {
+      const lm = this.town.lampMeshes;
+      if (!lm) return null;
+      const m = new THREE.Matrix4();
+      for (const im of [lm.poles, lm.heads]) {
+        im.getMatrixAt(k.lamp, m);
+        const geo = im.geometry.clone();
+        // instance matrix minus the base translation (keeps the yaw)
+        m.elements[12] = m.elements[13] = m.elements[14] = 0;
+        geo.applyMatrix4(m);
+        parts.push({ geo, mat: im.material as THREE.Material });
+        im.getMatrixAt(k.lamp, m);
+        m.makeScale(0, 0, 0);
+        im.setMatrixAt(k.lamp, m);
+        im.instanceMatrix.needsUpdate = true;
+      }
+      if (lm.halo) {
+        const a = lm.halo.geometry.getAttribute("position") as THREE.BufferAttribute;
+        if (k.lamp < a.count) {
+          a.setY(k.lamp, a.getY(k.lamp) - 1000);
+          a.needsUpdate = true;
+        }
+      }
+    } else {
+      for (const rg of k.ranges) {
+        const mesh = this.meshOf.get(rg.b);
+        if (!mesh) continue;
+        const g = mesh.geometry;
+        const pos = g.getAttribute("position") as THREE.BufferAttribute;
+        const arr = pos.array as Float32Array;
+        const nor = g.getAttribute("normal") as THREE.BufferAttribute;
+        const col = g.getAttribute("color") as THREE.BufferAttribute | undefined;
+        const uv = g.getAttribute("uv") as THREE.BufferAttribute | undefined;
+        const index = g.getIndex();
+        const lo = rg.v0, hi = rg.v0 + rg.vn;
+        const ng = new THREE.BufferGeometry();
+        const P = new Float32Array(rg.vn * 3);
+        for (let i = 0; i < rg.vn; i++) {
+          P[i * 3] = arr[(lo + i) * 3] - k.x;
+          P[i * 3 + 1] = arr[(lo + i) * 3 + 1] - k.y;
+          P[i * 3 + 2] = arr[(lo + i) * 3 + 2] - k.z;
+        }
+        ng.setAttribute("position", new THREE.BufferAttribute(P, 3));
+        ng.setAttribute("normal", new THREE.BufferAttribute((nor.array as Float32Array).slice(lo * 3, hi * 3), 3));
+        if (col) ng.setAttribute("color", new THREE.BufferAttribute((col.array as Float32Array).slice(lo * 3, hi * 3), 3));
+        if (uv) ng.setAttribute("uv", new THREE.BufferAttribute((uv.array as Float32Array).slice(lo * 2, hi * 2), 2));
+        if (index) {
+          const idx: number[] = [];
+          const ia = index.array;
+          // triangles of one prop are contiguous in the index buffer: find the first, then walk
+          for (let t = 0; t < ia.length; t += 3) {
+            const a = ia[t];
+            if (a < lo || a >= hi) continue;
+            idx.push(a - lo, ia[t + 1] - lo, ia[t + 2] - lo);
+          }
+          ng.setIndex(idx);
+        }
+        ng.computeBoundingSphere();
+        parts.push({ geo: ng, mat: mesh.material as THREE.Material });
+        // collapse the static copy
+        rg.saved = arr.slice(lo * 3, hi * 3);
+        for (let i = lo * 3; i < hi * 3; i += 3) {
+          arr[i] = rg.saved[0];
+          arr[i + 1] = rg.saved[1] - 50;
+          arr[i + 2] = rg.saved[2];
+        }
+        pos.needsUpdate = true;
+      }
+    }
+    if (!parts.length) return null;
+    const obstacles = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles;
+    for (const i of k.obs) {
+      const o = obstacles[i];
+      if (o && o.hw > -50) {
+        o.hw0 = o.hw;
+        o.hd0 = o.hd;
+        o.hw = o.hd = -100;
+      }
+    }
+    k.down = true;
+    return { parts };
+  }
+  /** Put a knocked-over prop back where it was. */
+  restoreKnockable(id: number): void {
+    const k = this.knockRecs[id];
+    if (!k || !k.down) return;
+    k.down = false;
+    if (k.lamp >= 0) {
+      const lm = this.town.lampMeshes;
+      if (!lm) return;
+      const m = new THREE.Matrix4().makeRotationY(lm.yaw[k.lamp] ?? 0).setPosition(k.x, k.y, k.z);
+      for (const im of [lm.poles, lm.heads]) {
+        im.setMatrixAt(k.lamp, m);
+        im.instanceMatrix.needsUpdate = true;
+      }
+      if (lm.halo) {
+        const a = lm.halo.geometry.getAttribute("position") as THREE.BufferAttribute;
+        if (k.lamp < a.count) {
+          a.setY(k.lamp, a.getY(k.lamp) + 1000);
+          a.needsUpdate = true;
+        }
+      }
+      return;
+    }
+    for (const rg of k.ranges) {
+      const mesh = this.meshOf.get(rg.b);
+      if (!mesh || !rg.saved) continue;
+      const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+      (pos.array as Float32Array).set(rg.saved, rg.v0 * 3);
+      rg.saved = null;
+      pos.needsUpdate = true;
+      // rack items that were taken meanwhile stay hidden
+      for (const t of this.takeRecs) {
+        if (!t.hidden || t.b !== rg.b || t.v0 < rg.v0 || t.v0 >= rg.v0 + rg.vn) continue;
+        t.hidden = false;
+        t.saved = null;
+        this.setTakeableHidden(t.id, true);
+      }
+    }
+    const obstacles = (this.q as unknown as { obstacles: { hw: number; hd: number; hw0?: number; hd0?: number }[] }).obstacles;
+    for (const i of k.obs) {
+      const o = obstacles[i];
+      if (o && o.hw0 !== undefined && o.hw < -50) {
+        o.hw = o.hw0;
+        o.hd = o.hd0 ?? 0;
       }
     }
   }
@@ -722,8 +924,10 @@ export class Props {
       const bx = x + Math.cos(a + 0.6) * 7.5, bz = z + Math.sin(a + 0.6) * 7.5;
       if (this.free(bx, bz, 1.0, 0.6)) {
         const yaw = Math.atan2(x - bx, z - bz);
+        this.kBegin(bx, bz);
         this.put(P.benchFur, bx, bz, yaw);
         this.q.addBox(bx, bz, 0.9, 0.3, yaw);
+        this.kEnd("bench", 0.35, yaw, 0.85);
         this.occ.add(bx, bz, 1.0);
         this.count("benches");
       }
@@ -771,8 +975,10 @@ export class Props {
       const a = r() * Math.PI * 2, d = 10 + r() * 8;
       const sx = x + Math.cos(a) * d, sz = z + Math.sin(a) * d;
       if (this.free(sx, sz, 0.8, 0.5)) {
+        this.kBegin(sx, sz);
         this.put(P.snowman[i % 4], sx, sz, Math.atan2(x - sx, z - sz) + (r() - 0.5));
         this.q.addCircle(sx, sz, 0.45);
+        this.kEnd("snowman", 0.5);
         this.occ.add(sx, sz, 0.9);
         this.count("snowmen");
       }
@@ -799,8 +1005,10 @@ export class Props {
         this.q.addBox(sx, sz, 1.8, 0.9, yaw);
         // bus stop sign on a pole by the kerb
         const px = x + nx * (road.width / 2 + 1.0) + dx * 2.6, pz = z + nz * (road.width / 2 + 1.0) + dz * 2.6;
+        this.kBegin(px, pz);
         this.put(P.pole(2.9), px, pz, 0);
         this.signQuad("bus", 0.55, 0.55, px, pz, this.y(px, pz) + 2.6, yaw);
+        this.kEnd("sign", 0.25);
         // lit advert panel
         this.glowB.at(sx, sz).add(new Proto([{ geo: box(0.05, 1.5, 1.1, 1.64, 1.2, -0.05), color: C("#d9e6f0") }]), place(sx, this.y(sx, sz), sz, yaw, 1, 1, 1, this.m));
         this.glow.add(sx, sz, 5, 0.35);
@@ -868,8 +1076,10 @@ export class Props {
         if (!big && k > 0) break;
         const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5), pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
         if (!this.free(px, pz, 0.4, 0.3, true)) continue;
+        this.kBegin(px, pz);
         this.put(P.pole(2.4), px, pz, 0);
         this.signQuad("piste_" + col, 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+        this.kEnd("sign", 0.25);
         this.occ.add(px, pz, 0.5);
         this.count("pisteSigns");
       }
@@ -908,9 +1118,11 @@ export class Props {
           // ski racks next to the booth
           const rx = px + sx * sgn * 4.5, rz = pz + sz * sgn * 4.5;
           if (this.free(rx, rz, 1.7, 0.5, true)) {
+            this.kBegin(rx, rz);
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], rx, rz, yawDown);
             this.takeRack();
             this.q.addBox(rx, rz, 1.6, 0.35, yawDown);
+            this.kEnd("rack", 0.4, yawDown, 1.5);
             this.occ.add(rx, rz, 1.8);
             this.count("skiRacks");
           }
@@ -981,8 +1193,10 @@ export class Props {
     // a snowman to supervise
     const [mx, mz] = P0(L0 + 4, -W + 3);
     if (this.free(mx, mz, 0.8, 0.5, true)) {
+      this.kBegin(mx, mz);
       this.put(P.snowman[1], mx, mz, Math.atan2(sx, sz));
       this.q.addCircle(mx, mz, 0.45);
+      this.kEnd("snowman", 0.5);
       this.count("snowmen");
     }
   }
@@ -1011,9 +1225,11 @@ export class Props {
         for (let k = 0; k < nr; k++) {
           const side = k === 0 ? 1 : -1;
           tryPut(side * 4.2, 0.9, 1.7, (x, z) => {
+            this.kBegin(x, z);
             this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yawOut);
             this.takeRack();
             this.q.addBox(x, z, 1.6, 0.35, yawOut);
+            this.kEnd("rack", 0.4, yawOut, 1.5);
             this.occ.add(x, z, 1.8);
             this.avoid.push(x, z, 2.5);
             this.count("skiRacks");
@@ -1028,8 +1244,10 @@ export class Props {
       }
       if (v.kind === "cafe" || v.kind === "restaurant" || v.kind === "hotel") {
         tryPut(-4.6, 1.2, 1.0, (x, z) => {
+          this.kBegin(x, z);
           this.put(P.benchFur, x, z, yawOut);
           this.q.addBox(x, z, 0.9, 0.3, yawOut);
+          this.kEnd("bench", 0.35, yawOut, 0.85);
           this.occ.add(x, z, 1.0);
           this.count("benches");
         });
@@ -1105,7 +1323,9 @@ export class Props {
           if (run % 2 === 0) {
             const px = cx + nx * 2.75 + dx * 1.35, pz = cz + nz * 2.75 + dz * 1.35;
             if (!this.q.nearBuilding(px, pz, 0.3)) {
+              this.kBegin(px, pz);
               this.put(post, px, pz, yaw + Math.PI);
+              this.kEnd("heater", 0.15);
               this.count("heaterPosts");
             }
           }
@@ -1238,21 +1458,27 @@ export class Props {
         if (what < 0.45) {
           if (!this.free(px, pz, 1.0, 0.4)) return;
           const fur = r() < 0.45 && dc < 450;
+          this.kBegin(px, pz);
           this.put(fur ? P.benchFur : P.benchSnow, px, pz, yaw);
           this.q.addBox(px, pz, 0.9, 0.3, yaw);
+          this.kEnd("bench", 0.35, yaw, 0.85);
           this.occ.add(px, pz, 1.0);
           this.count("benches");
           const bx = px + dx * 1.4, bz = pz + dz * 1.4;
           if (r() < 0.6 && this.free(bx, bz, 0.35, 0.3)) {
+            this.kBegin(bx, bz);
             this.put(P.bin, bx, bz, yaw);
             this.q.addCircle(bx, bz, 0.3);
+            this.kEnd("bin", 0.3);
             this.occ.add(bx, bz, 0.4);
             this.count("bins");
           }
         } else if (what < 0.62) {
           if (!this.free(px, pz, 0.4, 0.3)) return;
+          this.kBegin(px, pz);
           this.put(P.bin, px, pz, yaw);
           this.q.addCircle(px, pz, 0.3);
+          this.kEnd("bin", 0.3);
           this.occ.add(px, pz, 0.4);
           this.count("bins");
         } else if (what < 0.72 && road.kind !== "path" && dc < 600) {
@@ -1282,6 +1508,7 @@ export class Props {
       if (!this.free(px, pz, 0.4, 0.4)) return;
       const yaw = Math.atan2(dz, -dx) + Math.PI / 2; // board parallel to the road
       const gy = this.y(px, pz);
+      this.kBegin(px, pz);
       this.put(P.pole(3.0, 0.045), px, pz, 0);
       if (road.kind === "street") {
         this.signQuad("street" + (ri % STREET_NAMES.length), 1.5, 0.31, px, pz, gy + 2.75, yaw);
@@ -1292,6 +1519,7 @@ export class Props {
         this.signQuad("dir" + ((k + 3) % 6), 1.7, 0.35, px, pz, gy + 2.3, yaw - 0.35);
         this.count("directionSigns");
       }
+      this.kEnd("sign", 0.25);
       this.occ.add(px, pz, 0.5);
     });
   }
@@ -1329,8 +1557,10 @@ export class Props {
         } else if (roll < 0.58) {
           const [x, z] = at(3 + r() * 3, 5 + r() * 3);
           if (this.free(x, z, 0.8, 0.8)) {
+            this.kBegin(x, z);
             this.put(P.snowman[Math.floor(r() * 4)], x, z, yawOut + (r() - 0.5));
             this.q.addCircle(x, z, 0.45);
+            this.kEnd("snowman", 0.5);
             this.occ.add(x, z, 0.9);
             this.avoid.push(x, z, 1.5);
             this.count("snowmen");
@@ -1338,7 +1568,9 @@ export class Props {
         } else if (roll < 0.66) {
           const [x, z] = at(1.8, 2.2);
           if (this.free(x, z, 0.6, 0.3)) {
+            this.kBegin(x, z);
             this.put(P.sledge, x, z, yawOut + r() * 3, { paint: C(["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00"][Math.floor(r() * 4)]) });
+            this.kEnd("sledge", 0.5);
             this.occ.add(x, z, 0.6);
             this.count("sledges");
           }
@@ -1351,7 +1583,9 @@ export class Props {
             if (Math.abs(s) < 2) continue;
             const [x, z] = at(s, fo);
             if (!this.free(x, z, 1.0, 0.6)) continue;
+            this.kBegin(x, z);
             this.put(P.fence, x, z, yawOut + Math.PI);
+            this.kEnd("fence", 0.3, yawOut + Math.PI, 1.0);
             this.occ.add(x, z, 0.9);
             this.count("fenceSegments");
           }
@@ -1389,8 +1623,10 @@ export class Props {
       const a = r() * Math.PI * 2, dd = 60 + r() * 600;
       const x = VILLAGE[0] + Math.cos(a) * dd, z = VILLAGE[1] + Math.sin(a) * dd;
       if (!this.free(x, z, 0.9, 2.5)) continue;
+      this.kBegin(x, z);
       this.put(P.snowman[Math.floor(r() * 4)], x, z, r() * 6.28);
       this.q.addCircle(x, z, 0.45);
+      this.kEnd("snowman", 0.5);
       this.occ.add(x, z, 0.9);
       this.avoid.push(x, z, 1.5);
       this.count("snowmen");

@@ -62,6 +62,15 @@ export const STYLES: Record<string, Style> = {
     name: "Lapland Metal: Hallelujah for Hard Snow", bpm: 150, prog: [0, 0, 3, 5, 0, 0, 7, 6], minor: true, kick: [X, _, X, _, X, _, X, _, X, _, X, _, X, _, X, _], snare: [_, _, _, _, X, _, _, _, _, _, _, _, X, _, _, _],
     hat: [X, _, X, _, X, _, X, _, X, _, X, _, X, _, X, _], bass: [0, 0, 0, -1, 0, 0, 0, -1, 0, 0, 12, -1, 0, 0, 0, -1], stab: [0, 3, 6, 8, 11, 14], wave: "sawtooth", dist: true, vol: 0.8,
   },
+  // live band at the arena (interiors/band.ts): louder, driving, guitar-ish distortion
+  bandrock: {
+    name: "Live: Lapland Schlager-Rock", bpm: 138, prog: [0, 5, 7, 5, 0, 5, 7, 7], kick: [X, _, _, _, X, _, X, _, X, _, _, _, X, _, X, _], snare: [_, _, _, _, X, _, _, _, _, _, _, _, X, _, _, X],
+    hat: [X, _, X, _, X, _, X, _, X, _, X, _, X, _, X, _], bass: [0, -1, 0, -1, 0, -1, 7, -1, 0, -1, 0, -1, 12, -1, 7, -1], stab: [0, 3, 6, 8, 11, 14], wave: "sawtooth", lead: true, dist: true, vol: 1.15,
+  },
+  boogie: {
+    name: "Live: Reindeer Boogie-Woogie", bpm: 150, swing: 0.15, prog: [0, 0, 5, 0, 7, 5, 0, 7], kick: [X, _, _, _, X, _, _, _, X, _, _, _, X, _, _, _], snare: [_, _, _, _, X, _, _, _, _, _, _, _, X, _, _, _],
+    hat: [X, _, X, X, X, _, X, X, X, _, X, X, X, _, X, X], bass: [0, -1, 4, -1, 7, -1, 9, -1, 10, -1, 9, -1, 7, -1, 4, -1], stab: [2, 6, 10, 14], wave: "square", lead: true, vol: 1.05,
+  },
 };
 export const JUKEBOX = ["schlager", "humppa", "eurodance", "tango", "metal", "jazz", "techno"];
 

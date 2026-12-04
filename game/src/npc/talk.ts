@@ -16,7 +16,8 @@ export type Role =
   | "reindeer"
   | "patrol"
   | "bouncer"
-  | "bartender";
+  | "bartender"
+  | "police";
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -33,6 +34,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   patrol: "ski patrol",
   bouncer: "bouncer",
   bartender: "bartender",
+  police: "poliisi",
 };
 
 const LINES: Record<Role, string[]> = {
@@ -40,6 +42,13 @@ const LINES: Record<Role, string[]> = {
   patrol: [],
   bouncer: [],
   bartender: [],
+  police: [
+    "Moi. Everything okay here? Good. Keep it that way.",
+    "Poliisi. Just checking. Nice hat.",
+    "Have you been drinking? …Everybody has been drinking. Carry on.",
+    "We have one rule here: don't make us run. It's −22.",
+    "Kittilä has the best putka in Lapland. Don't try it.",
+  ],
   local: [
     "Moi!",
     "Moi moi. Cold today? No. This is normal.",
@@ -76,7 +85,7 @@ const LINES: Record<Role, string[]> = {
     "One more lonkero and I'm going home. Said that four lonkeros ago.",
     "I did the Black slope today! On my back, mostly!",
     "Shhh… the reindeer are listening.",
-    "Jägermeister is basically medicine. In Finland. Probably.",
+    "Jägerhirvi is basically medicine. In Finland. Probably.",
     "Perkele! I learned that today. Perkele! PERKELE!",
     "Is this the club? This is a bus stop. Same thing tonight.",
   ],

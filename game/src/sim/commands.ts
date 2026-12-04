@@ -4,6 +4,8 @@ import { clamp, pick, toast } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt } from "./brawl";
+import { applyCarryCommand, buyToHand } from "./carry";
+import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
 export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
@@ -12,7 +14,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
   const st = s.stats;
   switch (cmd.type) {
     case "buy":
-      buy(s, cmd.item);
+      buy(s, cmd.item, w);
       break;
 
     case "enter": {
@@ -72,13 +74,27 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
     }
 
     case "toggleSkis":
-      if (p.mode === "ski") {
+      if (p.mode === "ski" && p.butt) {
+        p.mode = "walk";
+        p.butt = false;
+        p.vx = p.vy = p.vz = 0;
+        toast(s, pick(s, ["You stand up. Your trousers are 40% snow now.", "Up you get. There's snow in places snow should never be."]));
+      } else if (p.mode === "ski") {
         p.mode = "walk";
         p.vx = p.vy = p.vz = 0;
         toast(s, "Skis off. Ski boots: the worst shoes ever invented.");
       } else if (p.mode === "walk") {
-        if (!st.hasSkis) {
-          toast(s, "You have no skis. Rent some at Rent-a-Ski or the lift ticket booth.", "bad");
+        if (!st.hasSkis || cmd.butt) {
+          // no skis (or Shift+Q): sit down and slide on your butt
+          p.mode = "ski";
+          p.butt = true;
+          p.buttMoved = false;
+          p.buttStill = 0;
+          p.steer = 0;
+          p.vx *= 0.5;
+          p.vz *= 0.5;
+          p.vy = 0;
+          toast(s, pick(s, ["You sit down in the snow. Wheee! A/D steer · S heels in to brake · Q stand up.", "Butt-sledding: the original Lapland winter sport. A/D steer · S brake · Q get up."]));
           return;
         }
         p.mode = "ski";
@@ -112,7 +128,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
 
     case "act":
-      act(s, cmd.action);
+      act(s, cmd.action, w);
       break;
 
     case "drive":
@@ -121,6 +137,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "brawl":
       applyBrawlCommand(s, cmd.cmd, w);
+      break;
+
+    case "carry":
+      applyCarryCommand(s, cmd.cmd, w);
       break;
 
     case "teleport":
@@ -137,7 +157,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
   }
 }
 
-function buy(s: SimState, id: ItemId): void {
+function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const st = s.stats;
   const def = ITEMS[id];
   if (!def) return;
@@ -145,8 +165,10 @@ function buy(s: SimState, id: ItemId): void {
   if (id === "rental" && st.hasSkis) return say(s, "You already have skis. Two pairs would be greedy.");
   if (id !== "liftpass" && id !== "rental" && bannedAt(s, s.player.venueId))
     return say(s, "\"You're the one who was punching people outside. Not tonight.\" The bartender serves the next person.", "bad");
-  if (st.money < def.price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
-  st.money -= def.price;
+  const price = priceOf(s, id, w); // happy hour / regulars (sim/party.ts)
+  if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
+  if (buyToHand(s, id, price)) return onBought(s, id, w); // take-away drinks / smokes (sim/carry.ts)
+  st.money -= price;
   const before = st.intox;
   st.intox = clamp(st.intox + (def.intox ?? 0), 0, 100);
   st.warmth = clamp(st.warmth + (def.warmth ?? 0), 0, 100);
@@ -159,9 +181,10 @@ function buy(s: SimState, id: ItemId): void {
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";
   say(s, line, (def.intox ?? 0) > 0 ? "drunk" : "good");
+  onBought(s, id, w);
 }
 
-function act(s: SimState, action: string): void {
+function act(s: SimState, action: string, w: SimWorld): void {
   const st = s.stats;
   if (s.player.mode !== "inside") return;
   switch (action) {
@@ -201,6 +224,8 @@ function act(s: SimState, action: string): void {
       st.fun += 8;
       s.time += 5;
       return say(s, pick(s, AVANTO_LINES), "good");
+    default:
+      return partyAct(s, action as PartyAction, w); // kippis, contest, roulette, mosh, surf, request (sim/party.ts)
   }
 }
 

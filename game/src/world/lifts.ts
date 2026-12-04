@@ -207,6 +207,9 @@ function platterGeo(): THREE.BufferGeometry {
   ]);
 }
 
+/** Lift tower bases [x, z, radius, ...] (no stations), for collisions with skiers and vehicles. */
+export const liftTowers: number[] = [];
+
 export class Lifts {
   readonly group = new THREE.Group();
   private lifts: LiftRuntime[] = [];
@@ -249,6 +252,7 @@ export class Lifts {
       for (let i = 0; i < n; i += 2) pushPath(i);
       if ((n - 1) % 2) pushPath(n - 1);
       const towers = cu.towers.map((i) => new THREE.Vector3(centre[i * 3], centre[i * 3 + 2], centre[i * 3 + 1]));
+      for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
 
       const rt: LiftRuntime = {
         data, spec, up, down, towers, path,

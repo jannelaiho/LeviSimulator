@@ -222,6 +222,54 @@ function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
 }
 
 const PROPS: Record<string, PropFn> = {
+  // ---- live band instruments (interiors/arena.ts): local frame of the musician, front = -z
+  guitar(c, p) {
+    const b = c.b;
+    const bass = p.s === "bass";
+    b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
+    b.boxC(0.04, 1.0, -0.21, 0.34, bass ? 0.44 : 0.4, 0.08, p.c ?? "#c8202a", "solid", 0, 0, -0.5);
+    b.boxC(-0.02, 1.0, -0.26, 0.1, 0.1, 0.01, "#111");
+    b.boxC(-0.34, 1.2, -0.23, bass ? 0.8 : 0.62, 0.05, 0.035, "#5a3418", "solid", 0, 0, -0.45);
+    b.boxC(bass ? -0.72 : -0.64, bass ? 1.38 : 1.34, -0.23, 0.14, 0.07, 0.04, "#222", "solid", 0, 0, -0.45);
+    b.box(0.25, 0.55, -0.1, 0.05, 0.7, 0.03, "#222", "solid", 0.3, 0, 0.6); // strap
+    b.pop();
+    // amp behind the player
+    b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
+    b.box(0.2, 0, 0.9, 0.7, 0.65, 0.35, "#1a1a1a");
+    b.box(0.2, 0.65, 0.9, 0.7, 0.2, 0.36, "#2a2a2a");
+    b.box(0.2, 0.75, 0.71, 0.5, 0.04, 0.01, "#d8b040", "glow");
+    b.pop();
+  },
+  drumKit(c, p) {
+    const b = c.b;
+    const red = "#b01828", chrome = "#a8acb4", brass = "#d8b040";
+    b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
+    b.box(0, 0, 0.3, 2.2, 0.06, 2.0, "#2a2a30"); // riser carpet
+    b.cyl(0, 0.36, -0.22, 0.34, 0.45, red, 16, "solid", 1, Math.PI / 2);
+    b.cyl(0, 0.36, -0.24, 0.31, 0.02, "#f2f2f2", 16, "solid", 1, Math.PI / 2);
+    for (const sx of [-0.2, 0.2]) b.cyl(sx, 0.78, 0.05, 0.13, 0.17, red, 12);
+    b.cyl(0.4, 0.06, 0.5, 0.015, 0.55, chrome, 5);
+    b.cyl(0.4, 0.6, 0.5, 0.17, 0.13, "#e8e8e8", 12);
+    b.cyl(-0.5, 0.06, 0.45, 0.2, 0.5, red, 14);
+    for (const [cx, cz, ch] of [[0.7, 0.05, 1.2], [-0.65, -0.05, 1.3], [0.55, 0.6, 0.9]] as const) {
+      b.cyl(cx, 0.06, cz, 0.015, ch, chrome, 5);
+      b.cyl(cx, ch + 0.06, cz, 0.24, 0.012, brass, 14, "solid", 0.2);
+    }
+    b.cyl(0, 0.06, 0.88, 0.17, 0.44, "#1a1a1a", 10); // throne
+    b.pop();
+  },
+  keyboard(c, p) {
+    const b = c.b;
+    b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
+    for (const sx of [-0.4, 0.4]) {
+      b.box(sx, 0, -0.35, 0.04, 0.85, 0.04, "#333", "solid", 0.35);
+      b.box(sx, 0, -0.35, 0.04, 0.85, 0.04, "#333", "solid", -0.35);
+    }
+    b.box(0, 0.82, -0.35, 1.25, 0.09, 0.36, "#1a1a1a");
+    b.box(0, 0.91, -0.3, 1.15, 0.01, 0.14, "#f4f4f4", "glow");
+    b.box(0.3, 0.91, -0.45, 0.3, 0.01, 0.06, "#ff2fae", "glow");
+    b.pop();
+  },
   doormat(c, p) {
     c.b.box(p.x, 0, p.z, p.w ?? 1.4, 0.02, p.d ?? 0.8, "#3a3030");
   },

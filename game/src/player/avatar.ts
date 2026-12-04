@@ -7,7 +7,7 @@ import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
-import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
 import { playerLook } from "../npc/look";
 
 const NUM_KEYS = [
@@ -66,11 +66,17 @@ export class Avatar {
   private prevMode = "";
   private crashStyle = 0;
   private crashSpin = 0;
+  /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
+  gearOff = false;
+  /** how long the crash tumble (rolling) lasts, seconds (yardSale.ts makes big crashes roll longer) */
+  rollFor = 0.45;
   private chair = chairProp();
   private gondola = gondolaProp();
   private liftTypes = new Map<string, string>();
   /** brawl state (swings, knockdowns); set by main.ts each frame */
   fight: BrawlState | null = null;
+  /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
+  hold = { cup: false, sip: 0, smoke: false, drag: 0 };
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -78,6 +84,11 @@ export class Avatar {
     this.root.add(this.batch.group, this.chair, this.gondola);
     this.chair.visible = this.gondola.visible = false;
     if (features) for (const l of features.lifts) this.liftTypes.set(l.id, l.type);
+  }
+
+  /** Ski / pole colour (yard sale gear on the snow). */
+  get gearColor(): THREE.Color {
+    return this.look.gear;
   }
 
   /** Raise in the dark so the player stays readable (0..1). */
@@ -136,6 +147,9 @@ export class Avatar {
         t.shL -= 1.2;
         t.shR -= 1.2;
       }
+    } else if (mode === "ski" && p.butt) {
+      buttPose(t, p.speed, p.steer, time);
+      rate = 12;
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!p.grounded) {
@@ -155,13 +169,14 @@ export class Avatar {
       if (p.crashT < 0.9) {
         // getting up
         crashPose(t, 2, time, 0.6);
-        t.skis = 3;
+        t.skis = this.gearOff ? 0 : 3;
       } else {
         crashPose(t, this.crashStyle === 2 ? 0 : this.crashStyle, time, this.crashSpin < 1.2 ? 1 : 0.15);
-        t.skis = 3;
-        if (this.crashSpin < 0.45) {
-          // tumbling
+        t.skis = this.gearOff ? 0 : 3;
+        if (this.crashSpin < this.rollFor) {
+          // tumbling (rolling over and over for big crashes)
           t.rootRoll += this.crashSpin * 14;
+          t.rootY = Math.abs(Math.sin(this.crashSpin * 7)) * 0.35;
           rate = 30;
         }
       }
@@ -192,6 +207,24 @@ export class Avatar {
       idlePose(t, time, 2, 0);
     }
 
+    const h = this.hold;
+    if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
+      if (h.cup) {
+        // drink held up in front, raised to the mouth on a sip; on skis the right pole is tucked under the arm
+        t.cup = true;
+        t.shR = 0.35 + h.sip * 0.95;
+        t.elbowR = 1.5 + h.sip * 0.8;
+        t.armOutR = 0.22 - h.sip * 0.12;
+        t.headPitch -= h.sip * 0.4;
+        if (mode === "ski") t.poleR = 2.9;
+      }
+      if (h.smoke) {
+        t.shL = 0.25 + h.drag * 0.75;
+        t.elbowL = 1.6 + h.drag * 0.95;
+        t.armOutL = 0.18 - h.drag * 0.12;
+        if (!h.cup) t.headPitch -= h.drag * 0.1;
+      }
+    }
     const fr = this.fight;
     if (fr && (mode === "walk" || mode === "ski")) rate = this.fightPose(t, fr, time, rate);
 

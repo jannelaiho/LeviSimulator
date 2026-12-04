@@ -57,7 +57,7 @@
 .card h2 { margin: 0 0 4px; font-size: 24px; color: var(--accent); }
 .card .sub { color: var(--muted); font-size: 13px; margin-bottom: 14px; text-transform: capitalize; }
 .card .line { font-size: 14px; min-height: 40px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); margin-bottom: 14px; font-style: italic; }
-.menu-list { display: flex; flex-direction: column; gap: 6px; }
+.menu-list { display: flex; flex-direction: column; gap: 6px; max-height: 56vh; overflow-y: auto; padding-right: 4px; }
 .menu-item { display: flex; justify-content: space-between; align-items: center; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid transparent; color: var(--text); font: inherit; font-size: 14.5px; cursor: pointer; text-align: left; }
 .menu-item:hover { border-color: var(--accent); background: rgba(255, 179, 71, 0.12); }
 .menu-item .k { color: var(--muted); font-size: 12px; margin-right: 10px; min-width: 14px; }

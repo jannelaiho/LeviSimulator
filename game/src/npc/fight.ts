@@ -32,6 +32,7 @@ export interface PlayerHit {
   text: string;
 }
 
+const AIR = new THREE.Vector3();
 const BURSTS = ["POW!", "KLONK!", "BONK!", "THWACK!", "PERKELE!", "BIFF!", "SMACK!", "KAPOW!", "TÖMPS!"];
 const MISS = ["whiff…", "swoosh!", "*misses*", "air punch!"];
 const ANGRY = ["Hey! HEY!", "Perkele! Come here!", "You want some, tourist?", "Oi! Not cool!", "Nyt riitti! (That's it!)"];
@@ -46,6 +47,8 @@ export class Brawl {
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   onBurst: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
   onStars: ((b: Body, seconds: number) => void) | null = null;
+  /** a launched body hit the ground (final = it stays down now) */
+  onLand: ((b: Body, final: boolean) => void) | null = null;
   /** player is down / unable: NPCs stop swinging */
   playerDown = false;
   /** last time any fight happened (seconds, ctx time) */
@@ -101,6 +104,42 @@ export class Brawl {
 
   private say(c: Ctx, b: Body, text: string): void {
     c.say(text, b.x, b.y + b.h + 0.3, b.z, true);
+  }
+
+  /**
+   * Launch a body (hit by a car / a skier): it flies along (vx, vy, vz) m/s tumbling, lands, lies down
+   * with stars for `downFor` seconds, then gets up angry or flees. Returns false if it is already flying.
+   */
+  launch(c: Ctx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
+    if (b.fight && b.fight.mode === "air") return false;
+    const f = this.start(b, "air", downFor);
+    f.vx = vx;
+    f.vz = vz;
+    f.vy = vy;
+    f.hy = 0.05;
+    f.ang = 0;
+    f.spin = (this.rng.chance(0.5) ? 1 : -1) * (5 + Math.hypot(vx, vz) * 0.5);
+    f.hp = 0;
+    f.after = b.kind === "deer" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(0.3 + (b.drunk ?? 0) * 0.4) ? "angry" : "flee";
+    b.yaw = Math.atan2(-vx, -vz); // facing the thing that hit them
+    this.lastFight = c.time;
+    return true;
+  }
+
+  /** A low-speed bump: a short stagger with a push. */
+  bump(c: Ctx, b: Body, vx: number, vz: number): void {
+    if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
+    const f = this.start(b, "stagger", 0.5);
+    f.vx = vx;
+    f.vz = vz;
+    f.after = b.kind === "deer" ? "flee" : this.reaction(b);
+    void c;
+  }
+
+  /** Bystander panic: run away from (x, z) for a few seconds. */
+  scare(b: Body, seconds = 5): void {
+    if (b.fight) return;
+    this.start(b, "flee", seconds);
   }
 
   /** Resolve a player attack (cone in front of the player). */
@@ -176,10 +215,47 @@ export class Brawl {
       const d = Math.hypot(dx, dz) || 1e-3;
       const toYaw = Math.atan2(-dx, -dz);
       let mx = f.vx * dt, mz = f.vz * dt;
-      const k = Math.exp(-5 * dt);
+      const k = Math.exp((f.mode === "air" ? -0.4 : -5) * dt);
       f.vx *= k;
       f.vz *= k;
       switch (f.mode) {
+        case "air": {
+          f.vy = (f.vy ?? 0) - 15 * dt; // slightly heavy cartoon gravity
+          f.hy = (f.hy ?? 0) + f.vy * dt;
+          f.ang = (f.ang ?? 0) + (f.spin ?? 0) * dt;
+          // flying into a wall: splat, slide down
+          AIR.set(b.x + mx, 0, b.z + mz);
+          if (c.world.collide(AIR, b.r * 0.6)) {
+            mx = mz = 0;
+            f.vx *= -0.15;
+            f.vz *= -0.15;
+            if (Math.abs(f.spin ?? 0) > 1) this.onBurst?.("SPLAT!", b.x, b.y + 1, b.z, false);
+            f.spin = 0;
+          }
+          if (f.hy <= 0 && f.vy < 0) {
+            f.hy = 0;
+            if (f.vy < -6) {
+              // one comic bounce
+              f.vy *= -0.3;
+              f.vx *= 0.5;
+              f.vz *= 0.5;
+              f.spin = (f.spin ?? 0) * 0.5;
+              this.onLand?.(b, false);
+            } else {
+              f.mode = "down";
+              f.t = Math.max(f.t, 3.5);
+              f.vx *= 0.4;
+              f.vz *= 0.4;
+              this.onLand?.(b, true);
+              if (b.kind !== "deer") {
+                this.onStars?.(b, f.t);
+                if (this.rng.chance(0.7)) this.say(c, b, this.rng.pick(DOWN));
+              } else f.t = Math.min(f.t, 1.2);
+            }
+          }
+          if (f.age > 12) f.mode = "down"; // safety
+          break;
+        }
         case "stagger":
           if (f.t <= 0) {
             f.mode = f.after ?? "angry";
@@ -220,7 +296,7 @@ export class Brawl {
         }
         case "angry": {
           b.yaw += angDiff(b.yaw, toYaw) * Math.min(1, dt * 8);
-          if (this.playerDown || c.pmode === "inside") {
+          if (this.playerDown || c.pmode === "inside" || c.pmode === "drive") {
             if (f.t > 3) f.t = 3;
           } else if (d > 1.05) {
             const sp = b.kind === "bouncer" ? 3.4 : b.kind === "patrol" ? 4 : 3 - (b.drunk ?? 0);
@@ -253,7 +329,7 @@ export class Brawl {
       }
       b.x += mx;
       b.z += mz;
-      b.y = c.world.heightAt(b.x, b.z);
+      b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
       if (b.fight === null) this.list.splice(i, 1);
     }
   }
@@ -274,6 +350,18 @@ export class Brawl {
         p.shL = 0.8 * Math.sin(t * 20);
         p.shR = -0.8 * Math.sin(t * 20);
         p.kneeL = 0.3;
+        break;
+      }
+      case "air": {
+        crashPose(p, 0, t, 1);
+        const a = f.ang ?? 0;
+        p.rootPitch = a;
+        p.rootRoll = Math.sin(a * 0.37) * 0.8;
+        p.rootY = 0.9 * (1 - Math.cos(a)) * 0.5;
+        p.armOutL = p.armOutR = 1.3 + Math.sin(t * 25) * 0.3;
+        p.shL = 2.4 + Math.sin(t * 19) * 0.5;
+        p.shR = 2.4 - Math.sin(t * 21) * 0.5;
+        p.legOutL = p.legOutR = 0.5;
         break;
       }
       case "down":

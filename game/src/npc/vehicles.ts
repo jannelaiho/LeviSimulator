@@ -15,7 +15,7 @@ import { angDiff, clamp, Rng } from "./rng";
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6; // car, taxi, bus, snowmobile, snowplough truck, piste groomer, police van
 const NTYPES = 7;
-const CAP = [34, 8, 4, 10, 2, 6, 1];
+const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
 const MAX_GROOMERS = 5;
 const SPAWN_R = 500;
@@ -227,6 +227,8 @@ export class Vehicles {
   /** the police van (one at most) */
   police: Vehicle | null = null;
   private policeLeaving = false;
+  /** the police vans are driven by src/npc/police.ts (this.police is just the lead van to draw) */
+  policeExternal = false;
   /** the van is on its way to the player (not driving off) */
   get policeChasing(): boolean {
     return !!this.police && !this.policeLeaving;
@@ -343,7 +345,7 @@ export class Vehicles {
 
   private updatePolice(c: Ctx): void {
     const v = this.police;
-    if (!v) return;
+    if (!v || this.policeExternal) return;
     const dt = c.dt;
     const dx = c.px - v.x, dz = c.pz - v.z;
     const d = Math.hypot(dx, dz);
@@ -615,6 +617,10 @@ export class Vehicles {
       if (i >= CAP[e.t]) continue;
       for (let k = 0; k < 3; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
       this.meshes[e.t][0].setColorAt(i, e.color);
+      if (e.t === 6) {
+        beacon(e.m, 6, 0);
+        beacon(e.m, 6, 1);
+      }
     }
     this.extras.length = 0;
     this.beacons.count = nbc;

@@ -50,8 +50,6 @@ export class Hud {
     const tl = el("div", "panel hud-tl", this.root);
     this.clock = el("div", "hud-clock", tl);
     for (const [k, label, color] of [
-      ["energy", "Energy", "linear-gradient(90deg,#f6d365,#fda085)"],
-      ["warmth", "Warmth", "linear-gradient(90deg,#4facfe,#ff8a5c)"],
       ["intox", "Intoxication", "linear-gradient(90deg,#a18cd1,#fbc2eb)"],
     ] as const) {
       const b = el("div", "bar", tl);
@@ -79,7 +77,7 @@ export class Hud {
     this.piste = el("div", "hud-piste", bl);
     this.prompt = el("div", "panel hud-prompt", this.root);
     this.lockHint = el("div", "panel hud-lock", this.root, "Click to grab the mouse");
-    el("div", "panel hud-hint", this.root, "H help · M map");
+    el("div", "panel hud-hint", this.root, "H help · M map · K minimap · J today in Levi");
     this.toasts = el("div", "toasts", this.root);
   }
 
@@ -91,8 +89,6 @@ export class Hud {
       this.bars[k].fill.style.width = `${Math.round(v)}%`;
       setText(this.bars[k].label, label);
     };
-    set("energy", st.energy, `Energy ${Math.round(st.energy)}`);
-    set("warmth", st.warmth, `Warmth ${Math.round(st.warmth)}${st.warmth < 20 ? " — freezing!" : ""}`);
     const tier = st.intox < 10 ? "sober" : st.intox < 30 ? "tipsy" : st.intox < 55 ? "merry" : st.intox < 75 ? "drunk" : "legendary";
     set("intox", st.intox, `Intoxication ${Math.round(st.intox)} · ${tier}${st.hangover > 10 ? " · hungover" : ""}`);
     const br = s.brawl;
@@ -102,10 +98,11 @@ export class Hud {
       set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · POLIISI COMING" : heat > 45 ? " · people are calling" : ""} · Dignity ${Math.round(br?.dignity ?? 100)}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     setText(this.money, `€${Math.round(st.money)}`);
-    setText(this.fun, `Fun ★ ${Math.floor(st.fun)}`);
+    const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0; // party tracker (sim/party.ts)
+    setText(this.fun, `Fun ★ ${Math.floor(st.fun)}${pt ? ` · ${pt} drink${pt === 1 ? "" : "s"} today` : ""}`);
     setHTML(this.items, `<span class="${st.hasSkis ? "on" : ""}">Skis</span><span class="${st.hasLiftPass ? "on" : ""}">Lift pass</span>`);
 
-    setText(this.mode, MODE_LABEL[p.mode] + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
+    setText(this.mode, (p.butt && p.mode === "ski" ? "Butt-sliding" : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
       setHTML(this.speed, `${Math.round(p.speed * 3.6)}<small> km/h</small>`);
     } else setHTML(this.speed, "");

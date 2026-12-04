@@ -518,6 +518,11 @@ export class Skiers {
     return out;
   }
 
+  /** Moving skiers (not in ctx.bodies, which only holds slow / fallen ones): things the player can crash into. */
+  moving(out: Body[]): void {
+    for (const sk of this.skiers) if (sk.active && !sk.fight && !sk.akja && sk.v >= 1.5 && sk.fallT <= 0 && !sk.patrol) out.push(sk);
+  }
+
   render(c: Ctx): void {
     const pose = this.pose;
     const B = this.brawl;

@@ -7,6 +7,7 @@
  * south wall (+z) and the player spawns just inside facing north (-z, yaw 0).
  * Prop yaw: rotation about +y of an object whose front faces -z (yaw PI = faces south, -PI/2 = east).
  */
+import { arena } from "./arena";
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -56,7 +57,7 @@ export interface Seat {
 export type PointKind =
   | "exit" | "bar" | "counter" | "dance" | "stage" | "bed" | "kiuas" | "jukebox" | "toilet" | "lift"
   | "avanto" | "minibar" | "dryer" | "window" | "vip" | "rack" | "boots" | "salmiakki" | "fridge"
-  | "party" | "tv" | "fire" | "bell" | "towel" | "shelf" | "dj";
+  | "party" | "tv" | "fire" | "bell" | "towel" | "shelf" | "dj" | "band" | "mosh";
 export interface Point {
   kind: PointKind;
   x: number;
@@ -66,7 +67,9 @@ export interface Point {
   /** for "lift": target position + yaw */
   to?: { x: number; z: number; yaw: number };
 }
-export type SpotAct = "staff" | "sit" | "stand" | "drink" | "talk" | "dance" | "queue" | "dj" | "sing" | "phone" | "sauna" | "steam";
+export type SpotAct = "staff" | "sit" | "stand" | "drink" | "talk" | "dance" | "queue" | "dj" | "sing" | "phone" | "sauna" | "steam"
+  /** live band at the arena (interiors/arena.ts, band.ts) */
+  | "mic" | "guitar" | "bass" | "drums" | "keys";
 export interface Spot {
   x: number;
   z: number;
@@ -165,7 +168,7 @@ const H_PI = PI / 2;
 export const FACE = { north: 0, south: PI, east: H_PI, west: -H_PI } as const;
 
 // ------------------------------------------------------------------ builder helper
-class L {
+export class L {
   rooms: Room[] = [];
   openings: Opening[] = [];
   platforms: Platform[] = [];
@@ -248,7 +251,7 @@ class L {
 }
 
 /** Seated pose seat height for stools etc. */
-const STOOL_Y = 0.76;
+export const STOOL_Y = 0.76;
 
 // ------------------------------------------------------------------ public API
 export interface LayoutInput {
@@ -270,6 +273,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));
     case "club":
+      if (/areena|arena/i.test(inp.name)) return arena(inp, r, seed); // live band hall (interiors/arena.ts)
       return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45));
     case "restaurant":
       return restaurant(inp, r, seed, sz(11, 16, 0.55), sz(9, 12, 0.42), false);
@@ -289,7 +293,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
 }
 
 // shared bits ------------------------------------------------------------
-function exitDoor(l: L, x: number, D: number, w = 1.5, color = "#5a3a22"): void {
+export function exitDoor(l: L, x: number, D: number, w = 1.5, color = "#5a3a22"): void {
   l.door(x, D / 2, "x", w, color, true);
   l.point("exit", x, D / 2 - 0.45, 0.8, "Go back outside");
   l.prop("doormat", x, D / 2 - 0.7, { w: w + 0.2, d: 0.8 });

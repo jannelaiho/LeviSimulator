@@ -127,7 +127,12 @@ export class DriveHud {
    * Snowy-windscreen view. hood: first-person overlay (snow with a wiper-cleared arc, frost on the inside);
    * otherwise a white vignette. loss/screen/frost 0..1.
    */
-  setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number): void {
+  private wiperPhase = 0;
+  private lastT = 0;
+  setVisibility(active: boolean, hood: boolean, screen: number, frost: number, time: number, turbo = 0): void {
+    // wiper phase integrates speed so going to max (hold B) doesn't jump
+    this.wiperPhase += Math.max(0, Math.min(0.1, time - this.lastT)) * (3.2 + 7 * turbo);
+    this.lastT = time;
     if (!active || (screen < 0.03 && frost < 0.03)) {
       this.vig.style.opacity = "0";
       this.screen.style.display = "none";
@@ -159,7 +164,7 @@ export class DriveHud {
       }
       g.globalCompositeOperation = "source-over";
       // the wiper blades
-      const a = Math.PI * (1.12 + 0.38 * (0.5 + 0.5 * Math.sin(time * 3.2)));
+      const a = Math.PI * (1.12 + 0.38 * (0.5 + 0.5 * Math.sin(this.wiperPhase)));
       g.strokeStyle = "#111";
       g.lineWidth = 5;
       for (const px of [W * 0.3, W * 0.68]) {
@@ -255,6 +260,16 @@ export class DriveHud {
         this.name.textContent = v.name;
         this.dmg.style.width = `${Math.min(100, v.damage)}%`;
         this.tag.textContent = tags.join(" · ");
+      }
+      this.panel.style.display = "block";
+    } else if (s.player.mode === "drive" && d.ride) {
+      const kmh = Math.round(Math.abs(d.ride.speed) * 3.6);
+      key = `ride|${kmh}|${d.ride.nick}`;
+      if (key !== this.last) {
+        this.speed.innerHTML = `${kmh}<small>km/h</small>`;
+        this.name.textContent = `Passenger · ${d.ride.nick} drives`;
+        this.dmg.style.width = "0%";
+        this.tag.textContent = d.ride.seat === 1 ? "Front seat" : "Back seat";
       }
       this.panel.style.display = "block";
     } else if (s.player.mode === "drive" && d.taxi?.phase === "riding") {

@@ -5,7 +5,8 @@ import type { CharacterBatch } from "./rig";
 import type { Rng } from "./rng";
 import type { Role } from "./talk";
 
-export type FightMode = "stagger" | "down" | "angry" | "flee" | "charge";
+/** "air": launched (hit by a car / a skier), flying until it lands (then "down"). */
+export type FightMode = "stagger" | "down" | "angry" | "flee" | "charge" | "air";
 /** Brawl state of an NPC (set by fight.ts; owners skip their normal behaviour while it is set). */
 export interface FightState {
   mode: FightMode;
@@ -20,6 +21,11 @@ export interface FightState {
   age: number;
   /** what to do after a stagger / getting up */
   after: FightMode | null;
+  /** "air" only: height above the ground, vertical speed, tumble angle and spin rate */
+  hy?: number;
+  vy?: number;
+  ang?: number;
+  spin?: number;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer";
 

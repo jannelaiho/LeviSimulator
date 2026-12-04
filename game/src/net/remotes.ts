@@ -6,9 +6,25 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
-import { F, MODES, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
+import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
+import { seatOffset } from "../sim/vehicle";
+import type { VehicleKind } from "../sim/driveTypes";
+
+/** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
+export interface CarPose {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  /** signed forward speed m/s */
+  speed: number;
+  kind: VehicleKind;
+}
+const SEAT = { x: 0, y: 0, z: 0 };
+/** Sitting height above the vehicle origin. */
+const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
 /** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
 export const INTERP_MS = 120;
@@ -165,6 +181,8 @@ export class RemotePlayer {
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
   private seed = Math.random() * 10;
+  /** this player's car this frame (when driving), for passengers to sit in */
+  car: CarPose | null = null;
 
   constructor(readonly id: number, public nick: string, look: WireLook) {
     this.look = toLook(look);
@@ -219,7 +237,8 @@ export class RemotePlayer {
       const p = S[i - 1];
       const dt = Math.max(1, a.t - p.t);
       const e = Math.min(t - a.t, MAX_EXTRAP_MS) / dt;
-      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40) {
+      // (not across a mode change, nor for a sender that stopped: unchanged states are not re-sent)
+      if (Math.abs(a.x - p.x) + Math.abs(a.z - p.z) < 40 && a.speed > 0.2 && a.mode === p.mode) {
         out.x += (a.x - p.x) * e;
         out.y += (a.y - p.y) * e;
         out.z += (a.z - p.z) * e;
@@ -229,8 +248,23 @@ export class RemotePlayer {
   }
 
   /** Fill the batch (returns false if hidden). */
-  update(t: number, dt: number, time: number, world: World, cam: THREE.Vector3, batch: CharacterBatch, hideAll: boolean): void {
+  update(t: number, dt: number, time: number, world: World, cam: THREE.Vector3, batch: CharacterBatch, hideAll: boolean, carOf?: (id: number) => CarPose | null): void {
     const s = this.sampleAt(t);
+    this.car = null;
+    // passenger: sit in the driver's (interpolated) car rather than at our own, older seat position
+    let rideKind: VehicleKind | null = null;
+    if (s && s.mode === "ride") {
+      const c = carOf?.(rideDriver(s.vcol));
+      if (c) {
+        seatOffset(c.kind, rideSeat(s.vcol), c.x, c.z, c.yaw, SEAT);
+        s.x = SEAT.x;
+        s.z = SEAT.z;
+        s.y = c.y + SEAT.y;
+        s.yaw = c.yaw;
+        s.speed = Math.abs(c.speed);
+        rideKind = c.kind;
+      }
+    }
     this.cur = s;
     const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
     this.visible = !hidden;
@@ -240,7 +274,10 @@ export class RemotePlayer {
     const flags = s.flags;
     const grounded = (flags & F.grounded) !== 0;
     let y = s.y;
-    if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) y = world.heightAt(s.x, s.z);
+    if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
+      const g = world.heightAt(s.x, s.z);
+      y = s.y < g - 0.6 ? s.y : g; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
+    }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
       this.group.visible = false;
@@ -271,6 +308,9 @@ export class RemotePlayer {
       if (hasSkis) tp.skis = 2;
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
       rate = 22;
+    } else if (mode === "ski" && flags & F.seated) {
+      buttPose(tp, s.speed, s.steer, time);
+      rate = 12;
     } else if (mode === "ski") {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
@@ -312,7 +352,42 @@ export class RemotePlayer {
       tp.crouch = 0.5;
       tp.shL = tp.shR = 0.9;
       tp.elbowL = tp.elbowR = 0.7;
+    } else if (mode === "ride") {
+      seatedPose(tp, time, this.seed, false);
+      tp.crouch = 0.5;
+      if (drunk > 0.4) {
+        // drunk passenger: waving out of the window
+        tp.shR = 2.4 + Math.sin(time * 5 + this.seed) * 0.4;
+        tp.elbowR = 0.4;
+        tp.headYaw = Math.sin(time * 1.3 + this.seed) * 0.5;
+      }
     } else idlePose(tp, time, 2, this.seed);
+    if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
+      tp.cup = true; // carrying a drink
+      tp.shR = 0.35;
+      tp.elbowR = 1.5;
+      tp.armOutR = 0.22;
+    }
+
+    // brawling: knocked flat, or a swing in progress (arm overlay)
+    if ((mode === "walk" || mode === "ski") && flags & F.down) {
+      crashPose(tp, 0, time, 0.15);
+      tp.skis = hasSkis && mode === "ski" ? 3 : 0;
+      tp.poles = false;
+      rate = 18;
+    } else if (mode === "walk" || mode === "ski") {
+      const sw = (flags & F.swingA ? 1 : 0) | (flags & F.swingB ? 2 : 0);
+      if (sw === 1) {
+        tp.shR = 1.6; tp.elbowR = 0.15; tp.torsoYaw = -0.35; tp.shL = 1.2; tp.elbowL = 1.9;
+        rate = 30;
+      } else if (sw === 2) {
+        tp.shR = 1.9; tp.armOutR = 0.9; tp.elbowR = 0.3; tp.torsoYaw = -0.8; tp.torsoPitch = 0.25;
+        rate = 16;
+      } else if (sw === 3) {
+        tp.shL = tp.shR = 1.5; tp.elbowL = tp.elbowR = 0.2; tp.torsoPitch = 0.3;
+        rate = 26;
+      }
+    }
 
     const cur = this.pose as unknown as Record<string, number>;
     const tgt = tp as unknown as Record<string, number>;
@@ -343,14 +418,24 @@ export class RemotePlayer {
       prop.rotation.set(0, s.yaw, 0);
     }
     let cy = y;
-    if (mode === "drive") cy = y + (s.veh === 6 || s.veh === 7 ? 0.35 : 0.25); // VEHICLES index+1: snowmobile/kicksled sit lower
+    let bx = s.x, bz = s.z;
+    if (mode === "drive" && s.veh > 0) {
+      const kind = VEHICLES[s.veh - 1] ?? "car";
+      this.car = { x: s.x, y, z: s.z, yaw: s.yaw, speed: s.speed, kind };
+      // the driver sits in the driver's seat (left), leaving room for passengers
+      seatOffset(kind, 0, s.x, s.z, s.yaw, SEAT);
+      bx = SEAT.x;
+      bz = SEAT.z;
+      cy = y + seatLift(kind) + SEAT.y;
+    } else if (mode === "drive") cy = y + 0.25;
+    else if (mode === "ride") cy = y + seatLift(rideKind ?? "car");
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
-    batch.add(s.x, cy, s.z, s.yaw, this.pose, this.look, lod);
+    batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod);
 
     // ---- nametag: roughly constant screen size, fades with distance
-    const headY = cy + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" ? 1.5 : 2.0);
-    this.head.set(s.x, headY, s.z);
+    const headY = cy + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0);
+    this.head.set(bx, headY, bz);
     const sp = this.tag.sprite;
     sp.position.copy(this.head);
     const h = Math.max(0.4, Math.min(14, dist * 0.055));
@@ -369,6 +454,10 @@ export class RemotePlayers {
   /** local clock (performance.now) minus server clock, min-filtered */
   private offset: number | null = null;
   private camPos = new THREE.Vector3();
+  private selfId = 0;
+  /** The local player's car (when driving), so remote passengers can be drawn in it. Set by Net. */
+  localCar: (() => CarPose | null) | null = null;
+  private carOf = (id: number): CarPose | null => (id === this.selfId ? (this.localCar?.() ?? null) : (this.map.get(id)?.car ?? null));
 
   constructor(scene: THREE.Scene, private world: World) {
     this.root.name = "remote-players";
@@ -409,6 +498,7 @@ export class RemotePlayers {
 
   ingest(serverMs: number, list: unknown[][], selfId: number): void {
     this.clock(serverMs);
+    this.selfId = selfId;
     for (const e of list) {
       const id = e[0] as number;
       if (id === selfId) continue;
@@ -425,7 +515,13 @@ export class RemotePlayers {
     this.batch.glow.value = 0.08 + 0.25 * dark;
     const t = this.serverNow() - INTERP_MS;
     this.batch.begin();
-    for (const r of this.map.values()) r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll);
+    // drivers first, then passengers (they sit in the drivers' cars of this frame)
+    const riders: RemotePlayer[] = [];
+    for (const r of this.map.values()) {
+      if (r.samples[r.samples.length - 1]?.mode === "ride") riders.push(r);
+      else r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll);
+    }
+    for (const r of riders) r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
     this.batch.end();
   }
 }

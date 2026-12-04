@@ -9,6 +9,7 @@
  *   promptText():       const dp = drive.prompt(state); if (dp !== null) return dp;
  *   frame (render):     drive.update(state, pos, dt, clock, paused, avatar.root) after avatar.update()
  *                       if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(...)
+ *   online:             drive.connectNet(net, commands)   (hop in as a passenger with other players)
  */
 import * as THREE from "three";
 import type { World } from "../types";
@@ -16,7 +17,9 @@ import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { VehicleKind, VehicleState } from "../sim/driveTypes";
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import type { Net, RideOffer } from "../net";
+import type { CarPose } from "../net/remotes";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud, type TaxiDest } from "./hud";
@@ -40,7 +43,9 @@ type Target =
   | { t: "npc"; c: NpcCar; kind: VehicleKind | null }
   | { t: "steal"; p: Takeable }
   | { t: "return"; p: Takeable }
-  | { t: "skisOff"; label: string };
+  | { t: "skisOff"; label: string }
+  /** another player's vehicle: seat 1.. (0 = full) */
+  | { t: "ride"; o: RideOffer; seat: number };
 
 const PROP_KIND: Record<string, VehicleKind | undefined> = { car: "car", van: "van", snowmobile: "snowmobile", kicksled: "kicksled", mound: "car" };
 const PROP_DIMS: Record<string, [number, number]> = { mound: [4.6, 2.0], car: [4.4, 1.8], van: [4.8, 1.8], snowmobile: [2.9, 1.1], kicksled: [2.0, 0.6] };
@@ -117,6 +122,16 @@ export class DriveSystem {
   private lastTarget: Target | null = null;
   private lastTargetT = -1;
   private brush: THREE.Group | null = null;
+  /** set by src/drive/impacts.ts: it handles cars vs pedestrians (pushNpcs only does NPC traffic then) */
+  peopleHandled = false;
+  // riding as a passenger with another player
+  private net: Net | null = null;
+  private cmds: Command[] | null = null;
+  private rideCam: VehicleModel | null = null;
+  private rideCamKind = "";
+  private rideLostT = 0;
+  private rideOutSent = false;
+  private ownPose: CarPose | null = null;
 
   constructor(private d: DriveDeps) {
     this.group.name = "drive";
@@ -129,6 +144,13 @@ export class DriveSystem {
       this.group.add(s);
       this.puffs.push({ s, t: 0, life: 0, vx: 0, vy: 0, vz: 0 });
     }
+  }
+
+  /** Online: hop into other players' vehicles, draw their passengers in ours. */
+  connectNet(net: Net, commands: Command[]): void {
+    this.net = net;
+    this.cmds = commands;
+    net.setLocalCar(() => this.ownPose);
   }
 
   // ---------------------------------------------------------------- interaction
@@ -195,6 +217,27 @@ export class DriveSystem {
         bestVeh = { t: "npc", c, kind: npcKind(c.type) };
       }
     }
+    // other players' vehicles (online): hop in as a passenger
+    let bestRide: Target | null = null;
+    let brd = 1.8;
+    for (const o of this.net?.rideOffers(p.x, p.z, 10) ?? []) {
+      const sp = VEHICLE_SPECS[o.car.kind];
+      const dist = boxDist(p.x, p.z, o.car.x, o.car.z, o.car.yaw, sp.len, sp.wid);
+      if (dist >= brd) continue;
+      let seat = 0;
+      for (let i = 1; i < RIDE_SEATS[o.car.kind].length; i++)
+        if (!o.used.has(i)) {
+          seat = i;
+          break;
+        }
+      brd = dist;
+      bestRide = { t: "ride", o, seat };
+    }
+    if (bestRide && (!bestVeh || brd < bv + 0.3)) {
+      // a venue door right here wins (E enters the bar, not your friend's car)
+      const door = this.d.world.venueNear(p.x, p.z, 2.5);
+      if (!door || Math.hypot(door.door[0] - p.x, door.door[1] - p.z) > brd) return bestRide;
+    }
     // Venue doors win: near a door (2.5 m) the rack only counts if it is closer than the door and we face it.
     if (bestRack) {
       const door = this.d.world.venueNear(p.x, p.z, 2.5);
@@ -225,12 +268,16 @@ export class DriveSystem {
     const d = driveOf(s);
     const p = s.player;
     if (p.mode === "drive") {
+      if (d.ride && d.current < 0) {
+        const who = `riding with ${esc(d.ride.nick)}`;
+        return Math.abs(d.ride.speed) < 4.2 ? `<b>E</b> Get out · ${who}` : `<b>E</b> Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!) · ${who}`;
+      }
       if (d.current < 0) return "";
       const v = currentVehicle(s);
       if (!v) return "";
       if (d.police && d.police.phase === "chase") return "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)";
       if (v.stuckT > 2) return "Stuck! <b>S</b> reverse · <b>E</b> abandon the vehicle";
-      return Math.abs(v.speed) < 4 ? "<b>E</b> Get out · <b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake" : "<b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake";
+      return Math.abs(v.speed) < 4 ? "<b>E</b> Get out · <b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake" : `<b>E</b> Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!) · <b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake`;
     }
     const t = this.findTarget(s);
     if (!t) return null;
@@ -259,6 +306,12 @@ export class DriveSystem {
         return `<b>E</b> Return the stolen ${esc(driveOf(s).skis?.label ?? "skis")} (karma)`;
       case "skisOff":
         return `<b>Q</b> Skis off first, then <b>E</b> to take the ${esc(t.label)}`;
+      case "ride": {
+        const what = rideName(t.o.car.kind);
+        if (!t.seat) return `${esc(t.o.nick)}'s ${what} is full`;
+        if (Math.abs(t.o.car.speed) > 3) return `${esc(t.o.nick)}'s ${what} is moving: wait for them to stop`;
+        return `<b>E</b> Hop in with ${esc(t.o.nick)}${t.o.car.kind === "kicksled" ? " (sit on the kick sled)" : t.o.car.kind === "snowmobile" ? " (ride on the back)" : ""}`;
+      }
       case "exit":
         return null;
     }
@@ -294,6 +347,7 @@ export class DriveSystem {
       }
       if (code === "KeyE") {
         if (d.current >= 0) commands.push({ type: "drive", cmd: { a: "exit" } });
+        else if (d.ride) commands.push({ type: "drive", cmd: { a: "hopOut" } });
         return true;
       }
       // no punching / fast-forward / map hotkeys that make no sense at the wheel
@@ -358,6 +412,11 @@ export class DriveSystem {
       case "skisOff":
         commands.push({ type: "toggleSkis" });
         return true;
+      case "ride": {
+        const c = t.o.car;
+        if (t.seat && Math.abs(c.speed) <= 3) push({ a: "hopIn", driver: t.o.id, nick: t.o.nick, kind: c.kind, seat: t.seat, x: c.x, y: c.y, z: c.z, yaw: c.yaw });
+        return true;
+      }
       default:
         return false;
     }
@@ -414,6 +473,8 @@ export class DriveSystem {
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
       this.hidden = want;
     }
+
+    this.updateRide(s, dt, paused);
 
     // vehicles
     const live = new Set<number>();
@@ -561,8 +622,16 @@ export class DriveSystem {
       (pf.s.material as THREE.SpriteMaterial).opacity = 0.55 * (1 - k);
     }
 
+    // the local car, for drawing remote passengers in it
+    const om = cur ? this.models.get(cur.id) : undefined;
+    // (seats sit a little lower in these models than in the simple remote boxes)
+    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y - (VEHICLE_SPECS[cur.kind].enclosed ? 0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind } : null;
+
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
-    if (p.mode === "drive") {
+    if (p.mode === "drive" && d.ride && d.current < 0) {
+      avatar.visible = !VEHICLE_SPECS[d.ride.kind]?.enclosed; // passenger: sits at pos (the seat)
+      avatar.rotation.y = d.ride.yaw;
+    } else if (p.mode === "drive") {
       if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
       else {
         const m = this.models.get(cur.id);
@@ -599,10 +668,58 @@ export class DriveSystem {
       this.hud.setBrush(null);
     }
     const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
-    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? vis.frost ?? 0 : 0, time);
+    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? vis.frost ?? 0 : 0, time, driveOf(s).leanOut ?? 0);
 
     if (!paused && cur) this.pushNpcs(s, cur, dt);
     this.hud.update(s);
+  }
+
+  /** Passenger: follow the driver's car every frame; drop out if the driver leaves, vanishes or teleports. */
+  private updateRide(s: SimState, dt: number, paused: boolean): void {
+    const d = driveOf(s);
+    const r = s.player.mode === "drive" && d.current < 0 ? d.ride : null;
+    if (!r) {
+      this.rideLostT = 0;
+      this.rideOutSent = false;
+      if (this.rideCam) {
+        disposeModel(this.rideCam);
+        this.rideCam = null;
+        this.rideCamKind = "";
+      }
+      return;
+    }
+    const c = this.net?.rideCar(r.driver) ?? null;
+    if (c && Math.hypot(c.x - r.x, c.z - r.z) < 30) {
+      r.x = c.x;
+      r.y = c.y;
+      r.z = c.z;
+      r.yaw = c.yaw;
+      r.speed = c.speed;
+      this.rideLostT = 0;
+    } else if (!paused) {
+      this.rideLostT += dt;
+      if (this.rideLostT > 1.2 && !this.rideOutSent && this.cmds) {
+        this.rideOutSent = true;
+        r.speed = 0;
+        const net = this.net;
+        const there = net?.client.isOnline ? net.remotes.map.get(r.driver) : undefined;
+        const why = !net?.client.isOnline
+          ? "The connection dropped and so did your ride. You climb out."
+          : !there
+            ? `${r.nick} vanished into thin air (flew home?). You climb out of the empty ${rideName(r.kind)}.`
+            : c || there.cur?.mode === "drive"
+              ? `${r.nick} drove off without you. Rude. You're left standing in the snow.`
+              : `${r.nick} got out, so you get out too.`;
+        this.cmds.push({ type: "drive", cmd: { a: "hopOut", why } });
+      }
+    }
+    // an invisible model of the driver's vehicle drives the chase camera
+    if (this.rideCamKind !== r.kind) {
+      if (this.rideCam) disposeModel(this.rideCam);
+      this.rideCam = makeVehicleModel(r.kind, "#888888");
+      this.rideCamKind = r.kind;
+    }
+    this.place(this.rideCam!, r.x, r.z, r.yaw, r.kind, 0, 0, dt);
   }
 
   private place(m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number): void {
@@ -659,7 +776,8 @@ export class DriveSystem {
     const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
     const spd = v.speed;
     this.dodgeT -= dt;
-    for (const b of npcBodies(this.d.npcs)) {
+    // people / reindeer: src/drive/impacts.ts takes over when installed (run-overs, dodging)
+    for (const b of this.peopleHandled ? [] : npcBodies(this.d.npcs)) {
       if (b.r > 1.2) continue; // vehicles are handled below
       const dx = b.x - v.x, dz = b.z - v.z;
       if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
@@ -752,9 +870,10 @@ export class DriveSystem {
       return false;
     }
     const v = currentVehicle(s);
-    const m = v ? this.models.get(v.id) : this.taxi;
-    const yaw = v ? v.yaw : d.taxi?.yaw ?? p.yaw;
-    const speed = v ? v.speed : d.taxi?.speed ?? 0;
+    const ride = !v && d.ride ? d.ride : null;
+    const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
+    const yaw = v ? v.yaw : ride ? ride.yaw : d.taxi?.yaw ?? p.yaw;
+    const speed = v ? v.speed : ride ? ride.speed : d.taxi?.speed ?? 0;
     if (!m) return false;
     if (!this.wasDriving) {
       this.wasDriving = true;
@@ -838,6 +957,10 @@ export class DriveSystem {
     }
     return true;
   }
+}
+
+function rideName(kind: VehicleKind): string {
+  return kind === "kicksled" ? "kick sled" : kind === "snowmobile" ? "snowmobile" : kind === "snowcat" ? "piste groomer" : kind === "police" ? "poliisi van" : kind;
 }
 
 function esc(s: string): string {

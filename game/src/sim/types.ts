@@ -88,6 +88,12 @@ export interface PlayerState {
   airTime: number;
   pisteId: string | null;
   onRoad: boolean;
+  /** Air trick in progress (sim/tricks.ts; absent on old saves) */
+  trick?: import("./tricks").TrickState | null;
+  /** Sliding down the hill on your butt (mode "ski" without skis; absent on old saves) */
+  butt?: boolean;
+  buttStill?: number;
+  buttMoved?: boolean;
 }
 
 export interface Stats {
@@ -130,6 +136,12 @@ export interface SimState {
   drive?: import("./driveTypes").DriveState;
   /** Brawls: heat, knockdowns, bar bans, putka (sim/brawl.ts; old saves lack it) */
   brawl?: import("./brawl").BrawlState;
+  /** Hands: held drink / cigarette, smokes, things put down outdoors (sim/carry.ts; old saves lack it) */
+  carry?: import("./carry").CarryState;
+  /** Lake ice: cracking, holes, swimming, wrecks (sim/ice.ts; old saves lack it) */
+  ice?: import("./ice").IceState;
+  /** Party tracker: drinks today, regulars, achievements, drinking contests (sim/party.ts; old saves lack it) */
+  party?: import("./party").PartyState;
 }
 
 /** Continuous input sampled each tick. */
@@ -156,15 +168,28 @@ export type ItemId =
   | "water"
   | "coffee"
   | "liftpass"
-  | "rental";
+  | "rental"
+  | "smokes"
+  | "salmari"
+  | "fisu"
+  | "jaloviina"
+  | "vissy"
+  | "cider"
+  | "teraglogi"
+  | "minttu"
+  | "gambina"
+  | "kuohari"
+  | "metri"
+  | "pontikka"
+  | "flask";
 
-export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto";
+export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
 
 export type Command =
   | { type: "buy"; item: ItemId }
   | { type: "enter"; venueId: string }
   | { type: "leave" }
-  | { type: "toggleSkis" }
+  | { type: "toggleSkis"; butt?: boolean }
   | { type: "rideLift"; liftId: string }
   | { type: "fastForward"; on: boolean }
   | { type: "act"; action: ActionId }
@@ -173,6 +198,8 @@ export type Command =
   | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
   /** Punches, getting hit, police (sim/brawl.ts) */
   | { type: "brawl"; cmd: import("./brawl").BrawlCommand }
+  /** Sip / smoke / put down / pick up (sim/carry.ts) */
+  | { type: "carry"; cmd: import("./carry").CarryCommand }
   /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */

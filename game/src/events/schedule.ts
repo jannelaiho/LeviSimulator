@@ -1,0 +1,143 @@
+/**
+ * The day's happenings. Pure function of (day, places): every client computes the same schedule, so
+ * online players roughly agree on what is on where (no network traffic needed).
+ * Times are absolute game minutes (Day 1 00:00 = 0). 1 game minute = 1 real second.
+ */
+import { hash01 } from "../npc/rng";
+import type { Pt } from "../types";
+import { doorFront, type Places } from "./places";
+
+export type HappeningKind =
+  | "torch"
+  | "fireworks"
+  | "aurora"
+  | "reindeer"
+  | "slalom"
+  | "foam"
+  | "live"
+  | "sculpture"
+  | "sauna"
+  | "bus"
+  | "polttarit"
+  | "storm"
+  | "santa"
+  | "celeb";
+
+export interface Happening {
+  id: string;
+  kind: HappeningKind;
+  icon: string;
+  title: string;
+  place: string;
+  /** announcement tail, e.g. "free glögi at the bottom!" */
+  blurb: string;
+  /** marker position (moving events: where it starts) */
+  x: number;
+  z: number;
+  start: number;
+  end: number;
+  /** when the 📣 toast fires; -1 = surprise (toast at start) */
+  announce: number;
+  /** not listed in "Today in Levi" before it starts */
+  surprise?: boolean;
+}
+
+const SEED = 0x1e71;
+const KINDS: HappeningKind[] = ["torch", "fireworks", "aurora", "reindeer", "slalom", "foam", "live", "sculpture", "sauna", "bus", "polttarit", "storm", "santa", "celeb"];
+const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
+
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+/** The trip starts on a Friday. */
+export const weekday = (day: number) => (4 + day - 1) % 7;
+export const weekdayName = (day: number) => WEEKDAYS[weekday(day)];
+
+export const CELEBS = [
+  { name: "Teemu \"Turbo\" Sorakuja", what: "three-time Lapland rally champion" },
+  { name: "Jarkko \"Lentäjä\" Hyppönen", what: "ski-jump legend (longest jump: 2019, into a hot tub)" },
+  { name: "Minna Mäkiraketti", what: "Olympic moguls silver medallist & reality-TV sauna judge" },
+] as const;
+export const celebOf = (day: number) => CELEBS[Math.floor(r(day, "celeb", 9) * CELEBS.length) % CELEBS.length];
+
+export const REINDEER = ["Salama", "Pörrö", "Turbo-Tonttu", "Lumipallo", "Rudolfin Serkku", "Pertti"] as const;
+export const REINDEER_ODDS = [3, 4, 5, 6, 8, 12];
+
+export function mmToClock(m: number): string {
+  const t = ((Math.floor(m) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+}
+
+/** Storm window for a day (null when calm). */
+function stormOf(day: number): [number, number] | null {
+  if (day === 1 || r(day, "storm") > 0.28) return null;
+  const st = 10 * 60 + Math.floor(r(day, "storm", 1) * 6) * 60;
+  return [st, st + 90 + Math.floor(r(day, "storm", 2) * 4) * 15];
+}
+
+export function dayPlan(day: number, P: Places): Happening[] {
+  const D = (day - 1) * 1440;
+  const out: Happening[] = [];
+  const wd = weekday(day);
+  const add = (kind: HappeningKind, icon: string, title: string, place: string, blurb: string, at: Pt, h0: number, h1: number, lead = 45, surprise = false) => {
+    const start = D + Math.round(h0 * 60), end = D + Math.round(h1 * 60);
+    out.push({ id: `${day}:${kind}:${out.filter((e) => e.kind === kind).length}`, kind, icon, title, place, blurb, x: at[0], z: at[1], start, end, announce: surprise ? -1 : start - lead, surprise });
+  };
+  const storm = stormOf(day);
+  if (storm) add("storm", "🌨️", "Whiteout warning", "on the whole fell", "lifts on hold, visibility: your own nose", P.square, storm[0] / 60, storm[1] / 60, 60);
+
+  // morning bus + afternoon bus
+  const bus = (h: number, salt: number) => add("bus", "🚌", "Tour bus from Kittilä airport", "on the village main road", "brace for suitcases", P.bus.path.at(P.bus.stop) as unknown as Pt, h + Math.floor(r(day, "bus", salt) * 3) * 0.25, h + 0.6 + Math.floor(r(day, "bus", salt) * 3) * 0.25, 30);
+  bus(11.25, 1);
+  bus(16.75, 2);
+
+  if (day === 1 || r(day, "sculpture") < 0.55)
+    add("sculpture", "☃️", "Snow sculpture contest", "at the village square", "carving all day, vote 16:00–17:00 (P)", P.sculptures[0] ?? P.square, 10, 17, 30);
+  add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
+  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (P), €150 for the winner", P.slalom.office, 13, 15, 45);
+  if (r(day, "reindeer") < 0.75 || day === 1)
+    add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (P) until 14:20", P.field.stand, 14, 15, 45);
+  if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))
+    add("sauna", "🧖", "Sauna marathon & avanto dip", `at the ${P.sauna.name}`, "last one in the löyly wins €100", doorFront(P.sauna, 3), 15.5, 16.5, 40);
+  if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
+  add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, 18, 20, 50);
+  if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
+  if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
+    add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (P)", P.barRoute[0], 20, 25, 30);
+  if (day === 1 || wd === 4 || wd === 5)
+    add("fireworks", "🎆", day === 1 ? "Welcome fireworks" : "Fireworks over Sirkka", "above the village square", "best seen from the square", P.square, 22, 22.75, 60);
+  // surprises
+  const ch = 13 + Math.floor(r(day, "celeb") * 7 * 4) / 4;
+  const c = celebOf(day);
+  add("celeb", "🤳", `Celebrity sighting: ${c.name}`, "in the village", "get a selfie (P)!", P.barRoute[Math.floor(r(day, "celeb", 3) * P.barRoute.length) % P.barRoute.length], ch, ch + 0.9, 0, true);
+  if (r(day, "aurora") < 0.6 || day === 1) {
+    let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
+    if (day === 1) a0 = 20.5;
+    if (storm && storm[1] / 60 > a0 - 1) a0 = Math.max(a0, storm[1] / 60 + 1);
+    add("aurora", "🌌", "Revontulet (northern lights)", "in the northern sky", "look north!", P.square, a0, a0 + 1.5 + r(day, "aurora", 2) * 1.5, 0, true);
+  }
+  out.sort((a, b) => a.start - b.start);
+  return out;
+}
+
+/** Aurora forecast line for the panel (honest-ish: it predicts tonight's surprise). */
+export function auroraForecast(plan: Happening[]): string {
+  return plan.some((h) => h.kind === "aurora") ? "Aurora forecast: KP 5 — good chance after dark, look north" : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";
+}
+
+/** Who wins the reindeer race (deterministic per event). Underdogs win more than they should. */
+export function raceOrder(h: Happening): number[] {
+  const day = Math.floor(h.start / 1440) + 1;
+  const idx = REINDEER.map((_, i) => i);
+  const score = idx.map((i) => r(day, "reindeer", 20 + i) * (1 + REINDEER_ODDS[i] * 0.05) + (i === 5 && r(day, "reindeer", 40) < 0.2 ? 2 : 0));
+  return idx.sort((a, b) => score[b] - score[a]);
+}
+
+export function sculptureWinner(h: Happening, n: number): number {
+  return Math.floor(hash01(h.start, 77, SEED) * n) % Math.max(1, n);
+}
+
+/** NPC slalom times (seconds) for this event. */
+export function slalomField(h: Happening, length: number): { name: string; t: number }[] {
+  const names = ["Aatu Pujottelija", "Heidi Keppi", "Sven Svängen", "Moonika Mutka", "Kalle Kumpare", "Ski school Kevin"];
+  const base = length / 10.5;
+  return names.map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(h.start, i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 })).sort((a, b) => a.t - b.t);
+}

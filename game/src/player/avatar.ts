@@ -125,6 +125,15 @@ export class Avatar {
       t.armOutR += flail * 1.1;
       t.shL += flail * Math.sin(time * 13) * 0.6;
       t.shR -= flail * Math.sin(time * 11) * 0.6;
+      if (!p.grounded) {
+        // on-foot jump: knees tucked, arms up
+        t.kneeL += 0.9;
+        t.kneeR += 0.9;
+        t.armOutL += 0.5;
+        t.armOutR += 0.5;
+        t.shL -= 1.2;
+        t.shR -= 1.2;
+      }
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (!p.grounded) {

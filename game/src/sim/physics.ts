@@ -97,9 +97,30 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
   collide(s, w, 0.4);
-  p.y = w.heightAt(p.x, p.z);
-  p.vy = 0;
-  p.grounded = true;
+  const ground = w.heightAt(p.x, p.z);
+  // Jump on foot (Space). Drunk = lower, wobblier jumps and the odd faceplant on landing.
+  if (p.grounded && inp.jump && st.energy > 3) {
+    p.vy = 3.8 * (1 - 0.3 * drunk) * (inp.run ? 1.1 : 1);
+    p.grounded = false;
+    st.energy = clamp(st.energy - 0.3, 0, 100);
+  }
+  if (!p.grounded) {
+    p.vy -= G * dt;
+    p.y += p.vy * dt;
+    if (p.y <= ground) {
+      p.y = ground;
+      p.vy = 0;
+      p.grounded = true;
+      if (drunk > 0.5 && rand(s) < (drunk - 0.5) * 0.8) {
+        p.stumbleX += (rand(s) - 0.5) * 6;
+        p.stumbleZ += (rand(s) - 0.5) * 6;
+        toast(s, pick(s, ["You stick the landing. With your face.", "Gravity: 1, You: 0.", "A graceful jump, a less graceful arrival."]), "drunk");
+      }
+    }
+  } else {
+    p.y = ground;
+    p.vy = 0;
+  }
   p.speed = Math.hypot(p.vx, p.vz);
   p.walkPhase += p.speed * dt * 2.4;
   p.tuck = false;

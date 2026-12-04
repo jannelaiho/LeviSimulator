@@ -58,7 +58,7 @@ export class HelpScreen {
     const rows: [string, string][] = [
       ["W A S D", "Walk (camera-relative) · on skis: W push / tuck, A/D carve, S snowplough"],
       ["Shift", "Run"],
-      ["Space", "Jump (on skis)"],
+      ["Space", "Jump"],
       ["Mouse", "Look around · wheel = zoom"],
       ["Q", "Skis on / off (rent them first)"],
       ["E", "Enter venue · ride lift · leave venue"],

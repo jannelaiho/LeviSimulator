@@ -3,6 +3,7 @@
  * plus a tiny running-person figure for angry owners and evicted drivers.
  */
 import * as THREE from "three";
+import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
 
 const MAT = {
@@ -46,7 +47,7 @@ export interface VehicleModel {
 }
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+  const mesh = new THREE.Mesh(roundBox(w, h, d), m);
   mesh.position.set(x, y, z);
   g.add(mesh);
   return mesh;

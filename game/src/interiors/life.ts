@@ -247,6 +247,8 @@ export class InteriorLife {
   private active: Npc[] = [];
   private occ = -1;
   pLook: Look = playerLook();
+  /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
+  pOverlay: ((p: Pose) => void) | null = null;
   private pPose = newPose();
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
@@ -492,6 +494,7 @@ export class InteriorLife {
       }
     }
     if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
+    if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
     // smooth
     const cur = this.pPose as unknown as Record<string, number | boolean>;
     const tgt = p as unknown as Record<string, number | boolean>;

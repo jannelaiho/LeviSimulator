@@ -84,6 +84,8 @@ export interface PlayerState {
   speed: number;
   tuck: boolean;
   plough: boolean;
+  /** ski pole-push stroke phase 0..1 (undefined = not poling); render hint + physics pulse */
+  pole?: number;
   walkPhase: number;
   airTime: number;
   pisteId: string | null;
@@ -142,6 +144,8 @@ export interface SimState {
   ice?: import("./ice").IceState;
   /** Party tracker: drinks today, regulars, achievements, drinking contests (sim/party.ts; old saves lack it) */
   party?: import("./party").PartyState;
+  /** Weapons in hand, petty crime, odd jobs (sim/crime.ts; old saves lack it) */
+  crime?: import("./crime").CrimeState;
 }
 
 /** Continuous input sampled each tick. */
@@ -154,7 +158,7 @@ export interface SimInput {
   camYaw: number;
   /** Held Space while driving (sim/vehicle.ts) */
   handbrake?: boolean;
-  /** Held B: brush snow off / dig out a vehicle (sim/vehicle.ts) */
+  /** Held hold-E on foot / hold-Q at the wheel (or the old B): brush snow off / dig out a vehicle, max wipers (sim/vehicle.ts) */
   brush?: boolean;
 }
 
@@ -193,13 +197,15 @@ export type Command =
   | { type: "rideLift"; liftId: string }
   | { type: "fastForward"; on: boolean }
   | { type: "act"; action: ActionId }
-  | { type: "teleport"; x: number; z: number }
+  | { type: "teleport"; x: number; z: number; yaw?: number }
   /** Vehicles / taxi / stolen skis (sim/vehicle.ts) */
   | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
   /** Punches, getting hit, police (sim/brawl.ts) */
   | { type: "brawl"; cmd: import("./brawl").BrawlCommand }
   /** Sip / smoke / put down / pick up (sim/carry.ts) */
   | { type: "carry"; cmd: import("./carry").CarryCommand }
+  /** Weapons, robbery, jobs, chats with the poliisi (sim/crime.ts) */
+  | { type: "crime"; cmd: import("./crime").CrimeCommand }
   /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */

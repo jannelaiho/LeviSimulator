@@ -45,6 +45,7 @@ export class PoliceGlue {
     o.driving = p.mode === "drive";
     o.playerDown = (s.brawl?.downT ?? 0) > 0 || p.mode === "crashed";
     o.drunk = s.stats.intox / 100;
+    o.talk = !!q?.talk && !o.driving;
     o.door = null;
     if (p.mode === "inside") {
       const id = p.venueId ?? s.interior?.id.split(":")[0] ?? null;

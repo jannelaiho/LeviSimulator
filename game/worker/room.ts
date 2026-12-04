@@ -20,6 +20,14 @@ import {
   HIT_RANGE_CM,
   HIT_CAR,
   HIT_SKI,
+  HIT_THROW,
+  THROW_RANGE_CM,
+  WEAPON_MAX,
+  ROB_RANGE_CM,
+  ROB_MAX,
+  ROB_ANSWER_MS,
+  ROB_MIN_MS,
+  F,
   CAR_HIT_RANGE_CM,
   MODES,
   MAX_MSG_BYTES,
@@ -29,7 +37,10 @@ import {
   PING_MIN_MS,
   PING_RANGE_CM,
   PROTO,
+  QUEST_BURST,
+  QUEST_RATE,
   ROOM_CAP,
+  validQuest,
   validLook,
   validState,
   type Welcome,
@@ -61,6 +72,13 @@ interface Conn {
   hitT: number;
   /** last "meet here" ping (ms) */
   pingT?: number;
+  /** last robbery attempt sent by this player (ms) */
+  robT?: number;
+  /** who is currently robbing this player, and since when (the victim must answer within ROB_ANSWER_MS) */
+  robBy?: { id: number; t: number } | null;
+  /** quest message token bucket (src/quests) */
+  questTok?: number;
+  questT?: number;
   strikes: number;
   dirty: boolean;
 }
@@ -186,8 +204,11 @@ export class Room extends DurableObject<Env> {
         if (c.hitTok < 1) return this.strike(ws, c, 1);
         c.hitTok -= 1;
         const tid = m[1], kind = m[2];
-        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI)) return this.strike(ws, c, 1);
+        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW)) return this.strike(ws, c, 1);
         const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
+        // improvised weapon index (swings / throws); fists = 0
+        const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
+        if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
         const a = c.a.s, t = target?.a.s;
@@ -201,8 +222,38 @@ export class Room extends DurableObject<Env> {
         }
         // swings and ski collisions: attacker on foot / skis (states are 10 Hz, so "walk" a moment ago is fine)
         if (!BRAWL_MODES.has(a[4])) return;
-        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > HIT_RANGE_CM) return;
-        this.broadcast(kind === HIT_SKI ? ["X", c.a.id, tid, kind, a[0], a[2], kmh] : ["X", c.a.id, tid, kind, a[0], a[2]]);
+        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
+        if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
+        else if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+        else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
+        return;
+      }
+      case "r": {
+        // going through a knocked-down player's pockets: both outdoors, close, target down (by its last state)
+        if (now - (c.robT ?? 0) < ROB_MIN_MS) return;
+        const tid = m[1];
+        if (typeof tid !== "number" || tid === c.a.id) return this.strike(ws, c, 1);
+        let target: Conn | null = null;
+        for (const o of this.conns.values()) if (o.a.id === tid) target = o;
+        const a = c.a.s, t = target?.a.s;
+        if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
+        if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
+        if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
+        if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return; // one robber at a time
+        c.robT = now;
+        target.robBy = { id: c.a.id, t: now };
+        for (const [w2, o] of this.conns) if (o === target) this.send(w2, ["R", c.a.id, c.a.nick]);
+        return;
+      }
+      case "g": {
+        // the victim's answer: only to the player who is robbing them right now, capped
+        const rid = m[1], amt = m[2];
+        const rb = c.robBy;
+        if (typeof rid !== "number" || typeof amt !== "number" || !Number.isFinite(amt)) return this.strike(ws, c, 1);
+        if (!rb || rb.id !== rid || now - rb.t > ROB_ANSWER_MS) return;
+        c.robBy = null;
+        const euros = Math.max(0, Math.min(ROB_MAX, Math.round(amt)));
+        for (const [w2, o] of this.conns) if (o.a.id === rid) this.send(w2, ["G", c.a.id, c.a.nick, euros]);
         return;
       }
       case "p": {
@@ -219,6 +270,17 @@ export class Room extends DurableObject<Env> {
         const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
         c.pingT = now;
         this.broadcast(["P", c.a.id, c.a.nick, Math.round(x), Math.round(z), label, now]);
+        return;
+      }
+      case "q": {
+        // quest / co-op message: validated + rate-limited relay; clients derive the quest state themselves
+        c.questTok = Math.min(QUEST_BURST, (c.questTok ?? QUEST_BURST) + ((now - (c.questT ?? now)) / 1000) * QUEST_RATE);
+        c.questT = now;
+        if (c.questTok < 1) return this.strike(ws, c, 1);
+        const q = validQuest(m[1], m[2], m[3]);
+        if (!q) return this.strike(ws, c, 2);
+        c.questTok -= 1;
+        this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
       }
       default:

@@ -9,6 +9,33 @@ import { type Command, type SimState, type SwingKind } from "../sim";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import type { Net } from "../net";
+import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapons";
+import type { Body } from "../npc";
+
+/** What happened at a swing's impact frame (src/player/crime.ts: durability, blood, shovelling). */
+export interface StrikeInfo {
+  kind: SwingKind;
+  hit: boolean;
+  knockedDown: boolean;
+  pvp: boolean;
+  victim: Body | null;
+  x: number;
+  y: number;
+  z: number;
+  fx: number;
+  fz: number;
+}
+
+/** Improvised weapons + blood (src/player/crime.ts) plug in here. */
+export interface StrikeHooks {
+  /** LMB / Shift+LMB: true = handled (e.g. a snowball was thrown instead of a swing) */
+  swing(kind: SwingKind): boolean;
+  /** the weapon for this strike: NPC modifier, wire index, reach */
+  weapon(kind: SwingKind): { mod: AttackMod | null; wi: number; reach: number };
+  struck(info: StrikeInfo): void;
+  /** the local player got hit (blood) */
+  playerHit(strength: number, dx: number, dz: number): void;
+}
 
 export class BrawlGlue {
   private seq = -1;
@@ -16,6 +43,10 @@ export class BrawlGlue {
   private head = new THREE.Vector3();
   /** set once multiplayer is up: swings can land on other players */
   net: Net | null = null;
+  /** weapons / blood (src/player/crime.ts) */
+  hooks: StrikeHooks | null = null;
+  /** a small info toast (weapons that don't knock you down still deserve a mention) */
+  toast: ((text: string) => void) | null = null;
 
   /** Connect to multiplayer: hits on/from other players. */
   connectNet(net: Net): void {
@@ -24,20 +55,26 @@ export class BrawlGlue {
       this.npcs.pow(text, x, y, z, big);
       playFx(big ? "big" : "hit", 0.45);
     };
-    net.onHitByPlayer = (kind, nick, ax, az) => {
+    net.onHitByPlayer = (kind, nick, ax, az, weapon) => {
       const p = this.getState().player;
       let dx = p.x - ax, dz = p.z - az;
       const d = Math.hypot(dx, dz) || 1;
       dx /= d;
       dz /= d;
-      const strength = kind === "haymaker" ? 2 : 1;
-      const text = kind === "haymaker" ? `${nick} lands a haymaker on you. KA-BOOM.` : `${nick} sends you into the snow.`;
+      const strength = pvpStrength(kind, weapon);
+      const wid = weaponAt(weapon);
+      const def = wid ? WEAPONS[wid] : null;
+      const text = def
+        ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}. ${def.hit[0]}`
+        : kind === "haymaker" ? `${nick} lands a haymaker on you. KA-BOOM.` : `${nick} sends you into the snow.`;
       this.commands.push({ type: "brawl", cmd: { a: "getHit", strength, dx, dz, by: "person", text } });
       if (kind === "shove") {
         p.vx += dx * 3;
         p.vz += dz * 3;
       }
-      playFx(kind === "haymaker" ? "big" : "hit", 0.6);
+      if (def && !def.blood) this.toast?.(text);
+      else this.hooks?.playerHit(strength, dx, dz);
+      playFx(strength > 1 ? "big" : "hit", 0.6);
     };
   }
 
@@ -47,7 +84,10 @@ export class BrawlGlue {
     private commands: Command[],
     private getState: () => SimState,
   ) {
-    npcs.onPlayerHit = (h) => commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text } });
+    npcs.onPlayerHit = (h) => {
+      commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text } });
+      if (h.by !== "deer") this.hooks?.playerHit(h.strength, h.dx, h.dz);
+    };
     npcs.onArrest = () => {
       const s = this.getState();
       if (s.player.mode === "inside" || s.blackout) return;
@@ -60,6 +100,7 @@ export class BrawlGlue {
   swing(kind: SwingKind): void {
     const p = this.getState().player;
     if (p.mode !== "walk" && p.mode !== "ski") return;
+    if (this.hooks?.swing(kind)) return;
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind } });
   }
 
@@ -72,9 +113,12 @@ export class BrawlGlue {
     if (this.seq < 0) this.seq = b.strikeSeq; // fresh state / loaded save: don't replay old swings
     if (b.strikeSeq !== this.seq) {
       this.seq = b.strikeSeq;
-      const pvp = !b.strikeMiss && p.mode !== "inside" ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw) : null;
+      const wpn = this.hooks?.weapon(b.strikeKind) ?? { mod: null, wi: 0, reach: 0 };
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const pvp = !b.strikeMiss && p.mode !== "inside" ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw, wpn.wi, wpn.reach) : null;
       if (pvp) {
-        this.npcs.pow(b.strikeKind === "shove" ? "SHOVE!" : b.strikeKind === "haymaker" ? "KA-BOOM!" : "POW!", pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
+        this.npcs.pow(wpn.mod?.burst ?? (b.strikeKind === "shove" ? "SHOVE!" : b.strikeKind === "haymaker" ? "KA-BOOM!" : "POW!"), pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
+        this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
         playFx(b.strikeKind === "haymaker" ? "big" : "hit", 0.55);
         const v = this.world.venueNear(p.x, p.z, 28);
         const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
@@ -83,7 +127,8 @@ export class BrawlGlue {
           cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
         });
       } else {
-        const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss);
+        const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss, wpn.mod);
+        this.hooks?.struck({ kind: b.strikeKind, hit: r.hit, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
         const deer = r.victim?.kind === "deer";
         const v = r.hit && !deer ? this.world.venueNear(p.x, p.z, 28) : null;
         const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");

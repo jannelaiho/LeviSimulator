@@ -5,8 +5,10 @@
  *
  * main.ts hooks:
  *   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
- *   controls.onPress:   if (drive.onKey(code, state, commands)) return;
- *   promptText():       const dp = drive.prompt(state); if (dp !== null) return dp;
+ *   E / Q (src/player/actions.ts, registered in main.ts): eLabel / eRun, brushLabel / startBrush (hold E),
+ *                       driving / hornNow (Q at the wheel; hold Q = SimInput.brush = wipers + lean out)
+ *   controls.onPress:   if (drive.onKey(code, state, commands)) return;   (taxi picker digits + old-key aliases)
+ *   promptText():       drive.info(state) (handbrake hint, police chase, riding with …)
  *   frame (render):     drive.update(state, pos, dt, clock, paused, avatar.root) after avatar.update()
  *                       if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(...)
  *   online:             drive.connectNet(net, commands)   (hop in as a passenger with other players)
@@ -262,65 +264,134 @@ export class DriveSystem {
     return null;
   }
 
-  /** HUD prompt for whatever is in reach, or null to let main.ts decide. */
+  /** HUD prompt for whatever is in reach (E / Hold E + info), or null to let main.ts decide. Kept for callers of the old API. */
   prompt(s: SimState): string | null {
+    const e = this.eLabel(s), b = this.brushLabel(s), i = this.info(s);
+    const parts = [e ? `<b>E</b> ${e}` : "", b ? `<b>Hold E</b> ${b}` : "", i?.text ?? ""].filter(Boolean);
+    return parts.length ? parts.join(" · ") : e === null && !i ? null : "";
+  }
+
+  /**
+   * What E does here (HTML label without the key): get out / bail out at the wheel, get in / steal / hijack /
+   * hop in / steal or return skis on foot. "" = E does something but there's nothing to say; null = nothing.
+   */
+  eLabel(s: SimState): string | null {
     if (s.blackout) return null;
     const d = driveOf(s);
     const p = s.player;
     if (p.mode === "drive") {
-      if (d.ride && d.current < 0) {
-        const who = `riding with ${esc(d.ride.nick)}`;
-        return Math.abs(d.ride.speed) < 4.2 ? `<b>E</b> Get out · ${who}` : `<b>E</b> Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!) · ${who}`;
-      }
-      if (d.current < 0) return "";
-      const v = currentVehicle(s);
-      if (!v) return "";
-      if (d.police && d.police.phase === "chase") return "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)";
-      if (v.stuckT > 2) return "Stuck! <b>S</b> reverse · <b>E</b> abandon the vehicle";
-      return Math.abs(v.speed) < 4 ? "<b>E</b> Get out · <b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake" : `<b>E</b> Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!) · <b>V</b> camera · <b>R</b> horn · <b>Space</b> handbrake`;
+      if (d.ride && d.current < 0) return Math.abs(d.ride.speed) < 4.2 ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
+      const v = d.current >= 0 ? currentVehicle(s) : null;
+      if (!v) return null;
+      if (v.stuckT > 2) return "Abandon the vehicle";
+      return Math.abs(v.speed) < 4 ? "Get out" : `Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!)`;
     }
     const t = this.findTarget(s);
     if (!t) return null;
     switch (t.t) {
       case "taxi":
-        return `<b>E</b> Get in the taxi (€${t.fee})`;
+        return `Get in the taxi (€${t.fee})`;
       case "own": {
-        if (t.v.buried) return `<b>Hold B</b> Dig out the ${esc(t.v.name)} (it's in there somewhere)`;
+        if (t.v.buried) return ""; // hold E to dig
         const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
-        if (dirty > 0.15) return `<b>Hold B</b> Brush off snow · <b>E</b> get in the ${esc(t.v.name)} anyway`;
-        return `<b>E</b> Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
+        if (dirty > 0.15) return `Get in the ${esc(t.v.name)} anyway`;
+        return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
       }
-      case "prop":
-        if (t.p.kind === "mound") return "<b>Hold B</b> Dig out the snowed-in car (there's one under this mound)";
-        if (propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled") return `<b>Hold B</b> Brush off snow · <b>E</b> steal the ${t.kind === "snowmobile" ? "snowmobile" : t.kind === "van" ? "van" : "car"} anyway`;
-        if (t.kind === "kicksled") return "<b>E</b> Borrow the kick sled (potkukelkka)";
-        return `<b>E</b> Steal the ${t.kind === "snowmobile" ? "snowmobile" : t.kind === "van" ? "van" : "car"}${licenceBanned(s) ? " (no licence today!)" : ""}`;
+      case "prop": {
+        if (t.p.kind === "mound") return ""; // hold E to dig
+        const what = t.kind === "snowmobile" ? "snowmobile" : t.kind === "van" ? "van" : "car";
+        if (propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled") return `Steal the ${what} anyway`;
+        if (t.kind === "kicksled") return "Borrow the kick sled (potkukelkka)";
+        return `Steal the ${what}${licenceBanned(s) ? " (no licence today!)" : ""}`;
+      }
       case "npc":
         if (!t.kind) return null;
-        return `<b>E</b> Hijack the ${t.kind === "taxi" ? "taxi" : t.kind === "snowmobile" ? "snowmobile" : t.kind === "snowcat" ? "piste groomer" : "car"} (rude!)`;
+        return `Hijack the ${t.kind === "taxi" ? "taxi" : t.kind === "snowmobile" ? "snowmobile" : t.kind === "snowcat" ? "piste groomer" : "car"} (rude!)`;
       case "steal": {
         const m = skiLabel(t.p.id, t.p.kind === "board");
-        return `<b>E</b> Steal ${t.p.kind === "board" ? "the snowboard" : "the skis"} (${esc(m.label)})`;
+        return `Steal ${t.p.kind === "board" ? "the snowboard" : "the skis"} (${esc(m.label)})`;
       }
       case "return":
-        return `<b>E</b> Return the stolen ${esc(driveOf(s).skis?.label ?? "skis")} (karma)`;
+        return `Return the stolen ${esc(driveOf(s).skis?.label ?? "skis")} (karma)`;
       case "skisOff":
-        return `<b>Q</b> Skis off first, then <b>E</b> to take the ${esc(t.label)}`;
+        return `Skis off (then <b>E</b> again for the ${esc(t.label)})`;
       case "ride": {
         const what = rideName(t.o.car.kind);
         if (!t.seat) return `${esc(t.o.nick)}'s ${what} is full`;
         if (Math.abs(t.o.car.speed) > 3) return `${esc(t.o.nick)}'s ${what} is moving: wait for them to stop`;
-        return `<b>E</b> Hop in with ${esc(t.o.nick)}${t.o.car.kind === "kicksled" ? " (sit on the kick sled)" : t.o.car.kind === "snowmobile" ? " (ride on the back)" : ""}`;
+        return `Hop in with ${esc(t.o.nick)}${t.o.car.kind === "kicksled" ? " (sit on the kick sled)" : t.o.car.kind === "snowmobile" ? " (ride on the back)" : ""}`;
       }
       case "exit":
         return null;
     }
   }
 
-  /** Key presses. Returns true if consumed. */
+  /** Hold-E label on foot next to a snowy vehicle or a snow mound (brush / dig), else null. */
+  brushLabel(s: SimState): string | null {
+    const p = s.player;
+    if (s.blackout || (p.mode !== "walk" && p.mode !== "ski")) return null;
+    const t = this.findTarget(s);
+    if (t?.t === "own") {
+      if (t.v.buried) return `Dig out the ${esc(t.v.name)} (it's in there somewhere)`;
+      const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
+      return dirty > 0.15 ? "Brush off the snow" : null;
+    }
+    if (t?.t === "prop") {
+      if (t.p.kind === "mound") return "Dig out the snowed-in car (there's one under this mound)";
+      return propSnow(t.p.id, t.p.kind) > 0.15 && t.kind !== "kicksled" ? "Brush off the snow" : null;
+    }
+    return null;
+  }
+
+  /** Hold E started next to something snowy: a parked prop first becomes a sim vehicle (brushing itself is the held SimInput.brush). */
+  startBrush(s: SimState, commands: Command[]): void {
+    const t = this.findTarget(s);
+    if (t?.t === "prop") commands.push({ type: "drive", cmd: { a: "claimProp", propId: t.p.id, kind: t.kind, x: t.p.x, z: t.p.z, yaw: t.p.yaw + Math.PI, color: t.p.color, mound: t.p.kind === "mound" } });
+  }
+
+  /** At the wheel: the vehicle you control (for the horn / wipers), else null. */
+  driving(s: SimState): VehicleState | null {
+    const d = driveOf(s);
+    return s.player.mode === "drive" && d.current >= 0 ? currentVehicle(s) ?? null : null;
+  }
+
+  /** Q at the wheel. */
+  hornNow(s: SimState): void {
+    const v = this.driving(s);
+    if (v) this.honk(v);
+  }
+
+  /** Non-key info while in a vehicle (only = show nothing else). */
+  info(s: SimState): { text: string; only?: boolean } | null {
+    const d = driveOf(s);
+    const p = s.player;
+    if (p.mode !== "drive" || s.blackout) return null;
+    if (d.ride && d.current < 0) return { text: `riding with ${esc(d.ride.nick)}` };
+    const v = d.current >= 0 ? currentVehicle(s) : null;
+    if (!v) return { text: "" };
+    if (d.police && d.police.phase === "chase") return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
+    if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
+    return { text: Math.abs(v.speed) < 4 ? "<b>Space</b> handbrake · <b>Wheel</b> zoom / hood cam" : "<b>Space</b> handbrake" };
+  }
+
+  /** The taxi phone (map screen button, C alias). */
+  openTaxi(s: SimState): boolean {
+    const p = s.player;
+    if (p.mode !== "walk" && p.mode !== "ski") return false;
+    const dests: TaxiDest[] = this.d.world.features.spawns
+      .filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > 120)
+      .slice(0, 10)
+      .map((q) => ({ name: q.name, x: q.x, z: q.z }));
+    this.hud.openPicker(dests, (q) => taxiFee(s, p.x, p.z, q.x, q.z), s.stats.money);
+    return true;
+  }
+
+  /**
+   * Key presses: the taxi picker's number keys, plus hidden aliases from the old scheme (V hood cam, R horn,
+   * C taxi, B brush). E and Q go through src/player/actions.ts (eRun / brushLabel / hornNow). Returns true if consumed.
+   */
   onKey(code: string, s: SimState, commands: Command[]): boolean {
     const p = s.player;
-    const d = driveOf(s);
     if (this.hud.pickerOpen) {
       const m = /^(Digit|Numpad)([0-9])$/.exec(code);
       if (m) {
@@ -345,30 +416,31 @@ export class DriveSystem {
         this.honk(v);
         return true;
       }
-      if (code === "KeyE") {
-        if (d.current >= 0) commands.push({ type: "drive", cmd: { a: "exit" } });
-        else if (d.ride) commands.push({ type: "drive", cmd: { a: "hopOut" } });
-        return true;
-      }
+      if (code === "KeyE") return this.eRun(s, commands);
       // no punching / fast-forward / map hotkeys that make no sense at the wheel
       return code === "KeyC" || code === "KeyF" || code === "KeyG" || code === "KeyQ";
     }
-    if (code === "KeyC" && (p.mode === "walk" || p.mode === "ski")) {
-      const dests: TaxiDest[] = this.d.world.features.spawns
-        .filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > 120)
-        .slice(0, 10)
-        .map((q) => ({ name: q.name, x: q.x, z: q.z }));
-      this.hud.openPicker(dests, (q) => taxiFee(s, p.x, p.z, q.x, q.z), s.stats.money);
-      return true;
-    }
-    const push = (cmd: Extract<Command, { type: "drive" }>["cmd"]) => commands.push({ type: "drive", cmd });
+    if (code === "KeyC" && (p.mode === "walk" || p.mode === "ski")) return this.openTaxi(s);
     if (code === "KeyB" && (p.mode === "walk" || p.mode === "ski")) {
-      // brushing is held input (SimInput.brush); a parked prop first becomes a sim vehicle
-      const t = this.findTarget(s);
-      if (t?.t === "prop") push({ a: "claimProp", propId: t.p.id, kind: t.kind, x: t.p.x, z: t.p.z, yaw: t.p.yaw + Math.PI, color: t.p.color, mound: t.p.kind === "mound" });
+      this.startBrush(s, commands);
       return true;
     }
-    if (code !== "KeyE" || (p.mode !== "walk" && p.mode !== "ski")) return false;
+    if (code === "KeyE") return this.eRun(s, commands);
+    return false;
+  }
+
+  /** E: do whatever eLabel() says. Returns false if there was nothing to do. */
+  eRun(s: SimState, commands: Command[]): boolean {
+    const p = s.player;
+    const d = driveOf(s);
+    const push = (cmd: Extract<Command, { type: "drive" }>["cmd"]) => commands.push({ type: "drive", cmd });
+    if (p.mode === "drive") {
+      if (d.current >= 0) push({ a: "exit" });
+      else if (d.ride) push({ a: "hopOut" });
+      else return false;
+      return true;
+    }
+    if (p.mode !== "walk" && p.mode !== "ski") return false;
     const t = this.findTarget(s);
     if (!t) return false;
     switch (t.t) {
@@ -884,7 +956,10 @@ export class DriveSystem {
     // mouse: orbit around the vehicle, springs back when idle
     this.orbit -= mouse.dx * 0.0025;
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + mouse.dy * 0.002, -0.1, 0.9);
-    this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + mouse.wheel * 0.1), 0.6, 2.5);
+    // wheel: zoom; scrolling in past the closest zoom switches to the hood camera, scrolling out leaves it
+    if (mouse.wheel < 0 && v && this.zoom <= 0.61) this.hood = true;
+    else if (mouse.wheel > 0 && this.hood) this.hood = false;
+    else this.zoom = THREE.MathUtils.clamp(this.zoom * (1 + mouse.wheel * 0.1), 0.6, 2.5);
     this.idle = mouse.dx !== 0 || mouse.dy !== 0 ? 0 : this.idle + dt;
     if (this.idle > 1.2) this.orbit *= Math.exp(-2.5 * dt);
     let dy = yaw - this.camYaw;

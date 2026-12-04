@@ -298,6 +298,19 @@ export interface DoorInfo {
   venue?: VenueData;
 }
 
+/** The street wall of a venue building (venueWindows.ts cuts shop windows into it). */
+export interface VenueFront {
+  venue: VenueData;
+  /** footprint (outward normal of edge a->b is (-uz, ux)), door edge index, door position along it */
+  pts: Pt[];
+  edge: number;
+  doorS: number;
+  /** floor level at the door, wall top */
+  base: number;
+  top: number;
+  kind: BuildingKind;
+}
+
 const T_SNOW = 0.32;
 
 /** Gable roof over the OBB of a (near-rectangular) footprint, snow-loaded, with fascia and rounded cornice. */
@@ -426,7 +439,7 @@ function protos() {
     corner: (col: THREE.Color) => new Proto([{ geo: box(0.26, 1, 0.26, 0, 0.5, 0), color: col }]),
     icicle: new Proto([{ geo: new THREE.ConeGeometry(0.045, 1, 3, 1, true).rotateX(Math.PI).translate(0, -0.5, 0), color: ICE }]),
     lampBox: new Proto([{ geo: box(0.2, 0.26, 0.12, 0, 0, 0.06), color: c("#ffd9a0") }]),
-    glassDoor: new Proto([{ geo: box(1.6, 2.0, 0.08, 0, 1.05, 0.08), color: c("#ffc884") }]),
+    glassDoor: new Proto([{ geo: box(1.6, 2.0, 0.06, 0, 1.05, 0.16), color: c("#ffc884") }]), // sits in front of the leaf (front face 0.19 vs 0.12): no z-fighting
   };
 }
 
@@ -496,6 +509,8 @@ export class Town {
   lampCount = 0;
   /** One entrance per building (street side); venue entrances carry the venue. */
   readonly doors: DoorInfo[] = [];
+  /** Street walls of venue buildings. */
+  readonly venueFronts: VenueFront[] = [];
   /** Chimney tops [x, y, z] (for smoke). */
   readonly chimneys: number[] = [];
   /** Eave lines near the village centre for Christmas lights: [x0,y0,z0,x1,y1,z1]. */
@@ -758,6 +773,7 @@ export class Town {
         glow.add(x + nx * 1.6, z + nz * 1.6, 4.5, 0.42);
       }
       this.doors.push({ x: x + nx * 0.4, z: z + nz * 0.4, y, nx, nz, kind: bd.kind, venue });
+      if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
 
     // ---- balconies on apartments and hotels; snow drift along the walls; window light spill

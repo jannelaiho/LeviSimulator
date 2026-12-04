@@ -15,6 +15,12 @@ export interface NetHandlers {
   hit(attacker: number, target: number, kind: number, ax: number, az: number, kmh?: number): void;
   /** a player dropped a "meet here" ping (x/z in metres) */
   ping?(id: number, nick: string, x: number, z: number, label: string): void;
+  /** a relayed quest / co-op message (src/quests) */
+  quest?(id: number, nick: string, op: string, qid: string, data: unknown[]): void;
+  /** someone is going through our pockets while we're down (src/player/crime.ts answers with sendLoot) */
+  robbed?(robber: number, nick: string): void;
+  /** the player we robbed handed over `amount` euros */
+  loot?(victim: number, nick: string, amount: number): void;
   status(s: NetStatus, why: string): void;
 }
 
@@ -194,6 +200,15 @@ export class NetClient {
         break;
       case "X":
         if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? m[6] : 0);
+        break;
+      case "Q":
+        if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5])) h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);
+        break;
+      case "R":
+        if (typeof m[1] === "number") h.robbed?.(m[1], String(m[2] ?? "Someone"));
+        break;
+      case "G":
+        if (typeof m[1] === "number" && typeof m[3] === "number") h.loot?.(m[1], String(m[2] ?? "Someone"), m[3]);
         break;
       case "P":
         if (typeof m[1] === "number" && typeof m[3] === "number" && typeof m[4] === "number") h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));

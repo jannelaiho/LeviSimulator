@@ -3,17 +3,18 @@
  * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
  * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
  */
+import { throwPose } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose } from "../npc/anim";
 import { playerLook } from "../npc/look";
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "poleL", "poleR", "skiYawL", "skiYawR",
+  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR",
 ] as const;
 
 function chairProp(): THREE.Group {
@@ -75,8 +76,10 @@ export class Avatar {
   private liftTypes = new Map<string, string>();
   /** brawl state (swings, knockdowns); set by main.ts each frame */
   fight: BrawlState | null = null;
+  /** emote overlay on the target pose (src/player/wheels.ts) */
+  emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
-  hold = { cup: false, sip: 0, smoke: false, drag: 0 };
+  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1 };
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -121,10 +124,11 @@ export class Avatar {
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
     if (mode === "walk") {
-      if (p.speed < 0.25) idlePose(t, time, drunk > 0.4 ? 3 : 2, 1.3);
+      // standing: relaxed (hands on hips when drunk, arms crossed when freezing)
+      if (p.speed < 0.25) idlePose(t, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
       else walkPose(t, p.walkPhase, p.speed);
       rate = 22;
-      if (st.hasSkis) t.skis = 2;
+      if (st.hasSkis) skisOnShoulder(t);
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
@@ -152,6 +156,16 @@ export class Avatar {
       rate = 12;
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      if (p.pole !== undefined && p.grounded) {
+        // double-pole stroke: reach forward, plant, crunch and push both poles back past the hips
+        const c = Math.cos(p.pole * Math.PI * 2);
+        const push = Math.max(0, Math.sin(p.pole * Math.PI * 2));
+        t.shL = t.shR = 0.35 + 0.95 * c;
+        t.elbowL = t.elbowR = 0.35 + 0.35 * (1 - push);
+        t.poleL = t.poleR = -1.2 - 0.5 * push;
+        t.torsoPitch += 0.4 * push;
+        t.crouch += 0.05 * push;
+      }
       if (!p.grounded) {
         // flailing in the air
         const f = Math.min(1, p.airTime * 2);
@@ -204,7 +218,7 @@ export class Avatar {
       }
       rate = 10;
     } else {
-      idlePose(t, time, 2, 0);
+      idlePose(t, time, 5, 0);
     }
 
     const h = this.hold;
@@ -225,8 +239,32 @@ export class Avatar {
         if (!h.cup) t.headPitch -= h.drag * 0.1;
       }
     }
+    if (h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
+      // improvised weapon (src/player/weaponView.ts): carried in the right fist, ready to swing
+      t.shR = 0.45;
+      t.elbowR = 1.15;
+      t.armOutR = 0.25;
+      if (mode === "ski") t.poleR = 2.9;
+    }
+    if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
+      // throwing a snowball / bottle (src/player/crime.ts): wind-up, release, follow-through
+      throwPose(t, h.throwAt);
+      rate = 24;
+    }
+    if (h.busk > 0 && mode === "walk") {
+      // busking: arms out, head back, belting it out (src/player/crime.ts)
+      t.shL = t.shR = 1.0 + 0.25 * Math.sin(time * 3);
+      t.armOutL = t.armOutR = 0.7;
+      t.elbowL = t.elbowR = 0.5;
+      t.headPitch -= 0.25;
+      t.expr = 1;
+      t.rootRoll += Math.sin(time * 2.2) * 0.06;
+    }
     const fr = this.fight;
     if (fr && (mode === "walk" || mode === "ski")) rate = this.fightPose(t, fr, time, rate);
+    // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
+    const em = this.emote?.(t, mode, time);
+    if (em != null) rate = em;
 
     // smooth towards the target pose (snaps on mode change)
     const cur = this.pose as unknown as Record<string, number>;

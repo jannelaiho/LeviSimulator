@@ -17,6 +17,7 @@ import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
 import type { Vehicles } from "./vehicles";
+import { GridNav } from "./nav";
 
 type VanV = NonNullable<Vehicles["police"]>;
 
@@ -40,6 +41,8 @@ export interface PoliceOrders {
   drunk: number;
   /** drive pursuit -> foot: a van parks here and the officers bail out (consumed) */
   handoff: { x: number; z: number; yaw: number } | null;
+  /** they just want a word: walk up, then onTalk (src/player/policeTalk.ts) instead of a tackle */
+  talk?: boolean;
 }
 
 type OfficerMode = "ride" | "chase" | "search" | "wait" | "return";
@@ -58,10 +61,18 @@ interface Van {
   routeT: number;
   gx: number;
   gz: number;
+  /** next line-of-sight check while arriving */
+  losT?: number;
 }
 
 interface Officer extends Body {
   bestD?: number;
+  /** grid-A* waypoints around buildings (src/npc/nav.ts) */
+  nav?: number[] | null;
+  navI?: number;
+  navT?: number;
+  navGX?: number;
+  navGZ?: number;
   stuckT?: number;
   ghostT?: number;
   /** wall-following detour: seconds left and side (-1 / 1) */
@@ -97,6 +108,8 @@ const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "V
 const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
 const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
 const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
+const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
+const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
 const BAIL = ["SEIS! POLIISI!", "Pysähdy!", "Poliisi! Seis!"];
 
 const NAVY = new THREE.Color("#1b2846");
@@ -132,9 +145,15 @@ export class PoliceForce {
   onSeen: ((x: number, z: number) => void) | null = null;
   onCaught: (() => void) | null = null;
   onAssault: (() => void) | null = null;
+  /** an officer walked up for a chat (orders.talk); fired once per approach */
+  onTalk: (() => void) | null = null;
+  private talking = false;
+  private nav: GridNav;
+  private frameNo = 0;
 
   constructor(private world: World, private vehicles: Vehicles, private brawl: Brawl, seed: number) {
     this.rng = new Rng(seed);
+    this.nav = new GridNav(world, 0.45);
     vehicles.policeExternal = true;
   }
 
@@ -358,6 +377,8 @@ export class PoliceForce {
       return;
     }
     this.spawnCd -= dt;
+    this.frameNo++;
+    if (!o.active || !o.talk) this.talking = false;
     const pursue = o.active && !o.driving;
     if (o.handoff) {
       if (pursue && this.vans.length < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
@@ -481,6 +502,17 @@ export class PoliceForce {
         van.lastD = d;
         van.stuckT = 0;
       } else van.stuckT += dt * (v.v < 2 ? 1.5 : 0.6);
+      // park as soon as the officers have a clear line to the player (no pocket behind the van)
+      if (pursue && d < 40 && d > 14) {
+        van.losT = (van.losT ?? 0) - dt;
+        if (van.losT <= 0) {
+          van.losT = 0.5;
+          if (this.nav.clear(v.x, v.z, gx, gz, 0.4)) {
+            this.unload(c, van);
+            return;
+          }
+        }
+      }
       if (pursue && (d < 14 || van.stuckT > (d < 45 ? 1.5 : 4) || van.t > 45)) {
         this.unload(c, van);
         return;
@@ -566,8 +598,23 @@ export class PoliceForce {
           of.tz = seenNow ? c.pz : o.lz;
           speed = RUN * (1 + 0.25 * o.drunk) * (this.world.isOnRoad(of.x, of.z) ? 1 : 0.85);
           if (!seenNow && Math.hypot(of.tx - of.x, of.tz - of.z) < 3) speed = 0;
-          // grab: stay in touch range for a moment, or the player is lying in the snow
           const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive";
+          if (o.talk) {
+            // they just want a word: stroll over, stop at arm's length, have a chat
+            speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
+            if (canGrab && dp < 2.1 && !this.talking) {
+              this.talking = true;
+              c.say(this.rng.pick(TALK_HI), of.x, of.y + of.h + 0.3, of.z, false);
+              this.onTalk?.();
+            }
+            of.shoutT -= dt;
+            if (of.shoutT <= 0 && dp < 40 && dp > 4) {
+              of.shoutT = this.rng.range(3.5, 6);
+              c.say(this.rng.pick(TALK_CALL), of.x, of.y + of.h + 0.3, of.z, true);
+            }
+            break;
+          }
+          // grab: stay in touch range for a moment, or the player is lying in the snow
           if (canGrab && dp < 1.2) of.touchT += dt;
           else of.touchT = Math.max(0, of.touchT - dt * 0.5);
           if (canGrab && (of.touchT > 0.9 || (o.playerDown && dp < 2.3))) {
@@ -630,50 +677,78 @@ export class PoliceForce {
       of.spd += clamp(speed - of.spd, -10 * dt, 6 * dt);
       speed = of.spd;
     }
-    let mx = of.tx - of.x, mz = of.tz - of.z;
+    // around buildings: steer for the next A* waypoint when the straight line is blocked (src/npc/nav.ts)
+    const [sx, sz] = this.steer(of, dt);
+    let mx = sx - of.x, mz = sz - of.z;
     const ml = Math.hypot(mx, mz);
     const x0 = of.x, z0 = of.z;
     let step = 0;
     if (ml > 0.3 && speed > 0.05) {
       step = Math.min(ml, speed * dt);
-      // walking around buildings: while detouring, head off at an angle along the wall
-      if ((of.detT ?? 0) > 0) {
-        of.detT! -= dt;
-        const a = (of.detDir ?? 1) * 1.25;
-        const ca = Math.cos(a), sa = Math.sin(a);
-        [mx, mz] = [mx * ca - mz * sa, mx * sa + mz * ca];
-      }
       of.x += (mx / ml) * step;
       of.z += (mz / ml) * step;
       if (of.slipT <= 0) of.yaw += angDiff(of.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 10);
     } else if (mode === "chase" || mode === "wait") of.yaw += angDiff(of.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 5);
-    // hopelessly boxed in (no pathfinding yet): after ~2.5 s without getting closer, take a "shortcut" through the yard
+    // last resort (no path at all, e.g. boxed in by the van and a wall): a brief "shortcut through the yard"
     const dTarget = Math.hypot(of.tx - of.x, of.tz - of.z);
     if (of.bestD !== undefined) of.bestD += dt * 1.5; // the target moves; don't hold on to an old best forever
     if (step > 0 && dTarget < (of.bestD ?? 1e9) - 0.5) {
       of.bestD = dTarget;
       of.stuckT = 0;
     } else if (step > 0) of.stuckT = (of.stuckT ?? 0) + dt;
-    if ((of.stuckT ?? 0) > 2.5) {
-      of.ghostT = 1.6;
+    if ((of.stuckT ?? 0) > 5) {
+      of.ghostT = 1.2;
       of.stuckT = 0;
       of.bestD = dTarget;
+      of.navT = 0;
     }
     if ((of.ghostT ?? 0) > 0) of.ghostT! -= dt;
     this.probe.set(of.x, 0, of.z);
     if ((of.ghostT ?? 0) <= 0 && this.world.collide(this.probe, of.r)) {
       of.x = this.probe.x;
       of.z = this.probe.z;
-      // blocked (little progress): pick a side and follow the wall for a bit
-      if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35 && (of.detT ?? 0) <= 0) {
-        of.detDir = of.detDir ? -of.detDir : of.side || 1;
-        of.detT = this.rng.range(1.2, 2.4);
-      }
+      if (step > 0 && Math.hypot(of.x - x0, of.z - z0) < step * 0.35) of.navT = Math.min(of.navT ?? 0, 0.2); // blocked: replan soon
     }
     of.y = this.world.heightAt(of.x, of.z);
     of.phase += dt * (speed > 3 ? 11 : 7) * Math.max(0.3, speed / 3);
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
+  }
+
+  /** Where to walk this frame: straight at the target if the line is clear, else along an A* path. */
+  private steer(of: Officer, dt: number): [number, number] {
+    const tx = of.tx, tz = of.tz;
+    if (Math.hypot(tx - of.x, tz - of.z) < 1.5) {
+      of.nav = null;
+      return [tx, tz];
+    }
+    of.navT = (of.navT ?? 0) - dt;
+    if (of.navT <= 0) {
+      of.navT = of.nav ? 1.2 : 0.4;
+      if (this.nav.clear(of.x, of.z, tx, tz, of.r * 0.8)) of.nav = null;
+      else if (!of.nav || Math.hypot(tx - (of.navGX ?? 1e9), tz - (of.navGZ ?? 1e9)) > 4 || of.navT === 1.2) {
+        const path = this.nav.path(of.x, of.z, tx, tz, this.frameNo);
+        if (path) {
+          of.nav = path;
+          of.navI = 0;
+          of.navGX = tx;
+          of.navGZ = tz;
+          of.navT = 1.2;
+        } else of.navT = 0.15; // over budget this frame: try again shortly
+      }
+    }
+    const w = of.nav;
+    if (!w) return [tx, tz];
+    let i = of.navI ?? 0;
+    while (i < w.length / 2 && Math.hypot(w[i * 2] - of.x, w[i * 2 + 1] - of.z) < 0.9) i++;
+    // string pulling: skip a waypoint when the next one is in plain view
+    if (i + 1 < w.length / 2 && this.nav.clear(of.x, of.z, w[i * 2 + 2], w[i * 2 + 3], of.r * 0.8)) i++;
+    of.navI = i;
+    if (i >= w.length / 2) {
+      of.nav = null;
+      return [tx, tz];
+    }
+    return [w[i * 2], w[i * 2 + 1]];
   }
 
   render(c: Ctx): void {

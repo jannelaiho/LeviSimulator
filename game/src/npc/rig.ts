@@ -10,6 +10,7 @@
  */
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { box as roundBox } from "../world/mesh";
 
 export const PART = {
   Pelvis: 0,
@@ -87,6 +88,9 @@ export interface Pose {
   armOutR: number;
   elbowL: number;
   elbowR: number;
+  /** upper-arm twist about its own axis (+ = the elbow bend swings the forearm in across the body) */
+  twistL: number;
+  twistR: number;
   /** pole angle relative to the forearm */
   poleL: number;
   poleR: number;
@@ -117,7 +121,7 @@ export function newPose(): Pose {
     rootPitch: 0, rootRoll: 0, rootY: 0, crouch: 0, pelvisYaw: 0,
     torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0,
     hipL: 0, hipR: 0, legOutL: 0.03, legOutR: 0.03, kneeL: 0.05, kneeR: 0.05, footPitch: 0,
-    shL: 0, shR: 0, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15,
+    shL: 0, shR: 0, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0,
     poleL: -1.2, poleR: -1.2, skiYawL: 0, skiYawR: 0,
     skis: 0, poles: false, board: false, sled: false, cup: false,
     badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0,
@@ -242,7 +246,7 @@ function merge(...gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   return m;
 }
 /** Capsule along -y from 0 to -len. */
-function limb(r: number, len: number, rTop = r, seg = 8, src = INST): THREE.BufferGeometry {
+function limb(r: number, len: number, rTop = r, seg = 10, src = INST): THREE.BufferGeometry {
   const pts: THREE.Vector2[] = [];
   const cap = 3;
   for (let i = 0; i <= cap; i++) {
@@ -277,7 +281,7 @@ function torsoGeo(): THREE.BufferGeometry {
     }
   }
   pts.push(new THREE.Vector2(prof[prof.length - 1][0], prof[prof.length - 1][1]));
-  const body = prep(new THREE.LatheGeometry(pts, 12));
+  const body = prep(new THREE.LatheGeometry(pts, 16));
   body.scale(1.12, 1, 0.74);
   {
     const pos = body.getAttribute("position");
@@ -294,33 +298,33 @@ function torsoGeo(): THREE.BufferGeometry {
   // hood rolled up at the back of the neck
   const hood = prep(new THREE.SphereGeometry(1, 10, 6), 0xe8e8e8).scale(0.12, 0.075, 0.07).translate(0, 0.55, 0.1);
   // zip + pull
-  const zip = fixed(new THREE.BoxGeometry(0.016, 0.56, 0.02), 0x2e2e2e).translate(0, 0.25, -0.143);
-  const pull = fixed(new THREE.BoxGeometry(0.02, 0.035, 0.012), 0xc8c8c8).translate(0, 0.47, -0.15);
+  const zip = fixed(roundBox(0.016, 0.56, 0.02), 0x2e2e2e).translate(0, 0.25, -0.143);
+  const pull = fixed(roundBox(0.02, 0.035, 0.012), 0xc8c8c8).translate(0, 0.47, -0.15);
   // hem band
   const hem = prep(new THREE.CylinderGeometry(0.168, 0.168, 0.04, 14, 1, true), 0xb0b0b0, TWO).scale(1.12, 1, 0.74).translate(0, -0.1, 0);
   // pockets: chest + two hand pockets with zips
-  const chest = prep(new THREE.BoxGeometry(0.085, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).translate(-0.085, 0.36, -0.134);
-  const chestZip = fixed(new THREE.BoxGeometry(0.07, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).translate(-0.085, 0.39, -0.134);
-  const pocketL = prep(new THREE.BoxGeometry(0.09, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).rotateY(0.35).translate(-0.105, 0.08, -0.112);
-  const pocketR = prep(new THREE.BoxGeometry(0.09, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).rotateY(-0.35).translate(0.105, 0.08, -0.112);
-  const flapL = fixed(new THREE.BoxGeometry(0.085, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).rotateY(0.35).translate(-0.105, 0.115, -0.112);
-  const flapR = fixed(new THREE.BoxGeometry(0.085, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).rotateY(-0.35).translate(0.105, 0.115, -0.112);
+  const chest = prep(roundBox(0.085, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).translate(-0.085, 0.36, -0.134);
+  const chestZip = fixed(roundBox(0.07, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).translate(-0.085, 0.39, -0.134);
+  const pocketL = prep(roundBox(0.09, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).rotateY(0.35).translate(-0.105, 0.08, -0.112);
+  const pocketR = prep(roundBox(0.09, 0.075, 0.02), 0xcccccc, INST, FEAT.POCKETS).rotateY(-0.35).translate(0.105, 0.08, -0.112);
+  const flapL = fixed(roundBox(0.085, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).rotateY(0.35).translate(-0.105, 0.115, -0.112);
+  const flapR = fixed(roundBox(0.085, 0.008, 0.024), 0x2e2e2e, FEAT.POCKETS).rotateY(-0.35).translate(0.105, 0.115, -0.112);
   // reflective strip
   const refl = fixed(new THREE.CylinderGeometry(0.176, 0.176, 0.03, 14, 1, true), 0xe8eef6, FEAT.REFLECT).scale(1.13, 1, 0.76).translate(0, 0.13, 0);
   // fur-trimmed hood ruff
   const fur = fixed(new THREE.TorusGeometry(0.1, 0.034, 5, 12), 0xc9b9a0, FEAT.FUR_TRIM).rotateX(Math.PI / 2 - 0.45).translate(0, 0.575, 0.035);
   // backpack + shoulder straps
-  const pack = prep(new THREE.BoxGeometry(0.26, 0.32, 0.12), WHITE, ACC, FEAT.BACKPACK).translate(0, 0.27, 0.185);
-  const lid = prep(new THREE.BoxGeometry(0.265, 0.06, 0.135), 0xb0b0b0, ACC, FEAT.BACKPACK).translate(0, 0.44, 0.18);
-  const packPocket = prep(new THREE.BoxGeometry(0.16, 0.12, 0.03), 0xa8a8a8, ACC, FEAT.BACKPACK).translate(0, 0.2, 0.255);
-  const strapL = fixed(new THREE.BoxGeometry(0.035, 0.022, 0.3), 0x202020, FEAT.BACKPACK).rotateX(-0.2).translate(-0.085, 0.5, 0.0);
-  const strapR = fixed(new THREE.BoxGeometry(0.035, 0.022, 0.3), 0x202020, FEAT.BACKPACK).rotateX(-0.2).translate(0.085, 0.5, 0.0);
-  const strapFL = fixed(new THREE.BoxGeometry(0.035, 0.3, 0.02), 0x202020, FEAT.BACKPACK).rotateX(0.12).translate(-0.085, 0.33, -0.14);
-  const strapFR = fixed(new THREE.BoxGeometry(0.035, 0.3, 0.02), 0x202020, FEAT.BACKPACK).rotateX(0.12).translate(0.085, 0.33, -0.14);
+  const pack = prep(roundBox(0.26, 0.32, 0.12), WHITE, ACC, FEAT.BACKPACK).translate(0, 0.27, 0.185);
+  const lid = prep(roundBox(0.265, 0.06, 0.135), 0xb0b0b0, ACC, FEAT.BACKPACK).translate(0, 0.44, 0.18);
+  const packPocket = prep(roundBox(0.16, 0.12, 0.03), 0xa8a8a8, ACC, FEAT.BACKPACK).translate(0, 0.2, 0.255);
+  const strapL = fixed(roundBox(0.035, 0.022, 0.3), 0x202020, FEAT.BACKPACK).rotateX(-0.2).translate(-0.085, 0.5, 0.0);
+  const strapR = fixed(roundBox(0.035, 0.022, 0.3), 0x202020, FEAT.BACKPACK).rotateX(-0.2).translate(0.085, 0.5, 0.0);
+  const strapFL = fixed(roundBox(0.035, 0.3, 0.02), 0x202020, FEAT.BACKPACK).rotateX(0.12).translate(-0.085, 0.33, -0.14);
+  const strapFR = fixed(roundBox(0.035, 0.3, 0.02), 0x202020, FEAT.BACKPACK).rotateX(0.12).translate(0.085, 0.33, -0.14);
   // lift-pass holder on the left hip, on a retractable cord
-  const holder = fixed(new THREE.BoxGeometry(0.06, 0.08, 0.008), 0x1f6fd0, FEAT.PASS).rotateY(-0.95).translate(-0.17, 0.06, -0.075);
-  const card = fixed(new THREE.BoxGeometry(0.048, 0.064, 0.01), 0xf6f6f0, FEAT.PASS).rotateY(-0.95).translate(-0.173, 0.06, -0.078);
-  const cord = fixed(new THREE.BoxGeometry(0.006, 0.08, 0.006), 0x202020, FEAT.PASS).translate(-0.17, 0.13, -0.07);
+  const holder = fixed(roundBox(0.06, 0.08, 0.008), 0x1f6fd0, FEAT.PASS).rotateY(-0.95).translate(-0.17, 0.06, -0.075);
+  const card = fixed(roundBox(0.048, 0.064, 0.01), 0xf6f6f0, FEAT.PASS).rotateY(-0.95).translate(-0.173, 0.06, -0.078);
+  const cord = fixed(roundBox(0.006, 0.08, 0.006), 0x202020, FEAT.PASS).translate(-0.17, 0.13, -0.07);
   return merge(body, hood, zip, pull, hem, chest, chestZip, pocketL, pocketR, flapL, flapR, refl, fur, pack, lid, packPocket, strapL, strapR, strapFL, strapFR, holder, card, cord);
 }
 
@@ -335,15 +339,15 @@ function headGeo(): THREE.BufferGeometry {
   const eyeR = fixed(new THREE.SphereGeometry(0.0145, 7, 5), 0x111111, 0, BLINK).scale(1, 1.15, 0.8).translate(0.036, 0.128, -0.095);
   const glintL = fixed(new THREE.SphereGeometry(0.004, 4, 3), 0xffffff, 0, BLINK).translate(-0.032, 0.133, -0.106);
   const glintR = fixed(new THREE.SphereGeometry(0.004, 4, 3), 0xffffff, 0, BLINK).translate(0.04, 0.133, -0.106);
-  const browL = prep(new THREE.BoxGeometry(0.036, 0.009, 0.012), WHITE, ACC).rotateZ(-0.14).translate(-0.037, 0.147, -0.097);
-  const browR = prep(new THREE.BoxGeometry(0.036, 0.009, 0.012), WHITE, ACC).rotateZ(0.14).translate(0.037, 0.147, -0.097);
+  const browL = prep(roundBox(0.036, 0.009, 0.012), WHITE, ACC).rotateZ(-0.14).translate(-0.037, 0.147, -0.097);
+  const browR = prep(roundBox(0.036, 0.009, 0.012), WHITE, ACC).rotateZ(0.14).translate(0.037, 0.147, -0.097);
   const neck = prep(new THREE.CylinderGeometry(0.045, 0.05, 0.08, 8)).translate(0, 0.0, 0);
   const cheekL = prep(new THREE.SphereGeometry(0.021, 6, 4), 0xff9e92).scale(1.4, 1, 0.8).translate(-0.06, 0.088, -0.08);
   const cheekR = cheekL.clone().translate(0.12, 0, 0);
   // mouths (one is enabled per character / expression)
   const smile = fixed(new THREE.TorusGeometry(0.021, 0.0055, 4, 9, Math.PI), 0x5a1616, FEAT.SMILE).rotateZ(Math.PI).translate(0, 0.09, -0.1);
   const oMouth = fixed(new THREE.SphereGeometry(0.0145, 7, 5), 0x3a0c0c, FEAT.MOUTH_O).scale(0.9, 1.25, 0.5).translate(0, 0.074, -0.1);
-  const flat = fixed(new THREE.BoxGeometry(0.032, 0.006, 0.008), 0x5a1616, FEAT.FLAT).translate(0, 0.077, -0.101);
+  const flat = fixed(roundBox(0.032, 0.006, 0.008), 0x5a1616, FEAT.FLAT).translate(0, 0.077, -0.101);
   // facial hair
   const beard = prep(new THREE.SphereGeometry(0.112, 9, 4, Math.PI * 1.08, Math.PI * 0.84, Math.PI * 0.57, Math.PI * 0.36), WHITE, ACC, FEAT.BEARD)
     .scale(0.98, 1.12, 1.04).translate(0, 0.108, 0.002);
@@ -376,29 +380,29 @@ function beanieGeo(): THREE.BufferGeometry {
   const pom = prep(new THREE.IcosahedronGeometry(0.042, 1), WHITE, ACC, 0, WOBBLE, 0.277).translate(0, 0.28, 0.01);
   // ski goggles pushed up on the forehead
   const gStrap = fixed(new THREE.CylinderGeometry(0.104, 0.108, 0.026, 14, 1, true), 0x202020, FEAT.GOGGLES_UP).scale(0.97, 1, 1.03).translate(0, 0.19, 0.004);
-  const gFrame = fixed(new THREE.BoxGeometry(0.15, 0.052, 0.03), 0x1a1a1a, FEAT.GOGGLES_UP).rotateX(-0.45).translate(0, 0.192, -0.098);
-  const gLens = fixed(new THREE.BoxGeometry(0.135, 0.04, 0.01), 0xe0902a, FEAT.GOGGLES_UP).rotateX(-0.45).translate(0, 0.19, -0.114);
+  const gFrame = fixed(roundBox(0.15, 0.052, 0.03), 0x1a1a1a, FEAT.GOGGLES_UP).rotateX(-0.45).translate(0, 0.192, -0.098);
+  const gLens = fixed(roundBox(0.135, 0.04, 0.01), 0xe0902a, FEAT.GOGGLES_UP).rotateX(-0.45).translate(0, 0.19, -0.114);
   return merge(dome, cuff, stripe, pom, gStrap, gFrame, gLens).translate(0, 0.04, 0); // sits above the brows
 }
 function helmetGeo(): THREE.BufferGeometry {
   const shell = prep(new THREE.SphereGeometry(0.128, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55)).scale(0.95, 1.05, 1.08).translate(0, 0.105, 0.01);
-  const vents = prep(new THREE.BoxGeometry(0.02, 0.012, 0.16), 0x9a9a9a).translate(-0.035, 0.238, 0.02);
+  const vents = prep(roundBox(0.02, 0.012, 0.16), 0x9a9a9a).translate(-0.035, 0.238, 0.02);
   const vents2 = vents.clone().translate(0.07, 0, 0);
   const goggles = fixed(new THREE.CylinderGeometry(0.118, 0.118, 0.06, 12, 1, true, Math.PI * 0.62, Math.PI * 0.76), 0x1a1a1a)
     .scale(0.97, 1, 1.03)
     .translate(0, 0.115, 0.0);
-  const lens = fixed(new THREE.BoxGeometry(0.15, 0.048, 0.01), 0xe0902a).translate(0, 0.115, -0.124);
+  const lens = fixed(roundBox(0.15, 0.048, 0.01), 0xe0902a).translate(0, 0.115, -0.124);
   const strap = fixed(new THREE.CylinderGeometry(0.121, 0.121, 0.025, 12, 1, true), 0x222222).scale(0.97, 1, 1.03).translate(0, 0.115, 0);
   // brand-free stickers: a star, a stripe, a dot
-  const st1 = fixed(new THREE.BoxGeometry(0.035, 0.035, 0.01), 0xffd400, FEAT.STICKERS).rotateZ(0.6).rotateY(-1.1).translate(0.112, 0.17, 0.02);
-  const st2 = fixed(new THREE.BoxGeometry(0.05, 0.016, 0.01), 0x2ad06a, FEAT.STICKERS).rotateY(1.2).translate(-0.11, 0.175, 0.04);
+  const st1 = fixed(roundBox(0.035, 0.035, 0.01), 0xffd400, FEAT.STICKERS).rotateZ(0.6).rotateY(-1.1).translate(0.112, 0.17, 0.02);
+  const st2 = fixed(roundBox(0.05, 0.016, 0.01), 0x2ad06a, FEAT.STICKERS).rotateY(1.2).translate(-0.11, 0.175, 0.04);
   const st3 = fixed(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 8), 0xff3c8a, FEAT.STICKERS).rotateX(Math.PI / 2 + 0.7).translate(0, 0.2, 0.105);
   return merge(shell, vents, vents2, goggles, lens, strap, st1, st2, st3);
 }
 function furGeo(): THREE.BufferGeometry {
   const crown = prep(new THREE.CylinderGeometry(0.12, 0.128, 0.12, 12)).translate(0, 0.215, 0);
   const brim = prep(new THREE.TorusGeometry(0.12, 0.03, 5, 12)).rotateX(Math.PI / 2).translate(0, 0.168, 0);
-  const flapL = prep(new THREE.BoxGeometry(0.035, 0.11, 0.1)).translate(-0.115, 0.1, 0.0);
+  const flapL = prep(roundBox(0.035, 0.11, 0.1)).translate(-0.115, 0.1, 0.0);
   const flapR = flapL.clone().translate(0.23, 0, 0);
   const tie = fixed(new THREE.SphereGeometry(0.012, 5, 3), 0x303030).translate(0, 0.262, -0.04);
   return merge(crown, brim, flapL, flapR, tie);
@@ -410,11 +414,11 @@ function scarfGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [ring, knot];
   for (let i = 0; i < 4; i++) {
     const src = i % 2 ? TWO : INST;
-    parts.push(prep(new THREE.BoxGeometry(0.06, 0.055, 0.02), WHITE, src, 0, SWAY, 0.57).rotateZ(0.15).translate(0.05 + i * 0.008, 0.52 - i * 0.055, -0.135));
+    parts.push(prep(roundBox(0.06, 0.055, 0.02), WHITE, src, 0, SWAY, 0.57).rotateZ(0.15).translate(0.05 + i * 0.008, 0.52 - i * 0.055, -0.135));
   }
   for (let i = 0; i < 3; i++) {
     const src = i % 2 ? TWO : INST;
-    parts.push(prep(new THREE.BoxGeometry(0.055, 0.05, 0.02), WHITE, src, 0, SWAY, 0.57).rotateZ(-0.1).translate(0.0 - i * 0.006, 0.5 - i * 0.05, -0.122));
+    parts.push(prep(roundBox(0.055, 0.05, 0.02), WHITE, src, 0, SWAY, 0.57).rotateZ(-0.1).translate(0.0 - i * 0.006, 0.5 - i * 0.05, -0.122));
   }
   return merge(...parts);
 }
@@ -424,7 +428,7 @@ function gloveGeo(): THREE.BufferGeometry {
   const mitt = prep(new THREE.SphereGeometry(0.05, 8, 6), WHITE, INST, FEAT.MITTEN).scale(0.9, 1.25, 1.05).translate(0, -FARM - 0.02, 0);
   const thumb = prep(new THREE.SphereGeometry(0.022, 6, 4), WHITE, INST, FEAT.MITTEN).scale(0.9, 1.5, 0.9).rotateX(-0.5).translate(0, -FARM - 0.005, -0.045);
   // five-finger glove
-  const palm = prep(new THREE.BoxGeometry(0.05, 0.07, 0.08), WHITE, INST, FEAT.GLOVE).translate(0, -FARM - 0.01, 0);
+  const palm = prep(roundBox(0.05, 0.07, 0.08), WHITE, INST, FEAT.GLOVE).translate(0, -FARM - 0.01, 0);
   const fingers: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 4; i++) {
     fingers.push(prep(new THREE.CylinderGeometry(0.011, 0.01, 0.06, 5), WHITE, INST, FEAT.GLOVE).translate(0, -FARM - 0.07 + Math.abs(i - 1.5) * 0.005, -0.027 + i * 0.018));
@@ -434,22 +438,22 @@ function gloveGeo(): THREE.BufferGeometry {
 }
 function bootGeo(): THREE.BufferGeometry {
   const shaft = prep(new THREE.CylinderGeometry(0.07, 0.075, 0.14, 8)).translate(0, 0.0, 0.005);
-  const foot = prep(new THREE.BoxGeometry(0.11, 0.08, 0.26)).translate(0, -0.05, -0.05);
+  const foot = prep(roundBox(0.11, 0.08, 0.26)).translate(0, -0.05, -0.05);
   const toe = prep(new THREE.SphereGeometry(0.055, 8, 5)).scale(1, 0.75, 1).translate(0, -0.05, -0.17);
-  const sole = fixed(new THREE.BoxGeometry(0.115, 0.025, 0.29), 0x2a2a2a).translate(0, -0.093, -0.06);
+  const sole = fixed(roundBox(0.115, 0.025, 0.29), 0x2a2a2a).translate(0, -0.093, -0.06);
   const parts = [shaft, foot, toe, sole];
   // ski-boot buckles
-  for (let i = 0; i < 3; i++) parts.push(fixed(new THREE.BoxGeometry(0.1, 0.012, 0.022), 0xc8ccd2, FEAT.BUCKLES).rotateX(-0.2).translate(0, 0.045 - i * 0.04, -0.07 - i * 0.012));
+  for (let i = 0; i < 3; i++) parts.push(fixed(roundBox(0.1, 0.012, 0.022), 0xc8ccd2, FEAT.BUCKLES).rotateX(-0.2).translate(0, 0.045 - i * 0.04, -0.07 - i * 0.012));
   // laces on winter boots
-  for (let i = 0; i < 3; i++) parts.push(fixed(new THREE.BoxGeometry(0.06, 0.008, 0.012), 0xd8d0c0, FEAT.LACES).rotateY(i % 2 ? 0.4 : -0.4).translate(0, -0.006, -0.06 - i * 0.035));
+  for (let i = 0; i < 3; i++) parts.push(fixed(roundBox(0.06, 0.008, 0.012), 0xd8d0c0, FEAT.LACES).rotateY(i % 2 ? 0.4 : -0.4).translate(0, -0.006, -0.06 - i * 0.035));
   return merge(...parts);
 }
 function skiGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.BoxGeometry(0.085, 0.022, 1.55)).translate(0, -0.117, -0.05);
-  const tip = prep(new THREE.BoxGeometry(0.08, 0.02, 0.2)).rotateX(0.45).translate(0, -0.08, -0.905);
-  const tail = prep(new THREE.BoxGeometry(0.083, 0.02, 0.1)).rotateX(-0.25).translate(0, -0.1, 0.765);
-  const binding = fixed(new THREE.BoxGeometry(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
-  const deco = fixed(new THREE.BoxGeometry(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
+  const body = prep(roundBox(0.085, 0.022, 1.55)).translate(0, -0.117, -0.05);
+  const tip = prep(roundBox(0.08, 0.02, 0.2)).rotateX(0.45).translate(0, -0.08, -0.905);
+  const tail = prep(roundBox(0.083, 0.02, 0.1)).rotateX(-0.25).translate(0, -0.1, 0.765);
+  const binding = fixed(roundBox(0.07, 0.03, 0.34), 0x333333).translate(0, -0.095, -0.05);
+  const deco = fixed(roundBox(0.087, 0.024, 0.3), 0xf0f0f0).translate(0, -0.117, -0.55);
   return merge(body, tip, tail, binding, deco);
 }
 function poleGeo(): THREE.BufferGeometry {
@@ -459,21 +463,21 @@ function poleGeo(): THREE.BufferGeometry {
   return merge(shaft, grip, basket);
 }
 function boardGeo(): THREE.BufferGeometry {
-  const deck = prep(new THREE.BoxGeometry(1.22, 0.025, 0.27)).translate(0, 0.0125, 0);
+  const deck = prep(roundBox(1.22, 0.025, 0.27)).translate(0, 0.0125, 0);
   const n1 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, 0, Math.PI)).translate(0, 0.0125, 0).rotateY(0).translate(0.61, 0.04, 0);
   const n2 = prep(new THREE.CylinderGeometry(0.135, 0.135, 0.025, 12, 1, false, Math.PI, Math.PI)).translate(-0.61, 0.04, 0);
   n1.translate(0, -0.04, 0);
   n2.translate(0, -0.04, 0);
-  const bL = prep(new THREE.BoxGeometry(0.15, 0.06, 0.24), 0x202020).translate(-0.25, 0.05, 0);
-  const bR = prep(new THREE.BoxGeometry(0.15, 0.06, 0.24), 0x202020).translate(0.25, 0.05, 0);
+  const bL = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(-0.25, 0.05, 0);
+  const bR = prep(roundBox(0.15, 0.06, 0.24), 0x202020).translate(0.25, 0.05, 0);
   return merge(deck, n1, n2, bL, bR);
 }
 function sledGeo(): THREE.BufferGeometry {
   // Finnish plastic "pulkka"
-  const tub = prep(new THREE.BoxGeometry(0.44, 0.06, 0.78)).translate(0, 0.04, 0);
-  const sideL = prep(new THREE.BoxGeometry(0.04, 0.12, 0.78)).translate(-0.22, 0.09, 0);
-  const sideR = prep(new THREE.BoxGeometry(0.04, 0.12, 0.78)).translate(0.22, 0.09, 0);
-  const back = prep(new THREE.BoxGeometry(0.44, 0.14, 0.04)).translate(0, 0.1, 0.38);
+  const tub = prep(roundBox(0.44, 0.06, 0.78)).translate(0, 0.04, 0);
+  const sideL = prep(roundBox(0.04, 0.12, 0.78)).translate(-0.22, 0.09, 0);
+  const sideR = prep(roundBox(0.04, 0.12, 0.78)).translate(0.22, 0.09, 0);
+  const back = prep(roundBox(0.44, 0.14, 0.04)).translate(0, 0.1, 0.38);
   const nose = prep(new THREE.CylinderGeometry(0.22, 0.22, 0.44, 10, 1, false, 0, Math.PI / 2)).rotateZ(Math.PI / 2).translate(0, 0.2, -0.39);
   nose.scale(1, 0.6, 0.6);
   const rope = prep(new THREE.CylinderGeometry(0.008, 0.008, 1.0, 4), 0x222222).rotateX(Math.PI / 2 - 0.5).translate(0, 0.38, -0.85);
@@ -491,15 +495,15 @@ function cupGeo(): THREE.BufferGeometry {
 
 function badgeGeo(): THREE.BufferGeometry {
   return merge(
-    prep(new THREE.BoxGeometry(0.2, 0.06, 0.02)).translate(0, 0.33, 0.142),
-    prep(new THREE.BoxGeometry(0.06, 0.2, 0.02)).translate(0, 0.33, 0.142),
+    prep(roundBox(0.2, 0.06, 0.02)).translate(0, 0.33, 0.142),
+    prep(roundBox(0.06, 0.2, 0.02)).translate(0, 0.33, 0.142),
   );
 }
 function akjaGeo(): THREE.BufferGeometry {
   // ski-patrol rescue sled ("akja"), orange-red with a dark rim
-  const hull = prep(new THREE.BoxGeometry(0.62, 0.22, 2.1)).translate(0, 0.13, 0);
+  const hull = prep(roundBox(0.62, 0.22, 2.1)).translate(0, 0.13, 0);
   const nose = prep(new THREE.CylinderGeometry(0.31, 0.31, 0.62, 8, 1, false, 0, Math.PI)).rotateZ(Math.PI / 2).scale(1, 0.7, 0.8).translate(0, 0.13, -1.05);
-  const rimL = prep(new THREE.BoxGeometry(0.05, 0.05, 2.1), 0x333333).translate(-0.31, 0.25, 0);
+  const rimL = prep(roundBox(0.05, 0.05, 2.1), 0x333333).translate(-0.31, 0.25, 0);
   const rimR = rimL.clone().translate(0.62, 0, 0);
   const shaftL = prep(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 4), 0x555555).rotateX(Math.PI / 2 - 0.3).translate(-0.3, 0.45, -1.8);
   const shaftR = shaftL.clone().translate(0.6, 0, 0);
@@ -507,30 +511,30 @@ function akjaGeo(): THREE.BufferGeometry {
 }
 function shovelGeo(): THREE.BufferGeometry {
   const shaft = prep(new THREE.CylinderGeometry(0.018, 0.018, 1.3, 5), 0x7a5a3a).translate(0, -0.45, 0);
-  const blade = prep(new THREE.BoxGeometry(0.42, 0.36, 0.03)).rotateX(0.3).translate(0, -1.15, -0.04);
+  const blade = prep(roundBox(0.42, 0.36, 0.03)).rotateX(0.3).translate(0, -1.15, -0.04);
   return merge(shaft, blade);
 }
 function phoneGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.BoxGeometry(0.075, 0.15, 0.012), 0x111111).translate(0, -0.06, -0.03);
-  const screen = fixed(new THREE.BoxGeometry(0.064, 0.13, 0.004), 0x8fc8ff).translate(0, -0.06, -0.023);
+  const body = prep(roundBox(0.075, 0.15, 0.012), 0x111111).translate(0, -0.06, -0.03);
+  const screen = fixed(roundBox(0.064, 0.13, 0.004), 0x8fc8ff).translate(0, -0.06, -0.023);
   return merge(body, screen);
 }
 function flagGeo(): THREE.BufferGeometry {
   const pole = prep(new THREE.CylinderGeometry(0.012, 0.012, 1.4, 5), 0xdddddd).translate(0, -0.6, 0);
-  const cloth = prep(new THREE.BoxGeometry(0.015, 0.32, 0.48)).translate(0, -1.12, 0.25);
+  const cloth = prep(roundBox(0.015, 0.32, 0.48)).translate(0, -1.12, 0.25);
   return merge(pole, cloth);
 }
 function counterGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.BoxGeometry(1.9, 1.0, 0.55), 0x6b4a2e).translate(0, 0.5, -0.75);
-  const top = prep(new THREE.BoxGeometry(2.0, 0.06, 0.65), 0xeeeeee).translate(0, 1.03, -0.75);
-  const taps = prep(new THREE.BoxGeometry(0.3, 0.25, 0.1), 0xc0c0c0).translate(0.4, 1.18, -0.75);
-  const sign = prep(new THREE.BoxGeometry(1.9, 0.25, 0.04), 0xd02020).translate(0, 0.75, -1.04);
+  const body = prep(roundBox(1.9, 1.0, 0.55), 0x6b4a2e).translate(0, 0.5, -0.75);
+  const top = prep(roundBox(2.0, 0.06, 0.65), 0xeeeeee).translate(0, 1.03, -0.75);
+  const taps = prep(roundBox(0.3, 0.25, 0.1), 0xc0c0c0).translate(0.4, 1.18, -0.75);
+  const sign = prep(roundBox(1.9, 0.25, 0.04), 0xd02020).translate(0, 0.75, -1.04);
   return merge(body, top, taps, sign);
 }
 /** cheap mid-distance body: torso+arms block (jacket) */
 function lowBodyGeo(): THREE.BufferGeometry {
   const t = prep(new THREE.CylinderGeometry(0.17, 0.16, 0.66, 6)).scale(1.15, 1, 0.75).translate(0, 0.28, 0);
-  const arms = prep(new THREE.BoxGeometry(0.52, 0.5, 0.13)).translate(0, 0.3, 0);
+  const arms = prep(roundBox(0.52, 0.5, 0.13)).translate(0, 0.3, 0);
   return merge(t, arms);
 }
 function lowHeadGeo(): THREE.BufferGeometry {
@@ -539,24 +543,24 @@ function lowHeadGeo(): THREE.BufferGeometry {
   return merge(h, hat);
 }
 function lowLegGeo(): THREE.BufferGeometry {
-  return prep(new THREE.BoxGeometry(0.15, 0.9, 0.17)).translate(0, -0.45, 0);
+  return prep(roundBox(0.15, 0.9, 0.17)).translate(0, -0.45, 0);
 }
 /** far impostor: whole figure, jacket-tinted body, darker legs */
 function lowFullGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.BoxGeometry(0.44, 0.66, 0.28)).translate(0, 1.28, 0);
-  const legs = prep(new THREE.BoxGeometry(0.34, 0.95, 0.22), 0x404040).translate(0, 0.48, 0);
-  const head = prep(new THREE.BoxGeometry(0.22, 0.26, 0.22), 0x999999).translate(0, 1.74, 0);
+  const body = prep(roundBox(0.44, 0.66, 0.28)).translate(0, 1.28, 0);
+  const legs = prep(roundBox(0.34, 0.95, 0.22), 0x404040).translate(0, 0.48, 0);
+  const head = prep(roundBox(0.22, 0.26, 0.22), 0x999999).translate(0, 1.74, 0);
   return merge(body, legs, head);
 }
 
 /** sleeves take the accent colour on two-tone jackets; optional reflective band */
 function uArmGeo(): THREE.BufferGeometry {
-  const arm = limb(0.064, UARM + 0.03, 0.07, 8, TWO);
+  const arm = limb(0.064, UARM + 0.03, 0.07, 10, TWO);
   const band = fixed(new THREE.CylinderGeometry(0.068, 0.068, 0.028, 8, 1, true), 0xe8eef6, FEAT.REFLECT).translate(0, -0.2, 0);
   return merge(arm, band);
 }
 function fArmGeo(): THREE.BufferGeometry {
-  const arm = limb(0.056, FARM, 0.062, 8, TWO);
+  const arm = limb(0.056, FARM, 0.062, 10, TWO);
   const cuff = prep(new THREE.CylinderGeometry(0.06, 0.06, 0.035, 8, 1, true), 0x9a9a9a, TWO).translate(0, -FARM + 0.035, 0);
   return merge(arm, cuff);
 }
@@ -564,9 +568,9 @@ function fArmGeo(): THREE.BufferGeometry {
 function thighGeo(): THREE.BufferGeometry {
   const leg = limb(0.074, THIGH + 0.05, 0.088);
   const parts = [leg];
-  for (const sx of [-1, 1]) parts.push(prep(new THREE.BoxGeometry(0.012, 0.4, 0.03), WHITE, ACC, FEAT.STRIPE).translate(sx * 0.081, -0.22, 0));
-  parts.push(prep(new THREE.BoxGeometry(0.08, 0.1, 0.03), 0xc4c4c4, INST, FEAT.CARGO).translate(0, -0.22, -0.078));
-  parts.push(fixed(new THREE.BoxGeometry(0.08, 0.008, 0.034), 0x2a2a2a, FEAT.CARGO).translate(0, -0.17, -0.078));
+  for (const sx of [-1, 1]) parts.push(prep(roundBox(0.012, 0.4, 0.03), WHITE, ACC, FEAT.STRIPE).translate(sx * 0.081, -0.22, 0));
+  parts.push(prep(roundBox(0.08, 0.1, 0.03), 0xc4c4c4, INST, FEAT.CARGO).translate(0, -0.22, -0.078));
+  parts.push(fixed(roundBox(0.08, 0.008, 0.034), 0x2a2a2a, FEAT.CARGO).translate(0, -0.17, -0.078));
   // knee seam
   parts.push(prep(new THREE.CylinderGeometry(0.077, 0.077, 0.012, 8, 1, true), 0xa0a0a0).translate(0, -THIGH + 0.03, 0));
   return merge(...parts);
@@ -860,7 +864,7 @@ export class CharacterBatch {
     {
       for (let s = -1; s <= 1; s += 2) {
         const L = s < 0;
-        loc(Sm, Tm, s * SHOULDER_X * look.bulk, 0.48, 0, L ? pose.shL : pose.shR, 0, s * (L ? pose.armOutL : pose.armOutR), "ZXY");
+        loc(Sm, Tm, s * SHOULDER_X * look.bulk, 0.48, 0, L ? pose.shL : pose.shR, s * (L ? pose.twistL : pose.twistR), s * (L ? pose.armOutL : pose.armOutR), "ZXY");
         this.putLimb(PART.UArm, Sm, look.jacket, lk);
         const elbow = L ? pose.elbowL : pose.elbowR;
         loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");

@@ -105,7 +105,7 @@ export class DriveHud {
     const rows = dests
       .map((d, i) => `<div class="row"><span><b>${(i + 1) % 10}</b>${esc(d.name)}</span><span>€${fee(d)}</span></div>`)
       .join("");
-    this.pick.innerHTML = `<h3>Call a taxi</h3>${rows}<div class="sub">Number key to choose · C / Esc to cancel · you have €${Math.round(money)}<br>The sober, legal, boring and correct way to get around.</div>`;
+    this.pick.innerHTML = `<h3>Call a taxi</h3>${rows}<div class="sub">Number key to choose · Esc to cancel · you have €${Math.round(money)}<br>The sober, legal, boring and correct way to get around.</div>`;
     this.pick.style.display = "block";
   }
   closePicker(): void {
@@ -300,7 +300,7 @@ export class DriveHud {
     // taxi fade
     let f = 0;
     const t = d.taxi;
-    if (t && t.phase === "riding") f = t.t < 1 ? 0 : t.t < 2 ? t.t - 1 : t.t < 3 ? 3 - t.t : 0;
+    if (t && t.phase === "riding" && !t.arrive) f = t.t < 1 ? 0 : t.t < 2 ? t.t - 1 : t.t < 3 ? 3 - t.t : 0;
     this.setFade(f);
   }
 }

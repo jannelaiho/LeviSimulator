@@ -370,7 +370,7 @@ export class Rules {
       if (g2 && Math.hypot(p.x - g2.x, p.z - g2.z) < 5.5) {
         run.missed++;
         run.next++;
-        this.toast(s, "Missed a gate! +2 s", "bad");
+        this.toast(s, "Missed a gate! +2 s. Follow the green pillar to the next one.", "bad");
         continue;
       }
       break;
@@ -407,6 +407,13 @@ export class Rules {
       this.toast(s, "DNF. The course marshal shrugs and writes 'lost' on the clipboard.", "bad");
     }
     void commands;
+  }
+
+  /** Live slalom run for the HUD (null when not racing). */
+  slalomStatus(s: S): { next: number; total: number; t: number; missed: number; started: boolean } | null {
+    const run = this.state(s).run;
+    if (!run) return null;
+    return { next: run.next, total: this.P.slalom.gates.length, t: run.t, missed: run.missed, started: run.t > 0 };
   }
 
   private slalomResults(s: S, h: Happening): void {
@@ -494,7 +501,7 @@ export class Rules {
           }
           st.money -= 20;
           hs.bet = { id: h.id, deer: 0, amount: 20 };
-          this.toast(s, `€20 on ${REINDEER[0]} (${REINDEER_ODDS[0]}:1). Press P again to switch reindeer before the start.`, "good");
+          this.toast(s, `€20 on ${REINDEER[0]} (${REINDEER_ODDS[0]}:1). Press E again to switch reindeer before the start.`, "good");
         }
         return true;
       }
@@ -507,10 +514,10 @@ export class Rules {
         const [x, z] = this.P.slalom.start;
         const sp = this.P.slalom.path;
         const o = sp.at(3);
-        commands.push({ type: "teleport", x: o[0], z: o[1] });
+        commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) }); // facing down the course
         if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
         hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
-        this.toast(s, `A snowmobile drops you at the start hut. ${this.P.slalom.gates.length} gates, timer starts when you go. Red and blue, alternate sides!`, "good");
+        this.toast(s, `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`, "good");
         void x;
         void z;
         return true;

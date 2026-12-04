@@ -1,0 +1,216 @@
+/**
+ * Reusable radial selection wheel (emotes, equipment…), drawn in the centre of the screen.
+ *
+ * The pointer is locked while playing, so selection works from raw mouse deltas (move()), not the cursor:
+ * the deltas push a virtual stick around the centre and the slot under the stick's angle lights up.
+ * Also: WASD / arrows (dirKey), digits 1..n (key → "commit"), or a click on a slot when the pointer is free.
+ *
+ *   const w = new RadialWheel(hud.root, "Emotes", "Y");
+ *   w.open(slots);  w.move(dx, dy);  const i = w.close();   // -1 = nothing chosen
+ *
+ * Slots go clockwise from the top. Disabled slots are greyed and can't be chosen.
+ */
+
+export interface WheelSlot {
+  /** emoji / short symbol */
+  icon: string;
+  label: string;
+  /** small second line (e.g. "2/4 sips", "rent at a booth") */
+  sub?: string;
+  disabled?: boolean;
+}
+
+const CSS = `
+.rwheel{position:fixed;left:50%;top:50%;width:400px;height:400px;margin:-200px 0 0 -200px;z-index:60;pointer-events:none;
+  opacity:0;transform:scale(.85);transition:opacity .09s,transform .09s;font-family:system-ui,sans-serif;user-select:none}
+.rwheel.show{opacity:1;transform:scale(1);pointer-events:auto}
+.rwheel .ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(12,18,32,.15) 0 27%,rgba(12,18,32,.72) 28% 69%,rgba(12,18,32,0) 70%);}
+.rwheel .hl{position:absolute;inset:0;border-radius:50%;opacity:0;transition:opacity .06s;
+  -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.5% 69%,transparent 69.5%);mask:radial-gradient(circle,transparent 0 28%,#000 28.5% 69%,transparent 69.5%)}
+.rwheel .slot{position:absolute;width:96px;margin-left:-48px;margin-top:-38px;text-align:center;color:#eef3ff;cursor:pointer;
+  text-shadow:0 1px 3px #000;transition:transform .08s}
+.rwheel .slot .ic{font-size:30px;line-height:36px;display:block}
+.rwheel .slot .lb{font-size:12.5px;font-weight:700;display:block;line-height:1.15}
+.rwheel .slot .sb{font-size:10.5px;opacity:.75;display:block;line-height:1.15}
+.rwheel .slot .n{position:absolute;top:-4px;right:12px;font-size:10px;opacity:.55}
+.rwheel .slot.sel{transform:scale(1.16)}
+.rwheel .slot.sel .lb{color:#ffe27a}
+.rwheel .slot.off{opacity:.33;filter:grayscale(1)}
+.rwheel .mid{position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:#fff;text-shadow:0 1px 3px #000}
+.rwheel .mid .t{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
+.rwheel .mid .c{font-size:15px;font-weight:800;margin-top:3px;min-height:19px}
+.rwheel .mid .h{font-size:10.5px;opacity:.6;margin-top:4px}
+.rwheel .stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffe27a;opacity:.8;box-shadow:0 0 6px #ffe27a}
+`;
+
+const RADIUS = 136;
+const STICK = 110;
+const DEAD = 24;
+const DIRS: Record<string, [number, number]> = {
+  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+};
+
+export class RadialWheel {
+  isOpen = false;
+  private el: HTMLDivElement;
+  private hl: HTMLDivElement;
+  private stick: HTMLDivElement;
+  private mid: HTMLDivElement;
+  private slotsEl: HTMLDivElement;
+  private slots: WheelSlot[] = [];
+  private sel = -1;
+  private vx = 0;
+  private vy = 0;
+  private dirs = new Set<string>();
+  /** a slot was clicked with a free pointer */
+  onClick: ((i: number) => void) | null = null;
+
+  constructor(parent: HTMLElement, private title: string, private hint: string) {
+    if (!document.getElementById("rwheel-css")) {
+      const st = document.createElement("style");
+      st.id = "rwheel-css";
+      st.textContent = CSS;
+      document.head.append(st);
+    }
+    this.el = document.createElement("div");
+    this.el.className = "rwheel";
+    this.el.innerHTML = `<div class="ring"></div><div class="hl"></div><div class="slots"></div><div class="mid"></div><div class="stick"></div>`;
+    this.hl = this.el.querySelector(".hl")!;
+    this.slotsEl = this.el.querySelector(".slots")!;
+    this.mid = this.el.querySelector(".mid")!;
+    this.stick = this.el.querySelector(".stick")!;
+    this.el.addEventListener("mousedown", (e) => {
+      const s = (e.target as HTMLElement).closest<HTMLElement>(".slot");
+      if (!s) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const i = Number(s.dataset.i);
+      if (!this.slots[i]?.disabled) {
+        this.select(i);
+        this.onClick?.(i);
+      }
+    });
+    parent.append(this.el);
+  }
+
+  open(slots: WheelSlot[]): void {
+    this.isOpen = true;
+    this.sel = -1;
+    this.vx = this.vy = 0;
+    this.dirs.clear();
+    this.setSlots(slots);
+    this.el.classList.add("show");
+  }
+
+  /** Refresh the slots (labels / availability) while open. */
+  setSlots(slots: WheelSlot[]): void {
+    this.slots = slots;
+    const n = slots.length;
+    this.slotsEl.innerHTML = slots
+      .map((s, i) => {
+        const a = (i / n) * Math.PI * 2;
+        const x = 200 + Math.sin(a) * RADIUS, y = 200 - Math.cos(a) * RADIUS;
+        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><span class="n">${i + 1}</span><span class="ic">${s.icon}</span><span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
+      })
+      .join("");
+    if (this.sel >= 0 && slots[this.sel]?.disabled) this.sel = -1;
+    this.paint();
+  }
+
+  /** Raw mouse movement (pointer lock deltas). */
+  move(dx: number, dy: number): void {
+    if (!this.isOpen || (dx === 0 && dy === 0)) return;
+    this.vx += dx;
+    this.vy += dy;
+    const l = Math.hypot(this.vx, this.vy);
+    if (l > STICK) {
+      this.vx *= STICK / l;
+      this.vy *= STICK / l;
+    }
+    this.pickFromStick();
+  }
+
+  /** WASD / arrows held: point the stick that way. Returns true if the code is a direction key. */
+  dirKey(code: string, down: boolean): boolean {
+    if (!DIRS[code]) return false;
+    if (down) this.dirs.add(code);
+    else this.dirs.delete(code);
+    if (!down) return true;
+    let x = 0, y = 0;
+    for (const c of this.dirs) {
+      x += DIRS[c][0];
+      y += DIRS[c][1];
+    }
+    if (x || y) {
+      const l = Math.hypot(x, y);
+      this.vx = (x / l) * STICK;
+      this.vy = (y / l) * STICK;
+      this.pickFromStick();
+    }
+    return true;
+  }
+
+  /** Digit keys: select slot n. Returns the index (or -1). */
+  digit(code: string): number {
+    const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
+    if (!m) return -1;
+    const i = Number(m[1]) - 1;
+    if (i >= this.slots.length || this.slots[i].disabled) return -1;
+    this.select(i);
+    return i;
+  }
+
+  get selected(): number {
+    return this.sel;
+  }
+
+  /** Close; returns the chosen slot (-1 = none). */
+  close(): number {
+    const i = this.sel;
+    this.isOpen = false;
+    this.el.classList.remove("show");
+    this.dirs.clear();
+    return i >= 0 && !this.slots[i]?.disabled ? i : -1;
+  }
+
+  private select(i: number): void {
+    const n = this.slots.length || 1;
+    const a = (i / n) * Math.PI * 2;
+    this.vx = Math.sin(a) * STICK;
+    this.vy = -Math.cos(a) * STICK;
+    this.sel = i;
+    this.paint();
+  }
+
+  private pickFromStick(): void {
+    const n = this.slots.length;
+    if (!n) return;
+    if (Math.hypot(this.vx, this.vy) < DEAD) {
+      this.sel = -1;
+    } else {
+      const a = Math.atan2(this.vx, -this.vy); // 0 = up, clockwise
+      const i = ((Math.round(a / ((Math.PI * 2) / n)) % n) + n) % n;
+      this.sel = this.slots[i].disabled ? -1 : i;
+    }
+    this.paint();
+  }
+
+  private paint(): void {
+    const n = this.slots.length || 1;
+    const els = this.slotsEl.children;
+    for (let i = 0; i < els.length; i++) els[i].classList.toggle("sel", i === this.sel);
+    if (this.sel >= 0) {
+      const w = 360 / n;
+      const from = this.sel * w - w / 2;
+      this.hl.style.background = `conic-gradient(from ${from}deg, rgba(255,226,122,.34) 0deg ${w}deg, transparent ${w}deg)`;
+      this.hl.style.opacity = "1";
+    } else this.hl.style.opacity = "0";
+    this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;
+    const s = this.sel >= 0 ? this.slots[this.sel] : null;
+    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${s ? esc(s.label) : "…"}</div><div class="h">${esc(this.hint)}</div>`;
+  }
+}
+
+function esc(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}

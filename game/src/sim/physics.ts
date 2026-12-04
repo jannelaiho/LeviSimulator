@@ -119,7 +119,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
         crash(s, bad);
         return;
       }
-      if (drunk > 0.5 && rand(s) < (drunk - 0.5) * 0.8) {
+      if (drunk > 0.6 && rand(s) < (drunk - 0.6) * 0.5) {
         p.stumbleX += (rand(s) - 0.5) * 6;
         p.stumbleZ += (rand(s) - 0.5) * 6;
         toast(s, pick(s, ["You stick the landing. With your face.", "Gravity: 1, You: 0.", "A graceful jump, a less graceful arrival."]), "drunk");
@@ -181,7 +181,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   dz /= dl;
 
   p.plough = inp.forward < -0.1;
-  p.tuck = inp.forward > 0.1 && v > 10;
+  // W: double-pole for speed up to ~30 km/h; faster than that you tuck instead
+  const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
+  p.tuck = inp.forward > 0.1 && !poling && v > 8;
 
   if (p.grounded) {
     // keep velocity on the surface
@@ -194,13 +196,16 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     let ax = G * N.y * N.x;
     let ay = -G + G * N.y * N.y;
     let az = G * N.y * N.z;
-    // skating / poling on flats
-    if (inp.forward > 0.1 && v < 6) {
-      const push = 2.4 * (st.energy < 10 ? 0.5 : 1);
+    // double-poling: rhythmic strokes (Shift = harder, faster), fading out as you get fast
+    if (poling) {
+      p.pole = ((p.pole ?? 0) + dt * (inp.run ? 1.75 : 1.3)) % 1;
+      const fade = clamp((8.5 - v) / 4, 0, 1);
+      const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2; // push phase of the stroke
+      const push = (inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade; // + a little skating in between
       ax += dx * push;
       ay += dy * push;
       az += dz * push;
-    }
+    } else p.pole = undefined;
     p.vx += ax * dt;
     p.vy += ay * dt;
     p.vz += az * dt;
@@ -290,7 +295,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       st.fun += p.airTime * 4;
       toast(s, `Big air! ${p.airTime.toFixed(1)} s of pure confidence.`, "good");
     }
-    if (vn < -13 || (vn < -8 && drunk > 0.5)) crash(s, "You landed like a dropped wardrobe. YARD SALE!");
+    if (!bad && (vn < -17 || (vn < -12 && drunk > 0.6))) crash(s, "You landed like a dropped wardrobe. YARD SALE!");
     p.airTime = 0;
   } else {
     p.y = ny;

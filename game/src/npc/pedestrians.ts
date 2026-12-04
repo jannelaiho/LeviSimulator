@@ -7,7 +7,7 @@
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
 import { crashPose, idlePose, drunkOverlay, walkPose } from "./anim";
-import { isApres, isNightlife, lodFor, streetLife, type Body, type BodyKind, type Ctx } from "./common";
+import { isApres, isNightlife, lodFor, streetLife, unseen, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
@@ -216,7 +216,7 @@ export class Pedestrians {
       this.net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
       if (d > SPAWN_R) continue;
-      if (avoidNear && d < 60) continue;
+      if (avoidNear && (d < 60 || !unseen(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1]))) continue;
       p.cur = cur;
       p.x = tmp[0];
       p.z = tmp[1];
@@ -433,7 +433,7 @@ export class Pedestrians {
       if (!p.active) continue;
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
-      if (dPl > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight)) {
+      if (dPl > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && unseen(c, p.x, p.y, p.z))) {
         this.deactivate(p);
         active = this.activeCount;
         continue;
@@ -441,7 +441,7 @@ export class Pedestrians {
       if (p.leader || p.fight) continue;
       p.talkT -= dt;
       p.lifeT += dt;
-      if (p.conga && p.lifeT > 150 && dPl > 60) {
+      if (p.conga && p.lifeT > 150 && dPl > 60 && unseen(c, p.x, p.y, p.z)) {
         this.deactivate(p);
         continue;
       }
@@ -465,8 +465,11 @@ export class Pedestrians {
       if (p.mode === 0) {
         const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
         if (!ok && dPl > 80 && !special && this.rng.chance(0.5)) {
-          this.deactivate(p);
-          continue;
+          if (unseen(c, p.x, p.y, p.z)) {
+            this.deactivate(p);
+            continue;
+          }
+          p.cur.dir = -p.cur.dir as typeof p.cur.dir; // dead end in view: turn round instead of vanishing
         }
         this.net.sample(p.cur, tmp);
         const road = this.net.roads[p.cur.r];

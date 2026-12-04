@@ -504,7 +504,8 @@ export class Props {
   private glowB: Chunked;
   private signB: Chunked;
   private flameB: Chunked;
-  private occ = new Occupancy();
+  /** Occupied circles (also used by yards.ts so yard dressing keeps clear of props). */
+  readonly occ = new Occupancy();
   private atlas: SignAtlas;
   private m = new THREE.Matrix4();
   private xmasPos: number[] = [];

@@ -90,24 +90,24 @@ export function dayPlan(day: number, P: Places): Happening[] {
   bus(16.75, 2);
 
   if (day === 1 || r(day, "sculpture") < 0.55)
-    add("sculpture", "☃️", "Snow sculpture contest", "at the village square", "carving all day, vote 16:00–17:00 (P)", P.sculptures[0] ?? P.square, 10, 17, 30);
+    add("sculpture", "☃️", "Snow sculpture contest", "at the village square", "carving all day, vote 16:00–17:00 (E)", P.sculptures[0] ?? P.square, 10, 17, 30);
   add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
-  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (P), €150 for the winner", P.slalom.office, 13, 15, 45);
+  add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 for the winner", P.slalom.office, 13, 15, 45);
   if (r(day, "reindeer") < 0.75 || day === 1)
-    add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (P) until 14:20", P.field.stand, 14, 15, 45);
+    add("reindeer", "🦌", "Reindeer race", "at the reindeer field", "bets at the stand (E) until 14:20", P.field.stand, 14, 15, 45);
   if (P.sauna && (day === 2 || r(day, "sauna") < 0.5))
     add("sauna", "🧖", "Sauna marathon & avanto dip", `at the ${P.sauna.name}`, "last one in the löyly wins €100", doorFront(P.sauna, 3), 15.5, 16.5, 40);
   if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
   add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, 18, 20, 50);
   if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
   if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
-    add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (P)", P.barRoute[0], 20, 25, 30);
+    add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (E)", P.barRoute[0], 20, 25, 30);
   if (day === 1 || wd === 4 || wd === 5)
     add("fireworks", "🎆", day === 1 ? "Welcome fireworks" : "Fireworks over Sirkka", "above the village square", "best seen from the square", P.square, 22, 22.75, 60);
   // surprises
   const ch = 13 + Math.floor(r(day, "celeb") * 7 * 4) / 4;
   const c = celebOf(day);
-  add("celeb", "🤳", `Celebrity sighting: ${c.name}`, "in the village", "get a selfie (P)!", P.barRoute[Math.floor(r(day, "celeb", 3) * P.barRoute.length) % P.barRoute.length], ch, ch + 0.9, 0, true);
+  add("celeb", "🤳", `Celebrity sighting: ${c.name}`, "in the village", "get a selfie (E)!", P.barRoute[Math.floor(r(day, "celeb", 3) * P.barRoute.length) % P.barRoute.length], ch, ch + 0.9, 0, true);
   if (r(day, "aurora") < 0.6 || day === 1) {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;

@@ -264,6 +264,7 @@ export class Engine {
   }
 
   setListener(x: number, y: number, z: number, fx: number, fy: number, fz: number, ux: number, uy: number, uz: number): void {
+    if (!Number.isFinite(x + y + z + fx + fy + fz + ux + uy + uz)) return; // never throw out of the frame loop
     const l = this.ctx.listener;
     if (l.positionX) {
       l.positionX.value = x;
@@ -284,6 +285,7 @@ export class Engine {
 }
 
 export function setPos(p: PannerNode, x: number, y: number, z: number): void {
+  if (!Number.isFinite(x + y + z)) return; // a NaN source position must never throw out of the frame loop
   if (p.positionX) {
     p.positionX.value = x;
     p.positionY.value = y;

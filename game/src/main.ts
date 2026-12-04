@@ -33,14 +33,20 @@ import { VenueMenu } from "./ui/menu";
 import { TrailMap } from "./ui/map";
 import { Minimap } from "./ui/minimap";
 import { EventSystem } from "./events";
+import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { audio } from "./audio";
-import { mountAudioSettings } from "./ui/audioSettings";
+import { addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
+import { CrimeGlue } from "./player/crime";
 import { IceView } from "./player/ice";
+import { ActionKeys, promptFor } from "./player/actions";
+import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
+import { Wheels } from "./player/wheels";
 import type { Look } from "./npc/rig";
+import { Graphics, mountQualitySetting } from "./render";
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -60,7 +66,7 @@ async function main(): Promise<void> {
   });
 
   const loading = new LoadingScreen(app);
-  let world: World;
+  let world: Awaited<ReturnType<typeof loadWorld>>;
   try {
     world = await loadWorld(scene, renderer);
   } catch (e) {
@@ -68,6 +74,7 @@ async function main(): Promise<void> {
     throw e;
   }
   loading.hide();
+  const gfx = new Graphics(renderer, scene); // quality tiers, post, shadows (src/render)
 
   const f = world.features;
   const spawn = f.spawns.find((s) => s.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
@@ -81,6 +88,7 @@ async function main(): Promise<void> {
   const map = new TrailMap(hud.root, f, world.meta);
   const help = new HelpScreen(hud.root);
   mountAudioSettings();
+  mountQualitySetting();
   const controls = new Controls(renderer.domElement);
   const avatar = new Avatar(f);
   scene.add(avatar.root);
@@ -167,7 +175,7 @@ async function main(): Promise<void> {
       openMenu: (title, sub, entries, line) => {
         menuKind = "counter";
         state.venueLine = line;
-        menu.open(title, sub, entries, pickEntry);
+        menu.open(title, sub, crime.extendMenu(sub, entries), pickEntry);
         controls.unlock();
         controls.enabled = false;
       },
@@ -177,11 +185,50 @@ async function main(): Promise<void> {
   interiors.connectNet(() => net.remotes.map.values(), () => net.selfId);
   net.interiorFlags = () => interiors.wireFlags();
   brawl.connectNet(net);
+  // weapons, blood, robbery, odd jobs, chats with the poliisi (src/player/crime.ts)
+  const crime = new CrimeGlue({
+    scene, world, npcs, avatar, commands, getState: () => state, hudRoot: hud.root,
+    hooks: {
+      openMenu: (title, sub, entries, line, onPick) => {
+        if (!menu.isOpen) menuKind = null;
+        state.venueLine = line;
+        menu.open(title, sub, entries, onPick);
+        controls.unlock();
+        controls.enabled = false;
+      },
+      closeMenu: () => closeMenu(),
+      menuOpen: () => menu.isOpen,
+      toast: (text, kind = "info") => hud.toast({ text, kind }),
+    },
+  });
+  brawl.hooks = crime;
+  brawl.toast = (text) => hud.toast({ text, kind: "bad" });
+  crime.connectNet(net);
   drive.connectNet(net, commands);
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   const minimap = new Minimap(hud.root, world, map.layer, net, (id) => interiors.interiorWorld(id)?.door ?? null);
+  addSettingToggle("Minimap (− / = zoom)", () => minimap.visible, (on) => minimap.setOn(on));
   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
+  // quest givers, tracker, co-op quests (src/quests); E at a giver is a context action registered there
+  const quests = new QuestSystem({
+    scene, world, npcs, events, net, hudRoot: hud.root,
+    mokkiDoor: () => interiors.interiorWorld("mokki")?.door ?? null,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    dialog: {
+      open: (title, sub, entries, line, onPick) => {
+        menuKind = null;
+        state.venueLine = line;
+        menu.open(title, sub, entries, onPick);
+        controls.unlock();
+        controls.enabled = false;
+      },
+      close: () => closeMenu(),
+      get isOpen() {
+        return menu.isOpen;
+      },
+    },
+  });
 
   renderer.domElement.addEventListener("click", () => {
     if (playing && !menu.isOpen && !map.isOpen) controls.lock();
@@ -189,6 +236,7 @@ async function main(): Promise<void> {
 
   // ---- Menus
   const pickEntry = (e: MenuEntry) => {
+    if (crime.onPick(e)) return; // jobs / hold-ups / pantti (src/player/crime.ts)
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
     else commands.push({ type: "act", action: e.id as ActionId });
     interiors.onPick(e);
@@ -207,7 +255,16 @@ async function main(): Promise<void> {
     controls.enabled = true;
     controls.lock();
   };
+  // ---- E / Q context actions (src/player/actions.ts; other modules can registerAction() too)
+  const keys = new ActionKeys(commands);
+  registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
+  /** hold E next to a snowy car (brush / dig) · hold Q at the wheel (max wipers + lean out) */
+  const brushHeld = () =>
+    (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
+
   const toggleMap = (on: boolean) => {
+    keys.cancel(state);
+    events.showScheduleIn(on ? map.schedule : null); // "Today in Levi" lives in the map's side panel
     if (on) {
       map.open(state.player.x, state.player.z, state.player.yaw);
       controls.unlock();
@@ -218,6 +275,17 @@ async function main(): Promise<void> {
       controls.lock();
     }
   };
+  // map side panel = the phone: taxi (old C), meet-up ping (old L), arrow target (old Shift+J)
+  map.onAction = (a) => {
+    if (a === "taxi") {
+      toggleMap(false);
+      if (!drive.openTaxi(state)) hud.toast({ text: "Hail the taxi on foot. (Get out of the vehicle first.)", kind: "info" });
+    } else {
+      events.onKey(a === "ping" ? "KeyL" : "KeyJ", { shiftKey: a === "arrow" } as KeyboardEvent, state, commands);
+      for (const t of state.events) hud.toast(t); // the sim is paused while the map is open
+      state.events.length = 0;
+    }
+  };
   map.onTeleport = (x, z, name) => {
     commands.push({ type: "teleport", x, z });
     toggleMap(false);
@@ -225,8 +293,15 @@ async function main(): Promise<void> {
     hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
   };
 
+  // ---- emote wheel (hold Tab) + equipment wheel (hold I / Shift+Tab): src/player/wheels.ts
+  const wheels = new Wheels({
+    hudRoot: hud.root, controls, avatar, npcs, interiors, net, rig, brawl, commands,
+    getState: () => state, toggleMap, toast: (text) => hud.toast({ text, kind: "info" }),
+  });
+
   controls.onPress = (code, e) => {
     if (!playing) return;
+    if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (net.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return;
     const p = state.player;
     if (code === "KeyH") return help.toggle();
@@ -241,34 +316,26 @@ async function main(): Promise<void> {
       else menu.key(code);
       return;
     }
+    if (wheels.onPress(code, e)) return;
     if (code === "KeyM") return toggleMap(true);
+    // old keys J (events panel) · Shift+J (arrow target) · P (join) · L (ping) still work, unlisted
     if (events.onKey(code, e, state, commands)) return;
-    if (state.interior) {
-      if (code === "KeyE") interiors.interact(state);
+    const shift = controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey;
+    // E = interact with what's here, Q = your own stuff (prompts and behaviour both come from the action registry)
+    if (code === "KeyE" || code === "KeyQ") {
+      if (code === "KeyQ" && shift && !state.interior && buttSlide(state, commands)) return;
+      keys.press(code === "KeyE" ? "E" : "Q", state);
       return;
     }
-    if (drive.onKey(code, state, commands)) return;
-    if (code === "KeyQ") commands.push({ type: "toggleSkis", butt: controls.down("ShiftLeft") || controls.down("ShiftRight") });
+    if (state.interior) return;
+    if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, C taxi, B brush)
+    if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
+      // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
+      else brawl.swing(shift ? "haymaker" : "punch");
     }
-    if (code === "KeyG") brawl.swing("shove");
-    if (code === "KeyE" && (p.mode === "walk" || p.mode === "ski")) {
-      if (world.venueNear(p.x, p.z, 1.5) === null && npcs.talk(p.x, p.z, p.yaw)) return;
-      const v = interiors.doorNear(p.x, p.z, 4);
-      if (v) {
-        if (p.mode === "ski") commands.push({ type: "toggleSkis" });
-        interiors.requestEnter(v.id);
-        return;
-      }
-      const lift = world.liftNear(p.x, p.z, 15);
-      if (lift && events.liftHold(state)) return;
-      if (lift) {
-        if (!state.stats.hasLiftPass) openBooth(lift.name);
-        else commands.push({ type: "rideLift", liftId: lift.id });
-      }
-    }
+    if (code === "KeyG") brawl.swing("shove"); // old alias for RMB
   };
   controls.onMouse = (button) => {
     if (!playing || menu.isOpen || map.isOpen || help.isOpen) return;
@@ -276,32 +343,27 @@ async function main(): Promise<void> {
     else if (button === 2) brawl.swing("shove");
   };
   controls.onRelease = (code) => {
-    if (code === "KeyF") commands.push({ type: "fastForward", on: false });
+    wheels.onRelease(code);
+    if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
+    if (code === "KeyE") keys.release("E", state);
+    if (code === "KeyQ") keys.release("Q", state);
   };
 
   // ---- HUD helpers
   const promptText = (): string => {
     const p = state.player;
     if (state.blackout) return "";
-    if (state.interior) return interiors.prompt(state);
-    const ip = ice.prompt(state);
-    if (ip !== null) return ip;
-    const dp = drive.prompt(state);
-    if (dp !== null) return dp;
-    if (p.mode === "lift") return "Hold <b>F</b> to fast-forward ▶▶";
+    if (!state.interior) {
+      const ip = ice.prompt(state);
+      if (ip !== null) return ip;
+    }
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "Seeing stars… ★";
-    if (p.mode !== "walk" && p.mode !== "ski") return "";
-    const ev = events.prompt(state);
-    if (ev) return ev;
-    const npc = world.venueNear(p.x, p.z, 1.5) ? null : npcs.nearestTalkable(p.x, p.z, p.yaw);
-    if (npc) return `<b>E</b>: Talk to the ${escapeHtml(npc.label)}`;
-    const v = interiors.doorNear(p.x, p.z, 4);
-    if (v) return `<b>E</b>: Enter ${escapeHtml(v.name)}`;
-    const lift = world.liftNear(p.x, p.z, 15);
-    if (lift) return `<b>E</b>: Ride ${escapeHtml(lift.name)}${state.stats.hasLiftPass ? "" : " (buy a lift pass)"}`;
-    if (p.mode === "walk" && state.stats.hasSkis && p.onRoad === false) return "<b>Q</b>: Skis on";
-    return "";
+    const info = drive.info(state);
+    if (info?.only) return info.text;
+    const parts = [promptFor("E", state), promptFor("Q", state), info?.text ?? ""];
+    if (p.mode === "lift") parts.push("Hold <b>Space</b> to fast-forward ▶▶");
+    return parts.filter(Boolean).join(" · ");
   };
 
   const camProbe = new THREE.Vector3();
@@ -340,6 +402,7 @@ async function main(): Promise<void> {
         prev.y = p.y;
         prev.z = p.z;
         controls.sample(rig.yaw, input);
+        if (brushHeld()) input.brush = true;
         step(state, input, commands.splice(0), simWorld, TICK);
         acc -= TICK;
         if (++n > 8) {
@@ -347,8 +410,10 @@ async function main(): Promise<void> {
           break;
         }
       }
+      keys.tick(state);
       if (n > 0) brawl.afterStep();
       if (n > 0) events.tick(state, n * TICK, commands);
+      if (n > 0) quests.tick(state, n * TICK);
       if (n > 0) npcs.pushPlayer(p, n * TICK, (x, z) => {
         pushProbe.set(x, 0, z);
         world.collide(pushProbe, 0.4);
@@ -362,7 +427,7 @@ async function main(): Promise<void> {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
           menuKind = "venue";
-          menu.open(v.name, v.kind, venueMenu(v.kind, hourOfDay(state)), pickEntry);
+          menu.open(v.name, v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state))), pickEntry);
           controls.unlock();
           controls.enabled = false;
         }
@@ -392,23 +457,60 @@ async function main(): Promise<void> {
     const fz = -Math.cos(p.yaw);
     const pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
     avatar.fight = state.brawl ?? null;
+    wheels.update(paused ? 0 : dt);
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
+    crime.update(dt, paused);
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
-    const mouse = controls.consumeMouse();
+    const mouse = wheels.filterMouse(controls.consumeMouse());
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
     world.setTimeOfDay(hourOfDay(state));
     world.update(dt, camera);
     police.frame(playing && !map.isOpen && !help.isOpen);
+    // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
+    // (wait until at least one remote's position has arrived; give up after 2 minutes)
+    if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;
+    if (net.arrivePending && playing && !paused && state.player.mode === "walk" && !state.interior && [...net.remotes.map.values()].some((r) => r.cur)) {
+      net.arrivePending = 0;
+      {
+        let best: { nick: string; x: number; z: number } | null = null;
+        let bestN = -1;
+        const spots: { nick: string; x: number; z: number }[] = [];
+        for (const rp of net.remotes.map.values()) {
+          const c = rp.cur;
+          if (!c) continue;
+          const door = c.interior ? interiors.interiorWorld(c.interior)?.door : null;
+          if (c.interior && !door) continue;
+          spots.push({ nick: rp.nick, x: door ? door.x : c.x, z: door ? door.z : c.z });
+        }
+        for (const sp of spots) {
+          // go where the most people are
+          const n = spots.filter((o) => Math.hypot(o.x - sp.x, o.z - sp.z) < 60).length;
+          if (n > bestN) {
+            bestN = n;
+            best = sp;
+          }
+        }
+        const p = state.player;
+        if (best && Math.hypot(best.x - p.x, best.z - p.z) > 120) {
+          const name = bestN > 1 ? `${best.nick} and ${bestN - 1} other${bestN > 2 ? "s" : ""}` : best.nick;
+          commands.push({ type: "drive", cmd: { a: "arriveTaxi", name, x: best.x, z: best.z } });
+        }
+      }
+    }
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
+    quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
+    if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
-    renderer.render(indoors ? interiors.scene : scene, camera);
+    gfx.setHour(hourOfDay(state));
+    gfx.update(dt, pos);
+    gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
     effects.update(state, clock);
     audio.update(dt, state, camera, world, { playing, paused, menu: menu.isOpen, map: map.isOpen, help: help.isOpen, npcs });
 
@@ -417,7 +519,7 @@ async function main(): Promise<void> {
     if (hudT > 0.1 && playing) {
       hudT = 0;
       const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : null;
-      hud.update(state, piste, carry.prompt(state, promptText()), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen);
+      hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
     }
   };
@@ -426,7 +528,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels };
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

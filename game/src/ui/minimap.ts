@@ -80,9 +80,10 @@ export class Minimap {
       if (!this.allowed || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      if (e.code === "KeyK" && !e.repeat) this.on = !this.on;
-      else if (e.code === "Minus" || e.code === "NumpadSubtract") this.setZoom(this.zoom + 1);
-      else if (e.code === "Equal" || e.code === "NumpadAdd") this.setZoom(this.zoom - 1);
+      if (e.code === "KeyK" && !e.repeat) this.on = !this.on; // unlisted alias (settings panel has the toggle)
+      // read the typed character so it works on Finnish / Nordic layouts too
+      else if (e.key === "-" || e.code === "NumpadSubtract") this.setZoom(this.zoom + 1);
+      else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.setZoom(this.zoom - 1);
       else return;
       if (this.on) this.t = REDRAW; // redraw right away
       this.root.style.display = this.on ? "" : "none";
@@ -92,6 +93,22 @@ export class Minimap {
         /* ignore */
       }
     });
+  }
+
+  get visible(): boolean {
+    return this.on;
+  }
+
+  /** Settings-panel toggle (same as the K key). */
+  setOn(on: boolean): void {
+    this.on = on;
+    if (on) this.t = REDRAW;
+    this.root.style.display = on ? "" : "none";
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ on: this.on, zoom: this.zoom }));
+    } catch {
+      /* ignore */
+    }
   }
 
   private setZoom(z: number): void {
@@ -175,8 +192,8 @@ export class Minimap {
     c.imageSmoothingEnabled = true;
     c.drawImage(this.layer, (cx - span / 2 + h) * lk, (cz - span / 2 + h) * lk, span * lk, span * lk, 0, 0, S, S);
 
-    // venues (zoomed in only)
-    if (span <= 1000) {
+    // venues (closest zoom only, keeps it simple)
+    if (span <= 250) {
       const r = (span <= 500 ? 2.2 : 1.6) * dpr;
       c.strokeStyle = "rgba(0,0,0,0.7)";
       c.lineWidth = dpr;

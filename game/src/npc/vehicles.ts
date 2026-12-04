@@ -4,10 +4,11 @@
  * the player, reindeer and each other.
  */
 import * as THREE from "three";
+import { box as roundBox } from "../world/mesh";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { RoadKind, World } from "../types";
 import { seatedPose } from "./anim";
-import { lodFor, type Body, type Ctx } from "./common";
+import { lodFor, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
@@ -19,7 +20,7 @@ const CAP = [34, 8, 4, 10, 2, 6, 2];
 const MAX_VEHICLES = 36;
 const MAX_GROOMERS = 5;
 const SPAWN_R = 500;
-const DESPAWN_R = 580;
+const DESPAWN_R = 640; // past the 600 m draw distance
 const LEN = [4.4, 4.6, 12, 2.9, 8, 6.5, 5.2];
 /** a piste centreline, ordered downhill (x,z pairs, 4 m apart) */
 export interface RunLine {
@@ -40,7 +41,7 @@ function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.Buff
   return g.index ? g.toNonIndexed() : g;
 }
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.ColorRepresentation) =>
-  prep(new THREE.BoxGeometry(w, h, d), c).translate(x, y, z);
+  prep(roundBox(w, h, d), c).translate(x, y, z);
 const wheel = (x: number, z: number, r: number, w: number) =>
   prep(new THREE.CylinderGeometry(r, r, w, 10), 0x15161a).rotateZ(Math.PI / 2).translate(x, r, z);
 function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -462,7 +463,7 @@ export class Vehicles {
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
-      if (d > SPAWN_R || (!initial && d < 150)) continue;
+      if (d > SPAWN_R || (!initial && (d < 150 || !unseen(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600)))) continue;
       v.type = type;
       v.cur = cur;
       v.vmax = type === 3 ? r.range(7, 12) : road.kind === "main" ? r.range(11, 15) : r.range(6, 9);
@@ -510,7 +511,7 @@ export class Vehicles {
     for (const v of this.list) {
       if (!v.active) continue;
       const d = Math.hypot(v.x - c.px, v.z - c.pz);
-      if (d > DESPAWN_R || (active > target + 3 && d > 250)) {
+      if (d > DESPAWN_R || (active > target + 3 && d > 250 && unseen(c, v.x, v.y, v.z, 600))) {
         v.active = false;
         active--;
         continue;

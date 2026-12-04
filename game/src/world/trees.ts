@@ -5,6 +5,7 @@ import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const SMALL = 225;
 const GROUP = 3;                 // 3 x 3 small chunks per super-chunk
@@ -57,9 +58,11 @@ class G {
     }
   }
   geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
+    let g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    // weld shared corners so the crowns shade smoothly
+    g = mergeVertices(g, 1e-5);
     g.computeVertexNormals();
     // soften normals so cones shade like fluffy blobs instead of facets
     const n = g.getAttribute("normal") as THREE.BufferAttribute;
@@ -87,11 +90,11 @@ function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
     for (let t = 0; t < tiers; t++) {
       const f = t / tiers;
       const c = t % 2 ? GREEN : GREEN2;
-      g.tier(0.2 * (1 - f * 0.82), 0.07 + f * 0.8, 0.3 - f * 0.1, simple ? 5 : 6, c, mix(c, SNOW, 0.75), SNOW, simple, 0.5, t * 0.6);
+      g.tier(0.2 * (1 - f * 0.82), 0.07 + f * 0.8, 0.3 - f * 0.1, simple ? 6 : 9, c, mix(c, SNOW, 0.75), SNOW, simple, 0.5, t * 0.6);
     }
   } else if (type === 1) {
     // tykky: crown snow load turns the spruce into an irregular, lumpy white pillar
-    const rings = simple ? 4 : 8, segs = simple ? 5 : 7;
+    const rings = simple ? 5 : 10, segs = simple ? 6 : 10;
     const rr = rng(4);
     const ph = Array.from({ length: 6 }, () => rr() * 6.28);
     const ring: { p: number[]; c: THREE.Color }[][] = [];
@@ -127,7 +130,7 @@ function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
     const blobs = simple ? 1 : 3;
     for (let b = 0; b < blobs; b++) {
       const y = 0.5 + b * 0.15;
-      g.tier(0.15 - b * 0.03, y, 0.2, simple ? 5 : 7, GREEN2, mix(GREEN2, SNOW, 0.7), SNOW, simple, 0.95, b);
+      g.tier(0.15 - b * 0.03, y, 0.2, simple ? 6 : 9, GREEN2, mix(GREEN2, SNOW, 0.7), SNOW, simple, 0.95, b);
     }
   } else {
     // birch: white trunk with dark marks, purple-grey haze of bare twigs
@@ -300,6 +303,7 @@ export class Forest {
   readonly impostorMat: THREE.MeshLambertMaterial;
   /** forest.png normalisation (so the 97th percentile = 1). */
   maskGain = 1;
+  private wind = { value: 0 };
   /** Normalised forest density 0..1 at a point. */
   densityAt: (x: number, z: number) => number = () => 0;
   /** Is the point kept clear (piste, road, building, lift, prop)? */
@@ -415,6 +419,26 @@ export class Forest {
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometry(t, 0), treeGeometry(t, 1)]);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    // gentle wind sway, growing towards the crown (per-tree phase from its position)
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uWind = this.wind;
+      sh.vertexShader = sh.vertexShader
+        .replace("#include <common>", "#include <common>\nuniform float uWind;")
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+#ifdef USE_INSTANCING
+{
+  vec2 ip = instanceMatrix[3].xz;
+  float ph = uWind * 1.1 + ip.x * 0.071 + ip.y * 0.053;
+  float sway = (sin(ph) + 0.4 * sin(ph * 2.3 + 1.7)) * 0.018 * position.y * position.y;
+  transformed.x += sway;
+  transformed.z += sway * 0.6 * cos(ph * 0.7);
+}
+#endif`,
+        );
+    };
+    mat.customProgramCacheKey = () => "tree-wind";
     this.material = mat;
     this.impostorMat = this.makeImpostorMaterial();
     const impGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
@@ -515,6 +539,7 @@ gl_Position = projectionMatrix * mvPosition;`,
   }
 
   update(camera: THREE.Camera, maxDist: number): void {
+    this.wind.value = performance.now() / 1000;
     const px = camera.position.x, pz = camera.position.z;
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);

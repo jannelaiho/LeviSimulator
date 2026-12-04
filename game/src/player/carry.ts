@@ -1,10 +1,10 @@
 /**
  * Render + input side of sim/carry.ts: the cup / cigarette in the local avatar's hands, smoke wisps and
  * exhale puffs, things lying in the snow (skis, drinks, empties), a drink flying out of your hand, sounds,
- * the X (sip / smoke) and Z (put down / pick up) keys and the HUD prompt.
+ * and the old X / Z key aliases (the Q / E actions live in src/player/builtinActions.ts).
  */
 import * as THREE from "three";
-import { reachable, groundLabel, drinkName, type Command, type GroundItem, type SimState } from "../sim";
+import type { Command, GroundItem, SimState } from "../sim";
 import type { Avatar } from "./avatar";
 import type { Look, Pose } from "../npc/rig";
 import { HIP_H } from "../npc/rig";
@@ -97,7 +97,10 @@ export class CarryView {
 
   // ------------------------------------------------------------------ input / HUD
 
-  /** X: sip (Shift+X: smoke) · Z: put down / pick up. Returns true if the key was used. */
+  /**
+   * Old-key aliases (unlisted): X sip (Shift+X smoke) · Z put down / pick up. The listed keys are Q (sip / drag,
+   * hold: put down / light up) and E (pick up), registered in src/player/builtinActions.ts. Returns true if used.
+   */
   onKey(code: string, shift: boolean, s: SimState, commands: Command[], menuOpen: boolean): boolean {
     if (s.blackout) return false;
     if (code === "KeyX") {
@@ -109,21 +112,6 @@ export class CarryView {
       return true;
     }
     return false;
-  }
-
-  /** Extra prompt text (pick-up has its own key, so it is appended to whatever E prompt is showing). */
-  prompt(s: SimState, base: string): string {
-    const g = reachable(s);
-    const c = s.carry;
-    let extra = "";
-    if (g) extra = `<b>Z</b>: Pick up ${groundLabel(g)}`;
-    else if (!base && c) {
-      const parts: string[] = [];
-      if (c.hand) parts.push(c.hand.sips > 0 ? `<b>X</b>: Sip your ${drinkName(c.hand.item)} (${c.hand.sips}/${c.hand.total})` : "<b>Z</b>: Put the empty glass down");
-      if (c.smoke) parts.push(`<b>${c.hand ? "Shift+X" : "X"}</b>: Drag (${c.smoke.drags} left)`);
-      extra = parts.join(" · ");
-    }
-    return base && extra ? `${base} · ${extra}` : base || extra;
   }
 
   // ------------------------------------------------------------------ frame

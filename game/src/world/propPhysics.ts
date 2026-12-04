@@ -42,6 +42,8 @@ interface Flying {
   rest: boolean;
   age: number;
   squash: number;
+  /** carried off (a sign ripped off its pole, src/player/crime.ts): hidden, stays down until giveBack() */
+  taken?: boolean;
 }
 
 const CELL = 16;
@@ -49,6 +51,9 @@ const Q = new THREE.Quaternion();
 const Q2 = new THREE.Quaternion();
 const UP = new THREE.Vector3(0, 1, 0);
 const E = new THREE.Euler();
+
+/** The live PropPhysics (src/drive/impacts.ts owns it), for glue that only needs takeAway / giveBack. */
+export const propPhysicsRegistry: { current: PropPhysics | null } = { current: null };
 
 export class PropPhysics {
   readonly group = new THREE.Group();
@@ -62,6 +67,27 @@ export class PropPhysics {
   constructor(scene: THREE.Scene, private world: World) {
     this.group.name = "knocked-props";
     scene.add(this.group);
+    propPhysicsRegistry.current = this;
+  }
+
+  /** A knocked-over prop was picked up and carried off: hide it (it stays down until giveBack). */
+  takeAway(id: number): boolean {
+    const f = this.flying.find((q) => q.id === id);
+    if (!f) return false;
+    f.taken = true;
+    f.root.visible = false;
+    return true;
+  }
+
+  /** Put a carried-off prop back up where it stood (its spot respawned). */
+  giveBack(id: number): void {
+    const i = this.flying.findIndex((q) => q.id === id && q.taken);
+    if (i < 0) return;
+    const f = this.flying[i];
+    this.group.remove(f.root);
+    for (const c of f.root.children) (c as THREE.Mesh).geometry.dispose();
+    propsRegistry.current?.restoreKnockable(id);
+    this.flying.splice(i, 1);
   }
 
   private key(cx: number, cz: number): number {
@@ -155,7 +181,7 @@ export class PropPhysics {
       const f = this.flying[i];
       f.age += dt;
       const far = Math.hypot(f.x - px, f.z - pz) > 160;
-      if ((f.age > 45 && far) || f.age > 600 || (this.flying.length > 60 && i === 0)) {
+      if ((!f.taken && ((f.age > 45 && far) || f.age > 600)) || (this.flying.length > 60 && i === 0)) {
         this.group.remove(f.root);
         for (const c of f.root.children) (c as THREE.Mesh).geometry.dispose();
         props.restoreKnockable(f.id);

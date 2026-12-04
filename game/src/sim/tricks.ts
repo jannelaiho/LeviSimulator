@@ -19,7 +19,13 @@ export interface TrickState {
   /** keys must be released once after take-off before they rotate you */
   armF: boolean;
   armR: boolean;
+  /** how long the flip / spin key has been held (a quick tap to steer is not a trick) */
+  holdF?: number;
+  holdR?: number;
 }
+
+/** Seconds a key must be held in the air before it starts a flip / spin. */
+const HOLD = 0.22;
 
 const TAU = Math.PI * 2;
 const FLIP_MAX = 8.2; // rad/s
@@ -35,8 +41,10 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   const drunk = s.stats.intox / 100;
   // drunk: slower to react, and the body does its own thing a bit
   const ctl = (onSkis ? 1 : 0.8) * (1 - drunk * 0.35);
-  const f = t.armF ? inp.forward : 0;
-  const r = t.armR ? inp.right : 0;
+  t.holdF = t.armF && Math.abs(inp.forward) > 0.1 ? (t.holdF ?? 0) + dt : 0;
+  t.holdR = t.armR && Math.abs(inp.right) > 0.1 ? (t.holdR ?? 0) + dt : 0;
+  const f = t.holdF >= HOLD ? inp.forward : 0;
+  const r = t.holdR >= HOLD ? inp.right : 0;
   const acc = 1 - Math.exp(-7 * dt);
   if (Math.abs(f) > 0.1) t.fv += (-Math.sign(f) * FLIP_MAX * ctl - t.fv) * acc;
   else t.fv *= Math.exp(-3.2 * dt);
@@ -46,8 +54,8 @@ export function trickAir(s: SimState, inp: SimInput, dt: number, onSkis: boolean
   t.flip += t.fv * dt;
   t.spin += t.sv * dt;
   // landing assist: with the keys released, settle onto the nearest clean angle
-  if (Math.abs(f) <= 0.1) t.flip += (Math.round(t.flip / TAU) * TAU - t.flip) * (1 - Math.exp(-2.6 * dt));
-  if (Math.abs(r) <= 0.1) t.spin += (Math.round(t.spin / Math.PI) * Math.PI - t.spin) * (1 - Math.exp(-2.6 * dt));
+  if (Math.abs(f) <= 0.1) t.flip += (Math.round(t.flip / TAU) * TAU - t.flip) * (1 - Math.exp(-5 * dt));
+  if (Math.abs(r) <= 0.1) t.spin += (Math.round(t.spin / Math.PI) * Math.PI - t.spin) * (1 - Math.exp(-5 * dt));
 }
 
 /**
@@ -64,12 +72,16 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   const flips = Math.round(Math.abs(t.flip) / TAU);
   const halfSpins = Math.round(Math.abs(t.spin) / Math.PI);
   const tried = Math.abs(t.flip) > 1.2 || Math.abs(t.spin) > 1.2;
-  if (Math.abs(flipRes) > 0.7) {
+  // forgiving: only a clearly botched rotation crashes you; on foot you'd have to really try
+  const flipTol = onSkis ? 1.25 : 1.7;
+  const spinTol = onSkis ? 1.3 : 1.7;
+  if (Math.abs(flipRes) > 0.5 && Math.abs(flipRes) <= flipTol) toast(s, pick(s, ["Sketchy landing, but you ride it out!", "Wobbly... and saved!"]), "info");
+  if (Math.abs(flipRes) > flipTol) {
     return flipRes * Math.sign(t.flip || 1) > 0
       ? pick(s, ["Over-rotated. You land on your back and keep going. YARD SALE!", "Too much flip. The mountain catches you with your face."])
       : pick(s, ["Under-rotated. You land on your head like a lawn dart.", "Half a flip short. The snow thanks you for the headbutt."]);
   }
-  if (Math.abs(spinRes) > 0.8) return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
+  if (Math.abs(spinRes) > spinTol) return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
   if (!tried || (flips === 0 && halfSpins === 0)) return null;
 
   const drunk = s.stats.intox / 100;

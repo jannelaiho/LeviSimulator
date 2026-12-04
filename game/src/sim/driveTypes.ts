@@ -76,6 +76,8 @@ export interface TaxiState {
   t: number;
   dest: { name: string; x: number; z: number };
   fee: number;
+  /** joining players: drive in (no fade) and drop the player at dest */
+  arrive?: boolean;
 }
 
 export interface ChaserState {
@@ -155,6 +157,8 @@ export type DriveCommand =
   | { a: "exit" }
   | { a: "callTaxi"; name: string; x: number; z: number }
   | { a: "boardTaxi" }
+  /** a new player arrives by taxi next to the others (src/net); free */
+  | { a: "arriveTaxi"; name: string; x: number; z: number }
   /** hop in as a passenger next to another player (src/net) */
   | { a: "hopIn"; driver: number; nick: string; kind: VehicleKind; seat: number; x: number; y: number; z: number; yaw: number }
   /** get out of the ride; why = the driver left / vanished (then we are dropped beside the car, no jumping) */

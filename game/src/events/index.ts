@@ -2,14 +2,16 @@
  * Live events / happenings in Levi.
  *
  *   schedule.ts  deterministic day plan from (day, world): every client agrees on what is on
- *   rules.ts     sim side: announcements, rewards, P to join in, slalom timing, bets, achievements
+ *   rules.ts     sim side: announcements, rewards, E to join in, slalom timing, bets, achievements
  *   index.ts     render side (this file): crowds, props, fireworks, aurora, whiteout, beacons, HUD
  *
  * Hooks (main.ts):
  *   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net });
  *   events.tick(state, dt, commands)          after the sim steps (before toasts are drained)
  *   events.update(dt, state, camera, paused)  before npcs.update
- *   if (events.onKey(code, e, state, commands)) return;   J panel · Shift+J target · P join · L ping
+ *   if (events.onKey(code, e, state, commands)) return;   old-key aliases: J panel · Shift+J target · P join · L ping
+ *   E near a happening: rules.action(s) / rules.act(s, commands) (src/player/builtinActions.ts)
+ *   M map side panel:   showScheduleIn(el) + onKey("KeyL" / Shift+"KeyJ") from its buttons
  *   events.prompt(state)                      HUD prompt near an event
  *   events.liftHold(state)                    true while a whiteout stops the lifts
  */
@@ -97,6 +99,8 @@ export class EventSystem {
   private auroraCell = "";
   private lastState: SimState | null = null;
   private hidden = false;
+  /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
+  questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
 
@@ -198,7 +202,7 @@ export class EventSystem {
   private receivePing(id: number, nick: string, x: number, z: number, label: string): void {
     this.pings = this.pings.filter((p) => p.id !== id);
     this.pings.push({ id, nick, x, z, label, until: this.time + 180 });
-    if (this.o.net && nick !== "You") this.o.net.chat.line("sys", `📍 ${nick}: meet me at ${label}! (follow the cyan beacon · Shift+J to aim the arrow)`);
+    if (this.o.net && nick !== "You") this.o.net.chat.line("sys", `📍 ${nick}: meet me at ${label}! (follow the cyan beacon · M → aim the arrow at it)`);
     this.targetIdx = -1;
     audio.play("jingle", null, { bus: "ui", gain: 0.5 });
   }
@@ -281,6 +285,28 @@ export class EventSystem {
     eventMarkers.length = 0;
     this.targets.length = 0;
 
+    // slalom run: pillar on the next gate (or the finish) + HUD race panel; the arrow points there
+    const race = this.rules.slalomStatus(s);
+    this.raceHud(race);
+    if (race) {
+      const sl = this.P.slalom;
+      const g = race.next < sl.gates.length ? sl.gates[race.next] : null;
+      const side = race.next % 2 ? 1 : -1;
+      // middle of the gate (between the turning pole and the outer pole)
+      const tx = g ? g.x + g.ox * side * 0.5 : sl.finish[0];
+      const tz = g ? g.z + g.oz * side * 0.5 : sl.finish[1];
+      const gy = w.heightAt(tx, tz);
+      this.beacons.add(tx, gy, tz, g ? "🚩" : "🏁", "quest", cam, true);
+      this.targets.push({ key: "race", x: tx, y: gy, z: tz, label: g ? `🚩 Gate ${race.next + 1}/${race.total}` : "🏁 FINISH", kind: "quest" });
+    }
+
+    const qt = this.questTarget;
+    if (qt) {
+      const gy = w.heightAt(qt.x, qt.z);
+      eventMarkers.push({ x: qt.x, z: qt.z, icon: qt.icon, label: qt.label, active: true, kind: "quest" });
+      this.beacons.add(qt.x, gy, qt.z, qt.icon, "quest", cam, true);
+      this.targets.push({ key: qt.key, x: qt.x, y: gy, z: qt.z, label: `${qt.icon} ${qt.label}`, kind: "quest" });
+    }
     let fireworksOn = false, auroraOn = 0, stormOn = 0;
     const list = this.rules.around(now);
     const p = s.player;
@@ -387,20 +413,53 @@ export class EventSystem {
     this.ms += (ms - this.ms) * 0.05;
   }
 
+  /** Mirror the "Today in Levi" schedule into another element (the trail map's side panel); null to stop. */
+  showScheduleIn(el: HTMLElement | null): void {
+    this.ui.mirror = el;
+    this.lastClock = 1; // re-render on the next update (also runs while paused)
+  }
+
   /** HUD visibility (hide during title / overlays). */
   setHudVisible(on: boolean): void {
     this.ui.setVisible(on);
   }
 
+  private raceEl: HTMLDivElement | null = null;
+  private raceHud(r: { next: number; total: number; t: number; missed: number; started: boolean } | null): void {
+    if (!r) {
+      if (this.raceEl) this.raceEl.style.display = "none";
+      return;
+    }
+    if (!this.raceEl) {
+      const e = (this.raceEl = document.createElement("div"));
+      e.className = "panel";
+      e.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:15px;pointer-events:none;min-width:320px";
+      this.o.hudRoot.append(e);
+    }
+    this.raceEl.style.display = "";
+    const gate = r.next < r.total ? `Gate <b>${r.next + 1}</b> / ${r.total}` : "<b>FINISH!</b> Go go go!";
+    const html = r.started
+      ? `<div style="font-size:20px;font-weight:700">⛷️ ${r.t.toFixed(1)} s${r.missed ? ` <span style="color:#ff7a6a">+${r.missed * 2} s</span>` : ""}</div><div>${gate} · follow the green pillar</div>`
+      : `<div style="font-size:18px;font-weight:700">⛷️ SLALOM: get ready!</div><div>Face downhill and push off (W). Ski through each gate at the <b>green pillar</b>.<br>Missed gate = +2 s · finish under the banner at the bottom.</div>`;
+    if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
+      this.raceEl.innerHTML = html;
+      (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
+    }
+  }
+
   private pickTarget(px: number, pz: number): ArrowTarget | null {
     if (!this.targets.length) return null;
+    const race = this.targets.find((t) => t.key === "race");
+    if (race) return race;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
-    // auto: newest ping first, else nearest live event, else nearest upcoming
+    // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
+    const quest = this.targets.find((t) => t.kind === "quest");
+    if (quest) return Math.hypot(quest.x - px, quest.z - pz) < 6 ? null : quest;
     const ping = this.targets.find((t) => t.kind === "ping");
     if (ping) return ping;
     let best: ArrowTarget | null = null, bd = Infinity;
     for (const t of this.targets) {
-      if (t.kind === "hotspot") continue;
+      if (t.kind === "hotspot" || t.kind === "quest") continue;
       const live = !/\d\d:\d\d$/.test(t.label);
       const d = Math.hypot(t.x - px, t.z - pz) + (live ? 0 : 5000);
       if (d < bd) {
@@ -553,7 +612,7 @@ export class EventSystem {
     });
     const bx = stand[0] + (a[0] - stand[0]) * 0.08, bz = stand[1] + (a[1] - stand[1]) * 0.08;
     this.actors.set(bk, bx, this.y(bx, bz), bz, yawOf(a[0] - bx, a[1] - bz), t < RACE_BETS ? "wave" : "cheer");
-    if (t < RACE_BETS) this.chant(`${h.id}:bk`, ["Bets! Place your bets! (P)", "Pertti is a sure thing. Trust me.", "Salama never loses. Except Tuesdays."], bx, this.y(bx, bz) + 2.2, bz, 5);
+    if (t < RACE_BETS) this.chant(`${h.id}:bk`, ["Bets! Place your bets! (E)", "Pertti is a sure thing. Trust me.", "Salama never loses. Except Tuesdays."], bx, this.y(bx, bz) + 2.2, bz, 5);
     // spectators along the track
     const mid: [number, number] = [a[0] + ux * L * 0.55 + lx * 16, a[1] + uz * L * 0.55 + lz * 16];
     const n = 18;
@@ -590,13 +649,42 @@ export class EventSystem {
     this.props.banners.add(fx, this.y(fx, fz), fz, yawOf(fp[2], fp[3]) + Math.PI / 2);
     if (!live) return;
     // NPC racer doing runs through the gates every ~50 game minutes... (50 s)
+    // NPC racers: run the gates, brake past the finish into a "finish pen" slot, hang around for one
+    // more run, then walk off to the race office (so nobody pops in or out at the bottom)
     const L = this.slalomLine;
+    const n = Math.floor((now - h.start) / 50);
     const cyc = (now - h.start) % 50;
-    const s = Math.min(L.total, cyc * 11);
-    if (s < L.total) {
-      L.at(s, o4);
-      const r = this.actors.get(`${h.id}:racer${Math.floor((now - h.start) / 50) % 6}`, "ski", "skier", (l) => (l.hatType = 1));
-      this.actors.set(r, o4[0], this.y(o4[0], o4[1]), o4[1], yawOf(o4[2], o4[3]), "ski", 11);
+    L.at(L.total, o4);
+    const ex = o4[2], ez = o4[3]; // finish direction
+    const [ofx, ofz] = sl.finish;
+    const slot = (k: number): [number, number] => {
+      const j = ((k % 3) + 3) % 3;
+      const fwd = 9 + j * 1.2, lat = (j - 1) * 2.4;
+      return [ofx + ex * fwd - ez * lat, ofz + ez * fwd + ex * lat];
+    };
+    const racer = (k: number) => this.actors.get(`${h.id}:racer${((k % 6) + 6) % 6}`, "ski", "skier", (l) => (l.hatType = 1));
+    const runT = L.total / 11;
+    if (cyc < runT) {
+      L.at(cyc * 11, o4);
+      this.actors.set(racer(n), o4[0], this.y(o4[0], o4[1]), o4[1], yawOf(o4[2], o4[3]), "ski", 11);
+    } else {
+      // brake from 11 m/s into the pen slot
+      const [px, pz] = slot(n);
+      const k = Math.min(1, (cyc - runT) / 2.4);
+      const e = 1 - (1 - k) * (1 - k);
+      const x = ofx + (px - ofx) * e, z = ofz + (pz - ofz) * e;
+      this.actors.set(racer(n), x, this.y(x, z), z, yawOf(ex, ez), k < 1 ? "ski" : "cheer", k < 1 ? 11 * (1 - k) : 0);
+    }
+    if (n >= 1) {
+      const [px, pz] = slot(n - 1);
+      this.actors.set(racer(n - 1), px, this.y(px, pz), pz, yawOf(-ex, -ez) + 0.6, cyc < 8 ? "cheer" : "idle");
+    }
+    if (n >= 2 && cyc < 30) {
+      const [px, pz] = slot(n - 2);
+      const [qx, qz] = sl.office;
+      const k = cyc / 30;
+      const x = px + (qx - px) * k, z = pz + (qz - pz) * k;
+      this.actors.set(racer(n - 2), x, this.y(x, z), z, yawOf(qx - px, qz - pz), "walk", 1.3);
     }
     this.spectators(`${h.id}:fans`, 12, fx, fz, 12, 30, now - h.start, "cheer", null, "ski", "skier");
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
@@ -736,7 +824,7 @@ export class EventSystem {
         this.actors.set(a, px, this.y(px, pz), pz, groom ? this.time * 0.5 : yawOf(x - px, z - pz), groom ? "dance" : i % 2 ? "cheer" : "dance");
       }
     }
-    this.chant(h.id, ["POLTTARIT! POLTTARIT!", "Hey you! Dare? (P)", "He's getting married on Saturday!", "One more bar!", "The banana must dance!"], x, this.y(x, z) + 2.4, z, 4);
+    this.chant(h.id, ["POLTTARIT! POLTTARIT!", "Hey you! Dare? (E)", "He's getting married on Saturday!", "One more bar!", "The banana must dance!"], x, this.y(x, z) + 2.4, z, 4);
   }
 
   private celeb(h: Happening, now: number, pos: number[]): void {
@@ -827,7 +915,7 @@ export class EventSystem {
           this.actors.set(a, ax, this.y(ax, az), az, yawOf(x - ax, z - az), v ? "point" : "phone");
         }
       }
-      if (live && Math.hypot(x - cam.x, z - cam.z) < 25) this.chant(`${h.id}:${i}`, [`"${SCULPTURES[k]}"`, "Is that… a reindeer?", "Needs more nose", "Vote for this one! (P)"], x, y + 4.5 * build + 0.8, z, 7);
+      if (live && Math.hypot(x - cam.x, z - cam.z) < 25) this.chant(`${h.id}:${i}`, [`"${SCULPTURES[k]}"`, "Is that… a reindeer?", "Needs more nose", "Vote for this one! (E)"], x, y + 4.5 * build + 0.8, z, 7);
     });
   }
 

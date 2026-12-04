@@ -240,13 +240,20 @@ export class GameAudio {
     const t = e.ctx.currentTime + 0.005 + (opts.delay ?? 0);
     const bus = opts.bus === "ui" ? e.ui : opts.bus === "amb" ? e.amb : opts.bus === "music" ? e.music : e.sfx;
     let out: AudioNode = bus;
-    if (pos) {
-      const p = e.panner(pos.x, pos.y, pos.z, opts.ref ?? 5, 1, 2000);
-      p.connect(bus);
-      if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
-      out = p;
+    // a bad position (NaN / missing y) must never throw out of the game loop: play it unpositioned
+    if (pos && !(Number.isFinite(pos.x) && Number.isFinite(pos.y) && Number.isFinite(pos.z))) pos = null;
+    try {
+      if (pos) {
+        const p = e.panner(pos.x, pos.y, pos.z, opts.ref ?? 5, 1, 2000);
+        p.connect(bus);
+        if (opts.reverb) p.connect(e.gain(opts.reverb, e.reverbIn));
+        out = p;
+      }
+      return playRecipe(e, name, t, out, opts);
+    } catch (err) {
+      console.warn("audio.play", name, err);
+      return false;
     }
-    return playRecipe(e, name, t, out, opts);
   }
 
   private analyser: AnalyserNode | null = null;

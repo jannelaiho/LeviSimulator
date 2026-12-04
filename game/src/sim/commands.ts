@@ -5,6 +5,7 @@ import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt } from "./brawl";
 import { applyCarryCommand, buyToHand } from "./carry";
+import { applyCrimeCommand } from "./crime";
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -100,7 +101,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "ski";
         p.vx = p.vy = p.vz = 0;
         p.steer = 0;
-        toast(s, "Skis on! W push · A/D carve · S plough · Space jump.");
+        toast(s, "Skis on! W pole-push (Shift = harder) · A/D carve · S plough · Space jump.");
       }
       break;
 
@@ -119,7 +120,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       p.liftS = 0;
       p.fastForward = false;
       p.vx = p.vy = p.vz = 0;
-      toast(s, `Riding ${path.name}. Hold F to fast-forward.`);
+      toast(s, `Riding ${path.name}. Hold Space to fast-forward.`);
       break;
     }
 
@@ -143,6 +144,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyCarryCommand(s, cmd.cmd, w);
       break;
 
+    case "crime":
+      applyCrimeCommand(s, cmd.cmd, w);
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
       p.liftId = null;
@@ -153,6 +158,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       p.y = w.heightAt(cmd.x, cmd.z);
       p.vx = p.vy = p.vz = 0;
       p.grounded = true;
+      if (cmd.yaw !== undefined) p.yaw = cmd.yaw;
       break;
   }
 }

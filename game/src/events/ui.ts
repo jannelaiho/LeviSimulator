@@ -14,6 +14,7 @@ const CSS = `
 .ev-panel .row.past{opacity:.4;text-decoration:line-through}
 .ev-panel .row.tgt{background:rgba(255,210,26,.12);border-radius:4px}
 .ev-panel .foot{margin-top:6px;color:#9fb3d8;font-size:11px}
+.ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
 .ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:600 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;display:none;z-index:4}
 .ev-arrow .tag{display:inline-block;padding:3px 8px;border-radius:10px;background:rgba(10,16,30,.7);border:1px solid rgba(255,210,26,.6)}
 .ev-arrow.ping .tag{border-color:rgba(63,216,255,.8)}
@@ -21,6 +22,8 @@ const CSS = `
 .ev-arrow .arr{display:inline-block;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid #ffd21a;filter:drop-shadow(0 1px 2px #000);margin-right:6px;vertical-align:middle}
 .ev-arrow.ping .arr{border-bottom-color:#3fd8ff}
 .ev-arrow.hotspot .arr{border-bottom-color:#ff5ad8}
+.ev-arrow.quest .tag{border-color:rgba(125,255,106,.85)}
+.ev-arrow.quest .arr{border-bottom-color:#7dff6a}
 `;
 
 export interface ArrowTarget {
@@ -29,7 +32,7 @@ export interface ArrowTarget {
   y: number;
   z: number;
   label: string;
-  kind: "event" | "ping" | "hotspot";
+  kind: "event" | "ping" | "hotspot" | "quest";
 }
 
 export class EventsUi {
@@ -40,6 +43,8 @@ export class EventsUi {
   private html = "";
   private v = new THREE.Vector3();
   open = false;
+  /** extra element showing the same schedule (the trail map's side panel), rendered even when the HUD panel is closed */
+  mirror: HTMLElement | null = null;
 
   constructor(parent: HTMLElement) {
     if (!document.getElementById("ev-css")) {
@@ -82,7 +87,7 @@ export class EventsUi {
   }
 
   renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null): void {
-    if (!this.open) return;
+    if (!this.open && !this.mirror) return;
     const rows = plan
       .filter((h) => !h.surprise || now >= h.start)
       .map((h) => {
@@ -90,11 +95,12 @@ export class EventsUi {
         return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${h.icon} ${escapeHtml(h.title)} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = `<h3>📣 Today in Levi · ${weekdayName(day)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">J close · Shift+J next arrow target · P join in · L "meet here" ping</div>`;
+    const html = `<h3>📣 Today in Levi · ${weekdayName(day)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
     if (html !== this.html) {
       this.html = html;
       this.panel.innerHTML = html;
     }
+    if (this.mirror && this.mirror.innerHTML !== html) this.mirror.innerHTML = html;
   }
 
   /** Point at a target: label over it when on screen, arrow at the screen edge when not. */

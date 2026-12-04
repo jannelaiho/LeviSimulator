@@ -1,4 +1,7 @@
-/** Trail map (M): 2D canvas from world.features. Wheel = zoom, drag = pan, click a dot = teleport (dev). */
+/**
+ * Trail map (M): 2D canvas from world.features. Wheel = zoom, drag = pan, click a dot = teleport (dev).
+ * Side panel: "Today in Levi" (filled by src/events via `schedule`) and the phone: taxi, meet-up ping, arrow target.
+ */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
 
@@ -36,6 +39,10 @@ export class TrailMap {
   private drag: { x: number; y: number; moved: boolean } | null = null;
   isOpen = false;
   onTeleport: (x: number, z: number, name: string) => void = () => {};
+  /** side-panel buttons (main.ts wires them) */
+  onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
+  /** side panel slot for the "Today in Levi" schedule (src/events mirrors its panel here) */
+  readonly schedule: HTMLDivElement;
 
   constructor(parent: HTMLElement, private f: WorldFeatures, private meta: WorldMeta) {
     this.overlay = document.createElement("div");
@@ -50,23 +57,69 @@ export class TrailMap {
     legend.innerHTML =
       (["novice", "easy", "intermediate", "advanced"] as const)
         .map((d) => `<span><span class="dot" style="background:${DIFFICULTY_COLOR[d]}"></span> ${d}</span>`)
-        .join("") + `<span>— lifts</span><span>Wheel zoom · drag pan · click a dot to teleport · M / Esc close</span>`;
-    card.append(this.canvas, legend);
+        .join("") + `<span>— lifts</span><span>Scroll or + / − to zoom · drag to move · M to close</span>`;
+    const wrap = document.createElement("div");
+    wrap.style.position = "relative";
+    const zoomBox = document.createElement("div");
+    zoomBox.className = "map-zoom";
+    for (const [label, dir] of [["+", -1], ["−", 1]] as const) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.zoomBy(dir > 0 ? 1.5 : 1 / 1.5);
+      });
+      zoomBox.append(b);
+    }
+    wrap.append(this.canvas, zoomBox);
+    const main = document.createElement("div");
+    main.append(wrap, legend);
+    const side = document.createElement("div");
+    side.className = "map-side";
+    side.style.cssText = "width:270px;flex:none;display:flex;flex-direction:column;gap:8px;max-height:82vh;overflow:auto";
+    const btnCss = "text-align:left;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(10,16,30,.8);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer";
+    for (const [a, label] of [["taxi", "🚕 Call a taxi"], ["ping", "📍 \"Meet me here\" ping"], ["arrow", "➤ Point the arrow at the next happening"]] as const) {
+      const b = document.createElement("button");
+      b.textContent = label;
+      b.dataset.a = a;
+      b.style.cssText = btnCss;
+      b.addEventListener("click", (e) => {
+        e.stopPropagation();
+        this.onAction(a);
+      });
+      side.append(b);
+    }
+    this.schedule = document.createElement("div");
+    this.schedule.className = "ev-panel ev-mirror";
+    side.append(this.schedule);
+    card.style.display = "flex";
+    card.style.gap = "14px";
+    card.append(main, side);
     this.overlay.append(card);
     parent.append(this.overlay);
 
     this.layer = document.createElement("canvas");
     this.layer.width = this.layer.height = STATIC;
-    this.drawStatic(null);
-    // Aerial photo underneath, if it loads
-    const img = new Image();
-    img.onload = () => this.drawStatic(img);
-    img.src = `/world/${meta.terrainTexture}`;
+    this.drawStatic();
 
-    this.canvas.addEventListener("wheel", (e) => {
-      e.preventDefault();
-      this.span = Math.min(meta.size, Math.max(400, this.span * (e.deltaY > 0 ? 1.15 : 1 / 1.15)));
-      this.redraw();
+    this.overlay.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        if (!this.isOpen || !e.deltaY) return;
+        const r = this.canvas.getBoundingClientRect();
+        const mx = ((e.clientX - r.left) / r.width) * this.size;
+        const my = ((e.clientY - r.top) / r.height) * this.size;
+        const f = Math.exp(Math.max(-0.5, Math.min(0.5, e.deltaY * (e.deltaMode === 1 ? 0.05 : 0.0025))));
+        this.zoomBy(f, mx, my);
+      },
+      { passive: false },
+    );
+    // + / − work on any keyboard layout (reads the typed character, not the key position)
+    addEventListener("keydown", (e) => {
+      if (!this.isOpen) return;
+      if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.zoomBy(1 / 1.5);
+      else if (e.key === "-" || e.code === "NumpadSubtract") this.zoomBy(1.5);
     });
     this.canvas.addEventListener("mousedown", (e) => (this.drag = { x: e.offsetX, y: e.offsetY, moved: false }));
     this.canvas.addEventListener("mousemove", (e) => {
@@ -78,6 +131,7 @@ export class TrailMap {
         const k = this.span / this.size;
         this.cx -= dx * k;
         this.cz -= dy * k;
+        this.clampView();
         this.drag.x = e.offsetX;
         this.drag.y = e.offsetY;
         this.redraw();
@@ -94,17 +148,11 @@ export class TrailMap {
     return [((x + h) / this.meta.size) * STATIC, ((z + h) / this.meta.size) * STATIC];
   }
 
-  private drawStatic(photo: HTMLImageElement | null): void {
+  /** Simple, readable base map: snow, lakes, roads, pistes, lifts. No photo, no buildings. */
+  private drawStatic(): void {
     const c = this.layer.getContext("2d")!;
-    c.fillStyle = "#1a2438";
+    c.fillStyle = "#26324a";
     c.fillRect(0, 0, STATIC, STATIC);
-    if (photo) {
-      c.globalAlpha = 0.55;
-      c.drawImage(photo, 0, 0, STATIC, STATIC);
-      c.globalAlpha = 1;
-      c.fillStyle = "rgba(10,16,30,0.35)";
-      c.fillRect(0, 0, STATIC, STATIC);
-    }
     const path = (pts: [number, number][], close: boolean) => {
       c.beginPath();
       pts.forEach((p, i) => {
@@ -124,49 +172,41 @@ export class TrailMap {
       c.fill();
       c.stroke();
     }
-    c.strokeStyle = "rgba(230,230,240,0.35)";
+    c.strokeStyle = "rgba(230,230,240,0.3)";
     for (const r of this.f.roads) {
-      c.lineWidth = r.kind === "main" ? 2 : 1;
+      if (r.kind !== "main") continue;
+      c.lineWidth = 2;
       path(r.points, false);
       c.stroke();
-    }
-    c.fillStyle = "rgba(170,170,185,0.8)";
-    for (const b of this.f.buildings) {
-      path(b.points, true);
-      c.fill();
     }
     for (const p of this.f.pistes) {
       if (p.type !== "downhill" && p.type !== "snow_park" && p.type !== "sled") continue;
       const col = DIFFICULTY_COLOR[p.difficulty];
       path(p.points, p.area);
       if (p.area) {
-        c.fillStyle = col + "55";
+        c.fillStyle = col + "40";
         c.fill();
       } else {
         c.strokeStyle = col;
-        c.lineWidth = 3;
+        c.lineWidth = 4;
         c.stroke();
       }
     }
     for (const l of this.f.lifts) {
       path(l.points, false);
-      c.strokeStyle = "#000";
-      c.lineWidth = 3.5;
-      c.stroke();
-      c.strokeStyle = "#fff";
+      c.strokeStyle = "rgba(255,255,255,0.85)";
       c.lineWidth = 1.5;
-      c.setLineDash([6, 4]);
       c.stroke();
-      c.setLineDash([]);
     }
     if (this.isOpen) this.redraw();
   }
 
   open(px: number, pz: number, yaw: number): void {
-    this.size = Math.floor(Math.min(innerWidth, innerHeight) * 0.8);
+    this.size = Math.max(280, Math.floor(Math.min(innerWidth - 330, innerHeight) * 0.8));
     this.canvas.width = this.canvas.height = this.size;
     this.cx = px;
     this.cz = pz;
+    this.clampView();
     this.isOpen = true;
     this.overlay.classList.add("show");
     this.setPlayer(px, pz, yaw);
@@ -182,6 +222,25 @@ export class TrailMap {
     this.pz = pz;
     this.pyaw = yaw;
     this.redraw();
+  }
+
+  /** f > 1 zooms out. (mx, my) = canvas point that stays put; default centre. */
+  private zoomBy(f: number, mx = this.size / 2, my = this.size / 2): void {
+    const before = this.span;
+    this.span = Math.min(this.meta.size, Math.max(300, this.span * f));
+    const k0 = before / this.size;
+    const k1 = this.span / this.size;
+    this.cx += (mx - this.size / 2) * (k0 - k1);
+    this.cz += (my - this.size / 2) * (k0 - k1);
+    this.clampView();
+    this.redraw();
+  }
+
+  /** Keep the view over the world (no empty margins when zoomed out). */
+  private clampView(): void {
+    const lim = Math.max(0, (this.meta.size - this.span) / 2);
+    this.cx = Math.max(-lim, Math.min(lim, this.cx));
+    this.cz = Math.max(-lim, Math.min(lim, this.cz));
   }
 
   private toScreen(x: number, z: number): [number, number] {
@@ -209,9 +268,10 @@ export class TrailMap {
     const sy = (this.cz - this.span / 2 + h) * k;
     c.drawImage(this.layer, sx, sy, this.span * k, this.span * k, 0, 0, S, S);
 
-    const labels = this.span < 3200;
-    c.font = "11px system-ui, sans-serif";
+    const labels = this.span < 900; // venue names only when zoomed right in
+    c.font = "600 12px system-ui, sans-serif";
     for (const t of this.targets()) {
+      if (!t.spawn && this.span > 1600) continue; // zoomed out: just the main places
       const [x, y] = this.toScreen(t.x, t.z);
       if (x < -20 || y < -20 || x > S + 20 || y > S + 20) continue;
       c.fillStyle = t.color;

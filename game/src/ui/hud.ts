@@ -77,7 +77,7 @@ export class Hud {
     this.piste = el("div", "hud-piste", bl);
     this.prompt = el("div", "panel hud-prompt", this.root);
     this.lockHint = el("div", "panel hud-lock", this.root, "Click to grab the mouse");
-    el("div", "panel hud-hint", this.root, "H help · M map · K minimap · J today in Levi");
+    el("div", "panel hud-hint", this.root, "H help · M map, events & taxi");
     this.toasts = el("div", "toasts", this.root);
   }
 

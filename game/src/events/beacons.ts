@@ -5,7 +5,7 @@
 import * as THREE from "three";
 
 const POOL = 8;
-const COLORS = { event: new THREE.Color("#ffc23a"), ping: new THREE.Color("#3fd8ff"), hotspot: new THREE.Color("#ff5ad8") };
+const COLORS = { event: new THREE.Color("#ffc23a"), ping: new THREE.Color("#3fd8ff"), hotspot: new THREE.Color("#ff5ad8"), quest: new THREE.Color("#7dff6a") };
 export type BeaconKind = keyof typeof COLORS;
 
 const iconCache = new Map<string, THREE.Texture>();

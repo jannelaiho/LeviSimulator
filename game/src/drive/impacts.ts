@@ -427,12 +427,13 @@ export class Impacts {
     const p = s.player;
     this.trafficT = 3;
     const sgn = Math.sign(side) || 1;
-    const v = Math.abs(c.v);
-    const vx = cfx * v * 0.9 + -cfz * sgn * 2.5, vz = cfz * v * 0.9 + cfx * sgn * 2.5;
+    const v = Number.isFinite(c.v) ? Math.abs(c.v) : 8;
+    let vx = cfx * v * 0.9 + -cfz * sgn * 2.5, vz = cfz * v * 0.9 + cfx * sgn * 2.5;
+    if (!Number.isFinite(vx) || !Number.isFinite(vz)) vx = vz = 0;
     this.flattened(s, this.d.simWorld, vx, vz, TRAFFIC_TEXT[c.type] ?? undefined);
     this.d.npcs.pow(pick(CAR_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", p, { gain: 1 });
-    audio.play("horn", c, { gain: 0.6 });
+    audio.play("horn", { x: c.x, y: Number.isFinite(c.y) ? c.y : p.y, z: c.z }, { gain: 0.6 });
     this.d.npcs.say(pick(DRIVER_SHOUT), c.x, c.y + 2.2, c.z);
     c.v = 0;
     this.stats.flattened++;

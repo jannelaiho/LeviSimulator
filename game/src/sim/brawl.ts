@@ -4,6 +4,7 @@
  * back with BrawlCommands; the sim owns the player's state and the consequences.
  */
 import { BLACKOUT_FADE } from "./stats";
+import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import { addHeat, clearWanted, coolRate, tickWanted, wantedOf } from "./wanted";
@@ -96,7 +97,9 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       const miss = rand(s) < missP;
       // balance: a drunk haymaker can spin you into the snow
       const fell = c.kind === "haymaker" && miss && rand(s) < 0.15 + drunk * 0.7;
-      const slow = tired ? 1.4 : 1;
+      // an improvised weapon (sim/crime.ts) swings slower or faster than a fist
+      const wpn = c.kind !== "shove" ? s.crime?.weapon?.id : undefined;
+      const slow = (tired ? 1.4 : 1) * (wpn ? WEAPONS[wpn].speed : 1);
       b.swing = { kind: c.kind, t: 0, dur: def.dur * slow, hitAt: def.hitAt * slow, miss, fell };
       if (tired && b.msgCd <= 0) {
         toast(s, "Your punches have the energy of a wet mitten. Eat something.", "bad");

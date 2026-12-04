@@ -19,6 +19,7 @@ import type { Bubbles } from "../npc/talk";
 import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
+import { HIT_THROW } from "./protocol";
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 
@@ -71,8 +72,18 @@ export class Net {
   private bubblePos = new THREE.Vector3();
   /** Extra F.* bits while inside an interior (dance / sing / ...), provided by src/interiors. */
   interiorFlags?: () => number;
+  /** Emote bits for WireState.flags (src/player/wheels.ts), indoors and out. */
+  emoteBits?: () => number;
+  /** held improvised weapon bits (src/player/crime.ts, combat/weapons.ts weaponToBits) */
+  weaponBits?: () => number;
   /** Another player hit us (src/player/brawl turns this into a getHit command). */
-  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number], nick: string, ax: number, az: number) => void;
+  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw", nick: string, ax: number, az: number, weapon: number) => void;
+  /** Someone is robbing us while we're down (src/player/crime.ts answers with sendLoot). */
+  onRobbed?: (robber: number, nick: string) => void;
+  /** The player we robbed handed over euros. */
+  onLoot?: (victim: number, nick: string, euros: number) => void;
+  /** Weapon hit text for the POW over a remote victim (src/player/crime.ts). */
+  weaponBurst?: (weapon: number) => string | null;
   /** Comic POW at a world point + sound (NpcSystem.pow), for fights between other players. */
   pow?: (text: string, x: number, y: number, z: number, big: boolean) => void;
   private hitToastT = 0;
@@ -80,8 +91,13 @@ export class Net {
   chatHook?: (id: number, nick: string, text: string, self: boolean) => boolean;
   /** "Meet here" ping from any player incl. ourselves (src/events draws the beacon). x/z in metres. */
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
+  /** relayed quest / co-op messages (src/quests/coop.ts); nick is the sender's */
+  onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
   /** remote passengers in the local player's car (id -> nick), for "hopped in" / "jumped out" toasts */
   private passengers = new Map<number, string>();
+
+  /** set (ms timestamp) on the first welcome when others are online; main.ts consumes it */
+  arrivePending = 0;
 
   constructor(private o: NetOptions) {
     this.id = loadIdentity();
@@ -107,6 +123,8 @@ export class Net {
             saveIdentity(this.id);
           }
           this.lastSent = "";
+          // first connect this session with company online: main.ts drives us over by taxi
+          if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
           if (!this.everOnline) for (const [nick, text] of w.chat) this.chat.line("chat", text, nick);
           this.everOnline = true;
           this.chat.line("sys", `Connected to ${w.room} as ${w.nick}. ${w.players.length ? `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here.` : "Nobody else here yet."} Press T to chat.`);
@@ -154,6 +172,9 @@ export class Net {
         notice: (_code, text) => this.chat.line("err", text),
         hit: (attacker, target, kind, ax, az, kmh) => this.onHit(attacker, target, kind, ax, az, kmh ?? 0),
         ping: (id, nick, x, z, label) => this.onPing?.(id, id === this.selfId ? "You" : nick, x, z, label),
+        quest: (id, nick, op, qid, data) => this.onQuest?.(id, nick, op, qid, data),
+        robbed: (id, nick) => this.onRobbed?.(id, nick),
+        loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
         status: (s, why) => this.onStatus(s, why),
       },
       () => [this.id.nick, this.id.look],
@@ -256,10 +277,10 @@ export class Net {
    * The local player's swing reached its impact frame: is a remote player in the cone in front of us?
    * If so, tell the server (which checks distance and relays to everyone) and return the victim.
    */
-  strike(kind: (typeof SWING_KINDS)[number], px: number, pz: number, yaw: number): { nick: string; x: number; y: number; z: number } | null {
+  strike(kind: (typeof SWING_KINDS)[number], px: number, pz: number, yaw: number, weapon = 0, reach = 0): { nick: string; x: number; y: number; z: number } | null {
     if (!this.client.isOnline) return null;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const range = (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6) + 0.6; // + lag slack
+    const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.6; // + lag slack
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
     let bd = Infinity;
     for (const [id, r] of this.remotes.map) {
@@ -275,8 +296,25 @@ export class Net {
       }
     }
     if (!best) return null;
-    this.client.send(["x", best.id, SWING_KINDS.indexOf(kind)]);
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), weapon] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
     return best;
+  }
+
+  /** A thrown snowball / bottle (weapon index) hit remote player `id`. */
+  throwHit(id: number, weapon: number): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["x", id, HIT_THROW, weapon]);
+  }
+
+  /** Rob a knocked-down remote player (the server checks they're down and close; they answer with euros). */
+  rob(id: number): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["r", id]);
+  }
+
+  /** Our answer to a robbery: hand `euros` to the robber. */
+  sendLoot(robber: number, euros: number): void {
+    if (this.client.isOnline) this.client.send(["g", robber, Math.max(0, Math.round(euros))]);
   }
 
   /**
@@ -284,6 +322,12 @@ export class Net {
    * which checks modes + distance and relays to everyone (the victim applies the knockdown).
    */
   /** Broadcast a "meet here" ping (metres). False when offline. Server rate-limits to 1 per 20 s. */
+  /** Broadcast a quest / co-op message (src/quests). False when offline. Server rate-limits (3/s). */
+  sendQuest(op: string, qid: string, data: (number | string)[]): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["q", op, qid, data]);
+  }
+
   sendPing(x: number, z: number, label: string): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["p", Math.round(x * 100), Math.round(z * 100), label.slice(0, 40)]);
@@ -307,19 +351,21 @@ export class Net {
       }
       return;
     }
-    const k = SWING_KINDS[kind] ?? "punch";
+    const k = kind === HIT_THROW ? "throw" : (SWING_KINDS[kind] ?? "punch");
+    const weapon = kind === 2 ? 0 : kmh; // swings / throws carry the improvised weapon index here
     const an = attacker === this.selfId ? this.id.nick : (this.remotes.map.get(attacker)?.nick ?? "Someone");
     if (target === this.selfId) {
-      this.onHitByPlayer?.(k, an, ax, az);
-      if (performance.now() - this.hitToastT > 4000) {
+      this.onHitByPlayer?.(k, an, ax, az, weapon);
+      if (performance.now() - this.hitToastT > 4000 && !weapon) {
         this.hitToastT = performance.now();
-        this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with LMB / F.`, kind: "bad" });
+        this.o.toast({ text: `${an} ${k === "shove" ? "shoved" : k === "haymaker" ? "haymakered" : "punched"} you! Hit back with LMB.`, kind: "bad" });
       }
       return;
     }
     if (attacker === this.selfId) return; // drawn locally already
     const r = this.remotes.map.get(target);
-    if (r?.visible && r.cur) this.pow?.(k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!", r.cur.x, r.head.y, r.cur.z, k === "haymaker");
+    const wb = weapon ? this.weaponBurst?.(weapon) : null;
+    if (r?.visible && r.cur) this.pow?.(wb ?? (k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!"), r.cur.x, r.head.y, r.cur.z, k === "haymaker");
   }
 
   // ---------------------------------------------------------------- riding together (src/drive uses these)
@@ -436,6 +482,8 @@ export class Net {
       if (it.seat >= 0) flags |= F.seated;
       flags |= this.interiorFlags?.() ?? 0;
     }
+    flags |= this.emoteBits?.() ?? 0;
+    if (!it) flags |= this.weaponBits?.() ?? 0;
     return [
       Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,
       Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : rideSpeed >= 0 ? rideSpeed : p.speed)) * 100),

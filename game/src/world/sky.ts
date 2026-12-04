@@ -1,6 +1,7 @@
 // Polar-night sky: gradient dome with moon, stars, aurora, lights and fog.
 import * as THREE from "three";
 import { rng } from "./util";
+import { FOG_A, FOG_B } from "../render/atmosphere";
 
 // All sky objects are drawn at the far plane (z = w) and follow the camera,
 // so they work whatever near/far the game camera uses.
@@ -11,9 +12,9 @@ const NIGHT = {
   horizon: new THREE.Color("#0c1830"),
   hemiSky: new THREE.Color("#3a5aa0"),
   hemiGround: new THREE.Color("#33426e"),
-  hemiI: 1.25,
+  hemiI: 1.05,
   dir: new THREE.Color("#9fb6ff"),
-  dirI: 0.9,
+  dirI: 1.35,
   fogFar: 2600,
 };
 const TWILIGHT = {
@@ -21,9 +22,9 @@ const TWILIGHT = {
   horizon: new THREE.Color("#7a92c2"),
   hemiSky: new THREE.Color("#8ea8dc"),
   hemiGround: new THREE.Color("#5a6a94"),
-  hemiI: 1.9,
+  hemiI: 1.55,
   dir: new THREE.Color("#ffc6b8"),
-  dirI: 0.7,
+  dirI: 1.25,
   fogFar: 4200,
 };
 
@@ -37,7 +38,7 @@ export class Sky {
   private starMat: THREE.ShaderMaterial;
   private auroraMat: THREE.ShaderMaterial;
   private moonDir = new THREE.Vector3(0.55, 0.38, 0.55).normalize();
-  private southDir = new THREE.Vector3(0.0, 0.08, 1).normalize();
+  private southDir = new THREE.Vector3(0.3, 0.3, 1).normalize();
   private time = 0;
   private auroraBase = 1;
   /** 0 = deep night, 1 = brightest noon twilight. */
@@ -73,6 +74,10 @@ export class Sky {
           vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
           float south = max(dot(flat_, vec3(0.0, 0.0, 1.0)), 0.0);
           col += uGlow * uGlowAmt * (0.35 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
+          // the hidden sun: a warm, wide hotspot just under the southern horizon
+          col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
+          // faint high-altitude veil so the zenith isn't a flat fill
+          col *= 0.96 + 0.08 * smoothstep(0.0, 0.6, el) * (0.5 + 0.5 * sin(d.x * 3.0 + d.z * 2.0));
           float m = dot(d, uMoonDir);
           col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
@@ -243,6 +248,16 @@ export class Sky {
     u.uGlowAmt.value = t * 0.9;
     u.uMoonAmt.value = 1 - 0.6 * t;
     this.fog.color.copy(u.uHorizon.value as THREE.Color);
+    // atmosphere extras (render/atmosphere.ts): the fog picks up the southern glow and a valley haze
+    const glow = u.uGlow.value as THREE.Color;
+    FOG_A[0] = glow.r * u.uGlowAmt.value;
+    FOG_A[1] = glow.g * u.uGlowAmt.value;
+    FOG_A[2] = glow.b * u.uGlowAmt.value;
+    FOG_A[3] = THREE.MathUtils.lerp(0.0007, 0.00055, t);
+    FOG_B[0] = 0;
+    FOG_B[1] = 1;
+    FOG_B[2] = 195;
+    FOG_B[3] = 75;
     this.fog.far = THREE.MathUtils.lerp(NIGHT.fogFar, TWILIGHT.fogFar, t);
     this.fog.near = this.fog.far * 0.08;
     this.hemi.color.copy(NIGHT.hemiSky).lerp(TWILIGHT.hemiSky, t);

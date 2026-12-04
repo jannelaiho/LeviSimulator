@@ -30,7 +30,10 @@ export function walkPose(p: Pose, phase: number, speed: number): Pose {
   return p;
 }
 
-/** Standing idle; variant picks a gesture style (0 chat, 1 drinking, 2 arms crossed, 3 hands on hips, 4 phone). */
+/**
+ * Standing idle; variant picks a gesture style (0 chat, 1 drinking, 2 arms crossed, 3 hands on hips, 4 phone,
+ * 5 relaxed: arms hanging loose, breathing, the odd glance at the mitts).
+ */
 export function idlePose(p: Pose, t: number, variant: number, seed: number): Pose {
   resetPose(p);
   const b = Math.sin(t * 1.7 + seed) * 0.5 + 0.5;
@@ -70,25 +73,59 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       p.elbowL = 0.3;
       break;
     }
-    case 2: // arms crossed (cold!)
-      p.shL = p.shR = 0.55;
-      p.elbowL = p.elbowR = 1.9;
-      p.armOutL = p.armOutR = -0.2;
+    case 2: // arms crossed (cold!): upper arms twisted so the forearms fold across the chest
+      p.shL = 0.36;
+      p.shR = 0.3;
+      p.armOutL = p.armOutR = 0.2;
+      p.elbowL = p.elbowR = 1.65;
+      p.twistL = p.twistR = 1.2;
       p.crouch += Math.sin(t * 9 + seed) * 0.004; // shivering
       break;
-    case 3: // hands on hips
-      p.shL = p.shR = -0.15;
-      p.armOutL = p.armOutR = 0.55;
-      p.elbowL = p.elbowR = 1.6;
+    case 3: // hands on hips: elbows out, forearms folded back in to the waist
+      p.shL = p.shR = -0.3;
+      p.armOutL = p.armOutR = 0.6;
+      p.elbowL = p.elbowR = 1.7;
+      p.twistL = p.twistR = 1.3;
       break;
-    default: // phone
-      p.shR = 0.55;
-      p.elbowR = 1.9;
-      p.armOutR = -0.15;
+    case 5: {
+      // relaxed: arms hang loose with soft elbows, hands turned in toward the thighs; chest rises with
+      // each breath and the arms swing a touch with the weight shift
+      const br = Math.sin(t * 1.5 + seed * 2);
+      p.torsoPitch = -0.012 * br;
+      p.shL = 0.05 + 0.015 * br - shift * 0.03;
+      p.shR = 0.04 + 0.015 * br + shift * 0.03;
+      p.armOutL = 0.11 + 0.012 * (br + 1) + Math.max(0, shift) * 0.03;
+      p.armOutR = 0.11 + 0.012 * (br + 1) + Math.max(0, -shift) * 0.03;
+      p.elbowL = 0.32 + 0.03 * br;
+      p.elbowR = 0.28 + 0.03 * br;
+      p.twistL = p.twistR = 0.35;
+      // every ~20 s: a quick look at the mitts (cold fingers?)
+      const g = Math.pow(Math.max(0, Math.sin(t * 0.31 + seed * 4)), 24);
+      p.shR += g * 0.55;
+      p.elbowR += g * 1.1;
+      p.twistR += g * 0.4;
+      p.headPitch += g * 0.35;
+      p.headYaw *= 1 - g;
+      break;
+    }
+    default: // phone: held in front of the chest, head down
+      p.shR = 0.3;
+      p.elbowR = 1.5;
+      p.armOutR = 0.1;
+      p.twistR = 0.45;
       p.headPitch = 0.45;
       break;
   }
   return p;
+}
+
+/** Skis carried on the right shoulder (pose.skis = 2): the right hand comes up and holds them. */
+export function skisOnShoulder(p: Pose): void {
+  p.skis = 2;
+  p.shR = 0.55;
+  p.elbowR = 2.35;
+  p.armOutR = 0.15;
+  p.twistR = 0.2;
 }
 
 /** Ski stance. lean: roll into the turn (+ left). tuck 0..1. plough: snowplough (beginners). */

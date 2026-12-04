@@ -1,0 +1,140 @@
+// Graphics quality tiers (Low / Medium / High / Auto), persisted in localStorage.
+// Auto picks a tier from the GPU string, then a short frame-time probe once gameplay starts.
+
+export type Tier = "low" | "medium" | "high";
+export type TierSetting = Tier | "auto";
+
+export interface TierSpec {
+  /** max device pixel ratio */
+  dpr: number;
+  /** HDR render target + bloom + grade (else direct render) */
+  post: boolean;
+  bloom: boolean;
+  /** MSAA samples on the HDR target */
+  msaa: number;
+  /** directional shadow map size, 0 = no shadows */
+  shadow: number;
+  /** half-size (m) of the shadow box around the player */
+  shadowRange: number;
+  /** view-distance multiplier for yard props (yards.ts: 280 / 750 / 450 m at 1) */
+  yardRange: number;
+}
+
+export const TIERS: Record<Tier, TierSpec> = {
+  low: { dpr: 1, post: false, bloom: false, msaa: 0, shadow: 0, shadowRange: 0, yardRange: 0.5 },
+  medium: { dpr: 1.25, post: true, bloom: true, msaa: 4, shadow: 1024, shadowRange: 45, yardRange: 0.8 },
+  high: { dpr: 1.5, post: true, bloom: true, msaa: 4, shadow: 2048, shadowRange: 70, yardRange: 1 },
+};
+
+const KEY = "levisim.gfx";
+const AUTO_KEY = "levisim.gfx.auto";
+
+type Listener = (t: Tier) => void;
+
+class Quality {
+  setting: TierSetting;
+  tier: Tier;
+  private listeners: Listener[] = [];
+
+  constructor() {
+    const s = (typeof localStorage !== "undefined" && localStorage.getItem(KEY)) || "auto";
+    this.setting = s === "low" || s === "medium" || s === "high" ? s : "auto";
+    this.tier = this.setting === "auto" ? this.autoGuess() : this.setting;
+  }
+
+  get spec(): TierSpec {
+    return TIERS[this.tier];
+  }
+
+  onChange(fn: Listener): void {
+    this.listeners.push(fn);
+  }
+
+  set(s: TierSetting): void {
+    this.setting = s;
+    localStorage.setItem(KEY, s);
+    this.apply(s === "auto" ? this.autoGuess() : s);
+  }
+
+  private apply(t: Tier): void {
+    if (t === this.tier) return;
+    this.tier = t;
+    console.info("[gfx] quality", t);
+    for (const f of this.listeners) f(t);
+  }
+
+  /** Remembered probe result, else a guess from the GPU string. */
+  private autoGuess(): Tier {
+    const saved = localStorage.getItem(AUTO_KEY);
+    if (saved === "low" || saved === "medium" || saved === "high") return saved;
+    return gpuGuess();
+  }
+
+  // ---- frame-time probe (auto only): call every frame while playing
+  private probeT = 0;
+  private probeN = 0;
+  private probeSum = 0;
+  private probeDone = false;
+  probe(dtMs: number, active: boolean): void {
+    if (this.probeDone || this.setting !== "auto" || !active) return;
+    this.probeT += dtMs;
+    if (this.probeT < 2500) return; // let shaders compile / caches warm first
+    if (dtMs > 200) return; // hitch
+    this.probeSum += dtMs;
+    if (++this.probeN < 150) return;
+    const avg = this.probeSum / this.probeN;
+    this.probeN = 0;
+    this.probeSum = 0;
+    let t = this.tier;
+    if (avg > 36) t = t === "high" ? "medium" : "low"; // ~30 fps is fine; only step down below ~28 fps
+    else if (avg < 22 && t === "medium" && localStorage.getItem(AUTO_KEY) !== "medium") t = "high";
+    else this.probeDone = true;
+    console.info(`[gfx] auto probe ${avg.toFixed(1)} ms -> ${t}`);
+    localStorage.setItem(AUTO_KEY, t);
+    if (t === this.tier) this.probeDone = true;
+    this.apply(t);
+    this.probeT = 1500; // re-measure the new tier
+  }
+}
+
+function gpuGuess(): Tier {
+  try {
+    const c = document.createElement("canvas");
+    const gl = c.getContext("webgl2");
+    if (!gl) return "low";
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const name = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)).toLowerCase();
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+    if (/swiftshader|llvmpipe|software|basic render/.test(name)) return "low";
+    if (/apple m\d|apple gpu|nvidia|geforce|rtx|radeon rx|radeon pro|arc/.test(name)) return "high";
+    if (/intel|mali|adreno|powervr/.test(name)) return "medium";
+    return "medium";
+  } catch {
+    return "medium";
+  }
+}
+
+export const quality = new Quality();
+
+/** Add a "Graphics" select row to the Sound & settings panel (if mounted). */
+export function mountQualitySetting(): void {
+  const box = document.querySelector(".snd-panel .extra");
+  if (!box || box.querySelector(".gfx-q")) return;
+  const l = document.createElement("label");
+  l.className = "gfx-q";
+  l.textContent = "Graphics";
+  const sel = document.createElement("select");
+  sel.style.cssText = "background:#16233a;color:#e8f1ff;border:1px solid rgba(255,255,255,.25);border-radius:5px;padding:2px 4px;font:inherit";
+  const label = () => `Auto (${quality.tier[0].toUpperCase() + quality.tier.slice(1)})`;
+  for (const [v, t] of [["auto", label()], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]) {
+    const o = document.createElement("option");
+    o.value = v;
+    o.textContent = t;
+    sel.append(o);
+  }
+  sel.value = quality.setting;
+  sel.addEventListener("change", () => quality.set(sel.value as TierSetting));
+  quality.onChange(() => ((sel.options[0] as HTMLOptionElement).textContent = label()));
+  l.append(sel);
+  box.prepend(l);
+}

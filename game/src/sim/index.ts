@@ -5,6 +5,7 @@ import { stepBlackout, tickStats } from "./stats";
 import { stepDrive, tickDrive } from "./vehicle";
 import { stepBrawl } from "./brawl";
 import { tickCarry } from "./carry";
+import { tickCrime } from "./crime";
 import { tickParty } from "./party";
 import { stepIce, tickIce } from "./ice";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
@@ -17,6 +18,7 @@ export { carryOf, reachable, groundLabel, drinkName, SIPS, type CarryState, type
 export { partyOf, sweet, type PartyState } from "./party";
 export { iceOf, SWIM_LIMIT, type IceState } from "./ice";
 export { POLICE_HEAT, type BrawlState, type SwingKind } from "./brawl";
+export { crimeOf, heldWeapon, spawnTaken, type CrimeState, type CrimeCommand, type PoliceChoice } from "./crime";
 
 /** Advance one fixed step (dt = TICK). Commands are applied first. */
 export function step(s: SimState, input: SimInput, commands: Command[], w: SimWorld, dt: number): void {
@@ -52,6 +54,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickStats(s, w, dt);
     tickDrive(s, input, w, dt);
     tickCarry(s, w, dt);
+    tickCrime(s, dt);
     tickParty(s, w, dt);
     tickIce(s, input, w, dt);
     // No cold, no tiredness: keep it fun. (The fields stay for old saves and code that reads them.)
@@ -60,4 +63,24 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     if (p.butt && p.mode !== "ski") p.butt = false;
   }
   if (s.interior && p.mode !== "inside") s.interior = null; // blackouts / teleports drop you outside
+  // safety net: a NaN anywhere (bad impulse, divide by zero) would black out the camera for good
+  let lastGood = LAST_GOOD.get(s);
+  if (!lastGood) LAST_GOOD.set(s, (lastGood = { x: p.x, y: p.y, z: p.z, yaw: p.yaw }));
+  if (!Number.isFinite(p.x + p.y + p.z + p.vx + p.vy + p.vz + p.yaw)) {
+    console.warn("[sim] non-finite player state, restored", p.mode, JSON.stringify({ x: p.x, y: p.y, z: p.z, vx: p.vx, vy: p.vy, vz: p.vz, yaw: p.yaw }));
+    p.x = lastGood.x;
+    p.y = lastGood.y;
+    p.z = lastGood.z;
+    p.yaw = lastGood.yaw;
+    p.vx = p.vy = p.vz = 0;
+    if (!Number.isFinite(p.speed)) p.speed = 0;
+  } else {
+    lastGood.x = p.x;
+    lastGood.y = p.y;
+    lastGood.z = p.z;
+    lastGood.yaw = p.yaw;
+  }
 }
+
+/** last finite player pose per sim state (the intro runs its own SimState) */
+const LAST_GOOD = new WeakMap<SimState, { x: number; y: number; z: number; yaw: number }>();

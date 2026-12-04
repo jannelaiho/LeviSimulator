@@ -9,7 +9,7 @@ export interface EvMarker {
   icon: string;
   label: string;
   active: boolean;
-  kind: "event" | "hotspot" | "ping";
+  kind: "event" | "hotspot" | "ping" | "quest";
 }
 
 export const eventMarkers: EvMarker[] = [];
@@ -43,7 +43,7 @@ export function drawEventMarkers(c: CanvasRenderingContext2D, toXY: (x: number, 
     const pulse = m.active ? 0.5 + 0.5 * Math.sin(t * 5) : 0;
     if (m.active) {
       c.globalAlpha = 0.5 * (1 - pulse);
-      c.strokeStyle = m.kind === "ping" ? "#4fe0ff" : m.kind === "hotspot" ? "#ff6be0" : "#ffd21a";
+      c.strokeStyle = m.kind === "ping" ? "#4fe0ff" : m.kind === "hotspot" ? "#ff6be0" : m.kind === "quest" ? "#7dff6a" : "#ffd21a";
       c.lineWidth = 2 * px;
       c.beginPath();
       c.arc(x, y, (7 + pulse * 9) * px, 0, TAU);

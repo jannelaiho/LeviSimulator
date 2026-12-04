@@ -6,7 +6,7 @@ import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
 import { boardPose, crashPose, idlePose, skiPose } from "./anim";
-import { lodFor, slopeLife, type Body, type Ctx } from "./common";
+import { lodFor, slopeLife, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { angDiff, clamp, hash01, Rng } from "./rng";
@@ -244,7 +244,7 @@ export class Skiers {
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
-      if (d > SPAWN_R || (!initial && d < 120)) continue;
+      if (d > SPAWN_R || (!initial && (d < 120 || !unseen(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760)))) continue;
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
       if (r.next() > 0.3 + hot) continue;
@@ -339,7 +339,8 @@ export class Skiers {
     for (const sk of this.skiers) {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
-      if (dPl > DESPAWN_R || (active > target + 5 && dPl > 200 && !sk.leader)) {
+      const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
+      if (dPl > DESPAWN_R || ((atEnd || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
         this.kill(sk);
         active--;
         continue;
@@ -401,11 +402,16 @@ export class Skiers {
             f.run = sk.run;
             f.s = Math.max(0, sk.s - f.lag);
           }
-        } else if (!sk.leader) {
+        } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
           this.kill(sk);
           active--;
           continue;
-        } else sk.s = (run.n - 1) * STEP - 0.02;
+        } else {
+          // end of the line but in view: stop and stand around at the bottom (despawned once unseen)
+          sk.s = (run.n - 1) * STEP - 0.02;
+          sk.v = 0;
+          if (!sk.leader) sk.restT = Math.max(sk.restT, 20);
+        }
       }
       const R = this.runs[sk.run];
       this.at(R, sk.s, pt);

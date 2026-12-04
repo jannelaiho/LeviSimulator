@@ -1,0 +1,209 @@
+/**
+ * The built-in E / Q context actions (see src/player/actions.ts for the registry and the priority table).
+ * main.ts calls registerBuiltinActions() once; everything here only wraps existing systems.
+ *
+ *   E: walkable interiors · get out of a vehicle · pick up · vehicles / skis / hop in (hold: brush / dig) ·
+ *      join a happening · talk · venue doors · lifts
+ *   Q: at the wheel: horn (hold: max wipers + lean out) · drink / cigarette in hand (hold: put it down) ·
+ *      skis on / off, butt-slide, get up (hold, empty hands: light a cigarette, else put the skis down)
+ */
+import { reachable, groundLabel, drinkName, type Command, type SimState } from "../sim";
+import type { World } from "../types";
+import type { NpcSystem } from "../npc";
+import type { DriveSystem } from "../drive";
+import type { EventSystem } from "../events";
+import type { InteriorSystem } from "../interiors";
+import { escapeHtml } from "../ui/hud";
+import { registerAction, PRIORITY } from "./actions";
+import { visibilityLoss } from "../sim/vehicle";
+
+export interface BuiltinDeps {
+  world: World;
+  npcs: NpcSystem;
+  drive: DriveSystem;
+  events: EventSystem;
+  interiors: InteriorSystem;
+  /** open the lift ticket booth menu (no lift pass) */
+  openBooth: (liftName: string) => void;
+}
+
+const onFoot = (s: SimState) => s.player.mode === "walk" || s.player.mode === "ski";
+
+export function registerBuiltinActions(d: BuiltinDeps): void {
+  const { world, npcs, drive, events, interiors } = d;
+
+  // ------------------------------------------------------------------ E
+  registerAction({
+    id: "interior",
+    priority: PRIORITY.interior,
+    where: "indoors",
+    raw: true,
+    label: (s) => interiors.prompt(s),
+    run: (s) => interiors.interact(s),
+  });
+
+  registerAction({
+    id: "seat",
+    priority: PRIORITY.seat,
+    label: (s) => (s.player.mode === "drive" ? drive.eLabel(s) : null),
+    run: (s, c) => drive.eRun(s, c),
+  });
+
+  registerAction({
+    id: "pickUp",
+    priority: PRIORITY.pickUp,
+    label: (s) => {
+      const g = onFoot(s) ? reachable(s) : null;
+      return g ? `Pick up ${groundLabel(g)}` : null;
+    },
+    run: (s, c) => void c.push({ type: "carry", cmd: { a: "drop" } }), // "drop" picks up whatever is in reach first
+  });
+
+  registerAction({
+    id: "vehicle",
+    priority: PRIORITY.vehicle,
+    label: (s) => {
+      if (!onFoot(s)) return null;
+      const e = drive.eLabel(s);
+      return e === null && drive.brushLabel(s) !== null ? "" : e;
+    },
+    run: (s, c) => drive.eRun(s, c),
+    holdLabel: (s) => drive.brushLabel(s),
+    hold: (s, c) => drive.startBrush(s, c), // brushing continues while E is held (main.ts → SimInput.brush)
+  });
+
+  registerAction({
+    id: "event",
+    priority: PRIORITY.event,
+    label: (s) => (onFoot(s) ? events.rules.action(s)?.label ?? null : null),
+    run: (s, c) => events.rules.act(s, c),
+  });
+
+  registerAction({
+    id: "talk",
+    priority: PRIORITY.talk,
+    label: (s) => {
+      const p = s.player;
+      if (!onFoot(s) || world.venueNear(p.x, p.z, 1.5)) return null;
+      const n = npcs.nearestTalkable(p.x, p.z, p.yaw);
+      return n ? `Talk to the ${escapeHtml(n.label)}` : null;
+    },
+    run: (s) => !!npcs.talk(s.player.x, s.player.z, s.player.yaw),
+  });
+
+  registerAction({
+    id: "door",
+    priority: PRIORITY.door,
+    label: (s) => {
+      const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, 4) : null;
+      return v ? `Enter ${escapeHtml(v.name)}` : null;
+    },
+    run: (s, c) => {
+      const v = interiors.doorNear(s.player.x, s.player.z, 4);
+      if (!v) return false;
+      if (s.player.mode === "ski") c.push({ type: "toggleSkis" });
+      interiors.requestEnter(v.id);
+    },
+  });
+
+  registerAction({
+    id: "lift",
+    priority: PRIORITY.lift,
+    label: (s) => {
+      const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, 15) : null;
+      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}` : null;
+    },
+    run: (s, c) => {
+      const lift = world.liftNear(s.player.x, s.player.z, 15);
+      if (!lift) return false;
+      if (events.liftHold(s)) return;
+      if (!s.stats.hasLiftPass) d.openBooth(lift.name);
+      else c.push({ type: "rideLift", liftId: lift.id });
+    },
+  });
+
+  // ------------------------------------------------------------------ Q
+  registerAction({
+    id: "drive",
+    key: "Q",
+    priority: PRIORITY.drive,
+    label: (s) => (drive.driving(s) ? "Horn" : null),
+    run: (s) => drive.hornNow(s),
+    holdLabel: (s) => {
+      const v = drive.driving(s);
+      return v && visibilityLoss(v) > 0.05 ? "max wipers + lean out" : "";
+    },
+    hold: () => {}, // SimInput.brush while held (main.ts)
+  });
+
+  /** both a drink and a cigarette: Q alternates sip / drag */
+  let nextDrag = false;
+  const handsUse = (s: SimState): "sip" | "drag" | "glass" | null => {
+    const c = s.carry;
+    if (!c || s.player.mode === "drive" || s.player.mode === "crashed") return null;
+    const sip = !!c.hand && c.hand.sips > 0;
+    if (sip && c.smoke) return nextDrag ? "drag" : "sip";
+    if (sip) return "sip";
+    if (c.smoke) return "drag";
+    return c.hand ? "glass" : null;
+  };
+  registerAction({
+    id: "hands",
+    key: "Q",
+    priority: PRIORITY.hands,
+    where: "both",
+    label: (s) => {
+      const u = handsUse(s);
+      const c = s.carry!;
+      if (u === "sip") return `Sip your ${drinkName(c.hand!.item)} (${c.hand!.sips}/${c.hand!.total})`;
+      if (u === "drag") return `Drag (${c.smoke!.drags} left)`;
+      if (u === "glass") return "Put the empty glass down";
+      return null;
+    },
+    run: (s, c) => {
+      const u = handsUse(s);
+      if (!u) return false;
+      if (u === "glass") c.push({ type: "carry", cmd: { a: "drop", put: true } });
+      else c.push({ type: "carry", cmd: { a: "use", smoke: u === "drag" } });
+      if (s.carry?.hand && s.carry.smoke) nextDrag = u === "sip";
+    },
+    holdLabel: (s) => {
+      const c = s.carry;
+      if (!c || (!c.hand && !c.smoke) || s.player.mode === "drive" || s.player.mode === "lift") return null;
+      return c.hand ? (c.hand.sips ? `put the ${drinkName(c.hand.item)} down` : null) : "stub it out";
+    },
+    hold: (s, c) => void c.push({ type: "carry", cmd: { a: "drop", put: true } }),
+  });
+
+  registerAction({
+    id: "skis",
+    key: "Q",
+    priority: PRIORITY.skis,
+    label: (s) => {
+      const p = s.player;
+      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? "Skis off" : "";
+      if (p.mode !== "walk") return null;
+      return s.stats.hasSkis && p.onRoad === false ? "Skis on" : "";
+    },
+    run: (s, c) => void c.push({ type: "toggleSkis" }),
+    holdLabel: (s) => {
+      const p = s.player;
+      if (p.butt || (p.mode === "ski" && p.speed > 1.5)) return null;
+      // light a cigarette / put the skis down: quiet (it's in the help and in the "you bought smokes" line)
+      return (s.carry?.cigs ?? 0) > 0 || s.stats.hasSkis ? "" : null;
+    },
+    hold: (s, c) => {
+      if ((s.carry?.cigs ?? 0) > 0) c.push({ type: "carry", cmd: { a: "use", smoke: true } });
+      else c.push({ type: "carry", cmd: { a: "drop", put: true } });
+    },
+  });
+}
+
+/** For main.ts: Shift+Q = butt-slide (even with skis on), or get up. */
+export function buttSlide(s: SimState, commands: Command[]): boolean {
+  const p = s.player;
+  if (p.mode !== "walk" && p.mode !== "ski") return false;
+  if (p.mode === "ski" && !p.butt) commands.push({ type: "toggleSkis" }); // skis off first, then sit
+  commands.push({ type: "toggleSkis", butt: true });
+  return true;
+}

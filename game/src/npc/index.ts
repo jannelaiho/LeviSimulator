@@ -20,9 +20,11 @@ import { Skiers } from "./skiers";
 import { ambientLine, Bubbles, lineFor, ROLE_LABEL, type Role } from "./talk";
 import { Vehicles } from "./vehicles";
 import { PoliceForce } from "./police";
+import type { AttackMod } from "../combat/weapons";
 
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
+export type { Body } from "./common";
 
 export interface NpcPlayer {
   x: number;
@@ -189,10 +191,10 @@ export class NpcSystem {
     const ft = this.lastNow ? now - this.lastNow : 16;
     this.lastNow = now;
     if (ft > 250) return; // tab switch / pause hitch
-    if (ft > 20) {
+    if (ft > 38) { // ~30 fps is acceptable: only thin the crowds below ~26 fps
       this.slowT += ft / 1000;
       this.fastT = 0;
-    } else if (ft < 14.5) {
+    } else if (ft < 30) {
       this.fastT += ft / 1000;
       this.slowT = Math.max(0, this.slowT - ft / 2000);
     } else this.slowT = Math.max(0, this.slowT - ft / 4000);
@@ -245,8 +247,8 @@ export class NpcSystem {
   }
 
   /** Player throws a punch / haymaker / shove. miss = the sim rolled a miss (drunk, haymaker). */
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean): AttackResult {
-    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss);
+  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod?: AttackMod | null): AttackResult {
+    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss, mod);
     if (r.hit) {
       playFx(r.knockedDown || kind === "haymaker" ? "big" : "hit", 0.55);
       if (r.victim?.kind === "deer") playFx("boing", 0.4);
@@ -256,6 +258,23 @@ export class NpcSystem {
       if (miss) this.burst(r.burst, r.x, this.ctx.py + 1.4, r.z, false);
     }
     return r;
+  }
+
+  /** A thrown snowball / bottle hits body b (src/player/weaponView.ts projectiles). */
+  hitBody(b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {
+    const r = this.brawl.hitBody(this.ctx, b, fx, fz, mod);
+    if (r.hit) this.burst(r.burst, r.x, r.y, r.z, r.knockedDown);
+    return r;
+  }
+
+  /** Caught pickpocketing etc.: b shouts `text` and fights back or runs. */
+  provoke(b: Body, text: string, fightBack = 0.6): void {
+    this.brawl.provoke(this.ctx, b, text, fightBack);
+  }
+
+  /** Everyone near the player this frame (people, kids, reindeer, officers; rebuilt every frame). */
+  get bodies(): readonly Body[] {
+    return this.ctx.bodies;
   }
 
   /** Are any NPCs currently angry at the player? */
@@ -287,8 +306,12 @@ export class NpcSystem {
 
   /** Launch a body (see Brawl.launch). */
   launch(b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
-    return this.brawl.launch(this.ctx, b, vx, vy, vz, downFor);
+    const ok = this.brawl.launch(this.ctx, b, vx, vy, vz, downFor);
+    if (ok) this.onLaunched?.(b, Math.hypot(vx, vy, vz));
+    return ok;
   }
+  /** a body was sent flying (car / skier hit): src/fx/blood.ts splats */
+  onLaunched: ((b: Body, speed: number) => void) | null = null;
 
   /** Low-speed shove (stagger). */
   bump(b: Body, vx: number, vz: number): void {
@@ -336,8 +359,11 @@ export class NpcSystem {
     if (!this.enabled || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed")) return false;
     const R = 0.4;
     let pushed = false;
+    if (!Number.isFinite(p.x + p.z)) return false;
+    const x0 = p.x, z0 = p.z;
     for (const b of this.ctx.bodies) {
       if (b.fight?.mode === "down") continue;
+      if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
       const dx = p.x - b.x, dz = p.z - b.z;
       const min = R + b.r;
       const d2 = dx * dx + dz * dz;
@@ -353,6 +379,11 @@ export class NpcSystem {
       const r = collide(p.x, p.z);
       p.x = r.x;
       p.z = r.z;
+    }
+    if (!Number.isFinite(p.x + p.z) || Math.abs(p.x - x0) + Math.abs(p.z - z0) > 5) {
+      p.x = x0;
+      p.z = z0;
+      return false;
     }
     return pushed;
   }

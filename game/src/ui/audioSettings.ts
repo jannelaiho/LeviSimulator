@@ -1,4 +1,7 @@
-/** Sound settings: a small speaker button (bottom-left, above the speed panel) with volume sliders, and the N key to mute. */
+/**
+ * Settings: a small speaker button (bottom-left, above the speed panel) with volume sliders + mute, and extra
+ * toggles other modules add with addSettingToggle() (e.g. the minimap). N still mutes (unlisted alias).
+ */
 import { audio, type AudioSettings } from "../audio";
 
 const CSS = `
@@ -21,6 +24,21 @@ const CSS = `
 const ICON_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>`;
 const ICON_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
 
+/** Add a checkbox row to the settings panel (after Mute). */
+export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
+  const box = document.querySelector(".snd-panel .extra");
+  if (!box) return;
+  const l = document.createElement("label");
+  l.textContent = label;
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.checked = get();
+  cb.addEventListener("input", () => set(cb.checked));
+  l.append(cb);
+  box.append(l);
+  document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get())); // re-sync on open
+}
+
 /** Mount once (idempotent). Returns the root elements. */
 export function mountAudioSettings(parent: HTMLElement = document.body): void {
   if (document.querySelector(".snd-btn")) return;
@@ -30,7 +48,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
 
   const btn = document.createElement("button");
   btn.className = "snd-btn";
-  btn.title = "Sound (N = mute)";
+  btn.title = "Sound & settings";
   const panel = document.createElement("div");
   panel.className = "snd-panel";
   const flash = document.createElement("div");
@@ -44,9 +62,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     ["ambience", "Ambience"],
   ];
   panel.innerHTML =
-    `<h4>Sound</h4>` +
+    `<h4>Sound & settings</h4>` +
     rows.map(([k, l]) => `<label>${l}<input type="range" min="0" max="100" step="1" data-k="${k}"></label>`).join("") +
-    `<label>Mute<input type="checkbox" data-k="muted"></label><div class="hint">N = mute / unmute</div>`;
+    `<label>Mute<input type="checkbox" data-k="muted"></label><div class="extra"></div>`;
 
   const sync = (s: AudioSettings) => {
     for (const [k] of rows) (panel.querySelector(`[data-k=${k}]`) as HTMLInputElement).value = String(Math.round((s[k] as number) * 100));

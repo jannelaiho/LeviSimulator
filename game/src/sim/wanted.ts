@@ -12,7 +12,7 @@
  * give up ("lost"). Getting caught goes through the existing arrest (sim/brawl.ts) / resolveStop (vehicle.ts).
  */
 import { POLICE_HEAT, brawlState, type BrawlState } from "./brawl";
-import { clamp, pick, toast } from "./state";
+import { clamp, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 
 export type WantedPhase = "none" | "chase" | "search" | "lost";
@@ -41,6 +41,8 @@ export interface WantedState {
   arrests: number;
   /** a pursuer has seen the player this pursuit (until then the van is still driving to the call) */
   spotted?: boolean;
+  /** the officers just want a word (they walk up and talk, src/player/policeTalk.ts); false = a real chase */
+  talk?: boolean;
 }
 
 /** Heat at which the wanted level reaches one / three stars. */
@@ -108,6 +110,7 @@ function raise(s: SimState, amount: number, reason: string | undefined, bumpDriv
   }
   if (w.phase === "chase" || w.phase === "search") {
     w.level = Math.max(w.level, heatStars(b.heat));
+    if (amount >= 4 && w.talk) w.talk = false; // still fighting while they walk over: no more Mr. Nice Poliisi
     if (amount > 0 && w.phase === "search") {
       // doing crimes in the middle of a search gets you noticed again
       w.unseen = Math.min(w.unseen, SEARCH_AT * 0.5);
@@ -126,6 +129,7 @@ export function escalate(s: SimState, reason: string, text?: string): void {
   b.heat = 100;
   b.calm = 0;
   w.reason = reason;
+  w.talk = false;
   if (w.phase === "chase" || w.phase === "search") {
     w.level = 3;
     w.unseen = Math.min(w.unseen, 2);
@@ -189,6 +193,8 @@ function startChase(s: SimState): void {
   w.liftMsg = false;
   w.spotted = false;
   w.level = Math.max(2, heatStars(b.heat));
+  // most of the time they just want a word (not at ★★★, not while driving)
+  w.talk = w.level < 3 && s.player.mode !== "drive" && rand(s) < 0.75;
   b.policeComing = true;
 }
 
@@ -238,7 +244,8 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
       }
       if (!busy && p.mode !== "inside" && heatStars(b.heat) >= 2) {
         startChase(s);
-        toast(s, p.mode === "drive"
+        if (w.talk) toast(s, `★★ A poliisi van pulls up${w.reason ? ` (${w.reason})` : ""}. Two officers stroll over. They look like they just want a word. (Or run…)`, "bad");
+        else toast(s, p.mode === "drive"
           ? `★★ NII-NAU NII-NAU! The poliisi are after you${w.reason ? ` (${w.reason})` : ""}. Lose them — or pull over and face the music.`
           : `★★ NII-NAU NII-NAU! A poliisi van is coming${w.reason ? ` (${w.reason})` : ""}. Run, hide indoors, or ride a lift up the fell.`, "bad");
       }

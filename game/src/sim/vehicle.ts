@@ -207,14 +207,14 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         }
       }
       if (!v) return;
-      if (v.buried) return toast(s, "It's still a snow sculpture with a car somewhere inside. Hold B to dig it out first.", "bad");
+      if (v.buried) return toast(s, "It's still a snow sculpture with a car somewhere inside. Hold E next to it to dig it out first.", "bad");
       if (!v.entered && c.a === "enterOwn" && v.propId >= 0 && v.kind !== "kicksled") {
         addHeat(s, 8, "car theft");
         toast(s, `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`);
       }
       v.entered = true;
       if ((v.screen ?? 0) > 0.4 || ((v.frost ?? 0) > 0.5 && VEHICLE_SPECS[v.kind].enclosed)) {
-        toast(s, "You can't see a thing. Finnish law says clear ALL windows, by the way. (Hold B outside to brush.)", "bad");
+        toast(s, "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", "bad");
       }
       if (st(s).hasSkis) {
         toast(s, kind === "snowmobile" ? "You strap your skis to the snowmobile rack." : kind === "kicksled" ? "You balance your skis on the kick sled seat. Wobbly." : "Your skis go in the boot. Carefully. Mostly.");
@@ -230,9 +230,9 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       d.drunkWarned = false;
       if (spec.licence && s.stats.intox > 15) {
         d.drunkWarned = true;
-        toast(s, "Rattijuoppo! Drunk driving in Finland = huge fines and you lose your licence. Take a taxi (C).", "drunk");
+        toast(s, "Rattijuoppo! Drunk driving in Finland = huge fines and you lose your licence. Take a taxi (M → Call a taxi).", "drunk");
       } else if (spec.licence && kind !== "snowcat") {
-        toast(s, "W gas · S brake/reverse · A/D steer · Space handbrake · R horn · V camera · E get out");
+        toast(s, "W gas · S brake/reverse · A/D steer · Space handbrake · Q horn (hold: wipers) · wheel: camera · E get out");
       } else if (kind === "snowcat") {
         toast(s, "You are now grooming the piste. 6 km/h of pure power. A/D turn on the spot.", "good");
       }
@@ -247,7 +247,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         v.snow = v.screen = 1;
         v.frost = 1;
         v.buried = true;
-        toast(s, "There's a car under this mound. Probably. Hold B to dig it out (cold hands guaranteed).");
+        toast(s, "There's a car under this mound. Probably. Hold E to dig it out (cold hands guaranteed).");
       }
       return;
     }
@@ -280,6 +280,8 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     }
     case "callTaxi":
       return callTaxi(s, c.name, c.x, c.z, w);
+    case "arriveTaxi":
+      return arriveTaxi(s, c.name, c.x, c.z, w);
     case "boardTaxi": {
       const t = d.taxi;
       if (!t || t.phase !== "waiting" || Math.hypot(t.x - p.x, t.z - p.z) > 8) return;
@@ -969,7 +971,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
     const fine = Math.min(st.money, 100);
     st.money -= fine;
     d.heat = Math.max(0, d.heat - 10);
-    toast(s, `Breath test: ${promille} ‰, fine. But: "Lumiukko-auto!" (snowman car). Driving with snow on the windows: €${fine} fine. Brush it off (hold B).`, "bad");
+    toast(s, `Breath test: ${promille} ‰, fine. But: "Lumiukko-auto!" (snowman car). Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`, "bad");
     return;
   }
   if (st.intox < 15 && !fled && stars < 2) {
@@ -1017,7 +1019,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
     toast(s, `${what}. A night in the putka (drunk tank). 08:00: they release you with ${drunk ? "a hangover, " : ""}a €${fine} fine${unpaid ? ` (+€${unpaid} to be invoiced)` : ""}${drunk ? " and no driving licence for today" : ""}. Take a taxi next time.`, "bad");
   } else {
     if (drunk) d.licenceBanDay = day(s);
-    toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (C).`, "bad");
+    toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (M → Call a taxi).`, "bad");
   }
   void hourOfDay;
 }
@@ -1071,6 +1073,44 @@ function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld):
   toast(s, `Taxi to ${name} ordered (about €${fee}). "Viisi minuuttia." It arrives in 20 seconds. Lapland minutes.`, "good");
 }
 
+/** Drop-in for a joining player: start ~60 m out, already riding, and drive up to (x, z). */
+function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld): void {
+  const d = driveOf(s);
+  const p = s.player;
+  if (d.current >= 0 || d.ride || (p.mode !== "walk" && p.mode !== "ski")) return;
+  const dest = freeSpot(w, x, z, 2.6, 4, 40) ?? [x, z];
+  // pick a start with a clear straight run in, preferring roads
+  let best: [number, number] | null = null;
+  let bestScore = -1;
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    for (const dist of [70, 50, 32]) {
+      const sx = dest[0] + Math.cos(a) * dist, sz = dest[1] + Math.sin(a) * dist;
+      let clear = true;
+      for (let k = 0; k <= dist - 6 && clear; k += 3) {
+        POS.x = sx + ((dest[0] - sx) * k) / dist;
+        POS.z = sz + ((dest[1] - sz) * k) / dist;
+        if (w.collide(POS, 1.2)) clear = false;
+      }
+      if (!clear) continue;
+      const score = dist + (w.isOnRoad(sx, sz) ? 60 : 0) + (w.isOnRoad((sx + dest[0]) / 2, (sz + dest[1]) / 2) ? 30 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = [sx, sz];
+      }
+      break;
+    }
+  }
+  const at = best ?? [dest[0] + 20, dest[1]];
+  d.taxi = { phase: "riding", arrive: true, x: at[0], z: at[1], yaw: Math.atan2(-(dest[0] - at[0]), -(dest[1] - at[1])), speed: 11, t: 0, dest: { name, x: dest[0], z: dest[1] }, fee: 0 };
+  p.mode = "drive";
+  d.current = -1;
+  p.x = at[0];
+  p.z = at[1];
+  p.y = w.heightAt(at[0], at[1]);
+  toast(s, `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!`, "good");
+}
+
 function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
   const t = d.taxi!;
@@ -1118,6 +1158,30 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       }
       break;
     case "riding": {
+      if (t.arrive) {
+        // drive straight in, slow down, then drop the player off (same exit as a normal ride)
+        const dx = t.dest.x - t.x, dz = t.dest.z - t.z;
+        const dist = Math.hypot(dx, dz);
+        const want = dist < 4 ? 0 : Math.min(11, (dist - 3) * 0.8);
+        t.speed += clamp(want - t.speed, -7 * dt, 3 * dt);
+        if (dist > 1) {
+          let da = Math.atan2(-dx, -dz) - t.yaw;
+          da = Math.atan2(Math.sin(da), Math.cos(da));
+          t.yaw += da * Math.min(1, 2.5 * dt);
+        }
+        POS.x = t.x - Math.sin(t.yaw) * t.speed * dt;
+        POS.z = t.z - Math.cos(t.yaw) * t.speed * dt;
+        if (!w.collide(POS, 1.1)) {
+          t.x = POS.x;
+          t.z = POS.z;
+        } else t.speed *= 0.5;
+        if ((dist < 4.5 && t.speed < 0.6) || t.t > 16) {
+          t.arrive = false;
+          t.dest.x = t.x; // drop off right here (no fade-jump)
+          t.dest.z = t.z;
+          t.t = 3.61; // fall through to the drop-off below
+        } else break;
+      }
       if (t.t < 2) {
         t.speed = Math.min(t.speed + 4 * dt, 12);
         POS.x = t.x + fx * t.speed * dt;
@@ -1334,7 +1398,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     // wipers: better over time, but snow keeps sliding down from the roof
     const floor = Math.min(cur.screen ?? 0, 0.15 + 0.45 * (cur.snow ?? 0));
     if (spd > 1) cur.screen = Math.max(floor, (cur.screen ?? 0) - dt * 0.015);
-    // hold B while driving: wipers on max, blower on full, and you lean out swiping with your sleeve
+    // hold Q while driving (or the old B): wipers on max, blower on full, and you lean out swiping with your sleeve
     const wasLean = d.leanOut ?? 0;
     d.leanOut = inp.brush ? Math.min(1, wasLean + dt * 3) : Math.max(0, wasLean - dt * 4);
     if (inp.brush) {
@@ -1360,11 +1424,11 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       toast(s, pick(s, [
         "You can't see a thing. Finnish law says clear ALL windows, by the way.",
         "Driving by Braille. The wipers are doing their best. Their best is not enough.",
-        "Visibility: one wiper-shaped slice of Lapland. Hold B to lean out and swipe it clear.",
+        "Visibility: one wiper-shaped slice of Lapland. Hold Q to lean out and swipe it clear.",
       ]), "bad");
     }
   }
-  // brushing / digging (hold B on foot)
+  // brushing / digging (hold E on foot, or the old B)
   d.brushing = -1;
   if (!inp.brush || (p.mode !== "walk" && p.mode !== "ski")) return;
   let best: VehicleState | null = null;

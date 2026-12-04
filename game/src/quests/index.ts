@@ -1,0 +1,792 @@
+/**
+ * Quests: quest givers standing around Sirkka with a "!" over their heads, a dialog card (the venue
+ * menu UI) to accept / decline, a compact tracker under the intoxication bar, and a waypoint that
+ * feeds the events beacon / edge arrow / minimap (EventSystem.questTarget). Solo quests: defs.ts.
+ * Co-op quests over the multiplayer relay: coop.ts.
+ *
+ * Saved in an optional `quests` field on SimState (old saves simply lack it).
+ *
+ * main.ts wiring:
+ *   const quests = new QuestSystem({ scene, world, npcs, events, net, hudRoot, mokkiDoor, dialog, toast });
+ *   (E at a giver / relay hand-off is a context action: src/player/actions.ts, PRIORITY.quest)
+ *   quests.tick(state, dt)                           after the sim steps (before toasts are drained)
+ *   quests.update(dt, state, camera, hidden)         after events.update (re-adds its map markers)
+ */
+import * as THREE from "three";
+import { day, type SimState } from "../sim";
+import type { MenuEntry } from "../sim/items";
+import type { NpcSystem } from "../npc";
+import type { World } from "../types";
+import type { EventSystem } from "../events";
+import { Actors, type Actor } from "../events/actors";
+import { eventMarkers } from "../events/markers";
+import { doorFront } from "../events/places";
+import { livePos } from "../events/rules";
+import { audio } from "../audio";
+import { PRIORITY, registerAction } from "../player/actions";
+import { Coop, type CoopNet } from "./coop";
+import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
+import { QuestTracker } from "./ui";
+
+export interface QuestSave {
+  v: 1;
+  active: QuestRun[];
+  /** quest id -> game day last completed */
+  done: Record<string, number>;
+  /** completions incl. repeats + co-op */
+  total: number;
+  focus: number;
+}
+type S = SimState & { quests?: QuestSave };
+
+export function questsOf(s: SimState): QuestSave {
+  const q = (s as S).quests;
+  if (q && q.v === 1) return q;
+  return ((s as S).quests = { v: 1, active: [], done: {}, total: 0, focus: 0 });
+}
+
+export interface QuestOptions {
+  scene: THREE.Scene;
+  world: World;
+  npcs: NpcSystem;
+  events: EventSystem;
+  hudRoot: HTMLElement;
+  net?: CoopNet | null;
+  /** outdoor door of the mökki (src/interiors), if it exists */
+  mokkiDoor?: () => { x: number; z: number; yaw: number } | null;
+  /** venue-menu style dialog card */
+  dialog: {
+    open(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
+    close(): void;
+    readonly isOpen: boolean;
+  };
+  toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
+}
+
+interface GiverSpot {
+  id: GiverId;
+  x: number;
+  z: number;
+  yaw: number;
+  actor: Actor | null;
+  sprite: THREE.Sprite;
+  mark: string;
+  /** render-side smoothed position (escort) */
+  rx: number;
+  rz: number;
+}
+
+const MAX_SOLO = 3;
+const TALK_R = 3.2;
+const TAU = Math.PI * 2;
+const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
+const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
+
+const texCache = new Map<string, THREE.Texture>();
+function markTex(mark: string): THREE.Texture {
+  let t = texCache.get(mark);
+  if (t) return t;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const col = mark === "?" ? "#7dff6a" : mark === "!" ? "#ffd21a" : "#ff8ae6";
+  g.fillStyle = "rgba(10,16,30,0.7)";
+  g.beginPath();
+  g.arc(64, 64, 50, 0, TAU);
+  g.fill();
+  g.strokeStyle = col;
+  g.lineWidth = 7;
+  g.stroke();
+  g.fillStyle = col;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.font = mark.length === 1 ? "bold 78px system-ui, sans-serif" : "64px system-ui, 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+  g.fillText(mark, 64, 70);
+  t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  texCache.set(mark, t);
+  return t;
+}
+
+/** A small low-poly reindeer (the escaped one), separate from the NPC herds. */
+function makeDeer(): THREE.Group {
+  const g = new THREE.Group();
+  const brown = new THREE.MeshLambertMaterial({ color: "#6b5847" });
+  const pale = new THREE.MeshLambertMaterial({ color: "#e2d8ca" });
+  const dark = new THREE.MeshLambertMaterial({ color: "#3a2f27" });
+  const ant = new THREE.MeshLambertMaterial({ color: "#8a7458" });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.3, 0.85, 4, 10), brown);
+  body.rotation.x = Math.PI / 2;
+  body.position.y = 1.0;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.2, 0.6, 8), pale);
+  neck.position.set(0, 1.3, -0.55);
+  neck.rotation.x = -0.75;
+  const head = new THREE.Mesh(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), dark);
+  head.rotation.x = Math.PI / 2 + 0.35;
+  head.position.set(0, 1.55, -0.85);
+  const legs: THREE.Mesh[] = [];
+  for (const [x, z] of [[-0.17, -0.42], [0.17, -0.42], [-0.17, 0.42], [0.17, 0.42]]) {
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.85, 5), dark);
+    l.geometry.translate(0, -0.42, 0);
+    l.position.set(x, 0.85, z);
+    legs.push(l);
+  }
+  const antlers = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.025, 0.55, 5), ant);
+    beam.geometry.translate(0, 0.27, 0);
+    beam.rotation.set(0.5, 0, s * -0.55);
+    beam.position.set(s * 0.06, 1.68, -0.78);
+    const tine = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.018, 0.25, 4), ant);
+    tine.geometry.translate(0, 0.12, 0);
+    tine.rotation.set(-0.4, 0, s * -0.9);
+    tine.position.set(s * 0.2, 1.9, -0.7);
+    antlers.add(beam, tine);
+  }
+  // a bright rope halter so you can tell him from the herd
+  const halter = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.03, 6, 12), new THREE.MeshBasicMaterial({ color: "#ff3b3b" }));
+  halter.position.set(0, 1.42, -0.68);
+  halter.rotation.x = 0.8;
+  g.add(body, neck, head, antlers, halter, ...legs);
+  g.userData.legs = legs;
+  g.name = "quest-reindeer";
+  return g;
+}
+
+export class QuestSystem {
+  readonly places: QuestPlaces;
+  readonly coop: Coop;
+  private givers: GiverSpot[] = [];
+  private actors = new Actors();
+  private tracker: QuestTracker;
+  private deer: THREE.Group;
+  private group = new THREE.Group();
+  private state: SimState | null = null;
+  private ctx: QCtx;
+  private v = new THREE.Vector3();
+  private camPos = new THREE.Vector3();
+  private hudT = 0;
+  private time = 0;
+  private dlgGiver: GiverId | null = null;
+  // per-frame observation baselines
+  private last = { x: 0, z: 0, mode: "", today: -1, pday: 0, plunge: -1, contest: false, money: 0, selfies: -1, blackout: false, flip: null as number | null, init: false };
+
+  constructor(private o: QuestOptions) {
+    const w = o.world;
+    const f = w.features;
+    const sp = (id: string) => f.spawns.find((q) => q.id === id);
+    const village = sp("village") ?? f.spawns[0] ?? { x: 0, z: 0 };
+    const front = sp("frontslope") ?? village;
+    const summit = sp("summit") ?? { x: 554, z: 626 };
+    const nearestVenue = (kinds: string[], x: number, z: number, max = 1e9) => {
+      let best: (typeof f.venues)[number] | null = null, bd = max;
+      for (const v of f.venues) {
+        if (!kinds.includes(v.kind)) continue;
+        const d = d2(v.door[0], v.door[1], x, z);
+        if (d < bd) {
+          bd = d;
+          best = v;
+        }
+      }
+      return best;
+    };
+    const door = (v: (typeof f.venues)[number] | null) => (v ? { x: v.door[0], z: v.door[1], id: v.id } : null);
+    let gond: Pt2 = { x: front.x + 50, z: front.z };
+    let gd = 1e9;
+    for (const l of f.lifts) {
+      if (l.type !== "gondola") continue;
+      const d = d2(l.points[0][0], l.points[0][1], front.x, front.z);
+      if (d < gd) {
+        gd = d;
+        gond = { x: l.points[0][0], z: l.points[0][1] };
+      }
+    }
+    const black = new Set<string>();
+    let blackTop: Pt2 | null = null, bestLen = 0;
+    for (const p of f.pistes) {
+      if (p.type !== "downhill" || (p.difficulty !== "advanced" && p.difficulty !== "expert")) continue;
+      black.add(p.id);
+      if (p.area || p.points.length < 2) continue;
+      let len = 0;
+      for (let i = 1; i < p.points.length; i++) len += d2(p.points[i][0], p.points[i][1], p.points[i - 1][0], p.points[i - 1][1]);
+      if (len > bestLen) {
+        bestLen = len;
+        const a = p.points[0], b = p.points[p.points.length - 1];
+        const top = w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? a : b;
+        blackTop = { x: top[0], z: top[1] };
+      }
+    }
+    const P = o.events.places;
+    this.places = {
+      gondola: gond,
+      summit: { x: summit.x, z: summit.z },
+      summitCafe: door(nearestVenue(["cafe", "restaurant"], summit.x, summit.z, 400)),
+      shop: door(nearestVenue(["shop"], village.x, village.z)),
+      sauna: door(nearestVenue(["sauna"], village.x, village.z)),
+      frontBase: { x: front.x, z: front.z },
+      areena: P.arena ? { x: P.arena.door[0], z: P.arena.door[1] } : null,
+      blackTop,
+      blackPistes: black,
+    };
+
+    // ---- giver spots
+    /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street). */
+    const nearRoad = (x: number, z: number) => w.isOnRoad(x, z) || [0, 1, 2, 3, 4, 5].some((i) => w.isOnRoad(x + Math.cos(i * 1.05) * 3.5, z + Math.sin(i * 1.05) * 3.5));
+    const nudge = (x: number, z: number): Pt2 => {
+      let fallback: Pt2 | null = null;
+      for (let ring = 0; ring < 7; ring++) {
+        for (let k = 0; k < (ring ? 8 : 1); k++) {
+          const a = (k / 8) * TAU;
+          this.v.set(x + Math.cos(a) * ring * 1.5, 0, z + Math.sin(a) * ring * 1.5);
+          for (let i = 0; i < 4 && w.collide(this.v, 0.8); i++);
+          fallback ??= { x: this.v.x, z: this.v.z };
+          if (!nearRoad(this.v.x, this.v.z)) return { x: this.v.x, z: this.v.z };
+        }
+      }
+      return fallback!;
+    };
+    const atDoor = (v: (typeof f.venues)[number] | null, out: number, side: number, fb: Pt2): { x: number; z: number; yaw: number } => {
+      if (!v) return { ...nudge(fb.x, fb.z), yaw: 0 };
+      const [fx, fz] = doorFront(v, out);
+      const ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+      const l = Math.hypot(ox, oz) || 1;
+      const p = nudge(fx - (oz / l) * side, fz + (ox / l) * side);
+      return { ...p, yaw: yawOf(ox, oz) };
+    };
+    const spots: Record<GiverId, { x: number; z: number; yaw: number }> = {
+      bartender: atDoor(nearestVenue(["bar"], front.x, front.z), 3.5, 2.5, front),
+      reception: atDoor(nearestVenue(["hotel"], village.x, village.z), 3, 3.5, village),
+      tourist: { ...nudge(P.square[0] + 9, P.square[1] - 6), yaw: 0.6 },
+      sculptor: { ...nudge(P.square[0] - 10, P.square[1] + 8), yaw: 2.4 },
+      herder: { ...nudge(P.field.stand[0] + 4, P.field.stand[1] + 3), yaw: 1 },
+      instructor: { ...nudge(front.x + (gond.x - front.x) * 0.4, front.z + (gond.z - front.z) * 0.4 + 4), yaw: yawOf(front.x - gond.x, front.z - gond.z) },
+      teemu: { ...nudge(village.x + 30, village.z + 30), yaw: 0 },
+    };
+    const md = o.mokkiDoor?.();
+    if (md) spots.teemu = { ...nudge(md.x - Math.sin(md.yaw) * 2.6 + Math.cos(md.yaw) * 1.2, md.z - Math.cos(md.yaw) * 2.6 - Math.sin(md.yaw) * 1.2), yaw: md.yaw + Math.PI };
+    for (const id of Object.keys(GIVERS) as GiverId[]) {
+      const s = spots[id];
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex("!"), depthTest: false, depthWrite: false, transparent: true, fog: false }));
+      sprite.renderOrder = 49;
+      this.group.add(sprite);
+      this.givers.push({ id, x: s.x, z: s.z, yaw: s.yaw, actor: null, sprite, mark: "!", rx: s.x, rz: s.z });
+    }
+    this.deer = makeDeer();
+    this.deer.visible = false;
+    this.group.add(this.deer);
+    this.group.name = "quests";
+    o.scene.add(this.group);
+    (o.npcs as unknown as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
+    this.actors.brawl = o.npcs.brawl;
+    this.tracker = new QuestTracker(o.hudRoot);
+    this.tracker.onClick = () => this.cycle();
+
+    const self = this;
+    this.ctx = {
+      s: null as unknown as SimState,
+      dt: 0,
+      world: w,
+      places: this.places,
+      giver: (id) => this.giverHome(id),
+      drinks: 0, moved: 0, crashed: false, landed: 0, plunged: false, contestWon: false, selfie: false, blackout: false,
+      celebToday: false,
+      celebPos: null,
+      nearestBar() {
+        const p = self.ctx.s.player;
+        const v = nearestVenue(["bar"], p.x, p.z);
+        return v ? { x: v.door[0], z: v.door[1] } : null;
+      },
+      toast: (t, k) => o.toast(t, k),
+      sayAt: (x, z, text, who) => this.sayAt(x, z, text, who),
+      follow: (r, speed, lost) => this.follow(r, speed, lost),
+    };
+
+    this.coop = new Coop(o.net ?? null, {
+      toast: (t, k) => o.toast(t, k),
+      reward: (def, extra, bonus, members) => {
+        const s = this.state;
+        if (!s) return;
+        const k = 1 + 0.15 * Math.max(0, members - def.coop!.min);
+        this.reward(s, def, Math.round(def.reward.money * k) + bonus, Math.round(def.reward.fun * k) + bonus, extra);
+      },
+    });
+    registerAction({ id: "quest", priority: PRIORITY.quest, label: (s) => this.label(s), run: (s) => this.interact(s) });
+    if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviQuests = this;
+  }
+
+  private giverHome(id: GiverId): Pt2 {
+    const g = this.givers.find((q) => q.id === id)!;
+    return { x: g.x, z: g.z };
+  }
+
+  /** Where the giver stands right now (the escorted tourist walks with you). */
+  private giverNow(id: GiverId, s: SimState): Pt2 {
+    const r = questsOf(s).active.find((q) => QUEST_BY_ID.get(q.id)?.escort && QUEST_BY_ID.get(q.id)?.giver === id);
+    return r ? { x: r.x, z: r.z } : this.giverHome(id);
+  }
+
+  private sayAt(x: number, z: number, text: string, who?: string): void {
+    const y = this.o.world.heightAt(x, z) + 2.1;
+    this.o.npcs.bubbles.say(text, new THREE.Vector3(x, y, z), { who, seconds: 3 });
+  }
+
+  private follow(r: QuestRun, speed: number, lost: string[]): boolean {
+    const c = this.ctx;
+    const s = c.s;
+    const p = s.player;
+    const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed");
+    const dx = p.x - r.x, dz = p.z - r.z;
+    const d = Math.hypot(dx, dz);
+    r.t -= c.dt;
+    if (!outdoors || d > 45) {
+      r.k = 1;
+      if (r.t <= 0 && d < 200) {
+        r.t = 8;
+        this.sayAt(r.x, r.z, lost[Math.floor(Math.random() * lost.length)]);
+      }
+      return false;
+    }
+    r.k = 0;
+    // follow the player's breadcrumb trail (around buildings), straight at them when close
+    const end = this.trailBase + this.trail.length;
+    let cur = Math.max(this.trailBase, this.cursor.get(r) ?? end);
+    if (d < 7) cur = end;
+    while (cur < end) {
+      const t = this.trail[cur - this.trailBase];
+      if (d2(t.x, t.z, r.x, r.z) > 1.8) break;
+      cur++;
+    }
+    this.cursor.set(r, cur);
+    const tg = cur < end ? this.trail[cur - this.trailBase] : null;
+    const tx = tg ? tg.x - r.x : dx, tz = tg ? tg.z - r.z : dz;
+    const tl = Math.hypot(tx, tz) || 1;
+    if (d > 3) {
+      const v = Math.min(speed, (d - 3) * 1.6) * c.dt;
+      r.x += (tx / tl) * Math.min(v, tg ? tl : v);
+      r.z += (tz / tl) * Math.min(v, tg ? tl : v);
+    }
+    return true;
+  }
+
+  /** Player breadcrumbs for followers (escort / reindeer). */
+  private trail: Pt2[] = [];
+  private trailBase = 0;
+  private cursor = new WeakMap<QuestRun, number>();
+  private crumb(s: SimState, jumped: boolean): void {
+    const p = s.player;
+    if (jumped || s.interior) {
+      this.trailBase += this.trail.length;
+      this.trail.length = 0;
+      return;
+    }
+    const l = this.trail[this.trail.length - 1];
+    if (!l || d2(l.x, l.z, p.x, p.z) > 1.5) this.trail.push({ x: p.x, z: p.z });
+    if (this.trail.length > 120) {
+      this.trail.shift();
+      this.trailBase++;
+    }
+  }
+
+  // ------------------------------------------------------------------ sim-side tick
+  tick(s: SimState, dt: number): void {
+    this.state = s;
+    const q = questsOf(s);
+    const c = this.ctx;
+    const L = this.last;
+    const p = s.player;
+    c.s = s;
+    c.dt = dt;
+    // observations
+    const pday = s.party?.day ?? 0;
+    const today = s.party?.today ?? 0;
+    const plunge = s.ice?.plungeSeq ?? 0;
+    const selfies = ((s as SimState & { happenings?: { done: string[] } }).happenings?.done ?? []).filter((k) => k.endsWith(":selfie")).length;
+    const contest = !!s.party?.contest;
+    if (!L.init) {
+      Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout, init: true });
+    }
+    c.drinks = pday !== L.pday ? today : Math.max(0, today - L.today);
+    const mv = d2(p.x, p.z, L.x, L.z);
+    c.moved = mv < 30 ? mv : 0;
+    this.crumb(s, mv >= 30);
+    c.crashed = p.mode === "crashed" && L.mode !== "crashed";
+    c.landed = 0;
+    if (p.trick) L.flip = p.trick.flip;
+    else if (L.flip !== null) {
+      if ((p.mode === "ski" || p.mode === "walk") && p.grounded) c.landed = L.flip > TAU * 0.75 ? 1 : L.flip < -TAU * 0.75 ? -1 : 0;
+      L.flip = null;
+    }
+    c.plunged = plunge > L.plunge || s.events.some((e) => /avanto|ice hole/i.test(e.text));
+    c.contestWon = L.contest && !contest && s.stats.money > L.money + 30;
+    c.selfie = selfies > L.selfies;
+    c.blackout = !!s.blackout && !L.blackout;
+    const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && e.end > s.time && Math.floor(e.start / 1440) === Math.floor(s.time / 1440));
+    c.celebToday = !!h;
+    c.celebPos = null;
+    if (h && s.time >= h.start && s.time < h.end) {
+      const pos = livePos(this.o.events.places, h, s.time);
+      c.celebPos = { x: pos[0], z: pos[1] };
+    }
+    Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout });
+
+    // solo quests
+    for (const r of [...q.active]) {
+      const def = QUEST_BY_ID.get(r.id);
+      if (!def) {
+        q.active.splice(q.active.indexOf(r), 1);
+        continue;
+      }
+      if (r.t > 0 && !def.escort && !def.deer) r.t = Math.max(0, r.t - dt);
+      const res = def.tick?.(r, c);
+      if (def.escort || def.deer) {
+        this.v.set(r.x, 0, r.z);
+        this.o.world.collide(this.v, 0.5);
+        r.x = this.v.x;
+        r.z = this.v.z;
+      }
+      if (res === "done") this.complete(s, r, def);
+      else if (res === "fail") {
+        q.active.splice(q.active.indexOf(r), 1);
+        this.o.toast(`✗ Quest failed: ${def.title}`, "bad");
+      }
+    }
+    this.coop.tick(s, c);
+  }
+
+  private reward(s: SimState, def: QuestDef, money: number, fun: number, extra: string): void {
+    const q = questsOf(s);
+    s.stats.money += money;
+    s.stats.fun += fun;
+    q.total++;
+    q.done[def.id] = day(s);
+    this.o.toast(`✅ Quest complete: ${def.title}! ${def.done}${extra} +€${money}, +${fun} fun`, "good");
+    audio.play("jingle", null, { bus: "ui", gain: 0.7 });
+    this.tracker.flash();
+    const solo = QUESTS.filter((d) => !d.coop);
+    const soloDone = solo.filter((d) => q.done[d.id]).length;
+    const coopDone = QUESTS.filter((d) => d.coop && q.done[d.id]).length;
+    if (q.total === 1) this.o.toast("★ Odd-job hero: first quest done. Word gets around in a village this small.", "good");
+    if (def.coop && coopDone === 1) this.o.toast("★ Better together: first co-op quest done!", "good");
+    if (!def.coop && soloDone === solo.length && !q.done["__all"]) {
+      q.done["__all"] = day(s);
+      s.stats.fun += 50;
+      this.o.toast(`★ Honorary Sirkka local: you've helped every single person in the village. +50 fun`, "good");
+    }
+  }
+
+  private complete(s: SimState, r: QuestRun, def: QuestDef): void {
+    const q = questsOf(s);
+    const i = q.active.indexOf(r);
+    if (i >= 0) q.active.splice(i, 1);
+    const repeat = q.done[def.id] !== undefined;
+    const k = repeat ? 0.5 : 1;
+    this.reward(s, def, Math.round(def.reward.money * k), Math.round(def.reward.fun * k), repeat ? " (repeat: half pay)" : "");
+    if (q.focus >= q.active.length) q.focus = 0;
+  }
+
+  // ------------------------------------------------------------------ talking
+  private nearGiver(s: SimState): GiverSpot | null {
+    const p = s.player;
+    if (s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;
+    let best: GiverSpot | null = null, bd = TALK_R;
+    for (const g of this.givers) {
+      const at = this.giverNow(g.id, s);
+      const d = d2(at.x, at.z, p.x, p.z);
+      if (d < bd) {
+        bd = d;
+        best = g;
+      }
+    }
+    return best;
+  }
+
+  private turnInReady(s: SimState, giver: GiverId): QuestRun | null {
+    for (const r of questsOf(s).active) {
+      const def = QUEST_BY_ID.get(r.id);
+      if (def && def.giver === giver && def.turnIn !== undefined && r.step === def.turnIn) return r;
+    }
+    return null;
+  }
+
+  private available(s: SimState, def: QuestDef): boolean {
+    const q = questsOf(s);
+    if (def.coop) return true;
+    if (q.active.some((r) => r.id === def.id)) return false;
+    return q.done[def.id] === undefined || q.done[def.id] < day(s);
+  }
+
+  /** E prompt label (context action), null = nothing quest-related here. */
+  label(s: SimState): string | null {
+    const t = this.coop.passTarget(s);
+    if (t) return `Pass the baton to ${escape(t.nick)} 🏃`;
+    const g = this.nearGiver(s);
+    if (!g) return null;
+    const gv = GIVERS[g.id];
+    return `Talk to ${escape(gv.label)}${this.turnInReady(s, g.id) ? " · hand in quest" : ""}`;
+  }
+
+  /** E at a giver / relay hand-off. */
+  interact(s: SimState): boolean {
+    if (this.o.dialog.isOpen) return false;
+    if (this.coop.passTarget(s)) return this.coop.pass(s);
+    const g = this.nearGiver(s);
+    if (!g) return false;
+    this.state = s;
+    this.ctx.s = s;
+    const r = this.turnInReady(s, g.id);
+    if (r) {
+      const def = QUEST_BY_ID.get(r.id)!;
+      const line = def.onTurnIn?.(r, this.ctx) ?? "";
+      const at = this.giverNow(g.id, s);
+      if (line) this.sayAt(at.x, at.z, line, GIVERS[g.id].name);
+      this.complete(s, r, def);
+      return true;
+    }
+    this.openMain(s, g.id);
+    return true;
+  }
+
+  private openMain(s: SimState, id: GiverId): void {
+    const gv = GIVERS[id];
+    const q = questsOf(s);
+    const entries: MenuEntry[] = [];
+    const lines: string[] = [];
+    for (const grp of this.coop.joinable(id)) {
+      const host = grp.nicks.get(grp.host) ?? "someone";
+      entries.push({ kind: "action", id: `join:${grp.key}`, label: `👥 Join ${host}'s '${grp.def.title}' (${grp.members.length}/${grp.def.coop!.min}+)` });
+    }
+    const mine = this.coop.mine();
+    for (const def of QUESTS) {
+      if (def.giver !== id) continue;
+      if (def.coop) {
+        if (mine?.qid === def.id) entries.push({ kind: "action", id: `leave:${def.id}`, label: `Leave co-op: ${def.title}` });
+        else if (!this.coop.joinable(id).some((g) => g.qid === def.id)) entries.push({ kind: "action", id: `ask:${def.id}`, label: `👥 Co-op: ${def.title} (${def.coop.min}+ players)`, price: def.reward.money });
+        continue;
+      }
+      if (q.active.some((r) => r.id === def.id)) entries.push({ kind: "action", id: `drop:${def.id}`, label: `Give up: ${def.title}` });
+      else if (this.available(s, def)) {
+        const repeat = q.done[def.id] !== undefined;
+        entries.push({ kind: "action", id: `ask:${def.id}`, label: `📜 ${def.title}${repeat ? " (again)" : ""}`, price: Math.round(def.reward.money * (repeat ? 0.5 : 1)) });
+        if (!lines.length) lines.push(def.pitch);
+      }
+    }
+    entries.push({ kind: "action", id: "bye", label: "Bye!" });
+    const hello = gv.hello[Math.floor(Math.random() * gv.hello.length)];
+    const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
+    this.dlgGiver = id;
+    this.o.dialog.open(gv.label, offers ? "quests · pick one to hear more" : "nothing new right now", entries, `${gv.name}: ${offers ? hello : gv.idle}`, (e) => this.pick(e));
+    audio.play("jingle", null, { bus: "ui", gain: 0.3 });
+  }
+
+  private openOffer(s: SimState, def: QuestDef): void {
+    const gv = GIVERS[def.giver];
+    const repeat = questsOf(s).done[def.id] !== undefined;
+    const money = Math.round(def.reward.money * (def.coop || !repeat ? 1 : 0.5));
+    const entries: MenuEntry[] = [
+      { kind: "action", id: `${def.coop ? "start" : "take"}:${def.id}`, label: def.coop ? `Start it (needs ${def.coop.min}+ players online)` : "Accept", price: money },
+      { kind: "action", id: `back:${def.giver}`, label: "Not now" },
+    ];
+    const steps = def.steps.map((t, i) => `${i + 1}. ${t}`).join("  ");
+    this.o.dialog.open(`${def.coop ? "👥 " : "📜 "}${def.title}`, `${gv.label} · reward €${money} + ${def.reward.fun} fun`, entries, `${gv.name}: ${def.pitch}   —   ${steps}`, (e) => this.pick(e));
+  }
+
+  private pick(e: MenuEntry): void {
+    const s = this.state;
+    if (!s) return;
+    const [op, arg] = e.id.split(/:(.*)/s);
+    const q = questsOf(s);
+    switch (op) {
+      case "bye":
+        this.o.dialog.close();
+        return;
+      case "back":
+        this.openMain(s, arg as GiverId);
+        return;
+      case "ask": {
+        const def = QUEST_BY_ID.get(arg);
+        if (def) this.openOffer(s, def);
+        return;
+      }
+      case "take": {
+        const def = QUEST_BY_ID.get(arg);
+        if (!def) return;
+        const why = def.blocked?.(this.ctx);
+        if (why) {
+          this.o.dialog.close();
+          this.o.toast(`${GIVERS[def.giver].name}: ${why}`, "info");
+          return;
+        }
+        if (q.active.length >= MAX_SOLO) {
+          this.o.dialog.close();
+          this.o.toast(`You already have ${MAX_SOLO} quests going. Finish or give one up first (talk to its giver).`, "bad");
+          return;
+        }
+        const r: QuestRun = { id: def.id, step: 0, n: 0, t: 0, x: 0, z: 0, k: 0, a: 0, b: 0, day: day(s) };
+        this.ctx.s = s;
+        def.start?.(r, this.ctx);
+        q.active.push(r);
+        q.focus = q.active.length - 1;
+        this.o.dialog.close();
+        this.o.toast(`📜 New quest: ${def.title}. ${def.steps[0]}.`, "good");
+        this.tracker.flash();
+        return;
+      }
+      case "drop": {
+        const i = q.active.findIndex((r) => r.id === arg);
+        if (i >= 0) q.active.splice(i, 1);
+        if (q.focus >= q.active.length) q.focus = 0;
+        this.o.dialog.close();
+        this.o.toast(`Quest dropped: ${QUEST_BY_ID.get(arg)?.title}. ${GIVERS[QUEST_BY_ID.get(arg)!.giver].name} pretends not to mind.`, "info");
+        return;
+      }
+      case "start": {
+        const def = QUEST_BY_ID.get(arg);
+        this.o.dialog.close();
+        if (!def) return;
+        if (!this.coop.online) return this.o.toast("Co-op quests need other players online. (Connect from the title screen; T to chat.)", "bad");
+        if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first (talk to its giver).", "bad");
+        this.coop.start(def);
+        return;
+      }
+      case "join": {
+        const g = this.coop.groups.get(arg);
+        this.o.dialog.close();
+        if (!g) return this.o.toast("That group just finished or broke up.", "info");
+        if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first.", "bad");
+        this.coop.join(g);
+        return;
+      }
+      case "leave":
+        this.o.dialog.close();
+        this.coop.leave();
+        return;
+    }
+  }
+
+  // ------------------------------------------------------------------ tracker focus
+  private views(s: SimState): { title: string; step: string; prog: string; who: string; target: Target | null }[] {
+    const out: { title: string; step: string; prog: string; who: string; target: Target | null }[] = [];
+    const c = this.ctx;
+    c.s = s;
+    for (const r of questsOf(s).active) {
+      const def = QUEST_BY_ID.get(r.id);
+      if (!def) continue;
+      out.push({ title: def.title, step: def.steps[Math.min(r.step, def.steps.length - 1)], prog: def.progress?.(r, c) ?? "", who: "", target: def.target?.(r, c) ?? null });
+    }
+    const co = this.coop.lines(c);
+    if (co) out.push(co);
+    return out;
+  }
+
+  private cycle(): void {
+    const s = this.state;
+    if (!s) return;
+    const q = questsOf(s);
+    const n = this.views(s).length;
+    q.focus = n ? (q.focus + 1) % n : 0;
+    this.hudT = 1;
+  }
+
+  // ------------------------------------------------------------------ render
+  update(dt: number, s: SimState, camera: THREE.Camera, hidden: boolean): void {
+    this.state = s;
+    this.time += dt;
+    const q = questsOf(s);
+    camera.getWorldPosition(this.camPos);
+    const cam = this.camPos;
+    const w = this.o.world;
+    const indoors = !!s.interior;
+    const views = this.views(s);
+    if (q.focus >= views.length) q.focus = 0;
+    const focus = views[q.focus] ?? null;
+    this.o.events.questTarget = focus?.target && !hidden ? { key: `quest:${focus.title}`, x: focus.target.x, z: focus.target.z, label: focus.target.label, icon: focus.target.icon } : null;
+
+    // givers
+    this.actors.begin();
+    const p = s.player;
+    const mine = this.coop.mine();
+    for (const g of this.givers) {
+      const at = this.giverNow(g.id, s);
+      const moving = d2(at.x, at.z, g.rx, g.rz);
+      const spd = dt > 0 ? moving / dt : 0;
+      const mx = at.x - g.rx, mz = at.z - g.rz;
+      if (moving > 25) {
+        g.rx = at.x;
+        g.rz = at.z;
+      } else {
+        g.rx += mx * Math.min(1, dt * 10);
+        g.rz += mz * Math.min(1, dt * 10);
+      }
+      const dp = d2(p.x, p.z, g.rx, g.rz);
+      const dc = d2(cam.x, cam.z, g.rx, g.rz);
+      const gy = w.heightAt(g.rx, g.rz);
+      if (dc < 260) {
+        const a = this.actors.get(`quest:${g.id}`, GIVERS[g.id].outfit, g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local", (l) => {
+          if (g.id === "herder") l.hatType = 2;
+        });
+        g.actor = a;
+        const yaw = spd > 0.4 ? yawOf(mx, mz) : dp < 10 ? yawOf(p.x - g.rx, p.z - g.rz) : g.yaw;
+        const act = spd > 0.4 ? "walk" : g.id === "sculptor" ? "shovel" : g.id === "tourist" && !mine ? "phone" : dp < 6 ? "wave" : "idle";
+        this.actors.set(a, g.rx, gy, g.rz, yaw, act, spd);
+      } else g.actor = null;
+      // marker over the head: ? = ready to hand in, 👥 = co-op group to join, ! = something to offer
+      let mark = "";
+      if (this.turnInReady(s, g.id)) mark = "?";
+      else if (this.coop.joinable(g.id).length) mark = "👥";
+      else if (QUESTS.some((d) => d.giver === g.id && !d.coop && this.available(s, d))) mark = "!";
+      const show = !!mark && !indoors && !hidden && dc < 300;
+      g.sprite.visible = show;
+      if (show) {
+        if (g.mark !== mark) {
+          g.mark = mark;
+          g.sprite.material.map = markTex(mark);
+          g.sprite.material.needsUpdate = true;
+        }
+        const sc = Math.max(0.85, Math.min(4, dc * 0.028));
+        g.sprite.scale.set(sc, sc, 1);
+        g.sprite.position.set(g.rx, gy + 2.3 + sc * 0.5 + Math.sin(this.time * 3 + g.x) * 0.08, g.rz);
+      }
+      if (mark && !hidden) eventMarkers.push({ x: g.rx, z: g.rz, icon: mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗", label: GIVERS[g.id].label, active: mark !== "!", kind: "quest" });
+    }
+    this.actors.end();
+
+    // the escaped reindeer
+    const deerRun = q.active.find((r) => QUEST_BY_ID.get(r.id)?.deer);
+    this.deer.visible = !!deerRun && !indoors;
+    if (deerRun) {
+      const dg = this.deer;
+      const dx = deerRun.x - dg.position.x, dz = deerRun.z - dg.position.z;
+      const m = Math.hypot(dx, dz);
+      if (m > 0.02 && m < 25) dg.rotation.y = yawOf(dx, dz);
+      dg.position.set(deerRun.x, w.heightAt(deerRun.x, deerRun.z), deerRun.z);
+      const legs = dg.userData.legs as THREE.Mesh[];
+      const sw = m > 0.02 ? Math.sin(this.time * 14) * 0.5 : 0;
+      legs.forEach((l, i) => (l.rotation.x = (i % 2 === (i < 2 ? 0 : 1) ? 1 : -1) * sw));
+    }
+
+    // tracker (4 Hz)
+    this.hudT += dt;
+    if (this.hudT > 0.25 || dt === 0) {
+      this.hudT = 0;
+      const doneN = QUESTS.filter((d) => q.done[d.id] !== undefined).length;
+      this.tracker.set(
+        focus && !hidden
+          ? { header: `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`, title: focus.title, step: focus.step, prog: focus.prog, who: focus.who }
+          : null,
+      );
+      // keep the HUD "Today in Levi" panel clear of the taller top-left panel
+      const tl = this.o.hudRoot.querySelector(".hud-tl") as HTMLElement | null;
+      const ev = this.o.hudRoot.querySelector(".ev-panel:not(.ev-mirror)") as HTMLElement | null;
+      if (tl && ev) {
+        const top = Math.max(150, tl.offsetTop + tl.offsetHeight + 8);
+        const want = `${top}px`;
+        if (ev.style.top !== want) ev.style.top = want;
+      }
+    }
+  }
+}
+
+function escape(s: string): string {
+  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+}
+

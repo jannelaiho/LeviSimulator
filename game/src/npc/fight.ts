@@ -9,6 +9,7 @@ import { crashPose, drunkOverlay, walkPose } from "./anim";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
 import { angDiff, Rng } from "./rng";
+import type { AttackMod } from "../combat/weapons";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
 
@@ -136,16 +137,26 @@ export class Brawl {
     void c;
   }
 
+  /** Caught pickpocketing / robbing: b shouts and either goes for the player or runs. */
+  provoke(c: Ctx, b: Body, text: string, fightBack = 0.6): void {
+    if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return;
+    const m: FightMode = b.kind === "kid" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(fightBack + (b.drunk ?? 0) * 0.3) ? "angry" : "flee";
+    this.start(b, m, m === "flee" ? 7 : 18);
+    this.lastFight = c.time;
+    this.say(c, b, text);
+    if (m === "angry") this.escalate(c, b);
+  }
+
   /** Bystander panic: run away from (x, z) for a few seconds. */
   scare(b: Body, seconds = 5): void {
     if (b.fight) return;
     this.start(b, "flee", seconds);
   }
 
-  /** Resolve a player attack (cone in front of the player). */
-  attack(c: Ctx, kind: AttackKind, px: number, pz: number, yaw: number, miss: boolean): AttackResult {
+  /** Resolve a player attack (cone in front of the player). mod = an improvised weapon (src/combat/weapons.ts). */
+  attack(c: Ctx, kind: AttackKind, px: number, pz: number, yaw: number, miss: boolean, mod?: AttackMod | null): AttackResult {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const range = kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6;
+    const range = mod ? mod.range : kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6;
     let best: Body | null = null, bd = Infinity;
     for (const b of c.bodies) {
       if (!b.role || b.role === "driver") continue;
@@ -165,14 +176,24 @@ export class Brawl {
       res.burst = this.rng.pick(MISS);
       return res;
     }
+    return this.strikeBody(c, best, kind, fx, fz, mod ?? null, res);
+  }
+
+  /** A thrown thing (snowball, bottle) hits body b travelling along (fx, fz). */
+  hitBody(c: Ctx, b: Body, fx: number, fz: number, mod: AttackMod): AttackResult {
+    if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
+    const res: AttackResult = { hit: false, burst: "", x: b.x, y: b.y, z: b.z, knockedDown: false, victim: b };
+    return this.strikeBody(c, b, "punch", fx, fz, mod, res);
+  }
+
+  private strikeBody(c: Ctx, b: Body, kind: AttackKind, fx: number, fz: number, mod: AttackMod | null, res: AttackResult): AttackResult {
     this.lastFight = c.time;
-    const b = best;
     res.hit = true;
     res.x = b.x;
     res.y = b.y + b.h * 0.8;
     res.z = b.z;
-    const dmg = kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4;
-    const push = kind === "shove" ? 3.2 : kind === "haymaker" ? 2.2 : 1.1;
+    const dmg = mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4;
+    const push = mod ? mod.push : kind === "shove" ? 3.2 : kind === "haymaker" ? 2.2 : 1.1;
     const f = this.start(b, "stagger", kind === "shove" ? 0.7 : 0.45);
     f.hp -= dmg;
     f.vx = fx * push;
@@ -188,12 +209,12 @@ export class Brawl {
       f.t = 4 + this.rng.next() * 3;
       f.after = this.reaction(b);
       res.knockedDown = true;
-      res.burst = kind === "haymaker" ? "KA-BOOM!" : this.rng.pick(BURSTS);
+      res.burst = mod ? mod.burst : kind === "haymaker" ? "KA-BOOM!" : this.rng.pick(BURSTS);
       this.onStars?.(b, f.t);
       if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
     } else {
       f.after = this.reaction(b);
-      res.burst = kind === "shove" ? "SHOVE!" : this.rng.pick(BURSTS);
+      res.burst = mod ? mod.burst : kind === "shove" ? "SHOVE!" : this.rng.pick(BURSTS);
       if (this.rng.chance(0.5)) this.say(c, b, f.after === "flee" ? this.rng.pick(FLEE) : this.rng.pick(ANGRY));
     }
     this.escalate(c, b);

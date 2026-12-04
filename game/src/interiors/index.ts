@@ -32,6 +32,7 @@ import { audio } from "../audio";
 import { buildInterior, type BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { InteriorLife, dancePose, sitPose } from "./life";
+import { remoteEmote } from "../player/emotes";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 
@@ -665,6 +666,11 @@ export class InteriorSystem {
     this.anim.dur = dur;
   }
 
+  /** Emote layer on the local player's indoor pose (src/player/wheels.ts). */
+  set playerOverlay(fn: ((p: Pose) => void) | null) {
+    this.life.pOverlay = fn;
+  }
+
   /** Bits for the multiplayer wire (what the local player is doing in here). */
   wireFlags(): number {
     let f = 0;
@@ -879,6 +885,7 @@ export class InteriorSystem {
       }
       if (c.flags & NF.plunge) y -= 1.1;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
+      if (!(c.flags & (NF.seated | NF.dance | NF.sing | NF.sleep | NF.plunge))) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
       rb.add(c.x, y, c.z, c.yaw, p, r.look, 0);
       rp.tag.position.set(c.x, headY, c.z);
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));

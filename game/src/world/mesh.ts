@@ -1,6 +1,7 @@
 // Geometry helpers for merged, vertex-coloured static meshes (props, building details).
 // Everything is merged per chunk and per material so the draw-call count stays low.
 import * as THREE from "three";
+import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /** A prototype part: geometry (indexed or not) with a flat colour baked in. */
 export interface Part {
@@ -124,7 +125,75 @@ export const C = (c: THREE.ColorRepresentation) => new THREE.Color(c);
 export const PAINT = new THREE.Color(1, 0, 1);
 
 export function box(w: number, h: number, d: number, x = 0, y = 0, z = 0): THREE.BufferGeometry {
-  return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  const m = Math.min(w, h, d);
+  if (m < 0.06) return new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+  return bevelBox(w, h, d, Math.min(0.09, m * 0.2)).translate(x, y, z);
+}
+
+const bevelCache = new Map<string, THREE.BufferGeometry>();
+/**
+ * Box with chamfered edges and corners whose normals blend across the chamfer, so edges catch the light
+ * like rounded ones (44 triangles instead of RoundedBoxGeometry's hundreds). Same outer size as BoxGeometry.
+ */
+export function bevelBox(w: number, h: number, d: number, r: number): THREE.BufferGeometry {
+  const key = `${w.toFixed(4)},${h.toFixed(4)},${d.toFixed(4)},${r.toFixed(4)}`;
+  const hit = bevelCache.get(key);
+  if (hit) return hit.clone();
+  const hx = w / 2, hy = h / 2, hz = d / 2;
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  // vertex id for corner (sx, sy, sz in {0,1}) on the face of axis a
+  const vid = (sx: number, sy: number, sz: number, a: number) => ((sx * 2 + sy) * 2 + sz) * 3 + a;
+  for (let sx = 0; sx < 2; sx++)
+    for (let sy = 0; sy < 2; sy++)
+      for (let sz = 0; sz < 2; sz++) {
+        const s = [sx ? 1 : -1, sy ? 1 : -1, sz ? 1 : -1];
+        const hh = [hx, hy, hz];
+        for (let a = 0; a < 3; a++) {
+          const p = [0, 1, 2].map((k) => s[k] * (k === a ? hh[k] : hh[k] - r));
+          pos.push(p[0], p[1], p[2]);
+          const n = [0, 0, 0];
+          n[a] = s[a];
+          nor.push(n[0], n[1], n[2]);
+          const [u, v] = a === 0 ? [p[2] / d + 0.5, p[1] / h + 0.5] : a === 1 ? [p[0] / w + 0.5, p[2] / d + 0.5] : [p[0] / w + 0.5, p[1] / h + 0.5];
+          uv.push(u, v);
+        }
+      }
+  const P = (i: number) => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
+  const tri = (a: number, b: number, c: number) => {
+    const pa = P(a), pb = P(b), pc = P(c);
+    const n = pb.clone().sub(pa).cross(pc.clone().sub(pa));
+    const cen = pa.add(pb).add(pc);
+    if (n.dot(cen) >= 0) idx.push(a, b, c);
+    else idx.push(a, c, b);
+  };
+  const quad = (a: number, b: number, c: number, d2: number) => {
+    tri(a, b, c);
+    tri(a, c, d2);
+  };
+  // faces
+  for (let s = 0; s < 2; s++) {
+    quad(vid(s, 0, 0, 0), vid(s, 1, 0, 0), vid(s, 1, 1, 0), vid(s, 0, 1, 0));
+    quad(vid(0, s, 0, 1), vid(1, s, 0, 1), vid(1, s, 1, 1), vid(0, s, 1, 1));
+    quad(vid(0, 0, s, 2), vid(1, 0, s, 2), vid(1, 1, s, 2), vid(0, 1, s, 2));
+  }
+  // edge chamfers: along x (between y and z faces), along y (x/z), along z (x/y)
+  for (let i = 0; i < 2; i++)
+    for (let j = 0; j < 2; j++) {
+      quad(vid(0, i, j, 1), vid(1, i, j, 1), vid(1, i, j, 2), vid(0, i, j, 2));
+      quad(vid(i, 0, j, 0), vid(i, 1, j, 0), vid(i, 1, j, 2), vid(i, 0, j, 2));
+      quad(vid(i, j, 0, 0), vid(i, j, 1, 0), vid(i, j, 1, 1), vid(i, j, 0, 1));
+    }
+  // corners
+  for (let sx = 0; sx < 2; sx++)
+    for (let sy = 0; sy < 2; sy++)
+      for (let sz = 0; sz < 2; sz++) tri(vid(sx, sy, sz, 0), vid(sx, sy, sz, 1), vid(sx, sy, sz, 2));
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx);
+  bevelCache.set(key, g);
+  return g.clone();
 }
 export function cyl(rt: number, rb: number, h: number, seg = 8, x = 0, y = 0, z = 0, open = false): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(rt, rb, h, seg, 1, open).translate(x, y, z);
@@ -152,6 +221,12 @@ export function atlasQuad(w: number, h: number, rect: number[], x = 0, y = 0, z 
 }
 /** Squash/deform a geometry's vertices with a function (for lumpy snow, lopsided snowmen...). */
 export function deform(g: THREE.BufferGeometry, fn: (v: THREE.Vector3) => void): THREE.BufferGeometry {
+  if (!g.index) {
+    // polyhedra come unindexed (faceted): weld them so the deformed shape shades smoothly
+    g.deleteAttribute("normal");
+    g.deleteAttribute("uv");
+    g = mergeVertices(g, 1e-4);
+  }
   const p = g.getAttribute("position") as THREE.BufferAttribute;
   const v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {

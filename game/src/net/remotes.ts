@@ -6,9 +6,11 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, walkPose } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
+import { remoteEmote } from "../player/emotes";
+import { THROW_TOTAL, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { seatOffset } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
 
@@ -49,7 +51,7 @@ interface Sample {
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "poleL", "poleR", "skiYawL", "skiYawR",
+  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR",
 ] as const;
 
 export function sampleFrom(t: number, s: WireState): Sample {
@@ -181,6 +183,14 @@ export class RemotePlayer {
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
   private seed = Math.random() * 10;
+  /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
+  readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
+  private throwT0 = -1;
+  private throwSeen = false;
+  /** the smoothed pose drawn this frame (for hand-held props: src/player/crime.ts) */
+  get drawnPose(): Pose {
+    return this.pose;
+  }
   /** this player's car this frame (when driving), for passengers to sit in */
   car: CarPose | null = null;
 
@@ -303,9 +313,9 @@ export class RemotePlayer {
     const gondola = seated && (flags & F.gondola) !== 0;
     if (mode === "walk") {
       this.phase += dt * s.speed * 3.9;
-      if (s.speed < 0.25) idlePose(tp, time, drunk > 0.4 ? 3 : 2, this.seed);
+      if (s.speed < 0.25) idlePose(tp, time, drunk > 0.4 ? 3 : 5, this.seed);
       else walkPose(tp, this.phase, s.speed);
-      if (hasSkis) tp.skis = 2;
+      if (hasSkis) skisOnShoulder(tp);
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
       rate = 22;
     } else if (mode === "ski" && flags & F.seated) {
@@ -361,13 +371,38 @@ export class RemotePlayer {
         tp.elbowR = 0.4;
         tp.headYaw = Math.sin(time * 1.3 + this.seed) * 0.5;
       }
-    } else idlePose(tp, time, 2, this.seed);
+    } else idlePose(tp, time, 5, this.seed);
     if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
       tp.cup = true; // carrying a drink
       tp.shR = 0.35;
       tp.elbowR = 1.5;
       tp.armOutR = 0.22;
     }
+
+    // improvised weapon (src/combat/weapons.ts): carried in the right fist like the local avatar, or mid-throw
+    const wb = weaponFromBits(flags);
+    const armed = !!wb.id && (mode === "walk" || mode === "ski") && !(flags & F.down);
+    if (armed && !wb.throwing && !(flags & F.cup)) {
+      tp.shR = 0.45;
+      tp.elbowR = 1.15;
+      tp.armOutR = 0.25;
+    }
+    // a throw plays out in full on our clock once its first sample arrives (10 Hz updates would clip it)
+    const now = performance.now() / 1000;
+    if (armed && wb.throwing && !this.throwSeen) this.throwT0 = now;
+    this.throwSeen = armed && wb.throwing;
+    const ta = this.throwT0 >= 0 ? now - this.throwT0 : -1;
+    if (ta >= 0 && ta < THROW_TOTAL && (mode === "walk" || mode === "ski") && !(flags & F.down)) {
+      this.held.id = this.held.id ?? wb.id;
+      this.held.at = ta;
+    } else {
+      this.throwT0 = -1;
+      this.held.id = armed && !wb.throwing ? wb.id : null;
+      this.held.at = -1;
+    }
+
+    // emotes (src/player/emotes.ts): on foot only
+    if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
 
     // brawling: knocked flat, or a swing in progress (arm overlay)
     if ((mode === "walk" || mode === "ski") && flags & F.down) {
@@ -387,6 +422,10 @@ export class RemotePlayer {
         tp.shL = tp.shR = 1.5; tp.elbowL = tp.elbowR = 0.2; tp.torsoPitch = 0.3;
         rate = 26;
       }
+      if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
+        throwPose(tp, this.held.at);
+        rate = 24;
+      }
     }
 
     const cur = this.pose as unknown as Record<string, number>;
@@ -397,6 +436,7 @@ export class RemotePlayer {
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;
     this.pose.cup = tp.cup;
+    this.pose.expr = tp.expr;
 
     // ---- props
     if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));
@@ -432,6 +472,11 @@ export class RemotePlayer {
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod);
+    this.held.far = lod > 0; // too far to see what's in the hand
+    this.held.x = bx;
+    this.held.y = cy;
+    this.held.z = bz;
+    this.held.yaw = s.yaw;
 
     // ---- nametag: roughly constant screen size, fades with distance
     const headY = cy + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0);
@@ -455,6 +500,8 @@ export class RemotePlayers {
   private offset: number | null = null;
   private camPos = new THREE.Vector3();
   private selfId = 0;
+  /** after every remote was posed + drawn this frame (hand-held weapons: src/player/crime.ts) */
+  onDrawn?: (dt: number) => void;
   /** The local player's car (when driving), so remote passengers can be drawn in it. Set by Net. */
   localCar: (() => CarPose | null) | null = null;
   private carOf = (id: number): CarPose | null => (id === this.selfId ? (this.localCar?.() ?? null) : (this.map.get(id)?.car ?? null));
@@ -523,5 +570,6 @@ export class RemotePlayers {
     }
     for (const r of riders) r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
     this.batch.end();
+    this.onDrawn?.(dt);
   }
 }

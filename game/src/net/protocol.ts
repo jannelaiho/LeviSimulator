@@ -13,7 +13,13 @@
  *   ["n", nick]                              rename
  *   ["x", targetId, kind]                    I punched (0) / haymakered (1) / shoved (2) that player (<= 3/s)
  *   ["x", targetId, 3|4, kmh]                I ran that player over with my vehicle (3) / skied into them (4)
+ *   ["x", targetId, 0|1|2|5, weapon]         … swung (0/1) / threw (5 = HIT_THROW) an improvised weapon at them: weapon = index in
+ *                                            src/combat/weapons.ts WEAPON_IDS + 1 (0 = fists; <= WEAPON_MAX)
+ *   ["r", targetId]                          I'm going through that (knocked-down) player's pockets (<= 1 per 3 s)
+ *   ["g", robberId, euros]                   victim's answer to "R": hand over euros (0..ROB_MAX, only within ROB_ANSWER_MS)
  *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
+ *   ["q", op, questId, data]                 quest / co-op party message (src/quests): op in QUEST_OPS, questId [a-z0-9_]{1,24},
+ *                                            data = array of <= 8 ints / short strings (validQuest); 3/s, burst 6
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -23,10 +29,15 @@
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
  *   ["e", code, text]                        error / notice (rate limit, bad nick…)
- *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh); the
+ *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh,
+ *                                            swings 0/1 and throws 5 add the weapon index); the
  *                                            target applies the knock, everyone else draws the POW
+ *   ["R", robberId, nick]                    (to the target only) someone is robbing you while you're down
+ *   ["G", victimId, nick, euros]             (to the robber only) the victim's wallet contribution
  *   ["P", id, nick, x, z, label, ts]         a player dropped a "meet here" ping (also echoed to the sender);
  *                                            old clients ignore unknown tags, so PROTO stays 1
+ *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
+ *                                            co-op quest state themselves from these + the players' states
  */
 
 export const PROTO = 1;
@@ -68,18 +79,64 @@ export const F = {
   down: 32768,
 } as const;
 
+/**
+ * Emotes (src/player/emotes.ts): emote id 1..EMOTE_MAX in flags bits 20..23 (0 = none). Bits 16..19: held
+ * improvised weapon (src/combat/weapons.ts weaponToBits: 1..10 carried, 11..15 mid-throw, 0 = none). Old servers clamp flags to 16 bits (the emote is simply not shown); old clients
+ * ignore the bits.
+ */
+export const EMOTE_SHIFT = 20;
+export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
+export const EMOTE_MAX = 8;
+/** Highest valid WireState.flags value. */
+export const FLAGS_MAX = 0xffffff;
+
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
 /** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
 export const HIT_RANGE_CM = 700;
 /** Hit kinds beyond the swings: run over by a vehicle (attacker mode "drive"), skied into (attacker "ski"/"crashed"). */
 export const HIT_CAR = 3;
 export const HIT_SKI = 4;
+/** A thrown snowball / bottle (weapon index in m[3]); generous range: it flies. */
+export const HIT_THROW = 5;
+export const THROW_RANGE_CM = 3500;
+/** Improvised weapons on the wire: 0 = fists, 1..WEAPON_MAX (src/combat/weapons.ts WEAPON_IDS order). */
+export const WEAPON_MAX = 10;
+/** Robbing a knocked-down player: max distance, max euros, how long the victim has to answer, min interval. */
+export const ROB_RANGE_CM = 400;
+export const ROB_MAX = 50;
+export const ROB_ANSWER_MS = 10_000;
+export const ROB_MIN_MS = 3_000;
 /** Max distance (cm) for a vehicle hit (the car is big and fast, states are 10 Hz). */
 export const CAR_HIT_RANGE_CM = 900;
 /** "Meet here" pings: max label length, min interval per player, max distance from the sender's state (cm, venue doors / lag). */
 export const PING_LABEL_MAX = 40;
 export const PING_MIN_MS = 20_000;
 export const PING_RANGE_CM = 30_000;
+
+/** Co-op quest messages (src/quests/coop.ts): data[0] is always the group's host id. */
+export const QUEST_OPS = ["open", "roster", "join", "leave", "done", "pass", "mark", "prog"] as const;
+export type QuestOp = (typeof QUEST_OPS)[number];
+export type QuestData = (number | string)[];
+export const QUEST_RATE = 3;
+export const QUEST_BURST = 6;
+
+/** Validate a quest message payload (op, questId, data). Null if malformed. */
+export function validQuest(op: unknown, qid: unknown, data: unknown): { op: QuestOp; qid: string; data: QuestData } | null {
+  if (typeof op !== "string" || !(QUEST_OPS as readonly string[]).includes(op)) return null;
+  if (typeof qid !== "string" || !/^[a-z0-9_]{1,24}$/.test(qid)) return null;
+  if (!Array.isArray(data) || data.length > 8) return null;
+  const out: QuestData = [];
+  for (const v of data) {
+    if (typeof v === "number") {
+      if (!Number.isFinite(v)) return null;
+      out.push(Math.max(-1e7, Math.min(1e7, Math.round(v))));
+    } else if (typeof v === "string") {
+      if (v.length > 32 || !/^[\w:.\-]*$/.test(v)) return null;
+      out.push(v);
+    } else return null;
+  }
+  return { op: op as QuestOp, qid, data: out };
+}
 
 /**
  * [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior]
@@ -155,6 +212,9 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
   return n < lo ? lo : n > hi ? hi : n;
 };
 
+/** Drop an out-of-range emote id from the flags. */
+const emoteSafe = (f: number): number => (((f & EMOTE_MASK) >>> EMOTE_SHIFT) > EMOTE_MAX ? f & ~EMOTE_MASK : f);
+
 /** Validate + clamp a state payload (the array after the "s" tag). Null if malformed. */
 export function validState(a: unknown[], from = 0): WireState | null {
   if (a.length - from !== STATE_LEN) return null;
@@ -169,7 +229,7 @@ export function validState(a: unknown[], from = 0): WireState | null {
     clampInt(a[from + 4], 0, MODES.length - 1),
     clampInt(a[from + 5], 0, 30000),
     clampInt(a[from + 6], 0, 100),
-    clampInt(a[from + 7], 0, 0xffff),
+    emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX)),
     clampInt(a[from + 8], -100, 100),
     clampInt(a[from + 9], 0, VEHICLES.length),
     clampInt(a[from + 10], 0, 0xffffff),

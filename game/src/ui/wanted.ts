@@ -46,7 +46,7 @@ export class WantedHud {
     let cls = "";
     if (phase === "chase") {
       cls = "chase";
-      label = w!.unseen < 3 ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : "Out of sight…";
+      label = w!.talk ? "They want a word" : w!.unseen < 3 ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : "Out of sight…";
     } else if (phase === "search") {
       cls = "search";
       label = s.player.mode === "inside" ? "Searching… (they're outside)" : "Searching…";

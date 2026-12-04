@@ -13,6 +13,8 @@ import { PisteExtras } from "./pistes";
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
+import { Yards } from "./yards";
+import { VenueWindows } from "./venueWindows";
 import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";
 
@@ -44,6 +46,8 @@ export interface WorldStats {
 export interface WorldInternals {
   stats: WorldStats;
   root: THREE.Group;
+  /** see-through venue storefronts; main.ts calls venueWindows.update() each outdoor frame */
+  venueWindows: VenueWindows;
 }
 
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<World & WorldInternals> {
@@ -94,14 +98,17 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
+  const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  const venueWindows = new VenueWindows(town, features.venues);
+  root.add(venueWindows.group);
   const forest = new Forest(hf, features, forestImg, props.avoid);
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
   forest.isBlocked = () => false; // release the placement mask
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
-  root.add(town.group, lifts.group, pistes.group, props.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
+  root.add(town.group, lifts.group, pistes.group, props.group, yards.group, forest.group, nature.group, roads.group, snowfall.points, plumes.group);
   terrain.uniforms.uGlowMap.value = glow.build();
 
   const sky = new Sky(scene);
@@ -131,6 +138,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     const night = 1 - sky.twilight;
     town.setNight(night);
     props.setNight(night);
+    yards.setNight(night);
+    venueWindows.setNight(night);
     nature.setNight(night);
     snowfall.setNight(night);
     plumes.setNight(night);
@@ -162,6 +171,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     features,
     stats,
     root,
+    venueWindows,
     heightAt: (x, z) => hf.heightAt(x, z),
     normalAt: (x, z, out) => hf.normalAt(x, z, out),
     pisteAt: (x, z) => queries.pisteAt(x, z),
@@ -181,6 +191,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       roads.update(camera);
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
+      yards.update(camera);
       const vh = renderer.domElement.height;
       // wind exposure: open fell top (above ~450 m)
       const exposure = THREE.MathUtils.smoothstep(camera.position.y, 445, 505);

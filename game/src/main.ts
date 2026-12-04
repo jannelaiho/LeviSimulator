@@ -49,6 +49,8 @@ import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping
 import type { Look } from "./npc/rig";
 import { Graphics, mountQualitySetting } from "./render";
 import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
+import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
+import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -93,6 +95,7 @@ async function main(): Promise<void> {
   mountQualitySetting();
   const controls = new Controls(renderer.domElement);
   const avatar = new Avatar(f);
+  avatar.heightAt = (x, z) => world.heightAt(x, z); // falls follow the slope (src/npc/ragdoll.ts)
   scene.add(avatar.root);
   const npcs = new NpcSystem(scene, world, document.body);
   const rig = new CameraRig(camera);
@@ -163,6 +166,11 @@ async function main(): Promise<void> {
   });
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
+  // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
+  const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
+  const npcBatch = (npcs as unknown as { batch?: { sinkAt: ((x: number, y: number, z: number) => number) | null } }).batch;
+  if (npcBatch) npcBatch.sinkAt = (x, y, z) => (y - world.heightAt(x, z) > 0.3 ? 0 : snowSinkAt(x, z));
+  const playerSink = new SinkSmoother();
 
   // ---- Walkable interiors (src/interiors): E at a door, counters open menus, sim keeps state.interior
   const interiors = new InteriorSystem({
@@ -377,7 +385,7 @@ async function main(): Promise<void> {
       if (ip !== null) return ip;
     }
     if (p.mode === "crashed") return "Getting up… slowly…";
-    if (brawl.down) return "Seeing stars… ★";
+    if (brawl.down) return "Down in the snow… getting up";
     const info = drive.info(state);
     if (info?.only) return info.text;
     const parts = [promptFor("E", state), promptFor("Q", state), info?.text ?? ""];
@@ -472,6 +480,12 @@ async function main(): Promise<void> {
     else pos.set(prev.x + (p.x - prev.x) * a, prev.y + (p.y - prev.y) * a, prev.z + (p.z - prev.z) * a);
 
     avatar.root.position.copy(pos);
+    // (tracks) boots sink into deep powder (0 on roads / pistes / indoors)
+    {
+      const g = world.heightAt(pos.x, pos.z);
+      const onSnow = !state.interior && p.grounded && pos.y < g + 0.3 && pos.y > g - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
+      avatar.root.position.y -= playerSink.update(onSnow ? snowSinkAt(pos.x, pos.z) : 0, dt);
+    }
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
     const pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
@@ -531,6 +545,7 @@ async function main(): Promise<void> {
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
+    tracks.update(dt, state, camera, paused || !playing); // (tracks)
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
     gfx.setHour(hourOfDay(state));
@@ -554,7 +569,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks };
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

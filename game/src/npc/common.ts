@@ -3,9 +3,10 @@ import * as THREE from "three";
 import type { World } from "../types";
 import type { CharacterBatch } from "./rig";
 import type { Rng } from "./rng";
+import type { FallAnim } from "./ragdoll";
 import type { Role } from "./talk";
 
-/** "air": launched (hit by a car / a skier), flying until it lands (then "down"). */
+/** "air": launched (hit by a car / a skier): airborne, then tumbling / sliding along the snow until it stops (then "down"). */
 export type FightMode = "stagger" | "down" | "angry" | "flee" | "charge" | "air";
 /** Brawl state of an NPC (set by fight.ts; owners skip their normal behaviour while it is set). */
 export interface FightState {
@@ -26,6 +27,13 @@ export interface FightState {
   vy?: number;
   ang?: number;
   spin?: number;
+  /** falls (src/npc/ragdoll.ts): the tumble / lie / get-up animation, its clock, and how the body lands */
+  fa?: FallAnim | null;
+  faT?: number;
+  back?: boolean;
+  feet?: boolean;
+  /** touched the ground since the launch */
+  landed?: boolean;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer";
 

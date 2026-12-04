@@ -175,6 +175,19 @@ surfN.xz += off * (vec2(nz(wp / 5.0 + 0.31), nz(wp / 5.0 + 0.67)) - 0.5) * (0.7 
 float yt = smoothstep(0.08, 0.45, yard + (n3 - 0.5) * 0.25) * off;
 col = mix(col, col * vec3(0.86, 0.86, 0.88) * (0.92 + 0.16 * nz(wp / 0.9)), yt);
 surfN.xz = mix(surfN.xz, (vec2(nz(wp / 0.8), nz(wp / 0.8 + 0.5)) - 0.5) * 0.5 * nearF, yt);
+// ---- deep powder off-piste (tracks): long soft wind drifts lit by their slope, blue light in the hollows
+float deepP = off * (1.0 - yt) * (1.0 - smoothstep(0.0, 0.3, fpath)) * (1.0 - smoothstep(0.1, 0.4, slope));
+if (deepP > 0.0) {
+  vec2 dq = vec2(dot(wp, vec2(0.8, 0.6)), dot(wp, vec2(-0.6, 0.8))) / vec2(13.0, 29.0);
+  float D0 = nz(dq), Dx = nz(dq + vec2(0.04, 0.0)), Dz = nz(dq + vec2(0.0, 0.04));
+  vec2 dg = vec2(Dx - D0, Dz - D0) / 0.04;
+  // back to world axes (dq is rotated + scaled)
+  vec2 gw = vec2(0.8, 0.6) * dg.x / 13.0 + vec2(-0.6, 0.8) * dg.y / 29.0;
+  surfN.xz -= gw * 2.2 * deepP * (0.5 + 0.5 * nearF);
+  float hollow = 1.0 - smoothstep(0.3, 0.58, D0 * 0.8 + n1 * 0.2);
+  col *= mix(vec3(1.0), vec3(0.86, 0.93, 1.07), hollow * deepP * 0.85);
+  col *= 1.0 + 0.06 * smoothstep(0.55, 0.78, D0) * deepP;
+}
 // powder berm along piste edges
 col *= 1.0 + 0.05 * berm * off;
 surfN.xz += (vec2(nz(wp / 1.6), nz(wp / 1.6 + 0.4)) - 0.5) * 0.6 * berm * off;
@@ -273,8 +286,8 @@ const EMISSIVE_F = `
 float glow = texture2D(uGlowMap, suv).r;
 totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * glow * glow * uGlowStrength;
 // sparkling snow crystals near the viewer, twinkling as the camera moves
-float spk2 = step(0.993, hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
-spk2 *= (1.0 - smoothstep(5.0, 30.0, dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
+float spk2 = step(mix(0.993, 0.986, deepP), hsh(floor(wp * 13.0) + floor(dot(cameraPosition, vec3(0.37, 0.21, 0.29)) * 3.0)));
+spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * (1.0 - smoothstep(0.3, 0.6, slope));
 totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
 `;
 

@@ -17,6 +17,8 @@ export interface NpcCar {
   r: number;
   type: number;
   color?: { getHexString(): string };
+  /** (crash) set while it sits there after a collision (src/npc/vehicles.ts NpcWreck) */
+  wreck?: { vx: number; vz: number; spin: number; hold: number; towed: boolean; dmg: number } | null;
 }
 export interface NpcBody {
   x: number;
@@ -29,7 +31,12 @@ export interface NpcBody {
 }
 
 interface Internals {
-  vehicles?: { list?: NpcCar[]; groomers?: NpcCar[]; police?: NpcCar | null };
+  vehicles?: {
+    list?: NpcCar[];
+    groomers?: NpcCar[];
+    police?: NpcCar | null;
+    crashCar?: (c: NpcCar, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number) => void;
+  };
   ctx?: { bodies?: NpcBody[] };
 }
 
@@ -63,4 +70,12 @@ export function npcBodies(n: NpcSystem): NpcBody[] {
 /** Take an NPC vehicle off the road (it respawns elsewhere later). */
 export function removeNpcCar(c: NpcCar): void {
   c.active = false;
+}
+
+/** (crash) Knock an NPC traffic car: slide + spin, hazards for `hold` s, then drive on (or get towed when unseen). */
+export function crashNpcCar(n: NpcSystem, c: NpcCar, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): boolean {
+  const v = inner(n).vehicles;
+  if (!v || typeof v.crashCar !== "function") return false;
+  v.crashCar.call(v, c, vx, vz, spin, hold, towed, dmg);
+  return true;
 }

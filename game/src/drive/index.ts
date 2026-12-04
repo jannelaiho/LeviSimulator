@@ -27,6 +27,8 @@ import { horn, siren, stealSound } from "./audio";
 import { DriveHud, type TaxiDest } from "./hud";
 import { disposeModel, makeVehicleModel, Runner, setModelSnow, type VehicleModel } from "./models";
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, type NpcCar } from "./npcBridge";
+import { applyDamageLook } from "./crash";
+import { applySink } from "./sink";
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -126,6 +128,10 @@ export class DriveSystem {
   private brush: THREE.Group | null = null;
   /** set by src/drive/impacts.ts: it handles cars vs pedestrians (pushNpcs only does NPC traffic then) */
   peopleHandled = false;
+  /** (crash) set by src/drive/crash.ts: it does two-way collisions with NPC traffic (pushNpcs skips them then) */
+  trafficHandled = false;
+  /** (crash) camera shake 0..1 (decays), set by src/drive/crash.ts on impacts */
+  shake = 0;
   // riding as a passenger with another player
   private net: Net | null = null;
   private cmds: Command[] | null = null;
@@ -286,6 +292,7 @@ export class DriveSystem {
       if (d.ride && d.current < 0) return Math.abs(d.ride.speed) < 4.2 ? "Get out" : `Jump out (at ${Math.round(Math.abs(d.ride.speed) * 3.6)} km/h!)`;
       const v = d.current >= 0 ? currentVehicle(s) : null;
       if (!v) return null;
+      if (v.flip?.rest) return "Crawl out"; // (crash) on its side / roof
       if (v.stuckT > 2) return "Abandon the vehicle";
       return Math.abs(v.speed) < 4 ? "Get out" : `Bail out (${Math.round(Math.abs(v.speed) * 3.6)} km/h!)`;
     }
@@ -296,6 +303,7 @@ export class DriveSystem {
         return `Get in the taxi (€${t.fee})`;
       case "own": {
         if (t.v.buried) return ""; // hold E to dig
+        if (t.v.flip) return ""; // (crash) hold E to push it back onto its wheels
         const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
         if (dirty > 0.15) return `Get in the ${esc(t.v.name)} anyway`;
         return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
@@ -335,6 +343,7 @@ export class DriveSystem {
     if (s.blackout || (p.mode !== "walk" && p.mode !== "ski")) return null;
     const t = this.findTarget(s);
     if (t?.t === "own") {
+      if (t.v.flip?.rest) return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`; // (crash)
       if (t.v.buried) return `Dig out the ${esc(t.v.name)} (it's in there somewhere)`;
       const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
       return dirty > 0.15 ? "Brush off the snow" : null;
@@ -373,6 +382,7 @@ export class DriveSystem {
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
     if (d.police && d.police.phase === "chase") return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
+    if (v.flip) return { text: "" }; // (crash) tumbling / on its side: no driving hints
     if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
     return { text: Math.abs(v.speed) < 4 ? "<b>Space</b> handbrake · <b>Wheel</b> zoom / hood cam" : "<b>Space</b> handbrake" };
   }
@@ -581,6 +591,8 @@ export class DriveSystem {
       }
       for (const b of m.blue) b.color.setHex(isCur && Math.sin(time * 9) > 0 ? 0xff9a1a : 0x3a2a10);
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
+      applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // (crash) dents, bumpers, glass, airbag, rollover pose
+      applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life)); // sinking into deep snow
     }
     for (const [id, m] of this.models)
       if (!live.has(id)) {
@@ -738,6 +750,12 @@ export class DriveSystem {
       }
       const dirty = bv.buried ? Math.max(0, ((bv.snow ?? 0) - 0.35) / 0.65) : Math.max(bv.snow ?? 0, bv.screen ?? 0, bv.frost ?? 0);
       this.hud.setBrush(1 - dirty, bv.buried ? "Digging…" : (bv.screen ?? 0) > 0.05 || (bv.snow ?? 0) > 0.05 ? "Brushing…" : "Scraping the ice…");
+    } else if ((d.pushing ?? -1) >= 0 && p.mode !== "drive") {
+      // (crash) pushing a flipped vehicle back onto its wheels
+      if (this.brush?.parent) this.brush.removeFromParent();
+      const pv = d.vehicles.find((q) => q.id === d.pushing);
+      this.hud.setBrush(pv?.flip?.push ?? 0, (d.pushHelpers ?? 0) > 0 ? `Heave… (${d.pushHelpers} helping)` : "Heave…");
+      if (pv) avatar.rotation.y = Math.atan2(-(pv.x - pos.x), -(pv.z - pos.z));
     } else {
       if (this.brush?.parent) this.brush.removeFromParent();
       this.hud.setBrush(null);
@@ -879,7 +897,8 @@ export class DriveSystem {
         this.d.npcs.say(DODGE_LINES[Math.floor(Math.random() * DODGE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
       }
     }
-    // NPC traffic: solid circles
+    // NPC traffic: solid circles (src/drive/crash.ts does real two-way collisions instead when installed)
+    if (this.trafficHandled) return;
     const r = sp.wid / 2;
     const off = Math.max(0, sp.len / 2 - r);
     for (const c of npcCars(this.d.npcs)) {
@@ -1033,6 +1052,15 @@ export class DriveSystem {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;
       cam.rotateZ(roll * (drunk - 0.1) * 0.3);
     }
+    // (crash) short, subtle shake on impacts
+    if (this.shake > 0.005) {
+      const a = this.shake * this.shake;
+      cam.position.x += (Math.random() - 0.5) * a * 0.5;
+      cam.position.y += (Math.random() - 0.5) * a * 0.35;
+      cam.position.z += (Math.random() - 0.5) * a * 0.5;
+      cam.rotateZ((Math.random() - 0.5) * a * 0.04);
+      this.shake *= Math.exp(-7 * dt);
+    } else this.shake = 0;
     return true;
   }
 }

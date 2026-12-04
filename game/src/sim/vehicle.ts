@@ -15,6 +15,7 @@ import type { DriveCommand, DriveState, VehicleKind, VehicleState } from "./driv
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
+import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
 
 /** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
 const BRAKE_MUL = 2.2;
@@ -210,6 +211,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         }
       }
       if (!v) return;
+      if (v.flip) return toast(s, v.flip.rest ? "It's lying on its side / roof. Hold E next to it to push it back onto its wheels (friends help), or phone Hinaus." : "Wait for it to stop tumbling first.", "bad"); // (crash)
       if (v.buried) return toast(s, "It's still a snow sculpture with a car somewhere inside. Hold E next to it to dig it out first.", "bad");
       if (!v.entered && c.a === "enterOwn" && v.propId >= 0 && v.kind !== "kicksled") {
         addHeat(s, 8, "car theft");
@@ -331,6 +333,8 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (c.why) toast(s, c.why, "info");
       return;
     }
+    case "tow": // (crash) phone Hinaus
+      return callTow(s);
     case "stealSkis":
       return stealSkis(s, c.itemId, c.board, c.x, c.z, w);
     case "returnSkis":
@@ -340,7 +344,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
 
 const st = (s: SimState) => s.stats;
 
-function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
+export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
   const spec = VEHICLE_SPECS[v.kind];
@@ -477,6 +481,7 @@ export function stepDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 }
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
+  if (crashPre(s, v, w, dt)) return; // (crash) spinning / flying / tumbling / on its roof: no driving
   const sp = VEHICLE_SPECS[v.kind];
   const drunk = s.stats.intox / 100;
   const time = s.time; // game minutes (1 per real second)
@@ -611,10 +616,53 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   v.x += v.vx * dt;
   v.z += v.vz * dt;
 
+  updateSink(v, onRoad || onPiste ? 0 : v.offD, vl, dt);
   collideVehicle(s, v, w);
-  v.y = w.heightAt(v.x, v.z);
+  groundFollow(s, v, w, dt); // (crash) follows the ground, flies off kicker lips
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
   if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
+}
+
+// ---------------------------------------------------------------- sinking into deep snow
+
+/** How deep each kind can sink when stuck (m). */
+const SINK_MAX: Record<VehicleKind, number> = { car: 0.42, taxi: 0.42, van: 0.4, police: 0.4, pickup: 0.3, snowmobile: 0.08, kicksled: 0.12, snowcat: 0.04 };
+
+/** Visual sink into deep snow: ramps in off the ploughed verge, deepest when stuck, less while still rolling. */
+function updateSink(v: VehicleState, offD: number, vl: number, dt: number): void {
+  const deep = Math.max(0, Math.min(1, (offD - 3) / 7));
+  const stuck = Math.min(1, v.stuckT / 2.5);
+  const moving = Math.min(1, Math.abs(vl) / 6);
+  const max = SINK_MAX[v.kind] ?? 0.3;
+  const target = deep * max * (0.45 + 0.55 * stuck) * (1 - 0.5 * moving);
+  const cur = v.sink ?? 0;
+  // digs in quickly, climbs out slowly
+  v.sink = cur + (target - cur) * (1 - Math.exp(-(target > cur ? 1.6 : 0.8) * dt));
+  if (v.sink < 0.002) v.sink = 0;
+}
+
+/** Read-only: how far the vehicle body sits in the snow (m, 0 = on top). For renderers / tyre tracks. */
+export function vehicleSink(v: VehicleState): number {
+  return v.sink ?? 0;
+}
+
+/**
+ * Read-only: wheel / ski / track contact points in world x,z (front-left, front-right, rear-left, rear-right),
+ * written into out[0..7]. For tyre tracks (src/fx/tracks.ts).
+ */
+export function wheelPositions(v: VehicleState, out: number[] = []): number[] {
+  const sp = VEHICLE_SPECS[v.kind];
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  const hw = sp.wid / 2 - (v.kind === "snowmobile" ? 0.07 : v.kind === "snowcat" ? 0.4 : 0.12);
+  const hl = v.kind === "snowmobile" ? 0.9 : v.kind === "kicksled" ? 0.65 : v.kind === "snowcat" ? sp.len * 0.35 : sp.wheelbase / 2;
+  let i = 0;
+  for (const f of [hl, -hl])
+    for (const r of [-hw, hw]) {
+      out[i++] = v.x + fx * f + rx * r;
+      out[i++] = v.z + fz * f + rz * r;
+    }
+  return out;
 }
 
 const CRASH_LINES = [
@@ -624,13 +672,13 @@ const CRASH_LINES = [
   "That's going to buff out. (It is not going to buff out.)",
 ];
 
-function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
+export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const sp = VEHICLE_SPECS[v.kind];
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
   const r = sp.wid / 2;
   const off = Math.max(0, sp.len / 2 - r);
   const n = off > 0.2 ? 3 : 1;
-  let worst = 0;
+  let worst = 0, wnx = 0, wnz = 0;
   for (let i = 0; i < n; i++) {
     const o = n === 1 ? 0 : -off + (2 * off * i) / (n - 1);
     POS.x = v.x + fx * o;
@@ -645,6 +693,10 @@ function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
     const nx = dx / dl, nz = dz / dl;
     const vn = v.vx * nx + v.vz * nz;
     if (vn < 0) {
+      if (-vn > worst) {
+        wnx = nx;
+        wnz = nz;
+      }
       worst = Math.max(worst, -vn);
       v.vx -= 1.3 * vn * nx;
       v.vz -= 1.3 * vn * nz;
@@ -668,18 +720,24 @@ function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
     v.z += nz * (min - dd);
     const vn = v.vx * nx + v.vz * nz;
     if (vn < 0) {
+      if (-vn > worst) {
+        wnx = nx;
+        wnz = nz;
+      }
       worst = Math.max(worst, -vn);
       v.vx -= 1.2 * vn * nx;
       v.vz -= 1.2 * vn * nz;
       q.damage += -vn * 2;
+      if (-vn > 2.5) crashHit(s, q, -vn, -nx, -nz); // (crash) the parked one gets dented too
     }
   }
-  registerImpact(s, v, worst);
+  registerImpact(s, v, worst, wnx, wnz);
 }
 
 /** Damage + comedy for an impact of `speed` m/s into something solid. */
 /** A vehicle nobody is driving (the driver bailed out): coasts, drifts a little, hits things, stops. */
 function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
+  if (v.flip || v.air) return; // (crash) tumbling: tickCrash steps it
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
   let sp = v.vx * fx + v.vz * fz;
   const deep = !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z);
@@ -701,8 +759,16 @@ function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): 
   }
 }
 
-export function registerImpact(s: SimState, v: VehicleState, speed: number): void {
+/** nx/nz = contact normal from the obstacle towards the car (default: whatever is ahead in the direction of travel). */
+export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?: number, nz?: number): void {
   if (speed < 2.5) return;
+  if (nx === undefined || nz === undefined || (nx === 0 && nz === 0)) {
+    const l = Math.hypot(v.vx, v.vz);
+    const sg = v.speed < 0 ? -1 : 1;
+    nx = l > 0.5 ? -v.vx / l : Math.sin(v.yaw) * sg;
+    nz = l > 0.5 ? -v.vz / l : Math.cos(v.yaw) * sg;
+  }
+  crashHit(s, v, speed, nx, nz); // (crash) dents, bumpers, airbag, glass, rollovers
   const d = driveOf(s);
   v.damage += speed * (v.kind === "snowcat" ? 0.3 : 2.6);
   if (speed > 5) {
@@ -738,6 +804,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   if (p.mode !== "drive" && d.ride) d.ride = null; // blackout / teleport / brawl pulled us out
 
   for (const q of d.vehicles) if (q.rolling && q.id !== d.current) rollDriverless(s, q, w, dt);
+  tickCrash(s, w, dt); // (crash) thrown off sleds, tumbling wrecks, the tow truck
 
   const v = p.mode === "drive" ? currentVehicle(s) : null;
   if (v) {
@@ -1434,6 +1501,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   }
   // brushing / digging (hold E on foot, or the old B)
   d.brushing = -1;
+  if (pushFlipped(s, inp, dt)) return; // (crash) hold E next to a flipped vehicle: push it back onto its wheels
   if (!inp.brush || (p.mode !== "walk" && p.mode !== "ski")) return;
   let best: VehicleState | null = null;
   let bd = 1.8;

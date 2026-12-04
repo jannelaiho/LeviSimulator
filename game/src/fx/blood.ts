@@ -1,6 +1,6 @@
 /**
- * Cartoon blood (slapstick, no gore): red droplet bursts on solid hits, a nosebleed trickle that
- * follows the victim for a while, and red splats on the snow that shrink away after a few minutes
+ * Blood, kept subtle and realistic (no gore): a few dark droplets on solid hits, a nosebleed trickle
+ * that follows the victim for a while, and small dark stains on the snow that fade after a few minutes
  * (capped). A "Blood: on/off" checkbox is added to the sound settings panel (localStorage, default on).
  */
 import * as THREE from "three";
@@ -38,18 +38,22 @@ function splatTexture(): THREE.Texture {
   c.width = c.height = 64;
   const g = c.getContext("2d")!;
   g.fillStyle = "#fff";
-  // a blobby splat: a main disc plus satellites
-  const blob = (x: number, y: number, r: number) => {
+  // an irregular stain soaked into the snow: soft-edged overlapping blobs, a couple of drips nearby
+  const blob = (x: number, y: number, r: number, a: number) => {
+    const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+    gr.addColorStop(0, `rgba(255,255,255,${a})`);
+    gr.addColorStop(0.7, `rgba(255,255,255,${a * 0.7})`);
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
   };
-  blob(32, 32, 15);
-  for (let i = 0; i < 9; i++) {
-    const a = (i / 9) * Math.PI * 2 + Math.sin(i * 7.3) * 0.4;
-    const d = 14 + ((i * 37) % 11);
-    blob(32 + Math.cos(a) * d, 32 + Math.sin(a) * d, 3 + ((i * 13) % 5));
-  }
+  blob(32, 32, 13, 0.9);
+  blob(26, 35, 9, 0.7);
+  blob(38, 28, 8, 0.7);
+  blob(50, 40, 3, 0.8);
+  blob(14, 24, 2.5, 0.8);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -81,7 +85,7 @@ export class BloodFx {
 
   constructor(scene: THREE.Scene, private world: World) {
     this.group.name = "blood";
-    this.dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 4), new THREE.MeshBasicMaterial({ color: "#c2101a" }), MAX_DROPS);
+    this.dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 4), new THREE.MeshLambertMaterial({ color: "#5e0a0d" }), MAX_DROPS);
     this.dropMesh.frustumCulled = false;
     this.dropMesh.count = 0;
     const sm = new THREE.MeshBasicMaterial({ map: splatTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -110,21 +114,21 @@ export class BloodFx {
    */
   burst(x: number, y: number, z: number, dx: number, dz: number, amount = 1): void {
     if (!this.enabled || amount <= 0) return;
-    const n = Math.round(5 + amount * 7);
+    const n = Math.round(2 + amount * 3);
     for (let i = 0; i < n; i++) {
       if (this.drops.length >= MAX_DROPS) this.drops.shift();
-      const sp = 1.2 + Math.random() * 2.2 * Math.min(2, amount);
+      const sp = 0.6 + Math.random() * 1.1 * Math.min(2, amount);
       this.drops.push({
         x, y, z,
-        vx: dx * sp + (Math.random() - 0.5) * 2.2,
-        vy: 1 + Math.random() * 2.6,
-        vz: dz * sp + (Math.random() - 0.5) * 2.2,
-        s: 0.018 + Math.random() * 0.03,
+        vx: dx * sp + (Math.random() - 0.5) * 1.0,
+        vy: 0.4 + Math.random() * 1.2,
+        vz: dz * sp + (Math.random() - 0.5) * 1.0,
+        s: 0.01 + Math.random() * 0.014,
         life: 2.5,
       });
     }
-    // a splat right below on big hits
-    if (amount >= 1.5) this.splat(x + dx * 0.6, z + dz * 0.6, 0.35 + amount * 0.15);
+    // a small stain below on heavy hits
+    if (amount >= 2) this.splat(x + dx * 0.5, z + dz * 0.5, 0.14 + amount * 0.06);
   }
 
   /** Nosebleed: drips from pos() for `seconds` (pos returns null when the victim is gone). */
@@ -155,7 +159,7 @@ export class BloodFx {
       d.z += d.vz * dt;
       const g = this.world.heightAt(d.x, d.z);
       if (d.y <= g || d.life <= 0) {
-        if (d.y <= g + 0.05 && Math.random() < 0.18) this.splat(d.x, d.z, 0.12 + Math.random() * 0.12);
+        if (d.y <= g + 0.05 && Math.random() < 0.12) this.splat(d.x, d.z, 0.04 + Math.random() * 0.06);
         this.drops.splice(i, 1);
       }
     }
@@ -176,17 +180,17 @@ export class BloodFx {
         this.bleeders.splice(i, 1);
         continue;
       }
-      b.acc += dt * (b.t > 8 ? 5 : 2.5);
+      b.acc += dt * (b.t > 8 ? 2.2 : 1.0);
       while (b.acc > 1) {
         b.acc--;
         if (this.drops.length >= MAX_DROPS) this.drops.shift();
-        this.drops.push({ x: p.x + (Math.random() - 0.5) * 0.05, y: p.y, z: p.z + (Math.random() - 0.5) * 0.05, vx: 0, vy: -0.3, vz: 0, s: 0.014 + Math.random() * 0.012, life: 2 });
+        this.drops.push({ x: p.x + (Math.random() - 0.5) * 0.05, y: p.y, z: p.z + (Math.random() - 0.5) * 0.05, vx: 0, vy: -0.3, vz: 0, s: 0.008 + Math.random() * 0.008, life: 2 });
       }
       // a trail of tiny spots where they walk
       if (Math.hypot(p.x - b.lastX, p.z - b.lastZ) > 1.4) {
         b.lastX = p.x;
         b.lastZ = p.z;
-        if (Math.random() < 0.6) this.splat(p.x + (Math.random() - 0.5) * 0.3, p.z + (Math.random() - 0.5) * 0.3, 0.1 + Math.random() * 0.08);
+        if (Math.random() < 0.3) this.splat(p.x + (Math.random() - 0.5) * 0.3, p.z + (Math.random() - 0.5) * 0.3, 0.04 + Math.random() * 0.04);
       }
     }
 
@@ -208,8 +212,8 @@ export class BloodFx {
         this.q.setFromEuler(this.e.set(0, s.rot, 0));
         this.m.compose(this.v.set(s.x, s.y, s.z), this.q, this.sc.set(sz, 1, sz));
         this.splatMesh.setMatrixAt(k, this.m);
-        // deep red -> washed-out pink as it fades
-        this.col.setRGB(0.55 + 0.25 * s.tone + 0.2 * (1 - fade), 0.04 + 0.55 * (1 - fade), 0.06 + 0.55 * (1 - fade));
+        // dark red soaked into the snow -> pale and faint as it fades (snow covers it)
+        this.col.setRGB(0.36 + 0.12 * s.tone + 0.5 * (1 - fade), 0.03 + 0.8 * (1 - fade), 0.04 + 0.82 * (1 - fade));
         this.splatMesh.setColorAt(k, this.col);
         k++;
       }
@@ -235,7 +239,7 @@ function mountBloodToggle(onChange: (on: boolean) => void, tries = 0): void {
   }
   if (panel.querySelector("[data-blood]")) return;
   const row = document.createElement("label");
-  row.innerHTML = `Blood (cartoon)<input type="checkbox" data-blood="1">`;
+  row.innerHTML = `Blood<input type="checkbox" data-blood="1">`;
   const hint = panel.querySelector(".hint");
   if (hint) panel.insertBefore(row, hint);
   else panel.append(row);

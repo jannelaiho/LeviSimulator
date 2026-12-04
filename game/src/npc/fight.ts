@@ -1,11 +1,12 @@
 /**
- * Slapstick brawling. The player's punches/shoves are resolved here against NPC bodies; victims
- * stagger, get knocked down (stars!), then fight back, flee, or call their friends. Bouncers and
+ * Brawling. The player's punches/shoves are resolved here against NPC bodies; victims
+ * stagger back, get knocked down (src/npc/ragdoll.ts falls), get up, then fight back, flee, or call their friends. Bouncers and
  * ski patrol step in; reindeer charge. While body.fight is set the owning subsystem skips its own
  * movement and renders fightPose() instead.
  */
 import * as THREE from "three";
-import { crashPose, drunkOverlay, walkPose } from "./anim";
+import { drunkOverlay, walkPose } from "./anim";
+import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
 import { angDiff, Rng } from "./rng";
@@ -34,11 +35,15 @@ export interface PlayerHit {
 }
 
 const AIR = new THREE.Vector3();
+const G = 9.81;
+/** seconds of a knockdown spent getting up */
+const GET_UP = 1.6;
+const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const BURSTS = ["POW!", "KLONK!", "BONK!", "THWACK!", "PERKELE!", "BIFF!", "SMACK!", "KAPOW!", "TÖMPS!"];
 const MISS = ["whiff…", "swoosh!", "*misses*", "air punch!"];
 const ANGRY = ["Hey! HEY!", "Perkele! Come here!", "You want some, tourist?", "Oi! Not cool!", "Nyt riitti! (That's it!)"];
 const FLEE = ["AAAAH!", "Help! Apua!", "Not the face!", "Poliisi! POLIISI!", "I'm just here for the skiing!"];
-const DOWN = ["Ooof…", "*sees stars*", "Mummo…?", "Owww…"];
+const DOWN = ["Ooof…", "Ugh…", "Mummo…?", "Owww…"];
 const GETUP = ["…okay. Okay.", "Round two!", "I'm fine. I'm FINE."];
 
 export class Brawl {
@@ -47,7 +52,11 @@ export class Brawl {
   /** callbacks set by NpcSystem */
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   onBurst: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
+  /** a body slammed into the snow at (x, z) (powder puff) */
+  onPuff: ((x: number, z: number, amount: number) => void) | null = null;
+  /** legacy hook (knockout stars are gone); never called */
   onStars: ((b: Body, seconds: number) => void) | null = null;
+  private heightAt: ((x: number, z: number) => number) | null = null;
   /** a launched body hit the ground (final = it stays down now) */
   onLand: ((b: Body, final: boolean) => void) | null = null;
   /** player is down / unable: NPCs stop swinging */
@@ -113,13 +122,26 @@ export class Brawl {
    */
   launch(c: Ctx, b: Body, vx: number, vy: number, vz: number, downFor = 5): boolean {
     if (b.fight && b.fight.mode === "air") return false;
+    const was = b.fight?.mode;
     const f = this.start(b, "air", downFor);
-    f.vx = vx;
-    f.vz = vz;
-    f.vy = vy;
+    // a real knock: carried along at most a bit slower than the hitter, only a little lift
+    const hs0 = Math.hypot(vx, vz);
+    const hs = Math.min(12, hs0 * 0.85);
+    const k = hs0 > 1e-4 ? hs / hs0 : 0;
+    f.vx = Number.isFinite(vx) ? vx * k : 0;
+    f.vz = Number.isFinite(vz) ? vz * k : 0;
+    f.vy = Math.max(0, Math.min(Number.isFinite(vy) ? vy : 0, 0.8 + hs * 0.12, 3));
     f.hy = 0.05;
     f.ang = 0;
-    f.spin = (this.rng.chance(0.5) ? 1 : -1) * (5 + Math.hypot(vx, vz) * 0.5);
+    f.spin = 0;
+    f.landed = false;
+    f.back = this.rng.chance(0.5);
+    f.feet = this.rng.chance(0.6);
+    if (was !== "down" || !f.fa) {
+      f.fa = new FallAnim(b.yaw, this.rng.next(), null);
+      f.faT = c.time;
+    }
+    f.fa.kick(Math.min(6, 1.5 + hs * 0.4));
     f.hp = 0;
     f.after = b.kind === "deer" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(0.3 + (b.drunk ?? 0) * 0.4) ? "angry" : "flee";
     b.yaw = Math.atan2(-vx, -vz); // facing the thing that hit them
@@ -130,7 +152,7 @@ export class Brawl {
   /** A low-speed bump: a short stagger with a push. */
   bump(c: Ctx, b: Body, vx: number, vz: number): void {
     if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
-    const f = this.start(b, "stagger", 0.5);
+    const f = this.start(b, "stagger", 0.55);
     f.vx = vx;
     f.vz = vz;
     f.after = b.kind === "deer" ? "flee" : this.reaction(b);
@@ -205,16 +227,23 @@ export class Brawl {
       f.hp = 99;
       this.say(c, b, "…");
     } else if (f.hp <= 0) {
+      // knocked down: topples backwards (head in the push direction), lies there, gets up
       f.mode = "down";
-      f.t = 4 + this.rng.next() * 3;
+      f.t = 3.5 + this.rng.next() * 3 + GET_UP;
       f.after = this.reaction(b);
+      f.back = true;
+      f.feet = false;
+      f.fa = new FallAnim(b.yaw, this.rng.next(), null);
+      f.faT = c.time;
+      f.fa.kick(1 + push * 0.8);
+      f.vx = fx * push * 1.2;
+      f.vz = fz * push * 1.2;
       res.knockedDown = true;
-      res.burst = mod ? mod.burst : kind === "haymaker" ? "KA-BOOM!" : this.rng.pick(BURSTS);
-      this.onStars?.(b, f.t);
+      res.burst = mod ? mod.burst : this.rng.pick(BURSTS);
       if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
     } else {
       f.after = this.reaction(b);
-      res.burst = mod ? mod.burst : kind === "shove" ? "SHOVE!" : this.rng.pick(BURSTS);
+      res.burst = mod ? mod.burst : this.rng.pick(BURSTS);
       if (this.rng.chance(0.5)) this.say(c, b, f.after === "flee" ? this.rng.pick(FLEE) : this.rng.pick(ANGRY));
     }
     this.escalate(c, b);
@@ -223,6 +252,8 @@ export class Brawl {
 
   update(c: Ctx): void {
     const dt = c.dt;
+    const world = c.world;
+    this.heightAt ??= (x, z) => world.heightAt(x, z);
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       const f = b.fight;
@@ -235,46 +266,59 @@ export class Brawl {
       const dx = c.px - b.x, dz = c.pz - b.z;
       const d = Math.hypot(dx, dz) || 1e-3;
       const toYaw = Math.atan2(-dx, -dz);
+      const airborne = f.mode === "air" && ((f.hy ?? 0) > 0.001 || (f.vy ?? 0) > 0);
+      if (f.mode === "air" || f.mode === "down") {
+        // on the ground: a body sliding / tumbling over snow (friction ~0.6 g, more when fast)
+        if (!airborne) {
+          const v = Math.hypot(f.vx, f.vz);
+          if (v > 1e-4) {
+            const nv = Math.max(0, v - (f.mode === "air" ? 6 + 0.04 * v * v : 5) * dt);
+            f.vx *= nv / v;
+            f.vz *= nv / v;
+          }
+        }
+      } else {
+        const k = Math.exp(-5 * dt);
+        f.vx *= k;
+        f.vz *= k;
+      }
+      if (!Number.isFinite(f.vx + f.vz)) f.vx = f.vz = 0;
       let mx = f.vx * dt, mz = f.vz * dt;
-      const k = Math.exp((f.mode === "air" ? -0.4 : -5) * dt);
-      f.vx *= k;
-      f.vz *= k;
       switch (f.mode) {
         case "air": {
-          f.vy = (f.vy ?? 0) - 15 * dt; // slightly heavy cartoon gravity
-          f.hy = (f.hy ?? 0) + f.vy * dt;
-          f.ang = (f.ang ?? 0) + (f.spin ?? 0) * dt;
-          // flying into a wall: splat, slide down
+          if (airborne) {
+            f.vy = (f.vy ?? 0) - G * dt;
+            f.hy = (f.hy ?? 0) + f.vy * dt;
+          }
+          // into a wall: the body stops dead against it and drops
           AIR.set(b.x + mx, 0, b.z + mz);
           if (c.world.collide(AIR, b.r * 0.6)) {
             mx = mz = 0;
-            f.vx *= -0.15;
-            f.vz *= -0.15;
-            if (Math.abs(f.spin ?? 0) > 1) this.onBurst?.("SPLAT!", b.x, b.y + 1, b.z, false);
-            f.spin = 0;
+            f.vx *= -0.1;
+            f.vz *= -0.1;
           }
-          if (f.hy <= 0 && f.vy < 0) {
+          if ((f.hy ?? 0) <= 0 && (f.vy ?? 0) < 0) {
+            const vy = f.vy ?? 0;
             f.hy = 0;
-            if (f.vy < -6) {
-              // one comic bounce
-              f.vy *= -0.3;
-              f.vx *= 0.5;
-              f.vz *= 0.5;
-              f.spin = (f.spin ?? 0) * 0.5;
-              this.onLand?.(b, false);
-            } else {
-              f.mode = "down";
-              f.t = Math.max(f.t, 3.5);
-              f.vx *= 0.4;
-              f.vz *= 0.4;
+            // a heavy body barely bounces
+            f.vy = vy < -4 ? -vy * 0.12 : 0;
+            if (!f.landed) {
+              f.landed = true;
               this.onLand?.(b, true);
-              if (b.kind !== "deer") {
-                this.onStars?.(b, f.t);
-                if (this.rng.chance(0.7)) this.say(c, b, this.rng.pick(DOWN));
-              } else f.t = Math.min(f.t, 1.2);
             }
           }
-          if (f.age > 12) f.mode = "down"; // safety
+          const v = Math.hypot(f.vx, f.vz);
+          if (!airborne && v > 0.5) b.yaw = lieYawOf(f);
+          if ((!airborne && v < 0.3) || f.age > 12) {
+            f.mode = "down";
+            f.vx = f.vz = 0;
+            f.hy = 0;
+            f.t = Math.max(f.t, 2.5) + GET_UP;
+            if (!f.landed) this.onLand?.(b, true);
+            if (b.kind !== "deer") {
+              if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
+            } else f.t = Math.min(f.t, 1.2);
+          }
           break;
         }
         case "stagger":
@@ -308,7 +352,6 @@ export class Brawl {
             mz += (dz / d) * 7 * dt;
           } else if (!this.playerDown) {
             this.onPlayerHit?.({ strength: 3, dx: dx / d, dz: dz / d, by: "deer", text: "The reindeer headbutts you into the snow. It does not look sorry." });
-            this.onBurst?.("BOINK!", c.px, c.py + 1.5, c.pz, true);
             f.mode = "flee";
             f.t = 5;
           }
@@ -336,7 +379,6 @@ export class Brawl {
                   strength, dx: dx / d, dz: dz / d, by,
                   text: by === "bouncer" ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank." : by === "patrol" ? "Ski patrol tackles you. Textbook technique, honestly." : "",
                 });
-                this.onBurst?.(this.rng.pick(BURSTS), c.px, c.py + 1.4, c.pz, strength > 1);
                 if (by === "bouncer") {
                   f.mode = "flee"; // walk back to the door
                   f.t = 0.01;
@@ -370,39 +412,53 @@ export class Brawl {
     const f = b.fight;
     if (!f) return false;
     const seed = (b.x * 13.7) % 7;
+    if ((f.mode === "air" || f.mode === "down") && b.kind !== "deer") {
+      // falls: the shared ragdoll (topple / tumble / slide / lie / get up)
+      if (!f.fa) {
+        f.fa = new FallAnim(b.yaw, Math.abs(seed) / 7, null);
+        f.faT = t;
+      }
+      const dt = Math.min(0.1, Math.max(0, t - (f.faT ?? t)));
+      f.faT = t;
+      FIN.vx = f.vx;
+      FIN.vz = f.vz;
+      FIN.air = f.mode === "air" ? f.hy ?? 0 : 0;
+      FIN.lieYaw = f.mode === "air" && Math.hypot(f.vx, f.vz) > 0.5 ? lieYawOf(f) : b.yaw;
+      FIN.back = f.back ?? true;
+      FIN.roll = f.mode === "air";
+      FIN.getUp = f.mode === "down" && f.t < GET_UP ? 1 - Math.max(0, f.t) / GET_UP : -1;
+      if (this.heightAt) groundNormal(this.heightAt, b.x, b.z, FIN as { nx: number; ny: number; nz: number });
+      f.fa.update(dt, FIN);
+      if (f.fa.impact > 2.5) this.onPuff?.(b.x, b.z, Math.min(1.2, f.fa.impact / 6));
+      const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
+      f.fa.apply(p, b.yaw, sc, t);
+      return true;
+    }
     switch (f.mode) {
       case "stagger": {
+        // rocked back by the hit: head snaps back, a step backwards, hands come up
         resetPose(p);
         const a = Math.min(1, f.t * 3);
-        p.rootPitch = 0.35 * a;
-        p.torsoPitch = -0.3 * a;
-        p.headPitch = -0.5 * a;
-        p.armOutL = p.armOutR = 0.9 * a;
-        p.shL = 0.8 * Math.sin(t * 20);
-        p.shR = -0.8 * Math.sin(t * 20);
-        p.kneeL = 0.3;
+        p.rootPitch = 0.16 * a;
+        p.torsoPitch = -0.22 * a;
+        p.headPitch = -0.4 * a;
+        p.hipR = -0.35 * a;
+        p.kneeR = 0.3 * a;
+        p.kneeL = 0.2 * a;
+        p.shL = 0.7 * a;
+        p.shR = 0.55 * a;
+        p.elbowL = p.elbowR = 1.3 * a;
+        p.armOutL = p.armOutR = 0.35 * a;
         break;
       }
-      case "air": {
-        crashPose(p, 0, t, 1);
-        const a = f.ang ?? 0;
-        p.rootPitch = a;
-        p.rootRoll = Math.sin(a * 0.37) * 0.8;
-        p.rootY = 0.9 * (1 - Math.cos(a)) * 0.5;
-        p.armOutL = p.armOutR = 1.3 + Math.sin(t * 25) * 0.3;
-        p.shL = 2.4 + Math.sin(t * 19) * 0.5;
-        p.shR = 2.4 - Math.sin(t * 21) * 0.5;
-        p.legOutL = p.legOutR = 0.5;
-        break;
-      }
+      case "air":
       case "down":
-        crashPose(p, f.t > 1 ? 0 : 2, t, f.t > 1 ? 0.15 : 0.6);
+        resetPose(p); // deer (own animation)
         break;
       case "flee":
         walkPose(p, t * 11 + seed, 4.2);
-        p.shL = p.shR = 2.6 + Math.sin(t * 18) * 0.4; // arms up, screaming
-        p.elbowL = p.elbowR = 0.3;
-        p.armOutL = p.armOutR = 0.4;
+        p.torsoPitch += 0.15; // leaning into the run
+        p.headYaw = Math.sin(t * 1.7 + seed) * 0.6; // glancing back
         break;
       case "charge":
         return false; // deer use their own animation
@@ -433,7 +489,9 @@ export class Brawl {
   }
 }
 
-/** Positions for floating "stars" over knocked-down heads. */
-export function headPos(b: Body, out: THREE.Vector3): THREE.Vector3 {
-  return out.set(b.x, b.y + (b.fight?.mode === "down" ? 0.6 : b.h), b.z);
+/** Lying-frame yaw of a launched body from its slide direction (src/sim/fall.ts lieYaw). */
+function lieYawOf(f: FightState): number {
+  const v = Math.hypot(f.vx, f.vz);
+  const h = v > 0.3 ? Math.atan2(-f.vx, -f.vz) : 0;
+  return h + ((f.feet ?? true) === (f.back ?? true) ? 0 : Math.PI);
 }

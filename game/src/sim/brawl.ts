@@ -4,6 +4,7 @@
  * back with BrawlCommands; the sim owns the player's state and the consequences.
  */
 import { BLACKOUT_FADE } from "./stats";
+import { slideBody } from "./fall";
 import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
@@ -20,6 +21,10 @@ export interface BrawlState {
   downT: number;
   /** how long the current knockdown lasts in total (animation) */
   downTotal: number;
+  /** knocked onto the back (else face down); p.yaw holds the lying frame (sim/fall.ts lieYaw) */
+  downBack?: boolean;
+  /** a trip: caught on hands and knees rather than flat */
+  downHands?: boolean;
   /** the swing being thrown (animation + when it lands) */
   swing: { kind: SwingKind; t: number; dur: number; hitAt: number; miss: boolean; fell: boolean } | null;
   /** increments every time a swing reaches its impact frame (the renderer resolves it) */
@@ -144,6 +149,10 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       p.stumbleZ += c.dz * push * 0.4;
       if (down) {
         b.downT = b.downTotal = 2.2 + str * 0.9 + drunk * 1.5;
+        // knocked backwards: on the back, head in the push direction, facing the attacker once up
+        b.downBack = true;
+        b.downHands = false;
+        p.yaw = Math.atan2(c.dx, c.dz);
         if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
         const text = c.text || pick(s, KNOCKED);
         toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
@@ -201,6 +210,8 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
       b.swing = null;
       if (sw.fell && b.downT <= 0) {
         b.downT = b.downTotal = 2.2;
+        b.downBack = rand(s) < 0.5;
+        b.downHands = false;
         b.dignity = clamp(b.dignity - 6, 0, 100);
         toast(s, pick(s, SPIN_FALL), "drunk");
       }
@@ -212,15 +223,9 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
 
   if (b.downT > 0) {
     b.downT -= dt;
-    // slide to a stop in the snow
-    const k = Math.exp(-4 * dt);
-    p.vx *= k;
-    p.vz *= k;
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
-    w.collide(p, 0.4);
-    p.y = w.heightAt(p.x, p.z);
-    p.speed = 0;
+    // momentum carries the body on along the snow (sim/fall.ts friction), then it lies still
+    slideBody(s, w, dt, Math.max(0, b.downTotal - b.downT) + 0.6, false);
+    p.speed = Math.hypot(p.vx, p.vz);
     if (b.downT <= 0) {
       b.downT = 0;
       if (b.msgCd <= 0) {
@@ -316,7 +321,7 @@ const KNOCKED = [
   "You get flattened into the snow.",
   "Your face meets Lapland. Lapland wins.",
   "Down you go. The snow is very soft and very cold.",
-  "You see stars. Real ones AND cartoon ones.",
+  "The sky spins for a moment. Above you: actual stars, and a lot of cold air.",
 ];
 const SPIN_FALL = [
   "You swing so hard you spin around and fall over. Nobody even touched you.",

@@ -190,6 +190,19 @@ interface Vehicle extends Body {
   /** groomers: run index and position (climbing = decreasing s) */
   run: number;
   s: number;
+  /** (crash) hit by the player: sliding / spinning to a stop, hazard lights on (src/drive/crash.ts) */
+  wreck?: NpcWreck | null;
+}
+
+/** (crash) A traffic car after a collision. `hold` s parked with hazards, then it drives on (or, `towed`, waits to vanish unseen). */
+export interface NpcWreck {
+  vx: number;
+  vz: number;
+  spin: number;
+  hold: number;
+  towed: boolean;
+  /** 0..1 how bent it is (render tilts it a little) */
+  dmg: number;
 }
 
 /** beacon height / offset per type (only 4, 5, 6 have beacons) */
@@ -203,6 +216,9 @@ const E = new THREE.Euler();
 const P = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Mb = new THREE.Matrix4();
+/** beacon instances: 16 roof beacons + (crash) 4 hazard blinkers per wrecked car */
+const BEACON_CAP = 48;
+const HAZ_SCALE = new THREE.Vector3(0.9, 0.55, 0.35);
 const BLUE_ON = new THREE.Color(0.3, 0.5, 4), BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
 const ORANGE_ON = new THREE.Color(4, 1.6, 0.1), ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
@@ -276,9 +292,9 @@ export class Vehicles {
     this.beacons = new THREE.InstancedMesh(
       new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8),
       new THREE.MeshBasicMaterial({ toneMapped: false }),
-      16,
+      BEACON_CAP,
     );
-    this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(16 * 3), 3);
+    this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_CAP * 3), 3);
     this.beacons.frustumCulled = false;
     this.beacons.count = 0;
     this.group.add(this.beacons);
@@ -306,6 +322,58 @@ export class Vehicles {
     m.compose(P, Q, ONE);
     this.extras.push({ t, m, color });
     return m;
+  }
+
+  /**
+   * (crash) The player hit this traffic car: it gets velocity (vx, vz) and a spin, slides to a stop, sits there
+   * with hazards for `hold` seconds, then drives on — or, if `towed`, stays until nobody is looking and vanishes.
+   */
+  crashCar(v: Vehicle, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number): void {
+    const w = v.wreck;
+    if (w) {
+      w.vx += vx;
+      w.vz += vz;
+      w.spin += spin;
+      w.hold = Math.max(w.hold, hold);
+      w.towed ||= towed;
+      w.dmg = Math.min(1, w.dmg + dmg);
+    } else v.wreck = { vx, vz, spin, hold, towed, dmg: Math.min(1, dmg) };
+    v.v = 0;
+  }
+
+  /** (crash) slide / spin / wait. Returns true when the car is gone (towed away). */
+  private stepWreck(v: Vehicle, c: Ctx, dt: number): boolean {
+    const w = v.wreck!;
+    const hs = Math.hypot(w.vx, w.vz);
+    const dec = 7 * dt;
+    const k = hs > dec ? (hs - dec) / hs : 0;
+    w.vx *= k;
+    w.vz *= k;
+    v.x += w.vx * dt;
+    v.z += w.vz * dt;
+    v.yaw += w.spin * dt;
+    w.spin *= Math.exp(-2.5 * dt);
+    v.v = 0;
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const half = LEN[v.type] / 2;
+    const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half), by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
+    v.y = (fy + by) / 2;
+    v.pitch = Math.atan2(fy - by, half * 2);
+    if (hs < 0.2) w.hold -= dt;
+    if (w.hold <= 0) {
+      if (w.towed) {
+        if (unseen(c, v.x, v.y, v.z, 600)) {
+          v.active = false;
+          v.wreck = null;
+          return true;
+        }
+      } else {
+        v.wreck = null; // back to the lane and off it goes
+        v.v = 0;
+      }
+    }
+    c.bodies.push(v);
+    return false;
   }
 
   get groomerCount(): number {
@@ -516,6 +584,10 @@ export class Vehicles {
         active--;
         continue;
       }
+      if (v.wreck) {
+        if (this.stepWreck(v, c, dt)) active--;
+        continue;
+      }
       const net = v.type === 3 ? this.snowNet : this.net;
       // brake for anything in our lane ahead
       const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
@@ -567,7 +639,7 @@ export class Vehicles {
     const flash = Math.floor(c.time * 5) % 2;
     const beacon = (m: THREE.Matrix4, t: number, i: number) => {
       const b = BEACON[t];
-      if (!b || nbc >= 16) return;
+      if (!b || nbc >= BEACON_CAP) return;
       const on = (flash + i) % 2 === 0;
       Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(new THREE.Vector3(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8));
       Mb.premultiply(m);
@@ -582,7 +654,7 @@ export class Vehicles {
       if (!v.active) continue;
       if (lodFor(c, v.x, v.y, v.z, v.type === 5 ? 900 : 600) < 0 && Math.hypot(v.x - c.cam.x, v.z - c.cam.z) > 40) continue;
       const t = v.type;
-      E.set(v.pitch, v.yaw, 0, "YXZ");
+      E.set(v.pitch, v.yaw, v.wreck ? v.wreck.dmg * 0.05 : 0, "YXZ"); // (crash) a wrecked car sits a bit crooked
       Q.setFromEuler(E);
       P.set(v.x, v.y, v.z);
       M.compose(P, Q, ONE);
@@ -590,6 +662,18 @@ export class Vehicles {
       if (i >= CAP[t]) continue;
       for (let k = 0; k < 3; k++) this.meshes[t][k].setMatrixAt(i, M);
       this.meshes[t][0].setColorAt(i, v.color);
+      if (v.wreck) {
+        // (crash) hazard lights: four orange blinkers at the corners
+        const on = Math.floor(c.time * 2.4) % 2 === 0;
+        const hl = LEN[t] / 2 + 0.02;
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          if (nbc >= BEACON_CAP) break;
+          Mb.makeTranslation(sx * 0.72, 0.8, sz * hl).scale(HAZ_SCALE);
+          Mb.premultiply(M);
+          this.beacons.setMatrixAt(nbc, Mb);
+          this.beacons.setColorAt(nbc++, on ? ORANGE_ON : ORANGE_OFF);
+        }
+      }
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 2) {
         Mb.copy(M);
         if (t === 2 || t === 4) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -3.8));

@@ -15,6 +15,7 @@
 import type { Command, SimState } from "../sim";
 import { clockString, day } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
+import { towFee, towTarget } from "../sim/carCrash"; // (crash) Hinaus button
 import type { World } from "../types";
 import type { Controls } from "./controls";
 import type { CameraRig } from "./cameraRig";
@@ -315,7 +316,7 @@ export class Phone {
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
-      ["🚕", "Ruber", "taxi to you", "#f5c400"],
+      ["🚕", "Ruber", "taxi · Hinaus tow", "#f5c400"],
       ["💬", "WhatsSnow", "friends · chat · ping", "#25b866"],
       ["🤳", "Frostagram", "selfie", "linear-gradient(135deg,#7a5cff,#ff4f8b,#ffb347)"],
       ["🗺️", "Moogle Maps", "map · events", "#3b82f6"],
@@ -345,7 +346,15 @@ export class Phone {
       return;
     }
     const body = this.frame("🚕 Ruber", "Sober, legal, boring and correct. Night surcharge after 22.");
-    body.innerHTML = `<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
+    // (crash) Hinaus: tow + repair your damaged / overturned vehicle for a fee
+    const tv = towTarget(s);
+    const towing = driveOf(s).tow;
+    const tow = towing
+      ? `<div class="ph-card">🛻 Hinaus-Pertti is on his way (${Math.max(0, Math.ceil(towing.t))} s).</div>`
+      : tv
+        ? `<button class="ph-row ph-tow"><span>🛻</span><span class="n">Hinaus: tow &amp; fix the ${esc(tv.name)}${tv.flip ? " (on its roof)" : ""}</span><span class="m">€${towFee(tv)}</span></button>`
+        : "";
+    body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
     const input = body.querySelector("input")!;
     input.value = this.taxiFilter;
     this.guardInput(input, () => {
@@ -357,6 +366,12 @@ export class Phone {
       this.fillTaxiList(body.querySelector(".ph-list")!);
     });
     this.fillTaxiList(body.querySelector(".ph-list")!);
+    const tb = body.querySelector<HTMLButtonElement>(".ph-tow");
+    if (tb)
+      tb.onclick = () => {
+        this.o.commands.push({ type: "drive", cmd: { a: "tow" } });
+        window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
+      };
   }
 
   private fillTaxiList(list: HTMLElement): void {

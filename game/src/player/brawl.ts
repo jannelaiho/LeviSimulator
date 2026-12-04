@@ -40,7 +40,6 @@ export interface StrikeHooks {
 export class BrawlGlue {
   private seq = -1;
   private wasDown = false;
-  private head = new THREE.Vector3();
   /** set once multiplayer is up: swings can land on other players */
   net: Net | null = null;
   /** weapons / blood (src/player/crime.ts) */
@@ -65,8 +64,8 @@ export class BrawlGlue {
       const wid = weaponAt(weapon);
       const def = wid ? WEAPONS[wid] : null;
       const text = def
-        ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}. ${def.hit[0]}`
-        : kind === "haymaker" ? `${nick} lands a haymaker on you. KA-BOOM.` : `${nick} sends you into the snow.`;
+        ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}.`
+        : kind === "haymaker" ? `${nick} lands a haymaker on you.` : `${nick} sends you into the snow.`;
       this.commands.push({ type: "brawl", cmd: { a: "getHit", strength, dx, dz, by: "person", text } });
       if (kind === "shove") {
         p.vx += dx * 3;
@@ -119,7 +118,7 @@ export class BrawlGlue {
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
       const pvp = !b.strikeMiss && p.mode !== "inside" ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw, wpn.wi, wpn.reach) : null;
       if (pvp) {
-        this.npcs.pow(wpn.mod?.burst ?? (b.strikeKind === "shove" ? "SHOVE!" : b.strikeKind === "haymaker" ? "KA-BOOM!" : "POW!"), pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
+        this.npcs.pow("", pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
         this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
         playFx(b.strikeKind === "haymaker" ? "big" : "hit", 0.55);
         const v = this.world.venueNear(p.x, p.z, 28);
@@ -140,17 +139,7 @@ export class BrawlGlue {
         });
       }
     }
-    // stars around the player's head while flattened
     const down = b.downT > 0;
-    if (down && !this.wasDown) {
-      const getHead = () => {
-        const q = this.getState();
-        if (!q.brawl || q.brawl.downT <= 0) return null;
-        return this.head.set(q.player.x, q.player.y + 0.55, q.player.z);
-      };
-      const h = getHead();
-      if (h) this.npcs.bubbles.say("★ ✦ ★", h, { cls: "stars", seconds: b.downT, follow: getHead });
-    }
     this.wasDown = down;
 
     // the poliisi: driven by the wanted level (src/sim/wanted.ts, src/player/police.ts)

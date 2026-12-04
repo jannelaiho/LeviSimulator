@@ -8,6 +8,8 @@ export class CameraRig {
   dist = 6;
   private idle = 0;
   private target = new THREE.Vector3();
+  /** look-at height above the player's feet, eased (drops smoothly when you fall over) */
+  private lookH = 1.5;
   private pos = new THREE.Vector3();
   private initialised = false;
 
@@ -74,7 +76,8 @@ export class CameraRig {
         }
       }
     }
-    this.target.set(px, py + (p.mode === "crashed" ? 0.6 : 1.5), pz);
+    this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
+    this.target.set(px, py + this.lookH, pz);
     const cp = Math.cos(this.pitch);
     let cx = px + Math.sin(this.yaw) * cp * dist;
     let cz = pz + Math.cos(this.yaw) * cp * dist;

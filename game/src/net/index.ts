@@ -13,6 +13,7 @@ import * as THREE from "three";
 import type { World } from "../types";
 import { hourOfDay, type SimState, type Toast } from "../sim";
 import type { DriveState } from "../sim/driveTypes";
+import { downGetUp } from "../sim/fall";
 import type { Controls } from "../player/controls";
 import type { Look } from "../npc/rig";
 import type { Bubbles } from "../npc/talk";
@@ -76,6 +77,8 @@ export class Net {
   emoteBits?: () => number;
   /** held improvised weapon bits (src/player/crime.ts, combat/weapons.ts weaponToBits) */
   weaponBits?: () => number;
+  /** (crash) car damage / rollover bits while driving (src/drive/crash.ts; F.carDmgA/B, F.carFlip) */
+  crashBits?: () => number;
   /** Another player hit us (src/player/brawl turns this into a getHit command). */
   onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw", nick: string, ax: number, az: number, weapon: number) => void;
   /** Someone is robbing us while we're down (src/player/crime.ts answers with sendLoot). */
@@ -463,13 +466,20 @@ export class Net {
       if (lt === "chair_lift" || lt === "gondola" || lt === "other") flags |= F.seated;
       if (lt === "gondola") flags |= F.gondola;
     }
-    if (p.mode === "crashed" && p.crashT < 0.9) flags |= F.gettingUp;
+    if (p.mode === "crashed" && (p.fall ? p.fall.phase === 2 : p.crashT < 0.9)) flags |= F.gettingUp;
+    // falls (sim/fall.ts): while down, tuck = lying face down, plough = caught on hands and knees (remotes pose the same fall)
+    if (p.mode === "crashed" && p.fall && !p.fall.back) flags |= F.tuck;
     if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
     if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
     const b = s.brawl;
     if (b && !s.interior) {
       if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
-      if (b.downT > 0) flags |= F.down;
+      if (b.downT > 0) {
+        flags |= F.down;
+        if (b.downT < downGetUp(b.downTotal)) flags |= F.gettingUp;
+        if (b.downBack === false) flags = (flags & ~(F.tuck | F.plough)) | F.tuck | (b.downHands ? F.plough : 0);
+        else flags &= ~(F.tuck | F.plough);
+      }
     }
     const interior = (s.interior?.id ?? "").slice(0, 40).replace(/[^\w:.\-]/g, "_");
     const it = s.interior;
@@ -484,6 +494,7 @@ export class Net {
       flags |= this.interiorFlags?.() ?? 0;
     }
     flags |= this.emoteBits?.() ?? 0;
+    if (veh && !interior) flags |= this.crashBits?.() ?? 0; // (crash) dents / rollover of our car
     flags |= this.weaponBits?.() ?? 0; // held weapon, indoors too (src/interiors draws it in the hand)
     return [
       Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,

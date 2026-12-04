@@ -292,6 +292,28 @@ def("thump", 2, 0.4, (e, t, out, g, p) => {
   burst(e, t, out, "lowpass", 500, 0.7, 0.5 * g, 0.003, 0.2, true);
 });
 
+// (crash agent) car crashes: v = severity 0 light .. 2 heavy
+def("crunch", 7, 1.2, (e, t, out, g, p, v) => {
+  const k = 1 + v * 0.5;
+  tone(e, t, out, "sine", 70 * p, 0.9 * g, 0.002, 0.25 * k, 32); // body thud
+  burst(e, t, out, "lowpass", 380, 0.7, 0.8 * g, 0.002, 0.35 * k, true);
+  // tearing sheet metal: a few ragged band-passed noise grains
+  for (let i = 0; i < 3 + v; i++) burst(e, t + 0.015 + i * rnd(0.03, 0.07), out, "bandpass", rnd(700, 2200) * p, rnd(3, 7), 0.28 * g, 0.004, rnd(0.06, 0.16));
+  tone(e, t + 0.02, out, "sawtooth", rnd(160, 240) * p, 0.05 * g, 0.01, 0.3 * k, 90); // groaning panel
+});
+def("shatter", 7, 1.4, (e, t, out, g, p) => {
+  burst(e, t, out, "highpass", 4200, 0.7, 0.45 * g, 0.001, 0.12); // the break
+  for (let i = 0; i < 5; i++) {
+    const d = 0.04 + i * rnd(0.05, 0.12); // bits tinkling onto the road
+    tone(e, t + d, out, "sine", rnd(3800, 6800) * p, 0.07 * g, 0.001, rnd(0.05, 0.14));
+  }
+  burst(e, t + 0.05, out, "bandpass", 6500, 2, 0.18 * g, 0.01, 0.5);
+});
+def("airbag", 2, 0.6, (e, t, out, g) => {
+  burst(e, t, out, "lowpass", 1800, 0.7, 0.9 * g, 0.001, 0.09); // pop
+  burst(e, t + 0.03, out, "bandpass", 900, 0.8, 0.25 * g, 0.02, 0.45, true); // hiss of the bag
+});
+
 def("door", 4, 0.9, (e, t, out, g, p, v) => {
   burst(e, t, out, "bandpass", 2600, 3, 0.25 * g, 0.001, 0.03); // latch
   tone(e, t + 0.35, out, "sine", 85 * p, 0.6 * g, 0.003, 0.2, 50); // door closes

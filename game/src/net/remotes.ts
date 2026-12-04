@@ -10,10 +10,12 @@ import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisO
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
-import { poleStroke } from "../player/avatar";
+import { airPose, poleStroke } from "../player/avatar";
+import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { seatOffset } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
+import { SinkSmoother, snowSinkAt } from "../fx/snowDepth"; // (tracks)
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -28,6 +30,9 @@ export interface CarPose {
 const SEAT = { x: 0, y: 0, z: 0 };
 /** Sitting height above the vehicle origin. */
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
+
+/** (crash) src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
+export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
 
 /** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
 export const INTERP_MS = 120;
@@ -52,8 +57,11 @@ interface Sample {
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR",
+  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
 ] as const;
+/** falls (src/npc/ragdoll.ts): body-frame fields the ragdoll drives directly */
+const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
+const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 
 export function sampleFrom(t: number, s: WireState): Sample {
   return {
@@ -177,13 +185,22 @@ export class RemotePlayer {
   private tuck = 0;
   private phase = Math.random() * 6;
   private prevMode = "";
-  private crashSpin = 0;
-  private crashStyle = 0;
+  /** fall / knockdown ragdoll (same animation as the local player's), fed by the wire state */
+  private fall: FallAnim | null = null;
+  private fallKey = "";
+  private upT = 0;
+  private lastYaw = 0;
+  private velX = 0;
+  private velZ = 0;
+  private lastX = NaN;
+  private lastZ = NaN;
   private chair: THREE.Group | null = null;
   private gondola: THREE.Group | null = null;
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
   private seed = Math.random() * 10;
+  /** (tracks) smoothed visual sink into deep snow */
+  private sink = new SinkSmoother();
   /** double-pole stroke phase 0..1 (F.pole), animated locally */
   private polePhase = 0;
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
@@ -303,11 +320,19 @@ export class RemotePlayer {
     const k = 1 - Math.exp(-8 * dt);
     this.lean += ((mode === "ski" ? s.steer * Math.min(1, s.speed / 12) * 0.6 : 0) - this.lean) * k;
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
-    if (mode === "crashed" && this.prevMode !== "crashed") {
-      this.crashStyle = Math.floor(Math.random() * 2);
-      this.crashSpin = 0;
+    // ground velocity from the interpolated positions (drives the fall slide / tumble)
+    if (dt > 0) {
+      const jx = s.x - this.lastX, jz = s.z - this.lastZ;
+      if (Number.isFinite(jx + jz) && Math.hypot(jx, jz) < 5) {
+        const kv = 1 - Math.exp(-10 * dt);
+        this.velX += (jx / dt - this.velX) * kv;
+        this.velZ += (jz / dt - this.velZ) * kv;
+      } else this.velX = this.velZ = 0;
+      this.lastX = s.x;
+      this.lastZ = s.z;
     }
-    const snap = mode !== this.prevMode;
+    const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
+    const snap = mode !== this.prevMode && !(soft(mode) && soft(this.prevMode));
     this.prevMode = mode;
     const tp = this.target;
     let rate = 14;
@@ -333,23 +358,11 @@ export class RemotePlayer {
         this.polePhase = (this.polePhase + dt * 1.45) % 1;
         poleStroke(tp, this.polePhase);
       } else this.polePhase = 0; // next stroke starts from the reach-forward (as locally)
-      if (!grounded) {
-        tp.shL += Math.sin(time * 14) * 1.2;
-        tp.shR += Math.sin(time * 14 + 2) * 1.2;
-        tp.armOutL += 0.6;
-        tp.armOutR += 0.6;
-      }
+      if (!grounded) airPose(tp, 0.6, time);
       drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
       rate = 12;
     } else if (mode === "crashed") {
-      this.crashSpin += dt;
-      crashPose(tp, flags & F.gettingUp ? 2 : this.crashStyle, time, this.crashSpin < 1.2 ? 1 : 0.15);
-      tp.skis = hasSkis ? 3 : 0;
-      tp.poles = false;
-      if (this.crashSpin < 0.45) {
-        tp.rootRoll += this.crashSpin * 14;
-        rate = 30;
-      }
+      crashPose(tp, 0, time, 0.15); // replaced by the ragdoll below
     } else if (mode === "lift") {
       if (seated) {
         seatedPose(tp, time, this.seed, hasSkis && !gondola);
@@ -413,11 +426,35 @@ export class RemotePlayer {
     if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
 
     // brawling: knocked flat, or a swing in progress (arm overlay)
-    if ((mode === "walk" || mode === "ski") && flags & F.down) {
-      crashPose(tp, 0, time, 0.15);
-      tp.skis = hasSkis && mode === "ski" ? 3 : 0;
+    const down = (mode === "walk" || mode === "ski") && (flags & F.down) !== 0;
+    const fallen = mode === "crashed" || down;
+    if (fallen) {
+      // crashed / knocked down: the same ragdoll as the local player (src/npc/ragdoll.ts)
+      const key = mode === "crashed" ? "c" : "d";
+      if (!this.fall) this.fall = new FallAnim(this.lastYaw, this.seed * 0.137, null);
+      if (key !== this.fallKey) this.fall.kick(Math.min(4, Math.hypot(this.velX, this.velZ) * 0.6 + 0.8));
+      this.fallKey = key;
+      this.upT = flags & F.gettingUp ? this.upT + dt : 0;
+      FIN.vx = this.velX;
+      FIN.vz = this.velZ;
+      FIN.lieYaw = s.yaw;
+      FIN.back = !(flags & F.tuck);
+      FIN.hands = down && (flags & F.plough) !== 0;
+      FIN.roll = mode === "crashed";
+      FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
+      groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
+      this.fall.update(dt, FIN);
+      this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
+      tp.skis = hasSkis && (mode === "crashed" || mode === "ski") ? 3 : 0;
       tp.poles = false;
-      rate = 18;
+      rate = 16;
+    } else {
+      this.fall = null;
+      this.fallKey = "";
+      this.lastYaw = s.yaw;
+    }
+    if (fallen) {
+      /* posed above */
     } else if (mode === "walk" || mode === "ski") {
       const sw = (flags & F.swingA ? 1 : 0) | (flags & F.swingB ? 2 : 0);
       if (sw === 1) {
@@ -440,6 +477,7 @@ export class RemotePlayer {
     const tgt = tp as unknown as Record<string, number>;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key];
     this.pose.skis = tp.skis;
     this.pose.poles = tp.poles;
     this.pose.board = tp.board;
@@ -465,6 +503,7 @@ export class RemotePlayer {
       prop.position.set(s.x, y + (prop === this.gondola ? 0.2 : 0), s.z);
       prop.rotation.set(0, s.yaw, 0);
     }
+    if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt); // (crash) dents / rollover of their car
     let cy = y;
     let bx = s.x, bz = s.z;
     if (mode === "drive" && s.veh > 0) {
@@ -479,7 +518,10 @@ export class RemotePlayer {
     else if (mode === "ride") cy = y + seatLift(rideKind ?? "car");
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
-    batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod);
+    // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
+    const onSnow = (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3;
+    cy -= this.sink.update(onSnow ? snowSinkAt(bx, bz) : 0, dt);
+    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;
     this.held.y = cy;

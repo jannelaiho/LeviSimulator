@@ -1,4 +1,6 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
+import { brawlState } from "./brawl";
+import { stepFall } from "./fall";
 import { CRASH_LINES } from "./items";
 import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
@@ -37,7 +39,10 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
 export function crash(s: SimState, line?: string): void {
   const p = s.player;
   p.mode = "crashed";
-  p.crashT = 3.5;
+  p.crashT = 3.5; // baseline; callers raise it for harder hits (sim/fall.ts reads it as extra severity)
+  p.fall = null; // sim/fall.ts starts the slide from the current velocity on the next tick
+  p.trip = null;
+  p.wobble = 0;
   p.trick = null;
   p.tuck = false;
   p.plough = false;
@@ -53,6 +58,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   const st = s.stats;
   const drunk = st.intox / 100;
   sampleSurface(s, w);
+  if (p.fall) p.fall = null;
 
   let tvx = 0;
   let tvz = 0;
@@ -81,14 +87,39 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.vx += (tvx - p.vx) * k;
   p.vz += (tvz - p.vz) * k;
 
-  // Random stumbles when drunk
-  if (drunk > 0.35 && rand(s) < dt * (drunk - 0.35) * 0.7) {
-    const a = rand(s) * Math.PI * 2;
-    const f = 2 + 3 * drunk;
+  // Drunk trips: a stumble step or two to catch yourself, and now and then down onto your hands
+  if (p.trip) {
+    p.trip.t += dt;
+    if (p.trip.t >= p.trip.dur) p.trip = null;
+  }
+  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt);
+  if (drunk > 0.35 && !p.trip && rand(s) < dt * (drunk - 0.35) * 0.7) {
+    const sp = Math.hypot(p.vx, p.vz);
+    // mostly a toe catching: the body pitches the way it was going
+    const a = sp > 0.6 ? Math.atan2(p.vz, p.vx) + (rand(s) - 0.5) * 1.2 : rand(s) * Math.PI * 2;
+    const down = drunk > 0.6 && rand(s) < (drunk - 0.55) * (inp.run ? 0.9 : 0.5);
+    const b = brawlState(s);
+    if (down && b.downT <= 0 && b.swing === null) {
+      b.downT = b.downTotal = 1.4 + drunk * 1.2;
+      b.downBack = false;
+      b.downHands = true;
+      p.yaw = Math.atan2(-Math.cos(a), -Math.sin(a));
+      const v = Math.max(sp, 1.2) * 0.7;
+      p.vx = Math.cos(a) * v;
+      p.vz = Math.sin(a) * v;
+      p.stumbleX = p.stumbleZ = 0;
+      if (s.cooldown.stumbleMsg <= 0) {
+        toast(s, pick(s, ["Down you go, onto your hands. The snow is very close and very cold.", "Your feet stay, the rest of you leaves. Hands first, luckily.", "You trip over absolutely nothing and end up on all fours."]), "drunk");
+        s.cooldown.stumbleMsg = 90;
+      }
+      return;
+    }
+    const f = 1.2 + 1.8 * drunk + sp * 0.15;
     p.stumbleX += Math.cos(a) * f;
     p.stumbleZ += Math.sin(a) * f;
+    p.trip = { t: 0, dur: 0.5 + 0.35 * drunk, ang: a };
     if (s.cooldown.stumbleMsg <= 0) {
-      toast(s, pick(s, ["You trip over absolutely nothing.", "The ground moved. Definitely the ground.", "Whoa! Ice. Invisible, personal ice.", "You perform an accidental pirouette."]), "drunk");
+      toast(s, pick(s, ["You trip over absolutely nothing.", "The ground moved. Definitely the ground.", "Whoa! Ice. Invisible, personal ice.", "A couple of quick steps and you catch yourself. Smooth. Ish."]), "drunk");
       s.cooldown.stumbleMsg = 90;
     }
   }
@@ -120,10 +151,17 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
         return;
       }
       if (drunk > 0.6 && rand(s) < (drunk - 0.6) * 0.5) {
-        p.stumbleX += (rand(s) - 0.5) * 6;
-        p.stumbleZ += (rand(s) - 0.5) * 6;
-        quip(s, pick(s, ["You stick the landing. With your face.", "Gravity: 1, You: 0."]), "drunk");
-      }
+        // landing goes wrong: down onto the hands
+        const b = brawlState(s);
+        if (b.downT <= 0) {
+          b.downT = b.downTotal = 1.6 + drunk;
+          b.downBack = false;
+          b.downHands = true;
+          p.vx *= 0.6;
+          p.vz *= 0.6;
+        }
+        quip(s, pick(s, ["You stick the landing. With your hands. And knees.", "Gravity: 1, You: 0."]), "drunk");
+      } else if (drunk > 0.35) p.wobble = 0.5 + drunk * 0.4;
     }
   } else {
     p.y = ground;
@@ -144,6 +182,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   const st = s.stats;
   const drunk = st.intox / 100;
   sampleSurface(s, w);
+  if (p.fall) p.fall = null;
+  if (p.trip) p.trip = null;
+  if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
 
   // Drunk steering: delayed response + slow wobble
   const rate = 12 * (1 - 0.85 * drunk) + 0.8;
@@ -295,6 +336,8 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       st.fun += p.airTime * 4;
       if (p.airTime > 1.2) quip(s, `Big air! ${p.airTime.toFixed(1)} s`, "good", 20);
     }
+    // sketchy (hard, or drunk) landing that you still ride away: arms out, balance wobble
+    if (!bad && (vn < -8 || (drunk > 0.45 && p.airTime > 0.5))) p.wobble = clamp(0.35 + Math.max(0, -vn - 8) * 0.08 + drunk * 0.4, 0.3, 1.3);
     if (!bad && (vn < -17 || (vn < -12 && drunk > 0.6))) crash(s, "You landed like a dropped wardrobe. YARD SALE!");
     p.airTime = 0;
   } else {
@@ -354,23 +397,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 
 // ---------------------------------------------------------------- CRASHED
 export function stepCrashed(s: SimState, w: SimWorld, dt: number): void {
-  const p = s.player;
-  const k = Math.exp(-2.5 * dt);
-  p.vx *= k;
-  p.vz *= k;
-  p.vy = 0;
-  p.x += p.vx * dt;
-  p.z += p.vz * dt;
-  collide(s, w, 0.4);
-  p.y = w.heightAt(p.x, p.z);
-  p.grounded = true;
-  p.speed = Math.hypot(p.vx, p.vz);
-  p.crashT -= dt;
-  if (p.crashT <= 0) {
-    p.mode = s.stats.hasSkis ? "ski" : "walk"; // no skis: e.g. bailed out of a moving car
-    p.vx = p.vy = p.vz = 0;
-    p.steer = 0;
-  }
+  stepFall(s, w, dt); // slide / tumble with friction, lie, get up (sim/fall.ts)
 }
 
 // ---------------------------------------------------------------- LIFT

@@ -76,6 +76,11 @@ export const F = {
   pole: 256,
   cup: 4096,
   // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
+  // (crash) mode "drive" outdoors only (reuse the indoor-only sing/sleep/plunge bits; no server change):
+  // 2-bit damage bucket (0 <25, 1 <60, 2 <100, 3 wrecked) and "rolled over / tumbling"
+  carDmgA: 512,
+  carDmgB: 1024,
+  carFlip: 2048,
   swingA: 8192,
   swingB: 16384,
   down: 32768,

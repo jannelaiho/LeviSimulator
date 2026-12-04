@@ -44,6 +44,47 @@ export interface VehicleState {
   braking: boolean;
   drift: number;
   stolen: boolean;
+  // ---- crash damage (sim/carCrash.ts; all optional so old saves load; cleared by a tow / repair)
+  /** crumple 0..1 per zone: [front, rear, left, right] */
+  dent?: number[];
+  /** bumpers [front, rear]: 0 fine, 1 hanging off one side, 2 fell off */
+  bumper?: number[];
+  /** the airbag went off (big frontal hit) */
+  airbag?: boolean;
+  /** cracked windscreen */
+  cracked?: boolean;
+  /** yaw rate from a collision (rad/s, decays) */
+  spinV?: number;
+  /** vertical speed (m/s) while following the ground / flying off a kicker */
+  vy?: number;
+  /** airborne (off a kicker / crest) */
+  air?: boolean;
+  /** how far the body has sunk into deep snow (m, render hint; see vehicleSink() in sim/vehicle.ts) */
+  sink?: number;
+  /** tumbling / lying on its side or roof (null = on its wheels) */
+  flip?: FlipState | null;
+}
+
+/** A rollover (sim/carCrash.ts). Render: body roll (z) / pitch (x) about the car's middle. */
+export interface FlipState {
+  roll: number;
+  pitch: number;
+  /** angular rates rad/s */
+  vr: number;
+  vp: number;
+  /** settled on its side / roof (false = still tumbling or flying) */
+  rest: boolean;
+  /** pushing it back onto its wheels 0..1 */
+  push: number;
+  /** quarter-turns counted so far (damage + crunch per quarter) */
+  q: number;
+}
+
+/** Hinaus (tow + repair) on its way to a vehicle (sim/carCrash.ts). */
+export interface TowState {
+  id: number;
+  t: number;
+  fee: number;
 }
 
 export interface PoliceState {
@@ -145,6 +186,12 @@ export interface DriveState {
   snowMsgCd?: number;
   /** passenger in another player's vehicle (player mode "drive", current -1) */
   ride?: RideState | null;
+  /** (crash) Hinaus-Pertti is on his way (sim/carCrash.ts) */
+  tow?: TowState | null;
+  /** (crash) vehicle id being pushed back onto its wheels (-1 = none; render hint) */
+  pushing?: number;
+  /** (crash) other players standing next to that vehicle, helping (render/net side sets it) */
+  pushHelpers?: number;
 }
 
 /** Everything the player can ask for (wrapped as Command { type: "drive" }). */
@@ -164,4 +211,6 @@ export type DriveCommand =
   /** get out of the ride; why = the driver left / vanished (then we are dropped beside the car, no jumping) */
   | { a: "hopOut"; why?: string }
   | { a: "stealSkis"; itemId: number; board: boolean; x: number; z: number }
+  /** (crash) phone "Hinaus": tow truck comes and fixes your (most recent / nearest) damaged vehicle for a fee */
+  | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number };

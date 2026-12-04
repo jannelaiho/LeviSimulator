@@ -56,7 +56,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   },
   bottle: {
     name: "Empty bottle", a: "an empty bottle", dmg: 1.9, reach: 1.6, speed: 0.9, push: 1.4, dur: 1, strength: 2, throwable: true,
-    hit: ["KLIRR!"], breakText: "KLIRR! The bottle shatters. Pantti money: gone.", snd: "glass", pitch: 1, heat: 6, blood: 1.4,
+    hit: ["KLIRR!"], breakText: "The bottle shatters. Pantti money: gone.", snd: "glass", pitch: 1, heat: 6, blood: 1.4,
   },
   fish: {
     name: "Frozen fish", a: "a frozen fish", dmg: 1.2, reach: 1.8, speed: 0.8, push: 1.1, dur: 12, strength: 1, throwable: false,

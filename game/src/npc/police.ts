@@ -116,7 +116,7 @@ const FREE_R = 2.6;
 const UNREACH_T = 12;
 
 const SHOUTS = ["Seis! Poliisi!", "Pysähdy!", "Seis tai… tai… SEIS!", "Poliisi! Seis!", "Älä juokse!", "Hei! Sinä siellä!", "Pysähdy heti!", "Me tiedetään missä sun hotelli on!", "Juokseminen on turhaa!"];
-const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "*KLONK*"];
+const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "Auts!"];
 const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
 const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
 const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!"];

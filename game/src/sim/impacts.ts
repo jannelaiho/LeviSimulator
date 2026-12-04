@@ -18,7 +18,7 @@ const RUN_OVER = [
   "Human bowling: STRIKE! Somebody is already dialling 112.",
   "You hit a pedestrian. They bounce surprisingly well. Witnesses are filming.",
   "Vakuutus! (Insurance!) …does not cover \"I was looking at the northern lights\".",
-  "KA-BLAM! A tourist goes for an unscheduled flight. The poliisi will want a word.",
+  "A tourist goes for an unscheduled flight. The poliisi will want a word.",
   "That person is fine. Angry, cold and fine. The poliisi are less fine about it.",
   "Pedestrian launched. Style points: 9.5. Legal points: minus a lot.",
 ];
@@ -26,9 +26,9 @@ const RUN_OVER_KID = ["You bowled over a kid. They think it was AMAZING. Their p
 const RUN_OVER_DEER = [
   "Poro-kolari! You hit a reindeer. It gets up, looks offended and trots off. Your bonnet does not.",
   "Reindeer vs. car: reindeer wins on points. The herder will send you an invoice.",
-  "BOING. That reindeer weighs as much as a fridge and is twice as stubborn.",
+  "That reindeer weighs as much as a fridge and is twice as stubborn.",
 ];
-const RUN_OVER_PLAYER = ["You ran over another tourist. Online. In front of everyone.", "Splat! Another player goes flying. The group chat will hear about this."];
+const RUN_OVER_PLAYER = ["You ran over another tourist. Online. In front of everyone.", "Another player goes flying. The group chat will hear about this."];
 const SKI_INTO_PERSON = [
   "You skied straight into somebody. Yard sale for two!",
   "STRIKE! You took out a fellow skier. Skis, poles and apologies everywhere.",
@@ -42,7 +42,7 @@ const SKI_INTO_PROP: Record<string, string> = {
   bench: "You skied into a bench. The bench was not impressed.",
   sign: "You hugged a signpost at speed. The sign now points at the sky.",
   rack: "You skied into a ski rack. Now there are a LOT of skis on the ground.",
-  fence: "Through the fence! Like a cartoon. It hurt like a real one.",
+  fence: "Through the fence. It hurt exactly as much as it looked.",
   lamp: "You hit a lamp post. Classic.",
   sledge: "You flattened a kid's sledge. It was a nice sledge.",
   heater: "You skied into an engine-heater post. Somebody's car won't start tomorrow.",
@@ -52,12 +52,12 @@ const SKI_INTO_PROP: Record<string, string> = {
 const PROP_TOASTS = [
   "Municipal property: demolished. Fun: extremely high.",
   "That was street furniture. Now it's street furniture on the ground.",
-  "KLONK! The town's maintenance crew just got overtime.",
+  "The town's maintenance crew just got overtime.",
 ];
 const FLATTENED = [
   "You get run over. You fly. You land. Lapland is very soft and very cold.",
-  "Hit by a car! You do a triple axel into a snowbank. The judges give it a 6.",
-  "WHUMP. You're on the bonnet, then you're not. Mostly bruised pride.",
+  "Hit by a car! You roll over the bonnet into a snowbank. The judges give it a 6.",
+  "You're on the bonnet, then you're not. Mostly bruised pride.",
 ];
 
 /** A vehicle the player drives hit something alive at `kmh`. */
@@ -84,7 +84,7 @@ export function smashProp(s: SimState, kind: string, kmh: number): void {
   d.heat = clamp(d.heat + (kind === "lamp" ? 4 : 1.5), 0, 100);
   if (kmh > 25 && d.msgCd <= 0) {
     d.msgCd = 8;
-    toast(s, kind === "snowman" ? "POOF! You drove through a snowman. Its carrot nose is on your windscreen." : kind === "lamp" ? "You knocked over a lamp post. That street is a little darker now." : pick(s, PROP_TOASTS), "info");
+    toast(s, kind === "snowman" ? "You drove through a snowman. Its carrot nose is on your windscreen." : kind === "lamp" ? "You knocked over a lamp post. That street is a little darker now." : pick(s, PROP_TOASTS), "info");
   }
 }
 
@@ -99,8 +99,10 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : SKI_INTO_PROP[into] ?? "YARD SALE!";
   if (p.mode === "ski") crash(s, line);
   else {
-    // on foot (running into things): just fall over
+    // on foot (running into things): bounce off and go down on your back
     b.downT = b.downTotal = 2.2;
+    b.downBack = true;
+    b.downHands = false;
     toast(s, line, "bad");
   }
   p.vx = vx;

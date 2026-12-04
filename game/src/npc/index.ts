@@ -8,7 +8,8 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { LOD, type Body, type Ctx } from "./common";
-import { Brawl, headPos, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
+import { SnowPuffs } from "../fx/snowPuff";
+import { Brawl, type AttackKind, type AttackResult, type PlayerHit } from "./fight";
 import { playFx } from "./fightfx";
 import { audio } from "../audio";
 import { Pedestrians } from "./pedestrians";
@@ -60,6 +61,8 @@ export class NpcSystem {
   readonly root = new THREE.Group();
   readonly bubbles: Bubbles;
   readonly brawl = new Brawl();
+  /** powder kicked up where bodies hit the snow (replaces the old comic impact text) */
+  readonly puffs: SnowPuffs;
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
   private skiers: Skiers;
@@ -88,6 +91,7 @@ export class NpcSystem {
 
   constructor(scene: THREE.Scene, private world: World, overlayParent: HTMLElement, seed = 1) {
     this.root.name = "npcs";
+    this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);
     this.skiers = new Skiers(world, seed * 202);
     this.riders = new LiftRiders(scene, world, seed * 303);
@@ -119,20 +123,29 @@ export class NpcSystem {
       playFx(h.strength > 1 ? "big" : "hit", 0.5);
       if (h.by === "deer") playFx("boing", 0.6);
       this.onPlayerHit?.(h);
+      if (h.strength > 1) this.snowPuff(this.ctx.px, this.ctx.pz, 0.6);
     };
     this.brawl.onBurst = (text, x, y, z, big) => this.burst(text, x, y, z, big);
     this.brawl.onLand = (b, final) => {
       audio.play(final ? "tumble" : "thump", b, { gain: final ? 0.8 : 0.6, pitch: b.kind === "kid" ? 1.3 : 1 });
       if (final && b.kind !== "deer" && this.rng.chance(0.5)) audio.play("groan", b, { gain: 0.6 });
+      this.snowPuff(b.x, b.z, 1.1, b.fight?.vx ?? 0, b.fight?.vz ?? 0);
     };
-    this.brawl.onStars = (b, seconds) => {
-      const p = new THREE.Vector3();
-      this.bubbles.say("★ ✦ ★", headPos(b, p), { cls: "stars", seconds, follow: () => (b.fight?.mode === "down" ? headPos(b, p).setY(p.y + 0.15) : null) });
-    };
+    this.brawl.onPuff = (x, z, amount) => this.snowPuff(x, z, amount);
   }
 
-  private burst(text: string, x: number, y: number, z: number, big: boolean): void {
-    this.bubbles.say(text, new THREE.Vector3(x, y, z), { cls: "pow", small: !big, seconds: 0.9 });
+  /**
+   * Impact feedback at a world point. Formerly a comic "POW!" text burst; now the hit itself (sound,
+   * knockback, the fall animation) carries it, plus a little powder for the big ones. `text` is ignored.
+   */
+  private burst(_text: string, x: number, _y: number, z: number, big: boolean): void {
+    if (big) this.snowPuff(x, z, 0.5);
+  }
+
+  /** Powder kicked up from the snow under (x, z) (outdoors only). */
+  snowPuff(x: number, z: number, amount = 1, dirX = 0, dirZ = 0): void {
+    if (!this.enabled || this.ctx.pmode === "inside") return;
+    this.puffs.spawn(x, z, amount, dirX, dirZ);
   }
 
   /** Call once per render frame, after the camera has been placed. dt = 0 while paused. */
@@ -145,6 +158,7 @@ export class NpcSystem {
     this.scaleQuality();
     const t0 = performance.now();
     this.time += dt;
+    this.puffs.update(dt);
     const c = this.ctx;
     c.time = this.time;
     c.dt = Math.min(dt, 0.1);
@@ -351,7 +365,7 @@ export class NpcSystem {
   say(text: string, x: number, y: number, z: number): void {
     this.bubbles.say(text, new THREE.Vector3(x, y, z));
   }
-  /** Comic impact text at a world point. */
+  /** Impact feedback at a world point (no comic text any more: a powder puff for big hits; see burst()). */
   pow(text: string, x: number, y: number, z: number, big = true): void {
     this.burst(text, x, y, z, big);
   }

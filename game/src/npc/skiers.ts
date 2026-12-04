@@ -9,10 +9,14 @@ import { boardPose, crashPose, idlePose, skiPose } from "./anim";
 import { lodFor, slopeLife, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
+import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
 
 const STEP = 4;
+/** seconds of a fall spent getting back up */
+const FALL_UP = 1.4;
+const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
 const MAX_SKIERS = 160;
 const SPAWN_R = 700;
 const DESPAWN_R = 850;
@@ -51,6 +55,8 @@ interface Skier extends Body {
   /** >0 lying in the snow */
   fallT: number;
   fallStyle: number;
+  /** the fall animation (src/npc/ragdoll.ts) while fallT > 0 */
+  fa?: FallAnim | null;
   /** >0 stopped for a breather */
   restT: number;
   leader: Skier | null;
@@ -388,7 +394,8 @@ export class Skiers {
       }
       if (sk.fallT > 0) {
         sk.fallT -= dt;
-        sk.v = Math.max(0, sk.v - 12 * dt);
+        // sliding on the snow after losing the skis: friction, more when fast
+        sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
       } else if (sk.restT > 0 || sk.talkT > 0) {
         sk.restT -= dt;
         sk.v = Math.max(0, sk.v - 6 * dt);
@@ -623,13 +630,25 @@ export class Skiers {
         continue;
       }
       if (sk.fallT > 0) {
-        crashPose(pose, sk.fallStyle, c.time, sk.fallT > 1.5 ? 0.6 : 0.1);
+        // wipe-out: topple / tumble / slide, lie a moment, get up (shared ragdoll)
+        if (!sk.fa) sk.fa = new FallAnim(sk.yaw, hash01(sk.seed * 7.7), null);
+        FIN.vx = -Math.sin(sk.yaw) * sk.v;
+        FIN.vz = -Math.cos(sk.yaw) * sk.v;
+        FIN.lieYaw = sk.yaw;
+        FIN.back = sk.fallStyle !== 0;
+        FIN.roll = !sk.board;
+        FIN.getUp = sk.fallT < FALL_UP ? 1 - sk.fallT / FALL_UP : -1;
+        groundNormal((x, z) => this.world.heightAt(x, z), sk.x, sk.z, FIN as { nx: number; ny: number; nz: number });
+        sk.fa.update(c.dt, FIN);
+        sk.fa.apply(pose, yaw, sk.look.scale ?? 1, c.time);
         if (sk.board) pose.board = true;
         else pose.skis = 3;
       } else if (sk.board) {
+        sk.fa = null;
         boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
         yaw += Math.PI / 2;
       } else {
+        sk.fa = null;
         const lean = clamp((sk.yawRate * sk.v) / 9.8, -0.75, 0.75);
         skiPose(pose, sk.v > 0.5 ? lean : 0, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);
         if (sk.v < 0.5) {

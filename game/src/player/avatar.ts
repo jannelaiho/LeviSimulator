@@ -10,12 +10,20 @@ import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
 import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose } from "../npc/anim";
 import { playerLook } from "../npc/look";
+import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
+import { downGetUp } from "../sim/fall";
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR",
+  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
 ] as const;
+/** body-frame fields the ragdoll drives directly (no smoothing while falling) */
+const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
+const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: null, getUp: -1, roll: false, nx: 0, ny: 1, nz: 0 };
+const _fq = new THREE.Quaternion();
+const _fq2 = new THREE.Quaternion();
+const _UP = new THREE.Vector3(0, 1, 0);
 
 function chairProp(): THREE.Group {
   const g = new THREE.Group();
@@ -65,11 +73,22 @@ export class Avatar {
   private lean = 0;
   private tuckAmt = 0;
   private prevMode = "";
-  private crashStyle = 0;
-  private crashSpin = 0;
+  /** falls / knockdowns (src/npc/ragdoll.ts) */
+  private fall: FallAnim | null = null;
+  private fallKey = "";
+  private fallT = 0;
+  private prevDownT = 0;
+  private lastYaw = 0;
+  // landing absorb (knees soak up the impact)
+  private airVy = 0;
+  private wasGrounded = true;
+  private absorbA = 0;
+  private absorbT = 9;
+  /** terrain height (main.ts): falls follow the slope */
+  heightAt: ((x: number, z: number) => number) | null = null;
   /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
   gearOff = false;
-  /** how long the crash tumble (rolling) lasts, seconds (yardSale.ts makes big crashes roll longer) */
+  /** legacy: how long the crash tumble lasted (the ragdoll now follows the sim's slide speed) */
   rollFor = 0.45;
   private chair = chairProp();
   private gondola = gondolaProp();
@@ -105,19 +124,30 @@ export class Avatar {
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
     this.root.visible = mode !== "inside";
+    // orientation a mid-air trick left the body in (main.ts applyTrickRotation): a crash starts from it
+    const trickQ = _fq2.copy(this.root.quaternion);
     this.root.rotation.set(0, 0, 0);
     const drunk = st.intox / 100;
     const k = 1 - Math.exp(-8 * dt);
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : 0) - this.tuckAmt) * k;
-    if (mode === "crashed" && this.prevMode !== "crashed") {
-      this.crashStyle = Math.floor(Math.random() * 3);
-      this.crashSpin = 0;
-    }
     const liftType = mode === "lift" && p.liftId ? this.liftTypes.get(p.liftId) ?? "chair_lift" : "";
-    const snap = mode !== this.prevMode;
+    // snap the pose only between unrelated modes (lifts, interiors, vehicles); falls and get-ups blend
+    const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
+    const snap = mode !== this.prevMode && !(soft(mode) && soft(this.prevMode));
     this.prevMode = mode;
+    // landing: knees soak up the impact (bigger drop = deeper)
+    if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
+    else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
+      this.absorbA = Math.min(1.2, Math.max(0, -this.airVy - 1.5) / 7);
+      this.absorbT = 0;
+    }
+    if (p.grounded) this.airVy = 0;
+    this.wasGrounded = p.grounded;
+    this.absorbT += dt;
+    const fallen = this.fallFrame(p, dt, trickQ);
+    if (!fallen) this.lastYaw = p.yaw;
 
     const t = this.target;
     let rate = 14;
@@ -138,10 +168,11 @@ export class Avatar {
       t.rootPitch += -sf * 0.06;
       t.rootRoll += -sr * 0.06;
       const flail = Math.min(1, Math.hypot(p.stumbleX, p.stumbleZ) / 3);
-      t.armOutL += flail * 1.1;
-      t.armOutR += flail * 1.1;
-      t.shL += flail * Math.sin(time * 13) * 0.6;
-      t.shR -= flail * Math.sin(time * 11) * 0.6;
+      t.armOutL += flail * 0.8;
+      t.armOutR += flail * 0.8;
+      t.shL += flail * 0.45;
+      t.shR += flail * 0.35;
+      if (p.trip) tripStep(t, p, Math.min(1, p.trip.t / p.trip.dur), Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz, Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz);
       if (!p.grounded) {
         // on-foot jump: knees tucked, arms up
         t.kneeL += 0.9;
@@ -157,34 +188,13 @@ export class Avatar {
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
-      if (!p.grounded) {
-        // flailing in the air
-        const f = Math.min(1, p.airTime * 2);
-        t.shL += Math.sin(time * 14) * 1.2 * f;
-        t.shR += Math.sin(time * 14 + 2) * 1.2 * f;
-        t.armOutL += 0.6 * f;
-        t.armOutR += 0.6 * f;
-        t.kneeL += Math.sin(time * 9) * 0.3 * f;
-        t.rootPitch = Math.sin(time * 6) * 0.12 * f;
-      }
+      if (!p.grounded) airPose(t, p.airTime, time);
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 12;
     } else if (mode === "crashed") {
-      this.crashSpin += dt;
-      if (p.crashT < 0.9) {
-        // getting up
-        crashPose(t, 2, time, 0.6);
-        t.skis = this.gearOff ? 0 : 3;
-      } else {
-        crashPose(t, this.crashStyle === 2 ? 0 : this.crashStyle, time, this.crashSpin < 1.2 ? 1 : 0.15);
-        t.skis = this.gearOff ? 0 : 3;
-        if (this.crashSpin < this.rollFor) {
-          // tumbling (rolling over and over for big crashes)
-          t.rootRoll += this.crashSpin * 14;
-          t.rootY = Math.abs(Math.sin(this.crashSpin * 7)) * 0.35;
-          rate = 30;
-        }
-      }
+      if (fallen) rate = 16;
+      else crashPose(t, 0, time, 0.15);
+      t.skis = this.gearOff || !st.hasSkis ? 0 : 3;
       t.poles = false;
     } else if (mode === "lift") {
       if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
@@ -252,7 +262,41 @@ export class Avatar {
       t.rootRoll += Math.sin(time * 2.2) * 0.06;
     }
     const fr = this.fight;
-    if (fr && (mode === "walk" || mode === "ski")) rate = this.fightPose(t, fr, time, rate);
+    if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
+    if (fallen && this.fall) {
+      // falling / lying / getting up: the ragdoll owns the whole pose
+      const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
+      this.fall.apply(t, p.yaw, 1, time);
+      t.skis = skis;
+      t.poles = false;
+      rate = 16;
+    }
+    if (!fallen && (mode === "walk" || mode === "ski")) {
+      // landing absorb + balance wobble after a sketchy landing
+      if (this.absorbA > 0.02 && this.absorbT < 1) {
+        const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
+        t.crouch += 0.16 * c;
+        t.kneeL += 0.55 * c;
+        t.kneeR += 0.55 * c;
+        t.hipL += 0.35 * c;
+        t.hipR += 0.35 * c;
+        t.torsoPitch += 0.3 * c;
+        t.shL += 0.35 * c;
+        t.shR += 0.35 * c;
+        rate = Math.max(rate, 26);
+      }
+      const wb = Math.min(1, p.wobble ?? 0);
+      if (wb > 0 && p.grounded) {
+        t.armOutL += 0.9 * wb;
+        t.armOutR += 0.9 * wb;
+        t.shL += (0.5 + Math.sin(time * 7.5) * 0.6) * wb;
+        t.shR += (0.5 + Math.sin(time * 7.5 + Math.PI) * 0.6) * wb;
+        t.torsoRoll += Math.sin(time * 5.2) * 0.18 * wb;
+        t.rootRoll += Math.sin(time * 4.1 + 1) * 0.05 * wb;
+        t.torsoPitch -= 0.1 * wb;
+        rate = Math.max(rate, 18);
+      }
+    }
     // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
@@ -262,6 +306,7 @@ export class Avatar {
     const tgt = t as unknown as Record<string, number>;
     const a = snap ? 1 : 1 - Math.exp(-rate * dt);
     for (const key of NUM_KEYS) cur[key] += (tgt[key] - cur[key]) * a;
+    if (fallen) for (const key of ROOT_KEYS) cur[key] = tgt[key]; // the ragdoll smooths its own body frame
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;
     this.pose.board = t.board;
@@ -278,16 +323,61 @@ export class Avatar {
     this.batch.end();
   }
 
+  /** Advance the fall animation (crash / knockdown / trip). Returns true while the body is down. */
+  private fallFrame(p: PlayerState, dt: number, trickQ: THREE.Quaternion): boolean {
+    const b = this.fight;
+    const crashed = p.mode === "crashed";
+    const down = !crashed && (p.mode === "walk" || p.mode === "ski") && !!b && b.downT > 0;
+    if (!crashed && !down) {
+      this.fall = null;
+      this.fallKey = "";
+      this.prevDownT = 0;
+      return false;
+    }
+    const f = p.fall ?? null;
+    const key = crashed ? "c" : "d";
+    const again = (crashed && !!f && f.t < this.fallT - 1e-3) || (down && b!.downT > this.prevDownT + 0.05);
+    if (!this.fall || key !== this.fallKey || again) {
+      if (!this.fall) {
+        // start from standing (or from the trick rotation the landing went wrong in)
+        const tricked = Math.abs(trickQ.w) < 0.9999;
+        const from = tricked ? _fq.copy(trickQ).multiply(_fq2.setFromAxisAngle(_UP, this.lastYaw)) : null;
+        this.fall = new FallAnim(this.lastYaw, Math.random(), from);
+      }
+      this.fall.kick(Math.min(4, Math.hypot(p.vx, p.vz) * 0.6 + 0.8));
+    }
+    this.fallKey = key;
+    this.fallT = f?.t ?? 0;
+    this.prevDownT = b?.downT ?? 0;
+    FIN.vx = p.vx;
+    FIN.vz = p.vz;
+    FIN.air = 0;
+    FIN.lieYaw = p.yaw;
+    if (crashed) {
+      FIN.back = f ? f.back : null;
+      FIN.hands = false;
+      FIN.roll = f?.roll ?? false;
+      FIN.getUp = f ? (f.phase === 2 ? f.pt / Math.max(0.1, f.up) : -1) : p.crashT < 0.9 ? 1 - p.crashT / 0.9 : -1;
+    } else {
+      const up = downGetUp(b!.downTotal);
+      FIN.back = b!.downBack ?? true;
+      FIN.hands = !!b!.downHands;
+      FIN.roll = false;
+      FIN.getUp = b!.downT < up ? 1 - b!.downT / up : -1;
+    }
+    const pos = this.root.position;
+    if (this.heightAt) groundNormal(this.heightAt, pos.x, pos.z, FIN as { nx: number; ny: number; nz: number });
+    else {
+      FIN.nx = FIN.nz = 0;
+      FIN.ny = 1;
+    }
+    this.fall.update(dt, FIN);
+    return true;
+  }
+
   /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */
   private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
-    if (b.downT > 0) {
-      // flat on the back, limbs twitching; sits up for the last second
-      const up = b.downT < 0.9;
-      crashPose(t, up ? 2 : 0, time, up ? 0.6 : 0.25);
-      t.skis = t.skis === 1 ? 3 : t.skis;
-      t.poles = false;
-      return 16;
-    }
+    if (b.downT > 0) return rate; // knocked down: the ragdoll poses it (fallFrame)
     const sw = b.swing;
     if (!sw) {
       if (b.calm < 2.5) {
@@ -348,4 +438,58 @@ export function poleStroke(t: Pose, phase: number): void {
   t.poleL = t.poleR = -1.2 - 0.5 * push;
   t.torsoPitch += 0.4 * push;
   t.crouch += 0.05 * push;
+}
+
+/** Skiing through the air: balanced, knees up a little, arms forward; a slow arm circle on big air. */
+export function airPose(t: Pose, airTime: number, time: number): void {
+  const f = Math.min(1, airTime * 3);
+  t.shL += 0.35 * f;
+  t.shR += 0.35 * f;
+  t.armOutL += 0.3 * f;
+  t.armOutR += 0.3 * f;
+  t.hipL += 0.25 * f;
+  t.hipR += 0.25 * f;
+  t.kneeL += 0.35 * f;
+  t.kneeR += 0.35 * f;
+  t.crouch += 0.06 * f;
+  const big = Math.min(1, Math.max(0, airTime - 1.1) * 1.5);
+  if (big > 0) {
+    t.shL += Math.sin(time * 4.2) * 0.45 * big;
+    t.shR += Math.sin(time * 4.2 + Math.PI) * 0.45 * big;
+    t.armOutL += 0.35 * big;
+    t.armOutR += 0.35 * big;
+  }
+}
+
+/**
+ * A drunk trip on foot (PlayerState.trip): the body pitches the way it tripped, one leg shoots out to
+ * catch it, arms reach out; u = 0..1 through the stumble, (sf, sr) = trip direction in body space.
+ */
+export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: number): void {
+  const k = Math.sin(Math.min(1, u) * Math.PI);
+  const lean = 0.3 * k;
+  t.rootPitch -= sf * lean;
+  t.rootRoll -= sr * lean;
+  t.torsoPitch += 0.2 * k * Math.max(0, sf);
+  // the catching leg: the one on the side we're falling towards (forward: alternate by the step phase)
+  const right = sr > 0.2 || (Math.abs(sr) <= 0.2 && u < 0.5);
+  const step = 0.75 * k * Math.max(0.3, Math.abs(sf));
+  if (right) {
+    t.hipR += step * Math.sign(sf || 1);
+    t.kneeR += 0.5 * k;
+    t.legOutR += Math.max(0, sr) * 0.4 * k;
+    t.kneeL += 0.25 * k;
+  } else {
+    t.hipL += step * Math.sign(sf || 1);
+    t.kneeL += 0.5 * k;
+    t.legOutL += Math.max(0, -sr) * 0.4 * k;
+    t.kneeR += 0.25 * k;
+  }
+  t.shL += 0.9 * k;
+  t.shR += 0.8 * k;
+  t.armOutL += 0.6 * k;
+  t.armOutR += 0.6 * k;
+  t.elbowL += 0.3 * k;
+  t.elbowR += 0.3 * k;
+  t.headPitch -= 0.2 * k;
 }

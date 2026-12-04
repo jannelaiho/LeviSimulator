@@ -37,6 +37,7 @@ import { forestRegistry } from "../world/trees";
 import { liftTowers } from "../world/lifts";
 import type { DriveSystem } from ".";
 import { npcCars, type NpcCar } from "./npcBridge";
+import { CrashFx } from "./crash";
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -109,6 +110,8 @@ const CAR_HIT = 2.2; // m/s (~8 km/h): below this a car just nudges people
 export class Impacts {
   readonly props: PropPhysics;
   readonly yard: YardSale;
+  /** (crash) car crash effects, NPC traffic collisions, damage looks (src/drive/crash.ts) */
+  readonly crash: CrashFx;
   private net: Net | null = null;
   private time = 0;
   private bodies: Body[] = [];
@@ -135,10 +138,12 @@ export class Impacts {
     this.yard = new YardSale(d.scene, d.world, d.avatar);
     this.yard.pow = (text, x, y, z, big) => d.npcs.pow(text, x, y, z, big);
     d.drive.peopleHandled = true;
+    this.crash = new CrashFx({ scene: d.scene, world: d.world, npcs: d.npcs, drive: d.drive });
   }
 
   connectNet(net: Net): void {
     this.net = net;
+    this.crash.connectNet(net);
     net.onImpactByPlayer = (kind, nick, ax, az, kmh) => this.hitByPlayer(kind, nick, ax, az, kmh);
   }
 
@@ -153,6 +158,7 @@ export class Impacts {
     this.treeT -= dt;
     this.props.update(dt, p.x, p.z);
     this.yard.update(s, dt, paused);
+    this.crash.update(s, dt, paused);
     if (s.blackout || s.interior) return;
     if (p.mode === "drive") {
       const v = currentVehicle(s);
@@ -333,7 +339,7 @@ export class Impacts {
     const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
     const pts = this.carPoints(v, 0);
     pts.length = 6; // no look-ahead for solid things
-    let worst = 0;
+    let worst = 0, wnx = 0, wnz = 0;
     const push = (tx: number, tz: number, tr: number) => {
       for (let i = 0; i < pts.length; i += 2) {
         const dx = pts[i] - tx, dz = pts[i + 1] - tz;
@@ -350,6 +356,10 @@ export class Impacts {
         }
         const vn = v.vx * nx + v.vz * nz;
         if (vn < 0) {
+          if (-vn > worst) {
+            wnx = nx;
+            wnz = nz;
+          }
           worst = Math.max(worst, -vn);
           v.vx -= 1.3 * vn * nx;
           v.vz -= 1.3 * vn * nz;
@@ -366,7 +376,7 @@ export class Impacts {
     }
     if (worst > 0) {
       v.speed = v.vx * fx + v.vz * fz;
-      registerImpact(s, v, worst);
+      registerImpact(s, v, worst, wnx, wnz);
       if (worst > 3 && this.treeT <= 0) {
         this.treeT = 1.5;
         const x = v.x + fx * sp.len * 0.5, z = v.z + fz * sp.len * 0.5, y = this.d.world.heightAt(x, z);

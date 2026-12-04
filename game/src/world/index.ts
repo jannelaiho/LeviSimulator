@@ -49,6 +49,13 @@ export interface WorldInternals {
   root: THREE.Group;
   /** see-through venue storefronts; main.ts calls venueWindows.update() each outdoor frame */
   venueWindows: VenueWindows;
+  /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
+  ground: {
+    hf: Heightfield;
+    uniforms: import("./terrain").TerrainUniforms;
+    heightTex: THREE.DataTexture;
+    detailTex: THREE.DataTexture;
+  };
 }
 
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<World & WorldInternals> {
@@ -175,6 +182,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     stats,
     root,
     venueWindows,
+    ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex }, // (tracks)
     heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z),
     normalAt: (x, z, out) => {
       if (!jumps.near(x, z)) return hf.normalAt(x, z, out);

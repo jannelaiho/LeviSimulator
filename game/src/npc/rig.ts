@@ -61,6 +61,10 @@ export interface Pose {
   rootPitch: number;
   rootRoll: number;
   rootY: number;
+  /** ragdoll root (src/npc/ragdoll.ts): extra yaw and world-space x/z offset of the body frame (0 = none) */
+  rootYaw: number;
+  rootX: number;
+  rootZ: number;
   crouch: number;
   pelvisYaw: number;
   /** + = forward */
@@ -118,7 +122,7 @@ export interface Pose {
 
 export function newPose(): Pose {
   return {
-    rootPitch: 0, rootRoll: 0, rootY: 0, crouch: 0, pelvisYaw: 0,
+    rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0,
     torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0,
     hipL: 0, hipR: 0, legOutL: 0.03, legOutR: 0.03, kneeL: 0.05, kneeR: 0.05, footPitch: 0,
     shL: 0, shR: 0, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0,
@@ -692,6 +696,7 @@ const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
 const R0 = new THREE.Matrix4();
+const R1 = new THREE.Matrix4();
 const R = new THREE.Matrix4();
 const Pm = new THREE.Matrix4();
 const Tm = new THREE.Matrix4();
@@ -729,6 +734,11 @@ export class CharacterBatch {
   private caps: number[] = [];
   /** characters drawn in the last frame */
   drawn = 0;
+  /**
+   * (tracks) optional: metres to sink a standing character into the snow at (x, y, z) (src/fx/snowDepth.ts).
+   * Seated characters (both thighs forward) are never sunk. null = off (interiors, venue windows).
+   */
+  sinkAt: ((x: number, y: number, z: number) => number) | null = null;
 
   constructor(readonly capacity: number, name = "characters") {
     this.group.name = name;
@@ -808,6 +818,7 @@ export class CharacterBatch {
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0): void {
     if (this.drawn >= this.capacity) return;
     this.drawn++;
+    if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z); // (tracks) boots in the powder
     this.curXZ.push(x, z);
     const sc = look.scale;
     // per-character detail: features, expression, accent colour, blink / sway phase
@@ -828,7 +839,17 @@ export class CharacterBatch {
     R0.elements[12] = x;
     R0.elements[13] = y + pose.rootY;
     R0.elements[14] = z;
-    loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
+    if (pose.rootYaw || pose.rootX || pose.rootZ) {
+      // ragdoll (src/npc/ragdoll.ts): the body frame has its own yaw / offset; props on the snow stay put
+      R0.elements[13] = y;
+      _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
+      R1.makeRotationFromEuler(_e);
+      R1.scale(_s.set(sc, sc, sc));
+      R1.elements[12] = x + pose.rootX;
+      R1.elements[13] = y + pose.rootY;
+      R1.elements[14] = z + pose.rootZ;
+      loc(R, R1, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
+    } else loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
 
     if (lod >= 2) {
       // far: one low-poly figure

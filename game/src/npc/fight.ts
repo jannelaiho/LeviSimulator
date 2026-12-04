@@ -35,6 +35,8 @@ export interface PlayerHit {
 }
 
 const AIR = new THREE.Vector3();
+const NRM = new THREE.Vector3();
+const CAND: { b: Body; score: number }[] = [];
 const G = 9.81;
 /** seconds of a knockdown spent getting up */
 const GET_UP = 1.6;
@@ -63,6 +65,11 @@ export class Brawl {
   playerDown = false;
   /** last time any fight happened (seconds, ctx time) */
   lastFight = -1e9;
+  /** the attacker's ground velocity at the strike (src/player/brawl.ts sets it): a run-up carries into the hit */
+  attackerVx = 0;
+  attackerVz = 0;
+  /** counters for tests (window.__levi.npcs.brawl.stats) */
+  readonly stats = { hits: 0, blocked: 0, wallHits: 0, chain: 0, lastDv: 0 };
 
   get active(): number {
     return this.list.length;
@@ -126,7 +133,8 @@ export class Brawl {
     const f = this.start(b, "air", downFor);
     // a real knock: carried along at most a bit slower than the hitter, only a little lift
     const hs0 = Math.hypot(vx, vz);
-    const hs = Math.min(12, hs0 * 0.85);
+    // momentum: a light kid is carried further than a heavy bouncer
+    const hs = Math.min(12, (hs0 * 0.85) / Math.max(0.8, Math.min(1.4, massOf(b))));
     const k = hs0 > 1e-4 ? hs / hs0 : 0;
     f.vx = Number.isFinite(vx) ? vx * k : 0;
     f.vz = Number.isFinite(vz) ? vz * k : 0;
@@ -152,9 +160,11 @@ export class Brawl {
   /** A low-speed bump: a short stagger with a push. */
   bump(c: Ctx, b: Body, vx: number, vz: number): void {
     if (b.fight && (b.fight.mode === "air" || b.fight.mode === "down")) return;
-    const f = this.start(b, "stagger", 0.55);
-    f.vx = vx;
-    f.vz = vz;
+    if (!Number.isFinite(vx + vz)) return;
+    const k = 1 / massOf(b);
+    const f = this.start(b, "stagger", Math.min(1, 0.35 + Math.hypot(vx, vz) * k * 0.12));
+    f.vx = vx * k;
+    f.vz = vz * k;
     f.after = b.kind === "deer" ? "flee" : this.reaction(b);
     void c;
   }
@@ -175,30 +185,81 @@ export class Brawl {
     this.start(b, "flee", seconds);
   }
 
-  /** Resolve a player attack (cone in front of the player). mod = an improvised weapon (src/combat/weapons.ts). */
+  /**
+   * Resolve a player attack. A body is hit when its near surface is within arm (or weapon) reach of the
+   * attacker and inside the swing's arc (a straight punch is narrow, a haymaker / weapon swing sweeps
+   * wider); nothing is hit through a wall or across a parked car. mod = an improvised weapon (src/combat/weapons.ts).
+   */
   attack(c: Ctx, kind: AttackKind, px: number, pz: number, yaw: number, miss: boolean, mod?: AttackMod | null): AttackResult {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const range = mod ? mod.range : kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6;
-    let best: Body | null = null, bd = Infinity;
+    // reach from the attacker's centre to the victim's surface: shoulder (~0.25 m) + arm / weapon
+    const reach = mod ? Math.max(0.9, mod.range - 0.55) : kind === "haymaker" ? 1.05 : kind === "shove" ? 0.85 : 0.95;
+    // half-arc of the swing (cosine): jab narrow, shove a bit wider, haymaker / weapon swing a wide sweep
+    const arc = mod ? 0.3 : kind === "haymaker" ? 0.25 : kind === "shove" ? 0.5 : 0.6;
+    CAND.length = 0;
     for (const b of c.bodies) {
       if (!b.role || b.role === "driver") continue;
       if (b.fight && b.fight.mode === "down") continue;
+      if (b.fight && b.fight.mode === "air" && (b.fight.hy ?? 0) > 0.6) continue;
       const dx = b.x - px, dz = b.z - pz;
-      const d = Math.hypot(dx, dz) - b.r * 0.5;
-      if (d > range) continue;
-      const cos = d < 0.4 ? 1 : (dx * fx + dz * fz) / Math.hypot(dx, dz);
-      if (cos < 0.45) continue;
-      if (d < bd) {
-        bd = d;
-        best = b;
+      const dist = Math.hypot(dx, dz);
+      const d = dist - b.r;
+      if (d > reach || !Number.isFinite(d)) continue;
+      // angle to the nearest part of the body (a wide body is easier to clip with a hook)
+      const fwd = dx * fx + dz * fz;
+      const lat = Math.abs(dx * fz - dz * fx);
+      const latC = Math.max(0, lat - b.r * 0.8);
+      const cos = dist < 0.3 ? 1 : fwd / Math.max(1e-3, Math.hypot(fwd, latC));
+      if (cos < arc) continue;
+      CAND.push({ b, score: d + (1 - cos) * 1.2 });
+    }
+    CAND.sort((a, b) => a.score - b.score);
+    let best: Body | null = null;
+    for (const k of CAND) {
+      if (this.clearLine(c, px, pz, k.b.x, k.b.z, k.b)) {
+        best = k.b;
+        break;
       }
+      this.stats.blocked++;
     }
     const res: AttackResult = { hit: false, burst: "", x: px + fx, y: 0, z: pz + fz, knockedDown: false, victim: best };
     if (!best || miss) {
       res.burst = this.rng.pick(MISS);
       return res;
     }
-    return this.strikeBody(c, best, kind, fx, fz, mod ?? null, res);
+    // the blow travels along the swing, pushing the body away from the attacker
+    let hx = best.x - px, hz = best.z - pz;
+    const hl = Math.hypot(hx, hz);
+    if (hl > 1e-3) {
+      hx = fx * 0.55 + (hx / hl) * 0.45;
+      hz = fz * 0.55 + (hz / hl) * 0.45;
+      const n = Math.hypot(hx, hz) || 1;
+      hx /= n;
+      hz /= n;
+    } else {
+      hx = fx;
+      hz = fz;
+    }
+    const av = this.attackerVx * hx + this.attackerVz * hz;
+    return this.strikeBody(c, best, kind, hx, hz, mod ?? null, res, Number.isFinite(av) ? Math.max(0, Math.min(8, av)) : 0);
+  }
+
+  /** Nothing solid between (ax, az) and (bx, bz): no building footprint, no parked / moving car. */
+  clearLine(c: Ctx, ax: number, az: number, bx: number, bz: number, skip: Body | null): boolean {
+    const dx = bx - ax, dz = bz - az;
+    const L = Math.hypot(dx, dz);
+    if (!Number.isFinite(L)) return false;
+    const n = Math.ceil(L / 0.2);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      AIR.set(ax + dx * t, 0, az + dz * t);
+      if (c.world.collide(AIR, 0.04)) return false;
+    }
+    for (const o of c.bodies) {
+      if (o === skip || o.r <= 1.2) continue;
+      if (segDist(o.x, o.z, ax, az, bx, bz) < o.r * 0.7) return false;
+    }
+    return true;
   }
 
   /** A thrown thing (snowball, bottle) hits body b travelling along (fx, fz). */
@@ -208,46 +269,67 @@ export class Brawl {
     return this.strikeBody(c, b, "punch", fx, fz, mod, res);
   }
 
-  private strikeBody(c: Ctx, b: Body, kind: AttackKind, fx: number, fz: number, mod: AttackMod | null, res: AttackResult): AttackResult {
+  /**
+   * A blow lands on b along (fx, fz). The velocity it gets is momentum-based: the swing's (or weapon's)
+   * impulse plus part of the attacker's run-up, divided by the victim's mass. A big enough shove puts
+   * the victim on the ground even with hp left (off balance); a drunk one goes down easier.
+   */
+  private strikeBody(c: Ctx, b: Body, kind: AttackKind, fx: number, fz: number, mod: AttackMod | null, res: AttackResult, run = 0): AttackResult {
     this.lastFight = c.time;
+    this.stats.hits++;
     res.hit = true;
     res.x = b.x;
     res.y = b.y + b.h * 0.8;
     res.z = b.z;
-    const dmg = mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4;
-    const push = mod ? mod.push : kind === "shove" ? 3.2 : kind === "haymaker" ? 2.2 : 1.1;
-    const f = this.start(b, "stagger", kind === "shove" ? 0.7 : 0.45);
+    const m = massOf(b);
+    const base = mod ? mod.push : kind === "shove" ? 2.6 : kind === "haymaker" ? 2.1 : 1.1;
+    // momentum carried from a run-up (shoves put the whole body into it, a jab hardly any)
+    const carry = run * (kind === "shove" ? 0.55 : kind === "haymaker" ? 0.35 : 0.2);
+    const dv = Math.min(9, (base + carry) / m);
+    this.stats.lastDv = dv;
+    const dmg = (mod ? mod.dmg : kind === "haymaker" ? 2.6 : kind === "punch" ? 1 : 0.4) * (1 + Math.min(0.6, run * 0.08));
+    const f = this.start(b, "stagger", Math.min(1.1, 0.3 + dv * 0.13));
     f.hp -= dmg;
-    f.vx = fx * push;
-    f.vz = fz * push;
+    f.vx = fx * dv;
+    f.vz = fz * dv;
     b.yaw = Math.atan2(fx, fz); // face the attacker
+    const offBalance = dv > 3.4 - (b.drunk ?? 0) * 1.2;
     if (b.kind === "deer") {
       res.burst = "*snort*";
       f.after = "charge";
       f.hp = 99;
       this.say(c, b, "…");
-    } else if (f.hp <= 0) {
+    } else if (f.hp <= 0 || offBalance) {
       // knocked down: topples backwards (head in the push direction), lies there, gets up
-      f.mode = "down";
-      f.t = 3.5 + this.rng.next() * 3 + GET_UP;
+      this.knockDown(c, b, fx * dv * 1.1, fz * dv * 1.1, 3.5 + this.rng.next() * 3);
       f.after = this.reaction(b);
-      f.back = true;
-      f.feet = false;
-      f.fa = new FallAnim(b.yaw, this.rng.next(), null);
-      f.faT = c.time;
-      f.fa.kick(1 + push * 0.8);
-      f.vx = fx * push * 1.2;
-      f.vz = fz * push * 1.2;
       res.knockedDown = true;
-      res.burst = mod ? mod.burst : this.rng.pick(BURSTS);
+      res.burst = mod ? mod.burst : "";
       if (this.rng.chance(0.6)) this.say(c, b, this.rng.pick(DOWN));
     } else {
       f.after = this.reaction(b);
-      res.burst = mod ? mod.burst : this.rng.pick(BURSTS);
+      res.burst = mod ? mod.burst : "";
       if (this.rng.chance(0.5)) this.say(c, b, f.after === "flee" ? this.rng.pick(FLEE) : this.rng.pick(ANGRY));
     }
     this.escalate(c, b);
     return res;
+  }
+
+  /** Put b on the ground sliding with (vx, vz); it lies for `lie` seconds then gets up. */
+  private knockDown(c: Ctx, b: Body, vx: number, vz: number, lie: number): void {
+    const was = b.fight?.mode;
+    const f = this.start(b, "down", lie + GET_UP);
+    if (!Number.isFinite(vx + vz)) vx = vz = 0;
+    f.back = true;
+    f.feet = false;
+    if ((was !== "down" && was !== "air") || !f.fa) {
+      f.fa = new FallAnim(b.yaw, this.rng.next(), null);
+      f.faT = c.time;
+    }
+    f.fa.kick(Math.min(5, 1 + Math.hypot(vx, vz) * 0.7));
+    f.vx = vx;
+    f.vz = vz;
+    if (f.after === undefined) f.after = null;
   }
 
   update(c: Ctx): void {
@@ -268,14 +350,31 @@ export class Brawl {
       const toYaw = Math.atan2(-dx, -dz);
       const airborne = f.mode === "air" && ((f.hy ?? 0) > 0.001 || (f.vy ?? 0) > 0);
       if (f.mode === "air" || f.mode === "down") {
-        // on the ground: a body sliding / tumbling over snow (friction ~0.6 g, more when fast)
+        // on the ground: a body sliding / tumbling over snow (friction ~0.5-0.6 g, more when fast)
         if (!airborne) {
-          const v = Math.hypot(f.vx, f.vz);
+          let v = Math.hypot(f.vx, f.vz);
+          if (v > 0.25 && f.t > GET_UP) {
+            // still sliding: the slope keeps pulling it downhill (kinetic friction only)
+            world.normalAt(b.x, b.z, NRM);
+            if (Number.isFinite(NRM.x + NRM.z) && NRM.y > 0.5) {
+              f.vx += G * NRM.x * NRM.y * dt;
+              f.vz += G * NRM.z * NRM.y * dt;
+              v = Math.hypot(f.vx, f.vz);
+            }
+          }
           if (v > 1e-4) {
-            const nv = Math.max(0, v - (f.mode === "air" ? 6 + 0.04 * v * v : 5) * dt);
+            const nv = Math.max(0, v - (f.mode === "air" ? 5.5 + 0.04 * v * v : 5) * dt);
             f.vx *= nv / v;
             f.vz *= nv / v;
           }
+        }
+      } else if (f.mode === "stagger") {
+        // stumbling steps: the feet brake hard but snow gives (ice / packed snow ~0.4 g plus leg drag)
+        const v = Math.hypot(f.vx, f.vz);
+        if (v > 1e-4) {
+          const nv = Math.max(0, v * Math.exp(-3 * dt) - 2 * dt);
+          f.vx *= nv / v;
+          f.vz *= nv / v;
         }
       } else {
         const k = Math.exp(-5 * dt);
@@ -289,13 +388,6 @@ export class Brawl {
           if (airborne) {
             f.vy = (f.vy ?? 0) - G * dt;
             f.hy = (f.hy ?? 0) + f.vy * dt;
-          }
-          // into a wall: the body stops dead against it and drops
-          AIR.set(b.x + mx, 0, b.z + mz);
-          if (c.world.collide(AIR, b.r * 0.6)) {
-            mx = mz = 0;
-            f.vx *= -0.1;
-            f.vz *= -0.1;
           }
           if ((f.hy ?? 0) <= 0 && (f.vy ?? 0) < 0) {
             const vy = f.vy ?? 0;
@@ -323,13 +415,23 @@ export class Brawl {
         }
         case "stagger":
           if (f.t <= 0) {
-            f.mode = f.after ?? "angry";
+            if (!f.after) {
+              // jostled by somebody else's fall: catches their balance and carries on
+              b.fight = null;
+              break;
+            }
+            f.mode = f.after;
             f.t = f.mode === "flee" ? 6 : f.mode === "charge" ? 6 : 18;
             f.swing = -0.4;
           }
           break;
         case "down":
           if (f.t <= 0) {
+            if (!f.after) {
+              // a bystander bowled over by somebody else's fall: dusts off and walks on
+              b.fight = null;
+              break;
+            }
             f.hp = b.kind === "bouncer" ? 4 : 2;
             f.mode = f.after === "angry" && this.rng.chance(0.6) ? "angry" : "flee";
             f.t = f.mode === "flee" ? 6 : 12;
@@ -372,7 +474,8 @@ export class Brawl {
             f.swing -= dt;
             if (f.swing <= 0) {
               f.swing = -1.1 - this.rng.next() * 0.8;
-              if (d < 1.6 && !this.playerDown && c.pmode !== "inside") {
+              // the blow has to reach (arm's length) and nothing solid may be in between
+              if (d < 1.35 && !this.playerDown && c.pmode !== "inside" && this.clearLine(c, b.x, b.z, c.px, c.pz, b)) {
                 const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
                 const strength = by === "bouncer" ? 3 : by === "patrol" ? 2 : this.rng.chance(0.25) ? 2 : 1;
                 this.onPlayerHit?.({
@@ -390,20 +493,131 @@ export class Brawl {
           break;
         }
       }
-      if ((mx || mz) && b.fight?.mode !== "air") {
-        // chasing / fleeing on foot: slide along walls instead of walking through buildings
-        AIR.set(b.x + mx, 0, b.z + mz);
-        c.world.collide(AIR, Math.max(0.3, b.r));
+      if (!Number.isFinite(mx + mz)) mx = mz = 0;
+      if (mx || mz) {
+        // walls: the body is pushed back out of building footprints, and a fast one bounces off with a thud
+        const lying = f.mode === "down" || f.mode === "air";
+        const rad = Math.max(0.3, b.r) * (lying ? 1.2 : 1);
+        const tx = b.x + mx, tz = b.z + mz;
+        AIR.set(tx, 0, tz);
+        if (c.world.collide(AIR, rad) && Number.isFinite(AIR.x + AIR.z)) {
+          let nx = AIR.x - tx, nz = AIR.z - tz;
+          const nl = Math.hypot(nx, nz);
+          if (nl > 1e-5 && b.fight) {
+            nx /= nl;
+            nz /= nl;
+            this.wallHit(c, b, nx, nz);
+          }
+        }
         if (Number.isFinite(AIR.x) && Number.isFinite(AIR.z)) {
           b.x = AIR.x;
           b.z = AIR.z;
         }
-      } else {
-        b.x += mx;
-        b.z += mz;
       }
+      if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
       b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
       if (b.fight === null) this.list.splice(i, 1);
+    }
+  }
+
+  /** A body moving at (f.vx, f.vz) met a wall with outward normal (nx, nz). */
+  private wallHit(c: Ctx, b: Body, nx: number, nz: number): void {
+    const f = b.fight;
+    if (!f) return;
+    const vn = f.vx * nx + f.vz * nz;
+    if (vn >= 0) return;
+    // the normal part is lost (a body is soft: restitution ~0.15), the rest scrapes along the wall
+    const e = 0.15;
+    f.vx -= (1 + e) * vn * nx;
+    f.vz -= (1 + e) * vn * nz;
+    f.vx *= 0.7;
+    f.vz *= 0.7;
+    const hit = -vn;
+    if (hit > 1.5) {
+      this.stats.wallHits++;
+      this.onPuff?.(b.x, b.z, Math.min(0.6, hit / 10));
+    }
+    // slammed into a wall while still on the feet: legs go, slide down it
+    if (f.mode === "stagger" && hit > 2.6 && b.kind !== "deer") {
+      const after = f.after;
+      this.knockDown(c, b, f.vx * 0.5, f.vz * 0.5, 2 + this.rng.next() * 2);
+      f.after = after;
+    }
+  }
+
+  /**
+   * A body moving under a hit (stagger / slide / tumble) runs into other people: momentum is shared
+   * (masses, restitution ~0.2), the two are separated, and a big enough bump makes the other one stagger
+   * or go down as well (a falling body taking out a bystander). Cars count as solid.
+   */
+  private bodyContacts(c: Ctx, b: Body, f: FightState): void {
+    if ((f.hy ?? 0) > 1) return;
+    const v = Math.hypot(f.vx, f.vz);
+    const lying = f.mode === "down" || f.mode === "air";
+    const rb = lying ? Math.max(0.45, b.r * 1.4) : b.r;
+    const mb = massOf(b);
+    for (const o of c.bodies) {
+      if (o === b) continue;
+      const dx = o.x - b.x, dz = o.z - b.z;
+      const reach = rb + o.r;
+      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+      const d = Math.hypot(dx, dz);
+      if (d >= reach || d < 1e-4) continue;
+      const nx = dx / d, nz = dz / d;
+      const over = reach - d;
+      if (o.r > 1.2) {
+        // a vehicle: solid
+        b.x -= nx * over;
+        b.z -= nz * over;
+        this.wallHit(c, b, -nx, -nz);
+        continue;
+      }
+      const of = o.fight;
+      // someone already lying in the snow is only stepped over / slid against
+      if (of && (of.mode === "down" || of.mode === "air") && lying) continue;
+      const mo = massOf(o);
+      // separate (by mass) so nobody ends up inside anybody
+      const sb = mo / (mb + mo), so = mb / (mb + mo);
+      b.x -= nx * over * sb;
+      b.z -= nz * over * sb;
+      if (o.role !== "driver" && !(of && (of.mode === "down" || of.mode === "air"))) {
+        AIR.set(o.x + nx * over * so, 0, o.z + nz * over * so);
+        c.world.collide(AIR, Math.max(0.3, o.r));
+        if (Number.isFinite(AIR.x + AIR.z)) {
+          o.x = AIR.x;
+          o.z = AIR.z;
+        }
+      }
+      if (v < 0.4) continue;
+      const ovx = of ? of.vx : 0, ovz = of ? of.vz : 0;
+      const rel = (f.vx - ovx) * nx + (f.vz - ovz) * nz;
+      if (rel <= 0) continue;
+      const e = 0.2;
+      const J = ((1 + e) * rel) / (1 / mb + 1 / mo);
+      f.vx -= (J / mb) * nx;
+      f.vz -= (J / mb) * nz;
+      const dvo = J / mo;
+      if (!Number.isFinite(dvo) || !o.role || o.role === "driver") continue;
+      if (of && (of.mode === "stagger" || of.mode === "down" || of.mode === "air")) {
+        of.vx += dvo * nx;
+        of.vz += dvo * nz;
+        continue;
+      }
+      if (dvo < 0.7) continue;
+      this.stats.chain++;
+      if (dvo > 3.2 - (o.drunk ?? 0) && o.kind !== "deer" && o.kind !== "bouncer") {
+        const keep = of ? of.after : null;
+        this.knockDown(c, o, dvo * nx, dvo * nz, 1.5 + this.rng.next() * 2);
+        o.fight!.after = keep ?? (this.rng.chance(0.5) ? "flee" : null);
+        if (this.rng.chance(0.4)) this.say(c, o, this.rng.pick(DOWN));
+      } else {
+        const keep = of ? of.after : null;
+        const g = this.start(o, "stagger", Math.min(0.9, 0.3 + dvo * 0.15));
+        g.vx = dvo * nx; // J / mo: already mass-scaled
+        g.vz = dvo * nz;
+        g.after = keep;
+        o.yaw = Math.atan2(nx, nz);
+      }
     }
   }
 
@@ -494,4 +708,23 @@ function lieYawOf(f: FightState): number {
   const v = Math.hypot(f.vx, f.vz);
   const h = v > 0.3 ? Math.atan2(-f.vx, -f.vz) : 0;
   return h + ((f.feet ?? true) === (f.back ?? true) ? 0 : Math.PI);
+}
+
+/** Body mass relative to an adult in winter gear (momentum sharing). */
+export function massOf(b: Body): number {
+  switch (b.kind) {
+    case "kid": return 0.5;
+    case "bouncer": return 1.4;
+    case "patrol": return 1.1;
+    case "deer": return 2.4;
+    default: return 1;
+  }
+}
+
+/** Distance from (px, pz) to the segment (ax, az)-(bx, bz). */
+function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
+  const dx = bx - ax, dz = bz - az;
+  const l2 = dx * dx + dz * dz;
+  const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
+  return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));
 }

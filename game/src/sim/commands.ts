@@ -1,6 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
-import { clamp, pick, toast } from "./state";
+import { clamp, pick, toast, quip } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt } from "./brawl";
@@ -79,11 +79,9 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "walk";
         p.butt = false;
         p.vx = p.vy = p.vz = 0;
-        toast(s, pick(s, ["You stand up. Your trousers are 40% snow now.", "Up you get. There's snow in places snow should never be."]));
       } else if (p.mode === "ski") {
         p.mode = "walk";
         p.vx = p.vy = p.vz = 0;
-        toast(s, "Skis off. Ski boots: the worst shoes ever invented.");
       } else if (p.mode === "walk") {
         if (!st.hasSkis || cmd.butt) {
           // no skis (or Shift+Q): sit down and slide on your butt
@@ -95,13 +93,13 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
           p.vx *= 0.5;
           p.vz *= 0.5;
           p.vy = 0;
-          toast(s, pick(s, ["You sit down in the snow. Wheee! A/D steer · S heels in to brake · Q stand up.", "Butt-sledding: the original Lapland winter sport. A/D steer · S brake · Q get up."]));
+          quip(s, "A/D steer · S brake · Q stand up", "info", 900); // controls hint, rarely
           return;
         }
         p.mode = "ski";
         p.vx = p.vy = p.vz = 0;
         p.steer = 0;
-        toast(s, "Skis on! W pole-push (Shift = harder) · A/D carve · S plough · Space jump.");
+        quip(s, "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
       }
       break;
 
@@ -120,7 +118,6 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       p.liftS = 0;
       p.fastForward = false;
       p.vx = p.vy = p.vz = 0;
-      toast(s, `Riding ${path.name}. Hold Space to fast-forward.`);
       break;
     }
 

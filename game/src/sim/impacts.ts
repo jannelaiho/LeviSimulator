@@ -103,7 +103,7 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
     b.downT = b.downTotal = 2.2;
     b.downBack = true;
     b.downHands = false;
-    toast(s, line, "bad");
+    void line; // falls are shown, not told
   }
   p.vx = vx;
   p.vz = vz;
@@ -128,7 +128,6 @@ export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text
   const line = text ?? pick(s, FLATTENED);
   if (p.mode === "ski" || p.mode === "crashed") {
     if (p.mode === "ski") crash(s, line);
-    else toast(s, line, "bad");
     p.crashT = Math.max(p.crashT, 4.5);
     b.dignity = clamp(b.dignity - 12, 0, 100);
   } else {

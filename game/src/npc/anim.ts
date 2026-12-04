@@ -1,33 +1,176 @@
 /** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
 import { resetPose, type Pose } from "./rig";
 
+/** Thigh / shin lengths of the rig (src/npc/rig.ts THIGH, SHIN) and hip height above the ankle. */
+const TH = 0.42, SH = 0.42, LEG = TH + SH;
+
+/** Steps per second at a ground speed (m/s): ~1.8 Hz at a 1.4 m/s walk, ~2.5 jogging, ~2.9 sprinting. */
+export function stepHz(speed: number): number {
+  const s = Math.max(0, Math.min(8, speed));
+  return Math.max(1.2, Math.min(3.1, 1.3 + 0.45 * s - 0.03 * s * s));
+}
+/** Stride length (two steps, one full cycle) in metres at a speed; deep snow (soft 0..1) shortens it. */
+export function strideLen(speed: number, soft = 0): number {
+  const s = Math.max(0.3, speed);
+  return ((2 * s) / stepHz(s)) * (1 - 0.25 * Math.max(0, Math.min(1, soft)));
+}
 /**
- * Walk / run cycle. phase in radians (one stride = 2*PI), speed in m/s.
- * Leaves the body upright; callers add drunk sway etc. on top.
+ * Walk-cycle phase advance (radians) for moving `dist` metres at `speed` m/s. Driving the phase by
+ * distance makes the stance foot stay planted (walkPose sweeps it back exactly one stride per cycle).
  */
-export function walkPose(p: Pose, phase: number, speed: number): Pose {
+export function stridePhase(dist: number, speed: number, soft = 0): number {
+  const d = Number.isFinite(dist) ? dist : 0;
+  return (d * 2 * Math.PI) / strideLen(speed, soft);
+}
+
+export interface GaitOpts {
+  /** forward acceleration m/s^2 (leans into speeding up, back when braking) */
+  accel?: number;
+  /** yaw rate rad/s (+ = turning left): leans into the curve */
+  turn?: number;
+  /** 0..1 snow softness (src/fx/snowDepth.ts): deep snow = high knees, short steps */
+  soft?: number;
+}
+
+/** Two-link leg IK: hip flexion / knee bend that put the ankle at (x fwd, y down<0) from the hip. */
+function legIK(x: number, y: number, out: { hip: number; knee: number }): void {
+  let d = Math.hypot(x, y);
+  const max = LEG * 0.999;
+  if (d > max) {
+    x *= max / d;
+    y *= max / d;
+    d = max;
+  }
+  d = Math.max(0.2, d);
+  const cK = (TH * TH + SH * SH - d * d) / (2 * TH * SH);
+  const cH = (TH * TH + d * d - SH * SH) / (2 * TH * d);
+  out.knee = Math.PI - Math.acos(Math.max(-1, Math.min(1, cK)));
+  out.hip = Math.atan2(x, -y) + Math.acos(Math.max(-1, Math.min(1, cH)));
+}
+const IK = { hip: 0, knee: 0 };
+/** ankle rise from the heel-to-toe roll of a planted foot x metres ahead (+) / behind (-) the hip */
+function roll(x: number): number {
+  return x < 0 ? Math.min(0.11, -x * 0.3) : x * 0.25;
+}
+/** last walkPose's planted feet (tests) */
+export const GAIT = { stance: [false, false] };
+
+/**
+ * Walk / jog / sprint cycle. phase in radians (one full stride = 2*PI; advance it with stridePhase so the
+ * feet don't slide), speed in m/s. The feet follow a planted stance sweep and a lifted swing arc and the
+ * legs are solved with IK; a run (duty < 0.5) gets a flight phase, knee drive and heel kick. Arms swing
+ * against the legs, the pelvis turns with the stepping leg and the shoulders counter-rotate, the body bobs
+ * and shifts over the stance foot. Leaves the body upright apart from the lean; callers add drunk sway.
+ */
+export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): Pose {
   resetPose(p);
-  const run = Math.max(0, Math.min(1, (speed - 2.2) / 1.8));
-  const amp = Math.min(1, speed / 1.4) * (0.42 + 0.33 * run);
-  const s = Math.sin(phase);
-  const c = Math.cos(phase);
-  p.hipL = s * amp;
-  p.hipR = -s * amp;
-  const k0 = 0.08 + 0.25 * run;
-  const kA = (0.7 + 0.9 * run) * Math.min(1, speed / 1.2);
-  p.kneeL = k0 + kA * Math.max(0, c) * Math.max(0, c + 0.3);
-  p.kneeR = k0 + kA * Math.max(0, -c) * Math.max(0, -c + 0.3);
-  p.shL = -s * amp * (0.75 + 0.3 * run);
-  p.shR = s * amp * (0.75 + 0.3 * run);
-  p.elbowL = 0.25 + 1.1 * run + Math.max(0, p.shL) * 0.6;
-  p.elbowR = 0.25 + 1.1 * run + Math.max(0, p.shR) * 0.6;
-  p.armOutL = p.armOutR = 0.14;
-  p.torsoPitch = 0.04 + 0.2 * run;
-  p.torsoYaw = -s * 0.08 * amp;
-  p.pelvisYaw = s * 0.06 * amp;
-  p.crouch = -Math.cos(phase * 2) * (0.012 + 0.03 * run) + 0.02 + 0.05 * run;
-  p.headPitch = -0.02 - 0.12 * run;
+  if (!Number.isFinite(phase)) phase = 0;
+  const sp = Number.isFinite(speed) ? Math.max(0, speed) : 0;
+  const soft = Math.max(0, Math.min(1, o?.soft ?? 0));
+  // 0 = walk, 1 = full run (jog from ~2.4 m/s), sprint adds on top
+  const run = Math.max(0, Math.min(1, (sp - 2.3) / 1.4));
+  const sprint = Math.max(0, Math.min(1, (sp - 4.5) / 2.5));
+  const amt = Math.min(1, sp / 0.9); // tiny shuffles near standstill
+  const stride = strideLen(sp, soft);
+  // stance share of the cycle: walking ~0.62 (double support), running ~0.38 (flight phase)
+  // (capped so the planted foot never has to reach further than the leg allows: longer strides = more flight)
+  const duty = Math.min(0.62 - 0.24 * run - 0.05 * sprint, (1 - 0.12 * run) / Math.max(0.1, stride));
+  const reach = (stride * duty) / 2; // foot travel from under the hip, each way, while planted
+  const lift = (0.06 + 0.16 * run + 0.1 * sprint + 0.1 * soft) * amt;
+  const u0 = phase / (2 * Math.PI);
+  let stanceCompress = 0;
+  let pelvisH = LEG * (0.985 - 0.03 * run); // standing ankle depth below the hip (slightly bent knees)
+  // stance foot constraint: the pelvis has to come down far enough for the planted foot to reach
+  const need: number[] = [];
+  const res: { hip: number; knee: number; x: number; y: number; st: boolean; v: number }[] = [];
+  for (let leg = 0; leg < 2; leg++) {
+    let u = u0 + (leg ? 0.5 : 0);
+    u -= Math.floor(u);
+    let x: number, up: number, st: boolean, v: number;
+    if (u < duty) {
+      // stance: planted, sweeping back under the hip at exactly the body speed
+      v = u / duty;
+      x = reach * (1 - 2 * v);
+      // heel-to-toe roll: the ankle rises as the foot rolls onto the toes behind the body
+      up = roll(x);
+      st = true;
+      stanceCompress = Math.max(stanceCompress, Math.sin(Math.PI * v));
+    } else {
+      // swing: the foot comes through on an arc (heel kicks up behind when running, knee drives forward)
+      v = (u - duty) / (1 - duty);
+      const e = 0.5 - 0.5 * Math.cos(Math.PI * v);
+      x = -reach + 2 * reach * e + reach * 0.25 * run * Math.sin(Math.PI * v);
+      // the lift peaks early when running (heel kick), mid-swing when walking
+      const pk = Math.sin(Math.PI * Math.pow(v, 1 + 0.6 * run));
+      up = lift * pk + (0.18 * run + 0.12 * sprint) * Math.max(0, Math.sin(Math.PI * Math.min(1, v * 1.6))) * amt;
+      // continuous with the heel-to-toe roll at toe-off and heel strike
+      up += roll(-reach) * (1 - e) + roll(reach) * e;
+      st = false;
+    }
+    // the pelvis must come down far enough for this foot to reach (swing feet too, so the height is
+    // continuous when a foot leaves / meets the ground; a lifted swing foot never binds)
+    need.push(Math.sqrt(Math.max(0, (LEG * 0.995) ** 2 - x * x)) + up);
+    res.push({ hip: 0, knee: 0, x, y: up, st, v });
+    GAIT.stance[leg] = st;
+  }
+  for (const n of need) pelvisH = Math.min(pelvisH, n);
+  // walking: the body vaults over the planted leg (highest at mid-stance, ~3 cm)
+  pelvisH -= 0.03 * (1 - run) * amt * (0.5 - 0.5 * Math.cos(4 * Math.PI * (u0 - duty / 2)));
+  // run: knees soak up mid-stance, then the body floats during flight
+  const flight = 1 - stanceCompress; // 0 mid-stance .. 1 off the ground (continuous)
+  pelvisH -= (0.035 * run + 0.02 * sprint) * stanceCompress * amt;
+  pelvisH += 0.015 * run * flight;
+  pelvisH = Math.max(LEG * 0.82, Math.min(LEG * 0.999, pelvisH));
+  for (const r of res) {
+    legIK(r.x, -(pelvisH - r.y), IK);
+    r.hip = IK.hip;
+    r.knee = IK.knee;
+  }
+  const L = res[0], R = res[1];
+  const k = amt;
+  p.hipL = L.hip * k;
+  p.hipR = R.hip * k;
+  p.kneeL = L.knee * k + 0.04 * (1 - k);
+  p.kneeR = R.knee * k + 0.04 * (1 - k);
+  p.crouch = (LEG - pelvisH) * k;
+  // arms: opposite to the legs, elbows bend more the faster you go
+  const swingA = (0.28 + 0.35 * run + 0.25 * sprint) * k;
+  const lf = reach > 1e-3 ? L.x / reach : 0; // -1..1 (left foot forward = +)
+  const rf = reach > 1e-3 ? R.x / reach : 0;
+  p.shL = rf * swingA + 0.05 + 0.1 * run;
+  p.shR = lf * swingA + 0.05 + 0.1 * run;
+  const elb = 0.25 + 1.05 * run + 0.15 * sprint;
+  p.elbowL = elb + Math.max(0, p.shL) * (0.5 + 0.3 * run);
+  p.elbowR = elb + Math.max(0, p.shR) * (0.5 + 0.3 * run);
+  p.armOutL = p.armOutR = 0.12 + 0.04 * run;
+  // pelvis turns with the forward leg, the shoulders counter-rotate
+  p.pelvisYaw = (lf - rf) * 0.5 * (0.1 + 0.06 * run) * k;
+  p.torsoYaw = -(lf - rf) * 0.5 * (0.12 + 0.08 * run) * k;
+  // body shifts over the stance foot (small), torso stays level
+  const side = (L.st ? 1 : 0) - (R.st ? 1 : 0);
+  p.rootRoll = side * 0.012 * k * (1 - 0.5 * run);
+  p.torsoRoll = -p.rootRoll * 0.6;
+  // lean: forward with speed and acceleration (back when braking), into the curve when turning
+  const acc = Math.max(-6, Math.min(6, o?.accel ?? 0));
+  const turn = Math.max(-4, Math.min(4, o?.turn ?? 0));
+  p.torsoPitch = 0.04 + 0.12 * run + 0.06 * sprint + 0.025 * acc + 0.06 * soft * k;
+  p.rootPitch = -Math.max(-0.12, Math.min(0.12, 0.012 * acc * Math.min(1, sp)));
+  p.rootRoll += Math.max(-0.35, Math.min(0.35, Math.atan((sp * turn) / 9.81)));
+  p.headPitch = -0.02 - 0.1 * run - p.torsoPitch * 0.3;
+  if (!Number.isFinite(p.hipL + p.hipR + p.kneeL + p.kneeR + p.crouch)) {
+    resetPose(p);
+  }
   return p;
+}
+
+/** Blend pose b into a by w (numeric fields only). */
+export function mixPose(a: Pose, b: Pose, w: number): Pose {
+  const A = a as unknown as Record<string, unknown>, B = b as unknown as Record<string, unknown>;
+  for (const k in A) {
+    const x = A[k], y = B[k];
+    if (typeof x === "number" && typeof y === "number") A[k] = x + (y - x) * w;
+  }
+  return a;
 }
 
 /**

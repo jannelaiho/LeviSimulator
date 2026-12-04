@@ -12,11 +12,14 @@ export class CameraRig {
   private lookH = 1.5;
   private pos = new THREE.Vector3();
   private initialised = false;
+  /** eased unobstructed camera distance (snaps in, eases out) */
+  private freeDist = NaN;
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
   snap(): void {
     this.initialised = false;
+    this.freeDist = NaN;
     this.lastX = NaN;
   }
 
@@ -64,19 +67,37 @@ export class CameraRig {
     if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
-    // Don't put the camera inside a building: march out from the player and stop at the first wall
-    if (blocked) {
-      const sx = Math.sin(this.yaw) * Math.cos(this.pitch);
-      const sz = Math.cos(this.yaw) * Math.cos(this.pitch);
-      for (let i = 1; i <= 6; i++) {
-        const d = (dist * i) / 6;
-        if (blocked(px + sx * d, pz + sz * d)) {
-          dist = Math.max(1.5, d - dist / 6);
+    this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
+    // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
+    // steps) and stop just before the first wall, or where the line of sight dips into the terrain.
+    {
+      const cp0 = Math.cos(this.pitch);
+      const sx = Math.sin(this.yaw) * cp0;
+      const sz = Math.cos(this.yaw) * cp0;
+      const sy = Math.sin(this.pitch);
+      const y0 = py + this.lookH;
+      const steps = Math.min(48, Math.max(6, Math.ceil(dist / 0.35)));
+      // where the camera ends up vertically (raised off the ground) -> the actual line of sight
+      const camY = Math.max(y0 + sy * dist, heightAt(px + sx * dist, pz + sz * dist) + 0.8);
+      const slope = (camY - y0) / dist;
+      let free = dist;
+      for (let i = 1; i <= steps; i++) {
+        const d = (dist * i) / steps;
+        const x = px + sx * d;
+        const z = pz + sz * d;
+        const wall = blocked ? blocked(x, z) : false;
+        // terrain: only beyond the first couple of metres (the slope under your own feet doesn't count)
+        const hill = d > 2 && d < dist - 0.5 && y0 + slope * d < heightAt(x, z) + 0.25;
+        if (wall || hill) {
+          free = Math.max(wall ? 0.45 : 1.8, (dist * (i - 1)) / steps - 0.15);
           break;
         }
       }
+      // pull in at once, ease back out (no popping in and out as you walk past a corner)
+      if (!Number.isFinite(this.freeDist)) this.freeDist = free;
+      this.freeDist = free < this.freeDist ? free : this.freeDist + (free - this.freeDist) * (1 - Math.exp(-2.5 * dt));
+      dist = Math.min(dist, this.freeDist);
     }
-    this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
     this.target.set(px, py + this.lookH, pz);
     const cp = Math.cos(this.pitch);
     let cx = px + Math.sin(this.yaw) * cp * dist;
@@ -102,7 +123,16 @@ export class CameraRig {
       this.pos.x += (cx - this.pos.x) * k;
       this.pos.y += (cy - this.pos.y) * k;
       this.pos.z += (cz - this.pos.z) * k;
-      if (this.pos.y < ground) this.pos.y = ground;
+      // the smoothed position must not lag through a wall: never farther out than the free distance
+      const ox = this.pos.x - px, oz = this.pos.z - pz;
+      const oh = Math.hypot(ox, oz);
+      const maxH = Math.cos(this.pitch) * dist + 0.15;
+      if (oh > maxH && oh > 1e-3) {
+        this.pos.x = px + (ox / oh) * maxH;
+        this.pos.z = pz + (oz / oh) * maxH;
+      }
+      const g2 = heightAt(this.pos.x, this.pos.z) + 0.8;
+      if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
     this.camera.lookAt(this.target);

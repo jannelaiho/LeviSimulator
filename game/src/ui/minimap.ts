@@ -1,7 +1,7 @@
 /**
  * HUD minimap (bottom-right): north-up, centred on you, other online players as jacket-coloured dots.
  * Draws from the trail map's pre-rendered world layer (terrain photo + roads/pistes/lifts) at ~12 Hz.
- * Keys (own listener, ignored while typing): K show/hide · - / = zoom. Settings persist in localStorage.
+ * Keys (own listener, ignored while typing): - / = zoom (show/hide in the settings panel). Settings persist in localStorage.
  */
 import type { SimState } from "../sim";
 import type { VenueData, World } from "../types";
@@ -24,7 +24,7 @@ const DEFAULT_ZOOM = 1;
 /** below this span roads / buildings / pistes are drawn as sharp vectors over the (blurry when zoomed) base layer */
 const VECTOR_SPAN = 800;
 const REDRAW = 1 / 12;
-const STORE = "levisim.minimap.v2"; // v2: closer zoom levels (old saved zoom index no longer matches)
+const STORE = "levisim.minimap.v3"; // v3: reset "off" left behind by the old K toggle (v2: closer zoom levels)
 const TAU = Math.PI * 2;
 
 interface Net {
@@ -87,9 +87,9 @@ export class Minimap {
       if (!this.allowed || e.ctrlKey || e.metaKey || e.altKey) return;
       const tg = e.target as HTMLElement | null;
       if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
-      if (e.code === "KeyK" && !e.repeat) this.on = !this.on; // unlisted alias (settings panel has the toggle)
+      // (no K toggle any more: karaoke uses D F J K and kept switching the minimap off; the settings panel has the toggle)
       // read the typed character so it works on Finnish / Nordic layouts too
-      else if (e.key === "-" || e.code === "NumpadSubtract") this.setZoom(this.zoom + 1);
+      if (e.key === "-" || e.code === "NumpadSubtract") this.setZoom(this.zoom + 1);
       else if (e.key === "+" || e.key === "=" || e.code === "NumpadAdd") this.setZoom(this.zoom - 1);
       else return;
       if (this.on) this.t = REDRAW; // redraw right away

@@ -142,17 +142,24 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       st.fun += 1; // it's a story
       // drunk players go down easier
       const down = str >= 2 || rand(s) < 0.25 + drunk * 0.5 || st.energy < 10;
-      const push = str === 3 ? 7 : str === 2 ? 4 : 2.2;
-      p.vx = c.dx * push;
-      p.vz = c.dz * push;
-      p.stumbleX += c.dx * push * 0.4;
-      p.stumbleZ += c.dz * push * 0.4;
+      // momentum from the blow (m/s): a punch rocks you back a step, a tackle / throw carries you metres;
+      // an impulse on top of what you were doing: walking into a punch stops you harder, already
+      // reeling away takes less; NaN-guarded
+      const push = str === 3 ? 5 : str === 2 ? 3.2 : 1.7;
+      const dx = Number.isFinite(c.dx) ? c.dx : 0, dz = Number.isFinite(c.dz) ? c.dz : 0;
+      const along = p.vx * dx + p.vz * dz;
+      const dv = clamp(push - along, push * 0.4, push * 1.4);
+      p.vx += dx * dv;
+      p.vz += dz * dv;
+      if (!Number.isFinite(p.vx + p.vz)) p.vx = p.vz = 0;
+      p.stumbleX += dx * push * 0.4;
+      p.stumbleZ += dz * push * 0.4;
       if (down) {
         b.downT = b.downTotal = 2.2 + str * 0.9 + drunk * 1.5;
         // knocked backwards: on the back, head in the push direction, facing the attacker once up
         b.downBack = true;
         b.downHands = false;
-        p.yaw = Math.atan2(c.dx, c.dz);
+        p.yaw = Math.atan2(dx, dz);
         if (c.by === "bouncer") st.warmth = clamp(st.warmth - 12, 0, 100);
         const text = c.text || pick(s, KNOCKED);
         toast(s, `${text} Dignity ${Math.round(b.dignity)}.`, "bad");
@@ -228,10 +235,7 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
     p.speed = Math.hypot(p.vx, p.vz);
     if (b.downT <= 0) {
       b.downT = 0;
-      if (b.msgCd <= 0) {
-        toast(s, pick(s, GET_UP), "info");
-        b.msgCd = 4;
-      }
+      // (no "you get up" message: the get-up animation says it)
     }
     return true;
   }
@@ -327,4 +331,3 @@ const SPIN_FALL = [
   "You swing so hard you spin around and fall over. Nobody even touched you.",
   "Haymaker! It misses everything, including the planet. You sit down in the snow.",
 ];
-const GET_UP = ["You get up. Slowly. Like a reindeer on ice.", "Back on your feet. Nobody saw that. (Everyone saw that.)"];

@@ -68,8 +68,10 @@ export class BrawlGlue {
         : kind === "haymaker" ? `${nick} lands a haymaker on you.` : `${nick} sends you into the snow.`;
       this.commands.push({ type: "brawl", cmd: { a: "getHit", strength, dx, dz, by: "person", text } });
       if (kind === "shove") {
-        p.vx += dx * 3;
-        p.vz += dz * 3;
+        // a shove is all push: a little extra on top of getHit's (direction from the attacker's position,
+        // the same on both screens since the attacker's screen draws us from our own wire state)
+        p.vx += dx * 1.2;
+        p.vz += dz * 1.2;
       }
       if (def && !def.blood) this.toast?.(text);
       else this.hooks?.playerHit(strength, dx, dz);
@@ -101,8 +103,31 @@ export class BrawlGlue {
   swing(kind: SwingKind): void {
     const p = this.getState().player;
     if (p.mode !== "walk" && p.mode !== "ski") return;
+    this.aimAssist(p);
     if (this.hooks?.swing(kind)) return;
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind } });
+  }
+
+  /**
+   * Turn to face the closest player / person within reach in front of us (±100°) before swinging:
+   * other players move and are drawn ~0.1 s late, so exact facing is hard by hand.
+   */
+  private aimAssist(p: { x: number; z: number; yaw: number }): void {
+    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    let best: { x: number; z: number } | null = null, bd = 2.6;
+    const consider = (x: number, z: number) => {
+      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < -0.17) return;
+      bd = d;
+      best = { x, z };
+    };
+    if (this.net) for (const r of this.net.remotes.map.values()) {
+      const c = r.cur;
+      if (r.visible && c && !c.interior && (c.mode === "walk" || c.mode === "ski" || c.mode === "crashed")) consider(c.x, c.z);
+    }
+    for (const b of this.npcs.bodies) if (b.role && b.role !== "driver" && b.kind !== "deer" && !(b.fight && b.fight.mode === "down")) consider(b.x, b.z);
+    const t = best as { x: number; z: number } | null;
+    if (t) p.yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z));
   }
 
   /** Call after the sim steps of a frame. */
@@ -128,6 +153,10 @@ export class BrawlGlue {
           cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
         });
       } else {
+        // the run-up carries into the blow (momentum-based knockback, src/npc/fight.ts); minus the lunge itself
+        const lunge = b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1;
+        this.npcs.brawl.attackerVx = Number.isFinite(p.vx) ? p.vx - fx * lunge : 0;
+        this.npcs.brawl.attackerVz = Number.isFinite(p.vz) ? p.vz - fz * lunge : 0;
         const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss, wpn.mod);
         this.hooks?.struck({ kind: b.strikeKind, hit: r.hit, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
         const deer = r.victim?.kind === "deer";

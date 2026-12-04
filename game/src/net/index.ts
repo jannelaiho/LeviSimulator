@@ -283,7 +283,7 @@ export class Net {
   strike(kind: (typeof SWING_KINDS)[number], px: number, pz: number, yaw: number, weapon = 0, reach = 0): { nick: string; x: number; y: number; z: number } | null {
     if (!this.client.isOnline) return null;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.6; // + lag slack
+    const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.9; // + lag slack (remotes are drawn ~0.1 s late)
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
     let bd = Infinity;
     for (const [id, r] of this.remotes.map) {
@@ -292,7 +292,7 @@ export class Net {
       const dx = c.x - px, dz = c.z - pz;
       const d = Math.hypot(dx, dz);
       if (d > range) continue;
-      if (d > 0.4 && (dx * fx + dz * fz) / d < 0.4) continue;
+      if (d > 0.4 && (dx * fx + dz * fz) / d < 0.25) continue;
       if (d < bd) {
         bd = d;
         best = { id, nick: r.nick, x: c.x, y: r.head.y, z: c.z };

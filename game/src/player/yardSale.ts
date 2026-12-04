@@ -22,10 +22,18 @@ interface Piece {
   rest: boolean;
   /** lying yaw when at rest */
   yaw: number;
+  /** on the snow, sliding (else airborne) */
+  slide: boolean;
+  pole: boolean;
+  /** seconds since the crash */
+  t: number;
 }
 
 const E = new THREE.Euler();
 const Q = new THREE.Quaternion();
+const Q2 = new THREE.Quaternion();
+const N = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 export class YardSale {
   private group = new THREE.Group();
@@ -74,55 +82,98 @@ export class YardSale {
       if (k >= 1) this.clear();
       return;
     }
+    const h = Math.min(dt, 0.05);
     for (const pc of this.pieces) {
       if (pc.rest) continue;
-      const g0 = this.world.heightAt(pc.x, pc.z);
-      const onSnow = pc.y <= g0 + 0.04 && pc.vy <= 0;
-      if (onSnow) {
-        // released gear skids along the snow and stops (skis glide further than poles)
-        const v = Math.hypot(pc.vx, pc.vz);
-        const nv = Math.max(0, v - 3.5 * dt);
-        if (v > 1e-4) {
-          pc.vx *= nv / v;
-          pc.vz *= nv / v;
-        }
-        pc.vy = 0;
-        if (nv < 0.15) {
-          pc.rest = true;
-          // the odd one ends up stuck in the snow at an angle, like a real yard sale
-          if (Math.random() < 0.2) {
-            pc.mesh.quaternion.setFromEuler(E.set(-1.0, pc.yaw, 0.2, "YXZ"));
-            pc.y = g0 + 0.45;
-            pc.mesh.position.set(pc.x, pc.y, pc.z);
-          }
-          continue;
-        }
-      } else pc.vy -= 9.81 * dt;
-      pc.x += pc.vx * dt;
-      pc.y += pc.vy * dt;
-      pc.z += pc.vz * dt;
-      const g = this.world.heightAt(pc.x, pc.z);
-      if (!onSnow) {
-        Q.setFromEuler(E.set(pc.spin.x * dt, pc.spin.y * dt, pc.spin.z * dt));
-        pc.mesh.quaternion.premultiply(Q);
-      }
-      if (pc.y <= g + 0.02 && pc.vy < 0) {
-        if (pc.vy < -3) {
-          pc.vy *= -0.25;
-          pc.vx *= 0.7;
-          pc.vz *= 0.7;
-          pc.spin.multiplyScalar(0.5);
-          audio.play("clack", pc, { gain: 0.35, pitch: 0.9 + Math.random() * 0.4 });
-        } else {
-          // settle flat on the snow and slide on
-          pc.vy = 0;
-          pc.yaw = Math.atan2(pc.vx, pc.vz) + (Math.random() - 0.5) * 0.6;
-          pc.mesh.quaternion.setFromEuler(E.set(0, pc.yaw, (Math.random() - 0.5) * 0.3, "YXZ"));
-        }
-      }
-      if (pc.y < g + 0.03 && (onSnow || pc.vy === 0)) pc.y = g + 0.03;
+      pc.t += h;
+      // a runaway ski on a steep face is out of sight by now: it fetches up against something
+      if (pc.t > 12) pc.rest = true;
+      if (pc.slide) this.slide(pc, h);
+      else this.fly(pc, h);
       pc.mesh.position.set(pc.x, pc.y, pc.z);
     }
+  }
+
+  /** Airborne: gravity + light drag, tumbling; on touchdown bounce (hard landing) or start sliding. */
+  private fly(pc: Piece, h: number): void {
+    pc.vy -= 9.81 * h;
+    const k = Math.exp(-0.15 * h);
+    pc.vx *= k;
+    pc.vz *= k;
+    pc.x += pc.vx * h;
+    pc.y += pc.vy * h;
+    pc.z += pc.vz * h;
+    Q.setFromEuler(E.set(pc.spin.x * h, pc.spin.y * h, pc.spin.z * h));
+    pc.mesh.quaternion.premultiply(Q);
+    const g = this.world.heightAt(pc.x, pc.z);
+    if (pc.y > g + 0.02 || pc.vy >= 0) return;
+    pc.y = g + 0.02;
+    this.world.normalAt(pc.x, pc.z, N);
+    const vn = pc.vx * N.x + pc.vy * N.y + pc.vz * N.z;
+    if (vn < -3) {
+      // a pole landing tip-first spears into the snow and stays there
+      if (pc.pole && vn < -5 && Math.random() < 0.35) {
+        pc.rest = true;
+        pc.mesh.quaternion.setFromEuler(E.set(-1.1, pc.yaw, 0.15, "YXZ"));
+        pc.y = g + 0.4;
+        return;
+      }
+      // reflect the normal part with little restitution (snow), keep most of the slide
+      pc.vx -= 1.25 * vn * N.x;
+      pc.vy -= 1.25 * vn * N.y;
+      pc.vz -= 1.25 * vn * N.z;
+      pc.vx *= 0.75;
+      pc.vz *= 0.75;
+      pc.spin.multiplyScalar(0.45);
+      audio.play("clack", pc, { gain: 0.35, pitch: 0.9 + Math.random() * 0.4 });
+      return;
+    }
+    // touch down: lie flat on the slope, keep the along-surface velocity
+    pc.vx -= vn * N.x;
+    pc.vz -= vn * N.z;
+    pc.vy = 0;
+    pc.slide = true;
+    pc.yaw = Math.hypot(pc.vx, pc.vz) > 0.5 ? Math.atan2(pc.vx, pc.vz) + (Math.random() - 0.5) * 0.8 : pc.yaw;
+    this.lie(pc);
+  }
+
+  /**
+   * On the snow: gravity along the slope minus Coulomb friction. A released ski's brake digs in (high
+   * friction), so skis stop within a few metres on a normal piste but keep running on a steep one, like
+   * real runaway skis; poles drag their baskets.
+   */
+  private slide(pc: Piece, h: number): void {
+    this.world.normalAt(pc.x, pc.z, N);
+    const mu = pc.pole ? 0.3 : 0.45;
+    // gravity tangent to the surface: g * (n_x n_y, -, n_z n_y) horizontal part
+    pc.vx += 9.81 * N.x * N.y * h;
+    pc.vz += 9.81 * N.z * N.y * h;
+    const sp = Math.hypot(pc.vx, pc.vz);
+    const ns = Math.max(0, sp - mu * 9.81 * N.y * h);
+    if (sp > 1e-5) {
+      pc.vx *= ns / sp;
+      pc.vz *= ns / sp;
+    }
+    pc.x += pc.vx * h;
+    pc.z += pc.vz * h;
+    const slope = Math.hypot(N.x, N.z) / Math.max(0.2, N.y);
+    if (ns < 0.08 && slope < mu) pc.rest = true;
+    // slowly turn to point the way it slides
+    if (ns > 0.6) {
+      const want = Math.atan2(pc.vx, pc.vz);
+      let d = want - pc.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      pc.yaw += d * Math.min(1, h * 1.5);
+    }
+    this.lie(pc);
+  }
+
+  /** Lie flat on the terrain (aligned to the surface normal N) at yaw. */
+  private lie(pc: Piece): void {
+    pc.y = this.world.heightAt(pc.x, pc.z) + 0.01;
+    Q.setFromUnitVectors(UP, N);
+    Q2.setFromAxisAngle(UP, pc.yaw);
+    pc.mesh.quaternion.copy(Q).multiply(Q2);
   }
 
   private explode(s: SimState): void {
@@ -151,7 +202,7 @@ export class YardSale {
         mesh, x: p.x, y: p.y + 0.5, z: p.z,
         vx: fx * along - fz * side, vz: fz * along + fx * side, vy: 0.8 + Math.random() * (0.8 + sp * 0.08),
         spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(6 + sp * 0.4),
-        rest: false, yaw: dir + (Math.random() - 0.5) * 3,
+        rest: false, yaw: dir + (Math.random() - 0.5) * 3, slide: false, pole, t: 0,
       };
       mesh.position.set(pc.x, pc.y, pc.z);
       this.group.add(mesh);

@@ -363,20 +363,30 @@ export class CrimeGlue implements StrikeHooks {
     this.cmd({ a: "throw" });
     const from = this.view.handPos(new THREE.Vector3(), p.yaw);
     from.y = Math.max(from.y, p.y + 1.5);
-    // aim assist: the nearest person / player in a narrow cone ahead
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const best = this.aimAssist(p.x, p.z, p.yaw, null);
+    this.view.throwFrom(w, from, p.yaw, best);
+    audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
+  }
+
+  /**
+   * Aim assist: the nearest person / player in a narrow cone ahead of (x, z, yaw). Used for our throws and,
+   * from the thrower's position, for other players' ghost throws (`self` = the local player counts as a
+   * target for them), so the arc remote players see matches the thrower's in most cases.
+   */
+  private aimAssist(x: number, z: number, yaw: number, self: SimState["player"] | null): THREE.Vector3 | null {
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let best: THREE.Vector3 | null = null, bd = 30;
-    const consider = (x: number, y: number, z: number) => {
-      const dx = x - p.x, dz = z - p.z;
+    const consider = (tx: number, ty: number, tz: number) => {
+      const dx = tx - x, dz = tz - z;
       const d = Math.hypot(dx, dz);
       if (d < 1 || d > bd || (dx * fx + dz * fz) / d < 0.93) return;
       bd = d;
-      best = (best ?? new THREE.Vector3()).set(x, y, z);
+      best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
     };
     for (const b of this.o.npcs.bodies) if (b.role && b.role !== "driver" && !(b.fight && b.fight.mode === "down")) consider(b.x, b.y + b.h * 0.75, b.z);
     if (this.net) for (const [, r] of this.net.remotes.map) if (r.visible && r.cur && !r.cur.interior) consider(r.cur.x, r.cur.y + 1.3, r.cur.z);
-    this.view.throwFrom(w, from, p.yaw, best);
-    audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
+    if (self && (self.mode === "walk" || self.mode === "ski")) consider(self.x, self.y + 1.3, self.z);
+    return best;
   }
 
   private projectileHit(h: { w: WeaponId; x: number; y: number; z: number; fx: number; fz: number }): boolean {
@@ -852,7 +862,7 @@ export class CrimeGlue implements StrikeHooks {
         this.view.updateOther(pid, h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2);
         this.view.updateOther(pid, null, 0, 0, 0, 0, r.drawnPose, r.look);
         V2.y = Math.max(V2.y, h.y + 1.5);
-        this.view.throwFrom(h.id, V2, h.yaw, null, true);
+        this.view.throwFrom(h.id, V2, h.yaw, this.aimAssist(h.x, h.z, h.yaw, this.o.getState().player), true);
         audio.play("whoosh", { x: V2.x, y: V2.y, z: V2.z }, { gain: 0.4, pitch: h.id === "snowball" ? 1.3 : 1 });
       }
     }
@@ -926,13 +936,12 @@ export class CrimeGlue implements StrikeHooks {
     // projectiles
     const impacts = this.view.updateProjectiles(step, (h) => this.projectileHit(h));
     for (const h of impacts) {
+      // body hits made their own sounds in projectileHit; here: walls, props, ground
+      if (h.surface === "body") continue;
       if (h.w === "bottle") {
-        audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.8 });
-        this.o.npcs.pow("KLIRR!", h.x, h.y + 0.3, h.z, false);
-      } else {
-        audio.play("thump", { x: h.x, y: h.y, z: h.z }, { gain: 0.4, pitch: 1.7 });
-        this.o.npcs.pow("*poof*", h.x, h.y + 0.2, h.z, false);
-      }
+        if (h.broke) audio.play("glass", { x: h.x, y: h.y, z: h.z }, { gain: 0.8 });
+        else audio.play("thump", { x: h.x, y: h.y, z: h.z }, { gain: 0.3, pitch: 1.3 });
+      } else audio.play("thump", { x: h.x, y: h.y, z: h.z }, { gain: h.surface === "hard" ? 0.45 : 0.3, pitch: 1.7 });
     }
     this.blood.update(step);
     if (!paused) this.tickBusk(s, dt);

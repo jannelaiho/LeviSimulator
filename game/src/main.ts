@@ -385,7 +385,7 @@ async function main(): Promise<void> {
       if (ip !== null) return ip;
     }
     if (p.mode === "crashed") return "Getting up… slowly…";
-    if (brawl.down) return "Down in the snow… getting up";
+    if (brawl.down) return "";
     const info = drive.info(state);
     if (info?.only) return info.text;
     const parts = [promptFor("E", state), promptFor("Q", state), info?.text ?? ""];
@@ -495,6 +495,8 @@ async function main(): Promise<void> {
       fHold = -1;
       if (!state.interior && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker");
     }
+    // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
+    avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);

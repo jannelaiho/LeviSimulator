@@ -345,14 +345,20 @@ export class Vehicles {
   private stepWreck(v: Vehicle, c: Ctx, dt: number): boolean {
     const w = v.wreck!;
     const hs = Math.hypot(w.vx, w.vz);
-    const dec = 7 * dt;
-    const k = hs > dec ? (hs - dec) / hs : 0;
-    w.vx *= k;
-    w.vz *= k;
+    // (crash) tyre friction: rolling along its length is easy, sliding sideways is not; snow off the road stops it sooner
+    const mu = this.world.isOnRoad(v.x, v.z) ? 0.35 : 0.6;
+    const hfx = -Math.sin(v.yaw), hfz = -Math.cos(v.yaw), hrx = Math.cos(v.yaw), hrz = -Math.sin(v.yaw);
+    let vl = w.vx * hfx + w.vz * hfz, vs = w.vx * hrx + w.vz * hrz;
+    const dl = mu * 9.81 * 0.8 * dt, ds = mu * 9.81 * dt; // its driver stands on the brake
+    vl = Math.abs(vl) <= dl ? 0 : vl - Math.sign(vl) * dl;
+    vs = Math.abs(vs) <= ds ? 0 : vs - Math.sign(vs) * ds;
+    w.vx = hfx * vl + hrx * vs;
+    w.vz = hfz * vl + hrz * vs;
     v.x += w.vx * dt;
     v.z += w.vz * dt;
     v.yaw += w.spin * dt;
-    w.spin *= Math.exp(-2.5 * dt);
+    const dw = ((mu * 9.81 * 1.6) / (LEN[v.type] / 2)) * dt;
+    w.spin = Math.abs(w.spin) <= dw ? 0 : w.spin - Math.sign(w.spin) * dw;
     v.v = 0;
     const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
     const half = LEN[v.type] / 2;

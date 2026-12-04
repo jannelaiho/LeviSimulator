@@ -11,7 +11,7 @@
  */
 import * as THREE from "three";
 import type { World } from "../types";
-import { crashPose, idlePose, walkPose } from "./anim";
+import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
 import { lodFor, type Body, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
@@ -788,7 +788,7 @@ export class PoliceForce {
         of.closeD += dt * 0.3;
       }
     }
-    of.phase += dt * (speed > 3 ? 11 : 7) * Math.max(0.3, speed / 3);
+    of.phase += stridePhase(dt * speed, speed); // distance-driven walk cycle (src/npc/anim.ts)
     c.bodies.push(of);
     c.obstacles.push(of.x, of.z);
   }

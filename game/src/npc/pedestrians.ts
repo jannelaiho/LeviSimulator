@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
-import { crashPose, idlePose, drunkOverlay, walkPose } from "./anim";
+import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase } from "./anim";
 import { isApres, isNightlife, lodFor, streetLife, unseen, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { makeLook, type Outfit } from "./look";
@@ -527,7 +527,7 @@ export class Pedestrians {
       p.moving = dt > 0 ? m / dt : 0;
       if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
       if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
-      p.phase += p.moving * dt * (p.kind === "kid" ? 3.4 : 2.6);
+      p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1)); // distance-driven: planted feet
       // breadcrumbs for trains
       if (p.trail) {
         const i = p.trailN % TRAIL;
@@ -578,9 +578,10 @@ export class Pedestrians {
       if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
       else if (p.guide === false && L.guide && L.pauseT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(L.x - p.x), -(L.z - p.z))) * Math.min(1, dt * 3);
       else p.yaw += angDiff(p.yaw, fy + (p.conga ? 0 : Math.sin(c.time * 0.3 + p.seed) * 0.35)) * Math.min(1, dt * 5);
-      p.phase += p.moving * dt * (p.kind === "kid" ? 3.4 : 2.6);
+      p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1)); // distance-driven: planted feet
     }
 
+    this.separate(c);
     this.updateGroups(c);
 
     // ambient chatter near the player
@@ -832,6 +833,69 @@ export class Pedestrians {
   }
 
   // ------------------------------------------------------------ render + bodies
+  /**
+   * Crowd personal space: walkers near the player (where it shows) never stand inside each other.
+   * Overlapping pairs are eased apart (a fraction of the overlap per frame, split evenly, never into a
+   * wall); bodies in a fight are moved by src/npc/fight.ts instead. Spatial hash, O(n).
+   */
+  private separate(c: Ctx): void {
+    const dt = c.dt;
+    if (dt <= 0) return;
+    const cell = 1;
+    const grid = this.sepGrid;
+    grid.clear();
+    for (const p of this.peds) {
+      if (!p.active || p.fight) continue;
+      if (Math.abs(p.x - c.px) > 90 || Math.abs(p.z - c.pz) > 90) continue;
+      const key = Math.floor(p.x / cell) * 65536 + Math.floor(p.z / cell);
+      let a = grid.get(key);
+      if (!a) grid.set(key, (a = []));
+      a.push(p);
+    }
+    const k = 1 - Math.exp(-8 * dt); // gentle: ~8/s of the overlap
+    for (const p of this.peds) {
+      if (!p.active || p.fight) continue;
+      if (Math.abs(p.x - c.px) > 90 || Math.abs(p.z - c.pz) > 90) continue;
+      const gx = Math.floor(p.x / cell), gz = Math.floor(p.z / cell);
+      for (let ix = gx - 1; ix <= gx + 1; ix++)
+        for (let iz = gz - 1; iz <= gz + 1; iz++) {
+          const a = grid.get(ix * 65536 + iz);
+          if (!a) continue;
+          for (const q of a) {
+            if (q === p || q.seed < p.seed || (q.seed === p.seed && q.x <= p.x)) continue; // each pair once
+            const dx = q.x - p.x, dz = q.z - p.z;
+            // conga lines hold on to each other: let them stand a bit closer
+            const min = (p.r + q.r) * (p.conga && q.conga ? 0.7 : 0.9);
+            const d2 = dx * dx + dz * dz;
+            if (d2 >= min * min) continue;
+            let d = Math.sqrt(d2), nx: number, nz: number;
+            if (d < 1e-4) {
+              // exactly on top of each other: split along a fixed, deterministic axis
+              nx = Math.cos(p.seed);
+              nz = Math.sin(p.seed);
+              d = 0;
+            } else {
+              nx = dx / d;
+              nz = dz / d;
+            }
+            const m = ((min - d) * k) / 2;
+            this.nudge(p, -nx * m, -nz * m);
+            this.nudge(q, nx * m, nz * m);
+          }
+        }
+    }
+  }
+  private sepGrid = new Map<number, Ped[]>();
+  private nudge(p: Ped, mx: number, mz: number): void {
+    if (!Number.isFinite(mx + mz)) return;
+    // never nudged into (or out through) a building: a ped at a door just isn't moved this frame
+    POS.set(p.x + mx, 0, p.z + mz);
+    if (this.world.collide(POS, 0.3)) return;
+    p.x += mx;
+    p.z += mz;
+    p.y = this.world.heightAt(p.x, p.z);
+  }
+
   render(c: Ctx): void {
     const pose = this.pose;
     const B = this.brawl;
@@ -856,7 +920,7 @@ export class Pedestrians {
       const spd = p.moving;
       const dr = p.drunk ?? 0;
       if (spd < 0.2) idlePose(pose, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
-      else walkPose(pose, p.phase, spd);
+      else walkPose(pose, p.phase, spd / (p.look?.scale ?? 1));
       if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);
       if (p.conga) {
         // hands on the shoulders in front, kick on every fourth beat

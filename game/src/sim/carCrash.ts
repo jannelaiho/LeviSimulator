@@ -87,12 +87,17 @@ const ROLL_LINES = [
 ];
 
 /** Zone damage for a hit of `speed` m/s with contact normal (nx, nz) pointing from the obstacle to the car. */
-export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number, nz: number): void {
+export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number, nz: number, cx?: number, cz?: number): void {
   if (speed < 2.5 || v.kind === "snowcat") return;
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
   const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-  // direction from the car towards what it hit
-  const hf = -(nx * fx + nz * fz), hr = -(nx * rx + nz * rz);
+  // direction from the car towards what it hit; with a contact point (OBB car-on-car), where on the body it was hit
+  let hf = -(nx * fx + nz * fz), hr = -(nx * rx + nz * rz);
+  if (cx !== undefined && cz !== undefined) {
+    const sp = VEHICLE_SPECS[v.kind];
+    hf = ((cx - v.x) * fx + (cz - v.z) * fz) / (sp.len / 2);
+    hr = ((cx - v.x) * rx + (cz - v.z) * rz) / (sp.wid / 2);
+  }
   const zone = Math.abs(hf) >= Math.abs(hr) * 0.9 ? (hf > 0 ? 0 : 1) : hr > 0 ? 3 : 2;
   const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);
   dent[zone] = Math.min(1, dent[zone] + speed / 28);
@@ -156,7 +161,7 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
     return true;
   }
   // sliding sideways into deep snow trips a car over (the classic Lapland ditch roll)
-  if (carLike(v) && (v.offD ?? 0) > 9 && !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z)) {
+  if (carLike(v) && (v.offD ?? 0) > 20 && !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z)) {
     const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
     const vs = v.vx * rx + v.vz * rz;
     if (Math.abs(vs) > 7.5) {

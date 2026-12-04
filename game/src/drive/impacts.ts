@@ -519,7 +519,10 @@ export class Impacts {
     }
   }
 
-  /** Trees and lift towers for the skier: crash at speed, otherwise just stop against them. */
+  private glanceKey = NaN;
+  private glanceT = -9;
+
+  /** Trees and lift towers for the skier: head-on at speed = crash; glancing = deflect + scrub + wobble; slow = stop. */
   private skiSolid(s: SimState): void {
     const p = s.player;
     const spd = this.skiSpeed(s);
@@ -539,6 +542,39 @@ export class Impacts {
     }
     if (!box.hit) return;
     const [tx, tz, tr] = box.hit;
+    // glancing blow or head-on? contact normal on the trunk circle where the look-ahead ray meets it
+    const R = tr + 0.35;
+    const rx = p.x - tx, rz = p.z - tz;
+    const b = rx * ux + rz * uz, c = rx * rx + rz * rz - R * R;
+    const t = c <= 0 ? 0 : Math.max(0, -b - Math.sqrt(Math.max(0, b * b - c)));
+    let nx = rx + ux * t, nz = rz + uz * t;
+    const nl = Math.hypot(nx, nz) || 1;
+    nx /= nl;
+    nz /= nl;
+    const headOn = Math.max(0, -(ux * nx + uz * nz));
+    const vIn = spd * headOn;
+    const key = tx * 7919 + tz;
+    const recent = this.glanceKey === key && this.time - this.glanceT < 0.6;
+    if (spd >= PEOPLE_SKI && ((headOn < 0.6 && vIn < 7.5) || recent)) {
+      // glancing: deflect off the trunk, scrub some speed, a wobble — no crash
+      if (!recent) {
+        const y = this.d.world.heightAt(tx, tz);
+        audio.play(tower ? "clunk" : "thump", { x: tx, y: y + 1, z: tz }, { gain: 0.35 + 0.4 * headOn });
+        const k = 0.92 - 0.35 * headOn;
+        p.vx *= k;
+        p.vz *= k;
+        p.wobble = Math.max(p.wobble ?? 0, 0.35 + 0.6 * headOn);
+      }
+      this.glanceKey = key;
+      this.glanceT = this.time;
+      const into = p.vx * nx + p.vz * nz;
+      if (into < 0) {
+        p.vx -= nx * into * 1.25;
+        p.vz -= nz * into * 1.25;
+      }
+      this.pushOut(s, tx, tz, tr + 0.4);
+      return;
+    }
     if (spd >= PEOPLE_SKI) {
       const y = this.d.world.heightAt(tx, tz);
       this.d.npcs.pow(tower ? "KLANNNG!" : pick(["BONK!", "THWACK!", "TÖMPS!", "TIMBER… no wait"]), tx, y + 1.8, tz, spd > 9);

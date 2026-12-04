@@ -155,6 +155,11 @@ export class DriveSystem {
   }
 
   /** Online: hop into other players' vehicles, draw their passengers in ours. */
+  /** (crash) Queue a drive command from render-side systems (CrashFx wakes parked decor cars it is about to hit). */
+  queueDrive(cmd: Extract<Command, { type: "drive" }>["cmd"]): void {
+    this.cmds?.push({ type: "drive", cmd });
+  }
+
   connectNet(net: Net, commands: Command[]): void {
     this.net = net;
     this.cmds = commands;
@@ -576,6 +581,7 @@ export class DriveSystem {
       m.body.visible = !(isCur && this.hood); // first-person: no car body in the way
       this.place(m, isCur ? pos.x : v.x, isCur ? pos.z : v.z, v.yaw, v.kind, v.steer, isCur ? v.speed : 0, dt);
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
+      if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // (crash) car alarm blink
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;

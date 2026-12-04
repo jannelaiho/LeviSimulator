@@ -64,6 +64,9 @@ export class CarryView {
   private flyT = -1;
   private flyFrom = new THREE.Vector3();
   private flyTo = new THREE.Vector3();
+  private flyDur = 0.6;
+  private flyVy = 2;
+  private flyAxis = new THREE.Vector3(1, 0, 0);
   private flySeq = 0;
   private stateRef: SimState | null = null;
   private flyId = -1;
@@ -266,6 +269,11 @@ export class CarryView {
       const o = g.kind === "skis" ? this.skiMesh(g) : this.drinkMesh(g.item ?? "beer", g.sips ?? 0, g.total ?? 4);
       o.position.set(g.x, this.world.heightAt(g.x, g.z), g.z);
       o.rotation.y = g.yaw;
+      if (g.kind === "skis") {
+        // skis lie flat on the slope, not level through it
+        const n = this.world.normalAt(g.x, g.z, new THREE.Vector3());
+        o.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), g.yaw));
+      }
       if (g.kind === "drink" && !g.sips) {
         o.rotation.z = Math.PI / 2; // tipped over in the snowbank
         o.position.y += 0.035;
@@ -353,15 +361,30 @@ export class CarryView {
       }
     }
     if (this.flyT < 0) return;
+    if (this.flyT === 0) {
+      // ballistic: knocked up out of the hand (~2 m/s), lands on the ground item's spot
+      const vy0 = 2;
+      const drop = Math.max(0, this.flyFrom.y - this.flyTo.y);
+      this.flyDur = Math.max(0.25, (vy0 + Math.sqrt(vy0 * vy0 + 2 * 9.81 * drop)) / 9.81);
+      this.flyVy = vy0;
+      const dx = this.flyTo.x - this.flyFrom.x, dz = this.flyTo.z - this.flyFrom.z;
+      const d = Math.hypot(dx, dz) || 1;
+      this.flyAxis.set(-dz / d, 0, dx / d);
+      this.flyer.quaternion.identity();
+    }
     this.flyT += dt;
-    const u = Math.min(1, this.flyT / 0.9);
-    this.flyer.position.lerpVectors(this.flyFrom, this.flyTo, u);
-    this.flyer.position.y += Math.sin(u * Math.PI) * 2.5;
-    this.flyer.rotation.set(this.flyT * 11, this.flyT * 3, this.flyT * 7);
+    const t = Math.min(this.flyT, this.flyDur);
+    const u = t / this.flyDur;
+    this.flyer.position.x = this.flyFrom.x + (this.flyTo.x - this.flyFrom.x) * u;
+    this.flyer.position.z = this.flyFrom.z + (this.flyTo.z - this.flyFrom.z) * u;
+    this.flyer.position.y = Math.max(this.flyTo.y, this.flyFrom.y + this.flyVy * t - 4.905 * t * t);
+    // tumbles end over end (the liquid sloshes out on the way)
+    this.flyer.quaternion.setFromAxisAngle(this.flyAxis, t * 9);
     if (u >= 1) {
       this.flyT = -1;
       this.flyer.visible = false;
-      audio.play("glass", this.flyTo, { gain: 0.6 });
+      if (this.world.isOnRoad(this.flyTo.x, this.flyTo.z)) audio.play("glass", this.flyTo, { gain: 0.6 });
+      else audio.play("thump", this.flyTo, { gain: 0.25, pitch: 1.5 });
       const o = this.items.get(this.flyId);
       if (o) o.visible = true;
       this.flyId = -1;

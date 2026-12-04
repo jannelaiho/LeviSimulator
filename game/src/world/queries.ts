@@ -275,7 +275,23 @@ export class WorldQueries {
     return hit;
   }
 
+  /**
+   * Push a circle of `radius` out of every solid (map edge, obstacles, building outlines). Resolves in a
+   * few passes: in a concave corner (or between two close solids) one push-out can shove you into the
+   * other wall, which used to jitter back and forth every frame; iterating settles it in the corner.
+   */
   collide(pos: THREE.Vector3, radius: number): boolean {
+    let hit = false;
+    for (let pass = 0; pass < 4; pass++) {
+      const x0 = pos.x, z0 = pos.z;
+      if (!this.collideOnce(pos, radius)) break;
+      hit = true;
+      if (Math.abs(pos.x - x0) + Math.abs(pos.z - z0) < 1e-4) break;
+    }
+    return hit;
+  }
+
+  private collideOnce(pos: THREE.Vector3, radius: number): boolean {
     let hit = false;
     const e = this.edge;
     if (pos.x < -e || pos.x > e || pos.z < -e || pos.z > e) {
@@ -290,7 +306,7 @@ export class WorldQueries {
       const pts = this.buildings[i].points;
       const px = pos.x, pz = pos.z;
       // nearest point on the outline
-      let bestD = Infinity, nx = 0, nz = 0;
+      let bestD = Infinity, nx = 0, nz = 0, ex = 0, ez = 0;
       for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) {
         const ax = pts[j][0], az = pts[j][1], bx = pts[k][0], bz = pts[k][1];
         const dx = bx - ax, dz = bz - az;
@@ -299,16 +315,23 @@ export class WorldQueries {
         t = t < 0 ? 0 : t > 1 ? 1 : t;
         const cx = ax + dx * t, cz = az + dz * t;
         const d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
-        if (d < bestD) { bestD = d; nx = cx; nz = cz; }
+        if (d < bestD) { bestD = d; nx = cx; nz = cz; ex = dx; ez = dz; }
       }
       const inside = pointInPolygon(px, pz, pts);
       const dist = Math.sqrt(bestD);
       if (!inside && dist >= radius) continue;
       // direction from the outline point to the player (flip when inside)
       let ox = px - nx, oz = pz - nz;
-      const ol = Math.hypot(ox, oz) || 1;
-      ox /= ol; oz /= ol;
-      if (inside) { ox = -ox; oz = -oz; }
+      const ol = Math.hypot(ox, oz);
+      if (ol > 1e-6) {
+        ox /= ol; oz /= ol;
+        if (inside) { ox = -ox; oz = -oz; }
+      } else {
+        // exactly on the outline: use the edge's normal, pointing away from the polygon
+        const el = Math.hypot(ex, ez) || 1;
+        ox = ez / el; oz = -ex / el;
+        if (pointInPolygon(nx + ox * 0.05, nz + oz * 0.05, pts)) { ox = -ox; oz = -oz; }
+      }
       pos.x = nx + ox * radius;
       pos.z = nz + oz * radius;
       hit = true;

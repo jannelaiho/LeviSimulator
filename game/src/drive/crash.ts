@@ -16,13 +16,18 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { VehicleState } from "../sim/driveTypes";
-import { crashEvents, npcCarCrash, VEHICLE_MASS, type CrashEvent } from "../sim/carCrash";
-import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
+import { crashEvents, npcCarCrash, type CrashEvent } from "../sim/carCrash";
+import { bodyOf, currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
+import { MASS, NPC_LEN, NPC_MASS, NPC_WID, obbContact, resolve, type Body } from "../sim/carPhysics";
+
+const TA: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
+const TB: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
 import { toast } from "../sim/state";
 import { audio } from "../audio";
 import type { Net } from "../net";
 import { F } from "../net/protocol";
 import { remoteCarLook } from "../net/remotes";
+import { propsRegistry } from "../world/props";
 import type { DriveSystem } from ".";
 import { Runner, type VehicleModel } from "./models";
 import { crashNpcCar, npcCars, type NpcCar } from "./npcBridge";
@@ -35,7 +40,6 @@ export interface CrashDeps {
 }
 
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
-const NPC_MASS = [1400, 1600, 12000, 320, 15000, 8500, 2300];
 /** car-ish NPC types whose driver gets out (car, taxi) */
 const DRIVER_OUT = new Set([0, 1]);
 const DRIVER_LINES = [
@@ -328,6 +332,8 @@ export class CrashFx {
       this.traffic(s, v);
       this.remoteCars(s, v);
     }
+    this.wakeProps(s);
+    this.alarms(s);
     this.pushHelpers(s);
     this.updateDrivers(s, dt);
     this.remoteJolts();
@@ -437,87 +443,103 @@ export class CrashFx {
     }
   }
 
+  // ---------------------------------------------------------------- parked cars: wake decor props, alarms
+
+  private woken = new Set<number>();
+  private alarmT = new Map<number, number>();
+
+  /**
+   * Parked cars in the parking bays are static props (src/world/props.ts). Just before a moving car can reach
+   * one, ask the sim to turn it into a real parked vehicle (unentered, keys in it as always) so the OBB
+   * collision can shove, spin and dent it; it then stays where it was knocked to.
+   */
+  private wakeProps(s: SimState): void {
+    const d = driveOf(s);
+    const movers: VehicleState[] = [];
+    const cur = s.player.mode === "drive" ? currentVehicle(s) : null;
+    if (cur && Math.abs(cur.speed) > 0.5) movers.push(cur);
+    for (const q of d.vehicles) if (q.loose && q !== cur) movers.push(q);
+    if (!movers.length) return;
+    const list = propsRegistry.current?.takeables() ?? [];
+    const taken = new Set(d.taken);
+    for (const m of movers) {
+      const reach = Math.hypot(m.vx, m.vz) * 0.6 + 8;
+      for (const it of list) {
+        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "snowmobile") continue;
+        if (Math.abs(it.x - m.x) > reach || Math.abs(it.z - m.z) > reach) continue;
+        if (taken.has(it.id) || this.woken.has(it.id)) continue;
+        this.woken.add(it.id);
+        this.d.drive.queueDrive({ a: "wakeProp", propId: it.id, kind: it.kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
+      }
+    }
+  }
+
+  /** A knocked parked car's alarm: a horn pulse every ~0.6 s (the tail lights blink in DriveSystem). */
+  private alarms(s: SimState): void {
+    const p = s.player;
+    for (const q of driveOf(s).vehicles) {
+      if (!q.alarm || q.alarm <= 0) {
+        this.alarmT.delete(q.id);
+        continue;
+      }
+      const last = this.alarmT.get(q.id) ?? -1;
+      if (this.time - last < 0.62) continue;
+      this.alarmT.set(q.id, this.time);
+      if (Math.hypot(q.x - p.x, q.z - p.z) < 120) audio.play("horn", { x: q.x, y: q.y + 1, z: q.z }, { gain: 0.45, variant: 0 });
+    }
+  }
+
   // ---------------------------------------------------------------- traffic: two-way collisions
 
   private traffic(s: SimState, v: VehicleState): void {
-    const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const r = sp.wid / 2;
-    const off = Math.max(0, sp.len / 2 - r);
-    const m1 = VEHICLE_MASS[v.kind] ?? 1400;
+    // oriented box vs oriented box (sim/carPhysics.ts), impulses with mass + inertia; moving or standing still
+    const A = bodyOf(v, TA);
     for (const c of npcCars(this.d.npcs)) {
       const cdx = c.x - v.x, cdz = c.z - v.z;
-      if (Math.abs(cdx) > 16 || Math.abs(cdz) > 16) continue;
-      const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
-      const cr = Math.min(1.1, c.r * 0.7);
-      const coff = Math.max(0, c.r * 1.2 - cr);
-      // deepest overlap between the two capsules (3 circles each)
-      let best = 0, bnx = 0, bnz = 0, cx = 0, cz = 0;
-      for (const o of [-off, 0, off])
-        for (const co of [-coff, 0, coff]) {
-          const ax = v.x + fx * o, az = v.z + fz * o;
-          const bx = c.x + cfx * co, bz = c.z + cfz * co;
-          const dx = ax - bx, dz = az - bz;
-          const min = r + cr;
-          const d2 = dx * dx + dz * dz;
-          if (d2 >= min * min || d2 < 1e-6) continue;
-          const dd = Math.sqrt(d2);
-          if (min - dd > best) {
-            best = min - dd;
-            bnx = dx / dd;
-            bnz = dz / dd;
-            cx = bx + bnx * cr;
-            cz = bz + bnz * cr;
-          }
-        }
-      if (best <= 0) continue;
+      if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;
+      // groomers and the traffic poliisi van don't get knocked about (no wreck state); a missing speed = parked prop
       const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v);
-      const m2 = solid ? 1e6 : NPC_MASS[c.type] ?? 1500;
-      const inv1 = 1 / m1, inv2 = 1 / m2;
-      // separate by mass
-      const k1 = inv1 / (inv1 + inv2);
-      v.x += bnx * best * k1;
-      v.z += bnz * best * k1;
-      if (!solid) {
-        c.x -= bnx * best * (1 - k1);
-        c.z -= bnz * best * (1 - k1);
-      }
       const w0 = c.wreck;
-      const v2x = w0 ? w0.vx : cfx * c.v, v2z = w0 ? w0.vz : cfz * c.v;
-      const vn = (v.vx - v2x) * bnx + (v.vz - v2z) * bnz;
-      if (vn >= 0) continue;
-      const e = 0.18;
-      const j = (-(1 + e) * vn) / (inv1 + inv2);
-      // tangential friction (scraping along each other)
-      const tx = -bnz, tz = bnx;
-      const vt = (v.vx - v2x) * tx + (v.vz - v2z) * tz;
-      const jt = Math.max(-j * 0.3, Math.min(j * 0.3, -vt / (inv1 + inv2)));
-      const Jx = bnx * j + tx * jt, Jz = bnz * j + tz * jt;
-      v.vx += Jx * inv1;
-      v.vz += Jz * inv1;
-      // spin from off-centre hits (yaw = rotation about +y: dω = (r × J)_y / I)
-      const I1 = (m1 * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
-      const r1x = cx - v.x, r1z = cz - v.z;
-      v.spinV = (v.spinV ?? 0) + Math.max(-2.2, Math.min(2.2, ((r1z * Jx - r1x * Jz) / I1) * 0.8));
-      v.speed = v.vx * fx + v.vz * fz;
-      const imp = -vn; // closing speed
-      const dv1 = Math.hypot(Jx, Jz) * inv1;
-      if (imp < 1.2) continue;
+      const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
+      const B = TB;
+      B.x = c.x;
+      B.z = c.z;
+      B.yaw = c.yaw;
+      B.vx = w0 ? w0.vx : cfx * (Number.isFinite(c.v) ? c.v : 0);
+      B.vz = w0 ? w0.vz : cfz * (Number.isFinite(c.v) ? c.v : 0);
+      B.w = w0 ? w0.spin : 0;
+      B.m = solid ? Infinity : NPC_MASS[c.type] ?? 1500;
+      B.len = NPC_LEN[c.type] ?? c.r * 2.6;
+      B.wid = NPC_WID[c.type] ?? c.r * 1.15;
+      const ct = obbContact(A, B);
+      if (!ct) continue;
+      const ax = A.vx, az = A.vz, bvx = B.vx, bvz = B.vz, bw = B.w;
+      const imp = resolve(A, B, ct, 0.2, 0.35); // closing speed
+      v.x = A.x;
+      v.z = A.z;
+      v.vx = A.vx;
+      v.vz = A.vz;
+      v.spinV = A.w;
+      v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+      if (!solid) {
+        c.x = B.x;
+        c.z = B.z;
+      }
+      const bnx = ct.nx, bnz = ct.nz, cx = ct.cx, cz = ct.cz;
+      const dv1 = Math.hypot(A.vx - ax, A.vz - az);
+      if (imp < 0.8) continue;
       const kmh = imp * 3.6;
       const last = this.hitT.get(c);
       const fresh = last === undefined || this.time - last > 0.6;
       this.hitT.set(c, this.time);
-      if (fresh && !solid && imp > 1.2) npcCarCrash(s, kmh); // before registerImpact: its toast wins the message slot
-      registerImpact(s, v, Math.max(dv1, imp * 0.55), bnx, bnz);
-      if (!solid && imp > 2) {
-        const L2 = c.r * 2.6, W2 = c.r * 1.15;
-        const I2 = (m2 * (L2 * L2 + W2 * W2)) / 12;
-        const r2x = cx - c.x, r2z = cz - c.z;
-        const spin2 = Math.max(-2.5, Math.min(2.5, ((r2z * -Jx - r2x * -Jz) / I2) * 0.8));
-        const nvx = -Jx * inv2, nvz = -Jz * inv2;
-        crashNpcCar(this.d.npcs, c, w0 ? nvx : v2x + nvx, w0 ? nvz : v2z + nvz, spin2, 14 + kmh * 0.35, kmh > 55 || c.type === 3 && kmh > 30, kmh / 90);
-        this.npcEffects(c, cx, cz, imp, bnx, bnz);
+      if (!solid) {
+        // knocked: it slides + spins with what the impulse gave it (deltas onto an existing wreck)
+        crashNpcCar(this.d.npcs, c, w0 ? B.vx - bvx : B.vx, w0 ? B.vz - bvz : B.vz, w0 ? B.w - bw : B.w, (imp > 2 ? 14 : 4) + kmh * 0.35, kmh > 55 || (c.type === 3 && kmh > 30), kmh / 90);
       }
+      if (imp < 1.2) continue;
+      if (fresh && !solid) npcCarCrash(s, kmh); // before registerImpact: its toast wins the message slot
+      registerImpact(s, v, Math.max(dv1, imp * 0.55), bnx, bnz, cx, cz);
+      if (!solid && imp > 2) this.npcEffects(c, cx, cz, imp, bnx, bnz);
       if (fresh) {
         this.stats.npcHits++;
         if (kmh > 18) this.d.npcs.panic(c.x, c.z, 30, BYSTANDERS);
@@ -619,56 +641,35 @@ export class CrashFx {
   private remoteCars(s: SimState, v: VehicleState): void {
     const net = this.net;
     if (!net) return;
-    const sp = VEHICLE_SPECS[v.kind];
-    const m1 = VEHICLE_MASS[v.kind] ?? 1400;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const r = sp.wid / 2;
-    const off = Math.max(0, sp.len / 2 - r);
+    const A = bodyOf(v, TA);
     for (const [id, rp] of net.remotes.map) {
       const car = rp.car;
       if (!rp.visible || !car) continue;
       const qs = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
       if (Math.abs(car.x - v.x) > 14 || Math.abs(car.z - v.z) > 14) continue;
-      const cfx = -Math.sin(car.yaw), cfz = -Math.cos(car.yaw);
-      const cr = qs.wid / 2;
-      const coff = Math.max(0, qs.len / 2 - cr);
-      let best = 0, bnx = 0, bnz = 0, cx = 0, cz = 0;
-      for (const o of [-off, 0, off])
-        for (const co of [-coff, 0, coff]) {
-          const ax = v.x + fx * o, az = v.z + fz * o;
-          const bx = car.x + cfx * co, bz = car.z + cfz * co;
-          const dx = ax - bx, dz = az - bz;
-          const min = r + cr;
-          const d2 = dx * dx + dz * dz;
-          if (d2 >= min * min || d2 < 1e-6) continue;
-          const dd = Math.sqrt(d2);
-          if (min - dd > best) {
-            best = min - dd;
-            bnx = dx / dd;
-            bnz = dz / dd;
-            cx = bx + bnx * cr;
-            cz = bz + bnz * cr;
-          }
-        }
-      if (best <= 0) continue;
-      const m2 = VEHICLE_MASS[car.kind] ?? 1400;
-      const inv1 = 1 / m1, inv2 = 1 / m2;
-      // they move themselves (on their client): we only push ourselves out, by our mass share
-      const k1 = inv1 / (inv1 + inv2);
-      v.x += bnx * best * Math.max(0.5, k1);
-      v.z += bnz * best * Math.max(0.5, k1);
-      const v2x = cfx * car.speed, v2z = cfz * car.speed;
-      const vn = (v.vx - v2x) * bnx + (v.vz - v2z) * bnz;
-      if (vn >= 0) continue;
-      const j = (-(1.18) * vn) / (inv1 + inv2);
-      const Jx = bnx * j, Jz = bnz * j;
-      v.vx += Jx * inv1;
-      v.vz += Jz * inv1;
-      const I1 = (m1 * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
-      const r1x = cx - v.x, r1z = cz - v.z;
-      v.spinV = (v.spinV ?? 0) + Math.max(-2.2, Math.min(2.2, ((r1z * Jx - r1x * Jz) / I1) * 0.8));
-      v.speed = v.vx * fx + v.vz * fz;
-      const imp = -vn;
+      const B = TB;
+      B.x = car.x;
+      B.z = car.z;
+      B.yaw = car.yaw;
+      B.vx = -Math.sin(car.yaw) * car.speed;
+      B.vz = -Math.cos(car.yaw) * car.speed;
+      B.w = 0;
+      B.m = MASS[car.kind] ?? 1400;
+      B.len = qs.len;
+      B.wid = qs.wid;
+      // they move themselves (on their client, which runs the same contact on its side): we only take our half
+      const ct = obbContact(A, B);
+      if (!ct) continue;
+      const ax = A.vx, az = A.vz;
+      const imp = resolve(A, B, ct, 0.2, 0.35);
+      v.x = A.x;
+      v.z = A.z;
+      v.vx = A.vx;
+      v.vz = A.vz;
+      v.spinV = A.w;
+      v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+      const bnx = ct.nx, bnz = ct.nz;
+      const dv = Math.hypot(A.vx - ax, A.vz - az);
       if (imp < 1.2) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 0.6) continue;
@@ -678,7 +679,7 @@ export class CrashFx {
         d.msgCd = 6; // our line instead of the generic "into a wall" one
         toast(s, `You crashed into ${rp.nick}'s car. Exchanging insurance details is optional in this town.`, "bad");
       }
-      registerImpact(s, v, Math.max(j * inv1, imp * 0.5), bnx, bnz);
+      registerImpact(s, v, Math.max(dv, imp * 0.5), bnx, bnz, ct.cx, ct.cz);
       this.stats.remoteHits++;
       if (imp > 6 && Math.random() < 0.5) this.d.npcs.say(pick(DRIVER_TO_REMOTE), car.x, car.y + 2, car.z);
     }

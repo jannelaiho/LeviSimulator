@@ -59,6 +59,12 @@ export interface VehicleState {
   vy?: number;
   /** airborne (off a kicker / crest) */
   air?: boolean;
+  /** last throttle direction in deep snow (+1 / -1): W/S alternation rocks a stuck car free */
+  rock?: number;
+  /** parked / abandoned and sliding after being hit (sim/vehicle.ts stepLoose) */
+  loose?: boolean;
+  /** car alarm going off (s left; render blinks + horn) */
+  alarm?: number;
   /** how far the body has sunk into deep snow (m, render hint; see vehicleSink() in sim/vehicle.ts) */
   sink?: number;
   /** tumbling / lying on its side or roof (null = on its wheels) */
@@ -106,6 +112,10 @@ export interface PoliceState {
   stuckMsg?: boolean;
   /** seconds of ignoring "stop" at speed */
   fleeT?: number;
+  /** (crash) sideways slip velocity after a collision and yaw rate (sim/vehicle.ts) */
+  svx?: number;
+  svz?: number;
+  w?: number;
 }
 
 export interface TaxiState {
@@ -211,6 +221,8 @@ export type DriveCommand =
   /** get out of the ride; why = the driver left / vanished (then we are dropped beside the car, no jumping) */
   | { a: "hopOut"; why?: string }
   | { a: "stealSkis"; itemId: number; board: boolean; x: number; z: number }
+  /** (crash) a parked car prop the player's car is about to hit becomes a real (parked) sim vehicle, no theft */
+  | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string }
   /** (crash) phone "Hinaus": tow truck comes and fixes your (most recent / nearest) damaged vehicle for a fee */
   | { a: "tow" }
   | { a: "returnSkis"; x: number; z: number };

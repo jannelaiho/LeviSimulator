@@ -9,6 +9,9 @@ import { WEAPONS, type WeaponId } from "../combat/weapons";
 import { HIP_H, type Look, type Pose } from "../npc/rig";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
+import { SnowPuffs } from "../fx/snowPuff";
+import { propPhysicsRegistry } from "../world/propPhysics";
+import type { Knockable } from "../world/props";
 
 // keep in sync with src/npc/rig.ts
 const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2;
@@ -154,7 +157,14 @@ interface Projectile {
   p: THREE.Vector3;
   v: THREE.Vector3;
   age: number;
-  spin: THREE.Vector3;
+  /** tumble: axis (unit, world) and rate (rad/s) */
+  spinAxis: THREE.Vector3;
+  spinRate: number;
+  /** quadratic air drag coefficient k (1/m): a = -k |v| v */
+  drag: number;
+  /** "fly": in the air · "slide": skidding on the snow · "rest": lying there (fades out) */
+  phase: "fly" | "slide" | "rest";
+  restT: number;
   /** another player's throw: just for show (their client resolves the hits) */
   ghost?: boolean;
 }
@@ -167,12 +177,34 @@ export interface ProjectileHit {
   /** travel direction (unit, horizontal) */
   fx: number;
   fz: number;
+  /** what it hit: soft snow, a hard surface (road, wall, a prop), or a body (hitTest said so) */
+  surface?: "snow" | "hard" | "body";
+  /** it broke / burst on impact (bottle shattered, snowball splatted) */
+  broke?: boolean;
 }
+
+/** Glass shard (pooled) */
+interface Shard {
+  m: THREE.Mesh;
+  v: THREE.Vector3;
+  w: THREE.Vector3;
+  t: number;
+  rest: boolean;
+}
+const SHARDS = 40;
+const SHARD_LIFE = 14;
+const PROJ_G = 9.81;
+/** quadratic drag k = rho Cd A / 2m (1/m): snowball ~0.15 kg, bottle ~0.35 kg tumbling */
+const DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009 };
+const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : 14);
 
 const DIR = new THREE.Vector3(0, -0.55, -1).normalize();
 const Q = new THREE.Quaternion();
 const M = new THREE.Matrix4();
 const V = new THREE.Vector3();
+const N = new THREE.Vector3();
+const P0 = new THREE.Vector3();
+const NEAR: Knockable[] = [];
 
 /** Right forearm frame (into Em) for a rig drawn at (x, y, z, yaw) with pose / look (same chain as rig.ts). */
 function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
@@ -306,49 +338,207 @@ export class WeaponView {
 
   // ------------------------------------------------------------------ thrown things
 
+  private puffs: SnowPuffs | null = null;
+  private shards: Shard[] = [];
+  private shardNext = 0;
+
+  private fx(): SnowPuffs {
+    if (!this.puffs) {
+      this.puffs = new SnowPuffs(this.group, (x, z) => this.world.heightAt(x, z));
+      const geo = new THREE.TetrahedronGeometry(0.028, 0);
+      geo.scale(1, 0.25, 1.6);
+      const m = new THREE.MeshLambertMaterial({ color: "#3a6b2a", transparent: true, opacity: 0.8 });
+      for (let i = 0; i < SHARDS; i++) {
+        const s = new THREE.Mesh(geo, m);
+        s.visible = false;
+        this.group.add(s);
+        this.shards.push({ m: s, v: new THREE.Vector3(), w: new THREE.Vector3(), t: 0, rest: true });
+      }
+    }
+    return this.puffs;
+  }
+
+  /** A bottle shatters at (x, y, z) moving along v (a hard surface with normal n): shards spray off it. */
+  private shatter(x: number, y: number, z: number, v: THREE.Vector3, n: THREE.Vector3): void {
+    this.fx();
+    const sp = v.length();
+    const count = 10 + Math.floor(Math.random() * 5);
+    for (let i = 0; i < count; i++) {
+      const s = this.shards[this.shardNext++ % SHARDS];
+      s.m.position.set(x, y, z);
+      s.m.visible = true;
+      s.t = 0;
+      s.rest = false;
+      // momentum carries on along the surface, a fraction reflects off it, plus a random spray
+      const vn = v.dot(n);
+      s.v.copy(v).addScaledVector(n, -vn * (1 + 0.25 * Math.random())).multiplyScalar(0.25 + Math.random() * 0.3);
+      s.v.x += (Math.random() - 0.5) * (1.5 + sp * 0.15);
+      s.v.y += Math.random() * (1 + sp * 0.12);
+      s.v.z += (Math.random() - 0.5) * (1.5 + sp * 0.15);
+      s.w.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(30);
+      s.m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    }
+  }
+
   /** Throw `w` from `from` towards (tx, ty, tz) (or straight ahead along yaw when no target). */
   throwFrom(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, ghost = false): void {
+    this.fx();
     const m = weaponModel(w);
     m.obj.position.copy(m.grip).multiplyScalar(-1);
     const obj = new THREE.Group();
     obj.add(m.obj);
     obj.position.copy(from);
     this.group.add(obj);
-    const speed = w === "snowball" ? 17 : 13;
+    const speed = throwSpeed(w);
+    const k = DRAG[w] ?? 0.01;
     const v = new THREE.Vector3();
     if (target) {
       const dx = target.x - from.x, dz = target.z - from.z;
       const d = Math.hypot(dx, dz) || 1;
-      const t = Math.max(0.15, d / speed);
-      v.set((dx / d) * speed, (target.y - from.y + 0.5 * 9.8 * t * t) / t, (dz / d) * speed);
+      // flight time with drag slowing the horizontal speed: d = ln(1 + k v t) / k
+      const t = Math.max(0.15, (Math.exp(k * d) - 1) / (k * speed));
+      v.set((dx / d) * speed, (target.y - from.y + 0.5 * PROJ_G * t * t) / t, (dz / d) * speed);
     } else v.set(-Math.sin(yaw) * speed, 3.2, -Math.cos(yaw) * speed);
-    this.projectiles.push({ w, obj, p: obj.position, v, age: 0, ghost, spin: new THREE.Vector3(Math.random() * 10, Math.random() * 6, Math.random() * 10) });
+    // an overarm throw: the thing tumbles end over end about the horizontal axis across the throw
+    // (a snowball barely spins; a bottle flips ~2 turns a second)
+    const hl = Math.hypot(v.x, v.z) || 1;
+    const spinAxis = new THREE.Vector3(-v.z / hl, 0, v.x / hl);
+    const spinRate = w === "snowball" ? 3 + Math.random() * 3 : 10 + Math.random() * 5;
+    obj.rotation.set(-0.6, Math.atan2(-v.x, -v.z), 0, "YXZ");
+    this.projectiles.push({ w, obj, p: obj.position, v, age: 0, ghost, spinAxis, spinRate, drag: k, phase: "fly", restT: 0 });
+  }
+
+  private hitProp(x: number, y: number, z: number): boolean {
+    const pp = propPhysicsRegistry.current;
+    if (!pp) return false;
+    const g = this.world.heightAt(x, z);
+    if (y > g + 2.6) return false;
+    for (const k of pp.near(x, z, 0.05, NEAR)) {
+      // posts (signs, lamps, heaters) are tall but thin; the rest are under ~1.2 m
+      const top = k.kind === "lamp" ? 5 : k.kind === "sign" || k.kind === "heater" ? 2.4 : 1.2;
+      if (y < g + top) return true;
+    }
+    return false;
   }
 
   /**
-   * Fly the projectiles. hitTest(x, y, z) returns true when something was hit at that point (the caller
-   * resolves NPC / player hits). Returns the impacts of this frame (ground / wall / body).
+   * Fly the projectiles (ballistic with quadratic drag, sub-stepped). hitTest returns true when something
+   * was hit at that point (the caller resolves NPC / player hits). Returns the impacts of this frame
+   * (ground / wall / prop / body). Snowballs burst on anything; bottles break on hard ground, walls,
+   * props and people but land, skid and lie in soft snow.
    */
   updateProjectiles(dt: number, hitTest: (h: ProjectileHit) => boolean): ProjectileHit[] {
     const out: ProjectileHit[] = [];
+    if (!(dt > 0)) return out;
+    this.updateShards(dt);
+    this.puffs?.update(dt);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.age += dt;
-      pr.v.y -= 9.8 * dt;
-      pr.p.addScaledVector(pr.v, dt);
-      pr.obj.rotation.x += pr.spin.x * dt;
-      pr.obj.rotation.y += pr.spin.y * dt;
-      pr.obj.rotation.z += pr.spin.z * dt;
-      const hl = Math.hypot(pr.v.x, pr.v.z) || 1;
-      const h: ProjectileHit = { w: pr.w, x: pr.p.x, y: pr.p.y, z: pr.p.z, fx: pr.v.x / hl, fz: pr.v.z / hl };
-      let done = pr.age > 4;
-      if (!done && !pr.ghost && hitTest(h)) done = true;
-      if (!done) {
-        const g = this.world.heightAt(pr.p.x, pr.p.z);
+      let done = false;
+      if (pr.phase === "rest") {
+        pr.restT += dt;
+        if (pr.restT > 20) done = true;
+      } else if (pr.phase === "slide") {
+        // skidding on the snow surface: downhill pull, sliding friction, stays on the terrain
+        this.world.normalAt(pr.p.x, pr.p.z, N);
+        pr.v.x += N.x * PROJ_G * dt;
+        pr.v.z += N.z * PROJ_G * dt;
+        const sp = Math.hypot(pr.v.x, pr.v.z);
+        const ns = Math.max(0, sp - 0.3 * PROJ_G * N.y * dt);
+        if (sp > 1e-5) {
+          pr.v.x *= ns / sp;
+          pr.v.z *= ns / sp;
+        }
+        pr.p.x += pr.v.x * dt;
+        pr.p.z += pr.v.z * dt;
         V.set(pr.p.x, 0, pr.p.z);
-        if (pr.p.y <= g + 0.05 || (pr.p.y < g + 6 && this.world.collide(V, 0.1))) {
-          done = true;
-          out.push(h);
+        if (this.world.collide(V, 0.05)) {
+          pr.p.x = V.x;
+          pr.p.z = V.z;
+          pr.v.x *= -0.2;
+          pr.v.z *= -0.2;
+        }
+        pr.p.y = this.world.heightAt(pr.p.x, pr.p.z) + 0.04;
+        if (ns < 0.1 && Math.hypot(N.x, N.z) < 0.25) pr.phase = "rest";
+        else if (ns > 0.2) pr.obj.rotation.y += (pr.v.x * N.z - pr.v.z * N.x) * dt * 0.5; // a little yaw while skidding
+      } else {
+        // fly: sub-step so fast throws don't tunnel through people / walls
+        const steps = Math.max(1, Math.ceil((pr.v.length() * dt) / 0.2));
+        const h = dt / steps;
+        for (let s = 0; s < steps && !done && pr.phase === "fly"; s++) {
+          const sp = pr.v.length();
+          pr.v.multiplyScalar(1 / (1 + pr.drag * sp * h)); // implicit quadratic drag
+          pr.v.y -= PROJ_G * h;
+          P0.copy(pr.p);
+          pr.p.addScaledVector(pr.v, h);
+          Q.setFromAxisAngle(pr.spinAxis, pr.spinRate * h);
+          pr.obj.quaternion.premultiply(Q);
+          const hl = Math.hypot(pr.v.x, pr.v.z) || 1;
+          const hit: ProjectileHit = { w: pr.w, x: pr.p.x, y: pr.p.y, z: pr.p.z, fx: pr.v.x / hl, fz: pr.v.z / hl };
+          if (pr.age > 6) {
+            done = true;
+            break;
+          }
+          if (!pr.ghost && hitTest(hit)) {
+            hit.surface = "body";
+            hit.broke = true;
+            if (pr.w === "bottle") this.shatter(pr.p.x, pr.p.y, pr.p.z, pr.v, N.set(-hit.fx, 0, -hit.fz));
+            else this.fx().spawn(pr.p.x, pr.p.z, 0.35, hit.fx, hit.fz, pr.p.y);
+            out.push(hit);
+            done = true;
+            break;
+          }
+          const g = this.world.heightAt(pr.p.x, pr.p.z);
+          V.set(pr.p.x, 0, pr.p.z);
+          const wall = pr.p.y < g + 8 && this.world.collide(V, 0.08);
+          const prop = !wall && this.hitProp(pr.p.x, pr.p.y, pr.p.z);
+          if (wall || prop) {
+            // hard surface: back to the last free point; normal = pushed-out direction (walls) or reversed travel
+            if (wall) N.set(V.x - pr.p.x, 0, V.z - pr.p.z);
+            else N.set(-pr.v.x, 0, -pr.v.z);
+            if (N.lengthSq() < 1e-8) N.set(-pr.v.x, 0, -pr.v.z);
+            N.normalize();
+            pr.p.copy(P0);
+            hit.x = pr.p.x;
+            hit.y = pr.p.y;
+            hit.z = pr.p.z;
+            hit.surface = "hard";
+            hit.broke = true;
+            if (pr.w === "bottle") this.shatter(pr.p.x, pr.p.y, pr.p.z, pr.v, N);
+            else this.fx().spawn(pr.p.x, pr.p.z, 0.3, N.x, N.z, pr.p.y);
+            out.push(hit);
+            done = true;
+            break;
+          }
+          if (pr.p.y <= g) {
+            pr.p.y = g;
+            hit.y = g;
+            const road = this.world.isOnRoad(pr.p.x, pr.p.z);
+            hit.surface = road ? "hard" : "snow";
+            this.world.normalAt(pr.p.x, pr.p.z, N);
+            const vn = pr.v.dot(N);
+            if (pr.w === "snowball" || (road && -vn > 2)) {
+              // a snowball bursts wherever it lands; glass breaks on packed / icy road
+              hit.broke = true;
+              if (pr.w === "bottle") this.shatter(pr.p.x, g + 0.03, pr.p.z, pr.v, N);
+              else this.fx().spawn(pr.p.x, pr.p.z, road ? 0.35 : 0.5, hit.fx, hit.fz);
+              out.push(hit);
+              done = true;
+              break;
+            }
+            // soft snow: it digs in (most of the normal speed is absorbed), keeps some speed along the surface
+            hit.broke = false;
+            out.push(hit);
+            this.fx().spawn(pr.p.x, pr.p.z, 0.25, hit.fx, hit.fz);
+            pr.v.addScaledVector(N, -vn);
+            pr.v.multiplyScalar(0.35);
+            pr.p.y = g + 0.04;
+            pr.phase = "slide";
+            // lie on its side, pointing the way it travelled
+            pr.obj.quaternion.identity();
+            pr.obj.rotation.set(Math.PI / 2, Math.atan2(-pr.v.x, -pr.v.z), 0, "YXZ");
+          }
         }
       }
       if (done) {
@@ -359,8 +549,50 @@ export class WeaponView {
     return out;
   }
 
+  private updateShards(dt: number): void {
+    for (const s of this.shards) {
+      if (!s.m.visible) continue;
+      s.t += dt;
+      if (s.t > SHARD_LIFE) {
+        s.m.visible = false;
+        continue;
+      }
+      if (s.rest) continue;
+      const p = s.m.position;
+      s.v.y -= PROJ_G * dt;
+      p.addScaledVector(s.v, dt);
+      s.m.rotation.x += s.w.x * dt;
+      s.m.rotation.y += s.w.y * dt;
+      s.m.rotation.z += s.w.z * dt;
+      const g = this.world.heightAt(p.x, p.z) + 0.004;
+      if (p.y <= g) {
+        p.y = g;
+        if (s.v.y < -1.2) {
+          // glass on ice: a small skittering bounce
+          s.v.y *= -0.25;
+          s.v.x *= 0.6;
+          s.v.z *= 0.6;
+          s.w.multiplyScalar(0.5);
+        } else {
+          s.v.y = 0;
+          const sp = Math.hypot(s.v.x, s.v.z);
+          const ns = Math.max(0, sp - 0.35 * PROJ_G * dt);
+          if (sp > 1e-5) {
+            s.v.x *= ns / sp;
+            s.v.z *= ns / sp;
+          }
+          if (ns < 0.05) {
+            s.rest = true;
+            s.m.rotation.x = 0;
+            s.m.rotation.z = 0;
+          }
+        }
+      }
+    }
+  }
+
   get flying(): number {
-    return this.projectiles.length;
+    return this.projectiles.filter((p) => p.phase === "fly").length;
   }
 }
 

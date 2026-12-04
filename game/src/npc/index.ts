@@ -374,7 +374,7 @@ export class NpcSystem {
    * Gently push the player out of NPCs (walking/skiing only). Mutates p.x/p.z.
    * collide() keeps the result out of buildings. Returns true if pushed.
    */
-  pushPlayer(p: { x: number; z: number; mode: string }, dt: number, collide?: (x: number, z: number) => { x: number; z: number }): boolean {
+  pushPlayer(p: { x: number; z: number; mode: string; vx?: number; vz?: number }, dt: number, collide?: (x: number, z: number) => { x: number; z: number }): boolean {
     if (!this.enabled || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed")) return false;
     const R = 0.4;
     let pushed = false;
@@ -383,15 +383,36 @@ export class NpcSystem {
     for (const b of this.ctx.bodies) {
       if (b.fight?.mode === "down") continue;
       if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
-      const dx = p.x - b.x, dz = p.z - b.z;
+      let dx = p.x - b.x, dz = p.z - b.z;
       const min = R + b.r;
-      const d2 = dx * dx + dz * dz;
-      if (d2 >= min * min || d2 < 1e-8) continue;
+      let d2 = dx * dx + dz * dz;
+      if (d2 >= min * min) continue;
+      if (d2 < 1e-8) {
+        // dead centre (spawned / teleported onto someone): pick a stable direction instead of sticking
+        dx = Math.sin(b.yaw) || 1e-3;
+        dz = Math.cos(b.yaw);
+        d2 = 1e-8;
+      }
       const d = Math.sqrt(d2);
-      const overlap = min - d;
-      const k = Math.min(overlap, Math.max(0.02, overlap * 10 * dt));
-      p.x += (dx / d) * k;
-      p.z += (dz / d) * k;
+      const ix = dx / Math.max(d, 1e-4), iz = dz / Math.max(d, 1e-4);
+      const il = Math.hypot(ix, iz) || 1;
+      const nx = ix / il, nz = iz / il;
+      const overlap = min - Math.min(d, min);
+      // soft but firm: resolve most of the overlap within a few frames (bodies squeeze a little, never
+      // swallow you), exponential so it doesn't depend on frame rate
+      const k = Math.min(overlap, Math.max(0.01, overlap * (1 - Math.exp(-18 * dt))));
+      p.x += nx * k;
+      p.z += nz * k;
+      // stop pushing into them: drop the velocity heading into the body (no walk-in / pop-out jitter);
+      // skiers keep a little so a slow bump still shoves through a queue (sim/impacts handles real hits)
+      if (p.vx !== undefined && p.vz !== undefined && Number.isFinite(p.vx + p.vz)) {
+        const vn = p.vx * nx + p.vz * nz;
+        if (vn < 0) {
+          const f = p.mode === "ski" ? 0.7 : 1;
+          p.vx -= nx * vn * f;
+          p.vz -= nz * vn * f;
+        }
+      }
       pushed = true;
     }
     if (pushed && collide) {

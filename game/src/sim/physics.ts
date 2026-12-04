@@ -6,6 +6,14 @@ import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
+/** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
+ *  the sim stays render-free), so footstep sounds land with the animated feet. */
+function gaitPhase(dist: number, speed: number): number {
+  const v = Math.max(0.3, Math.min(8, speed));
+  const hz = Math.max(1.2, Math.min(3.1, 1.3 + 0.45 * v - 0.03 * v * v));
+  return Number.isFinite(dist) ? (dist * 2 * Math.PI) / ((2 * v) / hz) : 0;
+}
+
 const G = 9.81;
 export const MAX_SKI_SPEED = 30; // m/s ≈ 108 km/h
 const N: Vec3 = { x: 0, y: 1, z: 0 };
@@ -49,7 +57,8 @@ export function crash(s: SimState, line?: string): void {
   s.record.crashes++;
   s.stats.energy = clamp(s.stats.energy - 6, 0, 100);
   s.stats.fun += 3; // it's funny for everyone else
-  quip(s, line ?? pick(s, CRASH_LINES), "bad");
+  // no flavour text for falls: the fall animation shows it (`line` is kept for callers / debugging)
+  void line;
 }
 
 // ---------------------------------------------------------------- WALK
@@ -63,6 +72,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   let tvx = 0;
   let tvz = 0;
   const len = Math.hypot(inp.forward, inp.right);
+  w.normalAt(p.x, p.z, N);
   if (len > 0.01) {
     const f = inp.forward / len;
     const r = inp.right / len;
@@ -76,16 +86,35 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     speed *= 1 - 0.35 * (st.hangover / 100);
     if (!p.onRoad) speed *= 0.8; // knee-deep snow
     // Steep uphill is slow: rise per metre along walking direction
-    w.normalAt(p.x, p.z, N);
     const rise = -(N.x * dx + N.z * dz) / Math.max(N.y, 0.2);
     if (rise > 0.3) speed *= clamp(1 - (rise - 0.3) * 1.6, 0.12, 1);
+    // steep downhill: careful steps (bit slower), unless you're sprinting it
+    else if (rise < -0.45 && !inp.run) speed *= clamp(1 + (rise + 0.45) * 0.5, 0.75, 1);
     tvx = dx * speed;
     tvz = dz * speed;
     p.yaw += angleDiff(p.yaw, Math.atan2(-dx, -dz)) * Math.min(1, 10 * dt);
   }
-  const k = 1 - Math.exp(-(10 - 6 * drunk) * dt);
+  // Traction: how quickly your feet can change your velocity. Deep snow grips (and bogs you down),
+  // packed pistes and ploughed roads are slicker, lake ice is properly slippery. Speeding up is
+  // a bit harder than stopping; sprinting has some momentum; drunk feet are worse at everything.
+  const onIce = !!s.ice?.lakeId && !p.onRoad;
+  const surf = onIce ? 0.32 : p.pisteId ? 0.75 : p.onRoad ? 0.85 : 1;
+  const spNow = Math.hypot(p.vx, p.vz);
+  const tSp = Math.hypot(tvx, tvz);
+  // braking / turning against current motion vs accelerating along it
+  const braking = tSp < spNow * 0.5 || tvx * p.vx + tvz * p.vz < 0;
+  const base = braking ? 12 : spNow > 5 ? 6.5 : 10;
+  const k = 1 - Math.exp(-base * surf * (1 - 0.6 * drunk) * dt);
   p.vx += (tvx - p.vx) * k;
   p.vz += (tvz - p.vz) * k;
+  // Slopes too steep to stand on (≈ >40°): your feet slide out and you skid down the fall line
+  const steep = Math.sqrt(Math.max(0, 1 - N.y * N.y)) / Math.max(N.y, 0.2); // tan(slope)
+  if (steep > 0.84 && p.grounded) {
+    const hs = Math.hypot(N.x, N.z) || 1;
+    const a = G * clamp((steep - 0.84) * 1.6, 0, 0.6) * (onIce ? 1.5 : 1);
+    p.vx += (N.x / hs) * a * dt;
+    p.vz += (N.z / hs) * a * dt;
+  }
 
   // Drunk trips: a stumble step or two to catch yourself, and now and then down onto your hands
   if (p.trip) {
@@ -109,7 +138,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       p.vz = Math.sin(a) * v;
       p.stumbleX = p.stumbleZ = 0;
       if (s.cooldown.stumbleMsg <= 0) {
-        toast(s, pick(s, ["Down you go, onto your hands. The snow is very close and very cold.", "Your feet stay, the rest of you leaves. Hands first, luckily.", "You trip over absolutely nothing and end up on all fours."]), "drunk");
+        // (stumble / fall text removed: animation only)
         s.cooldown.stumbleMsg = 90;
       }
       return;
@@ -119,7 +148,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.stumbleZ += Math.sin(a) * f;
     p.trip = { t: 0, dur: 0.5 + 0.35 * drunk, ang: a };
     if (s.cooldown.stumbleMsg <= 0) {
-      toast(s, pick(s, ["You trip over absolutely nothing.", "The ground moved. Definitely the ground.", "Whoa! Ice. Invisible, personal ice.", "A couple of quick steps and you catch yourself. Smooth. Ish."]), "drunk");
+      // (stumble / fall text removed: animation only)
       s.cooldown.stumbleMsg = 90;
     }
   }
@@ -129,7 +158,29 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
-  collide(s, w, 0.4);
+  const ux = p.x;
+  const uz = p.z;
+  if (collide(s, w, 0.4)) {
+    // Slide along walls: drop only the velocity going into the wall (the push-out direction), keep the
+    // tangential part, so walking into a wall at an angle glides along it instead of grinding.
+    const nx = p.x - ux;
+    const nz = p.z - uz;
+    const nl = Math.hypot(nx, nz);
+    if (nl > 1e-6) {
+      const ix = nx / nl;
+      const iz = nz / nl;
+      const into = p.vx * ix + p.vz * iz;
+      if (into < 0) {
+        p.vx -= ix * into;
+        p.vz -= iz * into;
+      }
+      const sInto = p.stumbleX * ix + p.stumbleZ * iz;
+      if (sInto < 0) {
+        p.stumbleX -= ix * sInto;
+        p.stumbleZ -= iz * sInto;
+      }
+    }
+  }
   const ground = w.heightAt(p.x, p.z);
   // Jump on foot (Space). Drunk = lower, wobblier jumps and the odd faceplant on landing.
   if (p.grounded && inp.jump && st.energy > 3) {
@@ -160,7 +211,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
           p.vx *= 0.6;
           p.vz *= 0.6;
         }
-        quip(s, pick(s, ["You stick the landing. With your hands. And knees.", "Gravity: 1, You: 0."]), "drunk");
+        // (stumble / fall text removed: animation only)
       } else if (drunk > 0.35) p.wobble = 0.5 + drunk * 0.4;
     }
   } else {
@@ -168,7 +219,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     p.vy = 0;
   }
   p.speed = Math.hypot(p.vx, p.vz);
-  p.walkPhase += p.speed * dt * 2.4;
+  p.walkPhase += gaitPhase(p.speed * dt, p.speed);
   p.tuck = false;
   p.plough = false;
 }
@@ -334,7 +385,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       crash(s, bad);
     } else if (p.airTime > 0.7) {
       st.fun += p.airTime * 4;
-      if (p.airTime > 1.2) quip(s, `Big air! ${p.airTime.toFixed(1)} s`, "good", 20);
+      // (no "big air" text: the air time speaks for itself)
     }
     // sketchy (hard, or drunk) landing that you still ride away: arms out, balance wobble
     if (!bad && (vn < -8 || (drunk > 0.45 && p.airTime > 0.5))) p.wobble = clamp(0.35 + Math.max(0, -vn - 8) * 0.08 + drunk * 0.4, 0.3, 1.3);
@@ -356,10 +407,19 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       const into = -(p.vx * nx + p.vz * nz) / nl;
       if (into > 11) crash(s, "You skied into a building at full speed. The building won. YARD SALE!");
       else if (into > 0) {
+        // glancing off a wall: lose the part going into it, scrape off speed in proportion to how hard
+        // you hit (once, not a flat 10 % every tick you're touching), then keep sliding along it
         p.vx += (nx / nl) * into;
         p.vz += (nz / nl) * into;
-        p.vx *= 0.9;
-        p.vz *= 0.9;
+        const keep = (1 - Math.min(0.35, into * 0.035)) * Math.exp(-1.2 * dt);
+        p.vx *= keep;
+        p.vz *= keep;
+        if (into > 4) p.wobble = Math.max(p.wobble ?? 0, clamp(into * 0.07, 0.3, 0.8));
+      } else {
+        // touching, moving away / parallel: light rub
+        const keep = Math.exp(-1.2 * dt);
+        p.vx *= keep;
+        p.vz *= keep;
       }
     }
   }
@@ -469,7 +529,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
     p.liftId = null;
     p.fastForward = false;
     p.mode = s.stats.hasSkis ? "ski" : "walk";
-    if (!s.stats.hasSkis) quip(s, `Top of ${path.name}. You rode up in boots.`, "info");
+
     return;
   }
   let i = 0;
@@ -541,7 +601,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
     p.stumbleX += Math.cos(a) * (1.5 + 2 * drunk);
     p.stumbleZ += Math.sin(a) * (1.5 + 2 * drunk);
     if (s.cooldown.stumbleMsg <= 0) {
-      toast(s, pick(s, ["You bump into a table. You apologise to the table.", "The floor is sticky AND moving. Bold combination.", "You do a little stumble-dance. Nobody saw. (Everybody saw.)"]), "drunk");
+      // (stumble / fall text removed: animation only)
       s.cooldown.stumbleMsg = 90;
     }
   }
@@ -558,7 +618,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
   it.y += (fy - it.y) * Math.min(1, 18 * dt);
   p.vy = 0;
   p.speed = Math.hypot(p.vx, p.vz);
-  p.walkPhase += p.speed * dt * 2.6;
+  p.walkPhase += gaitPhase(p.speed * dt, p.speed);
   p.tuck = false;
   p.plough = false;
 }

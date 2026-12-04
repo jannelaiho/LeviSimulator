@@ -6,7 +6,7 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose, stridePhase } from "../npc/anim";
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
@@ -340,7 +340,7 @@ export class RemotePlayer {
     const seated = mode === "lift" && (flags & F.seated) !== 0;
     const gondola = seated && (flags & F.gondola) !== 0;
     if (mode === "walk") {
-      this.phase += dt * s.speed * 3.9;
+      this.phase += stridePhase(dt * s.speed, s.speed); // distance-driven walk cycle (src/npc/anim.ts)
       if (s.speed < 0.25) idlePose(tp, time, drunk > 0.4 ? 3 : 5, this.seed);
       else walkPose(tp, this.phase, s.speed);
       if (hasSkis) skisOnShoulder(tp);

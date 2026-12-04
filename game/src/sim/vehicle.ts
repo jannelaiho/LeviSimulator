@@ -11,10 +11,11 @@
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import { sleep } from "./stats";
 import { crash } from "./physics";
-import type { DriveCommand, DriveState, VehicleKind, VehicleState } from "./driveTypes";
+import type { DriveCommand, DriveState, PoliceState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
+import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
 
 /** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
@@ -335,6 +336,14 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     }
     case "tow": // (crash) phone Hinaus
       return callTow(s);
+    case "wakeProp": {
+      // (crash) a parked decor car about to be hit becomes a real (unentered) vehicle so it can be shoved, dented, alarmed
+      if (d.taken.includes(c.propId) || d.vehicles.length > 60) return;
+      if (Math.hypot(c.x - p.x, c.z - p.z) > 80) return;
+      makeVehicle(s, c.kind, c.x, c.z, c.yaw, c.color, w, c.propId);
+      d.taken.push(c.propId);
+      return;
+    }
     case "stealSkis":
       return stealSkis(s, c.itemId, c.board, c.x, c.z, w);
     case "returnSkis":
@@ -509,13 +518,17 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     POS.z = v.z;
     if (w.collide(POS, 9)) v.offD = 3;
   }
-  const deep = !onRoad && !onPiste && v.offD > 10;
+  // how deep the powder is: the ploughed verge (offD < 8 m) is fine, ~60 m into a field it's knee-deep
+  const depth = !onRoad && !onPiste ? clamp((v.offD - 8) / 50, 0, 1) : 0;
+  const deep = depth > 0;
   w.normalAt(v.x, v.z, N);
 
   let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
   let rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
   let vl = v.vx * fx + v.vz * fz;
   let vs = v.vx * rx + v.vz * rz;
+  // climbing grade in the driving direction (0 = flat / downhill)
+  const uphill = Math.max(0, (-(N.x * fx + N.z * fz) / Math.max(0.3, N.y)) * (vl < -0.2 ? -1 : 1));
 
   const wrecked = v.damage >= 100;
   let maxV = wrecked ? 4 : sp.maxV;
@@ -523,13 +536,17 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   let mu = sp.offroad === "tank" ? 1 : v.kind === "snowmobile" ? 0.55 : onRoad ? 0.36 : onPiste ? 0.26 : 0.18;
   const carLike = sp.offroad === "stuck" || sp.offroad === "slow";
   let resist = 0.12 + 0.0009 * vl * vl;
+  // bogged down (stuckT): 0..1
+  const bog = Math.min(1, v.stuckT / 3);
   if (deep && sp.offroad === "stuck") {
-    maxV = Math.max(0.6, 4 - v.stuckT * 0.7);
-    resist += 0.8 + v.stuckT * 0.25;
-    mu *= 0.6;
+    // ordinary cars plough slowly through moderate snow; deep powder + digging in = crawling
+    maxV = Math.min(maxV, (9 - 5.5 * depth) * (1 - 0.85 * bog));
+    resist += 0.25 + 0.9 * depth + 0.7 * bog;
+    mu *= 1 - 0.3 * depth;
   } else if (deep && sp.offroad === "slow") {
-    maxV = Math.min(maxV, v.kind === "kicksled" ? 2 : 14);
-    resist += v.kind === "kicksled" ? 1.0 : 0.6;
+    // pickups (high, 4x4, chunky tyres) cope much better; kick sleds just sink
+    maxV = Math.min(maxV, v.kind === "kicksled" ? 2 : (15 - 5 * depth) * (1 - 0.6 * bog));
+    resist += v.kind === "kicksled" ? 1.0 : 0.15 + 0.35 * depth + 0.4 * bog;
   } else if (v.kind === "snowmobile" && onRoad) {
     resist += 0.4; // skis on gravelled snow
   }
@@ -554,18 +571,34 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   // studded winter tyres + ABS: braking bites much harder than the drive wheels can push
   const maxA = mu * G * (sp.offroad === "tank" ? 1 : v.braking ? 2.2 : 1.25);
   a = clamp(a, -maxA, maxA);
-  if (deep && sp.offroad === "stuck" && Math.abs(thr) > 0.1 && !v.braking) {
-    a *= 0.5;
-    v.stuckT += dt * (Math.abs(vl) < 1.2 ? 1 : 0.5);
+  const bogs = deep && (sp.offroad === "stuck" || v.kind === "pickup");
+  if (bogs && Math.abs(thr) > 0.1 && !v.braking) {
+    const rev = thr < 0;
+    // only genuinely deep powder or a climb digs you in, and only with the wheels slipping (slow)
+    const load = depth * (v.kind === "pickup" ? 0.45 : 1) + uphill * 2.2 - 0.45;
+    if (load > 0 && Math.abs(vl) < 2) v.stuckT += dt * load * (rev ? 0.35 : 1.2);
+    else v.stuckT = Math.max(0, v.stuckT - dt * (rev ? 0.8 : 0.3)); // reversing back along your own ruts is easy
+    v.stuckT = Math.min(v.stuckT, 3.5);
+    a *= 1 - 0.45 * bog;
     if (v.stuckT > 2.5 && driveOf(s).msgCd <= 0) {
       driveOf(s).msgCd = 25;
       toast(s, pick(s, [
-        "Wheels spinning. You are now a snow sculpture called 'Tourist in a Stolen Car'. Back to the road (S) or abandon it (E).",
+        "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
         "The car is beached on a metre of powder. Even the reindeer are laughing.",
         "Vroom vroom… nothing. Cars don't do deep snow. Snowmobiles do.",
       ]), "bad");
     }
   } else if (!deep) v.stuckT = Math.max(0, v.stuckT - dt);
+  // rocking: W / S alternation (each push held ~0.3 s+) packs the snow under the wheels and frees the car.
+  // v.rock = signed time the current direction has been held (S while rolling forward counts: that's the rock back)
+  if (deep && Math.abs(thr) > 0.1) {
+    const dir = thr < 0 ? -1 : 1, r = v.rock ?? 0;
+    if (Math.sign(r) !== dir) {
+      if (Math.abs(r) > 0.3 && v.stuckT > 0.1) v.stuckT = Math.max(0, v.stuckT - 0.6);
+      v.rock = dir * dt;
+    } else v.rock = r + dir * dt;
+  }
+  if (deep && thr < -0.1 && vl < 0) resist *= 0.6; // reversing in your own ruts
   const handbrake = !!inp.handbrake && v.kind !== "snowcat";
   if (handbrake) {
     const hb = Math.min(Math.abs(vl) / dt, (carLike ? 2.2 : 3) * (mu / 0.36));
@@ -616,7 +649,7 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   v.x += v.vx * dt;
   v.z += v.vz * dt;
 
-  updateSink(v, onRoad || onPiste ? 0 : v.offD, vl, dt);
+  updateSink(v, depth, vl, dt);
   collideVehicle(s, v, w);
   groundFollow(s, v, w, dt); // (crash) follows the ground, flies off kicker lips
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
@@ -629,12 +662,12 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
 const SINK_MAX: Record<VehicleKind, number> = { car: 0.42, taxi: 0.42, van: 0.4, police: 0.4, pickup: 0.3, snowmobile: 0.08, kicksled: 0.12, snowcat: 0.04 };
 
 /** Visual sink into deep snow: ramps in off the ploughed verge, deepest when stuck, less while still rolling. */
-function updateSink(v: VehicleState, offD: number, vl: number, dt: number): void {
-  const deep = Math.max(0, Math.min(1, (offD - 3) / 7));
-  const stuck = Math.min(1, v.stuckT / 2.5);
+function updateSink(v: VehicleState, depth: number, vl: number, dt: number): void {
+  const stuck = Math.min(1, v.stuckT / 3);
   const moving = Math.min(1, Math.abs(vl) / 6);
   const max = SINK_MAX[v.kind] ?? 0.3;
-  const target = deep * max * (0.45 + 0.55 * stuck) * (1 - 0.5 * moving);
+  // a little in moderate snow, most when dug in deep powder
+  const target = depth > 0 ? max * (0.15 + 0.35 * depth + 0.5 * stuck) * (1 - 0.4 * moving) : 0;
   const cur = v.sink ?? 0;
   // digs in quickly, climbs out slowly
   v.sink = cur + (target - cur) * (1 - Math.exp(-(target > cur ? 1.6 : 0.8) * dt));
@@ -678,7 +711,7 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
   const r = sp.wid / 2;
   const off = Math.max(0, sp.len / 2 - r);
   const n = off > 0.2 ? 3 : 1;
-  let worst = 0, wnx = 0, wnz = 0;
+  let worst = 0, wnx = 0, wnz = 0, wcx: number | undefined, wcz: number | undefined;
   for (let i = 0; i < n; i++) {
     const o = n === 1 ? 0 : -off + (2 * off * i) / (n - 1);
     POS.x = v.x + fx * o;
@@ -706,32 +739,141 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
       v.yaw += o * (fx * nz - fz * nx) * -vn * 0.01;
     }
   }
-  // other parked player vehicles
-  for (const q of driveOf(s).vehicles) {
+  // other vehicles (parked, abandoned, the poliisi): oriented boxes, impulses with mass + inertia (sim/carPhysics.ts)
+  const d = driveOf(s);
+  const A = bodyOf(v, BA);
+  let hit = false;
+  for (const q of d.vehicles) {
     if (q === v) continue;
-    const qs = VEHICLE_SPECS[q.kind];
-    const dx = v.x - q.x, dz = v.z - q.z;
-    const min = r + qs.wid / 2 + 0.6;
-    const d2 = dx * dx + dz * dz;
-    if (d2 >= min * min || d2 < 1e-6) continue;
-    const dd = Math.sqrt(d2);
-    const nx = dx / dd, nz = dz / dd;
-    v.x += nx * (min - dd);
-    v.z += nz * (min - dd);
-    const vn = v.vx * nx + v.vz * nz;
-    if (vn < 0) {
-      if (-vn > worst) {
-        wnx = nx;
-        wnz = nz;
+    const B = bodyOf(q, BB);
+    const c = obbContact(A, B);
+    if (!c) continue;
+    const ax = A.vx, az = A.vz, bx = B.vx, bz = B.vz;
+    const imp = resolve(A, B, c, 0.2, 0.35);
+    hit = true;
+    setBody(q, B);
+    if (imp > 0.4 && q.id !== d.current) q.loose = true;
+    if (imp > 1) {
+      const dva = Math.hypot(A.vx - ax, A.vz - az), dvb = Math.hypot(B.vx - bx, B.vz - bz);
+      if (dva > worst) {
+        worst = dva;
+        wnx = c.nx;
+        wnz = c.nz;
+        wcx = c.cx;
+        wcz = c.cz;
       }
-      worst = Math.max(worst, -vn);
-      v.vx -= 1.2 * vn * nx;
-      v.vz -= 1.2 * vn * nz;
-      q.damage += -vn * 2;
-      if (-vn > 2.5) crashHit(s, q, -vn, -nx, -nz); // (crash) the parked one gets dented too
+      if (dvb > 2) registerImpact(s, q, dvb, -c.nx, -c.nz, c.cx, c.cz);
+      else q.damage += dvb;
+      // an unattended car takes a knock: the alarm goes off (a parked one you never sat in)
+      if (q.id !== d.current && !q.entered && imp > 1.5 && !(q.alarm && q.alarm > 0)) q.alarm = 6 + Math.min(6, imp);
     }
   }
-  registerImpact(s, v, worst, wnx, wnz);
+  // the poliisi van (chase): a real body too
+  const pc = d.police;
+  if (pc) {
+    const B = policeBody(pc, BB);
+    const c = obbContact(A, B);
+    if (c) {
+      const ax = A.vx, az = A.vz;
+      const imp = resolve(A, B, c, 0.2, 0.35);
+      hit = true;
+      setPolice(pc, B);
+      const dva = Math.hypot(A.vx - ax, A.vz - az);
+      if (imp > 1 && dva > worst) {
+        worst = dva;
+        wnx = c.nx;
+        wnz = c.nz;
+        wcx = c.cx;
+        wcz = c.cz;
+      }
+      if (imp > 4 && v.id === d.current && pc.phase === "chase") addHeat(s, 6, "rammed the poliisi");
+    }
+  }
+  if (hit) setBody(v, A);
+  registerImpact(s, v, worst, wnx, wnz, wcx, wcz);
+}
+
+const BA: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
+const BB: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
+const BP: Body = { x: 0, z: 0, yaw: 0, vx: 0, vz: 0, w: 0, m: 1, len: 1, wid: 1 };
+
+/** A sim vehicle as a rigid body (a car on its roof is heavy to shove: friction does that in stepLoose). */
+export function bodyOf(v: VehicleState, b: Body): Body {
+  const sp = VEHICLE_SPECS[v.kind];
+  b.x = v.x;
+  b.z = v.z;
+  b.yaw = v.yaw;
+  b.vx = v.vx;
+  b.vz = v.vz;
+  b.w = v.spinV ?? 0;
+  b.m = MASS[v.kind] ?? 1400;
+  b.len = sp.len;
+  b.wid = sp.wid;
+  return b;
+}
+function setBody(v: VehicleState, b: Body): void {
+  v.x = b.x;
+  v.z = b.z;
+  v.vx = b.vx;
+  v.vz = b.vz;
+  v.spinV = b.w;
+  v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+}
+function policeBody(c: PoliceState, b: Body): Body {
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  b.x = c.x;
+  b.z = c.z;
+  b.yaw = c.yaw;
+  b.vx = fx * c.speed + (c.svx ?? 0);
+  b.vz = fz * c.speed + (c.svz ?? 0);
+  b.w = c.w ?? 0;
+  b.m = MASS.police;
+  b.len = VEHICLE_SPECS.police.len;
+  b.wid = VEHICLE_SPECS.police.wid;
+  return b;
+}
+function setPolice(c: PoliceState, b: Body): void {
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  c.x = b.x;
+  c.z = b.z;
+  const vl = b.vx * fx + b.vz * fz;
+  c.speed = Math.max(0, vl);
+  c.svx = b.vx - fx * c.speed;
+  c.svz = b.vz - fz * c.speed;
+  c.w = b.w;
+}
+
+/** A parked / abandoned vehicle sliding and spinning after a knock: handbrake + tyre friction, deep snow stops it sooner. */
+function stepLoose(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
+  const onRoad = w.isOnRoad(v.x, v.z);
+  const piste = !onRoad && !!w.pisteAt(v.x, v.z);
+  POS.x = v.x;
+  POS.z = v.z;
+  const yard = !onRoad && !piste && w.collide(POS, 9);
+  const mu = onRoad || yard ? 0.32 : piste ? 0.26 : 0.55; // powder piles up in front of the sliding car
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  let vl = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
+  // parked in gear with the handbrake on: rolling along is resisted less than sliding sideways
+  const dl = mu * G * (v.flip ? 1.4 : 0.7) * dt, ds = mu * G * (v.flip ? 1.4 : 1.0) * dt;
+  vl = Math.abs(vl) <= dl ? 0 : vl - Math.sign(vl) * dl;
+  vs = Math.abs(vs) <= ds ? 0 : vs - Math.sign(vs) * ds;
+  v.vx = fx * vl + rx * vs;
+  v.vz = fz * vl + rz * vs;
+  let sw = v.spinV ?? 0;
+  const dw = ((mu * G * 1.6) / (VEHICLE_SPECS[v.kind].len / 2)) * dt;
+  sw = Math.abs(sw) <= dw ? 0 : sw - Math.sign(sw) * dw;
+  v.spinV = sw;
+  v.yaw += sw * dt;
+  v.x += v.vx * dt;
+  v.z += v.vz * dt;
+  collideVehicle(s, v, w);
+  v.y = w.heightAt(v.x, v.z);
+  v.speed = v.vx * fx + v.vz * fz;
+  if (Math.hypot(v.vx, v.vz) < 0.03 && Math.abs(v.spinV ?? 0) < 0.02) {
+    v.vx = v.vz = v.speed = 0;
+    v.spinV = 0;
+    v.loose = false;
+  }
 }
 
 /** Damage + comedy for an impact of `speed` m/s into something solid. */
@@ -760,7 +902,7 @@ function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): 
 }
 
 /** nx/nz = contact normal from the obstacle towards the car (default: whatever is ahead in the direction of travel). */
-export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?: number, nz?: number): void {
+export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?: number, nz?: number, cx?: number, cz?: number): void {
   if (speed < 2.5) return;
   if (nx === undefined || nz === undefined || (nx === 0 && nz === 0)) {
     const l = Math.hypot(v.vx, v.vz);
@@ -768,7 +910,12 @@ export function registerImpact(s: SimState, v: VehicleState, speed: number, nx?:
     nx = l > 0.5 ? -v.vx / l : Math.sin(v.yaw) * sg;
     nz = l > 0.5 ? -v.vz / l : Math.cos(v.yaw) * sg;
   }
-  crashHit(s, v, speed, nx, nz); // (crash) dents, bumpers, airbag, glass, rollovers
+  crashHit(s, v, speed, nx, nz, cx, cz); // (crash) dents, bumpers, airbag, glass, rollovers
+  if (v.id !== driveOf(s).current) {
+    // somebody else's / an empty car: dents only, no toasts or records for us
+    v.damage += speed * (v.kind === "snowcat" ? 0.3 : 2.6);
+    return;
+  }
   const d = driveOf(s);
   v.damage += speed * (v.kind === "snowcat" ? 0.3 : 2.6);
   if (speed > 5) {
@@ -805,6 +952,11 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
   for (const q of d.vehicles) if (q.rolling && q.id !== d.current) rollDriverless(s, q, w, dt);
   tickCrash(s, w, dt); // (crash) thrown off sleds, tumbling wrecks, the tow truck
+  for (const q of d.vehicles) {
+    // (crash) knocked parked cars slide + spin to a stop; their alarm runs out
+    if (q.loose && q.id !== d.current && !q.flip) stepLoose(s, q, w, dt);
+    if (q.alarm && q.alarm > 0) q.alarm = Math.max(0, q.alarm - dt);
+  }
 
   const v = p.mode === "drive" ? currentVehicle(s) : null;
   if (v) {
@@ -919,11 +1071,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   c.t += dt;
   if (c.phase === "leave") {
     c.speed = Math.min(c.speed + 3 * dt, 14);
-    c.x += -Math.sin(c.yaw) * c.speed * dt;
-    c.z += -Math.cos(c.yaw) * c.speed * dt;
-    POS.x = c.x;
-    POS.z = c.z;
-    if (w.collide(POS, 1)) c.speed = 0;
+    movePolice(s, c, w, c.yaw, dt);
     if (c.t > 7) d.police = null;
     return;
   }
@@ -950,7 +1098,11 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   const pv = currentVehicle(s);
   const playerSpeed = pv ? Math.abs(pv.speed) : p.speed;
   let want = Math.min(42, Math.max(dist > 30 ? 16 : 6, playerSpeed + 9));
-  if (dist < 11) want = Math.min(want, playerSpeed < 2.5 ? (dist > 8 ? 3 : 0) : Math.max(0, playerSpeed - 0.5)); // stopped: pull up behind
+  // (crash) stopped: creep up and brake to a stop ~7 m (centre to centre) behind / beside you, never into you
+  if (dist < 16 && playerSpeed < 2.5) want = Math.min(want, clamp((dist - 7) * 0.9, 0, 6));
+  else if (dist < 11) want = Math.min(want, Math.max(0, playerSpeed - 0.5 - (9 - dist)));
+  // never faster than it can brake (~6 of its 8 m/s²) to a stop ~7.5 m behind you: tails you, doesn't ram you
+  if (dist < 60) want = Math.min(want, playerSpeed + Math.sqrt(2 * 6 * Math.max(0, dist - 7.5)));
   if (searching) want = Math.min(want, 9);
   // a poliisi van in deep snow (off the road, off the pistes) is a very slow poliisi van
   const onRoad = w.isOnRoad(c.x, c.z);
@@ -971,15 +1123,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   c.speed += clamp(want - c.speed, -8 * dt, 5 * dt);
   const dx = tx - c.x, dz = tz - c.z;
   const dl = Math.hypot(dx, dz);
-  if (dl > 0.5 && dist > 7) {
-    const ty = Math.atan2(-dx, -dz);
-    let da = ty - c.yaw;
-    da = Math.atan2(Math.sin(da), Math.cos(da));
-    c.yaw += da * Math.min(1, 6 * dt);
-    const step = Math.min(dl, c.speed * dt);
-    c.x += (dx / dl) * step;
-    c.z += (dz / dl) * step;
-  }
+  // (crash) a real van: drives along its heading (turning at a sane rate), steers round buildings, slides along walls
+  movePolice(s, c, w, dl > 0.5 && dist > 7.5 ? Math.atan2(-dx, -dz) : c.yaw, dt);
   if (dist < 25) {
     c.nearT += dt;
     if (!c.warned) {
@@ -1023,6 +1168,95 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     d.police = null;
     d.policeCd = 40;
   }
+}
+
+/**
+ * (crash) The poliisi van as a rigid body: turn towards heading `ty` (look-ahead probes pick a free direction
+ * round buildings), move along its heading plus any sideways slide from a knock, get pushed out of walls by
+ * world.collide (sliding along them), and OBB-collide with every car — a ram is a normal crash for both.
+ * Its height is the terrain's (the renderer places it on the ground), never another car's roof.
+ */
+function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: number): void {
+  const d = driveOf(s);
+  if (c.speed > 0.5) {
+    const look = 4 + c.speed * 0.5;
+    let best = ty;
+    for (const off of [0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5]) {
+      const a = ty + off;
+      let blocked = false;
+      for (const f of [0.5, 1]) {
+        POS.x = c.x - Math.sin(a) * look * f;
+        POS.z = c.z - Math.cos(a) * look * f;
+        const px = POS.x, pz = POS.z;
+        if (w.collide(POS, 1.3) || Math.abs(POS.x - px) + Math.abs(POS.z - pz) > 1e-6 || carAt(d, px, pz, 1.4)) blocked = true;
+      }
+      if (!blocked) {
+        best = a;
+        break;
+      }
+    }
+    ty = best;
+  }
+  let da = ty - c.yaw;
+  da = Math.atan2(Math.sin(da), Math.cos(da));
+  const turn = Math.min(Math.abs(da), (0.6 + Math.min(c.speed, 12) * 0.12) * dt);
+  c.yaw += Math.sign(da) * turn;
+  // a knock's sideways slide and spin die away with tyre friction
+  let svx = c.svx ?? 0, svz = c.svz ?? 0, sw = c.w ?? 0;
+  const sv = Math.hypot(svx, svz), dec = 0.6 * G * dt;
+  if (sv > 0) {
+    const k = Math.max(0, sv - dec) / sv;
+    svx *= k;
+    svz *= k;
+  }
+  sw = Math.abs(sw) < 3 * dt ? 0 : sw - Math.sign(sw) * 3 * dt;
+  c.svx = svx;
+  c.svz = svz;
+  c.w = sw;
+  c.yaw += sw * dt;
+  const ox = c.x, oz = c.z;
+  c.x += -Math.sin(c.yaw) * c.speed * dt + svx * dt;
+  c.z += -Math.cos(c.yaw) * c.speed * dt + svz * dt;
+  // walls: push the front and back circles out, slide along
+  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  for (const o of [1.6, -1.6, 0]) {
+    POS.x = c.x + fx * o;
+    POS.z = c.z + fz * o;
+    const px = POS.x, pz = POS.z;
+    if (w.collide(POS, 1.1)) {
+      c.x += POS.x - px;
+      c.z += POS.z - pz;
+    }
+  }
+  const moved = Math.hypot(c.x - ox, c.z - oz);
+  if (c.speed * dt > 0.01 && moved < c.speed * dt * 0.4) c.speed *= 0.9; // nose in a wall
+  // other cars (parked, abandoned, the player's): oriented boxes + impulses
+  for (const q of d.vehicles) {
+    const A = policeBody(c, BP);
+    const B = bodyOf(q, BB);
+    const ct = obbContact(A, B);
+    if (!ct) continue;
+    const bx = B.vx, bz = B.vz;
+    const imp = resolve(A, B, ct, 0.2, 0.35);
+    setPolice(c, A);
+    setBody(q, B);
+    if (q.id !== d.current && imp > 0.4) q.loose = true;
+    const dvb = Math.hypot(B.vx - bx, B.vz - bz);
+    if (dvb > 2) registerImpact(s, q, dvb, -ct.nx, -ct.nz, ct.cx, ct.cz);
+    if (q.id !== d.current && !q.entered && imp > 1.5 && !(q.alarm && q.alarm > 0)) q.alarm = 6 + Math.min(6, imp);
+  }
+}
+
+/** Is (x, z) within `pad` m of any vehicle's box? (the poliisi van steers round parked / stopped cars) */
+function carAt(d: DriveState, x: number, z: number, pad: number): boolean {
+  for (const q of d.vehicles) {
+    const dx = x - q.x, dz = z - q.z;
+    if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
+    const sp = VEHICLE_SPECS[q.kind];
+    const lf = dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw), lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
+    if (Math.abs(lf) < sp.len / 2 + pad && Math.abs(lr) < sp.wid / 2 + pad) return true;
+  }
+  return false;
 }
 
 function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {

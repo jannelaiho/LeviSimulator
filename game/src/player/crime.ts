@@ -750,9 +750,13 @@ export class CrimeGlue implements StrikeHooks {
       if (c?.weapon) extra.push({ kind: "action", id: "crime:till", label: `Hold up the till with ${WEAPONS[c.weapon.id].a}` });
     }
     if (sub === "rental counter" || sub === "rental") extra.push(...this.guns.menuEntries(s)); // (guns) the Erä-Pöllö hunting counter
+    // (guns) more places to get one: the supermarket's hunting shelf, and a local at the bar who "knows a guy"
+    const tail: MenuEntry[] = [];
+    if (sub === "checkout" || sub === "shop") tail.push(...this.guns.menuEntries(s, ["rifle", "shotgun", "flaregun"], "Hunting shelf"));
+    if (sub === "at the bar" || sub === "bar") tail.push(...this.guns.menuEntries(s, ["shotgun", "flaregun"], "A local who knows a guy"));
     if (sub === "at the bar" || sub === "bar" || sub === "club") extra.push({ kind: "action", id: "crime:shift", label: "Work a bartending shift (€15 + tips)" });
     // first, so they stay on the 1–9 keys
-    return extra.length ? [...extra, ...entries] : entries;
+    return extra.length || tail.length ? [...extra, ...entries, ...tail] : entries;
   }
 
   /** A menu pick: true if it was one of ours. */

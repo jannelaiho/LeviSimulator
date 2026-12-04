@@ -132,9 +132,9 @@ export interface GunDef {
 }
 
 export const GUNS: Record<GunId, GunDef> = {
-  rifle: { range: 150, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.35, dmg: 6, push: 4.6, recoil: 0.07, price: 350, box: 10, boxPrice: 25, ammoName: "rifle rounds", snd: 0, loud: 60 },
-  shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 220, box: 10, boxPrice: 18, ammoName: "shells", snd: 1, loud: 50 },
-  flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 35, box: 3, boxPrice: 10, ammoName: "flares", snd: 2, loud: 18, flare: true },
+  rifle: { range: 150, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.35, dmg: 6, push: 4.6, recoil: 0.07, price: 160, box: 10, boxPrice: 15, ammoName: "rifle rounds", snd: 0, loud: 60 },
+  shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 110, box: 10, boxPrice: 12, ammoName: "shells", snd: 1, loud: 50 },
+  flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 20, box: 3, boxPrice: 6, ammoName: "flares", snd: 2, loud: 18, flare: true },
 };
 
 /** Pose fields a gun touches (structurally matches src/npc/rig.ts Pose). */

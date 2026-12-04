@@ -157,7 +157,7 @@ export class GunGlue {
 .gun-cross:before,.gun-cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 2px rgba(0,0,0,.8)}
 .gun-cross:before{left:10px;top:0;width:2px;height:22px}.gun-cross:after{top:10px;left:0;height:2px;width:22px}
 .gun-cross i{position:absolute;left:9px;top:9px;width:4px;height:4px;background:#ff5a3a;border-radius:2px}
-.gun-ammo{position:fixed;right:24px;bottom:96px;font:600 14px/1.2 system-ui,sans-serif;color:#eef3f8;text-shadow:0 1px 2px #000;pointer-events:none;z-index:30;display:none;letter-spacing:.02em}`;
+.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);pointer-events:none;z-index:30;display:none}`;
     document.head.append(st);
     this.cross = document.createElement("div");
     this.cross.className = "gun-cross";
@@ -655,13 +655,13 @@ export class GunGlue {
   // ------------------------------------------------------------------ the Erä-Pöllö hunting counter (Ski Rental)
 
   /** Extra entries for the rental counter menu. */
-  menuEntries(s: SimState): MenuEntry[] {
+  menuEntries(s: SimState, ids: GunId[] = ["rifle", "shotgun", "flaregun"], seller = "Erä-Pöllö"): MenuEntry[] {
     const out: MenuEntry[] = [];
     const g = s.crime?.guns ?? {};
-    for (const id of ["rifle", "shotgun", "flaregun"] as GunId[]) {
+    for (const id of ids) {
       const def = GUNS[id], w = WEAPONS[id];
-      if (g[id] === undefined) out.push({ kind: "action", id: `crime:gun:buy:${id}`, label: `Erä-Pöllö: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`, price: def.price });
-      else out.push({ kind: "action", id: `crime:gun:ammo:${id}`, label: `Erä-Pöllö: ${def.ammoName} ×${def.box} (you have ${g[id]})`, price: def.boxPrice });
+      if (g[id] === undefined) out.push({ kind: "action", id: `crime:gun:buy:${id}`, label: `${seller}: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`, price: def.price });
+      else out.push({ kind: "action", id: `crime:gun:ammo:${id}`, label: `${seller}: ${def.ammoName} ×${def.box} (you have ${g[id]})`, price: def.boxPrice });
     }
     return out;
   }

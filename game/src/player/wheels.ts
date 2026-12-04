@@ -1,7 +1,7 @@
 /**
  * Emote wheel + equipment wheel (src/ui/radialWheel.ts), and the local emote state.
  *
- *   hold Tab            emote wheel: mouse / WASD / 1–8 to pick, release Tab (or click) to play
+ *   hold Y (or Tab)      emote wheel: mouse / WASD / 1–8 to pick, release the key (or click) to play
  *   hold I (Shift+Tab)  equipment wheel: drink, smoke, weapon, hands free, phone, butt-slide, skis
  *
  * Emotes are cosmetic (no sim state): a pose overlay on the avatar (outdoors: Avatar.emote, indoors:
@@ -63,7 +63,7 @@ export class Wheels {
   private bubblePos = new THREE.Vector3();
 
   constructor(private o: WheelsOptions) {
-    this.emoteW = new RadialWheel(o.hudRoot, "Emotes", "release Tab · 1–8 · click");
+    this.emoteW = new RadialWheel(o.hudRoot, "Emotes", "release Y · 1–8 · click");
     this.equipW = new RadialWheel(o.hudRoot, "Equipment", "release to use · 1–8 · click");
     this.emoteW.onClick = () => this.close(true);
     this.equipW.onClick = () => this.close(true);
@@ -123,7 +123,8 @@ export class Wheels {
       return true; // the wheel eats every key while open
     }
     const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
-    if (code === "Tab") return this.openWheel(shift ? "equip" : "emote", code), true;
+    if (code === "KeyY") return this.openWheel("emote", code), true;
+    if (code === "Tab") return this.openWheel(shift ? "equip" : "emote", code), true; // old alias
     if (code === "KeyI") return this.openWheel("equip", code), true;
     if (this.cur && MOVE_KEYS.has(code)) this.stop();
     return false;

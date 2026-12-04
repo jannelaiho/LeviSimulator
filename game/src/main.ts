@@ -293,7 +293,7 @@ async function main(): Promise<void> {
     hud.toast({ text: `Teleported to ${name}. (Dev magic. Don't tell the taxi drivers.)`, kind: "info" });
   };
 
-  // ---- emote wheel (hold Tab) + equipment wheel (hold I / Shift+Tab): src/player/wheels.ts
+  // ---- emote wheel (hold Y) + equipment wheel (hold I / Shift+Tab): src/player/wheels.ts
   const wheels = new Wheels({
     hudRoot: hud.root, controls, avatar, npcs, interiors, net, rig, brawl, commands,
     getState: () => state, toggleMap, toast: (text) => hud.toast({ text, kind: "info" }),

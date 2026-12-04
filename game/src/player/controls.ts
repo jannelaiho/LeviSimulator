@@ -16,8 +16,9 @@ export class Controls {
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", (e) => {
-      if (e.repeat) return;
+      // Tab must never reach the browser (it moves focus to the address bar), repeats included
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
+      if (e.repeat) return;
       this.keys.add(e.code);
       if (e.code === "Space" && this.enabled) this.jumpPulse = true;
       this.onPress(e.code, e);

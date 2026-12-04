@@ -6,7 +6,7 @@
  */
 
 // guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
-export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign", "rifle", "shotgun", "flaregun"] as const;
+export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign", "rifle", "shotgun", "flaregun", "pistol"] as const;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export interface WeaponDef {
@@ -96,11 +96,15 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Flare pistol", a: "an orange flare pistol", dmg: 0.6, reach: 1.6, speed: 0.8, push: 0.8, dur: 999, strength: 1, throwable: false,
     hit: ["*plastic bonk*"], snd: "clack", pitch: 1.3, heat: 6, blood: 0.3,
   },
+  pistol: {
+    name: "Pistol", a: "a black 9 mm pistol", dmg: 1.2, reach: 1.6, speed: 1, push: 1.4, dur: 999, strength: 2, throwable: false,
+    hit: ["*pistol whip*"], snd: "clunk", pitch: 1.1, heat: 20, blood: 1,
+  },
 };
 
 // ---------------------------------------------------------------- guns
 
-export const GUN_IDS = ["rifle", "shotgun", "flaregun"] as const;
+export const GUN_IDS = ["rifle", "shotgun", "flaregun", "pistol"] as const;
 export type GunId = (typeof GUN_IDS)[number];
 export const isGun = (id: unknown): id is GunId => typeof id === "string" && (GUN_IDS as readonly string[]).includes(id);
 
@@ -135,6 +139,7 @@ export const GUNS: Record<GunId, GunDef> = {
   rifle: { range: 150, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.35, dmg: 6, push: 4.6, recoil: 0.07, price: 160, box: 10, boxPrice: 15, ammoName: "rifle rounds", snd: 0, loud: 60 },
   shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 110, box: 10, boxPrice: 12, ammoName: "shells", snd: 1, loud: 50 },
   flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 20, box: 3, boxPrice: 6, ammoName: "flares", snd: 2, loud: 18, flare: true },
+  pistol: { range: 60, pellets: 1, spreadAim: 0.006, spreadHip: 0.03, cycle: 0.3, dmg: 3.2, push: 2.6, recoil: 0.05, price: 90, box: 15, boxPrice: 10, ammoName: "9 mm rounds", snd: 0, loud: 45 },
 };
 
 /** Pose fields a gun touches (structurally matches src/npc/rig.ts Pose). */
@@ -159,7 +164,7 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   const k = Math.max(0, Math.min(1, aim));
   const up = Math.max(-0.7, Math.min(0.9, pitch)) * k;
   const L = (a: number, b: number) => a + (b - a) * k;
-  if (id === "flaregun") {
+  if (id === "flaregun" || id === "pistol") {
     // one hand: hanging by the side, or arm straight out
     p.shR = L(0.25, 1.5 + up);
     p.elbowR = L(0.45, 0.05);
@@ -213,22 +218,20 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "sh
 // ---------------------------------------------------------------- held weapon on the wire + throw animation
 
 /**
- * Held weapon in WireState.flags bits WEAPON_SHIFT..+3 (src/net/protocol.ts): 1..13 = WEAPON_IDS index + 1
- * (carried), THROW_BASE + i = mid-throw with THROWN[i] (wind-up + release), 0 = empty-handed.
+ * Held weapon in WireState.flags bits WEAPON_SHIFT..+3 (src/net/protocol.ts): 1..15 = WEAPON_IDS index + 1,
+ * 0 = empty-handed; bit THROW_BIT = it's mid-throw (wind-up + release). (Older builds packed the throw into
+ * indices 14..15; the 4 bits are now all weapons.)
  */
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
-const THROW_BASE = WEAPON_IDS.length + 1; // 14 (2 throwables -> 14, 15)
-const THROWN = WEAPON_IDS.filter((id) => WEAPONS[id].throwable);
+export const THROW_BIT = 1 << 24;
 export function weaponToBits(id: WeaponId | null, throwing: boolean): number {
   if (!id) return 0;
-  const n = throwing && THROWN.includes(id) ? THROW_BASE + THROWN.indexOf(id) : weaponIndex(id);
-  return (n & 15) << WEAPON_SHIFT;
+  return ((weaponIndex(id) & 15) << WEAPON_SHIFT) | (throwing && WEAPONS[id].throwable ? THROW_BIT : 0);
 }
 export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: boolean } {
-  const n = (flags & WEAPON_BITS) >>> WEAPON_SHIFT;
-  if (n >= THROW_BASE) return { id: THROWN[n - THROW_BASE] ?? null, throwing: true };
-  return { id: weaponAt(n), throwing: false };
+  const id = weaponAt((flags & WEAPON_BITS) >>> WEAPON_SHIFT);
+  return { id, throwing: !!id && (flags & THROW_BIT) !== 0 && WEAPONS[id].throwable };
 }
 
 /** Throw timing (seconds): wind-up until THROW_RELEASE (the projectile leaves the hand), then follow-through. */

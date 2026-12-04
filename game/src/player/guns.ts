@@ -258,7 +258,7 @@ export class GunGlue {
     audio.play("gunshot", { x: muzzle.x, y: muzzle.y, z: muzzle.z }, { gain: 0.9, variant: def.snd, ref: 6 });
     if (id !== "flaregun") {
       audio.play("gunshot", null, { gain: 0.35, variant: 3, delay: 0.55 + Math.random() * 0.5 }); // off the fell
-      audio.play("gunAction", null, { gain: 0.5, variant: id === "shotgun" ? 1 : 0, delay: id === "shotgun" ? 0.3 : 0.5 });
+      if (id !== "pistol") audio.play("gunAction", null, { gain: 0.5, variant: id === "shotgun" ? 1 : 0, delay: id === "shotgun" ? 0.3 : 0.5 }); // (a pistol cycles itself)
     }
     // recoil: the view kicks up a little
     if (this.rig) {
@@ -655,7 +655,7 @@ export class GunGlue {
   // ------------------------------------------------------------------ the Erä-Pöllö hunting counter (Ski Rental)
 
   /** Extra entries for the rental counter menu. */
-  menuEntries(s: SimState, ids: GunId[] = ["rifle", "shotgun", "flaregun"], seller = "Erä-Pöllö"): MenuEntry[] {
+  menuEntries(s: SimState, ids: GunId[] = ["pistol", "rifle", "shotgun", "flaregun"], seller = "Erä-Pöllö"): MenuEntry[] {
     const out: MenuEntry[] = [];
     const g = s.crime?.guns ?? {};
     for (const id of ids) {

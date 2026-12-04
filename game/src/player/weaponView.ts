@@ -168,6 +168,14 @@ export function weaponModel(id: WeaponId): WeaponModel {
       g.add(body, barrel, grip);
       return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.2, -0.02) };
     }
+    case "pistol": {
+      const slide = mesh(new THREE.BoxGeometry(0.03, 0.17, 0.045), "#1c1d20", 0, 0.08, -0.012);
+      const frame = mesh(new THREE.BoxGeometry(0.028, 0.12, 0.03), "#25272b", 0, 0.05, 0.012);
+      const grip = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.11), "#2b2a28", 0, -0.0, 0.05);
+      grip.rotation.x = -0.25;
+      g.add(slide, frame, grip);
+      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.17, -0.012) };
+    }
     case "sign": {
       g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
       const plate = mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.02, 8), "#d21a1a", 0, 1.55);

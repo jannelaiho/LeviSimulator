@@ -103,7 +103,7 @@ export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
 export const EMOTE_MAX = 9; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE
 /** Highest valid WireState.flags value. */
-export const FLAGS_MAX = 0xffffff;
+export const FLAGS_MAX = 0x1ffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT)
 
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
 /** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
@@ -115,8 +115,8 @@ export const HIT_SKI = 4;
 export const HIT_THROW = 5;
 export const THROW_RANGE_CM = 3500;
 /** Improvised weapons on the wire: 0 = fists, 1..WEAPON_MAX (src/combat/weapons.ts WEAPON_IDS order). */
-export const WEAPON_MAX = 13;
-/** (guns, src/player/guns.ts) wire indices GUN_MIN..WEAPON_MAX are guns (rifle, shotgun, flare pistol). */
+export const WEAPON_MAX = 14;
+/** (guns, src/player/guns.ts) wire indices GUN_MIN..WEAPON_MAX are guns (rifle, shotgun, flare pistol, pistol). */
 export const GUN_MIN = 11;
 /** A gunshot hit ["x", target, HIT_SHOT, weapon] (weapon must be a gun): long range, capped. */
 export const HIT_SHOT = 6;

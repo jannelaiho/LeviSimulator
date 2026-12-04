@@ -71,7 +71,7 @@ export interface RoadData {
 export type VenueKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna";
 export interface VenueData {
   id: string;
-  /** Fictional, comedic name (real businesses are NOT named in the game). */
+  /** Real name from OpenStreetMap (generic label such as "Bar" when OSM has none). */
   name: string;
   kind: VenueKind;
   x: number;

@@ -144,24 +144,9 @@ BUILDING_KIND = {"house": "house", "detached": "house", "semidetached_house": "h
                  "garages": "industrial", "roof": "industrial", "greenhouse": "industrial"}
 DEFAULT_HEIGHT = {"house": 5.5, "cabin": 4.5, "apartments": 9, "hotel": 13, "commercial": 7, "industrial": 4.5, "other": 5}
 
-VENUE_NAMES = {
-    "bar": ["The Frozen Moose", "Hangover Hut", "Après-Ski Ark", "Kaamos Pub", "Lonkero Lagoon", "The Tipsy Lemming",
-            "The Polar Pint", "Ski Boot Saloon", "Northern Lights Out", "The Wobbly Snowplough", "Bar Brr",
-            "The Yard Sale Tavern"],
-    "club": ["Club Kaamos", "Disco Tunturi", "The Snow Globe", "Ice Cube Club", "Club Frostbite"],
-    "restaurant": ["Reindeer & Regrets", "Salmon Soup Station", "The Hungry Husky", "Poro Grill",
-                   "Sautéed Situation", "Mökki Kitchen", "Pizza Lappi", "Kebab Kaamos", "The Lingonberry",
-                   "Burger Fell", "Fell Fondue", "Rye Bread & Butter", "The Frosty Fork", "Wok 'n' Roll Lapland",
-                   "Snowplough Steakhouse", "Café Calories", "Grilli Galore", "Mama Moose Diner",
-                   "The Sausage Sauna", "Dumpling Drift", "The Lappish Ladle", "Cloudberry Corner",
-                   "Midnight Muikku", "Elk & Elbow", "Gravy Gondola", "Pancake Piste", "Noodle Northpole",
-                   "The Salty Ski Pole", "Taco Tunturi", "Fish & Fells"],
-    "cafe": ["Korvapuusti Corner", "Coffee 'n' Kaamos", "Pulla Point", "Glögi Garage", "Bean There Skied That",
-             "Latte Lapland"],
-    "hotel": ["Fell View Lodge", "Hotel Hangover", "The Frosty Pillow",
-              "Lodge of Lost Gloves", "Arctic Snooze", "The Duvet Fell", "Hotel Kaamos Comfort"],
-    "shop": ["Super Snack Market", "Woolly Sock Emporium", "Souvenir Reindeer Mart"],
-}
+# Venues use their real OSM names; unnamed ones get a plain generic label.
+GENERIC_NAME = {"bar": "Bar", "club": "Nightclub", "restaurant": "Restaurant", "cafe": "Café",
+                "hotel": "Hotel", "shop": "Shop"}
 OSM_VENUE = {("amenity", "bar"): "bar", ("amenity", "pub"): "bar", ("amenity", "nightclub"): "club",
              ("amenity", "restaurant"): "restaurant", ("amenity", "fast_food"): "restaurant",
              ("amenity", "cafe"): "cafe", ("tourism", "hotel"): "hotel", ("shop", "supermarket"): "shop"}
@@ -261,18 +246,6 @@ def find_building(x, z, buildings, maxd=25):
 
 def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
     road_pts = np.array([p for r in roads if r["kind"] in ("main", "street", "service", "path") for p in r["points"]])
-    pool = {k: list(v) for k, v in VENUE_NAMES.items()}
-    for v in pool.values():
-        rng.shuffle(v)
-    used = {}
-
-    def name_for(kind):
-        lst = pool[kind]
-        if lst:
-            return lst.pop()
-        used[kind] = used.get(kind, 0) + 1
-        return f"{VENUE_NAMES[kind][0]} #{used[kind] + 1}"
-
     def make_door(b, x, z):
         if b is None:
             return [r1(x), r1(z)]
@@ -310,7 +283,8 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
         if b is not None:
             taken.add(b["id"]); b["venueId"] = vid
             x, z = b["_c"]
-        venues.append({"id": vid, "name": name_for(kind), "kind": kind, "x": r1(x), "z": r1(z),
+        real = (tags.get("name") or "").strip()
+        venues.append({"id": vid, "name": real or GENERIC_NAME[kind], "kind": kind, "x": r1(x), "z": r1(z),
                        "door": [float(c) for c in make_door(b, x, z)]})
 
     # Front Slope base (Zero Point) = bottom station of the gondola/chairlift closest to the village bars.
@@ -329,14 +303,16 @@ def build_venues(tagged_nodes, nodes, buildings, roads, pistes, lifts):
         venues.append({"id": vid, "name": name, "kind": kind, "x": r1(x), "z": r1(z), "door": [float(c) for c in make_door(b, x, z)]})
         return venues[-1]
 
-    rental = add_synthetic("rental", "Rent-a-Ski (Not-a-Wreck)", base)
+    # Prefer a real named hotel as the player's hotel (fallback: synthetic).
+
+    rental = add_synthetic("rental", "Ski Rental", base)
     hotels = [v for v in venues if v["kind"] == "hotel"]
     if hotels:
         home = min(hotels, key=lambda v: (v["x"] - base[0]) ** 2 + (v["z"] - base[1]) ** 2)
     else:
         home = add_synthetic("hotel", "Hotel Snowdrift", base)
-    home["name"] = "Hotel Snowdrift (your hotel)"
-    sauna = add_synthetic("sauna", "Löyly Lab Public Sauna", (home["x"], home["z"]))
+    home["name"] = f'{home["name"]} (your hotel)'
+    sauna = add_synthetic("sauna", "Public Sauna", (home["x"], home["z"]))
     return venues, base, rental, home, sauna
 
 
@@ -445,9 +421,9 @@ def main():
     peak = np.unravel_index(int(dem.argmax()), dem.shape)
     sx, sz = peak[1] * DEM_RES + 1 - HALF, peak[0] * DEM_RES + 1 - HALF
     spawns = [
-        {"id": "village", "name": "Your hotel (Sirkka)", "x": home["door"][0], "z": home["door"][1]},
-        {"id": "frontslope", "name": "Front Slope base", "x": rental["door"][0], "z": rental["door"][1]},
-        {"id": "summit", "name": "Levi summit", "x": r1(sx + 15), "z": r1(sz + 15)},
+        {"id": "village", "name": "Your hotel, Sirkka", "x": home["door"][0], "z": home["door"][1]},
+        {"id": "frontslope", "name": "Eturinne (Front Slope) base", "x": rental["door"][0], "z": rental["door"][1]},
+        {"id": "summit", "name": "Levitunturi summit", "x": r1(sx + 15), "z": r1(sz + 15)},
     ]
     black = [p for p in pistes if "Black" in p["name"]]
     if black:

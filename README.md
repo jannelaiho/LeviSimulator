@@ -20,3 +20,9 @@ python3 -m venv .venv && .venv/bin/pip install numpy pillow pyproj tifffile imag
 ## Attribution
 - Elevation model and orthophotos: © National Land Survey of Finland (Maanmittauslaitos), CC BY 4.0
 - Map data: © OpenStreetMap contributors, ODbL
+
+## Deploy (Cloudflare)
+```
+cd game && npm run build && npx wrangler deploy
+```
+Live: https://levi-simulator.tirehill.workers.dev

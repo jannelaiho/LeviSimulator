@@ -25,4 +25,4 @@ python3 -m venv .venv && .venv/bin/pip install numpy pillow pyproj tifffile imag
 ```
 cd game && npm run build && npx wrangler deploy
 ```
-Live: https://levi-simulator.tirehill.workers.dev
+Live: https://levi-simulator.rotsi.workers.dev

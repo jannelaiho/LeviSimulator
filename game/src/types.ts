@@ -5,7 +5,7 @@
  *   x = east  (+x is east)
  *   y = up    (real elevation above sea level, metres, e.g. Levi summit ~531)
  *   z = south (+z is south, so north is -z)
- *   Origin (0,0) is the centre of the 6.4 x 6.4 km play area; x,z are in [-3200, 3200].
+ *   Origin (0,0) is the centre of the play area (currently 5.4 x 5.4 km); x,z are in [-size/2, size/2].
  *   Real-world: x = E - 409000, z = 7521000 - N  (ETRS-TM35FIN / EPSG:3067)
  */
 import type * as THREE from "three";
@@ -14,7 +14,7 @@ import type * as THREE from "three";
 
 /** /world/meta.json */
 export interface WorldMeta {
-  size: number;            // 6400 (metres, square)
+  size: number;            // metres, square (currently 5400)
   heightGrid: number;      // N, e.g. 1025: height.bin holds N*N samples
   heightMin: number;       // metres
   heightMax: number;       // metres

@@ -20,6 +20,7 @@ import type { MenuEntry } from "./sim/items";
 import { makeSimWorld } from "./player/worldAdapter";
 import { Controls } from "./player/controls";
 import { Avatar } from "./player/avatar";
+import { playIntro } from "./intro";
 import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
 import { Hud, escapeHtml } from "./ui/hud";
@@ -99,9 +100,20 @@ async function main(): Promise<void> {
     return Math.atan2(-dx, -dz);
   };
 
+  let introPlaying = false;
   // ---- Title
   const saved = localStorage.getItem(SAVE_KEY);
-  const title = new TitleScreen(hud.root, !!saved && !!deserialize(saved), world.meta.attribution, (fresh) => {
+  const title = new TitleScreen(hud.root, !!saved && !!deserialize(saved), world.meta.attribution, async (fresh) => {
+    if (fresh) {
+      // New trip: play the arrival cinematic first (skippable with Space/Esc/Enter/click).
+      title.hide();
+      hud.root.style.display = "none";
+      introPlaying = true;
+      await playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root] });
+      introPlaying = false;
+      hud.root.style.display = "";
+      last = performance.now();
+    }
     const loaded = !fresh && saved ? deserialize(saved) : null;
     state = loaded ?? newState(spawn.x, spawn.z);
     if (!loaded) state.player.yaw = spawnYaw();
@@ -113,7 +125,7 @@ async function main(): Promise<void> {
     controls.lock();
     if (!loaded) {
       hud.toast({ text: "Welcome to Levi! It's December, −22 °C and the sun has retired for the season.", kind: "info" });
-      hud.toast({ text: "Rent skis and a lift pass at Rent-a-Ski, just south of your hotel (or at any lift's ticket booth). H = help, M = map.", kind: "good" });
+      hud.toast({ text: "Rent skis and a lift pass at the Ski Rental by the Front Slope, just north of your hotel (or at any lift's ticket booth). H = help, M = map.", kind: "good" });
     } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
   });
 
@@ -225,6 +237,10 @@ async function main(): Promise<void> {
 
   const frame = (now: number) => {
     requestAnimationFrame(frame);
+    if (introPlaying) {
+      last = now;
+      return; // the intro runs its own render loop
+    }
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     clock += dt;

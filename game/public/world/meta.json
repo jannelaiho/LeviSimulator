@@ -1,8 +1,8 @@
 {
-  "size": 6400,
+  "size": 5400,
   "heightGrid": 1025,
-  "heightMin": 182.14,
-  "heightMax": 530.77,
+  "heightMin": 182.52,
+  "heightMax": 530.93,
   "heightFile": "height.bin",
   "terrainTexture": "terrain.jpg",
   "forestMask": "forest.png",

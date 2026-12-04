@@ -19,9 +19,16 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
 OUT = ROOT / "game" / "public" / "world"
 
-SIZE = E1 - E0               # 6400 m
+RAW_SIZE = E1 - E0           # 6400 m: area of the raw NLS download
+CE, CN = E0 + RAW_SIZE / 2, N0 + RAW_SIZE / 2  # centre in EPSG:3067 (game origin)
+SIZE = 5400                  # playable area: central village + slopes + surroundings
 HALF = SIZE / 2
-CE, CN = E0 + HALF, N0 + HALF  # centre in EPSG:3067
+CROP = int((RAW_SIZE - SIZE) / 2 / 2.0)  # raw pixels to crop from each side
+
+# Buildings are kept only in the central village or close to the slopes and lifts.
+VILLAGE_CENTRE = (-1450.0, -1800.0)
+VILLAGE_RADIUS = 750.0
+SLOPE_RADIUS = 180.0
 GRID = 1025                  # height samples per side
 TEX = 4096                   # terrain texture size
 PAINT = 8192                 # paint masks at 2x, downsample for soft edges
@@ -223,6 +230,37 @@ def build_features(nodes, ways, rels, tagged_nodes, heightfn):
     return lifts, pistes, buildings, roads
 
 
+def densify(pts, step=20.0):
+    out = []
+    for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(bx - ax, bz - az) / step))
+        out += [(ax + (bx - ax) * i / n, az + (bz - az) * i / n) for i in range(n)]
+    return out + [tuple(pts[-1])]
+
+
+def filter_buildings(buildings, pistes, lifts):
+    slope_pts = [p for pi in pistes if pi["type"] in ("downhill", "snow_park") for p in densify(pi["points"])]
+    slope_pts += [p for l in lifts for p in densify(l["points"])]
+    sp = np.array(slope_pts)
+    cell = SLOPE_RADIUS
+    grid = {}
+    for x, z in sp:
+        grid.setdefault((int(x // cell), int(z // cell)), []).append((x, z))
+    keep = []
+    for b in buildings:
+        xs = [p[0] for p in b["points"]]; zs = [p[1] for p in b["points"]]
+        cx, cz = sum(xs) / len(xs), sum(zs) / len(zs)
+        if math.hypot(cx - VILLAGE_CENTRE[0], cz - VILLAGE_CENTRE[1]) < VILLAGE_RADIUS:
+            keep.append(b); continue
+        gx, gz = int(cx // cell), int(cz // cell)
+        near = any(math.hypot(cx - x, cz - z) < SLOPE_RADIUS
+                   for dx in (-1, 0, 1) for dz in (-1, 0, 1) for x, z in grid.get((gx + dx, gz + dz), ()))
+        if near:
+            keep.append(b)
+    print(f"buildings kept {len(keep)} / {len(buildings)}")
+    return keep
+
+
 def building_index(buildings):
     for b in buildings:
         xs = [p[0] for p in b["points"]]; zs = [p[1] for p in b["points"]]
@@ -402,8 +440,8 @@ HEIGHT = None
 def main():
     global HEIGHT
     OUT.mkdir(parents=True, exist_ok=True)
-    dem = np.load(RAW / "dem_2m.npy")
-    ortho = np.load(RAW / "ortho_2m.npy")
+    dem = np.load(RAW / "dem_2m.npy")[CROP:-CROP, CROP:-CROP]
+    ortho = np.load(RAW / "ortho_2m.npy")[CROP:-CROP, CROP:-CROP]
 
     print("height")
     hmin, hmax = build_height(dem)
@@ -415,6 +453,7 @@ def main():
     print("features")
     nodes, ways, rels, tagged = load_osm()
     lifts, pistes, buildings, roads = build_features(nodes, ways, rels, tagged, heightfn)
+    buildings = filter_buildings(buildings, pistes, lifts)
     building_index(buildings)
     venues, base, rental, home, sauna = build_venues(tagged, nodes, buildings, roads, pistes, lifts)
 

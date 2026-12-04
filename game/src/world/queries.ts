@@ -59,7 +59,10 @@ export class WorldQueries {
   private pistes: PisteData[];
   private areas: number[] = [];
 
+  private edge: number;
+
   constructor(f: WorldFeatures, half: number) {
+    this.edge = half - 25; // invisible wall just inside the map edge
     this.buildings = f.buildings;
     this.pistes = f.pistes;
     this.buildingGrid = new Grid(half);
@@ -133,9 +136,15 @@ export class WorldQueries {
   }
 
   collide(pos: THREE.Vector3, radius: number): boolean {
-    const list = this.buildingGrid.at(pos.x, pos.z);
-    if (!list) return false;
     let hit = false;
+    const e = this.edge;
+    if (pos.x < -e || pos.x > e || pos.z < -e || pos.z > e) {
+      pos.x = Math.max(-e, Math.min(e, pos.x));
+      pos.z = Math.max(-e, Math.min(e, pos.z));
+      hit = true;
+    }
+    const list = this.buildingGrid.at(pos.x, pos.z);
+    if (!list) return hit;
     for (const i of list) {
       const pts = this.buildings[i].points;
       const px = pos.x, pz = pos.z;

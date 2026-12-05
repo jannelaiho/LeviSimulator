@@ -1,9 +1,14 @@
 /**
  * Emote wheel + equipment wheel (src/ui/radialWheel.ts), and the local emote state.
  *
- *   hold Y (or Tab)      emote wheel: mouse / WASD / 1–8 to pick, release the key (or click) to play
+ *   hold Y (or Tab)      emote wheel: mouse / WASD / 1–9, 0 to pick, release the key (or click) to play
  *   hold I (Shift+Tab)  equipment wheel: drink, smoke, weapon, hands free, phone, butt-slide, skis
  *   1–8 (wheel closed)  use that equipment slot directly (same order, clockwise from the top)
+ *
+ * (wheelkeys) Every slot's label is its key (1–9, then 0). A wheel with more than ten entries (the equipment wheel once
+ * the pockets fill up) shows a ring of groups first (src/ui/wheelKeys.ts layoutWheel): pick a group (key / click /
+ * release on it), then the entry (key / click / release / I again). Esc, Backspace or a click on the hub = back. The
+ * group remembers what you last used from it; with nothing highlighted, Enter or I again repeats that.
  *
  * Emotes are cosmetic (no sim state): a pose overlay on the avatar (outdoors: Avatar.emote, indoors:
  * InteriorSystem.playerOverlay), a speech bubble, and bits in the wire state so other players see them
@@ -32,6 +37,7 @@ import { RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
 import { TOUCH } from "../ui/device"; // (touch2)
 import { actionById } from "./actions"; // (touch2) the snowball slot
+import { keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys"; // (wheelkeys)
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -57,15 +63,38 @@ const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
 interface EquipSlot extends WheelSlot {
   run?: () => void;
+  /** (wheelkeys) which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
+  group?: string;
 }
+
+// (wheelkeys) groups of a wheel with more than ten entries (src/ui/wheelKeys.ts); the last is where the rest go
+const EQUIP_GROUPS: WheelGroup[] = [
+  { id: "food", label: "Food & drink", icon: "🍺" },
+  { id: "weapon", label: "Weapons", icon: "🏏" },
+  { id: "hands", label: "Hands & phone", icon: "🖐️" },
+  { id: "skis", label: "Skis & sleds", icon: "🎿" },
+];
+const EQUIP_REST: WheelGroup = { id: "pockets", label: "Pockets", icon: "🎒" };
+/** (wheelkeys) the fixed slots in their order: drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway */
+const FIXED_GROUPS = ["food", "food", "weapon", "hands", "hands", "skis", "skis", "skis", "skis"];
+const EMOTE_GROUPS: WheelGroup[] = [{ id: "emote", label: "Emotes", icon: "👋" }];
+const EMOTE_REST: WheelGroup = { id: "more", label: "More", icon: "💃" };
+const BACK_SLOT: WheelSlot = { icon: "", label: "‹ Back" }; // (wheelkeys) touch fan: first slot of a group's page
 
 export class Wheels {
   private emoteW: RadialWheel;
   /** (conga) extra emote-wheel entries after the emotes (src/player/conga.ts: start / stop a conga); slot() is called on open */
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
   private equipW: RadialWheel;
-  /** which wheel is open and the key that opened it (release = choose) */
-  private open: { w: "emote" | "equip"; key: string } | null = null;
+  /** which wheel is open and the key that opened it (release = choose)
+   *  (wheelkeys) nodes = the group ring (null = flat), grp = the group shown (null = the top ring), held = the key is still down */
+  private open: { w: "emote" | "equip"; key: string; nodes: WheelNode[] | null; grp: string | null; held: boolean } | null = null;
+  /** (wheelkeys) everything the open wheel offers (emotes too, with run) */
+  private entries: EquipSlot[] = [];
+  /** (wheelkeys) what the open ring shows right now */
+  private shown: WheelSlot[] = [];
+  /** (wheelkeys) "equip:skis" → label of what was last used from that group */
+  private lastIn = new Map<string, string>();
   private equip: EquipSlot[] = [];
   private refreshT = 0;
   /** the local player's emote */
@@ -79,6 +108,7 @@ export class Wheels {
     this.equipW = new RadialWheel(o.hudRoot, "Equipment", "release to use · 1–8 · click");
     this.emoteW.onClick = () => this.close(true);
     this.equipW.onClick = () => this.close(true);
+    this.emoteW.onCentre = this.equipW.onCentre = () => (this.open?.grp ? this.back() : this.close(false)); // (wheelkeys)
 
     o.avatar.emote = (t, mode) => {
       const c = this.cur;
@@ -129,10 +159,16 @@ export class Wheels {
   onPress(code: string, e: KeyboardEvent): boolean {
     const w = this.wheel();
     if (w) {
-      if (code === "Escape") this.close(false);
-      else if (w.digit(code) >= 0) this.close(true);
-      else w.dirKey(code, true);
-      return true; // the wheel eats every key while open
+      const op = this.open!;
+      if ((code === "Escape" || code === "Backspace") && op.grp) this.back(); // (wheelkeys) a group: back to the groups
+      else if (code === "Escape") this.close(false);
+      else if (w.digit(code) >= 0) this.close(true); // (wheelkeys) a group drills in (stays open), an entry is used
+      else if ((code === "Enter" || code === "NumpadEnter" || (code === op.key && !op.held && !e.repeat)) && op.grp) { // (wheelkeys) I again / Enter
+        op.held = code === op.key;
+        if (w.selected >= 0) this.close(true);
+        else if (!this.repeatLast()) this.close(false);
+      } else w.dirKey(code, true);
+      return true; // the wheel eats every key while open (number keys never leak)
     }
     const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
     if (code === "KeyY") return this.openWheel("emote", code), true;
@@ -146,8 +182,12 @@ export class Wheels {
   onRelease(code: string): void {
     const w = this.wheel();
     if (!w) return;
-    if (code === this.open!.key) this.close(true);
-    else w.dirKey(code, false);
+    const op = this.open!;
+    if (code === op.key) {
+      op.held = false;
+      if (op.grp && w.selected < 0) return; // (wheelkeys) inside a group nothing highlighted: stays open for a key / click
+      this.close(true);
+    } else w.dirKey(code, false);
   }
 
   /** Feed the frame's mouse deltas: while a wheel is open they steer it and the camera stays still. */
@@ -165,31 +205,135 @@ export class Wheels {
     if (s.blackout) return;
     if (which === "emote") {
       if (!this.canEmote(s)) return this.warn();
-      const slots: WheelSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move" }));
-      for (const x of this.emoteExtras) slots.push(x.slot(s)); // (conga) extra entries (e.g. "Start a conga")
-      this.emoteW.open(slots);
+      this.entries = this.emoteEntries(s); // (wheelkeys) (conga) extra entries (e.g. "Start a conga") after the emotes
     } else {
       const m = s.player.mode;
       if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return;
-      this.equip = this.equipSlots(s);
+      this.equip = this.entries = this.equipSlots(s);
       this.refreshT = 0;
-      this.equipW.open(this.equip);
     }
-    this.open = { w: which, key };
+    this.open = { w: which, key, nodes: this.layout(which, this.entries), grp: null, held: true };
+    this.shown = this.view();
+    const w = this.wheel()!;
+    w.open(this.shown);
+    w.retitle(which === "emote" ? "Emotes" : "Equipment", this.topHint());
     this.o.controls.enabled = false; // no walking / punching while choosing
+  }
+
+  // ------------------------------------------------------------------ (wheelkeys) grouped wheels
+
+  private emoteEntries(s: SimState): EquipSlot[] {
+    const out: EquipSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move", group: "emote", run: () => this.start(d.id) }));
+    for (const x of this.emoteExtras) out.push({ ...x.slot(s), group: "more", run: x.run });
+    return out;
+  }
+
+  private layout(which: "emote" | "equip", entries: EquipSlot[]): WheelNode[] | null {
+    return which === "emote" ? layoutWheel(entries, EMOTE_GROUPS, EMOTE_REST) : layoutWheel(entries, EQUIP_GROUPS, EQUIP_REST);
+  }
+
+  private groupNode(nodes: WheelNode[] | null, id: string | null): Extract<WheelNode, { kind: "group" }> | null {
+    const n = id && nodes ? nodes.find((x) => x.kind === "group" && x.id === id) : null;
+    return n && n.kind === "group" ? n : null;
+  }
+
+  /** remembered per base group ("pockets#1" → "pockets") */
+  private lastKey(which: string, id: string): string {
+    return `${which}:${id.split("#")[0]}`;
+  }
+
+  /** The slots of a ring: flat = every entry; top ring = groups (and lone entries); a group = its entries. */
+  private ringSlots(which: "emote" | "equip", entries: EquipSlot[], nodes: WheelNode[] | null, grp: string | null): WheelSlot[] {
+    if (!nodes) return entries;
+    const g = this.groupNode(nodes, grp);
+    if (g) return g.items.map((i) => entries[i]);
+    return nodes.map((n) => {
+      if (n.kind === "item") return entries[n.item];
+      const last = this.lastIn.get(this.lastKey(which, n.id));
+      const ok = n.items.filter((i) => !entries[i].disabled).length;
+      return { icon: n.icon, label: n.label, sub: last ? `last: ${last}` : `${ok}/${n.items.length} ready` };
+    });
+  }
+
+  private view(): WheelSlot[] {
+    const op = this.open!;
+    return this.ringSlots(op.w, this.entries, op.nodes, op.grp);
+  }
+
+  private topHint(): string {
+    const op = this.open!;
+    const n = this.shown.length;
+    return op.nodes ? `${keysHint(n)} · a group, then the thing` : `release ${op.key === "KeyI" ? "I" : op.key === "KeyY" ? "Y" : ""} · ${keysHint(n)} · click`.replace("  ", " ");
+  }
+
+  private drill(id: string): void {
+    const op = this.open!;
+    const g = this.groupNode(op.nodes, id);
+    if (!g) return;
+    op.grp = id;
+    this.shown = this.view();
+    const w = this.wheel()!;
+    w.setSlots(this.shown);
+    const last = this.lastIn.get(this.lastKey(op.w, id));
+    w.retitle(`${op.w === "emote" ? "Emotes" : "Equipment"} › ${g.label}`, `${keysHint(this.shown.length)} · Esc back`, last ? `↺ ${last}` : "‹ back");
+  }
+
+  private back(): void {
+    const op = this.open;
+    if (!op?.grp) return;
+    op.grp = null;
+    this.shown = this.view();
+    const w = this.wheel()!;
+    w.setSlots(this.shown);
+    w.retitle(op.w === "emote" ? "Emotes" : "Equipment", this.topHint());
+  }
+
+  /** Inside a group with nothing highlighted: use what was last used from it. False = nothing to repeat. */
+  private repeatLast(): boolean {
+    const op = this.open;
+    const g = op && this.groupNode(op.nodes, op.grp);
+    const last = g && this.lastIn.get(this.lastKey(op.w, g.id));
+    const i = last ? g.items.find((k) => this.entries[k].label === last && !this.entries[k].disabled) : undefined;
+    if (i === undefined) return false;
+    this.finish(i);
+    return true;
+  }
+
+  /** Close the wheel and use entry i (of this.entries), remembering it for its group. */
+  private finish(i: number): void {
+    const op = this.open!;
+    const w = this.wheel()!;
+    this.open = null;
+    w.close();
+    this.o.controls.enabled = true;
+    this.use(op.w, this.entries, op.nodes, i);
+  }
+
+  private use(which: "emote" | "equip", entries: EquipSlot[], nodes: WheelNode[] | null, i: number): void {
+    const e = entries[i];
+    if (!e) return;
+    const g = nodes?.find((n) => n.kind === "group" && n.items.includes(i));
+    if (g && g.kind === "group") this.lastIn.set(this.lastKey(which, g.id), e.label);
+    e.run?.();
   }
 
   private close(commit: boolean): void {
     const op = this.open;
     if (!op) return;
     const w = this.wheel()!;
+    // (wheelkeys) the highlighted slot of the ring shown → a group to open (the wheel stays open) or an entry to use
+    const sel = commit ? w.selected : -1;
+    let run = -1;
+    if (sel >= 0 && !this.shown[sel]?.disabled) {
+      const g = this.groupNode(op.nodes, op.grp);
+      const n = !op.nodes || g ? null : op.nodes[sel];
+      if (n?.kind === "group") return this.drill(n.id);
+      run = !op.nodes ? sel : g ? (g.items[sel] ?? -1) : n ? n.item : -1;
+    }
     this.open = null;
-    const i = w.close();
+    w.close();
     this.o.controls.enabled = true;
-    if (!commit || i < 0) return;
-    if (op.w === "emote" && i >= EMOTES.length) this.emoteExtras[i - EMOTES.length]?.run(); // (conga)
-    else if (op.w === "emote") this.start(i + 1);
-    else this.equip[i]?.run?.();
+    if (run >= 0) this.use(op.w, this.entries, op.nodes, run); // (conga) emote extras run through their entry
   }
 
   // ------------------------------------------------------------------ emotes
@@ -281,8 +425,16 @@ export class Wheels {
         const m = s.player.mode;
         if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") this.close(false);
         else {
-          this.equip = this.equipSlots(s);
-          this.equipW.setSlots(this.equip);
+          // (wheelkeys) refresh the ring shown; a group that went away (or the wheel back to flat) → the top ring
+          const op = this.open;
+          this.equip = this.entries = this.equipSlots(s);
+          const nodes = this.layout("equip", this.entries);
+          const regroup = !op.nodes !== !nodes || (op.nodes?.length ?? 0) !== (nodes?.length ?? 0) || (op.grp !== null && !this.groupNode(nodes, op.grp));
+          op.nodes = nodes;
+          if (regroup) op.grp = null;
+          this.shown = this.view();
+          this.equipW.setSlots(this.shown);
+          if (regroup) this.equipW.retitle("Equipment", this.topHint());
         }
       }
     }
@@ -293,6 +445,11 @@ export class Wheels {
 
   // ------------------------------------------------------------------ (touch2) touch fan (src/ui/touch.ts)
   private touchEquip: EquipSlot[] = [];
+  /** (wheelkeys) per fan page: the entries / groups last shown, the group shown (null = top), a group to show on the next open */
+  private touchPg: Record<"equip" | "emote", { entries: EquipSlot[]; nodes: WheelNode[] | null; grp: string | null; next: string | null }> = {
+    equip: { entries: [], nodes: null, grp: null, next: null },
+    emote: { entries: [], nodes: null, grp: null, next: null },
+  };
 
   /** Slots for a touch fan page, or null when that page can't open now (the same rules as the wheels). */
   touchSlots(which: "equip" | "emote"): WheelSlot[] | null {
@@ -300,25 +457,35 @@ export class Wheels {
     if (s.blackout) return null;
     if (which === "emote") {
       if (!this.canEmote(s)) return null;
-      const slots: WheelSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move" }));
-      for (const x of this.emoteExtras) slots.push(x.slot(s)); // (conga) / (pee) entries
-      return slots;
+    } else {
+      const m = s.player.mode;
+      if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return null;
     }
-    const m = s.player.mode;
-    if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return null;
-    this.touchEquip = this.equipSlots(s);
-    return this.touchEquip;
+    // (wheelkeys) the same grouping as the wheels: more than ten → groups first; a group's page starts with "‹ Back"
+    const pg = this.touchPg[which];
+    pg.entries = which === "emote" ? this.emoteEntries(s) : (this.touchEquip = this.equipSlots(s)); // (conga) / (pee) entries
+    pg.nodes = this.layout(which, pg.entries);
+    pg.grp = this.groupNode(pg.nodes, pg.next) ? pg.next : null;
+    pg.next = null;
+    const slots = this.ringSlots(which, pg.entries, pg.nodes, pg.grp);
+    return pg.grp ? [BACK_SLOT, ...slots] : slots;
   }
 
-  /** Use slot i of a touch fan page (the slots last returned by touchSlots). */
-  touchRun(which: "equip" | "emote", i: number): void {
-    if (which === "emote") {
-      if (i >= EMOTES.length) this.emoteExtras[i - EMOTES.length]?.run();
-      else this.start(i + 1);
-      return;
+  /** Use slot i of a touch fan page (the slots last returned by touchSlots). (wheelkeys) True = open the page again (a group / back). */
+  touchRun(which: "equip" | "emote", i: number): boolean {
+    const pg = this.touchPg[which];
+    const g = this.groupNode(pg.nodes, pg.grp);
+    if (g) {
+      if (i === 0) return true; // ‹ Back: the top ring
+      i = g.items[i - 1] ?? -1;
+    } else if (pg.nodes) {
+      const n = pg.nodes[i];
+      if (n?.kind === "group") return (pg.next = n.id), true;
+      i = n ? n.item : -1;
     }
-    const sl = this.touchEquip[i];
-    if (sl && !sl.disabled) sl.run?.();
+    const sl = pg.entries[i];
+    if (sl && !sl.disabled) this.use(which, pg.entries, pg.nodes, i);
+    return false;
   }
 
   /** What the touch HANDS button shows. */
@@ -439,6 +606,8 @@ export class Wheels {
       ? { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: away ? "back on your shoulder" : "Q still puts them on", run: push({ type: "skiHire", a: "away", on: !away }) }
       : { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: s.drive?.skis ? "not the borrowed pair" : "no skis", disabled: true };
 
-    return [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
+    const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
+    all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped
+    return all;
   }
 }

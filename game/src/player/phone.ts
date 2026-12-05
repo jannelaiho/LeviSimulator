@@ -31,6 +31,7 @@ import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
 import { feedJpeg, FrostaFeed } from "./frostafeed"; // (feed) Frostagram feed: post sheet + feed screen
 import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons"; // (phoneicons) app icons
+import { keysHint, namedKeys } from "../ui/wheelKeys"; // (wheelkeys) tiles 1–9, 0, then a letter from the name
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -378,9 +379,11 @@ export class Phone {
     if (this.app === "selfie") return this.selfieKey(code);
     if (this.app === "feed" && code === "KeyC") return this.show("selfie"), true; // (frosta) feed → camera
     if (this.app === "home") {
-      const m = /^(Digit|Numpad)([1-9]|10)$/.exec(code.replace(/^(Digit|Numpad)0$/, "$1" + "10")); // (achv) 0 = the 10th app // (cards) 1-9 (profiles) 5 = extraApp (skis) 6 = SkiBuddy (tours) 7 = Safaris (scores) last = Kunniataulu
-      if (m && (Number(m[2]) <= 4 || Number(m[2]) <= this.appCount())) {
-        this.launch(Number(m[2]));
+      // (wheelkeys) the key on each tile (renderHome): 1–9, 0 = the 10th, past that a letter (Visit Sirkka: V) (achv) (cards) (profiles) (skis) (tours) (scores)
+      const ch = /^(?:Digit|Numpad)([0-9])$/.exec(code)?.[1] ?? /^Key([A-Z])$/.exec(code)?.[1];
+      const n = ch ? this.homeKeys.indexOf(ch) + 1 : 0;
+      if (n > 0) {
+        this.launch(n);
         return true;
       }
     }
@@ -523,6 +526,9 @@ export class Phone {
     return this.scr.querySelector(".ph-body")!;
   }
 
+  /** (wheelkeys) the key on each home tile, in tile order */
+  private homeKeys: string[] = [];
+
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
       ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"], // (phoneicons) first field = icon id (src/player/phoneIcons.ts)
@@ -537,9 +543,10 @@ export class Phone {
     if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
     if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
     if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]); // (guide) last
+    const keys = (this.homeKeys = namedKeys(apps.map((a) => a[1]), "OEWSAD")); // (wheelkeys) O closes; E / WASD stay free
     this.scr.innerHTML =
-      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>1–${apps.length} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${keys[k] ? `${keys[k]} · ` : ""}${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>${[keysHint(Math.min(apps.length, 10)), ...keys.slice(10).filter(Boolean)].join(" · ")} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
     this.homeExtra?.(this.scr); // (notif) the notification list under the tiles (src/ui/notif.ts)
   }

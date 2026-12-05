@@ -252,7 +252,7 @@ const UTIL: [string, string][] = [
 /** (touch2) what main.ts hands over for the HANDS / emote fan (src/player/wheels.ts) */
 export interface TouchWheels {
   touchSlots(which: "equip" | "emote"): WheelSlot[] | null;
-  touchRun(which: "equip" | "emote", i: number): void;
+  touchRun(which: "equip" | "emote", i: number): boolean | void; // (wheelkeys) true = a group / back: open the page again
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
 }
@@ -705,7 +705,7 @@ export class TouchControls {
       return;
     }
     this.closeFan();
-    this.o.wheels?.touchRun(f.page, i);
+    if (this.o.wheels?.touchRun(f.page, i)) this.openFan(f.page, f.from, -1, true); // (wheelkeys) a group's things (or back), to tap
   }
 
   private closeFan(): void {

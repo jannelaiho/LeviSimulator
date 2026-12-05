@@ -47,6 +47,9 @@ export class TrailMap {
   others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   /** side panel slot for the "Today in Levi" schedule (src/events mirrors its panel here) */
   readonly schedule: HTMLDivElement;
+  /** (guide) activity start points from Visit Sirkka (src/guide): small badges, the name on hover / tap */
+  guidePois: () => { x: number; z: number; icon: string; name: string }[] = () => [];
+  private poiHover = -1;
 
   constructor(parent: HTMLElement, private f: WorldFeatures, private meta: WorldMeta) {
     this.overlay = document.createElement("div");
@@ -137,6 +140,15 @@ export class TrailMap {
         this.clampView();
         this.drag.x = e.offsetX;
         this.drag.y = e.offsetY;
+        this.redraw();
+      }
+    });
+    this.canvas.addEventListener("pointermove", (e) => { // (guide) hover names for the activity badges
+      if (this.drag?.moved) return;
+      const i = this.poiAt(e.offsetX, e.offsetY);
+      if (i !== this.poiHover) {
+        this.poiHover = i;
+        this.canvas.style.cursor = i >= 0 ? "pointer" : "";
         this.redraw();
       }
     });
@@ -326,6 +338,7 @@ export class TrailMap {
 
     drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
     drawSkiPois(c, (x, z) => this.toScreen(x, z), 1, S, S, { labels: this.span < 1400, size: this.span > 2500 ? 4.5 : 6 }); // (skis)
+    this.drawGuidePois(c, S); // (guide)
 
     // other players: a dot in their jacket colour with the nickname (faded when indoors)
     c.font = `700 13px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
@@ -369,7 +382,62 @@ export class TrailMap {
     c.restore();
   }
 
+  /** (guide) index of the activity badge under a canvas point, -1 = none */
+  private poiAt(mx: number, my: number): number {
+    const ps = this.guidePois();
+    let bi = -1, bd = 11;
+    ps.forEach((p, i) => {
+      const [x, y] = this.toScreen(p.x, p.z);
+      const d = Math.hypot(x - mx, y - my);
+      if (d < bd) (bd = d), (bi = i);
+    });
+    return bi;
+  }
+
+  /** (guide) dark rounded badges with the activity glyph; the hovered / tapped one gets its name */
+  private drawGuidePois(c: CanvasRenderingContext2D, S: number): void {
+    const ps = this.guidePois();
+    if (!ps.length) return;
+    const r = this.span > 2500 ? 7 : 9;
+    c.save();
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    ps.forEach((p, i) => {
+      const [x, y] = this.toScreen(p.x, p.z);
+      if (x < -r || y < -r || x > S + r || y > S + r) return;
+      c.fillStyle = i === this.poiHover ? "#8a3b2a" : "rgba(20,26,34,0.85)";
+      c.strokeStyle = "#f2e6c0";
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.roundRect(x - r, y - r, 2 * r, 2 * r, 3);
+      c.fill();
+      c.stroke();
+      c.font = `${Math.round(r * 1.25)}px system-ui, sans-serif`;
+      c.fillStyle = "#fff";
+      c.fillText(p.icon, x, y + 1);
+    });
+    const h = ps[this.poiHover];
+    if (h) {
+      const [x, y] = this.toScreen(h.x, h.z);
+      c.font = `700 14px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
+      c.textAlign = x > S - 160 ? "right" : "left";
+      const tx = x > S - 160 ? x - r - 5 : x + r + 5;
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(0,0,0,0.85)";
+      c.strokeText(h.name, tx, y);
+      c.fillStyle = "#ffe9c8";
+      c.fillText(h.name, tx, y);
+    }
+    c.restore();
+  }
+
   private click(mx: number, my: number): void {
+    const gi = this.poiAt(mx, my); // (guide) a tap on an activity badge shows its name (touch has no hover)
+    if (gi >= 0) {
+      this.poiHover = gi;
+      this.redraw();
+      return;
+    }
     let best: Target | null = null;
     let bd = 14;
     for (const t of this.targets()) {

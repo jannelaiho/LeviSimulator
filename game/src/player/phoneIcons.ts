@@ -118,6 +118,14 @@ export const ICONS: Record<string, PhoneIcon> = {
       `<path d="${star(12, 5.2, 3.6)}"/><rect x="8.7" y="10.4" width="6.6" height="10.8" rx=".5"/><rect x="2.4" y="14" width="5.8" height="7.2" rx=".5"/><rect x="15.8" y="16" width="5.8" height="5.2" rx=".5"/>` +
       `<rect class="c" x="11.3" y="12.6" width="1.4" height="4.4"/>`,
   },
+  // (guide) Visit Sirkka: a tri-fold tourist brochure with an "i"
+  guide: {
+    bg: "#8a3b2a",
+    svg:
+      `<path d="M2.6 5.2 8.6 3.4 15.4 5.2 21.4 3.4V18.8L15.4 20.6 8.6 18.8 2.6 20.6z"/>` +
+      `<path class="k" stroke-width="1" d="M8.6 3.6V18.6M15.4 5.4V20.4"/>` +
+      `<circle class="c" cx="12" cy="8.2" r="1.3"/><rect class="c" x="10.9" y="10.4" width="2.2" height="6.2" rx=".6"/>`,
+  },
   // spare: Today (daily challenges), a calendar page with a tick
   today: {
     bg: "#5f7324",

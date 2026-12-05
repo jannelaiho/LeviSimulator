@@ -23,8 +23,8 @@ jobs:
       run:
         working-directory: game
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -57,7 +57,7 @@ jobs:
     steps:
       - name: What does this pull request update?
         id: meta
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
       - name: Merge patch and minor updates, label the rest
         env:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }} # the highest change in the pull request (grouped ones too)

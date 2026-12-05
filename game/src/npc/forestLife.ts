@@ -35,6 +35,7 @@ import { BUDGET } from "../render/budget";
 import { makeLook } from "./look";
 import { newPose, FEAT, type Look, type Pose } from "./rig";
 import { gaitAdvance, locoPose, newGait, seatedPose, type Gait } from "./anim";
+import { smokeOverlay } from "./smoking"; // (bum2)
 import type { Vehicles } from "./vehicles";
 import type { Role } from "./talk";
 import { reindeerGeometries } from "./reindeer";
@@ -239,6 +240,8 @@ interface Deer extends NavMem { // (solid)
   oz: number;
   tint: THREE.Color;
   scale: number;
+  /** (ride) the player is riding it (src/player/reindeerRide.ts): out of the herd, not re-used by a new herd */
+  ridden?: boolean;
 }
 
 interface Scene {
@@ -1147,6 +1150,7 @@ export class ForestLife {
         const n = LOW ? 4 : 5 + r.int(3);
         for (let i = 0; i < n && i < MAX_DEER; i++) {
           const d = this.deer[i];
+          if (d.ridden) continue; // (ride) somebody is on it
           d.active = true;
           d.ox = r.range(-7, 7);
           d.oz = r.range(7, 20); // ahead of the snowmobile
@@ -2613,6 +2617,7 @@ export class ForestLife {
           pose.poles = p.prop === 3;
           if (p.mode !== "wave") pose.expr = 0;
           if (p.body.role === "hunter" && p.mode === "stand") pose.headYaw = Math.sin(t * 0.25 + p.seed * 7) * 0.7;
+          if (p.mode === "stand" && !pose.poles) smokeOverlay(p.body, pose, c, lod); // (bum2) a smoke by the fire / lean-to
           c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
         }
         // props
@@ -2755,6 +2760,48 @@ export class ForestLife {
     return o;
   }
   /** debug: remove everything (not the laavu sites) */
+  // ---------------------------------------------------------------- (ride) the herder's reindeer can be ridden (src/player/reindeerRide.ts)
+
+  /** (ride) the herder's grown reindeer nearest (x, z) within r; tint = index into the herd tints */
+  rideMountable(x: number, z: number, r: number): { ref: object; x: number; z: number; yaw: number; v: number; scale: number; tint: number } | null {
+    let best: Deer | null = null, bd = r * r;
+    for (const d of this.deer) {
+      if (!d.active || d.ridden || d.scale < 0.8) continue;
+      const q = (d.x - x) ** 2 + (d.z - z) ** 2;
+      if (q < bd) (bd = q), (best = d);
+    }
+    return best ? { ref: best, x: best.x, z: best.z, yaw: best.yaw, v: best.v, scale: best.scale, tint: Math.max(0, TINTS.indexOf(best.tint)) } : null;
+  }
+  /** (ride) out of the herd while ridden */
+  rideTake(ref: object): boolean {
+    const d = ref as Deer;
+    if (!this.deer.includes(d) || !d.active || d.ridden) return false;
+    d.active = false;
+    d.ridden = true;
+    return true;
+  }
+  /** (ride) back to the herd where the ride ended; false when the herder has gone home (the caller finds it another herd) */
+  rideRelease(ref: object, x: number, z: number, yaw: number, v: number): boolean {
+    const d = ref as Deer;
+    if (!this.deer.includes(d)) return false;
+    d.ridden = false;
+    if (!this.scenes.some((s) => s.active && s.kind === "herder") || !Number.isFinite(x + z + yaw)) return false;
+    d.active = true;
+    d.x = x;
+    d.z = z;
+    d.y = this.world.heightAt(x, z);
+    d.yaw = yaw;
+    d.v = Math.max(0, v);
+    d.navT = 0;
+    return true;
+  }
+  /** (ride) where the herder is (his snowmobile), if he is out with his herd */
+  rideHerder(): { x: number; z: number } | null {
+    const s = this.scenes.find((q) => q.active && q.kind === "herder");
+    const h = s?.people.find((p) => p.active && p.mode === "ride"); // the herder drives his snowmobile
+    return h ? { x: h.x, z: h.z } : null;
+  }
+
   clear(): void {
     for (const s of this.scenes) if (s.active && s.kind !== "laavu") this.endScene(s);
     for (const a of this.animals) a.active = false;

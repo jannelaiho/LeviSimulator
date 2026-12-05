@@ -86,6 +86,10 @@ export interface Deer {
   /** seconds still spooked (trotting away from a running visitor) */
   spook: number;
   eatT: number;
+  /** (ride) a visitor is riding it (src/player/reindeerRide.ts): not stepped, not drawn here */
+  ridden?: boolean;
+  /** (ride) left outside the fence after a ride: walks home through the gate (east) */
+  out?: boolean;
 }
 
 export interface HuskyAct {
@@ -1181,15 +1185,42 @@ export class ToursGlue {
     audio.play(howl ? "dogHowl" : "dogBark", { x: src.x, y: p.y + 0.4, z: src.z }, { gain: howl ? 0.5 : hype ? 0.75 : 0.5, ref: howl ? 20 : 9, pitch: 0.85 + Math.random() * 0.4, reverb: 0.2 });
   }
 
+  /** (ride) A paddock reindeer left outside after a ride: to the gate (east side), then in. False once it is home. */
+  private walkHome(d: Deer, dt: number): boolean {
+    const pd = this.sites.reindeer.paddock;
+    const r = Math.hypot(d.x - pd.x, d.z - pd.z);
+    if (r < PADDOCK_R - 2.5) {
+      d.out = false;
+      return false;
+    }
+    // outside: to a point 3 m out from the gate; at the gate: straight in
+    const gx = pd.x + PADDOCK_R + 3, gz = pd.z;
+    const atGate = Math.hypot(d.x - gx, d.z - gz) < 2.5 || (r < PADDOCK_R + 1 && d.x > pd.x + PADDOCK_R - 3);
+    const tx = atGate ? pd.x + 4 : gx, tz = atGate ? pd.z : gz;
+    let da = Math.atan2(-(tx - d.x), -(tz - d.z)) - d.yaw;
+    da = Math.atan2(Math.sin(da), Math.cos(da));
+    d.yaw += da * Math.min(1, dt * 2.5);
+    d.v += ((r > 40 ? 2.6 : 1.2) - d.v) * Math.min(1, dt * 2);
+    const P = new THREE.Vector3(d.x - Math.sin(d.yaw) * d.v * dt, 0, d.z - Math.cos(d.yaw) * d.v * dt);
+    if (this.o.world.collide(P, 0.45)) d.yaw += dt * 1.2; // round the fence / whatever is in the way
+    if (Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
+    d.phase += d.v * dt * 4.2;
+    d.graze = Math.max(0, d.graze - dt);
+    d.spook = 0;
+    return true;
+  }
+
   /** The paddock herd: wander, come for lichen, shy away from anyone running at them. */
   private updateHerd(dt: number, s: SimState, a: TourAct | null): void {
     const p = s.player;
     const pd = this.sites.reindeer.paddock;
-    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160) return;
+    if (Math.hypot(p.x - pd.x, p.z - pd.z) > 160 && !this.herd.some((d) => d.out)) return; // (ride) a reindeer let out still walks home
     const lichen = a?.kind === "reindeer" && a.phase === "farm" ? a.lichen : 0;
     const pv = Math.hypot(p.vx, p.vz);
     const R = PADDOCK_R - 2.2;
     for (const d of this.herd) {
+      if (d.ridden) continue; // (ride) under a rider (src/player/reindeerRide.ts)
+      if (d.out && this.walkHome(d, dt)) continue; // (ride) let out of the paddock: home through the gate
       d.t -= dt;
       const dx = p.x - d.x, dz = p.z - d.z;
       const pdist = Math.hypot(dx, dz);

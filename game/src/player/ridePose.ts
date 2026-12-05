@@ -205,3 +205,4 @@ export function kickSledPose(t: Pose, speed: number, time: number): Pose {
   t.poles = false;
   return t;
 }
+export { legIK as rideLegIK, armIK as rideArmIK }; // (ride) reused by the reindeer rider (src/player/reindeerRidePose.ts)

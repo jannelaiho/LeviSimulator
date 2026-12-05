@@ -105,14 +105,9 @@ export function coatStopsLeave(s: SimState, w: SimWorld): boolean {
   const it = s.interior;
   if (!c?.at || !it || c.at !== it.id || c.warned || s.brawl?.eject) return false;
   c.warned = true;
-  toast(s, `Your jacket is still in the narikka (#${c.ticket}). It's ${tempC(s)} °C outside. Go anyway = walk out the door again.`, "bad");
-  const iw = w.interior?.(it.id);
-  if (iw) {
-    it.x = iw.spawn.x;
-    it.z = iw.spawn.z;
-    it.yaw = iw.spawn.yaw;
-    it.y = iw.floorAt(it.x, it.z);
-  }
+  // (sweepfix) you stay at the door (no longer put back at the spawn, out of the exit's reach): a second E leaves
+  toast(s, `Your jacket is still in the narikka (#${c.ticket}). It's ${tempC(s)} °C outside. E again to go anyway.`, "bad");
+  void w;
   return true;
 }
 

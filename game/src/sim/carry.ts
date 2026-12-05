@@ -8,6 +8,8 @@ import { ITEMS } from "./items";
 import { brawlState } from "./brawl";
 import { applyCrimeCommand } from "./crime";
 import { clamp, day, pick, rand, toast } from "./state";
+import { applyBumCommand } from "./bum"; // (bum)
+import { wx } from "../weather/state"; // (sweepfix) wind / cold make lighting up harder
 import type { StolenSkis } from "./driveTypes";
 import type { ItemId, SimState, SimWorld } from "./types";
 
@@ -17,8 +19,8 @@ export const SIPS: Partial<Record<ItemId, number>> = {
   ipa: 5, stout: 5, gt: 4, revontuli: 4, vodkapatteri: 4, wine: 4, avec: 4, kaakao: 4, patteri: 3, whitewine: 4, // (venues)
 };
 export const CIGS_PER_PACK = 10;
-const DRAGS = 7;
-const BURN_S = 150; // ~2.5 game minutes
+export const DRAGS = 7; // (bum) exported
+export const BURN_S = 150; // ~2.5 game minutes
 const SIP_T = 1.3;
 const DRAG_T = 1.6;
 /** pick-up reach (m) */
@@ -66,6 +68,8 @@ export interface CarryState {
   fly: { seq: number; id: number; x: number; y: number; z: number } | null;
   spillCd: number;
   emptyT: number;
+  /** (bum) who you asked for a cigarette lately, the answer to show (sim/bum.ts); absent until the first ask */
+  bum?: import("./bum").BumState;
 }
 
 /** use: sip (or smoke when smoke / no drink) · drop: pick up what is in reach, else put down · put: put down only (never picks up; a cigarette before the skis) */
@@ -74,7 +78,8 @@ export type CarryCommand =
   | { a: "drop"; put?: boolean }
   /** (throw) the drink left your hand (src/player/throwables.ts) … and landed intact at (x, y, z) outdoors */
   | { a: "toss" }
-  | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number };
+  | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number }
+  | import("./bum").BumCommand; // (bum) bum / give a cigarette (sim/bum.ts)
 
 export function carryOf(s: SimState): CarryState {
   if (!s.carry) {
@@ -148,6 +153,7 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
 }
 
 export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): void {
+  if (cmd.a === "bum" || cmd.a === "giveCig" || cmd.a === "gotCig") return applyBumCommand(s, cmd); // (bum)
   if (cmd.a === "toss") {
     // (throw) whatever was left in it goes everywhere
     const c = carryOf(s);
@@ -256,6 +262,31 @@ const LIGHT_FAIL = [
   "Click. You almost set your scarf on fire. Almost.",
 ];
 
+const LIGHT_FAIL_WIND = [
+  "Click. The wind blows it straight out. Cup your hands and try again.",
+  "Click, flame, gone. This wind has opinions about smoking.",
+];
+const LIGHT_FAIL_DRUNK = [
+  "Click. You light the filter end. Nope. Turn it round.",
+  "Click… click… you are holding the lighter upside down.",
+  "You drop the cigarette in the snow, fish it out, blow on it. Try again.",
+];
+
+/** (sweepfix) chance a light-up works: ~0.92 calm and sober outdoors; wind, deep cold, drink, a moving lift or skiing fast cost. */
+export function lightChance(s: SimState): number {
+  const p = s.player;
+  if (p.mode === "inside") return 0.95;
+  if (p.mode === "ski" && p.speed > 5) return 0.12;
+  const sheltered = p.mode === "drive";
+  let chance = 0.92 - (s.stats.intox / 100) * 0.4;
+  if (!sheltered) {
+    chance -= clamp((wx.windMs - 3) * 0.04, 0, 0.35); // gusts
+    chance -= clamp((-wx.tempC - 20) * 0.01, 0, 0.15); // −30: stiff fingers, frozen flint
+  }
+  if (p.mode === "lift") chance -= 0.15;
+  return clamp(chance, 0.08, 0.95);
+}
+
 function smoke(s: SimState, w: SimWorld): void {
   const c = carryOf(s);
   const p = s.player;
@@ -281,12 +312,12 @@ function smoke(s: SimState, w: SimWorld): void {
   }
   if (c.cigs <= 0) return toast(s, c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.");
   const inside = p.mode === "inside";
-  let chance = inside ? 0.95 : 0.55 - (st.intox / 100) * 0.3;
-  if (p.mode === "ski" && p.speed > 5) chance = 0.12;
-  if (p.mode === "lift") chance -= 0.15;
+  const chance = lightChance(s); // (sweepfix) calm + sober mostly works; wind, deep cold and drink make it hard
   c.lightSeq++;
   if (rand(s) > chance) {
-    if (rand(s) < 0.6) toast(s, pick(s, LIGHT_FAIL), "drunk");
+    // (sweepfix) every miss says so (the lighter fumble on screen is subtle)
+    const windy = !inside && p.mode !== "drive" && wx.windMs > 6;
+    toast(s, windy ? pick(s, LIGHT_FAIL_WIND) : st.intox > 50 ? pick(s, LIGHT_FAIL_DRUNK) : pick(s, LIGHT_FAIL), "drunk");
     return;
   }
   c.cigs--;

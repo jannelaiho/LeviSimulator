@@ -15,6 +15,11 @@ import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
 import { stepLiftDrop } from "./liftExit"; // (liftexit)
 import { tickCoat } from "./coat"; // (coat) narikka: cold without the jacket, sweat with it
 import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
+import { stepSit } from "./sit"; // (sit) outdoor benches / chairs
+import { tickClimb } from "./climb"; // (climb)
+import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { tickThings } from "../things/sim"; // (things)
+import { THINGS_ENABLED } from "../things/flag"; // (things) feature flag
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
@@ -44,6 +49,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     else if (!stunned && !swimming && !stepLiftDrop(s, w, dt)) { // (liftexit) mid-air off a lift: sim/liftExit.ts
       switch (p.mode) {
         case "walk":
+          if (stepSit(s, input, w)) break; // (sit) seated on a bench / chair: pinned to it
           stepWalk(s, peeing ? PEE_STILL : peeWalk(s, input), w, dt); // (pee)
           break;
         case "ski":
@@ -65,6 +71,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     }
     tickStats(s, w, dt);
     tickDrive(s, input, w, dt);
+    if (CLIMB_ENABLED) tickClimb(s, w, dt); // (climb) ride along on a moving top / thrown off
     tickCarry(s, w, dt);
     tickCrime(s, dt);
     tickParty(s, w, dt);
@@ -72,10 +79,14 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickShotSki(s, input, w, dt); // (shotski) after movement: holds the row at the ski
     if (XC_ENABLED) tickXc(s, w, dt); // (xc) XC stamina / sweat, course timer (feature flag)
     tickCoat(s, w, dt); // (coat)
+    if (THINGS_ENABLED) tickThings(s, w, dt); // (things) warmth from fires / hot tubs / hand warmers (src/things/sim.ts)
     // No cold, no tiredness: keep it fun. (The fields stay for old saves and code that reads them.)
     s.stats.energy = 100;
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;
+    if (p.bench && p.mode !== "walk") p.bench = null; // (sit)
+    if (p.mode !== "walk" && p.mode !== "crashed" && (p.clm || p.perch)) p.clm = p.perch = null; // (climb)
+    if (p.mode === "crashed" && p.clm) p.clm = null; // (climb)
   }
   progressAfter(s, prog, commands, dt); // (profiles) skills level with use, small capped bonuses
   if (s.interior && p.mode !== "inside") s.interior = null; // blackouts / teleports drop you outside

@@ -2,8 +2,11 @@
 import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
+import { buildingClimb, profileTop, type ClimbShape } from "../sim/climbShape"; // (climb)
 
 const CELL = 50;
+/** (climb) step height: an obstacle whose top is at most this far above your feet is stepped onto, not a wall */
+const CLIMB_STEP = 0.45;
 
 /** Uniform grid hash over the play area. Each cell holds a list of item indices. */
 class Grid {
@@ -44,6 +47,10 @@ interface Obstacle {
   hw: number; hd: number;   // half extents (box) or radius in hw (circle)
   c: number; s: number;     // cos/sin of yaw (box local x axis = (c, -s))
   circle: boolean;
+  /** (climb) height of its top above the ground (undefined = unknown: not climbable, always solid), climb kind (sim/climbShape.ts CK), ground y (lazy) */
+  h?: number;
+  ck?: number;
+  base?: number;
 }
 
 export interface RoadHit {
@@ -201,16 +208,16 @@ export class WorldQueries {
   }
 
   /** Register a solid circle the player cannot walk through. */
-  addCircle(x: number, z: number, r: number): void {
+  addCircle(x: number, z: number, r: number, h?: number, ck = 0): void { // (climb) h: top above the ground (climbable), ck: climb kind
     const id = this.obstacles.length;
-    this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true });
+    this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
     this.obstacleGrid.insertBox(id, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
   }
 
   /** Register a solid oriented box (half extents along its local x / z, yaw like Object3D.rotation.y). */
-  addBox(x: number, z: number, hw: number, hd: number, yaw: number): void {
+  addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0): void { // (climb) h: top above the ground (climbable), ck: climb kind
     const id = this.obstacles.length;
-    this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false });
+    this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
     const r = Math.hypot(hw, hd) + 2;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
   }
@@ -221,6 +228,7 @@ export class WorldQueries {
     if (!list) return false;
     for (const id of list) {
       const o = this.obstacles[id];
+      if (o.hw < 0) continue; // (freeze) switched off (a knocked-over prop: hw = -100, world/props.ts)
       const ext = o.circle ? o.hw : Math.hypot(o.hw, o.hd);
       if ((o.x - x) ** 2 + (o.z - z) ** 2 < (ext + r) ** 2) return true;
     }
@@ -229,6 +237,65 @@ export class WorldQueries {
 
   get obstacleCount(): number {
     return this.obstacles.length;
+  }
+
+  // ---------------------------------------------------------------- (climb) climbable tops (src/sim/climb.ts)
+  /** terrain height (set by world/index.ts); without it nothing is climbable */
+  groundAt: ((x: number, z: number) => number) | null = null;
+  private bClimbs: (ReturnType<typeof buildingClimb> | undefined)[] = [];
+  private bClimb(i: number): ReturnType<typeof buildingClimb> {
+    return (this.bClimbs[i] ??= buildingClimb(this.buildings[i], this.groundAt!));
+  }
+  private obsBase(o: Obstacle): number {
+    return (o.base ??= this.groundAt ? this.groundAt(o.x, o.z) : 0);
+  }
+  /** walk-on tops with no walls of their own (bus shelter roofs): [x, z, hw, hd, yaw, h] obstacles */
+  private tops: Obstacle[] = [];
+  private topGrid: Grid | null = null;
+  /** (climb) a top you can stand on / grab whose sides are not solid (or are solid as separate boxes) */
+  addTop(x: number, z: number, hw: number, hd: number, yaw: number, h: number, ck = 0): void {
+    const id = this.tops.length;
+    this.tops.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
+    const r = Math.hypot(hw, hd) + 2;
+    (this.topGrid ??= new Grid(this.edge + 25)).insertBox(id, x - r, z - r, x + r, z + r);
+  }
+  /** (climb) Climbable things near (x, z): obstacles with a height, wall-less tops, buildings. Fills `out` (reuses its objects), returns the count. */
+  climbShapes(x: number, z: number, r: number, out: ClimbShape[]): number {
+    let n = 0;
+    if (!this.groundAt) return 0;
+    const put = (o: Obstacle): void => {
+      if (o.hw <= 0) return;
+      const wall = o.h === undefined; // (climb) no height: solid, not climbable (a slap); trees' big canopy circles are left out
+      if (wall && o.circle && o.hw > 0.5) return;
+      const ext = (o.circle ? o.hw : Math.hypot(o.hw, o.hd)) + r;
+      if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return;
+      const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
+      n++;
+      sh.id = -1; sh.x = o.x; sh.z = o.z; sh.c = o.c; sh.s = o.s; sh.hw = o.hw; sh.hd = o.hd; sh.circle = o.circle;
+      sh.base = this.obsBase(o); sh.h = wall ? 2.5 : o.h!; sh.ck = wall ? 7 : o.ck ?? 0; sh.poly = null; sh.pitch = 0; sh.rise = 0; sh.slick = o.ck === 5 ? 0.7 : 0; sh.cop = false;
+    };
+    const ol = this.obstacleGrid.at(x, z);
+    if (ol) for (const id of ol) put(this.obstacles[id]);
+    const tl = this.topGrid?.at(x, z);
+    if (tl) for (const id of tl) put(this.tops[id]);
+    const bl = this.buildingGrid.at(x, z);
+    if (bl)
+      for (const i of bl) {
+        if (!this.nearBuildingI(i, x, z, r)) continue;
+        const b = this.bClimb(i);
+        const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
+        n++;
+        sh.id = -1; sh.x = b.poly[0]; sh.z = b.poly[1]; sh.c = 1; sh.s = 0; sh.hw = 0; sh.hd = 0; sh.circle = false;
+        sh.base = b.base; sh.h = b.h; sh.ck = 6; sh.poly = b.poly; sh.pitch = b.pitch; sh.rise = b.rise; sh.slick = b.slick; sh.cop = false;
+      }
+    return n;
+  }
+  private nearBuildingI(i: number, x: number, z: number, m: number): boolean {
+    const pts = this.buildings[i].points;
+    if (pointInPolygon(x, z, pts)) return true;
+    for (let k = 0, j = pts.length - 1; k < pts.length; j = k++)
+      if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m * m) return true;
+    return false;
   }
 
   /**
@@ -241,6 +308,7 @@ export class WorldQueries {
     if (list)
       for (const id of list) {
         const o = this.obstacles[id];
+        if (o.hw < 0) continue; // (freeze) knocked over: switched off
         const rx = x - o.x, rz = z - o.z;
         if (o.circle) {
           const r = o.hw > 1 ? 0.3 : o.hw;
@@ -256,12 +324,14 @@ export class WorldQueries {
     return false;
   }
 
-  private collideObstacles(pos: THREE.Vector3, radius: number): boolean {
+  private collideObstacles(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
     const list = this.obstacleGrid.at(pos.x, pos.z);
     if (!list) return false;
     let hit = false;
     for (const id of list) {
       const o = this.obstacles[id];
+      if (o.hw < 0) continue; // (freeze) knocked over (hw = -100): a circle's "radius" -100 pushed walkers ~100 m away
+      if (feetY !== undefined && o.h !== undefined && o.hw > 0 && feetY >= this.obsBase(o) + (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c)) - CLIMB_STEP) continue; // (climb) feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
       const rx = pos.x - o.x, rz = pos.z - o.z;
       if (o.circle) {
         const min = o.hw + radius;
@@ -305,18 +375,18 @@ export class WorldQueries {
    * few passes: in a concave corner (or between two close solids) one push-out can shove you into the
    * other wall, which used to jitter back and forth every frame; iterating settles it in the corner.
    */
-  collide(pos: THREE.Vector3, radius: number): boolean {
+  collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean { // (climb) feetY: skip what you stand above (on foot only)
     let hit = false;
     for (let pass = 0; pass < 4; pass++) {
       const x0 = pos.x, z0 = pos.z;
-      if (!this.collideOnce(pos, radius)) break;
+      if (!this.collideOnce(pos, radius, feetY)) break;
       hit = true;
       if (Math.abs(pos.x - x0) + Math.abs(pos.z - z0) < 1e-4) break;
     }
     return hit;
   }
 
-  private collideOnce(pos: THREE.Vector3, radius: number): boolean {
+  private collideOnce(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
     let hit = false;
     const e = this.edge;
     if (pos.x < -e || pos.x > e || pos.z < -e || pos.z > e) {
@@ -324,10 +394,11 @@ export class WorldQueries {
       pos.z = Math.max(-e, Math.min(e, pos.z));
       hit = true;
     }
-    if (this.collideObstacles(pos, radius)) hit = true;
+    if (this.collideObstacles(pos, radius, feetY)) hit = true;
     const list = this.buildingGrid.at(pos.x, pos.z);
     if (!list) return hit;
     for (const i of list) {
+      if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue; // (climb) up on its roof
       const pts = this.buildings[i].points;
       const px = pos.x, pz = pos.z;
       // nearest point on the outline

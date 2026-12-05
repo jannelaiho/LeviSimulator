@@ -12,7 +12,11 @@ import type { DoorInfo, Town } from "./town";
 import { GlowMap, type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
+import { addThinPole } from "./thinSolids"; // (solid2)
+import { addSeat } from "./seats"; // (sit)
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
+import { pennantTexture, registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // (flagfix) near pennants as simulated cloth
+import { placedYard } from "./placed"; // (things) yard props that do something (src/things)
 
 /** (sloped ground) lowest and highest terrain along a footprint's perimeter (sampled every ~2 m).
  * town.ts puts the floor at min(high, low + 2.5) + FLOOR_RAISE; wall items here follow it. */
@@ -286,8 +290,12 @@ function mailboxProto(n: number): Proto {
     p.push(pt(bx(0.26, 0.08, 0.4, x, 1.62, 0), SNOW));
     p.push(pt(bx(0.18, 0.03, 0.02, x, 1.36, 0.225), DARK));
   }
-  return new Proto(p);
+  const pr = new Proto(p);
+  if (n > 1) MAILBOX_HALF.set(pr, span / 2 + 0.25); // (solid2) where the end posts stand
+  return pr;
 }
+/** (solid2) mailbox rack proto -> half distance between its two posts */
+const MAILBOX_HALF = new WeakMap<Proto, number>();
 
 function bikeParts(col: THREE.Color, buried: boolean, seed: number, m?: THREE.Matrix4): Part[] {
   const c = buried ? 0.12 : 0.34;
@@ -636,6 +644,8 @@ interface Item {
   far?: boolean;
   /** collision: circle radius or [hw, hd] box in the prop frame */
   solid?: number | [number, number];
+  /** (climb) height of its top (m): climbable / walk-on (absent = not climbable) */
+  ch?: number;
   /** align to the building edge (rectangular things) instead of a random yaw */
   align?: boolean;
   light?: [number, number];
@@ -647,6 +657,28 @@ interface Item {
   cloth?: { proto: Proto; y: number };
 }
 
+/** (sit) seats on yard props: hide benches against a wall, picnic table benches, swing seats (src/world/seats.ts) */
+function yardSeats(name: string, x: number, z: number, y: number, yaw: number): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const at = (k: string, lx: number, lz: number, face: number, h: number, w: number) => addSeat(`y:${name}:${Math.round(x * 10)}:${Math.round(z * 10)}:${k}`, x + lx * c + lz * s, z - lx * s + lz * c, y, face, h, w);
+  if (name === "hideBenches") at("0", 0, -0.05, yaw + Math.PI, 0.5, 1.6); // front = local +z (away from the wall)
+  else if (name === "picnicTables") {
+    at("a", 0, 0.66, yaw, 0.55, 1.8); // facing the table
+    at("b", 0, -0.66, yaw + Math.PI, 0.55, 1.8);
+  } else if (name === "swings") for (const lx of [-0.6, 0.6]) at(lx < 0 ? "l" : "r", lx, 0, yaw + Math.PI, 0.5, 0.46);
+}
+
+/** (solid2) thin posts of yard props whose box / circle misses them: mailbox rack end posts, clothesline posts, swing legs */
+function yardPosts(name: string, proto: Proto, x: number, z: number, yaw: number): void {
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const post = (lx: number, lz: number, r: number, tag?: string) => addThinPole(x + lx * c + lz * s, z - lx * s + lz * c, r, tag, true);
+  if (name === "mailboxRacks") {
+    const half = MAILBOX_HALF.get(proto);
+    if (half) for (const lx of [-half, half]) post(lx, -0.1, 0.06, "mailboxRack");
+  } else if (name === "clotheslines") for (const lx of [-2, 2]) post(lx, 0, 0.06, "clothesline");
+  else if (name === "swings") for (const lx of [-1.62, 1.62]) for (const lz of [-0.85, 0.85]) post(lx, lz, 0.05);
+}
+
 const SHED_PAINT = ["#8a2a1e", "#7a2c20", "#5b3a24", "#c9a24a", "#6d6f73", "#4f5d6e", "#8a2a1e"];
 const BRIGHT = ["#d12a2a", "#1f5fd1", "#2bb673", "#ff8a00", "#e83a8a", "#f2c200"];
 
@@ -654,17 +686,17 @@ function buildItems() {
   const bushLights = [1, 2, 3, 4].map((s) => bushLightsProto(s, s % 2 === 0));
   const it = (o: Item) => o;
   return {
-    woodpile: it({ name: "woodpiles", mode: "wall", r: 1.25, d: 0.55, protos: [woodpileProto(true), woodpileProto(false)], solid: [1.25, 0.32], far: true }),
-    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22] /* (solid) */ }),
+    woodpile: it({ name: "woodpiles", mode: "wall", r: 1.25, d: 0.55, protos: [woodpileProto(true), woodpileProto(false)], solid: [1.25, 0.32], ch: 1.2 /* (climb) */, far: true }),
+    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22], ch: 0.85 /* (climb) */ /* (solid) */ }),
     skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [skisProto()] }),
     thermo: it({ name: "thermometers", mode: "onwall", r: 0.2, d: 1.6, protos: [thermometerProto()] }),
     antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, protos: [antlersProto()] }),
     dish: it({ name: "satDishes", mode: "onwall", r: 0.5, d: -1, protos: [satDishProto()] }),
     firepit: it({ name: "firePits", mode: "back", r: 2.6, protos: [firepitProto(false), firepitProto(true), firepitProto(true)], glow: [embersProto()], glowOnly: 0, solid: 0.85, light: [4, 0.35] }),
     kota: it({ name: "kotas", mode: "back", r: 2.5, protos: [kotaProto()], solid: 2.0, far: true }),
-    outhouse: it({ name: "outhouses", mode: "back", r: 1.0, protos: [outhouseProto()], paints: SHED_PAINT, solid: [0.62, 0.62], align: true, far: true }),
-    shed: it({ name: "sheds", mode: "back", r: 1.9, protos: [shedProto()], paints: SHED_PAINT, solid: [1.32, 1.02], align: true, far: true }),
-    tarpSled: it({ name: "tarpedSnowmobiles", mode: "free", r: 1.5, protos: [tarpSledProto()], paints: ["#2f5d9e", "#3d6b3a", "#5a5f66", "#7a5a3a", "#1f3f6e"], solid: [0.6, 1.35], align: true }),
+    outhouse: it({ name: "outhouses", mode: "back", r: 1.0, protos: [outhouseProto()], paints: SHED_PAINT, solid: [0.62, 0.62], ch: 2.4 /* (climb) */, align: true, far: true }),
+    shed: it({ name: "sheds", mode: "back", r: 1.9, protos: [shedProto()], paints: SHED_PAINT, solid: [1.32, 1.02], ch: 2.6 /* (climb) */, align: true, far: true }),
+    tarpSled: it({ name: "tarpedSnowmobiles", mode: "free", r: 1.5, protos: [tarpSledProto()], paints: ["#2f5d9e", "#3d6b3a", "#5a5f66", "#7a5a3a", "#1f3f6e"], solid: [0.6, 1.35], ch: 0.85 /* (climb) */, align: true }),
     shovelPile: it({ name: "shovelPiles", mode: "free", r: 1.1, protos: [shovelPileProto(0), shovelPileProto(1)], paints: ["#e07a10", "#1f5fd1", "#222222", "#d12a2a"], solid: 0.7 }),
     ahkio: it({ name: "ahkios", mode: "free", r: 1.1, protos: [ahkioProto()] }),
     pulkka: it({ name: "toboggans", mode: "free", r: 0.6, protos: [pulkkaProto()], paints: BRIGHT }),
@@ -673,20 +705,20 @@ function buildItems() {
     spruce: it({ name: "litSpruces", mode: "free", r: 1.1, protos: [spruceProto()], glow: [spruceLightsProto(false), spruceLightsProto(true)], solid: 0.35, light: [3, 0.22] }),
     iceLanterns: it({ name: "iceLanterns", mode: "door", r: 0.3, protos: [iceLanternProto()], glow: [candleProto(0.2)], light: [1.6, 0.25] }),
     snowLantern: it({ name: "snowLanterns", mode: "free", r: 0.6, protos: [snowLanternProto()], glow: [snowLanternGlowProto()], solid: 0.4, light: [2.2, 0.3] }),
-    snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45 }),
+    snowman: it({ name: "snowmen", mode: "free", r: 0.8, protos: [snowmanProto()], paints: BRIGHT, solid: 0.45, ch: 1.6 /* (climb) */ }),
     snowFort: it({ name: "snowForts", mode: "free", r: 1.6, protos: [snowFortProto()] }),
     grill: it({ name: "grills", mode: "free", r: 0.6, protos: [grillProto()], solid: 0.35 }),
     mailbox: it({ name: "mailboxes", mode: "road", r: 0.4, protos: [mailboxProto(1)], paints: ["#2f6b3a", "#a32a22", "#8a9096", "#1f3f6e"] }),
     mailboxes: it({ name: "mailboxRacks", mode: "road", r: 1.2, protos: [mailboxProto(3), mailboxProto(4), mailboxProto(5)] }),
     laundry: it({ name: "clotheslines", mode: "back", r: 2.3, protos: [laundryProto(1), laundryProto(2), laundryProto(3)], align: true }),
     flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], cloth: { proto: pennantProto(), y: PENNANT_Y }, solid: 0.15, far: true }),
-    picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], align: true }),
+    picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], ch: 0.75 /* (climb) */, align: true }),
     swing: it({ name: "swings", mode: "back", r: 2.0, protos: [swingProto()], paints: ["#3b6fb0", "#d12a2a", "#2a8a3a", "#e0b020"], solid: [1.7, 0.2], align: true }),
-    carpetRack: it({ name: "carpetRacks", mode: "back", r: 1.6, protos: [carpetRackProto()], solid: [1.45, 0.08] /* (solid) the rails are at chest height */, align: true }),
-    waste: it({ name: "wasteShelters", mode: "free", r: 1.9, protos: [wasteShelterProto()], solid: [1.6, 0.85], align: true, far: true }),
+    carpetRack: it({ name: "carpetRacks", mode: "back", r: 1.6, protos: [carpetRackProto()], solid: [1.45, 0.08], ch: 1.3 /* (climb) */ /* (solid) the rails are at chest height */, align: true }),
+    waste: it({ name: "wasteShelters", mode: "free", r: 1.9, protos: [wasteShelterProto()], solid: [1.6, 0.85], ch: 1.95 /* (climb) */, align: true, far: true }),
     bike: it({ name: "buriedBikes", mode: "free", r: 0.9, protos: [buriedBikeProto(71), buriedBikeProto(72)], paints: ["#d12a2a", "#1f5fd1", "#222222", "#e8e8e8", "#2a8a3a", "#c9a24a"], align: true }),
-    bikeShelter: it({ name: "bikeShelters", mode: "free", r: 2.1, protos: [bikeShelterProto()], solid: [1.75, 0.95], align: true, far: true }),
-    pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7 }),
+    bikeShelter: it({ name: "bikeShelters", mode: "free", r: 2.1, protos: [bikeShelterProto()], solid: [1.75, 0.95], ch: 2.35 /* (climb) */, align: true, far: true }),
+    pallets: it({ name: "palletStacks", mode: "free", r: 0.9, protos: [palletsProto()], solid: 0.7, ch: 1.0 /* (climb) */ }),
   };
 }
 type Items = ReturnType<typeof buildItems>;
@@ -787,6 +819,11 @@ export class Yards {
     applyGlow(this.clothMat, glowU, hf.half, { scale: 1.1 });
     applyFlagCloth(this.clothMat, "world", { L: PENNANT_L });
     const clothDepth = flagDepthMaterial("world", { L: PENNANT_L });
+    { // (flagfix) simulated near copies: white with the blue stripe as a texture, same night glow
+      const simMat = new THREE.MeshLambertMaterial({ map: pennantTexture() });
+      applyGlow(simMat, glowU, hf.half, { scale: 1.1 });
+      setFlagSimMaterial("pennant", simMat, this.clothMat);
+    }
     add(this.clothB, this.clothMat, "yards-flags", FAR_RANGE);
     for (const c of this.chunks) if (c.mesh.name === "yards-flags") hookFlagMesh(c.mesh, clothDepth);
     let tris = 0;
@@ -924,6 +961,7 @@ export class Yards {
             if (rd.edge < 0.6 || this.q.nearBuilding(x, z, 1) || this.occ.hit(x, z, item.r) || this.q.obstacleNear(x, z, item.r)) break;
             this.put(item, proto, x, z, Math.atan2(-d.nx, -d.nz), paint, gi);
             this.q.addCircle(x, z, 0.12);
+            yardPosts(item.name, proto, x, z, Math.atan2(-d.nx, -d.nz)); // (solid2) a rack's two end posts
             this.count(item.name);
             break;
           }
@@ -949,7 +987,8 @@ export class Yards {
               const rd = this.q.nearestRoad(x, z);
               if (rd && rd.edge < 0.8) continue;
               this.put(item, proto, x, z, yawOut, paint, gi);
-              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut);
+              if (Array.isArray(item.solid)) this.q.addBox(x, z, item.solid[0], item.solid[1], yawOut, item.ch); // (climb) ch
+              yardSeats(item.name, x, z, this.hf.heightAt(x, z), yawOut); // (sit)
               this.occ.add(x, z, item.r * 0.8);
             } else {
               const y = item.d! > 0 ? this.hf.heightAt(x, z) + item.d! : ground + Math.min(height - 0.7, 2.6 + jitter * 3);
@@ -967,8 +1006,10 @@ export class Yards {
           if (!this.flatEnough(x, z, Math.max(0.5, item.r))) continue;
           const yaw = item.align ? yawOut + Math.round(jitter * 3) * (Math.PI / 2) + (r() - 0.5) * 0.15 : jitter * Math.PI * 2;
           this.put(item, proto, x, z, yaw, paint, gi);
-          if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid);
-          else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw);
+          if (typeof item.solid === "number") this.q.addCircle(x, z, item.solid, item.ch); // (climb) ch
+          else if (item.solid) this.q.addBox(x, z, item.solid[0], item.solid[1], yaw, item.ch);
+          yardSeats(item.name, x, z, this.hf.heightAt(x, z), yaw); // (sit)
+          yardPosts(item.name, proto, x, z, yaw); // (solid2)
           this.occ.add(x, z, item.r);
           this.avoid.push(x, z, item.r + 0.8);
           this.count(item.name);
@@ -982,11 +1023,14 @@ export class Yards {
     const gy = y ?? this.hf.heightAt(x, z);
     const b = (item.far ? this.far : this.near).at(x, z);
     b.add(p, place(x, gy, z, yaw, 1, 1, 1, this.m), null, paint);
+    placedYard(item.name, x, gy, z, yaw, item.protos.indexOf(p)); // (things) where it went: src/world/placed.ts
     if (item.glow && gi >= 0) {
       this.glowB.at(x, z).add(item.glow[gi], this.m);
       if (item.light) this.glow.add(x, z, item.light[0], item.light[1]);
     }
     if (item.cloth) this.clothB.at(x, z).add(item.cloth.proto, place(x, gy + item.cloth.y, z, yaw, 1, 1, 1, this.m), null, null, [x, gy + item.cloth.y, z, yaw]);
+    // (flagfix) simulated as cloth when close (render/flagSim.ts): pennant on the 9 m yard pole (flagpoleProto)
+    if (item.cloth) registerPoleFlag({ kind: "pennant", x, y: gy + item.cloth.y, z, yaw, L: PENNANT_L, H: 0.42, u0: 0.05, poleR: 0.045, top: gy + 9.05, base: gy });
   }
 
   private count(name: string, n = 1): void {
@@ -1016,3 +1060,11 @@ function outlineDist(x: number, z: number, pts: [number, number][]): number {
   }
   return best;
 }
+
+/** (yards) prototype factories shared with the open-area dressing (src/world/openYards/dress.ts) */
+export const yardProtoKit = {
+  woodpile: woodpileProto, picnic: picnicProto, swing: swingProto, snowFort: snowFortProto, kota: kotaProto,
+  hideBench: hideBenchProto, pulkka: pulkkaProto, spruce: spruceProto, spruceLights: spruceLightsProto, snowman: snowmanProto,
+  wasteShelter: wasteShelterProto, bikeShelter: bikeShelterProto, snowLantern: snowLanternProto, snowLanternGlow: snowLanternGlowProto,
+  buriedBike: buriedBikeProto, grill: grillProto, shovelPile: shovelPileProto, ahkio: ahkioProto,
+};

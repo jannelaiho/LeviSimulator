@@ -97,6 +97,8 @@ export class Net {
   onPing?: (id: number, nick: string, x: number, z: number, label: string) => void;
   /** relayed quest / co-op messages (src/quests/coop.ts); nick is the sender's */
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
+  /** (feed) Frostagram push from the room (src/player/frostafeed.ts) */
+  onFeed?: (m: unknown[]) => void;
   /** remote passengers in the local player's car (id -> nick), for "hopped in" / "jumped out" toasts */
   private passengers = new Map<number, string>();
 
@@ -197,6 +199,7 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok), // (social)
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act), // (social)
         status: (s, why) => this.onStatus(s, why),
+        feed: (m) => this.onFeed?.(m), // (feed)
       },
       () => [this.id.nick, this.id.look],
     );

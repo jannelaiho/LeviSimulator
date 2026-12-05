@@ -39,6 +39,9 @@ import { PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaPose, emoteToBits } from "./emotes";
 
+/** (conga) user feedback: the E "Start a conga" prompt showed up everywhere. Starting is on the emote wheel (Y) only. */
+const CONGA_E_START = false;
+
 export interface CongaOptions {
   world: World;
   npcs: NpcSystem;
@@ -295,14 +298,14 @@ export class CongaGlue {
     registerAction({
       id: "conga:start",
       priority: 140, // below doors / talking / pick-ups, above pee and snowball scooping
-      label: (s) => (this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null),
+      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null), // (conga) off: start from the emote wheel (Y)
       run: (s) => void this.start(s),
     });
     registerAction({
       id: "conga:start:in",
       priority: PRIORITY.interior - 5, // the room's own targets (counters, seats, people, the door) win
       where: "indoors",
-      label: (s) => (this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null),
+      label: (s) => (CONGA_E_START && this.mode === 0 && this.canStart(s) ? "Start a conga 💃" : null), // (conga) off: start from the emote wheel (Y)
       run: (s) => void this.start(s),
     });
 

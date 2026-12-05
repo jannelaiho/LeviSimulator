@@ -44,6 +44,10 @@ export interface PeeOptions {
   interiors?: InteriorSystem;
   /** (pee) queue a sim command outside the E action (contest results, lamp post) */
   push?: (c: Command) => void;
+  /** (pee wheel) the emote wheel (hold Y): adds "Pee" / "Zip up" (src/player/wheels.ts emoteExtras) */
+  wheels?: { emoteExtras: { slot: (s: SimState) => import("../ui/radialWheel").WheelSlot; run: () => void }[] };
+  /** (pee wheel) one-line feedback when the wheel can't start it here */
+  toast?: (text: string) => void;
 }
 
 /** above this the action outranks the snowball scoop (src/player/crime.ts, 120) */
@@ -247,6 +251,29 @@ export class PeeGlue {
       priority: 135,
       label: (s) => (s.player.pee && !s.interior ? (s.player.pee.auto ? "" : "Zip up · WASD: write") : null),
       run: (s, c) => void (s.player.pee && !s.player.pee.auto && c.push({ type: "pee", stop: true })),
+    });
+
+    // (pee wheel) the emote wheel (hold Y): "Pee" any time it's possible (not only once the E prompt shows), "Zip up" mid-stream
+    const why = (s: SimState): string | null => {
+      const p = s.player;
+      if (s.interior) return "find the WC";
+      if (p.mode !== "walk") return "on your own two feet first";
+      if (!canPee(s)) return "not right now";
+      if (bladderOf(s) < 8) return "nothing to give";
+      return null;
+    };
+    o.wheels?.emoteExtras.push({
+      slot: (s) => (s.player.pee && !s.interior ? { icon: "💦", label: "Zip up" } : { icon: "💦", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") }),
+      run: () => {
+        const s = o.getState();
+        if (s.player.pee && !s.interior) {
+          if (!s.player.pee.auto) o.push?.({ type: "pee", stop: true });
+          return;
+        }
+        const w = why(s);
+        if (w) return void o.toast?.(`💦 ${w[0].toUpperCase()}${w.slice(1)}.`);
+        o.push?.({ type: "pee", ...this.witnesses(s) });
+      },
     });
 
     // wire: other players see the pose (wheels.ts owns emoteBits; chain it)

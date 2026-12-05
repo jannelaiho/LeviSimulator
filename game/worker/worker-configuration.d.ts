@@ -4,10 +4,11 @@
 interface __BaseEnv_Env {
 	ASSETS: Fetcher;
 	ROOMS: DurableObjectNamespace /* Room */;
+	FEED: DurableObjectNamespace /* Feed */; // (feed) hand-added; `wrangler types` regenerates the same line
 }
 declare namespace Cloudflare {
 	interface GlobalProps {
-		durableNamespaces: "Room";
+		durableNamespaces: "Room" | "Feed";
 	}
 	interface Env extends __BaseEnv_Env {}
 }

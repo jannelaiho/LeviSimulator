@@ -35,6 +35,11 @@ export class WorldClock {
   /** hours the sky still lags behind s.time (eases to 0) */
   private skyLag = 0;
   private shared = false;
+  /**
+   * World day − this character's trip day (whole days; 0 offline). Shared world happenings (events/rules.ts plan,
+   * fields, winners) are seeded from trip day + dayShift = the world day, so they match for everyone online.
+   */
+  dayShift = 0;
 
   /** Current world minutes, or null when we have no usable server clock. */
   world(serverNow: number, online: boolean): number | null {
@@ -50,6 +55,7 @@ export class WorldClock {
     if (w === null) {
       s.clockShared = false;
       this.shared = false; // offline: keep going from the current time
+      this.dayShift = 0; // offline: the trip day seeds the happenings (solo play unchanged)
       return;
     }
     let d = wrap(w, 1440) - wrap(s.time, 1440);
@@ -70,6 +76,7 @@ export class WorldClock {
     }
     s.clockShared = true;
     this.shared = true;
+    this.dayShift = Math.round((w - s.time) / 1440);
   }
 
   /** Hour for the sky / lighting: hourOfDay, eased after jumps. */

@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, gaitReset, gaitTrack, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
+import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
 import { playerLook } from "../npc/look";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
@@ -172,6 +172,9 @@ export class Avatar {
       this.gait(p, dt);
       // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping (gait: locoPose)
       locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
+      // (gait) jumps: anticipation crouch (standing), takeoff, tuck / stride split, landing absorb, by vertical speed
+      gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : 0);
+      jumpPose(t, this.gt);
       // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
       if (st.hasSkis) skisOnShoulder(t);
@@ -190,15 +193,6 @@ export class Avatar {
       t.shR += flail * 0.35;
       if (p.climb) bankClimb(t, p.climb, time); // (banks) clambering up a snowbank
       if (p.trip) tripStep(t, p, Math.min(1, p.trip.t / p.trip.dur), Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz, Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz);
-      if (!p.grounded) {
-        // on-foot jump: knees tucked, arms up
-        t.kneeL += 0.9;
-        t.kneeR += 0.9;
-        t.armOutL += 0.5;
-        t.armOutR += 0.5;
-        t.shL -= 1.2;
-        t.shR -= 1.2;
-      }
     } else if (mode === "ski" && p.butt) {
       buttPose(t, p.speed, p.steer, time);
       rate = 12;
@@ -297,8 +291,8 @@ export class Avatar {
       rate = 16;
     }
     if (!fallen && (mode === "walk" || mode === "ski")) {
-      // landing absorb + balance wobble after a sketchy landing
-      if (this.absorbA > 0.02 && this.absorbT < 1) {
+      // landing absorb + balance wobble after a sketchy landing ((gait) on foot: jumpPose does the absorb)
+      if (mode === "ski" && this.absorbA > 0.02 && this.absorbT < 1) {
         const c = this.absorbA * Math.min(1, this.absorbT / 0.07) * Math.exp(-Math.max(0, this.absorbT - 0.07) * 5);
         t.crouch += 0.16 * c;
         t.kneeL += 0.55 * c;

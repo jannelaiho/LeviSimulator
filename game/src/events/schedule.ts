@@ -43,7 +43,17 @@ export interface Happening {
   announce: number;
   /** not listed in "Today in Levi" before it starts */
   surprise?: boolean;
+  /**
+   * (clock) Online: minutes from this character's clock to the shared world clock (whole days). The plan is built
+   * for the world day and shifted onto the character's clock; seeds use seedT(h) so every player draws the same.
+   */
+  wofs?: number;
 }
+
+/** (clock) The happening's start on the shared world clock (= h.start offline): seed everything per-event from this. */
+export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
+/** (clock) World day number of the happening (= trip day offline). */
+export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
 const SEED = 0x1e71;
 const KINDS: HappeningKind[] = ["torch", "fireworks", "aurora", "reindeer", "slalom", "foam", "live", "sculpture", "sauna", "bus", "polttarit", "storm", "santa", "celeb", "bigair", "karaoke", "derby"]; // append only: the index salts r()
@@ -131,21 +141,21 @@ export function auroraForecast(plan: Happening[]): string {
 
 /** Who wins the reindeer race (deterministic per event). Underdogs win more than they should. */
 export function raceOrder(h: Happening): number[] {
-  const day = Math.floor(h.start / 1440) + 1;
+  const day = seedDay(h); // (clock)
   const idx = REINDEER.map((_, i) => i);
   const score = idx.map((i) => r(day, "reindeer", 20 + i) * (1 + REINDEER_ODDS[i] * 0.05) + (i === 5 && r(day, "reindeer", 40) < 0.2 ? 2 : 0));
   return idx.sort((a, b) => score[b] - score[a]);
 }
 
 export function sculptureWinner(h: Happening, n: number): number {
-  return Math.floor(hash01(h.start, 77, SEED) * n) % Math.max(1, n);
+  return Math.floor(hash01(seedT(h), 77, SEED) * n) % Math.max(1, n);
 }
 
 /** NPC slalom times (seconds) for this event. */
 export function slalomField(h: Happening, length: number): { name: string; t: number }[] {
   const names = ["Aatu Pujottelija", "Heidi Keppi", "Sven Svängen", "Moonika Mutka", "Kalle Kumpare", "Ski school Kevin"];
   const base = length / 10.5;
-  return names.map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(h.start, i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 })).sort((a, b) => a.t - b.t);
+  return names.map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(seedT(h), i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 })).sort((a, b) => a.t - b.t);
 }
 
 // ------------------------------------------------------------------ big air / karaoke / derby fields
@@ -161,7 +171,7 @@ export function bigairField(h: Happening): { name: string; trick: string; score:
   ];
   const base = [24, 20, 16, 17, 7];
   return riders
-    .map((r0, i) => ({ ...r0, score: Math.round((base[i] + (hash01(h.start, 50 + i, SEED) - 0.5) * 6) * 2) / 2 }))
+    .map((r0, i) => ({ ...r0, score: Math.round((base[i] + (hash01(seedT(h), 50 + i, SEED) - 0.5) * 6) * 2) / 2 }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -169,7 +179,7 @@ export function bigairField(h: Happening): { name: string; trick: string; score:
 export function karaokeField(h: Happening): { name: string; song: string; score: number }[] {
   const who = ["Tiina from accounting", "Three Swedes as one", "Seppo (sober, allegedly)", "Hen party from Oulu"];
   return who
-    .map((name, i) => ({ name, song: SONGS[(i * 3 + Math.floor(hash01(h.start, 60 + i, SEED) * SONGS.length)) % SONGS.length].title, score: Math.round(420 + hash01(h.start, 70 + i, SEED) * 430) }))
+    .map((name, i) => ({ name, song: SONGS[(i * 3 + Math.floor(hash01(seedT(h), 60 + i, SEED) * SONGS.length)) % SONGS.length].title, score: Math.round(420 + hash01(seedT(h), 70 + i, SEED) * 430) }))
     .sort((a, b) => b.score - a.score);
 }
 

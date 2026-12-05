@@ -90,6 +90,8 @@ export interface PlayerState {
   pole?: number;
   walkPhase: number;
   airTime: number;
+  /** (gait) on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
+  jumpWind?: number;
   pisteId: string | null;
   onRoad: boolean;
   /** Air trick in progress (sim/tricks.ts; absent on old saves) */
@@ -125,6 +127,10 @@ export interface Stats {
   hasSkis: boolean;
   /** (pee) 0-100, sim/pee.ts (absent on old saves = 0) */
   bladder?: number;
+  /** (carrot) carrots in your pocket (quest "A nose for art"; absent = 0) */
+  carrots?: number;
+  /** (xc) the skis you have are cross-country skis of this kind (absent = downhill skis; sim/xc.ts) */
+  xcSkis?: "classic" | "skate";
 }
 
 export type ToastKind = "info" | "good" | "bad" | "drunk";
@@ -176,6 +182,8 @@ export interface SimState {
   minigames?: import("./minigames").MinigameState;
   /** (shotski) shot ski rounds + NPC invitations (sim/shotski.ts; old saves lack it) */
   shotski?: import("./shotski").ShotSkiState;
+  /** (xc) cross-country skiing: rhythm, stamina / sweat, course times (sim/xc.ts; old saves lack it) */
+  xc?: import("./xc").XcState;
 }
 
 /** Continuous input sampled each tick. */
@@ -192,9 +200,12 @@ export interface SimInput {
   brush?: boolean;
   /** (conga) walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
   speedMul?: number;
+  /** (xc) forward comes from the touch stick: XC strides keep their own rhythm while it's held (sim/xc.ts) */
+  xcAuto?: boolean;
 }
 
 export type ItemId =
+  | "carrot" // (carrot) "A nose for art": bought at a shop, carried to Veikko
   | "beer"
   | "lonkero"
   | "jager"
@@ -222,7 +233,9 @@ export type ItemId =
   | "lohikeitto" | "leipajuusto" | "nieria" | "poropizza" | "burger" | "kebab" | "makkaraperunat" | "atomi" | "makkara"
   | "korvapuusti" | "munkki" | "mustikkapiirakka" | "pannukakku" | "karjalanpiirakka" | "kaakao" | "patteri"
   | "ipa" | "stout" | "gt" | "revontuli" | "vodkapatteri" | "wine" | "lakka" | "avec"
-  | "kingcrab" | "muikku" | "loimulohi" | "whitewine" | "ramen" | "sushi" | "gyoza" | "baobun" | "sake";
+  | "kingcrab" | "muikku" | "loimulohi" | "whitewine" | "ramen" | "sushi" | "gyoza" | "baobun" | "sake"
+  // (xc) cross-country ski rental (sim/xc.ts)
+  | "xcclassic" | "xcskate";
 
 export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
 
@@ -256,4 +269,6 @@ export type Command =
   /** (shotski) order / join / Space timing on a shot ski (sim/shotski.ts) */
   | { type: "shotski"; cmd: import("./shotski").ShotSkiCommand }
   /** (conga) kicks on the beat / a finished conga line (sim/conga.ts) */
-  | import("./conga").CongaCommand;
+  | import("./conga").CongaCommand
+  /** (xc) course start / abort, kota drink (sim/xc.ts) */
+  | { type: "xc"; cmd: import("./xc").XcCommand };

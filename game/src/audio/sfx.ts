@@ -607,3 +607,72 @@ def("congaHey", 7, 0.6, (e, t, out, g, p) => {
     voice(e, s + 0.03, out, f * 1.2, f * 0.95, 560, 1900, 0.32 * g, 0.24); // ey
   }
 });
+
+// ---------------------------------------------------------------- (forest) woodland life: src/npc/forestLife.ts
+// Short, subtle recipes. v picks a variant where noted.
+
+// wing whirr: v 0 = willow ptarmigan flock bursting up (fast fluttery whirr), v 1 = capercaillie (heavy clatter), v 2 = a small bird flitting
+def("wingWhirr", 3, 1.2, (e, t, out, g, p, v) => {
+  const n = v === 1 ? 7 : v === 2 ? 3 : 14;
+  const rate = v === 1 ? 9 : v === 2 ? 18 : 26;
+  const f = (v === 1 ? 700 : v === 2 ? 2600 : 1700) * p;
+  const gg = e.gain(0, out);
+  const bp = e.filter("bandpass", f, v === 1 ? 0.9 : 1.4, gg);
+  gg.gain.setValueAtTime(0.0001, t);
+  for (let i = 0; i < n; i++) {
+    const s = t + i / rate;
+    const k = (1 - i / n) * (v === 1 ? 0.6 : v === 2 ? 0.25 : 0.4) * g;
+    gg.gain.linearRampToValueAtTime(k, s + 0.008);
+    gg.gain.linearRampToValueAtTime(k * 0.15, s + 0.6 / rate);
+  }
+  gg.gain.linearRampToValueAtTime(0.0001, t + n / rate + 0.05);
+  e.noise(t, n / rate + 0.1, bp);
+});
+
+// red fox: v 0 = a sharp double "wow-wow" bark, v 1 = the eerie night scream
+def("foxBark", 2, 1.4, (e, t, out, g, p, v) => {
+  if (v === 1) {
+    voice(e, t, out, 900 * p, 520 * p, 1300, 2600, 0.32 * g, 1.1);
+    return;
+  }
+  for (let i = 0; i < 2; i++) voice(e, t + i * 0.32, out, 620 * p, 380 * p, 900, 1900, 0.35 * g, 0.16);
+});
+
+// red squirrel chatter: a fast dry rattle
+def("squirrelChatter", 1, 1.0, (e, t, out, g, p) => {
+  const n = 10 + Math.floor(Math.random() * 6);
+  for (let i = 0; i < n; i++) burst(e, t + i * 0.055, out, "bandpass", rnd(3200, 4200) * p, 5, 0.14 * g, 0.002, 0.03);
+});
+
+// Siberian jay (kuukkeli): a soft mewing "kuuk" / a harsh scold when mobbing
+def("jayCall", 2, 0.7, (e, t, out, g, p, v) => {
+  if (v === 1) {
+    for (let i = 0; i < 4; i++) burst(e, t + i * 0.11, out, "bandpass", 2300 * p, 2.5, 0.16 * g, 0.004, 0.07);
+    return;
+  }
+  tone(e, t, out, "triangle", 1250 * p, 0.12 * g, 0.03, 0.35, 900 * p);
+});
+
+// dog bark (Finnish spitz: high, rapid, insistent): v = number of barks - 1
+def("dogBark", 4, 1.4, (e, t, out, g, p, v) => {
+  const n = 1 + Math.min(4, v);
+  for (let i = 0; i < n; i++) {
+    const s = t + i * rnd(0.2, 0.28);
+    burst(e, s, out, "bandpass", 1100 * p, 1.2, 0.2 * g, 0.004, 0.06);
+    voice(e, s, out, 560 * p, 380 * p, 800, 1700, 0.4 * g, 0.12);
+  }
+});
+
+// a rifle shot far away (hunters over the fell): soft thud and a long rolling echo
+def("shotEcho", 3, 3.0, (e, t, out, g, p) => {
+  burst(e, t, out, "lowpass", 900 * p, 0.7, 0.35 * g, 0.002, 0.25, true);
+  burst(e, t + 0.4, out, "lowpass", 500 * p, 0.7, 0.16 * g, 0.08, 1.2, true);
+  burst(e, t + 1.1, out, "lowpass", 380 * p, 0.7, 0.09 * g, 0.15, 1.5, true);
+});
+
+// owl hoot (Ural owl: a deep "whoo… whoo-hoo")
+def("owlHoot", 3, 1.8, (e, t, out, g, p) => {
+  tone(e, t, out, "sine", 340 * p, 0.25 * g, 0.06, 0.4, 300 * p);
+  tone(e, t + 0.75, out, "sine", 330 * p, 0.2 * g, 0.05, 0.25, 310 * p);
+  tone(e, t + 1.1, out, "sine", 320 * p, 0.22 * g, 0.05, 0.45, 280 * p);
+});

@@ -25,6 +25,7 @@ import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
+import { feedJpeg, FrostaFeed } from "./frostafeed"; // (feed) Frostagram feed: post sheet + feed screen
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -41,7 +42,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra"; // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed"; // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -136,6 +137,10 @@ export class Phone {
   download = true;
   /** (social) fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
   together?: (el: HTMLElement) => void;
+  /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
+  readonly feed: FrostaFeed;
+  /** (feed) last feed JPEG (data URL), for tests */
+  lastFeedShot: string | null = null;
 
   constructor(private o: PhoneOptions) {
     if (!document.getElementById("phone-css")) {
@@ -159,10 +164,11 @@ export class Phone {
     const emo = EMOTES.map((d) => `<button data-emo="${d.id}" title="${esc(d.name)} (${d.id})">${d.icon}</button>`).join("");
     this.sf.innerHTML =
       `<div class="vf"></div><div class="rec">● FROSTAGRAM · selfie</div>` +
-      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · Esc back</div>` +
+      `<div class="hint">1–8 emote · ←/→ swing · ↑/↓ tilt · wheel zoom · F filter · Space snap · G feed · Esc back</div>` + // (feed) G
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
       `<button data-a="left" title="Swing left (←)">◀</button><button data-a="right" title="Swing right (→)">▶</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
+      `<button data-a="feed" title="Frostagram feed (G)">Feed</button>` + // (feed)
       `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
     this.sfFilter = this.sf.querySelector(".fl")!;
@@ -178,6 +184,7 @@ export class Phone {
     });
     this.sf.addEventListener("wheel", (e) => this.zoom(Math.sign(e.deltaY)), { passive: true });
     o.hudRoot.parentElement?.append(this.sf);
+    this.feed = new FrostaFeed({ net: o.net, toast: o.toast, overlay: this.sf }); // (feed)
 
     // mirror the chat log so the WhatsSnow app shows the conversation
     new MutationObserver((recs) => {
@@ -212,6 +219,8 @@ export class Phone {
   close(): void {
     if (!this.app) return;
     if (this.app === "selfie") this.exitSelfie();
+    if (this.app === "feed") this.feed.teardown(); // (feed)
+    this.feed.closeSheet(false); // (feed)
     this.app = null;
     this.el.classList.remove("show");
     this.sf.classList.remove("show");
@@ -221,6 +230,8 @@ export class Phone {
 
   private show(app: App): void {
     if (this.app === "selfie" && app !== "selfie") this.exitSelfie();
+    if (this.app === "selfie" && app !== "selfie") this.feed.closeSheet(false); // (feed) leaving the camera: the snap stays private
+    if (this.app === "feed") this.feed.teardown(); // (feed)
     if (app === "selfie" && !this.enterSelfie()) app = "home";
     this.app = app;
     this.el.classList.toggle("show", app !== "selfie");
@@ -238,6 +249,7 @@ export class Phone {
       this.open();
       return true;
     }
+    if (this.app === "selfie" && this.feed.sheetOpen) return this.feed.sheetKey(code), true; // (feed) Enter post · Esc keep private
     if (code === "KeyO") return this.close(), true;
     if (code === "Escape") {
       if (this.app === "home") this.close();
@@ -317,6 +329,9 @@ export class Phone {
       case "friends":
         this.renderFriends(full);
         break;
+      case "feed": // (feed) built once per visit; live updates come as pushes
+        if (full) this.feed.render(this.frame("Frostagram", "Tap the heart to like · ⋯ report / hide · Esc back"), this.scr.querySelector(".ph-head")!, () => this.show("selfie"));
+        break;
     }
   }
 
@@ -330,7 +345,7 @@ export class Phone {
     const apps: [string, string, string, string][] = [
       ["🚕", "Ruber", "taxi · Hinaus tow", "#d9a400"],
       ["💬", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
-      ["🤳", "Frostagram", "selfie", "#d6336c"],
+      ["🤳", "Frostagram", "selfie · feed", "#d6336c"], // (feed)
       ["🗺️", "Moogle Maps", "map · events", "#1f5fae"],
     ];
     if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
@@ -588,6 +603,7 @@ export class Phone {
     else if (code === "ArrowUp" || code === "KeyW") this.o.rig.pitch = Math.min(0.9, this.o.rig.pitch + 0.08);
     else if (code === "ArrowDown" || code === "KeyS") this.o.rig.pitch = Math.max(-0.2, this.o.rig.pitch - 0.08);
     else if (code === "KeyF") this.selfieAct("filter");
+    else if (code === "KeyG") this.selfieAct("feed"); // (feed)
     else if (code === "Space" || code === "Enter" || code === "NumpadEnter" || code === "KeyP") this.selfieAct("snap");
     return true;
   }
@@ -599,7 +615,8 @@ export class Phone {
     else if (a === "filter") {
       this.filter = (this.filter + 1) % FILTERS.length;
       this.sfFilter.textContent = FILTERS[this.filter].name;
-    } else if (a === "snap") this.wantShot = true;
+    } else if (a === "snap") this.wantShot = !this.feed.sheetOpen; // (feed) one pending post at a time
+    else if (a === "feed") this.show("feed"); // (feed)
   }
 
   private zoom(dir: number): void {
@@ -627,7 +644,24 @@ export class Phone {
       a.download = `greetings-from-levi-${Date.now()}.png`;
       a.click();
     }
+    // (feed) a square JPEG of the same frame for the feed, then "Post to Frostagram / Keep private"
+    const F = FILTERS[this.filter];
+    const jpeg = this.feed.prompts && this.o.net.client.isOnline ? feedJpeg(gl, F.css, F.tint) : null;
+    this.lastFeedShot = jpeg;
+    if (jpeg) {
+      const s = this.o.getState();
+      this.feed.offer(jpeg, { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` });
+    }
     this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
+  }
+
+  /** (feed) where the player is, for the feed post (same rule as the postcard's small print) */
+  private where(): string {
+    const s = this.o.getState();
+    const p = s.player;
+    return s.interior
+      ? this.o.world.features.venues.find((v) => v.id === s.interior!.id.split(":")[0])?.name ?? "somewhere warm"
+      : this.o.world.venueNear(p.x, p.z, 50)?.name ?? this.o.world.pisteAt(p.x, p.z)?.name ?? "Levi fell, Lapland";
   }
 
   private postcard(gl: HTMLCanvasElement): string {

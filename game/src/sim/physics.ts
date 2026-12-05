@@ -5,6 +5,8 @@ import { CRASH_LINES } from "./items";
 import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
+import { stepXc } from "./xc"; // (xc) cross-country skis
+import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
@@ -17,6 +19,13 @@ function gaitPhase(dist: number, speed: number): number {
 }
 
 const G = 9.81;
+/** (gait) anticipation crouch before a standing jump (s) */
+const JUMP_WIND = 0.13;
+function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number, run: boolean): void {
+  p.vy = 3.8 * (1 - 0.3 * drunk) * (run ? 1.1 : 1);
+  p.grounded = false;
+  st.energy = clamp(st.energy - 0.3, 0, 100);
+}
 export const MAX_SKI_SPEED = 30; // m/s ≈ 108 km/h
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
@@ -196,10 +205,20 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   }
   const ground = w.heightAt(p.x, p.z) + bankB;
   // Jump on foot (Space). Drunk = lower, wobblier jumps and the odd faceplant on landing.
-  if (p.grounded && inp.jump && st.energy > 3) {
-    p.vy = 3.8 * (1 - 0.3 * drunk) * (inp.run ? 1.1 : 1);
-    p.grounded = false;
-    st.energy = clamp(st.energy - 0.3, 0, 100);
+  // (gait) from standing, a short anticipation crouch (JUMP_WIND s, animated by the avatar) before the takeoff; on the
+  // move it takes off at once so the jump stays responsive
+  const spd0 = Math.hypot(p.vx, p.vz);
+  if (p.grounded && inp.jump && st.energy > 3 && !p.jumpWind) {
+    if (spd0 < 0.8) p.jumpWind = JUMP_WIND;
+    else launchJump(p, st, drunk, inp.run);
+  }
+  if (p.jumpWind) {
+    p.jumpWind -= dt;
+    if (!p.grounded || p.mode !== "walk") p.jumpWind = undefined;
+    else if (p.jumpWind <= 0) {
+      p.jumpWind = undefined;
+      launchJump(p, st, drunk, inp.run);
+    }
   }
   if (!p.grounded) {
     p.vy -= G * dt;
@@ -240,6 +259,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
 // ---------------------------------------------------------------- SKI
 export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): void {
   const p = s.player;
+  if (XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt) return stepXc(s, inp0, w, dt); // (xc) XC skis: their own movement (sim/xc.ts)
   // on your butt: no pushing, lazy steering, S = heels in (plough), a lot more drag
   // (W scoots you along with your hands when slow)
   const inp = p.butt ? { ...inp0, forward: inp0.forward > 0 ? (p.speed < 3 ? 0.45 : 0) : inp0.forward, right: inp0.right * 0.55 } : inp0;

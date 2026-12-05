@@ -1,3 +1,4 @@
+import { XC_ENABLED } from "./xcTrack"; // (xc)
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle"; // (venues)
@@ -148,6 +149,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: -5,
     fun: 1,
     lines: ["Sautéed reindeer, mash, lingonberries. Sorry, Rudolph.", "You feel 40% more Lappish.", "A hug from the inside."],
+  },
+  carrot: {
+    // (carrot) not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
+    name: "Carrot (one, loose)",
+    price: 1,
+    lines: ["One carrot. The cashier asks if you need a bag. For one carrot.", "You pocket a single carrot. It's for art. You don't explain.", "One carrot, €1. The cashier has questions. She asks none of them."],
   },
   water: {
     name: "Glass of water",
@@ -430,6 +437,17 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 45,
     lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
   },
+  // (xc) cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
+  xcclassic: {
+    name: "Cross-country skis, classic (day)",
+    price: 29,
+    lines: ["Long skinny skis with grip wax, light boots, poles up to your armpits. Q to put them on, then find the latu (dashed blue on the map)."],
+  },
+  xcskate: {
+    name: "Cross-country skis, skate (day)",
+    price: 32,
+    lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
+  },
 };
 
 export interface MenuEntry {
@@ -474,11 +492,11 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sleep", "Sleep until 09:00"), item("water"), item("beer"), item("jaloviina")];
     case "rental":
     case "booth":
-      return [item("rental"), item("liftpass")];
+      return XC_ENABLED ? [item("rental"), item("liftpass"), item("xcclassic"), item("xcskate")] : [item("rental"), item("liftpass")]; // (xc) XC skis behind the flag
     case "sauna":
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":
-      return [item("water"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("flask"), item("smokes")];
+      return [item("water"), item("carrot"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("flask"), item("smokes")]; // (carrot)
   }
 }
 
@@ -520,11 +538,11 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
     case "cafe":
       return [item("coffee"), item("korvapuusti"), item("munkki"), item("mustikkapiirakka"), item("pannukakku"), item("karjalanpiirakka"), item("kaakao"), item("glogi"), d("minttu"), item("water")];
     case "kiosk":
-      return [item("coffee"), item("munkki"), item("atomi"), item("makkaraperunat"), item("karjalanpiirakka"), item("patteri"), item("smokes"), item("water")];
+      return [item("coffee"), item("munkki"), item("atomi"), item("makkaraperunat"), item("karjalanpiirakka"), item("patteri"), item("smokes"), item("water"), item("carrot")]; // (carrot)
     case "hotel":
       return [d("wine"), d("gt"), d("avec"), d("lakka"), d("jaloviina"), d("beer"), d("kuohari"), item("glogi"), item("coffee"), item("leipajuusto"), item("water")];
     case "shop":
-      return [item("water"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("karjalanpiirakka"), item("makkara"), item("patteri"), item("flask"), item("smokes")];
+      return [item("water"), item("carrot"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("karjalanpiirakka"), item("makkara"), item("patteri"), item("flask"), item("smokes")]; // (carrot)
     case "sauna":
       return [item("beer"), item("cider"), item("lonkero"), item("makkara"), item("water")];
     default:

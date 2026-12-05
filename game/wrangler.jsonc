@@ -15,7 +15,8 @@
   },
   // Multiplayer rooms: one SQLite-backed Durable Object per room id (the only DO backend on the Workers Free plan).
   "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }]
+    // (feed) FEED: the one global Frostagram feed (worker/feed.ts), also SQLite-backed
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "FEED", "class_name": "Feed" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Feed"] }]
 }

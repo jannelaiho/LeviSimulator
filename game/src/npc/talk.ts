@@ -20,7 +20,16 @@ export type Role =
   | "bartender"
   | "police"
   | "bear" // (bear) src/npc/bear.ts
-  | "moose"; // (moose) src/npc/moose.ts
+  | "moose" // (moose) src/npc/moose.ts
+  // (forest) people + the hunting dog in the woods: src/npc/forestLife.ts
+  | "hunter"
+  | "herder"
+  | "guide"
+  | "snowshoer"
+  | "photographer"
+  | "camper"
+  | "lost"
+  | "dog";
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -40,9 +49,70 @@ export const ROLE_LABEL: Record<Role, string> = {
   police: "poliisi",
   bear: "brown bear", // (bear)
   moose: "moose", // (moose)
+  // (forest)
+  hunter: "hunter",
+  herder: "reindeer herder",
+  guide: "snowshoe guide",
+  snowshoer: "snowshoe tourist",
+  photographer: "aurora photographer",
+  camper: "laavu regular",
+  lost: "lost tourist",
+  dog: "hunting dog",
 };
 
 const LINES: Record<Role, string[]> = {
+  // (forest) src/npc/forestLife.ts: dry Finnish woods humour
+  hunter: [
+    "Hare's been laughing at us since October.",
+    "Orange vest. Not fashion. It's so Pekka doesn't think you're a moose.",
+    "We are hunting hare. The hare is hunting peace and quiet. The hare is winning.",
+    "Quiet, please. The dog is working. We are mostly standing.",
+    "Coffee is the real reason for hunting. The rifle is so the coffee has something to do.",
+    "Ptarmigan? Saw one. It saw us first. It's always like that.",
+    "Stand at your passi, they said. Twenty years I stood at my passi. Very good passi.",
+  ],
+  herder: [
+    "These ones? Mine. That one? Also mine. He just doesn't know it yet.",
+    "Reindeer are like tourists. They go where it's easy and they eat everything.",
+    "Moving them to the winter pasture. They have opinions about the route.",
+    "No, you can't ride one. Everybody asks. Nobody listens.",
+    "Snowmobile goes brrr, reindeer go… wherever they like, actually.",
+  ],
+  guide: [
+    "Snowshoes: like walking on two tennis rackets, but with more swearing.",
+    "Keep together! If you see a track, don't follow it. That one is mine from yesterday.",
+    "That? Fox track. Very straight. Foxes don't drink.",
+    "We stop for coffee in two kilometres. Or one. Depends on the complaining.",
+    "Lapland rule number one: never trust a frozen puddle or a quiet Finn.",
+  ],
+  snowshoer: [
+    "My guide says it's 'just over the hill'. It's been three hills.",
+    "I can't feel my face. Is that normal? He said it's normal.",
+    "I paid 89 euros to walk slowly in the dark. Best day of my life, honestly.",
+    "Have you seen a reindeer? We were promised a reindeer.",
+  ],
+  photographer: [
+    "Kp index says 5. The cloud says no.",
+    "I have been standing here since eight. The aurora is shy. My toes are gone.",
+    "Don't use the flash! …Oh. It's not a flash. That's your face. Sorry.",
+    "Twenty-second exposure. Please stop moving. Actually, please stop existing in my frame.",
+    "The forecast app is very confident. So was I, four hours ago.",
+    "Cloud, cloud, cloud. I could have photographed cloud in Manchester.",
+  ],
+  camper: [
+    "Makkara? Grill it yourself or don't, it's black on the outside either way.",
+    "This laavu has the best view in Lapland. Of the fire.",
+    "The kuukkeli will steal your sausage. Accept it. It's tradition.",
+    "Coffee from the fire. Strong enough to grow a beard. Also for the ladies.",
+    "Sit. Warm your hands. Nobody talks for twenty minutes. That's the Finnish party.",
+  ],
+  lost: [
+    "Is this the way to the village? Everything is a tree. All of them.",
+    "My phone says I am in a 'forest'. Very helpful, thank you, phone.",
+    "I followed a snowshoe trail. It turned out to be a hare's.",
+    "Please. Village. Lights. Glögi. Which way?",
+  ],
+  dog: ["*Woof! WOOF! Woof!*", "*sniffs your pockets for makkara*", "*a curly tail wags at you, then the dog remembers it's working*", "The spitz barks at a spruce. There is a bird in it. Probably."],
   // (moose) src/npc/moose.ts onTalk: a calm voice settles it a little
   moose: ["*chews a birch twig, slowly, at you*", "The moose looks at you the way a Finn looks at small talk.", "*a low huff*", "The moose regards you from a great height and goes back to its willow.", "Hirvi says nothing. It has said nothing for nine thousand years."],
   // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)

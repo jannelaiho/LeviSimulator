@@ -12,6 +12,7 @@ import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
+import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
 
 const CSS = `
 .minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
@@ -44,7 +45,7 @@ export class Minimap {
   private on = true;
   private zoom = DEFAULT_ZOOM;
   /** vector shapes with bounding boxes, for close zooms */
-  private shapes: { kind: "bld" | "road" | "piste" | "lift"; pts: Pt[]; w: number; col: string; fill: boolean; x0: number; z0: number; x1: number; z1: number }[] = [];
+  private shapes: { kind: "bld" | "road" | "piste" | "lift" | "latu"; pts: Pt[]; w: number; col: string; fill: boolean; x0: number; z0: number; x1: number; z1: number }[] = [];
   private allowed = false;
   private t = 0;
   private zoomT = 0;
@@ -180,7 +181,7 @@ export class Minimap {
 
   private buildShapes(): void {
     const f = this.world.features;
-    const add = (kind: "bld" | "road" | "piste" | "lift", pts: Pt[], w: number, col: string, fill: boolean) => {
+    const add = (kind: "bld" | "road" | "piste" | "lift" | "latu", pts: Pt[], w: number, col: string, fill: boolean) => {
       if (pts.length < 2) return;
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (const [x, z] of pts) {
@@ -200,6 +201,13 @@ export class Minimap {
     }
     for (const b of f.buildings) add("bld", b.points, 0, b.venueId ? "#6d7fa6" : "#4a5878", true);
     for (const l of f.lifts) add("lift", l.points, 0, "rgba(255,255,255,0.85)", false);
+    // (xc) cross-country tracks: dashed blue (lit sections brighter)
+    for (const t of XC_ENABLED ? xcNet(f).trails : []) { // (xc) feature flag
+      const pts: Pt[] = [];
+      for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
+      pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
+      add("latu", pts, 0, t.lit ? "#7cc4ff" : "#3a8ff0", false);
+    }
   }
 
   /** Sharp roads, pistes, buildings and lifts around the player (close zoom levels). */
@@ -207,7 +215,7 @@ export class Minimap {
     const half = span * 0.75;
     const dpr = this.dpr;
     c.lineCap = c.lineJoin = "round";
-    for (const pass of ["piste", "road", "bld", "lift"] as const) {
+    for (const pass of ["piste", "latu", "road", "bld", "lift"] as const) { // (xc) latu
       for (const sh of this.shapes) {
         if (sh.kind !== pass || sh.x1 < cx - half || sh.x0 > cx + half || sh.z1 < cz - half || sh.z0 > cz + half) continue;
         c.beginPath();
@@ -229,7 +237,13 @@ export class Minimap {
           c.strokeStyle = sh.col;
           c.lineWidth = pass === "lift" ? 1.5 * dpr : Math.max(pass === "piste" ? 3 * dpr : 1.5 * dpr, sh.w * k);
           if (pass === "piste") c.globalAlpha = 0.75;
+          if (pass === "latu") {
+            // (xc) dashed blue, a little thinner than pistes
+            c.lineWidth = 2.2 * dpr;
+            c.setLineDash([5 * dpr, 4 * dpr]);
+          }
           c.stroke();
+          if (pass === "latu") c.setLineDash([]); // (xc)
           c.globalAlpha = 1;
         }
       }

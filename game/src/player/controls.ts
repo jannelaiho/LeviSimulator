@@ -89,10 +89,12 @@ export class Controls {
     out.right = (this.down("KeyD") || this.down("ArrowRight") ? 1 : 0) - (this.down("KeyA") || this.down("ArrowLeft") ? 1 : 0);
     out.run = this.down("ShiftLeft") || this.down("ShiftRight");
     const st = this.enabled ? this.stick : null; // (mobile) joystick, unless keys already steer
+    out.xcAuto = false; // (xc)
     if (st && !out.forward && !out.right) {
       out.forward = st.y;
       out.right = st.x;
       out.run ||= st.run;
+      out.xcAuto = st.y > 0.5; // (xc) stick held forward: XC strides keep their own rhythm (sim/xc.ts)
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;

@@ -139,7 +139,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const u0 = phase / (2 * Math.PI);
   // whole-body lean from the ankles (+ forward): with running speed and acceleration (back when braking)
   const acc = Math.max(-6, Math.min(6, o?.accel ?? 0));
-  const lean = ((0.035 + 0.03 * jr) * run + 0.05 * sprint) * amt + Math.max(-0.12, Math.min(0.12, 0.012 * acc * Math.min(1, sp)));
+  // (gait v2: understated run, ~10° total lean at 6.5 m/s with the trunk pitch below)
+  const lean = ((0.03 + 0.015 * jr) * run + 0.02 * sprint) * amt + Math.max(-0.1, Math.min(0.1, 0.01 * acc * Math.min(1, sp)));
   const cL = Math.cos(lean), sL = Math.sin(lean);
   // ---- feet: planted (rocker) or swing, per leg
   let stanceCompress = 0;
@@ -183,7 +184,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     // times so the bounce follows the cadence (~6-9 cm peak to peak)
     const tc = 2 / stepHz(sp); // cycle time
     const tSt = duty * tc, tFl = Math.max(0, 0.5 - duty) * tc;
-    const P = Math.min(0.06, (9.81 * tFl * tFl) / 8) * 0.85; // flight rise
+    const P = Math.min(0.035, (9.81 * tFl * tFl) / 8) * 0.7; // flight rise (gait v2: less bounce)
     const C = Math.min(0.03, tFl > 0.02 ? (4 * P * tSt) / (Math.PI * tFl) : 0.02) * 0.6; // stance dip (gait: shallower, knees ~40-45°)
     // contact height: the leg just reaches at touchdown with a softly bent knee, nearly straight at toe-off
     const KR = 0.025;
@@ -209,12 +210,13 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   // (gait) pelvis turn (needed by the leg IK): with the forward leg (left leg forward = left hip forward = -yaw)
   const a = Math.cos(2 * Math.PI * (u0 - 0.03)); // +1: left leg forward (right arm forward)
   let pelY = -(0.07 + 0.03 * Math.min(1, sp / 2.4)) * a * amt;
-  pelY += (-(0.11 + 0.04 * sprint) * a * amt - pelY) * run;
+  pelY += (-(0.08 + 0.02 * sprint) * a * amt - pelY) * run; // (gait v2: less hip twist, reads calmer from behind)
   LN.sy = Math.sin(pelY);
   // swing shaping: knee drive (thigh peak beyond the touchdown angle, paws back after) and knee fold (heel
   // recovery: walking ~60° early in swing for toe clearance, running the heel tucks up under the hip)
-  const hover = 0.07 * walk + ((0.24 + 0.12 * jr) * run + 0.2 * sprint) + 0.22 * soft;
-  const fold = (0.62 + 0.08 * clamp01((sp - 1) / 1.4)) * walk + ((1.0 + 0.3 * jr) * run + 0.4 * sprint) + 0.45 * soft;
+  // (gait v2) moderate knee lift and heel kick: a jogger in winter boots, not a sprinter
+  const hover = 0.07 * walk + ((0.14 + 0.08 * jr) * run + 0.1 * sprint) + 0.22 * soft;
+  const fold = (0.62 + 0.08 * clamp01((sp - 1) / 1.4)) * walk + ((0.75 + 0.15 * jr) * run + 0.15 * sprint) + 0.45 * soft;
   const kPow = 0.62 * walk + 0.72 * run;
   for (let li = 0; li < 2; li++) {
     const r = LEGS[li], side = li ? 1 : -1;
@@ -255,7 +257,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.footR = R.foot * k;
   // runners' feet land close to a line; (gait) plus the sideways swing the pelvis turn gives a foot ahead / behind
   // (taken out so planted feet don't slide sideways): side * x * sin(yaw) / leg length
-  const out0 = 0.04 - 0.025 * run;
+  const out0 = 0.04 - 0.008 * run; // (gait v2: feet keep a little track width, no tightrope from behind)
   p.legOutL = out0 - (L.st ? L.x : xO + (xT - xO) * smooth(L.v)) * LN.sy * 1.2 * k;
   p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
   // ---- arms: a pendulum against the opposite leg (right arm forward as the left foot strikes), lagging a touch
@@ -272,7 +274,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   if (run > 0) {
     // run: the elbow holds ~90° and closes in front (hand to chest height), opens behind; reaches further back
     // than forward; the forearm comes in a little in front, but the hands don't cross the midline
-    const A = (0.36 + 0.14 * jr + 0.28 * sprint) * k;
+    const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k; // (gait v2: relaxed arm swing)
     const sR = -0.12 + A * a, sLr = -0.12 - A * a;
     const eB = 1.42 - 0.32 * sprint, eF = 0.3 + 0.4 * sprint;
     shL += (sLr - shL) * run;
@@ -281,7 +283,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     elR += (eB + eF * fR - elR) * run;
     twL += (0.08 + 0.22 * fL - twL) * run;
     twR += (0.08 + 0.22 * fR - twR) * run;
-    torY += (-pelY * (2.1 + 0.3 * sprint) - torY) * run;
+    torY += (-pelY * 2.0 - torY) * run;
   }
   p.shL = shL;
   p.shR = shR;
@@ -301,7 +303,7 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.torsoRoll = -p.rootRoll * 0.7;
   // trunk on top of the whole-body lean: forward from the hips with running speed, into acceleration
   const turn = Math.max(-4, Math.min(4, o?.turn ?? 0));
-  p.torsoPitch = 0.03 + (0.06 + 0.04 * jr) * run + 0.12 * sprint + 0.025 * acc + 0.07 * soft * k;
+  p.torsoPitch = 0.03 + (0.04 + 0.02 * jr) * run + 0.04 * sprint + 0.02 * acc + 0.07 * soft * k; // (gait v2: subtle lean)
   // into the curve, but much less than a cyclist would: people mostly turn with their feet (max ~7°)
   p.rootRoll += Math.max(-0.12, Math.min(0.12, 0.35 * Math.atan((sp * turn) / 9.81)));
   // gaze: the head is carried level (compensates the lean, trunk pitch and part of the bob), walking a touch down
@@ -337,9 +339,19 @@ export interface Gait {
   z: number;
   yaw: number;
   ok: boolean;
+  /** (gait) jump: airborne blend 0..1, time since takeoff (-1 = grounded), vertical speed, takeoff speed, leading leg
+   *  (+1 right / -1 left), landing absorb amount and time since touchdown, anticipation crouch 0..1 */
+  air: number;
+  airT: number;
+  vy: number;
+  vy0: number;
+  lead: number;
+  land: number;
+  landT: number;
+  wind: number;
 }
 export function newGait(phase = 0): Gait {
-  return { phase, speed: 0, acc: 0, turn: 0, soft: 0, x: 0, z: 0, yaw: 0, ok: false };
+  return { phase, speed: 0, acc: 0, turn: 0, soft: 0, x: 0, z: 0, yaw: 0, ok: false, air: 0, airT: -1, vy: 0, vy0: 3.8, lead: 1, land: 0, landT: 9, wind: 0 };
 }
 /** (gait) forget the last position (teleports, mode changes): the next track() moves nothing */
 export function gaitReset(g: Gait): void {
@@ -381,7 +393,8 @@ export function gaitAdvance(g: Gait, dist: number, dYaw: number, dt: number, sof
   const tr = Number.isFinite(dYaw) ? dYaw / dt : 0;
   g.turn += ((Math.abs(tr) < 12 ? tr : 0) - g.turn) * (1 - Math.exp(-4 * dt));
   g.soft += ((Number.isFinite(soft) ? soft : 0) - g.soft) * (1 - Math.exp(-3 * dt));
-  g.phase = (g.phase + stridePhase(dist, Math.max(0.3, g.speed), g.soft)) % (Math.PI * 200);
+  // (gait) the stride holds still in the air (the jump pose takes over) and picks up again on landing
+  if (g.airT < 0) g.phase = (g.phase + stridePhase(dist, Math.max(0.3, g.speed), g.soft)) % (Math.PI * 200);
 }
 const LOCO = newPose();
 const LOCO_OPTS: GaitOpts = { accel: 0, turn: 0, soft: 0 };
@@ -404,6 +417,133 @@ export function locoPose(p: Pose, g: Gait, t: number, idleVariant: number, seed:
   walkPose(LOCO, g.phase, g.speed, LOCO_OPTS);
   idlePose(p, t, idleVariant, seed);
   return mixPose(p, LOCO, w);
+}
+
+/**
+ * (gait) Jump state from the sim: grounded flag, vertical speed (m/s) and the standing-jump anticipation (wind 0..1,
+ * from PlayerState.jumpWind). Call every frame (any mode that can jump), then jumpPose after the locomotion pose.
+ */
+export function gaitAir(g: Gait, grounded: boolean, vy: number, dt: number, wind = 0): void {
+  if (!(dt > 0)) return;
+  if (!Number.isFinite(vy)) vy = 0;
+  if (!grounded) {
+    if (g.airT < 0) {
+      // takeoff: the leg swinging forward leads the leap (left foot planted in the first half of the cycle)
+      g.airT = 0;
+      g.vy0 = Math.max(1.5, vy);
+      const u = g.phase / (2 * Math.PI);
+      g.lead = u - Math.floor(u) < 0.5 ? 1 : -1;
+    } else g.airT += dt;
+    g.vy = vy;
+    g.air += (1 - g.air) * (1 - Math.exp(-24 * dt));
+  } else {
+    if (g.airT >= 0) {
+      // touchdown: absorb by the impact speed (a standing hop ~0.55, a drop off a wall up to 1)
+      g.land = clamp01((-g.vy - 0.8) / 5.5);
+      g.landT = 0;
+      g.airT = -1;
+    }
+    g.landT += dt;
+    g.air += (0 - g.air) * (1 - Math.exp(-20 * dt));
+  }
+  g.wind += (clamp01(wind) - g.wind) * (1 - Math.exp(-35 * dt));
+}
+/** (gait) both legs fold to drop the pelvis d metres with the feet staying under the hips (crouch / absorb) */
+function squat(p: Pose, d: number): void {
+  if (d <= 0) return;
+  const al = Math.acos(Math.max(0.3, (LEG - d) / LEG));
+  p.hipL += al;
+  p.hipR += al;
+  p.kneeL += 2 * al;
+  p.kneeR += 2 * al;
+  p.crouch += d;
+}
+const JT = { hipL: 0, hipR: 0, kneeL: 0, kneeR: 0, footL: 0, footR: 0, shL: 0, shR: 0, elL: 0, elR: 0 };
+/**
+ * (gait) Jump overlay on the locomotion pose: anticipation crouch (standing jumps), takeoff extension (legs long, toes
+ * pointed, arms swinging up), a compact tuck at the apex (standing) or a stride split led by the swing leg (running),
+ * legs reaching down for the landing, then a landing absorb that settles back into the run / idle. Everything is
+ * driven by the vertical speed and blended (no snapping). No allocation.
+ */
+export function jumpPose(p: Pose, g: Gait): void {
+  // anticipation: sink, lean in, arms swing back
+  const w = g.wind;
+  if (w > 0.002) {
+    squat(p, 0.15 * w);
+    p.torsoPitch += 0.32 * w;
+    p.headPitch -= 0.28 * w;
+    p.shL += (-0.5 - p.shL) * w;
+    p.shR += (-0.5 - p.shR) * w;
+    p.elbowL += (0.35 - p.elbowL) * w;
+    p.elbowR += (0.35 - p.elbowR) * w;
+  }
+  const a = g.air;
+  if (a > 0.002) {
+    const q = Math.max(-1.3, Math.min(1, g.vy / Math.max(1, g.vy0))); // 1 takeoff, 0 apex, <0 falling
+    const up = Math.max(0, q), down = clamp01(-q);
+    const tuck = smooth(clamp01(1 - Math.abs(q)));
+    const r = smooth(clamp01((g.speed - 1) / 3)); // standing hop .. running leap
+    const s = smooth(clamp01((1 - q) / 2)); // 0 takeoff .. 1 landing
+    // standing: extend, tuck at the apex, reach down for the landing
+    const hS = 0.08 + 0.8 * tuck + 0.3 * down, kS = 0.1 + 1.25 * tuck + 0.35 * down;
+    const fS = -0.45 * up + 0.08 * down;
+    // running: leading leg forward, trailing leg behind with the heel up; lead reaches for the ground, trail swings in
+    const hLd = 0.75 - 0.3 * s, kLd = 0.7 - 0.45 * s, hTr = -0.3 + 0.45 * s, kTr = 1.05 - 0.2 * s;
+    const right = g.lead > 0;
+    JT.hipR = hS + ((right ? hLd : hTr) - hS) * r;
+    JT.kneeR = kS + ((right ? kLd : kTr) - kS) * r;
+    JT.hipL = hS + ((right ? hTr : hLd) - hS) * r;
+    JT.kneeL = kS + ((right ? kTr : kLd) - kS) * r;
+    JT.footR = fS + ((right ? 0.1 * s : -0.35) - fS) * r;
+    JT.footL = fS + ((right ? -0.35 : 0.1 * s) - fS) * r;
+    // arms: standing, up and forward at takeoff, forward at the apex, out for balance coming down; running, the arm
+    // opposite the leading leg forward, bent elbows
+    const shS = 1.0 * up + 0.55 * tuck + 0.35 * down;
+    JT.shL = shS + ((right ? 0.65 : -0.35) - shS) * r;
+    JT.shR = shS + ((right ? -0.35 : 0.65) - shS) * r;
+    JT.elL = 0.45 + 0.75 * r;
+    JT.elR = 0.45 + 0.75 * r;
+    const pelY = 0.09 * g.lead * r;
+    const mix = (x: number, y: number) => x + (y - x) * a;
+    p.hipL = mix(p.hipL, JT.hipL);
+    p.hipR = mix(p.hipR, JT.hipR);
+    p.kneeL = mix(p.kneeL, JT.kneeL);
+    p.kneeR = mix(p.kneeR, JT.kneeR);
+    p.footL = mix(p.footL, JT.footL);
+    p.footR = mix(p.footR, JT.footR);
+    p.shL = mix(p.shL, JT.shL);
+    p.shR = mix(p.shR, JT.shR);
+    p.elbowL = mix(p.elbowL, JT.elL);
+    p.elbowR = mix(p.elbowR, JT.elR);
+    p.armOutL = mix(p.armOutL, 0.22 + 0.25 * down * (1 - r));
+    p.armOutR = mix(p.armOutR, 0.22 + 0.25 * down * (1 - r));
+    p.twistL = mix(p.twistL, 0.15);
+    p.twistR = mix(p.twistR, 0.15);
+    p.legOutL = mix(p.legOutL, 0.06);
+    p.legOutR = mix(p.legOutR, 0.06);
+    p.crouch = mix(p.crouch, 0);
+    p.rootPitch = mix(p.rootPitch, -0.05 * r);
+    p.footPitch = -p.rootPitch;
+    p.rootRoll = mix(p.rootRoll, 0);
+    p.torsoPitch = mix(p.torsoPitch, 0.04 + 0.12 * tuck * (1 - r) + 0.1 * r);
+    p.pelvisYaw = mix(p.pelvisYaw, pelY);
+    p.torsoYaw = mix(p.torsoYaw, -1.8 * pelY);
+    p.skiYawL = p.skiYawR = mix(p.skiYawL, -pelY);
+    p.headYaw = mix(p.headYaw, 0.8 * 0.8 * pelY);
+    p.headPitch = mix(p.headPitch, 0.06 - p.torsoPitch + 0.1 * down);
+  }
+  // landing absorb: knees soak it up (less when running on: the stride takes it), arms forward for balance
+  if (g.airT < 0 && g.landT < 0.9 && g.land > 0.01) {
+    const env = g.land * Math.min(1, g.landT / 0.06) * Math.exp(-Math.max(0, g.landT - 0.06) * 8);
+    const c = env * (1 - 0.6 * smooth(clamp01((g.speed - 1) / 3)));
+    squat(p, 0.15 * c);
+    p.torsoPitch += 0.28 * c;
+    p.headPitch -= 0.2 * c;
+    p.shL += 0.35 * c;
+    p.shR += 0.35 * c;
+    p.armOutL += 0.15 * c;
+    p.armOutR += 0.15 * c;
+  }
 }
 
 /**

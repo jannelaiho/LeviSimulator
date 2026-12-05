@@ -18,6 +18,8 @@ import {
   REINDEER,
   REINDEER_ODDS,
   sculptureWinner,
+  seedDay, // (clock)
+  seedT, // (clock)
   slalomField,
   type Happening,
   type HappeningKind,
@@ -171,7 +173,7 @@ export function routePos(route: Pt[], h: Happening, now: number, slot: number, o
   const n = route.length;
   const k = Math.max(0, now - h.start) / slot;
   const i = Math.floor(k), f = k - i;
-  const off = Math.floor(hash01(h.start, 3) * n);
+  const off = Math.floor(hash01(seedT(h), 3) * n); // (clock) world-seeded
   const a = route[(i + off) % n], b = route[(i + 1 + off) % n];
   const w = clamp((f - 0.7) / 0.3, 0, 1); // stand 70 % of the slot, walk the rest
   out[0] = a[0] + (b[0] - a[0]) * w;
@@ -217,10 +219,31 @@ export class Rules {
 
   constructor(readonly P: Places) {}
 
+  /**
+   * (clock) Online: world day − trip day (set every frame by main.ts from WorldClock.dayShift; 0 offline). The plan
+   * for trip day d is the shared world day d + shift, moved onto this character's clock, so everyone online gets
+   * the same happenings, fields and winners.
+   */
+  shift = 0;
+  setShift(n: number): void {
+    if (n === this.shift) return;
+    this.shift = n;
+    this.plans.clear();
+  }
+
   plan(day: number): Happening[] {
     let p = this.plans.get(day);
     if (!p) {
-      p = day >= 1 ? dayPlan(day, this.P) : [];
+      p = day >= 1 ? dayPlan(day + this.shift, this.P) : [];
+      if (this.shift) { // (clock) world day → this character's clock
+        const k = this.shift * 1440;
+        for (const h of p) {
+          h.start -= k;
+          h.end -= k;
+          if (h.announce >= 0) h.announce -= k;
+          h.wofs = k;
+        }
+      }
       this.plans.set(day, p);
       if (this.plans.size > 6) this.plans.delete(this.plans.keys().next().value as number);
     }
@@ -376,7 +399,7 @@ export class Rules {
     this.tickSled(s, dt);
     // forget handled keys from more than 2 days ago
     if (hs.done.length > 200) {
-      const d = dayOfTime(now);
+      const d = dayOfTime(now) + this.shift; // (clock) ids carry the (world) plan day
       hs.done = hs.done.filter((k) => Number(k.split(":")[0]) >= d - 1);
     }
   }
@@ -386,7 +409,7 @@ export class Rules {
       case "aurora":
         return this.toast(s, "🌌 REVONTULET! The northern lights are out — look north! Everyone in the street just stopped.", "good");
       case "celeb": {
-        const c = celebOf(dayOfTime(h.start));
+        const c = celebOf(seedDay(h));
         return this.toast(s, `🤳 OMG is that ${c.name}, ${c.what}? Spotted near the bars, a crowd is forming. (P for a selfie)`, "good");
       }
       case "storm":
@@ -430,7 +453,7 @@ export class Rules {
         `${REINDEER[order[2]]} ran the course backwards. Twice.`,
       ];
       const bet = hs.bet && hs.bet.id === h.id ? hs.bet : null;
-      let msg = `🦌 Reindeer race result: ${REINDEER[w]} wins! ${lines[Math.floor(hash01(h.start, 9) * 3)]}`;
+      let msg = `🦌 Reindeer race result: ${REINDEER[w]} wins! ${lines[Math.floor(hash01(seedT(h), 9) * 3)]}`;
       if (bet) {
         if (bet.deer === w) {
           const win = bet.amount * REINDEER_ODDS[w];
@@ -629,7 +652,7 @@ export class Rules {
     let raw = airPts + rotPts;
     if (!landed) raw *= 0.25;
     const judges = JUDGES.map((_, i) => {
-      let b = (hash01(h.start, a.tries * 7 + i, 33) - 0.5) * 1.2;
+      let b = (hash01(seedT(h), a.tries * 7 + i, 33) - 0.5) * 1.2;
       if (i === 1 && halfSpins) b += 0.5; // Hansi loves a spin
       if (i === 2) b -= 0.4; // Ludvig is never impressed
       if (i === 0 && st.intox > 40) b -= 0.5; // Kaarina saw you at the bar
@@ -908,7 +931,7 @@ export class Rules {
           if (near(s, pos[0], pos[1], 7) && (!hs.dares || hs.dares.id !== h.id || (hs.dares.cd <= 0 && hs.dares.n < 4))) return { label: "Take the polttarit dare", h };
           break;
         case "celeb":
-          if (near(s, pos[0], pos[1], 6) && !hs.done.includes(h.id + ":selfie")) return { label: `Selfie with ${celebOf(dayOfTime(h.start)).name}`, h };
+          if (near(s, pos[0], pos[1], 6) && !hs.done.includes(h.id + ":selfie")) return { label: `Selfie with ${celebOf(seedDay(h)).name}`, h };
           break;
       }
     }
@@ -1024,7 +1047,7 @@ export class Rules {
         hs.done.push(h.id + ":sauna");
         this.attend(s, h);
         const mins = Math.round(8 + rnd() * 10 + st.intox * 0.08);
-        const rivals = [14, 11, 9].map((m, i) => m + Math.floor(hash01(h.start, i) * 5));
+        const rivals = [14, 11, 9].map((m, i) => m + Math.floor(hash01(seedT(h), i) * 5));
         const place = rivals.filter((m) => m > mins).length + 1;
         st.fun += 15;
         let msg = `🧖 You lasted ${mins} min at 105 °C, then sprinted into the avanto. SCREAM. Place ${place}/4.`;
@@ -1054,7 +1077,7 @@ export class Rules {
         hs.done.push(h.id + ":selfie");
         st.fun += 25;
         this.attend(s, h);
-        const c = celebOf(dayOfTime(h.start));
+        const c = celebOf(seedDay(h));
         this.toast(s, `📸 Selfie with ${c.name}! They signed your ski helmet. Your blurry thumb is in the photo, but it counts.`, "good");
         this.achieve(s, "selfie");
         return true;

@@ -92,7 +92,7 @@ export class EventsUi {
     if (!on) this.arrow.style.display = "none";
   }
 
-  renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null): void {
+  renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null, wday = day): void { // (clock) wday = world day online
     if (!this.open && !this.mirror) return;
     const rows = plan
       .filter((h) => !h.surprise || now >= h.start)
@@ -101,7 +101,7 @@ export class EventsUi {
         return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${escapeHtml(stripEmoji(h.title))} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = `<h3>Today in Levi · ${weekdayName(day)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
+    const html = `<h3>Today in Levi · ${weekdayName(wday)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
     if (html !== this.html) {
       this.html = html;
       this.panel.innerHTML = html;

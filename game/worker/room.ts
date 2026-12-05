@@ -168,6 +168,13 @@ export class Room extends DurableObject<Env> {
   }
 
   async fetch(req: Request): Promise<Response> {
+    // (feed) live Frostagram push from the Feed DO (only reachable through the FEED -> ROOMS binding: the worker only
+    // forwards /api/ws upgrades here): relay ["F", ...] to everyone in the room
+    if (req.method === "POST" && new URL(req.url).pathname === "/feed-notify") {
+      const t = await req.text();
+      if (t.length < 256 && t.startsWith('["F",')) for (const [ws, c] of this.conns) if (c.a.id) try { ws.send(t); } catch { /* closed */ }
+      return new Response(null, { status: 204 });
+    }
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
     const room = cleanRoom(new URL(req.url).searchParams.get("room")) || DEFAULT_ROOM;
     const pair = new WebSocketPair();

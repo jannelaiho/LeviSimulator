@@ -11,6 +11,8 @@ import { applyMinigameCommand } from "./minigames"; // (outgames)
 import { applyBarGameCommand } from "./bargames"; // (bargames)
 import { applyShotSkiCommand } from "./shotski"; // (shotski)
 import { applyCongaCommand } from "./conga"; // (conga)
+import { applyXcCommand } from "./xc"; // (xc)
+import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -109,7 +111,8 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "ski";
         p.vx = p.vy = p.vz = 0;
         p.steer = 0;
-        quip(s, "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
+        if (st.xcSkis) quip(s, st.xcSkis === "skate" ? "Tap W in rhythm to skate · Space double-pole · S plough" : "Tap W in rhythm to kick · Space double-pole · hold A/D to step out of the tracks", "info", 900); // (xc)
+        else quip(s, "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
       }
       break;
 
@@ -175,6 +178,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyCongaCommand(s, cmd);
       break;
 
+    case "xc": // (xc) sim/xc.ts
+      if (XC_ENABLED) applyXcCommand(s, cmd.cmd, w); // (xc) feature flag
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
       p.liftId = null;
@@ -195,13 +202,17 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const def = ITEMS[id];
   if (!def) return;
   if (id === "liftpass" && st.hasLiftPass) return say(s, "You already have a lift pass. The cashier admires your enthusiasm.");
-  if (id === "rental" && st.hasSkis) return say(s, "You already have skis. Two pairs would be greedy.");
-  if (id !== "liftpass" && id !== "rental" && bannedAt(s, s.player.venueId))
+  if (id === "rental" && st.hasSkis && !st.xcSkis) return say(s, "You already have skis. Two pairs would be greedy.");
+  if (!XC_ENABLED && (id === "xcclassic" || id === "xcskate")) return; // (xc) feature flag off
+  const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null; // (xc) cross-country rental
+  if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
+  if (id !== "liftpass" && id !== "rental" && !xcKind && bannedAt(s, s.player.venueId))
     return say(s, "\"You're the one who was punching people outside. Not tonight.\" The bartender serves the next person.", "bad");
   const price = priceOf(s, id, w); // happy hour / regulars (sim/party.ts)
   if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
   if (buyToHand(s, id, price)) return onBought(s, id, w); // take-away drinks / smokes (sim/carry.ts)
   st.money -= price;
+  let line0 = ""; // (xc)
   const before = st.intox;
   st.intox = clamp(st.intox + (def.intox ?? 0), 0, 100);
   st.warmth = clamp(st.warmth + (def.warmth ?? 0), 0, 100);
@@ -209,8 +220,19 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   st.fun += def.fun ?? 0;
   if ((def.intox ?? 0) > 0) s.record.drinks++;
   if (id === "liftpass") st.hasLiftPass = true;
-  if (id === "rental") st.hasSkis = true;
-  let line = pick(s, def.lines);
+  if (id === "carrot") st.carrots = (st.carrots ?? 0) + 1; // (carrot) pocketed, not eaten
+  if (id === "rental") {
+    if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. "; // (xc) swap
+    st.hasSkis = true;
+    st.xcSkis = undefined; // (xc)
+  }
+  if (xcKind) {
+    // (xc) one pair at a time: the shop takes back whatever you had
+    if (st.hasSkis) line0 = "You swap your skis at the counter. ";
+    st.hasSkis = true;
+    st.xcSkis = xcKind;
+  }
+  let line = line0 + pick(s, def.lines); // (xc) line0: ski swap note
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";
   say(s, line, (def.intox ?? 0) > 0 ? "drunk" : "good");

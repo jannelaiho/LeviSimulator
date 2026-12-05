@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, gaitReset, gaitTrack, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
+import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
@@ -199,6 +199,9 @@ export class RemotePlayer {
   private tuck = 0;
   /** (gait) walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
   private gt = newGait(Math.random() * 6);
+  /** (gait) shown height last frame and its smoothed rate (jump phase for remote players) */
+  private gY = NaN;
+  private gVy = 0;
   private prevMode = "";
   /** fall / knockdown ragdoll (same animation as the local player's), fed by the wire state */
   private fall: FallAnim | null = null;
@@ -372,6 +375,7 @@ export class RemotePlayer {
       const bk = world.snowBankAt?.(s.x, s.z) ?? 0;
       const gb = bk > 0.01 ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk)) : g;
       y = s.y < g - 0.6 ? s.y : gb; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
+      if (s.mode === "walk" && !grounded && s.y > gb) y = s.y; // (gait) on-foot jumps show their height
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
@@ -404,7 +408,10 @@ export class RemotePlayer {
     const hasSkis = (flags & F.hasSkis) !== 0;
     const seated = mode === "lift" && (flags & F.seated) !== 0;
     const gondola = seated && (flags & F.gondola) !== 0;
-    if (mode !== "walk") gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
+    if (mode !== "walk") {
+      gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
+      this.gY = NaN;
+    }
     if (mode === "walk") {
       // (gait) phase from the distance the shown body covers, speed from its smoothed motion (spring in the driver):
       // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
@@ -412,6 +419,11 @@ export class RemotePlayer {
       const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
       gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
       locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
+      // (gait) jump pose from the shown height's vertical speed (smoothed: samples arrive at ~20 Hz)
+      if (dt > 0 && Number.isFinite(this.gY)) this.gVy += ((y - this.gY) / dt - this.gVy) * (1 - Math.exp(-14 * dt));
+      gaitAir(this.gt, grounded, grounded ? this.gVy : Math.max(-12, Math.min(8, this.gVy)), dt);
+      jumpPose(tp, this.gt);
+      this.gY = y;
       if (hasSkis) skisOnShoulder(tp);
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
       // (runanim) the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running

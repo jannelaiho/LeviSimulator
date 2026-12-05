@@ -478,20 +478,19 @@ export const QUESTS: QuestDef[] = [
     id: "carrot",
     giver: "sculptor",
     title: "A nose for art",
-    pitch: "\"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the village supermarket. Hurry, the art is melting. (It is −22. It is not melting.)\"",
-    steps: ["Buy a carrot at the village supermarket (go inside)", "Bring it to Veikko (E)"],
+    pitch: "\"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is −22. It is not melting.)\"",
+    steps: ["Buy a carrot at a supermarket or kiosk (it's on the menu)", "Bring it to Veikko (E)"], // (carrot)
     reward: { money: 20, fun: 15 },
     turnIn: 1,
     tick(r, c) {
-      const shop = c.places.shop;
-      if (r.step === 0 && (!shop || inVenue(c.s, shop.id))) {
+      // (carrot) a real item now: bought from any shop / kiosk menu (sim/items.ts "carrot"), carried in your pocket
+      if (r.step === 0 && (c.s.stats.carrots ?? 0) > 0) {
         r.step = 1;
-        c.s.stats.money = Math.max(0, c.s.stats.money - 1);
-        c.toast("You buy one carrot (€1). The cashier asks if you need a bag. For one carrot.", "good");
-      }
+        c.toast("🥕 Carrot acquired. Veikko's snowman will see again.", "good");
+      } else if (r.step === 1 && (c.s.stats.carrots ?? 0) <= 0) r.step = 0;
     },
     target: (r, c) => (r.step === 0 ? (c.places.shop ? { ...c.places.shop, label: "Supermarket (carrot)", icon: "🥕" } : null) : giverT(c, "sculptor", "🥕")),
-    onTurnIn: () => "Veikko pushes the carrot in with the precision of a surgeon. \"Now… he SEES.\"",
+    onTurnIn: (r, c) => ((c.s.stats.carrots = Math.max(0, (c.s.stats.carrots ?? 0) - 1)), "Veikko pushes the carrot in with the precision of a surgeon. \"Now… he SEES.\""),
     done: "The snowman has a nose. Art history is made.",
   },
 

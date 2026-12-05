@@ -4,6 +4,7 @@
  */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
+import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
 
 const STATIC = 2048;
 export const VENUE_COLOR: Record<string, string> = {
@@ -59,7 +60,7 @@ export class TrailMap {
     legend.innerHTML =
       (["novice", "easy", "intermediate", "advanced"] as const)
         .map((d) => `<span><span class="dot" style="background:${DIFFICULTY_COLOR[d]}"></span> ${d}</span>`)
-        .join("") + `<span>— lifts</span><span>Scroll or + / − to zoom · drag to move · M to close</span>`;
+        .join("") + `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // (xc) latu legend
     const wrap = document.createElement("div");
     wrap.style.position = "relative";
     const zoomBox = document.createElement("div");
@@ -192,6 +193,36 @@ export class TrailMap {
         c.lineWidth = 4;
         c.stroke();
       }
+    }
+    // (xc) cross-country tracks (latu): dashed blue, lit sections brighter; kota + course start dots
+    {
+      const net = xcNet(this.f);
+      if (XC_ENABLED) {
+      c.setLineDash([5, 4]);
+      for (const t of net.trails) {
+        c.beginPath();
+        for (let i = 0; i < t.xs.length; i += 2) {
+          const [x, y] = this.toLayer(t.xs[i], t.zs[i]);
+          if (i) c.lineTo(x, y);
+          else c.moveTo(x, y);
+        }
+        const [ex, ey] = this.toLayer(t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]);
+        c.lineTo(ex, ey);
+        c.strokeStyle = t.lit ? "#7cc4ff" : "#3a8ff0";
+        c.lineWidth = t.lit ? 3 : 2.5;
+        c.stroke();
+      }
+      c.setLineDash([]);
+      const dot = (x: number, z: number, col: string) => {
+        const [px, py] = this.toLayer(x, z);
+        c.fillStyle = col;
+        c.beginPath();
+        c.arc(px, py, 3.5, 0, Math.PI * 2);
+        c.fill();
+      };
+      if (net.course) dot(net.course.start.x, net.course.start.z, "#ff7a1a");
+      if (net.kota) dot(net.kota.x, net.kota.z, "#c98a4b");
+      } // (xc) XC_ENABLED
     }
     for (const l of this.f.lifts) {
       path(l.points, false);

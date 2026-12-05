@@ -36,6 +36,8 @@ export interface NetHandlers {
   /** (social) player id withdrew their invite for act */
   inviteWithdrawn?(id: number, act: string): void;
   status(s: NetStatus, why: string): void;
+  /** (feed) Frostagram push relayed by the room: ["p", id, nick] new post · ["l", postId, likerNick, likes] */
+  feed?(m: unknown[]): void;
 }
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
@@ -268,6 +270,9 @@ export class NetClient {
         break;
       case "Y": // (social) answer to our invite
         if (typeof m[1] === "number") h.inviteAnswer?.(m[1], String(m[2] ?? "Someone"), m[3] === 1);
+        break;
+      case "F": // (feed) Frostagram push
+        h.feed?.(m.slice(1));
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

@@ -14,6 +14,8 @@ import { Forest, setForestNight } from "./trees";
 import { Town } from "./town";
 import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
+import { XcTracks } from "./xcTracks"; // (xc) cross-country tracks, lamps, boards, kota
+import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
@@ -54,6 +56,8 @@ export interface WorldInternals {
   root: THREE.Group;
   /** see-through venue storefronts; main.ts calls venueWindows.update() each outdoor frame */
   venueWindows: VenueWindows;
+  /** (xc) cross-country track renderer (debug handle) */
+  xcTracks?: XcTracks;
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
     hf: Heightfield;
@@ -111,6 +115,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
+  const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null; // (xc) before glow.build(): lamp pools; null when the flag is off
+  if (xcTracks) root.add(xcTracks.group); // (xc) feature flag
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
@@ -168,6 +174,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     snowfall.setNight(night);
     plumes.setNight(night);
     lifts.setNight(night);
+    xcTracks?.setNight(night); // (xc)
     setForestNight(forest, night);
     terrain.uniforms.uGlowStrength.value = 0.35 + 0.75 * night;
     pool.strength = 0.5 + 0.5 * night;
@@ -209,6 +216,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     collide: (pos, radius) => queries.collide(pos, radius),
     snowBankAt: (x, z) => bankField.depthAt(x, z), // (banks)
     snowBanks: bankField, // (banks) debug
+    xcTracks: xcTracks ?? undefined, // (xc) debug
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
     liftNear,
@@ -224,6 +232,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       roadside.update(camera); // (organic)
       wallDrifts.update(camera); // (organic)
       roads.update(camera);
+      xcTracks?.update(dt, camera); // (xc)
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
       yards.update(camera);

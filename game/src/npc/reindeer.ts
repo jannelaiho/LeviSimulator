@@ -860,3 +860,8 @@ export class Reindeer {
     this.legs.instanceColor!.needsUpdate = true;
   }
 }
+
+/** (forest) the reindeer meshes (body / head / leg, vertex-coloured, faces -z) for the herder's herd in src/npc/forestLife.ts */
+export function reindeerGeometries(): { body: THREE.BufferGeometry; head: THREE.BufferGeometry; leg: THREE.BufferGeometry } {
+  return { body: bodyGeo(), head: headGeo(), leg: legGeo() };
+}

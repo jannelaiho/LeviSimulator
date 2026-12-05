@@ -29,7 +29,7 @@ import { eventMarkers, type EvMarker } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
 import { AIR_TRIES, DERBY_CPS, DERBY_HEAT, DERBY_LANES, DERBY_LAPS, DERBY_LINEUP, derbyHeat, derbyNpcS, JUDGES, livePos, RACE_BETS, RACE_END, RAMP_H, RAMP_L, routePos, Rules, SCULPTURES, torchS } from "./rules";
-import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, SONGS, type Happening } from "./schedule";
+import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule"; // (clock) seedDay / seedT
 import { KaraokeGame, karaokeStage, type KaraokeResult } from "./karaoke";
 import { registerAction, PRIORITY } from "../player/actions";
 import { hash01 } from "../npc/rng";
@@ -203,7 +203,7 @@ export class EventSystem {
     return k && k.id === h.id ? k.sung : 0;
   }
   private songFor(s: SimState, h: Happening) {
-    return SONGS[(Math.floor(hash01(h.start, 61) * SONGS.length) + this.sung(s, h)) % SONGS.length];
+    return SONGS[(Math.floor(hash01(seedT(h), 61) * SONGS.length) + this.sung(s, h)) % SONGS.length];
   }
   /** Karaoke night is on, you're in the bar, near the mic and not singing already. */
   private karaokeAt(s: SimState): Happening | null {
@@ -509,7 +509,7 @@ export class EventSystem {
       const bet = (s as SimState & { happenings?: { bet?: { deer: number; amount: number } | null } }).happenings?.bet;
       if (bet) extra.push(`Your bet: €${bet.amount} on ${REINDEER[bet.deer]}`);
       if (this.rules.liftHold(now)) extra.push("⚠️ Lifts on hold (whiteout)");
-      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null);
+      this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift); // (clock) weekday of the shared world day
     }
     const ms = performance.now() - t0;
     this.ms += (ms - this.ms) * 0.05;
@@ -1173,7 +1173,7 @@ export class EventSystem {
       // camera flashes
       if (!moving && Math.sin(this.time * 3.1 + i * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
     }
-    const ce = celebOf(Math.floor(h.start / 1440) + 1);
+    const ce = celebOf(seedDay(h)); // (clock)
     this.chant(h.id, [`It's ${ce.name.split(" ")[0]}!!`, "Can I get a selfie?!", "Sign my helmet!", "I'm your biggest fan (since today)", "Ho-hoo, autograph!"], x, this.y(x, z) + 2.5, z, 3.5);
   }
 

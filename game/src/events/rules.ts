@@ -235,7 +235,9 @@ export class Rules {
   plan(day: number): Happening[] {
     let p = this.plans.get(day);
     if (!p) {
-      p = day >= 1 ? dayPlan(day + this.shift, this.P) : [];
+      // (fix3) the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
+      // whose late happenings still run just after world midnight
+      p = day + this.shift >= 1 ? dayPlan(day + this.shift, this.P) : [];
       if (this.shift) { // (clock) world day → this character's clock
         const k = this.shift * 1440;
         for (const h of p) {
@@ -411,7 +413,7 @@ export class Rules {
         return this.toast(s, "🌌 REVONTULET! The northern lights are out — look north! Everyone in the street just stopped.", "good");
       case "celeb": {
         const c = celebOf(seedDay(h));
-        return this.toast(s, `🤳 OMG is that ${c.name}, ${c.what}? Spotted near the bars, a crowd is forming. (P for a selfie)`, "good");
+        return this.toast(s, `🤳 OMG is that ${c.name}, ${c.what}? Spotted near the bars, a crowd is forming. (walk up to them and press E for a selfie)`, "good");
       }
       case "storm":
         return this.toast(s, "🌨️ WHITEOUT. Lifts are on hold until it blows over. Visibility: your own nose, on a good day.", "bad");
@@ -556,6 +558,30 @@ export class Rules {
       this.toast(s, "DNF. The course marshal shrugs and writes 'lost' on the clipboard.", "bad");
     }
     void commands;
+  }
+
+  /** (sweepfix) Hold E label while racing: give up the slalom run / the reindeer heat (null = nothing to give up). */
+  giveUpLabel(s: S): string | null {
+    const hs = this.state(s);
+    if (hs.run) return "give up the run";
+    if (hs.sled && !hs.sled.done) return "give up the heat";
+    return null;
+  }
+
+  /** (sweepfix) Hold E while racing: DNF on purpose. */
+  giveUp(s: S): boolean {
+    const hs = this.state(s);
+    if (hs.run) {
+      hs.run = null;
+      this.toast(s, "You ski out of the course and hand back the bib. The marshal writes 'DNF (sensible)' on the clipboard.", "info");
+      return true;
+    }
+    if (hs.sled && !hs.sled.done) {
+      hs.sled = null;
+      this.toast(s, "You climb out of the sleigh. Your reindeer looks relieved and wanders off to eat lichen. DNF.", "info");
+      return true;
+    }
+    return false;
   }
 
   /** Live slalom run for the HUD (null when not racing). */

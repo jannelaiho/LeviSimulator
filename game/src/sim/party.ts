@@ -10,7 +10,7 @@ import { venueStyle } from "./venueStyle"; // (venues)
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
 
-export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request";
+export type PartyAction = "kippis" | "contest" | "roulette" | "mosh" | "surf" | "request" | "slots"; // (sweepfix) slots: the €1 slot machine
 
 export interface PartyState {
   day: number;
@@ -126,6 +126,23 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
         "\"A ROUND FOR EVERYONE!\" The room erupts. A Finn smiles. Visibly. Historians will write about this.",
         "KIPPIS! Thirty glasses go up. Someone starts a conga line. It's you. You started it.",
       ]), "good");
+    }
+    case "slots": {
+      // (sweepfix) the slot machine really takes the euro now; a small payout now and then
+      if (st.money < 1) return say("You pat your pockets for a euro. The slot machine waits. It has all night.", "bad");
+      st.money -= 1;
+      st.fun += 1;
+      const r = rand(s);
+      if (r < 0.04) {
+        st.money += 10;
+        st.fun += 4;
+        return say("Reindeer, reindeer, REINDEER! The machine coughs up €10 in coins. Everyone in the bar now knows you have €10.", "good");
+      }
+      if (r < 0.2) {
+        st.money += 1;
+        return say(pick(s, ["You feed the slot machine a euro. Three lemons. It pays out a euro. Net result: you are older.", "Cherry, cherry, reindeer. So close. The machine spits your euro back out of pity."]));
+      }
+      return say(pick(s, ["You feed the slot machine a euro. The machine plays a fanfare for nobody. You won €0. The fanfare was free.", "One euro in. Lemon, bell, moose. The machine thanks you for your donation.", "The reels spin. Nothing. The euro is gone. The machine glows smugly."]));
     }
     case "roulette": {
       if (st.money < 12) return say("Shot roulette costs €12. Your wallet spins and lands on 'no'.", "bad");

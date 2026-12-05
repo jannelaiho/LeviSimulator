@@ -104,16 +104,19 @@ console.log("taxi", tx);
 check(!tx.err && tx.out && tx.dx > 500 && tx.dt < tx.real + 2, `taxi: dropped off ${Math.round(tx.dx ?? 0)} m away, +${(tx.dt ?? -1).toFixed?.(2)} min in ${(tx.real ?? -1).toFixed?.(2)} s`);
 
 // ---- day rollover: fast-forward the world on A to 23:58, then let it pass midnight
-const dd = await A.evaluate(async () => {
+// (fix3) the lead before midnight scales with the suite's slack (2 s x SLACK: 8 s here, 32 s on CI): on a busy or
+// software-rendered machine the jump can take longer than a fixed 2 s to show, and then midnight was missed (1 → 0 → 1)
+const dd = await A.evaluate(async (slack) => {
   const s = window.__levi.state, c = window.__leviClock;
   const day = () => Math.floor(s.time / 1440) + 1;
   const d0 = day();
   const tod = s.time % 1440;
-  c.debugOffsetMs += ((1440 - 2 - tod + 1440) % 1440) * 1000; // world → 23:58 (2 real seconds before midnight)
-  const d1 = await window.__w(() => (s.time % 1440 >= 1437 ? day() : 0), 5000); // the jump arrived, still before midnight
-  const d2 = await window.__w(() => (day() > d1 && s.lastDay === day() ? day() : 0), 10000);
-  return { d0, d1, d2, lastDay: s.lastDay, hud: document.querySelector(".hud-clock")?.textContent };
-});
+  const lead = Math.max(2, Math.round(2 * slack)); // real seconds (= world minutes) before midnight
+  c.debugOffsetMs += ((1440 - lead - tod + 1440) % 1440) * 1000; // world → 23:58 or earlier
+  const d1 = await window.__w(() => (s.time % 1440 >= 1440 - lead - 3 ? day() : 0), 5000); // the jump arrived, still before midnight
+  const d2 = await window.__w(() => (day() > d1 && s.lastDay === day() ? day() : 0), 10000 + (lead * 1000) / slack);
+  return { d0, d1, d2, lead, lastDay: s.lastDay, hud: document.querySelector(".hud-clock")?.textContent };
+}, SLACK);
 console.log("day", dd);
 check(dd.d1 > 0 && dd.d2 === dd.d1 + 1 && dd.lastDay === dd.d2, `day counter advanced when the world passed midnight (${dd.d0} → ${dd.d1} → ${dd.d2})`);
 

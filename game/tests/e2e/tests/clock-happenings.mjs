@@ -4,8 +4,13 @@ import { chromium } from "playwright";
 import { GPU_ARGS, SLACK, check, finish, until, untilNode, watchErrors, checkNoErrors, boot, sharedClock, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
+// (fix3) E2E_WORLD_AT=<minutes past midnight>: start the shared world there (one fixed debug offset for every client),
+// e.g. 20 = just after world midnight, where a fresh trip-day-1 character must still see yesterday's late happenings
+const AT = process.env.E2E_WORLD_AT;
+const OFFSET_MS = AT ? ((((Number(AT) - (Date.now() / 1000 + 11 * 60)) % 1440) + 1440) % 1440) * 1000 : 0; // worldClock.ts: 1 min/s + WORLD_EPOCH_MIN
 async function player(gate) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 540 } });
+  if (AT) await ctx.addInitScript((ms) => { const t = setInterval(() => { if (window.__leviClock) { window.__leviClock.debugOffsetMs = ms; clearInterval(t); } }, 5); }, OFFSET_MS);
   const page = watchErrors(await ctx.newPage());
   if (gate) await page.routeWebSocket(/.*/, (ws) => { if (gate.blocked) ws.close(); else ws.connectToServer(); });
   await boot(page);
@@ -85,7 +90,7 @@ const res = (P) => P.evaluate(() => {
   return { storm: !!R.active(now, "storm"), active: R.around(now).filter((h) => now >= h.start && now < h.end).map((h) => h.id) };
 });
 const [xa, xb] = await Promise.all([res(A), res(B)]);
-console.log("active A", xa, "B", xb);
+console.log("active A", xa, "B", xb, "world", a.hud);
 check(JSON.stringify(xa) === JSON.stringify(xb), "same events live right now");
 check(Math.abs(a.weather.snow - b.weather.snow) < 0.02 && Math.abs(a.weather.cloud - b.weather.cloud) < 0.02, `same weather A ${JSON.stringify(a.weather)} B ${JSON.stringify(b.weather)}`);
 for (const [n, P] of [["A", A], ["B", B]]) checkNoErrors(n, P, /Failed to load resource/);

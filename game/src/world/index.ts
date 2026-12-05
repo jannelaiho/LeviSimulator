@@ -59,6 +59,14 @@ export interface WorldInternals {
   venueWindows: VenueWindows;
   /** (xc) cross-country track renderer (debug handle) */
   xcTracks?: XcTracks;
+  /** (skis) placement queries for things added after load (src/player/skiHire.ts rental huts): prop occupancy, solid obstacles (trees, props), buildings, road edge distance; addBox makes a spot solid */
+  placement?: {
+    occHit(x: number, z: number, r: number): boolean;
+    obstacleNear(x: number, z: number, r: number): boolean;
+    nearBuilding(x: number, z: number, margin: number): boolean;
+    roadEdge(x: number, z: number): number;
+    addBox(x: number, z: number, hw: number, hd: number, yaw: number): void;
+  };
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
     hf: Heightfield;
@@ -221,6 +229,13 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     snowBankAt: (x, z) => bankField.depthAt(x, z), // (banks)
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug
+    placement: { // (skis)
+      occHit: (x, z, r) => props.occ.hit(x, z, r),
+      obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r),
+      nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
+      roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
+      addBox: (x, z, hw, hd, yaw) => queries.addBox(x, z, hw, hd, yaw),
+    },
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
     liftNear,

@@ -4,6 +4,7 @@
  * one-shots (footsteps, crashes, lift clacks, ravens, cash...). Other modules can fire one-shots with
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
+import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
@@ -14,7 +15,9 @@ import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
 import { venueStyle } from "../sim/venueStyle";
+import { SNOWCAR_ENABLED } from "../sim/snowCar"; // (snowcar)
 import { occupancy } from "../interiors/life";
+import { TOUCH } from "../ui/device"; // (bgtick)
 import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
@@ -210,7 +213,7 @@ export class GameAudio {
     window.addEventListener("keydown", kick, true);
     document.addEventListener("visibilitychange", () => {
       if (!this.ctx) return;
-      if (document.hidden) void this.ctx.suspend().catch(() => undefined);
+      if (document.hidden) { if (TOUCH) void this.ctx.suspend().catch(() => undefined); } // (bgtick) desktop: the game keeps running in a hidden tab, so does its sound
       else if (this.gestured) void this.ctx.resume().catch(() => undefined);
     });
   }
@@ -603,9 +606,10 @@ export class GameAudio {
     L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust));
     L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
-    const rushAmt = Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
+    const skiRush = SKIFUN_ENABLED && mode === "ski" && !p.butt; // (skifun) downhill: the wind rush rises sooner and higher with speed
+    const rushAmt = skiRush ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
     L.rush.set(out * 0.32 * rushAmt);
-    L.rushF.set(900 + spd * 50);
+    L.rushF.set(skiRush ? 650 + spd * 85 : 900 + spd * 50);
     L.musicSend.set(inside ? 0.14 : 0.04);
     L.sfxSend.set(inside ? 0.12 : 0.05 + 0.06 * this.village);
 
@@ -848,6 +852,17 @@ export class GameAudio {
         scrape = hard * sN * (0.08 + turn * 0.5) + (p.plough ? 0.28 * clamp01(spd / 8) : 0);
         scrapeF = p.plough ? 1500 : 2600 + spd * 30;
         chatter = Math.min(0.9, hard * turn * 1.2);
+        if (SKIFUN_ENABLED && mode === "ski" && !p.butt && spd > 1) {
+          // (skifun) edge load: a clean carve hisses brighter the harder it's loaded; a skid scrapes and chatters
+          const sl = clamp01((Math.abs(Math.sin(p.yaw) * p.vz - Math.cos(p.yaw) * p.vx) / spd - 0.12) / 0.3);
+          const carve = turn * sN * (1 - sl);
+          hiss += 0.14 * carve * (offPiste ? 0.3 : 1);
+          hissF += 600 * carve;
+          scrape += 0.5 * sl * clamp01(spd / 6) * (offPiste ? 0.4 : 1);
+          if (sl > 0.3) scrapeF = 1700 + spd * 40;
+          chatter = Math.min(0.9, chatter + sl * 0.6);
+          powder += offPiste ? 0.25 * sl * sN : 0;
+        }
         powder = offPiste ? 0.3 * sN + 0.2 * turn * sN + 0.05 : 0;
       }
       if (mode === "ski") {
@@ -935,7 +950,7 @@ export class GameAudio {
     return this.venueHit;
   }
 
-  private playerVehicle(s: SimState): { kind: string; speed: number; x: number; y: number; z: number } | null {
+  private playerVehicle(s: SimState): { kind: string; speed: number; x: number; y: number; z: number; wspin?: number; drift?: number } | null { // (snowcar) wspin / drift
     const dr = s.drive;
     if (!dr || dr.current < 0) return null;
     return dr.vehicles.find((v) => v.id === dr.current) ?? null;
@@ -1294,7 +1309,9 @@ export class GameAudio {
       if (i === 0 && own) {
         // the player's own vehicle
         const kind = own.kind === "snowmobile" ? 3 : own.kind === "snowcat" ? 5 : own.kind === "kicksled" ? -2 : own.kind === "van" || own.kind === "police" ? 2 : 0;
-        this.driveSlot(slot, own, kind, Math.abs(own.speed), dt, true);
+        // (snowcar) wheelspin revs the engine past the road speed; a slide scrubs the tyres
+        if (SNOWCAR_ENABLED) this.driveSlot(slot, own, kind, Math.abs(own.speed) + (own.wspin ?? 0) * 1.3, dt, true, own.drift ?? 0, own.wspin ?? 0);
+        else this.driveSlot(slot, own, kind, Math.abs(own.speed), dt, true);
         continue;
       }
       const v = want[i];
@@ -1327,7 +1344,7 @@ export class GameAudio {
   private wd = [0, 0, 0];
 
   /** kind: 0 car/taxi, 2 bus/van, 3 snowmobile, 4 plough truck, 5 groomer, -2 kicksled (no engine) */
-  private driveSlot(slot: VSlot, v: { x: number; y: number; z: number }, kind: number, spd: number, dt: number, own: boolean): void {
+  private driveSlot(slot: VSlot, v: { x: number; y: number; z: number }, kind: number, spd: number, dt: number, own: boolean, slide = 0, wspin = 0): void {
     const m = this.camPos();
     if (slot.ref !== v) {
       slot.ref = v;
@@ -1387,6 +1404,12 @@ export class GameAudio {
     slot.freq.set(f * dop * (1 + 0.012 * Math.sin(this.clock * 7.3 + slot.lx) * Math.sin(this.clock * 2.1)));
     slot.lp.set(lp);
     slot.eng.set(own ? eng * 0.6 : eng);
+    if (slide > 1 || wspin > 0.5) {
+      // (snowcar) sideways scrub (low, gritty) and spinning studs chewing snow (higher hiss)
+      const sc = Math.min(1, Math.max(0, (slide - 1) / 6)), sp = Math.min(1, wspin / 8);
+      tyre += 0.16 * sc + 0.12 * sp;
+      tyreF = tyreF * (1 - 0.35 * sc) + 900 * sp;
+    }
     slot.tyre.set(tyre);
     slot.tyreF.set(tyreF * dop);
   }

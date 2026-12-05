@@ -134,6 +134,8 @@ export class EventSystem {
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
   /** (social) "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
   socialTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** (skis) SkiBuddy meeting point when the courier can't reach you (src/player/skiHire.ts): beacon + arrow like socialTarget */
+  skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   /** karaoke night rhythm game (overlay) + where the mic is in the bar */
@@ -470,6 +472,13 @@ export class EventSystem {
       this.beacons.add(so.x, gy, so.z, so.icon, "ping", cam, true);
       this.targets.unshift({ key: "social", x: so.x, y: gy, z: so.z, label: `${so.icon} ${so.label}`, kind: "ping" });
     }
+    const sk = this.skiTarget; // (skis)
+    if (sk) {
+      const gy = w.heightAt(sk.x, sk.z);
+      eventMarkers.push({ x: sk.x, z: sk.z, icon: sk.icon, label: sk.label, active: true, kind: "ping" });
+      this.beacons.add(sk.x, gy, sk.z, sk.icon, "ping", cam, true);
+      this.targets.unshift({ key: "skis", x: sk.x, y: gy, z: sk.z, label: `${sk.icon} ${sk.label}`, kind: "ping" });
+    }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
       const gy = w.heightAt(hs.x, hs.z);
@@ -633,6 +642,8 @@ export class EventSystem {
     if (race) return race;
     const soc = this.targets.find((t) => t.key === "social"); // (social) the player just accepted it
     if (soc && this.targetIdx < 0) return Math.hypot(soc.x - px, soc.z - pz) < 8 ? null : soc;
+    const ski = this.targets.find((t) => t.key === "skis"); // (skis) SkiBuddy meeting point
+    if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
     // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
     const quest = this.targets.find((t) => t.kind === "quest");

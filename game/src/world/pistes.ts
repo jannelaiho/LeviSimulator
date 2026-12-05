@@ -1,4 +1,5 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
+import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import * as THREE from "three";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -20,7 +21,7 @@ export class PisteExtras {
       if (p.type !== "downhill" || p.area || p.points.length < 2) continue;
       const len = polylineLength(p.points);
       const color = DIFFICULTY_COLOR[p.difficulty];
-      walkPolyline(p.points, 45, 10, (x, z, dx, dz, i) => {
+      walkPolyline(p.points, SKIFUN_ENABLED ? 24 : 45, 10, (x, z, dx, dz, i) => { // (skifun) was 45 m: denser edge poles stream past at speed
         const side = i % 2 ? 13 : -13;
         const mx = x - dz * side, mz = z + dx * side;
         markers.push({ x: mx, y: hf.heightAt(mx, mz), z: mz, c: color });

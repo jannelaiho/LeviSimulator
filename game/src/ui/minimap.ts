@@ -14,6 +14,7 @@ import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
 import { FOREST_POIS } from "../npc/forestLife"; // (forest)
 import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
+import { drawSkiPois, SKI_POI_RANGE } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
 
 const CSS = `
 .minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
@@ -294,6 +295,7 @@ export class Minimap {
     }
 
     drawEventMarkers(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, false, S, S); // happenings / pings (src/events)
+    drawSkiPois(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, S, S, { range: SKI_POI_RANGE, mx: cx, mz: cz, size: 4.5 }); // (skis)
 
     // other players
     c.font = `600 ${Math.round(11 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;

@@ -976,7 +976,7 @@ export class Rules {
       }
       case "bigair": {
         if (!st.hasSkis) {
-          this.toast(s, "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first.)", "bad");
+          this.toast(s, "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad"); // (skis)
           return true;
         }
         let a = hs.air && hs.air.id === h.id ? hs.air : null;
@@ -1005,7 +1005,7 @@ export class Rules {
       }
       case "slalom": {
         if (!st.hasSkis) {
-          this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first.)", "bad");
+          this.toast(s, "Race office: 'Skis? No? This is a SKI race.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad"); // (skis)
           return true;
         }
         if (st.intox > 40) this.toast(s, "Race official squints at you: 'Fine. But if you sing in the start gate, you're out.'", "drunk");

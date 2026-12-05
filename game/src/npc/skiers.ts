@@ -14,6 +14,28 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
 import { spotFree } from "./walls"; // (navcol) no queue / selfie member inside a building
 import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (skiers) run-out glide / walk-off never enters a building
+import { forestRegistry } from "../world/trees"; // (skicol) tree trunks
+import { liftTowers } from "../world/lifts"; // (skicol) lift pylons
+
+/** (skicol) a collision of an NPC skier with the local player, for src/drive/impacts.ts (which owns the sim side) */
+export interface SkierHit {
+  /** the NPC (so impacts can mark it as just hit) */
+  b: Body;
+  /** relative speed (m/s) and its direction (unit, NPC → player) */
+  rel: number;
+  ux: number;
+  uz: number;
+  /** NPC velocity (m/s) */
+  vx: number;
+  vz: number;
+}
+/** (skicol) relative speed above which an NPC skier hitting the player is a crash (both fall), m/s */
+const SKICOL_CRASH = 4.2;
+/** (skicol) lateral avoidance limit (m off its line) */
+const AV_MAX = 9;
+const GRID = 1024;
+const CELL = 6;
+const cellOf = (x: number, z: number) => ((Math.floor(x / CELL) * 73856093) ^ (Math.floor(z / CELL) * 19349663)) & (GRID - 1);
 
 const STEP = 4;
 /** seconds of a fall spent getting back up */
@@ -89,6 +111,9 @@ interface Skier extends Body, WallMem {
   leanS: number;
   /** (skiers) walk cycle phase */
   wph: number;
+  /** (skicol) lateral avoidance offset (m, added to its line) and the collision cooldown */
+  av: number;
+  hitCD: number;
 }
 
 interface QueueMember extends Body {
@@ -101,6 +126,11 @@ interface QueueMember extends Body {
 }
 
 const pt = [0, 0, 0, 0];
+// (skicol) lines
+const HIT_ANGRY = ["Hey! Watch it!", "Varo!! (Look out!)", "Are you blind?!", "Get off the piste!", "Perkele!", "You can't just STAND there!"];
+const HIT_KID = ["Waaah!", "MUMMY!", "You knocked me over!", "Again! …no wait, ow."];
+const HIT_SOFT = ["Oops, sorry!", "Anteeksi! (Sorry!)", "Excuse me!", "Whoa, close one!", "Hey, careful!"];
+const NPC_NPC = ["Hey! Watch it!", "Varo!", "Track left!!", "Learn to ski!", "Sorry, sorry!"];
 const PATROL_RED = new THREE.Color("#d0141a");
 const PATROL_BLACK = new THREE.Color("#18191c");
 const AKJA = new THREE.Color("#ff5a14");
@@ -214,6 +244,7 @@ export class Skiers {
       fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0, patrol: false, akja: false, victim: null, groanT: 0,
       kind: "person", fight: null, friends: null, jx: 0, jz: 0,
       out: 0, gx: 0, gz: 0, outT: 0, dest: 0, stopS: 1, leanS: 0, wph: 0, // (skiers)
+      av: 0, hitCD: 0, // (skicol)
     };
   }
 
@@ -262,6 +293,8 @@ export class Skiers {
     sk.akja = false;
     sk.victim = null;
     sk.out = 0; // (skiers)
+    sk.av = 0; // (skicol)
+    sk.hitCD = 0;
     sk.leanS = 0;
     sk.wallT = 0;
     sk.fight = null;
@@ -382,6 +415,7 @@ export class Skiers {
       if (this.spawn(s, c, initial)) active = this.activeCount;
     }
     const dt = c.dt;
+    this.colPrep(c, dt); // (skicol) skier grid + player velocity
     for (const sk of this.skiers) {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
@@ -469,8 +503,11 @@ export class Skiers {
       }
       const R = this.runs[sk.run];
       this.at(R, sk.s, pt);
-      const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase);
       const nx = -pt[3], nz = pt[2];
+      // (skicol) look ahead and steer around the player, other skiers, trees, pylons, props, buildings: av shifts
+      // the whole line sideways (rate-limited, drifts back once clear); brakes when it can't get round in time
+      if (dt > 0) this.avoid(sk, c, pt[0], pt[1], pt[2], pt[3], sk.base * 0.4 + sk.amp * Math.sin(sk.phase), dt);
+      const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase) + sk.av;
       const tx = pt[0] + nx * lat, tz = pt[1] + nz * lat;
       // a jump in the run position (hand-off to a connecting run) eases out instead of teleporting
       const ox = sk.x - (tx + sk.jx), oz = sk.z - (tz + sk.jz);
@@ -499,6 +536,7 @@ export class Skiers {
         sk.yaw += turn;
         sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
       } else sk.yawRate *= 0.9;
+      if (dt > 0) this.resolve(sk, c, nx, nz, dt); // (skicol) never inside a trunk / pylon / prop / other skier / you
       this.lean(sk, dt);
       const fx = -Math.sin(sk.yaw), fz = -Math.cos(sk.yaw);
       sk.slope = Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2);
@@ -508,6 +546,289 @@ export class Skiers {
   }
 
   budget = 1;
+
+  // ------------------------------------------------------------ (skicol) NPC skier collisions
+  /** spatial hash of active skiers (rebuilt every frame, no allocation): head per cell, next per skier */
+  private gHead = new Int32Array(GRID).fill(-1);
+  private gNext = new Int32Array(MAX_SKIERS);
+  private plx = NaN;
+  private plz = NaN;
+  private pvx = 0;
+  private pvz = 0;
+  /** remote players (x, z pairs), set by src/drive/impacts.ts each frame */
+  readonly remote = new Float64Array(64);
+  remoteN = 0;
+  /** hits on the local player since impacts last took them */
+  readonly hits: SkierHit[] = [];
+  private hitPool: SkierHit[] = [];
+  /** lift pylons by cell (built once) */
+  private towerCells: Map<number, number[]> | null = null;
+  private probe = new THREE.Vector3();
+  /** stats for tests (window.__levi.npcs skiers.colStats) */
+  readonly colStats = { dodges: 0, playerHits: 0, playerCrashes: 0, npcHits: 0, npcFalls: 0, pushOuts: 0 };
+  // avoid() accumulators (no closures per call)
+  private aLat = 0;
+  private aPen = 0;
+  private aDyn = 0;
+  private aNx = 0;
+  private aNz = 0;
+  private aSide = 1;
+  private aX = 0;
+  private aZ = 0;
+  private aR = 0;
+  private treeFn = (tx: number, tz: number, tr: number): void => this.obst(tx, tz, tr, false);
+
+  private colPrep(c: Ctx, dt: number): void {
+    this.gHead.fill(-1);
+    for (let i = 0; i < this.skiers.length; i++) {
+      const s = this.skiers[i];
+      if (!s.active) continue;
+      const k = cellOf(s.x, s.z);
+      this.gNext[i] = this.gHead[k];
+      this.gHead[k] = i;
+    }
+    if (dt > 0 && Number.isFinite(this.plx)) {
+      const k = Math.min(1, dt * 8);
+      const vx = (c.px - this.plx) / dt, vz = (c.pz - this.plz) / dt;
+      if (Math.hypot(vx, vz) < 40) {
+        this.pvx += (vx - this.pvx) * k;
+        this.pvz += (vz - this.pvz) * k;
+      } else this.pvx = this.pvz = 0; // teleport
+    }
+    this.plx = c.px;
+    this.plz = c.pz;
+    if (!this.towerCells) {
+      this.towerCells = new Map();
+      for (let i = 0; i < liftTowers.length; i += 3) {
+        const k = cellOf(liftTowers[i], liftTowers[i + 1]);
+        const l = this.towerCells.get(k);
+        if (l) l.push(i);
+        else this.towerCells.set(k, [i]);
+      }
+    }
+  }
+
+  /** the player can be hit / avoided (on the snow, not inside / on a lift / driving) */
+  private playerOut(c: Ctx): boolean {
+    return c.pmode === "walk" || c.pmode === "ski" || c.pmode === "crashed";
+  }
+
+  /** one circular obstacle near the probe (aX, aZ, radius aR): lateral push along (aNx, aNz) */
+  private obst(ox: number, oz: number, or: number, dyn: boolean): void {
+    const dx = this.aX - ox, dz = this.aZ - oz;
+    const m = this.aR + or;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= m * m) return;
+    const d = Math.sqrt(d2);
+    const ov = m - d;
+    const s = dx * this.aNx + dz * this.aNz;
+    // pass on the side it already is on; dead ahead: its own preferred side
+    const sign = Math.abs(s) > 0.2 ? Math.sign(s) : this.aSide;
+    this.aLat += sign * ov;
+    this.aPen = Math.max(this.aPen, ov / m);
+    if (dyn) this.aDyn = Math.max(this.aDyn, ov / m);
+  }
+
+  /** all obstacles around (x, z) within r (+ their own radius) */
+  private obstacles(sk: Skier, c: Ctx, x: number, z: number, r: number, dx: number, dz: number): void {
+    this.aX = x;
+    this.aZ = z;
+    this.aR = r;
+    forestRegistry.current?.eachTrunk(x, z, r, this.treeFn);
+    const tl = this.towerCells!.get(cellOf(x, z));
+    if (tl) for (const i of tl) this.obst(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2] + 0.3, false);
+    // other skiers ahead of it (one ahead going the same way faster is no problem: only slower / crossing ones)
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    for (let ix = cx - 1; ix <= cx + 1; ix++)
+      for (let iz = cz - 1; iz <= cz + 1; iz++) {
+        for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
+          const o = this.skiers[j];
+          if (o === sk || !o.active || o.leader === sk || sk.leader === o) continue;
+          if (Math.abs(o.x - x) > r + 1 || Math.abs(o.z - z) > r + 1) continue;
+          if ((o.x - sk.x) * dx + (o.z - sk.z) * dz < 0.5) continue; // behind it
+          if (o.out === 0 && o.fallT <= 0 && o.v > sk.v * 0.95) continue;
+          this.obst(o.x, o.z, 0.45, true);
+        }
+      }
+    if (this.playerOut(c)) this.obst(c.px, c.pz, c.pmode === "crashed" ? 0.9 : 0.55, true);
+    for (let i = 0; i < this.remoteN; i++) this.obst(this.remote[i * 2], this.remote[i * 2 + 1], 0.55, true);
+    // props / snow guns / huts / buildings (World.collide): its push-out says which side is free
+    const P = this.probe;
+    P.set(x, 0, z);
+    if (this.world.collide(P, r * 0.8)) {
+      const px = P.x - x, pz = P.z - z;
+      const pl = Math.hypot(px, pz);
+      if (pl > 1e-3) {
+        const s = (px * this.aNx + pz * this.aNz) / pl;
+        this.aLat += (Math.abs(s) > 0.2 ? Math.sign(s) : this.aSide) * Math.max(pl, 0.5);
+        this.aPen = Math.max(this.aPen, Math.min(1, pl / r));
+      }
+    }
+  }
+
+  private avoid(sk: Skier, c: Ctx, cx0: number, cz0: number, dx: number, dz: number, lat0: number, dt: number): void {
+    sk.hitCD -= dt;
+    const nx = -dz, nz = dx;
+    if (sk.fallT > 0 || sk.v < 0.6 || Math.hypot(sk.x - c.cam.x, sk.z - c.cam.z) > 400) {
+      sk.av *= Math.exp(-0.5 * dt);
+      return;
+    }
+    this.aNx = nx;
+    this.aNz = nz;
+    this.aSide = sk.av !== 0 ? Math.sign(sk.av) : sk.seed % 2 < 1 ? 1 : -1;
+    this.aLat = 0;
+    this.aPen = 0;
+    this.aDyn = 0;
+    let near = 0, dyn = 0;
+    const lat = lat0 + sk.av;
+    // probes along its line at 0.3 / 0.8 / 1.5 s
+    for (let k = 0; k < 3; k++) {
+      const L = 0.8 + sk.v * (k === 0 ? 0.3 : k === 1 ? 0.8 : 1.5);
+      const w = k === 0 ? 1 : k === 1 ? 0.7 : 0.45;
+      const la = this.aLat;
+      this.aPen = 0;
+      this.aDyn = 0;
+      this.obstacles(sk, c, cx0 + nx * lat + dx * L, cz0 + nz * lat + dz * L, 1.25, dx, dz);
+      this.aLat = la + (this.aLat - la) * w;
+      if (k === 0) {
+        near = this.aPen;
+        dyn = this.aDyn;
+      } else if (k === 1) dyn = Math.max(dyn, this.aDyn * 0.6);
+    }
+    let want: number;
+    if (this.aLat !== 0) {
+      want = sk.av + this.aLat * 1.6;
+      if (Math.abs(this.aLat) > 0.3) this.colStats.dodges++;
+    } else want = sk.av * 0.6; // clear: drift back onto its line
+    want = clamp(want, -AV_MAX - lat0, AV_MAX - lat0);
+    const rate = (this.aLat !== 0 ? 2.5 + 0.35 * sk.v : 1.2) * dt;
+    sk.av += clamp(want - sk.av, -rate, rate);
+    // brake for what it can't get round in time (a person / skier right in front)
+    if (near > 0.35 || dyn > 0.3) sk.v = Math.max(0, sk.v - (3 + 6 * Math.max(near, dyn)) * dt);
+  }
+
+  /** after placing: push out of solids, separate from other skiers, collide with the player */
+  private resolve(sk: Skier, c: Ctx, nx: number, nz: number, dt: number): void {
+    if (sk.out > 0) return;
+    const R = 0.4;
+    // other skiers (grid): never pass through each other; a hard knock at speed can take one down
+    const cx = Math.floor(sk.x / CELL), cz = Math.floor(sk.z / CELL);
+    const svx = -Math.sin(sk.yaw) * sk.v, svz = -Math.cos(sk.yaw) * sk.v;
+    for (let ix = cx - 1; ix <= cx + 1; ix++)
+      for (let iz = cz - 1; iz <= cz + 1; iz++)
+        for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
+          const o = this.skiers[j];
+          if (o === sk || !o.active || o.fight) continue;
+          const ox = sk.x - o.x, oz = sk.z - o.z;
+          const d2 = ox * ox + oz * oz;
+          const m = o.out > 0 ? 1.0 : 0.85;
+          if (d2 >= m * m) continue;
+          const d = Math.sqrt(d2) || 1e-3;
+          let ux = ox / d, uz = oz / d;
+          if (d2 < 1e-6) {
+            ux = nx;
+            uz = nz;
+          }
+          const ov = m - d;
+          sk.x += ux * ov * 0.6;
+          sk.z += uz * ov * 0.6;
+          sk.av += (ux * nx + uz * nz) * ov * 0.6;
+          if (sk.hitCD <= 0 && o.out === 0 && sk.fallT <= 0) {
+            // closing speed along the contact (side-by-side carving past each other is no "hit")
+            const rel = -((svx + Math.sin(o.yaw) * o.v) * ux + (svz + Math.cos(o.yaw) * o.v) * uz);
+            if (rel > 3) {
+              sk.hitCD = o.hitCD = 2;
+              this.colStats.npcHits++;
+              if (rel > 6.5 && this.rng.chance(0.15)) {
+                // the one that ran in goes down
+                sk.fallT = this.rng.range(2.5, 5);
+                sk.fallStyle = sk.board ? 2 : this.rng.int(3);
+                this.colStats.npcFalls++;
+              }
+              if (Math.hypot(sk.x - c.px, sk.z - c.pz) < 40) c.say(this.rng.pick(NPC_NPC), sk.x, sk.y + sk.h + 0.3, sk.z, true, "Skier");
+            }
+          }
+        }
+    // the local player
+    if (this.playerOut(c) && sk.fallT <= 0) {
+      const ox = sk.x - c.px, oz = sk.z - c.pz;
+      const m = c.pmode === "crashed" ? 1.05 : 0.85;
+      const d2 = ox * ox + oz * oz;
+      if (d2 < m * m) {
+        const d = Math.sqrt(d2) || 1e-3;
+        const ux = d2 > 1e-6 ? ox / d : nx, uz = d2 > 1e-6 ? oz / d : nz;
+        const ov = m - d;
+        sk.x += ux * ov;
+        sk.z += uz * ov;
+        sk.av += (ux * nx + uz * nz) * ov;
+        if (sk.hitCD <= 0) {
+          sk.hitCD = 2;
+          const rvx = svx - this.pvx, rvz = svz - this.pvz;
+          const rel = Math.hypot(rvx, rvz);
+          this.colStats.playerHits++;
+          let h = this.hitPool.pop();
+          if (!h) h = { b: sk, rel: 0, ux: 0, uz: 0, vx: 0, vz: 0 };
+          h.b = sk;
+          h.rel = rel;
+          h.ux = -ux;
+          h.uz = -uz;
+          h.vx = svx;
+          h.vz = svz;
+          if (this.hits.length < 8) this.hits.push(h);
+          if (rel >= SKICOL_CRASH) {
+            sk.fallT = this.rng.range(2.5, 5);
+            sk.fallStyle = sk.board ? 2 : this.rng.int(3);
+            sk.v *= 0.5;
+            this.colStats.playerCrashes++;
+            c.say(this.rng.pick(sk.kind === "kid" ? HIT_KID : HIT_ANGRY), sk.x, sk.y + sk.h + 0.3, sk.z, true, sk.kind === "kid" ? "Kid" : "Skier");
+          } else {
+            sk.v *= 0.4;
+            c.say(this.rng.pick(HIT_SOFT), sk.x, sk.y + sk.h + 0.3, sk.z, true, sk.kind === "kid" ? "Kid" : "Skier");
+          }
+        }
+      }
+    }
+    // static solids last, so the shoves above never leave it inside one: trunks / pylons
+    const x0 = sk.x, z0 = sk.z;
+    this.aX = sk.x;
+    this.aZ = sk.z;
+    forestRegistry.current?.eachTrunk(sk.x, sk.z, R, this.pushTrunk);
+    const tl = this.towerCells!.get(cellOf(sk.x, sk.z));
+    if (tl) for (const i of tl) this.pushTrunk(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2] + 0.3);
+    sk.x = this.aX;
+    sk.z = this.aZ;
+    const P = this.probe;
+    P.set(sk.x, 0, sk.z);
+    if (this.world.collide(P, R) && Number.isFinite(P.x + P.z)) {
+      sk.x = P.x;
+      sk.z = P.z;
+    }
+    if (sk.x !== x0 || sk.z !== z0) {
+      // keep it: shift its line by the lateral part so it slides past instead of grinding every frame
+      sk.av += (sk.x - x0) * nx + (sk.z - z0) * nz;
+      this.colStats.pushOuts++;
+    }
+    sk.y = this.world.heightAt(sk.x, sk.z);
+  }
+
+  private pushTrunk = (tx: number, tz: number, tr: number): void => {
+    const dx = this.aX - tx, dz = this.aZ - tz;
+    const m = 0.4 + tr;
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= m * m) return;
+    const d = Math.sqrt(d2) || 1e-3;
+    this.aX = tx + (dx / d) * m;
+    this.aZ = tz + (dz / d) * m;
+  };
+
+  /** (skicol) src/drive/impacts.ts: take the hits on the local player since last frame (reuse the objects). */
+  takeHits(fn: (h: SkierHit) => void): void {
+    for (const h of this.hits) {
+      fn(h);
+      this.hitPool.push(h);
+    }
+    this.hits.length = 0;
+  }
 
   // ------------------------------------------------------------ (skiers) lean + run-out
   private wallsC: Walls | null = null;
@@ -648,6 +969,16 @@ export class Skiers {
       px += (ox / d) * (1.2 - d);
       pz += (oz / d) * (1.2 - d);
     }
+    if (this.playerOut(c)) {
+      // (skicol) and the player: step aside, never through you
+      const ox = sk.x + mx - c.px, oz = sk.z + mz - c.pz;
+      const d2 = ox * ox + oz * oz;
+      if (d2 < 1.0 && d2 > 1e-8) {
+        const d = Math.sqrt(d2);
+        px += (ox / d) * (1 - d) * 3;
+        pz += (oz / d) * (1 - d) * 3;
+      }
+    }
     for (const q of this.queues.values())
       for (const m of q) {
         const ox = sk.x + mx - m.x, oz = sk.z + mz - m.z;
@@ -657,7 +988,7 @@ export class Skiers {
         px += (ox / d) * (1 - d);
         pz += (oz / d) * (1 - d);
       }
-    const pl = Math.hypot(px, pz), pmax = 1.5 * dt;
+    const pl = Math.hypot(px, pz), pmax = 2.5 * dt; // (skicol) was 1.5: quick enough to step out of your way
     if (pl > pmax) {
       px *= pmax / pl;
       pz *= pmax / pl;

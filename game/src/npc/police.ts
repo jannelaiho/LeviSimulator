@@ -126,7 +126,7 @@ export const POLICE_BLIPS: { x: number; z: number; car: boolean }[] = [];
 
 const RUN = 4.6;
 /** (police) seconds of the booking talk (sim/brawl.ts BUST_TALK) */
-const BUST_TALK_S = 5; // the player sprints 6.5 m/s on a road: easy to outrun
+const BUST_TALK_S = 5; // the player sprints 7.8 m/s on a road: easy to outrun
 const SEE_R = 120;
 const MAX_VANS = 2;
 /** grab: start within GRAB_R (after TOUCH_T in touch range), hold for GRAB_HOLD s, the player slips free past FREE_R */

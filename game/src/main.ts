@@ -52,7 +52,10 @@ import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
 import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
 import { XC_ENABLED } from "./sim/xcTrack"; // (xc) feature flag
+import { startBackgroundTicker } from "./ui/bgTicker"; // (bgtick)
 import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
+import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift bases + ski delivery app
+import { skiHireMenu } from "./sim/skiHire"; // (skis)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import type { Look } from "./npc/rig";
 import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
@@ -61,9 +64,11 @@ import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aur
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
 import { BankFx } from "./fx/bankFx"; // (banks)
+import { SkiSpray } from "./fx/skiSpray"; // (skifun) edge spray / landing puffs / snow dust at speed
 import { bankSupport } from "./sim/snowBank"; // (banks)
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
 import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
+import { LiftExitGlue } from "./player/liftExit"; // (liftexit) leave a lift mid-ride
 import { ForestGlue } from "./player/forestGlue"; // (forest) forest life: src/npc/forestLife.ts
 import { markerCtx, mountMarkerSetting } from "./ui/markers"; // (markers)
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
@@ -198,7 +203,7 @@ async function main(): Promise<void> {
     net.start(); // online multiplayer (after the intro)
     if (!loaded) {
       hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" }); // (uipolish) short toasts
-      hud.toast({ text: "Skis and lift pass: Ski Rental, just north of your hotel.", kind: "good" });
+      hud.toast({ text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (O) → SkiBuddy delivers.", kind: "good" }); // (skis)
     } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
   };
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
@@ -208,6 +213,7 @@ async function main(): Promise<void> {
   const profiles = new Profiles({ titleSlot: title.slot, hudRoot: hud.root, avatar, net, start: (fresh) => void startTrip(fresh) }); // (profiles)
   // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
   const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
+  const skiSpray = new SkiSpray(scene, (x, z) => world.heightAt(x, z)); // (skifun)
   const npcBatch = (npcs as unknown as { batch?: { sinkAt: ((x: number, y: number, z: number) => number) | null } }).batch;
   // (banks) NPCs wade through snowbanks instead of clipping into them: lifted onto the packed bank snow (boots in)
   if (npcBatch) npcBatch.sinkAt = (x, y, z) => {
@@ -326,6 +332,7 @@ async function main(): Promise<void> {
   const pickEntry = (e: MenuEntry) => {
     if (crime.onPick(e)) return; // jobs / hold-ups / pantti (src/player/crime.ts)
     if (shotski.onPick(e)) return; // (shotski) src/player/shotski.ts
+    if (skiHire.onPick(e)) return; // (skis) re-issue lost rental skis
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
     else commands.push({ type: "act", action: e.id as ActionId });
     interiors.onPick(e);
@@ -333,7 +340,7 @@ async function main(): Promise<void> {
   const openBooth = (liftName: string) => {
     menuKind = "booth";
     state.venueLine = "\"Day pass? Rental? Both? Cash is fine, card is finer.\"";
-    menu.open(`Ticket booth — ${liftName}`, "lift tickets & rental", venueMenu("booth"), pickEntry);
+    menu.open(`Ticket booth — ${liftName}`, "lift tickets & rental", [...skiHireMenu(state).filter((m) => m.kind === "action"), ...venueMenu("booth")], pickEntry); // (skis) + re-issue
     controls.unlock();
     controls.enabled = false;
   };
@@ -397,6 +404,7 @@ async function main(): Promise<void> {
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
+  const liftExit = new LiftExitGlue({ scene, simWorld, npcs, getState: () => state }); // (liftexit) E: let go / jump off
   const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
@@ -468,6 +476,19 @@ async function main(): Promise<void> {
       })
     : null;
   phone.extraApp = profiles.phoneApp(() => state); // (profiles) 5 · Profile: skills + wardrobe
+  // (skis) SkiBuddy rental huts (lift bases, XC start) + 6 · SkiBuddy ski delivery (src/player/skiHire.ts). After shotski / conga: chains net.onQuest
+  const skiHire = new SkiHire({
+    scene, world, npcs, net, interiors, events, commands, getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    openMenu: (title, sub, entries, line) => {
+      menuKind = null;
+      state.venueLine = line;
+      menu.open(title, sub, entries, pickEntry);
+      controls.unlock();
+      controls.enabled = false;
+    },
+  });
+  phone.skiApp = skiHire.phoneApp(); // (skis)
   // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
   profiles.onQuit = () => {
     if (!playing) return;
@@ -567,6 +588,7 @@ async function main(): Promise<void> {
       const ip = ice.prompt(state);
       if (ip !== null) return ip;
     }
+    if (p.liftDrop && !p.liftDrop.landed) return ""; // (liftexit) mid-air off a lift: no "Getting up…" yet
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "";
     const info = drive.info(state);
@@ -592,8 +614,12 @@ async function main(): Promise<void> {
   let wasInside = false;
   const pos = new THREE.Vector3();
 
-  const frame = (now: number) => {
-    requestAnimationFrame(frame);
+  // (bgtick) bg = a sim-only frame from the background ticker while the tab is hidden (no rendering)
+  const frame = (now: number, bg = false) => {
+    if (!bg) {
+      requestAnimationFrame(frame);
+      if (document.hidden) return; // (bgtick) the background ticker drives the game while hidden
+    }
     if (introPlaying) {
       last = now;
       return; // the intro runs its own render loop
@@ -695,6 +721,7 @@ async function main(): Promise<void> {
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
+    liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
     social.update(dt, state, playing, paused || menu.isOpen || phone.isOpen); // (social)
@@ -742,8 +769,10 @@ async function main(): Promise<void> {
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
+    skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
     net.update(dt, state, camera, clock);
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
+    skiSpray.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height); // (skifun)
     bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
     coat.update(paused ? 0 : dt); // (coat) narikka: jacketless look, wire bit, jackets on the rack, ticket / freezing HUD
@@ -753,11 +782,13 @@ async function main(): Promise<void> {
     shotski.late(dt, camera); // (shotski) bubbles
     conga.late(dt, camera); // (conga) bubbles
     gfx.setHour(skyHour); // (clock)
-    gfx.update(dt, pos);
-    if (!indoors) capFog(scene), distanceCull(scene, camera); // (mobile) no-ops on desktop
-    gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
-    restoreCull(); // (mobile)
-    phone.afterRender(renderer.domElement); // selfie snapshot (same frame as the render)
+    if (!bg) gfx.update(dt, pos); // (bgtick) shadows + the frame-time quality probe: a 10 Hz hidden tick must not read as a slow GPU
+    if (!bg) { // (bgtick) nothing to draw while hidden
+      if (!indoors) capFog(scene), distanceCull(scene, camera); // (mobile) no-ops on desktop
+      gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
+      restoreCull(); // (mobile)
+      phone.afterRender(renderer.domElement); // selfie snapshot (same frame as the render)
+    }
     effects.update(state, clock);
     audio.update(dt, state, camera, world, { playing, paused, menu: menu.isOpen, map: map.isOpen, help: help.isOpen, npcs });
 
@@ -774,9 +805,11 @@ async function main(): Promise<void> {
   // Initial camera so the title screen shows the village
   state.player.y = world.heightAt(spawn.x, spawn.z);
   requestAnimationFrame(frame);
+  startBackgroundTicker(() => frame(performance.now(), true)); // (bgtick) keep the world going in a hidden tab
 
   // Dev handle for testing from the console
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, minigames, social, shotski, conga, xc }; // (xc) (minigames) (shotski) (conga) // (moose)
 }

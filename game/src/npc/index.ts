@@ -260,6 +260,7 @@ export class NpcSystem {
 
   /** Automatic quality: shrink the NPC budget when frames are slow, grow it back with headroom. */
   private scaleQuality(): void {
+    if (typeof document !== "undefined" && document.hidden) { this.lastNow = 0; return; } // (bgtick) hidden-tab 10 Hz ticks are not slow frames
     const now = performance.now();
     const ft = this.lastNow ? now - this.lastNow : 16;
     this.lastNow = now;
@@ -405,6 +406,11 @@ export class NpcSystem {
   }
 
   // ---------------------------------------------------------------- crashes (src/drive/impacts.ts)
+
+  /** (skicol) NPC downhill skiers: hits on the local player (takeHits) and remote players to avoid (remote / remoteN), for src/drive/impacts.ts */
+  get skierCol(): Skiers {
+    return this.skiers;
+  }
 
   /** Everything a car / skier can hit: people, kids, reindeer (incl. moving skiers). Not vehicles. */
   hittables(out: Body[] = []): Body[] {

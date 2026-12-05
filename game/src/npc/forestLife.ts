@@ -13,15 +13,20 @@
  *      walkers with a guide, aurora photographers at night with tripods, a lost tourist (lead them to the village),
  *      and a couple of laavu (lean-to) sites with a campfire, makkara and jays.
  *
- * Pacing: a small animal every ~30-90 s and a bigger scene every ~3-6 min of play in the woods (outside ~300 m of the
- * village, in forest / on the fell), weighted by time of day. Budget: <= MAX_ANIMALS animals and <= MAX_SCENES scenes
+ * Pacing (v2, "I went to the woods and saw no animals"): a player who is outside always has a few animals around
+ * them, by zone (AMBIENT): 3-5 in the woods (a new one every ~6-14 s while below that), 2-3 at the forest edges /
+ * lake shores, 1-2 out on the open pistes / fell, and now and then one in the village itself (a hare in a yard, a
+ * fox crossing a street at night, ravens and jays, a squirrel by the cabins). They are spawned just off-screen to a
+ * side (spawnHidden) and then MOVE into view: hares bound in and sit, foxes lope in and listen for voles, ptarmigan
+ * and owls glide in and land, ravens circle overhead, squirrels dash in and sit up to scold you. Bigger scenes every
+ * ~3-6 min of play in the woods (outside the dense village core, in forest / on the fell), weighted by time of day. Budget: <= MAX_ANIMALS animals and <= MAX_SCENES scenes
  * near the player (fewer on LOW_END), distance LOD, despawn out of view. Local only (no network state), no per-frame
  * allocations in the steady state. Game glue (player sense, noise, toasts, rewards, selfies, tracks, debug):
  * src/player/forestGlue.ts. Debug: window.__levi.forest.
  */
 import * as THREE from "three";
 import type { World } from "../types";
-import { lodFor, unseen, type Body, type Ctx } from "./common";
+import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
 import { audio } from "../audio";
@@ -40,8 +45,7 @@ import * as M from "./forestModels";
 export const FOREST_LIFE = true;
 /** Village centre and the radius inside which the woods clock doesn't run / nothing spawns. */
 export const FOREST_VILLAGE = { x: -1450, z: -1800, r: 300 };
-/** seconds of woods time between small-animal spawns, and between bigger scenes */
-const ANIMAL_GAP: [number, number] = [30, 90];
+/** seconds of woods time between bigger scenes (small animals: AMBIENT below) */
 const SCENE_GAP: [number, number] = [180, 360];
 const FIRST_SCENE: [number, number] = [70, 130];
 const LOW = BUDGET.on;
@@ -55,6 +59,21 @@ const DRAW_ANIMAL = LOW ? 90 : 140;
 const DRAW_PEOPLE = LOW ? 220 : 320;
 /** laavu sites */
 const MAX_SITES = 3;
+
+/** (forest v2) where the player is, for the ambient wildlife */
+type Zone = "woods" | "edge" | "town" | "open" | "none";
+/** ambient animals kept alive near the player per zone (n) and seconds between new ones while below that (gap) */
+const AMBIENT: Record<Exclude<Zone, "none">, { n: number; gap: [number, number] }> = {
+  woods: { n: LOW ? 3 : 5, gap: [6, 14] },
+  edge: { n: LOW ? 2 : 3, gap: [9, 20] },
+  open: { n: LOW ? 1 : 2, gap: [25, 50] },
+  town: { n: 1, gap: [35, 80] },
+};
+/** buildings in the 3x3 block of 50 m cells around a point: >= CORE is the built-up village core (not "woods"), >= TOWN town */
+const CORE = 14;
+const TOWN = 3;
+/** ground animals running in from off-screen (m/s) */
+const ENTER_V: Partial<Record<AnimalKind, number>> = { hare: 7.5, fox: 4.5, squirrel: 4.5, capercaillie: 2.5 };
 /** Minimap: laavu / wilderness hut icons when near (src/ui/minimap.ts). */
 export const FOREST_POIS: { x: number; z: number }[] = [];
 const POI_POOL = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }];
@@ -78,6 +97,12 @@ const ANIMAL_W: Record<Daypart, Partial<Record<AnimalKind, number>>> = {
   0: { hare: 3, ptarmigan: 3, jay: 3, squirrel: 3, fox: 2, raven: 1.2, capercaillie: 1 },
   1: { hare: 3, fox: 3, ptarmigan: 2, jay: 1.5, squirrel: 1, raven: 1, capercaillie: 1 },
   2: { hare: 3, fox: 3, owl: 3, ptarmigan: 1 },
+};
+/** (forest v2) species by zone (the woods use ANIMAL_W): believable and occasional in town */
+const ZONE_W: Record<"edge" | "town" | "open", Record<Daypart, Partial<Record<AnimalKind, number>>>> = {
+  edge: { 0: { hare: 3, jay: 2, raven: 2, squirrel: 2, ptarmigan: 2, fox: 1 }, 1: { hare: 3, fox: 3, ptarmigan: 1.5, raven: 1, jay: 1, squirrel: 0.5 }, 2: { hare: 3, fox: 3, owl: 1.5 } },
+  town: { 0: { hare: 2, raven: 2.5, jay: 1.5, squirrel: 1.5, ptarmigan: 0.6 }, 1: { hare: 2, fox: 2, raven: 1.5, jay: 0.5 }, 2: { fox: 3, hare: 2, owl: 0.4 } },
+  open: { 0: { ptarmigan: 3, raven: 2, hare: 1 }, 1: { ptarmigan: 2, hare: 2, fox: 1, raven: 1 }, 2: { hare: 2, fox: 2 } },
 };
 const SCENE_W: Record<Daypart, Partial<Record<SceneKind, number>>> = {
   0: { hunters: 3, herder: 2, snowshoe: 2, chase: 2, scraps: 1.5, mob: 1.5, wolverine: 0.6, lost: 1 },
@@ -134,6 +159,8 @@ interface Animal {
   flock: number;
   /** body (only the dog is talkable / bumpable) */
   body: Body | null;
+  /** (forest v2) an ambient animal (recycled once left behind out of view) */
+  amb: boolean;
 }
 
 type PMode = "walk" | "stand" | "sit" | "ride" | "wave";
@@ -267,6 +294,11 @@ export class ForestLife {
   nextScene: number;
   private shotT = 60;
   private ambT = 8;
+  /** (forest v2) the player's zone (re-checked twice a second) and the built-up / lake-shore grids */
+  private zone: Zone = "none";
+  private zoneT = 0;
+  private built: Map<number, number> | null = null;
+  private shore = new Set<number>();
   /** pause spawning and hide everything (screenshots / debug) */
   paused = false;
   /** the player's latest sense (glue) */
@@ -277,7 +309,7 @@ export class ForestLife {
   /** a wolverine passes (x, z): moose nearby may react (glue) */
   onWolverine: ((x: number, z: number) => void) | null = null;
   vehicles: Vehicles | null = null;
-  readonly stats = { spawned: {} as Record<string, number>, scenes: {} as Record<string, number>, active: 0, people: 0, scenesActive: 0, inWoods: false, woodsT: 0, lastMs: 0 };
+  readonly stats = { spawned: {} as Record<string, number>, scenes: {} as Record<string, number>, active: 0, people: 0, scenesActive: 0, inWoods: false, woodsT: 0, lastMs: 0, zone: "none" as Zone, ambient: 0 };
   private inWoods = false;
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;
@@ -290,7 +322,7 @@ export class ForestLife {
   constructor(private world: World, seed: number) {
     this.rng = new Rng(seed);
     this.group.name = "forest-life";
-    this.nextAnimal = this.rng.range(12, 30);
+    this.nextAnimal = this.rng.range(3, 8);
     this.nextScene = this.rng.range(FIRST_SCENE[0], FIRST_SCENE[1]);
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const mk = (g: THREE.BufferGeometry, n: number, m: THREE.Material = mat, name = "forest-life") => {
@@ -325,7 +357,7 @@ export class ForestLife {
     for (let i = 0; i < MAX_ANIMALS; i++)
       this.animals.push({
         active: false, kind: "hare", x: 0, y: 0, z: 0, yaw: 0, v: 0, alt: 0, vy: 0, pitch: 0, roll: 0, state: "", st: 0, life: 0, phase: 0,
-        tx: 0, tz: 0, ax: 0, az: 0, ay: 0, other: null, scene: null, seed: i * 0.37, flap: 0, sink: 0, printD: 0, zig: 0, cool: 0, scale: 1, flock: 0, body: null,
+        tx: 0, tz: 0, ax: 0, az: 0, ay: 0, other: null, scene: null, seed: i * 0.37, flap: 0, sink: 0, printD: 0, zig: 0, cool: 0, scale: 1, flock: 0, body: null, amb: false,
       });
     for (let i = 0; i < MAX_PEOPLE; i++) {
       const p: Person = {
@@ -359,14 +391,49 @@ export class ForestLife {
   }
   /** Is (x, z) "the woods": outside the village, in forest or up on the fell. */
   woodsAt(x: number, z: number): boolean {
-    if (Math.hypot(x - FOREST_VILLAGE.x, z - FOREST_VILLAGE.z) < FOREST_VILLAGE.r) return false;
+    // (forest v2) only the dense village core is excluded (was: 300 m around the centre), so the woods right next to
+    // Sirkka and among the cabins count
+    if (this.builtAt(x, z) >= CORE) return false;
     return this.density(x, z) > 0.08 || this.world.heightAt(x, z) > 400;
   }
+  /** (forest v2) buildings in the 3x3 block of 50 m cells around (x, z) */
+  builtAt(x: number, z: number): number {
+    if (!this.built) this.buildGrids();
+    const i = Math.floor(x / 50), j = Math.floor(z / 50);
+    let n = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += this.built!.get((i + a + 500) * 2000 + j + b + 500) ?? 0;
+    return n;
+  }
+  private buildGrids(): void {
+    this.built = new Map();
+    const f = this.world.features;
+    for (const b of f.buildings) {
+      const p = b.points;
+      if (!p.length) continue;
+      let x = 0, z = 0;
+      for (const q of p) (x += q[0]), (z += q[1]);
+      const k = (Math.floor(x / p.length / 50) + 500) * 2000 + Math.floor(z / p.length / 50) + 500;
+      this.built.set(k, (this.built.get(k) ?? 0) + 1);
+    }
+    for (const l of f.lakes ?? []) for (const q of l.outline) this.shore.add((Math.floor(q[0] / 50) + 500) * 2000 + Math.floor(q[1] / 50) + 500);
+  }
+  /** (forest v2) the player's zone: woods / forest edge or lake shore / town / open (pistes, fell, fields) */
+  private zoneOf(c: Ctx): Zone {
+    const m = c.pmode;
+    if (m !== "walk" && m !== "ski" && m !== "drive" && m !== "crashed") return "none";
+    if (this.woodsAt(c.px, c.pz)) return "woods";
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI * 2;
+      if (this.woodsAt(c.px + Math.cos(a) * 60, c.pz + Math.sin(a) * 60)) return "edge";
+    }
+    if (this.shore.has((Math.floor(c.px / 50) + 500) * 2000 + Math.floor(c.pz / 50) + 500)) return "edge";
+    return this.builtAt(c.px, c.pz) >= TOWN ? "town" : "open";
+  }
   /** a spot an animal can be: woods, not a road / piste / building (roads and pistes allowed with `cross`) */
-  private okSpot(x: number, z: number, minForest = 0.05, cross = false): boolean {
+  private okSpot(x: number, z: number, minForest = 0.05, cross = false, town = false): boolean {
     const w = this.world;
     if (!Number.isFinite(x + z)) return false;
-    if (Math.hypot(x - FOREST_VILLAGE.x, z - FOREST_VILLAGE.z) < FOREST_VILLAGE.r - 40) return false;
+    if (!town && this.builtAt(x, z) >= CORE) return false; // (forest v2) was: 260 m around the village centre
     if (!cross && (w.isOnRoad(x, z) || w.pisteAt(x, z))) return false;
     _V.set(x, 0, z);
     if (w.collide(_V, 1.0)) return false;
@@ -426,6 +493,7 @@ export class ForestLife {
     a.scale = big * this.rng.range(0.93, 1.07);
     a.flock = 0;
     a.body = null;
+    a.amb = false;
     if (kind === "dog") {
       a.body = DOG_BODIES[this.animals.indexOf(a) % DOG_BODIES.length];
       a.body.onTalk = () => {
@@ -607,6 +675,89 @@ export class ForestLife {
       default:
         return this.newAnimal(kind, x, z, "sit");
     }
+  }
+
+  /**
+   * (forest v2) An ambient animal that the player actually SEES: pick a spot in view ahead (14-42 m), spawn the animal
+   * just off-screen to one side (never in view: spawnHidden, incl. the camera's look-ahead) and send it there. Ground
+   * animals run in ("enter"), birds glide in and land ("glide"), ravens circle overhead. Null if no spot.
+   */
+  spawnAmbient(c: Ctx, kind: AnimalKind, zone: Zone): Animal | null {
+    const r = this.rng, w = this.world;
+    const town = zone !== "woods";
+    // the view direction: from the (third-person) camera to the player
+    const vx = c.px - c.cam.x, vz = c.pz - c.cam.z;
+    const va = Math.hypot(vx, vz) > 0.5 ? Math.atan2(vz, vx) : Math.atan2(-Math.cos(c.pyaw), -Math.sin(c.pyaw));
+    // town: a squirrel needs trees, ptarmigan a piste nearby
+    if (kind === "squirrel" && zone === "town" && this.density(c.px, c.pz) < 0.03) kind = "hare";
+    // 1) the spot in view it ends up at
+    const minF = zone === "woods" && kind !== "ptarmigan" && kind !== "raven" ? 0.05 : 0;
+    let tx = 0, tz = 0, ok = false;
+    for (let k = 0; k < 14 && !ok; k++) {
+      const a = va + r.range(-0.42, 0.42), d = r.range(zone === "town" ? 14 : 18, zone === "town" ? 34 : 42);
+      tx = c.px + Math.cos(a) * d;
+      tz = c.pz + Math.sin(a) * d;
+      ok = this.okSpot(tx, tz, minF, kind === "fox" || kind === "raven", town) && !(zone === "town" && w.isOnRoad(tx, tz) && kind !== "fox" && kind !== "raven");
+    }
+    if (!ok) return null;
+    if (kind === "ptarmigan" && zone === "town" && !w.pisteAt(tx, tz)) kind = "raven";
+    const flier = BIRD.has(kind);
+    const alt0 = kind === "raven" ? r.range(16, 22) : kind === "owl" ? 7 : flier ? 5 : 0;
+    // 2) where it comes from: just outside the view, off to a side (a little behind at most)
+    let sx = 0, sz = 0;
+    ok = false;
+    for (let k = 0; k < 18 && !ok; k++) {
+      const a = va + (r.chance(0.5) ? 1 : -1) * r.range(1.05, 2.0), d = r.range(zone === "town" ? 22 : 26, kind === "raven" ? 85 : 55);
+      sx = c.px + Math.cos(a) * d;
+      sz = c.pz + Math.sin(a) * d;
+      if (!flier && !this.okSpot(sx, sz, 0, true, true)) continue;
+      ok = spawnHidden(c, sx, w.heightAt(sx, sz) + alt0, sz, 400, 20, 1.5);
+    }
+    if (!ok) return null;
+    const n = kind === "ptarmigan" ? (LOW ? 3 : 4 + r.int(3)) : kind === "jay" || kind === "raven" ? 1 + r.int(2) : 1;
+    let lead: Animal | null = null;
+    for (let i = 0; i < n; i++) {
+      const ox = i ? r.range(-3, 3) : 0, oz = i ? r.range(-3, 3) : 0;
+      const a = this.newAnimal(kind, sx + ox, sz + oz, flier ? "glide" : "enter");
+      if (!a) break;
+      a.amb = true;
+      a.tx = tx + ox;
+      a.tz = tz + oz;
+      a.yaw = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+      a.alt = alt0 + (i ? r.range(-0.6, 0.6) : 0);
+      a.zig = a.alt; // the glide's start height
+      a.ay = 0;
+      if (kind === "ptarmigan") a.flock = lead ? lead.flock : this.animals.indexOf(a) + 1;
+      if (kind === "owl") {
+        // glide in silently to a spruce top in view
+        this.perchOnTree(a, tx, tz, 14);
+        a.tx = a.x;
+        a.tz = a.z;
+        a.x = sx;
+        a.z = sz;
+        a.alt = a.zig = Math.max(alt0, a.ay + 1.5);
+      }
+      if (kind === "raven") {
+        a.state = "circle"; // circles over the spot in view, croaking
+        a.ax = tx;
+        a.az = tz;
+      }
+      lead ??= a;
+    }
+    return lead;
+  }
+  /** (forest v2) an entering / gliding ambient animal got where it was going: carry on with its usual life */
+  private arrived(a: Animal): void {
+    a.st = 0;
+    a.v = a.kind === "hare" ? a.v * 0.3 : a.v;
+    a.alt = a.kind === "owl" ? a.ay : 0;
+    a.ax = a.x;
+    a.az = a.z;
+    a.tx = a.x;
+    a.tz = a.z;
+    a.zig = 0;
+    a.state = a.kind === "hare" ? "sit" : a.kind === "fox" ? "listen" : a.kind === "squirrel" ? "situp" : a.kind === "owl" ? "perch" : a.kind === "jay" ? "flit" : "feed";
+    if (a.kind === "jay" && a.cool <= 0) audio.play("jayCall", _V.set(a.x, a.y + 1, a.z), { gain: 0.6, ref: 12 }), (a.cool = 4);
   }
 
   /** put a perched bird on top of the nearest small tree (silhouette against the sky) */
@@ -984,23 +1135,46 @@ export class ForestLife {
     const s = this.sense?.() ?? this.sense0;
     this.sense0 = s;
     const outside = c.pmode === "walk" || c.pmode === "ski" || c.pmode === "drive" || c.pmode === "crashed";
-    this.inWoods = outside && this.woodsAt(c.px, c.pz);
+    // (forest v2) the zone, twice a second
+    this.zoneT -= dt;
+    if (this.zoneT <= 0 || dt === 0) {
+      this.zoneT = 0.5;
+      const z = this.zoneOf(c);
+      // walking into busier country: the first animal soon
+      const rank = { none: 0, town: 1, open: 2, edge: 3, woods: 4 };
+      if (rank[z] > rank[this.zone] && z !== "town") {
+        this.animalT = 0;
+        this.nextAnimal = Math.min(this.nextAnimal, this.rng.range(3, 8));
+      }
+      this.zone = z;
+      this.stats.zone = z;
+    }
+    this.inWoods = outside && this.zone === "woods";
     this.stats.inWoods = this.inWoods;
     const dp = daypart(c.hour);
+    // (forest v2) ambient wildlife: keep a few animals around a player who is outside, arriving in view
+    if (dt > 0 && this.zone !== "none" && !this.paused) {
+      const cfg = AMBIENT[this.zone];
+      let n = 0;
+      for (const a of this.animals) if (a.active && a.amb && Math.hypot(a.x - c.px, a.z - c.pz) < 150) n++;
+      this.stats.ambient = n;
+      this.animalT += dt;
+      if (this.animalT >= this.nextAnimal) {
+        const k = n < cfg.n && this.looseCount() < MAX_LOOSE ? pickW(this.rng, this.zone === "woods" ? ANIMAL_W[dp] : ZONE_W[this.zone][dp]) : null;
+        if (k && this.spawnAmbient(c, k, this.zone)) {
+          this.animalT = 0;
+          this.nextAnimal = this.rng.range(cfg.gap[0], cfg.gap[1]) * (n === 0 ? 0.5 : 1);
+        } else this.animalT = this.nextAnimal - (k ? 1 : 2.5);
+      }
+    }
     if (dt > 0 && this.inWoods && !this.paused) {
       this.stats.woodsT += dt;
-      this.animalT += dt;
       this.sceneT += dt;
-      if (this.animalT >= this.nextAnimal) {
-        const k = pickW(this.rng, ANIMAL_W[dp]);
-        if (this.looseCount() < MAX_LOOSE && k && this.spawnAnimal(c, k)) {
-          this.animalT = 0;
-          this.nextAnimal = this.rng.range(ANIMAL_GAP[0], ANIMAL_GAP[1]);
-        } else this.animalT = this.nextAnimal - 3;
-      }
       if (this.sceneT >= this.nextScene) {
         const k = pickW(this.rng, SCENE_W[dp]);
-        if (k && (k !== "lost" || this.stats.woodsT - this.lostDone > 900) && this.startScene(c, k)) {
+        // (forest v2) the lost tourist only well away from the village
+        const far = Math.hypot(c.px - FOREST_VILLAGE.x, c.pz - FOREST_VILLAGE.z) > 550;
+        if (k && (k !== "lost" || (far && this.stats.woodsT - this.lostDone > 900)) && this.startScene(c, k)) {
           this.sceneT = 0;
           this.nextScene = this.rng.range(SCENE_GAP[0], SCENE_GAP[1]);
         } else this.sceneT = this.nextScene - 4;
@@ -1097,6 +1271,36 @@ export class ForestLife {
     const toP = Math.atan2(-dx, -dz);
     let want = 0, face = a.yaw, turn = 4, pitchT = 0, rollT = 0;
     const k = a.kind;
+    if (a.state === "enter" || a.state === "glide") {
+      // (forest v2) an ambient entrance from off-screen to a spot in view
+      const tdx = a.tx - a.x, tdz = a.tz - a.z, td = Math.hypot(tdx, tdz);
+      face = Math.atan2(-tdx, -tdz);
+      if (a.state === "enter") {
+        want = Math.min(ENTER_V[k] ?? 4, td * 1.5 + 0.8);
+        turn = 8;
+        pitchT = k === "fox" ? -0.1 : 0;
+        if (td < 1 || a.st > 18) this.arrived(a);
+        else if (this.threat(c, a, 7) > 1.3) {
+          this.arrived(a); // startled on the way in: its own flight reaction takes over next frame
+          if (k === "hare") this.bolt(c, a);
+        }
+      } else {
+        // level flight, sinking onto the spot over the last stretch; flapping, the owl silent and gliding
+        turn = 5;
+        want = (k === "owl" ? 6 : k === "jay" ? 6 : k === "capercaillie" ? 8 : 9) * Math.min(1, td / 5 + 0.25);
+        const altT = a.ay + Math.min(a.zig - a.ay, td * 0.35);
+        a.alt += (altT - a.alt) * Math.min(1, c.dt * 3);
+        a.flap = k === "owl" ? (Math.sin(a.life * 3) > 0.6 ? 0.6 : 0.15) : td > 10 ? (Math.sin(a.life * 2 + a.seed * 5) > -0.2 ? 1 : 0.2) : 1;
+        pitchT = td < 3 ? 0.3 : 0;
+        if (td < 0.5 || a.st > 25) {
+          this.arrived(a);
+          a.flap = 0;
+        } else if ((k === "ptarmigan" || k === "capercaillie") && td < 6 && this.threat(c, a, 10) > 0) {
+          this.arrived(a);
+          this.burst(c, a);
+        }
+      }
+    } else
     switch (k) {
       // ---------------------------------------------------------- hare
       case "hare": {
@@ -1583,9 +1787,26 @@ export class ForestLife {
         break;
       }
     }
+    // (forest v2) an ambient animal that has been around for a while moves on (so a player standing still also
+    // sees comings and goings): birds fly off, the flock bursts up, a hare or fox lopes away, a squirrel climbs
+    if (a.active && a.amb && !a.scene && a.life > 40 + a.seed * 35 && a.st > 3) {
+      const s0 = a.state;
+      if (s0 === "feed") this.burst(c, a);
+      else if (s0 === "sit" || s0 === "hop" || s0 === "listen" || s0 === "trot" || s0 === "flit" || s0 === "stare") this.leave(a);
+      else if (s0 === "situp") {
+        a.state = "climb";
+        a.st = 0;
+        let bd = 1e9;
+        forestRegistry.current?.eachTrunk(a.x, a.z, 12, (tx, tz) => {
+          const q = Math.hypot(tx - a.x, tz - a.z);
+          if (q < bd) (bd = q), (a.tx = tx), (a.tz = tz);
+        });
+        if (bd > 1e8) this.leave(a); // no tree: just goes
+      }
+    }
     if (!a.active) return;
-    // despawn safety: far away and out of sight
-    if (d > 200 && unseen(c, a.x, a.y, a.z, 400)) {
+    // despawn safety: far away and out of sight ((forest v2) ambient ones sooner, so new ones can come in near you)
+    if ((d > 200 || (a.amb && a.life > 25 && d > 110)) && unseen(c, a.x, a.y + a.alt, a.z, 400)) {
       a.active = false;
       return;
     }

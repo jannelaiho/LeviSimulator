@@ -1,5 +1,6 @@
 /** Third-person orbit camera with drunk sway. */
 import { prefs } from "../ui/prefs"; // (settings)
+import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
@@ -23,6 +24,16 @@ export class CameraRig {
    * aims between the player and it, so the body doesn't hide the target; null = normal follow */
   focus: THREE.Vector3 | null = null;
   private focusK = 0;
+  // (skifun) downhill speed feel: eased speed factor, lead into turns, carve roll, landing dip, FOV widening
+  private spdK = 0;
+  private lead = 0;
+  private roll = 0;
+  private dip = 0;
+  private dipV = 0;
+  private airVy = 0;
+  private airT = 0;
+  private fovAdd = 0;
+  private fovSet = 0;
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
@@ -77,15 +88,24 @@ export class CameraRig {
     if (!this.indoors && (p.mode === "walk" || p.mode === "ski" || p.mode === "lift")) this.follow(p.yaw, px, pz, dt, p.mode === "lift");
 
     let dist = p.mode === "lift" ? Math.max(this.dist, 9) : this.dist;
+    // (skifun) skiing fast: a slightly lower, closer chase (eased, so it breathes with the speed)
+    const skiing = SKIFUN_ENABLED && p.mode === "ski" && !p.butt && !this.indoors;
+    {
+      const u = THREE.MathUtils.clamp(((skiing ? p.speed : 0) - 6) / 15, 0, 1); // ≈ 22 → 76 km/h
+      this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
+    }
+    const sk = this.spdK;
+    const pitch = Math.max(Math.min(this.pitch, 0.1), this.pitch - 0.1 * sk);
+    dist *= 1 - 0.14 * sk;
     if (aim > 0) dist += (2.1 - dist) * aim; // (guns) in close over the shoulder
     this.lookH += ((p.mode === "crashed" ? 0.7 : 1.5) - this.lookH) * (1 - Math.exp(-3.5 * dt));
     // Don't put the camera inside a building or behind a hill: march out from the player (~0.35 m
     // steps) and stop just before the first wall, or where the line of sight dips into the terrain.
     {
-      const cp0 = Math.cos(this.pitch);
+      const cp0 = Math.cos(pitch);
       const sx = Math.sin(this.yaw) * cp0;
       const sz = Math.cos(this.yaw) * cp0;
-      const sy = Math.sin(this.pitch);
+      const sy = Math.sin(pitch);
       const y0 = py + this.lookH;
       const steps = Math.min(48, Math.max(6, Math.ceil(dist / 0.35)));
       // where the camera ends up vertically (raised off the ground) -> the actual line of sight
@@ -110,6 +130,14 @@ export class CameraRig {
       dist = Math.min(dist, this.freeDist);
     }
     this.target.set(px, py + this.lookH, pz);
+    // (skifun) at speed: look a little further down the slope and lead into the turn
+    this.lead += ((skiing ? p.steer : 0) * sk - this.lead) * (1 - Math.exp(-3 * dt));
+    if (sk > 0.001 || Math.abs(this.lead) > 0.001) {
+      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      this.target.x += fx * 2.2 * sk + Math.cos(p.yaw) * this.lead * 1.4;
+      this.target.z += fz * 2.2 * sk - Math.sin(p.yaw) * this.lead * 1.4;
+      this.target.y -= 0.2 * sk;
+    }
     // (molkky) ease in/out of the focus view
     this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));
     const fk = this.focusK > 0.001 ? this.focusK : 0;
@@ -131,10 +159,10 @@ export class CameraRig {
       this.target.z -= Math.sin(this.yaw) * 0.6 * aim;
       this.target.y += 0.1 * aim;
     }
-    const cp = Math.cos(this.pitch);
+    const cp = Math.cos(pitch);
     let cx = px + Math.sin(this.yaw) * cp * dist;
     let cz = pz + Math.cos(this.yaw) * cp * dist;
-    let cy = this.target.y + Math.sin(this.pitch) * dist;
+    let cy = this.target.y + Math.sin(pitch) * dist;
     if (fk) cy = Math.max(cy, py + 1.5 + 1.0 * fk); // (molkky) look down at the target from above head height
     const ground = heightAt(cx, cz) + 0.8;
     if (cy < ground) cy = ground;
@@ -159,7 +187,7 @@ export class CameraRig {
       // the smoothed position must not lag through a wall: never farther out than the free distance
       const ox = this.pos.x - px, oz = this.pos.z - pz;
       const oh = Math.hypot(ox, oz);
-      const maxH = Math.cos(this.pitch) * dist + 0.15;
+      const maxH = Math.cos(pitch) * dist + 0.15;
       if (oh > maxH && oh > 1e-3) {
         this.pos.x = px + (ox / oh) * maxH;
         this.pos.z = pz + (oz / oh) * maxH;
@@ -168,15 +196,44 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
+    // (skifun) landing: the camera dips with the knees (damped spring kicked by the impact speed)
+    if (skiing && !p.grounded) {
+      this.airT += dt;
+      this.airVy = Math.min(this.airVy, p.vy);
+    } else {
+      if (skiing && this.airT > 0.2) this.dipV -= Math.min(2.4, Math.max(0, -this.airVy - 1) * 0.22);
+      this.airT = 0;
+      this.airVy = 0;
+    }
+    if (this.dip !== 0 || this.dipV !== 0) {
+      const h = Math.min(dt, 1 / 30);
+      this.dipV += (-196 * this.dip - 16.8 * this.dipV) * h;
+      this.dip += this.dipV * h;
+      if (Math.abs(this.dip) < 1e-4 && Math.abs(this.dipV) < 1e-3) this.dip = this.dipV = 0;
+      this.camera.position.y += this.dip;
+      this.target.y += this.dip * 0.6;
+    }
     if (sh > 0) {
       // (guns / molkky) shift sideways: over the right shoulder (not smoothed: no lag when you turn)
       this.camera.position.x += Math.cos(this.yaw) * sh;
       this.camera.position.z -= Math.sin(this.yaw) * sh;
     }
     this.camera.lookAt(this.target);
+    // (skifun) carve roll into the turn, plus a fine high-frequency buzz from the snow that grows with speed (rougher
+    // off-piste and when skidding); off with the "camera sway" setting
+    this.roll += ((skiing && p.grounded ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
+    if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
+    if (skiing && p.grounded && sk > 0.01 && prefs.shake) {
+      const vx = p.vx, vz = p.vz, sp = Math.hypot(vx, vz);
+      const slip = sp > 1 ? Math.abs(Math.sin(p.yaw) * vz - Math.cos(p.yaw) * vx) / sp : 0;
+      const a = 0.0022 * sk * sk * (p.pisteId ? 1 : 1.8) * (1 + 2 * slip);
+      this.camera.rotateX(a * (Math.sin(time * 71) * 0.6 + Math.sin(time * 113 + 1.3) * 0.4));
+      this.camera.rotateY(a * 0.6 * (Math.sin(time * 89 + 0.7) * 0.6 + Math.sin(time * 131 + 2.1) * 0.4));
+    }
     // (guns) narrower field of view while aiming; restored when done
     if (aim > 0.001) {
-      if (!this.fovBase) this.fovBase = this.camera.fov;
+      if (!this.fovBase) this.fovBase = this.camera.fov - this.fovSet; // (skifun) without the speed widening
+      this.fovAdd = this.fovSet = 0;
       const f = this.fovBase * (1 - 0.28 * aim);
       if (Math.abs(this.camera.fov - f) > 0.01) {
         this.camera.fov = f;
@@ -186,6 +243,15 @@ export class CameraRig {
       this.camera.fov = this.fovBase;
       this.camera.updateProjectionMatrix();
       this.fovBase = 0;
+    } else if (SKIFUN_ENABLED) {
+      // (skifun) field of view widens gently with speed (+11° at ~75 km/h) on top of the player's FOV setting
+      this.fovAdd += (11 * sk - this.fovAdd) * (1 - Math.exp(-2 * dt));
+      const add = this.fovAdd > 0.02 ? this.fovAdd : 0;
+      if (add !== this.fovSet) {
+        this.camera.fov = prefs.fov + add;
+        this.camera.updateProjectionMatrix();
+        this.fovSet = add;
+      }
     }
     if (d > 0.1) {
       const roll = Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4;

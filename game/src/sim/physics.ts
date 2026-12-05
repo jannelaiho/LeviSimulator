@@ -7,6 +7,7 @@ import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
 import { stepXc } from "./xc"; // (xc) cross-country skis
 import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { SKIFUN_ENABLED } from "./skifunFlag"; // (skifun) feature flag
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
@@ -93,7 +94,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     const cy = inp.camYaw + drift;
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
-    let speed = inp.run ? 6.5 : 3.0;
+    let speed = inp.run ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish
     if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
@@ -271,7 +272,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
 
   // Drunk steering: delayed response + slow wobble
-  const rate = 12 * (1 - 0.85 * drunk) + 0.8;
+  const rate = (SKIFUN_ENABLED ? 16 : 12) * (1 - 0.85 * drunk) + 0.8; // (skifun) was 12: snappier edge-to-edge
   p.steer += (inp.right - p.steer) * (1 - Math.exp(-rate * dt));
   const wobble = drunk > 0.25 ? (drunk - 0.25) * 1.0 * Math.sin(s.time * 2.1) * Math.sin(s.time * 0.73 + 1) : 0;
   const steer = clamp(p.steer + wobble, -1, 1);
@@ -281,7 +282,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 
   // Turn rate: pivot at low speed, radius grows with speed (R = 4 + 0.55 v)
   const t = clamp(v / 5, 0, 1);
-  const yawRate = 1.6 * (1 - t) + t * clamp(v / (4 + 0.55 * v), 0.8, 2.0);
+  // (skifun) S + A/D at speed = skid turn / hockey stop: the skis pivot across the fall line much faster than they
+  // can carve, so they slide sideways and scrub speed (S alone, or slow, is still the snowplough)
+  const skidIn = SKIFUN_ENABLED && inp.forward < -0.1 && Math.abs(inp.right) > 0.3 && v > 4 && !p.butt && p.grounded;
+  const yawRate = (1.6 * (1 - t) + t * clamp(v / (4 + 0.55 * v), 0.8, 2.0)) * (skidIn ? 2.4 : 1);
   p.yaw -= steer * yawRate * dt * (p.grounded ? 1 : 0.15); // in the air A/D spin you instead (sim/tricks.ts)
   if (p.butt && p.grounded) {
     // no edges on a behind: you swing round to face down the fall line (A/D still nudge you)
@@ -305,10 +309,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   dy /= dl;
   dz /= dl;
 
-  p.plough = inp.forward < -0.1;
+  p.plough = inp.forward < -0.1 && !skidIn; // (skifun) skidding parallel is not a plough
   // W: double-pole for speed up to ~30 km/h; faster than that you tuck instead
   const poling = inp.forward > 0.1 && !p.butt && p.grounded && v < 8.5;
-  p.tuck = inp.forward > 0.1 && !poling && v > 8;
+  p.tuck = SKIFUN_ENABLED ? (inp.forward > 0.1 || (inp.run && inp.forward > -0.1)) && !poling && !p.butt && v > 8 : inp.forward > 0.1 && !poling && v > 8; // (skifun) Shift tucks too (W in the air flips)
 
   if (p.grounded) {
     // keep velocity on the surface
@@ -342,18 +346,40 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       const lx = p.vx - along * dx;
       const ly = p.vy - along * dy;
       const lz = p.vz - along * dz;
-      const grip = p.pisteId ? 7 : 4.5;
+      // (skifun) carve vs skid. Slip angle between the skis and the motion decides it: a clean carve (small slip)
+      // redirects nearly all the speed along the skis and the edge holds at speed; a skid (big slip: pivoted skis,
+      // S + A/D, a drunk wobble) has looser edges and scrubs the sideways part off as friction.
+      const latM = Math.hypot(lx, ly, lz);
+      const slipA = Math.atan2(latM, Math.abs(along));
+      const sk = clamp((slipA - 0.12) / 0.3, 0, 1); // 0 = carving .. 1 = skidding
+      const grip = SKIFUN_ENABLED ? (p.pisteId ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk) : p.pisteId ? 7 : 4.5;
       const keep = Math.exp(-grip * dt);
       p.vx = along * dx + lx * keep;
       p.vy = along * dy + ly * keep;
       p.vz = along * dz + lz * keep;
       const nv = Math.hypot(p.vx, p.vy, p.vz);
-      const target = nv + (v - nv) * 0.6 * (Math.abs(along) / v);
+      const target = nv + (v - nv) * (SKIFUN_ENABLED ? 0.97 - 0.82 * sk : 0.6) * (Math.abs(along) / v);
       if (nv > 1e-4) {
         const sc = target / nv;
         p.vx *= sc;
         p.vy *= sc;
         p.vz *= sc;
+      }
+      // skidding: sideways friction of the scraping edges (hockey stop ≈ 0.5 g + the lost redirect)
+      if (SKIFUN_ENABLED && sk > 0 && latM > 0.05) {
+        const lat2 = latM * keep;
+        const cut = Math.min(lat2, 0.5 * G * N.y * sk * dt);
+        const k2 = cut / latM;
+        p.vx -= lx * k2;
+        p.vy -= ly * k2;
+        p.vz -= lz * k2;
+      }
+      // a clean, committed carve on a slope pumps a little speed out of the turn
+      if (SKIFUN_ENABLED && !p.butt && sk < 0.3 && Math.abs(steer) > 0.4 && v > 6 && v < 24 && along > 0) {
+        const pump = 0.3 * (Math.abs(steer) - 0.4) / 0.6 * (1 - sk / 0.3) * clamp(Math.sqrt(1 - N.y * N.y) / 0.12, 0, 1);
+        p.vx += dx * pump * dt;
+        p.vy += dy * pump * dt;
+        p.vz += dz * pump * dt;
       }
     }
 
@@ -406,7 +432,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   p.z = nz;
   if (p.grounded) {
     // fly off lips when the ground drops away faster than our path
-    if (ny > h + 0.4 && v > 9) {
+    // (skifun) also off rollers: when the ground falls away faster than the path, and the hop it would make is
+    // worth having (apex ≳ 12 cm, ~0.3 s of air). Smaller crests the knees soak up.
+    const gap = ny - h;
+    if ((ny > h + 0.4 && v > 9) || (SKIFUN_ENABLED && gap > 0.012 && v > 10 && (gap / dt) * (gap / dt) > 2 * G * 0.12)) {
       p.grounded = false;
       p.airTime = 0;
       p.y = ny;

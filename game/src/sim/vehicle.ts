@@ -18,6 +18,7 @@ import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
 import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
+import { CAR_IN, carTraits, onLakeIce, SNOWCAR_ENABLED, stepSnowCar } from "./snowCar"; // (snowcar) tyre-grip model for wheeled vehicles
 
 /** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
 const BRAKE_MUL = 2.2;
@@ -537,6 +538,9 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     POS.z = v.z;
     if (w.collide(POS, 9)) v.offD = 3;
   }
+  // (snowcar) frozen lakes: thin wind-swept snow over ice, no powder to plough (and no ditch to trip in)
+  const lakeIce = SNOWCAR_ENABLED && !onRoad && !onPiste && onLakeIce(w, v.x, v.z);
+  if (lakeIce) v.offD = Math.min(v.offD, 8);
   // how deep the powder is: the ploughed verge (offD < 8 m) is fine, ~60 m into a field it's knee-deep
   const depth = !onRoad && !onPiste ? clamp((v.offD - 8) / 50, 0, 1) : 0;
   const deep = depth > 0;
@@ -570,6 +574,7 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     resist += 0.4; // skis on gravelled snow
   }
   if (v.kind === "kicksled" && onRoad) maxV = sp.maxV;
+  const resist0 = resist; // (snowcar) what the banks add on top
   // (banks) ploughing into a snowbank: the bank (under the body or the front bumper) drags you down hard
   {
     const fx0 = -Math.sin(v.yaw), fz0 = -Math.cos(v.yaw);
@@ -578,6 +583,30 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
       resist += vehicleBankDrag(v.kind, bh, v.vx * fx0 + v.vz * fz0);
       v.bank = bh; // render hint: snow kicked up (src/fx/bankFx.ts)
     } else if (v.bank) v.bank = 0;
+  }
+
+  // (snowcar) wheeled vehicles: tyre-grip model with drivetrains, wheelspin and slides (sim/snowCar.ts);
+  // snowmobiles, kick sleds and the groomer carry on with the model below
+  const traits = carTraits(v);
+  if (traits) {
+    const ci = CAR_IN;
+    ci.steer = steer;
+    ci.surface = onRoad ? "road" : lakeIce ? "ice" : onPiste || !deep ? "packed" : "powder";
+    ci.depth = depth;
+    ci.uphill = uphill;
+    ci.extraResist = resist - resist0;
+    ci.maxV = wrecked ? 4 : sp.maxV; // (the old deep-snow caps above don't apply)
+    ci.handbrake = !!inp.handbrake;
+    ci.N.x = N.x;
+    ci.N.y = N.y;
+    ci.N.z = N.z;
+    stepSnowCar(s, v, sp, traits, inp, w, dt);
+    updateSink(v, depth, v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw), dt);
+    collideVehicle(s, v, w);
+    groundFollow(s, v, w, dt); // (crash)
+    v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
+    if (v.damage >= 100 && !wrecked) toast(s, `The ${v.name} is wrecked. It limps on at walking pace, smoking like a sauna stove.`, "bad");
+    return;
   }
 
   // throttle / brake / reverse (S / down arrow brakes while rolling forward, then reverses)
@@ -1640,7 +1669,7 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   p.x = at[0];
   p.z = at[1];
   p.y = w.heightAt(at[0], at[1]);
-  toast(s, `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!`, "good");
+  toast(s, `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : " No skis? Phone (O) → SkiBuddy brings them."}`, "good"); // (skis)
 }
 
 function stepTaxi(s: SimState, w: SimWorld, dt: number): void {

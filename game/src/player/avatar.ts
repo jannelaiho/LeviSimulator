@@ -395,7 +395,7 @@ export class Avatar {
     this.prevDownT = b?.downT ?? 0;
     FIN.vx = p.vx;
     FIN.vz = p.vz;
-    FIN.air = 0;
+    FIN.air = crashed && !p.grounded && this.heightAt ? Math.max(0, p.y - this.heightAt(p.x, p.z)) : 0; // (liftexit) flailing on the way down off a chairlift
     FIN.lieYaw = p.yaw;
     if (crashed) {
       FIN.back = f ? f.back : null;

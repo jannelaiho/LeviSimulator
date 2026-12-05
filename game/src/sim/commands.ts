@@ -16,6 +16,8 @@ import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
 import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat"; // (coat) narikka
 import { CLUB_DOOR, clubConcept } from "./clubs"; // (clubs) door policy per club
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
+import { applySkiHireCommand, noteRental } from "./skiHire"; // (skis)
+import { exitLift } from "./liftExit"; // (liftexit)
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
 export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
@@ -145,6 +147,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
     }
 
+    case "liftExit": // (liftexit) leave the lift mid-ride (sim/liftExit.ts)
+      exitLift(s, w);
+      break;
+
     case "fastForward":
       p.fastForward = cmd.on;
       break;
@@ -198,6 +204,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       if (XC_ENABLED) applyXcCommand(s, cmd.cmd, w); // (xc) feature flag
       break;
 
+    case "skiHire": // (skis) sim/skiHire.ts
+      applySkiHireCommand(s, cmd, w);
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
       p.liftId = null;
@@ -241,12 +251,14 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
     if (st.xcSkis) line0 = "You hand back the skinny skis for proper downhill ones. "; // (xc) swap
     st.hasSkis = true;
     st.xcSkis = undefined; // (xc)
+    noteRental(s, "downhill"); // (skis) yours for the trip
   }
   if (xcKind) {
     // (xc) one pair at a time: the shop takes back whatever you had
     if (st.hasSkis) line0 = "You swap your skis at the counter. ";
     st.hasSkis = true;
     st.xcSkis = xcKind;
+    noteRental(s, xcKind); // (skis)
   }
   let line = line0 + pick(s, def.lines); // (xc) line0: ski swap note
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";

@@ -42,7 +42,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed"; // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski"; // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -122,6 +122,8 @@ export class Phone {
   private app: App | null = null;
   /** (profiles) a 5th app plugged in from outside (the character sheet, src/profiles) */
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
+  /** (skis) SkiBuddy ski delivery, the app after the profile (src/player/skiHire.ts); render runs on open (full) and twice a second */
+  skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   /** mirrored chat lines (from net.chat.log) */
@@ -198,6 +200,17 @@ export class Phone {
     }).observe(o.net.chat.log, { childList: true });
   }
 
+  /** (skis) apps on the home screen */
+  private appCount(): number {
+    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0);
+  }
+
+  /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
+  openApp(app: "ski" | "taxi"): void {
+    if (app === "ski" && !this.skiApp) return;
+    this.open(app);
+  }
+
   get isOpen(): boolean {
     return this.app !== null;
   }
@@ -258,8 +271,8 @@ export class Phone {
     }
     if (this.app === "selfie") return this.selfieKey(code);
     if (this.app === "home") {
-      const m = /^(Digit|Numpad)([1-5])$/.exec(code); // (profiles) 5 = extraApp
-      if (m && (m[2] !== "5" || this.extraApp)) {
+      const m = /^(Digit|Numpad)([1-6])$/.exec(code); // (profiles) 5 = extraApp (skis) 6 = SkiBuddy
+      if (m && (Number(m[2]) <= 4 || Number(m[2]) <= this.appCount())) {
         this.launch(Number(m[2]));
         return true;
       }
@@ -283,6 +296,7 @@ export class Phone {
     else if (n === 2) this.show("friends");
     else if (n === 3) this.show("selfie");
     else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
+    else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski"); // (skis)
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -323,6 +337,15 @@ export class Phone {
       case "taxi":
         this.renderTaxi(full);
         break;
+      case "ski": // (skis)
+        if (this.skiApp) {
+          if (full) this.skiApp.render(this.frame(this.skiApp.title, this.skiApp.foot), true);
+          else {
+            const b = this.scr.querySelector<HTMLElement>(".ph-body");
+            if (b) this.skiApp.render(b, false);
+          }
+        }
+        break;
       case "extra": // (profiles)
         if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title, this.extraApp.foot));
         break;
@@ -349,6 +372,7 @@ export class Phone {
       ["🗺️", "Moogle Maps", "map · events", "#1f5fae"],
     ];
     if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
+    if (this.skiApp) apps.push(["", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
     this.scr.innerHTML =
       `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">1–${apps.length} open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;

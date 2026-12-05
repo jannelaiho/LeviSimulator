@@ -26,7 +26,8 @@ import { VEHICLE_MASS } from "../sim/carCrash";
 import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
 import { currentVehicle, driveOf, registerImpact, VEHICLE_SPECS } from "../sim/vehicle";
-import { brawlState } from "../sim/brawl";
+import { applyBrawlCommand, brawlState } from "../sim/brawl"; // (skicol) applyBrawlCommand
+import type { SkierHit } from "../npc/skiers"; // (skicol)
 import { toast } from "../sim/state";
 import { audio } from "../audio";
 import type { Net } from "../net";
@@ -107,6 +108,7 @@ const DRUNK_EDGE = [
 ];
 
 const N = new THREE.Vector3();
+const HIT_BY_SKIER = ["A skier ploughs straight into you. Yard sale for two!", "Somebody on rental skis takes you out from behind. STRIKE!", "Hit by a skier! Skis, poles and apologies everywhere.", "A snowboarder cleans you up like a bowling pin."]; // (skicol)
 const PEOPLE_SKI = 4.2; // m/s (~15 km/h): above this skiing into something is a crash
 const CAR_HIT = 2.2; // m/s (~8 km/h): below this a car just nudges people
 
@@ -164,6 +166,7 @@ export class Impacts {
     this.crash.update(s, dt, paused);
     if (s.blackout || s.interior) return;
     this.remoteDeer(); // (deer crash)
+    this.npcSkiers(s); // (skicol) NPC downhill skiers that ran into you; remote players for them to avoid
     if (p.mode === "drive") {
       const v = currentVehicle(s);
       if (v) {
@@ -183,6 +186,55 @@ export class Impacts {
       if (p.mode === "ski") this.edges(s, dt);
     } else if (p.mode === "walk") this.walkSolid(s);
   }
+
+  // ---------------------------------------------------------------- (skicol) NPC skiers hitting the player
+  private skS: SimState | null = null;
+  private npcSkiers(s: SimState): void {
+    const sk = this.d.npcs.skierCol;
+    let n = 0;
+    if (this.net)
+      for (const r of this.net.remotes.map.values()) {
+        const c = r.cur;
+        if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
+        if (n >= sk.remote.length / 2) break;
+        sk.remote[n * 2] = c.x;
+        sk.remote[n * 2 + 1] = c.z;
+        n++;
+      }
+    sk.remoteN = n;
+    this.skS = s;
+    sk.takeHits(this.onSkierHit);
+  }
+  private onSkierHit = (h: SkierHit): void => {
+    const s = this.skS!;
+    const p = s.player;
+    this.hitT.set(h.b, this.time); // skiPeople() won't count the same contact twice
+    if (s.blackout || s.interior || (p.mode !== "ski" && p.mode !== "walk" && p.mode !== "crashed")) return;
+    const rel = Number.isFinite(h.rel) ? h.rel : 0;
+    const ux = h.ux, uz = h.uz;
+    if (rel >= PEOPLE_SKI) {
+      // both go down (the NPC already fell in npc/skiers.ts); harder hits throw you further
+      audio.play("thump", p, { gain: 0.9 });
+      this.d.npcs.pow(pick(SKI_POW), p.x, p.y + 1.4, p.z, rel > 8);
+      const line = pick(HIT_BY_SKIER);
+      if (rel >= 7 || p.mode === "crashed") this.flattened(s, this.d.simWorld, p.vx * 0.3 + h.vx * 0.55, p.vz * 0.3 + h.vz * 0.55, line);
+      else if (p.mode === "ski") {
+        this.yard.mute = 0.6;
+        crash(s, line);
+        p.vx = p.vx * 0.4 + h.vx * 0.45;
+        p.vz = p.vz * 0.4 + h.vz * 0.45;
+        p.vy = 0;
+      } else applyBrawlCommand(s, { a: "getHit", strength: 2, dx: ux, dz: uz, by: "skier", text: line }, this.d.simWorld);
+      this.stats.skiCrashes++;
+      return;
+    }
+    // slow: a shove and a wobble
+    audio.play("thump", p, { gain: 0.3 });
+    const k = 0.6 + rel * 0.35;
+    p.vx += ux * k;
+    p.vz += uz * k;
+    if (p.mode === "ski") p.wobble = Math.max(p.wobble ?? 0, 0.3 + rel * 0.08);
+  };
 
   private skiCrash(s: SimState, into: string, vx: number, vz: number, person: boolean): void {
     this.yard.mute = 0.6;

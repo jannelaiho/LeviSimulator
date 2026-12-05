@@ -8,6 +8,7 @@
  *   wide trail:   |  skate lane  u -HW..UC-0.65  | classic pair centred on UC (two grooves at UC ± GAUGE) |
  *   narrow trail: classic pair centred on u = 0, no skate lane.
  */
+import { Obstacles, routeTrail } from "./xcRoute"; // (xc) trail routing around the village
 import type { Pt, WorldFeatures } from "../types";
 
 /** (xc) feature flag: cross-country skiing (rental items, tracks, XC movement, NPCs, wire bits). ON (set false to hide it all). */
@@ -109,6 +110,45 @@ export function xcNet(f: WorldFeatures): XcNet {
   return n;
 }
 
+/** (xc) the trails exactly as OSM draws them (no rerouting): for the routing audit / tests */
+export function xcNetRaw(f: WorldFeatures): XcNet {
+  return build(f, false);
+}
+const OBS = new WeakMap<WorldFeatures, Obstacles>();
+/** (xc) buildings / roads / pistes / lift stations the trails keep clear of (cached) */
+export function xcObstacles(f: WorldFeatures): Obstacles {
+  let o = OBS.get(f);
+  if (!o) OBS.set(f, (o = new Obstacles(f)));
+  return o;
+}
+
+/** chaikin output -> points every STEP m + cumulative length */
+function resampleTrail(sm: Pt[]): { pts: Pt[]; xs: number[]; zs: number[]; cum: number[]; len: number } | null {
+  const xs: number[] = [sm[0][0]], zs: number[] = [sm[0][1]], cum: number[] = [0];
+  let acc = 0, carry = 0;
+  for (let i = 1; i < sm.length; i++) {
+    const [ax, az] = sm[i - 1], [bx, bz] = sm[i];
+    const l = Math.hypot(bx - ax, bz - az);
+    if (l < 1e-4) continue;
+    let d = STEP - carry;
+    while (d < l) {
+      xs.push(ax + ((bx - ax) * d) / l);
+      zs.push(az + ((bz - az) * d) / l);
+      cum.push(acc + d);
+      d += STEP;
+    }
+    carry = l - (d - STEP);
+    acc += l;
+  }
+  if (acc - cum[cum.length - 1] > 0.3) {
+    xs.push(sm[sm.length - 1][0]);
+    zs.push(sm[sm.length - 1][1]);
+    cum.push(acc);
+  }
+  if (xs.length < 2) return null;
+  return { pts: xs.map((x, i) => [x, zs[i]] as Pt), xs, zs, cum, len: acc };
+}
+
 function chaikin(pts: Pt[], iters: number): Pt[] {
   let a = pts;
   for (let k = 0; k < iters && a.length > 2; k++) {
@@ -123,7 +163,7 @@ function chaikin(pts: Pt[], iters: number): Pt[] {
   return a;
 }
 
-function build(f: WorldFeatures): XcNet {
+function build(f: WorldFeatures, route = true): XcNet {
   const trails: XcTrail[] = [];
   let total = 0;
   const raw = f.pistes.filter((p) => p.type === "nordic" && !p.area && p.points.length >= 2);
@@ -143,47 +183,35 @@ function build(f: WorldFeatures): XcNet {
     }
     flush();
   }
+  const obs = route ? xcObstacles(f) : null;
   for (const p of runs) {
     const sm = chaikin(p.points, 3);
-    // resample every STEP m
-    const xs: number[] = [sm[0][0]], zs: number[] = [sm[0][1]], cum: number[] = [0];
-    let acc = 0, carry = 0;
-    for (let i = 1; i < sm.length; i++) {
-      const [ax, az] = sm[i - 1], [bx, bz] = sm[i];
-      const l = Math.hypot(bx - ax, bz - az);
-      if (l < 1e-4) continue;
-      let d = STEP - carry;
-      while (d < l) {
-        xs.push(ax + ((bx - ax) * d) / l);
-        zs.push(az + ((bz - az) * d) / l);
-        cum.push(acc + d);
-        d += STEP;
-      }
-      carry = l - (d - STEP);
-      acc += l;
-    }
-    if (acc - cum[cum.length - 1] > 0.3) {
-      xs.push(sm[sm.length - 1][0]);
-      zs.push(sm[sm.length - 1][1]);
-      cum.push(acc);
-    }
-    if (xs.length < 2 || acc < 30) continue;
-    let near = Infinity;
-    for (let i = 0; i < xs.length; i += 3) near = Math.min(near, Math.hypot(xs[i] - VILLAGE[0], zs[i] - VILLAGE[1]));
-    const wide = acc >= WIDE_MIN_LEN;
-    trails.push({
-      id: p.id,
-      name: p.name,
-      xs: Float32Array.from(xs),
-      zs: Float32Array.from(zs),
-      cum: Float32Array.from(cum),
-      len: acc,
-      wide,
-      lit: /valaist/i.test(p.name) || near < LIT_NEAR,
-      hw: wide ? HW_WIDE : HW_NARROW,
-      uc: wide ? UC_WIDE : 0,
+    const r0 = resampleTrail(sm);
+    if (!r0 || r0.len < 30) continue;
+    const wide0 = r0.len >= WIDE_MIN_LEN;
+    // (xc) keep the corridor clear of buildings / roads / pistes / lifts (src/sim/xcRoute.ts): reroute or cut
+    const pieces: Pt[][] = obs ? routeTrail(obs, r0.pts, wide0 ? HW_WIDE : HW_NARROW, STEP) : [r0.pts];
+    pieces.forEach((pc, k) => {
+      const r = resampleTrail(pc);
+      if (!r || r.len < 30) return;
+      const { xs, zs, cum, len: acc } = r;
+      let near = Infinity;
+      for (let i = 0; i < xs.length; i += 3) near = Math.min(near, Math.hypot(xs[i] - VILLAGE[0], zs[i] - VILLAGE[1]));
+      const wide = wide0 && acc >= 120;
+      trails.push({
+        id: pieces.length > 1 ? `${p.id}~${k}` : p.id,
+        name: p.name,
+        xs: Float32Array.from(xs),
+        zs: Float32Array.from(zs),
+        cum: Float32Array.from(cum),
+        len: acc,
+        wide,
+        lit: /valaist/i.test(p.name) || near < LIT_NEAR,
+        hw: wide ? HW_WIDE : HW_NARROW,
+        uc: wide ? UC_WIDE : 0,
+      });
+      total += acc;
     });
-    total += acc;
   }
 
   // ---- grid of segments
@@ -313,8 +341,16 @@ function build(f: WorldFeatures): XcNet {
     const d0 = Math.hypot(t.xs[0] - VILLAGE[0], t.zs[0] - VILLAGE[1]);
     const d1 = Math.hypot(t.xs[n] - VILLAGE[0], t.zs[n] - VILLAGE[1]);
     const dir = d0 <= d1 ? 1 : -1;
-    const s0 = dir > 0 ? 6 : t.len - 6;
-    const out = Math.min(1250, Math.floor((t.len - 20) / 50) * 50);
+    // (xc) start in the open: off the end, clear of roads / car parks (the start area wants room round it)
+    const P0 = { x: 0, z: 0, tx: 0, tz: 0 };
+    let inset = 6;
+    if (obs)
+      for (; inset < Math.min(200, t.len / 3); inset += 2) {
+        pointAt(ci0, dir > 0 ? inset : t.len - inset, P0);
+        if (obs.roadSurfaceD(P0.x, P0.z) > 14 && obs.spotClear(P0.x, P0.z, t.hw + 4)) break;
+      }
+    const s0 = dir > 0 ? inset : t.len - inset;
+    const out = Math.min(1250, Math.floor((t.len - inset - 14) / 50) * 50);
     const gates: number[] = [];
     for (let d = 250; d < 2 * out; d += 250) gates.push(d);
     gates.push(2 * out);
@@ -346,6 +382,20 @@ function build(f: WorldFeatures): XcNet {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const lx = fz, lz = -fx; // left = -(right) = -(-fz, fx)
     kota = { x: x + lx * 14 - fx * 6, z: z + lz * 14 - fz * 6, yaw };
+    // (xc) an open spot: off every trail corridor, clear of buildings / roads / pistes (try left, then right, nearer
+    // or further and a little along)
+    if (obs) {
+      const H = {} as XcHit;
+      search: for (const side of [1, -1])
+        for (const d of [14, 18, 11, 22, 26])
+          for (const al of [-6, 0, -12, 6]) {
+            const kx = x + lx * d * side + fx * al, kz = z + lz * d * side + fz * al;
+            if (obs.spotClear(kx, kz, 6) && !at(kx, kz, H, 4)) {
+              kota = { x: kx, z: kz, yaw };
+              break search;
+            }
+          }
+    }
   }
   // ---- trail map boards: course start + the two trailheads nearest the village
   const boards: XcNet["boards"] = [];
@@ -371,6 +421,7 @@ function build(f: WorldFeatures): XcNet {
     if (boards.some((b) => Math.hypot(b.x - h.x, b.z - h.z) < 150)) continue;
     // beside the trail, 8 m in, facing back out along it
     const bx = h.x + h.tx * 8 - h.tz * (h.hw + 1.6), bz = h.z + h.tz * 8 + h.tx * (h.hw + 1.6);
+    if (obs && !obs.spotClear(bx, bz, 1)) continue; // (xc) not on a road / in a car park
     boards.push({ x: bx, z: bz, yaw: Math.atan2(h.tx, h.tz) });
   }
 

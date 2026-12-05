@@ -373,7 +373,7 @@ export class Wheels {
         : { icon: "🎿", label: "Skis off", sub: p.speed > 0.5 ? "stop first" : "click-clack", disabled: p.speed > 0.5, run: push({ type: "toggleSkis" }) }
       : walk && hasSkis
         ? { icon: "🎿", label: "Skis on", sub: p.onRoad ? "on the road? sure." : "clip in", run: push({ type: "toggleSkis" }) }
-        : { icon: "🎿", label: hasSkis ? "Skis" : "No skis", sub: hasSkis ? (inside ? "cloakroom has them" : "not now") : "rent at a booth", disabled: true };
+        : { icon: "🎿", label: hasSkis ? "Skis" : "No skis", sub: hasSkis ? (inside ? "cloakroom has them" : "not now") : "phone → SkiBuddy", disabled: true }; // (skis)
 
     // clockwise from the top
     return [drink, cig, weapon, free, phone, butt, skisDown, skis];

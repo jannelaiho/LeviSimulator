@@ -21,6 +21,7 @@ import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
 import { ITEMS, styleMenu, venueMenu } from "../sim/items";
+import { skiHireMenu } from "../sim/skiHire"; // (skis)
 import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { ClubFx, strobeLevel } from "./clubFx"; // (clubs)
@@ -670,8 +671,8 @@ export class InteriorSystem {
         return H.openMenu(lay.name, sub, styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), this.pickLine(copy.line));
       }
       case "counter": {
-        if (kind === "hotel") return H.openMenu(lay.name, "reception", this.itemsMenu(["coffee", "water", "glogi"]), "\"Welcome! Breakfast is 7–10, the sauna is on floor -1, the lift is on your left. It mostly works.\"");
-        if (kind === "rental") return H.openMenu(lay.name, "rental counter", venueMenu("rental"), "\"Boot size?\" the teenager asks, without looking up from a phone.");
+        if (kind === "hotel") return H.openMenu(lay.name, "reception · ski storage", [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })], "\"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too.\""); // (skis) hotel ski storage
+        if (kind === "rental") return H.openMenu(lay.name, "rental counter", [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")], "\"Boot size?\" the teenager asks, without looking up from a phone."); // (skis) + re-issue of lost rental skis
         if (kind === "shop") return H.openMenu(lay.name, "checkout", styleMenu("shop"), "\"Bag? Points card? Salmiakki?\" the cashier recites, in one breath."); // (venues)
         // (venues) restaurant / café / fast food / kiosk menus by style
         const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");

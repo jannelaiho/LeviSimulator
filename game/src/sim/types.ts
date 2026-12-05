@@ -114,6 +114,8 @@ export interface PlayerState {
   climb?: number;
   /** (banks) trip-into-a-bank cooldown (s) */
   bankHit?: number;
+  /** (liftexit) dropping off a lift mid-ride: airborne until it lands, then the landing / fall (sim/liftExit.ts) */
+  liftDrop?: import("./liftExit").LiftDrop | null;
 }
 
 export interface Stats {
@@ -131,6 +133,8 @@ export interface Stats {
   carrots?: number;
   /** (xc) the skis you have are cross-country skis of this kind (absent = downhill skis; sim/xc.ts) */
   xcSkis?: "classic" | "skate";
+  /** (skis) rented for the whole trip: the kind of pair on your rental contract (sim/skiHire.ts). Lost skis are re-issued cheaply. */
+  skiRental?: "downhill" | "classic" | "skate";
 }
 
 export type ToastKind = "info" | "good" | "bad" | "drunk";
@@ -250,6 +254,8 @@ export type Command =
   | { type: "toggleSkis"; butt?: boolean }
   | { type: "rideLift"; liftId: string }
   | { type: "fastForward"; on: boolean }
+  /** (liftexit) let go / jump off / try the gondola door mid-ride (sim/liftExit.ts) */
+  | { type: "liftExit" }
   | { type: "act"; action: ActionId }
   | { type: "teleport"; x: number; z: number; yaw?: number }
   /** Vehicles / taxi / stolen skis (sim/vehicle.ts) */
@@ -277,4 +283,6 @@ export type Command =
   /** (xc) course start / abort, kota drink (sim/xc.ts) */
   | { type: "xc"; cmd: import("./xc").XcCommand }
   /** (coat) hand in / collect the jacket at the coat check (sim/coat.ts) */
-  | { type: "coat"; cmd: import("./coat").CoatCommand };
+  | { type: "coat"; cmd: import("./coat").CoatCommand }
+  /** (skis) SkiBuddy delivery handover / re-issue lost rental skis (sim/skiHire.ts) */
+  | import("./skiHire").SkiHireCommand;

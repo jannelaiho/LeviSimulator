@@ -31,6 +31,9 @@ import { skyNight, vehicleLighting } from "./vehicleLook"; // (vehicles)
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
+import { Roost } from "../fx/roost"; // (snowcar) wheel roost / slide spray
+import { carTraits, SNOWCAR_ENABLED } from "../sim/snowCar"; // (snowcar)
+import { lakeAt } from "../sim/iceField"; // (snowcar)
 import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
 
 export interface DriveDeps {
@@ -125,6 +128,7 @@ export class DriveSystem {
   private chaserShoutT = 0;
   private fleers: Fleer[] = [];
   private puffs: Puff[] = [];
+  private roost: Roost; // (snowcar)
   private puffI = 0;
   private hidden = new Set<number>();
   private hood = false;
@@ -166,6 +170,7 @@ export class DriveSystem {
     this.group.name = "drive";
     d.scene.add(this.group);
     this.hud = new DriveHud(d.hudRoot);
+    this.roost = new Roost(this.group); // (snowcar)
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
       const s = new THREE.Sprite(mat.clone());
@@ -640,7 +645,7 @@ export class DriveSystem {
       }
       const isCur = v === cur;
       m.body.visible = !(isCur && this.hood); // first-person: no car body in the way
-      this.place(m, isCur ? pos.x : v.x, isCur ? pos.z : v.z, v.yaw, v.kind, v.steer, isCur ? v.speed : 0, dt);
+      this.place(m, isCur ? pos.x : v.x, isCur ? pos.z : v.z, v.yaw, v.kind, v.steer, isCur ? v.speed : 0, dt, isCur ? (v.wspin ?? 0) : 0, carTraits(v)?.drive ?? 2); // (snowcar) driven wheels spin up
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // (crash) car alarm blink
       setModelLights(m, isCur, dark); // (vehicles)
@@ -661,6 +666,8 @@ export class DriveSystem {
       if (v.damage >= 50 && !paused) this.smoke(m, v.damage, dt);
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // (crash) dents, bumpers, glass, airbag, rollover pose
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life)); // sinking into deep snow
+      // (snowcar) roost from spinning wheels, spray from slides, bow wave in powder
+      if (!paused && (isCur || v.rolling) && !v.flip && !v.air && carTraits(v)) this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
     for (const [id, m] of this.models)
       if (!live.has(id)) {
@@ -763,6 +770,7 @@ export class DriveSystem {
       }
     }
 
+    this.roost.update(paused ? 0 : dt); // (snowcar)
     // smoke puffs
     for (const pf of this.puffs) {
       if (!pf.s.visible) continue;
@@ -887,7 +895,7 @@ export class DriveSystem {
     this.place(this.rideCam!, r.x, r.z, r.yaw, r.kind, 0, 0, dt);
   }
 
-  private place(m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number): void {
+  private place(m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number, wspin = 0, drv = 2): void {
     const sp = VEHICLE_SPECS[kind];
     const w = this.d.world;
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -905,7 +913,9 @@ export class DriveSystem {
     if (m.wheelR > 0)
       for (const wh of m.wheels) {
         const spin = wh.getObjectByName("spin");
-        if (spin) spin.rotation.x -= (speed / m.wheelR) * dt;
+        // (snowcar) the driven wheels (FWD front, RWD rear, AWD all) turn faster than the ground when spinning
+        const ws = SNOWCAR_ENABLED && wspin > 0 && (drv === 2 || (drv === 0) === m.frontWheels.includes(wh)) ? wspin * (speed < -0.3 ? -1 : 1) : 0;
+        if (spin) spin.rotation.x -= ((speed + ws) / m.wheelR) * dt;
       }
   }
 
@@ -1040,7 +1050,8 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
-    const yaw = v ? v.yaw : ride ? ride.yaw : d.taxi?.yaw ?? p.yaw;
+    // (snowcar) the chase camera follows halfway between the body and where the car is actually going, so a slide shows
+    const yaw = v ? v.yaw - (SNOWCAR_ENABLED ? THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : 0) : ride ? ride.yaw : d.taxi?.yaw ?? p.yaw;
     const speed = v ? v.speed : ride ? ride.speed : d.taxi?.speed ?? 0;
     if (!m) return false;
     if (!this.wasDriving) {

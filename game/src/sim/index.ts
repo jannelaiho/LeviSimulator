@@ -12,6 +12,7 @@ import { stepPee, peeWalk } from "./pee"; // (pee) peeWalk: bursting wobble
 import { tickShotSki } from "./shotski"; // (shotski)
 import { tickXc } from "./xc"; // (xc) cross-country skiing
 import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { stepLiftDrop } from "./liftExit"; // (liftexit)
 import { tickCoat } from "./coat"; // (coat) narikka: cold without the jacket, sweat with it
 import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
 import type { Command, SimInput, SimState, SimWorld } from "./types";
@@ -40,7 +41,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     const swimming = stepIce(s, input, w, dt); // in a hole in the lake ice (sim/ice.ts)
     const peeing = stepPee(s, input, dt); // (pee) bladder; standing still while going (sim/pee.ts)
     if (s.blackout) stepBlackout(s, w, dt);
-    else if (!stunned && !swimming) {
+    else if (!stunned && !swimming && !stepLiftDrop(s, w, dt)) { // (liftexit) mid-air off a lift: sim/liftExit.ts
       switch (p.mode) {
         case "walk":
           stepWalk(s, peeing ? PEE_STILL : peeWalk(s, input), w, dt); // (pee)

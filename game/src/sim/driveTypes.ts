@@ -71,6 +71,11 @@ export interface VehicleState {
   alarm?: number;
   /** how far the body has sunk into deep snow (m, render hint; see vehicleSink() in sim/vehicle.ts) */
   sink?: number;
+  /** (snowcar) yaw rate rad/s (d yaw / dt) of the tyre-grip model (sim/snowCar.ts) */
+  yawV?: number;
+  /** (snowcar) render / audio hints: driven-wheel spin over ground speed (m/s), body slip angle (rad, + = sliding right) */
+  wspin?: number;
+  slip?: number;
   /** tumbling / lying on its side or roof (null = on its wheels) */
   flip?: FlipState | null;
 }

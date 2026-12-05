@@ -1,4 +1,5 @@
 /** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
+import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import { clockString, day, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
@@ -92,6 +93,7 @@ export class Hud {
     this.toasts = el("div", "toasts", this.root);
   }
 
+  private runTop = 0; // (skifun)
   update(s: SimState, piste: PisteData | null, prompt: string, showLockHint: boolean): void {
     const st = s.stats;
     const p = s.player;
@@ -117,8 +119,12 @@ export class Hud {
     this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
 
     setText(this.mode, (p.butt && p.mode === "ski" ? "Butt-sliding" : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
+    // (skifun) top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
+    if (SKIFUN_ENABLED && p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
+    else if (p.mode !== "crashed") this.runTop = 0;
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
-      setHTML(this.speed, `${Math.round(p.speed * 3.6)}<small> km/h</small>`);
+      const top = this.runTop >= 25 && p.mode !== "lift" && this.runTop - p.speed * 3.6 >= 3 ? ` · top ${Math.round(this.runTop)}` : "";
+      setHTML(this.speed, `${Math.round(p.speed * 3.6)}<small> km/h${top}</small>`);
     } else setHTML(this.speed, "");
     if (p.mode === "ski" || p.mode === "crashed") {
       if (piste) {

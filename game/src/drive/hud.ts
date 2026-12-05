@@ -1,6 +1,7 @@
 /** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning, taxi picker and the taxi fade. */
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS } from "../sim/vehicle";
+import { carTraits } from "../sim/snowCar"; // (snowcar) drivetrain tag
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
@@ -258,7 +259,8 @@ export class DriveHud {
       key = `${kmh}|${gear}|${v.name}|${Math.round(Math.min(100, v.damage))}|${tags.join(",")}`;
       if (key !== this.last) {
         this.speed.innerHTML = `<span class="drv-gear">${gear}</span>${kmh}<small>km/h</small>`;
-        this.name.textContent = v.name;
+        const tr = carTraits(v); // (snowcar)
+        this.name.textContent = tr ? `${v.name} · ${tr.tag}` : v.name;
         this.dmg.style.width = `${Math.min(100, v.damage)}%`;
         this.tag.textContent = tags.join(" · ");
       }

@@ -4,6 +4,7 @@
  */
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
+import { drawSkiPois } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
 import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
 
 const STATIC = 2048;
@@ -324,6 +325,7 @@ export class TrailMap {
     }
 
     drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
+    drawSkiPois(c, (x, z) => this.toScreen(x, z), 1, S, S, { labels: this.span < 1400, size: this.span > 2500 ? 4.5 : 6 }); // (skis)
 
     // other players: a dot in their jacket colour with the nickname (faded when indoors)
     c.font = `700 13px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;

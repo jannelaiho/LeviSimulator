@@ -77,11 +77,10 @@ function checkNewDay(s: SimState): void {
   const d = day(s);
   if (d <= s.lastDay) return; // (clock) "<=": the online clock may step back a few minutes when it syncs; never re-run a day
   s.lastDay = d;
-  if (s.stats.hasLiftPass || s.stats.hasSkis) {
+  // (skis) rental skis are yours for the whole trip (sim/skiHire.ts); only the lift pass is a day pass
+  if (s.stats.hasLiftPass) {
     s.stats.hasLiftPass = false;
-    s.stats.hasSkis = false;
-    if (s.player.mode === "ski") s.player.mode = "walk";
-    toast(s, `Day ${d}: your lift pass and ski rental expired. Lapland capitalism never sleeps.`);
+    toast(s, `Day ${d}: your lift pass expired. Your rental skis didn't: they're yours for the trip.`);
   }
 }
 

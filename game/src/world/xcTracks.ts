@@ -12,7 +12,7 @@ import type { WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { MeshBuilder, Proto } from "./mesh";
-import { GAUGE, GROOVE_HW, xcNet, type XcNet } from "../sim/xcTrack";
+import { GAUGE, GROOVE_HW, xcNet, xcObstacles, type XcNet } from "../sim/xcTrack";
 import { BUDGET } from "../render/budget";
 
 const CHUNK = 500;
@@ -54,6 +54,8 @@ export class XcTracks {
   constructor(private hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[], tu: TerrainUniforms, heightTex: THREE.Texture, detailTex: THREE.Texture) {
     this.group.name = "xc-tracks";
     const net = (this.net = xcNet(f));
+    const obs = xcObstacles(f); // (xc) keep stakes / lamps / plates off the roads at crossings
+    const offRoad = (x: number, z: number) => obs.roadSurfaceD(x, z) > 0.8;
     const half = hf.half;
 
     // ---- lamps first (their light is baked into the ribbon vertices too)
@@ -65,6 +67,7 @@ export class XcTracks {
         net.pointAt(ti, s, P);
         const o = -(t.hw + 1.3); // left side
         const x = P.x - P.tz * o, z = P.z + P.tx * o;
+        if (!offRoad(x, z)) continue;
         lamps.push({ x, y: hf.heightAt(x, z), z, yaw: Math.atan2(P.x - x, P.z - z) });
       }
     });
@@ -100,8 +103,24 @@ export class XcTracks {
       if (!b) bufs.set(key, (b = new Buf()));
       const across = t.wide ? [-1, -0.62, -0.3, 0, 0.3, 0.62, 1] : [-1, -0.45, 0, 0.45, 1];
       const cols = across.length;
+      // (xc) where the trail crosses a road the groomed ribbon stops at the road edge (ploughed asphalt between)
+      const gap = new Uint8Array(n);
+      for (let i = 0; i < n; i++) gap[i] = obs.roadSurfaceD(t.xs[i], t.zs[i]) < t.hw * 0.6 ? 1 : 0;
+      const gapD = new Float32Array(n).fill(1e9);
+      for (let i = 0, last = -1e9; i < n; i++) {
+        if (gap[i]) last = t.cum[i];
+        gapD[i] = t.cum[i] - last;
+      }
+      for (let i = n - 1, last = 1e9; i >= 0; i--) {
+        if (gap[i]) last = t.cum[i];
+        gapD[i] = Math.min(gapD[i], last - t.cum[i]);
+      }
       let prev = -1;
       for (let i = 0; i < n; i++) {
+        if (gap[i]) {
+          prev = -1;
+          continue;
+        }
         const j0 = Math.max(0, i - 1), j1 = Math.min(n - 1, i + 1);
         let tx = t.xs[j1] - t.xs[j0], tz = t.zs[j1] - t.zs[j0];
         const tl = Math.hypot(tx, tz) || 1;
@@ -109,7 +128,7 @@ export class XcTracks {
         tz /= tl;
         const rx = -tz, rz = tx; // right of the drawing direction (xcTrack u)
         // soft end fade: shrink the corridor over the last metres so ends don't look cut off
-        const endD = Math.min(t.cum[i], t.len - t.cum[i]);
+        const endD = Math.min(t.cum[i], t.len - t.cum[i], gapD[i] - 2);
         const row = b.pos.length / 3;
         for (const c of across) {
           const u = c * t.hw;
@@ -162,12 +181,14 @@ export class XcTracks {
         const side = k % 2 ? 1 : -1;
         const o = side * (t.hw + 0.5);
         const x = P.x - P.tz * o, z = P.z + P.tx * o;
+        if (!offRoad(x, z)) continue;
         stakes.push({ x, y: hf.heightAt(x, z), z, c: (k >> 1) % 2 });
       }
       for (let s = PLATE_STEP; s < t.len - 30; s += PLATE_STEP) {
         net.pointAt(ti, s, P);
         const o = t.hw + 0.75;
         const x = P.x - P.tz * o, z = P.z + P.tx * o;
+        if (!offRoad(x, z)) continue;
         // plate faces along the trail (readable coming either way: two-sided)
         plates.push({ x, y: hf.heightAt(x, z), z, yaw: Math.atan2(P.tx, P.tz), label: Math.min(7, Math.round(s / 500) - 1) });
       }

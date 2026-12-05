@@ -72,10 +72,12 @@ export class HelpScreen {
       ["Space", "Jump · handbrake · shot ski: drink on \"KIPPIS\" (green zone)"],
       ["E / hold E", "Do the obvious thing (enter, talk, ride, get in, pick up) · hold: brush / push a car"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put down"],
+      ["E on a lift", "Let go of the T-bar · jump off the chair (mind the height) · try the gondola door · Space: fast-forward"], // (liftexit)
       ["F / G", "Punch (hold F: haymaker) · shove · gun: G aim, F fire (hold for more)"],
       ["R (hold)", "Throw what you carry (chair, bottle, drink…): hold to wind up, release to throw · E picks it up again"], // (throw)
       ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use equipment slot"],
-      ["O / M", "Phone (taxi, friends, selfie, tow, profile & skills) · map & events"], // (profiles) 5 · Profile
+      ["O / M", "Phone (taxi, friends, selfie, tow, profile & skills, SkiBuddy ski delivery) · map & events"], // (profiles) 5 · Profile (skis) 6 · SkiBuddy
+      ["Skis", "SkiBuddy huts at every lift base + the XC start (blue ski sign on the map), hotel receptions, Ski Rental · or phone → SkiBuddy delivers · rentals last the whole trip, lost pairs €8"], // (skis)
       ["T", "Chat"],
       ["U / K", "Online: go to / skip what other players are up to · accept / decline an invite (invite them: phone → WhatsSnow)"], // (social)
       ["E at a game", "Darts & arm wrestling (bar games room) · ice fishing (lake hut) · mölkky (by the square) · Esc quits"], // (minigames)
@@ -90,7 +92,7 @@ export class HelpScreen {
       "help",
       `<div class="card"><h2>How to Lapland</h2>
        <table>${rows.map(([k, v]) => `<tr><td>${keycaps(k)}</td><td>${v}</td></tr>`).join("")}</table>
-       <div class="menu-foot"><span>Rent skis at a ticket booth. Too drunk = blackout. Trouble = poliisi.</span><span>H / Esc to close</span></div></div>`,
+       <div class="menu-foot"><span>Skis: any SkiBuddy hut or the app. Too drunk = blackout. Trouble = poliisi.</span><span>H / Esc to close</span></div></div>`,
     );
     this.o.addEventListener("click", () => this.toggle(false));
   }

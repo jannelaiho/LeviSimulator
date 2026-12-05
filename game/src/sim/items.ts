@@ -433,18 +433,18 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["Warm rice wine in a tiny cup. Like glögi went on a gap year.", "Kanpai! (Kippis, but further east.)"],
   },
   rental: {
-    name: "Ski rental (day)",
+    name: "Ski rental (whole trip)", // (skis) was "(day)": rentals no longer expire at midnight
     price: 45,
     lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
   },
   // (xc) cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
   xcclassic: {
-    name: "Cross-country skis, classic (day)",
+    name: "Cross-country skis, classic (whole trip)", // (skis)
     price: 29,
     lines: ["Long skinny skis with grip wax, light boots, poles up to your armpits. Q to put them on, then find the latu (dashed blue on the map)."],
   },
   xcskate: {
-    name: "Cross-country skis, skate (day)",
+    name: "Cross-country skis, skate (whole trip)", // (skis)
     price: 32,
     lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
   },

@@ -383,6 +383,7 @@ export class RemotePlayer {
       const gb = bk > 0.01 ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk)) : g;
       y = s.y < g - 0.6 ? s.y : gb; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y; // (gait) on-foot jumps show their height
+      if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y; // (liftexit) falling off a chairlift: in the air
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
@@ -550,6 +551,7 @@ export class RemotePlayer {
       this.upT = flags & F.gettingUp ? this.upT + dt : 0;
       FIN.vx = this.velX;
       FIN.vz = this.velZ;
+      FIN.air = mode === "crashed" && !grounded ? Math.max(0, y - world.heightAt(s.x, s.z)) : 0; // (liftexit) flail on the way down
       FIN.lieYaw = s.yaw;
       FIN.back = !(flags & F.tuck);
       FIN.hands = down && (flags & F.plough) !== 0;

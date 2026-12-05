@@ -38,6 +38,7 @@ import type { StrikeHooks, StrikeInfo } from "./brawl";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
 import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
 import { placeThrown } from "./throwProps"; // (throw) thrown weapons lie as they settled
+import { TOUCH } from "../ui/device"; // (touch2)
 import { escapeHtml } from "../ui/hud";
 import { PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns"; // (guns)
@@ -188,10 +189,11 @@ export class CrimeGlue implements StrikeHooks {
   private registerActions(): void {
     const plain = (h: string) => h.replace(/^<b>E<\/b>: /, "");
     // rob / pick up / fence / pickpocket / busk: whatever target() finds (one action per priority band)
-    const band = (id: string, priority: number, kinds: Target["k"][]) =>
+    const band = (id: string, priority: number, kinds: Target["k"][], minor = false) =>
       registerAction({
         id,
         priority,
+        minor, // (touch2)
         label: (s) => {
           const t = this.target(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
@@ -203,7 +205,7 @@ export class CrimeGlue implements StrikeHooks {
         },
       });
     band("crime:rob", PRIORITY.pickUp - 10, ["robNpc", "robPlayer"]);
-    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"]);
+    band("crime:pick", PRIORITY.pickUp - 20, ["pick", "ground", "sign", "can"], true); // (touch2) minor: gives way to doors / cars on touch
     band("crime:fence", PRIORITY.quest - 10, ["fence"]);
     band("crime:pickpocket", PRIORITY.talk + 20, ["pickpocket"]);
     band("crime:busk", PRIORITY.talk + 10, ["busk"]);
@@ -216,13 +218,16 @@ export class CrimeGlue implements StrikeHooks {
     registerAction({
       id: "crime:snowball",
       priority: 120,
-      label: (s) => (this.canScoop(s) ? "Scoop up a snowball" : null),
+      minor: true, // (touch2)
+      // (touch2) touch: silent (the E button would show it whenever you stand on snow); the HANDS fan offers it instead
+      label: (s) => (this.canScoop(s) ? (TOUCH ? "" : "Scoop up a snowball") : null),
       run: (s) => this.lowInteract(s),
     });
     // shovelling hint (no key: you swing the shovel); lowest, never runs
     registerAction({
       id: "crime:shovelHint",
       priority: 40,
+      minor: true, // (touch2) an info line, never hides a real target
       raw: true,
       label: (s) => this.jobHint(s) || null,
       run: () => false,

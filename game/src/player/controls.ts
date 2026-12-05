@@ -98,6 +98,7 @@ export class Controls {
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
+    out.jumpHeld = this.enabled && this.down("Space"); // (jumphold)
     out.camYaw = camYaw;
     out.handbrake = this.down("Space");
     out.brush = this.down("KeyB");

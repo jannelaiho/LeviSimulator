@@ -14,6 +14,9 @@
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
 import { PHONE, TOUCH } from "./device";
+import { touchFullscreenEntry } from "./pwa"; // (pwa)
+import { stripEmoji } from "./theme"; // (touch2)
+import type { WheelSlot } from "./radialWheel"; // (touch2)
 import type { Controls } from "../player/controls";
 import { audio } from "../audio";
 
@@ -100,6 +103,8 @@ html.touch .snd-panel input[type=checkbox]{width:22px;height:22px}
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
 html.tc-cov .minimap,html.tc-cov .drv-panel{visibility:hidden}
+html.touch:not(.phone) .minimap{bottom:166px} /* (touch2) tablets: above the HANDS / emote buttons */
+html.touch:not(.phone) .minimap-zoom{bottom:352px}
 html.touch .bg-hud .opt,html.touch .mg .extra>div{pointer-events:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0;background:rgba(244,241,232,.06)}
 html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg .extra b{pointer-events:auto}
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
@@ -115,8 +120,55 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-jump{right:16px;bottom:16px;width:68px;height:68px!important}
 .tc-f{right:96px;bottom:12px;width:54px;height:54px!important}
 .tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
-.tc-e{right:160px;bottom:18px;max-width:30vw}
-.tc-q{right:160px;bottom:70px;max-width:30vw}
+/* (touch2) E: a fixed-size plate (icon · what it does · "hold: …"); Q is the round HANDS button */
+.tc .b.tc-e{right:160px;bottom:14px;width:188px;height:54px;padding:0 10px 0 8px;justify-content:flex-start;gap:8px;background:var(--sign);color:var(--ink);border-radius:10px;text-transform:none;letter-spacing:0}
+.tc .b.tc-e.dn{background:var(--paper)}
+.tc-e .tx{display:flex;flex-direction:column;min-width:0;gap:2px;text-align:left}
+.tc .b.tc-e .t{max-width:none;font:700 15px/1.1 var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc .b.tc-e.long .t{font-size:13px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tc-e .h{font:500 11px/1.1 var(--f-body);opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tc-e .h:empty{display:none}
+.tc .ic{display:grid;place-items:center;flex:none;width:28px;height:28px}
+.tc .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tc .b.tc-h{right:166px;bottom:76px;width:64px;height:64px;flex-direction:column;gap:1px;padding:4px 0 0;border-radius:50%}
+.tc-h .ic{width:26px;height:26px}
+.tc-h .cap{font:700 10px/1 var(--f-body);text-transform:none;letter-spacing:0;max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-h .cap:empty{display:none}
+.tc .b.tc-emo{right:28px;bottom:98px;width:48px;height:48px;padding:0;border-radius:50%}
+.tc-emo .ic{width:26px;height:26px}
+.tc .b.tc-ph{right:72px;top:6px;width:48px;height:48px;padding:0;border-radius:50%} /* right: follows the money plate (placePhone) */
+.tc-ph .ic{width:24px;height:24px}
+/* (touch2) the HANDS / emote fan: slots in two rings up and left of the thumb; a caption says what lifting does */
+.tc-fan{position:absolute;inset:0;pointer-events:none;z-index:2}
+.tc-fan.tapmode{pointer-events:auto;background:rgba(8,11,15,.25)}
+.tc-fan .fs{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border-radius:50%;
+  background:var(--plate-solid);color:var(--paper);box-shadow:inset 0 0 0 1.5px rgba(244,241,232,.45);transform:translate(-50%,-50%);transition:transform .06s}
+.tc-fan .fs .ic{width:22px;height:22px}
+.tc-fan .fs b{font:700 10px/1.05 var(--f-body);max-width:92%;text-align:center;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.tc-fan .fs.off{opacity:.38}
+.tc-fan .fs.sel{background:var(--sign);color:var(--ink);transform:translate(-50%,-50%) scale(1.12)}
+.tc-fan .fs.tab{border-radius:22px;background:var(--paper);color:var(--ink)}
+.tc-fan .fs.tab.sel{background:var(--sign)}
+.tc-fan .cap{position:absolute;left:50%;top:10px;transform:translateX(-62%);min-width:220px;max-width:46vw;padding:8px 14px 7px;box-sizing:border-box;background:var(--plate-solid);text-align:center}
+.tc-fan .cap b{display:block;font:700 19px/1.1 var(--f-display);text-transform:uppercase;color:var(--sign)}
+.tc-fan .cap span{display:block;font:500 12px/1.25 var(--f-body);color:var(--paper);margin-top:3px}
+/* (touch2) venue menus: a right-hand sheet, 48 px rows, drinks first and jobs / specials after a divider */
+html.touch .overlay.venue-menu{justify-content:flex-end;align-items:stretch}
+html.touch .venue-menu .card,html.phone .venue-menu .card{zoom:1;min-width:0;max-width:none;width:min(440px,58vw);height:100%;max-height:none;overflow:hidden;display:flex;flex-direction:column;border-top:0;border-left:6px solid var(--sign);padding:10px 14px 6px 16px}
+html.touch .venue-menu h2{font-size:24px;margin:0 0 2px}
+html.touch .venue-menu .line{font-size:13px;line-height:1.3;max-height:2.7em;overflow:hidden;margin:4px 0}
+html.touch .venue-menu .menu-list{flex:1;min-height:0;max-height:none;overflow-y:auto}
+html.touch .venue-menu .menu-item{min-height:48px;flex:none;order:1}
+html.touch .venue-menu .menu-item.act{order:3}
+html.touch .venue-menu .menu-item .k{display:none}
+html.touch .venue-menu .tc-sep{order:2;padding:10px 8px 4px;font:600 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--rule)}
+html.touch .venue-menu .menu-foot{margin-top:6px}
+/* (touch2) phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
+html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
+html.touch .ph-head{padding:4px 10px 4px 4px}
+html.touch .ph-row{min-height:44px}
+html.touch .ph-scr{overflow-y:auto}
+html.touch .ph-sf .bar button{min-width:44px;height:44px}
 .tc-jump.drink{background:var(--sign);color:var(--ink)}
 .tc-top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
 .tc-top .b{position:static;font-size:13px;padding:3px 9px 0}
@@ -160,18 +212,26 @@ html.phone .pf-chars{zoom:.72}
 html.phone .title h1{font-size:clamp(40px,13vh,72px)}
 html.phone .title p{margin:10px 0 12px;font-size:14px}
 html.phone .title .fine{display:none}
-html.phone .ph{zoom:.75;max-height:none;height:min(560px,128vh)}
+html.phone .ph{top:calc(8px + env(safe-area-inset-top));bottom:calc(8px + env(safe-area-inset-bottom));transform:none;height:auto;max-height:none;right:calc(12px + env(safe-area-inset-right))} /* (touch2) full size, was zoom .75 */
+html.phone .ph .ph-top{padding-bottom:4px}
 `;
 
+// (touch2) Phone has its own button; items and emotes are the HANDS / emote fan
 const UTIL: [string, string][] = [
   ["KeyM", "Map"],
-  ["KeyO", "Phone"],
-  ["KeyI", "Items"],
-  ["KeyY", "Emote"],
   ["KeyT", "Chat"],
   ["KeyH", "?"],
   ["", "Options"], // opens the Sound & settings panel (its own button is hidden on touch)
 ];
+
+/** (touch2) what main.ts hands over for the HANDS / emote fan (src/player/wheels.ts) */
+export interface TouchWheels {
+  touchSlots(which: "equip" | "emote"): WheelSlot[] | null;
+  touchRun(which: "equip" | "emote", i: number): void;
+  touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
+  canEmoteNow(): boolean;
+}
+type FanPage = "equip" | "emote";
 
 export class TouchControls {
   private el: HTMLDivElement;
@@ -182,7 +242,15 @@ export class TouchControls {
   private pad: HTMLDivElement;
   private xBtn: HTMLDivElement;
   private eBtn: HTMLDivElement;
-  private qBtn: HTMLDivElement;
+  private hBtn: HTMLDivElement; // (touch2) HANDS (Q): tap = the Q action, hold / slide = the equipment fan
+  private emoBtn: HTMLDivElement; // (touch2) emotes (only when you could emote)
+  private phBtn: HTMLDivElement; // (touch2) the phone
+  private fanEl: HTMLDivElement; // (touch2)
+  /** (touch2) the open fan: which page, the anchor (button centre), slots + their centres, the finger driving it */
+  private fan: { page: FanPage; ax: number; ay: number; slots: WheelSlot[]; pos: { x: number; y: number; r: number; tab?: FanPage }[]; sel: number; tap: boolean; id: number; from: HTMLElement } | null = null;
+  private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
+  private wordsT = 0; // (touch2) keyboard wording sweep
+  private jumpLabel = "Jump"; // (touch2)
   private gBtn: HTMLDivElement;
   private tBtn: HTMLDivElement; // (throw)
   private jumpBtn: HTMLDivElement;
@@ -198,7 +266,7 @@ export class TouchControls {
   private wheelKey: string | null = null;
   private home = { x: 0, y: 0 };
 
-  constructor(private o: { controls: Controls; canvas: HTMLCanvasElement; ctx: () => TouchCtx }) {
+  constructor(private o: { controls: Controls; canvas: HTMLCanvasElement; ctx: () => TouchCtx; wheels?: TouchWheels }) {
     const st = document.createElement("style");
     st.id = "touch-css";
     st.textContent = CSS;
@@ -218,14 +286,36 @@ export class TouchControls {
     };
     this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
     this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
-    for (const [code, label] of UTIL) this.button(this.top, "", label, code, code === "KeyI" || code === "KeyY" ? "wheel" : "tap");
+    for (const [code, label] of UTIL) this.button(this.top, "", label, code, "tap");
+    touchFullscreenEntry(this.top, () => this.setMenu(false)); // (pwa) Full screen / Exit full (not on iPhone Safari or the installed app)
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
     this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // (throw) same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
-    this.qBtn = this.button(this.act, "tc-q", "", "KeyQ", "hold");
+    this.eBtn.innerHTML = `<span class="ic"></span><span class="tx"><span class="t"></span><span class="h"></span></span>`; // (touch2)
+    // (touch2) HANDS, emote and phone buttons (their own touch handling: tap vs hold-and-slide)
+    this.hBtn = div("b tc-h round", this.act);
+    this.hBtn.innerHTML = `<span class="ic"></span><span class="cap"></span>`;
+    this.emoBtn = div("b tc-emo round", this.act);
+    this.emoBtn.innerHTML = `<span class="ic">${ICON.smile}</span>`;
+    this.phBtn = div("b tc-ph round", this.act);
+    this.phBtn.innerHTML = `<span class="ic">${ICON.phone}</span>`;
+    this.fanEl = div("tc-fan hide", this.el);
+    this.fanButton(this.hBtn, "equip");
+    this.fanButton(this.emoBtn, "emote");
+    this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
+    this.phBtn.addEventListener("touchend", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!this.phBtn.classList.contains("dn")) return;
+      this.phBtn.classList.remove("dn");
+      tapKey("KeyO");
+    }, { passive: false });
+    this.phBtn.addEventListener("touchcancel", () => this.phBtn.classList.remove("dn"));
+    this.fanEl.addEventListener("touchstart", this.onFanTap, { passive: false });
+    this.fanEl.addEventListener("touchend", this.onFanTapEnd, { passive: false });
     this.pad = div("tc-pad", this.el);
     this.xBtn = this.button(this.el, "tc-x", "×", "Escape", "tap");
     const rot = div("tc-rot", document.body);
@@ -292,20 +382,33 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
+    if (this.fan && (covered || game)) this.closeFan(); // (touch2)
     if (!covered && !game) {
-      setLabel(this.eBtn, "E", first(c.e));
-      setLabel(this.qBtn, "Q", first(c.q));
+      this.setE(c.e); // (touch2)
+      this.setHands(c);
+      const foot = c.mode === "walk" || c.mode === "inside";
+      show(this.emoBtn, foot && !c.gun && !!this.o.wheels?.canEmoteNow()); // (touch2) only when you could emote
       show(this.gBtn, c.gun);
       show(this.tBtn, !!c.throw && !c.gun); // (throw)
-      show(this.fBtn, c.mode !== "drive"); // (declutter) nothing to punch at the wheel
+      show(this.fBtn, foot || c.gun); // (declutter) nothing to punch at the wheel; (touch2) nor on skis / the lift (a gun still fires)
       // (declutter) the bottom prompt is hidden when it is only keyboard hints for things the buttons already do
       // (E, Q, Space) or that a touch screen has no key for (mouse wheel). Lines with real information stay.
+      // (touch2) "Hold <b>Space</b> to …" counts too
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
-      const dup = !!pr && pr.innerHTML.split(" · ").every((h) => /^\s*<b>(Hold )?(E|Q|Space)<\/b>/i.test(h) || /^\s*<strong>Wheel<\/strong>/i.test(h));
+      const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]); // (touch2) touchWords() may have renamed Space already
+      const dup = !!pr && pr.innerHTML.split(" · ").every((h) => { const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h); return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h); });
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski ? "Drink" : c.xc ? "Pole" : c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
+      this.jumpLabel = jl;
+    }
+    const now = performance.now(); // (touch2) keyboard wording → touch wording, a few times a second
+    if (now - this.wordsT > 250) {
+      this.wordsT = now;
+      touchWords(this.jumpLabel);
+      this.venueSep();
+      this.placePhone();
     }
     if (game) this.buildPad(c);
     if (PHONE) this.placeMinimap();
@@ -342,7 +445,7 @@ export class TouchControls {
       b.classList.remove("dn");
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
-      else if (kind === "tap") tapKey(code);
+      else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code); // (touch2) × closes the phone in one tap
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false); // (declutter)
     };
@@ -360,6 +463,224 @@ export class TouchControls {
     document.documentElement.classList.toggle("tc-menu-open", on);
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
+  }
+
+
+  // ------------------------------------------------------------------ (touch2) E plate, HANDS, fan
+
+  /** E: icon + what it does + the hold variant (from the same prompt HTML the HUD shows, so they never disagree). */
+  private eSig = "";
+  private setE(html: string): void {
+    if (html === this.eSig) return;
+    this.eSig = html;
+    const { label, hold } = parsePrompt(html);
+    show(this.eBtn, !!(label || hold));
+    if (!label && !hold) return;
+    // a hold-only action ("Hold E: dig out the car"): its name on the plate, "hold" underneath
+    this.eBtn.querySelector(".ic")!.innerHTML = ICON[iconFor(label || hold)];
+    this.eBtn.querySelector(".t")!.textContent = label || hold.charAt(0).toUpperCase() + hold.slice(1);
+    this.eBtn.querySelector(".h")!.textContent = label ? (hold ? `hold: ${hold}` : "") : "hold the button";
+    this.eBtn.classList.toggle("long", (label || hold).length > 19 && !(label && hold)); // two lines of smaller text
+  }
+
+  /** HANDS: what you hold (icon) + a short word for the tap (the Q action). */
+  private hSig = "";
+  private setHands(c: TouchCtx): void {
+    const { label } = parsePrompt(c.q);
+    const drive = c.mode === "drive";
+    const hand = drive ? "horn" : (this.o.wheels?.touchHand() ?? "none");
+    // at the wheel HANDS is just the horn (hold: wipers); hidden when there is nothing to do with it
+    const vis = drive ? !!label : c.mode !== "crashed";
+    const sig = `${vis}|${hand}|${label}`;
+    if (sig === this.hSig) return;
+    this.hSig = sig;
+    show(this.hBtn, vis);
+    const ic: Record<string, keyof typeof ICON> = { drink: "drink", smoke: "smoke", gun: "gun", weapon: "weapon", skis: "ski", none: "hand", horn: "horn" };
+    this.hBtn.querySelector(".ic")!.innerHTML = ICON[ic[hand] ?? "hand"];
+    this.hBtn.querySelector(".cap")!.textContent = shortQ(label);
+  }
+
+  /** A fan button: tap = its own action, hold (or slide off) = the fan under the thumb, lift on a slot = use it. */
+  private fanButton(b: HTMLDivElement, page: FanPage): void {
+    b.addEventListener("touchstart", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const t = e.changedTouches[0];
+      if (this.press || this.fan) return;
+      b.classList.add("dn");
+      if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true); // the horn: a plain hold key
+      this.press = { id: t.identifier, x0: t.clientX, y0: t.clientY, page, el: b, timer: window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS) };
+    }, { passive: false });
+    b.addEventListener("touchmove", (e) => {
+      e.preventDefault();
+      for (const t of e.changedTouches) {
+        const p = this.press;
+        if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openFan(p.page, b, p.id, false);
+        if (this.fan && !this.fan.tap && t.identifier === this.fan.id) this.selectAt(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+    const up = (e: TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      b.classList.remove("dn");
+      if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", false);
+      const p = this.press;
+      if (p) {
+        // a tap: the button's own action (HANDS: the Q action; without one, or the emote button: the fan to tap in)
+        clearTimeout(p.timer);
+        this.press = null;
+        if (e.type === "touchcancel") return;
+        if (page === "equip" && parsePrompt(this.c.q).label) tapKey("KeyQ");
+        else this.openFan(page, b, -1, true);
+        return;
+      }
+      const f = this.fan;
+      if (!f || f.tap) return;
+      if (e.type === "touchcancel") return this.closeFan();
+      const t = e.changedTouches[0];
+      this.selectAt(t.clientX, t.clientY);
+      if (f.sel >= 0) this.choose(f.sel);
+      else if (Math.hypot(t.clientX - f.ax, t.clientY - f.ay) < 40) {
+        // held without sliding: leave the fan open to tap a slot
+        f.tap = true;
+        this.fanEl.classList.add("tapmode");
+      } else this.closeFan();
+    };
+    b.addEventListener("touchend", up, { passive: false });
+    b.addEventListener("touchcancel", up, { passive: false });
+  }
+
+  private openFan(page: FanPage, from: HTMLElement, id: number, tap: boolean): void {
+    if (this.press) {
+      clearTimeout(this.press.timer);
+      this.press = null;
+    }
+    const slots = this.o.wheels?.touchSlots(page) ?? null;
+    if (!slots) {
+      from.classList.remove("dn");
+      return;
+    }
+    const r = from.getBoundingClientRect(), root = this.el.getBoundingClientRect();
+    const ax = r.left + r.width / 2 - root.left, ay = r.top + r.height / 2 - root.top;
+    // the other page's tab (emotes from the equipment fan and back), when it can open now
+    const other: FanPage = page === "equip" ? "emote" : "equip";
+    const tab = !!this.o.wheels?.touchSlots(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
+    const pos = fanLayout(slots.length, ax, ay, tab, root.width);
+    if (tab) pos[pos.length - 1].tab = other;
+    this.fan = { page, ax, ay, slots, pos, sel: -1, tap, id, from };
+    this.fanEl.innerHTML = "";
+    pos.forEach((q, i) => {
+      const d = div(`fs${q.tab ? " tab" : ""}${!q.tab && slots[i]?.disabled ? " off" : ""}`, this.fanEl);
+      d.style.left = `${q.x}px`;
+      d.style.top = `${q.y}px`;
+      d.style.width = `${q.tab ? 84 : q.r * 2}px`;
+      d.style.height = `${q.tab ? 40 : q.r * 2}px`;
+      if (q.tab) d.innerHTML = `<b>${q.tab === "emote" ? "Emotes ›" : "‹ Items"}</b>`;
+      else d.innerHTML = `<span class="ic">${ICON[slotIcon(slots[i].label)]}</span><b></b>`, (d.querySelector("b")!.textContent = stripEmoji(slots[i].label));
+    });
+    const cap = div("cap", this.fanEl);
+    cap.innerHTML = `<b></b><span></span>`;
+    this.fanEl.classList.remove("hide");
+    this.fanEl.classList.toggle("tapmode", tap);
+    this.paintFan();
+  }
+
+  /** The slot under (x, y) (client coords), or the cancel zone around the button. */
+  private selectAt(x: number, y: number): void {
+    const f = this.fan;
+    if (!f) return;
+    const root = this.el.getBoundingClientRect();
+    x -= root.left;
+    y -= root.top;
+    let best = -1, bd = 1e9;
+    f.pos.forEach((q, i) => {
+      const d = Math.hypot(q.x - x, q.y - y);
+      if (d < q.r + 16 && d < bd) (best = i), (bd = d);
+    });
+    if (best !== f.sel) {
+      f.sel = best;
+      this.paintFan();
+    }
+  }
+
+  private paintFan(): void {
+    const f = this.fan;
+    if (!f) return;
+    const els = this.fanEl.querySelectorAll<HTMLElement>(".fs");
+    els.forEach((e, i) => e.classList.toggle("sel", i === f.sel));
+    const q = f.sel >= 0 ? f.pos[f.sel] : null;
+    const sl = q && !q.tab ? f.slots[f.sel] : null;
+    const cap = this.fanEl.querySelector(".cap")!;
+    const title = q?.tab ? (q.tab === "emote" ? "Emotes" : "Items") : sl ? stripEmoji(sl.label) : f.page === "emote" ? "Emotes" : "Hands";
+    const sub = q?.tab ? "lift to switch" : sl ? (sl.disabled ? fix(sl.sub || "not now") : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}`) : f.tap ? "tap one · tap outside to close" : "slide onto one · lift here to keep it open";
+    cap.querySelector("b")!.textContent = title;
+    cap.querySelector("span")!.textContent = sub;
+  }
+
+  private choose(i: number): void {
+    const f = this.fan;
+    if (!f) return;
+    const q = f.pos[i];
+    if (q.tab) return this.openFan(q.tab, f.from, -1, true); // switch pages, stay open to tap
+    if (f.slots[i]?.disabled) {
+      if (!f.tap) this.closeFan();
+      return;
+    }
+    this.closeFan();
+    this.o.wheels?.touchRun(f.page, i);
+  }
+
+  private closeFan(): void {
+    this.fan = null;
+    this.fanEl.classList.add("hide");
+    this.fanEl.classList.remove("tapmode");
+    this.fanEl.innerHTML = "";
+    this.hBtn.classList.remove("dn");
+    this.emoBtn.classList.remove("dn");
+  }
+
+  /** tap mode: a touch on a slot picks it (on release), anywhere else closes the fan */
+  private fanTouch = -1;
+  private onFanTap = (e: TouchEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    const f = this.fan;
+    if (!f || !f.tap) return;
+    const t = e.changedTouches[0];
+    this.selectAt(t.clientX, t.clientY);
+    if (f.sel < 0) return this.closeFan();
+    this.fanTouch = f.sel;
+  };
+  private onFanTapEnd = (e: TouchEvent): void => {
+    e.preventDefault();
+    e.stopPropagation();
+    const f = this.fan;
+    if (!f || !f.tap || this.fanTouch < 0) return;
+    const t = e.changedTouches[0];
+    this.selectAt(t.clientX, t.clientY);
+    const i = f.sel;
+    this.fanTouch = -1;
+    if (i >= 0) this.choose(i);
+  };
+
+  /** the phone button sits just left of the money plate (top right; the toasts hang below it) */
+  private placePhone(): void {
+    const tr = document.querySelector<HTMLElement>(".hud-tr");
+    const r = tr?.getBoundingClientRect(), root = this.el.getBoundingClientRect();
+    const right = r && r.width ? Math.round(root.right - r.left + 8) : 12;
+    const v = `${right}px`;
+    if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
+  }
+
+  /** venue menus: a divider between the drinks and the jobs / specials (only when there are both) */
+  private venueSep(): void {
+    const list = document.querySelector<HTMLElement>(".venue-menu.show .menu-list");
+    if (!list || list.querySelector(".tc-sep")) return;
+    if (!list.querySelector(".menu-item.act") || !list.querySelector(".menu-item:not(.act)")) return;
+    const d = document.createElement("div");
+    d.className = "tc-sep";
+    d.textContent = "More";
+    list.append(d);
   }
 
   /** Y / I: open the wheel and keep it open until a slot is tapped (pointer "unlocked" so taps are clicks). */
@@ -399,6 +720,7 @@ export class TouchControls {
   private onStart = (e: TouchEvent): void => {
     e.preventDefault();
     const c = this.c;
+    if (c.playing && c.overlay && document.querySelector(".ph.show") && !document.querySelector(".ph-sf.show")) return void tapKey("KeyO"); // (touch2) tap outside the phone = put it away
     if (!c.playing || c.overlay || c.wheel) return;
     const r = this.el.getBoundingClientRect();
     for (const t of e.changedTouches) {
@@ -521,6 +843,12 @@ export class TouchControls {
       }
       return;
     }
+    if (t.classList.contains("venue-menu") && t.classList.contains("show")) {
+      // (touch2) the dimmed game beside the venue sheet: leave
+      e.preventDefault();
+      tapKey("Escape");
+      return;
+    }
     const kc = keycapOf(t);
     if (kc) {
       e.preventDefault();
@@ -610,19 +938,160 @@ function div(cls: string, parent: HTMLElement): HTMLDivElement {
 function show(el: HTMLElement, on: boolean): void {
   if (el.classList.contains("hide") === on) el.classList.toggle("hide", !on);
 }
-/** first action of a prompt ("<b>E</b>: Enter Hotel · <b>Hold E</b>: …" → "Enter Hotel") */
-function first(html: string): string {
-  if (!html) return "";
-  const s = html.split(" · ")[0].replace(/<[^>]*>/g, "").replace(/^\s*(?:Hold\s+)?[EQ]\s*:\s*/, "");
-  return s.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").trim();
+
+// ------------------------------------------------------------------ (touch2) helpers
+
+/** hold this long on HANDS / emote before the fan opens (sliding off the button opens it at once) */
+const HOLD_MS = 260;
+
+/** "<b>E</b>: Enter Hotel · <b>Hold E</b>: knock" → { label: "Enter Hotel", hold: "knock" } (raw labels as they are) */
+function parsePrompt(html: string): { label: string; hold: string } {
+  let label = "", hold = "";
+  if (!html) return { label, hold };
+  for (const part of html.split(" · ")) {
+    const t = stripEmoji(part.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+    const m = /^Hold\s+[EQ]\s*:\s*(.*)$/i.exec(t);
+    if (m) hold ||= m[1];
+    else if (!label) label = t.replace(/^[EQ]\s*:\s*/, "");
+  }
+  return { label, hold };
 }
-function setLabel(b: HTMLElement, key: string, text: string): void {
-  show(b, !!text);
-  const html = `<span class="k">${key}</span><span class="t"></span>`;
-  if (!b.querySelector(".t")) b.innerHTML = html;
-  const t = b.querySelector(".t")!;
-  if (t.textContent !== text) t.textContent = text;
+
+/** the HANDS caption: one short word or two for the Q action */
+function shortQ(label: string): string {
+  if (!label) return "";
+  if (/^put\b/i.test(label)) return "Put down";
+  if (/^sip\b/i.test(label)) return "Sip";
+  if (/^sling\b/i.test(label)) return "Sling";
+  if (/^drag\b/i.test(label)) return "Drag";
+  return label.length <= 9 ? label : label.split(" ")[0];
 }
+
+/** line icons (the HUD is emoji-free, src/ui/theme.ts stripEmoji) */
+const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
+  car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
+  lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
+  talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
+  buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
+  seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
+  hand: svg('<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>'),
+  drink: svg('<path d="M6 3h12l-1.6 17.5H7.6zM6.5 8.5h11"/>'),
+  smoke: svg('<path d="M2.5 15h15v3h-15zM20 15v3M19.5 12c0-2-2-2-2-4s2-2 2-4"/>'),
+  ski: svg('<path d="M5 21L18 3M10 21L21 6"/><path d="M3.5 18.5l3 1M8.5 18.5l3 1"/>'),
+  gun: svg('<circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>'),
+  weapon: svg('<path d="M4.5 19.5l9.5-9.5M14 10l4.5-6.5 2 2L14 10M3 21l2-2"/>'),
+  phone: svg('<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18h2"/>'),
+  smile: svg('<circle cx="12" cy="12" r="9"/><path d="M8 14c1 2 2.4 3 4 3s3-1 4-3M9 9.5h.01M15 9.5h.01"/>'),
+  fish: svg('<path d="M14 2v12a4.5 4.5 0 1 1-9 0V12M14 2l3 2.5"/>'),
+  game: svg('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'),
+  down: svg('<path d="M12 3v13M6.5 10.5L12 16l5.5-5.5M4 21h16"/>'),
+  sled: svg('<path d="M3 15h14a4 4 0 0 0 4-4M6.5 15v3M14 15v3M2.5 18h16.5"/>'),
+  ball: svg('<circle cx="12" cy="13" r="7"/><path d="M8 11c1-1.5 2.5-2 4-2"/>'),
+  horn: svg('<path d="M3 10v4h3l7 4.5v-13L6 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
+  dot: svg('<circle cx="12" cy="12" r="4"/>'),
+};
+type IconName = keyof typeof ICON;
+const E_ICONS: [RegExp, IconName][] = [
+  [/\b(jump off|let go)\b/, "down"],
+  [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
+  [/\b(ride|lift|gondola|chairlift|board)\b/, "lift"],
+  [/\b(enter|go in|go inside|walk in|knock|leave|exit|go out|head out|door)\b/, "door"],
+  [/\b(order|buy|rent|pay|book|sell|tip|hire)\b/, "buy"],
+  [/\b(talk|chat|ask|greet|say|join)\b/, "talk"],
+  [/\b(sit|seat|bench|stool|sauna)\b/, "seat"],
+  [/\b(drill|fish|jig|pilkki|hole)\b/, "fish"],
+  [/\b(dart|darts|play|game|bet|race|wrestle|karaoke|sing|mölkky|slalom)\b/, "game"],
+  [/\b(drink|sip|kippis|shot|beer)\b/, "drink"],
+  [/\b(ski|skis)\b/, "ski"],
+  [/\b(pick up|take|grab|scoop|collect|carry)\b/, "hand"],
+];
+function iconFor(label: string): IconName {
+  const l = label.toLowerCase();
+  for (const [re, n] of E_ICONS) if (re.test(l)) return n;
+  return "dot";
+}
+function slotIcon(label: string): IconName {
+  const l = label.toLowerCase();
+  if (/snowball/.test(l)) return "ball";
+  if (/phone/.test(l)) return "phone";
+  if (/butt|get up/.test(l)) return "sled";
+  if (/skis in the snow|pick up skis/.test(l)) return "down";
+  if (/skis?/.test(l)) return "ski";
+  if (/hands free/.test(l)) return "hand";
+  if (/smoke|light up|drag/.test(l)) return "smoke";
+  if (/drink|sip|glass/.test(l)) return "drink";
+  if (/rifle|shotgun|pistol|flare|gun/.test(l)) return "gun";
+  if (/weapon|throw|put the/.test(l)) return "weapon";
+  return "smile";
+}
+
+/**
+ * Fan slot centres (inside the .tc layer): up to 4 slots in one ring, more in two (inner / outer), from just left of
+ * the anchor round to just right of straight up; the optional page tab goes last, past the outer ring's end.
+ */
+function fanLayout(n: number, ax: number, ay: number, tab: boolean, w: number): { x: number; y: number; r: number; tab?: FanPage }[] {
+  const out: { x: number; y: number; r: number; tab?: FanPage }[] = [];
+  const inner = n <= 4 ? n : Math.ceil(n / 2), outer = n - inner;
+  const a0 = Math.PI * 0.98, a1 = Math.PI * 1.52; // left … up (screen y grows down)
+  const ring = (k: number, R: number, r: number) => {
+    for (let i = 0; i < k; i++) {
+      const a = k === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (k - 1);
+      out.push({ x: ax + Math.cos(a) * R, y: ay + Math.sin(a) * R, r });
+    }
+  };
+  const Ri = inner > 4 ? 124 : 108;
+  ring(inner, Ri, inner > 4 ? 25 : 27);
+  if (outer) ring(outer, Ri + 78, 30);
+  if (tab) {
+    const R = outer ? Ri + 78 : Ri + 64, a = Math.PI * 1.66;
+    out.push({ x: Math.min(w - 48, ax + Math.cos(a) * R), y: ay + Math.sin(a) * R, r: 24 });
+  }
+  return out;
+}
+
+/**
+ * Keyboard words → touch words in the HUD (toasts, the bottom prompt, phone footers). Pure key-hint toasts
+ * ("W pole · A/D carve · S plough · Space jump") are hidden; key-hint parts of footers are dropped.
+ */
+const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|Enter|ENTER|Tab|TAB|LMB|RMB|Click|CLICK|\d+(?:[–-]\d+)?|[←→↑↓]|↑\/↓|←\/→)`;
+const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
+function fix(t: string): string {
+  return t
+      .replace(/Shift\+LMB: throw/g, "THROW: throw")
+      .replace(/\bLMB: throw/g, "THROW: throw")
+      .replace(/with LMB\b/g, "with the HIT button")
+      .replace(/\bLMB\b/g, "HIT")
+      .replace(/\bRMB aim\b/g, "AIM to aim")
+      .replace(/\bRMB\b/g, "AIM")
+      .replace(/\bClick\b/g, "Tap")
+      .replace(/\bclick\b/g, "tap");
+}
+function touchWords(jump: string): void {
+  for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
+    const txt = el.textContent ?? "";
+    if (el.classList.contains("toast")) {
+      const segs = txt.split(" · ");
+      if (segs.length > 1 && segs.every((x) => KEYHINT.test(x.trim()))) {
+        el.style.display = "none";
+        continue;
+      }
+    }
+    if (!/LMB|RMB|[Cc]lick|Space|SPACE|·/.test(txt)) continue;
+    for (const b of el.querySelectorAll("b")) if (/^space$/i.test(b.textContent ?? "") && b.textContent !== jump) b.textContent = jump;
+    for (const n of textNodes(el)) {
+      let v = n.nodeValue ?? "";
+      if (el.classList.contains("ph-foot") && v.includes(" · ")) {
+        const keep = v.split(" · ").filter((x) => !KEYHINT.test(x.trim()));
+        v = keep.join(" · ");
+      } else if (el.classList.contains("ph-foot") && KEYHINT.test(v.trim()) && v.length < 24) v = "";
+      v = fix(v);
+      if (v !== n.nodeValue) n.nodeValue = v;
+    }
+  }
+}
+
 /** a tapped keycap in a game panel / picker / suggestion line → its key code */
 function keycapOf(t: HTMLElement): { el: HTMLElement; code: string } | null {
   const row = t.closest<HTMLElement>(".bg-hud .opt, .mg .extra > div");

@@ -533,6 +533,12 @@ export class ThrowGlue {
   private lastFrom = new THREE.Vector3();
   /** turn to where the camera looks while winding up (tests switch it off for side-on screenshots) */
   aimWithCamera = true;
+  /** (snowball) outdoors, snowballs fly with src/snowball (shared-clock ballistics, wind, relay); null = the old way */
+  snowball: {
+    velocity: (s: SimState, charge: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3) => THREE.Vector3;
+    fire: (s: SimState, from: THREE.Vector3, v: THREE.Vector3, charge: number) => boolean;
+    busy: () => boolean;
+  } | null = null;
 
   constructor(private o: ThrowOptions) {
     this.outEnv = outdoorEnv(o.world, o.scene, o.getState);
@@ -601,6 +607,7 @@ export class ThrowGlue {
     const s = this.o.getState();
     const k = this.held(s);
     if (!k || this.wind) return false;
+    if (k === "snowball" && !s.interior && this.snowball?.busy()) return false; // (snowball)
     this.wind = { phase: "wind", kind: k, charge: 0, t: 0 };
     return true;
   }
@@ -723,6 +730,7 @@ export class ThrowGlue {
 
   /** launch velocity for a throw of k with charge c from `from` facing yaw (aim assist when someone's in the cone) */
   private velocity(s: SimState, k: ThrowKind, c: number, from: THREE.Vector3, yaw: number, out: THREE.Vector3): THREE.Vector3 {
+    if (k === "snowball" && this.snowball && !s.interior) return this.snowball.velocity(s, c, from, yaw, out); // (snowball)
     const d = THROW[k];
     const speed = lerp(d.vmin, d.vmax, Math.pow(Math.min(1, c), 0.85));
     let elev = d.elev;
@@ -771,6 +779,11 @@ export class ThrowGlue {
     } else {
       if (!wp || wp.id !== k) return;
       this.o.commands.push({ type: "crime", cmd: { a: "toss" } });
+    }
+    // (snowball) src/snowball flies it (and tells the room)
+    if (k === "snowball" && this.snowball && !s.interior && this.snowball.fire(s, from, v, charge)) {
+      this.stats.thrown++;
+      return;
     }
     const f = this.spawn(env, k, from, v, false);
     f.dur = isDrink ? 1 : wp?.dur ?? 1;

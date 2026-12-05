@@ -82,11 +82,12 @@ check(/Day \d+ · \d\d:\d\d/.test(post?.meta ?? ""), `place + game time on the p
 await B.click(`${card} .fg-like`);
 const liked = await until(B, (sel) => { const l = document.querySelector(sel + " .fg-like"); return l?.classList.contains("on") && l.querySelector("span").textContent === "1"; }, card, 8000);
 console.log("B like:", await B.evaluate((sel) => document.querySelector(sel + " .fg-like").className + " " + document.querySelector(sel + " .fg-like span").textContent, card));
-const likeToast = await hasToast(A, /liked your Frostagram post/);
-console.log("A toasts after like:", await toasts(A));
-await shot(A, "5_A_like_toast");
+// (notif) the like is a phone notification now ("<nick> liked your photo"); the old toast only with notifications off
+const likeToast = await until(A, () => (window.__leviNotif?.items ?? []).some((x) => /liked your photo|new likes on your photos/.test(x.text)) || [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent).concat(window.__feedToasts ?? []).some((x) => /liked your Frostagram post/.test(x)), null, 10000);
+console.log("A notifications after like:", await A.evaluate(() => (window.__leviNotif?.items ?? []).map((x) => x.text)), "toasts:", await toasts(A));
+await shot(A, "5_A_like_notification");
 check(!!liked, "B's like is on (1)");
-check(!!likeToast, "A got the like toast");
+check(!!likeToast, "A got the like (phone notification)");
 // A: rate limit (second post right away)
 await A.keyboard.press("Space");
 check(!!(await until(A, () => window.__levi.phone.feed.sheetOpen, null, 8000)), "A snapped again: post sheet open");

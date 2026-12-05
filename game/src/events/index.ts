@@ -23,6 +23,7 @@ import type { World } from "../types";
 import { audio } from "../audio";
 import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
+import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { eventMarkers, type EvMarker } from "./markers";
@@ -136,6 +137,8 @@ export class EventSystem {
   socialTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** (skis) SkiBuddy meeting point when the courier can't reach you (src/player/skiHire.ts): beacon + arrow like socialTarget */
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** (tours) where a booked tour starts (src/tours/index.ts): beacon + arrow like skiTarget, only while a ticket is held */
+  tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   /** karaoke night rhythm game (overlay) + where the mic is in the bar */
@@ -150,6 +153,8 @@ export class EventSystem {
   private drawnPrev = new Map<string, { h: Happening; t: number; x: number; z: number }>();
   private linger = new Map<string, Linger>();
   private quiet = false;
+  /** (busfix) the tour bus happening (src/events/bus.ts) */
+  readonly tour: TourBus;
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
@@ -160,6 +165,8 @@ export class EventSystem {
     g.add(this.props.group, this.flames.points, this.puffs.points, this.fireworks.points, this.aurora.mesh, this.storm.veil, this.beacons.group);
     o.scene.add(g);
     this.actors.brawl = o.npcs.brawl;
+    // (busfix) the tour bus: a solid scripted coach + passengers who walk (src/events/bus.ts)
+    this.tour = new TourBus({ world: o.world, npcs: o.npcs, P: this.P, actors: this.actors, props: this.props, net: o.net, chant: (k, l, x, y, z, e) => this.chant(k, l, x, y, z, e), say: (t, x, y, z) => this.say(t, x, y, z, false) });
     (o.npcs as unknown as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
     this.ui = new EventsUi(o.hudRoot);
     // racing line through the gates (inside of the turning poles)
@@ -449,14 +456,14 @@ export class EventSystem {
           this.torch(h, now, cam);
           break;
         case "bus":
-          if (d < NEAR + 200) this.bus(h, now, cam);
-          break;
+          break; // (busfix) src/events/bus.ts: this.tour.update below (it also runs after the happening's end)
         case "sculpture":
           break; // drawn above
         default:
           if (this.scene(h, now, live, pos, d, indoors)) this.drawn.set(h.id, { h, t: now, x: px, z: pz });
       }
     }
+    this.tour.update(dt, now, s, camera, list); // (busfix) the tour bus and its passengers
     this.windDown(s, now, camera, dt);
     // pings + hotspots
     this.pings = this.pings.filter((q) => q.until > this.time);
@@ -479,6 +486,13 @@ export class EventSystem {
       eventMarkers.push({ x: sk.x, z: sk.z, icon: sk.icon, label: sk.label, active: true, kind: "ping" });
       this.beacons.add(sk.x, gy, sk.z, sk.icon, "ping", cam, true);
       this.targets.unshift({ key: "skis", x: sk.x, y: gy, z: sk.z, label: `${sk.icon} ${sk.label}`, kind: "ping" });
+    }
+    const tt = this.tourTarget; // (tours)
+    if (tt) {
+      const gy = w.heightAt(tt.x, tt.z);
+      eventMarkers.push({ x: tt.x, z: tt.z, icon: tt.icon, label: tt.label, active: true, kind: "ping" });
+      this.beacons.add(tt.x, gy, tt.z, tt.icon, "ping", cam, true);
+      this.targets.unshift({ key: "tour", x: tt.x, y: gy, z: tt.z, label: `${tt.icon} ${tt.label}`, kind: "ping" });
     }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
@@ -503,7 +517,7 @@ export class EventSystem {
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;
     let arrowA = 1;
     const mk = markerMode();
-    if (arrowT && mk !== "all" && arrowT.key !== "race") {
+    if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour") { // (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
       arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
       if (arrowA <= 0.01) arrowT = null;
     }
@@ -645,6 +659,8 @@ export class EventSystem {
     if (soc && this.targetIdx < 0) return Math.hypot(soc.x - px, soc.z - pz) < 8 ? null : soc;
     const ski = this.targets.find((t) => t.key === "skis"); // (skis) SkiBuddy meeting point
     if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
+    const tour = this.targets.find((t) => t.key === "tour"); // (tours) the start of the tour you booked
+    if (tour && this.targetIdx < 0) return Math.hypot(tour.x - px, tour.z - pz) < 6 ? null : tour;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
     // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
     const quest = this.targets.find((t) => t.kind === "quest");
@@ -1067,49 +1083,6 @@ export class EventSystem {
       l.feat = (l.feat ?? 0) & ~(1 << 13);
     });
     this.chant(h.id, ["Lisää löylyä!", "105 degrees is for beginners", "Veikko hasn't blinked in 20 minutes", "AVANTOON!"], x, y0 + 2.3, z, 5);
-  }
-
-  private bus(h: Happening, now: number, cam: THREE.Vector3): void {
-    const B = this.P.bus;
-    const t = now - h.start;
-    let s: number;
-    if (t < 8) s = B.stop * (1 - (1 - t / 8) ** 2);
-    else if (t < 28) s = B.stop;
-    else s = Math.min(B.path.total, B.stop + ((t - 28) / 6) ** 2 * 120);
-    B.path.at(s, o4);
-    const bx = o4[0] - o4[3] * 2.2, bz = o4[1] + o4[2] * 2.2; // right lane
-    const yaw = yawOf(o4[2], o4[3]);
-    if (s < B.path.total - 1) this.props.bus.add(bx, this.y(bx, bz), bz, yaw);
-    if (t >= 8 && !this.hooted.has(h.id + ":horn")) {
-      this.hooted.add(h.id + ":horn");
-      if (Math.hypot(bx - cam.x, bz - cam.z) < 300) audio.play("horn", { x: bx, y: this.y(bx, bz) + 2, z: bz }, { variant: 2, gain: 0.8, ref: 15 });
-    }
-    // tourists: get off at the stop (door on the right side), walk to hotels
-    B.path.at(B.stop, o4);
-    const dx = o4[0] - o4[3] * 4.2, dz = o4[1] + o4[2] * 4.2;
-    const H = this.P.hotels;
-    const CASE = [C("#e0302a"), C("#2a62e0"), C("#ffd21a"), C("#29a84a"), C("#ff5ad8"), C("#202020")];
-    for (let i = 0; i < 14; i++) {
-      const t0 = 9 + i * 0.7;
-      if (t < t0) continue;
-      const [hx, hz] = H[i % H.length];
-      const L = Math.hypot(hx - dx, hz - dz);
-      const k = ((t - t0) * 60 * 1.0) / Math.max(1, L); // 1 m/s game-time-ish
-      if (k >= 1) continue;
-      const scatter = ((i * 37) % 7) - 3;
-      const x = dx + (hx - dx) * k + (-(hz - dz) / L) * scatter * (1 - k) * 0.5;
-      const z = dz + (hz - dz) * k + ((hx - dx) / L) * scatter * (1 - k) * 0.5;
-      const y = this.y(x, z);
-      const yw = yawOf(hx - dx, hz - dz);
-      const a = this.actors.get(`${h.id}:t${i}`, "street", "tourist");
-      this.actors.set(a, x, y, z, yw, "walk", 1.1);
-      // suitcase towed behind on the right
-      const fx = -Math.sin(yw), fz = -Math.cos(yw), rx = Math.cos(yw), rz = -Math.sin(yw);
-      const cx = x - fx * 0.55 + rx * 0.3, cz = z - fz * 0.55 + rz * 0.3;
-      this.props.cases.add(cx, this.y(cx, cz), cz, yw, 1, 1, 1, -0.5);
-      this.props.tint(this.props.cases, CASE[i % CASE.length]);
-      if (i % 4 === 0) this.chant(`${h.id}:t${i}`, ["Where is Santa?", "It's so DARK", "My wheels don't work on snow!", "Is this Rovaniemi?", "Why is the sun broken?"], x, y + 2.2, z, 6);
-    }
   }
 
   private polttarit(h: Happening, now: number, pos: number[]): void {

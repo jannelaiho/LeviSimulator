@@ -98,7 +98,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
   if (storm) add("storm", "🌨️", "Whiteout warning", "on the whole fell", "lifts on hold, visibility: your own nose", P.square, storm[0] / 60, storm[1] / 60, 60);
 
   // morning bus + afternoon bus
-  const bus = (h: number, salt: number) => add("bus", "🚌", "Tour bus from Kittilä airport", "on the village main road", "brace for suitcases", P.bus.path.at(P.bus.stop) as unknown as Pt, h + Math.floor(r(day, "bus", salt) * 3) * 0.25, h + 0.6 + Math.floor(r(day, "bus", salt) * 3) * 0.25, 30);
+  // (busfix) 1 game minute = 1 real second: the coach needs about a minute to drive in and another 40 s to let 14 people
+  // off at one every couple of seconds, so the happening lasts 1 h 45 (was 36 min: the whole thing ran at 60 x speed)
+  const bus = (h: number, salt: number) => add("bus", "🚌", "Tour bus from Kittilä airport", "on the village main road", "brace for suitcases", P.bus.path.at(P.bus.stop) as unknown as Pt, h + Math.floor(r(day, "bus", salt) * 3) * 0.25, h + 1.75 + Math.floor(r(day, "bus", salt) * 3) * 0.25, 30);
   bus(11.25, 1);
   bus(16.75, 2);
 

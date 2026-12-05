@@ -23,6 +23,9 @@ export interface NpcCar {
   wreck?: { vx: number; vz: number; spin: number; hold: number; towed: boolean; dmg: number } | null;
   /** (sled) snowmobiles: the rider's look (null = thrown off / hauled off: no rider drawn) */
   look?: unknown;
+  /** (busfix) scripted vehicle (src/npc/vehicles.ts PropVehicle: the events tour bus): never knocked about; box = [half width, front, rear] */
+  fixed?: boolean;
+  box?: [number, number, number];
 }
 export interface NpcBody {
   x: number;
@@ -39,6 +42,7 @@ interface Internals {
     list?: NpcCar[];
     groomers?: NpcCar[];
     police?: NpcCar | null;
+    props?: NpcCar[]; // (busfix)
     crashCar?: (c: NpcCar, vx: number, vz: number, spin: number, hold: number, towed: boolean, dmg: number) => void;
   };
   ctx?: { bodies?: NpcBody[] };
@@ -65,6 +69,7 @@ export function npcCars(n: NpcSystem): NpcCar[] {
   if (Array.isArray(v.list)) for (const c of v.list) if (c.active) out.push(c);
   if (Array.isArray(v.groomers)) for (const c of v.groomers) if (c.active) out.push(c);
   if (v.police) out.push(v.police);
+  if (Array.isArray(v.props)) for (const c of v.props) if (c.active) out.push(c); // (busfix) the events tour bus
   return out;
 }
 

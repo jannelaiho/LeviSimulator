@@ -75,6 +75,12 @@ export class Actors {
     a.speed = speed;
   }
 
+  /** (busfix) Take an actor out at once: it went in through a door (like a pedestrian entering a venue), no walking off. */
+  remove(key: string): void {
+    const a = this.map.get(key);
+    if (a && !a.fight) this.map.delete(key);
+  }
+
   /** Start of frame: mark everything stale. */
   begin(): void {
     for (const a of this.map.values()) a.live = false;

@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import type { Pt, VenueData, World } from "../types";
 import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
+import { busDrive } from "./busRoute"; // (busfix)
 
 export class Path {
   readonly cum: number[] = [0];
@@ -50,7 +51,8 @@ export interface Places {
   sauna: VenueData | null;
   /** bar doors in a walkable chain (polttarit / celebrity routes) */
   barRoute: Pt[];
-  bus: { path: Path; stop: number };
+  /** tour bus: the whole drive (way in, stop at path distance `stop`, way out); wid = road width per path point (busfix) */
+  bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
   santa: Pt;
   sculptures: Pt[];
@@ -186,15 +188,15 @@ export function buildPlaces(w: World): Places {
     }
   }
 
-  // ---- tour bus: in along the main road, stop nearest the hotel
-  const road = (id: string) => f.roads.find((r) => r.id === id)?.points ?? [];
-  let busPts: Pt[] = [...road("r1015672969"), ...road("r50918622").slice(1)];
-  if (busPts.length < 2) busPts = [[village.x, village.z + 300], [village.x, village.z + 20]];
-  const bus = new Path(busPts);
+  // ---- tour bus: in along the main road, stop nearest the village centre
+  // (busfix) the drive now starts far down the Kittilä road and carries on out of the village (src/events/busRoute.ts);
+  // the stop itself is where it always was
+  const drive = busDrive(f.roads, village);
+  const bus = new Path(drive.pts);
   let stop = bus.total * 0.6, sd = Infinity;
-  for (let s = 0; s < bus.total; s += 4) {
+  for (let s = 0; s < bus.total; s += 1) {
     bus.at(s, o);
-    const d = Math.hypot(o[0] - village.x, o[1] - village.z);
+    const d = Math.hypot(o[0] - drive.stop[0], o[1] - drive.stop[1]);
     if (d < sd) {
       sd = d;
       stop = s;
@@ -324,7 +326,7 @@ export function buildPlaces(w: World): Places {
     arena: venue(/Areena/i) ?? null,
     sauna: f.venues.find((v) => v.kind === "sauna") ?? null,
     barRoute: route.length ? route : [sq],
-    bus: { path: bus, stop },
+    bus: { path: bus, stop, wid: drive.wid },
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     santa,
     sculptures,

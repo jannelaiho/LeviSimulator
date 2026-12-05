@@ -101,19 +101,20 @@ function sleigh(): THREE.BufferGeometry {
     { geo: box(0.04, 0.04, 1.6).translate(0, 0.7, -1.7), color: wood },
   ]);
 }
+/**
+ * (busfix) The tour coach's open front door (the coach itself is the traffic coach model now, src/events/bus.ts):
+ * the lit doorway, the two leaves folded out, the step. In the coach's own frame (origin on the road under its
+ * middle, forward = -z, the door on its right at z = -5.15), so it is added at the coach's pose.
+ */
 function bus(): THREE.BufferGeometry {
-  const body = C("#f2f2f2"), stripe = C("#1f6fd1"), glass = C("#1a2233"), black = C("#111111"), light = C("#fff6c0");
-  const parts: Part[] = [
-    { geo: box(2.55, 2.6, 12).translate(0, 1.85, 0), color: body },
-    { geo: box(2.58, 0.9, 11.4).translate(0, 2.35, 0.2), color: glass },
-    { geo: box(2.4, 1.2, 0.08).translate(0, 2.2, -6.02), color: glass },
-    { geo: box(2.6, 0.35, 12.02).translate(0, 1.2, 0), color: stripe },
-    { geo: box(0.4, 0.2, 0.06).translate(-0.85, 1.0, -6.03), color: light },
-    { geo: box(0.4, 0.2, 0.06).translate(0.85, 1.0, -6.03), color: light },
-    { geo: box(2.2, 0.35, 0.06).translate(0, 3.0, -6.02), color: C("#ff8a1a") },
-  ];
-  for (const z of [-4, 3.6]) for (const x of [-1.2, 1.2]) parts.push({ geo: cyl(0.5, 0.5, 0.35, 10).rotateZ(Math.PI / 2).translate(x, 0.5, z), color: black });
-  return protoGeo(parts);
+  const lit = C("#ffe2a8"), frame = C("#16181c"), step = C("#3a3d44");
+  const x = 2.55 / 2;
+  return protoGeo([
+    { geo: box(0.03, 2.25, 0.86).translate(x + 0.022, 1.78, -5.15), color: lit },
+    { geo: box(0.26, 2.3, 0.04).translate(x + 0.14, 1.8, -5.62), color: frame },
+    { geo: box(0.26, 2.3, 0.04).translate(x + 0.14, 1.8, -4.68), color: frame },
+    { geo: box(0.3, 0.06, 0.86).translate(x + 0.15, 0.42, -5.15), color: step },
+  ]);
 }
 function pole(): THREE.BufferGeometry {
   return protoGeo([{ geo: cyl(0.03, 0.03, 1.8, 5).translate(0, 0.9, 0), color: C("#ffffff") }]);

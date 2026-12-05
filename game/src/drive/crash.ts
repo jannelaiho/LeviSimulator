@@ -503,7 +503,7 @@ export class CrashFx {
       const cdx = c.x - v.x, cdz = c.z - v.z;
       if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;
       // groomers and the traffic poliisi van don't get knocked about (no wreck state); a missing speed = parked prop
-      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v);
+      const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed; // (busfix) fixed: scripted (the tour bus)
       const w0 = c.wreck;
       const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
       const B = TB;

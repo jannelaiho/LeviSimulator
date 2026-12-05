@@ -367,7 +367,7 @@ export class Rules {
           if (hs.dares && hs.dares.id === h.id) hs.dares.cd -= dt;
           break;
         case "bus":
-          if (live && prog > 0.25 && close(40) && this.once(hs, h.id + ":hi")) {
+          if (live && now - h.start > 68 && close(40) && this.once(hs, h.id + ":hi")) { // (busfix) once people are actually off the coach (it arrives a minute in)
             st.fun += 4;
             this.toast(s, "A tourist with three suitcases asks you where Santa lives. You point vaguely north. Everyone is happy.");
           }

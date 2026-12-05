@@ -1287,7 +1287,7 @@ export class GameAudio {
     const L = this.L;
     const p = s.player;
     const lx = p.x, lz = p.z;
-    const vs = npcs as { vehicles?: { list?: VLike[]; groomers?: VLike[]; police?: VLike | null } } | undefined;
+    const vs = npcs as { vehicles?: { list?: VLike[]; groomers?: VLike[]; police?: VLike | null; props?: VLike[] } } | undefined; // (busfix) props
     const list = vs?.vehicles?.list;
     const groomers = vs?.vehicles?.groomers;
     const police = vs?.vehicles?.police ?? null;
@@ -1322,6 +1322,7 @@ export class GameAudio {
     };
     if (Array.isArray(list)) for (const v of list) consider(v);
     if (Array.isArray(groomers)) for (const v of groomers) if (!list || !list.includes(v)) consider(v);
+    if (Array.isArray(vs?.vehicles?.props)) for (const v of vs.vehicles.props) consider(v); // (busfix) the events tour bus: engine + horn
 
     for (let i = 0; i < 3; i++) {
       const slot = this.veh[i];

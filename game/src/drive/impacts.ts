@@ -655,6 +655,13 @@ export class Impacts {
         this.flattenedByTraffic(s, c, cfx, cfz, side);
         return;
       }
+      if (c.box) {
+        // (busfix) a scripted vehicle (the tour bus): its real body box, held 0.4 m off by the box push (npc/vehicles.ts
+        // boxPush) like the sleds above: only its nose driving into you knocks you down, walking into its flank is a bump
+        if (c.v < 1.2 || along < c.box[1] - 1.2 || along > c.box[1] + 0.55 || Math.abs(side) > c.box[0] + 0.3) continue;
+        this.flattenedByTraffic(s, c, cfx, cfz, side);
+        return;
+      }
       const len = c.r * 2.6, wid = c.r * 1.15;
       if (Math.abs(along) > len / 2 + 0.35 || Math.abs(side) > wid / 2 + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);
@@ -694,6 +701,8 @@ export class Impacts {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
       if (Math.abs(b.x - p.x) > 4 || Math.abs(b.z - p.z) > 4) continue;
+      // (solid) small birds, squirrels and carcasses (src/npc/forestLife.ts hit bodies) don't take a skier down: they get out of the way
+      if (b.kind === "wild" && (b.h <= 0.3 || b.r < 0.29)) continue;
       if (segDist(b.x, b.z, p.x, p.z, qx, qz) > 0.42 + b.r) continue;
       if (this.recently(b, 2)) continue;
       this.hitT.set(b, this.time);

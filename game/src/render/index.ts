@@ -230,7 +230,10 @@ export class Graphics {
     const pr = this.renderer.getPixelRatio();
     this.composer.setPixelRatio(pr);
     this.composer.setSize(innerWidth, innerHeight);
-    this.style?.setSize(Math.round(innerWidth * pr), Math.round(innerHeight * pr)); // (style)
+    // (stripefix) floor, like the canvas and the composer targets (WebGL truncates their fractional sizes): with round the
+    // scene target was a row / column bigger than the frame at fractional sizes (1497 x 435 css at 1.5 -> 2246 x 653 vs
+    // 2245 x 652) and every pass sampled it slightly rescaled
+    this.style?.setSize(Math.floor(innerWidth * pr), Math.floor(innerHeight * pr)); // (style)
     // bloom at a quarter of the render size is plenty (and cheap)
     this.bloom?.setSize(Math.round(innerWidth * pr * 0.5), Math.round(innerHeight * pr * 0.5));
   }

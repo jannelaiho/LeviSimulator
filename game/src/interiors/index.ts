@@ -25,6 +25,8 @@ import { skiHireMenu } from "../sim/skiHire"; // (skis)
 import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { ClubFx, strobeLevel } from "./clubFx"; // (clubs)
+import { isTuikku, tuikkuMenu } from "./tuikku"; // (tuikku)
+import { TUIKKU_ENABLED } from "../world/tuikkuFlag"; // (tuikku)
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -130,7 +132,7 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   salmiakki: ["You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.", "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.", "\"Turkinpippuri\" extra strong. Your tongue files for divorce."],
   shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
   tv: ["Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)", "Ski jumping replays. A man in the corner says \"I could do that\" for the fourth time."],
-  towel: ["You grab a towel. It is small. It is very, very small.", "Towel acquired. In Finland it's mostly decorative."],
+  towel: ["You grab a towel. It is small. It is very, very small.", "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered."], // (sweepfix) no towel item: no "acquired"
   bell: ["Ding! The receptionist looks up slowly. \"Yes?\" You panic and ask about the weather. \"Cold.\""],
   // (venues)
   coat: [
@@ -297,15 +299,15 @@ export class InteriorSystem {
   }
 
   /** Enterable door near (x,z): venues plus extra places (the mökki). */
-  doorNear(x: number, z: number, max: number): { id: string; name: string } | null {
+  doorNear(x: number, z: number, max: number): { id: string; name: string; door?: [number, number] } | null { // (touch3) + door (world tags)
     const v = this.o.world.venueNear(x, z, max);
-    let best: { id: string; name: string } | null = v ? { id: v.id, name: v.name } : null;
+    let best: { id: string; name: string; door?: [number, number] } | null = v ? { id: v.id, name: v.name, door: [v.door[0], v.door[1]] } : null;
     let bd = v ? Math.hypot(v.door[0] - x, v.door[1] - z) : max;
     for (const d of this.extra) {
       const dd = Math.hypot(d.door[0] - x, d.door[1] - z);
       if (dd < bd) {
         bd = dd;
-        best = { id: d.id, name: d.name };
+        best = { id: d.id, name: d.name, door: [d.door[0], d.door[1]] }; // (touch3)
       }
     }
     return best;
@@ -522,6 +524,7 @@ export class InteriorSystem {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (d > p.r) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
+      if (p.kind === "bed" && this.inBed(it, e)) continue; // (sweepfix) lying in bed: E stands you up (not "sleep" again)
       const sc = (d / p.r) * fac(p.x, p.z);
       if (sc < bs) {
         bs = sc;
@@ -552,6 +555,11 @@ export class InteriorSystem {
     return best ? { t: best, key: key(best), score: bs } : null;
   }
 
+  /** (sweepfix) seated on a bed (hotel room / mökki): its bed point must not hide "stand up" */
+  private inBed(it: { seat: number }, e: Entry): boolean {
+    return it.seat >= 0 && e.lay.seats[it.seat]?.type === "bed";
+  }
+
   /** (interact) is the shown target still in reach? Its current score (lower = better), or null. */
   private rescore(s: SimState, t: ITarget): number | null {
     const it = s.interior!;
@@ -561,7 +569,7 @@ export class InteriorSystem {
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
       const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      if (d > t.p.r || (it.seat >= 0 && t.p.kind === "exit")) return null;
+      if (d > t.p.r || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null; // (sweepfix) inBed
       return (d / t.p.r) * fac(t.p.x, t.p.z);
     }
     if (it.seat >= 0) return null; // seated: only points / stand up
@@ -628,6 +636,48 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
+  /**
+   * (touch3) touch world tags indoors: the counters / seats / doors in reach right now (room coords, y = floor), the one
+   * the prompt shows marked `top`. touchPick(key) makes one of them the E target (then E runs it).
+   */
+  touchTargets(s: SimState, n = 3): { key: string; label: string; x: number; y: number; z: number; top: boolean }[] {
+    const it = s.interior;
+    const e = it ? this.entry(it.id) : null;
+    if (!it || !e || this.busy) return [];
+    const out: { key: string; label: string; x: number; y: number; z: number; top: boolean; d: number }[] = [];
+    const fk = this.focus && this.focus.room === it.id ? this.focus.key : "";
+    const y = this.lastLocal.y;
+    e.lay.points.forEach((p, i) => {
+      const d = Math.hypot(p.x - it.x, p.z - it.z);
+      if (d > p.r || (it.seat >= 0 && p.kind === "exit")) return;
+      out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : p.label, x: p.x, y, z: p.z, top: fk === `p${i}`, d });
+    });
+    if (it.seat < 0)
+      e.lay.seats.forEach((st, i) => {
+        if (this.life.seatsTaken.has(i) || st.type === "bed") return;
+        const d = Math.hypot(st.x - it.x, st.z - it.z);
+        if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
+        out.push({ key: `s${i}`, label: st.type === "stool" ? "Stool" : st.type === "sofa" ? "Sofa" : "Sit", x: st.x, y, z: st.z, top: fk === `s${i}`, d });
+      });
+    out.sort((a, b) => Number(b.top) - Number(a.top) || a.d - b.d);
+    return out.slice(0, n).map(({ d: _d, ...r }) => r);
+  }
+
+  /** (touch3) make a touchTargets() entry the E target (true = it is). */
+  touchPick(s: SimState, key: string): boolean {
+    const it = s.interior;
+    const e = it ? this.entry(it.id) : null;
+    if (!it || !e) return false;
+    const m = /^([ps])(\d+)$/.exec(key);
+    if (!m) return false;
+    const i = +m[2];
+    const t: ITarget | null = m[1] === "p" ? (e.lay.points[i] ? { kind: "point", p: e.lay.points[i] } : null) : e.lay.seats[i] ? { kind: "seat", i } : null;
+    if (!t || this.rescore(s, t) === null) return false;
+    this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
+    this.shownAt = performance.now() / 1000;
+    return true;
+  }
+
   /** (venues) a random staff line for a menu */
   private pickLine(lines: string[]): string {
     return lines[Math.floor(this.rnd.next() * lines.length) % lines.length];
@@ -660,6 +710,7 @@ export class InteriorSystem {
       const lines = POINT_LINES[k] ?? ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
+    if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) { const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n); return H.openMenu(lay.name, m.sub, m.items, m.line); } // (tuikku) its own food line / bar menus
     switch (p.kind) {
       case "exit":
         return this.exit();
@@ -782,6 +833,8 @@ export class InteriorSystem {
       case "salmiakki":
         audio.play("gulp", null, { gain: 0.6 });
         return say("salmiakki");
+      case "slots": // (sweepfix) €1 a spin, charged by the sim (sim/party.ts "slots")
+        return H.push({ type: "act", action: "slots" });
       case "coat": // (coat) the narikka hands in / gives back your jacket (src/player/coatCheck.ts)
         if (this.coatHook) return this.coatHook.use(s);
         return say("coat");
@@ -1138,7 +1191,7 @@ export class InteriorSystem {
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
       if (!busy) remoteSkiPose(r.id, p, time); // (shotski) gripping / tipping a shot ski
-      if (c.flags & (32 | 8192 | 16384 | 32768)) this.fight.remoteHook(c.flags, p, time); // (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
+      if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id); // (fight2) + guard / move bits 2|4|64 (src/combat/moves.ts moveBits) (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
       if (c.flags & 32) {
         // (mpsync) being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.
         const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });

@@ -21,6 +21,10 @@ import { seatOffset } from "../sim/vehicle";
 import { kickSledPose, sledRidePose } from "../player/ridePose"; // (sled)
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness (deepski) skiSinkAt
+import { benchPose } from "../player/sit"; // (sit)
+import { remoteFightPose } from "../combat/remotePose"; // (fight2)
+import { seatHeightAt } from "../world/seats"; // (sit)
+import { climbFromWire, remoteClimbPose } from "../player/climbPose"; // (climb)
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -38,6 +42,10 @@ const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kick
 
 /** (crash) src/drive/crash.ts styles remote players' car props (damage tint, rollover) from their wire flags. */
 export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
+/** (ride) src/player/reindeerRide.ts poses remote reindeer riders (and draws the reindeer): returns the smoothing rate, null = not riding. on = could be riding (walk, no vehicle, outdoors, not knocked down); y = the ground under them */
+/** (sled) a remote sledder: draws their sled (riding / carrying) and poses them; returns the smoothing rate or null (src/sledhill) */
+export const remoteSled: { pose: ((id: number, s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number }, mode: string, down: boolean, tp: Pose, y: number, time: number, dt: number) => number | null) | null } = { pose: null };
+export const remoteMount: { pose: ((id: number, s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number }, on: boolean, tp: Pose, look: Look, y: number, time: number, dt: number) => number | null) | null } = { pose: null };
 
 /** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
 export const INTERP_MS = 120;
@@ -384,6 +392,7 @@ export class RemotePlayer {
       y = s.y < g - 0.6 ? s.y : gb; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
       if (s.mode === "walk" && !grounded && s.y > gb) y = s.y; // (gait) on-foot jumps show their height
       if (s.mode === "crashed" && !grounded && s.y > gb + 0.2) y = s.y; // (liftexit) falling off a chairlift: in the air
+      if ((s.mode === "walk" || s.mode === "crashed") && climbFromWire(s.vcol)) y = s.y; // (climb) up on a car / roof / wall, or mid-climb: their height (climb3) or lying up there
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
@@ -504,6 +513,10 @@ export class RemotePlayer {
         tp.headYaw = Math.sin(time * 1.3 + this.seed) * 0.5;
       }
     } else idlePose(tp, time, 5, this.seed);
+    if (mode === "walk" && flags & F.seated) {
+      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z)); // (sit) sitting on a bench / chair (src/player/sit.ts)
+      rate = 9;
+    }
     if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {
       tp.cup = true; // carrying a drink
       tp.shR = 0.35;
@@ -538,6 +551,16 @@ export class RemotePlayer {
     // emotes (src/player/emotes.ts): on foot only
     if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14; // (shotski) gripping / tipping a shot ski
+    const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null; // (ride) astride a reindeer
+    if (mounted != null) rate = mounted;
+    if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) { // (climb) vault / hang / pull-up (src/player/climbPose.ts)
+      const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk);
+      if (cr != null) rate = cr;
+    }
+    if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) { // (sled) on / carrying a sled
+      const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
+      if (sr != null) rate = sr;
+    }
 
     // brawling: knocked flat, or a swing in progress (arm overlay)
     const down = (mode === "walk" || mode === "ski") && (flags & F.down) !== 0;
@@ -557,7 +580,8 @@ export class RemotePlayer {
       FIN.hands = down && (flags & F.plough) !== 0;
       FIN.roll = mode === "crashed";
       FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
-      groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
+      if (mode === "crashed" && climbFromWire(s.vcol)?.on) { FIN.nx = FIN.nz = 0; FIN.ny = 1; } // (climb3) lying on a flat top, not the slope below it
+      else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
       tp.skis = hasSkis && (mode === "crashed" || mode === "ski") ? 3 : 0;
@@ -582,6 +606,8 @@ export class RemotePlayer {
         tp.shL = tp.shR = 1.5; tp.elbowL = tp.elbowR = 0.2; tp.torsoPitch = 0.3;
         rate = 26;
       }
+      const fr = remoteFightPose(this.id, flags, tp, time); // (fight2) the real move (kicks, the 1-2-3, guard) over the generic one
+      if (fr != null) rate = fr;
       if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
         throwPose(tp, this.held.at);
         rate = 24;
@@ -637,7 +663,7 @@ export class RemotePlayer {
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
-    const onSnow = (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3;
+    const onSnow = mounted == null && (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3; // (ride) not sunk into the reindeer
     const onSkis = mode === "ski" && !(flags & F.seated); // (deepski) skis float a few cm deep, on the visible snow relief
     cy -= this.sink.update(onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0, dt); // (banks) no extra sink in a bank
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
@@ -648,7 +674,7 @@ export class RemotePlayer {
     this.held.yaw = s.yaw;
 
     // ---- nametag: roughly constant screen size, fades with distance
-    const headY = cy + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0);
+    const headY = cy + (mounted != null ? this.pose.rootY : 0) + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0); // (ride) the tag above the rider
     this.head.set(bx, headY, bz);
     const sp = this.tag.sprite;
     sp.position.copy(this.head);

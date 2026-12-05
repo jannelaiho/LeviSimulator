@@ -46,7 +46,7 @@ import { BIG, Balls, H, SMALL, qPos, qVel, stepBall, type Ball, type BallHit } f
 import { CamSnow, Splats } from "./splats";
 import { Reactions } from "./reactions";
 import { Forts } from "./forts";
-import { BREAK_S, Fight, GATHER_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight";
+import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TEAM_NAMES, aimAt, type Match } from "./fight"; // (lumifix) RESULT_S
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 
@@ -835,7 +835,7 @@ export class SnowballGlue {
     if (!m) {
       m = this.fight.open(spot);
       if (!m) return false;
-      this.o.toast(`Lumisota! Teams fill up with locals in ${GATHER_S} s. Red vs Blue, ${m.rounds} rounds of ${Math.round(m.roundS / 60)} min. A hit puts you out for a moment; bring their flag home for ${3} points.`, "good");
+      this.o.toast(`Lumisota! Teams fill up with locals in ${GATHER_S} s. Red vs Blue, ${m.rounds} rounds of ${m.roundS % 60 ? `${m.roundS} s` : `${m.roundS / 60} min`}. A hit puts you out for a moment; bring their flag home for ${3} points.`, "good");
       this.fight.join(m);
       return true;
     }
@@ -936,7 +936,7 @@ export class SnowballGlue {
     for (let k = 0; k < 6; k++) {
       const key = Math.round(startMs + GATHER_S * 1000 + k * cycle);
       if (key + len > endMs) break;
-      if (now >= key - GATHER_S * 1000 && now < key + len + 14000) this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6));
+      if (now >= key - GATHER_S * 1000 && now < key + len + RESULT_S * 1000) this.fight.scheduled(0, key, Math.floor(hash01(Math.round(seedT(h)), k, 77) * 1e6)); // (lumifix) was a hard 14 s
     }
   }
 
@@ -1043,7 +1043,7 @@ export class SnowballGlue {
         }
       }
       for (let t = 0; t < 2; t++) this.forts.showFlag(t, !arena.flag[t]);
-    } else if (this.forts.active) this.forts.clear();
+    } else if (this.forts.active) this.forts.sinkAway(); // (lumifix) was clear(): popped out in view
     this.forts.update(step, cam.x, cam.z);
     // my match: leaving the arena, flag home
     const m = this.myMatch();

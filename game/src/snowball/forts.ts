@@ -59,6 +59,9 @@ export interface FortSite {
 
 const _v = new THREE.Vector3();
 
+/** (lumifix) seconds the forts take to slump into the snow after a match */
+const SINK_S = 3;
+
 export class Forts {
   readonly blocks: Block[] = [];
   private site: FortSite | null = null;
@@ -67,6 +70,8 @@ export class Forts {
   private extras: THREE.Group = new THREE.Group();
   private flags: THREE.Group[] = [];
   private solidsKey = "";
+  /** (lumifix) match over: seconds the forts have been sinking into the snow (-1 = standing) */
+  private sinkT = -1;
   /** test counters */
   readonly stats = { hits: 0, broke: 0 };
 
@@ -123,6 +128,8 @@ export class Forts {
   /** build (or rebuild) both forts at an arena */
   build(site: FortSite): void {
     this.site = site;
+    this.sinkT = -1; // (lumifix)
+    this.extras.position.y = 0;
     this.blocks.length = 0;
     const p = [0, 0];
     let col = 0;
@@ -166,9 +173,18 @@ export class Forts {
     return { fort, u, w, row, side, x, y: g + BH / 2 + row * BH - 0.04, z, yaw, hp: 1, fall: -1, vx: 0, vy: 0, vz: 0, rx: x, ry: g, rz: z, spin: 0, col };
   }
 
+  /** (lumifix) match over: the forts, flags and piles slump into the snow over SINK_S, then clear() */
+  sinkAway(): void {
+    if (!this.site || this.sinkT >= 0) return;
+    this.sinkT = 0;
+    setThinSolids("snowfort", []);
+  }
+
   /** take the forts down (match over) */
   clear(): void {
     this.site = null;
+    this.sinkT = -1; // (lumifix)
+    this.extras.position.y = 0;
     this.blocks.length = 0;
     this.extras.visible = false;
     setThinSolids("snowfort", []);
@@ -197,6 +213,7 @@ export class Forts {
   /** a ball at (x, y, z) radius r against standing blocks: block index or -1, n = outward normal */
   hit(x: number, y: number, z: number, r: number, n: THREE.Vector3): number {
     const s = this.site;
+    if (this.sinkT >= 0) return -1; // (lumifix) sinking: no longer a wall
     if (!s || Math.abs(x - s.x) > FORT_D + 6 || Math.abs(z - s.z) > FORT_D + 6) return -1;
     for (let i = 0; i < this.blocks.length; i++) {
       const b = this.blocks[i];
@@ -256,6 +273,17 @@ export class Forts {
 
   /** per frame: falling chunks, the instanced draw (only near), solids */
   update(dt: number, camX: number, camZ: number): void {
+    // (lumifix) sinking away after the match: everything drops ~1.6 m into the snow, then the forts are gone
+    let drop = 0;
+    if (this.sinkT >= 0) {
+      this.sinkT += dt;
+      if (this.sinkT >= SINK_S) this.clear();
+      else {
+        const k = this.sinkT / SINK_S;
+        drop = k * k * 1.7;
+        this.extras.position.y = -drop;
+      }
+    }
     const s = this.site;
     const near = !!s && Math.hypot(camX - s.x, camZ - s.z) < 260;
     this.batch.begin();
@@ -263,7 +291,7 @@ export class Forts {
     if (s && near) {
       for (const b of this.blocks) {
         if (b.fall < 0) {
-          this.batch.add(b.x, b.y, b.z, b.yaw);
+          this.batch.add(b.x, b.y - drop, b.z, b.yaw); // (lumifix) drop
           continue;
         }
         b.fall += dt;
@@ -279,7 +307,7 @@ export class Forts {
         const sc = Math.max(0.55, 1 - b.fall * 0.02);
         for (let k = 0; k < 3; k++) {
           const a = b.spin + k * 2.1;
-          this.chunks.add(b.rx + Math.cos(a) * 0.22, b.ry - 0.1 + (k === 2 ? 0.08 : 0), b.rz + Math.sin(a) * 0.22, a + b.fall * b.spin * (b.ry > g + 0.13 ? 1 : 0), sc * (0.8 + k * 0.15));
+          this.chunks.add(b.rx + Math.cos(a) * 0.22, b.ry - 0.1 + (k === 2 ? 0.08 : 0) - drop, b.rz + Math.sin(a) * 0.22, a + b.fall * b.spin * (b.ry > g + 0.13 ? 1 : 0), sc * (0.8 + k * 0.15));
         }
       }
     }
@@ -287,6 +315,7 @@ export class Forts {
     this.chunks.end();
     if (this.extras.visible !== (!!s && near)) this.extras.visible = !!s && near;
     // walkers: the bottom row, merged into runs along each wall
+    if (this.sinkT >= 0) return; // (lumifix) no walls while sinking (cleared in sinkAway)
     const key = s && near ? this.blocks.map((b) => (b.fall < 0 && b.row === 0 ? 1 : 0)).join("") : "";
     if (key !== this.solidsKey) {
       this.solidsKey = key;

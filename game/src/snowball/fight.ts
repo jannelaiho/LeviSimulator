@@ -16,7 +16,7 @@ import { modT } from "./proto";
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Ctx } from "../npc/common";
-import { lodFor } from "../npc/common";
+import { lodFor, unseen } from "../npc/common"; // (lumifix) unseen: leavers despawn out of sight
 import type { Body, NpcSystem } from "../npc";
 import { hash01, Rng } from "../npc/rng";
 import { makeLook } from "../npc/look";
@@ -32,16 +32,17 @@ export const TEAM_FI = ["Punaiset", "Siniset"] as const;
 export const TEAM_COL = ["#ff5a5a", "#5a8cff"] as const;
 /** fighters a side (players + NPCs); more players just make the sides bigger */
 export const SIDE = 6;
-export const ROUND_S = 180;
-export const BREAK_S = 12;
-export const GATHER_S = 20;
+// (lumifix) a whole match ~2.5 real minutes (was 20 + 2 x 180 + 12 + 14 = ~6.8 min): 10 + 2 x 60 + 8 + 8
+export const ROUND_S = 60;
+export const BREAK_S = 8;
+export const GATHER_S = 10;
 export const ROUNDS = 2;
 /** seconds out after a hit */
 export const OUT_S = 4;
 /** points for a flag brought home */
 export const CAP_PTS = 3;
 /** how long the result stays up (s) */
-const RESULT_S = 14;
+export const RESULT_S = 8; // (lumifix) was 14
 
 export interface Spot {
   id: number;
@@ -145,6 +146,11 @@ export class Fight {
   debugRoundS = 0;
   /** test: first/only round count override */
   debugRounds = 0;
+  /**
+   * (lumifix) Fighters of a finished match walking off (the match itself is gone): each heads away from the
+   * arena at a stroll and is dropped only once out of view (or far off), so the crowd never pops out on screen.
+   */
+  readonly leavers: { b: Body & { slot: number }; dx: number; dz: number; look: Look; pose: Pose; t: number; won: number }[] = [];
   /** called at the end of a match the local player was in: (won, draw, myHits, match) */
   onResult: ((m: Match, won: boolean, draw: boolean, myHits: number) => void) | null = null;
   /** shown to everyone near the arena at the end */
@@ -667,6 +673,7 @@ export class Fight {
     for (const [key, m] of this.matches) {
       const ph = this.phase(m, now);
       if (ph === "gone") {
+        this.walkOff(m); // (lumifix) walk off instead of vanishing
         this.matches.delete(key);
         if (this.joined === key) this.joined = 0;
         continue;
@@ -764,9 +771,63 @@ export class Fight {
   }
 
   /** NpcSystem.extras: the fighters of every match near the camera */
+  /** (lumifix) a finished match's fighters start walking away from the arena */
+  private walkOff(m: Match): void {
+    const [a, b] = m.score;
+    for (let slot = 0; slot < SIDE * 2; slot++) {
+      const lp = m.lastPos[slot];
+      if (!Number.isFinite(lp[0])) continue; // never drawn here
+      const body = m.bodies[slot];
+      // away from the arena centre, fanned out a little per fighter
+      let dx = body.x - m.spot.x, dz = body.z - m.spot.z;
+      const l = Math.hypot(dx, dz) || 1;
+      const turn = (hash01(m.seed, slot, 91) - 0.5) * 1.2;
+      dx /= l;
+      dz /= l;
+      const c = Math.cos(turn), s = Math.sin(turn);
+      const team = slot < SIDE ? 0 : 1;
+      this.leavers.push({ b: body, dx: dx * c - dz * s, dz: dx * s + dz * c, look: m.looks[slot], pose: m.poses[slot], t: -hash01(m.seed, slot, 92) * 1.5, won: a === b ? 0 : (a > b ? 0 : 1) === team ? 1 : -1 });
+    }
+  }
+
+  /** (lumifix) draw / walk the leavers; drop each once it is out of view (or > 160 m away) */
+  private drawLeavers(c: Ctx): void {
+    for (let i = this.leavers.length - 1; i >= 0; i--) {
+      const L = this.leavers[i], b = L.b;
+      L.t += c.dt;
+      const walking = L.t > 0;
+      if (walking) {
+        b.x += L.dx * 1.35 * c.dt;
+        b.z += L.dz * 1.35 * c.dt;
+        b.y = c.world.heightAt(b.x, b.z);
+        b.yaw = Math.atan2(-L.dx, -L.dz);
+      }
+      const far = Math.hypot(b.x - c.cam.x, b.z - c.cam.z);
+      if ((L.t > 0.5 && unseen(c, b.x, b.y, b.z)) || far > 160) {
+        this.leavers.splice(i, 1);
+        continue;
+      }
+      c.bodies.push(b);
+      const lod = lodFor(c, b.x, b.y, b.z);
+      if (lod < 0) continue;
+      const p = L.pose, t = c.time + b.slot * 1.7;
+      if (walking) walkPose(p, stridePhase(t * 3.2, 1.35), 1.35);
+      else {
+        idlePose(p, t, 1, b.slot);
+        if (L.won > 0) {
+          p.shL = p.shR = 2.9 + Math.sin(t * 6) * 0.2;
+          p.elbowL = p.elbowR = 0.3;
+          p.expr = 2;
+        } else if (L.won < 0) p.headPitch = 0.35;
+      }
+      c.batch.add(b.x, b.y, b.z, b.yaw, p, L.look, lod);
+    }
+  }
+
   draw(c: Ctx): void {
     const now = this.o.now();
     const pos = [0, 0];
+    if (this.leavers.length) this.drawLeavers(c); // (lumifix)
     for (const m of this.matches.values()) {
       if (Math.hypot(m.spot.x - c.cam.x, m.spot.z - c.cam.z) > 260) continue;
       const ph = this.phase(m, now);

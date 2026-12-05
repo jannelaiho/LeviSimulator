@@ -1,0 +1,100 @@
+// (voice) Node unit checks for src/voice/proto.ts (no browser): the relay-only SDP filter, peer selection with
+// hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
+//   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+import {
+  filterSdp, isRelayCandidate, tKeyAction, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
+  VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
+} from "../src/voice/proto.ts";
+
+let bad = 0;
+const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+
+// A Chrome-style offer with every candidate type a browser can produce (IPs are documentation ranges).
+const SDP = [
+  "v=0",
+  "o=- 4611731400430051336 2 IN IP4 192.168.1.20",
+  "s=-",
+  "t=0 0",
+  "a=group:BUNDLE 0",
+  "m=audio 54321 UDP/TLS/RTP/SAVPF 111",
+  "c=IN IP4 203.0.113.5",
+  "a=rtcp:9 IN IP4 203.0.113.5",
+  "a=candidate:1 1 udp 2122260223 192.168.1.20 54321 typ host generation 0 network-id 1",
+  "a=candidate:2 1 udp 2122260223 3f2a1b4c-1111-2222-3333-444455556666.local 54322 typ host generation 0",
+  "a=candidate:3 1 udp 1686052607 203.0.113.5 54321 typ srflx raddr 192.168.1.20 rport 54321 generation 0",
+  "a=candidate:4 1 udp 1686052607 203.0.113.5 54321 typ prflx raddr 192.168.1.20 rport 54321",
+  "a=candidate:5 1 udp 41885439 198.51.100.7 61234 typ relay raddr 203.0.113.5 rport 54321 generation 0 network-cost 999",
+  "a=candidate:6 1 tcp 1518280447 192.168.1.20 9 typ host tcptype active generation 0",
+  "a=candidate:7 1 udp 25108223 198.51.100.8 50000 typ relay raddr 192.168.1.20 rport 54321 generation 0",
+  "a=ice-ufrag:abcd",
+  "a=ice-pwd:aaaaaaaaaaaaaaaaaaaaaaaa",
+  "a=fingerprint:sha-256 AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89:AB:CD:EF:01:23:45:67:89",
+  "a=setup:actpass",
+  "a=mid:0",
+  "a=sendrecv",
+  "a=rtcp-mux",
+  "a=rtpmap:111 opus/48000/2",
+  "a=fmtp:111 minptime=10;useinbandfec=1",
+  "",
+].join("\r\n");
+
+const f = filterSdp(SDP);
+ok(!!f, "a browser offer passes the filter");
+const lines = f.sdp.split("\r\n");
+const cands = lines.filter((l) => l.startsWith("a=candidate:"));
+ok(f.relay === 2 && cands.length === 2, `only the 2 relay candidates survive (${cands.length})`);
+ok(cands.every((l) => / typ relay /.test(l)), "every surviving candidate is typ relay");
+ok(cands.every((l) => / raddr 0\.0\.0\.0 rport 0 /.test(l)), "relay raddr / rport (the client's own address) blanked");
+ok(!/192\.168\.1\.20|203\.0\.113\.5|\.local/.test(f.sdp), "no host, public or mDNS address of the sender anywhere");
+ok(lines.includes("c=IN IP4 0.0.0.0") && !lines.some((l) => l.startsWith("a=rtcp:")), "c= line blanked, a=rtcp address line gone");
+ok(lines.some((l) => l === "o=- 4611731400430051336 2 IN IP4 127.0.0.1"), "o= address replaced");
+ok(sdpLeaks(f.sdp) === null, "sdpLeaks: filtered SDP is clean");
+ok(sdpLeaks(SDP) !== null, "sdpLeaks: raw SDP is flagged");
+ok(filterSdp(f.sdp).sdp === f.sdp, "filter is idempotent");
+const hostOnly = SDP.split("\r\n").filter((l) => !/typ relay/.test(l)).join("\r\n");
+ok(filterSdp(hostOnly).relay === 0, "an SDP without relay candidates leaves 0 (the client then sends nothing)");
+ok(filterSdp("hello") === null && filterSdp("v=0\r\n" + "a=x\r\n".repeat(2000)) === null && filterSdp(42) === null, "junk / oversize rejected");
+ok(filterSdp("v=0\r\na=café\r\n") === null, "non-ASCII rejected");
+ok(isRelayCandidate("candidate:5 1 udp 41885439 198.51.100.7 61234 typ relay raddr 0.0.0.0 rport 0") && !isRelayCandidate("candidate:1 1 udp 1 10.0.0.1 1 typ host") && !isRelayCandidate("candidate:x 1 udp 1 1.2.3.4 1 typ relayed"), "isRelayCandidate");
+
+const t = tuneOpus(f.sdp);
+ok(/a=fmtp:111 minptime=10;stereo=0;sprop-stereo=0;usedtx=1;useinbandfec=1;maxaveragebitrate=28000/.test(t), "Opus tuned: mono, DTX, FEC, 28 kbps");
+ok(/a=fmtp:111 [^\r\n]*\r\n/.test(tuneOpus(SDP.replace("a=fmtp:111 minptime=10;useinbandfec=1\r\n", ""))), "fmtp added when missing");
+
+ok(!!validSignal(["d", 3, "o", "v=0"], 1) && !validSignal(["d", 3, "o", ""], 1) && !validSignal(["d", 3, "b", "x"], 1) && !validSignal(["d", 0, "b"], 1) && !validSignal(["d", 3, "z"], 1) && !!validSignal(["d", 3, "b"], 1), "validSignal");
+const ice = cleanIceServers([{ urls: ["stun:stun.cloudflare.com:3478"] }, { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp", "stun:x"], username: "u", credential: "c" }]);
+ok(ice.length === 1 && ice[0].urls.length === 2 && ice[0].urls.every((u) => u.startsWith("turn")), "ICE servers: TURN only, STUN dropped");
+
+// hysteresis: connect at 35 m, keep until 50 m, 6 nearest
+const cur = new Set([1]);
+ok(pickPeers([{ id: 1, d: 45 }, { id: 2, d: 40 }], cur).has(1) && !pickPeers([{ id: 1, d: 45 }, { id: 2, d: 40 }], cur).has(2), "keep a current peer at 45 m, do not start one at 40 m");
+ok(!pickPeers([{ id: 1, d: VOICE_DROP_M + 1 }], cur).has(1) && pickPeers([{ id: 2, d: VOICE_CONNECT_M }], new Set()).has(2), "drop past 50 m, connect at 35 m");
+const many = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, d: i * 3 }));
+const six = pickPeers(many, new Set());
+ok(six.size === 6 && [1, 2, 3, 4, 5, 6].every((i) => six.has(i)), "cap: the 6 nearest");
+ok(!pickPeers([{ id: 9, d: Infinity }], new Set([9])).has(9), "different interiors (Infinity) never connect");
+ok(voiceGain(1, false) === 1 && voiceGain(VOICE_DROP_M, false) === 0 && voiceGain(20, true) < voiceGain(20, false) && voiceGain(Infinity, false) === 0, "falloff + muffle");
+
+// budget guard
+const st = { days: {} };
+const now = Date.UTC(2026, 11, 5, 12);
+let n = 0;
+while (reserveBudget(st, now, VOICE_RESERVE_BYTES, 700, 25)) n++;
+ok(n === Math.floor(25e9 / VOICE_RESERVE_BYTES), `day cap: ${n} credentials (${(VOICE_RESERVE_BYTES / 1e6).toFixed(0)} MB each) then refused`);
+const st2 = { days: {} };
+for (let d = 0; d < 29; d++) st2.days[dayKey(now - d * 86_400_000)] = 24e9;
+ok(!reserveBudget(st2, now + 86_400_000, 24e9, 700, 25) && reserveBudget(st2, now + 86_400_000, 4e9, 700, 25), "rolling 30-day cap: 700 GB");
+const st3 = { days: { "2000-01-01": 999e9 } };
+ok(reserveBudget(st3, now, 1e9, 700, 25) && !("2000-01-01" in st3.days), "days older than 30 are forgotten");
+const st4 = { days: {}, real: 699.5e9 };
+ok(!reserveBudget(st4, now, 1e9, 700, 25), "the real (analytics) figure counts when higher than the estimate");
+
+// the T key (tKeyAction(featureOn, trusted, voiceOn, mode, asked))
+ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", true) === "chat", "feature off: T opens chat, whatever the voice setting");
+ok(tKeyAction(true, false, true, "ptt", false) === "chat", "a synthetic KeyT (touch Chat button) still opens chat");
+ok(tKeyAction(true, true, true, "ptt", true) === "talk" && tKeyAction(true, true, true, "open", true) === "talk", "feature on, voice on: T talks (push-to-talk / open mic)");
+ok(tKeyAction(true, true, true, "listen", false) === "none", "listen-only: T does nothing");
+ok(tKeyAction(true, true, false, "ptt", false) === "ask" && tKeyAction(true, true, false, "ptt", true) === "none", "voice off: T asks once, then does nothing");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

@@ -43,6 +43,9 @@ export interface NetHandlers {
   feed?(m: unknown[]): void;
 }
 
+/** (voice) receiver for the voice messages "A" / "I" / "D", set by the lazy-loaded src/voice module */
+export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
+
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
 /** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
@@ -282,6 +285,11 @@ export class NetClient {
         break;
       case "F": // (feed) Frostagram push
         h.feed?.(m.slice(1));
+        break;
+      case "A": // (voice) voice on / off · TURN credentials · signalling (src/voice)
+      case "I":
+      case "D":
+        voiceHook.on?.(m);
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

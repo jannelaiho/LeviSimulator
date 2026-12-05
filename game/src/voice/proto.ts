@@ -1,0 +1,219 @@
+/**
+ * (voice) Shared, DOM-free rules for proximity voice chat: used by the client (src/voice) AND the worker
+ * (worker/voice.ts), and unit-tested in Node (tests/voice-unit.mjs).
+ *
+ * Privacy model: media only ever flows through TURN relays (RTCPeerConnection iceTransportPolicy "relay"), and
+ * every SDP that crosses the wire passes filterSdp() on the sender, again on the server and again on the receiver:
+ * only `typ relay` candidates survive, their related address (raddr = the sender's public IP!) is blanked, and the
+ * c= / o= / a=rtcp lines carry no address. No trickle ICE: candidates only travel inside the (filtered) SDP.
+ *
+ * Wire (client -> server):
+ *   ["a", on]                 voice on (1) / off (0). Off = the server drops every pair and refuses signalling.
+ *   ["i"]                     ask for short-lived TURN credentials (voice must be on)
+ *   ["d", to, kind, sdp]      signalling to player `to`: kind "o" offer, "a" answer, "b" bye, "r" please restart ICE
+ * Server -> client:
+ *   ["A", id, on]             player id turned voice on / off (sent to everyone; the joiner gets the current list)
+ *   ["I", ok, iceServers|reason, ttlS]   credentials (ok = 1) or why not (ok = 0: "unavailable" | "resting" | "rate" | "off")
+ *   ["D", from, kind, sdp]    relayed signalling (only between two voice-on players near each other)
+ * Old clients ignore A / I / D; old servers strike a / i / d (harmless) and never answer "I": voice says unavailable.
+ */
+
+/** start a connection to a voice-on player closer than this (m) … */
+export const VOICE_CONNECT_M = 35;
+/** … and drop it once they are farther than this (hysteresis) */
+export const VOICE_DROP_M = 50;
+/** at most this many simultaneous voice connections (the nearest) */
+export const VOICE_MAX_PEERS = 6;
+/** server: signalling only between players this close (cm; drop range + lag slack) */
+export const VOICE_SERVER_RANGE_CM = 6500;
+/** server: an approved pair may keep signalling (ICE restart, bye) while one of them is indoors for this long */
+export const VOICE_PAIR_KEEP_MS = 30 * 60_000;
+/** longest SDP accepted (an audio-only, Opus-only offer with a few relay candidates is ~1.2–2 KB) */
+export const VOICE_SDP_MAX = 4000;
+/** longest raw "d" message the room accepts (the room's normal cap is MAX_MSG_BYTES = 1 KB) */
+export const VOICE_MSG_MAX = 4200;
+/** TURN credential lifetime (s); the client refreshes ~3 min early and restarts ICE */
+export const VOICE_TTL_S = 20 * 60;
+/** one credential request per this many ms per connection */
+export const VOICE_CRED_MIN_MS = 20_000;
+/** worst-case egress one credential can cause in its lifetime, for the budget guard (bytes):
+ *  TTL × peers × 2 billed legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) */
+export const VOICE_RESERVE_BYTES = VOICE_TTL_S * VOICE_MAX_PEERS * 2 * 7000;
+/** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
+export const VOICE_MONTH_GB = 700;
+export const VOICE_DAY_GB = 25;
+
+export type SignalKind = "o" | "a" | "b" | "r";
+const KINDS = new Set(["o", "a", "b", "r"]);
+
+/** A relay candidate line ("a=candidate:…" in SDP or bare "candidate:…"): foundation component transport priority addr port typ relay … */
+const RELAY_RE = /^(a=)?candidate:[^\s]+ \d+ (udp|tcp) \d+ [^\s]+ \d+ typ relay(\s|$)/i;
+
+export function isRelayCandidate(line: string): boolean {
+  return RELAY_RE.test(line.trim());
+}
+
+/** Blank the related address / port of a relay candidate (it is the client's own public / local address). */
+export function scrubCandidate(line: string): string {
+  return line.replace(/ raddr [^\s]+/i, " raddr 0.0.0.0").replace(/ rport \d+/i, " rport 0");
+}
+
+/**
+ * Keep only what a relay-only audio session needs: relay candidates (raddr scrubbed), no host / srflx / prflx /
+ * mDNS candidates, no addresses in c= / o= / a=rtcp. Returns null if it is not an SDP or too long; `relay` = how
+ * many relay candidates remain (an offer / answer with 0 is useless and is not sent).
+ */
+export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
+  if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX || !sdp.startsWith("v=0")) return null;
+  const out: string[] = [];
+  let relay = 0;
+  for (const raw of sdp.split(/\r?\n/)) {
+    const line = raw.trimEnd();
+    if (!line) continue;
+    if (/[^\x20-\x7e]/.test(line)) return null; // SDP is ASCII
+    if (/^a=candidate:/i.test(line)) {
+      if (!isRelayCandidate(line)) continue;
+      out.push(scrubCandidate(line));
+      relay++;
+      continue;
+    }
+    if (/^c=/i.test(line)) {
+      out.push("c=IN IP4 0.0.0.0");
+      continue;
+    }
+    if (/^o=/i.test(line)) {
+      const f = line.split(" ");
+      if (f.length >= 6) f[f.length - 1] = "127.0.0.1", (f[f.length - 2] = "IP4");
+      out.push(f.join(" "));
+      continue;
+    }
+    if (/^a=rtcp:/i.test(line)) continue; // "a=rtcp:9 IN IP4 x" (rtcp-mux is used anyway)
+    out.push(line);
+  }
+  return { sdp: out.join("\r\n") + "\r\n", relay };
+}
+
+/** Every candidate in an SDP (for tests / self-checks). */
+export function sdpCandidates(sdp: string): string[] {
+  return sdp.split(/\r?\n/).filter((l) => /^a=candidate:/i.test(l));
+}
+
+/** true if the SDP could reveal a non-relay address (used by the e2e privacy check). */
+export function sdpLeaks(sdp: string): string | null {
+  for (const l of sdp.split(/\r?\n/)) {
+    if (/^a=candidate:/i.test(l)) {
+      if (!isRelayCandidate(l)) return l;
+      const m = / raddr ([^\s]+)/i.exec(l);
+      if (m && m[1] !== "0.0.0.0" && m[1] !== "::") return l;
+    }
+    if (/^c=/i.test(l) && !/^c=IN IP[46] (0\.0\.0\.0|::)$/i.test(l)) return l;
+    if (/\.local(\s|$)/i.test(l)) return l;
+  }
+  return null;
+}
+
+/** Opus tuned for voice: mono, DTX (no packets in silence), in-band FEC, capped bitrate. Applied to the SDP we send
+ *  (its fmtp tells the OTHER side's encoder how to send to us). */
+export function tuneOpus(sdp: string, maxKbps = 28): string {
+  const m = /^a=rtpmap:(\d+) opus\/48000[^\r\n]*$/im.exec(sdp);
+  if (!m) return sdp;
+  const pt = m[1];
+  const want = `stereo=0;sprop-stereo=0;usedtx=1;useinbandfec=1;maxaveragebitrate=${maxKbps * 1000}`;
+  const re = new RegExp(`^a=fmtp:${pt} (.*)$`, "im");
+  if (re.test(sdp))
+    return sdp.replace(re, (_l, params: string) => {
+      const keep = params.split(";").filter((p) => p && !/^(stereo|sprop-stereo|usedtx|useinbandfec|maxaveragebitrate)=/i.test(p.trim()));
+      return `a=fmtp:${pt} ${[...keep, want].join(";")}`;
+    });
+  return sdp.replace(m[0], `${m[0]}\r\na=fmtp:${pt} ${want}`);
+}
+
+/** Validate a client "d" message (after the tag). */
+export function validSignal(m: unknown[], from = 1): { to: number; kind: SignalKind; sdp: string } | null {
+  const to = m[from], kind = m[from + 1], sdp = m[from + 2] ?? "";
+  if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
+  if (typeof kind !== "string" || !KINDS.has(kind)) return null;
+  if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX) return null;
+  if ((kind === "o" || kind === "a") && !sdp) return null;
+  if ((kind === "b" || kind === "r") && sdp) return null;
+  return { to, kind: kind as SignalKind, sdp };
+}
+
+/** Only TURN urls survive (no STUN: with relay-only ICE it is useless, and nothing else belongs there). */
+export function cleanIceServers(list: unknown): { urls: string[]; username: string; credential: string }[] {
+  const out: { urls: string[]; username: string; credential: string }[] = [];
+  const arr = Array.isArray(list) ? list : list && typeof list === "object" ? [list] : [];
+  for (const s of arr) {
+    if (!s || typeof s !== "object") continue;
+    const o = s as { urls?: unknown; username?: unknown; credential?: unknown };
+    const urls = (Array.isArray(o.urls) ? o.urls : [o.urls]).filter((u): u is string => typeof u === "string" && /^turns?:[^\s]{3,200}$/i.test(u));
+    if (urls.length && typeof o.username === "string" && typeof o.credential === "string" && o.username.length < 300 && o.credential.length < 300)
+      out.push({ urls: urls.slice(0, 8), username: o.username, credential: o.credential });
+  }
+  return out.slice(0, 4);
+}
+
+/**
+ * What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always. Feature on:
+ * "talk" with voice on in a talking mode, "none" in listen-only, and with voice off "ask" (the opt-in dialog) the
+ * first time for this character on this device, "none" after that.
+ */
+export function tKeyAction(featureOn: boolean, trusted: boolean, voiceOn: boolean, mode: string, asked: boolean): "chat" | "talk" | "ask" | "none" {
+  if (!featureOn || !trusted) return "chat";
+  if (voiceOn) return mode === "listen" ? "none" : "talk";
+  return asked ? "none" : "ask";
+}
+
+// ------------------------------------------------------------------ who to connect to
+
+export interface VoiceCand {
+  id: number;
+  /** metres; Infinity = not hearable (different interiors) */
+  d: number;
+}
+
+/**
+ * The set of players to be connected to: keep current peers up to VOICE_DROP_M, add new ones up to VOICE_CONNECT_M,
+ * nearest first, at most `max`.
+ */
+export function pickPeers(cands: VoiceCand[], current: Set<number>, max = VOICE_MAX_PEERS): Set<number> {
+  const ok = cands.filter((c) => Number.isFinite(c.d) && c.d <= (current.has(c.id) ? VOICE_DROP_M : VOICE_CONNECT_M));
+  ok.sort((a, b) => a.d - b.d || a.id - b.id);
+  return new Set(ok.slice(0, max).map((c) => c.id));
+}
+
+/** Voice level by distance (m): full up to 3 m, then falls off to 0 at VOICE_DROP_M. Muffled = through a wall / door. */
+export function voiceGain(d: number, muffled: boolean): number {
+  if (!Number.isFinite(d)) return 0;
+  const k = d <= 3 ? 1 : Math.max(0, 1 - (d - 3) / (VOICE_DROP_M - 3));
+  return k * k * (muffled ? 0.45 : 1);
+}
+
+// ------------------------------------------------------------------ budget guard (worker)
+
+export interface BudgetState {
+  /** "YYYY-MM-DD" (UTC) -> bytes reserved that day */
+  days: Record<string, number>;
+  /** (optional) real TURN egress for the last 30 days from Cloudflare analytics, and when it was read (ms) */
+  real?: number;
+  realT?: number;
+}
+
+export const dayKey = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * Reserve `bytes` for a new credential if the rolling 30-day total (max of our estimate and the real figure, when
+ * known) and today's total stay under the caps. Mutates `st` only when it succeeds.
+ */
+export function reserveBudget(st: BudgetState, now: number, bytes: number, monthGb = VOICE_MONTH_GB, dayGb = VOICE_DAY_GB): boolean {
+  const cut = dayKey(now - 29 * 86_400_000);
+  for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
+  const today = dayKey(now);
+  let month = 0;
+  for (const v of Object.values(st.days)) month += v;
+  const used = Math.max(month, st.real ?? 0);
+  const day = st.days[today] ?? 0;
+  if (used + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
+  st.days[today] = day + bytes;
+  return true;
+}

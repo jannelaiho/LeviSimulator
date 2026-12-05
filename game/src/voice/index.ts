@@ -1,0 +1,850 @@
+/**
+ * (voice) Proximity voice chat between players. Lazy chunk (main.ts imports it only when VOICE_ENABLED).
+ *
+ * Privacy (the hard requirement):
+ *  - Off by default; opt-in from Sound & settings with a short consent dialog. The microphone is only requested
+ *    when the player picks "Talk", never for "Listen only". Push-to-talk by default (hold T; chat then opens with Enter).
+ *  - No player's IP ever reaches another player: RTCPeerConnection runs with iceTransportPolicy "relay" (Cloudflare
+ *    TURN), there is no trickle ICE, and every SDP passes filterSdp() before sending and after receiving (only
+ *    `typ relay` candidates, raddr blanked, no address in c= / o=). If no relay candidate is gathered the
+ *    connection is not made at all: there is no direct fallback. The server filters again (worker/voice.ts).
+ *  - Audio is end-to-end DTLS-SRTP: neither Cloudflare's relay nor our server can hear it; nothing is recorded.
+ *  - Voice off = every connection closed, microphone tracks stopped, the server refuses signalling to us.
+ *  - Per-player mute (saved per character): a muted player gets no connection, no audio element, nothing.
+ *
+ * Connections: only to voice-on players within VOICE_CONNECT_M (dropped past VOICE_DROP_M), the 6 nearest, the
+ * lower id offers. Spatial audio through the game's AudioContext (audio.e): distance falloff, panning, muffled
+ * through a door (one inside, one out), silent across different interiors.
+ */
+import * as THREE from "three";
+import { audio } from "../audio";
+import { voiceHook } from "../net/client";
+import type { Net } from "../net";
+import type { SimState } from "../sim";
+import { registerAction } from "../player/actions";
+import {
+  tKeyAction,
+  filterSdp,
+  pickPeers,
+  tuneOpus,
+  voiceGain,
+  VOICE_DROP_M,
+  type VoiceCand,
+} from "./proto";
+import { mountVoiceUi, type VoiceUi } from "./ui";
+import { voiceApi } from "./flag";
+
+export type VoiceMode = "ptt" | "open" | "listen";
+export type VoiceStatus = "off" | "starting" | "on" | "unavailable" | "resting" | "nomic" | "offline";
+
+export interface VoiceOptions {
+  net: Net;
+  getState: () => SimState;
+  /** in a trip (not the title / intro) */
+  active: () => boolean;
+  /** outdoor door of an interior (world metres) */
+  doorOf: (id: string) => { x: number; z: number } | null;
+  camera: THREE.Camera;
+  hudRoot: HTMLElement;
+  /** the character being played (mutes are saved per character) */
+  profileId: () => string;
+}
+
+interface Settings {
+  on: boolean;
+  mode: VoiceMode;
+  deviceId: string;
+  /** open-mic noise gate threshold (RMS 0..1) */
+  gate: number;
+}
+
+const KEY = "levi.voice";
+const OFFER_TIMEOUT_MS = 12_000;
+const GATHER_MS = 4000;
+
+function loadSettings(): Settings {
+  const d: Settings = { on: false, mode: "ptt", deviceId: "", gate: 0.02 };
+  try {
+    const s = { ...d, ...(JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<Settings>) };
+    if (!["ptt", "open", "listen"].includes(s.mode)) s.mode = "ptt";
+    // voice is never switched on by a stored setting alone: the opt-in tap (a user gesture) starts it each session
+    s.on = false;
+    return s;
+  } catch {
+    return d;
+  }
+}
+
+class Peer {
+  pc: RTCPeerConnection;
+  tx: RTCRtpTransceiver | null = null;
+  el: HTMLAudioElement | null = null;
+  src: MediaStreamAudioSourceNode | null = null;
+  lp: BiquadFilterNode | null = null;
+  gain: GainNode | null = null;
+  pan: PannerNode | null = null;
+  an: AnalyserNode | null = null;
+  buf: Float32Array<ArrayBuffer> | null = null;
+  speaking = 0;
+  connected = false;
+  sentAt = performance.now();
+  closed = false;
+  constructor(readonly id: number, ice: RTCIceServer[]) {
+    this.pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: "relay", bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
+  }
+  close(): void {
+    if (this.closed) return;
+    this.closed = true;
+    try {
+      this.pc.close();
+    } catch {
+      /* closed */
+    }
+    for (const n of [this.src, this.lp, this.gain, this.pan, this.an]) n?.disconnect();
+    if (this.el) {
+      this.el.pause();
+      this.el.srcObject = null;
+      this.el.remove();
+    }
+  }
+}
+
+export class VoiceSystem {
+  readonly settings: Settings = loadSettings();
+  status: VoiceStatus = "off";
+  /** players who announced voice on */
+  readonly voiceOn = new Set<number>();
+  readonly peers = new Map<number, Peer>();
+  private mutes = new Set<string>();
+  private mutesFor = "";
+  private ice: RTCIceServer[] | null = null;
+  private iceExp = 0;
+  private iceAsked = 0;
+  private iceWait = 0;
+  private restT = 0;
+  private mic: MediaStream | null = null;
+  private micAn: AnalyserNode | null = null;
+  private micSrc: MediaStreamAudioSourceNode | null = null;
+  private micBuf: Float32Array<ArrayBuffer> | null = null;
+  private gateOpen = 0;
+  private ptt = false;
+  private touchTalk = false;
+  private talkingNow = false;
+  private backoff = new Map<number, number>();
+  private announcedFor = "";
+  private ui: VoiceUi;
+  private cues = new Map<number, HTMLDivElement>();
+  private cueRoot: HTMLDivElement;
+  private tickT = 0;
+  private v = new THREE.Vector3();
+  /** every SDP this client sent / received (debug + e2e privacy check) */
+  readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
+
+  constructor(private o: VoiceOptions) {
+    voiceHook.on = (m) => this.onMessage(m);
+    this.cueRoot = document.createElement("div");
+    Object.assign(this.cueRoot.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });
+    o.hudRoot.append(this.cueRoot);
+    this.ui = mountVoiceUi(this);
+    this.bindKeys();
+    document.addEventListener("visibilitychange", () => this.onVisibility());
+    addEventListener("pagehide", () => this.disable(true));
+    registerAction({
+      id: "voice-mute",
+      priority: 450,
+      where: "both",
+      focus: "mobile",
+      label: (s) => {
+        const t = this.facing(s);
+        if (!t) return null;
+        return this.isMuted(t.id) ? null : `Mute ${t.nick}'s voice`;
+      },
+      run: (s) => {
+        const t = this.facing(s);
+        if (!t) return false;
+        this.setMuted(t.id, true);
+      },
+      aim: (s) => (this.facing(s) ? 1 : 0),
+    });
+    const loop = () => {
+      requestAnimationFrame(loop);
+      this.frame();
+    };
+    requestAnimationFrame(loop);
+  }
+
+  // ------------------------------------------------------------------ public API (touch, settings, tests)
+
+  /** Voice is on and the server hands out relay credentials. */
+  available(): boolean {
+    return this.settings.on && this.status === "on";
+  }
+  /** Push-to-talk from touch (src/ui/touch.ts): true while the talk button is held. */
+  setTalking(on: boolean): void {
+    this.touchTalk = on;
+  }
+  get transmitting(): boolean {
+    return this.talkingNow;
+  }
+  get canTalk(): boolean {
+    return this.settings.mode !== "listen";
+  }
+
+  /** Opt in (call from the consent dialog's tap: a user gesture). */
+  async enable(mode: VoiceMode): Promise<void> {
+    this.settings.mode = mode;
+    audio.start(); // the tap unlocks audio output (autoplay policy)
+    this.status = "starting";
+    if (mode !== "listen" && !(await this.openMic())) {
+      this.status = "nomic";
+      this.ui.refresh();
+      return;
+    }
+    // only now: the 4 Hz tick announces us to the room once settings.on is set
+    this.announcedFor = "";
+    this.settings.on = true;
+    this.save();
+    this.ui.refresh();
+  }
+
+  /** Voice off: close every connection, release the microphone, tell the server (it then refuses signalling). */
+  disable(keepSetting = false): void {
+    for (const p of this.peers.values()) p.close();
+    this.peers.clear();
+    this.closeMic();
+    this.ice = null;
+    this.iceExp = 0;
+    if (this.announcedFor) this.o.net.client.send(["a", 0]);
+    this.announcedFor = "";
+    if (!keepSetting) {
+      this.settings.on = false;
+      this.save();
+    }
+    this.status = "off";
+    this.ui.live(false, false);
+    for (const c of this.cues.values()) c.remove();
+    this.cues.clear();
+    this.ui.refresh();
+  }
+
+  async setMode(mode: VoiceMode): Promise<void> {
+    if (mode === this.settings.mode) return;
+    this.settings.mode = mode;
+    this.save();
+    if (!this.settings.on) return;
+    if (mode === "listen") this.closeMic();
+    else if (!this.mic && !(await this.openMic())) return void (this.status = "nomic");
+    // renegotiate send direction: simplest is to reconnect
+    for (const p of this.peers.values()) p.close();
+    this.peers.clear();
+    this.ui.refresh();
+  }
+
+  async setDevice(id: string): Promise<void> {
+    this.settings.deviceId = id;
+    this.save();
+    if (this.mic) {
+      this.closeMic();
+      await this.openMic();
+      for (const p of this.peers.values()) if (p.tx) void p.tx.sender.replaceTrack(this.talkingNow ? this.micTrack() : null).catch(() => undefined);
+    }
+  }
+
+  isMuted(id: number): boolean {
+    const r = this.o.net.remotes.map.get(id);
+    return !!r && this.loadMutes().has(r.nick.toLowerCase());
+  }
+  setMuted(id: number, on: boolean): void {
+    const r = this.o.net.remotes.map.get(id);
+    if (!r) return;
+    const m = this.loadMutes();
+    if (on) m.add(r.nick.toLowerCase());
+    else m.delete(r.nick.toLowerCase());
+    try {
+      localStorage.setItem(this.mutesKey(), JSON.stringify([...m]));
+    } catch {
+      /* private mode */
+    }
+    if (on) this.drop(id, true);
+    this.ui.refresh();
+  }
+
+  /** voice-on players in the room (for the settings list): id, nick, distance, connected, muted */
+  roster(): { id: number; nick: string; d: number; connected: boolean; muted: boolean }[] {
+    const out: { id: number; nick: string; d: number; connected: boolean; muted: boolean }[] = [];
+    const st = this.o.getState();
+    for (const id of this.voiceOn) {
+      const r = this.o.net.remotes.map.get(id);
+      if (!r) continue;
+      out.push({ id, nick: r.nick, d: this.dist(st, id).d, connected: !!this.peers.get(id)?.connected, muted: this.isMuted(id) });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  async devices(): Promise<MediaDeviceInfo[]> {
+    try {
+      return (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    } catch {
+      return [];
+    }
+  }
+
+  // ------------------------------------------------------------------ mic
+
+  private micTrack(): MediaStreamTrack | null {
+    return this.mic?.getAudioTracks()[0] ?? null;
+  }
+
+  private async openMic(): Promise<boolean> {
+    if (this.mic) return true;
+    try {
+      // (iOS) say up front that we play and record, so the session does not flip mid-game
+      const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+      if (as) as.type = "play-and-record";
+      const dev = this.settings.deviceId;
+      this.mic = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, ...(dev ? { deviceId: { exact: dev } } : {}) },
+        video: false,
+      });
+    } catch {
+      if (this.settings.deviceId) {
+        this.settings.deviceId = "";
+        return this.openMic();
+      }
+      return false;
+    }
+    audio.start(); // iOS may have interrupted the context when the session switched
+    const ctx = audio.e?.ctx as AudioContext | undefined;
+    if (ctx && "createMediaStreamSource" in ctx) {
+      try {
+        this.micSrc = ctx.createMediaStreamSource(this.mic);
+        this.micAn = ctx.createAnalyser();
+        this.micAn.fftSize = 512;
+        this.micBuf = new Float32Array(new ArrayBuffer(512 * 4));
+        this.micSrc.connect(this.micAn); // analyser only: never to the speakers
+      } catch {
+        this.micAn = null;
+      }
+    }
+    return true;
+  }
+
+  private closeMic(): void {
+    this.micSrc?.disconnect();
+    this.micAn?.disconnect();
+    this.micSrc = this.micAn = null;
+    if (this.mic) for (const t of this.mic.getTracks()) t.stop();
+    this.mic = null;
+    this.talkingNow = false;
+    const as = (navigator as unknown as { audioSession?: { type: string } }).audioSession;
+    if (as) as.type = "auto";
+  }
+
+  private bindKeys(): void {
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+    };
+    // T = hold to talk (capture phase: game handlers further down may stop the event). Only real key presses
+    // (the touch Chat button sends a synthetic KeyT: that stays chat), never while typing in a field.
+    addEventListener("keydown", (e) => {
+      if (e.code !== "KeyT" || typing(e) || !e.isTrusted) return;
+      const act = tKeyAction(true, e.isTrusted, this.settings.on && this.status !== "off", this.settings.mode, this.asked());
+      if (act === "chat") return;
+      e.preventDefault();
+      if (act === "talk") this.ptt = true;
+      else if (act === "ask" && !e.repeat && this.o.active() && !document.querySelector(".vc-dlg")) {
+        this.markAsked(); // once per character on this device; "Not now" = never again (Sound & settings still has it)
+        document.exitPointerLock?.();
+        this.ui.ask();
+      }
+    }, true);
+    addEventListener("keyup", (e) => {
+      if (e.code === "KeyT") this.ptt = false;
+    }, true);
+    addEventListener("blur", () => (this.ptt = false));
+    addEventListener("pagehide", () => (this.ptt = false));
+    document.addEventListener("focusin", (e) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) this.ptt = false;
+    });
+  }
+
+  // ------------------------------------------------------------------ per frame
+
+  private frame(): void {
+    const now = performance.now();
+    const on = this.settings.on && this.status !== "off";
+    if (!on) return;
+    if (!this.o.active()) {
+      if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, true);
+      this.talkingNow = false;
+      this.ui.live(false, false);
+      return;
+    }
+    // talking?
+    let talk = false;
+    if (this.mic && this.settings.mode !== "listen") {
+      if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
+      else {
+        let rms = 0;
+        if (this.micAn && this.micBuf) {
+          this.micAn.getFloatTimeDomainData(this.micBuf);
+          for (const v of this.micBuf) rms += v * v;
+          rms = Math.sqrt(rms / this.micBuf.length);
+        } else rms = 1;
+        if (rms > this.settings.gate) this.gateOpen = now;
+        talk = now - this.gateOpen < 450 || this.ptt || this.touchTalk;
+      }
+    }
+    if (talk !== this.talkingNow) {
+      this.talkingNow = talk;
+      const tr = talk ? this.micTrack() : null;
+      for (const p of this.peers.values()) if (p.tx && !p.closed) void p.tx.sender.replaceTrack(tr).catch(() => undefined);
+    }
+    this.ui.live(true, talk);
+    this.spatial();
+    if (now - this.tickT > 250) {
+      this.tickT = now;
+      this.tick(now);
+    }
+  }
+
+  /** connection management (4 Hz) */
+  private tick(now: number): void {
+    const net = this.o.net;
+    if (!net.client.isOnline || !net.selfId) {
+      if (this.peers.size) for (const id of [...this.peers.keys()]) this.drop(id, false);
+      if (this.status === "on") this.status = "offline";
+      this.announcedFor = "";
+      return;
+    }
+    // (re)announce after every (re)join: a new socket starts with voice off on the server
+    const sess = `${net.client.room}:${net.selfId}`;
+    if (this.announcedFor !== sess) {
+      this.announcedFor = sess;
+      this.voiceOn.clear();
+      for (const p of this.peers.values()) p.close();
+      this.peers.clear();
+      this.ice = null;
+      net.client.send(["a", 1]);
+      this.iceAsked = 0;
+    }
+    // credentials (refresh ~3 min before they expire)
+    if ((!this.ice || now > this.iceExp - 180_000) && now - this.iceAsked > 20_500 && now > this.restT) {
+      this.iceAsked = now;
+      this.iceWait = now;
+      net.client.send(["i"]);
+    }
+    if (this.iceWait && now - this.iceWait > 8000 && !this.ice) {
+      this.iceWait = 0;
+      this.status = "unavailable"; // no answer: an old server
+      this.ui.refresh();
+    }
+    for (const id of this.voiceOn) if (!net.remotes.map.has(id)) this.voiceOn.delete(id);
+    if (!this.ice) return;
+    if (this.status !== "on") (this.status = "on"), this.ui.refresh();
+    // who to be connected to
+    const st = this.o.getState();
+    const cands: VoiceCand[] = [];
+    for (const id of this.voiceOn) {
+      if (this.isMuted(id)) continue;
+      cands.push({ id, d: this.dist(st, id).d });
+    }
+    const want = pickPeers(cands, new Set(this.peers.keys()));
+    for (const id of [...this.peers.keys()]) if (!want.has(id)) this.drop(id, true);
+    for (const id of want) {
+      const p = this.peers.get(id);
+      if (p) {
+        if (!p.connected && now - p.sentAt > OFFER_TIMEOUT_MS) this.drop(id, true, 15_000);
+        continue;
+      }
+      if (net.selfId < id && now > (this.backoff.get(id) ?? 0)) void this.offer(id);
+    }
+  }
+
+  /** distance (m) to a remote player and whether a wall / door is between us; Infinity = different interiors */
+  private dist(st: SimState, id: number): { d: number; muffled: boolean; x: number; y: number; z: number; same: boolean } {
+    const r = this.o.net.remotes.map.get(id);
+    const c = r?.cur;
+    const far = { d: Infinity, muffled: true, x: 0, y: 0, z: 0, same: false };
+    if (!c) return far;
+    const mine = st.interior?.id ?? "";
+    const theirs = c.interior ?? "";
+    const p = st.interior ? st.interior : st.player;
+    if (mine === theirs) return { d: Math.hypot(c.x - p.x, c.z - p.z), muffled: false, x: c.x, y: c.y + 1.6, z: c.z, same: true };
+    if (mine && theirs) return far;
+    if (theirs) {
+      // they are inside, we are out: their voice comes through the door
+      const door = this.o.doorOf(theirs);
+      if (!door) return far;
+      return { d: Math.hypot(door.x - p.x, door.z - p.z) + 4, muffled: true, x: door.x, y: st.player.y + 1.6, z: door.z, same: false };
+    }
+    // we are inside, they are out
+    const door = this.o.doorOf(mine);
+    if (!door) return far;
+    return { d: Math.hypot(c.x - door.x, c.z - door.z) + 4, muffled: true, x: p.x, y: (p as { y?: number }).y ?? 0, z: p.z, same: false };
+  }
+
+  private spatial(): void {
+    const st = this.o.getState();
+    const ctx = audio.e?.ctx;
+    const t = ctx?.currentTime ?? 0;
+    const cam = this.o.camera;
+    const w = innerWidth, h = innerHeight;
+    for (const [id, p] of this.peers) {
+      const g = this.dist(st, id);
+      const k = voiceGain(g.d, g.muffled);
+      if (p.gain && ctx) {
+        p.gain.gain.setTargetAtTime(k, t, 0.08);
+        p.lp!.frequency.setTargetAtTime(g.muffled ? 900 : 18000, t, 0.1);
+        const pn = p.pan!;
+        if (pn.positionX) {
+          pn.positionX.setTargetAtTime(g.x, t, 0.05);
+          pn.positionY.setTargetAtTime(g.y, t, 0.05);
+          pn.positionZ.setTargetAtTime(g.z, t, 0.05);
+        } else pn.setPosition(g.x, g.y, g.z);
+      } else if (p.el && !p.el.muted) p.el.volume = Math.min(1, k);
+      // speaking cue over their head
+      let lvl = 0;
+      if (p.an && p.buf) {
+        p.an.getFloatTimeDomainData(p.buf);
+        for (const v of p.buf) lvl += v * v;
+        lvl = Math.sqrt(lvl / p.buf.length);
+      }
+      p.speaking = lvl > 0.01 ? performance.now() : p.speaking;
+      const talking = performance.now() - p.speaking < 300 && k > 0;
+      const r = this.o.net.remotes.map.get(id);
+      let cue = this.cues.get(id);
+      if (talking && r?.visible) {
+        if (!cue) {
+          cue = document.createElement("div");
+          cue.className = "sub-cue vc-cue";
+          cue.textContent = "•))";
+          cue.style.color = "var(--paper, #fff)";
+          this.cueRoot.append(cue);
+          this.cues.set(id, cue);
+        }
+        this.v.copy(r.head).setY(r.head.y + 0.45).project(cam);
+        if (this.v.z > 1 || this.v.z < -1) cue.style.display = "none";
+        else {
+          cue.style.display = "";
+          cue.style.transform = `translate(${((this.v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-this.v.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -100%)`;
+        }
+      } else if (cue) {
+        cue.remove();
+        this.cues.delete(id);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------------ connections
+
+  private newPeer(id: number): Peer | null {
+    if (!this.ice) return null;
+    const p = new Peer(id, this.ice);
+    this.peers.set(id, p);
+    const send = this.settings.mode !== "listen" && !!this.mic;
+    p.tx = p.pc.addTransceiver("audio", { direction: send ? "sendrecv" : "recvonly" });
+    try {
+      const opus = RTCRtpReceiver.getCapabilities?.("audio")?.codecs.filter((c) => c.mimeType.toLowerCase() === "audio/opus");
+      if (opus?.length) p.tx.setCodecPreferences(opus);
+    } catch {
+      /* keep the defaults */
+    }
+    if (send && this.talkingNow) void p.tx.sender.replaceTrack(this.micTrack()).catch(() => undefined);
+    p.pc.ontrack = (e) => this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
+    p.pc.onconnectionstatechange = () => {
+      const s = p.pc.connectionState;
+      if (s === "connected") {
+        p.connected = true;
+        this.capBitrate(p);
+        this.ui.refresh();
+      } else if (s === "failed" || s === "closed") this.drop(id, s === "failed", 10_000);
+    };
+    return p;
+  }
+
+  private capBitrate(p: Peer): void {
+    try {
+      const s = p.tx?.sender;
+      if (!s) return;
+      const prm = s.getParameters();
+      if (!prm.encodings?.length) prm.encodings = [{}];
+      prm.encodings[0].maxBitrate = 28_000;
+      void s.setParameters(prm).catch(() => undefined);
+    } catch {
+      /* fine */
+    }
+  }
+
+  private attachRemote(p: Peer, stream: MediaStream): void {
+    if (p.closed || p.el) return;
+    // Chrome only feeds a remote WebRTC stream into Web Audio while a media element plays it (muted)
+    const el = document.createElement("audio");
+    el.className = "vc-remote";
+    el.autoplay = true;
+    el.srcObject = stream;
+    el.style.display = "none";
+    document.body.append(el);
+    p.el = el;
+    const ctx = audio.e?.ctx as AudioContext | undefined;
+    if (ctx && "createMediaStreamSource" in ctx && audio.e) {
+      try {
+        el.muted = true;
+        p.src = ctx.createMediaStreamSource(stream);
+        p.lp = ctx.createBiquadFilter();
+        p.lp.type = "lowpass";
+        p.lp.frequency.value = 18000;
+        p.gain = ctx.createGain();
+        p.gain.gain.value = 0;
+        p.pan = ctx.createPanner();
+        p.pan.panningModel = "equalpower";
+        p.pan.distanceModel = "linear";
+        p.pan.rolloffFactor = 0; // distance falloff is ours (voiceGain): the panner only pans
+        p.an = ctx.createAnalyser();
+        p.an.fftSize = 512;
+        p.buf = new Float32Array(new ArrayBuffer(512 * 4));
+        p.src.connect(p.an);
+        p.src.connect(p.lp).connect(p.gain).connect(p.pan).connect(audio.e.master);
+      } catch {
+        el.muted = false; // no Web Audio: plain element playback (volume by distance, no panning)
+        p.gain = null;
+      }
+    }
+    void el.play().catch(() => undefined);
+  }
+
+  private drop(id: number, bye: boolean, backoffMs = 0): void {
+    const p = this.peers.get(id);
+    if (!p) return;
+    this.peers.delete(id);
+    p.close();
+    if (bye) this.o.net.client.send(["d", id, "b"]);
+    if (backoffMs) this.backoff.set(id, performance.now() + backoffMs);
+    this.cues.get(id)?.remove();
+    this.cues.delete(id);
+    this.ui.refresh();
+  }
+
+  private async gathered(pc: RTCPeerConnection): Promise<void> {
+    if (pc.iceGatheringState === "complete") return;
+    await new Promise<void>((res) => {
+      const t = setTimeout(res, GATHER_MS);
+      pc.addEventListener("icegatheringstatechange", () => {
+        if (pc.iceGatheringState === "complete") clearTimeout(t), res();
+      });
+    });
+  }
+
+  /** filtered local SDP, or null when there is no relay candidate (then nothing is sent: never a direct path) */
+  private localSdp(p: Peer): string | null {
+    const raw = p.pc.localDescription?.sdp;
+    const f = raw ? filterSdp(tuneOpus(raw)) : null;
+    return f && f.relay > 0 ? f.sdp : null;
+  }
+
+  private async offer(id: number, restart = false): Promise<void> {
+    let p = this.peers.get(id);
+    if (p && !restart) return;
+    if (!p) p = this.newPeer(id) ?? undefined;
+    if (!p) return;
+    p.sentAt = performance.now();
+    try {
+      await p.pc.setLocalDescription(await p.pc.createOffer(restart ? { iceRestart: true } : undefined));
+      await this.gathered(p.pc);
+      if (p.closed) return;
+      const sdp = this.localSdp(p);
+      if (!sdp) return this.drop(id, false, 30_000);
+      this.sendSignal(id, "o", sdp);
+    } catch {
+      this.drop(id, true, 15_000);
+    }
+  }
+
+  private sendSignal(id: number, kind: "o" | "a", sdp: string): void {
+    this.wireLog.push({ dir: "out", kind, sdp });
+    if (this.wireLog.length > 50) this.wireLog.shift();
+    this.o.net.client.send(["d", id, kind, sdp]);
+  }
+
+  private onMessage(m: unknown[]): void {
+    switch (m[0]) {
+      case "A": {
+        const id = m[1];
+        if (typeof id !== "number") return;
+        if (m[2] === 1) this.voiceOn.add(id);
+        else {
+          this.voiceOn.delete(id);
+          this.drop(id, false);
+        }
+        this.ui.refresh();
+        return;
+      }
+      case "I": {
+        this.iceWait = 0;
+        if (m[1] === 1 && Array.isArray(m[2])) {
+          this.ice = m[2] as RTCIceServer[];
+          this.iceExp = performance.now() + (typeof m[3] === "number" ? m[3] : 600) * 1000;
+          for (const p of this.peers.values()) {
+            try {
+              p.pc.setConfiguration({ iceServers: this.ice, iceTransportPolicy: "relay", bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
+            } catch {
+              continue;
+            }
+            // fresh credentials: the offerer restarts ICE through them; the answerer asks it to
+            if (this.o.net.selfId < p.id) void this.offer(p.id, true);
+            else this.o.net.client.send(["d", p.id, "r"]);
+          }
+          if (this.status !== "on") this.status = "on";
+        } else {
+          const why = String(m[2]);
+          if (why === "resting") (this.status = "resting"), (this.restT = performance.now() + 10 * 60_000);
+          else if (why === "unavailable") (this.status = "unavailable"), (this.restT = performance.now() + 10 * 60_000);
+          else if (why === "off") this.announcedFor = "";
+          if (why === "resting" || why === "unavailable") {
+            for (const id of [...this.peers.keys()]) this.drop(id, true);
+            this.ice = null;
+          }
+        }
+        this.ui.refresh();
+        return;
+      }
+      case "D": {
+        const from = m[1], kind = m[2], sdp = m[3];
+        if (typeof from !== "number" || typeof kind !== "string") return;
+        if (!this.settings.on || !this.o.active()) return;
+        if (kind === "b") return this.drop(from, false, 5000);
+        if (kind === "r") {
+          if (this.peers.has(from) && this.o.net.selfId < from) void this.offer(from, true);
+          return;
+        }
+        if (kind === "o" || kind === "a") {
+          if (typeof sdp !== "string") return;
+          this.wireLog.push({ dir: "in", kind, sdp });
+          if (this.wireLog.length > 50) this.wireLog.shift();
+          void this.onSdp(from, kind, sdp);
+        }
+        return;
+      }
+    }
+  }
+
+  private async onSdp(from: number, kind: "o" | "a", raw: string): Promise<void> {
+    const f = filterSdp(raw); // third line of defence: whatever arrives, only relay candidates go in
+    if (!f || f.relay === 0) return;
+    if (kind === "a") {
+      const p = this.peers.get(from);
+      if (!p || p.pc.signalingState !== "have-local-offer") return;
+      try {
+        await p.pc.setRemoteDescription({ type: "answer", sdp: f.sdp });
+      } catch {
+        this.drop(from, true, 15_000);
+      }
+      return;
+    }
+    // an offer: only from a voice-on player we want right now (near, not muted, under the cap)
+    if (this.isMuted(from) || !this.ice) return void this.o.net.client.send(["d", from, "b"]);
+    if (!this.peers.has(from)) {
+      const st = this.o.getState();
+      const cands: VoiceCand[] = [];
+      for (const id of new Set([...this.voiceOn, from])) if (!this.isMuted(id)) cands.push({ id, d: this.dist(st, id).d });
+      const want = pickPeers(cands, new Set([...this.peers.keys(), from]));
+      if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
+    }
+    let p = this.peers.get(from);
+    if (!p) p = this.newPeer(from) ?? undefined;
+    if (!p) return;
+    p.sentAt = performance.now();
+    try {
+      await p.pc.setRemoteDescription({ type: "offer", sdp: f.sdp });
+      await p.pc.setLocalDescription(await p.pc.createAnswer());
+      await this.gathered(p.pc);
+      if (p.closed) return;
+      const sdp = this.localSdp(p);
+      if (!sdp) return this.drop(from, true, 30_000);
+      this.sendSignal(from, "a", sdp);
+    } catch {
+      this.drop(from, true, 15_000);
+    }
+  }
+
+  // ------------------------------------------------------------------ misc
+
+  private onVisibility(): void {
+    if (!this.settings.on) return;
+    if (document.hidden) {
+      // hidden tab: nobody should be talking to an empty room, and the mic is released
+      for (const id of [...this.peers.keys()]) this.drop(id, true);
+      this.closeMic();
+      this.ptt = this.touchTalk = false;
+      this.ui.live(false, false);
+    } else if (this.settings.mode !== "listen") void this.openMic().then((ok) => !ok && ((this.status = "nomic"), this.ui.refresh()));
+  }
+
+  private facing(s: SimState): { id: number; nick: string } | null {
+    if (!this.settings.on) return null;
+    const p = s.interior ?? s.player;
+    let best: { id: number; nick: string } | null = null, bd = 3;
+    for (const id of this.peers.keys()) {
+      const r = this.o.net.remotes.map.get(id);
+      const c = r?.cur;
+      if (!r || !c || (c.interior ?? "") !== (s.interior?.id ?? "")) continue;
+      const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+      const yaw = s.interior ? s.interior.yaw : s.player.yaw;
+      const dot = d > 0 ? (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d : 1;
+      if (d < bd && dot > 0.8) (bd = d), (best = { id, nick: r.nick });
+    }
+    return best;
+  }
+
+  private askedKey(): string {
+    return `levi.voice.asked.${this.o.profileId() || "default"}`;
+  }
+  private asked(): boolean {
+    try {
+      return localStorage.getItem(this.askedKey()) === "1";
+    } catch {
+      return true; // no storage: never nag
+    }
+  }
+  private markAsked(): void {
+    try {
+      localStorage.setItem(this.askedKey(), "1");
+    } catch {
+      /* private mode */
+    }
+  }
+
+  private mutesKey(): string {
+    return `levi.voice.mutes.${this.o.profileId() || "default"}`;
+  }
+  private loadMutes(): Set<string> {
+    const k = this.mutesKey();
+    if (k !== this.mutesFor) {
+      this.mutesFor = k;
+      try {
+        this.mutes = new Set((JSON.parse(localStorage.getItem(k) ?? "[]") as unknown[]).filter((x): x is string => typeof x === "string"));
+      } catch {
+        this.mutes = new Set();
+      }
+    }
+    return this.mutes;
+  }
+
+  private save(): void {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(this.settings));
+    } catch {
+      /* private mode */
+    }
+  }
+}
+
+export function installVoice(o: VoiceOptions): VoiceSystem {
+  const v = new VoiceSystem(o);
+  voiceApi.setTalking = (on) => v.setTalking(on);
+  voiceApi.available = () => v.available() && v.canTalk;
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviVoice = v;
+  return v;
+}

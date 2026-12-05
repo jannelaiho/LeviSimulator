@@ -23,19 +23,31 @@ interface Jump {
 const CELL = 40;
 /** the big-air event's kicker lives on this run (src/events/places.ts): leave it alone */
 const EVENT_PISTE = "piste1378406771";
-const SPACING = 210; // metres between jumps on one run
-const MAX_JUMPS = 40;
+// (morejumps) was one jump every 210 m on easy+ runs, 40 in all. Now: closer together, a smaller second jump on the
+// other side at most stations (pick your size, or ride between them), small rollers on the novice runs, and a few
+// extra-large ones on the steep runs.
+const SPACING = 120; // metres between jump stations on one run
+const MAX_JUMPS = 150;
+/** ramp length before the lip, lip height, width (m) */
+const SIZE = {
+  s: { L: 5, H: 0.8, W: 3.6 },
+  m: { L: 6, H: 1.25, W: 4 },
+  l: { L: 7, H: 1.7, W: 4.6 },
+  xl: { L: 9, H: 2.3, W: 5.2 },
+} as const;
+type SizeKey = keyof typeof SIZE;
 
 export class SlopeJumps {
   readonly group = new THREE.Group();
   readonly jumps: Jump[] = [];
   private grid = new Map<number, Jump[]>();
 
-  constructor(private hf: Heightfield, f: WorldFeatures) {
+  /** (morejumps) `obstacleNear`: solid props already placed on / beside the runs (snow guns, signs…): keep landings clear */
+  constructor(private hf: Heightfield, f: WorldFeatures, obstacleNear?: (x: number, z: number, r: number) => boolean) {
     this.group.name = "slope-jumps";
     const lifts = f.lifts.map((l) => l.points);
-    const ok = (x: number, z: number) => {
-      for (const j of this.jumps) if (Math.hypot(j.x - x, j.z - z) < 110) return false;
+    const ok = (x: number, z: number, minD: number) => {
+      for (const j of this.jumps) if (Math.hypot(j.x - x, j.z - z) < minD) return false;
       for (const pts of lifts) if (distToPolyline(pts, x, z) < 30) return false;
       for (const b of f.buildings) {
         const [bx, bz] = b.points[0];
@@ -43,18 +55,58 @@ export class SlopeJumps {
       }
       return true;
     };
-    const runs = f.pistes
-      .filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2 && p.id !== EVENT_PISTE && p.difficulty !== "novice")
-      .map((p) => ({ p, len: polylineLength(p.points) }))
+    const allRuns = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park") && !p.area && p.points.length >= 2);
+    // (morejumps) the take-off and the whole landing must stay clear of where people stand or cross: run ends (run-outs
+    // where NPC skiers stop, lift-top starts), other runs cutting across, lift lines (towers, queues) and buildings
+    const ends = allRuns.flatMap((p) => [p.points[0], p.points[p.points.length - 1]]);
+    const liftBottoms = f.lifts.map((l) => {
+      const a = l.points[0], b = l.points[l.points.length - 1];
+      return hf.heightAt(a[0], a[1]) < hf.heightAt(b[0], b[1]) ? a : b;
+    });
+    const boxes = f.buildings.map((b) => {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      for (const [x, z] of b.points) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
+      }
+      return [x0, x1, z0, z1];
+    });
+    const clearLine = (own: Pt[], jx: number, jz: number, dx: number, dz: number, hw: number) => {
+      for (const [ex, ez] of ends) if (Math.hypot(ex - jx - dx * 20, ez - jz - dz * 20) < 45 || Math.hypot(ex - jx, ez - jz) < 45) return false;
+      for (const [bx, bz] of liftBottoms) if (Math.hypot(bx - jx - dx * 20, bz - jz - dz * 20) < 80) return false;
+      for (let d = -8; d <= 50; d += 5) {
+        const x = jx + dx * d, z = jz + dz * d;
+        for (const pts of lifts) if (distToPolyline(pts, x, z) < 14) return false;
+        for (const [x0, x1, z0, z1] of boxes) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
+        if (d >= -2 && obstacleNear) for (let lat = -hw; lat <= hw; lat += hw) if (obstacleNear(x - dz * lat, z + dx * lat, 1.5)) return false;
+        // another run crossing (not merely sharing the slope in the same direction)
+        if (d >= 0)
+          for (const p of allRuns) {
+            if (p.points === own) continue;
+            const q = nearestDir(p.points, x, z);
+            if (q.d < 12 && Math.abs(q.dx * dx + q.dz * dz) < 0.85) return false;
+          }
+      }
+      return true;
+    };
+    const runs = allRuns
+      .filter((p) => p.id !== EVENT_PISTE)
+      .map((p) => ({ p, len: polylineLength(p.points), steep: p.difficulty === "advanced" || p.difficulty === "expert" }))
       .filter((r) => r.len > 260)
-      .sort((a, b) => b.len - a.len);
+      // (morejumps) steep runs first, so the cap doesn't run out before they get their large / extra-large kickers
+      .sort((a, b) => Number(b.steep) - Number(a.steep) || b.len - a.len);
     for (const { p, len } of runs) {
       // walk the run downhill
       let pts = p.points;
       if (hf.heightAt(pts[0][0], pts[0][1]) < hf.heightAt(pts[pts.length - 1][0], pts[pts.length - 1][1])) pts = [...pts].reverse();
       const park = p.type === "snow_park";
-      const step = park ? 90 : SPACING;
-      for (let s = park ? 60 : 130; s < len - 90 && this.jumps.length < MAX_JUMPS; s += step) {
+      const novice = p.difficulty === "novice";
+      const steep = p.difficulty === "advanced" || p.difficulty === "expert";
+      const step = park ? 60 : novice ? 170 : SPACING;
+      let station = 0;
+      for (let s = park ? 60 : novice ? 110 : 90; s < len - 90 && this.jumps.length < MAX_JUMPS; s += step) {
         const a = at(pts, s - 30), b = at(pts, s), c = at(pts, s + 35);
         const ux = b[0] - a[0], uz = b[1] - a[1], ul = Math.hypot(ux, uz) || 1;
         const dx = ux / ul, dz = uz / ul;
@@ -63,13 +115,28 @@ export class SlopeJumps {
         if ((dx * ox + dz * oz) / ol < 0.94) continue;
         const inrun = (hf.heightAt(a[0], a[1]) - hf.heightAt(b[0], b[1])) / 30;
         const land = (hf.heightAt(b[0], b[1]) - hf.heightAt(c[0], c[1])) / 35;
-        if (inrun < 0.1 || inrun > 0.45 || land < inrun * 0.8 || land > 0.6) continue;
-        // off to one side of the centre line, so you can ride past it
-        const side = (this.jumps.length % 2 ? 1 : -1) * (park ? 0 : 7);
-        const x = b[0] - dz * side, z = b[1] + dx * side;
-        if (!ok(x, z)) continue;
-        const big = park || p.difficulty === "advanced" || p.difficulty === "expert";
-        this.jumps.push({ x, z, dx, dz, L: big ? 7 : 6, H: big ? 1.7 : 1.25, W: big ? 4.6 : 4 });
+        if (inrun < (novice ? 0.06 : 0.09) || inrun > 0.45 || land < inrun * 0.8 || land > 0.6) continue;
+        // jumps sit off to the sides of the centre line, so you can always ride past (or between) them
+        const n = station++;
+        const sideSign = n % 2 ? 1 : -1;
+        const off = park ? 6 : novice ? 6 : 7;
+        // main jump: medium on easy / intermediate runs (every third one large), large on steep runs and in the park
+        // (every third one extra large on the steep runs), a small roller on novice runs
+        // (morejumps) every other steep-run station is extra large, and so is a large one on a steep stretch of a red run
+        const bigHill = p.difficulty === "intermediate" && inrun >= 0.22 && land >= 0.25;
+        const main: SizeKey = novice ? "s" : steep ? (n % 2 === 1 ? "xl" : "l") : park ? "l" : n % 3 === 2 ? (bigHill ? "xl" : "l") : "m";
+        const x = b[0] - dz * sideSign * off, z = b[1] + dx * sideSign * off;
+        // (morejumps) the flight line must stay on the run: a bend would send you into the trees
+        const lands = (jx: number, jz: number) =>
+          distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 && distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 && clearLine(p.points, jx, jz, dx, dz, 3);
+        if (!ok(x, z, 55) || !lands(x, z)) continue;
+        this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
+        // a smaller one on the other side (not on novice runs: those keep one roller per station)
+        if (!novice && this.jumps.length < MAX_JUMPS) {
+          const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
+          const x2 = b[0] + dz * sideSign * off, z2 = b[1] - dx * sideSign * off;
+          if (ok(x2, z2, 12) && lands(x2, z2)) this.jumps.push({ x: x2, z: z2, dx, dz, ...SIZE[second] });
+        }
       }
     }
     for (const j of this.jumps) {
@@ -172,6 +239,24 @@ function at(pts: Pt[], s: number): Pt {
     s -= l;
   }
   return pts[pts.length - 1];
+}
+
+/** (morejumps) distance to a polyline and the unit direction of its nearest segment */
+function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
+  let best = Infinity, bdx = 1, bdz = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
+    const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+    const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+    const d = Math.hypot(ax + vx * t - x, az + vz * t - z);
+    if (d < best) {
+      best = d;
+      const l = Math.sqrt(l2);
+      bdx = vx / l;
+      bdz = vz / l;
+    }
+  }
+  return { d: best, dx: bdx, dz: bdz };
 }
 
 function distToPolyline(pts: Pt[], x: number, z: number): number {

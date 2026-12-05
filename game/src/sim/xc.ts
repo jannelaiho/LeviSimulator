@@ -282,6 +282,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       if (kt === XT.stride && lane === 2) q *= 0.9; // no tracks to push against
       if (kt === XT.skate && deep) q *= 0.3;
       stroke(s, x, kt, q, v, rise, holdKick && !wTap);
+      if (kt === XT.deep && inp.run) x.stam = clamp(x.stam - COST[XT.deep] * 0.6, 0, 100); // (deepski) sprinting through powder tires you
     }
   }
   if (poleTap && tech !== XT.tuck) {
@@ -333,8 +334,11 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     if (stepping) {
       const tired = x.stam < 30 ? 0.45 + 0.55 * (x.stam / 30) : 1;
       const working = x.sinceKick < 1.0;
-      const base = tech === XT.herring ? 2.0 : 1.55 * (1 - 0.35 * x.sink);
-      const vt = working ? base * x.q * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1) : 0;
+      // (deepski) wading through powder was ~0.4-1.2 m/s, slower than walking (2.4). Now a steady ski-wade: W ~3.5,
+      // Shift ~6.7 (beats running in powder, 6.2); rhythm only adds a little here
+      const deepW = tech === XT.deep;
+      const base = tech === XT.herring ? 2.0 : deepW ? (inp.run ? 7.6 : 4.2) * (1 - 0.12 * x.sink) : 1.55 * (1 - 0.35 * x.sink);
+      const vt = working ? base * (deepW ? 0.9 + 0.1 * x.q : x.q) * tired * clamp(1 - Math.max(0, rise - (tech === XT.herring ? 0.12 : 0)) * 2.2, 0.3, 1) : 0;
       const al = p.vx * dx + p.vy * dy + p.vz * dz;
       const na = al + (vt - al) * (1 - Math.exp(-(vt > al ? 4 : 2.5) * dt));
       p.vx = dx * na;
@@ -466,7 +470,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       quip(s, "The latu turned. You didn't.", "bad", 60);
       return crash(s, "The latu turned. You didn't.");
     }
-    if (deep && sp > 6.5 && x.sink > 0.3) {
+    if (deep && sp > 7.6 && x.sink > 0.3) { // (deepski) was 6.5: Shift-wading through powder now reaches ~7
       x.lock = 0;
       quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
       return crash(s, "Lawn dart.");

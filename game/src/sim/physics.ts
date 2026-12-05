@@ -23,11 +23,28 @@ const G = 9.81;
 /** (gait) anticipation crouch before a standing jump (s) */
 const JUMP_WIND = 0.13;
 function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number, run: boolean): void {
-  p.vy = 3.8 * (1 - 0.3 * drunk) * (run ? 1.1 : 1);
+  // (jumphold) a tap is a hop (~0.5 m); keeping Space down keeps you rising for a moment (up to ~1 m, was a fixed 0.75)
+  p.vy = 3.3 * (1 - 0.3 * drunk) * (run ? 1.1 : 1); // (jumphold) 3.0 made a tap only ~0.45 m
+  p.jumpBoost = JUMP_HOLD_T;
   p.grounded = false;
   st.energy = clamp(st.energy - 0.3, 0, 100);
 }
 export const MAX_SKI_SPEED = 30; // m/s ≈ 108 km/h
+/** (jumphold) how long a held Space keeps lifting after takeoff (s), and how hard (m/s²): on foot / on skis */
+const JUMP_HOLD_T = 0.28;
+const JUMP_HOLD_WALK = 5.5; // (jumphold) with the 3.3 m/s takeoff: tap ~0.55–0.65 m, hold ~0.95 m
+const JUMP_HOLD_SKI = 5.5; // (jumphold) 6.5 put a held 1.7 m kicker ~5 m over its lip at 50 km/h
+/** (jumphold) extra lift this tick while the jump key stays down; letting go ends it */
+function jumpHold(p: SimState["player"], inp: SimInput, dt: number, accel: number): number {
+  if (!p.jumpBoost) return 0;
+  if (!inp.jumpHeld) {
+    p.jumpBoost = undefined;
+    return 0;
+  }
+  const t = Math.min(dt, p.jumpBoost);
+  p.jumpBoost = p.jumpBoost - t > 1e-6 ? p.jumpBoost - t : undefined;
+  return accel * t;
+}
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -50,7 +67,12 @@ function collide(s: SimState, w: SimWorld, r: number): boolean {
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  const hit = w.collide(POS, r);
+  let hit = w.collide(POS, r);
+  // (solid) on foot, lamp posts and sign / flag poles block too (trunks and lift towers: src/drive/impacts.ts walkSolid). If that push lands in a wall, the wall wins.
+  if (p.mode === "walk" && w.collideThin?.(POS, r)) {
+    hit = true;
+    w.collide(POS, r);
+  }
   p.x = POS.x;
   p.z = POS.z;
   return hit;
@@ -222,13 +244,14 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     }
   }
   if (!p.grounded) {
-    p.vy -= G * dt;
+    p.vy += jumpHold(p, inp, dt, JUMP_HOLD_WALK * (1 - 0.3 * drunk)) - G * dt; // (jumphold)
     p.y += p.vy * dt;
     trickAir(s, inp, dt, false);
     if (p.y <= ground) {
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
+      p.jumpBoost = undefined; // (jumphold)
       const bad = trickLand(s, false);
       if (bad) {
         crash(s, bad);
@@ -328,7 +351,10 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     // double-poling: rhythmic strokes (Shift = harder, faster), fading out as you get fast
     if (poling) {
       p.pole = ((p.pole ?? 0) + dt * (inp.run ? 1.75 : 1.3)) % 1;
-      const fade = clamp((8.5 - v) / 4, 0, 1);
+      // (deepski) off-piste powder: poling tops out lower (~3.5 m/s on W, ~6.9 on Shift: still beats wading / running
+      // through it, but well below the piste's ~8); the fade is wider so a climb costs more
+      const deepPole = !p.pisteId && !p.onRoad;
+      const fade = deepPole ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1) : clamp((8.5 - v) / 4, 0, 1);
       const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2; // push phase of the stroke
       const push = (inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade; // + a little skating in between
       ax += dx * push;
@@ -402,14 +428,16 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
 
     // Jump
     if (inp.jump) {
-      p.vx += N.x * 4.5;
-      p.vy += N.y * 4.5;
-      p.vz += N.z * 4.5;
+      // (jumphold) a tap is a small pop (was a fixed 4.5); holding Space keeps lifting for a moment: up to ~6 m/s in all
+      p.vx += N.x * 3.6;
+      p.vy += N.y * 3.6;
+      p.vz += N.z * 3.6;
       p.grounded = false;
       p.airTime = 0;
+      p.jumpBoost = JUMP_HOLD_T;
     }
   } else {
-    p.vy -= G * dt;
+    p.vy += jumpHold(p, inp, dt, JUMP_HOLD_SKI) - G * dt; // (jumphold)
     p.airTime += dt;
     trickAir(s, inp, dt, true);
   }
@@ -451,6 +479,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     p.vz -= vn * N.z;
     p.y = h;
     p.grounded = true;
+    p.jumpBoost = undefined; // (jumphold)
     const bad = trickLand(s, true);
     if (bad) {
       p.airTime = 0;

@@ -19,7 +19,13 @@ interface Masks {
 }
 let M: Masks | null = null;
 
-type Ground = { uniforms: { uSurf: { value: THREE.Texture | null }; uLake: { value: THREE.Texture | null }; uYard: { value: THREE.Texture | null } }; hf: { half: number } };
+type Ground = {
+  uniforms: { uSurf: { value: THREE.Texture | null }; uLake: { value: THREE.Texture | null }; uYard: { value: THREE.Texture | null }; uDetailR?: { value: number } };
+  hf: { half: number };
+  detailTex?: THREE.Texture; // (deepski) the near-field terrain's micro-relief noise (world/terrain.ts)
+};
+/** (deepski) detail noise (RGBA, res dRes, repeat-wrapped) + the live near-field radius (0 = coarse mesh only, no relief) */
+let D: { data: Uint8Array; res: number; detailR: { value: number } } | null = null;
 
 const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | null => {
   const img = (t as unknown as { image?: { data?: unknown; width?: number } } | null)?.image;
@@ -31,6 +37,8 @@ export function initSnowDepth(ground: Ground): void {
   const s = dataOf(ground.uniforms.uSurf.value), l = dataOf(ground.uniforms.uLake.value), y = dataOf(ground.uniforms.uYard.value);
   if (!s || !l || !y) return;
   M = { surf: s.data, sRes: s.width, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
+  const d = dataOf(ground.detailTex ?? null); // (deepski)
+  D = d && ground.uniforms.uDetailR ? { data: d.data, res: d.width, detailR: ground.uniforms.uDetailR } : null;
 }
 
 /** bilinear sample of channel c (of `stride` channels) in a square world-space mask, 0..1 */
@@ -102,6 +110,43 @@ export function snowSinkAt(x: number, z: number): number {
   const s = snowSoftness(x, z);
   if (s < 0.45) return 0;
   return sstep(0.45, 0.95, s) * (0.12 + 0.13 * vnoise(x, z));
+}
+
+/** (deepski) repeat-wrapped bilinear sample of the detail noise's R channel at texture coords (u, v), 0..1 */
+function detailR(u: number, v: number): number {
+  const d = D!, n = d.res;
+  const gx = u * n - 0.5, gz = v * n - 0.5;
+  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+  const at = (i: number, j: number) => d.data[((((j % n) + n) % n) * n + (((i % n) + n) % n)) * 4];
+  const a = at(ix, iz) + (at(ix + 1, iz) - at(ix, iz)) * fx;
+  const b = at(ix, iz + 1) + (at(ix + 1, iz + 1) - at(ix, iz + 1)) * fx;
+  return (a + (b - a) * fz) / 255;
+}
+
+/**
+ * (deepski) Height of the rendered snow above heightAt(x, z): the near-field terrain adds a few cm of micro-relief
+ * (world/terrain.ts "micro", none on roads / paths). Mirrors that shader so skis can ride on the visible surface.
+ */
+export function snowReliefAt(x: number, z: number): number {
+  const m = M;
+  if (!m || !D || D.detailR.value <= 0) return 0;
+  let micro = (detailR(x / 6, z / 6) - 0.5) * 0.12 + (detailR(x / 1.7, z / 1.7) - 0.5) * 0.04;
+  micro *= 1 - sstep(0, 0.05, Math.max(bil(m.surf, m.sRes, 4, 2, x, z, m.half, true), bil(m.surf, m.sRes, 4, 3, x, z, m.half, true)));
+  if (groomedAt) micro *= 1 - groomedAt(x, z); // XC corridors: a flat ribbon over the terrain (npc/xcAnim.ts rides on it)
+  return micro;
+}
+
+/**
+ * (deepski) How far to draw a skier below heightAt (negative = above). Skis float on powder: they sink only ~1.5 cm
+ * (the boot-deep snowSinkAt buried them out of sight), and they ride on the visible micro-relief, taking the highest
+ * of tail / binding / tip so a bump doesn't swallow the ski. Downhill skis also get a fixed lift: the ski stance
+ * (npc/anim.ts skiPose) puts the ski soles ~6 cm below the root, i.e. under the snow even on a piste. XC poses
+ * (npc/xcAnim.ts) already place the ski on the snow.
+ */
+export function skiSinkAt(x: number, z: number, yaw: number, xc: boolean): number {
+  const fx = -Math.sin(yaw) * 0.7, fz = -Math.cos(yaw) * 0.7;
+  const lift = Math.max(snowReliefAt(x, z), snowReliefAt(x + fx, z + fz), snowReliefAt(x - fx, z - fz));
+  return Math.min(0.015, snowSinkAt(x, z) * 0.12) - lift - (xc ? 0 : 0.06);
 }
 
 /** Per-character smoothed sink (no pops at mask edges): keep one per character, call every frame. */

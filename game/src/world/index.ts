@@ -17,6 +17,9 @@ import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks"; // (xc) cross-country tracks, lamps, boards, kota
 import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
+import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours) feature flag
+import { tourSites } from "../tours/sites"; // (tours) trail corridors + yards the forest keeps clear
+import { tourLights } from "../tours/lights"; // (tours) lanterns at the safari base, the lean-to fire
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
@@ -131,9 +134,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   const venueWindows = new VenueWindows(town, features.venues);
-  const jumps = new SlopeJumps(hf, features); // kickers on the pistes: part of the ground (heightAt / normalAt below)
+  const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // (morejumps) landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
   root.add(jumps.group);
   root.add(venueWindows.group);
+  if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear); // (tours) no trees on the tour trails / yards
   const forest = new Forest(hf, features, forestImg, props.avoid);
   props.drawSlopeMap(forest.densityAt); // (slopemap) board texture, time-sliced after load
   terrain.uniforms.uForestGain.value = forest.maskGain;
@@ -152,6 +156,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   terrain.uniforms.uGlowMap.value = glow.build();
 
   const sky = new Sky(scene);
+  if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z))); // (tours)
   const pool = new LightPool(scene, lightSources, 8);
 
   // nearest-first lookups

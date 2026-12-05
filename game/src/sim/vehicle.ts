@@ -53,7 +53,7 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
   taxi: { name: "Mersedes E-Taksi", len: 4.6, wid: 1.85, maxV: 38, accel: 3.9, brake: 3.6, maxRev: 6, steer: 0.55, wheelbase: 2.9, grip: 3.3, offroad: "stuck", licence: true, enclosed: true },
   pickup: { name: "Toyoda Hilux-ish", len: 5.2, wid: 1.9, maxV: 34, accel: 3.4, brake: 3.4, maxRev: 6, steer: 0.5, wheelbase: 3.1, grip: 3.6, offroad: "slow", licence: true, enclosed: true },
   police: { name: "Poliisi van", len: 5.0, wid: 1.95, maxV: 40, accel: 4.0, brake: 4.0, maxRev: 6, steer: 0.5, wheelbase: 3.2, grip: 3.6, offroad: "stuck", licence: true, enclosed: true },
-  snowmobile: { name: "Linksi 600 snowmobile", len: 2.9, wid: 1.1, maxV: 24, accel: 6.0, brake: 4.5, maxRev: 3, steer: 0.6, wheelbase: 1.7, grip: 4.5, offroad: "ok", licence: true, enclosed: false },
+  snowmobile: { name: "Linksi 600 snowmobile", len: 2.9, wid: 1.1, maxV: 17, accel: 4.2, brake: 4.5, maxRev: 3, steer: 0.6, wheelbase: 1.7, grip: 4.5, offroad: "ok", licence: true, enclosed: false },
   kicksled: { name: "Potkukelkka (kick sled)", len: 2.0, wid: 0.6, maxV: 7, accel: 1.5, brake: 2.5, maxRev: 0.6, steer: 0.5, wheelbase: 1.4, grip: 6, offroad: "slow", licence: false, enclosed: false },
   snowcat: { name: "PisteBullie 600 groomer", len: 6.5, wid: 4.2, maxV: 6.5, accel: 1.6, brake: 4, maxRev: 3, steer: 0.0, wheelbase: 3.5, grip: 9, offroad: "tank", licence: true, enclosed: true },
 };
@@ -691,6 +691,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     const ang = steer * sp.steer / (1 + Math.abs(vl) / 18);
     yawRate = (vl * Math.tan(ang)) / sp.wheelbase;
     if (handbrake) yawRate *= 1.5;
+    // (sledturn) a sled can't out-turn its skis: cap the turn at ~0.75 g sideways (it was 2 rad/s+ at any speed)
+    if (v.kind === "snowmobile") { const cap = Math.min(1.5, 7.5 / Math.max(1, Math.abs(vl))) * (handbrake ? 1.4 : 1); yawRate = clamp(yawRate, -cap, cap); }
   }
   v.yaw -= yawRate * dt;
 

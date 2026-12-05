@@ -61,6 +61,74 @@ function sweep(ax: number, az: number, ayaw: number, fa: [number, number, number
   if (hi < 0) return 40;
   return Math.min(40, Math.max(0, lo));
 }
+/**
+ * (busfix) A scripted vehicle owned by another system (the events tour bus, src/events/bus.ts). Its owner moves it;
+ * while it is in Vehicles.props it is drawn with the traffic models, solid for walkers / skiers (pushOut) and for
+ * the player's car (src/drive/crash.ts via npcBridge.npcCars), runs people over (src/drive/impacts.ts), and
+ * traffic queues behind it (gapAhead). Same field names as a traffic Vehicle.
+ */
+export interface PropVehicle {
+  active: boolean;
+  type: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  pitch: number;
+  /** signed speed along its heading (m/s) */
+  v: number;
+  r: number;
+  color: THREE.Color;
+  braking?: boolean;
+  /** hazard blinkers on */
+  hazard?: boolean;
+  /** raise it to sound the horn (src/audio trafficSounds) */
+  honkT: number;
+  /** the player's car never knocks it about (src/drive/crash.ts) */
+  fixed: true;
+  /** body box [half width, front, rear] from the origin */
+  box: [number, number, number];
+}
+/**
+ * (busfix) Push a circle (radius r) out of a vehicle's body box, through the nearest face. Returns true when it
+ * pushed. `v` = the vehicle's forward speed: a walker shoved by the nose of a moving vehicle is also eased towards
+ * the nearer side, so a slow-moving bus slides them off its corner instead of bulldozing them down the road.
+ */
+function boxPush(p: { x: number; z: number; vx?: number; vz?: number }, x: number, z: number, yaw: number, f: [number, number, number], r: number, v = 0): boolean {
+  const dx = p.x - x, dz = p.z - z;
+  if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false;
+  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const off = (f[1] - f[2]) / 2; // box centre is off the model origin when nose / tail differ
+  const lf = dx * fx + dz * fz - off, lr = dx * rx + dz * rz;
+  const hl = (f[1] + f[2]) / 2 + r, hw = f[0] + r;
+  if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) return false;
+  let nx: number, nz: number, k: number;
+  if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
+    k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
+    nx = fx;
+    nz = fz;
+    if (v > 0.2 && lf > 0) {
+      const side = Math.sign(lr || 1) * Math.min(Math.abs(k) * 0.8, hw - Math.abs(lr));
+      p.x += rx * side;
+      p.z += rz * side;
+    }
+  } else {
+    k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
+    nx = rx;
+    nz = rz;
+  }
+  p.x += nx * k;
+  p.z += nz * k;
+  if (p.vx !== undefined && p.vz !== undefined) {
+    const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+    const vn = p.vx * sx + p.vz * sz;
+    if (vn < 0) {
+      p.vx -= sx * vn;
+      p.vz -= sz * vn;
+    }
+  }
+  return true;
+}
 /** (vehicles) per-instance lamp tint: braking lifts the red tail lenses (heads / ambers are already saturated in red) */
 const LAMP = new THREE.Color(1, 1, 1);
 const BRAKE = new THREE.Color(2.6, 1, 1);
@@ -182,6 +250,8 @@ const BEACON: Record<number, [number, number, number]> = { 4: [3.0, -2.6, 0], 5:
 // (vehicles) winter palette: mostly white / silver / grey / black / dark blue, the odd red or green
 const PAINTS = ["#f2f2f2", "#111214", "#8a9099", "#b8bec6", "#2a3f66", "#e8e8e8", "#c9c9c9", "#1f2a36", "#5d636b", "#f4f4f0", "#7a1820", "#3a4a3a", "#3c4f78", "#2a2c30"].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
+/** (sledturn) most a traffic snowmobile's heading turns per second */
+const SLED_YAW = 2.2;
 const M = new THREE.Matrix4();
 const Q = new THREE.Quaternion();
 const E = new THREE.Euler();
@@ -214,10 +284,12 @@ export class Vehicles {
   private groomers: Vehicle[] = [];
   private runs: RunLine[] = [];
   private beacons: THREE.InstancedMesh;
-  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color }[] = [];
+  private extras: { t: VType; m: THREE.Matrix4; color: THREE.Color; lamp?: THREE.Color }[] = []; // (busfix) lamp: brake lights
   private extraPool: THREE.Matrix4[] = [];
   /** (vehicles) drivable / parked cars traffic must not drive into (set every frame by src/drive via npcBridge) */
   solids: readonly SolidCar[] = [];
+  /** (busfix) scripted vehicles other systems drive (see PropVehicle); their owners add / remove them */
+  readonly props: PropVehicle[] = [];
   /** the police van (one at most) */
   police: Vehicle | null = null;
   private policeLeaving = false;
@@ -568,6 +640,7 @@ export class Vehicles {
       }
       pushed = true;
     }
+    for (const q of this.props) if (q.active && boxPush(p, q.x, q.z, q.yaw, q.box, r, q.v)) pushed = true; // (busfix) the tour bus is solid
     return pushed;
   }
 
@@ -576,6 +649,7 @@ export class Vehicles {
     for (const o of this.list) if (o.active && Math.hypot(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
     if (this.police && Math.hypot(this.police.x - x, this.police.z - z) < r + 6) return false;
     for (const o of this.solids) if (Math.hypot(o.x - x, o.z - z) < r + 6) return false;
+    for (const o of this.props) if (o.active && Math.hypot(o.x - x, o.z - z) < r + o.box[1] + 3) return false; // (busfix)
     return true;
   }
 
@@ -613,7 +687,29 @@ export class Vehicles {
     for (const o of this.groomers) if (o.active) obstacle(o.x, o.z, o.yaw, FOOT[5]);
     if (this.police) obstacle(this.police.x, this.police.z, this.police.yaw, FOOT[6]);
     for (const o of this.solids) if (Math.abs(o.x - v.x) < 50 && Math.abs(o.z - v.z) < 50) obstacle(o.x, o.z, o.yaw, shapeFoot(o.kind, o.color));
+    // (busfix) scripted vehicles: queue behind them; one coming the other way (in its own lane) only counts once it has stopped
+    for (const o of this.props) if (o.active && (o.v < 0.3 || Math.abs(angDiff(v.yaw, o.yaw)) <= 2.4)) obstacle(o.x, o.z, o.yaw, o.box);
     return free;
+  }
+
+  /**
+   * (sledturn) Speed a trail snowmobile can carry into what is ahead: the next bend of its own trail (braking at
+   * ~2.5 m/s² from there), and right now while its heading still lags the trail (just past a junction turn).
+   */
+  private sledBendV(net: RoadNet, v: Vehicle): number {
+    const c = v.cur, road = net.roads[c.r], p = road.pts;
+    const a = c.i, b = c.i + c.dir, nx = b + c.dir;
+    const bendV = (turn: number) => clamp(11 - 5 * turn, 3.5, 12);
+    let lim = 12;
+    if (road.node[b] < 0 && nx >= 0 && nx < road.n) {
+      const ux = p[b * 2] - p[a * 2], uz = p[b * 2 + 1] - p[a * 2 + 1], wx = p[nx * 2] - p[b * 2], wz = p[nx * 2 + 1] - p[b * 2 + 1];
+      const turn = Math.acos(clamp((ux * wx + uz * wz) / ((Math.hypot(ux, uz) * Math.hypot(wx, wz)) || 1), -1, 1));
+      const left = Math.max(0, net.segLen(c) - c.t);
+      lim = Math.sqrt(bendV(turn) ** 2 + 2 * 2.5 * left);
+    }
+    net.sample(c, tmp);
+    const err = Math.abs(angDiff(v.yaw, Math.atan2(-tmp[2], -tmp[3])));
+    return Math.min(lim, bendV(err));
   }
 
   private spawn(v: Vehicle, c: Ctx, initial: boolean): boolean {
@@ -644,7 +740,8 @@ export class Vehicles {
       v.type = type;
       v.style = style;
       v.cur = cur;
-      v.vmax = type === 3 ? r.range(7, 12) : road.kind === "main" ? r.range(11, 15) : r.range(6, 9);
+      v.vmax = type === 3 ? r.range(7, 10.5) : // (sledturn) trail sleds 25–38 km/h (were up to 43)
+         road.kind === "main" ? r.range(11, 15) : r.range(6, 9);
       if (type === 2) v.vmax *= 0.8;
       if (type === 4) v.vmax = 7;
       v.v = v.vmax * 0.8;
@@ -719,7 +816,8 @@ export class Vehicles {
       // (sled) a snowmobile that has slowed / stopped for you waits while you stand right beside it (the rider
       // glares at you instead of revving off), so you can walk up and hijack it like a stopped car
       if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
-      const want = Math.min(v.vmax, Math.max(0, (free - 2.2) * 0.9));
+      let want = Math.min(v.vmax, Math.max(0, (free - 2.2) * 0.9));
+      if (v.type === 3) want = Math.min(want, this.sledBendV(net, v)); // (sledturn) ease off for bends
       const acc = want < v.v ? 6 : 2;
       v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3); // (vehicles) brake lights (held while stopped)
       v.v += clamp(want - v.v, -acc * dt, acc * dt);
@@ -735,11 +833,22 @@ export class Vehicles {
       net.sample(v.cur, tmp);
       const lane = this.lane(v);
       const tx = tmp[0] - tmp[3] * lane, tz = tmp[1] + tmp[2] * lane;
-      const k = 1 - Math.exp(-6 * dt);
-      const mx = (tx - v.x) * k, mz = (tz - v.z) * k;
+      const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt); // (sledturn) sleds round the trail's corners off a bit more
+      let mx = (tx - v.x) * k, mz = (tz - v.z) * k;
+      if (v.type === 3) {
+        // (sledturn) no sprinting to catch up with the trail after cutting a corner
+        const ml = Math.hypot(mx, mz), mmax = Math.max(1, v.v) * 1.1 * dt;
+        if (ml > mmax) {
+          mx *= mmax / ml;
+          mz *= mmax / ml;
+        }
+      }
       v.x += mx;
       v.z += mz;
-      if (Math.hypot(mx, mz) > 0.001) v.yaw += angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
+      if (Math.hypot(mx, mz) > 0.001) {
+        const dy = angDiff(v.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 5);
+        v.yaw += v.type === 3 ? clamp(dy, -SLED_YAW * dt, SLED_YAW * dt) : dy; // (sledturn) no snapping round
+      }
       const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half);
       const by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
       v.y = (fy + by) / 2;
@@ -810,12 +919,28 @@ export class Vehicles {
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
     }
+    // (busfix) scripted vehicles: drawn like drawExtra ones, with brake lights and hazard blinkers
+    for (const q of this.props) {
+      if (!q.active || (lodFor(c, q.x, q.y, q.z, 600) < 0 && Math.hypot(q.x - c.cam.x, q.z - c.cam.z) > 40)) continue;
+      const m = this.drawExtra(q.type as VType, q.x, q.y, q.z, q.yaw, q.pitch, q.color);
+      if (q.braking) this.extras[this.extras.length - 1].lamp = BRAKE;
+      if (q.hazard) {
+        const on = Math.floor(c.time * 2.4) % 2 === 0;
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          if (nbc >= BEACON_CAP) break;
+          Mb.makeTranslation(sx * (q.box[0] - 0.2), 0.95, sz < 0 ? -q.box[1] + 0.1 : q.box[2] - 0.1).scale(HAZ_SCALE);
+          Mb.premultiply(m);
+          this.beacons.setMatrixAt(nbc, Mb);
+          this.beacons.setColorAt(nbc++, on ? ORANGE_ON : ORANGE_OFF);
+        }
+      }
+    }
     for (const e of this.extras) {
       const i = counts[e.t]++;
       if (i >= CAP[e.t]) continue;
       for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
       this.meshes[e.t][0].setColorAt(i, e.color);
-      this.meshes[e.t][2].setColorAt(i, LAMP);
+      this.meshes[e.t][2].setColorAt(i, e.lamp ?? LAMP);
       pushLamps(TSHAPES[e.t], e.m, true, dark); // (vehicles) halos for drawExtra cars too
       if (e.t === 6) {
         beacon(e.m, 6, 0);

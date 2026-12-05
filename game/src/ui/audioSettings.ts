@@ -42,6 +42,22 @@ export function addSettingToggle(label: string, get: () => boolean, set: (on: bo
   document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get())); // re-sync on open
 }
 
+/** (notif) Add a choice row (a select) to the settings panel. */
+export function addSettingSelect(label: string, opts: [string, string][], get: () => string, set: (v: string) => void): void {
+  const box = document.querySelector(".snd-panel .extra");
+  if (!box) return;
+  const l = document.createElement("label");
+  l.textContent = label;
+  const sel = document.createElement("select");
+  for (const [v, t] of opts) sel.append(new Option(t, v));
+  sel.value = get();
+  sel.addEventListener("change", () => set(sel.value));
+  sel.addEventListener("keydown", (e) => e.stopPropagation()); // arrow keys pick, they don't walk
+  l.append(sel);
+  box.append(l);
+  document.querySelector(".snd-btn")?.addEventListener("click", () => (sel.value = get())); // re-sync on open
+}
+
 /** Add a slider row to the settings panel. */
 export function addSettingSlider(label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, fmt: (v: number) => string = String): void {
   const box = document.querySelector(".snd-panel .extra");

@@ -13,6 +13,7 @@
  *  - Nothing is recorded. A call ends when either side hangs up, leaves the room or turns voice off.
  * Wire: proto.ts ("z" / "Z", callOp).
  */
+import { notify } from "../ui/notif"; // (notif)
 import { audio } from "../audio";
 import type { VoiceSystem } from "./index";
 
@@ -184,7 +185,7 @@ export class CallManager {
         if (this.st === "out" && id === this.peer) this.end(m[3] === "u" ? "Not available right now." : "Declined.");
         return;
       case "cancel":
-        if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`);
+        if (this.st === "in" && id === this.peer) (this.end(`Missed call from ${this.nick}`), this.missed()); // (notif)
         return;
       case "hangup":
         if (this.st !== "idle" && id === this.peer) this.end("Call ended");
@@ -201,6 +202,11 @@ export class CallManager {
     this.line = line;
     this.t0 = performance.now();
     this.render();
+  }
+
+  /** (notif) a missed call as a phone notification (opens WhatsSnow → Calls) */
+  private missed(): void {
+    notify({ app: "calls", key: "calls.missed", text: `Missed call from ${this.nick}`, many: (n) => `${n} missed calls` });
   }
 
   private end(line: string): void {
@@ -227,6 +233,7 @@ export class CallManager {
     }
     if (this.st === "in" && age > RING_S) {
       this.v.net.client.send(["z", "decline", this.peer]);
+      this.missed(); // (notif)
       return this.end(`Missed call from ${this.nick}`);
     }
     this.render();

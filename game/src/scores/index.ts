@@ -16,6 +16,7 @@
  *   phone.scoresApp = scores.phoneApp();      and      scores.update(dt, state, playing) once a frame
  * Debug: window.__leviScores (with ?debug).
  */
+import { notify } from "../ui/notif"; // (notif)
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { boardOf, BOARDS, type BoardDef } from "./boards";
@@ -347,6 +348,7 @@ export class Scores {
     if (p === "a") seen.a = 2;
     else seen.w = 2;
     this.store.touch();
+    if (notify({ app: "scores", key: "scores.beat", text: `${nick} took your #1 on ${def.title}`, item: def.id })) return; // (notif) a phone notification; the toast when they're off
     this.o.toast(`${nick} just took your #1 on ${def.title}: ${fmtScore(def, value)}. Are you going to stand for that?`, "bad");
   }
 }

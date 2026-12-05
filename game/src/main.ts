@@ -61,7 +61,8 @@ import { CongaGlue } from "./player/conga"; // (conga)
 import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
 import { XC_ENABLED } from "./sim/xcTrack"; // (xc) feature flag
 import { startBackgroundTicker } from "./ui/bgTicker"; // (bgtick)
-import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
+import { Phone } from "./player/phone";
+import { Notifier } from "./ui/notif"; // (notif) phone notifications // phone apps: taxi · friends/chat/ping · selfie (O)
 import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift bases + ski delivery app
 import { skiHireMenu } from "./sim/skiHire"; // (skis)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
@@ -442,6 +443,7 @@ async function main(): Promise<void> {
           return null;
         }
       } }))
+      .then((v) => void (notifier.dnd = () => v.calls.dnd)) // (notif) the phone's Do-not-disturb: notification banners become badges
       .catch((e) => console.warn("[voice] failed to load", e));
   const bum = new Bum({ world, npcs }); // (bum) bum a cigarette (src/player/bum.ts; sim/bum.ts)
   const smokeFx = new SmokeFx(scene); // (bum2) NPC smokers: glowing tips, puffs (src/npc/smoking.ts)
@@ -545,6 +547,12 @@ async function main(): Promise<void> {
     },
   });
   phone.together = (el) => social.fillPhone(el); // (social)
+  // (notif) phone notifications (src/ui/notif.ts): banner + badges + the list on the phone's home screen
+  const notifier = new Notifier({ hudRoot: hud.root, open: (app, item) => phone.openAt(app, item), phoneOpen: () => phone.isOpen });
+  phone.homeExtra = (scr) => notifier.fillHome(scr); // (notif)
+  phone.notifKey = () => notifier.openKey(); // (notif)
+  phone.onShow = (app) => notifier.seen(app); // (notif)
+  if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviNotif = notifier; // (notif)
   phone.inFrame = () => npcs.forest.animalInFrame(30); // (frosta) Frostagram achievements: a reindeer / animal in the posted snap (the forest's selfie check)
   // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
   const socialX = installSocialExtras({
@@ -1023,6 +1031,7 @@ async function main(): Promise<void> {
     liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
+    notifier.update(dt, state, playing && !introPlaying); // (notif) banners at calm moments, badges
     scores?.update(paused ? 0 : dt, state, playing && !introPlaying); // (scores) speed / jump / trick / night watchers, submissions
     cards?.update(paused ? 0 : dt, state, playing && !introPlaying); // (cards) daily / venue / hidden packs, the toast
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying); // (achv) a few reads a second, the "★" toast

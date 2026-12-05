@@ -10,6 +10,8 @@ import type { Pt, RoadKind, WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
+import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets"; // (streets)
+import { STREETS_ENABLED } from "./streetsFlag"; // (streets)
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -39,6 +41,7 @@ export class RoadSurface {
   private chunks: { mesh: THREE.Mesh; cx: number; cz: number; range: number; h: number }[] = [];
   private roadBufs = new Map<number, Buf>();
   private pathBufs = new Map<number, Buf>();
+  streets: StreetStats | null = null; // (streets)
 
   constructor(
     private hf: Heightfield,
@@ -71,6 +74,7 @@ export class RoadSurface {
       this.counts.doorPaths++;
     }
     for (const b of bays) this.pad(b);
+    if (STREETS_ENABLED) this.streets = buildStreetWear(f, q, doors, bays); // (streets) wear map for the shader layer
     this.counts.roadKm = Math.round(this.counts.roadKm);
     this.counts.pathKm = Math.round(this.counts.pathKm);
 
@@ -85,6 +89,7 @@ export class RoadSurface {
           uN: { value: hf.n }, uCell: { value: hf.cell }, uHalf: { value: hf.half },
           uOff: tu.uOff, uDetailR: tu.uDetailR, uGlowMap: tu.uGlowMap, uGlowStrength: tu.uGlowStrength,
           uHiDetail: tu.uHiDetail, // (hdport)
+          ...(STREETS_ENABLED ? streetUniforms : {}), // (streets)
         });
         sh.vertexShader = sh.vertexShader
           .replace("#include <common>", `#include <common>
@@ -115,15 +120,15 @@ varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float nz(vec2 p) { return texture2D(uDetail, p).r; }`)
-          .replace("#include <map_fragment>", ROAD_F)
+float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}`)
+          .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag) // (streets)
           .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro * 0.1);`)
           .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
 {
   float gl = texture2D(uGlowMap, (vRW.xz + uHalf) / (2.0 * uHalf)).r;
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength;
-}`);
+}${STREET_GLSL.emis}`); // (streets)
       };
       m.customProgramCacheKey = () => (paths ? "roads-paths" : "roads");
       return m;
@@ -157,6 +162,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   }
 
   update(camera: THREE.Camera): void {
+    if (STREETS_ENABLED) updateStreets(); // (streets) weather / season / tier -> shader
     const p = camera.position;
     for (const c of this.chunks) {
       const bs = c.mesh.geometry.boundingSphere!;

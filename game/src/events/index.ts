@@ -140,6 +140,8 @@ export class EventSystem {
   skiTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** (tours) where a booked tour starts (src/tours/index.ts): beacon + arrow like skiTarget, only while a ticket is held */
   tourTarget: { x: number; z: number; label: string; icon: string } | null = null;
+  /** (guide) "Show on map" from Visit Sirkka (src/guide): beacon + map marker + arrow like tourTarget, cleared on arrival */
+  guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   /** karaoke night rhythm game (overlay) + where the mic is in the bar */
@@ -504,6 +506,13 @@ export class EventSystem {
       this.beacons.add(tt.x, gy, tt.z, tt.icon, "ping", cam, true);
       this.targets.unshift({ key: "tour", x: tt.x, y: gy, z: tt.z, label: `${tt.icon} ${tt.label}`, kind: "ping" });
     }
+    const gt = this.guideTarget; // (guide)
+    if (gt) {
+      const gy = w.heightAt(gt.x, gt.z);
+      eventMarkers.push({ x: gt.x, z: gt.z, icon: gt.icon, label: gt.label, active: true, kind: "ping" });
+      this.beacons.add(gt.x, gy, gt.z, gt.icon, "ping", cam, true);
+      this.targets.unshift({ key: "guide", x: gt.x, y: gy, z: gt.z, label: `${gt.icon} ${gt.label}`, kind: "ping" });
+    }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
       const gy = w.heightAt(hs.x, hs.z);
@@ -527,7 +536,7 @@ export class EventSystem {
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;
     let arrowA = 1;
     const mk = markerMode();
-    if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour") { // (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
+    if (arrowT && mk !== "all" && arrowT.key !== "race" && arrowT.key !== "tour" && arrowT.key !== "guide") { // (guide) a picked activity is led to from anywhere too (tours) a booked tour is led to from anywhere (the base is 1 km out of the village)
       arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
       if (arrowA <= 0.01) arrowT = null;
     }
@@ -672,6 +681,8 @@ export class EventSystem {
     if (ski && this.targetIdx < 0) return Math.hypot(ski.x - px, ski.z - pz) < 6 ? null : ski;
     const tour = this.targets.find((t) => t.key === "tour"); // (tours) the start of the tour you booked
     if (tour && this.targetIdx < 0) return Math.hypot(tour.x - px, tour.z - pz) < 6 ? null : tour;
+    const gd = this.targets.find((t) => t.key === "guide"); // (guide) the activity picked in Visit Sirkka
+    if (gd && this.targetIdx < 0) return Math.hypot(gd.x - px, gd.z - pz) < 6 ? null : gd;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
     // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
     const quest = this.targets.find((t) => t.kind === "quest");

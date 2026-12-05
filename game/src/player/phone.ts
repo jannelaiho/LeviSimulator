@@ -47,7 +47,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv"; // (achv) achv = Achievements (src/achievements) // (cards) cards = Bufo Album (src/cards) // (tours) tours = Overpromise Safaris (src/tours) // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv" | "guide"; // (guide) guide = Visit Sirkka (src/guide) // (achv) achv = Achievements (src/achievements) // (cards) cards = Bufo Album (src/cards) // (tours) tours = Overpromise Safaris (src/tours) // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -121,7 +121,7 @@ html.touch .ph-home+.ph-foot{display:none} /* (achv) the key hints mean nothing 
 `;
 
 /** (phoneicons) app -> icon id (src/player/phoneIcons.ts) for the header */
-const HEAD_ICON: Partial<Record<App, string>> = { taxi: "taxi", friends: "friends", feed: "selfie", extra: "profile", ski: "ski", tours: "tours", cards: "cards", achv: "achv", scores: "scores" };
+const HEAD_ICON: Partial<Record<App, string>> = { taxi: "taxi", friends: "friends", feed: "selfie", extra: "profile", ski: "ski", tours: "tours", cards: "cards", achv: "achv", scores: "scores", guide: "guide" }; // (guide)
 
 /** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
 const FILTERS: { name: string; css: string; tint: string | null }[] = [
@@ -160,6 +160,8 @@ export class Phone {
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   /** (tours) Overpromise Safaris: book a tour, the shuttle, trip memories (src/tours/index.ts); sits before Kunniataulu; render as skiApp */
   toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
+  /** (guide) Visit Sirkka, the things-to-do app (src/guide): the very last tile (after Kunniataulu); focus(id) opens at an entry */
+  guideApp: (import("../scores/app").PhoneScoresApp & { focus: (id?: string | number) => void }) | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   /** mirrored chat lines (from net.chat.log) */
@@ -249,7 +251,7 @@ export class Phone {
 
   /** (skis) apps on the home screen */
   private appCount(): number {
-    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.scoresApp ? 1 : 0) + (this.cardsApp ? 1 : 0) + (this.achvApp ? 1 : 0); // (scores) (tours) (cards) (achv)
+    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.scoresApp ? 1 : 0) + (this.cardsApp ? 1 : 0) + (this.achvApp ? 1 : 0) + (this.guideApp ? 1 : 0); // (scores) (tours) (cards) (achv) (guide)
   }
 
   /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
@@ -261,6 +263,13 @@ export class Phone {
 
   /** (notif) open the phone at an app (and item) from a notification: feed (post id), scores, cards, calls (WhatsSnow) */
   openAt(app: string, item?: number | string): void {
+    if (app === "guide" && this.guideApp) { // (guide) Visit Sirkka at an entry; the other apps it links to (tours, taxi …)
+      this.guideApp.focus(item);
+      return this.app ? this.show("guide") : this.open("guide");
+    }
+    const more: Partial<Record<string, App>> = { tours: "tours", taxi: "taxi", ski: "ski", achv: "achv" }; // (guide)
+    const mo = more[app];
+    if (mo && (mo === "taxi" || (mo === "tours" && this.toursApp) || (mo === "ski" && this.skiApp) || (mo === "achv" && this.achvApp))) return this.app ? this.show(mo) : this.open(mo); // (guide)
     if (app === "feed" && typeof item === "number") this.feed.focus(item);
     const to: App =
       app === "feed" ? (this.o.net.client.isOnline ? "feed" : "home") : app === "scores" && this.scoresApp ? "scores" : app === "cards" && this.cardsApp ? "cards" : app === "calls" ? "friends" : "home";
@@ -361,6 +370,7 @@ export class Phone {
       if (this.app === "scores" && this.scoresApp?.back()) return true; // (scores) a board: back to the list
       if (this.app === "cards" && this.cardsApp?.back()) return true; // (cards) a set / a card: back
       if (this.app === "achv" && this.achvApp?.back()) return true; // (achv) a group: back to the list
+      if (this.app === "guide" && this.guideApp?.back()) return true; // (guide) an entry: back to the list
       if (this.app === "home") this.close();
       else this.show("home");
       return true;
@@ -398,7 +408,8 @@ export class Phone {
     else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
     else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski"); // (skis)
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp) this.show("tours"); // (tours) after SkiBuddy
-    else if (n === this.appCount() && this.scoresApp) this.show("scores"); // (scores) always the last app
+    else if (n === this.appCount() && this.guideApp) this.show("guide"); // (guide) Visit Sirkka: the very last tile
+    else if (n === this.appCount() - (this.guideApp ? 1 : 0) && this.scoresApp) this.show("scores"); // (scores) always the last app (guide: before Visit Sirkka)
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.cardsApp) this.show("cards"); // (cards) after Safaris
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.cardsApp ? 1 : 0) && this.achvApp) this.show("achv"); // (achv) after Bufo Album
     else if (n === 4) {
@@ -479,6 +490,13 @@ export class Phone {
           this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
         }
         break;
+      case "guide": // (guide) built once per visit, like Kunniataulu; the app redraws itself (an entry, back to the list)
+        if (full && this.guideApp) {
+          const app = this.guideApp;
+          app.render(this.frame(app.title, app.foot));
+          this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+        }
+        break;
       case "scores": // (scores) built once per visit; the app redraws itself (period tabs, a board, data arriving)
         if (full && this.scoresApp) {
           const app = this.scoresApp;
@@ -518,6 +536,7 @@ export class Phone {
     if (this.cardsApp) apps.push(["cards", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]); // (cards)
     if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
     if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
+    if (this.guideApp) apps.push(["guide", this.guideApp.name, this.guideApp.sub, this.guideApp.color]); // (guide) last
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>1–${apps.length} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast

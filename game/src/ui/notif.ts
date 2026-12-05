@@ -64,8 +64,10 @@ export const LIST_MAX = 10;
 export const COOLDOWN: Record<string, number> = { "feed.post": 45_000, "feed.like": 30_000, "feed.milestone": 0, scores: 60_000, cards: 4 * 60_000, calls: 0 };
 
 const APP_ICON: Record<string, string> = { feed: "selfie", scores: "scores", cards: "cards", calls: "friends" };
+APP_ICON.guide = "guide"; // (guide) Visit Sirkka suggestions (src/guide)
 /** tile names on the phone's home screen */
 const APP_TILE: Record<string, RegExp> = { feed: /Frostagram/i, scores: /Kunniataulu/i, cards: /Bufo Album/i, calls: /WhatsSnow/i };
+APP_TILE.guide = /Visit Sirkka/i; // (guide)
 const MODE_KEY = "levi.notif.mode";
 
 const CSS = `

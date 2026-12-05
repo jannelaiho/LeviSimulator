@@ -107,6 +107,8 @@ import { ACHIEVEMENTS_ENABLED } from "./achievements/flag"; // (achv) achievemen
 import { DAILY_ENABLED } from "./daily/flag"; // (daily) daily challenges: the Today section of the Achievements app (lazy chunk, only when on)
 import { ToursGlue } from "./tours"; // (tours) husky safari, snowmobile safari, reindeer sleigh, aurora hunt
 import { TOURS_ENABLED } from "./sim/toursFlag"; // (tours) feature flag
+import { GUIDE_ENABLED } from "./guide/flag"; // (guide) Visit Sirkka
+import { Guide } from "./guide"; // (guide)
 import { ReindeerRide } from "./player/reindeerRide"; // (ride) riding reindeer
 import { RIDE_ENABLED } from "./player/rideFlag"; // (ride) feature flag
 import { SledHill } from "./sledhill"; // (sled) the sled hill: toboggans, snow tubes, kids
@@ -220,6 +222,7 @@ async function main(): Promise<void> {
   const introMod = import("./intro").catch((e) => (console.warn("[intro] failed to load", e), null)); // (perf)
   // ---- Title
   // (profiles) the active character's save; with no character yet the creator opens instead
+  let guideFirst: (() => string | null) | null = null; // (guide) the one-time "Visit Sirkka" line (set once the guide exists)
   const startTrip = async (fresh: boolean): Promise<void> => {
     if (playing || introPlaying || !profiles.ensure()) return;
     const saved = profiles.activeSave();
@@ -262,6 +265,8 @@ async function main(): Promise<void> {
       hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" }); // (uipolish) short toasts
       hud.toast({ text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (O) → SkiBuddy delivers.", kind: "good" }); // (skis)
     } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
+    const gh = guideFirst?.(); // (guide) first trip only (localStorage)
+    if (gh) hud.toast({ text: gh, kind: "info" });
   };
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
   initPwa(title.slot.parentElement); // (pwa)
@@ -753,6 +758,45 @@ async function main(): Promise<void> {
         }).catch((e) => console.warn("[daily] failed to load", e));
     }).catch((e) => console.warn("[achv] failed to load", e));
   let daily: import("./daily").Daily | null = null; // (daily)
+  // (guide) Visit Sirkka: the things-to-do phone app, activity badges on the map (M), brochure racks, rare suggestions (src/guide)
+  const guide = GUIDE_ENABLED
+    ? new Guide({
+        scene, world, commands, getState: () => state, places: events.places,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        target: (t) => (events.guideTarget = t),
+        openGuide: (id) => phone.openAt("guide", id),
+        closePhone: () => phone.close(),
+        openApp: (a) => (a === "map" ? (phone.close(), toggleMap(true)) : phone.openAt(a === "friends" ? "calls" : a)),
+        online: () => net.client.isOnline,
+        tourStart: tours ? (id) => tours.startOf(id) : null,
+        tourDesk: () => tours?.desk ?? null,
+        ice: () => minigames.ice.hut,
+        molkky: () => minigames.molkky.site,
+        fightSpot: () => snowball?.fight.spots[0] ?? null,
+        fireworks: () => {
+          const sp = (seasonWx as unknown as { standPos?: [number, number] }).standPos;
+          return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
+        },
+        meet: () => { // (guide) Kokoustila Poro's street door
+          const d = interiors.interiorWorld(MEET_ID)?.door;
+          return d ? { x: d.x, z: d.z } : null;
+        },
+        ach: (id) => {
+          const ch = profiles.playing;
+          return !!(ch && achv && (achv.store.of(ch.id).got[id] ?? 0) > 0);
+        },
+        pb: (b) => {
+          const ch = profiles.playing;
+          return !!(ch && scores && scores.store.of(ch.id).pb[b]);
+        },
+        live: (k) => !!events.rules.active(state.time, k as never),
+      })
+    : null;
+  if (guide) {
+    phone.guideApp = guide.phoneApp();
+    map.guidePois = () => guide.mapPois();
+    guideFirst = () => guide.firstHint(TOUCH);
+  }
   // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
   profiles.onQuit = () => {
     if (!playing) return;
@@ -1095,6 +1139,7 @@ async function main(): Promise<void> {
     }
     markerCtx.hide = menu.isOpen || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
+    guide?.update(dt, playing, paused || menu.isOpen || phone.isOpen); // (guide) waypoint arrival + the odd suggestion
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
     join?.update(paused || !playing ? 0 : dt, state); // (join) the ski bus line (before npcs draw the traffic)
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);

@@ -42,7 +42,7 @@ console.log("A", await info(A));
 console.log("B sees heads", await info(B));
 check(!!started, "A leads a conga (mode 1)");
 check(!!bSees, "B sees A's conga line");
-const prompt = (P) => P.evaluate(() => [...document.querySelectorAll("div")].map((d) => d.textContent).find((t) => /Join the conga|Leave the conga|Stop the conga/.test(t ?? "") && t.length < 120) ?? "");
+const prompt = (P) => P.evaluate(() => [...document.querySelectorAll("div")].map((d) => d.textContent).concat(window.__leviPromptAll?.() ?? "").find((t) => /Join the conga|Leave the conga|Stop the conga/.test(t ?? "") && t.length < 120) ?? ""); // (prompt2) + the full line (standing controls fade)
 const joinPrompt = await until(B, () => [...document.querySelectorAll("div")].some((d) => /Join the conga/.test(d.textContent ?? "") && d.textContent.length < 120), null, 8000);
 console.log("B prompt:", await prompt(B));
 check(!!joinPrompt, "B is offered 'Join the conga'");

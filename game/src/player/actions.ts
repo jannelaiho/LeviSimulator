@@ -29,7 +29,7 @@
  * run() may return false to fall through to the next action.
  */
 import type { Command, SimState } from "../sim";
-import { TOUCH } from "../ui/device"; // (touch2) minor E actions give way on touch screens
+import { TOUCH } from "../ui/device"; // (touch3)
 
 export type ActionKey = "E" | "Q";
 
@@ -61,10 +61,14 @@ export interface ContextAction {
   /** (interact) 0..1: how directly the player / camera looks at this action's target (1 = dead centre). */
   aim?(s: SimState): number;
   /**
-   * (touch2) a small pick-up (snowball, a shovel or chair lying about): on touch screens it only takes E when no other
-   * E action is available (a touch player cannot aim the prompt past it at the door / car / lift). Desktop ignores it.
+   * (touch2) a small pick-up (snowball, a shovel or chair lying about): it only takes E when no other E action is
+   * available (a player cannot aim the prompt past it at the door / car / lift). (fix3) Desktop too; a pick-up that
+   * would have ranked first then becomes the hold variant of the real target (Hold E), unless that has its own.
    */
   minor?: boolean;
+  /** (touch3) where the target stands (world / room coords, y = ground or floor if known): touch world tags (src/ui/touch.ts) */
+  at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
+  // (prompt2) r: the target's own radius (a car's half-width…): the competing-targets rule measures to its edge
 }
 
 /** Built-in priorities (higher wins). Pick something in between for new actions. */
@@ -132,9 +136,36 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     }
     if (l !== null) out.push({ a, label: l });
   }
+  // (touch3) a silent action that only has a hold variant (dig out / brush a snowy car) never outranks a labelled
+  // real target (a venue door beside the car): the door is what the plate shows and what a tap does (touch only:
+  // desktop keeps Hold E to dig there)
+  if (TOUCH && key === "E" && out.length > 1 && out[0].label === "" && out.some((e) => e.label && !e.a.minor)) {
+    const silent = out.filter((e) => e.label === "" && !!e.a.hold);
+    if (silent.length) {
+      const rest = out.filter((e) => !silent.includes(e));
+      out.length = 0;
+      out.push(...rest, ...silent);
+    }
+  }
   // (touch2) touch: a minor pick-up never hides a real target (doors, vehicles, lifts, people)
-  if (TOUCH && key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) return out.filter((e) => !e.a.minor);
+  // (fix3) desktop too (E at the hotel door offered the snow shovel lying there); a minor that outranked the best
+  // real target is kept aside as the Hold E variant (see holdAlt)
+  if (key === "E") minorAlt = null;
+  if (key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) {
+    const real = out.filter((e) => !e.a.minor);
+    const alt = out.find((e) => e.a.minor && e.label && !e.a.raw);
+    if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
+    return real;
+  }
   return out;
+}
+/** (fix3) the pick-up the last available("E") set aside (it ranked above the real target). */
+let minorAlt: { a: ContextAction; label: string } | null = null;
+/** (fix3) Hold E on `a`: its own hold variant first, else the set-aside pick-up. */
+function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string } | null {
+  if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
+  if (minorAlt && minorAlt.a !== a) return minorAlt;
+  return rival && rival.for === a ? rival.alt : null; // (prompt2) the competing target next to it
 }
 
 /** (touch2) a registered action by id (the touch HANDS fan offers some E / Q actions as slots). */
@@ -185,7 +216,7 @@ let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
 function ranked(list: Avail[], s: SimState): Avail[] {
   let lastStatic = -1;
   list.forEach((e, i) => e.a.focus === "static" && (lastStatic = i));
-  if (lastStatic < 0) return list;
+  if (lastStatic < 0) return arbitrate(list, s); // (prompt2)
   const keep: Avail[] = [], demoted: Avail[] = [];
   list.forEach((e, i) => {
     let aim = 1;
@@ -199,8 +230,83 @@ function ranked(list: Avail[], s: SimState): Avail[] {
     (aim < AIM_STEAL ? demoted : keep).push(e);
     if (i === lastStatic) keep.push(...demoted.splice(0));
   });
-  return keep.concat(demoted);
+  return arbitrate(keep, s).concat(demoted); // (prompt2) walking NPCs not looked at stay out of the contest
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// (prompt2) Competing targets. Fixed priorities let one target hide another (an NPC loitering in a doorway took
+// "Enter", a parked car took the sauna door, a happening took the bench). Among the labelled E actions that know
+// where their target stands (at()), the one the player is closest to AND facing wins E; a venue door you face from
+// close by basically always wins. The runner-up becomes Hold E when the winner has no hold of its own (else turn
+// toward it). Actions without at() keep their priority slot.
+
+/** a door you face (aim ≥ this) from closer than DOOR_NEAR m counts DOOR_BONUS × as near */
+const DOOR_AIM = 0.6, DOOR_NEAR = 3, DOOR_BONUS = 0.2, DOOR_TOUCH = 1.3; // (freeze) was 0.35: the Panimö outdoor counter beat its faced door
+/** the runner-up is offered as Hold E only within this many metres (edge distance) */
+const RIVAL_NEAR = 4;
+/** the shown pick counts this × as near (no flip-flop between two targets at about the same spot) */
+const KEEP_BONUS = 0.8;
+let rival: { for: ContextAction; alt: Avail } | null = null;
+
+function targetCost(e: Avail, s: SimState): { c: number; d: number; x: number; z: number; faced: boolean } | null {
+  if (!e.label || !e.a.at) return null;
+  let p: { x: number; z: number; r?: number } | null = null;
+  try {
+    p = e.a.at(s);
+  } catch {
+    p = null;
+  }
+  if (!p) return null;
+  const me = s.interior ?? s.player; // indoors at() is in room coords, like s.interior
+  const d = Math.max(0.25, Math.hypot(p.x - me.x, p.z - me.z) - (p.r ?? 0));
+  const f = aimAt(me.x, me.z, me.yaw, p.x, p.z);
+  let c = d / (0.3 + f);
+  const faced = e.a.id === "door" && ((f >= DOOR_AIM && d < DOOR_NEAR) || (d < DOOR_TOUCH && f >= 0.25)); // (freeze) faced, or right at it and roughly towards it (bumped into the frame)
+  if (faced) c *= DOOR_BONUS;
+  if (committed && committed.a === e.a) c *= KEEP_BONUS;
+  return { c, d, x: p.x, z: p.z, faced };
+}
+
+function arbitrate(list: Avail[], s: SimState): Avail[] {
+  rival = null;
+  const slots: number[] = [];
+  const cand: { e: Avail; c: number; d: number; x: number; z: number; faced: boolean }[] = [];
+  list.forEach((e, i) => {
+    const t = targetCost(e, s);
+    if (!t) return;
+    slots.push(i);
+    cand.push({ e, ...t });
+  });
+  if (cand.length < 2) return list;
+  // (freeze) a door you face, or stand right at, beats picking a pocket (a passer-by in the doorway took "Enter")
+  if (cand.some((q) => q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH))) for (const q of cand) if (q.e.a.id === "crime:pickpocket") q.c += 1e3; // (it stays the Hold E rival)
+  // (freeze) a reindeer you can ride: riding it beats talking to it (social's talk picks the faced one of the herd, the
+  // ride the nearest, so either could be cheaper; talk stays the Hold E rival)
+  if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  cand.sort((a, b) => a.c - b.c);
+  const out = list.slice();
+  slots.forEach((i, k) => (out[i] = cand[k].e));
+  const w = cand[0], win = w.e;
+  // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
+  const run = cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
+  if (run && !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s))) {
+    const label = run.e.a.raw ? rawLabel(run.e.label) : run.e.label;
+    if (label) rival = { for: win.a, alt: { a: run.e.a, label } };
+  }
+  return out;
+}
+/** (prompt2) debug / tests: the E actions here with their competing-target cost (lower wins; null = no position) */
+export function debugTargets(s: SimState): { id: string; label: string; c: number | null; d: number | null }[] {
+  return available("E", s).map((e) => {
+    const t = targetCost(e, s);
+    return { id: e.a.id, label: e.label, c: t ? +t.c.toFixed(2) : null, d: t ? +t.d.toFixed(2) : null };
+  });
+}
+/** "<b>E</b>: Order at the bar" → "Order at the bar" (other raw markup: not offered as Hold E) */
+const rawLabel = (l: string): string | null => {
+  const m = /^<b>E<\/b>:\s*(.+)$/.exec(l);
+  return m && !/<b>/.test(m[1]) ? m[1] : null;
+};
 
 const shows = (e: Avail, s: SimState): boolean => !!e.label || !!(e.a.hold && e.a.holdLabel && e.a.holdLabel(s));
 
@@ -257,6 +363,32 @@ export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;
 }
 
+/** (touch3) world tags: the labelled E actions here that know where their target stands, best first (max `n`). */
+export function touchTagsE(s: SimState, n = 3): { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] {
+  const out: { id: string; label: string; x: number; y?: number; z: number; top: boolean }[] = [];
+  const top = lastPick && !lastPick.hidden ? lastPick.e.a : null;
+  for (const e of ranked(available("E", s), s)) {
+    if (!e.label || !e.a.at || e.a.raw) continue;
+    let p: { x: number; y?: number; z: number } | null = null;
+    try {
+      p = e.a.at(s);
+    } catch {
+      p = null;
+    }
+    if (p) out.push({ id: e.a.id, label: e.label, x: p.x, y: p.y, z: p.z, top: e.a === top });
+    if (out.length >= n) break;
+  }
+  return out;
+}
+
+/** (touch3) a tapped world tag: the next E press runs this action (if it is still available), not the shown pick. */
+export function preferE(id: string): boolean {
+  const a = actions.find((q) => q.id === id);
+  if (!a) return false;
+  shownE = { a, t: performance.now() / 1000 };
+  return true;
+}
+
 /** The action this key would trigger right now (null = nothing). */
 export function current(key: ActionKey, s: SimState): ContextAction | null {
   return pick(key, s)?.a ?? null;
@@ -275,6 +407,7 @@ export function promptFor(key: ActionKey, s: SimState): string {
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
   const hl = a.hold && a.holdLabel ? a.holdLabel(s) : null;
   if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
+  else if (key === "E" && !lastPick?.stale) { const alt = holdAlt(a, s); if (alt) parts.push(`<b>Hold E</b>: ${alt.label}`); } // (fix3)
   return parts.join(" · ");
 }
 
@@ -283,7 +416,7 @@ export function promptFor(key: ActionKey, s: SimState): string {
  * main.ts feeds it key down / up and calls tick() every frame.
  */
 export class ActionKeys {
-  private pending: { key: ActionKey; a: ContextAction; t0: number } | null = null;
+  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction } | null = null; // (fix3) alt: the pick-up a hold runs
   private held: { key: ActionKey; a: ContextAction } | null = null;
 
   constructor(private commands: Command[]) {}
@@ -307,26 +440,35 @@ export class ActionKeys {
     }
     if (!list.length) return false;
     const a = list[0].a;
-    if (a.hold) {
+    // (freeze) a hold that offers nothing here (holdLabel null) leaves Hold E to the pick-up / rival the prompt shows
+    const quietHold = !!a.hold && !!a.holdLabel && !a.holdLabel(s) && key === "E" && !!holdAlt(a, s);
+    if (a.hold && !quietHold) {
       this.pending = { key, a, t0: now };
+      return true;
+    }
+    const alt = key === "E" ? holdAlt(a, s) : null; // (fix3) tap = the real target, hold = the pick-up beside it
+    if (alt) {
+      this.pending = { key, a, t0: now, alt: alt.a };
       return true;
     }
     return this.runFrom(list, s);
   }
 
-  release(key: ActionKey, s: SimState): void {
+  /** (prompt2) returns false when a tap was due on release but nothing ran (the HUD shows the controls again) */
+  release(key: ActionKey, s: SimState): boolean {
     if (this.pending && this.pending.key === key) {
       const a = this.pending.a;
       this.pending = null;
       // still available? (you may have walked away while holding)
       const list = available(key, s);
       const i = list.findIndex((q) => q.a === a);
-      if (i >= 0) this.runFrom(list.slice(i), s);
+      return i >= 0 && this.runFrom(list.slice(i), s);
     } else if (this.held && this.held.key === key) {
       const a = this.held.a;
       this.held = null;
       a.release?.(s, this.commands);
     }
+    return true;
   }
 
   tick(s: SimState, now = performance.now() / 1000): void {
@@ -334,6 +476,7 @@ export class ActionKeys {
     const p = this.pending;
     if (p && now - p.t0 >= HOLD_S) {
       this.pending = null;
+      if (p.alt) return void p.alt.run(s, this.commands); // (fix3) a one-off (the pick-up), nothing to release
       this.held = { key: p.key, a: p.a };
       p.a.hold!(s, this.commands);
     }

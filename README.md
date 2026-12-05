@@ -97,7 +97,7 @@ python3 -m venv .venv
 
 The game deploys as a single Cloudflare Worker that also serves the static files. It runs on the Workers Free plan.
 
-Publishing a GitHub Release deploys it automatically ([deploy.yml](.github/workflows/deploy.yml)). You can also start a deploy by hand from the Actions tab. Every pull request and push to `main` is type-checked and built by [ci.yml](.github/workflows/ci.yml), which never deploys.
+Publishing a GitHub Release deploys it automatically ([deploy.yml](.github/workflows/deploy.yml)). You can also start a deploy by hand from the Actions tab. Every pull request and push to `main` is type-checked and built by [ci.yml](.github/workflows/ci.yml), which never deploys; Dependabot's patch and minor updates merge once that build passes. The end-to-end suite ([game/tests/e2e](game/tests/e2e/README.md)) runs by hand before a release, not in CI.
 
 To deploy from your own machine:
 

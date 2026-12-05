@@ -11,6 +11,7 @@ import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import type { Body, Ctx, FightMode, FightState } from "./common";
 import { resetPose, type Pose } from "./rig";
 import { angDiff, Rng } from "./rng";
+import { OUT as WALL, slideMove, wallsOf, type WallMem } from "./walls"; // (navcol) fleeing / angry NPCs round building corners
 import type { AttackMod } from "../combat/weapons";
 
 export type AttackKind = "punch" | "haymaker" | "shove";
@@ -510,6 +511,16 @@ export class Brawl {
       }
       if (!Number.isFinite(mx + mz)) mx = mz = 0;
       const ox = b.x, oz = b.z;
+      if ((mx || mz) && dt > 0 && (f.mode === "flee" || f.mode === "angry" || f.mode === "charge")) {
+        // (navcol) on foot: instead of grinding straight into a wall (away from / towards the player), follow it
+        // round the corner (short wall-follow memory on the body). The resulting step then goes through the usual
+        // World.collide below (props, map edge).
+        slideMove(wallsOf(c.world), b, mx, mz, Math.max(0.3, b.r), b as WallMem, dt);
+        mx = b.x - ox;
+        mz = b.z - oz;
+        b.x = ox;
+        b.z = oz;
+      }
       if (mx || mz) {
         // walls: the body is pushed back out of building footprints, and a fast one bounces off with a thud
         const lying = f.mode === "down" || f.mode === "air";
@@ -540,6 +551,11 @@ export class Brawl {
         ff.wph = ((ff.wph ?? 0) + stridePhase(Number.isFinite(moved) ? moved : 0, Math.max(0.3, ff.wsp))) % (Math.PI * 200);
       }
       if (b.fight && b.kind !== "deer") this.bodyContacts(c, b, b.fight);
+      // (navcol) shoved by somebody else's momentum: still stops at the wall
+      if (b.fight && b.kind !== "deer" && wallsOf(c.world).pushOut(b.x, b.z, Math.max(0.3, b.r) * (b.fight.mode === "down" || b.fight.mode === "air" ? 1.2 : 1))) {
+        b.x = WALL.x;
+        b.z = WALL.z;
+      }
       b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
       if (b.fight === null) this.list.splice(i, 1);
     }

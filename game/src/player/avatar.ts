@@ -10,7 +10,9 @@ import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
 import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
+import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc) cross-country poses
 import { playerLook } from "../npc/look";
+import { playerShirt, shirtLook } from "../npc/shirt"; // (coat)
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { peePose } from "./emotes"; // (pee)
@@ -20,6 +22,7 @@ const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "footL", "footR", "shL", "shR", "armOutL", "armOutR",
   "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
+  "xcSkiL", "xcSkiR", // (xc)
 ] as const;
 /** body-frame fields the ragdoll drives directly (no smoothing while falling) */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -103,6 +106,8 @@ export class Avatar {
   fight: BrawlState | null = null;
   /** emote overlay on the target pose (src/player/wheels.ts) */
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
+  /** (throw) wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
+  toss: ((t: Pose, mode: string) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
   hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts
 
@@ -133,6 +138,9 @@ export class Avatar {
   rideRole = 0;
   rideSteer = 0;
   rideSpeed = 0;
+  /** (xc) set by src/player/xc.ts while on XC skis: technique, phase, sink, fatigue (null = not XC) */
+  xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
+  private xcAnim: XcAnim = newXcAnim(); // (xc)
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
@@ -196,6 +204,16 @@ export class Avatar {
     } else if (mode === "ski" && p.butt) {
       buttPose(t, p.speed, p.steer, time);
       rate = 12;
+    } else if (mode === "ski" && this.xc && st.xcSkis) {
+      // (xc) cross-country technique blend (src/npc/xcAnim.ts); the cycle is already smooth: follow it closely
+      const x = this.xc;
+      xcPose(t, this.xcAnim, { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired }, dt);
+      if (p.wobble) {
+        t.armOutL += 0.6 * Math.min(1, p.wobble);
+        t.armOutR += 0.6 * Math.min(1, p.wobble);
+      }
+      drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
+      rate = 40;
     } else if (mode === "ski") {
       skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
       if (p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
@@ -316,6 +334,11 @@ export class Avatar {
         rate = Math.max(rate, 18);
       }
     }
+    // (throw) winding up / throwing what you carry (src/player/throwables.ts)
+    if (!fallen) {
+      const tr = this.toss?.(t, mode);
+      if (tr != null) rate = tr;
+    }
     // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
@@ -333,13 +356,14 @@ export class Avatar {
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
     this.pose.expr = t.expr;
+    this.pose.xc = t.xc; // (xc)
 
     const yaw = p.yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, this.look, 0);
+    this.batch.add(0, 0, 0, yaw, this.pose, playerShirt.on ? shirtLook(this.look) : this.look, 0); // (coat) jacket in the narikka
     this.batch.end();
   }
 

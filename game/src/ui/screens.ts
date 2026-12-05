@@ -1,4 +1,5 @@
 /** Loading screen, title screen and help overlay. */
+import { XC_ENABLED } from "../sim/xcTrack"; // (xc)
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -72,6 +73,7 @@ export class HelpScreen {
       ["E / hold E", "Do the obvious thing (enter, talk, ride, get in, pick up) · hold: brush / push a car"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put down"],
       ["F / G", "Punch (hold F: haymaker) · shove · gun: G aim, F fire (hold for more)"],
+      ["R (hold)", "Throw what you carry (chair, bottle, drink…): hold to wind up, release to throw · E picks it up again"], // (throw)
       ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use equipment slot"],
       ["O / M", "Phone (taxi, friends, selfie, tow, profile & skills) · map & events"], // (profiles) 5 · Profile
       ["T", "Chat"],
@@ -79,6 +81,7 @@ export class HelpScreen {
       ["E at a game", "Darts & arm wrestling (bar games room) · ice fishing (lake hut) · mölkky (by the square) · Esc quits"], // (minigames)
       ["E when you need to", "Pee · WASD writes in the snow · E or Space: zip up"], // (pee)
       ["Y wheel", "Start a conga · E at a line's tail joins one · Space on the kick · Q / Esc: stop · E / Esc: leave"], // (conga)
+      ...(XC_ENABLED ? [["XC skis (latu)", "Tap W in rhythm to kick / skate · Space: double-pole · hold A/D: step out of the tracks · S: snowplough"] as [string, string]] : []), // (xc)
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];

@@ -49,10 +49,11 @@ export function hareGeo(): THREE.BufferGeometry {
   ];
   for (const s of [-1, 1]) {
     // long ears, laid a little back, black tips (the field mark)
-    parts.push(prep(new THREE.SphereGeometry(1, 6, 5), W2).scale(0.026, 0.1, 0.013).rotateX(0.35).rotateZ(-s * 0.18).translate(s * 0.035, 0.37, -0.1));
-    parts.push(prep(new THREE.SphereGeometry(1, 5, 4), BLACK).scale(0.02, 0.026, 0.012).rotateX(0.35).rotateZ(-s * 0.18).translate(s * 0.05, 0.455, -0.07));
+    parts.push(prep(new THREE.SphereGeometry(1, 6, 5), W2).scale(0.028, 0.125, 0.014).rotateX(0.2).rotateZ(-s * 0.2).translate(s * 0.04, 0.4, -0.12));
+    parts.push(prep(new THREE.SphereGeometry(1, 5, 4), BLACK).scale(0.022, 0.03, 0.013).rotateX(0.2).rotateZ(-s * 0.2).translate(s * 0.062, 0.505, -0.1));
     parts.push(ell(0.016, 0.018, 0.012, EYE, s * 0.052, 0.29, -0.175, 5));
-    parts.push(ell(0.035, 0.024, 0.11, W2, s * 0.075, 0.022, 0.05, 6)); // hind foot (snowshoe)
+    parts.push(ell(0.04, 0.026, 0.13, W2, s * 0.075, 0.024, 0.04, 6)); // hind foot (snowshoe)
+    parts.push(ell(0.05, 0.075, 0.08, W, s * 0.08, 0.11, 0.1, 6)); // thigh
     parts.push(ell(0.022, 0.06, 0.022, W, s * 0.04, 0.06, -0.1, 5)); // front leg
   }
   return merge(parts);
@@ -141,13 +142,14 @@ export function ptarmiganGeo(): THREE.BufferGeometry {
   const parts = [
     ell(0.1, 0.09, 0.14, W, 0, 0.11, 0),
     ell(0.08, 0.06, 0.1, W2, 0, 0.07, 0.01),
-    ell(0.052, 0.05, 0.052, W, 0, 0.2, -0.1),
-    snout(0.012, 0.03, BLACK, 0, 0.195, -0.155),
+    ell(0.04, 0.04, 0.045, W, 0, 0.19, -0.13),
+    ell(0.045, 0.05, 0.05, W, 0, 0.15, -0.1), // neck
+    snout(0.011, 0.025, BLACK, 0, 0.185, -0.175, 0.3),
     ell(0.06, 0.016, 0.05, BLACK, 0, 0.12, 0.14, 6), // black tail
   ];
   for (const s of [-1, 1]) {
-    parts.push(ell(0.009, 0.009, 0.008, BLACK, s * 0.04, 0.21, -0.125, 4));
-    parts.push(ell(0.012, 0.006, 0.014, 0xc42a20, s * 0.038, 0.228, -0.118, 4)); // red comb
+    parts.push(ell(0.008, 0.008, 0.007, BLACK, s * 0.032, 0.198, -0.15, 4));
+    parts.push(ell(0.009, 0.005, 0.012, 0xc42a20, s * 0.03, 0.214, -0.145, 4)); // red comb
   }
   return merge(parts);
 }

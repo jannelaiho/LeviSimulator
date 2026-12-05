@@ -18,6 +18,8 @@
  *                                            src/combat/weapons.ts WEAPON_IDS + 1 (0 = fists; <= WEAPON_MAX)
  *   ["x", targetId, 6, weapon]               (guns) shot that player (HIT_SHOT; weapon GUN_MIN..WEAPON_MAX; <= SHOT_RANGE_CM)
  *   ["b", weapon, yawMrad, pitchMrad]        (guns) I fired a gun (weapon GUN_MIN..WEAPON_MAX; <= 1 per SHOT_MIN_MS; outdoors)
+ *   ["t", item, x, y, z, vx, vy, vz]         (throw) I threw what I carried (validThrown: item code, launch point in cm near my
+ *                                            last state (interior-local inside), velocity cm/s; <= 1 per THROWN_MIN_MS)
  *   ["r", targetId]                          I'm going through that (knocked-down) player's pockets (<= 1 per 3 s)
  *   ["g", robberId, euros]                   victim's answer to "R": hand over euros (0..ROB_MAX, only within ROB_ANSWER_MS)
  *   ["p", x, z, label]                       "meet here" ping (cm, near my last state; label <= 40 chars; 1 per 20 s)
@@ -38,6 +40,8 @@
  *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh,
  *                                            swings 0/1 and throws 5 add the weapon index); the
  *                                            target applies the knock, everyone else draws the POW
+ *   ["T", id, item, x, y, z, vx, vy, vz]     (throw) a player threw something (not echoed): others fly the same thing
+ *                                            (no hits: the thrower's client resolves those through "x" HIT_THROW)
  *   ["B", id, weapon, ax, az, yawMrad, pitchMrad]  (guns) a player fired (not echoed to the sender; ax/az = their position, cm):
  *                                            muzzle flash + bang on the other screens; old clients ignore it
  *   ["R", robberId, nick]                    (to the target only) someone is robbing you while you're down
@@ -129,6 +133,26 @@ export const HIT_SHOT = 6;
 export const SHOT_RANGE_CM = 16_000;
 /** Shots fired ["b", weapon, yawMrad, pitchMrad] (relayed as "B" to everyone else; min interval per player). */
 export const SHOT_MIN_MS = 250;
+/** (throw) thrown things ["t", item, x, y, z, vx, vy, vz] (src/player/throwables.ts): item codes 1..THROWN_ITEM_MAX
+ *  (weapon indices, 30 = glass, 31 = can), launch point within THROWN_RANGE_CM of the sender's last state, speed capped. */
+export const THROWN_MIN_MS = 250;
+export const THROWN_ITEM_MAX = 31;
+export const THROWN_RANGE_CM = 600;
+export const THROWN_SPEED_CM = 3000;
+/** (throw) indoors a thrown thing may hit a player across the room (HIT_THROW between two players in the same interior) */
+export const INDOOR_THROW_RANGE_CM = 1800;
+/** (throw) Validate a thrown-thing payload (the array after the tag): [item, x, y, z, vx, vy, vz] ints. Null if malformed. */
+export function validThrown(a: unknown[], from = 0): number[] | null {
+  if (a.length - from !== 7) return null;
+  const out: number[] = [];
+  for (let i = 0; i < 7; i++) {
+    const v = a[from + i];
+    const lim = i === 0 ? [1, THROWN_ITEM_MAX] : i < 4 ? [-1e7, 1e7] : [-THROWN_SPEED_CM, THROWN_SPEED_CM];
+    if (!isInt(v, lim[0], lim[1])) return null;
+    out.push(v as number);
+  }
+  return out;
+}
 /** Robbing a knocked-down player: max distance, max euros, how long the victim has to answer, min interval. */
 export const ROB_RANGE_CM = 400;
 export const ROB_MAX = 50;
@@ -322,6 +346,27 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
 /** Drop an out-of-range emote id from the flags. */
 const emoteSafe = (f: number): number => (((f & EMOTE_MASK) >>> EMOTE_SHIFT) > EMOTE_MAX ? f & ~EMOTE_MASK : f);
 
+/**
+ * (xc) Cross-country skiing on the wire: in mode "ski" (no vehicle) WireState.vcol is otherwise unused, so it carries
+ * XC_TAG | skate << 22 | technique (bits 0..2, src/sim/xc.ts XT) | stroke period in cs (bits 8..15) | sink 0..15
+ * (bits 16..19). Old clients ignore it (they draw downhill skis); the server clears anything malformed (xcSafe).
+ */
+export const XC_TAG = 1 << 23;
+export const XC_SKATE = 1 << 22;
+export const XC_TECH_MAX = 7;
+export const xcToWire = (tech: number, skate: boolean, period: number, sink: number): number =>
+  XC_TAG | (skate ? XC_SKATE : 0) | (Math.max(0, Math.min(XC_TECH_MAX, tech | 0))) | (Math.max(0, Math.min(255, Math.round(period * 100))) << 8) | (Math.max(0, Math.min(15, Math.round(sink * 15))) << 16);
+export const xcFromWire = (v: number): { tech: number; skate: boolean; period: number; sink: number } | null =>
+  v & XC_TAG ? { tech: v & 7, skate: (v & XC_SKATE) !== 0, period: ((v >> 8) & 255) / 100, sink: ((v >> 16) & 15) / 15 } : null;
+/** (xc) vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
+export function xcSafe(mode: number, veh: number, vcol: number): number {
+  if (!(vcol & XC_TAG)) return vcol;
+  if (MODES[mode] !== "ski" || veh !== 0) return 0;
+  if (vcol & ~(XC_TAG | XC_SKATE | 0xfffff) || (vcol & 0xf8) !== 0) return 0; // bits 3..7 and 20..21 unused
+  if (((vcol >> 8) & 255) < 20) return 0;
+  return vcol;
+}
+
 /** Validate + clamp a state payload (the array after the "s" tag). Null if malformed. */
 export function validState(a: unknown[], from = 0): WireState | null {
   if (a.length - from !== STATE_LEN) return null;
@@ -339,7 +384,7 @@ export function validState(a: unknown[], from = 0): WireState | null {
     emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX)),
     clampInt(a[from + 8], -100, 100),
     clampInt(a[from + 9], 0, VEHICLES.length),
-    clampInt(a[from + 10], 0, 0xffffff),
+    xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)), // (xc) XC code in ski mode
     interior,
   ];
 }

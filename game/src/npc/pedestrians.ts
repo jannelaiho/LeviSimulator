@@ -7,13 +7,15 @@
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
 import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
-import { isApres, isNightlife, lodFor, streetLife, unseen, type Body, type BodyKind, type Ctx } from "./common";
+import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
 import type { Brawl } from "./fight";
 import { makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
+import { CLUB_DOOR, clubConcept } from "../sim/clubs"; // (clubs) per-club door queues
 import type { Role } from "./talk";
+import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (navcol) building collision for every walker
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -23,6 +25,9 @@ const WALK_KINDS: RoadKind[] = ["main", "street", "path", "service"];
 const KIND_W: Record<RoadKind, number> = { main: 0.7, street: 1, path: 0.9, service: 0.45, track: 0 };
 const kindWeight = (k: RoadKind) => KIND_W[k];
 const TRAIL = 96;
+/** (popin) seconds of camera travel the spawn ring leads by (capped at LEAD_MAX m): a fast car finds people ahead, beyond draw distance */
+const LEAD_S = 6;
+const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 
 interface Ped extends Body {
@@ -96,6 +101,9 @@ export class Pedestrians {
   private nearSum = 0;
   private nearX = 1e9;
   private nearZ = 1e9;
+  /** (popin) spawn-ring centre: the player, led ahead along the camera's velocity when moving fast (see LEAD_S) */
+  private leadX = 0;
+  private leadZ = 0;
   private groups = new Map<string, Stander[]>();
   private pose = newPose();
   private rng: Rng;
@@ -106,7 +114,10 @@ export class Pedestrians {
   onAmbient: ((x: number, y: number, z: number, role: Role) => void) | null = null;
   brawl: Brawl | null = null;
 
+  /** (navcol) building footprints for NPC collision (src/npc/walls.ts) */
+  private walls: Walls;
   constructor(private world: World, seed: number) {
+    this.walls = wallsOf(world);
     this.rng = new Rng(seed);
     const f = world.features;
     this.net = new RoadNet(f.roads, WALK_KINDS);
@@ -154,10 +165,15 @@ export class Pedestrians {
   }
 
   private refreshNear(c: Ctx): void {
-    if (Math.hypot(c.px - this.nearX, c.pz - this.nearZ) < 40) return;
-    this.nearX = c.px;
-    this.nearZ = c.pz;
-    this.net.segmentsNear(c.px, c.pz, SPAWN_R, this.near);
+    // (popin) the ring follows the lead point (== the player on foot)
+    const vx = c.camVX ?? 0, vz = c.camVZ ?? 0, v = Math.hypot(vx, vz);
+    const lead = v > 4 ? Math.min(LEAD_MAX, v * LEAD_S) / v : 0;
+    this.leadX = c.px + vx * lead;
+    this.leadZ = c.pz + vz * lead;
+    if (Math.hypot(this.leadX - this.nearX, this.leadZ - this.nearZ) < 40) return;
+    this.nearX = this.leadX;
+    this.nearZ = this.leadZ;
+    this.net.segmentsNear(this.nearX, this.nearZ, SPAWN_R, this.near);
     this.nearW.length = 0;
     let sum = 0;
     for (const s of this.near) {
@@ -222,9 +238,10 @@ export class Pedestrians {
       const s = this.near[lo];
       const cur = this.net.cursorAt(s, this.rng);
       this.net.sample(cur, tmp);
-      const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
+      const d = Math.hypot(tmp[0] - this.nearX, tmp[1] - this.nearZ); // (popin) from the ring centre (lead point)
       if (d > SPAWN_R) continue;
-      if (avoidNear && (d < 60 || !unseen(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1]))) continue;
+      // (popin) out of sight now and over the next few seconds of camera travel, never within 60 m
+      if (avoidNear && !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 380, 60)) continue;
       p.cur = cur;
       p.x = tmp[0];
       p.z = tmp[1];
@@ -300,7 +317,9 @@ export class Pedestrians {
       const vs = this.world.features.venues;
       const vi = r.int(vs.length);
       const d = Math.hypot(vs[vi].door[0] - c.px, vs[vi].door[1] - c.pz);
-      if (d < SPAWN_R && d > 12) placed = this.fromDoor(p, c, vi);
+      // (popin) walking out of a door: only where nobody sees it pop out, or, on foot, close enough to read as
+      // someone stepping out (a car at speed never sees people appear in doorways)
+      if (d < SPAWN_R && d > 12 && this.doorOk(c, vs[vi].door[0], vs[vi].door[1])) placed = this.fromDoor(p, c, vi);
     }
     if (!placed && !this.spawnOnRoad(p, c, !initial)) return;
     p.y = this.world.heightAt(p.x, p.z);
@@ -332,6 +351,14 @@ export class Pedestrians {
     if (group.length > 1) for (const g of group) g.friends = group;
   }
 
+  /** (popin) May someone appear at this door now? Unseen (spawnHidden), or a slow camera within ~35 m of it. */
+  private doorOk(c: Ctx, x: number, z: number): boolean {
+    const y = this.world.heightAt(x, z);
+    if (spawnHidden(c, x, y, z, 380, 0)) return true;
+    const slow = (c.camVX ?? 0) ** 2 + (c.camVZ ?? 0) ** 2 < 9;
+    return slow && Math.hypot(x - c.cam.x, z - c.cam.z) < 35;
+  }
+
   /** A line of people following the leader's exact path. */
   private startTrain(c: Ctx, kind: "conga" | "guide"): void {
     const vs = this.world.features.venues;
@@ -341,7 +368,7 @@ export class Pedestrians {
       for (let i = 0; i < vs.length; i++) {
         if (vs[i].kind !== "bar" && vs[i].kind !== "club") continue;
         const d = Math.hypot(vs[i].door[0] - c.px, vs[i].door[1] - c.pz);
-        if (d < bd && d > 15 && this.venueCur[i]) {
+        if (d < bd && d > 15 && this.venueCur[i] && spawnHidden(c, vs[i].door[0], this.world.heightAt(vs[i].door[0], vs[i].door[1]), vs[i].door[1], 380, 0, 8)) { // (popin) the whole train appears unseen
           bd = d;
           vi = i;
         }
@@ -414,7 +441,9 @@ export class Pedestrians {
     const target = Math.round(MAX_PEDS * life * density * c.budget);
     let active = 0;
     for (const p of this.peds) if (p.active) active++;
-    const initial = active === 0;
+    // (popin) fill anywhere only right after a camera cut (c.fill); a crowd that ran down to zero (left the
+    // village, early morning) refills out of sight like any other
+    const initial = !!c.fill && active < target;
     for (let k = 0; k < (initial ? MAX_PEDS : 4) && active < target; k++) {
       const p = this.free();
       if (!p) break;
@@ -441,7 +470,8 @@ export class Pedestrians {
       if (!p.active) continue;
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
-      if (dPl > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && unseen(c, p.x, p.y, p.z))) {
+      const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ)); // (popin) people ahead of a fast car stay
+      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && unseen(c, p.x, p.y, p.z))) {
         this.deactivate(p);
         active = this.activeCount;
         continue;
@@ -521,15 +551,12 @@ export class Pedestrians {
           mz = (dz / d) * st;
         }
       }
-      p.x += mx;
-      p.z += mz;
-      if (p.mode === 2) {
-        POS.set(p.x, 0, p.z);
-        if (this.world.collide(POS, 0.3)) {
-          p.x = POS.x;
-          p.z = POS.z;
-        }
-      }
+      // (navcol) solid buildings in every mode (road-edge walkers used to clip facades, door-goers cut building
+      // corners); door-goers follow the wall round a corner. Only the last 1.2 m into the door is free (doorway).
+      if (p.mode === 1 && Math.abs(p.tx - p.x) + Math.abs(p.tz - p.z) < 1.2) {
+        p.x += mx;
+        p.z += mz;
+      } else slideMove(this.walls, p, mx, mz, 0.3, p.mode === 1 ? (p as WallMem) : null, dt);
       p.y = this.world.heightAt(p.x, p.z);
       const m = Math.hypot(mx, mz);
       p.moving = dt > 0 ? m / dt : 0;
@@ -593,8 +620,8 @@ export class Pedestrians {
           mz = POS.z - p.z;
         }
       }
-      p.x += mx;
-      p.z += mz;
+      // (navcol) followers (groups, conga trains) slide along walls instead of cutting through them
+      slideMove(this.walls, p, mx, mz, 0.3, null, dt);
       p.y = this.world.heightAt(p.x, p.z);
       p.moving = Math.max(L.moving * 0.9, dt > 0 ? Math.hypot(mx, mz) / dt : 0);
       if (p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 6);
@@ -713,8 +740,13 @@ export class Pedestrians {
         }
       }
     }
-    for (const k of this.groups.keys()) if (!want.has(k) && !this.groups.get(k)!.some((s) => s.fight)) this.groups.delete(k);
-    for (const k of want) if (!this.groups.has(k)) this.groups.set(k, this.makeGroup(k, hour));
+    // (popin) groups come and go only out of sight (or beyond draw distance): an hour tick, a budget change or
+    // driving past used to swap whole bar fronts in plain view
+    for (const [k, g] of this.groups) {
+      if (want.has(k) || g.some((s) => s.fight)) continue;
+      if (c.fill || g.every((s) => Math.hypot(s.x - c.cam.x, s.z - c.cam.z) > 390 || unseen(c, s.x, s.y, s.z))) this.groups.delete(k);
+    }
+    for (const k of want) if (!this.groups.has(k) && (c.fill || this.groupSpotHidden(c, k))) this.groups.set(k, this.makeGroup(k, hour));
     for (const g of this.groups.values())
       for (const s of g) {
         s.talkT -= c.dt;
@@ -728,10 +760,34 @@ export class Pedestrians {
           const st = Math.min(d, 1.4 * c.dt);
           s.x += (dx / d) * st;
           s.z += (dz / d) * st;
+          if (this.walls.pushOut(s.x, s.z, 0.3)) {
+            // (navcol) walking home round a building, not through it
+            s.x = WALL.x;
+            s.z = WALL.z;
+          }
           s.y = this.world.heightAt(s.x, s.z);
           s.talkYaw = Math.atan2(-dx, -dz);
         }
       }
+  }
+
+  /** (popin) Is the spot of group `key` (venue door + ~16 m of queue, or a lamp post) out of sight? */
+  private groupSpotHidden(c: Ctx, key: string): boolean {
+    const i = key.indexOf(":");
+    const kind = key.slice(0, i), vi = Number(key.slice(i + 1, key.indexOf(":", i + 1)));
+    let x: number, z: number, r = 16;
+    if (kind === "hug") {
+      x = this.lamps[vi];
+      z = this.lamps[vi + 1];
+      r = 1;
+    } else {
+      const v = this.world.features.venues[vi];
+      if (!v) return true;
+      x = v.door[0];
+      z = v.door[1];
+    }
+    if (x === undefined || z === undefined) return true;
+    return unseenR(c, x, this.world.heightAt(x, z), z, 380, r);
   }
 
   private stander(r: Rng, x: number, z: number, yaw: number, look: Look, sk: StandKind, role: Role, extra: Partial<Stander> = {}): Stander {
@@ -804,10 +860,13 @@ export class Pedestrians {
         return out;
       }
       case "queue": {
-        const n = Math.round(6 + r.int(11));
+        // (clubs) queue length + dress code by club (sim/clubs.ts): long all-black queue at the techno door
+        const club = v.kind === "club" && !/areena|arena/i.test(v.name) ? clubConcept(v.name) : null;
+        const n = Math.round((6 + r.int(11)) * (club ? CLUB_DOOR[club].queue : 1));
         for (let i = 0; i < n; i++) {
           const p = place(1.8 + (i % 2) * 0.55, 2.2 + i * 0.75, 0.3);
           const look = makeLook(r, r.chance(0.2) ? "local" : "street");
+          if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10"); // (clubs)
           out.push(this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue",
             r.chance(0.4) ? "drunk" : "partier", { variant: r.pick([0, 2, 4, 1]), drunk: r.chance(0.5) ? r.range(0.2, 0.8) : 0 }));
         }

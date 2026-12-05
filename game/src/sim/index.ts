@@ -12,6 +12,7 @@ import { stepPee, peeWalk } from "./pee"; // (pee) peeWalk: bursting wobble
 import { tickShotSki } from "./shotski"; // (shotski)
 import { tickXc } from "./xc"; // (xc) cross-country skiing
 import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { tickCoat } from "./coat"; // (coat) narikka: cold without the jacket, sweat with it
 import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
@@ -26,6 +27,7 @@ export { iceOf, SWIM_LIMIT, type IceState } from "./ice";
 export { POLICE_HEAT, type BrawlState, type SwingKind } from "./brawl";
 export { crimeOf, heldWeapon, spawnTaken, type CrimeState, type CrimeCommand, type PoliceChoice } from "./crime";
 export { onXc, xcOf, XT, fmtTime, type XcState } from "./xc"; // (xc)
+export { coatOf, jacketOff, COAT_FEE, type CoatState } from "./coat"; // (coat)
 
 /** Advance one fixed step (dt = TICK). Commands are applied first. */
 export function step(s: SimState, input: SimInput, commands: Command[], w: SimWorld, dt: number): void {
@@ -68,6 +70,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickIce(s, input, w, dt);
     tickShotSki(s, input, w, dt); // (shotski) after movement: holds the row at the ski
     if (XC_ENABLED) tickXc(s, w, dt); // (xc) XC stamina / sweat, course timer (feature flag)
+    tickCoat(s, w, dt); // (coat)
     // No cold, no tiredness: keep it fun. (The fields stay for old saves and code that reads them.)
     s.stats.energy = 100;
     s.stats.warmth = 100;

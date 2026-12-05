@@ -27,6 +27,10 @@ import {
   HIT_SHOT,
   SHOT_RANGE_CM,
   SHOT_MIN_MS,
+  THROWN_MIN_MS, // (throw)
+  THROWN_RANGE_CM,
+  INDOOR_THROW_RANGE_CM,
+  validThrown,
   ROB_RANGE_CM,
   ROB_MAX,
   ROB_ANSWER_MS,
@@ -110,6 +114,8 @@ interface Conn {
   questT?: number;
   /** (guns) last shot relayed (ms) */
   shotT?: number;
+  /** (throw) last thrown thing relayed */
+  throwT?: number;
   /** (netsync) parked-car message token bucket */
   parkTok?: number;
   parkT?: number;
@@ -279,8 +285,8 @@ export class Room extends DurableObject<Env> {
         // (barfight) bar fights: fists / melee swings between two players inside the same interior
         // (interior-local positions; no throws or shots indoors)
         if (target && a && t && (a[11] || t[11])) {
-          if (kind > 2 || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
-          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > INDOOR_HIT_RANGE_CM) return;
+          if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
+          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return; // (throw) a chair across the bar
           if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
           else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
           return;
@@ -312,6 +318,18 @@ export class Room extends DurableObject<Env> {
         c.shotT = now;
         const y = Math.max(-7000, Math.min(7000, Math.round(yaw))), p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
         for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
+        return;
+      }
+      case "t": {
+        // (throw) something thrown (src/player/throwables.ts): relay to everyone else so they see it fly
+        const tv = validThrown(m, 1);
+        if (!tv) return this.strike(ws, c, 1);
+        if (now - (c.throwT ?? 0) < THROWN_MIN_MS) return;
+        const a = c.a.s;
+        if (!a || (!a[11] && !BRAWL_MODES.has(a[4])) || (a[11] && a[4] !== INSIDE_MODE)) return;
+        if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
+        c.throwT = now;
+        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["T", c.a.id, ...tv]);
         return;
       }
       case "r": {

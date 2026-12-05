@@ -122,6 +122,11 @@ export interface Pose {
   counter: boolean;
   /** facial expression override: 0 = the look's default mouth, 1 = "O" (shouting / hurt / singing), 2 = grin */
   expr: number;
+  /** (xc) cross-country gear: long poles, long narrow skis hinged at the toe (they stay flat while the heel lifts) */
+  xc: boolean;
+  /** (xc) extra ski pitch (+ = tip up) on top of footPitch, XC skis only (src/npc/xcAnim.ts) */
+  xcSkiL: number;
+  xcSkiR: number;
 }
 
 export function newPose(): Pose {
@@ -133,6 +138,7 @@ export function newPose(): Pose {
     poleL: -1.2, poleR: -1.2, skiYawL: 0, skiYawR: 0,
     skis: 0, poles: false, board: false, sled: false, cup: false,
     badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0,
+    xc: false, xcSkiL: 0, xcSkiR: 0, // (xc)
   };
 }
 const DEFAULT = newPose();
@@ -174,6 +180,13 @@ export interface Look {
    * clothing details (zip, hood, hem, cuffs, soles) collapsed. See bareLook() in look.ts.
    */
   bare?: boolean;
+  /** (coat) no hat (it's in the jacket sleeve at the coat check): hair on top instead. See shirtLook() in shirt.ts. */
+  hatless?: boolean;
+  /**
+   * (coat) jacket off: the torso and arms take their fitted (bare) shape, in the jacket colours = a knit sweater
+   * (no quilting, zip, hood, hem or cuffs); everything else stays dressed. See shirtLook() in shirt.ts.
+   */
+  knit?: boolean;
 }
 
 /**
@@ -1062,6 +1075,10 @@ void main() {
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
+const _v = new THREE.Vector3(); // (xc)
+const _v2 = new THREE.Vector3(); // (xc)
+/** (xc) XC pole length vs the downhill pole (1.12 m -> ~1.5 m) */
+const XC_POLE = 1.33;
 const R0 = new THREE.Matrix4();
 const CM = new THREE.Matrix4();
 const R1 = new THREE.Matrix4();
@@ -1077,6 +1094,8 @@ const Km = new THREE.Matrix4();
 const Am = new THREE.Matrix4();
 const Bm = new THREE.Matrix4();
 const Ym = new THREE.Matrix4();
+/** (coat) hatless: the beanie squashed onto the skull as hair (scale y, drop a bit, slightly smaller) */
+const _hairM = new THREE.Matrix4().makeScale(1.0, 0.78, 1.0).setPosition(0, 0.012, 0.004);
 
 function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number, order: THREE.EulerOrder): THREE.Matrix4 {
   _e.set(rx, ry, rz, order);
@@ -1298,25 +1317,37 @@ export class CharacterBatch {
     this.put(PART.Pelvis, Pm, look.pants);
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");
     Xm.copy(Tm).scale(_s.set(look.bulk, 1, look.bulk));
+    const knit = look.knit && !look.bare ? 1 : 0; // (coat) fitted torso / sleeves
+    if (knit) this.bare = 1;
     this.put(PART.Torso, Xm, look.jacket);
-    if (!look.bare) this.put(PART.Scarf, Tm, look.scarf);
+    if (knit) this.bare = 0;
+    if (!look.bare && !knit) this.put(PART.Scarf, Tm, look.scarf); // (coat) !knit: the scarf goes in the sleeve too
     if (pose.badge) this.put(PART.Badge, Xm, WHITE);
     loc(Hm, Tm, 0, NECK_Y, 0, -(pose.headPitch - stoop * 0.8), pose.headYaw, 0, "YXZ");
     this.put(PART.Head, Hm, look.skin, look.hair ?? DEFAULT_HAIR);
-    this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
+    if (!look.hatless || look.bare) this.put(look.hatType === 0 ? PART.Beanie : look.hatType === 1 ? PART.Helmet : PART.Fur, Hm, look.hat);
+    else if ((look.feat ?? DEFAULT_FEAT) & FEAT.HAIR) {
+      // (coat) hat in the sleeve: the beanie shape, flattened and in the hair colour = hair on top (+ a little bun)
+      const hc = look.hair ?? DEFAULT_HAIR;
+      Ym.copy(Hm).multiply(_hairM);
+      this.put(PART.Beanie, Ym, hc, hc);
+    }
 
     // arms
     {
       for (let s = -1; s <= 1; s += 2) {
         const L = s < 0;
         loc(Sm, Tm, s * SHOULDER_X * look.bulk, 0.48, 0, L ? pose.shL : pose.shR, s * (L ? pose.twistL : pose.twistR), s * (L ? pose.armOutL : pose.armOutR), "ZXY");
+        if (knit) this.bare = 1; // (coat)
         this.putLimb(PART.UArm, Sm, look.jacket, lk);
         const elbow = L ? pose.elbowL : pose.elbowR;
         loc(Em, Sm, 0, -UARM, 0, elbow, 0, 0, "XYZ");
         this.putLimb(PART.FArm, Em, look.jacket, lk);
+        if (knit) this.bare = 0;
         this.put(PART.Glove, Em, look.glove);
         if (pose.poles) {
           loc(Xm, Em, 0, -FARM - 0.02, 0, L ? pose.poleL : pose.poleR, 0, 0, "XYZ");
+          if (pose.xc) Xm.scale(_s.set(1, XC_POLE, 1)); // (xc) poles up to the armpits
           this.put(PART.Pole, Xm, look.gear);
         }
         if (!L && pose.shovel) {
@@ -1351,7 +1382,8 @@ export class CharacterBatch {
       {
         loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
-        if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
+        if (pose.skis === 1 && pose.xc) this.xcSki(Am, R, L ? pose.skiYawL : pose.skiYawR, pose.footPitch + (L ? pose.xcSkiL : pose.xcSkiR), look.gear); // (xc)
+        else if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
       }
     }
 
@@ -1380,6 +1412,20 @@ export class CharacterBatch {
       this.put(PART.Akja, Xm, look.gear);
     }
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
+  }
+
+  /** (xc) A cross-country ski: long and narrow, hinged at the boot toe and kept level with the body frame (the heel
+   *  lifts off it in a kick), pitched only by `pitch` (slope + tip lift). boot = boot frame, root = body frame. */
+  private xcSki(boot: THREE.Matrix4, root: THREE.Matrix4, yaw: number, pitch: number, c: THREE.Color): void {
+    _v.set(0, -0.1, -0.16).applyMatrix4(boot); // toe of the boot sole (the binding pivot)
+    loc(Ym, root, 0, 0, 0, pitch, yaw, 0, "YXZ");
+    Ym.elements[12] = Ym.elements[13] = Ym.elements[14] = 0;
+    Ym.scale(_s.set(0.62, 1, 1.27));
+    _v2.set(0, -0.1, -0.16 / 1.27).applyMatrix4(Ym); // the same point on the scaled ski (binding a bit behind the middle)
+    Ym.elements[12] = _v.x - _v2.x;
+    Ym.elements[13] = _v.y - _v2.y;
+    Ym.elements[14] = _v.z - _v2.z;
+    this.put(PART.Ski, Ym, c);
   }
 
   /** A fixed outdoor bar counter (world position / facing), independent of whoever stands behind it. */

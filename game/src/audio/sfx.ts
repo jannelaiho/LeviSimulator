@@ -676,3 +676,22 @@ def("owlHoot", 3, 1.8, (e, t, out, g, p) => {
   tone(e, t + 0.75, out, "sine", 330 * p, 0.2 * g, 0.05, 0.25, 310 * p);
   tone(e, t + 1.1, out, "sine", 320 * p, 0.22 * g, 0.05, 0.45, 280 * p);
 });
+
+// (throw) a wooden chair hitting the floor: a hollow knock, then a leg or two clattering after it
+def("woodKnock", 6, 0.6, (e, t, out, g, p) => {
+  tone(e, t, out, "triangle", rnd(190, 240) * p, 0.35 * g, 0.001, 0.09, 120 * p);
+  burst(e, t, out, "bandpass", rnd(700, 950) * p, 2.5, 0.4 * g, 0.001, 0.07);
+  for (let i = 1; i < 3; i++) {
+    const s = t + i * rnd(0.05, 0.11);
+    burst(e, s, out, "bandpass", rnd(900, 1500) * p, 3, (0.2 / i) * g, 0.001, 0.04);
+    tone(e, s, out, "triangle", rnd(260, 380) * p, (0.12 / i) * g, 0.001, 0.05);
+  }
+});
+
+// (throw) an empty can: a thin aluminium tonk and a little rattle
+def("canClank", 4, 0.4, (e, t, out, g, p) => {
+  tone(e, t, out, "sine", rnd(1900, 2500) * p, 0.12 * g, 0.001, 0.12);
+  tone(e, t, out, "sine", rnd(3400, 4200) * p, 0.05 * g, 0.001, 0.08);
+  burst(e, t, out, "bandpass", 3500 * p, 3, 0.18 * g, 0.001, 0.03);
+  burst(e, t + rnd(0.06, 0.1), out, "bandpass", 4200 * p, 4, 0.06 * g, 0.001, 0.025);
+});

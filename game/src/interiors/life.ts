@@ -7,9 +7,20 @@ import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
 import { bareLook, makeLook, playerLook } from "../npc/look";
+import { shirtLook } from "../npc/shirt"; // (coat)
 import { Rng } from "../npc/rng";
 import type { Collider, InteriorKind, InteriorLayout, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
+import { FEAT } from "../npc/rig"; // (clubs) club outfits
+import type { ClubConcept } from "../sim/clubs"; // (clubs)
+
+/** (clubs) occupancy by club concept: the lodge is an après place first; the techno warehouse fills late and stays full */
+function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
+  const h = ((hour % 24) + 24) % 24;
+  if (c === "lodge") return h >= 15 && h < 19 ? 1 : h >= 19 && h < 22 ? 0.6 : o;
+  if (c === "techno") return h >= 23 || h < 3.5 ? 1 : h >= 22 ? 0.6 : Math.min(o, 0.15);
+  return o;
+}
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
 /** (venues) eating: left hand holds the plate / bun, right hand brings bites up three times, head dips to meet them */
@@ -78,11 +89,61 @@ function lookFor(r: Rng, outfit: Spot["outfit"]): Look {
     look.scale = 1.08;
   } else if (outfit === "towel") {
     return bareLook(look); // bare skin, towel round the hips, felt sauna hat
+  } else if (outfit === "haalari" || outfit === "black" || outfit === "glam" || outfit === "retro") {
+    return clubLook(r, outfit, look); // (clubs)
   }
   return look;
 }
 
-/** Dancing: bounce, arm pumps, hip sway. style 0 fist pump, 1 wave, 2 ski-boot robot. */
+/** (clubs) club dress codes: jacket in the narikka (shirtLook) then re-dressed */
+const HAALARI = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b", "#1a1a1a"].map(C);
+const TEES = ["#f2f2f2", "#111111", "#2a2a2a", "#f2f2f2"].map(C);
+const RETRO = ["#ff2fae", "#2fe6ff", "#ffd23a", "#7a3aff", "#36ff7a", "#ff6a2a"].map(C);
+const GLAM = ["#111111", "#1a1a1a", "#c9a456", "#6e2430", "#1d2433", "#4a0a24"].map(C);
+function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: Look): Look {
+  const look: Look = { ...shirtLook(base) };
+  if (outfit === "haalari") {
+    // student overalls: top half tied round the waist, a T-shirt, badges and patches (STICKERS)
+    look.pants = r.pick(HAALARI);
+    look.jacket = r.chance(0.3) ? look.pants : r.pick(TEES);
+    look.accent = look.pants;
+    look.scarf = look.jacket;
+    look.feat = ((look.feat ?? 0) | FEAT.STICKERS) & ~FEAT.TWO_TONE;
+    look.bulk = 0.95;
+  } else if (outfit === "black") {
+    const k = C("#0c0c0e");
+    look.jacket = r.chance(0.2) ? C("#1c1c20") : k;
+    look.pants = k;
+    look.scarf = k;
+    look.accent = k;
+    look.boot = C("#111111");
+    look.feat = (look.feat ?? 0) & ~(FEAT.TWO_TONE | FEAT.STICKERS | FEAT.STRIPE);
+    look.bulk = 0.9;
+  } else if (outfit === "glam") {
+    look.jacket = r.pick(GLAM);
+    look.pants = C("#0e0e10");
+    look.scarf = r.chance(0.5) ? C("#c9a456") : look.jacket;
+    look.accent = C("#c9a456");
+    look.bulk = 0.9;
+  } else {
+    // 90s tracksuit: loud two-tone top, contrast trousers with a stripe
+    look.jacket = r.pick(RETRO);
+    look.accent = C("#f2f2f2");
+    look.pants = r.chance(0.5) ? r.pick(RETRO) : C("#1a1a2a");
+    look.scarf = look.jacket;
+    look.feat = (look.feat ?? 0) | FEAT.TWO_TONE | FEAT.STRIPE;
+    look.bulk = 0.98;
+  }
+  return look;
+}
+
+/** (coat) in clubs about half the guests have their jackets in the narikka (src/npc/shirt.ts); deterministic per spot */
+function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
+  if (lay.kind !== "club" || (spot.outfit !== "street" && spot.outfit !== "ski")) return look;
+  return ((Math.imul(i + 7, 2654435761) >>> 0) % 100) < 55 ? shirtLook(look) : look;
+}
+
+/** Dancing: bounce, arm pumps, hip sway. style 0 fist pump, 1 wave, 2 ski-boot robot, (clubs) 3 techno stomp, 4 disco point, 5 humppa hop. */
 export function dancePose(p: Pose, t: number, seed: number, style: number, beat: number): Pose {
   idlePose(p, t, 0, seed);
   const ph = t * Math.PI * 2 * (126 / 60) * 0.5 + seed;
@@ -109,6 +170,41 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.armOutL = 0.5 + Math.sin(ph) * 0.4;
     p.armOutR = 0.5 - Math.sin(ph) * 0.4;
     p.elbowL = p.elbowR = 0.3;
+  } else if (style === 3) {
+    // (clubs) techno: knees pumping, fists low at the chest, head nodding hard, eyes on the DJ
+    p.pelvisYaw *= 0.3;
+    p.torsoYaw *= 0.3;
+    p.torsoRoll *= 0.4;
+    p.headYaw *= 0.2;
+    p.crouch = 0.06 + b * 0.12;
+    p.headPitch = 0.05 + b * 0.35;
+    p.torsoPitch = 0.12;
+    p.shL = p.shR = 0.7 + b * 0.25;
+    p.elbowL = p.elbowR = 1.9;
+    p.armOutL = p.armOutR = 0.15;
+  } else if (style === 4) {
+    // (clubs) disco: point up to the mirror ball, then down across the body
+    const k = Math.floor(t * (126 / 60) + seed) % 2;
+    p.shR = k ? 2.9 : 0.5;
+    p.armOutR = k ? 0.45 : -0.35;
+    p.elbowR = 0.1;
+    p.shL = 0.5;
+    p.elbowL = 1.4;
+    p.armOutL = 0.25;
+    p.pelvisYaw = (k ? 0.35 : -0.2);
+    p.torsoRoll = k ? -0.15 : 0.1;
+    p.headPitch = k ? -0.35 : 0.1;
+  } else if (style === 5) {
+    // (clubs) humppa: a bouncy two-step, arms swinging bent like a polka couple
+    const hop = Math.abs(Math.sin(ph * 2));
+    p.crouch = 0.03 + hop * 0.15;
+    p.kneeL = 0.2 + hop * 0.5;
+    p.kneeR = 0.2 + (1 - hop) * 0.5;
+    p.shL = 1.0 + Math.sin(ph) * 0.5;
+    p.shR = 1.0 - Math.sin(ph) * 0.5;
+    p.elbowL = p.elbowR = 1.3;
+    p.armOutL = p.armOutR = 0.5;
+    p.torsoYaw = Math.sin(ph) * 0.35;
   } else {
     const k = Math.floor(t * 2 + seed) % 2;
     p.shL = k ? 1.5 : 0.2;
@@ -281,6 +377,23 @@ const ROLE_LINES: Record<string, string[]> = {
   "karaoke:bartender": ["\"I've heard 'My Heart Will Go On' 14 times tonight. My heart will not.\"", "\"Liquid courage at the bar, song book on the sofa table.\""],
   "karaoke:singer": ["\"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪\" (It's an original.)", "\"I'm warming up. This IS the warm-up.\""],
   "karaoke:patron": ["\"Who keeps choosing tango? Show yourself.\"", "\"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points.\""],
+  // (clubs) per-club concept lines (sim/clubs.ts)
+  "disco:clubber": ["\"Our guild's overalls are orange. Our sauna is orange. Our future is orange.\"", "\"Seventeen badges on my haalarit. This one is for surviving Wappu.\"", "\"The floor lights up! Like in a film! Which film? ALL OF THEM!\""],
+  "disco:dancer": ["\"POINT AT THE BALL! POINT AT THE BALL!\"", "\"Is this song from 1994 or did they write it yesterday? Doesn't matter!\"", "\"Dance-off at the ring! I lost to a guy in a tracksuit. Twice.\""],
+  "disco:bartender": ["\"Student beer: four euros. Student dignity: free.\"", "\"The floor is sticky on purpose. It's called grip.\""],
+  "disco:DJ": ["\"Next up: the 1997 remix of the 1994 remix.\"", "\"Requests? Sure. Is it eurodance? Then yes.\""],
+  "disco:singer": ["\"♪ Porsas, Porsas, dance all niiight ♪\"", "\"This karaoke has no screen delay. I still miss every line.\""],
+  "techno:dancer": ["*nods. Doesn't stop. Has not stopped since 23:14.*", "\"Shh. The drop is in four minutes.\"", "*eyes closed* \"I'm not dancing. I'm being danced.\""],
+  "techno:clubber": ["\"Phones away. The sticker on your camera is a lifestyle.\"", "\"I came for the DJ. Who is the DJ? Nobody knows. That's the point.\""],
+  "techno:bartender": ["*points at the water tap* *points at you* *nods*", "\"Mate-Pakkanen. Trust the process.\""],
+  "techno:DJ": ["*does not look up*", "*adjusts one knob by one millimetre. The crowd screams.*"],
+  "techno:bouncer": ["\"Black is the dress code. Your jacket is 'tangerine'.\"", "\"VIP is bottle service. €120. The rope has opinions.\""],
+  "techno:VIP": ["\"We have a booth and a magnum. We still can't hear each other.\"", "\"The mirror ceiling is great. I can see my own bald spot dancing.\""],
+  "lodge:skier": ["\"Boots on, helmet on the rack, bench under my feet. Perfect evening.\"", "\"Somebody ring the bell! I'm not rich, but somebody is!\"", "\"Have you been in the ice bar? My eyebrows are still frozen.\""],
+  "lodge:dancer": ["\"HUMPPA! HOUSE! HUMPPA-HOUSE!\"", "\"Dancing on the bench is allowed. Falling off it is tradition.\""],
+  "lodge:bartender": ["\"Bell's for rounds. Ring it by accident and you're still paying.\"", "\"Tuolihissi warms you up from the inside. Like a chairlift with a blanket.\""],
+  "lodge:DJ": ["\"Best booth in Lapland. It even sways when the bass hits.\"", "\"Cabin number seven. Lifted me up in 1987, been here ever since.\""],
+  "lodge:ice bartender": ["\"−5 in here. The glasses are ice, the bar is ice, I am mostly ice.\"", "\"The luge shot: kossu down a slide of ice. Open wide.\""],
   "club:bartender": ["\"WHAT? VODKA-PATTERI? OK!\"", "\"THE GREEN LASERS ARE NEW! THE CEILING IS NOT!\""],
   "lappish:waiter": ["\"Salmon soup, sautéed reindeer or the char. All three is also a correct answer.\"", "\"Leipäjuusto squeaks. If it doesn't squeak, send it back.\""],
   "lappish:chef": ["\"Butter, reindeer, lingonberry. Repeat until spring.\"", "\"The char was caught through the ice this morning. By my uncle. With a stick.\""],
@@ -368,10 +481,10 @@ export class InteriorLife {
     this.npcs = lay.spots.map((spot, i) => ({
       spot,
       // the public sauna: everyone but the staff undressed (towel, sauna hat)
-      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : lookFor(r, spot.outfit),
+      look: lay.kind === "sauna" && spot.outfit !== "staff" ? bareLook(lookFor(r, spot.outfit)) : coatOff(lay, spot, i, lookFor(r, spot.outfit)), // (coat) coatOff
       seed: i * 1.37 + r.next() * 10,
       pose: newPose(),
-      style: r.int(3),
+      style: spot.dance ?? r.int(3), // (clubs) the club's dance style
       ox: 0,
       oz: 0,
     }));
@@ -384,7 +497,8 @@ export class InteriorLife {
   setHour(hour: number): void {
     if (!this.lay) return;
     const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // (venues) grills fill up after the bars
-    const o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
+    let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
+    if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o); // (clubs) the lodge fills up at après, techno later
     // (crowd) no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
     // band used to stay on stage until closing time
     const first = this.occ < 0;
@@ -583,7 +697,7 @@ export class InteriorLife {
     }
     if (!best) return null;
     const role = best.spot.role;
-    const lines = ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // (venues) style lines first
+    const lines = ROLE_LINES[`${this.lay?.concept}:${role}`] ?? ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // (venues) style lines first, (clubs) club concept before that
     return { label: role, line: (r) => lines[Math.floor(r() * lines.length) % lines.length], x: best.spot.x, z: best.spot.z };
   }
 

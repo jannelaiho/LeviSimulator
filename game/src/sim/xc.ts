@@ -210,6 +210,18 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     const tt = clamp(v / 4, 0, 1);
     const yawRate = 1.9 * (1 - tt) + tt * clamp(v / (5 + 0.8 * v), 0.6, 1.5);
     p.yaw -= p.steer * yawRate * dt * (p.grounded ? 1 : 0.15);
+    // (xc) on the groomed corridor with no A/D input, follow the trail's bends gently (lined-up only, so
+    // crossing or turning around stays free). Keeps skaters / phone players on a curving trail.
+    if (hit && (lane === 2 || lane === 3) && Math.abs(inp.right) < 0.1 && p.grounded) {
+      const al = fx0 * hit.tx + fz0 * hit.tz;
+      if (Math.abs(al) > 0.9) {
+        const sg = Math.sign(al);
+        // aim a little back towards the middle of your lane (skate lane / classic pair)
+        const ut = style === "skate" && hit.wide ? (hit.uc - 0.65 - hit.hw) / 2 : hit.uc;
+        const ty = Math.atan2(-hit.tx * sg, -hit.tz * sg) - sg * clamp((ut - hit.u) * 0.15, -0.2, 0.2);
+        p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 3 * dt);
+      }
+    }
     if (drunk > 0.3) p.yaw += (drunk - 0.3) * 0.5 * Math.sin(s.time * 2.1) * dt;
   }
 
@@ -235,7 +247,14 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   x.flash *= Math.exp(-3 * dt);
 
   // ---- technique
-  const climbing = rise > (style === "skate" ? 0.15 : 0.12);
+  // steep enough to herringbone? the local normal plus a short look ahead along the skis (a short, steep
+  // pitch reads early), with a little hysteresis so it doesn't flicker in and out on an uneven climb
+  const hx = p.x + fx * 2.5, hz = p.z + fz * 2.5, rbx = p.x - fx, rbz = p.z - fz;
+  const riseAhead = (w.heightAt(hx, hz) - w.heightAt(rbx, rbz)) / 3.5;
+  // stalled on a climb with poor strokes (mashing, holding W): herringbone already from a gentler grade
+  const stalled = v < 1 && x.q < 0.6;
+  const climbAt = (style === "skate" ? 0.14 : 0.115) - (x.tech === XT.herring ? (x.q < 0.6 ? 0.02 : 0.01) : 0) - (stalled ? 0.045 : 0);
+  const climbing = Math.max(rise, riseAhead) > climbAt;
   p.plough = inp.forward < -0.1 && v > 0.4;
   let tech: number = XT.glide;
   const fastDown = v > 6 && rise < -0.02;

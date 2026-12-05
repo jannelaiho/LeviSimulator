@@ -12,6 +12,7 @@ import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
+import { FOREST_POIS } from "../npc/forestLife"; // (forest)
 import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
 
 const CSS = `
@@ -359,6 +360,20 @@ export class Minimap {
       c.stroke();
     };
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
+    // (forest) laavu / campfire: a small orange tent mark while near (src/npc/forestLife.ts)
+    for (const b of FOREST_POIS) {
+      const x = (b.x - cx) * k + R, y = (b.z - cz) * k + R;
+      c.fillStyle = "#e8742a";
+      c.strokeStyle = "#fff";
+      c.lineWidth = dpr;
+      c.beginPath();
+      c.moveTo(x, y - 5 * dpr);
+      c.lineTo(x + 4.5 * dpr, y + 3.5 * dpr);
+      c.lineTo(x - 4.5 * dpr, y + 3.5 * dpr);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
     // (bear) a small brown dot while a bear is close and in view (src/npc/bear.ts)
     for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) { // (moose) moose: a darker dot

@@ -1111,7 +1111,21 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   if (d.police) return;
   if (d.trail.length < 16) return; // need a few seconds of driving
   const n = d.trail.length / 2;
-  const idx = Math.max(0, n - 1 - 16);
+  // (popin) start far enough back on our own trail to come round the last corner: >= 110 m of road behind and
+  // >= 70 m in a straight line (was 16 points = 4 s back: ~10 m behind you when slow, popping up in the mirror).
+  // Not that far yet (just set off, crawling): wait, the poliisi come a little later.
+  let idx = -1;
+  {
+    let path = 0;
+    for (let i = n - 1; i > 0; i--) {
+      path += Math.hypot(d.trail[i * 2] - d.trail[i * 2 - 2], d.trail[i * 2 + 1] - d.trail[i * 2 - 1]);
+      if (path >= 110 && Math.hypot(d.trail[i * 2 - 2] - v.x, d.trail[i * 2 - 1] - v.z) >= 70) {
+        idx = i - 1;
+        break;
+      }
+    }
+  }
+  if (idx < 0) return;
   const intox = s.stats.intox;
   // wanted (sim/wanted.ts): a pursuit is on, so a poliisi car comes after the vehicle right away
   if (pursuitActive(s) && wantedStars(s) >= 2) {

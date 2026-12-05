@@ -184,6 +184,8 @@ export interface SimState {
   shotski?: import("./shotski").ShotSkiState;
   /** (xc) cross-country skiing: rhythm, stamina / sweat, course times (sim/xc.ts; old saves lack it) */
   xc?: import("./xc").XcState;
+  /** (coat) narikka: jacket checked at a venue, ticket, cold / sweat (sim/coat.ts; old saves lack it) */
+  coat?: import("./coat").CoatState;
 }
 
 /** Continuous input sampled each tick. */
@@ -235,7 +237,9 @@ export type ItemId =
   | "ipa" | "stout" | "gt" | "revontuli" | "vodkapatteri" | "wine" | "lakka" | "avec"
   | "kingcrab" | "muikku" | "loimulohi" | "whitewine" | "ramen" | "sushi" | "gyoza" | "baobun" | "sake"
   // (xc) cross-country ski rental (sim/xc.ts)
-  | "xcclassic" | "xcskate";
+  | "xcclassic" | "xcskate"
+  // (clubs) club signature drinks (sim/clubs.ts, sim/items.ts)
+  | "haalarikalja" | "discopink" | "porsasshot" | "blacktaiga" | "matepakkanen" | "magnum" | "tuolihissi" | "jaalasi";
 
 export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
 
@@ -271,4 +275,6 @@ export type Command =
   /** (conga) kicks on the beat / a finished conga line (sim/conga.ts) */
   | import("./conga").CongaCommand
   /** (xc) course start / abort, kota drink (sim/xc.ts) */
-  | { type: "xc"; cmd: import("./xc").XcCommand };
+  | { type: "xc"; cmd: import("./xc").XcCommand }
+  /** (coat) hand in / collect the jacket at the coat check (sim/coat.ts) */
+  | { type: "coat"; cmd: import("./coat").CoatCommand };

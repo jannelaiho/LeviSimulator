@@ -13,6 +13,8 @@ import { applyShotSkiCommand } from "./shotski"; // (shotski)
 import { applyCongaCommand } from "./conga"; // (conga)
 import { applyXcCommand } from "./xc"; // (xc)
 import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat"; // (coat) narikka
+import { CLUB_DOOR, clubConcept } from "./clubs"; // (clubs) door policy per club
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -36,9 +38,17 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         toast(s, `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "You again? Ei."`, "bad");
         return;
       }
-      if (v && v.kind === "club" && st.intox > 78) {
+      if (v && v.kind === "club" && /areena|arena/i.test(v.name) && st.intox > 78) {
         toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
         return;
+      }
+      // (clubs) each club's own door policy (sim/clubs.ts): Taiga's strict techno door, the lodge lets nearly anyone in
+      if (v && v.kind === "club" && !/areena|arena/i.test(v.name)) {
+        const door = CLUB_DOOR[clubConcept(v.name)];
+        if (st.intox > door.maxIntox) {
+          toast(s, `Bouncer at ${v.name}: ${pick(s, door.refuse)} You are turned away.`, "bad");
+          return;
+        }
       }
       p.mode = "inside";
       p.venueId = cmd.venueId;
@@ -55,6 +65,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "leave": {
       if (p.mode !== "inside") return;
+      if (coatStopsLeave(s, w)) return; // (coat) jacket still in the narikka: warned once at the door
       const iw = s.interior ? w.interior?.(s.interior.id) ?? null : null;
       if (iw) p.yaw = iw.door.yaw;
       p.mode = "walk";
@@ -140,6 +151,11 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "act":
       act(s, cmd.action, w);
+      coatAfterAct(s, cmd.action, w); // (coat) dance bonus without the jacket / sweating in it
+      break;
+
+    case "coat": // (coat) sim/coat.ts
+      applyCoatCommand(s, cmd.cmd, w);
       break;
 
     case "drive":

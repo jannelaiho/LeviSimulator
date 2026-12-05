@@ -22,6 +22,8 @@ import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
 import { ITEMS, styleMenu, venueMenu } from "../sim/items";
 import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
+import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
+import { ClubFx, strobeLevel } from "./clubFx"; // (clubs)
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -157,6 +159,14 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   dj: ["You request a song. The DJ nods, keeps playing the same beat. Respect.", "\"Can you play something Finnish?\" The DJ plays a techno remix of a polka. The floor goes wild."],
 };
 
+/** (clubs) DJ request lines + the two genres the DJ flips between, per club concept (sim/clubs.ts) */
+const CLUB_DJ: Record<ClubConcept, string[]> = {
+  disco: ["\"Something from 1994? Everything I own is from 1994.\" The DJ flips the record.", "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it."],
+  techno: ["You ask for \"something with words\". The DJ stares at you through sunglasses for 32 bars.", "The DJ nods without looking up. Three minutes later the kick drum changes slightly. That was your request."],
+  lodge: ["The gondola DJ leans out of the cabin window: \"HUMPPA OR HOUSE?\" Before you answer: both.", "\"Levi, Levi, oi Levi\" again? The gondola DJ sighs, then plays it. Everyone climbs on the benches."],
+};
+const CLUB_DJ_STYLES: Record<ClubConcept, [string, string]> = { disco: ["eurodance", "schlager"], techno: ["techno", "house"], lodge: ["humppa", "house"] };
+
 export class InteriorSystem {
   readonly scene = new THREE.Scene();
   private entries = new Map<string, Entry>();
@@ -193,6 +203,8 @@ export class InteriorSystem {
    * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
    */
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
+  /** (coat) the coat check counter: prompt label + E (src/player/coatCheck.ts) */
+  coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
   private selfId: () => number = () => -1;
@@ -202,6 +214,10 @@ export class InteriorSystem {
   readonly bar: BarGames;
   /** (barfight) bar fights (interiors/fight.ts) */
   readonly fight: BarFight;
+  /** (clubs) per-club signature spots, last song (interiors/clubFx.ts) */
+  private clubFx: ClubFx;
+  private musicBar0 = 0;
+  private musicIdle = 99;
 
   constructor(private o: InteriorOptions) {
     this.scene.name = "interiors";
@@ -219,10 +235,13 @@ export class InteriorSystem {
       push: (c) => this.o.hooks.push(c),
       say: (text, x, y, z, who) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2.4, who, prio: 1 }), // (subtitles) who, prio
       seatTaken: (i) => this.life.seatsTaken.has(i),
+      basePrompt: (s) => this.prompt(s), // (throw) "E: Sit down · Hold E: Grab the chair"
     });
     this.scene.add(this.fight.group);
     this.life.npcFight = this.fight.npcHook;
     this.life.pFight = this.fight.playerHook;
+    // (clubs) per-club signature spots + the last-song ritual (interiors/clubFx.ts)
+    this.clubFx = new ClubFx({ push: (c) => this.o.hooks.push(c), toast: (t, k) => this.o.hooks.toast(t, k), startAnim: (k, d) => this.startAnim(k, d), sfx: (k) => this.music.sfx(k), parent: o.parent });
     this.bar = new BarGames({ push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) }, o.parent);
   }
 
@@ -604,6 +623,7 @@ export class InteriorSystem {
     let label = t.p.label;
     if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)"; // (clock)
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
+    if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s); // (coat)
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
@@ -645,9 +665,9 @@ export class InteriorSystem {
       case "bar": {
         // (venues) the menu and the bartender's line follow the establishment style (sim/venueStyle.ts)
         const st = lay.style ?? (kind === "club" ? "club" : "apres");
-        const copy = STYLE_COPY[st];
+        const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // (clubs) each club's own bar
         const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
-        return H.openMenu(lay.name, sub, styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), this.pickLine(copy.line));
+        return H.openMenu(lay.name, sub, styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), this.pickLine(copy.line));
       }
       case "counter": {
         if (kind === "hotel") return H.openMenu(lay.name, "reception", this.itemsMenu(["coffee", "water", "glogi"]), "\"Welcome! Breakfast is 7–10, the sauna is on floor -1, the lift is on your left. It mostly works.\"");
@@ -750,8 +770,10 @@ export class InteriorSystem {
         return H.push({ type: "act", action: "mosh" });
       }
       case "dj": {
-        say("dj");
-        const id = this.music.currentId === "eurodance" ? "techno" : "eurodance";
+        if (lay.concept) H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info"); // (clubs)
+        else say("dj");
+        const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"]; // (clubs) the club's own genres
+        const id = this.music.currentId === pair[0] ? pair[1] : pair[0];
         audio.venueMusicGain = 0;
         this.music.play(id, 0.9);
         return;
@@ -759,7 +781,11 @@ export class InteriorSystem {
       case "salmiakki":
         audio.play("gulp", null, { gain: 0.6 });
         return say("salmiakki");
+      case "coat": // (coat) the narikka hands in / gives back your jacket (src/player/coatCheck.ts)
+        if (this.coatHook) return this.coatHook.use(s);
+        return say("coat");
       default:
+        if (this.clubFx.interact(p, lay, s)) return; // (clubs) dance-off, photo booth, round bell, ice luge, bass bin, bottle service
         return say(p.kind);
     }
   }
@@ -940,10 +966,17 @@ export class InteriorSystem {
     // walked out through the street door?
     if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject) for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
 
-    // beat: the jukebox engine if it plays, else a 126 bpm clock
-    const beat = this.music.currentId && this.music.currentId !== "sauna" ? this.music.beat() : Math.max(0, 1 - ((clock * 126) / 60 % 1) * 5);
-    const bar = this.music.currentId ? this.music.bar : (clock * 126) / 240;
+    // (clubs) beat: the music you actually hear (the venue playlist or the jukebox / DJ override, audio.musicBeat /
+    // musicBar); a 126 bpm clock only while no music plays (audio not started / muted / the sauna)
+    const mBar = audio.musicBar();
+    this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
+    this.musicBar0 = mBar;
+    const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
+    const beat = live ? audio.musicBeat() : Math.max(0, 1 - ((clock * 126) / 60 % 1) * 5);
+    const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // (clubs) never negative / NaN (count-ins)
     for (const a of b.anims) a({ t, dt, beat, bar });
+    if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440)); // (clubs) last song + house lights
+    const house = e.lay.concept ? 1 - this.clubFx.house * 0.7 : 1; // (clubs) the show dims when the house lights come up
     for (const L of b.lights) {
       if (L.fx === "flicker") L.light.intensity = L.base * (0.8 + 0.12 * Math.sin(t * 13 + L.phase) + 0.08 * Math.sin(t * 31 + L.phase * 2));
       else if (L.fx === "disco") {
@@ -951,6 +984,14 @@ export class InteriorSystem {
         L.light.intensity = L.base * (0.5 + 0.7 * beat);
         L.light.position.x += Math.sin(t * 0.9 + L.phase) * dt * 1.5;
       } else if (L.fx === "pulse") L.light.intensity = L.base * (0.3 + 0.9 * beat);
+      else if (L.fx === "strobe") L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // (clubs) techno strobe
+      else if (L.fx === "sweep") {
+        // (clubs) a moving head: fixed colour, swept round its home position, punching on the kick
+        const o = (L.light.userData.home ??= L.light.position.clone()) as THREE.Vector3;
+        L.light.position.set(o.x + Math.sin(t * 0.7 + L.phase) * 3, o.y, o.z + Math.cos(t * 0.53 + L.phase) * 2.2);
+        L.light.intensity = L.base * (0.35 + 0.8 * beat) * house;
+      }
+      if (house < 1 && (L.fx === "disco" || L.fx === "pulse")) L.light.intensity *= house; // (clubs)
     }
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);

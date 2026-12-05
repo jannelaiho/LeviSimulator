@@ -99,6 +99,15 @@ export interface Ctx {
   obstacles: number[];
   /** NPC budget 0.35..1 from the quality scaler */
   budget: number;
+  /**
+   * (popin) true for a moment after the first frame / a camera cut (teleport, respawn): the crowd may then be
+   * filled anywhere at once. Otherwise systems only spawn out of sight (spawnHidden), so a crowd that ran down to
+   * zero (left the village, night on the slopes, low budget) refills from the edges instead of in plain view.
+   */
+  fill?: boolean;
+  /** (popin) camera velocity (m/s, smoothed; NpcSystem.update) for spawnHidden's look-ahead */
+  camVX?: number;
+  camVZ?: number;
   /** speech-bubble hook */
   say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string) => void; // (subtitles) who: speaker label
 }
@@ -126,6 +135,36 @@ export function unseen(c: Ctx, x: number, y: number, z: number, far = 380): bool
   if (d2 > far * far) return true;
   sph2.center.set(x, y + 1, z);
   sph2.radius = 4;
+  return !c.frustum.intersectsSphere(sph2);
+}
+
+/** (popin) seconds of camera travel spawnHidden looks ahead (a car at 80 km/h covers ~90 m) */
+export const SPAWN_LOOKAHEAD = 4;
+/**
+ * (popin) Spawn test: unseen() now AND from where the camera will be over the next SPAWN_LOOKAHEAD seconds
+ * at its current velocity (checked at 1/3, 2/3 and 3/3 of the way; moving the camera by d = moving the point by -d),
+ * and never within minCam m of the camera. A walker barely moves, so this is the old test plus the minimum
+ * distance; in a fast car it stops spawns just off the screen edge ahead that would slide into view a second later.
+ * r = radius of the spot (a group, a herd) on top of the usual 4 m.
+ */
+export function spawnHidden(c: Ctx, x: number, y: number, z: number, far = 380, minCam = 45, r = 0): boolean {
+  const dx = x - c.cam.x, dz = z - c.cam.z;
+  if (dx * dx + dz * dz < minCam * minCam) return false;
+  if (!unseenR(c, x, y, z, far, r)) return false;
+  const vx = c.camVX ?? 0, vz = c.camVZ ?? 0;
+  if (vx * vx + vz * vz < 4) return true; // walking pace: the camera won't catch up with it
+  for (let k = 1; k <= 3; k++) {
+    const t = (SPAWN_LOOKAHEAD * k) / 3;
+    if (!unseenR(c, x - vx * t, y, z - vz * t, far, r)) return false;
+  }
+  return true;
+}
+/** (popin) unseen() for a spot of radius 4 + r */
+export function unseenR(c: Ctx, x: number, y: number, z: number, far = 380, r = 0): boolean {
+  const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
+  if (d2 > (far + r) * (far + r)) return true;
+  sph2.center.set(x, y + 1, z);
+  sph2.radius = 4 + r;
   return !c.frustum.intersectsSphere(sph2);
 }
 

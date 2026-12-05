@@ -9,6 +9,8 @@
  */
 import { arena } from "./arena";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
+import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
+import { CLUB_BUILDERS } from "./clubs"; // (clubs) one floor plan per club concept
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -60,7 +62,9 @@ export type PointKind =
   | "avanto" | "minibar" | "dryer" | "window" | "vip" | "rack" | "boots" | "salmiakki" | "fridge"
   | "party" | "tv" | "fire" | "bell" | "towel" | "shelf" | "dj" | "band" | "mosh"
   /** (venues) club coat check, gas-station slot machine, pub quiz board, song book, crab tank */
-  | "coat" | "slots" | "quiz" | "songbook" | "tank";
+  | "coat" | "slots" | "quiz" | "songbook" | "tank"
+  /** (clubs) club signature spots (interiors/clubFx.ts) */
+  | "danceoff" | "photo" | "roundbell" | "luge" | "bassbin" | "bottle";
 export interface Point {
   kind: PointKind;
   x: number;
@@ -83,7 +87,11 @@ export interface Spot {
   seat?: number;
   y?: number;
   role: string;
-  outfit?: "ski" | "street" | "local" | "staff" | "dark" | "towel";
+  outfit?: "ski" | "street" | "local" | "staff" | "dark" | "towel"
+    /** (clubs) student overalls (haalarit), all-black techno, glam VIP, 90s tracksuit (interiors/life.ts) */
+    | "haalari" | "black" | "glam" | "retro";
+  /** (clubs) dance style for "dance" spots (life.ts dancePose: 0 fist pump, 1 wave, 2 robot, 3 techno stomp, 4 disco point, 5 humppa hop) */
+  dance?: number;
 }
 export interface Prop {
   t: string;
@@ -107,7 +115,9 @@ export interface LightDef {
   i: number;
   dist: number;
   /** fire / candle flicker, "disco" moving colour */
-  fx?: "flicker" | "disco" | "pulse";
+  fx?: "flicker" | "disco" | "pulse"
+    /** (clubs) white strobe on the beat / moving coloured head swept over the floor (interiors/index.ts) */
+    | "strobe" | "sweep";
 }
 
 export interface InteriorLayout {
@@ -132,6 +142,8 @@ export interface InteriorLayout {
   music: string;
   /** (venues) establishment style (src/sim/venueStyle.ts): picks the menu, staff lines and decor */
   style?: VenueStyle;
+  /** (clubs) nightclub concept (sim/clubs.ts): picks the menu, crowd, light show and signature spots */
+  concept?: ClubConcept;
 }
 
 // ------------------------------------------------------------------ rng
@@ -289,7 +301,14 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));
     case "club":
       if (/areena|arena/i.test(inp.name)) return arena(inp, r, seed); // live band hall (interiors/arena.ts)
-      return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45));
+      if (CLUB_BUILDERS) {
+        // (clubs) every nightclub is its own place (sim/clubs.ts): disco / techno warehouse / après lodge
+        const concept = clubConcept(inp.name);
+        const lay = CLUB_BUILDERS[concept](inp, r, seed);
+        lay.concept = concept;
+        return lay;
+      }
+      return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45)); // (clubs) the old shared club, kept as a fallback
     case "restaurant":
       // (venues) a karaoke bar is a bar; pizza / burger places get the grill; café-restaurants the café
       if (inp.style === "karaoke") return bar(inp, r, seed, sz(13, 17, 0.6), sz(10, 12.5, 0.45));

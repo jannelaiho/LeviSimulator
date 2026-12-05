@@ -43,15 +43,19 @@ import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mous
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
+import { ThrowGlue } from "./player/throwables"; // (throw) R: throw what you carry
 import { IceView } from "./player/ice";
 import { ActionKeys, promptFor, setViewYaw } from "./player/actions"; // (interact) setViewYaw
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
+import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
+import { XC_ENABLED } from "./sim/xcTrack"; // (xc) feature flag
 import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import type { Look } from "./npc/rig";
+import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
@@ -60,6 +64,7 @@ import { BankFx } from "./fx/bankFx"; // (banks)
 import { bankSupport } from "./sim/snowBank"; // (banks)
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
 import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
+import { ForestGlue } from "./player/forestGlue"; // (forest) forest life: src/npc/forestLife.ts
 import { markerCtx, mountMarkerSetting } from "./ui/markers"; // (markers)
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
 import { Profiles } from "./profiles"; // (profiles) character slots, creator, skills, recovery codes
@@ -75,6 +80,10 @@ async function main(): Promise<void> {
   const app = document.getElementById("app")!;
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  // (popin) three checks every newly linked shader synchronously (getProgramParameter + getProgramInfoLog), which
+  // waits for the driver to finish compiling: 8-25 % of the CPU profile while driving into new areas, and frame hitches.
+  // Keep the check in dev builds and with ?shadercheck only.
+  renderer.debug.checkShaderErrors = import.meta.env.DEV || location.search.includes("shadercheck");
   renderer.setSize(innerWidth, innerHeight);
   renderer.domElement.className = "gl";
   app.append(renderer.domElement);
@@ -182,6 +191,9 @@ async function main(): Promise<void> {
     rig.snap();
     title.hide();
     playing = true;
+    // (popin) pre-warm: compile the programs of everything already in the scene in the background (parallel shader
+    // compile where supported), so the first look at a new area / NPC type doesn't stall a frame
+    setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
     controls.lock();
     net.start(); // online multiplayer (after the intro)
     if (!loaded) {
@@ -212,7 +224,7 @@ async function main(): Promise<void> {
     outdoor: scene,
     parent: app,
     outdoorBubbles: npcs.bubbles,
-    playerLook: () => (avatar as unknown as { look?: Look }).look,
+    playerLook: () => coatLook((avatar as unknown as { look?: Look }).look), // (coat) jacketless while it's in the narikka
     hooks: {
       push: (c) => commands.push(c),
       toast: (text, kind = "info") => hud.toast({ text, kind }),
@@ -250,6 +262,9 @@ async function main(): Promise<void> {
   brawl.toast = (text) => hud.toast({ text, kind: "bad" });
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
+  // (throw) hold R to wind up, release to throw whatever you carry (src/player/throwables.ts)
+  const throws = new ThrowGlue({ scene, world, npcs, avatar, interiors, crime, rig, commands, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }) });
+  throws.connectNet(net);
   crime.guns.attach(rig, camera); // (guns) aiming camera, recoil, crosshair (src/player/guns.ts)
   drive.connectNet(net, commands);
   impacts.connectNet(net);
@@ -376,10 +391,13 @@ async function main(): Promise<void> {
   });
   // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
   const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state, avatar, interiors, push: (c) => commands.push(c), wheels, toast: (text) => hud.toast({ text, kind: "info" }) }); // (pee) avatar: pee dance; push: contest / lamp post; (pee wheel) Y wheel entry
+  // (coat) narikka: hand in / collect the jacket at a club's coat check (src/player/coatCheck.ts, sim/coat.ts)
+  const coat = new CoatGlue({ interiors, net, hudRoot: hud.root, getState: () => state, push: (c) => commands.push(c), avatarLook: () => (avatar as unknown as { look?: Look }).look });
   police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
+  const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
@@ -397,6 +415,7 @@ async function main(): Promise<void> {
     },
   });
   // (conga) join / start conga lines, player lines over the quest relay (src/player/conga.ts). After police / shotski: chains emoteBits, avatar.emote, onQuest, life hooks
+  const xc = XC_ENABLED ? new XcGlue({ world, npcs, avatar, getState: () => state, hudRoot: hud.root }) : null; // (xc)
   const conga = new CongaGlue({ world, npcs, net, avatar, interiors, commands, getState: () => state, hudRoot: hud.root, wheels, toast: (text, kind = "info") => hud.toast({ text, kind }) }); // (conga) wheels: "Start a conga" on the emote wheel
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
@@ -441,8 +460,10 @@ async function main(): Promise<void> {
           e: brawl.down || state.blackout ? "" : promptFor("E", state),
           q: brawl.down || state.blackout ? "" : promptFor("Q", state),
           gun: !!crime.guns.drawn(),
+          throw: throws.canThrow(), // (throw)
           mode: state.player.mode,
           shotski: !!state.shotski?.run,
+          xc: XC_ENABLED && state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt, // (xc) Jump button = Pole
         }),
       })
     : null;
@@ -500,6 +521,7 @@ async function main(): Promise<void> {
       keys.press(code === "KeyE" ? "E" : "Q", state);
       return;
     }
+    if (code === "KeyR" && throws.press()) return; // (throw)
     if (state.interior && brawl.indoorOk) {
       // (barfight) F tap = punch, hold F / Shift+F = haymaker, G = shove, indoors too
       if (code === "KeyF") {
@@ -533,6 +555,7 @@ async function main(): Promise<void> {
     }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE") keys.release("E", state);
+    if (code === "KeyR") throws.release(); // (throw)
     if (code === "KeyQ") keys.release("Q", state);
   };
 
@@ -663,10 +686,12 @@ async function main(): Promise<void> {
     // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
     { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
+    xc?.update(dt); // (xc) avatar XC pose inputs, HUD, NPC skiers
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
+    throws.update(dt, paused); // (throw)
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
@@ -721,6 +746,7 @@ async function main(): Promise<void> {
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
     bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
+    coat.update(paused ? 0 : dt); // (coat) narikka: jacketless look, wire bit, jackets on the rack, ticket / freezing HUD
     conga.update(paused ? 0 : dt, state); // (conga) before the interior figures are posed
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
@@ -739,7 +765,7 @@ async function main(): Promise<void> {
     hudT += dt;
     if (hudT > 0.1 && playing) {
       hudT = 0;
-      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : null;
+      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : (xc?.trailPiste(state) ?? null); // (xc) XC trail name instead of "Off-piste"
       hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update(); // (mobile)
@@ -750,8 +776,9 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear, moose, minigames, social, shotski, conga }; // (minigames) (shotski) (conga) // (moose)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, minigames, social, shotski, conga, xc }; // (xc) (minigames) (shotski) (conga) // (moose)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

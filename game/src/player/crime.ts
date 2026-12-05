@@ -37,6 +37,7 @@ import type { Avatar } from "./avatar";
 import type { StrikeHooks, StrikeInfo } from "./brawl";
 import { crimeSpots, type CrimeSpots, type Spot, type WeaponSpot } from "./crimeSpots";
 import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
+import { placeThrown } from "./throwProps"; // (throw) thrown weapons lie as they settled
 import { escapeHtml } from "../ui/hud";
 import { PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns"; // (guns)
@@ -488,6 +489,7 @@ export class CrimeGlue implements StrikeHooks {
       }
       let g: { id: number; w: WeaponId } | null = null;
       for (const q of s.crime?.ground ?? []) {
+        if (q.interior) continue; // (throw) on an interior floor (src/player/throwables.ts)
         const d = Math.hypot(q.x - p.x, q.z - p.z);
         if (d < wd) {
           wd = d;
@@ -1032,7 +1034,7 @@ export class CrimeGlue implements StrikeHooks {
       if (o) o.visible = show;
     }
     // weapons put down
-    const list = s.crime?.ground ?? [];
+    const list = (s.crime?.ground ?? []).filter((g) => !g.interior); // (throw) indoor ones: src/player/throwables.ts
     const key = list.map((g) => g.id).join(",");
     if (key !== this.groundKey) {
       this.groundKey = key;
@@ -1044,7 +1046,7 @@ export class CrimeGlue implements StrikeHooks {
       for (const g of list) if (!this.groundObjs.has(g.id)) {
         const m = weaponModel(g.w);
         if (m.rest === "lean") m.rest = "flat";
-        const o = restAt(m, w, g.x, g.z, g.yaw);
+        const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw); // (throw)
         this.groundObjs.set(g.id, o);
         this.group.add(o);
       }

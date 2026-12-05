@@ -74,6 +74,8 @@ export interface BarFightHooks {
   say(text: string, x: number, y: number, z: number, who?: string): void;
   /** a seat has somebody on it */
   seatTaken(i: number): boolean;
+  /** (throw) the room's normal E prompt (raw HTML), shown alongside "Hold E: grab the chair" outside a fight */
+  basePrompt?(s: SimState): string;
 }
 
 interface Flying {
@@ -137,25 +139,39 @@ export class BarFight implements IndoorBrawl {
       audio.play("tumble", { x: b.x, y: b.y, z: b.z }, { gain: 0.7 });
     };
     // mid-fight: E next to a free chair / bar stool picks it up (the "chair" weapon, src/combat/weapons.ts)
+    // (throw) outside a fight too: hold E (a tap still sits down / does the room's usual thing)
+    const grab = (s: SimState, c: Command[]): boolean => {
+      const i = this.chairNear(s);
+      if (i < 0) return false;
+      const calm = !this.fighting;
+      this.grabbed.add(i);
+      this.onGrab?.(i);
+      c.push({ type: "crime", cmd: { a: "take", w: "chair", text: calm ? "You pick up a chair. The bartender stops polishing a glass." : "You grab a chair. Very wrestling." } });
+      if (calm) {
+        const bt = this.list.find((b) => b.spot.role === "bartender" || b.spot.role === "bouncer");
+        if (bt) this.say(bt, pick(["Put. The chair. Down.", "Hei! That's a chair, not a weapon.", "Don't even think about it."]));
+      }
+      return true;
+    };
     registerAction({
       id: "barfight:chair",
       priority: PRIORITY.interior + 20,
       where: "indoors",
-      label: (s) => (this.chairNear(s) >= 0 ? "Grab the chair" : null),
-      run: (s, c) => {
-        const i = this.chairNear(s);
-        if (i < 0) return false;
-        this.grabbed.add(i);
-        c.push({ type: "crime", cmd: { a: "take", w: "chair", text: "You grab a chair. Very wrestling." } });
-      },
+      raw: true,
+      label: (s) => (this.chairNear(s) < 0 ? null : this.fighting ? "<b>E</b>: Grab the chair" : (this.o.basePrompt?.(s) ?? "")),
+      run: (s, c) => (this.fighting ? grab(s, c) : false),
+      holdLabel: (s) => (!this.fighting && this.chairNear(s) >= 0 ? "Grab the chair" : null),
+      hold: (s, c) => void grab(s, c),
     });
   }
 
   private grabbed = new Set<number>();
-  /** A free chair / stool within reach while a fight is on (index into the layout's seats), else -1. */
+  /** (throw) a chair / stool was picked up (seat index): src/player/throwables.ts hides it in the room */
+  onGrab: ((seat: number) => void) | null = null;
+  /** A free chair / stool within reach (index into the layout's seats), else -1. ((throw) outside fights too) */
   private chairNear(s: SimState): number {
     const it = s.interior;
-    if (!this.lay || !it || this.fightT < 0 || !this.canFight(s) || s.crime?.weapon || s.carry?.hand || (s.brawl?.downT ?? 0) > 0) return -1;
+    if (!this.lay || !it || !this.canFight(s) || s.crime?.weapon || s.carry?.hand || (s.brawl?.downT ?? 0) > 0) return -1;
     let best = -1, bd = 1.3;
     this.lay.seats.forEach((st, i) => {
       if ((st.type !== "chair" && st.type !== "stool") || this.grabbed.has(i) || this.o.seatTaken(i)) return;
@@ -637,6 +653,41 @@ export class BarFight implements IndoorBrawl {
         this.flying.splice(i, 1);
       }
     }
+  }
+
+  // ------------------------------------------------------------------ (throw) things thrown across the room
+
+  /** (throw) the people in the room right now (aim assist for throws) */
+  get people(): readonly Body[] {
+    return this.list;
+  }
+
+  /**
+   * (throw) A thrown thing at (x, y, z) moving along (fx, fz): the first person it touches takes the hit
+   * (src/npc/fight.ts hitBody: stagger or knockdown) and the room reacts like to any other blow. `skip` = already hit.
+   */
+  throwHit(x: number, y: number, z: number, fx: number, fz: number, mod: AttackMod, rad: number, skip: ReadonlySet<Body>): AttackResult | null {
+    for (const b of this.list) {
+      if (skip.has(b) || (b.fight && (b.fight.mode === "down" || b.fight.mode === "air"))) continue;
+      if (Math.hypot(b.x - x, b.z - z) > b.r + rad || y < b.y - 0.1 || y > b.y + b.h + 0.2) continue;
+      const r = this.brawl.hitBody(this.c, b, fx, fz, mod);
+      if (!r.hit) return null;
+      this.stats.hits++;
+      playFx(r.knockedDown ? "big" : "hit", 0.6);
+      this.kickoff();
+      return r;
+    }
+    return null;
+  }
+
+  /** (throw) something heavy / glass was thrown in here: a fight starts (the bouncer comes for you). */
+  thrownIn(): void {
+    if (this.lay && FIGHT_KINDS.has(this.kind)) this.kickoff();
+  }
+
+  /** (throw) something landed hard on / next to a table at (x, z): glasses fly. */
+  spillAt(x: number, z: number, vx: number, vz: number): void {
+    this.spill(x, z, vx, vz);
   }
 
   /** Debug / tests. */

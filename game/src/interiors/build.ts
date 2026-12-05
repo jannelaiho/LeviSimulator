@@ -9,6 +9,8 @@ import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
 import { styleMenu, ITEMS } from "../sim/items"; // (venues) menus by establishment style
 import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { BOARD_R, dartboardTexture } from "./dartboard"; // (bargames)
+import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
+import { CLUB_PROPS } from "./clubProps"; // (clubs) disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
 import type { VenueKind } from "../types";
 
 export interface AnimCtx {
@@ -29,10 +31,10 @@ export interface BuiltInterior {
 }
 
 const WALL_T = 0.12;
-const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
+export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
 let sharedMats: Record<MatClass, THREE.Material> | null = null;
-function mats(): Record<MatClass, THREE.Material> {
+export function mats(): Record<MatClass, THREE.Material> { // (clubs) exported for clubProps.ts
   if (!sharedMats) {
     sharedMats = {
       solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
@@ -44,7 +46,7 @@ function mats(): Record<MatClass, THREE.Material> {
   return sharedMats;
 }
 
-interface Ctx {
+export interface Ctx { // (clubs) exported for clubProps.ts
   b: GeoBag;
   root: THREE.Group;
   anims: Animator[];
@@ -56,7 +58,7 @@ interface Ctx {
 }
 
 /** Textured plane facing the prop's yaw (front = local -z). */
-function plane(c: Ctx, map: THREE.Texture, x: number, y: number, z: number, yaw: number, w: number, h: number, opts: { transparent?: boolean; additive?: boolean; lit?: boolean } = {}): THREE.Mesh {
+export function plane(c: Ctx, map: THREE.Texture, x: number, y: number, z: number, yaw: number, w: number, h: number, opts: { transparent?: boolean; additive?: boolean; lit?: boolean } = {}): THREE.Mesh {
   const g = new THREE.PlaneGeometry(w, h);
   const m = opts.lit
     ? new THREE.MeshLambertMaterial({ map, transparent: !!opts.transparent })
@@ -71,7 +73,7 @@ function plane(c: Ctx, map: THREE.Texture, x: number, y: number, z: number, yaw:
   return mesh;
 }
 /** World position of a local offset in a prop frame. */
-function wpos(p: Prop, lx: number, lz: number): [number, number] {
+export function wpos(p: Prop, lx: number, lz: number): [number, number] { // (clubs) exported
   const yaw = p.yaw ?? 0;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
@@ -626,7 +628,7 @@ const PROPS: Record<string, PropFn> = {
     });
   },
   mirrorBall(c, p) {
-    const g = new THREE.IcosahedronGeometry(0.35, 1);
+    const g = new THREE.IcosahedronGeometry(p.w ?? 0.35, p.w ? 2 : 1); // (clubs) p.w = radius (the disco's big ball)
     const m = new THREE.MeshLambertMaterial({ color: "#d8dce8", emissive: "#404458", flatShading: true });
     const ball = new THREE.Mesh(g, m);
     ball.position.set(p.x, p.y ?? 3.5, p.z);
@@ -778,7 +780,7 @@ const PROPS: Record<string, PropFn> = {
     if (lit) c.b.box(0, h + 0.05, -0.01, w + 0.1, 0.03, 0.03, p.c ?? "#ffd23a", "glow");
     c.b.pop();
     const [x, z] = wpos(p, 0, -0.01);
-    const title = (STYLE_COPY as Record<string, { board: string }>)[style]?.board ?? (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA");
+    const title = (style.startsWith("club:") ? CLUB_COPY[style.slice(5) as ClubConcept]?.board : undefined) ?? (STYLE_COPY as Record<string, { board: string }>)[style]?.board ?? (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // (clubs) club boards
     plane(c, menuTexture(title, lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
   },
   pastryCase(c, p) {
@@ -1573,7 +1575,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t]; // (venues)
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t]; // (venues) (clubs) per-club props: clubProps.ts
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

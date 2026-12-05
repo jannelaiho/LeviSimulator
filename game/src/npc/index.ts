@@ -16,6 +16,7 @@ import { Pedestrians } from "./pedestrians";
 import { Reindeer, type DeerHit, type DeerHitResult } from "./reindeer";
 import { Bears } from "./bear"; // (bear)
 import { MooseHerd, type Moose } from "./moose"; // (moose)
+import { ForestLife, FOREST_LIFE, type AnimalKind, type SceneKind } from "./forestLife"; // (forest)
 import { LiftRiders } from "./riders";
 import { CharacterBatch } from "./rig";
 import { Rng } from "./rng";
@@ -85,6 +86,8 @@ export class NpcSystem {
   readonly bears: Bears;
   /** (moose) moose (hirvi): cows + calves / lone animals near roads and forest edges (src/npc/moose.ts; glue src/player/mooseGlue.ts) */
   readonly moose: MooseHerd;
+  /** (forest) small animals, animal scenes and people in the woods (src/npc/forestLife.ts; glue src/player/forestGlue.ts) */
+  readonly forest: ForestLife;
   private rng = new Rng(4242);
   private ctx: Ctx;
   private frustum = new THREE.Frustum();
@@ -95,6 +98,9 @@ export class NpcSystem {
   private slowT = 0;
   private fastT = 0;
   private budget = BUDGET.on ? BUDGET.npc : 1; // (mobile) phones: smaller crowds
+  /** (popin) camera-cut bookkeeping (see update) */
+  private camInit = false;
+  private fillT = 0;
   /** NPC hits on the player (main.ts turns these into sim commands) */
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   /** the police van reached the player */
@@ -123,6 +129,9 @@ export class NpcSystem {
     this.bears = new Bears(world, seed * 707); // (bear)
     this.moose = new MooseHerd(world, seed * 808); // (moose)
     this.moose.vehicles = this.vehicles; // (moose)
+    this.forest = new ForestLife(world, seed * 909); // (forest)
+    this.forest.vehicles = this.vehicles; // (forest) the herder's snowmobile
+    this.root.add(this.forest.group); // (forest)
     this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group, this.moose.group); // (moose)
     scene.add(this.root);
     this.bubbles = new Bubbles(overlayParent);
@@ -198,7 +207,22 @@ export class NpcSystem {
     c.budget = this.budget;
     this.brawl.playerDown = !!player.down;
     camera.updateMatrixWorld();
+    // (popin) camera velocity (spawnHidden look-ahead) and cuts: a jump of > 60 m in one frame (teleport, respawn,
+    // interiors) or the first frame lets the crowd fill at once (c.fill, ~0.6 s); otherwise NPCs only spawn unseen
+    const cx0 = c.cam.x, cz0 = c.cam.z;
     c.cam.setFromMatrixPosition(camera.matrixWorld);
+    const jump = Math.hypot(c.cam.x - cx0, c.cam.z - cz0);
+    if (!this.camInit || jump > 60) {
+      this.camInit = true;
+      this.fillT = 0.6;
+      c.camVX = c.camVZ = 0;
+    } else if (dt > 0) {
+      const k = 1 - Math.exp(-dt / 0.4);
+      c.camVX = (c.camVX ?? 0) + ((c.cam.x - cx0) / dt - (c.camVX ?? 0)) * k;
+      c.camVZ = (c.camVZ ?? 0) + ((c.cam.z - cz0) / dt - (c.camVZ ?? 0)) * k;
+    }
+    c.fill = this.fillT > 0;
+    this.fillT -= dt;
     this.pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.frustum.setFromProjectionMatrix(this.pm);
     c.bodies.length = 0;
@@ -219,6 +243,10 @@ export class NpcSystem {
     this.bears.render(c);
     this.moose.update(c); // (moose)
     this.moose.render(c);
+    if (FOREST_LIFE) {
+      this.forest.update(c); // (forest)
+      this.forest.render(c);
+    }
     this.police.update(c);
     this.police.render(c);
     this.vehicles.update(c);
@@ -437,6 +465,14 @@ export class NpcSystem {
       }
     }
     return n;
+  }
+
+  /** (forest) Debug: a small animal / a scene in front of the player (src/npc/forestLife.ts). */
+  forestSpawn(kind: AnimalKind, dist = 0): boolean {
+    return !!this.forest.spawnAnimal(this.ctx, kind, true, dist);
+  }
+  forestScene(kind: SceneKind): boolean {
+    return !!this.forest.startScene(this.ctx, kind, true);
   }
 
   /** (bear) Debug / scripted: a bear `dist` m in front of the player (src/npc/bear.ts). */

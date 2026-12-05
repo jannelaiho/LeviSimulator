@@ -8,7 +8,7 @@ import { quality } from "../render/quality";
 import { lampGlow, paintForVariant, pushLamps, shapeFoot, skyNight, mergeParts, paintMaterial, placedWheelParts, roleClass, vehicleLighting, vehicleShape, VMAT, type ShapeKind, type VPart } from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose"; // (sled)
-import { lodFor, unseen, type Body, type Ctx } from "./common";
+import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
@@ -188,6 +188,9 @@ const E = new THREE.Euler();
 const P = new THREE.Vector3();
 const ONE = new THREE.Vector3(1, 1, 1);
 const Mb = new THREE.Matrix4();
+/** (popin) scratch for render(): beam / beacon offsets */
+const _bm = new THREE.Matrix4();
+const _bs = new THREE.Vector3();
 /** beacon instances: 16 roof beacons + (crash) 4 hazard blinkers per wrecked car */
 const BEACON_CAP = 48;
 const HAZ_SCALE = new THREE.Vector3(0.9, 0.55, 0.35);
@@ -440,16 +443,22 @@ export class Vehicles {
           const ri = this.rng.int(this.runs.length);
           const run = this.runs[ri];
           if (Math.hypot(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
+          const gs = (run.n - 1) * 4 * this.rng.range(0.3, 1);
+          // (popin) a snowcat (lit, drawn to 900 m) starts its climb out of sight, not on the slope in plain view
+          const gf = clamp(gs / 4, 0, run.n - 1.001), gi = Math.floor(gf), gt = gf - gi, rp = run.pts;
+          const sx = rp[gi * 2] + (rp[gi * 2 + 2] - rp[gi * 2]) * gt + Math.cos(ri) * 4, sz = rp[gi * 2 + 1] + (rp[gi * 2 + 3] - rp[gi * 2 + 1]) * gt;
+          if (!c.fill && !spawnHidden(c, sx, this.world.heightAt(sx, sz), sz, 900, 150, 4)) continue;
           g.run = ri;
-          g.s = (run.n - 1) * 4 * this.rng.range(0.3, 1);
+          g.s = gs;
           g.type = 5;
           g.color = new THREE.Color(this.rng.chance(0.7) ? "#c8141e" : "#f0f0f0");
           g.active = true;
           g.v = this.rng.range(2, 3.2);
           g.role = null;
           g.r = 3;
-          g.x = run.cx; // placed properly on the next update
-          g.z = run.cz;
+          g.x = sx; // (popin) where it starts (was the run centre for its first frame: a one-frame flash there)
+          g.z = sz;
+          g.y = this.world.heightAt(sx, sz);
           n++;
           break;
         }
@@ -457,7 +466,9 @@ export class Vehicles {
       }
       const run = this.runs[g.run];
       g.s -= g.v * dt;
-      if (g.s <= 0 || n > target || Math.hypot(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
+      // (popin) done / surplus snowcats leave only out of sight (far away: always)
+      const gone = g.s <= 0 || n > target;
+      if ((gone && (c.fill || unseen(c, g.x, g.y, g.z, 900))) || Math.hypot(run.cx - c.px, run.cz - c.pz) > 800 + run.rad) {
         g.active = false;
         n--;
         continue;
@@ -624,7 +635,8 @@ export class Vehicles {
       const cur = net.cursorAt(s, r);
       net.sample(cur, tmp);
       const d = Math.hypot(tmp[0] - c.px, tmp[1] - c.pz);
-      if (d > SPAWN_R || (!initial && (d < 150 || !unseen(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600)))) continue;
+      // (popin) out of sight now and over the next few seconds of camera travel: no car on the road ahead out of nowhere
+      if (d > SPAWN_R || (!initial && (d < 150 || !spawnHidden(c, tmp[0], this.world.heightAt(tmp[0], tmp[1]), tmp[1], 600, 150)))) continue;
       const su = r.next();
       const style = type === 0 ? STYLE_SPAWN.findIndex((q) => su < q) : undefined; // (vehicles) car variety
       const sf = FOOT[type === 0 ? STYLE_ROW[style!] : type];
@@ -667,7 +679,7 @@ export class Vehicles {
     this.updateGroomers(c);
     this.updatePolice(c);
     let active = this.activeCount;
-    const initial = active === 0;
+    const initial = !!c.fill && active < target; // (popin) fill anywhere only after a camera cut (was: whenever none were active)
     for (let k = 0; k < (initial ? MAX_VEHICLES : 1) && active < target; k++) {
       const v = this.list.find((q) => !q.active);
       if (!v) break;
@@ -745,7 +757,7 @@ export class Vehicles {
       const b = BEACON[t];
       if (!b || nbc >= BEACON_CAP) return;
       const on = (flash + i) % 2 === 0;
-      Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(new THREE.Vector3(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8));
+      Mb.makeTranslation(t === 6 ? (i ? 0.5 : -0.5) : 0, b[0], b[1]).scale(_bs.set(on ? 1.15 : 0.8, 1, on ? 1.15 : 0.8)); // (popin) no per-frame Vector3
       Mb.premultiply(m);
       this.beacons.setMatrixAt(nbc, Mb);
       this.beacons.setColorAt(nbc++, t === 6 ? (on ? BLUE_ON : BLUE_OFF) : on ? ORANGE_ON : ORANGE_OFF);
@@ -785,8 +797,8 @@ export class Vehicles {
       }
       if (dark > 0 && nb < MAX_VEHICLES + MAX_GROOMERS + 2) {
         Mb.copy(M);
-        if (t === 2 || t === 4) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -3.8));
-        if (t === 5) Mb.multiply(new THREE.Matrix4().makeTranslation(0, 0, -1.5).scale(new THREE.Vector3(1.6, 1, 1.3)));
+        if (t === 2 || t === 4) Mb.multiply(_bm.makeTranslation(0, 0, -3.8)); // (popin) scratch matrices, no per-frame allocation
+        if (t === 5) Mb.multiply(_bm.makeTranslation(0, 0, -1.5).scale(_bs.set(1.6, 1, 1.3)));
         this.beams.setMatrixAt(nb++, Mb);
       }
       beacon(M, t, 0);

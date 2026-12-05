@@ -12,12 +12,13 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import { crashPose, idlePose, walkPose, stridePhase } from "./anim";
-import { lodFor, unseen, type Body, type Ctx } from "./common";
+import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
 import type { Brawl } from "./fight";
 import { FEAT, newPose, type Look, type Pose } from "./rig";
 import { angDiff, clamp, Rng } from "./rng";
 import type { Vehicles } from "./vehicles";
 import { GridNav } from "./nav";
+import { OUT as WALL, wallsOf } from "./walls"; // (navcol)
 
 type VanV = NonNullable<Vehicles["police"]>;
 
@@ -434,6 +435,8 @@ export class PoliceForce {
   private approach(cx: Ctx, x: number, z: number): [number, number] | null {
     const tree = this.roadTree(x, z, 320);
     const anyway = this.spawnFail > 8;
+    // (popin) camera forward (towards the player) for the fallback: never pop a van in on screen or close by
+    const cam = cx.cam, fdx = cx.px - cam.x, fdz = cx.pz - cam.z, fl = Math.hypot(fdx, fdz) || 1;
     if (tree) {
       let best = -1, bs = Infinity;
       for (const [k, c] of tree.cost) {
@@ -441,8 +444,18 @@ export class PoliceForce {
         const r = Math.floor(k / 100000), i = k % 100000;
         const p = this.vehicles.net.roads[r].pts;
         if (Math.hypot(p[i * 2] - x, p[i * 2 + 1] - z) < 60) continue;
-        if (!anyway && !unseen(cx, p[i * 2], this.world.heightAt(p[i * 2], p[i * 2 + 1]), p[i * 2 + 1])) continue;
-        const sc = Math.abs(c - 140) + (c > 220 ? 40 : 0) + (this.vehicles.net.roads[r].kind === "main" ? 0 : 25) + this.rng.next() * 30;
+        const sx = p[i * 2], sz = p[i * 2 + 1], sy = this.world.heightAt(sx, sz);
+        const dc = Math.hypot(sx - cam.x, sz - cam.z);
+        // (popin) out of sight now and over the next seconds of camera travel, >= 60 m from the camera; after ~8 s
+        // of failing ("anyway"): still >= 60 m away, the least visible spot (behind the camera, far) wins
+        let pen = 0;
+        if (!anyway) {
+          if (!spawnHidden(cx, sx, sy, sz, 380, 60)) continue;
+        } else {
+          if (dc < 60) continue;
+          if (!unseen(cx, sx, sy, sz)) pen = 400 + Math.max(0, 300 - dc) * 2 + Math.max(0, ((sx - cam.x) * fdx + (sz - cam.z) * fdz) / fl);
+        }
+        const sc = pen + Math.abs(c - 140) + (c > 220 ? 40 : 0) + (this.vehicles.net.roads[r].kind === "main" ? 0 : 25) + this.rng.next() * 30;
         if (sc < bs) {
           bs = sc;
           best = k;
@@ -455,7 +468,8 @@ export class PoliceForce {
       }
     }
     if (!anyway) return null;
-    return [x + 70, z + 40];
+    // (popin) no road around: come in from behind the camera, ~90 m out (was a fixed offset that could be on screen)
+    return [cam.x - (fdx / fl) * 90, cam.z - (fdz / fl) * 90];
   }
 
   /** Plan the van's route to (x, z) along the roads (straight line if there are none). */
@@ -1015,7 +1029,8 @@ export class PoliceForce {
       of.stuckT = 0;
     } else if (step > 0) of.stuckT = (of.stuckT ?? 0) + dt;
     // (never right next to the player: no officer pops out of a wall to grab you)
-    if ((of.stuckT ?? 0) > 5 && dp > 20) {
+    // (navcol) ...and never in view either: an officer walking through a wall on screen was the visible bug
+    if ((of.stuckT ?? 0) > 5 && dp > 20 && unseen(c, of.x, of.y, of.z)) {
       of.ghostT = 1.2;
       of.stuckT = 0;
       of.bestD = dTarget;
@@ -1096,6 +1111,10 @@ export class PoliceForce {
         of.x = this.probe.x;
         of.z = this.probe.z;
       }
+    } else if (wallsOf(this.world).pushOut(of.x, of.z, 0.25)) {
+      // (navcol) the holder walks behind the player: with the player's back to a wall he used to stand in it
+      of.x = WALL.x;
+      of.z = WALL.z;
     }
     of.y = this.world.heightAt(of.x, of.z);
     const face = grab && d < 0.6 ? c.pyaw : st > 0.6 * dt ? Math.atan2(-dx, -dz) : Math.atan2(-(c.px - of.x), -(c.pz - of.z));

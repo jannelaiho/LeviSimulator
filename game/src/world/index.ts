@@ -11,6 +11,7 @@ import { WallDrifts } from "./wallDrifts"; // (organic)
 import { SnowBankField } from "./snowBanks"; // (banks) physical snowbanks / drifts
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
+import { ForestDressing } from "./forestDressing"; // (forest) ground dressing near the player
 import { Town } from "./town";
 import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
@@ -126,8 +127,11 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   root.add(jumps.group);
   root.add(venueWindows.group);
   const forest = new Forest(hf, features, forestImg, props.avoid);
+  props.drawSlopeMap(forest.densityAt); // (slopemap) board texture, time-sliced after load
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
+  const dressing = new ForestDressing(hf, queries, forest, features); // (forest)
+  root.add(dressing.group); // (forest)
   const roadside = new Roadside(hf, features, queries); // (organic) plough marker poles, verge boulders
   const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms); // (organic) lee-side snow drifts
   root.add(wallDrifts.group); // (organic)
@@ -229,6 +233,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);
       nature.update(camera);
+      dressing.update(camera); // (forest)
       roadside.update(camera); // (organic)
       wallDrifts.update(camera); // (organic)
       roads.update(camera);

@@ -192,7 +192,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const p = s.player;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? "Skis off" : "";
       if (p.mode !== "walk") return null;
-      return s.stats.hasSkis && p.onRoad === false ? "Skis on" : "";
+      return s.stats.hasSkis && p.onRoad === false ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc)
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

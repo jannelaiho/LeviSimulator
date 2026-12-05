@@ -10,6 +10,7 @@ import { makeLook, type Outfit } from "../npc/look";
 import { newPose, type Look } from "../npc/rig";
 import { Rng } from "../npc/rng";
 import type { Role } from "../npc/talk";
+import { OUT as WALL, wallsOf } from "../npc/walls"; // (navcol) actors never stand / walk inside a building
 
 export type Act = "idle" | "walk" | "ski" | "sit" | "cheer" | "point" | "dance" | "shovel" | "torch" | "phone" | "wave" | "lie";
 
@@ -103,8 +104,21 @@ export class Actors {
         a.speed = 1.3;
         a.x += -Math.sin(a.yaw) * 1.3 * c.dt;
         a.z += -Math.cos(a.yaw) * 1.3 * c.dt;
+        if (wallsOf(c.world).pushOut(a.x, a.z, 0.35)) {
+          // (navcol) walked into a wall: slide along it and turn away from it
+          a.x = WALL.x;
+          a.z = WALL.z;
+          a.yaw = Math.atan2(-WALL.nx, -WALL.nz) + (a.seed % 1 < 0.5 ? 0.9 : -0.9);
+        }
         a.y = c.world.heightAt(a.x, a.z);
       } else if (!a.live && !a.fight) continue;
+      // (navcol) scripted spots / routes (spectator rings, polttarit, celebrity entourage) can clip a facade: push out.
+      // Kinematic placement each frame, so this is visual only (positions stay deterministic for multiplayer).
+      if (!a.fight && a.act !== "ski" && wallsOf(c.world).pushOut(a.x, a.z, 0.3)) {
+        a.x = WALL.x;
+        a.z = WALL.z;
+        a.y = c.world.heightAt(a.x, a.z);
+      }
       if (a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;
@@ -130,10 +144,12 @@ export class Actors {
           walkPose(pose, a.phase, gsp);
           break;
         case "ski":
-          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35, 0.1, 0, -0.25, t, a.seed);
+          // (skiers) carving sway only while actually moving: a racer braking into the finish pen / standing used
+          // to keep rocking ±20° at a standstill
+          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.35 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0.1, 0, -0.25, t, a.seed);
           break;
         case "torch":
-          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3, 0, 0.2, -0.25, t, a.seed);
+          skiPose(pose, Math.sin(t * 1.3 + a.seed) * 0.3 * Math.min(1, Math.max(0, ((a.gsp ?? a.speed) - 1.5) / 4)), 0, 0.2, -0.25, t, a.seed); // (skiers) no sway when stopped
           pose.shR = 2.7;
           pose.elbowR = 0.2;
           pose.armOutR = 0.15;

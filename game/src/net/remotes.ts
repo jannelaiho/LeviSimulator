@@ -9,6 +9,8 @@ import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
+import { xcFromWire } from "./protocol"; // (xc)
+import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc)
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
@@ -71,6 +73,7 @@ const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
   "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "footL", "footR", "shL", "shR", "armOutL", "armOutR",
   "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
+  "xcSkiL", "xcSkiR", // (xc)
 ] as const;
 /** falls (src/npc/ragdoll.ts): body-frame fields the ragdoll drives directly */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -185,6 +188,9 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
 }
 
 // ---------------------------------------------------------------- one remote player
+/** (throw) pose overlay for a remote player who just threw what they carried (src/player/throwables.ts sets it) */
+export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
+
 export class RemotePlayer {
   look: Look;
   samples: Sample[] = [];
@@ -221,6 +227,7 @@ export class RemotePlayer {
   private sink = new SinkSmoother();
   /** double-pole stroke phase 0..1 (F.pole), animated locally */
   private polePhase = 0;
+  private xcAnim: XcAnim | null = null; // (xc) cross-country pose blend + free-running stroke phase
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
   /** (guns, src/player/guns.ts) shouldered until this performance.now()/1000 (set when they fire); aim pitch (rad) */
@@ -432,6 +439,16 @@ export class RemotePlayer {
     } else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
       rate = 12;
+    } else if (mode === "ski" && s.veh === 0 && xcFromWire(s.vcol)) {
+      // (xc) cross-country skier: technique + stroke pace from the wire, the cycle runs on our clock
+      const xw = xcFromWire(s.vcol)!;
+      const an = (this.xcAnim ??= newXcAnim());
+      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+      const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
+      const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
+      xcPose(tp, an, { tech, phase: xcAdvance(an, tech, xw.period, dt), lean: this.lean * 0.6, slopePitch: pitch, speed: s.speed, time, seed: this.seed, sink: xw.sink, tired: 0 }, dt);
+      drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
+      rate = 40;
     } else if (mode === "ski") {
       const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
@@ -567,6 +584,8 @@ export class RemotePlayer {
         throwPose(tp, this.held.at);
         rate = 24;
       }
+      const tr = remoteToss.pose?.(this.id, tp); // (throw) they just threw something (src/player/throwables.ts)
+      if (tr != null) rate = tr;
     }
 
     const cur = this.pose as unknown as Record<string, number>;
@@ -579,6 +598,7 @@ export class RemotePlayer {
     this.pose.board = tp.board;
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
+    this.pose.xc = tp.xc; // (xc)
 
     // ---- props
     if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));

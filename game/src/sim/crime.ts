@@ -24,6 +24,11 @@ export interface GroundWeapon {
   dur: number;
   /** game minute it was put down */
   t: number;
+  /** (throw) thrown and settled here (src/player/throwables.ts): body centre height + orientation [x, y, z, w] */
+  y?: number;
+  q?: number[];
+  /** (throw) lying on the floor of this interior (local coords; tidied away once you leave the room) */
+  interior?: string;
 }
 
 export interface CrimeState {
@@ -68,6 +73,9 @@ export type CrimeCommand =
   /** the weapon connected (durability) */
   | { a: "used" }
   | { a: "throw" }
+  /** (throw) the weapon left your hands (src/player/throwables.ts) … and settled at (x, y, z) with pose q */
+  | { a: "toss" }
+  | { a: "tossLand"; w: WeaponId; x: number; y: number; z: number; q: number[]; dur: number; interior?: string | null }
   /** money in (rob / pickpocket / tips / pay). crime = counts as loot; heat > 0 adds poliisi interest */
   | { a: "gain"; amount: number; text: string; kind?: ToastKind; heat?: number; reason?: string; crime?: boolean; key?: string; respawn?: number }
   | { a: "pay"; amount: number; text: string }
@@ -176,6 +184,21 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
       c.throwSeq++;
       c.throwW = wp.id;
       c.weapon = null;
+      return;
+    }
+    case "toss": {
+      // (throw) any improvised weapon (guns are slung, never thrown)
+      if (!c.weapon || isGun(c.weapon.id)) return;
+      c.weapon = null;
+      return;
+    }
+    case "tossLand": {
+      // (throw) the thrown thing lies where it settled: pick it up again with E
+      if (!isWeaponId(cmd.w) || isGun(cmd.w) || cmd.w === "snowball") return;
+      if (![cmd.x, cmd.y, cmd.z].every(Number.isFinite) || !Array.isArray(cmd.q) || cmd.q.length !== 4 || !cmd.q.every(Number.isFinite)) return;
+      const dur = Math.max(1, Math.min(WEAPONS[cmd.w].dur, Math.round(cmd.dur) || 1));
+      c.ground.push({ id: c.nextId++, w: cmd.w, x: cmd.x, z: cmd.z, yaw: 0, dur, t: s.time, y: cmd.y, q: cmd.q.slice(0, 4), ...(cmd.interior ? { interior: cmd.interior } : {}) });
+      if (c.ground.length > 16) c.ground.shift();
       return;
     }
     case "gain": {
@@ -382,9 +405,11 @@ export function tickCrime(s: SimState, dt: number): void {
     const moved = Math.hypot(p.x - (c.busk.x ?? p.x), p.z - (c.busk.z ?? p.z)) > 2.5;
     if (p.mode !== "walk" || p.speed > 0.6 || moved || (s.brawl?.downT ?? 0) > 0 || c.busk.t > 90) applyCrimeCommand(s, { a: "busk", on: false }, null as unknown as SimWorld);
   }
+  // (throw) the staff tidy up whatever you threw around in a room once you've left it
+  if (c.ground.length && c.ground.some((g) => g.interior && g.interior !== s.interior?.id)) c.ground = c.ground.filter((g) => !g.interior || g.interior === s.interior?.id);
   if (c.ground.length && rand(s) < dt * 0.2) {
     // forgotten weapons get tidied away after a while (when you're not around)
-    c.ground = c.ground.filter((g) => s.time - g.t < 180 || Math.hypot(g.x - p.x, g.z - p.z) < 60);
+    c.ground = c.ground.filter((g) => s.time - g.t < 180 || !!g.interior || Math.hypot(g.x - p.x, g.z - p.z) < 60); // (throw) indoor: see above
   }
 }
 

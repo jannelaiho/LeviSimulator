@@ -10,8 +10,8 @@
  */
 import type { Pt, WorldFeatures } from "../types";
 
-/** (xc) feature flag: cross-country skiing (rental items, tracks, XC movement, NPCs, wire bits). OFF until finished. */
-export const XC_ENABLED = false;
+/** (xc) feature flag: cross-country skiing (rental items, tracks, XC movement, NPCs, wire bits). ON (set false to hide it all). */
+export const XC_ENABLED: boolean = true || (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_XC === "1"; // test builds: VITE_XC=1 npx vite build
 
 /** half width of a wide (classic + skate) / narrow (classic only) trail, m */
 export const HW_WIDE = 3.4;
@@ -29,6 +29,8 @@ const STEP = 4;
 const CELL = 40;
 /** lit trails: named "valaistu" (lit), or within this distance of the village */
 const LIT_NEAR = 680;
+/** (xc) playable area: the world's invisible wall is at meta.size / 2 - 25 = 2675 m (world/queries.ts); trails are clipped a bit inside it */
+const XC_EDGE = 2660;
 export const VILLAGE: Pt = [-1433, -1826];
 
 export interface XcTrail {
@@ -126,7 +128,22 @@ function build(f: WorldFeatures): XcNet {
   let total = 0;
   const raw = f.pistes.filter((p) => p.type === "nordic" && !p.area && p.points.length >= 2);
   // lit: the named lit trail ("Valaistu kuntorata") and trails close to the village
+  // split each way into its runs inside the playable area (some OSM ski trails run far beyond the map)
+  const runs: { id: string; name: string; points: Pt[] }[] = [];
   for (const p of raw) {
+    let cur: Pt[] = [];
+    let k = 0;
+    const flush = () => {
+      if (cur.length >= 2) runs.push({ id: k++ ? `${p.id}#${k}` : p.id, name: p.name, points: cur });
+      cur = [];
+    };
+    for (const q of p.points) {
+      if (Math.abs(q[0]) < XC_EDGE && Math.abs(q[1]) < XC_EDGE) cur.push(q as Pt);
+      else flush();
+    }
+    flush();
+  }
+  for (const p of runs) {
     const sm = chaikin(p.points, 3);
     // resample every STEP m
     const xs: number[] = [sm[0][0]], zs: number[] = [sm[0][1]], cum: number[] = [0];
@@ -150,7 +167,7 @@ function build(f: WorldFeatures): XcNet {
       zs.push(sm[sm.length - 1][1]);
       cum.push(acc);
     }
-    if (xs.length < 2) continue;
+    if (xs.length < 2 || acc < 30) continue;
     let near = Infinity;
     for (let i = 0; i < xs.length; i += 3) near = Math.min(near, Math.hypot(xs[i] - VILLAGE[0], zs[i] - VILLAGE[1]));
     const wide = acc >= WIDE_MIN_LEN;

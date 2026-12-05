@@ -484,6 +484,12 @@ export class Tracks {
     });
   }
 
+  /** (forest) An animal paw / hoof print at (x, z) heading (fx, fz); size 1 = a fox (src/npc/forestLife.ts). */
+  paw(x: number, z: number, fx: number, fz: number, size = 1): void {
+    if (snowSoftness(x, z) < 0.2) return; // nothing on packed roads
+    this.push(x, z, fx, fz, 0.09 * size, 0.2 * size, T.Posthole, false, 0.05 + 0.03 * size, 0.7, TIER[quality.tier].life, 0, 0);
+  }
+
   /** snow softness at a point (debug) */
   softAt(x: number, z: number): number {
     return snowSoftness(x, z);

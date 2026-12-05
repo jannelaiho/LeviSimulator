@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Look } from "../npc/rig";
 import { cleanNick, type WireLook } from "./protocol";
 import { wireExtras } from "../profiles/look"; // (profiles)
+import { SHIRT_BIT, shirtLook } from "../npc/shirt"; // (coat)
 
 const KEY = "levisim.net.v1";
 
@@ -28,6 +29,10 @@ export function randomLook(): WireLook {
 
 const col = (n: number) => new THREE.Color(n);
 export function toLook(w: WireLook): Look {
+  const l = toLook0(w);
+  return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l; // (coat) jacket in a coat check: the under-layer (src/npc/shirt.ts)
+}
+function toLook0(w: WireLook): Look {
   return wireExtras({ // (profiles) hair / build / height / accent + more skin tones from a character look
     jacket: col(w[0]),
     pants: col(w[1]),

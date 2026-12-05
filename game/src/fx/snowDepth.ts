@@ -65,6 +65,13 @@ function vnoise(x: number, z: number): number {
   return mix(mix(h(ix, iz), h(ix + 1, iz), sx), mix(h(ix, iz + 1), h(ix + 1, iz + 1), sx), sz);
 }
 
+/** (xc) extra groomed surfaces not in the masks (the cross-country corridors): 0..1 coverage at x,z */
+let groomedAt: ((x: number, z: number) => number) | null = null;
+/** (xc) src/player/xc.ts registers the XC trail corridors here (only when XC is enabled) */
+export function setGroomedHook(fn: ((x: number, z: number) => number) | null): void {
+  groomedAt = fn;
+}
+
 /** 0..1: how soft / deep the snow is here (1 = untouched powder, 0.3 groomed piste, 0.1 ploughed road). */
 export function snowSoftness(x: number, z: number): number {
   const m = M;
@@ -78,6 +85,7 @@ export function snowSoftness(x: number, z: number): number {
   const yard = sstep(0.08, 0.45, bil(m.yard, m.yRes, 1, 0, x, z, m.half, true));
   let s = 1;
   s = mix(s, 0.3, pcov);
+  if (groomedAt) s = mix(s, 0.3, groomedAt(x, z)); // (xc) groomed XC trails
   s = mix(s, 0.3, path);
   s = mix(s, 0.4, yard);
   s = mix(s, 0.24, lake);

@@ -448,7 +448,79 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 32,
     lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
   },
+  // ---------------------------------------------------------------- (clubs) club signature drinks (sim/clubs.ts)
+  haalarikalja: {
+    name: "Student beer (\"haalarikalja\", plastic cup)",
+    price: 4,
+    intox: 10,
+    fun: 2,
+    lines: ["Lukewarm, foamy, €4. It tastes exactly like student life.", "Half of it goes on your sleeve. That's the overalls' job.", "A guy in orange overalls clinks your plastic cup. Brothers now."],
+  },
+  discopink: {
+    name: "Disco Pinkki (pink vodka lemonade, 1994 recipe)",
+    price: 8,
+    intox: 12,
+    fun: 5,
+    lines: ["It's pink. It glows a little under the UV. So do your teeth.", "Tastes like a bubblegum that went to art school.", "Instant 90s. You feel an urge to wear a bucket hat."],
+  },
+  porsasshot: {
+    name: "Hullu Porsas shot (pink, sweet, dangerous)",
+    price: 5,
+    intox: 14,
+    fun: 4,
+    lines: ["The bartender oinks as you drink it. House rule.", "Strawberry, vodka, regret. In that order.", "Everyone at the bar oinks. You oink back. You belong."],
+  },
+  blacktaiga: {
+    name: "Black Taiga (black vodka + energy, served in the dark)",
+    price: 13,
+    intox: 14,
+    energy: 15,
+    fun: 4,
+    lines: ["Black as the forest at 3 a.m. Your pupils are now the size of dinner plates.", "Tastes like liquorice and a kick drum.", "You can hear the bass in your teeth. Good sign."],
+  },
+  matepakkanen: {
+    name: "Mate-Pakkanen (frosty mate soda, no alcohol)",
+    price: 5,
+    energy: 30,
+    lines: ["Yerba mate and frost. You will dance until Tuesday.", "Every techno person here is drinking this. It's a uniform.", "Your heart does 140 bpm. Locked in."],
+  },
+  magnum: {
+    name: "Bottle service: Kuohari magnum with sparklers (VIP)",
+    price: 120,
+    intox: 22,
+    fun: 18,
+    lines: ["A waitress marches it over with two sparklers and a dead-serious face. The whole club looks. Worth it.", "€120 of fizz. You are a VIP now: Very Indebted Person.", "The sparklers set off nothing, by Finnish law. You still feel like a rap video."],
+  },
+  tuolihissi: {
+    name: "Tuolihissi (hot blueberry shot in a heated cup)",
+    price: 8,
+    intox: 11,
+    warmth: 18,
+    fun: 3,
+    lines: ["Hot, sweet, purple. Like riding the chairlift in a sleeping bag.", "Your fingers thaw. Your judgement does not.", "Blueberry and something strong. Mostly the strong."],
+  },
+  jaalasi: {
+    name: "Ice-glass kossu (served in a glass made of ice)",
+    price: 9,
+    intox: 15,
+    fun: 4,
+    lines: ["The glass is ice. The kossu is colder. Your lips stick to it for a second.", "You drink, then bite the glass. The bartender nods. Correct.", "Clear as the ice bar walls. Hits like a snowplough."],
+  },
 };
+
+/** (clubs) The bar menu of a club, by concept (sim/clubs.ts). Shared drinks first, signatures on top. */
+function clubMenu(concept: string): ItemId[] {
+  switch (concept) {
+    case "disco":
+      return ["haalarikalja", "porsasshot", "discopink", "lonkero", "cider", "kossu", "salmari", "jager", "vodkapatteri", "metri", "water"];
+    case "techno":
+      return ["blacktaiga", "matepakkanen", "gt", "vodkapatteri", "beer", "lonkero", "kossu", "salmari", "kuohari", "water"];
+    case "lodge":
+      return ["tuolihissi", "jaalasi", "beer", "lonkero", "kossu", "fisu", "jager", "teraglogi", "minttu", "metri", "water"];
+    default:
+      return ["beer", "lonkero", "gt", "vodkapatteri", "revontuli", "kossu", "salmari", "jager", "gambina", "kuohari", "metri", "water"];
+  }
+}
 
 export interface MenuEntry {
   kind: "item" | "action";
@@ -505,7 +577,8 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
  * actions for bar-like places. With `hour`, drinks at happy-hour places show the discounted price.
  */
 export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
-  const hh = happyHour(style, hour);
+  const club = style.startsWith("club:") ? style.slice(5) : null; // (clubs) "club:<concept>": the club's own menu
+  const hh = happyHour(club ? "club" : style, hour);
   const d = (id: ItemId): MenuEntry => {
     const e = item(id);
     if (hh && (ITEMS[id].intox ?? 0) > 0) {
@@ -515,6 +588,7 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
     return e;
   };
   const party = [act("kippis", "Round for the house! (€40)"), act("contest", "Drinking contest vs. a local (€20 stake)"), act("roulette", "Shot roulette (€12, one of six is evil)")];
+  if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")]; // (clubs)
   switch (style) {
     case "apres":
     case "bar":

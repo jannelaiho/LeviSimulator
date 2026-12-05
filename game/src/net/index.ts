@@ -22,6 +22,8 @@ import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
 import type { WireInvite } from "./protocol"; // (social)
+import { xcToWire } from "./protocol"; // (xc)
+import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 
@@ -194,6 +196,7 @@ export class Net {
         robbed: (id, nick) => this.onRobbed?.(id, nick),
         parked: (id, pk) => this.onParked?.(id, pk), // (netsync)
         shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch), // (guns)
+        thrown: (id, item, x, y, z, vx, vy, vz) => this.onThrown?.(id, item, x, y, z, vx, vy, vz), // (throw)
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
         invite: (id, nick, inv) => this.onInvite?.(id, nick, inv), // (social)
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok), // (social)
@@ -201,7 +204,7 @@ export class Net {
         status: (s, why) => this.onStatus(s, why),
         feed: (m) => this.onFeed?.(m), // (feed)
       },
-      () => [this.id.nick, this.id.look],
+      () => [this.id.nick, this.wireLook()], // (coat) wireLook: + the "jacket in the narikka" bit
     );
     this.applyLook();
     if (o.titleSlot) this.mountTitle(o.titleSlot);
@@ -224,7 +227,13 @@ export class Net {
 
   /** (profiles) tell the room our outfit changed (this.id.look); no-op offline (the next hello carries it) */
   sendLook(): void {
-    if (this.client.isOnline) this.client.send(["o", this.id.look]);
+    if (this.client.isOnline) this.client.send(["o", this.wireLook()]); // (coat)
+  }
+
+  /** (coat) outgoing look filter (src/player/coatCheck.ts adds the jacket-off bit); identity.look stays untouched */
+  lookWire: ((w: WireLook) => WireLook) | null = null;
+  private wireLook(): WireLook {
+    return this.lookWire ? this.lookWire(this.id.look) : this.id.look;
   }
 
   get playerCount(): number {
@@ -376,6 +385,16 @@ export class Net {
   shotHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["x", id, HIT_SHOT, weapon]);
+  }
+
+  /** (throw) another player threw something (src/player/throwables.ts flies a copy of it). */
+  onThrown?: (id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number) => void;
+  /** (throw) we threw something: launch point (m; interior-local inside) and velocity (m/s). */
+  sendThrow(item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): boolean {
+    if (!this.client.isOnline) return false;
+    const cm = (v: number) => Math.round(v * 100);
+    const sp = (v: number) => Math.max(-3000, Math.min(3000, Math.round(v * 100)));
+    return this.client.send(["t", item, cm(x), cm(y), cm(z), sp(vx), sp(vy), sp(vz)]);
   }
 
   /** A thrown snowball / bottle (weapon index) hit remote player `id`. */
@@ -604,6 +623,8 @@ export class Net {
     flags |= this.emoteBits?.() ?? 0;
     if (veh && !interior) flags |= this.crashBits?.() ?? 0; // (crash) dents / rollover of our car
     flags |= this.weaponBits?.() ?? 0; // held weapon, indoors too (src/interiors draws it in the hand)
+    // (xc) on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
+    if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc) vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
     return [
       Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,
       Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : rideSpeed >= 0 ? rideSpeed : p.speed)) * 100),

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { seatedPose } from "./anim";
-import { lodFor, type Body, type Ctx } from "./common";
+import { lodFor, spawnHidden, unseenR, type Body, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { Vehicles, type TrafficCar } from "./vehicles";
@@ -14,6 +14,7 @@ import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
+import { OUT as WALL, wallsOf } from "./walls"; // (navcol) keep the herd out of buildings
 
 const MAX_DEER = 36;
 const HERDS = 4;
@@ -237,6 +238,7 @@ export class Reindeer {
       const a = r.next() * Math.PI * 2;
       const x = VILLAGE.x + Math.cos(a) * r.range(450, 650), z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
       if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
+      if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue; // (popin) not in plain view
       const h = this.herder;
       h.active = true;
       h.cx = x;
@@ -262,6 +264,11 @@ export class Reindeer {
       d.herd = herd;
       d.x = cx + r.range(-7, 7);
       d.z = cz + r.range(-7, 7);
+      // (navcol) never placed inside a cabin
+      if (wallsOf(this.world).pushOut(d.x, d.z, 0.8)) {
+        d.x = WALL.x;
+        d.z = WALL.z;
+      }
       d.y = this.world.heightAt(d.x, d.z);
       d.yaw = r.next() * 6.28;
       d.v = 0;
@@ -291,6 +298,7 @@ export class Reindeer {
       const side = r.chance(0.5) ? 1 : -1;
       const ang = r.next() * 6.28;
       const cx = x0 + Math.cos(ang) * 12 * side, cz = z0 + Math.sin(ang) * 12 * side;
+      if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue; // (popin) the herd appears out of sight
       this.herdX[herd] = cx;
       this.herdZ[herd] = cz;
       this.placeHerd(herd, cx, cz, 3 + r.int(5));
@@ -354,8 +362,12 @@ export class Reindeer {
         d.blockT = this.rng.range(45, 80);
         // teleport discreetly if far from the target and out of sight
         if (Math.hypot(d.x - d.bx, d.z - d.bz) > 60) {
-          d.x = d.bx + this.rng.range(-25, 25);
-          d.z = d.bz + this.rng.range(-25, 25);
+          const nx = d.bx + this.rng.range(-25, 25), nz = d.bz + this.rng.range(-25, 25);
+          // (popin) "out of sight" now actually checked, both where it vanishes and where it turns up; else it walks there
+          if (unseenR(c, d.x, d.y, d.z, 500, 1) && spawnHidden(c, nx, this.world.heightAt(nx, nz), nz, 500, 40, 1)) {
+            d.x = nx;
+            d.z = nz;
+          } else if (Math.hypot(d.x - d.bx, d.z - d.bz) > 150) d.blocker = false; // too far to walk: maybe next time
         }
       }
     }
@@ -428,6 +440,17 @@ export class Reindeer {
       if (!d.walking) d.v = Math.max(0, d.v - dt);
       d.x += -Math.sin(d.yaw) * d.v * dt;
       d.z += -Math.cos(d.yaw) * d.v * dt;
+      // (navcol) buildings are solid: slide along the wall and turn along it (a herd target behind a cabin moves out)
+      if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
+        d.x = WALL.x;
+        d.z = WALL.z;
+        const s = Math.sin(d.yaw) * WALL.nz - Math.cos(d.yaw) * WALL.nx >= 0 ? 1 : -1;
+        d.yaw += angDiff(d.yaw, Math.atan2(WALL.nz * s, -WALL.nx * s)) * Math.min(1, dt * 3);
+        if (!d.blocker && wallsOf(this.world).pushOut(this.herdX[d.herd], this.herdZ[d.herd], 3)) {
+          this.herdX[d.herd] = WALL.x;
+          this.herdZ[d.herd] = WALL.z;
+        }
+      }
       d.y = this.world.heightAt(d.x, d.z);
       d.phase += d.v * dt * 4.2;
       d.graze += ((d.walking ? 0 : 1) - d.graze) * Math.min(1, dt * 1.2);

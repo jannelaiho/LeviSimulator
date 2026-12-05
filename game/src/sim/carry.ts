@@ -69,7 +69,12 @@ export interface CarryState {
 }
 
 /** use: sip (or smoke when smoke / no drink) · drop: pick up what is in reach, else put down · put: put down only (never picks up; a cigarette before the skis) */
-export type CarryCommand = { a: "use"; smoke?: boolean } | { a: "drop"; put?: boolean };
+export type CarryCommand =
+  | { a: "use"; smoke?: boolean }
+  | { a: "drop"; put?: boolean }
+  /** (throw) the drink left your hand (src/player/throwables.ts) … and landed intact at (x, y, z) outdoors */
+  | { a: "toss" }
+  | { a: "tossLand"; item: ItemId; x: number; y: number; z: number; yaw: number; total: number };
 
 export function carryOf(s: SimState): CarryState {
   if (!s.carry) {
@@ -143,6 +148,21 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
 }
 
 export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): void {
+  if (cmd.a === "toss") {
+    // (throw) whatever was left in it goes everywhere
+    const c = carryOf(s);
+    if (!c.hand) return;
+    if (c.hand.sips > 0) c.spillSeq++;
+    c.hand = null;
+    c.emptyT = 0;
+    return;
+  }
+  if (cmd.a === "tossLand") {
+    // (throw) an intact glass / can lying in the snow: E picks it up again (empty)
+    if (!ITEMS[cmd.item] || s.interior || ![cmd.x, cmd.y, cmd.z, cmd.yaw].every(Number.isFinite)) return;
+    addGround(s, { kind: "drink", x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, item: cmd.item, sips: 0, total: Math.max(1, Math.min(10, Math.round(cmd.total) || 4)) });
+    return;
+  }
   if (cmd.a === "use") {
     const c = carryOf(s);
     if (!cmd.smoke && c.hand) return sip(s);

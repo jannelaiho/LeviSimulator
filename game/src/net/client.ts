@@ -2,6 +2,7 @@
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 import { validInvite, type WireInvite } from "./protocol"; // (social)
 import { validLook } from "./protocol"; // (profiles)
+import { validThrown } from "./protocol"; // (throw)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -27,6 +28,8 @@ export interface NetHandlers {
   loot?(victim: number, nick: string, amount: number): void;
   /** (guns) another player fired a gun (ax/az metres, yaw/pitch radians) */
   shot?(id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number): void;
+  /** (throw) another player threw something: item code, launch point (m), velocity (m/s) */
+  thrown?(id: number, item: number, x: number, y: number, z: number, vx: number, vy: number, vz: number): void;
   /** (netsync) another player's sim moved a parked car (validated payload) */
   parked?(id: number, p: WireParked): void;
   /** (social) another player invited us to an activity (x/z metres) */
@@ -244,6 +247,12 @@ export class NetClient {
         // (netsync) parked car pose from another player
         const pk = typeof m[1] === "number" ? validParked(m, 2) : null;
         if (pk) h.parked?.(m[1] as number, pk);
+        break;
+      }
+      case "T": {
+        // (throw) someone threw what they carried
+        const tv = typeof m[1] === "number" ? validThrown(m, 2) : null;
+        if (tv) h.thrown?.(m[1] as number, tv[0], tv[1] / 100, tv[2] / 100, tv[3] / 100, tv[4] / 100, tv[5] / 100, tv[6] / 100);
         break;
       }
       case "B": // (guns) someone fired

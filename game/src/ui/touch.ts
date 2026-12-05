@@ -14,6 +14,7 @@
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
 import { PHONE, TOUCH } from "./device";
+import { XC_ENABLED } from "../sim/xcTrack"; // (xc)
 import type { Controls } from "../player/controls";
 import { audio } from "../audio";
 
@@ -31,10 +32,14 @@ export interface TouchCtx {
   q: string;
   /** a gun is drawn: show aim */
   gun: boolean;
+  /** (throw) holding something throwable: show the Throw button (hold to wind up, release to throw) */
+  throw?: boolean;
   /** player mode: walk / ski / lift / drive / inside / crashed */
   mode: string;
   /** holding a shot ski: Space = drink on "now" */
   shotski?: boolean;
+  /** (xc) on cross-country skis: the Jump button double-poles */
+  xc?: boolean;
 }
 
 export interface PadKey {
@@ -173,6 +178,7 @@ export class TouchControls {
   private eBtn: HTMLDivElement;
   private qBtn: HTMLDivElement;
   private gBtn: HTMLDivElement;
+  private tBtn: HTMLDivElement; // (throw)
   private jumpBtn: HTMLDivElement;
   private stick: { id: number; x0: number; y0: number; keys: Set<string> } | null = null;
   private looks = new Map<number, { x: number; y: number; x0: number; y0: number; t0: number; moved: boolean }>();
@@ -198,6 +204,7 @@ export class TouchControls {
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
     this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
+    this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // (throw) same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
     this.qBtn = this.button(this.act, "tc-q", "", "KeyQ", "hold");
     this.pad = div("tc-pad", this.el);
@@ -270,11 +277,12 @@ export class TouchControls {
       setLabel(this.eBtn, "E", first(c.e));
       setLabel(this.qBtn, "Q", first(c.q));
       show(this.gBtn, c.gun);
+      show(this.tBtn, !!c.throw && !c.gun); // (throw)
       // the bottom prompt only repeats what the E / Q buttons say: hide it then (keep drive / ice / lift lines)
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const dup = !!pr && (pr.textContent ?? "").split(" · ").every((t) => /^(Hold )?[EQ]:/.test(t.trim()));
       document.documentElement.classList.toggle("tc-dup", dup);
-      const jl = c.shotski ? "Drink" : c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
+      const jl = c.shotski ? "Drink" : c.xc ? "Pole" : c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
     }
@@ -606,6 +614,7 @@ function patchTexts(): void {
   if (tbl) {
     const rows: [string, string][] = [
       ["Left thumb", "Move · push to the rim to run · on skis: up pushes, down brakes, sideways steers"],
+      ...(XC_ENABLED ? [["XC skis", "Hold the stick up: strides in rhythm by itself · Pole: double-pole · down: snowplough"] as [string, string]] : []), // (xc)
       ["Right thumb", "Drag to look around"],
       ["Jump", "Jump · lift: hold to fast-forward · car: handbrake · shot ski: drink on \"now\""],
       ["E", "The obvious thing here (the button says what) · hold: brush / push a car"],

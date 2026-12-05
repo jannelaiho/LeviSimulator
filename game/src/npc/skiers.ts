@@ -5,13 +5,15 @@
 import * as THREE from "three";
 import type { World } from "../types";
 import type { Brawl } from "./fight";
-import { boardPose, crashPose, idlePose, skiPose } from "./anim";
-import { lodFor, slopeLife, unseen, type Body, type Ctx } from "./common";
+import { boardPose, crashPose, idlePose, skiPose, stridePhase, walkPose } from "./anim"; // (skiers) walk off the run-out
+import { lodFor, slopeLife, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
 import { angDiff, clamp, hash01, Rng } from "./rng";
 import type { Role } from "./talk";
+import { spotFree } from "./walls"; // (navcol) no queue / selfie member inside a building
+import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (skiers) run-out glide / walk-off never enters a building
 
 const STEP = 4;
 /** seconds of a fall spent getting back up */
@@ -33,7 +35,7 @@ interface Run {
   rad: number;
 }
 
-interface Skier extends Body {
+interface Skier extends Body, WallMem {
   active: boolean;
   /** visual offset that eases out after a jump in the run position (run hand-offs), so nobody teleports */
   jx: number;
@@ -68,6 +70,25 @@ interface Skier extends Body {
   akja: boolean;
   victim: Look | null;
   groanT: number;
+  /**
+   * (skiers) run-out at the end of a run with no continuation: 0 on the piste, 1 braking (hockey stop / snowplough)
+   * and gliding to its own free spot, 2 standing there, 3 skis off and walking to the lift queue / a hut door /
+   * away, 4 waiting at the queue tail. Despawned once unseen in any of these.
+   */
+  out: number;
+  /** (skiers) run-out goal (1: glide spot, 3: walk target) */
+  gx: number;
+  gz: number;
+  /** (skiers) run-out timer (stand / give up walking) */
+  outT: number;
+  /** (skiers) 1 = the walk ends at a door: go inside (despawn) on arrival; 2 = queue tail: wait; 0 = just away */
+  dest: number;
+  /** (skiers) hockey-stop side (+1 / -1) */
+  stopS: number;
+  /** (skiers) rendered lean: f(speed, smoothed turn rate), clamped, low-passed, 0 when slow */
+  leanS: number;
+  /** (skiers) walk cycle phase */
+  wph: number;
 }
 
 interface QueueMember extends Body {
@@ -192,6 +213,7 @@ export class Skiers {
       v: 0, vTarget: 8, amp: 4, wave: 22, phase: 0, base: 0, yaw: 0, yawRate: 0, board: false, plough: false, fallT: 0,
       fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0, patrol: false, akja: false, victim: null, groanT: 0,
       kind: "person", fight: null, friends: null, jx: 0, jz: 0,
+      out: 0, gx: 0, gz: 0, outT: 0, dest: 0, stopS: 1, leanS: 0, wph: 0, // (skiers)
     };
   }
 
@@ -239,6 +261,9 @@ export class Skiers {
     sk.patrol = false;
     sk.akja = false;
     sk.victim = null;
+    sk.out = 0; // (skiers)
+    sk.leanS = 0;
+    sk.wallT = 0;
     sk.fight = null;
     sk.friends = null;
     sk.kind = role === "kid" ? "kid" : "person";
@@ -254,7 +279,8 @@ export class Skiers {
       const s = r.next() * (run.n - 2) * STEP * (initial ? 1 : 0.4);
       this.at(run, s, pt);
       const d = Math.hypot(pt[0] - c.px, pt[1] - c.pz);
-      if (d > SPAWN_R || (!initial && (d < 120 || !unseen(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760)))) continue;
+      // (popin) out of sight now and over the next few seconds of camera travel (a car on the fell road, a fast skier)
+      if (d > SPAWN_R || (!initial && (d < 120 || !spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 120)))) continue;
       let hot = 0;
       for (let h = 0; h < this.hot.length; h += 2) hot = Math.max(hot, Math.exp(-Math.hypot(pt[0] - this.hot[h], pt[1] - this.hot[h + 1]) / 380));
       if (r.next() > 0.3 + hot) continue;
@@ -305,7 +331,7 @@ export class Skiers {
         if (!initial)
           for (let k = 1; k <= kids; k++) {
             this.at(run, Math.max(0, s - k * 3.2), pt);
-            if (!unseen(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760)) {
+            if (!spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 100)) { // (popin)
               kids = k - 1;
               break;
             }
@@ -349,7 +375,7 @@ export class Skiers {
     const target = Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget);
     let active = 0;
     for (const s of this.skiers) if (s.active) active++;
-    const initial = active === 0;
+    const initial = !!c.fill && active < target; // (popin) fill anywhere only after a camera cut (was: whenever none were active, e.g. the lifts opening in view)
     for (let k = 0; k < (initial ? MAX_SKIERS : 3) && active < target; k++) {
       const s = this.skiers.find((q) => !q.active);
       if (!s) break;
@@ -360,7 +386,7 @@ export class Skiers {
       if (!sk.active) continue;
       const dPl = Math.hypot(sk.x - c.px, sk.z - c.pz);
       const atEnd = !sk.leader && sk.s >= (this.runs[sk.run].n - 1) * STEP - 0.05 && !this.runs[sk.run].next.length;
-      if (dPl > DESPAWN_R || ((atEnd || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
+      if (dPl > DESPAWN_R || ((atEnd || sk.out > 0 || (active > target + 5 && dPl > 200 && !sk.leader)) && unseen(c, sk.x, sk.y, sk.z, 760))) {
         this.kill(sk, c);
         active--;
         continue;
@@ -374,6 +400,11 @@ export class Skiers {
           const fx = Math.sin(sk.yaw), fz = Math.cos(sk.yaw);
           c.say(this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]), sk.x + fx * 2.7, sk.y + 1, sk.z + fz * 2.7, true, "Skier"); // (subtitles) who
         }
+      }
+      if (sk.out > 0) {
+        // (skiers) past the end of the run: brake, glide to a free spot, then walk off (see runOut)
+        this.runOut(sk, c, dt);
+        continue;
       }
       const run = this.runs[sk.run];
       if (sk.leader) {
@@ -428,10 +459,12 @@ export class Skiers {
           active--;
           continue;
         } else {
-          // end of the line but in view: stop and stand around at the bottom (despawned once unseen)
+          // end of the line but in view: (skiers) was "stop dead on the run's last point and stand there": every
+          // skier of the run piled up on that one spot (the Front Slope's ends inside the North chair's station, by
+          // the log hut). Now: hockey stop / snowplough into a spread-out spot of the run-out, then walk off.
           sk.s = (run.n - 1) * STEP - 0.02;
-          sk.v = 0;
-          if (!sk.leader) sk.restT = Math.max(sk.restT, 20);
+          this.startRunOut(sk, run);
+          continue;
         }
       }
       const R = this.runs[sk.run];
@@ -453,6 +486,11 @@ export class Skiers {
       const m = Math.hypot(mx, mz);
       sk.x = tx + sk.jx;
       sk.z = tz + sk.jz;
+      // (skiers) a piste line that grazes a building (run ends at a lift station): slide along the wall, not through it
+      if (this.walls.pushOut(sk.x, sk.z, 0.4) && Number.isFinite(WALL.x + WALL.z)) {
+        sk.x = WALL.x;
+        sk.z = WALL.z;
+      }
       sk.y = this.world.heightAt(sk.x, sk.z);
       if (m > 0.01 && sk.fallT <= 0) {
         const want = Math.atan2(-mx, -mz);
@@ -461,6 +499,7 @@ export class Skiers {
         sk.yaw += turn;
         sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
       } else sk.yawRate *= 0.9;
+      this.lean(sk, dt);
       const fx = -Math.sin(sk.yaw), fz = -Math.cos(sk.yaw);
       sk.slope = Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2);
       sk.edge = Math.sin(sk.phase);
@@ -469,6 +508,229 @@ export class Skiers {
   }
 
   budget = 1;
+
+  // ------------------------------------------------------------ (skiers) lean + run-out
+  private wallsC: Walls | null = null;
+  private get walls(): Walls {
+    return (this.wallsC ??= wallsOf(this.world));
+  }
+
+  /**
+   * (skiers) Rendered carving lean = centripetal angle atan(v * yawRate / g), but: the turn rate is clamped (a
+   * jittering / shoved / blocked skier can show a huge measured rate), the lean fades to 0 below ~2 m/s (nobody
+   * carves at walking pace), it is clamped to ±0.6 rad, and low-passed so it never flips from one side to the other
+   * within a frame. Was: clamp(yawRate * v / 9.8, ±0.75) unfiltered.
+   */
+  private lean(sk: Skier, dt: number, extra = 0): void {
+    const rate = clamp(sk.yawRate, -1.6, 1.6);
+    const fade = clamp((sk.v - 1.5) / 3.5, 0, 1);
+    const want = sk.fallT > 0 || sk.board ? 0 : clamp(Math.atan((rate * sk.v) / 9.8) * fade + extra, -0.6, 0.6);
+    sk.leanS += (want - sk.leanS) * Math.min(1, dt * 5);
+    if (!Number.isFinite(sk.leanS)) sk.leanS = 0;
+  }
+
+  /** (skiers) Reached the end of a run that leads nowhere: pick a free run-out spot and start braking towards it. */
+  private startRunOut(sk: Skier, run: Run): void {
+    const n = run.n;
+    const ex = run.pts[(n - 1) * 2], ez = run.pts[(n - 1) * 2 + 1];
+    const k0 = Math.max(0, n - 4);
+    let dx = ex - run.pts[k0 * 2], dz = ez - run.pts[k0 * 2 + 1];
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    const r = this.rng;
+    // keep the side of the piste it came down on, fan out in front of the run's end
+    const side = Math.sign((sk.x - ex) * -dz + (sk.z - ez) * dx) || (r.chance(0.5) ? 1 : -1);
+    let bx = ex + dx * 4, bz = ez + dz * 4, best = -1;
+    for (let t = 0; t < 14; t++) {
+      const ang = side * r.range(0.15, 1.5) * (t < 8 ? 1 : r.chance(0.5) ? 1 : -1);
+      const dist = r.range(5, 11) + t * 0.8;
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      const gx = ex + (dx * ca - dz * sa) * dist, gz = ez + (dz * ca + dx * sa) * dist;
+      if (this.walls.blocked(gx, gz, 0.9) >= 0) continue;
+      // distance to the nearest other run-out skier's spot / position and to queue members
+      let near = Infinity;
+      for (const o of this.skiers)
+        if (o.active && o !== sk && o.out > 0) near = Math.min(near, Math.hypot(o.gx - gx, o.gz - gz), Math.hypot(o.x - gx, o.z - gz));
+      for (const q of this.queues.values()) for (const m of q) near = Math.min(near, Math.hypot(m.x - gx, m.z - gz) + 0.4);
+      if (near > best) {
+        best = near;
+        bx = gx;
+        bz = gz;
+        if (near > 2.6) break;
+      }
+    }
+    if (best < 0 && this.walls.pushOut(bx, bz, 0.9)) {
+      bx = WALL.x;
+      bz = WALL.z;
+    }
+    sk.out = 1;
+    sk.gx = bx;
+    sk.gz = bz;
+    sk.leader = null; // a ski-school kid stops on its own spot (still in the group for talking)
+    sk.restT = 0;
+    sk.jx = sk.jz = 0;
+    sk.stopS = r.chance(0.5) ? 1 : -1;
+    sk.outT = 0;
+  }
+
+  /** (skiers) The run-out: braking glide to the spot, standing a while, then skis off and walking away. */
+  private runOut(sk: Skier, c: Ctx, dt: number): void {
+    const r = this.rng;
+    if (sk.fallT > 0) {
+      // a fall always resolves: the timer runs out whatever happens, the body stays on the snow
+      sk.fallT -= dt;
+      sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
+    }
+    let mx = 0, mz = 0, extraLean = 0;
+    const yaw0 = sk.yaw;
+    if (sk.out === 1) {
+      const dx = sk.gx - sk.x, dz = sk.gz - sk.z;
+      const d = Math.hypot(dx, dz);
+      // braking: never faster than what stops on the spot (~3 m/s²), plus snow friction
+      const a = sk.plough ? 2 : 3.2;
+      sk.v = Math.max(0, Math.min(sk.v - 0.6 * dt, Math.sqrt(2 * a * Math.max(0, d - 0.2)) + 0.2));
+      if (sk.fallT <= 0 && d > 0.05) {
+        const step = Math.min(d, sk.v * dt);
+        mx = (dx / d) * step;
+        mz = (dz / d) * step;
+        // hockey stop: skis swing across the direction of travel while fast, then square up; plough: straight
+        const head = Math.atan2(-dx, -dz);
+        const across = sk.plough || sk.board ? 0 : clamp((sk.v - 1) / 3, 0, 1) * 1.2 * sk.stopS;
+        sk.yaw += angDiff(sk.yaw, head + across) * Math.min(1, dt * 4);
+        extraLean = across ? -0.12 * sk.stopS * clamp(sk.v / 6, 0, 1) : 0; // edges dug in, leaning into the hill
+      }
+      if (d < 0.3 || (sk.v < 0.15 && sk.fallT <= 0)) {
+        sk.out = 2;
+        sk.v = 0;
+        sk.outT = r.range(4, 14);
+      }
+    } else if (sk.out === 2 || sk.out === 4) {
+      sk.v = 0;
+      if (sk.talkT <= 0 && sk.fallT <= 0) sk.outT -= dt;
+      if (sk.out === 2 && sk.outT <= 0) this.pickWalk(sk);
+      else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
+    } else if (sk.out === 3) {
+      const dx = sk.gx - sk.x, dz = sk.gz - sk.z;
+      const d = Math.hypot(dx, dz);
+      sk.outT -= dt;
+      sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
+      if (d > 0.05) {
+        const step = Math.min(d, sk.v * dt);
+        mx = (dx / d) * step;
+        mz = (dz / d) * step;
+      }
+      if (d < (sk.dest === 1 ? 1.2 : 0.6) || sk.outT <= 0) {
+        if (sk.dest === 1 && d < 1.2) {
+          // went inside the hut (despawn at the door: the walk-in reads as entering)
+          this.kill(sk, c);
+          return;
+        }
+        sk.out = 4;
+        sk.v = 0;
+        sk.outT = 1e9;
+        const l = sk.dest === 2 ? this.world.liftNear(sk.x, sk.z, 150) : null;
+        if (l) {
+          // keep facing the station while waiting (turned to it below)
+          sk.gx = l.points[0][0];
+          sk.gz = l.points[0][1];
+        } else sk.dest = 0;
+      }
+    }
+    // separation: nobody stands inside anyone else (~1.2 m apart), incl. the lift queue
+    let px = 0, pz = 0;
+    for (const o of this.skiers) {
+      if (o === sk || !o.active || o.out === 0) continue;
+      const ox = sk.x + mx - o.x, oz = sk.z + mz - o.z;
+      const d2 = ox * ox + oz * oz;
+      if (d2 > 1.44 || d2 < 1e-8) continue;
+      const d = Math.sqrt(d2);
+      px += (ox / d) * (1.2 - d);
+      pz += (oz / d) * (1.2 - d);
+    }
+    for (const q of this.queues.values())
+      for (const m of q) {
+        const ox = sk.x + mx - m.x, oz = sk.z + mz - m.z;
+        const d2 = ox * ox + oz * oz;
+        if (d2 > 1.0 || d2 < 1e-8) continue;
+        const d = Math.sqrt(d2);
+        px += (ox / d) * (1 - d);
+        pz += (oz / d) * (1 - d);
+      }
+    const pl = Math.hypot(px, pz), pmax = 1.5 * dt;
+    if (pl > pmax) {
+      px *= pmax / pl;
+      pz *= pmax / pl;
+    }
+    // walls: slide along them (shared navcol helper); a standing skier squeezed into one gets pushed out
+    slideMove(this.walls, sk, mx + px, mz + pz, 0.4, sk.out === 3 ? sk : null, dt);
+    if (sk.out === 1 && pl > 0.3) {
+      // its spot got taken: drift the goal along with the shove
+      sk.gx += px;
+      sk.gz += pz;
+    }
+    sk.y = this.world.heightAt(sk.x, sk.z);
+    if (sk.out === 3 && sk.v > 0.1) {
+      const mv = Math.hypot(mx, mz);
+      if (mv > 1e-4) sk.yaw += angDiff(sk.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 6);
+      sk.wph = (sk.wph + stridePhase(sk.v * dt, Math.max(0.3, sk.v))) % (Math.PI * 200);
+    }
+    const turn = angDiff(yaw0, sk.yaw);
+    sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
+    this.lean(sk, dt, extraLean);
+    const fx = -Math.sin(sk.yaw), fz = -Math.cos(sk.yaw);
+    sk.slope = sk.out === 1 ? Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2) : 0;
+  }
+
+  /** (skiers) Done standing around: skis on the shoulder, off to the lift queue's tail, a hut, or away. */
+  private pickWalk(sk: Skier): void {
+    const r = this.rng;
+    const w = this.world;
+    if (sk.akja || sk.fight) {
+      // the rescue sled waits for the snowmobile (till unseen)
+      sk.out = 4;
+      sk.outT = 1e9;
+      return;
+    }
+    sk.out = 3;
+    sk.outT = 60;
+    sk.wallT = 0;
+    const roll = r.next();
+    const lift = roll < 0.45 ? w.liftNear(sk.x, sk.z, 90) : null;
+    if (lift && lift.points.length > 1) {
+      // single file behind the queue (or the station if there's none), one spot per newcomer
+      const [bx, bz] = lift.points[0];
+      const [nx, nz] = lift.points[1];
+      let ux = nx - bx, uz = nz - bz;
+      const ul = Math.hypot(ux, uz) || 1;
+      ux /= ul;
+      uz /= ul;
+      let back = lift.type === "gondola" ? 14 : lift.type === "chair_lift" ? 10.5 : 5;
+      for (const [k, q] of this.queues) if (k.startsWith(lift.id + "|")) for (const m of q) back = Math.max(back, (bx - m.x) * ux + (bz - m.z) * uz + 1.4);
+      let waiting = 0;
+      for (const o of this.skiers) if (o.active && o !== sk && o.out >= 3 && o.dest === 2 && Math.hypot(o.gx - bx, o.gz - bz) < back + 40) waiting++;
+      back += waiting * 1.3;
+      const gx = bx - ux * back, gz = bz - uz * back;
+      if (this.walls.blocked(gx, gz, 0.5) < 0) {
+        sk.gx = gx;
+        sk.gz = gz;
+        sk.dest = 2;
+        return;
+      }
+    }
+    const v = roll < 0.8 ? w.venueNear(sk.x, sk.z, 120) : null;
+    if (v) {
+      sk.gx = v.door[0];
+      sk.gz = v.door[1];
+      sk.dest = 1;
+      return;
+    }
+    // just wander off, away from the slope
+    const a = sk.yaw + r.range(-0.8, 0.8);
+    sk.gx = sk.x - Math.sin(a) * 45;
+    sk.gz = sk.z - Math.cos(a) * 45;
+    sk.dest = 0;
+  }
 
   /** Despawn (the caller made sure sk is unseen). Followers still in view carry on as lone skiers. */
   private kill(sk: Skier, c: Ctx): void {
@@ -556,6 +818,8 @@ export class Skiers {
         seed: r.next() * 100, board: false, act: i === 0 ? 1 : 2, kind: "person", fight: null, friends: null,
       });
     }
+    // (navcol) a viewpoint next to a lift-top hut: whoever would stand inside it stays home
+    for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
     for (const m of out) m.friends = out;
     return out;
   }
@@ -590,6 +854,9 @@ export class Skiers {
       });
       out[i].board = out[i].role === "boarder";
     }
+    // (navcol) the queue runs back from the bottom station: rows that fall inside a building (the station, a
+    // rental hut) are left out
+    for (let i = out.length - 1; i >= 0; i--) if (!spotFree(this.world, out[i].x, out[i].z, 0.3)) out.splice(i, 1);
     return out;
   }
 
@@ -621,7 +888,9 @@ export class Skiers {
         pose.armOutL = pose.armOutR = 0.15;
         pose.legOutL = pose.legOutR = 0.02;
         pose.headYaw = Math.sin(c.time * 0.7) * 0.5;
-        c.batch.add(bx, this.world.heightAt(bx, bz), bz, sk.yaw + Math.PI, pose, sk.victim, lod);
+        // (skiers) in the sled, which the rig draws 2.7 m behind at the patrol's own height: was heightAt(bx, bz), so
+        // on a slope (or by the hut at the bottom) the victim lay ~1 m above / below the sled, horizontal in mid-air
+        c.batch.add(bx, sk.y, bz, sk.yaw + Math.PI, pose, sk.victim, lod);
       }
       if (B && B.pose(sk, pose, c.time)) {
         pose.skis = sk.board ? 0 : 1;
@@ -643,14 +912,21 @@ export class Skiers {
         sk.fa.apply(pose, yaw, sk.look.scale ?? 1, c.time);
         if (sk.board) pose.board = true;
         else pose.skis = 3;
+      } else if (sk.out >= 3 && !sk.akja) {
+        // (skiers) skis / board off: on the shoulder, walking to the queue / hut, or waiting at the queue tail
+        sk.fa = null;
+        if (sk.out === 3 && sk.v > 0.1) walkPose(pose, sk.wph, sk.v / (sk.look.scale || 1));
+        else idlePose(pose, c.time, 3, sk.seed);
+        pose.skis = sk.board ? 0 : 2;
+        pose.board = false;
       } else if (sk.board) {
         sk.fa = null;
         boardPose(pose, sk.v > 1 ? Math.cos(sk.phase) : 0, sk.slope, c.time, sk.seed);
         yaw += Math.PI / 2;
       } else {
         sk.fa = null;
-        const lean = clamp((sk.yawRate * sk.v) / 9.8, -0.75, 0.75);
-        skiPose(pose, sk.v > 0.5 ? lean : 0, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);
+        // (skiers) smoothed, speed-faded lean (see lean()); was clamp(yawRate * v / 9.8, ±0.75) raw
+        skiPose(pose, sk.leanS, sk.v > 12 ? 0.6 : 0, sk.plough ? 1 : 0, sk.slope, c.time, sk.seed);
         if (sk.v < 0.5) {
           pose.torsoPitch = 0.1;
           pose.hipL = pose.hipR = 0.15;

@@ -15,6 +15,9 @@ import { polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { BUDGET } from "../render/budget"; // (mobile)
+import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap"; // (slopemap)
+import { LOW_END } from "../ui/device"; // (slopemap)
+import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (slopemap) lit XC trails on the board
 
 const CHUNK = 300;
 /** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
@@ -521,6 +524,15 @@ export class Props {
   square: [number, number] = [VILLAGE[0], VILLAGE[1]];
   solidMat!: THREE.MeshLambertMaterial;
   signMat!: THREE.MeshLambertMaterial;
+  // (slopemap) the real-data slope map boards: own hi-res texture, own builders (board face + per-board "you are here" pin)
+  private smView: SlopeMapView;
+  private sm: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture };
+  private mapB: Chunked;
+  private pinB: Chunked;
+  private mapMat!: THREE.MeshLambertMaterial;
+  private pinMat!: THREE.MeshLambertMaterial;
+  /** (slopemap) board positions (world x, z of the board, its facing yaw) */
+  readonly slopeMaps: { x: number; z: number; yaw: number }[] = [];
   glowMat!: THREE.MeshBasicMaterial;
   flameMat!: THREE.MeshBasicMaterial;
   private flameTime = { value: 0 };
@@ -563,6 +575,10 @@ export class Props {
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas();
+    this.mapB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
+    this.pinB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
+    this.smView = slopeMapView(hf, f); // (slopemap)
+    this.sm = slopeMapTexture(LOW_END ? 0.5 : 1); // (slopemap) drawn later by drawSlopeMap()
 
     // reserve doorways and lamp posts first
     for (const d of town.doors) this.occ.add(d.x + d.nx * 1.2, d.z + d.nz * 1.2, d.venue ? 1.3 : 1.2);
@@ -854,6 +870,31 @@ export class Props {
     this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c; void s;
   }
+  /** (slopemap) Slope map face (3.0 x 2.1 m, front faces +z of the prop frame) + this board's own "you are here" pin. */
+  private slopeMapBoard(x: number, z: number, y: number, yaw: number, wx: number, wz: number): void {
+    const w = 3.0, h = 2.1, vb = 1 - SM_BOARD_H / SM_H;
+    this.mapB.at(x, z).add(new Proto([{ geo: atlasQuad(w, h, [0, vb, 1, 1], 0, 0, 0.035), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+    this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
+    this.slopeMaps.push({ x: wx, z: wz, yaw });
+    const [u, v] = this.smView.uv(wx, wz);
+    const lx = (u - 0.5) * w, ly = ((v - vb) / (1 - vb) - 0.5) * h;
+    if (Math.abs(lx) > w / 2 || Math.abs(ly) > h / 2) return;
+    const [px, py, pw, ph] = SM_PIN;
+    const sw = (pw / SM_W) * w, sh = (ph / SM_BOARD_H) * h;
+    const rect = [px / SM_W, 1 - (py + ph) / SM_H, (px + pw) / SM_W, 1 - py / SM_H];
+    this.pinB.at(x, z).add(new Proto([{ geo: atlasQuad(sw, sh, rect, lx, ly + sh / 2, 0.045), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
+  }
+  /** (slopemap) Paint the slope map texture, time-sliced (call once the forest density is known). */
+  drawSlopeMap(forestDensity: (x: number, z: number) => number): void {
+    const xc = XC_ENABLED ? xcNet(this.f).trails : [];
+    drawSlopeMapSliced(this.sm.canvas, { hf: this.hf, f: this.f, view: this.smView, forest: forestDensity, xc, scale: LOW_END ? 0.5 : 1 }, (ms) => {
+      this.sm.texture.needsUpdate = true;
+      (window as unknown as { __slopeMap?: unknown }).__slopeMap = { canvas: this.sm.canvas, boards: this.slopeMaps, ms }; // (slopemap) debug handle
+      console.info("[world] slope map board texture", Math.round(ms), "ms main-thread work (time-sliced)");
+    });
+  }
+  /** (slopemap) debug: the board canvas */
+  get slopeMapCanvas(): HTMLCanvasElement { return this.sm.canvas; }
   /** Textured cloth flag hoisted on a pole at (x, y, z) (y = middle of the hoist), flying along the prop frame's +x. */
   private flagCloth(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number): void {
     const rect = this.atlas.rect[name];
@@ -1110,7 +1151,7 @@ export class Props {
       const mx = bx - dx * (q0 + depth + 3) + sx * (halfW + 4), mz = bz - dz * (q0 + depth + 3) + sz * (halfW + 4);
       if (this.free(mx, mz, 2.0, 0.5, true)) {
         this.put(P.trailMap, mx, mz, yawDown, { builder: this.far });
-        this.signQuad("map", 3.0, 2.1, mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, false);
+        this.slopeMapBoard(mx + Math.sin(yawDown) * 0.03, mz + Math.cos(yawDown) * 0.03, this.y(mx, mz) + 1.75, yawDown, mx, mz); // (slopemap) was signQuad("map")
         this.q.addBox(mx, mz, 1.75, 0.25, yawDown);
         this.occ.add(mx, mz, 2.2);
         this.count("trailMaps");
@@ -1776,6 +1817,12 @@ export class Props {
     const signMat = new THREE.MeshLambertMaterial({ map: this.atlas.texture, emissiveMap: this.atlas.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
     applyGlow(signMat, glowU, this.hf.half, { scale: 0.8 });
     this.signMat = signMat;
+    // (slopemap) board face + pins: same lit-sign look, own texture; pins cut out with alphaTest
+    this.sm.texture.anisotropy = 8;
+    this.mapMat = new THREE.MeshLambertMaterial({ map: this.sm.texture, emissiveMap: this.sm.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
+    applyGlow(this.mapMat, glowU, this.hf.half, { scale: 0.8 });
+    this.pinMat = new THREE.MeshLambertMaterial({ map: this.sm.texture, emissiveMap: this.sm.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25, alphaTest: 0.5 });
+    applyGlow(this.pinMat, glowU, this.hf.half, { scale: 0.8 });
     // (flags) same look as the signs, plus the cloth flutter
     const flagMat = new THREE.MeshLambertMaterial({ map: this.atlas.texture, emissiveMap: this.atlas.texture, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.25 });
     applyGlow(flagMat, glowU, this.hf.half, { scale: 0.8 });
@@ -1834,6 +1881,8 @@ export class Props {
     add(this.far, solidMat, "props-far");
     add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
+    add(this.mapB, this.mapMat, "slope-maps", 0, NEAR_RANGE); // (slopemap)
+    add(this.pinB, this.pinMat, "slope-map-pins", 0, NEAR_RANGE); // (slopemap)
     add(this.flagB, flagMat, "prop-flags");
     for (const o of this.group.children) if (o.name === "prop-flags") hookFlagMesh(o as THREE.Mesh, flagDepth);
     add(this.glowB, glowMat, "prop-lights");
@@ -1864,6 +1913,7 @@ export class Props {
   setNight(n: number): void {
     this.signMat.emissiveIntensity = 0.18 + 0.35 * n;
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
+    this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n; // (slopemap) a touch brighter: it is read up close
     this.solidMat.color.setScalar(1 + 0.25 * n);
     if (this.xmas) (this.xmas.material as THREE.PointsMaterial).opacity = 0.55 + 0.45 * n;
   }

@@ -13,6 +13,8 @@ import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
+import { wxCrowd } from "../weather/runtime"; // (wx) (season) traffic follows the weather and the season
+import { wx } from "../weather/state"; // (wx) slower traffic, ploughs out after a blizzard
 
 type VType = 0 | 1 | 2 | 3 | 4 | 5 | 6; // car, taxi, bus, snowmobile, snowplough truck, piste groomer, police van
 const CAP = [34, 8, 4, 10, 2, 6, 2];
@@ -502,7 +504,7 @@ export class Vehicles {
   /** Snowcats crawl up the pistes in the evening and night, grooming. */
   private updateGroomers(c: Ctx): void {
     const h = ((c.hour % 24) + 24) % 24;
-    const on = (h >= 17 || h < 8) && this.runs.length > 0;
+    const on = (h >= 17 || h < 8 || wx.kind === "powder") && this.runs.length > 0; // (wx) groomers out on the fresh-powder morning
     const target = on ? Math.round(MAX_GROOMERS * c.budget) : 0;
     let n = 0;
     for (const g of this.groomers) if (g.active) n++;
@@ -579,6 +581,18 @@ export class Vehicles {
       if (along > 0 && along < LEN[v.type] / 2 + r && side < TRAFFIC_WID[v.type] / 2 + r * 0.6) return v;
     }
     return null;
+  }
+  /** (npcsit) the nearest ski bus / tour coach (type 2, traffic or scripted) within r of (x, z), for people waiting at a shelter */
+  busNear(x: number, z: number, r: number): TrafficCar | null {
+    let best: TrafficCar | null = null, bd = r;
+    for (const l of [this.list, this.props] as TrafficCar[][])
+      for (const v of l) {
+        if (!v.active || v.type !== 2 || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
+        if ((v as { willStop?: boolean }).willStop && Math.abs(v.v) >= 0.5) continue; // (join) the ski bus line (src/bus/line.ts) about to stop: noticed once it stands
+        const d = Math.hypot(v.x - x, v.z - z);
+        if (d < bd) (bd = d), (best = v);
+      }
+    return best;
   }
   /** (deer) length / width of a traffic vehicle type */
   static dims(type: number): [number, number] {
@@ -772,7 +786,7 @@ export class Vehicles {
     const h = ((c.hour % 24) + 24) % 24;
     const traffic = h < 5 ? 0.25 : h < 7 ? 0.4 : h < 22 ? 1 : 0.6;
     const roadDensity = clamp(this.near.length / 60, 0, 1);
-    const target = Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget);
+    const target = Math.min(MAX_VEHICLES, Math.round(MAX_VEHICLES * traffic * roadDensity * c.budget * wxCrowd("traffic"))); // (wx) (season)
     this.updateGroomers(c);
     this.updatePolice(c);
     let active = this.activeCount;
@@ -816,7 +830,7 @@ export class Vehicles {
       // (sled) a snowmobile that has slowed / stopped for you waits while you stand right beside it (the rider
       // glares at you instead of revving off), so you can walk up and hijack it like a stopped car
       if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
-      let want = Math.min(v.vmax, Math.max(0, (free - 2.2) * 0.9));
+      let want = Math.min(v.vmax * wx.traffic, Math.max(0, (free - 2.2) * 0.9)); // (wx) slower in a blizzard
       if (v.type === 3) want = Math.min(want, this.sledBendV(net, v)); // (sledturn) ease off for bends
       const acc = want < v.v ? 6 : 2;
       v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3); // (vehicles) brake lights (held while stopped)

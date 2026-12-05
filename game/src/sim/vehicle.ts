@@ -8,6 +8,9 @@
  * DriveState.heat = how often the poliisi pull you over). While a pursuit is on, a poliisi car follows
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
+import { aboveVehicle } from "./climb"; // (climb)
+import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { wx } from "../weather/state"; // (wx) blizzard snow / cold frost on cars, cold starts
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
 import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
 import { sleep } from "./stats";
@@ -227,15 +230,20 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         toast(s, `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`);
       }
       v.entered = true;
+      // (fix3) the hints below wait until the theft / hot-wire line (pushed just above) has gone: one toast at a time
       if ((v.screen ?? 0) > 0.4 || ((v.frost ?? 0) > 0.5 && VEHICLE_SPECS[v.kind].enclosed)) {
-        toast(s, v.kind === "snowmobile" // (sled) no windows to clear on a snowmobile
+        s.events.push({ text: v.kind === "snowmobile" // (sled) no windows to clear on a snowmobile
           ? "You sit down in a cold cushion of snow and peer over a frosted windscreen. (Get off and hold E next to it to brush the seat and screen.)"
-          : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", "bad");
+          : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", kind: "bad", after: true });
       }
       if (st(s).hasSkis) {
-        toast(s, kind === "snowmobile" ? "You strap your skis to the snowmobile rack." : kind === "kicksled" ? "You balance your skis on the kick sled seat. Wobbly." : "Your skis go in the boot. Carefully. Mostly.");
+        s.events.push({ text: kind === "snowmobile" ? "You strap your skis to the snowmobile rack." : kind === "kicksled" ? "You balance your skis on the kick sled seat. Wobbly." : "Your skis go in the boot. Carefully. Mostly.", kind: "info", after: true });
       }
       d.current = v.id;
+      if (wx.kind === "cold" && wx.k > 0.4 && VEHICLE_SPECS[v.kind].enclosed && v.kind !== "kicksled") { // (wx) −30: slow to start
+        coldCrank = 2.5 + 2 * (v.frost ?? 0);
+        s.events.push({ text: "Rrr… rrr… rrrrr… The engine thinks about it at −30. (It'll catch in a few seconds. The block heater cable is still plugged in, by the way.)", kind: "info", after: true });
+      }
       v.rolling = false;
       p.butt = false; // (sled) straight off skis / a butt-slide onto a snowmobile
       p.mode = "drive";
@@ -509,6 +517,10 @@ export function stepDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return; // (crash) spinning / flying / tumbling / on its roof: no driving
+  if (coldCrank > 0) { // (wx) cold snap: the engine cranks for a while before it catches
+    coldCrank -= dt;
+    inp = { ...inp, forward: 0 };
+  }
   const sp = VEHICLE_SPECS[v.kind];
   const drunk = s.stats.intox / 100;
   const time = s.time; // game minutes (1 per real second)
@@ -1053,6 +1065,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       const qs = VEHICLE_SPECS[q.kind];
       const dx = p.x - q.x, dz = p.z - q.z;
       if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
+      if (CLIMB_ENABLED && aboveVehicle(s, q.y, q.kind)) continue; // (climb) standing on it / climbing it, not walking into it
       // oriented box push-out
       const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw);
       const lf = dx * fx + dz * fz;
@@ -1072,7 +1085,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     }
     // (police) the poliisi van is solid too (was: you could walk straight through it)
     const pc = d.police;
-    if (pc) {
+    if (pc && !(CLIMB_ENABLED && aboveVehicle(s, w.heightAt(p.x, p.z), "police"))) { // (climb) up on the van
       const ps = VEHICLE_SPECS.police;
       const dx = p.x - pc.x, dz = p.z - pc.z;
       const fx = -Math.sin(pc.yaw), fz = -Math.cos(pc.yaw), rx = Math.cos(pc.yaw), rz = -Math.sin(pc.yaw);
@@ -1927,6 +1940,8 @@ export function visibilityLoss(v: VehicleState): number {
   return Math.min(1, Math.max(v.screen ?? 0, frost * 0.85));
 }
 
+/** (wx) cold-start crank time left (s) */
+let coldCrank = 0;
 const SNOW_RATE = 1 / 2400; // a fully clean parked car is buried again in ~40 game minutes
 const FROST_RATE = 1 / 900;
 
@@ -1947,9 +1962,10 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   for (const v of d.vehicles) {
     if (v === cur) continue;
     // it always snows a little in Lapland in December
-    v.snow = Math.min(1, (v.snow ?? 0) + SNOW_RATE * dt);
-    v.screen = Math.min(1, (v.screen ?? 0) + SNOW_RATE * dt);
-    if (VEHICLE_SPECS[v.kind].enclosed) v.frost = Math.min(1, (v.frost ?? 0) + FROST_RATE * dt);
+    v.snow = Math.min(1, (v.snow ?? 0) + SNOW_RATE * wx.carSnow * dt); // (wx) a blizzard buries parked cars fast
+    v.screen = Math.min(1, (v.screen ?? 0) + SNOW_RATE * wx.carSnow * dt);
+    if (VEHICLE_SPECS[v.kind].enclosed) v.frost = Math.min(1, (v.frost ?? 0) + FROST_RATE * wx.carFrost * dt); // (wx) −30 frost
+    if (wx.kind === "blizzard" && wx.k > 0.6 && !v.buried && (v.snow ?? 0) >= 1 && VEHICLE_SPECS[v.kind].enclosed) v.buried = true; // (wx) dig it out after
   }
   if (cur) {
     const spd = Math.abs(cur.speed);
@@ -1970,10 +1986,10 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
         s.stats.fun += spd > 14 ? 2 : 0.5;
         toast(s, spd > 14
           ? pick(s, [
-              `You lean out of the window at ${Math.round(spd * 3.6)} km/h and swipe the windscreen with your sleeve. Steering: optional.`,
-              "Wipers on maximum, blower on hurricane, half your body out of the window. Rally Finland would be proud.",
+              `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
+              "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
             ])
-          : pick(s, ["Wipers on max, blower on full, sleeve on the glass. Lapland car wash: drive-through edition.", "You reach out and swipe. The snow fights back. You win, mostly."]), "info");
+          : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]), "info");
       }
       if (Math.max(cur.screen ?? 0, VEHICLE_SPECS[cur.kind].enclosed ? cur.frost ?? 0 : 0) < 0.02 && wasLean > 0.9 && d.snowMsgCd <= 0) {
         d.snowMsgCd = 30;
@@ -1985,7 +2001,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       toast(s, cur.kind === "snowmobile" ? "The snowmobile's little windscreen is caked white. You ride with your head stuck out to the side like a dog." : pick(s, [ // (sled)
         "You can't see a thing. Finnish law says clear ALL windows, by the way.",
         "Driving by Braille. The wipers are doing their best. Their best is not enough.",
-        "Visibility: one wiper-shaped slice of Lapland. Hold Q to lean out and swipe it clear.",
+        "Visibility: one wiper-shaped slice of Lapland. Hold Q for max wipers.",
       ]), "bad");
     }
   }

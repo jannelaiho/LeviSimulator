@@ -24,6 +24,7 @@ import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
 import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // (solid) turns along walls / fences, stays off the lake ice
 import { audio } from "../audio";
+import { wx } from "../weather/state"; // (wx) wildlife takes cover in a blizzard
 
 /** Minutes of outdoor play away from the village between random encounters (uniform in [min, max]). */
 export const BEAR_INTERVAL_MIN: [number, number] = [5, 9]; // (bear tune) was [15, 25]: players should actually meet one
@@ -498,7 +499,7 @@ export class Bears {
     // the encounter clock: outdoors, away from the village, slower at night
     if (dt > 0 && outside && Math.hypot(c.px - BEAR_VILLAGE.x, c.pz - BEAR_VILLAGE.z) > BEAR_VILLAGE.r + 100 && !this.list.some((b) => b.active)) {
       const h = ((c.hour % 24) + 24) % 24;
-      this.wildT += dt * (h >= 21 || h < 7 ? BEAR_NIGHT_RATE : 1);
+      this.wildT += dt * (h >= 21 || h < 7 ? BEAR_NIGHT_RATE : 1) * wx.wildlife; // (wx)
       if (this.wildT >= this.nextT) {
         if (this.trySpawn(c)) {
           this.wildT = 0;

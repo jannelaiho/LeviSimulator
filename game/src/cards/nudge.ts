@@ -10,6 +10,7 @@
  *     or walk into a venue; never while skiing / driving / on a lift, in a minigame or with a weapon out.
  * Only DOM decoration: it reads the pack count each frame (4 Hz) and decorates elements other modules own.
  */
+import { notify, setPacks } from "../ui/notif"; // (notif)
 import type { SimState } from "../sim";
 
 const CSS = `
@@ -90,12 +91,16 @@ export class PackNudge {
     this.t = 0;
     const now = performance.now();
     const n = playing ? packs : 0;
-    if (this.n >= 0 && n > this.n) this.pulse(); // a new pack: one pulse
+    if (this.n >= 0 && n > this.n) {
+      this.pulse(); // a new pack: one pulse
+      notify({ app: "cards", key: "cards", text: "A bufo pack to open", many: (k) => `${k} bufo packs to open` }); // (notif) a phone notification too
+    }
     this.n = n;
     if (n > 0 && s && playing) this.remind(s, now);
     const pulsing = now < this.pulseUntil;
     // desktop chip
-    const show = n > 0 && !this.touch;
+    const merged = setPacks(n, now < this.pulseUntil); // (notif) one chip under the clock: "Phone N · Packs M · O" (src/ui/notif.ts)
+    const show = n > 0 && !this.touch && !merged;
     this.chip.style.display = show ? "" : "none";
     if (show) {
       const tl = this.hudRoot.querySelector(".hud-tl"); // under the clock

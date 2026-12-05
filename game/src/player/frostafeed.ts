@@ -13,6 +13,7 @@ import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_KEY_RE, FEED_PAGE, type FeedPost } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
+import { notify } from "../ui/notif"; // (notif) phone notifications
 
 const STORE = "levi.feed";
 /** (frosta) a post counts for achievements / daily challenges only this long after the last counted one (anti-spam) */
@@ -88,6 +89,7 @@ const CSS = `
 .fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:6px 12px 4px;background:#c0202c;color:#fff;font:700 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;box-shadow:0 2px 6px #0004}
 .fg-pill.show{display:block}
 .fg-end{font-size:11px;opacity:.6;text-align:center;padding:6px 0 10px}
+.fg-post.fg-hi{outline:3px solid #c0202c;outline-offset:3px} /* (notif) the post a notification opened */
 .ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 2px currentColor} /* (frosta) the camera, one obvious tap from the feed */
 `;
 
@@ -189,6 +191,9 @@ export class FrostaFeed {
   private likeToast = { t: 0, n: 0, last: "" };
   /** (frosta) "post:nick" likes already counted this session */
   private likesIn = new Set<string>();
+  /** (notif) like milestones already told ("post:n") · a post to scroll to once the feed has loaded */
+  private told = new Set<string>();
+  private want = 0;
   /** last server reply (tests) */
   lastError = "";
 
@@ -344,6 +349,10 @@ export class FrostaFeed {
     if (m[0] === "p" && typeof m[1] === "number") {
       if (this.st.mine.includes(m[1])) return;
       if (this.view && m[1] > this.newest) this.view.pill.classList.add("show");
+      else if (!this.view && m[1] > this.st.seen && typeof m[2] === "string" && m[2] !== this.o.net.id.nick) {
+        // (notif) a post by somebody else: one line (a burst becomes "N new photos")
+        notify({ app: "feed", key: "feed.post", text: `${m[2].slice(0, 16)} posted a photo`, many: (n) => `${n} new photos on Frostagram`, item: m[1] });
+      }
     } else if (m[0] === "l" && typeof m[1] === "number" && typeof m[3] === "number") {
       const likes = m[3];
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
@@ -355,6 +364,12 @@ export class FrostaFeed {
       if (first) (this.likesIn.add(lk), stat({ k: "likeIn" }));
       const others = likes - (this.st.selfLiked.includes(m[1]) ? 1 : 0);
       stat({ k: "best", n: others });
+      // (notif) a like (once per liker per post) and a like milestone, as phone notifications; the old toast when they're off
+      const ms = [5, 10, 25, 50, 100].includes(others) && !this.told.has(`${m[1]}:${others}`);
+      if (ms) this.told.add(`${m[1]}:${others}`);
+      if (ms && notify({ app: "feed", key: "feed.milestone", text: `Your photo hit ${others} likes`, item: m[1] })) return;
+      if (first && notify({ app: "feed", key: "feed.like", text: `${String(m[2] ?? "Someone").slice(0, 16)} liked your photo`, many: (n) => `${n} new likes on your photos`, item: m[1] })) return;
+      if (!first) return;
       // quiet + coalesced: at most one toast every 8 s
       const now = performance.now();
       const who = String(m[2] ?? "Someone").slice(0, 16);
@@ -410,6 +425,11 @@ export class FrostaFeed {
     void this.load(gen, true);
   }
 
+  /** (notif) scroll to this post when the feed next loads (opened from a notification) */
+  focus(id: number): void {
+    this.want = id;
+  }
+
   /** Leaving the feed screen: drop observers and image references. */
   teardown(): void {
     if (!this.view) return;
@@ -446,6 +466,15 @@ export class FrostaFeed {
       this.oldest = this.oldest ? Math.min(this.oldest, p.id) : p.id;
     }
     this.hasMore = !!r.more;
+    if (fresh && this.want) { // (notif) opened from a notification: that post, highlighted
+      const el = v.list.querySelector<HTMLElement>(`.fg-post[data-id="${this.want}"]`);
+      this.want = 0;
+      if (el) {
+        el.classList.add("fg-hi");
+        requestAnimationFrame(() => el.scrollIntoView({ block: "start" }));
+        setTimeout(() => el.classList.remove("fg-hi"), 2500);
+      }
+    }
     if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest, this.save()); // (frosta)
     v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first: Camera, Space, Post.";
     // the sentinel may still be in view after a short page: keep going

@@ -179,6 +179,10 @@ export class Phone {
   calls?: (el: HTMLElement) => void;
   /** (meetup) Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
   meetupTaxi?: (id: number, nick: string) => boolean;
+  /** (notif) src/ui/notif.ts: the home screen's list · O while a banner shows (true = handled) · an app was opened (its notifications are seen) */
+  homeExtra?: (scr: HTMLElement) => void;
+  notifKey?: () => boolean;
+  onShow?: (app: string) => void;
   /** (frosta) what is in frame at a snap (main.ts: the forest's animalInFrame), kept with the post for achievements */
   inFrame?: () => string | null;
   /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
@@ -255,6 +259,15 @@ export class Phone {
     this.open(app);
   }
 
+  /** (notif) open the phone at an app (and item) from a notification: feed (post id), scores, cards, calls (WhatsSnow) */
+  openAt(app: string, item?: number | string): void {
+    if (app === "feed" && typeof item === "number") this.feed.focus(item);
+    const to: App =
+      app === "feed" ? (this.o.net.client.isOnline ? "feed" : "home") : app === "scores" && this.scoresApp ? "scores" : app === "cards" && this.cardsApp ? "cards" : app === "calls" ? "friends" : "home";
+    if (this.app) this.show(to);
+    else this.open(to);
+  }
+
   get isOpen(): boolean {
     return this.app !== null;
   }
@@ -295,6 +308,7 @@ export class Phone {
     this.el.classList.toggle("show", app !== "selfie");
     this.sf.classList.toggle("show", app === "selfie");
     this.refreshT = 0;
+    if (app !== "home") this.onShow?.(app === "selfie" ? "feed" : app === "friends" ? "calls" : app); // (notif)
     this.fit(); // (phonebig)
     this.render(true);
   }
@@ -335,6 +349,7 @@ export class Phone {
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app) {
       if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
+      if (this.notifKey?.()) return true; // (notif) a notification banner on screen: O opens it
       if (this.onOpenKey?.()) return true; // (fix3) a pack offer on screen: O opens straight into it
       this.open();
       return true;
@@ -507,6 +522,7 @@ export class Phone {
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>1–${apps.length} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
+    this.homeExtra?.(this.scr); // (notif) the notification list under the tiles (src/ui/notif.ts)
   }
 
   // ---- Ruber (taxi)

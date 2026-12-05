@@ -130,7 +130,9 @@ export interface World {
   /** Is this point on a road/street/path (packed snow, walkable)? */
   isOnRoad(x: number, z: number): boolean;
   /** Push a circle (player) out of building footprints. Mutates pos.x / pos.z. Returns true if a collision happened. */
-  collide(pos: THREE.Vector3, radius: number): boolean;
+  collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean; // (climb) feetY (on foot): things whose top is below the feet don't block
+  /** (climb) climbable things (obstacles with a height, buildings) near x,z: src/world/queries.ts climbShapes */
+  climbShapes?(x: number, z: number, r: number, out: import("./sim/climbShape").ClimbShape[]): number;
   /** (banks) metres of ploughed bank / wall drift snow above the bare terrain at x,z (0 = none). src/world/snowBanks.ts */
   snowBankAt?(x: number, z: number): number;
   /** (banks) the bank height field itself (debug) */

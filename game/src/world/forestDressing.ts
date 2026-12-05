@@ -17,6 +17,11 @@ import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
 import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours)
 import { tourKeepClear } from "../tours/sites"; // (tours) no logs / saplings / huts on the tour trails
+import { SLEDHILL_ENABLED } from "../sledhill/flag"; // (sled)
+import { onSite as sledOnSite } from "../sledhill/site"; // (sled)
+import { addThinPole } from "./thinSolids"; // (solid2)
+import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { openYardHit } from "./openYards/dress"; // (yards) no saplings / shrubs through the open-area dressing
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
@@ -316,6 +321,7 @@ export class ForestDressing {
         const x = x1 + nx * (rd.width / 2 + 1.2), z = z1 + nz * (rd.width / 2 + 1.2);
         if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 150) continue;
         this.signs.push(x, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2);
+        addThinPole(x, z, 0.06, "trailSign", true); // (solid2) the sign post
       }
     }
   }
@@ -325,7 +331,9 @@ export class ForestDressing {
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
     if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false; // (tours)
+    if (SLEDHILL_ENABLED && sledOnSite(x, z, 8 + r)) return false; // (sled) no reindeer fences / huts / tracks on the sled hill
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
+    if (YARDS_ENABLED && openYardHit(x, z, r + 0.3)) return false; // (yards)
     return true;
   }
   private clearOfTrunks(x: number, z: number, r: number): boolean {
@@ -450,7 +458,7 @@ export class ForestDressing {
       if (this.ok(ax, az, 3.5) && this.clearOfTrunks(ax, az, 3.2) && this.flat(ax, az, 3)) {
         this.put(out, K.Hut, ax, az, ayaw, 1, 1, 1, 0, -0.1);
         this.put(out, K.Woodpile, ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, ayaw + Math.PI / 2, 1, 1, 1, 0, -0.05);
-        if (!this.solid.has(key)) this.q.addBox(ax, az, 2.2, 1.7, ayaw), this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2), this.solid.add(key); // (solid) + its woodpile
+        if (!this.solid.has(key)) this.q.addBox(ax, az, 2.2, 1.7, ayaw), this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2, 1.2), this.solid.add(key); // (solid) + its woodpile ((climb) 1.2 m)
       }
     } else if (r < 0.04) {
       if (this.ok(ax, az, 1.6) && this.clearOfTrunks(ax, az, 1.4)) {
@@ -480,7 +488,7 @@ export class ForestDressing {
           S.set(l, 1, 1);
           M.compose(P, Q, S);
           for (let i = 0; i < 16; i++) out[K.Rail].push(M.elements[i]);
-          if (fenceNew) this.q.addBox((x + px) / 2, (z + pz) / 2, l / 2, 0.06, Math.atan2(-(z - pz), x - px)); // (solid)
+          if (fenceNew) this.q.addBox((x + px) / 2, (z + pz) / 2, l / 2, 0.06, Math.atan2(-(z - pz), x - px), 1.1); // (solid) (climb) vaultable
         }
         px = x;
         pz = z;
@@ -488,7 +496,7 @@ export class ForestDressing {
     } else if (r < 0.12) {
       if (this.ok(ax, az, 1.2) && this.clearOfTrunks(ax, az, 1.1)) {
         this.put(out, K.Woodpile, ax, az, ayaw, 1, 1, 1, 0, -0.05);
-        if (!this.solid.has(key)) this.q.addBox(ax, az, 1.0, 0.5, ayaw), this.solid.add(key); // (solid) a stacked woodpile
+        if (!this.solid.has(key)) this.q.addBox(ax, az, 1.0, 0.5, ayaw, 1.2), this.solid.add(key); // (solid) a stacked woodpile ((climb) 1.2 m)
       }
     }
     return this.pack(out);

@@ -18,7 +18,9 @@ export interface SimWorld {
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
-  collide(pos: Vec3, radius: number): boolean;
+  collide(pos: Vec3, radius: number, feetY?: number): boolean; // (climb) feetY: on foot, what is below the feet doesn't block
+  /** (climb) climbable obstacles / buildings near x,z (sim/climbShape.ts). Optional: absent = nothing to climb. */
+  climbShapes?(x: number, z: number, r: number, out: import("./climbShape").ClimbShape[]): number;
   /** (solid) on foot only: pushes pos out of lamp posts and sign / flag / banner poles (src/world/thinSolids.ts). Optional: absent = none. */
   collideThin?(pos: Vec3, radius: number): boolean;
   /** (banks) metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
@@ -116,6 +118,12 @@ export interface PlayerState {
   wade?: number;
   /** (banks) 0..1 clambering up a bank face (render hint: effort pose) */
   climb?: number;
+  /** (sit) sitting on an outdoor bench / chair (sim/sit.ts; render hint too: src/player/sit.ts). Absent = standing. */
+  bench?: import("./sit").BenchSeat | null;
+  /** (climb) vault / mantle / hang / pull-up / slap in progress (sim/climb.ts; render hint too). Absent = none. */
+  clm?: import("./climb").ClimbAct | null;
+  /** (climb) standing on a climbable top (car roof, shed, wall); you ride along if it moves. Absent = on the ground. */
+  perch?: import("./climb").Perch | null;
   /** (banks) trip-into-a-bank cooldown (s) */
   bankHit?: number;
   /** (liftexit) dropping off a lift mid-ride: airborne until it lands, then the landing / fall (sim/liftExit.ts) */
@@ -145,6 +153,14 @@ export type ToastKind = "info" | "good" | "bad" | "drunk";
 export interface Toast {
   text: string;
   kind: ToastKind;
+  /** (fix3) a lesser line: the HUD holds it back until no other toast is on screen (at most ~12 s) */
+  after?: boolean;
+  /** (fix3) ms on screen (default from the text's length, at most 5.5 s) */
+  life?: number;
+  /** (fix3) UI-only (hud.toast direct, never from the sim): trusted markup instead of text (keycaps), and a tap /
+   *  click action (the card pack "open it now" offer) */
+  html?: string;
+  tap?: () => void;
 }
 
 export interface SimState {
@@ -196,6 +212,8 @@ export interface SimState {
   coat?: import("./coat").CoatState;
   /** (tours) day trips: the paid booking, personal bests, trip memories (src/tours/state.ts; old saves lack it) */
   tours?: import("../tours/state").ToursState;
+  /** (things) fires you fed / grills you lit (local), hand warmers, the Nosto ATM account, a jammed vending machine (src/things/sim.ts; old saves lack it) */
+  things?: import("../things/sim").ThingsState;
 }
 
 /** Continuous input sampled each tick. */
@@ -216,6 +234,8 @@ export interface SimInput {
   speedMul?: number;
   /** (xc) forward comes from the touch stick: XC strides keep their own rhythm while it's held (sim/xc.ts) */
   xcAuto?: boolean;
+  /** (shoot) a gun is shouldered (src/player/guns.ts steer): walk at 0.45, no sprint, the body keeps facing the aim */
+  aim?: boolean;
 }
 
 export type ItemId =
@@ -278,6 +298,8 @@ export type Command =
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */
   | { type: "sit"; seat: number }
+  /** (sit) outdoors: sit on a bench / chair (null = stand up), sim/sit.ts */
+  | import("./sit").SitCommand
   /** (pee) go for a pee outdoors / use the WC indoors (sim/pee.ts) */
   | import("./pee").PeeCommand
   /** (bargames) darts / arm wrestling result (sim/bargames.ts) */
@@ -293,4 +315,6 @@ export type Command =
   /** (coat) hand in / collect the jacket at the coat check (sim/coat.ts) */
   | { type: "coat"; cmd: import("./coat").CoatCommand }
   /** (skis) SkiBuddy delivery handover / re-issue lost rental skis (sim/skiHire.ts) */
-  | import("./skiHire").SkiHireCommand;
+  | import("./skiHire").SkiHireCommand
+  /** (climb) an officer saw you up on a car / roof (sim/climb.ts) */
+  | import("./climb").ClimbCommand;

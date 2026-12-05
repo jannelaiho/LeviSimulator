@@ -420,7 +420,7 @@ export class SkiHire {
     }
     // solid: the player and the sim walk round it
     for (const h of this.huts) {
-      P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw);
+      P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
       const rx = h.x + Math.cos(h.yaw) * 3.6, rz = h.z - Math.sin(h.yaw) * 3.6;
       P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
     }

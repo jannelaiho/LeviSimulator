@@ -39,15 +39,16 @@ export function makeSimWorld(world: World): SimWorld {
       }
       return rRes;
     },
-    collide(pos: Vec3, r: number) {
+    collide(pos: Vec3, r: number, feetY?: number) {
       tmpP.set(pos.x, pos.y, pos.z);
-      const hit = world.collide(tmpP, r);
+      const hit = world.collide(tmpP, r, feetY); // (climb) feetY
       pos.x = tmpP.x;
       pos.z = tmpP.z;
       return hit;
     },
     collideThin: (pos: Vec3, r: number) => collideThin(pos, r), // (solid)
     snowBankAt: (x, z) => world.snowBankAt?.(x, z) ?? 0, // (banks)
+    climbShapes: (x, z, r, out) => world.climbShapes?.(x, z, r, out) ?? 0, // (climb)
     liftPath(id: string) {
       if (paths.has(id)) return paths.get(id)!;
       const lift = world.features.lifts.find((l) => l.id === id);

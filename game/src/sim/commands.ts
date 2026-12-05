@@ -1,4 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
+import { wx } from "../weather/state"; // (wx) braver avanto at −30
+import { applyClimbCommand } from "./climb"; // (climb)
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
 import { clamp, pick, toast, quip, skipTime } from "./state"; // (clock) skipTime
 import { sleep } from "./stats";
@@ -18,7 +20,17 @@ import { CLUB_DOOR, clubConcept } from "./clubs"; // (clubs) door policy per clu
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import { applySkiHireCommand, noteRental } from "./skiHire"; // (skis)
 import { exitLift } from "./liftExit"; // (liftexit)
+import { applySit } from "./sit"; // (sit)
 import type { Command, ItemId, SimState, SimWorld } from "./types";
+
+/** (sweepfix) somewhere worth sliding down on your butt: off the streets, on a piste or a slope of ≈ 6° or more */
+export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">, x: number, z: number): boolean {
+  if (w.isOnRoad(x, z)) return false;
+  if (w.pisteAt(x, z)) return true;
+  const gx = (w.heightAt(x + 1.5, z) - w.heightAt(x - 1.5, z)) / 3;
+  const gz = (w.heightAt(x, z + 1.5) - w.heightAt(x, z - 1.5)) / 3;
+  return Math.hypot(gx, gz) > 0.1;
+}
 
 export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
   if (s.blackout) return;
@@ -89,6 +101,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       break;
     }
 
+    case "benchSit": // (sit) outdoor seats (sim/sit.ts)
+      applySit(s, cmd, w);
+      break;
+
     case "sit": {
       const it = s.interior;
       if (p.mode !== "inside" || !it) return;
@@ -108,6 +124,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "walk";
         p.vx = p.vy = p.vz = 0;
       } else if (p.mode === "walk") {
+        if (!st.hasSkis && !cmd.butt && !buttSlope(w, p.x, p.z)) return; // (sweepfix) plain Q without skis: only on a slope (Shift+Q / the wheel: anywhere)
         if (!st.hasSkis || cmd.butt) {
           // no skis (or Shift+Q): sit down and slide on your butt
           p.mode = "ski";
@@ -208,8 +225,13 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applySkiHireCommand(s, cmd, w);
       break;
 
+    case "climbSeen": // (climb) sim/climb.ts
+      applyClimbCommand(s, cmd);
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
+      p.clm = p.perch = null; // (climb)
       p.liftId = null;
       p.venueId = null;
       s.interior = null;
@@ -306,6 +328,10 @@ function act(s: SimState, action: string, w: SimWorld): void {
       st.hangover = clamp(st.hangover - 20, 0, 100);
       st.fun += 8;
       skipTime(s, 5); // (clock)
+      if (wx.kind === "cold" && wx.k > 0.4) { // (wx) −30: the hole freezes over while you stand there
+        st.fun += 10;
+        return say(s, "AVANTO AT −30. The hole has to be re-chopped first. You go in, your hair freezes into a helmet on the way out, the locals nod: you are one of them now.", "good");
+      }
       return say(s, pick(s, AVANTO_LINES), "good");
     default:
       return partyAct(s, action as PartyAction, w); // kippis, contest, roulette, mosh, surf, request (sim/party.ts)

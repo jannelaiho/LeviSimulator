@@ -34,18 +34,18 @@ const app = (p, name, ms = 8000) => until(p, (n) => window.__levi.phone.app === 
 const key = async (p, code, screen) => { await p.keyboard.press(code); return app(p, screen); };
 /** the feed screen finished loading its first page */
 const feedLoaded = (p) => until(p, () => window.__levi.phone.app === "feed" && !!document.querySelector(".fg-list") && !/Loading/.test(document.querySelector(".fg-end")?.textContent ?? "Loading"), null, 15000);
-const openFeed = async (p) => { await key(p, "KeyG", "feed"); return feedLoaded(p); };
+const openFeed = async (p) => { if ((await p.evaluate(() => window.__levi.phone.app)) !== "feed") await key(p, "KeyG", "feed"); return feedLoaded(p); }; // (frosta) online, Frostagram opens on the feed
 const postIds = (p) => p.evaluate(() => [...document.querySelectorAll(".fg-post")].map((e) => Number(e.dataset.id)));
 const sheetOpen = (p) => p.evaluate(() => window.__levi.phone.feed.sheetOpen);
 
 const [A, B] = await Promise.all([player(), player()]);
 // B opens the feed first (posts of earlier suite runs may be there)
-check((await key(B, "KeyO", "home")) && (await key(B, "Digit3", "selfie")) && (await openFeed(B)), "B: phone → Frostagram → feed loaded");
+check((await key(B, "KeyO", "home")) && (await key(B, "Digit3", "feed")) && (await openFeed(B)), "B: phone → Frostagram → feed loaded");
 await shot(B, "1_B_feed_empty");
 const before = await postIds(B);
 console.log("B feed before:", before.length, "older post(s);", await B.evaluate(() => document.querySelector(".fg-end")?.textContent));
 // A snaps + posts
-check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "selfie")), "A: phone → selfie camera");
+check((await key(A, "KeyO", "home")) && (await key(A, "Digit3", "feed")) && (await key(A, "KeyC", "selfie")), "A: phone → Frostagram feed → C: selfie camera"); // (frosta) feed first
 await A.keyboard.press("Digit2"); // emote 2 for the photo
 await A.waitForTimeout(500);
 await A.keyboard.press("Space");
@@ -116,12 +116,12 @@ const reported = await until(B, () => [...document.querySelectorAll(".fg-gone")]
 console.log("B after report:", await B.evaluate(() => document.querySelector(".fg-gone")?.textContent), "server said", await flagged);
 check(!!reported && (await flagged) === 200, "B reported the post: hidden at once, server took the report");
 // B reopens: reported post stays hidden for B, still visible for A
-await key(B, "Escape", "home"); await key(B, "Digit3", "selfie");
+await key(B, "Escape", "home"); await key(B, "Digit3", "feed");
 check(!!(await openFeed(B)), "B: feed reloaded");
 const bIds = await postIds(B);
 console.log("B posts after reopen:", bIds.length);
 check(!bIds.includes(id), `the reported post stays hidden for B (${bIds.length} posts listed, ${before.length} before the test)`);
-await key(A, "Escape", "home"); await key(A, "Digit3", "selfie");
+await key(A, "Escape", "home"); await key(A, "Digit3", "feed");
 check(!!(await openFeed(A)), "A: feed reloaded");
 const aIds = await postIds(A);
 console.log("A posts after B's report:", aIds.length);

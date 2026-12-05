@@ -12,7 +12,7 @@ page.on("crash", () => errors.push("PAGE CRASHED"));
 // (Playwright's WebKit build for Linux may come without WebGL 2 on a machine with no GPU: then there is no game)
 await page.goto(`${BASE}/manifest.webmanifest`).catch(() => {}); // (rc) a page of the site that exists (unknown paths are 404s now)
 if (!(await page.evaluate(() => !!document.createElement("canvas").getContext("webgl2")).catch(() => false))) await skip(browser, "ios: this WebKit has no WebGL 2 here (no GPU?), the game cannot start");
-await page.goto(`${BASE}/?debug`);
+await page.goto(`${BASE}/?debug&season=off&wx=calm`);
 const titleIn = (ms) => page.waitForSelector(".title.show", { timeout: ms }).then(() => true, () => false);
 let title = await titleIn(100000 * SLOW);
 if (!title) {

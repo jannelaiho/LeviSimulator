@@ -4,7 +4,7 @@ import { chromium } from "playwright";
 import { BASE, GPU_ARGS, check, finish, until, shot, startNew, waitTitle, watchErrors, checkNoErrors } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
-await page.goto(`${BASE}/?debug`);
+await page.goto(`${BASE}/?debug&season=off&wx=calm`);
 await waitTitle(page);
 await shot(page, "1_title");
 check(true, "title screen shown");

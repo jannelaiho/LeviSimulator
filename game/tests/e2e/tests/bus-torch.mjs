@@ -1,0 +1,30 @@
+// (join) bus, part 2 of 2: the torchlight descent. A takes a torch at the top, B sees it lit, a fall puts it out.
+import { check, finish, until, untilNode, shot, worldTo, sharedClock } from "../lib.mjs";
+import { errorsOk } from "../helpers/part.mjs";
+import { openPair } from "../helpers/bus.mjs";
+const { browser, A, B, tp, prompt } = await openPair();
+
+// ---- torchlight descent: A takes a torch at the top, B sees it
+await sharedClock(A);
+const torch = await A.evaluate(() => { const r = window.__levi.events.rules; const d = Math.floor(window.__levi.state.time / 1440) + 1; const h = [...r.plan(d), ...r.plan(d + 1)].find((q) => q.kind === "torch" && q.start > window.__levi.state.time - 1); const p = r.P.torch.path.pts[0]; return h ? { start: h.start % 1440, x: p[0], z: p[1] } : null; });
+if (check(!!torch, "a torchlight descent is on the plan")) {
+  for (const P of [A, B]) await worldTo(P, torch.start - 6);
+  await tp(A, torch.x + 3, torch.z + 3, 0);
+  await tp(B, torch.x + 8, torch.z + 8, Math.PI * 0.75);
+  await A.waitForTimeout(1200);
+  const pr = await prompt(A);
+  check(/torch/i.test(pr), `E prompt at the top (${JSON.stringify(pr)})`);
+  await A.keyboard.press("KeyE");
+  check(!!(await until(A, () => window.__join.ev.torch?.lit, null, 3000)), "torch taken and lit");
+  const idA = await A.evaluate(() => window.__leviNet.selfId);
+  const seenT = await untilNode(() => B.evaluate((id) => { const r = window.__leviNet.remotes.map.get(id); return !!r?.cur && (r.cur.vcol & 0xf0000f) === 0x100003 && window.__join.view.stats.drawn > 0; }, idA), 15000, 200);
+  check(!!seenT, "B sees A's lit torch (join code, torch drawn in the hand)");
+  await shot(B, "torch_seen");
+  // a fall puts it out
+  await A.evaluate(() => { window.__levi.state.player.mode = "crashed"; });
+  check(!!(await until(A, () => !window.__join.ev.torch?.lit, null, 3000)), "a fall puts the torch out");
+}
+
+errorsOk("A", A, false);
+errorsOk("B", B, false);
+await finish(browser);

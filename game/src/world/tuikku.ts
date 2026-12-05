@@ -25,7 +25,7 @@ import { Chunked } from "./mesh";
 import { addSeat } from "./seats";
 import { quality } from "../render/quality";
 import { TUIKKU_BUILDING, TUIKKU_PAVILION, tuikkuPlan, type TuikkuPlan } from "./tuikkuPlan";
-import { setTuikkuViewSource } from "./tuikkuView";
+import { panoStats, setTuikkuViewSource } from "./tuikkuView";
 
 // ------------------------------------------------------------------ town.ts hook
 /** town.ts: throwaway builders for the buildings drawn here (null for every other building). */
@@ -327,6 +327,8 @@ export class TuikkuSite {
   private constructor(plan: TuikkuPlan, hf: Heightfield, q: WorldQueries, glow: GlowMap, lights: LightSource[], glowU: GlowUniforms, town: THREE.Group) {
     this.plan = plan;
     this.group.name = "tuikku";
+    this.group.userData.pano = panoStats; // debug: how the window view painting went
+    this.group.userData.plan = plan; // debug: deck / stair / seats for checks
     this.detail.name = "tuikku-detail";
     const H = (x: number, z: number) => hf.heightAt(x, z);
     const stone = new G(), wood = new G(), solid = new G(), glass = new G(), glowG = new G(), det = new G();

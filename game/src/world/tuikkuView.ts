@@ -8,7 +8,8 @@
  *
  * Two canvases (day = the game's blue polar-noon twilight, night = stars, a faint aurora, the lit village) on one
  * cylinder around the room; a patched MeshBasicMaterial blends them by the hour and greys the distance out in
- * overcast / a blizzard (alpha = how far away a pixel is). Painted once, on first entering (~100 ms).
+ * overcast / a blizzard (alpha = how far away a pixel is). Painted once, in idle slices after the world loads
+ * (finished on the spot if someone walks in first).
  */
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
@@ -24,7 +25,19 @@ export interface ViewSource {
 let src: ViewSource | null = null;
 export function setTuikkuViewSource(s: ViewSource): void {
   src = s;
+  // paint the view in the background, a few ms per idle slice, so walking in does not stall on it
+  if (typeof window === "undefined") return;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const tick = (dl?: { timeRemaining(): number }) => {
+    if (tuikkuPanoramaStep(dl ? Math.min(10, Math.max(3, dl.timeRemaining())) : 4)) return;
+    if (ric) ric(tick, { timeout: 250 });
+    else window.setTimeout(tick, 40);
+  };
+  window.setTimeout(() => tick(), 3000);
 }
+
+/** How the painting went: total main-thread ms, slices, done. */
+export const panoStats = { ms: 0, slices: 0, done: false, syncMs: 0 };
 
 /** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6) */
 export const PANO = { R: 60, y0: -40, y1: 45, eye: 1.6, W: 2048, H: 768 };
@@ -48,11 +61,43 @@ function hash(a: number, b: number): number {
   return s - Math.floor(s);
 }
 
-let painted: { day: THREE.CanvasTexture; night: THREE.CanvasTexture } | null = null;
+type Pano = { day: THREE.CanvasTexture; night: THREE.CanvasTexture };
+let painted: Pano | null = null;
+let job: { c: number; col: (c: number) => void; finish: () => Pano } | null = null;
 
-/** The two panorama textures (null without the world source). */
-export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.CanvasTexture } | null {
+/** The two panorama textures (null without the world source); finishes any unpainted columns right now. */
+export function tuikkuPanorama(): Pano | null {
   if (painted) return painted;
+  const t0 = performance.now();
+  job ??= startPano();
+  if (!job) return null;
+  while (job.c < PANO.W) job.col(job.c++);
+  painted = job.finish();
+  job = null;
+  panoStats.syncMs = performance.now() - t0;
+  panoStats.ms += panoStats.syncMs;
+  panoStats.done = true;
+  return painted;
+}
+
+/** Paint columns for up to `budgetMs`; true once the view is done. */
+export function tuikkuPanoramaStep(budgetMs: number): boolean {
+  if (painted) return true;
+  const t0 = performance.now();
+  job ??= startPano();
+  if (!job) return false;
+  while (job.c < PANO.W && performance.now() - t0 < budgetMs) job.col(job.c++);
+  if (job.c >= PANO.W) {
+    painted = job.finish();
+    job = null;
+    panoStats.done = true;
+  }
+  panoStats.ms += performance.now() - t0;
+  panoStats.slices++;
+  return !!painted;
+}
+
+function startPano(): { c: number; col: (c: number) => void; finish: () => Pano } | null {
   if (!src || typeof document === "undefined") return null;
   const { plan, heightAt, density, features, half } = src;
   const { W, H, R, y0, y1, eye } = PANO;
@@ -106,7 +151,7 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
   const curv = (d: number) => (d * d) / (2 * 6371000) * 0.87;
   const farEl = Math.atan2(230 - eyeY - curv(30000), 30000);
 
-  for (let c = 0; c < W; c++) {
+  const col = (c: number): void => {
     // direction of this column: cylinder local (sin θ, cos θ) -> world through the interior frame's yaw
     const th = ((c + 0.5) / W) * Math.PI * 2;
     const lx = Math.sin(th), lz = Math.cos(th);
@@ -117,10 +162,10 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
       const el = elOf(row), i = (row * W + c) * 4;
       const up = Math.max(0, el) / 0.6;
       const south = Math.max(0, Math.cos(((bearing - 180) * Math.PI) / 180));
-      // day: the game's polar-noon twilight, peach / pink glow low in the south
+      // day: the game's polar-noon twilight (lavender, as world/sky.ts), peach / pink glow low in the south
       const glow = Math.exp(-Math.max(0, el) * 7) * (0.35 + 0.65 * south);
-      let r = 0.36 + 0.42 * glow, g = 0.48 + 0.25 * glow, b = 0.72 + 0.05 * glow;
-      r = r * (1 - up) + 0.2 * up; g = g * (1 - up) + 0.3 * up; b = b * (1 - up) + 0.58 * up;
+      let r = 0.5 + 0.42 * glow, g = 0.5 + 0.18 * glow, b = 0.74 - 0.02 * glow;
+      r = r * (1 - up) + 0.3 * up; g = g * (1 - up) + 0.33 * up; b = b * (1 - up) + 0.62 * up;
       put(dd, i, r * 255, g * 255, b * 255, 255);
       // night: navy, stars, a faint aurora curtain in the north
       const h = Math.exp(-Math.max(0, el) * 5);
@@ -155,11 +200,11 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
       const isFell = row < lowRow;
       if (isFell) {
         const t = (row - fellRow) / Math.max(1, lowRow - fellRow);
-        put(dd, i, (0.78 - t * 0.12) * 255, (0.82 - t * 0.1) * 255, (0.9 - t * 0.06) * 255, 255);
+        put(dd, i, (0.72 - t * 0.1) * 255, (0.71 - t * 0.1) * 255, (0.86 - t * 0.06) * 255, 255);
         put(nd, i, (0.2 - t * 0.05) * 255, (0.24 - t * 0.05) * 255, (0.34 - t * 0.06) * 255, 255);
       } else {
         const t = Math.min(1, (row - lowRow) / 30);
-        put(dd, i, (0.58 - 0.12 * t) * 255, (0.64 - 0.12 * t) * 255, (0.76 - 0.1 * t) * 255, 255);
+        put(dd, i, (0.55 - 0.12 * t) * 255, (0.55 - 0.12 * t) * 255, (0.72 - 0.1 * t) * 255, 255);
         put(nd, i, (0.07 - 0.02 * t) * 255, (0.09 - 0.02 * t) * 255, (0.15 - 0.03 * t) * 255, 255);
       }
     }
@@ -184,9 +229,9 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
         const fo = Math.min(1, density(x, z) * 1.15);
         const speck = fo > 0.15 ? (hash(Math.floor(x / 3), Math.floor(z / 3)) < fo * 0.8 ? 1 : 0.45) : 0;
         const tree = Math.min(1, fo * 0.55 + speck * 0.4 * Math.min(1, 900 / d));
-        let r = (0.93 * (1 - tree) + 0.3 * tree) * lit, g = (0.95 * (1 - tree) + 0.36 * tree) * lit, b = (1.0 * (1 - tree) + 0.38 * tree) * lit;
+        let r = (0.8 * (1 - tree) + 0.24 * tree) * lit, g = (0.81 * (1 - tree) + 0.28 * tree) * lit, b = (0.95 * (1 - tree) + 0.36 * tree) * lit;
         const haze = 1 - Math.exp(-d / 4200);
-        r = r * (1 - haze) + 0.7 * haze; g = g * (1 - haze) + 0.76 * haze; b = b * (1 - haze) + 0.88 * haze;
+        r = r * (1 - haze) + 0.68 * haze; g = g * (1 - haze) + 0.68 * haze; b = b * (1 - haze) + 0.85 * haze;
         // night: moonlit blue snow, black forest, lit pistes
         const gx = Math.floor((x + half) / PC), gz = Math.floor((z + half) / PC);
         const onPiste = gx >= 0 && gz >= 0 && gx < pn && gz < pn && pisteR[gz * pn + gx] === 1;
@@ -227,10 +272,10 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
     // nearest pixels (below the first sample: the deck / the snow right under the windows)
     for (let row = Math.max(0, order.length ? order[0].row1 : ybuf); row < H; row++) {
       const i = (row * W + c) * 4;
-      put(dd, i, 0.86 * 255, 0.89 * 255, 0.95 * 255, 102);
+      put(dd, i, 0.8 * 255, 0.81 * 255, 0.93 * 255, 102);
       put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 102);
     }
-  }
+  };
   // soften the hard sample edges a touch: the far land rows are only a few pixels tall
   const mk = (img: ImageData): THREE.CanvasTexture => {
     const cv = document.createElement("canvas");
@@ -243,8 +288,7 @@ export function tuikkuPanorama(): { day: THREE.CanvasTexture; night: THREE.Canva
     t.anisotropy = 4;
     return t;
   };
-  painted = { day: mk(day), night: mk(night) };
-  return painted;
+  return { c: 0, col, finish: () => ({ day: mk(day), night: mk(night) }) };
 }
 
 export interface PanoUniforms {
@@ -271,7 +315,7 @@ export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUnifo
         vec4 nT = texture2D( uNightMap, vMapUv );
         float far = clamp( ( dT.a - 0.4 ) / 0.6, 0.0, 1.0 );
         vec3 c = mix( dT.rgb, nT.rgb, uN );
-        c = mix( c, c * vec3( 1.1, 1.06, 0.98 ) + vec3( 0.03, 0.025, 0.0 ), uSun * ( 1.0 - uN ) );
+        c = mix( c, c * vec3( 1.16, 1.18, 1.1 ) + vec3( 0.03, 0.03, 0.02 ), uSun * ( 1.0 - uN ) );
         vec3 grey = mix( vec3( 0.62, 0.66, 0.72 ), vec3( 0.05, 0.06, 0.09 ), uN );
         c = mix( c, grey, uCloud * far * 0.85 );
         c = mix( c, grey * 1.08, uWhite * ( 0.4 + 0.6 * far ) );

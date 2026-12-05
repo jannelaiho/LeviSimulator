@@ -4,6 +4,7 @@
  * shovellers, kids with sledges, skiers carrying skis, a guided tourist group with a flag, and late
  * at night: drunks making snow angels, hugging lamp posts, and a conga line between the bars.
  */
+import { wxCrowd } from "../weather/runtime"; // (wx) (season) crowds follow the weather and the season
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
 import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
@@ -16,6 +17,9 @@ import { angDiff, clamp, hash01, Rng } from "./rng";
 import { CLUB_DOOR, clubConcept } from "../sim/clubs"; // (clubs) per-club door queues
 import type { Role } from "./talk";
 import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (navcol) building collision for every walker
+import { Sitters, type SitState } from "./sitters"; // (npcsit) walkers sit on the outdoor seats
+import type { Visit } from "./sitSchedule"; // (npcsit2)
+import { smokeOverlay } from "./smoking"; // (bum2)
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -30,8 +34,12 @@ const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 
-interface Ped extends Body {
+export interface Ped extends Body { // (npcsit) exported for src/npc/sitters.ts
   active: boolean;
+  /** (npcsit) seat being walked to / sat on (src/npc/sitters.ts), the next look round for one, the jump-up blend */
+  st?: SitState | null;
+  sitT?: number;
+  stUp?: { ox: number; oz: number; yaw: number; h: number; t: number; k0: number } | null;
   look: Look;
   seed: number;
   /** 0 walking the network, 1 heading into a door, 2 coming out of a door */
@@ -68,6 +76,8 @@ interface Ped extends Body {
   cgHX?: number;
   cgHZ?: number;
   cgR?: number;
+  /** (social) walking with the player (src/social/npcs.ts sets the point to walk to every frame; null = normal life) */
+  soc?: { x: number; z: number; spd: number; face?: boolean } | null;
 }
 
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
@@ -116,11 +126,16 @@ export class Pedestrians {
 
   /** (navcol) building footprints for NPC collision (src/npc/walls.ts) */
   private walls: Walls;
+  /** (npcsit) walkers sitting on benches / chairs (src/npc/sitters.ts) */
+  readonly sit: Sitters;
+  private lastCtx: Ctx | null = null;
   constructor(private world: World, seed: number) {
     this.walls = wallsOf(world);
     this.rng = new Rng(seed);
     const f = world.features;
     this.net = new RoadNet(f.roads, WALK_KINDS);
+    this.sit = new Sitters(world, this.walls, this.net, new Rng(seed + 17), () => this.brawl); // (npcsit)
+    this.sit.spawn = (x, z, yaw, v) => this.spawnSitter(x, z, yaw, v); // (npcsit2) scheduled sitters
     const n = this.net.segR.length;
     this.segW = new Float32Array(n);
     for (let s = 0; s < n; s++) {
@@ -251,7 +266,10 @@ export class Pedestrians {
   }
 
   private free(): Ped | null {
-    for (const q of this.peds) if (!q.active) return q;
+    for (const q of this.peds) if (!q.active) {
+      if (q.st || q.stUp) this.sit.forget(q); // (npcsit)
+      return q;
+    }
     return null;
   }
 
@@ -291,6 +309,8 @@ export class Pedestrians {
     p.pauseT = 0;
     p.fight = null;
     p.friends = null;
+    if (p.st || p.stUp) this.sit.forget(p); // (npcsit)
+    p.sitT = undefined;
   }
 
   private follower(L: Ped, c: Ctx, adult = true): Ped | null {
@@ -435,10 +455,12 @@ export class Pedestrians {
 
   update(c: Ctx): void {
     this.refreshNear(c);
+    this.lastCtx = c; // (npcsit)
+    this.sit.update(c); // (npcsit) walking to a seat / seated / getting up (fight states lift them off first)
     const hour = c.hour;
     const life = streetLife(hour);
     const density = clamp(this.nearSum / 9000, 0, 1);
-    const target = Math.round(MAX_PEDS * life * density * c.budget);
+    const target = Math.min(MAX_PEDS, Math.round(MAX_PEDS * life * density * c.budget * wxCrowd("ped"))); // (wx) (season)
     let active = 0;
     for (const p of this.peds) if (p.active) active++;
     // (popin) fill anywhere only right after a camera cut (c.fill); a crowd that ran down to zero (left the
@@ -471,12 +493,16 @@ export class Pedestrians {
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
       const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ)); // (popin) people ahead of a fast car stay
-      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && unseen(c, p.x, p.y, p.z))) {
+      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st && unseen(c, p.x, p.y, p.z))) { // (npcsit2) !p.st: scheduled sitters stay
         this.deactivate(p);
         active = this.activeCount;
         continue;
       }
-      if (p.leader || p.fight) continue;
+      if (p.leader || p.fight || p.st) continue; // (npcsit) p.st: moved by src/npc/sitters.ts
+      if (p.soc) { // (social) tagging along with the player: src/social/npcs.ts steers
+        this.stepSocial(p, c, dt);
+        continue;
+      }
       p.talkT -= dt;
       p.lifeT += dt;
       if (p.conga && p.lifeT > 150 && dPl > 60 && unseen(c, p.x, p.y, p.z)) {
@@ -500,6 +526,7 @@ export class Pedestrians {
       } else p.dodge = Math.max(0, p.dodge - dt * 0.6);
 
       let mx = 0, mz = 0;
+      // (npcsit2) walkers no longer decide to sit on their own: src/npc/sitters.ts brings in the shared schedule's sitters
       if (p.mode === 0) {
         const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
         // dead end: advance() has already turned the cursor round. Vanish only when unseen; in view just walk back.
@@ -578,7 +605,7 @@ export class Pedestrians {
     if (this.pcOn) this.updatePlayerConga(c); // (conga) the player's own conga line (phantom head + recruits)
     // followers
     for (const p of this.peds) {
-      if (!p.active || !p.leader || p.fight) continue;
+      if (!p.active || !p.leader || p.fight || p.st) continue; // (npcsit)
       const L = p.leader;
       if (!L.active) {
         p.active = false;
@@ -1078,7 +1105,7 @@ export class Pedestrians {
       if (p.friends && p.friends[0] === p && p.friends.length > 1) continue; // a group's leader keeps its group
       const d = Math.hypot(p.x - tx, p.z - tz);
       if (d > 11) continue;
-      const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next();
+      const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next() * (p.soc ? 4 : 1); // (social) your companions join more readily
       if (w > pw) (pw = w), (pick = p);
     }
     for (const g of this.groups.values())
@@ -1141,6 +1168,7 @@ export class Pedestrians {
         p.friends = null;
       }
     }
+    if (p.st) this.sit.standNow(p, p.st); // (npcsit) up off the bench to join
     p.leader = L;
     p.conga = true;
     p.offLat = 0;
@@ -1185,6 +1213,173 @@ export class Pedestrians {
       p.tz = p.cgHZ ?? p.z;
     }
     this.onConga?.("leave", p, why);
+  }
+
+  // ------------------------------------------------------------ (social) companions (src/social/npcs.ts)
+  /** (social) is b one of the street walkers (can tag along)? */
+  socialIsPed(b: Body): b is Ped {
+    return this.peds.includes(b as Ped);
+  }
+  /**
+   * (social) b leaves its normal life to walk with the player: an active lone walker (or a follower in a group, who
+   * splits off). Null: not a walker, a group's leader (keeps its group), in a conga / tour / fight / on a sled.
+   */
+  socialClaim(b: Body): Ped | null {
+    const p = b as Ped;
+    if (!this.socialIsPed(b) || !p.active || p.conga || p.guide || p.fight || p.sled || p.kind !== "person") return null;
+    if (p.friends && p.friends.length > 1 && p.friends[0] === p) return null;
+    if (p.st) this.sit.standNow(p, p.st);
+    if (p.friends) {
+      const k = p.friends.indexOf(p);
+      if (k >= 0) p.friends.splice(k, 1);
+      p.friends = null;
+    }
+    p.leader = null;
+    p.trailD = 0;
+    p.mode = 0;
+    p.talkT = 0;
+    p.soc = { x: p.x, z: p.z, spd: 0, face: true };
+    return p;
+  }
+  /** (social) back to the street (nearest walkway), or in through door (x, z) */
+  socialRelease(p: Ped, door?: { x: number; z: number } | null): void {
+    p.soc = null;
+    if (!p.active) return;
+    p.lifeT = 0;
+    p.dodge = 0;
+    const cur = door ? null : this.net.nearest(p.x, p.z, 40);
+    if (cur) {
+      p.cur = cur;
+      p.mode = 0;
+      p.edge = this.rng.chance(0.5) ? 1 : -1;
+    } else {
+      p.mode = 1;
+      p.tx = door ? door.x : p.x + this.rng.range(-40, 40);
+      p.tz = door ? door.z : p.z + this.rng.range(-40, 40);
+    }
+  }
+  /** (social) gone in through a door with the player: off the street (src/social/npcs.ts keeps who it was) */
+  socialVanish(p: Ped): void {
+    p.soc = null;
+    if (p.active) this.deactivate(p);
+  }
+  /** (social) a companion steps out of a venue door with the player: a walker again, looking like before */
+  socialRevive(x: number, z: number, who: { look: Look; role: Role | null; drunk: number; h: number; seed: number }): Ped | null {
+    const f = this.free();
+    if (!f) return null;
+    this.base(f);
+    f.look = who.look;
+    f.role = who.role;
+    f.drunk = who.drunk;
+    f.h = who.h;
+    f.r = 0.35;
+    f.seed = who.seed;
+    f.kind = "person";
+    f.x = x;
+    f.z = z;
+    f.y = this.world.heightAt(x, z);
+    f.carry = f.sled = f.guide = f.conga = false;
+    f.trail = null;
+    f.trailD = 0;
+    f.speed = 1.3;
+    f.onTalk = undefined;
+    f.soc = { x, z, spd: 0, face: true };
+    f.active = true;
+    return f;
+  }
+  private stepSocial(p: Ped, c: Ctx, dt: number): void {
+    const t = p.soc!;
+    p.talkT -= dt;
+    p.lifeT += dt;
+    const dx = t.x - p.x, dz = t.z - p.z;
+    const d = Math.hypot(dx, dz);
+    let mx = 0, mz = 0;
+    if (d > 0.25 && t.spd > 0) {
+      const st = Math.min(d, t.spd * dt);
+      mx = (dx / d) * st;
+      mz = (dz / d) * st;
+    }
+    slideMove(this.walls, p, mx, mz, 0.3, null, dt);
+    p.y = this.world.heightAt(p.x, p.z);
+    const m = Math.hypot(mx, mz);
+    p.moving = dt > 0 ? m / dt : 0;
+    if (m > 0.002) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 8);
+    else if (t.face || p.talkT > 0) p.yaw += angDiff(p.yaw, Math.atan2(-(c.px - p.x), -(c.pz - p.z))) * Math.min(1, dt * 4);
+    p.phase += stridePhase((p.moving * dt) / (p.look?.scale ?? 1), p.moving / (p.look?.scale ?? 1));
+  }
+
+  // ------------------------------------------------------------ (npcsit) sitting
+  /** the one friend walking with p (a pair), null when alone; undefined-ish groups (3+) never sit: returns p itself */
+  private pairOf(p: Ped): Ped | null {
+    const f = p.friends;
+    if (!f) return null;
+    if (f.length !== 2) return p; // consider() rejects a partner that does not follow p
+    return (f[0] === p ? f[1] : f[0]) as Ped;
+  }
+  /** debug / tests (window.__levi.npcs.pedestrians): n walkers near the player go and sit */
+  sitNear(n: number, r = 40): number {
+    return this.lastCtx ? this.sit.goNear(this.lastCtx, this.peds, n, r) : 0;
+  }
+  /**
+   * (npcsit2) A walker for a scheduled visit (src/npc/sitSchedule.ts): looks, persona and pose seed from the visit's
+   * seed (the same person on every screen), at (x, z) facing yaw. A free slot, else the farthest unseen plain walker
+   * steps aside for it. Sitters (src/npc/sitters.ts) moves it until it is back on the street.
+   */
+  spawnSitter(x: number, z: number, yaw: number, v: Visit): Ped | null {
+    const c = this.lastCtx;
+    if (!c) return null;
+    let p = this.free();
+    if (!p) {
+      let bd = 60;
+      for (const q of this.peds) {
+        if (!q.active || q.st || q.leader || q.conga || q.guide || q.fight || q.friends) continue;
+        const d = Math.hypot(q.x - c.px, q.z - c.pz);
+        if (d > bd && unseen(c, q.x, q.y, q.z)) (bd = d), (p = q);
+      }
+      if (!p) return null;
+      this.deactivate(p);
+      if (p.st || p.stUp) this.sit.forget(p);
+    }
+    const r = new Rng(v.seed);
+    p.kind = v.role === "kid" ? "kid" : "person";
+    p.sled = false;
+    p.carry = false;
+    p.drunk = v.drunk;
+    p.conga = false;
+    p.guide = false;
+    p.trailD = 0;
+    p.trail = null;
+    p.role = v.role;
+    p.look = makeLook(r, v.outfit);
+    p.speed = p.kind === "kid" ? r.range(1.0, 1.35) : v.drunk > 0 ? r.range(0.75, 1.05) : r.range(1.15, 1.55);
+    p.h = 1.95 * p.look.scale;
+    this.base(p);
+    p.seed = r.next() * 1000; // the seated pose's glances / sips follow it: the same on every screen
+    p.x = x;
+    p.z = z;
+    p.y = this.world.heightAt(x, z);
+    p.yaw = yaw;
+    const cur = this.net.nearest(x, z, 60) ?? this.net.nearest(x, z, 300);
+    if (cur) p.cur = cur;
+    p.mode = 2;
+    p.tx = x;
+    p.tz = z;
+    p.moving = 0;
+    p.active = true;
+    return p;
+  }
+  /** debug / tests: a walker (the farthest from the player) is put straight onto a slot of `seat` */
+  plantSitter(seat: Parameters<Sitters["plant"]>[2], i = -1, act?: Parameters<Sitters["plant"]>[4], dur?: number): string | null {
+    const c = this.lastCtx;
+    if (!c) return null;
+    let best: Ped | null = null, bd = -1;
+    for (const p of this.peds) {
+      if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
+      if (this.peds.some((q) => q.active && q.leader === p)) continue;
+      const d = Math.hypot(p.x - c.px, p.z - c.pz);
+      if (d > bd) (bd = d), (best = p);
+    }
+    return best ? this.sit.plant(c, best, seat, i, act, dur) : null;
   }
 
   // ------------------------------------------------------------ render + bodies
@@ -1243,6 +1438,7 @@ export class Pedestrians {
   private sepGrid = new Map<number, Ped[]>();
   private nudge(p: Ped, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
+    if (p.st && p.st.phase > 0) return; // (npcsit) a sitter stays on its seat (the walker steps round it)
     // never nudged into (or out through) a building: a ped at a door just isn't moved this frame
     POS.set(p.x + mx, 0, p.z + mz);
     if (this.world.collide(POS, 0.3)) return;
@@ -1268,10 +1464,21 @@ export class Pedestrians {
       c.obstacles.push(p.x, p.z);
       const lod = lodFor(c, p.x, p.y, p.z);
       if (lod < 0) continue;
-      if (B && B.pose(p, pose, c.time)) {
+      if (p.st && p.st.phase > 0) {
+        // (npcsit) sitting down / seated / getting up (src/npc/sitters.ts); the gait tracker keeps up so standing up doesn't stride
+        const gs = p.look?.scale ?? 1;
+        if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
+        this.sit.pose(p, pose, c, lod);
         c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
         continue;
       }
+      if (B && B.pose(p, pose, c.time)) {
+        // (npcsit) just jumped up off a seat: blend out of the seated pose, drawn from the seat towards where it stands
+        const k = p.stUp ? this.sit.upBlend(p, pose, c) : 0;
+        c.batch.add(p.x + (p.stUp?.ox ?? 0) * k, p.y, p.z + (p.stUp?.oz ?? 0) * k, p.yaw, pose, p.look, lod);
+        continue;
+      }
+      if (p.stUp) p.stUp = null; // (npcsit)
       const spd = p.moving;
       const dr = p.drunk ?? 0;
       // (gait) the cycle follows the ground actually covered (separation / door nudges included: no skating),
@@ -1313,7 +1520,7 @@ export class Pedestrians {
         pose.sled = true;
         pose.shR = 0.25;
         pose.elbowR = 0.2;
-      }
+      } else smokeOverlay(p, pose, c, lod); // (bum2) smokers smoke now and then (src/npc/smoking.ts)
       c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
     }
     for (const g of this.groups.values())
@@ -1391,7 +1598,7 @@ export class Pedestrians {
               pose.elbowR = 2.2;
               pose.armOutR = 0.25;
               pose.cup = false;
-            }
+            } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod); // (bum2) the smoking area outside the door
         }
         c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);
       }

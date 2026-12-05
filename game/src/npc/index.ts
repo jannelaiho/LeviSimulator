@@ -50,6 +50,8 @@ export interface NpcStats {
   pedestrians: number;
   doorCrowds: number;
   conga: number;
+  /** (npcsit) pedestrians walking to / sitting on / getting up from an outdoor seat (counted in pedestrians too) */
+  sitters: number;
   skiers: number;
   liftQueue: number;
   liftRiders: number;
@@ -76,6 +78,10 @@ export class NpcSystem {
   readonly puffs: SnowPuffs;
   private batch = new CharacterBatch(CAPACITY, "npc-people");
   private peds: Pedestrians;
+  /** (npcsit2) the seated pedestrians (src/npc/sitters.ts): the shared seat schedule is wired in src/player/npcSitSync.ts */
+  get sitters(): Pedestrians["sit"] {
+    return this.peds.sit;
+  }
   private skiers: Skiers;
   private riders: LiftRiders;
   private vehicles: Vehicles;
@@ -125,6 +131,7 @@ export class NpcSystem {
     this.vehicles.setRuns(this.skiers.runLines);
     this.peds.setLamps(findLamps(scene));
     this.peds.brawl = this.brawl;
+    this.peds.sit.busNear = (x, z, r) => this.vehicles.busNear(x, z, r); // (npcsit) bus-shelter waits end when a bus comes
     this.skiers.brawl = this.brawl;
     this.bears = new Bears(world, seed * 707); // (bear)
     this.moose = new MooseHerd(world, seed * 808); // (moose)
@@ -355,8 +362,13 @@ export class NpcSystem {
   }
 
   /** Player throws a punch / haymaker / shove. miss = the sim rolled a miss (drunk, haymaker). */
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod?: AttackMod | null): AttackResult {
-    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss, mod);
+  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod?: AttackMod | null, opt?: Parameters<Brawl["attack"]>[7]): AttackResult {
+    const r = this.brawl.attack(this.ctx, kind, x, z, yaw, miss, mod, opt); // (fight2) opt: the move + its limb sweep
+    if (r.hit && opt?.move && !mod) {
+      // (fight2) impact sounds by where it landed (src/combat/sfx.ts): the burst / puff as before
+      this.burst(r.burst, r.x, r.y, r.z, r.knockedDown || kind === "haymaker");
+      return r;
+    }
     if (r.hit) {
       playFx(r.knockedDown || kind === "haymaker" ? "big" : "hit", 0.55);
       if (r.victim?.kind === "deer") playFx("boing", 0.4);
@@ -441,6 +453,10 @@ export class NpcSystem {
   /** (hunt) a reindeer shot dead (src/player/hunting.ts): down for good; false if b isn't a live reindeer */
   deerKill(b: Body, fx: number, fz: number): boolean {
     return this.deer.owns(b) && this.deer.kill(b, fx, fz, this.time);
+  }
+  /** (ride) the reindeer herds, for mounting one (src/player/reindeerRide.ts) */
+  get rideDeer(): Reindeer {
+    return this.deer;
   }
   /** (deer crash) last reindeer crash trace / counters (tests) */
   get deerCrash(): Reindeer["crashStats"] {
@@ -583,6 +599,7 @@ export class NpcSystem {
       pedestrians: this.peds.activeCount,
       doorCrowds: this.peds.standerCount,
       conga: this.peds.congaCount,
+      sitters: this.peds.sit.count, // (npcsit)
       skiers: this.skiers.activeCount,
       liftQueue: this.skiers.queueCount,
       liftRiders: this.riders.drawn,

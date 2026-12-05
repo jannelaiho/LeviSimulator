@@ -43,12 +43,15 @@ import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
+import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash"; // (dailycash)
 
 export { DAILY_ENABLED };
 
 const KEY = "levisim.daily.v1";
 const POLL = 0.25;
 const QID = "daily";
+const CASH_KEY = "levisim.dailycash.v1"; // (dailycash) the device's allowance record (./cash.ts)
+const CASH_CALM = 3; // (dailycash) seconds of calm play (walking / skiing outdoors) before the allowance pays
 
 /** the features this build has (templates of switched-off features are never drawn) */
 export const BUILD_FLAGS: Flags = { tours: TOURS_ENABLED, cards: CARDS_ENABLED, scores: SCORES_ENABLED, xc: XC_ENABLED, forest: FOREST_LIFE, ride: RIDE_ENABLED, snowball: SNOWBALL_ENABLED, sled: false }; // sled: no detectable sled-hill result yet
@@ -102,6 +105,10 @@ export class Daily {
   /** test hook: ms added to the clock */
   offset = 0;
   private roomSeen = new Set<string>();
+  /** (dailycash) the device's allowance record; calm play time; save the game at the next poll (the pay has applied) */
+  readonly cash: CashRec;
+  private calmT = 0;
+  private cashSave = false;
   /** tests / debug: what happened */
   readonly log: string[] = [];
 
@@ -113,6 +120,13 @@ export class Daily {
       raw = null;
     }
     this.data = cleanData(raw);
+    let cashRaw: unknown = null; // (dailycash)
+    try {
+      cashRaw = JSON.parse(localStorage.getItem(CASH_KEY) ?? "null");
+    } catch {
+      cashRaw = null;
+    }
+    this.cash = cleanCash(cashRaw);
     this.book = new DailyBook(this.data, this.gen, !!o.cards);
     this.engine = new AchEngine(this.data.ach, { lifts: 0, venues: 0 }, { keys: DAILY_KEYS, stamp: "daily" });
     this.env = this.makeEnv();
@@ -147,6 +161,7 @@ export class Daily {
       cards: !!o.cards,
       online: () => o.net.client.isOnline,
       live: this.live,
+      cash: () => this.cashText(), // (dailycash)
     });
     o.achv.setToday(() => this.ui.html(), (root) => this.ui.bind(root));
     if (o.tile) {
@@ -227,6 +242,7 @@ export class Daily {
     // the state: a state seen for the first time is read quietly (nothing it already did counts today)
     const fresh = state !== this.st;
     this.st = state;
+    this.allowance(state, step, fresh); // (dailycash)
     const quiet = !this.live || (fresh && !(state as unknown as { daily?: unknown }).daily);
     const env = this.env;
     env.aurora = weather.aurora;
@@ -310,6 +326,48 @@ export class Daily {
       this.dirty = true;
       this.ui.refresh();
     }
+  }
+
+  // ------------------------------------------------------------------ (dailycash) the daily allowance
+
+  /** pay today's allowance at the first calm moment (outdoors, walking or skiing, a few seconds in) */
+  private allowance(state: SimState, step: number, fresh: boolean): void {
+    if (this.cashSave) {
+      this.cashSave = false;
+      this.o.save(); // the gain command has applied by now: the money and s.dailyCash are saved together
+    }
+    if (fresh) this.calmT = 0;
+    if (!this.live) return;
+    const p = state.player;
+    const calm = (p.mode === "walk" || p.mode === "ski") && !state.interior && !state.blackout;
+    this.calmT = calm ? this.calmT + step : 0;
+    if (this.calmT < CASH_CALM) return;
+    const day = this.data.cur?.day ?? dayOf(this.now());
+    const sx = state as unknown as { dailyCash?: unknown };
+    const mine = sx.dailyCash ? cleanCash(sx.dailyCash) : null;
+    if (!cashDue(day, this.cash, mine)) return;
+    const streak = this.book.streakNow(day);
+    const amt = cashFor(streak);
+    const rec: CashRec = { top: day, amt, n: streak + 1 };
+    Object.assign(this.cash, rec);
+    sx.dailyCash = { ...rec };
+    try {
+      localStorage.setItem(CASH_KEY, JSON.stringify(this.cash));
+    } catch {
+      /* private mode: the character's record still holds */
+    }
+    // the prize-money channel: money pop + one toast
+    this.o.commands.push({ type: "crime", cmd: { a: "gain", amount: amt, text: `${cashLine(amt, rec.n)}.`, kind: "good" } });
+    this.cashSave = true;
+    this.log.push(`cash:${day}:${amt}`);
+    this.ui.refresh();
+  }
+
+  /** the phone's line: today's allowance once paid */
+  private cashText(): string {
+    const c = this.cash;
+    if (c.top !== (this.data.cur?.day ?? -2)) return "";
+    return `${cashLine(c.amt, c.n)}, paid.${c.amt < DAILY_CASH_MAX ? ` Clear all three for €${DAILY_CASH_STEP} more tomorrow.` : ""}`;
   }
 
   // ------------------------------------------------------------------ tests

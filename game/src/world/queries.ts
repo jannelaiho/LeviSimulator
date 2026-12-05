@@ -156,6 +156,23 @@ export class WorldQueries {
     return false;
   }
 
+  /** (pathski) on a footway / pedestrian path or forest track (packed snow, skiable) and on no road that carries cars
+   *  (those are gritted). OSM footway / path / pedestrian / cycleway / steps come in as kind "path", highway=track as
+   *  kind "track" (tools/build_world.py). */
+  isOnPath(x: number, z: number): boolean {
+    const segs = this.roadGrid.at(x, z);
+    if (!segs) return false;
+    let path = false;
+    for (const id of segs) {
+      const s = this.roadSegs[id];
+      if (distSqToSegment(x, z, s.ax, s.az, s.bx, s.bz) >= s.r2) continue;
+      const k = this.roads[s.owner].kind;
+      if (k !== "path" && k !== "track") return false; // (pathski) forest tracks (OSM highway=track) are packed snow too
+      path = true;
+    }
+    return path;
+  }
+
   /** Is there a building within `margin` metres of the point (or is the point inside one)? */
   nearBuilding(x: number, z: number, margin: number): boolean {
     const list = this.buildingGrid.at(x, z);

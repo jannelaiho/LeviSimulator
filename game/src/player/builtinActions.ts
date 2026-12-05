@@ -228,7 +228,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? "Skis off" : "";
       if (p.mode !== "walk") return null;
       if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : ""; // (sweepfix) no skis on a slope: say what Q does ("" keeps hold Q = light up)
-      return p.onRoad === false ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc)
+      return p.onRoad === false || p.onPath ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc) (pathski) footpaths are ski snow too
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

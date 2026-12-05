@@ -256,6 +256,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
+    isOnPath: (x, z) => queries.isOnPath(x, z), // (pathski)
     collide: (pos, radius, feetY?: number) => {
       let hit = queries.collide(pos, radius, feetY); // (climb) feetY
       // (solid2) event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big

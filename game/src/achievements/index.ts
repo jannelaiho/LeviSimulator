@@ -116,22 +116,20 @@ export class Achievements {
     this.app = new AchApp({
       data: () => this.mine(),
       targets: () => this.env.t,
-      claim: (ow) => this.claim(ow),
+      claim: (list) => this.claim(list),
       lookName: (id) => REWARDS.find((r) => r.id === id)?.name ?? id,
       live: this.live,
     });
     if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviAchv = this;
-    // a 10th app on the phone: a slightly tighter home grid, so four rows and the footer fit the 560 px phone
-    if (!document.getElementById("achv-home-css")) {
-      const st = document.createElement("style");
-      st.id = "achv-home-css";
-      st.textContent = ".ph-home.many{gap:2px 4px;padding:8px 6px}.ph-home.many .ph-app{padding:6px 2px;gap:4px}";
-      document.head.append(st);
-    }
   }
 
   phoneApp(): PhoneScoresApp {
     return this.app.phoneApp();
+  }
+
+  /** (daily) the daily challenges' Today section at the top of the app (src/daily) */
+  setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
+    this.app.setToday(f, bind);
   }
 
   private mine(): CharAch | null {
@@ -265,36 +263,44 @@ export class Achievements {
 
   // ------------------------------------------------------------------ rewards
 
-  private claim(ow: Owed): string {
+  /** Hand over owed rewards (one, or "Claim all"); one save, one sound, one line for the app. */
+  private claim(list: Owed[]): string {
     const e = this.engine();
     const st = this.o.getState();
     if (!e) return "";
-    const d = ACH_BY_ID.get(ow.id);
-    const name = d ? d.name : ow.id;
+    const sum = { packs: 0, money: 0, pass: false, look: "" };
+    const looks: string[] = [];
     let bagFull = false;
-    const got = e.claim(ow, {
-      packs: (n) => {
-        const k = this.o.cards?.grantPacks(n) ?? 0;
-        if (k < n) bagFull = true;
-        return k;
-      },
-      money: (n) => void (st.stats.money += n),
-      pass: () => (st.stats.hasLiftPass ? false : (st.stats.hasLiftPass = true)),
-      look: (id) => {
-        const un = progOf(st).unlocked;
-        if (!un.includes(id)) un.push(id);
-      },
-    });
+    let passWaits = false;
+    for (const ow of list) {
+      const got = e.claim(ow, {
+        packs: (n) => {
+          const k = this.o.cards?.grantPacks(n) ?? 0;
+          if (k < n) bagFull = true;
+          return k;
+        },
+        money: (n) => void (st.stats.money += n),
+        pass: () => (st.stats.hasLiftPass ? false : (st.stats.hasLiftPass = true)),
+        look: (id) => {
+          const un = progOf(st).unlocked;
+          if (!un.includes(id)) un.push(id);
+        },
+      });
+      sum.packs += got.packs;
+      sum.money += got.money;
+      sum.pass ||= got.pass;
+      if (got.look) looks.push(got.look);
+      if (ow.pass && e.c.owed.includes(ow)) passWaits = true;
+    }
     this.store.touch();
     this.store.flush(true);
     this.o.save();
-    const parts = rewardText(got, (id) => REWARDS.find((r) => r.id === id)?.name ?? id);
+    const name = (id: string) => REWARDS.find((r) => r.id === id)?.name ?? id;
+    const parts = [rewardText(sum, name), ...looks.map(name)].filter(Boolean).join(" · ");
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });
-    const waits: string[] = [];
-    if (bagFull && ow.packs > 0) waits.push("Pack bag full: open some in Bufo Album, the rest waits here.");
-    if (ow.pass) waits.push("You already hold a lift pass: this one waits here.");
-    const lines = [parts ? `${name}: ${parts}.` : "", got.look ? "Wear it from Profile." : "", ...waits];
-    return lines.filter(Boolean).join(" ");
+    const d = list.length === 1 ? ACH_BY_ID.get(list[0].id) : null;
+    const head = parts ? `${d ? d.name : `Claimed ${list.length}`}: ${parts}.` : "";
+    return [head, looks.length ? "Wear it from Profile." : "", bagFull ? "Pack bag full: open some in Bufo Album; the rest waits here." : "", passWaits ? "You already hold a lift pass: this one waits here." : ""].filter(Boolean).join(" ");
   }
 
   /** debug / tests: the catalogue size and what this character has */

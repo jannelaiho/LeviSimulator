@@ -259,8 +259,8 @@ export class Avatar {
       // (passfix) at the wheel of a see-through car: the remote driver pose (src/net/remotes.ts), hands forward to the wheel
       seatedPose(t, time, 0.9, false);
       t.crouch = 0.5;
-      t.shL = t.shR = 0.9;
-      t.elbowL = t.elbowR = 0.7;
+      t.shL = t.shR = 0.45; // (remotecar) hands on the wheel (as src/net/remotes.ts)
+      t.elbowL = t.elbowR = 1.7;
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time); // (sled) shared with remote riders (src/player/ridePose.ts)

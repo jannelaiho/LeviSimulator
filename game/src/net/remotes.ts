@@ -17,7 +17,7 @@ import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
-import { seatOffset } from "../sim/vehicle";
+import { RIDE_SEATS, seatOffset } from "../sim/vehicle"; // (remotecar) RIDE_SEATS
 import { kickSledPose, sledRidePose } from "../player/ridePose"; // (sled)
 import type { VehicleKind } from "../sim/driveTypes";
 import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness (deepski) skiSinkAt
@@ -35,8 +35,41 @@ export interface CarPose {
   /** signed forward speed m/s */
   speed: number;
   kind: VehicleKind;
+  /** (remotecar) detailed see-through model: local z (+ = rear) of its front / rear seat backs (y is then the seat height base) */
+  seatZ?: readonly [number, number];
 }
 const SEAT = { x: 0, y: 0, z: 0 };
+/**
+ * (remotecar) World position of a seat in a drawn vehicle: RIDE_SEATS (src/sim/vehicle.ts), or, in a detailed model with
+ * seat backs (CarPose.seatZ), just in front of the seat back of that row. out.y = height offset above CarPose.y.
+ */
+export function carSeat(c: CarPose, seat: number, out: { x: number; y: number; z: number }): typeof out {
+  seatOffset(c.kind, seat, c.x, c.z, c.yaw, out);
+  if (c.seatZ) {
+    const tbl = RIDE_SEATS[c.kind] ?? RIDE_SEATS.car;
+    const r = tbl[Math.max(0, Math.min(tbl.length - 1, seat))][0];
+    const f = -(seat < 2 ? c.seatZ[0] - 0.2 : c.seatZ[1] - 0.18); // hip forward of the seat back
+    out.x = c.x + r * Math.cos(c.yaw) - f * Math.sin(c.yaw);
+    out.z = c.z - r * Math.sin(c.yaw) - f * Math.cos(c.yaw);
+    out.y = 0;
+  }
+  return out;
+}
+/** (remotecar) a detailed model drawn for a remote driver's vehicle (src/drive/remoteCars.ts) */
+export interface RemoteCarView {
+  /** root (ground) height it was placed at */
+  y: number;
+  /** see-through cabin: seat base height above the root, seat back z (as VShape.seatY / seatZ) */
+  seatY?: number;
+  seatZ?: readonly [number, number];
+}
+/** (remotecar) src/drive draws remote players' vehicles with the real models up close: returns null = not drawn (use the boxy prop) */
+export const remoteCarModel: {
+  fn: ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null) | null;
+  drop: ((id: number) => void) | null;
+} = { fn: null, drop: null };
+/** (remotecar) detailed models only this close (m); the boxy prop beyond (with a little hysteresis) */
+const CAR_DETAIL_M = 150;
 /** Sitting height above the vehicle origin. */
 const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kicksled" ? 0.35 : 0.25);
 
@@ -230,6 +263,8 @@ export class RemotePlayer {
   private gondola: THREE.Group | null = null;
   private vehicle: THREE.Group | null = null;
   private vehKey = "";
+  /** (remotecar) their vehicle is drawn as a detailed model this frame */
+  private detailed = false;
   private seed = Math.random() * 10;
   /** (tracks) smoothed visual sink into deep snow */
   private sink = new SinkSmoother();
@@ -300,6 +335,7 @@ export class RemotePlayer {
   }
 
   dispose(): void {
+    remoteCarModel.drop?.(this.id); // (remotecar)
     this.group.removeFromParent();
     (this.tag.sprite.material as THREE.SpriteMaterial).map?.dispose();
     this.tag.sprite.material.dispose();
@@ -366,7 +402,7 @@ export class RemotePlayer {
     if (s && s.mode === "ride") {
       const c = carOf?.(rideDriver(s.vcol));
       if (c) {
-        seatOffset(c.kind, rideSeat(s.vcol), c.x, c.z, c.yaw, SEAT);
+        carSeat(c, rideSeat(s.vcol), SEAT); // (remotecar) the seat in the model drawn
         s.x = SEAT.x;
         s.z = SEAT.z;
         s.y = c.y + SEAT.y;
@@ -501,8 +537,8 @@ export class RemotePlayer {
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
       tp.crouch = 0.5;
-      tp.shL = tp.shR = 0.9;
-      tp.elbowL = tp.elbowR = 0.7;
+      tp.shL = tp.shR = 0.45; // (remotecar) elbows bent, hands up on the wheel just ahead (was 0.9 / 0.7: arms straight out)
+      tp.elbowL = tp.elbowR = 1.7;
     } else if (mode === "ride") {
       seatedPose(tp, time, this.seed, false);
       tp.crouch = 0.5;
@@ -633,7 +669,13 @@ export class RemotePlayer {
     if (gondola && !this.gondola) this.group.add((this.gondola = gondolaProp()));
     if (this.chair) this.chair.visible = seated && !gondola;
     if (this.gondola) this.gondola.visible = gondola;
-    const vk = s.veh > 0 ? `${s.veh}:${s.vcol}` : "";
+    // (remotecar) up close their vehicle is the real model (src/drive/remoteCars.ts); the boxy prop only far away
+    let det: RemoteCarView | null = null;
+    if (mode === "drive" && s.veh > 0 && remoteCarModel.fn && dist < (this.detailed ? CAR_DETAIL_M + 20 : CAR_DETAIL_M))
+      det = remoteCarModel.fn(this.id, VEHICLES[s.veh - 1] ?? "car", s.vcol, s.x, s.z, s.yaw, s.speed, s.flags, dt);
+    if (!det && this.detailed) remoteCarModel.drop?.(this.id);
+    this.detailed = !!det;
+    const vk = s.veh > 0 && !det ? `${s.veh}:${s.vcol}` : "";
     if (vk !== this.vehKey) {
       if (this.vehicle) {
         this.vehicle.removeFromParent();
@@ -652,12 +694,14 @@ export class RemotePlayer {
     let bx = s.x, bz = s.z;
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
-      this.car = { x: s.x, y, z: s.z, yaw: s.yaw, speed: s.speed, kind };
+      // (remotecar) in a detailed see-through model: seats at its seat base height (as src/drive ownPose) and seat backs
+      const cyy = det ? det.y + (det.seatY !== undefined ? det.seatY - 0.97 : 0) : y;
+      this.car = { x: s.x, y: cyy, z: s.z, yaw: s.yaw, speed: s.speed, kind, seatZ: det?.seatZ };
       // the driver sits in the driver's seat (left), leaving room for passengers
-      seatOffset(kind, 0, s.x, s.z, s.yaw, SEAT);
+      carSeat(this.car, 0, SEAT); // (remotecar)
       bx = SEAT.x;
       bz = SEAT.z;
-      cy = y + seatLift(kind) + SEAT.y;
+      cy = cyy + seatLift(kind) + SEAT.y;
     } else if (mode === "drive") cy = y + 0.25;
     else if (mode === "ride") cy = y + seatLift(rideKind ?? "car");
 

@@ -20,9 +20,10 @@ import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes"; // (passfix) RideState
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, seatOffset, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import type { Net, RideOffer } from "../net";
-import type { CarPose } from "../net/remotes";
+import { carSeat, remoteCarModel, type CarPose } from "../net/remotes"; // (remotecar) carSeat, remoteCarModel
+import { RemoteCars } from "./remoteCars"; // (remotecar)
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud, type TaxiDest } from "./hud";
@@ -122,6 +123,8 @@ interface Puff { s: THREE.Sprite; t: number; life: number; vx: number; vy: numbe
 
 export class DriveSystem {
   readonly group = new THREE.Group();
+  /** (remotecar) detailed models of remote players' vehicles */
+  readonly remoteCars: RemoteCars;
   private hud: DriveHud;
   private models = new Map<number, VehicleModel>();
   private police: VehicleModel | null = null;
@@ -176,6 +179,8 @@ export class DriveSystem {
     d.scene.add(this.group);
     this.hud = new DriveHud(d.hudRoot);
     this.roost = new Roost(this.group); // (snowcar)
+    // (remotecar) other players' vehicles: same models, placed on the terrain like ours
+    this.remoteCars = new RemoteCars(this.group, (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt), (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z));
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
       const s = new THREE.Sprite(mat.clone());
@@ -196,6 +201,8 @@ export class DriveSystem {
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
     net.afterRemotes = () => this.seatRider(); // (passfix) re-seat our passenger body in the driver's car of this frame
+    remoteCarModel.fn = (id, kind, color, x, z, yaw, speed, flags, dt) => this.remoteCars.draw(id, kind, color, x, z, yaw, speed, flags, dt); // (remotecar)
+    remoteCarModel.drop = (id) => this.remoteCars.drop(id);
   }
 
   // ---------------------------------------------------------------- interaction
@@ -662,6 +669,9 @@ export class DriveSystem {
     const h = ((hourOfDay(s) % 24) + 24) % 24;
     const dark = skyNight(h); // (vehicles) same day/night curve as the sky
     vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
+    this.remoteCars.dark = dark; // (remotecar) drawn later this frame by the remote players (Net.update)
+    this.remoteCars.time = time;
+    this.remoteCars.sweep();
     setNpcSolids(this.d.npcs, d.vehicles); // (vehicles) traffic keeps clear of the player's / parked cars
 
     // props that are gone (taken vehicles, stolen skis)
@@ -836,7 +846,7 @@ export class DriveSystem {
     // (passfix) see-through cabins: hips (pose root + 0.25 lift + 0.42) 0.3 m under the seat base, so heads (+ hats) stay
     // at headrest height under the roof; used for our own driver body and for remote passengers in this car
     const seatY = om?.shape?.seatY;
-    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind } : null;
+    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind, seatZ: om.shape?.seatZ } : null; // (remotecar) seatZ
 
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
     this.rider = null; // (passfix)
@@ -853,7 +863,7 @@ export class DriveSystem {
         // (passfix) see-through cabin: at the wheel, where remote clients draw the driver (seat 0 + 0.25 lift, seated pose
         // in src/player/avatar.ts) and at the height our remote passengers sit in this model (ownPose)
         const o = this.ownPose;
-        seatOffset(cur.kind, 0, o.x, o.z, o.yaw, RIDER);
+        carSeat(o, 0, RIDER); // (remotecar) against this model's seat back
         avatar.visible = true;
         avatar.position.set(RIDER.x, o.y + RIDER.y + 0.25, RIDER.z);
         avatar.rotation.y = cur.yaw - p.yaw;
@@ -915,7 +925,7 @@ export class DriveSystem {
     const q = this.rider;
     if (!q) return;
     const c = this.net?.rideCar(q.r.driver) ?? q.r;
-    seatOffset(q.r.kind, q.r.seat, c.x, c.z, c.yaw, RIDER);
+    carSeat(c, q.r.seat, RIDER); // (remotecar) the seat in the model drawn
     q.av.position.set(RIDER.x, c.y + RIDER.y + (q.r.kind === "kicksled" ? 0.35 : 0.25), RIDER.z);
     q.av.rotation.y = c.yaw - q.pyaw;
   }

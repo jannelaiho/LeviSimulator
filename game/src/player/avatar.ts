@@ -100,6 +100,8 @@ export class Avatar {
   heightAt: ((x: number, z: number) => number) | null = null;
   /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
   gearOff = false;
+  /** (skistash) set by main.ts each frame: your skis are put away (owned, not on the shoulder; src/sim/skiStash.ts) */
+  skisAway = false;
   /** legacy: how long the crash tumble lasted (the ragdoll now follows the sim's slide speed) */
   rollFor = 0.45;
   private chair = chairProp();
@@ -188,7 +190,7 @@ export class Avatar {
       jumpPose(t, this.gt);
       // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
-      if (st.hasSkis) skisOnShoulder(t);
+      if (st.hasSkis && !this.skisAway) skisOnShoulder(t); // (skistash) put away: owned, not carried
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);

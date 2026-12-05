@@ -9,6 +9,7 @@
  *
  * The local sim stays authoritative; we only broadcast what remote clients need to draw us.
  */
+import { skisAway } from "../sim/skiStash"; // (skistash)
 import * as THREE from "three";
 import type { World } from "../types";
 import { hourOfDay, type SimState, type Toast } from "../sim";
@@ -616,7 +617,7 @@ export class Net {
     if (p.grounded) flags |= F.grounded;
     if (p.tuck) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
-    if (s.stats.hasSkis) flags |= F.hasSkis;
+    if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) flags |= F.hasSkis; // (skistash) put away: on foot others see no skis on the shoulder (on skis / lifts as before)
     if (s.carry?.hand) flags |= F.cup; // carried drink (sim/carry.ts), shown outdoors too
     if (p.mode === "lift" && p.liftId) {
       const lt = this.liftTypes.get(p.liftId) ?? "chair_lift";

@@ -13,6 +13,8 @@
  * main.ts wiring: onPress() early in controls.onPress, onRelease() in controls.onRelease,
  * filterMouse() around controls.consumeMouse(), update() before avatar.update().
  */
+import { canPutAway, skisAwayPref } from "../sim/skiStash"; // (skistash)
+import { stashCommand } from "./skiStash"; // (skistash)
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { drinkName, reachable } from "../sim";
@@ -408,11 +410,14 @@ export class Wheels {
           : { icon: "🛷", label: "Butt-slide", sub: inside ? "not on this floor" : "not now", disabled: true };
 
     const ground = !hasSkis && walk ? reachable(s) : null;
+    const stash = stashCommand(s); // (skistash) a rack here / snow underfoot: stash them (touch: the HANDS fan)
     const skisDown: EquipSlot =
       ground && ground.kind === "skis"
         ? { icon: "⛷️", label: "Pick up skis", sub: "right here", run: push({ type: "carry", cmd: { a: "drop" } }) }
+        : stash && stash.type === "skiHire" && stash.a === "stash"
+          ? { icon: "⛷️", label: stash.rack ? "Skis in the rack" : "Skis in the snow", sub: "stash them", run: push(stash) }
         : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
-          ? { icon: "⛷️", label: "Skis in the snow", sub: "yours stay with you", disabled: true }
+          ? { icon: "⛷️", label: "Skis in the snow", sub: "not here (road / indoors)", disabled: true }
           : walk && hasSkis
           ? handsFull
             ? { icon: "⛷️", label: "Skis in the snow", sub: "hands full", disabled: true }
@@ -428,6 +433,12 @@ export class Wheels {
         : { icon: "🎿", label: hasSkis ? "Skis" : "No skis", sub: hasSkis ? (inside ? "cloakroom has them" : "not now") : "phone → SkiBuddy", disabled: true }; // (skis)
 
     // clockwise from the top
-    return [drink, cig, weapon, free, phone, butt, skisDown, skis];
+    // (skistash) put your own pair away (owned, not on the shoulder; Q still puts them on) / carry them again
+    const away = skisAwayPref(s);
+    const skisAway: EquipSlot = canPutAway(s)
+      ? { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: away ? "back on your shoulder" : "Q still puts them on", run: push({ type: "skiHire", a: "away", on: !away }) }
+      : { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: s.drive?.skis ? "not the borrowed pair" : "no skis", disabled: true };
+
+    return [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
   }
 }

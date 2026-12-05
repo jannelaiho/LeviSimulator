@@ -19,6 +19,7 @@ import { escapeHtml } from "../ui/hud";
 import { registerAction, PRIORITY, aimAt } from "./actions";
 import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules"; // (prompt2)
+import { stashCommand, stashLabel } from "./skiStash"; // (skistash) Hold Q: stash the skis in a rack / the snow
 
 export interface BuiltinDeps {
   world: World;
@@ -233,10 +234,14 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     holdLabel: (s) => {
       const p = s.player;
       if (p.butt || (p.mode === "ski" && p.speed > 1.5)) return null;
+      const stash = stashLabel(s); // (skistash) a rack here / snow underfoot: stash the skis (before lighting up)
+      if (stash) return stash;
       // light a cigarette / put the skis down: quiet (it's in the help and in the "you bought smokes" line)
       return (s.carry?.cigs ?? 0) > 0 || s.stats.hasSkis ? "" : null;
     },
     hold: (s, c) => {
+      const stash = stashCommand(s); // (skistash)
+      if (stash) return void c.push(stash);
       if ((s.carry?.cigs ?? 0) > 0) c.push({ type: "carry", cmd: { a: "use", smoke: true } });
       else c.push({ type: "carry", cmd: { a: "drop", put: true } });
     },

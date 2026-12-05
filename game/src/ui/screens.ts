@@ -73,7 +73,7 @@ export class HelpScreen {
       ["W A S D · Shift", "Move · run"],
       ["Space", "Jump · handbrake"],
       ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // (sweepfix) what hold E really does
-      ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down"],
+      ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"], // (skistash)
       ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"], // (fight2)
       ["R (hold)", "Throw what you carry · with a gun: reload"], // (shoot)
       ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use a slot"],

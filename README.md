@@ -116,6 +116,7 @@ The map data keeps its own licence:
 - Elevation model and orthophotos: © [National Land Survey of Finland](https://www.maanmittauslaitos.fi/en) (Maanmittauslaitos), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Slopes, lifts, roads, buildings and other map features: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, [ODbL 1.0](https://opendatacommons.org/licenses/odbl/). The OpenStreetMap-derived data in `game/public/world/features.json` is available under the ODbL.
 - [three.js](https://github.com/mrdoob/three.js) is © three.js authors, MIT License.
+- The bufo card pictures in `game/public/cards/` are community-made bufo emoji from [knobiknows/all-the-bufo](https://github.com/knobiknows/all-the-bufo). They are not covered by the MIT License; see [`game/public/cards/CREDITS.txt`](game/public/cards/CREDITS.txt).
 
 All bars, venues, brands, songs and characters in the game are fictional parodies. Any resemblance to real ones is coincidental. This is a fan project and isn't affiliated with or endorsed by Levi ski resort or any business in it.
 

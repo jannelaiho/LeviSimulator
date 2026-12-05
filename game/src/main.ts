@@ -62,7 +62,7 @@ import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
-import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
+import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth"; // (deepski) skiSinkAt // (tracks) boots sink into deep powder
 import { BankFx } from "./fx/bankFx"; // (banks)
 import { SkiSpray } from "./fx/skiSpray"; // (skifun) edge spray / landing puffs / snow dust at speed
 import { bankSupport } from "./sim/snowBank"; // (banks)
@@ -77,9 +77,14 @@ import { Profiles } from "./profiles"; // (profiles) character slots, creator, s
 import { ShotSkiGlue } from "./player/shotski"; // (shotski)
 import { TOUCH } from "./ui/device"; // (mobile)
 import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, buttons, minigame key pad
+import { initPwa } from "./ui/pwa"; // (pwa) full screen entries, iPhone home-screen hint, standalone reload
 import { capFog, distanceCull, restoreCull } from "./render/budget"; // (mobile) phone render budget
 import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL context lost: save, note, reload
+import { Cards, CARDS_ENABLED } from "./cards"; // (cards) bufo cards: packs, the Bufo Album phone app, pack opening (src/cards)
 import { Scores, SCORES_ENABLED } from "./scores"; // (scores) leaderboards: personal bests, global tables, the Kunniataulu phone app
+import { Achievements, ACHIEVEMENTS_ENABLED } from "./achievements"; // (achv) achievements: tracker, rewards to claim, the Achievements phone app
+import { ToursGlue } from "./tours"; // (tours) husky safari, snowmobile safari, reindeer sleigh, aurora hunt
+import { TOURS_ENABLED } from "./sim/toursFlag"; // (tours) feature flag
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -184,7 +189,7 @@ async function main(): Promise<void> {
       hud.root.style.display = "none";
       introPlaying = true;
       const intro = await introMod; // (perf) lazy chunk; null if it failed to load -> skip the cinematic
-      if (intro) await intro.playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root, npcs.root] });
+      if (intro) await intro.playIntro({ renderer, scene, world, container: document.body, gfx, hide: [avatar.root, npcs.root] }); // (intro2) gfx: filmed through the game's own frame pipeline
       introPlaying = false;
       hud.root.style.display = "";
       last = performance.now();
@@ -209,6 +214,7 @@ async function main(): Promise<void> {
     } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
   };
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
+  initPwa(title.slot.parentElement); // (pwa)
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
   const worldClock = new WorldClock(); // (clock)
@@ -239,7 +245,7 @@ async function main(): Promise<void> {
       openMenu: (title, sub, entries, line) => {
         menuKind = "counter";
         state.venueLine = line;
-        menu.open(title, sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, entries))), pickEntry); // (shotski) ski last (hunt) licences / selling game
+        menu.open(title, sub, cardsMenu(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, entries)))), pickEntry); // (cards) shop packs (shotski) ski last (hunt) licences / selling game
         controls.unlock();
         controls.enabled = false;
       },
@@ -331,7 +337,9 @@ async function main(): Promise<void> {
   });
 
   // ---- Menus
+  const cardsMenu = (sub: string, entries: MenuEntry[]) => (cards ? cards.extendMenu(sub, entries) : entries); // (cards) the shop sells card packs
   const pickEntry = (e: MenuEntry) => {
+    if (cards?.onPick(e)) return; // (cards)
     if (crime.onPick(e)) return; // jobs / hold-ups / pantti (src/player/crime.ts)
     if (hunt.onPick(e)) return; // (hunt) src/player/hunting.ts
     if (shotski.onPick(e)) return; // (shotski) src/player/shotski.ts
@@ -465,6 +473,7 @@ async function main(): Promise<void> {
     ? new TouchControls({
         controls,
         canvas: renderer.domElement,
+        wheels, // (touch2) HANDS / emote fan slots
         ctx: () => ({
           playing: playing && !introPlaying,
           overlay: menu.isOpen || map.isOpen || help.isOpen || phone.isOpen || drive.pickerOpen,
@@ -499,6 +508,41 @@ async function main(): Promise<void> {
     ? new Scores({ net, toast: (text, kind = "info") => hud.toast({ text, kind }), char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id) })
     : null;
   if (scores) phone.scoresApp = scores.phoneApp(); // (scores) the last app on the phone
+  // (cards) bufo cards: packs from events / records / venues / hidden spots / the shop, the Bufo Album app (src/cards)
+  const cards = CARDS_ENABLED
+    ? new Cards({
+        scene, world, commands, getState: () => state,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        char: () => profiles.playing,
+        charIds: () => profiles.store.list.map((c) => c.id),
+        pbs: (id) => scores?.store.of(id).pb ?? {},
+        toastReady: () => !hud.root.classList.contains("pregame"), // (cards) the day-1 pack's toast waits until the HUD shows toasts
+      })
+    : null;
+  if (cards) phone.cardsApp = cards.phoneApp(); // (cards) after Safaris, before Kunniataulu
+  // (tours) day trips from the safari base west of Sirkka + the booking kiosk by the square (src/tours). After police / conga: chains net.emoteBits + avatar.emote
+  const tours = TOURS_ENABLED
+    ? new ToursGlue({
+        scene, world, npcs, net, events, avatar, camera, commands, getState: () => state,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        lastShot: () => phone.lastShot,
+        closePhone: () => phone.close(),
+        openMenu: (title, sub, entries, line, onPick) => {
+          menuKind = null;
+          state.venueLine = line;
+          menu.open(title, sub, entries, onPick);
+          controls.unlock();
+          controls.enabled = false;
+        },
+        closeMenu: () => closeMenu(),
+      })
+    : null;
+  if (tours) phone.toursApp = tours.phoneApp(); // (tours) Safaris app, before Kunniataulu
+  // (achv) achievements: reads the state, commands, score reports and toasts; rewards wait in the phone app (src/achievements)
+  const achv = ACHIEVEMENTS_ENABLED
+    ? new Achievements({ world, net, commands, hud, getState: () => state, char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id), cards, pbs: (id) => scores?.store.of(id).pb ?? {}, save })
+    : null;
+  if (achv) phone.achvApp = achv.phoneApp(); // (achv) after Bufo Album, before Kunniataulu
   // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
   profiles.onQuit = () => {
     if (!playing) return;
@@ -521,6 +565,7 @@ async function main(): Promise<void> {
   const F_HAYMAKER = 0.3;
   controls.onPress = (code, e) => {
     if (!playing) return;
+    if (cards?.onKey(code, e)) return; // (cards) the pack opening view takes the keys while it is up
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
     if (!menu.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "KIPPIS"
@@ -651,8 +696,10 @@ async function main(): Promise<void> {
         prev.z = p.z;
         controls.sample(rig.yaw, input);
         conga.steer(state, input); // (conga) the line steers you / sets the pace
+        tours?.steer(state, input); // (tours) on a dog sled / in a sleigh the keys drive the sled
         if (brushHeld()) input.brush = true;
         step(state, input, commands.splice(0), simWorld, TICK);
+        tours?.tick(state, TICK); // (tours) the active tour; pins the player to the sled
         acc -= TICK;
         if (++n > 8) {
           acc = 0;
@@ -677,7 +724,7 @@ async function main(): Promise<void> {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
           menuKind = "venue";
-          menu.open(v.name, v.kind, hunt.extendMenu(v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state)).map((e) => (state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e)))), pickEntry); // (clock) (hunt)
+          menu.open(v.name, v.kind, cardsMenu(v.kind, hunt.extendMenu(v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state)).map((e) => (state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e))))), pickEntry); // (clock) (hunt) (cards)
           controls.unlock();
           controls.enabled = false;
         }
@@ -708,7 +755,8 @@ async function main(): Promise<void> {
       const g = world.heightAt(pos.x, pos.z);
       const onSnow = !state.interior && p.grounded && pos.y < g + 0.3 && pos.y > g - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
       const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05; // (banks) sinking is the sim's business in a bank
-      avatar.root.position.y -= playerSink.update(onSnow && !inBank ? snowSinkAt(pos.x, pos.z) : 0, dt);
+      const onSkis = p.mode === "ski" && !p.butt; // (deepski) skis float a few cm deep, on the visible snow relief
+      avatar.root.position.y -= playerSink.update(onSnow && !inBank ? (onSkis ? skiSinkAt(pos.x, pos.z, p.yaw, !!state.stats.xcSkis) : snowSinkAt(pos.x, pos.z)) : 0, dt);
     }
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
@@ -723,6 +771,7 @@ async function main(): Promise<void> {
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
     { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
     xc?.update(dt); // (xc) avatar XC pose inputs, HUD, NPC skiers
+    tours?.pose(avatar.root, pos); // (tours) on the runners / the bench, not sunk into the snow
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
@@ -736,6 +785,8 @@ async function main(): Promise<void> {
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
     scores?.update(paused ? 0 : dt, state, playing && !introPlaying); // (scores) speed / jump / trick / night watchers, submissions
+    cards?.update(paused ? 0 : dt, state, playing && !introPlaying); // (cards) daily / venue / hidden packs, the toast
+    achv?.update(paused ? 0 : dt, state, playing && !introPlaying); // (achv) a few reads a second, the "★" toast
     social.update(dt, state, playing, paused || menu.isOpen || phone.isOpen); // (social)
     minigames.update(paused ? 0 : dt, state, camera.position); // (minigames)
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
@@ -777,6 +828,7 @@ async function main(): Promise<void> {
       }
     }
     markerCtx.hide = menu.isOpen || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
+    tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
@@ -823,7 +875,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc }; // (xc) (minigames) (shotski) (conga) // (moose)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours }; // (tours) (xc) (minigames) (shotski) (conga) // (moose)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

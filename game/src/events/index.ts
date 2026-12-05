@@ -23,6 +23,7 @@ import type { World } from "../types";
 import { audio } from "../audio";
 import { Actors, type Act } from "./actors";
 import { Beacons } from "./beacons";
+import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
 import { eventMarkers, type EvMarker } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
@@ -487,11 +488,18 @@ export class EventSystem {
     this.props.end();
     this.flames.end(vh);
     this.puffs.end(vh);
-    this.beacons.end();
-
     // HUD: arrow + panel
     const pick = this.pickTarget(p.x, p.z);
-    this.ui.updateArrow(indoors || paused ? null : pick, camera, p.x, p.z);
+    this.beacons.end(indoors || paused ? null : pick); // (markers) relevance filter needs the tracked target
+    // (markers) edge arrow: only the tracked target, fading out by ~800 m (race pillars always); none in menus / games
+    let arrowT = indoors || paused || markerCtx.hide ? null : pick;
+    let arrowA = 1;
+    const mk = markerMode();
+    if (arrowT && mk !== "all" && arrowT.key !== "race") {
+      arrowA = mk === "off" ? 0 : fadeBand(Math.hypot(arrowT.x - p.x, arrowT.z - p.z), MARK.trackNear, MARK.trackFar);
+      if (arrowA <= 0.01) arrowT = null;
+    }
+    this.ui.updateArrow(arrowT, camera, p.x, p.z, arrowA);
     this.lastClock += dt;
     if (this.lastClock > 0.5) {
       this.lastClock = 0;

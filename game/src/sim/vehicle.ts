@@ -8,7 +8,7 @@
  * DriveState.heat = how often the poliisi pull you over). While a pursuit is on, a poliisi car follows
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
-import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
+import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
 import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
 import { sleep } from "./stats";
 import { crash } from "./physics";
@@ -67,7 +67,7 @@ export const RIDE_SEATS: Record<VehicleKind, readonly (readonly [number, number,
   police: [[-0.45, 0.5, 0.15], [0.45, 0.5, 0.15], [-0.45, -0.6, 0.15], [0.45, -0.6, 0.15]],
   van: [[-0.45, 0.6, 0.15], [0.45, 0.6, 0.15], [-0.45, -0.6, 0.15], [0.45, -0.6, 0.15]],
   pickup: [[-0.42, 0.3, 0.05], [0.42, 0.3, 0.05], [-0.42, -0.55, 0.05], [0.42, -0.55, 0.05]],
-  snowmobile: [[0, 0, 0], [0, -0.75, 0.05]],
+  snowmobile: [[0, -0.3, 0], [0, -0.82, 0]], // (sled) = src/player/ridePose.ts SLED_ANCHOR (driver at the grips, passenger behind)
   kicksled: [[0, -0.65, 0], [0, 0.25, -0.1]],
   snowcat: [[-0.6, 0.9, 0.5], [0.6, 0.9, 0.5]],
 };
@@ -178,8 +178,11 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     case "enterProp":
     case "enterNpc":
     case "enterOwn": {
-      if (p.mode === "ski") return toast(s, "Take your skis off first (Q). Ski boots on the pedals are a crime of their own.", "bad");
-      if (p.mode !== "walk") return;
+      // (sled) a snowmobile takes you straight off your skis: they go on the rack (toast below)
+      const sledKind = c.a === "enterOwn" ? d.vehicles.find((q) => q.id === c.id)?.kind : c.kind;
+      const sledSki = p.mode === "ski" && sledKind === "snowmobile";
+      if (p.mode === "ski" && !sledSki) return toast(s, "Take your skis off first (Q). Ski boots on the pedals are a crime of their own.", "bad");
+      if (p.mode !== "walk" && !sledSki) return;
       let v: VehicleState | null = null;
       if (c.a === "enterOwn") {
         v = d.vehicles.find((q) => q.id === c.id) ?? null;
@@ -210,7 +213,9 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         } else {
           if (c.kind === "police") escalate(s, "Stole the poliisi van", "★★★ You stole the POLIISI VAN. With the siren. Everybody in Sirkka is filming.");
           else addHeat(s, 20, "carjacking");
-          toast(s, `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`, "bad");
+          toast(s, c.kind === "snowmobile" // (sled)
+            ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
+            : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`, "bad");
         }
       }
       if (!v) return;
@@ -222,13 +227,16 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       }
       v.entered = true;
       if ((v.screen ?? 0) > 0.4 || ((v.frost ?? 0) > 0.5 && VEHICLE_SPECS[v.kind].enclosed)) {
-        toast(s, "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", "bad");
+        toast(s, v.kind === "snowmobile" // (sled) no windows to clear on a snowmobile
+          ? "You sit down in a cold cushion of snow and peer over a frosted windscreen. (Get off and hold E next to it to brush the seat and screen.)"
+          : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", "bad");
       }
       if (st(s).hasSkis) {
         toast(s, kind === "snowmobile" ? "You strap your skis to the snowmobile rack." : kind === "kicksled" ? "You balance your skis on the kick sled seat. Wobbly." : "Your skis go in the boot. Carefully. Mostly.");
       }
       d.current = v.id;
       v.rolling = false;
+      p.butt = false; // (sled) straight off skis / a butt-slide onto a snowmobile
       p.mode = "drive";
       p.vx = p.vy = p.vz = 0;
       p.x = v.x;
@@ -1704,7 +1712,7 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         // fully faded: arrive at the destination
         const at = freeSpot(w, t.dest.x, t.dest.z, 2.6, 4, 60) ?? [t.dest.x, t.dest.z];
         const km = Math.hypot(at[0] - t.x, at[1] - t.z) / 1000;
-        s.time += Math.max(2, km / 0.6); // ~36 km/h through the village
+        skipTime(s, Math.max(2, km / 0.6)); // ~36 km/h through the village ((clock) no-op online)
         t.yaw = Math.atan2(-(t.dest.x - at[0]), -(t.dest.z - at[1])) + Math.PI;
         t.x = at[0];
         t.z = at[1];
@@ -1931,7 +1939,7 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     }
     if (visibilityLoss(cur) > 0.55 && spd > 8 && d.snowMsgCd <= 0) {
       d.snowMsgCd = 30;
-      toast(s, pick(s, [
+      toast(s, cur.kind === "snowmobile" ? "The snowmobile's little windscreen is caked white. You ride with your head stuck out to the side like a dog." : pick(s, [ // (sled)
         "You can't see a thing. Finnish law says clear ALL windows, by the way.",
         "Driving by Braille. The wipers are doing their best. Their best is not enough.",
         "Visibility: one wiper-shaped slice of Lapland. Hold Q to lean out and swipe it clear.",

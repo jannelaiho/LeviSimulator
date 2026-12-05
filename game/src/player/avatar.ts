@@ -8,12 +8,13 @@ import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, idlePose, mixPose, seatedPose, skiPose, skisOnShoulder, stridePhase, walkPose } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, gaitReset, gaitTrack, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
 import { playerLook } from "../npc/look";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { peePose } from "./emotes"; // (pee)
+import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
@@ -87,15 +88,8 @@ export class Avatar {
   private absorbA = 0;
   private absorbT = 9;
   // gait (walkPose): distance-driven phase, smoothed ground speed / acceleration / turn rate, idle<->walk blend
-  private gPhase = 0;
-  private gSpeed = 0;
-  private gAcc = 0;
-  private gTurn = 0;
-  private gX = NaN;
-  private gZ = NaN;
-  private gYaw = 0;
-  private gSoft = 0;
-  private gPose: Pose = newPose();
+  // (gait) one shared driver (src/npc/anim.ts Gait): speed spring, turn / softness filters, distance-driven phase
+  private gt: Gait = newGait();
   /** terrain height (main.ts): falls follow the slope */
   heightAt: ((x: number, z: number) => number) | null = null;
   /** set by src/player/yardSale.ts: skis are scattered on the snow (don't draw them on the body) */
@@ -135,6 +129,10 @@ export class Avatar {
    */
   /** set by main.ts while driving / riding: the vehicle kind (null = not riding) */
   rideKind: string | null = null;
+  /** (sled) set by main.ts with rideKind: 0 = at the controls, 1 = passenger; the handlebar steer -1..1 */
+  rideRole = 0;
+  rideSteer = 0;
+  rideSpeed = 0;
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
@@ -168,19 +166,14 @@ export class Avatar {
     let rate = 14;
     this.chair.visible = liftType === "chair_lift";
     this.gondola.visible = liftType === "gondola";
+    if (mode !== "walk") gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
     if (mode === "walk") {
       // standing: relaxed (hands on hips when drunk, arms crossed when freezing)
       this.gait(p, dt);
-      // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping
-      const w = Math.max(0, Math.min(1, (this.gSpeed - 0.12) / 0.55));
-      if (w < 1) idlePose(t, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
-      if (w > 0) {
-        walkPose(this.gPose, this.gPhase, this.gSpeed, { accel: this.gAcc, turn: this.gTurn, soft: this.gSoft });
-        if (w >= 1) Object.assign(t, this.gPose);
-        else mixPose(t, this.gPose, w * w * (3 - 2 * w));
-      }
+      // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping (gait: locoPose)
+      locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
       // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
-      rate = 22 + 400 * w ** 4;
+      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
       if (st.hasSkis) skisOnShoulder(t);
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
@@ -243,33 +236,12 @@ export class Avatar {
       }
       rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
-      // standing on the runners, both hands on the handlebar, a kick now and then
-      idlePose(t, time, 5, 0);
-      t.torsoPitch = 0.3;
-      t.shL = t.shR = 1.1;
-      t.elbowL = t.elbowR = 0.5;
-      const kick = Math.max(0, Math.sin(time * 2.4)) * Math.min(1, Math.abs(p.speed) / 3);
-      t.hipR = -0.5 * kick;
-      t.kneeR = 0.4 * kick;
-      t.skis = 0;
-      t.poles = false;
+      kickSledPose(t, this.rideSpeed || p.speed, time); // (sled) shared with remote riders (src/player/ridePose.ts)
       rate = 10;
     } else if (mode === "drive") {
-      // astride the snowmobile (driver: hands on the bars; passenger: hands on the driver's waist)
-      seatedPose(t, time, 0.4, false);
-      t.hipL = t.hipR = 1.2;
-      t.kneeL = t.kneeR = 1.5;
-      t.legOutL = t.legOutR = 0.32;
-      t.crouch = 0.42; // pelvis on the seat (seat top ~0.47 m above where drive/index.ts puts the avatar)
-      t.torsoPitch = 0.22 + Math.min(0.15, Math.abs(p.speed) * 0.006);
-      t.shL = t.shR = 1.25;
-      t.elbowL = t.elbowR = 0.35;
-      t.armOutL = t.armOutR = 0.18;
-      t.headYaw = 0;
-      t.headPitch = -0.1;
-      t.skis = 0;
-      t.poles = false;
-      rate = 10;
+      // (sled) astride the snowmobile: IK onto the grips / the driver's waist (src/player/ridePose.ts)
+      sledRidePose(t, { role: this.rideRole, scale: this.look.scale, bulk: this.look.bulk, speed: this.rideSpeed, steer: this.rideSteer, time });
+      rate = 14;
     } else {
       idlePose(t, time, 5, 0);
     }
@@ -435,23 +407,10 @@ export class Avatar {
    */
   private gait(p: PlayerState, dt: number): void {
     if (dt <= 0) return;
-    let dist = Number.isFinite(this.gX) ? Math.hypot(p.x - this.gX, p.z - this.gZ) : 0;
-    if (!Number.isFinite(dist) || dist > 3) dist = 0; // teleports, respawns
-    this.gX = p.x;
-    this.gZ = p.z;
-    const v = Math.min(dist / dt, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
-    const prev = this.gSpeed;
-    this.gSpeed += (v - this.gSpeed) * (1 - Math.exp(-10 * dt));
-    const acc = (this.gSpeed - prev) / dt;
-    this.gAcc += ((Number.isFinite(acc) ? acc : 0) - this.gAcc) * (1 - Math.exp(-6 * dt));
-    let dy = p.yaw - this.gYaw;
-    dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    this.gYaw = p.yaw;
-    const tr = dy / dt;
-    this.gTurn += ((Number.isFinite(tr) && Math.abs(tr) < 12 ? tr : 0) - this.gTurn) * (1 - Math.exp(-3 * dt)); // slow: mouse jitter shouldn't rock the body
+    // (gait) the rendered (interpolated) position main.ts placed the root at, not the raw 60 Hz sim position: on a
+    // 120 / 144 Hz display the sim steps 0 or 1 times per frame, which made the stride phase stutter and feet slide
     const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0); // (banks) high knees wading a bank
-    this.gSoft += ((Number.isFinite(soft) ? soft : 0) - this.gSoft) * (1 - Math.exp(-3 * dt));
-    this.gPhase = (this.gPhase + stridePhase(dist, this.gSpeed, this.gSoft)) % (Math.PI * 200);
+    gaitTrack(this.gt, this.root.position.x, this.root.position.z, p.yaw, dt, soft, Number.isFinite(p.speed) ? p.speed + 0.5 : 0);
   }
 
   /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */

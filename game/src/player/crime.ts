@@ -349,7 +349,7 @@ export class CrimeGlue implements StrikeHooks {
     }
     // blood (cartoon): weapons and haymakers draw more; snowballs / rubber chickens none
     // ((barfight) not indoors: the blood particles live in the outdoor scene)
-    if (i.hit && i.kind !== "shove" && i.victim?.kind !== "deer" && i.victim?.kind !== "bear" && !s.interior) {
+    if (i.hit && i.kind !== "shove" && i.victim?.kind !== "deer" && i.victim?.kind !== "bear" && i.victim?.kind !== "moose" /* (moose) */ && !s.interior) {
       let amt = def ? def.blood * (i.kind === "haymaker" ? 1.5 : 1.1) : i.kind === "haymaker" ? 1.1 : 0.5;
       if (i.knockedDown) amt *= 1.4;
       if (amt > 0) {
@@ -455,7 +455,7 @@ export class CrimeGlue implements StrikeHooks {
     // 1. a knocked-down person: rob them
     let best: Body | null = null, bd = 2.2;
     for (const b of npcs.bodies) {
-      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || this.robbed.has(b)) continue;
+      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" /* (moose) */ || this.robbed.has(b)) continue;
       if (!b.fight || b.fight.mode !== "down") continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
@@ -514,7 +514,7 @@ export class CrimeGlue implements StrikeHooks {
     let pb: Body | null = null, pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.3 : 0;
     for (const b of npcs.bodies) {
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue; // someone you can actually see
-      if (!b.role || b.fight || b.kind === "deer" || b.kind === "bear" || b.kind === "kid" || b.kind === "bouncer" || b.kind === "patrol" || b.role === "driver" || b.role === "reindeer" || b.role === "police") continue;
+      if (!b.role || b.fight || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "kid" || b.kind === "bouncer" || b.kind === "patrol" || b.role === "driver" || b.role === "reindeer" || b.role === "police") continue;
       if (this.robbed.has(b) || b === this.fence) continue;
       const dx = b.x - p.x, dz = b.z - p.z;
       const d = Math.hypot(dx, dz);
@@ -730,7 +730,7 @@ export class CrimeGlue implements StrikeHooks {
     this.buskT = 1.3;
     const p = s.player;
     const near: Body[] = [];
-    for (const b of this.o.npcs.bodies) if (b.role && !b.fight && b.kind !== "deer" && b.kind !== "bear" && b.role !== "driver" && b.role !== "reindeer" && Math.hypot(b.x - p.x, b.z - p.z) < 16) near.push(b);
+    for (const b of this.o.npcs.bodies) if (b.role && !b.fight && b.kind !== "deer" && b.kind !== "bear" && b.kind !== "moose" /* (moose) */ && b.role !== "driver" && b.role !== "reindeer" && Math.hypot(b.x - p.x, b.z - p.z) < 16) near.push(b);
     if (this.rng.next() > Math.min(0.8, 0.25 + near.length * 0.1) || !near.length) return;
     const b = this.rng.pick(near);
     const gen = b.role === "tourist" || b.role === "partier" || b.role === "drunk" ? 1.5 : b.kind === "kid" ? 0.4 : 0.9;

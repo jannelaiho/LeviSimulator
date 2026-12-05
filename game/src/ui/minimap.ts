@@ -11,6 +11,7 @@ import { DIFFICULTY_COLOR, type Pt } from "../types";
 import { drawEventMarkers } from "../events/markers";
 import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear"; // (bear)
+import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
 
 const CSS = `
 .minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
@@ -346,8 +347,9 @@ export class Minimap {
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
     // (bear) a small brown dot while a bear is close and in view (src/npc/bear.ts)
-    for (const b of BEAR_BLIPS) {
-      c.fillStyle = "#6b4a2e";
+    for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) { // (moose) moose: a darker dot
+      const b = i < BEAR_BLIPS.length ? BEAR_BLIPS[i] : MOOSE_BLIPS[i - BEAR_BLIPS.length];
+      c.fillStyle = i < BEAR_BLIPS.length ? "#6b4a2e" : "#3a2a1c";
       c.strokeStyle = "#fff";
       c.lineWidth = dpr;
       c.beginPath();

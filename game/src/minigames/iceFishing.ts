@@ -348,6 +348,7 @@ export class IceFishing implements Minigame {
     registerAction({
       id: "outgames:hut",
       priority: PRIORITY.talk - 5,
+      focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => {
         if (!this.hut || this.active || s.player.mode !== "walk") return null;
         if (Math.hypot(this.hut.x - s.player.x, this.hut.z - s.player.z) > 3.6) return null;

@@ -1,6 +1,7 @@
-/** NPC dialogue lines and the DOM speech bubbles that show them. */
+/** NPC dialogue lines, and the Bubbles front end that turns speech into bottom-of-screen subtitles (src/ui/subtitles.ts). */
 import * as THREE from "three";
 import type { Rng } from "./rng";
+import { subtitles, type Sub } from "../ui/subtitles"; // (subtitles)
 
 export type Role =
   | "local"
@@ -18,7 +19,8 @@ export type Role =
   | "bouncer"
   | "bartender"
   | "police"
-  | "bear"; // (bear) src/npc/bear.ts
+  | "bear" // (bear) src/npc/bear.ts
+  | "moose"; // (moose) src/npc/moose.ts
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -37,9 +39,12 @@ export const ROLE_LABEL: Record<Role, string> = {
   bartender: "bartender",
   police: "poliisi",
   bear: "brown bear", // (bear)
+  moose: "moose", // (moose)
 };
 
 const LINES: Record<Role, string[]> = {
+  // (moose) src/npc/moose.ts onTalk: a calm voice settles it a little
+  moose: ["*chews a birch twig, slowly, at you*", "The moose looks at you the way a Finn looks at small talk.", "*a low huff*", "The moose regards you from a great height and goes back to its willow.", "Hirvi says nothing. It has said nothing for nine thousand years."],
   // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
   bear: ["*huff*", "The bear listens. It does not reply. Bears don't do small talk.", "*a long, unimpressed sniff*", "The bear blinks slowly. You are being assessed."],
   reindeer: [],
@@ -260,97 +265,141 @@ export function lineFor(role: Role, rng: Rng, hour?: number): string {
   if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
   return rng.pick(LINES[role]);
 }
+/** (subtitles) Speaker label for a role, capitalised for the subtitle name ("Ski instructor"). */
+export function roleName(role: Role | null | undefined): string | undefined {
+  if (!role) return undefined;
+  const l = role === "partier" ? "après-skier" : role === "drunk" ? "happy tourist" : ROLE_LABEL[role]; // one speaker, short
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
 export function ambientLine(rng: Rng): string {
   return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
 }
 
+// (subtitles) Speech no longer floats over heads in big bubbles: Bubbles.say() checks hearing range and offers the
+// line to the GTA-style subtitle strip at the bottom of the screen (src/ui/subtitles.ts). While a line shows, the
+// speaker gets a tiny "…" cue over the head in the speaker's colour. The API (say / clear / update) is unchanged.
+
 interface Bubble {
+  /** the tiny "…" cue over the speaker */
   el: HTMLDivElement;
+  sub: Sub;
   pos: THREE.Vector3;
   /** follow this getter while alive (NPC may move) */
   follow: (() => THREE.Vector3 | null) | null;
-  ttl: number;
-  life: number;
+}
+
+export interface SayOpts {
+  who?: string;
+  seconds?: number;
+  small?: boolean;
+  cls?: string;
+  follow?: () => THREE.Vector3 | null;
+  /** (subtitles) ambient crowd chatter: heavily rate-limited */
+  ambient?: boolean;
+  /** (subtitles) explicit priority 0..2 (see src/ui/subtitles.ts); default from ambient / small / who */
+  prio?: number;
+  /** (subtitles) hearing range in metres (default 18, named lines 26, SHOUTS 35) */
+  range?: number;
 }
 
 const v = new THREE.Vector3();
+/** "Name: line" written into the text itself (event commentators, judges) */
+const NAMED = /^([A-ZÅÄÖ][\p{L}.'-]*(?: [A-ZÅÄÖ][\p{L}.'-]*)?): (.+)$/u;
 
 export class Bubbles {
   readonly root: HTMLDivElement;
+  /** (subtitles) where the player hears from (outdoor: set by NpcSystem); null = the camera position */
+  listener: { x: number; y: number; z: number } | null = null;
   private list: Bubble[] = [];
+  private cam = new THREE.Vector3();
+  private hasCam = false;
+  /** say() is ignored until then (this set was just cleared, e.g. outdoor speech while inside a building) */
+  private mutedUntil = 0;
 
   constructor(parent: HTMLElement) {
     this.root = document.createElement("div");
     this.root.className = "npc-bubbles";
     Object.assign(this.root.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });
     parent.append(this.root);
-    const css = document.createElement("style");
-    // "Tunturi signage" theme (src/ui/style.css): a flat paper plate with a hairline edge and a small square
-    // tail; ambient chatter is a quieter ink plate. No comic bursts: impacts are snow puffs (src/fx/snowPuff.ts).
-    css.textContent = `
-.npc-bubble{position:absolute;left:0;top:0;transform-origin:50% 100%;max-width:240px;padding:6px 10px 5px;border-radius:2px;
- background:var(--paper,#f4f1e8);color:var(--ink,#11161c);font:500 13px/1.3 var(--f-body,sans-serif);box-shadow:0 0 0 1px rgba(17,22,28,.28);
- white-space:normal;text-align:left;transition:opacity .25s;-webkit-font-smoothing:antialiased}
-.npc-bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-left-width:0;border-top-color:var(--paper,#f4f1e8)}
-.npc-bubble.small{font-size:12px;padding:4px 8px 3px;background:var(--plate,rgba(17,22,28,.9));color:var(--paper,#f4f1e8);box-shadow:none}
-.npc-bubble.small::after{border-top-color:var(--plate,rgba(17,22,28,.9))}
-.npc-bubble.pow{background:none;box-shadow:none;color:var(--paper,#f4f1e8);font:700 18px/1 var(--f-display,sans-serif);letter-spacing:.06em;text-transform:uppercase;
- text-shadow:var(--outline,0 0 2px #000);padding:0}
-.npc-bubble.pow::after,.npc-bubble.stars::after{display:none}
-.npc-bubble.pow.small{font-size:14px}
-.npc-bubble.stars{background:none;box-shadow:none;color:var(--muted,#9aa5b1);font:600 14px/1 var(--f-display,sans-serif);letter-spacing:.2em;text-shadow:var(--outline,0 0 2px #000)}
-.npc-bubble .who{display:block;margin-bottom:2px;font:600 11px/1 var(--f-display,sans-serif);color:#5d6874;text-transform:uppercase;letter-spacing:.1em}
-.npc-bubble.small .who{color:var(--muted,#9aa5b1)}`;
-    this.root.append(css);
   }
 
-  say(text: string, pos: THREE.Vector3, opts: { who?: string; seconds?: number; small?: boolean; cls?: string; follow?: () => THREE.Vector3 | null } = {}): void {
-    // only one bubble per speaker position: drop older bubbles very close by
-    if (!opts.cls) for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1 && !b.el.classList.contains("pow") && !b.el.classList.contains("stars")) b.ttl = Math.min(b.ttl, 0.01);
-    const el = document.createElement("div");
-    el.className = "npc-bubble" + (opts.small ? " small" : "") + (opts.cls ? " " + opts.cls : "");
-    if (opts.who) {
-      const w = document.createElement("span");
-      w.className = "who";
-      w.textContent = opts.who;
-      el.append(w);
+  say(text: string, pos: THREE.Vector3, opts: SayOpts = {}): void {
+    if (performance.now() < this.mutedUntil) return;
+    // "pow" / "stars" effect text is not speech (unused since impacts became snow puffs)
+    if (opts.cls === "pow" || opts.cls === "stars") return;
+    text = text.trim();
+    if (!text) return;
+    let who = opts.who;
+    if (!who) {
+      const m = NAMED.exec(text);
+      if (m) {
+        who = m[1];
+        text = m[2];
+      }
     }
-    el.append(document.createTextNode(text));
+    // hearing range: from the player (or the camera), same scene (each scene has its own Bubbles)
+    const letters = text.replace(/[^\p{L}]/gu, "");
+    const shout = letters.length >= 4 && letters === letters.toUpperCase();
+    const range = opts.range ?? (shout ? 35 : who ? 26 : 18);
+    const l = this.listener ?? (this.hasCam ? this.cam : null);
+    if (l) {
+      const dx = pos.x - l.x, dy = pos.y - l.y, dz = pos.z - l.z;
+      if (dx * dx + dy * dy * 0.25 + dz * dz > range * range) return;
+    }
+    const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);
+    const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
+    if (!sub) return;
+    // one cue per speaker position: retire the older line from (almost) the same spot
+    for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1 && b.sub.ttl > 0.25) b.sub.ttl = 0.25;
+    const el = document.createElement("div");
+    el.className = "sub-cue";
+    el.style.color = sub.color;
+    el.textContent = "…";
     this.root.append(el);
-    const ttl = opts.seconds ?? Math.min(7, 2.5 + text.length * 0.06);
-    this.list.push({ el, pos: pos.clone(), follow: opts.follow ?? null, ttl, life: ttl });
+    this.list.push({ el, sub, pos: pos.clone(), follow: opts.follow ?? null });
   }
 
   clear(): void {
-    for (const b of this.list) b.el.remove();
+    for (const b of this.list) {
+      b.el.remove();
+      subtitles.drop(b.sub);
+    }
     this.list.length = 0;
+    this.mutedUntil = performance.now() + 300;
   }
 
   update(dt: number, camera: THREE.Camera, w: number, h: number): void {
+    this.cam.setFromMatrixPosition(camera.matrixWorld);
+    this.hasCam = true;
+    subtitles.tick();
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
-      b.ttl -= dt;
+      const s = b.sub;
+      s.ttl -= dt;
       if (b.follow) {
         const p = b.follow();
         if (p) b.pos.copy(p);
       }
-      v.copy(b.pos).project(camera);
-      const dist = camera.position.distanceTo(b.pos);
-      if (b.ttl <= 0 || dist > 90) {
+      if (s.ttl <= 0) {
         b.el.remove();
+        subtitles.drop(s);
         this.list.splice(i, 1);
         continue;
       }
-      if (v.z > 1 || v.z < -1) {
+      const a = Math.min(1, s.ttl * 2.5, (s.life - s.ttl) * 8);
+      s.el.style.opacity = String(a * (s.el.classList.contains("old") ? 0.8 : 1));
+      v.copy(b.pos).project(camera);
+      const dist = this.cam.distanceTo(b.pos);
+      if (v.z > 1 || v.z < -1 || dist > 60 || s.dying || s.el.offsetParent === null) {
         b.el.style.display = "none";
         continue;
       }
       b.el.style.display = "";
       const x = (v.x * 0.5 + 0.5) * w;
       const y = (-v.y * 0.5 + 0.5) * h;
-      const s = Math.max(0.6, Math.min(1, 14 / Math.max(1, dist)));
-      b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${s.toFixed(2)})`;
-      b.el.style.opacity = String(Math.min(1, b.ttl * 2, (b.life - b.ttl) * 6));
+      const k = Math.max(0.6, Math.min(1, 14 / Math.max(1, dist)));
+      b.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%) scale(${k.toFixed(2)})`;
+      b.el.style.opacity = String(a);
     }
   }
 }

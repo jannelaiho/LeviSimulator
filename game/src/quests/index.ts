@@ -13,6 +13,7 @@
  *   quests.update(dt, state, camera, hidden)         after events.update (re-adds its map markers)
  */
 import * as THREE from "three";
+import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { day, type SimState } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { NpcSystem } from "../npc";
@@ -832,8 +833,13 @@ export class QuestSystem {
       if (this.turnInReady(s, g.id)) mark = "?";
       else if (this.coop.joinable(g.id).length) mark = "👥";
       else if (offers.includes(g.id)) mark = "!";
-      const show = !!mark && !indoors && !hidden && dc < 300;
+      // (markers) nearby mode: only close (fading 60-95 m), depth-tested; off: none; all: the old 300 m
+      const mkm = markerMode();
+      const ga = mkm === "all" ? 1 : mkm === "off" ? 0 : fadeBand(dc, MARK.giverNear, MARK.giverFar);
+      const show = !!mark && !indoors && !hidden && !markerCtx.hide && dc < 300 && ga > 0.01;
       g.sprite.visible = show;
+      g.sprite.material.opacity = ga;
+      g.sprite.material.depthTest = mkm === "all" ? false : true;
       if (show) {
         if (g.mark !== mark) {
           g.mark = mark;

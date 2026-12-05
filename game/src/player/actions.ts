@@ -52,6 +52,13 @@ export interface ContextAction {
   release?(s: SimState, commands: Command[]): void;
   /** label() already includes key markup */
   raw?: boolean;
+  /**
+   * (interact) what kind of thing the E prompt points at: "static" (door, counter, minigame, lift…) or "mobile"
+   * (a walking NPC). A mobile target only takes the prompt from a static one while you look right at it (aim()).
+   */
+  focus?: "static" | "mobile";
+  /** (interact) 0..1: how directly the player / camera looks at this action's target (1 = dead centre). */
+  aim?(s: SimState): number;
 }
 
 /** Built-in priorities (higher wins). Pick something in between for new actions. */
@@ -122,15 +129,134 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   return out;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// (interact) Stable E target. Without this the top action could change every frame (an NPC walking past a door,
+// radius edges), so the prompt flickered and E sometimes did something other than what you just read.
+//   - the shown ("committed") action stays while it is still available; a different one must rank above it for
+//     SWITCH_S in a row before the prompt switches (a press in between runs what the prompt shows)
+//   - a vanished action keeps its prompt for GRACE_S (one-frame drop-outs at radius edges don't flicker)
+//   - focus "mobile" (walking NPCs) ranks below every available "static" target unless aim() >= AIM_STEAL
+// Within one action (which NPC, which counter) the action itself keeps its pick sticky (npc/index.ts talkTarget,
+// interiors/index.ts target()). Q (your own stuff, no targets) is unchanged: always the top action.
+
+/** a different action must rank first this long before the E prompt switches to it */
+export const SWITCH_S = 0.25;
+/** a vanished E action keeps its prompt this long */
+const GRACE_S = 0.15;
+/** a new E prompt (nothing was showing) must be there this long before it appears */
+const APPEAR_S = 0.1;
+/** a walking NPC takes the prompt from a static target only when looked at about this directly (within ≈ 20°) */
+export const AIM_STEAL = 0.94;
+
+let viewYaw: number | null = null;
+/** main.ts: the camera yaw each frame (outdoors the player can look at things without turning the body). */
+export function setViewYaw(yaw: number | null): void {
+  viewYaw = yaw;
+}
+/** 0..1: how centred (tx, tz) is for someone at (x, z) facing `yaw` or looking along the camera (best of both). */
+export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number): number {
+  const dx = tx - x, dz = tz - z;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.35) return 1;
+  const c = (y: number) => (-Math.sin(y) * dx - Math.cos(y) * dz) / d;
+  return Math.max(0, c(yaw), viewYaw === null ? -1 : c(viewYaw));
+}
+
+type Avail = { a: ContextAction; label: string };
+let committed: { a: ContextAction; label: string; seen: number; room: string } | null = null;
+let challenger: { a: ContextAction; since: number } | null = null;
+/** last E pick (for press): the entry the prompt shows, and whether it vanished (grace) */
+let lastPick: { e: Avail; stale: boolean; hidden?: boolean } | null = null;
+
+/** available() with walking NPCs demoted below static targets unless looked at directly. */
+function ranked(list: Avail[], s: SimState): Avail[] {
+  let lastStatic = -1;
+  list.forEach((e, i) => e.a.focus === "static" && (lastStatic = i));
+  if (lastStatic < 0) return list;
+  const keep: Avail[] = [], demoted: Avail[] = [];
+  list.forEach((e, i) => {
+    let aim = 1;
+    if (e.a.focus === "mobile" && i < lastStatic) {
+      try {
+        aim = e.a.aim ? e.a.aim(s) : 0;
+      } catch {
+        aim = 0;
+      }
+    }
+    (aim < AIM_STEAL ? demoted : keep).push(e);
+    if (i === lastStatic) keep.push(...demoted.splice(0));
+  });
+  return keep.concat(demoted);
+}
+
+const shows = (e: Avail, s: SimState): boolean => !!e.label || !!(e.a.hold && e.a.holdLabel && e.a.holdLabel(s));
+
+/** The E entry to show / run right now, with hysteresis (see above). */
+function pickE(s: SimState, now: number): { e: Avail; stale: boolean; hidden?: boolean } | null {
+  const list = ranked(available("E", s), s);
+  const top = list[0];
+  const room = s.interior?.id ?? "";
+  const cur = committed;
+  if (cur && cur.room === room) {
+    const mine = list.find((q) => q.a === cur.a);
+    if (mine) {
+      cur.seen = now;
+      cur.label = mine.label;
+      if (top.a === cur.a) {
+        challenger = null;
+        return { e: mine, stale: false };
+      }
+      if (shows(mine, s)) {
+        if (!challenger || challenger.a !== top.a) challenger = { a: top.a, since: now };
+        if (now - challenger.since < SWITCH_S) return { e: mine, stale: false };
+      }
+    } else if (now - cur.seen < GRACE_S && cur.label) {
+      return { e: { a: cur.a, label: cur.label }, stale: true };
+    }
+  }
+  challenger = null;
+  // nothing was showing: a new prompt must be there APPEAR_S first (one-frame blips at radius edges stay hidden;
+  // a press meanwhile still runs it, see press())
+  const wasShowing = !!cur && cur.room === room && list.some((q) => q.a === cur.a && shows(q, s));
+  if (top && !wasShowing && (!cur || cur.room === room) && shows(top, s)) {
+    if (!appear || appear.a !== top.a) appear = { a: top.a, since: now };
+    if (now - appear.since < APPEAR_S) {
+      committed = null;
+      return { e: top, stale: false, hidden: true };
+    }
+  }
+  appear = null;
+  committed = top ? { a: top.a, label: top.label, seen: now, room } : null;
+  return top ? { e: top, stale: false } : null;
+}
+let appear: { a: ContextAction; since: number } | null = null;
+/** (interact) the E action the HUD / touch button last displayed (the HUD refreshes every 0.1 s) */
+let shownE: { a: ContextAction; t: number } | null = null;
+
+function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avail | null {
+  if (key === "Q") return available(key, s)[0] ?? null;
+  lastPick = pickE(s, now);
+  return lastPick ? lastPick.e : null;
+}
+
+/** (interact) debug / tests: the action id + label the E prompt currently shows. */
+export function focusE(): { id: string; label: string; stale: boolean } | null {
+  return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;
+}
+
 /** The action this key would trigger right now (null = nothing). */
 export function current(key: ActionKey, s: SimState): ContextAction | null {
-  return available(key, s)[0]?.a ?? null;
+  return pick(key, s)?.a ?? null;
 }
 
 /** HUD text for one key ("" = nothing to show). */
 export function promptFor(key: ActionKey, s: SimState): string {
-  const top = available(key, s)[0];
-  if (!top) return "";
+  const top = pick(key, s); // (interact) the stable pick, not just available()[0]
+  if (!top || (key === "E" && lastPick?.hidden)) {
+    if (key === "E") shownE = null;
+    return "";
+  }
+  if (key === "E") shownE = { a: top.a, t: performance.now() / 1000 }; // (interact) what the HUD / touch button shows
   const { a, label } = top;
   const parts: string[] = [];
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
@@ -156,7 +282,16 @@ export class ActionKeys {
 
   press(key: ActionKey, s: SimState, now = performance.now() / 1000): boolean {
     this.cancel(s);
-    const list = available(key, s);
+    let list = available(key, s);
+    if (key === "E") {
+      // (interact) act on exactly what the E prompt shows (the stable pick), its fall-throughs after it
+      const picked = pick("E", s, now);
+      const disp = shownE && now - shownE.t < 0.3 ? list.find((q) => q.a === shownE!.a) : undefined; // on screen and still here
+      const shown = disp ?? picked;
+      if (!shown) return false;
+      if (!disp && lastPick?.stale) list = ranked(list, s); // it just vanished: run the best thing that's really here
+      else list = [shown, ...list.filter((q) => q.a !== shown.a)];
+    }
     if (!list.length) return false;
     const a = list[0].a;
     if (a.hold) {
@@ -182,6 +317,7 @@ export class ActionKeys {
   }
 
   tick(s: SimState, now = performance.now() / 1000): void {
+    pick("E", s, now); // (interact) advance the E hysteresis every frame (the HUD only samples it every 0.1 s)
     const p = this.pending;
     if (p && now - p.t0 >= HOLD_S) {
       this.pending = null;

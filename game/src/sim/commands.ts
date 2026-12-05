@@ -1,6 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
-import { clamp, pick, toast, quip } from "./state";
+import { clamp, pick, toast, quip, skipTime } from "./state"; // (clock) skipTime
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl"; // (barfight) thrownOutOf
@@ -10,6 +10,7 @@ import { applyPeeCommand } from "./pee";
 import { applyMinigameCommand } from "./minigames"; // (outgames)
 import { applyBarGameCommand } from "./bargames"; // (bargames)
 import { applyShotSkiCommand } from "./shotski"; // (shotski)
+import { applyCongaCommand } from "./conga"; // (conga)
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -170,6 +171,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyShotSkiCommand(s, cmd.cmd, w);
       break;
 
+    case "conga": // (conga) sim/conga.ts
+      applyCongaCommand(s, cmd);
+      break;
+
     case "teleport":
       p.mode = p.mode === "ski" ? "ski" : "walk";
       p.liftId = null;
@@ -220,10 +225,10 @@ function act(s: SimState, action: string, w: SimWorld): void {
       if (st.energy < 8) return say(s, "Too tired to dance. You sway in place like a sad birch.", "bad");
       st.energy -= 8;
       st.fun += 4 + st.intox * 0.08;
-      s.time += 15;
+      skipTime(s, 15); // (clock) no-op online (shared clock)
       return say(s, pick(s, DANCE_LINES), "good");
     case "karaoke": {
-      s.time += 10;
+      skipTime(s, 10); // (clock)
       if (st.intox < 25) {
         st.fun += 1;
         return say(s, pick(s, KARAOKE_SOBER));
@@ -240,7 +245,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       st.energy = clamp(st.energy + 5, 0, 100);
       st.intox = clamp(st.intox - 3, 0, 100);
       st.fun += 3;
-      s.time += 20;
+      skipTime(s, 20); // (clock)
       return say(s, pick(s, SAUNA_LINES), "good");
     case "sleep":
       return sleep(s);
@@ -250,7 +255,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
       st.intox = clamp(st.intox - 6, 0, 100);
       st.hangover = clamp(st.hangover - 20, 0, 100);
       st.fun += 8;
-      s.time += 5;
+      skipTime(s, 5); // (clock)
       return say(s, pick(s, AVANTO_LINES), "good");
     default:
       return partyAct(s, action as PartyAction, w); // kippis, contest, roulette, mosh, surf, request (sim/party.ts)

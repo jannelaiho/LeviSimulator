@@ -8,6 +8,9 @@
  *   sfx   ─┼─ pre ─ lowpass(drunk/hangover) ─ sway ─┤       ├─ master ─ limiter ─ destination
  *   amb   ─┘   ▲                                    └─ wobble delay (detune) ─ wet ─┘   ▲
  *   reverb ────┘  (music/sfx send into the convolver)          ui + post (heartbeat, tinnitus) ─┘
+ *
+ * (audio polish) after the limiter a gentle soft clipper caps the output at about -1.1 dBFS, and the reverb
+ * impulse can be swapped between the outdoor valley and indoor rooms (setSpace).
  */
 
 export interface AudioSettings {
@@ -87,6 +90,11 @@ export class Engine {
   readonly musicSend: GainNode;
   readonly sfxSend: GainNode;
   readonly limiter: DynamicsCompressorNode;
+  /** soft clipper after the limiter (never above ~-1.1 dBFS) */
+  readonly clip: WaveShaperNode;
+  private conv: ConvolverNode;
+  private space = "out";
+  private irs = new Map<string, AudioBuffer>();
   readonly white: AudioBuffer;
   readonly brown: AudioBuffer;
   private voices: number[] = [];
@@ -107,7 +115,9 @@ export class Engine {
     this.limiter.ratio.value = 12;
     this.limiter.attack.value = 0.003;
     this.limiter.release.value = 0.2;
-    this.limiter.connect(c.destination);
+    this.clip = c.createWaveShaper();
+    this.clip.curve = softClipCurve();
+    this.limiter.connect(this.clip).connect(c.destination);
     this.master = c.createGain();
     this.master.gain.value = 0;
     this.master.connect(this.limiter);
@@ -154,6 +164,8 @@ export class Engine {
     // Reverb (generated impulse response)
     const conv = c.createConvolver();
     conv.buffer = impulse(c, 2.2, 2.6);
+    this.irs.set("out", conv.buffer);
+    this.conv = conv;
     this.reverbIn = c.createGain();
     this.reverbIn.connect(conv).connect(this.pre);
     this.musicSend = c.createGain();
@@ -184,6 +196,35 @@ export class Engine {
     this.duck = v;
     const s = this.settings;
     this.masterS.set(s.muted ? 0 : s.master * 0.8 * v, tc);
+  }
+
+  /**
+   * Reverb space: "out" = the snowy valley (long, dark), "small" / "room" / "hall" = indoor rooms. Swaps in a
+   * fresh ConvolverNode (the old one rings out and is dropped), so it only costs anything at the door.
+   */
+  setSpace(space: "out" | "small" | "room" | "hall"): void {
+    if (space === this.space) return;
+    this.space = space;
+    let ir = this.irs.get(space);
+    if (!ir) {
+      const [sec, decay] = space === "small" ? [0.6, 3.2] : space === "room" ? [1.0, 3] : [1.7, 2.6];
+      ir = impulse(this.ctx, sec, decay, space !== "hall");
+      this.irs.set(space, ir);
+    }
+    const old = this.conv;
+    const conv = this.ctx.createConvolver();
+    conv.buffer = ir;
+    this.reverbIn.disconnect(old);
+    this.reverbIn.connect(conv).connect(this.pre);
+    this.conv = conv;
+    // let the old tail ring out, then drop it
+    setTimeout(() => {
+      try {
+        old.disconnect();
+      } catch {
+        /* gone */
+      }
+    }, 3000);
   }
 
   // ------------------------------------------------------------------ voices
@@ -315,7 +356,7 @@ export function noiseBuffer(c: BaseAudioContext, seconds: number, kind: "white" 
 }
 
 /** Stereo exponentially decaying noise, darker towards the tail (a plausible room/valley). */
-export function impulse(c: BaseAudioContext, seconds: number, decay: number): AudioBuffer {
+export function impulse(c: BaseAudioContext, seconds: number, decay: number, early = false): AudioBuffer {
   const len = Math.floor(c.sampleRate * seconds);
   const b = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) {
@@ -327,6 +368,26 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number): Au
       lp += k * (Math.random() * 2 - 1 - lp);
       d[i] = lp * Math.pow(1 - t, decay) * (i < c.sampleRate * 0.01 ? i / (c.sampleRate * 0.01) : 1);
     }
+    // (audio polish) indoor rooms: a few discrete early reflections off the walls / bar counter
+    if (early)
+      for (let k = 0; k < 6; k++) {
+        const at = Math.floor(c.sampleRate * (0.004 + Math.random() * 0.035));
+        if (at < len) d[at] += (Math.random() < 0.5 ? -1 : 1) * (0.5 - k * 0.06);
+      }
   }
   return b;
+}
+
+/** Transparent below ~0.7, then a smooth knee to a hard ceiling of 0.88 (-1.1 dBFS). */
+function softClipCurve(): Float32Array<ArrayBuffer> {
+  const n = 2048;
+  const c = new Float32Array(n);
+  const knee = 0.7, room = 0.18;
+  for (let i = 0; i < n; i++) {
+    const x = (i / (n - 1)) * 2 - 1;
+    const a = Math.abs(x);
+    const y = a <= knee ? a : knee + room * Math.tanh((a - knee) / room);
+    c[i] = Math.sign(x) * y;
+  }
+  return c;
 }

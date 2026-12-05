@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { quality } from "../render/quality";
 import { lampGlow, paintForVariant, pushLamps, shapeFoot, skyNight, mergeParts, paintMaterial, placedWheelParts, roleClass, vehicleLighting, vehicleShape, VMAT, type ShapeKind, type VPart } from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
-import { seatedPose } from "./anim";
+import { sledRidePose, SLED_ANCHOR } from "../player/ridePose"; // (sled)
 import { lodFor, unseen, type Body, type Ctx } from "./common";
 import { makeLook } from "./look";
 import { newPose, type Look } from "./rig";
@@ -517,6 +517,49 @@ export class Vehicles {
     return shapeFoot(kind, color);
   }
 
+  /**
+   * (sled) Traffic snowmobiles are solid: push a walker / skier (the player, via NpcSystem.pushPlayer) out of the
+   * sled's body box (the model footprint) instead of only the round body (r 1.0 left the nose / tail and a
+   * fast-moving sled walk-through-able). Hard push like the poliisi vans (src/npc/police.ts pushOut).
+   * Returns true when it pushed. Being run over by one is src/drive/impacts.ts traffic().
+   */
+  pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.4): boolean {
+    let pushed = false;
+    for (const v of this.list) {
+      if (!v.active || v.type !== 3) continue;
+      const dx = p.x - v.x, dz = p.z - v.z;
+      if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
+      const f = footOf(v);
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+      const off = (f[1] - f[2]) / 2; // box centre is off the model origin when nose / tail differ
+      const lf = dx * fx + dz * fz - off, lr = dx * rx + dz * rz;
+      const hl = (f[1] + f[2]) / 2 + r, hw = f[0] + r;
+      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
+      let nx: number, nz: number, k: number;
+      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
+        k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
+        nx = fx;
+        nz = fz;
+      } else {
+        k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
+        nx = rx;
+        nz = rz;
+      }
+      p.x += nx * k;
+      p.z += nz * k;
+      if (p.vx !== undefined && p.vz !== undefined) {
+        const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+        const vn = p.vx * sx + p.vz * sz;
+        if (vn < 0) {
+          p.vx -= sx * vn;
+          p.vz -= sz * vn;
+        }
+      }
+      pushed = true;
+    }
+    return pushed;
+  }
+
   /** (vehicles) nothing (traffic, police, drivable cars) within `r` m of (x, z) */
   private clearAt(x: number, z: number, r: number): boolean {
     for (const o of this.list) if (o.active && Math.hypot(o.x - x, o.z - z) < r + footOf(o)[1] + 3) return false;
@@ -661,6 +704,9 @@ export class Vehicles {
       // (vehicles) other vehicles: swept footprint test (was: one point per car, which missed cars on curves /
       // merging and anything crossing, so cars drove into each other)
       free = Math.min(free, this.gapAhead(v));
+      // (sled) a snowmobile that has slowed / stopped for you waits while you stand right beside it (the rider
+      // glares at you instead of revving off), so you can walk up and hijack it like a stopped car
+      if (v.type === 3 && v.v < 2.5 && (c.pmode === "walk" || c.pmode === "ski") && Math.hypot(c.px - v.x, c.pz - v.z) < 3.2) free = 0;
       const want = Math.min(v.vmax, Math.max(0, (free - 2.2) * 0.9));
       const acc = want < v.v ? 6 : 2;
       v.braking = want < v.v - 0.4 || (v.v < 0.3 && want < 0.3); // (vehicles) brake lights (held while stopped)
@@ -746,17 +792,9 @@ export class Vehicles {
       beacon(M, t, 0);
       if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
-        seatedPose(this.riderPose, c.time, 1, false);
-        this.riderPose.crouch = 0.25;
-        this.riderPose.hipL = this.riderPose.hipR = 1.2;
-        this.riderPose.kneeL = this.riderPose.kneeR = 1.6;
-        this.riderPose.legOutL = this.riderPose.legOutR = 0.35;
-        this.riderPose.shL = this.riderPose.shR = 1.1;
-        this.riderPose.elbowL = this.riderPose.elbowR = 0.6;
-        this.riderPose.torsoPitch = 0.25;
-        this.riderPose.headYaw = 0;
-        this.riderPose.headPitch = -0.1;
-        P.set(0, 0.0, 0.45).applyMatrix4(M);
+        // (sled) astride, feet on the boards, hands on the grips (src/player/ridePose.ts); the rider's root at the seat anchor
+        sledRidePose(this.riderPose, { role: 0, scale: v.look.scale, bulk: v.look.bulk, speed: v.wreck ? 0 : v.v, steer: 0, time: c.time, seed: v.color.r * 7 });
+        P.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(M);
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
     }

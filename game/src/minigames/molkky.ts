@@ -313,6 +313,7 @@ export class Molkky implements Minigame {
     registerAction({
       id: "outgames:molkky",
       priority: PRIORITY.talk - 4,
+      focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => (this.active || !this.near(s) ? null : "Play mölkky with Kaija & Pentti"),
       run: (s) => this.openPick(s),
     });

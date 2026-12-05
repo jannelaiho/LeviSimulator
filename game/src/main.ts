@@ -36,6 +36,7 @@ import { EventSystem } from "./events";
 import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
+import { WorldClock } from "./net/worldClock"; // (clock) shared world time online
 import { audio } from "./audio";
 import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
@@ -43,10 +44,11 @@ import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
 import { IceView } from "./player/ice";
-import { ActionKeys, promptFor } from "./player/actions";
+import { ActionKeys, promptFor, setViewYaw } from "./player/actions"; // (interact) setViewYaw
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
+import { CongaGlue } from "./player/conga"; // (conga)
 import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import type { Look } from "./npc/rig";
@@ -57,6 +59,8 @@ import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sin
 import { BankFx } from "./fx/bankFx"; // (banks)
 import { bankSupport } from "./sim/snowBank"; // (banks)
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
+import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
+import { markerCtx, mountMarkerSetting } from "./ui/markers"; // (markers)
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
 import { Profiles } from "./profiles"; // (profiles) character slots, creator, skills, recovery codes
 import { ShotSkiGlue } from "./player/shotski"; // (shotski)
@@ -188,6 +192,7 @@ async function main(): Promise<void> {
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
+  const worldClock = new WorldClock(); // (clock)
   const profiles = new Profiles({ titleSlot: title.slot, hudRoot: hud.root, avatar, net, start: (fresh) => void startTrip(fresh) }); // (profiles)
   // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
   const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
@@ -269,6 +274,7 @@ async function main(): Promise<void> {
   addSettingSlider("Mouse sensitivity", 0.3, 2.5, 0.05, () => prefs.sens, (v) => setPrefs({ sens: v }), (v) => `${v.toFixed(2)}×`);
   addSettingSlider("Field of view", 50, 90, 1, () => prefs.fov, (v) => setPrefs({ fov: v }), (v) => `${v}°`);
   addSettingToggle("Drunk camera sway", () => prefs.shake, (on) => setPrefs({ shake: on }));
+  mountMarkerSetting(); // (markers) "Quest & event markers: nearby / all / off"
   const applyFov = () => {
     if (rig.aim > 0.001) return; // the aiming zoom owns the FOV for now; applied when it lets go
     camera.fov = prefs.fov;
@@ -373,6 +379,7 @@ async function main(): Promise<void> {
   police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
+  const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
@@ -389,6 +396,8 @@ async function main(): Promise<void> {
       closeMenu: () => closeMenu(),
     },
   });
+  // (conga) join / start conga lines, player lines over the quest relay (src/player/conga.ts). After police / shotski: chains emoteBits, avatar.emote, onQuest, life hooks
+  const conga = new CongaGlue({ world, npcs, net, avatar, interiors, commands, getState: () => state, hudRoot: hud.root, wheels, toast: (text, kind = "info") => hud.toast({ text, kind }) }); // (conga) wheels: "Start a conga" on the emote wheel
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
     hudRoot: hud.root, controls, rig, world, net, events, interiors, wheels: () => wheels, commands,
@@ -463,6 +472,7 @@ async function main(): Promise<void> {
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
     if (!menu.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "KIPPIS"
+    if (!menu.isOpen && !map.isOpen && !help.isOpen && conga.onKey(code)) return; // (conga) Space = kick on the beat, Esc = leave
     if (net.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return;
     if (social.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // (social) U go · K skip
     const p = state.player;
@@ -569,6 +579,7 @@ async function main(): Promise<void> {
     last = now;
     clock += dt;
     const paused = !playing || help.isOpen || map.isOpen;
+    if (playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline); // (clock) online: s.time follows the shared world clock
     const p = state.player;
 
     if (!paused) {
@@ -579,6 +590,7 @@ async function main(): Promise<void> {
         prev.y = p.y;
         prev.z = p.z;
         controls.sample(rig.yaw, input);
+        conga.steer(state, input); // (conga) the line steers you / sets the pace
         if (brushHeld()) input.brush = true;
         step(state, input, commands.splice(0), simWorld, TICK);
         acc -= TICK;
@@ -587,6 +599,7 @@ async function main(): Promise<void> {
           break;
         }
       }
+      setViewYaw(rig.yaw); // (interact) "what you look at" for the stable E target
       keys.tick(state);
       if (n > 0) brawl.afterStep();
       if (n > 0) events.tick(state, n * TICK, commands);
@@ -604,7 +617,7 @@ async function main(): Promise<void> {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
           menuKind = "venue";
-          menu.open(v.name, v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state))), pickEntry);
+          menu.open(v.name, v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state)).map((e) => (state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e))), pickEntry); // (clock)
           controls.unlock();
           controls.enabled = false;
         }
@@ -648,6 +661,7 @@ async function main(): Promise<void> {
     }
     // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
+    { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
@@ -662,7 +676,8 @@ async function main(): Promise<void> {
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
     weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k)); // shared weather (before the sky reads it)
-    world.setTimeOfDay(hourOfDay(state));
+    const skyHour = worldClock.skyHour(hourOfDay(state), dt); // (clock) eased after a clock sync jump
+    world.setTimeOfDay(skyHour);
     world.update(dt, camera);
     police.frame(playing && !map.isOpen && !help.isOpen);
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
@@ -696,6 +711,7 @@ async function main(): Promise<void> {
         }
       }
     }
+    markerCtx.hide = menu.isOpen || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
@@ -704,10 +720,12 @@ async function main(): Promise<void> {
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
     bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
+    conga.update(paused ? 0 : dt, state); // (conga) before the interior figures are posed
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
     shotski.late(dt, camera); // (shotski) bubbles
-    gfx.setHour(hourOfDay(state));
+    conga.late(dt, camera); // (conga) bubbles
+    gfx.setHour(skyHour); // (clock)
     gfx.update(dt, pos);
     if (!indoors) capFog(scene), distanceCull(scene, camera); // (mobile) no-ops on desktop
     gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
@@ -731,7 +749,8 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear, minigames, social, shotski }; // (minigames) (shotski)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear, moose, minigames, social, shotski, conga }; // (minigames) (shotski) (conga) // (moose)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

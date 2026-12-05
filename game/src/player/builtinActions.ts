@@ -14,7 +14,7 @@ import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
-import { registerAction, PRIORITY } from "./actions";
+import { registerAction, PRIORITY, aimAt } from "./actions";
 import { visibilityLoss } from "../sim/vehicle";
 
 export interface BuiltinDeps {
@@ -85,15 +85,23 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     label: (s) => {
       const p = s.player;
       if (!onFoot(s) || world.venueNear(p.x, p.z, 1.5)) return null;
-      const n = npcs.nearestTalkable(p.x, p.z, p.yaw);
+      const n = npcs.talkTarget(p.x, p.z, p.yaw); // (interact) sticky pick (was nearestTalkable)
       return n ? `Talk to the ${escapeHtml(n.label)}` : null;
     },
     run: (s) => !!npcs.talk(s.player.x, s.player.z, s.player.yaw),
+    // (interact) walking NPCs don't steal the prompt from doors / lifts / minigames unless you look right at them
+    focus: "mobile",
+    aim: (s) => {
+      const p = s.player;
+      const n = npcs.talkTarget(p.x, p.z, p.yaw);
+      return n ? aimAt(p.x, p.z, p.yaw, n.body.x, n.body.z) : 0;
+    },
   });
 
   registerAction({
     id: "door",
     priority: PRIORITY.door,
+    focus: "static", // (interact)
     label: (s) => {
       const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, 4) : null;
       return v ? `Enter ${escapeHtml(v.name)}` : null;
@@ -109,6 +117,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
   registerAction({
     id: "lift",
     priority: PRIORITY.lift,
+    focus: "static", // (interact)
     label: (s) => {
       const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, 15) : null;
       return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}` : null;

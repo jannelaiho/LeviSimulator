@@ -21,6 +21,8 @@ export interface NpcCar {
   color?: { getHexString(): string };
   /** (crash) set while it sits there after a collision (src/npc/vehicles.ts NpcWreck) */
   wreck?: { vx: number; vz: number; spin: number; hold: number; towed: boolean; dmg: number } | null;
+  /** (sled) snowmobiles: the rider's look (null = thrown off / hauled off: no rider drawn) */
+  look?: unknown;
 }
 export interface NpcBody {
   x: number;

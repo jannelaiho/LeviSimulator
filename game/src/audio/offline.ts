@@ -8,6 +8,9 @@ import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { GameAudio, type AudioFrameInfo } from "./index";
 import { stridePhase } from "../npc/anim";
+import { Engine } from "./engine";
+import { Bank } from "./bank";
+import { genreName, makeSong, musicStats, SongPlayer, type GenreId } from "./songs";
 
 type Step = (t: number, s: SimState, ga: GameAudio, info: AudioFrameInfo) => void;
 interface Scenario {
@@ -28,6 +31,69 @@ function place(s: SimState, w: World, x: number, z: number): void {
 const SFX_SEQ = ["cash", "glass", "gulp", "beep", "jingle", "toast", "door", "horn", "punch", "steal", "kippis", "laugh", "cheer", "raven", "treeCrack", "hiss", "splash", "groan", "clack", "clunk", "gondolaDoor", "creak", "engine", "brake", "snore", "whoosh", "land", "pole"];
 
 export const SCENARIOS: Record<string, Scenario> = {
+  // (audio polish) walk up to the après bar at night from 95 m and go in: muffled thump -> door -> full mix
+  bar_leak_night: {
+    seconds: 28,
+    setup(s, w) {
+      const v = venueOf(w, "bar");
+      place(s, w, v.door[0] + 95, v.door[1]);
+      s.time = 22 * 60;
+      s.player.mode = "walk";
+      s.player.onRoad = true;
+    },
+    step(t, s, _ga, _info) {
+      if (t < 24) {
+        s.player.x -= 3.9 / 30;
+        s.player.speed = 3.9;
+        s.player.walkPhase += stridePhase(3.9 / 30, 3.9);
+      } else if (s.player.mode !== "inside") {
+        s.player.speed = 0;
+        s.player.mode = "inside";
+        s.player.venueId = venueOfId;
+      }
+    },
+  },
+  // (audio polish) footsteps: road stroll, road run, piste, deep snow (6 s each), far from the village
+  footsteps: {
+    seconds: 24,
+    setup(s, w) {
+      place(s, w, 1500, -1500);
+      s.time = 12 * 60;
+      s.player.mode = "walk";
+    },
+    step(t, s, _ga) {
+      const seg = Math.floor(t / 6);
+      const p = s.player;
+      p.onRoad = seg <= 1;
+      p.pisteId = seg === 2 ? pisteOf : null;
+      p.speed = seg === 1 ? 5.5 : 1.5;
+      p.walkPhase += stridePhase(p.speed / 30, p.speed);
+      p.x += p.speed / 30;
+    },
+  },
+  // (audio polish) the arena gig from inside (count-in, intro, verse)
+  gig_inside: {
+    seconds: 28,
+    setup(s, w, ga) {
+      const v = w.features.venues.find((q) => /areena|arena/i.test(q.name))!;
+      place(s, w, v.door[0], v.door[1]);
+      s.time = 22 * 60;
+      s.player.mode = "inside";
+      s.player.venueId = v.id;
+      priv(ga).wallBase = 172 * 10000 - 0.4; // just before a song starts (band.ts: 150 s songs + 22 s breaks)
+    },
+  },
+  // (audio polish) outside the arena door at a song's end: the big ending, the crowd, then the break
+  gig_door_end: {
+    seconds: 20,
+    setup(s, w, ga) {
+      const v = w.features.venues.find((q) => /areena|arena/i.test(q.name))!;
+      place(s, w, v.door[0] + 10, v.door[1] + 4);
+      s.time = 22 * 60;
+      s.player.mode = "walk";
+      priv(ga).wallBase = 172 * 10000 + 138;
+    },
+  },
   walk_road_night: {
     seconds: 8,
     setup(s, w) {
@@ -256,9 +322,14 @@ export const SCENARIOS: Record<string, Scenario> = {
   },
 };
 
+let venueOfId = "";
+let pisteOf: string | null = null;
+
 export async function renderScenario(name: string, world: World, base: SimState, sampleRate = 44100): Promise<string> {
   const sc = SCENARIOS[name];
   if (!sc) throw new Error("unknown scenario " + name);
+  venueOfId = venueOf(world, "bar").id;
+  pisteOf = world.features.pistes[0]?.id ?? null;
   const s = JSON.parse(JSON.stringify(base)) as SimState;
   s.events = [];
   s.blackout = null;
@@ -329,4 +400,40 @@ function wavBase64(b: AudioBuffer): string {
   let bin = "";
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(bin);
+}
+
+/**
+ * (audio polish) Render one procedural song to WAV (base64) through the real master chain (music bus, room
+ * reverb, limiter, soft clipper). `from` = seconds into the song. Returns the song's facts for logging.
+ */
+export async function renderSong(genre: GenreId, seed: number, seconds = 25, from = 20, live = false, sampleRate = 44100): Promise<{ wav: string; info: Record<string, unknown> }> {
+  const ctx = new OfflineAudioContext(2, Math.ceil(sampleRate * seconds), sampleRate);
+  const e = new Engine(ctx);
+  e.setDuck(1, 0.01);
+  e.setSpace("room");
+  e.musicSend.gain.value = 0.16;
+  const bank = new Bank(ctx);
+  const pl = new SongPlayer(ctx, bank);
+  const lvl = ctx.createGain();
+  lvl.gain.value = 0.8; // a typical "inside the venue" level
+  pl.out.connect(lvl).connect(e.music);
+  const song = live ? makeSong(genre, seed, { live: true, target: 148 }) : makeSong(genre, seed);
+  pl.start(song, -from);
+  pl.tick(0);
+  for (let t = 0.1; t < seconds - 0.1; t += 0.1) {
+    const tt = t;
+    void ctx.suspend(tt).then(() => {
+      pl.tick(ctx.currentTime);
+      void ctx.resume();
+    });
+  }
+  const buf = await ctx.startRendering();
+  const NAMES = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  return {
+    wav: wavBase64(buf),
+    info: {
+      id: song.id, genre: genreName(genre), title: song.title, bpm: song.bpm, key: NAMES[song.key] + (song.minor ? "m" : ""), bars: song.bars, dur: Math.round(song.dur),
+      lead: song.lead, chord: song.chord, bass: song.bass, v: song.v, sections: song.sections.map((q) => q.kind[0] + q.bars).join(" "), peakSources: musicStats.peak,
+    },
+  };
 }

@@ -139,6 +139,12 @@ export interface SimState {
   time: number;
   /** Day number last seen, to detect midnight / sleep rollovers */
   lastDay: number;
+  /**
+   * (clock) Transient: true while online, where s.time is locked to the shared world clock (src/net/worldClock.ts).
+   * Time skips (sleep, blackout, dancing, taxi…) become no-ops for the clock; their effects still apply.
+   * Cleared on load (deserialize); main.ts sets it every frame.
+   */
+  clockShared?: boolean;
   rng: number;
   player: PlayerState;
   stats: Stats;
@@ -184,6 +190,8 @@ export interface SimInput {
   handbrake?: boolean;
   /** Held hold-E on foot / hold-Q at the wheel (or the old B): brush snow off / dig out a vehicle, max wipers (sim/vehicle.ts) */
   brush?: boolean;
+  /** (conga) walking speed multiplier (0..1.2) while a conga line steers you / sets the pace (src/player/conga.ts) */
+  speedMul?: number;
 }
 
 export type ItemId =
@@ -246,4 +254,6 @@ export type Command =
   /** (outgames) ice fishing + mölkky (sim/minigames.ts) */
   | { type: "minigame"; cmd: import("./minigames").MinigameCommand }
   /** (shotski) order / join / Space timing on a shot ski (sim/shotski.ts) */
-  | { type: "shotski"; cmd: import("./shotski").ShotSkiCommand };
+  | { type: "shotski"; cmd: import("./shotski").ShotSkiCommand }
+  /** (conga) kicks on the beat / a finished conga line (sim/conga.ts) */
+  | import("./conga").CongaCommand;

@@ -539,7 +539,10 @@ export class CrashFx {
       this.hitT.set(c, this.time);
       if (!solid) {
         // knocked: it slides + spins with what the impulse gave it (deltas onto an existing wreck)
-        crashNpcCar(this.d.npcs, c, w0 ? B.vx - bvx : B.vx, w0 ? B.vz - bvz : B.vz, w0 ? B.w - bw : B.w, (imp > 2 ? 14 : 4) + kmh * 0.35, kmh > 55 || (c.type === 3 && kmh > 30), kmh / 90);
+        // (sled) a hard hit throws a snowmobile rider off; the empty sled waits to be towed (no riderless driving off)
+        const sledThrow = c.type === 3 && kmh > 12 && !!c.look;
+        crashNpcCar(this.d.npcs, c, w0 ? B.vx - bvx : B.vx, w0 ? B.vz - bvz : B.vz, w0 ? B.w - bw : B.w, (imp > 2 ? 14 : 4) + kmh * 0.35, kmh > 55 || (c.type === 3 && kmh > 30) || sledThrow, kmh / 90);
+        if (sledThrow) this.d.drive.throwSledRider(c);
       }
       if (imp < 1.2) continue;
       if (fresh && !solid) npcCarCrash(s, kmh); // before registerImpact: its toast wins the message slot

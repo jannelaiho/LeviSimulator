@@ -97,7 +97,7 @@ export class BrawlGlue {
   ) {
     npcs.onPlayerHit = (h) => {
       commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text } });
-      if (h.by !== "deer" && h.by !== "bear") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore
+      if (h.by !== "deer" && h.by !== "bear" && h.by !== "moose") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore
     };
     npcs.onArrest = (x, z) => {
       const s = this.getState();
@@ -228,7 +228,7 @@ export class BrawlGlue {
         this.commands.push({
           type: "brawl",
           // (bear) punching a bear (src/npc/bear.ts) is not brawling: no heat, no venue ban
-          cmd: { a: "landed", hit: r.hit && r.victim?.kind !== "bear", knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
+          cmd: { a: "landed", hit: r.hit && r.victim?.kind !== "bear" && r.victim?.kind !== "moose", /* (moose) */ knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
         });
       }
     }

@@ -118,6 +118,7 @@ export class Net {
         welcome: (w) => {
           this.selfId = w.id;
           this.remotes.clear();
+          if (typeof w.t === "number") this.remotes.clock(w.t); // (clock) seed the server clock (shared world time)
           for (const p of w.players) {
             const r = this.remotes.add(p.id, p.nick, p.look);
             if (p.s) r.push(sampleFrom(0, p.s));

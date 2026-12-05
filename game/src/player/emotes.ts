@@ -37,6 +37,49 @@ export const EMOTE_COUNT = EMOTES.length;
 export const PEE_EMOTE = 9;
 /** (police) wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */
 export const CUFF_EMOTE = 10;
+/** (conga) wire-only emote ids: in a conga line (hands on the shoulders in front) / leading one (arms up) (src/player/conga.ts) */
+export const CONGA_EMOTE = 11;
+export const CONGA_HEAD_EMOTE = 12;
+/** (conga) beats per second of the shared conga clock (wall clock, so every client kicks together) */
+export const CONGA_BPS = 2.2;
+/** (conga) the shared conga beat: kicks land on odd beats (1, 3, 5…), left leg then right */
+export const congaBeat = (nowMs = Date.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
+
+/**
+ * (conga) Conga step on top of a walk / idle pose: hands on the shoulders of the one in front (the head waves
+ * both arms instead), a hip sway, and a kick out to the side on every other beat. Returns the smoothing rate.
+ */
+export function congaPose(p: Pose, head: boolean, beat = congaBeat()): number {
+  const sway = Math.sin(beat * Math.PI);
+  p.torsoRoll = sway * 0.14;
+  p.rootRoll += sway * 0.05;
+  const s = Math.sin(beat * Math.PI * 0.5);
+  const kick = Math.abs(s) ** 6;
+  if (s > 0) {
+    p.legOutL += kick * 0.75;
+    p.hipL += kick * 0.25;
+    p.kneeL *= 1 - kick * 0.7;
+  } else {
+    p.legOutR += kick * 0.75;
+    p.hipR += kick * 0.25;
+    p.kneeR *= 1 - kick * 0.7;
+  }
+  if (head) {
+    p.shL = 2.6 + Math.sin(beat * Math.PI) * 0.3;
+    p.shR = 2.6 - Math.sin(beat * Math.PI) * 0.3;
+    p.elbowL = p.elbowR = 0.35;
+    p.armOutL = p.armOutR = 0.35;
+    p.expr = 2;
+  } else {
+    p.shL = p.shR = 1.35;
+    p.elbowL = p.elbowR = 0.35;
+    p.armOutL = p.armOutR = -0.12;
+    p.twistL = p.twistR = 0;
+    p.expr = 2;
+  }
+  p.cup = false;
+  return 16;
+}
 
 /**
  * (police) Cuffed: hands go up for a moment ("OK OK!"), then behind the back; head down, a sheepish nod now
@@ -134,6 +177,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === PEE_EMOTE) return peePose(p, at); // (pee)
   if (id === CUFF_EMOTE) return cuffPose(p, at); // (police)
+  if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE); // (conga)
   const def = emoteDef(id);
   if (!def) return 14;
   // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
@@ -323,7 +367,7 @@ export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE)) {
+  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE && id !== CONGA_EMOTE && id !== CONGA_HEAD_EMOTE)) {
     if (e) e.id = 0;
     return rate;
   }

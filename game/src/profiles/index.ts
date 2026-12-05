@@ -51,8 +51,16 @@ export class Profiles {
   private box: HTMLDivElement;
   private titleEl: HTMLElement;
   private portraits = new Map<string, { key: string; url: string }>();
-  private confirmDel = "";
   private renaming = "";
+  // (titleui) the selected card's "⋯" manage menu: open/closed, and which in-menu confirmation it shows
+  private menuOpen = false;
+  private confirm: "" | "del" | "fresh" = "";
+  /** (titleui) the net panel's "Play online" toggle, moved next to the Play button on every render */
+  private online: HTMLElement | null = null;
+  /** (titleui) after a render: what to focus ("card" = the selected card, "menu" = first menu item, "more" = the ⋯ button) */
+  private focusNext: "" | "card" | "menu" | "more" = "";
+  /** (titleui) a pointerdown outside the menu closed it: eat the click so the title's "click = play" doesn't fire */
+  private swallow = false;
   /** the character being played (null on the title screen) */
   playing: CharMeta | null = null;
   /** main.ts: save and go back to the title ("Switch character") */
@@ -68,6 +76,8 @@ export class Profiles {
     guard(this.box);
     this.creator = new Creator(document.body, this.preview);
     this.codes = new CodeDialog(document.body);
+    this.online = o.titleSlot.querySelector<HTMLElement>(".net-title"); // (titleui) mounted by Net before us
+    this.wireTitleKeys(); // (titleui)
     this.render();
     if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviProfiles = this;
   }
@@ -143,6 +153,8 @@ export class Profiles {
   /** Back on the title screen (switch character): nobody is being played, refresh the cards. */
   toTitle(): void {
     this.playing = null;
+    this.menuOpen = false; // (titleui)
+    this.confirm = "";
     this.portraits.clear();
     this.render();
   }
@@ -170,45 +182,77 @@ export class Profiles {
     return `Day ${c.sum.day} · €${c.sum.money}${sk}`;
   }
 
+  // (titleui) Title redesign: one obvious action. Cards pick the character, the yellow PLAY button (or Enter,
+  // or clicking the selected card) plays; everything else (look, rename, code, new trip, delete) sits in a
+  // small "⋯" menu on the selected card. "Import a code" lives under the New character tile.
   render(): void {
     const list = this.store.list;
+    if (!this.store.active && list.length) this.store.setActive(list[0].id);
     const act = this.store.active;
+    if (!act) {
+      this.menuOpen = false;
+      this.confirm = "";
+    }
+    const hasSave = !!(act && this.store.readSave(act.id));
     const cards = list
       .map((c) => {
+        const on = act?.id === c.id;
         const nm = this.renaming === c.id ? `<input class="pf-rename" data-rename="${c.id}" maxlength="16" value="${esc(c.name)}" spellcheck="false">` : `<div class="nm">${esc(c.name)}</div>`;
-        return `<button class="pf-card ${act?.id === c.id ? "on" : ""}" data-c="${c.id}"><img alt="" src="${this.portrait(c)}">${nm}<div class="sub">${esc(this.summary(c))}</div></button>`;
+        const card = `<button class="pf-card ${on ? "on" : ""}" data-c="${c.id}" aria-pressed="${on}"><img alt="" src="${this.portrait(c)}">${nm}<div class="sub">${esc(this.summary(c))}</div></button>`;
+        const more = on ? `<button class="pf-more ${this.menuOpen ? "open" : ""}" data-k="menu" aria-label="Manage ${esc(c.name)}" aria-haspopup="menu" aria-expanded="${this.menuOpen}" title="Manage character">⋯</button>` : "";
+        return `<div class="pf-slot ${on ? "on" : ""}">${card}${more}${on && this.menuOpen ? this.menuHtml(c, hasSave) : ""}</div>`;
       })
       .join("");
-    const add = list.length < MAX_CHARS ? `<button class="pf-card add" data-k="new">New character<small>${list.length}/${MAX_CHARS} slots</small></button>` : "";
-    const hasSave = !!(act && this.store.readSave(act.id));
+    const add = list.length && list.length < MAX_CHARS
+      ? `<div class="pf-slot pf-add"><button class="pf-card add" data-k="new"><span class="plus">+</span>New character<small>${list.length}/${MAX_CHARS} slots</small></button><button class="pf-link" data-k="import">or import a code</button></div>`
+      : "";
     const acts = act
-      ? `<button class="btn primary" data-k="play">${hasSave ? `Continue as ${esc(act.name)}` : `Start as ${esc(act.name)}`}</button>` +
-        (hasSave ? `<button class="btn" data-k="fresh" title="Back to the airport: money, items and quests reset; skills and rewards stay">New trip</button>` : "") +
-        `<span class="sep"></span><button class="btn" data-k="edit">Look</button><button class="btn" data-k="ren">Rename</button><button class="btn" data-k="code">Code</button>` +
-        `<button class="btn warn" data-k="del">${this.confirmDel === act.id ? "Really delete?" : "Delete"}</button>`
-      : `<button class="btn primary" data-k="new">Create a character</button>`;
+      ? `<button class="btn primary pf-play" data-k="play"><span class="tri"></span>${hasSave ? `Continue as ${esc(act.name)}` : `Play as ${esc(act.name)}`}</button>`
+      : `<button class="btn primary pf-play" data-k="new"><span class="plus">+</span>Create character</button><button class="pf-link" data-k="import">or import a code</button>`;
+    const first = !list.length ? `<div class="pf-first">Pick a name and a jacket. Everything else you earn on the slopes and in the bars.</div>` : "";
     const migrated = this.store.migrated ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>` : "";
-    this.box.innerHTML = `<div class="pf-row">${cards}${add}</div><div class="pf-acts">${acts}<span class="sep"></span><button class="btn" data-k="import">Import code</button></div>${migrated}`;
+    this.box.classList.toggle("pf-empty", !list.length);
+    this.box.innerHTML = `${list.length ? `<div class="pf-row">${cards}${add}</div>` : first}<div class="pf-acts">${acts}<span class="pf-online"></span></div>${migrated}`;
+    if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // (titleui) keep Net's checkbox + listeners
 
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
       b.onclick = () => {
         if (this.renaming) return;
-        if (this.store.active?.id === b.dataset.c && this.store.readSave(b.dataset.c!)) return this.o.start(false);
-        this.confirmDel = "";
-        this.store.setActive(b.dataset.c!);
-        this.render();
+        if (this.store.active?.id === b.dataset.c) return this.play(); // clicking the selected card plays
+        this.select(b.dataset.c!);
       };
     });
     const on = (k: string, f: () => void) => this.box.querySelectorAll<HTMLButtonElement>(`[data-k=${k}]`).forEach((b) => (b.onclick = f));
+    const menuAct = (f: () => void) => () => {
+      this.menuOpen = false;
+      this.confirm = "";
+      f();
+    };
     on("new", () => void this.newCharacter());
-    on("play", () => this.o.start(!hasSave));
-    on("fresh", () => this.o.start(true));
-    on("edit", () => void this.editLook());
-    on("ren", () => {
-      this.renaming = act!.id;
+    on("play", () => this.play());
+    on("menu", () => this.toggleMenu());
+    on("no", () => {
+      this.confirm = "";
+      this.focusNext = "menu";
       this.render();
     });
-    on("code", () => void this.exportCode());
+    on("fresh", () => {
+      if (this.confirm !== "fresh") {
+        this.confirm = "fresh";
+        this.focusNext = "menu";
+        return this.render();
+      }
+      menuAct(() => this.o.start(true))();
+    });
+    on("edit", menuAct(() => void this.editLook()));
+    on("ren", menuAct(() => {
+      this.renaming = act!.id;
+      this.render();
+    }));
+    on("code", menuAct(() => {
+      this.render();
+      void this.exportCode();
+    }));
     on("import", () => this.codes.ask(async (code) => {
       try {
         const c = await this.store.importCode(code);
@@ -220,13 +264,15 @@ export class Profiles {
       }
     }));
     on("del", () => {
-      if (this.confirmDel !== act!.id) {
-        this.confirmDel = act!.id;
+      if (this.confirm !== "del") {
+        this.confirm = "del";
+        this.focusNext = "menu";
         return this.render();
       }
-      this.confirmDel = "";
-      this.store.remove(act!.id);
-      this.render();
+      menuAct(() => {
+        this.store.remove(act!.id);
+        this.render();
+      })();
     });
     const ren = this.box.querySelector<HTMLInputElement>("input[data-rename]");
     if (ren) {
@@ -245,6 +291,130 @@ export class Profiles {
       ren.addEventListener("blur", () => commit(true));
       ren.addEventListener("click", (e) => e.stopPropagation());
     }
+    // (titleui) the menu opens to the right of the card; flip it left if that would leave the screen
+    const menu = this.box.querySelector<HTMLElement>(".pf-menu");
+    if (menu && menu.getBoundingClientRect().right > innerWidth - 6) menu.classList.add("flip");
+    const f = this.focusNext;
+    this.focusNext = "";
+    if (f === "card") this.box.querySelector<HTMLElement>(".pf-card.on")?.focus();
+    else if (f === "more") this.box.querySelector<HTMLElement>(".pf-more")?.focus();
+    else if (f === "menu") this.box.querySelector<HTMLElement>(".pf-menu button")?.focus();
+  }
+
+  /** (titleui) the selected card's manage menu (or its delete / new-trip confirmation) */
+  private menuHtml(c: CharMeta, hasSave: boolean): string {
+    const nm = esc(c.name);
+    let body: string;
+    if (this.confirm === "del")
+      body = `<div class="pf-confirm"><b>Delete ${nm}?</b><span>Their trip, skills and outfits are gone for good. Save a code first if unsure.</span>
+        <div class="row"><button class="pf-mi" data-k="no">Cancel</button><button class="pf-mi warn" data-k="del">Delete</button></div></div>`;
+    else if (this.confirm === "fresh")
+      body = `<div class="pf-confirm"><b>Start a new trip?</b><span>Back to the airport: money, items and quests reset. Skills and outfits stay.</span>
+        <div class="row"><button class="pf-mi" data-k="no">Cancel</button><button class="pf-mi go" data-k="fresh">New trip</button></div></div>`;
+    else
+      body =
+        `<button class="pf-mi" data-k="edit" role="menuitem">Change look</button>` +
+        `<button class="pf-mi" data-k="ren" role="menuitem">Rename</button>` +
+        `<button class="pf-mi" data-k="code" role="menuitem">Save code<small>move to another device</small></button>` +
+        (hasSave ? `<button class="pf-mi" data-k="fresh" role="menuitem">New trip<small>start over, keep skills</small></button>` : "") +
+        `<button class="pf-mi warn" data-k="del" role="menuitem">Delete…</button>`;
+    return `<div class="pf-menu" role="menu">${body}</div>`;
+  }
+
+  /** (titleui) play the selected character (continue its trip, or start one) */
+  private play(): void {
+    const act = this.store.active;
+    if (!act) return void this.newCharacter();
+    this.menuOpen = false;
+    this.confirm = "";
+    this.o.start(!this.store.readSave(act.id));
+  }
+
+  private select(id: string, focus = false): void {
+    this.menuOpen = false;
+    this.confirm = "";
+    this.store.setActive(id);
+    if (focus) this.focusNext = "card";
+    this.render();
+  }
+
+  private toggleMenu(open = !this.menuOpen): void {
+    this.menuOpen = open;
+    this.confirm = "";
+    this.focusNext = open ? "menu" : "more";
+    this.render();
+  }
+
+  /** (titleui) keyboard on the title: ←/→ pick a character, Enter plays, Esc closes the menu, ↑/↓ walk the menu.
+   *  Capture phase on window: the box itself swallows keys (guard) so they never reach the game. */
+  private wireTitleKeys(): void {
+    const titleUp = () => this.titleEl.classList.contains("show") && !this.playing && !this.creator.isOpen && !document.querySelector(".pf-code.show, .overlay.help.show");
+    addEventListener(
+      "keydown",
+      (e) => {
+        if (!titleUp() || e.repeat && e.key === "Enter") return;
+        const t = e.target as HTMLElement | null;
+        if (t && (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text" || t.tagName === "TEXTAREA")) return;
+        const inBox = !!t && this.box.contains(t) && t.tagName === "BUTTON";
+        if (e.key === "Escape" && this.menuOpen) {
+          e.preventDefault();
+          if (this.confirm) {
+            this.confirm = "";
+            this.focusNext = "menu";
+            this.render();
+          } else this.toggleMenu(false);
+          return;
+        }
+        if (this.menuOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+          e.preventDefault();
+          const items = [...this.box.querySelectorAll<HTMLElement>(".pf-menu button")];
+          const i = items.indexOf(document.activeElement as HTMLElement);
+          items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+          return;
+        }
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !this.renaming) {
+          const list = this.store.list;
+          if (!list.length) return;
+          e.preventDefault();
+          const i = list.findIndex((c) => c.id === this.store.active?.id);
+          const n = (i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
+          this.select(list[n].id, true);
+          return;
+        }
+        if (e.key === "Enter" && !inBox && !this.menuOpen && !this.renaming) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.play();
+        }
+      },
+      true,
+    );
+    // a press outside the open menu closes it; on the backdrop it must not also start the game
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!this.menuOpen) return;
+        const t = e.target as Node;
+        const m = this.box.querySelector(".pf-menu"), more = this.box.querySelector(".pf-more");
+        if (m?.contains(t) || more?.contains(t)) return;
+        if (!this.box.contains(t)) this.swallow = true;
+        this.menuOpen = false;
+        this.confirm = "";
+        // just drop the menu (no re-render): a click on another card / Play must still land on a live element
+        m?.remove();
+        more?.classList.remove("open");
+      },
+      true,
+    );
+    this.titleEl.addEventListener(
+      "click",
+      (e) => {
+        if (!this.swallow) return;
+        this.swallow = false;
+        e.stopPropagation();
+      },
+      true,
+    );
   }
 
   private unlockedOf(id: string): string[] {

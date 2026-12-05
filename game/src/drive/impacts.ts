@@ -40,6 +40,7 @@ import { liftTowers } from "../world/lifts";
 import type { DriveSystem } from ".";
 import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
+import { mooseCarHit } from "../player/mooseGlue"; // (moose)
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -242,6 +243,7 @@ export class Impacts {
         const drunk = b.drunk ?? 0;
         let pOk = Math.min(0.9, Math.max(0.25, 1.05 - aspd / 22)) - drunk * 0.35;
         if (b.kind === "deer" || b.kind === "bear") pOk = 0.35; // (bear)
+        if (b.kind === "moose") pOk = 0.2; // (moose) a moose in the headlights mostly just stands there
         if (b.kind === "kid") pOk *= 0.7;
         dd = { t: this.time, ok: Math.random() < pOk };
         this.dodge.set(b, dd);
@@ -265,6 +267,7 @@ export class Impacts {
     const aspd = Math.abs(v.speed);
     const vl = Math.hypot(v.vx, v.vz);
     const ux = vl > 0.5 ? v.vx / vl : fx * Math.sign(v.speed || 1), uz = vl > 0.5 ? v.vz / vl : fz * Math.sign(v.speed || 1);
+    if (b.kind === "moose") return void (this.stats.runOver++, mooseCarHit(this.d, s, v, b, aspd, ux, uz)); // (moose) ~450 kg: src/player/mooseGlue.ts
     // (bear) src/npc/bear.ts: a ~250 kg animal hits like a reindeer (it rolls + toasts via its own react hook)
     const bear = b.kind === "bear";
     const deer = b.kind === "deer" || bear;
@@ -590,9 +593,17 @@ export class Impacts {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
       const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
-      const len = c.r * 2.6, wid = c.r * 1.15;
       const dx = p.x - c.x, dz = p.z - c.z;
       const along = dx * cfx + dz * cfz, side = dx * -cfz + dz * cfx;
+      if (c.type === 3) {
+        // (sled) a snowmobile's real 2.9 x 1.1 m body; its box push (npc/vehicles.ts pushOut) holds you 0.4 m off
+        // it, so the nose reaches 0.55 m further (moving into you = hit), the flanks only 0.3 (brushing past = a shove).
+        // Below ~9 km/h it just shoves you aside; faster scales the tumble with its speed (flattenedByTraffic).
+        if (Math.abs(c.v) < 2.5 || along < -1.6 || along > 1.5 + 0.55 || Math.abs(side) > 0.55 + 0.3) continue;
+        this.flattenedByTraffic(s, c, cfx, cfz, side);
+        return;
+      }
+      const len = c.r * 2.6, wid = c.r * 1.15;
       if (Math.abs(along) > len / 2 + 0.35 || Math.abs(side) > wid / 2 + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);
       return;
@@ -634,7 +645,7 @@ export class Impacts {
       if (segDist(b.x, b.z, p.x, p.z, qx, qz) > 0.42 + b.r) continue;
       if (this.recently(b, 2)) continue;
       this.hitT.set(b, this.time);
-      const deer = b.kind === "deer" || b.kind === "bear"; // (bear) skiing into a bear: like a reindeer
+      const deer = b.kind === "deer" || b.kind === "bear" || b.kind === "moose"; // (bear) skiing into a bear: like a reindeer (moose: same)
       if (spd >= PEOPLE_SKI) {
         // both go down
         const f = deer ? 0.15 : 0.65;

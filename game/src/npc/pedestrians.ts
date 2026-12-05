@@ -6,7 +6,7 @@
  */
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
-import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase } from "./anim";
+import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
 import { isApres, isNightlife, lodFor, streetLife, unseen, type Body, type BodyKind, type Ctx } from "./common";
 import type { Brawl } from "./fight";
 import { makeLook, type Outfit } from "./look";
@@ -36,6 +36,8 @@ interface Ped extends Body {
   inset: number;
   speed: number;
   phase: number;
+  /** (gait) render-side locomotion driver (src/npc/anim.ts Gait): speed spring + phase from the actual displacement */
+  gait?: Gait;
   tx: number;
   tz: number;
   carry: boolean;
@@ -57,6 +59,10 @@ interface Ped extends Body {
   guide: boolean;
   lifeT: number;
   pauseT: number;
+  /** (conga) in the player's conga: where it joined from (drops out when the head leads it too far away) + how far */
+  cgHX?: number;
+  cgHZ?: number;
+  cgR?: number;
 }
 
 type StandKind = "chat" | "bouncer" | "bartender" | "queue" | "shovel" | "angel" | "hug";
@@ -542,6 +548,7 @@ export class Pedestrians {
         }
       }
     }
+    if (this.pcOn) this.updatePlayerConga(c); // (conga) the player's own conga line (phantom head + recruits)
     // followers
     for (const p of this.peds) {
       if (!p.active || !p.leader || p.fight) continue;
@@ -572,7 +579,20 @@ export class Pedestrians {
         tz = L.z + rz * p.offLat - fz * p.offBack;
       }
       const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
-      const mx = (tx - p.x) * k, mz = (tz - p.z) * k;
+      let mx = (tx - p.x) * k, mz = (tz - p.z) * k;
+      if (L === this.pcLead) {
+        // (conga) recruits walk up to the tail (no snapping) and never through a wall
+        const m = Math.hypot(mx, mz), cap = 2.8 * dt;
+        if (m > cap) {
+          mx *= cap / m;
+          mz *= cap / m;
+        }
+        POS.set(p.x + mx, 0, p.z + mz);
+        if (this.world.collide(POS, 0.3)) {
+          mx = POS.x - p.x;
+          mz = POS.z - p.z;
+        }
+      }
       p.x += mx;
       p.z += mz;
       p.y = this.world.heightAt(p.x, p.z);
@@ -834,6 +854,263 @@ export class Pedestrians {
     return out;
   }
 
+  // ------------------------------------------------------------ (conga) the player's conga lines (src/player/conga.ts)
+  /** (conga) phantom head of the player's conga (never in this.peds): it stands where the player is and lays the trail */
+  private pcLead: Ped | null = null;
+  private pcOn = false;
+  private pcT = 0;
+  private pcList: Ped[] = [];
+  private pcLX = NaN;
+  private pcLZ = 0;
+  /** (conga) trail metres right behind the head taken by player members (NPCs queue after them) */
+  pcOffset = 0;
+  /** (conga) max NPCs in the player's line */
+  pcCap = 14;
+  /** (conga) 0..1 how keen people are to join right now (set by the glue from venue / hour / crowd) */
+  pcMood = 0.5;
+  /** (conga) someone joined / dropped out of the player's line (speech lines live in the glue) */
+  onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
+  private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };
+  private pcTmp = [0, 0, 0];
+
+  /** (conga) start / stop the player's own conga line (stop: everybody drops out and wanders off). */
+  leadConga(on: boolean): void {
+    if (on === this.pcOn) return;
+    this.pcOn = on;
+    this.pcLX = NaN;
+    if (!on) {
+      for (const p of this.pcList) this.pcRelease(p, "stop");
+      this.pcList.length = 0;
+      return;
+    }
+    if (!this.pcLead) {
+      const L = this.blank();
+      L.trail = new Float32Array(TRAIL * 2);
+      L.conga = true;
+      this.pcLead = L;
+    }
+    const L = this.pcLead;
+    L.active = true;
+    L.trailN = 0;
+    L.moving = 0;
+    L.guide = false;
+    L.pauseT = 0;
+    this.pcT = 1.5;
+  }
+  /** (conga) NPCs in the player's line right now */
+  get congaFollowers(): number {
+    return this.pcList.length;
+  }
+
+  /**
+   * (conga) The tail of an NPC conga line (not the player's) within maxD of (x, z): where to stand, and the trail
+   * distance behind its head a new member at the tail would take. The returned object is reused.
+   */
+  congaTail(x: number, z: number, maxD: number): { x: number; z: number; d: number; leader: unknown } | null {
+    let best: Ped | null = null, bd = maxD, bD = 0, bx = 0, bz = 0;
+    for (const L of this.peds) {
+      if (!L.active || !L.conga || L.leader || !L.trail || L === this.pcLead) continue;
+      if (Math.abs(L.x - x) > maxD + 30 || Math.abs(L.z - z) > maxD + 30) continue; // a line is < 30 m long
+      let tail: Ped = L, td = 0;
+      for (const q of this.peds) if (q.active && q.leader === L && q.trailD > td) (tail = q), (td = q.trailD);
+      const d = Math.hypot(tail.x - x, tail.z - z);
+      if (d < bd) (bd = d), (best = L), (bD = td), (bx = tail.x), (bz = tail.z);
+    }
+    if (!best) return null;
+    const o = this.pcTail;
+    o.x = bx;
+    o.z = bz;
+    o.d = bD;
+    o.leader = best;
+    return o;
+  }
+
+  /** (conga) Point `d` metres back along an NPC conga head's trail (out = [x, z, yaw]); false when the line is gone. */
+  congaTrailAt(leader: unknown, d: number, out: number[]): boolean {
+    const L = leader as Ped;
+    if (!L || !L.active || !L.trail || !this.peds.includes(L)) return false;
+    const f = Math.min(TRAIL - 3, d / TRAIL_STEP);
+    const b = Math.floor(f), u = f - b;
+    const i = (((L.trailN - b) % TRAIL) + TRAIL) % TRAIL, j = (((L.trailN - b - 1) % TRAIL) + TRAIL) % TRAIL;
+    const ax = L.trail[i * 2], az = L.trail[i * 2 + 1], bx = L.trail[j * 2], bz = L.trail[j * 2 + 1];
+    out[0] = ax + (bx - ax) * u;
+    out[1] = az + (bz - az) * u;
+    const dx = ax - bx, dz = az - bz;
+    out[2] = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(-dx, -dz) : L.yaw;
+    return true;
+  }
+
+  private updatePlayerConga(c: Ctx): void {
+    const L = this.pcLead!;
+    const dt = c.dt;
+    // the phantom head is the player: lay breadcrumbs exactly like an NPC conga head
+    if (Number.isNaN(this.pcLX)) {
+      for (let i = 0; i < TRAIL; i++) {
+        L.trail![i * 2] = c.px;
+        L.trail![i * 2 + 1] = c.pz;
+      }
+      L.trailN = 0;
+      this.pcLX = c.px;
+      this.pcLZ = c.pz;
+    }
+    const mv = Math.hypot(c.px - this.pcLX, c.pz - this.pcLZ);
+    L.moving = dt > 0 ? L.moving + ((mv / dt) - L.moving) * Math.min(1, dt * 6) : L.moving;
+    this.pcLX = L.x = c.px;
+    this.pcLZ = L.z = c.pz;
+    L.y = c.py;
+    L.yaw = c.pyaw;
+    const tr = L.trail!;
+    for (let guard = 0; guard < 8; guard++) {
+      const i = L.trailN % TRAIL;
+      const lx = tr[i * 2], lz = tr[i * 2 + 1];
+      const d = Math.hypot(L.x - lx, L.z - lz);
+      if (d < TRAIL_STEP) break;
+      // fast moves: lay evenly spaced crumbs so the distance-by-index stays right
+      const k = TRAIL_STEP / d;
+      L.trailN++;
+      const j = L.trailN % TRAIL;
+      tr[j * 2] = lx + (L.x - lx) * k;
+      tr[j * 2 + 1] = lz + (L.z - lz) * k;
+    }
+    // members: drop the gone, ease everyone to their slot (head, players, then NPCs 0.72 m apart)
+    let n = 0;
+    for (let i = 0; i < this.pcList.length; i++) {
+      const p = this.pcList[i];
+      if (!p.active || p.leader !== L) continue;
+      const far = Math.hypot(c.px - (p.cgHX ?? p.x), c.pz - (p.cgHZ ?? p.z)) > (p.cgR ?? 50);
+      if (far && !p.fight) {
+        this.pcRelease(p, "far");
+        continue;
+      }
+      this.pcList[n++] = p;
+      const want = this.pcOffset + 0.85 + (n - 1) * 0.72;
+      p.trailD += clamp(want - p.trailD, -1.2 * dt, 1.2 * dt);
+    }
+    this.pcList.length = n;
+    // recruiting: every ~1.3 s somebody near the tail may hop on (party people, the drunk, the bored)
+    this.pcT -= dt;
+    if (this.pcT > 0 || n >= this.pcCap || dt <= 0) return;
+    this.pcT = this.rng.range(0.9, 1.8);
+    const back = Math.min(TRAIL - 3, (this.pcOffset + 0.85 + n * 0.72) / TRAIL_STEP);
+    const ti = (((L.trailN - Math.round(back)) % TRAIL) + TRAIL) % TRAIL;
+    const tx = tr[ti * 2], tz = tr[ti * 2 + 1];
+    const keen = (r: Role | null, drunk: number) =>
+      this.pcMood * (r === "partier" ? 1.5 : r === "drunk" ? 1.7 : r === "local" ? 0.35 : r === "skier" || r === "instructor" ? 0.7 : r === "kid" ? 0 : 1) * (0.45 + drunk);
+    let pick: Ped | Stander | null = null, pw = 0;
+    for (const p of this.peds) {
+      if (!p.active || p.conga || p.guide || p.fight || p.kind !== "person" || p.mode !== 0 || p.sled) continue;
+      if (p.friends && p.friends[0] === p && p.friends.length > 1) continue; // a group's leader keeps its group
+      const d = Math.hypot(p.x - tx, p.z - tz);
+      if (d > 11) continue;
+      const w = keen(p.role, p.drunk ?? 0) * (1.3 - d / 11) * this.rng.next();
+      if (w > pw) (pw = w), (pick = p);
+    }
+    for (const g of this.groups.values())
+      for (const s of g) {
+        if (s.fight || (s.sk !== "chat" && s.sk !== "queue") || s.skis) continue;
+        const d = Math.hypot(s.x - tx, s.z - tz);
+        if (d > 11) continue;
+        const w = keen(s.role, s.drunk) * 1.2 * (1.3 - d / 11) * this.rng.next();
+        if (w > pw) (pw = w), (pick = s);
+      }
+    if (!pick || !this.rng.chance(clamp(pw * 1.6, 0, 0.85))) return;
+    let p: Ped;
+    if ((pick as Stander).sk) {
+      // a stander leaves its group and becomes a walker in the line
+      const s = pick as Stander;
+      let f = this.free();
+      if (!f) {
+        // the crowd is at its cap: retire a far-away, unseen walker to make room
+        for (const q of this.peds)
+          if (q.active && !q.conga && !q.guide && !q.leader && !q.fight && !q.friends && Math.hypot(q.x - c.px, q.z - c.pz) > 120 && unseen(c, q.x, q.y, q.z)) {
+            this.deactivate(q);
+            f = q;
+            break;
+          }
+      }
+      if (!f) return;
+      for (const g of this.groups.values()) {
+        const k = g.indexOf(s);
+        if (k >= 0) {
+          g.splice(k, 1);
+          break;
+        }
+      }
+      f.x = s.x;
+      f.z = s.z;
+      f.y = s.y;
+      f.yaw = s.talkYaw;
+      f.h = s.h;
+      f.r = 0.35;
+      f.look = s.look;
+      f.role = s.role;
+      f.drunk = s.drunk;
+      f.kind = "person";
+      f.seed = s.seed;
+      f.mode = 0;
+      f.carry = f.sled = f.guide = false;
+      f.trail = null;
+      f.talkT = 0;
+      f.lifeT = 0;
+      f.fight = null;
+      f.friends = null;
+      f.onTalk = undefined;
+      f.active = true;
+      p = f;
+    } else {
+      p = pick as Ped;
+      if (p.friends) {
+        const k = p.friends.indexOf(p);
+        if (k >= 0) p.friends.splice(k, 1);
+        p.friends = null;
+      }
+    }
+    p.leader = L;
+    p.conga = true;
+    p.offLat = 0;
+    p.trailD = Math.max(this.pcOffset + 0.85 + n * 0.72, 0.85);
+    p.cgHX = p.x;
+    p.cgHZ = p.z;
+    p.cgR = this.rng.range(35, 70);
+    p.speed = 0.85;
+    this.pcList.push(p);
+    this.onConga?.("join", p, "joined");
+  }
+
+  /** (conga) one of ours drops out: back to the street (or in through the nearest door) */
+  private pcRelease(p: Ped, why: "far" | "stop"): void {
+    if (!p.active) return;
+    p.leader = null;
+    p.conga = false;
+    p.trailD = 0;
+    p.friends = null;
+    p.lifeT = 0;
+    p.dodge = 0;
+    const vs = this.world.features.venues;
+    let door = -1, dd = 22;
+    for (let i = 0; i < vs.length; i++) {
+      const d = Math.hypot(vs[i].door[0] - p.x, vs[i].door[1] - p.z);
+      if (d < dd) (dd = d), (door = i);
+    }
+    const cur = door < 0 || this.rng.chance(0.4) ? this.net.nearest(p.x, p.z, 40) : null;
+    if (cur) {
+      p.cur = cur;
+      p.mode = 0;
+      p.edge = this.rng.chance(0.5) ? 1 : -1;
+    } else if (door >= 0) {
+      p.mode = 1;
+      p.tx = vs[door].door[0];
+      p.tz = vs[door].door[1];
+      p.lastVenue = door;
+    } else {
+      // nowhere sensible to go: back to where it joined from (and gone)
+      p.mode = 1;
+      p.tx = p.cgHX ?? p.x;
+      p.tz = p.cgHZ ?? p.z;
+    }
+    this.onConga?.("leave", p, why);
+  }
+
   // ------------------------------------------------------------ render + bodies
   /**
    * Crowd personal space: walkers near the player (where it shows) never stand inside each other.
@@ -921,8 +1198,15 @@ export class Pedestrians {
       }
       const spd = p.moving;
       const dr = p.drunk ?? 0;
-      if (spd < 0.2) idlePose(pose, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
-      else walkPose(pose, p.phase, spd / (p.look?.scale ?? 1));
+      // (gait) the cycle follows the ground actually covered (separation / door nudges included: no skating),
+      // with a smoothed speed so stopping to talk / starting again blends instead of snapping to idle
+      const gsc = p.look?.scale ?? 1;
+      const g = (p.gait ??= newGait(p.phase));
+      // (shoves / separation make a few quick steps, never a sprint: speed capped)
+      if (c.dt > 0) gaitTrack(g, p.x / gsc, p.z / gsc, p.yaw, c.dt, 0, 2.2);
+      // far figures (lod 2: one low-poly mesh, no legs) skip the cycle
+      if (lod >= 2) idlePose(pose, c.time, 0, p.seed);
+      else locoPose(pose, g, c.time, p.guide ? 0 : dr > 0 ? 1 : 0, p.seed);
       if (dr > 0) drunkOverlay(pose, dr * (p.conga ? 0.4 : 1), c.time, p.seed);
       if (p.conga) {
         // hands on the shoulders in front, kick on every fourth beat

@@ -7,23 +7,64 @@
 .title.pf-on h1 { font-size: clamp(52px, 7.4vw, 96px); }
 .title.pf-on > p:not([style]) { margin: 14px 0 14px; }
 .title.pf-on > p[style] { margin: 14px 0 0 !important; }
-.pf-chars { display: flex; flex-direction: column; gap: 12px; pointer-events: auto; }
+.pf-chars { display: flex; flex-direction: column; gap: 14px; pointer-events: auto; }
 .pf-row { display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; }
+/* (titleui) one slot = card (+ the selected card's ⋯ button and its menu) */
+.pf-slot { position: relative; display: flex; }
 .pf-card { all: unset; box-sizing: border-box; cursor: pointer; width: 138px; display: flex; flex-direction: column; background: var(--plate); border: 2px solid transparent; }
+.pf-card:not(.on) img { filter: saturate(0.55) brightness(0.72); }
+.pf-card:not(.on):hover img { filter: none; }
+.pf-card:not(.on) .nm { color: rgba(244, 241, 232, 0.8); }
 .pf-card:hover { border-color: var(--rule); }
 .pf-card.on { border-color: var(--sign); }
+.pf-card.on .nm { color: var(--sign); }
 .pf-card img { width: 134px; height: 136px; object-fit: cover; display: block; background: linear-gradient(#26303b, #161b21); }
 .pf-card .nm { padding: 7px 8px 0; font: 700 18px/1 var(--f-display); letter-spacing: 0.04em; text-transform: uppercase; color: var(--paper); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-card .sub { padding: 3px 8px 8px; font: 600 11px/1.3 var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.pf-card.add { align-items: center; justify-content: center; min-height: 178px; border: 2px dashed var(--rule); background: rgba(17, 22, 28, 0.55); font: 700 18px/1.1 var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--paper); text-align: center; padding: 10px; }
-.pf-card.add:hover { border-color: var(--paper); }
+.pf-more { all: unset; box-sizing: border-box; cursor: pointer; position: absolute; top: 6px; right: 6px; width: 30px; height: 26px; display: flex; align-items: center; justify-content: center; background: rgba(17, 22, 28, 0.86); color: var(--paper); font: 700 20px/1 var(--f-body); letter-spacing: 0; }
+.pf-more:hover, .pf-more.open { background: var(--sign); color: var(--ink); }
+/* New character tile: dashed, with the quiet "or import a code" link underneath */
+.pf-add { flex-direction: column; width: 138px; min-height: 178px; border: 2px dashed var(--rule); background: rgba(17, 22, 28, 0.55); box-sizing: border-box; }
+.pf-add:hover { border-color: rgba(244, 241, 232, 0.45); }
+.pf-card.add { flex: 1; width: auto; border: 0; background: none; align-items: center; justify-content: center; font: 700 17px/1.1 var(--f-display); letter-spacing: 0.06em; text-transform: uppercase; color: var(--paper); text-align: center; padding: 10px 8px 4px; }
+.pf-card.add .plus, .pf-play .plus { display: block; font: 700 38px/0.8 var(--f-display); color: var(--sign); margin-bottom: 6px; }
 .pf-card.add small { display: block; margin-top: 6px; font: 600 11px/1.2 var(--f-display); color: var(--muted); }
-.pf-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.pf-acts .btn { font-size: 16px; padding: 9px 14px 6px; }
-.pf-acts .btn.primary { font-size: 20px; padding: 11px 22px 8px; }
-.pf-acts .btn.warn { border-color: var(--bad); color: var(--bad); }
-.pf-acts .btn.warn:hover { background: var(--bad); color: var(--ink); }
-.pf-acts .sep { width: 1px; align-self: stretch; background: var(--rule); margin: 0 4px; }
+.pf-link { all: unset; cursor: pointer; font: 600 11px/1.2 var(--f-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule); }
+.pf-link:hover { color: var(--paper); text-decoration-color: var(--paper); }
+.pf-add .pf-link { align-self: center; padding: 4px 6px 10px; }
+/* the manage menu (opens beside the selected card; .flip = below the ⋯ when there is no room on the right) */
+.pf-menu { position: absolute; z-index: 5; top: 0; left: calc(100% + 6px); width: 214px; display: flex; flex-direction: column; background: var(--plate-solid); border-top: 4px solid var(--sign); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); }
+.pf-menu.flip { left: auto; right: 6px; top: 36px; }
+.pf-mi { all: unset; box-sizing: border-box; cursor: pointer; display: block; padding: 10px 12px 7px; border-bottom: 1px solid var(--rule); font: 700 16px/1 var(--f-display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--paper); }
+.pf-mi:last-child { border-bottom: 0; }
+.pf-mi small { display: block; margin-top: 3px; font: 600 10px/1.1 var(--f-display); letter-spacing: 0.08em; color: var(--muted); }
+.pf-mi:hover, .pf-mi:focus-visible { background: var(--sign); color: var(--ink); }
+.pf-mi:hover small, .pf-mi:focus-visible small { color: var(--ink); }
+.pf-mi.warn { color: var(--bad); }
+.pf-mi.warn:hover, .pf-mi.warn:focus-visible { background: var(--bad); color: var(--ink); }
+.pf-confirm { padding: 12px 12px 12px; }
+.pf-confirm b { display: block; font: 700 19px/1 var(--f-display); letter-spacing: 0.03em; text-transform: uppercase; color: var(--paper); }
+.pf-confirm span { display: block; margin-top: 6px; font: 400 12px/1.35 var(--f-body); color: var(--muted); }
+.pf-confirm .row { display: flex; gap: 6px; margin-top: 12px; }
+.pf-confirm .row .pf-mi { flex: 1; text-align: center; border: 1px solid var(--rule); padding: 9px 6px 6px; }
+.pf-confirm .row .pf-mi.warn { border-color: var(--bad); }
+.pf-confirm .row .pf-mi.go { border-color: var(--sign); color: var(--sign); }
+.pf-confirm .row .pf-mi.go:hover, .pf-confirm .row .pf-mi.go:focus-visible { background: var(--sign); color: var(--ink); }
+/* one big action + the quiet online switch beside it */
+.pf-acts { display: flex; gap: 10px 20px; align-items: center; flex-wrap: wrap; }
+.pf-acts .btn.pf-play { display: inline-flex; align-items: center; gap: 12px; font-size: 26px; padding: 14px 30px 10px 24px; min-width: 250px; justify-content: center; }
+.pf-play .tri { width: 0; height: 0; border-style: solid; border-width: 9px 0 9px 14px; border-color: transparent transparent transparent currentColor; margin-top: -4px; }
+.pf-play .plus { display: inline; font-size: 30px; margin: -4px 0 0; color: inherit; }
+.pf-empty .pf-acts .pf-link { font-size: 12px; }
+.pf-first { font: 400 16px/1.4 var(--f-body); color: var(--paper); max-width: 440px; opacity: 0.85; }
+.pf-online:empty { display: none; }
+.pf-online .net-title { margin: 0; padding: 0; background: none; font-size: 12px; }
+.pf-online .net-title label { color: var(--muted); gap: 7px; }
+.pf-online .net-title label:hover { color: var(--paper); }
+.pf-online .net-title input[type="checkbox"] { width: 13px; height: 13px; }
+.pf-card:focus-visible, .pf-more:focus-visible, .pf-link:focus-visible, .pf-acts .btn:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+/* the key hint under it all: quieter */
+.title.pf-on > p[style] { opacity: 0.55; font-size: 11px; }
 .pf-note { font: 400 13px/1.35 var(--f-body); color: var(--muted); max-width: 640px; }
 .pf-rename { font: 700 18px/1 var(--f-display); text-transform: uppercase; width: 118px; margin: 6px 8px 0; padding: 3px 4px 1px; background: var(--paper); color: var(--ink); border: 0; outline: none; }
 

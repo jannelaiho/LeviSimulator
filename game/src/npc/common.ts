@@ -38,7 +38,7 @@ export interface FightState {
   wph?: number;
   wsp?: number;
 }
-export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear"; // (bear) src/npc/bear.ts
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts
 
 /** Something the player can bump into / talk to / punch. */
 export interface Body {
@@ -100,7 +100,7 @@ export interface Ctx {
   /** NPC budget 0.35..1 from the quality scaler */
   budget: number;
   /** speech-bubble hook */
-  say: (text: string, x: number, y: number, z: number, small?: boolean) => void;
+  say: (text: string, x: number, y: number, z: number, small?: boolean, who?: string) => void; // (subtitles) who: speaker label
 }
 
 const sph = new THREE.Sphere();

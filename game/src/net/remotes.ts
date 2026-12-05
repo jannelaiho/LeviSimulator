@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose, stridePhase } from "../npc/anim";
+import { buttPose, crashPose, drunkOverlay, gaitReset, gaitTrack, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
@@ -16,8 +16,9 @@ import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
 import { seatOffset } from "../sim/vehicle";
+import { kickSledPose, sledRidePose } from "../player/ridePose"; // (sled)
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, snowSinkAt } from "../fx/snowDepth"; // (tracks)
+import { SinkSmoother, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -142,6 +143,7 @@ function vehicleProp(kind: (typeof VEHICLES)[number], color: number): THREE.Grou
   g.add(box(paint, W, H, L, 0, 0.3 + H / 2, 0));
   if (cabin) g.add(box(MAT_GLASS, W * 0.92, 0.7, L * 0.45, 0, 0.3 + H + 0.35, 0.1), box(paint, W * 0.94, 0.06, L * 0.46, 0, 0.3 + H + 0.72, 0.1));
   if (kind === "snowmobile") g.add(box(MAT_DARK, 1.4, 0.06, 0.25, 0, 0.03, -0.9), box(MAT_DARK, 0.5, 0.15, 1.6, 0, 0.1, 0.4));
+  if (kind === "snowmobile") g.add(box(MAT_DARK, 0.84, 0.05, 0.05, 0, 1.0, -0.28), box(MAT_DARK, 0.05, 0.16, 0.05, 0, 0.92, -0.3)); // (sled) handlebar where src/player/ridePose.ts puts the hands
   if (kind === "car" || kind === "taxi" || kind === "pickup" || kind === "police" || kind === "van")
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) g.add(box(MAT_DARK, 0.25, 0.6, 0.6, (sx * W) / 2, 0.3, (sz * L) / 3));
   if (kind === "kicksled") g.add(box(MAT_METAL, 0.04, 1.0, 0.04, -0.2, 0.6, 0.6), box(MAT_METAL, 0.04, 1.0, 0.04, 0.2, 0.6, 0.6));
@@ -195,7 +197,8 @@ export class RemotePlayer {
   private pose: Pose = newPose();
   private lean = 0;
   private tuck = 0;
-  private phase = Math.random() * 6;
+  /** (gait) walk cycle driven by the interpolated (smoothed) positions actually shown, not the wire speed */
+  private gt = newGait(Math.random() * 6);
   private prevMode = "";
   /** fall / knockdown ragdoll (same animation as the local player's), fed by the wire state */
   private fall: FallAnim | null = null;
@@ -401,16 +404,19 @@ export class RemotePlayer {
     const hasSkis = (flags & F.hasSkis) !== 0;
     const seated = mode === "lift" && (flags & F.seated) !== 0;
     const gondola = seated && (flags & F.gondola) !== 0;
+    if (mode !== "walk") gaitReset(this.gt); // (gait) re-anchor when walking resumes (no speed spike)
     if (mode === "walk") {
-      this.phase += stridePhase(dt * s.speed, s.speed); // distance-driven walk cycle (src/npc/anim.ts)
-      if (s.speed < 0.25) idlePose(tp, time, drunk > 0.4 ? 3 : 5, this.seed);
-      else walkPose(tp, this.phase, s.speed);
+      // (gait) phase from the distance the shown body covers, speed from its smoothed motion (spring in the driver):
+      // no skating when the wire speed and the interpolated motion disagree, no jitter from packet timing, and a
+      // blended idle <-> walk instead of a switch at 0.25 m/s
+      const soft = Math.max(0, (snowSoftness(s.x, s.z) - 0.45) / 0.5);
+      gaitTrack(this.gt, s.x, s.z, s.yaw, dt, soft, Number.isFinite(s.speed) ? s.speed + 1 : 12);
+      locoPose(tp, this.gt, time, drunk > 0.4 ? 3 : 5, this.seed);
       if (hasSkis) skisOnShoulder(tp);
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
       // (runanim) the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running
       // stride (~25% less swing) and lag it so the planted feet skate. Keep 22 only around the idle switch.
-      const gw = Math.max(0, Math.min(1, (s.speed - 0.6) / 2));
-      rate = 22 + 200 * gw * gw;
+      rate = 22 + 400 * locoWeight(this.gt.speed) ** 4; // (gait) same as the local avatar
     } else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
       rate = 12;
@@ -443,6 +449,16 @@ export class RemotePlayer {
         tp.elbowR = 0.5;
       }
       rate = 10;
+    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "snowmobile") {
+      sledRidePose(tp, { role: 0, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed }); // (sled)
+      rate = 14;
+    } else if (mode === "drive" && s.veh > 0 && VEHICLES[s.veh - 1] === "kicksled") {
+      kickSledPose(tp, s.speed, time); // (sled) standing on the runners, not sitting
+      tp.rootY = -0.3; // (sled) feet on the runners (the driver seat is lifted 0.35 m for sitting)
+      rate = 10;
+    } else if (mode === "ride" && rideKind === "snowmobile") {
+      sledRidePose(tp, { role: 1, scale: this.look.scale, bulk: this.look.bulk, speed: s.speed, steer: 0, time, seed: this.seed }); // (sled) behind the driver
+      rate = 14;
     } else if (mode === "drive") {
       seatedPose(tp, time, this.seed, false);
       tp.crouch = 0.5;

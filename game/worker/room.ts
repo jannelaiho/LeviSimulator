@@ -71,6 +71,8 @@ import {
   PEE_GRACE_MS,
   PEE_QID,
   validPee,
+  CONGA_QID, // (conga)
+  validConga, // (conga)
 } from "../src/net/protocol";
 
 /** Survives hibernation (ws.serializeAttachment, max 16 KiB). */
@@ -358,6 +360,7 @@ export class Room extends DurableObject<Env> {
         if (!q) return this.strike(ws, c, 2);
         if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (shotski) host-only ops, positions next to the sender
         if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // (pee) snow writing: peeing, outdoors, next to the sender
+        if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (conga) player conga lines: host-only roster, on foot / inside
         c.questTok -= 1;
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
@@ -525,7 +528,7 @@ export class Room extends DurableObject<Env> {
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
-    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history };
+    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now() }; // (clock) t = server clock for the shared world time
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);

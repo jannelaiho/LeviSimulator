@@ -78,6 +78,7 @@ export class HelpScreen {
       ["U / K", "Online: go to / skip what other players are up to · accept / decline an invite (invite them: phone → WhatsSnow)"], // (social)
       ["E at a game", "Darts & arm wrestling (bar games room) · ice fishing (lake hut) · mölkky (by the square) · Esc quits"], // (minigames)
       ["E when you need to", "Pee · WASD writes in the snow · E or Space: zip up"], // (pee)
+      ["E at a party", "Start a conga (also on the Y wheel; E at a line's tail joins one) · Space on the kick · Q / Esc: stop · E / Esc: leave"], // (conga)
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];

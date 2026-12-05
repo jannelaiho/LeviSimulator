@@ -24,11 +24,11 @@ import { forestRegistry } from "../world/trees";
 import { audio } from "../audio";
 
 /** Minutes of outdoor play away from the village between random encounters (uniform in [min, max]). */
-export const BEAR_INTERVAL_MIN: [number, number] = [15, 25];
+export const BEAR_INTERVAL_MIN: [number, number] = [5, 9]; // (bear tune) was [15, 25]: players should actually meet one
 /** Night (21-07) slows the encounter clock to this fraction: bears are rarer still in the dark. */
-export const BEAR_NIGHT_RATE = 0.3;
+export const BEAR_NIGHT_RATE = 0.5; // (bear tune) was 0.3
 /** Levi village centre (x, z) and the radius inside which no bear ever spawns / the clock doesn't run. */
-export const BEAR_VILLAGE = { x: -1450, z: -1800, r: 650 };
+export const BEAR_VILLAGE = { x: -1450, z: -1800, r: 450 }; // (bear tune) was r 650
 const NOTICE = 40;
 /** Minimap blips: bears that are close (< 60 m) and on screen (src/ui/minimap.ts). */
 export const BEAR_BLIPS: { x: number; z: number }[] = [];

@@ -11,7 +11,8 @@ import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
  *  the sim stays render-free), so footstep sounds land with the animated feet. */
 function gaitPhase(dist: number, speed: number): number {
   const v = Math.max(0.3, Math.min(8, speed));
-  const hz = Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * v - 0.03 * v * v));
+  const wb = (0.14 + 0.1 * Math.max(0, Math.min(1, (v - 1.4) / 1))) * Math.min(1, v / 1.2) * (1 - Math.max(0, Math.min(1, (v - 2.45) / 0.6)) ** 2); // (gait) walking cadence bump, as anim.ts stepHz
+  const hz = Math.max(1.2, Math.min(3.4, 1.3 + 0.5 * v - 0.03 * v * v + wb));
   return Number.isFinite(dist) ? (dist * 2 * Math.PI) / ((2 * v) / hz) : 0;
 }
 
@@ -84,6 +85,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
     let speed = inp.run ? 6.5 : 3.0;
+    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
     if (!p.onRoad) speed *= 0.8; // knee-deep snow
@@ -608,6 +610,7 @@ export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number):
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
     let speed = inp.run ? 4.6 : 2.4;
+    if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
     tvx = dx * speed;

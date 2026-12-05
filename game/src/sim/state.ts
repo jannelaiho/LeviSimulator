@@ -78,6 +78,16 @@ export function quip(s: SimState, text: string, kind: ToastKind = "info", cd = 4
   toast(s, text, kind);
 }
 
+/**
+ * (clock) Skip game time (dance +15, sauna +20, taxi ride…). Online the clock is shared and locked to the world
+ * (s.clockShared), so the skip is a no-op there: callers keep applying their effects. Returns the minutes skipped.
+ */
+export function skipTime(s: SimState, minutes: number): number {
+  if (s.clockShared) return 0;
+  s.time += minutes;
+  return minutes;
+}
+
 export const day = (s: SimState) => Math.floor(s.time / 1440) + 1;
 export const hourOfDay = (s: SimState) => (s.time % 1440) / 60;
 
@@ -99,6 +109,7 @@ export function deserialize(json: string): SimState | null {
     if (s.version !== 1 || !s.player || !s.stats) return null;
     s.events = [];
     s.blackout = null;
+    s.clockShared = false; // (clock) re-derived from the connection every frame
     return s;
   } catch {
     return null;

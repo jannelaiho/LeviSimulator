@@ -110,7 +110,8 @@ export class EventsUi {
   }
 
   /** Point at a target: label over it when on screen, arrow at the screen edge when not. */
-  updateArrow(t: ArrowTarget | null, camera: THREE.Camera, px: number, pz: number): void {
+  updateArrow(t: ArrowTarget | null, camera: THREE.Camera, px: number, pz: number, alpha = 1): void {
+    this.arrow.style.opacity = alpha >= 0.99 ? "" : alpha.toFixed(2); // (markers) fades out with distance
     if (!t) {
       this.arrow.style.display = "none";
       return;

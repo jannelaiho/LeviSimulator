@@ -57,6 +57,8 @@ interface EquipSlot extends WheelSlot {
 
 export class Wheels {
   private emoteW: RadialWheel;
+  /** (conga) extra emote-wheel entries after the emotes (src/player/conga.ts: start / stop a conga); slot() is called on open */
+  readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
   private equipW: RadialWheel;
   /** which wheel is open and the key that opened it (release = choose) */
   private open: { w: "emote" | "equip"; key: string } | null = null;
@@ -159,7 +161,9 @@ export class Wheels {
     if (s.blackout) return;
     if (which === "emote") {
       if (!this.canEmote(s)) return this.warn();
-      this.emoteW.open(EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move" })));
+      const slots: WheelSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move" }));
+      for (const x of this.emoteExtras) slots.push(x.slot(s)); // (conga) extra entries (e.g. "Start a conga")
+      this.emoteW.open(slots);
     } else {
       const m = s.player.mode;
       if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return;
@@ -179,7 +183,8 @@ export class Wheels {
     const i = w.close();
     this.o.controls.enabled = true;
     if (!commit || i < 0) return;
-    if (op.w === "emote") this.start(i + 1);
+    if (op.w === "emote" && i >= EMOTES.length) this.emoteExtras[i - EMOTES.length]?.run(); // (conga)
+    else if (op.w === "emote") this.start(i + 1);
     else this.equip[i]?.run?.();
   }
 

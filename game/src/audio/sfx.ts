@@ -11,9 +11,11 @@ export interface SfxOpts {
   pitch?: number;
   /** recipe-specific variant (e.g. footstep surface, horn type) */
   variant?: number;
+  /** (audio polish) mover speed in m/s (footsteps: a slow step crunches longer, a running one is sharper) */
+  speed?: number;
 }
 
-type Fn = (e: Engine, t: number, out: AudioNode, g: number, p: number, v: number) => void;
+type Fn = (e: Engine, t: number, out: AudioNode, g: number, p: number, v: number, o: SfxOpts) => void;
 interface Recipe {
   n: number;
   dur: number;
@@ -31,7 +33,7 @@ export function playRecipe(e: Engine, name: string, t: number, out: AudioNode, o
   const r = R[name];
   if (!r) return false;
   if (!e.claim(r.n, r.dur)) return false;
-  r.fn(e, t, out, o.gain ?? 1, o.pitch ?? 1, o.variant ?? 0);
+  r.fn(e, t, out, o.gain ?? 1, o.pitch ?? 1, o.variant ?? 0, o);
   return true;
 }
 
@@ -76,7 +78,10 @@ function voice(e: Engine, t: number, out: AudioNode, f0: number, f0end: number, 
 // ---------------------------------------------------------------- player: feet
 
 // v: 0 = dry squeaky road snow (-20 °C), 1 = deep soft snow, 2 = wooden floor, 3 = packed piste, 4 = (banks) snowbank
-def("step", 4, 0.3, (e, t, out, g, p, v) => {
+// (audio polish) o.speed: a slow step rolls heel-to-toe over ~120 ms and crunches longer; a running step is a
+// shorter, harder crunch. Each grain is a tiny band-passed noise burst (snow crystals collapsing).
+def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
+  const run = Math.min(1, Math.max(0, ((o.speed ?? 1.6) - 1.5) / 4)); // 0 = stroll, 1 = sprint
   if (v === 4) {
     // (banks) boot punching into a packed plough bank: a dull whump, then the crust and grains compacting
     burst(e, t, out, "lowpass", rnd(320, 480) * p, 0.8, 0.42 * g, 0.012, 0.16, true);
@@ -85,19 +90,33 @@ def("step", 4, 0.3, (e, t, out, g, p, v) => {
     return;
   }
   if (v === 2) {
-    tone(e, t, out, "sine", 110 * p, 0.35 * g, 0.004, 0.08, 60);
-    burst(e, t, out, "lowpass", 1400, 0.7, 0.12 * g, 0.002, 0.04);
+    // wooden floor: heel, then toe, with a little boom from the boards
+    const toe = 0.09 - 0.04 * run;
+    tone(e, t, out, "sine", rnd(95, 125) * p, 0.32 * g, 0.003, 0.08, 60);
+    burst(e, t, out, "lowpass", 1500, 0.7, 0.1 * g, 0.002, 0.035);
+    tone(e, t + toe, out, "sine", rnd(140, 170) * p, 0.14 * g, 0.003, 0.05, 90);
+    burst(e, t + toe, out, "bandpass", rnd(1800, 2600), 1.2, 0.05 * g, 0.002, 0.025);
+    if (Math.random() < 0.08) tone(e, t + 0.02, out, "sawtooth", rnd(260, 340), 0.012 * g, 0.03, 0.15, rnd(220, 300)); // a board creaks
     return;
   }
   if (v === 1) {
-    burst(e, t, out, "lowpass", rnd(500, 800) * p, 0.8, 0.32 * g, 0.03, 0.18, true);
-    burst(e, t + 0.03, out, "bandpass", rnd(900, 1300), 1.2, 0.08 * g, 0.02, 0.12);
+    // deep soft snow: a muffled whump as the boot sinks, then loose snow settling
+    const sink = 0.2 - 0.07 * run;
+    burst(e, t, out, "lowpass", rnd(420, 650) * p, 0.8, 0.3 * g, 0.025, sink, true);
+    burst(e, t + 0.02, out, "bandpass", rnd(800, 1200) * p, 1.1, 0.07 * g, 0.03, sink * 0.7);
+    for (let i = 0; i < 3; i++) burst(e, t + 0.06 + i * rnd(0.03, 0.06), out, "bandpass", rnd(1200, 2600) * p, 1.6, 0.035 * g, 0.004, rnd(0.03, 0.06));
     return;
   }
-  // cold snow: a cluster of tiny crunchy grains plus a squeak
-  const n = 3;
-  for (let i = 0; i < n; i++) burst(e, t + i * rnd(0.012, 0.03), out, "bandpass", rnd(1800, 4200) * p, 1.6, (v === 3 ? 0.14 : 0.2) * g, 0.002, rnd(0.02, 0.05));
-  if (v === 0) tone(e, t + 0.02, out, "triangle", rnd(1300, 2100) * p, 0.035 * g, 0.01, 0.06, rnd(1500, 2400) * p);
+  // cold packed snow (road 0, piste 3): a heel-to-toe roll of crunchy grains, plus the famous squeak on the road
+  const roll = 0.13 - 0.07 * run;
+  const n = 5;
+  const lo = v === 3 ? 1100 : 1500, hi = v === 3 ? 3000 : 4400;
+  burst(e, t, out, "lowpass", 380 * p, 0.7, (0.08 + 0.08 * run) * g, 0.003, 0.05, true); // heel
+  for (let i = 0; i < n; i++) {
+    const at = t + 0.008 + (roll * i) / n + rnd(0, 0.012);
+    burst(e, at, out, "bandpass", rnd(lo, hi) * p, 1.5, (v === 3 ? 0.11 : 0.15) * g * (1 - 0.1 * i) * (0.8 + 0.4 * run), 0.002, rnd(0.015, 0.04));
+  }
+  if (v === 0) tone(e, t + roll * 0.4, out, "triangle", rnd(1300, 2000) * p, 0.03 * g * (1 - 0.5 * run), 0.012, 0.05 + 0.03 * (1 - run), rnd(1600, 2400) * p);
 });
 
 def("breath", 1, 0.6, (e, t, out, g, p, v) => {
@@ -321,11 +340,33 @@ def("airbag", 2, 0.6, (e, t, out, g) => {
   burst(e, t + 0.03, out, "bandpass", 900, 0.8, 0.25 * g, 0.02, 0.45, true); // hiss of the bag
 });
 
-def("door", 4, 0.9, (e, t, out, g, p, v) => {
-  burst(e, t, out, "bandpass", 2600, 3, 0.25 * g, 0.001, 0.03); // latch
-  tone(e, t + 0.35, out, "sine", 85 * p, 0.6 * g, 0.003, 0.2, 50); // door closes
-  burst(e, t + 0.35, out, "lowpass", 600, 0.7, 0.4 * g, 0.003, 0.15, true);
-  if (v === 1) tone(e, t + 0.02, out, "sine", 2093, 0.15 * g, 0.002, 0.7); // shop bell
+// (audio polish) door: the handle and latch, a breath of air as it swings, sometimes a hinge, the heavy
+// close against the frame (a low boom through the wall) and the latch catching. v 1 adds a shop bell.
+def("door", 9, 1.0, (e, t, out, g, p, v) => {
+  burst(e, t, out, "bandpass", 2300 * p, 4, 0.18 * g, 0.001, 0.025); // handle
+  tone(e, t + 0.012, out, "triangle", 1650 * p, 0.03 * g, 0.001, 0.05);
+  const gg = e.gain(0, out);
+  const bp = e.filter("bandpass", 350, 0.8, gg);
+  bp.frequency.linearRampToValueAtTime(900, t + 0.3);
+  gg.gain.setValueAtTime(0.0001, t + 0.05);
+  gg.gain.linearRampToValueAtTime(0.06 * g, t + 0.18);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 0.38);
+  e.noise(t + 0.05, 0.35, bp, true); // air / weatherstrip
+  if (Math.random() < 0.4) {
+    const cg = e.gain(0, out);
+    const cb = e.filter("bandpass", rnd(800, 1200), 7, cg);
+    e.osc("sawtooth", rnd(18, 26), t + 0.08, 0.3, cb);
+    cg.gain.setValueAtTime(0.0001, t + 0.08);
+    cg.gain.linearRampToValueAtTime(0.05 * g, t + 0.18);
+    cg.gain.linearRampToValueAtTime(0.0001, t + 0.38);
+  }
+  tone(e, t + 0.42, out, "sine", 72 * p, 0.55 * g, 0.004, 0.22, 45); // the door meets the frame
+  burst(e, t + 0.42, out, "lowpass", 480, 0.7, 0.32 * g, 0.003, 0.16, true);
+  burst(e, t + 0.445, out, "bandpass", 2700 * p, 4, 0.16 * g, 0.001, 0.03); // latch catches
+  if (v === 1) {
+    tone(e, t + 0.02, out, "sine", 2093, 0.11 * g, 0.002, 0.8);
+    tone(e, t + 0.02, out, "sine", 2093 * 2.76, 0.035 * g, 0.002, 0.3);
+  }
 });
 
 def("horn", 2, 0.6, (e, t, out, g, p, v) => {
@@ -377,15 +418,98 @@ def("cash", 5, 1.3, (e, t, out, g) => {
   for (const [f, a] of [[2637, 0.18], [3520, 0.12], [5274, 0.06]] as const) tone(e, t + 0.16, out, "sine", f, a * g, 0.002, 1.0); // -ching
 });
 
-def("glass", 4, 0.8, (e, t, out, g, p) => {
-  for (const d of [0, rnd(0.06, 0.1)]) {
-    tone(e, t + d, out, "sine", rnd(3000, 3400) * p, 0.12 * g, 0.001, 0.35);
-    tone(e, t + d, out, "sine", rnd(4600, 5200) * p, 0.06 * g, 0.001, 0.2);
+// (audio polish) two glasses touching: inharmonic glass partials (1 : 2.32 : 4.25) with fast upper decays,
+// each glass its own pitch. v 1 = cups / porcelain (lower, duller).
+def("glass", 8, 0.8, (e, t, out, g, p, v) => {
+  for (const d of [0, rnd(0.004, 0.012)]) {
+    const f0 = (v === 1 ? rnd(1300, 1900) : rnd(2100, 3300)) * p;
+    const k = d ? 0.7 : 1;
+    tone(e, t + d, out, "sine", f0, 0.1 * g * k, 0.001, v === 1 ? 0.12 : 0.32);
+    tone(e, t + d, out, "sine", f0 * 2.32, 0.05 * g * k, 0.001, v === 1 ? 0.06 : 0.16);
+    tone(e, t + d, out, "sine", f0 * 4.25, 0.025 * g * k, 0.001, 0.07);
+    burst(e, t + d, out, "highpass", 5000, 0.7, 0.05 * g * k, 0.0005, 0.006);
   }
+});
+
+// (audio polish) a fork / knife on a plate
+def("cutlery", 5, 0.5, (e, t, out, g, p) => {
+  const hits = 2 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < hits; i++) burst(e, t + i * rnd(0.05, 0.13), out, "bandpass", rnd(3800, 6200) * p, 9, 0.12 * g, 0.0005, rnd(0.02, 0.05));
+  tone(e, t, out, "sine", rnd(1100, 1500) * p, 0.02 * g, 0.001, 0.25);
+});
+
+// (audio polish) a room clapping: dense, slightly random hand claps (one noise source, fast gain flutter)
+def("applause", 2, 3.4, (e, t, out, g) => {
+  const gg = e.gain(0, out);
+  const bp = e.filter("bandpass", 1700, 0.7, gg);
+  const len = 2.6 + Math.random() * 0.6;
+  gg.gain.setValueAtTime(0.0001, t);
+  for (let s = 0.01; s < len; s += 0.011 + Math.random() * 0.012) {
+    const env = Math.min(1, s / 0.25) * (s > len - 1 ? Math.max(0, (len - s) / 1) : 1);
+    gg.gain.setValueAtTime((0.05 + 0.25 * Math.random()) * env * g, t + s);
+  }
+  gg.gain.setValueAtTime(0.0001, t + len);
+  e.noise(t, len, bp);
+  burst(e, t, out, "lowpass", 600, 0.7, 0.05 * g, 0.4, len * 0.6, true); // the room
+});
+
+// (audio polish) interiors: toilet flush, reception desk bell, knocking on a cubicle door, a lift ding,
+// the DJ's record scratch
+def("flush", 3, 3.0, (e, t, out, g) => {
+  burst(e, t, out, "bandpass", 3000, 2, 0.12 * g, 0.002, 0.04); // lever
+  const gg = e.gain(0, out);
+  const lp = e.filter("lowpass", 1400, 0.8, gg);
+  lp.frequency.linearRampToValueAtTime(500, t + 2.6);
+  gg.gain.setValueAtTime(0.0001, t + 0.05);
+  gg.gain.linearRampToValueAtTime(0.4 * g, t + 0.35);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 2.8);
+  e.noise(t + 0.05, 2.8, lp, true);
+  tone(e, t + 1.6, out, "sine", 260, 0.05 * g, 0.05, 0.6, 520); // gurgle
+});
+def("deskBell", 3, 1.8, (e, t, out, g, p) => {
+  tone(e, t, out, "sine", 2380 * p, 0.2 * g, 0.001, 1.6);
+  tone(e, t, out, "sine", 2380 * 2.71 * p, 0.06 * g, 0.001, 0.5);
+  burst(e, t, out, "highpass", 4000, 0.7, 0.08 * g, 0.0005, 0.01);
+});
+def("knock", 6, 0.6, (e, t, out, g) => {
+  for (let i = 0; i < 3; i++) {
+    tone(e, t + i * 0.17, out, "sine", rnd(170, 200), 0.4 * g, 0.002, 0.07, 120);
+    burst(e, t + i * 0.17, out, "bandpass", 900, 1.2, 0.2 * g, 0.001, 0.04, true);
+  }
+});
+def("ding", 2, 1.4, (e, t, out, g) => {
+  tone(e, t, out, "sine", 1320, 0.12 * g, 0.002, 1.2);
+  tone(e, t, out, "sine", 2640 * 1.01, 0.03 * g, 0.002, 0.5);
+});
+def("scratch", 2, 0.6, (e, t, out, g) => {
+  const gg = e.gain(0, out);
+  const bp = e.filter("bandpass", 700, 3, gg);
+  bp.frequency.setValueAtTime(700, t);
+  bp.frequency.exponentialRampToValueAtTime(2400, t + 0.12);
+  bp.frequency.exponentialRampToValueAtTime(500, t + 0.3);
+  bp.frequency.exponentialRampToValueAtTime(1800, t + 0.45);
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime(0.35 * g, t + 0.03);
+  gg.gain.linearRampToValueAtTime(0.0001, t + 0.5);
+  e.noise(t, 0.5, bp);
 });
 
 def("gulp", 2, 0.6, (e, t, out, g) => {
   for (const d of [0, 0.25]) tone(e, t + d, out, "sine", 320, 0.3 * g, 0.01, 0.12, 140);
+});
+
+// (audio polish) a snowmobile far away across the fell: a thin two-stroke drone that swells and fades
+def("sledDistant", 3, 10, (e, t, out, g, p) => {
+  const len = rnd(6, 9);
+  const gg = e.gain(0, out);
+  const lp = e.filter("lowpass", 650, 0.9, gg);
+  const o = e.osc("sawtooth", rnd(95, 120) * p, t, len, lp);
+  o.frequency.linearRampToValueAtTime(rnd(120, 150) * p, t + len * 0.4);
+  o.frequency.linearRampToValueAtTime(rnd(90, 110) * p, t + len);
+  e.osc("sine", rnd(5, 9), t, len, e.gain(4, o.frequency)); // throttle wobble
+  gg.gain.setValueAtTime(0.0001, t);
+  gg.gain.linearRampToValueAtTime(0.18 * g, t + len * 0.45);
+  gg.gain.linearRampToValueAtTime(0.0001, t + len);
 });
 
 // ---------------------------------------------------------------- UI
@@ -468,4 +592,18 @@ def("gunAction", 3, 0.5, (e, t, out, g, p, v) => {
   burst(e, t, out, "bandpass", (v === 1 ? 1700 : 2600) * p, 3, 0.3 * g, 0.002, 0.04); // back
   burst(e, t + d, out, "bandpass", (v === 1 ? 1400 : 2200) * p, 3, 0.35 * g, 0.002, 0.05); // forward
   tone(e, t + d, out, "square", 240 * p, 0.04 * g, 0.001, 0.03);
+});
+
+// (conga) src/player/conga.ts: a soft low drum on the kicks, a crowd "HEY!" on a kick right on the beat
+def("congaDrum", 2, 0.35, (e, t, out, g, p) => {
+  tone(e, t, out, "sine", 140 * p, 0.28 * g, 0.004, 0.22, 70 * p);
+  burst(e, t, out, "bandpass", 900 * p, 1.2, 0.05 * g, 0.002, 0.05);
+});
+def("congaHey", 7, 0.6, (e, t, out, g, p) => {
+  for (let k = 0; k < 3; k++) {
+    const s = t + rnd(0, 0.05);
+    const f = rnd(170, 290) * p;
+    burst(e, s, out, "highpass", 1800, 0.8, 0.08 * g, 0.004, 0.05); // h
+    voice(e, s + 0.03, out, f * 1.2, f * 0.95, 560, 1900, 0.32 * g, 0.24); // ey
+  }
 });

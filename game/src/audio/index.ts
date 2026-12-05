@@ -8,7 +8,15 @@ import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
 import { clamp01, Engine, loadSettings, rnd, saveSettings, setPos, Smooth, type AudioSettings } from "./engine";
-import { crackleBuffer, renderBabble, renderMusic, type MusicStyle } from "./music";
+import { crackleBuffer, renderBabble } from "./music";
+// (audio polish) procedural songs per venue genre, playlists on the wall clock, live band
+import { Bank } from "./bank";
+import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
+import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
+import { venueStyle } from "../sim/venueStyle";
+import { occupancy } from "../interiors/life";
+import { bandNow, gigOn } from "../interiors/band";
+import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 
 export type { AudioSettings } from "./engine";
@@ -49,7 +57,10 @@ interface VenueEmitter {
   x: number;
   y: number;
   z: number;
-  style: MusicStyle | null;
+  /** (audio polish) genre palette / levels (null = no music) */
+  pal: Palette | null;
+  /** the live-music hall (band gigs 21-01) */
+  arena: boolean;
   /** loudness outside the door */
   leak: number;
   open: [number, number];
@@ -59,8 +70,14 @@ interface VenueEmitter {
 }
 
 interface MusicSlot {
-  src: AudioBufferSourceNode | null;
+  /** (audio polish) the song scheduler feeding this slot */
+  player: SongPlayer;
+  /** venue id, "jb" (interior override: jukebox / DJ / stereo / band) or "" */
   key: string;
+  /** song id + start of what the player was told to play */
+  songKey: string;
+  v: VenueEmitter | null;
+  inside: boolean;
   lp: BiquadFilterNode;
   lpS: Smooth;
   g: Smooth;
@@ -93,15 +110,9 @@ interface Station {
 type VLike = { active?: boolean; type?: number; x: number; y: number; z: number; v?: number; honkT?: number };
 type BodyLike = { x: number; z: number; y?: number; role?: string | null };
 
-const INSIDE_STYLE: Partial<Record<VenueKind, [MusicStyle, number]>> = {
-  bar: ["apres", 0.75],
-  club: ["techno", 0.95],
-  cafe: ["jazz", 0.6],
-  restaurant: ["lounge", 0.5],
-  hotel: ["lounge", 0.3],
-  shop: ["lounge", 0.22],
-  rental: ["lounge", 0.22],
-};
+/** length of one band song (interiors/band.ts SONG_S) */
+const BAND_SONG_S = 150;
+const BAND_STYLES = /^(bandrock|boogie|humppa|tango|schlager|metal)$/;
 const CHATTER: Partial<Record<VenueKind, number>> = { bar: 0.5, club: 0.35, restaurant: 0.3, cafe: 0.25, hotel: 0.12, shop: 0.1, rental: 0.12, sauna: 0.06 };
 
 const UI_KEYS = ["menu", "map", "help"] as const;
@@ -118,7 +129,16 @@ export class GameAudio {
   private settings: AudioSettings = loadSettings();
   private listeners: ((s: AudioSettings) => void)[] = [];
   private ready = false;
-  private buffers: Partial<Record<MusicStyle | "babble" | "babble2" | "crackle", AudioBuffer>> = {};
+  private buffers: Partial<Record<"babble" | "babble2" | "crackle", AudioBuffer>> = {};
+  /** (audio polish) instrument samples for the procedural songs */
+  bank: Bank | null = null;
+  private playlists = new Map<string, Playlist>();
+  /** interior music override (interiors/audio.ts: jukebox, DJ, cabin stereo, the arena band) */
+  private override: { style: string; genre: GenreId; vol: number; seed: number; song: Song | null; t0: number } | null = null;
+  private wantKey = ["", ""];
+  private wantV: (VenueEmitter | null)[] = [null, null];
+  private wallBase = NaN;
+  private warmT = 0;
   private gestured = false;
 
   // layers (created in build())
@@ -218,17 +238,11 @@ export class GameAudio {
   /** Build the graph on a context (an OfflineAudioContext works too: used for the WAV previews). */
   async attach(ctx: BaseAudioContext): Promise<void> {
     this.e = new Engine(ctx, this.settings);
+    this.bank = new Bank(ctx);
     this.build();
-    this.ready = true; // noise beds run right away; music / babble join when rendered
-    const [babble, babble2, apres, techno, jazz, lounge] = await Promise.all([
-      renderBabble(ctx, 7, 8, 7),
-      renderBabble(ctx, 5, 7, 99),
-      renderMusic(ctx, "apres"),
-      renderMusic(ctx, "techno"),
-      renderMusic(ctx, "jazz"),
-      renderMusic(ctx, "lounge"),
-    ]);
-    Object.assign(this.buffers, { babble, babble2, apres, techno, jazz, lounge, crackle: crackleBuffer(ctx) });
+    this.ready = true; // noise beds and music run right away; babble joins when rendered
+    const [babble, babble2] = await Promise.all([renderBabble(ctx, 7, 8, 7), renderBabble(ctx, 5, 7, 99)]);
+    Object.assign(this.buffers, { babble, babble2, crackle: crackleBuffer(ctx) });
     this.startBeds();
   }
 
@@ -386,6 +400,15 @@ export class GameAudio {
     motor.frequency.value = 47;
     motor.connect(e.filter("lowpass", 220, 1, e.gain(0.25, machG)));
     motor.start();
+    // (audio polish) the drive's gearbox whine and 50 Hz electrical hum under the bull-wheel rumble
+    const whine = c.createOscillator();
+    whine.frequency.value = 612;
+    whine.connect(e.gain(0.012, machG));
+    whine.start();
+    const hum = c.createOscillator();
+    hum.frequency.value = 100;
+    hum.connect(e.gain(0.05, machG));
+    hum.start();
 
     // police siren (two-tone)
     const sirenPan = e.panner(0, 0, 0, 10, 1);
@@ -422,9 +445,24 @@ export class GameAudio {
       pan.connect(e.music);
       const g = g0(pan);
       const lp = e.filter("lowpass", 600, 1.2, g);
-      this.music.push({ src: null, key: "", lp, lpS: S(lp.frequency, 0.25), g: S(g.gain, 0.3), pan });
+      const player = new SongPlayer(c, this.bank!);
+      player.out.connect(lp);
+      const slot: MusicSlot = { player, key: "", songKey: "", v: null, inside: false, lp, lpS: S(lp.frequency, 0.25), g: S(g.gain, 0.3), pan };
+      player.onEnd = (song, t) => this.songEnded(slot, song, t);
+      this.music.push(slot);
     }
 
+    // (audio polish) engine timbres: firing-order harmonics instead of a raw sawtooth
+    const wave = (amps: number[]) => {
+      const re = new Float32Array(amps.length + 1), im = new Float32Array(amps.length + 1);
+      amps.forEach((a, i) => (im[i + 1] = a));
+      return c.createPeriodicWave(re, im);
+    };
+    this.waves = {
+      car: wave([0.6, 1, 0.35, 0.7, 0.2, 0.4, 0.12, 0.25, 0.08, 0.14, 0.05, 0.08]), // 4-cylinder: strong 2nd (firing) harmonic
+      diesel: wave([0.8, 0.9, 0.7, 0.75, 0.5, 0.55, 0.4, 0.4, 0.3, 0.3, 0.22, 0.22, 0.15, 0.15]), // clattery and dense
+      twostroke: wave([1, 0.25, 0.75, 0.2, 0.55, 0.18, 0.4, 0.15, 0.3, 0.12, 0.22, 0.1, 0.16]), // buzzy, odd-heavy
+    };
     for (let i = 0; i < 3; i++) {
       const pan = e.panner(0, 0, 0, 6, 1, 2000);
       pan.connect(e.sfx);
@@ -459,20 +497,17 @@ export class GameAudio {
   private cacheWorld(world: World): void {
     this.worldRef = world;
     const f = world.features;
+    // (audio polish) each venue's genre palette follows its establishment style (sim/venueStyle.ts)
     this.venues = f.venues.map((v) => {
-      const [style, leak, open]: [MusicStyle | null, number, [number, number]] =
-        v.kind === "bar" ? ["apres", 0.9, [12, 3]] :
-        /areena|arena/i.test(v.name) ? ["apres", 1.9, [21, 1]] : // live band (interiors/band.ts): loud through the doors
-        v.kind === "club" ? ["techno", 1.1, [21, 4]] :
-        v.kind === "cafe" ? ["jazz", 0.4, [8, 20]] :
-        v.kind === "restaurant" ? ["lounge", 0.22, [11, 23]] :
-        v.kind === "hotel" ? ["lounge", 0.15, [0, 24]] : [null, 0, [0, 0]];
+      const pal = paletteFor(venueStyle(v.kind, v.name), v.name);
       const h = hash(v.id);
       return {
         v, x: v.door[0], z: v.door[1], y: world.heightAt(v.door[0], v.door[1]) + 1.6,
-        style, leak, open, fire: v.kind === "bar" || v.kind === "club", rate: 0.96 + h * 0.08, offset: h * 30,
+        pal, arena: /areena|arena/i.test(v.name), leak: pal?.leak ?? 0, open: pal?.open ?? [0, 0],
+        fire: v.kind === "bar" || v.kind === "club", rate: 0.96 + h * 0.08, offset: h * 30,
       };
     });
+    this.playlists.clear();
     this.stations = [];
     for (const l of f.lifts) {
       this.liftType.set(l.id, l.type);
@@ -546,6 +581,10 @@ export class GameAudio {
       return;
     }
 
+    // (audio polish) synthesise the instrument samples a few per second while nothing much happens
+    this.warmT -= dt;
+    if (this.warmT <= 0 && this.bank) this.warmT = this.bank.warm() ? 0.12 : 1e9;
+
     // ---- slow polling (10 Hz): neighbourhood
     this.slowT -= dt;
     if (this.slowT <= 0) {
@@ -615,6 +654,13 @@ export class GameAudio {
           else if (r < 0.7) this.play("treeCrack", this.around(p, a, rnd(30, 120), 4), { gain: 0.6, ref: 15, reverb: 0.6, bus: "amb" });
           else this.play("creak", this.around(p, a, rnd(10, 30), 6), { gain: 0.4, ref: 8, bus: "amb" });
         }
+      }
+      // (audio polish) a snowmobile somewhere out on the fell (daytime / evening, away from the village)
+      this.sledT -= dt;
+      if (this.sledT <= 0) {
+        this.sledT = rnd(45, 130);
+        if (v < 0.7 && hour >= 9 && hour < 22 && mode !== "drive")
+          this.play("sledDistant", this.around(p, Math.random() * 6.28, rnd(250, 550), 2), { gain: 0.9, ref: 70, reverb: 0.6, bus: "amb", pitch: rnd(0.9, 1.1) });
       }
       if (night) {
         this.dogT -= dt;
@@ -857,7 +903,7 @@ export class GameAudio {
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
         const wade = inside ? 0 : p.wade ?? 0; // (banks) wading a snowbank: deep crunchy steps
         const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad ? 0 : p.pisteId ? 3 : 1;
-        this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3, pitch: rnd(0.92, 1.08) });
+        this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3, pitch: rnd(0.92, 1.08), speed: spd });
       }
       this.lastStep = step;
       if (spd > 4.2) this.runT += dt;
@@ -897,37 +943,124 @@ export class GameAudio {
 
   private venueSounds(dt: number, s: SimState, inside: boolean, hour: number, night: boolean): void {
     const L = this.L;
+    const e = this.e!;
     const p = s.player;
     const lx = p.x, lz = p.z;
     const ins = inside ? this.venueById(p.venueId ?? s.interior?.id) : null;
     const m = this.camPos();
+    const now = e.ctx.currentTime;
+    const wall = this.wall();
+    const gig = gigOn(hour);
+
+    // ---- (audio polish) which music do we want? inside: the venue (or the jukebox / band override);
+    // outside: the two nearest open venues leaking through their doors
+    const want = this.wantKey, wantV = this.wantV;
+    want[0] = want[1] = "";
+    wantV[0] = wantV[1] = null;
+    let da = 1e9, db = 1e9;
+    // the arena band (interiors' override with a band style during a gig) stays on the venue's own slot, so the
+    // song you heard from the street carries on seamlessly inside
+    const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
+    if (inside) {
+      if (this.override && !bandOv) want[0] = "jb";
+      else if (ins?.pal) want[0] = ins.v.id;
+      wantV[0] = ins;
+    }
+    let fireV: VenueEmitter | null = null, fd = 30 * 30;
+    for (const v of this.venues) {
+      const dx = v.x - lx, dz = v.z - lz;
+      const d2 = dx * dx + dz * dz;
+      if (!inside && v.fire && d2 < fd) {
+        fd = d2;
+        fireV = v;
+      }
+      if (inside || !v.pal || v.leak <= 0 || d2 > 110 * 110 || !(inHours(hour, v.open) || (v.arena && gig))) continue;
+      if (d2 < da) {
+        want[1] = want[0];
+        wantV[1] = wantV[0];
+        db = da;
+        want[0] = v.v.id;
+        wantV[0] = v;
+        da = d2;
+      } else if (d2 < db) {
+        want[1] = v.v.id;
+        wantV[1] = v;
+        db = d2;
+      }
+    }
+
+    // ---- assign slots: a venue stays on the slot that already plays it (seamless from the street to the bar)
+    for (const slot of this.music) if (slot.key && slot.key !== want[0] && slot.key !== want[1]) this.releaseSlot(slot);
+    for (let k = 0; k < 2; k++) {
+      if (!want[k] || this.music.some((q) => q.key === want[k])) continue;
+      const free = this.music.find((q) => !q.key);
+      if (!free) continue;
+      free.key = want[k];
+      free.songKey = "";
+    }
+
+    for (const slot of this.music) {
+      if (!slot.key) {
+        slot.g.set(0);
+        continue;
+      }
+      const k = slot.key === want[0] ? 0 : 1;
+      const v = wantV[k];
+      slot.v = v;
+      slot.inside = inside;
+      this.feedSlot(slot, v, wall, now, hour);
+      slot.player.tick(now);
+      if (inside) {
+        const pal = v?.pal;
+        const late = pal && !inHours(hour, pal.open) && !(v?.arena && gig) ? 0.35 : 1;
+        const ov = this.override?.vol ?? 1;
+        const lvl = slot.key === "jb" ? (pal?.level ?? 0.75) * ov * 0.85 : bandOv ? 0.68 * ov : (pal?.level ?? 0) * late * this.venueMusicGain;
+        slot.g.set(lvl, 0.4);
+        slot.lpS.set(v?.v.kind === "sauna" ? 300 : 16000, 0.35); // the door swings open: muffled -> full
+        setPos(slot.pan, m[0], m[1], m[2]);
+        continue;
+      }
+      if (!v) {
+        slot.g.set(0);
+        continue;
+      }
+      const dist = Math.hypot(v.x - lx, v.z - lz);
+      // busier venues are louder (same occupancy curve as the interior crowd); bars thump harder at night
+      const occ = v.arena && gig ? 1 : occupancy(v.v.kind as InteriorKind, hour);
+      const busy = 0.35 + 0.65 * occ;
+      const boost = night && (v.v.kind === "bar" || v.v.kind === "club") ? 1.25 : 1;
+      // (never louder at the door than inside: the leak tops out a few dB under the inside level)
+      const leak = v.arena && gig ? 1.3 : v.leak; // the band is loud through the arena doors
+      slot.g.set(Math.min(leak * busy * boost, v.arena && gig ? 0.9 : (v.pal?.level ?? 0.5) * 0.75 + 0.15) * (1 - clamp01((dist - 80) / 30)) * 0.62);
+      // through the walls only the bass gets out; it opens up as you reach the door
+      const near = clamp01(1 - dist / 35);
+      const door = clamp01(1 - dist / 6);
+      slot.lpS.set(170 + 2300 * Math.pow(near, 2.2) + 2500 * door * door);
+      setPos(slot.pan, v.x, v.y, v.z);
+    }
+
     if (inside) {
       const kind = ins?.v.kind;
-      const st = kind ? INSIDE_STYLE[kind] : undefined;
-      // after-hours venues are quieter inside
-      const late = kind === "club" && !inHours(hour, [21, 4]) ? 0.35 : 1;
-      this.setMusic(this.music[0], st ? st[0] : null, st && ins ? "in:" + ins.v.id : "", ins?.rate ?? 1, ins?.offset ?? 0);
-      this.music[0].g.set(st ? st[1] * late * this.venueMusicGain : 0, 0.5);
-      this.music[0].lpS.set(kind === "sauna" ? 300 : 15000, 0.2);
-      setPos(this.music[0].pan, m[0], m[1], m[2]);
-      this.music[1].g.set(0);
-      // chatter
-      L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (night || kind === "bar" ? 1 : 0.7) * 1.4);
-      L.crowdLP.set(4000);
+      e.setSpace(ins?.pal?.room ?? (kind === "sauna" ? "small" : "room"));
+      // chatter scales with how full the place is (interiors/life.ts occupancy)
+      const occ = kind ? (ins?.arena && gig ? 1 : occupancy(kind as InteriorKind, hour)) : 0.5;
+      L.crowd.set((CHATTER[kind ?? "hotel"] ?? 0.1) * (0.25 + occ) * 1.3);
+      L.crowdLP.set(3600);
       setPos(L.crowdPan, m[0], m[1], m[2]);
       // sauna stove crackle, otherwise no fire
       L.fire.set(kind === "sauna" ? 0.35 : 0);
       setPos(L.firePan, m[0] + 1.5, m[1] - 0.5, m[2]);
       this.insideT -= dt;
       if (this.insideT <= 0) {
-        this.insideT = rnd(2, 6);
-        const pos = { x: m[0] + rnd(-6, 6), y: m[1] + rnd(-0.5, 0.3), z: m[2] + rnd(-6, 6) };
+        this.insideT = rnd(1.5, 5) / (0.4 + occ);
+        const pos = { x: m[0] + rnd(-7, 7), y: m[1] + rnd(-0.6, 0.2), z: m[2] + rnd(-7, 7) };
         const r = Math.random();
         if (kind === "bar" || kind === "club" || kind === "restaurant") {
-          if (r < 0.5) this.play("glass", pos, { gain: 0.35, ref: 3 });
-          else if (r < 0.75) this.play("laugh", pos, { gain: 0.35, ref: 3, pitch: rnd(0.85, 1.2) });
-          else if (r < 0.85 && kind === "bar") this.play("kippis", pos, { gain: 0.3, ref: 3 });
-        } else if (kind === "cafe" && r < 0.4) this.play("glass", pos, { gain: 0.2, pitch: 0.6, ref: 3 });
+          if (r < 0.45) this.play("glass", pos, { gain: 0.3, ref: 3, variant: kind === "restaurant" ? 1 : 0 });
+          else if (r < 0.7) this.play("laugh", pos, { gain: 0.32, ref: 3, pitch: rnd(0.8, 1.25) });
+          else if (r < 0.8 && kind === "bar" && occ > 0.5) this.play("kippis", pos, { gain: 0.28, ref: 3 });
+          else if (r < 0.9 && kind === "restaurant") this.play("cutlery", pos, { gain: 0.3, ref: 3 });
+        } else if ((kind === "cafe" || kind === "hotel") && r < 0.5) this.play(r < 0.25 ? "cutlery" : "glass", pos, { gain: 0.2, pitch: 0.7, ref: 3, variant: 1 });
       }
       if (kind === "sauna") {
         this.loylyT -= dt;
@@ -938,44 +1071,7 @@ export class GameAudio {
       }
       return;
     }
-
-    // outside: the two nearest open, audible venues leak music through their doors
-    let a: VenueEmitter | null = null, b: VenueEmitter | null = null, da = 1e9, db = 1e9;
-    let fireV: VenueEmitter | null = null, fd = 30 * 30;
-    for (const v of this.venues) {
-      const dx = v.x - lx, dz = v.z - lz;
-      const d2 = dx * dx + dz * dz;
-      if (v.fire && d2 < fd) {
-        fd = d2;
-        fireV = v;
-      }
-      if (!v.style || d2 > 110 * 110 || !inHours(hour, v.open)) continue;
-      if (d2 < da) {
-        b = a;
-        db = da;
-        a = v;
-        da = d2;
-      } else if (d2 < db) {
-        b = v;
-        db = d2;
-      }
-    }
-    for (let i = 0; i < 2; i++) {
-      const slot = this.music[i];
-      const v = i ? b : a;
-      if (!v) {
-        slot.g.set(0);
-        continue;
-      }
-      this.setMusic(slot, v.style, "out:" + v.v.id, v.rate, v.offset);
-      const dist = Math.sqrt(i ? db : da);
-      // busier after 15:00 (après) for bars
-      const busy = v.v.kind === "bar" ? (inHours(hour, [15, 2]) ? 1 : 0.5) : 1;
-      slot.g.set(v.leak * busy * (1 - clamp01((dist - 80) / 30)) * 0.9);
-      const near = clamp01(1 - dist / 30);
-      slot.lpS.set(220 + 2400 * near * near);
-      setPos(slot.pan, v.x, v.y, v.z);
-    }
+    e.setSpace("out");
     // fire basket crackle by bar / club doors
     if (fireV) {
       L.fire.set(0.5);
@@ -983,36 +1079,135 @@ export class GameAudio {
     } else L.fire.set(0);
   }
 
+  /** (audio polish) Keep a slot's player on the right song: venue playlist / band (wall clock) or the override. */
+  private feedSlot(slot: MusicSlot, v: VenueEmitter | null, wall: number, now: number, hour: number): void {
+    let song: Song | null = null;
+    let start = 0;
+    const o = this.override;
+    // in the arena during a gig, the band's styles mean "the live band" (interiors/index.ts bandFrame)
+    const band = !!v?.arena && gigOn(hour) && (!o || BAND_STYLES.test(o.style));
+    if (slot.key === "jb" && o && !band) {
+      // jukebox / DJ / stereo: an endless "album" of the chosen genre, starting now
+      if (!o.song || now > o.t0 + o.song.dur + 2) {
+        o.song = makeSong(o.genre, o.seed++);
+        o.t0 = now + 0.15;
+      }
+      song = o.song;
+      start = wall + (o.t0 - now);
+    } else if (v && band) {
+      // the arena band, synced to interiors/band.ts (same song for everyone)
+      const bn = bandNow((wall + 0.5) * 1000);
+      if (bn.playing) {
+        song = bandSong(bn.song.style, bn.song.name, BAND_SONG_S);
+        start = wall + 0.5 - bn.t;
+      }
+    } else if (v?.pal) {
+      let pl = this.playlists.get(v.v.id);
+      if (!pl) {
+        pl = new Playlist(v.v.id, v.pal);
+        this.playlists.set(v.v.id, pl);
+      }
+      const at = pl.at(wall + 0.5);
+      song = at.song;
+      start = at.start;
+    }
+    if (!song) return;
+    const key = song.id + "@" + Math.round(start * 10);
+    if (key === slot.songKey) return;
+    slot.songKey = key;
+    slot.player.start(song, now + (start - wall));
+  }
+
+  private releaseSlot(slot: MusicSlot): void {
+    slot.key = "";
+    slot.songKey = "";
+    slot.v = null;
+    slot.player.stop(0.4);
+    slot.g.set(0);
+  }
+
+  /** (audio polish) A song is about to end: party venues cheer / clap (outside: near the door only). */
+  private songEnded(slot: MusicSlot, song: Song, t: number): void {
+    const v = slot.v;
+    const e = this.e!;
+    const delay = Math.max(0, t - e.ctx.currentTime) + 0.25;
+    if (slot.key === "jb" && !song.live) return; // nobody claps for the jukebox
+    const amt = song.live ? 1 : v?.pal?.applause ?? 0;
+    if (amt <= 0) return;
+    if (slot.inside) {
+      if (song.live) return; // interiors/index.ts cheers for the band inside
+      this.play("applause", null, { delay, gain: 0.35 * amt, bus: "amb" });
+      if (Math.random() < amt) this.play("cheer", null, { delay: delay + 0.2, gain: 0.3 * amt, bus: "amb" });
+      return;
+    }
+    if (!v) return;
+    const d = Math.hypot(v.x - this.cam[0], v.z - this.cam[2]);
+    if (d > 45) return;
+    const pos = { x: v.x, y: v.y, z: v.z };
+    this.play("applause", pos, { delay, gain: 0.6 * amt, ref: 6, bus: "amb" });
+    this.play("cheer", pos, { delay: delay + 0.15, gain: 0.7 * amt, ref: 6, bus: "amb" });
+  }
+
+  /** Wall-clock seconds on the audio timeline (playlists and the band are scheduled on the wall clock). */
+  private wall(): number {
+    const c = this.e!.ctx;
+    const offline = typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext;
+    const real = Date.now() / 1000 - c.currentTime;
+    if (isNaN(this.wallBase) || (!offline && Math.abs(real - this.wallBase) > 1)) this.wallBase = real;
+    return this.wallBase + c.currentTime + this.wallSkip;
+  }
+  /** Debug: seconds added to the music wall clock (skip ahead in playlists). */
+  wallSkip = 0;
+
+  // ------------------------------------------------------------------ (audio polish) interior music API
+
+  /**
+   * Interior music override, used by interiors/audio.ts: a style id ("schlager", "humppa", "techno", "eurodance",
+   * "tango", "jazz", "metal", "bandrock", "boogie", ...) plays instead of the venue's house playlist until
+   * setInteriorMusic(null). In the arena during a gig the band styles play the synced live band song.
+   */
+  setInteriorMusic(style: string | null, vol = 1): void {
+    if (!style) {
+      this.override = null;
+      return;
+    }
+    if (this.override && this.override.style === style) {
+      this.override.vol = vol;
+      return;
+    }
+    this.override = { style, genre: STYLE_GENRE[style] ?? "schlager", vol, seed: Math.floor(Math.random() * 1e6), song: null, t0: 0 };
+    for (const sl of this.music) if (sl.key === "jb") sl.songKey = "";
+  }
+
+  /** The player of the music you are hearing inside (or the nearest venue outside). */
+  private mainPlayer(): SongPlayer | null {
+    const s = this.music.find((q) => q.key && q.inside) ?? this.music.find((q) => q.key);
+    return s ? s.player : null;
+  }
+  /** 0..1 pulse on the music's kick drum (disco lights). */
+  musicBeat(): number {
+    const p = this.mainPlayer();
+    return p ? p.beat() : 0;
+  }
+  /** Bars into the current song. */
+  musicBar(): number {
+    const p = this.mainPlayer();
+    return p ? p.barPos() : 0;
+  }
+  /** Debug: what the music slots are playing. */
+  get nowPlaying(): { key: string; inside: boolean; song: string; genre: string; title: string; bpm: number; key0: number; minor: boolean; pos: number; gain: number }[] {
+    return this.music.map((q) => {
+      const s = q.player.song;
+      return { key: q.key, inside: q.inside, song: s?.id ?? "", genre: s ? genreName(s.genre) : "", title: s?.title ?? "", bpm: s?.bpm ?? 0, key0: s?.key ?? 0, minor: !!s?.minor, pos: Math.round(q.player.pos()), gain: +q.g.param.value.toFixed(3) };
+    });
+  }
+  /** Debug: live music sources (leak check). */
+  get musicSources(): { now: number; peak: number } {
+    return { now: musicStats.sources, peak: musicStats.peak };
+  }
   private cam = [0, 0, 0];
   private camPos(): number[] {
     return this.cam;
-  }
-
-  private setMusic(slot: MusicSlot, style: MusicStyle | null, key: string, rate: number, offset: number): void {
-    if (slot.key === key) return;
-    slot.key = key;
-    if (slot.src) {
-      try {
-        slot.src.stop();
-      } catch {
-        /* already stopped */
-      }
-      slot.src.disconnect();
-      slot.src = null;
-    }
-    slot.g.now(0);
-    const buf = style ? this.buffers[style] : undefined;
-    if (!buf) {
-      if (style) slot.key = ""; // not rendered yet: retry next frame
-      return;
-    }
-    const src = this.e!.ctx.createBufferSource();
-    src.buffer = buf;
-    src.loop = true;
-    src.playbackRate.value = rate;
-    src.connect(slot.lp);
-    src.start(this.e!.ctx.currentTime, (offset + this.clock * rate) % buf.duration);
-    slot.src = src;
   }
 
   private liftSounds(dt: number, s: SimState, lt: LiftType | undefined): void {
@@ -1127,6 +1322,8 @@ export class GameAudio {
   }
 
   private want: (VLike | null)[] = [null, null, null];
+  private waves: { car: PeriodicWave; diesel: PeriodicWave; twostroke: PeriodicWave } | null = null;
+  private sledT = 30;
   private wd = [0, 0, 0];
 
   /** kind: 0 car/taxi, 2 bus/van, 3 snowmobile, 4 plough truck, 5 groomer, -2 kicksled (no engine) */
@@ -1143,7 +1340,9 @@ export class GameAudio {
     }
     if (slot.kind !== kind) {
       slot.kind = kind;
-      slot.osc.type = kind === 3 ? "sawtooth" : kind === 2 || kind === 4 || kind === 5 ? "square" : "sawtooth";
+      const w = this.waves;
+      if (w) slot.osc.setPeriodicWave(kind === 3 ? w.twostroke : kind === 2 || kind === 4 || kind === 5 ? w.diesel : w.car);
+      else slot.osc.type = kind === 3 ? "sawtooth" : kind === 2 || kind === 4 || kind === 5 ? "square" : "sawtooth";
     }
     // doppler from the change of distance to the listener
     const dist = Math.hypot(v.x - m[0], v.z - m[2]);
@@ -1184,7 +1383,8 @@ export class GameAudio {
       tyre = 0.04 + spd * 0.006;
       tyreF = 450 + spd * 15;
     }
-    slot.freq.set(f * dop);
+    // a little combustion unevenness so idling engines don't sound like a synth
+    slot.freq.set(f * dop * (1 + 0.012 * Math.sin(this.clock * 7.3 + slot.lx) * Math.sin(this.clock * 2.1)));
     slot.lp.set(lp);
     slot.eng.set(own ? eng * 0.6 : eng);
     slot.tyre.set(tyre);

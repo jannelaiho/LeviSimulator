@@ -1634,9 +1634,10 @@ export class Props {
         } else if (roll < 0.48 && dc > 250) {
           const [x, z] = at(-(4 + r() * 2), 3.5);
           if (this.free(x, z, 1.3, 0.5)) {
-            this.put(P.snowmobile, x, z, yawOut + (r() < 0.5 ? 0.4 : -2.6), { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111", "#e8e8e8", "#2a8a3a"][Math.floor(r() * 6)]) });
+            const sy = yawOut + (r() < 0.5 ? 0.4 : -2.6); // (sled) the collision box turns with the sled (was: yawOut, ~25° off)
+            this.put(P.snowmobile, x, z, sy, { paint: C(["#d12a2a", "#f2c200", "#1f5fd1", "#111", "#e8e8e8", "#2a8a3a"][Math.floor(r() * 6)]) });
             this.takeable("snowmobile", true);
-            this.q.addBox(x, z, 0.5, 1.3, yawOut);
+            this.q.addBox(x, z, 0.5, 1.3, sy);
             this.occ.add(x, z, 1.4);
             this.avoid.push(x, z, 2);
             this.count("snowmobiles");

@@ -372,7 +372,7 @@ export class Skiers {
         if (sk.groanT <= 0) {
           sk.groanT = this.rng.range(4, 9);
           const fx = Math.sin(sk.yaw), fz = Math.cos(sk.yaw);
-          c.say(this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]), sk.x + fx * 2.7, sk.y + 1, sk.z + fz * 2.7, true);
+          c.say(this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]), sk.x + fx * 2.7, sk.y + 1, sk.z + fz * 2.7, true, "Skier"); // (subtitles) who
         }
       }
       const run = this.runs[sk.run];
@@ -668,7 +668,10 @@ export class Skiers {
     for (const q of [...this.queues.values(), ...this.views.values()])
       for (const m of q) {
         c.bodies.push(m);
-        const lod = lodFor(c, m.x, m.y, m.z);
+        let lod = lodFor(c, m.x, m.y, m.z);
+        // (frozen) selfie / photo groups (a handful of people at lift tops and the summit) keep full detail out to
+        // 120 m from the camera: LOD 1 has no arms, so their phone / peace-sign gestures read as statues frozen in pose
+        if (m.act > 0 && lod > 0 && (m.x - c.cam.x) ** 2 + (m.z - c.cam.z) ** 2 < 120 * 120) lod = 0;
         if (lod < 0) continue;
         if (B && B.pose(m, pose, c.time)) {
           c.batch.add(m.x, m.y, m.z, m.yaw, pose, m.look, lod);

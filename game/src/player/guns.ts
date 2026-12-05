@@ -337,9 +337,9 @@ export class GunGlue {
         }
         const mod: AttackMod = { range: 0, dmg: def.dmg * k, push: def.push * Math.min(1.6, k), burst: "" };
         const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
-        if (kind === "bear") {
+        if (kind === "bear" || kind === "moose") { // (moose) its own reaction (src/npc/moose.ts): it leaves
           bear = true;
-          hits.push("bear");
+          hits.push(kind);
           continue; // the bear decides what it thinks of that (src/npc bear)
         }
         people = true;
@@ -519,7 +519,7 @@ export class GunGlue {
     const village = !!w.venueNear(p.x, p.z, 170);
     let near = 0;
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "deer") continue;
+      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "deer") continue;
       if (Math.hypot(b.x - p.x, b.z - p.z) < (id === "flaregun" ? 25 : 50)) near++;
     }
     if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
@@ -607,7 +607,7 @@ export class GunGlue {
       if (kind === "deer" || b.role === "reindeer") this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
       else {
         this.o.npcs.hitBody(b, d.x / fl, d.z / fl, { range: 0, dmg: GUNS.flaregun.dmg, push: GUNS.flaregun.push, burst: "" });
-        if (kind !== "bear") {
+        if (kind !== "bear" && kind !== "moose") { // (moose)
           this.o.npcs.say(FLARE_LINES[Math.floor(Math.random() * FLARE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
           this.cmd({ a: "fired", w: "flaregun", hitOnly: true, heat: "escalate", reason: "Shooting people with a flare pistol", text: "★★★ You hit someone with a signal flare. Mountain rescue is not coming. The poliisi are." });
         }

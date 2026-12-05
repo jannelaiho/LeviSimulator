@@ -107,7 +107,7 @@ export const F = {
  */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 10; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless)
+export const EMOTE_MAX = 12; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
 /** Highest valid WireState.flags value. */
 export const FLAGS_MAX = 0x1ffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT)
 
@@ -233,6 +233,8 @@ export interface Welcome {
   chat: [string, string, number][];
   /** (netsync) latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
   parked?: WireParked[];
+  /** (clock) server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
+  t?: number;
 }
 
 // ---------------------------------------------------------------- (netsync) parked cars knocked about
@@ -446,4 +448,35 @@ export function peeDecode(str: string, out: number[]): void {
     const v = (a << 12) | (b << 6) | c;
     out.push(((v >> 9) - 256) / 50, ((v & 511) - 256) / 50);
   }
+}
+
+// ---------------------------------------------------------------- (conga) player conga lines over the quest relay
+/**
+ * (conga) Player-led conga lines (src/player/conga.ts) ride on the quest relay ("q" / "Q") with questId
+ * "congaline" (not "conga": that id is the co-op quest in src/quests/coop.ts). data[0] is always the head (leader):
+ *   roster [head, run, m1..m6]   head: the player members in line order (resent every few s while leading = heartbeat)
+ *   join   [head, run]           a player asks to join at the tail (the head checks the distance and the cap)
+ *   leave  [head, run]           a member left / the head ended the line
+ * NPC followers are cosmetic and local to the head's client. Members steer themselves along the head's path.
+ */
+export const CONGA_QID = "congaline";
+export const CONGA_MAX_PLAYERS = 6;
+/** (conga) Server-side check of a conga message on top of validQuest: on foot / indoors, host-only roster. */
+export function validConga(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!s || !n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
+  if (op !== "leave" && s[4] !== 0 && s[4] !== 3) return false; // walk / inside only (a leave always goes through)
+  const host = data[0] === sender;
+  switch (op) {
+    case "roster": {
+      if (!host || data.length > 2 + CONGA_MAX_PLAYERS) return false;
+      for (let i = 2; i < data.length; i++) if (!n(i, 1, 1e7) || data[i] === sender || data.indexOf(data[i]) !== i) return false;
+      return true;
+    }
+    case "join":
+      return !host && data.length === 2;
+    case "leave":
+      return data.length === 2;
+  }
+  return false;
 }

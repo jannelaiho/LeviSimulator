@@ -548,7 +548,7 @@ function wakeAtPoliceStation(s: SimState, w: SimWorld): void {
   const h = hourOfDay(s);
   let target = (day(s) - 1) * 1440 + 8 * 60;
   if (h >= 4) target += 1440;
-  s.time = Math.max(s.time, target);
+  if (!s.clockShared) s.time = Math.max(s.time, target); // (clock) online: no skip, the world clock is shared
   st.hangover = clamp(st.intox * 1.1 + st.hangover * 0.3 + 25, 0, 100);
   st.intox = 0;
   st.energy = clamp(70 - st.hangover * 0.3, 10, 100);
@@ -571,7 +571,7 @@ function wakeAtPoliceStation(s: SimState, w: SimWorld): void {
   p.liftId = null;
   p.venueId = null;
   s.interior = null;
-  toast(s, "You spent the night in the putka. The cell had better heating than your hotel.", "drunk");
+  toast(s, s.clockShared ? "A few hours in the putka, or so it felt. The cell had better heating than your hotel." : "You spent the night in the putka. The cell had better heating than your hotel.", "drunk"); // (clock)
   if (paid > 0) toast(s, `Release paperwork, breakfast and "administrative costs": €${paid}.`, "bad");
 }
 

@@ -1,6 +1,6 @@
 /** Stats, clock, ski patrol, blackouts, sleeping. */
 import { PATROL_LINES } from "./items";
-import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE } from "./state";
+import { clamp, day, hourOfDay, pick, rand, toast, TIME_SCALE, skipTime } from "./state"; // (clock) skipTime
 import type { SimState, SimWorld } from "./types";
 
 export const BLACKOUT_AT = 85;
@@ -75,7 +75,7 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
 
 function checkNewDay(s: SimState): void {
   const d = day(s);
-  if (d === s.lastDay) return;
+  if (d <= s.lastDay) return; // (clock) "<=": the online clock may step back a few minutes when it syncs; never re-run a day
   s.lastDay = d;
   if (s.stats.hasLiftPass || s.stats.hasSkis) {
     s.stats.hasLiftPass = false;
@@ -120,7 +120,7 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   const st = s.stats;
   const f = w.features;
   const skip = 60 + Math.floor(rand(s) * 120);
-  s.time += skip;
+  const shared = !skipTime(s, skip); // (clock) online: no time passes (effects below still scale with `skip`)
   let x = p.x;
   let z = p.z;
   let msg: string;
@@ -163,10 +163,11 @@ function wakeSomewhereFunny(s: SimState, w: SimWorld): void {
   st.energy = clamp(st.energy - 15, 0, 100);
   st.warmth = clamp(st.warmth - 20, 0, 100);
   st.fun += 10; // a story was made
-  toast(s, `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk");
+  toast(s, shared ? `BLACKOUT. The night went on without your memory. ${msg}` : `BLACKOUT (${Math.round(skip / 60)} h gone). ${msg}`, "drunk"); // (clock)
 }
 
 export function sleep(s: SimState): void {
+  if (s.clockShared) return nap(s); // (clock) online: the world clock does not skip
   const st = s.stats;
   const h = hourOfDay(s);
   let target = (day(s) - 1) * 1440 + 9 * 60;
@@ -182,6 +183,30 @@ export function sleep(s: SimState): void {
     s.venueLine = "You wake up face-down. The minibar is suspiciously empty.";
   } else {
     toast(s, `Day ${day(s)}, 09:00. You wake up fresh as Lappish snow.`, "good");
+    s.venueLine = "Rested. The bed was a cloud.";
+  }
+}
+
+/**
+ * (clock) Sleeping online: a power nap at the current shared time (no skip). At night (22–06) it is a full rest
+ * (same conversion as sleep()); in the day a partial one: half the booze becomes hangover, energy part-restored.
+ */
+function nap(s: SimState): void {
+  const st = s.stats;
+  const h = hourOfDay(s);
+  const night = h >= 22 || h < 6;
+  const k = night ? 1 : 0.5;
+  const slept = st.intox * k;
+  st.hangover = clamp(st.hangover * (night ? 0.3 : 0.7) + slept * 1.1, 0, 100);
+  st.intox = clamp(st.intox - slept, 0, 100);
+  st.warmth = 100;
+  const rested = clamp(100 - st.hangover * 0.5, 0, 100);
+  st.energy = clamp(Math.max(st.energy, st.energy + (rested - st.energy) * (night ? 1 : 0.6)), 0, 100);
+  if (st.hangover > 30) {
+    toast(s, "A power nap. The party never stopped without you. Your head disagrees: HANGOVER. Water helps.", "drunk");
+    s.venueLine = "You wake up face-down. The minibar is suspiciously empty.";
+  } else {
+    toast(s, night ? "A proper night's nap. The party never stopped without you." : "A power nap. The party never stopped without you.", "good");
     s.venueLine = "Rested. The bed was a cloud.";
   }
 }

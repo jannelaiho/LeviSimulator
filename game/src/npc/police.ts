@@ -521,7 +521,7 @@ export class PoliceForce {
         of.mode = "chase"; // the mode is picked properly next frame
         of.boardSide = undefined;
         of.spd = 0;
-        if (of === of.van.officers[0] && of.van !== this.stopVan) c.say(this.rng.pick(BAIL), of.x, of.y + of.h + 0.3, of.z, false);
+        if (of === of.van.officers[0] && of.van !== this.stopVan) c.say(this.rng.pick(BAIL), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
       }
       c.bodies.push(of);
       return true;
@@ -825,8 +825,8 @@ export class PoliceForce {
       if (of.spd > 2.8 && of.mode === "chase") {
         mode = "winded";
         of.windT = 2.4;
-        c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true);
-      } else if (of.mode !== "bust" && this.rng.chance(0.5)) c.say(this.rng.pick(GIVEUP), of.x, of.y + of.h + 0.3, of.z, true);
+        c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      } else if (of.mode !== "bust" && this.rng.chance(0.5)) c.say(this.rng.pick(GIVEUP), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
     }
     if (!pursue) of.puffed = false;
     of.mode = mode;
@@ -846,7 +846,7 @@ export class PoliceForce {
       if (mode !== "chase" || o.talk || !canGrab || dp > FREE_R || of.slipT > 0) {
         of.grabT = undefined;
         of.touchT = 0;
-        if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false);
+        if (mode === "chase") c.say(this.rng.pick(SLIPPED), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
       } else {
         of.grabT += dt;
         if (dp > 0.8) {
@@ -898,7 +898,7 @@ export class PoliceForce {
           if (!of.puffed && !o.talk && (of.blockT ?? 0) > UNREACH_T && dp > 15) {
             of.puffed = true;
             of.windT = 2.6;
-            c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true);
+            c.say(this.rng.pick(PUFF), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
             speed = 0;
             break;
           }
@@ -912,13 +912,13 @@ export class PoliceForce {
             speed = dp > 2 ? (dp > 12 ? 4 : 2.6) : 0;
             if (canGrab && dp < 2.1 && !this.talking) {
               this.talking = true;
-              c.say(this.rng.pick(TALK_HI), of.x, of.y + of.h + 0.3, of.z, false);
+              c.say(this.rng.pick(TALK_HI), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
               this.onTalk?.();
             }
             of.shoutT -= dt;
             if (of.shoutT <= 0 && dp < 40 && dp > 4) {
               of.shoutT = this.rng.range(3.5, 6);
-              c.say(this.rng.pick(TALK_CALL), of.x, of.y + of.h + 0.3, of.z, true);
+              c.say(this.rng.pick(TALK_CALL), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
             }
             break;
           }
@@ -931,19 +931,19 @@ export class PoliceForce {
             && !this.grabbing() && this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)) {
             of.touchT = 0;
             of.grabT = 0;
-            c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false);
+            c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
             this.onGrab?.();
           }
           of.shoutT -= dt;
           if (of.shoutT <= 0 && dp < 45) {
             of.shoutT = this.rng.range(2.5, 4.5);
-            c.say(this.rng.pick(SHOUTS), of.x, of.y + of.h + 0.3, of.z, true);
+            c.say(this.rng.pick(SHOUTS), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
           }
           // the ice in Sirkka is legendary
           if (speed > 4 && dp > 3 && this.rng.chance(0.045 * dt * (this.world.isOnRoad(of.x, of.z) ? 1.6 : 0.8))) {
             of.slipT = 1.5;
             of.spd = speed;
-            c.say(this.rng.pick(SLIP), of.x, of.y + of.h + 0.3, of.z, true);
+            c.say(this.rng.pick(SLIP), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
           }
           break;
         }
@@ -954,7 +954,7 @@ export class PoliceForce {
             of.tx = o.lx + Math.cos(a) * r;
             of.tz = o.lz + Math.sin(a) * r;
             of.wanderT = this.rng.range(4, 8);
-            if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true);
+            if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
           }
           speed = Math.hypot(of.tx - of.x, of.tz - of.z) > 1.5 ? 2.4 : 0;
           break;
@@ -967,7 +967,7 @@ export class PoliceForce {
           of.shoutT -= dt;
           if (of.shoutT <= 0) {
             of.shoutT = this.rng.range(7, 12);
-            if (Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true);
+            if (Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 80) c.say(this.rng.pick(WAIT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
           }
           break;
         }
@@ -1109,7 +1109,7 @@ export class PoliceForce {
       const say = (bit: number, who: Officer, text: string) => {
         if (this.bustSaid & bit) return;
         this.bustSaid |= bit;
-        c.say(text, who.x, who.y + who.h + 0.3, who.z, false);
+        c.say(text, who.x, who.y + who.h + 0.3, who.z, false, "Poliisi"); // (subtitles) who
       };
       if (b.stage === "cuff" && b.t > 0.15) say(1, of, this.rng.pick(CUFF));
       else if (b.stage === "walk" && b.t > 0.3) say(2, partner, this.rng.pick(ESCORT));
@@ -1176,7 +1176,7 @@ export class PoliceForce {
     const say = (bit: number, text: string) => {
       if (this.stopSaid & bit) return;
       this.stopSaid |= bit;
-      c.say(text, cop!.x, cop!.y + cop!.h + 0.3, cop!.z, false);
+      c.say(text, cop!.x, cop!.y + cop!.h + 0.3, cop!.z, false, "Poliisi"); // (subtitles) who
     };
     let speed: number;
     let face: number | null = null;

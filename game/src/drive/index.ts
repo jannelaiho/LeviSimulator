@@ -31,6 +31,7 @@ import { skyNight, vehicleLighting } from "./vehicleLook"; // (vehicles)
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
+import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -64,6 +65,15 @@ const DRIVER_SHOUTS = [
   "Okei… I'll take the bus I guess.",
   "Hullu turisti! (Crazy tourist!)",
 ];
+/** (sled) hijacked NPC snowmobile riders */
+const SLED_RIDER_SHOUTS = [
+  "HEI! Mun moottorikelkka! (My snowmobile!)",
+  "That's a rental! The deposit is in MY name!",
+  "Perkele! I was going to the ice-fishing hole!",
+  "You don't even have a helmet!",
+  "Fine. I'll ski. Like an animal.",
+];
+const SLED_THROWN_SHOUTS = ["*face-first into the powder* …PERKELE!", "Mmmf! (There's snow in my everything!)", "I'm calling the poliisi! As soon as I find my phone in this snow!"];
 const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", "Taksi on varattu! (The taxi is taken!)", "Meter's still running, you know!"];
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
 const SPRITE_TEX = (() => {
@@ -86,6 +96,11 @@ const SPRITE_TEX = (() => {
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
 const E = new THREE.Euler();
+
+/** (sled) Snowmobiles take you on skis (they go on the rack, sim/vehicle.ts enter*): no "skis off first" step. */
+function sledOnSkis(t: Target): boolean {
+  return t.t === "own" ? t.v.kind === "snowmobile" : t.t === "prop" || t.t === "npc" ? t.kind === "snowmobile" : false;
+}
 
 /** Distance from a point to an oriented rectangle (sim yaw convention, forward = (-sin, -cos)). */
 function boxDist(px: number, pz: number, x: number, z: number, yaw: number, len: number, wid: number): number {
@@ -275,7 +290,7 @@ export class DriveSystem {
       if (!s.stats.hasSkis) return { t: "steal", p: bestRack };
     }
     if (bestVeh) {
-      if (p.mode === "ski") {
+      if (p.mode === "ski" && !sledOnSkis(bestVeh)) {
         const label = bestVeh.t === "own" ? bestVeh.v.name : bestVeh.t === "prop" ? VEHICLE_SPECS[bestVeh.kind].name : "vehicle";
         return { t: "skisOff", label };
       }
@@ -487,7 +502,7 @@ export class DriveSystem {
           if (line) this.d.npcs.say(line, t.c.x, t.c.y + 2.6, t.c.z);
           return true;
         }
-        if (p.mode !== "walk") return true;
+        if (p.mode !== "walk" && !(p.mode === "ski" && t.kind === "snowmobile")) return true; // (sled) skis go on the rack
         if (VEHICLE_SPECS[t.kind].licence && licenceBanned(s)) {
           push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color: "#888" }); // sim explains the refusal
           return true;
@@ -495,7 +510,10 @@ export class DriveSystem {
         const color = t.kind === "taxi" ? "#" + (t.c.color?.getHexString() ?? "111214") : "#" + (t.c.color?.getHexString() ?? "c9ccd1");
         push({ a: "enterNpc", kind: t.kind, x: t.c.x, z: t.c.z, yaw: t.c.yaw, color });
         removeNpcCar(t.c);
-        this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
+        if (t.kind === "snowmobile") {
+          if (t.c.look) this.evictRider(t.c); // (sled) pulled off the seat (or tipped off a rolling one); riderless wreck: just take it
+        }
+        else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
         return true;
       }
       case "steal":
@@ -526,6 +544,37 @@ export class DriveSystem {
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
     this.d.npcs.say(lines[Math.floor(Math.random() * lines.length)], x, this.d.world.heightAt(x, z) + 2.1, z);
+  }
+
+  /**
+   * (sled) Hijacked NPC snowmobile: the rider is hauled off the seat into the snow (a rolling one tips them off
+   * sideways with a thump), then gets up and stomps off shouting, like an evicted driver.
+   */
+  private evictRider(c: NpcCar, thrown?: boolean): void {
+    const rolling = thrown ?? Math.abs(c.v) > 0.6;
+    c.look = null; // (sled) nobody on the seat any more (src/npc/vehicles.ts render skips the rider)
+    const before = this.fleers.length;
+    this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
+    const f = this.fleers[before];
+    if (!f) return;
+    const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    // closer to the seat than a car door; thrown = a bit further and a later getaway (they lie there first)
+    f.x = c.x - rx * (rolling ? 1.6 : 1.0);
+    f.z = c.z - rz * (rolling ? 1.6 : 1.0);
+    if (rolling) {
+      f.t = -0.9;
+      const y = this.d.world.heightAt(f.x, f.z);
+      this.d.npcs.pow("FLUMPH!", f.x, y + 0.8, f.z, false);
+    }
+  }
+
+  /**
+   * (sled) src/drive/crash.ts: your vehicle hit an NPC snowmobile hard: the rider goes flying off the seat
+   * (same tumble + line as a rolling hijack). Once per sled (no rider left = nothing happens).
+   */
+  throwSledRider(c: NpcCar): void {
+    if (c.type !== 3 || !c.look) return;
+    this.evictRider(c, true);
   }
 
   /** (bear) the player honked (src/player/bearGlue.ts: loud noises scare bears off) */
@@ -738,16 +787,18 @@ export class DriveSystem {
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
     if (p.mode === "drive" && d.ride && d.current < 0) {
       avatar.visible = !VEHICLE_SPECS[d.ride.kind]?.enclosed; // passenger: sits at pos (the seat)
-      avatar.rotation.y = d.ride.yaw;
+      avatar.rotation.y = d.ride.yaw - p.yaw; // (sled) the avatar body is already drawn at p.yaw: net facing = the vehicle's
+      if (d.ride.kind === "snowmobile") avatar.position.y += SLED_ANCHOR[1][0]; // (sled) up onto the seat (the sim seat is at track level)
     } else if (p.mode === "drive") {
       if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
       else {
         const m = this.models.get(cur.id);
         if (m) {
-          V3.set(0, cur.kind === "snowmobile" ? 0.35 : 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
+          if (cur.kind === "snowmobile") V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]); // (sled) the seat src/player/ridePose.ts poses for
+          else V3.set(0, 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
           m.root.localToWorld(V3);
           avatar.position.copy(V3);
-          avatar.rotation.y = cur.yaw;
+          avatar.rotation.y = cur.yaw - p.yaw; // (sled) was cur.yaw on top of the body's own p.yaw (rider faced 2 x yaw)
         }
       }
     }

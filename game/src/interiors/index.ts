@@ -41,6 +41,7 @@ import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
 import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
+import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions"; // (interact) stable E target
 import { toLook } from "../net/identity"; // (mpsync) stand-in bouncer carrying a remote player out
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
@@ -72,6 +73,13 @@ export interface InteriorOptions {
   /** the local player's current outfit (so the indoor character matches the outdoor avatar) */
   playerLook?: () => Look | undefined;
 }
+
+/** (interact) what E points at indoors */
+type ITarget =
+  | { kind: "point"; p: Point }
+  | { kind: "seat"; i: number }
+  | { kind: "npc"; label: string; say: (r: () => number) => string; x: number; z: number; aim: number }
+  | { kind: "stand" };
 
 interface Entry {
   lay: InteriorLayout;
@@ -209,7 +217,7 @@ export class InteriorSystem {
     // (barfight)
     this.fight = new BarFight({
       push: (c) => this.o.hooks.push(c),
-      say: (text, x, y, z) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2.4 }),
+      say: (text, x, y, z, who) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2.4, who, prio: 1 }), // (subtitles) who, prio
       seatTaken: (i) => this.life.seatsTaken.has(i),
     });
     this.scene.add(this.fight.group);
@@ -477,23 +485,31 @@ export class InteriorSystem {
   }
 
   // ------------------------------------------------------------------ interaction
-  private target(s: SimState): { kind: "point"; p: Point } | { kind: "seat"; i: number } | { kind: "npc"; label: string; line: string } | { kind: "stand" } | null {
+  // (interact) The E target indoors, kept stable. rawTarget() scores counters / seats / people by distance and by
+  // how centred they are in your view; target() keeps the shown one while it's still in reach unless another is
+  // clearly better (score < 65 %) for SWITCH_S in a row. People only take over from a counter / seat / door when
+  // you look right at them (AIM_STEAL). interact() runs the target the prompt shows (no fresh pick).
+  private focus: { key: string; room: string; t: ITarget; chal: string | null; since: number } | null = null;
+  private shownAt = -1;
+  private rawTarget(s: SimState): { t: ITarget; key: string; score: number } | null {
     const it = s.interior;
     const e = it ? this.entry(it.id) : null;
     if (!it || !e) return null;
+    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z)); // (interact) prefer what you look at
     let best: { kind: "point"; p: Point } | { kind: "seat"; i: number } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
       if (d > p.r) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
-      const sc = d / p.r;
+      const sc = (d / p.r) * fac(p.x, p.z);
       if (sc < bs) {
         bs = sc;
         best = { kind: "point", p };
       }
     }
-    if (it.seat >= 0) return best ?? { kind: "stand" };
+    const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
+    if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
     const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // (venues) ordering beats a nearby stool…
     e.lay.seats.forEach((st, i) => {
       if (this.life.seatsTaken.has(i)) return;
@@ -501,16 +517,76 @@ export class InteriorSystem {
       if (order && d > 0.45) return; // …unless you're standing right at the stool
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (d > r) return;
-      const sc = (d / r) * 0.5; // seats win when you're right next to them
+      const sc = (d / r) * 0.5 * fac(st.x, st.z); // seats win when you're right next to them
       if (sc < bs) {
         bs = sc;
         best = { kind: "seat", i };
       }
     });
-    if (best && (bs < 0.6 || (best.kind === "point" && best.p.kind === "mosh"))) return best; // the gig crowd must not hide the mosh pit
+    if (best && (bs < 0.6 || (best.kind === "point" && best.p.kind === "mosh"))) return { t: best, key: key(best), score: bs }; // the gig crowd must not hide the mosh pit
     const n = this.life.nearest(it.x, it.z, it.yaw);
-    if (n && (!best || bs > 0.45)) return { kind: "npc", label: n.label, line: n.line(() => this.rnd.next()) };
-    return best;
+    if (n && (!best || bs > 0.45)) {
+      const aim = aimAt(it.x, it.z, it.yaw, n.x, n.z);
+      return { t: { kind: "npc", label: n.label, say: n.line, x: n.x, z: n.z, aim }, key: `n${n.x.toFixed(2)},${n.z.toFixed(2)}`, score: 0.45 + 0.5 * (1 - aim) };
+    }
+    return best ? { t: best, key: key(best), score: bs } : null;
+  }
+
+  /** (interact) is the shown target still in reach? Its current score (lower = better), or null. */
+  private rescore(s: SimState, t: ITarget): number | null {
+    const it = s.interior!;
+    const e = this.entry(it.id);
+    if (!e) return null;
+    const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z));
+    if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
+    if (t.kind === "point") {
+      const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
+      if (d > t.p.r || (it.seat >= 0 && t.p.kind === "exit")) return null;
+      return (d / t.p.r) * fac(t.p.x, t.p.z);
+    }
+    if (it.seat >= 0) return null; // seated: only points / stand up
+    if (t.kind === "seat") {
+      const st = e.lay.seats[t.i];
+      if (!st || this.life.seatsTaken.has(t.i)) return null;
+      const d = Math.hypot(st.x - it.x, st.z - it.z);
+      const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
+      return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
+    }
+    if (!this.life.activeSpots.some((q) => q.x === t.x && q.z === t.z)) return null;
+    const d = Math.hypot(t.x - it.x, t.z - it.z);
+    const aim = aimAt(it.x, it.z, it.yaw, t.x, t.z);
+    if (d > 2 || (d > 0.8 && aim < 0.15)) return null;
+    t.aim = aim;
+    return 0.45 + 0.5 * (1 - aim);
+  }
+
+  private target(s: SimState, now = performance.now() / 1000): ITarget | null {
+    const it = s.interior;
+    if (!it) return null;
+    const raw = this.rawTarget(s);
+    const f = this.focus;
+    this.shownAt = now;
+    if (f && f.room === it.id) {
+      const cur = raw && raw.key === f.key ? raw.score : this.rescore(s, f.t);
+      if (cur !== null) {
+        if (!raw || raw.key === f.key) {
+          if (raw) f.t = raw.t;
+          f.chal = null;
+          return f.t;
+        }
+        // a person only takes over from a counter / seat / door when you look right at them
+        const steal = raw.t.kind !== "npc" || f.t.kind === "npc" || raw.t.aim >= AIM_STEAL;
+        const better = steal && (raw.score < 0.65 * cur || f.t.kind === "stand");
+        if (!better) f.chal = null;
+        else if (f.chal !== raw.key) {
+          f.chal = raw.key;
+          f.since = now;
+        }
+        if (!better || now - f.since < SWITCH_S) return f.t;
+      }
+    }
+    this.focus = raw ? { key: raw.key, room: it.id, t: raw.t, chal: null, since: now } : null;
+    return raw ? raw.t : null;
   }
 
   prompt(s: SimState): string {
@@ -526,6 +602,7 @@ export class InteriorSystem {
       return `<b>E</b>: ${st.type === "stool" ? "Sit on the stool" : st.type === "bench" ? "Sit on the bench" : st.type === "sofa" ? "Sink into the sofa" : "Sit down"}`;
     }
     let label = t.p.label;
+    if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)"; // (clock)
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
@@ -544,11 +621,14 @@ export class InteriorSystem {
     if (this.busy || !s.interior) return;
     const e = this.entry(s.interior.id)!;
     const lay = e.lay;
-    const t = this.target(s);
+    // (interact) act on what the prompt shows: the stable target from this frame (prompt() runs every frame)
+    const now = performance.now() / 1000;
+    const t = this.focus && this.focus.room === s.interior.id && now - this.shownAt < 0.3 && this.rescore(s, this.focus.t) !== null ? this.focus.t : this.target(s, now);
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
-    if (t.kind === "npc") return H.toast(`${cap(t.label)}: ${t.line}`, "info");
+    // (interact) line picked on E; (subtitles) shown as a subtitle with the speaker's label, not a toast
+    if (t.kind === "npc") return this.bubbles.say(t.say(() => this.rnd.next()), new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z), { who: cap(t.label) });
     if (t.kind === "seat") {
       this.anim.kind = "";
       return H.push({ type: "sit", seat: t.i });
@@ -907,6 +987,7 @@ export class InteriorSystem {
     if (!seat) rig.follow(fp.yaw, fp.x, fp.z, dt);
     this.placeCamera(dt, rig, camera, e, seat ? (seat.type === "bed" ? fp.y + 0.6 : fp.y + 0.85) : fp.y + 1.5, s.stats.intox, clock);
     this.bar.frame(dt, s, camera, rig); // (bargames) darts aim view overrides the camera
+    this.life.see(camera, e.col); // (crowd) this frame's view: hour changes move people in / out of the room out of it (life.ts churn)
     this.bubbles.update(dt, camera, innerWidth, innerHeight);
     return true;
   }

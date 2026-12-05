@@ -554,7 +554,7 @@ export class BarFight implements IndoorBrawl {
   }
 
   private say(b: Body, text: string): void {
-    this.o.say(text, b.x, b.y + b.h + 0.35, b.z);
+    this.o.say(text, b.x, b.y + b.h + 0.35, b.z, speaker((b as Partial<IBody>).spot?.role ?? b.role)); // (subtitles) who
   }
 
   // ------------------------------------------------------------------ glasses
@@ -723,4 +723,9 @@ export function carriedPose(p: Pose, t: number): void {
   p.armOutL = p.armOutR = 0.3;
   p.elbowL = p.elbowR = 0.4;
   p.expr = 1;
+}
+
+/** (subtitles) "bouncer" -> "Bouncer" for the subtitle name. */
+function speaker(role: string | null | undefined): string | undefined {
+  return role ? role.charAt(0).toUpperCase() + role.slice(1) : undefined;
 }

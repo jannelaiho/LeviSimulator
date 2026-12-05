@@ -4,6 +4,7 @@
  * ski patrol step in; reindeer charge. While body.fight is set the owning subsystem skips its own
  * movement and renders fightPose() instead.
  */
+import { roleName } from "./talk"; // (subtitles)
 import * as THREE from "three";
 import { drunkOverlay, stridePhase, walkPose } from "./anim";
 import { FallAnim, groundNormal, type FallInput } from "./ragdoll";
@@ -30,7 +31,7 @@ export interface PlayerHit {
   strength: number; // 1 = punch, 2 = big hit, 3 = thrown / headbutted
   dx: number; // push direction (unit)
   dz: number;
-  by: "person" | "bouncer" | "patrol" | "deer" | "bear"; // (bear) src/npc/bear.ts
+  by: "person" | "bouncer" | "patrol" | "deer" | "bear" | "moose"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts
   text: string;
 }
 
@@ -120,7 +121,7 @@ export class Brawl {
   }
 
   private say(c: Ctx, b: Body, text: string): void {
-    c.say(text, b.x, b.y + b.h + 0.3, b.z, true);
+    c.say(text, b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // (subtitles) who
   }
 
   /**
@@ -741,6 +742,7 @@ export function massOf(b: Body): number {
     case "patrol": return 1.1;
     case "deer": return 2.4;
     case "bear": return 5; // (bear) ~250 kg
+    case "moose": return 9; // (moose) ~450 kg
     default: return 1;
   }
 }

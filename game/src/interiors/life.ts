@@ -5,10 +5,10 @@
  */
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
-import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose } from "../npc/anim";
+import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { Rng } from "../npc/rng";
-import type { InteriorKind, InteriorLayout, Spot } from "./layout";
+import type { Collider, InteriorKind, InteriorLayout, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
@@ -217,6 +217,24 @@ interface Npc {
   /** small wander offset for dancers */
   ox: number;
   oz: number;
+  /** (crowd) where it was drawn last frame, after the minigame / fight / shot ski hooks (NaN = not drawn yet) */
+  dx?: number;
+  dy?: number;
+  dz?: number;
+  /** (crowd) walking in from / out through the entrance door (life.ts churn / walkAt) */
+  walk?: CrowdWalk;
+}
+
+/** (crowd) a straight walk between the entrance door and a spot; out = leaving (waves first, gone at the door) */
+interface CrowdWalk {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+  len: number;
+  t0: number;
+  out: boolean;
+  done?: boolean;
 }
 
 const ROLE_LINES: Record<string, string[]> = {
@@ -280,6 +298,11 @@ const ROLE_LINES: Record<string, string[]> = {
   "cafe:barista": ["\"The korvapuusti came out of the oven twelve minutes ago. You can tell by the queue.\"", "\"Refills are free. We'll judge silently from the fourth.\""],
 };
 
+/** (crowd) seconds between people leaving / arriving out of view, while seen (after CHURN_FORCE s), and the wait */
+const CHURN_STEP = 0.35, CHURN_STEP_SEEN = 0.9, CHURN_FORCE = 40;
+/** (crowd) walkers through the door: at most this many at once, one starting every WALK_GAP s, at WALK_V m/s; leavers wave for WAVE_T s first */
+const MAX_WALK = 3, WALK_GAP = 1.1, WALK_V = 1.3, WAVE_T = 0.9;
+
 export class InteriorLife {
   readonly batch = new CharacterBatch(72, "interior-npcs");
   readonly playerBatch = new CharacterBatch(1, "interior-player");
@@ -287,6 +310,24 @@ export class InteriorLife {
   private npcs: Npc[] = [];
   private active: Npc[] = [];
   private occ = -1;
+  // (crowd) Hour changes (gig over at 01, closing at 03:30, après filling up) used to swap the whole crowd in one
+  // frame, so most of a packed room vanished in front of you (it looked like the shot ski "ate" the gig crowd).
+  // Now setHour() only sets the target set; churn() moves people in / out one at a time while the camera isn't
+  // looking at them (after CHURN_FORCE s it stops waiting), and never someone drawn away from their spot (a shot
+  // ski guest, a fight). Entering a room still fills it at once.
+  /** (crowd) the room's view as placed last frame (see(); false = no view check) */
+  private viewOk = false;
+  private readonly viewPos = new THREE.Vector3();
+  /** (crowd) the room's collider (see()): is the straight line to the door clear? null = nobody walks */
+  private col: Collider | null = null;
+  private readonly colTmp = { x: 0, z: 0 };
+  private want: Set<Npc> | null = null;
+  private churnT = 0;
+  private churnWait = 0;
+  private lastT = 0;
+  private readonly frus = new THREE.Frustum();
+  private readonly frusM = new THREE.Matrix4();
+  private readonly frusS = new THREE.Sphere();
   pLook: Look = playerLook();
   /** (sauna) draw the player undressed: bareLook(pLook) */
   pBare = false;
@@ -335,6 +376,8 @@ export class InteriorLife {
       oz: 0,
     }));
     this.occ = -1;
+    this.want = null; // (crowd)
+    this.viewOk = false;
   }
 
   /** Re-evaluate who is here (call when the hour changes noticeably). */
@@ -342,18 +385,176 @@ export class InteriorLife {
     if (!this.lay) return;
     const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // (venues) grills fill up after the bars
     const o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
-    if (o === this.occ) return;
+    // (crowd) no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
+    // band used to stay on stage until closing time
+    const first = this.occ < 0;
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
     const djOn = h >= 20 || h < 4 || (h >= 15 && h < 18.5);
-    this.active = this.npcs.filter((n) => {
+    const want = this.npcs.filter((n) => {
       if (n.spot.role === "DJ") return djOn;
       if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
       if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
       return n.spot.p <= 0 || o >= n.spot.p;
     });
+    if (first) {
+      // (crowd) just walked in: the room is as busy as the hour says
+      this.active = want;
+      this.want = null;
+      this.takeSeats();
+      return;
+    }
+    // (crowd) later hour changes: reached gradually by churn()
+    const same = want.length === this.active.length && want.every((n, i) => n === this.active[i]);
+    if (same) this.want = null;
+    else {
+      if (!this.want) this.churnWait = 0;
+      this.want = new Set(want);
+    }
+  }
+
+  /**
+   * (crowd) InteriorSystem.frame, after the indoor camera is placed: remember what it sees. (Earlier in the frame
+   * the shared camera still holds the outdoor rig's placement.)
+   */
+  see(cam: THREE.Camera, col?: Collider): void {
+    this.col = col ?? null;
+    cam.updateMatrixWorld();
+    this.frus.setFromProjectionMatrix(this.frusM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    this.viewPos.setFromMatrixPosition(cam.matrixWorld);
+    this.viewOk = true;
+  }
+
+  private takeSeats(): void {
     this.seatsTaken.clear();
     for (const n of this.active) if (n.spot.seat !== undefined) this.seatsTaken.add(n.spot.seat);
+  }
+
+  /**
+   * (crowd) One person in or out of the room per step. Preferred: walk through the entrance door (up to MAX_WALK
+   * at once, any time, in view or not). Fallback (no clear straight line to the door, a stage spot, or the walk slots
+   * are full): pop in / out while the camera isn't looking (after CHURN_FORCE s even when it is, only if no walk).
+   */
+  private churn(t: number): void {
+    const dt = Math.max(0, Math.min(0.25, t - this.lastT));
+    this.lastT = t;
+    const want = this.want;
+    if (!want) return;
+    this.churnWait += dt;
+    this.churnT -= dt;
+    if (this.churnT > 0) return;
+    const force = this.churnWait > CHURN_FORCE || !this.viewOk;
+    const cam = this.viewOk;
+    const on = new Set(this.active);
+    let walking = 0;
+    for (const n of this.active) if (n.walk) walking++;
+    let pick: Npc | null = null, best = -Infinity, left = 0;
+    for (const n of this.npcs) {
+      const isOn = on.has(n);
+      if (n.walk) {
+        if (n.walk.out && want.has(n)) n.walk = { ...n.walk, out: false, x0: n.dx ?? n.walk.x0, z0: n.dz ?? n.walk.z0, x1: n.spot.x, z1: n.spot.z, len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)), t0: t }; // changed their mind: back to the spot
+        continue;
+      }
+      if (isOn === want.has(n)) continue;
+      left++;
+      const s = n.spot;
+      const x = isOn && n.dx !== undefined ? n.dx : s.x, y = isOn && n.dy !== undefined ? n.dy : s.y ?? 0, z = isOn && n.dz !== undefined ? n.dz : s.z;
+      // someone drawn away from their spot (a shot ski guest, a fight) stays until they're back
+      if (isOn && Math.hypot(x - (s.x + n.ox), z - (s.z + n.oz)) > 1.2) continue;
+      const door = this.doorFor(x, y, z);
+      if (door) {
+        // walks: start one when a slot is free; otherwise wait for one (cheap) unless out of view (below)
+        if (walking < MAX_WALK) {
+          if (isOn) n.walk = { x0: x, z0: z, x1: door.x, z1: door.z, len: Math.hypot(door.x - x, door.z - z), t0: t, out: true };
+          else {
+            n.walk = { x0: door.x, z0: door.z, x1: s.x, z1: s.z, len: Math.hypot(s.x - door.x, s.z - door.z), t0: t, out: false };
+            n.dx = n.dy = n.dz = undefined;
+            on.add(n);
+            this.active = this.npcs.filter((q) => on.has(q));
+            this.takeSeats();
+          }
+          this.churnT = WALK_GAP;
+          return;
+        }
+      }
+      let seen = false, d = 0;
+      if (cam) {
+        this.frusS.center.set(x, y + 1, z);
+        this.frusS.radius = 1.1;
+        seen = this.frus.intersectsSphere(this.frusS);
+        d = this.viewPos.distanceTo(this.frusS.center);
+      }
+      if (seen && (!force || door)) continue; // in view: wait (for a walk slot, or CHURN_FORCE when there's no way to the door)
+      const sc = (seen ? 0 : 1000) + d; // out of view first, then the farthest
+      if (sc > best) (best = sc), (pick = n);
+    }
+    if (!left && !walking) {
+      this.want = null;
+      return;
+    }
+    if (!pick) return;
+    if (on.has(pick)) on.delete(pick);
+    else {
+      on.add(pick);
+      pick.dx = pick.dy = pick.dz = undefined;
+    }
+    this.active = this.npcs.filter((n) => on.has(n));
+    this.takeSeats();
+    this.churnT = force ? CHURN_STEP_SEEN : CHURN_STEP;
+  }
+
+  /** (crowd) the entrance door nearest to (x, z) if the straight line from there is clear (walls, furniture), else null */
+  private doorFor(x: number, y: number, z: number): { x: number; z: number } | null {
+    const col = this.col, lay = this.lay;
+    if (!col || !lay || y > 0.35) return null; // on a stage / platform: no stairs to walk
+    let door: { x: number; z: number } | null = null, bd = Infinity;
+    for (const q of lay.points) {
+      if (q.kind !== "exit") continue;
+      const d = Math.hypot(q.x - x, q.z - z);
+      if (d < bd) (bd = d), (door = q);
+    }
+    if (!door || bd > 40) return null;
+    // sample the line; the first / last 0.6 m may brush a stool or the door frame
+    const n = Math.ceil(bd / 0.3);
+    for (let i = 1; i < n; i++) {
+      const u = i / n, along = u * bd;
+      if (along < 0.6 || along > bd - 0.6) continue;
+      const px = x + (door.x - x) * u, pz = z + (door.z - z) * u;
+      if (!col.open(px, pz, 0.1)) return null;
+      const c = this.colTmp;
+      c.x = px;
+      c.z = pz;
+      if (col.collide(c, 0.22)) return null;
+    }
+    return { x: door.x, z: door.z };
+  }
+
+  /** (crowd) pose + place of a walker this frame (null = not walking any more) */
+  private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
+    const w = n.walk!;
+    let a = t - w.t0;
+    const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
+    const yawTo = w.len > 0.05 ? Math.atan2(-dx, -dz) : n.spot.yaw; // forward = (-sin, -cos)
+    if (w.out && a < WAVE_T) {
+      // a wave goodbye to the room before heading for the door
+      idlePose(p, t, 0, n.seed);
+      p.shR = 2.7;
+      p.elbowR = 0.5 + Math.sin(a * 14) * 0.35;
+      p.armOutR = 0.35;
+      p.expr = 1;
+      return { x: w.x0, z: w.z0, yaw: n.spot.yaw + (yawTo - n.spot.yaw) * (a / WAVE_T) * 0.5 };
+    }
+    if (w.out) a -= WAVE_T;
+    const d = Math.min(w.len, Math.max(0, a) * WALK_V);
+    if (d >= w.len) {
+      if (w.out) w.done = true;
+      else n.walk = undefined;
+      return w.out ? { x: w.x1, z: w.z1, yaw: yawTo } : null;
+    }
+    walkPose(p, stridePhase(d, WALK_V) + n.seed, WALK_V);
+    if (w.out && n.spot.act !== "staff") p.cup = false;
+    const u = w.len > 0 ? d / w.len : 1;
+    return { x: w.x0 + dx * u, z: w.z0 + dz * u, yaw: yawTo };
   }
 
   get count(): number {
@@ -362,7 +563,7 @@ export class InteriorLife {
 
   /** (barfight) the spots of the people in the room right now */
   get activeSpots(): Spot[] {
-    return this.active.map((n) => n.spot);
+    return this.active.filter((n) => !n.walk).map((n) => n.spot); // (crowd) walkers in / out aren't up for shot skis, invites, fights
   }
 
   /** Nearest talkable NPC in front of (x,z). */
@@ -387,6 +588,7 @@ export class InteriorLife {
   }
 
   update(t: number, beat: number): void {
+    this.churn(t); // (crowd)
     const b = this.batch;
     b.begin();
     for (const n of this.active) {
@@ -394,7 +596,13 @@ export class InteriorLife {
       const p = n.pose;
       let y = s.y ?? 0;
       let x = s.x, z = s.z, yaw = s.yaw;
-      switch (s.act) {
+      const wk = n.walk ? this.walkAt(n, t, p) : null; // (crowd) walking in / out through the door
+      if (wk) {
+        x = wk.x;
+        z = wk.z;
+        yaw = wk.yaw;
+        y = this.col ? this.col.floorAt(x, z) : 0;
+      } else switch (s.act) {
         case "sit":
         case "sauna": {
           const seat = s.seat !== undefined ? this.lay!.seats[s.seat] : undefined;
@@ -502,9 +710,17 @@ export class InteriorLife {
         this.npcFight(s, p, d, t, n.look);
         x = d.x; y = d.y; z = d.z; yaw = d.yaw;
       }
+      n.dx = x; n.dy = y; n.dz = z; // (crowd)
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
+    // (crowd) leavers who reached the door are gone
+    const gone = this.active.filter((n) => n.walk?.done);
+    if (gone.length) {
+      for (const n of gone) (n.walk = undefined), (n.dx = n.dy = n.dz = undefined);
+      this.active = this.active.filter((n) => !gone.includes(n));
+      this.takeSeats();
+    }
   }
 
   /**

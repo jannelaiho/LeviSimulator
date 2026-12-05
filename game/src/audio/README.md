@@ -52,6 +52,11 @@ audio.play(name, pos?, opts?);   // returns false if skipped (unknown name, voic
 | `hiss`, `splash` | sauna löyly, ice hole | |
 | `laugh`, `kippis`, `cheer`, `snore` | voices (formant synthesis) | |
 | `heartbeat` | lub-dub | |
+| `applause`, `cutlery` | a room clapping, fork on a plate | |
+| `flush`, `deskBell`, `knock`, `ding`, `scratch` | interiors (toilet, reception bell, cubicle door, lift, DJ scratch) | |
+| `sledDistant` | a snowmobile far away on the fell (positional, use a large `ref`) | |
+
+`step` also takes `opts.speed` (m/s): slow steps roll heel-to-toe and crunch longer, running steps are sharper.
 
 Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash", null, { bus: "ui" })`,
 `audio.play("steal", null, { delay: 0.2 })`.
@@ -59,12 +64,44 @@ Examples: `audio.play("horn", { x, y, z }, { variant: 2 })`, `audio.play("cash",
 Settings: `audio.getSettings()`, `audio.setSettings({ master, music, sfx, ambience, muted })` (0..1, saved in
 localStorage `levisim.audio.v1`), `audio.toggleMute()`, `audio.onSettings(fn)`.
 
+## Music (procedural songs)
+
+`songs.ts` generates original songs per genre: seeded key, tempo, progression, melody motif, instruments, pattern
+variation and an intro / verse / chorus / break|solo / outro arrangement (2–4 min). `bank.ts` synthesises the
+instrument samples (drums, Karplus-Strong guitars / basses, wavetable accordion, organ, strings, brass...) once
+per context; `SongPlayer` schedules one bar at a time just ahead of the audio clock. `playlist.ts` maps venue
+styles (`sim/venueStyle.ts`) to genre palettes and schedules each venue's 8-song playlist on the wall clock, so
+the song you hear outside continues when you walk in, and every player hears the same song.
+
+| venue style | genres |
+| --- | --- |
+| apres | schlager, humppa, polka, eurodance |
+| pub | rock pub, boogie, polka, "Lapland metal" |
+| karaoke | karaoke backing tracks (with the last-chorus key change), schlager, tango |
+| club | eurodance, techno, house (a club with "après" in its name adds schlager / humppa) |
+| arena | house music: schlager, rock, boogie; 21–01 the live band (interiors/band.ts setlist, synced) |
+| lappish / seafood | tango, polka, jazz / lounge, jazz, tango |
+| asian (fusion) | reggae, latin, lounge |
+| fastfood | pop backing, eurodance, reggae, rock |
+| cafe / hotel | jazz, lounge (+ muzak in hotels) |
+| kiosk / shop / rental | muzak (+ radio schlager / rock) |
+
+Live band songs get a stick count-in, drum fills, humanised timing, crash cymbals and a big ending; the crowd
+cheers between songs. Party venues (après, karaoke, pub) applaud after songs. Outside, music is low-passed
+through the walls (only the thump gets out far away) and opens up at the door; inside, a room reverb matching
+the venue size (`Engine.setSpace`). Interiors' jukebox / DJ / cabin stereo / band call
+`audio.setInteriorMusic(style, vol)` via `interiors/audio.ts`; `audio.musicBeat()` / `musicBar()` drive lights.
+
+Mix: per-genre trims + a gentle glue compressor per player, then the master limiter and a soft clipper that caps
+the output at about -1.1 dBFS. Music / sfx / ambience sliders scale the buses as before.
+
 ## Budget
 
 At most 24 transient one-shot sources at once (`Engine.maxVoices`; extra one-shots are dropped), plus about 16
-persistent looping sources (shared noise, 2 music emitters, 3 vehicle engines, siren, tinnitus, LFOs). Music
-loops and the crowd babble are pre-rendered once into looping buffers with an OfflineAudioContext when the
-context is created. `audio.update` costs about 15 µs per frame and creates no nodes per frame.
+persistent looping sources (shared noise, 3 vehicle engines, siren, tinnitus, LFOs). Music: at most 2 song
+players (one inside, or the two nearest venues outside), each capped at 56 simultaneous note sources; a note is
+one buffer source (+ one gain for pitched notes), disconnected when it ends. The crowd babble is pre-rendered
+once with an OfflineAudioContext; the ~45 instrument samples (~4 MB) are synthesised lazily / a few per second.
 
 ## Reading other systems (read-only)
 
@@ -74,6 +111,8 @@ A small public accessor on NpcSystem would be cleaner.
 
 ## Debug
 
-With `?debug`: `window.__leviAudio` (`.rms()` master output level, `.voices`, `.updateMs`, `.state`).
+With `?debug`: `window.__leviAudio` (`.rms()` master output level, `.voices`, `.updateMs`, `.state`,
+`.nowPlaying` (slot / genre / title / bpm / key / position), `.musicSources` (live note sources, peak)).
 `src/audio/offline.ts` renders scenarios to WAV through the same code (dev only, not bundled):
-`(await import("/src/audio/offline.ts")).renderScenario("ski_fast", __levi.world, __levi.state)` returns a base64 WAV.
+`(await import("/src/audio/offline.ts")).renderScenario("ski_fast", __levi.world, __levi.state)` returns a base64 WAV;
+`renderSong("tango", seed, seconds, fromSec, live?)` renders one generated song (base64 WAV + its facts).

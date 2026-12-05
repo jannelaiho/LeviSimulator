@@ -63,7 +63,7 @@ export interface VoiceConn {
 
 /** What the room hands us (structural: room.ts's Conn / Attachment fit). */
 export interface VConn {
-  a: { id: number; s: WireState | null; v?: 1 };
+  a: { id: number; s: WireState | null; v?: 1; /** (voice2) has a microphone open */ vt?: 1 };
   voice?: VoiceConn;
 }
 
@@ -85,9 +85,12 @@ const ON_MIN_MS = 1500;
 const API_TIMEOUT_MS = 5000;
 /** analytics configured but no successful read for this long = refuse new credentials (fail closed) */
 const REAL_STALE_MS = 6 * 3600_000;
-/** room-wide credential bucket: burst ROOM_MINT_BURST, then one per ROOM_MINT_EVERY_MS (keyed by the room's conns map) */
-const ROOM_MINT_BURST = 20;
-const ROOM_MINT_EVERY_MS = 6000;
+/** room-wide credential bucket: burst ROOM_MINT_BURST, then one per ROOM_MINT_EVERY_MS (keyed by the room's conns map).
+ *  (voice2) sized for a full room (ROOM_CAP 40) all needing one at once; each player then needs one per ~17 min */
+const ROOM_MINT_BURST = 40;
+const ROOM_MINT_EVERY_MS = 2000;
+/** (voice2) talker flag changes: at most one per this many ms per player (the client retries until echoed) */
+const TALK_MIN_MS = 500;
 const roomMints = new WeakMap<object, { tok: number; t: number }>();
 
 const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG_BURST, sigT: Date.now(), onT: 0, credT: 0 });
@@ -100,18 +103,41 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const v = vc(c);
       const on = m[1] === 1;
       if (m[1] !== 0 && m[1] !== 1) return R.strike(ws, c, 1), true;
+      // (voice2) ["a", 1, talker]: talker = 1 while the player has a microphone open (only pairs with a talker connect)
+      const talk = on && m[2] === 1 ? 1 : 0;
+      const was = !!c.a.v, wasT = c.a.vt ? 1 : 0;
+      if (on && was && wasT !== talk) {
+        // only the talker flag changed: tell everyone (and echo to the sender, which retries until it sees it)
+        if (now - v.onT < TALK_MIN_MS) return true;
+        v.onT = now;
+        if (talk) c.a.vt = 1;
+        else delete c.a.vt;
+        R.save(ws, c);
+        for (const [w2, o] of R.conns) if (o.a.id) R.send(w2, ["A", c.a.id, 1, talk]);
+        return true;
+      }
       if (on && now - v.onT < ON_MIN_MS) return true;
       v.onT = now;
       if (on) {
         // (again while on = a resync: the sender gets the current list, the others hear nothing new)
-        const was = !!c.a.v;
-        if (!was) (c.a.v = 1), R.save(ws, c);
-        for (const [w2, o] of R.conns) {
-          if (o === c || !o.a.id) continue;
-          if (o.a.v) R.send(ws, ["A", o.a.id, 1]);
-          if (!was) R.send(w2, ["A", c.a.id, 1]);
+        if (!was) {
+          c.a.v = 1;
+          if (talk) c.a.vt = 1;
+          R.save(ws, c);
         }
-      } else if (c.a.v) voiceOff(R, ws, c, true);
+        for (const [w2, o] of R.conns) {
+          if (!o.a.id) continue;
+          if (o === c) {
+            R.send(ws, ["A", c.a.id, 1, c.a.vt ? 1 : 0]); // (voice2) echo: the client knows what the server has
+            continue;
+          }
+          if (o.a.v) R.send(ws, ["A", o.a.id, 1, o.a.vt ? 1 : 0]);
+          if (!was) R.send(w2, ["A", c.a.id, 1, talk]);
+        }
+      } else if (c.a.v) {
+        delete c.a.vt;
+        voiceOff(R, ws, c, true);
+      }
       return true;
     }
     case "i": {
@@ -270,7 +296,7 @@ export async function budgetFetch(storage: DurableObjectStorage, env: VoiceEnv, 
   const analytics = !!(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN);
   // the (slow) analytics read happens BEFORE the read-modify-write below, which then has no await but storage
   // (the input gate keeps it atomic): two concurrent reservations can never overwrite each other
-  let real: number | null = null;
+  let real: { month: number; day: number } | null = null;
   if (analytics && now - ((await storage.get<number>("voiceRealT")) ?? 0) > REAL_EVERY_MS) {
     await storage.put("voiceRealT", now);
     real = await realEgress(env, now);
@@ -286,9 +312,9 @@ function serial<T>(key: object, fn: () => Promise<T>): Promise<T> {
   return p;
 }
 
-async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: number, now: number, analytics: boolean, real: number | null): Promise<Response> {
+async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: number, now: number, analytics: boolean, real: { month: number; day: number } | null): Promise<Response> {
   const st: BudgetState = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
-  if (real !== null) (st.real = real), (st.realT = now);
+  if (real !== null) (st.real = real.month), (st.realDay = real.day), (st.realT = now);
   // fail closed: with analytics configured, no successful read for REAL_STALE_MS = no new credentials
   if (analytics && now - (st.realT ?? 0) > REAL_STALE_MS) {
     await storage.put("voiceBudget", st);
@@ -302,12 +328,13 @@ async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: numb
 }
 
 /** Real TURN egress (bytes) over the last 30 days from Cloudflare's GraphQL analytics; null when unknown. */
-async function realEgress(env: VoiceEnv, now: number): Promise<number | null> {
+async function realEgress(env: VoiceEnv, now: number): Promise<{ month: number; day: number } | null> {
   const acct = String(env.CF_ACCOUNT_ID).trim();
   if (!/^[0-9a-f]{32}$/i.test(acct)) return null;
   const d = (ms: number) => new Date(ms).toISOString().slice(0, 10);
   // values inlined (account id checked above, dates generated here): no variable type names to get wrong
-  const q = `{viewer{accounts(filter:{accountTag:"${acct}"}){callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now - 29 * 86_400_000)}",date_leq:"${d(now)}"}){sum{egressBytes}}}}}`;
+  // (voice2) two sums via GraphQL aliases: the last 30 days and today (UTC)
+  const q = `{viewer{accounts(filter:{accountTag:"${acct}"}){m:callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now - 29 * 86_400_000)}",date_leq:"${d(now)}"}){sum{egressBytes}} t:callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now)}",date_leq:"${d(now)}"}){sum{egressBytes}}}}}`;
   try {
     const r = await fetch("https://api.cloudflare.com/client/v4/graphql", {
       method: "POST",
@@ -319,15 +346,15 @@ async function realEgress(env: VoiceEnv, now: number): Promise<number | null> {
       console.warn("[voice] analytics read failed:", r.status);
       return null;
     }
-    const j = (await r.json()) as { data?: { viewer?: { accounts?: { callsTurnUsageAdaptiveGroups?: { sum?: { egressBytes?: number } }[] }[] } } };
-    const groups = j.data?.viewer?.accounts?.[0]?.callsTurnUsageAdaptiveGroups;
-    if (!Array.isArray(groups)) {
+    type G = { sum?: { egressBytes?: number } }[];
+    const j = (await r.json()) as { data?: { viewer?: { accounts?: { m?: G; t?: G }[] } } };
+    const acc = j.data?.viewer?.accounts?.[0];
+    if (!Array.isArray(acc?.m) || !Array.isArray(acc?.t)) {
       console.warn("[voice] analytics read failed: unexpected answer");
       return null;
     }
-    let sum = 0;
-    for (const g of groups) sum += Number(g.sum?.egressBytes) || 0;
-    return sum;
+    const sum = (g: G) => g.reduce((a, x) => a + (Number(x.sum?.egressBytes) || 0), 0);
+    return { month: sum(acc.m), day: sum(acc.t) };
   } catch {
     console.warn("[voice] analytics read failed: network / timeout");
     return null;

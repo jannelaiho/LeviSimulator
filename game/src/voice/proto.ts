@@ -154,14 +154,19 @@ export function cleanIceServers(list: unknown): { urls: string[]; username: stri
 }
 
 /**
- * What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always. Feature on:
- * "talk" with voice on in a talking mode, "none" in listen-only, and with voice off "ask" (the opt-in dialog) the
- * first time for this character on this device, "none" after that.
+ * (voice2) What a T press does. Feature off (or a synthetic key, e.g. the touch Chat button): "chat", as always.
+ * Feature on: "talk" (the first press asks for the microphone) unless voice is off, the player chose listen only,
+ * or the microphone was refused this session: then "none".
  */
-export function tKeyAction(featureOn: boolean, trusted: boolean, voiceOn: boolean, mode: string, asked: boolean): "chat" | "talk" | "ask" | "none" {
+export function tKeyAction(featureOn: boolean, trusted: boolean, voiceOn: boolean, mode: string, micDenied: boolean): "chat" | "talk" | "none" {
   if (!featureOn || !trusted) return "chat";
-  if (voiceOn) return mode === "listen" ? "none" : "talk";
-  return asked ? "none" : "ask";
+  if (!voiceOn || mode === "listen" || micDenied) return "none";
+  return "talk";
+}
+
+/** (voice2) Two players connect only if at least one of them has a microphone open (two listeners never do). */
+export function needsLink(meTalker: boolean, themTalker: boolean): boolean {
+  return meTalker || themTalker;
 }
 
 // ------------------------------------------------------------------ who to connect to
@@ -192,28 +197,47 @@ export function voiceGain(d: number, muffled: boolean): number {
 // ------------------------------------------------------------------ budget guard (worker)
 
 export interface BudgetState {
-  /** "YYYY-MM-DD" (UTC) -> bytes reserved that day */
+  /** "YYYY-MM-DD" (UTC) -> bytes reserved that day (the estimate, used alone when there is no analytics) */
   days: Record<string, number>;
-  /** (optional) real TURN egress for the last 30 days from Cloudflare analytics, and when it was read (ms) */
+  /** (optional) real TURN egress from Cloudflare analytics: last 30 days, today (UTC), and when it was read (ms) */
   real?: number;
+  realDay?: number;
   realT?: number;
+  /** (voice2) recent reservations [ms, bytes]: with analytics, the ones its last read cannot have seen yet count on top */
+  pend?: [number, number][];
 }
 
 export const dayKey = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
+/** (voice2) a reservation still counts on top of the real figure while its credential may be in use after that read */
+const PEND_SLACK_MS = VOICE_TTL_S * 1000 + 5 * 60_000;
+
 /**
- * Reserve `bytes` for a new credential if the rolling 30-day total (max of our estimate and the real figure, when
- * known) and today's total stay under the caps. Mutates `st` only when it succeeds.
+ * Reserve `bytes` for a new credential if the 30-day and today's totals stay under the caps. Mutates `st` only when
+ * it succeeds.
+ *  - With a real figure from Cloudflare analytics (realT set): used = real bytes + every reservation made since
+ *    (realT - credential lifetime - 5 min), i.e. what the read cannot include yet. (voice2: default-on voice would
+ *    otherwise run out of a pure worst-case estimate within ~80 player-hours a day.)
+ *  - Without (no analytics configured): the sum of all reservations (the worst-case estimate) is the measure.
  */
 export function reserveBudget(st: BudgetState, now: number, bytes: number, monthGb = VOICE_MONTH_GB, dayGb = VOICE_DAY_GB): boolean {
   const cut = dayKey(now - 29 * 86_400_000);
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
+  st.pend = (st.pend ?? []).filter(([t]) => now - t < 2 * PEND_SLACK_MS + 3600_000);
   const today = dayKey(now);
-  let month = 0;
-  for (const v of Object.values(st.days)) month += v;
-  const used = Math.max(month, st.real ?? 0);
-  const day = st.days[today] ?? 0;
-  if (used + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
-  st.days[today] = day + bytes;
+  let month: number, day: number;
+  if (st.realT !== undefined && st.real !== undefined) {
+    let pending = 0;
+    for (const [t, b] of st.pend) if (t > st.realT - PEND_SLACK_MS) pending += b;
+    month = st.real + pending;
+    day = (dayKey(st.realT) === today ? (st.realDay ?? 0) : 0) + pending;
+  } else {
+    month = 0;
+    for (const v of Object.values(st.days)) month += v;
+    day = st.days[today] ?? 0;
+  }
+  if (month + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
+  st.days[today] = (st.days[today] ?? 0) + bytes;
+  st.pend.push([now, bytes]);
   return true;
 }

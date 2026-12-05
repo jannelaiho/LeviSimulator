@@ -118,6 +118,7 @@ html.touch .snd-btn{display:none}
 html.touch .snd-panel{left:50%;bottom:auto;top:calc(62px + env(safe-area-inset-top));transform:translateX(-50%);max-height:calc(100% - 76px);overflow-y:auto;z-index:75}
 html.touch .snd-panel input[type=range]{width:150px;height:28px}
 html.touch .snd-panel input[type=checkbox]{width:22px;height:22px}
+html.touch .vc-dlg .btn{min-height:55px} /* (menuclose) voice opt-in buttons: 44 px under the phone .card zoom (.8) */
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
 html.tc-cov .minimap,html.tc-cov .drv-panel{visibility:hidden}
@@ -237,6 +238,10 @@ html.phone .ph .ph-top{padding-bottom:4px}
 `;
 
 // (touch2) Phone has its own button; items and emotes are the HANDS / emote fan
+/** (menuclose) the Sound & settings panel (src/ui/audioSettings.ts) toggles through its speaker button, hidden on touch */
+const sndOpen = (): boolean => !!document.querySelector(".snd-panel.show");
+const closeSnd = (): void => document.querySelector<HTMLElement>(".snd-btn")?.click();
+
 const UTIL: [string, string][] = [
   ["KeyM", "Map"],
   ["KeyT", "Chat"],
@@ -425,7 +430,7 @@ export class TouchControls {
     show(this.top, !covered && !game);
     show(this.act, !covered && !game);
     show(this.pad, !covered && game && !this.m3.padOwned);
-    show(this.xBtn, covered);
+    show(this.xBtn, covered || sndOpen()); // (menuclose) Sound & settings is not an overlay, but × closes it too
     document.documentElement.classList.toggle("tc-cov", covered); // the (small, centred) minimap sits on menus otherwise
     show(this.stickEl, !covered);
     if (covered && this.stick) this.endStick();
@@ -494,6 +499,7 @@ export class TouchControls {
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm(); // (touch3)
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
+      else if (b === this.xBtn && !this.c.overlay && sndOpen()) closeSnd(); // (menuclose)
       else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code); // (touch2) × closes the phone in one tap
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false); // (declutter)
@@ -795,6 +801,9 @@ export class TouchControls {
     e.preventDefault();
     const c = this.c;
     if (c.playing && c.overlay && document.querySelector(".ph.show") && !document.querySelector(".ph-sf.show")) return void tapKey("KeyO"); // (touch2) tap outside the phone = put it away
+    if (c.playing && !c.overlay && sndOpen()) return closeSnd(); // (menuclose) tap outside Sound & settings = close it
+    const ae = document.activeElement; // (menuclose) tap on the game while chat has the keyboard = cancel chat (its blur closes it)
+    if (c.playing && ae instanceof HTMLInputElement && ae.closest(".net-chat-in")) return void ae.blur();
     if (!c.playing || c.overlay || c.wheel) return;
     this.dropLost(e); // (touch3) touches the browser forgot to end
     const r = this.el.getBoundingClientRect();

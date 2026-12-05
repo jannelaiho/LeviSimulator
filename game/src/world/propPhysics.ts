@@ -42,7 +42,24 @@ interface Ball {
   p: THREE.Vector3;
   v: THREE.Vector3;
   rest: boolean;
+  /** (knock) a hat / carrot that came off with the head: no squash on landing */
+  extra?: boolean;
+  /** (knock) still standing on the stack of a beheaded snowman (collapse() knocks it down) */
+  stand?: boolean;
 }
+
+/**
+ * (knock) How a hit takes a prop down: "full" (the usual), "head" (snowman: only the head + hat + carrot come off,
+ * the body stays stacked until collapse()), "bend" (sign / heater: bent over at the base like a lamp post, a later
+ * collapse() snaps it off), "collapse" (listeners only: a beheaded snowman / bent sign went all the way).
+ */
+export type KnockHow = "full" | "head" | "bend" | "collapse";
+/** (knock) every knock / collapse that happened on this client (src/props/footKnock.ts relays them to the room) */
+export type KnockListener = (id: number, kind: KnockKind, dx: number, dz: number, speed: number, how: KnockHow) => void;
+const HAT_GEO = new THREE.CylinderGeometry(0.16, 0.18, 0.22, 8); // (knock)
+const CARROT_GEO = new THREE.ConeGeometry(0.04, 0.28, 6).rotateX(Math.PI / 2); // (knock)
+const HAT_MAT = new THREE.MeshLambertMaterial({ color: 0x15171a }); // (knock)
+const CARROT_MAT = new THREE.MeshLambertMaterial({ color: 0xff7a12 }); // (knock)
 
 interface Flying {
   id: number;
@@ -122,6 +139,10 @@ export class PropPhysics {
   private puffs: SnowPuffs;
   /** a knocked prop hit the ground (sound hook) */
   onLand: ((kind: KnockKind, x: number, y: number, z: number) => void) | null = null;
+  /** (knock) called after every successful knock() / collapse() (src/props/footKnock.ts: MP relay) */
+  readonly knockListeners: KnockListener[] = [];
+  /** (knock) the debris of a spawnSnowman() handle was cleaned up */
+  onGone: ((handle: number) => void) | null = null;
 
   constructor(scene: THREE.Scene, private world: World) {
     this.group.name = "knocked-props";
@@ -175,6 +196,7 @@ export class PropPhysics {
     this.group.remove(f.root);
     disposeRoot(f.root);
     if (f.balls) for (const b of f.balls) this.group.remove(b.mesh);
+    if (f.id < 0) this.onGone?.(f.id); // (knock) a built snowman's lumps melted away
     this.flying.splice(i, 1);
   }
 
@@ -234,7 +256,7 @@ export class PropPhysics {
   /**
    * Knock a prop over, pushed along (dx, dz) (unit) at `speed` m/s. Returns false if it is already down.
    */
-  knock(k: Knockable, dx: number, dz: number, speed: number): boolean {
+  knock(k: Knockable, dx: number, dz: number, speed: number, how: KnockHow = "full"): boolean { // (knock) how
     const props = propsRegistry.current;
     if (!props) return false;
     const got = props.detachKnockable(k.id);
@@ -259,7 +281,8 @@ export class PropPhysics {
     const sp = KNOCK_SPEC[k.kind];
     const height = Math.max(0.3, BB.max.y);
     const lampSnap = k.kind === "lamp" && speed > 17;
-    const mode: Mode = k.kind === "snowman" ? "debris" : k.kind === "lamp" && !lampSnap ? "lean" : sp.tall ? "pivot" : "body";
+    const bend = how === "bend" && sp.tall && k.kind !== "lamp"; // (knock) a sign / heater bent over on foot
+    const mode: Mode = k.kind === "snowman" ? "debris" : (k.kind === "lamp" && !lampSnap) || bend ? "lean" : sp.tall ? "pivot" : "body";
     const f = this.blank(k, root, mode);
     f.dx = dx;
     f.dz = dz;
@@ -273,7 +296,11 @@ export class PropPhysics {
       const reach = height * 0.9;
       const rise = this.world.heightAt(k.x + dx * reach, k.z + dz * reach) - k.y;
       f.angMax = Math.PI / 2 - Math.atan2(rise, reach);
-      if (mode === "lean") {
+      if (bend) {
+        // (knock) kicked / shoved on foot: a bent post, not a felled one
+        f.angMax = Math.min(0.6, 0.15 + speed * 0.05);
+        f.angV = speed * 0.08;
+      } else if (mode === "lean") {
         // the post bends at the base: the harder the hit, the further it leans (never past ~40 deg)
         f.angMax = Math.min(0.7, 0.05 + speed * 0.035);
         f.angV = speed * 0.06;
@@ -304,27 +331,134 @@ export class PropPhysics {
       root.visible = false;
       root.position.set(k.x, k.y, k.z);
       const rad = Math.max(0.12, Math.min((BB.max.x - BB.min.x) / 2, (BB.max.z - BB.min.z) / 2, height * 0.24));
-      const rs = [rad, rad * 0.72, rad * 0.5];
-      let y = k.y;
-      f.balls = [];
-      const v = speed * sp.fly;
-      for (let i = 0; i < 3; i++) {
-        const r = rs[i];
-        y += r;
-        const mesh = new THREE.Mesh(BALL_GEO, SNOW_MAT);
-        mesh.scale.setScalar(r);
-        mesh.position.set(k.x, y, k.z);
-        this.group.add(mesh);
-        // upper balls are hit later and lighter: they go further
-        const vv = v * (0.55 + i * 0.25);
-        const side = (Math.random() - 0.5) * vv * 0.35;
-        f.balls.push({ mesh, r, p: mesh.position, v: new THREE.Vector3(dx * vv - dz * side, 0.6 + vv * 0.12 + i * 0.4, dz * vv + dx * side), rest: false });
-        y += r * 0.85;
-      }
-      this.puffs.spawn(k.x, k.z, Math.min(1.5, 0.6 + speed * 0.06), dx, dz);
+      this.makeBalls(f, k.x, k.y, k.z, [rad, rad * 0.72, rad * 0.5], dx, dz, speed * sp.fly, how === "head" ? 2 : 0, SNOW_MAT, true, true); // (knock) helper, head-only
+      this.puffs.spawn(k.x, k.z, Math.min(1.5, (how === "head" ? 0.3 : 0.6) + speed * 0.06), dx, dz);
     }
     this.flying.push(f);
+    for (const l of this.knockListeners) l(k.id, k.kind, dx, dz, speed, bend ? "bend" : how === "head" && mode === "debris" ? "head" : "full"); // (knock)
     return true;
+  }
+
+  /**
+   * (knock) Snowman lumps: balls stacked from base y (radii bottom-up), the first `keep` stay standing (rest), the
+   * rest fly along (dx, dz) at v; a hat / carrot come off with the head (left lying on the snow).
+   */
+  private makeBalls(f: Flying, x: number, y0: number, z: number, rs: number[], dx: number, dz: number, v: number, keep: number, mat: THREE.Material, hat: boolean | number, carrot: boolean, lean = 0): void {
+    let y = y0;
+    f.balls = [];
+    let hx = x, hy = y0, hz = z, hr = 0.2, hv = new THREE.Vector3();
+    for (let i = 0; i < rs.length; i++) {
+      const r = rs[i];
+      y += r;
+      const mesh = new THREE.Mesh(BALL_GEO, mat);
+      mesh.scale.setScalar(r);
+      const ox = lean * i * 0.08; // lopsided built snowmen
+      mesh.position.set(x + ox, y, z);
+      this.group.add(mesh);
+      const stay = i < keep;
+      // upper balls are hit later and lighter: they go further
+      const vv = stay ? 0 : v * (0.55 + i * 0.25);
+      const side = (Math.random() - 0.5) * vv * 0.35;
+      const bv = stay ? new THREE.Vector3() : new THREE.Vector3(dx * vv - dz * side, 0.6 + vv * 0.12 + i * 0.4, dz * vv + dx * side);
+      f.balls.push({ mesh, r, p: mesh.position, v: bv, rest: stay, stand: stay });
+      hx = x + ox; hy = y; hz = z; hr = r; hv = bv;
+      y += r * 0.85;
+    }
+    const extra = (geo: THREE.BufferGeometry, m: THREE.Material, oy: number, ox: number, vy: number): void => {
+      const mesh = new THREE.Mesh(geo, m);
+      mesh.position.set(hx + ox, hy + oy, hz);
+      this.group.add(mesh);
+      const vv = hv.clone();
+      vv.x += (Math.random() - 0.5) * 1.2;
+      vv.z += (Math.random() - 0.5) * 1.2;
+      vv.y += vy;
+      f.balls!.push({ mesh, r: 0.09, p: mesh.position, v: vv, rest: false, extra: true });
+    };
+    if (hat !== false) {
+      const m = typeof hat === "number" ? new THREE.MeshLambertMaterial({ color: hat }) : HAT_MAT;
+      extra(HAT_GEO, m, hr + 0.08, 0, 1.2);
+    }
+    if (carrot) extra(CARROT_GEO, CARROT_MAT, 0, hr * 0.6, 0.6);
+  }
+
+  /**
+   * (knock) Finish what a first hit started: a beheaded snowman's body falls apart, a bent sign snaps off and falls.
+   * Works for knockable ids and spawnSnowman() handles. False if there is nothing left standing.
+   */
+  collapse(id: number, dx: number, dz: number, speed: number): boolean {
+    const f = this.flying.find((q) => q.id === id && !q.taken);
+    if (!f) return false;
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    speed = Math.max(0, Math.min(40, speed || 0));
+    if (f.mode === "debris" && f.balls) {
+      let any = false;
+      f.balls.forEach((b, i) => {
+        if (!b.stand) return;
+        b.stand = false;
+        const vv = speed * 0.8 * (0.55 + i * 0.25);
+        const side = (Math.random() - 0.5) * vv * 0.35;
+        b.v.set(dx * vv - dz * side, 0.6 + vv * 0.12 + i * 0.4, dz * vv + dx * side);
+        b.rest = false;
+        any = true;
+      });
+      if (!any) return false;
+      f.rest = false;
+      f.age = Math.min(f.age, 1);
+      this.puffs.spawn(f.balls[0].p.x, f.balls[0].p.z, Math.min(1.5, 0.6 + speed * 0.06), dx, dz);
+    } else if (f.mode === "lean" && f.kind !== "lamp") {
+      f.mode = "pivot";
+      f.angMax = Math.PI / 2 - Math.atan2(this.world.heightAt(f.x + f.dx * f.h * 0.9, f.z + f.dz * f.h * 0.9) - f.y, f.h * 0.9);
+      f.angV = Math.max(f.angV, 1);
+      f.rest = false;
+    } else return false;
+    for (const l of this.knockListeners) l(id, f.kind, dx, dz, speed, "collapse");
+    return true;
+  }
+
+  /** (knock) Knocked props that still stand in part (beheaded snowmen, bent posts) within r of (x, z). */
+  partial(x: number, z: number, r: number, out: Knockable[] = []): Knockable[] {
+    out.length = 0;
+    const list = propsRegistry.current?.knockables();
+    if (!list) return out;
+    for (const f of this.flying) {
+      if (f.id < 0 || f.taken) continue;
+      const half = f.mode === "debris" ? !!f.balls?.some((b) => b.stand) : f.mode === "lean" && f.kind !== "lamp";
+      if (!half) continue;
+      const k = list[f.id];
+      if (k && knockDist(k, x, z) < r) out.push(k);
+    }
+    return out;
+  }
+
+  /** (knock) What is left of a knocked prop: "up" (standing), "headless" snowman, "bent" post, "down". */
+  stateOf(id: number): "up" | "headless" | "bent" | "down" {
+    const f = this.flying.find((q) => q.id === id);
+    if (!f) return id >= 0 && propsRegistry.current?.knockedDown(id) ? "down" : "up";
+    if (f.mode === "debris" && f.balls?.some((b) => b.stand)) return "headless";
+    if (f.mode === "lean" && f.kind !== "lamp") return "bent";
+    return "down";
+  }
+
+  /**
+   * (knock) A built snowman (src/snowman) goes over: its own figure is hidden by the caller, these lumps take over.
+   * handle < 0 (not a knockable id). radii bottom-up; keep = how many stay standing (1 = beheaded only… 0 = all).
+   */
+  spawnSnowman(handle: number, x: number, y: number, z: number, radii: number[], dx: number, dz: number, speed: number, keep: number, hat: boolean | number, carrot: boolean, lean = 0): void {
+    const old = this.flying.findIndex((q) => q.id === handle);
+    if (old >= 0) this.remove(old);
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    const root = new THREE.Group();
+    root.visible = false;
+    root.position.set(x, y, z);
+    this.group.add(root);
+    const f = this.blank({ id: handle, kind: "snowman", x, y, z, r: radii[0] ?? 0.4, hw: 0, yaw: 0 }, root, "debris");
+    this.makeBalls(f, x, y, z, radii, dx, dz, Math.min(40, speed) * KNOCK_SPEC.snowman.fly, keep, SNOW_MAT, hat, carrot, lean);
+    this.puffs.spawn(x, z, Math.min(1.5, 0.5 + speed * 0.06), dx, dz);
+    this.flying.push(f);
   }
 
   /** Per frame: animate, settle, and put props back when far away / too many. */
@@ -498,7 +632,7 @@ export class PropPhysics {
         if (b.v.y < -3) {
           // snow on snow: almost no bounce, it slumps a bit instead
           b.v.y *= -0.08;
-          b.mesh.scale.y = Math.max(b.r * 0.7, b.mesh.scale.y * 0.88);
+          if (!b.extra) b.mesh.scale.y = Math.max(b.r * 0.7, b.mesh.scale.y * 0.88); // (knock) hats / carrots don't squash
           this.land(f, b.p.x, b.p.y, b.p.z, Math.min(1, b.r * 2));
         } else b.v.y = 0;
         // roll: downhill pull minus rolling resistance (heavy in snow: it ploughs)

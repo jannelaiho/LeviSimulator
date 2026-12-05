@@ -9,14 +9,18 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    "not_found_handling": "single-page-application",
+    // (rc) no SPA fallback: the game is one page with no client-side routes, and the fallback answered a missing
+    // /assets/*.js (an old chunk after a deploy) with index.html under the one-year immutable header.
+    "not_found_handling": "none",
     // Only /api/* reaches the Worker; every other request is served straight from the static assets (free).
     "run_worker_first": ["/api/*"]
   },
   // Multiplayer rooms: one SQLite-backed Durable Object per room id (the only DO backend on the Workers Free plan).
   "durable_objects": {
     // (feed) FEED: the one global Frostagram feed (worker/feed.ts), also SQLite-backed
-    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "FEED", "class_name": "Feed" }]
+    // (scores) SCORES: the one global leaderboard object (worker/scores.ts), SQLite-backed too
+    "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "FEED", "class_name": "Feed" }, { "name": "SCORES", "class_name": "Scores" }]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Feed"] }]
+  // (scores) v3 adds the Scores class. Tags are applied in order and never edited once deployed: only ever append.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Feed"] }, { "tag": "v3", "new_sqlite_classes": ["Scores"] }]
 }

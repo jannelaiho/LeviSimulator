@@ -22,8 +22,6 @@ export interface Night {
   fun: number;
   /** venue ids where a drink went down */
   bars: string[];
-  /** fun already reported / toasted this night */
-  told: number;
 }
 export interface CharScores {
   pb: Record<string, Pb>;

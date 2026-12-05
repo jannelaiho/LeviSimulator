@@ -8,6 +8,7 @@
 import { BOARDS, boardOf, type BoardDef } from "./boards";
 import { fmtScore, PERIOD_NAME, PERIODS, type BoardReply, type Period, type SummaryReply } from "./proto";
 import type { Pb } from "./store";
+import { TOUCH } from "../ui/device";
 
 export interface PhoneScoresApp {
   name: string;
@@ -25,6 +26,8 @@ export interface PhoneScoresApp {
 
 export interface AppHost {
   online: () => boolean;
+  /** false in a ?debug / dev session: nothing is sent to the tables */
+  uploads: boolean;
   char: () => { id: string; name: string } | null;
   pbs: () => Record<string, Pb>;
   summary: (force?: boolean) => Promise<SummaryReply | null>;
@@ -93,7 +96,7 @@ export class ScoresApp {
       sub: "records · rivals",
       color: "#b8860b",
       title: "Kunniataulu",
-      foot: "←/→ period · ↑/↓ Enter · Esc back",
+      foot: TOUCH ? "Tap a board · tap a period" : "←/→ period · ↑/↓ Enter · Esc back",
       render: (body) => {
         if (!document.getElementById("scores-css")) {
           const st = document.createElement("style");
@@ -154,6 +157,7 @@ export class ScoresApp {
     const pbs = this.h.pbs();
     const fill = (s: SummaryReply | null, news: string[]) => {
       let html = online ? this.tabs() : `<div class="ph-card">Offline: your personal bests only. Play online (title screen) to see who you are up against.</div>`;
+      if (!this.h.uploads) html += `<div class="ph-card">Debug session: your results stay on this device and are not sent to the tables.</div>`;
       if (news.length) html += `<div class="sc-news"><b>While you were away</b>${news.map((n) => `<span>${esc(n)}</span>`).join("")}</div>`;
       let group = "";
       for (const def of BOARDS) {

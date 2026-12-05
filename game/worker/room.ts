@@ -78,6 +78,8 @@ import {
   HUNT_QID, // (hunt)
   validHunt,
   CONGA_QID, // (conga)
+  TOURS_QID, // (tours)
+  validTours, // (tours)
   validConga, // (conga)
 } from "../src/net/protocol";
 
@@ -389,6 +391,7 @@ export class Room extends DurableObject<Env> {
         if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return; // (hunt) a kill next to the sender, outdoors
         if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // (pee) snow writing: peeing, outdoors, next to the sender
         if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (conga) player conga lines: host-only roster, on foot / inside
+        if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return; // (tours) convoy / aurora-watch state of a rider, outdoors
         c.questTok -= 1;
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;

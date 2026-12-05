@@ -3,10 +3,12 @@
  * listens and does the rest:
  *   - personal bests per character, kept in this browser (./store.ts): they work offline
  *   - submission to the global tables (worker/scores.ts, /api/scores) while online: batched, only scores that beat
- *     what was already sent today
- *   - short toasts: a new personal best, a #1 taken, a top-10 all-time rank. Nothing permanent on the HUD
- *   - rivalry: the room chat says who took a #1 (pushed by the server through the room socket), a toast if it was
- *     yours, and the phone app opens with who passed you since you last looked
+ *     what was already sent today. Never from a ?debug / dev session (the whole game state is on window there):
+ *     those keep personal bests only. Tests opt in with &scoretest, which only works on localhost / 127.0.0.1
+ *   - rare, short toasts, nothing standing on the HUD: ONE toast when an activity ends with a real personal best
+ *     (several bests of one run share it, and the server's "#1" / top-10 news rides along), one when you take a #1
+ *   - rivalry: one room chat line when somebody takes a #1 (pushed by the server through the room socket), a toast
+ *     if it was yours, and the phone app opens with who passed you since you last looked
  *   - the phone app (./app.ts): boards by group, today / this week / all time, top entries, your rank
  *
  * main.ts wiring (all marked "(scores)"):
@@ -43,9 +45,29 @@ interface Queued {
   t: number;
 }
 
-/** boards whose value creeps up all night: one "beaten" toast per night, not one per report */
-const CREEP = new Set(["town.fun"]);
 const STALE_MS = 15 * 60_000;
+/** a new best is announced only if it beats the old one by this much (0.5 %); smaller gains are kept quietly */
+const REAL = 0.005;
+
+/**
+ * May this session send scores to the server? Not with ?debug or a dev build: window.__levi hands out the whole
+ * game state there, so a record would be one console line. Tests add &scoretest, honoured on localhost only.
+ */
+function mayUpload(): boolean {
+  const q = location.search;
+  const dev = !!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
+  if (!dev && !/[?&]debug\b/.test(q)) return true;
+  const local = location.hostname === "localhost" || location.hostname === "127.0.0.1";
+  return local && /[?&]scoretest\b/.test(q);
+}
+
+/** a personal best waiting to be announced (with what the server said about it, if it answered in time) */
+interface Note {
+  def: BoardDef;
+  v: number;
+  old?: number;
+  rank?: string;
+}
 
 /** HTTP base: same origin as the game socket (?server= / VITE_NET_URL), else this origin (like the Frostagram feed). */
 function apiBase(): string {
@@ -67,7 +89,10 @@ export class Scores {
   private flushT = 0;
   private busy = false;
   private saveT = 0;
-  private creepTold = "";
+  /** false in a ?debug / dev session: personal bests only, nothing is sent (see mayUpload) */
+  readonly uploads = mayUpload();
+  private notes = new Map<string, Note>();
+  private noteT = 0;
   private sum: { t: number; char: string; data: SummaryReply } | null = null;
   private app: ScoresApp;
   /** tests / debug: every report that counted, the last server reply and error */
@@ -82,6 +107,7 @@ export class Scores {
     if (ids && ids.length) this.store.keepOnly(ids);
     this.app = new ScoresApp({
       online: () => this.o.net.client.isOnline,
+      uploads: this.uploads,
       char: () => this.o.char(),
       pbs: () => this.mine()?.pb ?? {},
       summary: (force) => this.summary(force),
@@ -122,12 +148,17 @@ export class Scores {
     const detail = cleanDetail(r.detail);
     const old: Pb | undefined = c.pb[def.id];
     if (!old || better(def, value, old.v)) {
-      const first = !Object.keys(c.pb).length;
       c.pb[def.id] = { v: value, d: detail, t: Date.now() };
       this.store.touch();
       this.log.push(`pb ${def.id} ${value}`);
-      this.pbToast(def, value, old, first, c);
+      // worth a toast: the first mark, or a real step up (not 0.1 km/h more than yesterday)
+      if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) { // (cards) quiet boards: no toast
+        this.notes.set(def.id, { def, v: value, old: this.notes.get(def.id)?.old ?? old?.v });
+        // online, the server's answer (rank, #1) goes in the same toast: wait for it, but not for ever
+        this.noteT = this.uploads && this.o.net.client.isOnline ? 7 : 1;
+      }
     }
+    if (!this.uploads) return;
     // to the server: only what beats everything already sent (or waiting to be sent) today
     const day = periodsAt(this.now()).d;
     const sent = c.sent[def.id];
@@ -138,16 +169,18 @@ export class Scores {
     if (this.flushT <= 0) this.flushT = 2.5; // a few results often come together (a run: speed + jump + trick)
   }
 
-  private pbToast(def: BoardDef, value: number, old: Pb | undefined, first: boolean, c: CharScores): void {
-    const v = fmtScore(def, value);
-    if (CREEP.has(def.id)) {
-      const night = `${def.id}:${c.night?.g ?? 0}`;
-      if (!old || this.creepTold === night) return;
-      this.creepTold = night;
-      return this.o.toast(`Personal best beaten: ${def.title}, ${v} and counting.`, "good");
+  /** One toast for everything that just became a personal best. */
+  private announce(): void {
+    this.noteT = 0;
+    if (!this.notes.size) return;
+    const notes = [...this.notes.values()];
+    this.notes.clear();
+    if (notes.length === 1) {
+      const n = notes[0];
+      const was = n.old !== undefined ? ` (was ${fmtScore(n.def, n.old, false)})` : "";
+      return this.o.toast(`New personal best: ${n.def.title}, ${fmtScore(n.def, n.v)}${was}.${n.rank ? ` ${n.rank}` : ""}`, "good");
     }
-    if (first) return this.o.toast(`First mark on the Kunniataulu: ${def.title}, ${v}. Your rivals are in the phone.`, "good");
-    this.o.toast(old ? `New personal best: ${def.title}, ${v} (was ${fmtScore(def, old.v, false)}).` : `On the board: ${def.title}, ${v}.`, "good");
+    this.o.toast(`New personal bests: ${notes.slice(0, 4).map((n) => `${n.def.title} ${fmtScore(n.def, n.v)}${n.rank ? ` (${n.rank.replace(/(, sorry .*)?[.!]$/, "")})` : ""}`).join(", ")}.`, "good");
   }
 
   // ------------------------------------------------------------------ per frame
@@ -161,6 +194,7 @@ export class Scores {
       this.store.flush();
     }
     if (this.flushT > 0 && (this.flushT -= dt) <= 0) void this.flush();
+    if (this.noteT > 0 && (this.noteT -= dt) <= 0) this.announce();
   }
 
   // ------------------------------------------------------------------ submit
@@ -169,7 +203,7 @@ export class Scores {
     const ch = this.o.char();
     const now = performance.now();
     for (const [b, q] of this.pending) if (now - q.t > STALE_MS || (ch && q.char !== ch.id)) this.pending.delete(b);
-    if (!this.pending.size || !ch) return;
+    if (!this.pending.size || !ch || !this.uploads) return;
     if (this.busy || !this.o.net.client.isOnline) {
       this.flushT = 5; // offline or a request under way: try again shortly (a score waits up to 15 minutes)
       return;
@@ -202,16 +236,20 @@ export class Scores {
       c.sent[def.id] = [day.d, q.v];
       if (!res.ok) continue;
       const seen = (c.seen[def.id] ??= {});
+      const was = seen.a;
       if (res.r?.a) seen.a = res.r.a;
       if (res.r?.w) (seen.w = res.r.w), (seen.wk = day.w);
-      const v = fmtScore(def, q.v);
-      const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took);
-      if (p) {
-        const from = res.took![p];
-        const scope = p === "a" ? "ALL TIME" : PERIOD_NAME[p].toLowerCase();
-        this.o.toast(`You are #1 ${scope} on ${def.title}: ${v}.${from ? ` Sorry, ${from}.` : " The first name on the board."}`, "good");
-      } else if (res.up?.includes("a") && res.r?.a && res.r.a <= 10) this.o.toast(`${def.title}: ${v} puts you #${res.r.a} all time.`, "good");
+      // news worth telling: a #1 (the widest period; today's only if it was taken from somebody), or a better top-10 all-time rank
+      const p = (["a", "w", "d"] as Period[]).find((x) => res.took && x in res.took && (x !== "d" || res.took[x]));
+      let news = "";
+      if (p) news = `#1 ${p === "a" ? "ALL TIME" : PERIOD_NAME[p].toLowerCase()}${res.took![p] ? `, sorry ${res.took![p]}` : ""}!`;
+      else if (res.up?.includes("a") && res.r?.a && res.r.a <= 10 && (!was || res.r.a < was)) news = `#${res.r.a} all time.`;
+      if (!news) continue;
+      const note = this.notes.get(def.id);
+      if (note && note.v === q.v) note.rank = news;
+      else if (!def.quiet) this.o.toast(`${def.title}, ${fmtScore(def, q.v)}: ${news}`, "good"); // (cards) quiet boards: chat only // a #1 without a personal best (e.g. this week's lead)
     }
+    this.announce();
     this.store.touch();
     this.store.flush();
     if (this.pending.size) this.flushT = 2.5;
@@ -298,6 +336,7 @@ export class Scores {
     if (m[0] !== "s" || !def || !nick || typeof value !== "number" || !p) return;
     this.sum = null;
     const scope = p === "a" ? "the all-time record" : p === "w" ? "this week's lead" : "today's lead";
+    if (def.quiet) return; // (cards) quiet boards: no chat line, no toast (the lead changes with every pack)
     this.o.net.chat.line("sys", `Kunniataulu: ${nick} takes ${scope} on ${def.title} with ${fmtScore(def, value)}.`);
     if (nick === this.o.net.id.nick) return;
     const c = this.mine();

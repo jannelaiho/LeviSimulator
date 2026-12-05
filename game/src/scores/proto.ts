@@ -138,5 +138,5 @@ export interface SubmitReply {
   res: SubmitResult[];
 }
 
-/** Socket push (room -> client, after the "F" tag): ["s", board, nick, value, period] = nick is the new #1. */
+/** Socket push (room -> client, after the "F" tag): ["s", board, nick, value, period] = nick is the new #1 (period "w" or "a"). */
 export type ScorePush = ["s", string, string, number, Period];

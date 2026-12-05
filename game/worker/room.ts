@@ -10,6 +10,9 @@
  * The server is a relay with validation; the game sim stays authoritative on each client.
  */
 import { DurableObject } from "cloudflare:workers";
+import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
+import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
+import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
 import {
   BATCH_MS,
   CHAT_HISTORY,
@@ -95,6 +98,8 @@ interface Attachment {
   rx: number;
   /** (mpsync) client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
   tok?: string;
+  /** (voice) 1 = voice chat on (worker/voice.ts): only then is the player connectable */
+  v?: 1;
 }
 
 /** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
@@ -137,6 +142,8 @@ interface Conn {
   peeT?: number;
   strikes: number;
   dirty: boolean;
+  /** (voice) signalling / credential state (worker/voice.ts) */
+  voice?: VoiceConn;
 }
 
 const STATE_RATE = 15; // per second, burst 15
@@ -185,6 +192,8 @@ export class Room extends DurableObject<Env> {
       if (t.length < 256 && t.startsWith('["F",')) for (const [ws, c] of this.conns) if (c.a.id) try { ws.send(t); } catch { /* closed */ }
       return new Response(null, { status: 204 });
     }
+    // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
+    if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as unknown as VoiceEnv, req);
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
     const room = cleanRoom(new URL(req.url).searchParams.get("room")) || DEFAULT_ROOM;
     const pair = new WebSocketPair();
@@ -205,7 +214,7 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES) {
+    if (msg.length > MAX_MSG_BYTES && !(VOICE_SERVER_ON && msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) { // (voice) an SDP is 1–4 KB
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -392,6 +401,8 @@ export class Room extends DurableObject<Env> {
         if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // (pee) snow writing: peeing, outdoors, next to the sender
         if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (conga) player conga lines: host-only roster, on foot / inside
         if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return; // (tours) convoy / aurora-watch state of a rider, outdoors
+        if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return; // (snowball) throws / hits / scoops next to the sender, outdoors
+        if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return; // (snowball) Lumisota match open / join / leave / events
         c.questTok -= 1;
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
@@ -483,9 +494,25 @@ export class Room extends DurableObject<Env> {
         for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
         return;
       }
+      case "a": // (voice) on / off · TURN credentials · signalling (worker/voice.ts)
+      case "i":
+      case "d":
+        voiceMessage(this.voiceRoom(), ws, c, m, now);
+        return;
       default:
         return this.strike(ws, c, 1);
     }
+  }
+
+  /** (voice) what worker/voice.ts needs from the room */
+  private voiceRoom(): VoiceRoom {
+    return {
+      conns: this.conns,
+      env: this.env as unknown as VoiceEnv,
+      send: (w, m) => this.send(w, m),
+      save: (w, c) => w.serializeAttachment((c as Conn).a),
+      strike: (w, c, n) => this.strike(w, c as Conn, n),
+    };
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -580,6 +607,7 @@ export class Room extends DurableObject<Env> {
   private leave(ws: WebSocket): void {
     const c = this.conns.get(ws) ?? this.conn(ws);
     this.conns.delete(ws);
+    if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // (voice) forget pairs, revoke the TURN credential ("l" tells the others)
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
   }
 

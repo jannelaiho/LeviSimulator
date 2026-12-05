@@ -1,4 +1,5 @@
 /** Loading screen, title screen and help overlay. */
+import { VOICE_ENABLED } from "../voice/flag"; // (voice) T = hold to talk, chat on Enter
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -71,10 +72,10 @@ export class HelpScreen {
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run"],
       ["Space", "Jump · handbrake"],
-      ["E / hold E", "Interact · hold: push"],
+      ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // (sweepfix) what hold E really does
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down"],
-      ["F / G", "Punch · shove · with a gun: G aim, F fire"],
-      ["R (hold)", "Throw what you carry"],
+      ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"], // (fight2)
+      ["R (hold)", "Throw what you carry · with a gun: reload"], // (shoot)
       ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use a slot"],
       ["O / M", "Phone · map"],
       ["T", "Chat"],
@@ -82,6 +83,11 @@ export class HelpScreen {
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];
+    if (VOICE_ENABLED) { // (voice) T = hold to talk, chat on Enter (user-requested rows)
+      const chat = rows.findIndex(([, v]) => v === "Chat");
+      if (chat >= 0) rows[chat] = ["Enter", "Chat"];
+      rows.splice(chat >= 0 ? chat + 1 : rows.length - 2, 0, ["T", "Hold to talk (voice chat)"]);
+    }
     this.o = overlay(
       parent,
       "help",

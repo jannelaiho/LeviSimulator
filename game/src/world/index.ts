@@ -20,15 +20,22 @@ import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
 import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours) feature flag
 import { tourSites } from "../tours/sites"; // (tours) trail corridors + yards the forest keeps clear
 import { tourLights } from "../tours/lights"; // (tours) lanterns at the safari base, the lean-to fire
+import { SLEDHILL_ENABLED } from "../sledhill/flag"; // (sled) feature flag
+import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site"; // (sled) the sled hill keeps clear of trees, floodlights + fire
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
+import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { setOpenYardForest } from "./openYards/dress"; // (yards)
 import { VenueWindows } from "./venueWindows";
+import { TUIKKU_ENABLED } from "./tuikkuFlag"; // (tuikku)
+import { TuikkuSite } from "./tuikku"; // (tuikku)
 import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";
 import { TOUCH } from "../ui/device"; // (mobile)
 import { BUDGET } from "../render/budget"; // (mobile)
+import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids"; // (solid2) (climb) dynClimbShapes
 
 const BASE = "/world/";
 
@@ -68,7 +75,7 @@ export interface WorldInternals {
     obstacleNear(x: number, z: number, r: number): boolean;
     nearBuilding(x: number, z: number, margin: number): boolean;
     roadEdge(x: number, z: number): number;
-    addBox(x: number, z: number, hw: number, hd: number, yaw: number): void;
+    addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void; // (climb) h / ck: climbable top
   };
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
@@ -122,24 +129,42 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   // ---- queries, then everything that places things in the world
   const queries = new WorldQueries(features, half);
+  queries.groundAt = (x, z) => hf.heightAt(x, z); // (climb) obstacle / building tops
+  setSolidSink((x, z, r) => queries.addCircle(x, z, r)); // (solid2) addThinPole(…, all) posts are World.collide circles
   const glow = new GlowMap(half);
   const lightSources: LightSource[] = [];
   const town = new Town(hf, features, queries, glow, lightSources, terrain.uniforms);
+  const tuikku = TUIKKU_ENABLED ? TuikkuSite.create(hf, features, queries, glow, lightSources, terrain.uniforms, town.group) : null; // (tuikku) the panorama restaurant: before the props / forest so they keep clear of its deck
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
   const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null; // (xc) before glow.build(): lamp pools; null when the flag is off
   if (xcTracks) root.add(xcTracks.group); // (xc) feature flag
+  if (xcTracks) for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5) l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
+  if (YARDS_ENABLED) setOpenYardForest(forestImg, half); // (yards) the open-area dressing skips woodland
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards(); // (yards) open-area dressing after the building yards, then the props' meshes
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   const venueWindows = new VenueWindows(town, features.venues);
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // (morejumps) landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
   root.add(jumps.group);
   root.add(venueWindows.group);
   if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear); // (tours) no trees on the tour trails / yards
+  if (tuikku) { props.avoid.push(...tuikku.clear); root.add(tuikku.group); } // (tuikku)
+  if (SLEDHILL_ENABLED) { // (sled) no trees on the sled hill; its floodlights and fire glow at night (before glow.build())
+    props.avoid.push(...sledClear());
+    for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
+      glow.add(l.tx, l.tz, 22, 0.55);
+      lightSources.push({ x: l.x, y: l.y, z: l.z, color: new THREE.Color("#fff1d6"), intensity: 120, distance: 34 });
+    }
+    const f = sledAt(SLED_FIRE.s, SLED_FIRE.u);
+    glow.add(f.x, f.z, 9, 0.6);
+    lightSources.push({ x: f.x, y: hf.heightAt(f.x, f.z) + 0.9, z: f.z, color: new THREE.Color("#ff9a40"), intensity: 90, distance: 14, flicker: true });
+  }
   const forest = new Forest(hf, features, forestImg, props.avoid);
   props.drawSlopeMap(forest.densityAt); // (slopemap) board texture, time-sliced after load
+  tuikku?.setForest(forest.densityAt, hf, features); // (tuikku) the window view inside
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
   const dressing = new ForestDressing(hf, queries, forest, features); // (forest)
@@ -185,6 +210,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     props.setNight(night);
     yards.setNight(night);
     venueWindows.setNight(night);
+    tuikku?.setNight(night); // (tuikku)
     nature.setNight(night);
     roadside.setNight(night); // (organic)
     wallDrifts.setNight(night); // (organic)
@@ -230,8 +256,18 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
-    collide: (pos, radius) => queries.collide(pos, radius),
+    collide: (pos, radius, feetY?: number) => {
+      let hit = queries.collide(pos, radius, feetY); // (climb) feetY
+      // (solid2) event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big
+      // "anything near?" probes (ploughed-yard test, spawn spots): those are about permanent things
+      if (radius <= 3 && collideDyn(pos, radius, feetY)) { // (climb) feetY
+        queries.collide(pos, radius, feetY); // pushed into a wall: the wall wins
+        hit = true;
+      }
+      return hit;
+    },
     snowBankAt: (x, z) => bankField.depthAt(x, z), // (banks)
+    climbShapes: (x, z, r, out) => dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b)), // (climb) + event props
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug
     placement: { // (skis)
@@ -239,7 +275,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r),
       nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
       roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
-      addBox: (x, z, hw, hd, yaw) => queries.addBox(x, z, hw, hd, yaw),
+      addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck), // (climb) h / ck
     },
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
@@ -252,6 +288,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       pool.update(dt, camera);
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);
+      tuikku?.update(camera); // (tuikku)
       nature.update(camera);
       dressing.update(camera); // (forest)
       roadside.update(camera); // (organic)

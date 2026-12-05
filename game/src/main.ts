@@ -38,15 +38,23 @@ import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { WorldClock } from "./net/worldClock"; // (clock) shared world time online
 import { audio } from "./audio";
+import { RADIO_ENABLED } from "./radio/flag"; // (radio)
+import { radioAvailable } from "./radio/api"; // (touch3)
 import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
+import { initSkiRob } from "./crime/skirob"; // (skirob) taking skis from NPCs (flag inside: SKIROB_ENABLED)
 import { ThrowGlue } from "./player/throwables"; // (throw) R: throw what you carry
 import { IceView } from "./player/ice";
-import { ActionKeys, promptFor, setViewYaw } from "./player/actions"; // (interact) setViewYaw
+import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player/actions"; // (interact) setViewYaw (touch3) touchTagsE / preferE
+import { focusE, current as currentAction, debugTargets } from "./player/actions"; // (prompt2)
+import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade"; // (prompt2) standing controls fade on desktop
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
+import { Bum } from "./player/bum"; // (bum)
+import { isSmoker, SmokeFx, smokingPose, smokeBudget, smokeClock, smokeForce } from "./npc/smoking"; // (bum2)
+import { quality } from "./render/quality"; // (bum2) smoker cap per tier
 import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
@@ -57,10 +65,14 @@ import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping
 import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift bases + ski delivery app
 import { skiHireMenu } from "./sim/skiHire"; // (skis)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
+import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
+import { MEETUP_ENABLED } from "./social/meetupFlag"; // (meetup)
+import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
 import type { Look } from "./npc/rig";
 import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
+import { flagSimGroup, updateFlagSims } from "./render/flagSim"; // (flagfix) near flags as simulated cloth
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth"; // (deepski) skiSinkAt // (tracks) boots sink into deep powder
 import { BankFx } from "./fx/bankFx"; // (banks)
@@ -80,11 +92,33 @@ import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, but
 import { initPwa } from "./ui/pwa"; // (pwa) full screen entries, iPhone home-screen hint, standalone reload
 import { capFog, distanceCull, restoreCull } from "./render/budget"; // (mobile) phone render budget
 import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL context lost: save, note, reload
+import { SnowballGlue, SNOWBALL_ENABLED } from "./snowball"; // (snowball) snowballs + the Lumisota snowball fight
+import { FootKnock } from "./props/footKnock"; // (knock)
+import { KNOCK_ENABLED } from "./props/knockFlag"; // (knock)
 import { Cards, CARDS_ENABLED } from "./cards"; // (cards) bufo cards: packs, the Bufo Album phone app, pack opening (src/cards)
 import { Scores, SCORES_ENABLED } from "./scores"; // (scores) leaderboards: personal bests, global tables, the Kunniataulu phone app
-import { Achievements, ACHIEVEMENTS_ENABLED } from "./achievements"; // (achv) achievements: tracker, rewards to claim, the Achievements phone app
+import { VOICE_ENABLED } from "./voice/flag"; // (voice) proximity voice chat (lazy chunk, opt-in in Sound & settings)
+import { ACHIEVEMENTS_ENABLED } from "./achievements/flag"; // (achv) achievements: tracker, rewards to claim, the Achievements phone app (lazy chunk, only when on)
+import { DAILY_ENABLED } from "./daily/flag"; // (daily) daily challenges: the Today section of the Achievements app (lazy chunk, only when on)
 import { ToursGlue } from "./tours"; // (tours) husky safari, snowmobile safari, reindeer sleigh, aurora hunt
 import { TOURS_ENABLED } from "./sim/toursFlag"; // (tours) feature flag
+import { ReindeerRide } from "./player/reindeerRide"; // (ride) riding reindeer
+import { RIDE_ENABLED } from "./player/rideFlag"; // (ride) feature flag
+import { SledHill } from "./sledhill"; // (sled) the sled hill: toboggans, snow tubes, kids
+import { SLEDHILL_ENABLED } from "./sledhill/flag"; // (sled) feature flag
+import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
+import { JOIN_ENABLED } from "./events/joinFlag"; // (join) feature flag
+import { initSitting } from "./player/sit"; // (sit)
+import { initNpcSitSync } from "./player/npcSitSync"; // (npcsit2)
+import { wxBindWorld } from "./weather/runtime"; // (wx)
+import { mountSeasonWx } from "./season/mount"; // (season) (wx)
+import { TUIKKU_ENABLED } from "./world/tuikkuFlag"; // (tuikku)
+import { mountTuikkuLife } from "./tuikku/life"; // (tuikku)
+import { ClimbGlue } from "./player/climb"; // (climb)
+import { CLIMB_ENABLED } from "./player/climbFlag"; // (climb) feature flag
+import { climbBusy } from "./sim/climb"; // (climb)
+import { ThingsGlue } from "./things"; // (things)
+import { THINGS_ENABLED } from "./things/flag"; // (things) feature flag
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -135,6 +169,7 @@ async function main(): Promise<void> {
   const avatar = new Avatar(f);
   avatar.heightAt = (x, z) => world.heightAt(x, z); // falls follow the slope (src/npc/ragdoll.ts)
   scene.add(avatar.root);
+  scene.add(flagSimGroup); // (flagfix)
   const npcs = new NpcSystem(scene, world, document.body);
   const rig = new CameraRig(camera);
   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
@@ -274,8 +309,13 @@ async function main(): Promise<void> {
   brawl.hooks = crime;
   brawl.indoor = interiors.fight; // (barfight) fights in bars / clubs / restaurants
   brawl.toast = (text) => hud.toast({ text, kind: "bad" });
+  brawl.gunDrawn = () => !!crime.guns.drawn(); // (fight2) G aims with a gun drawn, guards without
+  brawl.rig = rig; // (fight2) camera kick when hit
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
+  initSkiRob({ npcs, getState: () => state }); // (skirob) no-op when SKIROB_ENABLED is false
+  initSitting({ world, getState: () => state, remotes: () => net.remotes.map.values() }); // (sit) benches / chairs outdoors (src/player/sit.ts)
+  const climbGlue = CLIMB_ENABLED ? new ClimbGlue({ world, npcs, getState: () => state, push: (c) => commands.push(c) }) : null; // (climb) tour bus / poliisi vans to climb, heat (src/player/climb.ts)
   // (throw) hold R to wind up, release to throw whatever you carry (src/player/throwables.ts)
   const throws = new ThrowGlue({ scene, world, npcs, avatar, interiors, crime, rig, commands, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }) });
   throws.connectNet(net);
@@ -303,6 +343,10 @@ async function main(): Promise<void> {
   addSettingSlider("Mouse sensitivity", 0.3, 2.5, 0.05, () => prefs.sens, (v) => setPrefs({ sens: v }), (v) => `${v.toFixed(2)}×`);
   addSettingSlider("Field of view", 50, 90, 1, () => prefs.fov, (v) => setPrefs({ fov: v }), (v) => `${v}°`);
   addSettingToggle("Drunk camera sway", () => prefs.shake, (on) => setPrefs({ shake: on }));
+  // (shoot) guns: look speed while aimed / scoped (on top of the field-of-view scaling), right mouse hold or toggle
+  addSettingSlider("Aim sensitivity", 0.3, 2, 0.05, () => prefs.aimSens, (v) => setPrefs({ aimSens: v }), (v) => `${v.toFixed(2)}×`);
+  addSettingSlider("Scope sensitivity", 0.3, 2, 0.05, () => prefs.scopeSens, (v) => setPrefs({ scopeSens: v }), (v) => `${v.toFixed(2)}×`);
+  addSettingSlider("Aim: hold / toggle", 0, 1, 1, () => (prefs.aimToggle ? 1 : 0), (v) => setPrefs({ aimToggle: v >= 0.5 }), (v) => (v >= 0.5 ? "toggle" : "hold"));
   mountMarkerSetting(); // (markers) "Quest & event markers: nearby / all / off"
   const applyFov = () => {
     if (rig.aim > 0.001) return; // the aiming zoom owns the FOV for now; applied when it lets go
@@ -312,6 +356,10 @@ async function main(): Promise<void> {
   applyFov();
   onPrefs(applyFov);
   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
+  if (RADIO_ENABLED) void import("./radio").then((m) => m.installRadio({ toast: (t) => hud.toast({ text: t, kind: "info" }), net: net as never, events: events as never, npcs: npcs as never, jacket: () => (avatar as unknown as { look?: Look }).look?.jacket?.getHex() ?? null })).catch((e) => console.warn("[radio] failed to load", e)); // (radio) Radio Poronkusema (src/radio)
+  wxBindWorld(world.features.lifts, world.heightAt); // (wx) lift tops for the blizzard closures
+  const seasonWx = mountSeasonWx({ scene, world, places: events.rules.P, extras: npcs.extras as unknown as ((c: unknown) => void)[], achieve: (s, k) => events.rules.achieve(s, k), replan: () => (events.rules as unknown as { plans: Map<number, unknown> }).plans.clear() }); // (season) (wx) decorations, New Year fireworks, weather fx
+  const tuikkuLife = TUIKKU_ENABLED ? mountTuikkuLife({ world, extras: npcs.extras as unknown as ((c: unknown) => void)[] }) : null; // (tuikku) skiers, deck and terrace people at the panorama restaurant
   // quest givers, tracker, co-op quests (src/quests); E at a giver is a context action registered there
   const quests = new QuestSystem({
     scene, world, npcs, events, net, hudRoot: hud.root,
@@ -364,7 +412,23 @@ async function main(): Promise<void> {
   };
   // ---- E / Q context actions (src/player/actions.ts; other modules can registerAction() too)
   const keys = new ActionKeys(commands);
+  const promptFade = new PromptFade(); // (prompt2)
+  let promptAll = "";
+  let stillSince = 0; // (prompt2) when the player last moved (ambient prompts wait for a stop)
+  if (import.meta.env.DEV || location.search.includes("debug")) {
+    // (prompt2) tests: the full line (faded parts included) and the competing-target costs
+    const w = window as unknown as Record<string, unknown>;
+    w.__leviPromptAll = () => promptAll.replace(/<[^>]+>/g, "");
+    w.__leviTargets = () => debugTargets(state);
+  }
   registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
+  // (voice) proximity voice chat: off until the player opts in; only in a trip (never on the title / in the intro)
+  if (VOICE_ENABLED)
+    void import("./voice")
+      .then((m) => m.installVoice({ net, getState: () => state, active: () => playing && !introPlaying, doorOf: (id) => interiors.interiorWorld(id)?.door ?? null, camera, hudRoot: hud.root, profileId: () => profiles.playing?.id ?? "" }))
+      .catch((e) => console.warn("[voice] failed to load", e));
+  const bum = new Bum({ world, npcs }); // (bum) bum a cigarette (src/player/bum.ts; sim/bum.ts)
+  const smokeFx = new SmokeFx(scene); // (bum2) NPC smokers: glowing tips, puffs (src/npc/smoking.ts)
   /** hold E next to a snowy car (brush / dig) · hold Q at the wheel (max wipers + lean out) */
   const brushHeld = () =>
     (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
@@ -463,6 +527,19 @@ async function main(): Promise<void> {
     },
   });
   phone.together = (el) => social.fillPhone(el); // (social)
+  // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
+  const socialX = installSocialExtras({
+    world, npcs, events, interiors, net, commands, bum, getState: () => state, // (bum) cigarettes go through sim/bum.ts
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    openMenu: (title, sub, entries, line, onPick) => {
+      if (!menu.isOpen) menuKind = null;
+      state.venueLine = line;
+      menu.open(title, sub, entries, onPick);
+      controls.unlock();
+      controls.enabled = false;
+    },
+    closeMenu: () => closeMenu(),
+  });
   // (shotski) a shot ski with free slots and other players around: invite them (social shows "join our shot ski")
   shotski.onOpenSlots = (x, z, interior, free) => {
     const door = interior ? interiors.interiorWorld(interior)?.door : null;
@@ -486,7 +563,22 @@ async function main(): Promise<void> {
           mode: state.player.mode,
           shotski: !!state.shotski?.run,
           xc: XC_ENABLED && state.player.mode === "ski" && !!state.stats.xcSkis && !state.player.butt, // (xc) Jump button = Pole
+          // (touch3) which layout: minigame by name, riding / sled / seated / conga, the pack opening view
+          mg: events.karaoke.active ? "karaoke" : minigames.current === minigames.ice ? "ice" : minigames.current === minigames.molkky ? (minigames.molkky.phase === "pick" ? "pick" : "molkky") : interiors.bar.busy ? (interiors.bar.ui.isPicking ? "pick" : interiors.bar.darts.running ? "darts" : "arm") : null,
+          ride: !!ride?.riding,
+          tour: tours?.riding ? (tours.active?.kind === "husky" ? "husky" : "seat") : null,
+          derby: !!(state as { happenings?: { sled?: unknown } }).happenings?.sled,
+          conga: conga.active,
+          seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
+          pack: !!cards?.overlayOpen,
+          radio: RADIO_ENABLED && radioAvailable(state), // (touch3) RADIO button in the drive layout
         }),
+        guns: crime.guns, // (touch3) gun mode: setAim / fireOnce / setBreath / swapShoulder / ammo / scope
+        tags: (n) => (state.interior ? interiors.touchTargets(state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(state, n)), // (touch3) world tags
+        pickTag: (t) => (t.key ? interiors.touchPick(state, t.key) && preferE("interior") : preferE(t.id)), // (touch3)
+        indoors: () => !!state.interior, // (touch3)
+        camera: () => camera, // (touch3) world tags are projected with the camera that draws the frame
+        heightAt: (x, z) => world.heightAt(x, z), // (touch3)
       })
     : null;
   phone.extraApp = profiles.phoneApp(() => state); // (profiles) 5 · Profile: skills + wardrobe
@@ -512,7 +604,11 @@ async function main(): Promise<void> {
   const cards = CARDS_ENABLED
     ? new Cards({
         scene, world, commands, getState: () => state,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        toast: (text, kind = "info", after, life) => hud.toast({ text, kind, after, life }), // (fix3) after, life
+        hudRoot: hud.root, // (fix3) unopened-pack badges
+        notice: (t) => hud.toast(t), // (fix3) the "open it now" offer
+        openAlbum: () => phone.openApp("cards"), // (fix3)
+        busy: () => !!ride?.riding, // (fix3) no pack offer from the saddle
         char: () => profiles.playing,
         charIds: () => profiles.store.list.map((c) => c.id),
         pbs: (id) => scores?.store.of(id).pb ?? {},
@@ -520,6 +616,19 @@ async function main(): Promise<void> {
       })
     : null;
   if (cards) phone.cardsApp = cards.phoneApp(); // (cards) after Safaris, before Kunniataulu
+  if (cards) phone.onOpenKey = () => cards.takeOffer(); // (fix3) O while the pack offer shows: straight into it
+  initNpcSitSync({ npcs, net, getState: () => state }); // (npcsit2) who sits on the seats: the shared schedule (src/player/npcSitSync.ts). After the quests: chains net.onQuest
+  // (snowball) scoop / throw snowballs anywhere on snow + the Lumisota snowball fight (src/snowball). After crime / throws: chains their hooks
+  const snowball = SNOWBALL_ENABLED
+    ? new SnowballGlue({
+        scene, world, npcs, avatar, crime, throws, rig, net, camera, commands, getState: () => state, hudRoot: hud.root,
+        places: events.places,
+        active: (t, kind) => events.rules.active(t, kind as never),
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        grantPacks: cards ? (n) => cards.grantPacks(n) : null,
+        clockOffset: () => worldClock.debugOffsetMs,
+      })
+    : null;
   // (tours) day trips from the safari base west of Sirkka + the booking kiosk by the square (src/tours). After police / conga: chains net.emoteBits + avatar.emote
   const tours = TOURS_ENABLED
     ? new ToursGlue({
@@ -538,11 +647,77 @@ async function main(): Promise<void> {
       })
     : null;
   if (tours) phone.toursApp = tours.phoneApp(); // (tours) Safaris app, before Kunniataulu
-  // (achv) achievements: reads the state, commands, score reports and toasts; rewards wait in the phone app (src/achievements)
-  const achv = ACHIEVEMENTS_ENABLED
-    ? new Achievements({ world, net, commands, hud, getState: () => state, char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id), cards, pbs: (id) => scores?.store.of(id).pb ?? {}, save })
+  // (ride) E on a reindeer: mount it (src/player/reindeerRide.ts). After tours: chains avatar.emote; sets net.mountBits
+  const ride = RIDE_ENABLED
+    ? new ReindeerRide({
+        scene, world, npcs, net, avatar, commands, getState: () => state,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        busy: () => !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+        tours, // (ride) the safari farm's paddock herd is rideable too
+        print: (x, z, fx, fz, sz) => tracks.paw(x, z, fx, fz, sz), // (ride) hoof prints
+      })
     : null;
-  if (achv) phone.achvApp = achv.phoneApp(); // (achv) after Bufo Album, before Kunniataulu
+  if (ride) crime.guns.busy = () => ride.riding; // (shoot) no aiming / firing a gun from the saddle
+  // (sled) the sled hill east of Lastenmaa (src/sledhill). After ride: chains avatar.emote; sets net.sledBits, the stepSki hook
+  const sledHill = SLEDHILL_ENABLED
+    ? new SledHill({
+        scene, world, simWorld, npcs, net, avatar, commands, getState: () => state,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        busy: () => !!ride?.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
+      })
+    : null;
+  // (join) ski bus line + tour coach rides (src/bus), torch / sparkler / aurora / clap (src/events/join.ts). After sledHill: chains avatar.emote and remoteSled.pose; sets net.joinBits
+  const join = JOIN_ENABLED
+    ? mountJoin({
+        scene, world, npcs, net, avatar, getState: () => state, camera,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        rules: events.rules, tour: events.tour, lastShot: () => phone.lastShot, seasonStars: () => seasonWx.stats.stars,
+      })
+    : null;
+  // (meetup) taxi / beam to the player a suggestion / invite / ping / the phone points at (src/social/meetup.ts). After join: reads its bus
+  if (MEETUP_ENABLED) {
+    const meetup = new Meetup({
+      world, net, interiors, commands, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }),
+      busy: () => (minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined ? "finish the game first" : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding ? "hop off first" : null),
+    });
+    social.meetup = meetup;
+    phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
+  }
+  // (knock) knock props over on foot + build snowmen (src/props/footKnock.ts, src/snowman). After snowball / ride / quests: chains net.onQuest, avatar.toss, snowball.balls.onHit
+  const footKnock = KNOCK_ENABLED ? new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride }) : null;
+  brawl.knock = footKnock; // (freeze) fight2 -> knock: fists / feet that meet no body knock props
+  // (things) fires warm you, yard props you can use, readable boards, Nosto ATMs + vending machines (src/things)
+  const things = THINGS_ENABLED
+    ? new ThingsGlue({
+        scene, world, hudRoot: hud.root, commands, getState: () => state,
+        toast: (text, kind = "info") => hud.toast({ text, kind }),
+        openMenu: (title, sub, entries, line, onPick) => {
+          menuKind = null;
+          state.venueLine = line;
+          menu.open(title, sub, entries, onPick);
+          controls.unlock();
+          controls.enabled = false;
+        },
+        closeMenu: () => closeMenu(),
+        menuOpen: () => menu.isOpen,
+        openMap: () => toggleMap(true),
+        happenings: (now) => events.rules.around(now),
+        givePack: cards ? (reason) => cards.give(reason) : undefined,
+      })
+    : null;
+  // (achv) achievements: reads the state, commands, score reports and toasts; rewards wait in the phone app (src/achievements)
+  let achv: import("./achievements").Achievements | null = null;
+  if (ACHIEVEMENTS_ENABLED)
+    void import("./achievements").then((m) => {
+      achv = new m.Achievements({ world, net, commands, hud, getState: () => state, char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id), cards, pbs: (id) => scores?.store.of(id).pb ?? {}, save });
+      phone.achvApp = achv.phoneApp(); // (achv) after Bufo Album, before Kunniataulu
+      const a = achv;
+      if (DAILY_ENABLED) // (daily) three challenges a day, on top of the achievement engine; the Today section lives in the Achievements app
+        void import("./daily").then((d) => {
+          daily = new d.Daily({ world, net, commands, hud, getState: () => state, char: () => profiles.playing, cards, save, achv: a, tile: phone.achvApp });
+        }).catch((e) => console.warn("[daily] failed to load", e));
+    }).catch((e) => console.warn("[achv] failed to load", e));
+  let daily: import("./daily").Daily | null = null; // (daily)
   // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
   profiles.onQuit = () => {
     if (!playing) return;
@@ -576,12 +751,14 @@ async function main(): Promise<void> {
     if (code === "KeyH") return help.toggle();
     if (help.isOpen && code === "Escape") return help.toggle(false);
     if (map.isOpen) {
-      if (code === "KeyM" || code === "Escape") toggleMap(false);
+      if (code === "KeyM" || code === "Escape" || (code === "KeyE" && THINGS_ENABLED)) toggleMap(false); // (things) E closes a trail map you read at a board
       return;
     }
     if ((code === "KeyX" || code === "KeyZ") && carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, menu.isOpen)) return;
     if (menu.isOpen) {
-      if (code === "KeyE" || code === "Escape") closeMenu();
+      if (/^(Enter|NumpadEnter|Arrow(Up|Down))$/.test(code)) e.preventDefault(); // (sweepfix) no native button click / list scroll on top of ours
+      if (code === "KeyE" && menu.hasSel) menu.key(code); // (sweepfix) E picks the arrow-key highlight
+      else if (code === "KeyE" || code === "Escape") closeMenu();
       else menu.key(code);
       return;
     }
@@ -594,20 +771,25 @@ async function main(): Promise<void> {
     // E = interact with what's here, Q = your own stuff (prompts and behaviour both come from the action registry)
     if (code === "KeyE" || code === "KeyQ") {
       if (code === "KeyQ" && shift && !state.interior && buttSlide(state, commands)) return;
-      keys.press(code === "KeyE" ? "E" : "Q", state);
+      if (!keys.press(code === "KeyE" ? "E" : "Q", state)) promptFade.poke(); // (prompt2) nothing happened: show the controls again
       return;
     }
+    if (code === "KeyR" && crime.guns.reloadKey()) return; // (shoot) R with a gun drawn = reload
     if (code === "KeyR" && throws.press()) return; // (throw)
+    if (code === "KeyR" && !state.interior && snowball?.press()) return; // (snowball) R with empty hands on snow: scoop (hold: a big one)
     if (state.interior && brawl.indoorOk) {
       // (barfight) F tap = punch, hold F / Shift+F = haymaker, G = shove, indoors too
       if (code === "KeyF") {
         if (shift) brawl.swing("haymaker");
         else fHold = 0;
       }
-      if (code === "KeyG") brawl.swing("shove");
+      if (code === "KeyG") brawl.press("guard"); // (fight2) tap = shove, hold = guard
+      if (code === "KeyV") brawl.press("kick"); // (fight2) tap = low kick, hold = push kick
+      if (code === "Space" && brawl.guarding) brawl.press("dodge"); // (fight2)
       return;
     }
     if (state.interior) return;
+    if (audio.radio?.onKey(code, state)) return; // (radio) K in a car / taxi: radio low / loud / off
     if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, C taxi, B brush)
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
@@ -616,7 +798,12 @@ async function main(): Promise<void> {
       else if (shift || crime.guns.drawn()) brawl.swing("haymaker"); // (guns) a drawn gun fires on press, not release
       else fHold = 0; // tap F = punch on release, hold F = haymaker (see frame loop)
     }
-    if (code === "KeyG") brawl.swing("shove"); // old alias for RMB
+    if (code === "KeyG") brawl.press("guard"); // (fight2) tap = shove (old alias for RMB), hold = guard; with a gun: aim
+    if (code === "KeyV" && (p.mode === "walk" || p.mode === "ski")) brawl.press("kick"); // (fight2) tap = low kick, hold = push kick, running = dropkick
+    if (code === "Space" && brawl.guarding && (p.mode === "walk" || p.mode === "ski")) {
+      controls.cancelJump(); // (fight2) Space while guarding = dodge, not a jump
+      brawl.press("dodge");
+    }
   };
   controls.onMouse = (button) => {
     if (!playing || menu.isOpen || map.isOpen || help.isOpen || phone.isOpen) return;
@@ -630,9 +817,12 @@ async function main(): Promise<void> {
       if (playing && (!state.interior || brawl.indoorOk) && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
     }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
-    if (code === "KeyE") keys.release("E", state);
+    if (code === "KeyE" && !keys.release("E", state)) promptFade.poke(); // (prompt2)
     if (code === "KeyR") throws.release(); // (throw)
-    if (code === "KeyQ") keys.release("Q", state);
+    if (code === "KeyG") brawl.release("guard"); // (fight2)
+    if (code === "KeyV") brawl.release("kick"); // (fight2)
+    if (code === "KeyR") snowball?.release(); // (snowball)
+    if (code === "KeyQ" && !keys.release("Q", state)) promptFade.poke(); // (prompt2)
   };
 
   // ---- HUD helpers
@@ -650,12 +840,26 @@ async function main(): Promise<void> {
     if (info?.only) return info.text;
     const parts = [promptFor("E", state), promptFor("Q", state), info?.text ?? ""];
     if (p.mode === "lift") parts.push("Hold <b>Space</b> to fast-forward ▶▶");
-    return parts.filter(Boolean).join(" · ");
+    if (TOUCH) return parts.filter(Boolean).join(" · ");
+    // (prompt2) desktop: standing controls (at the wheel, on a lift, seated, Q for what is in your hand…) show when the
+    // state begins, then fade; contextual targets stay while relevant (src/player/promptFade.ts)
+    promptAll = parts.filter(Boolean).join(" · "); // debug / tests: the line before fading
+    const eId = focusE()?.id ?? "E";
+    const now = performance.now() / 1000;
+    if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") stillSince = now;
+    return promptFade.compose([
+      { id: eId, html: parts[0], standing: isStandingE(eId, parts[0]) || isAmbientE(eId), ambient: isAmbientE(eId) },
+      { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
+      { id: "info", html: parts[2], standing: /^riding with/.test(parts[2]) },
+      { id: "lift:ff", html: parts[3] ?? "", standing: true },
+    ], now, now - stillSince);
   };
 
   const camProbe = new THREE.Vector3();
   const pushProbe = new THREE.Vector3();
   const camBlocked = (x: number, z: number) => {
+    const sp = state.player; // (sit) seated: the bench / table the player sits in is no wall for the camera
+    if (sp.bench && Math.abs(x - sp.x) < 1 && Math.abs(z - sp.z) < 1) return false;
     camProbe.set(x, 0, z);
     return world.collide(camProbe, 0.3);
   };
@@ -696,10 +900,19 @@ async function main(): Promise<void> {
         prev.z = p.z;
         controls.sample(rig.yaw, input);
         conga.steer(state, input); // (conga) the line steers you / sets the pace
+        snowball?.steer(input); // (snowball) scooping / out in a snowball fight: stay put
+        crime.guns.steer(input); // (shoot) aiming: slow walk, no sprint; a jump lets the aim go
         tours?.steer(state, input); // (tours) on a dog sled / in a sleigh the keys drive the sled
+        ride?.steer(state, input); // (ride) on a reindeer the keys ask the reindeer
+        join?.steer(input); // (join) on the bus / lying in the snow: no walking
         if (brushHeld()) input.brush = true;
+        climbGlue?.update(TICK); // (climb) bus / van tops for this step, an officer watching
         step(state, input, commands.splice(0), simWorld, TICK);
         tours?.tick(state, TICK); // (tours) the active tour; pins the player to the sled
+        ride?.tick(state, TICK); // (ride) the reindeer moves, the rider is pinned to it / thrown off
+        footKnock?.tick(state, TICK); // (knock) running / sliding / galloping into props, snowman rolling
+        sledHill?.tick(state, TICK); // (sled) ride end / spills, the carpet, collisions, the speed trap
+        join?.tick(state, TICK); // (join) board / pinned to the bus seat / torch formation
         acc -= TICK;
         if (++n > 8) {
           acc = 0;
@@ -711,7 +924,7 @@ async function main(): Promise<void> {
       if (n > 0) brawl.afterStep();
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);
-      if (n > 0) npcs.pushPlayer(p, n * TICK, (x, z) => {
+      if (n > 0 && !ride?.riding && !join?.busy && !(CLIMB_ENABLED && climbBusy(state))) npcs.pushPlayer(p, n * TICK, (x, z) => { // (ride) not the rider: the reindeer has its own collisions (a herd it walks through would shove you off it)
         pushProbe.set(x, 0, z);
         world.collide(pushProbe, 0.4);
         return pushProbe;
@@ -763,6 +976,7 @@ async function main(): Promise<void> {
     const pitch = p.mode === "ski" ? Math.atan2(world.heightAt(pos.x + fx, pos.z + fz) - world.heightAt(pos.x - fx, pos.z - fz), 2) : 0;
     avatar.fight = state.brawl ?? null;
     wheels.update(paused ? 0 : dt);
+    if (!paused) brawl.update(dt); // (fight2) hold timers (guard / push kick), PvP impact sync, camera kick
     if (fHold >= 0 && !paused && (fHold += dt) >= F_HAYMAKER) {
       fHold = -1;
       if ((!state.interior || brawl.indoorOk) && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker"); // (barfight) indoorOk
@@ -772,29 +986,40 @@ async function main(): Promise<void> {
     { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
     xc?.update(dt); // (xc) avatar XC pose inputs, HUD, NPC skiers
     tours?.pose(avatar.root, pos); // (tours) on the runners / the bench, not sunk into the snow
+    ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock); // (ride) the reindeer under the rider
+    sledHill?.frame(avatar.root, pos, paused ? 0 : dt); // (sled) the sled under you / on its rope; hill lights, carpet
+    things?.update(paused ? 0 : dt, state, playing && !paused); // (things) machine glow, forest laavu heat, menus / boards you walked away from
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
+    bum.update(dt, state, paused); // (bum)
     hunt.update(); // (hunt) licence plate, trophy selfies
     throws.update(dt, paused); // (throw)
+    snowball?.update(dt, paused); // (snowball)
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
+    footKnock?.frame(dt, paused); // (knock) melee on props, built snowmen, the room relay
     liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
     scores?.update(paused ? 0 : dt, state, playing && !introPlaying); // (scores) speed / jump / trick / night watchers, submissions
     cards?.update(paused ? 0 : dt, state, playing && !introPlaying); // (cards) daily / venue / hidden packs, the toast
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying); // (achv) a few reads a second, the "★" toast
+    daily?.update(paused ? 0 : dt, state, playing && !introPlaying); // (daily) the day's three: progress, one toast per challenge
     social.update(dt, state, playing, paused || menu.isOpen || phone.isOpen); // (social)
+    socialX?.update(dt, state, paused || !playing); // (social) companions, give offers
     minigames.update(paused ? 0 : dt, state, camera.position); // (minigames)
-    if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
+    if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y + (ride?.camLift() ?? 0) + (join?.camLift() ?? 0), pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked); // (ride) camera up with the rider
 
     weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k)); // shared weather (before the sky reads it)
     const skyHour = worldClock.skyHour(hourOfDay(state), dt); // (clock) eased after a clock sync jump
     world.setTimeOfDay(skyHour);
     world.update(dt, camera);
+    updateFlagSims(dt, camera, !state.interior); // (flagfix) after the world picked its chunks; render/flagSim.ts
+    seasonWx.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height, paused || !playing); // (season) (wx) after the sky set its light (firework flashes add to it)
+    tuikkuLife?.update(dt, state); // (tuikku)
     police.frame(playing && !map.isOpen && !help.isOpen);
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
     // (wait until at least one remote's position has arrived; give up after 2 minutes)
@@ -830,11 +1055,14 @@ async function main(): Promise<void> {
     markerCtx.hide = menu.isOpen || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
+    join?.update(paused || !playing ? 0 : dt, state); // (join) the ski bus line (before npcs draw the traffic)
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
+    { const h = hourOfDay(state); smokeFx.update(paused ? 0 : dt, h < 9 || h > 15 ? 1 : h < 10 || h > 14 ? 0.5 : 0.15, quality.tier, paused); } // (bum2) NPC cigarette tips + smoke
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
     net.update(dt, state, camera, clock);
+    join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
     skiSpray.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height); // (skifun)
     bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
@@ -872,10 +1100,16 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => frame(performance.now(), true)); // (bgtick) keep the world going in a hidden tab
 
   // Dev handle for testing from the console
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThings = things; // (things) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviBum = bum; // (bum) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSmoke = { isSmoker, smokingPose, smokeBudget, smokeClock, force: smokeForce, fx: smokeFx }; // (bum2) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours }; // (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill }; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

@@ -28,6 +28,9 @@ import type { BrawlState } from "../sim/brawl";
 import { downGetUp } from "../sim/fall";
 import type { Collider, InteriorLayout, Spot } from "./layout";
 import { PRIORITY, registerAction } from "../player/actions";
+import { remoteFightPose } from "../combat/remotePose"; // (fight2)
+import { localFightPose } from "../combat/localPose"; // (fight2)
+import type { MoveId } from "../combat/moves"; // (fight2)
 
 /** venue kinds where a fight can start (mirrors sim/brawl.ts FIGHT_KINDS) */
 const FIGHT_KINDS = new Set(["bar", "club", "restaurant"]);
@@ -64,7 +67,11 @@ interface IBody extends Body {
 export interface IndoorBrawl {
   canFight(s: SimState): boolean;
   aim(s: SimState): void;
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null): AttackResult;
+  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null, opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null }): AttackResult;
+  /** (fight2) the people in the room (interior-local), for the limb sweep */
+  readonly targets?: readonly Body[];
+  /** (fight2) the player's swing / guard for the room's fighters (src/npc/fight.ts playerSwing) */
+  readonly brawlRef?: Brawl;
   /** players traded blows in here (multiplayer): the room reacts like to any other fight */
   notice(): void;
 }
@@ -329,12 +336,12 @@ export class BarFight implements IndoorBrawl {
     }
     this.pFall = null;
     this.pPrevDown = 0;
-    if (b.swing || (b.calm < 2.5 && this.fighting)) swingPose(p, b, t);
+    if (b.swing || b.dodge || (b.guard ?? 0) > 0.05 || b.react || (b.calm < 2.5 && this.fighting)) swingPose(p, b, t); // (fight2) guard / dodge / reactions too
     return false;
   };
 
   /** Remote player in this room (wire flags: swing bits / knocked down / (mpsync) 32 = being carried out). */
-  remoteHook(flags: number, p: Pose, t: number): void {
+  remoteHook(flags: number, p: Pose, t: number, id = -1): void {
     if (flags & 32) {
       carriedPose(p, t);
       return;
@@ -343,6 +350,7 @@ export class BarFight implements IndoorBrawl {
       crashPose(p, flags & 2 ? 1 : 0, t, flags & 64 ? 0.6 : 0.2);
       return;
     }
+    if (id >= 0 && remoteFightPose(id, flags, p, t, true) != null) return; // (fight2) the real move / guard
     const code = ((flags & 8192) ? 1 : 0) | ((flags & 16384) ? 2 : 0);
     if (code) {
       const k = Math.min(1, ((t * 4) % 1) * 2);
@@ -544,8 +552,8 @@ export class BarFight implements IndoorBrawl {
     if (best) it.yaw = Math.atan2(-(best.x - it.x), -(best.z - it.z));
   }
 
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null): AttackResult {
-    const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod);
+  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null, opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null }): AttackResult {
+    const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod, opt); // (fight2) opt: the move + its limb sweep
     if (r.hit) {
       this.stats.hits++;
       playFx(kind === "haymaker" || r.knockedDown ? "big" : "hit", 0.6);
@@ -556,6 +564,14 @@ export class BarFight implements IndoorBrawl {
 
   notice(): void {
     if (this.lay && FIGHT_KINDS.has(this.kind)) this.kickoff();
+  }
+
+  /** (fight2) the room's people for the limb sweep (src/player/brawl.ts) */
+  get targets(): readonly Body[] {
+    return this.list;
+  }
+  get brawlRef(): Brawl {
+    return this.brawl;
   }
 
   /** An NPC's blow reached the player (src/npc/fight.ts "angry"). */
@@ -721,6 +737,7 @@ function pick<T>(a: readonly T[]): T {
 
 /** Punch / haymaker / shove / guard overlay (mirrors the outdoor avatar's fightPose, src/player/avatar.ts). */
 function swingPose(t: Pose, b: BrawlState, time: number): void {
+  if (localFightPose(t, b, time) != null) return; // (fight2) moves, guard, dodge, hit reactions (src/combat/localPose.ts)
   const sw = b.swing;
   if (!sw) {
     t.shL = 1.15; t.elbowL = 2.1; t.armOutL = 0.25;

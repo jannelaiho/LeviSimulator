@@ -164,6 +164,18 @@ def("groan", 1, 1.2, (e, t, out, g, p) => {
   voice(e, t, out, 150 * p, 95 * p, 620, 1050, 0.5 * g, 1.1);
 });
 
+// (fight2) a short effort / pain grunt (src/combat/sfx.ts); v 0 = effort ("hnh!"), 1 = hit ("oof")
+def("grunt", 3, 0.35, (e, t, out, g, p, v) => {
+  const f = rnd(115, 165) * p;
+  voice(e, t, out, f * (v ? 1.15 : 1), f * (v ? 0.7 : 0.9), v ? 560 : 700, v ? 950 : 1150, 0.42 * g, v ? 0.26 : 0.15);
+  burst(e, t, out, "bandpass", 900, 1.5, 0.08 * g, 0.002, 0.06);
+});
+// (fight2) a block: forearm on forearm through thick jacket sleeves
+def("block", 2, 0.25, (e, t, out, g, p) => {
+  burst(e, t, out, "bandpass", 700 * p, 1.2, 0.5 * g, 0.001, 0.07, true);
+  tone(e, t, out, "sine", 110 * p, 0.35 * g, 0.002, 0.08, 70);
+});
+
 def("scrape", 1, 0.6, (e, t, out, g, p) => {
   burst(e, t, out, "bandpass", 2200 * p, 2, 0.25 * g, 0.03, 0.5);
 });
@@ -695,3 +707,7 @@ def("canClank", 4, 0.4, (e, t, out, g, p) => {
   burst(e, t, out, "bandpass", 3500 * p, 3, 0.18 * g, 0.001, 0.03);
   burst(e, t + rnd(0.06, 0.1), out, "bandpass", 4200 * p, 4, 0.06 * g, 0.001, 0.025);
 });
+
+// (season) other modules may add their own procedural one-shots (season/fireworksAudio.ts) with the same building blocks
+export const defSfx = def;
+export { burst as sfxBurst, tone as sfxTone };

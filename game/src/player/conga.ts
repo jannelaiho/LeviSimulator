@@ -302,6 +302,7 @@ export class CongaGlue {
         return d < 0.5 ? 1 : Math.max(0, (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d);
       },
       label: (s) => (this.findJoin(s) ? "Join the conga 💃" : null),
+      at: (s) => (this.findJoin(s) ? { x: this.cand.x, z: this.cand.z } : null), // (prompt2) the tail you would grab
       run: (s) => (this.findJoin(s) ? void this.join(s) : false),
     });
     registerAction({

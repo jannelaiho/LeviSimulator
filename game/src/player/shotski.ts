@@ -215,6 +215,10 @@ export class ShotSkiGlue {
       id: "shotski:bar",
       priority: PRIORITY.pickUp - 5,
       label: (s) => (!s.shotski?.run && this.counterNear(s) ? "Order at the bar" : null),
+      at: (s) => { // (prompt2) competing targets: the counter point (a venue door you walk into wins)
+        const b = this.counterNear(s) as (Body & { hx?: number; hz?: number }) | null;
+        return b ? { x: b.hx ?? b.x, z: b.hz ?? b.z } : null;
+      },
       run: (s) => {
         const b = this.counterNear(s);
         if (!b) return false;

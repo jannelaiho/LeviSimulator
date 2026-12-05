@@ -4,9 +4,11 @@
  *
  *   E: walkable interiors · get out of a vehicle · pick up · vehicles / skis / hop in (hold: brush / dig) ·
  *      join a happening · talk · venue doors · lifts
- *   Q: at the wheel: horn (hold: max wipers + lean out) · drink / cigarette in hand (hold: put it down) ·
+ *   Q: at the wheel: horn (hold: max wipers) · drink / cigarette in hand (hold: put it down) ·
  *      skis on / off, butt-slide, get up (hold, empty hands: light a cigarette, else put the skis down)
  */
+import { buttSlope } from "../sim/commands"; // (sweepfix) Q = butt-slide on a slope without skis
+import { liftClosedReason, liftGateNote } from "../weather/runtime"; // (wx) upper lifts close in a blizzard
 import { reachable, groundLabel, drinkName, type Command, type SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -16,6 +18,7 @@ import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { registerAction, PRIORITY, aimAt } from "./actions";
 import { visibilityLoss } from "../sim/vehicle";
+import { livePos } from "../events/rules"; // (prompt2)
 
 export interface BuiltinDeps {
   world: World;
@@ -27,6 +30,8 @@ export interface BuiltinDeps {
   openBooth: (liftName: string) => void;
 }
 
+/** (prompt2) happenings whose E radius is around the moving group (livePos), not a fixed stand */
+const MOVING = new Set(["polttarit", "celeb", "santa", "torch"]);
 const onFoot = (s: SimState) => s.player.mode === "walk" || s.player.mode === "ski";
 
 export function registerBuiltinActions(d: BuiltinDeps): void {
@@ -40,6 +45,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     raw: true,
     label: (s) => interiors.prompt(s),
     run: (s) => interiors.interact(s),
+    at: (s) => { // (prompt2) the counter / seat / person the room prompt points at (room coords)
+      const t = interiors.touchTargets(s, 4).find((q) => q.top);
+      return t ? { x: t.x, z: t.z } : null;
+    },
   });
 
   registerAction({
@@ -69,6 +78,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     },
     run: (s, c) => drive.eRun(s, c),
     holdLabel: (s) => drive.brushLabel(s),
+    at: (s) => drive.targetAt(s), // (prompt2) competing targets: measured to the car's side
     hold: (s, c) => drive.startBrush(s, c), // brushing continues while E is held (main.ts → SimInput.brush)
   });
 
@@ -77,6 +87,12 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     priority: PRIORITY.event,
     label: (s) => (onFoot(s) ? events.rules.action(s)?.label ?? null : null),
     run: (s, c) => events.rules.act(s, c),
+    at: (s) => { // (prompt2) moving happenings (stag party, celebrity, Santa, torch run): where the group is now
+      const a = onFoot(s) ? events.rules.action(s) : null;
+      if (!a || !MOVING.has(a.h.kind)) return null;
+      const q = livePos(events.rules.P, a.h, s.time);
+      return { x: q[0], z: q[1], r: 1 };
+    },
   });
 
   registerAction({
@@ -97,6 +113,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const n = npcs.talkTarget(p.x, p.z, p.yaw);
       return n ? aimAt(p.x, p.z, p.yaw, n.body.x, n.body.z) : 0;
     },
+    at: (s) => { // (touch3) world tag over the person
+      const n = npcs.talkTarget(s.player.x, s.player.z, s.player.yaw);
+      return n ? { x: n.body.x, y: n.body.y, z: n.body.z } : null;
+    },
   });
 
   registerAction({
@@ -106,6 +126,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     label: (s) => {
       const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, 4) : null;
       return v ? `Enter ${escapeHtml(v.name)}` : null;
+    },
+    at: (s) => { // (touch3) world tag over the door
+      const v = interiors.doorNear(s.player.x, s.player.z, 4);
+      return v?.door ? { x: v.door[0], z: v.door[1] } : null;
     },
     run: (s, c) => {
       const v = interiors.doorNear(s.player.x, s.player.z, 4);
@@ -121,12 +145,21 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     focus: "static", // (interact)
     label: (s) => {
       const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, 15) : null;
-      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}` : null;
+      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null; // (wx) closing countdown / closed
+    },
+    at: (s) => { // (touch3) world tag at the lift's bottom station
+      const lift = world.liftNear(s.player.x, s.player.z, 15);
+      return lift ? { x: lift.points[0][0], z: lift.points[0][1] } : null;
     },
     run: (s, c) => {
       const lift = world.liftNear(s.player.x, s.player.z, 15);
       if (!lift) return false;
       if (events.liftHold(s)) return;
+      const closed = liftClosedReason(lift); // (wx) blizzard on the upper fell / early season: a clear reason at the gate
+      if (closed) {
+        s.events.push({ text: `⛔ ${closed}`, kind: "bad" });
+        return;
+      }
       if (!s.stats.hasLiftPass) d.openBooth(lift.name);
       else c.push({ type: "rideLift", liftId: lift.id });
     },
@@ -141,7 +174,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     run: (s) => drive.hornNow(s),
     holdLabel: (s) => {
       const v = drive.driving(s);
-      return v && visibilityLoss(v) > 0.05 ? "max wipers + lean out" : "";
+      return v && visibilityLoss(v) > 0.05 ? "max wipers" : "";
     },
     hold: () => {}, // SimInput.brush while held (main.ts)
   });
@@ -193,7 +226,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const p = s.player;
       if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? "Skis off" : "";
       if (p.mode !== "walk") return null;
-      return s.stats.hasSkis && p.onRoad === false ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc)
+      if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : ""; // (sweepfix) no skis on a slope: say what Q does ("" keeps hold Q = light up)
+      return p.onRoad === false ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc)
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

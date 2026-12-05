@@ -77,7 +77,12 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
 | `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
-| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking |
+| `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking. Runs alone after the pool (a serial job, see run.sh) |
+| `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
+| `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube spins (on the wire), a fence spill (the empty sled slides on), a pile-up with a sitter in the lane, sledding on a ski piste: warned, then fined |
+| `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back, a race against a kid; around the hill NPC skiers, traffic and lift riders still run |
+| `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 real s (= 90 game minutes, 11:00-12:30): at least 5 through the speed trap, no jam in the run-out, loose sleds picked up. The NPCs run on real time: the longest job (~100 s) |
+| `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
@@ -134,7 +139,8 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
 
 ## How it works
 
-- `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then gives the
+- `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then the serial jobs
+  (`SERIAL` in run.sh: tests that are not reliable with other tests running, today only `music`) one at a time, then gives the
   verdict: a test is good only if it exited 0, printed no line starting with `FAIL`, and ended with `ALL OK`.
 - `preload.mjs` is loaded into every test with `node --import`. It gives each test its own multiplayer room
   (`&room=`), makes `page.goto` wait for the response instead of the load event, stamps log lines with the

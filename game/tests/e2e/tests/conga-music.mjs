@@ -102,6 +102,8 @@ await B.keyboard.press("KeyE");
 const joined = await until(B, () => window.__levi.conga.info.mode === 3, null, 8000);
 const own = await until(B, ([id, t]) => { const c = window.__leviAudio.congaInfo; const s = c?.slots.find((q) => q.id === id); return !!s && s.target > t && c.duck < 0.9 ? { target: s.target, duck: c.duck } : null; }, [lineId, bBefore], 8000);
 console.log("B conga", JSON.stringify(await info(B)), "B tune", JSON.stringify(own));
+// (split) why a join failed (seen only with other tests running in parallel: run.sh runs this job alone)
+if (!joined || !own) console.log("join diag B:", JSON.stringify(await B.evaluate(() => { const L = window.__levi, n = window.__leviNet, p = L.state.player, r = [...n.remotes.map.values()][0]?.cur; return { prompt: window.__leviPromptAll?.() ?? "", heads: [...(L.conga.heads ?? new Map()).entries()].map(([k, h]) => [k, h.run, h.members, Math.round(performance.now() - h.seen)]), dA: r ? +Math.hypot(r.x - p.x, r.z - p.z).toFixed(2) : null, mode: L.conga.mode, tok: n.questTok }; })), "A:", JSON.stringify(await A.evaluate(() => ({ mode: window.__levi.conga.mode, roster: window.__levi.conga.roster, tok: window.__leviNet.questTok, p: [window.__levi.state.player.x, window.__levi.state.player.z].map((v) => +v.toFixed(1)) }))));
 check(!!joined && !!own, `B joined: the tune is B's own now (target ${bBefore} → ${own?.target}, duck ${own?.duck})`);
 
 // A leads a bit; still in phase

@@ -79,6 +79,11 @@ export class Controls {
     if (this.locked) document.exitPointerLock?.();
   }
 
+  /** (fight2) Swallow the jump the last Space press queued (Space while guarding = dodge). */
+  cancelJump(): void {
+    this.jumpPulse = false;
+  }
+
   down(code: string): boolean {
     return this.enabled && this.keys.has(code);
   }

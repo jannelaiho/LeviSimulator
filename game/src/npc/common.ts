@@ -37,6 +37,15 @@ export interface FightState {
   /** on foot (flee / angry): walk-cycle phase advanced by the distance actually covered, and the smoothed ground speed (src/npc/anim.ts stridePhase) */
   wph?: number;
   wsp?: number;
+  /** (fight2) last hit: zone, side it came from (-1..1), seconds since (reaction pose); guard up (s left); the
+   *  move being thrown at the player and seconds into it; the player swing this body last reacted to */
+  zone?: "head" | "body" | "leg";
+  side?: number;
+  hitT?: number;
+  guard?: number;
+  nmove?: import("../combat/moves").MoveId | null;
+  mt?: number;
+  seenSwing?: number;
 }
 export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts (hunt) "wild": small forest animals, src/npc/forestLife.ts
 

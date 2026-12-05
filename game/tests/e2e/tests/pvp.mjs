@@ -1,5 +1,6 @@
 // PvP brawl: A stands behind B and throws haymakers: B gets hit (toast, dignity, knocked down), A sees B go
-// down. The swing is retried (max 8) until one lands.
+// down. The swing is retried (max 8) until one lands. (fight2) Then a low kick (move code on the wire, lands on
+// the legs) and a guard (seen by A, blocks A's cross on B's side).
 import { chromium } from "playwright";
 import { GPU_ARGS, check, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -25,6 +26,12 @@ check(!!placed, "B is 1.2 m in front of A (as A sees it)");
 const face = () => A.evaluate(() => { const p = window.__levi.state.player; p.yaw = 0; p.vx = p.vz = 0; });
 const bInfo = () => B.evaluate(() => { const s = window.__levi.state; return { energy: +s.stats.energy.toFixed(1), dignity: s.brawl?.dignity, down: +(s.brawl?.downT ?? 0).toFixed(2), toasts: [...document.querySelectorAll(".toasts *")].map((e) => e.textContent).slice(-3) }; });
 console.log("B before", await bInfo());
+// (freeze) fight2: a haymaker floors with p ~0.5 unless the victim is groggy; make the knock-down deterministic
+if (!(await B.evaluate(() => !!window.__levi.state.brawl))) { // the brawl state is made on first use
+  await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
+  await until(B, () => !!window.__levi.state.brawl, null, 3000);
+}
+await B.evaluate(() => { const b = window.__levi.state.brawl; if (b) b.groggy = 0.7; });
 // B's side of a landed hit: dignity drops / knocked down
 const isHit = () => { const b = window.__levi.state.brawl; return !!b && (b.dignity < 100 || b.downT > 0); };
 // swing flag on the wire: sample B's view of A while the swing runs (2-bit code in bits 13-14: 2 = haymaker)
@@ -55,5 +62,47 @@ console.log("A sees B", aSees, "A heat", heat);
 check(!!downSeen, "A sees B knocked down");
 check(heat > 0, `A's heat went up (${(heat ?? 0).toFixed(1)})`);
 await Promise.all([shot(B, "B"), shot(A, "A")]);
+
+// (fight2) kicks and the guard. B back on its feet 1.0 m in front of A; A throws a low kick: B sees the kick's move
+// code on the wire (bits 9-11 = 4) and takes it on the legs. Then B holds a guard: A's cross is blocked on B's side.
+const placeB = async (d) => {
+  await B.evaluate(({ x, z, d }) => { const L = window.__levi, s = L.state; if (s.brawl) { s.brawl.downT = 0; s.brawl.dignity = 100; s.brawl.swing = null; s.brawl.grace = 0; } L.commands.push({ type: "teleport", x, z: z - d }); }, { ...sp, d });
+  await A.evaluate(({ x, z }) => { const L = window.__levi; L.commands.push({ type: "teleport", x, z }); if (L.state.brawl) L.state.brawl.swing = null; }, sp);
+  return until(A, ({ x, z, d }) => { const r = [...window.__leviNet.remotes.map.values()][0]; return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - (z - d)) < 0.3 && !(r.cur.flags & 32768); }, { ...sp, d }, 15000);
+};
+const hasFight2 = await A.evaluate(() => !!window.__leviBrawl);
+if (!hasFight2) console.log("(no fight2 build: kick / guard checks skipped)");
+else {
+  await until(B, () => !(window.__levi.state.brawl?.downT > 0), null, 15000);
+  check(!!(await placeB(1.0)), "B is back up, 1.0 m in front of A");
+  let kicked = false, code = 0;
+  for (let n = 0; n < 4 && !kicked; n++) {
+    const codeP = until(B, () => { const r = [...window.__leviNet.remotes.map.values()][0]; return ((r?.cur?.flags ?? 0) >> 9) & 7 || 0; }, null, 2000);
+    await A.evaluate(() => { const L = window.__levi, p = L.state.player; p.yaw = 0; p.vx = p.vz = 0; L.commands.push({ type: "brawl", cmd: { a: "swing", kind: "punch", move: "lowkick" } }); });
+    code = (await codeP) ?? code;
+    kicked = !!(await until(B, () => { const b = window.__levi.state.brawl; return !!b && (b.dignity < 100 || b.downT > 0); }, null, 2500));
+    await until(A, () => !window.__levi.state.brawl?.swing, null, 3000);
+  }
+  check(code === 4, `B saw A's low kick on the wire (move code ${code})`);
+  const leg = await B.evaluate(() => window.__levi.state.brawl?.react?.zone ?? (window.__levi.state.brawl?.downT > 0 ? "leg?" : null));
+  check(kicked, `A's low kick landed on B (zone ${leg})`);
+  // guard
+  await until(B, () => !(window.__levi.state.brawl?.downT > 0), null, 15000);
+  check(!!(await placeB(0.9)), "B up again, 0.9 m in front, facing A");
+  await B.evaluate(() => { const L = window.__levi; L.state.player.yaw = Math.PI; L.state.brawl.grace = 0; L.commands.push({ type: "brawl", cmd: { a: "guard", on: true } }); });
+  const guardSeen = await until(A, () => { const r = [...window.__leviNet.remotes.map.values()][0]; return (((r?.cur?.flags ?? 0) >> 9) & 7) === 1; }, null, 3000);
+  check(!!guardSeen, "A sees B's guard up (stance code 1 on the wire)");
+  let blocked = 0;
+  for (let n = 0; n < 4 && !blocked; n++) {
+    await B.evaluate(() => { const L = window.__levi; L.state.player.yaw = Math.PI; });
+    await A.evaluate(() => { const L = window.__levi, p = L.state.player; p.yaw = 0; p.vx = p.vz = 0; L.commands.push({ type: "brawl", cmd: { a: "swing", kind: "punch", move: "cross" } }); });
+    await until(A, () => !window.__levi.state.brawl?.swing, null, 3000);
+    blocked = (await until(B, () => window.__levi.state.brawl?.blocks ?? 0, null, 2000)) ?? 0;
+  }
+  const bState = await B.evaluate(() => ({ down: window.__levi.state.brawl.downT, blocks: window.__levi.state.brawl.blocks ?? 0 }));
+  check(blocked > 0 && !(bState.down > 0), `B's guard blocked A's cross (blocks ${bState.blocks}, down ${bState.down})`);
+  await B.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "guard", on: false } }));
+  await Promise.all([shot(B, "B_guard"), shot(A, "A_guard")]);
+}
 checkNoErrors("A", A); checkNoErrors("B", B);
 await finish(browser);

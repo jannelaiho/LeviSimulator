@@ -133,6 +133,7 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
 .tc[data-m=foot] .x3.ft{display:flex} /* (touch4) KICK / GUARD on foot */
+html.tc-cov .tc .x3{display:none!important} /* (touch4) phone / menu / pack view up: KICK / GUARD and the other mode buttons step aside like HIT / JUMP do */
 .tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
 .tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}

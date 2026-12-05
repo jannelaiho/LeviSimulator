@@ -22,6 +22,7 @@ import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
+import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // (solid) turns along walls / fences, stays off the lake ice
 import { audio } from "../audio";
 
 /** Minutes of outdoor play away from the village between random encounters (uniform in [min, max]). */
@@ -55,7 +56,7 @@ export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt"
 
 type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down" | "killed"; // (hunt) killed: lies there for good
 
-export interface Bear extends Body {
+export interface Bear extends Body, NavMem { // (solid) + steering memory
   active: boolean;
   state: State;
   /** time in the current state */
@@ -770,6 +771,11 @@ export class Bears {
 
     if (b.state === "down" || b.state === "killed") return;
     // move
+    // (solid) rounding a building / fence it ran into: head along it for a moment
+    if (want > 0 && navBusy(b)) {
+      face = navFace(b, face, dt);
+      if (navBusy(b)) turn = Math.max(turn, 5);
+    }
     b.yaw += angDiff(b.yaw, face) * k(turn);
     if (b.sit > 0.3 || b.rear > 0.4) want = 0;
     b.v += (want - b.v) * k(want > b.v ? 2.2 : 4);
@@ -783,9 +789,12 @@ export class Bears {
   /** Move with building / tree-trunk collision. */
   private move(c: Ctx, b: Bear, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
-    V.set(b.x + mx, 0, b.z + mz);
-    c.world.collide(V, b.r);
-    let x = V.x, z = V.z;
+    // (solid) was World.collide alone (a bare push-out): animalMove = the same collision + the memory navFace() steers by, and no lake ice
+    const ox = b.x, oz = b.z;
+    animalMove(c.world, b, mx, mz, b.r, b, c.dt, false, true);
+    let x = b.x, z = b.z;
+    b.x = ox;
+    b.z = oz;
     forestRegistry.current?.eachTrunk(x, z, 1.2, (tx, tz, tr) => {
       const ddx = x - tx, ddz = z - tz;
       const dd = Math.hypot(ddx, ddz), m = tr + 0.6;

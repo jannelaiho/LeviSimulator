@@ -19,6 +19,8 @@ export interface SimWorld {
   isOnRoad(x: number, z: number): boolean;
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
   collide(pos: Vec3, radius: number): boolean;
+  /** (solid) on foot only: pushes pos out of lamp posts and sign / flag / banner poles (src/world/thinSolids.ts). Optional: absent = none. */
+  collideThin?(pos: Vec3, radius: number): boolean;
   /** (banks) metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
   snowBankAt?(x: number, z: number): number;
   liftPath(liftId: string): LiftPath | null;
@@ -92,6 +94,8 @@ export interface PlayerState {
   airTime: number;
   /** (gait) on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
   jumpWind?: number;
+  /** (jumphold) seconds of extra lift left while Space stays held after takeoff: hold longer = jump higher */
+  jumpBoost?: number;
   pisteId: string | null;
   onRoad: boolean;
   /** Air trick in progress (sim/tricks.ts; absent on old saves) */
@@ -190,6 +194,8 @@ export interface SimState {
   xc?: import("./xc").XcState;
   /** (coat) narikka: jacket checked at a venue, ticket, cold / sweat (sim/coat.ts; old saves lack it) */
   coat?: import("./coat").CoatState;
+  /** (tours) day trips: the paid booking, personal bests, trip memories (src/tours/state.ts; old saves lack it) */
+  tours?: import("../tours/state").ToursState;
 }
 
 /** Continuous input sampled each tick. */
@@ -198,6 +204,8 @@ export interface SimInput {
   right: number; // -1..1 (D/A)
   run: boolean;
   jump: boolean;
+  /** (jumphold) Space is still held: a jump keeps rising for a moment (sim/physics.ts) */
+  jumpHeld?: boolean;
   /** Camera yaw, so walking is camera-relative */
   camYaw: number;
   /** Held Space while driving (sim/vehicle.ts) */

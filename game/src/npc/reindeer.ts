@@ -14,6 +14,7 @@ import { carProfile, COM_H, DeerBody, type CarProxy } from "./deerTumble";
 import type { FightState } from "./common";
 import { RoadNet } from "./roads";
 import { angDiff, clamp, Rng } from "./rng";
+import { animalMove, NAV } from "./animalNav"; // (solid) props, fences, parked cars and trunks are solid for the herd too
 import { OUT as WALL, wallsOf } from "./walls"; // (navcol) keep the herd out of buildings
 
 const MAX_DEER = 36;
@@ -272,6 +273,9 @@ export class Reindeer {
         d.x = WALL.x;
         d.z = WALL.z;
       }
+      // (solid) nor inside a prop / fence / parked car (it used to graze standing in one)
+      P.set(d.x, 0, d.z);
+      if (this.world.collide(P, 0.6) && Number.isFinite(P.x + P.z)) (d.x = P.x), (d.z = P.z);
       d.y = this.world.heightAt(d.x, d.z);
       d.yaw = r.next() * 6.28;
       d.v = 0;
@@ -441,8 +445,11 @@ export class Reindeer {
         d.t = 2;
       }
       if (!d.walking) d.v = Math.max(0, d.v - dt);
-      d.x += -Math.sin(d.yaw) * d.v * dt;
-      d.z += -Math.cos(d.yaw) * d.v * dt;
+      // (solid) was a bare d.x += …: now kept out of props / fences / parked cars / trunks, turning along what it meets
+      if (d.v > 0.01 && animalMove(this.world, d, -Math.sin(d.yaw) * d.v * dt, -Math.cos(d.yaw) * d.v * dt, 0.5 * d.scale, null, dt)) {
+        const s = Math.sin(d.yaw) * NAV.nz - Math.cos(d.yaw) * NAV.nx >= 0 ? 1 : -1;
+        d.yaw += angDiff(d.yaw, Math.atan2(NAV.nz * s, -NAV.nx * s)) * Math.min(1, dt * 3);
+      }
       // (navcol) buildings are solid: slide along the wall and turn along it (a herd target behind a cabin moves out)
       if (wallsOf(this.world).pushOut(d.x, d.z, 0.7 * d.scale)) {
         d.x = WALL.x;

@@ -7,6 +7,7 @@
 //  - blue / orange marker stakes (instanced), distance plates every 500 m (one atlas, one merged mesh)
 //  - lit sections (valaistu latu): lamp posts with warm heads, halos and a few real lights
 //  - trail map boards, start / finish banner, turnaround sign, a kota (Lappish hut) with a fire
+import { thinPoles } from "./thinSolids"; // (solid)
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
@@ -401,6 +402,7 @@ export class XcTracks {
     const warm = new THREE.Color("#ffd9a0");
     lamps.forEach((l, i) => {
       wood.add(LPOLE, place(l.x, l.y + 3, l.z, 0));
+      thinPoles.push(l.x, l.z, 0.09); // (solid) trail lamp post
       // arm reaches over the track (towards the trail centre); local -z is forward of yaw
       const yawIn = Math.atan2(-(Math.sin(l.yaw)), -(Math.cos(l.yaw))); // forward = (sin(yaw), cos(yaw)) points to the trail
       wood.add(ARM, place(l.x + Math.sin(l.yaw) * 0.55, l.y + 6.02, l.z + Math.cos(l.yaw) * 0.55, yawIn));

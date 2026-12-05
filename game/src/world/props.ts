@@ -11,12 +11,13 @@ import { VILLAGE } from "./town";
 import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
 import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
-import { polylineLength, rng, walkPolyline } from "./util";
+import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { BUDGET } from "../render/budget"; // (mobile)
 import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, slopeMapView, type SlopeMapView } from "./slopeMap"; // (slopemap)
 import { LOW_END } from "../ui/device"; // (slopemap)
+import { thinPoles } from "./thinSolids"; // (solid) poles a walker bumps into
 import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (slopemap) lit XC trails on the board
 
 const CHUNK = 300;
@@ -957,6 +958,7 @@ export class Props {
     this.occ.add(x, z, h * 0.22);
     this.avoid.push(x, z, h * 0.3);
     this.glow.add(x, z, h * 0.8, 0.25);
+    thinPoles.push(x, z, 0.12 + h * 0.02); // (solid) the trunk, not the skirt of branches
     this.count("decoratedTrees");
   }
 
@@ -1051,6 +1053,7 @@ export class Props {
     if (this.free(bx, bz, 2, 0.5)) {
       const yaw = Math.atan2(x - bx, z - bz);
       for (const s of [-1.7, 1.7]) this.put(P.pole(2.6, 0.05, C("#ddd")), bx + Math.cos(yaw) * s, bz - Math.sin(yaw) * s, 0);
+      for (const s of [-1.7, 1.7]) thinPoles.push(bx + Math.cos(yaw) * s, bz - Math.sin(yaw) * s, 0.05); // (solid)
       this.signQuad("welcome", 3.4, 0.85, bx, bz, this.y(bx, bz) + 2.1, yaw);
       this.occ.add(bx, bz, 2);
     }
@@ -1176,6 +1179,7 @@ export class Props {
           if (!this.free(px, pz, 0.3, 0.3, true)) continue;
           const py = this.y(px, pz);
           this.put(P.pole(8, 0.05, C("#e9ecef")), px, pz, 0, { builder: this.far });
+          thinPoles.push(px, pz, 0.06); // (solid) flag pole
           const yaw = Math.atan2(sx, sz) + Math.PI / 2 + (r() - 0.5) * 0.4;
           // flag hangs off the pole, offset along its own x (cloth: flutters in the wind, see render/flagCloth.ts)
           this.flagCloth(flags[i], 1.8, 1.2, px, pz, py + 7.2, yaw);
@@ -1237,6 +1241,7 @@ export class Props {
           if (!this.free(ox, oz, 1.8, 0.5, true)) continue;
           const gy = this.y(ox, oz);
           for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#222")), ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0);
+          for (const s of [-1.6, 1.6]) thinPoles.push(ox + Math.cos(yaw) * s, oz - Math.sin(yaw) * s, 0.05); // (solid) banner poles
           this.signQuad("slow", 3.2, 0.8, ox, oz, gy + 1.65, yaw);
           this.occ.add(ox, oz, 1.8);
           this.count("slowBanners");
@@ -1262,8 +1267,16 @@ export class Props {
         const t = s / el;
         const [x, z] = P0(u0 + (u1 - u0) * t, v0 + (v1 - v0) * t);
         if (this.q.nearBuilding(x, z, 0.5) || this.q.isOnRoad(x, z)) continue;
+        // (solid) the net is now a barrier, so it is left open where a marked run comes through (NPC skiers follow the runs' centrelines)
+        let onRun = false;
+        for (const ps of this.f.pistes) {
+          if (onRun || ps.type !== "downhill" || ps.area) continue;
+          for (let i = 1; i < ps.points.length && !onRun; i++) onRun = distSqToSegment(x, z, ps.points[i - 1][0], ps.points[i - 1][1], ps.points[i][0], ps.points[i][1]) < 14 * 14;
+        }
+        if (onRun) continue;
         const yaw = Math.atan2((u1 - u0) * dx + (v1 - v0) * sx, (u1 - u0) * dz + (v1 - v0) * sz) + Math.PI / 2;
         this.put(P.schoolFence, x, z, yaw);
+        this.q.addBox(x, z, 1.25, 0.06, yaw); // (solid) the orange net is a barrier; the bottom side of the rectangle is open
         this.count("skiSchoolFence");
       }
     }
@@ -1271,6 +1284,7 @@ export class Props {
     if (this.free(hx, hz, 1.8, 0.5, true)) {
       const yaw = Math.atan2(-dx, -dz);
       for (const s of [-1.6, 1.6]) this.put(P.pole(2.2, 0.04, C("#ddd")), hx + Math.cos(yaw) * s, hz - Math.sin(yaw) * s, 0);
+      for (const s of [-1.6, 1.6]) thinPoles.push(hx + Math.cos(yaw) * s, hz - Math.sin(yaw) * s, 0.05); // (solid)
       this.signQuad("skischool", 3.2, 0.8, hx, hz, this.y(hx, hz) + 1.7, yaw);
       this.occ.add(hx, hz, 1.8);
     }
@@ -1714,6 +1728,9 @@ export class Props {
             if (!this.free(x, z, 1.0, 0.6)) continue;
             this.kBegin(x, z);
             this.put(P.fence, x, z, yawOut + Math.PI);
+            // (solid) a wooden fence blocks: walkers, slow skiers, animals. Inside kBegin / kEnd, so a car or a fast
+            // skier that knocks the segment over also removes its box. The door path (|s| < 2) stays open.
+            this.q.addBox(x, z, 1.05, 0.1, yawOut + Math.PI);
             this.kEnd("fence", 0.3, yawOut + Math.PI, 1.0);
             this.occ.add(x, z, 0.9);
             this.count("fenceSegments");

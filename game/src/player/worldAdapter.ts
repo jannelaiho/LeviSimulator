@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { PisteData, World } from "../types";
 import type { LiftPath, SimWorld, Vec3 } from "../sim";
+import { collideThin } from "../world/thinSolids"; // (solid) lamp posts and poles: on foot only
 
 export function makeSimWorld(world: World): SimWorld {
   const tmpN = new THREE.Vector3();
@@ -45,6 +46,7 @@ export function makeSimWorld(world: World): SimWorld {
       pos.z = tmpP.z;
       return hit;
     },
+    collideThin: (pos: Vec3, r: number) => collideThin(pos, r), // (solid)
     snowBankAt: (x, z) => world.snowBankAt?.(x, z) ?? 0, // (banks)
     liftPath(id: string) {
       if (paths.has(id)) return paths.get(id)!;

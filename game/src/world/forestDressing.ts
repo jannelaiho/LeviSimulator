@@ -15,6 +15,8 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
+import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours)
+import { tourKeepClear } from "../tours/sites"; // (tours) no logs / saplings / huts on the tour trails
 
 export const FOREST_DRESSING = true;
 const LOW = BUDGET.on;
@@ -322,6 +324,7 @@ export class ForestDressing {
     if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r) return false;
     const q = this.q;
     if (q.isOnRoad(x, z) || q.pisteAt(x, z) || q.nearBuilding(x, z, r + 1)) return false;
+    if (TOURS_ENABLED && tourKeepClear(x, z, r)) return false; // (tours)
     if (r > 0.6 && q.obstacleNear(x, z, r)) return false;
     return true;
   }
@@ -447,7 +450,7 @@ export class ForestDressing {
       if (this.ok(ax, az, 3.5) && this.clearOfTrunks(ax, az, 3.2) && this.flat(ax, az, 3)) {
         this.put(out, K.Hut, ax, az, ayaw, 1, 1, 1, 0, -0.1);
         this.put(out, K.Woodpile, ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, ayaw + Math.PI / 2, 1, 1, 1, 0, -0.05);
-        if (!this.solid.has(key)) this.q.addBox(ax, az, 2.2, 1.7, ayaw), this.solid.add(key);
+        if (!this.solid.has(key)) this.q.addBox(ax, az, 2.2, 1.7, ayaw), this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2), this.solid.add(key); // (solid) + its woodpile
       }
     } else if (r < 0.04) {
       if (this.ok(ax, az, 1.6) && this.clearOfTrunks(ax, az, 1.4)) {
@@ -456,6 +459,8 @@ export class ForestDressing {
       }
     } else if (r < 0.085) {
       // a reindeer fence line across the cell
+      const fenceNew = !this.solid.has(key); // (solid) the wire fence blocks (boxes added once per cell); walk round its end
+      this.solid.add(key);
       let x = ax, z = az;
       const fx = Math.cos(ayaw), fz = -Math.sin(ayaw);
       let px = NaN, pz = NaN;
@@ -475,12 +480,16 @@ export class ForestDressing {
           S.set(l, 1, 1);
           M.compose(P, Q, S);
           for (let i = 0; i < 16; i++) out[K.Rail].push(M.elements[i]);
+          if (fenceNew) this.q.addBox((x + px) / 2, (z + pz) / 2, l / 2, 0.06, Math.atan2(-(z - pz), x - px)); // (solid)
         }
         px = x;
         pz = z;
       }
     } else if (r < 0.12) {
-      if (this.ok(ax, az, 1.2) && this.clearOfTrunks(ax, az, 1.1)) this.put(out, K.Woodpile, ax, az, ayaw, 1, 1, 1, 0, -0.05);
+      if (this.ok(ax, az, 1.2) && this.clearOfTrunks(ax, az, 1.1)) {
+        this.put(out, K.Woodpile, ax, az, ayaw, 1, 1, 1, 0, -0.05);
+        if (!this.solid.has(key)) this.q.addBox(ax, az, 1.0, 0.5, ayaw), this.solid.add(key); // (solid) a stacked woodpile
+      }
     }
     return this.pack(out);
   }

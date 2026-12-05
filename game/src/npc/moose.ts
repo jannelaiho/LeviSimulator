@@ -23,6 +23,7 @@ import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
 import type { PlayerHit } from "./fight";
 import { angDiff, clamp, Rng } from "./rng";
 import { forestRegistry } from "../world/trees";
+import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // (solid) turns along walls / fences, stays off the lake ice
 import { RoadNet } from "./roads";
 import type { Vehicles } from "./vehicles";
 import { audio } from "../audio";
@@ -68,7 +69,7 @@ type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "ki
 /** (hunt) weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
 export const MOOSE_KILL = 9;
 
-export interface Moose extends Body {
+export interface Moose extends Body, NavMem { // (solid) + steering memory
   active: boolean;
   /** (hunt) weapon damage taken (>= MOOSE_KILL: dead) */
   wound: number;
@@ -1166,6 +1167,11 @@ export class MooseHerd {
     m.hackle += (hack - m.hackle) * k(3);
 
     if (m.state === "down" || m.state === "killed") return;
+    // (solid) rounding a building / fence it ran into: head along it for a moment
+    if (want > 0 && navBusy(m)) {
+      face = navFace(m, face, dt);
+      if (navBusy(m)) turn = Math.max(turn, 4);
+    }
     m.yaw += angDiff(m.yaw, face) * k(turn);
     if (m.roll > 0.3) want = 0;
     m.v += (want - m.v) * k(want > m.v ? 1.8 : 3.5);
@@ -1209,10 +1215,14 @@ export class MooseHerd {
   };
   private move(c: Ctx, m: Moose, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
-    V.set(m.x + mx, 0, m.z + mz);
-    c.world.collide(V, m.r);
-    this.mvX = V.x;
-    this.mvZ = V.z;
+    // (solid) was World.collide alone (a bare push-out: it slid along a wall while facing it). animalMove is the same
+    // collision plus the memory navFace() steers by, and keeps a moose off the lake ice. Trunks as before, below.
+    const ox = m.x, oz = m.z;
+    animalMove(c.world, m, mx, mz, m.r, m, c.dt, false, true);
+    this.mvX = m.x;
+    this.mvZ = m.z;
+    m.x = ox;
+    m.z = oz;
     forestRegistry.current?.eachTrunk(this.mvX, this.mvZ, 1.2, this.trunkCb);
     const x = this.mvX, z = this.mvZ;
     if (!Number.isFinite(x + z) || Math.hypot(x - m.x, z - m.z) > 3) return;

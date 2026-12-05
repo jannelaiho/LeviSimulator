@@ -655,7 +655,7 @@ function buildItems() {
   const it = (o: Item) => o;
   return {
     woodpile: it({ name: "woodpiles", mode: "wall", r: 1.25, d: 0.55, protos: [woodpileProto(true), woodpileProto(false)], solid: [1.25, 0.32], far: true }),
-    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()] }),
+    hideBench: it({ name: "hideBenches", mode: "wall", r: 0.85, d: 0.5, protos: [hideBenchProto()], solid: [0.8, 0.22] /* (solid) */ }),
     skis: it({ name: "leaningSkis", mode: "wall", r: 0.6, d: 0.4, protos: [skisProto()] }),
     thermo: it({ name: "thermometers", mode: "onwall", r: 0.2, d: 1.6, protos: [thermometerProto()] }),
     antlers: it({ name: "antlers", mode: "onwall", r: 0.6, d: 2.4, protos: [antlersProto()] }),
@@ -682,7 +682,7 @@ function buildItems() {
     flag: it({ name: "flagpoles", mode: "free", r: 0.6, protos: [flagpoleProto()], cloth: { proto: pennantProto(), y: PENNANT_Y }, solid: 0.15, far: true }),
     picnic: it({ name: "picnicTables", mode: "free", r: 1.4, protos: [picnicProto()], solid: [0.95, 0.85], align: true }),
     swing: it({ name: "swings", mode: "back", r: 2.0, protos: [swingProto()], paints: ["#3b6fb0", "#d12a2a", "#2a8a3a", "#e0b020"], solid: [1.7, 0.2], align: true }),
-    carpetRack: it({ name: "carpetRacks", mode: "back", r: 1.6, protos: [carpetRackProto()], align: true }),
+    carpetRack: it({ name: "carpetRacks", mode: "back", r: 1.6, protos: [carpetRackProto()], solid: [1.45, 0.08] /* (solid) the rails are at chest height */, align: true }),
     waste: it({ name: "wasteShelters", mode: "free", r: 1.9, protos: [wasteShelterProto()], solid: [1.6, 0.85], align: true, far: true }),
     bike: it({ name: "buriedBikes", mode: "free", r: 0.9, protos: [buriedBikeProto(71), buriedBikeProto(72)], paints: ["#d12a2a", "#1f5fd1", "#222222", "#e8e8e8", "#2a8a3a", "#c9a24a"], align: true }),
     bikeShelter: it({ name: "bikeShelters", mode: "free", r: 2.1, protos: [bikeShelterProto()], solid: [1.75, 0.95], align: true, far: true }),

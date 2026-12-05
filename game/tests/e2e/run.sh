@@ -20,7 +20,7 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script
   rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" "${E2E_OUT:?}/shots/${n:?}"_*.png # this test's files of the last run
   start=$(date +%s)
   echo "[$(date +%H:%M:%S)] start: $n" # (fix3)
-  once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g sh /private/tmp/claude-501/s/444457841775/scratchpad/brun.sh node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
+  once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
   good() { [ "$rc" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$log" && grep -q -E "${V}(ALL OK|SKIP )" "$log"; }
   once 1; tries=1
   if ! good && [ "${E2E_RETRY:-0}" -ge 1 ]; then mv "$log" "$E2E_OUT/$n.try1.log"; once 2; tries=2; fi
@@ -37,51 +37,63 @@ WORKERS=${2:-${E2E_WORKERS:-3}}
 export E2E_BASE E2E_OUT
 mkdir -p "$E2E_OUT/shots"
 rm -f "${E2E_OUT:?}/times.txt" "${E2E_OUT:?}/summary.md"
-JOBS=$E2E_OUT/jobs.txt
+JOBS=$E2E_OUT/jobs.txt; SERIAL=$E2E_OUT/jobs-serial.txt; ALL=$E2E_OUT/jobs-all.txt
 # name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/      longest first
+# (order: the measured times of the 2026-12-06 runs; longest first, so the pool ends evenly)
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
 grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
-police   low  police.mjs
-flow     full flow.mjs
-shotski  full shotski.mjs
-music    low  conga-music.mjs
-clock    low  clock.mjs
-sanity   low  sanity.mjs
-conga    low  conga.mjs
-hunt     low  hunt.mjs
-ride-basic  low  ride-basic.mjs
-ride-smart  low  ride-smart.mjs
-ride-ends   low  ride-ends.mjs
-ride-herds  low  ride-herds.mjs
-ridetch  low  ride-touch.mjs
-ios      full ios.mjs
-touch    full touch.mjs
-feed     low  feed.mjs
-clock2   low  clock-happenings.mjs
-pvp      low  pvp.mjs
-sit      low  sit.mjs
-sledhill low  sledhill.mjs
-climb    low  climb.mjs
-climb2-hop  low  climb2-hop.mjs
-climb2-car  low  climb2-car.mjs
-climb2-top  low  climb2-top.mjs
-bus-line    low  bus-line.mjs
-bus-torch   low  bus-torch.mjs
-things   low  things.mjs
-sweepfix low  sweepfix.mjs
-knock    low  knock.mjs
-snowball full snowball.mjs
-daily    low  daily.mjs
-radio    low  radio.mjs
-wxseason low  weather-season.mjs
-social   low  social.mjs
-voice    low  voice.mjs
-skirob   low  skirob.mjs
+sledhill-flow  low  sledhill-flow.mjs
+sledhill-run   low  sledhill-run.mjs
+sledhill-tube  low  sledhill-tube.mjs
+sledhill-kids  low  sledhill-kids.mjs
+sit            low  sit.mjs
+ride-smart     low  ride-smart.mjs
+sweepfix       low  sweepfix.mjs
+bus-line       low  bus-line.mjs
+social         low  social.mjs
+radio          low  radio.mjs
+climb2-top     low  climb2-top.mjs
+ride-ends      low  ride-ends.mjs
+knock          low  knock.mjs
+ride-herds     low  ride-herds.mjs
+ridetch        low  ride-touch.mjs
+climb2-car     low  climb2-car.mjs
+clock          low  clock.mjs
+police         low  police.mjs
+climb2-hop     low  climb2-hop.mjs
+touch          full touch.mjs
+hunt           low  hunt.mjs
+snowball       full snowball.mjs
+ride-basic     low  ride-basic.mjs
+feed           low  feed.mjs
+daily          low  daily.mjs
+sanity         low  sanity.mjs
+pvp            low  pvp.mjs
+climb          low  climb.mjs
+sledhill-mp    low  sledhill-mp.mjs
+shotski        full shotski.mjs
+flow           full flow.mjs
+wxseason       low  weather-season.mjs
+conga          low  conga.mjs
+voice          low  voice.mjs
+bus-torch      low  bus-torch.mjs
+ios            full ios.mjs
+clock2         low  clock-happenings.mjs
+things         low  things.mjs
+skirob         low  skirob.mjs
 JOBS
+# serial jobs: one at a time AFTER the pool, with nothing else running. music (two clients, conga join + beat timing
+# on the audio clock) passes alone in ~26 s; with police + flow beside it B's conga join failed twice (and every
+# check after it, ~200 s of timeouts): see the "join diag" line its log prints when that happens.
+grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$SERIAL" <<'SERIAL'
+music          low  conga-music.mjs
+SERIAL
+cat "$JOBS" "$SERIAL" > "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
-echo "e2e: $(wc -l < "$JOBS" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers, output in $E2E_OUT"
+echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers ($(wc -l < "$SERIAL" | tr -d ' ') of them alone after the pool), output in $E2E_OUT"
 T0=$(date +%s)
 xargs -P "$WORKERS" -L 1 sh "$HERE/run.sh" --one < "$JOBS"
+[ -s "$SERIAL" ] && xargs -P 1 -L 1 sh "$HERE/run.sh" --one < "$SERIAL"
 TOTAL=$(( $(date +%s) - T0 ))
 echo "total ${TOTAL}s" >> "$E2E_OUT/times.txt"
 cat "$E2E_OUT/times.txt"
@@ -105,8 +117,8 @@ while read -r n rest; do
   elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed once, passed on the second run)"
   else res="ok"; fi
   echo "| $n | $res | ${secs:-?} | ${tries:-?} |" >> "$SUM"
-done < "$JOBS"
-logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$JOBS")
+done < "$ALL"
+logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$ALL")
 counts="checks: $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}PASS ") passed, $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}FAIL ") failed"
 echo "$counts"
 [ -n "$skipped" ] && (cd "$E2E_OUT" && grep -H -E "${V}SKIP " $logs 2>/dev/null | cut -c1-320)

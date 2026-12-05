@@ -35,6 +35,7 @@ import {
 } from "./proto";
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
+import { CallManager, type PhoneLike } from "./calls"; // (call)
 
 export type VoiceMode = "ptt" | "open" | "listen";
 export type VoiceStatus = "off" | "starting" | "on" | "unavailable" | "resting" | "nomic" | "offline";
@@ -50,6 +51,8 @@ export interface VoiceOptions {
   hudRoot: HTMLElement;
   /** the character being played (mutes are saved per character) */
   profileId: () => string;
+  /** (call) the in-game phone (created after voice is installed: a getter) */
+  phone?: () => PhoneLike | null;
 }
 
 interface Settings {
@@ -90,6 +93,11 @@ class Peer {
   lp: BiquadFilterNode | null = null;
   gain: GainNode | null = null;
   pan: PannerNode | null = null;
+  /** (call) phone path for a call partner: band-pass 300-3400 Hz, compressor, not positional */
+  ph: AudioNode[] = [];
+  phGain: GainNode | null = null;
+  /** (call) the microphone is on this connection's sender */
+  sending = false;
   an: AnalyserNode | null = null;
   buf: Float32Array<ArrayBuffer> | null = null;
   speaking = 0;
@@ -107,7 +115,7 @@ class Peer {
     } catch {
       /* closed */
     }
-    for (const n of [this.src, this.lp, this.gain, this.pan, this.an]) n?.disconnect();
+    for (const n of [this.src, this.lp, this.gain, this.pan, this.an, ...this.ph]) n?.disconnect();
     if (this.el) {
       this.el.pause();
       this.el.srcObject = null;
@@ -155,6 +163,8 @@ export class VoiceSystem {
   private v = new THREE.Vector3();
   /** every SDP this client sent / received (debug + e2e privacy check) */
   readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
+  /** (call) phone calls between two players in the room */
+  readonly calls: CallManager;
 
   constructor(private o: VoiceOptions) {
     voiceHook.on = (m) => this.onMessage(m);
@@ -163,6 +173,7 @@ export class VoiceSystem {
     Object.assign(this.cueRoot.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });
     o.hudRoot.append(this.cueRoot);
     this.ui = mountVoiceUi(this);
+    this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId); // (call)
     this.bindKeys();
     document.addEventListener("visibilitychange", () => this.onVisibility());
     addEventListener("pagehide", () => this.disable(true));
@@ -220,6 +231,22 @@ export class VoiceSystem {
       this.ui.refresh();
     });
   }
+  // (call) ---------------------------------------------------------
+  get net(): Net {
+    return this.o.net;
+  }
+  get inTrip(): boolean {
+    return this.o.active();
+  }
+  /** (call) dial / answer: a click, so the microphone may be asked for now (refused = the call is one way) */
+  callMic(): void {
+    if (this.micDenied && !this.mic) this.micDenied = false; // an explicit call: one more try
+    this.tryTalk();
+  }
+  /** (call) the call partner can hear us (or the microphone prompt is still open) */
+  callCanSend(): boolean {
+    return this.isTalker || this.micAsking;
+  }
   get transmitting(): boolean {
     return this.talkingNow;
   }
@@ -244,6 +271,7 @@ export class VoiceSystem {
 
   /** Voice off: close every connection, release the microphone, tell the server (it then refuses signalling). */
   disable(keepSetting = false): void {
+    this.calls.hangup(); // (call)
     for (const p of this.peers.values()) p.close();
     this.peers.clear();
     this.closeMic();
@@ -284,7 +312,7 @@ export class VoiceSystem {
     if (this.mic) {
       this.closeMic();
       await this.openMic();
-      for (const p of this.peers.values()) if (p.tx) void p.tx.sender.replaceTrack(this.talkingNow ? this.micTrack() : null).catch(() => undefined);
+      for (const p of this.peers.values()) p.sending = false; // (call) frame() puts the new track on
     }
   }
 
@@ -433,12 +461,17 @@ export class VoiceSystem {
         talk = now - this.gateOpen < 450 || this.ptt || this.touchTalk;
       }
     }
-    if (talk !== this.talkingNow) {
-      this.talkingNow = talk;
-      const tr = talk ? this.micTrack() : null;
-      for (const p of this.peers.values()) if (p.tx && !p.closed) void p.tx.sender.replaceTrack(tr).catch(() => undefined);
+    this.talkingNow = talk;
+    // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
+    const cp = this.calls.livePeer;
+    const callSend = !!cp && !!this.mic && this.settings.mode !== "listen" && !this.calls.muted;
+    for (const p of this.peers.values()) {
+      const want = !!this.mic && (talk || (callSend && p.id === cp));
+      if (want === p.sending || !p.tx || p.closed) continue;
+      p.sending = want;
+      void p.tx.sender.replaceTrack(want ? this.micTrack() : null).catch(() => undefined);
     }
-    this.ui.live(!!this.mic, talk); // (voice2) the chip shows while the microphone is open
+    this.ui.live(!!this.mic, talk || callSend); // (voice2) the chip shows while the microphone is open
     this.spatial();
     if (now - this.tickT > 250) {
       this.tickT = now;
@@ -486,6 +519,9 @@ export class VoiceSystem {
       cands.push({ id, d: this.dist(st, id).d });
     }
     const want = pickPeers(cands, new Set(this.peers.keys()));
+    // (call) the call partner is connected at any distance (on top of the nearest few)
+    const cp = this.calls.livePeer;
+    if (cp && this.voiceOn.has(cp) && !this.isMuted(cp)) want.add(cp);
     // credentials only while there is someone to connect to (refresh ~3 min before they expire)
     if ((want.size || this.peers.size) && (!this.ice || now > this.iceExp - 180_000) && now - this.iceAsked > 20_500 && now > this.restT) {
       this.iceAsked = now;
@@ -540,7 +576,9 @@ export class VoiceSystem {
     const w = innerWidth, h = innerHeight;
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
-      const k = voiceGain(g.d, g.muffled);
+      const call = id === this.calls.livePeer; // (call) the call partner: phone audio only, never doubled by the positional path
+      const k = call ? 0 : voiceGain(g.d, g.muffled);
+      p.phGain?.gain.setTargetAtTime(call ? 1.4 : 0, t, 0.05);
       if (p.gain && ctx) {
         p.gain.gain.setTargetAtTime(k, t, 0.08);
         p.lp!.frequency.setTargetAtTime(g.muffled ? 900 : 18000, t, 0.1);
@@ -550,7 +588,7 @@ export class VoiceSystem {
           pn.positionY.setTargetAtTime(g.y, t, 0.05);
           pn.positionZ.setTargetAtTime(g.z, t, 0.05);
         } else pn.setPosition(g.x, g.y, g.z);
-      } else if (p.el && !p.el.muted) p.el.volume = Math.min(1, k);
+      } else if (p.el && !p.el.muted) p.el.volume = call ? 1 : Math.min(1, k);
       // speaking cue over their head
       let lvl = 0;
       if (p.an && p.buf) {
@@ -591,9 +629,9 @@ export class VoiceSystem {
     const p = new Peer(id, this.ice);
     this.peers.set(id, p);
     // (voice2) sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
-    // when the mic arrives, replaceTrack starts it without renegotiating.
-    // The answerer takes the transceiver the offer creates (useTransceiver): one made with addTransceiver before
-    // setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere.
+    // when the mic arrives, replaceTrack starts it without renegotiating
+    // (call) the answerer takes the transceiver the offer creates (useTransceiver): one made with addTransceiver
+    // before setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere
     if (!answerer) this.useTransceiver(p, p.pc.addTransceiver("audio", { direction: this.settings.mode !== "listen" ? "sendrecv" : "recvonly" }));
     p.pc.ontrack = (e) => this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
     p.pc.onconnectionstatechange = () => {
@@ -613,11 +651,11 @@ export class VoiceSystem {
     tx.direction = send ? "sendrecv" : "recvonly";
     try {
       const opus = RTCRtpReceiver.getCapabilities?.("audio")?.codecs.filter((c) => c.mimeType.toLowerCase() === "audio/opus");
-      if (opus?.length) tx.setCodecPreferences(opus);
+      if (opus?.length) p.tx.setCodecPreferences(opus);
     } catch {
       /* keep the defaults */
     }
-    if (send && this.talkingNow && this.mic) void tx.sender.replaceTrack(this.micTrack()).catch(() => undefined);
+    p.sending = false; // frame() puts the microphone on when this connection should hear it
   }
 
   private capBitrate(p: Peer): void {
@@ -662,6 +700,18 @@ export class VoiceSystem {
         p.buf = new Float32Array(new ArrayBuffer(512 * 4));
         p.src.connect(p.an);
         p.src.connect(p.lp).connect(p.gain).connect(p.pan).connect(audio.e.master);
+        // (call) phone path (silent unless this is the call partner): 300-3400 Hz, light compression, centred
+        const hp = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
+        hp.type = "highpass";
+        hp.frequency.value = 300;
+        lp2.type = "lowpass";
+        lp2.frequency.value = 3400;
+        comp.threshold.value = -24;
+        comp.ratio.value = 3;
+        p.phGain = ctx.createGain();
+        p.phGain.gain.value = 0;
+        p.ph = [hp, lp2, comp, p.phGain];
+        p.src.connect(hp).connect(lp2).connect(comp).connect(p.phGain).connect(audio.e.master);
       } catch {
         el.muted = false; // no Web Audio: plain element playback (volume by distance, no panning)
         p.gain = null;
@@ -676,6 +726,7 @@ export class VoiceSystem {
     this.peers.delete(id);
     p.close();
     if (bye) this.o.net.client.send(["d", id, "b"]);
+    if (backoffMs && id === this.calls.livePeer) backoffMs = Math.min(backoffMs, 3000); // (call) reconnect a call quickly
     if (backoffMs) this.backoff.set(id, performance.now() + backoffMs);
     this.cues.get(id)?.remove();
     this.cues.delete(id);
@@ -720,11 +771,18 @@ export class VoiceSystem {
   private sendSignal(id: number, kind: "o" | "a", sdp: string): void {
     this.wireLog.push({ dir: "out", kind, sdp });
     if (this.wireLog.length > 50) this.wireLog.shift();
-    this.o.net.client.send(["d", id, kind, sdp]);
+    this.o.net.client.send(["d", id, kind, sdp, ...this.viaCall(id)]);
+  }
+
+  /** (call) signalling to the live call partner says so: the server then skips the range check for this pair */
+  private viaCall(id: number): string[] {
+    return id && id === this.calls.livePeer ? ["c"] : [];
   }
 
   private onMessage(m: unknown[]): void {
     switch (m[0]) {
+      case "Z":
+        return this.calls.onMessage(m); // (call)
       case "A": {
         const id = m[1];
         if (typeof id !== "number") return;
@@ -757,7 +815,7 @@ export class VoiceSystem {
             }
             // fresh credentials: the offerer restarts ICE through them; the answerer asks it to
             if (this.o.net.selfId < p.id) void this.offer(p.id, true);
-            else this.o.net.client.send(["d", p.id, "r"]);
+            else this.o.net.client.send(["d", p.id, "r", "", ...this.viaCall(p.id)]);
           }
           if (this.status !== "on") this.status = "on";
         } else {
@@ -808,7 +866,7 @@ export class VoiceSystem {
     }
     // an offer: only from a voice-on player we want right now (near, not muted, under the cap)
     if (this.isMuted(from) || !this.ice) return void this.o.net.client.send(["d", from, "b"]);
-    if (!this.peers.has(from)) {
+    if (!this.peers.has(from) && from !== this.calls.livePeer) {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
       for (const id of new Set([...this.voiceOn, from])) if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
@@ -845,6 +903,7 @@ export class VoiceSystem {
     if (document.hidden) {
       // hidden tab: nobody should be talking to an empty room, and the mic is released
       this.hadMic = !!this.mic;
+      this.calls.hangup(); // (call) a hidden tab cannot hold a call (the microphone is released)
       for (const id of [...this.peers.keys()]) this.drop(id, true);
       this.closeMic();
       this.ptt = this.touchTalk = false;

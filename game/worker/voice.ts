@@ -16,6 +16,12 @@
  * When a cap would be crossed, no new credentials are minted ("resting") and existing ones expire within the TTL.
  */
 import {
+  activeCall, // (call)
+  callLinked,
+  callOp,
+  validCall,
+  type CallSide,
+  type CallSlot,
   cleanIceServers,
   filterSdp,
   reserveBudget,
@@ -50,7 +56,7 @@ export interface VoiceEnv {
 }
 
 /** per-connection runtime voice state (in memory; the on/off flag itself lives in the attachment as `v`) */
-export interface VoiceConn {
+export interface VoiceConn extends CallSlot { // (call) CallSlot: the player's phone call state
   /** approved pairs: peer id -> last valid offer / answer (ms) */
   pairs: Map<number, number>;
   sigTok: number;
@@ -63,7 +69,7 @@ export interface VoiceConn {
 
 /** What the room hands us (structural: room.ts's Conn / Attachment fit). */
 export interface VConn {
-  a: { id: number; s: WireState | null; v?: 1; /** (voice2) has a microphone open */ vt?: 1 };
+  a: { id: number; s: WireState | null; v?: 1; /** (voice2) has a microphone open */ vt?: 1; /** (call) */ nick?: string };
   voice?: VoiceConn;
 }
 
@@ -95,10 +101,28 @@ const roomMints = new WeakMap<object, { tok: number; t: number }>();
 
 const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG_BURST, sigT: Date.now(), onT: 0, credT: 0 });
 
-/** Handles "a" / "i" / "d". Returns true if the tag was a voice message. */
+const side = (c: VConn): CallSide => ({ id: c.a.id, voice: !!c.a.v, s: vc(c) }); // (call)
+
+/** Handles "a" / "i" / "d" / "z" (call). Returns true if the tag was a voice message. */
 export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[], now: number): boolean {
-  if (!VOICE_SERVER_ON) return m[0] === "a" || m[0] === "i" || m[0] === "d"; // switched off: swallow silently
+  if (!VOICE_SERVER_ON) return m[0] === "a" || m[0] === "i" || m[0] === "d" || m[0] === "z"; // switched off: swallow silently
   switch (m[0]) {
+    case "z": {
+      // (call) ring / cancel / accept / decline / hangup: proto.ts callOp is the state machine (same room = same DO)
+      const v = vc(c);
+      v.sigTok = Math.min(SIG_BURST, v.sigTok + ((now - v.sigT) / 1000) * SIG_RATE);
+      v.sigT = now;
+      if (v.sigTok < 1) return R.strike(ws, c, 1), true;
+      v.sigTok -= 1;
+      const z = validCall(m, 1);
+      if (!z) return R.strike(ws, c, 2), true;
+      let tw: WebSocket | null = null, t: VConn | null = null;
+      for (const [w2, o] of R.conns) if (o.a.id === z.to && o.a.id) (tw = w2), (t = o);
+      const r = callOp(z.op, side(c), t ? side(t) : null, now, z.reason);
+      if (r.toA) R.send(ws, r.toA);
+      if (r.toB && tw) R.send(tw, r.toB[1] === "ring" ? [...r.toB, c.a.nick ?? ""] : r.toB);
+      return true;
+    }
     case "a": {
       const v = vc(c);
       const on = m[1] === 1;
@@ -179,8 +203,10 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
         if (approved) R.send(tw, ["D", c.a.id, "b", ""]);
         return true;
       }
+      // (call) an accepted call between exactly these two may signal at any distance in the room
+      const viaCall = m[4] === "c" && callLinked(side(c), side(t), now);
       const near = nearEnough(c.a.s, t.a.s);
-      if (!(near === true || (near === null && approved))) return true;
+      if (!(viaCall || near === true || (near === null && approved))) return true;
       if (sg.kind === "r") {
         if (approved) R.send(tw, ["D", c.a.id, "r", ""]);
         return true;
@@ -215,6 +241,16 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
     if (ws) R.save(ws, c);
   }
   if (v) {
+    // (call) a call ends when either side leaves the room or turns voice off
+    const call = activeCall(v, Date.now());
+    if (call) {
+      v.call = null;
+      for (const [w2, o] of R.conns)
+        if (o !== c && o.a.id === call.peer) {
+          if (o.voice?.call?.peer === c.a.id) o.voice.call = null;
+          R.send(w2, ["Z", "hangup", c.a.id]);
+        }
+    }
     for (const o of R.conns.values()) o.voice?.pairs.delete(c.a.id);
     v.pairs.clear();
     if (v.turnUser) void revoke(R.env, v.turnUser);

@@ -1,6 +1,6 @@
 /**
  * (cards) The lazily loaded part of the bufo cards: the catalogue, card rendering (DOM + CSS, our own frame),
- * the Bufo Album phone app (sets, pages, search, detail) and the pack opening view.
+ * the Bufo Album phone app (sets, pages, detail; search and the full grid in ./collection.ts) and the pack opening view.
  * Loaded by src/cards/index.ts the first time the album is opened. Card images load per card, only when shown.
  * Every name goes in through esc() / textContent.
  */
@@ -10,6 +10,7 @@ import type { CharCards, Copy } from "./store";
 import { doTrade, tradeOptions, type TradeOption } from "./trade";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
+import { collButtonHtml, createCollection } from "./collection"; // (coll)
 
 export interface AlbumHost {
   data: () => CharCards | null;
@@ -26,6 +27,8 @@ export interface Album {
   key: (code: string) => boolean;
   overlayKey: (code: string, e: KeyboardEvent) => boolean;
   readonly overlayOpen: boolean;
+  /** (fix3) start the pack opening now (the "open it now" offer); false when there is nothing to open */
+  openPack: () => boolean;
 }
 
 // ------------------------------------------------------------------ the catalogue
@@ -280,7 +283,7 @@ function tilt(el: HTMLElement): void {
 
 // ------------------------------------------------------------------ the album
 
-type View = { k: "home" } | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 } | { k: "search"; q: string; page: number } | { k: "card"; i: number; copy: number; from: View };
+type View = { k: "home" } | { k: "coll" } /* (coll) */ | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 } | { k: "card"; i: number; copy: number; from: View };
 const PER_PAGE = 16;
 const REPORT_GAP_MS = 0; // the card boards are quiet (no toasts): report on every close of the pack view
 
@@ -302,6 +305,11 @@ export function createAlbum(h: AlbumHost): Album {
   let pendingReport = true;
 
   const owned = (c: CharCards, i: number) => c.c[ID[i]]?.length ?? 0;
+  // (coll) the Collection view (src/cards/collection.ts): every owned card in one windowed grid
+  const coll = createCollection(
+    { N, ID, SET, RAR, setNames: CAT.sets.map((x) => x[0]), byRarityId: BY_RARITY_ID, RNAME, nameOf, numOf, esc, cardHtml },
+    { data: () => h.data(), open: (i, copy) => go({ k: "card", i, copy, from: view }), trade: (t) => trade(t), foot: (t) => setFoot(t) },
+  );
   const report = (force = false) => {
     const c = h.data();
     if (!c || !pendingReport) return;
@@ -323,8 +331,8 @@ export function createAlbum(h: AlbumHost): Album {
       return;
     }
     if (view.k === "home") drawHome(body, c);
+    else if (view.k === "coll") coll.draw(body, c); // (coll)
     else if (view.k === "set") drawSet(body, c, view);
-    else if (view.k === "search") drawSearch(body, c, view);
     else drawCard(body, c, view);
   }
 
@@ -338,6 +346,7 @@ export function createAlbum(h: AlbumHost): Album {
       `<small>${c.packs ? "3 cards each. Rarer cards glow first." : "Events, records, new places, hidden packs, the shop, other people’s pockets."}</small></span></button>` +
       (luck ? `<div class="ba-luck">Luck is building: something good is due.</div>` : "") +
       tradeHtml(tradeOptions(c.c, BY_RARITY_ID)) +
+      collButtonHtml(s.distinct, N, Object.values(c.c).filter((x) => x.length > 1).length) + // (coll) one tap to the whole collection
       `<div class="ba-in"><input type="text" placeholder="Search your cards" maxlength="30"></div>` +
       `<div class="ph-sec">Sets</div>`;
     CAT.sets.forEach(([name], si) => {
@@ -359,8 +368,18 @@ export function createAlbum(h: AlbumHost): Album {
       homeScroll = b.scrollTop;
       go({ k: "set", s: Number(el.dataset.s), page: 0, tab: 0 });
     }));
+    b.querySelector<HTMLButtonElement>("[data-a=coll]")!.onclick = () => { // (coll)
+      homeScroll = b.scrollTop;
+      coll.enter();
+      go({ k: "coll" });
+    };
     const input = b.querySelector("input")!;
-    guard(input, () => input.value.trim() && go({ k: "search", q: input.value.trim(), page: 0 }));
+    guard(input, () => { // (coll) search = the Collection, filtered by the query
+      if (!input.value.trim()) return;
+      homeScroll = b.scrollTop;
+      coll.enter(input.value.trim());
+      go({ k: "coll" });
+    });
     b.scrollTop = homeScroll;
     setFoot(TOUCH ? "Tap a set · tap a card" : "↑/↓ Enter · type to search · Esc back");
   }
@@ -426,33 +445,7 @@ export function createAlbum(h: AlbumHost): Album {
     setFoot(TOUCH ? "Tap a card · ‹ › pages" : "←/→ page · ↑/↓ Enter · Esc back");
   }
 
-  function searchList(c: CharCards, q: string): number[] {
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    const out: number[] = [];
-    for (let i = 0; i < N; i++) {
-      if (!owned(c, i)) continue;
-      const n = nameOf(i).toLowerCase();
-      if (words.every((w) => n.includes(w) || numOf(i) === w.padStart(4, "0"))) out.push(i);
-    }
-    return out;
-  }
-
-  function drawSearch(b: HTMLElement, c: CharCards, v: Extract<View, { k: "search" }>): void {
-    const list = searchList(c, v.q);
-    b.innerHTML =
-      `<div class="ba-in"><input type="text" maxlength="30"></div>` +
-      `<div class="ph-sec">${list.length} of your cards match</div>` +
-      (list.length ? grid(c, list, v.page, v) : `<div class="ph-card">None of your cards. The ones you haven't found stay secret.</div>`);
-    const input = b.querySelector("input")!;
-    input.value = v.q;
-    guard(input, () => {
-      v.q = input.value.trim();
-      v.page = 0;
-      if (v.q) draw();
-    });
-    wireGrid(b, v);
-    setFoot(TOUCH ? "Tap a card" : "Enter search · ←/→ page · Esc back");
-  }
+  // (coll) the paged search results are gone: the front page's search box opens the Collection with the query
 
   function drawCard(b: HTMLElement, c: CharCards, v: Extract<View, { k: "card" }>): void {
     const i = v.i;
@@ -473,6 +466,7 @@ export function createAlbum(h: AlbumHost): Album {
       : `<h3>Not found yet</h3><div><span class="k">Rarity</span> ${RNAME[RAR[i]]} · <span class="k">Set</span> ${esc(CAT.sets[SET[i]][0])}</div>` +
         `<div><span class="k">Card</span> № ${numOf(i)} / ${N} · about ${oneIn(cardP)} pulls</div>`;
     b.innerHTML = `<div class="ba-det"><button class="big" style="font-size:20px" title="${own ? "Look closer" : ""}">${cardHtml(i, { finish: f, own })}</button><div class="ba-info">${info}</div></div>`;
+    if (v.from.k === "coll") collNav(b, v); // (coll) ‹ › through the collection's current list
     const big = b.querySelector<HTMLButtonElement>(".big")!;
     tilt(big);
     if (own) big.onclick = () => showLarge(i, f);
@@ -485,15 +479,34 @@ export function createAlbum(h: AlbumHost): Album {
     if (own) big.focus({ preventScroll: true });
   }
 
+  /** (coll) a card opened from the Collection: ‹ n / total › above it, stepping through the same filtered list */
+  function collNav(b: HTMLElement, v: Extract<View, { k: "card" }>): void {
+    const pos = coll.pos(v.i);
+    if (!pos) return;
+    const nav = document.createElement("div");
+    nav.className = "bk-nav";
+    const [at, of] = pos.replace(/,/g, "").split(" / ").map(Number);
+    nav.innerHTML = `<button class="ph-btn alt" data-d="-1" title="Previous (←)"${at > 1 ? "" : " disabled"}>‹</button><span>${pos}</span><button class="ph-btn alt" data-d="1" title="Next (→)"${at < of ? "" : " disabled"}>›</button>`;
+    b.querySelector(".ba-det")?.prepend(nav);
+    nav.querySelectorAll<HTMLButtonElement>("[data-d]").forEach((el) => (el.onclick = () => collStep(Number(el.dataset.d))));
+  }
+  function collStep(d: number): void {
+    const c = h.data();
+    if (!c || view.k !== "card" || view.from.k !== "coll") return;
+    const n = coll.step(view.i, d);
+    if (n === null) return;
+    go({ k: "card", i: n, copy: coll.copyFor(c, n), from: view.from });
+  }
+
   function go(v: View): void {
     view = v;
     draw();
   }
   function page(d: number): void {
-    if (view.k !== "set" && view.k !== "search") return;
+    if (view.k !== "set") return;
     const c = h.data();
     if (!c) return;
-    const list = view.k === "set" ? setList(c, view) : searchList(c, view.q);
+    const list = setList(c, view);
     const pages = Math.max(1, Math.ceil(list.length / PER_PAGE));
     const p = Math.max(0, Math.min(pages - 1, view.page + d));
     if (p === view.page) return;
@@ -585,8 +598,10 @@ export function createAlbum(h: AlbumHost): Album {
     },
     key: (code) => {
       if (!body?.isConnected) return false;
+      if (view.k === "coll") return coll.key(code); // (coll) arrows move through the grid
+      if (view.k === "card" && view.from.k === "coll" && (code === "ArrowRight" || code === "ArrowLeft")) return collStep(code === "ArrowRight" ? 1 : -1), true; // (coll)
       if (code === "ArrowRight" || code === "ArrowLeft") {
-        if (view.k === "set" || view.k === "search") page(code === "ArrowRight" ? 1 : -1);
+        if (view.k === "set") page(code === "ArrowRight" ? 1 : -1);
         return true;
       }
       return false;
@@ -603,6 +618,11 @@ export function createAlbum(h: AlbumHost): Album {
       return true; // the view eats every other key while it is up
     },
     get overlayOpen() {
+      return !!overlay;
+    },
+    openPack: () => { // (fix3)
+      if (overlay || (h.data()?.packs ?? 0) <= 0) return false;
+      openPack();
       return !!overlay;
     },
   };

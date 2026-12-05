@@ -12,6 +12,9 @@
  * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
  * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
  */
+import { wx } from "../weather/state"; // (wx) battery + weather line
+import { wxPhoneLine } from "../weather/runtime"; // (wx)
+const escapeWx = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!); // (wx)
 import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimState } from "../sim";
 import { clockString, day } from "../sim";
@@ -26,6 +29,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Wheels } from "./wheels";
 import { EMOTES } from "./emotes";
 import { feedJpeg, FrostaFeed } from "./frostafeed"; // (feed) Frostagram feed: post sheet + feed screen
+import { ICON_CSS, ICONS, iconHtml } from "./phoneIcons"; // (phoneicons) app icons
 
 export interface PhoneOptions {
   hudRoot: HTMLElement;
@@ -49,6 +53,8 @@ const CSS = `
   border-radius:22px 22px 30px 30px;padding:12px 12px 22px;background:#1b2027;border:2px solid #2c333d;
   font:500 13px/1.35 var(--f-body);color:#1c2418;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
+/* (phonebig) bigger phone off touch phones: Phone.fit() sets zoom, width and height inline; .short = a squatter phone on low windows (home grid in 4 columns) */
+.ph.short .ph-home.many{grid-template-columns:repeat(4,1fr)}
 .ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);letter-spacing:.06em;color:var(--muted)}
 .ph-top .brand{letter-spacing:.3em;color:var(--paper)}
 .ph-scr{flex:1;min-height:0;background:#c6cfb0;box-shadow:inset 0 0 0 3px #0d1014;overflow:hidden;display:flex;flex-direction:column}
@@ -58,15 +64,26 @@ const CSS = `
 .ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
 .ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:#4c5640;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
-.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:6px 4px;padding:12px 6px} /* (scores) more than 6 apps: three columns, smaller tiles */
-.ph-home.many .ph-app{padding:8px 2px}
+.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:2px 4px;padding:8px 6px} /* (scores) more than 6 apps: three columns, smaller tiles (achv) tighter: four rows + the footer fit the 560 px phone */
+.ph-home.many .ph-app{padding:6px 2px;gap:4px}
+html.touch .ph-home+.ph-foot{display:none} /* (achv) the key hints mean nothing to a finger; the grid gets the room */
 .ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
 .ph-home.many .ph-app b{font-size:13px;letter-spacing:.01em}
 .ph-home.many .ph-app small{font-size:10px}
+/* (achv) short screens (landscape phones): name only. (fix3) moved below the 48 px rules: above them the same selectors
+   lost (later wins) and the icons stayed 48 px, so on a 269 px phone screen the 4th row was cut; 9-12 apps now fit */
+@media (max-height:640px){.ph-home.many{padding:6px}.ph-home.many .ph-app{padding:4px 1px;gap:3px}.ph-home.many .ph-app small{display:none}.ph-home.many .ph-app b{font-size:12px;white-space:nowrap}.ph-home.many .ph-app i{width:36px;height:36px;font-size:24px;padding-top:4px}}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
 .ph-app i::after{content:attr(data-l)}
+/* (phoneicons) SVG icon tiles (src/player/phoneIcons.ts): no letter, no padding; small in the app header; the pack badge (src/cards/nudge.ts) sits on the icon's top-right corner */
+.ph-app i.pi{padding:0}.ph-app i.pi::after{content:none}
+.ph-head .pi{width:24px;height:24px;margin:-2px 0 -1px}
+.ph .ph-home .ph-app{position:relative}
+.ph .ph-home .ph-app>.cn-badge{right:auto;top:1px;left:calc(50% + 19px)}
+.ph .ph-home.many .ph-app>.cn-badge{top:-3px;left:calc(50% + 15px)}
+@media (max-height:640px){.ph .ph-home.many .ph-app>.cn-badge{top:-5px;left:calc(50% + 9px)}}
 .ph-app b{font:700 16px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
 .ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
 .ph-card{padding:8px 10px;border:1px solid rgba(28,36,24,.35);line-height:1.35}
@@ -102,6 +119,9 @@ const CSS = `
 .ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
 `;
 
+/** (phoneicons) app -> icon id (src/player/phoneIcons.ts) for the header */
+const HEAD_ICON: Partial<Record<App, string>> = { taxi: "taxi", friends: "friends", feed: "selfie", extra: "profile", ski: "ski", tours: "tours", cards: "cards", achv: "achv", scores: "scores" };
+
 /** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
 const FILTERS: { name: string; css: string; tint: string | null }[] = [
   { name: "Kaamos", css: "saturate(1.15) contrast(1.08) brightness(1.08)", tint: "rgba(70,120,255,0.10)" },
@@ -133,6 +153,8 @@ export class Phone {
   scoresApp: import("../scores/app").PhoneScoresApp | null = null;
   /** (cards) Bufo Album: card collection + pack opening (src/cards); sits after Safaris, before Kunniataulu; same shape as scoresApp */
   cardsApp: import("../scores/app").PhoneScoresApp | null = null;
+  /** (fix3) O with the phone closed: true = handled (the card pack offer opened the album instead) */
+  onOpenKey: (() => boolean) | null = null;
   /** (achv) Achievements (src/achievements): after Bufo Album, before Kunniataulu; same shape as scoresApp */
   achvApp: import("../scores/app").PhoneScoresApp | null = null;
   /** (tours) Overpromise Safaris: book a tour, the shuttle, trip memories (src/tours/index.ts); sits before Kunniataulu; render as skiApp */
@@ -152,6 +174,8 @@ export class Phone {
   download = true;
   /** (social) fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
   together?: (el: HTMLElement) => void;
+  /** (meetup) Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
+  meetupTaxi?: (id: number, nick: string) => boolean;
   /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
   readonly feed: FrostaFeed;
   /** (feed) last feed JPEG (data URL), for tests */
@@ -161,16 +185,17 @@ export class Phone {
     if (!document.getElementById("phone-css")) {
       const st = document.createElement("style");
       st.id = "phone-css";
-      st.textContent = CSS;
+      st.textContent = CSS + ICON_CSS; // (phoneicons)
       document.head.append(st);
     }
     this.el = document.createElement("div");
     this.el.className = "ph";
-    this.el.innerHTML = `<div class="ph-top"><span class="clk">--:--</span><span class="brand">NOKKIA</span><span>📶 ▮▮▯ 🔋 12%</span></div><div class="ph-scr"></div>`;
+    this.el.innerHTML = `<div class="ph-top"><span class="clk">--:--</span><span class="brand">NOKKIA</span><span>📶 ▮▮▯ 🔋 <span class="bat">12</span>%</span></div><div class="ph-scr"></div>`;
     this.clock = this.el.querySelector(".clk")!;
     this.scr = this.el.querySelector(".ph-scr")!;
     stripEmojiLive(this.el); // flat LCD look: no emoji in the phone's own screens (the selfie bar keeps its emote pictographs)
     o.hudRoot.append(this.el);
+    addEventListener("resize", () => this.app && this.fit()); // (phonebig)
     // clicks inside the phone must not reach the canvas (which would re-lock the pointer)
     this.el.addEventListener("mousedown", (e) => e.stopPropagation());
 
@@ -219,8 +244,9 @@ export class Phone {
   }
 
   /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
-  openApp(app: "ski" | "taxi"): void {
+  openApp(app: "ski" | "taxi" | "cards"): void { // (fix3) cards: the pack offer opens straight into the Bufo Album
     if (app === "ski" && !this.skiApp) return;
+    if (app === "cards" && !this.cardsApp) return;
     this.open(app);
   }
 
@@ -237,6 +263,7 @@ export class Phone {
   open(app: App = "home"): void {
     const s = this.o.getState();
     if (s.blackout) return this.o.toast("Your phone shows 3 % battery and a photo you don't remember taking. Later.", "bad");
+    if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") return this.o.toast("Black screen. The phone is frozen solid. Warm it up indoors.", "bad"); // (wx)
     this.o.controls.enabled = false;
     this.o.controls.unlock();
     this.show(app);
@@ -263,7 +290,38 @@ export class Phone {
     this.el.classList.toggle("show", app !== "selfie");
     this.sf.classList.toggle("show", app === "selfie");
     this.refreshT = 0;
+    this.fit(); // (phonebig)
     this.render(true);
+  }
+
+  /**
+   * (phonebig) Size the phone for the window (not on touch phones: touch.ts makes it full height there). The
+   * layout keeps its 300 x 560 base px and the whole device is zoomed, so text, rows and tap targets grow with it:
+   * zoom = 88 % of the window height / 560, at least 1.3 (body text ~17 px on screen) and at most 1.8. On low windows
+   * the height gives way (the phone gets shorter in base px, down to 420) before the zoom does. Kunniataulu and the
+   * Bufo Album are "wide" (440 base px, a phablet); a short phone is 380 wide so the home grid has 4 columns.
+   */
+  private fit(): void {
+    const st = this.el.style;
+    if (document.documentElement.classList.contains("phone")) {
+      st.zoom = st.width = st.height = st.maxHeight = "";
+      this.el.classList.remove("wide", "short");
+      return;
+    }
+    const vh = innerHeight, vw = innerWidth;
+    let z = Math.min(1.8, Math.max(1.3, (vh * 0.88) / 560));
+    if ((vh * 0.9) / z < 420) z = Math.max(1, (vh * 0.9) / 420);
+    const h = Math.min(560, (vh * (z > 1 ? 0.9 : 0.92)) / z);
+    const short = h < 540;
+    const wide = this.app === "scores" || this.app === "cards";
+    let w = wide ? 440 : short ? 380 : 300;
+    w = Math.max(300, Math.min(w, (vw * 0.55) / z)); // the game stays visible beside it
+    st.zoom = String(Math.round(z * 1000) / 1000);
+    st.width = `${Math.round(w)}px`;
+    st.height = `${Math.round(h)}px`;
+    st.maxHeight = "none";
+    this.el.classList.toggle("wide", wide);
+    this.el.classList.toggle("short", short);
   }
 
   // ------------------------------------------------------------------ input
@@ -272,6 +330,7 @@ export class Phone {
   onPress(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     if (!this.app) {
       if (code !== "KeyO" || blocked || this.o.wheels().isOpen) return false;
+      if (this.onOpenKey?.()) return true; // (fix3) a pack offer on screen: O opens straight into it
       this.open();
       return true;
     }
@@ -348,6 +407,12 @@ export class Phone {
     if (this.refreshT <= 0) {
       this.refreshT = 0.5;
       this.clock.textContent = clockString(s);
+      const bat = this.el.querySelector(".bat"); // (wx) the battery drains at −30 outdoors, recharges indoors
+      if (bat) bat.textContent = String(Math.round(wx.battery));
+      if (wx.battery <= 0 && !s.interior && s.player.mode !== "inside") {
+        this.o.toast("Your phone died. −30 °C ate the battery. Warm it up indoors (in a bar, ideally).", "bad");
+        return this.close();
+      }
       this.render(false);
     }
   }
@@ -412,27 +477,28 @@ export class Phone {
   }
 
   private frame(title: string, foot: string): HTMLDivElement {
-    this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button><span>${title}</span></div><div class="ph-body"></div><div class="ph-foot">${foot}</div>`;
+    const ic = this.app ? HEAD_ICON[this.app] : undefined; // (phoneicons) the app's icon next to its title
+    this.scr.innerHTML = `<div class="ph-head"><button data-back title="Back (Esc)">‹</button>${ic ? iconHtml(ic) : ""}<span>${title}</span></div><div class="ph-body"></div><div class="ph-foot">${foot}</div>`;
     this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => this.show("home");
     return this.scr.querySelector(".ph-body")!;
   }
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
-      ["🚕", "Ruber", "taxi · Hinaus tow", "#d9a400"],
-      ["💬", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
-      ["🤳", "Frostagram", "selfie · feed", "#d6336c"], // (feed)
-      ["🗺️", "Moogle Maps", "map · events", "#1f5fae"],
+      ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"], // (phoneicons) first field = icon id (src/player/phoneIcons.ts)
+      ["friends", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
+      ["selfie", "Frostagram", "selfie · feed", "#d6336c"], // (feed)
+      ["maps", "Moogle Maps", "map · events", "#1f5fae"],
     ];
-    if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
-    if (this.skiApp) apps.push(["", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
-    if (this.toursApp) apps.push(["", this.toursApp.name, this.toursApp.sub, this.toursApp.color]); // (tours)
-    if (this.cardsApp) apps.push(["", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]); // (cards)
-    if (this.achvApp) apps.push(["", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
-    if (this.scoresApp) apps.push(["", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
+    if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
+    if (this.skiApp) apps.push(["ski", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
+    if (this.toursApp) apps.push(["tours", this.toursApp.name, this.toursApp.sub, this.toursApp.color]); // (tours)
+    if (this.cardsApp) apps.push(["cards", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]); // (cards)
+    if (this.achvApp) apps.push(["achv", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
+    if (this.scoresApp) apps.push(["scores", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
     this.scr.innerHTML =
-      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">1–${apps.length} open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}">${iconHtml(i, "", ICONS[i] ? undefined : bg)}<b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-foot" style="margin-top:auto">${escapeWx(wxPhoneLine())}<br>1–${apps.length} open · ↑/↓ Enter · Esc / O close${wx.battery < 15 ? "<br>LOW BATTERY. It's the cold. Go inside." : ""}</div>`; // (wx) weather + tomorrow's forecast
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
   }
 
@@ -490,9 +556,9 @@ export class Phone {
     const q = this.taxiFilter.trim().toLowerCase();
     const canRide = (p.mode === "walk" || p.mode === "ski") && !s.interior;
     const booked = !!driveOf(s).taxi;
-    type D = { icon: string; name: string; x: number; z: number; sec: string };
+    type D = { icon: string; name: string; x: number; z: number; sec: string; id?: number }; // (meetup) id
     const dests: D[] = [];
-    for (const f2 of this.friends()) dests.push({ icon: "👤", name: f2.nick, x: f2.x, z: f2.z, sec: "Friends" });
+    for (const f2 of this.friends()) dests.push({ icon: "👤", name: f2.nick, x: f2.x, z: f2.z, sec: "Friends", id: f2.id }); // (meetup) id
     for (const sp of f.spawns) dests.push({ icon: "📍", name: sp.name, x: sp.x, z: sp.z, sec: "Places" });
     const venues = f.venues.filter((v) => !/^(bar|club|restaurant|cafe|hotel|shop|sauna|rental)$/i.test(v.name)); // skip unnamed OSM ones
     for (const v of venues.sort((a, b) => a.name.localeCompare(b.name))) dests.push({ icon: KIND_ICON[v.kind] ?? "🏠", name: v.name, x: v.door[0], z: v.door[1], sec: "Venues" });
@@ -513,7 +579,8 @@ export class Phone {
     list.querySelectorAll<HTMLButtonElement>("button[data-i]").forEach((b) => {
       b.onclick = () => {
         const d = shown[Number(b.dataset.i)];
-        this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
+        if (d.id && this.meetupTaxi) { if (!this.meetupTaxi(d.id, d.name)) return; } // (meetup)
+        else this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name: d.name, x: d.x, z: d.z } });
         this.refreshT = 0.15; // show "on the way" quickly
         window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
       };

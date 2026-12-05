@@ -252,26 +252,7 @@ export class Meetup {
 
   /** A free spot a few metres from x/z, off the pistes and level with them if possible. out = the venue door's way out. */
   private beamSpot(x: number, z: number, out: [number, number] | null): [number, number] | null {
-    const w = this.o.world;
-    const h0 = w.heightAt(x, z);
-    let fallback: [number, number] | null = null;
-    const rings = out ? [0, 1.5, 3, 4.5, 6, 8, 10] : [3, 4, 5.5, 7, 9, 12, 15, 19];
-    for (const r of rings) {
-      const n = r === 0 ? 1 : 16;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + r * 0.7;
-        const cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
-        POS.set(cx, 0, cz);
-        if (w.collide(POS, 0.5) || Math.abs(POS.x - cx) + Math.abs(POS.z - cz) > 1e-6) continue;
-        if (Math.abs(w.heightAt(cx, cz) - h0) > 2.5) continue;
-        if (w.pisteAt(cx, cz)) {
-          fallback ??= [cx, cz];
-          continue;
-        }
-        return [cx, cz];
-      }
-    }
-    return fallback;
+    return freeSpotNear(this.o.world, x, z, out ? [0, 1.5, 3, 4.5, 6, 8, 10] : [3, 4, 5.5, 7, 9, 12, 15, 19]); // (spawnsel) body moved to freeSpotNear
   }
 
   /** Nearest point on a drivable road (main / street / service). */
@@ -297,4 +278,36 @@ export class Meetup {
     }
     return best;
   }
+}
+
+/**
+ * (spawnsel) The beam's free-spot search, shared with the "near players" start (src/social/spawnNear.ts): rings of
+ * candidates round x/z, not pushed by buildings, within 2.5 m of their height, off the pistes (a piste spot only as
+ * the fallback). skip = extra hard test (true = never use); face = a heading (yaw) whose candidates come first per ring.
+ */
+export function freeSpotNear(w: World, x: number, z: number, rings: number[], skip?: (x: number, z: number) => boolean, face?: number): [number, number] | null {
+  const h0 = w.heightAt(x, z);
+  let fallback: [number, number] | null = null;
+  for (const r of rings) {
+    const n = r === 0 ? 1 : 16;
+    const order = [...Array(n).keys()].map((i) => (i / n) * Math.PI * 2 + r * 0.7);
+    if (face !== undefined) {
+      const fa = Math.atan2(-Math.cos(face), -Math.sin(face)); // forward (-sin yaw, -cos yaw) as an angle of (cos a, sin a)
+      const off = (a: number) => Math.abs(Math.atan2(Math.sin(a - fa), Math.cos(a - fa)));
+      order.sort((a, b) => off(a) - off(b));
+    }
+    for (const a of order) {
+      const cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+      POS.set(cx, 0, cz);
+      if (w.collide(POS, 0.5) || Math.abs(POS.x - cx) + Math.abs(POS.z - cz) > 1e-6) continue;
+      if (Math.abs(w.heightAt(cx, cz) - h0) > 2.5) continue;
+      if (skip?.(cx, cz)) continue;
+      if (w.pisteAt(cx, cz)) {
+        fallback ??= [cx, cz];
+        continue;
+      }
+      return [cx, cz];
+    }
+  }
+  return fallback;
 }

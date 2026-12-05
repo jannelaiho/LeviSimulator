@@ -16,10 +16,14 @@ export interface Prefs {
   scopeSens: number;
   /** (shoot) right mouse toggles the aim instead of holding it */
   aimToggle: boolean;
+  /** (spawnsel) start of a session: false = where you left off (default), true = next to other players (src/social/spawnNear.ts) */
+  spawnNear: boolean;
+  /** (spawnsel) the last player picked in the "near players" list ("" = anyone) */
+  spawnWho: string;
 }
 
 const KEY = "levi.prefs";
-const DEFAULTS: Prefs = { invertY: false, invertX: false, sens: 1, fov: 65, shake: true, aimSens: 1, scopeSens: 1, aimToggle: false }; // (shoot) aimSens / scopeSens / aimToggle
+const DEFAULTS: Prefs = { invertY: false, invertX: false, sens: 1, fov: 65, shake: true, aimSens: 1, scopeSens: 1, aimToggle: false, spawnNear: false, spawnWho: "" }; // (shoot) aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
 const subs: ((p: Prefs) => void)[] = [];
 
 function load(): Prefs {

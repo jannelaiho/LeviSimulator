@@ -1,9 +1,11 @@
 #!/bin/sh
 # End-to-end suite: Playwright tests against a running server, in a pool of parallel workers; every test gets
 # its own multiplayer room.
-#   sh run.sh [BASE] [WORKERS]        BASE default $E2E_BASE or http://127.0.0.1:8787, WORKERS default 3 (or $E2E_WORKERS)
+#   sh run.sh [BASE] [WORKERS]        BASE default $E2E_BASE or http://127.0.0.1:8787, WORKERS default 3 (or $E2E_WORKERS);
+#                                     an idle 12-core M2 Pro takes 5-6 (no job runs much over a minute, so the wall
+#                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
-#   ONLY="feed|pvp" sh run.sh ...     run a subset
+#   ONLY="feed|pvp" sh run.sh ...     run a subset; a split test's parts are <test>-<part>: ONLY=ride runs every ride-* part
 #   E2E_RETRY=1                       a test that fails is run once more; passing then = "flaky" (CI)
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
@@ -17,11 +19,15 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script
   log=$E2E_OUT/$n.log
   rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" "${E2E_OUT:?}/shots/${n:?}"_*.png # this test's files of the last run
   start=$(date +%s)
-  once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
+  echo "[$(date +%H:%M:%S)] start: $n" # (fix3)
+  once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g sh /private/tmp/claude-501/s/444457841775/scratchpad/brun.sh node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
   good() { [ "$rc" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$log" && grep -q -E "${V}(ALL OK|SKIP )" "$log"; }
   once 1; tries=1
   if ! good && [ "${E2E_RETRY:-0}" -ge 1 ]; then mv "$log" "$E2E_OUT/$n.try1.log"; once 2; tries=2; fi
   echo "$n rc=$rc $(( $(date +%s) - start ))s tries=$tries" >> "$E2E_OUT/times.txt"
+  # (fix3) progress in the console as each test ends (CI: the job log shows how far the suite got even if the job dies)
+  echo "[$(date +%H:%M:%S)] done: $n rc=$rc $(( $(date +%s) - start ))s tries=$tries $(grep -c -E "${V}PASS " "$log") passed, $(grep -c -E "${V}FAIL " "$log") failed$(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}/, /" | cut -c1-160)"
+  grep -E "${V}FAIL " "$log" | head -n 5 | cut -c1-240 | sed "s/^/    $n: /"
   exit 0
 fi
 
@@ -33,7 +39,8 @@ mkdir -p "$E2E_OUT/shots"
 rm -f "${E2E_OUT:?}/times.txt" "${E2E_OUT:?}/summary.md"
 JOBS=$E2E_OUT/jobs.txt
 # name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/      longest first
-grep -E "^(${ONLY:-.*}) " > "$JOBS" <<'JOBS'
+# (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
+grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$JOBS" <<'JOBS'
 police   low  police.mjs
 flow     full flow.mjs
 shotski  full shotski.mjs
@@ -42,11 +49,34 @@ clock    low  clock.mjs
 sanity   low  sanity.mjs
 conga    low  conga.mjs
 hunt     low  hunt.mjs
+ride-basic  low  ride-basic.mjs
+ride-smart  low  ride-smart.mjs
+ride-ends   low  ride-ends.mjs
+ride-herds  low  ride-herds.mjs
+ridetch  low  ride-touch.mjs
 ios      full ios.mjs
 touch    full touch.mjs
 feed     low  feed.mjs
 clock2   low  clock-happenings.mjs
 pvp      low  pvp.mjs
+sit      low  sit.mjs
+sledhill low  sledhill.mjs
+climb    low  climb.mjs
+climb2-hop  low  climb2-hop.mjs
+climb2-car  low  climb2-car.mjs
+climb2-top  low  climb2-top.mjs
+bus-line    low  bus-line.mjs
+bus-torch   low  bus-torch.mjs
+things   low  things.mjs
+sweepfix low  sweepfix.mjs
+knock    low  knock.mjs
+snowball full snowball.mjs
+daily    low  daily.mjs
+radio    low  radio.mjs
+wxseason low  weather-season.mjs
+social   low  social.mjs
+voice    low  voice.mjs
+skirob   low  skirob.mjs
 JOBS
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
 echo "e2e: $(wc -l < "$JOBS" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers, output in $E2E_OUT"

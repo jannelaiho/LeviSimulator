@@ -161,8 +161,13 @@ export const webglRenderer = (page) =>
   }).catch(() => "unknown");
 let said = false;
 /** Open the game, create a character, skip the intro; returns when the HUD is live (and online, if asked). */
+/**
+ * (wx) (season) Tests run with a neutral season and no weather events unless they opt in: a test that passes its own
+ * date= / season= (e.g. season=live) or wx= (e.g. wx=live, wx=blizzard) keeps it.
+ */
+export const neutralQuery = (query = "") => (/[?&](date|season)=/.test(query) ? "" : "&season=off") + (/[?&]wx=/.test(query) ? "" : "&wx=calm");
 export async function boot(page, { query = "", online = false } = {}) {
-  await page.goto(`${BASE}/?debug${query}`);
+  await page.goto(`${BASE}/?debug${query}${neutralQuery(query)}`);
   await waitTitle(page);
   if (!said) { said = true; console.log("webgl:", await webglRenderer(page)); }
   await enterGame(page);

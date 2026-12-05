@@ -39,8 +39,8 @@ jobs:
       E2E_SLOW: "4" # all time limits x4 (software rendering on 2-4 cores)
       E2E_RETRY: "1" # a failed test runs once more; passing then is reported as flaky
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -51,7 +51,7 @@ jobs:
         run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
       - name: Cache Playwright browsers
         id: pwcache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell-webkit
@@ -87,7 +87,7 @@ jobs:
           cp "$RUNNER_TEMP/wrangler.log" tests/e2e/out/wrangler.log 2>/dev/null || true
       - name: Upload logs and screenshots
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e-out
           path: game/tests/e2e/out
@@ -119,7 +119,7 @@ jobs:
     steps:
       - name: What does this pull request update?
         id: meta
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@v3
       - name: Merge patch and minor updates, label the rest
         env:
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }} # the highest change in the pull request (grouped ones too)

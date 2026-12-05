@@ -4,6 +4,7 @@
  * glows "LIVE" while the microphone is transmitting.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
+import { TOUCH } from "../ui/device"; // no talk button on touch yet: open mic or listen only there
 
 export interface VoiceUi {
   refresh(): void;
@@ -74,7 +75,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     let html = `<label class="vc-row">Voice chat<input type="checkbox" data-vc="on" ${on ? "checked" : ""}></label>`;
     if (on) {
       html += `<label class="vc-row">Mode<select data-vc="mode">
-        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold T)</option>
+        ${TOUCH ? "" : `<option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold T)</option>`}
         <option value="open" ${s.mode === "open" ? "selected" : ""}>Open mic</option>
         <option value="listen" ${s.mode === "listen" ? "selected" : ""}>Listen only</option></select></label>`;
       if (s.mode !== "listen" && devs.length > 1)
@@ -121,7 +122,7 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         liveNow = on;
         chip.classList.toggle("live", on);
       }
-      const txt = !v.canTalk ? "Listening" : on ? "Mic live" : v.settings.mode === "ptt" ? "Mic · hold T" : "Mic";
+      const txt = !v.canTalk ? "Listening" : on ? "Mic live" : v.settings.mode === "ptt" && !TOUCH ? "Mic · hold T" : "Mic";
       if (chipText.textContent !== txt) chipText.textContent = txt;
     },
   };
@@ -134,8 +135,8 @@ function consent(v: VoiceSystem, done: () => void): void {
   d.innerHTML = `<div class="card"><h4>Voice chat</h4>
     <p>Players near you will hear you, and you will hear them. Your voice goes through a relay: other players never see your IP address, and nothing is recorded.</p>
     <p>You may be talking with strangers. Never share personal details, and mute anyone who bothers you.</p>
-    <p>Push to talk: hold <kbd>T</kbd>. Open mic and Listen only are in Sound &amp; settings.</p>
-    <div class="btns"><button class="btn primary" data-a="ptt">Talk &amp; listen</button><button class="btn" data-a="listen">Listen only</button><button class="btn" data-a="no">Not now</button></div></div>`;
+    ${TOUCH ? `<p>Open mic: players near you hear you whenever you speak. Or choose Listen only.</p>` : `<p>Push to talk: hold <kbd>T</kbd>. Open mic and Listen only are in Sound &amp; settings.</p>`}
+    <div class="btns">${TOUCH ? `<button class="btn primary" data-a="open">Open mic</button>` : `<button class="btn primary" data-a="ptt">Talk &amp; listen</button>`}<button class="btn" data-a="listen">Listen only</button><button class="btn" data-a="no">Not now</button></div></div>`;
   const close = () => {
     d.remove();
     done();
@@ -143,7 +144,7 @@ function consent(v: VoiceSystem, done: () => void): void {
   d.addEventListener("click", (e) => {
     e.stopPropagation();
     const a = (e.target as HTMLElement).dataset.a;
-    if (a === "ptt" || a === "listen") void v.enable(a as VoiceMode).then(close);
+    if (a === "ptt" || a === "open" || a === "listen") void v.enable(a as VoiceMode).then(close);
     else if (a === "no" || e.target === d) close();
   });
   d.addEventListener("keydown", (e) => e.stopPropagation());

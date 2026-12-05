@@ -39,6 +39,7 @@ import type { Vehicles } from "./vehicles";
 import type { Role } from "./talk";
 import { reindeerGeometries } from "./reindeer";
 import * as M from "./forestModels";
+import { animalMove, navBusy, navFace, NAV, type NavMem } from "./animalNav"; // (solid) animals keep out of buildings / fences / props / trunks
 
 // ---------------------------------------------------------------- tuning
 
@@ -145,7 +146,7 @@ export interface ForestSense {
 
 // ---------------------------------------------------------------- entities
 
-interface Animal {
+interface Animal extends NavMem { // (solid) + steering memory
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -226,7 +227,7 @@ interface Person {
   lookUp: number;
 }
 
-interface Deer {
+interface Deer extends NavMem { // (solid)
   active: boolean;
   x: number;
   y: number;
@@ -297,6 +298,11 @@ const WINGS: Partial<Record<AnimalKind, { p: number[]; span: number; chord: numb
   capercaillie: { p: [0.12, 0.3, -0.05], span: 0.5, chord: 0.6, col: new THREE.Color(0x3c3128) },
   owl: { p: [0.1, 0.3, 0], span: 0.6, chord: 0.6, col: new THREE.Color(0x8b8276) },
 };
+/** (solid) body radius for collision (m) */
+const NAV_R: Record<AnimalKind, number> = { hare: 0.2, fox: 0.25, ptarmigan: 0.14, jay: 0.1, squirrel: 0.12, owl: 0.15, wolverine: 0.35, raven: 0.15, capercaillie: 0.2, dog: 0.32 };
+/** (owlfix) owl perch branches kept at once, and the colour of a dead snag under one where there is no tree */
+const MAX_PERCHES = 6;
+const SNAG_COL = new THREE.Color(0x4a3a2c);
 const BIRD = new Set<AnimalKind>(["ptarmigan", "jay", "raven", "capercaillie", "owl"]);
 
 const _M = new THREE.Matrix4(), _T = new THREE.Matrix4(), _S = new THREE.Matrix4(), _B = new THREE.Matrix4();
@@ -318,6 +324,11 @@ export class ForestLife {
   private kindN = new Map<AnimalKind, number>();
   private legs: THREE.InstancedMesh;
   private wings: THREE.InstancedMesh;
+  /** (owlfix) the owl in flight (its own level-bodied model) and the branches owls perch on: props of the tree, left
+   * where they are when the owl flies (they used to be baked into the owl and flew off with it) */
+  private owlFly: THREE.InstancedMesh;
+  private perchMesh: THREE.InstancedMesh;
+  private perches: { live: boolean; x: number; y: number; z: number; yaw: number; snag: number }[] = [];
   private deerBody: THREE.InstancedMesh;
   private deerHead: THREE.InstancedMesh;
   private deerLegs: THREE.InstancedMesh;
@@ -354,7 +365,7 @@ export class ForestLife {
   /** a wolverine passes (x, z): moose nearby may react (glue) */
   onWolverine: ((x: number, z: number) => void) | null = null;
   vehicles: Vehicles | null = null;
-  readonly stats = { spawned: {} as Record<string, number>, scenes: {} as Record<string, number>, active: 0, people: 0, scenesActive: 0, inWoods: false, woodsT: 0, lastMs: 0, zone: "none" as Zone, ambient: 0 };
+  readonly stats = { spawned: {} as Record<string, number>, scenes: {} as Record<string, number>, active: 0, people: 0, scenesActive: 0, inWoods: false, woodsT: 0, lastMs: 0, zone: "none" as Zone, ambient: 0, bumps: 0 /* (solid) steps that ran into something */ };
   private inWoods = false;
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;
@@ -392,6 +403,9 @@ export class ForestLife {
     this.legs = mk(M.legUnitGeo(), MAX_ANIMALS * 4);
     const wingMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.wings = mk(M.wingUnitGeo(), MAX_ANIMALS * 2, wingMat);
+    this.owlFly = mk(M.owlFlyGeo(), MAX_ANIMALS); // (owlfix)
+    this.perchMesh = mk(M.owlPerchGeo(), MAX_PERCHES); // (owlfix)
+    for (let i = 0; i < MAX_PERCHES; i++) this.perches.push({ live: false, x: 0, y: 0, z: 0, yaw: 0, snag: 0 }); // (owlfix)
     const rd = reindeerGeometries();
     this.deerBody = mk(rd.body, MAX_DEER);
     this.deerHead = mk(rd.head, MAX_DEER);
@@ -516,6 +530,9 @@ export class ForestLife {
     if (!a) return null;
     a.active = true;
     a.kind = kind;
+    // (solid) never starts inside a building / prop (flock offsets, scene spots, debug spawns)
+    _V.set(x, 0, z);
+    if (this.world.collide(_V, NAV_R[kind] + 0.1) && Number.isFinite(_V.x + _V.z)) (x = _V.x), (z = _V.z);
     a.x = x;
     a.z = z;
     a.y = this.world.heightAt(x, z);
@@ -541,6 +558,8 @@ export class ForestLife {
     a.printD = 0;
     a.zig = 0;
     a.cool = this.rng.range(1, 4);
+    a.navT = 0; // (solid)
+    a.navS = 0;
     // a touch larger than life for the small ones, so they read at game-camera distances
     const big = kind === "squirrel" ? 1.4 : kind === "jay" ? 1.3 : kind === "ptarmigan" ? 1.2 : kind === "hare" ? 1.15 : kind === "fox" ? 1.08 : 1;
     a.scale = big * this.rng.range(0.93, 1.07);
@@ -971,6 +990,7 @@ export class ForestLife {
     a.st = 0;
     a.v = a.kind === "hare" ? a.v * 0.3 : a.v;
     a.alt = a.kind === "owl" ? a.ay : 0;
+    if (a.kind === "owl") (a.x = a.tx), (a.z = a.tz); // (owlfix) lands on its branch (the glide's target), even on a timeout
     a.ax = a.x;
     a.az = a.z;
     a.tx = a.x;
@@ -998,6 +1018,15 @@ export class ForestLife {
     a.y = this.world.heightAt(bx, bz);
     a.ay = best === -1 ? 0.8 : bh * 0.97 - 0.35;
     a.alt = a.ay;
+    // (owlfix) the branch it sits on (a stump-top snag when there is no tree): stays there when the owl flies off
+    const py = a.y + a.ay;
+    let pr = this.perches.find((q) => q.live && Math.abs(q.x - bx) < 0.3 && Math.abs(q.z - bz) < 0.3 && Math.abs(q.y - py) < 0.3);
+    pr ??= this.perches.find((q) => !q.live) ?? this.perches[0];
+    if (!pr.live) (pr.live = true), (pr.yaw = this.rng.next() * Math.PI * 2);
+    pr.x = bx;
+    pr.y = py;
+    pr.z = bz;
+    pr.snag = best === -1 ? a.ay : 0;
   }
 
   /** head a mover so it crosses in front of the player at 20-45 m */
@@ -2072,15 +2101,32 @@ export class ForestLife {
     const kr = (rate: number) => Math.min(1, dt * rate);
     a.pitch += (pitchT - a.pitch) * kr(a.state === "pounce" ? 6 : 5);
     a.roll += (rollT - a.roll) * kr(5);
+    // (solid) on the ground the world is solid: while rounding something it ran into, head along it
+    const ground = a.alt < 0.3;
+    if (ground && want > 0 && navBusy(a)) {
+      face = navFace(a, face, dt);
+      if (navBusy(a)) turn = Math.max(turn, 10);
+    }
     if (turn > 0) a.yaw += angDiff(a.yaw, face) * kr(turn);
     if (want >= 0) {
       a.v += (want - a.v) * kr(want > a.v ? 4 : 5);
       const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
       const mx = fx * a.v * dt, mz = fz * a.v * dt;
       if (Number.isFinite(mx + mz)) {
-        a.x += mx;
-        a.z += mz;
+        if (ground && a.v > 0.02) {
+          // (solid) buildings, fences, props, parked cars; trunks (not the squirrel: it is going up one); no ice for the tree / ground birds
+          const sq = k === "squirrel";
+          if (animalMove(w, a, mx, mz, NAV_R[k], a, dt, !sq, sq || k === "capercaillie" || k === "ptarmigan")) this.stats.bumps++;
+        } else {
+          a.x += mx;
+          a.z += mz;
+        }
       }
+    }
+    // (solid) just changed what it is doing on the ground (landed after a flight, sat down, arrived): not inside a wall / prop
+    if (ground && a.st <= dt * 1.01) {
+      _V.set(a.x, 0, a.z);
+      if (w.collide(_V, NAV_R[k]) && Number.isFinite(_V.x + _V.z)) (a.x = _V.x), (a.z = _V.z);
     }
     a.y = w.heightAt(a.x, a.z);
     // gait phase and tracks
@@ -2259,8 +2305,15 @@ export class ForestLife {
         const weave = Math.sin(s.st * 0.25) * 0.5;
         const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz, hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
         const v = 3.2;
-        h.x += hx * v * dt;
-        h.z += hz * v * dt;
+        // (solid) the sled steers along whatever is in its way (and the herd's course with it)
+        if (animalMove(this.world, h, hx * v * dt, hz * v * dt, 0.8, null, dt)) {
+          const sg = -s.dx * NAV.nz + s.dz * NAV.nx >= 0 ? 1 : -1;
+          s.dx += (-NAV.nz * sg + NAV.nx * 0.2 - s.dx) * Math.min(1, dt * 3);
+          s.dz += (NAV.nx * sg + NAV.nz * 0.2 - s.dz) * Math.min(1, dt * 3);
+          const sl = Math.hypot(s.dx, s.dz) || 1;
+          s.dx /= sl;
+          s.dz /= sl;
+        }
         h.y = this.world.heightAt(h.x, h.z);
         h.yaw += angDiff(h.yaw, Math.atan2(-hx, -hz)) * Math.min(1, dt * 2);
         s.x = h.x;
@@ -2284,9 +2337,10 @@ export class ForestLife {
           const mx = tx - dr.x, mz = tz - dr.z, md = Math.hypot(mx, mz);
           const want = Math.min(6 * scare, md * 0.9 + 2.6);
           dr.v += (want - dr.v) * Math.min(1, dt * 2);
-          if (md > 0.3) dr.yaw += angDiff(dr.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2.5);
-          dr.x += -Math.sin(dr.yaw) * dr.v * dt;
-          dr.z += -Math.cos(dr.yaw) * dr.v * dt;
+          // (solid) the herd goes round cabins, fences and trunks instead of through them
+          const dface = navFace(dr, Math.atan2(-mx, -mz), dt);
+          if (md > 0.3 || navBusy(dr)) dr.yaw += angDiff(dr.yaw, dface) * Math.min(1, dt * (navBusy(dr) ? 7 : 2.5));
+          animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
           dr.y = this.world.heightAt(dr.x, dr.z);
           dr.phase += dr.v * dt * 4.2;
           if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80) this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
@@ -2413,14 +2467,16 @@ export class ForestLife {
     const show = !this.paused;
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
     let nl = 0, nw = 0, nd = 0, nb = 0;
+    let nof = 0, npr = 0; // (owlfix) flying owls, perch branches
     const np = [0, 0, 0];
     const t = c.time;
     if (show) {
       for (const a of this.animals) {
         if (!a.active) continue;
         if (lodFor(c, a.x, a.y + a.alt, a.z, DRAW_ANIMAL) < 0) continue;
-        const im = this.kindMesh.get(a.kind)!;
-        const i = this.kindN.get(a.kind)!;
+        const owlFlying = a.kind === "owl" && (a.state === "fly" || a.state === "glide"); // (owlfix) level-bodied flight model
+        const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
+        const i = owlFlying ? nof : this.kindN.get(a.kind)!;
         // body pose: hops arc, trots bob, the pounce is its own arc (a.alt)
         let bob = 0, pitch = a.pitch, stretch = 1;
         if (a.kind === "hare" && a.v > 0.2) {
@@ -2445,7 +2501,8 @@ export class ForestLife {
         _V.set(a.scale, a.scale, a.scale * stretch);
         _M.compose(_P, _Q, _V);
         im.setMatrixAt(i, _M);
-        this.kindN.set(a.kind, i + 1);
+        if (owlFlying) nof++; // (owlfix)
+        else this.kindN.set(a.kind, i + 1);
         // legs
         const L = LEGS[a.kind];
         if (L && nl + 4 <= MAX_ANIMALS * 4) {
@@ -2471,7 +2528,7 @@ export class ForestLife {
         }
         // wings (only spread in flight)
         const W = WINGS[a.kind];
-        if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05)) {
+        if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) { // (owlfix) a perched owl (alt = its tree top) has its wings folded
           const flapA = a.flap > 0.5 ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9 : 0.12 - (1 - a.flap) * 0.1;
           for (const side of [1, -1]) {
             _T.makeRotationZ(side * flapA).setPosition(side * W.p[0], W.p[1], W.p[2]);
@@ -2604,6 +2661,29 @@ export class ForestLife {
         if (col && im.instanceColor) im.instanceColor.needsUpdate = true;
       }
     };
+    // (owlfix) owl perches: drawn wherever they are, owl or no owl; a branch goes once no owl uses it and it is out of view
+    for (const pr of this.perches) {
+      if (!pr.live) continue;
+      if (!this.animals.some((a) => a.active && a.kind === "owl" && Math.abs(a.ax - pr.x) < 0.3 && Math.abs(a.az - pr.z) < 0.3) && unseen(c, pr.x, pr.y, pr.z, 400)) {
+        pr.live = false;
+        continue;
+      }
+      if (!show || lodFor(c, pr.x, pr.y, pr.z, DRAW_ANIMAL) < 0) continue;
+      _P.set(pr.x, pr.y, pr.z);
+      _E.set(0, pr.yaw, 0, "YXZ");
+      _Q.setFromEuler(_E);
+      _M.compose(_P, _Q, _ONE);
+      this.perchMesh.setMatrixAt(npr++, _M);
+      if (pr.snag > 0 && nl < MAX_ANIMALS * 4) {
+        // no tree there: the branch tops a dead snag (a leg unit hangs down from its pivot)
+        _T.makeScale(0.07, pr.snag + 0.05, 0.07).setPosition(pr.x, pr.y, pr.z);
+        this.legs.setMatrixAt(nl, _T);
+        this.legs.setColorAt(nl, SNAG_COL);
+        nl++;
+      }
+    }
+    fin(this.owlFly, nof);
+    fin(this.perchMesh, npr);
     fin(this.legs, nl, true);
     fin(this.wings, nw, true);
     fin(this.deerBody, nd, true);
@@ -2679,6 +2759,7 @@ export class ForestLife {
     for (const s of this.scenes) if (s.active && s.kind !== "laavu") this.endScene(s);
     for (const a of this.animals) a.active = false;
     for (const d of this.deer) d.active = false;
+    for (const pr of this.perches) pr.live = false; // (owlfix)
   }
   /** debug: the current state of every active animal */
   get list(): { kind: string; state: string; x: number; z: number; alt: number; yaw: number }[] {

@@ -198,7 +198,8 @@ export function capercaillieGeo(): THREE.BufferGeometry {
   return merge(parts);
 }
 
-/** Ural owl (viirupöllö) perched on a short snowy branch: grey-brown, a pale round facial disc, dark eyes. */
+/** Ural owl (viirupöllö), perched (upright, feathered feet gripping): grey-brown, a pale round facial disc, dark eyes.
+ * (owlfix) the bird only: the branch it sits on is owlPerchGeo, drawn at the perch so it stays put when the owl flies. */
 export function owlGeo(): THREE.BufferGeometry {
   const G = 0x8b8276, F = 0xc8c0b2, D = 0x1a1714;
   const parts = [
@@ -207,12 +208,41 @@ export function owlGeo(): THREE.BufferGeometry {
     ell(0.1, 0.095, 0.035, F, 0, 0.46, -0.08), // facial disc
     snout(0.012, 0.03, 0xd6c06a, 0, 0.44, -0.12, 0.6),
     ell(0.06, 0.12, 0.04, 0x6e665c, 0, 0.05, 0.1), // tail
-    // the branch it sits on (along x) with snow on top
-    prep(new THREE.CylinderGeometry(0.035, 0.05, 1.1, 6), 0x3e3026).rotateZ(Math.PI / 2).translate(0.25, -0.03, 0),
-    prep(new THREE.CylinderGeometry(0.03, 0.045, 1.0, 6), 0xe8eef6).rotateZ(Math.PI / 2).scale(1, 0.6, 1).translate(0.3, 0.01, 0),
   ];
-  for (const s of [-1, 1]) parts.push(ell(0.018, 0.018, 0.01, D, s * 0.035, 0.475, -0.11, 5));
+  for (const s of [-1, 1]) {
+    parts.push(ell(0.018, 0.018, 0.01, D, s * 0.035, 0.475, -0.11, 5));
+    parts.push(ell(0.035, 0.022, 0.05, F, s * 0.045, 0.015, -0.03, 5)); // (owlfix) feathered feet on the branch
+  }
   return merge(parts);
+}
+
+/** (owlfix) The Ural owl in flight: body level, head forward, tail fanned flat behind, feet tucked into the belly
+ * feathers. Faces -z; the body's centre is at y 0.3 (the wings' shoulders, WINGS.owl in forestLife.ts). */
+export function owlFlyGeo(): THREE.BufferGeometry {
+  const G = 0x8b8276, F = 0xc8c0b2, D = 0x1a1714;
+  const parts = [
+    ell(0.13, 0.12, 0.22, G, 0, 0.3, 0.02), // body, level
+    ell(0.1, 0.07, 0.16, F, 0, 0.25, 0.03), // paler streaked belly
+    ell(0.12, 0.11, 0.1, G, 0, 0.35, -0.19), // head
+    ell(0.1, 0.095, 0.035, F, 0, 0.34, -0.265), // facial disc, looking ahead
+    snout(0.012, 0.03, 0xd6c06a, 0, 0.32, -0.3, 0.6),
+    prep(new THREE.SphereGeometry(1, 7, 4), 0x6e665c).scale(0.09, 0.02, 0.13).translate(0, 0.31, 0.29), // tail, fanned
+  ];
+  for (const s of [-1, 1]) {
+    parts.push(ell(0.018, 0.018, 0.01, D, s * 0.035, 0.36, -0.29, 5));
+    parts.push(ell(0.03, 0.022, 0.05, F, s * 0.04, 0.19, 0.12, 5)); // feet tucked under the belly
+  }
+  return merge(parts);
+}
+
+/** (owlfix) The owl's perch: a short snowy branch along x (out from the trunk on +x), its top (where the feet grip)
+ * at the origin. A prop of the tree, not of the bird: it stays where it is when the owl flies off. */
+export function owlPerchGeo(): THREE.BufferGeometry {
+  return merge([
+    prep(new THREE.CylinderGeometry(0.035, 0.05, 1.1, 6), 0x3e3026).rotateZ(Math.PI / 2).translate(0.25, -0.045, 0),
+    prep(new THREE.CylinderGeometry(0.03, 0.045, 1.0, 6), 0xe8eef6).rotateZ(Math.PI / 2).scale(1, 0.6, 1).translate(0.3, -0.005, 0),
+    prep(new THREE.CylinderGeometry(0.012, 0.02, 0.35, 4), 0x3e3026).rotateZ(-0.9).translate(0.62, 0.05, 0.04), // a twig
+  ]);
 }
 
 // ---------------------------------------------------------------- shared limbs

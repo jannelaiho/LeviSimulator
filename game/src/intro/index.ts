@@ -1,91 +1,106 @@
-// Skippable cinematic intro: comic-panel montage of the trip, with a procedural soundtrack.
-// Usage: await playIntro({ renderer, scene, world, container }); it owns the render loop until it resolves.
+// (intro2) Skippable cinematic intro: a holiday on the real Levi / Sirkka map that starts sensibly and goes off the
+// rails, filmed with the game's own renderer (post, grade, shadows), people, vehicles, reindeer, sky and music.
+// Usage: await playIntro({ renderer, scene, world, container, gfx }); it owns the render loop until it resolves.
+// Skip: Space / Esc / Enter or any tap / click, at any moment.
 import * as THREE from "three";
 import type { World } from "../types";
+import { weather } from "../render/weather";
+import { capFog, distanceCull, restoreCull } from "../render/budget";
+import { LOW_END, TOUCH } from "../ui/device";
+import { skyNight } from "../drive/vehicleLook";
 import { IntroAudio } from "./audio";
-import { Compositor, type PanelDraw } from "./compositor";
 import { disposeParticleTextures } from "./particles";
 import { Overlay } from "./overlay";
-import { LightRig, buildScenes, type IntroScene } from "./scenes";
-import { ARRANGEMENT, buildTimeline, tiltPoly, type Shot } from "./timeline";
-import { easeOut, smooth } from "./camera";
+import { Stage, type Shot } from "./shots";
+import { smooth } from "./camera";
+
+/** The bits of src/render Graphics the intro uses (optional: the debug page has none). */
+export interface IntroGfx {
+  render(scene: THREE.Scene, camera: THREE.Camera, outdoor: boolean): void;
+  setHour(h: number): void;
+  update(dt: number, focus: THREE.Vector3): void;
+}
 
 export interface PlayIntroOptions {
   renderer: THREE.WebGLRenderer;
   scene: THREE.Scene;
   world: World;
   container: HTMLElement;
+  /** the game's frame pipeline; without it the intro renders straight to the canvas */
+  gfx?: IntroGfx;
   /** Objects to hide while the intro plays (e.g. the player avatar); restored afterwards. */
   hide?: THREE.Object3D[];
   /** Debug: start at this many seconds. */
   startAt?: number;
-  /** Debug: external clock in seconds (overrides real time; used for deterministic screenshots). */
+  /** Debug: external clock in seconds (overrides the frame clock; deterministic screenshots). */
   clock?: () => number;
-  /** Debug: disable audio. */
+  /** Debug: no sound. */
   mute?: boolean;
 }
 
 export const INTRO_SEEN_KEY = "introSeen";
 
-export function playIntro(opts: PlayIntroOptions): Promise<void> {
-  const { renderer, scene, world, container } = opts;
-  const tl = buildTimeline();
-  const root = new THREE.Group();
-  root.name = "intro";
-  const rig = new LightRig();
-  root.add(rig.group);
-  const scenes = buildScenes(world);
-  const sceneList: IntroScene[] = Object.values(scenes);
-  for (const s of sceneList) root.add(s.group);
-  scene.add(root);
+type WxKey = "snow" | "cloud" | "activity" | "windX" | "windZ" | "visibility" | "aurora";
+const WX_KEYS: WxKey[] = ["snow", "cloud", "activity", "windX", "windZ", "visibility", "aurora"];
 
-  // hide what the caller asked for, plus anything that looks like NPCs/traffic (they'd wander into shots)
+export function playIntro(opts: PlayIntroOptions): Promise<void> {
+  const { renderer, scene, world, container, gfx } = opts;
+  const t0ms = performance.now();
+  const stage = new Stage(world, LOW_END, innerWidth / innerHeight);
+  const cam = stage.cam;
+  scene.add(stage.root);
+  const shots = stage.shots;
+  const total = stage.total;
+
+  // hide what the caller asked for, plus anything that looks like NPCs / traffic (they'd wander into shots)
   const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
-  for (const c of scene.children) if (/^(npcs?|vehicles|reindeer|characters|avatar|player)$/i.test(c.name)) toHide.add(c);
+  // (event beacons, event props, quest props and minigame figures are part of the live game, not the film)
+  // (intro2) also the live tours' moving parts (src/tours/view.ts) and the floating card packs (the film draws its own)
+  const HIDE = /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+  scene.traverse((o) => {
+    if (HIDE.test(o.name) && o !== stage.root) toHide.add(o);
+  });
   const hidden = [...toHide].map((o) => [o, o.visible] as const);
   for (const [o] of hidden) o.visible = false;
+  // (intro2) the game's speaker button / panel: not usable mid-intro (a tap skips; N still mutes), so out of the shot
+  const chrome = [...document.querySelectorAll<HTMLElement>(".snd-btn, .snd-panel")].map((el) => [el, el.style.visibility] as const);
+  for (const [el] of chrome) el.style.visibility = "hidden";
+  // the shared weather (render/weather.ts) is set per shot and put back at the end (main sets it every frame anyway)
+  const savedWx = Object.fromEntries(WX_KEYS.map((k) => [k, weather[k]])) as Record<WxKey, number>;
+  const savedExposure = renderer.toneMappingExposure;
 
-  const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 9000);
-  const compositor = new Compositor(renderer);
-  const overlay = new Overlay(container);
-  for (const it of tl.items) overlay.add(it);
+  const overlay = new Overlay(container, stage.cards, stage.titleAt, TOUCH);
+  overlay.cardBeat = stage.cardBeat;
   let audio: IntroAudio | null = null;
   if (!opts.mute) {
     try {
-      audio = new IntroAudio(tl.cues, ARRANGEMENT);
-      audio.resume();
+      audio = new IntroAudio(stage.cues, stage.music);
+      audio.warm();
     } catch (e) {
       console.warn("[intro] audio unavailable", e);
+      audio = null;
     }
   }
-  overlay.setHint(!!audio && !audio.running);
-
-  const saved = {
-    autoClear: renderer.autoClear,
-    target: renderer.getRenderTarget(),
-    scissorTest: renderer.getScissorTest(),
-  };
-
-  let lastTod = NaN;
-  const setTod = (h: number) => {
-    if (h !== lastTod) {
-      world.setTimeOfDay(h);
-      lastTod = h;
-    }
-  };
+  const dbg = location.search.includes("debug") || import.meta.env.DEV;
+  const W = window as unknown as { __introT?: number; __introSeek?: number };
+  if (dbg) {
+    // (intro2) offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
+    const cues = stage.cues.map((c) => ({ ...c })), segs = stage.music.slice(), list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
+    (window as unknown as Record<string, unknown>).__introLevels = () => import("./levels").then((m) => m.measure(cues, segs, list, total));
+  }
+  if (dbg) console.info("[intro] built in", Math.round(performance.now() - t0ms), "ms;", shots.map((s) => `${s.name}@${s.start!.toFixed(1)}`).join(" "), "total", total.toFixed(1));
 
   return new Promise<void>((resolve) => {
     let raf = 0;
-    let t0 = 0;
-    let lastT = 0;
+    let T = Math.max(0, opts.startAt ?? 0);
+    let last = -1;
     let endAt = -1; // intro time when the exit fade started
     let done = false;
-    let shotIdx = 0;
-    const startAt = opts.startAt ?? 0;
-    const now = () => (opts.clock ? opts.clock() : (performance.now() - t0) / 1000 + startAt);
+    let shot: Shot | null = null;
+    let lastTod = NaN;
 
     const skip = () => {
-      if (endAt < 0) endAt = lastT;
+      if (endAt < 0) endAt = T;
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.code === "Space" || e.code === "Escape" || e.code === "Enter" || e.code === "NumpadEnter") {
@@ -97,12 +112,6 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     const onPointer = (e: PointerEvent) => {
       e.preventDefault();
       e.stopPropagation();
-      if (audio && !audio.running) {
-        // first click only unlocks the sound
-        audio.resume();
-        overlay.setHint(false);
-        return;
-      }
       skip();
     };
     window.addEventListener("keydown", onKey, true);
@@ -114,30 +123,15 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       cancelAnimationFrame(raf);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("pointerdown", onPointer, true);
-      scene.remove(root);
-      root.traverse((o) => {
-        const m = o as THREE.Mesh;
-        if (m.geometry) m.geometry.dispose();
-        const mats = m.material ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
-        for (const mat of mats) {
-          for (const v of Object.values(mat)) if (v instanceof THREE.Texture) v.dispose();
-          const u = (mat as THREE.ShaderMaterial).uniforms;
-          if (u) for (const k in u) if (u[k].value instanceof THREE.Texture && k !== "uMap") u[k].value.dispose();
-          mat.dispose();
-        }
-        if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
-      });
+      stage.dispose();
       disposeParticleTextures();
-      compositor.dispose();
       overlay.dispose();
       for (const [o, v] of hidden) o.visible = v;
-      renderer.setRenderTarget(saved.target);
-      renderer.autoClear = saved.autoClear;
-      renderer.setScissorTest(saved.scissorTest);
-      const size = renderer.getSize(new THREE.Vector2());
-      renderer.setViewport(0, 0, size.x, size.y);
-      renderer.setScissor(0, 0, size.x, size.y);
+      for (const [el, v] of chrome) el.style.visibility = v;
+      Object.assign(weather, savedWx);
+      renderer.toneMappingExposure = savedExposure;
       world.setTimeOfDay(11);
+      W.__introT = undefined;
       try {
         localStorage.setItem(INTRO_SEEN_KEY, "1");
       } catch {
@@ -145,117 +139,128 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       }
       const a = audio;
       audio = null;
-      if (a) void a.stop(0.25);
+      a?.stop(0.3);
       resolve();
     };
 
-    const shotAt = (T: number): Shot => {
-      while (shotIdx < tl.shots.length - 1 && T >= tl.shots[shotIdx].end) shotIdx++;
-      while (shotIdx > 0 && T < tl.shots[shotIdx].start) shotIdx--;
-      return tl.shots[shotIdx];
+    const shotAt = (t: number): Shot => {
+      for (const s of shots) if (t < s.start! + s.dur) return s;
+      return shots[shots.length - 1];
     };
 
-    const draws: PanelDraw[] = [];
-    const frame = () => {
+    const frame = (now: number) => {
       if (done) return;
       raf = requestAnimationFrame(frame);
-      const T = Math.max(0, now());
-      const dt = Math.min(0.1, Math.max(0, T - lastT));
-      lastT = T;
-      const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;
-      if (T >= tl.total + 0.1 || (endAt >= 0 && T - endAt > 0.4)) {
+      // the frame clock: real time, but a long gap (hidden tab, a hitch) counts as one frame, not a skipped shot
+      const dt = last < 0 ? 0 : Math.min(0.1, Math.max(0, (now - last) / 1000));
+      last = now;
+      if (opts.clock) T = opts.clock();
+      else if (dbg && typeof W.__introSeek === "number") T = W.__introSeek;
+      else {
+        T += dt;
+        // (intro2) slave the picture to the sound: ease towards the audio clock (re-anchors above 0.25 s)
+        const h = audio?.heardT();
+        if (h != null && Math.abs(h - T) < 0.25 && endAt < 0) T += Math.max(-0.5 * dt, Math.min(0.5 * dt, (h - T) * 0.15)); // never backwards
+      }
+      W.__introT = T;
+      if (T >= total + 0.05 || (endAt >= 0 && T - endAt > 0.4)) {
         finish();
         return;
       }
-      const shot = shotAt(Math.min(T, tl.total - 1e-3));
-      const st = T - shot.start;
-
-      compositor.begin();
-      const aspect = compositor.W / compositor.H;
-      const polys = shot.layout.map((p) => tiltPoly(p, shot.tilt ?? 0, aspect));
-      let shake = 0;
-      for (const k of tl.shakes) if (T >= k && T < k + 0.18) shake = Math.max(shake, 1 - (T - k) / 0.18);
-      let flash = 0;
-      for (const f of tl.flashes) if (T >= f && T < f + 0.3) flash = Math.max(flash, 1 - (T - f) / 0.3);
-
-      draws.length = 0;
-      shot.panels.forEach((pd, i) => {
-        const sc = scenes[pd.scene];
-        for (const s of sceneList) s.group.visible = s === sc;
-        const t = pd.time ? pd.time(st) : st + (pd.offset ?? 0);
-        setTod(sc.tod);
-        sc.update(t);
-        cam.aspect = compositor.layoutPanel(i, polys[i]);
-        sc.views[pd.view](t, cam);
-        const drunk = typeof shot.drunk === "function" ? shot.drunk(st) : (shot.drunk ?? 0);
-        const ht = pd.halftone ? pd.halftone(st) : 0;
-        if (drunk > 0 && ht < 0.01) {
-          // wobbly drunk camera (in camera space, after the view placed it)
-          cam.rotateZ(Math.sin(T * 1.3 + i) * 0.07 * drunk);
-          cam.rotateX(Math.sin(T * 0.9 + i * 2) * 0.035 * drunk);
-          cam.rotateY(Math.sin(T * 0.7) * 0.04 * drunk);
-        }
-        cam.updateProjectionMatrix();
-        cam.updateMatrixWorld();
-        rig.reset();
-        sc.light(rig, t, cam);
-        const scale = compositor.panelHeight(i) / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2));
-        for (const p of sc.particles) p.setScale(scale);
-        world.update(i === 0 ? dt : 0, cam);
-        compositor.renderPanel(i, scene, cam);
-
-        // panel slam-in: slide from alternating sides, staggered
-        let offset: [number, number] = [0, 0];
-        let pscale = 1;
-        if (shot.slamIn) {
-          const k = easeOut((st - i * 0.07) / 0.22);
-          const dir = [
-            [-1, 0.15],
-            [1, -0.1],
-            [0.2, 1],
-            [-0.2, -1],
-          ][i % 4];
-          offset = [dir[0] * (1 - k) * 1.1, dir[1] * (1 - k) * 1.1];
-          pscale = 1 + (1 - k) * 0.15;
-        }
-        if (shake > 0) {
-          const a = shake * 0.012;
-          offset = [offset[0] + Math.sin(T * 91 + i) * a, offset[1] + Math.cos(T * 77 + i * 2) * a];
-        }
-        draws.push({
-          poly: polys[i],
-          offset,
-          scale: pscale,
-          grade: sc.grade,
-          halftone: ht,
-          bright: 1 + flash * 1.5,
-          frame: pd.frame,
-          drunk: ht > 0.01 ? 0 : drunk,
-          bloom: shot.bloom ?? 0,
-        });
-      });
-      compositor.composite(draws, T);
-
-      const fadeIn = T < 0.6 ? 1 : 1 - smooth((T - 0.6) / 1.4);
-      const fadeOutEnd = smooth((T - (tl.total - 1.6)) / 1.5);
-      overlay.update(T, fadeIn, Math.max(exitFade, fadeOutEnd), flash * 0.85);
+      const s = shotAt(Math.min(T, total - 1e-3));
+      const t = Math.min(s.dur, Math.max(0, T - s.start!));
+      if (s !== shot) {
+        shot = s;
+        Object.assign(weather, s.wx);
+        lastTod = NaN; // the sky reads the weather in setTimeOfDay
+      }
+      if (s.tod !== lastTod) {
+        world.setTimeOfDay(s.tod);
+        gfx?.setHour(s.tod);
+        lastTod = s.tod;
+      }
+      weather.aurora = weather.activity * (1 - weather.cloud) * skyNight(s.tod);
+      cam.aspect = innerWidth / innerHeight;
+      stage.hideAll();
+      stage.cast.begin(skyNight(s.tod));
+      const focus = s.run(t);
+      stage.cast.end();
+      cam.updateMatrixWorld();
+      stage.setPointScale(renderer.domElement.height);
+      world.update(dt, cam);
+      if (gfx) {
+        gfx.update(0, focus); // shadow box on the action; dt 0 keeps the quality probe out of the intro
+        capFog(scene); // (mobile) phone budget, no-ops on desktop
+        distanceCull(scene, cam);
+        gfx.render(scene, cam, true);
+        restoreCull();
+      } else renderer.render(scene, cam);
+      const fadeIn = 1 - smooth(T / 0.8);
+      const fadeOut = smooth((T - (total - 1.1)) / 1.0);
+      const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;
+      overlay.update(T, Math.max(fadeIn, fadeOut, exitFade));
       audio?.update(T);
+      if (dbg && audio) {
+        const L = ((window as unknown as Record<string, unknown>).__introAudioLog ??= []) as [number, number, number][];
+        L.push([Math.round(T * 1000) / 1000, Math.round(audio.drift * 1000) / 1000, audio.anchors]);
+      }
     };
 
-    const begin = () => {
-      t0 = performance.now();
-      raf = requestAnimationFrame(frame);
-    };
-    // Pre-compile every intro material against the current lights so cuts don't hitch.
-    for (const s of sceneList) s.group.visible = true;
+    // Pre-compile the intro's materials against the scene lights so the cuts don't hitch (capped wait).
+    stage.root.traverse((o) => (o.visible = true));
     cam.position.set(0, 1000, 0);
     cam.updateMatrixWorld();
-    const compiled = renderer.compileAsync ? renderer.compileAsync(scene, cam) : Promise.resolve();
-    Promise.race([compiled, new Promise((r) => setTimeout(r, 4000))])
+    const compiled = renderer.compileAsync ? renderer.compileAsync(stage.root, cam, scene) : Promise.resolve();
+    // (intro2) wait at most 300 ms: the first shots' few programs are in by then (the fade-in covers the rest),
+    // and the later shots' keep compiling in the background
+    Promise.race([compiled, new Promise((r) => setTimeout(r, 300))])
       .catch(() => undefined)
       .then(() => {
-        for (const s of sceneList) s.group.visible = false;
-        begin();
+        stage.hideAll();
+        // (intro2) the card beat's frame + one card image: fetched in the background once the film is running
+        if (stage.cardBeat) setTimeout(() => void loadCard(overlay, () => done, dbg), 400);
+        if (dbg) console.info("[intro] start after", Math.round(performance.now() - t0ms), "ms; sound", audio ? (audio.running ? "on" : "suspended") : "off");
+        raf = requestAnimationFrame(frame);
       });
   });
+}
+
+/** (intro2) The card shown in the pack beat: a legendary Fell & Frost card in a golden finish. */
+const CARD_ID = "bufo-skiing";
+const CARD_FINISH = 2; // golden (src/cards/odds.ts FINISHES)
+
+/**
+ * Load the album chunk (its CSS is the real card frame), find the card in the catalogue and preload its image.
+ * Anything missing or late: the overlay never gets the card and the beat stays in the world.
+ */
+async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Promise<void> {
+  try {
+    const [album, cat] = await Promise.all([import("../cards/album"), import("../cards/catalogue.json")]);
+    if (gone()) return;
+    // createAlbum only injects the card CSS (once, by id) until something is rendered into it
+    album.createAlbum({ data: () => null, touch: () => {}, save: () => {}, gameDay: () => 0, report: () => {}, maxPacks: 0 });
+    const C = (cat.default ?? cat) as unknown as { cards: [string, number, number, number][]; names: Record<string, string> };
+    let i = C.cards.findIndex((c) => c[0] === CARD_ID);
+    if (i < 0) i = C.cards.findIndex((c) => c[2] === 4 && !(c[3] & 2));
+    if (i < 0) return;
+    const [id, , rar, flags] = C.cards[i];
+    const name = C.names[id] ?? id.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    const url = `${import.meta.env.BASE_URL ?? "/"}cards/i/${id}.${flags & 2 ? "gif" : "webp"}`;
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    await img.decode();
+    if (gone()) return;
+    const RN = ["Common", "Uncommon", "Rare", "Epic", "Legendary"];
+    const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    // the markup of src/cards/album.ts cardHtml (big card, owned, golden finish)
+    const html =
+      `<div class="bc r${rar} f${CARD_FINISH}"><div class="bc-top"><span class="bc-name${name.length <= 22 ? "" : name.length <= 34 ? " n1" : " n2"}">${esc(name)}</span><span class="bc-gem"></span></div>` +
+      `<div class="bc-art"><img src="${url}" alt="" draggable="false"></div>` +
+      `<div class="bc-foot"><span>№ ${String(i + 1).padStart(4, "0")}</span><i>Golden · ${RN[rar]}</i></div><i class="bc-fx"></i><i class="bc-sig"><b>B. Bufo</b></i></div>`;
+    overlay.card = { html, rarity: rar, tag: `${RN[rar]} · Golden` };
+    if (dbg) console.info("[intro] card ready", id);
+  } catch (e) {
+    if (dbg) console.warn("[intro] card beat without its card", e);
+  }
 }

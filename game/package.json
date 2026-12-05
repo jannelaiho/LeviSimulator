@@ -2,6 +2,12 @@
   "name": "levi-simulator",
   "private": true,
   "version": "0.1.0",
+  "description": "A comedic multiplayer browser game about a ski trip to Levi, Finnish Lapland",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jannelaiho/LeviSimulator"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,8 +1,21 @@
+# secrets
 .env
+.env.*
+.dev.vars*
+
+# dependencies and build output
 node_modules/
 dist/
+.wrangler/
+
+# raw map downloads (rebuild with tools/)
 data/raw/
-.DS_Store
+
+# python
 tools/.venv/
 __pycache__/
-.wrangler/
+
+# local notes and tooling
+PLAN.md
+.claude/
+.DS_Store

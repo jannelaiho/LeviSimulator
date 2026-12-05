@@ -1,0 +1,34 @@
+# Contributing
+
+Thanks for taking a look. Bug reports, ideas and pull requests are welcome.
+
+## Reporting a bug
+
+Open an issue with:
+
+- what you did and what happened
+- your browser and device (desktop or phone)
+- a screenshot or short clip, if you can
+
+## Making a change
+
+1. Fork the repo and create a branch.
+2. Run the game locally (see the [README](README.md#running-locally)).
+3. Keep the change focused: one fix or feature per pull request.
+4. Before opening the pull request, run:
+   ```sh
+   cd game
+   npm run typecheck
+   npx tsc -p worker
+   npm run build
+   ```
+5. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
+
+## Ground rules for content
+
+- **Parody names only.** Bars, brands, songs, artists and characters must be made up. Don't use real celebrities, real songs or real business names.
+- **Free assets only.** Any model, texture or sound you add must be CC0 or your own work. Note its source and licence in your pull request.
+- **No API keys or secrets** in commits. `.env` is gitignored for a reason.
+- **Keep the HUD minimal** and effects realistic rather than cartoonish.
+
+By contributing, you agree that your contribution is released under the [MIT License](LICENSE).

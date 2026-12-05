@@ -3,6 +3,7 @@ import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
+import { sledSim } from "../sledhill/simHook"; // (sled) "Tobogganing" / "Tubing"
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -43,6 +44,8 @@ export class Hud {
   private speed: HTMLDivElement;
   private piste: HTMLDivElement;
   private prompt: HTMLDivElement;
+  /** (prompt2) when the prompt started fading out (0 = not fading) */
+  private promptOff = 0;
   private lockHint: HTMLDivElement;
   private toasts: HTMLDivElement;
   private heat: HTMLDivElement;
@@ -128,7 +131,7 @@ export class Hud {
     this.fun.style.display = "none"; // (minhud) the drinks counter is not HUD material (the intoxication bar says enough)
     this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
 
-    setText(this.mode, (p.butt && p.mode === "ski" ? "Butt-sliding" : MODE_LABEL[p.mode]) + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
+    setText(this.mode, (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) /* (sled) */ + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
     // (skifun) top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
     if (SKIFUN_ENABLED && p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
     else if (p.mode !== "crashed") this.runTop = 0;
@@ -144,11 +147,20 @@ export class Hud {
     } else setHTML(this.piste, "");
     this.bl.style.display = p.mode === "ski" || p.mode === "crashed" ? "" : "none"; // nothing to say on foot (minhud: or on a lift)
 
+    this.placeToasts(); // (fix3)
+    if (this.chatOpen) prompt = ""; // (fix3) typing a chat line: keys go to the chat, the prompt would sit on its input
     if (prompt) {
       // keycap + hidden ":" (the text still reads "E: Enter" for tests / screen readers)
       setHTML(this.prompt, promptHtml(prompt));
       this.prompt.style.display = "block";
-    } else this.prompt.style.display = "none";
+      this.prompt.style.opacity = "1";
+      this.promptOff = 0;
+    } else if (this.prompt.style.display === "block") {
+      // (prompt2) fade out (standing controls going quiet), then out of the layout
+      const t = performance.now();
+      if (!this.promptOff) (this.promptOff = t), (this.prompt.style.opacity = "0");
+      else if (t - this.promptOff > 380) (this.prompt.style.display = "none"), (this.promptOff = 0);
+    }
     // "click to grab the mouse": a few seconds, then it gets out of the way (keyboard-only works fine)
     const now = performance.now();
     if (!this.shownAt) this.shownAt = now;
@@ -158,17 +170,120 @@ export class Hud {
     this.hint.style.display = now - this.shownAt < 15000 ? "" : "none"; // (minhud) was 60 s
   }
 
+  /**
+   * (fix3) Toasts read like subtitles: one at a time, bottom centre above the prompt (style.css). Rules:
+   *   - nothing showing: it shows now. Something showing: it waits in line (FIFO; "after" ones behind the rest)
+   *     and the one on screen is cut to its reading time (1.8 s + 25 ms a character), so a line never builds up.
+   *   - urgent ("bad": police, damage, fines, errors) pre-empts: the one showing fades out at once.
+   *   - the same text as the one showing or waiting is dropped.
+   */
+  private queue: Toast[] = [];
+  private placeT = 0;
+  /** (fix3) the toast slot steps over the social line, and narrows while chat lines sit at the bottom left */
+  private placeToasts(): void {
+    const now = performance.now();
+    if (now - this.placeT < 200) return;
+    this.placeT = now;
+    const touch = document.documentElement.classList.contains("touch");
+    if (!touch) {
+      // bottom up: subtitles keep the base; the prompt keeps its slot (84 px) unless wrapped subtitles reach it; the
+      // toast sits over the prompt (or its empty slot) and over the social line when that shows
+      const vis = (e: HTMLElement | null) => !!e && e.offsetParent !== null && getComputedStyle(e).display !== "none";
+      const gapTo = (e: HTMLElement) => innerHeight - e.getBoundingClientRect().top; // px from the bottom edge to its top
+      const subs = document.querySelector<HTMLElement>(".subs");
+      const subH = subs && !subs.classList.contains("off") && subs.childElementCount ? gapTo(subs) : 0;
+      const pb = Math.max(84, Math.round(subH + 6));
+      const pbs = pb === 84 ? "" : `${pb}px`;
+      if (this.prompt.style.bottom !== pbs) this.prompt.style.bottom = pbs;
+      let tb = Math.max(128, pb + 44);
+      if (this.prompt.style.display === "block") tb = Math.max(tb, Math.round(gapTo(this.prompt) + 6));
+      const so = document.querySelector<HTMLElement>(".so-line");
+      if (vis(so)) tb = Math.max(tb, Math.round(gapTo(so!) + 6));
+      const tbs = tb === 128 ? "" : `${tb}px`;
+      if (this.toasts.style.bottom !== tbs) this.toasts.style.bottom = tbs;
+    }
+    let w = "";
+    const chat = document.querySelector<HTMLElement>(".net-chat");
+    if (chat && chat.offsetParent !== null && [...chat.children].some((c) => (c as HTMLElement).offsetHeight > 0 && getComputedStyle(c).opacity !== "0")) {
+      const r = chat.getBoundingClientRect();
+      const free = innerWidth - 2 * (r.right + 12);
+      w = `${Math.round(Math.max(320, Math.min(560, free)))}px`;
+    }
+    // the phone open (right side): the stack centres in the room left of it (touch: the toasts hang left of it)
+    const ph = document.querySelector<HTMLElement>(".ph.show");
+    const pr = ph ? ph.getBoundingClientRect() : null;
+    let left = "", right = "", pleft = "";
+    if (pr && pr.width) {
+      if (touch) right = `${Math.round(innerWidth - pr.left + 10)}px`;
+      else {
+        left = pleft = `${Math.round(pr.left / 2)}px`;
+        w = `${Math.round(Math.max(280, Math.min(560, pr.left - 40)))}px`;
+      }
+    }
+    if (this.toasts.style.getPropertyValue("--toast-w") !== w) this.toasts.style.setProperty("--toast-w", w || null);
+    if (this.toasts.style.left !== left) this.toasts.style.left = left;
+    if (this.toasts.style.right !== right) this.toasts.style.right = right;
+    if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
+    const pmw = !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
+    if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
+    // the pump for lines held while the phone was open (the fade timer in hideCur pumps the rest)
+    if (!this.cur && this.queue.length && !(ph && this.queue[0].after)) this.show(this.queue.shift()!);
+    const ci = document.querySelector<HTMLElement>(".net-chat-in");
+    this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
+  }
+  private chatOpen = false;
+  private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
+
   toast(t: Toast): void {
+    const text = stripEmoji(t.text);
+    if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
+    if (t.after && !this.cur && document.querySelector(".ph.show")) return void this.queue.push(t); // the phone is open: a lesser line (the pack how-to) waits until it closes
+    if (this.cur && t.kind === "bad" && !t.after) {
+      this.hideCur(0);
+      return this.show(t);
+    }
+    if (this.cur) {
+      if (t.after) return void this.queue.push(t); // a lesser line just waits its turn
+      const i = this.queue.findIndex((q) => q.after);
+      this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
+      // others waiting: the one on screen stays only as long as it takes to read
+      const c = this.cur.t, read = c.life ? 4500 : 1800 + c.text.length * 25;
+      this.hideCur(Math.max(0, this.cur.at + read - performance.now()));
+      return;
+    }
+    this.show(t);
+  }
+
+  private show(t: Toast): void {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
     e.textContent = stripEmoji(t.text);
-    // fewer, shorter messages: the same text twice in a row only shows once, max 3 on screen
-    const last = this.toasts.children[this.toasts.children.length - 2] as HTMLElement | undefined;
-    if (last && last.textContent === e.textContent && !last.classList.contains("out")) return void e.remove();
-    while (this.toasts.children.length > 2) this.toasts.firstElementChild!.remove(); // (minhud) was 3
+    if (t.html) e.innerHTML = t.html; // trusted markup (keycaps); the text stays the dedupe key
+    if (t.tap) { // an offer: click / tap it (44 px on touch)
+      const tap = t.tap;
+      e.classList.add("act");
+      e.addEventListener("click", (ev) => { ev.stopPropagation(); this.hideCur(0); tap(); });
+      e.addEventListener("touchend", (ev) => { ev.preventDefault(); ev.stopPropagation(); this.hideCur(0); tap(); }, { passive: false });
+    }
     e.title = e.textContent ?? ""; // long ones are clamped to two lines (style.css); the full text stays in the DOM
-    const life = Math.min(5500, 2500 + t.text.length * 25);
-    setTimeout(() => e.classList.add("out"), life);
-    setTimeout(() => e.remove(), life + 700);
+    const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25); // life: a longer one-off (the first card pack)
+    this.cur = { e, t, at: performance.now(), outT: 0 };
+    this.hideCur(life);
+  }
+
+  /** the toast on screen fades out in `ms` (never later than already planned); the next one follows the fade */
+  private hideCur(ms: number): void {
+    const c = this.cur;
+    if (!c) return;
+    const due = performance.now() + ms;
+    if (c.outT && due >= c.outT) return;
+    c.outT = due;
+    window.clearTimeout((c.e as unknown as { _t?: number })._t);
+    (c.e as unknown as { _t?: number })._t = window.setTimeout(() => {
+      c.e.classList.add("out");
+      if (this.cur === c) this.cur = null;
+      window.setTimeout(() => c.e.remove(), 450);
+      window.setTimeout(() => { if (!this.cur && this.queue.length && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!); }, 200); // the next one after the fade
+    }, ms);
   }
 }
 

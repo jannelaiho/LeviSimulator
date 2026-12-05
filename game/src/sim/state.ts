@@ -40,7 +40,7 @@ export function newState(spawnX: number, spawnZ: number, seed = Date.now() >>> 0
     stats: {
       energy: 90,
       warmth: 100,
-      money: 400,
+      money: 2000, // (fix3) was 400: day one affords skis, a pass, a safari or two, a gun and a night out
       intox: 0,
       fun: 0,
       hangover: 0,

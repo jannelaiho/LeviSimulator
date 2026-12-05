@@ -12,6 +12,10 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
+import { carriedFlag, CARRIED_PHASE } from "../render/flagSim"; // (flagfix) carried flag: relative wind / near cloth
+import { pushCigTip } from "./smokeTips"; // (bum2) NPC cigarettes: tip glow + puffs (src/npc/smoking.ts)
+import { SKIROB_ENABLED, skiless } from "../crime/skirobFlag"; // (skirob) robbed NPCs are drawn without skis
+const _cigTip = new THREE.Vector3(), _cigMouth = new THREE.Vector3(); // (bum2)
 
 export const PART = {
   Pelvis: 0,
@@ -42,10 +46,11 @@ export const PART = {
   LowHead: 25,
   LowLeg: 26,
   LowFull: 27,
+  Cig: 28, // (bum2) a smoker's cigarette (src/npc/smoking.ts)
 } as const;
-const PART_COUNT = 28;
+const PART_COUNT = 29;
 /** Instances per character for each part (limbs come in pairs). Props are rare: fraction of capacity. */
-const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1];
+const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1]; // (bum2) + Cig
 
 // Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
@@ -128,9 +133,15 @@ export interface Pose {
   xcSkiL: number;
   xcSkiR: number;
 }
+/**
+ * (bum2) extra pose channels outside the Pose interface (so the Pose literals in other modules stay valid):
+ * cig = cigarette in the left hand (0 none, 1 smouldering, ~2 mid-drag), cigPuff = 0..1 breathing smoke out.
+ * newPose() / resetPose() set them to 0; src/npc/smoking.ts writes them.
+ */
+export type SmokePose = Pose & { cig?: number; cigPuff?: number };
 
 export function newPose(): Pose {
-  return {
+  const p: Pose = {
     rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0,
     torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0,
     hipL: 0, hipR: 0, legOutL: 0.03, legOutR: 0.03, kneeL: 0.05, kneeR: 0.05, footPitch: 0, footL: 0, footR: 0, // footL/R: (runanim)
@@ -140,6 +151,7 @@ export function newPose(): Pose {
     badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0,
     xc: false, xcSkiL: 0, xcSkiR: 0, // (xc)
   };
+  return Object.assign(p, { cig: 0, cigPuff: 0 }); // (bum2) SmokePose channels, cleared by resetPose too
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
@@ -740,6 +752,12 @@ function sledGeo(): THREE.BufferGeometry {
   const rope = prep(new THREE.CylinderGeometry(0.008, 0.008, 1.0, 4), 0x222222).rotateX(Math.PI / 2 - 0.5).translate(0, 0.38, -0.85);
   return merge(tub, sideL, sideR, back, nose, rope);
 }
+/** (bum2) cigarette along -z from the fingers: white paper, tan filter at the fingers (the glowing tip is a sprite, src/npc/smoking.ts) */
+function cigGeo(): THREE.BufferGeometry {
+  const paper = fixed(new THREE.CylinderGeometry(0.0055, 0.0055, 0.06, 5).rotateX(Math.PI / 2), 0xf4f2ec).translate(0, 0, -0.05);
+  const filter = fixed(new THREE.CylinderGeometry(0.0058, 0.0058, 0.022, 5).rotateX(Math.PI / 2), 0xd09a52).translate(0, 0, -0.009);
+  return merge(paper, filter);
+}
 function cupGeo(): THREE.BufferGeometry {
   // beer glass, or a can (accent-coloured, brand-free)
   const glass = fixed(new THREE.CylinderGeometry(0.036, 0.03, 0.12, 8), 0xe0a020, FEAT.GLASS).translate(0, 0.0, 0);
@@ -902,6 +920,7 @@ function geometries(): THREE.BufferGeometry[] {
     lowHeadGeo(),
     lowLegGeo(),
     lowFullGeo(),
+    cigGeo(), // (bum2)
   ];
   // part default roughness for whatever wasn't set (props: painted / plastic)
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
@@ -925,6 +944,8 @@ export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMateri
     sh.uniforms.uNpcTime = NPC_TIME;
     sh.uniforms.uFlagTime = flagUniforms.uFlagTime;
     sh.uniforms.uFlagWind = flagUniforms.uFlagWind;
+    sh.uniforms.uFlagGusty = flagUniforms.uFlagGusty; // (flagfix)
+    sh.uniforms.uFlagPh = CARRIED_PHASE; // (flagfix) integrated wave phase
     sh.vertexShader = sh.vertexShader
       .replace(
         "#include <common>",
@@ -939,6 +960,7 @@ varying float vNpcRough;
 varying vec3 vNpcP;
 uniform float uNpcTime;
 float npcBit(float m, float b) { return mod(floor(m / exp2(b) + 0.001), 2.0); }
+uniform vec2 uFlagPh; // (flagfix)
 ${FLAG_GLSL}`,
       )
       // (flags) carried flag cloth: hand frame has the pole along -y (raised arm), the cloth along +z
@@ -950,17 +972,20 @@ vec3 npcFlagP = vec3(position);
 #ifdef USE_INSTANCING
 if (npcTone.z > 3.5) {
   mat3 fm = mat3(modelMatrix) * mat3(instanceMatrix);
-  vec3 wl = transpose(fm) * vec3(uFlagWind.x, 0.0, uFlagWind.y);
+  // (flagfix) iParams.z = the wind the carrier feels (weather wind minus walking velocity, render/flagSim.ts
+  // carriedFlag): whole degrees of its world xz heading + speed / 16. Negative: drawn as simulated cloth.
+  float fenc = iParams.z;
+  float fang = floor(fenc) * 0.0174533;
+  vec3 wl = transpose(fm) * vec3(cos(fang), 0.0, sin(fang));
   vec2 dir = vec2(wl.z, wl.x);
   float dl = length(dir);
   float sc = max(length(fm[0]), 1e-3);
   dir = dl > 1e-4 ? dir / dl : vec2(1.0, 0.0);
   float ph = fract(iParams.y * 7.31);
-  // wind across the pole, but never quite still: the guide walks and waves it
-  float S = max(flagSpeed(uFlagWind.z, ph) * dl / sc, 1.3);
+  float S = flagSpeed(fract(fenc) * 16.0, ph) * dl / sc;
   vec3 P, N;
-  flagClothPN(position.z, -position.y, position.x, dir, S, 0.49, ph, P, N);
-  npcFlagP = vec3(P.z, -P.y, P.x);
+  flagClothPN(position.z, -position.y, position.x, dir, S, 0.49, ph, uFlagPh, P, N);
+  npcFlagP = fenc < -0.5 ? vec3(0.0, -1.12, 0.01) : vec3(P.z, -P.y, P.x);
   objectNormal = vec3(N.z, -N.y, N.x) * (normal.x < 0.0 ? -1.0 : 1.0);
 }
 #endif`,
@@ -1242,6 +1267,7 @@ export class CharacterBatch {
   /** Draw one character. lod 0 = full jointed body, 1 = low-poly blocks (mid range), 2 = single far figure. */
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0): void {
     if (this.drawn >= this.capacity) return;
+    if (SKIROB_ENABLED && skiless.has(look)) { pose.skis = 0; pose.board = false; pose.poles = false; } // (skirob)
     this.drawn++;
     const ground = y; // contact shadow stays on the snow surface
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z); // (tracks) boots in the powder
@@ -1360,7 +1386,18 @@ export class CharacterBatch {
         }
         if (!L && pose.flag) {
           loc(Xm, Em, 0, -FARM - 0.02, 0, 0, 0, 0, "XYZ");
+          const sw = this.sway; // (flagfix) the flag part's iParams.z carries its wind instead (render/flagSim.ts)
+          this.sway = carriedFlag(this.group, Xm, x, y, z, this.seed, look.gear);
           this.put(PART.Flag, Xm, look.gear);
+          this.sway = sw;
+        }
+        if (L && (pose as SmokePose).cig) {
+          // (bum2) between the fingers of the left hand; the tip / mouth go to the smoke renderer
+          loc(Xm, Em, 0, -FARM - 0.03, -0.015, 0, 0, 0, "XYZ");
+          this.put(PART.Cig, Xm, WHITE);
+          _cigTip.set(0, 0, -0.08).applyMatrix4(Xm);
+          _cigMouth.set(0, 0.1, -0.12).applyMatrix4(Hm);
+          pushCigTip(_cigTip.x, _cigTip.y, _cigTip.z, (pose as SmokePose).cig!, _cigMouth.x, _cigMouth.y, _cigMouth.z, (pose as SmokePose).cigPuff ?? 0);
         }
         if (!L && pose.cup) {
           loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");

@@ -7,12 +7,14 @@
  *   GET /api/health             "ok"
  *   /api/feed…                  (feed) Frostagram feed -> Durable Object `Feed` (one global instance, worker/feed.ts)
  *   /api/scores…                (scores) leaderboards -> Durable Object `Scores` (one global instance, worker/scores.ts)
+ *   GET /stats, /api/stats      (stats) private owner dashboard (worker/stats.ts); 404 unless the STATS_KEY secret is set
  */
 import { cleanRoom, DEFAULT_ROOM } from "../src/net/protocol";
 
 export { Room } from "./room";
 export { Feed } from "./feed"; // (feed) global Frostagram feed DO
 export { Scores } from "./scores"; // (scores) global leaderboards DO
+import { statsRoute, type StatsEnv } from "./stats"; // (stats)
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -60,6 +62,11 @@ export default {
       const out = new Response(res.body, res);
       for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
       return out;
+    }
+    // (stats) owner dashboard: key-checked, no-store, noindex (worker/stats.ts)
+    if (url.pathname === "/stats" || url.pathname === "/api/stats") {
+      const r = await statsRoute(req, env as unknown as StatsEnv, url.pathname);
+      if (r) return r;
     }
     if (url.pathname === "/api/health") return new Response("ok", { headers: { "cache-control": "no-store" } });
     if (url.pathname.startsWith("/api/")) return new Response("Not found", { status: 404 });

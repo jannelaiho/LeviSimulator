@@ -3,6 +3,7 @@ import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLoo
 import { validInvite, type WireInvite } from "./protocol"; // (social)
 import { validLook } from "./protocol"; // (profiles)
 import { validThrown } from "./protocol"; // (throw)
+import { LOW_END, PHONE, TOUCH } from "../ui/device"; // (stats)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -51,6 +52,23 @@ const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dr
 const PONG_TIMEOUT_MS = 13_000;
 /** (mpsync) per-page-session token sent in the hello: the room drops our own stale ghost (old socket not yet closed) on reconnect */
 const SESSION = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
+
+/**
+ * (stats) anonymous hello extra for the owner's aggregate stats (worker/stats.ts): [touch 0|1, phone 0|1, graphics
+ * tier 0 low · 1 medium · 2 high · -1 unknown, build id = the content hash of this chunk's file name]. No ids.
+ */
+function helloInfo(): [number, number, number, string] {
+  let gfx = -1;
+  try {
+    const set = localStorage.getItem("levisim.gfx"), auto = localStorage.getItem("levisim.gfx.auto"); // keys of src/render/quality.ts
+    const t = set === "low" || set === "medium" || set === "high" ? set : LOW_END ? "low" : auto;
+    gfx = t === "low" ? 0 : t === "medium" ? 1 : t === "high" ? 2 : -1;
+  } catch {
+    /* storage blocked */
+  }
+  const build = /\/assets\/[a-z]+-([\w-]{6,16})\.js$/i.exec(new URL(import.meta.url).pathname)?.[1] ?? "dev";
+  return [TOUCH ? 1 : 0, PHONE ? 1 : 0, gfx, build];
+}
 
 function serverUrl(room: string): string {
   const q = new URLSearchParams(location.search).get("server");
@@ -151,7 +169,7 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION]));
+      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo()])); // (stats) helloInfo
       this.lastRx = performance.now();
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {

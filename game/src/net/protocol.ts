@@ -7,7 +7,7 @@
  * "ping" is answered with "pong" by the Durable Object's auto-response (does not wake it up).
  *
  * Client -> server
- *   ["h", PROTO, nick, look]                 hello (must be first)
+ *   ["h", PROTO, nick, look, session?, info?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts)
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename

@@ -338,9 +338,10 @@ void main() {
   float d = c0.r * vF.z, lip = c0.g * vF.z;
   float depthW = clamp(vDepth * 6.0, 0.35, 1.0);
   vec3 col = vec3(1.0 - d * 0.45 * depthW);
-  col *= mix(vec3(1.0), vec3(0.74, 0.85, 1.1), clamp(d * depthW * 1.3, 0.0, 1.0)); // blue-grey in the hollows
+  col *= mix(vec3(1.0), vec3(0.8, 0.88, 1.0), clamp(d * depthW * 1.3, 0.0, 1.0)); // blue-grey in the hollows (lumifix: no >1 blue gain, it compounded into glowing blue streaks)
   col *= 1.0 + lip * 0.16;
   col *= mix(1.0, shade, clamp(a * 3.0, 0.0, 1.0) * vF.z);
+  col = clamp(col, vec3(0.6), vec3(1.12)); // (lumifix) one decal darkens / brightens the snow by a bounded amount
   gl_FragColor = vec4(col * 0.5, 1.0);
 }
 `;
@@ -352,6 +353,8 @@ const TIER: Record<Tier, { cap: number; life: number; npc: boolean; range: numbe
   high: { cap: 8000, life: 420, npc: true, range: 150 },
 };
 const MAX_CAP = 8000;
+/** (lumifix) longest single strip quad (m) */
+const STRIP_MAX = 1.5;
 
 /** one emitter: something that leaves a trail (a walker, a ski pair, a wheel) */
 interface Em {
@@ -479,6 +482,7 @@ export class Tracks {
       this.cap = TIER[t].cap;
       this.head = this.filled = 0;
       this.geo.instanceCount = 0;
+      this.layers.clear(); // (lumifix)
     });
     d.scene.traverse((o) => {
       if (!this.light && (o as THREE.DirectionalLight).isDirectionalLight) this.light = o as THREE.DirectionalLight;
@@ -502,8 +506,31 @@ export class Tracks {
   }
 
   // ---------------------------------------------------------------- emitting
+  /**
+   * (lumifix) Layer budget: the decals blend "modulate 2x", so N quads over the same spot multiply (a lit lip
+   * x1.5 ten times = x60, a hollow x0.55 ten times = black). NPCs pacing the same lines (Lumisota fighters
+   * going fort <-> snow pile for minutes) stacked 40 deep and drew long glowing blue/white streaks under bloom.
+   * At most `layerCap` live decals per ~0.8 m cell; the count drains as they expire.
+   */
+  private layers = new Map<number, { n: number; t: number; life: number }>();
+  private layerCap = 3;
+  private layerOk(x: number, z: number, life: number): boolean {
+    const k = ((Math.floor(x / 0.8) & 0xffff) << 16) | (Math.floor(z / 0.8) & 0xffff);
+    let c = this.layers.get(k);
+    if (!c) this.layers.set(k, (c = { n: 0, t: this.time, life }));
+    else if (this.time - c.t > c.life) {
+      c.n = 0;
+      c.t = this.time;
+    }
+    if (c.n >= this.layerCap) return false;
+    c.n++;
+    c.life = Math.max(c.life, life);
+    return true;
+  }
+
   private push(x: number, z: number, fx: number, fz: number, w: number, l: number, tile: number, mirror: boolean, depth: number, strength: number, life: number, rep: number, along: number): void {
     if (strength <= 0.01) return;
+    if (!this.layerOk(x, z, life)) return; // (lumifix)
     const i = this.head;
     this.head = (this.head + 1) % this.cap;
     if (this.head === 0) this.wrapped = true;
@@ -595,13 +622,21 @@ export class Tracks {
     const dx = x - e.sx, dz = z - e.sz;
     const d = Math.hypot(dx, dz);
     if (d < seg) return false;
-    if (d > 12) {
+    // (lumifix) never one long quad: a step much longer than a normal segment (a snap, a fast slide, a respawn
+    // nudged under the teleport check) starts over here; a normal one is laid in pieces of at most STRIP_MAX m
+    if (d > Math.max(seg, STRIP_MAX) + 1.5) {
       e.sx = x;
       e.sz = z;
       return false;
     }
     const fx = dx / d, fz = dz / d;
-    if (d > minSeg) this.push((x + e.sx) / 2 - fz * off, (z + e.sz) / 2 + fx * off, fx, fz, w, d + 0.02, tile, false, depth, strength, life, rep, e.along);
+    if (d > minSeg) {
+      const n = Math.ceil(d / STRIP_MAX), pl = d / n;
+      for (let k = 0; k < n; k++) {
+        const c = (k + 0.5) * pl;
+        this.push(e.sx + fx * c - fz * off, e.sz + fz * c + fx * off, fx, fz, w, pl + 0.02, tile, false, depth, strength, life, rep, e.along + k * pl);
+      }
+    }
     e.along += d;
     e.sx = x;
     e.sz = z;
@@ -717,6 +752,7 @@ export class Tracks {
     const life = tier.life;
 
     // ---- local player
+    this.layerCap = 5; // (lumifix) your own trail may overlap a little more than the crowd's
     const p = state.player;
     if (!state.interior && near(p.x, p.z)) {
       const gy = this.world.heightAt(p.x, p.z);
@@ -736,6 +772,7 @@ export class Tracks {
       } else if (p.mode === "crashed" && Math.hypot(p.vx, p.vz) > 0.8 && onGround) this.smear("me", p.x, p.z, 1.0, 0.9, life);
       else this.ems.delete("me");
     }
+    this.layerCap = 3; // (lumifix)
     // ---- vehicles in the sim (yours, parked ones that roll, the stolen ones)
     const drive = state.drive;
     if (drive && !state.interior)
@@ -780,6 +817,7 @@ export class Tracks {
     }
     // forget emitters not seen for a while
     if ((this.frame & 255) === 0) for (const [k, e] of this.ems) if (this.frame - e.seen > 120) this.ems.delete(k);
+    if ((this.frame & 1023) === 0) for (const [k, c] of this.layers) if (this.time - c.t > c.life) this.layers.delete(k); // (lumifix)
     this.upload();
   }
 

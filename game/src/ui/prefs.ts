@@ -11,10 +11,15 @@ export interface Prefs {
   fov: number;
   /** camera wobble when drunk / hit */
   shake: boolean;
+  /** (shoot) look speed while a gun is shouldered / through the scope (on top of the FOV scaling), 0.3..2 */
+  aimSens: number;
+  scopeSens: number;
+  /** (shoot) right mouse toggles the aim instead of holding it */
+  aimToggle: boolean;
 }
 
 const KEY = "levi.prefs";
-const DEFAULTS: Prefs = { invertY: false, invertX: false, sens: 1, fov: 65, shake: true };
+const DEFAULTS: Prefs = { invertY: false, invertX: false, sens: 1, fov: 65, shake: true, aimSens: 1, scopeSens: 1, aimToggle: false }; // (shoot) aimSens / scopeSens / aimToggle
 const subs: ((p: Prefs) => void)[] = [];
 
 function load(): Prefs {

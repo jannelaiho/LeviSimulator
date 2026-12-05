@@ -10,6 +10,8 @@ import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, PLAIN_UV, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
+import { TUIKKU_ENABLED } from "./tuikkuFlag"; // (tuikku)
+import { tuikkuSink } from "./tuikku"; // (tuikku)
 
 /** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
@@ -354,8 +356,11 @@ export class Town {
       if (best && !venueByBuilding.has(best.id)) venueByBuilding.set(best.id, v);
     }
 
-    for (const bd of f.buildings)
-      this.addBuilding(bd, hf, q, (bd.logs ?? bd.kind === "cabin") ? logs : walls, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
+    for (const bd of f.buildings) {
+      const tk = TUIKKU_ENABLED ? tuikkuSink(bd.id, hf.half) : null, n0 = this.chimneys.length, f0 = this.venueFronts.length; // (tuikku) drawn by world/tuikku.ts: same random draws, output dropped
+      this.addBuilding(bd, hf, q, tk?.walls ?? ((bd.logs ?? bd.kind === "cabin") ? logs : walls), tk?.roofs ?? roofs, tk?.det ?? det, tk?.glo ?? glo, glow, col, r, P, tex.lit, tk ? { ...trim, fine: tk.fine } : trim, venueByBuilding.get(bd.id)); // (tuikku) tk sinks
+      if (tk) { this.chimneys.length = n0; this.venueFronts.length = f0; } // (tuikku)
+    }
 
     this.wallMat = new THREE.MeshLambertMaterial({
       vertexColors: true,

@@ -11,6 +11,8 @@ import { arena } from "./arena";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
 import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { CLUB_BUILDERS } from "./clubs"; // (clubs) one floor plan per club concept
+import { TUIKKU_ENABLED } from "../world/tuikkuFlag"; // (tuikku)
+import { isTuikku, tuikkuLayout } from "./tuikku"; // (tuikku) the panorama restaurant's own floor plan
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -296,6 +298,7 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   const r = new Rand(seed);
   // size proportional to the building footprint, within sensible limits
   const sz = (lo: number, hi: number, k: number) => Math.round(Math.min(hi, Math.max(lo, inp.area > 0 ? Math.sqrt(inp.area) * k : (lo + hi) / 2)) * 2) / 2;
+  if (TUIKKU_ENABLED && inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed); // (tuikku)
   switch (inp.kind) {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));

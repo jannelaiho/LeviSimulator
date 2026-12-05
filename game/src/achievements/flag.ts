@@ -3,4 +3,4 @@
  * rewards (bufo packs, money, a lift pass, outfits) and the achievement-points leaderboard. false = none of it exists
  * for the player (the outfit entries in src/sim/progress.ts stay locked).
  */
-export const ACHIEVEMENTS_ENABLED = false;
+export const ACHIEVEMENTS_ENABLED = true;

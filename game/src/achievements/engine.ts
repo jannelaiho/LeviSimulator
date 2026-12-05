@@ -46,6 +46,8 @@
  *   t:bus, t:groomer, t:pvp_car,         toast text from src/drive/impacts.ts TRAFFIC_TEXT / remote car hits and
  *   t:ping, t:together                   src/events/index.ts (ping sent online, "Party's better together")
  *   earned                               tiers earned so far (Trophy Cabinet)
+ *   lift_rides, pee_n                    (daily) lift rides started (mode → "lift") · s.pee.n delta; kept only by an engine
+ *                                        whose key set lists them (src/daily runs one with its own keys and stamp s.daily)
  */
 import type { Command, SimState } from "../sim/types";
 import { levelOf, SKILLS } from "../sim/progress";
@@ -165,11 +167,17 @@ export class AchEngine {
   private on = true;
   /** transition trackers for the attached state (not saved: re-read on attach, never counted then) */
   private prev = { mode: "", blackout: false, liftDrop: false, patrol: 0, plungeSeq: 0, air: 0 };
+  /** (daily) metric keys this engine keeps (default: the catalogue's) and the SimState field its snapshot lives in */
+  private keys: ReadonlySet<string> = METRICS;
+  private stampKey = "achv";
 
   constructor(
     readonly c: CharAch,
     public targets: Targets,
+    opt?: { keys?: ReadonlySet<string>; stamp?: string }, // (daily) src/daily runs its own engine: its own keys, its own snapshot (s.daily)
   ) {
+    if (opt?.keys) this.keys = opt.keys; // (daily)
+    if (opt?.stamp) this.stampKey = opt.stamp; // (daily)
     // tiers whose world count resolved later (or changed) are re-checked once
     for (const k of METRICS) if (this.val(k) > 0) this.dirty.add(k);
   }
@@ -181,12 +189,12 @@ export class AchEngine {
     return set ? set.length : this.c.m[k] ?? 0;
   }
   add(k: string, n: number): void {
-    if (!this.on || !(n > 0) || !METRICS.has(k)) return;
+    if (!this.on || !(n > 0) || !this.keys.has(k)) return; // (daily) this.keys
     this.c.m[k] = (this.c.m[k] ?? 0) + n;
     this.dirty.add(k);
   }
   max(k: string, v: number): void {
-    if (!this.on || !Number.isFinite(v) || !METRICS.has(k) || v <= (this.c.m[k] ?? 0)) return;
+    if (!this.on || !Number.isFinite(v) || !this.keys.has(k) || v <= (this.c.m[k] ?? 0)) return; // (daily) this.keys
     this.c.m[k] = v;
     this.dirty.add(k);
   }
@@ -194,7 +202,7 @@ export class AchEngine {
     this.max(k, 1);
   }
   put(k: string, item: string): void {
-    if (!this.on || !item || !METRICS.has(k)) return;
+    if (!this.on || !item || !this.keys.has(k)) return; // (daily) this.keys
     const set = (this.c.s[k] ??= []);
     if (set.includes(item)) return;
     set.push(item);
@@ -211,7 +219,9 @@ export class AchEngine {
     this.on = count;
     const x = s as SS;
     const fresh = s !== this.st;
-    const stamp: Stamp = x.achv && x.achv.v === 1 && x.achv.seen ? x.achv : (x.achv = { v: 1, seen: {} });
+    const sx = x as unknown as Record<string, Stamp | undefined>; // (daily) the snapshot's field: s.achv, or s.daily for src/daily
+    const st0 = sx[this.stampKey];
+    const stamp: Stamp = st0 && st0.v === 1 && st0.seen ? st0 : (sx[this.stampKey] = { v: 1, seen: {} });
     const seen = stamp.seen;
     const p = s.player;
     const st = s.stats;
@@ -256,6 +266,7 @@ export class AchEngine {
       if (p.mode === "crashed" && pv.mode !== "crashed") this.add("crashes", 1);
       if (s.blackout && !pv.blackout) this.add("blackout", 1);
       if (p.liftDrop && !pv.liftDrop) this.add("liftdrop", 1);
+      if (p.mode === "lift" && pv.mode !== "lift") this.add("lift_rides", 1); // (daily) lift rides started
       if (s.cooldown.patrol > pv.patrol + 5) this.flag("patrol");
       const ps = a.ice?.plungeSeq ?? 0;
       if (ps !== pv.plungeSeq && a.ice?.plungeHeavy) this.flag("sunk");
@@ -345,6 +356,7 @@ export class AchEngine {
       if ((cr.busk?.coins ?? 0) >= 1) this.flag("busk");
     }
     if ((a.pee?.lamps ?? 0) > 0) this.flag("pee_lamp");
+    this.add("pee_n", delta("pee", a.pee?.n)); // (daily) pees (s.pee.n, lifetime counter)
     const xc = a.xc;
     if (xc) {
       if (xc.pb) this.flag("xc_done");

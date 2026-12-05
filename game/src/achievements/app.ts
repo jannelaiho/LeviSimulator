@@ -14,11 +14,14 @@ import type { CharAch, Owed } from "./engine";
 export interface AchAppHost {
   data: () => CharAch | null;
   targets: () => Targets;
-  /** hand over one owed reward; returns a short line on what arrived / what waits */
-  claim: (o: Owed) => string;
+  /** hand over owed rewards; returns a short line on what arrived / what waits */
+  claim: (list: Owed[]) => string;
   lookName: (id: string) => string;
   /** false in a debug session (nothing is earned) */
   live: boolean;
+  /** (daily) the daily challenges' "Today" section (src/daily/ui.ts), drawn first on the home screen */
+  today?: (() => string) | null;
+  todayBind?: (root: HTMLElement) => void;
 }
 
 const CSS = `
@@ -143,6 +146,13 @@ export class AchApp {
     return GROUPS.filter((g) => ACHIEVEMENTS.some((d) => d.group === g));
   }
 
+  /** (daily) plug the daily challenges' Today section in (null: take it out) */
+  setToday(f: (() => string) | null, bind?: (root: HTMLElement) => void): void {
+    this.h.today = f;
+    this.h.todayBind = bind;
+    this.refresh();
+  }
+
   /** redraw if open (a grant / claim happened elsewhere) */
   refresh(): void {
     if (this.body?.isConnected) this.draw();
@@ -165,7 +175,8 @@ export class AchApp {
     let earned = 0;
     for (const d of ACHIEVEMENTS) earned += Math.min(d.n.length, c.got[d.id] ?? 0);
     const pct = tot.tiers ? Math.floor((earned / tot.tiers) * 100) : 0;
-    let html = `<div class="ac-top"><div class="big"><b>${pct}%</b><span>${earned} / ${tot.tiers} earned · ${c.pts} pts</span></div><div class="ac-bar"><i style="width:${pct}%"></i></div></div>`;
+    let html = this.h.today ? this.h.today() : ""; // (daily) the Today section first
+    html += `<div class="ac-top"><div class="big"><b>${pct}%</b><span>${earned} / ${tot.tiers} earned · ${c.pts} pts</span></div><div class="ac-bar"><i style="width:${pct}%"></i></div></div>`;
     if (!this.h.live) html += `<div class="ph-card">Debug session: nothing is earned here.</div>`;
     if (this.msg) html += `<div class="ac-msg">${esc(this.msg)}</div>`;
     if (c.owed.length) {
@@ -188,6 +199,7 @@ export class AchApp {
       html += `<button class="ac-g" data-g="${esc(g)}"><span class="r"><b>${esc(g)}</b><small>${have} / ${n}</small></span><span class="ac-bar"><i style="width:${gp}%"></i></span></button>`;
     }
     body.innerHTML = html;
+    this.h.todayBind?.(body); // (daily)
     body.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => this.claim([c.owed[Number(b.dataset.claim)]])));
     const all = body.querySelector<HTMLButtonElement>("[data-all]");
     if (all) all.onclick = () => this.claim([...c.owed]);
@@ -205,9 +217,7 @@ export class AchApp {
   }
 
   private claim(list: (Owed | undefined)[]): void {
-    const lines: string[] = [];
-    for (const o of list) if (o) lines.push(this.h.claim(o));
-    this.msg = [...new Set(lines.filter(Boolean))].join(" ");
+    this.msg = this.h.claim(list.filter((o): o is Owed => !!o));
     if (this.body) this.scroll = this.body.scrollTop;
     this.draw();
     if (this.body) this.body.scrollTop = 0;

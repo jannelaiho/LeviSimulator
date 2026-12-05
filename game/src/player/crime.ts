@@ -11,6 +11,8 @@
  * E / Q go through the context-action registry (src/player/actions.ts): rob / pick up / pickpocket / busk /
  * fence / scoop a snowball on E, put the weapon down on Q. main.ts calls extendMenu / onPick (menus) and update.
  */
+import { SOCIAL_ENABLED } from "../social/flag"; // (social)
+import { bribeAmounts, nearestOfficerSeed } from "../social/bribe"; // (social)
 import * as THREE from "three";
 import { THROW_RELEASE, THROW_TOTAL, WEAPONS, attackMod, carryPose, weaponAt, weaponFromBits, weaponIndex, weaponToBits, type AttackMod, type WeaponId } from "../combat/weapons";
 import { BloodFx } from "../fx/blood";
@@ -147,6 +149,13 @@ export class CrimeGlue implements StrikeHooks {
   private shift: { left: number; tips: number; name: string; id: string; order: BarOrder; t0: number; good: number } | null = null;
   private menuMine = false;
   private net: Net | null = null;
+  /** (snowball) src/snowball flies thrown snowballs (true = handled); busy = no throw now (scooping / out) */
+  snowballThrow: ((s: SimState, from: THREE.Vector3, yaw: number) => boolean) | null = null;
+  snowballBusy: (() => boolean) | null = null;
+  /** (snowball) false: other players' snowballs come from src/snowball's relay, no guessed ghost throw here */
+  ghostSnowballs = true;
+  /** (snowball) true: src/snowball draws the snowball aim preview (with wind), not this.arc */
+  snowballArc = false;
 
   constructor(private o: CrimeOptions) {
     this.blood = new BloodFx(o.scene, o.world);
@@ -197,6 +206,11 @@ export class CrimeGlue implements StrikeHooks {
         label: (s) => {
           const t = this.target(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
+        },
+        at: (s) => { // (prompt2) competing targets: the person / spot (a door you walk into wins)
+          const t = this.target(s);
+          if (!t || !kinds.includes(t.k)) return null;
+          return "b" in t ? { x: t.b.x, z: t.b.z } : "spot" in t ? { x: t.spot.x, z: t.spot.z } : null;
         },
         run: (s) => {
           const t = this.target(s);
@@ -328,6 +342,7 @@ export class CrimeGlue implements StrikeHooks {
     if (!w || kind === "shove") return false;
     const def = WEAPONS[w];
     if (def.throwable && (def.throwOnly || kind === "haymaker")) {
+      if (w === "snowball" && this.snowballBusy?.()) return true; // (snowball)
       if (this.throwCd <= 0 && !this.throwing) {
         this.throwing = { w, at: 0, fired: false };
         this.throwCd = THROW_TOTAL;
@@ -391,6 +406,7 @@ export class CrimeGlue implements StrikeHooks {
     this.cmd({ a: "throw" });
     const from = this.view.handPos(new THREE.Vector3(), p.yaw);
     from.y = Math.max(from.y, p.y + 1.5);
+    if (w === "snowball" && this.snowballThrow?.(s, from, p.yaw)) return; // (snowball)
     const best = this.aimAssist(p.x, p.z, p.yaw, null);
     this.view.throwFrom(w, from, p.yaw, best);
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
@@ -518,7 +534,7 @@ export class CrimeGlue implements StrikeHooks {
     // 6. pickpocketing: someone standing with their back to you
     const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
     // only on foot, sneaking up slowly, right behind them (not while skiing past or walking by)
-    let pb: Body | null = null, pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.3 : 0;
+    let pb: Body | null = null, pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0; // (sweepfix) 1.3 → 1.8 m
     for (const b of npcs.bodies) {
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue; // someone you can actually see
       if (!b.role || b.fight || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "kid" || b.kind === "bouncer" || b.kind === "patrol" || b.role === "driver" || b.role === "reindeer" || b.role === "police") continue;
@@ -527,8 +543,8 @@ export class CrimeGlue implements StrikeHooks {
       const d = Math.hypot(dx, dz);
       if (d > pd || d < 0.2) continue;
       const bfx = -Math.sin(b.yaw), bfz = -Math.cos(b.yaw);
-      // they face away from you, and you face them
-      if ((bfx * dx + bfz * dz) / d < 0.35 || (fx * dx + fz * dz) / d < 0.5) continue;
+      // they face away from you (behind or beside them, never in front of their face), and you roughly face them
+      if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue; // (sweepfix) was 0.35 / 0.5 (≈ 70° / 60°), now ≈ 87° / 72°
       pd = d;
       pb = b;
     }
@@ -858,6 +874,7 @@ export class CrimeGlue implements StrikeHooks {
       { kind: "action", id: "pt:apologise", label: "Apologise (\"Anteeksi!\")" },
       { kind: "action", id: "pt:pulla", label: "Offer them a pulla (€3)" },
       { kind: "action", id: "pt:argue", label: "Argue" },
+      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ kind: "action" as const, id: "pt:bribe", label: "Offer a \"voluntary administrative fee\"…" }] : []), // (social)
       { kind: "action", id: "pt:run", label: "Run!" },
     ];
     s.venueLine = line;
@@ -866,6 +883,7 @@ export class CrimeGlue implements StrikeHooks {
     this.menuMine = true;
     this.o.hooks.openMenu("Poliisi", "a friendly chat (probably)", entries, line, (e) => {
       if (!this.talkOpen) return;
+      if (e.id === "pt:bribe") return this.openBribe(s, line); // (social) pick an amount (the chat stays open)
       this.talkChosen = true;
       this.talkOpen = false;
       this.menuMine = false;
@@ -875,6 +893,22 @@ export class CrimeGlue implements StrikeHooks {
       if (choice === "pulla") audio.play("gulp", null, { gain: 0.5 });
     });
     audio.play("beep", null, { gain: 0.3, pitch: 0.8 });
+  }
+
+  // (social) the amounts (src/social/bribe.ts); picking one sends { a: "police", choice: "bribe" }, Esc = say nothing
+  private openBribe(s: SimState, line: string): void {
+    const wq = wantedOf(s);
+    const amounts = bribeAmounts(Math.max(wq.level, 2)).filter((a) => a <= s.stats.money);
+    const officer = nearestOfficerSeed(this.o.npcs.police, s.player.x, s.player.z);
+    const entries: MenuEntry[] = amounts.map((a, i) => ({ kind: "action", id: `pt:fee:${a}`, label: i === 0 ? `€${a} "for the coffee fund"` : `€${a}` }));
+    this.o.hooks.openMenu("Poliisi", "a voluntary administrative fee", entries, line, (e) => {
+      if (!this.talkOpen) return;
+      this.talkChosen = true;
+      this.talkOpen = false;
+      this.menuMine = false;
+      this.cmd({ a: "police", choice: "bribe", amount: Number(e.id.slice(7)) || 0, officer });
+      this.o.hooks.closeMenu();
+    });
   }
 
   /** Weapons in other players' hands (after RemotePlayers posed them), plus their throws' projectiles. */
@@ -892,7 +926,7 @@ export class CrimeGlue implements StrikeHooks {
       // after the release the thing is in the air, not in the hand
       if (this.view.updateOther(pid, released ? null : h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2)) seen.add(pid);
       if (h.at < 0) this.otherFired.delete(pid);
-      else if (released && !this.otherFired.has(pid)) {
+      else if (released && !this.otherFired.has(pid) && !(h.id === "snowball" && !this.ghostSnowballs)) { // (snowball)
         this.otherFired.add(pid);
         this.view.updateOther(pid, h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2);
         this.view.updateOther(pid, null, 0, 0, 0, 0, r.drawnPose, r.look);
@@ -934,7 +968,7 @@ export class CrimeGlue implements StrikeHooks {
     {
       const hw = c?.weapon?.id ?? null;
       const hd = hw ? WEAPONS[hw] : null;
-      if (hw && hd?.throwable && (hd.throwOnly || this.shiftDown) && !paused && !this.throwing && !s.interior && (p.mode === "walk" || p.mode === "ski")) {
+      if (hw && hd?.throwable && (hd.throwOnly || this.shiftDown) && !(hw === "snowball" && this.snowballArc) /* (snowball) */ && !paused && !this.throwing && !s.interior && (p.mode === "walk" || p.mode === "ski")) {
         const from = this.view.handPos(new THREE.Vector3(), p.yaw);
         from.y = Math.max(from.y, p.y + 1.5);
         this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);

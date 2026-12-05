@@ -586,21 +586,15 @@ export class VoiceSystem {
 
   // ------------------------------------------------------------------ connections
 
-  private newPeer(id: number): Peer | null {
+  private newPeer(id: number, answerer = false): Peer | null {
     if (!this.ice) return null;
     const p = new Peer(id, this.ice);
     this.peers.set(id, p);
     // (voice2) sendrecv unless "listen only": with no microphone yet the sender has no track and sends nothing;
-    // when the mic arrives, replaceTrack starts it without renegotiating
-    const send = this.settings.mode !== "listen";
-    p.tx = p.pc.addTransceiver("audio", { direction: send ? "sendrecv" : "recvonly" });
-    try {
-      const opus = RTCRtpReceiver.getCapabilities?.("audio")?.codecs.filter((c) => c.mimeType.toLowerCase() === "audio/opus");
-      if (opus?.length) p.tx.setCodecPreferences(opus);
-    } catch {
-      /* keep the defaults */
-    }
-    if (send && this.talkingNow && this.mic) void p.tx.sender.replaceTrack(this.micTrack()).catch(() => undefined);
+    // when the mic arrives, replaceTrack starts it without renegotiating.
+    // The answerer takes the transceiver the offer creates (useTransceiver): one made with addTransceiver before
+    // setRemoteDescription is never matched to the offer's m-line, so its sender would go nowhere.
+    if (!answerer) this.useTransceiver(p, p.pc.addTransceiver("audio", { direction: this.settings.mode !== "listen" ? "sendrecv" : "recvonly" }));
     p.pc.ontrack = (e) => this.attachRemote(p, e.streams[0] ?? new MediaStream([e.track]));
     p.pc.onconnectionstatechange = () => {
       const s = p.pc.connectionState;
@@ -611,6 +605,19 @@ export class VoiceSystem {
       } else if (s === "failed" || s === "closed") this.drop(id, s === "failed", 10_000);
     };
     return p;
+  }
+
+  private useTransceiver(p: Peer, tx: RTCRtpTransceiver): void {
+    p.tx = tx;
+    const send = this.settings.mode !== "listen";
+    tx.direction = send ? "sendrecv" : "recvonly";
+    try {
+      const opus = RTCRtpReceiver.getCapabilities?.("audio")?.codecs.filter((c) => c.mimeType.toLowerCase() === "audio/opus");
+      if (opus?.length) tx.setCodecPreferences(opus);
+    } catch {
+      /* keep the defaults */
+    }
+    if (send && this.talkingNow && this.mic) void tx.sender.replaceTrack(this.micTrack()).catch(() => undefined);
   }
 
   private capBitrate(p: Peer): void {
@@ -809,11 +816,17 @@ export class VoiceSystem {
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
     }
     let p = this.peers.get(from);
-    if (!p) p = this.newPeer(from) ?? undefined;
+    const fresh = !p;
+    if (!p) p = this.newPeer(from, true) ?? undefined;
     if (!p) return;
     p.sentAt = performance.now();
     try {
       await p.pc.setRemoteDescription({ type: "offer", sdp: f.sdp });
+      if (fresh || !p.tx) {
+        const tx = p.pc.getTransceivers().find((t) => t.receiver.track.kind === "audio");
+        if (!tx) return this.drop(from, true, 15_000);
+        this.useTransceiver(p, tx);
+      }
       await p.pc.setLocalDescription(await p.pc.createAnswer());
       await this.gathered(p.pc);
       if (p.closed) return;

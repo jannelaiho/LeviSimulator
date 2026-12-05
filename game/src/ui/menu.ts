@@ -16,7 +16,7 @@ export class VenueMenu {
 
   constructor(parent: HTMLElement) {
     this.overlay = document.createElement("div");
-    this.overlay.className = "overlay";
+    this.overlay.className = "overlay venue-menu"; // (touch2) venue-menu: touch screens show it as a right-hand sheet (src/ui/touch.ts)
     this.overlay.innerHTML = `<div class="card"><h2></h2><div class="sub"></div><div class="line"></div><div class="menu-list"></div>
       <div class="menu-foot"><span>1–9 or click to choose · E / Esc to leave</span><span class="m"></span></div></div>`;
     parent.append(this.overlay);
@@ -36,6 +36,7 @@ export class VenueMenu {
     entries.forEach((e, i) => {
       const b = document.createElement("button");
       b.className = "menu-item";
+      if (e.kind === "action") b.classList.add("act"); // (touch2) touch: jobs / specials below the drinks
       b.innerHTML = `<span><span class="k">${i + 1}</span>${escapeHtml(stripEmoji(e.label))}</span><span class="price">${e.price != null ? `€${e.price}` : ""}</span>`;
       b.onclick = () => this.onPick(e);
       this.list.append(b);

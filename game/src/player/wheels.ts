@@ -28,6 +28,8 @@ import type { BrawlGlue } from "./brawl";
 import { buttSlide } from "./builtinActions";
 import { RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
+import { TOUCH } from "../ui/device"; // (touch2)
+import { actionById } from "./actions"; // (touch2) the snowball slot
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -287,6 +289,51 @@ export class Wheels {
 
   // ------------------------------------------------------------------ equipment
 
+  // ------------------------------------------------------------------ (touch2) touch fan (src/ui/touch.ts)
+  private touchEquip: EquipSlot[] = [];
+
+  /** Slots for a touch fan page, or null when that page can't open now (the same rules as the wheels). */
+  touchSlots(which: "equip" | "emote"): WheelSlot[] | null {
+    const s = this.o.getState();
+    if (s.blackout) return null;
+    if (which === "emote") {
+      if (!this.canEmote(s)) return null;
+      const slots: WheelSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move" }));
+      for (const x of this.emoteExtras) slots.push(x.slot(s)); // (conga) / (pee) entries
+      return slots;
+    }
+    const m = s.player.mode;
+    if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return null;
+    this.touchEquip = this.equipSlots(s);
+    return this.touchEquip;
+  }
+
+  /** Use slot i of a touch fan page (the slots last returned by touchSlots). */
+  touchRun(which: "equip" | "emote", i: number): void {
+    if (which === "emote") {
+      if (i >= EMOTES.length) this.emoteExtras[i - EMOTES.length]?.run();
+      else this.start(i + 1);
+      return;
+    }
+    const sl = this.touchEquip[i];
+    if (sl && !sl.disabled) sl.run?.();
+  }
+
+  /** What the touch HANDS button shows. */
+  touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none" {
+    const s = this.o.getState();
+    const wp = s.crime?.weapon;
+    if (wp) return isGun(wp.id) ? "gun" : "weapon";
+    if (s.carry?.hand) return "drink";
+    if (s.carry?.smoke) return "smoke";
+    return s.player.mode === "ski" ? "skis" : "none";
+  }
+
+  /** Emotes possible right now (the touch emote button only shows then). */
+  canEmoteNow(): boolean {
+    return this.canEmote(this.o.getState());
+  }
+
   /** Number keys with the wheel closed: use equipment slot n straight away. True = consumed. */
   private hotkey(code: string): boolean {
     const m = /^(?:Digit|Numpad)([1-8])$/.exec(code);
@@ -332,6 +379,9 @@ export class Wheels {
         ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
         : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
       : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
+    // (touch2) touch: an empty weapon slot scoops a snowball (the E button stays quiet about snow, src/player/crime.ts)
+    const scoop = TOUCH && !wp ? actionById("crime:snowball") : null;
+    if (scoop && scoop.label(s) !== null) weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => void scoop.run(o.getState(), o.commands) };
     // (guns) src/player/guns.ts: draw an owned gun (the next one if one is drawn), or sling the only one
     const guns = ownedGuns(s);
     if (guns.length && (!wp || isGun(wp.id))) {

@@ -29,6 +29,7 @@
  * run() may return false to fall through to the next action.
  */
 import type { Command, SimState } from "../sim";
+import { TOUCH } from "../ui/device"; // (touch2) minor E actions give way on touch screens
 
 export type ActionKey = "E" | "Q";
 
@@ -59,6 +60,11 @@ export interface ContextAction {
   focus?: "static" | "mobile";
   /** (interact) 0..1: how directly the player / camera looks at this action's target (1 = dead centre). */
   aim?(s: SimState): number;
+  /**
+   * (touch2) a small pick-up (snowball, a shovel or chair lying about): on touch screens it only takes E when no other
+   * E action is available (a touch player cannot aim the prompt past it at the door / car / lift). Desktop ignores it.
+   */
+  minor?: boolean;
 }
 
 /** Built-in priorities (higher wins). Pick something in between for new actions. */
@@ -126,7 +132,14 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     }
     if (l !== null) out.push({ a, label: l });
   }
+  // (touch2) touch: a minor pick-up never hides a real target (doors, vehicles, lifts, people)
+  if (TOUCH && key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) return out.filter((e) => !e.a.minor);
   return out;
+}
+
+/** (touch2) a registered action by id (the touch HANDS fan offers some E / Q actions as slots). */
+export function actionById(id: string): ContextAction | null {
+  return actions.find((a) => a.id === id) ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

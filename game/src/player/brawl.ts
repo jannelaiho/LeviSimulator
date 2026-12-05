@@ -20,7 +20,7 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapons";
 import type { Body } from "../npc";
-import type { IndoorBrawl } from "../interiors/fight"; // (barfight)
+import { WARN_S, type IndoorBrawl } from "../interiors/fight"; // (barfight) (barfix) WARN_S
 import { punchBonus } from "../sim/progress"; // (profiles) Brawling skill
 import { DEFAULT_MOVE, DODGE_SLIP, MOVES, STANCE, isKick, moveCode, sloppiness, type MoveId, type Zone } from "../combat/moves"; // (fight2)
 import { reachOf, sweep, type SweepTarget } from "../combat/hit"; // (fight2)
@@ -108,6 +108,10 @@ export class BrawlGlue {
   private pending: PendingHit[] = [];
   /** client-side budget for "x" messages (the server allows 3/s, burst 3; over that costs strikes) */
   private hitTok = 3;
+  /** (barfix) the swing in progress is an indoor first-contact shove (a warning, not a fight) */
+  private soft = false;
+  /** (barfix) other players warned with such a shove: id -> performance.now() ms until which the next hit is real */
+  private warnedRemote = new Map<number, number>();
   private hitSeen = -1;
   private swingRef: object | null = null;
   private swingId = 0;
@@ -211,7 +215,7 @@ export class BrawlGlue {
       p.vx += dx * 1.2;
       p.vz += dz * 1.2;
     }
-    if (p.mode === "inside") this.indoor?.notice(); // (barfight) the room saw that
+    if (p.mode === "inside" && !(kind === "shove" && !move)) this.indoor?.notice(false); // (barfight) the room saw that; (barfix) we were hit: not our fault; a plain shove isn't a fight
     if (def && !def.blood) this.toast?.(text);
     else if (zone === "head" || kind === "shot" || kind === "throw" || def) this.hooks?.playerHit(strength, dx, dz); // (fight2) blood only from the face
     if (md) impactSfx(null, zone, strength);
@@ -429,7 +433,13 @@ export class BrawlGlue {
       // (barfight) indoors: only where a fight can happen (the sim checks again)
       if (!this.indoor?.canFight(s)) return;
       this.indoor.aim(s);
-      this.aimIndoorRemote(s);
+      const rid = this.aimIndoorRemote(s);
+      // (barfix) the first plain punch / shove indoors (not in a fight, not hit lately, no weapon) is a warning shove;
+      // a second one on the same person, a haymaker, a kick or a throw is the real thing
+      const plain = !move && (kind === "punch" || kind === "shove") && !s.crime?.weapon;
+      const remoteWarned = rid >= 0 && (this.warnedRemote.get(rid) ?? 0) > performance.now();
+      this.soft = plain && !remoteWarned && !!this.indoor.softOk?.(s, rid >= 0);
+      if (this.soft) kind = "shove";
       if (!kick && this.hooks?.swing(kind)) return;
       this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: this.stepIn(s, kind, move) } });
       return;
@@ -492,11 +502,11 @@ export class BrawlGlue {
   }
 
   /** (barfight) a remote player in the same room, closer than the nearest NPC target, gets the aim. */
-  private aimIndoorRemote(s: SimState): void {
+  private aimIndoorRemote(s: SimState): number {
     const it = s.interior;
-    if (!it || !this.net) return;
+    if (!it || !this.net) return -1;
     const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
-    let best: { x: number; z: number } | null = null, bd = 1.6;
+    let best: { x: number; z: number } | null = null, bd = 1.6, bid = -1; // (barfix) bid: who, for the warning shove
     for (const r of this.net.remotes.map.values()) {
       const c = r.cur;
       if (!c || c.interior !== it.id || c.mode !== "inside") continue;
@@ -504,9 +514,11 @@ export class BrawlGlue {
       if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < 0.3) continue;
       bd = d;
       best = { x: c.x, z: c.z };
+      bid = r.id;
     }
     const t = best as { x: number; z: number } | null;
     if (t) it.yaw = Math.atan2(-(t.x - it.x), -(t.z - it.z));
+    return bid;
   }
 
   /** (fight2) Send a PvP hit within the server's rate (3/s): over it the blow is simply not counted. */
@@ -567,6 +579,11 @@ export class BrawlGlue {
       // (fight2) blood (src/player/crime.ts) only from the face: other zones report as a shove
       this.hooks?.struck({ kind: h.zone === "head" ? kind : "shove", hit: true, knockedDown: false, pvp: true, victim: null, x: h.x, y: h.y, z: h.z, fx, fz });
     }
+    if (indoor && this.soft && !((this.warnedRemote.get(id) ?? 0) > performance.now())) {
+      // (barfix) first contact: a warning shove (the other player's room doesn't kick off over a shove either)
+      this.warnedRemote.set(id, performance.now() + WARN_S * 1000);
+      return;
+    }
     if (indoor) {
       this.indoor?.notice();
       const it = s.interior!;
@@ -596,9 +613,9 @@ export class BrawlGlue {
       const h = b.strikeMiss ? null : this.sweepNow(s, move, it.x, it.y, it.z, it.yaw, this.indoor.targets, wid);
       const rem = h ? (h.ref as { remote?: number }).remote : undefined;
       if (h && rem !== undefined) return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, true);
-      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h });
+      const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft }); // (barfix) warn
       if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
-      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: r.hit && !r.blocked, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: false, move, onDowned: r.onDowned } });
+      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: r.hit && !r.blocked && !r.warned, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: false, move, onDowned: r.onDowned } }); // (barfix) a warning shove: no ban
       return;
     }
     const pvp = !b.strikeMiss ? this.net?.strikeIndoor(b.strikeKind, it.id, it.x, it.z, it.yaw, wpn.wi, wpn.reach) : null;

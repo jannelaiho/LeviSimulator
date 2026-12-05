@@ -1,0 +1,311 @@
+/**
+ * (stats) Private owner dashboard: anonymous aggregate counters, GET /api/stats (JSON) and GET /stats (page).
+ *
+ * Off unless the worker secret STATS_KEY is set (`npx wrangler secret put STATS_KEY`): without it rooms collect
+ * nothing, send nothing, and both routes answer 404.
+ *
+ * Collection: each Room keeps a pending counter delta in memory (StatsPend) and sends it, fire-and-forget, to ONE
+ * ledger Room instance named "~stats" (cleanRoom() can never produce it, so no player can join it; same trick as
+ * "~voice-budget"), at most once a minute (plus when the room empties / its first player arrives, at least 5 s
+ * apart). The ledger keeps one working row ("cur": this hour + per-room online counts), one row per finished UTC
+ * hour (14 days) and one per Finnish day (90 days). Nothing here can break a room: every call is try/catch'd and
+ * never awaited by game code.
+ *
+ * What is collected (counts only; no IPs, nicknames, chat text, tokens, cookies or per-player rows):
+ *   connections, reconnects, peak concurrent players, finished-session seconds + length buckets,
+ *   device class (desktop/tablet/phone), graphics tier, client build id, feature/error event counts,
+ *   per-room online count (room names are the public ?room= names players typed).
+ */
+import { emptyAgg, bump, MAP_CAP, lenBucket, applyReport, mergeAgg, hourKey, hourStart, dayKey, onlineTotal, HOURS_KEEP, DAYS_KEEP, LEN_LABELS, type Agg, type Cur, type Report } from "./statsAgg";
+import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
+import { VOICE_SERVER_ON } from "./voice";
+import STATS_PAGE from "./stats.html"; // text module (wrangler default rule for *.html)
+
+export const STATS_ROOM = "~stats";
+export const STATS_BUDGET_ROOM = "~voice-budget"; // read-only use here (worker/voice.ts BUDGET_ROOM)
+const REPORT_MIN_MS = 60_000;
+const FORCED_MIN_MS = 1_000;
+const HEARTBEAT_MS = 5 * 60_000;
+
+export interface StatsEnv {
+  ROOMS: DurableObjectNamespace;
+  STATS_KEY?: string;
+  VOICE_MONTH_GB?: string;
+  VOICE_DAY_GB?: string;
+}
+
+// ------------------------------------------------------------------ room side
+
+/** hello field 5 (src/net/client.ts): [touch 0|1, phone 0|1, gfx 0 low · 1 medium · 2 high · -1 unknown, build id] */
+export function helloInfo(v: unknown): { dev: string; gfx: string; ver: string } {
+  if (!Array.isArray(v)) return { dev: "unknown", gfx: "unknown", ver: "unknown" };
+  const dev = v[1] === 1 ? "phone" : v[0] === 1 ? "tablet" : v[0] === 0 ? "desktop" : "unknown";
+  const gfx = v[2] === 0 ? "low" : v[2] === 1 ? "medium" : v[2] === 2 ? "high" : "unknown";
+  const ver = typeof v[3] === "string" && /^[\w.\-]{1,16}$/.test(v[3]) ? v[3] : "unknown";
+  return { dev, gfx, ver };
+}
+
+/** what survives hibernation: the room stashes it in one socket attachment (free, no storage write) */
+export interface StatsSnap {
+  a: Agg;
+  d: boolean;
+  l: number;
+  o: number;
+  p: number;
+}
+
+/**
+ * One per Room: the pending delta. Hibernation drops a room's memory, so after every change the room stashes
+ * snapshot() in one player's socket attachment (Room.stStash) and restore()s it on wake-up.
+ */
+export class StatsPend {
+  private a: Agg = emptyAgg();
+  private dirty = false;
+  private last = 0;
+  private lastOn = 0;
+  private pk = 0;
+  /** page-session tokens that left lately (tok -> ms), to tell a reconnect from a new session; memory only */
+  private recent = new Map<string, number>();
+  private retry: ReturnType<typeof setTimeout> | null = null;
+  private env: StatsEnv;
+  private ctx: DurableObjectState;
+  /** called after every change (the room stashes snapshot()) */
+  onChange: () => void = () => {};
+
+  constructor(env: StatsEnv, ctx: DurableObjectState) {
+    this.env = env;
+    this.ctx = ctx;
+  }
+
+  snapshot(): StatsSnap {
+    return { a: this.a, d: this.dirty, l: this.last, o: this.lastOn, p: this.pk };
+  }
+
+  restore(s: StatsSnap | undefined): void {
+    if (!s || typeof s !== "object" || !s.a) return;
+    try {
+      this.a = mergeAgg(emptyAgg(), s.a);
+      this.a.pk = 0;
+      this.dirty = !!s.d;
+      this.last = Number(s.l) || 0;
+      this.lastOn = Number(s.o) || 0;
+      this.pk = Number(s.p) || 0;
+    } catch {
+      /* start fresh */
+    }
+  }
+
+  private get on(): boolean {
+    return !!this.env.STATS_KEY;
+  }
+
+  f(k: string, n = 1): void {
+    if (!this.on) return;
+    try {
+      bump(this.a.f, k, n, MAP_CAP.f);
+      this.dirty = true;
+      this.onChange();
+    } catch {
+      /* never matters */
+    }
+  }
+
+  /** a hello was accepted; ghost = it replaced its own stale socket */
+  join(info: unknown, tok: string | undefined, ghost: boolean): void {
+    if (!this.on) return;
+    try {
+      const now = Date.now();
+      const left = tok ? this.recent.get(tok) : undefined;
+      if (tok) this.recent.delete(tok);
+      this.a.n++;
+      this.dirty = true;
+      if (ghost || (left !== undefined && now - left < 180_000)) this.a.rc++;
+      else {
+        const i = helloInfo(info);
+        bump(this.a.dev, i.dev, 1, MAP_CAP.dev);
+        bump(this.a.gfx, i.gfx, 1, MAP_CAP.gfx);
+        bump(this.a.ver, i.ver, 1, MAP_CAP.ver);
+      }
+      this.onChange();
+    } catch {
+      /* never matters */
+    }
+  }
+
+  leave(jt: number | undefined, tok: string | undefined): void {
+    if (!this.on) return;
+    try {
+      const now = Date.now();
+      if (tok) {
+        this.recent.set(tok, now);
+        if (this.recent.size > 100) for (const [k, t] of this.recent) if (now - t > 180_000 || this.recent.size > 100) this.recent.delete(k);
+      }
+      if (!jt || jt > now) return;
+      const ms = now - jt;
+      this.a.sec += Math.round(ms / 1000);
+      this.a.len[lenBucket(ms)]++;
+      this.dirty = true;
+      this.onChange();
+    } catch {
+      /* never matters */
+    }
+  }
+
+  /** Called on room traffic / joins / leaves with the current player count; sends a report when one is due. */
+  tick(room: string, online: number, force = false): void {
+    if (!this.on || !room) return;
+    try {
+      const now = Date.now();
+      this.pk = Math.max(this.pk, online);
+      const since = now - this.last;
+      const changed = this.dirty || online !== this.lastOn;
+      if (force && since < FORCED_MIN_MS) {
+        // the room just emptied right after a report: one short retry so "online now" does not stick (memory only)
+        if (!this.retry) this.retry = setTimeout(() => ((this.retry = null), this.tick(room, 0, true)), FORCED_MIN_MS - since + 50);
+        return;
+      }
+      const due = force || (changed && since >= REPORT_MIN_MS) || (online > 0 && since >= HEARTBEAT_MS);
+      if (!due || (!changed && !online)) return;
+      const r: Report = { room, on: online, pk: this.pk, a: this.a };
+      this.a = emptyAgg();
+      this.dirty = false;
+      this.last = now;
+      this.lastOn = online;
+      this.pk = online;
+      this.onChange();
+      const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(STATS_ROOM));
+      this.ctx.waitUntil(
+        stub.fetch("https://stats/stats-add", { method: "POST", body: JSON.stringify(r) }).then(
+          (res) => void res.body?.cancel().catch(() => {}),
+          () => {},
+        ),
+      );
+    } catch {
+      /* stats never break a room */
+    }
+  }
+}
+
+// ------------------------------------------------------------------ ledger side ("~stats" Room instance; DO-to-DO only)
+
+const H = "h:";
+const D = "d:";
+
+/** POST /stats-add: one room report. */
+export async function statsAdd(storage: DurableObjectStorage, req: Request): Promise<Response> {
+  let r: Report;
+  try {
+    r = (await req.json()) as Report;
+  } catch {
+    return new Response(null, { status: 400 });
+  }
+  if (!r || typeof r.room !== "string" || !/^[a-z0-9][a-z0-9-]{0,31}$/.test(r.room)) return new Response(null, { status: 400 });
+  // from here on only storage awaits: the input gate keeps this read-modify-write atomic
+  const now = Date.now();
+  const cur: Cur = (await storage.get<Cur>("cur")) ?? { hk: "", h: emptyAgg(), rooms: {} };
+  const done = applyReport(cur, r, now);
+  if (done) {
+    const day = D + dayKey(hourStart(done.hk));
+    const d = mergeAgg((await storage.get<Agg>(day)) ?? emptyAgg(), done.h);
+    await storage.put({ [H + done.hk]: done.h, [day]: d, cur });
+    await prune(storage, now);
+  } else await storage.put("cur", cur);
+  return new Response(null, { status: 204 });
+}
+
+async function prune(storage: DurableObjectStorage, now: number): Promise<void> {
+  for (const [p, cut] of [[H, H + hourKey(now - HOURS_KEEP * 3600_000)], [D, D + dayKey(now - DAYS_KEEP * 86_400_000)]] as const) {
+    const old = [...(await storage.list({ prefix: p, end: cut, limit: 128 })).keys()];
+    if (old.length) await storage.delete(old);
+  }
+}
+
+/** GET /stats-get: everything the dashboard shows (without voice). */
+export async function statsGet(storage: DurableObjectStorage): Promise<Response> {
+  const now = Date.now();
+  const cur: Cur = (await storage.get<Cur>("cur")) ?? { hk: "", h: emptyAgg(), rooms: {} };
+  const rooms = { ...cur.rooms };
+  const online = onlineTotal(rooms, now);
+  const hours: (Agg & { t: number })[] = [];
+  for (const [k, v] of await storage.list<Agg>({ prefix: H })) hours.push({ ...v, t: hourStart(k.slice(2)) });
+  const days = new Map<string, Agg>();
+  for (const [k, v] of await storage.list<Agg>({ prefix: D })) days.set(k.slice(2), v);
+  if (cur.hk) {
+    hours.push({ ...cur.h, t: hourStart(cur.hk) });
+    const dk = dayKey(hourStart(cur.hk));
+    days.set(dk, mergeAgg(mergeAgg(emptyAgg(), days.get(dk)), cur.h));
+  }
+  return Response.json({
+    t: now,
+    online,
+    rooms: Object.entries(rooms).map(([room, [on, at]]) => ({ room, on, ago: Math.round((now - at) / 1000) })).sort((a, b) => b.on - a.on),
+    hours: hours.sort((a, b) => a.t - b.t),
+    days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
+    lenLabels: LEN_LABELS,
+  });
+}
+
+/** GET /stats-voice (in the "~voice-budget" instance): the TURN ledger, read only. */
+export async function statsVoice(storage: DurableObjectStorage, env: StatsEnv): Promise<Response> {
+  const st = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
+  const now = Date.now();
+  const today = new Date(now).toISOString().slice(0, 10);
+  const cut = new Date(now - 29 * 86_400_000).toISOString().slice(0, 10);
+  let month = 0;
+  for (const [k, v] of Object.entries(st.days ?? {})) if (k >= cut) month += v;
+  return Response.json({
+    enabled: VOICE_SERVER_ON,
+    estMonth: month,
+    estDay: st.days?.[today] ?? 0,
+    realMonth: st.real ?? null,
+    realDay: st.realDay ?? null,
+    realT: st.realT ?? null,
+    capMonth: Math.min(Number(env.VOICE_MONTH_GB) > 0 ? Number(env.VOICE_MONTH_GB) : VOICE_MONTH_GB, 950) * 1e9,
+    capDay: Math.min(Number(env.VOICE_DAY_GB) > 0 ? Number(env.VOICE_DAY_GB) : VOICE_DAY_GB, 950) * 1e9,
+  });
+}
+
+// ------------------------------------------------------------------ worker routes: /stats and /api/stats
+
+const BASE_HEADERS: Record<string, string> = {
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex, nofollow, noarchive",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "no-referrer",
+  "x-frame-options": "DENY",
+};
+
+async function keyOk(given: string, want: string): Promise<boolean> {
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([crypto.subtle.digest("SHA-256", enc.encode(given)), crypto.subtle.digest("SHA-256", enc.encode(want))]);
+  return crypto.subtle.timingSafeEqual(a, b);
+}
+
+/** Returns a response for /stats and /api/stats, or null for any other path. */
+export async function statsRoute(req: Request, env: StatsEnv, path: string): Promise<Response | null> {
+  if (path !== "/stats" && path !== "/api/stats") return null;
+  if (!env.STATS_KEY) return new Response("Not found", { status: 404, headers: BASE_HEADERS });
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { ...BASE_HEADERS, allow: "GET" } });
+  if (path === "/stats") {
+    const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
+    return new Response(STATS_PAGE.replaceAll("__NONCE__", nonce), {
+      headers: {
+        ...BASE_HEADERS,
+        "content-type": "text/html; charset=utf-8",
+        "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      },
+    });
+  }
+  const m = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "");
+  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY))) return new Response("Unauthorized", { status: 401, headers: { ...BASE_HEADERS, "www-authenticate": "Bearer" } });
+  const get = async (room: string, path: string): Promise<unknown> => {
+    try {
+      const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(`https://stats${path}`);
+      return r.ok ? await r.json() : null;
+    } catch {
+      return null;
+    }
+  };
+  const [stats, voice] = await Promise.all([get(STATS_ROOM, "/stats-get"), get(STATS_BUDGET_ROOM, "/stats-voice")]);
+  return Response.json({ ...(stats as object | null ?? { error: "stats unavailable" }), voice }, { headers: BASE_HEADERS });
+}

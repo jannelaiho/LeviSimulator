@@ -13,6 +13,7 @@ import { DurableObject } from "cloudflare:workers";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
+import { StatsPend, statsAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats"; // (stats)
 import {
   BATCH_MS,
   CHAT_HISTORY,
@@ -100,6 +101,10 @@ interface Attachment {
   tok?: string;
   /** (voice) 1 = voice chat on (worker/voice.ts): only then is the player connectable */
   v?: 1;
+  /** (stats) when this page session joined (ms), for the anonymous session-length buckets */
+  jt?: number;
+  /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
+  sp?: StatsSnap;
 }
 
 /** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
@@ -167,14 +172,22 @@ export class Room extends DurableObject<Env> {
   /** (netsync) latest pose per knocked parked car (prop id -> [ms, ...WireParked]); resting ones persist */
   private parked = new Map<number, [number, ...WireParked]>();
   private parkedSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  /** (stats) anonymous counters for the owner dashboard (worker/stats.ts); a no-op unless STATS_KEY is set */
+  private st: StatsPend;
+  private roomName = "";
+  private stHolder: WebSocket | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.st = new StatsPend(env as unknown as StatsEnv, ctx); // (stats)
+    this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     // Rebuild the roster after waking from hibernation.
     for (const ws of ctx.getWebSockets()) {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a) this.conns.set(ws, newConn(a));
+      if (a?.room) this.roomName = a.room; // (stats)
+      if (a?.sp && !this.stHolder) (this.st.restore(a.sp), (this.stHolder = ws)); // (stats)
     }
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
@@ -194,14 +207,23 @@ export class Room extends DurableObject<Env> {
     }
     // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
     if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as unknown as VoiceEnv, req);
+    // (stats) the "~stats" ledger instance and the voice ledger read (DO-to-DO only, like the two above)
+    {
+      const p = new URL(req.url).pathname;
+      if (req.method === "POST" && p === "/stats-add") return statsAdd(this.ctx.storage, req);
+      if (req.method === "GET" && p === "/stats-get") return statsGet(this.ctx.storage);
+      if (req.method === "GET" && p === "/stats-voice") return statsVoice(this.ctx.storage, this.env as unknown as StatsEnv);
+    }
     if (req.headers.get("Upgrade")?.toLowerCase() !== "websocket") return new Response("Expected a WebSocket upgrade", { status: 426 });
     const room = cleanRoom(new URL(req.url).searchParams.get("room")) || DEFAULT_ROOM;
+    this.roomName = room; // (stats)
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     this.ctx.acceptWebSocket(server);
     if (this.ctx.getWebSockets().length > ROOM_CAP) {
       server.send(JSON.stringify(["f", nextRoom(room)]));
       server.close(4001, "Room full");
+      this.st.f("full"); // (stats)
       return new Response(null, { status: 101, webSocket: client });
     }
     const a: Attachment = { room, id: 0, nick: "", look: null, s: null, rx: 0 };
@@ -226,6 +248,7 @@ export class Room extends DurableObject<Env> {
     }
     if (!Array.isArray(m) || typeof m[0] !== "string") return this.strike(ws, c, 2);
     const now = Date.now();
+    this.statsTick(); // (stats) at most one report a minute, piggybacked on traffic
 
     if (c.a.id === 0) {
       if (m[0] !== "h") return this.strike(ws, c, 1);
@@ -258,6 +281,7 @@ export class Room extends DurableObject<Env> {
         const text = cleanChat(m[1]);
         if (!text) return;
         c.chatTok -= 1;
+        this.st.f("chat"); // (stats)
         this.history.push([c.a.nick, text, now]);
         if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
         void this.ctx.storage.put("chat", this.history);
@@ -291,6 +315,7 @@ export class Room extends DurableObject<Env> {
         // improvised weapon index (swings / throws); fists = 0
         const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
         if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
+        this.st.f("hit"); // (stats) hit claims (relayed or not)
         if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1); // (guns) a shot needs a gun
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
@@ -329,6 +354,7 @@ export class Room extends DurableObject<Env> {
         const a = c.a.s;
         if (!a || a[11] || !BRAWL_MODES.has(a[4])) return;
         c.shotT = now;
+        this.st.f("shot"); // (stats)
         const y = Math.max(-7000, Math.min(7000, Math.round(yaw))), p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
         for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
         return;
@@ -342,6 +368,7 @@ export class Room extends DurableObject<Env> {
         if (!a || (!a[11] && !BRAWL_MODES.has(a[4])) || (a[11] && a[4] !== INSIDE_MODE)) return;
         if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
         c.throwT = now;
+        this.st.f("throw"); // (stats)
         for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["T", c.a.id, ...tv]);
         return;
       }
@@ -358,6 +385,7 @@ export class Room extends DurableObject<Env> {
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
         if (target.robBy && now - target.robBy.t < ROB_ANSWER_MS) return; // one robber at a time
         c.robT = now;
+        this.st.f("rob"); // (stats)
         target.robBy = { id: c.a.id, t: now };
         for (const [w2, o] of this.conns) if (o === target) this.send(w2, ["R", c.a.id, c.a.nick]);
         return;
@@ -386,6 +414,7 @@ export class Room extends DurableObject<Env> {
         if (!a || Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || (!a[11] && Math.hypot(a[0] - x, a[2] - z) > PING_RANGE_CM)) return;
         const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
         c.pingT = now;
+        this.st.f("ping"); // (stats)
         this.broadcast(["P", c.a.id, c.a.nick, Math.round(x), Math.round(z), label, now]);
         return;
       }
@@ -404,6 +433,8 @@ export class Room extends DurableObject<Env> {
         if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return; // (snowball) throws / hits / scoops next to the sender, outdoors
         if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return; // (snowball) Lumisota match open / join / leave / events
         c.questTok -= 1;
+        this.st.f(`q:${q.qid}`); // (stats) quest / co-op relays by quest id (+ open / join / done separately)
+        if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
       }
@@ -424,6 +455,7 @@ export class Room extends DurableObject<Env> {
         }
         this.parked.set(pk[0], [now, ...pk]);
         if (!(pk[8] & PK.moving)) this.saveParked();
+        this.st.f("park"); // (stats)
         this.broadcast(["K", c.a.id, ...pk], ws);
         return;
       }
@@ -442,6 +474,7 @@ export class Room extends DurableObject<Env> {
           return;
         }
         c.invT = now;
+        this.st.f("invite"); // (stats)
         if (v.to === 0) c.invAllT = now;
         const pair = (c.invPair ??= new Map());
         const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
@@ -470,6 +503,7 @@ export class Room extends DurableObject<Env> {
         const look = validLook(m[1]);
         if (!look) return this.strike(ws, c, 1);
         c.lookT = now;
+        this.st.f("outfit"); // (stats)
         c.a.look = look;
         ws.serializeAttachment(c.a);
         for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
@@ -498,6 +532,8 @@ export class Room extends DurableObject<Env> {
       case "i":
       case "d":
       case "z": // (call) phone calls between two players (worker/voice.ts, src/voice/proto.ts callOp)
+        if (m[0] === "a" && m[1] === 1) this.st.f("voiceOn"); // (stats) asks to switch voice on
+        else if (m[0] === "i") this.st.f("voiceCred"); // (stats) TURN credential requests
         voiceMessage(this.voiceRoom(), ws, c, m, now);
         return;
       default:
@@ -527,6 +563,7 @@ export class Room extends DurableObject<Env> {
   }
 
   async webSocketError(ws: WebSocket): Promise<void> {
+    this.st.f("wsErr"); // (stats)
     this.leave(ws);
   }
 
@@ -546,22 +583,24 @@ export class Room extends DurableObject<Env> {
   private hello(ws: WebSocket, c: Conn, m: unknown[]): void {
     if (m[1] !== PROTO) {
       this.send(ws, ["e", "version", "The game was updated. Please reload the page."]);
+      this.st.f("proto"); // (stats)
       ws.close(4002, "Protocol mismatch");
       return;
     }
     const look = validLook(m[3]);
     if (!look) {
+      this.st.f("badHello"); // (stats)
       ws.close(1008, "Bad hello");
       return;
     }
     // (mpsync) reconnect: the same page session may still have a stale socket here (the old connection died without
     // a close reaching us). Drop that ghost quietly and give the player their old id and nick back.
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number } | null = null;
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number } | null = null; // (stats) jt
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
-          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx };
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt };
           this.conns.delete(w2);
           try {
             w2.serializeAttachment({ ...o.a, id: 0 }); // its late close event must not announce a "leave"
@@ -577,6 +616,8 @@ export class Room extends DurableObject<Env> {
     if (ghost && !used.has(ghost.id)) id = ghost.id;
     c.a.tok = tok;
     c.a.id = id;
+    c.a.jt = ghost?.jt ?? Date.now(); // (stats) a replaced ghost keeps its session start
+    this.st.join(m[5], tok, !!ghost); // (stats) m[5] = [touch, phone, gfx, build] (src/net/client.ts)
     c.a.look = look;
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
     if (ghost && id === ghost.id) {
@@ -591,6 +632,7 @@ export class Room extends DurableObject<Env> {
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);
+    this.statsTick(); // (stats)
   }
 
   private uniqueNick(nick: string, self: WebSocket): string {
@@ -610,11 +652,44 @@ export class Room extends DurableObject<Env> {
     this.conns.delete(ws);
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // (voice) forget pairs, revoke the TURN credential ("l" tells the others)
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
+    if (c && c.a.id > 0) this.st.leave(c.a.jt, c.a.tok); // (stats)
+    this.statsTick(true);
+  }
+
+  /** (stats) keep the pending counters in one live socket's attachment (survives hibernation; no storage write) */
+  private stStash(): void {
+    try {
+      let h: WebSocket | null = null;
+      if (this.stHolder && this.conns.get(this.stHolder)?.a.id) h = this.stHolder;
+      else for (const [w, o] of this.conns) if (o.a.id > 0) (h = w);
+      if (this.stHolder && this.stHolder !== h) {
+        const old = this.conns.get(this.stHolder);
+        if (old) try { delete old.a.sp; this.stHolder.serializeAttachment(old.a); } catch { /* closing */ }
+      }
+      this.stHolder = h;
+      const c = h && this.conns.get(h);
+      if (!h || !c) return;
+      c.a.sp = this.st.snapshot();
+      h.serializeAttachment(c.a);
+    } catch {
+      /* stats never break a room */
+    }
+  }
+
+  /** (stats) players online now + the room name to the stats ledger, when a report is due (never throws) */
+  private statsTick(roomChanged = false): void {
+    let on = 0;
+    for (const o of this.conns.values()) if (o.a.id > 0) on++;
+    this.st.tick(this.roomName, on, roomChanged && on === 0);
   }
 
   private strike(ws: WebSocket, c: Conn, n: number): void {
     c.strikes += n;
-    if (c.strikes > MAX_STRIKES) ws.close(1008, "Too many invalid or rate-limited messages");
+    this.st.f("strike", n); // (stats)
+    if (c.strikes > MAX_STRIKES) {
+      if (c.strikes - n <= MAX_STRIKES) this.st.f("kicked"); // (stats)
+      ws.close(1008, "Too many invalid or rate-limited messages");
+    }
   }
 
   /** At most one state batch per BATCH_MS; the timer only exists while states are pending, so the object can hibernate. */

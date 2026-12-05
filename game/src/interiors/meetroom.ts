@@ -167,7 +167,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.point("screen", SCREEN.x, -D / 2 + 0.6, 7.5, "Stand-up screen");
   l.prop("sign", SCREEN.x, -D / 2 + 0.07, { y: 2.78, w: 1.9, h: 0.22, s: "KOKOUSTILA PORO · max 12 hlö", c: "#1d2a3a", c2: "#e6e3db", yaw: FACE.south });
   // speakerphone on the table (drawn by mtTable), poked from beside the table
-  l.point("speakerphone", TX, TZ + 1.9, 1.0, "Poke the conference phone");
+  l.point("speakerphone", TX, TZ + 1.9, 1.6, "Poke the conference phone"); // r 1.6: reachable from the two chairs beside it (1.07 m; standing there the chairs win)
   // whiteboard (west wall) + flip chart (north-west corner)
   l.prop("mtWhiteboard", -W / 2 + 0.05, -1.4, { yaw: FACE.west });
   l.point("whiteboard", -W / 2 + 0.8, -1.4, 1.2, "Read the whiteboard");

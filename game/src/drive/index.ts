@@ -415,7 +415,7 @@ export class DriveSystem {
     if (d.police && d.police.phase === "chase") return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
     if (v.flip) return { text: "" }; // (crash) tumbling / on its side: no driving hints
     if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
-    return { text: Math.abs(v.speed) < 4 ? "<b>Space</b> handbrake · <b>Wheel</b> zoom / hood cam" : "<b>Space</b> handbrake" };
+    return { text: "" }; // (minhud) no standing key hints at the wheel (E / Q prompts stay)
   }
 
   /** The taxi phone (map screen button, C alias). */
@@ -667,7 +667,7 @@ export class DriveSystem {
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // (crash) dents, bumpers, glass, airbag, rollover pose
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life)); // sinking into deep snow
       // (snowcar) roost from spinning wheels, spray from slides, bow wave in powder
-      if (!paused && (isCur || v.rolling) && !v.flip && !v.air && carTraits(v)) this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
+      if (!paused && isCur && !v.flip && !v.air && carTraits(v)) this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
     for (const [id, m] of this.models)
       if (!live.has(id)) {

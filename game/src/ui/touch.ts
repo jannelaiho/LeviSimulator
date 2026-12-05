@@ -14,7 +14,6 @@
  * Other modules can ask for a custom key pad with touchPad.request(owner, keys) while they own the input.
  */
 import { PHONE, TOUCH } from "./device";
-import { XC_ENABLED } from "../sim/xcTrack"; // (xc)
 import type { Controls } from "../player/controls";
 import { audio } from "../audio";
 
@@ -100,7 +99,7 @@ html.touch .snd-panel input[type=range]{width:150px;height:28px}
 html.touch .snd-panel input[type=checkbox]{width:22px;height:22px}
 html.touch .map .legend>span:last-child{display:none}
 html.tc-dup .hud-prompt{visibility:hidden}
-html.tc-cov .minimap{visibility:hidden}
+html.tc-cov .minimap,html.tc-cov .drv-panel{visibility:hidden}
 html.touch .bg-hud .opt,html.touch .mg .extra>div{pointer-events:auto;min-height:40px;display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0;background:rgba(244,241,232,.06)}
 html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg .extra b{pointer-events:auto}
 .tc{position:fixed;left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom);z-index:70;pointer-events:none;font-family:var(--f-display);color:var(--paper);display:none}
@@ -121,6 +120,13 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-jump.drink{background:var(--sign);color:var(--ink)}
 .tc-top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
 .tc-top .b{position:static;font-size:13px;padding:3px 9px 0}
+/* (declutter) the utility row is folded into one Menu button; E / Q buttons need no keycaps on a touch screen */
+.tc-top:not(.open) .b:not(.tc-menu){display:none}
+.tc-top .tc-menu{min-width:58px}
+.tc .b.tc-e .k,.tc .b.tc-q .k{display:none}
+html.phone:not(.tc-menu-open) .net-status{display:none!important}
+/* (minhud) phones: no minimap (Menu → Map) */
+html.phone .minimap{display:none!important}
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
 .tc-pad{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:flex-end;pointer-events:none}
 .tc-pad .b{position:static;height:56px;min-width:56px}
@@ -180,6 +186,10 @@ export class TouchControls {
   private gBtn: HTMLDivElement;
   private tBtn: HTMLDivElement; // (throw)
   private jumpBtn: HTMLDivElement;
+  private fBtn: HTMLDivElement; // (declutter) hidden at the wheel
+  private menuBtn: HTMLDivElement; // (declutter)
+  private menuOpen = false;
+  private menuT = 0;
   private stick: { id: number; x0: number; y0: number; keys: Set<string> } | null = null;
   private looks = new Map<number, { x: number; y: number; x0: number; y0: number; t0: number; moved: boolean }>();
   private c: TouchCtx = { playing: false, overlay: false, wheel: false, game: null, e: "", q: "", gun: false, mode: "walk" };
@@ -199,10 +209,19 @@ export class TouchControls {
     this.knob = document.createElement("i");
     this.stickEl.append(this.knob);
     this.top = div("tc-top", this.el);
+    // (declutter) one Menu button; the utility row (map, phone, items…) only shows while it is open
+    this.menuBtn = div("b tc-menu", this.top);
+    this.menuBtn.textContent = "Menu";
+    const swallow = (e: TouchEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    this.menuBtn.addEventListener("touchstart", swallow, { passive: false });
+    this.menuBtn.addEventListener("touchend", (e) => (swallow(e), this.setMenu(!this.menuOpen)), { passive: false });
     for (const [code, label] of UTIL) this.button(this.top, "", label, code, code === "KeyI" || code === "KeyY" ? "wheel" : "tap");
     this.act = div("tc-act", this.el);
     this.jumpBtn = this.button(this.act, "tc-jump round", "Jump", "Space", "hold");
-    this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
+    this.fBtn = this.button(this.act, "tc-f round", "Hit", "KeyF", "hold");
     this.gBtn = this.button(this.act, "tc-g round", "Aim", "KeyG", "hold");
     this.tBtn = this.button(this.act, "tc-g round", "Throw", "KeyR", "hold"); // (throw) same spot as Aim (guns are never thrown)
     this.eBtn = this.button(this.act, "tc-e", "", "KeyE", "hold");
@@ -278,9 +297,11 @@ export class TouchControls {
       setLabel(this.qBtn, "Q", first(c.q));
       show(this.gBtn, c.gun);
       show(this.tBtn, !!c.throw && !c.gun); // (throw)
-      // the bottom prompt only repeats what the E / Q buttons say: hide it then (keep drive / ice / lift lines)
+      show(this.fBtn, c.mode !== "drive"); // (declutter) nothing to punch at the wheel
+      // (declutter) the bottom prompt is hidden when it is only keyboard hints for things the buttons already do
+      // (E, Q, Space) or that a touch screen has no key for (mouse wheel). Lines with real information stay.
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
-      const dup = !!pr && (pr.textContent ?? "").split(" · ").every((t) => /^(Hold )?[EQ]:/.test(t.trim()));
+      const dup = !!pr && pr.innerHTML.split(" · ").every((h) => /^\s*<b>(Hold )?(E|Q|Space)<\/b>/i.test(h) || /^\s*<strong>Wheel<\/strong>/i.test(h));
       document.documentElement.classList.toggle("tc-dup", dup);
       const jl = c.shotski ? "Drink" : c.xc ? "Pole" : c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
@@ -323,11 +344,22 @@ export class TouchControls {
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
       else if (kind === "tap") tapKey(code);
       else this.wheel(code);
+      if (parent === this.top) this.setMenu(false); // (declutter)
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
     b.addEventListener("touchcancel", up, { passive: false });
     return b;
+  }
+
+  /** (declutter) open / fold the utility row; it folds itself after a few seconds */
+  private setMenu(on: boolean): void {
+    this.menuOpen = on;
+    this.top.classList.toggle("open", on);
+    this.menuBtn.textContent = on ? "×" : "Menu";
+    document.documentElement.classList.toggle("tc-menu-open", on);
+    clearTimeout(this.menuT);
+    if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
   }
 
   /** Y / I: open the wheel and keep it open until a slot is tapped (pointer "unlocked" so taps are clicks). */
@@ -612,17 +644,14 @@ function patchTexts(): void {
   if (b && /click/i.test(b.textContent ?? "")) b.textContent = "Tap to start";
   const tbl = document.querySelector<HTMLElement>(".overlay.help table");
   if (tbl) {
+    // (helptrim) controls only; anything situational is on the buttons themselves
     const rows: [string, string][] = [
-      ["Left thumb", "Move · push to the rim to run · on skis: up pushes, down brakes, sideways steers"],
-      ...(XC_ENABLED ? [["XC skis", "Hold the stick up: strides in rhythm by itself · Pole: double-pole · down: snowplough"] as [string, string]] : []), // (xc)
+      ["Left thumb", "Move · push to the rim to run"],
       ["Right thumb", "Drag to look around"],
-      ["Jump", "Jump · lift: hold to fast-forward · car: handbrake · shot ski: drink on \"now\""],
-      ["E", "The obvious thing here (the button says what) · hold: brush / push a car"],
-      ["Q", "Your own stuff: drink, smoke, skis on / off"],
+      ["Jump", "Jump · in a car: brake"],
+      ["E / Q buttons", "They say what they do right now · hold for the second action"],
       ["Hit / Aim", "Punch (hold: haymaker) · with a gun: Aim, Hit fires"],
-      ["Items / Emote", "Equipment and emote wheels: tap a slot"],
-      ["Map / Phone", "Map & events · taxi, friends, selfie"],
-      ["Games", "Stick = W A S D, drag = aim, tap = throw, Go = Space · tap a numbered option to pick"],
+      ["Menu", "Map, phone, items, emotes, chat, options"],
     ];
     tbl.innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
   }

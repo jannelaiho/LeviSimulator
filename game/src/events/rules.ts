@@ -7,6 +7,7 @@ import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
+import { reportScore } from "../scores/report"; // (scores) slalom / big air / derby / karaoke results
 import { Path, type Places } from "./places";
 import {
   bigairField,
@@ -415,9 +416,9 @@ export class Rules {
       case "storm":
         return this.toast(s, "🌨️ WHITEOUT. Lifts are on hold until it blows over. Visibility: your own nose, on a good day.", "bad");
       case "bus":
-        return this.toast(s, "🚌 The tour bus from Kittilä airport is rolling in. Suitcase wheels vs. snow: round one.");
+        return; // (minhud) you see the bus
       default:
-        return this.toast(s, `${h.icon} Happening now: ${h.title} ${h.place}.`, "info");
+        return; // (minhud) no "Happening now" toasts: the light pillar in the world and the map (M) show what is on
     }
   }
 
@@ -531,6 +532,7 @@ export class Rules {
         s.stats.fun += 8;
         return this.toast(s, `DISQUALIFIED (${time.toFixed(2)} s). The jury smelled your breath from the timing hut. "Is that… jaloviina?"`, "drunk");
       }
+      reportScore("ski.slalom", time, run.missed ? `${run.missed} gate${run.missed > 1 ? "s" : ""} missed` : "clean run"); // (scores)
       const field = slalomField(h, sl.path.total);
       const place = field.filter((f) => f.t < time).length + 1;
       const prev = hs.best && hs.best.id === h.id ? hs.best : null;
@@ -663,6 +665,7 @@ export class Rules {
     a.best = Math.max(a.best, total);
     const place = field.filter((f) => f.score > a.best).length + 1;
     const name = landed ? airName(flips, Math.sign(a.flip), halfSpins) : "Spectacular bail";
+    if (landed) reportScore("ski.bigair", total, name); // (scores) a bail gets sympathy, not a place on the board
     a.last = { air, flips, halfSpins, name, landed, judges, total, place };
     a.phase = "result";
     st.fun += 6 + total * 0.6;
@@ -804,6 +807,7 @@ export class Rules {
           const npcs = derbyHeat(r.heat, lap);
           r.place = npcs.filter((n) => n.T < time).length + 1;
           r.t = time;
+          reportScore("town.derby", time, r.missed ? `${r.missed} marker${r.missed > 1 ? "s" : ""} missed` : r.place === 1 ? "heat winner" : `place ${r.place}`); // (scores)
           s.stats.fun += 15 + (4 - r.place) * 5;
           this.attend(s, h);
           let msg = `🏁 FINISH! ${time.toFixed(2)} s${r.missed ? ` (+${r.missed * 3} s missed markers)` : ""}: place ${r.place}/4.`;
@@ -855,6 +859,7 @@ export class Rules {
       return this.toast(s, "You flee the stage mid-song. The crowd politely applauds the empty microphone.", "bad");
     }
     k.best = Math.max(k.best, res.score);
+    reportScore("town.karaoke", res.score, res.song); // (scores)
     const field = karaokeField(h);
     const place = field.filter((f) => f.score > k.best).length + 1;
     st.fun += 8 + res.score / 40;

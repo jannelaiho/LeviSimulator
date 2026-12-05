@@ -233,7 +233,8 @@ export class EventSystem {
     }
     // mirror announcements into the chat so everyone online sees the same "📣" lines
     const net = this.o.net;
-    if (net?.client.isOnline) for (let i = before; i < s.events.length; i++) if (s.events[i].text.startsWith("📣")) net.chat.line("sys", s.events[i].text);
+    // (minhud) not any more: the chat is for people. The day's programme is on the map (M).
+    void net;
     // clean HUD: "📣 later today" announcements stay in the chat / map schedule, not as toasts
     for (let i = s.events.length - 1; i >= before; i--) if (s.events[i].text.startsWith("📣")) s.events.splice(i, 1);
     this.togetherBonus(s);
@@ -650,20 +651,8 @@ export class EventSystem {
     if (quest) return Math.hypot(quest.x - px, quest.z - pz) < 6 ? null : quest;
     const ping = this.targets.find((t) => t.kind === "ping");
     if (ping) return ping;
-    // clean HUD: no automatic arrow to far-away or upcoming happenings (pick one on the map, M)
-    let best: ArrowTarget | null = null, bd = 600;
-    for (const t of this.targets) {
-      if (t.kind === "hotspot" || t.kind === "quest") continue;
-      const live = !/\d\d:\d\d$/.test(t.label);
-      if (!live) continue;
-      const d = Math.hypot(t.x - px, t.z - pz);
-      if (d < bd) {
-        bd = d;
-        best = t;
-      }
-    }
-    if (best && Math.hypot(best.x - px, best.z - pz) < 12) return null; // you're there
-    return best;
+    // (minhud) no automatic arrow to happenings: you pick one on the map (M) if you want to be led there
+    return null;
   }
 
   /** The happenings that set up a scene in the world (props / crowds); false = not drawn (too far). */

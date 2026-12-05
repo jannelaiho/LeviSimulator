@@ -7,6 +7,7 @@
  */
 import { clamp, pick, toast } from "./state";
 import type { SimState } from "./types";
+import { reportScore } from "../scores/report"; // (scores) biggest fish
 
 export type FishSpecies = "ahven" | "hauki" | "siika" | "made" | "harjus" | "nieria" | "kultaahven";
 
@@ -88,6 +89,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       if (!d || !m.pilkki || !(c.kg > 0)) return;
       const kg = Math.round(clamp(c.kg, d.min, d.max) * 100) / 100;
       m.cooler.push({ sp: c.sp, kg });
+      reportScore("fish.big", kg, `${d.fi} (${d.en.replace(/ \(.*/, "")})`); // (scores)
       if (m.cooler.length > 30) m.cooler.shift();
       m.caught++;
       const prev = m.best[c.sp] ?? 0;

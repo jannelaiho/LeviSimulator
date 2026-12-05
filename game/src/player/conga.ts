@@ -37,7 +37,8 @@ import { CONGA_MAX_PLAYERS, CONGA_QID } from "../net/protocol";
 import { audio } from "../audio";
 import { PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
-import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaPose, emoteToBits } from "./emotes";
+import { CONGA_BPS, CONGA_EMOTE, CONGA_HEAD_EMOTE, congaBeat, congaClock, congaPose, emoteToBits } from "./emotes";
+import type { CongaLine } from "../audio/congaMusic"; // (congamusic)
 
 /** (conga) user feedback: the E "Start a conga" prompt showed up everywhere. Starting is on the emote wheel (Y) only. */
 const CONGA_E_START = false;
@@ -69,6 +70,8 @@ const LEAD_PACE = 0.55;
 const STILL_END = 12;
 /** Space within this of the kick counts (s) */
 const KICK_WIN = 0.14;
+/** (congamusic) Space within this of the kick = "GREAT" (bonus fun) */
+const KICK_GREAT = 0.05;
 const HEAD_STALE_MS = 6500;
 const PARTY_ACTS = new Set(["dance", "drink", "talk", "phone", "stand", "queue"]);
 
@@ -237,6 +240,12 @@ export class CongaGlue {
 
     const peds = o.npcs.pedestrians;
     peds.onConga = (ev, b, why) => this.npcEvent(ev, b, why);
+    // (congamusic) the conga beat (poses, Space timing, the tune) runs on the server clock online, so every client's
+    // line kicks and plays in the same phase; the wall clock offline / before the first server sample
+    congaClock.now = () => {
+      const t = o.net.remotes.serverNow();
+      return o.net.client.isOnline && Math.abs(t - Date.now()) < 6 * 3600_000 ? t : Date.now();
+    };
 
     // ---- E actions
     registerAction({
@@ -368,10 +377,11 @@ export class CongaGlue {
     if (err <= KICK_WIN) {
       this.combo = idx === this.lastKickIdx + 1 ? this.combo + 1 : 1;
       this.lastKickIdx = idx;
-      this.o.commands.push({ type: "conga", a: "kick", combo: this.combo });
+      const great = err <= KICK_GREAT; // (congamusic) right on the snare: great, else good
+      this.o.commands.push({ type: "conga", a: "kick", combo: this.combo, great });
       const p = this.pos(s);
       audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.35 } as never);
-      this.flash("hit", this.combo > 1 ? `HEY! ×${this.combo}` : "HEY!");
+      this.flash("hit", (great ? "GREAT! HEY!" : "Good! HEY!") + (this.combo > 1 ? ` ×${this.combo}` : ""));
     } else {
       this.combo = 0;
       this.lastKickIdx = -1e9;
@@ -457,6 +467,7 @@ export class CongaGlue {
       }
       if (r.cur) trailPush(h.trail, r.cur.x, r.cur.y, r.cur.z, r.cur.interior);
     }
+    this.tuneLines(s); // (congamusic) every line around gets its tune (audio/congaMusic.ts)
     if (this.mode === 0) {
       this.showCue(false);
       return;
@@ -520,10 +531,11 @@ export class CongaGlue {
     const beat = congaBeat();
     const k = Math.floor((beat - 1) / 2);
     if (k !== this.drumIdx) {
-      if (this.drumIdx > -1e8) audio.play("congaDrum", { x: p.x, y: p.y + 1, z: p.z }, { gain: 0.22 } as never);
+      const tune = audio.congaAudible; // (congamusic) the tune has the beat (and the line's "hei!"): no extra drum / shouts
+      if (this.drumIdx > -1e8 && !tune) audio.play("congaDrum", { x: p.x, y: p.y + 1, z: p.z }, { gain: 0.22 } as never);
       this.drumIdx = k;
       // the line shouts along now and then
-      if (this.mode === 1 && k % 8 === 0 && this.o.npcs.pedestrians.congaFollowers + this.inF.size >= 3) audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.18, pitch: 0.95 } as never);
+      if (!tune && this.mode === 1 && k % 8 === 0 && this.o.npcs.pedestrians.congaFollowers + this.inF.size >= 3) audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.18, pitch: 0.95 } as never);
     }
     const kick = Math.abs(Math.sin(beat * Math.PI * 0.5)) > 0.92;
     this.cue.classList.toggle("kick", kick);
@@ -533,6 +545,41 @@ export class CongaGlue {
       this.setCue(this.mode === 1 ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>Q</b> stop` : `<i></i>Conga! · <b>Space</b> on the kick · <b>E</b> leave`);
     }
     this.showCue(true);
+  }
+
+  // (congamusic) the lines for the tune: yours, other players' (roster heartbeats) and the NPC lines in the street
+  private lines: CongaLine[] = [];
+  private npcHeads: { ped: unknown; x: number; y: number; z: number; seed: number }[] = [];
+  private tuneLines(s: SimState): void {
+    const net = this.o.net;
+    const out = this.lines;
+    let n = 0;
+    const add = (id: string, x: number, y: number, z: number, room: string, mine: boolean, cnt: number) => {
+      const l = out[n] ?? (out[n] = { id: "", x: 0, y: 0, z: 0, room: "", mine: false, n: 0 });
+      l.id = id;
+      l.x = x;
+      l.y = y;
+      l.z = z;
+      l.room = room;
+      l.mine = mine;
+      l.n = cnt;
+      n++;
+    };
+    const p = this.pos(s);
+    if (this.mode === 1) add(`p:${net.selfId}:${this.run}`, p.x, p.y, p.z, this.room, true, 1 + this.roster.length + this.o.npcs.pedestrians.congaFollowers + this.countIn());
+    for (const [id, h] of this.heads) {
+      const r = net.remotes.map.get(id)?.cur;
+      if (r) add(`p:${id}:${h.run}`, r.x, r.y, r.z, r.interior, this.mode === 3 && this.host === id, 1 + h.members.length);
+    }
+    if (!s.interior) {
+      const k = this.o.npcs.pedestrians.congaHeads(p.x, p.z, 90, this.npcHeads);
+      for (let i = 0; i < k; i++) {
+        const h = this.npcHeads[i];
+        add(`n:${h.seed}`, h.x, h.y, h.z, "", this.mode === 2 && h.ped === this.npcLeader, 10);
+      }
+    }
+    out.length = n;
+    audio.congaLines(out, s.interior?.id ?? "");
   }
 
   /** speech bubbles (after the camera / interiors frame) */

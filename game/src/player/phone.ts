@@ -42,7 +42,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski"; // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores"; // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -58,6 +58,11 @@ const CSS = `
 .ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
 .ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:#4c5640;text-align:center}
 .ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
+.ph-home.many{grid-template-columns:1fr 1fr 1fr;gap:6px 4px;padding:12px 6px} /* (scores) more than 6 apps: three columns, smaller tiles */
+.ph-home.many .ph-app{padding:8px 2px}
+.ph-home.many .ph-app i{width:48px;height:48px;font-size:31px}
+.ph-home.many .ph-app b{font-size:13px;letter-spacing:.01em}
+.ph-home.many .ph-app small{font-size:10px}
 .ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
 .ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
 .ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
@@ -124,6 +129,8 @@ export class Phone {
   extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
   /** (skis) SkiBuddy ski delivery, the app after the profile (src/player/skiHire.ts); render runs on open (full) and twice a second */
   skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
+  /** (scores) Kunniataulu leaderboards, the app after SkiBuddy (src/scores/app.ts); back / key let it handle Esc and ←/→ itself */
+  scoresApp: import("../scores/app").PhoneScoresApp | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   /** mirrored chat lines (from net.chat.log) */
@@ -202,7 +209,7 @@ export class Phone {
 
   /** (skis) apps on the home screen */
   private appCount(): number {
-    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0);
+    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.scoresApp ? 1 : 0); // (scores)
   }
 
   /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
@@ -265,18 +272,20 @@ export class Phone {
     if (this.app === "selfie" && this.feed.sheetOpen) return this.feed.sheetKey(code), true; // (feed) Enter post · Esc keep private
     if (code === "KeyO") return this.close(), true;
     if (code === "Escape") {
+      if (this.app === "scores" && this.scoresApp?.back()) return true; // (scores) a board: back to the list
       if (this.app === "home") this.close();
       else this.show("home");
       return true;
     }
     if (this.app === "selfie") return this.selfieKey(code);
     if (this.app === "home") {
-      const m = /^(Digit|Numpad)([1-6])$/.exec(code); // (profiles) 5 = extraApp (skis) 6 = SkiBuddy
+      const m = /^(Digit|Numpad)([1-7])$/.exec(code); // (profiles) 5 = extraApp (skis) 6 = SkiBuddy (scores) 7 = Kunniataulu
       if (m && (Number(m[2]) <= 4 || Number(m[2]) <= this.appCount())) {
         this.launch(Number(m[2]));
         return true;
       }
     }
+    if (this.app === "scores" && this.scoresApp?.key(code)) return e.preventDefault(), true; // (scores) ←/→ period
     if (code === "ArrowDown" || code === "ArrowUp") {
       this.moveFocus(code === "ArrowDown" ? 1 : -1);
       e.preventDefault();
@@ -297,6 +306,7 @@ export class Phone {
     else if (n === 3) this.show("selfie");
     else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
     else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski"); // (skis)
+    else if (n === this.appCount() && this.scoresApp) this.show("scores"); // (scores) always the last app
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -346,6 +356,13 @@ export class Phone {
           }
         }
         break;
+      case "scores": // (scores) built once per visit; the app redraws itself (period tabs, a board, data arriving)
+        if (full && this.scoresApp) {
+          const app = this.scoresApp;
+          app.render(this.frame(app.title, app.foot));
+          this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+        }
+        break;
       case "extra": // (profiles)
         if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title, this.extraApp.foot));
         break;
@@ -373,8 +390,9 @@ export class Phone {
     ];
     if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
     if (this.skiApp) apps.push(["", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
+    if (this.scoresApp) apps.push(["", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
     this.scr.innerHTML =
-      `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">1–${apps.length} open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
   }

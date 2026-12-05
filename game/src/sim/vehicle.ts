@@ -248,9 +248,7 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (spec.licence && s.stats.intox > 15) {
         d.drunkWarned = true;
         toast(s, "Rattijuoppo! Drunk driving in Finland = huge fines and you lose your licence. Take a taxi (M → Call a taxi).", "drunk");
-      } else if (spec.licence && kind !== "snowcat") {
-        toast(s, "W gas · S brake/reverse · A/D steer · Space handbrake · Q horn (hold: wipers) · wheel: camera · E get out");
-      } else if (kind === "snowcat") {
+      } else if (kind === "snowcat") { // (minhud) no keyboard driving lesson toast for ordinary cars any more
         toast(s, "You are now grooming the piste. 6 km/h of pure power. A/D turn on the spot.", "good");
       }
       return;

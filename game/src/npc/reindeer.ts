@@ -95,6 +95,8 @@ interface Deer extends Body {
   scale: number;
   /** (deer crash) hit by a vehicle: stumbling, tumbling, lying stunned, getting up, limping off */
   crash: DeerCrash | null;
+  /** (hunt) shot dead (src/player/hunting.ts): stays down in the snow */
+  dead?: boolean;
 }
 
 /** A vehicle strike on a reindeer (src/drive/impacts.ts, traffic, remote players' cars). */
@@ -261,6 +263,7 @@ export class Reindeer {
       const d = this.deer.find((q) => !q.active);
       if (!d) return;
       d.active = true;
+      d.dead = false; // (hunt)
       d.herd = herd;
       d.x = cx + r.range(-7, 7);
       d.z = cz + r.range(-7, 7);
@@ -531,6 +534,23 @@ export class Reindeer {
     return res;
   }
 
+  /**
+   * (hunt) Shot dead (src/player/hunting.ts via src/npc/index.ts deerKill): knocked off its feet if it is still up,
+   * then it never gets up again. (fx, fz) = the shot's direction. False if b isn't one of ours / already dead.
+   */
+  kill(b: object, fx: number, fz: number, time = 0): boolean {
+    const d = b as Deer;
+    if (!this.deer.includes(d) || !d.active || d.dead) return false;
+    const l = Math.hypot(fx, fz) || 1;
+    if (!d.crash || d.crash.phase === "stumble" || d.crash.phase === "limp") this.hit(d, { ux: fx / l, uz: fz / l, rel: 7.5, carMass: 400, hb: 0.9 }, d.x - fx / l, d.z - fz / l, time);
+    else if (d.crash.phase === "rise") {
+      d.crash.phase = "stun";
+      d.crash.t = 0;
+    }
+    d.dead = true;
+    return true;
+  }
+
   /** NPC traffic hit a deer that stepped out too late. */
   private trafficHit(d: Deer, v: TrafficCar): void {
     const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
@@ -685,9 +705,10 @@ export class Reindeer {
         cr.foldF = cr.foldH = side ? 0.15 : 1;
         const kick = Math.max(0, Math.sin(c.time * 2.3 + cr.seed) - 0.85) * 4;
         cr.foldH = Math.min(1, cr.foldH + kick * 0.3);
-        cr.head = -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6;
+        cr.head = d.dead ? -0.35 : -0.3 + smooth(cr.dur - 1.2, cr.dur, cr.t) * 0.6; // (hunt) dead: the head stays down
+        if (d.dead) cr.foldH = side ? 0.15 : 1;
         d.phase += dt * 0.5;
-        if (cr.t >= cr.dur) {
+        if (cr.t >= cr.dur && !d.dead) {
           cr.phase = "rise";
           cr.t = 0;
           cr.dur = 1.9;

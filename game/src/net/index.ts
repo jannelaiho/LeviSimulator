@@ -101,6 +101,8 @@ export class Net {
   onQuest?: (id: number, nick: string, op: string, qid: string, data: unknown[]) => void;
   /** (feed) Frostagram push from the room (src/player/frostafeed.ts) */
   onFeed?: (m: unknown[]) => void;
+  /** (scores) leaderboard push from the room, sent with the feed's "F" tag: ["s", board, nick, value, period] (src/scores) */
+  onScores?: (m: unknown[]) => void;
   /** remote passengers in the local player's car (id -> nick), for "hopped in" / "jumped out" toasts */
   private passengers = new Map<number, string>();
 
@@ -141,7 +143,8 @@ export class Net {
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
           if (!this.everOnline) for (const [nick, text] of w.chat) this.chat.line("chat", text, nick);
           this.everOnline = true;
-          this.chat.line("sys", `Connected to ${w.room} as ${w.nick}. ${w.players.length ? `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here.` : "Nobody else here yet."} Press T to chat.`);
+          // (minhud) only worth a line when somebody is there to talk to
+          if (w.players.length) this.chat.line("sys", `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press T to chat.`);
         },
         join: (id, nick, look) => {
           // (mpsync) same id + nick again = they reconnected (the room replaced their stale socket): keep the avatar
@@ -202,7 +205,7 @@ export class Net {
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok), // (social)
         inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act), // (social)
         status: (s, why) => this.onStatus(s, why),
-        feed: (m) => this.onFeed?.(m), // (feed)
+        feed: (m) => (m[0] === "s" ? this.onScores?.(m) : this.onFeed?.(m)), // (feed) (scores) "s" = a leaderboard push
       },
       () => [this.id.nick, this.wireLook()], // (coat) wireLook: + the "jacket in the narikka" bit
     );
@@ -216,7 +219,7 @@ export class Net {
     if (this.started) return;
     this.started = true;
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
-    else this.chat.line("sys", "Single-player trip. (Turn on “Play online” on the title screen to meet other skiers.)");
+    // (minhud) no "single-player trip" line: you chose that on the title screen
   }
 
   /** (profiles) switched character: take the new name (renamed in the room when online; the server may make it unique) */
@@ -657,11 +660,11 @@ export class Net {
       const st = this.client.status;
       const text =
         st === "online"
-          ? `🟢 ${this.playerCount} online · ${this.client.room}${this.client.ping >= 0 ? ` · ${Math.round(this.client.ping)} ms` : ""}`
+          ? `🟢 ${this.playerCount} online` // (minhud) no room name / ping on the HUD (the room is in the chat join line)
           : st === "connecting"
             ? "🟡 Connecting…"
             : "⚪ Offline mode";
-      this.chat.setStatus(text, this.started && st === "online"); // clean HUD: no "offline" / "connecting" pill
+      this.chat.setStatus(text, this.started && st === "online" && this.playerCount > 1); // clean HUD: no "offline" / "connecting" pill; (minhud) nothing when you are alone
     }
   }
 

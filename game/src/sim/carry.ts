@@ -356,6 +356,8 @@ function drop(s: SimState, put = false): void {
   }
   if (put && c.smoke) return butt(s); // hold Q: the cigarette goes before the skis do
   if (st.hasSkis) {
+    // (skiinv) your own skis are inventory: they never go on the ground, you just carry them. Only stolen pairs get dropped.
+    if (!s.drive?.skis) return toast(s, p.mode === "ski" ? "Your skis stay with you. Tap Q to take them off." : "Your skis stay with you. Tap Q when you want them back on your feet.");
     if (p.mode === "inside") return toast(s, "Not in here. The cloakroom attendant guards your skis with her life.", "bad");
     if (p.mode === "ski") {
       if (p.speed > 1.5) return toast(s, "Stop first. Dropping your skis at speed is called a yard sale.", "bad");
@@ -375,7 +377,7 @@ function drop(s: SimState, put = false): void {
     if (d) d.skis = null;
     st.hasSkis = false;
     addGround(s, { kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, stolen });
-    toast(s, stolen ? `You drop the ${stolen.label} in the snow. Unattended skis in Lapland… bold.` : "Skis down. Your shoulder sends a thank-you card. Don't leave them alone too long. (E near them: pick up)");
+    toast(s, `You drop the ${stolen?.label ?? "skis"} in the snow. Unattended skis in Lapland… bold.`);
     return;
   }
   if (c.smoke) return butt(s);

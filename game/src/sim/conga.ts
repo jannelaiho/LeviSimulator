@@ -7,9 +7,10 @@
 import { clamp, toast } from "./state";
 import { brawlState } from "./brawl";
 import type { SimState } from "./types";
+import { reportScore } from "../scores/report"; // (scores) longest conga line led
 
 export type CongaCommand =
-  | { type: "conga"; a: "kick"; combo: number }
+  | { type: "conga"; a: "kick"; combo: number; great?: boolean } // (congamusic) great = right on the beat
   | { type: "conga"; a: "end"; led: boolean; len: number; secs: number };
 
 export function applyCongaCommand(s: SimState, c: CongaCommand): void {
@@ -17,7 +18,7 @@ export function applyCongaCommand(s: SimState, c: CongaCommand): void {
   const st = s.stats;
   if (c.a === "kick") {
     const combo = clamp(Math.floor(c.combo) || 1, 1, 99);
-    st.fun += 0.4 + Math.min(combo, 8) * 0.08;
+    st.fun += 0.4 + Math.min(combo, 8) * 0.08 + (c.great ? 0.2 : 0); // (congamusic) a little extra for a great kick
     // the conga gives back a little dignity. Very little.
     const b = brawlState(s);
     b.dignity = clamp(b.dignity + 0.25, 0, 100);
@@ -29,6 +30,7 @@ export function applyCongaCommand(s: SimState, c: CongaCommand): void {
   const len = clamp(Math.floor(c.len) || 0, 0, 40);
   if (secs < 15) return;
   if (c.led) {
+    if (secs >= 30) reportScore("town.conga", len, secs >= 90 ? `${Math.round(secs / 60)} min of it` : ""); // (scores) a real line, not a flash mob
     const fun = Math.min(40, len * 2 + secs / 8);
     st.fun += fun;
     const mins = secs >= 90 ? `${Math.round(secs / 60)} minutes` : `${Math.round(secs)} seconds`;

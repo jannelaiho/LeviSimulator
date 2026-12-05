@@ -478,6 +478,22 @@ export function validPee(op: string, data: QuestData, s: WireState | null, recen
   return false;
 }
 
+/**
+ * (hunt) Hunting kills on the quest relay (qid HUNT_QID; old servers relay it as a plain quest message, PROTO stays 1):
+ *   mark [xCm, zCm, kind]   I killed a small forest animal there (kind = index in src/npc/forestLife.ts ANIMAL_KINDS,
+ *                           0..HUNT_KINDS-1), within HUNT_RANGE_CM of my last state, outdoors. Others near it see it drop.
+ */
+export const HUNT_QID = "hunt";
+export const HUNT_KINDS = 10;
+export const HUNT_RANGE_CM = 20000;
+/** (hunt) Server-side check of a hunt message on top of validQuest. */
+export function validHunt(op: string, data: QuestData, s: WireState | null): boolean {
+  if (!s || s[11] || op !== "mark" || data.length !== 3) return false;
+  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || !n(2, 0, HUNT_KINDS - 1)) return false;
+  return Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) <= HUNT_RANGE_CM;
+}
+
 /** (pee) stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
   const ix = Math.round(dx * 50) + 256, iz = Math.round(dz * 50) + 256;

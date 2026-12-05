@@ -21,6 +21,7 @@ import { TOUCH } from "../ui/device"; // (bgtick)
 import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
+import { CongaMusic, type CongaLine } from "./congaMusic"; // (congamusic)
 
 export type { AudioSettings } from "./engine";
 export type { SfxOpts } from "./sfx";
@@ -443,9 +444,11 @@ export class GameAudio {
       babbleSrcs: [], crackleSrc: null, fireIn, crowdIn, villageIn,
     };
 
+    this.congaM = new CongaMusic(e, this.bank!); // (congamusic) the conga lines' tune; ducks the venue music below
+    this.congaM.hey = (x, y, z, delay, gain) => void this.play("congaHey", { x, y, z }, { gain, delay, pitch: 0.95 + Math.random() * 0.1 });
     for (let i = 0; i < 2; i++) {
       const pan = e.panner(0, 0, 0, 7, 1.1, 2000);
-      pan.connect(e.music);
+      pan.connect(this.congaM.duckNode); // (congamusic) was e.music: venue music goes through the conga duck
       const g = g0(pan);
       const lp = e.filter("lowpass", 600, 1.2, g);
       const player = new SongPlayer(c, this.bank!);
@@ -622,6 +625,7 @@ export class GameAudio {
 
     // ---- venues: music leak / inside music + chatter + fire
     this.venueSounds(dt, state, inside, hour, night);
+    this.congaM?.update(dt, this.cam); // (congamusic)
 
     // ---- lifts: station machinery, tower clacks, creaks
     this.liftSounds(dt, state, lt);
@@ -1192,6 +1196,21 @@ export class GameAudio {
     }
     this.override = { style, genre: STYLE_GENRE[style] ?? "schlager", vol, seed: Math.floor(Math.random() * 1e6), song: null, t0: 0 };
     for (const sl of this.music) if (sl.key === "jb") sl.songKey = "";
+  }
+
+  // ------------------------------------------------------------------ (congamusic) conga line tunes
+  private congaM: CongaMusic | null = null;
+  /** player/conga.ts, every frame: the conga lines around you and your room ("" outdoors) */
+  congaLines(lines: CongaLine[], room: string): void {
+    this.congaM?.setLines(lines, room);
+  }
+  /** a conga tune is audible (player/conga.ts drops its plain kick drum then) */
+  get congaAudible(): boolean {
+    return !!this.congaM?.audible && !this.settings.muted && this.settings.music > 0.02;
+  }
+  /** debug / tests */
+  get congaInfo(): CongaMusic["info"] | null {
+    return this.congaM?.info ?? null;
   }
 
   /** The player of the music you are hearing inside (or the nearest venue outside). */

@@ -52,16 +52,24 @@
 .lbl, .bar, .hud-mode { font: 600 12px/1 var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
 /* HUD: clock plate (top left) */
-.hud-tl { position: absolute; top: 16px; left: 16px; padding: 10px 14px 12px; width: 232px; box-sizing: border-box; }
-.hud-clock { font: 700 40px/0.9 var(--f-display); letter-spacing: 0.01em; font-variant-numeric: tabular-nums; padding-top: 4px; }
+/* (minhud) a small time chip; it only grows when a bar (intoxication, heat) has something to say */
+.hud-tl { position: absolute; top: 16px; left: 16px; padding: 6px 10px 5px; min-width: 0; box-sizing: border-box; }
+.hud-tl .bar { width: 190px; margin-top: 7px; }
+.hud-clock { font: 700 22px/0.9 var(--f-display); letter-spacing: 0.01em; font-variant-numeric: tabular-nums; padding-top: 4px; }
 .hud-clock small { display: block; margin: 5px 0 0; font: 600 12px/1 var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .bar { margin-top: 10px; }
 .bar .track { height: 4px; background: var(--rule); overflow: hidden; margin-top: 5px; }
 .bar .fill { height: 100%; transition: width 0.25s; }
 
 /* money plate (top right): a price sign */
-.hud-tr { position: absolute; top: 16px; right: 16px; padding: 9px 14px 7px; text-align: right; background: var(--sign); color: var(--ink); }
-.hud-money { font: 700 34px/0.9 var(--f-display); font-variant-numeric: tabular-nums; padding-top: 3px; }
+.hud-tr { position: absolute; top: 16px; right: 16px; padding: 7px 11px 5px; text-align: right; background: var(--sign); color: var(--ink); transition: opacity 0.4s; }
+/* (minhud) the wallet only shows for a few seconds when the amount changes (shops show it in their own menu) */
+.hud-tr.idle { opacity: 0; }
+.hud-mode { display: none; }
+/* (minhud) the car's name shows for a few seconds when you get in (drive/hud.ts adds .show) */
+.drv-name { display: none; }
+.drv-name.show { display: block; }
+.hud-money { font: 700 24px/0.9 var(--f-display); font-variant-numeric: tabular-nums; padding-top: 3px; }
 .hud-fun { font: 600 12px/1 var(--f-display); letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px; opacity: 0.75; }
 .hud-items { font-size: 12px; margin-top: 4px; }
 .hud-items span { display: inline-block; padding: 2px 6px; margin-left: 4px; background: rgba(17, 22, 28, 0.12); }

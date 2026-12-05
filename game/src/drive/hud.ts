@@ -244,9 +244,21 @@ export class DriveHud {
     if (this.fade.style.opacity !== s) this.fade.style.opacity = s;
   }
 
+  private nameFor = -1; // (minhud) vehicle whose name is being shown
+  private nameUntil = 0;
   update(s: SimState): void {
     const d = driveOf(s);
     const v = s.player.mode === "drive" ? currentVehicle(s) : null;
+    // (minhud) the name plate (which car, whose taxi) only shows for a few seconds after you get in
+    {
+      const cur = s.player.mode === "drive" ? (v ? v.id : -2) : -1;
+      const now = performance.now();
+      if (cur !== this.nameFor) {
+        this.nameFor = cur;
+        this.nameUntil = cur === -1 ? 0 : now + 4500;
+      }
+      this.name.classList.toggle("show", now < this.nameUntil);
+    }
     let key = "";
     if (v) {
       const kmh = Math.round(Math.abs(v.speed) * 3.6);

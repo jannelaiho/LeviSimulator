@@ -70,6 +70,7 @@ import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: s
 import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
 import { LiftExitGlue } from "./player/liftExit"; // (liftexit) leave a lift mid-ride
 import { ForestGlue } from "./player/forestGlue"; // (forest) forest life: src/npc/forestLife.ts
+import { HuntGlue } from "./player/hunting"; // (hunt) hunting: licences, legality, meat, joining the hunters
 import { markerCtx, mountMarkerSetting } from "./ui/markers"; // (markers)
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
 import { Profiles } from "./profiles"; // (profiles) character slots, creator, skills, recovery codes
@@ -78,6 +79,7 @@ import { TOUCH } from "./ui/device"; // (mobile)
 import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, buttons, minigame key pad
 import { capFog, distanceCull, restoreCull } from "./render/budget"; // (mobile) phone render budget
 import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL context lost: save, note, reload
+import { Scores, SCORES_ENABLED } from "./scores"; // (scores) leaderboards: personal bests, global tables, the Kunniataulu phone app
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -237,7 +239,7 @@ async function main(): Promise<void> {
       openMenu: (title, sub, entries, line) => {
         menuKind = "counter";
         state.venueLine = line;
-        menu.open(title, sub, shotski.extendMenu(sub, crime.extendMenu(sub, entries)), pickEntry); // (shotski) ski last
+        menu.open(title, sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, entries))), pickEntry); // (shotski) ski last (hunt) licences / selling game
         controls.unlock();
         controls.enabled = false;
       },
@@ -331,6 +333,7 @@ async function main(): Promise<void> {
   // ---- Menus
   const pickEntry = (e: MenuEntry) => {
     if (crime.onPick(e)) return; // jobs / hold-ups / pantti (src/player/crime.ts)
+    if (hunt.onPick(e)) return; // (hunt) src/player/hunting.ts
     if (shotski.onPick(e)) return; // (shotski) src/player/shotski.ts
     if (skiHire.onPick(e)) return; // (skis) re-issue lost rental skis
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
@@ -406,6 +409,8 @@ async function main(): Promise<void> {
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
   const liftExit = new LiftExitGlue({ scene, simWorld, npcs, getState: () => state }); // (liftexit) E: let go / jump off
   const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
+  const hunt = new HuntGlue({ npcs, guns: crime.guns, world, blood: crime.blood, commands, getState: () => state, toast: (text, kind) => hud.toast({ text, kind }), hudRoot: hud.root, lastShot: () => phone.lastShot }); // (hunt) after forest / bear / moose glues: chains their events
+  hunt.connectNet(net); // (hunt) kills relayed (quest channel)
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
@@ -489,6 +494,11 @@ async function main(): Promise<void> {
     },
   });
   phone.skiApp = skiHire.phoneApp(); // (skis)
+  // (scores) Kunniataulu: listens to reportScore() from every system, keeps personal bests, submits online (src/scores)
+  const scores = SCORES_ENABLED
+    ? new Scores({ net, toast: (text, kind = "info") => hud.toast({ text, kind }), char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id) })
+    : null;
+  if (scores) phone.scoresApp = scores.phoneApp(); // (scores) the last app on the phone
   // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
   profiles.onQuit = () => {
     if (!playing) return;
@@ -667,7 +677,7 @@ async function main(): Promise<void> {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
           menuKind = "venue";
-          menu.open(v.name, v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state)).map((e) => (state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e))), pickEntry); // (clock)
+          menu.open(v.name, v.kind, hunt.extendMenu(v.kind, crime.extendMenu(v.kind, venueMenu(v.kind, hourOfDay(state)).map((e) => (state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e)))), pickEntry); // (clock) (hunt)
           controls.unlock();
           controls.enabled = false;
         }
@@ -717,6 +727,7 @@ async function main(): Promise<void> {
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
+    hunt.update(); // (hunt) licence plate, trophy selfies
     throws.update(dt, paused); // (throw)
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
@@ -724,6 +735,7 @@ async function main(): Promise<void> {
     liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
+    scores?.update(paused ? 0 : dt, state, playing && !introPlaying); // (scores) speed / jump / trick / night watchers, submissions
     social.update(dt, state, playing, paused || menu.isOpen || phone.isOpen); // (social)
     minigames.update(paused ? 0 : dt, state, camera.position); // (minigames)
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
@@ -811,7 +823,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, minigames, social, shotski, conga, xc }; // (xc) (minigames) (shotski) (conga) // (moose)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc }; // (xc) (minigames) (shotski) (conga) // (moose)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

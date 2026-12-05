@@ -131,6 +131,7 @@ export class NpcSystem {
     this.moose.vehicles = this.vehicles; // (moose)
     this.forest = new ForestLife(world, seed * 909); // (forest)
     this.forest.vehicles = this.vehicles; // (forest) the herder's snowmobile
+    this.forest.moose = this.moose; // (hunt) the moose drive of a joined hunting party
     this.root.add(this.forest.group); // (forest)
     this.root.add(this.batch.group, this.vehicles.group, this.deer.group, this.bears.group, this.moose.group); // (moose)
     scene.add(this.root);
@@ -436,6 +437,10 @@ export class NpcSystem {
   /** (deer crash) A vehicle strikes reindeer b (src/npc/reindeer.ts hit()); null if b isn't a standing reindeer. */
   deerHit(b: Body, h: DeerHit, fromX: number, fromZ: number): DeerHitResult | null {
     return this.deer.owns(b) ? this.deer.hit(b, h, fromX, fromZ, this.time) : null;
+  }
+  /** (hunt) a reindeer shot dead (src/player/hunting.ts): down for good; false if b isn't a live reindeer */
+  deerKill(b: Body, fx: number, fz: number): boolean {
+    return this.deer.owns(b) && this.deer.kill(b, fx, fz, this.time);
   }
   /** (deer crash) last reindeer crash trace / counters (tests) */
   get deerCrash(): Reindeer["crashStats"] {

@@ -29,7 +29,8 @@ export type Role =
   | "photographer"
   | "camper"
   | "lost"
-  | "dog";
+  | "dog"
+  | "game"; // (hunt) a shot animal lying in the snow: E takes it (src/npc/forestLife.ts, src/player/hunting.ts)
 
 export const ROLE_LABEL: Record<Role, string> = {
   local: "local",
@@ -58,6 +59,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   camper: "laavu regular",
   lost: "lost tourist",
   dog: "hunting dog",
+  game: "your kill", // (hunt)
 };
 
 const LINES: Record<Role, string[]> = {
@@ -113,6 +115,8 @@ const LINES: Record<Role, string[]> = {
     "Please. Village. Lights. Glögi. Which way?",
   ],
   dog: ["*Woof! WOOF! Woof!*", "*sniffs your pockets for makkara*", "*a curly tail wags at you, then the dog remembers it's working*", "The spitz barks at a spruce. There is a bird in it. Probably."],
+  // (hunt) E on a carcass (src/player/hunting.ts does the taking)
+  game: ["(It is very still. You thank it, quietly, the way the hunters do.)", "(Still warm. The snow is very quiet.)", "(You crouch next to it. The forest waits.)"],
   // (moose) src/npc/moose.ts onTalk: a calm voice settles it a little
   moose: ["*chews a birch twig, slowly, at you*", "The moose looks at you the way a Finn looks at small talk.", "*a low huff*", "The moose regards you from a great height and goes back to its willow.", "Hirvi says nothing. It has said nothing for nine thousand years."],
   // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)

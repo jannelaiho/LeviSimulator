@@ -86,6 +86,12 @@ the song you hear outside continues when you walk in, and every player hears the
 | cafe / hotel | jazz, lounge (+ muzak in hotels) |
 | kiosk / shop / rental | muzak (+ radio schlager / rock) |
 
+(congamusic) Conga lines play their own tune (`congaMusic.ts`, genre `jenkka`: letkajenkka-style accordion / tuba /
+snare at the conga beat, 132 bpm): one looping song per line, seeded from the line id and phase-locked to the shared
+conga clock (`player/emotes.ts` `congaClock`, the server clock online), positional at the line's head, at most 2
+lines audible, fading in / out; indoors it ducks the venue music. `player/conga.ts` feeds `audio.congaLines()`;
+debug `__leviAudio.congaInfo`.
+
 Live band songs get a stick count-in, drum fills, humanised timing, crash cymbals and a big ending; the crowd
 cheers between songs. Party venues (après, karaoke, pub) applaud after songs. Outside, music is low-passed
 through the walls (only the thump gets out far away) and opens up at the door; inside, a room reverb matching

@@ -9,6 +9,7 @@ const CSS = `
 .net-chat .ln b{font-weight:700;color:var(--sign)}
 .net-chat .ln.sys{color:var(--muted);font-style:italic}
 .net-chat .ln.err{color:var(--bad)}
+.net-chat .ln .ts{color:var(--muted);font-variant-numeric:tabular-nums;margin-right:6px;font-size:12px;font-style:normal} /* (chatts) */
 .net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
 .net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
@@ -97,6 +98,11 @@ export class ChatUi {
   line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void {
     const ln = document.createElement("div");
     ln.className = `ln ${kind}`;
+    const ts = document.createElement("span"); // (chatts) local wall-clock time the line arrived
+    ts.className = "ts";
+    const now = new Date();
+    ts.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    ln.append(ts);
     if (nick) {
       const b = document.createElement("b");
       b.textContent = `${nick}: `;

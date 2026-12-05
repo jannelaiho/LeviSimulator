@@ -15,6 +15,7 @@
  * The game-side glue (player speed, vehicle, horn, emotes, toasts) is src/player/bearGlue.ts.
  */
 import * as THREE from "three";
+import { rollWeight } from "./gameWeight"; // (scores) a weight per animal
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { World } from "../types";
 import { lodFor, unseen, type Body, type BodyReact, type Ctx } from "./common";
@@ -33,6 +34,8 @@ const NOTICE = 40;
 /** Minimap blips: bears that are close (< 60 m) and on screen (src/ui/minimap.ts). */
 export const BEAR_BLIPS: { x: number; z: number }[] = [];
 const CHASE_SPEED = 9;
+/** (hunt) weapon damage that kills a bear: ~2-3 rifle hits (GUNS rifle dmg 6, less at range), 4-5 pistol rounds */
+export const BEAR_KILL = 13;
 const MAX_BEARS = 2;
 
 /** What the bear needs to know about the player beyond Ctx (filled by src/player/bearGlue.ts). */
@@ -48,9 +51,9 @@ export interface BearSense {
 }
 
 /** What happened (for one-line toasts in the glue). */
-export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt" | "carHit" | "chase" | "swipe";
+export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt" | "carHit" | "chase" | "swipe" | "wounded" | "killed"; // (hunt) wounded, killed
 
-type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down";
+type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down" | "killed"; // (hunt) killed: lies there for good
 
 export interface Bear extends Body {
   active: boolean;
@@ -73,6 +76,10 @@ export interface Bear extends Body {
   headPitch: number;
   /** health: weapons wear it down; at 0 it flees (it does not die: this is a comedy) */
   hp: number;
+  /** (hunt) weapon damage taken: a wounded bear charges; >= BEAR_KILL it dies (src/player/hunting.ts) */
+  wound: number;
+  /** (scores) this bear's weight, kg (src/npc/gameWeight.ts); the model is scaled to match */
+  kg: number;
   /** 0..: fright; noise / weapon hits add to it, >= 4 = flee */
   fear: number;
   /** 0..: patience with the player standing calmly / backing away */
@@ -269,7 +276,7 @@ export class Bears {
       const b: Bear = {
         active: false, x: 0, y: 0, z: 0, r: 0.85, h: 1.3, yaw: 0, role: "bear", kind: "bear", fight: null, friends: null,
         state: "wander", st: 0, v: 0, phase: 0, rear: 0, sit: 0, roll: 0, rollSide: 1, swipeT: -1, swipeHit: false, headYaw: 0, headPitch: 0,
-        hp: 6, fear: 0, calm: 0, dead: 0, swipes: 0, lvx: 0, lvz: 0, lastD: 1e9, tx: 0, tz: 0, life: 0, meshes,
+        hp: 6, wound: 0, kg: 0, fear: 0, calm: 0, dead: 0, swipes: 0, lvx: 0, lvz: 0, lastD: 1e9, tx: 0, tz: 0, life: 0, meshes,
       };
       b.react = this.reactFor(b);
       b.onTalk = () => {
@@ -329,6 +336,7 @@ export class Bears {
     b.rear = b.sit = b.roll = 0;
     b.swipeT = -1;
     b.hp = 6;
+    b.wound = 0; // (hunt)
     b.fear = 0;
     b.calm = 0;
     b.dead = 0;
@@ -337,6 +345,10 @@ export class Bears {
     b.life = 0;
     b.headYaw = b.headPitch = 0;
     b.meshes.root.visible = false;
+    // (scores) every bear has its own weight; a big one is visibly bigger
+    const w = rollWeight("bear");
+    b.kg = w.kg;
+    b.meshes.root.scale.setScalar(1 + (w.size - 1) * 1.2);
     this.stats.spawned++;
     return b;
   }
@@ -377,14 +389,35 @@ export class Bears {
   // ------------------------------------------------------------ hits
 
   private struck(b: Bear, dmg: number, fx: number, fz: number, weapon: boolean): void {
-    if (!b.active || b.state === "down" || b.state === "flee") return;
+    if (!b.active || b.state === "killed" || (b.state === "down" && !weapon)) return; // (hunt) down can still be shot
+    if (b.state === "flee" && !(weapon && dmg >= 1.5)) return; // (hunt) a fleeing bear can still be shot
     audio.play("groan", b, { gain: 0.9, pitch: 0.38 });
     if (weapon) {
       b.hp -= dmg;
       b.fear += dmg * 0.9;
+      b.wound += dmg; // (hunt)
       // a solid blow shoves even a bear a little
       b.x += fx * Math.min(0.4, dmg * 0.08);
       b.z += fz * Math.min(0.4, dmg * 0.08);
+    }
+    // (hunt) enough lead and it goes down for good; a wounded bear doesn't run, it comes for you
+    if (b.wound >= BEAR_KILL) {
+      this.kill(b);
+      return;
+    }
+    if (b.state === "down") return; // (hunt) it gets up angry anyway
+    if (weapon && dmg >= 1.5) {
+      b.fear = 0;
+      b.swipeT = -1;
+      const d0 = Math.hypot(b.x - this.px, b.z - this.pz);
+      if (d0 < 2.6) this.startSwipe(b);
+      else {
+        b.state = "watch"; // (re-enter chase so its clock restarts)
+        this.setState(b, "chase");
+      }
+      audio.play("groan", b, { gain: 1, pitch: 0.3, delay: 0.25 });
+      this.onEvent?.("wounded", b);
+      return;
     }
     if (b.hp <= 0 || b.fear >= 4) {
       this.toFlee(b, "hurt");
@@ -396,8 +429,20 @@ export class Bears {
     else this.setState(b, "chase");
   }
 
+  /** (hunt) it dies: rolls onto its side and stays there */
+  kill(b: Bear): void {
+    if (b.state === "killed") return;
+    b.swipeT = -1;
+    b.v = 0;
+    b.rollSide = this.rng.chance(0.5) ? 1 : -1;
+    this.setState(b, "killed");
+    audio.play("groan", b, { gain: 0.8, pitch: 0.28 });
+    audio.play("thump", b, { gain: 0.9, pitch: 0.5, delay: 0.5 });
+    this.onEvent?.("killed", b);
+  }
+
   private launched(b: Bear, vx: number, vz: number): boolean {
-    if (!b.active || b.state === "down") return false;
+    if (!b.active || b.state === "down" || b.state === "killed") return false;
     const k = 1; // (src/drive/impacts.ts already scales the launch like a reindeer's: ~250 kg, the car loses)
     b.lvx = Number.isFinite(vx) ? vx * k : 0;
     b.lvz = Number.isFinite(vz) ? vz * k : 0;
@@ -502,13 +547,13 @@ export class Bears {
 
     // loud noise: horn / shouting nearby
     for (const n of noises) {
-      if (Math.hypot(n.x - b.x, n.z - b.z) < n.r && b.state !== "flee" && b.state !== "down") {
+      if (Math.hypot(n.x - b.x, n.z - b.z) < n.r && b.state !== "flee" && b.state !== "down" && b.state !== "killed" && b.wound < 1.5) { // (hunt) a wounded bear isn't scared off
         b.fear += 3;
         if (b.fear >= 2.5 || engaged) this.toFlee(b, "scared");
       }
     }
     // an engine coming at it
-    if (veh && b.state !== "flee" && b.state !== "down" && d < 30 && Math.abs(veh.speed) > 3 && vr < -1.5) this.toFlee(b, "scared");
+    if (veh && b.state !== "flee" && b.state !== "down" && b.state !== "killed" && d < 30 && Math.abs(veh.speed) > 3 && vr < -1.5) this.toFlee(b, "scared");
     b.fear = Math.max(0, b.fear - dt * 0.05);
 
     // bystanders get out of the way
@@ -524,6 +569,12 @@ export class Bears {
     let rearT = 0, sitT = 0;
     let hp = 0, hy = 0;
     switch (b.state) {
+      case "killed": {
+        // (hunt) lies where it fell; gone eventually, out of sight
+        want = 0;
+        if (b.st > 900 || (b.st > 150 && d > 120 && unseen(c, b.x, b.y, b.z))) b.active = false;
+        break;
+      }
       case "wander": {
         const tdx = b.tx - b.x, tdz = b.tz - b.z;
         if (Math.hypot(tdx, tdz) < 4) {
@@ -595,14 +646,15 @@ export class Bears {
         break;
       }
       case "chase": {
-        if (!reachable || d > 65 || b.st > 22) {
+        const hurt = b.wound >= 1.5; // (hunt) wounded: faster, and it doesn't give up so easily
+        if (!reachable || d > (hurt ? 110 : 65) || b.st > (hurt ? 45 : 22)) {
           this.setState(b, "leave");
           break;
         }
         face = toYaw;
         turn = 5;
         const deep = !c.world.isOnRoad(b.x, b.z) && !c.world.pisteAt(b.x, b.z);
-        want = CHASE_SPEED * (deep ? 0.92 : 1.05);
+        want = CHASE_SPEED * (deep ? 0.92 : 1.05) * (hurt ? 1.15 : 1);
         hp = 0.15;
         if (s.down || s.playingDead) {
           if (d < 2.5) this.setState(b, "sniff");
@@ -711,11 +763,12 @@ export class Bears {
     const swiping = b.state === "swipe";
     b.rear += ((swiping ? 0.55 : rearT) - b.rear) * k(rearT > b.rear ? 3 : 4);
     b.sit += (sitT - b.sit) * k(2.5);
-    b.roll += ((b.state === "down" ? 1 : 0) - b.roll) * k(b.state === "down" ? 7 : 2);
+    const flat = b.state === "down" || b.state === "killed"; // (hunt)
+    b.roll += ((flat ? 1 : 0) - b.roll) * k(flat ? 7 : 2);
     b.headPitch += (hp - b.headPitch) * k(4);
     b.headYaw += (hy - b.headYaw) * k(3);
 
-    if (b.state === "down") return;
+    if (b.state === "down" || b.state === "killed") return;
     // move
     b.yaw += angDiff(b.yaw, face) * k(turn);
     if (b.sit > 0.3 || b.rear > 0.4) want = 0;
@@ -758,7 +811,7 @@ export class Bears {
         continue;
       }
       m.root.visible = true;
-      if (Math.hypot(b.x - c.px, b.z - c.pz) < 60) BEAR_BLIPS.push({ x: b.x, z: b.z });
+      if (Math.hypot(b.x - c.px, b.z - c.pz) < 60 && b.state !== "killed") BEAR_BLIPS.push({ x: b.x, z: b.z });
       const t = c.time;
       const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
       const w = this.world;

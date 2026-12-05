@@ -43,7 +43,9 @@ export const CONGA_HEAD_EMOTE = 12;
 /** (conga) beats per second of the shared conga clock (wall clock, so every client kicks together) */
 export const CONGA_BPS = 2.2;
 /** (conga) the shared conga beat: kicks land on odd beats (1, 3, 5…), left leg then right */
-export const congaBeat = (nowMs = Date.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS;
+export const congaBeat = (nowMs = congaClock.now()): number => ((nowMs % 3_600_000) / 1000) * CONGA_BPS; // (congamusic) server clock when online
+/** (congamusic) the clock the conga beat (and its tune, audio/congaMusic.ts) runs on: the server clock online (player/conga.ts sets it) */
+export const congaClock = { now: (): number => Date.now() };
 
 /**
  * (conga) Conga step on top of a walk / idle pose: hands on the shoulders of the one in front (the head waves

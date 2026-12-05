@@ -75,6 +75,8 @@ import {
   PEE_GRACE_MS,
   PEE_QID,
   validPee,
+  HUNT_QID, // (hunt)
+  validHunt,
   CONGA_QID, // (conga)
   validConga, // (conga)
 } from "../src/net/protocol";
@@ -384,6 +386,7 @@ export class Room extends DurableObject<Env> {
         const q = validQuest(m[1], m[2], m[3]);
         if (!q) return this.strike(ws, c, 2);
         if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (shotski) host-only ops, positions next to the sender
+        if (q.qid === HUNT_QID && !validHunt(q.op, q.data, c.a.s ?? null)) return; // (hunt) a kill next to the sender, outdoors
         if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // (pee) snow writing: peeing, outdoors, next to the sender
         if (q.qid === CONGA_QID && !validConga(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (conga) player conga lines: host-only roster, on foot / inside
         c.questTok -= 1;

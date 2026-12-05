@@ -23,7 +23,7 @@ import { MASS } from "./carPhysics";
 import { driveOf } from "./vehicle";
 
 /** (snowcar) master switch: false = the old driving model, no roost / camera / audio / HUD changes */
-export const SNOWCAR_ENABLED = false;
+export const SNOWCAR_ENABLED = true;
 
 const G = 9.81;
 /** same arcade brake multiplier as sim/vehicle.ts */
@@ -64,6 +64,8 @@ export const CAR_TRAITS = {
 };
 /** car body styles in src/drive/vehicleLook.ts CAR_STYLES order */
 const STYLE_TRAITS: CarTraits[] = [CAR_TRAITS.hatch, CAR_TRAITS.saloon, CAR_TRAITS.estate, CAR_TRAITS.crossover, CAR_TRAITS.suv, CAR_TRAITS.minivan, CAR_TRAITS.oldSaloon, CAR_TRAITS.coupe];
+/** the same styles with four-wheel drive (a car whose name says 4x4, e.g. the "Fiatti Pandaa 4x4") */
+const STYLE_TRAITS_4X4: CarTraits[] = STYLE_TRAITS.map((t) => (t.drive === 2 ? t : { ...t, drive: 2 as const, assist: Math.max(t.assist, 0.65), plough: t.plough * 0.9, label: "4x4 " + t.label.split(" ").slice(1).join(" "), tag: "4x4" }));
 
 /** Body style 0..7 of a car of this paint (same hash as vehicleLook.ts carVariant, % 8; no three.js here). */
 export function carStyle(color: string): number {
@@ -91,7 +93,7 @@ export function carTraits(v: { kind: VehicleKind; color: string; name: string })
       cV = v as VehicleState;
       cColor = v.color;
       cName = v.name;
-      cT = STYLE_TRAITS[carStyle(v.color)];
+      cT = (v.name.includes("4x4") ? STYLE_TRAITS_4X4 : STYLE_TRAITS)[carStyle(v.color)];
       return cT;
     default:
       return null;

@@ -47,6 +47,16 @@ export interface GunOptions {
   follow: (b: Body) => () => THREE.Vector3 | null;
 }
 
+/** (hunt) src/player/hunting.ts: every shot scares the woods, reindeer hits can kill, its own word on legal hunting */
+export interface HuntHook {
+  /** a shot was fired at (x, z) (remote = another player's) */
+  shot(x: number, z: number, gun: GunId, remote: boolean): void;
+  /** a reindeer took k (0..~9: hits x falloff) from this gun along (fx, fz) */
+  deer(b: Body, k: number, gun: GunId, fx: number, fz: number): void;
+  /** after a wilderness shot: true = the hunting glue has said something (no "nobody cares" toast) */
+  quiet(hits: string[]): boolean;
+}
+
 type Hit =
   | { k: "none" }
   | { k: "ground" | "wall" }
@@ -146,6 +156,8 @@ export class GunGlue {
   private lastHudKey = "";
   /** tests / debug: what the last shot did */
   last: { gun: GunId; hits: string[]; heat: string } | null = null;
+  /** (hunt) set by src/player/hunting.ts */
+  hunt: HuntHook | null = null;
 
   constructor(private o: GunOptions) {
     this.group.name = "guns";
@@ -276,6 +288,7 @@ export class GunGlue {
       this.rig.yaw += (Math.random() - 0.5) * def.recoil * 0.3;
     }
     this.net?.sendShot(wi, yawOut, pitchOut);
+    this.hunt?.shot(p.x, p.z, id, false); // (hunt) the whole wood hears it
 
     const hits: string[] = [];
     let people = false, police = false, deer = false, bear = false;
@@ -327,15 +340,24 @@ export class GunGlue {
         const k = e.n * fall;
         const kind = b.kind as string;
         const fx = D.x, fz = D.z, fl = Math.hypot(fx, fz) || 1;
+        if (kind === "wild") {
+          // (hunt) a small forest animal (src/npc/forestLife.ts): its own hit / death; src/player/hunting.ts judges it
+          hits.push(`wild:${b.role ?? "animal"}`);
+          this.o.npcs.hitBody(b, fx / fl, fz / fl, { range: 0, dmg: def.dmg * k, push: 0, burst: "" });
+          continue;
+        }
         if (kind === "deer" || b.role === "reindeer") {
           deer = true;
           hits.push("deer");
           // bowled over, then it runs (src/npc/fight.ts launch: after = flee)
           this.o.npcs.launch(b, (fx / fl) * (2 + 3 * Math.min(1, k)), 0.6, (fz / fl) * (2 + 3 * Math.min(1, k)), 2.5 + Math.random() * 2);
           this.puffs.spawn(b.x, b.z, 0.6, fx / fl, fz / fl);
+          this.hunt?.deer(b, k, id, fx / fl, fz / fl); // (hunt) enough and it doesn't get up
           continue;
         }
-        const mod: AttackMod = { range: 0, dmg: def.dmg * k, push: def.push * Math.min(1.6, k), burst: "" };
+        // (hunt) birdshot barely bothers a bear or a moose
+        const big = kind === "bear" || kind === "moose";
+        const mod: AttackMod = { range: 0, dmg: def.dmg * k * (big && id === "shotgun" ? 0.3 : 1), push: def.push * Math.min(1.6, k), burst: "" };
         const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
         if (kind === "bear" || kind === "moose") { // (moose) its own reaction (src/npc/moose.ts): it leaves
           bear = true;
@@ -372,7 +394,7 @@ export class GunGlue {
       bd = d;
       best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
     };
-    for (const b of this.o.npcs.hittables(HITTABLE)) if (!(b.fight && (b.fight.mode === "down" || b.fight.mode === "air"))) consider(b.x, b.y + b.h * 0.6, b.z);
+    for (const b of this.o.npcs.hittables(HITTABLE)) if (!(b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) && b.role !== "dog" && b.role !== "hunter" && b.role !== "game") consider(b.x, b.y + b.h * 0.6, b.z); // (hunt) the assist never picks the hunters, their dog or a kill
     if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z);
     return best;
   }
@@ -520,6 +542,7 @@ export class GunGlue {
     let near = 0;
     for (const b of this.o.npcs.bodies) {
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "deer") continue;
+      if (b.kind === "wild" || b.role === "hunter") continue; // (hunt) animals, and hunters (src/player/hunting.ts has their opinion)
       if (Math.hypot(b.x - p.x, b.z - p.z) < (id === "flaregun" ? 25 : 50)) near++;
     }
     if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
@@ -537,6 +560,7 @@ export class GunGlue {
     if (village || near > 0) return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
     if (deer) return fire({ heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer in Lapland belongs to someone. That someone will hear about this." }, "heat");
     void bear; // a bear: self-defence, as far as anyone out here is concerned
+    if (this.hunt?.quiet(hits)) return fire({}, "hunt"); // (hunt) src/player/hunting.ts had its say
     return fire({ text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." }, this.wild());
   }
 
@@ -660,6 +684,7 @@ export class GunGlue {
     }
     // the locals near them run for it
     this.o.npcs.panic(ax, az, gun === "flaregun" ? 20 : 45, SHOUTS);
+    this.hunt?.shot(ax, az, gun, true); // (hunt) and so do the animals
   }
 
   // ------------------------------------------------------------------ the Erä-Pöllö hunting counter (Ski Rental)

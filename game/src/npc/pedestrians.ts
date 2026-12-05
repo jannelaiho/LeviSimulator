@@ -961,6 +961,23 @@ export class Pedestrians {
     return this.pcList.length;
   }
 
+  /** (congamusic) heads of the NPC conga lines (not the player's) within maxD of (x, z), for their tune (audio/congaMusic.ts) */
+  congaHeads(x: number, z: number, maxD: number, out: { ped: unknown; x: number; y: number; z: number; seed: number }[]): number {
+    let n = 0;
+    for (const L of this.peds) {
+      if (!L.active || !L.conga || L.leader || !L.trail || L === this.pcLead) continue;
+      if (Math.abs(L.x - x) > maxD || Math.abs(L.z - z) > maxD) continue;
+      const o = out[n] ?? (out[n] = { ped: null, x: 0, y: 0, z: 0, seed: 0 });
+      o.ped = L;
+      o.x = L.x;
+      o.y = L.y;
+      o.z = L.z;
+      o.seed = Math.round(L.seed * 1000);
+      if (++n >= 4) break;
+    }
+    return n;
+  }
+
   /**
    * (conga) The tail of an NPC conga line (not the player's) within maxD of (x, z): where to stand, and the trail
    * distance behind its head a new member at the tail would take. The returned object is reused.

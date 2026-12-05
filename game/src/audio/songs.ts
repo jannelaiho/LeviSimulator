@@ -13,7 +13,8 @@ import type { Bank, DrumId, InstId, SampleId } from "./bank";
 
 export type GenreId =
   | "schlager" | "humppa" | "polka" | "tango" | "eurodance" | "techno" | "house" | "lounge" | "jazz" | "muzak"
-  | "rockpub" | "boogie" | "metal" | "karaoke" | "reggae" | "latin";
+  | "rockpub" | "boogie" | "metal" | "karaoke" | "reggae" | "latin"
+  | "jenkka"; // (congamusic) the conga line's own tune
 
 export type SectionKind = "count" | "intro" | "verse" | "chorus" | "break" | "solo" | "outro";
 export interface Section {
@@ -515,6 +516,37 @@ const G: Record<GenreId, Genre> = {
       if (kind !== "intro") b.mel(s.lead, 0.7, kind === "chorus" ? 12 : 5);
     },
   },
+  // (congamusic) letkajenkka-style conga tune: bouncy 4/4 at exactly the conga beat (player/emotes.ts CONGA_BPS = 2.2
+  // beats/s = 132 bpm), oom-pah bass, accordion "pah" on every off-beat 8th, the snare / clap on 2 & 4 (the kicks),
+  // and the jenkka "hop-hop-hop" stabs closing every 4-bar phrase. Original motifs only (generic polka / jenkka idiom).
+  jenkka: {
+    name: "Conga jenkka", bpm: [132, 132], minor: 0.12, phrase: 8,
+    progs: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0, 0, 3, 4, 0], [0, 0, 3, 0, 4, 4, 0, 0], [0, 4, 0, 4, 3, 0, 4, 0]],
+    progsMinor: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0]],
+    leads: ["accordion", "clarinet"], chords: ["accordion"], basses: ["tuba", "bassUpright"],
+    dens: [0.62, 0.78], reg: 69, trim: 1.25, gap: 0, len: [95, 130],
+    bar(b) {
+      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      if (ending(b, s.chord, "kickSoft")) return;
+      crashOnFirst(b, 0.45);
+      const hop = b.k % 4 === 3 && kind !== "intro"; // the "hop-hop-hop" bar
+      // oom-pah: root / fifth on the beats 1 & 3, a walk-up into the next chord on the 4-and
+      b.n(s.bass, 0, b.root, 3, 1);
+      if (!hop) b.n(s.bass, 8, b.r() < 0.7 ? b.root + 7 : b.root - 5, 3, 0.9);
+      if (b.fill || b.r() < 0.25) b.n(s.bass, 14, b.next + (b.next > b.root ? -2 : 2), 1.6, 0.7);
+      b.d("kickSoft", 0, 0.9);
+      if (!hop) b.d("kickSoft", 8, 0.75);
+      // the kicks (2 & 4): snare + clap in the busy sections
+      b.d("snare", 4, 0.62); b.d("snare", 12, hop ? 0.8 : 0.62);
+      if (e >= 3 || s.v & 1) { b.d("clap", 4, 0.55); b.d("clap", 12, 0.55); }
+      for (let i = 2; i < 16; i += 4) b.d(kind === "chorus" ? "tamb" : "hatC", i, 0.45);
+      // accordion "pah" on every off-beat 8th (the bounce), short and dry
+      if (kind !== "intro" || b.k >= 2) for (let i = 2; i < 16; i += 4) if (!(hop && i >= 8)) b.c(s.chord, i, 1.1, 0.72);
+      if (hop) for (const i of [8, 10, 12]) { b.c(s.chord, i, 0.9, 0.9); b.d("kickSoft", i, 0.7); }
+      if (kind === "break") for (let i = 0; i < 16; i += 2) b.n(s.lead, i, b.sc([0, 2, 4, 2, 0, 4, 7, 4][i / 2], 72), 1.6, 0.6);
+      else if (kind !== "intro" || b.k >= b.len - 2) b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
+    },
+  },
 };
 
 export const GENRES = Object.keys(G) as GenreId[];
@@ -607,7 +639,7 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
   }
   const chordInst = pick(r, g.chords);
   const lead = pick(r, g.leads.filter((x) => x !== chordInst).length ? g.leads.filter((x) => x !== chordInst) : g.leads);
-  const sync = genre !== "polka" && genre !== "humppa" && genre !== "tango" && genre !== "jazz";
+  const sync = genre !== "polka" && genre !== "humppa" && genre !== "tango" && genre !== "jazz" && genre !== "jenkka"; // (congamusic) jenkka: straight 8ths
   const song: Song = {
     id: `${genre}:${seed}`,
     genre,
@@ -734,6 +766,26 @@ export class SongPlayer {
     this.nextBar = Math.max(0, Math.floor((this.gate - t0) / song.barLen));
     this.ended = false;
     this.curSec = null;
+  }
+
+  /**
+   * (congamusic) Queue the next song (or the same one again, looping) right after the current one without cutting
+   * its last notes: bar 0 at context time t0 (normally the old t0 + bars * barLen).
+   */
+  chain(song: Song, t0: number): void {
+    this.song = song;
+    this.trim = genreTrim(song.genre);
+    this.inp.gain.setTargetAtTime(this.trim, Math.max(t0 - 0.05, this.ctx.currentTime), 0.03);
+    this.t0 = t0;
+    this.gate = Math.max(t0 - 0.001, this.ctx.currentTime);
+    this.nextBar = Math.max(0, Math.floor((this.gate - t0) / song.barLen));
+    this.ended = false;
+    this.curSec = null;
+  }
+
+  /** (congamusic) context time of bar 0 of the current song */
+  get start0(): number {
+    return this.t0;
   }
 
   /** Stop scheduling and fade out what is playing. */

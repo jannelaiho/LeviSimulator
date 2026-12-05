@@ -86,6 +86,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const p = s.player;
       if (!onFoot(s) || world.venueNear(p.x, p.z, 1.5)) return null;
       const n = npcs.talkTarget(p.x, p.z, p.yaw); // (interact) sticky pick (was nearestTalkable)
+      if (n?.role === "game") return "Take your kill"; // (hunt) src/player/hunting.ts
       return n ? `Talk to the ${escapeHtml(n.label)}` : null;
     },
     run: (s) => !!npcs.talk(s.player.x, s.player.z, s.player.yaw),

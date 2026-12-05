@@ -1176,7 +1176,7 @@ export class ThrowGlue {
       }
     } else {
       for (const b of this.o.npcs.bodies) {
-        if (!b.role || b.role === "driver" || f.hit.has(b)) continue;
+        if ((!b.role && b.kind !== "wild") || b.role === "driver" || b.role === "game" || f.hit.has(b)) continue; // (hunt) small forest animals can be hit too (not a carcass)
         if (Math.abs(b.x - p.x) > 1.5 || Math.abs(b.z - p.z) > 1.5) continue;
         if (Math.hypot(b.x - p.x, b.z - p.z) > b.r + rad || p.y < b.y - 0.1 || p.y > b.y + b.h + 0.2) continue;
         if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
@@ -1214,11 +1214,11 @@ export class ThrowGlue {
       // a line from the victim, and it counts like a punch (or worse) with the poliisi / the bar
       const heavy = f.def.mass >= 1.5;
       // (indoors the bar-fight engine already has them shout / groan)
-      if (!f.env.indoor && victim.kind !== "deer" && victim.kind !== "bear" && victim.kind !== "moose" && Math.random() < 0.7) {
+      if (!f.env.indoor && victim.kind !== "deer" && victim.kind !== "bear" && victim.kind !== "moose" && victim.kind !== "wild" && Math.random() < 0.7) {
         const line = heavy ? HEAVY_LINES[Math.floor(Math.random() * HEAVY_LINES.length)] : LIGHT_LINES[Math.floor(Math.random() * LIGHT_LINES.length)];
         this.o.npcs.say(line, victim.x, victim.y + victim.h + 0.3, victim.z);
       }
-      const animal = victim.kind === "bear" || victim.kind === "moose";
+      const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild"; // (hunt) src/player/hunting.ts judges a wild animal
       if (!animal) {
         const heat = f.kind === "glass" || f.kind === "can" ? 4 : WEAPONS[f.kind as WeaponId].heat;
         if (heat > 0) this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: heat, reason: `throwing ${f.kind === "glass" || f.kind === "can" ? "drinks" : WEAPONS[f.kind as WeaponId].a.replace(/^an? /, "")} at people` } });

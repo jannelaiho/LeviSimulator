@@ -419,6 +419,7 @@ export class DartsGame implements BarGame {
     this.eye(camera.position);
     const look = this.boardPoint(0, -0.03, this.tmp2);
     camera.lookAt(look);
+    camera.updateMatrixWorld(); // (dartsaim) project() below needs this frame's view matrix, not the last render's
     // reticle
     const ret = this.ui.ret;
     if (this.phase === "aim" && this.thrown < 3) {

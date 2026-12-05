@@ -38,7 +38,7 @@ export interface FightState {
   wph?: number;
   wsp?: number;
 }
-export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts
+export type BodyKind = "person" | "kid" | "bouncer" | "patrol" | "deer" | "bear" | "moose" | "wild"; // (bear) src/npc/bear.ts (moose) src/npc/moose.ts (hunt) "wild": small forest animals, src/npc/forestLife.ts
 
 /** Something the player can bump into / talk to / punch. */
 export interface Body {

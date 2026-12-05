@@ -1,0 +1,10 @@
+# Static asset headers (Cloudflare Workers static assets read this file from the build output).
+
+# Vite gives every file in /assets a content hash in its name, so a given URL never changes: cache it for a year.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Everything: don't let browsers guess content types, and don't leak the room name in the Referer header.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin

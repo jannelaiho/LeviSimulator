@@ -47,7 +47,7 @@ export const RUNOUT_U1 = 12;
 export const BALES_S = 149;
 export const BANK_S = 152.5;
 /** the magic carpet (conveyor) on the west side: bottom s, top s, u */
-export const CARPET = { u: -10.5, s0: 96, s1: 3, hw: 0.55, speed: 1.6 };
+export const CARPET = { u: -10.5, s0: 96, s1: 3, hw: 0.55, speed: 2.4 }; // (sled2) was 1.6 (58 s up): ~39 s
 /** walk-up path beside the carpet */
 export const PATH_U = -13;
 export const HUT = { s: -9, u: -13, yaw: YAW_DOWN, w: 3.2, d: 2.6 };

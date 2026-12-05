@@ -66,6 +66,7 @@ import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift 
 import { skiHireMenu } from "./sim/skiHire"; // (skis)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
+import { MEET_ID, Standup } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
 import { MEETUP_ENABLED } from "./social/meetupFlag"; // (meetup)
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
 import type { Look } from "./npc/rig";
@@ -211,6 +212,7 @@ async function main(): Promise<void> {
   };
 
   let introPlaying = false;
+  const MEET_START = new URLSearchParams(location.search).has("meet"); // (meetroom) ?meet: start at the meeting-room door, no intro
   const introMod = import("./intro").catch((e) => (console.warn("[intro] failed to load", e), null)); // (perf)
   // ---- Title
   // (profiles) the active character's save; with no character yet the creator opens instead
@@ -218,7 +220,7 @@ async function main(): Promise<void> {
     if (playing || introPlaying || !profiles.ensure()) return;
     const saved = profiles.activeSave();
     if (!saved || !deserialize(saved)) fresh = true;
-    if (fresh) {
+    if (fresh && !MEET_START) { // (meetroom) ?meet skips the cinematic
       // New trip: play the arrival cinematic first (skippable with Space/Esc/Enter/click).
       title.hide();
       hud.root.style.display = "none";
@@ -234,6 +236,14 @@ async function main(): Promise<void> {
     if (!loaded) state.player.yaw = spawnYaw();
     state.player.y = world.heightAt(state.player.x, state.player.z);
     profiles.begin(state, !loaded); // (profiles) look + name on the avatar / net, skills carried into a new trip
+    const meetAt = MEET_START && !state.interior ? interiors.interiorWorld(MEET_ID)?.door : null; // (meetroom) outside the door, facing it
+    if (meetAt) {
+      state.player.x = meetAt.x - Math.sin(meetAt.yaw) * 1.0;
+      state.player.z = meetAt.z - Math.cos(meetAt.yaw) * 1.0;
+      state.player.y = world.heightAt(state.player.x, state.player.z);
+      state.player.yaw = meetAt.yaw + Math.PI;
+      hud.toast({ text: "Kokoustila Poro is right in front of you: E to go in. Stand-up at the screen.", kind: "good" });
+    }
     rig.yaw = state.player.yaw;
     rig.snap();
     title.hide();
@@ -491,6 +501,8 @@ async function main(): Promise<void> {
   hunt.connectNet(net); // (hunt) kills relayed (quest channel)
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
+  // (meetroom) synced stand-up over the quest relay; after quests (coop.ts sets net.onQuest without chaining), chains the rest
+  interiors.meetHook = new Standup({ net, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }) });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
   const shotski = new ShotSkiGlue({
     scene, world, simWorld, npcs, avatar, interiors, net, commands, getState: () => state, hudRoot: hud.root, rig, // (shotski) rig: side view of the row during the round
@@ -1030,6 +1042,7 @@ async function main(): Promise<void> {
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
     // (wait until at least one remote's position has arrived; give up after 2 minutes)
     if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;
+    if (MEET_START) net.arrivePending = 0; // (meetroom) ?meet: stay at the meeting-room door, no arrival taxi
     if (net.arrivePending && playing && !paused && state.player.mode === "walk" && !state.interior && [...net.remotes.map.values()].some((r) => r.cur)) {
       net.arrivePending = 0;
       {

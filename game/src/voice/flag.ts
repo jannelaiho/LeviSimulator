@@ -6,7 +6,16 @@ export const VOICE_ENABLED: boolean = true; // false turns off the client AND th
 
 /** (voice) Eager, tiny hook for other modules (touch talk button): filled by the lazy chunk once it is loaded.
  *  voiceApi.setTalking?.(true) while the talk button is held; voiceApi.available?.() = show the button. */
-export const voiceApi: { setTalking?: (on: boolean) => void; available?: () => boolean } = {};
+export const voiceApi: {
+  setTalking?: (on: boolean) => void;
+  available?: () => boolean;
+  /** (meetroom) open mic in the meeting room: the player's saved choice (set(true) asks for the microphone) */
+  roomOpenMic?: { get(): boolean; set(on: boolean): void };
+  /** (meetroom) is this player (remote id, or the local player's own net id) talking right now (~300 ms)? */
+  talking?: (id: number) => boolean;
+  /** (meetroom) ids talking right now (remote players, plus our own net id while we transmit) */
+  speaking?: () => ReadonlySet<number>;
+} = {};
 
 /** (voice) With the feature on, T is always push-to-talk and chat is Enter or /. With it off, T opens chat as before.
  *  Synthetic (untrusted) key events, e.g. the touch Chat button's KeyT, always mean chat. */

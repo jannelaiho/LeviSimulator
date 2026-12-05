@@ -93,7 +93,7 @@ export class CameraRig {
     time: number,
     intox: number,
     heightAt: (x: number, z: number) => number,
-    blocked?: (x: number, z: number) => boolean,
+    blocked?: (x: number, z: number, y?: number) => boolean, // (roofcam) y = height of the line of sight there
   ): void {
     const aim = this.aim;
     // (shoot) aiming: look speed scales with the field of view (what moves on screen stays the same), times the
@@ -125,7 +125,7 @@ export class CameraRig {
         const rx = Math.cos(this.yaw) * Math.sign(shA), rz = -Math.sin(this.yaw) * Math.sign(shA);
         const need = Math.abs(shA) + 0.3;
         for (let d = 0.1; d <= need + 1e-6; d += 0.1) {
-          if (blocked(px + rx * d, pz + rz * d)) {
+          if (blocked(px + rx * d, pz + rz * d, py + this.lookH)) { // (roofcam) at head height
             shA = Math.sign(shA) * Math.min(Math.abs(shA), Math.max(0, d - 0.1 - 0.3));
             break;
           }
@@ -162,7 +162,9 @@ export class CameraRig {
         const d = (dist * i) / steps;
         const x = ox + sx * d; // (shoot) from the shoulder (= px at aim 0)
         const z = oz + sz * d;
-        const wall = blocked ? blocked(x, z) : false;
+        // (roofcam) tested at the line of sight's height: a car / bus / roof you stand on (or anything else whose top is
+        // below the boom) is no wall; was a 2D test, so on a car roof the first step hit the car under your feet -> 0.45 m
+        const wall = blocked ? blocked(x, z, y0 + slope * d) : false;
         // terrain: only beyond the first couple of metres (the slope under your own feet doesn't count)
         const hill = d > 2 && d < dist - 0.5 && y0 + slope * d < heightAt(x, z) + 0.25;
         if (wall || hill) {

@@ -15,7 +15,9 @@
  *   - buying one at the village shop (€12)
  *   - sometimes in robbery loot: a robbed NPC, a lifted wallet, a till (ROB_P, tourists ROB_P_RICH; one per
  *     3 minutes, at most ROB_DAY_CAP a game day; never from kids or players). The robbery's own loot line says so.
- * One short toast per batch ("Card pack earned"), nothing on the HUD.
+ * One short notice per batch; (fix3) when calm it is an offer: "Card pack! O Open now" (touch: tap it) opens the phone
+ * straight into the pack opening; unopened packs show as a badge on the phone button / album tile (desktop: a
+ * "Packs N · phone O" chip under the clock), see offer() and ./nudge.ts.
  *
  * main.ts wiring (all marked "(cards)"): construct after Scores, phone.cardsApp = cards.phoneApp(),
  * cards.update(dt, state, playing) per frame, cards.onKey() first in controls.onPress (pack opening view),
@@ -23,11 +25,12 @@
  * Debug: window.__leviCards (with ?debug).
  */
 import * as THREE from "three";
-import type { Command, SimState } from "../sim";
+import type { Command, SimState, Toast } from "../sim";
 import { day } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { World } from "../types";
 import { audio } from "../audio";
+import { PackNudge } from "./nudge"; // (fix3)
 import { onScore, reportScore } from "../scores/report";
 import { boardOf } from "../scores/boards";
 import { CARDS_ENABLED } from "./flag";
@@ -54,13 +57,21 @@ export interface CardsOptions {
   world: World;
   commands: Command[];
   getState: () => SimState;
-  toast: (text: string, kind?: "info" | "good" | "bad") => void;
+  toast: (text: string, kind?: "info" | "good" | "bad", after?: boolean, life?: number) => void; // (fix3) after: waits for a clear screen; life: ms on screen
   char: () => { id: string; name: string } | null;
   charIds?: () => string[];
   /** the leaderboards' personal bests of a character, so an old record doesn't count as a new one */
   pbs?: (charId: string) => Record<string, { v: number }>;
   /** false while the HUD hides its toasts (start-up): the "pack earned" toast waits for it */
   toastReady?: () => boolean;
+  /** (fix3) the HUD root: unopened-pack badges / chip (./nudge.ts) */
+  hudRoot?: HTMLElement;
+  /** (fix3) a HUD toast with markup / a tap action (the "open it now" offer) */
+  notice?: (t: Toast) => void;
+  /** (fix3) open the phone on the Bufo Album */
+  openAlbum?: () => void;
+  /** (fix3) busy in a way the state does not show (riding a reindeer): no offer now */
+  busy?: () => boolean;
 }
 
 interface Pickup {
@@ -85,6 +96,8 @@ export class Cards {
   private loading: Promise<Album> | null = null;
   private pickups: Pickup[] = [];
   private earnedN = 0;
+  /** (fix3) unopened-pack badges and the first-pack how-to */
+  private nudge: PackNudge | null = null;
   private fullN = 0;
   /** performance.now() when the pending "pack earned" toast is due (0 = none); real time, so a paused game still shows it */
   private toastAt = 0;
@@ -107,6 +120,7 @@ export class Cards {
       return push(...cs);
     };
     this.pickups = placePickups(o.world);
+    this.nudge = o.hudRoot ? new PackNudge(o.hudRoot) : null; // (fix3)
     if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviCards = this;
   }
 
@@ -154,7 +168,7 @@ export class Cards {
   }
 
   private onReport(board: string, value: number): void {
-    if (board.startsWith("cards.") || board.startsWith("achv.")) return; // (achv) achievement points are not a personal best worth a pack
+    if (board.startsWith("cards.") || board.startsWith("achv.") || board.startsWith("daily.")) return; // (daily) nor is a challenge streak // (achv) achievement points are not a personal best worth a pack
     const c = this.mine();
     const def = boardOf(board);
     if (!c || !def || !(value >= def.min && value <= def.max)) return;
@@ -219,6 +233,7 @@ export class Cards {
     const ch = playing ? this.o.char() : null;
     const c = ch ? this.store.of(ch.id) : null;
     this.drawPickups(c, state);
+    this.nudge?.update(dt, c?.packs ?? 0, state, playing); // (fix3)
     if (!c || !ch) return;
     this.seed(ch.id, c);
     // a new game day: a free pack (also the first time you play)
@@ -245,10 +260,24 @@ export class Cards {
       }
     if (this.toastAt && performance.now() >= this.toastAt && (this.o.toastReady?.() ?? true)) {
       this.toastAt = 0;
-      if (this.earnedN) this.o.toast(this.earnedN > 1 ? `${this.earnedN} card packs earned` : "Card pack earned", "good");
-      else if (this.fullN) this.o.toast(`Card pack bag full (${MAX_PACKS}): open some`, "info");
+      // (fix3) after: never on top of another toast (the day-1 pack came with the intro's ski hint). Calm: the
+      // "open it now" offer; busy (skiing, driving, riding, a weapon, a fight, a minigame…): the short notice now and
+      // the offer once when you next come to rest
+      if (this.earnedN && this.canOffer(state)) this.offer(c.packs);
+      else if (this.earnedN) {
+        this.o.toast(this.earnedN > 1 ? `${this.earnedN} card packs earned` : "Card pack earned", "good", true);
+        this.offerLater = !!this.o.openAlbum;
+      } else if (this.fullN) this.o.toast(`Card pack bag full (${MAX_PACKS}): open some`, "info", true);
       this.earnedN = this.fullN = 0;
     }
+    // (fix3) the offer held back while busy: once, when calm and nothing else is being said
+    if (this.offerLater && c.packs > 0 && (this.offerT += dt) > 1) {
+      this.offerT = 0;
+      if (this.canOffer(state) && !document.querySelector(".toast:not(.out)")) {
+        this.offerLater = false;
+        this.offer(c.packs);
+      }
+    } else if (c.packs <= 0) this.offerLater = false;
     if ((this.saveT += dt) > 3) {
       this.saveT = 0;
       this.store.flush();
@@ -341,6 +370,49 @@ export class Cards {
   }
 
   // ------------------------------------------------------------------ the album (lazy)
+
+  // ------------------------------------------------------------------ (fix3) "open it now"
+
+  private offerLater = false;
+  private offerT = 0;
+
+  private canOffer(s: SimState): boolean {
+    return !!this.o.openAlbum && !!this.nudge && this.nudge.calm(s, this.o.busy?.() ?? false);
+  }
+
+  /**
+   * The pack offer in the bottom text area: "Card pack! O Open now" (touch: tap it). O, the phone key, opens the phone
+   * straight into the pack opening while the offer is on screen (phone.onOpenKey → takeOffer); the first one ever
+   * also says where packs live. Ignored, it fades; the badge and the reminder pulse stay.
+   */
+  private offer(n: number): void {
+    const touch = document.documentElement.classList.contains("touch");
+    const first = this.nudge?.firstSeen() ?? false;
+    const what = n > 1 ? `${n} card packs!` : "Card pack!";
+    const where = first ? " Packs wait in the phone's Bufo Album." : "";
+    const act = touch ? "Tap here to open now" : "Open now";
+    const text = `${what}${where} ${touch ? act : `O: ${act}`}`;
+    const html = `<b>${what}</b>${where} ${touch ? `<u>${act}</u>` : `<kbd>O</kbd> ${act}`}`;
+    this.o.notice?.({ text, html, kind: "good", after: true, life: first ? 10000 : 8500, tap: () => this.openNow() });
+    this.nudge?.pulse();
+  }
+
+  /** phone.onOpenKey: O while the offer shows = straight into the pack opening. */
+  takeOffer(): boolean {
+    const t = document.querySelector<HTMLElement>(".toast.act:not(.out)");
+    if (!t || (this.mine()?.packs ?? 0) <= 0) return false;
+    t.classList.add("out");
+    this.openNow();
+    return true;
+  }
+
+  /** Open the phone on the Bufo Album and start tearing the first pack (the view offers the next ones). */
+  openNow(): void {
+    if (!this.o.openAlbum || (this.mine()?.packs ?? 0) <= 0) return;
+    this.offerLater = false;
+    this.o.openAlbum();
+    void this.load().then((a) => window.setTimeout(() => a.openPack(), 60));
+  }
 
   private load(): Promise<Album> {
     return (this.loading ??= import("./album").then((m) => {

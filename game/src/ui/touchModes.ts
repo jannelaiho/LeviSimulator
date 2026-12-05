@@ -18,6 +18,7 @@
 import * as THREE from "three";
 import type { TouchCtx } from "./touch";
 import { toggleRadio } from "../radio/api";
+import { VOICE_ENABLED, voiceApi } from "../voice/flag"; // (touch4) hold-to-talk
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 
@@ -131,6 +132,15 @@ html.touch:not(.phone) .tc{--u:1.15}
 .tc .b.x3.rad{left:16px;top:64px;width:calc(56px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:11px;flex-direction:column;gap:2px;padding:2px 0 0}
 .tc .b.x3.rad small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
 .tc .b.x3.rad.hide{display:none!important}
+.tc[data-m=foot] .x3.ft{display:flex} /* (touch4) KICK / GUARD on foot */
+.tc .b.x3.kick{right:calc(150px*var(--u));bottom:calc(162px*var(--u));width:calc(54px*var(--u));height:calc(54px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
+.tc .b.x3.grd{right:calc(22px*var(--u));bottom:calc(168px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:11px;padding:3px 0 0}
+.tc .b.x3.grd.dn{background:var(--paper);color:var(--ink)}
+.tc .x3.talk.on{display:flex} /* (touch4) voice: hold to talk, top-left (under RADIO in a car) */
+.tc .b.x3.talk{left:16px;top:64px;width:calc(64px*var(--u));height:calc(52px*var(--u))!important;border-radius:26px;font-size:12px;flex-direction:column;gap:2px;padding:2px 0 0}
+.tc .b.x3.talk small{font:500 9px/1 var(--f-body);text-transform:none;opacity:.75}
+.tc .b.x3.talk.dn{background:var(--sign);color:var(--ink)}
+.tc[data-m=drive] .b.x3.talk{top:calc(72px + 52px*var(--u))}
 .tc .b.x3.hb{right:calc(132px*var(--u));bottom:calc(104px*var(--u));width:calc(52px*var(--u));height:calc(52px*var(--u))!important;border-radius:50%;font-size:13px;padding:3px 0 0}
 .tc .b.x3.fire{right:16px;bottom:16px;width:calc(84px*var(--u));height:calc(84px*var(--u))!important;border-radius:50%;background:var(--sign);color:var(--ink);font-size:17px;padding:3px 0 0}
 .tc .b.x3.fire.dn{background:var(--paper)}
@@ -235,6 +245,7 @@ export class TouchModes {
   mode: TMode = "foot";
   game = "";
   private radioBtn!: HTMLDivElement;
+  private talkBtn: HTMLDivElement | null = null; // (touch4)
 
   constructor(private h: ModeHooks) {
     if (!document.getElementById("touch3-css")) {
@@ -267,6 +278,19 @@ export class TouchModes {
     this.btn("mnt big", "Gallop", (d) => ((this.gallop = d), h.restick()));
     this.btn("dby big", "Hyvä<br>poro!", (d) => h.send("KeyW", d));
     this.btn("dby alt", "Whoa", (d) => h.send("KeyS", d));
+    // (touch4) fights on foot: KICK (tap = low kick, hold = push kick; running / someone down = dropkick / stomp, the
+    // game decides) and GUARD (hold; a tap shoves). Same keys as the desktop (V / G), so main.ts routes them to
+    // BrawlGlue.press / release with the same mode checks.
+    this.btn("ft kick", "Kick", (d) => h.send("KeyV", d));
+    this.btn("ft grd", "Guard", (d) => h.send("KeyG", d));
+    // (touch4) voice chat: hold to talk (only exists with VOICE_ENABLED, shown while voiceApi.available())
+    if (VOICE_ENABLED) {
+      this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
+      const off = () => (this.talkBtn as HTMLDivElement & { reset?: () => void } | null)?.reset?.();
+      addEventListener("blur", off);
+      addEventListener("pagehide", off);
+      document.addEventListener("visibilitychange", () => document.hidden && off());
+    }
     this.gp = div("tc-gp hide", this.el);
   }
 
@@ -376,8 +400,8 @@ export class TouchModes {
   }
 
   /** release everything held (blur, background, orientation change, a mode change) */
-  reset(): void {
-    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) b.reset?.();
+  reset(all = true): void {
+    for (const b of this.el.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".x3")) if (all || b !== this.talkBtn) b.reset?.(); // (touch4) a mode change does not cut the talk button
     for (const b of this.gp.querySelectorAll<HTMLDivElement & { reset?: () => void }>(".b")) b.reset?.();
     this.gas = this.brake = this.gallop = false;
     this.fireTouch = -1;
@@ -389,7 +413,7 @@ export class TouchModes {
     if (m !== this.mode) {
       const was = this.mode;
       this.mode = m;
-      this.reset();
+      this.reset(false);
       if (was === "gun") this.setAim(false), (this.scopeMag = 0), this.el.classList.remove("tc-aimed");
       this.h.restick();
     }
@@ -399,6 +423,11 @@ export class TouchModes {
     document.documentElement.classList.toggle("tc-game", m === "game" && !covered);
     if (m === "gun") this.gunUpdate();
     this.radioBtn.classList.toggle("hide", !c.radio);
+    if (this.talkBtn) {
+      const on = !covered && m !== "game" && !!voiceApi.available?.(); // (touch4) the game pads use the top-left corner
+      if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
+      vis(this.talkBtn, on);
+    }
     if (m === "game" && !covered) this.padUpdate(g);
     else if (!this.gp.classList.contains("hide")) {
       this.gp.classList.add("hide");

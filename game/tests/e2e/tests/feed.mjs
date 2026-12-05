@@ -13,11 +13,22 @@ async function player() {
   page.dialogs = 0;
   page.on("dialog", (d) => { page.dialogs++; d.dismiss().catch(() => {}); });
   await boot(page, { online: true });
-  await page.evaluate(() => { window.__levi.phone.download = false; });
+  await page.evaluate(() => {
+    window.__levi.phone.download = false;
+    // every toast the phone / the feed raises, the moment it raises it: the HUD shows toasts one at a time behind
+    // its queue of boot hints / ambient lines, which held "Posted", the like, "Kept private" and "Snapped!" back by
+    // 7-40 s each
+    window.__feedToasts = [];
+    for (const o of [window.__levi.phone.o, window.__levi.phone.feed.o]) {
+      const raise = o.toast;
+      o.toast = (text, ...r) => { window.__feedToasts.push(text); return raise(text, ...r); };
+    }
+  });
   return page;
 }
 const toasts = (p) => p.evaluate(() => [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent));
-const hasToast = (p, re, ms = 10000) => until(p, (src) => [...document.querySelectorAll(".toasts .toast")].some((e) => new RegExp(src).test(e.textContent)), re.source, ms);
+/** a toast with this text is on screen, or the feed raised it (it waits in the HUD's queue) */
+const hasToast = (p, re, ms = 10000) => until(p, (src) => [...document.querySelectorAll(".toasts .toast")].map((e) => e.textContent).concat(window.__feedToasts ?? []).some((t) => new RegExp(src).test(t)), re.source, ms);
 const app = (p, name, ms = 8000) => until(p, (n) => window.__levi.phone.app === n, name, ms);
 /** phone keys: press, then wait for the screen it leads to */
 const key = async (p, code, screen) => { await p.keyboard.press(code); return app(p, screen); };

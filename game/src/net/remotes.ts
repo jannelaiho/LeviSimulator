@@ -20,7 +20,7 @@ import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId }
 import { seatOffset } from "../sim/vehicle";
 import { kickSledPose, sledRidePose } from "../player/ridePose"; // (sled)
 import type { VehicleKind } from "../sim/driveTypes";
-import { SinkSmoother, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness
+import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDepth"; // (tracks) (gait) snowSoftness (deepski) skiSinkAt
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -638,7 +638,8 @@ export class RemotePlayer {
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
     const onSnow = (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3;
-    cy -= this.sink.update(onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? snowSinkAt(bx, bz) : 0, dt); // (banks) no extra sink in a bank
+    const onSkis = mode === "ski" && !(flags & F.seated); // (deepski) skis float a few cm deep, on the visible snow relief
+    cy -= this.sink.update(onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0, dt); // (banks) no extra sink in a bank
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;

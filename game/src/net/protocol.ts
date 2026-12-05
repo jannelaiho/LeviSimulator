@@ -111,7 +111,7 @@ export const F = {
  */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 12; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
+export const EMOTE_MAX = 14; // (tours) 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
 /** Highest valid WireState.flags value. */
 export const FLAGS_MAX = 0x1ffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT)
 
@@ -254,7 +254,8 @@ export interface Welcome {
   room: string;
   cap: number;
   players: { id: number; nick: string; look: WireLook; s: WireState | null }[];
-  chat: [string, string, number][];
+  /** [nick, text, server send time ms]. (chatts) the time may be missing in old stored history: show no stamp then */
+  chat: [string, string, number?][];
   /** (netsync) latest resting poses of parked cars other players knocked about (optional: old servers omit it) */
   parked?: WireParked[];
   /** (clock) server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
@@ -492,6 +493,28 @@ export function validHunt(op: string, data: QuestData, s: WireState | null): boo
   const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || !n(2, 0, HUNT_KINDS - 1)) return false;
   return Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) <= HUNT_RANGE_CM;
+}
+
+// ---------------------------------------------------------------- (tours) other players' tours over the quest relay
+
+/**
+ * (tours) A rider tells the room where the NPCs of their tour are (src/tours/remote.ts), questId "tours":
+ *   prog  [10..15, guideS, guideV, tail0S, tail0V, tail1S, tail1V]   snowmobile safari convoy (dm along the loop, cm/s)
+ *   prog  [40, sled]                                                 at the lake shore on an aurora hunt
+ *   leave [code]                                                     that tour is over
+ * Nothing is stored; servers without this check relay it all the same (validQuest), clients ignore what they don't know.
+ */
+export const TOURS_QID = "tours";
+/** (tours) Server-side check of a tours message on top of validQuest: outdoors, known shape, sane numbers. */
+export function validTours(op: string, data: QuestData, s: WireState | null): boolean {
+  if (!s || s[11]) return false;
+  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (op === "leave") return data.length === 1 && (n(0, 10, 15) || n(0, 40, 40));
+  if (op !== "prog") return false;
+  if (n(0, 40, 40)) return data.length === 2 && n(1, 0, 1);
+  if (!n(0, 10, 15) || data.length !== 7) return false;
+  for (let i = 0; i < 3; i++) if (!n(1 + i * 2, -2000, 50000) || !n(2 + i * 2, 0, 2000)) return false;
+  return true;
 }
 
 /** (pee) stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */

@@ -8,6 +8,8 @@
  */
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
+import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours)
+import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // (tours) wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {
   id: number;
@@ -180,6 +182,7 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
   if (id === PEE_EMOTE) return peePose(p, at); // (pee)
   if (id === CUFF_EMOTE) return cuffPose(p, at); // (police)
   if (id === CONGA_EMOTE || id === CONGA_HEAD_EMOTE) return congaPose(p, id === CONGA_HEAD_EMOTE); // (conga)
+  if (TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)) return tourEmotePose(p, id, at); // (tours)
   const def = emoteDef(id);
   if (!def) return 14;
   // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
@@ -369,7 +372,7 @@ export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE && id !== CONGA_EMOTE && id !== CONGA_HEAD_EMOTE)) {
+  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE && id !== CONGA_EMOTE && id !== CONGA_HEAD_EMOTE && !(TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)))) { // (tours)
     if (e) e.id = 0;
     return rate;
   }

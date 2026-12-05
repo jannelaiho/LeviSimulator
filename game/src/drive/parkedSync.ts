@@ -10,6 +10,9 @@
  *  - receiver: the car is woken if needed and eased to the received pose (no local physics while following);
  *    if our own sim knocks it meanwhile (it goes loose), we take over and become the sender;
  *  - the room remembers resting poses, so late joiners get them in Welcome.parked (net calls onParked with id 0).
+ *  - (carfix) a prop car we get into is sent once with PK.taken (receivers drop / hide their parked copy, see
+ *    DriveSystem.netTaken) and, once we have left it and it has stopped, once more without it at the spot we left it
+ *    (receivers wake it there). The room keeps the last one, so late joiners see it too.
  *
  * Wiring: CrashFx.connectNet creates it, CrashFx.update calls update() every frame.
  */
@@ -34,6 +37,8 @@ interface Track {
   /** remote pose we are easing towards (null = ours / at rest) */
   target: WireParked | null;
   wakeAt: number;
+  /** (carfix) we told the room we are driving this prop car (PK.taken sent, its "left here" pose not yet) */
+  driving?: boolean;
 }
 
 /** change key (the alarm running out on its own is not news) */
@@ -83,8 +88,15 @@ export class ParkedSync {
   private receive(p: WireParked): void {
     this.stats.recv++;
     const t = this.track(p[0]);
-    t.target = p;
     t.key = keyOf(p);
+    // (carfix) someone else is driving it: no parked copy here (dropped in update) until they leave it somewhere
+    if (p[8] & PK.taken) {
+      this.drive.netTaken.add(p[0]);
+      t.target = null;
+      return;
+    }
+    this.drive.netTaken.delete(p[0]);
+    t.target = p;
   }
 
   update(s: SimState, dt: number): void {
@@ -93,11 +105,22 @@ export class ParkedSync {
     const online = this.net.client.isOnline;
     this.tok = Math.min(20, this.tok + dt * 12);
     const seen = new Set<number>();
+    // (carfix) our parked copy of a car another player is driving: drop it (and its d.taken mark, so it can wake again)
+    if (this.drive.netTaken.size) {
+      const drop = d.vehicles.filter((v) => v.propId >= 0 && this.drive.netTaken.has(v.propId) && !v.entered && v.id !== d.current);
+      if (drop.length) {
+        d.vehicles = d.vehicles.filter((v) => !drop.includes(v));
+        d.taken = d.taken.filter((id) => !drop.some((v) => v.propId === id));
+      }
+    }
     for (const v of d.vehicles) {
       if (v.propId < 0) continue;
       seen.add(v.propId);
       // a car somebody has sat in (us: it's ours now) is not a parked prop any more
-      if (v.entered || v.id === d.current) continue;
+      if (v.entered || v.id === d.current) {
+        this.sendTaken(v, v.id === d.current, online); // (carfix)
+        continue;
+      }
       const t = this.tracks.get(v.propId);
       if (t?.target) {
         if (v.loose) t.target = null; // our own sim knocked it: we own it now (sent below)
@@ -136,10 +159,35 @@ export class ParkedSync {
         t.target = null;
         continue;
       }
-      if (Math.hypot(it.x - p.x, it.z - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
+      // (carfix) wake it where the pose says (a car left far from its spot), not only at its original spot
+      const tx = t.target[1] / 100, tz = t.target[2] / 100;
+      const away = Math.hypot(tx - it.x, tz - it.z) > 12;
+      if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
       t.wakeAt = this.time;
-      this.drive.queueDrive({ a: "wakeProp", propId, kind: it.kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
+      if (away) this.drive.queueDrive({ a: "wakeProp", propId, kind: it.kind, x: tx, z: tz, yaw: wireToYaw(t.target[3]), color: it.color });
+      else this.drive.queueDrive({ a: "wakeProp", propId, kind: it.kind, x: it.x, z: it.z, yaw: it.yaw + Math.PI, color: it.color });
     }
+  }
+
+  /**
+   * (carfix) A prop car we sit in / sat in: PK.taken once when we drive it, then (out, stopped) one plain pose where we
+   * left it. Cars entered in an earlier session are not announced (only transitions seen this session).
+   */
+  private sendTaken(v: VehicleState, driving: boolean, online: boolean): void {
+    const t = this.track(v.propId);
+    if (!online || this.tok < 1 || this.time - t.sentAt < SEND_MS / 1000) return;
+    if (driving === !!t.driving) return;
+    if (!driving && (Math.abs(v.speed) > 0.1 || v.rolling || v.loose || v.air)) return; // wait until it has stopped
+    const w = wireOf(v.propId, v);
+    w[8] &= ~(PK.moving | PK.alarm);
+    if (driving) w[8] |= PK.taken;
+    if (!this.net.sendParked(w)) return;
+    this.tok -= 1;
+    this.stats.sent++;
+    t.sentAt = this.time;
+    t.key = keyOf(w);
+    t.target = null;
+    t.driving = driving;
   }
 
   /** Ease a woken car to a remote pose; damage / dents / flags apply at once. */

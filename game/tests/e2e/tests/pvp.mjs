@@ -39,6 +39,10 @@ const swings = [];
 let hit = false, n = 0;
 for (; n < 8 && !hit; n++) {
   await face();
+  // (split) the knock-down, made deterministic: groggy decays 0.05/s, so it is set again before every swing; at
+  // >= 0.68 a head haymaker (+0.32) reaches 1 = floored for sure (sim/brawl.ts). Set once before the loop, a few
+  // missed swings on a busy machine left it below that: hit, but only a coin flip for the knock-down.
+  await B.evaluate(() => { const b = window.__levi.state.brawl; if (b) { b.groggy = 0.8; b.grace = 0; } });
   const flagP = until(B, () => { const r = [...window.__leviNet.remotes.map.values()][0]; const f = ((r?.cur?.flags ?? 0) & 24576) >> 13; return f || 0; }, null, 1500);
   await A.evaluate(() => { const p = window.__levi.state.player; p.yaw = 0; p.vx = p.vz = 0; window.__levi.commands.push({ type: "brawl", cmd: { a: "swing", kind: "haymaker" } }); });
   await until(A, () => !!window.__levi.state.brawl?.swing, null, 1500);

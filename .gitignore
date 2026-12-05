@@ -8,6 +8,9 @@ node_modules/
 dist/
 .wrangler/
 
+# e2e test output (logs, screenshots)
+game/tests/e2e/out/
+
 # raw map downloads (rebuild with tools/)
 data/raw/
 

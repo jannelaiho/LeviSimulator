@@ -1,0 +1,143 @@
+name: E2E
+
+# Plays the built game in headless browsers against a local Worker (game/tests/e2e). Never deploys, uses no
+# secrets and no environment: safe on pull requests from forks.
+# Second job: a Dependabot pull request with only patch / minor updates is squash-merged once the first job
+# (type-check, build, e2e) has passed on it. Majors and three.js are labelled and left for a person.
+#
+# Cost: standard ubuntu runner only. While the repository is private the run counts against the free Actions
+# allowance, so it runs on pull requests and by hand (Actions tab, "Run workflow"), not on every push.
+# Once the repository is public (standard runners are free there), uncomment the push trigger below.
+on:
+  pull_request:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: game
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      E2E_BASE: http://127.0.0.1:8787
+      E2E_RENDER: software # no GPU on the runner: WebGL on SwiftShader
+      E2E_LOWGFX: "1" # every test in low graphics
+      E2E_AUDIO: "null" # no sound device on the runner
+      E2E_WORKERS: "2"
+      E2E_SLOW: "4" # all time limits x4 (software rendering on 2-4 cores)
+      E2E_RETRY: "1" # a failed test runs once more; passing then is reported as flaky
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: game/package-lock.json
+      - run: npm ci
+      - name: Playwright version
+        id: pw
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        id: pwcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.pw.outputs.version }}-chromium-shell-webkit
+      - name: Install browsers (Chromium headless shell, WebKit)
+        if: steps.pwcache.outputs.cache-hit != 'true'
+        run: npx playwright install --only-shell chromium webkit
+      - name: Install the browsers' system libraries
+        run: npx playwright install-deps chromium webkit
+      - name: Type-check the Worker
+        run: npx tsc -p worker
+      - name: Type-check and build the game
+        run: npm run build
+      - name: Start the local Worker
+        run: |
+          nohup npx wrangler dev --port 8787 --ip 127.0.0.1 --persist-to "$RUNNER_TEMP/wrangler-state" > "$RUNNER_TEMP/wrangler.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/wrangler.pid"
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 3 http://127.0.0.1:8787/api/health | grep -q ok; then echo "worker up after ~$((i * 2)) s"; exit 0; fi
+            sleep 2
+          done
+          echo "the local Worker did not come up"; tail -n 50 "$RUNNER_TEMP/wrangler.log"; exit 1
+      - name: Run the e2e suite
+        run: npm run test:e2e
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f tests/e2e/out/summary.md ]; then cat tests/e2e/out/summary.md >> "$GITHUB_STEP_SUMMARY"; else echo "The suite did not run." >> "$GITHUB_STEP_SUMMARY"; fi
+      - name: Stop the local Worker
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/wrangler.pid" ]; then kill "$(cat "$RUNNER_TEMP/wrangler.pid")" 2>/dev/null || true; fi
+          pkill -f workerd 2>/dev/null || true
+          cp "$RUNNER_TEMP/wrangler.log" tests/e2e/out/wrangler.log 2>/dev/null || true
+      - name: Upload logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-out
+          path: game/tests/e2e/out
+          retention-days: 5
+          if-no-files-found: ignore
+
+  # Merges Dependabot's own patch / minor pull requests after the checks above passed on the same commit.
+  # Safe on the pull_request event: this job never checks out or runs repository code, it only reads the pull
+  # request's metadata and calls the GitHub API; its write token exists in this job alone.
+  automerge:
+    needs: e2e
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: .
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      PR_TITLE: ${{ github.event.pull_request.title }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: What does this pull request update?
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+      - name: Merge patch and minor updates, label the rest
+        env:
+          UPDATE_TYPE: ${{ steps.meta.outputs.update-type }} # the highest change in the pull request (grouped ones too)
+          NAMES: ${{ steps.meta.outputs.dependency-names }}
+        run: |
+          echo "update type: '${UPDATE_TYPE}'  dependencies: '${NAMES}'"
+          hold() { # leave it open for a person, say why
+            gh label create "$1" --color BFD4F2 --description "$2" --repo "$GITHUB_REPOSITORY" 2>/dev/null || true
+            gh pr edit "$PR_URL" --add-label "$1" || true
+            echo "Not merged automatically: $2" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          # three.js is 0.x: its minors break things. Never automatic.
+          if printf '%s' "$NAMES" | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -q -x -e 'three' -e '@types/three'; then hold "manual-update" "three.js updates are tried by hand"; fi
+          case "$UPDATE_TYPE" in
+            version-update:semver-patch | version-update:semver-minor) ;;
+            version-update:semver-major) hold "major-update" "a major version update" ;;
+            *) hold "manual-update" "the kind of update could not be established" ;;
+          esac
+          gh pr merge "$PR_URL" --squash --match-head-commit "$HEAD_SHA" --subject "$PR_TITLE" --body ""
+          echo "Merged (squash): $PR_TITLE" >> "$GITHUB_STEP_SUMMARY"

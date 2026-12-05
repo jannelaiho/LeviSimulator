@@ -1,0 +1,32 @@
+# Dependabot version updates: once a month, few pull requests, nothing merges by itself.
+# (Dependabot's own update jobs do not use the repository's Actions minutes; the CI and E2E runs on its pull
+#  requests do, while the repository is private.)
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /game
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: Dependencies
+    groups:
+      # three.js is 0.x: every "minor" (0.187 -> 0.188) may break things. Its own pull request, with its types,
+      # to be tried by hand (npm run test:e2e) before merging.
+      three:
+        patterns: ["three", "@types/three"]
+      # everything else: one pull request for all minor and patch updates; majors come one by one
+      minor-and-patch:
+        patterns: ["*"]
+        exclude-patterns: ["three", "@types/three"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: Dependencies
+    groups:
+      actions:
+        patterns: ["*"]

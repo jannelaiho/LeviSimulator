@@ -38,7 +38,7 @@ jobs:
       - name: Type-check and build the game
         run: npm run build
       - name: Deploy
-        run: npx --yes wrangler@4.171.0 deploy
+        run: npx wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

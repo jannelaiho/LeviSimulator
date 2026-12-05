@@ -59,7 +59,8 @@ export function occupancy(kind: InteriorKind, hour: number): number {
     case "hotel":
       return h >= 7 && h < 10 ? 0.7 : apres ? 0.6 : 0.3;
     case "sauna":
-      return h >= 16 && h < 23 ? 0.9 : 0.35;
+      // (saunaseat) busy after skiing / early evening, a late crowd, nearly empty in the morning (was 0.9 all 16-23)
+      return h >= 16.5 && h < 20.5 ? 0.9 : h >= 20.5 && h < 23 ? 0.6 : h >= 14 && h < 16.5 ? 0.45 : h >= 11 && h < 14 ? 0.25 : h >= 23 || h < 1.5 ? 0.3 : 0.1;
     case "shop":
     case "rental":
       return h >= 9 && h < 18 ? 0.7 : 0.2;
@@ -468,6 +469,11 @@ export class InteriorLife {
   }
   private tmp = newPose();
   readonly seatsTaken = new Set<number>();
+  /** (saunaseat) players in this venue (local + remotes on the wire) and the seats they sit on: reserveSeats() */
+  players = 1;
+  readonly playerSeats = new Set<number>();
+  /** (saunaseat) NPCs that made room for a player this visit (they don't come back until you re-enter) */
+  private readonly evicted = new Set<Npc>();
   /** set each frame by the interior system: the arena band is mid-song (else: between songs / no gig) */
   bandPlaying = false;
 
@@ -490,6 +496,7 @@ export class InteriorLife {
       oz: 0,
     }));
     this.occ = -1;
+    this.evicted.clear(); // (saunaseat)
     this.want = null; // (crowd)
     this.viewOk = false;
   }
@@ -507,12 +514,13 @@ export class InteriorLife {
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
     const djOn = h >= 20 || h < 4 || (h >= 15 && h < 18.5);
-    const want = this.npcs.filter((n) => {
+    const want: Npc[] = this.npcs.filter((n) => {
       if (n.spot.role === "DJ") return djOn;
       if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
       if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
       return n.spot.p <= 0 || o >= n.spot.p;
-    });
+    }).filter((n) => !this.evicted.has(n)); // (saunaseat) made room for a player: gone until the next visit
+    this.reserveSeats(want); // (saunaseat)
     if (first) {
       // (crowd) just walked in: the room is as busy as the hour says
       this.active = want;
@@ -543,7 +551,72 @@ export class InteriorLife {
 
   private takeSeats(): void {
     this.seatsTaken.clear();
-    for (const n of this.active) if (n.spot.seat !== undefined) this.seatsTaken.add(n.spot.seat);
+    for (const n of this.active) if (n.spot.seat !== undefined && !n.walk?.out) this.seatsTaken.add(n.spot.seat); // (saunaseat) a leaver's seat is free
+  }
+
+  /**
+   * (saunaseat) Keep seats free for players: per room, NPCs sit on at most n - reserve of its n seats (beds don't
+   * count), reserve = 1 in a room with 1-2 seats, else max(2, a third of the seats in a small room (<= 10), players
+   * in the venue + 1). The ones that would come in last (highest p, then spot order) stay away; always-on spots
+   * (p <= 0: arm wrestler, staff...) are never dropped. Nobody takes a seat a player sits on. Same layout, hour and
+   * players on the wire = the same crowd on every client (no local randomness).
+   */
+  private reserveSeats(want: Npc[]): void {
+    const lay = this.lay;
+    if (!lay) return;
+    const roomOf = (x: number, z: number) => lay.rooms.findIndex((r) => !r.outdoor && x >= r.x0 - 0.05 && x <= r.x1 + 0.05 && z >= r.z0 - 0.05 && z <= r.z1 + 0.05);
+    const total = new Map<number, number>();
+    for (const st of lay.seats) if (st.type !== "bed") total.set(roomOf(st.x, st.z), (total.get(roomOf(st.x, st.z)) ?? 0) + 1);
+    const used = new Map<number, number>();
+    const drop = new Set<Npc>();
+    const seated = want.filter((n) => n.spot.seat !== undefined && lay.seats[n.spot.seat]?.type !== "bed");
+    for (const n of seated) if (n.spot.p <= 0) { const k = roomOf(n.spot.x, n.spot.z); used.set(k, (used.get(k) ?? 0) + 1); }
+    const order = seated.filter((n) => n.spot.p > 0).sort((a, b) => a.spot.p - b.spot.p || this.npcs.indexOf(a) - this.npcs.indexOf(b));
+    for (const n of order) {
+      if (this.playerSeats.has(n.spot.seat!)) { drop.add(n); continue; }
+      if (lay.kind !== "sauna") continue; // (saunaseat) the free-seat reserve is for the sauna only; other venues fill up at peak
+      const k = roomOf(n.spot.x, n.spot.z), tot = total.get(k) ?? 0;
+      const reserve = tot <= 2 ? 1 : Math.min(tot, Math.max(2, tot <= 10 ? Math.ceil(tot / 3) : 0, this.players + 1));
+      const u = used.get(k) ?? 0;
+      if (u >= tot - reserve) drop.add(n);
+      else used.set(k, u + 1);
+    }
+    if (drop.size) for (let i = want.length - 1; i >= 0; i--) if (drop.has(want[i])) want.splice(i, 1);
+  }
+
+  /** (saunaseat) seat i has a sitter who can make room (not an always-on spot, not already leaving) */
+  canMakeRoom(seat: number): boolean {
+    const n = this.active.find((q) => q.spot.seat === seat && !q.walk);
+    return !!n && n.spot.p > 0;
+  }
+
+  /** (saunaseat) someone walking in / out is within r of (x, z) (the sauna door opens for them) */
+  walkerNear(x: number, z: number, r: number): boolean {
+    for (const n of this.active) if (n.walk && n.dx !== undefined && Math.hypot(n.dx - x, (n.dz ?? 0) - z) < r) return true;
+    return false;
+  }
+
+  /**
+   * (saunaseat) A player wants seat i and someone sits on it: they make room ("Mahtuu!"), get up and leave through
+   * the room's door (or the entrance). Returns where they sat, or null (nobody there / can't move: always-on spots).
+   */
+  makeRoom(seat: number, t: number): { x: number; z: number; role: string } | null {
+    const n = this.active.find((q) => q.spot.seat === seat && !q.walk);
+    if (!n || n.spot.p <= 0 || !this.lay) return null;
+    this.evicted.add(n);
+    const s = n.spot;
+    // the nearest walkable inner door of the room they sit in, else the entrance
+    let door: { x: number; z: number } | null = null, bd = Infinity;
+    for (const o of this.lay.openings) {
+      if (!o.walk) continue;
+      const d = Math.hypot(o.x - s.x, o.z - s.z);
+      if (d < bd) (bd = d), (door = { x: o.x, z: o.z });
+    }
+    if (door && bd < 12) n.walk = { x0: s.x, z0: s.z, x1: door.x, z1: door.z, len: bd, t0: t, out: true };
+    else this.active = this.active.filter((q) => q !== n);
+    if (this.want) this.want.delete(n);
+    this.takeSeats();
+    return { x: s.x, z: s.z, role: s.role };
   }
 
   /**

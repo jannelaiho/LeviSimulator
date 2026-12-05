@@ -89,7 +89,7 @@ export interface InteriorOptions {
 /** (interact) what E points at indoors */
 type ITarget =
   | { kind: "point"; p: Point }
-  | { kind: "seat"; i: number }
+  | { kind: "seat"; i: number; budge?: boolean } // (saunaseat) budge: someone sits there, E asks them to make room
   | { kind: "npc"; label: string; say: (r: () => number) => string; x: number; z: number; aim: number }
   | { kind: "stand" };
 
@@ -477,6 +477,7 @@ export class InteriorSystem {
     this.fog.near = 500;
     this.fog.far = 1000;
     this.life.setLayout(e.lay);
+    this.syncPlayers(s, e.lay); // (saunaseat)
     this.life.setHour(hourOfDay(s));
     this.fight.reset(e.lay, e.col); // (barfight)
     this.setupSteam(e.lay);
@@ -540,7 +541,7 @@ export class InteriorSystem {
     const e = it ? this.entry(it.id) : null;
     if (!it || !e) return null;
     const fac = (x: number, z: number) => 1 + 0.6 * (1 - aimAt(it.x, it.z, it.yaw, x, z)); // (interact) prefer what you look at
-    let best: { kind: "point"; p: Point } | { kind: "seat"; i: number } | null = null;
+    let best: { kind: "point"; p: Point } | { kind: "seat"; i: number; budge?: boolean } | null = null;
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
@@ -556,11 +557,19 @@ export class InteriorSystem {
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
     const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // (venues) ordering beats a nearby stool…
+    let bud = -1, budS = Infinity, freeNear = false; // (saunaseat) the nearest occupied seat, any free seat within 3 m
     e.lay.seats.forEach((st, i) => {
-      if (this.life.seatsTaken.has(i)) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
-      if (order && d > 0.45) return; // …unless you're standing right at the stool
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
+      if (this.life.seatsTaken.has(i)) {
+        if (st.type !== "bed" && d <= r && this.life.canMakeRoom(i)) {
+          const sc = (d / r) * 0.5 * fac(st.x, st.z);
+          if (sc < budS) (budS = sc), (bud = i);
+        }
+        return;
+      }
+      if (st.type !== "bed" && d < 3) freeNear = true;
+      if (order && d > 0.45) return; // …unless you're standing right at the stool
       if (d > r) return;
       const sc = (d / r) * 0.5 * fac(st.x, st.z); // seats win when you're right next to them
       if (sc < bs) {
@@ -568,6 +577,11 @@ export class InteriorSystem {
         best = { kind: "seat", i };
       }
     });
+    // (saunaseat) every seat round here is taken: ask the nearest sitter to shuffle along (beats talking to them)
+    if (bud >= 0 && !freeNear && !order && budS < bs) {
+      bs = budS;
+      best = { kind: "seat", i: bud, budge: true };
+    }
     if (best && (bs < 0.6 || (best.kind === "point" && best.p.kind === "mosh"))) return { t: best, key: key(best), score: bs }; // the gig crowd must not hide the mosh pit
     const n = this.life.nearest(it.x, it.z, it.yaw);
     if (n && (!best || bs > 0.45)) {
@@ -597,7 +611,7 @@ export class InteriorSystem {
     if (it.seat >= 0) return null; // seated: only points / stand up
     if (t.kind === "seat") {
       const st = e.lay.seats[t.i];
-      if (!st || this.life.seatsTaken.has(t.i)) return null;
+      if (!st || (this.life.seatsTaken.has(t.i) && !(t.budge && this.life.canMakeRoom(t.i)))) return null; // (saunaseat) budge
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       return d > r ? null : (d / r) * 0.5 * fac(st.x, st.z);
@@ -649,6 +663,7 @@ export class InteriorSystem {
     if (t.kind === "npc") return `<b>E</b>: Talk to the ${esc(t.label)}`;
     if (t.kind === "seat") {
       const st = this.entry(s.interior.id)!.lay.seats[t.i];
+      if (this.life.seatsTaken.has(t.i)) return `<b>E</b>: Ask them to shuffle along`; // (saunaseat)
       return `<b>E</b>: ${st.type === "stool" ? "Sit on the stool" : st.type === "bench" ? "Sit on the bench" : st.type === "sofa" ? "Sink into the sofa" : "Sit down"}`;
     }
     let label = t.p.label;
@@ -677,10 +692,11 @@ export class InteriorSystem {
     });
     if (it.seat < 0)
       e.lay.seats.forEach((st, i) => {
-        if (this.life.seatsTaken.has(i) || st.type === "bed") return;
+        const taken = this.life.seatsTaken.has(i); // (saunaseat) a full bench: the "shuffle along" target shows as a tag too
+        if ((taken && fk !== `s${i}`) || st.type === "bed") return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
-        out.push({ key: `s${i}`, label: st.type === "stool" ? "Stool" : st.type === "sofa" ? "Sofa" : "Sit", x: st.x, y, z: st.z, top: fk === `s${i}`, d });
+        out.push({ key: `s${i}`, label: taken ? "Make room" : st.type === "stool" ? "Stool" : st.type === "sofa" ? "Sofa" : "Sit", x: st.x, y, z: st.z, top: fk === `s${i}`, d });
       });
     out.sort((a, b) => Number(b.top) - Number(a.top) || a.d - b.d);
     return out.slice(0, n).map(({ d: _d, ...r }) => r);
@@ -694,7 +710,7 @@ export class InteriorSystem {
     const m = /^([ps])(\d+)$/.exec(key);
     if (!m) return false;
     const i = +m[2];
-    const t: ITarget | null = m[1] === "p" ? (e.lay.points[i] ? { kind: "point", p: e.lay.points[i] } : null) : e.lay.seats[i] ? { kind: "seat", i } : null;
+    const t: ITarget | null = m[1] === "p" ? (e.lay.points[i] ? { kind: "point", p: e.lay.points[i] } : null) : e.lay.seats[i] ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) } : null; // (saunaseat) budge
     if (!t || this.rescore(s, t) === null) return false;
     this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
     this.shownAt = performance.now() / 1000;
@@ -725,6 +741,7 @@ export class InteriorSystem {
     if (t.kind === "npc") return this.bubbles.say(t.say(() => this.rnd.next()), new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z), { who: cap(t.label) });
     if (t.kind === "seat") {
       this.anim.kind = "";
+      if (this.life.seatsTaken.has(t.i)) return this.makeRoom(s, t.i); // (saunaseat)
       return H.push({ type: "sit", seat: t.i });
     }
     const p = t.p;
@@ -1030,6 +1047,7 @@ export class InteriorSystem {
     this.hourT -= dt;
     if (this.hourT <= 0) {
       this.hourT = 2;
+      this.syncPlayers(s, e.lay); // (saunaseat)
       this.life.setHour(hourOfDay(s));
     }
     this.bandFrame(dt, s, e);
@@ -1076,6 +1094,7 @@ export class InteriorSystem {
       }
       if (house < 1 && (L.fx === "disco" || L.fx === "pulse")) L.light.intensity *= house; // (clubs)
     }
+    this.swingDoors(dt, b, e.lay); // (saunaseat)
     const sr = e.lay.rooms.find((r) => r.name === "Sauna");
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
 
@@ -1160,6 +1179,79 @@ export class InteriorSystem {
     camera.position.copy(this.camPos);
     camera.lookAt(tgt);
     if (dr > 0.1) camera.rotateZ((Math.sin(time * 0.6) * 0.6 + Math.sin(time * 1.7) * 0.4) * (dr - 0.1) * 0.25);
+  }
+
+  /**
+   * (saunaseat) Players in this venue and the seats they sit on, from the wire (interior id, seated flag + position:
+   * layouts are the same for everyone), so every client keeps the same seats free (InteriorLife.reserveSeats).
+   */
+  private syncPlayers(s: SimState, lay: InteriorLayout): void {
+    const L = this.life;
+    L.playerSeats.clear();
+    let n = 1;
+    if (s.interior && s.interior.seat >= 0) L.playerSeats.add(s.interior.seat);
+    const self = this.selfId();
+    for (const r of this.remotes()) {
+      const c = r.cur;
+      if (!c || c.interior !== this.cur || r.id === self) continue;
+      n++;
+      if (!(c.flags & NF.seated)) continue;
+      let bi = -1, bd = 0.7;
+      lay.seats.forEach((st, i) => {
+        const d = Math.hypot(st.x - c.x, st.z - c.z);
+        if (d < bd) (bd = d), (bi = i);
+      });
+      if (bi >= 0) L.playerSeats.add(bi);
+    }
+    L.players = n;
+  }
+
+  /** (saunaseat) E on an occupied seat: the sitter makes room with a line, gets up and goes; you sit down a moment later */
+  private makeRoom(s: SimState, i: number): void {
+    const who = this.life.makeRoom(i, this.t);
+    if (!who) return;
+    const lines = this.entry(s.interior!.id)?.lay.kind === "sauna"
+      ? ["\"Mahtuu! There's always room on the lauteet.\"", "\"Sit, sit. I was going to the avanto anyway.\"", "\"Take my spot. I've been cooked enough.\""]
+      : ["\"Oh! Sure, sit. I was leaving.\"", "\"Mahtuu! I'll go stand somewhere.\"", "\"Take it, take it.\""];
+    this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.6, who.z), { who: cap(who.role), seconds: 3 });
+    const id = s.interior!.id;
+    window.setTimeout(() => {
+      const it = s.interior;
+      if (!it || it.id !== id || it.seat >= 0 || this.life.seatsTaken.has(i)) return;
+      this.o.hooks.push({ type: "sit", seat: i });
+    }, 1000);
+  }
+
+  /**
+   * (saunaseat) Hinged doors (the sauna door): shut unless somebody (you, a remote player, a walking NPC) is in the
+   * doorway; they swing open quickly and fall shut behind with a wooden thunk. Held open for long, a sitter in the
+   * room complains. Purely visual (no collision), the same rule on every client.
+   */
+  private swingDoors(dt: number, b: BuiltInterior, lay: InteriorLayout): void {
+    if (!b.doors.length) return;
+    for (const d of b.doors) {
+      const near = (x: number, z: number) => Math.hypot(x - d.x, z - d.z) < 1.0;
+      let by = near(this.fp.x, this.fp.z);
+      if (!by) for (const r of this.remotes()) if (r.cur && r.cur.interior === this.cur && near(r.cur.x, r.cur.z)) { by = true; break; }
+      if (!by) by = this.life.walkerNear(d.x, d.z, 1.0);
+      const was = d.open;
+      d.open = by ? Math.min(1, d.open + dt * 3.5) : Math.max(0, d.open - dt * 2.2);
+      if (was > 0 && d.open === 0) this.music.sfx("door"); // shut: thunk
+      const k = d.open;
+      const ease = k * k * (3 - 2 * k);
+      d.pivot.rotation.y = (d.pivot.userData.base as number) + (d.full - (d.pivot.userData.base as number)) * ease;
+      // standing in the doorway with the door open: "Ovi kiinni!"
+      d.held = by && d.open > 0.9 ? d.held + dt : 0;
+      d.nagT -= dt;
+      if (d.held > 4 && d.nagT <= 0 && lay.kind === "sauna") {
+        const who = this.life.activeSpots.find((q) => q.act === "sauna");
+        if (who) {
+          d.nagT = 14;
+          const lines = ["\"Ovi kiinni! The löyly is escaping!\"", "\"Ovi kiinni! Were you born in a tent?\"", "\"Door! DOOR! We are heating the changing room now.\"", "\"In or out. The kiuas is not for the whole building.\""];
+          this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.7, who.z), { who: cap(who.role), seconds: 3 });
+        }
+      }
+    }
   }
 
   private updateRemotes(dt: number, time: number, beat: number, lay: InteriorLayout): void {

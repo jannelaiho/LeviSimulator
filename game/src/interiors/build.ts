@@ -25,9 +25,25 @@ export interface AnimCtx {
 }
 export type Animator = (c: AnimCtx) => void;
 
+/** (saunaseat) a hinged door leaf driven by the interior system (open 0 = shut .. 1 = swung 90°) */
+export interface SwingDoor {
+  x: number;
+  z: number;
+  axis: "x" | "z";
+  pivot: THREE.Object3D;
+  /** rotation.y at open = 1 */
+  full: number;
+  open: number;
+  /** seconds someone has been standing in the doorway */
+  held: number;
+  nagT: number;
+}
+
 export interface BuiltInterior {
   root: THREE.Group;
   anims: Animator[];
+  /** (saunaseat) hinged doors (Opening.swing) */
+  doors: SwingDoor[];
   lights: { light: THREE.PointLight; base: number; fx?: string; color: THREE.Color; phase: number }[];
   dispose(): void;
 }
@@ -179,7 +195,7 @@ function shell(c: Ctx, rm: Room): void {
         else b.box(off, o.y0 - 0.05, oc, fd + 0.2, 0.06, o.w + 0.1, fr);
       }
       // door leaf (only once: from the room the door's normal points into)
-      if (o.walk && o.color && rm === roomOwning(c.lay, o)) {
+      if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) { // (saunaseat) swing doors: swingDoors()
         if (o.exit) {
           // closed double door with frosty windows
           for (const s of [-1, 1]) {
@@ -204,6 +220,38 @@ function shell(c: Ctx, rm: Room): void {
     }
     seg(cur, e.bnd, 0, h, true);
   }
+}
+/** (saunaseat) hinged leaves for Opening.swing doors: a pivot at the hinge post, the leaf (planks, handle) closed in the wall */
+function swingDoors(c: Ctx): SwingDoor[] {
+  const out: SwingDoor[] = [];
+  for (const o of c.lay.openings) {
+    if (!o.swing || !o.walk) continue;
+    const lw = o.w - 0.1;
+    const color = o.color ?? "#8a5a30";
+    const b = new GeoBag();
+    // local frame: hinge at the origin, the leaf runs along +x, 2.08 m tall, 5 cm thick
+    b.box(lw / 2, 0.02, 0, lw, 2.06, 0.05, color);
+    for (let i = 1; i < 5; i++) b.box((lw * i) / 5, 0.04, 0.026, 0.012, 2.0, 0.006, shade(color, 0.7)); // plank seams
+    for (const s of [-1, 1]) b.box(lw - 0.1, 0.95, s * 0.05, 0.05, 0.22, 0.04, "#5a3418"); // wooden handle both sides
+    b.box(lw * 0.55, 1.45, 0, lw * 0.4, 0.5, 0.055, "#d8a868", "glow"); // small warm window
+    const mesh = b.build(mats());
+    mesh.name = "interior-swingdoor";
+    const pivot = new THREE.Group();
+    pivot.add(mesh);
+    const h0 = (o.axis === "x" ? o.x : o.z) - o.w / 2 + 0.05;
+    // rotating local +x by θ gives (cos θ, -sin θ): axis "x" (wall along x) leaf +x from the hinge; axis "z" base yaw π/2
+    // turns it to -z (hinge at the high end). Either way base - swing·π/2 swings it toward +z / +x for swing = 1.
+    if (o.axis === "x") pivot.position.set(h0, 0, o.z);
+    else {
+      pivot.position.set(o.x, 0, h0 + lw);
+      pivot.rotation.y = Math.PI / 2;
+    }
+    const base = pivot.rotation.y;
+    c.root.add(pivot);
+    out.push({ x: o.x, z: o.z, axis: o.axis, pivot, full: base - o.swing * Math.PI / 2, open: 0, held: 0, nagT: 0 });
+    pivot.userData.base = base;
+  }
+  return out;
 }
 function roomOwning(lay: InteriorLayout, o: { x: number; z: number }): Room | undefined {
   // the first room whose boundary contains the opening
@@ -1581,6 +1629,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));
+  const doors = swingDoors(c); // (saunaseat)
 
   // lights: always 4 point lights (unused at 0) so every interior shares the same shader programs
   const lights: BuiltInterior["lights"] = [];
@@ -1596,6 +1645,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
   return {
     root,
     anims: c.anims,
+    doors, // (saunaseat)
     lights,
     dispose() {
       root.traverse((o) => {

@@ -54,6 +54,7 @@ import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
 import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
 import { aimAt, AIM_STEAL, SWITCH_S } from "../player/actions"; // (interact) stable E target
 import { toLook } from "../net/identity"; // (mpsync) stand-in bouncer carrying a remote player out
+import { MEET_ID, MEET_NAME, meetDoor, meetMarker } from "./meetroom"; // (meetroom)
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -218,6 +219,8 @@ export class InteriorSystem {
   afterDraw: ((figs: IndoorFigure[]) => void) | null = null;
   /** (coat) the coat check counter: prompt label + E (src/player/coatCheck.ts) */
   coatHook: { label(s: SimState): string; use(s: SimState): void } | null = null;
+  /** (meetroom) Kokoustila Poro points (stand-up screen etc., interiors/meetroom.ts Standup): label null / use false = not ours */
+  meetHook: { label(p: Point, s: SimState): string | null; use(p: Point, s: SimState): boolean } | null = null;
   private figs: IndoorFigure[] = [];
   private remotes: () => Iterable<RemoteLike> = () => [];
   private selfId: () => number = () => -1;
@@ -242,6 +245,7 @@ export class InteriorSystem {
     o.parent.append(this.fadeEl);
     this.bubbles = new Bubbles(document.body);
     this.setupMokki();
+    this.setupMeet(); // (meetroom)
     addBandPoster(o.world, o.outdoor);
     // (barfight)
     this.fight = new BarFight({
@@ -321,6 +325,14 @@ export class InteriorSystem {
       }
     }
     return best;
+  }
+
+  /** (meetroom) the conference wing door of your hotel: Kokoustila Poro (interiors/meetroom.ts) */
+  private setupMeet(): void {
+    const m = meetDoor(this.o.world);
+    if (!m) return;
+    this.extra.push({ id: MEET_ID, name: MEET_NAME, kind: "hotel", door: m.door, yaw: m.yaw });
+    this.o.outdoor.add(meetMarker(this.o.world, m));
   }
 
   /** Pick a cabin near the village as your friend's mökki, with a lantern and a sign outside. */
@@ -643,6 +655,7 @@ export class InteriorSystem {
     if (t.p.kind === "bed" && s.clockShared) label = "Power nap (online: the world never sleeps)"; // (clock)
     if (t.p.kind === "jukebox") label += ` (now: ${esc(this.music.currentName || "house playlist")})`;
     if (t.p.kind === "coat" && this.coatHook) label = this.coatHook.label(s); // (coat)
+    if (this.meetHook) label = this.meetHook.label(t.p, s) ?? label; // (meetroom)
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
@@ -720,6 +733,7 @@ export class InteriorSystem {
       const lines = POINT_LINES[k] ?? ["..."];
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
+    if (this.meetHook?.use(p, s)) return; // (meetroom) stand-up screen, whiteboard, flip chart, phone, pulla
     if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) { const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n); return H.openMenu(lay.name, m.sub, m.items, m.line); } // (tuikku) its own food line / bar menus
     switch (p.kind) {
       case "exit":

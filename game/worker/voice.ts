@@ -11,7 +11,7 @@
  * Vars (optional): VOICE_MONTH_GB (default 700, rolling 30 days), VOICE_DAY_GB (default 25).
  * Dev only: VOICE_DEV_TURN = "turn:127.0.0.1:3478|user|pass" hands out that static TURN server instead (local tests).
  *
- * Guard: every credential reserves its worst-case egress (proto.ts VOICE_RESERVE_BYTES) in a ledger kept by one
+ * Guard: every credential reserves its worst-case egress (proto.ts voiceReserveBytes) in a ledger kept by one
  * dedicated Room instance (name "~voice-budget", which cleanRoom() can never produce, so no player can join it).
  * When a cap would be crossed, no new credentials are minted ("resting") and existing ones expire within the TTL.
  */
@@ -30,7 +30,7 @@ import {
   VOICE_DAY_GB,
   VOICE_MONTH_GB,
   VOICE_PAIR_KEEP_MS,
-  VOICE_RESERVE_BYTES,
+  voiceReserveBytes,
   VOICE_SERVER_RANGE_CM,
   VOICE_TTL_S,
   type BudgetState,
@@ -175,7 +175,7 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       if (rb.tok < 1) return R.send(ws, ["I", 0, "rate"]), true;
       rb.tok -= 1;
       v.credT = now;
-      void mint(R.env).then((r) => {
+      void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => { // (meetroom) the interior sizes the reservation
         if (!c.a.v) return; // turned off meanwhile
         if (r.ok) {
           v.turnUser = r.user;
@@ -263,7 +263,7 @@ export function voiceOff(R: VoiceRoom, ws: WebSocket | null, c: VConn, announce:
 
 type Mint = { ok: true; ice: unknown[]; user: string } | { ok: false; why: "unavailable" | "resting" };
 
-async function mint(env: VoiceEnv): Promise<Mint> {
+async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
   if (!VOICE_SERVER_ON) return { ok: false, why: "unavailable" };
   if (env.VOICE_DEV_TURN) {
     const [url, username, credential] = env.VOICE_DEV_TURN.split("|");
@@ -274,7 +274,7 @@ async function mint(env: VoiceEnv): Promise<Mint> {
   // the guard first: reserve the worst case this credential could cost
   try {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
-    const r = await stub.fetch("https://voice/voice-budget", { method: "POST", body: JSON.stringify({ bytes: VOICE_RESERVE_BYTES }) });
+    const r = await stub.fetch("https://voice/voice-budget", { method: "POST", body: JSON.stringify({ bytes: voiceReserveBytes(interior) }) /* (meetroom) more peers there */ });
     const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
     if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };
   } catch {

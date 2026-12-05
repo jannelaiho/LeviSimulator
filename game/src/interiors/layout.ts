@@ -13,6 +13,7 @@ import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { CLUB_BUILDERS } from "./clubs"; // (clubs) one floor plan per club concept
 import { TUIKKU_ENABLED } from "../world/tuikkuFlag"; // (tuikku)
 import { isTuikku, tuikkuLayout } from "./tuikku"; // (tuikku) the panorama restaurant's own floor plan
+import { MEET_ID, meetLayout } from "./meetroom"; // (meetroom) the conference room in your hotel's conference wing
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -66,7 +67,9 @@ export type PointKind =
   /** (venues) club coat check, gas-station slot machine, pub quiz board, song book, crab tank */
   | "coat" | "slots" | "quiz" | "songbook" | "tank"
   /** (clubs) club signature spots (interiors/clubFx.ts) */
-  | "danceoff" | "photo" | "roundbell" | "luge" | "bassbin" | "bottle";
+  | "danceoff" | "photo" | "roundbell" | "luge" | "bassbin" | "bottle"
+  /** (meetroom) Kokoustila Poro: stand-up screen, whiteboard, flip chart, conference phone, coffee + pulla (interiors/meetroom.ts) */
+  | "screen" | "whiteboard" | "flipchart" | "speakerphone" | "pulla";
 export interface Point {
   kind: PointKind;
   x: number;
@@ -299,6 +302,7 @@ function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   // size proportional to the building footprint, within sensible limits
   const sz = (lo: number, hi: number, k: number) => Math.round(Math.min(hi, Math.max(lo, inp.area > 0 ? Math.sqrt(inp.area) * k : (lo + hi) / 2)) * 2) / 2;
   if (TUIKKU_ENABLED && inp.kind === "restaurant" && isTuikku(inp.name)) return tuikkuLayout(inp, r, seed); // (tuikku)
+  if (inp.id === MEET_ID) return meetLayout(inp, r, seed); // (meetroom)
   switch (inp.kind) {
     case "bar":
       return bar(inp, r, seed, sz(12, 17, 0.6), sz(9.5, 12.5, 0.45));

@@ -4,6 +4,7 @@
 import {
   filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
   VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
+  meetMicLive, VOICE_MAX_PEERS, VOICE_MEET_PEERS, voicePeerLimit, voiceReserveBytes,
   validCall, activeCall, callLinked, callOp, CALL_RING_MS, CALL_RING_MIN_MS, CALL_REDIAL_MS,
 } from "../src/voice/proto.ts";
 
@@ -152,6 +153,21 @@ ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["
   ok(callOp("ring", F, D, T + 100_000).toA?.[3] === "off", "caller with voice off: told to turn it on");
   ok(callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable", "not in the room / self: unavailable");
 }
+
+// (meetroom) the meeting room keeps up to 11 connections (12 seats); everywhere else the nearest 6
+{
+  const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5 }));
+  ok(voicePeerLimit("meetroom") === VOICE_MEET_PEERS && VOICE_MEET_PEERS === 11 && voicePeerLimit("") === VOICE_MAX_PEERS && voicePeerLimit("bar") === VOICE_MAX_PEERS && voicePeerLimit(undefined) === VOICE_MAX_PEERS, "peer limit: 11 in meetroom, 6 elsewhere");
+  ok(pickPeers(twelve, new Set(), voicePeerLimit("meetroom")).size === 11 && pickPeers(twelve, new Set(), voicePeerLimit("")).size === 6, "a full stand-up table: all 11 others connected in meetroom, the nearest 6 elsewhere");
+  ok(voiceReserveBytes("meetroom") === voiceReserveBytes("") * 12 / 7 && voiceReserveBytes("") === VOICE_RESERVE_BYTES, "meetroom credentials reserve for 11 peers + a call (12/7 of the normal)");
+}
+
+// (meetroom) open mic in the meeting room: live only inside, with the option on, not muted, with a microphone
+ok(meetMicLive(true, true, false, true), "in the room + option on + not muted: sending");
+ok(!meetMicLive(false, true, false, true), "outside the room: not sending (push-to-talk again)");
+ok(!meetMicLive(true, false, false, true), "option off (the default): not sending");
+ok(!meetMicLive(true, true, true, true), "muted with T / TALK: not sending");
+ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

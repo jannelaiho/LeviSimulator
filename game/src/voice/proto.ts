@@ -39,6 +39,24 @@ export const VOICE_CRED_MIN_MS = 20_000;
 /** worst-case egress one credential can cause in its lifetime, for the budget guard (bytes):
  *  TTL × peers × 2 billed legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) */
 export const VOICE_RESERVE_BYTES = VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000; // (call) + 1: a call partner on top of the nearest
+/** (meetroom) the team meeting room (src/interiors/meetroom.ts, 12 seats): everyone at the table hears everyone */
+export const VOICE_MEET_ROOM = "meetroom";
+export const VOICE_MEET_PEERS = 11;
+/**
+ * (meetroom) Open mic in the meeting room (the player's own choice, persisted, default off): while they are inside
+ * the room with it on and not muted (T / TALK toggles mute there) their microphone is live without holding T.
+ */
+export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
+  return inMeet && optOn && !muted && hasMic;
+}
+/** (meetroom) how many voice connections a player keeps, by the interior they are in */
+export function voicePeerLimit(interior?: string | null): number {
+  return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;
+}
+/** (meetroom) the budget reservation for a credential minted for a player in this interior */
+export function voiceReserveBytes(interior?: string | null): number {
+  return VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000;
+}
 /** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
 export const VOICE_MONTH_GB = 700;
 export const VOICE_DAY_GB = 25;

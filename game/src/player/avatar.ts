@@ -3,6 +3,7 @@
  * sim's PlayerState every render frame. Walk/run cycle, drunk stumble, ski stance with tuck and lean,
  * snowplough, flailing in the air, yard-sale crash, seated on chairlifts / gondolas, towed on T-bars.
  */
+import { localFightPose } from "../combat/localPose"; // (fight2)
 import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
@@ -16,7 +17,9 @@ import { playerShirt, shirtLook } from "../npc/shirt"; // (coat)
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
 import { peePose } from "./emotes"; // (pee)
+import { benchPose } from "./sit"; // (sit)
 import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
+import { climbPoseLocal } from "./climbPose"; // (climb)
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
@@ -109,7 +112,7 @@ export class Avatar {
   /** (throw) wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
   toss: ((t: Pose, mode: string) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
-  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts
+  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0, twist: 0, legYaw: 0, pitchAdj: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -247,6 +250,18 @@ export class Avatar {
         t.torsoPitch = 0.1;
       }
       rate = 10;
+    } else if (mode === "drive" && this.rideRole === 1 && this.rideKind !== "snowmobile") {
+      // (passfix) a passenger in a car / van / on the kick sled seat: seated like remote passengers (src/net/remotes.ts)
+      seatedPose(t, time, 0.9, false);
+      t.crouch = 0.5;
+      rate = 10;
+    } else if (mode === "drive" && this.rideRole === 0 && (this.rideKind === "car" || this.rideKind === "taxi" || this.rideKind === "pickup")) {
+      // (passfix) at the wheel of a see-through car: the remote driver pose (src/net/remotes.ts), hands forward to the wheel
+      seatedPose(t, time, 0.9, false);
+      t.crouch = 0.5;
+      t.shL = t.shR = 0.9;
+      t.elbowL = t.elbowR = 0.7;
+      rate = 10;
     } else if (mode === "drive" && this.rideKind === "kicksled") {
       kickSledPose(t, this.rideSpeed || p.speed, time); // (sled) shared with remote riders (src/player/ridePose.ts)
       rate = 10;
@@ -257,6 +272,11 @@ export class Avatar {
     } else {
       idlePose(t, time, 5, 0);
     }
+    if (mode === "walk" && p.bench) {
+      benchPose(t, time, 0.3, p.bench.h); // (sit) on a bench / chair outdoors (src/player/sit.ts)
+      rate = 9;
+    }
+    if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk); // (climb) vault / hang / pull-up (src/player/climbPose.ts)
 
     const h = this.hold;
     if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
@@ -283,7 +303,11 @@ export class Avatar {
       t.armOutR = 0.25;
       if (mode === "ski") t.poleR = 2.9;
     }
-    if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) gunPose(t, h.gun, h.aim, h.aimPitch); // (guns) low ready .. shouldered
+    if (h.gun && h.weapon && !h.cup && (mode === "walk" || mode === "ski")) {
+      gunPose(t, h.gun, h.aim, h.aimPitch + h.pitchAdj); // (guns) low ready .. shouldered
+      t.pelvisYaw += h.legYaw; // (shoot) hips and legs keep to the walking direction
+      t.torsoYaw += h.twist - h.legYaw; // (shoot) the upper body turns with the aim
+    }
     if (h.throwAt >= 0 && (mode === "walk" || mode === "ski")) {
       // throwing a snowball / bottle (src/player/crime.ts): wind-up, release, follow-through
       throwPose(t, h.throwAt);
@@ -434,54 +458,8 @@ export class Avatar {
   /** Punch / haymaker / shove / guard / knocked-down overlays. Returns the smoothing rate. */
   private fightPose(t: Pose, b: BrawlState, time: number, rate: number): number {
     if (b.downT > 0) return rate; // knocked down: the ragdoll poses it (fallFrame)
-    const sw = b.swing;
-    if (!sw) {
-      if (b.calm < 2.5) {
-        // fists up, bouncing on the toes
-        t.shL = 1.15; t.elbowL = 2.1; t.armOutL = 0.25;
-        t.shR = 0.95; t.elbowR = 2.2; t.armOutR = 0.25;
-        t.crouch = Math.max(t.crouch, 0.1 + 0.05 * Math.sin(time * 9));
-        t.torsoPitch += 0.1;
-        return Math.max(rate, 16);
-      }
-      return rate;
-    }
-    t.expr = 1; // battle cry
-    const u = sw.t / sw.hitAt; // <1 wind-up, >=1 follow-through
-    const after = Math.min(1, (sw.t - sw.hitAt) / Math.max(0.05, sw.dur - sw.hitAt));
-    // guard arm
-    t.shL = 1.1; t.elbowL = 2.0; t.armOutL = 0.2;
-    if (sw.kind === "punch") {
-      if (u < 1) {
-        t.shR = 0.6; t.elbowR = 2.3; t.armOutR = 0.3; t.torsoYaw = 0.3;
-      } else {
-        const r = 1 - after * 0.7;
-        t.shR = 1.55 * r + 0.6 * (1 - r); t.elbowR = 0.1 + 2 * (1 - r); t.armOutR = 0.05; t.torsoYaw = -0.45 * r;
-        t.torsoPitch += 0.15 * r;
-      }
-      return 34;
-    }
-    if (sw.kind === "haymaker") {
-      if (u < 1) {
-        // big telegraphed wind-up: arm way back, lean back
-        t.shR = -0.4 - 0.4 * u; t.elbowR = 1.2; t.armOutR = 1.3; t.torsoYaw = 0.8 * u; t.torsoPitch -= 0.15 * u;
-        t.kneeL += 0.25; t.kneeR += 0.25;
-      } else {
-        const r = 1 - after;
-        t.shR = 1.45; t.elbowR = 0.25; t.armOutR = 0.7 * r + 0.2; t.torsoYaw = -0.95 * (0.3 + 0.7 * r); t.torsoPitch += 0.35 * r;
-        if (sw.miss) t.rootRoll += 0.35 * Math.sin(after * Math.PI); // overbalanced
-      }
-      return 26;
-    }
-    // shove: both palms out
-    if (u < 1) {
-      t.shL = t.shR = 1.0; t.elbowL = t.elbowR = 1.9; t.armOutL = t.armOutR = 0.25; t.torsoPitch -= 0.05;
-    } else {
-      const r = 1 - after * 0.6;
-      t.shL = t.shR = 1.5; t.elbowL = t.elbowR = 0.2 + (1 - r) * 1.5; t.armOutL = t.armOutR = 0.12; t.torsoPitch += 0.3 * r;
-      t.hipL += 0.4 * r; t.kneeL += 0.3 * r;
-    }
-    return 30;
+    // (fight2) moves, guard, dodge, hit reactions (src/combat/localPose.ts; the old punch / haymaker / shove arms live there now)
+    return localFightPose(t, b, time) ?? rate;
   }
 }
 

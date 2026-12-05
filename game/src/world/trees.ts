@@ -528,6 +528,27 @@ export class Forest {
   /** Is the point kept clear (piste, road, building, lift, prop)? */
   isBlocked: (x: number, z: number) => boolean = () => false;
 
+  /** (shoot) per small chunk: flat [x, z, visible trunk radius at the base, height] (bullets: no branches, no canopy) */
+  private shotTrunks: Float32Array[] = [];
+
+  /** (shoot) Visible trunks overlapping the circle (x, z, r): fn(tx, tz, trunk radius at the base, tree height). For bullets
+   * (src/player/guns.ts): the bare stem as drawn (spruce 0.018 w, pine 0.024 w, birch 0.02 w), not the fat walking circle. */
+  eachShotTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
+    const d = this.tdim;
+    if (!d) return;
+    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)), c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
+    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)), c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
+    for (let cz = c0z; cz <= c1z; cz++)
+      for (let cx = c0x; cx <= c1x; cx++) {
+        const a = this.shotTrunks[cz * d + cx];
+        if (!a) continue;
+        for (let i = 0; i < a.length; i += 4) {
+          const dx = a[i] - x, dz = a[i + 1] - z, m = r + a[i + 2];
+          if (dx * dx + dz * dz < m * m) fn(a[i], a[i + 1], a[i + 2], a[i + 3]);
+        }
+      }
+  }
+
   /** Trunks overlapping the circle (x, z, r): calls fn(tx, tz, trunkR, height) for each. */
   eachTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
     const d = this.tdim;
@@ -650,6 +671,15 @@ export class Forest {
       const out: number[] = [];
       types.forEach((b, t) => {
         for (let o = 0; o < b.length; o += 7) out.push(b[o], b[o + 1], (t === 2 || t === 3 ? 0.16 : 0.22) + b[o + 4] * 0.035, b[o + 5]);
+      });
+      return new Float32Array(out);
+    });
+    // (shoot) the visible stems for bullets (treeGeometry: tube radius x instance width; tykky = a snowed-in spruce)
+    this.shotTrunks = buckets.map((types) => {
+      const out: number[] = [];
+      types.forEach((b, t) => {
+        const k = t === 2 ? 0.024 : t === 3 ? 0.02 : 0.018;
+        for (let o = 0; o < b.length; o += 7) out.push(b[o], b[o + 1], Math.max(0.05, k * b[o + 4]), b[o + 5]);
       });
       return new Float32Array(out);
     });

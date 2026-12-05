@@ -133,13 +133,28 @@ export interface GunDef {
   loud: number;
   /** a slow glowing projectile instead of a hitscan (flare) */
   flare?: boolean;
+  /** (shoot) share of the kick that comes back by itself, and over how long (s) */
+  recoilBack: number;
+  recoilT: number;
+  /** (shoot) extra spread (rad) per m/s the shooter moves, and its cap */
+  bloom: number;
+  bloomMax: number;
+  /** (shoot) spread through the scope (rifle only; 0 = no scope) */
+  spreadScope: number;
+  /** (shoot) shoulder-view FOV multiplier while aimed */
+  aimFov: number;
+  /** (shoot) rounds loaded when full (0 = loads itself, the flare pistol), seconds to reload, one round at a time? */
+  mag: number;
+  reloadT: number;
+  reloadEach: boolean;
 }
 
 export const GUNS: Record<GunId, GunDef> = {
-  rifle: { range: 150, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.35, dmg: 6, push: 4.6, recoil: 0.07, price: 160, box: 10, boxPrice: 15, ammoName: "rifle rounds", snd: 0, loud: 60 },
-  shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 110, box: 10, boxPrice: 12, ammoName: "shells", snd: 1, loud: 50 },
-  flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 20, box: 3, boxPrice: 6, ammoName: "flares", snd: 2, loud: 18, flare: true },
-  pistol: { range: 60, pellets: 1, spreadAim: 0.006, spreadHip: 0.03, cycle: 0.3, dmg: 3.2, push: 2.6, recoil: 0.05, price: 90, box: 15, boxPrice: 10, ammoName: "9 mm rounds", snd: 0, loud: 45 },
+  // (shoot) rifle range 150 -> 200 m (a scoped hare at 150 m), cycle 1.35 -> 1.2 s, recoil 0.07 -> 3°, pistol 0.3 -> 0.25 s, spread aimed 0.006 -> 0.005, recoil 1.5°
+  rifle: { range: 200, pellets: 1, spreadAim: 0.002, spreadHip: 0.035, cycle: 1.2, dmg: 6, push: 4.6, recoil: 0.052, price: 160, box: 10, boxPrice: 15, ammoName: "rifle rounds", snd: 0, loud: 60, recoilBack: 0.8, recoilT: 0.3, bloom: 0.01, bloomMax: 0.04, spreadScope: 0.0005, aimFov: 0.75, mag: 5, reloadT: 0.5, reloadEach: true }, // (shoot) 4 + 1 in the chamber
+  shotgun: { range: 40, pellets: 9, spreadAim: 0.04, spreadHip: 0.07, cycle: 0.95, dmg: 1.1, push: 0.75, recoil: 0.1, price: 110, box: 10, boxPrice: 12, ammoName: "shells", snd: 1, loud: 50, recoilBack: 0.75, recoilT: 0.3, bloom: 0.006, bloomMax: 0.025, spreadScope: 0, aimFov: 0.8, mag: 5, reloadT: 0.5, reloadEach: true },
+  flaregun: { range: 25, pellets: 1, spreadAim: 0.01, spreadHip: 0.04, cycle: 2.2, dmg: 0.8, push: 1.4, recoil: 0.04, price: 20, box: 3, boxPrice: 6, ammoName: "flares", snd: 2, loud: 18, flare: true, recoilBack: 0.8, recoilT: 0.25, bloom: 0.006, bloomMax: 0.03, spreadScope: 0, aimFov: 0.85, mag: 0, reloadT: 0, reloadEach: false },
+  pistol: { range: 60, pellets: 1, spreadAim: 0.005, spreadHip: 0.03, cycle: 0.25, dmg: 3.2, push: 2.6, recoil: 0.026, price: 90, box: 15, boxPrice: 10, ammoName: "9 mm rounds", snd: 0, loud: 45, recoilBack: 0.85, recoilT: 0.15, bloom: 0.01, bloomMax: 0.04, spreadScope: 0, aimFov: 0.85, mag: 8, reloadT: 1.6, reloadEach: false },
 };
 
 /** Pose fields a gun touches (structurally matches src/npc/rig.ts Pose). */

@@ -113,6 +113,17 @@ const fire = (target, done, max = 6) =>
       cam.updateMatrixWorld(true);
       witnesses();
       g.aim = 1; // shouldered: the shot goes down the crosshair
+      // (freeze) the shot flies from the chest, not the camera: a trunk between you and it eats every round (the spot
+      // is picked away from people, so the forest in between changes run to run). Step aside like a hunter would
+      // (up to ±3 m, sideways to the line of fire) until the line is clear.
+      if (target.animal || target.moose || target.bear) {
+        const clear = () => { const sv = g.solve(); return !sv || g.cast(sv.o, sv.d, 0, sv.dist + 0.5, L.state).hit.k !== "tree"; };
+        const sx = p.x, sz = p.z, nx = -dz / d, nz = dx / d;
+        for (const off of [0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3, -3]) {
+          p.x = sx + nx * off; p.z = sz + nz * off; p.y = L.world.heightAt(p.x, p.z);
+          if (clear()) break;
+        }
+      }
       if (!g.swing("punch")) { hits.push("no gun in hand"); break; }
       shots++;
       for (let f = 0; f < 6 && !ok(); f++) await frame();

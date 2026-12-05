@@ -18,19 +18,22 @@ import type { BloodFx } from "../fx/blood";
 import { SnowPuffs } from "../fx/snowPuff";
 import type { Body, NpcSystem } from "../npc";
 import { audio } from "../audio";
-import type { Command, SimState, ToastKind } from "../sim";
+import type { Command, SimInput, SimState, ToastKind } from "../sim";
 import type { CrimeCommand } from "../sim/crime";
-import { ownedGuns } from "../sim/guns";
+import { loadedRounds, ownedGuns } from "../sim/guns";
 import type { MenuEntry } from "../sim/items";
 import { VEHICLE_SPECS } from "../sim/vehicle";
 import type { World } from "../types";
 import type { Net } from "../net";
 import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
+import { forestRegistry } from "../world/trees"; // (shoot) bullets stop at forest trunks
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { WeaponView } from "./weaponView";
 import { TOUCH } from "../ui/device"; // (mobile)
+import { Reticle } from "./reticle"; // (shoot)
+import { prefs } from "../ui/prefs"; // (shoot) aim hold / toggle
 
 export interface GunOptions {
   scene: THREE.Scene;
@@ -59,7 +62,7 @@ export interface HuntHook {
 
 type Hit =
   | { k: "none" }
-  | { k: "ground" | "wall" }
+  | { k: "ground" | "wall" | "tree" } // (shoot) tree = a forest trunk
   | { k: "body"; b: Body }
   | { k: "remote"; id: number }
   | { k: "vehicle"; v: { x: number; z: number; yaw: number; dent?: number[]; cracked?: boolean } | null }
@@ -87,6 +90,26 @@ const O = new THREE.Vector3();
 const M = new THREE.Vector3();
 const NEAR: Knockable[] = [];
 const HITTABLE: Body[] = [];
+const CAMP = new THREE.Vector3();
+const BM = new THREE.Vector3();
+const BH = new THREE.Vector3();
+const wrapA = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const CAMD = new THREE.Vector3();
+
+/**
+ * (shoot) Where a shot goes right now (GunGlue.solve): from the chest (o) along d toward `at`, the point the camera
+ * ray through the reticle lands on (or the light assist's pick from the hip). spread = cone half-angle (rad).
+ */
+export interface ShotSolve {
+  o: THREE.Vector3;
+  d: THREE.Vector3;
+  at: THREE.Vector3;
+  /** distance from the chest to `at` (m); camera ray: what it landed on ("none" = sky / beyond 300 m) */
+  dist: number;
+  look: Hit["k"];
+  spread: number;
+  assisted: boolean;
+}
 
 /** Ray (o + d t) vs an upright cylinder at (cx, cz), radius r, from y0 to y1. Entry t (>= t0) or -1. */
 function rayCyl(o: THREE.Vector3, d: THREE.Vector3, t0: number, cx: number, y0: number, cz: number, r: number, y1: number): number {
@@ -138,10 +161,17 @@ export class GunGlue {
   private net: Net | null = null;
   /** RMB / G held */
   private aimHeld = false;
-  /** LMB / F held with a gun drawn: keeps firing at the gun's cycle rate */
+  /** LMB / F held with a gun drawn (shoot: no longer auto-fires; one shot per press) */
   private triggerHeld = false;
-  /** eased 0..1 */
+  /** (shoot) a pistol press shortly before the slide is back: fires when it is */
+  private queued = false;
+  /** (shoot) recoil still to come back by itself (rad) and how fast (1/s) */
+  private recoilP = 0;
+  private recoilY = 0;
+  private recoilRate = 10;
+  /** eased 0..1 ((shoot) a critically damped spring: ~0.18 s to 90% in, ~0.15 s out) */
   aim = 0;
+  private aimV = 0;
   /** seconds until the next shot can go (bolt / pump / reload) */
   private cd = 0;
   private emptyT = 0;
@@ -151,7 +181,36 @@ export class GunGlue {
   private flash: THREE.Sprite;
   private flashT = 0;
   private flares: Flare[] = [];
-  private cross: HTMLDivElement;
+  /** (shoot) the reticle (was a fixed 22 px cross) */
+  private ret: Reticle;
+  private probeT = 0;
+  private probeSol: ShotSolve | null = null;
+  private probe = { dashed: false, stop: null as THREE.Vector3 | null, lowered: false };
+  /** (shoot) bodies hit by the last shot, watched for a moment: knocked down / killed upgrades the tick */
+  private watch: Body[] = [];
+  private watchT = 0;
+  /** (shoot) shots fired (tests / debug) */
+  fired = 0;
+  /** (shoot) the pose: barrel correction (torso yaw, arm pitch; integrated from the barrel's error), legs, lowered gun */
+  private adjY = 0;
+  private adjP = 0;
+  private legYaw = 0;
+  private lowK = 0;
+  private poseGun: GunId | null = null;
+  /** (shoot) the rifle scope: magnification asked for (0 = off, 4, 8) and the eased 0..1 */
+  private scopeMag = 0;
+  private scopeK = 0;
+  /** (shoot) sway: the offset applied to the view last frame (rad), out of breath 0..1, Shift held, breath held (s), wobble left (s) */
+  private swayY = 0;
+  private swayP = 0;
+  private winded = 0;
+  private shiftHeld = false;
+  private breath = 0;
+  private wobble = 0;
+  private breathSpent = false;
+  private clock = 0;
+  /** (shoot) reloading: which gun, seconds into this round / magazine, how long it takes */
+  private reload: { id: GunId; t: number; dur: number } | null = null;
   private ammoEl: HTMLDivElement;
   private lastHudKey = "";
   /** tests / debug: what the last shot did */
@@ -168,38 +227,146 @@ export class GunGlue {
     this.group.add(this.flash);
     // crosshair + rounds left (only while a gun is drawn)
     const st = document.createElement("style");
-    st.textContent = `.gun-cross{position:fixed;left:50%;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:30;opacity:0;transition:opacity .12s}
-.gun-cross:before,.gun-cross:after{content:"";position:absolute;background:rgba(255,255,255,.85);box-shadow:0 0 2px rgba(0,0,0,.8)}
-.gun-cross:before{left:10px;top:0;width:2px;height:22px}.gun-cross:after{top:10px;left:0;height:2px;width:22px}
-.gun-cross i{position:absolute;left:9px;top:9px;width:4px;height:4px;background:#ff5a3a;border-radius:2px}
-.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);pointer-events:none;z-index:30;display:none}`;
+    st.textContent = `.gun-ammo{position:fixed;right:16px;bottom:268px;padding:6px 9px 4px;background:var(--plate);font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);pointer-events:none;z-index:30;display:none}`;
     document.head.append(st);
-    this.cross = document.createElement("div");
-    this.cross.className = "gun-cross";
-    this.cross.append(document.createElement("i"));
+    this.ret = new Reticle(o.hudRoot);
     this.ammoEl = document.createElement("div");
     this.ammoEl.className = "gun-ammo";
-    o.hudRoot.append(this.cross, this.ammoEl);
+    o.hudRoot.append(this.ammoEl);
     // hold RMB / G to aim (the shove they'd otherwise be is swallowed in swing())
     const locked = () => !!document.pointerLockElement;
     const keysOk = () => locked() || TOUCH; // (mobile) no pointer lock on touch: the Aim / Hit buttons send G / F
     document.addEventListener("mousedown", (e) => {
-      if (e.button === 2 && locked() && this.drawn()) this.aimHeld = true;
+      if (e.button === 2 && locked() && this.drawn()) this.aimHeld = prefs.aimToggle ? !this.aimHeld : true; // (shoot) "Aim: hold / toggle"
       if (e.button === 0 && locked() && this.drawn()) this.triggerHeld = true;
+      if (e.button === 1 && locked() && this.drawn() && this.rig) { // (shoot) middle mouse: the other shoulder
+        e.preventDefault();
+        this.swapShoulder();
+      }
     });
     document.addEventListener("mouseup", (e) => {
-      if (e.button === 2) this.aimHeld = false;
+      if (e.button === 2 && !prefs.aimToggle) this.aimHeld = false;
       if (e.button === 0) this.triggerHeld = false;
     });
+    // (shoot) the wheel while aiming the rifle: up = scope x4, again x8; down = back out
+    window.addEventListener("wheel", (e) => {
+      if (!locked() || this.aim < 0.5 || this.drawn() !== "rifle" || !e.deltaY) return;
+      if (e.deltaY < 0) this.scopeMag = this.scopeMag === 0 ? 4 : 8;
+      else this.scopeMag = this.scopeMag === 8 ? 4 : 0;
+    }, { passive: true });
     window.addEventListener("keydown", (e) => {
-      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn()) this.aimHeld = true;
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true; // (shoot) hold your breath
+      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
       if (e.code === "KeyF" && !e.repeat && keysOk() && this.drawn()) this.triggerHeld = true;
     });
     window.addEventListener("keyup", (e) => {
-      if (e.code === "KeyG") this.aimHeld = false;
+      if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = false;
+      if (e.code === "KeyG" && !(prefs.aimToggle && !TOUCH)) this.aimHeld = false;
       if (e.code === "KeyF") this.triggerHeld = false;
     });
-    window.addEventListener("blur", () => (this.aimHeld = this.triggerHeld = false));
+    window.addEventListener("blur", () => (this.aimHeld = this.triggerHeld = this.shiftHeld = false));
+  }
+
+  // ------------------------------------------------------------------ (shoot) for other inputs (touch buttons later)
+
+  /** Hold the aim (true) or let go. */
+  setAim(on: boolean): void {
+    this.aimHeld = on && !!this.drawn();
+  }
+
+  /** One trigger press with the drawn gun (false = no gun drawn). */
+  fireOnce(): boolean {
+    const s = this.o.getState();
+    const id = this.drawn(s);
+    if (!id) return false;
+    this.fire(s, id);
+    return true;
+  }
+
+  /** The scope is up (rifle, aimed, wheel up). */
+  get scoped(): boolean {
+    return this.scopeK > 0.5;
+  }
+
+  /** Hold the breath (true) / breathe (false): the same as holding Shift while aimed (steady 3 s, then a 2 s wobble). */
+  setBreath(on: boolean): void {
+    this.shiftHeld = on;
+  }
+
+  /** The other shoulder for the aiming camera (middle mouse). */
+  swapShoulder(): void {
+    if (this.rig && this.drawn()) this.rig.side = -this.rig.side;
+  }
+
+  /**
+   * The drawn gun's rounds: mag = loaded, size = a full magazine (0 = none: the flare pistol), spare = the rest you
+   * carry; null = no gun drawn. A reload would do something when size > 0, mag < size and spare > 0.
+   */
+  ammo(): { mag: number; size: number; spare: number; gun: GunId } | null {
+    const s = this.o.getState();
+    const id = this.drawn(s);
+    if (!id) return null;
+    const total = s.crime?.guns?.[id] ?? 0, mag = loadedRounds(s, id);
+    return { mag, size: GUNS[id].mag, spare: total - mag, gun: id };
+  }
+
+  /** Scope magnification: 0 (off), 4 or 8 (rifle, while aimed; tests / touch). */
+  setScope(mag: 0 | 4 | 8): void {
+    this.scopeMag = mag;
+  }
+
+  /** (shoot) main.ts: R with a gun drawn reloads (true = R was ours; R stays the throw key otherwise). */
+  reloadKey(): boolean {
+    const s = this.o.getState();
+    const id = this.drawn(s);
+    if (!id) return false;
+    this.startReload(s, id);
+    return true;
+  }
+
+  get reloading(): boolean {
+    return !!this.reload;
+  }
+
+  private startReload(s: SimState, id: GunId): void {
+    const def = GUNS[id];
+    if (!def.mag || this.reload) return;
+    const total = s.crime?.guns?.[id] ?? 0;
+    if (loadedRounds(s, id) >= Math.min(def.mag, total)) return;
+    this.reload = { id, t: 0, dur: def.reloadT };
+    this.cd = Math.max(this.cd, def.reloadT); // the hands are busy (tests wait on cd too)
+    audio.play("gunAction", null, { gain: 0.45, variant: id === "pistol" ? 2 : id === "shotgun" ? 1 : 0, pitch: 1.15 });
+  }
+
+  /** (shoot) per frame: a round in every reloadT (rifle, shotgun: a shot interrupts), or the whole magazine (pistol). */
+  private reloadPass(s: SimState, id: GunId | null, step: number): void {
+    const r = this.reload;
+    if (!r) return;
+    if (id !== r.id) return void (this.reload = null);
+    r.t += step;
+    if (r.t < r.dur) return;
+    const def = GUNS[r.id];
+    const total = s.crime?.guns?.[r.id] ?? 0;
+    if (def.reloadEach) {
+      this.cmd({ a: "gun", op: "load", w: r.id });
+      const now = loadedRounds(s, r.id) + 1; // the command lands on the next sim step
+      if (now < Math.min(def.mag, total)) {
+        r.t = 0;
+        audio.play("gunAction", null, { gain: 0.35, variant: r.id === "shotgun" ? 1 : 0, pitch: 1.3 });
+      } else this.reload = null;
+    } else {
+      this.cmd({ a: "gun", op: "loadAll", w: r.id });
+      this.reload = null;
+    }
+    if (!this.reload) this.cd = Math.max(this.cd, 0.15); // the rounds reach the sim state on its next step
+  }
+
+  /** (shoot) main.ts, every sim tick after controls.sample: shouldered = slow walk, no sprint, facing kept by us; a jump
+   * lets go of the aim (press again to aim). */
+  steer(inp: SimInput): void {
+    const s = this.o.getState();
+    if (inp.jump && this.aimHeld && s.player.mode === "walk") this.aimHeld = false;
+    inp.aim = this.aim > 0.3 && s.player.mode === "walk" && !!this.drawn(s);
   }
 
   /** main.ts: the third-person camera (aiming, recoil, where the crosshair points). */
@@ -217,11 +384,14 @@ export class GunGlue {
     this.o.commands.push({ type: "crime", cmd: c });
   }
 
+  /** (shoot) main.ts: true while the gun can't be used (riding a reindeer: src/player/reindeerRide.ts) */
+  busy: () => boolean = () => false;
+
   /** The gun in hand, outdoors and usable (null otherwise). */
   drawn(s = this.o.getState()): GunId | null {
     const id = s.crime?.weapon?.id;
     const m = s.player.mode;
-    if (!isGun(id) || s.interior || (m !== "walk" && m !== "ski")) return null;
+    if (!isGun(id) || s.interior || (m !== "walk" && m !== "ski") || this.busy()) return null;
     return id;
   }
 
@@ -238,9 +408,23 @@ export class GunGlue {
 
   private fire(s: SimState, id: GunId): void {
     const p = s.player;
-    if ((s.brawl?.downT ?? 0) > 0 || this.cd > 0) return;
+    if ((s.brawl?.downT ?? 0) > 0) return;
+    if (this.cd > 0) {
+      if (id === "pistol" && this.cd < 0.1) this.queued = true; // (shoot) a press just before the slide is back
+      return;
+    }
     const def = GUNS[id];
     const ammo = s.crime?.guns?.[id] ?? 0;
+    // (shoot) the magazine: a shot stops a round-by-round reload; mid-magazine-change (pistol) the trigger does nothing
+    if (this.reload) {
+      if (def.reloadEach && loadedRounds(s, id) > 0) (this.reload = null), (this.cd = 0);
+      else return;
+    }
+    if (ammo > 0 && def.mag && loadedRounds(s, id) <= 0) {
+      audio.play("gunAction", null, { gain: 0.6, variant: 2 }); // click: empty magazine, so reload
+      this.startReload(s, id);
+      return;
+    }
     if (ammo <= 0) {
       this.cd = 0.35;
       audio.play("gunAction", null, { gain: 0.6, variant: 2 });
@@ -251,28 +435,17 @@ export class GunGlue {
       return;
     }
     this.cd = def.cycle;
+    this.fired++;
     const wi = weaponIndex(id);
-    const aimed = this.aim > 0.6;
-    // where the shot starts and where it goes
+    // (shoot) where the shot starts and where it goes: from the chest to the point under the reticle (hip or aimed alike;
+    // was: aimed > 0.6 down the camera ray, else flat from the chest at the nearest body in an 18° cone)
     const muzzle = this.o.view.muzzlePos(new THREE.Vector3()) ?? new THREE.Vector3(p.x - Math.sin(p.yaw) * 0.7, p.y + 1.35, p.z - Math.cos(p.yaw) * 0.7);
-    const chest = new THREE.Vector3(p.x, p.y + 1.35, p.z);
-    const origin = new THREE.Vector3();
-    const dir = new THREE.Vector3();
-    let t0 = 0;
-    if (aimed && this.camera) {
-      // down the crosshair: from the camera, starting level with the player
-      this.camera.getWorldDirection(dir);
-      origin.copy(this.camera.position);
-      t0 = Math.max(0, V.copy(chest).sub(origin).dot(dir));
-    } else {
-      origin.copy(chest);
-      // from the hip: turn to where the camera looks (the faint crosshair), then a light aim assist
-      if (this.rig && this.camera) p.yaw = this.rig.yaw;
-      const tgt = this.hipTarget(p.x, p.z, p.yaw, def.range);
-      if (tgt) dir.copy(tgt).sub(origin).normalize();
-      else dir.set(-Math.sin(p.yaw), 0.02, -Math.cos(p.yaw)).normalize();
-    }
-    const spread = aimed ? def.spreadAim : def.spreadHip;
+    const sol = this.solve(s, id)!;
+    const origin = sol.o.clone();
+    const dir = sol.d.clone();
+    const t0 = 0;
+    if (this.aim < 0.3) p.yaw = Math.atan2(-dir.x, -dir.z); // from the hip: the body turns to the shot
+    const spread = sol.spread;
     const yawOut = Math.atan2(-dir.x, -dir.z), pitchOut = Math.asin(Math.max(-1, Math.min(1, dir.y)));
 
     // effects: flash, bang, echo, the bolt / pump
@@ -282,10 +455,15 @@ export class GunGlue {
       audio.play("gunshot", null, { gain: 0.35, variant: 3, delay: 0.55 + Math.random() * 0.5 }); // off the fell
       if (id !== "pistol") audio.play("gunAction", null, { gain: 0.5, variant: id === "shotgun" ? 1 : 0, delay: id === "shotgun" ? 0.3 : 0.5 }); // (a pistol cycles itself)
     }
-    // recoil: the view kicks up a little
+    // (shoot) recoil: the view kicks up, then most of it comes back by itself (was: kicked and stayed)
     if (this.rig) {
-      this.rig.pitch -= def.recoil * (aimed ? 1 : 0.5);
-      this.rig.yaw += (Math.random() - 0.5) * def.recoil * 0.3;
+      const kick = def.recoil * (0.6 + 0.4 * this.aim);
+      const side = (Math.random() - 0.5) * kick * 0.3;
+      this.rig.pitch -= kick;
+      this.rig.yaw += side;
+      this.recoilP += kick * def.recoilBack;
+      this.recoilY += side * def.recoilBack;
+      this.recoilRate = 3 / def.recoilT; // ~95% of the return within recoilT
     }
     this.net?.sendShot(wi, yawOut, pitchOut);
     this.hunt?.shot(p.x, p.z, id, false); // (hunt) the whole wood hears it
@@ -294,7 +472,9 @@ export class GunGlue {
     let people = false, police = false, deer = false, bear = false;
     let reach = 0; // (huntheat) how far (m, from the shooter) the farthest pellet / bullet got
     if (def.flare) {
-      this.launchFlare(muzzle, dir, false);
+      // (shoot) the flare leaves the muzzle toward the reticle's point
+      const fd = sol.dist > 3 ? V.copy(sol.at).sub(muzzle).normalize() : dir;
+      this.launchFlare(muzzle, fd, false);
     } else {
       // pellets: each its own ray; hits on the same thing add up
       const perBody = new Map<Body, { n: number; x: number; y: number; z: number; d: number }>();
@@ -331,14 +511,23 @@ export class GunGlue {
             break;
           case "ground":
           case "wall":
-            if (i < 3) this.puffs.spawn(M.x, M.z, id === "rifle" ? 0.5 : 0.25, -D.x, -D.z, M.y);
+          case "tree": // (shoot)
+            if (i < 3) this.puffs.spawn(M.x, M.z, (id === "rifle" ? 0.5 : 0.25) * this.nearScale(M, 12, 0.35), -D.x, -D.z, M.y); // (shoot) smaller right under the camera
             if (i < 2 && hit.k === "wall") audio.play("clack", { x: M.x, y: M.y, z: M.z }, { gain: 0.4, pitch: 1.6 });
+            if (i < 2 && hit.k === "tree") audio.play("thump", { x: M.x, y: M.y, z: M.z }, { gain: 0.5, pitch: 1.5 }); // (shoot) into the wood
             if (i === 0) hits.push(hit.k);
             break;
         }
       }
+      // (shoot) hit feedback at the reticle: a tick now, a kill tick if it goes down (checked over the next frames)
+      if (perBody.size || perRemote.size) {
+        this.ret.hit(perRemote.size > 0);
+        audio.play("thump", null, { gain: 0.22, pitch: 2.3 });
+        this.watch = [...perBody.keys()];
+        this.watchT = 0.4;
+      }
       for (const [b, e] of perBody) {
-        const fall = Math.max(0.25, 1 - e.d / def.range); // pellets / bullets lose punch with distance
+        const fall = Math.max(0.25, 1 - e.d / Math.min(def.range, 150)); // pellets / bullets lose punch with distance ((shoot) the rifle's longer reach keeps its old falloff)
         const k = e.n * fall;
         const kind = b.kind as string;
         const fx = D.x, fz = D.z, fl = Math.hypot(fx, fz) || 1;
@@ -368,6 +557,7 @@ export class GunGlue {
         }
         people = true;
         if (b.role === "police") police = true;
+        if (r.knockedDown) this.ret.killed(); // (shoot)
         hits.push(`${b.role ?? "body"}${r.knockedDown ? ":down" : r.hit ? ":hit" : ""}`);
         this.o.blood.burst(e.x, e.y, e.z, fx / fl, fz / fl, Math.min(1.6, 0.6 + k * 0.5));
         if (r.hit) this.o.blood.bleed(this.o.follow(b), 20);
@@ -386,18 +576,165 @@ export class GunGlue {
     this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread); // (huntheat) + the line of fire
   }
 
-  /** Hip fire: the nearest person / animal / player in a narrow cone ahead (chest height). */
-  private hipTarget(x: number, z: number, yaw: number, range: number): THREE.Vector3 | null {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    let best: THREE.Vector3 | null = null, bd = Math.min(range, 45);
-    const consider = (tx: number, ty: number, tz: number) => {
-      const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz);
-      if (d < 0.8 || d > bd || (dx * fx + dz * fz) / d < 0.95) return;
-      bd = d;
+  /**
+   * (shoot) The shot as it would go right now: the camera ray through the reticle finds the point it lands on (from the
+   * player's depth on, so nothing between the camera and the player counts); the shot goes from the chest to that
+   * point. From the hip a light assist may pull to a body within a couple of degrees of the reticle, never a person
+   * when an animal is that close, and never when the reticle is already on something alive.
+   */
+  solve(s = this.o.getState(), id: GunId | null = this.drawn(s), out?: ShotSolve): ShotSolve | null {
+    if (!id) return null;
+    const p = s.player, def = GUNS[id];
+    const r = out ?? { o: new THREE.Vector3(), d: new THREE.Vector3(), at: new THREE.Vector3(), dist: 0, look: "none" as Hit["k"], spread: 0, assisted: false };
+    r.o.set(p.x, p.y + 1.35, p.z);
+    r.assisted = false;
+    if (this.camera) {
+      this.camera.getWorldPosition(CAMP);
+      this.camera.getWorldDirection(CAMD);
+    } else {
+      CAMP.set(p.x, p.y + 1.6, p.z);
+      CAMD.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+    }
+    const t0 = Math.max(0, V.copy(r.o).sub(CAMP).dot(CAMD));
+    const reach = t0 + Math.max(def.range * 1.5, 200);
+    const c = this.cast(CAMP, CAMD, t0, reach, s);
+    r.look = c.hit.k;
+    r.at.copy(CAMP).addScaledVector(CAMD, c.hit.k === "none" ? t0 + 300 : c.t);
+    const alive = c.hit.k === "body" || c.hit.k === "remote";
+    if (!alive && this.aim < 0.5) {
+      const tgt = this.assist(CAMP, CAMD, (1 - this.aim * 2) * 0.045, Math.min(def.range, 40), c.hit.k === "none" ? 1e9 : c.t + 1);
+      if (tgt) {
+        r.at.copy(tgt);
+        r.assisted = true;
+      }
+    }
+    r.d.copy(r.at).sub(r.o);
+    r.dist = r.d.length();
+    if (r.dist < 1e-3) r.d.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+    else r.d.multiplyScalar(1 / r.dist);
+    r.spread = this.spreadNow(s, id);
+    return r;
+  }
+
+  /** (shoot) Cone half-angle now: from the hip .. aimed with aim 0..1, plus bloom with how fast you move. */
+  spreadNow(s: SimState, id: GunId): number {
+    const p = s.player, def = GUNS[id];
+    const a = Math.max(0, Math.min(1, this.aim));
+    const aimed = def.spreadScope > 0 ? def.spreadAim + (def.spreadScope - def.spreadAim) * Math.min(1, this.scopeK) : def.spreadAim;
+    return def.spreadHip + (aimed - def.spreadHip) * a + Math.min(def.bloomMax, def.bloom * Math.hypot(p.vx, p.vz));
+  }
+
+  /**
+   * (shoot) Where the gun points: the upper body turns to the camera's heading at once (the hips catch up in update),
+   * the legs keep to the walking direction, and the barrel's own error (muzzle line vs the line to the aim point) is
+   * integrated into a torso yaw / arm pitch correction, so it converges on the aim point whatever the arm keyframes do.
+   */
+  private posePass(s: SimState, id: GunId | null, dt: number, paused: boolean): void {
+    const av = this.o.avatar.hold, p = s.player, rig = this.rig;
+    if (id !== this.poseGun) (this.poseGun = id), (this.adjY = this.adjP = 0);
+    const k = Math.min(1, this.aim * 2);
+    // legs: toward where you walk (backwards: facing the aim, stepping back), within ±1 rad
+    let leg = 0;
+    const sp = Math.hypot(p.vx, p.vz);
+    if (id && p.mode === "walk" && sp > 0.6 && k > 0) {
+      let rel = wrapA(Math.atan2(-p.vx, -p.vz) - p.yaw);
+      if (Math.abs(rel) > Math.PI / 2) rel = wrapA(rel + Math.PI);
+      leg = Math.max(-1, Math.min(1, rel)) * k;
+    }
+    this.legYaw += (leg - this.legYaw) * (1 - Math.exp(-dt / 0.15));
+    av.legYaw = this.legYaw;
+    const ff = id && rig ? wrapA(rig.yaw - p.yaw) * k : 0;
+    // the barrel's error, from this frame's gun (the hand frame is rebuilt from the pose just drawn)
+    if (id && !paused && dt > 0 && this.aim > 0.6 && this.lowK < 0.2 && this.probeSol) {
+      const m = this.o.view.muzzlePos(BM);
+      const bd = m && this.o.view.barrelDir(BH);
+      if (m && bd) {
+        const bx = bd.x, by = bd.y, bz = bd.z, bl = Math.hypot(bx, by, bz);
+        const at = this.probeSol.at;
+        const wx = at.x - m.x, wy = at.y - m.y, wz = at.z - m.z, wl = Math.hypot(wx, wy, wz);
+        if (bl > 1e-3 && wl > 1.5) {
+          const ey = wrapA(Math.atan2(-wx, -wz) - Math.atan2(-bx, -bz));
+          const ep = Math.asin(wy / wl) - Math.asin(by / bl);
+          const g = Math.min(1, dt * 16);
+          this.adjY = Math.max(-0.6, Math.min(0.6, this.adjY + ey * g));
+          this.adjP = Math.max(-0.6, Math.min(0.6, this.adjP + ep * g));
+        }
+      }
+    }
+    // (shoot) one-handed guns: the wrist lays the barrel on the aim point (src/player/weaponView.ts placeHeld)
+    const oneHand = id === "pistol" || id === "flaregun";
+    this.o.view.aimAt = oneHand && this.probeSol ? this.probeSol.at : null;
+    this.o.view.aimK = oneHand ? Math.max(0, this.aim * 2 - 1) * (1 - this.lowK) : 0;
+    av.twist = ff + this.adjY * k;
+    av.pitchAdj = this.adjP * k;
+  }
+
+  /**
+   * (shoot) A light sway of the aim while shouldered (it moves the view, so the reticle and the shot stay together):
+   * small when calm, bigger after sprinting; 0.25° through the scope. Shift held steadies it for up to 3 s, then the
+   * breath runs out: 2 s of wobble, and Shift must be let go before it works again.
+   */
+  private swayPass(s: SimState, id: GunId | null, dt: number, paused: boolean): void {
+    const p = s.player;
+    const step = paused ? 0 : dt;
+    this.clock += step;
+    const sprinting = p.mode === "walk" && Math.hypot(p.vx, p.vz) > 5;
+    this.winded = Math.max(0, Math.min(1, this.winded + (sprinting ? step / 4 : -step / 8)));
+    const aimed = !!id && this.aim > 0.5;
+    if (aimed && this.shiftHeld && !this.breathSpent && this.wobble <= 0) {
+      this.breath += step;
+      if (this.breath >= 3) (this.breathSpent = true), (this.wobble = 2), (this.breath = 0);
+    } else this.breath = Math.max(0, this.breath - step);
+    if (!this.shiftHeld) this.breathSpent = false;
+    this.wobble = Math.max(0, this.wobble - step);
+    const steady = aimed && this.shiftHeld && !this.breathSpent && this.wobble <= 0 ? 0.12 : 1;
+    let A = (0.0012 + 0.006 * this.winded) * (1 - this.scopeK) + (0.0044 + 0.004 * this.winded) * this.scopeK;
+    A *= steady * (this.wobble > 0 ? 2.5 : 1) * Math.max(0, Math.min(1, this.aim));
+    const t = this.clock;
+    const ty = A * (Math.sin(t * 0.83) * 0.6 + Math.sin(t * 1.91 + 1.3) * 0.4);
+    const tp = A * 0.7 * (Math.sin(t * 1.27 + 2.1) * 0.6 + Math.sin(t * 2.33 + 0.4) * 0.4);
+    if (this.rig && step > 0) {
+      this.rig.yaw += ty - this.swayY;
+      this.rig.pitch += tp - this.swayP;
+      this.swayY = ty;
+      this.swayP = tp;
+    }
+  }
+
+  /** (shoot) A few times a second: is the point under the reticle out of reach, and would the bullet stop short of it. */
+  private probeShot(s: SimState, id: GunId): void {
+    const def = GUNS[id];
+    const sol = (this.probeSol = this.solve(s, id, this.probeSol ?? undefined)!);
+    const pr = this.probe;
+    pr.dashed = sol.look !== "none" && sol.dist > def.range;
+    const c = this.cast(sol.o, sol.d, 0, Math.min(def.range, sol.dist + 0.5), s);
+    const short = c.hit.k !== "none" && c.t < sol.dist - Math.max(0.5, 0.03 * sol.dist);
+    pr.stop = short ? (pr.stop ?? new THREE.Vector3()).copy(sol.o).addScaledVector(sol.d, c.t) : null;
+    pr.lowered = c.t < 0.9 && (c.hit.k === "wall" || c.hit.k === "tree" || c.hit.k === "vehicle"); // right up against it, reticle on it or not
+  }
+
+  /** (shoot) Light assist: the body closest (by angle, within maxAng of the camera ray) up to maxD m; animals before people. */
+  private assist(cam: THREE.Vector3, dir: THREE.Vector3, maxAng: number, maxD: number, maxT: number): THREE.Vector3 | null {
+    if (maxAng <= 0.002) return null;
+    let best: THREE.Vector3 | null = null, ba = maxAng, bestAnimal = false;
+    const consider = (tx: number, ty: number, tz: number, animal: boolean) => {
+      const dx = tx - cam.x, dy = ty - cam.y, dz = tz - cam.z, d = Math.hypot(dx, dy, dz);
+      const t = dx * dir.x + dy * dir.y + dz * dir.z;
+      if (t <= 0 || t > maxT || Math.hypot(tx - this.o.getState().player.x, tz - this.o.getState().player.z) > maxD) return;
+      const ang = Math.acos(Math.min(1, t / d));
+      if (ang > maxAng || (bestAnimal && !animal)) return;
+      if (!(animal && !bestAnimal) && ang >= ba) return;
+      ba = ang;
+      bestAnimal = animal;
       best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
     };
-    for (const b of this.o.npcs.hittables(HITTABLE)) if (!(b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) && b.role !== "dog" && b.role !== "hunter" && b.role !== "game") consider(b.x, b.y + b.h * 0.6, b.z); // (hunt) the assist never picks the hunters, their dog or a kill
-    if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z);
+    for (const b of this.o.npcs.hittables(HITTABLE)) {
+      if ((b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) || b.role === "dog" || b.role === "hunter" || b.role === "game") continue; // (hunt) never the hunters, their dog or a kill
+      const k = b.kind as string;
+      const animal = k === "wild" || k === "deer" || k === "bear" || k === "moose" || b.role === "reindeer";
+      consider(b.x, b.y + b.h * 0.6, b.z, animal);
+    }
+    if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z, false);
     return best;
   }
 
@@ -446,6 +783,28 @@ export class GunGlue {
           bestT = t;
           hit = { k: "vehicle", v };
         }
+      }
+    }
+    // (shoot) forest trunks (src/world/trees.ts): the visible stems (no branches / canopy), one spatial query per 40 m
+    // stretch of the ray; a cylinder of the stem's mean radius (it tapers) up to 90% of the tree's height
+    const F = forestRegistry.current;
+    const hl = Math.hypot(d.x, d.z);
+    if (F && hl > 1e-4) {
+      for (let a = t0; a < bestT; a += 40) {
+        const b = Math.min(bestT, a + 40), m = (a + b) / 2;
+        F.eachShotTrunk(o.x + d.x * m, o.z + d.z * m, ((b - a) / 2) * hl + 0.05, (tx, tz, tr0, h) => {
+          const tr = tr0 * 0.85;
+          // a quick 2D miss test first, the terrain height only for trunks the ray passes
+          const fx = tx - o.x, fz = tz - o.z, along = (fx * d.x + fz * d.z) / (hl * hl);
+          const px = o.x + d.x * along - tx, pz = o.z + d.z * along - tz;
+          if (px * px + pz * pz > tr * tr) return;
+          const g = w.heightAt(tx, tz);
+          const t = rayCyl(o, d, t0, tx, g - 0.5, tz, tr, g - 0.35 + h * 0.9);
+          if (t >= 0 && t < bestT) {
+            bestT = t;
+            hit = { k: "tree" };
+          }
+        });
       }
     }
     // march: terrain, walls, props
@@ -526,9 +885,15 @@ export class GunGlue {
     if (!metal && power > 0.5) propPhysicsRegistry.current?.knock(k, d.x, d.z, 3 * power);
   }
 
+  /** (shoot) 1 far from the camera, down to min right under it (d metres for full size) */
+  private nearScale(at: THREE.Vector3, d: number, min: number): number {
+    if (!this.camera) return 1;
+    return Math.max(min, Math.min(1, (this.camera.position.distanceTo(at) - 0.3) / d));
+  }
+
   private muzzleFlash(at: THREE.Vector3, size: number): void {
     this.flash.position.copy(at);
-    this.flash.scale.setScalar(size);
+    this.flash.scale.setScalar(size * this.nearScale(at, 2.5, 0.3)); // (shoot) scaled down beside the camera
     this.flash.material.rotation = Math.random() * Math.PI;
     this.flash.visible = true;
     this.flashT = 0.055;
@@ -792,22 +1157,66 @@ export class GunGlue {
     const id = this.drawn(s);
     if (!id) this.aimHeld = this.triggerHeld = false;
     this.cd = Math.max(0, this.cd - step);
-    // holding the trigger keeps firing at the gun's own pace (bolt / pump / semi-auto); never dry-clicks on repeat
-    if (id && this.triggerHeld && !paused && this.cd <= 0 && (s.crime?.guns?.[id] ?? 0) > 0) this.fire(s, id);
-    const want = id && this.aimHeld && (s.brawl?.downT ?? 0) <= 0 ? 1 : 0;
-    this.aim += (want - this.aim) * Math.min(1, dt * (want ? 9 : 7));
-    if (this.aim < 0.005) this.aim = 0;
+    this.reloadPass(s, id, step); // (shoot)
+    // (shoot) the magazine ran dry: once the bolt / slide is back, reload by itself (if there are rounds left)
+    if (id && !paused && !this.reload && this.cd <= 0 && GUNS[id].mag && loadedRounds(s, id) <= 0 && (s.crime?.guns?.[id] ?? 0) > 0) this.startReload(s, id);
+    // (shoot) one shot per press (was: holding the trigger kept firing at the gun's pace, even the bolt rifle); a pistol
+    // press in the last 0.1 s before the slide is back still goes
+    if (this.queued && (!id || paused)) this.queued = false;
+    if (id && this.queued && this.cd <= 0) {
+      this.queued = false;
+      this.fire(s, id);
+    }
+    // (shoot) the recoil comes back by itself
+    if (this.rig && (this.recoilP !== 0 || this.recoilY !== 0) && step > 0) {
+      const k = 1 - Math.exp(-this.recoilRate * step);
+      const dp = this.recoilP * k, dy = this.recoilY * k;
+      this.rig.pitch += dp;
+      this.rig.yaw -= dy;
+      this.recoilP -= dp;
+      this.recoilY -= dy;
+      if (Math.abs(this.recoilP) < 1e-5 && Math.abs(this.recoilY) < 1e-5) this.recoilP = this.recoilY = 0;
+    }
+    const slowEnough = s.player.mode !== "ski" || s.player.speed < 2.8; // (shoot) on skis: aim only below ~10 km/h
+    const want = id && this.aimHeld && (s.brawl?.downT ?? 0) <= 0 && slowEnough ? 1 : 0;
+    // (shoot) one critically damped spring drives the aim (camera distance, shoulder, FOV, spread); exact step, so a
+    // long frame cannot overshoot (was: two exponential eases, ~0.3 s to 95%, and the camera's own lag on top)
+    if (dt > 0) {
+      const w = want ? 21.6 : 26; // 90% after 3.89 / w: 0.18 s in, 0.15 s out
+      const x0 = this.aim - want, v0 = this.aimV, e = Math.exp(-w * dt), c = v0 + w * x0;
+      this.aim = want + (x0 + c * dt) * e;
+      this.aimV = (v0 - w * c * dt) * e;
+      if (this.aim > 1) (this.aim = 1), (this.aimV = 0);
+      if (this.aim < 0.002 && !want) (this.aim = 0), (this.aimV = 0);
+    }
+    // (shoot) the scope (rifle only, while aimed): eased in ~0.12 s; off as soon as the aim goes
+    if (id !== "rifle" || !want) this.scopeMag = 0;
+    this.scopeK += ((this.scopeMag ? 1 : 0) - this.scopeK) * (1 - Math.exp(-dt / 0.05));
+    if (this.scopeK < 0.01 && !this.scopeMag) this.scopeK = 0;
+    this.swayPass(s, id, dt, paused);
     const rig = this.rig;
     if (rig) {
       rig.aim = this.aim;
-      // aiming: the body turns with the camera
-      if (this.aim > 0.3 && !paused) s.player.yaw = rig.yaw;
+      rig.scope = this.scopeK; // (shoot)
+      if (this.scopeMag) rig.scopeMag = this.scopeMag;
+      rig.gunOut = id ? 1 : 0; // (shoot) the hip view over the shoulder while a gun is drawn
+      if (id) rig.aimFov = GUNS[id].aimFov; // (shoot) rifle 0.75, pistol 0.85
+      // aiming: the body turns with the camera ((shoot) at the hips over ~0.1 s; the upper body follows at once, below)
+      if (id && this.aim > 0.02 && !paused) s.player.yaw += wrapA(rig.yaw - s.player.yaw) * (1 - Math.exp(-dt / 0.1));
     }
     // the pose: low ready .. shouldered, arms following the camera's elevation
     const av = this.o.avatar.hold;
     av.gun = id;
-    av.aim = this.aim;
+    // (shoot) the gun comes down when the muzzle is against a wall / trunk
+    this.lowK += ((id && this.probe.lowered ? 1 : 0) - this.lowK) * (1 - Math.exp(-dt / 0.15));
+    av.aim = this.aim * (1 - 0.75 * this.lowK);
     av.aimPitch = this.camera ? Math.asin(Math.max(-1, Math.min(1, this.camera.getWorldDirection(V).y))) + 0.1 : 0;
+    this.posePass(s, id, dt, paused);
+    if (this.scopeK > 0.5) {
+      // (shoot) the scope view is from inside the head: no body, no gun in the picture
+      this.o.avatar.root.visible = false;
+      this.o.view.hideHeld();
+    }
     // flash
     if (this.flashT > 0) {
       this.flashT -= dt;
@@ -816,14 +1225,50 @@ export class GunGlue {
     this.puffs.update(step);
     this.updateFlares(step, s);
     // HUD
-    // faint crosshair from the hip (shots go where the camera looks), solid while aiming
-    this.cross.style.opacity = id ? String(Math.max(0.35, Math.min(1, this.aim))) : "0";
+    // (shoot) the reticle: gap = the real spread through the camera's FOV; blocked / out of range / bolt / hit states
+    if (this.watchT > 0) {
+      this.watchT -= dt;
+      for (const b of this.watch) {
+        const gone = b.role === "game" || (b.fight && b.fight.mode === "down") || (b as { active?: boolean }).active === false;
+        if (gone) {
+          this.ret.killed();
+          this.watchT = 0;
+          break;
+        }
+      }
+      if (this.watchT <= 0) this.watch.length = 0;
+    }
+    if (id && !paused) {
+      this.probeT -= dt;
+      if (this.probeT <= 0) {
+        this.probeT = 0.06;
+        this.probeShot(s, id);
+      }
+    }
+    {
+      const cam = this.camera;
+      const H = window.innerHeight, W = window.innerWidth;
+      const half = Math.tan(((cam?.fov ?? 60) * Math.PI) / 360);
+      const gap = id ? (Math.tan(this.spreadNow(s, id)) / half) * (H / 2) : 0;
+      let blocked: { x: number; y: number } | null = null;
+      if (id && cam && this.probe.stop) {
+        V.copy(this.probe.stop).project(cam);
+        if (V.z < 1) blocked = { x: (V.x * W) / 2, y: (-V.y * H) / 2 };
+      }
+      const def = id ? GUNS[id] : null;
+      let ring = id && def && def.cycle >= 0.9 && this.cd > 0 ? 1 - this.cd / def.cycle : -1;
+      const rl = this.reload;
+      if (id && def && rl) ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur; // (shoot) reloading
+      this.ret.update({ on: !!id, aim: this.aim, gap, dashed: !!id && this.probe.dashed, ring, blocked, scope: this.scopeK, lowered: !!id && this.probe.lowered }, dt);
+    }
     const ammo = id ? (s.crime?.guns?.[id] ?? 0) : 0;
-    const key = id ? `${id}:${ammo}:${this.cd > 0 ? 1 : 0}` : "";
+    const inMag = id ? loadedRounds(s, id) : 0;
+    const key = id ? `${id}:${ammo}:${inMag}:${this.cd > 0 ? 1 : 0}:${this.reload ? 1 : 0}` : "";
     if (key !== this.lastHudKey) {
       this.lastHudKey = key;
       this.ammoEl.style.display = id ? "block" : "none";
-      if (id) this.ammoEl.textContent = `${WEAPONS[id].name} · ${ammo} ${GUNS[id].ammoName}${this.cd > 0 ? " · …" : ""}`;
+      // (shoot) magazine guns: "loaded | the rest" (e.g. "Hunting rifle · 4 | 16"); the flare pistol: how many flares
+      if (id) this.ammoEl.textContent = GUNS[id].mag ? `${WEAPONS[id].name} · ${inMag} | ${ammo - inMag}${this.reload ? " · reloading" : ""}` : `${WEAPONS[id].name} · ${ammo} ${GUNS[id].ammoName}${this.cd > 0 ? " · …" : ""}`;
     }
   }
 
@@ -835,6 +1280,7 @@ export class GunGlue {
 
   debug(): Record<string, unknown> {
     const s = this.o.getState();
-    return { drawn: this.drawn(s), aim: this.aim, cd: this.cd, guns: s.crime?.guns ?? null, flares: this.flares.length, last: this.last };
+    const id0 = this.drawn(s);
+    return { drawn: id0, aim: this.aim, cd: this.cd, guns: s.crime?.guns ?? null, flares: this.flares.length, last: this.last, fired: this.fired, loaded: id0 ? loadedRounds(s, id0) : null, reloading: !!this.reload, adj: [this.adjY, this.adjP], scope: this.scopeMag, scopeK: this.scopeK, winded: this.winded, breath: this.breath, wobble: this.wobble, probe: { ...this.probe, stop: this.probe.stop?.toArray() ?? null } };
   }
 }

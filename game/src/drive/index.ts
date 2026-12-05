@@ -19,8 +19,8 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
-import type { VehicleKind, VehicleState } from "../sim/driveTypes";
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes"; // (passfix) RideState
+import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, seatOffset, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import type { Net, RideOffer } from "../net";
 import type { CarPose } from "../net/remotes";
 import { propsRegistry, type Takeable } from "../world/props";
@@ -35,6 +35,8 @@ import { Roost } from "../fx/roost"; // (snowcar) wheel roost / slide spray
 import { carTraits, SNOWCAR_ENABLED } from "../sim/snowCar"; // (snowcar)
 import { lakeAt } from "../sim/iceField"; // (snowcar)
 import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
+import { climbBusy } from "../sim/climb"; // (climb)
+import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
 
 export interface DriveDeps {
   scene: THREE.Scene;
@@ -98,6 +100,7 @@ const SPRITE_TEX = (() => {
 
 const V3 = new THREE.Vector3();
 const V3b = new THREE.Vector3();
+const RIDER = { x: 0, y: 0, z: 0 }; // (passfix) seat scratch
 const E = new THREE.Euler();
 
 /** (sled) Snowmobiles take you on skis (they go on the rack, sim/vehicle.ts enter*): no "skis off first" step. */
@@ -165,6 +168,8 @@ export class DriveSystem {
   private rideLostT = 0;
   private rideOutSent = false;
   private ownPose: CarPose | null = null;
+  /** (passfix) riding in another player's vehicle: our avatar root, the ride, and the body yaw it is drawn at */
+  private rider: { av: THREE.Object3D; r: RideState; pyaw: number } | null = null;
 
   constructor(private d: DriveDeps) {
     this.group.name = "drive";
@@ -190,6 +195,7 @@ export class DriveSystem {
     this.net = net;
     this.cmds = commands;
     net.setLocalCar(() => this.ownPose);
+    net.afterRemotes = () => this.seatRider(); // (passfix) re-seat our passenger body in the driver's car of this frame
   }
 
   // ---------------------------------------------------------------- interaction
@@ -207,6 +213,7 @@ export class DriveSystem {
   }
 
   private computeTarget(s: SimState): Target | null {
+    if (CLIMB_ENABLED && climbBusy(s)) return null; // (climb) up on a car / roof or mid-climb: no getting in / stealing from up there
     const p = s.player;
     const d = driveOf(s);
     if (p.mode === "drive") return d.current >= 0 ? { t: "exit" } : null;
@@ -364,6 +371,42 @@ export class DriveSystem {
         return `Hop in with ${esc(t.o.nick)}${t.o.car.kind === "kicksled" ? " (sit on the kick sled)" : t.o.car.kind === "snowmobile" ? " (ride on the back)" : ""}`;
       }
       case "exit":
+        return null;
+    }
+  }
+
+  /**
+   * (prompt2) where the on-foot E target stands, for the competing-targets rule (src/player/actions.ts): its centre
+   * and r = centre distance − edge distance (so the rule measures to the car's side, not its middle).
+   */
+  targetAt(s: SimState): { x: number; z: number; r: number } | null {
+    const p = s.player;
+    if (p.mode !== "walk" && p.mode !== "ski") return null;
+    const t = this.findTarget(s);
+    const box = (x: number, z: number, yaw: number, len: number, wid: number) => ({ x, z, r: Math.max(0, Math.hypot(x - p.x, z - p.z) - boxDist(p.x, p.z, x, z, yaw, len, wid)) });
+    switch (t?.t) {
+      case "taxi": {
+        const x = driveOf(s).taxi;
+        return x ? { x: x.x, z: x.z, r: 1 } : null;
+      }
+      case "own": {
+        const sp = VEHICLE_SPECS[t.v.kind];
+        return box(t.v.x, t.v.z, t.v.yaw, sp.len, sp.wid);
+      }
+      case "prop": {
+        const dims = PROP_DIMS[t.p.kind];
+        return dims ? box(t.p.x, t.p.z, t.p.yaw + Math.PI, dims[0], dims[1]) : { x: t.p.x, z: t.p.z, r: 0 };
+      }
+      case "npc":
+        return { x: t.c.x, z: t.c.z, r: t.c.r };
+      case "ride": {
+        const sp = VEHICLE_SPECS[t.o.car.kind];
+        return box(t.o.car.x, t.o.car.z, t.o.car.yaw, sp.len, sp.wid);
+      }
+      case "steal":
+      case "return":
+        return { x: t.p.x, z: t.p.z, r: 0 };
+      default:
         return null;
     }
   }
@@ -790,15 +833,31 @@ export class DriveSystem {
     // the local car, for drawing remote passengers in it
     const om = cur ? this.models.get(cur.id) : undefined;
     // (seats sit a little lower in these models than in the simple remote boxes)
-    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y - (VEHICLE_SPECS[cur.kind].enclosed ? 0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind } : null;
+    // (passfix) see-through cabins: hips (pose root + 0.25 lift + 0.42) 0.3 m under the seat base, so heads (+ hats) stay
+    // at headrest height under the roof; used for our own driver body and for remote passengers in this car
+    const seatY = om?.shape?.seatY;
+    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind } : null;
 
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
+    this.rider = null; // (passfix)
     if (p.mode === "drive" && d.ride && d.current < 0) {
-      avatar.visible = !VEHICLE_SPECS[d.ride.kind]?.enclosed; // passenger: sits at pos (the seat)
+      avatar.visible = true; // (passfix) passenger: seen through the windows too (was hidden in enclosed vehicles)
       avatar.rotation.y = d.ride.yaw - p.yaw; // (sled) the avatar body is already drawn at p.yaw: net facing = the vehicle's
       if (d.ride.kind === "snowmobile") avatar.position.y += SLED_ANCHOR[1][0]; // (sled) up onto the seat (the sim seat is at track level)
+      else {
+        this.rider = { av: avatar, r: d.ride, pyaw: p.yaw }; // (passfix) seated like remote passengers (src/net/remotes.ts)
+        this.seatRider();
+      }
     } else if (p.mode === "drive") {
-      if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
+      if (cur && this.ownPose && seatY !== undefined && !this.hood && !cur.flip) {
+        // (passfix) see-through cabin: at the wheel, where remote clients draw the driver (seat 0 + 0.25 lift, seated pose
+        // in src/player/avatar.ts) and at the height our remote passengers sit in this model (ownPose)
+        const o = this.ownPose;
+        seatOffset(cur.kind, 0, o.x, o.z, o.yaw, RIDER);
+        avatar.visible = true;
+        avatar.position.set(RIDER.x, o.y + RIDER.y + 0.25, RIDER.z);
+        avatar.rotation.y = cur.yaw - p.yaw;
+      } else if (!cur || VEHICLE_SPECS[cur.kind].enclosed || this.hood) avatar.visible = false;
       else {
         const m = this.models.get(cur.id);
         if (m) {
@@ -845,6 +904,20 @@ export class DriveSystem {
 
     if (!paused && cur) this.pushNpcs(s, cur, dt);
     this.hud.update(s);
+  }
+
+  /**
+   * (passfix) Our body in its seat of the driver's vehicle, where src/net/remotes.ts draws passengers (seat + lift, seated
+   * pose in src/player/avatar.ts). Runs in update() and again after the remote cars moved this frame (Net.afterRemotes),
+   * so the body does not trail the car by a frame.
+   */
+  private seatRider(): void {
+    const q = this.rider;
+    if (!q) return;
+    const c = this.net?.rideCar(q.r.driver) ?? q.r;
+    seatOffset(q.r.kind, q.r.seat, c.x, c.z, c.yaw, RIDER);
+    q.av.position.set(RIDER.x, c.y + RIDER.y + (q.r.kind === "kicksled" ? 0.35 : 0.25), RIDER.z);
+    q.av.rotation.y = c.yaw - q.pyaw;
   }
 
   /** Passenger: follow the driver's car every frame; drop out if the driver leaves, vanishes or teleports. */

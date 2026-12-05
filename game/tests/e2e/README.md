@@ -32,9 +32,9 @@ npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 | Setting | Argument | Environment | Default |
 | --- | --- | --- | --- |
 | Server under test | 1st | `E2E_BASE` | `http://127.0.0.1:8787` |
-| Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; raise it on a free machine) |
+| Parallel workers | 2nd | `E2E_WORKERS` | `3` (each worker is a browser with a WebGL game; an idle 12-core M2 Pro takes 5-6, a busy or smaller machine fewer) |
 | Output directory | | `E2E_OUT` | `tests/e2e/out` (gitignored) |
-| Subset of tests | | `ONLY` | all, e.g. `ONLY="feed\|pvp"` |
+| Subset of tests | | `ONLY` | all, e.g. `ONLY="feed\|pvp"`; `ONLY=ride` runs every `ride-*` part, `ONLY=ride-ends` one part |
 | Poll timeout multiplier | | `E2E_SLACK` | `4` |
 | Per-test time limit (s) | | `E2E_TEST_TIMEOUT` | `300` |
 
@@ -43,6 +43,7 @@ npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 | Low graphics for every test | | `E2E_LOWGFX=1` | off (only the logic tests) |
 | No audio device (null sink) | | `E2E_AUDIO=null` | off |
 | Run a failed test once more | | `E2E_RETRY=1` | off |
+| Start the shared world at this minute of the day (clock2 only; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
 
 Output: `<out>/<test>.log` per test, `<out>/summary.md` (the table CI shows), `<out>/times.txt` (exit code and seconds per test, total), and
 screenshots in `<out>/shots/<test>_<label>.png`.
@@ -69,18 +70,39 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | Test | Script | What it checks |
 | --- | --- | --- |
 | `hunt` | `hunt.mjs` | Hunting offline: licence or not, game, protected animals, reindeer, the hunting party, moose, bear |
+| `ride-basic` | `ride-basic.mjs` | (ride) Riding a reindeer offline: mount (the dice forced), trot / gallop speeds, slow turns, wire code, the "get off" prompt, bucked off and back in the herd |
+| `ride-smart` | `ride-smart.mjs` | (ride) The smart animal: galloping into a wall throws (forced), no throw at a trot, village gallop throws per minute before / after (scripted, seeded) |
+| `ride-ends` | `ride-ends.mjs` | (ride) Interruptions (punch, crash, police, conga, teleports, vehicle, ice, blackout) end a ride cleanly; bolting / rodeo mounts |
+| `ride-herds` | `ride-herds.mjs` | (ride) The paddock herd (Antti's fee, homesick, walks home, fence jump), the forest herder's herd |
+| `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
 | `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
 | `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
+| `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |
+| `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
+| `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
+| `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride, thrown off when it swings round), a bonnet slide, a snowy pitched roof drunk |
+| `bus-line` | `bus-line.mjs` | (join) Ski bus line: the coach stands at a shelter at the timetable time on two clients within a second, A boards with E, rides, gets off at the next stop at the right place, B sees A seated moving with the coach. SKIP without `JOIN_ENABLED` |
+| `bus-torch` | `bus-torch.mjs` | (join) Torchlight descent: A takes a torch at the top, B sees it lit, a fall puts it out. SKIP without `JOIN_ENABLED` |
+| `social` | `social.mjs` | (social) NPC invite forced yes / no, the companion follows and leaves, Hold E opens the NPC menu, a drink given to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored €10 offer lapses with nothing moved; bribing the poliisi: refused (fine numbers) and serious offence (arrest) |
+| `voice` | `voice.mjs` | (voice) proximity voice chat, privacy: off by default, opt-in dialog mentions strangers, no signalling while far apart, offer / answer when close, every SDP on the wire relay-only (no host / srflx / mDNS, raddr blanked), every RTCPeerConnection relay-only, push-to-talk lights the mic chip and B hears A, a muted player gets no connection / audio element, voice off stops the mic (track "ended") and the server refuses signalling. Needs a TURN relay: with no `VOICE_DEV_TURN` on the dev worker the server answers "unavailable" and the test SKIPs after checking that. A build with `VOICE_ENABLED` off has no voice module: SKIP right after boot. Unit checks without a browser: `node tests/voice-unit.mjs` |
 | `shotski` | `shotski.mjs` | Shot ski outdoors and at the bar, full graphics |
 | `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
 | `pvp` | `pvp.mjs` | Player hits player: hit lands, knock-down seen by the other client |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
+| `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |
+| `sweepfix` | `sweepfix.mjs` | (sweepfix)(bum) Sweep fixes, offline: a long venue menu from the keyboard (arrows / W S + Enter / E reach the shop's item 12+), every failed light-up says so, Q = butt-slide only on a slope, Hold E gives up a slalom run, thrown out = refused at the door, the second E at a coat-check exit leaves, E gets you out of a hotel bed; bumming a cigarette (a smoker's prompt, asking twice refused, kids / poliisi never, an NPC asks you) |
+| `things` | `things.mjs` | Warming up at a fire basket (coat chill falls faster than away from fires), the Nosto ATM (one withdrawal a day), the vending machine (hand warmers, a jam thumped free), mailbox / outhouse / woodpile, a log on the fire, a notice board / slope map opens and closes |
+| `knock` | `knock.mjs` | (knock) Knocking props over on foot and building snowmen, two players: G (shove) tips a bin and the other player sees it go over, F (jab) beheads a village snowman and V (kick) flattens it, a standing shove doesn't move a bench but one with a run-up does, three Hold E on open snow build a snowman the other player sees, it is solid, a kick flattens it on both screens |
+| `snowball` | `snowball.mjs` | (snowball) Snowballs and Lumisota, two players: scoop, throw, the ball at the same place on both screens, the victim's client decides the hit, a tourist laughs it off, a Lumisota match with the same roster and score on both screens (full graphics: the ball is sampled every frame) |
+| `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, a pack + money per challenge, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
+| `radio` | `radio.mjs` | (radio) Radio Poronkusema for two clients: the same item / song / bar in one car and in a radio venue, K toggles, a crash cuts it, walking away stops it |
+| `wxseason` | `weather-season.mjs` | (wx) (season) Two clients agree on the weather event and the season period: live, fast-forwarded into the next blizzard, and a ?date= override |
 
 ## Not in CI
 
@@ -132,3 +154,9 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
 - The Frostagram feed is one store for all rooms and a dev server keeps it between runs. It allows one post
   per 30 s per player and one per 10 s per IP address, so keep it to one posting test per suite.
 - End with `await finish(browser)` and add the test to the job list in `run.sh`.
+- Keep a test (one job) under about a minute: the suite's wall time is never shorter than its longest job. A long
+  test is split into parts that each boot their own state (teleports, debug handles, the clock offset) instead of
+  relying on an earlier part: name them `<test>-<part>` in `tests/` and in the job list, so `ONLY=<test>` still runs
+  them all, and put the shared setup in `helpers/<test>.mjs`. A check the old test made once stays a PASS line in
+  exactly one part; the other parts guard what they rely on with `need()` (`helpers/part.mjs`: a FAIL line only when
+  it does not hold), so the number of checks stays the same.

@@ -1,0 +1,265 @@
+/**
+ * (radio) What the presenters say: dry English with Finnish flavour words, written from the listener's live game
+ * state when an item airs (weather and forecast, lifts, traffic, poliisi notices, happenings, results, lost and
+ * found, reindeer, aurora, adverts for the parody venues and safaris). The voice under it is the same for everyone
+ * (src/radio/voice.ts); only these subtitle lines follow each listener's world. No player names: people are
+ * "a tourist in an orange jacket".
+ */
+import { rng } from "../audio/songs";
+import { LIBRARY, PRESENTERS, STATION, type Item } from "./station";
+
+/** A snapshot of the world, gathered by src/radio/index.ts when an item starts. All optional. */
+export interface RadioWorld {
+  /** game clock "HH:MM", hour 0..24 */
+  clock: string;
+  hour: number;
+  tempC: number;
+  windMs: number;
+  snow: number;
+  cloud: number;
+  aurora: number;
+  /** wx: weather event (blizzard / cold / bluebird / powder), forecasts, lifts */
+  wx: { kind: string; name: string; phase: string } | null;
+  today: string;
+  tomorrow: string;
+  upperClosed: boolean;
+  closingIn: number | null;
+  liftHold: boolean;
+  season: string;
+  /** lift names (some), piste names */
+  lifts: string[];
+  /** today's happenings still to come: title, place, "HH:MM" */
+  events: { title: string; place: string; at: string; kind: string }[];
+  auroraLine: string;
+  /** recent crashes / crimes heard of (newest first): what, who-description, minutes ago */
+  crashes: { what: string; who: string; ago: number }[];
+  crimes: { what: string; who: string; ago: number }[];
+  /** reindeer around, deer hit today */
+  reindeer: number;
+  deerHits: number;
+  /** results (board label, value text, who-description) */
+  results: { what: string; value: string; who: string }[];
+  /** lost property */
+  lost: string[];
+  /** venues by style for adverts */
+  bars: { name: string; style: string; open: string }[];
+  tours: { name: string; price: number; hours: string }[];
+  company: string;
+  slogan: string;
+  groomers: number;
+}
+
+export const EMPTY_WORLD: RadioWorld = {
+  clock: "12:00", hour: 12, tempC: -14, windMs: 3, snow: 0.2, cloud: 0.4, aurora: 0, wx: null, today: "", tomorrow: "", upperClosed: false, closingIn: null,
+  liftHold: false, season: "xmas", lifts: ["Gondoli 2000", "Levi Six", "Sunny Express", "Glacier Express"], events: [], auroraLine: "", crashes: [], crimes: [], reindeer: 0,
+  deerHits: 0, results: [], lost: [], bars: [{ name: "Hullu Porsas", style: "apres", open: "12:00" }], tours: [{ name: "Husky safari", price: 45, hours: "08:00–20:00" }],
+  company: "Lapland Overpromise Safaris", slogan: "Nature guarantees nothing. Neither do we.", groomers: 2,
+};
+
+export interface Line {
+  /** seconds into the item */
+  at: number;
+  /** speaker label for the subtitle */
+  who: string;
+  text: string;
+}
+
+type R = () => number;
+const pick = <T>(r: R, a: readonly T[]): T => a[Math.floor(r() * a.length) % a.length];
+
+function temp(w: RadioWorld): string {
+  return `${w.tempC < 0 ? "minus " : ""}${Math.abs(Math.round(w.tempC))}`;
+}
+
+const Temp = (w: RadioWorld) => { const t = temp(w); return t[0].toUpperCase() + t.slice(1); };
+
+function weatherNow(r: R, w: RadioWorld): string[] {
+  const out: string[] = [];
+  if (w.wx && w.wx.phase !== "easing") {
+    const k = w.wx.kind;
+    if (k === "blizzard") out.push(w.wx.phase === "warning" ? `Weather warning: a blizzard is on its way. ${w.upperClosed ? "The upper lifts are already closed." : "Upper lifts will close."} Go indoors, or at least go sideways.` : `It is a proper blizzard out there. Visibility is about one reindeer. Stay in the bar, as the authorities recommend. They don't, but they should.`);
+    else if (k === "cold") out.push(`Pakkanen, ${temp(w)} degrees. Cars won't start, people won't either. Cover your face, and the face of anyone you love.`);
+    else if (k === "bluebird") out.push(`A bluebird day: clear sky, ${temp(w)}, the sun is technically up. Sunglasses if you have them, squinting if you don't.`);
+    else if (k === "powder") out.push(`Fresh powder overnight. If your boss calls, you are in a meeting. On the fell.`);
+    else out.push(`${w.wx.name} in Levi today.`);
+  } else if (w.snow > 0.6) out.push(`Heavy snow, ${temp(w)} degrees. The ploughs are out. Please don't park where the ploughs want to be, which is everywhere.`);
+  else if (w.snow > 0.25) out.push(`Light snow, ${temp(w)} degrees, wind ${Math.round(w.windMs)} metres per second. Normal. Very normal.`);
+  else out.push(pick(r, [`Clear and ${temp(w)} degrees. The kind of cold that makes your nose hairs crunch.`, `${Temp(w)} degrees and dry. Hanki is perfect. Your eyelashes may freeze together; that is a feature.`, `It is ${temp(w)} in the village and colder on the fell, as usual. Nobody is surprised.`]));
+  if (w.tomorrow) out.push(`Forecast: ${w.tomorrow.replace(/\.$/, "")}.`);
+  else if (w.today) out.push(`Today: ${w.today.replace(/\.$/, "")}.`);
+  return out;
+}
+
+function liftsLine(r: R, w: RadioWorld): string {
+  if (w.liftHold) return "Lifts: everything is stopped for the weather. The lift staff are having coffee. Join them in spirit.";
+  if (w.upperClosed) return `Lifts: the upper lifts are closed for wind${w.closingIn ? "" : ""}. ${pick(r, w.lifts)} is running down low. Queue as if you mean it.`;
+  if (w.closingIn !== null && w.closingIn > 0) return `Lifts close in about ${Math.round(w.closingIn)} minutes on the upper fell. Plan your last run, or your last regret.`;
+  if (w.hour < 9 || w.hour >= 19) return "Lifts are closed for the night. The slopes belong to the groomers and to people who should not be there.";
+  return pick(r, [`Lifts: all running. ${pick(r, w.lifts)} has a queue, ${pick(r, w.lifts)} has a man explaining the T-bar to his family.`, `All lifts open. ${pick(r, w.lifts)} is quickest right now. You heard it here, so it is no longer true.`]);
+}
+
+function trafficLine(r: R, w: RadioWorld): string {
+  const c = w.crashes[0];
+  if (c && c.ago < 25) return `Traffic: ${c.what}${c.who ? `, involving ${c.who}` : ""}. ${pick(r, ["Hinaus-Pertti is on his way. Slowly.", "Drive around it and don't film it.", "No one was hurt except the paintwork."])}`;
+  if (w.deerHits > 0) return `Traffic: there have been ${w.deerHits === 1 ? "a reindeer collision" : `${w.deerHits} reindeer collisions`} today. The reindeer are fine and very offended.`;
+  return pick(r, [
+    "Traffic: a hire car is on its roof on the main road again. It is not the same one as yesterday. Probably.",
+    "Traffic: the road to Sirkka is slippery, as is every road, as is every surface in Lapland.",
+    `Traffic: ${w.groomers > 0 ? "groomers are working on the fell; " : ""}reindeer are on the road near the village. They have right of way, legally and spiritually.`,
+    "Traffic: a tour bus is reversing somewhere. You'll hear it.",
+  ]);
+}
+
+function policeLine(r: R, w: RadioWorld): string {
+  const c = w.crimes[0];
+  if (c && c.ago < 40) return `Poliisi notice: ${c.what}${c.who ? `, ${c.who} is described as a person of interest` : ""}. ${pick(r, ["The poliisi ask the public not to approach. Or applaud.", "The poliisi say they have a lead. They do not.", "If you are that person: please turn the music down."])}`;
+  return pick(r, [
+    "Poliisi notice: a quiet day. One snowman reported missing; foul play is not suspected.",
+    "Poliisi remind visitors that urinating in the snow is visible. For days.",
+    "Poliisi remind drivers that a glögi is a drink. Two glögis is a taxi.",
+  ]);
+}
+
+function lyricsLine(i: number, r: R): string | null {
+  const l = LIBRARY[i];
+  return l.lyrics.length ? pick(r, l.lyrics) : null;
+}
+
+/** Subtitle lines for a speech item (never for songs; lyrics are separate). */
+export function scriptFor(it: Item, w: RadioWorld): Line[] {
+  const r = rng(it.seed ^ 0x5bd1e995);
+  const host = PRESENTERS[it.presenter];
+  const who = `Radio · ${host.name}`;
+  const texts: string[] = [];
+  const S = STATION;
+  switch (it.kind) {
+    case "ident":
+      return [{ at: 3.4, who: S.name, text: `${S.name}, ${S.freq}. ${pick(r, [`Reaching you up to one poronkusema away.`, "The only station in Lapland. Allegedly.", "Music, news and quiet disapproval.", "Broadcasting from a cupboard in Sirkka."])}` }];
+    case "news": {
+      texts.push(`${w.clock}. The news, read by ${host.full}.`);
+      texts.push(...weatherNow(r, w));
+      texts.push(liftsLine(r, w));
+      texts.push(trafficLine(r, w));
+      texts.push(policeLine(r, w));
+      if (w.season === "nye") texts.push("A reminder: fireworks are pointed at the sky, not at the hotel.");
+      else if (w.season === "xmas") texts.push("Christmas markets are open. The glögi is hot and the prices are hotter.");
+      break;
+    }
+    case "link": {
+      const prev = it.prev !== undefined && it.prev >= 0 ? LIBRARY[it.prev] : null;
+      const next = it.next !== undefined && it.next >= 0 ? LIBRARY[it.next] : null;
+      if (prev) texts.push(pick(r, [`That was ${prev.artist} with "${prev.title}".`, `"${prev.title}", ${prev.artist}. Lovely. Moving on.`, `${prev.artist} there. I have no comment.`]));
+      texts.push(pick(r, [`It is ${w.clock}, ${temp(w)} degrees.`, `${w.clock} on ${S.name}. ${Temp(w)} outside.`, `${Temp(w)} degrees. Wear the other hat as well.`]));
+      texts.push(pick(r, [
+        "A listener asks if the aurora can be heard. No. Please stop listening to it.",
+        "A reminder that the sauna is not a place for business calls.",
+        "I have been asked to say that the lost-and-found box is now full. Of mittens.",
+        "If you are skiing while listening to this: please don't.",
+        "Kippis to everyone in the gondola. Yes, all of you. I can hear you.",
+        "In the studio today: me, a kettle and a reindeer-skin rug that judges me.",
+      ]));
+      if (next) texts.push(pick(r, [`Next: ${next.artist}, "${next.title}".`, `Here is "${next.title}". Sorry in advance.`, `Coming up: ${next.artist}. Brace yourselves.`]));
+      break;
+    }
+    case "special":
+      texts.push(...special(it, r, w));
+      break;
+    case "ad":
+      return adLines(it, r, w);
+    default:
+      break;
+  }
+  return spread(texts, it.dur, who, 0.4);
+}
+
+function special(it: Item, r: R, w: RadioWorld): string[] {
+  switch (it.special) {
+    case "snow":
+      return [
+        "The snow report.",
+        w.wx?.kind === "powder" ? "Powder on the upper fell. Real powder. Not the kind you find at the after-party." : pick(r, ["Hard-packed on the pistes, soft in the forest, icy wherever you fall.", "Groomed corduroy this morning, moguls by lunch, despair by three.", "Fifty centimetres on the fell, seventy in your boots."]),
+        liftsLine(r, w),
+      ];
+    case "lost": {
+      const items = [...w.lost, ...["one left mitten, red, slightly chewed", "a lift pass in the name of somebody's dignity", "one ski, no explanation", "a cinnamon bun, half", "a pair of goggles that have seen things"]];
+      return ["Lost and found.", `Handed in today: ${pick(r, items)}.`, `Also: ${pick(r, items.slice(1))}. Collect from the kiosk, or don't.`];
+    }
+    case "reindeer":
+      return [
+        "Reindeer warning.",
+        w.reindeer > 0 ? `About ${w.reindeer} reindeer are near the roads. They are not moving. They will not be moving.` : "Reindeer are near the roads, as always. Slow down; they don't.",
+        w.deerHits > 0 ? `${w.deerHits} close encounters with reindeer today. Insurance does not cover embarrassment.` : "Remember: honking at a reindeer only makes it think.",
+      ];
+    case "aurora":
+      return [
+        "The aurora forecast.",
+        w.aurora > 0.4 ? "Revontulet are up right now. Look north. No, the other north." : w.auroraLine || (w.cloud > 0.6 ? "Cloudy, so: no. But you can still stand outside and feel cold." : "Clear skies tonight: a decent chance after dark. Turn your headlights off. Not while driving."),
+        "Photos of the aurora always look better than the aurora. That's not a complaint.",
+      ];
+    case "today": {
+      const ev = w.events.slice(0, 3);
+      if (!ev.length) return ["What's on today.", "Nothing official. Unofficially: the bars.", `${w.bars[0] ? w.bars[0].name : "The bars"} from ${w.bars[0]?.open ?? "noon"}.`];
+      return ["What's on today.", ...ev.map((e) => `${e.at}: ${e.title}${e.place ? ` at ${e.place}` : ""}.`)];
+    }
+    case "results": {
+      const rs = w.results.slice(0, 2);
+      if (!rs.length) return ["Today's results.", "No results yet. Everyone is still finding their skis.", "If you set a record, call the studio. We won't answer, but call."];
+      return ["Today's results.", ...rs.map((x) => `${x.what}: ${x.value}${x.who ? `, by ${x.who}` : ""}.`), "Congratulations. Now have a sit-down."];
+    }
+    case "traffic":
+    default:
+      return ["Traffic and travel.", trafficLine(r, w), policeLine(r, w)];
+  }
+}
+
+function adLines(it: Item, r: R, w: RadioWorld): Line[] {
+  const who = "Radio · advert";
+  const texts: string[] = [];
+  switch (it.ad) {
+    case "safari": {
+      const t = pick(r, w.tours.length ? w.tours : EMPTY_WORLD.tours);
+      texts.push(`${w.company}! ${t.name}, only ${t.price} euros.`, `Open ${t.hours}.`, `${w.slogan}`);
+      break;
+    }
+    case "bar": {
+      const b = pick(r, w.bars.length ? w.bars : EMPTY_WORLD.bars);
+      texts.push(`${b.name}! ${pick(r, ["Happy hour every hour.", "Live music, dead serious drinks.", "Our floor is sticky so you don't fall over."])}`, `Open from ${b.open}. ${pick(r, ["Bring your friends. Or make new ones by spilling on them.", "Dress code: whatever survived the slope.", "Ask for the house special. It's the same as the normal."])}`);
+      break;
+    }
+    case "hire":
+      texts.push("Skis too long? Boots too tight? Life too short?", "Rent everything at the ski hire. Return it in one piece. Ideally.");
+      break;
+    case "tow":
+      texts.push("On your roof again? Call Hinaus-Pertti.", "He'll get you back on your wheels. Eventually. Card accepted, judgement free of charge.");
+      break;
+    case "kiosk":
+      texts.push("The kiosk: sausages, batteries, emergency mittens.", "Open while you still have money.");
+      break;
+    case "sauna":
+    default:
+      texts.push("Sauna this evening? Of course you are.", "Löyly, vihta, a swim in the avanto. Your heart will thank you, after it restarts.");
+      break;
+  }
+  return spread(texts, it.dur, who, 0.4);
+}
+
+/** Lines spread over the item, longer lines get more time. */
+function spread(texts: string[], dur: number, who: string, from: number): Line[] {
+  const tot = texts.reduce((a, t) => a + t.length + 20, 0);
+  const span = Math.max(1, dur - from - 0.8);
+  const out: Line[] = [];
+  let at = from;
+  for (const text of texts) {
+    out.push({ at, who, text });
+    at += (span * (text.length + 20)) / tot;
+  }
+  return out;
+}
+
+/** A lyric line for a chorus (or null). Sparse: only some choruses. */
+export function lyricFor(songIdx: number, chorusNo: number, seed: number): { who: string; text: string } | null {
+  const r = rng((seed * 13 + chorusNo * 7919) >>> 0);
+  if (chorusNo > 2 || r() < 0.4) return null;
+  const t = lyricsLine(songIdx, r);
+  return t ? { who: `♪ ${LIBRARY[songIdx].artist}`, text: `♪ ${t} ♪` } : null;
+}

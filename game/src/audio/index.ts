@@ -4,6 +4,7 @@
  * one-shots (footsteps, crashes, lift clacks, ravens, cash...). Other modules can fire one-shots with
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
+import { wx } from "../weather/state"; // (wx) wind bed + squeaky cold snow
 import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
@@ -22,6 +23,7 @@ import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic"; // (congamusic)
+import { rideNow } from "../player/rideFlag"; // (ride) no panting while the reindeer runs
 
 export type { AudioSettings } from "./engine";
 export type { SfxOpts } from "./sfx";
@@ -126,6 +128,13 @@ const hash = (s: string) => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0) / 4294967296;
 };
+
+/** (radio) what src/radio/index.ts provides (kept structural: no import from src/radio here) */
+export interface RadioHook {
+  update(dt: number, s: SimState, world: World, inside: boolean, hour: number): void;
+  takesVenue(v: VenueData, hour: number): boolean;
+  onKey(code: string, s: SimState): boolean;
+}
 
 export class GameAudio {
   e: Engine | null = null;
@@ -606,8 +615,9 @@ export class GameAudio {
     const lt = p.liftId ? this.liftType.get(p.liftId) : undefined;
     const inCabin = onLift && lt === "gondola";
     const out = inside ? 0.08 : inCabin ? 0.35 : mode === "drive" ? 0.3 : 1;
-    L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust));
-    L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell));
+    const wg = wx.windGain; // (wx) blizzard howl (also through walls a little), the dead still of −30
+    L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust) * wg + (inside && wg > 1.5 ? 0.02 * (wg - 1) : 0));
+    L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell) + (wg > 1.2 ? 300 * (wg - 1) * gust : 0));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
     const skiRush = SKIFUN_ENABLED && mode === "ski" && !p.butt; // (skifun) downhill: the wind rush rises sooner and higher with speed
     const rushAmt = skiRush ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
@@ -626,6 +636,13 @@ export class GameAudio {
     // ---- venues: music leak / inside music + chatter + fire
     this.venueSounds(dt, state, inside, hour, night);
     this.congaM?.update(dt, this.cam); // (congamusic)
+    if (this.radio) { // (radio) Radio Poronkusema (src/radio): cars, radio venues, lift huts
+      try {
+        this.radio.update(dt, state, world, inside, hour);
+      } catch (err) {
+        console.warn("[radio]", err);
+      }
+    }
 
     // ---- lifts: station machinery, tower clacks, creaks
     this.liftSounds(dt, state, lt);
@@ -921,11 +938,11 @@ export class GameAudio {
       }
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
         const wade = inside ? 0 : p.wade ?? 0; // (banks) wading a snowbank: deep crunchy steps
-        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad ? 0 : p.pisteId ? 3 : 1;
+        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad || wx.squeak ? 0 : p.pisteId ? 3 : 1; // (wx) −30: every step squeaks
         this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3, pitch: rnd(0.92, 1.08), speed: spd });
       }
       this.lastStep = step;
-      if (spd > 4.2) this.runT += dt;
+      if (spd > 4.2 && !rideNow.me) this.runT += dt; // (ride) the reindeer does the running
       else this.runT = Math.max(0, this.runT - dt * 2);
       if (this.runT > 2.5) {
         this.breathT -= dt;
@@ -982,7 +999,7 @@ export class GameAudio {
     const bandOv = !!this.override && !!ins?.arena && gig && BAND_STYLES.test(this.override.style);
     if (inside) {
       if (this.override && !bandOv) want[0] = "jb";
-      else if (ins?.pal) want[0] = ins.v.id;
+      else if (ins?.pal && !this.radio?.takesVenue(ins.v, hour)) want[0] = ins.v.id; // (radio) the radio plays here now
       wantV[0] = ins;
     }
     let fireV: VenueEmitter | null = null, fd = 30 * 30;
@@ -994,6 +1011,7 @@ export class GameAudio {
         fireV = v;
       }
       if (inside || !v.pal || v.leak <= 0 || d2 > 110 * 110 || !(inHours(hour, v.open) || (v.arena && gig))) continue;
+      if (this.radio?.takesVenue(v.v, hour)) continue; // (radio) its radio leaks instead (src/radio)
       if (d2 < da) {
         want[1] = want[0];
         wantV[1] = wantV[0];
@@ -1196,6 +1214,22 @@ export class GameAudio {
     }
     this.override = { style, genre: STYLE_GENRE[style] ?? "schlager", vol, seed: Math.floor(Math.random() * 1e6), song: null, t0: 0 };
     for (const sl of this.music) if (sl.key === "jb") sl.songKey = "";
+  }
+
+  // ------------------------------------------------------------------ (radio) Radio Poronkusema hooks (src/radio)
+  /** installed by src/radio (installRadio); updated every frame after the venue / conga music */
+  radio: RadioHook | null = null;
+  /** the venue-music duck (conga lines) for the radio's venue speaker */
+  get musicDuck(): GainNode | null {
+    return this.congaM?.duckNode ?? null;
+  }
+  /** listener (camera) position [x, y, z] */
+  get listenerPos(): number[] {
+    return this.cam;
+  }
+  /** an interior jukebox / DJ / stereo / band / karaoke override is playing */
+  get interiorMusicOn(): boolean {
+    return !!this.override;
   }
 
   // ------------------------------------------------------------------ (congamusic) conga line tunes

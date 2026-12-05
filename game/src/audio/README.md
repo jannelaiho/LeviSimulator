@@ -92,6 +92,17 @@ conga clock (`player/emotes.ts` `congaClock`, the server clock online), position
 lines audible, fading in / out; indoors it ducks the venue music. `player/conga.ts` feeds `audio.congaLines()`;
 debug `__leviAudio.congaInfo`.
 
+(radio) **Radio Poronkusema 87.6** (`src/radio`, flag `src/radio/flag.ts`): one parody station whose programme is a
+pure function of the shared clock (`congaClock`, the server clock online) and the real date (Christmas songs in
+December): 15-minute blocks of ident + news, then songs (a 20-record library over 9 genres incl. the radio-only
+`ambient`, `joulu`, `iskelma`, sung by a formant singer through `SongPlayer.melHook`) between presenter links,
+adverts and specials. Speech is a synthesised mumble (`radio/voice.ts`) with radio-styled subtitles written from
+the listener's game state (`radio/scripts.ts`, `radio/world.ts`). One feed (`radio/feed.ts`) taps into speakers:
+cars with a cab (K: low / loud / off), radio venues (`GameAudio.radio.takesVenue()` replaces their house playlist by
+day; jukebox / DJ / band overrides win; conga ducks it), lift huts, other players' cars (muffled). Nothing is
+synthesised while no speaker is audible. Offline render: `(await import("/src/radio/offline.ts")).renderProgramme(sec, 300)`;
+debug `__leviRadio` (`.info`, `.nowOnAir`, `.seek(kind)`).
+
 Live band songs get a stick count-in, drum fills, humanised timing, crash cymbals and a big ending; the crowd
 cheers between songs. Party venues (après, karaoke, pub) applaud after songs. Outside, music is low-passed
 through the walls (only the thump gets out far away) and opens up at the door; inside, a room reverb matching

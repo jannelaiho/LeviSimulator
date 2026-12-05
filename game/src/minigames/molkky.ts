@@ -23,6 +23,7 @@ import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
 import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
+import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
 
 /** formation rows, front (nearest the thrower) to back */
 const ROWS = [[1, 2], [3, 10, 4], [5, 11, 12, 6], [7, 9, 8]];
@@ -262,6 +263,8 @@ export class Molkky implements Minigame {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
     post.position.set(bx, gy + 0.6, bz);
     this.group.add(sign, post);
+    addThinPole(bx, bz, 0.06, "molkkySign", true); // (solid2)
+    this.signAt = { x: bx, z: bz };
     const lx = s.x - s.dx * 1.2 - rx * 2, lz = s.z - s.dz * 1.2 - rz * 2;
     const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.15, 0.35, 8), new THREE.MeshLambertMaterial({ color: 0x222222 }));
     const ly = w.heightAt(lx, lz);
@@ -274,6 +277,7 @@ export class Molkky implements Minigame {
     const light = new THREE.PointLight(0xffa050, 7, 14, 1.6);
     light.position.set(lx, ly + 1.3, lz);
     this.group.add(basket, leg, flame, light);
+    addThinPole(lx, lz, 0.25, undefined, true); // (solid2)
     // two locals who always fancy a game, standing to the side of the line
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
@@ -306,8 +310,12 @@ export class Molkky implements Minigame {
   private near(s: SimState): boolean {
     const st = this.site;
     const p = s.player;
-    return !!st && !s.interior && p.mode === "walk" && Math.hypot(st.x - p.x, st.z - p.z) < 4.5;
+    const sg = this.signAt; // (solid2) the sign says "E to play": reading it counts as being at the court
+    return !!st && !s.interior && p.mode === "walk" && (Math.hypot(st.x - p.x, st.z - p.z) < 4.5 || (!!sg && Math.hypot(sg.x - p.x, sg.z - p.z) < 2.2));
   }
+
+  /** (solid2) where the scoreboard sign stands */
+  private signAt: { x: number; z: number } | null = null;
 
   private registerActions(): void {
     registerAction({

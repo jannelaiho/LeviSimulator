@@ -32,6 +32,8 @@ import { LAMP_H } from "./lights";
 import * as MD from "./models";
 import type { ToursGlue, SleighAct, AuroraAct } from "./index";
 import { PADDOCK_R } from "./index";
+import { addThinPole } from "../world/thinSolids"; // (solid2)
+import { addSeat } from "../world/seats"; // (sit)
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -294,6 +296,9 @@ export class ToursView {
   private sign(title: string, lines: string[], w: number, h: number, lift: number, x: number, z: number, yaw: number, set: StaticSet, bg?: string): void {
     const y = this.gy(x, z);
     set.add(MD.signPostGeo(w, h, lift), mat(x, y - 0.05, z, yaw));
+    // (solid2) the two posts; the board too when it hangs at head height
+    for (const s of [-1, 1]) addThinPole(x + Math.cos(yaw) * s * (w / 2 - 0.08) + Math.sin(yaw) * 0.06, z - Math.sin(yaw) * s * (w / 2 - 0.08) + Math.cos(yaw) * 0.06, 0.06, undefined, true);
+    if (lift < 2.1) this.w.placement?.addBox(x, z, w / 2, 0.08, yaw);
     const tex = MD.signTexture(title, lines, w, h, bg);
     const m = new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.2 });
     this.signMats.push(m);
@@ -417,6 +422,9 @@ export class ToursView {
     this.w.placement?.addBox(lv.x, lv.z, 0.5, 0.5, 0);
     const sp = t.aurora.spot;
     set.add(MD.benchLogGeo(), mat(sp.x - 2.2, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, sp.z + 1.2, 0.2));
+    // (sit) the laavu's inner bench (facing the fire, local -z) and the hide-covered log by the aurora spot (facing the spot)
+    addSeat("tours:laavu", lv.x + Math.sin(lv.yaw) * 2.6, lv.z + Math.cos(lv.yaw) * 2.6, this.gy(lv.x, lv.z), lv.yaw, 0.42, 3.6);
+    addSeat("tours:aurora", sp.x - 2.2 - Math.sin(0.2) * 0.05, sp.z + 1.2 - Math.cos(0.2) * 0.05, this.gy(sp.x - 2.2, sp.z + 1.2) - 0.04, 0.2, 0.46, 2.3);
     set.add(tripodGeo(), mat(sp.x + 2.6, this.gy(sp.x + 2.6, sp.z - 0.6), sp.z - 0.6, 0.1));
     const mesh = set.build(lit, "tours-shore");
     if (mesh) this.group.add(mesh);
@@ -579,7 +587,7 @@ export class ToursView {
       this.teams.forEach((tm, i) => this.drawTeam(tm, i));
       this.drawYardDogs(a?.kind === "husky" && a.run.phase === "ready", p);
       this.rides.forEach((r, i) => this.drawSleigh(r, i));
-      g.herd.forEach((d, i) => this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1));
+      g.herd.forEach((d, i) => !d.ridden && this.drawDeer(d.x, d.z, d.yaw, d.v, d.phase, d.graze, i + 1)); // (ride) not the one being ridden
       this.rekiAt.forEach((r, i) => this.drawReki(r, i));
     }
     this.dogs.end();

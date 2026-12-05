@@ -4,7 +4,7 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand before a release and in GitHub Actions (`.github/workflows/e2e.yml`, see "In CI" below).
+It runs by hand before a release, on a machine with a GPU. It does not run in GitHub Actions (see "Not in CI" below).
 
 ## Setup (once)
 
@@ -82,40 +82,33 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `pvp` | `pvp.mjs` | Player hits player: hit lands, knock-down seen by the other client |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
 
-## In CI
+## Not in CI
 
-`.github/workflows/e2e.yml` builds the game, starts `wrangler dev` (no Cloudflare account or secret needed
-for a local Worker), and runs this suite on a standard `ubuntu-latest` runner. It runs on pull requests and by
-hand from the Actions tab ("Run workflow"); the push trigger is there, commented out, for when the repository
-is public and runner minutes are free.
+The suite used to run in GitHub Actions and was taken out: a standard runner has no GPU, so Chromium draws WebGL
+with SwiftShader at a few frames a second, the simulation falls behind real time, and the tests time out (the
+profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s). CI (`ci.yml`) type-checks
+and builds; this suite stays a local check before a release.
 
-A runner has no GPU and no sound device, so CI sets:
+The software-rendering settings are still here for a machine without a GPU (slow, but it works):
 
 - `E2E_RENDER=software`: Chromium draws WebGL with SwiftShader (`--use-angle=swiftshader
-  --enable-unsafe-swiftshader`). The game then runs at a few frames a second, and below 10 fps the simulation
-  itself slows down, so everything takes several times longer.
-  To help, every Chromium page then gets a device pixel ratio of 0.5 (`E2E_SCALE`): same layout, a quarter of
-  the pixels.
-- `E2E_LOWGFX=1`, `E2E_WORKERS=2`, `E2E_SLOW=4` (every time limit times four), `E2E_AUDIO=null`.
-- `E2E_RETRY=1`, see below.
+  --enable-unsafe-swiftshader`); every Chromium page then gets a device pixel ratio of 0.5 (`E2E_SCALE`).
+- `E2E_LOWGFX=1`, `E2E_SLOW=4` (every time limit times four), `E2E_AUDIO=null` (no sound device), `E2E_RETRY=1`.
 
 A test that cannot mean anything on the machine prints `SKIP <reason>` and stops (`skip()` in `lib.mjs`):
 `ios` when WebKit has no WebGL 2 there, `music` when there is no running audio clock, and `clock` and `music`
 (they measure real time) when the game draws fewer than 10 frames a second (`needRealTime()`). A skip is listed in the
-summary; it is never counted as a pass. To rehearse the CI settings on your own machine:
+summary; it is never counted as a pass.
 
 ```sh
-E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=2 E2E_RETRY=1 npm run test:e2e -- http://127.0.0.1:8787
+E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 E2E_RETRY=1 npm run test:e2e -- http://127.0.0.1:8787
 ```
 
 ### Flaky tests
 
-In CI a test that fails is run once more, on a fresh room. If the second run passes, the job passes and the
-summary marks the test "flaky", with the checks that failed the first time (its first log is kept as
-`<test>.try1.log`). A test that fails twice fails the job. A test that shows up as flaky more than once is a
-bug in the test or the game: fix it, do not raise the retry count. Local runs do not retry.
-
-On failure the job uploads `tests/e2e/out` (logs, screenshots, the Worker's log) as an artifact, kept 5 days.
+With `E2E_RETRY=1` a test that fails is run once more, on a fresh room. If the second run passes, the summary marks
+the test "flaky", with the checks that failed the first time (its first log is kept as `<test>.try1.log`). A test
+that shows up as flaky more than once is a bug in the test or the game: fix it, do not raise the retry count.
 
 ## How it works
 

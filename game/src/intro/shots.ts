@@ -2,6 +2,8 @@
 // (bus route, front slope, a real kicker, the lit XC track, a fishing camp on a frozen lake, the après-ski club,
 // the hotel door) and the camera, and says what the sky is doing. Locations are looked up from the world data at
 // start-up, so the intro follows the map as the game changes.
+// (intro3) These shots are built at their full length and then cut (compose / PLAN at the end): each takes a
+// few beats of the score from an offset, with the new shots of src/intro/mayhem.ts in between.
 import * as THREE from "three";
 import type { Pt, World } from "../types";
 import { busDrive } from "../events/busRoute";
@@ -11,7 +13,7 @@ import { bareLook } from "../npc/look";
 import { crashPose, drunkOverlay, idlePose, mixPose, skiPose, stridePhase, walkPose } from "../npc/anim";
 import { newPose } from "../npc/rig";
 import { newXcAnim, xcPose } from "../npc/xcAnim";
-import { applyEmote, congaPose, CONGA_BPS } from "../player/emotes";
+import { applyEmote, congaPose } from "../player/emotes";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose";
 import { skyNight } from "../drive/vehicleLook";
 import { BlueWash, Car, Cast, Deer, Gear, rand, yawOf } from "./cast";
@@ -29,6 +31,9 @@ import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { lakeAt } from "../sim/iceField";
 import type { Cue, MusicSeg } from "./audio";
+import type { ScreenFx } from "./overlay";
+import { buildMayhem } from "./mayhem";
+import { BEAT, buildScore, type Form, type Note, type Sweep } from "./score";
 
 export interface Wx {
   snow: number;
@@ -47,7 +52,12 @@ export interface Shot {
   /** place everything for shot time t; returns the focus point (shadow box) */
   run(t: number): THREE.Vector3;
   start?: number;
+  /** (intro3) screen effects at shot time t (drunk blur / double vision, black-out, a flash) */
+  fx?: (t: number) => ShotFx;
 }
+
+/** (intro3) drunk 0..1 drives the game's drunk screen (src/player/effects.ts look) */
+export type ShotFx = ScreenFx & { drunk?: number };
 
 const WX = (o: Partial<Wx>): Wx => ({ snow: 0.15, cloud: 0.2, activity: 0.1, windX: 0.6, windZ: 0.3, visibility: 1, ...o });
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -77,6 +87,13 @@ export class Stage {
   total = 0;
   /** (intro2) the card beat's overlay window (cards switched on) */
   cardBeat: CardMomentDef | null = null;
+  /** (intro3) the score (src/intro/score.ts) and its form (section starts in beats) */
+  score: { notes: Note[]; sweeps: Sweep[] } | null = null;
+  form: Form | null = null;
+  /** (intro3) the props of the new shots (src/intro/props.ts), hidden between frames */
+  readonly extras: { hide(): void }[] = [];
+  /** (intro3) debug notes from the build (locations picked) */
+  readonly info: string[] = [];
   // (intro2) the tours' moving parts (tours switched on) and the card pack (cards switched on)
   private team: DogTeam | null = null;
   private sleigh: Sleigh | null = null;
@@ -85,28 +102,28 @@ export class Stage {
   private convoy: Car[] = [];
   private pp: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
   private bus: Car;
-  private police: Car;
-  private wash: BlueWash; // (intro2) the light bar's blue on the snow
-  private sled: Car;
+  police: Car;
+  wash: BlueWash; // (intro2) the light bar's blue on the snow
+  sled: Car;
   private taxi: Car;
-  private deer: Deer[];
+  deer: Deer[];
   private gear: Gear;
   private holes: THREE.Group;
-  private parts: Particles[] = [];
-  private spray: Particles;
-  private puff: Particles;
-  private steam: Particles;
-  private splash: Particles;
-  private exhaust: Particles;
-  private emit: Record<string, ((time: number, out: EmitterSample) => void) | null> = {};
-  private focus = V();
-  private v = V();
-  private w = V();
+  parts: Particles[] = [];
+  spray: Particles;
+  puff: Particles;
+  steam: Particles;
+  splash: Particles;
+  exhaust: Particles;
+  emit: Record<string, ((time: number, out: EmitterSample) => void) | null> = {};
+  focus = V();
+  v = V();
+  w = V();
   private o4 = [0, 0, 0, 0];
   private xc = newXcAnim();
   private hf: { heightAt(x: number, z: number): number } | null;
 
-  constructor(private world: World, readonly low: boolean, aspect: number) {
+  constructor(readonly world: World, readonly low: boolean, aspect: number) {
     this.root.name = "intro";
     this.cam = new THREE.PerspectiveCamera(45, aspect, 0.3, 9000);
     this.cast = new Cast(low ? 16 : 26);
@@ -138,7 +155,7 @@ export class Stage {
     this.build();
   }
 
-  private addParts(o: ConstructorParameters<typeof Particles>[0]): Particles {
+  addParts(o: ConstructorParameters<typeof Particles>[0]): Particles {
     const p = new Particles(o);
     this.root.add(p.points);
     this.parts.push(p);
@@ -167,18 +184,18 @@ export class Stage {
 
   // ------------------------------------------------------------------ helpers
 
-  private gy(x: number, z: number): number {
+  gy(x: number, z: number): number {
     return this.world.heightAt(x, z);
   }
   /** ground incl. ploughed snowbanks (camera clearance) */
-  private gb(x: number, z: number): number {
+  gb(x: number, z: number): number {
     return this.world.heightAt(x, z) + (this.world.snowBankAt?.(x, z) ?? 0);
   }
   private bump(x: number, z: number): number {
     return this.hf ? this.world.heightAt(x, z) - this.hf.heightAt(x, z) : 0;
   }
   /** Camera at pos looking at target; kept out of the ground, snowbanks and buildings. */
-  private aim(pos: THREE.Vector3, target: THREE.Vector3, fov: number, clear = 0.5): void {
+  aim(pos: THREE.Vector3, target: THREE.Vector3, fov: number, clear = 0.5): void {
     const c = this.cam;
     this.w.set(pos.x, 0, pos.z);
     this.world.collide(this.w, 0.9);
@@ -198,10 +215,10 @@ export class Stage {
     pathAt(path, s, this.pp);
     return [this.pp.x, this.pp.z];
   }
-  private at(path: Path, s: number): number[] {
+  at(path: Path, s: number): number[] {
     return path.at(s, this.o4);
   }
-  private particles(p: Particles, _key: string, t: number, fn: ((time: number, out: EmitterSample) => void) | null): void {
+  particles(p: Particles, _key: string, t: number, fn: ((time: number, out: EmitterSample) => void) | null): void {
     p.points.visible = !!fn;
     if (fn) p.update(t, fn);
   }
@@ -218,6 +235,7 @@ export class Stage {
     this.gear.group.visible = false;
     this.holes.visible = false;
     for (const p of this.parts) p.points.visible = false;
+    for (const e of this.extras) e.hide();
   }
 
   setPointScale(px: number): void {
@@ -232,6 +250,10 @@ export class Stage {
     this.root.removeFromParent();
     this.root.traverse((o) => {
       const m = o as THREE.Mesh;
+      if ((o as THREE.Sprite).isSprite) {
+        ((o as THREE.Sprite).material as THREE.Material).dispose();
+        return;
+      }
       if (!m.isMesh && !(o as THREE.Points).isPoints) return;
       if (o.name.endsWith("-shadows")) {
         (m.material as THREE.Material).dispose(); // the blob geometry is shared with the NPCs
@@ -337,7 +359,7 @@ export class Stage {
       });
       cue(0.2, "wind", 3.7, 0.8);
       cue(0.8, "bus", 3.0);
-      this.cards.push({ t0: 0.6, t1: 3.6, big: "Kittilä road, Lapland", small: "−24 °C · sunrise expected in January" });
+      // (intro3) the road's card is the airport's now (src/intro/mayhem.ts touchdown)
     }
 
     // ============================================================ 2. into the village: crane up to the fell
@@ -767,10 +789,11 @@ export class Stage {
           },
         });
         const sp = T - durP;
-        this.cardBeat = { t0: sp + 0.7, t1: sp + durP - 0.05 };
-        cue(sp + 0.1, "chime", 0, 0.5);
-        cue(sp + 0.7 + 0.55, "rip", 0, 1);
-        cue(sp + 0.7 + 0.95, "chime", 0, 1);
+        // (intro3) about a second: the album's animation at 1.75x from the cut
+        const sp3 = 1.75;
+        this.cardBeat = { t0: sp + 0.06, t1: sp + 0.06 + 1.95 / sp3 - 0.05, speed: sp3 };
+        cue(sp + 0.06 + 0.55 / sp3, "rip", 0, 1);
+        cue(sp + 0.06 + 0.95 / sp3, "chime", 0, 1);
       }
     }
 
@@ -1308,7 +1331,7 @@ export class Stage {
         tod: 19.4,
         wx: WX({ snow: 0.3, cloud: 0.45 }),
         run: (t) => {
-          const beat = t * CONGA_BPS; // the jenkka starts on this shot's first frame (bar 0 = beat 0)
+          const beat = t / BEAT; // (intro3) on the score's beat (the cut starts on a beat)
           const sh = 10.5 + vH * t;
           for (let i = 0; i < n; i++) {
             const s = sh - i * gap;
@@ -1499,7 +1522,7 @@ export class Stage {
       });
       cue(T - dur + 0.5, "snore", 0, 1);
       cue(T - dur + 1.9, "snore", 0, 1);
-      this.cards.push({ t0: T - dur + 0.3, t1: T - 0.2, big: "Day 2", small: "10:04 · the sun is still not up" });
+      this.cards.push({ t0: T - dur + 0.35, t1: T - dur + 2.0, big: "Day 2", small: "10:04 · the sun is still not up" });
     }
 
     // ============================================================ 13. title: crane up over the village into the aurora
@@ -1525,19 +1548,106 @@ export class Stage {
       cue(this.titleAt - 0.05, "boom", 0, 1);
       cue(T - dur, "wind", dur, 0.6);
     }
-    this.total = T;
+    // ============================================================ (intro3) the new shots, then the cut
+    buildMayhem(this, {
+      add,
+      cue,
+      game: (t, name, vol, o) => this.cues.push({ t, sfx: "game", name, vol, variant: o?.variant, pitch: o?.pitch, duck: o?.duck }),
+      card: (c) => this.cards.push(c),
+      now: () => T,
+      WX,
+      village,
+      club: { door, ox, oz, cx, cz },
+    });
+    this.compose(TOURS_ENABLED ? PLAN : PLAN.filter((s) => s[0] !== "husky"));
+  }
 
-    // ---- the score (the game's own songs): sensible muzak; après-ski schlager; the conga jenkka (through the
-    // chase); silence for the reindeer and the morning; the muzak again under the title
-    const chaseEnd = this.shots.find((s) => s.name === "chase")!;
-    this.music.push(
-      { t0: 0, t1: apresStart, genre: "muzak", seed: 11, from: 0, vol: 0.85 },
-      { t0: apresStart, t1: congaStart, genre: "schlager", seed: 7, from: "chorus", vol: 0.9 },
-      { t0: congaStart, t1: chaseEnd.start! + chaseEnd.dur, genre: "jenkka", seed: 3, from: 0, vol: 1 },
-      { t0: this.titleAt - 0.1, t1: this.total, genre: "muzak", seed: 11, from: "chorus", vol: 0.8 },
-    );
+  /**
+   * (intro3) Cut the film from the shots built above: each plan entry takes `beats` of the score's beat grid,
+   * starting `off` seconds into the built shot; the cues and cards that belong to it move with it. Shots that
+   * were not built (a feature switched off) collapse, and the score's form follows the cut.
+   */
+  private compose(plan: [string, number, number][]): void {
+    const raw = this.shots.splice(0), cues = this.cues.splice(0), cards = this.cards.splice(0);
+    const by = new Map(raw.map((s) => [s.name, s]));
+    const owner = (t: number) => raw.find((s) => t >= s.start! - 1e-6 && t < s.start! + s.dur - 1e-6) ?? null;
+    const rawTitle = this.titleAt;
+    const cb = this.cardBeat;
+    this.cardBeat = null;
+    const at: Record<string, number> = {};
+    let T = 0;
+    for (const [name, beats, off] of plan) {
+      const r = by.get(name);
+      if (!r) continue;
+      const dur = beats * BEAT, start = T, fx = r.fx;
+      at[name] = start;
+      this.shots.push({ name, dur, tod: r.tod, wx: r.wx, start, run: (t) => r.run(t + off), fx: fx ? (t) => fx(t + off) : undefined });
+      const map = (t: number) => start + (t - r.start! - off);
+      for (const c of cues) {
+        if (owner(c.t) !== r) continue;
+        let rel = c.t - r.start! - off, d = c.dur;
+        if (rel < -0.02) {
+          if (!d || rel + d < 0.25) continue; // a sustained sound already going: join it at the cut
+          d += rel;
+          rel = 0;
+        }
+        if (rel >= dur) continue;
+        this.cues.push({ ...c, t: start + rel, dur: d });
+      }
+      for (const c of cards) if (owner(c.t0) === r) this.cards.push({ ...c, t0: Math.max(start, map(c.t0)), t1: map(c.t1) });
+      if (cb && owner(cb.t0) === r) this.cardBeat = { ...cb, t0: map(cb.t0), t1: map(cb.t1) };
+      if (name === "title") this.titleAt = map(rawTitle);
+      T += dur;
+    }
+    this.total = T;
+    for (const c of this.cards) c.t1 = Math.min(c.t1, T);
+    const bt = (n: string, d: number) => Math.round((at[n] ?? d * BEAT) / BEAT);
+    const end = Math.round(T / BEAT);
+    const form = {
+      build: bt("kicker", 10),
+      drop: bt("yardsale", 15) + 1,
+      stop: bt("blackout", 66),
+      rebuild: bt("pistol", 68),
+      drop2: bt("chase", 75),
+      breath: bt("morning", end - 16),
+      title: bt("title", end - 12),
+      hit: bt("title", end - 12) + 2,
+      end,
+    };
+    this.form = form;
+    this.score = buildScore(form);
+    this.music.length = 0;
   }
 }
+
+/** (intro3) the cut: shot, beats (at 145 bpm), seconds into the built shot */
+const PLAN: [string, number, number][] = [
+  ["approach", 4, 0],
+  ["touchdown", 3, 0],
+  ["road", 3, 1.3],
+  ["kicker", 5, 0.68],
+  ["yardsale", 5, 0.23],
+  ["pack", 3, 0],
+  ["shots", 3, 0],
+  ["shotski", 3, 0],
+  ["kippis", 4, 0],
+  ["husky", 4, 0.75],
+  ["rifle", 4, 0],
+  ["moose", 4, 0],
+  ["flare", 3, 0],
+  ["brawl", 5, 0],
+  ["bouncer", 4, 0],
+  ["shove", 3, 0],
+  ["conga", 4, 3 * BEAT],
+  ["stumble", 4, 0],
+  ["blackout", 2, 0],
+  ["pistol", 3, 0],
+  ["arrest", 4, 0],
+  ["chase", 6, 0.4],
+  ["reindeer", 4, 1.6],
+  ["morning", 4, 0.3],
+  ["title", 12, 0.77],
+];
 
 /** Chaikin-smoothed polyline (no kinks for walkers). */
 function smoothPts(pts: Pt[], iters = 2): Pt[] {

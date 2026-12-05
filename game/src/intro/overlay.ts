@@ -8,6 +8,7 @@ const CSS = /* css */ `
 .intro2 .i2-bar{position:absolute;left:0;right:0;height:0;background:#000}
 .intro2 .i2-bar.t{top:0}.intro2 .i2-bar.b{bottom:0}
 .intro2 .i2-fade{position:absolute;inset:0;background:#000;opacity:1}
+.intro2 .i2-tint{position:absolute;inset:0;opacity:0;mix-blend-mode:screen}
 .intro2 .i2-hint{position:absolute;right:18px;bottom:12px;font:600 11px/1 var(--f-display,Arial,sans-serif);letter-spacing:.14em;
   text-transform:uppercase;color:rgba(244,241,232,.75);opacity:0;transition:opacity .6s}
 .intro2 .i2-card{position:absolute;left:5vw;font:600 clamp(11px,1.15vw,15px)/1.35 var(--f-display,Arial,sans-serif);
@@ -29,6 +30,16 @@ const CSS = /* css */ `
 export interface CardMomentDef {
   t0: number;
   t1: number;
+  /** (intro3) playback speed of the beat's animation (1 = the 1.95 s original) */
+  speed?: number;
+}
+
+/** (intro3) per-frame screen effects from the shot: a black-out and a coloured flash / glow */
+export interface ScreenFx {
+  black?: number;
+  /** css colour of the tint layer (screen blend) and its opacity */
+  tint?: string;
+  tintA?: number;
 }
 export interface CardReady {
   /** the card's markup (album classes) */
@@ -53,6 +64,8 @@ export class Overlay {
   private style: HTMLStyleElement;
   private bars: HTMLDivElement[];
   private fadeEl: HTMLDivElement;
+  private tintEl: HTMLDivElement;
+  private lastTint = "";
   private hint: HTMLDivElement;
   private cards: { def: CardDef; el: HTMLDivElement }[] = [];
   private title: HTMLDivElement;
@@ -88,6 +101,9 @@ export class Overlay {
     this.hint.className = "i2-hint";
     this.hint.textContent = touch ? "Tap to skip" : "Space to skip";
     r.appendChild(this.hint);
+    this.tintEl = document.createElement("div");
+    this.tintEl.className = "i2-tint";
+    r.appendChild(this.tintEl);
     this.fadeEl = document.createElement("div");
     this.fadeEl.className = "i2-fade";
     r.appendChild(this.fadeEl);
@@ -99,7 +115,13 @@ export class Overlay {
     return Math.max(0, Math.round((h - w / 2.2) / 2));
   }
 
-  update(T: number, fade: number): void {
+  update(T: number, fade: number, fx?: ScreenFx): void {
+    const ta0 = fx?.tintA ?? 0;
+    if (ta0 > 0.005 && fx?.tint) {
+      if (fx.tint !== this.lastTint) this.tintEl.style.background = this.lastTint = fx.tint;
+      this.tintEl.style.opacity = ta0.toFixed(3);
+    } else this.tintEl.style.opacity = "0";
+    fade = Math.max(fade, fx?.black ?? 0);
     const bp = Overlay.barPx(innerWidth, innerHeight);
     for (const b of this.bars) b.style.height = bp + "px";
     for (const c of this.cards) {
@@ -111,7 +133,7 @@ export class Overlay {
     const ta = smooth((T - this.titleAt) / 0.9);
     this.title.style.opacity = ta.toFixed(3);
     this.title.style.transform = `translate(-50%,-50%) translateY(${((1 - ta) * 12).toFixed(1)}px)`;
-    this.hint.style.opacity = T > 0.6 && T < 6 ? "1" : "0";
+    this.hint.style.opacity = T > 0.6 && T < 5 ? "1" : "0";
     this.hint.style.bottom = bp + 10 + "px";
     this.fadeEl.style.opacity = fade.toFixed(3);
     this.cardMoment(T);
@@ -120,7 +142,7 @@ export class Overlay {
   /** The pack beat, placed by T (seekable): shake, tear, the card deals face down, glows, turns over, rays. */
   private cardMoment(T: number): void {
     const b = this.cardBeat;
-    const k = b ? T - b.t0 : -1;
+    const k = b ? (T - b.t0) * (b.speed ?? 1) : -1;
     if (!b || !this.card || k < 0 || T > b.t1) {
       if (this.cm) this.cm.el.style.display = "none";
       return;
@@ -139,7 +161,7 @@ export class Overlay {
       this.cm = { el, pack: el.querySelector(".bco-pack")!, flip: el.querySelector(".bco-flip")!, burst: el.querySelector(".bco-burst")!, tag: el.querySelector(".bco-tag")! };
     }
     const c = this.cm;
-    const len = b.t1 - b.t0;
+    const len = (b.t1 - b.t0) * (b.speed ?? 1);
     c.el.style.display = "flex";
     c.el.style.opacity = (smooth(k / 0.15) * (1 - smooth((k - (len - 0.22)) / 0.22))).toFixed(3);
     // the pack: in, a shake, torn off upwards

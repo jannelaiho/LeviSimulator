@@ -11,6 +11,7 @@ import { doTrade, tradeOptions, type TradeOption } from "./trade";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
 import { collButtonHtml, createCollection } from "./collection"; // (coll)
+import { PackRip, reducedMotion, sfx } from "./rip"; // (packrip) the tear-open pack
 
 export interface AlbumHost {
   data: () => CharCards | null;
@@ -610,7 +611,7 @@ export function createAlbum(h: AlbumHost): Album {
       if (!overlay) return false;
       if (code === "Space" || code === "Enter" || code === "ArrowRight" || code === "NumpadEnter") {
         e.preventDefault();
-        overlay.advance();
+        if (!e.repeat) overlay.advance(); // (packrip) holding Space tears once, it doesn't race through the cards
       } else if (code === "Escape" || code === "KeyO") {
         e.preventDefault();
         overlay.escape();
@@ -638,6 +639,12 @@ interface OverlayHooks {
 
 const RCOL = ["#cfd6db", "#7fd36d", "#7ab8ff", "#c98bff", "#ffd768"];
 
+/**
+ * (packrip) The opening view. Pack: a sealed foil pack you tear open (./rip.ts), the cards come out as a face-down
+ * stack and turn one at a time, rarest last. Trade-up: the one new card, face down. single: one card shown large.
+ * Everything shown here is already in the album and saved (openPack / trade grant first), so closing at any
+ * point loses nothing and never grants twice.
+ */
 class Overlay {
   private el: HTMLDivElement;
   private stage: HTMLDivElement;
@@ -645,18 +652,36 @@ class Overlay {
   private hint: HTMLDivElement;
   private tag: HTMLDivElement;
   private btns: HTMLDivElement;
-  /** -1 = the sealed pack; k = card k is on the stage (face down until open) */
-  private k = -1;
+  /** pull indices in the order they are turned: commonest first, rarest last */
+  private order: number[] = [];
+  /** face-down cards by turn position */
+  private cards: HTMLElement[] = [];
+  private stackEl: HTMLDivElement | null = null;
+  private rip: PackRip | null = null;
+  private phase: "sealed" | "rising" | "stack" | "done" = "stack";
+  /** turn position of the card on top of the stack */
+  private d = 0;
   private open = false;
   private done = false;
+  private doneAt = 0;
+  private rm = reducedMotion();
   private timers: number[] = [];
 
   constructor(private pulls: Pull[], private fresh: boolean[], private counts: number[], private hk: OverlayHooks, private single = false, trade = false) {
     this.el = document.createElement("div");
-    this.el.className = "bco";
+    this.el.className = `bco${this.rm ? " rm" : ""}`;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const W = Math.round(Math.max(150, Math.min(single ? 340 : 250, vw * 0.62, (vh - (single ? 120 : 260)) / 1.4)));
-    const w = Math.round(Math.max(84, Math.min(170, (vw - 60) / 3 - 10, (vh - 200) / 1.4)));
+    const pack = !single && !trade;
+    // (packrip) a short landscape screen (phone on its side): the pack / stack on the left, the turned cards beside it,
+    // both sized from the height so nothing runs off the bottom
+    const wide = !single && vh < 520 && vw > vh * 1.3;
+    const W = wide
+      ? Math.round(Math.max(90, Math.min(250, (vh - 130) / (pack ? 1.62 : 1.4))))
+      : Math.round(Math.max(150, Math.min(single ? 340 : 250, vw * 0.62, (vh - (single ? 120 : 260)) / (pack ? 1.62 : 1.4))));
+    const w = wide
+      ? Math.round(Math.max(60, Math.min(130, (vh - 150) / 1.4 / 1.15, (vw - W * 1.1 - 100) / 3 - 10)))
+      : Math.round(Math.max(84, Math.min(170, (vw - 60) / 3 - 10, (vh - 200) / 1.4)));
+    if (wide) this.el.classList.add("bco-wide");
     this.el.style.setProperty("--W", `${W}px`);
     this.el.style.setProperty("--w", `${w}px`);
     this.el.innerHTML = `<button class="bco-close" title="Close (Esc)">✕</button><div class="bco-tag"></div><div class="bco-stage"></div><div class="bco-hint"></div><div class="bco-row"></div><div class="bco-btns"></div>`;
@@ -669,8 +694,12 @@ class Overlay {
     this.el.addEventListener("click", (e) => {
       const t = e.target as HTMLElement;
       if (t.closest(".bco-close")) return this.hk.onClose();
-      if (t.closest(".bco-btns") || t.closest(".bco-row .bc")) return;
-      this.advance();
+      if (!this.el.contains(t) || t.closest(".bco-btns") || t.closest(".bco-row .bc")) return; // (a button that re-rendered itself away)
+      if (this.phase === "sealed") {
+        if (!t.closest(".bco-pk")) this.rip?.tap(); // on the pack the rip has its own pointer handling
+        return;
+      }
+      this.advance(false);
     });
     document.body.append(this.el);
     if (single) {
@@ -679,35 +708,64 @@ class Overlay {
       tilt(this.stage);
       this.hint.textContent = TOUCH ? "Tap to close" : "Esc / click to close";
       this.done = true;
+      this.phase = "done";
       return;
     }
-    if (trade) {
-      // a trade-up: no pack to tear, the one new card is dealt face down
-      new Image().src = imgOf(pulls[0].card);
-      this.deal(0);
-      this.tag.textContent = "Trade-up";
-      return;
-    }
-    this.stage.innerHTML = `<div class="bco-pack"><img src="${imgOf(INDEX.get("all-the-bufo") ?? 0)}" alt="" draggable="false"><b>BUFO</b><small>3 CARDS</small></div>`;
-    this.hint.textContent = TOUCH ? "Tap the pack to open it" : "Space / click: open the pack";
     // the card faces start loading now, while the pack is still sealed
     for (const p of pulls) new Image().src = imgOf(p.card);
-  }
-
-  advance(): void {
-    if (this.single) return this.hk.onClose();
-    if (this.done) return;
-    if (this.k === -1) {
-      this.k = -2;
-      this.stage.querySelector(".bco-pack")?.classList.add("tear");
-      audio.play("scratch", null, { bus: "ui", gain: 0.35, pitch: 1.4 });
-      this.later(() => this.deal(0), 420);
+    this.order = pulls.map((_, i) => i).sort((a, b) => pulls[a].rarity - pulls[b].rarity || (pulls[a].finish ? 1 : 0) - (pulls[b].finish ? 1 : 0) || a - b);
+    this.stackEl = document.createElement("div");
+    this.stackEl.className = "bco-stack";
+    this.stackEl.innerHTML = this.order
+      .map((pi, j) => {
+        const p = pulls[pi];
+        return (
+          `<div class="bco-flip" style="--o:${j};--z:${this.order.length - j}"><div class="face back"><div class="bco-back">BUFO</div></div>` +
+          `<div class="face front">${cardHtml(p.card, { finish: p.finish, isNew: fresh[pi] })}</div></div>`
+        );
+      })
+      .join("");
+    this.cards = [...this.stackEl.children] as HTMLElement[];
+    if (trade) {
+      // a trade-up: no pack to tear, the one new card waits face down
+      this.stage.append(this.stackEl);
+      this.tag.textContent = "Trade-up";
+      this.top(0);
       return;
     }
-    if (this.k < 0) return;
+    this.phase = "sealed";
+    this.rip = new PackRip(this.stage, this.stackEl, imgOf(INDEX.get("all-the-bufo") ?? 0), pulls.length, this.rm, {
+      hint: (s) => (this.hint.textContent = s),
+      torn: () => {
+        this.phase = "rising";
+        this.hint.textContent = "";
+      },
+      opened: () => {
+        this.phase = "stack";
+        this.top(0);
+      },
+    });
+  }
+
+  /** Space / Enter / → (and a click on the backdrop once the pack is open) */
+  advance(key = true): void {
+    if (this.single) return this.hk.onClose();
+    // keys are taken by the view: Space / Enter press a focused button (Done, Open another, Reveal all)
+    const b = document.activeElement;
+    if (key && b instanceof HTMLButtonElement && this.btns.contains(b)) {
+      if (performance.now() - this.doneAt > 700) b.click(); // not the extra press of someone mashing through the cards
+      return;
+    }
+    if (this.done) return;
+    if (this.phase === "sealed") return this.rip?.key();
+    if (this.phase !== "stack") return;
     if (!this.open) return this.flip();
-    this.toRow(this.k);
-    if (this.k + 1 < this.pulls.length) this.deal(this.k + 1);
+    const card = this.cards[this.d];
+    card.classList.add("gone");
+    this.later(() => card.remove(), 260);
+    this.toRow(this.d);
+    sfx("cardSlide", 0.5);
+    if (this.d + 1 < this.cards.length) this.top(this.d + 1);
     else this.finish();
   }
 
@@ -715,39 +773,62 @@ class Overlay {
     if (this.single || this.done) return this.hk.onClose();
     // skip the show: everything is already in the album
     this.clearTimers();
-    for (let j = Math.max(0, this.k); j < this.pulls.length; j++) if (!this.row.querySelector(`[data-k="${j}"]`)) this.toRow(j);
+    for (let j = 0; j < this.cards.length; j++) if (!this.cards[j].dataset.row) this.toRow(j);
     this.finish();
   }
 
-  private deal(k: number): void {
-    this.k = k;
+  /** card j is on top now: the rest shuffle up, a rare one glows a little before it turns */
+  private top(j: number): void {
+    this.d = j;
     this.open = false;
-    const p = this.pulls[k];
-    this.tag.textContent = "";
+    for (let i = j; i < this.cards.length; i++) this.cards[i].style.setProperty("--o", String(i - j));
+    const p = this.pulls[this.order[j]];
+    if (p.rarity >= 2) this.cards[j].querySelector(".bco-back")?.classList.add(`g${p.rarity}`);
+    this.tag.textContent = this.tag.textContent === "Trade-up" ? "Trade-up" : "";
     this.tag.className = "bco-tag";
-    this.stage.innerHTML =
-      `<div class="bco-flip"><div class="face back"><div class="bco-back${p.rarity >= 2 ? ` g${p.rarity}` : ""}">BUFO</div></div>` +
-      `<div class="face front">${cardHtml(p.card, { finish: p.finish, isNew: this.fresh[k] })}</div></div>`;
-    this.hint.textContent = `${this.pulls.length > 1 ? `${k + 1} / ${this.pulls.length} · ` : ""}${TOUCH ? "tap to turn" : "Space / click to turn"}`;
+    const n = this.cards.length;
+    this.hint.textContent = `${n > 1 ? `${j + 1} / ${n} · ` : ""}${TOUCH ? "tap to turn" : "Space / click to turn"}`;
+    const left = n - j;
+    this.btns.innerHTML = left >= 2 ? `<button data-a="all" class="alt">Reveal all</button>` : "";
+    this.btns.querySelector<HTMLButtonElement>("[data-a=all]")?.addEventListener("click", () => this.revealAll());
   }
 
   private flip(): void {
-    const p = this.pulls[this.k];
+    const pi = this.order[this.d];
+    const p = this.pulls[pi];
     this.open = true;
-    this.stage.querySelector(".bco-flip")?.classList.add("open");
+    const card = this.cards[this.d];
+    card.classList.add("open");
+    sfx("cardFlip", 0.9);
     const r = p.rarity;
-    if (r >= 2) this.burst(r);
+    if (r >= 2 && !this.rm) this.burst(r);
     const fin = p.finish ? ` · ${FINISHES[p.finish].name}` : "";
-    this.tag.textContent = `${RNAME[r]}${fin}${this.fresh[this.k] ? " · new" : this.counts[this.k] > 1 ? ` · ×${this.counts[this.k]}` : ""}`;
+    this.tag.textContent = `${RNAME[r]}${fin}${this.fresh[pi] ? " · new" : this.counts[pi] > 1 ? ` · ×${this.counts[pi]}` : ""}`;
     this.tag.className = `bco-tag r${r}`;
-    if (r >= 4) audio.play("cheer", null, { bus: "ui", gain: 0.3 });
-    if (r >= 3) audio.play("jingle", null, { bus: "ui", gain: 0.35 });
-    else audio.play(r >= 1 ? "ding" : "click", null, { bus: "ui", gain: r >= 1 ? 0.25 + r * 0.08 : 0.4, pitch: 1 + r * 0.12 });
-    if (p.finish) audio.play("ding", null, { bus: "ui", gain: 0.22, pitch: 1.6, delay: 0.15 });
-    this.hint.textContent =
-      this.pulls.length > 1
-        ? `${this.k + 1} / ${this.pulls.length} · ${TOUCH ? "tap" : "Space"} for ${this.k + 1 < this.pulls.length ? "the next card" : "all three"}`
-        : `${TOUCH ? "Tap" : "Space"} to finish`;
+    if (r >= 4) audio.play("cheer", null, { bus: "ui", gain: 0.25, delay: 0.1 });
+    if (r >= 3) audio.play("jingle", null, { bus: "ui", gain: 0.3, delay: 0.08 });
+    else if (r >= 1) audio.play("ding", null, { bus: "ui", gain: 0.2 + r * 0.07, pitch: 1 + r * 0.12, delay: 0.08 });
+    if (p.finish) audio.play("ding", null, { bus: "ui", gain: 0.2, pitch: 1.6, delay: 0.22 });
+    const n = this.cards.length;
+    this.hint.textContent = n > 1 ? `${this.d + 1} / ${n} · ${TOUCH ? "tap" : "Space"} for ${this.d + 1 < n ? "the next card" : "all of them"}` : `${TOUCH ? "Tap" : "Space"} to finish`;
+  }
+
+  /** for people with a pile of packs: every card still in the stack goes face up to the row at once */
+  private revealAll(): void {
+    if (this.phase !== "stack" || this.done) return;
+    let best = 0;
+    let s = 0;
+    for (let j = this.d; j < this.cards.length; j++) {
+      if (this.cards[j].dataset.row) continue;
+      const c = this.toRow(j);
+      if (!this.rm) c.style.animationDelay = `${s * 0.12}s`;
+      if (s < 4) sfx("cardFlip", 0.6, s * 0.12);
+      best = Math.max(best, this.pulls[this.order[j]].rarity);
+      s++;
+    }
+    if (best >= 3) audio.play("jingle", null, { bus: "ui", gain: 0.28, delay: s * 0.12 });
+    else if (best >= 2) audio.play("ding", null, { bus: "ui", gain: 0.3, pitch: 1.24, delay: s * 0.12 });
+    this.finish();
   }
 
   private burst(r: number): void {
@@ -755,41 +836,54 @@ class Overlay {
     const b = document.createElement("div");
     b.className = "bco-burst";
     b.style.setProperty("--bc", col);
-    b.style.animationDuration = r >= 4 ? "2.2s" : r >= 3 ? "1.7s" : "1.2s";
+    b.style.animationDuration = r >= 4 ? "1.9s" : r >= 3 ? "1.5s" : "1.1s";
+    b.style.zIndex = "-1";
     if (r === 2) b.style.opacity = "0";
     this.stage.prepend(b);
-    const n = r >= 4 ? 26 : r >= 3 ? 16 : 8;
+    b.addEventListener("animationend", () => b.remove());
+    const n = r >= 4 ? 14 : r >= 3 ? 9 : 5;
     for (let j = 0; j < n; j++) {
       const s = document.createElement("i");
       s.className = "bco-spark";
       const a = (j / n) * Math.PI * 2 + Math.random() * 0.4;
-      const d = 90 + Math.random() * (r >= 4 ? 170 : 110);
+      const d = 80 + Math.random() * (r >= 4 ? 120 : 80);
       s.style.setProperty("--bc", col);
       s.style.setProperty("--dx", `${Math.cos(a) * d}px`);
       s.style.setProperty("--dy", `${Math.sin(a) * d}px`);
-      s.style.animationDelay = `${Math.random() * 0.15}s`;
+      s.style.animationDelay = `${0.1 + Math.random() * 0.15}s`;
+      s.addEventListener("animationend", () => s.remove());
       this.stage.append(s);
     }
   }
 
-  private toRow(k: number): void {
-    const p = this.pulls[k];
+  /** card at turn position j into the row (face up, clickable for a closer look) */
+  private toRow(j: number): HTMLElement {
+    this.cards[j].dataset.row = "1";
+    const p = this.pulls[this.order[j]];
     const wrap = document.createElement("div");
-    wrap.dataset.k = String(k);
-    wrap.innerHTML = cardHtml(p.card, { finish: p.finish, isNew: this.fresh[k] });
+    wrap.innerHTML = cardHtml(p.card, { finish: p.finish, isNew: this.fresh[this.order[j]] });
     const card = wrap.firstElementChild as HTMLElement;
     card.onclick = () => {
-      // look closer at one of the three
+      if (!this.done) return; // mid-show the stage holds the stack
+      this.el.classList.remove("fin"); // (packrip) wide layout: the closer look sits beside the row
+      // look closer at one of them
       this.stage.innerHTML = `<div class="bco-big" style="font-size:calc(var(--W) / 10)">${cardHtml(p.card, { finish: p.finish })}</div>`;
       tilt(this.stage.firstElementChild as HTMLElement);
     };
     this.row.append(card);
+    return card;
   }
 
   private finish(): void {
     this.done = true;
-    this.k = this.pulls.length;
+    this.doneAt = performance.now();
+    this.phase = "done";
+    this.rip?.destroy();
+    this.rip = null;
+    this.d = this.cards.length;
     this.stage.innerHTML = "";
+    this.stage.classList.remove("bco-packmode");
+    this.el.classList.add("fin"); // (packrip) the wide layout drops the empty stage column
     this.stage.style.minHeight = "0";
     this.tag.textContent = "In your album";
     this.tag.className = "bco-tag";
@@ -813,6 +907,8 @@ class Overlay {
 
   destroy(): void {
     this.clearTimers();
+    this.rip?.destroy();
+    this.rip = null;
     this.el.remove();
   }
 }

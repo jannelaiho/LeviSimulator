@@ -141,7 +141,7 @@ export class Net {
           }
           // first connect this session with company online: main.ts drives us over by taxi
           if (!this.everOnline && w.players.length) this.arrivePending = performance.now();
-          if (!this.everOnline) for (const [nick, text] of w.chat) this.chat.line("chat", text, nick);
+          if (!this.everOnline) for (const [nick, text, at] of w.chat) this.chat.line("chat", text, nick, undefined, at ?? null); // (chatts) server send time; none in old history = no stamp
           this.everOnline = true;
           // (minhud) only worth a line when somebody is there to talk to
           if (w.players.length) this.chat.line("sys", `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press T to chat.`);
@@ -158,9 +158,9 @@ export class Net {
           this.remotes.remove(id);
         },
         states: (ms, list) => this.remotes.ingest(ms, list, this.selfId),
-        chat: (id, nick, text) => {
+        chat: (id, nick, text, at) => {
           const r = this.remotes.map.get(id);
-          this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined);
+          this.chat.line("chat", text, nick, r ? nickColor(r.look.jacket.getHex()) : id === this.selfId ? nickColor(this.id.look[0]) : undefined, at ?? null); // (chatts) server send time
           if (this.chatHook?.(id, nick, text, id === this.selfId)) return;
           if (id === this.selfId && o.avatar) {
             const root = o.avatar.root;

@@ -94,15 +94,20 @@ export class ChatUi {
     this.onClose();
   }
 
-  /** kind: chat (nick + text), sys (italic info), err */
-  line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void {
+  /** kind: chat (nick + text), sys (italic info), err.
+   *  (chatts) at: server epoch ms the message was sent (shown in the viewer's local time); omitted = now (local
+   *  sys/err lines); null or not a sane number (old history / old server) = no timestamp rather than a wrong one. */
+  line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string, at?: number | null): void {
     const ln = document.createElement("div");
     ln.className = `ln ${kind}`;
-    const ts = document.createElement("span"); // (chatts) local wall-clock time the line arrived
-    ts.className = "ts";
-    const now = new Date();
-    ts.textContent = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    ln.append(ts);
+    const t = at === undefined ? Date.now() : at; // (chatts)
+    if (typeof t === "number" && Number.isFinite(t) && t > 0) {
+      const ts = document.createElement("span"); // (chatts) local wall-clock time the message was sent
+      ts.className = "ts";
+      const d = new Date(t);
+      ts.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+      ln.append(ts);
+    }
     if (nick) {
       const b = document.createElement("b");
       b.textContent = `${nick}: `;

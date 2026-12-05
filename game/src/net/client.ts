@@ -11,7 +11,7 @@ export interface NetHandlers {
   join(id: number, nick: string, look: WireLook): void;
   leave(id: number): void;
   states(serverMs: number, list: unknown[][]): void;
-  chat(id: number, nick: string, text: string, ts: number): void;
+  chat(id: number, nick: string, text: string, ts?: number): void; // (chatts) ts = server send time, may be missing from old servers
   rename(id: number, nick: string): void;
   /** (profiles) another player changed outfit */
   look?(id: number, look: WireLook): void;
@@ -226,7 +226,7 @@ export class NetClient {
         h.states(m[1] as number, m[2] as unknown[][]);
         break;
       case "c":
-        h.chat(m[1] as number, String(m[2]), String(m[3]), m[4] as number);
+        h.chat(m[1] as number, String(m[2]), String(m[3]), typeof m[4] === "number" ? m[4] : undefined); // (chatts) old servers may omit ts
         break;
       case "n":
         h.rename(m[1] as number, String(m[2]));

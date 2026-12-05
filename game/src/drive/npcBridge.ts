@@ -16,6 +16,8 @@ export interface NpcCar {
   v: number;
   r: number;
   type: number;
+  /** (vehicles) plain cars: body style (8 = pickup, 9 = delivery van) */
+  style?: number;
   color?: { getHexString(): string };
   /** (crash) set while it sits there after a collision (src/npc/vehicles.ts NpcWreck) */
   wreck?: { vx: number; vz: number; spin: number; hold: number; towed: boolean; dmg: number } | null;
@@ -43,7 +45,9 @@ interface Internals {
 const inner = (n: NpcSystem) => n as unknown as Internals;
 
 /** NPC vehicle type index -> what the player gets. null = cannot be taken. */
-export function npcKind(type: number): VehicleKind | null {
+export function npcKind(type: number, style?: number): VehicleKind | null {
+  if (type === 0 && style === 8) return "pickup"; // (vehicles) traffic pickups / vans stay what they are
+  if (type === 0 && style === 9) return "van";
   return type === 0 ? "car" : type === 1 ? "taxi" : type === 3 ? "snowmobile" : type === 5 ? "snowcat" : null;
 }
 export const NPC_REFUSALS: Record<number, string> = {
@@ -78,4 +82,10 @@ export function crashNpcCar(n: NpcSystem, c: NpcCar, vx: number, vz: number, spi
   if (!v || typeof v.crashCar !== "function") return false;
   v.crashCar.call(v, c, vx, vz, spin, hold, towed, dmg);
   return true;
+}
+
+/** (vehicles) Drivable / parked cars (the player's included) traffic must keep clear of (src/npc/vehicles.ts solids). */
+export function setNpcSolids(n: NpcSystem, cars: readonly { x: number; z: number; yaw: number; kind: string }[]): void {
+  const v = inner(n).vehicles as { solids?: unknown } | undefined;
+  if (v && "solids" in v) v.solids = cars;
 }

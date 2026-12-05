@@ -44,6 +44,8 @@ export class Profiles {
   private renaming = "";
   /** the character being played (null on the title screen) */
   playing: CharMeta | null = null;
+  /** main.ts: save and go back to the title ("Switch character") */
+  onQuit: (() => void) | null = null;
 
   constructor(private o: ProfilesOptions) {
     this.titleEl = o.titleSlot.closest(".title") ?? o.titleSlot.parentElement!;
@@ -92,9 +94,9 @@ export class Profiles {
     if (!(state as SimState & { prog?: unknown }).prog) {
       // a save from before characters existed: what you already did counts (no level-up toasts)
       const p = progOf(state);
-      p.xp.ski = Math.floor(state.record.distanceSkied / 30);
-      p.xp.party = state.record.drinks * 6;
-      p.xp.rep = ((state as SimState & { quests?: { total?: number } }).quests?.total ?? 0) * 45;
+      p.xp.ski = Math.floor(state.record.distanceSkied / 50);
+      p.xp.party = state.record.drinks * 15;
+      p.xp.rep = ((state as SimState & { quests?: { total?: number } }).quests?.total ?? 0) * 70;
     }
     progOf(state);
     this.dress(state);
@@ -109,9 +111,12 @@ export class Profiles {
     const eff = effectiveLook(c.look, state ? progOf(state).unlocked : undefined);
     (this.o.avatar as unknown as { look: Look }).look = toRigLook(eff);
     const net = this.o.net;
-    net.id.nick = c.name;
-    net.id.look = toWire(eff);
+    if (net.id.nick !== c.name) net.sendNick(c.name); // switched character while online: rename in the room
+    const wire = toWire(eff);
+    const changed = JSON.stringify(wire) !== JSON.stringify(net.id.look);
+    net.id.look = wire;
     saveIdentity(net.id);
+    if (changed) net.sendLook(); // live outfit change for the others in the room
   }
 
   save(state: SimState, json?: string): void {
@@ -122,6 +127,13 @@ export class Profiles {
     const levels: Record<string, number> = {};
     for (const k of SKILLS) levels[k.id] = levelOf(p.xp[k.id]);
     this.store.update(c.id, { sum: { day: day(state), money: Math.round(state.stats.money), levels } });
+  }
+
+  /** Back on the title screen (switch character): nobody is being played, refresh the cards. */
+  toTitle(): void {
+    this.playing = null;
+    this.portraits.clear();
+    this.render();
   }
 
   // ------------------------------------------------------------------ title screen
@@ -297,7 +309,11 @@ export class Profiles {
     body.innerHTML = `<div class="pf-sheet">${skills}
       <div class="ph-sec" style="margin-top:8px">Wardrobe</div>${rewards}
       <div class="ph-sec" style="margin-top:8px">Record</div>
+      <div class="ph-sec" style="margin-top:8px">Character</div>
+      <div class="rw"><span class="n">Saved. Play someone else?</span><button data-quit>Switch character</button></div>
       <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}</div></div>`;
+    const quit = body.querySelector<HTMLButtonElement>("[data-quit]");
+    if (quit) quit.onclick = () => this.onQuit?.();
     body.querySelectorAll<HTMLButtonElement>("[data-wear]").forEach((b) => {
       b.onclick = () => {
         if (!c) return;

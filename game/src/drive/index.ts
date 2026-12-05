@@ -26,8 +26,8 @@ import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud, type TaxiDest } from "./hud";
 import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, type VehicleModel } from "./models";
-import { vehicleLighting } from "./vehicleLook"; // (vehicles)
-import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, type NpcCar } from "./npcBridge";
+import { skyNight, vehicleLighting } from "./vehicleLook"; // (vehicles)
+import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 
@@ -52,8 +52,8 @@ type Target =
   /** another player's vehicle: seat 1.. (0 = full) */
   | { t: "ride"; o: RideOffer; seat: number };
 
-const PROP_KIND: Record<string, VehicleKind | undefined> = { car: "car", van: "van", snowmobile: "snowmobile", kicksled: "kicksled", mound: "car" };
-const PROP_DIMS: Record<string, [number, number]> = { mound: [4.6, 2.0], car: [4.4, 1.8], van: [4.8, 1.8], snowmobile: [2.9, 1.1], kicksled: [2.0, 0.6] };
+const PROP_KIND: Record<string, VehicleKind | undefined> = { car: "car", van: "van", pickup: "pickup", snowmobile: "snowmobile", kicksled: "kicksled", mound: "car" }; // (vehicles) + parked pickups
+const PROP_DIMS: Record<string, [number, number]> = { mound: [4.6, 2.0], car: [4.4, 1.8], van: [4.8, 1.8], pickup: [5.2, 1.9], snowmobile: [2.9, 1.1], kicksled: [2.0, 0.6] };
 const DRIVER_SHOUTS = [
   "HEI! Se on mun auto!",
   "PERKELE! My car!",
@@ -232,7 +232,7 @@ export class DriveSystem {
       const dist = Math.hypot(c.x - p.x, c.z - p.z) - c.r;
       if (dist < bv + 0.6) {
         bv = dist;
-        bestVeh = { t: "npc", c, kind: npcKind(c.type) };
+        bestVeh = { t: "npc", c, kind: npcKind(c.type, c.style) }; // (vehicles) style: pickups / vans
       }
     }
     // other players' vehicles (online): hop in as a passenger
@@ -562,8 +562,9 @@ export class DriveSystem {
     const p = s.player;
     const w = this.d.world;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
-    const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
+    const dark = skyNight(h); // (vehicles) same day/night curve as the sky
     vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
+    setNpcSolids(this.d.npcs, d.vehicles); // (vehicles) traffic keeps clear of the player's / parked cars
 
     // props that are gone (taken vehicles, stolen skis)
     const props = propsRegistry.current;

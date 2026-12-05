@@ -994,7 +994,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   // impounded cars: towed away once out of sight (render side: the "towed" command); far away regardless
   for (let i = d.vehicles.length - 1; i >= 0; i--) {
     const q = d.vehicles[i];
-    if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 180) d.vehicles.splice(i, 1); // (police) old rule until the render side sends towed
+    if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 700) d.vehicles.splice(i, 1); // (police) normally the render side's "towed" (out of sight) comes first
   }
   if (d.police) stepPolice(s, w, dt);
   if (d.taxi) stepTaxi(s, w, dt);
@@ -1109,14 +1109,37 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     const blocked = p.mode !== "drive" && p.mode !== "inside" && ahead > 0 && ahead < 8 && side < 2.2;
     c.waitT = blocked ? (c.waitT ?? 0) + dt : 0;
     let ty = c.yaw;
-    if (blocked && c.waitT < 2.5) c.speed = Math.max(0, c.speed - 8 * dt);
-    else {
-      if (blocked) ty = c.yaw + (ax * -fz + az * fx > 0 ? -0.6 : 0.6); // steer away from them
+    const away = ax * -fz + az * fx > 0 ? -1 : 1;
+    // right in front: never edge into them; wait, then back up a few metres and go round
+    if (blocked && c.waitT > 4 && ahead < 7.5 && side < 1.6) {
+      c.speed = Math.max(c.speed - 4 * dt, -1.5);
+      ty = c.yaw - away * 0.8; // reversing: the nose swings away from them
+    } else if (blocked && (c.waitT < 2.5 || (ahead < 5.5 && side < 1.6))) c.speed = Math.max(0, c.speed - 8 * dt);
+    else if (blocked && c.waitT > 4) {
+      ty = c.yaw + away * 1.1;
+      c.speed = Math.min(c.speed + 1.5 * dt, 2);
+    } else {
+      if (blocked) ty = c.yaw + away * 0.6; // steer away from them
       c.speed = Math.min(c.speed + (blocked ? 1.5 : 3) * dt, blocked ? 2.5 : 14);
     }
-    movePolice(s, c, w, ty, dt);
+    // (police) nose against the impounded car / a wall and not getting anywhere: back up a bit, then try again
+    if ((c.revT ?? 0) > 0) {
+      c.revT! -= dt;
+      c.speed = Math.max(c.speed - 4 * dt, -2);
+      ty = c.yaw - away * 0.9;
+    } else if (!(blocked && ahead < 5.5 && side < 1.6)) {
+      const ox = c.x, oz = c.z;
+      movePolice(s, c, w, ty, dt);
+      c.stuckT = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt ? (c.stuckT ?? 0) + dt : 0;
+      if (c.stuckT > 1.5) {
+        c.stuckT = 0;
+        c.revT = 2.2;
+      }
+      ty = NaN;
+    }
+    if (Number.isFinite(ty)) movePolice(s, c, w, ty, dt);
     // gone only once out of sight (render side sends "policeGone"); a far-away fallback for headless runs
-    if (Math.hypot(p.x - c.x, p.z - c.z) > 260 || c.t > 60) d.police = null; // (police) old rule until the render side sends policeGone
+    if (Math.hypot(p.x - c.x, p.z - c.z) > 700 || c.t > 180) d.police = null; // (police) normally the render side's "policeGone" (out of sight) comes first
     return;
   }
   if (c.phase === "stop") return stepStop(s, w, dt); // (police) the roadside stop
@@ -1371,10 +1394,10 @@ function beginStop(s: SimState, v: VehicleState): void {
   c.t = 0;
   c.speed = 0;
   c.stopT = 0;
-  c.seq = { stage: "walk", t: 0, walk: 1.2, impound: -1, carX: v.x, carZ: v.z, carYaw: v.yaw };
+  c.seq = { stage: "walk", t: 0, walk: clamp(Math.hypot(v.x - c.x, v.z - c.z) / 1.5 + 1.6, 2.5, 10), impound: -1, carX: v.x, carZ: v.z, carYaw: v.yaw };
 }
 
-const STOP_TALK = 2.5; // (police) short until the walking officer is drawn (src/npc/police.ts orders.stop: TODO)
+const STOP_TALK = 5; // (police) the officer at your window: breath test, verdict (src/npc/police.ts updateStop)
 
 function stepStop(s: SimState, w: SimWorld, dt: number): void {
   const d = driveOf(s);
@@ -1412,7 +1435,7 @@ function stepStop(s: SimState, w: SimWorld, dt: number): void {
   } else if (q.stage === "talk") {
     // impounded: "Ulos autosta, kiitos." You step out (the normal exit), the car is locked
     const v = q.impound >= 0 ? d.vehicles.find((x) => x.id === q.impound) : null;
-    if (v && q.t >= 1 && !v.impounded) {
+    if (v && q.t >= 2.2 && !v.impounded) {
       if (d.current === v.id) exitVehicle(s, v, w);
       v.impounded = true;
       v.vx = v.vz = v.speed = 0;

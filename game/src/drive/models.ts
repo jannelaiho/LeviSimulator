@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
-import { carVariant, fakePlate, mergeParts, paintMaterial, plateMaterial, releasePaint, roleClass, vehicleShape, VMAT, wheelGeos, type VPart, type VShape } from "./vehicleLook";
+import { lampGlow, lensOff, pushLamps, carVariant, fakePlate, mergeParts, paintMaterial, plateMaterial, releasePaint, roleClass, vehicleShape, VMAT, wheelGeos, type VPart, type VShape } from "./vehicleLook";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -31,6 +31,10 @@ export interface VehicleModel {
   tail: THREE.MeshBasicMaterial;
   /** (vehicles) headlamp lenses: dim when parked, bright (blooming) when driven at night - see setModelLights */
   head: THREE.MeshBasicMaterial;
+  /** (vehicles) its own copy of VMAT.light (markers, LED signs): off while parked, see setModelLights */
+  lamp?: THREE.MeshBasicMaterial;
+  /** (vehicles) the shape it was built from (lamp positions for the low-tier glow) */
+  shape?: VShape;
   blue: THREE.MeshBasicMaterial[];
   beam: THREE.Mesh | null;
   paint: THREE.MeshLambertMaterial;
@@ -113,7 +117,7 @@ function labelMat(text: string, bg: string, fg: string): THREE.MeshBasicMaterial
  */
 interface BuiltMesh {
   geo: THREE.BufferGeometry;
-  mat: "paint" | "matte" | "shiny" | "light" | "head" | "tail" | "snow";
+  mat: "paint" | "matte" | "shiny" | "glass" | "light" | "head" | "tail" | "snow";
   pos: THREE.Vector3;
   pivot: string | null;
 }
@@ -167,11 +171,12 @@ function buildShape(shape: VShape) {
 let modelSeed = 1;
 function fromShape(m: VehicleModel, shape: VShape): void {
   const g = m.body;
+  m.shape = shape;
   const built = buildShape(shape);
   const groups = new Map<string, THREE.Group>();
   for (const bm of built.meshes) {
     const mat =
-      bm.mat === "paint" ? m.paint : bm.mat === "matte" ? VMAT.matte : bm.mat === "shiny" ? VMAT.shiny : bm.mat === "light" ? VMAT.light : bm.mat === "head" ? m.head : bm.mat === "tail" ? m.tail : MAT.snow;
+      bm.mat === "paint" ? m.paint : bm.mat === "matte" ? VMAT.matte : bm.mat === "shiny" ? VMAT.shiny : bm.mat === "glass" ? VMAT.glass : bm.mat === "light" ? (m.lamp ?? VMAT.light) : bm.mat === "head" ? m.head : bm.mat === "tail" ? m.tail : MAT.snow;
     const mesh = new THREE.Mesh(bm.geo, mat);
     mesh.position.copy(bm.pos);
     if (bm.pivot) {
@@ -265,6 +270,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel
     root, body, frontWheels: [], wheels: [], paint,
     tail: new THREE.MeshBasicMaterial({ color: 0x7a0d0d, toneMapped: false }),
     head: new THREE.MeshBasicMaterial({ color: 0xb8bcc0, toneMapped: false }),
+    lamp: VMAT.light.clone(),
     blue: [], beam: null, snowParts: [], screenSnow: null, bury: null, eye: new THREE.Vector3(0, 1.3, 0), cam: [7, 2.6], engine: new THREE.Vector3(0, 1, -1.5), wheelR: 0.33,
   };
   if (kind === "kicksled") kicksled(m);
@@ -307,6 +313,7 @@ export function disposeModel(m: VehicleModel): void {
   releasePaint(m.paint);
   m.paint.dispose();
   m.tail.dispose();
+  m.lamp?.dispose();
   m.head.dispose();
   for (const b of m.blue) b.dispose();
   if (m.beam) (m.beam.material as THREE.Material).dispose();
@@ -379,7 +386,18 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
  * the caller) get the same night boost. `dark` 0 day .. 1 night.
  */
 export function setModelLights(m: VehicleModel, on: boolean, dark: number): void {
-  if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(1 + 2.6 * dark);
-  else m.head.color.setHex(0xb8bcc0);
+  // (vehicles) parked = lights off: the unlit lenses follow the scene light instead of glowing in the dark
+  const off = lensOff(dark);
+  if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(0.8 + 2.8 * dark);
+  else m.head.color.setHex(0xb8bcc0).multiplyScalar(off);
   if (on && dark > 0) m.tail.color.multiplyScalar(1 + 2.2 * dark);
+  else if (!on) m.tail.color.multiplyScalar(off * 1.4);
+  if (m.lamp) {
+    if (on) m.lamp.color.copy(VMAT.light.color);
+    else m.lamp.color.setScalar(off);
+  }
+  if (on && lampGlow.on && m.shape && m.root.visible) {
+    m.body.updateWorldMatrix(true, false);
+    pushLamps(m.shape, m.body.matrixWorld, true, dark);
+  }
 }

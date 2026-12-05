@@ -11,6 +11,7 @@
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
+ *   ["o", look]                              (profiles) my outfit changed (validLook; <= 1 per LOOK_MIN_MS)
  *   ["x", targetId, kind]                    I punched (0) / haymakered (1) / shoved (2) that player (<= 3/s)
  *   ["x", targetId, 3|4, kmh]                I ran that player over with my vehicle (3) / skied into them (4)
  *   ["x", targetId, 0|1|2|5, weapon]         … swung (0/1) / threw (5 = HIT_THROW) an improvised weapon at them: weapon = index in
@@ -32,6 +33,7 @@
  *   ["S", serverMs, [[id, ageMs, ...WireState], ...]]   state batch (~10 Hz, only changed players)
  *   ["c", id, nick, text, ts]                chat line (also echoed to the sender)
  *   ["n", id, nick]                          player renamed
+ *   ["O", id, look]                          (profiles) a player changed outfit (not echoed; old clients ignore it)
  *   ["e", code, text]                        error / notice (rate limit, bad nick…)
  *   ["X", attackerId, targetId, kind, ax, az]  a player hit another (ax/az = attacker position, cm; kinds 3/4 add kmh,
  *                                            swings 0/1 and throws 5 add the weapon index); the
@@ -49,6 +51,8 @@
  */
 
 export const PROTO = 1;
+/** (profiles) min ms between outfit updates ("o") */
+export const LOOK_MIN_MS = 1500;
 export const DEFAULT_ROOM = "sirkka-1";
 export const ROOM_CAP = 40;
 export const MAX_MSG_BYTES = 1024;
@@ -103,7 +107,7 @@ export const F = {
  */
 export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
-export const EMOTE_MAX = 9; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE
+export const EMOTE_MAX = 10; // 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless)
 /** Highest valid WireState.flags value. */
 export const FLAGS_MAX = 0x1ffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT)
 
@@ -359,9 +363,11 @@ export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
  *                                            label <= INVITE_LABEL_MAX, need = more players wanted 0..9.
  *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
  *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
+ *   ["u", act]                               withdraw my open invites for act (slots filled / activity over); <= 1 per s
  * (social) Server -> client (old clients ignore unknown tags, so PROTO stays 1)
  *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender)
  *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
+ *   ["U", fromId, act]                       (to players holding an invite from fromId) that invite is withdrawn
  */
 export const INVITE_MIN_MS = 8_000;
 export const INVITE_ALL_MS = 45_000;

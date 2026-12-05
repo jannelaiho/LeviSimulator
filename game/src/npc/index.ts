@@ -91,7 +91,7 @@ export class NpcSystem {
   /** NPC hits on the player (main.ts turns these into sim commands) */
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   /** the police van reached the player */
-  onArrest: (() => void) | null = null;
+  onArrest: ((x?: number, z?: number) => void) | null = null;
   enabled = true;
   /** Scripted extra characters (src/events): called each frame inside the batch, after vehicles. */
   readonly extras: ((c: Ctx) => void)[] = [];
@@ -130,7 +130,7 @@ export class NpcSystem {
     this.vehicles.onHonk = (x, y, z, text) => this.bubbles.say(text, v.set(x, y, z), { small: true, seconds: 2.5 });
     this.vehicles.onArrest = () => this.onArrest?.();
     this.police = new PoliceForce(world, this.vehicles, this.brawl, seed * 606);
-    this.police.onCaught = () => this.onArrest?.();
+    this.police.onCaught = (x, z) => this.onArrest?.(x, z); // (police) x, z: beside the van
     this.brawl.onPlayerHit = (h) => {
       playFx(h.strength > 1 ? "big" : "hit", 0.5);
       if (h.by === "deer") playFx("boing", 0.6);

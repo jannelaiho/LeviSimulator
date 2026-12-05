@@ -435,7 +435,7 @@ function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   b.swing = null;
   const fine = 100 + 100 * level + Math.min(3, wq.arrests) * 50;
   // walked over only when the van is close and you're on your own feet
-  const vanOk = Number.isFinite(vx) && Number.isFinite(vz) && p.mode === "walk" && Math.hypot(vx! - p.x, vz! - p.z) < 26;
+  const vanOk = Number.isFinite(vx) && Number.isFinite(vz) && p.mode === "walk" && Math.hypot(vx! - p.x, vz! - p.z) < 32;
   wq.bust = { stage: "cuff", t: 0, tx: vanOk ? vx! : null, tz: vanOk ? vz! : null, fine, why, gun: ownedGuns(s).length > 0 || isGun(s.crime?.weapon?.id) };
   if (wq.phase !== "chase" && wq.phase !== "search") wq.phase = "chase"; // the officers stay until the release
   void w;

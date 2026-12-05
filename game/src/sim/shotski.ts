@@ -31,10 +31,10 @@ export const SKI_AFTER = 2.6;
 /** solo: NPCs fill at once, the countdown starts once they have walked over and the ski is out */
 const SOLO_WAIT = 3.4;
 /** with other players around: wait this long for them to press E before NPCs fill the rest */
-export const SKI_FILL_MP = 5;
+export const SKI_FILL_MP = 15;
 const MP_WAIT = SKI_FILL_MP + 2.6;
 /** a joiner gives up when the host never starts */
-const JOIN_WAIT = 14;
+const JOIN_WAIT = 24;
 /** the glass the price is based on (per glass, happy hour / regulars apply like at the till) */
 const GLASS = "kossu" as const;
 const GLASS_INTOX = 13;
@@ -296,6 +296,11 @@ export function tickShotSki(s: SimState, input: SimInput, w: SimWorld, dt: numbe
       if (r.away > 0.6) {
         applyShotSkiCommand(s, { a: "leave" }, w);
         return;
+      }
+      // every slot taken by a player: no need to wait for more
+      if (!r.host && r.t < r.fillAt && !r.who.includes(-1)) {
+        r.fillAt = r.t;
+        r.wait = Math.min(r.wait, r.t + 1.2);
       }
       if (!r.host && r.t >= r.fillAt) for (let i = 0; i < r.slots; i++) if (r.who[i] === -1) r.who[i] = 0;
       if (r.t >= r.wait) {

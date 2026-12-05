@@ -33,6 +33,8 @@ export interface TouchCtx {
   gun: boolean;
   /** player mode: walk / ski / lift / drive / inside / crashed */
   mode: string;
+  /** holding a shot ski: Space = drink on "now" */
+  shotski?: boolean;
 }
 
 export interface PadKey {
@@ -108,9 +110,10 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc .hide{display:none!important}
 .tc-jump{right:16px;bottom:16px;width:68px;height:68px!important}
 .tc-f{right:96px;bottom:12px;width:54px;height:54px!important}
-.tc-g{right:158px;bottom:12px;width:54px;height:54px!important}
-.tc-e{right:16px;bottom:96px;max-width:38vw}
-.tc-q{right:16px;bottom:146px;max-width:38vw}
+.tc-g{right:96px;bottom:74px;width:54px;height:54px!important}
+.tc-e{right:160px;bottom:18px;max-width:30vw}
+.tc-q{right:160px;bottom:70px;max-width:30vw}
+.tc-jump.drink{background:var(--sign);color:var(--ink)}
 .tc-top{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:4px;pointer-events:none}
 .tc-top .b{position:static;font-size:13px;padding:3px 9px 0}
 .tc-x{left:12px;top:12px;width:48px;height:48px!important;font-size:24px!important;background:var(--plate-solid)!important}
@@ -130,7 +133,11 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 html.phone .hud-tl,html.phone .hud-tr,html.phone .hud-bl,html.phone .toasts,html.phone .minimap,html.phone .minimap-zoom,html.phone .drv-panel,
 html.phone .drv-heat,html.phone .wanted,html.phone .net-chat,html.phone .net-status,html.phone .so-line,html.phone .ev-panel:not(.ev-mirror),html.phone .q-tracker,
 html.phone .hud-prompt,html.phone .bg-hud,html.phone .mg,html.phone .bg-meter{zoom:.66}
-html.phone .minimap{zoom:.5;right:auto;left:50%;margin-left:-90px;bottom:16px}
+html.phone .minimap{zoom:.5;right:auto;left:16px;bottom:auto;top:150px}
+html.phone .net-status{right:auto;left:50%;transform:translateX(-50%);bottom:auto;top:92px}
+html.phone .net-chat{bottom:auto;top:calc(100% - 330px);left:160px}
+html.phone .hud-prompt{bottom:190px}
+html.phone .hud-bl,html.phone .drv-panel{left:250px}
 html.phone .minimap-zoom{display:none}
 html.phone .rwheel.show{transform:scale(.78)}
 html.phone .rwheel{transform:scale(.7)}
@@ -223,6 +230,14 @@ export class TouchControls {
     addEventListener("blur", lose);
     document.addEventListener("visibilitychange", () => document.hidden && lose());
     patchTexts();
+    // "Press T to chat" (net / quests lines) → touch wording
+    new MutationObserver((recs) => {
+      for (const r of recs)
+        for (const n of r.addedNodes) {
+          const el = n instanceof HTMLElement ? n : null;
+          if (el && /\bT to chat\b/.test(el.textContent ?? "")) for (const t of textNodes(el)) t.textContent = t.textContent!.replace(/Press T to chat/g, "Tap Chat to talk").replace(/\bT to chat\b/g, "Chat button to talk");
+        }
+    }).observe(document.body, { childList: true, subtree: true });
   }
 
   /** Once per frame (cheap: DOM only changes when the context does). */
@@ -259,11 +274,24 @@ export class TouchControls {
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const dup = !!pr && (pr.textContent ?? "").split(" · ").every((t) => /^(Hold )?[EQ]:/.test(t.trim()));
       document.documentElement.classList.toggle("tc-dup", dup);
-      const jl = c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
+      const jl = c.shotski ? "Drink" : c.mode === "lift" ? "▶▶" : c.mode === "drive" ? "Brake" : "Jump";
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
+      this.jumpBtn.classList.toggle("drink", !!c.shotski);
     }
     if (game) this.buildPad(c);
+    if (PHONE) this.placeMinimap();
     if (!this.stick) this.placeHome();
+  }
+
+  /** phones: the minimap hangs under the clock plate (which grows with the quest tracker) */
+  private placeMinimap(): void {
+    const mm = document.querySelector<HTMLElement>(".minimap");
+    const tl = document.querySelector<HTMLElement>(".hud-tl");
+    if (!mm || !tl) return;
+    const zoom = 0.5; // html.phone .minimap{zoom}
+    const ui = tl.parentElement!.getBoundingClientRect();
+    const top = `${Math.round((tl.getBoundingClientRect().bottom - ui.top + 6) / zoom)}px`;
+    if (mm.style.top !== top) mm.style.top = top;
   }
 
   // ------------------------------------------------------------------ buttons
@@ -527,6 +555,12 @@ const GAME_AIM = 1.2;
 const R = 46;
 const DEAD = 0.14;
 
+function textNodes(el: Node): Text[] {
+  const out: Text[] = [];
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n as Text);
+  return out;
+}
 function div(cls: string, parent: HTMLElement): HTMLDivElement {
   const d = document.createElement("div");
   d.className = cls;

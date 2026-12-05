@@ -99,12 +99,12 @@ export class BrawlGlue {
       commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text } });
       if (h.by !== "deer" && h.by !== "bear") this.hooks?.playerHit(h.strength, h.dx, h.dz); // (bear) no gore
     };
-    npcs.onArrest = () => {
+    npcs.onArrest = (x, z) => {
       const s = this.getState();
       // only an officer holding on to you out in the open (src/npc/police.ts grab) gets here
       const m = s.player.mode;
       if (m === "inside" || m === "lift" || m === "drive" || s.blackout || s.brawl?.putka) return;
-      commands.push({ type: "brawl", cmd: { a: "arrested" } });
+      commands.push({ type: "brawl", cmd: { a: "arrested", vx: x, vz: z } }); // (police) walked to (x, z) beside the van
       npcs.dismissPolice();
     };
   }

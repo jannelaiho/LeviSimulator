@@ -67,7 +67,7 @@ interface Sample {
 
 const NUM_KEYS = [
   "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
-  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
+  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "footL", "footR", "shL", "shR", "armOutL", "armOutR",
   "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
 ] as const;
 /** falls (src/npc/ragdoll.ts): body-frame fields the ragdoll drives directly */
@@ -403,7 +403,10 @@ export class RemotePlayer {
       else walkPose(tp, this.phase, s.speed);
       if (hasSkis) skisOnShoulder(tp);
       drunkOverlay(tp, Math.max(0, drunk - 0.2) * 1.3, time, this.seed);
-      rate = 22;
+      // (runanim) the gait is already smooth in phase and speed: heavy smoothing would flatten a 3 Hz running
+      // stride (~25% less swing) and lag it so the planted feet skate. Keep 22 only around the idle switch.
+      const gw = Math.max(0, Math.min(1, (s.speed - 0.6) / 2));
+      rate = 22 + 200 * gw * gw;
     } else if (mode === "ski" && flags & F.seated) {
       buttPose(tp, s.speed, s.steer, time);
       rate = 12;

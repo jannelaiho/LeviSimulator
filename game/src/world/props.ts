@@ -12,7 +12,7 @@ import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } 
 import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
 import { polylineLength, rng, walkPolyline } from "./util";
-import { carVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
+import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 
 const CHUNK = 300;
@@ -30,7 +30,13 @@ const METAL = C("#3a3f46");
 const STEEL = C("#9aa1a8");
 const BLACK = C("#16181b");
 
-const CAR_COLORS = ["#c9ccd1", "#2a2c30", "#9e2020", "#2b5596", "#ececec", "#6b7176", "#3b5e3a", "#9a9ea4", "#c8c2b2", "#ececec", "#d7d9dc", "#c46a12", "#f2f2ee", "#b0b4ba"];
+// (vehicles) Lapland winter palette: mostly white, silver, grey, black and dark blue; the odd red / green / beige
+const CAR_COLORS = ["#ececec", "#f2f2ee", "#e4e6e8", "#c9ccd1", "#b0b4ba", "#9a9ea4", "#6b7176", "#4a4f55", "#2a2c30", "#17181b", "#1f2a44", "#2b3f66", "#9e2020", "#3b5e3a", "#c8c2b2"];
+/** (vehicles) rental crossovers by the hotels: white / silver / grey */
+const RENTAL_COLORS = ["#ececec", "#f2f2ee", "#c9ccd1", "#b0b4ba", "#8a9099"];
+/** (vehicles) parked car body styles (src/drive/vehicleLook CAR_STYLES) - cumulative weights: village / hotel lots */
+const STYLE_W = [0.17, 0.3, 0.5, 0.63, 0.73, 0.83, 0.94, 1]; // hatch, saloon, estate, crossover, 4x4, minivan, old saloon, coupe
+const STYLE_W_HOTEL = [0.12, 0.2, 0.28, 0.75, 0.87, 0.97, 0.99, 1];
 const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2bb673", "#ff4fa3", "#7b3fbf", "#ff8a00", "#14b8c8"];
 
 // ---------------------------------------------------------------- prototypes
@@ -46,11 +52,12 @@ function shapeProto(kind: ShapeKind, variant = 1): Proto {
   return new Proto(parts);
 }
 const carProtos = new Map<string, Proto>();
-function carProto(van: boolean, paint?: THREE.Color): Proto {
-  const v = van ? 1 : carVariant("#" + (paint ?? C("#c9ccd1")).getHexString()) % 6;
-  const k = (van ? "van" : "car") + v;
+/** (vehicles) parked car / van / pickup; a car's body style + extras follow its paint (carVariant) like the drivable model */
+function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
+  const v = kind !== "car" ? 1 : carVariant("#" + (paint ?? C("#c9ccd1")).getHexString()) % N_CAR_VARIANTS;
+  const k = kind + v;
   let p = carProtos.get(k);
-  if (!p) carProtos.set(k, (p = shapeProto(van ? "van" : "car", v)));
+  if (!p) carProtos.set(k, (p = shapeProto(kind, v)));
   return p;
 }
 
@@ -455,7 +462,7 @@ interface PropChunk { meshes: THREE.Object3D[]; cx: number; cz: number; range: n
 export interface PropStats { [name: string]: number }
 
 /** A parked vehicle or rack item the player can take (see src/drive/). Front of a vehicle = +z of the prop frame. */
-export type TakeableKind = "car" | "van" | "snowmobile" | "kicksled" | "skis" | "board" | "mound";
+export type TakeableKind = "car" | "van" | "pickup" | "snowmobile" | "kicksled" | "skis" | "board" | "mound"; // (vehicles) + pickup
 export interface Takeable {
   id: number;
   kind: TakeableKind;
@@ -1310,15 +1317,38 @@ export class Props {
   private placeParking(): void {
     const r = rng(41);
     const hubs: [number, number][] = [];
+    const hotels: [number, number][] = []; // (vehicles) rental-car lots
     for (const b of this.f.buildings) {
       if (b.kind !== "apartments" && b.kind !== "hotel" && b.kind !== "commercial") continue;
       const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length;
       const cz = b.points.reduce((s, p) => s + p[1], 0) / b.points.length;
       hubs.push([cx, cz]);
+      if (b.kind === "hotel") hotels.push([cx, cz]);
     }
+    const nearHotel = (x: number, z: number) => hotels.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 70 * 70);
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
     const mound = moundProto();
     const post = heaterPostProto();
+    // (vehicles) footprints of the cars parked so far (bays of neighbouring service roads used to overlap):
+    // [x, z, yaw]; a van's body is ~1.0 x 2.5 m half size, cars a bit less - one box for all, with a little air
+    const parked: number[] = [];
+    const fits = (x: number, z: number, yaw: number): boolean => {
+      const ax = [Math.cos(yaw), -Math.sin(yaw), Math.sin(yaw), Math.cos(yaw)]; // right, forward of this box
+      for (let i = 0; i < parked.length; i += 3) {
+        const dx = parked[i] - x, dz = parked[i + 1] - z;
+        if (dx * dx + dz * dz > 36) continue;
+        const y2 = parked[i + 2];
+        const bx = [Math.cos(y2), -Math.sin(y2), Math.sin(y2), Math.cos(y2)];
+        let apart = false;
+        for (const [px, pz] of [[ax[0], ax[1]], [ax[2], ax[3]], [bx[0], bx[1]], [bx[2], bx[3]]]) {
+          const ra = 1.02 * Math.abs(ax[0] * px + ax[1] * pz) + 2.55 * Math.abs(ax[2] * px + ax[3] * pz);
+          const rb = 1.02 * Math.abs(bx[0] * px + bx[1] * pz) + 2.55 * Math.abs(bx[2] * px + bx[3] * pz);
+          if (Math.abs(dx * px + dz * pz) > ra + rb) { apart = true; break; }
+        }
+        if (!apart) return false;
+      }
+      return true;
+    };
     this.f.roads.forEach((road, ri) => {
       if (road.kind !== "service" || polylineLength(road.points) < 12) return;
       const mid = road.points[Math.floor(road.points.length / 2)];
@@ -1355,21 +1385,43 @@ export class Props {
               this.count("heaterPosts");
             }
           }
-          if (occupied) {
+          if (occupied && fits(cx, cz, yaw)) {
+            parked.push(cx, cz, yaw);
             const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
             if (r() < 0.13) {
               this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint });
               this.takeable("mound", true);
               this.count("snowedInCars");
             } else {
-              const van = r() < 0.22;
-              this.put(carProto(van, paint), cx, cz, yaw + (r() - 0.5) * 0.12, { paint });
-              this.takeable(van ? "van" : "car", true);
-              this.count(van ? "vans" : "cars");
+              // (vehicles) what is parked here: small delivery vans, pickups, and 8 car body styles (rental
+              // crossovers by the hotels); the style + extras ride on the paint (paintForVariant), so the drivable
+              // car you take from this bay, and every other client, agree
+              const kr = r();
+              const kind = kr < 0.12 ? "van" : kr < 0.19 ? "pickup" : "car";
+              let pc = paint;
+              if (kind === "car") {
+                const hotel = nearHotel(cx, cz);
+                const w = hotel ? STYLE_W_HOTEL : STYLE_W;
+                const u = r();
+                const style = w.findIndex((q) => u < q);
+                const er = r();
+                const extra = er < (hotel ? 0.6 : 0.35) ? 0 : er < 0.8 ? 1 : 2;
+                const base = hotel && style === 3 ? RENTAL_COLORS[Math.floor(r() * RENTAL_COLORS.length)] : "#" + paint.getHexString();
+                pc = C(paintForVariant(base, style + N_CAR_STYLES * extra));
+              }
+              const proto = carProto(kind, pc);
+              // longer bodies sit a bit further from the road so their tails stay off it
+              const sh = kind === "car" ? vehicleShape("car", carVariant("#" + pc.getHexString())) : vehicleShape(kind, 1);
+              const back = Math.max(0, sh.foot![2] - 2.35);
+              const front = sh.foot![1] - back;
+              const px0 = cx + nx * back, pz0 = cz + nz * back;
+              this.put(proto, px0, pz0, yaw + (r() - 0.5) * 0.12, { paint: pc });
+              this.takeable(kind, true);
+              this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
               // engine-heater cable to the post
               if (r() < 0.45) {
                 const gy = this.y(cx, cz);
-                const a = new THREE.Vector3(cx + nx * 2.25, gy + 0.62, cz + nz * 2.25);
+                const a = new THREE.Vector3(cx + nx * (front - 0.05), gy + 0.62, cz + nz * (front - 0.05));
                 const b = new THREE.Vector3(cx + nx * 2.75 + dx * 1.35 * (run % 2 ? 1 : -1), this.y(cx, cz) + 1.0, cz + nz * 2.75 + dz * 1.35 * (run % 2 ? 1 : -1));
                 const m = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
                 m.y -= 0.35;

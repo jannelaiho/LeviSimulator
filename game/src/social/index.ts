@@ -102,6 +102,12 @@ export interface SocialOptions {
   busy?: () => boolean;
   /** close the phone (after "Go") */
   closePhone?: () => void;
+  /**
+   * The local player's current group activity, if any (e.g. a shot ski round: { act: "shotski", open: still
+   * gathering with free slots }). Invites for that act are dropped once you're in it (joined another way), and
+   * your own open invites for it are withdrawn once it is no longer open (slots filled / round over).
+   */
+  activity?: (s: SimState) => { act: string; open: boolean } | null;
 }
 
 interface Line {
@@ -153,6 +159,8 @@ const CSS = `
 .so-line .t em{font-style:normal;color:var(--muted)}
 .so-line .k{flex:none;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .so-line .k b{display:inline-block;min-width:16px;margin-right:4px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 13px/14px var(--f-display);text-align:center}
+html.touch .so-line{gap:12px;padding:6px 8px 6px 10px}
+html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px;font-size:18px;line-height:20px;margin-right:6px}
 .ph-tg{display:flex;align-items:center;gap:6px;padding:5px 4px;border-bottom:1px solid rgba(28,36,24,.25)}
 .ph-tg .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-tg .m{opacity:.75;font-size:11.5px}
@@ -211,6 +219,8 @@ export class SocialSystem {
   private blocked = false;
   /** sent invites waiting for answers (id -> label), for the inviter's toasts */
   private pendingAnswers = new Map<number, string>();
+  /** my open invites: act -> { sent (s), seen = the activity hook has reported this act since } */
+  private outgoing = new Map<string, { t: number; seen: boolean }>();
   /** tests: last suggestion texts (plain) */
   readonly log: string[] = [];
 
@@ -226,6 +236,7 @@ export class SocialSystem {
     o.hudRoot.append(this.el);
     o.net.onInvite = (id, nick, inv) => this.receive(id, nick, inv);
     o.net.onInviteAnswer = (id, nick, ok) => this.answered(id, nick, ok);
+    o.net.onInviteWithdrawn = (id, act) => this.dropInvites((q) => q.from === id && q.act === act);
   }
 
   // ------------------------------------------------------------------ public API
@@ -251,6 +262,8 @@ export class SocialSystem {
    */
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others) return false;
+    const a0 = /^[a-z]{2,12}$/.test(act) ? act : "meet";
+    if (opts.need === 0 && this.outgoing.has(a0)) return this.withdraw(a0), false; // slots filled
     const t = performance.now();
     const to = opts.to ?? 0;
     const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));
@@ -263,11 +276,50 @@ export class SocialSystem {
     if (!this.o.net.sendInvite(to, a, x, z, interior, label, opts.need ?? 0)) return false;
     this.lastInviteT = t;
     if (!to) this.lastInviteAllT = t;
+    this.outgoing.set(a, { t: now(), seen: false });
     const who = to ? (this.o.net.remotes.map.get(to)?.nick ?? "them") : this.others === 1 ? [...this.o.net.remotes.map.values()][0].nick : `the ${this.others} others online`;
     if (!opts.quiet) this.o.toast(`Invited ${who}: ${label}.`, "good");
     if (to) this.pendingAnswers.set(to, label);
     else for (const id of this.o.net.remotes.map.keys()) this.pendingAnswers.set(id, label);
     return true;
+  }
+
+  /** Withdraw my open invites for `act` (the invite line disappears on the others' screens). */
+  withdraw(act: string): void {
+    if (!this.outgoing.delete(act)) return;
+    this.o.net.withdrawInvite(act);
+  }
+
+  /** Drop received invites (all, or for one act), e.g. after joining that activity another way. */
+  clearInvites(act?: string): void {
+    this.dropInvites((q) => !act || q.act === act);
+  }
+
+  private dropInvites(f: (q: Invite) => boolean): void {
+    const gone = this.invites.filter(f);
+    if (!gone.length) return;
+    this.invites = this.invites.filter((q) => !f(q));
+    const l = this.line;
+    if (l?.kind === "invite" && gone.some((q) => q.from === l.from)) this.line = null;
+  }
+
+  /** Withdraw / drop invites that no longer apply (every frame while online). */
+  private housekeeping(s: SimState, t: number): void {
+    const a = this.o.activity?.(s) ?? null;
+    // received: I'm already in that activity, or standing at the meeting point
+    if (this.invites.length) {
+      const p = s.player;
+      const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
+      this.dropInvites((q) => (a !== null && a.act === q.act) || (q.interior ? !!myVenue && q.interior.split(":")[0] === myVenue : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12));
+    }
+    // sent: withdraw once the activity the hook reported is over or full; forget old ones
+    for (const [act, o] of this.outgoing) {
+      if (a?.act === act) {
+        o.seen = true;
+        if (!a.open) this.withdraw(act);
+      } else if (o.seen) this.withdraw(act);
+      else if (t - o.t > 90) this.outgoing.delete(act);
+    }
   }
 
   /** Ask the local player "invite the others to …?" (U sends it). False when solo / something else is showing. */
@@ -406,6 +458,7 @@ export class SocialSystem {
       return;
     }
     if (!this.companySince) this.companySince = t;
+    this.housekeeping(s, t);
     this.invites = this.invites.filter((q) => q.until > t && this.o.net.remotes.map.has(q.from));
     if (this.line && (this.line.until < t || (this.line.kind === "invite" && !this.invites.some((q) => q.from === this.line!.from)))) {
       this.hide(this.line.kind === "invite" ? 20 : T.gap);

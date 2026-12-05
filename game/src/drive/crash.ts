@@ -470,7 +470,7 @@ export class CrashFx {
     for (const m of movers) {
       const reach = Math.hypot(m.vx, m.vz) * 0.6 + 8;
       for (const it of list) {
-        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "snowmobile") continue;
+        if (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile") continue; // (vehicles) + parked pickups
         if (Math.abs(it.x - m.x) > reach || Math.abs(it.z - m.z) > reach) continue;
         if (taken.has(it.id) || this.woken.has(it.id)) continue;
         this.woken.add(it.id);

@@ -132,7 +132,7 @@ export class ParkedSync {
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
-      if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "snowmobile")) {
+      if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) { // (vehicles) + parked pickups
         t.target = null;
         continue;
       }

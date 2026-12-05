@@ -127,7 +127,7 @@ const sm = (a: number, b: number, x: number) => {
   return u * u * (3 - 2 * u);
 };
 /** (shotski) players joining each other's ski with E: off for this release until it's tested with two browsers (viewing remote skis stays on) */
-const JOIN_ON = false;
+const JOIN_ON = true;
 const WALK = 1.35;
 /** a ski is held this far in front of the row (m) and this high above the floor (m) */
 const SKI_FWD = 0.32;
@@ -236,6 +236,26 @@ export class ShotSkiGlue {
         if (this.o.net.sendQuest("join", SHOTSKI_QID, [v.host, v.id, best])) this.pendingJoin = { key: v.key, t: now() };
       },
     });
+    // E while holding a ski: nothing (hides the bar's "Order at the bar" and friends until the round is over)
+    registerAction({
+      id: "shotski:busy",
+      priority: PRIORITY.interior + 30,
+      where: "both",
+      label: (s) => (s.shotski?.run ? "" : null),
+      run: () => {},
+    });
+    // Q: let go of the ski before the countdown (walking away does the same)
+    registerAction({
+      id: "shotski:leave",
+      key: "Q",
+      priority: PRIORITY.drive + 50,
+      where: "both",
+      label: (s) => (s.shotski?.run?.phase === "gather" ? "Let go of the shot ski" : null),
+      run: (s, cmds) => {
+        if (s.shotski?.run?.phase !== "gather") return false;
+        cmds.push({ type: "shotski", cmd: { a: "leave" } });
+      },
+    });
     // E: an NPC group invited you
     registerAction({
       id: "shotski:accept",
@@ -311,7 +331,16 @@ export class ShotSkiGlue {
       const lay = this.o.interiors.layout(s.interior.id);
       const bar = lay?.points.filter((q) => q.kind === "bar").sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
       yaw = bar && Math.hypot(bar.x - h.x, bar.z - h.z) > 0.3 ? Math.atan2(-(bar.x - h.x), -(bar.z - h.z)) : s.interior.yaw;
-      if (bar) from = { x: bar.x, z: bar.z };
+      if (bar) {
+        from = { x: bar.x, z: bar.z };
+        // the bar point is at the counter's edge: stand far enough back that the ski (held SKI_FWD out) clears it
+        const dx = h.x - bar.x, dz = h.z - bar.z, dd = Math.hypot(dx, dz);
+        const ux = dd > 0.2 ? dx / dd : Math.sin(yaw), uz = dd > 0.2 ? dz / dd : Math.cos(yaw);
+        if (dd < 1.05) {
+          h.x = bar.x + ux * 1.05;
+          h.z = bar.z + uz * 1.05;
+        }
+      }
     } else {
       const b = this.counterNear(s) as (Body & { hx?: number; hz?: number; hyaw?: number }) | null;
       if (b) {
@@ -468,6 +497,7 @@ export class ShotSkiGlue {
           const r = this.remote.get(key);
           if (r && !r.prog) this.remote.delete(key);
           if (this.pendingJoin?.key === key) this.pendingJoin = null;
+          if (mine && run!.host && run!.phase === "gather") this.o.commands.push({ type: "shotski", cmd: { a: "leave" } }); // the host walked off
           return;
         }
         // a joiner walked off my ski before the countdown
@@ -989,6 +1019,7 @@ export class ShotSkiGlue {
         : free > 0 && run.fillAt > 0 && run.t < run.fillAt
           ? `Shot ski · ${free} free · others can join with <b>E</b>`
           : "Shot ski · grip it…";
+      html += ` · <b>Q</b> let go`;
     } else if (run.phase === "count") {
       const step = Math.floor(run.t / SKI_BEAT);
       const parts = ["3", "2", "1", "now"].map((x, i) => (i === step ? `<strong>${x}</strong>` : i < step ? `<span style="opacity:.45">${x}</span>` : `<span style="opacity:.7">${x}</span>`));

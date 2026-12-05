@@ -167,6 +167,10 @@ export class Net {
             this.o.bubbles.say(text, pos, { who: nick, seconds: 5, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
           }
         },
+        look: (id, look) => { // (profiles) another player changed outfit
+          const r = this.remotes.map.get(id);
+          if (r) r.look = toLook(look);
+        },
         rename: (id, nick) => {
           if (id === this.selfId) {
             this.chat.line("sys", `You are now known as ${nick}`);
@@ -190,6 +194,7 @@ export class Net {
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
         invite: (id, nick, inv) => this.onInvite?.(id, nick, inv), // (social)
         inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok), // (social)
+        inviteWithdrawn: (id, act) => this.onInviteWithdrawn?.(id, act), // (social)
         status: (s, why) => this.onStatus(s, why),
       },
       () => [this.id.nick, this.id.look],
@@ -205,6 +210,17 @@ export class Net {
     this.started = true;
     if (this.id.online) this.client.start(new URLSearchParams(location.search).get("room") ?? undefined);
     else this.chat.line("sys", "Single-player trip. (Turn on “Play online” on the title screen to meet other skiers.)");
+  }
+
+  /** (profiles) switched character: take the new name (renamed in the room when online; the server may make it unique) */
+  sendNick(nick: string): void {
+    this.id.nick = nick;
+    if (this.client.isOnline) this.client.send(["n", nick]);
+  }
+
+  /** (profiles) tell the room our outfit changed (this.id.look); no-op offline (the next hello carries it) */
+  sendLook(): void {
+    if (this.client.isOnline) this.client.send(["o", this.id.look]);
   }
 
   get playerCount(): number {
@@ -404,6 +420,13 @@ export class Net {
     if (!this.client.isOnline) return false;
     const it = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
     return this.client.send(["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))]);
+  }
+  /** (social) an invite we hold was withdrawn by its sender */
+  onInviteWithdrawn?: (id: number, act: string) => void;
+  /** (social) withdraw our open invites for `act`. */
+  withdrawInvite(act: string): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["u", act]);
   }
   /** (social) answer an invite from player `id`. */
   answerInvite(id: number, ok: boolean): boolean {

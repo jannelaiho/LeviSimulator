@@ -102,6 +102,9 @@ export interface PoliceState {
   seq?: { stage: "walk" | "talk" | "back"; t: number; walk: number; impound: number; carX: number; carZ: number; carYaw: number } | null;
   /** (police) driving off: seconds the way has been blocked by someone on foot */
   waitT?: number;
+  /** (police) driving off: seconds stuck (nose against a car / wall) and seconds left reversing out */
+  stuckT?: number;
+  revT?: number;
   x: number;
   z: number;
   yaw: number;

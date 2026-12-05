@@ -32,8 +32,11 @@ export const SKILLS: { id: SkillId; name: string; how: string; bonus: (t: number
 ];
 export const MAX_LEVEL = 10;
 
-/** total XP needed for a level (slow on purpose): 80, 260, 520, 845, 1240, … 4100 */
-export const xpFor = (lvl: number): number => Math.round(80 * Math.pow(lvl, 1.7));
+/**
+ * total XP needed for a level: 100, 303, 580, 919, 1316, … 3981. Tuned so a typical evening (≈20 km on skis,
+ * a dozen drinks, a scrap or two, a few games / quests) gives a level or two in what you did most.
+ */
+export const xpFor = (lvl: number): number => Math.round(100 * Math.pow(lvl, 1.6));
 export function levelOf(xp: number): number {
   let l = 0;
   while (l < MAX_LEVEL && xp >= xpFor(l + 1)) l++;
@@ -138,19 +141,19 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
 
   // ---- XP from counters
   const dist = s.record.distanceSkied - p.seen.dist;
-  if (dist >= 30) {
-    const n = Math.floor(dist / 30);
-    p.seen.dist += n * 30;
+  if (dist >= 50) {
+    const n = Math.floor(dist / 50);
+    p.seen.dist += n * 50;
     gain(s, p, "ski", n);
   } else if (dist < 0) p.seen.dist = s.record.distanceSkied;
   const drinks = s.record.drinks - p.seen.drinks;
-  if (drinks > 0) gain(s, p, "party", drinks * 6);
+  if (drinks > 0) gain(s, p, "party", drinks * 15);
   p.seen.drinks = s.record.drinks;
   const q = questTotal(s) - p.seen.quests;
-  if (q > 0) gain(s, p, "rep", q * 45);
+  if (q > 0) gain(s, p, "rep", q * 70);
   p.seen.quests = questTotal(s);
   const h = happenTotal(s) - p.seen.happen;
-  if (h > 0) gain(s, p, "rep", h * 12);
+  if (h > 0) gain(s, p, "rep", h * 20);
   p.seen.happen = happenTotal(s);
 
   // ---- trick landed this step: XP + the skiing bonus on top of the points
@@ -170,14 +173,14 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
 
   // ---- XP from this step's commands
   for (const c of commands) {
-    if (c.type === "brawl" && c.cmd.a === "landed" && c.cmd.hit) gain(s, p, "brawl", c.cmd.knockedDown ? 14 : 5);
+    if (c.type === "brawl" && c.cmd.a === "landed" && c.cmd.hit) gain(s, p, "brawl", c.cmd.knockedDown ? 25 : 10);
     else if (c.type === "bargame") {
-      if (c.game === "darts") gain(s, p, "darts", c.outcome === "win" ? 30 : c.outcome === "lose" ? 10 : c.outcome === "practice" ? Math.min(12, (c.n ?? 0) / 25) : 0);
-      else gain(s, p, "brawl", c.outcome === "win" ? 20 : c.outcome === "lose" ? 6 : 0);
+      if (c.game === "darts") gain(s, p, "darts", c.outcome === "win" ? 60 : c.outcome === "lose" ? 25 : c.outcome === "practice" ? Math.min(20, (c.n ?? 0) / 15) : 0);
+      else gain(s, p, "brawl", c.outcome === "win" ? 30 : c.outcome === "lose" ? 10 : 0);
     } else if (c.type === "minigame") {
       const m = c.cmd;
-      if (m.a === "catch") gain(s, p, "fish", 8 + Math.min(20, m.kg * 4));
-      else if (m.a === "molkkyEnd" && !m.quit) gain(s, p, "molkky", m.won ? 35 : 10);
+      if (m.a === "catch") gain(s, p, "fish", 15 + Math.min(30, m.kg * 6));
+      else if (m.a === "molkkyEnd" && !m.quit) gain(s, p, "molkky", m.won ? 70 : 25);
     }
   }
 

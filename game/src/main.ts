@@ -359,6 +359,7 @@ async function main(): Promise<void> {
   });
   // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
   const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state });
+  police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
@@ -395,8 +396,18 @@ async function main(): Promise<void> {
     },
     busy: () => !!minigames.current,
     closePhone: () => phone.close(),
+    // (social) a shot ski round you're in: drops "join our shot ski" invites once joined, withdraws yours once full / started
+    activity: (s) => {
+      const r = s.shotski?.run;
+      return r ? { act: "shotski", open: r.phase === "gather" && r.who.some((w) => w === -1) } : null;
+    },
   });
   phone.together = (el) => social.fillPhone(el); // (social)
+  // (shotski) a shot ski with free slots and other players around: invite them (social shows "join our shot ski")
+  shotski.onOpenSlots = (x, z, interior, free) => {
+    const door = interior ? interiors.interiorWorld(interior)?.door : null;
+    social.offer("shotski", door ? door.x : x, door ? door.z : z, interior ?? "", { need: free, quiet: true });
+  };
   // (mobile) touch controls on phones / tablets only (src/ui/touch.ts); it talks to the game through key / mouse events
   const touch = TOUCH
     ? new TouchControls({
@@ -411,10 +422,27 @@ async function main(): Promise<void> {
           q: brawl.down || state.blackout ? "" : promptFor("Q", state),
           gun: !!crime.guns.drawn(),
           mode: state.player.mode,
+          shotski: !!state.shotski?.run,
         }),
       })
     : null;
   phone.extraApp = profiles.phoneApp(() => state); // (profiles) 5 · Profile: skills + wardrobe
+  // (profiles) "Switch character" (Profile app): save, back to the title, no page reload
+  profiles.onQuit = () => {
+    if (!playing) return;
+    save();
+    phone.close();
+    if (menu.isOpen) closeMenu();
+    if (map.isOpen) toggleMap(false);
+    if (help.isOpen) help.toggle(false);
+    playing = false;
+    controls.unlock();
+    controls.enabled = true;
+    (brawl as unknown as { seq: number }).seq = -1; // the next character's state starts its own swing counter
+    hud.root.classList.add("pregame");
+    profiles.toTitle();
+    title.show();
+  };
 
   /** seconds F has been held (-1 = not held / already fired): tap = punch, hold = haymaker */
   let fHold = -1;

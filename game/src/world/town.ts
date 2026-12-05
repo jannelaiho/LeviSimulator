@@ -9,7 +9,7 @@ import { Chunked, MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, PLAIN_UV, type RoofInfo, SNOW, buildRoof } from "./roofs";
-import { yardRange } from "./yards";
+import { footprintRange, yardRange } from "./yards";
 
 /** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
@@ -28,6 +28,8 @@ const WHITE_TRIM = new THREE.Color("#ece8de");
 const WHITE = new THREE.Color(1, 1, 1);
 const GLASS_LIT = new THREE.Color("#e0a868");
 const _lo = new THREE.Color(), _hi = new THREE.Color();
+/** (sloped ground) ground floor above the uphill terrain, metres (plinth + floor structure). */
+const FLOOR_RAISE = 0.45;
 
 /** Quad with a vertical colour gradient (bottom edge a-b, top edge d-c), winding facing n. */
 function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
@@ -480,9 +482,12 @@ export class Town {
     if (pts.length < 3) return;
     // outward normal of edge (dx,dz) is (-dz,dx) when the signed area is negative
     if (signedArea(pts) > 0) pts = pts.slice().reverse();
-    let ground = Infinity;
-    for (const [x, z] of pts) ground = Math.min(ground, hf.heightAt(x, z));
-    walls.ground = roofs.ground = ground;
+    // (sloped ground) sample the whole perimeter, not just the corners. The floor sits at the uphill
+    // edge (capped on steep plots) and is raised a little like real Lapland houses; the downhill side
+    // shows a taller plinth instead of the walls (and windows) disappearing into the slope.
+    const { low, high } = footprintRange(pts, hf);
+    const ground = Math.min(high, low + 2.5) + FLOOR_RAISE;
+    walls.ground = roofs.ground = low;
     const area = Math.abs(signedArea(pts));
     const height = Math.max(2.4, bd.height || bd.levels * 3 || 3);
     const pal = PALETTE[bd.kind] ?? PALETTE.other;
@@ -490,7 +495,7 @@ export class Town {
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
-    addWalls(walls, pts, ground - 3, top, ground, color);
+    addWalls(walls, pts, low - 0.5, top, ground, color); // (sloped ground)
 
     // ---- roof (roofs.ts): form, pitch and colours from tools/build_buildings.py
     const isLog = bd.logs ?? bd.kind === "cabin";
@@ -692,7 +697,7 @@ export class Town {
     const Fn = t.fine.at(pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length);
     const F = new WallFrame();
     const n = pts.length;
-    const plinthTop = ground + 0.6;
+    const plinthTop = ground + 0.3; // (sloped ground) floor is already raised by FLOOR_RAISE
     const logH = CELL_M / 14; // log course height of the log texture
     let along = 0;
     for (let i = 0; i < n; i++) {
@@ -716,7 +721,7 @@ export class Town {
       // plinth (concrete / stone foundation), wraps the corners, gap at the door
       const ext0 = convexStart ? -0.09 : 0, ext1 = convexEnd ? len + 0.09 : len;
       const plinthSegs: [number, number][] = isDoor ? [[ext0, doorS - doorW], [doorS + doorW, ext1]] : [[ext0, ext1]];
-      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 1.2, plinthTop, 0.09, plinthC, false);
+      for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false); // (sloped ground) reaches the downhill terrain
 
       // corner boards (L: one board per wall at each convex corner)
       if (cornerC && len > 1) {

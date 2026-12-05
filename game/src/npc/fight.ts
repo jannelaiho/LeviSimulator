@@ -695,7 +695,7 @@ export class Brawl {
         break;
       case "flee":
         walkPose(p, f.wph ?? seed, f.wsp ?? 0);
-        p.torsoPitch += 0.15; // leaning into the run
+        p.torsoPitch += 0.05; // leaning into the run (runanim: walkPose now leans runners itself)
         p.headYaw = Math.sin(t * 1.7 + seed) * 0.6; // glancing back
         break;
       case "charge":

@@ -86,6 +86,9 @@ export interface Pose {
   kneeR: number;
   /** feet/ski pitch relative to the body frame (+ = toes up) */
   footPitch: number;
+  /** (runanim) extra per-foot pitch on top of footPitch (+ = toes up): heel-to-toe roll, toe-off, swing foot (src/npc/anim.ts walkPose) */
+  footL: number;
+  footR: number;
   /** shoulder flexion, + = arm forward/up */
   shL: number;
   shR: number;
@@ -125,7 +128,7 @@ export function newPose(): Pose {
   return {
     rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0,
     torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0,
-    hipL: 0, hipR: 0, legOutL: 0.03, legOutR: 0.03, kneeL: 0.05, kneeR: 0.05, footPitch: 0,
+    hipL: 0, hipR: 0, legOutL: 0.03, legOutR: 0.03, kneeL: 0.05, kneeR: 0.05, footPitch: 0, footL: 0, footR: 0, // footL/R: (runanim)
     shL: 0, shR: 0, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0,
     poleL: -1.2, poleR: -1.2, skiYawL: 0, skiYawR: 0,
     skis: 0, poles: false, board: false, sled: false, cup: false,
@@ -1345,7 +1348,7 @@ export class CharacterBatch {
       loc(Km, Lm, 0, -THIGH, 0, -knee, 0, 0, "XYZ");
       this.putLimb(PART.Shin, Km, look.bare ? look.skin : look.pants, lk);
       {
-        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch, L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
+        loc(Am, Km, 0, -SHIN, 0, -(hip - knee) + pose.footPitch + (L ? pose.footL : pose.footR), L ? pose.skiYawL : pose.skiYawR, -s * out, "ZYX");
         this.put(PART.Boot, Am, look.boot);
         if (pose.skis === 1) this.put(PART.Ski, Am, look.gear);
       }

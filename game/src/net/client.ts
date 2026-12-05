@@ -1,6 +1,7 @@
 /** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
 import { validInvite, type WireInvite } from "./protocol"; // (social)
+import { validLook } from "./protocol"; // (profiles)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -11,6 +12,8 @@ export interface NetHandlers {
   states(serverMs: number, list: unknown[][]): void;
   chat(id: number, nick: string, text: string, ts: number): void;
   rename(id: number, nick: string): void;
+  /** (profiles) another player changed outfit */
+  look?(id: number, look: WireLook): void;
   notice(code: string, text: string): void;
   /** a player hit another (ax/az: attacker position in metres) */
   hit(attacker: number, target: number, kind: number, ax: number, az: number, kmh?: number): void;
@@ -30,6 +33,8 @@ export interface NetHandlers {
   invite?(id: number, nick: string, inv: WireInvite): void;
   /** (social) the answer to one of our invites */
   inviteAnswer?(id: number, nick: string, ok: boolean): void;
+  /** (social) player id withdrew their invite for act */
+  inviteWithdrawn?(id: number, act: string): void;
   status(s: NetStatus, why: string): void;
 }
 
@@ -221,6 +226,12 @@ export class NetClient {
       case "n":
         h.rename(m[1] as number, String(m[2]));
         break;
+      case "O": {
+        // (profiles) outfit update
+        const l = validLook(m[2]);
+        if (typeof m[1] === "number" && l) h.look?.(m[1], l);
+        break;
+      }
       case "X":
         if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? m[6] : 0);
         break;
@@ -252,6 +263,9 @@ export class NetClient {
         if (inv) h.invite?.(m[1] as number, String(m[2] ?? "Someone"), inv);
         break;
       }
+      case "U": // (social) an invite we hold was withdrawn
+        if (typeof m[1] === "number" && typeof m[2] === "string") h.inviteWithdrawn?.(m[1], m[2]);
+        break;
       case "Y": // (social) answer to our invite
         if (typeof m[1] === "number") h.inviteAnswer?.(m[1], String(m[2] ?? "Someone"), m[3] === 1);
         break;

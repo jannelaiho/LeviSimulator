@@ -121,35 +121,62 @@ const FUR = 0x6b4a30, FUR_D = 0x4d3322, FUR_L = 0x8c6644, MUZZLE = 0xa8835e, NOS
 /** hip pivot height above the ground and its z (the hind legs hang from here; the torso pivots here) */
 const HIP_Y = 0.68, HIP_Z = 0.42;
 
-/** torso, relative to the hip pivot (front = -z) */
-function torsoGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.CapsuleGeometry(0.42, 0.75, 5, 12), FUR).rotateX(Math.PI / 2).scale(1, 1.05, 1).translate(0, 0.08, -0.5);
-  const rump = prep(new THREE.SphereGeometry(0.4, 10, 8), FUR).scale(1.05, 1, 1).translate(0, 0.1, -0.08);
-  const hump = prep(new THREE.SphereGeometry(0.34, 10, 8), FUR_L).scale(1, 0.9, 1.2).translate(0, 0.3, -0.82);
-  const chest = prep(new THREE.SphereGeometry(0.36, 10, 8), FUR_D).scale(0.95, 1.05, 0.9).translate(0, -0.02, -0.92);
-  const belly = prep(new THREE.SphereGeometry(0.34, 8, 6), FUR_D).scale(0.9, 0.7, 1.6).translate(0, -0.18, -0.5);
-  const tail = prep(new THREE.SphereGeometry(0.07, 6, 5), FUR_D).translate(0, 0.25, 0.3);
-  return merge([body, rump, hump, chest, belly, tail]);
-}
-/** head, relative to the neck pivot */
-function headGeo(): THREE.BufferGeometry {
-  const skull = prep(new THREE.SphereGeometry(0.24, 10, 8), FUR).scale(1, 0.92, 1.1).translate(0, 0.02, -0.12);
-  const cheeks = prep(new THREE.SphereGeometry(0.2, 8, 6), FUR_L).scale(1.25, 0.8, 0.9).translate(0, -0.06, -0.15);
-  const muzzle = prep(new THREE.CapsuleGeometry(0.1, 0.14, 3, 8), MUZZLE).rotateX(Math.PI / 2).translate(0, -0.06, -0.36);
-  const nose = prep(new THREE.SphereGeometry(0.055, 6, 5), NOSE).scale(1.2, 0.8, 1).translate(0, -0.03, -0.49);
-  const parts = [skull, cheeks, muzzle, nose];
-  for (const s of [-1, 1]) {
-    parts.push(prep(new THREE.SphereGeometry(0.075, 6, 5), FUR_D).scale(1, 1, 0.55).translate(s * 0.16, 0.2, -0.02));
-    parts.push(prep(new THREE.SphereGeometry(0.025, 5, 4), NOSE).translate(s * 0.1, 0.07, -0.29));
+/**
+ * (vehicles/bear) Shaggy fur: push vertices out along the normal by a position hash (shared positions move together,
+ * so no cracks) and vary the colour (lighter guard-hair tips, darker roots). Reads as fur, not a plush toy.
+ */
+function shag(g: THREE.BufferGeometry, amp: number, tipLight = 0.18): THREE.BufferGeometry {
+  const p = g.getAttribute("position") as THREE.BufferAttribute;
+  const n = g.getAttribute("normal") as THREE.BufferAttribute;
+  const c = g.getAttribute("color") as THREE.BufferAttribute;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+    const r = h - Math.floor(h);
+    const d = (r - 0.35) * amp;
+    p.setXYZ(i, x + n.getX(i) * d, y + n.getY(i) * d, z + n.getZ(i) * d);
+    const k = 1 + (r - 0.5) * tipLight * 2 + Math.max(0, n.getY(i)) * 0.08; // sun-bleached back
+    c.setXYZ(i, c.getX(i) * k, c.getY(i) * k, c.getZ(i) * k);
   }
-  return merge(parts);
+  g.computeVertexNormals();
+  return g;
 }
-/** a leg hanging from its pivot (origin at the top, the paw at -len) */
-function legGeo(top: number, bot: number, len: number): THREE.BufferGeometry {
-  const leg = prep(new THREE.CylinderGeometry(top, bot, len, 8), FUR_D).translate(0, -len / 2, 0);
-  const paw = prep(new THREE.SphereGeometry(bot * 1.25, 8, 6), FUR_D).scale(1, 0.55, 1.35).translate(0, -len + 0.02, -0.05);
-  const parts = [leg, paw];
-  for (let k = -1; k <= 1; k++) parts.push(prep(new THREE.ConeGeometry(0.014, 0.07, 4), CLAW).rotateX(-Math.PI / 2 - 0.4).translate(k * 0.04, -len + 0.0, -0.18));
+/** torso, relative to the hip pivot (front = -z): long barrel body, big shoulder hump, sloping rump */
+function torsoGeo(): THREE.BufferGeometry {
+  const body = prep(new THREE.CapsuleGeometry(0.4, 0.85, 6, 14), FUR).rotateX(Math.PI / 2).scale(0.95, 1.08, 1).translate(0, 0.06, -0.52);
+  const rump = prep(new THREE.SphereGeometry(0.4, 12, 9), FUR).scale(1.0, 0.92, 1.05).translate(0, 0.06, -0.06);
+  const hump = prep(new THREE.SphereGeometry(0.34, 12, 9), FUR_L).scale(0.92, 0.95, 1.35).translate(0, 0.32, -0.86);
+  const chest = prep(new THREE.SphereGeometry(0.34, 10, 8), FUR_D).scale(0.92, 1.1, 0.85).translate(0, -0.04, -0.98);
+  const belly = prep(new THREE.SphereGeometry(0.32, 10, 7), FUR_D).scale(0.85, 0.62, 1.7).translate(0, -0.2, -0.5);
+  const neck = prep(new THREE.CylinderGeometry(0.22, 0.3, 0.42, 10, 2), FUR).rotateX(Math.PI / 2 - 0.35).translate(0, 0.2, -1.12);
+  const ruff = prep(new THREE.SphereGeometry(0.27, 10, 7), FUR_L).scale(1.05, 0.9, 0.8).translate(0, 0.14, -1.14);
+  const tail = prep(new THREE.SphereGeometry(0.06, 6, 5), FUR_D).scale(1, 0.8, 1.3).translate(0, 0.2, 0.32);
+  return shag(merge([body, rump, hump, chest, belly, neck, ruff, tail]), 0.045);
+}
+/** head, relative to the neck pivot: broad dished face, long tapering snout, small round ears set wide */
+function headGeo(): THREE.BufferGeometry {
+  const skull = prep(new THREE.SphereGeometry(0.21, 12, 9), FUR).scale(1.12, 0.85, 1.05).translate(0, 0.03, -0.1);
+  const cheeks = prep(new THREE.SphereGeometry(0.18, 10, 7), FUR_L).scale(1.35, 0.78, 0.85).translate(0, -0.06, -0.1);
+  const brow = prep(new THREE.SphereGeometry(0.12, 8, 6), FUR).scale(1.4, 0.55, 0.9).translate(0, 0.1, -0.24);
+  // snout: a frustum along -z, slightly drooping, lighter at the end
+  const snout = prep(new THREE.CylinderGeometry(0.065, 0.12, 0.3, 10, 2), MUZZLE).rotateX(-Math.PI / 2 - 0.12).translate(0, -0.06, -0.38);
+  const jaw = prep(new THREE.SphereGeometry(0.08, 8, 6), FUR_D).scale(1, 0.55, 2.0).translate(0, -0.13, -0.33);
+  const nose = prep(new THREE.SphereGeometry(0.048, 8, 6), NOSE).scale(1.3, 0.85, 0.9).translate(0, -0.04, -0.54);
+  const parts = [skull, cheeks, brow, snout, jaw, nose];
+  for (const s of [-1, 1]) {
+    parts.push(prep(new THREE.SphereGeometry(0.06, 7, 5), FUR_D).scale(1, 1, 0.5).rotateZ(s * 0.5).translate(s * 0.2, 0.14, 0.0));
+    parts.push(prep(new THREE.SphereGeometry(0.018, 5, 4), NOSE).translate(s * 0.095, 0.06, -0.27));
+  }
+  return shag(merge(parts), 0.02, 0.12);
+}
+/** a leg hanging from its pivot (origin at the top, the paw at -len): furry "trousers", heavy paw, long pale claws */
+function legGeo(top: number, bot: number, len: number, front: boolean): THREE.BufferGeometry {
+  const upper = prep(new THREE.SphereGeometry(top * 1.25, 10, 7), FUR).scale(1, 1.6, 1.15).translate(0, -len * 0.18, 0.02);
+  const leg = prep(new THREE.CylinderGeometry(top, bot, len, 10, 3), FUR_D).translate(0, -len / 2, 0);
+  const paw = prep(new THREE.SphereGeometry(bot * 1.3, 9, 6), FUR_D).scale(1.05, 0.5, front ? 1.45 : 1.75).translate(0, -len + 0.03, -0.06);
+  const parts = [shag(merge([upper, leg]), 0.04), paw];
+  const cl = front ? 0.1 : 0.06;
+  for (let k = -2; k <= 2; k++) parts.push(prep(new THREE.ConeGeometry(0.012, cl, 4), CLAW).rotateX(-Math.PI / 2 - 0.5).translate(k * 0.032, -len + 0.0, -0.2 - (front ? 0.02 : 0)));
   return merge(parts);
 }
 const FRONT_LEN = 0.62, HIND_LEN = 0.62;
@@ -159,8 +186,8 @@ function makeMeshes(): BearMeshes {
   GEO ??= {
     torso: torsoGeo(),
     head: headGeo(),
-    front: legGeo(0.13, 0.1, FRONT_LEN),
-    hind: legGeo(0.16, 0.11, HIND_LEN),
+    front: legGeo(0.13, 0.1, FRONT_LEN, true),
+    hind: legGeo(0.16, 0.11, HIND_LEN, false),
     mat: new THREE.MeshLambertMaterial({ vertexColors: true }),
   };
   const g = GEO;
@@ -751,7 +778,7 @@ export class Bears {
       m.torso.rotation.set(rear * 1.38 + rock + breathe, 0, Math.sin(ph * 0.5) * 0.04 * walk * (1 - run));
       m.torso.scale.setScalar(1 + breathe * 0.5);
       // head: keep it level when standing; look / sniff
-      m.head.rotation.set(-rear * 1.2 - b.headPitch + (b.state === "swipe" ? 0.25 : 0), b.headYaw, 0, "YXZ");
+      m.head.rotation.set(-rear * 1.12 - b.headPitch + (b.state === "swipe" ? 0.25 : 0), b.headYaw, 0, "YXZ");
       // legs: walk = lateral sequence, gallop = front pair / hind pair; when rearing the front paws dangle
       const amp = 0.38 * walk * (1 - run) + 0.85 * run;
       const off = [0, Math.PI, Math.PI * 0.5, Math.PI * 1.5]; // FL FR HL HR (walk)
@@ -761,7 +788,8 @@ export class Bears {
         let a = Math.sin(ph + o) * amp;
         if (k < 2) {
           // front legs, in the torso frame: compensate the rear so they hang / reach forward
-          a += -rear * 1.38 * (1 - b.sit) * 0.55 + rear * 0.5;
+          // (bear) standing: the front legs hang down in front of the chest (not held out like a teddy's arms)
+          a += -b.rear * 1.03 * (1 - b.sit);
           if (b.sit > 0.01) a += -b.sit * 0.62 * 1.38; // planted while sitting
           if (b.rear > 0.5 && b.state === "alert") a += Math.sin(t * 2 + k) * 0.08;
         } else {

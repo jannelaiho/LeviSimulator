@@ -173,7 +173,9 @@ export class CharStore {
     const c = this.idx.list.find((x) => x.id === id);
     if (!c) throw new Error("no such character");
     const save = this.readSave(id);
-    const json = JSON.stringify({ v: 1, name: c.name, look: c.look, save: save ? JSON.parse(save) : null });
+    // floats rounded to cm / centi-units: the long tails of the doubles are most of the compressed size
+    const round = (_k: string, v: unknown) => (typeof v === "number" && !Number.isInteger(v) && Number.isFinite(v) ? Math.round(v * 100) / 100 : v);
+    const json = JSON.stringify({ v: 1, name: c.name, look: c.look, save: save ? JSON.parse(save) : null }, round);
     const body = b64url(await deflate(new TextEncoder().encode(json)));
     return `LEVI1.${body}.${sum(body)}`;
   }

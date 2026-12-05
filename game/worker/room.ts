@@ -64,6 +64,7 @@ import {
   type Welcome,
   type WireLook,
   type WireState,
+  LOOK_MIN_MS, // (profiles)
 } from "../src/net/protocol";
 
 /** Survives hibernation (ws.serializeAttachment, max 16 KiB). */
@@ -108,7 +109,11 @@ interface Conn {
   invT?: number;
   invAllT?: number;
   invPair?: Map<number, number>;
+  /** (profiles) last outfit update (ms) */
+  lookT?: number;
   invBy?: Map<number, number>;
+  /** (social) last invite withdrawal (ms) */
+  invWdT?: number;
   strikes: number;
   dirty: boolean;
 }
@@ -400,6 +405,26 @@ export class Room extends DurableObject<Env> {
         }
         if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
         if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
+        return;
+      }
+      case "o": {
+        // (profiles) outfit changed in game: store it (joiners get it in the roster) and tell everyone else
+        if (now - (c.lookT ?? 0) < LOOK_MIN_MS) return;
+        const look = validLook(m[1]);
+        if (!look) return this.strike(ws, c, 1);
+        c.lookT = now;
+        c.a.look = look;
+        ws.serializeAttachment(c.a);
+        for (const [w2, o] of this.conns) if (w2 !== ws && o.a.id) this.send(w2, ["O", c.a.id, look]);
+        return;
+      }
+      case "u": {
+        // (social) withdraw my open invites (slots filled / activity over): tell whoever still holds one
+        const act = m[1];
+        if (typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return this.strike(ws, c, 1);
+        if (now - (c.invWdT ?? 0) < 1000) return;
+        c.invWdT = now;
+        for (const [w2, o] of this.conns) if (o !== c && o.invBy?.delete(c.a.id)) this.send(w2, ["U", c.a.id, act]);
         return;
       }
       case "y": {

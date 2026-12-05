@@ -5,7 +5,7 @@
 // Placed deterministically around building outlines (off roads, pistes and door paths) and merged per
 // 150 m chunk and per material like props.ts, so it adds only a handful of draw calls.
 import * as THREE from "three";
-import type { BuildingData, BuildingKind, WorldFeatures } from "../types";
+import type { BuildingData, BuildingKind, Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
@@ -13,6 +13,21 @@ import { GlowMap, type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
 import { applyFlagCloth, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
+
+/** (sloped ground) lowest and highest terrain along a footprint's perimeter (sampled every ~2 m).
+ * town.ts puts the floor at min(high, low + 2.5) + FLOOR_RAISE; wall items here follow it. */
+export function footprintRange(pts: Pt[], hf: { heightAt(x: number, z: number): number }): { low: number; high: number } {
+  let low = Infinity, high = -Infinity;
+  for (let i = 0; i < pts.length; i++) {
+    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+    const steps = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 2));
+    for (let k = 0; k < steps; k++) {
+      const h = hf.heightAt(ax + ((bx - ax) * k) / steps, az + ((bz - az) * k) / steps);
+      low = Math.min(low, h); high = Math.max(high, h);
+    }
+  }
+  return { low, high };
+}
 
 /** (flags) pennant cloth: fly length (m) and hoist height above the ground on the yard flagpole. */
 const PENNANT_L = 3.2;
@@ -829,8 +844,8 @@ export class Yards {
     const area = Math.abs(signedArea(pts));
     if (area < 12) return;
     const kind: BuildingKind = TABLE[b.kind] ? b.kind : "other";
-    let ground = Infinity;
-    for (const [x, z] of pts) ground = Math.min(ground, this.hf.heightAt(x, z));
+    const fr = footprintRange(pts, this.hf);
+    const ground = Math.min(fr.high, fr.low + 2.5) + 0.45; // (sloped ground) same floor as town.ts
     const height = Math.max(2.6, b.height || b.levels * 3 || 3);
     // edges with outward normals, and the door side (if any)
     const edges: { ax: number; az: number; ux: number; uz: number; nx: number; nz: number; len: number }[] = [];

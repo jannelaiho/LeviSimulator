@@ -35,6 +35,33 @@ export const EMOTES: EmoteDef[] = [
 export const EMOTE_COUNT = EMOTES.length;
 /** (pee) wire-only emote id (not on the wheel): going for a pee (src/player/pee.ts) */
 export const PEE_EMOTE = 9;
+/** (police) wire-only emote id: cuffed / being booked (src/player/police.ts), so other players see it */
+export const CUFF_EMOTE = 10;
+
+/**
+ * (police) Cuffed: hands go up for a moment ("OK OK!"), then behind the back; head down, a sheepish nod now
+ * and then. at = seconds since it started. Legs are left to the walk / idle pose (the escort walk shows).
+ */
+export function cuffPose(p: Pose, at: number): number {
+  if (at < 0.7) {
+    // hands up
+    p.shL = p.shR = 2.7;
+    p.armOutL = p.armOutR = 0.35;
+    p.elbowL = p.elbowR = 0.5;
+    p.expr = 1;
+    return 14;
+  }
+  p.shL = p.shR = -0.55;
+  p.armOutL = p.armOutR = 0.12;
+  p.elbowL = p.elbowR = 0.35;
+  p.twistL = p.twistR = 0;
+  p.torsoPitch = 0.1;
+  p.headPitch = 0.28 + 0.12 * Math.max(0, Math.sin(at * 2.2));
+  p.headYaw = 0;
+  p.expr = 1;
+  p.cup = false;
+  return 9;
+}
 
 /**
  * (pee) Standing, feet apart, hands together in front at hip height, a small sway; head down, then a
@@ -77,6 +104,7 @@ const smooth = (t: number) => t * t * (3 - 2 * t);
  */
 export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitch = 0): number {
   if (id === PEE_EMOTE) return peePose(p, at); // (pee)
+  if (id === CUFF_EMOTE) return cuffPose(p, at); // (police)
   const def = emoteDef(id);
   if (!def) return 14;
   // ease out of one-shots during the last 0.3 s (the caller's smoothing does the rest)
@@ -266,7 +294,7 @@ export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (!id || (!emoteDef(id) && id !== PEE_EMOTE)) {
+  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE)) {
     if (e) e.id = 0;
     return rate;
   }

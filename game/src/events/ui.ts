@@ -1,29 +1,35 @@
 /** HUD for happenings: the "Today in Levi" panel (J) and the edge arrow pointing at the target. */
 import * as THREE from "three";
 import { escapeHtml } from "../ui/hud";
+import { stripEmoji } from "../ui/theme";
 import { mmToClock, weekdayName, type Happening } from "./schedule";
 
 const CSS = `
-.ev-panel{position:absolute;left:14px;top:150px;width:300px;max-height:56vh;overflow:auto;font-size:12px;line-height:1.35;padding:10px 12px;display:none}
+.ev-panel{position:absolute;left:16px;top:150px;width:300px;max-height:56vh;overflow:auto;font:400 12.5px/1.35 var(--f-body);padding:10px 12px;display:none}
 .ev-panel.show{display:block}
-.ev-panel h3{margin:0 0 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:#ffd76a}
-.ev-panel .row{display:flex;gap:6px;padding:2px 0;opacity:.85}
-.ev-panel .row .t{width:78px;flex:none;color:#9fb3d8;font-variant-numeric:tabular-nums}
-.ev-panel .row.now{opacity:1;color:#fff;font-weight:600}
-.ev-panel .row.now .t{color:#7dff9a}
-.ev-panel .row.past{opacity:.4;text-decoration:line-through}
-.ev-panel .row.tgt{background:rgba(255,210,26,.12);border-radius:4px}
-.ev-panel .foot{margin-top:6px;color:#9fb3d8;font-size:11px}
-.ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
-.ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:600 12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap;display:none;z-index:4}
-.ev-arrow .tag{display:inline-block;padding:3px 8px;border-radius:10px;background:rgba(10,16,30,.7);border:1px solid rgba(255,210,26,.6)}
-.ev-arrow.ping .tag{border-color:rgba(63,216,255,.8)}
-.ev-arrow.hotspot .tag{border-color:rgba(255,90,216,.8)}
-.ev-arrow .arr{display:inline-block;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid #ffd21a;filter:drop-shadow(0 1px 2px #000);margin-right:6px;vertical-align:middle}
+.ev-panel h3{margin:0 0 8px;padding-top:2px;font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper)}
+.ev-panel .row{display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--rule);color:var(--muted)}
+.ev-panel .row .t{width:74px;flex:none;font:600 14px/17px var(--f-display);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.ev-panel .row small{color:var(--muted);font-size:11.5px}
+.ev-panel .row.now{color:var(--paper);font-weight:600}
+.ev-panel .row.now .t{color:var(--sign)}
+.ev-panel .row.past{opacity:.45;text-decoration:line-through}
+.ev-panel .row.tgt{background:rgba(255,196,0,.14)}
+.ev-panel .foot{margin-top:6px;color:var(--muted);font-size:11.5px}
+.ev-panel.ev-mirror{position:static;display:block;width:auto;max-height:none;padding:10px 0 0;background:none}
+.ev-race{border-top:4px solid var(--sign);line-height:1.4}
+.ev-race>div:first-child{font:700 26px/1 var(--f-display)!important;letter-spacing:.03em;text-transform:uppercase;padding:3px 0 4px}
+.ev-race b{color:var(--sign)}
+.ev-arrow{position:absolute;left:0;top:0;pointer-events:none;font:700 15px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;color:var(--paper);white-space:nowrap;display:none;z-index:4}
+.ev-arrow .tag{display:inline-block;padding:5px 8px 3px;background:var(--plate)}
+.ev-arrow .tag::before{content:"";display:inline-block;width:8px;height:8px;margin:0 7px 2px 0;background:var(--sign)}
+.ev-arrow.ping .tag::before{background:#3fd8ff}
+.ev-arrow.hotspot .tag::before{background:#ff5ad8}
+.ev-arrow.quest .tag::before{background:var(--good)}
+.ev-arrow .arr{display:inline-block;width:0;height:0;border-left:9px solid transparent;border-right:9px solid transparent;border-bottom:16px solid var(--sign);margin-right:6px;vertical-align:middle}
 .ev-arrow.ping .arr{border-bottom-color:#3fd8ff}
 .ev-arrow.hotspot .arr{border-bottom-color:#ff5ad8}
-.ev-arrow.quest .tag{border-color:rgba(125,255,106,.85)}
-.ev-arrow.quest .arr{border-bottom-color:#7dff6a}
+.ev-arrow.quest .arr{border-bottom-color:var(--good)}
 `;
 
 export interface ArrowTarget {
@@ -92,10 +98,10 @@ export class EventsUi {
       .filter((h) => !h.surprise || now >= h.start)
       .map((h) => {
         const cls = now >= h.end ? "past" : now >= h.start ? "now" : "";
-        return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${h.icon} ${escapeHtml(h.title)} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
+        return `<div class="row ${cls}${targetKey === h.id ? " tgt" : ""}"><span class="t">${mmToClock(h.start)}–${mmToClock(h.end)}</span><span>${escapeHtml(stripEmoji(h.title))} <small>${escapeHtml(h.place)}</small>${cls === "now" ? " · NOW" : ""}</span></div>`;
       })
       .join("");
-    const html = `<h3>📣 Today in Levi · ${weekdayName(day)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
+    const html = `<h3>Today in Levi · ${weekdayName(day)}, Day ${day}</h3>${rows}${extra.map((e) => `<div class="foot">${escapeHtml(e)}</div>`).join("")}<div class="foot">${escapeHtml(forecast)}</div><div class="foot">E at a happening: join in · M: map, arrow target, "meet here" ping</div>`;
     if (html !== this.html) {
       this.html = html;
       this.panel.innerHTML = html;
@@ -111,7 +117,7 @@ export class EventsUi {
     }
     const d = Math.hypot(t.x - px, t.z - pz);
     const dist = d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`;
-    const txt = `${t.label} · ${dist}`;
+    const txt = `${stripEmoji(t.label)} · ${dist}`;
     if (this.tag.textContent !== txt) this.tag.textContent = txt;
     this.arrow.className = `ev-arrow ${t.kind}`;
     this.arrow.style.display = "block";

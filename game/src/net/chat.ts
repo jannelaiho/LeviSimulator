@@ -2,24 +2,26 @@
 import { CHAT_MAX } from "./protocol";
 
 const CSS = `
-.net-chat{position:absolute;left:14px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:3px;pointer-events:none;font-size:13.5px;line-height:1.3}
-.net-chat .ln{padding:3px 9px;border-radius:8px;background:rgba(10,14,26,.55);color:#f3ece2;text-shadow:0 1px 2px #000;transition:opacity .8s;word-wrap:break-word;align-self:flex-start;max-width:100%}
+.net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
+.net-chat .ln{padding:4px 9px;background:var(--plate);color:var(--paper);transition:opacity .8s;word-wrap:break-word;align-self:flex-start;max-width:100%}
 .net-chat .ln.fade{opacity:0}
 .net-chat.open .ln{opacity:1!important}
-.net-chat .ln b{font-weight:700}
-.net-chat .ln.sys{color:#a9e3ff;font-style:italic}
-.net-chat .ln.err{color:#ff9a8a}
-.net-chat-in{position:absolute;left:14px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
+.net-chat .ln b{font-weight:700;color:var(--sign)}
+.net-chat .ln.sys{color:var(--muted);font-style:italic}
+.net-chat .ln.err{color:var(--bad)}
+.net-chat-in{position:absolute;left:16px;bottom:96px;width:min(440px,46vw);display:none;pointer-events:auto}
 .net-chat-in.show{display:flex}
-.net-chat-in input{flex:1;font:inherit;font-size:14px;padding:7px 11px;border-radius:10px;border:1px solid rgba(255,179,71,.6);background:rgba(10,14,26,.88);color:#fff;outline:none}
-.net-status{position:absolute;right:14px;bottom:46px;padding:5px 11px;font-size:12px;color:#d8dfec;display:none}
-.net-title{margin:-10px auto 22px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center;max-width:620px;font-size:14px;color:#d8dfec;pointer-events:auto}
-.net-title input[type=text]{font:inherit;font-size:15px;width:170px;padding:7px 10px;border-radius:10px;border:1px solid rgba(255,179,71,.5);background:rgba(10,14,26,.8);color:#fff;outline:none}
-.net-title input[type=text].bad{border-color:#ff6b6b}
-.net-title .mini{padding:6px 10px;font-size:13px}
-.net-title .sw{display:inline-flex;gap:3px;vertical-align:middle}
-.net-title .sw i{width:14px;height:14px;border-radius:50%;display:inline-block;border:1px solid rgba(255,255,255,.5)}
-.net-title label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.net-chat-in input{flex:1;font:inherit;font-size:14px;padding:8px 11px;border-radius:0;border:2px solid var(--sign);background:var(--plate-solid);color:var(--paper);outline:none}
+.net-status{position:absolute;right:16px;bottom:44px;padding:5px 8px 3px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);display:none}
+.net-title{margin:28px 0 0;padding:10px 12px;display:inline-flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-start;max-width:640px;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);pointer-events:auto}
+.net-title input[type=text]{font:500 16px var(--f-body);letter-spacing:0;text-transform:none;width:170px;padding:7px 10px;border-radius:0;border:0;border-bottom:2px solid var(--paper);background:rgba(244,241,232,.08);color:var(--paper);outline:none}
+.net-title input[type=text]:focus{border-bottom-color:var(--sign)}
+.net-title input[type=text].bad{border-bottom-color:var(--bad)}
+.net-title .mini{padding:7px 10px 5px;font-size:15px;border-width:1px}
+.net-title .sw{display:inline-flex;gap:2px;vertical-align:middle}
+.net-title .sw i{width:14px;height:14px;display:inline-block;box-shadow:0 0 0 1px var(--rule)}
+.net-title label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--paper)}
+.net-title input[type=checkbox]{accent-color:var(--sign);width:15px;height:15px;margin:0}
 `;
 
 export class ChatUi {

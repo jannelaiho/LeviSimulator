@@ -306,7 +306,12 @@ export class CrimeGlue implements StrikeHooks {
 
   swing(kind: SwingKind): boolean {
     const s = this.o.getState();
-    if ((s.brawl?.downT ?? 0) > 0 || s.brawl?.swing || s.interior) return false;
+    if ((s.brawl?.downT ?? 0) > 0 || s.brawl?.swing) return false;
+    if (s.interior) {
+      // (barfight) indoors: melee only (guns stay slung, nothing is thrown); an empty glass still becomes a bottle
+      if (!s.crime?.weapon && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) this.cmd({ a: "take", w: "bottle", fromHand: true });
+      return false;
+    }
     if (this.guns.swing(kind)) return true; // (guns) LMB / F fires, RMB / G aims
     let w = s.crime?.weapon?.id ?? null;
     if (!w && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) {
@@ -343,7 +348,8 @@ export class CrimeGlue implements StrikeHooks {
       audio.play(def.snd, { x: i.x, y: i.y, z: i.z }, { gain: 0.8, pitch: def.pitch });
     }
     // blood (cartoon): weapons and haymakers draw more; snowballs / rubber chickens none
-    if (i.hit && i.kind !== "shove" && i.victim?.kind !== "deer" && i.victim?.kind !== "bear") {
+    // ((barfight) not indoors: the blood particles live in the outdoor scene)
+    if (i.hit && i.kind !== "shove" && i.victim?.kind !== "deer" && i.victim?.kind !== "bear" && !s.interior) {
       let amt = def ? def.blood * (i.kind === "haymaker" ? 1.5 : 1.1) : i.kind === "haymaker" ? 1.1 : 0.5;
       if (i.knockedDown) amt *= 1.4;
       if (amt > 0) {

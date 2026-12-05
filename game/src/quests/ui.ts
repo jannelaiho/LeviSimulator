@@ -1,19 +1,20 @@
 /** Quest tracker: a compact section under the intoxication bar (top-left HUD panel). Click to cycle quests. */
+import { stripEmoji } from "../ui/theme";
 import { escapeHtml } from "../ui/hud";
 
 const CSS = `
-.qt{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,196,120,.18);font-size:12px;line-height:1.35;pointer-events:auto;cursor:pointer;display:none}
+.qt{margin-top:12px;padding-top:10px;border-top:1px solid var(--rule);font:400 12.5px/1.35 var(--f-body);pointer-events:auto;cursor:pointer;display:none}
 .qt.show{display:block}
-.qt-h{font-size:10.5px;letter-spacing:.8px;text-transform:uppercase;color:#7dff6a;display:flex;justify-content:space-between;gap:6px}
-.qt-h span{color:var(--muted);text-transform:none;letter-spacing:0}
-.qt-t{font-weight:700;font-size:13px;margin-top:2px;color:#fff}
-.qt-s{color:var(--text);margin-top:2px}
-.qt-p{color:#ffd76a;margin-top:1px;font-variant-numeric:tabular-nums}
-.qt-w{color:var(--muted);margin-top:2px;font-size:11px}
-.qt-x{color:#ff9a8a!important;cursor:pointer;margin-left:auto}
-.qt-x:hover{text-decoration:underline}
+.qt-h{font:600 12px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--good);display:flex;justify-content:space-between;gap:6px}
+.qt-h span{color:var(--muted)}
+.qt-t{font:700 19px/1.05 var(--f-display);letter-spacing:.02em;text-transform:uppercase;margin-top:6px;color:var(--paper)}
+.qt-s{color:var(--paper);margin-top:3px}
+.qt-p{color:var(--sign);margin-top:2px;font-variant-numeric:tabular-nums}
+.qt-w{color:var(--muted);margin-top:2px;font-size:11.5px}
+.qt-x{color:var(--muted)!important;cursor:pointer;margin-left:auto}
+.qt-x:hover{color:var(--bad)!important}
 .qt.flash{animation:qtFlash 1.2s ease-out}
-@keyframes qtFlash{0%{background:rgba(125,255,106,.35)}100%{background:transparent}}
+@keyframes qtFlash{0%{background:rgba(95,202,126,.35)}100%{background:transparent}}
 `;
 
 export interface TrackerView {
@@ -52,7 +53,7 @@ export class QuestTracker {
 
   set(v: TrackerView | null): void {
     const html = v
-      ? `<div class="qt-h">${escapeHtml(v.header)}<span class="qt-x" title="Quit this quest (Backspace)">✖ quit</span></div><div class="qt-t">${escapeHtml(v.title)}</div><div class="qt-s">▸ ${escapeHtml(v.step)}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">👥 ${escapeHtml(v.who)}</div>` : ""}`
+      ? `<div class="qt-h">${escapeHtml(stripEmoji(v.header))}<span class="qt-x" title="Quit this quest (Backspace)">quit</span></div><div class="qt-t">${escapeHtml(stripEmoji(v.title))}</div><div class="qt-s">${escapeHtml(stripEmoji(v.step))}</div>${v.prog ? `<div class="qt-p">${escapeHtml(v.prog)}</div>` : ""}${v.who ? `<div class="qt-w">${escapeHtml(v.who)}</div>` : ""}`
       : "";
     if (html === this.html) return;
     this.html = html;

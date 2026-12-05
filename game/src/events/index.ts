@@ -15,6 +15,7 @@
  *   events.prompt(state)                      HUD prompt near an event
  *   events.liftHold(state)                    true while a whiteout stops the lifts
  */
+import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { NpcSystem } from "../npc";
@@ -518,12 +519,12 @@ export class EventSystem {
     if (!this.raceEl) {
       const e = (this.raceEl = document.createElement("div"));
       e.className = "panel ev-race";
-      e.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:15px;pointer-events:none;min-width:320px;max-width:560px";
+      e.style.cssText = "position:absolute;top:64px;left:50%;transform:translateX(-50%);padding:10px 18px;text-align:center;font-size:14px;pointer-events:none;min-width:320px;max-width:560px";
       this.o.hudRoot.append(e);
     }
     this.raceEl.style.display = "";
     if ((this.raceEl as HTMLDivElement & { _h?: string })._h !== html) {
-      this.raceEl.innerHTML = html;
+      this.raceEl.innerHTML = stripEmoji(html);
       (this.raceEl as HTMLDivElement & { _h?: string })._h = html;
     }
   }

@@ -35,24 +35,27 @@ export interface BarGame {
   quit(s: SimState | null): void;
 }
 
+import { stripEmoji } from "../ui/theme";
+
 const CSS = `
-.bg-hud{position:absolute;left:50%;top:14px;transform:translateX(-50%);min-width:300px;max-width:560px;padding:8px 14px;text-align:center;display:none;z-index:6;pointer-events:none;font-size:14px}
+.bg-hud{position:absolute;left:50%;top:16px;transform:translateX(-50%);min-width:300px;max-width:560px;padding:9px 16px 10px;text-align:center;display:none;z-index:6;pointer-events:none;font:400 14px/1.35 var(--f-body)}
 .bg-hud.show{display:block}
-.bg-hud .t{font-weight:700;color:#ffd27a;font-size:15px}
-.bg-hud .m{margin-top:3px;color:#fff}
-.bg-hud .h{margin-top:4px;font-size:11px;color:#9fb3d8}
-.bg-hud .opt{display:block;margin:3px 0;color:#fff}
-.bg-hud .opt b{color:#ffd27a}
-.bg-ret{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,255,255,.85);border-radius:50%;display:none;z-index:5;pointer-events:none;box-shadow:0 0 4px #000}
-.bg-ret:before,.bg-ret:after{content:"";position:absolute;background:rgba(255,80,60,.95)}
+.bg-hud .t{font:700 22px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--sign);padding-top:3px}
+.bg-hud .m{margin-top:4px;color:var(--paper)}
+.bg-hud .h{margin-top:5px;font:600 12px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.bg-hud .h b{color:var(--paper)}
+.bg-hud .opt{display:block;margin:3px 0;color:var(--paper)}
+.bg-hud .opt b{display:inline-block;min-width:18px;margin-right:6px;padding:2px 4px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 14px/16px var(--f-display)}
+.bg-ret{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:2px solid rgba(255,255,255,.9);border-radius:50%;display:none;z-index:5;pointer-events:none;box-shadow:0 0 0 1px #000}
+.bg-ret:before,.bg-ret:after{content:"";position:absolute;background:var(--bad)}
 .bg-ret:before{left:13px;top:-6px;width:2px;height:38px}
 .bg-ret:after{top:13px;left:-6px;height:2px;width:38px}
 .bg-meter{position:absolute;left:50%;bottom:110px;transform:translateX(-50%);width:420px;display:none;z-index:6;pointer-events:none}
 .bg-meter.show{display:block}
-.bg-meter .bar{position:relative;height:16px;border-radius:8px;background:linear-gradient(90deg,#c8262a,#3a3a3a 50%,#1f8a3c);border:1px solid #000}
-.bg-meter .knob{position:absolute;top:-5px;width:6px;height:26px;margin-left:-3px;background:#fff;border-radius:3px;box-shadow:0 0 5px #000}
-.bg-meter .pulse{margin:12px auto 0;width:56px;height:56px;border-radius:50%;border:3px solid #ffd27a;box-sizing:border-box}
-.bg-meter .lab{display:flex;justify-content:space-between;font-size:12px;color:#fff;text-shadow:0 1px 2px #000;margin-top:3px}
+.bg-meter .bar{position:relative;height:14px;background:linear-gradient(90deg,var(--bad) 0 33%,var(--ink) 33% 67%,var(--good) 67%);box-shadow:0 0 0 2px var(--ink)}
+.bg-meter .knob{position:absolute;top:-6px;width:6px;height:26px;margin-left:-3px;background:var(--paper);box-shadow:0 0 0 1px var(--ink)}
+.bg-meter .pulse{margin:12px auto 0;width:56px;height:56px;border-radius:50%;border:3px solid var(--sign);box-sizing:border-box}
+.bg-meter .lab{display:flex;justify-content:space-between;font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline);margin-top:6px}
 `;
 
 /** Shared HUD bits: top panel, darts reticle, arm-wrestling meter. */
@@ -112,7 +115,7 @@ export class BarUi {
   }
 
   show(title: string, msg: string, help = ""): void {
-    this.hud.innerHTML = `<div class="t">${title}</div><div class="m">${msg}</div>${help ? `<div class="h">${help}</div>` : ""}`;
+    this.hud.innerHTML = `<div class="t">${stripEmoji(title)}</div><div class="m">${msg}</div>${help ? `<div class="h">${help}</div>` : ""}`;
     this.hud.classList.add("show");
     this.closeAt = 0;
   }

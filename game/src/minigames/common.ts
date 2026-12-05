@@ -36,17 +36,19 @@ export interface Minigame {
   quit(): void;
 }
 
+import { stripEmoji } from "../ui/theme";
+
 const CSS = `
-.mg{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);padding:8px 12px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px}
+.mg{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);padding:9px 14px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px;font:400 13px/1.35 var(--f-body)}
 .mg.show{display:block}
-.mg h3{margin:0 0 4px;font-size:14px;color:#bfe3ff;letter-spacing:.03em}
-.mg canvas{display:block;margin:2px auto 4px;border-radius:6px}
-.mg .msg{font-size:13px;min-height:18px;color:#fff;text-shadow:0 1px 2px #000}
-.mg .help{font-size:11px;color:#9fb3d8;margin-top:3px}
+.mg h3{margin:0 0 5px;padding-top:2px;font:700 20px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--sign)}
+.mg canvas{display:block;margin:2px auto 4px}
+.mg .msg{font-size:13px;min-height:18px;color:var(--paper)}
+.mg .help{font:600 12px/1.2 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
 .mg table{margin:2px auto 4px;font-size:13px;border-collapse:collapse}
-.mg td{padding:1px 7px;text-align:left}
-.mg tr.turn td{color:#ffe680;font-weight:700}
-.mg tr.out td{color:#7a8496;text-decoration:line-through}
+.mg td{padding:2px 7px;text-align:left;border-bottom:1px solid var(--rule)}
+.mg tr.turn td{color:var(--sign);font-weight:700}
+.mg tr.out td{color:var(--muted);text-decoration:line-through}
 `;
 
 export function mgPanel(parent: HTMLElement, title: string, w: number, h: number): { el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; msg: HTMLElement; help: HTMLElement; extra: HTMLElement; title: HTMLElement } {
@@ -59,7 +61,7 @@ export function mgPanel(parent: HTMLElement, title: string, w: number, h: number
   const el = document.createElement("div");
   el.className = "panel mg";
   el.innerHTML = `<h3></h3><div class="extra"></div><canvas width="${w}" height="${h}"></canvas><div class="msg"></div><div class="help"></div>`;
-  el.querySelector("h3")!.textContent = title;
+  el.querySelector("h3")!.textContent = stripEmoji(title);
   parent.append(el);
   const cv = el.querySelector("canvas")!;
   return { el, cv, g: cv.getContext("2d")!, msg: el.querySelector(".msg")!, help: el.querySelector(".help")!, extra: el.querySelector(".extra")!, title: el.querySelector("h3")! };

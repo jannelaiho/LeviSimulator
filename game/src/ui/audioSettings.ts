@@ -5,20 +5,22 @@
 import { audio, type AudioSettings } from "../audio";
 
 const CSS = `
-.snd-btn{position:fixed;left:14px;bottom:122px;z-index:60;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.25);
-  background:rgba(12,20,34,.72);color:#e8f1ff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;backdrop-filter:blur(4px)}
-.snd-btn{opacity:.3;transition:opacity .2s}
-.snd-btn:hover{background:rgba(30,46,72,.9);opacity:1}
-.snd-btn svg{width:20px;height:20px}
-.snd-panel{position:fixed;left:14px;bottom:168px;z-index:60;min-width:230px;padding:12px 14px;border-radius:10px;background:rgba(12,20,34,.9);
-  color:#e8f1ff;font:13px/1.3 system-ui,sans-serif;border:1px solid rgba(255,255,255,.18);display:none;backdrop-filter:blur(6px)}
+.snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
+  background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.snd-btn{opacity:.35;transition:opacity .2s}
+.snd-btn:hover{background:var(--sign);color:var(--ink);opacity:1}
+.snd-btn svg{width:18px;height:18px}
+.snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;border-radius:0;background:var(--plate-solid);border-top:4px solid var(--sign);
+  color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
 .snd-panel.show{display:block}
-.snd-panel h4{margin:0 0 8px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;opacity:.8}
+.snd-panel h4{margin:0 0 8px;font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
-.snd-panel input[type=range]{width:120px;accent-color:#7cc4ff}
-.snd-panel .hint{margin-top:8px;opacity:.65;font-size:12px}
-.snd-flash{position:fixed;left:60px;bottom:128px;z-index:60;color:#e8f1ff;font:600 13px system-ui,sans-serif;background:rgba(12,20,34,.8);
-  padding:5px 10px;border-radius:6px;opacity:0;transition:opacity .25s;pointer-events:none}
+.snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
+.snd-panel input[type=checkbox]{accent-color:var(--sign)}
+.snd-panel select{background:var(--ink)!important;border-radius:0!important;border:1px solid var(--rule)!important}
+.snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}
+.snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--plate);
+  padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}
 .snd-flash.show{opacity:1}
 `;
 

@@ -255,6 +255,10 @@ export class InteriorLife {
   pGame: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
   /** (bargames) minigame layer on an NPC's pose + drawn position (by spot role) */
   npcGame: ((role: string, p: Pose, d: { x: number; y: number; z: number; yaw: number }) => void) | null = null;
+  /** (barfight) last word on an NPC's pose + drawn position (fights: interiors/fight.ts) */
+  npcFight: ((spot: Spot, p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => void) | null = null;
+  /** (barfight) last layer on the player's pose (swings, knockdowns, carried out); true = show as is (no smoothing) */
+  pFight: ((p: Pose, d: { x: number; y: number; z: number; yaw: number }, t: number, look: Look) => boolean) | null = null;
   private gd = { x: 0, y: 0, z: 0, yaw: 0 };
   private pPose = newPose();
   /** where / how the player figure was drawn this frame (hand-held props: src/player/weaponView.ts) */
@@ -308,6 +312,11 @@ export class InteriorLife {
 
   get count(): number {
     return this.active.length;
+  }
+
+  /** (barfight) the spots of the people in the room right now */
+  get activeSpots(): Spot[] {
+    return this.active.map((n) => n.spot);
   }
 
   /** Nearest talkable NPC in front of (x,z). */
@@ -440,6 +449,13 @@ export class InteriorLife {
         this.npcGame(s.role, p, d);
         x = d.x; y = d.y; z = d.z; yaw = d.yaw;
       }
+      if (this.npcFight) {
+        // (barfight)
+        const d = this.gd;
+        d.x = x; d.y = y; d.z = z; d.yaw = yaw;
+        this.npcFight(s, p, d, t, n.look);
+        x = d.x; y = d.y; z = d.z; yaw = d.yaw;
+      }
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
@@ -560,12 +576,20 @@ export class InteriorLife {
       this.pGame(p, d);
       rx = d.x; ry = d.y; rz = d.z; ryaw = d.yaw;
     }
+    let snap = false;
+    if (this.pFight) {
+      // (barfight)
+      const d = this.gd;
+      d.x = rx; d.y = ry; d.z = rz; d.yaw = ryaw;
+      snap = this.pFight(p, d, t, this.pLook);
+      rx = d.x; ry = d.y; rz = d.z; ryaw = d.yaw;
+    }
     // smooth
     const cur = this.pPose as unknown as Record<string, number | boolean>;
     const tgt = p as unknown as Record<string, number | boolean>;
     for (const k of Object.keys(tgt)) {
       const v = tgt[k];
-      if (typeof v === "number") cur[k] = (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
+      if (typeof v === "number") cur[k] = snap ? v : (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
       else cur[k] = v;
     }
     this.pDrawn.x = rx;

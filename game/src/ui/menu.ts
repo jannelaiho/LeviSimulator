@@ -1,6 +1,7 @@
 /** Venue / ticket booth menu overlay. */
 import type { MenuEntry } from "../sim/items";
 import { escapeHtml } from "./hud";
+import { stripEmoji } from "./theme";
 
 export class VenueMenu {
   private overlay: HTMLDivElement;
@@ -29,13 +30,13 @@ export class VenueMenu {
   open(title: string, sub: string, entries: MenuEntry[], onPick: (e: MenuEntry) => void): void {
     this.entries = entries;
     this.onPick = onPick;
-    this.title.textContent = title;
-    this.sub.textContent = sub;
+    this.title.textContent = stripEmoji(title);
+    this.sub.textContent = stripEmoji(sub);
     this.list.innerHTML = "";
     entries.forEach((e, i) => {
       const b = document.createElement("button");
       b.className = "menu-item";
-      b.innerHTML = `<span><span class="k">${i + 1}</span>${escapeHtml(e.label)}</span><span class="price">${e.price != null ? `€${e.price}` : ""}</span>`;
+      b.innerHTML = `<span><span class="k">${i + 1}</span>${escapeHtml(stripEmoji(e.label))}</span><span class="price">${e.price != null ? `€${e.price}` : ""}</span>`;
       b.onclick = () => this.onPick(e);
       this.list.append(b);
     });
@@ -58,6 +59,7 @@ export class VenueMenu {
   }
 
   setLine(text: string, money: number): void {
+    text = stripEmoji(text);
     if (this.line.textContent !== text) this.line.textContent = text;
     const m = `Wallet: €${Math.round(money)}`;
     if (this.money.textContent !== m) this.money.textContent = m;

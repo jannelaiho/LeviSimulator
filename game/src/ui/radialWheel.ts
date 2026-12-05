@@ -11,6 +11,8 @@
  * Slots go clockwise from the top. Disabled slots are greyed and can't be chosen.
  */
 
+import { stripEmoji } from "./theme";
+
 export interface WheelSlot {
   /** emoji / short symbol */
   icon: string;
@@ -22,25 +24,26 @@ export interface WheelSlot {
 
 const CSS = `
 .rwheel{position:fixed;left:50%;top:50%;width:400px;height:400px;margin:-200px 0 0 -200px;z-index:60;pointer-events:none;
-  opacity:0;transform:scale(.85);transition:opacity .09s,transform .09s;font-family:system-ui,sans-serif;user-select:none}
+  opacity:0;transform:scale(.92);transition:opacity .09s,transform .09s;font-family:var(--f-body);user-select:none}
 .rwheel.show{opacity:1;transform:scale(1);pointer-events:auto}
-.rwheel .ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,rgba(12,18,32,.15) 0 27%,rgba(12,18,32,.72) 28% 69%,rgba(12,18,32,0) 70%);}
-.rwheel .hl{position:absolute;inset:0;border-radius:50%;opacity:0;transition:opacity .06s;
-  -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.5% 69%,transparent 69.5%);mask:radial-gradient(circle,transparent 0 28%,#000 28.5% 69%,transparent 69.5%)}
-.rwheel .slot{position:absolute;width:96px;margin-left:-48px;margin-top:-38px;text-align:center;color:#eef3ff;cursor:pointer;
-  text-shadow:0 1px 3px #000;transition:transform .08s}
-.rwheel .slot .ic{font-size:30px;line-height:36px;display:block}
-.rwheel .slot .lb{font-size:12.5px;font-weight:700;display:block;line-height:1.15}
-.rwheel .slot .sb{font-size:10.5px;opacity:.75;display:block;line-height:1.15}
-.rwheel .slot .n{position:absolute;top:-4px;right:12px;font-size:10px;opacity:.55}
-.rwheel .slot.sel{transform:scale(1.16)}
-.rwheel .slot.sel .lb{color:#ffe27a}
-.rwheel .slot.off{opacity:.33;filter:grayscale(1)}
-.rwheel .mid{position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:#fff;text-shadow:0 1px 3px #000}
-.rwheel .mid .t{font-size:11px;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
-.rwheel .mid .c{font-size:15px;font-weight:800;margin-top:3px;min-height:19px}
-.rwheel .mid .h{font-size:10.5px;opacity:.6;margin-top:4px}
-.rwheel .stick{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffe27a;opacity:.8;box-shadow:0 0 6px #ffe27a}
+.rwheel .ring,.rwheel .hl{position:absolute;inset:0;border-radius:50%;
+  -webkit-mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%);mask:radial-gradient(circle,transparent 0 28%,#000 28.3% 69%,transparent 69.3%)}
+.rwheel .ring{background:var(--plate)}
+.rwheel .hub{position:absolute;left:50%;top:50%;width:218px;height:218px;margin:-109px 0 0 -109px;border-radius:50%;background:var(--plate)}
+.rwheel .hl{opacity:0;transition:opacity .06s}
+.rwheel .slot{position:absolute;width:100px;margin-left:-50px;margin-top:-22px;text-align:center;color:var(--paper);cursor:pointer}
+.rwheel .slot .ic{font-size:22px;line-height:26px;display:block}
+.rwheel .slot .lb{font:700 17px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;display:block;padding-top:2px}
+.rwheel .slot .sb{font-size:10.5px;color:var(--muted);display:block;line-height:1.2;margin-top:2px}
+.rwheel .slot .n{display:inline-block;margin-bottom:3px;min-width:16px;padding:2px 3px 0;box-sizing:border-box;background:var(--paper);color:var(--ink);border-radius:2px;font:700 12px/13px var(--f-display)}
+.rwheel .slot.sel,.rwheel .slot.sel .sb{color:var(--ink)}
+.rwheel .slot.sel .n{background:var(--ink);color:var(--sign)}
+.rwheel .slot.off{opacity:.3}
+.rwheel .mid{position:absolute;left:50%;top:50%;width:150px;margin-left:-75px;transform:translateY(-50%);text-align:center;color:var(--paper)}
+.rwheel .mid .t{font:600 12px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--paper)}
+.rwheel .mid .c{font:700 22px/1 var(--f-display);text-transform:uppercase;margin-top:5px;min-height:22px;color:var(--sign)}
+.rwheel .mid .h{font-size:10px;line-height:1.2;color:var(--muted);margin-top:5px}
+.rwheel .stick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--sign);box-shadow:0 0 0 1px var(--ink)}
 `;
 
 const RADIUS = 136;
@@ -74,7 +77,7 @@ export class RadialWheel {
     }
     this.el = document.createElement("div");
     this.el.className = "rwheel";
-    this.el.innerHTML = `<div class="ring"></div><div class="hl"></div><div class="slots"></div><div class="mid"></div><div class="stick"></div>`;
+    this.el.innerHTML = `<div class="ring"></div><div class="hub"></div><div class="hl"></div><div class="slots"></div><div class="mid"></div><div class="stick"></div>`;
     this.hl = this.el.querySelector(".hl")!;
     this.slotsEl = this.el.querySelector(".slots")!;
     this.mid = this.el.querySelector(".mid")!;
@@ -106,11 +109,14 @@ export class RadialWheel {
   setSlots(slots: WheelSlot[]): void {
     this.slots = slots;
     const n = slots.length;
+    // hairline spokes between the sectors
+    const w = 360 / (n || 1);
+    (this.el.querySelector(".ring") as HTMLElement).style.background = `repeating-conic-gradient(from ${-w / 2}deg, rgba(244,241,232,.2) 0deg .7deg, transparent .7deg ${w}deg), var(--plate)`;
     this.slotsEl.innerHTML = slots
       .map((s, i) => {
         const a = (i / n) * Math.PI * 2;
         const x = 200 + Math.sin(a) * RADIUS, y = 200 - Math.cos(a) * RADIUS;
-        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><span class="n">${i + 1}</span><span class="ic">${s.icon}</span><span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
+        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><span class="n">${i + 1}</span>${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
       })
       .join("");
     if (this.sel >= 0 && slots[this.sel]?.disabled) this.sel = -1;
@@ -202,7 +208,7 @@ export class RadialWheel {
     if (this.sel >= 0) {
       const w = 360 / n;
       const from = this.sel * w - w / 2;
-      this.hl.style.background = `conic-gradient(from ${from}deg, rgba(255,226,122,.34) 0deg ${w}deg, transparent ${w}deg)`;
+      this.hl.style.background = `conic-gradient(from ${from}deg, #ffc400 0deg ${w}deg, transparent ${w}deg)`;
       this.hl.style.opacity = "1";
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;

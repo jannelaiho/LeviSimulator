@@ -11,6 +11,7 @@ import type { World } from "../types";
 import type { Net } from "../net";
 import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapons";
 import type { Body } from "../npc";
+import type { IndoorBrawl } from "../interiors/fight"; // (barfight)
 
 /** What happened at a swing's impact frame (src/player/crime.ts: durability, blood, shovelling). */
 export interface StrikeInfo {
@@ -44,6 +45,8 @@ export class BrawlGlue {
   net: Net | null = null;
   /** weapons / blood (src/player/crime.ts) */
   hooks: StrikeHooks | null = null;
+  /** (barfight) fights inside bars / clubs / restaurants (src/interiors/fight.ts) */
+  indoor: IndoorBrawl | null = null;
   /** a small info toast (weapons that don't knock you down still deserve a mention) */
   toast: ((text: string) => void) | null = null;
 
@@ -55,8 +58,11 @@ export class BrawlGlue {
       playFx(big ? "big" : "hit", 0.45);
     };
     net.onHitByPlayer = (kind, nick, ax, az, weapon) => {
-      const p = this.getState().player;
-      let dx = p.x - ax, dz = p.z - az;
+      const st = this.getState();
+      const p = st.player;
+      // (barfight) indoors both positions are interior-local
+      const at = p.mode === "inside" && st.interior ? st.interior : p;
+      let dx = at.x - ax, dz = at.z - az;
       const d = Math.hypot(dx, dz) || 1;
       dx /= d;
       dz /= d;
@@ -75,6 +81,7 @@ export class BrawlGlue {
         p.vx += dx * 1.2;
         p.vz += dz * 1.2;
       }
+      if (p.mode === "inside") this.indoor?.notice(); // (barfight) the room saw that
       if (def && !def.blood) this.toast?.(text);
       else this.hooks?.playerHit(strength, dx, dz);
       playFx(strength > 1 ? "big" : "hit", 0.6);
@@ -103,7 +110,17 @@ export class BrawlGlue {
 
   /** Swing request from input (LMB / F = punch, Shift = haymaker, RMB / G = shove). */
   swing(kind: SwingKind): void {
-    const p = this.getState().player;
+    const s = this.getState();
+    const p = s.player;
+    if (p.mode === "inside") {
+      // (barfight) indoors: only where a fight can happen (the sim checks again)
+      if (!this.indoor?.canFight(s)) return;
+      this.indoor.aim(s);
+      this.aimIndoorRemote(s);
+      if (this.hooks?.swing(kind)) return;
+      this.commands.push({ type: "brawl", cmd: { a: "swing", kind } });
+      return;
+    }
     if (p.mode !== "walk" && p.mode !== "ski") return;
     this.aimAssist(p);
     if (this.hooks?.swing(kind)) return;
@@ -132,6 +149,44 @@ export class BrawlGlue {
     if (t) p.yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z));
   }
 
+  /** (barfight) a remote player in the same room, closer than the nearest NPC target, gets the aim. */
+  private aimIndoorRemote(s: SimState): void {
+    const it = s.interior;
+    if (!it || !this.net) return;
+    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
+    let best: { x: number; z: number } | null = null, bd = 1.6;
+    for (const r of this.net.remotes.map.values()) {
+      const c = r.cur;
+      if (!c || c.interior !== it.id || c.mode !== "inside") continue;
+      const dx = c.x - it.x, dz = c.z - it.z, d = Math.hypot(dx, dz);
+      if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < 0.3) continue;
+      bd = d;
+      best = { x: c.x, z: c.z };
+    }
+    const t = best as { x: number; z: number } | null;
+    if (t) it.yaw = Math.atan2(-(t.x - it.x), -(t.z - it.z));
+  }
+
+  /** (barfight) A swing's impact frame indoors: other players in the room first, then the room's NPCs. */
+  private strikeIndoor(s: SimState, wpn: { mod: AttackMod | null; wi: number; reach: number }): void {
+    const b = s.brawl!;
+    const it = s.interior!;
+    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
+    const venueId = it.id.split(":")[0];
+    const venueName = this.world.features.venues.find((v) => v.id === venueId)?.name ?? null;
+    const pvp = !b.strikeMiss ? this.net?.strikeIndoor(b.strikeKind, it.id, it.x, it.z, it.yaw, wpn.wi, wpn.reach) : null;
+    if (pvp) {
+      this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
+      playFx(b.strikeKind === "haymaker" ? "big" : "hit", 0.55);
+      this.indoor?.notice();
+      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId, venueName, indoor: true, weapon: wpn.wi > 0 } });
+      return;
+    }
+    const r = this.indoor!.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, wpn.mod);
+    this.hooks?.struck({ kind: b.strikeKind, hit: r.hit, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
+    this.commands.push({ type: "brawl", cmd: { a: "landed", hit: r.hit, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: r.hit && wpn.wi > 0 } });
+  }
+
   /** Call after the sim steps of a frame. */
   afterStep(): void {
     const s = this.getState();
@@ -142,8 +197,13 @@ export class BrawlGlue {
     if (b.strikeSeq !== this.seq) {
       this.seq = b.strikeSeq;
       const wpn = this.hooks?.weapon(b.strikeKind) ?? { mod: null, wi: 0, reach: 0 };
+      if (p.mode === "inside") {
+        // (barfight)
+        if (s.interior && this.indoor) this.strikeIndoor(s, wpn);
+        return;
+      }
       const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-      const pvp = !b.strikeMiss && p.mode !== "inside" ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw, wpn.wi, wpn.reach) : null;
+      const pvp = !b.strikeMiss ? this.net?.strike(b.strikeKind, p.x, p.z, p.yaw, wpn.wi, wpn.reach) : null;
       if (pvp) {
         this.npcs.pow("", pvp.x, pvp.y, pvp.z, b.strikeKind === "haymaker");
         this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
@@ -178,6 +238,12 @@ export class BrawlGlue {
   }
 
   get down(): boolean {
-    return (this.getState().brawl?.downT ?? 0) > 0;
+    const b = this.getState().brawl;
+    return (b?.downT ?? 0) > 0 || !!b?.eject; // (barfight) being carried out counts
+  }
+
+  /** (barfight) F / G / LMB may swing indoors right now (bars, clubs, restaurants). */
+  get indoorOk(): boolean {
+    return !!this.indoor?.canFight(this.getState());
   }
 }

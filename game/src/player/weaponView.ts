@@ -659,9 +659,9 @@ export class MoneyPopups {
     if (!document.getElementById("money-pop-css")) {
       const st = document.createElement("style");
       st.id = "money-pop-css";
-      st.textContent = `.money-pops{position:fixed;right:22px;top:64px;z-index:40;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.money-pop{font:800 20px/1.1 system-ui,sans-serif;color:#7dff8a;text-shadow:0 2px 0 #0a3a12,0 0 8px rgba(0,0,0,.6);animation:mpop 1.8s ease-out forwards}
-.money-pop.neg{color:#ff7a6a;text-shadow:0 2px 0 #3a0a0a,0 0 8px rgba(0,0,0,.6)}
+      st.textContent = `.money-pops{position:fixed;right:18px;top:64px;z-index:40;pointer-events:none;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.money-pop{font:700 24px/1.1 var(--f-display);color:var(--good);text-shadow:var(--outline);font-variant-numeric:tabular-nums;animation:mpop 1.8s ease-out forwards}
+.money-pop.neg{color:var(--bad)}
 @keyframes mpop{0%{transform:translateY(10px) scale(.7);opacity:0}15%{transform:translateY(0) scale(1.15);opacity:1}30%{transform:scale(1)}100%{transform:translateY(-26px);opacity:0}}`;
       document.head.append(st);
     }

@@ -8,10 +8,15 @@ function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement
   return o;
 }
 
+/** "W A S D · Shift" → keycaps for the single keys / key names, the rest stays text. */
+function keycaps(k: string): string {
+  return k.replace(/\b([A-Z]|Space|Shift|Esc|Backspace)\b/g, "<kbd>$1</kbd>");
+}
+
 export class LoadingScreen {
   private o: HTMLDivElement;
   constructor(parent: HTMLElement) {
-    this.o = overlay(parent, "loading show", `<div class="plane">✈️</div><div class="msg">Flying to Kittilä…</div><div class="err"></div>`);
+    this.o = overlay(parent, "loading show", `<div class="msg">Flying to Kittilä…</div><div class="plane"></div><div class="err"></div>`);
   }
   error(msg: string): void {
     this.o.querySelector(".msg")!.textContent = "Flight diverted to Rovaniemi. (Failed to load.)";
@@ -77,7 +82,7 @@ export class HelpScreen {
       parent,
       "help",
       `<div class="card"><h2>How to Lapland</h2>
-       <table>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("")}</table>
+       <table>${rows.map(([k, v]) => `<tr><td>${keycaps(k)}</td><td>${v}</td></tr>`).join("")}</table>
        <div class="menu-foot"><span>Rent skis at a ticket booth. Too drunk = blackout. Trouble = poliisi.</span><span>H / Esc to close</span></div></div>`,
     );
     this.o.addEventListener("click", () => this.toggle(false));

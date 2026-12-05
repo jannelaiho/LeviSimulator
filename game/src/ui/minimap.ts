@@ -13,10 +13,10 @@ import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 
 const CSS = `
-.minimap{position:absolute;right:14px;bottom:88px;width:180px;height:180px;border-radius:50%;padding:0;overflow:hidden;transition:opacity .3s}
+.minimap{position:absolute;right:16px;bottom:76px;width:180px;height:180px;padding:0;overflow:hidden;transition:opacity .3s;outline:2px solid var(--paper);outline-offset:-2px}
 .minimap canvas{display:block;width:180px;height:180px}
 .minimap.dim{opacity:.55}
-.minimap-zoom{position:absolute;right:14px;bottom:272px;width:180px;text-align:center;font-size:11px;color:var(--muted);opacity:0;transition:opacity .4s;text-shadow:0 1px 2px #000}
+.minimap-zoom{position:absolute;right:16px;bottom:262px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);background:var(--plate);padding:5px 8px 3px;opacity:0;transition:opacity .4s}
 .minimap-zoom.show{opacity:1}
 `;
 const SIZE = 180;
@@ -251,7 +251,7 @@ export class Minimap {
     c.clearRect(0, 0, S, S);
     c.save();
     c.beginPath();
-    c.arc(R, R, R, 0, TAU);
+    c.rect(0, 0, S, S); // square sign plate (the frame is CSS)
     c.clip();
     c.fillStyle = "#0b1424";
     c.fillRect(0, 0, S, S);
@@ -373,19 +373,13 @@ export class Minimap {
     c.stroke();
     c.restore();
 
-    // rim + north marker
-    c.strokeStyle = "rgba(255,196,120,0.35)";
-    c.lineWidth = 2 * dpr;
-    c.beginPath();
-    c.arc(R, R, R - dpr, 0, TAU);
-    c.stroke();
-    c.font = `700 ${Math.round(11 * dpr)}px system-ui, sans-serif`;
+    // north marker: a small yellow tab on the top edge
+    c.fillStyle = "#ffc400";
+    c.fillRect(R - 8 * dpr, 0, 16 * dpr, 16 * dpr);
+    c.font = `700 ${Math.round(14 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     c.textAlign = "center";
     c.textBaseline = "middle";
-    c.lineWidth = 3 * dpr;
-    c.strokeStyle = "rgba(0,0,0,0.8)";
-    c.strokeText("N", R, 9 * dpr);
-    c.fillStyle = "#ffb347";
+    c.fillStyle = "#11161c";
     c.fillText("N", R, 9 * dpr);
     c.textBaseline = "alphabetic";
   }

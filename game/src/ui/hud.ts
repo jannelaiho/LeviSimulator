@@ -1,6 +1,7 @@
 /** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
 import { clockString, day, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
+import { stripEmoji } from "./theme";
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -56,7 +57,7 @@ export class Hud {
     const tl = el("div", "panel hud-tl", this.root);
     this.clock = el("div", "hud-clock", tl);
     for (const [k, label, color] of [
-      ["intox", "Intoxication", "linear-gradient(90deg,#a18cd1,#fbc2eb)"],
+      ["intox", "Intoxication", "var(--drunk)"],
     ] as const) {
       const b = el("div", "bar", tl);
       const lab = el("div", "", b, label);
@@ -70,7 +71,7 @@ export class Hud {
     const hl = el("div", "", this.heat, "Heat");
     const ht = el("div", "track", this.heat);
     const hf = el("div", "fill", ht);
-    hf.style.background = "linear-gradient(90deg,#ffb347,#ff3b3b)";
+    hf.style.background = "var(--bad)";
     this.bars.heat = { fill: hf, label: hl };
     this.heat.style.display = "none";
     const tr = el("div", "panel hud-tr", this.root);
@@ -125,7 +126,8 @@ export class Hud {
     this.bl.style.display = p.mode === "ski" || p.mode === "lift" || p.mode === "crashed" ? "" : "none"; // nothing to say on foot
 
     if (prompt) {
-      setHTML(this.prompt, prompt);
+      // keycap + hidden ":" (the text still reads "E: Enter" for tests / screen readers)
+      setHTML(this.prompt, promptHtml(prompt));
       this.prompt.style.display = "block";
     } else this.prompt.style.display = "none";
     // "click to grab the mouse": a few seconds, then it gets out of the way (keyboard-only works fine)
@@ -139,15 +141,23 @@ export class Hud {
 
   toast(t: Toast): void {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
-    e.textContent = t.text;
+    e.textContent = stripEmoji(t.text);
     // fewer, shorter messages: the same text twice in a row only shows once, max 3 on screen
     const last = this.toasts.children[this.toasts.children.length - 2] as HTMLElement | undefined;
-    if (last && last.textContent === t.text && !last.classList.contains("out")) return void e.remove();
+    if (last && last.textContent === e.textContent && !last.classList.contains("out")) return void e.remove();
     while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
     const life = Math.min(7000, 3000 + t.text.length * 30);
     setTimeout(() => e.classList.add("out"), life);
     setTimeout(() => e.remove(), life + 700);
   }
+}
+
+/** Key names get a keycap; any other <b> (e.g. "POLIISI!") is just bold. */
+const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;
+function promptHtml(p: string): string {
+  return stripEmoji(p)
+    .replace(/<b>([^<]*)<\/b>/g, (m, t: string) => (KEY_RE.test(t) ? m : `<strong>${t}</strong>`))
+    .replace(/<\/b>:/g, '</b><i class="kc-sep">:</i>'); // hidden ":" keeps the text "E: Enter"
 }
 
 export function escapeHtml(s: string): string {

@@ -76,13 +76,12 @@ export class TrailMap {
     main.append(wrap, legend);
     const side = document.createElement("div");
     side.className = "map-side";
-    side.style.cssText = "width:270px;flex:none;display:flex;flex-direction:column;gap:8px;max-height:82vh;overflow:auto";
-    const btnCss = "text-align:left;padding:8px 10px;border-radius:8px;border:1px solid rgba(255,255,255,.25);background:rgba(10,16,30,.8);color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer";
-    for (const [a, label] of [["taxi", "🚕 Call a taxi"], ["ping", "📍 \"Meet me here\" ping"], ["arrow", "➤ Point the arrow at the next happening"]] as const) {
+    side.style.cssText = "width:270px;flex:none;display:flex;flex-direction:column;gap:4px;max-height:82vh;overflow:auto";
+    for (const [a, label] of [["taxi", "Call a taxi"], ["ping", "\"Meet me here\" ping"], ["arrow", "Point the arrow at the next happening"]] as const) {
       const b = document.createElement("button");
       b.textContent = label;
       b.dataset.a = a;
-      b.style.cssText = btnCss;
+      b.className = "map-btn";
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         this.onAction(a);
@@ -269,7 +268,7 @@ export class TrailMap {
     c.drawImage(this.layer, sx, sy, this.span * k, this.span * k, 0, 0, S, S);
 
     const labels = this.span < 900; // venue names only when zoomed right in
-    c.font = "600 12px system-ui, sans-serif";
+    c.font = `700 14px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     for (const t of this.targets()) {
       if (!t.spawn && this.span > 1600) continue; // zoomed out: just the main places
       const [x, y] = this.toScreen(t.x, t.z);

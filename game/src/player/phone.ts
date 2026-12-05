@@ -12,6 +12,7 @@
  * main.ts wiring: onPress() right after the wheels in controls.onPress, update() before the camera rig,
  * afterRender() right after gfx.render() (the GL canvas can only be copied in the same frame).
  */
+import { stripEmojiLive } from "../ui/theme";
 import type { Command, SimState } from "../sim";
 import { clockString, day } from "../sim";
 import { driveOf, taxiFee } from "../sim/vehicle";
@@ -43,54 +44,56 @@ export interface PhoneOptions {
 type App = "home" | "taxi" | "friends" | "selfie";
 
 const CSS = `
-.ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;
-  border-radius:34px;padding:14px 12px 16px;background:linear-gradient(160deg,#2b3344,#11151f);border:2px solid #3e4860;box-shadow:0 18px 60px #000a,inset 0 0 0 4px #0b0e15;
-  font:500 13px system-ui,sans-serif;color:#eef2fa;pointer-events:auto;z-index:30}
+.ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
+  border-radius:22px 22px 30px 30px;padding:12px 12px 22px;background:#1b2027;border:2px solid #2c333d;
+  font:500 13px/1.35 var(--f-body);color:#1c2418;pointer-events:auto;z-index:30}
 .ph.show{display:flex}
-.ph-top{display:flex;justify-content:space-between;align-items:center;padding:0 10px 6px;font:600 11px system-ui;opacity:.85}
-.ph-top .brand{letter-spacing:2px;font-weight:800;opacity:.6}
-.ph-scr{flex:1;min-height:0;border-radius:20px;background:linear-gradient(180deg,#0d2340,#143a5c 55%,#1b4a5a);overflow:hidden;display:flex;flex-direction:column}
-.ph-head{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#0007;font:700 15px system-ui}
-.ph-head button{all:unset;cursor:pointer;padding:2px 8px;border-radius:8px;background:#ffffff1a;font:600 12px system-ui}
-.ph-head button:focus-visible{outline:2px solid #ffd36b}
-.ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:7px}
-.ph-foot{padding:6px 12px 8px;font:500 10.5px system-ui;opacity:.6;text-align:center}
-.ph-home{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:18px 14px}
-.ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px;border-radius:16px;text-align:center}
-.ph-app:hover,.ph-app:focus-visible{background:#ffffff18;outline:2px solid #ffd36b55}
-.ph-app i{font-style:normal;font-size:30px;width:58px;height:58px;display:grid;place-items:center;border-radius:16px;box-shadow:0 3px 10px #0006}
-.ph-app b{font:700 12.5px system-ui}
-.ph-app small{font:500 10px system-ui;opacity:.65}
-.ph-card{padding:9px 10px;border-radius:12px;background:#0006;border:1px solid #ffffff14;line-height:1.35}
-.ph-card.hi{border-color:#ffd36b88;background:#3a2d0a88}
-.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:#ffffff0d}
-.ph-row:hover,.ph-row:focus-visible{background:#ffffff22;outline:2px solid #ffd36b88}
+.ph-top{display:flex;justify-content:space-between;align-items:center;padding:2px 8px 8px;font:600 13px/1 var(--f-display);letter-spacing:.06em;color:var(--muted)}
+.ph-top .brand{letter-spacing:.3em;color:var(--paper)}
+.ph-scr{flex:1;min-height:0;background:#c6cfb0;box-shadow:inset 0 0 0 3px #0d1014;overflow:hidden;display:flex;flex-direction:column}
+.ph-head{display:flex;align-items:center;gap:8px;padding:9px 12px 6px;background:#1c2418;color:#c6cfb0;font:700 19px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
+.ph-head button{all:unset;cursor:pointer;padding:3px 7px 1px;background:#c6cfb0;color:#1c2418;font:700 16px/1 var(--f-display)}
+.ph-head button:focus-visible{outline:2px solid var(--sign)}
+.ph-body{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:6px}
+.ph-foot{padding:6px 12px 8px;font:600 11px/1.3 var(--f-display);letter-spacing:.05em;text-transform:uppercase;color:#4c5640;text-align:center}
+.ph-home{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 12px}
+.ph-app{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;text-align:center}
+.ph-app:hover,.ph-app:focus-visible{background:#1c2418;color:#c6cfb0}
+.ph-app i{font-style:normal;width:56px;height:56px;display:grid;place-items:center;color:#fff;font:700 36px/1 var(--f-display);padding-top:5px;box-sizing:border-box}
+.ph-app i::after{content:attr(data-l)}
+.ph-app b{font:700 16px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase}
+.ph-app small{font:500 10.5px/1.2 var(--f-body);opacity:.75}
+.ph-card{padding:8px 10px;border:1px solid rgba(28,36,24,.35);line-height:1.35}
+.ph-card.hi{background:#1c2418;color:#c6cfb0;border-color:#1c2418}
+.ph-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 6px;border-bottom:1px solid rgba(28,36,24,.25)}
+.ph-row:hover,.ph-row:focus-visible{background:#1c2418;color:#c6cfb0}
 .ph-row[disabled]{opacity:.4;cursor:default}
+.ph-row>span:first-child:empty{display:none}
 .ph-row .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ph-row .m{opacity:.7;font-size:11.5px;white-space:nowrap}
-.ph-row .ar{display:inline-block;width:16px;text-align:center;color:#7fe0ff;font-weight:800}
-.ph-sec{font:700 10.5px system-ui;letter-spacing:1px;text-transform:uppercase;opacity:.55;margin-top:4px}
+.ph-row .m{opacity:.75;font-size:11.5px;white-space:nowrap}
+.ph-row .ar{display:inline-block;width:16px;text-align:center;font-weight:800}
+.ph-sec{font:700 12px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;opacity:.6;margin-top:6px}
 .ph-in{display:flex;gap:6px}
-.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:10px;border:1px solid #ffffff33;background:#0009;color:#fff;outline:none}
-.ph-in input:focus{border-color:#ffd36b}
-.ph-btn{all:unset;cursor:pointer;padding:7px 11px;border-radius:10px;background:#ffb347;color:#1b1206;font:700 12.5px system-ui;text-align:center}
-.ph-btn:focus-visible,.ph-btn:hover{outline:2px solid #fff}
-.ph-btn.alt{background:#ffffff22;color:#fff}
-.ph-log{display:flex;flex-direction:column;gap:4px;font-size:12px}
-.ph-log div{padding:4px 8px;border-radius:9px;background:#ffffff12;word-wrap:break-word}
+.ph-in input{flex:1;min-width:0;font:inherit;padding:7px 9px;border-radius:0;border:2px solid #1c2418;background:#d8dfc4;color:#1c2418;outline:none}
+.ph-in input::placeholder{color:#5d6851}
+.ph-btn{all:unset;cursor:pointer;padding:8px 11px 6px;background:#1c2418;color:#c6cfb0;font:700 15px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase;text-align:center}
+.ph-btn:focus-visible,.ph-btn:hover{background:var(--sign);color:var(--ink)}
+.ph-btn.alt{background:none;color:#1c2418;box-shadow:inset 0 0 0 2px #1c2418}
+.ph-log{display:flex;flex-direction:column;gap:3px;font-size:12px}
+.ph-log div{padding:4px 8px;background:rgba(28,36,24,.1);word-wrap:break-word}
 .ph-log div.sys{background:none;opacity:.65;font-style:italic;padding:1px 4px}
 .ph-sf{position:absolute;inset:0;display:none;pointer-events:none;z-index:29}
 .ph-sf.show{display:block}
-.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid #ffffffaa;border-radius:18px;box-shadow:0 0 0 9999px #0005}
-.ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:3px 10px;border-radius:9px;background:#c0203099;font:800 13px system-ui;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px #000}
-.ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:6px;align-items:center;padding:8px 10px;border-radius:18px;background:#0b1020e6;border:1px solid #ffffff22;pointer-events:auto;font:600 12px system-ui;color:#fff;white-space:nowrap}
-.ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;border-radius:10px;background:#ffffff14;font:600 12px system-ui}
-.ph-sf .bar button:hover,.ph-sf .bar button:focus-visible{background:#ffffff30}
-.ph-sf .bar button.snap{background:#fff;color:#111;font-weight:800;padding:0 14px;border-radius:17px}
-.ph-sf .bar .sep{width:1px;height:24px;background:#ffffff30;margin:0 3px}
-.ph-sf .bar img{height:34px;border-radius:6px;border:1px solid #fff8;display:none}
+.ph-sf .vf{position:absolute;inset:18px 18px 92px;border:2px solid rgba(244,241,232,.8);box-shadow:0 0 0 9999px #0005}
+.ph-sf .rec{position:absolute;left:50%;transform:translateX(-50%);top:28px;padding:5px 10px 3px;background:#c0202c;font:700 15px/1 var(--f-display);letter-spacing:.12em;color:#fff}
+.ph-sf .bar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:4px;align-items:center;padding:8px 10px;background:var(--plate-solid);pointer-events:auto;font:600 12px var(--f-body);color:var(--paper);white-space:nowrap}
+.ph-sf .bar button{all:unset;cursor:pointer;min-width:30px;height:34px;padding:0 6px;display:grid;place-items:center;background:rgba(244,241,232,.08);font:600 12px var(--f-body)}
+.ph-sf .bar button:hover,.ph-sf .bar button:focus-visible{background:rgba(244,241,232,.22)}
+.ph-sf .bar button.snap{background:var(--sign);color:var(--ink);font:700 17px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:0 14px}
+.ph-sf .bar .sep{width:1px;height:24px;background:var(--rule);margin:0 3px}
+.ph-sf .bar img{height:34px;border:1px solid var(--paper);display:none}
 .ph-sf .flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .35s}
-.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:500 11.5px system-ui;color:#fff;opacity:.8;text-shadow:0 1px 3px #000}
+.ph-sf .hint{position:absolute;left:50%;bottom:76px;transform:translateX(-50%);font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
 `;
 
 /** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
@@ -142,6 +145,7 @@ export class Phone {
     this.el.innerHTML = `<div class="ph-top"><span class="clk">--:--</span><span class="brand">NOKKIA</span><span>📶 ▮▮▯ 🔋 12%</span></div><div class="ph-scr"></div>`;
     this.clock = this.el.querySelector(".clk")!;
     this.scr = this.el.querySelector(".ph-scr")!;
+    stripEmojiLive(this.el); // flat LCD look: no emoji in the phone's own screens (the selfie bar keeps its emote pictographs)
     o.hudRoot.append(this.el);
     // clicks inside the phone must not reach the canvas (which would re-lock the pointer)
     this.el.addEventListener("mousedown", (e) => e.stopPropagation());
@@ -155,7 +159,7 @@ export class Phone {
       `<div class="bar"><button data-a="back" title="Back (Esc)">✕</button><span class="sep"></span>${emo}<span class="sep"></span>` +
       `<button data-a="left" title="Swing left (←)">◀</button><button data-a="right" title="Swing right (→)">▶</button>` +
       `<button data-a="filter" title="Filter (F)">🎨 <span class="fl"></span></button><span class="sep"></span>` +
-      `<button data-a="snap" class="snap" title="Snap (Space)">📸 Snap</button><img alt=""></div><div class="flash"></div>`;
+      `<button data-a="snap" class="snap" title="Snap (Space)">Snap</button><img alt=""></div><div class="flash"></div>`;
     this.sfShot = this.sf.querySelector("img")!;
     this.sfFilter = this.sf.querySelector(".fl")!;
     this.flash = this.sf.querySelector(".flash")!;
@@ -316,13 +320,13 @@ export class Phone {
 
   private renderHome(): void {
     const apps: [string, string, string, string][] = [
-      ["🚕", "Ruber", "taxi · Hinaus tow", "#f5c400"],
-      ["💬", "WhatsSnow", "friends · chat · ping", "#25b866"],
-      ["🤳", "Frostagram", "selfie", "linear-gradient(135deg,#7a5cff,#ff4f8b,#ffb347)"],
-      ["🗺️", "Moogle Maps", "map · events", "#3b82f6"],
+      ["🚕", "Ruber", "taxi · Hinaus tow", "#d9a400"],
+      ["💬", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
+      ["🤳", "Frostagram", "selfie", "#d6336c"],
+      ["🗺️", "Moogle Maps", "map · events", "#1f5fae"],
     ];
     this.scr.innerHTML =
-      `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}">${i}</i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
+      `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
       `<div class="ph-foot" style="margin-top:auto">1–4 open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
   }

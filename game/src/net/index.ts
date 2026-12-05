@@ -310,6 +310,34 @@ export class Net {
     return best;
   }
 
+  /**
+   * (barfight) A swing inside an interior: the nearest other player in the same room (interior-local
+   * positions, same layout for everyone) in front of us. The server checks both are in that room.
+   */
+  strikeIndoor(kind: (typeof SWING_KINDS)[number], interior: string, px: number, pz: number, yaw: number, weapon = 0, reach = 0): { nick: string; x: number; y: number; z: number } | null {
+    if (!this.client.isOnline) return null;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const range = (reach || (kind === "haymaker" ? 1.5 : kind === "shove" ? 1.2 : 1.3)) + 0.5;
+    const id = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
+    let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
+    let bd = Infinity;
+    for (const [rid, r] of this.remotes.map) {
+      const c = r.cur;
+      if (!c || c.interior !== id || c.mode !== "inside") continue;
+      const dx = c.x - px, dz = c.z - pz;
+      const d = Math.hypot(dx, dz);
+      if (d > range) continue;
+      if (d > 0.4 && (dx * fx + dz * fz) / d < 0.3) continue;
+      if (d < bd) {
+        bd = d;
+        best = { id: rid, nick: r.nick, x: c.x, y: c.y + 1.5, z: c.z };
+      }
+    }
+    if (!best) return null;
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), weapon] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
+    return best;
+  }
+
   // ---------------------------------------------------------------- (guns) src/player/guns.ts
 
   /** Another player fired a gun (weapon index; their position; aim yaw / pitch in radians). */
@@ -502,7 +530,7 @@ export class Net {
     if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
     if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
     const b = s.brawl;
-    if (b && !s.interior) {
+    if (b && (!s.interior || p.mode === "inside")) { // (barfight) swing / down bits indoors too (bits 13-15 don't clash with the indoor ones)
       if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
       if (b.downT > 0) {
         flags |= F.down;
@@ -591,10 +619,10 @@ export class Net {
       b.title = title;
       return b;
     };
-    const dice = btn("🎲", "Random name");
+    const dice = btn("Random", "Random name");
     const sw = document.createElement("span");
     sw.className = "sw";
-    const outfit = btn("👕 Outfit", "Shuffle your outfit colours");
+    const outfit = btn("Outfit", "Shuffle your outfit colours");
     const paintSw = () => {
       sw.replaceChildren(
         ...[this.id.look[0], this.id.look[1], this.id.look[2]].map((c) => {

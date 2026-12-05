@@ -3,14 +3,14 @@ import type { SimState } from "../sim";
 import { wantedOf, wantedStars } from "../sim/wanted";
 
 const CSS = `
-.wanted{position:absolute;left:50%;top:14px;transform:translateX(-50%);padding:6px 16px 7px;text-align:center;pointer-events:none;transition:opacity .4s;min-width:150px}
-.wanted .stars{font:800 24px system-ui,sans-serif;letter-spacing:4px;color:#ffd23a;text-shadow:0 0 8px rgba(255,190,40,.6),0 1px 2px #000}
-.wanted .stars i{font-style:normal;color:rgba(255,255,255,.22);text-shadow:none}
-.wanted .state{font:700 12px system-ui,sans-serif;letter-spacing:2px;text-transform:uppercase;color:#fff;opacity:.9}
+.wanted{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:6px 16px 6px;text-align:center;pointer-events:none;transition:opacity .4s;min-width:150px}
+.wanted .stars{font:700 26px/1 var(--f-display);letter-spacing:5px;color:var(--sign)}
+.wanted .stars i{font-style:normal;color:rgba(244,241,232,.22)}
+.wanted .state{font:600 12px/1 var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--paper);margin-top:3px}
 .wanted.chase{animation:wantedflash .9s steps(2) infinite}
-.wanted.chase .state{color:#ff6b6b}
+.wanted.chase .state{color:var(--bad)}
 .wanted.search .state{color:#9cc8ff}
-.wanted.lost .state{color:#8be28b}
+.wanted.lost .state{color:var(--good)}
 @keyframes wantedflash{0%{box-shadow:inset 0 -3px 0 #ff2b2b}50%{box-shadow:inset 0 -3px 0 #2a5cff}}
 `;
 

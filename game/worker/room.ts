@@ -105,6 +105,8 @@ const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
 const HIT_RATE = 3; // per second, burst 3
 const DRIVE_MODE = MODES.indexOf("drive");
+const INSIDE_MODE = MODES.indexOf("inside"); // (barfight)
+const INDOOR_HIT_RANGE_CM = 400; // (barfight) interior-local, + lag slack
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
 const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, hitTok: HIT_RATE, hitT: Date.now(), strikes: 0, dirty: false });
@@ -234,6 +236,15 @@ export class Room extends DurableObject<Env> {
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
         const a = c.a.s, t = target?.a.s;
+        // (barfight) bar fights: fists / melee swings between two players inside the same interior
+        // (interior-local positions; no throws or shots indoors)
+        if (target && a && t && (a[11] || t[11])) {
+          if (kind > 2 || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
+          if (Math.hypot(a[0] - t[0], a[2] - t[2]) > INDOOR_HIT_RANGE_CM) return;
+          if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+          else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
+          return;
+        }
         // both outdoors, on foot / skis, and actually close to each other (by their last reported states)
         if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(t[4])) return;
         if (kind === HIT_CAR) {

@@ -3,7 +3,7 @@ import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_
 import { clamp, pick, toast, quip } from "./state";
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
-import { applyBrawlCommand, bannedAt } from "./brawl";
+import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl"; // (barfight) thrownOutOf
 import { applyCarryCommand, buyToHand } from "./carry";
 import { applyCrimeCommand } from "./crime";
 import { applyPeeCommand } from "./pee";
@@ -27,6 +27,11 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       const iw = w.interior?.(cmd.venueId) ?? null;
       const door = v ? v.door : iw ? [iw.door.x, iw.door.z] : null;
       if (!door || Math.hypot(door[0] - p.x, door[1] - p.z) > 8) return;
+      if (v && thrownOutOf(s, v.id)) {
+        // (barfight) thrown out earlier tonight
+        toast(s, `${v.kind === "club" ? "The bouncer" : "The staff"} at ${v.name} fold${v.kind === "club" ? "s his" : " their"} arms. "You again? Ei."`, "bad");
+        return;
+      }
       if (v && v.kind === "club" && st.intox > 78) {
         toast(s, `Bouncer at ${v.name}: "Not tonight, reindeer." You are turned away.`, "bad");
         return;

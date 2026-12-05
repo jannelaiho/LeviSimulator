@@ -38,6 +38,7 @@ import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
+import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -161,6 +162,8 @@ export class InteriorSystem {
   private lastLocal = { x: 0, y: 0, z: 0 };
   /** (bargames) darts (interiors/bargames.ts) */
   readonly bar: BarGames;
+  /** (barfight) bar fights (interiors/fight.ts) */
+  readonly fight: BarFight;
 
   constructor(private o: InteriorOptions) {
     this.scene.name = "interiors";
@@ -173,6 +176,15 @@ export class InteriorSystem {
     this.bubbles = new Bubbles(document.body);
     this.setupMokki();
     addBandPoster(o.world, o.outdoor);
+    // (barfight)
+    this.fight = new BarFight({
+      push: (c) => this.o.hooks.push(c),
+      say: (text, x, y, z) => this.bubbles.say(text, new THREE.Vector3(x, y, z), { small: true, seconds: 2.4 }),
+      seatTaken: (i) => this.life.seatsTaken.has(i),
+    });
+    this.scene.add(this.fight.group);
+    this.life.npcFight = this.fight.npcHook;
+    this.life.pFight = this.fight.playerHook;
     this.bar = new BarGames({ push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) }, o.parent);
   }
 
@@ -384,6 +396,7 @@ export class InteriorSystem {
     this.fog.far = 1000;
     this.life.setLayout(e.lay);
     this.life.setHour(hourOfDay(s));
+    this.fight.reset(e.lay, e.col); // (barfight)
     this.setupSteam(e.lay);
     const it = s.interior!;
     this.fp.x = it.x;
@@ -413,6 +426,7 @@ export class InteriorSystem {
     }
     this.cur = null;
     this.bar.abort(); // (bargames)
+    this.fight.reset(null, null); // (barfight)
     this.music.stop();
     audio.venueMusicGain = 1;
     this.bubbles.clear();
@@ -794,7 +808,7 @@ export class InteriorSystem {
     if (far) this.snapCam = true;
 
     // walked out through the street door?
-    if (!this.busy && !this.leaving && it.seat < 0) for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
+    if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject) for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
 
     // beat: the jukebox engine if it plays, else a 126 bpm clock
     const beat = this.music.currentId && this.music.currentId !== "sauna" ? this.music.beat() : Math.max(0, 1 - ((clock * 126) / 60 % 1) * 5);
@@ -812,6 +826,7 @@ export class InteriorSystem {
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
 
     // NPCs + player + remote players
+    this.fight.update(dt, s, this.life.activeSpots); // (barfight) before the NPCs are posed
     this.life.update(t, beat);
     const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
     const p = s.player;
@@ -949,6 +964,7 @@ export class InteriorSystem {
       // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
+      if (c.flags & (8192 | 16384 | 32768)) this.fight.remoteHook(c.flags, p, time); // (barfight) swinging / knocked down (net F.swingA/B, F.down)
       rb.add(cx, y, cz, c.yaw, p, look, 0);
       rp.x = cx;
       rp.y = y;

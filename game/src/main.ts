@@ -214,6 +214,7 @@ async function main(): Promise<void> {
     },
   });
   brawl.hooks = crime;
+  brawl.indoor = interiors.fight; // (barfight) fights in bars / clubs / restaurants
   brawl.toast = (text) => hud.toast({ text, kind: "bad" });
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
@@ -356,6 +357,15 @@ async function main(): Promise<void> {
       keys.press(code === "KeyE" ? "E" : "Q", state);
       return;
     }
+    if (state.interior && brawl.indoorOk) {
+      // (barfight) F tap = punch, hold F / Shift+F = haymaker, G = shove, indoors too
+      if (code === "KeyF") {
+        if (shift) brawl.swing("haymaker");
+        else fHold = 0;
+      }
+      if (code === "KeyG") brawl.swing("shove");
+      return;
+    }
     if (state.interior) return;
     if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, C taxi, B brush)
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
@@ -376,7 +386,7 @@ async function main(): Promise<void> {
     wheels.onRelease(code);
     if (code === "KeyF" && fHold >= 0) {
       fHold = -1;
-      if (playing && !state.interior && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
+      if (playing && (!state.interior || brawl.indoorOk) && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
     }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE") keys.release("E", state);
@@ -500,7 +510,7 @@ async function main(): Promise<void> {
     wheels.update(paused ? 0 : dt);
     if (fHold >= 0 && !paused && (fHold += dt) >= F_HAYMAKER) {
       fHold = -1;
-      if (!state.interior && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker");
+      if ((!state.interior || brawl.indoorOk) && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker"); // (barfight) indoorOk
     }
     // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;

@@ -3,24 +3,25 @@ import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS } from "../sim/vehicle";
 
 const CSS = `
-.drv-panel{position:absolute;left:14px;bottom:66px;min-width:190px;padding:10px 14px;text-align:left;display:none}
-.drv-speed{font:700 40px/1 system-ui,sans-serif;letter-spacing:-1px}
-.drv-speed small{font-size:15px;font-weight:600;opacity:.7;margin-left:4px}
-.drv-name{font:600 13px system-ui,sans-serif;opacity:.85;margin-top:2px}
-.drv-gear{display:inline-block;margin-right:8px;padding:0 6px;border-radius:4px;background:#ffffff22;font:700 14px system-ui}
-.drv-dmg{height:5px;background:#ffffff22;border-radius:3px;margin-top:6px;overflow:hidden}
-.drv-dmg>div{height:100%;background:linear-gradient(90deg,#7bd88f,#f6d365,#ff5a4a)}
-.drv-tag{font:600 12px system-ui,sans-serif;margin-top:4px;color:#ffd36b}
-.drv-heat{position:absolute;left:280px;top:14px;padding:4px 10px;font:700 14px system-ui;color:#9fc3ff;display:none}
-.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:8px 18px;font:800 20px system-ui;letter-spacing:2px;display:none;animation:drvflash .5s steps(2) infinite}
-@keyframes drvflash{0%{background:#1a3cffcc;color:#fff}100%{background:#ff2030cc;color:#fff}}
+.drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
+.drv-speed{font:700 48px/.9 var(--f-display);font-variant-numeric:tabular-nums;padding-top:4px}
+.drv-speed small{font:600 14px var(--f-display);letter-spacing:.08em;color:var(--muted);margin-left:4px}
+.drv-name{font:600 12px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.drv-gear{display:inline-block;margin-right:10px;padding:5px 6px 0;min-width:26px;box-sizing:border-box;text-align:center;background:var(--sign);color:var(--ink);font:700 26px/1 var(--f-display);vertical-align:6px}
+.drv-dmg{height:4px;background:var(--rule);margin-top:8px;overflow:hidden}
+.drv-dmg>div{height:100%;background:var(--bad)}
+.drv-tag{font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;margin-top:6px;color:var(--sign)}
+.drv-heat{position:absolute;left:264px;top:16px;padding:7px 10px 5px;font:700 15px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--paper);display:none}
+.drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:700 26px/1 var(--f-display);letter-spacing:.12em;display:none;animation:drvflash .5s steps(2) infinite}
+@keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
 .drv-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:none}
-.drv-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 20px;min-width:340px;display:none;z-index:40}
-.drv-pick h3{margin:0 0 8px;font:700 18px system-ui}
-.drv-pick .row{display:flex;justify-content:space-between;gap:16px;padding:3px 0;font:500 14px system-ui}
-.drv-pick .row b{display:inline-block;width:20px;color:#ffd36b}
-.drv-pick .sub{opacity:.7;font-size:12px;margin-top:8px}
-.drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 13px system-ui;color:#fff;text-shadow:0 1px 3px #000}
+.drv-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 22px;min-width:340px;display:none;z-index:40;background:var(--plate-solid);border-top:6px solid var(--sign)}
+.drv-pick h3{margin:0 0 10px;padding-top:3px;font:700 30px/1 var(--f-display);text-transform:uppercase}
+.drv-pick .row{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--rule);font:500 15px var(--f-body)}
+.drv-pick .row>span:last-child{font:700 19px/1 var(--f-display);color:var(--sign)}
+.drv-pick .row b{display:inline-block;min-width:20px;margin-right:10px;padding:2px 4px 0;box-sizing:border-box;text-align:center;background:var(--paper);color:var(--ink);border-radius:2px;font:700 14px/16px var(--f-display)}
+.drv-pick .sub{color:var(--muted);font-size:12px;margin-top:10px}
+.drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 14px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
 .drv-ring svg{display:block;margin:0 auto 4px}
 .drv-vig{position:fixed;inset:0;pointer-events:none;opacity:0}
 .drv-screen{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
@@ -81,7 +82,7 @@ export class DriveHud {
     document.body.append(this.fade);
     this.pick = mk("panel drv-pick");
     this.ring = mk("drv-ring");
-    this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#0008" stroke="#ffffff33" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#bfe3ff" stroke-width="6" stroke-linecap="round" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
+    this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#11161ce6" stroke="#f4f1e82e" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#ffc400" stroke-width="6" stroke-linecap="butt" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
     this.ringArc = this.ring.querySelector(".arc")!;
     this.ringLabel = this.ring.querySelector("span")!;
     this.vig = document.createElement("div");

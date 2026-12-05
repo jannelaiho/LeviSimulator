@@ -3,7 +3,8 @@
  *
  *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi", same flow as C)
  *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
- *   3 Frostagram   selfie mode: the camera swings round in front of you, emotes 1–8, Space = snap a PNG postcard
+ *   3 Frostagram   (frosta) opens on the shared feed when online (Camera tab / C = selfie), straight into the camera offline;
+ *                  selfie mode: the camera swings round in front of you, emotes 1–8, Space = snap a PNG postcard
  *   4 Moogle Maps  the trail map (M)
  *
  * The sim keeps running while the phone is out (the taxi has to drive in); the player just stands still.
@@ -178,6 +179,8 @@ export class Phone {
   calls?: (el: HTMLElement) => void;
   /** (meetup) Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
   meetupTaxi?: (id: number, nick: string) => boolean;
+  /** (frosta) what is in frame at a snap (main.ts: the forest's animalInFrame), kept with the post for achievements */
+  inFrame?: () => string | null;
   /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
   readonly feed: FrostaFeed;
   /** (feed) last feed JPEG (data URL), for tests */
@@ -339,6 +342,7 @@ export class Phone {
     if (this.app === "selfie" && this.feed.sheetOpen) return this.feed.sheetKey(code), true; // (feed) Enter post · Esc keep private
     if (code === "KeyO") return this.close(), true;
     if (code === "Escape") {
+      if (this.app === "selfie" && this.o.net.client.isOnline) return this.show("feed"), true; // (frosta) camera → back to the feed
       if (this.app === "scores" && this.scoresApp?.back()) return true; // (scores) a board: back to the list
       if (this.app === "cards" && this.cardsApp?.back()) return true; // (cards) a set / a card: back
       if (this.app === "achv" && this.achvApp?.back()) return true; // (achv) a group: back to the list
@@ -347,6 +351,7 @@ export class Phone {
       return true;
     }
     if (this.app === "selfie") return this.selfieKey(code);
+    if (this.app === "feed" && code === "KeyC") return this.show("selfie"), true; // (frosta) feed → camera
     if (this.app === "home") {
       const m = /^(Digit|Numpad)([1-9]|10)$/.exec(code.replace(/^(Digit|Numpad)0$/, "$1" + "10")); // (achv) 0 = the 10th app // (cards) 1-9 (profiles) 5 = extraApp (skis) 6 = SkiBuddy (tours) 7 = Safaris (scores) last = Kunniataulu
       if (m && (Number(m[2]) <= 4 || Number(m[2]) <= this.appCount())) {
@@ -374,7 +379,7 @@ export class Phone {
   private launch(n: number): void {
     if (n === 1) this.show("taxi");
     else if (n === 2) this.show("friends");
-    else if (n === 3) this.show("selfie");
+    else if (n === 3) this.show(this.o.net.client.isOnline ? "feed" : "selfie"); // (frosta) the feed first (it needs a connection); was: always the camera
     else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
     else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski"); // (skis)
     else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp) this.show("tours"); // (tours) after SkiBuddy
@@ -473,7 +478,7 @@ export class Phone {
         this.renderFriends(full);
         break;
       case "feed": // (feed) built once per visit; live updates come as pushes
-        if (full) this.feed.render(this.frame("Frostagram", "Tap the heart to like · ⋯ report / hide · Esc back"), this.scr.querySelector(".ph-head")!, () => this.show("selfie"));
+        if (full) this.feed.render(this.frame("Frostagram", "C camera · tap the heart to like · ⋯ report / hide · Esc back"), this.scr.querySelector(".ph-head")!, () => this.show("selfie"));
         break;
     }
   }
@@ -489,7 +494,7 @@ export class Phone {
     const apps: [string, string, string, string][] = [
       ["taxi", "Ruber", "taxi · Hinaus tow", "#d9a400"], // (phoneicons) first field = icon id (src/player/phoneIcons.ts)
       ["friends", "WhatsSnow", "friends · chat · ping", "#2e8b57"],
-      ["selfie", "Frostagram", "selfie · feed", "#d6336c"], // (feed)
+      ["selfie", "Frostagram", "feed · camera", "#d6336c"], // (feed) (frosta) feed first
       ["maps", "Moogle Maps", "map · events", "#1f5fae"],
     ];
     if (this.extraApp) apps.push(["profile", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
@@ -764,7 +769,7 @@ export class Phone {
   }
 
   private selfieAct(a: string): void {
-    if (a === "back") this.show("home");
+    if (a === "back") this.show(this.o.net.client.isOnline ? "feed" : "home"); // (frosta) back to the feed online
     else if (a === "left") this.angle = Math.max(-1.3, this.angle - 0.2);
     else if (a === "right") this.angle = Math.min(1.3, this.angle + 0.2);
     else if (a === "filter") {
@@ -805,7 +810,13 @@ export class Phone {
     this.lastFeedShot = jpeg;
     if (jpeg) {
       const s = this.o.getState();
-      this.feed.offer(jpeg, { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` });
+      let subject: string | null = null; // (frosta) what is in frame (existing detector only)
+      try {
+        subject = this.inFrame?.() ?? null;
+      } catch {
+        subject = null;
+      }
+      this.feed.offer(jpeg, { nick: this.o.net.id.nick, col: this.o.net.id.look[0], filter: F.name, place: this.where(), gtime: `Day ${day(s)} · ${clockString(s)}` }, subject);
     }
     this.o.toast("📸 Snapped! Saved as a postcard. 47 photos of a snowman and now this.", "good");
   }

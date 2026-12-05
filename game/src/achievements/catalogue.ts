@@ -26,9 +26,10 @@ export type Group =
   | "Tours"
   | "Collecting"
   | "Multiplayer"
+  | "Frostagram" // (frosta)
   | "Secrets";
 
-export const GROUPS: Group[] = ["Slopes", "Cross-country", "Après-ski", "Village life", "Wilderness and hunting", "Fishing", "Vehicles", "Trouble with the law", "Tours", "Collecting", "Multiplayer", "Secrets"];
+export const GROUPS: Group[] = ["Slopes", "Cross-country", "Après-ski", "Village life", "Wilderness and hunting", "Fishing", "Vehicles", "Trouble with the law", "Tours", "Collecting", "Multiplayer", "Frostagram", "Secrets"]; // (frosta) Frostagram
 
 /** What a tier hands over when claimed in the app. */
 export interface Reward {
@@ -186,6 +187,14 @@ const DEFS: AchDef[] = [
   { id: "passenger", group: "Multiplayer", name: "Backseat Driver", desc: "Ride as a passenger in another player's vehicle.", m: "ride", n: [1], pts: [10], rw: [M] },
   { id: "ping", group: "Multiplayer", name: "Meet Me There", desc: "Drop a meet-up ping while online.", m: "t:ping", n: [1], pts: [5], rw: [E] },
   { id: "plus_ones", group: "Multiplayer", name: "Plus Ones", desc: "Go to a happening together with other players.", m: "t:together", n: [1], pts: [10], rw: [M] },
+
+  // ------------------------------------------------------------------ (frosta) Frostagram (online: the shared feed; counted in src/player/frostafeed.ts)
+  { id: "fg_posts", group: "Frostagram", name: "Content Creator", desc: "Post {n} to Frostagram. Posts within three minutes of the last one don't count.", m: "fg_posts", n: [1, 10, 50], unit: "photos", pts: T3, rw: [E, M, X] },
+  { id: "fg_best", group: "Frostagram", name: "Locally Famous", desc: "Get {n} from other people on one post. Liking your own does not count. We checked.", m: "fg_best", n: [5, 25], unit: "likes", pts: [10, 25], rw: [M, H] },
+  { id: "fg_liked", group: "Frostagram", name: "Double-Tap Diplomacy", desc: "Like {n} by other people. Spread the warmth; it is −25 °C.", m: "fg_liked", n: [20], unit: "posts", pts: [10], rw: [M] },
+  { id: "fg_days", group: "Frostagram", name: "Consistent Grid", desc: "Post to Frostagram on {n}.", m: "fg_days", n: [3, 7], unit: "different days", pts: [10, 25], rw: [M, H] },
+  { id: "fg_deer", group: "Frostagram", name: "Poro Paparazzi", desc: "Post a snap with a reindeer in frame. It did not sign a release.", m: "fg_deer", n: [1], pts: [10], rw: [M], on: FOREST_LIFE },
+  { id: "fg_animals", group: "Frostagram", name: "Nature Documentary", desc: "Post snaps with {n} in frame.", m: "fg_animals", n: [3, 6], unit: "different kinds of animal", pts: [10, 25], rw: [M, H], on: FOREST_LIFE },
 
   // ------------------------------------------------------------------ Secrets (hidden until earned)
   { id: "golden_perch", group: "Secrets", name: "Kultaahven", desc: "Catch the golden perch. Pilkki-Pekka weighs it three times.", m: "fish:kultaahven", n: [1], pts: [25], rw: [H], hidden: true },

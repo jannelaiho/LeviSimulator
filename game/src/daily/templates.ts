@@ -12,7 +12,7 @@
  * `need` names a feature flag: the template exists only while that feature is on.
  */
 export type Tier = "easy" | "medium" | "spicy" | "bonus";
-export type Kind = "slopes" | "lifts" | "nightlife" | "village" | "sauna" | "vehicles" | "law" | "wild" | "water" | "events" | "tours" | "cards" | "together" | "snow";
+export type Kind = "slopes" | "lifts" | "nightlife" | "village" | "sauna" | "vehicles" | "law" | "wild" | "water" | "events" | "tours" | "cards" | "together" | "snow" | "photo"; // (frosta) photo
 export type FlagKey = "tours" | "cards" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 
@@ -27,7 +27,7 @@ export interface Tpl {
   m: string[];
   /** parameter choices (the target) */
   n: number[];
-  unit?: "km" | "m" | "km/h" | "pts" | "×" | "stars" | "people" | "fish" | "lifts" | "pistes" | "venues" | "bars" | "drinks" | "packs" | "kinds" | "quests" | "hits";
+  unit?: "km" | "m" | "km/h" | "pts" | "×" | "stars" | "people" | "fish" | "lifts" | "pistes" | "venues" | "bars" | "drinks" | "packs" | "kinds" | "quests" | "hits" | "likes" | "photos"; // (frosta) likes, photos
   /** shown value = metric × scale (metres shown as km) */
   scale?: number;
   need?: FlagKey;
@@ -123,6 +123,10 @@ export const TEMPLATES: Tpl[] = [
   T("b_together", "bonus", "together", "Group Booking", "Go to a happening together with other players.", "t:together"),
   T("b_ping", "bonus", "together", "Pin Drop", "Drop a meet-up ping while online.", "t:ping"),
   T("b_runover", "bonus", "together", "Bumper Buddies", "Get run over by another player. Forgive them.", "t:pvp_car"),
+  // (frosta) Frostagram: the shared feed is online-only, so these live in the bonus tier (counted in src/player/frostafeed.ts)
+  T("b_fg_post", "bonus", "photo", "Pics or It Didn't Happen", "Post a photo to Frostagram. The fell is the star; you are the frame.", "fg_posts"),
+  T("b_fg_likes", "bonus", "photo", "Small-Town Famous", "Collect {n} from other people on your Frostagram posts.", "fg_likes_in", [3], { unit: "likes" }),
+  T("b_fg_like", "bonus", "photo", "Double-Tap Diplomacy", "Like {n} by other people on Frostagram.", "fg_liked", [5], { unit: "photos" }),
 ];
 
 export const TPL_BY_ID = new Map(TEMPLATES.map((t) => [t.id, t]));
@@ -142,8 +146,8 @@ export function fmtN(t: Tpl, n: number): string {
   if (!u) return `${v}`;
   if (u === "×") return v === 1 ? "once" : v === 2 ? "twice" : `${v} times`;
   if (u === "km" || u === "m" || u === "km/h" || u === "pts") return `${v.toLocaleString("en-GB")} ${u}`;
-  const one: Record<string, string> = { lifts: "lift", pistes: "piste", venues: "venue", bars: "bar", drinks: "drink", packs: "bufo pack", fish: "fish", stars: "star", people: "people", kinds: "kind", quests: "errand", hits: "hit" };
-  const many: Record<string, string> = { lifts: "lifts", pistes: "different pistes", venues: "different venues", bars: "different bars", drinks: "drinks", packs: "bufo packs", fish: "fish", stars: "stars", people: "people", kinds: "different kinds", quests: "errands", hits: "hits" };
+  const one: Record<string, string> = { lifts: "lift", pistes: "piste", venues: "venue", bars: "bar", drinks: "drink", packs: "bufo pack", fish: "fish", stars: "star", people: "people", kinds: "kind", quests: "errand", hits: "hit", likes: "like", photos: "photo" }; // (frosta)
+  const many: Record<string, string> = { lifts: "lifts", pistes: "different pistes", venues: "different venues", bars: "different bars", drinks: "drinks", packs: "bufo packs", fish: "fish", stars: "stars", people: "people", kinds: "different kinds", quests: "errands", hits: "hits", likes: "likes", photos: "photos" }; // (frosta)
   return `${v} ${v === 1 ? one[u] : many[u]}`;
 }
 

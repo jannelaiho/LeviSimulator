@@ -65,6 +65,8 @@ import { Phone } from "./player/phone";
 import { Notifier } from "./ui/notif"; // (notif) phone notifications // phone apps: taxi · friends/chat/ping · selfie (O)
 import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift bases + ski delivery app
 import { skiHireMenu } from "./sim/skiHire"; // (skis)
+import { SkiStashView } from "./player/skiStash"; // (skistash)
+import { skisAway } from "./sim/skiStash"; // (skistash)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
 import { MEET_ID, Standup } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
@@ -622,6 +624,7 @@ async function main(): Promise<void> {
     },
   });
   phone.skiApp = skiHire.phoneApp(); // (skis)
+  const skiStash = new SkiStashView({ scene, world, net, getState: () => state }); // (skistash) stashed skis: rack / planted model, E to take, map marker, relay. Chains net.onQuest
   // (scores) Kunniataulu: listens to reportScore() from every system, keeps personal bests, submits online (src/scores)
   const scores = SCORES_ENABLED
     ? new Scores({ net, toast: (text, kind = "info") => hud.toast({ text, kind }), char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id) })
@@ -1016,6 +1019,7 @@ async function main(): Promise<void> {
     ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock); // (ride) the reindeer under the rider
     sledHill?.frame(avatar.root, pos, paused ? 0 : dt); // (sled) the sled under you / on its rope; hill lights, carpet
     things?.update(paused ? 0 : dt, state, playing && !paused); // (things) machine glow, forest laavu heat, menus / boards you walked away from
+    avatar.skisAway = skisAway(state); // (skistash) put-away skis: not on the shoulder
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
@@ -1090,6 +1094,7 @@ async function main(): Promise<void> {
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     { const h = hourOfDay(state); smokeFx.update(paused ? 0 : dt, h < 9 || h > 15 ? 1 : h < 10 || h > 14 ? 0.5 : 0.15, quality.tier, paused); } // (bum2) NPC cigarette tips + smoke
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
+    skiStash.update(paused || !playing ? 0 : dt); // (skistash) after events.update (map marker list)
     net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
     tracks.update(dt, state, camera, paused || !playing); // (tracks)

@@ -14,12 +14,14 @@ import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
 import { XC_ENABLED } from "./xcTrack";
 import type { MenuEntry } from "./items";
+import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash"; // (skistash)
 
 export type SkiKind = "downhill" | "classic" | "skate";
 export type SkiHireCommand =
   | { type: "skiHire"; a: "reissue" }
   /** the courier is standing next to you: pay and take the bag (fee = delivery fee, clamped here) */
-  | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number };
+  | { type: "skiHire"; a: "deliver"; kind: SkiKind; pass: boolean; fee: number }
+  | SkiStashCommand; // (skistash) stash / fetch your skis, put them away / carry them (sim/skiStash.ts)
 
 /** fresh pair on an existing contract */
 export const REISSUE_FEE = 8;
@@ -49,7 +51,9 @@ export function noteRental(s: SimState, kind: SkiKind): void {
 export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } = {}): MenuEntry[] {
   const st = s.stats;
   const out: MenuEntry[] = [];
-  if (st.skiRental && !st.hasSkis) out.push({ kind: "action", id: "skihire:reissue", label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`, price: REISSUE_FEE });
+  const stash = stashOf(s); // (skistash) a stashed own pair: the counter fetches it instead of a re-issue
+  if (stash && !stash.stolen && !st.hasSkis) out.push({ kind: "action", id: "skihire:stash", label: `Fetch ${stashName(stash)} from where you left them`, price: STASH_FETCH_FEE });
+  else if (st.skiRental && !st.hasSkis) out.push({ kind: "action", id: "skihire:reissue", label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`, price: REISSUE_FEE });
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
   if (opts.pass !== false) out.push(it("liftpass"));
@@ -59,6 +63,7 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
 
 export function applySkiHireCommand(s: SimState, c: SkiHireCommand, _w: SimWorld): void {
   const st = s.stats;
+  if (c.a === "stash" || c.a === "fetchStash" || c.a === "shopStash" || c.a === "away") return applySkiStashCommand(s, c); // (skistash)
   if (c.a === "reissue") {
     if (!st.skiRental) return toast(s, "No rental on file. The clerk checks twice, then shrugs.", "bad");
     if (st.hasSkis) return toast(s, "You've still got a pair. Two pairs would be greedy.", "info");

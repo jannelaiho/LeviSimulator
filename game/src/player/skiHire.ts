@@ -503,6 +503,7 @@ export class SkiHire {
   onPick(e: MenuEntry): boolean {
     if (e.kind !== "action" || !e.id.startsWith("skihire:")) return false;
     if (e.id === "skihire:reissue") this.o.commands.push({ type: "skiHire", a: "reissue" });
+    if (e.id === "skihire:stash") this.o.commands.push({ type: "skiHire", a: "shopStash" }); // (skistash)
     return true;
   }
 

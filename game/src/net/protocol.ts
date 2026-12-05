@@ -362,7 +362,8 @@ export const xcFromWire = (v: number): { tech: number; skate: boolean; period: n
 /** (xc) vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
 export function xcSafe(mode: number, veh: number, vcol: number): number {
   if (!(vcol & XC_TAG)) return vcol;
-  if (MODES[mode] !== "ski" || veh !== 0) return 0;
+  if (veh !== 0) return vcol; // (carfix) in a vehicle vcol is the paint 0xRRGGBB: bit 23 is just a bright red channel
+  if (MODES[mode] !== "ski") return 0;
   if (vcol & ~(XC_TAG | XC_SKATE | 0xfffff) || (vcol & 0xf8) !== 0) return 0; // bits 3..7 and 20..21 unused
   if (((vcol >> 8) & 255) < 20) return 0;
   return vcol;

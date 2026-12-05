@@ -49,7 +49,7 @@ export interface BrawlState {
   /** total fights for the record */
   knockdowns: number;
   /** (barfight) being carried out of a bar by the bouncer: interior id + seconds carried */
-  eject?: { id: string; t: number } | null;
+  eject?: { id: string; t: number; why?: string } | null; // (barfix) why: what the player did ("for throwing punches")
   /** (barfight) thrown out: venue id -> game minute when the door lets you back in */
   barOut?: Record<string, number>;
   /** (barfight) this bar fight got serious (someone knocked out / a weapon used): the poliisi get a call */
@@ -88,7 +88,7 @@ export type BrawlCommand =
   /** the renderer resolved a strike: hit / knockdown / the venue it happened next to */
   | { a: "landed"; hit: boolean; knockedDown: boolean; deer: boolean; venueId: string | null; venueName: string | null; indoor?: boolean; weapon?: boolean; /** (fight2) */ move?: MoveId; onDowned?: boolean }
   /** (barfight) the bouncer has hold of you: carried to the door and thrown out into the snow */
-  | { a: "eject" }
+  | { a: "eject"; why?: string } // (barfix) the reason, for the toast
   /** an NPC hit the player */
   | { a: "getHit"; strength: number; dx: number; dz: number; by: string; text: string; /** (fight2) where it landed, the side it came from (-1..1), the move, a guard doesn't stop it */ zone?: Zone; side?: number; move?: MoveId; breaksGuard?: boolean }
   | { a: "police"; coming: boolean }
@@ -340,7 +340,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       // (barfight) grabbed: no more swinging, carried to the door (stepBrawl), then out into the snow
       const v = fightVenue(s, w);
       if (!v || b.eject || b.putka) return;
-      b.eject = { id: s.interior!.id, t: 0 };
+      b.eject = { id: s.interior!.id, t: 0, why: typeof c.why === "string" ? c.why.slice(0, 60) : "" }; // (barfix)
       b.swing = null;
       b.downT = 0;
       s.interior!.seat = -1;
@@ -548,6 +548,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
   const p = s.player;
   const st = s.stats;
   const id = b.eject?.id.split(":")[0] ?? "";
+  const why = b.eject?.why ? ` ${b.eject.why}` : ""; // (barfix) say why
   const v = w.features.venues.find((q) => q.id === id);
   b.eject = null;
   b.swing = null;
@@ -587,7 +588,7 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
     b.heat = Math.max(b.heat, POLICE_HEAT + 2);
   } else addHeat(s, 6, "a bar fight");
   b.barBad = false;
-  toast(s, `Thrown out of ${v?.name ?? "the bar"}. ${pick(s, THROWN)}`, "bad");
+  toast(s, `Thrown out of ${v?.name ?? "the bar"}${why}. ${pick(s, THROWN)}`, "bad"); // (barfix) why
 }
 
 const THROWN = ["Face first into the snowbank.", "The snow breaks your fall. Mostly.", "Not welcome back tonight."];

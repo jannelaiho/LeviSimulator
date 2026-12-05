@@ -43,6 +43,12 @@ import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
 import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
+/** (barfix) the bartender on the fourth, eighth... song skip in a row */
+const JUKE_QUIP = [
+  "The bartender: \"Pick one. Any one. Please.\"",
+  "The bartender: \"That machine has feelings, you know.\"",
+  "The bartender: \"If you change it again I'm putting on the tango. Forever.\"",
+];
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
 import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
@@ -192,6 +198,10 @@ export class InteriorSystem {
   private bandMode = "";
   private bandTalkT = 0;
   private jukeIdx = -1;
+  /** (barfix) jukebox presses in a row (a line from the bartender, never trouble) */
+  private jukeN = 0;
+  private jukeT = 0;
+  private fightErr = false;
   private rnd = new Rand(Date.now() >>> 0);
   private t = 0;
   private hourT = 0;
@@ -782,6 +792,11 @@ export class InteriorSystem {
         audio.venueMusicGain = 0;
         this.music.play(id, kind === "cabin" ? 0.9 : 0.8);
         this.music.sfx("scratch");
+        // (barfix) skipping songs over and over: a line from the bartender, nothing more
+        const nowMs = performance.now();
+        this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
+        this.jukeT = nowMs;
+        if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0) return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
@@ -1051,7 +1066,13 @@ export class InteriorSystem {
     this.updateSteam(dt, !!sr && fp.x >= sr.x0 && fp.x <= sr.x1 && fp.z >= sr.z0 && fp.z <= sr.z1);
 
     // NPCs + player + remote players
-    this.fight.update(dt, s, this.life.activeSpots); // (barfight) before the NPCs are posed
+    try {
+      this.fight.update(dt, s, this.life.activeSpots); // (barfight) before the NPCs are posed
+    } catch (err) {
+      // (barfix) a bar-fight bug must not stop the frame (the screen froze: nothing after this point drew)
+      if (!this.fightErr) console.error("[barfight]", err);
+      this.fightErr = true;
+    }
     this.life.update(t, beat);
     const seat = it.seat >= 0 ? e.lay.seats[it.seat] : null;
     const p = s.player;

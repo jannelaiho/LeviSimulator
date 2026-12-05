@@ -9,6 +9,7 @@
  *
  * The server is a relay with validation; the game sim stays authoritative on each client.
  */
+import { pruneChat } from "./chatKeep"; // (chatfade)
 import { DurableObject } from "cloudflare:workers";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
@@ -283,6 +284,7 @@ export class Room extends DurableObject<Env> {
         c.chatTok -= 1;
         this.st.f("chat"); // (stats)
         this.history.push([c.a.nick, text, now]);
+        pruneChat(this.history, now); // (chatfade) drop lines past CHAT_KEEP_MS on write
         if (this.history.length > CHAT_HISTORY) this.history.splice(0, this.history.length - CHAT_HISTORY);
         void this.ctx.storage.put("chat", this.history);
         this.broadcast(["c", c.a.id, c.a.nick, text, now]);
@@ -628,6 +630,7 @@ export class Room extends DurableObject<Env> {
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
+    if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // (chatfade) old lines are not replayed; write only if something expired
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now() }; // (clock) t = server clock for the shared world time
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);

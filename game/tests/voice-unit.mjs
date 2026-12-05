@@ -2,7 +2,7 @@
 // hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
 //   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
-  filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
+  filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey, budgetSource, VOICE_REAL_FRESH_MS, VOICE_DUTY,
   VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
   meetMicLive, VOICE_MAX_PEERS, VOICE_MEET_PEERS, voicePeerLimit, voiceReserveBytes,
   validCall, activeCall, callLinked, callOp, CALL_RING_MS, CALL_RING_MIN_MS, CALL_REDIAL_MS,
@@ -95,8 +95,8 @@ const st5 = { days: {}, real: 10e9, realDay: 2e9, realT: now };
 let n5 = 0;
 for (let i = 0; i < 1000; i++) if (reserveBudget(st5, now + i * 60_000, VOICE_RESERVE_BYTES, 700, 25)) { n5++; st5.realT = now + i * 60_000; }
 ok(n5 === 1000, `analytics fresh every minute: 1000 credentials over ~17 h all granted (${n5})`);
-const st6 = { days: {}, real: 10e9, realDay: 24.9e9, realT: now };
-ok(!reserveBudget(st6, now, VOICE_RESERVE_BYTES, 700, 25), "analytics: today's real 24.9 GB + a reservation > 25 GB day cap");
+const st6 = { days: {}, real: 10e9, realDay: 24.99e9, realT: now };
+ok(!reserveBudget(st6, now, VOICE_RESERVE_BYTES, 700, 25), "analytics: today's real 24.99 GB + a reservation > 25 GB day cap");
 const st7 = { days: {}, real: 10e9, realDay: 0, realT: now };
 let n7 = 0;
 while (reserveBudget(st7, now + 1000, VOICE_RESERVE_BYTES, 700, 25)) n7++;
@@ -168,6 +168,28 @@ ok(!meetMicLive(false, true, false, true), "outside the room: not sending (push-
 ok(!meetMicLive(true, false, false, true), "option off (the default): not sending");
 ok(!meetMicLive(true, true, true, true), "muted with T / TALK: not sending");
 ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending");
+
+// (voice3) usage figure failing / stale: voice keeps running on the estimate, the caps still hold
+{
+  const T = Date.UTC(2026, 11, 6, 12);
+  ok(budgetSource({ days: {} }, T) === "estimate" && budgetSource({ days: {}, real: 1, realT: T - 1000 }, T) === "real" && budgetSource({ days: {}, real: 1, realT: T - VOICE_REAL_FRESH_MS - 1 }, T) === "stale", "budgetSource: estimate / real (fresh) / stale");
+  const a = { days: {}, real: 5e9, realDay: 1e9, realT: T - 7 * 3600_000 };
+  ok(reserveBudget(a, T, VOICE_RESERVE_BYTES, 700, 25), "stale for 7 h (was: fail closed): still granted");
+  const b = { days: { [dayKey(T)]: 24.99e9 }, real: 5e9, realDay: 1e9, realT: T - 7 * 3600_000 };
+  ok(!reserveBudget(b, T, VOICE_RESERVE_BYTES, 700, 25), "stale: the estimate says 24.99 GB today -> the day cap holds (max of the two)");
+  const c = { days: {}, real: 699.99e9, realDay: 0, realT: T - 2 * 3600_000 };
+  ok(!reserveBudget(c, T, VOICE_RESERVE_BYTES, 700, 25), "stale: the old real figure near 700 GB still holds (max of the two)");
+  const d = { days: { [dayKey(T)]: 24.99e9 }, real: 5e9, realDay: 1e9, realT: T - 60_000 };
+  ok(reserveBudget(d, T, VOICE_RESERVE_BYTES, 700, 25), "fresh real figure: it alone is the measure (the estimate's 24.99 GB is ignored)");
+  // sizing: a realistic day of 40 players each holding a credential all the time (one per 17 min) on the estimate
+  const perDay40 = 40 * (24 * 60 / 17);
+  ok(VOICE_DUTY === 0.15 && Math.floor(25e9 / VOICE_RESERVE_BYTES) > 10 * (24 * 60 / 17) && 25e9 / (VOICE_RESERVE_BYTES * 40 * 60 / 17) > 9, `estimate sizing: ${(VOICE_RESERVE_BYTES / 1e6).toFixed(1)} MB / credential; 10 players all day fit in 25 GB, 40 nonstop last ${(25e9 / (VOICE_RESERVE_BYTES * 40 * 60 / 17)).toFixed(1)} h (${Math.round(perDay40)} credentials/day at 40)`);
+  const e = { days: {} };
+  let n = 0;
+  const N = Math.ceil(24 * 60 / 17 * 10);
+  for (let i = 0; i < N; i++) if (reserveBudget(e, T, VOICE_RESERVE_BYTES, 700, 25)) n++;
+  ok(n === N, `estimate only: 10 players' day of credentials all granted (${n})`);
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

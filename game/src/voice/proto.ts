@@ -36,9 +36,14 @@ export const VOICE_MSG_MAX = 4200;
 export const VOICE_TTL_S = 20 * 60;
 /** one credential request per this many ms per connection */
 export const VOICE_CRED_MIN_MS = 20_000;
-/** worst-case egress one credential can cause in its lifetime, for the budget guard (bytes):
- *  TTL × peers × 2 billed legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) */
-export const VOICE_RESERVE_BYTES = VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000; // (call) + 1: a call partner on top of the nearest
+/** (voice3) share of a credential's lifetime its connections actually carry voice: push-to-talk ~15 % of the time,
+ *  Opus DTX sends almost nothing in silence, and in the meeting room one person speaks at a time. The estimate
+ *  ledger (used whenever Cloudflare's usage figure is missing or stale) counts this, not the all-talking worst case,
+ *  which would end a 10-40 player day after 1.5-6 h. The caps still hold on the real figure whenever it is fresh. */
+export const VOICE_DUTY = 0.15;
+/** egress one credential is expected to cause in its lifetime, for the budget guard (bytes): TTL × peers × 2 billed
+ *  legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) × VOICE_DUTY */
+export const VOICE_RESERVE_BYTES = Math.round(VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000 * VOICE_DUTY); // (call) + 1: a call partner on top of the nearest // (voice3) × duty
 /** (meetroom) the team meeting room (src/interiors/meetroom.ts, 12 seats): everyone at the table hears everyone */
 export const VOICE_MEET_ROOM = "meetroom";
 export const VOICE_MEET_PEERS = 11;
@@ -55,7 +60,7 @@ export function voicePeerLimit(interior?: string | null): number {
 }
 /** (meetroom) the budget reservation for a credential minted for a player in this interior */
 export function voiceReserveBytes(interior?: string | null): number {
-  return VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000;
+  return Math.round(VOICE_TTL_S * (voicePeerLimit(interior) + 1) * 2 * 7000 * VOICE_DUTY); // (voice3) × duty
 }
 /** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
 export const VOICE_MONTH_GB = 700;
@@ -229,6 +234,14 @@ export const dayKey = (ms: number): string => new Date(ms).toISOString().slice(0
 
 /** (voice2) a reservation still counts on top of the real figure while its credential may be in use after that read */
 const PEND_SLACK_MS = VOICE_TTL_S * 1000 + 5 * 60_000;
+/** (voice3) the real figure counts alone (plus what it cannot have seen yet) while it is this fresh (read every 15 min) */
+export const VOICE_REAL_FRESH_MS = 3600_000;
+
+/** (voice3) which figure the guard measures with: the fresh real one, a stale real one (max with the estimate), or the estimate alone */
+export function budgetSource(st: BudgetState, now: number): "real" | "stale" | "estimate" {
+  if (st.realT === undefined || st.real === undefined) return "estimate";
+  return now - st.realT <= VOICE_REAL_FRESH_MS ? "real" : "stale";
+}
 
 /**
  * Reserve `bytes` for a new credential if the 30-day and today's totals stay under the caps. Mutates `st` only when
@@ -236,23 +249,27 @@ const PEND_SLACK_MS = VOICE_TTL_S * 1000 + 5 * 60_000;
  *  - With a real figure from Cloudflare analytics (realT set): used = real bytes + every reservation made since
  *    (realT - credential lifetime - 5 min), i.e. what the read cannot include yet. (voice2: default-on voice would
  *    otherwise run out of a pure worst-case estimate within ~80 player-hours a day.)
- *  - Without (no analytics configured): the sum of all reservations (the worst-case estimate) is the measure.
+ *  - Without (no analytics configured, or no read yet): the sum of all reservations (the estimate) is the measure.
+ *  - (voice3) With a real figure older than VOICE_REAL_FRESH_MS (reads failing): max(that + reservations since, estimate).
  */
 export function reserveBudget(st: BudgetState, now: number, bytes: number, monthGb = VOICE_MONTH_GB, dayGb = VOICE_DAY_GB): boolean {
   const cut = dayKey(now - 29 * 86_400_000);
   for (const k of Object.keys(st.days)) if (k < cut) delete st.days[k];
   st.pend = (st.pend ?? []).filter(([t]) => now - t < 2 * PEND_SLACK_MS + 3600_000);
   const today = dayKey(now);
-  let month: number, day: number;
-  if (st.realT !== undefined && st.real !== undefined) {
+  // the estimate: every reservation of the last 30 days / today
+  let estMonth = 0;
+  for (const v of Object.values(st.days)) estMonth += v;
+  const estDay = st.days[today] ?? 0;
+  let month = estMonth, day = estDay;
+  const src = budgetSource(st, now);
+  if (src !== "estimate") {
     let pending = 0;
-    for (const [t, b] of st.pend) if (t > st.realT - PEND_SLACK_MS) pending += b;
-    month = st.real + pending;
-    day = (dayKey(st.realT) === today ? (st.realDay ?? 0) : 0) + pending;
-  } else {
-    month = 0;
-    for (const v of Object.values(st.days)) month += v;
-    day = st.days[today] ?? 0;
+    for (const [t, b] of st.pend) if (t > st.realT! - PEND_SLACK_MS) pending += b;
+    month = st.real! + pending;
+    day = (dayKey(st.realT!) === today ? (st.realDay ?? 0) : 0) + pending;
+    // (voice3) a stale real figure: whichever says more, it plus what came since, or the estimate (voice keeps running)
+    if (src === "stale") (month = Math.max(month, estMonth)), (day = Math.max(day, estDay));
   }
   if (month + bytes > monthGb * 1e9 || day + bytes > dayGb * 1e9) return false;
   st.days[today] = (st.days[today] ?? 0) + bytes;

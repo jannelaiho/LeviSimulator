@@ -25,6 +25,7 @@ import {
   cleanIceServers,
   filterSdp,
   reserveBudget,
+  budgetSource, // (voice3)
   validSignal,
   VOICE_CRED_MIN_MS,
   VOICE_DAY_GB,
@@ -89,8 +90,7 @@ const ON_MIN_MS = 1500;
 
 /** Cloudflare API calls give up after this long (then: no credentials, "unavailable") */
 const API_TIMEOUT_MS = 5000;
-/** analytics configured but no successful read for this long = refuse new credentials (fail closed) */
-const REAL_STALE_MS = 6 * 3600_000;
+let fellBack = false; // (voice3) the analytics fallback warning was logged (reset once a fresh figure is back)
 /** room-wide credential bucket: burst ROOM_MINT_BURST, then one per ROOM_MINT_EVERY_MS (keyed by the room's conns map).
  *  (voice2) sized for a full room (ROOM_CAP 40) all needing one at once; each player then needs one per ~17 min */
 const ROOM_MINT_BURST = 40;
@@ -351,11 +351,10 @@ function serial<T>(key: object, fn: () => Promise<T>): Promise<T> {
 async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: number, now: number, analytics: boolean, real: { month: number; day: number } | null): Promise<Response> {
   const st: BudgetState = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
   if (real !== null) (st.real = real.month), (st.realDay = real.day), (st.realT = now);
-  // fail closed: with analytics configured, no successful read for REAL_STALE_MS = no new credentials
-  if (analytics && now - (st.realT ?? 0) > REAL_STALE_MS) {
-    await storage.put("voiceBudget", st);
-    return Response.json({ ok: false, why: "unavailable" });
-  }
+  // (voice3) usage figure missing or stale: voice keeps running on the estimate ledger (same caps); one warning per fallback
+  const src = analytics ? budgetSource(st, now) : "estimate";
+  if (analytics && src !== "real" && !fellBack) console.warn("[voice] usage figure unavailable: budget on the estimate");
+  if (analytics) fellBack = src !== "real";
   const month = Number(env.VOICE_MONTH_GB) > 0 ? Number(env.VOICE_MONTH_GB) : VOICE_MONTH_GB;
   const day = Number(env.VOICE_DAY_GB) > 0 ? Number(env.VOICE_DAY_GB) : VOICE_DAY_GB;
   const ok = reserveBudget(st, now, bytes, Math.min(month, 950), Math.min(day, 950));

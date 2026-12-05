@@ -31,6 +31,8 @@ import { mmToClock } from "../events/schedule";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { audio } from "../audio";
+import type { Meetup, MeetDest } from "./meetup"; // (meetup)
+import { BEAM_FEE } from "./meetup"; // (meetup)
 
 /** Activities on the wire (any [a-z]{2,12} is accepted; unknown ones show as a generic meet-up). */
 export const ACTS: Record<string, { icon: string; name: string; follow?: boolean }> = {
@@ -111,7 +113,7 @@ export interface SocialOptions {
 }
 
 interface Line {
-  kind: "sugg" | "invite" | "propose" | "taxi";
+  kind: "sugg" | "invite" | "propose" | "taxi" | "meet"; // (meetup) meet = taxi / beam there
   key: string;
   html: string;
   until: number;
@@ -123,6 +125,8 @@ interface Line {
   fromNick?: string;
   // propose
   offer?: { act: string; x: number; z: number; interior: string; label: string; need: number };
+  meet?: MeetDest; // (meetup)
+  keys?: string; // (meetup) keycaps override
 }
 
 interface Target {
@@ -153,7 +157,7 @@ const CSS = `
 .so-line.show{display:flex}
 .so-line.vis{opacity:1}
 .so-line .sq{flex:none;width:8px;height:8px;background:var(--muted)}
-.so-line.invite .sq,.so-line.taxi .sq{background:#3fd8ff}
+.so-line.invite .sq,.so-line.taxi .sq,.so-line.meet .sq{background:#3fd8ff}
 .so-line.propose .sq{background:var(--good)}
 .so-line .t{overflow:hidden;text-overflow:ellipsis}
 .so-line .t em{font-style:normal;color:var(--muted)}
@@ -165,6 +169,8 @@ html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px
 .ph-tg .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ph-tg .m{opacity:.75;font-size:11.5px}
 .ph-tg .ph-btn{padding:5px 7px 3px;font-size:13px}
+.ph-tg:has(+ .ph-tg.mt){border-bottom:0}
+.ph-tg.mt{padding:0 4px 5px} /* (meetup) taxi / beam row under a Together row */
 `;
 
 /** Tunable timings (seconds). Tests shorten them via social.tune(). */
@@ -223,6 +229,8 @@ export class SocialSystem {
   private outgoing = new Map<string, { t: number; seen: boolean }>();
   /** tests: last suggestion texts (plain) */
   readonly log: string[] = [];
+  /** (meetup) taxi / beam to the player a prompt points at (src/social/meetup.ts); null = flag off */
+  meetup: Meetup | null = null;
 
   constructor(private o: SocialOptions) {
     if (!document.getElementById("so-css")) {
@@ -237,6 +245,8 @@ export class SocialSystem {
     o.net.onInvite = (id, nick, inv) => this.receive(id, nick, inv);
     o.net.onInviteAnswer = (id, nick, ok) => this.answered(id, nick, ok);
     o.net.onInviteWithdrawn = (id, act) => this.dropInvites((q) => q.from === id && q.act === act);
+    const ping0 = o.net.onPing; // (meetup) events set it first: chain
+    o.net.onPing = (id, nick, x, z, label) => (ping0?.(id, nick, x, z, label), this.meetPing(id, nick, x, z, label)); // (meetup)
   }
 
   // ------------------------------------------------------------------ public API
@@ -371,9 +381,10 @@ export class SocialSystem {
   /** U = go / accept / invite, K = skip / decline (Shift+K on an invite: mute that player for 10 min). */
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
-    if (!l || blocked || (code !== "KeyU" && code !== "KeyK")) return false;
+    if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false; // (meetup) B = beam
     if (e.repeat) return true;
     const s = this.o.getState();
+    if (l.kind === "meet" && code !== "KeyK") return this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true; // (meetup)
     if (code === "KeyU") this.accept(l, s);
     else {
       if (l.kind === "invite" && l.from) {
@@ -384,7 +395,7 @@ export class SocialSystem {
         }
         this.invites = this.invites.filter((q) => q.from !== l.from);
       }
-      this.hide(l.kind === "taxi" ? T.goGap : T.skipGap);
+      this.hide(l.kind === "taxi" || l.kind === "meet" ? T.goGap : T.skipGap); // (meetup) meet
     }
     return true;
   }
@@ -408,6 +419,7 @@ export class SocialSystem {
       this.setTarget(l.target);
       const p = s.player;
       const d = Math.hypot(l.target.x - p.x, l.target.z - p.z);
+      if (this.meetup && (l.kind === "sugg" || l.kind === "invite") && this.showMeet({ label: l.target.label, follow: l.target.follow, who: l.ids, x: l.target.x, z: l.target.z, interior: l.target.interior }, `Arrow set → ${l.target.label}, ${km(d)}`, "walk")) return; // (meetup)
       const canTaxi = !s.interior && (p.mode === "walk" || p.mode === "ski") && !driveOf(s).taxi;
       if (d > 700 && canTaxi) {
         // far away on foot: offer a taxi as the follow-up line (U again)
@@ -421,10 +433,40 @@ export class SocialSystem {
     this.hide(T.goGap);
   }
 
+  // ------------------------------------------------------------------ (meetup) taxi / beam there
+
+  /** (meetup) A "taxi or beam there?" line for dest (U taxi · B beam · K no). False = neither is possible / flag off. */
+  private showMeet(dest: MeetDest, head: string, no: string): boolean {
+    const m = this.meetup;
+    if (!m) return false;
+    const plan = m.plan(dest, this.o.getState());
+    if (!plan.taxi && !plan.beam) return false;
+    const keys = `${plan.taxi ? `<span class="k"><b>U</b>taxi</span>` : ""}${plan.beam ? `<span class="k"><b>B</b>beam</span>` : ""}<span class="k"><b>K</b>${no}</span>`;
+    this.line = null;
+    this.show({ kind: "meet", key: "meet", html: `${escapeHtml(head)}<em> · ${escapeHtml(m.offerText(plan))}</em>`, until: now() + 12, ids: dest.who, meet: dest, keys });
+    return true;
+  }
+
+  /** (meetup) U / B on a meet line (or a phone button). */
+  private meetGo(l: Line, kind: "taxi" | "beam"): void {
+    if (!this.meetup || !l.meet) return;
+    if (!this.meetup.go(kind, l.meet)) return;
+    if (kind === "beam") this.target = null; // already there: no "you made it" on top
+    this.hide(T.goGap);
+  }
+
+  /** (meetup) Someone's "meet me here" ping: offer the ride / beam to the spot (only over a plain suggestion). */
+  private meetPing(id: number, nick: string, x: number, z: number, label: string): void {
+    if (!this.meetup || id === this.o.net.selfId || !this.others || this.blocked || (this.line && this.line.kind !== "sugg")) return;
+    const p = this.o.getState().player;
+    this.showMeet({ label: nick, follow: 0, who: [id], x, z, interior: "" }, `${nick}: meet me at ${label}, ${km(Math.hypot(x - p.x, z - p.z))}`, "no");
+  }
+
   // ------------------------------------------------------------------ net
 
   private receive(id: number, nick: string, inv: WireInvite): void {
     if ((this.muted.get(id) ?? 0) > now()) return;
+    this.meetup?.invitedBy(id); // (meetup)
     this.invites = this.invites.filter((q) => q.from !== id);
     this.invites.push({ from: id, nick, act: inv.act, x: inv.x / 100, z: inv.z / 100, interior: inv.interior, label: inv.label || "here", need: inv.need, until: now() + T.invite });
     if (this.invites.length > 3) this.invites.shift();
@@ -438,6 +480,7 @@ export class SocialSystem {
     const label = this.pendingAnswers.get(id);
     if (label === undefined) return;
     this.pendingAnswers.delete(id);
+    if (!ok) this.meetup?.notNow(id); // (meetup) "can't right now": no taxi / beam to them for a while
     this.o.toast(ok ? `${nick} is on the way: ${label}.` : `${nick} can't right now.`, ok ? "good" : "info");
   }
 
@@ -448,6 +491,7 @@ export class SocialSystem {
     const t = now();
     this.blocked = blocked || !playing;
     this.trackTarget(s, t);
+    this.meetup?.update(s); // (meetup) booked taxi follows them / refund
     const n = this.others;
     if (!n) {
       // solo: completely silent
@@ -795,7 +839,9 @@ export class SocialSystem {
     const l = this.blocked ? null : this.line;
     const keys = !l
       ? ""
-      : l.kind === "invite"
+      : l.keys // (meetup)
+        ? l.keys
+        : l.kind === "invite"
         ? `<span class="k"><b>U</b>join</span><span class="k"><b>K</b>no</span>`
         : l.kind === "propose"
           ? `<span class="k"><b>U</b>invite</span><span class="k"><b>K</b>no</span>`
@@ -830,7 +876,7 @@ export class SocialSystem {
     const rows = ds
       .map((d) => {
         const dist = Math.hypot(d.x - p.x, d.z - p.z);
-        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>`;
+        return `<div class="ph-tg"><span class="n"><b>${escapeHtml(d.nick)}</b> <span class="m">${escapeHtml(d.what)} · ${km(dist)}</span></span><button class="ph-btn alt" data-go="${d.id}" title="Arrow to them">Go</button><button class="ph-btn alt" data-inv="${d.id}" title="Invite: ${escapeHtml(mine.label)}">Invite</button></div>${this.meetRow(d, s)}`; // (meetup) meetRow
       })
       .join("");
     const html = `<div class="ph-sec">Together</div>${rows}<button class="ph-btn" data-invall>Invite everyone: ${escapeHtml(mine.label)}</button>`;
@@ -845,12 +891,24 @@ export class SocialSystem {
           this.offer(m.act, m.x, m.z, m.interior, { label: m.label, need: m.need, to: Number(b.dataset.inv) });
         }),
     );
+    for (const [sel, kind] of [["[data-mt]", "taxi"], ["[data-mb]", "beam"]] as const) // (meetup) taxi / beam buttons
+      el.querySelectorAll<HTMLButtonElement>(sel).forEach((b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.())); // (meetup)
     const all = el.querySelector<HTMLButtonElement>("[data-invall]");
     if (all)
       all.onclick = () => {
         const m = this.myOffer(this.o.getState());
         this.offer(m.act, m.x, m.z, m.interior, { label: m.label, need: m.need });
       };
+  }
+
+  /** (meetup) Together: a second row with Taxi / Beam (or why not). */
+  private meetRow(d: Doing, s: SimState): string {
+    if (!this.meetup) return "";
+    const m = this.meetup.plan(this.meetup.playerDest(d.id, d.nick), s);
+    const why = m.taxi && m.beam ? (m.taxi.note ? m.taxi.note : "") : !m.taxi && !m.beam ? (m.taxiWhy === m.beamWhy ? m.taxiWhy : `${m.taxiWhy}; ${m.beamWhy}`) : m.taxi ? `no beam: ${m.beamWhy}` : `no taxi: ${m.taxiWhy}`;
+    const tb = m.taxi ? `<button class="ph-btn alt" data-mt="${d.id}" title="Taxi there">Taxi €${m.taxi.fee}</button>` : "";
+    const bb = m.beam ? `<button class="ph-btn alt" data-mb="${d.id}" title="Beam there, instantly">Beam €${BEAM_FEE}</button>` : "";
+    return `<div class="ph-tg mt"><span class="n"><span class="m">${escapeHtml(why)}</span></span>${tb}${bb}</div>`;
   }
 
   private placeName(x: number, z: number, interior: string, act: string): string {

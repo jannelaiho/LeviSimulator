@@ -70,6 +70,8 @@ export class Net {
   readonly remotes: RemotePlayers;
   readonly chat: ChatUi;
   selfId = 0;
+  /** (spawnsel) true = joined but don't send our state yet (the "near players" start is still placing us) */
+  holdSend = false;
   private started = false;
   private sendT = 0;
   private lastSent = "";
@@ -673,7 +675,7 @@ export class Net {
 
   update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
     const now = performance.now();
-    if (this.started && this.client.isOnline) {
+    if (this.started && this.client.isOnline && !this.holdSend) { // (spawnsel) holdSend
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
         this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS); // (mpsync) steady 10 Hz cadence (was reset to 0: ~6-7 frame drift)

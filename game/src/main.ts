@@ -71,6 +71,7 @@ import { SocialSystem } from "./social"; // (social) "do it together" suggestion
 import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
 import { MEET_ID, Standup } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
 import { MEETUP_ENABLED } from "./social/meetupFlag"; // (meetup)
+import { SpawnNear } from "./social/spawnNear"; // (spawnsel) start where you left off / near players
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
 import type { Look } from "./npc/rig";
 import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
@@ -256,6 +257,7 @@ async function main(): Promise<void> {
     setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
     controls.lock();
     net.start(); // online multiplayer (after the intro)
+    spawnSel.begin(); // (spawnsel) "near players": placed behind the loading plate once the room answers
     if (!loaded) {
       hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" }); // (uipolish) short toasts
       hud.toast({ text: "Skis + lift pass: Ski Rental north of your hotel, a SkiBuddy hut at every lift base, or phone (O) → SkiBuddy delivers.", kind: "good" }); // (skis)
@@ -337,6 +339,9 @@ async function main(): Promise<void> {
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   const minimap = new Minimap(hud.root, world, map.layer, net, (id) => interiors.interiorWorld(id)?.door ?? null);
+  // (spawnsel) title radios + the "near players" start (src/social/spawnNear.ts)
+  const spawnSel = new SpawnNear({ world, net, interiors, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), onPlaced: (yaw) => ((rig.yaw = yaw), rig.snap()) });
+  spawnSel.mountTitle();
   // other players on the big map (M): at their building's door when they're inside
   map.others = () => {
     const out: { nick: string; x: number; z: number; color: string; inside: boolean }[] = [];
@@ -1053,6 +1058,7 @@ async function main(): Promise<void> {
     seasonWx.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height, paused || !playing); // (season) (wx) after the sky set its light (firework flashes add to it)
     tuikkuLife?.update(dt, state); // (tuikku)
     police.frame(playing && !map.isOpen && !help.isOpen);
+    spawnSel.update(dt); // (spawnsel) before the arrival taxi: a "near players" start replaces it
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
     // (wait until at least one remote's position has arrived; give up after 2 minutes)
     if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;

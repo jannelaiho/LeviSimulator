@@ -425,7 +425,13 @@ async function main(): Promise<void> {
   // (voice) proximity voice chat: off until the player opts in; only in a trip (never on the title / in the intro)
   if (VOICE_ENABLED)
     void import("./voice")
-      .then((m) => m.installVoice({ net, getState: () => state, active: () => playing && !introPlaying, doorOf: (id) => interiors.interiorWorld(id)?.door ?? null, camera, hudRoot: hud.root, profileId: () => profiles.playing?.id ?? "" }))
+      .then((m) => m.installVoice({ net, getState: () => state, active: () => playing && !introPlaying, doorOf: (id) => interiors.interiorWorld(id)?.door ?? null, camera, hudRoot: hud.root, profileId: () => profiles.playing?.id ?? "", phone: () => {
+        try {
+          return phone; // (call) created further down
+        } catch {
+          return null;
+        }
+      } }))
       .catch((e) => console.warn("[voice] failed to load", e));
   const bum = new Bum({ world, npcs }); // (bum) bum a cigarette (src/player/bum.ts; sim/bum.ts)
   const smokeFx = new SmokeFx(scene); // (bum2) NPC smokers: glowing tips, puffs (src/npc/smoking.ts)

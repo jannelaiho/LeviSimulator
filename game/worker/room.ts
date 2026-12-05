@@ -497,6 +497,7 @@ export class Room extends DurableObject<Env> {
       case "a": // (voice) on / off · TURN credentials · signalling (worker/voice.ts)
       case "i":
       case "d":
+      case "z": // (call) phone calls between two players (worker/voice.ts, src/voice/proto.ts callOp)
         voiceMessage(this.voiceRoom(), ws, c, m, now);
         return;
       default:

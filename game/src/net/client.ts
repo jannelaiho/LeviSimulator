@@ -289,6 +289,7 @@ export class NetClient {
       case "A": // (voice) voice on / off · TURN credentials · signalling (src/voice)
       case "I":
       case "D":
+      case "Z": // (call) phone calls (src/voice/calls.ts)
         voiceHook.on?.(m);
         break;
       case "e":

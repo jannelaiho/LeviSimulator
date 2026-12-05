@@ -174,6 +174,8 @@ export class Phone {
   download = true;
   /** (social) fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
   together?: (el: HTMLElement) => void;
+  /** (call) the Calls section of WhatsSnow (src/voice/calls.ts fills it: players to call, Do not disturb) */
+  calls?: (el: HTMLElement) => void;
   /** (meetup) Ruber → Friends: taxi with a safe drop that follows them (src/social/meetup.ts); true = booked */
   meetupTaxi?: (id: number, nick: string) => boolean;
   /** (feed) Frostagram feed: post sheet after a snap, the Feed tab (src/player/frostafeed.ts) */
@@ -636,6 +638,8 @@ export class Phone {
     if (!full) {
       const tg = this.scr.querySelector<HTMLElement>(".ph-together"); // (social)
       if (tg) this.together?.(tg);
+      const cl = this.scr.querySelector<HTMLElement>(".ph-calls"); // (call)
+      if (cl) this.calls?.(cl);
       const el = this.scr.querySelector(".ph-friends");
       if (el && el.innerHTML !== rows) {
         el.innerHTML = rows;
@@ -645,6 +649,7 @@ export class Phone {
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
     body.innerHTML =
+      `<div class="ph-calls" style="display:flex;flex-direction:column;gap:5px"></div>` + // (call)
       `<div class="ph-together" style="display:flex;flex-direction:column;gap:5px"></div>` + // (social)
       `<div class="ph-friends" style="display:flex;flex-direction:column;gap:5px">${rows}</div>` +
       `<button class="ph-btn" data-ping>📍 Ping my location ("meet me here")</button>` +
@@ -653,6 +658,8 @@ export class Phone {
     this.wireFriendRows(fr);
     const tg = body.querySelector<HTMLElement>(".ph-together"); // (social)
     if (tg) this.together?.(tg);
+    const cl = body.querySelector<HTMLElement>(".ph-calls"); // (call)
+    if (cl) this.calls?.(cl);
     body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
     const input = body.querySelector("input")!;
     const send = () => {

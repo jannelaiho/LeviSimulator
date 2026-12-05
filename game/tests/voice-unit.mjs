@@ -4,6 +4,7 @@
 import {
   filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
   VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
+  validCall, activeCall, callLinked, callOp, CALL_RING_MS, CALL_RING_MIN_MS, CALL_REDIAL_MS,
 } from "../src/voice/proto.ts";
 
 let bad = 0;
@@ -107,6 +108,50 @@ ok(tKeyAction(true, true, true, "ptt", false) === "talk" && tKeyAction(true, tru
 ok(tKeyAction(true, true, true, "listen", false) === "none" && tKeyAction(true, true, false, "ptt", false) === "none", "listen only / voice off: T does nothing");
 ok(tKeyAction(true, true, true, "ptt", true) === "none", "microphone refused this session: T does nothing (no nagging)");
 ok(needsLink(true, false) && needsLink(false, true) && !needsLink(false, false), "two listeners never connect; a talker and a listener do");
+
+// (call) phone calls: the server's state machine (callOp) and the checks the worker makes
+ok(validCall(["z", "ring", 5])?.op === "ring" && validCall(["z", "decline", 5, "u"])?.reason === "u", "validCall: ring / decline u");
+ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["z", "ring", 1.5]) && !validCall(["z", "ring", "5"]) && !validCall(["z", "ring", 5, "x"]), "validCall rejects junk ops, ids, reasons");
+{
+  const side = (id, voice = true) => ({ id, voice, s: {} });
+  let T = 1_000_000;
+  const A = side(1), B = side(2), C = side(3);
+  let r = callOp("ring", A, B, T);
+  ok(r.toA?.[1] === "ringing" && r.toB?.[1] === "ring" && r.toB?.[2] === 1, "ring: caller hears ringing, callee rings");
+  ok(!callLinked(A, B, T), "a ringing call does not open signalling (only a live one)");
+  ok(callOp("ring", C, B, T + 1).toA?.[3] === "busy", "callee already ringing: busy");
+  ok(callOp("ring", A, C, T + 11_000).toA?.[3] === "busy", "caller already in a call: busy");
+  ok(callOp("accept", C, A, T).toA?.[1] === "hangup" && !callLinked(A, C, T), "accept without a ring from that player: refused");
+  r = callOp("accept", B, A, T + 2000);
+  ok(r.toA?.[1] === "live" && r.toB?.[1] === "accept" && callLinked(A, B, T + 2000) && callLinked(B, A, T + 2000), "accept: both live, signalling linked both ways");
+  ok(!callLinked(A, C, T + 2000), "a live call links only its two players");
+  ok(callLinked(A, B, T + 10 * CALL_RING_MS), "a live call does not expire");
+  r = callOp("hangup", B, A, T + 60_000);
+  ok(r.toB?.[1] === "hangup" && !A.s.call && !B.s.call && !callLinked(A, B, T + 60_000), "hangup ends it for both");
+  // rate: one ring per 10 s per caller
+  T += 100_000;
+  ok(callOp("ring", A, B, T).toA?.[1] === "ringing", "ring again later");
+  ok(callOp("cancel", A, B, T + 500).toB?.[1] === "cancel" && !B.s.call, "caller cancels: callee stops ringing");
+  ok(callOp("ring", A, C, T + 2000).toA?.[3] === "rate" && callOp("ring", A, C, T + CALL_RING_MIN_MS + 1).toA?.[1] === "ringing", "one ring per 10 s per caller");
+  // decline: no re-ring of the same callee for 30 s
+  r = callOp("decline", C, A, T + CALL_RING_MIN_MS + 500);
+  ok(r.toB?.[1] === "decline" && !A.s.call && !C.s.call, "decline: both free");
+  const T2 = T + CALL_RING_MIN_MS + 500;
+  ok(callOp("ring", A, C, T2 + 15_000).toA?.[3] === "declined", "no re-ring of a callee within 30 s of their decline");
+  ok(callOp("ring", A, C, T2 + CALL_REDIAL_MS + 1).toA?.[1] === "ringing", "after 30 s: may ring again");
+  ok(callOp("decline", C, A, T2 + CALL_REDIAL_MS + 2, "u").toB?.[3] === "u", "decline u (DND / muted / phone shut): caller sees unavailable");
+  // expiry: an unanswered ring stops counting; accept after it is refused
+  T += 1_000_000;
+  const D = side(4), E = side(5);
+  callOp("ring", D, E, T);
+  ok(!!activeCall(E.s, T + CALL_RING_MS - 1) && !activeCall(E.s, T + CALL_RING_MS + 1), "an unanswered ring expires after CALL_RING_MS");
+  ok(callOp("accept", E, D, T + CALL_RING_MS + 1).toA?.[1] === "hangup" && !callLinked(D, E, T + CALL_RING_MS + 1), "accept after the ring expired: refused");
+  // voice off / not in the room
+  const F = side(6, false);
+  ok(callOp("ring", D, F, T + 100_000).toA?.[3] === "unavailable", "callee with voice off: unavailable");
+  ok(callOp("ring", F, D, T + 100_000).toA?.[3] === "off", "caller with voice off: told to turn it on");
+  ok(callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable", "not in the room / self: unavailable");
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

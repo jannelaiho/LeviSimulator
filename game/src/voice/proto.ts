@@ -38,7 +38,7 @@ export const VOICE_TTL_S = 20 * 60;
 export const VOICE_CRED_MIN_MS = 20_000;
 /** worst-case egress one credential can cause in its lifetime, for the budget guard (bytes):
  *  TTL × peers × 2 billed legs (listener leg + relay-to-relay leg) × ~7 KB/s (Opus ~28 kbps + RTP/SRTP/UDP/TURN overhead) */
-export const VOICE_RESERVE_BYTES = VOICE_TTL_S * VOICE_MAX_PEERS * 2 * 7000;
+export const VOICE_RESERVE_BYTES = VOICE_TTL_S * (VOICE_MAX_PEERS + 1) * 2 * 7000; // (call) + 1: a call partner on top of the nearest
 /** default caps of the guard (GB = 1e9 bytes); the free allowance is 1,000 GB / month shared by TURN + SFU */
 export const VOICE_MONTH_GB = 700;
 export const VOICE_DAY_GB = 25;
@@ -240,4 +240,104 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
   st.days[today] = (st.days[today] ?? 0) + bytes;
   st.pend.push([now, bytes]);
   return true;
+}
+
+// ------------------------------------------------------------------ (call) phone calls between two players
+
+/**
+ * (call) Wire: client -> server ["z", op, to, reason?]  op: "ring" | "cancel" | "accept" | "decline" | "hangup"
+ *            server -> client ["Z", op, peer, extra?]   op: "ring" (extra = caller nick) | "ringing" | "cancel" |
+ *            "accept" | "live" | "decline" (extra "u" = not available) | "hangup" | "fail" (extra = why).
+ * An accepted call lets the two exchange signalling ("d" with a 5th element "c") at any distance in the room.
+ */
+export const CALL_RING_MS = 25_000; // server: an unanswered ring expires (clients give up at 20 s)
+export const CALL_RING_MIN_MS = 10_000; // one ring per caller per 10 s
+export const CALL_REDIAL_MS = 30_000; // no re-ringing the same player within 30 s of a decline
+export type CallOpName = "ring" | "cancel" | "accept" | "decline" | "hangup";
+const CALL_OPS = new Set<string>(["ring", "cancel", "accept", "decline", "hangup"]);
+export interface CallState {
+  peer: number;
+  st: "out" | "in" | "live";
+  t: number;
+}
+/** per-player call bookkeeping (the worker keeps it in its per-connection voice state) */
+export interface CallSlot {
+  call?: CallState | null;
+  ringT?: number;
+  noRing?: Map<number, number>;
+}
+export interface CallSide {
+  id: number;
+  /** voice chat on (a player with voice off cannot be called or call) */
+  voice: boolean;
+  s: CallSlot;
+}
+
+export function validCall(m: unknown[], from = 1): { op: CallOpName; to: number; reason: string } | null {
+  const op = m[from], to = m[from + 1], r = m[from + 2] ?? "";
+  if (typeof op !== "string" || !CALL_OPS.has(op)) return null;
+  if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
+  if (r !== "" && r !== "u") return null;
+  return { op: op as CallOpName, to, reason: r as string };
+}
+
+/** the call a side is in right now (an unanswered ring older than CALL_RING_MS no longer counts) */
+export function activeCall(s: CallSlot, now: number): CallState | null {
+  const c = s.call;
+  return c && (c.st === "live" || now - c.t < CALL_RING_MS) ? c : null;
+}
+
+/** both sides agree they are in a live call with each other: only then may signalling skip the range check */
+export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
+  const ca = activeCall(a.s, now), cb = activeCall(b.s, now);
+  return !!ca && !!cb && ca.st === "live" && cb.st === "live" && ca.peer === b.id && cb.peer === a.id;
+}
+
+/**
+ * (call) The server's call state machine for one message from `a` about `b` (null = not in the room). Mutates both
+ * slots; returns what to send to each side (the worker adds the caller's nick to "ring").
+ */
+export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = ""): { toA?: unknown[]; toB?: unknown[] } {
+  const bid = b?.id ?? 0;
+  const ca = activeCall(a.s, now), cb = b ? activeCall(b.s, now) : null;
+  const end = () => {
+    a.s.call = null;
+    if (b && cb?.peer === a.id) b.s.call = null;
+  };
+  switch (op) {
+    case "ring":
+      if (!a.voice) return { toA: ["Z", "fail", bid, "off"] };
+      if (ca) return { toA: ["Z", "fail", bid, "busy"] };
+      if (now - (a.s.ringT ?? -Infinity) < CALL_RING_MIN_MS) return { toA: ["Z", "fail", bid, "rate"] };
+      if (!b || b.id === a.id || !b.voice) return { toA: ["Z", "fail", bid, "unavailable"] };
+      if (cb) return { toA: ["Z", "fail", bid, "busy"] };
+      if (now - (a.s.noRing?.get(b.id) ?? -Infinity) < CALL_REDIAL_MS) return { toA: ["Z", "fail", bid, "declined"] };
+      a.s.ringT = now;
+      a.s.call = { peer: b.id, st: "out", t: now };
+      b.s.call = { peer: a.id, st: "in", t: now };
+      return { toA: ["Z", "ringing", b.id], toB: ["Z", "ring", a.id] };
+    case "cancel":
+      if (!b || ca?.st !== "out" || ca.peer !== b.id) return {};
+      end();
+      return { toB: ["Z", "cancel", a.id] };
+    case "accept":
+      if (!b || ca?.st !== "in" || ca.peer !== b.id || cb?.st !== "out" || cb.peer !== a.id || !a.voice || !b.voice) {
+        if (ca?.peer === bid) a.s.call = null;
+        return { toA: ["Z", "hangup", bid] };
+      }
+      a.s.call = { peer: b.id, st: "live", t: now };
+      b.s.call = { peer: a.id, st: "live", t: now };
+      return { toA: ["Z", "live", b.id], toB: ["Z", "accept", a.id] };
+    case "decline":
+      if (!b || ca?.st !== "in" || ca.peer !== b.id) return {};
+      end();
+      (b.s.noRing ??= new Map()).set(a.id, now);
+      if (b.s.noRing.size > 32) for (const [k, t] of b.s.noRing) if (now - t > CALL_REDIAL_MS) b.s.noRing.delete(k);
+      return { toB: reason === "u" ? ["Z", "decline", a.id, "u"] : ["Z", "decline", a.id] };
+    case "hangup":
+      if (!b || !ca || ca.peer !== b.id) return {};
+      end();
+      return { toB: ["Z", "hangup", a.id] };
+  }
+  return {};
 }

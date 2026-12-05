@@ -14,6 +14,7 @@ import type { ItemId, SimState, SimWorld } from "./types";
 /** Sips per take-away drink. Anything not listed (shots, stew…) is consumed at the counter as before. */
 export const SIPS: Partial<Record<ItemId, number>> = {
   beer: 5, lonkero: 4, glogi: 4, coffee: 4, water: 3, cider: 5, vissy: 4, teraglogi: 4, minttu: 4, gambina: 4, kuohari: 6, flask: 8,
+  ipa: 5, stout: 5, gt: 4, revontuli: 4, vodkapatteri: 4, wine: 4, avec: 4, kaakao: 4, patteri: 3, whitewine: 4, // (venues)
 };
 export const CIGS_PER_PACK = 10;
 const DRAGS = 7;

@@ -18,16 +18,18 @@ export const SKI_MIN = 4;
 export const SKI_MAX = 6;
 /** metres between neighbours in the row */
 export const SKI_SPACING = 0.55;
-/** countdown step (s): "3" at 0, "2" at BEAT, "1" at 2·BEAT, "now" at GO_T */
-export const SKI_BEAT = 0.8;
-export const GO_T = 3 * SKI_BEAT;
+/** "get ready" (s) at the start of the count phase: a big centred prompt, Space is ignored */
+export const SKI_READY = 2.0;
+/** countdown step (s): "3" at READY, "2" at READY+BEAT, "1" at READY+2·BEAT, "KIPPIS" at GO_T */
+export const SKI_BEAT = 1.2;
+export const GO_T = SKI_READY + 3 * SKI_BEAT;
 /** |offset| (s) that still counts as a clean drink */
-export const SKI_GOOD = 0.17;
+export const SKI_GOOD = 0.25;
 /** no press by then: late */
-export const SKI_MISS = GO_T + 0.75;
-/** count phase length (the tip is over), then a short "after" phase (bubbles, lowering the ski) */
+export const SKI_MISS = GO_T + 0.8;
+/** count phase length (the tip is over), then a short "after" beat (result line, bubbles, lowering the ski) before control returns */
 export const SKI_TIP_END = GO_T + 1.4;
-export const SKI_AFTER = 2.6;
+export const SKI_AFTER = 1.8;
 /** solo: NPCs fill at once, the countdown starts once they have walked over and the ski is out */
 const SOLO_WAIT = 3.4;
 /** with other players around: wait this long for them to press E before NPCs fill the rest */
@@ -239,7 +241,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
     }
     case "press": {
       const r = S.run;
-      if (!r || r.phase !== "count" || r.res[r.me] !== 0 || r.t < SKI_BEAT) return;
+      if (!r || r.phase !== "count" || r.res[r.me] !== 0 || r.t < SKI_READY) return; // during "get ready" Space does nothing
       r.off = r.t - GO_T;
       resolveMe(s, r, w);
       return;

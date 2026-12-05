@@ -10,6 +10,17 @@
  */
 import { day, deserialize, type SimState } from "../sim";
 import { levelOf, MAX_LEVEL, progOf, REWARDS, SKILLS, xpFor } from "../sim/progress";
+import { peeRecord } from "../sim/pee"; // (pee) hidden snow-art record
+
+/** (pee) hidden record line: only once there is something to show */
+function peeLine(s: SimState): string {
+  const r = peeRecord(s);
+  if (!r || !((r.art ?? 0) >= 1 || (r.lamps ?? 0) > 0 || (r.wins ?? 0) > 0)) return "";
+  const bits = [`snow art ${(r.art ?? 0).toFixed(1)} m`, `longest ${(r.best ?? 0).toFixed(2)} m`];
+  if (r.lamps) bits.push(`${r.lamps} lamp-post icicle${r.lamps > 1 ? "s" : ""}`);
+  if (r.wins) bits.push(`${r.wins} distance contest${r.wins > 1 ? "s" : ""} won`);
+  return `<br>${bits.join(" · ")}`;
+}
 import { styleOf } from "../sim/tricks";
 import { saveIdentity } from "../net/identity";
 import type { Net } from "../net";
@@ -311,7 +322,7 @@ export class Profiles {
       <div class="ph-sec" style="margin-top:8px">Record</div>
       <div class="ph-sec" style="margin-top:8px">Character</div>
       <div class="rw"><span class="n">Saved. Play someone else?</span><button data-quit>Switch character</button></div>
-      <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}</div></div>`;
+      <div class="st">Day ${day(s)} · quests ${q} · drinks ${s.record.drinks}<br>${(s.record.distanceSkied / 1000).toFixed(1)} km skied · top ${Math.round(s.record.topSpeed * 3.6)} km/h · best combo ${st.best}${peeLine(s)}</div></div>`;
     const quit = body.querySelector<HTMLButtonElement>("[data-quit]");
     if (quit) quit.onclick = () => this.onQuit?.();
     body.querySelectorAll<HTMLButtonElement>("[data-wear]").forEach((b) => {

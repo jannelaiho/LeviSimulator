@@ -89,6 +89,35 @@ export function peePose(p: Pose, at: number): number {
   p.expr = 0;
   return 8;
 }
+/**
+ * (pee) The pee dance (bursting, standing still / in a WC queue): knees together, weight shifting foot to
+ * foot, hands clasped low in front, glancing about. at = seconds (any running clock). Returns the smoothing rate.
+ */
+export function peeDancePose(p: Pose, at: number): number {
+  const w = Math.sin(at * 7.5);
+  const b = Math.abs(Math.sin(at * 7.5));
+  p.crouch = 0.04 + 0.03 * b;
+  p.hipL = 0.12 + 0.3 * Math.max(0, w);
+  p.hipR = 0.12 + 0.3 * Math.max(0, -w);
+  p.kneeL = 0.2 + 0.55 * Math.max(0, w);
+  p.kneeR = 0.2 + 0.55 * Math.max(0, -w);
+  p.legOutL = p.legOutR = -0.06;
+  p.torsoPitch = 0.16;
+  p.torsoRoll = 0.05 * w;
+  p.torsoYaw = 0;
+  p.pelvisYaw = 0.06 * w;
+  p.shL = p.shR = 0.22;
+  p.armOutL = p.armOutR = 0.02;
+  p.elbowL = p.elbowR = 0.5;
+  p.twistL = p.twistR = 0.9;
+  p.cup = false;
+  p.headPitch = 0.05;
+  p.headYaw = 0.45 * Math.sin(at * 1.1);
+  p.rootRoll = 0.03 * w;
+  p.rootPitch = 0;
+  p.expr = 1;
+  return 16;
+}
 export const emoteDef = (id: number): EmoteDef | null => EMOTES[id - 1] ?? null;
 
 export const emoteToBits = (id: number): number => (id & 15) << EMOTE_SHIFT;

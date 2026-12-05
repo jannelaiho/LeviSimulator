@@ -517,6 +517,7 @@ export class Tracks {
     D[i * 2] = rep > 0 ? along % (rep * 64) : 0;
     // kickers are part of heightAt but not of the height texture
     D[i * 2 + 1] = this.world.heightAt(x, z) - this.world.ground.hf.heightAt(x, z);
+    D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0; // (banks) holes / grooves on the snowbank's surface
     if (i < this.lo) this.lo = i;
     if (i > this.hi) this.hi = i;
   }
@@ -549,7 +550,8 @@ export class Tracks {
     e.z = z;
     e.acc += d;
     const stride = Math.min(1.15, Math.max(0.62, 0.45 + speed * 0.17));
-    const soft = snowSoftness(x, z);
+    const bank = this.world.snowBankAt?.(x, z) ?? 0; // (banks) boot holes punched into a snowbank
+    const soft = bank > 0.08 ? Math.max(snowSoftness(x, z), Math.min(1, 0.75 + bank * 0.3)) : snowSoftness(x, z);
     if (npc && soft < 0.2) {
       e.acc = Math.min(e.acc, stride); // NPCs on ploughed roads: nothing (keeps the pool for the interesting stuff)
       e.sx = x;
@@ -571,7 +573,7 @@ export class Tracks {
       }
     }
     // scuffed trench in deep powder
-    if (soft > 0.7) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, 0.75 * (soft - 0.6) / 0.4, life, 1.4, 0, 0);
+    if (soft > 0.7 && bank <= 0.05) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, 0.75 * (soft - 0.6) / 0.4, life, 1.4, 0, 0);
     else {
       e.sx = x;
       e.sz = z;
@@ -711,7 +713,7 @@ export class Tracks {
     const p = state.player;
     if (!state.interior && near(p.x, p.z)) {
       const gy = this.world.heightAt(p.x, p.z);
-      const onGround = p.grounded && p.y < gy + 0.4 && p.y > gy - 0.5;
+      const onGround = p.grounded && p.y < gy + 0.4 + (this.world.snowBankAt?.(p.x, p.z) ?? 0) && p.y > gy - 0.5; // (banks) standing on a bank counts
       const knocked = (state.brawl?.downT ?? 0) > 0; // (netsync) knocked flat and sliding: a body trench, not footprints
       if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);

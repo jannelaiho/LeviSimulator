@@ -377,6 +377,7 @@ export class Molkky implements Minigame {
     this.ui.el.classList.remove("show");
     this.stick.visible = this.arcDots.visible = this.ring.visible = false;
     this.c.rig.dist = 6;
+    this.c.rig.focus = null; // (molkky)
     this.keys.clear();
     if (this.site) this.resetPins();
   }
@@ -461,6 +462,17 @@ export class Molkky implements Minigame {
       else hi = m;
     }
     return (lo + hi) / 2;
+  }
+
+  /** (molkky) camera focus: the middle of the standing pins (all pins if none stand) */
+  private readonly focusV = new THREE.Vector3();
+  private pinFocus(): THREE.Vector3 | null {
+    const up = this.pins.filter((p) => p.up);
+    const set = up.length ? up : this.pins;
+    if (!set.length) return null;
+    this.focusV.set(0, 0, 0);
+    for (const p of set) this.focusV.x += p.x, this.focusV.y += p.y, this.focusV.z += p.z;
+    return this.focusV.multiplyScalar(1 / set.length);
   }
 
   private baseYaw(): number {
@@ -706,6 +718,7 @@ export class Molkky implements Minigame {
           this.c.commands.push({ type: "teleport", x: p.x, z: p.z, yaw });
         }
         this.c.rig.yaw = yaw; // camera behind the throw
+        this.c.rig.focus = this.pinFocus(); // (molkky) over the shoulder, looking at the pins
         this.drawArc(yaw + this.wobble());
         break;
       }

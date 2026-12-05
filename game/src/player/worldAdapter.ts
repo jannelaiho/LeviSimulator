@@ -45,6 +45,7 @@ export function makeSimWorld(world: World): SimWorld {
       pos.z = tmpP.z;
       return hit;
     },
+    snowBankAt: (x, z) => world.snowBankAt?.(x, z) ?? 0, // (banks)
     liftPath(id: string) {
       if (paths.has(id)) return paths.get(id)!;
       const lift = world.features.lifts.find((l) => l.id === id);

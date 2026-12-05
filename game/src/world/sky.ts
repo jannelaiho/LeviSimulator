@@ -40,6 +40,11 @@ const OVERCAST = {
 };
 const _oc = new THREE.Color();
 const _aur = new THREE.Color("#5dffa0");
+// (style) painted-sky mid band (night / twilight) and the glow hue: rose-lilac in the morning, apricot in the afternoon
+const MID_NIGHT = new THREE.Color("#081232");
+const MID_TWI = new THREE.Color("#7078b4");
+const GLOW_AM = new THREE.Color("#f09ccc");
+const GLOW_PM = new THREE.Color("#ffa88a");
 
 export class Sky {
   readonly group = new THREE.Group();
@@ -68,6 +73,10 @@ export class Sky {
         uGlowAmt: { value: 0 },
         uMoonDir: { value: this.moonDir },
         uMoonAmt: { value: 1 },
+        // (style) painted sky: a mid band between horizon and zenith, layered fell silhouettes in the haze
+        uMid: { value: new THREE.Color() },
+        uRidge: { value: 1 },
+        uPaint: { value: quality.spec.styleLight ? 1 : 0 },
       },
       vertexShader: `
         varying vec3 vDir;
@@ -79,11 +88,26 @@ export class Sky {
       fragmentShader: `
         uniform vec3 uZenith, uHorizon, uGlow, uMoonDir;
         uniform float uGlowAmt, uMoonAmt;
+        uniform vec3 uMid; // (style)
+        uniform float uRidge, uPaint; // (style)
         varying vec3 vDir;
+        // (style) periodic fell profile along the azimuth (integer frequencies wrap seamlessly)
+        float fell(float a, float s) {
+          float h = 0.5 * sin(a * 3.0 + s) + 0.3 * sin(a * 7.0 + s * 2.3) + 0.17 * sin(a * 13.0 + s * 4.1) + 0.08 * sin(a * 29.0 + s * 1.7);
+          return h * 0.5 + 0.5;
+        }
         void main() {
           vec3 d = normalize(vDir);
           float el = max(d.y, 0.0);
           vec3 col = mix(uHorizon, uZenith, pow(el, 0.45));
+          if (uPaint > 0.0) {
+            // (style) painted gradient: horizon -> soft mid band -> zenith, with faint brush-like steps
+            float e2 = pow(el, 0.45);
+            float st = (floor(e2 * 9.0) + smoothstep(0.2, 0.8, fract(e2 * 9.0))) / 9.0;
+            e2 = mix(e2, st, 0.35);
+            vec3 painted = e2 < 0.42 ? mix(uHorizon, uMid, smoothstep(0.0, 0.42, e2)) : mix(uMid, uZenith, smoothstep(0.42, 1.0, e2));
+            col = mix(col, painted, uPaint);
+          }
           vec3 flat_ = normalize(vec3(d.x, 0.0, d.z) + vec3(0.0, 0.0, 1e-4));
           float south = max(dot(flat_, vec3(0.0, 0.0, 1.0)), 0.0);
           col += uGlow * uGlowAmt * (0.35 + 0.65 * pow(south, 3.0)) * exp(-el * 7.0);
@@ -91,6 +115,21 @@ export class Sky {
           col += vec3(1.0, 0.62, 0.38) * uGlowAmt * 0.55 * pow(south, 10.0) * exp(-el * 12.0);
           // faint high-altitude veil so the zenith isn't a flat fill
           col *= 0.96 + 0.08 * smoothstep(0.0, 0.6, el) * (0.5 + 0.5 * sin(d.x * 3.0 + d.z * 2.0));
+          // (style) layered fells fading into the blue haze: nearer layers darker and bluer, far ones paler
+          if (uRidge > 0.0) {
+            float az = atan(d.z, d.x);
+            float glowTint = uGlowAmt * (0.35 + 0.65 * pow(south, 3.0));
+            vec3 haze = uHorizon + uGlow * glowTint * 0.5;
+            for (int i = 0; i < 3; i++) {
+              float fi = float(i);
+              float top = mix(0.075, 0.03, fi * 0.5) * (0.35 + 0.65 * fell(az, 1.7 + fi * 3.9));
+              float cover = 1.0 - smoothstep(top - 0.0025, top + 0.0015, d.y);
+              // darker and less hazy for the nearer layers; mist pooled at each layer's foot
+              vec3 rc = mix(haze, uZenith * 0.75, 0.16 + 0.17 * fi);
+              rc = mix(rc, haze, 0.55 * (1.0 - smoothstep(0.0, top * 0.9 + 0.004, d.y)) * (1.0 - fi * 0.3));
+              col = mix(col, rc, cover * uRidge);
+            }
+          }
           float m = dot(d, uMoonDir);
           col += vec3(0.95, 0.97, 1.0) * uMoonAmt * (smoothstep(0.99975, 0.9999, m) * 2.5 + pow(max(m, 0.0), 900.0) * 0.3);
           gl_FragColor = vec4(col, 1.0);
@@ -182,9 +221,16 @@ export class Sky {
     (u.uHorizon.value as THREE.Color).copy(NIGHT.horizon).lerp(TWILIGHT.horizon, t);
     u.uGlowAmt.value = t * 0.9;
     u.uMoonAmt.value = 1 - 0.6 * t;
+    // (style) painted mid band + time-of-day glow hue + fell layers (fade into the cloud / snow haze)
+    (u.uMid.value as THREE.Color).copy(MID_NIGHT).lerp(MID_TWI, t);
+    if (quality.spec.styleLight) (u.uGlow.value as THREE.Color).copy(GLOW_AM).lerp(GLOW_PM, THREE.MathUtils.smoothstep(h, 10.5, 13.5));
+    else (u.uGlow.value as THREE.Color).set("#f0a0b4");
+    u.uPaint.value = quality.spec.styleLight ? 1 : 0;
+    u.uRidge.value = quality.spec.styleLight ? (1 - 0.75 * weather.cloud) * (0.35 + 0.65 * weather.visibility) : 0;
     // weather: overcast flattens the dome (lit faintly by the village at night) and hides moon / stars
     const cl = weather.cloud;
     if (cl > 0) {
+      (u.uMid.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85); // (style)
       (u.uZenith.value as THREE.Color).lerp(_oc.copy(OVERCAST.night).lerp(OVERCAST.day, t), cl * 0.85);
       (u.uHorizon.value as THREE.Color).lerp(_oc.copy(OVERCAST.nightH).lerp(OVERCAST.dayH, t), cl * 0.8);
       u.uGlowAmt.value *= 1 - 0.7 * cl;

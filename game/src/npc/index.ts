@@ -23,6 +23,7 @@ import { ambientLine, Bubbles, lineFor, ROLE_LABEL, type Role } from "./talk";
 import { Vehicles } from "./vehicles";
 import { PoliceForce } from "./police";
 import type { AttackMod } from "../combat/weapons";
+import { BUDGET } from "../render/budget"; // (mobile)
 
 export type { Role } from "./talk";
 export type { AttackKind, AttackResult, PlayerHit } from "./fight";
@@ -87,7 +88,7 @@ export class NpcSystem {
   private lastNow = 0;
   private slowT = 0;
   private fastT = 0;
-  private budget = 1;
+  private budget = BUDGET.on ? BUDGET.npc : 1; // (mobile) phones: smaller crowds
   /** NPC hits on the player (main.ts turns these into sim commands) */
   onPlayerHit: ((h: PlayerHit) => void) | null = null;
   /** the police van reached the player */
@@ -232,8 +233,8 @@ export class NpcSystem {
     if (this.slowT > 2.5) {
       this.budget = Math.max(0.35, this.budget * 0.8);
       this.slowT = 0;
-    } else if (this.fastT > 5 && this.budget < 1) {
-      this.budget = Math.min(1, this.budget * 1.12);
+    } else if (this.fastT > 5 && this.budget < (BUDGET.on ? BUDGET.npc : 1)) {
+      this.budget = Math.min(BUDGET.on ? BUDGET.npc : 1, this.budget * 1.12); // (mobile) cap
       this.fastT = 0;
     }
     LOD.budget = this.budget;
@@ -451,6 +452,7 @@ export class NpcSystem {
       }
       pushed = true;
     }
+    if (this.police.pushOut(p)) pushed = true; // (police) the poliisi vans are solid
     if (pushed && collide) {
       const r = collide(p.x, p.z);
       p.x = r.x;

@@ -75,8 +75,15 @@ function voice(e: Engine, t: number, out: AudioNode, f0: number, f0end: number, 
 
 // ---------------------------------------------------------------- player: feet
 
-// v: 0 = dry squeaky road snow (-20 °C), 1 = deep soft snow, 2 = wooden floor, 3 = packed piste
+// v: 0 = dry squeaky road snow (-20 °C), 1 = deep soft snow, 2 = wooden floor, 3 = packed piste, 4 = (banks) snowbank
 def("step", 4, 0.3, (e, t, out, g, p, v) => {
+  if (v === 4) {
+    // (banks) boot punching into a packed plough bank: a dull whump, then the crust and grains compacting
+    burst(e, t, out, "lowpass", rnd(320, 480) * p, 0.8, 0.42 * g, 0.012, 0.16, true);
+    for (let i = 0; i < 4; i++) burst(e, t + 0.03 + i * rnd(0.018, 0.04), out, "bandpass", rnd(900, 2400) * p, 1.4, 0.12 * g * (1 - i * 0.18), 0.003, rnd(0.03, 0.07));
+    tone(e, t + 0.05, out, "triangle", rnd(900, 1300) * p, 0.02 * g, 0.01, 0.05, rnd(700, 1000) * p);
+    return;
+  }
   if (v === 2) {
     tone(e, t, out, "sine", 110 * p, 0.35 * g, 0.004, 0.08, 60);
     burst(e, t, out, "lowpass", 1400, 0.7, 0.12 * g, 0.002, 0.04);

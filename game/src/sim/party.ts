@@ -6,6 +6,7 @@
  */
 import { HAPPY, happyHour, ITEMS } from "./items";
 import { SIPS } from "./carry";
+import { venueStyle } from "./venueStyle"; // (venues)
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
 
@@ -48,7 +49,7 @@ export function priceOf(s: SimState, id: ItemId, w: SimWorld): number {
   if ((def.intox ?? 0) <= 0) return def.price;
   const v = venueOf(s, w);
   let k = 1;
-  if (happyHour(v?.kind, hourOfDay(s))) k *= HAPPY;
+  if (happyHour(v ? venueStyle(v.kind, v.name) : undefined, hourOfDay(s))) k *= HAPPY; // (venues) by establishment style
   const n = v ? s.party?.regular[v.id] ?? 0 : 0;
   if (n >= 12) k *= 0.8;
   else if (n >= 5) k *= 0.9;

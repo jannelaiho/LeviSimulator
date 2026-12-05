@@ -9,6 +9,7 @@
  */
 import { clamp, rand } from "./state";
 import type { SimState, SimWorld, Vec3 } from "./types";
+import { bankAt, bankSupport } from "./snowBank"; // (banks)
 
 const G = 9.81;
 const N: Vec3 = { x: 0, y: 1, z: 0 };
@@ -60,7 +61,8 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   const road = !piste && w.isOnRoad(p.x, p.z);
   // clothes on snow: groomed / icy piste slides, roads are rough, off-piste powder swallows you
   let mu = piste ? 0.28 : road ? 0.5 : 0.5;
-  const sink = piste ? 0.04 : road ? 0.15 : 0.75; // ploughing through deep snow, per (m/s)
+  let sink = piste ? 0.04 : road ? 0.15 : 0.75; // ploughing through deep snow, per (m/s)
+  sink += 2.5 * bankAt(w, p.x, p.z); // (banks) head first into a snowbank: it stops you
   mu += 0.38 * clamp((t - 1.2) / 2, 0, 1); // hands and boots dig in
   if (tumbling) mu += 0.15;
   const ny = Math.max(0.2, N.y);
@@ -101,7 +103,7 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   p.vx = vx;
   p.vz = vz;
   p.vy = 0;
-  p.y = w.heightAt(p.x, p.z);
+  p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // (banks) lying in a snowbank, not under it
   p.grounded = true;
   return v;
 }
@@ -156,7 +158,7 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
     }
   } else {
     p.vx = p.vz = p.vy = 0;
-    p.y = w.heightAt(p.x, p.z);
+    p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // (banks)
     p.grounded = true;
     if (f.phase === 1 && f.pt >= f.lie) {
       f.phase = 2;

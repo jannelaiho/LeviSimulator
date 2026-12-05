@@ -1,5 +1,6 @@
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
+import { HAPPY_STYLES, type VenueStyle } from "./venueStyle"; // (venues)
 
 export interface ItemDef {
   name: string;
@@ -140,7 +141,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["The flask is empty. A true Lapland survival tool.", "Your grandfather would be proud. Your liver files a complaint.", "Empty. You shake it anyway. Twice."],
   },
   stew: {
-    name: "Lappish reindeer stew",
+    name: "Sautéed reindeer, mash & lingonberries", // (venues) poronkäristys
     price: 24,
     energy: 45,
     warmth: 15,
@@ -172,6 +173,258 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 9,
     lines: ["The pack has a picture of a sad lung on it. Very motivating.", "Lapland prices: each cigarette costs about as much as a reindeer sausage.", "The cashier hands them over without looking up. A silent judgement."],
   },
+  // ---------------------------------------------------------------- (venues) food: sobers you a little, gives energy
+  lohikeitto: {
+    name: "Salmon soup (lohikeitto) & rye bread",
+    price: 17,
+    energy: 30,
+    intox: -5,
+    fun: 1,
+    lines: ["Creamy salmon soup with dill. Your grandmother-in-another-life approves.", "There is a whole potato field in this soup. Perfect.", "You dunk the rye bread. Nobody stops you. Freedom."],
+  },
+  leipajuusto: {
+    name: "Leipäjuusto with cloudberry jam",
+    price: 12,
+    energy: 12,
+    intox: -2,
+    fun: 3,
+    lines: ["Squeaky cheese! It squeaks against your teeth like fresh snow.", "Warm squeaky cheese and cloudberry jam. Lapland's answer to crème brûlée.", "Cloudberries: the orange gold of the bogs. Worth the mosquitoes. (It's winter. No mosquitoes. Bonus.)"],
+  },
+  nieria: {
+    name: "Grilled Arctic char, dill potatoes",
+    price: 29,
+    energy: 40,
+    intox: -4,
+    fun: 2,
+    lines: ["The char was swimming under the ice yesterday. Today it's your best friend.", "Butter, dill, fish. The holy trinity of Lappish cooking.", "So fresh it nearly flops off the plate."],
+  },
+  poropizza: {
+    name: "Pororumba pizza (smoked reindeer, chanterelles)",
+    price: 15,
+    energy: 35,
+    intox: -5,
+    fun: 2,
+    lines: ["Smoked reindeer on a pizza. Italy has been informed. Italy is crying.", "You eat the whole pizza standing up, like a true après athlete.", "Chanterelles, reindeer, cheese. The forest, but melted."],
+  },
+  burger: {
+    name: "Reindeer burger & fries",
+    price: 17,
+    energy: 35,
+    intox: -5,
+    fun: 2,
+    lines: ["A reindeer burger. Somewhere a sleigh is one member short.", "Lingonberry mayo! A Finnish condiment revolution.", "You eat it in four bites. The fries in three."],
+  },
+  kebab: {
+    name: "Kebab & fries, garlic sauce",
+    price: 13,
+    energy: 32,
+    intox: -6,
+    fun: 2,
+    lines: ["Kebab at 2 a.m.: the true national dish, a taxi driver tells you.", "Garlic sauce on everything. Including, somehow, your hat.", "Your breath could now melt the avanto."],
+  },
+  makkaraperunat: {
+    name: "Makkaraperunat (sausage & fries, mustard)",
+    price: 9,
+    energy: 24,
+    intox: -5,
+    fun: 2,
+    lines: ["Sausage, fries, mustard, ketchup, regret. The Finnish nightcap.", "You eat it with a tiny wooden fork. It takes 40 minutes. Worth it.", "The grill cook nods: \"Good choice. Everyone's choice.\""],
+  },
+  atomi: {
+    name: "Atomi (meat pie, two sausages, everything)",
+    price: 7,
+    energy: 20,
+    intox: -4,
+    fun: 3,
+    lines: ["A deep-fried meat pie split open and stuffed with two sausages and every sauce. Nuclear.", "The Atomi detonates in your mouth. Your stomach files a complaint.", "Petrol-station haute cuisine. Three stars from the Michelan tyre guide."],
+  },
+  makkara: {
+    name: "Grilled sausage with mustard",
+    price: 5,
+    energy: 12,
+    intox: -2,
+    fun: 1,
+    lines: ["Sauna sausage, blistered on the stones. The only food a Finn will cook naked.", "Mustard, sausage, silence. Perfect.", "It's 60% sausage and 40% mystery. 100% delicious."],
+  },
+  korvapuusti: {
+    name: "Korvapuusti (cinnamon bun)",
+    price: 4,
+    energy: 10,
+    fun: 1,
+    lines: ["A cinnamon bun the size of your face. The name means 'slapped ear'. Nobody knows why.", "Cardamom, cinnamon, butter. Your mood: restored.", "Pearl sugar crunches like fresh snow."],
+  },
+  munkki: {
+    name: "Munkki (sugar doughnut)",
+    price: 4,
+    energy: 10,
+    fun: 1,
+    lines: ["Sugar on your nose, sugar on your jacket, sugar on your soul.", "A munkki and coffee. The national breakfast of people who skipped breakfast."],
+  },
+  mustikkapiirakka: {
+    name: "Blueberry pie & vanilla sauce",
+    price: 7,
+    energy: 14,
+    fun: 2,
+    lines: ["Wild Lapland blueberries. Your tongue is now purple. Very fashionable.", "Vanilla sauce, warm pie. You forgive the cold for a whole minute."],
+  },
+  pannukakku: {
+    name: "Oven pancake, strawberry jam & cream",
+    price: 10,
+    energy: 22,
+    intox: -2,
+    fun: 2,
+    lines: ["A square of oven pancake as thick as a ski boot sole. Glorious.", "Jam AND cream. The Finnish way of saying 'I love you'."],
+  },
+  karjalanpiirakka: {
+    name: "Karelian pie with egg butter",
+    price: 4,
+    energy: 10,
+    intox: -2,
+    lines: ["Rye crust, rice porridge, egg butter. Grandma-approved.", "It looks like a little boat. It sinks into your stomach like one."],
+  },
+  kaakao: {
+    name: "Hot cocoa & whipped cream",
+    price: 5,
+    energy: 8,
+    fun: 1,
+    lines: ["Cocoa with a cream mountain on top. Your inner child does a slalom.", "Whipped cream moustache acquired. Wear it proudly."],
+  },
+  patteri: {
+    name: "Patteri energy drink (blue, alarming)",
+    price: 4,
+    energy: 25,
+    lines: ["Tastes like a melted ski-wax gummy bear. Your eyes open wider than necessary.", "Your heart is now doing 160 bpm. The club's tempo exactly.", "Battery charged. Brain: not included."],
+  },
+  // ---------------------------------------------------------------- (venues) drinks
+  ipa: {
+    name: "Kaamos IPA (local craft beer)",
+    price: 10,
+    intox: 13,
+    fun: 3,
+    lines: ["Hoppy, bitter, cloudy. Like the polar night, but with grapefruit.", "The brewer at the bar watches you sip. You nod. He exhales.", "It tastes like a pine forest that went to university."],
+  },
+  stout: {
+    name: "Tunturi Stout (dark as January)",
+    price: 10,
+    intox: 14,
+    fun: 2,
+    lines: ["Black as kaamos, smooth as a groomed piste.", "A stout with a reindeer on the label. The reindeer looks tired. Relatable.", "Coffee, chocolate, beer. Three food groups."],
+  },
+  gt: {
+    name: "Napapiiri gin & tonic (lingonberry)",
+    price: 13,
+    intox: 13,
+    fun: 3,
+    lines: ["Arctic gin with lingonberries and a sprig of spruce. Sophisticated. You hold it with your pinky out.", "The ice cubes are from a local lake. Probably.", "Gin tonic: Lonkero's posh cousin."],
+  },
+  revontuli: {
+    name: "Revontuli cocktail (it glows, probably)",
+    price: 14,
+    intox: 14,
+    fun: 5,
+    lines: ["Green and purple swirls in a glass. Northern lights you can drink.", "Tastes like aurora and blue raspberry. You can see sounds.", "The cocktail glows under the UV lights. So do your teeth."],
+  },
+  vodkapatteri: {
+    name: "Vodka-Patteri (vodka + energy drink)",
+    price: 12,
+    intox: 13,
+    energy: 12,
+    fun: 4,
+    lines: ["Your heart is dancing faster than you are.", "Wide awake AND drunk. Science has gone too far.", "The tempo of the techno now matches your pulse."],
+  },
+  wine: {
+    name: "Glass of red wine",
+    price: 11,
+    intox: 11,
+    fun: 2,
+    lines: ["You swirl it. You sniff it. You have no idea what you're doing. Delicious.", "Notes of blackcurrant, oak and fireplace smoke.", "Red wine by the fire. Your ski jacket has never looked so classy."],
+  },
+  lakka: {
+    name: "Lakka (cloudberry liqueur)",
+    price: 9,
+    intox: 10,
+    fun: 3,
+    lines: ["Cloudberry liqueur: sweet, golden, dangerous. Like a Lappish summer in a tiny glass.", "Your grandma's favourite. Now yours. Kippis, mummo.", "Tastes like jam that learned to party."],
+  },
+  avec: {
+    name: "Kahvi avec (coffee + a cognac)",
+    price: 12,
+    intox: 9,
+    energy: 10,
+    fun: 2,
+    lines: ["Coffee with a cognac on the side. Awake and relaxed at the same time.", "The fireplace crackles. You feel like a retired ski champion.", "Very civilised. You almost put on a cardigan."],
+  },
+  // ---------------------------------------------------------------- (venues) seafood + Asian fusion
+  kingcrab: {
+    name: "King crab legs, garlic butter",
+    price: 42,
+    energy: 30,
+    intox: -5,
+    fun: 6,
+    lines: ["A crab leg longer than your forearm. You crack it like a ski pole. Worth every euro.", "Garlic butter on your chin, on your sleeve, on your soul.", "The crab came from the Barents Sea. It's further from home than you are."],
+  },
+  muikku: {
+    name: "Fried vendace (muikku), mash & dill",
+    price: 16,
+    energy: 25,
+    intox: -4,
+    fun: 2,
+    lines: ["Tiny crispy fish, eaten whole, heads and all. A Finn nods: you passed.", "Muikku: the popcorn of Finnish lakes.", "Fifty little fish look up at you. You eat them anyway."],
+  },
+  loimulohi: {
+    name: "Flame-grilled salmon (loimulohi)",
+    price: 27,
+    energy: 35,
+    intox: -4,
+    fun: 2,
+    lines: ["Salmon nailed to a plank and grilled by an open fire. Smoky, buttery, perfect.", "The salmon tastes of campfire. So does your hair now."],
+  },
+  whitewine: {
+    name: "Glass of white wine",
+    price: 11,
+    intox: 11,
+    fun: 2,
+    lines: ["Crisp, cold, goes with crab. You feel like a seafood sommelier.", "You swirl it like you know what 'minerality' means."],
+  },
+  ramen: {
+    name: "Reindeer ramen",
+    price: 19,
+    energy: 32,
+    intox: -6,
+    fun: 3,
+    lines: ["Rich broth, noodles, slices of smoked reindeer. Osaka meets Kittilä.", "You slurp loudly. In here it's polite. In Finland it's a scandal.", "The egg is perfectly jammy. You'd fight a bear for this bowl."],
+  },
+  sushi: {
+    name: "Arctic sushi (char & salmon)",
+    price: 24,
+    energy: 22,
+    intox: -3,
+    fun: 3,
+    lines: ["Arctic char nigiri. The wasabi is suspiciously Finnish horseradish.", "Eight pieces of sushi vanish in eight seconds."],
+  },
+  gyoza: {
+    name: "Gyoza with lingonberry dip",
+    price: 11,
+    energy: 15,
+    intox: -3,
+    fun: 2,
+    lines: ["Crispy dumplings with lingonberry dip. Fusion! Confusion! Delicious!", "You drop one with the chopsticks. It rolls under the table. You mourn it."],
+  },
+  baobun: {
+    name: "Bao buns, pulled reindeer",
+    price: 14,
+    energy: 18,
+    intox: -3,
+    fun: 2,
+    lines: ["A fluffy bun hugging pulled reindeer. Sorry, Rudolph. Thank you, Rudolph.", "Soft as fresh snow, twice as tasty."],
+  },
+  sake: {
+    name: "Warm sake",
+    price: 9,
+    intox: 10,
+    fun: 3,
+    lines: ["Warm rice wine in a tiny cup. Like glögi went on a gap year.", "Kanpai! (Kippis, but further east.)"],
+  },
   rental: {
     name: "Ski rental (day)",
     price: 45,
@@ -191,7 +444,7 @@ const act = (id: string, label: string): MenuEntry => ({ kind: "action", id, lab
 
 /** Happy hour: après-ski 15–18 at bars and clubs, drinks 30% off (sim/party.ts applies the same at the till). */
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
-  if (hour === undefined || (kind !== "bar" && kind !== "club")) return false;
+  if (hour === undefined || !kind || !HAPPY_STYLES.has(kind)) return false; // (venues) bar / club kinds + bar-like styles (karaoke, pub…)
   const h = ((hour % 24) + 24) % 24;
   return h >= 15 && h < 18;
 }
@@ -226,6 +479,56 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
       return [act("sauna", "Sit in the sauna"), item("beer"), item("cider"), item("lonkero"), item("water")];
     case "shop":
       return [item("water"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("flask"), item("smokes")];
+  }
+}
+
+/**
+ * (venues) Menu for an establishment style (src/sim/venueStyle.ts): 6–12 items each, then the party
+ * actions for bar-like places. With `hour`, drinks at happy-hour places show the discounted price.
+ */
+export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[] {
+  const hh = happyHour(style, hour);
+  const d = (id: ItemId): MenuEntry => {
+    const e = item(id);
+    if (hh && (ITEMS[id].intox ?? 0) > 0) {
+      e.price = Math.round(ITEMS[id].price * HAPPY);
+      e.label += " (happy hour!)";
+    }
+    return e;
+  };
+  const party = [act("kippis", "Round for the house! (€40)"), act("contest", "Drinking contest vs. a local (€20 stake)"), act("roulette", "Shot roulette (€12, one of six is evil)")];
+  switch (style) {
+    case "apres":
+    case "bar":
+      return [d("beer"), d("lonkero"), d("cider"), d("kossu"), d("salmari"), d("fisu"), d("jager"), d("teraglogi"), d("minttu"), d("kuohari"), d("metri"), item("water"), ...party, act("dance", "Dance in ski boots"), act("karaoke", "Karaoke")];
+    case "pub":
+      return [d("beer"), d("ipa"), d("stout"), d("cider"), d("lonkero"), d("jaloviina"), d("kossu"), d("vissy"), d("lakka"), item("makkaraperunat"), item("water"), ...party, act("karaoke", "Open-mic karaoke")];
+    case "karaoke":
+      return [d("beer"), d("lonkero"), d("cider"), d("gt"), d("revontuli"), d("kossu"), d("salmari"), d("jager"), d("kuohari"), d("metri"), item("water"), party[0], party[2], act("karaoke", "Karaoke"), act("dance", "Dance")];
+    case "club":
+    case "arena":
+      return [d("beer"), d("lonkero"), d("gt"), d("vodkapatteri"), d("revontuli"), d("kossu"), d("salmari"), d("jager"), d("gambina"), d("kuohari"), d("metri"), item("water"), party[0], party[2], act("dance", "Dance floor"), act("karaoke", "Karaoke")];
+    case "lappish":
+    case "restaurant":
+      return [item("stew"), item("lohikeitto"), item("nieria"), item("leipajuusto"), item("mustikkapiirakka"), item("glogi"), d("teraglogi"), d("beer"), d("wine"), d("lakka"), item("water")];
+    case "seafood":
+      return [item("kingcrab"), item("loimulohi"), item("muikku"), item("lohikeitto"), item("leipajuusto"), d("whitewine"), d("beer"), d("lakka"), item("water")];
+    case "asian":
+      return [item("ramen"), item("sushi"), item("gyoza"), item("baobun"), d("sake"), d("beer"), d("gt"), item("kaakao"), item("water")];
+    case "fastfood":
+      return [item("poropizza"), item("burger"), item("kebab"), item("makkaraperunat"), item("atomi"), item("patteri"), d("beer"), item("water")];
+    case "cafe":
+      return [item("coffee"), item("korvapuusti"), item("munkki"), item("mustikkapiirakka"), item("pannukakku"), item("karjalanpiirakka"), item("kaakao"), item("glogi"), d("minttu"), item("water")];
+    case "kiosk":
+      return [item("coffee"), item("munkki"), item("atomi"), item("makkaraperunat"), item("karjalanpiirakka"), item("patteri"), item("smokes"), item("water")];
+    case "hotel":
+      return [d("wine"), d("gt"), d("avec"), d("lakka"), d("jaloviina"), d("beer"), d("kuohari"), item("glogi"), item("coffee"), item("leipajuusto"), item("water")];
+    case "shop":
+      return [item("water"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("karjalanpiirakka"), item("makkara"), item("patteri"), item("flask"), item("smokes")];
+    case "sauna":
+      return [item("beer"), item("cider"), item("lonkero"), item("makkara"), item("water")];
+    default:
+      return venueMenu(style as VenueKind, hour);
   }
 }
 

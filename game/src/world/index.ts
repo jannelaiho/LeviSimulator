@@ -8,6 +8,7 @@ import { RoadSurface } from "./roads";
 import { Nature } from "./nature";
 import { Roadside } from "./roadside"; // (organic)
 import { WallDrifts } from "./wallDrifts"; // (organic)
+import { SnowBankField } from "./snowBanks"; // (banks) physical snowbanks / drifts
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { Town } from "./town";
@@ -21,6 +22,7 @@ import { VenueWindows } from "./venueWindows";
 import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";
 import { TOUCH } from "../ui/device"; // (mobile)
+import { BUDGET } from "../render/budget"; // (mobile)
 
 const BASE = "/world/";
 
@@ -92,7 +94,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
-  const terrain = buildTerrain(hf, tex, 2);
+  const terrain = buildTerrain(hf, tex, BUDGET.on ? BUDGET.terrainStep : 2); // (mobile) half-res mesh on phones (the near detail patch is unchanged)
   root.add(terrain.mesh, terrain.detail);
   terrain.uniforms.uSurf.value = buildSurfaceMask(features, half);
   terrain.uniforms.uLake.value = buildLakeMask(hf);
@@ -110,6 +112,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const lifts = new Lifts(hf, features, glow, lightSources);
   const pistes = new PisteExtras(hf, features, glow, lightSources);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
+  terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
   const venueWindows = new VenueWindows(town, features.venues);
@@ -122,6 +125,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const roadside = new Roadside(hf, features, queries); // (organic) plough marker poles, verge boulders
   const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms); // (organic) lee-side snow drifts
   root.add(wallDrifts.group); // (organic)
+  const bankField = new SnowBankField(hf, [props.group, wallDrifts.group]); // (banks) height grid from the bank / drift meshes
   root.add(roadside.group);
   forest.isBlocked = () => false; // release the placement mask
   const snowfall = new Snowfall();
@@ -185,6 +189,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     square: props.square,
   };
   console.info("[world] loaded", stats);
+  console.info("[world] snowbanks", { tiles: bankField.tileCount, tris: bankField.tris, ms: bankField.buildMs }); // (banks)
 
   return {
     meta,
@@ -202,6 +207,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     collide: (pos, radius) => queries.collide(pos, radius),
+    snowBankAt: (x, z) => bankField.depthAt(x, z), // (banks)
+    snowBanks: bankField, // (banks) debug
     shotBlocked: (x, z, h) => queries.shotBlocked(x, z, h),
     venueNear,
     liftNear,

@@ -195,6 +195,7 @@ export class Avatar {
       t.armOutR += flail * 0.8;
       t.shL += flail * 0.45;
       t.shR += flail * 0.35;
+      if (p.climb) bankClimb(t, p.climb, time); // (banks) clambering up a snowbank
       if (p.trip) tripStep(t, p, Math.min(1, p.trip.t / p.trip.dur), Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz, Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz);
       if (!p.grounded) {
         // on-foot jump: knees tucked, arms up
@@ -448,7 +449,7 @@ export class Avatar {
     this.gYaw = p.yaw;
     const tr = dy / dt;
     this.gTurn += ((Number.isFinite(tr) && Math.abs(tr) < 12 ? tr : 0) - this.gTurn) * (1 - Math.exp(-3 * dt)); // slow: mouse jitter shouldn't rock the body
-    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5);
+    const soft = Math.max(0, (snowSoftness(p.x, p.z) - 0.45) / 0.5, p.wade ?? 0); // (banks) high knees wading a bank
     this.gSoft += ((Number.isFinite(soft) ? soft : 0) - this.gSoft) * (1 - Math.exp(-3 * dt));
     this.gPhase = (this.gPhase + stridePhase(dist, this.gSpeed, this.gSoft)) % (Math.PI * 200);
   }
@@ -570,4 +571,24 @@ export function tripStep(t: Pose, _p: PlayerState, u: number, sf: number, sr: nu
   t.elbowL += 0.3 * k;
   t.elbowR += 0.3 * k;
   t.headPitch -= 0.2 * k;
+}
+
+/** (banks) Clambering up a high snowbank (PlayerState.climb 0..1): bent forward, a knee driven high to kick a
+ *  step, hands down on the bank in front. */
+export function bankClimb(t: Pose, k: number, time: number): void {
+  const c = Math.min(1, k);
+  const ph = Math.sin(time * 7);
+  t.torsoPitch += 0.55 * c;
+  t.headPitch -= 0.25 * c;
+  t.crouch = Math.max(t.crouch, 0.18 * c);
+  t.hipL += (0.7 + 0.5 * Math.max(0, ph)) * c;
+  t.hipR += (0.7 + 0.5 * Math.max(0, -ph)) * c;
+  t.kneeL += (0.8 + 0.6 * Math.max(0, ph)) * c;
+  t.kneeR += (0.8 + 0.6 * Math.max(0, -ph)) * c;
+  t.shL += (0.9 + 0.3 * Math.max(0, -ph)) * c;
+  t.shR += (0.9 + 0.3 * Math.max(0, ph)) * c;
+  t.elbowL += 0.3 * c;
+  t.elbowR += 0.3 * c;
+  t.armOutL += 0.2 * c;
+  t.armOutR += 0.2 * c;
 }

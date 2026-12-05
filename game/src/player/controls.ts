@@ -55,22 +55,28 @@ export class Controls {
   }
 
   get locked(): boolean {
-    if (TOUCH) return this.touchLock; // (mobile)
+    if (TOUCH || typeof this.canvas.requestPointerLock !== "function") return this.touchLock; // (mobile)
     return document.pointerLockElement === this.canvas;
   }
 
   lock(): void {
     if (TOUCH) return void (this.touchLock = true); // (mobile)
+    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = true); // (mobile) iOS: no Pointer Lock API
     if (!this.locked) {
       // requestPointerLock returns a promise in modern browsers; ignore failures (no user gesture)
-      const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
-      r?.catch?.(() => {});
+      try {
+        const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
+        r?.catch?.(() => {});
+      } catch {
+        /* (mobile) unsupported / not allowed */
+      }
     }
   }
 
   unlock(): void {
     if (TOUCH) return void (this.touchLock = false); // (mobile)
-    if (this.locked) document.exitPointerLock();
+    if (typeof this.canvas.requestPointerLock !== "function") return void (this.touchLock = false); // (mobile)
+    if (this.locked) document.exitPointerLock?.();
   }
 
   down(code: string): boolean {

@@ -14,6 +14,7 @@
  *   online:             drive.connectNet(net, commands)   (hop in as a passenger with other players)
  */
 import * as THREE from "three";
+import { vehicleBankRide } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
@@ -841,9 +842,11 @@ export class DriveSystem {
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     const rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const hl = sp.len * 0.42, hw = sp.wid * 0.45;
-    const hf = w.heightAt(x + fx * hl, z + fz * hl), hb = w.heightAt(x - fx * hl, z - fz * hl);
-    const hr = w.heightAt(x + rx * hw, z + rz * hw), hL = w.heightAt(x - rx * hw, z - rz * hw);
-    const y = Math.max((hf + hb) / 2, (hr + hL) / 2, w.heightAt(x, z) - 0.05);
+    // (banks) wheels / skis ride up onto snowbanks (same rule as the sim: sim/snowBank.ts vehicleBankRide)
+    const H = (px: number, pz: number) => w.heightAt(px, pz) + (w.snowBankAt ? vehicleBankRide(kind, w.snowBankAt(px, pz)) : 0);
+    const hf = H(x + fx * hl, z + fz * hl), hb = H(x - fx * hl, z - fz * hl);
+    const hr = H(x + rx * hw, z + rz * hw), hL = H(x - rx * hw, z - rz * hw);
+    const y = Math.max((hf + hb) / 2, (hr + hL) / 2, H(x, z) - 0.05);
     m.root.position.set(x, y, z);
     E.set(Math.atan2(hf - hb, hl * 2), yaw, Math.atan2(hr - hL, hw * 2), "YXZ");
     m.root.rotation.copy(E);

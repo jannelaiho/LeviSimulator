@@ -19,6 +19,8 @@ export interface SimWorld {
   isOnRoad(x: number, z: number): boolean;
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
   collide(pos: Vec3, radius: number): boolean;
+  /** (banks) metres of snowbank / drift snow above the terrain at x,z (0 = none); see sim/snowBank.ts. Optional: absent = no banks. */
+  snowBankAt?(x: number, z: number): number;
   liftPath(liftId: string): LiftPath | null;
   /** Walkable building interior by id (venue id or e.g. "mokki"); provided by src/interiors. */
   interior?(id: string): InteriorWorld | null;
@@ -104,6 +106,12 @@ export interface PlayerState {
   wobble?: number;
   /** (pee) going for a pee right now (sim/pee.ts; render hint too) */
   pee?: import("./pee").PeeAct | null;
+  /** (banks) 0..1 how deep you're wading in a snowbank (render hint: high knees, puffs, crunch; sim/snowBank.ts) */
+  wade?: number;
+  /** (banks) 0..1 clambering up a bank face (render hint: effort pose) */
+  climb?: number;
+  /** (banks) trip-into-a-bank cooldown (s) */
+  bankHit?: number;
 }
 
 export interface Stats {
@@ -201,7 +209,12 @@ export type ItemId =
   | "kuohari"
   | "metri"
   | "pontikka"
-  | "flask";
+  | "flask"
+  // (venues) per-establishment menus (src/sim/items.ts, src/sim/venueStyle.ts)
+  | "lohikeitto" | "leipajuusto" | "nieria" | "poropizza" | "burger" | "kebab" | "makkaraperunat" | "atomi" | "makkara"
+  | "korvapuusti" | "munkki" | "mustikkapiirakka" | "pannukakku" | "karjalanpiirakka" | "kaakao" | "patteri"
+  | "ipa" | "stout" | "gt" | "revontuli" | "vodkapatteri" | "wine" | "lakka" | "avec"
+  | "kingcrab" | "muikku" | "loimulohi" | "whitewine" | "ramen" | "sushi" | "gyoza" | "baobun" | "sake";
 
 export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
 

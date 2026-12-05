@@ -20,7 +20,8 @@ import * as THREE from "three";
 import type { World } from "../types";
 import type { Command, InteriorWorld, SimState, ToastKind } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
-import { ITEMS, venueMenu } from "../sim/items";
+import { ITEMS, styleMenu, venueMenu } from "../sim/items";
+import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
@@ -120,6 +121,31 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   tv: ["Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)", "Ski jumping replays. A man in the corner says \"I could do that\" for the fourth time."],
   towel: ["You grab a towel. It is small. It is very, very small.", "Towel acquired. In Finland it's mostly decorative."],
   bell: ["Ding! The receptionist looks up slowly. \"Yes?\" You panic and ask about the weather. \"Cold.\""],
+  // (venues)
+  coat: [
+    "Coat check: €3. Your jacket gets number 666. The attendant doesn't smile. Neither does the jacket.",
+    "\"Narikka is mandatory.\" You hand over your jacket, two mittens, a buff, a hat and a single ski pole. You get one ticket.",
+    "The coat check is a mountain of identical black jackets. Good luck at 3 a.m.",
+  ],
+  slots: [
+    "You feed the slot machine a euro. Three lemons. It pays out a euro. Net result: you are older.",
+    "Cherry, cherry, reindeer. So close. The machine spits your euro back out of pity.",
+    "The machine plays a fanfare for nobody. You won €0. The fanfare was free.",
+  ],
+  quiz: [
+    "PUB QUIZ THURSDAY. Q1: how many words do Finns have for slush? A: yes.",
+    "The beer list is chalked in three handwritings. One of them is clearly drunk.",
+    "Last week's quiz winners: \"Team Hangover\". Runner-up: \"Team Still Drunk\".",
+  ],
+  songbook: [
+    "The song book: 4,000 songs. 3,000 of them are Finnish tangos. 999 are power ballads. One is the birthday song.",
+    "Someone has written \"NOT AGAIN\" next to every ballad about final countdowns.",
+    "You find a song called 'Lumihanki Love'. The request slip already has 6 names on it.",
+  ],
+  tank: [
+    "Three king crabs stare back at you. One raises a claw. You decide it's a wave.",
+    "A sign on the tank: \"PLEASE DO NOT NAME THE CRABS.\" Someone has named them Pekka, Pirkko and Kalevi.",
+  ],
   dj: ["You request a song. The DJ nods, keeps playing the same beat. Respect.", "\"Can you play something Finnish?\" The DJ plays a techno remix of a polka. The floor goes wild."],
 };
 
@@ -468,9 +494,11 @@ export class InteriorSystem {
       }
     }
     if (it.seat >= 0) return best ?? { kind: "stand" };
+    const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // (venues) ordering beats a nearby stool…
     e.lay.seats.forEach((st, i) => {
       if (this.life.seatsTaken.has(i)) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
+      if (order && d > 0.45) return; // …unless you're standing right at the stool
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
       if (d > r) return;
       const sc = (d / r) * 0.5; // seats win when you're right next to them
@@ -502,6 +530,11 @@ export class InteriorSystem {
     return `<b>E</b>: ${esc(label)}${tail}`;
   }
 
+  /** (venues) a random staff line for a menu */
+  private pickLine(lines: string[]): string {
+    return lines[Math.floor(this.rnd.next() * lines.length) % lines.length];
+  }
+
   private itemsMenu(ids: ItemId[]): MenuEntry[] {
     return ids.map((id) => ({ kind: "item" as const, id, label: ITEMS[id].name, price: ITEMS[id].price }));
   }
@@ -529,16 +562,27 @@ export class InteriorSystem {
     switch (p.kind) {
       case "exit":
         return this.exit();
-      case "bar":
-        return H.openMenu(lay.name, "at the bar", venueMenu(kind === "club" ? "club" : "bar", hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), kind === "club" ? "The bartender leans in: \"WHAT CAN I GET YOU?\" (It's loud.)" : "The bartender polishes a glass and raises one eyebrow. That's Finnish for \"What'll it be?\"");
+      case "bar": {
+        // (venues) the menu and the bartender's line follow the establishment style (sim/venueStyle.ts)
+        const st = lay.style ?? (kind === "club" ? "club" : "apres");
+        const copy = STYLE_COPY[st];
+        const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
+        return H.openMenu(lay.name, sub, styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), this.pickLine(copy.line));
+      }
       case "counter": {
         if (kind === "hotel") return H.openMenu(lay.name, "reception", this.itemsMenu(["coffee", "water", "glogi"]), "\"Welcome! Breakfast is 7–10, the sauna is on floor -1, the lift is on your left. It mostly works.\"");
         if (kind === "rental") return H.openMenu(lay.name, "rental counter", venueMenu("rental"), "\"Boot size?\" the teenager asks, without looking up from a phone.");
-        if (kind === "shop") return H.openMenu(lay.name, "checkout", venueMenu("shop"), "\"Bag? Points card? Salmiakki?\" the cashier recites, in one breath.");
-        return H.openMenu(lay.name, kind === "cafe" ? "café counter" : "order food", venueMenu(kind === "cafe" ? "cafe" : "restaurant").filter((m) => m.kind === "item"), kind === "cafe" ? "\"Coffee? Pulla? Both is the correct answer.\"" : "\"The reindeer is very fresh today.\" You decide not to ask how fresh.");
+        if (kind === "shop") return H.openMenu(lay.name, "checkout", styleMenu("shop"), "\"Bag? Points card? Salmiakki?\" the cashier recites, in one breath."); // (venues)
+        // (venues) restaurant / café / fast food / kiosk menus by style
+        const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
+        const copy = STYLE_COPY[st];
+        return H.openMenu(lay.name, copy.sub, styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"), this.pickLine(copy.line));
       }
       case "fridge":
-        return H.openMenu(lay.name, kind === "sauna" ? "beer cooler (honesty box)" : "fridges", this.itemsMenu(["beer", "lonkero", "water"]), kind === "sauna" ? "A sign: \"SAUNAOLUT. Pay in the box. Finland trusts you.\"" : "The fridge hums the song of its people.");
+        // (venues) the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
+        if (kind === "sauna") return H.openMenu(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), "A sign: \"SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you.\"");
+        if (lay.style === "fastfood" || lay.style === "kiosk") return H.openMenu(lay.name, "drinks fridge", this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]), "The fridge hums. A sticker says: \"NO ALCOHOL AFTER 21 — (except, apparently, here)\".");
+        return H.openMenu(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
       case "minibar":
         return H.openMenu(lay.name, "minibar (hotel prices, sorry)", this.itemsMenu(["beer", "lonkero", "jager", "water"]), "A tiny fridge. A tiny price list. Enormous prices.");
       case "party":
@@ -589,7 +633,7 @@ export class InteriorSystem {
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
-        H.push({ type: "pee", indoors: true }); // (pee) empties the bladder (src/sim/pee.ts); the jokes stay
+        H.push({ type: "pee", indoors: true, busy: kind === "bar" || kind === "club" }); // (pee) empties the bladder (src/sim/pee.ts; busy: a late-night queue); the jokes stay
         if (kind === "club") {
           this.music.sfx("knock");
           return say("toilet");
@@ -702,6 +746,8 @@ export class InteriorSystem {
       // shots are downed at the counter; take-away drinks go into your hand (sim/carry.ts)
       this.hasCup = 40;
       this.startAnim("drink", 2.2);
+    } else if (def && (def.intox ?? 0) <= 0 && (def.energy ?? 0) > 0 && !SIPS[e.id as ItemId]) {
+      this.startAnim("eat", 3); // (venues) food: a few bites at the counter (life.ts eatOverlay)
     }
   }
 

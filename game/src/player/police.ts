@@ -68,7 +68,10 @@ export class PoliceGlue {
     o.unseen = q ? q.unseen : 99;
     o.lx = q ? q.lx : p.x;
     o.lz = q ? q.lz : p.z;
-    o.driving = p.mode === "drive";
+    // (police) the drive-pursuit van is handling it (a stop in progress, or right there after you got out):
+    // the on-foot force stands down instead of sending a second van
+    const dpo = s.drive?.police ?? null;
+    o.driving = p.mode === "drive" || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
     o.playerDown = (s.brawl?.downT ?? 0) > 0 || p.mode === "crashed";
     o.drunk = s.stats.intox / 100;
     o.talk = !!q?.talk && !o.driving;

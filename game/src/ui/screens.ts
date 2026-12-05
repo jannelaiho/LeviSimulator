@@ -68,7 +68,7 @@ export class HelpScreen {
     // Short on purpose: the prompt at the bottom of the screen always says what E / Q do right now.
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run · on skis: W pushes, S brakes · in a car: drive"],
-      ["Space", "Jump · handbrake · shot ski: drink on \"now\""],
+      ["Space", "Jump · handbrake · shot ski: drink on \"KIPPIS\" (green zone)"],
       ["E / hold E", "Do the obvious thing (enter, talk, ride, get in, pick up) · hold: brush / push a car"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put down"],
       ["F / G", "Punch (hold F: haymaker) · shove · gun: G aim, F fire (hold for more)"],
@@ -77,6 +77,7 @@ export class HelpScreen {
       ["T", "Chat"],
       ["U / K", "Online: go to / skip what other players are up to · accept / decline an invite (invite them: phone → WhatsSnow)"], // (social)
       ["E at a game", "Darts & arm wrestling (bar games room) · ice fishing (lake hut) · mölkky (by the square) · Esc quits"], // (minigames)
+      ["E when you need to", "Pee · WASD writes in the snow · E or Space: zip up"], // (pee)
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];

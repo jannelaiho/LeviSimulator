@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
+import { hiDetail, quality } from "../render/quality"; // (hdport)
 
 export class Heightfield {
   readonly n: number;
@@ -96,6 +97,10 @@ export interface TerrainUniforms {
   /** Centre (snapped camera x/z) and half size of the near-field detail patch; 0 = off. */
   uOff: { value: THREE.Vector2 };
   uDetailR: { value: number };
+  /** (hdport) 1 on the High tier (see hiDetail()): ploughed shoulders, trodden yards / paths with footprints. */
+  uHiDetail: { value: number };
+  /** (hdport) village square plaza (x, z, radius m) for trodden snow on High; radius 0 = none. */
+  uHiSquare: { value: THREE.Vector3 };
 }
 
 /** GLSL: terrain height from the R32F height texture (uHeight, uN, uCell, uHalf): bilinear like heightAt, and the coarse (step 2) mesh. */
@@ -125,8 +130,55 @@ varying vec3 vWN;
 uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
 uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
 uniform vec2 uOff;
+uniform float uHiDetail; // (hdport)
+uniform vec3 uHiSquare; // (hdport)
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float nz(vec2 p) { return texture2D(uDetail, p).r; }
+`;
+
+/**
+ * (hdport) High tier only (uHiDetail, a uniform branch: Low / Medium / phones skip it entirely).
+ * Ploughed shoulder: a packed, slightly darker band with grit just outside the road ribbons (roads.ts draws the
+ * road itself, its slush ruts are in ROAD_F there). Trodden snow in yards, on footpath fringes and on the square:
+ * packed, a touch greyer, with soft footprint dimples.
+ */
+const HI_GROUND_F = `
+// (hdport) High-tier ground detail
+if (uHiDetail > 0.5 && dist < 320.0) {
+  float hk = (1.0 - smoothstep(220.0, 320.0, dist)) * (1.0 - lake);
+  // ploughed shoulder: road field is ~0 a metre or so beyond the ribbon edge, ragged with noise
+  float shJ = (n3 - 0.5) * 0.018 + (nz(wp / 0.9) - 0.5) * 0.01;
+  float sh = smoothstep(0.003, 0.03 + shJ, road) * (1.0 - pcov) * hk;
+  float grit = smoothstep(0.66, 0.8, nz(wp / 0.33) * 0.65 + n3 * 0.35) * nearF;
+  vec3 shC = col * vec3(0.84, 0.83, 0.83) * (0.95 + 0.1 * nz(wp / 1.4));
+  shC = mix(shC, vec3(0.34, 0.3, 0.26), grit * 0.45);
+  col = mix(col, shC, sh * 0.8);
+  surfN.xz *= 1.0 - sh * 0.7;
+  // trodden snow: yards, footpath fringes and the village square
+  float sqd = uHiSquare.z > 0.0 ? length(wp - uHiSquare.xy) / uHiSquare.z : 9.0;
+  float plaza = (1.0 - smoothstep(0.6, 1.0, sqd + (n1 - 0.5) * 0.35)) * off * (0.75 + 0.25 * n3);
+  float trod = clamp(max(max(yt, pm), plaza) * hk * (1.0 - sh), 0.0, 1.0);
+  if (trod > 0.0) {
+    col = mix(col, col * vec3(0.9, 0.9, 0.915) * (0.94 + 0.12 * nz(wp / 2.7)), trod * 0.85);
+    // soft footprints: one rotated oval per 0.45 m cell, about half the cells used, faded when sub-pixel
+    vec2 fq = wp / 0.45;
+    vec2 fc = floor(fq);
+    float fh = hsh(fc + 17.0);
+    float fa = hsh(fc + 5.3) * 6.2832;
+    vec2 fd = fract(fq) - (vec2(hsh(fc + 3.1), hsh(fc + 7.7)) * 0.36 + 0.32);
+    fd = mat2(cos(fa), sin(fa), -sin(fa), cos(fa)) * fd;
+    float fel = length(fd / vec2(0.24, 0.12));
+    float faa = (1.0 - smoothstep(0.08, 0.2, fwidth(fq.x) + fwidth(fq.y))) * nearF;
+    float fon = step(0.45, fh) * smoothstep(0.3, 0.55, nz(wp / 3.3) * 0.7 + trod * 0.5) * faa * trod;
+    float dent = (1.0 - smoothstep(0.55, 1.0, fel)) * fon;
+    float rim = smoothstep(0.85, 1.05, fel) * (1.0 - smoothstep(1.05, 1.35, fel)) * fon;
+    col *= 1.0 - dent * 0.11 + rim * 0.04;
+    surfN.xz += fd * dent * 1.4 * (1.0 - fel);
+    // grey-brown grit carried in on boots near doors and in the busiest spots
+    float dirt = smoothstep(0.72, 0.84, nz(wp / 0.5) * 0.6 + nz(wp / 5.0) * 0.4) * smoothstep(0.55, 0.9, trod) * nearF;
+    col = mix(col, vec3(0.36, 0.33, 0.3), dirt * 0.3);
+  }
+}
 `;
 
 /** Surface detail: snow variation, groomed pistes, ski tracks, moguls, ice, roads, footpaths, lakes, fell top. */
@@ -264,7 +316,7 @@ float pm = smoothstep(0.0, 0.3, fpath) * (1.0 - rmask) * (1.0 - pcov);
 if (pm > 0.0) {
   col = mix(col, col * vec3(0.92, 0.93, 0.96), pm * 0.6);
 }
-// ---- frozen lakes: snow over ice, wind-swept blue ice with cracks, kick-sled tracks
+${HI_GROUND_F}// ---- frozen lakes: snow over ice, wind-swept blue ice with cracks, kick-sled tracks
 if (lake > 0.0) {
   col = mix(col, vec3(0.85, 0.89, 0.95) * (0.95 + 0.1 * n1), lake * 0.7);
   float ice = smoothstep(0.6, 0.66, nz(wp / 40.0) * 0.65 + nz(wp / 7.0) * 0.35);
@@ -304,6 +356,7 @@ function terrainMaterial(texture: THREE.Texture, u: TerrainUniforms, detail: THR
     Object.assign(shader.uniforms, {
       uGlowMap: u.uGlowMap, uGlowStrength: u.uGlowStrength, uSurf: u.uSurf, uLake: u.uLake,
       uForest: u.uForest, uForestGain: u.uForestGain, uYard: u.uYard, uOff: u.uOff, uDetailR: u.uDetailR,
+      uHiDetail: u.uHiDetail, uHiSquare: u.uHiSquare, // (hdport)
       uDetail: { value: detail }, uHalf: { value: half }, uIsBase: { value: isDetail ? 0 : 1 },
     });
     let vs = shader.vertexShader.replace("#include <common>", "#include <common>\n" + COMMON_V);
@@ -417,7 +470,10 @@ export function buildTerrain(
     uYard: { value: null },
     uOff: { value: new THREE.Vector2() },
     uDetailR: { value: 0 },
+    uHiDetail: { value: hiDetail() ? 1 : 0 }, // (hdport)
+    uHiSquare: { value: new THREE.Vector3() }, // (hdport)
   };
+  quality.onChange(() => (uniforms.uHiDetail.value = hiDetail() ? 1 : 0)); // (hdport)
   const detailTex = makeDetailTexture();
   const mesh = new THREE.Mesh(geo, terrainMaterial(texture, uniforms, detailTex, hf.half, null, null));
   mesh.name = "terrain";

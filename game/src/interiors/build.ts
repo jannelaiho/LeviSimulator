@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { GeoBag, LedWall, menuTexture, signTexture, SkiTv, viewTexture, type MatClass } from "./geo";
 import { Rand, type InteriorLayout, type Prop, type Room } from "./layout";
-import { venueMenu, ITEMS } from "../sim/items";
+import { styleMenu, ITEMS } from "../sim/items"; // (venues) menus by establishment style
+import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { BOARD_R, dartboardTexture } from "./dartboard"; // (bargames)
 import type { VenueKind } from "../types";
 
@@ -91,7 +92,7 @@ function shell(c: Ctx, rm: Room): void {
     return;
   }
   b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
-  if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop") {
+  if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") { // (venues) Grilli: fast-food / kiosk tiles
     // tiles
     const t = rm.name === "Shop" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
@@ -765,16 +766,20 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 1.5, p.z - 1.1, w - 0.6, 0.04, 0.2, "#8a8e92");
   },
   menuBoard(c, p) {
-    const kind = (p.s ?? "restaurant") as VenueKind;
-    const lines: [string, string][] = venueMenu(kind)
+    // (venues) p.s = establishment style (or the old venue kind): the board lists that menu
+    const style = p.s ?? "restaurant";
+    const lines: [string, string][] = styleMenu(style)
       .filter((e) => e.kind === "item")
-      .map((e) => [ITEMS[e.id as keyof typeof ITEMS].name, `€${e.price}`]);
+      .map((e) => [ITEMS[e.id as keyof typeof ITEMS].name.replace(/ \(.*\)$/, ""), `€${e.price}`]);
     const w = p.w ?? 2, h = p.h ?? 1;
+    const lit = p.c2 === "lit"; // fast-food lightbox
     c.b.push(p.x, p.y ?? 1.8, p.z, p.yaw);
-    c.b.box(0, -0.05, 0.02, w + 0.1, h + 0.1, 0.04, "#5a3a22");
+    c.b.box(0, -0.05, 0.02, w + 0.1, h + 0.1, 0.04, lit ? "#1a1a1a" : "#5a3a22");
+    if (lit) c.b.box(0, h + 0.05, -0.01, w + 0.1, 0.03, 0.03, p.c ?? "#ffd23a", "glow");
     c.b.pop();
     const [x, z] = wpos(p, 0, -0.01);
-    plane(c, menuTexture(kind === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA", lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
+    const title = (STYLE_COPY as Record<string, { board: string }>)[style]?.board ?? (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA");
+    plane(c, menuTexture(title, lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
   },
   pastryCase(c, p) {
     const b = c.b;
@@ -1207,7 +1212,13 @@ const PROPS: Record<string, PropFn> = {
     const b = c.b;
     const w = p.w ?? 8;
     b.push(p.x, 0, p.z, p.yaw);
-    b.box(0, 0, 0, w, 2.1, 0.8, "#e8ecec");
+    // (venues) body behind the doors (was a solid block hiding the bottles), dark lit interior, side panels
+    b.box(0, 0, 0.25, w, 2.1, 0.3, "#e8ecec");
+    b.box(0, 0.12, 0.05, w - 0.06, 1.9, 0.1, "#2a3036");
+    for (const sx of [-1, 1]) b.box(sx * (w / 2 - 0.03), 0, -0.15, 0.06, 2.1, 0.5, "#e8ecec");
+    b.box(0, 0, -0.15, w, 0.12, 0.5, "#d0d4d4");
+    b.box(0, 2.02, -0.15, w, 0.08, 0.5, "#d0d4d4");
+    b.box(0, 1.98, -0.4, w - 0.1, 0.1, 0.02, "#ffffff", "glow");
     for (let x = -w / 2 + 0.6; x < w / 2 - 0.3; x += 1.0) {
       b.box(x, 0.15, -0.38, 0.92, 1.8, 0.02, "#d8f0ff", "glass");
       for (let y = 0.3; y < 1.9; y += 0.35)
@@ -1274,6 +1285,277 @@ const PROPS: Record<string, PropFn> = {
   },
 };
 
+
+// ------------------------------------------------------------------ (venues) props for the establishment styles
+const VENUE_PROPS: Record<string, PropFn> = {
+  /** beer-hall table (length w along local x) */
+  longTable(c, p) {
+    const b = c.b;
+    const w = p.w ?? 2.4, d = p.d ?? 0.8, col = p.c ?? "#7a5230";
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0.72, 0, w, 0.05, d, col);
+    for (const s of [-1, 1]) {
+      b.box(s * (w / 2 - 0.3), 0, 0, 0.08, 0.72, d - 0.2, shade(col, 0.7));
+      b.box(s * (w / 2 - 0.3), 0.05, 0, 0.1, 0.06, d - 0.1, shade(col, 0.6));
+    }
+    // half-drunk tuoppis
+    for (let x = -w / 2 + 0.35; x < w / 2 - 0.2; x += 0.45 + c.r.next() * 0.3) {
+      const z = (c.r.chance(0.5) ? 1 : -1) * 0.2;
+      b.cyl(x, 0.77, z, 0.04, 0.15, "#cfe6f0", 6, "glass");
+      b.cyl(x, 0.78, z, 0.035, 0.08 + c.r.next() * 0.05, "#d9961a", 6);
+    }
+    b.pop();
+  },
+  /** high-backed wooden booth: table in the middle, benches on local ±z */
+  booth(c, p) {
+    const b = c.b;
+    const w = p.w ?? 1.2, wood = p.c ?? "#4e3220", cush = p.c2 ?? "#2a1a10";
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0.72, 0, w - 0.1, 0.05, 0.7, shade(wood, 1.15));
+    b.box(0, 0, 0, 0.12, 0.72, 0.12, shade(wood, 0.6));
+    for (const s of [-1, 1]) {
+      b.box(0, 0, s * 0.62, w, 0.4, 0.45, shade(wood, 0.85));
+      b.box(0, 0.4, s * 0.62, w - 0.06, 0.06, 0.42, cush);
+      b.box(0, 0, s * 0.93, w, 1.25, 0.1, wood);
+      b.box(0, 1.25, s * 0.93, w + 0.04, 0.05, 0.14, shade(wood, 0.7));
+    }
+    b.pop();
+  },
+  /** ski boots on the floor along a wall + a helmet / goggles shelf above (front = local -z) */
+  bootRow(c, p) {
+    const b = c.b;
+    const w = p.w ?? 2, n = p.n ?? 5;
+    b.push(p.x, 0, p.z, p.yaw);
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + 0.5) * (w / n);
+      const col = c.r.pick(["#111111", "#f0f0f0", "#d62828", "#2a6fdb", "#ffd23a", "#3a3a3a"]);
+      for (const s of [-1, 1]) {
+        b.box(x + s * 0.07, 0, -0.02, 0.11, 0.07, 0.3, "#222");
+        b.box(x + s * 0.07, 0.07, 0.02, 0.12, 0.3, 0.2, col);
+        b.box(x + s * 0.07, 0.2, -0.085, 0.13, 0.02, 0.03, "#c0c4c8");
+      }
+    }
+    b.box(0, 1.45, 0.05, w, 0.04, 0.26, "#5a3a22");
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + (i + 0.5) * (w / n);
+      b.sphere(x, 1.6, 0.05, 0.14, c.r.pick(BRIGHT), 8, "solid", 0.85);
+      b.box(x, 1.58, -0.08, 0.2, 0.06, 0.03, c.r.pick(["#ff7a1a", "#2fb3e8", "#c8c8d8"]), "glow");
+    }
+    b.pop();
+  },
+  barrel(c, p) {
+    const b = c.b;
+    const y = p.y ?? 0;
+    b.cyl(p.x, y, p.z, 0.36, 0.9, "#6a4424", 12, "solid", 0.92);
+    for (const k of [0.1, 0.45, 0.8]) b.cyl(p.x, y + k, p.z, 0.375, 0.04, "#2a2a2a", 12);
+    b.cyl(p.x + 0.0, y + 0.3, p.z + 0.36, 0.03, 0.08, "#b08a40", 6, "solid", 1, Math.PI / 2);
+  },
+  /** karaoke lyric screen: dark frame with a blue glow edge (text: a "sign" plane on top) */
+  lyricScreen(c, p) {
+    const b = c.b;
+    const w = p.w ?? 3, h = p.h ?? 1.5;
+    b.push(p.x, p.y ?? 1.2, p.z, p.yaw);
+    b.box(0, 0, 0.02, w + 0.16, h + 0.16, 0.06, "#0a0a10");
+    b.box(0, -0.04, 0.0, w + 0.24, 0.04, 0.04, "#2fd6ff", "glow");
+    b.box(0, h + 0.16, 0.0, w + 0.24, 0.04, 0.04, "#2fd6ff", "glow");
+    b.pop();
+  },
+  /** floor monitor wedge on the stage, facing the singer (front = local -z) */
+  monitor(c, p) {
+    const b = c.b;
+    b.push(p.x, p.y ?? 0, p.z, p.yaw);
+    b.box(0, 0, 0, 0.9, 0.32, 0.45, "#151515", "solid", -0.35);
+    b.box(0, 0.2, -0.16, 0.7, 0.16, 0.02, "#3a6aff", "glow", -0.35);
+    b.pop();
+  },
+  /** truss with stage cans */
+  stageLights(c, p) {
+    const b = c.b;
+    const w = p.w ?? 4, y = p.y ?? 3.4;
+    b.box(p.x, y - 0.12, p.z, w, 0.1, 0.1, "#333");
+    const cols = ["#ff3fa4", "#2fd6ff", "#ffd23a", "#9a4bff", "#36ff7a"];
+    for (let i = 0; i < 5; i++) {
+      const x = p.x - w / 2 + 0.3 + i * ((w - 0.6) / 4);
+      b.cyl(x, y - 0.42, p.z, 0.09, 0.28, "#1a1a1a", 8);
+      b.cyl(x, y - 0.44, p.z, 0.075, 0.02, cols[i], 8, "glow");
+    }
+  },
+  songbook(c, p) {
+    const b = c.b;
+    const y = p.y ?? 0.76;
+    b.box(p.x, y, p.z, 0.32, 0.06, 0.42, "#1a1a2a");
+    b.box(p.x, y + 0.06, p.z, 0.26, 0.01, 0.36, "#ff3fa4", "glow");
+    b.box(p.x + 0.25, y, p.z + 0.1, 0.12, 0.02, 0.08, "#f0f0f0"); // pen + request slips
+  },
+  /** window ledge with stools in front (stools are separate props) */
+  ledge(c, p) {
+    const b = c.b;
+    const w = p.w ?? 3;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 1.02, 0, w, 0.05, 0.42, p.c ?? "#d8d0c0");
+    b.box(0, 0, 0.15, w, 1.02, 0.08, shade(p.c ?? "#d8d0c0", 0.7));
+    for (let x = -w / 2 + 0.4; x < w / 2; x += 0.9) b.box(x, 1.07, -0.05, 0.12, 0.002, 0.12, "#f4f4f4"); // napkins
+    b.pop();
+  },
+  /** fast-food line behind the counter: fryer, flat-top, sausage roller, extractor hood (front = local -z) */
+  grill(c, p) {
+    const b = c.b;
+    const w = p.w ?? 3;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, w, 0.9, 0.7, "#b8bcc0");
+    // fryer (two baskets)
+    for (const s of [0, 1]) {
+      const x = -w / 2 + 0.3 + s * 0.32;
+      b.box(x, 0.9, -0.05, 0.28, 0.02, 0.4, "#c8a040");
+      b.box(x, 0.92, -0.32, 0.04, 0.04, 0.2, "#222");
+    }
+    // flat-top with burgers / sausages
+    b.box(0, 0.9, 0, Math.min(1.2, w - 1.4), 0.04, 0.55, "#2a2a2a");
+    for (let i = 0; i < 4; i++) b.cyl(-0.35 + i * 0.24, 0.94, -0.05 + (i % 2) * 0.15, 0.07, 0.025, "#6a3a1e", 8);
+    // sausage roller
+    for (let i = 0; i < 4; i++) b.cyl(w / 2 - 0.45, 0.98, -0.18 + i * 0.1, 0.022, 0.4, "#b8562a", 6, "solid", 1, 0, Math.PI / 2);
+    b.box(w / 2 - 0.45, 0.9, 0, 0.5, 0.05, 0.5, "#c0c4c8");
+    b.box(0, 1.85, 0.05, w, 0.45, 0.6, "#c8ccd0"); // hood
+    b.box(0, 1.83, -0.2, w - 0.2, 0.03, 0.04, "#ffe8b0", "glow");
+    b.pop();
+  },
+  pizzaOven(c, p) {
+    const b = c.b;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, 1.4, 0.9, 1.1, "#8a5a3a");
+    b.sphere(0, 0.9, 0.05, 0.7, "#b0563a", 12, "solid", 0.65);
+    b.box(0, 0.95, -0.5, 0.5, 0.28, 0.12, "#ff7a2a", "glow");
+    b.cyl(0.35, 1.25, 0.25, 0.1, 0.9, "#555", 8);
+    b.pop();
+  },
+  /** heated display on the counter: meat pies, sausages, a sad lonely munkki */
+  hotCase(c, p) {
+    const b = c.b;
+    const y = p.y ?? 1.05;
+    b.box(p.x, y, p.z, 0.9, 0.04, 0.45, "#c0c4c8");
+    b.box(p.x, y + 0.04, p.z, 0.9, 0.36, 0.45, "#ffe0a0", "glass");
+    for (let i = 0; i < 5; i++) b.box(p.x - 0.32 + i * 0.16, y + 0.06, p.z, 0.12, 0.06, 0.2, i % 2 ? "#c8843a" : "#a8602a");
+    b.box(p.x, y + 0.38, p.z, 0.86, 0.02, 0.4, "#ffcf6a", "glow");
+  },
+  slotMachine(c, p) {
+    const b = c.b;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, 0.6, 1.0, 0.5, "#1a1a2a");
+    b.box(0, 1.0, 0.05, 0.6, 0.6, 0.4, "#2a2a4a");
+    b.box(0, 1.15, -0.16, 0.48, 0.34, 0.02, "#ffd23a", "glow");
+    for (let i = 0; i < 3; i++) b.box(-0.15 + i * 0.15, 1.2, -0.175, 0.1, 0.22, 0.01, c.r.pick(["#e8412c", "#3ac46a", "#2fb3e8"]), "glow");
+    b.box(0, 1.6, 0.05, 0.62, 0.12, 0.42, "#e8412c", "glow");
+    b.box(0, 0.95, -0.22, 0.5, 0.05, 0.1, "#c0c4c8");
+    b.cyl(0.33, 1.05, 0, 0.02, 0.35, "#c0c4c8", 6);
+    b.sphere(0.33, 1.42, 0, 0.045, "#e8412c", 6);
+    b.pop();
+  },
+  /** bottle-return machine (pantti) */
+  pantti(c, p) {
+    const b = c.b;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, 0.9, 1.9, 0.6, "#e8ecec");
+    b.box(0, 1.0, -0.31, 0.22, 0.22, 0.02, "#111");
+    b.box(0, 1.35, -0.31, 0.5, 0.22, 0.02, "#3ac46a", "glow");
+    b.box(0, 1.65, -0.31, 0.8, 0.12, 0.02, "#2a6fdb");
+    b.pop();
+  },
+};
+
+Object.assign(VENUE_PROPS, {
+  /** live king-crab tank (front = local -z) */
+  crabTank(c: Ctx, p: Prop) {
+    const b = c.b;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, 1.8, 0.7, 0.8, "#2a2a30");
+    b.box(0, 0.7, 0, 1.7, 0.08, 0.7, "#d8c8a0");
+    b.box(0, 0.78, 0, 1.7, 0.85, 0.7, "#3a8ac8", "glass");
+    for (let i = 0; i < 3; i++) {
+      const x = -0.55 + i * 0.55, z = (i % 2 ? 0.12 : -0.1);
+      b.sphere(x, 0.86, z, 0.14, "#c8402a", 8, "solid", 0.45);
+      for (let k = -2; k <= 2; k++) if (k) b.box(x + k * 0.09, 0.8, z, 0.03, 0.03, 0.42, "#a8301e", "solid", 0, k * 0.25);
+    }
+    b.box(0, 1.63, 0, 1.8, 0.1, 0.8, "#2a2a30");
+    b.box(0, 1.6, -0.41, 1.7, 0.03, 0.02, "#9ae0ff", "glow");
+    for (let i = 0; i < 5; i++) b.sphere(-0.7 + i * 0.35, 1.0 + (i % 3) * 0.2, 0.2, 0.025, "#e8f6ff", 4, "glass");
+    b.pop();
+  },
+  /** fishing net with cork floats on a wall (front = local -z) */
+  fishNet(c: Ctx, p: Prop) {
+    const b = c.b;
+    const w = p.w ?? 2, hh = 1.0;
+    b.push(p.x, p.y ?? 1.6, p.z, p.yaw);
+    for (let x = -w / 2; x <= w / 2 + 1e-3; x += 0.2) b.box(x, -hh / 2, -0.02, 0.012, hh, 0.012, "#c8b890");
+    for (let y = -hh / 2; y <= hh / 2 + 1e-3; y += 0.2) b.box(0, y, -0.02, w, 0.012, 0.012, "#c8b890");
+    for (let x = -w / 2 + 0.2; x < w / 2; x += 0.45) b.sphere(x, hh / 2, -0.05, 0.06, c.r.pick(["#e8412c", "#f0f0f0", "#ffd23a"]), 6);
+    b.box(w / 2 - 0.3, -hh / 2 - 0.25, -0.06, 0.28, 0.28, 0.05, "#f0f0f0");
+    b.box(w / 2 - 0.3, -hh / 2 - 0.25, -0.09, 0.14, 0.14, 0.02, "#e8412c");
+    b.pop();
+  },
+  /** red paper lantern hanging from the ceiling (p.y = ceiling height) */
+  paperLantern(c: Ctx, p: Prop) {
+    const b = c.b;
+    const top = p.y ?? 3;
+    b.box(p.x, top - 0.6, p.z, 0.01, 0.6, 0.01, "#222");
+    b.cyl(p.x, top - 0.66, p.z, 0.08, 0.06, "#111", 8);
+    b.sphere(p.x, top - 0.9, p.z, 0.22, "#ff3a2a", 10, "glow", 1.25);
+    b.cyl(p.x, top - 1.2, p.z, 0.08, 0.05, "#111", 8);
+    b.box(p.x, top - 1.35, p.z, 0.02, 0.15, 0.02, "#ffd23a");
+  },
+  /** split fabric curtain at the kitchen pass (p.y = top) */
+  noren(c: Ctx, p: Prop) {
+    const b = c.b;
+    const w = p.w ?? 2.4, top = p.y ?? 2;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, top, 0, w + 0.1, 0.04, 0.04, "#3a2416");
+    for (let i = 0; i < 4; i++) b.box(-w / 2 + w / 8 + (i * w) / 4, top - 0.45, 0.0, w / 4 - 0.04, 0.45, 0.01, i % 2 ? "#1a2a5a" : "#22346a");
+    b.box(0, top - 0.25, -0.01, 0.3, 0.12, 0.01, "#f4f0e0");
+    b.pop();
+  },
+  /** finished wooden back for a free-standing back bar (hotel lobby) */
+  backPanel(c: Ctx, p: Prop) {
+    const b = c.b;
+    const w = p.w ?? 2, hh = p.h ?? 2.2;
+    b.push(p.x, 0, p.z, p.yaw);
+    b.box(0, 0, 0, w + 0.1, hh, 0.05, p.c ?? "#4a2e1a");
+    for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) b.box(x, 0.15, -0.03, 0.5, hh - 0.4, 0.02, shade(p.c ?? "#4a2e1a", 1.2));
+    b.box(0, hh, 0, w + 0.16, 0.06, 0.12, "#c9a25a");
+    b.pop();
+  },
+} as Record<string, PropFn>);
+
+/** (venues) laser fan over the club dance floor: one extra mesh, swept and strobed on the beat */
+function lasers(c: Ctx, p: Prop): void {
+  const bag = new GeoBag();
+  const n = p.n ?? 10;
+  const cols = ["#36ff7a", "#36ff7a", "#ff2fae", "#2fd6ff"];
+  for (let i = 0; i < n; i++) {
+    const a = -0.9 + (i / (n - 1)) * 1.8;
+    bag.geo(laserBeam(), 0, 0, 0, cols[i % cols.length], "additive", a);
+  }
+  const grp = new THREE.Group();
+  grp.position.set(p.x, p.y ?? 3, p.z);
+  grp.rotation.y = p.yaw ?? 0;
+  grp.add(bag.build(mats()));
+  c.root.add(grp);
+  c.b.box(p.x, (p.y ?? 3) - 0.1, p.z, 0.3, 0.2, 0.3, "#222");
+  const base = p.yaw ?? 0;
+  c.anims.push(({ t, beat }) => {
+    grp.rotation.y = base + Math.sin(t * 0.6) * 0.5;
+    grp.rotation.x = 0.35 + Math.sin(t * 1.3) * 0.2;
+    grp.visible = beat > 0.25 || Math.floor(t * 4) % 3 !== 0;
+  });
+}
+let _beam: THREE.BufferGeometry | null = null;
+function laserBeam(): THREE.BufferGeometry {
+  if (!_beam) {
+    _beam = new THREE.BoxGeometry(0.02, 0.02, 9);
+    _beam.translate(0, 0, -4.5);
+  }
+  return _beam;
+}
+VENUE_PROPS.lasers = lasers;
+
 // ------------------------------------------------------------------ build
 export function buildInterior(lay: InteriorLayout): BuiltInterior {
   const root = new THREE.Group();
@@ -1291,7 +1573,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t];
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t]; // (venues)
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

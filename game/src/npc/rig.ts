@@ -906,6 +906,7 @@ const NPC_TIME = { value: 0 };
 export function crowdMaterial(glow: { value: number }): THREE.MeshStandardMaterial {
   // PBR with per-vertex roughness (nylon shells a little glossy, knit / fur matte, goggle lenses shiny)
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 });
+  m.defines = { ...(m.defines ?? {}), STYLE_RIM: "" }; // (style) rim light against the sky (render/style.ts)
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uNpcGlow = glow;
     sh.uniforms.uNpcTime = NPC_TIME;

@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { rng } from "./util";
 import { weather } from "../render/weather"; // snow amount / wind / particle budget
+import { quality } from "../render/quality"; // (style) near-flake layer on Medium / High
 
 const FOG_PARS_V = "#include <fog_pars_vertex>";
 const FOG_V = "#include <fog_vertex>";
@@ -62,6 +63,7 @@ export class Snowfall {
           // fade near the box edge and very close to the lens; thin out by density
           float edge = 1.0 - smoothstep(B * 0.3, B * 0.5, length(p.xz - uCam.xz));
           vA = edge * smoothstep(0.4, 2.0, d) * step(seed, uDensity);
+
         }`,
       fragmentShader: `
         uniform float uBright;
@@ -78,10 +80,70 @@ export class Snowfall {
     this.points.frustumCulled = false;
     this.points.renderOrder = 20;
     this.points.name = "snowfall";
+    this.near = this.nearLayer(); // (style)
+    this.points.add(this.near.points);
+  }
+
+  // ---- (style) near layer: a few hundred big, soft, slowly tumbling flakes in a small box around the lens
+  private near: { points: THREE.Points; mat: THREE.ShaderMaterial; count: number };
+  private nearLayer(): { points: THREE.Points; mat: THREE.ShaderMaterial; count: number } {
+    const count = 420, B = 10; // 10 divides the far layer's 60 m drift wrap: no jumps
+    const r = rng(29);
+    const pos = new Float32Array(count * 3);
+    const seed = new Float32Array(count);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = r() * B;
+      pos[i * 3 + 1] = r() * B;
+      pos[i * 3 + 2] = r() * B;
+      seed[i] = r();
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uScale: { value: 400 }, uBright: { value: 1 }, uAmt: { value: 1 } },
+      vertexShader: `
+        attribute float seed;
+        uniform float uTime, uScale, uAmt;
+        uniform vec3 uCam, uWind;
+        varying float vA;
+        void main() {
+          float B = ${B.toFixed(1)};
+          vec3 p = position + vec3(uWind.x, -(0.45 + seed * 0.35) * uTime, uWind.z);
+          p.x += sin(uTime * (0.5 + seed) + seed * 40.0) * 0.5;
+          p.z += cos(uTime * (0.4 + seed) + seed * 30.0) * 0.5;
+          p = mod(p - uCam + B * 0.5, vec3(B)) - B * 0.5 + uCam;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          float d = -mv.z;
+          gl_PointSize = clamp(uScale * (0.05 + seed * 0.05) / max(d, 0.3), 1.0, 64.0);
+          // out of focus close to the lens: fade in from 0.7 m, out towards the box edge
+          vA = smoothstep(0.7, 1.6, d) * (1.0 - smoothstep(B * 0.3, B * 0.5, length(p - uCam))) * step(seed, uAmt);
+        }`,
+      fragmentShader: `
+        uniform float uBright;
+        varying float vA;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float r = length(c);
+          // a soft painted disc with a slightly brighter rim (like a bokeh blob in key art)
+          float a = smoothstep(0.5, 0.3, r) * (0.75 + 0.25 * smoothstep(0.15, 0.4, r));
+          gl_FragColor = vec4(vec3(0.9, 0.94, 1.0) * uBright, a * vA * 0.55);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    });
+    const points = new THREE.Points(g, mat);
+    points.frustumCulled = false;
+    points.renderOrder = 21;
+    points.name = "snowfall-near";
+    return { points, mat, count };
   }
 
   setNight(n: number): void {
     this.mat.uniforms.uBright.value = 1.0 - 0.3 * n;
+    this.near.mat.uniforms.uBright.value = 0.85 - 0.3 * n; // (style)
   }
 
   /** `exposure` 0..1: how windy/exposed the camera is (fell top). */
@@ -103,6 +165,17 @@ export class Snowfall {
     this.points.visible = n > 0;
     u.uDensity.value = 1;
     u.uScale.value = viewportH * 0.5 * (1 + 0.9 * weather.snow); // big wet flakes in heavy snow
+    // (style) near layer follows the same snow amount and wind
+    const nu = this.near.mat.uniforms;
+    const on = quality.spec.nearSnow && n > 0;
+    this.near.points.visible = on;
+    if (on) {
+      nu.uTime.value = this.time;
+      (nu.uCam.value as THREE.Vector3).copy(camera.position);
+      (nu.uWind.value as THREE.Vector3).copy(drift);
+      nu.uAmt.value = Math.min(1, amt * 1.4);
+      nu.uScale.value = viewportH * 0.5;
+    }
   }
 }
 

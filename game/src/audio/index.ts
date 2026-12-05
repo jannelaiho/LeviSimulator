@@ -855,8 +855,9 @@ export class GameAudio {
         step = Math.floor(this.stepDist / 0.7);
       }
       if (step !== this.lastStep && spd > 0.3 && spd < 15) {
-        const variant = inside ? 2 : p.onRoad ? 0 : p.pisteId ? 3 : 1;
-        this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5, pitch: rnd(0.92, 1.08) });
+        const wade = inside ? 0 : p.wade ?? 0; // (banks) wading a snowbank: deep crunchy steps
+        const variant = wade > 0.15 ? 4 : inside ? 2 : p.onRoad ? 0 : p.pisteId ? 3 : 1;
+        this.play("step", null, { variant, gain: 0.35 + clamp01(spd / 6) * 0.5 + wade * 0.3, pitch: rnd(0.92, 1.08) });
       }
       this.lastStep = step;
       if (spd > 4.2) this.runT += dt;

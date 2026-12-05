@@ -8,6 +8,7 @@
  * Prop yaw: rotation about +y of an object whose front faces -z (yaw PI = faces south, -PI/2 = east).
  */
 import { arena } from "./arena";
+import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
 
 export type InteriorKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna" | "cabin";
 
@@ -57,7 +58,9 @@ export interface Seat {
 export type PointKind =
   | "exit" | "bar" | "counter" | "dance" | "stage" | "bed" | "kiuas" | "jukebox" | "toilet" | "lift"
   | "avanto" | "minibar" | "dryer" | "window" | "vip" | "rack" | "boots" | "salmiakki" | "fridge"
-  | "party" | "tv" | "fire" | "bell" | "towel" | "shelf" | "dj" | "band" | "mosh";
+  | "party" | "tv" | "fire" | "bell" | "towel" | "shelf" | "dj" | "band" | "mosh"
+  /** (venues) club coat check, gas-station slot machine, pub quiz board, song book, crab tank */
+  | "coat" | "slots" | "quiz" | "songbook" | "tank";
 export interface Point {
   kind: PointKind;
   x: number;
@@ -127,6 +130,8 @@ export interface InteriorLayout {
   spawn: { x: number; z: number; yaw: number };
   /** default music style for the procedural soundtrack */
   music: string;
+  /** (venues) establishment style (src/sim/venueStyle.ts): picks the menu, staff lines and decor */
+  style?: VenueStyle;
 }
 
 // ------------------------------------------------------------------ rng
@@ -262,9 +267,19 @@ export interface LayoutInput {
   area: number;
   /** "your hotel" etc. */
   own?: boolean;
+  /** (venues) establishment style; derived from kind + name when absent */
+  style?: VenueStyle;
 }
 
 export function makeLayout(inp: LayoutInput): InteriorLayout {
+  // (venues) the establishment style (après bar / pub / karaoke / pizza place / kiosk ...) shapes the room
+  const style = inp.style ?? venueStyle(inp.kind, inp.name);
+  const lay = makeLayoutKind({ ...inp, style });
+  lay.style = style;
+  return lay;
+}
+
+function makeLayoutKind(inp: LayoutInput): InteriorLayout {
   const seed = hashStr(inp.id + ":" + inp.kind);
   const r = new Rand(seed);
   // size proportional to the building footprint, within sensible limits
@@ -276,8 +291,13 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
       if (/areena|arena/i.test(inp.name)) return arena(inp, r, seed); // live band hall (interiors/arena.ts)
       return club(inp, r, seed, sz(15, 19, 0.55), sz(12, 14, 0.45));
     case "restaurant":
+      // (venues) a karaoke bar is a bar; pizza / burger places get the grill; café-restaurants the café
+      if (inp.style === "karaoke") return bar(inp, r, seed, sz(13, 17, 0.6), sz(10, 12.5, 0.45));
+      if (inp.style === "fastfood") return fastfood(inp, r, seed, sz(10, 13, 0.5), sz(8.5, 10, 0.4), false);
+      if (inp.style === "cafe") return restaurant(inp, r, seed, sz(9, 12, 0.5), sz(8, 9.5, 0.4), true);
       return restaurant(inp, r, seed, sz(11, 16, 0.55), sz(9, 12, 0.42), false);
     case "cafe":
+      if (inp.style === "kiosk") return fastfood(inp, r, seed, sz(10, 12, 0.5), sz(8.5, 9.5, 0.4), true); // (venues) petrol-station grill
       return restaurant(inp, r, seed, sz(9, 12, 0.5), sz(8, 9.5, 0.4), true);
     case "hotel":
       return hotel(inp, r, seed, sz(12, 16, 0.4), sz(10, 12, 0.35));
@@ -328,11 +348,20 @@ function toiletRoom(l: L, x0: number, z0: number, x1: number, z1: number, doorZ:
 }
 
 // ------------------------------------------------------------------ BAR
+/**
+ * Bars come in three styles (venues): the après-ski barn (long beer-hall tables, boots and helmets by the
+ * door, a stage and a dance floor), the pub (dark wood, booths, a beer list, an open-mic corner) and the
+ * karaoke bar (a wide stage with lyric screens, sofas facing it). All keep the counter, the games room
+ * (darts / arm wrestling), the WC and a "stage" point (karaoke night in events/karaoke.ts finds it).
+ */
 function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): InteriorLayout {
   const l = new L(r);
-  const h = 3.4;
-  const wood = r.pick(["#8a5a35", "#7d5232", "#94633b"]);
-  l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, "#5e3d24", wood, "#4b2f1b", { logs: true });
+  const style = inp.style === "pub" || inp.style === "karaoke" ? inp.style : "apres";
+  const pub = style === "pub", kara = style === "karaoke";
+  const h = kara ? 3.6 : 3.4;
+  const wood = pub ? r.pick(["#4e3220", "#553522", "#4a2f1d"]) : r.pick(["#8a5a35", "#7d5232", "#94633b"]);
+  if (kara) l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, "#1d1626", r.pick(["#2e2140", "#2a1d3a", "#33204a"]), "#120c1a");
+  else l.room("Bar", -W / 2, -D / 2, W / 2, D / 2, h, pub ? "#3a2416" : "#5e3d24", wood, pub ? "#2e1c10" : "#4b2f1b", { logs: !pub });
   const doorX = -W / 2 + 2.6;
   exitDoor(l, doorX, D);
   // coat hooks by the door
@@ -340,82 +369,158 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
 
   // --- bar counter along the north wall
   const cx0 = -W / 2;
-  const cx1 = Math.min(-W / 2 + 1.2 + W * 0.5, W / 2 - 4.2);
+  const cx1 = Math.min(-W / 2 + 1.2 + W * 0.5, W / 2 - (kara ? 5.6 : 4.2));
   const cz = -D / 2 + 2.1;
   const L_ = cx1 - cx0;
-  l.prop("counter", (cx0 + cx1) / 2, cz, { w: L_, d: 0.7, h: 1.1, c: "#6a3f22", c2: "#3b2414" });
+  l.prop("counter", (cx0 + cx1) / 2, cz, { w: L_, d: 0.7, h: 1.1, c: kara ? "#241a30" : pub ? "#3e2414" : "#6a3f22", c2: kara ? "#ff3fa4" : pub ? "#24150b" : "#3b2414" });
   l.solid((cx0 + cx1) / 2, cz, L_, 0.75);
   l.solid(cx1 - 0.3, (-D / 2 + cz) / 2, 0.6, cz + D / 2); // flap closing the staff area
-  l.prop("backbar", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.25, { w: L_ - 1.2, h: 2.4 });
-  l.prop("taps", (cx0 + cx1) / 2 + 0.6, cz - 0.1, { y: 1.1, n: 4 });
-  l.prop("sign", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.08, { y: 2.85, w: 2.6, h: 0.55, s: inp.name.toUpperCase().slice(0, 22), c: "#ffcf6a", c2: "#2a1608", yaw: FACE.south });
-  for (let i = 0; i < 3; i++) l.prop("pendant", cx0 + 1.3 + i * (L_ - 2) / 2, cz, { y: h, c: "#ffb347" });
+  l.prop("backbar", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.25, { w: L_ - 1.2, h: 2.4, c2: kara ? "#3a1d4a" : undefined });
+  l.prop("taps", (cx0 + cx1) / 2 + 0.6, cz - 0.1, { y: 1.1, n: pub ? 8 : 4 });
+  l.prop("sign", (cx0 + cx1) / 2 + 0.3, -D / 2 + 0.08, { y: 2.85, w: 2.6, h: 0.55, s: inp.name.toUpperCase().slice(0, 22), c: kara ? "#ff9ad8" : "#ffcf6a", c2: kara ? "#1a0e24" : "#2a1608", yaw: FACE.south });
+  for (let i = 0; i < 3; i++) l.prop("pendant", cx0 + 1.3 + i * (L_ - 2) / 2, cz, { y: h, c: pub ? "#9adf8a" : kara ? "#ff9ad8" : "#ffb347" });
   const nStools = Math.max(4, Math.floor((L_ - 1.2) / 0.85));
   for (let i = 0; i < nStools; i++) {
     const sx = cx0 + 1.0 + i * ((L_ - 1.6) / (nStools - 1));
-    l.prop("stool", sx, cz + 0.85, { c: "#2b2b2b" });
+    l.prop("stool", sx, cz + 0.85, { c: pub ? "#4a2a18" : "#2b2b2b" });
     l.seatNpc(sx, cz + 0.85, 0, STOOL_Y, "stool", i === 1 || i === nStools - 2 ? 2 : 0.05 + r.next() * 0.75, "regular"); // two stools stay free for you
   }
   l.point("bar", (cx0 + cx1) / 2, cz + 0.85, Math.max(1.6, L_ / 2), "Order at the bar");
   l.spot((cx0 + cx1) / 2 - 0.8, -D / 2 + 1.15, PI, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(cx0 + 1.2, -D / 2 + 1.15, PI, "staff", 0.55, "bartender", { outfit: "staff" });
   // standing drinkers at the end of the bar
-  l.spot(cx1 + 0.6, cz + 0.3, H_PI + 0.4, "drink", 0.3, "skier", { outfit: "ski" });
+  l.spot(cx1 + 0.6, cz + 0.3, H_PI + 0.4, "drink", 0.3, pub ? "local" : "skier", { outfit: pub ? "local" : "ski" });
   l.spot(cx1 + 0.9, cz + 1.2, PI * 0.8, "talk", 0.45, "skier", { outfit: "ski" });
 
-  // --- stage + karaoke (NE corner)
-  const sx0 = W / 2 - 3.4;
-  const sz1 = -D / 2 + 2.6;
+  // --- stage (NE corner): après = band / karaoke stage, pub = small open-mic corner, karaoke = wide stage with lyric screens
+  const sw = kara ? 5.2 : pub ? 2.6 : 3.4;
+  const sd = kara ? 3.0 : pub ? 2.0 : 2.6;
+  const sx0 = W / 2 - sw;
+  const sz1 = -D / 2 + sd;
+  const scx = (sx0 + W / 2) / 2;
   l.platforms.push({ x0: sx0, z0: -D / 2, x1: W / 2, z1: sz1, h: 0.35 });
-  l.prop("stage", (sx0 + W / 2) / 2, (-D / 2 + sz1) / 2, { w: W / 2 - sx0, d: sz1 + D / 2, h: 0.35 });
-  l.prop("micStand", (sx0 + W / 2) / 2, sz1 - 0.8, { y: 0.35 });
+  l.prop("stage", scx, (-D / 2 + sz1) / 2, { w: W / 2 - sx0, d: sz1 + D / 2, h: 0.35 });
+  l.prop("micStand", scx, sz1 - 0.8, { y: 0.35 });
   l.prop("speaker", sx0 + 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
   l.prop("speaker", W / 2 - 0.4, -D / 2 + 0.45, { y: 0.35, yaw: PI });
-  l.prop("neon", (sx0 + W / 2) / 2, -D / 2 + 0.07, { y: 2.6, s: "KARAOKE", c: "#ff3fa4", w: 2.2, h: 0.5, yaw: FACE.south });
-  l.point("stage", (sx0 + W / 2) / 2, sz1 - 0.9, 1.5, "Grab the mic (karaoke)");
-  l.spot((sx0 + W / 2) / 2 + 0.3, sz1 - 1.0, 0, "sing", 0.7, "singer", { y: 0.35, outfit: "ski" });
+  if (kara) {
+    // lyric screen on the back wall + a monitor facing the singer, song book on a lectern
+    l.prop("lyricScreen", scx, -D / 2 + 0.06, { y: 1.15, w: 3.2, h: 1.5, yaw: FACE.south });
+    l.prop("sign", scx, -D / 2 + 0.1, { y: 1.9, w: 3.0, h: 1.3, s: "♪ LEVI, LEVI, OI LEVI ♪", c: "#ffffff", c2: "#1a2a8a", yaw: FACE.south });
+    l.prop("monitor", scx, sz1 - 0.25, { y: 0.35, yaw: PI });
+    l.prop("neon", scx, -D / 2 + 0.07, { y: 3.05, s: "KARAOKE", c: "#ff3fa4", w: 3.0, h: 0.6, yaw: FACE.south });
+    l.prop("stageLights", scx, sz1 - 0.3, { y: h - 0.05, w: sw - 0.6 });
+  } else l.prop("neon", scx, -D / 2 + 0.07, { y: pub ? 2.5 : 2.6, s: "KARAOKE", c: "#ff3fa4", w: pub ? 1.8 : 2.2, h: 0.5, yaw: FACE.south }); // pink KARAOKE: karaoke night points players at it
+  l.point("stage", scx, sz1 - 0.9, kara ? 2.0 : 1.5, pub ? "Open-mic karaoke" : "Grab the mic (karaoke)");
+  l.spot(scx + 0.3, sz1 - 1.0, 0, "sing", 0.7, "singer", { y: 0.35, outfit: "ski" });
 
-  // --- dance floor in front of the stage
-  const dx = W / 2 - 2.1;
-  const dz = -D / 2 + 4.6;
-  l.prop("rug", dx, dz, { w: 3.4, d: 3.2, c: "#3a2b2b", c2: "#c49a5a", y: 0.005 });
-  l.point("dance", dx, dz, 1.7, "Dance in ski boots");
-  for (let i = 0; i < 6; i++) l.spot(dx + r.range(-1.2, 1.2), dz + r.range(-1.1, 1.1), r.range(-PI, PI), "dance", 0.35 + i * 0.1, "dancer", { outfit: r.chance(0.6) ? "ski" : "street" });
-  l.light(dx, h - 0.4, dz - 1, "#ff6fb8", 5, 9, "disco");
-
-  // --- fireplace on the west wall with fur armchairs
-  const fz = Math.min(0.6, D / 2 - 3.2);
-  l.prop("fireplace", -W / 2 + 0.45, fz, { yaw: FACE.west });
-  l.solid(-W / 2 + 0.45, fz, 0.9, 1.8);
-  l.prop("antlers", -W / 2 + 0.06, fz, { y: 2.6, yaw: FACE.west });
-  for (const s of [-1, 1]) {
-    const ax = -W / 2 + 2.2;
-    const az = fz + s * 1.0;
-    const yaw = H_PI - s * 0.5;
-    l.prop("armchair", ax, az, { yaw, c: "#6b2f2a" });
-    l.prop("fur", ax, az, { yaw, y: 0.45 });
-    l.seatNpc(ax, az, yaw, 0.45, "armchair", 0.25 + r.next() * 0.5, "local");
+  // --- in front of the stage: dance floor (après, karaoke) or booths (pub)
+  const dx = W / 2 - (kara ? 2.6 : 2.1);
+  const dz = -D / 2 + sd + (kara ? 1.9 : 2.0);
+  if (pub) {
+    // two high-backed wooden booths
+    for (const s of [-1, 1]) {
+      const bx = dx + s * 0.72;
+      l.prop("booth", bx, dz, { w: 1.2, c: wood, c2: "#2a1a10" });
+      l.solid(bx, dz, 1.2, 0.7);
+      l.solid(bx, dz - 0.95, 1.2, 0.2);
+      l.solid(bx, dz + 0.95, 1.2, 0.2);
+      l.seatNpc(bx, dz - 0.62, PI, 0.45, "bench", 0.2 + r.next() * 0.6, "local");
+      l.seatNpc(bx, dz + 0.62, 0, 0.45, "bench", 0.3 + r.next() * 0.6, "regular");
+      l.prop("candle", bx, dz, { y: 0.76 });
+    }
+    l.prop("pendant", dx, dz, { y: h, c: "#9adf8a" });
+  } else {
+    l.prop("rug", dx, dz, { w: kara ? 3.8 : 3.4, d: kara ? 2.6 : 3.2, c: kara ? "#2a1a3a" : "#3a2b2b", c2: kara ? "#ff3fa4" : "#c49a5a", y: 0.005 });
+    l.point("dance", dx, dz, 1.7, kara ? "Dance like nobody's filming" : "Dance in ski boots");
+    for (let i = 0; i < (kara ? 4 : 6); i++) l.spot(dx + r.range(-1.2, 1.2), dz + r.range(-1.0, 1.0), r.range(-PI, PI), "dance", 0.35 + i * 0.1, "dancer", { outfit: r.chance(0.6) ? "ski" : "street" });
   }
-  l.light(-W / 2 + 1.0, 0.9, fz, "#ff8a2a", 7, 10, "flicker");
+  l.light(pub ? dx : scx, h - 0.4, pub ? dz : sz1 - 0.6, pub ? "#ffb35a" : "#ff6fb8", pub ? 3 : 5, 9, pub ? undefined : "disco");
 
-  // --- tables in the south half
+  // --- west wall: fireplace with fur armchairs (après, pub); karaoke: a long sofa facing the stage
+  const fz = Math.min(0.6, D / 2 - 3.2);
+  if (!kara) {
+    l.prop("fireplace", -W / 2 + 0.45, fz, { yaw: FACE.west });
+    l.solid(-W / 2 + 0.45, fz, 0.9, 1.8);
+    l.prop("antlers", -W / 2 + 0.06, fz, { y: 2.6, yaw: FACE.west });
+    for (const s of [-1, 1]) {
+      const ax = -W / 2 + 2.2;
+      const az = fz + s * 1.0;
+      const yaw = H_PI - s * 0.5;
+      l.prop("armchair", ax, az, { yaw, c: pub ? "#3a4a2a" : "#6b2f2a" });
+      l.prop("fur", ax, az, { yaw, y: 0.45 });
+      l.seatNpc(ax, az, yaw, 0.45, "armchair", 0.25 + r.next() * 0.5, "local");
+    }
+    l.light(-W / 2 + 1.0, 0.9, fz, "#ff8a2a", 7, 10, "flicker");
+  } else {
+    l.prop("sofa", -W / 2 + 0.5, fz, { yaw: -H_PI, w: 2.6, c: "#6a1a4a" });
+    l.solid(-W / 2 + 0.5, fz, 0.8, 2.6);
+    for (let i = 0; i < 3; i++) l.seatNpc(-W / 2 + 0.65, fz - 0.8 + i * 0.8, -H_PI, 0.45, "sofa", 0.15 + i * 0.25, "patron");
+    l.prop("coffeeTable", -W / 2 + 1.6, fz, { w: 0.7, d: 1.2 });
+    l.solid(-W / 2 + 1.6, fz, 0.7, 1.2);
+    l.prop("songbook", -W / 2 + 1.6, fz - 0.2, { y: 0.45 });
+    l.point("songbook", -W / 2 + 2.3, fz, 1.0, "Browse the song book");
+    l.prop("neon", -W / 2 + 0.07, fz, { y: 2.4, s: "♪ SING IT ♪", c: "#5ef0ff", w: 1.8, h: 0.5, yaw: FACE.west });
+    l.light(-W / 2 + 1.5, 2.6, fz, "#9a4bff", 4, 8, "pulse");
+  }
+
+  // --- tables in the south half: après = long beer-hall tables with benches (one table dancer), others = round tables
   const tz = D / 2 - 2.4;
-  const txs: number[] = [];
-  for (let x = -W / 2 + 4.6; x < W / 2 - 2.0; x += 2.9) txs.push(x);
-  txs.forEach((x, i) => l.table(x, i % 2 ? tz - 0.5 : tz, i % 2 ? 2 : 4, { round: r.chance(0.5), top: "#6e4527", pBase: 0.1 }));
+  if (style === "apres") {
+    const x0 = -W / 2 + 4.3, x1 = W / 2 - 2.3;
+    const n = Math.max(1, Math.floor((x1 - x0 + 0.7) / 3.1));
+    const len = Math.min(3.0, (x1 - x0 - (n - 1) * 0.7) / n);
+    const off = (x1 - x0 - (n * len + (n - 1) * 0.7)) / 2;
+    for (let i = 0; i < n; i++) {
+      const x = x0 + off + len / 2 + i * (len + 0.7);
+      l.prop("longTable", x, tz, { w: len, d: 0.8, c: "#7a5230" });
+      l.solid(x, tz, len, 0.8);
+      for (const s of [-1, 1]) {
+        l.prop("bench", x, tz + s * 0.68, { w: len, d: 0.32 });
+        l.solid(x, tz + s * 0.68, len, 0.3);
+        for (let k = 0; k < 3; k++) l.seatNpc(x - len / 2 + 0.45 + k * ((len - 0.9) / 2), tz + s * 0.68, s > 0 ? 0 : PI, 0.45, "bench", 0.1 + r.next() * 0.8, r.chance(0.6) ? "skier" : "patron");
+      }
+      for (let k = 0; k < 3; k++) l.prop("candle", x - len / 3 + (k * len) / 3, tz + 0.05, { y: 0.76 });
+    }
+    // a table dancer (in ski boots, obviously)
+    l.spot(x0 + off + len / 2 + 0.3, tz, PI * 0.9, "dance", 0.6, "dancer", { y: 0.78, outfit: "ski" });
+  } else {
+    const txs: number[] = [];
+    for (let x = -W / 2 + 4.6; x < W / 2 - 2.0; x += 2.9) txs.push(x);
+    txs.forEach((x, i) => l.table(x, i % 2 ? tz - 0.5 : tz, i % 2 ? 2 : 4, { round: kara || r.chance(0.5), top: kara ? "#2a2030" : "#4e3020", chair: kara ? "#3a2a4a" : "#3e2414", pBase: 0.1 }));
+  }
   if (D > 10.5) l.table(-W / 2 + 4.0, fz + 0.2, 2, { pBase: 0.3 });
 
-  // --- walls: TV with ski racing, antlers, skis, string lights, windows
+  // --- walls
   l.prop("tv", W / 2 - 0.07, 0.4, { y: 2.2, yaw: FACE.east, w: 1.6, h: 0.9 });
-  l.point("tv", W / 2 - 1.2, 0.4, 1.3, "Watch the ski racing");
-  l.prop("wallSkis", W / 2 - 0.08, -D / 2 + 3.4, { y: 1.9, yaw: FACE.east, c: "#d0302a" });
-  l.prop("wallSkis", -W / 2 + 0.08, -D / 2 + 3.2, { y: 2.0, yaw: FACE.west, c: "#2a6fdb" });
-  l.prop("antlers", W / 2 - 0.06, -0.8 + 3, { y: 2.6, yaw: FACE.east });
+  l.point("tv", W / 2 - 1.2, 0.4, 1.3, pub ? "Watch the ski jumping" : "Watch the ski racing");
+  if (!kara) {
+    l.prop("wallSkis", W / 2 - 0.08, -D / 2 + 3.4, { y: 1.9, yaw: FACE.east, c: "#d0302a" });
+    l.prop("wallSkis", -W / 2 + 0.08, -D / 2 + 3.2, { y: 2.0, yaw: FACE.west, c: "#2a6fdb" });
+    l.prop("antlers", W / 2 - 0.06, -0.8 + 3, { y: 2.6, yaw: FACE.east });
+  }
   l.prop("antlers", 1.2, D / 2 - 0.06, { y: 2.6, yaw: 0 });
-  l.prop("pelt", (cx1 + sx0) / 2, -D / 2 + 0.05, { y: 1.8, yaw: PI });
-  l.prop("stringLights", 0, 0, { y: h - 0.25, w: W - 0.6, d: D - 0.6, n: 5, c: "#ffd27a" });
-  windowsOn(l, -W / 2 + 4, W / 2 - 1.5, D / 2 - 0.05, 0, 2, 1.1);
-  l.prop("neon", -W / 2 + 0.07, -D / 2 + 4.8, { y: 2.3, s: "APRÈS!", c: "#5ef0ff", w: 1.6, h: 0.5, yaw: FACE.west });
+  if (pub) {
+    // chalkboard beer list + barrels between the counter and the open-mic corner, a pub-quiz board
+    const mx = (cx1 + sx0) / 2;
+    l.prop("menuBoard", mx, -D / 2 + 0.07, { y: 1.45, yaw: FACE.south, w: Math.min(2.0, sx0 - cx1 - 0.4), h: 1.0, s: "pub" });
+    l.point("quiz", mx, -D / 2 + 1.3, 0.9, "Read the beer list (and the pub-quiz board)");
+    l.prop("barrel", cx1 + 0.45, -D / 2 + 0.45, {});
+    l.prop("barrel", cx1 + 0.45, -D / 2 + 0.45, { y: 0.92 });
+    l.solid(cx1 + 0.45, -D / 2 + 0.45, 0.75, 0.75);
+    l.prop("stringLights", 0, 0, { y: h - 0.25, w: W - 0.6, d: D - 0.6, n: 3, c: "#ffcf8a" });
+  } else if (!kara) {
+    l.prop("pelt", (cx1 + sx0) / 2, -D / 2 + 0.05, { y: 1.8, yaw: PI });
+    l.prop("stringLights", 0, 0, { y: h - 0.25, w: W - 0.6, d: D - 0.6, n: 5, c: "#ffd27a" });
+  } else l.prop("stringLights", 0, 0, { y: h - 0.25, w: W - 0.6, d: D - 0.6, n: 4, c: "#ff9ad8" });
+  if (style === "apres") {
+    // ski boots and helmets by the door: nobody skis in after the third beer
+    const bx0 = doorX + 1.2;
+    l.prop("bootRow", bx0 + 1.0, D / 2 - 0.25, { w: 2.0, n: 6 });
+    l.solid(bx0 + 1.0, D / 2 - 0.2, 2.0, 0.4);
+    windowsOn(l, bx0 + 2.4, W / 2 - 1.5, D / 2 - 0.05, 0, 2, 1.1);
+    l.prop("neon", -W / 2 + 0.07, -D / 2 + 4.8, { y: 2.3, s: "APRÈS!", c: "#5ef0ff", w: 1.6, h: 0.5, yaw: FACE.west });
+  } else windowsOn(l, -W / 2 + 4, W / 2 - 1.5, D / 2 - 0.05, 0, 2, 1.1);
   // jukebox
   l.prop("jukebox", W / 2 - 0.5, D / 2 - 2.8, { yaw: FACE.east });
   l.solid(W / 2 - 0.45, D / 2 - 2.8, 0.7, 1.0);
@@ -423,15 +528,20 @@ function bar(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): Int
   // WC behind the east wall
   toiletRoom(l, W / 2, D / 2 - 4.6, W / 2 + 2.2, D / 2 - 0.8, D / 2 - 1.6, 2.6);
   // (bargames) games room behind the west wall: dartboard + oche, arm-wrestling table
-  gamesRoom(l, W, D, wood);
+  gamesRoom(l, W, D, kara ? "#6a4a5a" : wood);
 
-  l.light(-1, h - 0.3, 0, "#ffc27a", 5, 14);
+  l.light(-1, h - 0.3, 0, kara ? "#c89aff" : pub ? "#ffb070" : "#ffc27a", pub ? 4 : 5, 14);
   l.light((cx0 + cx1) / 2, h - 0.5, cz + 0.5, "#ffb35a", 4, 9);
-  return l.build("bar", inp.id, inp.name, "Après-ski! Someone is dancing on a table in ski boots.", seed, {
-    hemi: { sky: "#ffcf9a", ground: "#3a2416", i: 0.75 },
-    background: "#120a06",
+  const greet = kara
+    ? "Karaoke bar! Someone is murdering a power ballad. The crowd is helping."
+    : pub
+      ? "A proper pub: dark wood, eight taps, a dartboard and a man who has been 'just leaving' since 1998."
+      : "Après-ski! Someone is dancing on a table in ski boots.";
+  return l.build("bar", inp.id, inp.name, greet, seed, {
+    hemi: kara ? { sky: "#c08ae8", ground: "#2a1838", i: 0.85 } : pub ? { sky: "#e8b07a", ground: "#2a160c", i: 0.6 } : { sky: "#ffcf9a", ground: "#3a2416", i: 0.75 },
+    background: kara ? "#08040c" : "#120a06",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "schlager",
+    music: kara ? "eurodance" : pub ? "boogie" : "schlager",
   });
 }
 
@@ -485,6 +595,7 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   for (let i = 0; i < 16; i++) l.spot(r.range(fx0 + 0.4, fx1 - 0.4), r.range(fz0 + 0.4, fz1 - 0.4), r.range(-PI, PI), "dance", i < 3 ? 0.1 + i * 0.1 : 0.25 + i * 0.045, "dancer", { outfit: r.chance(0.5) ? "street" : "ski" });
   l.prop("mirrorBall", 0, (fz0 + fz1) / 2, { y: h - 0.6 });
   l.prop("beams", 0, (fz0 + fz1) / 2, { y: h - 0.15, n: 6 });
+  l.prop("lasers", 0, -D / 2 + 0.6, { y: h - 0.4, yaw: PI, n: 12 }); // (venues) green laser fan from above the DJ
 
   // --- DJ booth (north wall centre)
   l.platforms.push({ x0: -2.6, z0: -D / 2, x1: 2.6, z1: -D / 2 + 2.2, h: 0.5 });
@@ -554,6 +665,16 @@ function club(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   }
   l.spot(-W / 2 + 4.0, D / 2 - 1.5, PI * 0.3, "phone", 0.3, "clubber", { outfit: "street" });
 
+  // --- (venues) coat check (narikka) in the south-west corner by the entrance
+  const ccx = -W / 2 + 1.45, ccz0 = D / 2 - 3.0, ccz1 = D / 2 - 0.5;
+  l.prop("counter", ccx, (ccz0 + ccz1) / 2, { w: ccz1 - ccz0, d: 0.6, h: 1.05, yaw: H_PI, c: "#24202c", c2: "#ffd23a" });
+  l.solid(ccx, (ccz0 + ccz1) / 2, 0.65, ccz1 - ccz0);
+  l.solid((-W / 2 + ccx) / 2, ccz0 - 0.15, ccx + W / 2, 0.3);
+  l.prop("coatRack", -W / 2 + 0.15, (ccz0 + ccz1) / 2, { yaw: FACE.west, n: 6 });
+  l.prop("neon", -W / 2 + 0.07, (ccz0 + ccz1) / 2, { y: 2.6, s: "NARIKKA €3", c: "#ffd23a", w: 1.8, h: 0.4, yaw: FACE.west });
+  l.spot(-W / 2 + 0.75, (ccz0 + ccz1) / 2 - 0.3, -H_PI, "stand", 0, "coat check", { outfit: "dark" });
+  l.point("coat", ccx + 0.75, (ccz0 + ccz1) / 2, 1.0, "Hand in your jacket at the coat check");
+
   l.light(-4, h - 0.3, -1, "#ff2fae", 6, 12, "disco");
   l.light(4, h - 0.3, -1, "#2fd6ff", 6, 12, "disco");
   l.light(0, h - 0.5, 2.5, "#9a4bff", 5, 12, "pulse");
@@ -593,7 +714,7 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.solid((cx0 + cx1) / 2, cz, cx1 - cx0, 0.75);
   l.solid(cx1 + 0.3, (cz - D / 2) / 2, 0.6, cz + D / 2);
   l.solid(cx0 - 0.4, (cz - D / 2) / 2 + 0.2, 0.5, cz + D / 2);
-  l.prop("menuBoard", (cx0 + cx1) / 2, -D / 2 + 0.07, { y: 1.75, yaw: FACE.south, w: 2.2, h: 1.1, s: inp.kind });
+  l.prop("menuBoard", (cx0 + cx1) / 2, -D / 2 + 0.07, { y: 1.75, yaw: FACE.south, w: 2.2, h: 1.1, s: inp.style ?? inp.kind }); // (venues) the style's menu
   if (cafe) {
     l.prop("pastryCase", (cx0 + cx1) / 2 - 0.5, cz, { y: 1.05 });
     l.prop("coffeeMachine", cx1 - 0.6, -D / 2 + 0.35, { y: 0.9, yaw: FACE.south });
@@ -605,19 +726,45 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
 
   // tables
   const rows = cafe ? [D / 2 - 2.0, -0.2] : [D / 2 - 2.0, 0.2];
+  // (venues) restaurants: fur-lined wooden booths along the west wall (by the windows) instead of the first table column
+  if (!cafe) {
+    for (const z of rows) {
+      const bx = -W / 2 + 0.75;
+      l.prop("booth", bx, z, { w: 1.2, c: "#6b4428", c2: "#8a6a4a" });
+      l.prop("fur", bx, z - 0.62, { yaw: PI, y: 0.42 });
+      l.solid(bx, z, 1.2, 0.7);
+      l.solid(bx, z - 0.95, 1.2, 0.2);
+      l.solid(bx, z + 0.95, 1.2, 0.2);
+      l.seatNpc(bx, z - 0.62, PI, 0.45, "bench", 0.15 + r.next() * 0.6, "patron");
+      l.seatNpc(bx, z + 0.62, 0, 0.45, "bench", 0.2 + r.next() * 0.6, "patron");
+      l.prop("candle", bx, z, { y: 0.76 });
+      l.prop("pendant", bx, z, { y: h, c: "#ffcf80" });
+    }
+  }
   for (const z of rows) {
-    for (let x = -W / 2 + 1.8; x < W / 2 - 1.0; x += cafe ? 2.6 : 2.8) {
+    for (let x = cafe ? -W / 2 + 1.8 : -W / 2 + 3.3; x < W / 2 - 1.0; x += cafe ? 2.6 : 2.8) {
       if (Math.abs(x - doorX) < 1.3 && z > D / 2 - 3) continue;
       l.table(x, z, r.chance(0.5) ? 4 : 2, { round: cafe, fur: !cafe || r.chance(0.3), top: cafe ? "#d9c7a8" : "#6b4428", pBase: 0.1 });
     }
   }
   if (!cafe) {
-    for (let x = -W / 2 + 1.8; x < W / 2 - 1.0; x += 2.8) l.prop("pendant", x, D / 2 - 2.0, { y: h, c: "#ffcf80" });
-    l.prop("antlers", -W / 2 + 0.06, 0, { y: 2.3, yaw: FACE.west });
-    l.prop("pelt", W / 2 - 0.05, 0.4, { y: 1.7, yaw: FACE.east });
-    l.prop("fireplace", W / 2 - 0.45, -1.8 + 0.0, { yaw: FACE.east });
-    l.solid(W / 2 - 0.45, -1.8, 0.9, 1.8);
-    l.light(W / 2 - 1.0, 0.9, -1.8, "#ff8a2a", 5, 9, "flicker");
+    // (venues) seafood: crab tank instead of the fireplace, nets and floats; Asian fusion: paper lanterns, noren at the pass
+    const sea = inp.style === "seafood", asia = inp.style === "asian";
+    for (let x = -W / 2 + 3.3; x < W / 2 - 1.0; x += 2.8) l.prop(asia ? "paperLantern" : "pendant", x, D / 2 - 2.0, { y: h, c: "#ffcf80" });
+    if (asia) for (let x = -W / 2 + 3.3; x < W / 2 - 1.0; x += 2.8) l.prop("paperLantern", x, 0.2, { y: h });
+    l.prop(sea ? "fishNet" : "antlers", -W / 2 + 0.06, 0, { y: 2.3, yaw: FACE.west, w: 2.4 });
+    l.prop(sea ? "fishNet" : "pelt", W / 2 - 0.05, 0.4, { y: 1.7, yaw: FACE.east, w: 1.6 });
+    if (sea) {
+      l.prop("crabTank", W / 2 - 0.45, -1.8, { yaw: FACE.east });
+      l.solid(W / 2 - 0.45, -1.8, 0.9, 1.8);
+      l.point("tank", W / 2 - 1.3, -1.8, 1.0, "Look at the king crabs");
+      l.light(W / 2 - 1.0, 1.2, -1.8, "#5ac8ff", 3, 7);
+    } else {
+      l.prop("fireplace", W / 2 - 0.45, -1.8 + 0.0, { yaw: FACE.east });
+      l.solid(W / 2 - 0.45, -1.8, 0.9, 1.8);
+      l.light(W / 2 - 1.0, 0.9, -1.8, "#ff8a2a", 5, 9, "flicker");
+    }
+    if (asia) l.prop("noren", passX, -D / 2 + 0.05, { y: 2.0, w: 2.4 });
   } else {
     l.prop("bookshelf", -W / 2 + 0.25, D / 2 - 1.8, { yaw: FACE.west });
     l.solid(-W / 2 + 0.25, D / 2 - 1.8, 0.5, 1.4);
@@ -632,11 +779,117 @@ function restaurant(inp: LayoutInput, r: Rand, seed: number, W: number, D: numbe
   l.light((cx0 + cx1) / 2, h - 0.5, cz, "#ffd8a0", 3, 8);
   if (cafe) l.light(-W / 2 + 2, 2.4, D / 2 - 2, "#ffd8a0", 2.5, 8);
   return l.build(inp.kind as InteriorKind, inp.id, inp.name,
-    cafe ? "Warm, quiet, cinnamon. A Finn is silently reading a newspaper." : "It smells of reindeer, butter and wet wool socks.", seed, {
+    cafe ? "Warm, quiet, cinnamon. A Finn is silently reading a newspaper."
+      : inp.style === "seafood" ? "Garlic butter and sea air. Three king crabs in the tank are judging your choices."
+        : inp.style === "asian" ? "Paper lanterns, a ramen steam cloud and a chef who learned sushi from a reindeer herder."
+          : "It smells of reindeer, butter and wet wool socks.", seed, {
     hemi: { sky: cafe ? "#fff2dc" : "#ffd2a0", ground: "#3a2818", i: cafe ? 1.0 : 0.75 },
     background: "#140c06",
     spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
     music: cafe ? "jazz" : "tango",
+  });
+}
+
+// ------------------------------------------------------------------ (venues) FAST FOOD / KIOSK
+/**
+ * Pizza / burger / sub places and the petrol-station grill kiosk: tiled floor, a long counter with a
+ * lit menu board over the grill line, plastic booths along the west wall, a window ledge with stools,
+ * a drinks fridge. The kiosk adds slot machines and a shelf of motor oil and salmiakki.
+ */
+function fastfood(inp: LayoutInput, r: Rand, seed: number, W: number, D: number, kiosk: boolean): InteriorLayout {
+  const l = new L(r);
+  const h = 3.2;
+  const n = inp.name.toLowerCase();
+  const pizza = /pitsa|pizza/.test(n), burger = /burger|kuningas/.test(n);
+  const [main, trim] = kiosk ? ["#d12a2a", "#f4f4f4"] : pizza ? ["#2e6b3a", "#d12a2a"] : burger ? ["#d12a2a", "#ffd23a"] : ["#2e8a3a", "#ffd23a"];
+  l.room("Grilli", -W / 2, -D / 2, W / 2, D / 2, h, kiosk ? "#cfd2cc" : "#d8c8a8", kiosk ? "#eceee8" : pizza ? "#f2dcb0" : "#f4ecd8", "#f6f6f2");
+  const doorX = W / 2 - 2.0;
+  exitDoor(l, doorX, D, 1.4, "#9ab8c8");
+
+  // --- counter (north) with the grill line and a lit menu board behind it
+  const cx0 = -W / 2 + 1.0, cx1 = W / 2 - 1.6, cz = -D / 2 + 2.0;
+  const cmid = (cx0 + cx1) / 2;
+  l.prop("counter", cmid, cz, { w: cx1 - cx0, d: 0.7, h: 1.05, c: main, c2: "#f0f0f0" });
+  l.solid(cmid, cz, cx1 - cx0, 0.75);
+  l.solid((-W / 2 + cx0) / 2, (cz - D / 2) / 2 + 0.2, cx0 + W / 2, cz + D / 2 + 0.3);
+  l.solid((cx1 + W / 2) / 2, (cz - D / 2) / 2 + 0.2, W / 2 - cx1, cz + D / 2 + 0.3);
+  const gw = Math.min(3.4, cx1 - cx0 - (pizza ? 2.0 : 0.8));
+  const gx = pizza ? cx1 - gw / 2 - 0.2 : cmid;
+  l.prop("grill", gx, -D / 2 + 0.45, { w: gw, yaw: FACE.south });
+  if (pizza) l.prop("pizzaOven", cx0 + 0.6, -D / 2 + 0.7, { yaw: FACE.south });
+  l.prop("menuBoard", cmid, -D / 2 + 0.07, { y: 2.3, yaw: FACE.south, w: Math.min(2.8, cx1 - cx0 - 0.4), h: 0.85, s: kiosk ? "kiosk" : "fastfood", c: trim, c2: "lit" });
+  l.prop("register", cx1 - 0.5, cz, { y: 1.05 });
+  l.prop("hotCase", cx0 + 0.8, cz, { y: 1.05 });
+  l.point("counter", cmid, cz + 0.9, Math.max(1.4, (cx1 - cx0) / 2), kiosk ? "Order at the kiosk" : "Order at the counter");
+  l.spot(gx, -D / 2 + 1.15, 0, "staff", 0, "chef", { outfit: "staff" });
+  l.spot(cx1 - 0.5, -D / 2 + 1.3, PI, "staff", 0, "waiter", { outfit: "staff" });
+  l.spot(cmid - 0.3, cz + 1.2, 0, "queue", 0.3, "hungry skier", { outfit: "ski" });
+  l.spot(cmid - 0.4, cz + 1.9, 0.2, "queue", 0.55, "hungry skier", { outfit: r.chance(0.5) ? "street" : "ski" });
+  l.spot(cmid + 0.5, cz + 2.4, -0.3, "phone", 0.75, "hungry skier", { outfit: "street" });
+  l.prop("tubeLights", 0, 0, { y: h - 0.05, w: W - 2, d: D - 2, n: 3 });
+
+  // --- plastic booths along the west wall
+  for (let z = -D / 2 + 3.45; z + 0.98 <= D / 2 - 0.1; z += 2.1) {
+    const bx = -W / 2 + 0.75;
+    l.prop("booth", bx, z, { w: 1.2, c: main, c2: trim });
+    l.solid(bx, z, 1.2, 0.7);
+    l.solid(bx, z - 0.95, 1.2, 0.2);
+    l.solid(bx, z + 0.95, 1.2, 0.2);
+    l.seatNpc(bx, z - 0.62, PI, 0.45, "bench", 0.2 + r.next() * 0.6, "patron");
+    l.seatNpc(bx, z + 0.62, 0, 0.45, "bench", 0.3 + r.next() * 0.6, "hungry skier", "sit", "ski");
+  }
+  // --- window ledge with stools (south wall, west of the door)
+  const lx0 = -W / 2 + 1.6, lx1 = doorX - 1.1;
+  if (lx1 - lx0 > 1.2) {
+    l.prop("ledge", (lx0 + lx1) / 2, D / 2 - 0.3, { w: lx1 - lx0, c: trim === "#f4f4f4" ? "#d8d0c0" : "#e8e0d0" });
+    l.solid((lx0 + lx1) / 2, D / 2 - 0.3, lx1 - lx0, 0.45);
+    const ns = Math.max(1, Math.floor((lx1 - lx0) / 0.8));
+    for (let i = 0; i < ns; i++) {
+      const sx = lx0 + 0.4 + i * ((lx1 - lx0 - 0.8) / Math.max(1, ns - 1));
+      l.prop("stool", sx, D / 2 - 0.85, { c: main });
+      l.seatNpc(sx, D / 2 - 0.85, PI, STOOL_Y, "stool", 0.25 + r.next() * 0.7, "patron");
+    }
+    windowsOn(l, lx0, lx1, D / 2 - 0.05, 0, Math.max(1, Math.round((lx1 - lx0) / 2)), 1.15);
+  }
+  // --- middle: small tables (kiosk: a shelf of motor oil and salmiakki instead of one)
+  const tz = 0.7;
+  let first = true;
+  for (let x = -W / 2 + 3.0; x <= W / 2 - 2.8; x += 2.5) {
+    if (kiosk && first) {
+      l.prop("shelf", x, tz, { d: 2.2, s: "SALMIAKKI", n: hashStr(inp.id) });
+      l.solid(x, tz, 0.9, 2.2);
+      l.point("shelf", x + 0.8, tz, 1.1, "Browse: ice scrapers, motor oil, salmiakki");
+    } else l.table(x, tz, 2, { round: false, chair: main, top: "#f0f0f0", candle: false, pBase: 0.2 });
+    first = false;
+  }
+  // --- east wall: drinks fridge, the name in neon; the kiosk's slot machines by the door
+  const fz = -D / 2 + 3.6;
+  l.prop("fridges", W / 2 - 0.4, fz, { w: 2.0, yaw: FACE.east }); // glass doors face the room (west)
+  l.solid(W / 2 - 0.4, fz, 0.8, 2.0);
+  l.point("fridge", W / 2 - 1.3, fz, 1.0, "Grab a drink from the fridge");
+  l.prop("neon", W / 2 - 0.07, fz, { y: 2.55, s: inp.name.toUpperCase().slice(0, 16), c: kiosk ? "#ff4f4f" : pizza ? "#ffb347" : "#ffd23a", w: 2.4, h: 0.5, yaw: FACE.east });
+  if (kiosk) {
+    for (let i = 0; i < 2; i++) {
+      const z = D / 2 - 2.6 + i * 0.75;
+      l.prop("slotMachine", W / 2 - 0.35, z, { yaw: FACE.east });
+      l.solid(W / 2 - 0.35, z, 0.6, 0.6);
+    }
+    l.point("slots", W / 2 - 1.1, D / 2 - 2.2, 1.0, "Play the slot machine");
+    l.spot(W / 2 - 1.0, D / 2 - 2.6, H_PI, "stand", 0.35, "local", { outfit: "local" });
+  }
+  l.light(cmid, h - 0.3, cz + 0.6, kiosk ? "#f0fff4" : "#fff0d0", 5, 12);
+  l.light(-1, h - 0.3, D / 2 - 2.0, kiosk ? "#f0fff4" : "#ffe0b0", 4, 12);
+  l.light(gx, 1.6, -D / 2 + 0.9, "#ffb070", 2.5, 5);
+  const greet = kiosk
+    ? "Petrol-station grill: fluorescent lights, slot machines and a meat pie that has seen things."
+    : pizza
+      ? "The pizza oven roars. A man in ski boots is eating a whole pizza standing up."
+      : "Grill smell, neon, a queue of hungry skiers. Somewhere a fryer sings.";
+  return l.build(kiosk ? "cafe" : "restaurant", inp.id, inp.name, greet, seed, {
+    hemi: { sky: "#f4fff8", ground: "#606660", i: 1.15 },
+    background: "#0a0c10",
+    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+    music: kiosk ? "muzak" : "eurodance",
   });
 }
 
@@ -692,8 +945,30 @@ function hotel(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): I
   l.prop("bear", -W / 2 + 0.8, -D / 2 + 0.8, { yaw: -PI * 0.75 });
   l.solid(-W / 2 + 0.8, -D / 2 + 0.8, 1.0, 1.0);
   l.spot(1.5, D / 2 - 2.2, 0, "phone", 0.3, "hotel guest", { outfit: "ski" });
-  l.spot(-2.0, 1.6, H_PI, "talk", 0.6, "hotel guest", { outfit: "street" });
-  l.spot(-1.3, 1.9, -H_PI - 0.3, "talk", 0.6, "hotel guest", { outfit: "ski" });
+  l.spot(0.6, -1.3, H_PI, "talk", 0.6, "hotel guest", { outfit: "street" }); // (venues) moved off the lobby bar
+  l.spot(1.3, -1.0, -H_PI - 0.3, "talk", 0.6, "hotel guest", { outfit: "ski" });
+  // --- (venues) lobby bar in the south-west: counter facing the windows, a free-standing back bar, stools
+  {
+    const x0 = -W / 2 + 2.4, x1 = -1.2, bz = 1.6, xm = (x0 + x1) / 2;
+    l.prop("counter", xm, bz, { w: x1 - x0, d: 0.6, h: 1.1, c: "#4a2e1a", c2: "#c9a25a" });
+    l.solid(xm, bz, x1 - x0, 0.65);
+    l.solid(x0 - 0.15, 0.95, 0.3, 1.3);
+    l.solid(x1 + 0.15, 0.95, 0.3, 1.3);
+    l.prop("backbar", xm, 0.45, { w: x1 - x0 - 0.2, h: 2.2, c2: "#3a2416" });
+    l.prop("backPanel", xm, 0.19, { w: x1 - x0 - 0.2, h: 2.25, yaw: PI }); // finished back towards the lifts
+    l.solid(xm, 0.45, x1 - x0, 0.5);
+    l.prop("sign", xm, 0.68, { y: 2.65, w: 1.6, h: 0.32, s: "LOBBY BAR", c: "#f6e2b0", c2: "#3a2416", yaw: FACE.south });
+    // stools at both ends; the ordering spot in the middle stays clear (E there opens the menu, not a stool)
+    for (const sx of [x0 + 0.35, x0 + 0.95, x1 - 0.95, x1 - 0.35]) {
+      if (Math.abs(sx - xm) < 0.7) continue;
+      l.prop("stool", sx, bz + 0.8, { c: "#6b2f2a" });
+      l.seatNpc(sx, bz + 0.8, 0, STOOL_Y, "stool", sx < xm ? 2 : 0.3 + r.next() * 0.6, "hotel guest");
+    }
+    l.prop("pendant", xm - 0.6, bz, { y: h, c: "#ffd59a" });
+    l.prop("pendant", xm + 0.6, bz, { y: h, c: "#ffd59a" });
+    l.point("bar", xm, bz + 0.85, Math.max(1.4, (x1 - x0) / 2), "Order at the lobby bar");
+    l.spot(xm, 1.0, PI, "staff", 0, "lobby bartender", { outfit: "staff" });
+  }
   windowsOn(l, -W / 2 + 1.5, -1.5, D / 2 - 0.05, 0, 1, 0.9);
   windowsOn(l, 1.5, W / 2 - 1.5, D / 2 - 0.05, 0, 1, 0.9);
   l.prop("chandelier", 0, 0.8, { y: h });
@@ -870,6 +1145,11 @@ function shop(inp: LayoutInput, r: Rand, seed: number, W: number, D: number): In
   l.point("counter", ckx + 0.9, D / 2 - 2.2, 1.2, "Pay at the checkout");
   l.spot(ckx - 0.7, D / 2 - 2.0, -H_PI, "staff", 0, "cashier", { outfit: "staff" });
   l.spot(ckx + 0.8, D / 2 - 3.2, 0, "phone", 0.3, "shopper", { outfit: "street" });
+  // (venues) bottle-return machine by the door (returns are paid at the till) + the hunting-shelf notice over the checkout
+  l.prop("pantti", W / 2 - 0.45, D / 2 - 0.8, { yaw: FACE.east });
+  l.solid(W / 2 - 0.45, D / 2 - 0.8, 0.6, 0.9);
+  l.prop("sign", W / 2 - 0.07, D / 2 - 0.8, { y: 2.3, yaw: FACE.east, s: "PANTTI", c: "#ffffff", c2: "#2a6fdb", w: 0.9, h: 0.3 });
+  l.prop("sign", ckx - 0.2, D / 2 - 0.07, { y: 2.4, yaw: 0, s: "ERÄ · HUNTING: ASK AT THE TILL", c: "#f2e6c8", c2: "#3d4a2a", w: 2.6, h: 0.36 });
   // aisles
   const labels = ["SALMIAKKI", "SNACKS", "SAUSAGE", "RYE BREAD"];
   const ax = [-W / 2 + 2.4, -W / 2 + 5.0, -W / 2 + 7.6, -W / 2 + 10.2].filter((x) => x < W / 2 - 3.0);

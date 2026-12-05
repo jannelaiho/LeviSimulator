@@ -9,6 +9,7 @@
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
+import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
 import { sleep } from "./stats";
 import { crash } from "./physics";
 import type { DriveCommand, DriveState, PoliceState, VehicleKind, VehicleState } from "./driveTypes";
@@ -561,6 +562,15 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     resist += 0.4; // skis on gravelled snow
   }
   if (v.kind === "kicksled" && onRoad) maxV = sp.maxV;
+  // (banks) ploughing into a snowbank: the bank (under the body or the front bumper) drags you down hard
+  {
+    const fx0 = -Math.sin(v.yaw), fz0 = -Math.cos(v.yaw);
+    const bh = Math.max(bankAt(w, v.x, v.z), bankAt(w, v.x + fx0 * 1.8, v.z + fz0 * 1.8));
+    if (bh > 0.03) {
+      resist += vehicleBankDrag(v.kind, bh, v.vx * fx0 + v.vz * fz0);
+      v.bank = bh; // render hint: snow kicked up (src/fx/bankFx.ts)
+    } else if (v.bank) v.bank = 0;
+  }
 
   // throttle / brake / reverse (S / down arrow brakes while rolling forward, then reverses)
   const thr = inp.forward;
@@ -1023,6 +1033,34 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       }
       if (p.mode === "ski" && p.speed > 8) p.vx = p.vz = 0;
     }
+    // (police) the poliisi van is solid too (was: you could walk straight through it)
+    const pc = d.police;
+    if (pc) {
+      const ps = VEHICLE_SPECS.police;
+      const dx = p.x - pc.x, dz = p.z - pc.z;
+      const fx = -Math.sin(pc.yaw), fz = -Math.cos(pc.yaw), rx = Math.cos(pc.yaw), rz = -Math.sin(pc.yaw);
+      const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
+      const hl = ps.len / 2 + 0.35, hw = ps.wid / 2 + 0.35;
+      if (Math.abs(lf) < hl && Math.abs(lr) < hw) {
+        let nx: number, nz: number, push: number;
+        if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
+          push = (hl - Math.abs(lf)) * Math.sign(lf || 1);
+          nx = fx;
+          nz = fz;
+        } else {
+          push = (hw - Math.abs(lr)) * Math.sign(lr || 1);
+          nx = rx;
+          nz = rz;
+        }
+        p.x += nx * push;
+        p.z += nz * push;
+        const vn = p.vx * nx * Math.sign(push) + p.vz * nz * Math.sign(push);
+        if (vn < 0) {
+          p.vx -= nx * Math.sign(push) * vn;
+          p.vz -= nz * Math.sign(push) * vn;
+        }
+      }
+    }
   }
 
   stepSnow(s, inp, w, dt);
@@ -1205,9 +1243,11 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   if (p.mode === "drive" && pv) {
     // pulled over (or boxed in): only once the poliisi car is actually right behind you (it creeps up to
     // ~7 m when you stop, see `want` above). A van wallowing in a drift 20 m back doesn't count.
-    if (playerSpeed < 2.5 && dist < 12) {
+    c.lastCar = pv.id;
+    // (police) or the van has stopped further back (a drift, a parked car in the way): the officer walks further
+    if (playerSpeed < 2.5 && (dist < 12 || (dist < 35 && Math.abs(c.speed) < 1))) {
       c.stopT += dt;
-      if (c.stopT > 1.6) return beginStop(s, pv); // (police) an officer gets out and walks up
+      if (c.stopT > (dist < 12 ? 1.6 : 2.5)) return beginStop(s, pv); // (police) an officer gets out and walks up
     } else c.stopT = Math.max(0, c.stopT - dt);
     // told to stop and still flooring it: ran from the poliisi
     if (c.warned && playerSpeed > 6 && dist < 90) {
@@ -1217,8 +1257,16 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     // (no timer arrest: the old "nearT > 28 s → a second van boxes you in" busted players out of thin air;
     // you're only stopped when you actually stop next to them)
   } else if (p.mode !== "drive") {
-    // on foot: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
-    if (dist < 150 && c.t > 1 && wanted && p.mode !== "inside" && !s.blackout && !s.brawl?.putka) {
+    // (police) got out and stands still near the van (wanted or told to stop): an officer walks up on foot
+    // and it's settled right there (was: nothing, or a ★★★ "you ran" even when you didn't)
+    const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout && !s.brawl?.putka;
+    c.footT = still && dist < 35 && (wanted || c.warned) ? (c.footT ?? 0) + dt : 0;
+    if (c.footT > 1.2) {
+      c.footT = 0;
+      return beginStop(s, null);
+    }
+    // on foot and moving off: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
+    if (dist < 150 && c.t > 1 && wanted && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) {
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;
@@ -1332,7 +1380,9 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   const c = d.police!;
   const st = s.stats;
   const p = s.player;
-  const v = p.mode === "drive" ? currentVehicle(s) : null;
+  // (police) stopped on foot next to the car you just got out of: that car counts
+  const lc = p.mode !== "drive" && c.seq?.carId !== undefined ? d.vehicles.find((q) => q.id === c.seq!.carId) ?? null : null;
+  const v = p.mode === "drive" ? currentVehicle(s) : lc && Math.hypot(lc.x - p.x, lc.z - p.z) < 20 ? lc : null;
   const promille = (st.intox * 0.025).toFixed(2);
   const stars = wantedStars(s);
   const reason = wantedOf(s).reason || "fleeing the poliisi";
@@ -1387,14 +1437,17 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
  * resolveStop at its start; if the car is impounded you're asked out halfway), the officer walks back and
  * gets in ("back"), then the van drives off ("leave").
  */
-function beginStop(s: SimState, v: VehicleState): void {
+function beginStop(s: SimState, v: VehicleState | null): void {
   const d = driveOf(s);
   const c = d.police!;
+  const p = s.player;
   c.phase = "stop";
   c.t = 0;
   c.speed = 0;
   c.stopT = 0;
-  c.seq = { stage: "walk", t: 0, walk: clamp(Math.hypot(v.x - c.x, v.z - c.z) / 1.5 + 1.6, 2.5, 10), impound: -1, carX: v.x, carZ: v.z, carYaw: v.yaw };
+  // (police) on foot: the officer walks up to you (render side: orders.stop follows carX/Z = you)
+  const x = v ? v.x : p.x, z = v ? v.z : p.z, yaw = v ? v.yaw : p.yaw;
+  c.seq = { stage: "walk", t: 0, walk: clamp(Math.hypot(x - c.x, z - c.z) / 1.5 + 1.6, 2.5, 10), impound: -1, carX: x, carZ: z, carYaw: yaw, carId: v ? v.id : c.lastCar, foot: !v };
 }
 
 const STOP_TALK = 5; // (police) the officer at your window: breath test, verdict (src/npc/police.ts updateStop)
@@ -1419,12 +1472,26 @@ function stepStop(s: SimState, w: SimWorld, dt: number): void {
     escalate(s, "Ran from the poliisi", "★★★ You drive off mid-stop. The officer jogs back to the van, very annoyed.");
     return;
   }
+  // (police) on foot: the officer walks to wherever you are standing
+  if (p.mode !== "drive" && q.stage !== "back") {
+    q.foot = true;
+    q.carX = p.x;
+    q.carZ = p.z;
+    q.carYaw = p.yaw;
+  }
   if (q.stage === "walk") {
+    const away = Math.hypot(p.x - c.x, p.z - c.z);
     // got out and legged it while wanted: the officers jump out and chase you on foot (as before)
-    if (p.mode !== "drive" && pursuitActive(s) && p.mode !== "inside" && Math.hypot(p.x - c.x, p.z - c.z) > 10) {
+    if (p.mode !== "drive" && pursuitActive(s) && p.mode !== "inside" && away > 12 && p.speed > 2.5) {
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;
+      return;
+    }
+    // (police) walked off / went indoors when it was only a check: the officer shrugs and goes back
+    if (p.mode !== "drive" && !pursuitActive(s) && (away > 40 || p.mode === "inside")) {
+      q.stage = "back";
+      q.t = 0;
       return;
     }
     if (q.t >= q.walk) {

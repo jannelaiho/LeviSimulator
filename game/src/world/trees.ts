@@ -6,6 +6,7 @@ import type { WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import { rng } from "./util";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { hiDetail, quality } from "../render/quality"; // (hdport)
 
 const SMALL = 225;
 const GROUP = 3;                 // 3 x 3 small chunks per super-chunk
@@ -101,7 +102,7 @@ class G {
 const mix = (a: THREE.Color, b: THREE.Color, t: number) => a.clone().lerp(b, t);
 
 /** Unit-height geometries per tree type and LOD. Width ~0.4 at the base (instances scale x/z for variety). */
-function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
+function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE.BufferGeometry {
   const g = new G();
   const simple = lod === 1;
   if (type === 0) {
@@ -202,6 +203,133 @@ function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
       }
       g.rod([bend(0.9), 0.9, 0], [bend(1), 1.0, 0.01], 0.006, 0.002, tw, twTip);
     }
+  }
+  extra?.(g); // (hdport)
+  return g.geometry();
+}
+
+// ---- (hdport) High tier only: snow-loaded spruce / pine with chunky clumps, built lazily on first use
+const UNDER = new THREE.Color("#0a1a10");      // shaded underside of the branch tiers
+const SNOW_SHADE = new THREE.Color("#b9c6d8"); // snow edge in its own shadow
+const CLUMP = new THREE.Color("#f4f4f6");      // clumps: r ~ b, so the shader's "wind-shaken" bare patches skip them
+
+/**
+ * (hdport) One snow-loaded branch tier (4 * segs triangles): a dark underside cone, a ragged green fringe of
+ * drooping branch tips and a white snow shelf (scalloped lip) up to the tip.
+ */
+function hdTier(g: G, R: number, y0: number, h: number, segs: number, c: THREE.Color, rot: number, rr: () => number, snow = 1, ox = 0, oz = 0): void {
+  const A: number[][] = [], B: number[][] = [];
+  for (let s = 0; s < segs; s++) {
+    const a = rot + (s / segs) * Math.PI * 2;
+    // long and short branch tips alternate (ragged silhouette); the long ones droop further
+    const jag = (s % 2 ? 0.8 : 1.0) * (0.88 + rr() * 0.24);
+    A.push([ox + Math.cos(a) * R * jag, y0 - h * 0.3 * (jag - 0.6), oz + Math.sin(a) * R * jag]);
+    // snow lip just inside the tips: a thin dark fringe below, the white shelf above (what shows between tiers)
+    const ab = a + (rr() - 0.5) * 0.25;
+    const rb = R * jag * (0.78 + rr() * 0.06);
+    B.push([ox + Math.cos(ab) * rb, y0 + h * (0.03 + rr() * 0.05), oz + Math.sin(ab) * rb]);
+  }
+  // apex / underside centre nudged off the axis: the instance shader's atan(z, x) is undefined at x = z = 0
+  const U = [ox + 0.002, y0 + h * 0.45, oz], top = [ox + 0.002, y0 + h, oz + 0.001];
+  const tip = mix(c, UNDER, 0.3), fringe = mix(c, GREEN2, 0.6);
+  const edge = mix(fringe, SNOW_SHADE, 0.2 * snow), cap = mix(c, SNOW, snow);
+  // scalloped snow edge: the lip over the short (odd) branch tips stays partly green
+  const lips = B.map((_, s) => mix(c, mix(SNOW_SHADE, SNOW, 0.5), snow * (s % 2 ? 0.35 + rr() * 0.25 : 1)));
+  for (let s = 0; s < segs; s++) {
+    const n = (s + 1) % segs, lip = lips[s], lipN = lips[n];
+    g.tri(A[n], U, A[s], UNDER, UNDER, UNDER);                      // underside, facing down
+    g.tri(A[s], B[s], A[n], tip, edge, tip);                         // green fringe
+    g.tri(A[n], B[s], B[n], tip, edge, edge);
+    g.tri(B[s], top, B[n], lip, cap, lipN);                           // snow shelf
+  }
+}
+
+/** (hdport) A chunky snow clump (5 triangles) sitting on a tier: low pyramid, shaded rim, bright top. */
+function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, rot: number): void {
+  const ring: number[][] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = rot + (i / 5) * Math.PI * 2;
+    const r = w * (0.8 + 0.25 * ((i * 7) % 3) / 2);
+    ring.push([x + Math.cos(a) * r, y - ht * 0.35, z + Math.sin(a) * r]);
+  }
+  const apex = [x + Math.cos(rot) * w * 0.15, y + ht, z + Math.sin(rot) * w * 0.15];
+  for (let i = 0; i < 5; i++) g.tri(ring[i], apex, ring[(i + 1) % 5], SNOW_SHADE, CLUMP, SNOW_SHADE);
+}
+
+/** (hdport) High-tier geometries per tree type and LOD (same unit size and base as treeGeometry). */
+function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
+  const g = new G();
+  if (type === 0 && lod === 0) {
+    // narrow Lapland spruce: 7 drooping tiers + a spire, snow shelves and clumps on the upper sides
+    g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
+    const rr = rng(171);
+    const tiers = 7;
+    for (let t = 0; t < tiers; t++) {
+      const f = t / tiers;
+      const c = mix(GREEN, GREEN2, rr() * 0.7);
+      const R = 0.2 * (1 - Math.pow(f, 1.1) * 0.8) * (0.88 + rr() * 0.24);
+      const y0 = 0.07 + f * 0.8 + (rr() - 0.5) * 0.025;
+      const h = 0.3 - f * 0.12;
+      const rot = t * 1.9 + rr();
+      hdTier(g, R, y0, h, 8, c, rot, rr, t === 0 ? 0.6 : 0.92 + rr() * 0.08);
+      // clumps on the visible part of the shelf (lower / middle tiers, where they read)
+      const nc = t < 5 ? 2 : t < 6 ? 1 : 0;
+      for (let k = 0; k < nc; k++) {
+        const a = rot + (((k * 2 + t) % 4) / 4) * Math.PI * 2 + (rr() - 0.5) * 0.2; // over a long (snowy) branch tip
+        const rc = R * (0.6 + rr() * 0.08);
+        const yc = y0 + h * 0.06 + (1 - rc / (R * 0.78)) * h * 0.94;
+        hdClump(g, Math.cos(a) * rc, yc, Math.sin(a) * rc, R * (0.34 + rr() * 0.08), h * (0.15 + rr() * 0.05), a);
+      }
+    }
+    // spire: thin snowy tip
+    g.tier(0.035, 0.9, 0.1, 5, GREEN2, mix(GREEN2, SNOW, 0.7), SNOW, true);
+  } else if (type === 0) {
+    // mid LOD (far): 5 ragged tiers, dark tips, white tops
+    const rr = rng(172);
+    for (let t = 0; t < 5; t++) {
+      const f = t / 5;
+      const c = mix(GREEN, UNDER, 0.4);
+      const R = 0.2 * (1 - Math.pow(f, 1.1) * 0.82);
+      const y0 = 0.06 + f * 0.8, h = 0.32 - f * 0.08, rot = t * 1.9 + rr();
+      const A: number[][] = [];
+      for (let s = 0; s < 6; s++) {
+        const a = rot + (s / 6) * Math.PI * 2, j = s % 2 ? 0.72 : 1.0;
+        A.push([Math.cos(a) * R * j, y0 - h * 0.18 * (j - 0.6), Math.sin(a) * R * j]);
+      }
+      const top = [0, y0 + h, 0], tc = t === 0 ? mix(c, SNOW, 0.7) : SNOW;
+      for (let s = 0; s < 6; s++) g.tri(A[s], top, A[(s + 1) % 6], c, tc, c);
+    }
+  } else if (type === 2 && lod === 0) {
+    // Scots pine: same stem as the base pine, crown clumps as small snow-loaded tiers with dark undersides
+    const DARK_BARK = mix(BARK, PINE_BARK, 0.35);
+    g.tube(0.024, 0.019, 0, 0.35, 5, DARK_BARK, mix(DARK_BARK, PINE_BARK, 0.6));
+    g.tube(0.019, 0.01, 0.35, 0.9, 5, mix(DARK_BARK, PINE_BARK, 0.6), PINE_BARK);
+    const rr = rng(29);
+    const clumps = 7;
+    for (let b = 0; b < clumps; b++) {
+      const f = b / clumps;
+      const a = b * 2.4 + rr() * 0.8;
+      const off = (1 - f) * (0.03 + rr() * 0.05);
+      const y = 0.42 + f * 0.46 + rr() * 0.03;
+      const ox = Math.cos(a) * off, oz = Math.sin(a) * off;
+      g.rod([0, y - 0.04, 0], [ox, y + 0.01, oz], 0.007, 0.004, PINE_BARK);
+      const c = mix(GREEN2, GREEN, rr() * 0.6);
+      const R = (0.06 + (1 - f) * 0.06) * (0.85 + rr() * 0.3);
+      const h = 0.1 + rr() * 0.04;
+      hdTier(g, R, y, h, 7, c, a, rr, 0.95, ox, oz);
+      if (b % 2 === 0) hdClump(g, ox + Math.cos(a + 1) * R * 0.45, y + h * 0.5, oz + Math.sin(a + 1) * R * 0.45, R * 0.4, h * 0.22, a);
+    }
+  } else {
+    // pine mid, tykky and birch: the base geometry; the near tykky gets a few chunky snow lumps on its pillar
+    return treeGeometry(type, lod, type === 1 && lod === 0 ? (gg) => {
+      const rr = rng(44);
+      for (let k = 0; k < 7; k++) {
+        const y = 0.15 + (k / 7) * 0.7 + rr() * 0.05;
+        const a = k * 2.4 + rr();
+        const r = 0.25 * (1 - Math.pow(y, 1.6) * 0.78) * 0.95;
+        hdClump(gg, Math.cos(a) * r, y, Math.sin(a) * r, 0.07 * (1 - y * 0.5), 0.05, a);
+      }
+    } : undefined);
   }
   return g.geometry();
 }
@@ -391,6 +519,10 @@ export class Forest {
   /** forest.png normalisation (so the 97th percentile = 1). */
   maskGain = 1;
   private wind = { value: 0 };
+  /** (hdport) base geometries [type][lod], their High-tier twins (built on first use) and every hi / mid mesh */
+  private geos: THREE.BufferGeometry[][] = [];
+  private hdGeos: THREE.BufferGeometry[][] | null = null;
+  private lodMeshes: { m: THREE.InstancedMesh; t: TreeType; lod: 0 | 1 }[] = [];
   /** Normalised forest density 0..1 at a point. */
   densityAt: (x: number, z: number) => number = () => 0;
   /** Is the point kept clear (piste, road, building, lift, prop)? */
@@ -524,6 +656,7 @@ export class Forest {
     forestRegistry.current = this;
 
     const geos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometry(t, 0), treeGeometry(t, 1)]);
+    this.geos = geos; // (hdport)
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     // gentle wind sway, growing towards the crown (per-tree phase from its position)
     mat.onBeforeCompile = (sh) => {
@@ -624,6 +757,7 @@ export class Forest {
               this.group.add(hi, mid);
               sc0.hi.push(hi);
               sc0.mid.push(mid);
+              this.lodMeshes.push({ m: hi, t: t as TreeType, lod: 0 }, { m: mid, t: t as TreeType, lod: 1 }); // (hdport)
               this.count += n;
               this.counts[t] += n;
             });
@@ -649,6 +783,18 @@ export class Forest {
       }
     // (perf) ~3.5k static meshes (instances carry the transforms): skip their per-frame matrix recompose
     for (const o of this.group.children) o.matrixAutoUpdate = false;
+    // (hdport) snow-loaded near trees on the High tier only (nothing is built unless it is on)
+    this.applyHd();
+    quality.onChange(() => this.applyHd());
+    this.group.userData.hdTrees = (on?: boolean) => this.applyHd(on); // (hdport) debug A/B: scene.getObjectByName("forest")
+  }
+
+  /** (hdport) Swap the hi / mid geometries to the High-tier set (built lazily) or back to the base set. */
+  private applyHd(force?: boolean): void {
+    const on = force ?? hiDetail();
+    if (on && !this.hdGeos) this.hdGeos = ([0, 1, 2, 3] as TreeType[]).map((t) => [treeGeometryHd(t, 0), treeGeometryHd(t, 1)]);
+    const set = on && this.hdGeos ? this.hdGeos : this.geos;
+    for (const e of this.lodMeshes) e.m.geometry = set[e.t][e.lod];
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {

@@ -131,6 +131,10 @@ export interface World {
   isOnRoad(x: number, z: number): boolean;
   /** Push a circle (player) out of building footprints. Mutates pos.x / pos.z. Returns true if a collision happened. */
   collide(pos: THREE.Vector3, radius: number): boolean;
+  /** (banks) metres of ploughed bank / wall drift snow above the bare terrain at x,z (0 = none). src/world/snowBanks.ts */
+  snowBankAt?(x: number, z: number): number;
+  /** (banks) the bank height field itself (debug) */
+  snowBanks?: { depthAt(x: number, z: number): number; tileCount: number; tris: number; buildMs: number };
   /** a bullet at (x, z), h m above the ground hits something solid (src/world/queries.ts) */
   shotBlocked?(x: number, z: number, h: number): boolean;
   /** Nearest venue whose door is within maxDist metres, else null. */

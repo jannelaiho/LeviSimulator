@@ -148,3 +148,11 @@
 .map-zoom button:hover { background: var(--sign); color: var(--ink); }
 .map-btn { text-align: left; padding: 9px 12px 7px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: 700 16px/1.1 var(--f-display); letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer; }
 .map-btn:hover { background: var(--sign); }
+
+/* (mobile) short screens (landscape phones, small windows): the fine print joins the flow instead of sitting on the buttons */
+@media (max-height: 520px) {
+  .title { justify-content: flex-start; overflow-y: auto; padding-top: 12px; padding-bottom: 16px; }
+  .title > * { flex: none; }
+  .title .fine { position: static; margin-top: 14px; }
+  .title h1 { font-size: clamp(40px, 13vh, 72px); }
+}

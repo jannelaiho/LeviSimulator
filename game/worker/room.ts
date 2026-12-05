@@ -65,6 +65,12 @@ import {
   type WireLook,
   type WireState,
   LOOK_MIN_MS, // (profiles)
+  EMOTE_MASK, // (pee)
+  EMOTE_SHIFT,
+  PEE_EMOTE_WIRE,
+  PEE_GRACE_MS,
+  PEE_QID,
+  validPee,
 } from "../src/net/protocol";
 
 /** Survives hibernation (ws.serializeAttachment, max 16 KiB). */
@@ -114,6 +120,9 @@ interface Conn {
   invBy?: Map<number, number>;
   /** (social) last invite withdrawal (ms) */
   invWdT?: number;
+  /** (pee) the last state has the pee pose; when the pose last ended (ms) */
+  peeOn?: boolean;
+  peeT?: number;
   strikes: number;
   dirty: boolean;
 }
@@ -205,6 +214,8 @@ export class Room extends DurableObject<Env> {
         if (!s) return this.strike(ws, c, 2);
         c.a.s = s;
         c.a.rx = now;
+        if (((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT) === PEE_EMOTE_WIRE) c.peeOn = true; // (pee) states are only sent on change
+        else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
         c.dirty = true;
         this.scheduleFlush();
         return;
@@ -346,6 +357,7 @@ export class Room extends DurableObject<Env> {
         const q = validQuest(m[1], m[2], m[3]);
         if (!q) return this.strike(ws, c, 2);
         if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (shotski) host-only ops, positions next to the sender
+        if (q.qid === PEE_QID && !validPee(q.op, q.data, c.a.s ?? null, !!c.peeOn || now - (c.peeT ?? 0) <= PEE_GRACE_MS)) return; // (pee) snow writing: peeing, outdoors, next to the sender
         c.questTok -= 1;
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;

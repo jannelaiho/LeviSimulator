@@ -12,6 +12,25 @@ import type { InteriorKind, InteriorLayout, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
+/** (venues) eating: left hand holds the plate / bun, right hand brings bites up three times, head dips to meet them */
+export function eatOverlay(p: Pose, at: number): void {
+  const k = Math.min(1, at * 3) * Math.min(1, Math.max(0, (3 - at) * 3));
+  const bite = Math.min(1, 1.4 * Math.max(0, Math.sin(at * Math.PI * 1.1))) * k;
+  p.shL = 0.55 * k + p.shL * (1 - k);
+  p.elbowL = 1.3 * k + p.elbowL * (1 - k);
+  p.shR = (0.6 + bite * 1.0) * k + p.shR * (1 - k);
+  p.elbowR = (1.4 + bite * 0.95) * k + p.elbowR * (1 - k);
+  p.armOutR = 0.12 * k + p.armOutR * (1 - k);
+  p.headPitch = p.headPitch + bite * 0.25;
+  p.cup = false;
+}
+
+/** (venues) pizza / grill / kiosk: lunch, dinner, and packed after the bars close */
+function lateNight(hour: number): number {
+  const h = ((hour % 24) + 24) % 24;
+  return h >= 1 && h < 4.5 ? 1 : h >= 22 || h < 1 ? 0.75 : h >= 17 && h < 21 ? 0.6 : h >= 11 && h < 14.5 ? 0.6 : h >= 4.5 && h < 9 ? 0.1 : 0.3;
+}
+
 export function occupancy(kind: InteriorKind, hour: number): number {
   const h = ((hour % 24) + 24) % 24;
   const night = h >= 22 || h < 3.5;
@@ -233,6 +252,32 @@ const ROLE_LINES: Record<string, string[]> = {
   "arm wrestler": ["\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"", "*cracks knuckles one at a time. It takes a while. He has big knuckles.*"],
   "darts local": ["\"301, straight out. Loser buys the next round and tells nobody.\"", "\"I aim at the 20. Sometimes the 20 moves.\""],
   friend: ["\"You found it! Most people get lost at the third reindeer.\"", "\"Sauna in ten minutes. Then the snow. Then regret.\"", "\"Teemu is 30! Teemu, say something! ...Teemu is asleep.\"", "\"Have a sausage. Have two. It's a mökki law.\""],
+  // (venues) new roles + per-style lines ("<style>:<role>" wins over the plain role)
+  "coat check": ["\"€3. Number 666. Don't lose it. Nobody finds anything here after 2 a.m.\"", "\"Is that a jacket or a sleeping bag? Either way, €3.\""],
+  "lobby bartender": ["\"A lakka by the fire? It's what the Finnish grandparents drink. They live to 100.\"", "\"The fireplace is real. The bear by the lift is also real. Was.\""],
+  "apres:bartender": ["\"Beer, lonkero or a shot ski? Wrong, the answer is all three.\"", "\"Boots stay on. Dignity comes off.\"", "\"Happy hour till six. Then it's just 'hour'.\""],
+  "apres:regular": ["\"I skied once. In 2004. I've been at this table since.\"", "\"When the band plays 'Levi Levi Levi', everybody stands on the benches. Rules.\""],
+  "pub:bartender": ["\"Eight taps. Seven are local. One is for tourists. Guess which.\"", "\"Darts are in the back. Kalevi has been winning since 1998.\"", "\"The stout pairs well with silence. We have plenty of that.\""],
+  "pub:local": ["*raises his stout one centimetre. That's a full Finnish welcome.*", "\"Pub quiz on Thursday. The answer is always 'Kekkonen'.\""],
+  "pub:regular": ["\"This booth has my shape in it. Find your own booth.\"", "\"Try the Kaamos IPA. It tastes like the dark. In a good way.\""],
+  "karaoke:bartender": ["\"I've heard 'My Heart Will Go On' 14 times tonight. My heart will not.\"", "\"Liquid courage at the bar, song book on the sofa table.\""],
+  "karaoke:singer": ["\"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪\" (It's an original.)", "\"I'm warming up. This IS the warm-up.\""],
+  "karaoke:patron": ["\"Who keeps choosing tango? Show yourself.\"", "\"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points.\""],
+  "club:bartender": ["\"WHAT? VODKA-PATTERI? OK!\"", "\"THE GREEN LASERS ARE NEW! THE CEILING IS NOT!\""],
+  "lappish:waiter": ["\"Salmon soup, sautéed reindeer or the char. All three is also a correct answer.\"", "\"Leipäjuusto squeaks. If it doesn't squeak, send it back.\""],
+  "lappish:chef": ["\"Butter, reindeer, lingonberry. Repeat until spring.\"", "\"The char was caught through the ice this morning. By my uncle. With a stick.\""],
+  "lappish:patron": ["\"The reindeer is incredible. Sorry, Rudolph.\"", "\"Cloudberry jam on cheese. My doctor says no. My heart says MORE.\""],
+  "seafood:waiter": ["\"The crab is priced by the leg. You are priced by the bib.\"", "\"Muikku: you eat the heads. That's where the courage is.\""],
+  "seafood:chef": ["\"Salmon on a plank, plank by the fire, fire by me. Simple.\""],
+  "asian:waiter": ["\"Ramen with reindeer. Fusion! The reindeer did not consent to the fusion.\"", "\"Chopsticks are on the table. Forks are on request. Shame is free.\""],
+  "asian:chef": ["\"The secret of the broth: 14 hours and one very patient reindeer.\""],
+  "fastfood:chef": ["\"Makkaraperunat, kebab or pizza? It's past midnight: the answer is yes.\"", "\"Garlic sauce? Of course garlic sauce.\""],
+  "fastfood:waiter": ["\"Number 47! ...47? Anyone? It's a pizza with reindeer, it won't wait.\"", "\"Sit anywhere. The booth with the ski pole stuck in it is taken.\""],
+  "fastfood:hungry skier": ["\"I've skied six runs and drunk six beers. I need a kebab the size of a snowmobile.\"", "\"Is it breakfast or dinner? Yes.\""],
+  "kiosk:chef": ["\"Atomi is two sausages inside a meat pie. Science.\"", "\"Coffee's been on since Tuesday. It's character-building.\""],
+  "kiosk:waiter": ["\"Pump number? No? Just the slot machine then. Every night.\"", "\"We sell ice scrapers, motor oil and salmiakki. A complete Lapland breakfast.\""],
+  "kiosk:local": ["\"This machine owes me €4,000. I'm just collecting.\"", "*stares at the slot machine like it insulted his mother*"],
+  "cafe:barista": ["\"The korvapuusti came out of the oven twelve minutes ago. You can tell by the queue.\"", "\"Refills are free. We'll judge silently from the fourth.\""],
 };
 
 export class InteriorLife {
@@ -295,7 +340,8 @@ export class InteriorLife {
   /** Re-evaluate who is here (call when the hour changes noticeably). */
   setHour(hour: number): void {
     if (!this.lay) return;
-    const o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round(occupancy(this.lay.kind, hour) * 20) / 20; // gig night: packed
+    const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // (venues) grills fill up after the bars
+    const o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
     if (o === this.occ) return;
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
@@ -336,7 +382,7 @@ export class InteriorLife {
     }
     if (!best) return null;
     const role = best.spot.role;
-    const lines = ROLE_LINES[role] ?? ROLE_LINES.patron;
+    const lines = ROLE_LINES[`${this.lay?.style}:${role}`] ?? ROLE_LINES[role] ?? ROLE_LINES.patron; // (venues) style lines first
     return { label: role, line: (r) => lines[Math.floor(r() * lines.length) % lines.length], x: best.spot.x, z: best.spot.z };
   }
 
@@ -566,6 +612,7 @@ export class InteriorLife {
         p.headPitch = -s * 0.4;
       }
     }
+    if (anim === "eat" && speed <= 0.25) eatOverlay(p, at); // (venues)
     if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && seatY === null && !anim) this.pHold(p);
     if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);

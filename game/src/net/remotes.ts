@@ -4,6 +4,7 @@
  * nametag, chair / gondola / vehicle props and a drunk wobble.
  */
 import * as THREE from "three";
+import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisOnShoulder, walkPose, stridePhase } from "../npc/anim";
@@ -364,7 +365,10 @@ export class RemotePlayer {
     let y = s.y;
     if ((s.mode === "walk" || s.mode === "crashed" || (s.mode === "ski" && grounded)) && s.veh === 0) {
       const g = world.heightAt(s.x, s.z);
-      y = s.y < g - 0.6 ? s.y : g; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
+      // (banks) standing in / riding over a snowbank: same height rule as the sim (sim/snowBank.ts), derived locally
+      const bk = world.snowBankAt?.(s.x, s.z) ?? 0;
+      const gb = bk > 0.01 ? g + (s.mode === "ski" ? skiBankSupport(bk) : bankSupport(bk)) : g;
+      y = s.y < g - 0.6 ? s.y : gb; // well below the ground = swimming in a hole in the lake ice (sim/ice.ts)
     }
     const dist = cam.distanceTo(this.head.set(s.x, y, s.z));
     if (dist > 2500) {
@@ -584,7 +588,7 @@ export class RemotePlayer {
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
     const onSnow = (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3;
-    cy -= this.sink.update(onSnow ? snowSinkAt(bx, bz) : 0, dt);
+    cy -= this.sink.update(onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? snowSinkAt(bx, bz) : 0, dt); // (banks) no extra sink in a bank
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;

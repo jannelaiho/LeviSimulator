@@ -14,6 +14,7 @@ import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
 import { polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
+import { BUDGET } from "../render/budget"; // (mobile)
 
 const CHUNK = 300;
 /** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
@@ -45,11 +46,19 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 // low-detail, turned to face +z. The variant (roof box, rims) follows the paint colour so a taken car looks the same.
 function shapeProto(kind: ShapeKind, variant = 1): Proto {
   const sh = vehicleShape(kind, variant, true);
-  const parts: Part[] = [...sh.parts, ...placedWheelParts(sh, 0)].map((p) => ({
+  let src = [...sh.parts, ...placedWheelParts(sh, 0)];
+  if (BUDGET.on) src = src.filter((p) => p.role === "tyre" || bigPart(p.geo)); // (mobile) ~3x fewer triangles: body, glass, tyres
+  const parts: Part[] = src.map((p) => ({
     geo: p.geo.clone().rotateY(Math.PI),
     color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
   }));
   return new Proto(parts);
+}
+/** (mobile) parts big enough to matter from a few metres away (bounding box > 0.15 m³) */
+function bigPart(g: THREE.BufferGeometry): boolean {
+  if (!g.boundingBox) g.computeBoundingBox();
+  const b = g.boundingBox!;
+  return (b.max.x - b.min.x) * (b.max.y - b.min.y) * (b.max.z - b.min.z) > 0.15;
 }
 const carProtos = new Map<string, Proto>();
 /** (vehicles) parked car / van / pickup; a car's body style + extras follow its paint (carVariant) like the drivable model */

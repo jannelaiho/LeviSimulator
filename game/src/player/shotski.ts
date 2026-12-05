@@ -8,7 +8,7 @@
  *
  *   const shotski = new ShotSkiGlue({ ... });   // main.ts, after quests (chains net.onQuest)
  *   shotski.update(dt, clock)                   // each frame, before npcs.update / interiors.frame
- *   shotski.onKey(code)                         // Space = drink on "now"
+ *   shotski.onKey(code)                         // Space = drink on "KIPPIS"
  *   shotski.extendMenu(sub, entries) / onPick(e)  // indoor bar menu
  *   shotski.onOpenSlots = (x, z, interior, free) => …  // a ski with free slots is out (for social.offer)
  */
@@ -18,7 +18,7 @@ import type { MenuEntry } from "../sim/items";
 import { ITEMS } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import {
-  GO_T, INVITE_LINES, SKI_AFTER, SKI_BEAT, SKI_LINES, SKI_MAX, SKI_MIN, SKI_MISS, SKI_SPACING, SKI_TIP_END,
+  GO_T, INVITE_LINES, SKI_AFTER, SKI_BEAT, SKI_GOOD, SKI_READY, SKI_LINES, SKI_MAX, SKI_MIN, SKI_MISS, SKI_SPACING, SKI_TIP_END,
   glassPrice, lineIndex, outcomeOf, packRes, rowCentre, slotPos, unpackRes, type ShotRun, type SkiOutcome,
 } from "../sim/shotski";
 import type { World } from "../types";
@@ -56,6 +56,8 @@ export interface ShotSkiOptions {
   commands: Command[];
   getState: () => SimState;
   hudRoot: HTMLElement;
+  /** (round 4) the camera rig: a side view of the row during the countdown, restored afterwards */
+  rig?: { yaw: number; pitch: number; dist: number; autoFollow: boolean };
   hooks: {
     openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
     closeMenu(): void;
@@ -138,6 +140,13 @@ const STAFF_ROLE = /bartender|DJ|bouncer|singer|guitar|bass|drum|keyboard|chef|w
 export class ShotSkiGlue {
   private bubbles = new Bubbles(document.body);
   private hud: HTMLDivElement;
+  /** the centred minigame overlay (get ready, 3 · 2 · 1 · KIPPIS, timing meter, result) */
+  private mg: { root: HTMLDivElement; kick: HTMLDivElement; big: HTMLDivElement; sub: HTMLDivElement; meter: HTMLDivElement; marker: HTMLDivElement; hit: HTMLDivElement; key: string; fade: number };
+  /** the camera as it was before the round (restored after) */
+  private cam: { yaw: number; pitch: number; dist: number; follow: boolean } | null = null;
+  /** the last round this client ran (for "Toinen kierros?") */
+  private prev: { slots: number; me: number; x: number; z: number; yaw: number; inside: string; phase: string; host: number; from: { x: number; z: number } | null } | null = null;
+  private again: { slots: number; me: number; x: number; z: number; yaw: number; inside: string; until: number; from: { x: number; z: number } | null } | null = null;
   private remote = new Map<string, RemoteRun>();
   private data = new Map<string, ViewData>();
   private views: View[] = [];
@@ -162,6 +171,7 @@ export class ShotSkiGlue {
     this.hud.className = "panel hud-shotski";
     this.hud.style.cssText = "position:absolute;left:50%;bottom:124px;transform:translateX(-50%);padding:4px 12px;font:600 14px/20px var(--f-body);white-space:nowrap;display:none;letter-spacing:.02em;opacity:.92";
     o.hudRoot.append(this.hud);
+    this.mg = this.buildOverlay(o.hudRoot);
 
     // multiplayer: shot ski messages ride on the quest relay; everything else goes on to the quests
     const net = o.net;
@@ -270,6 +280,23 @@ export class ShotSkiGlue {
         const yaw = s.interior ? s.interior.yaw : s.player.yaw;
         const c = rowCentre(h.x, h.z, yaw, inv.slots, me);
         this.o.commands.push({ type: "shotski", cmd: { a: "accept", me, x: c.x, z: c.z, yaw, inside: s.interior?.id ?? "", mp: this.othersNear(s, c.x, c.z) } });
+      },
+    });
+    // E right after a round you ran: same row, same ski, paid again
+    registerAction({
+      id: "shotski:again",
+      priority: PRIORITY.interior + 22,
+      where: "both",
+      label: (s) => {
+        const a = this.againHere(s);
+        return a ? `Toinen kierros? Another shot ski (€${glassPrice(s, this.o.simWorld) * a.slots})` : null;
+      },
+      run: (s) => {
+        const a = this.againHere(s);
+        if (!a) return false;
+        this.again = null;
+        this.pendingFrom = a.from;
+        this.o.commands.push({ type: "shotski", cmd: { a: "order", slots: a.slots, me: a.me, x: a.x, z: a.z, yaw: a.yaw, inside: a.inside, mp: this.othersNear(s, a.x, a.z) } });
       },
     });
   }
@@ -410,7 +437,16 @@ export class ShotSkiGlue {
     return null;
   }
 
-  /** Space = drink on "now". Consumed while holding a ski (no jumping with a ski in your hands). */
+  /** "Toinen kierros?" is on offer: a few seconds after your round, still standing in the row */
+  private againHere(s: SimState): NonNullable<ShotSkiGlue["again"]> | null {
+    const a = this.again;
+    if (!a || s.shotski?.run || now() > a.until || (s.interior?.id ?? "") !== a.inside) return null;
+    const h = this.here(s);
+    const sp = slotPos(a.x, a.z, a.yaw, a.slots, a.me);
+    return Math.hypot(sp.x - h.x, sp.z - h.z) < 1.6 ? a : null;
+  }
+
+  /** Space = drink on "KIPPIS". Consumed while holding a ski (no jumping with a ski in your hands). */
   onKey(code: string): boolean {
     const r = this.o.getState().shotski?.run;
     if (!r || code !== "Space") return false;
@@ -646,6 +682,15 @@ export class ShotSkiGlue {
     this.updateIndoorBatch(s, t);
     this.invite(s);
     this.hudLine(s, run);
+    this.overlay(run, dt);
+    this.camera(run, dt, s);
+    // a round of yours just ended: offer another one for a few seconds
+    if (run) this.prev = { slots: run.slots, me: run.me, x: run.x, z: run.z, yaw: run.yaw, inside: run.inside, phase: run.phase, host: run.host, from: this.data.get(localKey)?.from ?? null };
+    else if (this.prev) {
+      const q = this.prev;
+      this.prev = null;
+      if (q.phase === "after" && !q.host) this.again = { slots: q.slots, me: q.me, x: q.x, z: q.z, yaw: q.yaw, inside: q.inside, from: q.from, until: now() + 9 };
+    }
     // bubbles live in the current scene's frame (world outdoors, interior-local inside)
     if (this.bubblesWhere !== inside) {
       this.bubbles.clear();
@@ -1007,32 +1052,174 @@ export class ShotSkiGlue {
 
   private hudLine(s: SimState, run: ShotRun | null): void {
     const el = this.hud;
-    if (!run) {
+    // the countdown and the result are on the centred overlay (below)
+    if (!run || run.phase !== "gather") {
       el.style.display = "none";
       return;
     }
-    let html = "";
-    if (run.phase === "gather") {
-      const free = run.who.filter((w) => w === -1).length;
-      html = run.host
-        ? "Shot ski · waiting for the countdown…"
-        : free > 0 && run.fillAt > 0 && run.t < run.fillAt
-          ? `Shot ski · ${free} free · others can join with <b>E</b>`
-          : "Shot ski · grip it…";
-      html += ` · <b>Q</b> let go`;
-    } else if (run.phase === "count") {
-      const step = Math.floor(run.t / SKI_BEAT);
-      const parts = ["3", "2", "1", "now"].map((x, i) => (i === step ? `<strong>${x}</strong>` : i < step ? `<span style="opacity:.45">${x}</span>` : `<span style="opacity:.7">${x}</span>`));
-      const out = run.res[run.me];
-      if (out) html = `Shot ski · ${out === 1 ? "clean" : out === 2 ? "too early" : "too late"}`;
-      else html = `Shot ski · ${parts.join(" · ")} · <b>Space</b>`;
-    } else {
-      const out = run.res[run.me];
-      html = `Shot ski · ${out === 1 ? "clean drink" : out === 2 ? "too early: neighbour soaked" : "too late: you're wearing it"}`;
-    }
+    const free = run.who.filter((w) => w === -1).length;
+    let html = run.host
+      ? "Shot ski · waiting for the countdown…"
+      : free > 0 && run.fillAt > 0 && run.t < run.fillAt
+        ? `Shot ski · ${free} free · others can join with <b>E</b>`
+        : "Shot ski · grip it…";
+    html += ` · <b>Q</b> let go`;
     el.innerHTML = html;
     el.style.display = "block";
     void s;
+  }
+
+  // ------------------------------------------------------------------ the minigame overlay
+
+  private buildOverlay(root: HTMLElement): ShotSkiGlue["mg"] {
+    if (!document.getElementById("shotski-css")) {
+      const st = document.createElement("style");
+      st.id = "shotski-css";
+      st.textContent = `
+.shotski-mg{position:absolute;left:50%;top:13%;transform:translateX(-50%);min-width:340px;padding:12px 22px 14px;text-align:center;display:none;pointer-events:none;z-index:5;transition:opacity .35s}
+.shotski-mg .k{font:600 12px/14px var(--f-body);letter-spacing:.18em;text-transform:uppercase;opacity:.7}
+.shotski-mg .big{font:700 64px/68px var(--f-display);letter-spacing:.04em;color:var(--paper);margin:2px 0 0}
+.shotski-mg .big.go{color:var(--good)}
+.shotski-mg .big.num{color:var(--sign)}
+.shotski-mg .big.bad{color:var(--bad)}
+.shotski-mg .big.pop{animation:shotski-pop .22s ease-out}
+.shotski-mg .big.ready{font-size:40px;line-height:48px}
+.shotski-mg .sub{font:600 15px/20px var(--f-body);letter-spacing:.03em;opacity:.92;min-height:20px}
+.shotski-mg .sub b{color:var(--sign)}
+.shotski-mg .meter{position:relative;height:12px;margin:10px 2px 2px;border-radius:2px;background:rgba(255,255,255,.14);overflow:visible}
+.shotski-mg .zone{position:absolute;top:0;bottom:0;background:var(--good);opacity:.75;border-radius:2px}
+.shotski-mg .tick{position:absolute;top:-3px;bottom:-3px;width:1px;background:rgba(255,255,255,.45)}
+.shotski-mg .marker{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:var(--paper);box-shadow:0 0 4px rgba(0,0,0,.6)}
+.shotski-mg .hit{position:absolute;top:-7px;bottom:-7px;width:5px;margin-left:-2px;display:none;border-radius:1px}
+@keyframes shotski-pop{from{transform:scale(1.22);opacity:.35}to{transform:scale(1);opacity:1}}`;
+      document.head.append(st);
+    }
+    const el = (cls: string, parent: HTMLElement): HTMLDivElement => {
+      const d = document.createElement("div");
+      d.className = cls;
+      parent.append(d);
+      return d;
+    };
+    const r = el("panel shotski-mg", root);
+    const kick = el("k", r);
+    kick.textContent = "Shot ski";
+    const big = el("big", r);
+    const sub = el("sub", r);
+    const meter = el("meter", r);
+    // the meter runs from the end of "get ready" to the miss time; green = the clean window round KIPPIS
+    const span = SKI_MISS - SKI_READY;
+    const zone = el("zone", meter);
+    zone.style.left = `${((GO_T - SKI_GOOD - SKI_READY) / span) * 100}%`;
+    zone.style.width = `${((2 * SKI_GOOD) / span) * 100}%`;
+    for (let i = 1; i < 3; i++) el("tick", meter).style.left = `${((i * SKI_BEAT) / span) * 100}%`;
+    const marker = el("marker", meter);
+    const hit = el("hit", meter);
+    return { root: r, kick, big, sub, meter, marker, hit, key: "", fade: 0 };
+  }
+
+  /** what the local player's spill hit: the neighbour's name (players: nick; NPCs: a name from the row) */
+  private neighbourName(run: ShotRun): string {
+    const i = run.me + 1 < run.slots ? run.me + 1 : run.me - 1;
+    const w = run.who[i];
+    if (w > 0) return this.o.net.remotes.map.get(w)?.nick || "your neighbour";
+    if (w !== 0) return "the floor";
+    const names = ["Pentti", "Tiina", "Jussi", "Marjut", "Arto", "Sanna", "Kalle", "Riikka", "Teemu", "Aino"];
+    return names[lineIndex(run.id + 7, i, 2, names.length)];
+  }
+
+  private overlay(run: ShotRun | null, dt: number): void {
+    const M = this.mg;
+    const on = !!run && (run.phase === "count" || run.phase === "after");
+    if (!on || !run) {
+      if (M.root.style.display !== "none") M.root.style.display = "none";
+      M.key = "";
+      return;
+    }
+    const touch = matchMedia("(pointer: coarse)").matches;
+    const key = touch ? "<b>DRINK</b>" : "<b>SPACE</b>";
+    const out = run.res[run.me];
+    const t = run.phase === "count" ? run.t : SKI_TIP_END + run.t;
+    let big: string, cls: string, sub: string;
+    if (out) {
+      big = out === 1 ? "Clean!" : out === 2 ? `Spilled on ${this.neighbourName(run)}!` : "Down your chin!";
+      cls = out === 1 ? "go" : "bad";
+      sub = out === 1 ? "Bottoms up with the whole ski" : out === 2 ? `Too early · ${Math.abs(run.off ?? 0).toFixed(2)} s` : run.off !== null && run.off < SKI_MISS - GO_T - 0.01 ? `Too late · ${run.off.toFixed(2)} s` : "Too late · you never pressed";
+    } else if (t < SKI_READY) {
+      big = "Shot ski!";
+      cls = "ready";
+      sub = `Press ${key} on SKÅL / KIPPIS`;
+    } else if (t < GO_T) {
+      big = String(3 - Math.floor((t - SKI_READY) / SKI_BEAT));
+      cls = "num";
+      sub = `${key} on KIPPIS`;
+    } else {
+      big = "KIPPIS!";
+      cls = "go";
+      sub = `${key} now!`;
+    }
+    if (big.length > 14) cls += " ready"; // long names: smaller type
+    const k = big + "|" + cls;
+    if (k !== M.key) {
+      M.key = k;
+      M.big.textContent = big;
+      M.big.className = "big " + cls;
+      void M.big.offsetWidth; // restart the pop
+      M.big.classList.add("pop");
+      M.sub.innerHTML = sub;
+      M.kick.textContent = cls === "ready" && !out ? "Get ready" : out ? "Shot ski · result" : "Shot ski";
+    }
+    // timing meter: the marker sweeps from "3" to the miss time; freezes where you pressed
+    const span = SKI_MISS - SKI_READY;
+    const at = out && run.off !== null ? GO_T + run.off : Math.min(SKI_MISS, t);
+    const u = Math.max(0, Math.min(1, (at - SKI_READY) / span));
+    M.marker.style.left = `${u * 100}%`;
+    M.hit.style.display = out ? "block" : "none";
+    if (out) {
+      M.hit.style.left = `${u * 100}%`;
+      M.hit.style.background = out === 1 ? "var(--good)" : "var(--bad)";
+    }
+    // fade out at the very end of the round
+    const fade = run.phase === "after" && run.t > SKI_AFTER - 0.35 ? 0 : 1;
+    M.root.style.opacity = String(fade);
+    if (M.root.style.display !== "block") M.root.style.display = "block";
+    void dt;
+  }
+
+  // ------------------------------------------------------------------ camera
+
+  /** A raised three-quarter view of the row from behind (the bar crowd is in front of it) while the round runs (own screen only), then back to how it was. */
+  private camera(run: ShotRun | null, dt: number, s: SimState): void {
+    const rig = this.o.rig;
+    if (!rig || dt <= 0) return;
+    const on = !!run && (run.phase === "count" || run.phase === "after");
+    const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+    if (on && run) {
+      if (!this.cam) this.cam = { yaw: rig.yaw, pitch: rig.pitch, dist: rig.dist, follow: rig.autoFollow };
+      rig.autoFollow = false;
+      // the side of the row with more people on it (the buyer stands near the middle)
+      const side = run.me < run.slots / 2 - 0.5 ? 1 : -1;
+      const k = 1 - Math.exp(-3.2 * dt);
+      rig.yaw += wrap(run.yaw + side * 0.45 - rig.yaw) * k;
+      rig.dist += ((s.interior ? 3.2 : 4.4) - rig.dist) * k;
+      rig.pitch += (0.3 - rig.pitch) * k;
+    } else if (this.cam) {
+      const c = this.cam;
+      if (run) {
+        // a new round is gathering: just hand the camera back
+        Object.assign(rig, { yaw: c.yaw, pitch: c.pitch, dist: c.dist, autoFollow: c.follow });
+        this.cam = null;
+        return;
+      }
+      const k = 1 - Math.exp(-4 * dt);
+      const dy = wrap(c.yaw - rig.yaw);
+      rig.yaw += dy * k;
+      rig.dist += (c.dist - rig.dist) * k;
+      rig.pitch += (c.pitch - rig.pitch) * k;
+      if (Math.abs(dy) < 0.02 && Math.abs(c.dist - rig.dist) < 0.05) {
+        Object.assign(rig, { yaw: rig.yaw, pitch: c.pitch, dist: c.dist, autoFollow: c.follow });
+        this.cam = null;
+      }
+    }
   }
 
   /** debug / tests */

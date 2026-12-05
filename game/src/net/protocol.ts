@@ -396,3 +396,54 @@ export function validInvite(a: unknown[], from = 1): WireInvite | null {
   if (typeof label !== "string") return null;
   return { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
 }
+
+// ---------------------------------------------------------------- (pee) snow writing over the quest relay
+/**
+ * (pee) Snow writing + distance contest ride on the quest relay ("q" / "Q") with questId "pee" (old clients ignore
+ * unknown quest ids, old servers relay it as a plain quest message; PROTO stays 1). Sender outdoors on foot, peeing
+ * (PEE_EMOTE_WIRE in its state flags now or within PEE_GRACE_MS), positions within PEE_RANGE_CM of its last state:
+ *   mark [xCm, zCm, pts…]          stroke points around (x, z): 1..6 strings of 3-char points (PEE_ALPHABET, base 64:
+ *                                  9 bits dx + 9 bits dz, 2 cm steps, offset 256), <= 30 chars each
+ *   done [xCm, zCm, reachCm, artCm] finished: furthest reach (contest) and metres written
+ */
+export const PEE_QID = "pee";
+export const PEE_EMOTE_WIRE = 9;
+export const PEE_GRACE_MS = 2500;
+export const PEE_RANGE_CM = 400;
+export const PEE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-";
+/** points per stroke string (3 chars each) */
+export const PEE_PTS_PER_STR = 10;
+
+/** (pee) Server-side check of a pee message on top of validQuest. `recent` = the sender is / was just peeing. */
+export function validPee(op: string, data: QuestData, s: WireState | null, recent: boolean): boolean {
+  if (!s || s[11] || s[4] !== 0 || !recent) return false;
+  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) > PEE_RANGE_CM) return false;
+  if (op === "mark") {
+    if (data.length < 3) return false;
+    for (let i = 2; i < data.length; i++) {
+      const v = data[i];
+      if (typeof v !== "string" || v.length < 3 || v.length > PEE_PTS_PER_STR * 3 || v.length % 3 || !/^[A-Za-z0-9_-]+$/.test(v)) return false;
+    }
+    return true;
+  }
+  if (op === "done") return data.length === 4 && n(2, 0, 300) && n(3, 0, 100_000);
+  return false;
+}
+
+/** (pee) stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
+export function peeEncode(dx: number, dz: number): string | null {
+  const ix = Math.round(dx * 50) + 256, iz = Math.round(dz * 50) + 256;
+  if (ix < 0 || ix > 511 || iz < 0 || iz > 511) return null;
+  const v = (ix << 9) | iz;
+  const A = PEE_ALPHABET;
+  return A[(v >> 12) & 63] + A[(v >> 6) & 63] + A[v & 63];
+}
+export function peeDecode(str: string, out: number[]): void {
+  for (let i = 0; i + 2 < str.length; i += 3) {
+    const a = PEE_ALPHABET.indexOf(str[i]), b = PEE_ALPHABET.indexOf(str[i + 1]), c = PEE_ALPHABET.indexOf(str[i + 2]);
+    if (a < 0 || b < 0 || c < 0) continue;
+    const v = (a << 12) | (b << 6) | c;
+    out.push(((v >> 9) - 256) / 50, ((v & 511) - 256) / 50);
+  }
+}

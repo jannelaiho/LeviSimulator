@@ -19,6 +19,10 @@ export class CameraRig {
   /** (guns, src/player/guns.ts) 0..1 aiming down the sights: over-the-shoulder, closer, narrower FOV */
   aim = 0;
   private fovBase = 0;
+  /** (molkky) a point to look towards (e.g. the pins): the camera rises over the right shoulder and
+   * aims between the player and it, so the body doesn't hide the target; null = normal follow */
+  focus: THREE.Vector3 | null = null;
+  private focusK = 0;
 
   constructor(private camera: THREE.PerspectiveCamera) {}
 
@@ -106,6 +110,21 @@ export class CameraRig {
       dist = Math.min(dist, this.freeDist);
     }
     this.target.set(px, py + this.lookH, pz);
+    // (molkky) ease in/out of the focus view
+    this.focusK += ((this.focus ? 1 : 0) - this.focusK) * (1 - Math.exp(-5 * dt));
+    const fk = this.focusK > 0.001 ? this.focusK : 0;
+    if (fk && this.focus) {
+      this.target.x += (this.focus.x - px) * 0.8 * fk;
+      this.target.z += (this.focus.z - pz) * 0.8 * fk;
+      this.target.y += (this.focus.y + 0.15 - this.target.y) * 0.85 * fk;
+      dist += (3.2 - dist) * fk; // close behind the thrower
+    }
+    const sh = 0.6 * aim + 1.1 * fk; // sideways over the right shoulder (guns aim / molkky focus)
+    if (fk) {
+      // (molkky) shift the look point sideways with the camera: the thrower sits left of centre, the pins in the middle
+      this.target.x += Math.cos(this.yaw) * 1.1 * fk;
+      this.target.z -= Math.sin(this.yaw) * 1.1 * fk;
+    }
     if (aim > 0) {
       // (guns) over the right shoulder
       this.target.x += Math.cos(this.yaw) * 0.6 * aim;
@@ -116,6 +135,7 @@ export class CameraRig {
     let cx = px + Math.sin(this.yaw) * cp * dist;
     let cz = pz + Math.cos(this.yaw) * cp * dist;
     let cy = this.target.y + Math.sin(this.pitch) * dist;
+    if (fk) cy = Math.max(cy, py + 1.5 + 1.0 * fk); // (molkky) look down at the target from above head height
     const ground = heightAt(cx, cz) + 0.8;
     if (cy < ground) cy = ground;
 
@@ -148,10 +168,10 @@ export class CameraRig {
       if (this.pos.y < g2) this.pos.y = g2;
     }
     this.camera.position.copy(this.pos);
-    if (aim > 0) {
-      // (guns) shift sideways with the target: over the right shoulder (not smoothed: no lag when you turn)
-      this.camera.position.x += Math.cos(this.yaw) * 0.6 * aim;
-      this.camera.position.z -= Math.sin(this.yaw) * 0.6 * aim;
+    if (sh > 0) {
+      // (guns / molkky) shift sideways: over the right shoulder (not smoothed: no lag when you turn)
+      this.camera.position.x += Math.cos(this.yaw) * sh;
+      this.camera.position.z -= Math.sin(this.yaw) * sh;
     }
     this.camera.lookAt(this.target);
     // (guns) narrower field of view while aiming; restored when done

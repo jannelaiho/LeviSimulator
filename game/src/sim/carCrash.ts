@@ -14,6 +14,7 @@
  * Render side (src/drive/crash.ts) drains `crashEvents` for sounds, sparks, debris and camera shake.
  */
 import { clamp, pick, rand, toast } from "./state";
+import { bankAt, vehicleBankRide } from "./snowBank"; // (banks)
 import { crash } from "./physics";
 import { collideVehicle, driveOf, exitVehicle, VEHICLE_SPECS } from "./vehicle";
 import { addHeat as wantedHeat } from "./wanted";
@@ -175,9 +176,25 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
 
 /** End of driveVehicle(): follow the ground, or leave it when it drops away faster than gravity (kicker lips, crests). */
 export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
-  const g = w.heightAt(v.x, v.z);
+  const br = vehicleBankRide(v.kind, bankAt(w, v.x, v.z));
+  const g = w.heightAt(v.x, v.z) + br; // (banks) up and over snowbanks
   const vy = v.vy ?? 0;
   const hs = Math.hypot(v.vx, v.vz);
+  if (br > 0.25 && hs > 6 && v.kind !== "snowcat" && v.kind !== "kicksled") {
+    // (banks) cresting a snowbank at speed: it was a ramp. Off you go.
+    const ux = v.vx / hs, uz = v.vz / hs;
+    const ahead = vehicleBankRide(v.kind, bankAt(w, v.x + ux * 0.6, v.z + uz * 0.6));
+    if (ahead < br - 0.12) {
+      const slope = (br - vehicleBankRide(v.kind, bankAt(w, v.x - ux * 1.2, v.z - uz * 1.2))) / 1.2;
+      if (slope > 0.25) {
+        v.air = true;
+        v.vy = Math.min(5, hs * Math.min(slope, 1.2) * 0.45);
+        v.y = g;
+        launch(s, v, hs);
+        return;
+      }
+    }
+  }
   const yb = v.y + vy * dt - 0.5 * G * dt * dt;
   if (g < yb - 0.12 && hs > 7 && vy > -2 && v.kind !== "snowcat" && v.kind !== "kicksled") {
     v.air = true;

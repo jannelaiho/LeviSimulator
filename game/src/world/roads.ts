@@ -84,6 +84,7 @@ export class RoadSurface {
           uHeight: { value: heightTex }, uDetail: { value: detailTex },
           uN: { value: hf.n }, uCell: { value: hf.cell }, uHalf: { value: hf.half },
           uOff: tu.uOff, uDetailR: tu.uDetailR, uGlowMap: tu.uGlowMap, uGlowStrength: tu.uGlowStrength,
+          uHiDetail: tu.uHiDetail, // (hdport)
         });
         sh.vertexShader = sh.vertexShader
           .replace("#include <common>", `#include <common>
@@ -109,6 +110,7 @@ gl_Position = projectionMatrix * mvPosition;`);
           .replace("#include <common>", `#include <common>
 uniform sampler2D uDetail, uGlowMap;
 uniform float uGlowStrength, uHalf;
+uniform float uHiDetail; // (hdport)
 varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
@@ -374,6 +376,25 @@ if (kind <= 2) {
   // loose plough spill along the edges, meeting the snowbanks
   float ed = smoothstep(0.84, 0.99, abs(u) + (nf - 0.5) * 0.1);
   col = mix(col, vec3(0.68, 0.7, 0.75) * (0.95 + 0.1 * nf), ed);
+  // (hdport) High tier: grey-brown slush in the tyre ruts, a packed darker band where the plough blade ran
+  if (uHiDetail > 0.5) {
+    float sl = 0.0;
+    for (int s = 0; s < 2; s++) {
+      float lc = (float(s) * 2.0 - 1.0) * lane;
+      float wob = sin(v / 23.0 + float(s) * 2.0) * 0.15;
+      sl = max(sl, 1.0 - smoothstep(0.06, 0.26, abs(abs(ax - lc - wob) - 0.82) + (nz(vec2(ax * 1.3, v / 2.1)) - 0.5) * 0.12));
+    }
+    float slB = smoothstep(0.3, 0.62, nz(vec2(ax * 0.5, v / 6.0)) * 0.65 + nz(wp / 1.3) * 0.35);
+    sl *= slB * (0.45 + 0.55 * wear);
+    vec3 slush = vec3(0.3, 0.27, 0.24) * (0.85 + 0.3 * nz(wp / 0.45));
+    // lighter clumps of churned slush along the rut sides
+    slush = mix(slush, vec3(0.5, 0.48, 0.47), smoothstep(0.68, 0.8, nz(wp / 0.28)) * 0.6);
+    col = mix(col, slush, sl * 0.75);
+    gro *= 1.0 - sl * 0.6;
+    float eu = abs(u) + (nf - 0.5) * 0.08 + (n3 - 0.5) * 0.06;
+    float pk = smoothstep(0.64, 0.76, eu) * (1.0 - smoothstep(0.88, 0.95, eu));
+    col = mix(col, col * vec3(0.86, 0.85, 0.85) * (0.94 + 0.12 * nz(wp / 0.8)), pk * 0.8);
+  }
 } else if (kind == 3) {
   // trodden footpath with footprints of a couple of walkers
   col = vec3(0.6, 0.61, 0.66) * (0.93 + 0.12 * n3);

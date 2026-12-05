@@ -54,12 +54,16 @@ import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
+import { BankFx } from "./fx/bankFx"; // (banks)
+import { bankSupport } from "./sim/snowBank"; // (banks)
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
 import { Profiles } from "./profiles"; // (profiles) character slots, creator, skills, recovery codes
 import { ShotSkiGlue } from "./player/shotski"; // (shotski)
 import { TOUCH } from "./ui/device"; // (mobile)
 import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, buttons, minigame key pad
+import { capFog, distanceCull, restoreCull } from "./render/budget"; // (mobile) phone render budget
+import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL context lost: save, note, reload
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -127,6 +131,7 @@ async function main(): Promise<void> {
   };
   addEventListener("beforeunload", save);
   document.addEventListener("visibilitychange", () => document.hidden && save()); // (mobile) no beforeunload when a tab is swiped away
+  watchContextLoss(renderer.domElement, save); // (mobile)
 
   /** Face away from the building whose door we spawn at. */
   const spawnYaw = (): number => {
@@ -187,7 +192,13 @@ async function main(): Promise<void> {
   // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
   const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
   const npcBatch = (npcs as unknown as { batch?: { sinkAt: ((x: number, y: number, z: number) => number) | null } }).batch;
-  if (npcBatch) npcBatch.sinkAt = (x, y, z) => (y - world.heightAt(x, z) > 0.3 ? 0 : snowSinkAt(x, z));
+  // (banks) NPCs wade through snowbanks instead of clipping into them: lifted onto the packed bank snow (boots in)
+  if (npcBatch) npcBatch.sinkAt = (x, y, z) => {
+    if (y - world.heightAt(x, z) > 0.3) return 0;
+    const b = bankSupport(world.snowBankAt?.(x, z) ?? 0);
+    return b > 0.02 ? -b : snowSinkAt(x, z);
+  };
+  const bankFx = new BankFx(scene, world); // (banks) snow kicked up in snowbanks
   const playerSink = new SinkSmoother();
 
   // ---- Walkable interiors (src/interiors): E at a door, counters open menus, sim keeps state.interior
@@ -358,7 +369,7 @@ async function main(): Promise<void> {
     digitsBusy: () => drive.pickerOpen, // number keys = equipment hotkeys unless the taxi picker is up
   });
   // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
-  const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state });
+  const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state, avatar, interiors, push: (c) => commands.push(c) }); // (pee) avatar: pee dance; push: contest / lamp post
   police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
@@ -366,7 +377,7 @@ async function main(): Promise<void> {
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
   const shotski = new ShotSkiGlue({
-    scene, world, simWorld, npcs, avatar, interiors, net, commands, getState: () => state, hudRoot: hud.root,
+    scene, world, simWorld, npcs, avatar, interiors, net, commands, getState: () => state, hudRoot: hud.root, rig, // (shotski) rig: side view of the row during the round
     hooks: {
       openMenu: (title, sub, entries, line, onPick) => {
         if (!menu.isOpen) menuKind = null;
@@ -451,7 +462,7 @@ async function main(): Promise<void> {
     if (!playing) return;
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
-    if (!menu.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "now"
+    if (!menu.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "KIPPIS"
     if (net.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return;
     if (social.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // (social) U go · K skip
     const p = state.player;
@@ -623,7 +634,8 @@ async function main(): Promise<void> {
     {
       const g = world.heightAt(pos.x, pos.z);
       const onSnow = !state.interior && p.grounded && pos.y < g + 0.3 && pos.y > g - 0.3 && (p.mode === "walk" || p.mode === "crashed" || p.mode === "ski");
-      avatar.root.position.y -= playerSink.update(onSnow ? snowSinkAt(pos.x, pos.z) : 0, dt);
+      const inBank = (world.snowBankAt?.(pos.x, pos.z) ?? 0) > 0.05; // (banks) sinking is the sim's business in a bank
+      avatar.root.position.y -= playerSink.update(onSnow && !inBank ? snowSinkAt(pos.x, pos.z) : 0, dt);
     }
     const fx = -Math.sin(p.yaw);
     const fz = -Math.cos(p.yaw);
@@ -690,13 +702,16 @@ async function main(): Promise<void> {
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
+    bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
     shotski.late(dt, camera); // (shotski) bubbles
     gfx.setHour(hourOfDay(state));
     gfx.update(dt, pos);
+    if (!indoors) capFog(scene), distanceCull(scene, camera); // (mobile) no-ops on desktop
     gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
+    restoreCull(); // (mobile)
     phone.afterRender(renderer.domElement); // selfie snapshot (same frame as the render)
     effects.update(state, clock);
     audio.update(dt, state, camera, world, { playing, paused, menu: menu.isOpen, map: map.isOpen, help: help.isOpen, npcs });

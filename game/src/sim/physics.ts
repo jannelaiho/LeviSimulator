@@ -4,6 +4,7 @@ import { stepFall } from "./fall";
 import { CRASH_LINES } from "./items";
 import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
+import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
@@ -68,6 +69,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   const drunk = st.intox / 100;
   sampleSurface(s, w);
   if (p.fall) p.fall = null;
+  const bankPrev = p.grounded ? Math.max(0, p.y - w.heightAt(p.x, p.z)) : 0; // (banks) feet above the terrain
 
   let tvx = 0;
   let tvz = 0;
@@ -85,6 +87,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     if (st.energy < 15) speed *= 0.6;
     speed *= 1 - 0.35 * (st.hangover / 100);
     if (!p.onRoad) speed *= 0.8; // knee-deep snow
+    if (p.wade) speed *= wadeMul(p.wade * 0.45); // (banks) wading through a snowbank
     // Steep uphill is slow: rise per metre along walking direction
     const rise = -(N.x * dx + N.z * dz) / Math.max(N.y, 0.2);
     if (rise > 0.3) speed *= clamp(1 - (rise - 0.3) * 1.6, 0.12, 1);
@@ -156,6 +159,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.stumbleX *= decay;
   p.stumbleZ *= decay;
 
+  const bankOx = p.x, bankOz = p.z; // (banks)
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
   const ux = p.x;
@@ -181,7 +185,14 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       }
     }
   }
-  const ground = w.heightAt(p.x, p.z);
+  // (banks) wading / stepping up / clambering / tripping in snowbanks: feet height above the terrain
+  const bankB = bankWalk(s, inp, w, dt, bankOx, bankOz, bankPrev);
+  if (bankB < 0) {
+    crash(s);
+    bankTrip(s);
+    return;
+  }
+  const ground = w.heightAt(p.x, p.z) + bankB;
   // Jump on foot (Space). Drunk = lower, wobblier jumps and the odd faceplant on landing.
   if (p.grounded && inp.jump && st.energy > 3) {
     p.vy = 3.8 * (1 - 0.3 * drunk) * (inp.run ? 1.1 : 1);
@@ -328,6 +339,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0) {
       let mu = p.pisteId ? 0.035 : p.onRoad ? 0.5 : 0.12;
+      if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15); // (banks) on bank snow, not the gritted road under it
       if (p.plough) mu += 0.35;
       const drag = p.tuck ? 0.0042 : 0.0058;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
@@ -355,10 +367,19 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
   }
 
   // Move
+  // (banks) riding over snowbanks: speed loss / kick off the crest / planting into a big face
+  const bankK = bankSki(s, w, dt, p.x, p.z, p.x + p.vx * dt, p.z + p.vz * dt);
+  if (Number.isNaN(bankK)) {
+    p.vx *= 0.35;
+    p.vz *= 0.35;
+    p.vy = 0;
+    crash(s, "Skis meet plough bank. Plough bank wins.");
+    return;
+  }
   const nx = p.x + p.vx * dt;
   const nz = p.z + p.vz * dt;
   const ny = p.y + p.vy * dt;
-  const h = w.heightAt(nx, nz);
+  const h = w.heightAt(nx, nz) + bankK;
   p.x = nx;
   p.z = nz;
   if (p.grounded) {

@@ -8,7 +8,7 @@ import { tickCarry } from "./carry";
 import { tickCrime } from "./crime";
 import { tickParty } from "./party";
 import { stepIce, tickIce } from "./ice";
-import { stepPee } from "./pee";
+import { stepPee, peeWalk } from "./pee"; // (pee) peeWalk: bursting wobble
 import { tickShotSki } from "./shotski"; // (shotski)
 import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
 import type { Command, SimInput, SimState, SimWorld } from "./types";
@@ -17,7 +17,7 @@ export * from "./types";
 export { newState, serialize, deserialize, clockString, day, hourOfDay, TICK } from "./state";
 export { ITEMS, venueMenu } from "./items";
 export { BLACKOUT_FADE, BLACKOUT_TOTAL } from "./stats";
-export { bladderOf, canPee, PEE_SHOW, PEE_DUR } from "./pee"; // (pee)
+export { bladderOf, canPee, PEE_SHOW, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee"; // (pee)
 export { carryOf, reachable, groundLabel, drinkName, SIPS, type CarryState, type GroundItem } from "./carry";
 export { partyOf, sweet, type PartyState } from "./party";
 export { iceOf, SWIM_LIMIT, type IceState } from "./ice";
@@ -38,7 +38,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     else if (!stunned && !swimming) {
       switch (p.mode) {
         case "walk":
-          stepWalk(s, peeing ? PEE_STILL : input, w, dt);
+          stepWalk(s, peeing ? PEE_STILL : peeWalk(s, input), w, dt); // (pee)
           break;
         case "ski":
           stepSki(s, input, w, dt);

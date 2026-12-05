@@ -192,6 +192,7 @@ export class PoliceForce {
   /** an officer walked up for a chat (orders.talk); fired once per approach */
   onTalk: (() => void) | null = null;
   private talking = false;
+  private talkT = 0;
   /** after an arrest: no second grab for a moment (the sim clears the pursuit on the next step) */
   private caughtCd = 0;
   /** an officer started grabbing the player (UI toast hook) */
@@ -276,6 +277,45 @@ export class PoliceForce {
     this.vans.push(van);
     if (parkedYaw !== null) this.unload(c, van);
     return true;
+  }
+
+  /**
+   * (police) Vans are solid: push a walker (the player via NpcSystem.pushPlayer, pedestrians every frame) out of
+   * each van's box. Returns true when it pushed. Officers aren't pushed (they get in through the side).
+   */
+  pushOut(p: { x: number; z: number; vx?: number; vz?: number }, r = 0.35): boolean {
+    let pushed = false;
+    for (const van of this.vans) {
+      const v = van.v;
+      const dx = p.x - v.x, dz = p.z - v.z;
+      if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
+      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+      const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
+      const hl = 2.5 + r, hw = 1.0 + r;
+      if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
+      let nx: number, nz: number, k: number;
+      if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
+        k = (hl - Math.abs(lf)) * Math.sign(lf || 1);
+        nx = fx;
+        nz = fz;
+      } else {
+        k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
+        nx = rx;
+        nz = rz;
+      }
+      p.x += nx * k;
+      p.z += nz * k;
+      if (p.vx !== undefined && p.vz !== undefined) {
+        const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+        const vn = p.vx * sx + p.vz * sz;
+        if (vn < 0) {
+          p.vx -= sx * vn;
+          p.vz -= sz * vn;
+        }
+      }
+      pushed = true;
+    }
+    return pushed;
   }
 
   /** (police) a door point on the van's side (side -1 = left / driver, 1 = right), `out` m from its centre line, pushed out of walls */
@@ -521,9 +561,18 @@ export class PoliceForce {
     this.frameNo++;
     if (!o.active || !o.talk) this.talking = false;
     else if (this.talking && this.nearestOfficer(c.px, c.pz) > 6) this.talking = false; // walked off before the chat opened: ask again
+    // (police) the chat never opened (a menu was up…): ask again rather than standing there forever
+    if (this.talking) {
+      this.talkT += dt;
+      if (this.talkT > 10) this.talking = false;
+    } else this.talkT = 0;
     const pursue = o.active && !o.driving;
     if (o.handoff) {
-      if (pursue && this.vans.length < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
+      // (police) count only vans still on the job: departing ones (kept until out of sight) used to block the
+      // hand-off, so the drive van vanished and nobody got out
+      let onJob = 0;
+      for (const v of this.vans) if (v.state !== "leave") onJob++;
+      if (pursue && onJob < MAX_VANS + 1) this.spawnVan(c, o.handoff.x, o.handoff.z, o.handoff.yaw);
       o.handoff = null;
     }
     const want = pursue ? (o.stars >= 3 ? 2 : 1) : 0;
@@ -555,6 +604,8 @@ export class PoliceForce {
       if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420)) this.vans.splice(i, 1);
     }
     this.updateStop(c);
+    // (police) pedestrians / skiers don't walk through a van either
+    if (this.vans.length) for (const b of c.bodies) if (b.role !== "police" && b.kind !== "deer" && !b.fight) this.pushOut(b, b.r);
 
     // can they see the player?
     this.seeT -= dt;
@@ -783,7 +834,8 @@ export class PoliceForce {
     const dx = c.px - of.x, dz = c.pz - of.z;
     const dp = Math.hypot(dx, dz) || 1e-3;
     // only a player out in the open, at the officer's level, can be grabbed
-    const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 1.6;
+    // ((police) 2.5 m: standing on a snowbank (sim snowbank physics) must not make you un-arrestable)
+    const canGrab = c.pmode !== "inside" && c.pmode !== "lift" && c.pmode !== "drive" && Math.abs(c.py - of.y) < 2.5;
     if (!pursue) {
       of.closeD = undefined;
       of.blockT = 0;

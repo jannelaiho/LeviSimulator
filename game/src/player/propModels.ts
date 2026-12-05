@@ -30,6 +30,10 @@ const glassMat = () => {
 const lathe = (pts: [number, number][], seg = 14) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
 
 const DRINK_COL: Record<string, string> = { beer: "#d9961a", lonkero: "#efe3a0", glogi: "#6a0e1c", coffee: "#3b2416", water: "#cfe8ff" };
+// (venues) the per-establishment drinks (src/sim/items.ts)
+Object.assign(DRINK_COL, { ipa: "#e0a030", stout: "#1e120a", gt: "#e8f0e0", revontuli: "#3ae0a0", vodkapatteri: "#3a8ae8", wine: "#5a0a18", avec: "#3b2416", kaakao: "#6a3a1e", patteri: "#2f7ae0", cider: "#e8c860", teraglogi: "#6a0e1c", minttu: "#5a3018", whitewine: "#f0e6a8" });
+const MUG_ITEMS = new Set(["glogi", "teraglogi", "kaakao", "avec", "minttu"]); // (venues)
+const HIGH_ITEMS = new Set(["lonkero", "gt", "revontuli", "vodkapatteri", "wine", "whitewine", "patteri", "vissy"]); // (venues)
 
 /** A drink as dropped on the ground / flying out of a hand; `sips/total` = how full. Origin at the base. */
 export function drinkModel(item: string, sips: number, total: number): THREE.Group {
@@ -54,7 +58,7 @@ export function drinkModel(item: string, sips: number, total: number): THREE.Gro
     add(geo("bottleLabel", () => new THREE.CylinderGeometry(0.0325, 0.0325, 0.045, 14, 1, true)), lam("#e8f2fa"), 0.075);
   } else {
     // glass: beer tuoppi (mug with handle), glögi (small mug), lonkero (tall highball)
-    const kind = item === "glogi" ? "mug" : item === "lonkero" ? "high" : "tuoppi";
+    const kind = MUG_ITEMS.has(item) ? "mug" : HIGH_ITEMS.has(item) ? "high" : "tuoppi"; // (venues) was glogi / lonkero only
     const prof: [number, number][] =
       kind === "tuoppi" ? [[0, 0.012], [0.04, 0.012], [0.042, 0], [0.046, 0], [0.046, 0.15], [0.043, 0.15], [0.04, 0.016]]
         : kind === "mug" ? [[0, 0.01], [0.032, 0.01], [0.034, 0], [0.037, 0], [0.04, 0.09], [0.037, 0.09], [0.031, 0.012]]

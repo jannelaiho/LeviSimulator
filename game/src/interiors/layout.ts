@@ -48,6 +48,8 @@ export interface Opening {
   exit?: boolean;
   /** door leaf colour (doors only) */
   color?: string;
+  /** (saunaseat) a real hinged leaf, closed until someone walks through: swings toward +z (axis "x") / +x (axis "z") for 1, the other way for -1 */
+  swing?: 1 | -1;
 }
 export interface Platform extends Rect {
   h: number;
@@ -1062,6 +1064,7 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const sx0 = -W / 2, sx1 = 1.0, sz0 = -D / 2 - 4.2, sz1 = -D / 2;
   l.room("Sauna", sx0, sz0, sx1, sz1, 2.4, "#6a4a30", "#c08850", "#a87040", { logs: true });
   l.door(-0.4, sz1, "x", 0.8, "#b07a40");
+  l.openings[l.openings.length - 1].swing = 1; // (saunaseat) closed sauna door, opens out into the changing room
   l.prop("sign", -0.4, sz1 + 0.06, { y: 2.3, yaw: PI, s: "SAUNA  ♨ 90 °C", c: "#ffe3b0", c2: "#5a2a10", w: 1.3, h: 0.3 });
   // tiered benches (lauteet) along the north wall
   l.prop("lauteet", (sx0 + sx1) / 2, sz0 + 1.0, { w: sx1 - sx0, d: 2.0 });

@@ -81,6 +81,15 @@ const SIG_RATE = 2; // signalling messages per second per sender, burst SIG_BURS
 const SIG_BURST = 12;
 const ON_MIN_MS = 1500;
 
+/** Cloudflare API calls give up after this long (then: no credentials, "unavailable") */
+const API_TIMEOUT_MS = 5000;
+/** analytics configured but no successful read for this long = refuse new credentials (fail closed) */
+const REAL_STALE_MS = 6 * 3600_000;
+/** room-wide credential bucket: burst ROOM_MINT_BURST, then one per ROOM_MINT_EVERY_MS (keyed by the room's conns map) */
+const ROOM_MINT_BURST = 20;
+const ROOM_MINT_EVERY_MS = 6000;
+const roomMints = new WeakMap<object, { tok: number; t: number }>();
+
 const vc = (c: VConn): VoiceConn => (c.voice ??= { pairs: new Map(), sigTok: SIG_BURST, sigT: Date.now(), onT: 0, credT: 0 });
 
 /** Handles "a" / "i" / "d". Returns true if the tag was a voice message. */
@@ -107,8 +116,14 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
     }
     case "i": {
       const v = vc(c);
-      if (!c.a.v) return R.send(ws, ["I", 0, "off"]), true;
+      if (!c.a.v || !c.a.s) return R.send(ws, ["I", 0, "off"]), true; // voice on and actually in the game
       if (now - v.credT < VOICE_CRED_MIN_MS) return R.send(ws, ["I", 0, "rate"]), true;
+      const rb = roomMints.get(R.conns) ?? { tok: ROOM_MINT_BURST, t: now };
+      rb.tok = Math.min(ROOM_MINT_BURST, rb.tok + (now - rb.t) / ROOM_MINT_EVERY_MS);
+      rb.t = now;
+      roomMints.set(R.conns, rb);
+      if (rb.tok < 1) return R.send(ws, ["I", 0, "rate"]), true;
+      rb.tok -= 1;
       v.credT = now;
       void mint(R.env).then((r) => {
         if (!c.a.v) return; // turned off meanwhile
@@ -198,7 +213,8 @@ async function mint(env: VoiceEnv): Promise<Mint> {
   try {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
     const r = await stub.fetch("https://voice/voice-budget", { method: "POST", body: JSON.stringify({ bytes: VOICE_RESERVE_BYTES }) });
-    if (!r.ok || !((await r.json()) as { ok?: boolean }).ok) return { ok: false, why: "resting" };
+    const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
+    if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };
   } catch {
     return { ok: false, why: "resting" };
   }
@@ -207,13 +223,18 @@ async function mint(env: VoiceEnv): Promise<Mint> {
       method: "POST",
       headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}`, "Content-Type": "application/json" },
       body: JSON.stringify({ ttl: VOICE_TTL_S }),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
-    if (!r.ok) return { ok: false, why: "unavailable" };
+    if (!r.ok) {
+      console.warn("[voice] TURN credentials request failed:", r.status); // status only, never a secret
+      return { ok: false, why: "unavailable" };
+    }
     const j = (await r.json()) as { iceServers?: unknown };
     const ice = cleanIceServers(j.iceServers);
     if (!ice.length) return { ok: false, why: "unavailable" };
     return { ok: true, ice, user: ice[0].username };
   } catch {
+    console.warn("[voice] TURN credentials request failed: network / timeout");
     return { ok: false, why: "unavailable" };
   }
 }
@@ -224,6 +245,7 @@ async function revoke(env: VoiceEnv, user: string): Promise<void> {
     await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(env.TURN_KEY_ID)}/credentials/${encodeURIComponent(user)}/revoke`, {
       method: "POST",
       headers: { Authorization: `Bearer ${env.TURN_KEY_API_TOKEN}` },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
   } catch {
     /* it expires on its own within the TTL */
@@ -245,11 +267,32 @@ export async function budgetFetch(storage: DurableObjectStorage, env: VoiceEnv, 
   }
   if (!Number.isFinite(bytes) || bytes <= 0 || bytes > 1e10) return Response.json({ ok: false }, { status: 400 });
   const now = Date.now();
+  const analytics = !!(env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN);
+  // the (slow) analytics read happens BEFORE the read-modify-write below, which then has no await but storage
+  // (the input gate keeps it atomic): two concurrent reservations can never overwrite each other
+  let real: number | null = null;
+  if (analytics && now - ((await storage.get<number>("voiceRealT")) ?? 0) > REAL_EVERY_MS) {
+    await storage.put("voiceRealT", now);
+    real = await realEgress(env, now);
+  }
+  return serial(storage, () => reserve(storage, env, bytes, now, analytics, real));
+}
+
+/** one ledger update at a time (the DO input gate already gives this; this makes it explicit and testable) */
+const queues = new WeakMap<object, Promise<unknown>>();
+function serial<T>(key: object, fn: () => Promise<T>): Promise<T> {
+  const p = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+  queues.set(key, p.catch(() => undefined));
+  return p;
+}
+
+async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: number, now: number, analytics: boolean, real: number | null): Promise<Response> {
   const st: BudgetState = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
-  if (env.CF_ACCOUNT_ID && env.CF_ANALYTICS_TOKEN && now - (st.realT ?? 0) > REAL_EVERY_MS) {
-    st.realT = now;
-    const real = await realEgress(env, now);
-    if (real !== null) st.real = real;
+  if (real !== null) (st.real = real), (st.realT = now);
+  // fail closed: with analytics configured, no successful read for REAL_STALE_MS = no new credentials
+  if (analytics && now - (st.realT ?? 0) > REAL_STALE_MS) {
+    await storage.put("voiceBudget", st);
+    return Response.json({ ok: false, why: "unavailable" });
   }
   const month = Number(env.VOICE_MONTH_GB) > 0 ? Number(env.VOICE_MONTH_GB) : VOICE_MONTH_GB;
   const day = Number(env.VOICE_DAY_GB) > 0 ? Number(env.VOICE_DAY_GB) : VOICE_DAY_GB;
@@ -260,22 +303,33 @@ export async function budgetFetch(storage: DurableObjectStorage, env: VoiceEnv, 
 
 /** Real TURN egress (bytes) over the last 30 days from Cloudflare's GraphQL analytics; null when unknown. */
 async function realEgress(env: VoiceEnv, now: number): Promise<number | null> {
-  const q = `query($a:String!,$f:Date!,$t:Date!){viewer{accounts(filter:{accountTag:$a}){callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:$f,date_leq:$t}){sum{egressBytes}}}}}`;
+  const acct = String(env.CF_ACCOUNT_ID).trim();
+  if (!/^[0-9a-f]{32}$/i.test(acct)) return null;
   const d = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  // values inlined (account id checked above, dates generated here): no variable type names to get wrong
+  const q = `{viewer{accounts(filter:{accountTag:"${acct}"}){callsTurnUsageAdaptiveGroups(limit:10000,filter:{date_geq:"${d(now - 29 * 86_400_000)}",date_leq:"${d(now)}"}){sum{egressBytes}}}}}`;
   try {
     const r = await fetch("https://api.cloudflare.com/client/v4/graphql", {
       method: "POST",
       headers: { Authorization: `Bearer ${env.CF_ANALYTICS_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: q, variables: { a: env.CF_ACCOUNT_ID, f: d(now - 29 * 86_400_000), t: d(now) } }),
+      body: JSON.stringify({ query: q }),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
     });
-    if (!r.ok) return null;
+    if (!r.ok) {
+      console.warn("[voice] analytics read failed:", r.status);
+      return null;
+    }
     const j = (await r.json()) as { data?: { viewer?: { accounts?: { callsTurnUsageAdaptiveGroups?: { sum?: { egressBytes?: number } }[] }[] } } };
     const groups = j.data?.viewer?.accounts?.[0]?.callsTurnUsageAdaptiveGroups;
-    if (!Array.isArray(groups)) return null;
+    if (!Array.isArray(groups)) {
+      console.warn("[voice] analytics read failed: unexpected answer");
+      return null;
+    }
     let sum = 0;
     for (const g of groups) sum += Number(g.sum?.egressBytes) || 0;
     return sum;
   } catch {
+    console.warn("[voice] analytics read failed: network / timeout");
     return null;
   }
 }

@@ -42,7 +42,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores"; // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
+type App = "home" | "taxi" | "friends" | "selfie" | "extra" | "feed" | "ski" | "scores" | "tours" | "cards" | "achv"; // (achv) achv = Achievements (src/achievements) // (cards) cards = Bufo Album (src/cards) // (tours) tours = Overpromise Safaris (src/tours) // (scores) scores = Kunniataulu (src/scores) // (skis) ski = SkiBuddy (src/player/skiHire.ts) // (feed) feed = Frostagram's Feed tab // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -131,6 +131,12 @@ export class Phone {
   skiApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   /** (scores) Kunniataulu leaderboards, the app after SkiBuddy (src/scores/app.ts); back / key let it handle Esc and ←/→ itself */
   scoresApp: import("../scores/app").PhoneScoresApp | null = null;
+  /** (cards) Bufo Album: card collection + pack opening (src/cards); sits after Safaris, before Kunniataulu; same shape as scoresApp */
+  cardsApp: import("../scores/app").PhoneScoresApp | null = null;
+  /** (achv) Achievements (src/achievements): after Bufo Album, before Kunniataulu; same shape as scoresApp */
+  achvApp: import("../scores/app").PhoneScoresApp | null = null;
+  /** (tours) Overpromise Safaris: book a tour, the shuttle, trip memories (src/tours/index.ts); sits before Kunniataulu; render as skiApp */
+  toursApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement, full: boolean) => void } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   /** mirrored chat lines (from net.chat.log) */
@@ -209,7 +215,7 @@ export class Phone {
 
   /** (skis) apps on the home screen */
   private appCount(): number {
-    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.scoresApp ? 1 : 0); // (scores)
+    return 4 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.scoresApp ? 1 : 0) + (this.cardsApp ? 1 : 0) + (this.achvApp ? 1 : 0); // (scores) (tours) (cards) (achv)
   }
 
   /** (skis) open straight into an app (e.g. SkiBuddy from a hint) */
@@ -273,19 +279,23 @@ export class Phone {
     if (code === "KeyO") return this.close(), true;
     if (code === "Escape") {
       if (this.app === "scores" && this.scoresApp?.back()) return true; // (scores) a board: back to the list
+      if (this.app === "cards" && this.cardsApp?.back()) return true; // (cards) a set / a card: back
+      if (this.app === "achv" && this.achvApp?.back()) return true; // (achv) a group: back to the list
       if (this.app === "home") this.close();
       else this.show("home");
       return true;
     }
     if (this.app === "selfie") return this.selfieKey(code);
     if (this.app === "home") {
-      const m = /^(Digit|Numpad)([1-7])$/.exec(code); // (profiles) 5 = extraApp (skis) 6 = SkiBuddy (scores) 7 = Kunniataulu
+      const m = /^(Digit|Numpad)([1-9]|10)$/.exec(code.replace(/^(Digit|Numpad)0$/, "$1" + "10")); // (achv) 0 = the 10th app // (cards) 1-9 (profiles) 5 = extraApp (skis) 6 = SkiBuddy (tours) 7 = Safaris (scores) last = Kunniataulu
       if (m && (Number(m[2]) <= 4 || Number(m[2]) <= this.appCount())) {
         this.launch(Number(m[2]));
         return true;
       }
     }
     if (this.app === "scores" && this.scoresApp?.key(code)) return e.preventDefault(), true; // (scores) ←/→ period
+    if (this.app === "cards" && this.cardsApp?.key(code)) return e.preventDefault(), true; // (cards) ←/→ page
+    if (this.app === "achv" && this.achvApp?.key(code)) return e.preventDefault(), true; // (achv) ←/→ group
     if (code === "ArrowDown" || code === "ArrowUp") {
       this.moveFocus(code === "ArrowDown" ? 1 : -1);
       e.preventDefault();
@@ -306,7 +316,10 @@ export class Phone {
     else if (n === 3) this.show("selfie");
     else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
     else if (n === (this.extraApp ? 6 : 5) && this.skiApp) this.show("ski"); // (skis)
+    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) && this.toursApp) this.show("tours"); // (tours) after SkiBuddy
     else if (n === this.appCount() && this.scoresApp) this.show("scores"); // (scores) always the last app
+    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) && this.cardsApp) this.show("cards"); // (cards) after Safaris
+    else if (n === 5 + (this.extraApp ? 1 : 0) + (this.skiApp ? 1 : 0) + (this.toursApp ? 1 : 0) + (this.cardsApp ? 1 : 0) && this.achvApp) this.show("achv"); // (achv) after Bufo Album
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -356,6 +369,29 @@ export class Phone {
           }
         }
         break;
+      case "tours": // (tours) like SkiBuddy: full on open, refreshed twice a second
+        if (this.toursApp) {
+          if (full) this.toursApp.render(this.frame(this.toursApp.title, this.toursApp.foot), true);
+          else {
+            const b = this.scr.querySelector<HTMLElement>(".ph-body");
+            if (b) this.toursApp.render(b, false);
+          }
+        }
+        break;
+      case "cards": // (cards) built once per visit, like Kunniataulu
+        if (full && this.cardsApp) {
+          const app = this.cardsApp;
+          app.render(this.frame(app.title, app.foot));
+          this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+        }
+        break;
+      case "achv": // (achv) built once per visit, like Kunniataulu
+        if (full && this.achvApp) {
+          const app = this.achvApp;
+          app.render(this.frame(app.title, app.foot));
+          this.scr.querySelector<HTMLButtonElement>("[data-back]")!.onclick = () => void (app.back() || this.show("home"));
+        }
+        break;
       case "scores": // (scores) built once per visit; the app redraws itself (period tabs, a board, data arriving)
         if (full && this.scoresApp) {
           const app = this.scoresApp;
@@ -390,6 +426,9 @@ export class Phone {
     ];
     if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
     if (this.skiApp) apps.push(["", this.skiApp.name, this.skiApp.sub, this.skiApp.color]); // (skis)
+    if (this.toursApp) apps.push(["", this.toursApp.name, this.toursApp.sub, this.toursApp.color]); // (tours)
+    if (this.cardsApp) apps.push(["", this.cardsApp.name, this.cardsApp.sub, this.cardsApp.color]); // (cards)
+    if (this.achvApp) apps.push(["", this.achvApp.name, this.achvApp.sub, this.achvApp.color]); // (achv)
     if (this.scoresApp) apps.push(["", this.scoresApp.name, this.scoresApp.sub, this.scoresApp.color]); // (scores)
     this.scr.innerHTML =
       `<div class="ph-home${apps.length > 6 ? " many" : ""}">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +

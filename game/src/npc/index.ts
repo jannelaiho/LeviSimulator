@@ -568,6 +568,11 @@ export class NpcSystem {
     return pushed;
   }
 
+  /** (busfix) the traffic module, for scripted vehicles (Vehicles.props: the events tour bus, src/events/bus.ts) */
+  get traffic(): Vehicles {
+    return this.vehicles;
+  }
+
   /** (conga) the pedestrians (player conga lines: src/player/conga.ts) */
   get pedestrians(): Pedestrians {
     return this.peds;

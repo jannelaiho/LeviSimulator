@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Levi Simulator",
+  "short_name": "Levi Sim",
+  "description": "A comedic ski and après-ski sim set in Levi, Finnish Lapland. Ski by day, après-ski by afternoon, regret by morning.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#11161c",
+  "theme_color": "#11161c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

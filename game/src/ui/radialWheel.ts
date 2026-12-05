@@ -12,6 +12,7 @@
  */
 
 import { stripEmoji } from "./theme";
+import { keyIndex, slotKey } from "./wheelKeys"; // (wheelkeys)
 
 export interface WheelSlot {
   /** emoji / short symbol */
@@ -67,6 +68,10 @@ export class RadialWheel {
   private dirs = new Set<string>();
   /** a slot was clicked with a free pointer */
   onClick: ((i: number) => void) | null = null;
+  /** (wheelkeys) the hub was clicked with a free pointer (grouped wheels: back) */
+  onCentre: (() => void) | null = null;
+  /** (wheelkeys) the hub's big line while nothing is highlighted */
+  idle = "…";
 
   constructor(parent: HTMLElement, private title: string, private hint: string) {
     if (!document.getElementById("rwheel-css")) {
@@ -84,6 +89,11 @@ export class RadialWheel {
     this.stick = this.el.querySelector(".stick")!;
     this.el.addEventListener("mousedown", (e) => {
       const s = (e.target as HTMLElement).closest<HTMLElement>(".slot");
+      if (!s && this.onCentre && (e.target as HTMLElement).closest(".hub,.mid")) { // (wheelkeys)
+        e.preventDefault();
+        e.stopPropagation();
+        return this.onCentre();
+      }
       if (!s) return;
       e.preventDefault();
       e.stopPropagation();
@@ -116,7 +126,7 @@ export class RadialWheel {
       .map((s, i) => {
         const a = (i / n) * Math.PI * 2;
         const x = 200 + Math.sin(a) * RADIUS, y = 200 - Math.cos(a) * RADIUS;
-        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px"><span class="n">${i + 1}</span>${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
+        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${slotKey(i) ? `<span class="n">${slotKey(i)}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
       })
       .join("");
     if (this.sel >= 0 && slots[this.sel]?.disabled) this.sel = -1;
@@ -156,14 +166,22 @@ export class RadialWheel {
     return true;
   }
 
-  /** Digit keys: select slot n. Returns the index (or -1). */
+  /** Digit keys: select slot n (1–9, 0 = the 10th; src/ui/wheelKeys.ts). Returns the index (or -1). */
   digit(code: string): number {
-    const m = /^(?:Digit|Numpad)([1-9])$/.exec(code);
-    if (!m) return -1;
-    const i = Number(m[1]) - 1;
-    if (i >= this.slots.length || this.slots[i].disabled) return -1;
+    const i = keyIndex(code); // (wheelkeys) was 1–9 only: a 10th slot showed "10" and no key reached it
+    if (i < 0 || i >= this.slots.length || this.slots[i].disabled) return -1;
     this.select(i);
     return i;
+  }
+
+  /** (wheelkeys) a grouped wheel moves between rings: new title / hint, nothing highlighted, the stick centred */
+  retitle(title: string, hint: string, idle = "…"): void {
+    this.title = title;
+    this.hint = hint;
+    this.idle = idle;
+    this.sel = -1;
+    this.vx = this.vy = 0;
+    this.paint();
   }
 
   get selected(): number {
@@ -213,7 +231,7 @@ export class RadialWheel {
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;
     const s = this.sel >= 0 ? this.slots[this.sel] : null;
-    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${s ? esc(s.label) : "…"}</div><div class="h">${esc(this.hint)}</div>`;
+    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${s ? esc(s.label) : esc(this.idle)}</div><div class="h">${esc(this.hint)}</div>`;
   }
 }
 

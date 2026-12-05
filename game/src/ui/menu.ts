@@ -2,6 +2,7 @@
 import type { MenuEntry } from "../sim/items";
 import { escapeHtml } from "./hud";
 import { stripEmoji } from "./theme";
+import { keyIndex, MENU_LETTERS, slotKey } from "./wheelKeys"; // (wheelkeys)
 
 export class VenueMenu {
   private overlay: HTMLDivElement;
@@ -44,13 +45,13 @@ export class VenueMenu {
       const b = document.createElement("button");
       b.className = "menu-item";
       if (e.kind === "action") b.classList.add("act"); // (touch2) touch: jobs / specials below the drinks
-      b.innerHTML = `<span><span class="k">${i + 1}</span>${escapeHtml(stripEmoji(e.label))}</span><span class="price">${e.price != null ? `€${e.price}` : ""}</span>`;
+      b.innerHTML = `<span>${slotKey(i, MENU_LETTERS) ? `<span class="k">${slotKey(i, MENU_LETTERS)}</span>` : ""}${escapeHtml(stripEmoji(e.label))}</span><span class="price">${e.price != null ? `€${e.price}` : ""}</span>`;
       b.onclick = () => this.onPick(e);
       this.list.append(b);
     });
     // (sweepfix) more than 9 entries: arrows reach the rest
     const foot = this.overlay.querySelector(".menu-foot .keys");
-    if (foot) foot.textContent = entries.length > 9 ? "1–9 · ↑↓ / W S + Enter · click · Esc to leave" : "1–9 or click to choose · E / Esc to leave";
+    if (foot) foot.textContent = entries.length > 9 ? "1–9 · 0 · ↑↓ / W S + Enter · click · Esc to leave" : "1–9 or click to choose · E / Esc to leave"; // (wheelkeys) 0 = the 10th, then letters
     this.paintSel();
     this.overlay.classList.add("show");
     this.isOpen = true;
@@ -87,9 +88,9 @@ export class VenueMenu {
       if (e) this.onPick(e);
       return !!e;
     }
-    const m = /^(Digit|Numpad)([1-9])$/.exec(code);
-    if (!m) return false;
-    const e = this.entries[Number(m[2]) - 1];
+    const i = keyIndex(code, MENU_LETTERS); // (wheelkeys) 1–9, 0 = the 10th, then the letter on the entry
+    if (i < 0) return false;
+    const e = this.entries[i];
     if (e) this.onPick(e);
     return true;
   }

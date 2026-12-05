@@ -14,7 +14,8 @@ import type { Bank, DrumId, InstId, SampleId } from "./bank";
 export type GenreId =
   | "schlager" | "humppa" | "polka" | "tango" | "eurodance" | "techno" | "house" | "lounge" | "jazz" | "muzak"
   | "rockpub" | "boogie" | "metal" | "karaoke" | "reggae" | "latin"
-  | "jenkka"; // (congamusic) the conga line's own tune
+  | "jenkka" // (congamusic) the conga line's own tune
+  | "ambient" | "joulu" | "iskelma"; // (radio) Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
 
 export type SectionKind = "count" | "intro" | "verse" | "chorus" | "break" | "solo" | "outro";
 export interface Section {
@@ -547,6 +548,72 @@ const G: Record<GenreId, Genre> = {
       else if (kind !== "intro" || b.k >= b.len - 2) b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
     },
   },
+  // (radio) Lapland ambient: slow pads, sub bass, sparse bell arpeggios, a shaker only when it lifts (src/radio)
+  ambient: {
+    name: "Lapland ambient", bpm: [68, 82], minor: 0.6, phrase: 8, harm: 2, sevenths: true,
+    progs: [[0, 5, 3, 4], [0, 3, 5, 4]], progsMinor: [[0, 5], [0, 3, 5, 6], [0, 6, 5, 3]],
+    leads: ["flute", "vibes", "bell"], chords: ["pad", "strings"], basses: ["bassSub"], pads: ["strings", "pad"],
+    dens: [0.28, 0.38], reg: 72, trim: 1.0, gap: 4, len: [130, 180],
+    bar(b) {
+      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      if (b.sec.kind === "outro" && b.fill) { b.c(s.chord, 0, 16, 0.6); b.n(s.bass, 0, b.root, 16, 0.8); b.n("bell", 0, b.ch[0] + 24, 8, 0.4); return; }
+      if (b.k % 2 === 0) b.c(s.chord, 0, 32, 0.55);
+      b.n(s.bass, 0, b.root, b.k % 2 ? 15 : 31, 0.75);
+      const arp = s.v & 1 ? [0, 6, 10, 12] : [0, 3, 8, 11, 14];
+      for (let j = 0; j < arp.length; j++) if (b.r() < (kind === "intro" ? 0.5 : 0.75)) b.n("bell", arp[j], b.ch[(j + b.k) % b.ch.length] + 12, 4, 0.32);
+      if (e >= 2) { b.d("kickSoft", 0, 0.45); if (s.v & 2) b.d("kickSoft", 10, 0.3); b.d("rim", 12, 0.25); }
+      if (kind === "chorus") { for (let i = 2; i < 16; i += 4) b.d("shaker", i, 0.35); if (s.pad !== s.chord) b.c(s.pad, 0, 16, 0.3, 1); }
+      if (kind === "verse" || kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, kind === "chorus" ? 12 : 5);
+    },
+  },
+  // (radio) Christmas-style shuffle: sleigh-bell 8ths (tamb + shaker), brushed kit, walking bass, piano on 2 & 4, a
+  // glockenspiel doubling the tune in the chorus. Original motifs only (no carol melodies).
+  joulu: {
+    name: "Christmas shuffle", bpm: [104, 124], minor: 0.08, phrase: 8, swing8: 0.22,
+    progs: [[0, 3, 4, 0], [0, 5, 1, 4], [0, 3, 0, 4], [0, 0, 3, 4], [0, 2, 3, 4]], progsMinor: [[0, 3, 4, 0]],
+    leads: ["brass", "flute", "clarinet"], chords: ["piano", "organ"], basses: ["bassUpright", "tuba"], pads: ["strings"],
+    dens: [0.5, 0.6], reg: 69, trim: 1.05, gap: 4, len: [130, 170],
+    bar(b) {
+      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      if (ending(b, s.chord, "kickSoft")) { b.d("tamb", 0, 0.9); b.n("bell", 0, b.ch[2] + 12, 12, 0.6); return; }
+      crashOnFirst(b, 0.4);
+      for (let i = 0; i < 16; i += 2) b.d("tamb", i, i % 4 ? 0.7 : 0.45);
+      if (e >= 2) for (let i = 1; i < 16; i += 2) b.d("shaker", i, 0.3);
+      b.d("kickSoft", 0, 0.8); b.d("kickSoft", 8, 0.65);
+      b.d(e >= 3 ? "snare" : "brush", 4, e >= 3 ? 0.6 : 0.7); b.d(e >= 3 ? "snare" : "brush", 12, e >= 3 ? 0.65 : 0.7);
+      if (kind !== "intro" || b.k >= 2) for (let q = 0; q < 4; q++) b.n(s.bass, q * 4, q === 3 ? b.next + (b.next > b.root ? -1 : 1) : q % 2 ? b.root + 7 : b.root, 3.5, q ? 0.8 : 1);
+      if (kind !== "intro") { b.c(s.chord, 4, 2.5, 0.6); b.c(s.chord, 12, 2.5, 0.6); }
+      else for (let i = 0; i < 16; i += 4) b.n("bell", i, b.ch[(i / 4) % b.ch.length] + 12, 3, 0.45);
+      if (kind === "chorus" && s.pad) b.c(s.pad, 0, 16, 0.3);
+      if (kind === "chorus" || kind === "solo") b.mel("bell", 0.4, 17);
+      if (kind !== "intro") b.mel(s.lead, 0.8, kind === "chorus" ? 12 : 5);
+      if (b.fill && kind !== "outro" && kind !== "intro") fillSnare(b, 13, "snareSoft");
+    },
+  },
+  // (radio) iskelmä ballad: a wistful Finnish schlager, minor more often than not, piano arpeggios in the verse, block
+  // chords + strings in the chorus, a steady soft kit
+  iskelma: {
+    name: "Iskelmä", bpm: [90, 108], minor: 0.7, phrase: 8,
+    progs: [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4]], progsMinor: [[0, 3, 6, 2], [0, 5, 3, 4], [0, 3, 4, 0], [0, 6, 3, 4]],
+    leads: ["accordion", "strings", "clarinet", "leadSaw"], chords: ["piano", "epiano", "gtrClean"], basses: ["bassFinger", "bassSynth"], pads: ["strings"],
+    dens: [0.42, 0.55], reg: 67, trim: 1.0, gap: 4, len: [130, 180],
+    bar(b) {
+      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      if (ending(b, s.chord, "kickSoft")) return;
+      crashOnFirst(b, 0.5);
+      if (kind !== "intro" || b.k >= b.len / 2) {
+        b.d("kick", 0, 0.85); b.d("kick", 8, 0.75); if (s.v & 1) b.d("kick", 10, 0.5);
+        if (e >= 2) { b.d("snare", 4, 0.7); b.d("snare", 12, 0.75); } else { b.d("rim", 4, 0.4); b.d("rim", 12, 0.45); }
+        for (let i = 0; i < 16; i += 2) b.d("hatC", i, i % 4 ? 0.3 : 0.42);
+      }
+      b.n(s.bass, 0, b.root, 5, 0.95); b.n(s.bass, 6, b.root + 7, 2, 0.7); b.n(s.bass, 8, b.root, 5, 0.85); b.n(s.bass, 14, b.next, 2, 0.7);
+      if (kind === "verse" || kind === "intro") for (let i = 0; i < 16; i += 2) b.n(s.chord, i, b.ch[(i / 2) % b.ch.length] + (i >= 8 ? 12 : 0), 2.5, 0.45);
+      else { b.c(s.chord, 0, 6, 0.6); b.c(s.chord, 6, 2, 0.45); b.c(s.chord, 8, 7, 0.55); }
+      if ((kind === "chorus" || kind === "solo") && s.pad) b.c(s.pad, 0, 16, 0.35);
+      if (kind !== "intro") b.mel(s.lead, 0.8, kind === "chorus" ? 12 : 5);
+      if (b.fill && e >= 2 && kind !== "outro") fillSnare(b, 13, "snareSoft");
+    },
+  },
 };
 
 export const GENRES = Object.keys(G) as GenreId[];
@@ -639,7 +706,7 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
   }
   const chordInst = pick(r, g.chords);
   const lead = pick(r, g.leads.filter((x) => x !== chordInst).length ? g.leads.filter((x) => x !== chordInst) : g.leads);
-  const sync = genre !== "polka" && genre !== "humppa" && genre !== "tango" && genre !== "jazz" && genre !== "jenkka"; // (congamusic) jenkka: straight 8ths
+  const sync = genre !== "polka" && genre !== "humppa" && genre !== "tango" && genre !== "jazz" && genre !== "jenkka" && genre !== "ambient" && genre !== "joulu" && genre !== "iskelma"; // (congamusic) jenkka: straight 8ths; (radio) sung genres too
   const song: Song = {
     id: `${genre}:${seed}`,
     genre,
@@ -703,6 +770,12 @@ export class SongPlayer {
   private trim = 1;
   /** max simultaneous sources for this player (phones) */
   maxSources = 56;
+  /**
+   * (radio) melody notes (b.mel) are offered here first: return true to take the note (src/radio sings it) instead
+   * of the sample instrument. t / dur in context seconds.
+   */
+  melHook: ((t: number, midi: number, dur: number, vel: number, kind: SectionKind) => boolean) | null = null;
+  private inMel = false;
   /** called when the last bar of a song has been scheduled (t = its end time) */
   onEnd: ((song: Song, t: number) => void) | null = null;
   private ended = true;
@@ -726,7 +799,7 @@ export class SongPlayer {
       d(id, step, vel = 1) { self.drum(id, step, vel); },
       n(inst, step, midi, len, vel = 1) { self.note(inst, step, midi, len, vel); },
       c(inst, step, len, vel = 1, oct = 0) { for (let i = 0; i < b.ch.length; i++) self.note(inst, step, b.ch[i] + oct * 12, len, vel * (i ? 0.8 : 1)); },
-      mel(inst, vel = 0.8, oct = 0) { self.melody(inst ?? b.song.lead, vel, oct); },
+      mel(inst, vel = 0.8, oct = 0) { self.inMel = !!self.melHook && (inst ?? b.song.lead) === b.song.lead; self.melody(inst ?? b.song.lead, vel, oct); self.inMel = false; }, // (radio) inMel
       sc(deg, base) { return self.scale(b.deg + deg, base); },
     };
     this.bar = b;
@@ -989,6 +1062,7 @@ export class SongPlayer {
   private note(inst: InstId, step: number, midi: number, len: number, vel: number): void {
     const t = this.timeOf(step);
     if (t < this.gate) return;
+    if (this.inMel && this.melHook && this.melHook(t, midi, len * this.stepLen, vel, this.bar.sec.kind)) return; // (radio)
     const smp = this.bank.get(inst);
     const s = this.song!;
     const rate = Math.pow(2, (midi - smp.base) / 12);

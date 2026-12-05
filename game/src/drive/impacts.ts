@@ -172,6 +172,7 @@ export class Impacts {
     this.loneCars(s, dt); // (solid2) cars nobody drives (shoved parked cars, ones left behind, remote-synced): solid for NPCs + the player
     if (s.blackout || s.interior) return;
     this.remoteDeer(); // (deer crash)
+    this.remotePeople(s, dt); // (remotehit) other players' cars vs our own pedestrians / skiers / animals
     this.npcSkiers(s); // (skicol) NPC downhill skiers that ran into you; remote players for them to avoid
     if (p.mode === "drive") {
       const v = currentVehicle(s);
@@ -649,6 +650,94 @@ export class Impacts {
         if (res) audio.play("thump", b, { gain: Math.min(1.1, 0.4 + Math.abs(car.speed) * 0.04), pitch: 0.65 });
       }
     }
+  }
+
+  // ---------------------------------------------------------------- (remotehit) other players' cars vs our NPCs
+
+  /** last pose per remote driver (their cars carry no velocity on the wire: it comes from the pose change) */
+  private remoteCarPose = new Map<number, { x: number; z: number; vx: number; vz: number }>();
+  private static readonly NOT_LOOSE = { loose: false } as unknown as VehicleState;
+
+  /**
+   * (remotehit) Crowds are simulated per client, so the driver's own impacts only ever touch the driver's NPCs. Here every
+   * client runs the cars it sees other players drive against ITS pedestrians / skiers / moose / bears (reindeer: remoteDeer):
+   * hit hard enough they are launched (loneHit, ours = false: pow, thump, shout, panic only); slower they are nudged out of
+   * the box, and people in the way jump aside or freeze like for our own car. Cosmetic only: heat, car damage, speed loss
+   * and scores stay with the driver (carPeople on their client). Other players on foot: the driver's carRemotes (HIT_CAR).
+   * Props: the driver's knocks are synced, so not here (no double knocks).
+   */
+  private remotePeople(s: SimState, dt: number): void {
+    const net = this.net;
+    if (!net) return;
+    const p = s.player;
+    let bodies: Body[] | null = null;
+    const seen = new Set<number>();
+    for (const [id, r] of net.remotes.map) {
+      const car = r.car;
+      if (!r.visible || !car) continue;
+      seen.add(id);
+      let st = this.remoteCarPose.get(id);
+      if (!st) this.remoteCarPose.set(id, (st = { x: car.x, z: car.z, vx: 0, vz: 0 }));
+      const mx = car.x - st.x, mz = car.z - st.z;
+      if (dt > 0 && mx * mx + mz * mz < 25) {
+        const k = 1 - Math.exp(-12 * dt);
+        st.vx += (mx / dt - st.vx) * k;
+        st.vz += (mz / dt - st.vz) * k;
+      } else st.vx = st.vz = 0;
+      st.x = car.x;
+      st.z = car.z;
+      if (Math.abs(car.x - p.x) > 120 || Math.abs(car.z - p.z) > 120) continue;
+      const spd = Math.hypot(st.vx, st.vz);
+      const sp = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
+      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+      const along0 = st.vx * fx + st.vz * fz; // signed forward speed
+      bodies ??= this.d.npcs.hittables(this.bodies);
+      for (const b of bodies) {
+        if (b.kind === "deer") continue; // remoteDeer
+        const m = b.fight?.mode;
+        if (m === "air" || m === "down") continue;
+        const dx = b.x - car.x, dz = b.z - car.z;
+        if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
+        const along = dx * fx + dz * fz;
+        const side = dx * -fz + dz * fx;
+        const halfW = sp.wid / 2 + b.r;
+        if (Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW) {
+          if (spd >= CAR_HIT && !this.recently(b, 1.5)) {
+            this.loneHit(s, Impacts.NOT_LOOSE, b, st.vx, st.vz, spd, false);
+            continue;
+          }
+          const dir = Math.sign(side) || 1;
+          const k = halfW - Math.abs(side) + 0.05;
+          b.x += -fz * dir * k;
+          b.z += fx * dir * k;
+          continue;
+        }
+        // coming at them: jump aside or freeze, as for our own car
+        const ahead = Math.max(1.5, spd * 0.9);
+        const inPath = (along0 > 2 && along > 0 && along < sp.len / 2 + ahead) || (along0 < -1 && along < 0 && along > -sp.len / 2 - 2);
+        if (!inPath || Math.abs(side) > halfW + 0.3) continue;
+        let dd = this.dodge.get(b);
+        if (!dd || this.time - dd.t > 4) {
+          let pOk = Math.min(0.9, Math.max(0.25, 1.05 - spd / 22)) - (b.drunk ?? 0) * 0.35;
+          if (b.kind === "bear") pOk = 0.35;
+          if (b.kind === "moose") pOk = 0.2;
+          if (b.kind === "kid") pOk *= 0.7;
+          dd = { t: this.time, ok: Math.random() < pOk };
+          this.dodge.set(b, dd);
+          if (this.sayT <= 0 && spd > 5) {
+            this.sayT = 2.5;
+            this.d.npcs.say(dd.ok ? pick(DODGE) : pick(FREEZE), b.x, b.y + b.h + 0.3, b.z);
+          }
+        }
+        if (dd.ok) {
+          const dir = Math.sign(side) || (Math.random() < 0.5 ? -1 : 1);
+          const k = Math.min(halfW + 0.3 - Math.abs(side), 7 * dt);
+          b.x += -fz * dir * k;
+          b.z += fx * dir * k;
+        }
+      }
+    }
+    for (const id of this.remoteCarPose.keys()) if (!seen.has(id)) this.remoteCarPose.delete(id);
   }
 
   // ---------------------------------------------------------------- car vs props / trees / towers / players

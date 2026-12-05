@@ -27,6 +27,7 @@ import { animalMove, navBusy, navFace, type NavMem } from "./animalNav"; // (sol
 import { RoadNet } from "./roads";
 import type { Vehicles } from "./vehicles";
 import { audio } from "../audio";
+import { wx } from "../weather/state"; // (wx) wildlife takes cover in a blizzard
 
 // ---------------------------------------------------------------- tuning
 
@@ -802,7 +803,7 @@ export class MooseHerd {
       // one encounter at a time on the clock (a second group only shows up while the first is leaving / far)
       let near = 0;
       for (const m of this.list) if (m.active && !m.calf && Math.hypot(m.x - c.px, m.z - c.pz) < 150) near++;
-      if (near === 0) this.wildT += dt * rate;
+      if (near === 0) this.wildT += dt * rate * wx.wildlife; // (wx)
       if (this.wildT >= this.nextT) {
         if (this.trySpawn(c, twilight)) {
           this.wildT = 0;

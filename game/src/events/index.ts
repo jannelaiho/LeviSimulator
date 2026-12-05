@@ -15,6 +15,7 @@
  *   events.prompt(state)                      HUD prompt near an event
  *   events.liftHold(state)                    true while a whiteout stops the lifts
  */
+import { wxPanelLines } from "../weather/runtime"; // (wx)
 import { stripEmoji } from "../ui/theme";
 import * as THREE from "three";
 import type { Command, SimState } from "../sim";
@@ -199,6 +200,15 @@ export class EventSystem {
         this.karaoke.start(song, h.start + this.sung(s, h) * 17, (res) => (this.pendingKara = { h, res }));
         audio.play("cheer", null, { bus: "ui", gain: 0.3 });
       },
+    });
+    // (sweepfix) Hold E in a slalom run / reindeer heat: give up (a DNF without standing still for 12 s)
+    registerAction({
+      id: "event:giveup",
+      priority: PRIORITY.event + 5,
+      label: (s) => (this.rules.giveUpLabel(s) ? "" : null),
+      run: () => false,
+      holdLabel: (s) => this.rules.giveUpLabel(s),
+      hold: (s) => void this.rules.giveUp(s),
     });
     addEventListener("keydown", (e) => this.held.add(e.code));
     addEventListener("keyup", (e) => this.held.delete(e.code));
@@ -531,6 +541,7 @@ export class EventSystem {
       const bet = (s as SimState & { happenings?: { bet?: { deer: number; amount: number } | null } }).happenings?.bet;
       if (bet) extra.push(`Your bet: €${bet.amount} on ${REINDEER[bet.deer]}`);
       if (this.rules.liftHold(now)) extra.push("⚠️ Lifts on hold (whiteout)");
+      extra.push(...wxPanelLines()); // (wx) (season) today / tomorrow's weather, lift closures, the season
       this.ui.renderPanel(day, now, plan, auroraForecast(plan), extra, pick?.key ?? null, day + this.rules.shift); // (clock) weekday of the shared world day
     }
     const ms = performance.now() - t0;
@@ -1024,6 +1035,8 @@ export class EventSystem {
     this.chant(`${h.id}:fans`, ["Hop hop hop!", "Kovaa! Kovaa!", "Gate! GATE!", "Faster than my ex!"], fx, this.y(fx, fz) + 2.4, fz, 4);
   }
 
+  /** (solid2) how far out from the foam venue's door its banner stands (off any road) */
+  private foamBanner: number | undefined;
   private foam(h: Happening, now: number): void {
     const v = this.P.foam!;
     const [cx, cz] = doorFront(v, 6);
@@ -1041,7 +1054,19 @@ export class EventSystem {
       const a = i * 1.7;
       this.puffs.add(cx + Math.cos(a) * 4 * k, y0 + 1 + k * 6, cz + Math.sin(a) * 4 * k, 0.35, 1, 1, 1, 0.8 * (1 - k));
     }
-    this.props.banners.add(cx, y0, cz, yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2);
+    // (solid2) the banner's poles are solid and NPC traffic does not dodge: nearer the door when a pole would stand on a road
+    const by = yawOf(v.door[0] - v.x, v.door[1] - v.z) + Math.PI / 2;
+    const bd = (this.foamBanner ??= (() => {
+      for (const d of [6, 5, 4, 3, 2.2]) {
+        const [x, z] = doorFront(v, d);
+        if (![-3, 3].some((o) => this.o.world.isOnRoad(x + Math.cos(by) * o, z - Math.sin(by) * o))) return d;
+      }
+      return -1; // no room off the road: no banner
+    })());
+    if (bd > 0) {
+      const [bx, bz] = doorFront(v, bd);
+      this.props.banners.add(bx, this.y(bx, bz), bz, by);
+    }
     for (let i = 0; i < 16; i++) {
       const a = this.actors.get(`${h.id}:d${i}`, i % 2 ? "ski" : "street", "partier");
       a.drunk = (i % 3) * 0.3;

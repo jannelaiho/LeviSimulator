@@ -32,6 +32,21 @@ const TWILIGHT = {
   fogFar: 4200,
 };
 
+// (wx) a real (low) sun: bluebird day in kaamos, long spring days. Pink-blue polar light, long shadows.
+const SUNNY = {
+  zenith: new THREE.Color("#2f63b8"),
+  horizon: new THREE.Color("#f1c0c8"),
+  mid: new THREE.Color("#7fa6e0"),
+  hemiSky: new THREE.Color("#c4d6ff"),
+  hemiGround: new THREE.Color("#a9b2d2"),
+  hemiI: 1.9,
+  dir: new THREE.Color("#ffd6b0"),
+  dirI: 2.6,
+  fogFar: 7000,
+};
+const _sunDir = new THREE.Vector3();
+const _bz = new THREE.Color();
+
 const OVERCAST = {
   night: new THREE.Color("#1a1e2a"),
   nightH: new THREE.Color("#363440"),
@@ -259,8 +274,49 @@ export class Sky {
     this.dir.intensity = THREE.MathUtils.lerp(NIGHT.dirI, TWILIGHT.dirI, t);
     this.dir.intensity *= 1 - 0.55 * cl; // moon / glow behind the clouds
     this.dir.position.copy(this.moonDir).lerp(this.southDir, t).normalize().multiplyScalar(1000);
-    this.starMat.uniforms.uAlpha.value = (1 - 0.95 * t) * (1 - cl) * (1 - cl);
-    this.auroraBase = (1 - t) * (1 - t);
+    // (wx) blizzard: a whiteout. Pale grey-blue wall of snow (lit by the village at night), visibility ~120 m.
+    const bz = weather.wxKind === "blizzard" ? (weather.wxK ?? 0) : 0;
+    if (bz > 0.01) {
+      _oc.set(0x3b4150).lerp(_bz.set(0x9aa3b4), t);
+      this.fog.color.lerp(_oc, bz);
+      (u.uHorizon.value as THREE.Color).lerp(_oc, bz);
+      (u.uZenith.value as THREE.Color).lerp(_oc, bz * 0.85);
+      (u.uMid.value as THREE.Color).lerp(_oc, bz);
+      this.fog.far = THREE.MathUtils.lerp(this.fog.far, 130, bz);
+      this.fog.near = THREE.MathUtils.lerp(this.fog.near, 4, bz);
+      FOG_A[3] *= 1 + 2 * bz;
+      u.uRidge.value *= 1 - bz;
+    }
+    // (wx) daylight: the low sun of a bluebird day / spring. Its arc widens with the season's daylight.
+    const D = weather.daylight ?? 0;
+    let S = 0;
+    if (D > 0.01) {
+      const len = weather.dayLen ?? 0;
+      const half = 2.6 + 6 * len; // hours either side of noon
+      S = D * THREE.MathUtils.smoothstep(half + 0.8 - Math.abs(h - 12), 0, 1.6);
+      if (S > 0.001) {
+        const elev = 0.035 + 0.6 * len * Math.max(0, 1 - Math.abs(h - 12) / (half + 1)); // radians: ~2° in kaamos, ~35° at a May noon
+        const az = ((h - 12) / 12) * Math.PI * 0.9; // east in the morning, south at noon, west in the afternoon
+        _sunDir.set(-Math.sin(az), elev, Math.cos(az)).normalize();
+        (u.uZenith.value as THREE.Color).lerp(SUNNY.zenith, S);
+        (u.uHorizon.value as THREE.Color).lerp(SUNNY.horizon, S * (1 - 0.4 * Math.max(0, D - 0.6)));
+        (u.uMid.value as THREE.Color).lerp(SUNNY.mid, S);
+        u.uGlowAmt.value = Math.max(u.uGlowAmt.value, 1.1 * S);
+        u.uMoonAmt.value *= 1 - 0.85 * S; // the moon fades in daylight
+        this.fog.color.copy(u.uHorizon.value as THREE.Color);
+        this.fog.far = THREE.MathUtils.lerp(this.fog.far, SUNNY.fogFar * weather.visibility, S);
+        this.fog.near = this.fog.far * 0.08;
+        this.hemi.color.lerp(SUNNY.hemiSky, S);
+        this.hemi.groundColor.lerp(SUNNY.hemiGround, S);
+        this.hemi.intensity = THREE.MathUtils.lerp(this.hemi.intensity, SUNNY.hemiI, S);
+        this.dir.color.lerp(SUNNY.dir, S);
+        this.dir.intensity = THREE.MathUtils.lerp(this.dir.intensity, SUNNY.dirI * (1 - 0.7 * cl), S);
+        this.dir.position.lerp(_sunDir.multiplyScalar(1000), S);
+        this.twilight = Math.max(this.twilight, S);
+      }
+    }
+    this.starMat.uniforms.uAlpha.value = (1 - 0.95 * Math.max(t, S)) * (1 - cl) * (1 - cl); // (wx) S
+    this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S)); // (wx) S
     // a bright aurora tints the snow faintly green
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());
   }

@@ -16,6 +16,7 @@ import { spotFree } from "./walls"; // (navcol) no queue / selfie member inside 
 import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./walls"; // (skiers) run-out glide / walk-off never enters a building
 import { forestRegistry } from "../world/trees"; // (skicol) tree trunks
 import { liftTowers } from "../world/lifts"; // (skicol) lift pylons
+import { wxCrowd } from "../weather/runtime"; // (wx) (season) crowds follow the weather and the season
 
 /** (skicol) a collision of an NPC skier with the local player, for src/drive/impacts.ts (which owns the sim side) */
 export interface SkierHit {
@@ -419,7 +420,7 @@ export class Skiers {
     // fewer skiers when the player is far from any run
     let near = 0;
     for (const run of this.runs) if (Math.hypot(run.cx - c.px, run.cz - c.pz) < SPAWN_R + run.rad) near++;
-    const target = Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget);
+    const target = Math.min(MAX_SKIERS, Math.round(MAX_SKIERS * life * clamp(near / 25, 0, 1) * c.budget * wxCrowd("ski"))); // (wx) skiers leave the hill in a blizzard, pack it on a bluebird day
     let active = 0;
     for (const s of this.skiers) if (s.active) active++;
     const initial = !!c.fill && active < target; // (popin) fill anywhere only after a camera cut (was: whenever none were active, e.g. the lifts opening in view)

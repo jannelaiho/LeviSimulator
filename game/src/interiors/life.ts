@@ -3,6 +3,7 @@
  * the toilet queue...), more of them at peak hours, plus the player's own indoor character. Uses the
  * shared character rig (CharacterBatch) read-only; poses are built here from the Pose fields.
  */
+import { wx } from "../weather/state"; // (wx) (season)
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
@@ -499,6 +500,7 @@ export class InteriorLife {
     const lateFood = this.lay.style === "fastfood" || this.lay.style === "kiosk"; // (venues) grills fill up after the bars
     let o = this.lay.music === "arena" && gigOn(hour) ? 1 : Math.round((lateFood ? lateNight(hour) : occupancy(this.lay.kind, hour)) * 20) / 20; // gig night: packed
     if (this.lay.concept) o = clubOccupancy(this.lay.concept, hour, o); // (clubs) the lodge fills up at après, techno later
+    if (o > 0 && wx.barFill !== 1) o = Math.min(1, Math.round(o * wx.barFill * 20) / 20); // (wx) (season) bars fill up in a blizzard / the holidays
     // (crowd) no early return on an unchanged occupancy: the gig ending at 01 keeps o = 1 (club night), so the
     // band used to stay on stage until closing time
     const first = this.occ < 0;

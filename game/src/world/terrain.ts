@@ -1,4 +1,5 @@
 // Height field queries + the terrain mesh.
+import { wxPowderU } from "../weather/state"; // (wx)
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
 import { rng } from "./util";
@@ -129,6 +130,7 @@ varying vec3 vWPos;
 varying vec3 vWN;
 uniform sampler2D uGlowMap, uDetail, uSurf, uLake, uForest, uYard;
 uniform float uGlowStrength, uHalf, uDetailR, uIsBase, uForestGain;
+uniform float uPowder; // (wx) fresh snow over the groomed pistes 0..1
 uniform vec2 uOff;
 uniform float uHiDetail; // (hdport)
 uniform vec3 uHiSquare; // (hdport)
@@ -275,12 +277,13 @@ if (pcov > 0.0) {
   float mog = smoothstep(0.17, 0.3, slope) * smoothstep(0.55, 0.62, nz(wp / 97.0)) * pcov;
   // corduroy ridges, anti-aliased with screen derivatives
   float cph = a * 6.2832 / 0.07;
-  float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog);
+  float cord = sin(cph) * (1.0 - smoothstep(0.15, 0.45, fwidth(cph) / 6.2832)) * (1.0 - mog) * (1.0 - uPowder); // (wx) powder hides the corduroy
   surfN.xz += perp * cord * 0.35 * pcov;
   col *= 1.0 - 0.03 * cord * pcov;
   float sf = fract(a / 4.6);
   float seam = 1.0 - smoothstep(0.03, 0.18, min(sf, 1.0 - sf) * 4.6);
-  col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog);
+  col *= 1.0 - seam * 0.07 * pcov * (1.0 - mog) * (1.0 - uPowder);
+  col = mix(col, vec3(0.8, 0.82, 0.88) * (0.96 + 0.06 * n2), pcov * uPowder * 0.7); // (wx) a fresh, untracked white
   // ski tracks and a snowboard trench, gently curving down the run
   float tr = 0.0;
   for (int k = 0; k < 3; k++) {
@@ -357,6 +360,7 @@ function terrainMaterial(texture: THREE.Texture, u: TerrainUniforms, detail: THR
       uGlowMap: u.uGlowMap, uGlowStrength: u.uGlowStrength, uSurf: u.uSurf, uLake: u.uLake,
       uForest: u.uForest, uForestGain: u.uForestGain, uYard: u.uYard, uOff: u.uOff, uDetailR: u.uDetailR,
       uHiDetail: u.uHiDetail, uHiSquare: u.uHiSquare, // (hdport)
+      uPowder: wxPowderU, // (wx)
       uDetail: { value: detail }, uHalf: { value: half }, uIsBase: { value: isDetail ? 0 : 1 },
     });
     let vs = shader.vertexShader.replace("#include <common>", "#include <common>\n" + COMMON_V);

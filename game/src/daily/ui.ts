@@ -15,6 +15,8 @@ export interface DailyUiHost {
   cards: boolean;
   online: () => boolean;
   live: boolean;
+  /** (dailycash) today's allowance line ("" before it pays) */
+  cash?: () => string;
 }
 
 const CSS = `
@@ -88,6 +90,8 @@ export class DailyUi {
       html += `<div class="dl-f">All three: ${esc(rw(allReward(this.h.cards)))}. Miss a day and the streak starts again.</div>`;
     }
     if (c.bonus) html += row(c.bonus, c.bonusDone, true);
+    const cash = this.h.cash?.() ?? ""; // (dailycash)
+    if (cash) html += `<div class="dl-f">${esc(cash)}</div>`;
     const wait = b.waiting();
     if (wait) html += `<div class="dl-f">${wait} pack${wait > 1 ? "s" : ""} waiting: your pack bag is full. Open some in Bufo Album.</div>`;
     return html + `</div>`;

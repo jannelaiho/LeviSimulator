@@ -21,6 +21,7 @@ import { Rng } from "../npc/rng";
 import { idlePose, stridePhase, walkPose } from "../npc/anim";
 import { BUDGET } from "../render/budget";
 import { audio } from "../audio";
+import { wx } from "../weather/state"; // (sled2) fewer out in a blizzard
 import { bounceSleds, groundAt, newCtl, newEvents, newSled, stepSled, TOBOGGAN, TUBE, angDiff, type Sled, type SledCtl, type SledEvents } from "./physics";
 import { CARPET, GATE_S, LANES, PATH_U, RUNOUT_U0, sOf, toWorld, TRAP_S, uOf, YAW_DOWN, D, laneAt } from "./site";
 import { riderPose, towPose, SEAT_Y } from "./pose";
@@ -123,6 +124,10 @@ export class SledNpcs {
   private time = 0;
   /** last rider launched per lane: [s position getter, time] */
   private lastGo: { who: Sledder | null; t: number }[] = LANES.map(() => ({ who: null, t: -99 }));
+  /** (sled2) the next time anyone may push off (both lanes): starts spread out instead of bunched */
+  private nextGo = 0;
+  /** (sled2) mean seconds between starts, from the crowd size (set each frame) */
+  private spacing = 10;
   /** set by the glue: the player's position / sled for the queue logic */
   player = { x: 0, z: 0, riding: false, onLane: -1 };
   hooks: SledNpcHooks = {};
@@ -137,7 +142,7 @@ export class SledNpcs {
   passengerRide = { kind: 0 as 0 | 1, speed: 0, lean: 0, brake: 0 };
 
   constructor(private world: World, private npcs: NpcSystem, private pool: SledPool) {
-    this.maxN = BUDGET.on ? 8 : 15;
+    this.maxN = BUDGET.on ? 11 : 15; // (sled2) low tier was 8 (~6 on the hill: a run every ~20 s); NPCs off-screen are cheap
     for (let i = 0; i < this.maxN + 2; i++) this.list.push(this.make());
   }
 
@@ -179,7 +184,7 @@ export class SledNpcs {
 
   // ---------------------------------------------------------------- routes
   private routeUp(n: Sledder, fromX: number, fromZ: number): void {
-    const carpet = this.rng.chance(n.kid ? 0.7 : 0.5);
+    const carpet = this.rng.chance(n.kid ? 0.9 : 0.75); // (sled2) most ride the carpet: the walk up is the slow part of the cycle
     n.route = [];
     const s0 = sOf(fromX, fromZ);
     if (carpet) {
@@ -285,7 +290,10 @@ export class SledNpcs {
     const hc = toWorld(60, -2);
     const far = Math.hypot(c.px - hc.x, c.pz - hc.z) > 650;
     // nobody near: the hill empties (unseen), no simulation cost
-    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * Math.min(1, 0.6 + c.budget * 0.4)); // (freeze) low tier: 9 rather than 6 (too few runs on the hill)
+    const blizzard = wx.kind === "blizzard" ? 1 - 0.7 * wx.k : 1; // (sled2) a blizzard thins the crowd
+    const want = far ? 0 : Math.round(this.maxN * hillLife(c.hour) * blizzard * Math.min(1, 0.6 + c.budget * 0.4)); // (freeze) low tier: 9 rather than 6 (too few runs on the hill)
+    // (sled2) one start every ~cycle / crowd seconds (a loop is ~70 s): 9 people -> one every ~8 s, kept within 5..18 s
+    this.spacing = Math.min(18, Math.max(5, 72 / Math.max(1, want)));
     // (freeze) nobody near: the hill empties (as the header says; before, only riders finishing their last run left)
     if (far) for (const s of this.list) if (s.on && s.st !== "passenger" && unseen(c, s.x, s.y, s.z)) s.on = false;
     let n = 0;
@@ -530,7 +538,7 @@ export class SledNpcs {
       }
       case "sit": {
         // get up slowly: 1..12 s, the slow ones longer; somebody heading straight at you makes you hurry (sometimes)
-        const limit = 1 + s.slow * 11;
+        const limit = 1 + s.slow * 6; // (sled2) was 11: a shorter cycle, a run-out that clears
         if (s.t > limit) {
           s.st = "fetch";
           s.t = 0;
@@ -640,7 +648,8 @@ export class SledNpcs {
         const waitT = 2 + s.patience * 6;
         const pl = this.player;
         const playerInLane = pl.onLane === s.lane && sOf(pl.x, pl.z) < 14 && sOf(pl.x, pl.z) > -2;
-        if (!playerInLane && s.t > 1.2 && (below > clearS || this.time - last.t > waitT)) this.launch(s);
+        // (sled2) and the shared start clock: one start at a time across both lanes, spread out
+        if (!playerInLane && s.t > 1.2 && this.time >= this.nextGo && (below > clearS || this.time - last.t > waitT)) this.launch(s);
         return;
       }
     }
@@ -664,6 +673,7 @@ export class SledNpcs {
     s.stillT = 0;
     s.trapped = false;
     this.lastGo[s.lane] = { who: s, t: this.time };
+    this.nextGo = this.time + this.spacing * (0.6 + this.rng.next() * 0.8); // (sled2)
   }
 
   private leaveOrAgain(s: Sledder): void {

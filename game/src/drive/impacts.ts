@@ -15,6 +15,8 @@
  *           impacts.connectNet(net);
  *           frame: impacts.update(state, dt, paused)   (after drive.update)
  */
+import { climbBusy } from "../sim/climb"; // (climb)
+import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -42,6 +44,7 @@ import type { DriveSystem } from ".";
 import { npcCars, type NpcCar } from "./npcBridge";
 import { CrashFx } from "./crash";
 import { mooseCarHit } from "../player/mooseGlue"; // (moose)
+import { sledSim } from "../sledhill/simHook"; // (sled) no edge-catching on a sled
 
 export interface ImpactDeps {
   scene: THREE.Scene;
@@ -90,6 +93,8 @@ const TRAFFIC_TEXT: Record<number, string> = {
   5: "A piste groomer rolls over you. You're now corduroy.",
   6: "The poliisi van knocks you over. \"Oho. Sorry. …Are you drunk?\"",
 };
+/** (solid2) flattened by a car nobody drives (a parked one somebody shoved) */
+const LONE_CAR = ["A parked car comes sliding at you. Nobody at the wheel. You lose.", "Hit by a parked car. Parked! Explain that to the insurance."];
 const DRIVER_SHOUT = ["Katso eteesi! (Look where you're going!)", "PERKELE!", "Are you OK?! …OK good. IDIOT!", "Turisti…", "*honks angrily*"];
 const EDGE = [
   "You caught an edge. The edge caught you back. YARD SALE!",
@@ -164,6 +169,7 @@ export class Impacts {
     this.props.update(dt, p.x, p.z);
     this.yard.update(s, dt, paused);
     this.crash.update(s, dt, paused);
+    this.loneCars(s, dt); // (solid2) cars nobody drives (shoved parked cars, ones left behind, remote-synced): solid for NPCs + the player
     if (s.blackout || s.interior) return;
     this.remoteDeer(); // (deer crash)
     this.npcSkiers(s); // (skicol) NPC downhill skiers that ran into you; remote players for them to avoid
@@ -248,6 +254,143 @@ export class Impacts {
   private recently(o: object, sec: number): boolean {
     const t = this.hitT.get(o);
     return t !== undefined && this.time - t < sec;
+  }
+
+  // ---------------------------------------------------------------- (solid2) cars nobody drives
+
+  /** last pose per vehicle id (speed from the pose change: remote-synced cars carry no velocity) */
+  private lonePose = new Map<number, [number, number]>();
+  /** cars set sliding by our own car (directly or via another one it shoved): their hits are on us */
+  private shovedByUs = new Set<number>();
+
+  /**
+   * Parked cars a car shoved, cars left lying around, poses synced from other players (src/drive/parkedSync.ts):
+   * pedestrians / reindeer are pushed out of the car's real box where it is now (the static parked-car
+   * obstacle goes when it wakes); one it slides into at >= CAR_HIT is knocked down like a run-over, heat when
+   * our car did the shoving. The player on foot gets flattened by one sliding into them (the sim's push-out
+   * holds them 0.35 m off its box).
+   */
+  private loneCars(s: SimState, dt: number): void {
+    const d = driveOf(s);
+    const p = s.player;
+    const cur = p.mode === "drive" ? currentVehicle(s) : null;
+    const seen = new Set<number>();
+    let bodies: Body[] | null = null;
+    for (const q of d.vehicles) {
+      if (q === cur) continue;
+      seen.add(q.id);
+      const lp = this.lonePose.get(q.id);
+      let vx = 0, vz = 0;
+      if (lp) {
+        const mx = q.x - lp[0], mz = q.z - lp[1];
+        if (dt > 0 && mx * mx + mz * mz < 9) {
+          vx = mx / dt;
+          vz = mz / dt;
+        }
+        lp[0] = q.x;
+        lp[1] = q.z;
+      } else this.lonePose.set(q.id, [q.x, q.z]);
+      const spd = Math.hypot(vx, vz);
+      // who set it moving: our car touching it, or a car we already shoved
+      if (q.loose) {
+        if (!this.shovedByUs.has(q.id)) {
+          for (const o of cur ? [cur, ...d.vehicles] : d.vehicles) {
+            if (o === q || (o !== cur && !this.shovedByUs.has(o.id))) continue;
+            const reach = (VEHICLE_SPECS[o.kind].len + VEHICLE_SPECS[q.kind].len) / 2 + 0.8;
+            if (Math.abs(o.x - q.x) < reach && Math.abs(o.z - q.z) < reach && Math.hypot(o.x - q.x, o.z - q.z) < reach) {
+              this.shovedByUs.add(q.id);
+              break;
+            }
+          }
+        }
+      } else if (spd < 0.05) this.shovedByUs.delete(q.id);
+      if (Math.abs(q.x - p.x) > 90 || Math.abs(q.z - p.z) > 90) continue;
+      const ours = this.shovedByUs.has(q.id);
+      if (ours && q.loose) this.carProps(s, q); // bins, signs, benches in its way
+      const sp = VEHICLE_SPECS[q.kind];
+      const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw);
+      const reach = sp.len / 2 + 1.3;
+      bodies ??= this.d.npcs.hittables(this.bodies);
+      for (const b of bodies) {
+        const dx = b.x - q.x, dz = b.z - q.z;
+        if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+        if (b.fight?.mode === "air") continue;
+        const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
+        const hl = sp.len / 2 + b.r, hw = sp.wid / 2 + b.r;
+        if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
+        let nx: number, nz: number, k: number, tx: number, tz: number, tk: number;
+        if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
+          const sg = Math.sign(lf) || 1;
+          nx = fx * sg;
+          nz = fz * sg;
+          k = hl - Math.abs(lf) + 0.02;
+          tx = rx * (Math.sign(lr) || 1);
+          tz = rz * (Math.sign(lr) || 1);
+          tk = hw - Math.abs(lr);
+        } else {
+          const sg = Math.sign(lr) || 1;
+          nx = rx * sg;
+          nz = rz * sg;
+          k = hw - Math.abs(lr) + 0.02;
+          tx = fx * (Math.sign(lf) || 1);
+          tz = fz * (Math.sign(lf) || 1);
+          tk = hl - Math.abs(lf);
+        }
+        // walkers pressed against it by their path edge round the nearer end instead of standing there
+        const slide = Math.min(tk + 0.05, 1.4 * dt);
+        b.x += nx * k + tx * slide;
+        b.z += nz * k + tz * slide;
+        // street walkers (src/npc/pedestrians.ts mode 0) are sprung to a lane at the road edge: step out of it round the car
+        const w = b as { mode?: number; dodge?: number };
+        if (w.mode === 0 && typeof w.dodge === "number") w.dodge = Math.min(3.5, w.dodge + 3 * dt);
+        const closing = vx * nx + vz * nz; // the car moving into them
+        if (closing >= CAR_HIT && b.fight?.mode !== "down" && !this.recently(b, 1.5)) this.loneHit(s, q, b, vx, vz, spd, ours);
+      }
+      // the player on foot: the sim keeps them 0.35 m off the box; a car sliding into that is a hit
+      if (spd >= CAR_HIT && this.trafficT <= 0 && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") && !s.blackout && !s.interior && !(CLIMB_ENABLED && climbBusy(s))) { // (climb) riding on its roof is not being run over
+        const dx = p.x - q.x, dz = p.z - q.z;
+        const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
+        const hl = sp.len / 2 + 0.6, hw = sp.wid / 2 + 0.6;
+        if (Math.abs(lf) < hl && Math.abs(lr) < hw) {
+          const pen = hl - Math.abs(lf) < hw - Math.abs(lr);
+          const nx = pen ? fx * (Math.sign(lf) || 1) : rx * (Math.sign(lr) || 1);
+          const nz = pen ? fz * (Math.sign(lf) || 1) : rz * (Math.sign(lr) || 1);
+          if (vx * nx + vz * nz >= CAR_HIT) {
+            this.trafficT = 3;
+            this.flattened(s, this.d.simWorld, vx * 0.9 + nx * 1.5, vz * 0.9 + nz * 1.5, pick(LONE_CAR));
+            this.d.npcs.pow(pick(CAR_POW), p.x, p.y + 1.4, p.z, spd > 8);
+            audio.play("thump", p, { gain: 1 });
+            this.stats.flattened++;
+          }
+        }
+      }
+    }
+    for (const id of this.lonePose.keys()) if (!seen.has(id)) this.lonePose.delete(id);
+    for (const id of this.shovedByUs) if (!seen.has(id)) this.shovedByUs.delete(id);
+  }
+
+  /** (solid2) a car nobody drives slides into b: knocked down like a run-over (src/npc/fight.ts launch), scaled by speed */
+  private loneHit(s: SimState, q: VehicleState, b: Body, vx: number, vz: number, spd: number, ours: boolean): void {
+    this.hitT.set(b, this.time);
+    const ux = vx / spd, uz = vz / spd;
+    const animal = b.kind === "deer" || b.kind === "moose" || b.kind === "bear";
+    const h = animal ? 0.35 : 0.85;
+    const kick = (Math.random() - 0.5) * spd * 0.3;
+    this.d.npcs.launch(b, ux * spd * h - uz * kick, animal ? 1.5 + spd * 0.08 : Math.min(11, 2.2 + spd * 0.42), uz * spd * h + ux * kick, animal ? 2 : 5 + Math.random() * 3);
+    if (q.loose) {
+      // a body slows the sliding car a little (a reindeer more)
+      q.vx *= animal ? 0.5 : 0.86;
+      q.vz *= animal ? 0.5 : 0.86;
+      q.speed = q.vx * -Math.sin(q.yaw) + q.vz * -Math.cos(q.yaw);
+    }
+    this.d.npcs.pow(animal ? pick(DEER_POW) : pick(CAR_POW), b.x, b.y + 1.3, b.z, spd > 8);
+    audio.play("thump", b, { gain: 1 });
+    if (!animal) this.d.npcs.say(b.kind === "kid" ? pick(KID_VICTIM) : pick(VICTIM), b.x, b.y + b.h + 0.6, b.z);
+    this.d.npcs.panic(b.x, b.z, 28, BYSTANDER, b);
+    this.stats.runOver++;
+    if (!ours || b.kind === "bear") return;
+    const what: HitWhat = animal ? "deer" : b.kind === "kid" ? "kid" : b.kind === "patrol" || b.kind === "bouncer" ? "patrol" : "person";
+    runOver(s, what, spd * 3.6);
   }
 
   // ---------------------------------------------------------------- car vs people
@@ -641,6 +784,7 @@ export class Impacts {
   private traffic(s: SimState): void {
     const p = s.player;
     if (this.trafficT > 0 || (s.brawl?.downT ?? 0) > 0) return;
+    if (CLIMB_ENABLED && climbBusy(s)) return; // (climb) up on something: traffic passes under / beside you
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
@@ -853,6 +997,7 @@ export class Impacts {
     const p = s.player;
     const spd = this.skiSpeed(s);
     if (!p.grounded || spd < 8 || this.edgeT > 0) return;
+    if (sledSim.riding) return; // (sled) a sled has no edges to catch (its own spills: src/sledhill/physics.ts)
     this.d.world.normalAt(p.x, p.z, N);
     const steep = N.y < 0.92;
     const drunk = s.stats.intox / 100;

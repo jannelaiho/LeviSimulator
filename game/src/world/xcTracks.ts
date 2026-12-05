@@ -7,7 +7,8 @@
 //  - blue / orange marker stakes (instanced), distance plates every 500 m (one atlas, one merged mesh)
 //  - lit sections (valaistu latu): lamp posts with warm heads, halos and a few real lights
 //  - trail map boards, start / finish banner, turnaround sign, a kota (Lappish hut) with a fire
-import { thinPoles } from "./thinSolids"; // (solid)
+import { addThinPole, thinPoles } from "./thinSolids"; // (solid) (solid2) addThinPole
+import { addSeat } from "./seats"; // (sit)
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
@@ -51,6 +52,8 @@ export class XcTracks {
   private night = 0;
   private t = 0;
   readonly net: XcNet;
+  /** (solid2) World.collide solids for world/index.ts to register: flat [x, z, hw, hd, yaw, …], hd = 0 = circle of radius hw (kota, fire pit, log benches, map boards) */
+  readonly solids: number[] = [];
 
   constructor(private hf: Heightfield, f: WorldFeatures, glow: GlowMap, lights: LightSource[], tu: TerrainUniforms, heightTex: THREE.Texture, detailTex: THREE.Texture) {
     this.group.name = "xc-tracks";
@@ -284,6 +287,7 @@ export class XcTracks {
       tex.add(pr, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
       tex.add(pr2, place(pl.x, pl.y + 1.38, pl.z, pl.yaw));
       wood.add(POST, place(pl.x, pl.y + 0.75, pl.z, 0));
+      addThinPole(pl.x, pl.z, 0.04, undefined, true); // (solid2) km plate post
     }
     this.counts.plates = plates.length;
 
@@ -302,6 +306,7 @@ export class XcTracks {
         const y = hf.heightAt(x, z);
         ymin = Math.min(ymin, y);
         wood.add(POLE, place(x, y + 1.6, z, 0));
+        addThinPole(x, z, 0.07, undefined, true); // (solid2) banner pole
       }
       const by = Math.max(hf.heightAt(co.start.x, co.start.z) + 2.7, ymin + 2.7);
       const bw = 2 * w;
@@ -317,6 +322,7 @@ export class XcTracks {
       })();
       const ty = hf.heightAt(ts.x, ts.z);
       wood.add(cyl(0.05, 0.05, 2.2, 6, "#6b6f75"), place(ts.x, ty + 1.1, ts.z, 0));
+      addThinPole(ts.x, ts.z, 0.05, undefined, true); // (solid2) turn sign post
       tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
       tex.add(new Proto([{ geo: quad(0.9, 0.45, uvRect(0, 256, 512, 256)).rotateY(Math.PI), color: white }], true), place(ts.x, ty + 1.95, ts.z, ts.yaw));
     }
@@ -330,6 +336,7 @@ export class XcTracks {
       // planks: darken alternate faces
       const conePr = new Proto([{ geo: cone, color: _c.set("#4a3424").clone() }]);
       wood.add(conePr, place(kota.x, ky, kota.z, door));
+      this.solids.push(kota.x, kota.z, 2.2, 0, 0); // (solid2) the cone (r 2.5 at the snow line); the drink action reaches 7 m
       wood.add(cyl(0.3, 0.45, 0.7, 10, "#2a1e15"), place(kota.x, ky + 4.05, kota.z, 0)); // smoke hole collar
       wood.add(new Proto([{ geo: new THREE.ConeGeometry(2.62, 1.1, 10, 1, true).translate(0, 0.45, 0), color: _c.set("#e9eef5").clone() }]), place(kota.x, ky - 0.05, kota.z, door)); // snow drifted around the base
       // dark door opening facing the start
@@ -343,6 +350,7 @@ export class XcTracks {
         wood.add(stone, place(firX + Math.cos(a) * 0.62, fy + 0.07, firZ + Math.sin(a) * 0.62, a));
       }
       wood.add(box(0.9, 0.09, 0.09, "#2b1c12"), place(firX, fy + 0.08, firZ, 0.6));
+      this.solids.push(firX, firZ, 0.7, 0, 0); // (solid2) the stone ring + fire
       wood.add(box(0.9, 0.09, 0.09, "#2b1c12"), place(firX, fy + 0.1, firZ, -0.7));
       // benches (log on two stumps) either side of the fire
       for (const sgn of [-1, 1]) {
@@ -350,6 +358,9 @@ export class XcTracks {
         const by = hf.heightAt(bx, bz);
         wood.add(new Proto([{ geo: new THREE.CylinderGeometry(0.16, 0.16, 1.8, 8).rotateZ(Math.PI / 2), color: _c.set("#6b4a2e").clone() }]), place(bx, by + 0.42, bz, door + Math.PI / 2));
         for (const e of [-0.6, 0.6]) wood.add(cyl(0.14, 0.14, 0.3, 7, "#5a3d25"), place(bx + fx * e, by + 0.15, bz + fz * e, 0));
+        this.solids.push(bx, bz, 0.9, 0.17, door + Math.PI / 2); // (solid2) the log
+        // (sit) sitters face the fire: yaw whose forward (-sin, -cos) points from the log to the fire
+        addSeat(`xc:kota:${sgn}`, bx, bz, by, Math.atan2(bx - firX, bz - firZ), 0.58, 1.8);
       }
       // flames: two crossed quads (flicker in update)
       const fg = new THREE.PlaneGeometry(0.7, 0.95).translate(0, 0.47, 0);
@@ -364,6 +375,7 @@ export class XcTracks {
       // sign on a post at the trail side
       const sx = kota.x + fx * 6.5 + fz * 2.2, sz = kota.z + fz * 6.5 - fx * 2.2, sy = hf.heightAt(sx, sz);
       wood.add(cyl(0.05, 0.05, 1.8, 6, "#4b3726"), place(sx, sy + 0.9, sz, 0));
+      addThinPole(sx, sz, 0.05, undefined, true); // (solid2) kota sign post
       tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door + Math.PI));
       tex.add(new Proto([{ geo: quad(1.0, 0.25, uvRect(512, 0, 512, 128)), color: white }], true), place(sx, sy + 1.6, sz, door));
     }
@@ -386,6 +398,7 @@ export class XcTracks {
       const rx = -fz, rz = fx;
       for (const sgn of [-1, 1]) wood.add(LEG, place(b.x + rx * 0.8 * sgn, y + 1.1, b.z + rz * 0.8 * sgn, 0));
       wood.add(box(1.84, 1.3, 0.08, "#6b4f35"), place(b.x, y + 1.6, b.z, b.yaw)); // frame / back
+      this.solids.push(b.x, b.z, 0.92, 0.08, b.yaw); // (solid2) board + legs
       wood.add(box(2.0, 0.08, 0.36, "#3f2e20"), place(b.x - fx * 0.1, y + 2.3, b.z - fz * 0.1, b.yaw)); // little roof
       const g = quad(1.66, 1.14, [0, 1 - ((i + 1) * BH) / boardCv.height, 1, 1 - (i * BH) / boardCv.height]);
       // the plane faces +z: rotate so its front looks along the board's forward (-z local after yaw)

@@ -23,6 +23,7 @@ import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
 import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
+import { setThinSolids } from "../world/thinSolids"; // (solid2) the hut blocks a walker
 
 const HOLE_LIFE = 900; // s
 const MAX_HOLES = 14;
@@ -191,6 +192,11 @@ export class IceFishing implements Minigame {
       this.shavings.push({ m, vx: 0, vy: 0, vz: 0, t: 9 });
     }
     this.hut = this.site();
+    if (this.hut) { // (solid2) the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
+      const pl = (this.c.world as { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number): void } }).placement;
+      if (pl) pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // (climb) its roof: 2.2 m
+      else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]); // (climb) heights
+    }
     this.registerActions();
   }
 

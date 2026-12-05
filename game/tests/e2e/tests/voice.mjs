@@ -1,5 +1,6 @@
 // (voice) Proximity voice chat, privacy first. Two players in one browser (fake microphone):
-//  - opting in goes through the consent dialog; nothing is signalled while the players are far apart;
+//  - (voice2) everyone listens by default (no mic, no dialog); the first T press asks for the mic; nothing is
+//    signalled (and no credentials asked) while the players are far apart;
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
 //    (only `typ relay` candidates, raddr blanked, no address in c=): checked on the raw WebSocket traffic;
 //  - every RTCPeerConnection is created with iceTransportPolicy "relay";
@@ -85,26 +86,24 @@ try {
   // far apart: B 300 m east of A
   const sp = await A.evaluate(() => { const s = window.__levi.state.player; return { x: s.x, z: s.z }; });
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 300, z }), sp);
-  // default: off, no microphone, nothing on the wire
-  const idle = await A.evaluate(() => ({ on: window.__leviVoice.settings.on, mics: window.__mics.length, sent: window.__vlog.filter((e) => e.dir === "out").length }));
-  check(!idle.on && idle.mics === 0 && idle.sent === 0, `voice is off by default: no microphone, nothing sent (${JSON.stringify(idle)})`);
+  // (voice2) default: in voice as a listener, no microphone, no dialog, no credentials
+  const idle = await until(A, () => window.__leviVoice.settings.on && window.__leviVoice.status === "on" && window.__mics.length === 0 && !document.querySelector(".vc-dlg") ? true : null, null, 10000);
+  check(!!idle, "listener by default: voice on, no microphone, no dialog");
+  const knows = await until(A, (b) => window.__leviVoice.voiceOn.has(b), ids.b, 10000);
+  check(!!knows, "A learns that B has voice on");
+  // both try to speak once (T): the microphone is requested only now
+  for (const P of [A, B]) { await P.keyboard.down("KeyT"); await P.waitForTimeout(300); await P.keyboard.up("KeyT"); }
+  const on = await Promise.all([A, B].map((P) => until(P, () => window.__mics.length === 1 && window.__leviVoice.isTalker, null, 10000)));
+  check(on[0] && on[1], "first T press: one microphone each (requested only now), both talkers");
 
-  // A opts in through the settings panel + consent dialog
-  await A.click(".snd-btn");
-  await A.waitForSelector(".vc-set [data-vc=on]", { timeout: 10000 });
-  await A.click(".vc-set [data-vc=on]");
-  const dlg = await A.waitForSelector(".vc-dlg", { timeout: 5000 }).catch(() => null);
-  const dlgText = dlg ? await dlg.textContent() : "";
-  check(!!dlg && /strangers/.test(dlgText), "the opt-in dialog opens and mentions strangers");
-  await shot(A, "consent");
-  await A.click(".vc-dlg [data-a=ptt]");
-  await A.click(".snd-btn"); // close the panel
-  // B opts in with the API (same code path as the dialog button)
-  await B.evaluate(() => window.__leviVoice.enable("ptt"));
-  const on = await Promise.all([A, B].map((P) => until(P, () => window.__leviVoice.settings.on && window.__mics.length === 1, null, 10000)));
-  check(on[0] && on[1], "both opted in, one microphone each (requested only now)");
+  // far: no signalling at all
+  await sleep(3000);
+  const farSig = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");
+  check(farSig.length === 0 && !(await A.evaluate(() => window.__vlog.some((e) => e.dir === "out" && e.m[0] === "i"))), `300 m apart: no offer / answer, no credentials requested (${farSig.length})`);
 
-  // credentials
+  // near: B walks up to 8 m
+  await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
+  // credentials (only requested once there is someone to connect to)
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
   if (cred && cred[1] !== 1) {
@@ -116,17 +115,7 @@ try {
     checkNoErrors("B", B);
     await skip(browser, "no TURN relay on this server (set VOICE_DEV_TURN for a local one): signalling / media not tested");
   }
-  check(Array.isArray(cred[2]) && cred[2].every((s) => s.urls.every((u) => /^turns?:/.test(u))), "credentials carry TURN urls only (no STUN)");
-  const knows = await until(A, (b) => window.__leviVoice.voiceOn.has(b), ids.b, 10000);
-  check(!!knows, "A learns that B has voice on");
-
-  // far: no signalling at all
-  await sleep(3000);
-  const farSig = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");
-  check(farSig.length === 0, `300 m apart: no offer / answer on the wire (${farSig.length})`);
-
-  // near: B walks up to 8 m
-  await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
+  check(Array.isArray(cred?.[2]) && cred[2].every((s) => s.urls.every((u) => /^turns?:/.test(u))), "credentials carry TURN urls only (no STUN)");
   const got = await until(A, () => window.__vlog.some((e) => (e.dir === "out" && e.m[0] === "d" && (e.m[2] === "o" || e.m[2] === "a")) || (e.dir === "in" && e.m[0] === "D" && (e.m[2] === "o" || e.m[2] === "a"))), null, 20000);
   check(!!got, "8 m apart: offer / answer exchanged");
   const diag = async (P, n) => console.log(`  ${n}:`, JSON.stringify(await P.evaluate(() => ({ status: window.__leviVoice.status, roster: window.__leviVoice.roster(), peers: [...window.__leviVoice.peers.keys()], me: [window.__levi.state.player.x, window.__levi.state.player.z].map(Math.round), log: window.__vlog.map((e) => `${e.dir}:${e.m[0]}${e.m[0] === "d" || e.m[0] === "D" ? e.m[2] : ""}`).join(" "), pc: (window.__pcEvents ?? []).slice(-12) }))));

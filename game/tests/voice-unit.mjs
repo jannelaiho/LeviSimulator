@@ -2,7 +2,7 @@
 // hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
 //   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
-  filterSdp, isRelayCandidate, tKeyAction, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
+  filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey,
   VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
 } from "../src/voice/proto.ts";
 
@@ -86,15 +86,27 @@ for (let d = 0; d < 29; d++) st2.days[dayKey(now - d * 86_400_000)] = 24e9;
 ok(!reserveBudget(st2, now + 86_400_000, 24e9, 700, 25) && reserveBudget(st2, now + 86_400_000, 4e9, 700, 25), "rolling 30-day cap: 700 GB");
 const st3 = { days: { "2000-01-01": 999e9 } };
 ok(reserveBudget(st3, now, 1e9, 700, 25) && !("2000-01-01" in st3.days), "days older than 30 are forgotten");
-const st4 = { days: {}, real: 699.5e9 };
-ok(!reserveBudget(st4, now, 1e9, 700, 25), "the real (analytics) figure counts when higher than the estimate");
+const st4 = { days: {}, real: 699.5e9, realDay: 1e9, realT: now };
+ok(!reserveBudget(st4, now, 1e9, 700, 25), "analytics: the real 30-day figure is the measure (699.5 GB + 1 GB > 700)");
+// (voice2) with analytics, old reservations are replaced by the real bytes: default-on voice does not run dry
+const st5 = { days: {}, real: 10e9, realDay: 2e9, realT: now };
+let n5 = 0;
+for (let i = 0; i < 1000; i++) if (reserveBudget(st5, now + i * 60_000, VOICE_RESERVE_BYTES, 700, 25)) { n5++; st5.realT = now + i * 60_000; }
+ok(n5 === 1000, `analytics fresh every minute: 1000 credentials over ~17 h all granted (${n5})`);
+const st6 = { days: {}, real: 10e9, realDay: 24.9e9, realT: now };
+ok(!reserveBudget(st6, now, VOICE_RESERVE_BYTES, 700, 25), "analytics: today's real 24.9 GB + a reservation > 25 GB day cap");
+const st7 = { days: {}, real: 10e9, realDay: 0, realT: now };
+let n7 = 0;
+while (reserveBudget(st7, now + 1000, VOICE_RESERVE_BYTES, 700, 25)) n7++;
+ok(n7 === Math.floor(25e9 / VOICE_RESERVE_BYTES), `analytics stale (no new read): reservations since it pile up to the day cap (${n7})`);
 
-// the T key (tKeyAction(featureOn, trusted, voiceOn, mode, asked))
-ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", true) === "chat", "feature off: T opens chat, whatever the voice setting");
+// (voice2) the T key: tKeyAction(featureOn, trusted, voiceOn, mode, micDenied)
+ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", false) === "chat", "feature off: T opens chat");
 ok(tKeyAction(true, false, true, "ptt", false) === "chat", "a synthetic KeyT (touch Chat button) still opens chat");
-ok(tKeyAction(true, true, true, "ptt", true) === "talk" && tKeyAction(true, true, true, "open", true) === "talk", "feature on, voice on: T talks (push-to-talk / open mic)");
-ok(tKeyAction(true, true, true, "listen", false) === "none", "listen-only: T does nothing");
-ok(tKeyAction(true, true, false, "ptt", false) === "ask" && tKeyAction(true, true, false, "ptt", true) === "none", "voice off: T asks once, then does nothing");
+ok(tKeyAction(true, true, true, "ptt", false) === "talk" && tKeyAction(true, true, true, "open", false) === "talk", "voice on (default listener): T talks, the first press asks for the mic");
+ok(tKeyAction(true, true, true, "listen", false) === "none" && tKeyAction(true, true, false, "ptt", false) === "none", "listen only / voice off: T does nothing");
+ok(tKeyAction(true, true, true, "ptt", true) === "none", "microphone refused this session: T does nothing (no nagging)");
+ok(needsLink(true, false) && needsLink(false, true) && !needsLink(false, false), "two listeners never connect; a talker and a listener do");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

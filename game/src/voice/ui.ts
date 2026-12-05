@@ -1,17 +1,18 @@
 /**
- * (voice) The voice chat UI: a block in the Sound & settings panel (opt-in toggle, mode, microphone, nearby voices
- * with mute), the opt-in consent dialog and the one HUD element: a small mic chip next to the speaker button that
- * glows "LIVE" while the microphone is transmitting.
+ * (voice) The voice chat UI: a block in the Sound & settings panel (voice on / off, mode, microphone, nearby voices
+ * with mute) and the one HUD element: a small mic chip next to the speaker button, shown while the microphone is
+ * open, that glows "LIVE" while it is transmitting. (voice2) No opt-in dialog: everyone listens by default and the
+ * browser's own permission prompt appears the first time the player tries to speak.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
-import { TOUCH } from "../ui/device"; // no talk button on touch yet: open mic or listen only there
+import { TOUCH } from "../ui/device"; // (voice2) touch talks with the TALK pill (src/ui/touchModes.ts)
 
 export interface VoiceUi {
   refresh(): void;
   /** the HUD chip: shown while voice is on in a trip, `on` = transmitting right now */
   live(show: boolean, on: boolean): void;
-  /** open the opt-in dialog (first T press with voice off) */
-  ask(): void;
+  /** (voice2) a short one-time line next to the chip (e.g. the microphone was refused) */
+  hint(text: string): void;
 }
 
 const CSS = `
@@ -23,14 +24,12 @@ const CSS = `
 .vc-chip{position:fixed;left:54px;bottom:164px;z-index:60;height:34px;padding:0 9px;display:none;align-items:center;gap:6px;background:var(--plate);
   color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;opacity:.35;pointer-events:none;transition:opacity .15s}
 .vc-chip.show{display:flex}
+.vc-hint{position:fixed;left:54px;bottom:204px;z-index:60;max-width:300px;padding:7px 10px;background:var(--plate);color:var(--paper);
+  font:400 13px/1.3 var(--f-body);opacity:0;transition:opacity .25s;pointer-events:none}
+.vc-hint.show{opacity:1}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
 .vc-chip.live{opacity:1}
 .vc-chip.live i{background:#e5383b;box-shadow:0 0 6px #e5383b}
-.vc-dlg{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
-.vc-dlg .card{max-width:380px;padding:16px 18px;background:var(--plate-solid);border-top:4px solid var(--sign);color:var(--paper);font:400 14px/1.4 var(--f-body)}
-.vc-dlg h4{margin:0 0 8px;font:700 18px/1 var(--f-display);letter-spacing:.04em;text-transform:uppercase}
-.vc-dlg p{margin:6px 0}
-.vc-dlg .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 `;
 
 const STATUS: Record<string, string> = {
@@ -73,9 +72,10 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     const on = s.on && v.status !== "off";
     const st = STATUS[v.status] ?? "";
     let html = `<label class="vc-row">Voice chat<input type="checkbox" data-vc="on" ${on ? "checked" : ""}></label>`;
+    html += `<div class="vc-st">Players near you can talk to you. ${TOUCH ? "Hold Talk" : "Hold T"} to speak (your browser asks for the microphone the first time). Voices go through a relay: nobody sees your IP address and nothing is recorded. You may be talking with strangers: never share personal details, and mute anyone who bothers you.</div>`;
     if (on) {
       html += `<label class="vc-row">Mode<select data-vc="mode">
-        ${TOUCH ? "" : `<option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold T)</option>`}
+        <option value="ptt" ${s.mode === "ptt" ? "selected" : ""}>Push to talk (hold ${TOUCH ? "Talk" : "T"})</option>
         <option value="open" ${s.mode === "open" ? "selected" : ""}>Open mic</option>
         <option value="listen" ${s.mode === "listen" ? "selected" : ""}>Listen only</option></select></label>`;
       if (s.mode !== "listen" && devs.length > 1)
@@ -97,19 +97,27 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
     const el = e.target as HTMLInputElement | HTMLSelectElement;
     const k = el.dataset.vc;
     if (k === "on") {
-      if ((el as HTMLInputElement).checked) {
-        (el as HTMLInputElement).checked = false;
-        consent(v, () => render(true));
-      } else v.disable();
+      if ((el as HTMLInputElement).checked) void v.enable().then(() => render(true));
+      else v.disable();
     } else if (k === "mode") void v.setMode(el.value as VoiceMode).then(() => render(true));
     else if (k === "dev") void v.setDevice(el.value);
     else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
   });
 
   render();
+  const hintEl = document.createElement("div");
+  hintEl.className = "vc-hint";
+  document.body.append(hintEl);
+  let hinted = false;
   let shown = false, liveNow = false;
   return {
-    ask: () => consent(v, () => render()),
+    hint(text) {
+      if (hinted) return; // one line per session is enough
+      hinted = true;
+      hintEl.textContent = text;
+      hintEl.classList.add("show");
+      setTimeout(() => hintEl.classList.remove("show"), 6000);
+    },
     refresh: () => {
       // not while the player is using a control in it (a re-render would close an open dropdown) or it is hidden
       if (box.offsetParent === null || box.contains(document.activeElement)) return;
@@ -126,27 +134,4 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       if (chipText.textContent !== txt) chipText.textContent = txt;
     },
   };
-}
-
-/** The opt-in dialog. Its buttons are the user gesture that unlocks audio output and asks for the microphone. */
-function consent(v: VoiceSystem, done: () => void): void {
-  const d = document.createElement("div");
-  d.className = "vc-dlg";
-  d.innerHTML = `<div class="card"><h4>Voice chat</h4>
-    <p>Players near you will hear you, and you will hear them. Your voice goes through a relay: other players never see your IP address, and nothing is recorded.</p>
-    <p>You may be talking with strangers. Never share personal details, and mute anyone who bothers you.</p>
-    ${TOUCH ? `<p>Open mic: players near you hear you whenever you speak. Or choose Listen only.</p>` : `<p>Push to talk: hold <kbd>T</kbd>. Open mic and Listen only are in Sound &amp; settings.</p>`}
-    <div class="btns">${TOUCH ? `<button class="btn primary" data-a="open">Open mic</button>` : `<button class="btn primary" data-a="ptt">Talk &amp; listen</button>`}<button class="btn" data-a="listen">Listen only</button><button class="btn" data-a="no">Not now</button></div></div>`;
-  const close = () => {
-    d.remove();
-    done();
-  };
-  d.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const a = (e.target as HTMLElement).dataset.a;
-    if (a === "ptt" || a === "open" || a === "listen") void v.enable(a as VoiceMode).then(close);
-    else if (a === "no" || e.target === d) close();
-  });
-  d.addEventListener("keydown", (e) => e.stopPropagation());
-  document.body.append(d);
 }

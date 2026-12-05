@@ -11,6 +11,7 @@ import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { BOARD_R, dartboardTexture } from "./dartboard"; // (bargames)
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { CLUB_PROPS } from "./clubProps"; // (clubs) disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
+import { TUIKKU_PROPS } from "./tuikku"; // (tuikku) panorama view, glass walls, rafters, food line
 import type { VenueKind } from "../types";
 
 export interface AnimCtx {
@@ -1575,7 +1576,7 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }
   for (const p of lay.props) {
-    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t]; // (venues) (clubs) per-club props: clubProps.ts
+    const fn = PROPS[p.t] ?? VENUE_PROPS[p.t] ?? CLUB_PROPS[p.t] ?? TUIKKU_PROPS[p.t]; // (venues) (clubs) per-club props: clubProps.ts (tuikku) tk* props
     if (fn) fn(c, p);
   }
   root.add(c.b.build(mats()));

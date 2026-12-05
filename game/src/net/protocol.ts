@@ -272,7 +272,9 @@ export interface Welcome {
  */
 export type WireParked = [number, number, number, number, number, number, number, number, number];
 export const PARKED_LEN = 9;
-export const PK = { moving: 1, alarm: 2, flip: 4, airbag: 8, cracked: 16 } as const;
+/** (carfix) taken: a player is driving this prop car (pose = where they got in), so others hide the parked copy; the
+ *  next pose without it (where they left it) shows it again. Bits 5..7 were free and validParked allows them. */
+export const PK = { moving: 1, alarm: 2, flip: 4, airbag: 8, cracked: 16, taken: 32 } as const;
 /** Max distance (cm) between the sender's last state and the car (it may have driven on a bit). */
 export const PARK_RANGE_CM = 30_000;
 /** Parked-car messages per second per player (burst 2x). */

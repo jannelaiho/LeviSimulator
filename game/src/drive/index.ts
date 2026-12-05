@@ -137,6 +137,8 @@ export class DriveSystem {
   private roost: Roost; // (snowcar)
   private puffI = 0;
   private hidden = new Set<number>();
+  /** (carfix) prop cars another player is driving right now (src/drive/parkedSync.ts PK.taken): hidden, not enterable */
+  readonly netTaken = new Set<number>();
   private hood = false;
   private wasDriving = false;
   private camYaw = 0;
@@ -227,7 +229,7 @@ export class DriveSystem {
     if (p.mode !== "walk" && p.mode !== "ski") return null;
     const t = d.taxi;
     if (t && t.phase === "waiting" && Math.hypot(t.x - p.x, t.z - p.z) < 8) return { t: "taxi", fee: t.fee };
-    const taken = new Set(d.taken);
+    const taken = new Set([...d.taken, ...this.netTaken]); // (carfix) + cars other players are driving
     // rack items (precise: within ~1.3 m)
     let bestRack: Takeable | null = null;
     let br = 1.4;
@@ -677,7 +679,7 @@ export class DriveSystem {
     // props that are gone (taken vehicles, stolen skis)
     const props = propsRegistry.current;
     if (props) {
-      const want = new Set(d.taken);
+      const want = new Set([...d.taken, ...this.netTaken]); // (carfix) + cars other players are driving
       for (const id of want) if (!this.hidden.has(id)) props.setTakeableHidden(id, true);
       for (const id of this.hidden) if (!want.has(id)) props.setTakeableHidden(id, false);
       this.hidden = want;

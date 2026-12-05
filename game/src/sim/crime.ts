@@ -8,12 +8,14 @@
  * CrimeCommands; this module owns the money, heat and the toasts.
  */
 import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
-import { confiscateGuns } from "./guns";
+import { confiscateGuns, loadedRounds } from "./guns"; // (shoot) loadedRounds
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf } from "./carry";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
-import { addHeat, clearWanted, escalate, wantedOf } from "./wanted";
+import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
+import { bribeOutcome } from "../social/bribe"; // (social) "a voluntary administrative fee"
+import { hourOfDay } from "./state"; // (social)
 
 export interface GroundWeapon {
   id: number;
@@ -62,9 +64,11 @@ export interface CrimeState {
   shotSeq?: number;
   /** (guns) bought a gun before ("hunting licence?" only once) */
   licence?: boolean;
+  /** (shoot) rounds in the magazine per gun (old saves / a key missing = a full magazine; src/sim/guns.ts loadedRounds) */
+  loaded?: Partial<Record<GunId, number>>;
 }
 
-export type PoliceChoice = "apologise" | "pulla" | "argue" | "run" | "silent";
+export type PoliceChoice = "apologise" | "pulla" | "argue" | "run" | "silent" | "bribe"; // (social) bribe
 
 export type CrimeCommand =
   /** pick up / buy a weapon (price > 0: buying; ground = id of a weapon lying in the snow; fromHand = the empty glass) */
@@ -87,9 +91,9 @@ export type CrimeCommand =
   | { a: "busk"; on: boolean }
   /** a passer-by tosses a coin into your hat (generous ~0.5..2) */
   | { a: "coin"; generous: number }
-  | { a: "police"; choice: PoliceChoice }
+  | { a: "police"; choice: PoliceChoice; amount?: number; officer?: number; tired?: boolean } // (social) bribe: amount offered, officer seed, tired = test override
   /** (guns, src/player/guns.ts) buy a gun / a box of ammo at the hunting counter, draw it, sling it */
-  | { a: "gun"; op: "buy" | "ammo" | "draw" | "holster"; w: GunId }
+  | { a: "gun"; op: "buy" | "ammo" | "draw" | "holster" | "load" | "loadAll"; w: GunId } // (shoot) load = one round in, loadAll = a fresh magazine
   /** (guns) a shot: one round less; heat = "escalate" (★★★) or an amount; text = an optional toast */
   | { a: "fired"; w: GunId; heat?: "escalate" | number; reason?: string; text?: string; hitOnly?: boolean };
 
@@ -303,7 +307,8 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
       buskCoin(s, cmd.generous);
       return;
     case "police":
-      policeTalk(s, cmd.choice, w);
+      if (cmd.choice === "bribe") policeBribe(s, cmd.amount ?? 0, cmd.officer ?? NaN, w, cmd.tired); // (social)
+      else policeTalk(s, cmd.choice, w);
       return;
     case "gun":
       gunCommand(s, cmd.op, cmd.w);
@@ -315,6 +320,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
         // a round fired (hitOnly: a slow flare landing on someone later)
         if (!(g[cmd.w]! > 0)) return;
         g[cmd.w] = g[cmd.w]! - 1;
+        if (GUNS[cmd.w].mag) (c.loaded ??= {})[cmd.w] = Math.max(0, loadedRounds(s, cmd.w, g[cmd.w]! + 1) - 1); // (shoot) one out of the magazine
         c.shotSeq = (c.shotSeq ?? 0) + 1;
       }
       if (cmd.heat === "escalate") escalate(s, cmd.reason ?? "Firing a gun in the village", cmd.text);
@@ -329,7 +335,7 @@ export function applyCrimeCommand(s: SimState, cmd: CrimeCommand, w: SimWorld): 
 
 // ------------------------------------------------------------------ guns (src/player/guns.ts)
 
-function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster", id: GunId): void {
+function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load" | "loadAll", id: GunId): void {
   if (!isGun(id)) return;
   const c = crimeOf(s);
   const g = (c.guns ??= {});
@@ -340,6 +346,7 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster", id: Gu
       if (s.stats.money < def.price) return toast(s, `${wd.name}: €${def.price}. Your wallet disagrees.`, "bad");
       money(s, -def.price);
       g[id] = def.box;
+      if (c.loaded) delete c.loaded[id]; // (shoot) a new gun comes with a full magazine
       toast(s, !c.licence
         ? `"Metsästyskortti?" (Hunting licence?) You show your lift pass. He studies it for a long time, shrugs, and rings up ${wd.a} with ${def.box} ${def.ammoName}. Draw it from the equipment wheel (hold I).`
         : `${wd.name} and ${def.box} ${def.ammoName}. He doesn't ask this time. Equipment wheel (hold I) to draw it.`, "good");
@@ -363,6 +370,13 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster", id: Gu
       if (c.weapon && !isGun(c.weapon.id)) drop(s);
       if (s.carry?.hand) s.carry.hand = null; // the empty glass goes on the snowbank
       c.weapon = { id, dur: 999 };
+      return;
+    }
+    case "load": // (shoot) one round / shell from the box into the magazine
+    case "loadAll": { // (shoot) a fresh magazine (as many as there are)
+      if (g[id] === undefined || !def.mag) return;
+      const have = loadedRounds(s, id);
+      (c.loaded ??= {})[id] = Math.min(def.mag, g[id]!, op === "load" ? have + 1 : def.mag);
       return;
     }
     case "holster":
@@ -468,6 +482,41 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   wq.arrests = arrests; // a chat is not an arrest
   b.knockdowns = Math.max(0, b.knockdowns - 2);
   st.fun += 3;
+}
+
+// (social) "a voluntary administrative fee": src/social/bribe.ts decides; almost always a bribery charge on top
+export function policeBribe(s: SimState, amount: number, officer: number, w: SimWorld, forceTired?: boolean): void {
+  const st = s.stats;
+  const wq = wantedOf(s);
+  const b = brawlState(s);
+  const why = (wq.reason || "the commotion").toLowerCase();
+  amount = Math.max(0, Math.min(Math.round(amount), Math.floor(st.money)));
+  const out = bribeOutcome({ amount, stars: Math.max(wq.level, wantedStars(s)), reason: wq.reason || "", hour: hourOfDay(s), officer, knockdowns: b.knockdowns, roll: rand(s), roll2: rand(s), forceTired });
+  const log = ((s as SimState & { bribes?: { n: number; last: string; fine: number } }).bribes ??= { n: 0, last: "", fine: 0 });
+  log.n++;
+  log.last = out.outcome;
+  log.fine = 0;
+  if (out.outcome === "arrest") {
+    toast(s, out.line, "bad");
+    applyBrawlCommand(s, { a: "arrested" }, w);
+    return;
+  }
+  const arrests = wq.arrests;
+  if (out.outcome === "coffee") {
+    money(s, -out.paid);
+    toast(s, out.line, "good");
+  } else {
+    const fine = Math.min(st.money, out.fine);
+    log.fine = fine;
+    money(s, -fine);
+    toast(s, out.line, "bad");
+    toast(s, `A €${fine} fine: ${why}, plus attempted bribery of an official. They keep your offer out of it. Out of principle.`, "bad");
+  }
+  if (isGun(crimeOf(s).weapon?.id)) confiscateGuns(s);
+  clearWanted(s);
+  wq.arrests = arrests;
+  b.knockdowns = Math.max(0, b.knockdowns - 2);
+  st.fun += out.outcome === "coffee" ? 4 : 2;
 }
 
 const PANTTI = ["Very Finnish of you.", "The machine plays a little jingle. You feel like a responsible citizen.", "A pensioner behind you nods with respect."];

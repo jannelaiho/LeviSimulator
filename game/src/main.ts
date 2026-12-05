@@ -545,6 +545,7 @@ async function main(): Promise<void> {
     },
   });
   phone.together = (el) => social.fillPhone(el); // (social)
+  phone.inFrame = () => npcs.forest.animalInFrame(30); // (frosta) Frostagram achievements: a reindeer / animal in the posted snap (the forest's selfie check)
   // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
   const socialX = installSocialExtras({
     world, npcs, events, interiors, net, commands, bum, getState: () => state, // (bum) cigarettes go through sim/bum.ts

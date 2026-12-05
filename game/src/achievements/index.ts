@@ -30,6 +30,7 @@ import { ACH_BY_ID, ACHIEVEMENTS, TIER_NAMES, type Targets } from "./catalogue";
 import { AchEngine, type CharAch, type Env, type Grant, type Owed } from "./engine";
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
+import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 
 export { ACHIEVEMENTS_ENABLED };
 
@@ -90,6 +91,7 @@ export class Achievements {
     this.env = this.makeEnv();
     // events: score reports, commands on the sim queue, toasts
     onScore((r) => this.live && this.engine()?.report(r.board, r.value));
+    onFeedStat((e) => this.live && this.engine()?.feedStat(e)); // (frosta)
     const push = o.commands.push.bind(o.commands);
     o.commands.push = (...cs: Command[]) => {
       if (this.live) {

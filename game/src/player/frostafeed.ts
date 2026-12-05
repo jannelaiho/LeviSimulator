@@ -15,6 +15,34 @@ import { addSettingToggle } from "../ui/audioSettings";
 import { TOUCH } from "../ui/device";
 
 const STORE = "levi.feed";
+/** (frosta) a post counts for achievements / daily challenges only this long after the last counted one (anti-spam) */
+export const FEED_COUNT_GAP_MS = 3 * 60_000;
+
+/**
+ * (frosta) What the feed did, for achievements and daily challenges (src/achievements/engine.ts feedStat()).
+ * All counted here, client-side, from what the server already says: a post that succeeded (and at least
+ * FEED_COUNT_GAP_MS after the last counted one), a like pushed for one of my posts (the server only pushes likes by
+ * other people; one per liker nick per post per session), the likes from others on one of my posts (my own like on it
+ * taken off), another person's post I liked (by id: unlike + like again counts once).
+ */
+export type FeedStat =
+  | { k: "post"; day: string; subject: string | null }
+  | { k: "best"; n: number }
+  | { k: "likeIn" }
+  | { k: "liked"; id: number };
+const statFns: ((e: FeedStat) => void)[] = [];
+export function onFeedStat(fn: (e: FeedStat) => void): void {
+  statFns.push(fn);
+}
+function stat(e: FeedStat): void {
+  for (const f of statFns) {
+    try {
+      f(e);
+    } catch (err) {
+      console.warn("[feed] stat listener", err);
+    }
+  }
+}
 const CSS = `
 .fg-sheet{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);display:none;gap:10px;align-items:flex-start;width:min(420px,calc(100vw - 24px));box-sizing:border-box;
   padding:10px;background:var(--plate-solid);color:var(--paper);pointer-events:auto;font:500 13px/1.35 var(--f-body);z-index:2}
@@ -60,6 +88,7 @@ const CSS = `
 .fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:6px 12px 4px;background:#c0202c;color:#fff;font:700 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;box-shadow:0 2px 6px #0004}
 .fg-pill.show{display:block}
 .fg-end{font-size:11px;opacity:.6;text-align:center;padding:6px 0 10px}
+.ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 2px currentColor} /* (frosta) the camera, one obvious tap from the feed */
 `;
 
 const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7 4.5c2.1 0 3.6 1.1 5 3 1.4-1.9 2.9-3 5-3 3.4 0 5.6 3.4 4.3 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>`;
@@ -72,6 +101,10 @@ interface Store {
   /** ids of my posts (for the "liked your post" toast) */
   mine: number[];
   key: string;
+  /** (frosta) when the last post was counted for achievements (ms) · my posts I liked myself · newest post id seen in the feed */
+  counted: number;
+  selfLiked: number[];
+  seen: number;
 }
 
 function loadStore(): Store {
@@ -82,7 +115,8 @@ function loadStore(): Store {
     /* fresh */
   }
   const key = typeof s.key === "string" && FEED_KEY_RE.test(s.key) ? s.key : Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join("");
-  return { prompt: s.prompt !== false, noted: !!s.noted, mine: Array.isArray(s.mine) ? s.mine.filter((n) => typeof n === "number").slice(-60) : [], key };
+  const nums = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is number => typeof n === "number").slice(-60) : []); // (frosta)
+  return { prompt: s.prompt !== false, noted: !!s.noted, mine: nums(s.mine), key, counted: Number(s.counted) || 0, selfLiked: nums(s.selfLiked), seen: Number(s.seen) || 0 }; // (frosta)
 }
 
 /** HTTP base of the feed: same origin as the game socket (?server= / VITE_NET_URL), else this origin. */
@@ -143,7 +177,7 @@ export class FrostaFeed {
   private sheetNote: HTMLElement;
   private sheetSt: HTMLElement;
   private sheetGo: HTMLButtonElement;
-  private pending: { jpeg: string; meta: PostMeta } | null = null;
+  private pending: { jpeg: string; meta: PostMeta; subject: string | null } | null = null; // (frosta) subject: what was in frame (never sent)
   private posting = false;
   // feed view
   private view: { body: HTMLElement; list: HTMLElement; pill: HTMLElement; end: HTMLElement; io: IntersectionObserver; more: IntersectionObserver } | null = null;
@@ -153,6 +187,8 @@ export class FrostaFeed {
   private loading = false;
   private gen = 0;
   private likeToast = { t: 0, n: 0, last: "" };
+  /** (frosta) "post:nick" likes already counted this session */
+  private likesIn = new Set<string>();
   /** last server reply (tests) */
   lastError = "";
 
@@ -210,9 +246,9 @@ export class FrostaFeed {
   // ------------------------------------------------------------------ posting
 
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
-  offer(jpeg: string, meta: PostMeta): boolean {
+  offer(jpeg: string, meta: PostMeta, subject: string | null = null): boolean { // (frosta) subject
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
-    this.pending = { jpeg, meta };
+    this.pending = { jpeg, meta, subject };
     this.sheetImg.src = jpeg;
     this.sheetIn.value = "";
     this.sheetNote.textContent = this.st.noted ? "Visible to all players" : "Posts are visible to all players.";
@@ -259,7 +295,12 @@ export class FrostaFeed {
       this.st.mine.push(r.post.id);
       if (this.st.mine.length > 60) this.st.mine.splice(0, this.st.mine.length - 60);
       this.st.noted = true;
+      // (frosta) counts for achievements / daily challenges unless it follows the last counted post too closely
+      const now = Date.now();
+      const counts = now - this.st.counted >= FEED_COUNT_GAP_MS;
+      if (counts) this.st.counted = now;
       this.save();
+      if (counts) stat({ k: "post", day: new Date(now).toISOString().slice(0, 10), subject: p.subject });
       this.newest = Math.max(this.newest, r.post.id);
       this.closeSheet(false);
       this.o.toast("Posted to Frostagram. Fame is one reindeer away.", "good");
@@ -308,6 +349,12 @@ export class FrostaFeed {
       const card = this.view?.list.querySelector<HTMLElement>(`.fg-post[data-id="${m[1]}"] .fg-like span`);
       if (card) card.textContent = String(likes);
       if (!this.st.mine.includes(m[1])) return;
+      // (frosta) a like by somebody else (the server pushes no others): once per liker per post; best = likes minus mine
+      const lk = `${m[1]}:${String(m[2] ?? "")}`;
+      const first = !this.likesIn.has(lk);
+      if (first) (this.likesIn.add(lk), stat({ k: "likeIn" }));
+      const others = likes - (this.st.selfLiked.includes(m[1]) ? 1 : 0);
+      stat({ k: "best", n: others });
       // quiet + coalesced: at most one toast every 8 s
       const now = performance.now();
       const who = String(m[2] ?? "Someone").slice(0, 16);
@@ -328,7 +375,7 @@ export class FrostaFeed {
     const gen = ++this.gen;
     const tabs = document.createElement("span");
     tabs.className = "fg-tabs";
-    tabs.innerHTML = `<button data-t="cam" title="Camera (Space in selfie)">Camera</button><button class="on" title="Feed (G)">Feed</button>`;
+    tabs.innerHTML = `<button data-t="cam" title="Camera (C)">Camera</button><button class="on" title="Feed (G)">Feed</button>`; // (frosta) C
     tabs.querySelector<HTMLButtonElement>("[data-t=cam]")!.onclick = camera;
     head.append(tabs);
     body.style.gap = "0";
@@ -391,10 +438,15 @@ export class FrostaFeed {
     }
     for (const p of r.posts) {
       v.list.append(this.card(p));
+      if (p.mine) { // (frosta) likes from others on my posts (my own like taken off)
+        this.selfMark(p.id, p.liked);
+        stat({ k: "best", n: p.likes - (p.liked ? 1 : 0) });
+      }
       this.newest = Math.max(this.newest, p.id);
       this.oldest = this.oldest ? Math.min(this.oldest, p.id) : p.id;
     }
     this.hasMore = !!r.more;
+    if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest, this.save()); // (frosta)
     v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first: Camera, Space, Post.";
     // the sentinel may still be in view after a short page: keep going
     if (this.hasMore) requestAnimationFrame(() => {
@@ -402,6 +454,16 @@ export class FrostaFeed {
       const b = v.body.getBoundingClientRect(), e = v.end.getBoundingClientRect();
       if (e.top < b.bottom + 300) void this.load(gen, false);
     });
+  }
+
+  /** (frosta) remember whether I liked one of my own posts (its like is not counted as from others) */
+  private selfMark(id: number, on: boolean): void {
+    const has = this.st.selfLiked.includes(id);
+    if (on === has) return;
+    if (on) this.st.selfLiked.push(id);
+    else this.st.selfLiked.splice(this.st.selfLiked.indexOf(id), 1);
+    if (this.st.selfLiked.length > 60) this.st.selfLiked.splice(0, this.st.selfLiked.length - 60);
+    this.save();
   }
 
   private card(p: FeedPost): HTMLElement {
@@ -438,7 +500,11 @@ export class FrostaFeed {
       const n = Number(cnt.textContent) + (on ? 1 : -1);
       setLike(on, Math.max(0, n)); // optimistic
       const r = await this.api<{ liked?: boolean; likes?: number }>("POST", `/${p.id}/like`, undefined, { nick: this.o.net.id.nick });
-      if (r && typeof r.likes === "number") setLike(!!r.liked, r.likes);
+      if (r && typeof r.likes === "number") {
+        setLike(!!r.liked, r.likes);
+        if (p.mine) this.selfMark(p.id, !!r.liked); // (frosta) liking your own post counts for nothing
+        else if (r.liked) stat({ k: "liked", id: p.id }); // (frosta)
+      }
       else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
     };
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;

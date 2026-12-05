@@ -448,6 +448,25 @@ export class AchEngine {
     else if (board === "fish.big") this.max("fish_kg", value);
   }
 
+  /**
+   * (frosta) a Frostagram event (src/player/frostafeed.ts FeedStat; counted and de-spammed there):
+   *   fg_posts / fg_days / fg_animals / fg_deer   a counted post · its UTC day · a forest animal / reindeer in frame
+   *   fg_best                                      most likes from other people on one of my posts
+   *   fg_likes_in · fg_liked                       a like from somebody else · other people's posts I liked (ids)
+   */
+  feedStat(e: { k: string; day?: string; subject?: string | null; n?: number; id?: number }): void {
+    if (e.k === "post") {
+      this.add("fg_posts", 1);
+      if (e.day) this.put("fg_days", e.day);
+      if (e.subject && /^[a-z]{2,16}$/.test(e.subject)) {
+        this.put("fg_animals", e.subject);
+        if (e.subject === "reindeer") this.flag("fg_deer");
+      }
+    } else if (e.k === "best") this.max("fg_best", Number(e.n));
+    else if (e.k === "likeIn") this.add("fg_likes_in", 1);
+    else if (e.k === "liked" && Number.isInteger(e.id)) this.put("fg_liked", String(e.id));
+  }
+
   /** a toast the game showed */
   toast(text: string): void {
     for (const [k, m] of TOAST_KEYS) if (text.includes(k)) this.flag(m);

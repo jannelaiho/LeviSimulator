@@ -43,6 +43,7 @@ import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
 import { DAILY_KEYS, TPL_BY_ID, type Flags } from "./templates";
 import { DailyUi } from "./ui";
+import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash"; // (dailycash)
 
 export { DAILY_ENABLED };
@@ -134,6 +135,7 @@ export class Daily {
     document.addEventListener("visibilitychange", () => document.hidden && this.flush(true)); // with the game's own save
     // events: score reports, commands on the sim queue, toasts (chained after whoever wrapped them before)
     onScore((r) => this.live && this.engine.report(r.board, r.value));
+    onFeedStat((e) => this.live && this.playingNow() && this.engine.feedStat(e)); // (frosta)
     const push = o.commands.push.bind(o.commands);
     o.commands.push = (...cs: Command[]) => {
       if (this.live && this.playingNow()) for (const c of cs) this.engine.command(c, o.getState());

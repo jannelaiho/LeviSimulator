@@ -105,7 +105,7 @@ export function cleanCharLook(v: unknown): CharLook {
 }
 
 /** What each reward changes (applied over the base look while worn). */
-export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "scarf"; apply: (l: CharLook) => void }> = {
+export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "scarf" | "gear"; apply: (l: CharLook) => void }> = { // (achv) + "gear" (skis / poles colour)
   gold_suit: { slot: "suit", apply: (l) => ((l.jacket = 0xc9a23a), (l.pants = 0xb8922f), (l.accent = 0x1c1f26), (l.jacketStyle = 2)) },
   fur_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0x7a5a3e)) },
   leather: { slot: "jacket", apply: (l) => ((l.jacket = 0x1e1714), (l.jacketStyle = 0)) },
@@ -113,6 +113,15 @@ export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "s
   angler: { slot: "jacket", apply: (l) => ((l.jacket = 0x4a5236), (l.jacketStyle = 3)) },
   league: { slot: "jacket", apply: (l) => ((l.jacket = 0x1f2f4a), (l.accent = 0xd9a92e), (l.jacketStyle = 2)) },
   birch: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0xd8d0bc)) },
+  // (achv) achievement outfits (src/achievements): existing shapes in new colours, so they travel in the old wire look
+  achv_gold_skis: { slot: "gear", apply: (l) => (l.gear = 0xd4af37) }, // (achv)
+  achv_gold_beanie: { slot: "hat", apply: (l) => ((l.hatType = 0), (l.hat = 0xd4af37)) }, // (achv)
+  achv_bib: { slot: "jacket", apply: (l) => ((l.jacket = 0xe6e4de), (l.accent = 0xc23a2c), (l.jacketStyle = 1)) }, // (achv)
+  achv_aurora_scarf: { slot: "scarf", apply: (l) => (l.scarf = 0x2fd29a) }, // (achv)
+  achv_sauna_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0xd9ccb0)) }, // (achv)
+  achv_poro_parka: { slot: "jacket", apply: (l) => ((l.jacket = 0x6b4a32), (l.accent = 0xe6e4de), (l.jacketStyle = 3)) }, // (achv)
+  achv_hivis: { slot: "jacket", apply: (l) => ((l.jacket = 0xd8e030), (l.accent = 0x2b3a52), (l.jacketStyle = 4)) }, // (achv)
+  achv_midnight: { slot: "suit", apply: (l) => ((l.jacket = 0x14161c), (l.pants = 0x101114), (l.accent = 0xd4af37), (l.jacketStyle = 2)) }, // (achv)
 };
 
 /** The look with worn rewards applied (only those still unlocked). */

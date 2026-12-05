@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover" /><!-- (mobile) no pinch zoom, draw under the notch (safe-area insets in src/ui/touch.ts) -->
     <meta name="mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <title>Levi Simulator</title>
+    <!-- (pwa) installable web app: manifest + icons in public/ (no service worker on purpose) -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#11161c" />
+    <meta name="description" content="A comedic ski and après-ski sim set in Levi, Finnish Lapland. Plays in the browser." />
+    <meta name="apple-mobile-web-app-title" content="Levi Sim" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
     <style>html,body{margin:0;height:100%;overflow:hidden;background:#11161c;font-family:"Helvetica Neue",Helvetica,"Segoe UI",Roboto,Arial,sans-serif}</style>
   </head>
   <body>

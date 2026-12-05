@@ -197,7 +197,7 @@ export class Wheels {
     const b = s.brawl;
     if (b && (b.downT > 0 || b.swing)) return false;
     if (s.interior) return s.interior.seat < 0;
-    return s.player.mode === "walk" && s.player.grounded;
+    return s.player.mode === "walk" && s.player.grounded && !s.player.bench; // (sit) not while sitting on a bench
   }
 
   private warn(): void {
@@ -411,7 +411,9 @@ export class Wheels {
     const skisDown: EquipSlot =
       ground && ground.kind === "skis"
         ? { icon: "⛷️", label: "Pick up skis", sub: "right here", run: push({ type: "carry", cmd: { a: "drop" } }) }
-        : walk && hasSkis
+        : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
+          ? { icon: "⛷️", label: "Skis in the snow", sub: "yours stay with you", disabled: true }
+          : walk && hasSkis
           ? handsFull
             ? { icon: "⛷️", label: "Skis in the snow", sub: "hands full", disabled: true }
             : { icon: "⛷️", label: "Skis in the snow", sub: "put them down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }

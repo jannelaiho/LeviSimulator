@@ -1,6 +1,7 @@
 // Procedural texture atlas for prop signs: trail map, piste signs, street names, flags, banners.
 import * as THREE from "three";
 import { rng } from "./util";
+import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
 
 const W = 2048, H = 1024;
 
@@ -11,6 +12,14 @@ export const STREET_NAMES = [
 export const DIRECTIONS = [
   "↑ Eturinne · Front Slope", "← Keskusta · Centre", "→ Gondoli", "↑ Hullu Porsas",
   "← Hiihtobussi · Ski bus", "→ Levi Summit 6 km",
+];
+
+/** (yards) parody kiosk names: [name, sub line, background, text] */
+export const KIOSK_SIGNS: [string, string, string, string][] = [
+  ["NAKKI-NIILO", "Makkarat · SULJETTU / closed", "#c8371f", "#fff4d0"],
+  ["LÄTTYLÄ PÖPERÖ", "Lättyjä · avataan klo 18", "#f2c200", "#3a1e0e"],
+  ["KAAKAO-KAIJA", "Kuumaa · back at 6 pm", "#24456e", "#ffffff"],
+  ["PORO-PEKAN KOJU", "Käristys · kiinni / closed", "#4a2a1a", "#ffd34a"],
 ];
 
 export type Rect = [number, number, number, number]; // u0, v0, u1, v1
@@ -241,6 +250,19 @@ export function buildSignAtlas(): SignAtlas {
     g.strokeRect(x + 6, y + 6, 372, 68);
     text(s, x + 192, y + 42, 32, "#fff", "center", 360);
     reg("dir" + i, x, y, 384, 80);
+  });
+
+  // (yards) closed kiosk / market-hut signs (384 x 80) for the open-area dressing (src/world/openYards/dress.ts)
+  if (YARDS_ENABLED) KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
+    const x = i * 384, y = 940;
+    g.fillStyle = bg;
+    g.fillRect(x, y, 384, 80);
+    g.strokeStyle = fg;
+    g.lineWidth = 4;
+    g.strokeRect(x + 6, y + 6, 372, 68);
+    text(s, x + 192, y + 32, 34, fg, "center", 360);
+    text(sub, x + 192, y + 62, 20, fg, "center", 360);
+    reg("kiosk" + i, x, y, 384, 80);
   });
 
   const t = new THREE.CanvasTexture(c);

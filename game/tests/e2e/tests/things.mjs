@@ -1,0 +1,159 @@
+// (things) Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
+// away from any fire), a notice board / slope map opens and closes, the Nosto ATM withdrawal works once per game day,
+// the vending machine sells an item (or jams and a thump frees it), and the mailbox / outhouse / woodpile actions fire.
+import { chromium } from "playwright";
+import { GPU_ARGS, check, finish, skip, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+
+const browser = await chromium.launch({ args: GPU_ARGS });
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const page = watchErrors(await ctx.newPage());
+  await boot(page);
+  const A = page;
+  if (!(await A.evaluate(() => !!window.__leviThings))) await skip(browser, "THINGS_ENABLED is off"); // (freeze) as skirob / voice
+  const tp = (x, z, yaw) => A.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
+  const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
+  /** stand d m in front of (x, z) along direction a, facing it */
+  const standAt = async (x, z, a, d) => {
+    await tp(x + Math.sin(a) * d, z + Math.cos(a) * d, a);
+    await A.waitForTimeout(700);
+  };
+
+  const info = await A.evaluate(() => {
+    const t = window.__leviThings;
+    const placed = {}, heat = {};
+    for (const p of t.placed) placed[p.name] = (placed[p.name] ?? 0) + 1;
+    for (const h of t.heat) heat[h.kind] = (heat[h.kind] ?? 0) + 1;
+    return { atm: t.machines.filter((m) => m.kind === "atm").length, vend: t.machines.filter((m) => m.kind === "vend").length, boards: t.boards.map((b) => b.kind), placed, heat };
+  });
+  console.log("things:", JSON.stringify(info));
+  check(info.atm >= 2 && info.vend >= 2, `machines placed (ATMs ${info.atm}, vending ${info.vend})`);
+  check((info.heat.basket ?? 0) >= 4, `fire baskets register heat (${JSON.stringify(info.heat)})`);
+
+  // ---- warm up at a fire basket vs a control spot
+  const chillRun = async (x, z) => {
+    await tp(x, z, 0);
+    await A.waitForTimeout(800);
+    await A.evaluate(() => { window.__levi.state.coat = { at: null, name: "", ticket: 0, day: 0, chill: 80, sweat: 0, warned: false, was: null, stage: 3, cd: 0 }; });
+    await A.waitForTimeout(2000);
+    return A.evaluate(() => ({ chill: window.__levi.state.coat.chill, heat: window.__levi.state.things?.heat ?? 0 }));
+  };
+  const fire = await A.evaluate(() => {
+    const p = window.__levi.state.player;
+    return window.__leviThings.heat.filter((h) => h.kind === "basket").sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0];
+  });
+  const atFire = await chillRun(fire.x + 1.3, fire.z);
+  const away = await chillRun(fire.x + 80, fire.z + 80);
+  console.log("fire", JSON.stringify(atFire), "control", JSON.stringify(away));
+  check(atFire.heat > 0.2 && away.heat === 0, `heat by the fire ${atFire.heat.toFixed(2)}, none at the control spot`);
+  check(80 - atFire.chill > (80 - away.chill) + 3, `the chill falls faster by the fire (${(80 - atFire.chill).toFixed(1)} vs ${(80 - away.chill).toFixed(1)} in 2 s)`);
+  await A.evaluate(() => { window.__levi.state.coat.chill = 0; });
+
+  // ---- ATM: withdraw once per day
+  const atm = await A.evaluate(() => window.__leviThings.machines.find((m) => m.kind === "atm"));
+  await standAt(atm.x, atm.z, atm.yaw, 0.9);
+  check(/Nosto/.test(await prompt()), `prompt at the ATM (${JSON.stringify(await prompt())})`);
+  await A.keyboard.press("KeyE");
+  const menuUp = await until(A, () => !!document.querySelector(".venue-menu.show"), null, 4000);
+  check(!!menuUp, "E opens the ATM menu");
+  await shot(A, "atm_menu");
+  const m0 = await A.evaluate(() => window.__levi.state.stats.money);
+  const clickItem = (re) => A.evaluate((src) => { const b = [...document.querySelectorAll(".venue-menu.show .menu-item")].find((q) => new RegExp(src).test(q.textContent)); b?.click(); return b?.textContent ?? null; }, re);
+  const wd = await clickItem("Withdraw €");
+  await A.waitForTimeout(300);
+  const m1 = await A.evaluate(() => window.__levi.state.stats.money);
+  check(!!wd && Math.round(m1 - m0) === 198, `withdraw €200 (−€2 fee): money ${m0} → ${m1}`);
+  const again = await A.evaluate(() => [...document.querySelectorAll(".venue-menu.show .menu-item")].map((q) => q.textContent).join(" | "));
+  check(/limit is used up/.test(again), `a second withdrawal the same day is refused (${again})`);
+  await A.keyboard.press("Escape");
+  await A.waitForTimeout(300);
+
+  // ---- vending machine
+  const vend = await A.evaluate(() => window.__leviThings.machines.find((m) => m.kind === "vend"));
+  await standAt(vend.x, vend.z, vend.yaw, 0.9);
+  await A.waitForTimeout(300);
+  const vp = await prompt();
+  check(/Vending|Thump/.test(vp), `prompt at the vending machine (${JSON.stringify(vp)})`);
+  await A.keyboard.press("KeyE");
+  await until(A, () => !!document.querySelector(".venue-menu.show"), null, 4000);
+  await shot(A, "vending_menu");
+  const v0 = await A.evaluate(() => window.__levi.state.stats.money);
+  await clickItem("Hand warmers");
+  await A.waitForTimeout(400);
+  let vs = await A.evaluate(() => ({ money: window.__levi.state.stats.money, warmers: window.__levi.state.things?.warmers ?? 0, jam: window.__levi.state.things?.jam ?? null }));
+  if (vs.jam) {
+    // jammed: thump until it drops (60 % a go)
+    for (let i = 0; i < 8 && vs.jam; i++) {
+      await A.keyboard.press("KeyE");
+      await A.waitForTimeout(400);
+      vs = await A.evaluate(() => ({ money: window.__levi.state.stats.money, warmers: window.__levi.state.things?.warmers ?? 0, jam: window.__levi.state.things?.jam ?? null }));
+    }
+    check(!vs.jam, "a jammed machine gives up after a few thumps");
+  }
+  check(Math.round(v0 - vs.money) === 3 && vs.warmers > 0, `hand warmers bought for €3 (money ${v0} → ${vs.money}, warmers ${vs.warmers})`);
+  if (await A.evaluate(() => !!document.querySelector(".venue-menu.show"))) await A.keyboard.press("Escape");
+
+  // ---- yard props
+  const nearest = (name) => A.evaluate((n) => {
+    const p = window.__levi.state.player;
+    return window.__leviThings.placed.filter((q) => q.name === n).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0] ?? null;
+  }, name);
+  const tryProp = async (name, d, pre, ok, label) => {
+    const q = await nearest(name);
+    if (!check(!!q, `a ${name} placed`)) return;
+    if (pre) await A.evaluate(pre);
+    // the prop's front first, then the other sides (an outhouse's door can face any way)
+    for (const a of [q.yaw, q.yaw + Math.PI / 2, q.yaw - Math.PI / 2, q.yaw + Math.PI]) {
+      await standAt(q.x, q.z, a, d);
+      const pr = await prompt();
+      if (!label.test(pr)) continue;
+      await A.keyboard.press("KeyE");
+      const got = await until(A, ok, null, 3000);
+      check(!!got, `${name}: "${pr}" works`);
+      return;
+    }
+    check(false, `${name}: no "${label}" prompt (last ${JSON.stringify(await prompt())})`);
+  };
+  await tryProp("mailboxes", 0.9, null, () => (window.__levi.state.things?.mailN ?? 0) > 0, /mailbox/i);
+  await tryProp("outhouses", 1.3, () => { window.__levi.state.stats.bladder = 60; }, () => window.__levi.state.stats.bladder === 0 || /VARATTU|Locked/.test(document.body.innerText), /outhouse/i);
+  await tryProp("woodpiles", 0.95, null, () => window.__levi.state.things?.logs === 1, /log/i);
+  // the log onto the fire basket: it burns bigger (fed)
+  await tp(fire.x + 1.6, fire.z, -Math.PI / 2);
+  await A.waitForTimeout(700);
+  const fp = await prompt();
+  if (check(/log on the fire/i.test(fp), `prompt at the fire with a log (${JSON.stringify(fp)})`)) {
+    await A.keyboard.press("KeyE");
+    check(!!(await until(A, (id) => (window.__levi.state.things?.fed?.[id] ?? 0) > window.__levi.state.time, fire.id, 3000)), "the fed fire burns bigger for a while");
+  }
+
+  // ---- boards: a notice board (overlay) if the open yards have one, else a slope map (the trail map view)
+  const board = await A.evaluate(() => {
+    const t = window.__leviThings, p = window.__levi.state.player;
+    const l = t.boards.slice().sort((a, b) => (a.kind === "notice" ? 0 : 1) - (b.kind === "notice" ? 0 : 1) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    return l[0] ?? null;
+  });
+  if (check(!!board, `a readable board (${board?.kind})`)) {
+    let opened = false;
+    for (const a of [0, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+      await standAt(board.x, board.z, a, 1.6);
+      if (/Read the/.test(await prompt())) { opened = true; break; }
+    }
+    check(opened, `"Read the …" prompt at the board (${JSON.stringify(await prompt())})`);
+    if (opened) {
+      await A.keyboard.press("KeyE");
+      const isOpen = board.kind === "notice" ? () => window.__leviThings.boardOpen : () => !!document.querySelector(".overlay.show .card.map");
+      check(!!(await until(A, isOpen, null, 3000)), `E opens the ${board.kind === "notice" ? "notice" : "map"}`);
+      await shot(A, "board_open");
+      await A.waitForTimeout(300);
+      await A.keyboard.press("KeyE");
+      check(!!(await until(A, `!(${isOpen.toString()})()`, null, 3000)), "E closes it again");
+    }
+  }
+  // the notice text itself (useful lines, no crash without weather)
+  const notice = await A.evaluate(() => window.__leviThings.notice(window.__levi.state));
+  check(notice.lines.length >= 4 && notice.lines.some((l) => /LIFTS/.test(l.head)), `notice board text (${notice.lines.map((l) => l.head).join(", ")})`);
+
+  checkNoErrors("A", A);
+} finally {
+  await finish(browser);
+}

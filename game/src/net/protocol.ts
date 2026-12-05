@@ -395,6 +395,25 @@ export const rideCode = (driver: number, seat: number): number => driver * 4 + (
 export const rideDriver = (vcol: number): number => vcol >> 2;
 export const rideSeat = (vcol: number): number => vcol & 3;
 
+/**
+ * (ride) Riding a reindeer (src/player/reindeerRide.ts): mode "walk", veh 0, outdoors, and WireState.vcol (otherwise
+ * unused there) = MOUNT_TAG | reindeer size 0..15 (bits 0..3, scale 0.7 + n * 0.025) | herd tint 0..7 (bits 4..6) |
+ * bucking (bit 7) | head down grazing (bit 8). Bits 20..23 = 0101: never an XC code (bit 23), so today's servers pass it
+ * through unchanged (validState / xcSafe); old clients ignore it and draw a runner. speed / steer / yaw are the
+ * reindeer's. No worker change.
+ */
+export const MOUNT_TAG = 0x500000;
+export const MOUNT_TAG_MASK = 0xf00000;
+// (join) vcol tag 0x100000 (bits 20..23 = 0001) is taken by src/bus/wire.ts JOIN_TAG: a bus / tour-coach passenger,
+// a lit torch, a sparkler, lying in the snow (mode "walk" / "ski", only when no other code is set). Never bit 23: no
+// worker change. Reserved so far: 0x100000 join, 0x500000 ride, 0x600000 sled, 0x700000 climb; 0x200000-0x400000 free.
+// (sled) vcol tag 0x600000 (bits 20..23 = 0110) is taken by the sled hill: riding a sled (mode "ski", F.seated) /
+// carrying one (mode "walk"). Layout in src/sledhill/wire.ts. Like MOUNT_TAG it never sets bit 23: no worker change.
+export const mountToWire = (scale: number, tint: number, buck: boolean, graze: boolean, hop = false): number =>
+  MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0); // (ride) bit 9: jumping a fence / bank
+export const mountFromWire = (v: number): { scale: number; tint: number; buck: boolean; graze: boolean; hop: boolean } | null =>
+  (v & MOUNT_TAG_MASK) === MOUNT_TAG ? { scale: 0.7 + (v & 15) * 0.025, tint: (v >> 4) & 7, buck: (v & 128) !== 0, graze: (v & 256) !== 0, hop: (v & 512) !== 0 } : null;
+
 export const yawToWire = (yaw: number): number => {
   const t = yaw / (Math.PI * 2);
   return Math.round((t - Math.floor(t)) * 4096) & 4095;

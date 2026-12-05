@@ -14,7 +14,8 @@ import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
-import { F } from "../net/protocol";
+import { F, mountFromWire } from "../net/protocol"; // (ride) mountFromWire
+import { rideNow } from "../player/rideFlag"; // (ride)
 import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";
@@ -724,7 +725,8 @@ export class Tracks {
       if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
-      } else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
+      } else if (p.mode === "walk" && onGround && rideNow.me) this.ems.delete("me"); // (ride) on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
+      else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
         const sp = Math.hypot(p.vx, p.vz);
@@ -754,7 +756,8 @@ export class Tracks {
         // (netsync) knocked down (brawl / run over): sliding body trench like the local player, no footprints
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
-      } else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
+      } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key); // (ride) riding a reindeer: hoof prints come from reindeerRide.ts
+      else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);
       else if (s.mode === "crashed" && s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);

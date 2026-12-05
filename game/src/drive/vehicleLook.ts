@@ -63,6 +63,8 @@ export interface VShape {
   lamps: { x: number; y: number; z: number; tail: boolean }[];
   /** (vehicles) body footprint [half width (W / 2), front reach (-z), rear reach (+z)] from the model - for spacing */
   foot?: [number, number, number];
+  /** (passfix) see-through cabins only: height of the seat base (the hollow cabin's seat backs start here), so riders sit at it */
+  seatY?: number;
 }
 
 type P2 = [number, number];
@@ -1047,6 +1049,7 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
       rim: s.rim,
       beacons: [], lamps: [],
     };
+    if (!lowDetail && (kind === "car" || kind === "taxi" || kind === "pickup")) out.seatY = Math.min(A[1], Bp[1] - 0.79); // (passfix) = hollowCabin's seat base `sy`
     if (kind === "taxi") out.labels.push({ text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 - 0.145, ry: Math.PI }, { text: "TAKSI", bg: "#ffd21a", fg: "#111", w: 0.5, h: 0.14, x: 0, y: 1.58, z: 0.42 + 0.145, ry: 0 });
     if (kind === "police") {
       for (const sx of [-1, 1]) out.labels.push({ text: "POLIISI", bg: "#ffffff", fg: "#1d3f9e", w: 1.5, h: 0.3, x: sx * ((s.cabinW / 2) * (1 - s.tumble[2] * sstep(s.tumble[0], s.tumble[1], 1.48)) + 0.012), y: 1.48, z: 0.55, ry: (sx * Math.PI) / 2 });

@@ -792,14 +792,16 @@ function sauna(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.prop("lantern", hx + 1.3, hz - 1.0, {});
   l.prop("lantern", -W / 2 - 3.0, -0.4, {});
   for (let i = 0; i < 7; i++) l.prop("birch", ox0 - 0.8 - r.range(0, 4), oz0 + r.range(0, oz1 - oz0), { h: r.range(5, 9) });
-  for (let i = 0; i < 6; i++) l.prop("spruce", ox0 + r.range(0, ox1 - ox0), oz0 - 1 - r.range(0, 3), { h: r.range(5, 11) });
+  // (north row: kept clear of the sauna room behind the east end, or a spruce pokes through its west wall)
+  for (let i = 0; i < 6; i++) l.prop("spruce", ox0 + r.range(0, ox1 - ox0 - 3), oz0 - 1 - r.range(0, 3), { h: r.range(5, 11) });
   for (let i = 0; i < 4; i++) l.prop("spruce", ox0 + r.range(0, ox1 - ox0 - 2), oz1 + 1 + r.range(0, 3), { h: r.range(5, 10) });
   l.prop("stars", (ox0 + ox1) / 2, 0, {});
   l.spot(hx + 0.6, hz - 1.3, PI * 0.2, "steam", 0.2, "steaming Finn", { outfit: "towel" });
   l.spot(hx - 0.5, hz + 1.3, PI * 0.9, "steam", 0.6, "steaming Finn", { outfit: "towel" });
   l.light(hx + 1.3, 1.6, hz - 0.6, "#ffb860", 4, 12, "flicker");
   return l.build("sauna", inp.id, inp.name, "Changing room. Hot wooden sauna to the north, a hole in the ice to the west. Towel optional (it's Finland).", seed, {
-    hemi: { sky: "#ffe0b8", ground: "#40382e", i: 0.8 },
+    // (cool night sky light: a warm hemi turned the avanto's snow into sand; the rooms get their warmth from their lamps and the kiuas)
+    hemi: { sky: "#c4d0e6", ground: "#3a3630", i: 0.8 },
     background: "#0a1428",
     spawn: { x: 1.8, z: D / 2 - 1.2, yaw: 0 },
     music: "sauna",

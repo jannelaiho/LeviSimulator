@@ -10,6 +10,7 @@ import { buttPose, crashPose, drunkOverlay, idlePose, seatedPose, skiPose, skisO
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { toLook } from "./identity";
 import { remoteEmote } from "../player/emotes";
+import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
 import { airPose, poleStroke } from "../player/avatar";
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { THROW_TOTAL, gunPose, isGun, throwPose, weaponFromBits, type WeaponId } from "../combat/weapons";
@@ -37,6 +38,16 @@ export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number
 /** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
 export const INTERP_MS = 120;
 const MAX_EXTRAP_MS = 250;
+/**
+ * (mpsync) adaptive render delay per remote player: each sample needs (how late it arrived + the gap since the
+ * previous one) of buffer to always have a next sample to interpolate to. We track the mean + deviation of that
+ * (like an RTP jitter buffer, so a one-off hitch doesn't stick) and ease the delay toward mean + 2.5 dev
+ * (the render clock briefly runs a little slow / fast instead of jumping).
+ */
+const DELAY_MIN = 110;
+const DELAY_MAX = 700;
+/** a gap longer than this means the sender was idle (unchanged states are not re-sent) */
+const IDLE_GAP_MS = 260;
 
 interface Sample {
   t: number;
@@ -229,9 +240,39 @@ export class RemotePlayer {
     this.tag.redraw(n);
   }
 
-  push(s: Sample): void {
+  /** (mpsync) current render delay (ms behind the server clock); running mean / mean deviation of the per-sample need */
+  delay = INTERP_MS;
+  private needM = -1;
+  private needD = 25; // prior: a little slack until real samples say otherwise
+  /** (mpsync) raw (server receive) time of the newest sample, and the mean send interval */
+  private lastRaw = -Infinity;
+  private gapM = 100;
+
+  /** `now` = current server-clock estimate (RemotePlayers.serverNow), to measure how late the sample arrived. */
+  push(s: Sample, now?: number): void {
     const last = this.samples[this.samples.length - 1];
     if (last && s.t <= last.t) s.t = last.t + 1;
+    const raw = s.t;
+    const idle = !!last && raw - this.lastRaw > IDLE_GAP_MS;
+    if (idle) {
+      // (mpsync) the sender was standing still (nothing re-sent): hold the old pose until just before this sample
+      // instead of creeping from the old one over the whole idle gap and then lurching
+      this.samples.push({ ...last, t: s.t - 100 });
+    } else if (last) {
+      // (mpsync) de-jitter the timestamp: t is when the server got the state, so uplink jitter skews it (a 40 ms
+      // wobble on a 100 ms step reads as a 40 % speed change). Senders send on a steady cadence: predict the
+      // next time from the mean interval and only follow the measured time loosely (never later than it arrived).
+      this.gapM += (Math.max(40, Math.min(220, raw - this.lastRaw)) - this.gapM) * 0.05;
+      const pred = last.t + this.gapM;
+      s.t = Math.max(last.t + 20, Math.min(raw, pred + (raw - pred) * 0.15));
+    }
+    if (last && now !== undefined) {
+      const need = Math.min(DELAY_MAX, Math.max(0, now - s.t) + (idle ? this.gapM : s.t - last.t));
+      if (this.needM < 0) this.needM = need;
+      this.needD += (Math.abs(need - this.needM) - this.needD) * 0.06;
+      this.needM += (need - this.needM) * 0.06;
+    }
+    this.lastRaw = raw;
     this.samples.push(s);
     if (this.samples.length > 40) this.samples.splice(0, this.samples.length - 40);
   }
@@ -278,6 +319,20 @@ export class RemotePlayer {
       }
     }
     return out;
+  }
+
+  /** (mpsync) ease the render delay toward the jitter-buffer need; returns this player's render time. */
+  renderTime(now: number, dt: number): number {
+    const want = this.needM < 0 ? INTERP_MS : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
+    const S = this.samples, n = S.length;
+    if (n > 1 && S[n - 1].x === S[n - 2].x && S[n - 1].z === S[n - 2].z && S[n - 1].y === S[n - 2].y && now - Math.max(this.delay, want) >= S[n - 2].t) {
+      this.delay = want; // standing still on screen either way: re-time instantly (invisible)
+      return now - this.delay;
+    }
+    const d = want - this.delay;
+    // up fast (render clock at >= 0.75x), down slowly (1.04x) so motion never visibly speeds up
+    this.delay += d > 0 ? Math.min(d, dt * 250) : Math.max(d, -dt * 40);
+    return now - this.delay;
   }
 
   /** Fill the batch (returns false if hidden). */
@@ -429,6 +484,7 @@ export class RemotePlayer {
 
     // emotes (src/player/emotes.ts): on foot only
     if (mode === "walk") rate = remoteEmote(this.id, flags, tp, rate, (flags & F.cup) !== 0);
+    if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14; // (shotski) gripping / tipping a shot ski
 
     // brawling: knocked flat, or a swing in progress (arm overlay)
     const down = (mode === "walk" || mode === "ski") && (flags & F.down) !== 0;
@@ -606,7 +662,7 @@ export class RemotePlayers {
       if (id === selfId) continue;
       const r = this.map.get(id);
       if (!r) continue;
-      r.push(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState));
+      r.push(sampleFrom(serverMs - (e[1] as number), e.slice(2) as WireState), this.serverNow());
     }
   }
 
@@ -615,15 +671,15 @@ export class RemotePlayers {
     const h = ((hour % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.batch.glow.value = 0.08 + 0.25 * dark;
-    const t = this.serverNow() - INTERP_MS;
+    const now = this.serverNow();
     this.batch.begin();
     // drivers first, then passengers (they sit in the drivers' cars of this frame)
     const riders: RemotePlayer[] = [];
     for (const r of this.map.values()) {
       if (r.samples[r.samples.length - 1]?.mode === "ride") riders.push(r);
-      else r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll);
+      else r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll);
     }
-    for (const r of riders) r.update(t, dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
+    for (const r of riders) r.update(r.renderTime(now, dt), dt, time, this.world, this.camPos, this.batch, hideAll, this.carOf);
     this.batch.end();
     this.onDrawn?.(dt);
   }

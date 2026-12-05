@@ -59,6 +59,8 @@ const FinalShader = {
     }`,
 };
 
+const _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _f = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
+
 export class Graphics {
   composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
@@ -216,9 +218,9 @@ export class Graphics {
     const range = s.shadowRange;
     // centre the box a little ahead of the camera, snapped to shadow texels (no shimmering)
     const texel = (2 * range) / s.shadow;
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), this.sunDir);
-    const inv = q.clone().invert();
-    const f = focus.clone().applyQuaternion(inv);
+    const q = _q.setFromUnitVectors(_Z, this.sunDir); // (perf) scratch objects, no per-frame allocations
+    const inv = _qi.copy(q).invert();
+    const f = _f.copy(focus).applyQuaternion(inv);
     f.x = Math.round(f.x / texel) * texel;
     f.y = Math.round(f.y / texel) * texel;
     f.applyQuaternion(q);

@@ -15,14 +15,15 @@ function iconTex(icon: string): THREE.Texture {
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  g.fillStyle = "rgba(10,16,30,0.75)";
+  // understated (minimal HUD): thin ring in the plate colours, smaller glyph
+  g.fillStyle = "rgba(17,22,28,0.55)";
   g.beginPath();
-  g.arc(64, 64, 58, 0, Math.PI * 2);
+  g.arc(64, 64, 50, 0, Math.PI * 2);
   g.fill();
-  g.strokeStyle = "rgba(255,220,120,0.95)";
-  g.lineWidth = 6;
+  g.strokeStyle = "rgba(244,241,232,0.7)";
+  g.lineWidth = 3;
   g.stroke();
-  g.font = "72px system-ui, 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
+  g.font = "60px system-ui, 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
   g.fillText(icon, 64, 70);
@@ -95,9 +96,9 @@ export class Beacons {
     s.mat.uniforms.uA.value = near * (strong ? 0.9 : 0.45);
     s.mat.uniforms.uT.value = this.time;
     s.icon.visible = d < 2500;
-    const sc = Math.max(2.2, d * 0.035) * (strong ? 1 : 0.8);
+    const sc = Math.max(1.4, d * 0.018) * (strong ? 1 : 0.8); // small: about half the old on-screen size
     s.icon.scale.set(sc, sc, 1);
-    s.icon.position.set(x, y + Math.min(H * 0.6, 8 + d * 0.08) + Math.sin(this.time * 2) * 0.4, z);
+    s.icon.position.set(x, y + Math.min(H * 0.6, 6 + d * 0.05), z);
     const tex = iconTex(icon);
     if (s.imat.map !== tex) {
       s.imat.map = tex;

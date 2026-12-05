@@ -12,9 +12,13 @@ import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } 
 import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
 import { polylineLength, rng, walkPolyline } from "./util";
+import { carVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 
 const CHUNK = 300;
+/** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
+ * the NEAR_RANGE chunk key (k * 4 + 1) below, so both must use the same size. */
+const NEAR_CHUNK = 150;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
 const BANK_RANGE = 850;
@@ -31,29 +35,23 @@ const GEAR_COLORS = ["#e8452e", "#1f6fd1", "#f2c200", "#111111", "#e8e8e8", "#2b
 
 // ---------------------------------------------------------------- prototypes
 // Local frame: origin on the ground, +z = front (faces the street / viewer), x = across.
-function carProto(van: boolean): Proto {
-  const L = van ? 4.8 : 4.4, Hb = van ? 0.95 : 0.65;
-  const glass = C("#1a222c");
-  const parts: Part[] = [
-    { geo: box(1.8, Hb, L, 0, 0.3 + Hb / 2, 0), color: PAINT },
-    { geo: box(1.62, van ? 0.62 : 0.5, van ? 3.2 : 2.15, 0, 0.3 + Hb + (van ? 0.31 : 0.25), van ? -0.55 : -0.25), color: glass },
-    { geo: box(1.6, 0.06, van ? 3.1 : 1.9, 0, 0.3 + Hb + (van ? 0.64 : 0.52), van ? -0.55 : -0.3), color: PAINT },
-    { geo: deform(sphere(1, 6, 3), (v) => v.set(v.x * 0.78, Math.max(v.y, -0.2) * 0.15, v.z * (van ? 1.55 : 0.95))).translate(0, 0.3 + Hb + (van ? 0.68 : 0.56), van ? -0.55 : -0.3), color: SNOW },
-    { geo: deform(sphere(1, 6, 3), (v) => v.set(v.x * 0.8, Math.max(v.y, -0.1) * 0.08, v.z * 0.55)).translate(0, 0.32 + Hb, van ? 1.75 : 1.5), color: SNOW },
-    { geo: box(1.84, 0.2, 0.14, 0, 0.36, L / 2), color: BLACK },
-    { geo: box(1.84, 0.2, 0.14, 0, 0.36, -L / 2), color: BLACK },
-    { geo: box(0.32, 0.12, 0.05, -0.6, 0.3 + Hb * 0.7, L / 2 + 0.01), color: C("#e9eef2") },
-    { geo: box(0.32, 0.12, 0.05, 0.6, 0.3 + Hb * 0.7, L / 2 + 0.01), color: C("#e9eef2") },
-    { geo: box(0.3, 0.14, 0.05, -0.65, 0.3 + Hb * 0.75, -L / 2 - 0.01), color: C("#7a0d0d") },
-    { geo: box(0.3, 0.14, 0.05, 0.65, 0.3 + Hb * 0.75, -L / 2 - 0.01), color: C("#7a0d0d") },
-    { geo: box(0.52, 0.12, 0.03, 0, 0.5, L / 2 + 0.08), color: C("#f4f4f4") },
-    // snow crust along the sills
-    { geo: box(1.86, 0.08, L - 0.4, 0, 0.27, 0), color: SNOW2 },
-  ];
-  for (const sx of [-0.82, 0.82])
-    for (const sz of [-1, 1])
-      parts.push({ geo: cyl(0.33, 0.33, 0.24, 7, 0, 0, 0, true).rotateZ(Math.PI / 2).translate(sx, 0.33, sz * (L / 2 - 0.85)), color: C("#141414") });
+// (vehicles) parked cars / vans / snowmobiles use the same shapes as the drivable models (src/drive/vehicleLook.ts),
+// low-detail, turned to face +z. The variant (roof box, rims) follows the paint colour so a taken car looks the same.
+function shapeProto(kind: ShapeKind, variant = 1): Proto {
+  const sh = vehicleShape(kind, variant, true);
+  const parts: Part[] = [...sh.parts, ...placedWheelParts(sh, 0)].map((p) => ({
+    geo: p.geo.clone().rotateY(Math.PI),
+    color: p.role === "paint" ? PAINT : new THREE.Color(ROLE_HEX[p.role]),
+  }));
   return new Proto(parts);
+}
+const carProtos = new Map<string, Proto>();
+function carProto(van: boolean, paint?: THREE.Color): Proto {
+  const v = van ? 1 : carVariant("#" + (paint ?? C("#c9ccd1")).getHexString()) % 6;
+  const k = (van ? "van" : "car") + v;
+  let p = carProtos.get(k);
+  if (!p) carProtos.set(k, (p = shapeProto(van ? "van" : "car", v)));
+  return p;
 }
 
 function moundProto(): Proto {
@@ -73,31 +71,50 @@ function heaterPostProto(): Proto {
   ]);
 }
 
+// (vehicles/props) slatted park bench with cast-iron side frames and armrests; front = +z
 function benchProto(fur: boolean): Proto {
-  const parts: Part[] = [
-    { geo: box(1.7, 0.06, 0.46, 0, 0.46, 0), color: WOOD },
-    { geo: box(1.7, 0.36, 0.05, 0, 0.78, -0.22), color: WOOD },
-    { geo: box(0.06, 0.46, 0.5, -0.72, 0.23, 0), color: METAL },
-    { geo: box(0.06, 0.46, 0.5, 0.72, 0.23, 0), color: METAL },
-    { geo: box(0.06, 0.45, 0.05, -0.72, 0.7, -0.24), color: METAL },
-    { geo: box(0.06, 0.45, 0.05, 0.72, 0.7, -0.24), color: METAL },
-  ];
+  const WOOD2 = C("#6b4c36");
+  const IRON = C("#24272b");
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const parts: Part[] = [];
+  for (const [i, z] of [-0.16, 0, 0.16].entries()) parts.push({ geo: box(1.72, 0.035, 0.125, 0, 0.462, z), color: i % 2 ? WOOD2 : WOOD });
+  for (const [i, y] of [0.66, 0.8].entries()) parts.push({ geo: box(1.72, 0.105, 0.03, 0, 0, 0).rotateX(-0.18).translate(0, y, -0.25 - (y - 0.6) * 0.18), color: i % 2 ? WOOD : WOOD2 });
+  for (const sx of [-0.74, 0.74]) {
+    parts.push({ geo: rod(V(sx, 0, 0.2), V(sx, 0.45, 0.18), 0.025, 5), color: IRON }); // front leg
+    parts.push({ geo: rod(V(sx, 0, -0.18), V(sx, 0.45, -0.2), 0.025, 5), color: IRON }); // rear leg
+    parts.push({ geo: rod(V(sx, 0.45, -0.2), V(sx, 0.9, -0.32), 0.022, 5), color: IRON }); // back support
+    parts.push({ geo: box(0.05, 0.04, 0.46, sx, 0.43, 0), color: IRON }); // seat rail
+    parts.push({ geo: rod(V(sx, 0.45, 0.18), V(sx, 0.66, 0.16), 0.02, 5), color: IRON }); // arm post
+    parts.push({ geo: box(0.07, 0.035, 0.44, sx, 0.67, -0.02), color: WOOD }); // armrest
+    for (const z of [0.2, -0.18]) parts.push({ geo: box(0.09, 0.02, 0.09, sx, 0.01, z), color: IRON }); // feet
+  }
   if (fur) {
     parts.push({ geo: deform(sphere(1, 8, 4), (v) => v.set(v.x * 0.42, Math.max(v.y, 0) * 0.07, v.z * 0.26)).translate(-0.36, 0.49, 0.02), color: C("#8b7762") });
     parts.push({ geo: deform(sphere(1, 8, 4), (v) => v.set(v.x * 0.42, Math.max(v.y, 0) * 0.07, v.z * 0.26)).translate(0.4, 0.49, 0.02), color: C("#d9d1c3") });
   } else {
-    parts.push({ geo: box(1.66, 0.07, 0.42, 0, 0.52, 0), color: SNOW });
-    parts.push({ geo: box(1.66, 0.05, 0.08, 0, 0.98, -0.22), color: SNOW });
+    parts.push({ geo: deform(sphere(1, 10, 4), (v) => v.set(v.x * 0.72, Math.max(v.y, 0) * 0.06, v.z * 0.2)).translate(0, 0.48, 0.0), color: SNOW });
+    parts.push({ geo: box(1.6, 0.05, 0.07, 0, 0.87, -0.29), color: SNOW });
+    for (const sx of [-0.74, 0.74]) parts.push({ geo: box(0.08, 0.04, 0.4, sx, 0.705, -0.02), color: SNOW });
   }
   return new Proto(parts);
 }
 
+// (vehicles/props) Finnish street bin: dark green body on a post, rain hood over the slot, steel rim
 function binProto(): Proto {
+  const GREEN = C("#2c4f37");
+  const DARK = C("#1d2023");
   return new Proto([
-    { geo: cyl(0.04, 0.04, 1.0, 5, 0, 0.5, -0.24), color: METAL },
-    { geo: cyl(0.24, 0.21, 0.62, 8, 0, 0.72, 0), color: C("#2f5a3a") },
-    { geo: cyl(0.26, 0.26, 0.05, 8, 0, 1.05, 0), color: C("#24282c") },
-    { geo: deform(sphere(0.27, 8, 4), (v) => v.set(v.x, Math.max(v.y, 0) * 0.35, v.z)).translate(0, 1.07, 0), color: SNOW },
+    { geo: cyl(0.035, 0.035, 1.12, 6, 0, 0.56, -0.26), color: METAL },
+    { geo: cyl(0.09, 0.09, 0.02, 8, 0, 0.01, -0.26), color: METAL },
+    { geo: box(0.06, 0.08, 0.06, 0, 0.9, -0.22), color: METAL },
+    { geo: box(0.06, 0.08, 0.06, 0, 0.55, -0.22), color: METAL },
+    { geo: cyl(0.225, 0.2, 0.58, 14, 0, 0.72, 0), color: GREEN },
+    { geo: cyl(0.232, 0.232, 0.05, 14, 0, 0.42, 0), color: DARK },
+    { geo: cyl(0.235, 0.235, 0.045, 14, 0, 1.02, 0), color: STEEL },
+    // hood: squashed dome, slot opening at the front
+    { geo: deform(sphere(0.25, 12, 5), (v) => v.set(v.x, Math.max(v.y, 0) * 0.62, v.z)).translate(0, 1.04, 0), color: GREEN },
+    { geo: box(0.26, 0.09, 0.04, 0, 1.1, 0.2).rotateX(0), color: BLACK },
+    { geo: deform(sphere(0.2, 10, 4), (v) => v.set(v.x, Math.max(v.y, 0) * 0.45, v.z)).translate(0, 1.18, -0.02), color: SNOW },
   ]);
 }
 
@@ -237,21 +254,7 @@ function kickSledProto(): Proto {
 }
 
 function snowmobileProto(): Proto {
-  const glass = C("#2c3a48");
-  return new Proto([
-    { geo: deform(sphere(1, 10, 6), (v) => v.set(v.x * 0.5, v.y * 0.32, v.z * 0.85)).translate(0, 0.62, 0.75), color: PAINT },
-    { geo: box(0.62, 0.32, 1.9, 0, 0.42, -0.55), color: C("#202326") },
-    { geo: box(0.48, 0.18, 1.1, 0, 0.7, -0.45), color: BLACK },
-    { geo: box(0.7, 0.32, 0.03, 0, 1.02, 0.62).rotateX(-0.45), color: glass },
-    { geo: box(0.78, 0.04, 0.04, 0, 0.98, 0.35), color: BLACK },
-    { geo: box(0.12, 0.04, 1.15, -0.48, 0.04, 1.0), color: BLACK },
-    { geo: box(0.12, 0.04, 1.15, 0.48, 0.04, 1.0), color: BLACK },
-    { geo: rod(new THREE.Vector3(-0.42, 0.05, 1.0), new THREE.Vector3(-0.3, 0.45, 0.9), 0.03), color: BLACK },
-    { geo: rod(new THREE.Vector3(0.42, 0.05, 1.0), new THREE.Vector3(0.3, 0.45, 0.9), 0.03), color: BLACK },
-    { geo: box(0.55, 0.22, 1.7, 0, 0.11, -0.55), color: C("#111") },
-    { geo: box(0.42, 0.05, 0.9, 0, 0.81, -0.5), color: SNOW },
-    { geo: box(0.25, 0.08, 0.05, 0, 0.66, 1.53), color: C("#e9eef2") },
-  ]);
+  return shapeProto("snowmobile"); // (vehicles)
 }
 
 function sledgeProto(): Proto {
@@ -536,11 +539,11 @@ export class Props {
   ) {
     this.group.name = "props";
     const half = hf.half;
-    this.solid = new Chunked(CHUNK, half);
+    this.solid = new Chunked(NEAR_CHUNK, half);
     this.far = new Chunked(CHUNK, half);
     this.banks = new Chunked(CHUNK, half);
     this.glowB = new Chunked(CHUNK, half);
-    this.signB = new Chunked(CHUNK, half, true);
+    this.signB = new Chunked(NEAR_CHUNK, half, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas();
@@ -1314,7 +1317,6 @@ export class Props {
       hubs.push([cx, cz]);
     }
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
-    const cars = [carProto(false), carProto(true)];
     const mound = moundProto();
     const post = heaterPostProto();
     this.f.roads.forEach((road, ri) => {
@@ -1361,7 +1363,7 @@ export class Props {
               this.count("snowedInCars");
             } else {
               const van = r() < 0.22;
-              this.put(cars[van ? 1 : 0], cx, cz, yaw + (r() - 0.5) * 0.12, { paint });
+              this.put(carProto(van, paint), cx, cz, yaw + (r() - 0.5) * 0.12, { paint });
               this.takeable(van ? "van" : "car", true);
               this.count(van ? "vans" : "cars");
               // engine-heater cable to the post

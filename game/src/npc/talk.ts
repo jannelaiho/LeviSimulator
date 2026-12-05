@@ -170,11 +170,98 @@ LINES.reindeer = [
 /** Short random ambient chatter (no interaction needed). */
 const AMBIENT = ["Moi!", "Kippis!", "Haha!", "Brrr…", "Joo joo.", "Perkele…", "Hei!", "No niin.", "Ihana!", "Kylmä!", "Okei."];
 
-export function lineFor(role: Role, rng: Rng): string {
+
+// ---------------------------------------------------------------- (content) more chatter
+// Finnish-flavoured humour; parody brands only.
+const MORE: Partial<Record<Role, string[]>> = {
+  local: [
+    "In Finland we have two seasons. Winter, and the green winter.",
+    "Small talk? We had some in 1987. It was enough.",
+    "My neighbour said 'hello' to me in the shop. I had to move house.",
+    "Sisu is when your car doesn't start and you walk to Kittilä. Twice.",
+    "Tourists ask where the city is. This is the city. The reindeer is the mayor.",
+    "Kaamos is not 'dark'. It is 'cosy'. Very, very cosy. For two months.",
+    "My cousin opened a sauna inside his sauna. Business is good.",
+    "Ten degrees warmer tomorrow. So, −14. Barbecue weather.",
+    "You want Finnish happiness? Silence, coffee, and nobody visiting.",
+  ],
+  tourist: [
+    "I bought the Kaamos Cola. It tastes like a forest at night. I love it?",
+    "The hotel brochure said 'cosy'. The room is 9 square metres. It IS cosy.",
+    "We booked the Husky Feelings™ tour. The huskies did not have feelings for me.",
+    "Ich habe gefragt: 'Where is the centre?' He pointed at a kiosk.",
+    "Why does everyone stand two metres apart at the bus stop? Is it a dance?",
+    "I said 'Moi' to a Finn and now I think we're married.",
+    "My GPS says 'continue straight for 140 km'. I have a ski pass for 3 days.",
+  ],
+  drunk: [
+    "I invented a new drink. Lonkero plus glögi. I call it 'the Tuesday'.",
+    "Who put a mountain here?! I was going to walk home!",
+    "I am going to pet a reindeer. I am going to be FRIENDS with a reindeer.",
+    "Salmiakki Supreme shot! Tastes like a tyre that loves you.",
+    "My ski boots are on the wrong feet. Or I am. Hard to say.",
+    "The DJ played Sandstorm and I felt the sand. In Lapland. Magic.",
+  ],
+  instructor: [
+    "Lean forward! The mountain is not going to hug you!",
+    "Snowplough is not a lifestyle. It is a phase.",
+    "I've seen kids of three ski better. They were Finnish, so, fair.",
+  ],
+  skier: [
+    "I did eleven runs. Or one run eleven times. Same view.",
+    "Front Slope is for warming up. The terrace is for warming down.",
+    "Pörriäinen energy drink at the top, regret at the bottom.",
+    "Somebody yard-saled at the Fun Park. Poles went further than the person.",
+  ],
+  boarder: [
+    "I landed a 540. Sideways. It still counts, bro.",
+    "Bindings? Frozen. Hands? Frozen. Vibe? Immaculate.",
+  ],
+  kid: [
+    "I licked a lamp post once. Now I'm smarter.",
+    "My grandpa skis to the shop. Uphill both ways. He says.",
+    "Did you see the northern lights? I saw them. They said hi.",
+  ],
+  liftop: [
+    "Smile, it's −25 and you're paying for this.",
+    "If you drop a pole, it's the mountain's pole now.",
+  ],
+  partier: [
+    "Ski boots on the dance floor! It's not dancing, it's clomping with passion!",
+    "Hullu Porsas closes at 4. Then we go to Hullu Porsas again in my head.",
+    "Next round is on Mikko. Mikko is in the snowbank. Mikko agreed.",
+  ],
+  police: [
+    "Snowmobile on the main road? Hmm. Show me your sisu. And your licence.",
+    "Please stop asking if we have reindeer patrol. We don't. Yet.",
+  ],
+  bartender: [
+    "Kaamos Cola or Pörriäinen mixer? Both taste like poor choices. Popular.",
+    "Happy hour 15 to 18. After that, regular hour. Sadder, same price.",
+  ],
+};
+for (const k of Object.keys(MORE) as Role[]) LINES[k].push(...MORE[k]!);
+
+/** (content) late-night / early-morning lines (21:00–04:00): aurora, cold, last kebab. */
+const NIGHT: Partial<Record<Role, string[]>> = {
+  local: ["Look up. No, UP. Revontulet. Don't whistle.", "Grandma said the fox sweeps its tail on the fells and makes the lights. Grandma also said I was a fox.", "Night, −28. Perfect for drying socks outside. They become planks."],
+  tourist: ["Is that green thing the aurora or a hotel sign?", "We stood outside for four hours. We saw a satellite. Ten out of ten.", "My camera says 'battery cold'. Me too, camera."],
+  drunk: ["The sky is GREEN. Is that me or the sky? …Both?", "Last kebab or first breakfast? Philosophy!", "I whistled at the lights. Now they follow me. Help."],
+  partier: ["The night is young! The night is also 20 hours long here.", "Afterparty at someone's mökki! Which someone? Find out!"],
+  skier: ["Night skiing under the floodlights. Like a fridge, but faster.", "Who needs sleep when the sun doesn't come up anyway?"],
+  kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
+};
+
+/** Short ambient chatter, extra (content) */
+const AMBIENT_MORE = ["Kippis kippis!", "Ihan sama.", "Noh.", "Jaaha.", "Voi ei!", "Kaamos!", "Sisu!", "Hyvä hyvä."];
+
+export function lineFor(role: Role, rng: Rng, hour?: number): string {
+  const night = NIGHT[role];
+  if (night && hour !== undefined && (hour >= 21 || hour < 4) && rng.next() < 0.4) return rng.pick(night);
   return rng.pick(LINES[role]);
 }
 export function ambientLine(rng: Rng): string {
-  return rng.pick(AMBIENT);
+  return rng.next() < 0.25 ? rng.pick(AMBIENT_MORE) : rng.pick(AMBIENT);
 }
 
 interface Bubble {
@@ -198,21 +285,22 @@ export class Bubbles {
     Object.assign(this.root.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });
     parent.append(this.root);
     const css = document.createElement("style");
+    // "Tunturi signage" theme (src/ui/style.css): a flat paper plate with a hairline edge and a small square
+    // tail; ambient chatter is a quieter ink plate. No comic bursts: impacts are snow puffs (src/fx/snowPuff.ts).
     css.textContent = `
-.npc-bubble{position:absolute;left:0;top:0;transform-origin:50% 100%;max-width:240px;padding:7px 11px;border-radius:12px;
- background:rgba(255,255,255,.94);color:#14181f;font:600 13px/1.3 system-ui,sans-serif;box-shadow:0 3px 10px rgba(0,0,0,.35);
- white-space:normal;text-align:center;transition:opacity .25s}
-.npc-bubble::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-7px;border:7px solid transparent;border-bottom:0;border-top-color:rgba(255,255,255,.94)}
-.npc-bubble.small{font-size:11px;padding:4px 8px;opacity:.85}
-.npc-bubble.pow{background:#ffd21a;color:#d0101a;font:900 26px/1 Impact,'Arial Black',system-ui,sans-serif;letter-spacing:.02em;
- padding:10px 16px;border-radius:4px;clip-path:polygon(50% 0,61% 22%,86% 8%,78% 34%,100% 40%,80% 58%,96% 82%,68% 74%,60% 100%,46% 78%,22% 96%,26% 68%,0 62%,20% 46%,4% 22%,32% 28%);
- box-shadow:none;-webkit-text-stroke:1px #600;animation:npcpow .5s ease-out}
+.npc-bubble{position:absolute;left:0;top:0;transform-origin:50% 100%;max-width:240px;padding:6px 10px 5px;border-radius:2px;
+ background:var(--paper,#f4f1e8);color:var(--ink,#11161c);font:500 13px/1.3 var(--f-body,sans-serif);box-shadow:0 0 0 1px rgba(17,22,28,.28);
+ white-space:normal;text-align:left;transition:opacity .25s;-webkit-font-smoothing:antialiased}
+.npc-bubble::after{content:"";position:absolute;left:50%;bottom:-6px;margin-left:-6px;border:6px solid transparent;border-bottom:0;border-left-width:0;border-top-color:var(--paper,#f4f1e8)}
+.npc-bubble.small{font-size:12px;padding:4px 8px 3px;background:var(--plate,rgba(17,22,28,.9));color:var(--paper,#f4f1e8);box-shadow:none}
+.npc-bubble.small::after{border-top-color:var(--plate,rgba(17,22,28,.9))}
+.npc-bubble.pow{background:none;box-shadow:none;color:var(--paper,#f4f1e8);font:700 18px/1 var(--f-display,sans-serif);letter-spacing:.06em;text-transform:uppercase;
+ text-shadow:var(--outline,0 0 2px #000);padding:0}
 .npc-bubble.pow::after,.npc-bubble.stars::after{display:none}
-.npc-bubble.pow.small{font-size:18px;background:#fff3a0}
-.npc-bubble.stars{background:none;box-shadow:none;color:#ffe14a;font:700 20px system-ui;text-shadow:0 0 6px #000;animation:npcspin 1s linear infinite}
-@keyframes npcpow{0%{filter:brightness(2)}100%{filter:none}}
-@keyframes npcspin{0%{letter-spacing:.1em}50%{letter-spacing:.5em}100%{letter-spacing:.1em}}
-.npc-bubble .who{display:block;font:500 10px system-ui,sans-serif;color:#5a6270;text-transform:uppercase;letter-spacing:.06em}`;
+.npc-bubble.pow.small{font-size:14px}
+.npc-bubble.stars{background:none;box-shadow:none;color:var(--muted,#9aa5b1);font:600 14px/1 var(--f-display,sans-serif);letter-spacing:.2em;text-shadow:var(--outline,0 0 2px #000)}
+.npc-bubble .who{display:block;margin-bottom:2px;font:600 11px/1 var(--f-display,sans-serif);color:#5d6874;text-transform:uppercase;letter-spacing:.1em}
+.npc-bubble.small .who{color:var(--muted,#9aa5b1)}`;
     this.root.append(css);
   }
 

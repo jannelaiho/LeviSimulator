@@ -36,6 +36,8 @@
 
 .ui { position: absolute; inset: 0; pointer-events: none; color: var(--paper); font-family: var(--f-body); font-size: 14px; user-select: none; -webkit-font-smoothing: antialiased; }
 .panel { background: var(--plate); border: 0; border-radius: 0; }
+/* title screen: no in-game plates until the trip starts (Hud drops .pregame on its first update) */
+.ui.pregame .hud-tl, .ui.pregame .hud-tr, .ui.pregame .hud-bl, .ui.pregame .hud-prompt, .ui.pregame .hud-hint, .ui.pregame .hud-lock, .ui.pregame .toasts { display: none !important; }
 
 /* Keycap: <b> in prompts, <kbd> in help */
 .hud-prompt b, kbd, .kc {
@@ -80,9 +82,10 @@
 .hud-hint { position: absolute; right: 16px; bottom: 16px; padding: 5px 8px 3px; font: 600 12px/1 var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .hud-lock { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); padding: 6px 12px 4px; font: 600 13px/1 var(--f-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); display: none; }
 
-/* toasts: plain plates under the money sign; status = a small square, info = none */
-.toasts { position: absolute; right: 16px; top: 84px; width: 340px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
-.toast { padding: 8px 12px; font: 500 14px/1.35 var(--f-body); animation: toastIn 0.2s ease-out; transition: opacity 0.6s, transform 0.6s; }
+/* toasts: plain plates under the money sign; status = a small square, info = none. Max two lines (the border is
+   the padding so the clamp does not leak a third line into it); the full text stays in the DOM. */
+.toasts { position: absolute; right: 16px; top: 84px; width: 320px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.toast { padding: 0; border: solid transparent; border-width: 7px 11px; max-width: 100%; box-sizing: border-box; font: 500 13.5px/1.35 var(--f-body); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; animation: toastIn 0.2s ease-out; transition: opacity 0.6s, transform 0.6s; }
 .toast.good::before, .toast.bad::before, .toast.drunk::before { content: ""; display: inline-block; width: 8px; height: 8px; margin: 0 8px 1px 0; background: var(--good); }
 .toast.bad::before { background: var(--bad); }
 .toast.drunk::before { background: var(--drunk); }

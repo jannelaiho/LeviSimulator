@@ -53,7 +53,8 @@ export class Hud {
   private lockSince = 0;
 
   constructor(parent: HTMLElement) {
-    this.root = el("div", "ui", parent);
+    // "pregame": the title screen sits on this root too; the HUD plates stay hidden until the first update()
+    this.root = el("div", "ui pregame", parent);
     const tl = el("div", "panel hud-tl", this.root);
     this.clock = el("div", "hud-clock", tl);
     for (const [k, label, color] of [
@@ -87,12 +88,14 @@ export class Hud {
     this.hint = el("div", "panel hud-hint", this.root, "H help · M map");
     this.bl = bl;
     this.intoxBar = this.bars.intox.fill.parentElement!.parentElement as HTMLDivElement;
+    this.intoxBar.style.display = "none";
     this.toasts = el("div", "toasts", this.root);
   }
 
   update(s: SimState, piste: PisteData | null, prompt: string, showLockHint: boolean): void {
     const st = s.stats;
     const p = s.player;
+    if (this.root.classList.contains("pregame")) this.root.classList.remove("pregame");
     setHTML(this.clock, `${clockString(s)}<small>Day ${day(s)} · December</small>`);
     const set = (k: string, v: number, label: string) => {
       this.bars[k].fill.style.width = `${Math.round(v)}%`;
@@ -105,7 +108,7 @@ export class Hud {
     const heat = br ? br.heat : 0;
     if (heat > 0.5 || (br && br.policeComing)) {
       this.heat.style.display = "";
-      set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · POLIISI COMING" : heat > 45 ? " · people are calling" : ""} · Dignity ${Math.round(br?.dignity ?? 100)}`);
+      set("heat", heat, `Heat ${Math.round(heat)}${br?.policeComing ? " · police on the way" : ""}`);
     } else if (this.heat.style.display !== "none") this.heat.style.display = "none";
     setText(this.money, `€${Math.round(st.money)}`);
     const pt = s.party && s.party.day === Math.floor(s.time / 1440) + 1 ? s.party.today : 0; // party tracker (sim/party.ts)
@@ -146,7 +149,8 @@ export class Hud {
     const last = this.toasts.children[this.toasts.children.length - 2] as HTMLElement | undefined;
     if (last && last.textContent === e.textContent && !last.classList.contains("out")) return void e.remove();
     while (this.toasts.children.length > 3) this.toasts.firstElementChild!.remove();
-    const life = Math.min(7000, 3000 + t.text.length * 30);
+    e.title = e.textContent ?? ""; // long ones are clamped to two lines (style.css); the full text stays in the DOM
+    const life = Math.min(5500, 2500 + t.text.length * 25);
     setTimeout(() => e.classList.add("out"), life);
     setTimeout(() => e.remove(), life + 700);
   }

@@ -58,7 +58,17 @@ export interface BuildingData {
   levels: number;
   points: Pt[];            // footprint polygon, closed implicitly (first point not repeated)
   venueId?: string;        // set if this building hosts a venue
+  // ---- appearance (tools/build_buildings.py; all optional so older data still loads)
+  roofLevels?: number;     // loft storeys inside the roof
+  roof?: RoofShape;
+  pitch?: number;          // roof pitch, degrees
+  roofColor?: string;      // hex, sampled from the orthophoto (shows at eaves, verges and bare strips)
+  wallColor?: string;      // hex
+  logs?: boolean;          // log-cabin walls
+  terrace?: boolean;       // terraced holiday block: one small gable per unit
+  landmark?: "chapel" | "hotel" | "glass" | "station" | "hall";
 }
+export type RoofShape = "gabled" | "hipped" | "flat" | "skillion" | "pyramidal";
 
 export type RoadKind = "main" | "street" | "service" | "path" | "track";
 export interface RoadData {

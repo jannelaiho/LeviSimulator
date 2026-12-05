@@ -12,6 +12,7 @@ import type { Net } from "../net";
 import { pvpStrength, weaponAt, WEAPONS, type AttackMod } from "../combat/weapons";
 import type { Body } from "../npc";
 import type { IndoorBrawl } from "../interiors/fight"; // (barfight)
+import { punchBonus } from "../sim/progress"; // (profiles) Brawling skill
 
 /** What happened at a swing's impact frame (src/player/crime.ts: durability, blood, shovelling). */
 export interface StrikeInfo {
@@ -216,7 +217,7 @@ export class BrawlGlue {
         });
       } else {
         // the run-up carries into the blow (momentum-based knockback, src/npc/fight.ts); minus the lunge itself
-        const lunge = b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1;
+        const lunge = (b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1) - punchBonus(s); // (profiles) Brawling: a bit more weight behind it
         this.npcs.brawl.attackerVx = Number.isFinite(p.vx) ? p.vx - fx * lunge : 0;
         this.npcs.brawl.attackerVz = Number.isFinite(p.vz) ? p.vz - fz * lunge : 0;
         const r = this.npcs.attack(b.strikeKind, p.x, p.z, p.yaw, b.strikeMiss, wpn.mod);

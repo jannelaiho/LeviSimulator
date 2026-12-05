@@ -30,6 +30,7 @@ import type { Knockable } from "../world/props";
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { WeaponView } from "./weaponView";
+import { TOUCH } from "../ui/device"; // (mobile)
 
 export interface GunOptions {
   scene: THREE.Scene;
@@ -127,6 +128,8 @@ export class GunGlue {
   private net: Net | null = null;
   /** RMB / G held */
   private aimHeld = false;
+  /** LMB / F held with a gun drawn: keeps firing at the gun's cycle rate */
+  private triggerHeld = false;
   /** eased 0..1 */
   aim = 0;
   /** seconds until the next shot can go (bolt / pump / reload) */
@@ -167,19 +170,24 @@ export class GunGlue {
     o.hudRoot.append(this.cross, this.ammoEl);
     // hold RMB / G to aim (the shove they'd otherwise be is swallowed in swing())
     const locked = () => !!document.pointerLockElement;
+    const keysOk = () => locked() || TOUCH; // (mobile) no pointer lock on touch: the Aim / Hit buttons send G / F
     document.addEventListener("mousedown", (e) => {
       if (e.button === 2 && locked() && this.drawn()) this.aimHeld = true;
+      if (e.button === 0 && locked() && this.drawn()) this.triggerHeld = true;
     });
     document.addEventListener("mouseup", (e) => {
       if (e.button === 2) this.aimHeld = false;
+      if (e.button === 0) this.triggerHeld = false;
     });
     window.addEventListener("keydown", (e) => {
-      if (e.code === "KeyG" && !e.repeat && locked() && this.drawn()) this.aimHeld = true;
+      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn()) this.aimHeld = true;
+      if (e.code === "KeyF" && !e.repeat && keysOk() && this.drawn()) this.triggerHeld = true;
     });
     window.addEventListener("keyup", (e) => {
       if (e.code === "KeyG") this.aimHeld = false;
+      if (e.code === "KeyF") this.triggerHeld = false;
     });
-    window.addEventListener("blur", () => (this.aimHeld = false));
+    window.addEventListener("blur", () => (this.aimHeld = this.triggerHeld = false));
   }
 
   /** main.ts: the third-person camera (aiming, recoil, where the crosshair points). */
@@ -246,6 +254,8 @@ export class GunGlue {
       t0 = Math.max(0, V.copy(chest).sub(origin).dot(dir));
     } else {
       origin.copy(chest);
+      // from the hip: turn to where the camera looks (the faint crosshair), then a light aim assist
+      if (this.rig && this.camera) p.yaw = this.rig.yaw;
       const tgt = this.hipTarget(p.x, p.z, p.yaw, def.range);
       if (tgt) dir.copy(tgt).sub(origin).normalize();
       else dir.set(-Math.sin(p.yaw), 0.02, -Math.cos(p.yaw)).normalize();
@@ -681,8 +691,10 @@ export class GunGlue {
     const s = this.o.getState();
     const step = paused ? 0 : dt;
     const id = this.drawn(s);
-    if (!id) this.aimHeld = false;
+    if (!id) this.aimHeld = this.triggerHeld = false;
     this.cd = Math.max(0, this.cd - step);
+    // holding the trigger keeps firing at the gun's own pace (bolt / pump / semi-auto); never dry-clicks on repeat
+    if (id && this.triggerHeld && !paused && this.cd <= 0 && (s.crime?.guns?.[id] ?? 0) > 0) this.fire(s, id);
     const want = id && this.aimHeld && (s.brawl?.downT ?? 0) <= 0 ? 1 : 0;
     this.aim += (want - this.aim) * Math.min(1, dt * (want ? 9 : 7));
     if (this.aim < 0.005) this.aim = 0;
@@ -705,7 +717,8 @@ export class GunGlue {
     this.puffs.update(step);
     this.updateFlares(step, s);
     // HUD
-    this.cross.style.opacity = this.aim > 0.4 ? String(Math.min(1, this.aim)) : "0";
+    // faint crosshair from the hip (shots go where the camera looks), solid while aiming
+    this.cross.style.opacity = id ? String(Math.max(0.35, Math.min(1, this.aim))) : "0";
     const ammo = id ? (s.crime?.guns?.[id] ?? 0) : 0;
     const key = id ? `${id}:${ammo}:${this.cd > 0 ? 1 : 0}` : "";
     if (key !== this.lastHudKey) {

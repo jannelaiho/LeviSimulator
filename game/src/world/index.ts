@@ -6,6 +6,8 @@ import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
 import { Nature } from "./nature";
+import { Roadside } from "./roadside"; // (organic)
+import { WallDrifts } from "./wallDrifts"; // (organic)
 import { Sky } from "./sky";
 import { Forest, setForestNight } from "./trees";
 import { Town } from "./town";
@@ -18,6 +20,7 @@ import { Yards } from "./yards";
 import { VenueWindows } from "./venueWindows";
 import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";
+import { TOUCH } from "../ui/device"; // (mobile)
 
 const BASE = "/world/";
 
@@ -84,7 +87,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const half = meta.size / 2;
 
   // ---- terrain
-  const tex = new THREE.Texture(terrainImg);
+  // (mobile) the 4096² orthophoto is ~90 MB on the GPU with mips; phones / tablets get 2048² (~22 MB)
+  const tex = new THREE.Texture(TOUCH ? downscale(terrainImg, 2048) : terrainImg);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   tex.needsUpdate = true;
@@ -115,6 +119,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const forest = new Forest(hf, features, forestImg, props.avoid);
   terrain.uniforms.uForestGain.value = forest.maskGain;
   const nature = new Nature(hf, features, queries, forest, terrain.uniforms);
+  const roadside = new Roadside(hf, features, queries); // (organic) plough marker poles, verge boulders
+  const wallDrifts = new WallDrifts(hf, features, queries, town.doors, (x, z, r) => props.occ.hit(x, z, r), terrain.uniforms); // (organic) lee-side snow drifts
+  root.add(wallDrifts.group); // (organic)
+  root.add(roadside.group);
   forest.isBlocked = () => false; // release the placement mask
   const snowfall = new Snowfall();
   const plumes = new Plumes(town.chimneys, props.sprays);
@@ -151,6 +159,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     yards.setNight(night);
     venueWindows.setNight(night);
     nature.setNight(night);
+    roadside.setNight(night); // (organic)
+    wallDrifts.setNight(night); // (organic)
     snowfall.setNight(night);
     plumes.setNight(night);
     lifts.setNight(night);
@@ -169,7 +179,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     loadMs: Math.round(performance.now() - t0),
     treeTypes: { spruce: forest.counts[0], tykky: forest.counts[1], pine: forest.counts[2], birch: forest.counts[3] },
     props: props.counts,
-    nature: nature.counts,
+    nature: { ...nature.counts, ...roadside.counts, wallDrifts: wallDrifts.count }, // (organic) roadside + drift counts included
     roads: roads.counts,
     obstacles: queries.obstacleCount,
     square: props.square,
@@ -204,6 +214,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       forest.update(camera, sky.fog.far + 300);
       town.update(camera);
       nature.update(camera);
+      roadside.update(camera); // (organic)
+      wallDrifts.update(camera); // (organic)
       roads.update(camera);
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);
@@ -215,4 +227,19 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       plumes.update(dt, vh);
     },
   };
+}
+
+/** (mobile) Shrink a big image to max px on a side (canvas; the decoded original can be dropped). */
+function downscale(img: HTMLImageElement | ImageBitmap, max: number): HTMLImageElement | ImageBitmap | HTMLCanvasElement {
+  const w = img.width, h = img.height;
+  if (Math.max(w, h) <= max) return img;
+  const k = max / Math.max(w, h);
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * k);
+  c.height = Math.round(h * k);
+  const g = c.getContext("2d");
+  if (!g) return img;
+  g.imageSmoothingQuality = "high";
+  g.drawImage(img, 0, 0, c.width, c.height);
+  return c;
 }

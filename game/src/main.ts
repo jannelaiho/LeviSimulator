@@ -25,7 +25,7 @@ import { DriveSystem } from "./drive";
 import { Impacts } from "./drive/impacts";
 import { BrawlGlue } from "./player/brawl";
 import { PoliceGlue } from "./player/police";
-import { playIntro } from "./intro";
+// (perf) the intro cinematic is code-split: fetched in the background once the title shows (see introMod below)
 import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
 import { Hud, escapeHtml } from "./ui/hud";
@@ -37,7 +37,8 @@ import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { audio } from "./audio";
-import { addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
+import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
+import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
@@ -47,12 +48,18 @@ import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
 import { Phone } from "./player/phone"; // phone apps: taxi · friends/chat/ping · selfie (O)
+import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import type { Look } from "./npc/rig";
 import { Graphics, mountQualitySetting } from "./render";
-import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
+import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, snowSinkAt } from "./fx/snowDepth"; // (tracks) boots sink into deep powder
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
+import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
+import { Profiles } from "./profiles"; // (profiles) character slots, creator, skills, recovery codes
+import { ShotSkiGlue } from "./player/shotski"; // (shotski)
+import { TOUCH } from "./ui/device"; // (mobile)
+import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, buttons, minigame key pad
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -64,7 +71,7 @@ async function main(): Promise<void> {
   renderer.domElement.className = "gl";
   app.append(renderer.domElement);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(65, innerWidth / innerHeight, 0.3, 8000);
+  const camera = new THREE.PerspectiveCamera(prefs.fov, innerWidth / innerHeight, 0.3, 8000);
   addEventListener("resize", () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
@@ -116,9 +123,10 @@ async function main(): Promise<void> {
   const police = new PoliceGlue(npcs, world, () => state, hud.root);
 
   const save = () => {
-    if (playing) localStorage.setItem(SAVE_KEY, serialize(state));
+    if (playing) profiles.save(state, serialize(state)); // (profiles) per-character save (SAVE_KEY is migrated into character 1)
   };
   addEventListener("beforeunload", save);
+  document.addEventListener("visibilitychange", () => document.hidden && save()); // (mobile) no beforeunload when a tab is swiped away
 
   /** Face away from the building whose door we spawn at. */
   const spawnYaw = (): number => {
@@ -138,15 +146,20 @@ async function main(): Promise<void> {
   };
 
   let introPlaying = false;
+  const introMod = import("./intro").catch((e) => (console.warn("[intro] failed to load", e), null)); // (perf)
   // ---- Title
-  const saved = localStorage.getItem(SAVE_KEY);
-  const title = new TitleScreen(hud.root, !!saved && !!deserialize(saved), world.meta.attribution, async (fresh) => {
+  // (profiles) the active character's save; with no character yet the creator opens instead
+  const startTrip = async (fresh: boolean): Promise<void> => {
+    if (playing || introPlaying || !profiles.ensure()) return;
+    const saved = profiles.activeSave();
+    if (!saved || !deserialize(saved)) fresh = true;
     if (fresh) {
       // New trip: play the arrival cinematic first (skippable with Space/Esc/Enter/click).
       title.hide();
       hud.root.style.display = "none";
       introPlaying = true;
-      await playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root, npcs.root] });
+      const intro = await introMod; // (perf) lazy chunk; null if it failed to load -> skip the cinematic
+      if (intro) await intro.playIntro({ renderer, scene, world, container: document.body, hide: [avatar.root, npcs.root] });
       introPlaying = false;
       hud.root.style.display = "";
       last = performance.now();
@@ -155,6 +168,7 @@ async function main(): Promise<void> {
     state = loaded ?? newState(spawn.x, spawn.z);
     if (!loaded) state.player.yaw = spawnYaw();
     state.player.y = world.heightAt(state.player.x, state.player.z);
+    profiles.begin(state, !loaded); // (profiles) look + name on the avatar / net, skills carried into a new trip
     rig.yaw = state.player.yaw;
     rig.snap();
     title.hide();
@@ -162,12 +176,14 @@ async function main(): Promise<void> {
     controls.lock();
     net.start(); // online multiplayer (after the intro)
     if (!loaded) {
-      hud.toast({ text: "Welcome to Levi! It's December, −22 °C and the sun has retired for the season.", kind: "info" });
-      hud.toast({ text: "Rent skis and a lift pass at the Ski Rental by the Front Slope, just north of your hotel (or at any lift's ticket booth). H = help, M = map.", kind: "good" });
+      hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" }); // (uipolish) short toasts
+      hud.toast({ text: "Skis and lift pass: Ski Rental, just north of your hotel.", kind: "good" });
     } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
-  });
+  };
+  const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
+  const profiles = new Profiles({ titleSlot: title.slot, hudRoot: hud.root, avatar, net, start: (fresh) => void startTrip(fresh) }); // (profiles)
   // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
   const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
   const npcBatch = (npcs as unknown as { batch?: { sinkAt: ((x: number, y: number, z: number) => number) | null } }).batch;
@@ -187,7 +203,7 @@ async function main(): Promise<void> {
       openMenu: (title, sub, entries, line) => {
         menuKind = "counter";
         state.venueLine = line;
-        menu.open(title, sub, crime.extendMenu(sub, entries), pickEntry);
+        menu.open(title, sub, shotski.extendMenu(sub, crime.extendMenu(sub, entries)), pickEntry); // (shotski) ski last
         controls.unlock();
         controls.enabled = false;
       },
@@ -223,7 +239,32 @@ async function main(): Promise<void> {
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
   const minimap = new Minimap(hud.root, world, map.layer, net, (id) => interiors.interiorWorld(id)?.door ?? null);
+  // other players on the big map (M): at their building's door when they're inside
+  map.others = () => {
+    const out: { nick: string; x: number; z: number; color: string; inside: boolean }[] = [];
+    for (const rp of net.remotes.map.values()) {
+      const cur = rp.cur;
+      if (!cur) continue;
+      const door = cur.interior ? interiors.interiorWorld(cur.interior)?.door : null;
+      if (cur.interior && !door) continue;
+      out.push({ nick: rp.nick, x: door ? door.x : cur.x, z: door ? door.z : cur.z, color: `#${rp.look.jacket.getHexString()}`, inside: !!cur.interior || cur.mode === "inside" });
+    }
+    return out;
+  };
   addSettingToggle("Minimap (− / = zoom)", () => minimap.visible, (on) => minimap.setOn(on));
+  // controls / view (src/ui/prefs.ts, saved in localStorage)
+  addSettingToggle("Invert mouse Y", () => prefs.invertY, (on) => setPrefs({ invertY: on }));
+  addSettingToggle("Invert mouse X", () => prefs.invertX, (on) => setPrefs({ invertX: on }));
+  addSettingSlider("Mouse sensitivity", 0.3, 2.5, 0.05, () => prefs.sens, (v) => setPrefs({ sens: v }), (v) => `${v.toFixed(2)}×`);
+  addSettingSlider("Field of view", 50, 90, 1, () => prefs.fov, (v) => setPrefs({ fov: v }), (v) => `${v}°`);
+  addSettingToggle("Drunk camera sway", () => prefs.shake, (on) => setPrefs({ shake: on }));
+  const applyFov = () => {
+    if (rig.aim > 0.001) return; // the aiming zoom owns the FOV for now; applied when it lets go
+    camera.fov = prefs.fov;
+    camera.updateProjectionMatrix();
+  };
+  applyFov();
+  onPrefs(applyFov);
   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
   // quest givers, tracker, co-op quests (src/quests); E at a giver is a context action registered there
   const quests = new QuestSystem({
@@ -252,6 +293,7 @@ async function main(): Promise<void> {
   // ---- Menus
   const pickEntry = (e: MenuEntry) => {
     if (crime.onPick(e)) return; // jobs / hold-ups / pantti (src/player/crime.ts)
+    if (shotski.onPick(e)) return; // (shotski) src/player/shotski.ts
     if (e.kind === "item") commands.push({ type: "buy", item: e.id as ItemId });
     else commands.push({ type: "act", action: e.id as ActionId });
     interiors.onPick(e);
@@ -313,16 +355,66 @@ async function main(): Promise<void> {
     hudRoot: hud.root, controls, avatar, npcs, interiors, net, rig, brawl, commands,
     getState: () => state, toggleMap, toast: (text) => hud.toast({ text, kind: "info" }),
     openPhone: () => phone.open(),
+    digitsBusy: () => drive.pickerOpen, // number keys = equipment hotkeys unless the taxi picker is up
   });
   // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
   const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state });
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
+  // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
+  const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
+  // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
+  const shotski = new ShotSkiGlue({
+    scene, world, simWorld, npcs, avatar, interiors, net, commands, getState: () => state, hudRoot: hud.root,
+    hooks: {
+      openMenu: (title, sub, entries, line, onPick) => {
+        if (!menu.isOpen) menuKind = null;
+        state.venueLine = line;
+        menu.open(title, sub, entries, onPick);
+        controls.unlock();
+        controls.enabled = false;
+      },
+      closeMenu: () => closeMenu(),
+    },
+  });
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
     hudRoot: hud.root, controls, rig, world, net, events, interiors, wheels: () => wheels, commands,
     getState: () => state, toggleMap, toast: (text, kind = "info") => hud.toast({ text, kind }),
   });
+  // (social) "do it together": one suggestion line (U go · K skip), player invites, Together list in the phone
+  const social = new SocialSystem({
+    hudRoot: hud.root, world, net, events, interiors, commands, getState: () => state,
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    spots: () => {
+      const out: { act: string; x: number; z: number; r: number; label: string; title: string }[] = [];
+      const m = minigames.molkky.spot, i = minigames.ice.spot;
+      if (m) out.push({ act: "molkky", x: m.x, z: m.z, r: 16, label: "at the mölkky court", title: "Mölkky at the village green" });
+      if (i) out.push({ act: "icefish", x: i.x, z: i.z, r: 14, label: "at the ice-fishing hut", title: "Ice fishing at the hut" });
+      return out;
+    },
+    busy: () => !!minigames.current,
+    closePhone: () => phone.close(),
+  });
+  phone.together = (el) => social.fillPhone(el); // (social)
+  // (mobile) touch controls on phones / tablets only (src/ui/touch.ts); it talks to the game through key / mouse events
+  const touch = TOUCH
+    ? new TouchControls({
+        controls,
+        canvas: renderer.domElement,
+        ctx: () => ({
+          playing: playing && !introPlaying,
+          overlay: menu.isOpen || map.isOpen || help.isOpen || phone.isOpen || drive.pickerOpen,
+          wheel: wheels.isOpen,
+          game: events.karaoke.active ? "karaoke" : minigames.current || interiors.bar.busy ? "game" : null,
+          e: brawl.down || state.blackout ? "" : promptFor("E", state),
+          q: brawl.down || state.blackout ? "" : promptFor("Q", state),
+          gun: !!crime.guns.drawn(),
+          mode: state.player.mode,
+        }),
+      })
+    : null;
+  phone.extraApp = profiles.phoneApp(() => state); // (profiles) 5 · Profile: skills + wardrobe
 
   /** seconds F has been held (-1 = not held / already fired): tap = punch, hold = haymaker */
   let fHold = -1;
@@ -331,7 +423,9 @@ async function main(): Promise<void> {
     if (!playing) return;
     if (wheels.isOpen && wheels.onPress(code, e)) return;
     if (phone.onPress(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
+    if (!menu.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "now"
     if (net.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return;
+    if (social.onKey(code, e, menu.isOpen || map.isOpen || help.isOpen)) return; // (social) U go · K skip
     const p = state.player;
     if (code === "KeyH") return help.toggle();
     if (help.isOpen && code === "Escape") return help.toggle(false);
@@ -372,7 +466,7 @@ async function main(): Promise<void> {
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)
       if (p.mode === "lift") commands.push({ type: "fastForward", on: true });
-      else if (shift) brawl.swing("haymaker");
+      else if (shift || crime.guns.drawn()) brawl.swing("haymaker"); // (guns) a drawn gun fires on press, not release
       else fHold = 0; // tap F = punch on release, hold F = haymaker (see frame loop)
     }
     if (code === "KeyG") brawl.swing("shove"); // old alias for RMB
@@ -523,6 +617,8 @@ async function main(): Promise<void> {
     impacts.update(state, dt, paused);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
+    social.update(dt, state, playing, paused || menu.isOpen || phone.isOpen); // (social)
+    minigames.update(paused ? 0 : dt, state, camera.position); // (minigames)
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(pos.x, pos.y, pos.z, p, mouse, dt, clock, state.stats.intox, world.heightAt, camBlocked);
 
     weatherFrame(state, dt, net.remotes.serverNow(), playing && !paused, (k) => !!events.rules.active(state.time, k)); // shared weather (before the sky reads it)
@@ -562,12 +658,14 @@ async function main(): Promise<void> {
     }
     events.update(paused ? 0 : dt, state, camera, paused || !playing);
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
+    shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     net.update(dt, state, camera, clock);
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
     pee.update(paused ? 0 : dt, state); // (pee)
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
+    shotski.late(dt, camera); // (shotski) bubbles
     gfx.setHour(hourOfDay(state));
     gfx.update(dt, pos);
     gfx.render(indoors ? interiors.scene : scene, camera, !indoors);
@@ -582,6 +680,7 @@ async function main(): Promise<void> {
       const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : null;
       hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
+      touch?.update(); // (mobile)
     }
   };
   // Initial camera so the title screen shows the village
@@ -589,7 +688,7 @@ async function main(): Promise<void> {
   requestAnimationFrame(frame);
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear };
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, bear, minigames, social, shotski }; // (minigames) (shotski)
 }
 
 const _tq = new THREE.Quaternion(), _tq2 = new THREE.Quaternion(), _tv = new THREE.Vector3(), _tc = new THREE.Vector3();

@@ -4,8 +4,7 @@
  * the player, reindeer and each other.
  */
 import * as THREE from "three";
-import { box as roundBox } from "../world/mesh";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeParts, paintMaterial, placedWheelParts, roleClass, vehicleLighting, vehicleShape, VMAT, type ShapeKind, type VPart } from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
 import { seatedPose } from "./anim";
 import { lodFor, unseen, type Body, type Ctx } from "./common";
@@ -32,124 +31,22 @@ export interface RunLine {
   rad: number;
 }
 
-function prep(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.BufferGeometry {
-  for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
-  const col = new THREE.Color(c);
-  const n = g.getAttribute("position").count;
-  const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([col.r, col.g, col.b], i * 3);
-  g.setAttribute("color", new THREE.BufferAttribute(a, 3));
-  return g.index ? g.toNonIndexed() : g;
-}
-const box = (w: number, h: number, d: number, x: number, y: number, z: number, c: THREE.ColorRepresentation) =>
-  prep(roundBox(w, h, d), c).translate(x, y, z);
-const wheel = (x: number, z: number, r: number, w: number) =>
-  prep(new THREE.CylinderGeometry(r, r, w, 10), 0x15161a).rotateZ(Math.PI / 2).translate(x, r, z);
-function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const m = mergeGeometries(gs, false);
-  if (!m) throw new Error("vehicle merge failed");
-  return m;
-}
-
-/** [paint (tinted), fixed (untinted), lights (unlit)] per type; vehicles face -z. */
+/**
+ * (vehicles) [paint (tinted), fixed (untinted), lights (unlit), shiny (glass / chrome, env-mapped)] per type, built from the
+ * shared shapes in src/drive/vehicleLook.ts; vehicles face -z.
+ */
+const SHAPES: ShapeKind[] = ["car", "taxi", "bus", "snowmobile", "plow", "snowcat", "police"];
 function vehicleGeos(): THREE.BufferGeometry[][] {
-  const W = 0xffffff, DARK = 0x1c2026, GLASS = 0x2a3a48, SNOW = 0xf4f8ff, HEAD = 0xfff4d6, TAIL = 0xff2010;
-  const carPaint = merge([
-    box(1.8, 0.62, 4.4, 0, 0.62, 0, W),
-    box(1.56, 0.5, 2.3, 0, 1.17, 0.25, W),
-    box(1.7, 0.18, 1.0, 0, 0.99, -1.55, W), // hood slope
-  ]);
-  const carFixed = (taxi: boolean) =>
-    merge([
-      box(1.6, 0.4, 2.34, 0, 1.15, 0.25, GLASS),
-      box(1.84, 0.2, 0.25, 0, 0.42, -2.2, DARK),
-      box(1.84, 0.2, 0.25, 0, 0.42, 2.2, DARK),
-      box(1.4, 0.06, 1.9, 0, 1.45, 0.25, SNOW), // snow on the roof
-      wheel(-0.82, -1.38, 0.33, 0.24), wheel(0.82, -1.38, 0.33, 0.24),
-      wheel(-0.82, 1.38, 0.33, 0.24), wheel(0.82, 1.38, 0.33, 0.24),
-      ...(taxi ? [box(0.55, 0.16, 0.22, 0, 1.53, 0.3, 0xffd21a)] : []),
-    ]);
-  const carLights = merge([
-    box(0.32, 0.12, 0.05, -0.62, 0.78, -2.21, HEAD), box(0.32, 0.12, 0.05, 0.62, 0.78, -2.21, HEAD),
-    box(0.3, 0.12, 0.05, -0.65, 0.8, 2.21, TAIL), box(0.3, 0.12, 0.05, 0.65, 0.8, 2.21, TAIL),
-  ]);
-  const busPaint = merge([box(2.55, 2.0, 12, 0, 1.55, 0, W), box(2.5, 0.35, 11.8, 0, 3.05, 0, W)]);
-  const busFixed = merge([
-    box(2.58, 0.9, 10.2, 0, 2.05, 0.6, GLASS),
-    box(2.4, 1.1, 0.06, 0, 2.0, -6.01, GLASS),
-    box(2.3, 0.08, 11, 0, 3.26, 0, SNOW),
-    box(2.6, 0.3, 12.1, 0, 0.6, 0, DARK),
-    box(2.0, 0.28, 0.05, 0, 2.78, -6.03, 0xff9a1a), // destination sign
-    wheel(-1.15, -4.2, 0.5, 0.35), wheel(1.15, -4.2, 0.5, 0.35), wheel(-1.15, 3.6, 0.5, 0.35), wheel(1.15, 3.6, 0.5, 0.35),
-  ]);
-  const busLights = merge([
-    box(0.35, 0.18, 0.05, -0.95, 0.95, -6.03, HEAD), box(0.35, 0.18, 0.05, 0.95, 0.95, -6.03, HEAD),
-    box(0.25, 0.3, 0.05, -1.1, 1.0, 6.03, TAIL), box(0.25, 0.3, 0.05, 1.1, 1.0, 6.03, TAIL),
-  ]);
-  const sledPaint = merge([
-    box(1.05, 0.45, 1.5, 0, 0.6, -0.55, W),
-    box(0.9, 0.3, 0.5, 0, 0.85, -0.95, W),
-  ]);
-  const sledFixed = merge([
-    box(0.5, 0.3, 1.2, 0, 0.75, 0.55, DARK), // seat
-    box(0.6, 0.35, 1.9, 0, 0.3, 0.55, 0x222222), // track
-    box(0.08, 0.06, 1.1, -0.45, 0.06, -1.1, 0x8a8f99),
-    box(0.08, 0.06, 1.1, 0.45, 0.06, -1.1, 0x8a8f99),
-    box(0.7, 0.32, 0.05, 0, 1.12, -0.82, GLASS),
-    box(0.8, 0.04, 0.05, 0, 1.0, -0.3, 0x333333), // handlebar
-  ]);
-  const sledLights = merge([box(0.3, 0.1, 0.05, 0, 0.75, -1.32, HEAD), box(0.25, 0.08, 0.05, 0, 0.75, 1.46, TAIL)]);
-  // snowplough truck: orange cab + dump body, steel blade in front
-  const plowPaint = merge([box(2.5, 1.7, 2.1, 0, 2.0, -2.6, W), box(2.5, 1.3, 4.6, 0, 1.75, 1.1, W), box(2.4, 0.6, 1.0, 0, 1.0, -4.0, W)]);
-  const plowFixed = merge([
-    box(2.52, 0.8, 1.6, 0, 2.35, -2.75, GLASS),
-    box(3.4, 1.0, 0.18, 0, 0.6, -5.0, 0x9aa0a8),
-    box(2.6, 0.25, 8.0, 0, 0.75, -0.3, DARK),
-    box(2.3, 0.1, 4.3, 0, 2.46, 1.1, SNOW),
-    wheel(-1.15, -2.9, 0.55, 0.4), wheel(1.15, -2.9, 0.55, 0.4), wheel(-1.15, 1.8, 0.55, 0.4), wheel(1.15, 1.8, 0.55, 0.4),
-    wheel(-1.15, 3.0, 0.55, 0.4), wheel(1.15, 3.0, 0.55, 0.4),
-  ]);
-  const plowLights = merge([
-    box(0.3, 0.15, 0.05, -0.9, 1.3, -4.52, HEAD), box(0.3, 0.15, 0.05, 0.9, 1.3, -4.52, HEAD),
-    box(0.3, 0.2, 0.05, -1.1, 1.0, 3.42, TAIL), box(0.3, 0.2, 0.05, 1.1, 1.0, 3.42, TAIL),
-  ]);
-  // piste groomer (snowcat): red body, glass cab, wide tracks, front blade, rear tiller
-  const catPaint = merge([box(2.6, 1.2, 4.0, 0, 1.5, 0, W), box(2.2, 1.3, 2.0, 0, 2.7, -0.6, W)]);
-  const catFixed = merge([
-    box(2.22, 0.9, 2.02, 0, 2.85, -0.6, GLASS),
-    box(1.0, 1.0, 5.2, -1.75, 0.5, 0, 0x1d1f22), box(1.0, 1.0, 5.2, 1.75, 0.5, 0, 0x1d1f22),
-    box(5.2, 1.1, 0.25, 0, 0.7, -3.4, 0x8a9098),
-    box(4.6, 0.5, 1.3, 0, 0.45, 3.4, 0x6a7078),
-    box(2.0, 0.08, 1.8, 0, 3.4, -0.6, 0x222222),
-  ]);
-  const catLights = merge([
-    box(0.25, 0.15, 0.05, -0.75, 3.48, -1.55, HEAD), box(0.25, 0.15, 0.05, -0.25, 3.48, -1.55, HEAD),
-    box(0.25, 0.15, 0.05, 0.25, 3.48, -1.55, HEAD), box(0.25, 0.15, 0.05, 0.75, 3.48, -1.55, HEAD),
-    box(0.3, 0.2, 0.05, -1.0, 1.6, 2.02, TAIL), box(0.3, 0.2, 0.05, 1.0, 1.6, 2.02, TAIL),
-  ]);
-  // police van ("POLIISI"): white with a blue-yellow band
-  const vanPaint = merge([box(2.0, 1.9, 5.2, 0, 1.35, 0, W)]);
-  const vanFixed = merge([
-    box(2.02, 0.32, 5.22, 0, 0.95, 0, 0x1a3cff),
-    box(2.02, 0.12, 5.22, 0, 1.17, 0, 0xffd200),
-    box(1.9, 0.6, 0.06, 0, 1.9, -2.61, GLASS),
-    box(2.03, 0.55, 2.0, 0, 1.95, -1.3, GLASS),
-    box(1.6, 0.2, 0.05, 0, 2.5, -2.62, 0x1a3cff),
-    wheel(-0.9, -1.75, 0.36, 0.26), wheel(0.9, -1.75, 0.36, 0.26), wheel(-0.9, 1.75, 0.36, 0.26), wheel(0.9, 1.75, 0.36, 0.26),
-  ]);
-  const vanLights = merge([
-    box(0.32, 0.14, 0.05, -0.7, 0.9, -2.62, HEAD), box(0.32, 0.14, 0.05, 0.7, 0.9, -2.62, HEAD),
-    box(0.3, 0.2, 0.05, -0.8, 1.0, 2.62, TAIL), box(0.3, 0.2, 0.05, 0.8, 1.0, 2.62, TAIL),
-  ]);
-  return [
-    [carPaint, carFixed(false), carLights],
-    [carPaint, carFixed(true), carLights],
-    [busPaint, busFixed, busLights],
-    [sledPaint, sledFixed, sledLights],
-    [plowPaint, plowFixed, plowLights],
-    [catPaint, catFixed, catLights],
-    [vanPaint, vanFixed, vanLights],
-  ];
+  return SHAPES.map((k) => {
+    const sh = vehicleShape(k, 1);
+    const parts = [...sh.parts, ...placedWheelParts(sh, 1)];
+    const groups: VPart[][] = [[], [], [], []];
+    for (const p of parts) {
+      const c = roleClass(p.role);
+      groups[c === "paint" ? 0 : c === "light" ? 2 : c === "shiny" ? 3 : 1].push(p);
+    }
+    return groups.map((g) => mergeParts(g) ?? new THREE.BufferGeometry());
+  });
 }
 
 function beamTexture(): THREE.Texture {
@@ -274,13 +171,11 @@ export class Vehicles {
     this.net = new RoadNet(world.features.roads, ["main", "street"]);
     this.snowNet = new RoadNet(world.features.roads, ["track"]);
     const geos = vehicleGeos();
-    const paintMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const fixedMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const lightMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    const mats = [paintMaterial(0xffffff, true), VMAT.matte, VMAT.light, VMAT.shiny]; // (vehicles)
     for (let t = 0; t < NTYPES; t++) {
       const row: THREE.InstancedMesh[] = [];
-      for (let k = 0; k < 3; k++) {
-        const im = new THREE.InstancedMesh(geos[t][k], k === 0 ? paintMat : k === 1 ? fixedMat : lightMat, CAP[t]);
+      for (let k = 0; k < 4; k++) {
+        const im = new THREE.InstancedMesh(geos[t][k], mats[k], CAP[t]);
         im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         if (k === 0) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(CAP[t] * 3), 3);
         im.frustumCulled = false;
@@ -682,6 +577,7 @@ export class Vehicles {
     };
     const h = ((c.hour % 24) + 24) % 24;
     const dark = clamp(Math.abs(h - 12) / 2.5 - 0.3, 0, 1);
+    vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
     this.beamMat.opacity = 0.55 * dark;
     const all = this.police ? [...this.list, ...this.groomers, this.police] : [...this.list, ...this.groomers];
     for (const v of all) {
@@ -694,7 +590,7 @@ export class Vehicles {
       M.compose(P, Q, ONE);
       const i = counts[t]++;
       if (i >= CAP[t]) continue;
-      for (let k = 0; k < 3; k++) this.meshes[t][k].setMatrixAt(i, M);
+      for (let k = 0; k < 4; k++) this.meshes[t][k].setMatrixAt(i, M);
       this.meshes[t][0].setColorAt(i, v.color);
       if (v.wreck) {
         // (crash) hazard lights: four orange blinkers at the corners
@@ -734,7 +630,7 @@ export class Vehicles {
     for (const e of this.extras) {
       const i = counts[e.t]++;
       if (i >= CAP[e.t]) continue;
-      for (let k = 0; k < 3; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
+      for (let k = 0; k < 4; k++) this.meshes[e.t][k].setMatrixAt(i, e.m);
       this.meshes[e.t][0].setColorAt(i, e.color);
       if (e.t === 6) {
         beacon(e.m, 6, 0);
@@ -747,7 +643,7 @@ export class Vehicles {
     this.beacons.instanceMatrix.needsUpdate = true;
     if (this.beacons.instanceColor) this.beacons.instanceColor.needsUpdate = true;
     for (let t = 0; t < NTYPES; t++)
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < 4; k++) {
         const im = this.meshes[t][k];
         im.count = Math.min(counts[t], CAP[t]);
         im.visible = im.count > 0;

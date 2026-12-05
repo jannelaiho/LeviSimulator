@@ -9,6 +9,7 @@ import type { Avatar } from "./avatar";
 import type { Look, Pose } from "../npc/rig";
 import { HIP_H } from "../npc/rig";
 import { audio } from "../audio";
+import { drinkModel, skiModel } from "./propModels"; // (vehicles/props)
 import type { World } from "../types";
 
 // keep in sync with src/npc/rig.ts (arm / neck lengths) and sim/carry.ts (animation lengths)
@@ -29,7 +30,6 @@ function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, 
   return out.multiplyMatrices(parent, _t);
 }
 
-const DRINK_COL: Record<string, string> = { beer: "#e0a020", lonkero: "#f3e9a0", glogi: "#7a1020", coffee: "#3b2416", water: "#cfe8ff" };
 
 function puffTexture(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -284,65 +284,13 @@ export class CarryView {
     }
   }
 
+  // (vehicles/props) detailed skis / drinks live in ./propModels
   private skiMesh(g: GroundItem): THREE.Group {
-    const grp = new THREE.Group();
-    const kind = g.stolen?.kind ?? "normal";
-    const col = kind === "race" ? "#d8262a" : kind === "kids" ? "#ff7ac0" : kind === "board" ? "#2a2a33" : "#1d6fd1";
-    const mat = new THREE.MeshLambertMaterial({ color: col });
-    const len = kind === "kids" ? 0.9 : 1.7;
-    if (kind === "board") {
-      const b = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 1.5), mat);
-      b.position.y = 0.02;
-      grp.add(b);
-      return grp;
-    }
-    const dark = new THREE.MeshLambertMaterial({ color: "#222" });
-    for (const sx of [-0.07, 0.07]) {
-      const ski = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.025, len), mat);
-      ski.position.set(sx, 0.02, 0);
-      const tipM = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.025, 0.16), mat);
-      tipM.position.set(sx, 0.05, -len / 2 - 0.06);
-      tipM.rotation.x = 0.5;
-      const binding = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.05, 0.3), dark);
-      binding.position.set(sx, 0.05, 0.05);
-      grp.add(ski, tipM, binding);
-    }
-    // a pair of poles on top
-    const pole = new THREE.MeshLambertMaterial({ color: "#555" });
-    for (const sx of [-0.18, 0.2]) {
-      const pm = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.2, 5).rotateX(Math.PI / 2), pole);
-      pm.position.set(sx, 0.03, 0.1);
-      pm.rotation.y = sx * 0.4;
-      grp.add(pm);
-    }
-    return grp;
+    return skiModel(g.stolen?.kind ?? "normal");
   }
 
   private drinkMesh(item: string, sips: number, total: number): THREE.Group {
-    const grp = new THREE.Group();
-    const paper = item === "coffee";
-    const glass = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.045, 0.036, 0.15, 10, 1, true),
-      paper ? new THREE.MeshLambertMaterial({ color: "#f2efe6" }) : new THREE.MeshLambertMaterial({ color: "#d8eef8", transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false }),
-    );
-    glass.position.y = 0.075;
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.01, 10), new THREE.MeshLambertMaterial({ color: paper ? "#f2efe6" : "#d8eef8" }));
-    base.position.y = 0.005;
-    grp.add(glass, base);
-    const f = total > 0 ? sips / total : 0;
-    if (f > 0 && !paper) {
-      const h = 0.13 * f;
-      const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.036 + 0.008 * f, 0.034, h, 10), new THREE.MeshLambertMaterial({ color: DRINK_COL[item] ?? "#e0a020" }));
-      liq.position.y = 0.01 + h / 2;
-      grp.add(liq);
-      if (item === "beer") {
-        const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.043, 0.02, 10), new THREE.MeshLambertMaterial({ color: "#fff8e8" }));
-        foam.position.y = 0.01 + h + 0.01;
-        grp.add(foam);
-      }
-    }
-    grp.scale.setScalar(1.6); // readable from the chase camera
-    return grp;
+    return drinkModel(item, sips, total);
   }
 
   private updateFly(s: SimState, dt: number): void {

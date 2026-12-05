@@ -3,13 +3,15 @@
  * Plain TS over SimState; no three.js. The render side (src/npc) resolves who got hit and reports
  * back with BrawlCommands; the sim owns the player's state and the consequences.
  */
-import { confiscateGuns } from "./guns"; // (guns)
+import { confiscateGuns, ownedGuns } from "./guns"; // (guns)
+import { isGun } from "../combat/weapons"; // (police)
+import { stepWalk } from "./physics"; // (police) the escort walk
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
 import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
-import type { InteriorWorld, SimState, SimWorld } from "./types";
-import { addHeat, clearWanted, coolRate, tickWanted, wantedOf } from "./wanted";
+import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
+import { addHeat, clearWanted, coolRate, tickWanted, wantedOf, type WantedState } from "./wanted";
 
 export type SwingKind = "punch" | "haymaker" | "shove";
 
@@ -62,7 +64,8 @@ export type BrawlCommand =
   /** an NPC hit the player */
   | { a: "getHit"; strength: number; dx: number; dz: number; by: string; text: string }
   | { a: "police"; coming: boolean }
-  | { a: "arrested" };
+  /** (police) caught: (vx, vz) = beside the officers' van (you're walked there and booked; omit = on the spot) */
+  | { a: "arrested"; vx?: number; vz?: number };
 
 const SWING: Record<SwingKind, { dur: number; hitAt: number; energy: number }> = {
   punch: { dur: 0.34, hitAt: 0.13, energy: 0.8 },
@@ -217,7 +220,7 @@ export function applyBrawlCommand(s: SimState, c: BrawlCommand, w: SimWorld): vo
       b.policeComing = c.coming;
       break;
     case "arrested":
-      arrest(s, w);
+      arrest(s, w, c.vx, c.vz); // (police) vx, vz: beside the van, where you're walked to
       break;
     case "eject": {
       // (barfight) grabbed: no more swinging, carried to the door (stepBrawl), then out into the snow
@@ -255,6 +258,9 @@ export function stepBrawl(s: SimState, w: SimWorld, dt: number): boolean {
     if (b.putka.applied && !s.blackout) b.putka = null;
     return !!b.putka;
   }
+
+  // (police) being booked: cuffed, walked to the van, fined, released
+  if ((s as SimState & { wanted?: WantedState }).wanted?.bust) return stepBust(s, w, dt);
 
   // (barfight) carried out by the bouncer
   if (b.eject) {
@@ -413,30 +419,125 @@ function throwOut(s: SimState, w: SimWorld, b: BrawlState, iw: InteriorWorld): v
 
 const THROWN = ["Face first into the snowbank.", "The snow breaks your fall. Mostly.", "Not welcome back tonight."];
 
-function arrest(s: SimState, w: SimWorld): void {
+/**
+ * Caught. (police) Nothing happens off-screen any more: the arrest starts a bust (sim/wanted.ts BustState)
+ * that plays out in the world: cuffed, walked to the van side when (vx, vz) is given (render side: the
+ * officer's van, src/npc/police.ts), fined there, released next to the van. stepBust runs it.
+ */
+function arrest(s: SimState, w: SimWorld, vx?: number, vz?: number): void {
   const b = brawlState(s);
-  const st = s.stats;
   const p = s.player;
   if (b.putka || p.mode === "inside") return;
   const wq = wantedOf(s);
+  if (wq.bust) return;
   const level = Math.max(wq.level, b.heat >= 90 ? 3 : b.heat >= POLICE_HEAT ? 2 : 1);
   const why = wq.reason || "public brawling";
-  b.policeComing = false;
   b.swing = null;
-  b.downT = 0;
   const fine = 100 + 100 * level + Math.min(3, wq.arrests) * 50;
-  const canPay = st.money >= fine;
-  // Booked on the spot, never carted off (no teleport): a fine (what you can't pay is invoiced) and a talking-to.
-  void canPay;
-  const paid = Math.min(st.money, fine);
+  // walked over only when the van is close and you're on your own feet
+  const vanOk = Number.isFinite(vx) && Number.isFinite(vz) && p.mode === "walk" && Math.hypot(vx! - p.x, vz! - p.z) < 26;
+  wq.bust = { stage: "cuff", t: 0, tx: vanOk ? vx! : null, tz: vanOk ? vz! : null, fine, why, gun: ownedGuns(s).length > 0 || isGun(s.crime?.weapon?.id) };
+  if (wq.phase !== "chase" && wq.phase !== "search") wq.phase = "chase"; // the officers stay until the release
+  void w;
+}
+
+/** (police) Fine + talking-to, at the start of the talk (the officer says it in a bubble too). */
+function bookIt(s: SimState): void {
+  const b = brawlState(s);
+  const st = s.stats;
+  const q = wantedOf(s).bust!;
+  const paid = Math.min(st.money, q.fine);
   st.money -= paid;
-  clearWanted(s);
+  q.paid = paid;
   b.knockdowns = 0;
   st.fun += 2;
-  const drunkNote = st.intox >= 45 ? " They pour your drinks into the snow and tell you to go home." : " They suggest a sauna instead.";
-  toast(s, `"Mitäs täällä tapahtuu?" A €${fine} fine for ${why.toLowerCase()}${paid < fine ? ` (€${fine - paid} invoiced)` : ""}.${drunkNote} You nod a lot.`, "bad");
+  toast(s, `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.`, "bad");
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
-  confiscateGuns(s); // (guns) src/sim/guns.ts: every gun you own goes in the van
+}
+
+/** (police) seconds per bust stage (walk: until you're beside the van, at most BUST_WALK_MAX) */
+export const BUST_CUFF = 1.4;
+export const BUST_TALK = 5;
+export const BUST_RELEASE = 1.2;
+const BUST_WALK_MAX = 16;
+/** "walk" input: the officer steers you (camYaw 0: forward = -z, right = +x) */
+const BUST_IN: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
+
+/**
+ * (police) Per-step bust: returns true while it lasts (no player control). The walk uses the normal walking
+ * physics (collisions, slopes, footsteps) with the officer's hand on your shoulder as the input.
+ */
+function stepBust(s: SimState, w: SimWorld, dt: number): boolean {
+  const wq = wantedOf(s);
+  const q = wq.bust!;
+  const p = s.player;
+  const b = brawlState(s);
+  // pulled out of it some other way (blackout, a lift, a door): book it and let go
+  if (s.blackout || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed")) {
+    if (q.paid === undefined) bookIt(s);
+    if (q.gun) confiscateGuns(s);
+    clearWanted(s);
+    return false;
+  }
+  q.t += dt;
+  b.downT = 0;
+  b.swing = null;
+  const stand = () => {
+    const k = Math.exp(-8 * dt);
+    p.vx *= k;
+    p.vz *= k;
+    p.speed = Math.hypot(p.vx, p.vz);
+  };
+  switch (q.stage) {
+    case "cuff":
+      stand();
+      if (q.t >= BUST_CUFF) {
+        q.stage = q.tx !== null && p.mode === "walk" ? "walk" : "talk";
+        q.t = 0;
+        if (q.stage === "talk") bookIt(s);
+      }
+      break;
+    case "walk": {
+      const dx = q.tx! - p.x, dz = q.tz! - p.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 0.9 || q.t > BUST_WALK_MAX) {
+        q.stage = "talk";
+        q.t = 0;
+        bookIt(s);
+        stand();
+        break;
+      }
+      BUST_IN.right = dx / d;
+      BUST_IN.forward = -dz / d;
+      stepWalk(s, BUST_IN, w, dt);
+      // a brisk escort, not a sprint (the walk step sets the pace; just never faster than this)
+      const sp = Math.hypot(p.vx, p.vz);
+      if (sp > 2.2) {
+        p.vx *= 2.2 / sp;
+        p.vz *= 2.2 / sp;
+      }
+      p.speed = Math.min(p.speed, 2.2);
+      break;
+    }
+    case "talk":
+      stand();
+      // the officer takes the gun off you halfway through the talk (render side: a reach + a bubble)
+      if (q.gun && q.t >= BUST_TALK * 0.5 && q.t - dt < BUST_TALK * 0.5) confiscateGuns(s);
+      if (q.t >= BUST_TALK) {
+        q.stage = "release";
+        q.t = 0;
+      }
+      break;
+    case "release":
+      stand();
+      if (q.t >= BUST_RELEASE) {
+        if (q.gun) confiscateGuns(s); // (no-op if already taken)
+        clearWanted(s);
+        return false;
+      }
+      break;
+  }
+  return true;
 }
 
 function wakeAtPoliceStation(s: SimState, w: SimWorld): void {

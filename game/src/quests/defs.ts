@@ -4,10 +4,14 @@
  * out once per frame (drinks bought, flips landed, crashes, ice dips…). Co-op logic: coop.ts.
  */
 import { hourOfDay, type SimState } from "../sim";
+import { rand } from "../sim/state";
 import type { Outfit } from "../npc/look";
+import type { Role } from "../npc/talk";
+import type { Act } from "../events/actors";
+import { liveChain, styleOf } from "../sim/tricks";
 import type { World } from "../types";
 
-export type GiverId = "bartender" | "tourist" | "teemu" | "instructor" | "sculptor" | "herder" | "reception";
+export type GiverId = "bartender" | "tourist" | "teemu" | "instructor" | "sculptor" | "herder" | "reception" | "guide";
 
 export interface GiverDef {
   name: string;
@@ -69,6 +73,14 @@ export const GIVERS: Record<GiverId, GiverDef> = {
     hello: ["\"Good evening! It is always evening. How can I help?\"", "\"Welcome back! Your room has been cleaned and the minibar has been… restocked.\""],
     idle: "\"Everything is in order. Enjoy the darkness!\"",
   },
+  // (content) snowmobile safari guide
+  guide: {
+    name: "Raimo",
+    label: "Raimo (safari guide)",
+    outfit: "local",
+    hello: ["\"Arctic Wilderness Xtreme Safari™. Twelve years, zero deaths. Some losses.\"", "\"Helmet, visor, mittens. Then you can cry. The tears freeze, so it's fine.\""],
+    idle: "\"Safari is over. Everyone is accounted for. I counted twice.\"",
+  },
 };
 
 /** Saved per active quest (plain numbers so it serialises). */
@@ -106,6 +118,14 @@ export interface QuestPlaces {
   areena: Pt2 | null;
   blackTop: Pt2 | null;
   blackPistes: Set<string>;
+  /** (content) every bar door, sorted by venue id (bit index for the bar crawl) */
+  bars: { x: number; z: number; id: string }[];
+  /** (content) top station of the Express gondola */
+  gondolaTop: Pt2;
+  /** (content) a terrain-park piste, if the map has one */
+  funPark: Pt2 | null;
+  /** (content) the village centre (village lights) */
+  village: Pt2;
 }
 
 /** Per-frame observations + helpers handed to quest ticks. */
@@ -135,6 +155,20 @@ export interface QCtx {
   sayAt(x: number, z: number, text: string, who?: string): void;
   /** move a follower (escort / reindeer) towards the player; returns false while it has lost you */
   follow(r: QuestRun, speed: number, lost: string[]): boolean;
+  /** (content) northern-lights strength 0..1 right now (render/weather.ts) */
+  aurora: number;
+  /** (content) push a point out of buildings */
+  free(x: number, z: number): Pt2;
+}
+
+/** (content) somebody standing around for a quest (drawn with the event actors). */
+export interface QuestExtra {
+  key: string;
+  x: number;
+  z: number;
+  outfit: Outfit;
+  role: Role;
+  act: Act;
 }
 
 export interface Target {
@@ -160,6 +194,10 @@ export interface QuestDef {
   escort?: boolean;
   /** show a reindeer at run.x/z */
   deer?: boolean;
+  /** (content) extra people to draw (stranded tourists, the one-booted guest…) */
+  extras?(r: QuestRun, c: QCtx): QuestExtra[];
+  /** (content) a dropped ski boot lying in the snow here */
+  boot?(r: QuestRun): Pt2 | null;
   start?(r: QuestRun, c: QCtx): void;
   tick?(r: QuestRun, c: QCtx): "done" | "fail" | void;
   target?(r: QuestRun, c: QCtx): Target | null;
@@ -518,6 +556,239 @@ export const QUESTS: QuestDef[] = [
     coop: { min: 2 },
     done: "🏆 Butt race over! Your trousers will never be dry again.",
   },
+
+  // ================================================================== (content) more solo quests
+  {
+    id: "lost_boot",
+    giver: "reception",
+    title: "The one-booted man",
+    pitch: "\"A guest left for the gondola wearing one ski boot and one hotel slipper. Very confident man. He's hopping around at the TOP station now. Take him his boot? Don't crash: boots fly.\"",
+    steps: ["Bring the ski boot to the guest at the top of the Express gondola", "You crashed and the boot flew off! Pick it up"],
+    reward: { money: 45, fun: 20 },
+    start(r, c) {
+      const t = c.places.gondolaTop;
+      const g = c.free(t.x + 7, t.z + 5);
+      r.a = g.x;
+      r.b = g.z;
+    },
+    tick(r, c) {
+      const p = c.s.player;
+      if (r.step === 0 && c.crashed) {
+        // the boot keeps your momentum and then some
+        const sp = Math.hypot(p.vx, p.vz);
+        const ux = sp > 0.5 ? p.vx / sp : Math.cos(rand(c.s) * 6.283), uz = sp > 0.5 ? p.vz / sp : Math.sin(rand(c.s) * 6.283);
+        const far = 5 + Math.min(14, sp * 0.6) + rand(c.s) * 4;
+        const b = c.free(p.x + ux * far, p.z + uz * far);
+        r.x = b.x;
+        r.z = b.z;
+        r.step = 1;
+        r.n++;
+        c.toast(r.n === 1 ? "The boot flies off on its own adventure. Go get it." : r.n < 4 ? `Boot overboard, again (${r.n}×). It's starting to like this.` : "The boot has filed for independence. Fetch it.", "bad");
+      }
+      if (r.step === 1 && !c.s.interior && d2(p.x, p.z, r.x, r.z) < 2.6) {
+        r.step = 0;
+        if (r.n === 1) c.sayAt(p.x, p.z, "*recovers boot, brushes snow off it, pretends nothing happened*");
+      }
+      if (r.step === 0 && !c.s.interior && (p.mode === "walk" || p.mode === "ski") && d2(p.x, p.z, r.a, r.b) < 4.5) {
+        c.sayAt(r.a, r.b, r.n ? "\"Why is it full of snow? …Never mind. I accept it.\"" : "\"MY BOOT! I have been hopping for an hour. I have one very strong leg now.\"", "One-booted guest");
+        return "done";
+      }
+    },
+    extras: (r) => [{ key: "boot-guest", x: r.a, z: r.b, outfit: "ski", role: "tourist", act: r.step === 0 ? "wave" : "idle" }],
+    boot: (r) => (r.step === 1 ? { x: r.x, z: r.z } : null),
+    target: (r, c) => (r.step === 1 ? { x: r.x, z: r.z, label: "Your flying ski boot", icon: "🥾" } : { x: r.a, z: r.b, label: "One-booted guest (gondola top)", icon: "🥾" }),
+    progress: (r, c) => (r.step === 1 ? "pick up the boot" : `${Math.round(d2(c.s.player.x, c.s.player.z, r.a, r.b))} m${r.n ? ` · dropped ${r.n}×` : ""}`),
+    done: "The guest now has two boots. He keeps the slipper on one of them anyway. \"For luck.\" Sanna sends a tip.",
+  },
+  {
+    id: "bar_crawl",
+    giver: "bartender",
+    title: "Après-ski pub crawl",
+    pitch: "\"Market research. Go to THREE different bars, have a drink in each, and tell me if anyone is pouring bigger than me. You'll be paid in money and regret.\"",
+    steps: ["Have a drink in 3 different bars", "Report back to Jonna (E)"],
+    reward: { money: 35, fun: 30 },
+    turnIn: 1,
+    blocked: (c) => (c.places.bars.length < 3 ? "\"This village has fewer than three bars? Then where am I?\"" : null),
+    tick(r, c) {
+      if (r.step !== 0 || c.drinks <= 0) return;
+      const i = c.places.bars.findIndex((b) => inVenue(c.s, b.id));
+      if (i < 0 || i > 30 || r.k & (1 << i)) return;
+      r.k |= 1 << i;
+      r.n++;
+      if (r.n >= 3) {
+        r.step = 1;
+        c.toast("Three bars done. Research complete. Go tell Jonna, walking in a mostly straight line.", "good");
+      } else c.toast(`Bar ${r.n}/3 logged. ${r.n === 1 ? "Purely scientific." : "Your notes now say 'gud bar'."}`, "info");
+    },
+    target: (r, c) => {
+      if (r.step === 1) return giverT(c, "bartender", "📝");
+      const p = c.s.player;
+      let best: Target | null = null, bd = 1e9;
+      c.places.bars.forEach((b, i) => {
+        if (r.k & (1 << i)) return;
+        const d = d2(p.x, p.z, b.x, b.z);
+        if (d < bd) {
+          bd = d;
+          best = { x: b.x, z: b.z, label: "A bar you haven't 'researched' yet", icon: "🍻" };
+        }
+      });
+      return best;
+    },
+    progress: (r) => `${r.n} / 3 bars`,
+    onTurnIn: (r, c) =>
+      c.s.stats.intox > 55
+        ? "You give your report. It is mostly hand gestures and the word 'lonkero'. Jonna nods. \"Same as last year's.\""
+        : "\"Smaller pours everywhere? I KNEW it.\" Jonna writes '+1' on the wall behind the till.",
+    done: "Pub crawl complete. Your liver has requested a transfer to a different body.",
+  },
+  {
+    id: "style_points",
+    giver: "instructor",
+    title: "Style points",
+    pitch: "\"The judges at the Fun Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
+    steps: ["Score a 300-point trick combo (land flips/spins back to back, no crash)"],
+    reward: { money: 50, fun: 30 },
+    start(r, c) {
+      r.n = 0;
+    },
+    tick(r, c) {
+      const chain = liveChain(c.s);
+      if (chain > r.n) r.n = chain;
+      if (chain >= 300) return "done";
+      if (c.crashed && r.t <= 0 && styleOf(c.s).combo > 1) {
+        r.t = 20;
+        c.sayAt(c.s.player.x, c.s.player.z, "Combo broken. The judges look away politely.");
+      }
+    },
+    target: (r, c) => (c.places.funPark && r.n === 0 ? { ...c.places.funPark, label: "Fun Park (jumps)", icon: "🛹" } : null),
+    progress: (r, c) => `combo now ${liveChain(c.s)} · best ${r.n} / 300`,
+    done: "300-point combo! Pirjo holds up a scorecard. It says '7'. Then she flips it: it was a '10' upside down. Probably.",
+  },
+  {
+    id: "aurora_photo",
+    giver: "tourist",
+    title: "Aurora or it didn't happen",
+    pitch: "\"I paid for the Northern Lights Guarantee™ package. The guarantee is: no refunds. Please, get me ONE photo. Away from the village lights, and stand still: long exposure. And do NOT whistle at them.\"",
+    steps: ["When the northern lights are out: go 250 m+ from the village lights and stand still for 6 s"],
+    reward: { money: 40, fun: 25 },
+    tick(r, c) {
+      const p = c.s.player;
+      const out = !c.s.interior && (p.mode === "walk" || p.mode === "ski");
+      const dark = d2(p.x, p.z, c.places.village.x, c.places.village.z) > 250;
+      if (!out || !dark || c.aurora < 0.25) {
+        r.n = 0;
+        return;
+      }
+      if (c.moved > 0.03 * Math.max(1, c.dt * 60)) {
+        if (r.n > 2 && r.t <= 0) {
+          r.t = 6;
+          c.toast("Blurry. The aurora is now a green smear and you are a ghost. Hold still.", "info");
+        }
+        r.n = 0;
+        return;
+      }
+      r.n += c.dt;
+      if (r.n >= 6) return "done";
+    },
+    target: (r, c) => {
+      if (c.aurora < 0.25) return null;
+      const p = c.s.player, v = c.places.village;
+      const d = d2(p.x, p.z, v.x, v.z);
+      if (d > 250) return null;
+      const l = d || 1;
+      return { x: v.x + ((p.x - v.x) / l) * 270, z: v.z + ((p.z - v.z) / l) * 270, label: "Away from the village lights", icon: "🌌" };
+    },
+    progress: (r, c) =>
+      c.aurora < 0.25
+        ? "sky is quiet: wait for night and the revontulet (check the sky)"
+        : d2(c.s.player.x, c.s.player.z, c.places.village.x, c.places.village.z) <= 250
+          ? "aurora is up! get away from the village lights"
+          : r.n > 0 ? `exposing… ${r.n.toFixed(1)} / 6 s` : "aurora is up! stand still",
+    done: "Click. A green sky, a black fell and a thumb. Günther cries. \"It is the most beautiful thumb I have ever seen.\"",
+  },
+  {
+    id: "safari",
+    giver: "guide",
+    title: "Snowmobile safari: some assembly required",
+    pitch: "\"Small problem. I went over a bump and when I looked back the sleigh was empty. Three tourists, somewhere out there in the forest. Find them, point them back to my tracks. Take a snowmobile if you find one. Do not tell the agency.\"",
+    steps: ["Find the 3 tourists who fell off the safari sleigh", "Tell Raimo everyone is (mostly) fine (E)"],
+    reward: { money: 60, fun: 30 },
+    turnIn: 1,
+    start(r, c) {
+      r.a = rand(c.s) * Math.PI * 2;
+      r.b = rand(c.s);
+    },
+    tick(r, c) {
+      if (r.step !== 0) return;
+      const p = c.s.player;
+      for (let i = 0; i < 3; i++) {
+        if (r.k & (1 << i)) continue;
+        const t = safariSpot(r, c, i);
+        if (d2(p.x, p.z, t.x, t.z) > 6 || c.s.interior) continue;
+        r.k |= 1 << i;
+        r.n++;
+        const sled = isOn(c.s, "snowmobile");
+        c.sayAt(t.x, t.z, SAFARI_LINES[i] + (sled ? " Nice snowmobile. Is it the one that dropped us?" : ""), "Safari tourist");
+        if (r.n >= 3) {
+          r.step = 1;
+          c.toast("All three found and pointed home. Now go tell Raimo before the agency calls.", "good");
+        }
+      }
+    },
+    extras: (r, c) => {
+      const out: QuestExtra[] = [];
+      if (r.step === 0)
+        for (let i = 0; i < 3; i++) if (!(r.k & (1 << i))) {
+          const t = safariSpot(r, c, i);
+          out.push({ key: `safari-${i}`, x: t.x, z: t.z, outfit: "ski", role: "tourist", act: i === 0 ? "wave" : i === 1 ? "lie" : "phone" });
+        }
+      return out;
+    },
+    target: (r, c) => {
+      if (r.step === 1) return giverT(c, "guide", "🛷");
+      const p = c.s.player;
+      let best: Target | null = null, bd = 1e9;
+      for (let i = 0; i < 3; i++) {
+        if (r.k & (1 << i)) continue;
+        const t = safariSpot(r, c, i);
+        const d = d2(p.x, p.z, t.x, t.z);
+        if (d < bd) {
+          bd = d;
+          best = { ...t, label: "Lost safari tourist", icon: "🆘" };
+        }
+      }
+      return best;
+    },
+    progress: (r) => `${r.n} / 3 tourists found`,
+    onTurnIn: (r, c) => "\"All three? Good. Same number as I started with.\" Raimo crosses out 'lost' and writes 'free-range experience'.",
+    done: "Safari complete. The brochure now says 'interactive'.",
+  },
 ];
+
+/** (content) where safari tourist i is sitting in the snow: deterministic from the run's seed. */
+function safariSpot(r: QuestRun, c: QCtx, i: number): Pt2 {
+  const g = c.giver("guide");
+  const gy = c.world.heightAt(g.x, g.z);
+  let fb: Pt2 | null = null;
+  for (let k = 0; k < 10; k++) {
+    const a = r.a + i * 2.09 + k * 0.37;
+    const rad = 120 + 110 * ((r.b * 7.31 + i * 0.618 + k * 0.17) % 1);
+    const x = g.x + Math.cos(a) * rad, z = g.z + Math.sin(a) * rad;
+    fb ??= { x, z };
+    if (!c.world.isOnRoad(x, z) && Math.abs(c.world.heightAt(x, z) - gy) < 45) return c.free(x, z);
+  }
+  return c.free(fb!.x, fb!.z);
+}
+const SAFARI_LINES = [
+  "\"Finally! I have been waving at trees for an hour. They don't wave back.\"",
+  "\"I'm fine! I'm just lying here. Becoming one with the snow. Is my leg still attached? Good.\"",
+  "\"I have zero bars of signal and one bar of chocolate. I am NOT sharing.\"",
+];
+function isOn(s: SimState, kind: string): boolean {
+  const d = s.drive;
+  if (!d || d.current < 0 || s.player.mode !== "drive") return false;
+  return d.vehicles.find((v) => v.id === d.current)?.kind === kind;
+}
+
 
 export const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));

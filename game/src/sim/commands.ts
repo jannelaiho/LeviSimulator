@@ -9,6 +9,7 @@ import { applyCrimeCommand } from "./crime";
 import { applyPeeCommand } from "./pee";
 import { applyMinigameCommand } from "./minigames"; // (outgames)
 import { applyBarGameCommand } from "./bargames"; // (bargames)
+import { applyShotSkiCommand } from "./shotski"; // (shotski)
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
@@ -163,6 +164,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "bargame": // (bargames) darts / arm wrestling result, sim/bargames.ts
       applyBarGameCommand(s, cmd);
+      break;
+
+    case "shotski": // (shotski) sim/shotski.ts
+      applyShotSkiCommand(s, cmd.cmd, w);
       break;
 
     case "teleport":

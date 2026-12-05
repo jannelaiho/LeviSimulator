@@ -45,12 +45,20 @@ import {
   QUEST_RATE,
   ROOM_CAP,
   validQuest,
+  validShotski, // (shotski)
+  SHOTSKI_QID, // (shotski)
   validLook,
   validParked,
   PARK_KEEP,
   PARK_RANGE_CM,
   PARK_RATE,
   PK,
+  INVITE_ALL_MS, // (social)
+  INVITE_MIN_MS,
+  INVITE_PAIR_MS,
+  INVITE_RANGE_CM,
+  INVITE_TTL_MS,
+  validInvite,
   type WireParked,
   validState,
   type Welcome,
@@ -68,6 +76,8 @@ interface Attachment {
   s: WireState | null;
   /** server ms when s was received */
   rx: number;
+  /** (mpsync) client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
+  tok?: string;
 }
 
 /** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
@@ -94,6 +104,11 @@ interface Conn {
   /** (netsync) parked-car message token bucket */
   parkTok?: number;
   parkT?: number;
+  /** (social) last invite / room-wide invite sent (ms), when each invitee last got one from us, and who invited us (id -> ms) */
+  invT?: number;
+  invAllT?: number;
+  invPair?: Map<number, number>;
+  invBy?: Map<number, number>;
   strikes: number;
   dirty: boolean;
 }
@@ -325,6 +340,7 @@ export class Room extends DurableObject<Env> {
         if (c.questTok < 1) return this.strike(ws, c, 1);
         const q = validQuest(m[1], m[2], m[3]);
         if (!q) return this.strike(ws, c, 2);
+        if (q.qid === SHOTSKI_QID && !validShotski(q.op, q.data, c.a.id, c.a.s ?? null)) return; // (shotski) host-only ops, positions next to the sender
         c.questTok -= 1;
         this.broadcast(["Q", c.a.id, c.a.nick, q.op, q.qid, q.data]);
         return;
@@ -347,6 +363,53 @@ export class Room extends DurableObject<Env> {
         this.parked.set(pk[0], [now, ...pk]);
         if (!(pk[8] & PK.moving)) this.saveParked();
         this.broadcast(["K", c.a.id, ...pk], ws);
+        return;
+      }
+      case "v": {
+        // (social) "do it together" invite: rate-limited, near the sender, relayed to one player or everyone else
+        if (now - (c.invT ?? 0) < INVITE_MIN_MS) {
+          this.send(ws, ["e", "rate", "Easy with the invites: one every few seconds."]);
+          return;
+        }
+        const v = validInvite(m, 1);
+        if (!v) return this.strike(ws, c, 2);
+        const a = c.a.s;
+        if (!a || v.to === c.a.id || (!a[11] && Math.hypot(a[0] - v.x, a[2] - v.z) > INVITE_RANGE_CM)) return;
+        if (v.to === 0 && now - (c.invAllT ?? 0) < INVITE_ALL_MS) {
+          this.send(ws, ["e", "rate", "You just invited everyone. Give them a minute."]);
+          return;
+        }
+        c.invT = now;
+        if (v.to === 0) c.invAllT = now;
+        const pair = (c.invPair ??= new Map());
+        const out = JSON.stringify(["V", c.a.id, c.a.nick, v.act, v.x, v.z, v.interior, v.label, v.need]);
+        let sent = 0;
+        for (const [w2, o] of this.conns) {
+          if (o === c || !o.a.id || (v.to && o.a.id !== v.to)) continue;
+          if (now - (pair.get(o.a.id) ?? -Infinity) < INVITE_PAIR_MS) continue; // that player just got one from us
+          pair.set(o.a.id, now);
+          const by = (o.invBy ??= new Map());
+          by.set(c.a.id, now);
+          if (by.size > 16) for (const [k, t] of by) if (now - t > INVITE_TTL_MS) by.delete(k);
+          try {
+            w2.send(out);
+            sent++;
+          } catch {
+            /* closed */
+          }
+        }
+        if (pair.size > 64) for (const [k, t] of pair) if (now - t > INVITE_PAIR_MS) pair.delete(k);
+        if (!sent && v.to) this.send(ws, ["e", "rate", "You already invited them. Give them a moment."]);
+        return;
+      }
+      case "y": {
+        // (social) answer to an invite: only to someone who invited us recently, once
+        const iid = m[1], ok = m[2];
+        if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
+        const t = c.invBy?.get(iid);
+        if (t === undefined || now - t > INVITE_TTL_MS) return;
+        c.invBy!.delete(iid);
+        for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
         return;
       }
       default:
@@ -392,13 +455,36 @@ export class Room extends DurableObject<Env> {
       ws.close(1008, "Bad hello");
       return;
     }
+    // (mpsync) reconnect: the same page session may still have a stale socket here (the old connection died without
+    // a close reaching us). Drop that ghost quietly and give the player their old id and nick back.
+    const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number } | null = null;
+    if (tok)
+      for (const [w2, o] of this.conns)
+        if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx };
+          this.conns.delete(w2);
+          try {
+            w2.serializeAttachment({ ...o.a, id: 0 }); // its late close event must not announce a "leave"
+            w2.close(4003, "Replaced by a new connection");
+          } catch {
+            /* already gone */
+          }
+        }
     const used = new Set<number>();
     for (const o of this.conns.values()) used.add(o.a.id);
     let id = 1;
     while (used.has(id)) id++;
+    if (ghost && !used.has(ghost.id)) id = ghost.id;
+    c.a.tok = tok;
     c.a.id = id;
     c.a.look = look;
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
+    if (ghost && id === ghost.id) {
+      // keep the last known state so others don't see the player blink out while the new socket warms up
+      c.a.s = ghost.s;
+      c.a.rx = ghost.rx;
+    }
     ws.serializeAttachment(c.a);
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });

@@ -266,7 +266,7 @@ export class NpcSystem {
   talk(x: number, z: number, yaw: number): string | null {
     const n = this.nearestTalkable(x, z, yaw);
     if (!n) return null;
-    const line = lineFor(n.role, this.rng);
+    const line = lineFor(n.role, this.rng, this.ctx.hour); // (content) hour: night lines
     n.body.onTalk?.(x, z);
     const b = n.body;
     const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);

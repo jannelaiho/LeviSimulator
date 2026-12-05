@@ -4,25 +4,34 @@ import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
 
 const C = (h: string) => new THREE.Color(h);
-const SKI_JACKETS = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a", "#c42a7a", "#7a3ad6", "#f2f2f2", "#16a6a0", "#ff4f8b", "#9bd93a"].map(C);
-const PARKAS = ["#1b1e24", "#2b3340", "#3b4a3a", "#4a3a2c", "#6b6f78", "#7a1f2a", "#1f3550", "#c9c2b2", "#5a4b8a", "#24302a"].map(C);
-const PANTS = ["#15171c", "#20242c", "#2c3444", "#3a3f4a", "#1d2a40", "#4a4f58", "#e9e9e9", "#3b2a1e"].map(C);
-const HATS = ["#d62828", "#f0f0f0", "#1d3557", "#2a9d8f", "#e9c46a", "#f4a261", "#6d597a", "#111111", "#ff006e", "#8ac926", "#3a86ff", "#7f5539"].map(C);
-const HELMETS = ["#f5f5f5", "#151515", "#d62828", "#2a6fdb", "#3a3a3a", "#ff8c1a", "#a0a0a0"].map(C);
-const FURS = ["#5b4636", "#3a2e26", "#7a6a58", "#2a2a2a", "#9a8a78"].map(C);
-const GLOVES = ["#111111", "#222222", "#3a2a1a", "#d62828", "#1d3557", "#555555"].map(C);
-const BOOTS = ["#1a1a1a", "#3a2a1a", "#55402a", "#2a2a2a", "#6b5030"].map(C);
-const SKI_BOOTS = ["#111111", "#f0f0f0", "#d62828", "#2a6fdb", "#ff8c1a"].map(C);
-const SCARVES = ["#c1121f", "#f0f0f0", "#023e8a", "#ffb703", "#2d6a4f", "#9d4edd", "#333333"].map(C);
-const SKINS = ["#f3d2bd", "#eac0a2", "#dca587", "#c68863", "#a8704c", "#7d4f33", "#f6dccb"].map(C);
-const GEAR = ["#f2f2f2", "#111111", "#e63946", "#ffd166", "#06d6a0", "#118ab2", "#ff7b00", "#8338ec"].map(C);
-const SLEDS = ["#e63946", "#1d4ed8", "#16a34a", "#f59e0b"].map(C);
-const HAIR = ["#2a1c14", "#4a3426", "#6b4a2e", "#a0703a", "#d8b46a", "#e8d08a", "#8a3a1a", "#151515"].map(C);
-const GREY_HAIR = ["#9a9a9a", "#c8c8c8", "#e8e8e8", "#7a7470"].map(C);
+// Palettes picked from real resort crowds: technical shells in slightly dusty brights, lots of black /
+// navy / charcoal / olive / sand parkas, dark or neutral pants. (The crowd shader also grades colours.)
+const SKI_JACKETS = ["#c23a2c", "#d8662a", "#d9a92e", "#2e8cc0", "#24509e", "#3a8a58", "#a8336a", "#5c3f96", "#e6e4de", "#17807c", "#d4587e", "#7fa63a", "#1c1f26", "#2b3a52", "#8a2a2e", "#46525e"].map(C);
+const PARKAS = ["#17191e", "#1c1f26", "#262b33", "#2b3340", "#3a4436", "#4a3a2c", "#5e636b", "#6a1f28", "#1f3550", "#b8ae98", "#4a3f6e", "#24302a", "#5a4632", "#2e2e30", "#8a7a5e"].map(C);
+const PANTS = ["#141519", "#1b1d22", "#22262e", "#2c3444", "#383c44", "#1d2a40", "#46494f", "#d8d6d0", "#3b2e22", "#2e3a2c"].map(C);
+const HATS = ["#b0302c", "#e2dfd8", "#1f3352", "#2a7d74", "#c9a456", "#c98656", "#5e4e6a", "#1a1a1a", "#c43a6e", "#6e8a34", "#3a6ab0", "#6e4e36", "#8a8a86", "#3a3a3a"].map(C);
+const HELMETS = ["#e8e8e6", "#161616", "#a83030", "#2a5aa8", "#3a3a3a", "#d0782a", "#8e9092", "#2c3a2c"].map(C);
+const FURS = ["#5b4636", "#3a2e26", "#7a6a58", "#2a2624", "#9a8a78", "#6a5440"].map(C);
+const GLOVES = ["#141414", "#1e1e1e", "#3a2a1a", "#9a2a26", "#1d2d48", "#4a4a4a", "#5a4430"].map(C);
+const BOOTS = ["#1a1a1a", "#3a2a1a", "#55402a", "#2a2a2a", "#6b5030", "#4a4038"].map(C);
+const SKI_BOOTS = ["#141414", "#e2e2e0", "#a83030", "#2a5aa8", "#d0782a", "#3a3d42"].map(C);
+const SCARVES = ["#9e2a2a", "#e2dfd8", "#1f3a6e", "#c9922e", "#2d5a44", "#6e4a8a", "#333333", "#7a6a5a", "#8a3a4a"].map(C);
+const SKINS = ["#f1d3c0", "#e8c2a6", "#ddb090", "#cf9e7c", "#b98260", "#9a6646", "#7a4c32", "#f4dccc", "#e0b89a"].map(C);
+const GEAR = ["#e8e8e6", "#141414", "#b83a3a", "#d8b04a", "#2a9a7a", "#1e6e9a", "#d8702a", "#5e3aa0", "#3a3d42"].map(C);
+const SLEDS = ["#c0392b", "#1d4ed8", "#16a34a", "#e0a020"].map(C);
+const HAIR = ["#2a1c14", "#3a2a1e", "#4a3426", "#6b4a2e", "#8a6038", "#b89060", "#d4b47a", "#7a3a1e", "#151515", "#5a4a3c"].map(C);
+const GREY_HAIR = ["#8a8a88", "#b4b2ae", "#d6d4d0", "#6e6a66"].map(C);
 /** accent colours for two-tone jackets, pom-poms, stripes, gaiters, backpacks, cans */
-const ACCENTS = ["#f2f2f2", "#111111", "#ffd23a", "#e8412c", "#2fb3e8", "#3ac46a", "#ff4f8b", "#1d5fd6", "#ff7a1a", "#7a3ad6", "#16a6a0"].map(C);
+const ACCENTS = ["#e6e4de", "#161616", "#d9a92e", "#c23a2c", "#2e8cc0", "#3a8a58", "#d4587e", "#24509e", "#d8662a", "#5c3f96", "#17807c", "#5e636b"].map(C);
 
 export type Outfit = "ski" | "street" | "local" | "kid";
+
+const _hsl = { h: 0, s: 0, l: 0 };
+/** a per-person copy of a palette colour: dye lot, fading, dirt (small hue / saturation / lightness jitter) */
+function vary(r: Rng, c: THREE.Color, amt = 1): THREE.Color {
+  c.getHSL(_hsl);
+  return new THREE.Color().setHSL((_hsl.h + r.range(-0.012, 0.012) * amt + 1) % 1, Math.min(1, Math.max(0, _hsl.s * r.range(0.85, 1.05))), Math.min(0.95, Math.max(0.02, _hsl.l * r.range(0.9, 1.08) ** amt)));
+}
 
 /** Make a look. Colors are shared Color objects (never mutate them). */
 export function makeLook(r: Rng, outfit: Outfit): Look {
@@ -76,13 +85,13 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   const mouth = m < 0.6 ? FEAT.SMILE : m < 0.9 ? FEAT.FLAT : FEAT.MOUTH_O;
 
   return {
-    jacket,
-    pants: ski && r.chance(0.35) ? r.pick(SKI_JACKETS) : r.pick(PANTS),
-    hat,
+    jacket: vary(r, jacket),
+    pants: vary(r, ski && r.chance(0.3) ? r.pick(SKI_JACKETS) : r.pick(PANTS)),
+    hat: vary(r, hat),
     glove: r.pick(GLOVES),
     boot: ski ? r.pick(SKI_BOOTS) : r.pick(BOOTS),
-    scarf: r.chance(0.5) ? jacket : r.pick(SCARVES),
-    skin: r.pick(SKINS),
+    scarf: vary(r, r.chance(0.35) ? jacket : r.pick(SCARVES)),
+    skin: vary(r, r.pick(SKINS), 0.5),
     gear: kid && !ski ? r.pick(SLEDS) : r.pick(GEAR),
     hatType,
     scale,

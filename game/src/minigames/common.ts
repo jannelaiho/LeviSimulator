@@ -26,6 +26,8 @@ export interface Minigame {
   /** key down/up while active (already filtered to non-repeat downs + all ups). */
   key(code: string, down: boolean): void;
   mouse(button: number, down: boolean): void;
+  /** pointer movement while active (optional: aiming) */
+  look?(dx: number, dy: number): void;
   /** player pose overlay while active (return smoothing rate) */
   pose(t: Pose, time: number): number | null;
   update(dt: number, s: SimState, camPos: THREE.Vector3): void;
@@ -39,7 +41,7 @@ export interface Minigame {
 import { stripEmoji } from "../ui/theme";
 
 const CSS = `
-.mg{position:absolute;left:50%;bottom:96px;transform:translateX(-50%);padding:9px 14px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px;font:400 13px/1.35 var(--f-body)}
+.mg{position:absolute;left:16px;top:112px;padding:9px 14px 10px;display:none;z-index:6;pointer-events:none;text-align:center;min-width:320px;font:400 13px/1.35 var(--f-body)}
 .mg.show{display:block}
 .mg h3{margin:0 0 5px;padding-top:2px;font:700 20px/1 var(--f-display);letter-spacing:.03em;text-transform:uppercase;color:var(--sign)}
 .mg canvas{display:block;margin:2px auto 4px}

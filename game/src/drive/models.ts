@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
+import { carVariant, fakePlate, mergeParts, paintMaterial, plateMaterial, releasePaint, roleClass, vehicleShape, VMAT, wheelGeos, type VPart, type VShape } from "./vehicleLook";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -28,6 +29,8 @@ export interface VehicleModel {
   frontWheels: THREE.Object3D[];
   wheels: THREE.Object3D[];
   tail: THREE.MeshBasicMaterial;
+  /** (vehicles) headlamp lenses: dim when parked, bright (blooming) when driven at night - see setModelLights */
+  head: THREE.MeshBasicMaterial;
   blue: THREE.MeshBasicMaterial[];
   beam: THREE.Mesh | null;
   paint: THREE.MeshLambertMaterial;
@@ -51,19 +54,6 @@ function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: n
   mesh.position.set(x, y, z);
   g.add(mesh);
   return mesh;
-}
-
-function wheel(g: THREE.Object3D, x: number, z: number, r: number, w: number): THREE.Object3D {
-  const pivot = new THREE.Group();
-  pivot.position.set(x, r, z);
-  const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 12).rotateZ(Math.PI / 2), MAT.tyre);
-  const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w + 0.02, 6).rotateZ(Math.PI / 2), MAT.chrome);
-  const spin = new THREE.Group();
-  spin.add(t, hub);
-  spin.name = "spin";
-  pivot.add(spin);
-  g.add(pivot);
-  return pivot;
 }
 
 let beamTex: THREE.Texture | null = null;
@@ -103,7 +93,7 @@ function labelTexture(text: string, bg: string, fg: string, w = 256, h = 64): TH
   g.font = `bold ${Math.round(h * 0.7)}px sans-serif`;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText(text, w / 2, h / 2 + 2);
+  g.fillText(text, w / 2, h / 2 + 2, w - 8); // (vehicles) long labels squeeze instead of clipping
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
@@ -116,139 +106,135 @@ function labelMat(text: string, bg: string, fg: string): THREE.MeshBasicMaterial
   return m;
 }
 
-/** Car-shaped things: estate, van, taxi, pickup, police van. */
-function carBody(m: VehicleModel, kind: VehicleKind): void {
-  const g = m.body;
-  const P = m.paint;
-  const van = kind === "van" || kind === "police";
-  const pickup = kind === "pickup";
-  const L = van ? 4.9 : pickup ? 5.2 : kind === "taxi" ? 4.6 : 4.4;
-  const W = van ? 1.95 : pickup ? 1.9 : 1.8;
-  const r = pickup ? 0.4 : 0.33;
-  const sill = r * 0.9;
-  const bodyH = van ? 1.1 : pickup ? 0.75 : 0.62;
-  // lower body
-  box(g, W, bodyH, L, 0, sill + bodyH / 2, 0, P);
-  // bumpers
-  box(g, W + 0.04, 0.2, 0.16, 0, sill + 0.1, -L / 2, MAT.dark);
-  box(g, W + 0.04, 0.2, 0.16, 0, sill + 0.1, L / 2, MAT.dark);
-  const top = sill + bodyH;
-  if (van) {
-    // tall box cabin with a short sloped nose
-    box(g, W - 0.04, 0.85, L - 1.0, 0, top + 0.42, 0.45, P);
-    box(g, W - 0.02, 0.5, 0.06, 0, top + 0.45, -L / 2 + 0.98, MAT.glass); // windscreen
-    m.screenSnow = box(g, W - 0.06, 0.5, 0.06, 0, top + 0.45, -L / 2 + 0.93, MAT.screenSnow);
-    box(g, W + 0.01, 0.42, 1.0, 0, top + 0.48, -L / 2 + 1.6, MAT.glass); // side windows front
-    box(g, W - 0.2, 0.08, L - 1.3, 0, top + 0.89, 0.45, MAT.snow);
-    m.eye.set(-0.4, top + 0.55, -L / 2 + 1.55);
-    m.cam = [8.5, 3.2];
-  } else if (pickup) {
-    box(g, W - 0.06, 0.7, 1.9, 0, top + 0.35, -0.35, P);
-    box(g, W - 0.02, 0.5, 1.92, 0, top + 0.38, -0.35, MAT.glass);
-    m.screenSnow = box(g, W - 0.08, 0.48, 0.05, 0, top + 0.38, -1.33, MAT.screenSnow);
-    box(g, W - 0.2, 0.07, 1.6, 0, top + 0.74, -0.35, MAT.snow);
-    // load bed: walls + snow heap
-    box(g, 0.08, 0.45, 1.9, -W / 2 + 0.04, top + 0.22, 1.55, P);
-    box(g, 0.08, 0.45, 1.9, W / 2 - 0.04, top + 0.22, 1.55, P);
-    box(g, W, 0.45, 0.08, 0, top + 0.22, L / 2 - 0.04, P);
-    box(g, W - 0.25, 0.25, 1.6, 0, top + 0.1, 1.5, MAT.snow);
-    box(g, W - 0.3, 0.12, 0.12, 0, top + 0.78, -1.35, MAT.dark); // light bar
-    m.eye.set(-0.4, top + 0.5, -0.6);
-    m.cam = [8, 3];
-  } else {
-    // estate / taxi: long roof
-    const cabL = kind === "taxi" ? 2.4 : 2.65;
-    const cz = kind === "taxi" ? 0.15 : 0.35;
-    box(g, W - 0.16, 0.56, cabL, 0, top + 0.28, cz, P);
-    box(g, W - 0.13, 0.42, cabL + 0.02, 0, top + 0.28, cz, MAT.glass);
-    box(g, W - 0.2, 0.05, cabL - 0.05, 0, top + 0.58, cz, P);
-    // windscreen and hood slope
-    box(g, W - 0.2, 0.06, 0.65, 0, top + 0.24, cz - cabL / 2 - 0.22, MAT.glass).rotation.x = -0.75;
-    m.screenSnow = box(g, W - 0.24, 0.07, 0.62, 0, top + 0.28, cz - cabL / 2 - 0.2, MAT.screenSnow);
-    m.screenSnow.rotation.x = -0.75;
-    box(g, W - 0.36, 0.09, cabL - 0.4, 0, top + 0.64, cz, MAT.snow);
-    if (kind === "car") {
-      box(g, 0.05, 0.05, cabL - 0.3, -0.6, top + 0.62, cz, MAT.dark); // roof rails
-      box(g, 0.05, 0.05, cabL - 0.3, 0.6, top + 0.62, cz, MAT.dark);
+/**
+ * (vehicles) Build a model from a shared shape (src/drive/vehicleLook.ts). Parts are merged per material class and per
+ * crash zone (front / middle / rear) so src/drive/crash.ts can still dent, shift and drop them; bumpers, the body shell,
+ * the cabin, snow slabs and steering groups stay separate meshes. Merged geometries are cached per shape and shared.
+ */
+interface BuiltMesh {
+  geo: THREE.BufferGeometry;
+  mat: "paint" | "matte" | "shiny" | "light" | "head" | "tail" | "snow";
+  pos: THREE.Vector3;
+  pivot: string | null;
+}
+const builtCache = new Map<VShape, { meshes: BuiltMesh[]; pivots: Map<string, THREE.Vector3> }>();
+const PLATE_ROLES = new Set(["plate", "plateBlue", "plateText"]);
+function buildShape(shape: VShape) {
+  const hit = builtCache.get(shape);
+  if (hit) return hit;
+  const L = shape.L;
+  const groups = new Map<string, { parts: VPart[]; mat: BuiltMesh["mat"]; pivot: string | null }>();
+  const pivots = new Map<string, THREE.Vector3>();
+  for (const p of shape.parts) {
+    if (PLATE_ROLES.has(p.role)) continue; // textured plates instead
+    const c = roleClass(p.role);
+    const mat: BuiltMesh["mat"] = p.role === "head" ? "head" : p.role === "tail" ? "tail" : c;
+    let key: string;
+    let pivot: string | null = null;
+    if (p.pivot) {
+      pivot = p.tag ?? "pivot";
+      pivots.set(pivot, new THREE.Vector3(...p.pivot));
+      key = `piv|${pivot}|${mat}`;
+    } else if (p.tag) key = `tag|${p.tag}|${mat}`;
+    else {
+      const bb = p.geo.boundingBox ?? (p.geo.computeBoundingBox(), p.geo.boundingBox!);
+      const cz = (bb.min.z + bb.max.z) / 2;
+      key = `${mat}|${cz < -L / 2 + 0.75 ? "f" : cz > L / 2 - 0.75 ? "r" : "m"}`;
     }
-    m.eye.set(-0.38, top + 0.4, cz - 0.3);
-    m.cam = [7, 2.6];
+    let gr = groups.get(key);
+    if (!gr) groups.set(key, (gr = { parts: [], mat, pivot }));
+    gr.parts.push(p);
   }
-  if (kind === "taxi") {
-    const sign = box(g, 0.6, 0.2, 0.26, 0, top + 0.72, 0.1, MAT.yellow);
-    const lm = labelMat("TAKSI", "#ffd21a", "#111");
-    box(g, 0.56, 0.16, 0.01, 0, top + 0.72, -0.035, lm);
-    box(g, 0.56, 0.16, 0.01, 0, top + 0.72, 0.235, lm).rotation.y = Math.PI;
-    void sign;
+  const meshes: BuiltMesh[] = [];
+  for (const gr of groups.values()) {
+    const geo = mergeParts(gr.parts);
+    if (!geo) continue;
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox!;
+    const pos = gr.pivot
+      ? pivots.get(gr.pivot)!.clone()
+      : new THREE.Vector3((bb.min.x + bb.max.x) / 2, gr.mat === "snow" ? bb.min.y : (bb.min.y + bb.max.y) / 2, (bb.min.z + bb.max.z) / 2);
+    geo.translate(-pos.x, -pos.y, -pos.z);
+    geo.computeBoundingBox();
+    geo.userData.shared = true;
+    meshes.push({ geo, mat: gr.mat, pos, pivot: gr.pivot });
   }
-  if (kind === "police") {
-    // blue-yellow battenburg-ish band and POLIISI text, light bar
-    box(g, W + 0.02, 0.22, L - 0.3, 0, sill + bodyH * 0.55, 0, MAT.blueBand);
-    for (let i = 0; i < 6; i++) box(g, W + 0.03, 0.1, 0.35, 0, sill + bodyH * 0.55 + 0.17, -L / 2 + 0.6 + i * 0.75, i % 2 ? MAT.blueBand : MAT.yellowBand);
-    const lm = labelMat("POLIISI", "#ffffff", "#1d3f9e");
-    for (const s of [-1, 1]) {
-      const t = box(g, 1.6, 0.36, 0.01, (s * (W + 0.04)) / 2, top + 0.3, 0.6, lm);
-      t.rotation.y = (s * Math.PI) / 2;
-    }
-    box(g, 1.2, 0.08, 0.3, 0, top + 0.92, -1.2, MAT.dark);
-    for (const s of [-1, 1]) {
-      const bm = new THREE.MeshBasicMaterial({ color: 0x1a3cff, toneMapped: false });
-      box(g, 0.5, 0.14, 0.26, s * 0.32, top + 1.02, -1.2, bm);
-      m.blue.push(bm);
-    }
-  }
-  // lights
-  for (const s of [-1, 1]) {
-    box(g, 0.34, 0.13, 0.05, s * (W / 2 - 0.3), sill + bodyH * 0.72, -L / 2 - 0.01, MAT.head);
-    box(g, 0.3, 0.15, 0.05, s * (W / 2 - 0.25), sill + bodyH * 0.78, L / 2 + 0.01, m.tail);
-    box(g, 0.08, 0.1, 0.16, s * (W / 2 + 0.06), top + (van ? 0.3 : 0.15), -L / 2 + (van ? 1.0 : 1.45), MAT.dark); // mirrors
-  }
-  box(g, 0.5, 0.11, 0.02, 0, sill + 0.28, L / 2 + 0.09, labelMat("ABC-123", "#f4f4f4", "#1a1a1a")).rotation.y = Math.PI;
-  box(g, 0.5, 0.11, 0.02, 0, sill + 0.28, -L / 2 - 0.09, labelMat("ABC-123", "#f4f4f4", "#1a1a1a"));
-  // snow crust on the sills
-  box(g, W + 0.06, 0.07, L - 0.6, 0, sill + 0.03, 0, MAT.snow);
-  const wz = L / 2 - (pickup ? 0.95 : 0.85);
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) {
-      const wh = wheel(g, sx * (W / 2 - 0.08), sz * wz, r, 0.24);
-      m.wheels.push(wh);
-      if (sz < 0) m.frontWheels.push(wh);
-    }
-  m.wheelR = r;
-  m.engine.set(0, top + 0.1, -L / 2 + 0.6);
+  const out = { meshes, pivots };
+  builtCache.set(shape, out);
+  return out;
 }
 
-function snowmobile(m: VehicleModel): void {
+let modelSeed = 1;
+function fromShape(m: VehicleModel, shape: VShape): void {
   const g = m.body;
-  const hood = new THREE.Mesh(new THREE.SphereGeometry(1, 10, 6), m.paint);
-  hood.scale.set(0.5, 0.32, 0.85);
-  hood.position.set(0, 0.62, -0.75);
-  g.add(hood);
-  box(g, 0.62, 0.32, 1.9, 0, 0.42, 0.55, MAT.dark);
-  box(g, 0.48, 0.2, 1.1, 0, 0.72, 0.45, MAT.seat);
-  box(g, 0.7, 0.32, 0.03, 0, 1.02, -0.62, MAT.glass).rotation.x = 0.45;
-  const bar = new THREE.Group();
-  bar.position.set(0, 0.98, -0.35);
-  box(bar, 0.78, 0.04, 0.04, 0, 0, 0, MAT.dark);
-  g.add(bar);
-  m.frontWheels.push(bar);
-  for (const s of [-1, 1]) {
-    const ski = new THREE.Group();
-    ski.position.set(s * 0.48, 0, -1.0);
-    box(ski, 0.12, 0.04, 1.15, 0, 0.04, 0, MAT.dark);
-    box(ski, 0.04, 0.4, 0.04, 0, 0.25, 0.05, MAT.dark);
-    g.add(ski);
-    m.frontWheels.push(ski);
+  const built = buildShape(shape);
+  const groups = new Map<string, THREE.Group>();
+  for (const bm of built.meshes) {
+    const mat =
+      bm.mat === "paint" ? m.paint : bm.mat === "matte" ? VMAT.matte : bm.mat === "shiny" ? VMAT.shiny : bm.mat === "light" ? VMAT.light : bm.mat === "head" ? m.head : bm.mat === "tail" ? m.tail : MAT.snow;
+    const mesh = new THREE.Mesh(bm.geo, mat);
+    mesh.position.copy(bm.pos);
+    if (bm.pivot) {
+      let gr = groups.get(bm.pivot);
+      if (!gr) {
+        gr = new THREE.Group();
+        gr.position.copy(built.pivots.get(bm.pivot)!);
+        groups.set(bm.pivot, gr);
+        g.add(gr);
+        m.frontWheels.push(gr);
+      }
+      mesh.position.set(0, 0, 0);
+      gr.add(mesh);
+    } else g.add(mesh);
   }
-  box(g, 0.55, 0.22, 1.7, 0, 0.11, 0.55, MAT.tyre);
-  box(g, 0.42, 0.05, 0.6, 0, 0.84, 0.75, MAT.snow);
-  box(g, 0.25, 0.08, 0.05, 0, 0.66, -1.53, MAT.head);
-  box(g, 0.25, 0.08, 0.05, 0, 0.55, 1.42, m.tail);
-  m.eye.set(0, 1.55, 0.4);
-  m.cam = [5, 2.1];
-  m.engine.set(0, 0.8, -0.8);
-  m.wheelR = 0;
+  // wheels: tyre + rim spin inside a steering pivot
+  for (const w of shape.wheels) {
+    const geos = wheelGeos(w.r, w.w, 1, shape.rim);
+    geos.tyre.userData.shared = geos.rim.userData.shared = true;
+    const pivot = new THREE.Group();
+    pivot.position.set(w.x, w.r, w.z);
+    const spin = new THREE.Group();
+    spin.name = "spin";
+    const inner = new THREE.Group();
+    if (w.x < 0) inner.rotation.y = Math.PI;
+    inner.add(new THREE.Mesh(geos.tyre, VMAT.matte), new THREE.Mesh(geos.rim, VMAT.shiny));
+    spin.add(inner);
+    pivot.add(spin);
+    g.add(pivot);
+    m.wheels.push(pivot);
+    if (w.front) m.frontWheels.push(pivot);
+  }
+  // Finnish-style plates (fake numbers), labels, beacons, windscreen snow
+  const plate = plateMaterial(fakePlate(modelSeed++));
+  for (const p of shape.plates) {
+    const pm = new THREE.Mesh(plateGeo, plate);
+    pm.position.set(p.x, p.y, p.z);
+    if (p.face < 0) pm.rotation.y = Math.PI;
+    g.add(pm);
+  }
+  for (const l of shape.labels) {
+    const lm = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), labelMat(l.text, l.bg, l.fg));
+    lm.position.set(l.x, l.y, l.z);
+    lm.rotation.y = l.ry;
+    g.add(lm);
+  }
+  for (const b of shape.beacons) {
+    const bm = new THREE.MeshBasicMaterial({ color: b.color, toneMapped: false });
+    box(g, b.w, b.h, b.d, b.x, b.y, b.z, bm);
+    m.blue.push(bm);
+  }
+  if (shape.screen) {
+    const sc = shape.screen;
+    m.screenSnow = box(g, sc.w, 0.06, sc.len, 0, sc.y, sc.z, MAT.screenSnow);
+    m.screenSnow.rotation.x = sc.rx;
+  }
+  m.eye.set(...shape.eye);
+  m.cam = [...shape.cam];
+  m.engine.set(...shape.engine);
+  m.wheelR = shape.wheelR;
 }
+const plateGeo = new THREE.PlaneGeometry(0.46, 0.12);
+plateGeo.userData.shared = true;
 
 function kicksled(m: VehicleModel): void {
   const g = m.body;
@@ -269,50 +255,20 @@ function kicksled(m: VehicleModel): void {
   m.wheelR = 0;
 }
 
-function snowcat(m: VehicleModel): void {
-  const g = m.body;
-  box(g, 3.2, 1.0, 4.4, 0, 1.2, 0, m.paint);
-  box(g, 2.2, 1.3, 1.9, 0, 2.3, -0.4, m.paint);
-  box(g, 2.25, 0.9, 1.95, 0, 2.4, -0.4, MAT.glass);
-  m.screenSnow = box(g, 2.1, 0.8, 0.06, 0, 2.4, -1.4, MAT.screenSnow);
-  box(g, 2.0, 0.12, 1.7, 0, 3.0, -0.4, MAT.snow);
-  for (const s of [-1, 1]) {
-    box(g, 0.9, 1.0, 5.2, s * 1.65, 0.5, 0, MAT.tyre);
-    box(g, 0.92, 0.12, 5.1, s * 1.65, 1.02, 0, MAT.chrome);
-  }
-  // front blade and rear tiller
-  box(g, 4.6, 1.0, 0.2, 0, 0.6, -3.3, MAT.orange).rotation.x = 0.2;
-  box(g, 4.4, 0.45, 1.0, 0, 0.35, 3.0, MAT.dark);
-  box(g, 4.5, 0.06, 1.2, 0, 0.1, 3.7, MAT.snow);
-  // beacon + lights
-  const bm = new THREE.MeshBasicMaterial({ color: 0xff9a1a, toneMapped: false });
-  box(g, 0.25, 0.2, 0.25, 0.6, 3.15, -0.4, bm);
-  m.blue.push(bm);
-  for (const s of [-1, 1]) {
-    box(g, 0.3, 0.2, 0.05, s * 0.7, 2.9, -1.38, MAT.head);
-    box(g, 0.3, 0.2, 0.05, s * 1.2, 1.4, 2.21, m.tail);
-  }
-  box(g, 1.5, 0.3, 0.02, 0, 1.4, 2.22, labelMat("PISTEBULLIE", "#d22020", "#ffffff"));
-  m.eye.set(-0.4, 2.6, -0.6);
-  m.cam = [12, 5];
-  m.engine.set(0.8, 2.2, 0.8);
-  m.wheelR = 0;
-}
-
 export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
-  const paint = new THREE.MeshLambertMaterial({ color: kind === "police" ? "#f4f6f8" : kind === "taxi" && !color ? "#111214" : color || "#c9ccd1" });
+  const pc = kind === "police" ? "#f4f6f8" : kind === "taxi" && !color ? "#111214" : color || "#c9ccd1";
+  const paint = kind === "kicksled" ? new THREE.MeshLambertMaterial({ color: pc }) : paintMaterial(pc);
   const m: VehicleModel = {
     root, body, frontWheels: [], wheels: [], paint,
     tail: new THREE.MeshBasicMaterial({ color: 0x7a0d0d, toneMapped: false }),
+    head: new THREE.MeshBasicMaterial({ color: 0xb8bcc0, toneMapped: false }),
     blue: [], beam: null, snowParts: [], screenSnow: null, bury: null, eye: new THREE.Vector3(0, 1.3, 0), cam: [7, 2.6], engine: new THREE.Vector3(0, 1, -1.5), wheelR: 0.33,
   };
-  if (kind === "snowmobile") snowmobile(m);
-  else if (kind === "kicksled") kicksled(m);
-  else if (kind === "snowcat") snowcat(m);
-  else carBody(m, kind);
+  if (kind === "kicksled") kicksled(m);
+  else fromShape(m, vehicleShape(kind, carVariant(color)));
   // snow: everything made of MAT.snow scales with the cover; snowed-in cars get a mound on top
   body.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material === MAT.snow) {
@@ -346,10 +302,12 @@ export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel
 
 export function disposeModel(m: VehicleModel): void {
   m.root.traverse((o) => {
-    if (o instanceof THREE.Mesh) o.geometry.dispose();
+    if (o instanceof THREE.Mesh && !o.geometry.userData.shared) o.geometry.dispose();
   });
+  releasePaint(m.paint);
   m.paint.dispose();
   m.tail.dispose();
+  m.head.dispose();
   for (const b of m.blue) b.dispose();
   if (m.beam) (m.beam.material as THREE.Material).dispose();
   m.root.removeFromParent();
@@ -414,4 +372,14 @@ export function setModelSnow(m: VehicleModel, snow: number, screen: number, buri
     const k = 0.6 + 0.4 * snow;
     m.bury.scale.set(1.6 * k, 2.15 * k, 3.3 * k);
   }
+}
+
+/**
+ * (vehicles) Lamps: headlights dim when off, bright enough to bloom at night when on; tail lights (colour already set by
+ * the caller) get the same night boost. `dark` 0 day .. 1 night.
+ */
+export function setModelLights(m: VehicleModel, on: boolean, dark: number): void {
+  if (on) m.head.color.setHex(0xfff4dc).multiplyScalar(1 + 2.6 * dark);
+  else m.head.color.setHex(0xb8bcc0);
+  if (on && dark > 0) m.tail.color.multiplyScalar(1 + 2.2 * dark);
 }

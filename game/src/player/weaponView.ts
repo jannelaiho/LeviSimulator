@@ -59,6 +59,8 @@ export interface WeaponModel {
   hold?: THREE.Vector3;
   /** (guns) muzzle point (model coords) */
   muzzle?: THREE.Vector3;
+  /** (guns) held in both hands: the barrel is laid from the right hand through the left (placeHeld) */
+  twoHand?: boolean;
 }
 
 /** (guns) the barrel lies along the forearm (the arm pose aims it: src/combat/weapons.ts gunPose) */
@@ -147,7 +149,7 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const bolt = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), steel, 0.04, 0.02, -0.02);
       bolt.rotation.z = Math.PI / 2;
       g.add(stock, butt, grip, fore, recv, barrel, scope, bell, bolt);
-      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.91, -0.02) };
+      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.91, -0.02), twoHand: true };
     }
     case "shotgun": {
       const wood = "#4a3020", steel = "#232427";
@@ -158,7 +160,7 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const tube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), steel, 0, 0.38, 0.012);
       const pump = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), "#3a2a1e", 0, 0.32, 0.012);
       g.add(stock, grip, recv, barrel, tube, pump);
-      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.7, -0.02) };
+      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.7, -0.02), twoHand: true };
     }
     case "flaregun": {
       const body = mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), "#ff6a10", 0, 0.05, -0.01);
@@ -174,7 +176,8 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const grip = mesh(new THREE.BoxGeometry(0.03, 0.05, 0.11), "#2b2a28", 0, -0.0, 0.05);
       grip.rotation.x = -0.25;
       g.add(slide, frame, grip);
-      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.17, -0.012) };
+      // (the aimed pistol pose in src/combat/weapons.ts bends the wrist: this is the barrel in the forearm frame there)
+      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: new THREE.Vector3(0.174, -0.941, 0.291).normalize(), muzzle: new THREE.Vector3(0, 0.17, -0.012) };
     }
     case "sign": {
       g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
@@ -271,6 +274,45 @@ function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, loo
   loc(Em, Sm, 0, -UARM, 0, pose.elbowR, 0, 0, "XYZ");
 }
 
+const LSm = new THREE.Matrix4(), LEm = new THREE.Matrix4();
+const GA = new THREE.Vector3(), GU = new THREE.Vector3(), GX = new THREE.Vector3(), GZ = new THREE.Vector3(), GF = new THREE.Vector3(), GL = new THREE.Vector3(), GH = new THREE.Vector3();
+/**
+ * Holder matrix for what is in the right fist (call right after handFrame). Improvised weapons hang off the
+ * forearm frame. Guns are laid along the aim with the sights up: two-handed guns from the right hand through
+ * the left (so both hands stay on it whatever the pose), one-handed ones along the forearm, a relaxed wrist
+ * tipping a hanging gun forward.
+ */
+function placeHeld(h: Holder, pose: Pose, look: Look): void {
+  const mat = h.holder.matrix;
+  mat.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
+  h.holder.matrixWorldNeedsUpdate = true;
+  if (!h.m.hold) return;
+  GH.setFromMatrixPosition(mat);
+  GA.copy(h.m.hold).transformDirection(Em);
+  GF.set(0, 0, -1).transformDirection(R);
+  if (h.m.twoHand) {
+    const bulk = look.bulk ?? 1;
+    loc(LSm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, -(pose.twistL ?? 0), -pose.armOutL, "ZXY");
+    loc(LEm, LSm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
+    GL.set(0, -FARM - 0.03, 0).applyMatrix4(LEm).sub(GH);
+    const sc = look.scale ?? 1;
+    const len = GL.length() / sc;
+    // (only when the left hand is plausibly on the fore-end: other poses keep the forearm hold)
+    if (len > 0.12 && len < 0.6 && GL.dot(GF) > 0) GA.copy(GL).normalize();
+  } else {
+    GA.addScaledVector(GF, 0.8 * (1 - Math.max(0, GA.dot(GF)))).normalize();
+  }
+  GU.set(0, 1, 0).transformDirection(R);
+  GU.addScaledVector(GA, -GU.dot(GA));
+  if (GU.lengthSq() < 1e-4) GU.copy(GF).addScaledVector(GA, -GF.dot(GA));
+  GU.normalize();
+  // model axes: +Y along the barrel, -Z the top of the gun
+  GZ.copy(GU).negate();
+  GX.crossVectors(GA, GZ);
+  const sc = look.scale ?? 1;
+  mat.makeBasis(GX, GA, GZ).scale(_s.set(sc, sc, sc)).setPosition(GH);
+}
+
 interface Holder {
   id: WeaponId;
   m: WeaponModel;
@@ -304,8 +346,8 @@ export class WeaponView {
     h.visible = visible && this.avatar.root.visible;
     if (!h.visible) return;
     this.rightHand(yaw);
-    h.matrix.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
-    h.matrixWorldNeedsUpdate = true;
+    const av = this.avatar as unknown as { pose: Pose; look: Look };
+    placeHeld(this.held, av.pose, av.look);
   }
 
   /** (guns) World position of the held gun's muzzle this frame (null: nothing with a muzzle in hand / hidden). */
@@ -346,8 +388,7 @@ export class WeaponView {
     if (!o) this.indoorHeld.set(fig, (o = this.makeHolder(id, this.indoor)));
     handFrame(x, y, z, yaw, pose, look);
     o.holder.visible = true;
-    o.holder.matrix.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
-    o.holder.matrixWorldNeedsUpdate = true;
+    placeHeld(o, pose, look);
   }
 
   pruneIndoor(seen: Set<number>): void {
@@ -362,8 +403,9 @@ export class WeaponView {
     const m = weaponModel(id);
     const holder = new THREE.Group();
     holder.matrixAutoUpdate = false;
-    // grip to the origin, axis along DIR (guns: along the forearm)
-    Q.setFromUnitVectors(m.axis, m.hold ?? DIR);
+    // grip to the origin, axis along DIR (guns: model axes as they are, placeHeld lays the holder along the aim)
+    if (m.hold) Q.identity();
+    else Q.setFromUnitVectors(m.axis, DIR);
     m.obj.quaternion.copy(Q);
     m.obj.position.copy(m.grip).applyQuaternion(Q).multiplyScalar(-1);
     holder.add(m.obj);
@@ -386,8 +428,7 @@ export class WeaponView {
     if (!o) this.others.set(pid, (o = this.makeHolder(id)));
     handFrame(x, y, z, yaw, pose, look);
     o.holder.visible = true;
-    o.holder.matrix.copy(Em).multiply(M.makeTranslation(0, -FARM - 0.03, -0.01));
-    o.holder.matrixWorldNeedsUpdate = true;
+    placeHeld(o, pose, look);
     out?.set(0, -FARM - 0.03, 0).applyMatrix4(Em);
     return true;
   }

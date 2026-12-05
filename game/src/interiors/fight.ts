@@ -288,16 +288,7 @@ export class BarFight implements IndoorBrawl {
     if (!s || !b || !this.lay) return false;
     if (!b.eject && b.downT <= 0 && (s.interior?.seat ?? -1) >= 0) return false;
     if (b.eject) {
-      // over the bouncer's shoulder, face down, legs kicking
-      resetPose(p);
-      p.rootPitch = -Math.PI / 2;
-      p.rootY = 1.32;
-      p.kneeL = 0.6 + Math.sin(t * 9) * 0.5;
-      p.kneeR = 0.6 - Math.sin(t * 9) * 0.5;
-      p.shL = p.shR = 2.9 + Math.sin(t * 7) * 0.3;
-      p.armOutL = p.armOutR = 0.3;
-      p.elbowL = p.elbowR = 0.4;
-      p.expr = 1;
+      carriedPose(p, t); // (mpsync) shared with remote players being carried out
       d.x += Math.sin(d.yaw) * 0.25;
       d.z += Math.cos(d.yaw) * 0.25;
       this.pFall = null;
@@ -326,8 +317,12 @@ export class BarFight implements IndoorBrawl {
     return false;
   };
 
-  /** Remote player in this room (wire flags: swing bits / knocked down). */
+  /** Remote player in this room (wire flags: swing bits / knocked down / (mpsync) 32 = being carried out). */
   remoteHook(flags: number, p: Pose, t: number): void {
+    if (flags & 32) {
+      carriedPose(p, t);
+      return;
+    }
     if (flags & 32768) {
       crashPose(p, flags & 2 ? 1 : 0, t, flags & 64 ? 0.6 : 0.2);
       return;
@@ -715,4 +710,17 @@ function swingPose(t: Pose, b: BrawlState, time: number): void {
     t.shL = t.shR = 1.5; t.elbowL = t.elbowR = 0.2 + (1 - r) * 1.5; t.armOutL = t.armOutR = 0.12; t.torsoPitch += 0.3 * r;
     t.hipL += 0.4 * r; t.kneeL += 0.3 * r;
   }
+}
+
+/** (barfight, mpsync) over the bouncer's shoulder, face down, legs kicking (local player and remote players). */
+export function carriedPose(p: Pose, t: number): void {
+  resetPose(p);
+  p.rootPitch = -Math.PI / 2;
+  p.rootY = 1.32;
+  p.kneeL = 0.6 + Math.sin(t * 9) * 0.5;
+  p.kneeR = 0.6 - Math.sin(t * 9) * 0.5;
+  p.shL = p.shR = 2.9 + Math.sin(t * 7) * 0.3;
+  p.armOutL = p.armOutR = 0.3;
+  p.elbowL = p.elbowR = 0.4;
+  p.expr = 1;
 }

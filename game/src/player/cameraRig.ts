@@ -1,4 +1,5 @@
 /** Third-person orbit camera with drunk sway. */
+import { prefs } from "../ui/prefs"; // (settings)
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
@@ -120,7 +121,7 @@ export class CameraRig {
 
     // Drunk sway of the camera position
     const d = intox / 100;
-    if (d > 0.15) {
+    if (d > 0.15 && prefs.shake) { // (settings) "Camera sway" off = steady camera
       const a = (d - 0.15) * 1.2;
       cx += Math.sin(time * 0.9) * a;
       cy += Math.sin(time * 1.3 + 1) * a * 0.4;

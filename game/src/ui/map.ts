@@ -41,6 +41,8 @@ export class TrailMap {
   onTeleport: (x: number, z: number, name: string) => void = () => {};
   /** side-panel buttons (main.ts wires them) */
   onAction: (a: "taxi" | "ping" | "arrow") => void = () => {};
+  /** other players to draw (main.ts wires it to the net remotes); `inside` = shown at their building's door */
+  others: () => { nick: string; x: number; z: number; color: string; inside: boolean }[] = () => [];
   /** side panel slot for the "Today in Levi" schedule (src/events mirrors its panel here) */
   readonly schedule: HTMLDivElement;
 
@@ -291,6 +293,29 @@ export class TrailMap {
     }
 
     drawEventMarkers(c, (x, z) => this.toScreen(x, z), 1, labels, S, S); // happenings / pings (src/events)
+
+    // other players: a dot in their jacket colour with the nickname (faded when indoors)
+    c.font = `700 13px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
+    c.textAlign = "center";
+    for (const o of this.others()) {
+      const [ox, oy] = this.toScreen(o.x, o.z);
+      if (ox < -20 || oy < -20 || ox > S + 20 || oy > S + 20) continue;
+      c.globalAlpha = o.inside ? 0.6 : 1;
+      c.fillStyle = o.color;
+      c.strokeStyle = "#fff";
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(ox, oy, 5, 0, Math.PI * 2);
+      c.fill();
+      c.stroke();
+      c.lineWidth = 3;
+      c.strokeStyle = "rgba(0,0,0,0.85)";
+      c.strokeText(o.nick, ox, oy - 9);
+      c.fillStyle = "#fff";
+      c.fillText(o.nick, ox, oy - 9);
+      c.globalAlpha = 1;
+    }
+    c.textAlign = "start";
 
     // Player arrow
     const [x, y] = this.toScreen(this.px, this.pz);

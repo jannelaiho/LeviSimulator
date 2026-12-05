@@ -27,6 +27,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { Coop, type CoopNet } from "./coop";
 import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
 import { QuestTracker } from "./ui";
+import { weather } from "../render/weather"; // (content) aurora strength for the aurora photo quest
 
 /** how many of the nearest quest givers with something new to offer show a "!" */
 const NEAREST_OFFERS = 2;
@@ -89,22 +90,26 @@ const texCache = new Map<string, THREE.Texture>();
 function markTex(mark: string): THREE.Texture {
   let t = texCache.get(mark);
   if (t) return t;
+  // minimal marker in the HUD theme colours (src/ui/style.css: --plate, --sign, --good, --paper)
+  const css = getComputedStyle(document.documentElement);
+  const v = (n: string, fb: string) => css.getPropertyValue(n).trim() || fb;
   const c = document.createElement("canvas");
   c.width = c.height = 128;
   const g = c.getContext("2d")!;
-  const col = mark === "?" ? "#7dff6a" : mark === "!" ? "#ffd21a" : "#ff8ae6";
-  g.fillStyle = "rgba(10,16,30,0.7)";
+  const col = mark === "?" ? v("--good", "#5fca7e") : mark === "!" ? v("--sign", "#ffc400") : v("--paper", "#f4f1e8");
+  g.fillStyle = "rgba(17,22,28,0.55)";
   g.beginPath();
-  g.arc(64, 64, 50, 0, TAU);
+  g.arc(64, 64, 40, 0, TAU);
   g.fill();
   g.strokeStyle = col;
-  g.lineWidth = 7;
+  g.lineWidth = 3;
   g.stroke();
   g.fillStyle = col;
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.font = mark.length === 1 ? "bold 78px system-ui, sans-serif" : "64px system-ui, 'Apple Color Emoji', 'Noto Color Emoji', sans-serif";
-  g.fillText(mark, 64, 70);
+  const glyph = mark === "👥" ? "+" : mark;
+  g.font = `600 54px ${v("--f-display", "system-ui, sans-serif")}`;
+  g.fillText(glyph, 64, 68);
   t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   texCache.set(mark, t);
@@ -156,6 +161,25 @@ function makeDeer(): THREE.Group {
   return g;
 }
 
+/** (content) a chunky ski boot (the "one-booted man" quest), with a pulsing ring so you can spot it. */
+function makeBoot(): THREE.Group {
+  const g = new THREE.Group();
+  const shell = new THREE.MeshLambertMaterial({ color: "#e8402a" });
+  const sole = new THREE.MeshLambertMaterial({ color: "#222" });
+  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.32, 0.24), shell);
+  leg.position.y = 0.2;
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.12, 0.38), shell);
+  foot.position.set(0, 0.06, -0.08);
+  const s = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.4), sole);
+  s.position.set(0, 0, -0.08);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.04, 6, 24), new THREE.MeshBasicMaterial({ color: "#ffd21a" }));
+  ring.rotation.x = Math.PI / 2;
+  g.add(leg, foot, s, ring);
+  g.scale.setScalar(1.6);
+  g.name = "quest-boot";
+  return g;
+}
+
 export class QuestSystem {
   readonly places: QuestPlaces;
   readonly coop: Coop;
@@ -163,6 +187,9 @@ export class QuestSystem {
   private actors = new Actors();
   private tracker: QuestTracker;
   private deer: THREE.Group;
+  private boot: THREE.Group;
+  /** HUD plate rects (refreshed at 4 Hz): giver markers hide behind them */
+  private plates: DOMRect[] = [];
   private group = new THREE.Group();
   private state: SimState | null = null;
   private ctx: QCtx;
@@ -220,7 +247,26 @@ export class QuestSystem {
       }
     }
     const P = o.events.places;
+    // (content) bars for the pub crawl, the gondola top station, a terrain park
+    const bars = f.venues.filter((v) => v.kind === "bar").sort((a, b) => (a.id < b.id ? -1 : 1)).map((v) => ({ x: v.door[0], z: v.door[1], id: v.id }));
+    let gondTop: Pt2 = summit;
+    gd = 1e9;
+    for (const l of f.lifts) {
+      if (l.type !== "gondola") continue;
+      const d = d2(l.points[0][0], l.points[0][1], gond.x, gond.z);
+      if (d < gd) {
+        gd = d;
+        const e = l.points[l.points.length - 1];
+        gondTop = { x: e[0], z: e[1] };
+      }
+    }
+    const park = f.pistes.find((q) => q.type === "snow_park" && q.points.length);
+    const funPark = park ? { x: park.points.reduce((a, q) => a + q[0], 0) / park.points.length, z: park.points.reduce((a, q) => a + q[1], 0) / park.points.length } : null;
     this.places = {
+      bars,
+      gondolaTop: gondTop,
+      funPark,
+      village: { x: village.x, z: village.z },
       gondola: gond,
       summit: { x: summit.x, z: summit.z },
       summitCafe: door(nearestVenue(["cafe", "restaurant"], summit.x, summit.z, 400)),
@@ -264,6 +310,7 @@ export class QuestSystem {
       herder: { ...nudge(P.field.stand[0] + 4, P.field.stand[1] + 3), yaw: 1 },
       instructor: { ...nudge(front.x + (gond.x - front.x) * 0.4, front.z + (gond.z - front.z) * 0.4 + 4), yaw: yawOf(front.x - gond.x, front.z - gond.z) },
       teemu: { ...nudge(village.x + 30, village.z + 30), yaw: 0 },
+      guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 }, // (content) next to the reindeer field
     };
     const md = o.mokkiDoor?.();
     if (md) spots.teemu = { ...nudge(md.x - Math.sin(md.yaw) * 2.6 + Math.cos(md.yaw) * 1.2, md.z - Math.cos(md.yaw) * 2.6 - Math.sin(md.yaw) * 1.2), yaw: md.yaw + Math.PI };
@@ -277,6 +324,9 @@ export class QuestSystem {
     this.deer = makeDeer();
     this.deer.visible = false;
     this.group.add(this.deer);
+    this.boot = makeBoot();
+    this.boot.visible = false;
+    this.group.add(this.boot);
     this.group.name = "quests";
     o.scene.add(this.group);
     (o.npcs as unknown as { extras?: ((c: unknown) => void)[] }).extras?.push(this.actors.draw as (c: unknown) => void);
@@ -303,6 +353,12 @@ export class QuestSystem {
       toast: (t, k) => o.toast(t, k),
       sayAt: (x, z, text, who) => this.sayAt(x, z, text, who),
       follow: (r, speed, lost) => this.follow(r, speed, lost),
+      aurora: 0,
+      free: (x, z) => {
+        this.v.set(x, 0, z);
+        for (let i = 0; i < 4 && w.collide(this.v, 0.8); i++);
+        return { x: this.v.x, z: this.v.z };
+      },
     };
 
     this.coop = new Coop(o.net ?? null, {
@@ -424,6 +480,7 @@ export class QuestSystem {
     c.contestWon = L.contest && !contest && s.stats.money > L.money + 30;
     c.selfie = selfies > L.selfies;
     c.blackout = !!s.blackout && !L.blackout;
+    c.aurora = weather.aurora;
     const h = this.o.events.rules.around(s.time).find((e) => e.kind === "celeb" && e.end > s.time && Math.floor(e.start / 1440) === Math.floor(s.time / 1440));
     c.celebToday = !!h;
     c.celebPos = null;
@@ -762,6 +819,7 @@ export class QuestSystem {
       const gy = w.heightAt(g.rx, g.rz);
       if (dc < 260) {
         const a = this.actors.get(`quest:${g.id}`, GIVERS[g.id].outfit, g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local", (l) => {
+          if (g.id === "guide") l.hatType = 1; // (content)
           if (g.id === "herder") l.hatType = 2;
         });
         g.actor = a;
@@ -782,13 +840,40 @@ export class QuestSystem {
           g.sprite.material.map = markTex(mark);
           g.sprite.material.needsUpdate = true;
         }
-        const sc = Math.max(0.85, Math.min(4, dc * 0.028));
+        const sc = Math.max(0.45, Math.min(1.8, dc * 0.012));
         g.sprite.scale.set(sc, sc, 1);
-        g.sprite.position.set(g.rx, gy + 2.3 + sc * 0.5 + Math.sin(this.time * 3 + g.x) * 0.08, g.rz);
+        g.sprite.position.set(g.rx, gy + 2.25 + sc * 0.5, g.rz);
+        // never sit on top of a HUD plate
+        if (this.plates.length) {
+          this.v.copy(g.sprite.position).project(camera);
+          const x = (this.v.x * 0.5 + 0.5) * innerWidth, y = (-this.v.y * 0.5 + 0.5) * innerHeight;
+          if (this.plates.some((r) => x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12)) g.sprite.visible = false;
+        }
       }
       if (mark && !hidden) eventMarkers.push({ x: g.rx, z: g.rz, icon: mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗", label: GIVERS[g.id].label, active: mark !== "!", kind: "quest" });
     }
+    // (content) quest extras: stranded safari tourists, the one-booted guest…
+    if (!indoors) {
+      this.ctx.s = s;
+      for (const r of q.active) {
+        const def = QUEST_BY_ID.get(r.id);
+        for (const e of def?.extras?.(r, this.ctx) ?? []) {
+          if (d2(cam.x, cam.z, e.x, e.z) > 260) continue;
+          const a = this.actors.get(`quest-x:${e.key}`, e.outfit, e.role);
+          this.actors.set(a, e.x, w.heightAt(e.x, e.z), e.z, yawOf(p.x - e.x, p.z - e.z), e.act, 0);
+        }
+      }
+    }
     this.actors.end();
+
+    // (content) the flying ski boot
+    let bootAt: Pt2 | null = null;
+    for (const r of q.active) bootAt ??= QUEST_BY_ID.get(r.id)?.boot?.(r) ?? null;
+    this.boot.visible = !!bootAt && !indoors;
+    if (bootAt) {
+      this.boot.position.set(bootAt.x, w.heightAt(bootAt.x, bootAt.z) + 0.12 + Math.abs(Math.sin(this.time * 2)) * 0.05, bootAt.z);
+      this.boot.rotation.set(0.3, this.time * 0.8, 0.5);
+    }
 
     // the escaped reindeer
     const deerRun = q.active.find((r) => QUEST_BY_ID.get(r.id)?.deer);
@@ -808,6 +893,9 @@ export class QuestSystem {
     this.hudT += dt;
     if (this.hudT > 0.25 || dt === 0) {
       this.hudT = 0;
+      this.plates = [...this.o.hudRoot.querySelectorAll(".hud-tl, .hud-tr, .hud-bl, .hud-money, .hud-fun")]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
       const doneN = QUESTS.filter((d) => q.done[d.id] !== undefined).length;
       this.tracker.set(
         focus && !hidden

@@ -160,6 +160,8 @@ export interface SimState {
   pee?: import("./pee").PeeState;
   /** (outgames) ice fishing gear / catch / records, mölkky (sim/minigames.ts; old saves lack it) */
   minigames?: import("./minigames").MinigameState;
+  /** (shotski) shot ski rounds + NPC invitations (sim/shotski.ts; old saves lack it) */
+  shotski?: import("./shotski").ShotSkiState;
 }
 
 /** Continuous input sampled each tick. */
@@ -229,4 +231,6 @@ export type Command =
   /** (bargames) darts / arm wrestling result (sim/bargames.ts) */
   | import("./bargames").BarGameCommand
   /** (outgames) ice fishing + mölkky (sim/minigames.ts) */
-  | { type: "minigame"; cmd: import("./minigames").MinigameCommand };
+  | { type: "minigame"; cmd: import("./minigames").MinigameCommand }
+  /** (shotski) order / join / Space timing on a shot ski (sim/shotski.ts) */
+  | { type: "shotski"; cmd: import("./shotski").ShotSkiCommand };

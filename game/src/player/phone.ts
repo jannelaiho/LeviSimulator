@@ -41,7 +41,7 @@ export interface PhoneOptions {
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
 }
 
-type App = "home" | "taxi" | "friends" | "selfie";
+type App = "home" | "taxi" | "friends" | "selfie" | "extra"; // (profiles) extra = an app another module plugs in
 
 const CSS = `
 .ph{position:absolute;right:24px;top:50%;transform:translateY(-50%);width:300px;height:560px;max-height:92vh;display:none;flex-direction:column;box-sizing:border-box;
@@ -119,6 +119,8 @@ export class Phone {
   private sfFilter: HTMLSpanElement;
   private flash: HTMLDivElement;
   private app: App | null = null;
+  /** (profiles) a 5th app plugged in from outside (the character sheet, src/profiles) */
+  extraApp: { name: string; sub: string; color: string; title: string; foot: string; render: (body: HTMLElement) => void } | null = null;
   private refreshT = 0;
   private taxiFilter = "";
   /** mirrored chat lines (from net.chat.log) */
@@ -132,6 +134,8 @@ export class Phone {
   lastShot: string | null = null;
   /** download the PNG on snap (tests switch it off) */
   download = true;
+  /** (social) fills the "Together" section of WhatsSnow (src/social): what everyone is doing, Go / Invite */
+  together?: (el: HTMLElement) => void;
 
   constructor(private o: PhoneOptions) {
     if (!document.getElementById("phone-css")) {
@@ -242,8 +246,8 @@ export class Phone {
     }
     if (this.app === "selfie") return this.selfieKey(code);
     if (this.app === "home") {
-      const m = /^(Digit|Numpad)([1-4])$/.exec(code);
-      if (m) {
+      const m = /^(Digit|Numpad)([1-5])$/.exec(code); // (profiles) 5 = extraApp
+      if (m && (m[2] !== "5" || this.extraApp)) {
         this.launch(Number(m[2]));
         return true;
       }
@@ -266,6 +270,7 @@ export class Phone {
     if (n === 1) this.show("taxi");
     else if (n === 2) this.show("friends");
     else if (n === 3) this.show("selfie");
+    else if (n === 5 && this.extraApp) this.show("extra"); // (profiles)
     else if (n === 4) {
       this.close();
       this.o.toggleMap(true);
@@ -306,6 +311,9 @@ export class Phone {
       case "taxi":
         this.renderTaxi(full);
         break;
+      case "extra": // (profiles)
+        if (full && this.extraApp) this.extraApp.render(this.frame(this.extraApp.title, this.extraApp.foot));
+        break;
       case "friends":
         this.renderFriends(full);
         break;
@@ -325,9 +333,10 @@ export class Phone {
       ["🤳", "Frostagram", "selfie", "#d6336c"],
       ["🗺️", "Moogle Maps", "map · events", "#1f5fae"],
     ];
+    if (this.extraApp) apps.push(["", this.extraApp.name, this.extraApp.sub, this.extraApp.color]); // (profiles)
     this.scr.innerHTML =
       `<div class="ph-home">${apps.map(([i, n, sub, bg], k) => `<button class="ph-app" data-n="${k + 1}"><i style="background:${bg}" data-l="${n[0]}"></i><b>${k + 1} · ${n}</b><small>${sub}</small></button>`).join("")}</div>` +
-      `<div class="ph-foot" style="margin-top:auto">1–4 open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
+      `<div class="ph-foot" style="margin-top:auto">1–${apps.length} open · ↑/↓ Enter · Esc / O close<br>"No signal on the fell. Full signal in the bar."</div>`;
     this.scr.querySelectorAll<HTMLButtonElement>(".ph-app").forEach((b) => (b.onclick = () => this.launch(Number(b.dataset.n))));
   }
 
@@ -462,6 +471,8 @@ export class Phone {
       : `<div class="ph-card">${online ? "Nobody else online in this room. Forever alone, but with reindeer." : "Offline. Turn on “Play online” on the title screen to see friends."}</div>`;
     rows = `<div class="ph-sec">Online · ${online ? fr.length + 1 : 0}</div>` + rows;
     if (!full) {
+      const tg = this.scr.querySelector<HTMLElement>(".ph-together"); // (social)
+      if (tg) this.together?.(tg);
       const el = this.scr.querySelector(".ph-friends");
       if (el && el.innerHTML !== rows) {
         el.innerHTML = rows;
@@ -471,11 +482,14 @@ export class Phone {
     }
     const body = this.frame("💬 WhatsSnow", "Click a friend: taxi to them · arrow = direction from where you face");
     body.innerHTML =
+      `<div class="ph-together" style="display:flex;flex-direction:column;gap:5px"></div>` + // (social)
       `<div class="ph-friends" style="display:flex;flex-direction:column;gap:5px">${rows}</div>` +
       `<button class="ph-btn" data-ping>📍 Ping my location ("meet me here")</button>` +
       `<div class="ph-sec">Chat</div><div class="ph-log"></div>` +
       `<div class="ph-in"><input type="text" placeholder="${online ? "Message everyone…" : "Offline (reindeer only)"}" maxlength="140"><button class="ph-btn" data-send>Send</button></div>`;
     this.wireFriendRows(fr);
+    const tg = body.querySelector<HTMLElement>(".ph-together"); // (social)
+    if (tg) this.together?.(tg);
     body.querySelector<HTMLButtonElement>("[data-ping]")!.onclick = () => this.ping();
     const input = body.querySelector("input")!;
     const send = () => {

@@ -25,7 +25,8 @@ import type { CarPose } from "../net/remotes";
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
 import { DriveHud, type TaxiDest } from "./hud";
-import { disposeModel, makeVehicleModel, Runner, setModelSnow, type VehicleModel } from "./models";
+import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, type VehicleModel } from "./models";
+import { vehicleLighting } from "./vehicleLook"; // (vehicles)
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, type NpcCar } from "./npcBridge";
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
@@ -124,6 +125,10 @@ export class DriveSystem {
   private dodgeT = 0;
   private time = 0;
   private lastTarget: Target | null = null;
+  /** the taxi destination picker is open (it owns the number keys) */
+  get pickerOpen(): boolean {
+    return this.hud.pickerOpen;
+  }
   private lastTargetT = -1;
   private brush: THREE.Group | null = null;
   /** set by src/drive/impacts.ts: it handles cars vs pedestrians (pushNpcs only does NPC traffic then) */
@@ -558,6 +563,7 @@ export class DriveSystem {
     const w = this.d.world;
     const h = ((hourOfDay(s) % 24) + 24) % 24;
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
+    vehicleLighting(dark); // (vehicles) reflections fade / lamps bloom at night
 
     // props that are gone (taken vehicles, stolen skis)
     const props = propsRegistry.current;
@@ -586,6 +592,7 @@ export class DriveSystem {
       this.place(m, isCur ? pos.x : v.x, isCur ? pos.z : v.z, v.yaw, v.kind, v.steer, isCur ? v.speed : 0, dt);
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // (crash) car alarm blink
+      setModelLights(m, isCur, dark); // (vehicles)
       setModelSnow(m, v.snow ?? 0, v.screen ?? 0, !!v.buried);
       if (m.beam) {
         m.beam.visible = isCur && dark > 0.05;
@@ -618,6 +625,7 @@ export class DriveSystem {
       }
       const c = d.police;
       this.place(this.police, c.x, c.z, c.yaw, "police", 0, c.speed, dt);
+      setModelLights(this.police, true, dark); // (vehicles)
       const on = Math.sin(time * 14) > 0;
       this.police.blue[0].color.setHex(on ? 0x2a4cff : 0x0a0f30);
       this.police.blue[1].color.setHex(on ? 0x0a0f30 : 0x2a4cff);
@@ -652,6 +660,7 @@ export class DriveSystem {
       const t = d.taxi;
       const riding = t.phase === "riding" && p.mode === "drive";
       this.place(this.taxi, riding ? pos.x : t.x, riding ? pos.z : t.z, t.yaw, "taxi", 0, t.speed, dt);
+      setModelLights(this.taxi, true, dark); // (vehicles)
       if (this.taxi.beam) {
         this.taxi.beam.visible = dark > 0.05;
         (this.taxi.beam.material as THREE.MeshBasicMaterial).opacity = 0.5 * dark;

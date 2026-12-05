@@ -12,6 +12,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { Prop } from "./layout";
 import { aimPoint, scoreAt, type Hit } from "./dartboard";
 import { gauss, h01, type BarCtx, type BarGame, type BarUi } from "./bargames";
+import { aimMul } from "../sim/progress"; // (profiles) Darts skill
 
 const NAMES = ["Pekka", "Esa", "Tarja", "Jari", "Hannu", "Sirpa", "Kari", "Raili"];
 const START = 301;
@@ -228,7 +229,7 @@ export class DartsGame implements BarGame {
     const s = this.lastS;
     const intox = s ? s.stats.intox : 0;
     const tired = s && s.stats.energy < 20 ? 0.004 : 0;
-    const sig = 0.0045 + intox * 0.00014 + tired;
+    const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts"); // (profiles) steadier with skill
     const u = this.au + this.sway.u + gauss(this.rnd) * sig;
     const v = this.av + this.sway.v + gauss(this.rnd) * sig - 0.002;
     const from = this.eye(new THREE.Vector3()).addScaledVector(this.right, 0.16).add(this.tmp.set(0, -0.12, 0));

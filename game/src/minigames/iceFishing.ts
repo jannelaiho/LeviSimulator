@@ -8,7 +8,7 @@
  *   - tap W / Space (or click) on the beat of the metronome: good jigs make the fish curious
  *   - a nibble = small twitch (don't strike!), a bite = the rod tip dips + a "tick": strike right away
  *   - reel: hold W / Space to wind in, let go when the line strains (tension), but don't leave it slack
- * Fingers freeze while sitting (warmth drains too); Esc stands up. Q near people shows off the catch;
+ * Sit as long as you like; Esc stands up. Q near people shows off the catch;
  * restaurant kitchens buy it (E indoors). A few NPC ice fishers sit on buckets around the camp for company.
  */
 import * as THREE from "three";
@@ -22,6 +22,7 @@ import { idlePose, seatedPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
+import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
 
 const HOLE_LIFE = 900; // s
 const MAX_HOLES = 14;
@@ -155,8 +156,6 @@ export class IceFishing implements Minigame {
   private surgeT = 0;
   private surgeCd = 2;
   private reeling = false;
-  private fingers = 100;
-  private coldAcc = 0;
   private showT = 0;
   private drillT = 0;
   private lastFish: Hooked | null = null;
@@ -517,6 +516,7 @@ export class IceFishing implements Minigame {
     dz /= d;
     const yaw = Math.atan2(-dx, -dz);
     this.c.commands.push({ type: "teleport", x: h.x - dx * SIT_DIST, z: h.z - dz * SIT_DIST, yaw });
+    this.c.rig.yaw = yaw; // (minigames) camera behind you, looking at the hole
     this.hole = h.own ?? { x: h.x, z: h.z, y: h.y, age: 0, g: null };
     if (h.own) h.own.age = 0;
     this.begin(s);
@@ -526,7 +526,6 @@ export class IceFishing implements Minigame {
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
     this.ui.help.innerHTML = "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up";
-    this.fingers = Math.max(this.fingers, 30);
     this.c.rig.dist = 3.4;
   }
 
@@ -553,8 +552,6 @@ export class IceFishing implements Minigame {
     this.ui.el.classList.remove("show");
     this.rod.visible = this.lineObj.visible = this.auger.visible = this.bucket.visible = false;
     this.c.rig.dist = 6;
-    if (this.coldAcc > 0.5) this.c.commands.push({ type: "minigame", cmd: { a: "cold", secs: this.coldAcc } });
-    this.coldAcc = 0;
   }
 
   private say(text: string, t = 2.2): void {
@@ -690,10 +687,7 @@ export class IceFishing implements Minigame {
   // ------------------------------------------------------------------ frame
   update(dt: number, s: SimState, camPos: THREE.Vector3): void {
     this.updateWorld(dt, camPos);
-    if (!this.active) {
-      this.fingers = Math.min(100, this.fingers + dt * 5);
-      return;
-    }
+    if (!this.active) return;
     const p = s.player;
     if (s.blackout || p.mode !== "walk" || s.interior || s.ice?.swim || p.fall) {
       this.quit();
@@ -703,20 +697,6 @@ export class IceFishing implements Minigame {
     this.t += dt;
     this.flashT -= dt;
     const now = performance.now() / 1000;
-    // cold: fingers stiffen while sitting still on the ice
-    if (this.phase !== "drill") {
-      this.fingers -= dt * 0.9;
-      this.coldAcc += dt;
-      if (this.coldAcc >= 6) {
-        this.c.commands.push({ type: "minigame", cmd: { a: "cold", secs: this.coldAcc } });
-        this.coldAcc = 0;
-      }
-      if (this.fingers <= 0) {
-        this.c.toast("Your fingers are frozen to the rod. Stand up, stamp your feet, have a glögi.", "bad");
-        this.quit();
-        return;
-      }
-    }
     switch (this.phase) {
       case "drill": {
         this.drillT += dt;
@@ -757,7 +737,7 @@ export class IceFishing implements Minigame {
           } else {
             this.forceBiteNext = false;
             this.phase = "bite";
-            this.biteT = 0.62;
+            this.biteT = 0.62 * biteMul(this.c.getState()); // (profiles) a longer strike window with skill
             audio.play("toast", null, { bus: "ui", gain: 0.6, variant: 1 } as never);
           }
         }
@@ -931,7 +911,6 @@ export class IceFishing implements Minigame {
       t.elbowL = t.elbowR = 0.3;
       t.expr = 2;
     }
-    if (this.fingers < 25) t.crouch += Math.sin(time * 40) * 0.005; // shivering
     return 12;
   }
 
@@ -1049,11 +1028,10 @@ export class IceFishing implements Minigame {
       g.fillRect(rx, y + 4, (rw * clamp(v, 0, 100)) / 100, 9);
     };
     bar(60, "Fish interest", this.attraction, "#4fd8ff");
-    bar(86, "Fingers", this.fingers, this.fingers < 25 ? "#ff6a5a" : "#ffd21a");
     if (this.phase === "reel") {
       const tc = this.tension > 80 ? "#ff3b2a" : this.tension > 55 ? "#ffb02a" : "#7dff6a";
-      bar(114, `Line tension${this.slack > 1 ? " — SLACK!" : ""}`, this.tension, tc);
-      bar(140, `Line out ${this.line.toFixed(1)} m`, (this.line / (this.depth + 6)) * 100, "#c9b3e0");
+      bar(88, `Line tension${this.slack > 1 ? " — SLACK!" : ""}`, this.tension, tc);
+      bar(114, `Line out ${this.line.toFixed(1)} m`, (this.line / (this.depth + 6)) * 100, "#c9b3e0");
     }
     if (this.phase === "bite") {
       g.fillStyle = "#ff4f4f";

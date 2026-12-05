@@ -153,36 +153,97 @@ interface GunPose {
   armOutL: number;
   twistL: number;
   torsoYaw: number;
+  torsoPitch: number;
   headPitch: number;
+  headYaw: number;
 }
 /**
+ * Arm keyframes [shR, elbowR, armOutR, twistR, shL, elbowL, armOutL, twistL], solved offline against the rig's
+ * arm chain (src/npc/rig.ts) so the hands land on the gun: long guns have the butt in the right shoulder
+ * pocket, the right hand on the grip and the left under the fore-end (src/player/weaponView.ts lays the
+ * barrel from the right hand through the left); the pistol is held out in the right hand, the left cupping it.
+ * AIM rows are at the pitches in GUN_PITCH (with the torso leaning part of the way, GUN_TORSO).
+ */
+type ArmRow = readonly [number, number, number, number, number, number, number, number];
+const GUN_PITCH = [-0.7, -0.35, 0, 0.45, 0.9] as const;
+const GUN_ARMS: Record<"rifle" | "shotgun" | "pistol", { low: ArmRow | null; aim: readonly ArmRow[]; yaw: number; lean: readonly [number, number] }> = {
+  rifle: {
+    low: [0.604, 1.459, 0.467, 0.908, 0.77, 0.727, 0.149, 1.083],
+    aim: [
+      [0.837, 1.364, 0.198, 0.945, 0.978, 0.586, 0.052, 0.683],
+      [0.904, 1.366, 0.097, 0.885, 1.111, 0.533, -0.048, 0.529],
+      [1.075, 1.375, 0.136, 0.873, 1.31, 0.435, -0.204, 0.618],
+      [1.236, 1.428, 0.07, 0.787, 1.603, 0.505, 0.016, 0.664],
+      [1.386, 1.511, -0.024, 0.724, 1.936, 0.464, 0.114, 0.76],
+    ],
+    yaw: -0.5,
+    lean: [0.5, 0.35],
+  },
+  shotgun: {
+    low: [0.608, 1.465, 0.477, 0.91, 0.804, 0.374, 0.06, 0.974],
+    aim: [
+      [0.711, 1.515, 0.197, 0.836, 1.056, 0.35, -0.001, 0.605],
+      [0.948, 1.518, 0.327, 0.84, 1.316, 0.087, -0.331, 0.345],
+      [0.921, 1.534, 0.089, 0.774, 1.456, 0.054, -0.921, 0.308],
+      [1.132, 1.577, 0.093, 0.708, 1.769, 0.135, 0.222, 0.528],
+      [1.289, 1.654, 0.03, 0.635, 2.016, 0.281, 0.062, 0.9],
+    ],
+    yaw: -0.5,
+    lean: [0.5, 0.35],
+  },
+  pistol: {
+    low: null,
+    aim: [
+      [0.519, 1.052, 0.249, 0.648, 0.87, 1.067, 0.1, 1.713],
+      [0.899, 0.805, 0.099, 0.535, 1.012, 1.014, 0.029, 1.432],
+      [1.202, 0.626, -0.144, 0.505, 1.202, 0.94, -0.145, 1.336],
+      [1.578, 0.495, 0.028, 0.569, 1.605, 0.924, -0.046, 1.336],
+      [1.901, 0.295, 0.195, 0.409, 1.928, 0.77, 0.158, 1.171],
+    ],
+    yaw: 0,
+    lean: [0.3, 0.3],
+  },
+};
+const ARM_KEYS = ["shR", "elbowR", "armOutR", "twistR", "shL", "elbowL", "armOutL", "twistL"] as const;
+const _row = [0, 0, 0, 0, 0, 0, 0, 0];
+
+/**
  * Holding a gun: low ready (aim 0) .. shouldered and pointing where you look (aim 1). pitch = aim elevation
- * (rad, + = up). The gun lies along the right forearm (src/player/weaponView.ts), so the forearm angle is the
- * barrel angle: shoulder + elbow flexion = PI/2 is level.
+ * (rad, + = up). Long guns and the pistol use the solved keyframes above; the flare gun is held out one-handed.
  */
 export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   const k = Math.max(0, Math.min(1, aim));
-  const up = Math.max(-0.7, Math.min(0.9, pitch)) * k;
+  const pc = Math.max(-0.7, Math.min(0.9, pitch));
   const L = (a: number, b: number) => a + (b - a) * k;
-  if (id === "flaregun" || id === "pistol") {
+  if (id === "flaregun") {
     // one hand: hanging by the side, or arm straight out
+    const up = pc * k;
     p.shR = L(0.25, 1.5 + up);
     p.elbowR = L(0.45, 0.05);
     p.armOutR = L(0.12, -0.05);
     p.twistR = 0;
+    p.headPitch = L(p.headPitch, -pc * 0.8);
     return;
   }
-  p.shR = L(0.55, 1.25 + up);
-  p.elbowR = L(0.6, 0.3);
-  p.armOutR = L(-0.05, -0.32);
-  p.twistR = 0;
-  // the left hand under the fore-end
-  p.shL = L(0.95, 1.4 + up);
-  p.elbowL = L(0.75, 0.45);
-  p.armOutL = L(-0.45, -0.55);
-  p.twistL = 0;
-  p.torsoYaw = L(0, 0.12);
-  p.headPitch = L(p.headPitch, -up * 0.6 + 0.08);
+  const g = GUN_ARMS[id];
+  let i = 0;
+  while (i < GUN_PITCH.length - 2 && pc > GUN_PITCH[i + 1]) i++;
+  const f = (pc - GUN_PITCH[i]) / (GUN_PITCH[i + 1] - GUN_PITCH[i]);
+  const a = g.aim[i], b = g.aim[i + 1];
+  for (let j = 0; j < 8; j++) _row[j] = a[j] + (b[j] - a[j]) * f;
+  const lean = -pc * (pc < 0 ? g.lean[0] : g.lean[1]);
+  for (let j = 0; j < 8; j++) {
+    const key = ARM_KEYS[j];
+    // (the pistol's low ready is the right arm hanging, the gun pointed at the snow; the left arm keeps swinging)
+    const lo = g.low ? g.low[j] : j < 4 ? [0.25, 0.45, 0.12, 0][j] : p[key];
+    p[key] = lo + (_row[j] - lo) * k;
+  }
+  const yaw = L(g.low ? g.yaw * 0.6 : 0, g.yaw);
+  p.torsoYaw = yaw;
+  p.torsoPitch = L(p.torsoPitch, lean);
+  // look along the barrel (cheek on the stock), facing forward over the bladed shoulders
+  p.headYaw = L(p.headYaw, -yaw);
+  p.headPitch = L(p.headPitch, -pc - lean + (g.low ? 0.12 : 0.04));
 }
 
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);

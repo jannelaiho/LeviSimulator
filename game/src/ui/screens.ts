@@ -38,7 +38,7 @@ export class TitleScreen {
        <div class="buttons">
          ${hasSave ? `<button class="btn primary" data-a="continue">Continue trip</button><button class="btn" data-a="new">New trip</button>` : `<button class="btn primary" data-a="new">Click to start</button>`}
        </div>
-       <p style="margin-top:22px">Levi Simulator — click to start · H for controls</p>
+       <p style="margin-top:22px">H controls · M map · O phone</p>
        <div class="title-slot"></div>
        <div class="fine">${attribution.join("<br>")}<br>Real places, parody businesses, made-up events. Any resemblance to real bars, hotels or restaurants is purely satirical. Unofficial fan project. Please drink responsibly — unlike your character.</div>`,
     );
@@ -68,13 +68,15 @@ export class HelpScreen {
     // Short on purpose: the prompt at the bottom of the screen always says what E / Q do right now.
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run · on skis: W pushes, S brakes · in a car: drive"],
-      ["Space", "Jump · handbrake"],
+      ["Space", "Jump · handbrake · shot ski: drink on \"now\""],
       ["E / hold E", "Do the obvious thing (enter, talk, ride, get in, pick up) · hold: brush / push a car"],
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put down"],
-      ["F / G", "Punch (hold F: haymaker) · shove · with a gun: G aim, F fire"],
-      ["Y / I", "Hold: emotes · equipment"],
-      ["O / M", "Phone (taxi, friends, selfie, tow) · map & events"],
+      ["F / G", "Punch (hold F: haymaker) · shove · gun: G aim, F fire (hold for more)"],
+      ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use equipment slot"],
+      ["O / M", "Phone (taxi, friends, selfie, tow, profile & skills) · map & events"], // (profiles) 5 · Profile
       ["T", "Chat"],
+      ["U / K", "Online: go to / skip what other players are up to · accept / decline an invite (invite them: phone → WhatsSnow)"], // (social)
+      ["E at a game", "Darts & arm wrestling (bar games room) · ice fishing (lake hut) · mölkky (by the square) · Esc quits"], // (minigames)
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];

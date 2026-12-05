@@ -3,6 +3,7 @@
  *
  *   hold Y (or Tab)      emote wheel: mouse / WASD / 1–8 to pick, release the key (or click) to play
  *   hold I (Shift+Tab)  equipment wheel: drink, smoke, weapon, hands free, phone, butt-slide, skis
+ *   1–8 (wheel closed)  use that equipment slot directly (same order, clockwise from the top)
  *
  * Emotes are cosmetic (no sim state): a pose overlay on the avatar (outdoors: Avatar.emote, indoors:
  * InteriorSystem.playerOverlay), a speech bubble, and bits in the wire state so other players see them
@@ -43,6 +44,8 @@ export interface WheelsOptions {
   /** the phone (src/player/phone.ts); falls back to the map */
   openPhone?: () => void;
   toast: (text: string) => void;
+  /** something else wants the number keys right now (taxi picker…): no equipment hotkeys */
+  digitsBusy?: () => boolean;
 }
 
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
@@ -129,6 +132,7 @@ export class Wheels {
     if (code === "KeyY") return this.openWheel("emote", code), true;
     if (code === "Tab") return this.openWheel(shift ? "equip" : "emote", code), true; // old alias
     if (code === "KeyI") return this.openWheel("equip", code), true;
+    if (this.hotkey(code)) return true;
     if (this.cur && MOVE_KEYS.has(code)) this.stop();
     return false;
   }
@@ -277,6 +281,17 @@ export class Wheels {
   }
 
   // ------------------------------------------------------------------ equipment
+
+  /** Number keys with the wheel closed: use equipment slot n straight away. True = consumed. */
+  private hotkey(code: string): boolean {
+    const m = /^(?:Digit|Numpad)([1-8])$/.exec(code);
+    if (!m || this.o.digitsBusy?.()) return false;
+    const slot = this.equipSlots(this.o.getState())[Number(m[1]) - 1];
+    if (!slot) return false;
+    if (slot.disabled || !slot.run) this.o.toast(slot.sub ? `${slot.label}: ${slot.sub}` : slot.label);
+    else slot.run();
+    return true;
+  }
 
   /** What you can equip / use right now (greyed when you don't have it). Only existing commands. */
   private equipSlots(s: SimState): EquipSlot[] {

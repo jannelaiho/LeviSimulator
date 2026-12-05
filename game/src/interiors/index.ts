@@ -34,11 +34,13 @@ import { buildInterior, type BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
 import { InteriorLife, dancePose, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
+import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
 import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
 import { BarFight } from "./fight"; // (barfight) fights in bars / clubs / restaurants
+import { toLook } from "../net/identity"; // (mpsync) stand-in bouncer carrying a remote player out
 
 /** drinking games offered at an indoor bar counter (sim/party.ts) */
 const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
@@ -98,6 +100,8 @@ export interface IndoorFigure {
 
 // net flag bits (mirrors src/net/protocol.ts F; kept local to avoid a hard dependency)
 const NF = { seated: 16, dance: 256, sing: 512, sleep: 1024, plunge: 2048, cup: 4096 };
+/** (mpsync) outfit of the stand-in bouncer drawn under a remote player who is being carried out */
+let BOUNCER_LOOK: Look | null = null;
 
 const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   toilet: [
@@ -149,7 +153,7 @@ export class InteriorSystem {
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
   private remoteBatch = new CharacterBatch(44, "interior-remotes");
-  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number; x: number; y: number; z: number; yaw: number; look: Look; flags: number }>();
+  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number; x: number; y: number; z: number; yaw: number; look: Look; flags: number; carrier?: { pose: Pose; phase: number; x: number; z: number } }>();
   /**
    * Called at the end of frame() while inside, once everybody is posed: hand-held props (weapons,
    * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
@@ -964,7 +968,25 @@ export class InteriorSystem {
       // held weapon (flags bits 16..19): carried in the right fist (the mesh: src/player/crime.ts via afterDraw)
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
-      if (c.flags & (8192 | 16384 | 32768)) this.fight.remoteHook(c.flags, p, time); // (barfight) swinging / knocked down (net F.swingA/B, F.down)
+      if (!busy) remoteSkiPose(r.id, p, time); // (shotski) gripping / tipping a shot ski
+      if (c.flags & (32 | 8192 | 16384 | 32768)) this.fight.remoteHook(c.flags, p, time); // (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
+      if (c.flags & 32) {
+        // (mpsync) being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.
+        const k = (rp.carrier ??= { pose: newPose(), phase: 0, x: c.x, z: c.z });
+        const step = Math.min(0.5, Math.hypot(c.x - k.x, c.z - k.z));
+        k.x = c.x;
+        k.z = c.z;
+        k.phase = (k.phase + stridePhase(step, 2.4)) % (Math.PI * 200);
+        if (step > 0.002) walkPose(k.pose, k.phase, 2.4);
+        else idlePose(k.pose, time, 2, r.id);
+        k.pose.shL = k.pose.shR = 2.6; // hands up on the load
+        k.pose.elbowL = k.pose.elbowR = 1.2;
+        rb.add(c.x, c.y, c.z, c.yaw + Math.PI, k.pose, (BOUNCER_LOOK ??= toLook([0x1c1f26, 0x15171c, 0x111111, 0x111111, 0x2a2a2a, 3, 0])), 0);
+        cx += Math.sin(c.yaw) * 0.25;
+        cz += Math.cos(c.yaw) * 0.25;
+        headY = c.y + 2.25;
+      } else if (rp.carrier) rp.carrier = undefined;
+      if (c.flags & 32768 && !(c.flags & 32)) headY = y + 0.9; // (mpsync) knocked down: tag just above the body, not in the air
       rb.add(cx, y, cz, c.yaw, p, look, 0);
       rp.x = cx;
       rp.y = y;
@@ -1051,6 +1073,10 @@ export class InteriorSystem {
   }
   get npcCount(): number {
     return this.life.count;
+  }
+  /** (shotski) the room's people + the local figure's pose hooks (src/player/shotski.ts) */
+  get lifeView(): InteriorLife {
+    return this.life;
   }
 }
 

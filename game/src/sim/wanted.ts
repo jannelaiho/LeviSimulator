@@ -43,6 +43,29 @@ export interface WantedState {
   spotted?: boolean;
   /** the officers just want a word (they walk up and talk, src/player/policeTalk.ts); false = a real chase */
   talk?: boolean;
+  /** (police) an arrest being played out in the world (sim/brawl.ts stepBust); the pursuit stays on until it ends */
+  bust?: BustState | null;
+}
+
+/**
+ * (police) The booking after an arrest, played out where you stand instead of a cut: cuffed ("cuff"), walked
+ * to the side of the poliisi van ("walk", only when it's close), the talk + fine ("talk"), cuffs off
+ * ("release"). The player has no control meanwhile; the officers (src/npc/police.ts) hold on to you.
+ */
+export interface BustState {
+  stage: "cuff" | "walk" | "talk" | "release";
+  /** seconds in the stage */
+  t: number;
+  /** where you're walked to (beside the van); null = booked on the spot */
+  tx: number | null;
+  tz: number | null;
+  /** € fine (charged when the talk starts) and what for */
+  fine: number;
+  why: string;
+  /** charged already / the part that got invoiced */
+  paid?: number;
+  /** had a gun on them: the officer takes it during the talk */
+  gun?: boolean;
 }
 
 /** Heat at which the wanted level reaches one / three stars. */
@@ -171,6 +194,7 @@ export function clearWanted(s: SimState): void {
   w.t = 0;
   w.handoff = null;
   w.liftMsg = false;
+  w.bust = null; // (police)
   w.arrests++;
   b.heat = 0;
   b.policeComing = false;
@@ -235,6 +259,7 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   }
 
   const busy = !!b.putka || !!s.blackout;
+  if (w.bust) return; // (police) being booked: the pursuit is frozen until the release (sim/brawl.ts stepBust)
   switch (w.phase) {
     case "none":
     case "lost":

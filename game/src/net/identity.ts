@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { Look } from "../npc/rig";
 import { cleanNick, type WireLook } from "./protocol";
+import { wireExtras } from "../profiles/look"; // (profiles)
 
 const KEY = "levisim.net.v1";
 
@@ -27,7 +28,7 @@ export function randomLook(): WireLook {
 
 const col = (n: number) => new THREE.Color(n);
 export function toLook(w: WireLook): Look {
-  return {
+  return wireExtras({ // (profiles) hair / build / height / accent + more skin tones from a character look
     jacket: col(w[0]),
     pants: col(w[1]),
     hat: col(w[2]),
@@ -39,7 +40,7 @@ export function toLook(w: WireLook): Look {
     hatType: (w[6] as 0 | 1 | 2) ?? 0,
     scale: 1,
     bulk: 1.05,
-  };
+  }, w);
 }
 
 export interface Identity {
@@ -57,7 +58,7 @@ export function loadIdentity(): Identity {
   }
   const ident: Identity = {
     nick: cleanNick(id.nick) || randomNick(),
-    look: Array.isArray(id.look) && id.look.length === 7 ? (id.look as WireLook) : randomLook(),
+    look: Array.isArray(id.look) && (id.look.length === 7 || id.look.length === 12) ? /* (profiles) */ (id.look as WireLook) : randomLook(),
     online: id.online !== false,
   };
   saveIdentity(ident);

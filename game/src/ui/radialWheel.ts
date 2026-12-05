@@ -208,7 +208,7 @@ export class RadialWheel {
     if (this.sel >= 0) {
       const w = 360 / n;
       const from = this.sel * w - w / 2;
-      this.hl.style.background = `conic-gradient(from ${from}deg, #ffc400 0deg ${w}deg, transparent ${w}deg)`;
+      this.hl.style.background = `conic-gradient(from ${from}deg, var(--sign) 0deg ${w}deg, transparent ${w}deg)`;
       this.hl.style.opacity = "1";
     } else this.hl.style.opacity = "0";
     this.stick.style.transform = `translate(${this.vx * 0.55}px, ${this.vy * 0.55}px)`;

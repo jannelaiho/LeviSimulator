@@ -1,5 +1,6 @@
 // Graphics quality tiers (Low / Medium / High / Auto), persisted in localStorage.
 // Auto picks a tier from the GPU string, then a short frame-time probe once gameplay starts.
+import { TOUCH } from "../ui/device"; // (mobile)
 
 export type Tier = "low" | "medium" | "high";
 export type TierSetting = Tier | "auto";
@@ -67,7 +68,9 @@ class Quality {
   private autoGuess(): Tier {
     const saved = localStorage.getItem(AUTO_KEY);
     if (saved === "low" || saved === "medium" || saved === "high") return saved;
-    return gpuGuess();
+    const g = gpuGuess();
+    if (TOUCH && g === "high") return "medium"; // (mobile) phones / tablets start at Medium; the probe can drop to Low
+    return g;
   }
 
   // ---- frame-time probe (auto only): call every frame while playing
@@ -87,7 +90,7 @@ class Quality {
     this.probeSum = 0;
     let t = this.tier;
     if (avg > 36) t = t === "high" ? "medium" : "low"; // ~30 fps is fine; only step down below ~28 fps
-    else if (avg < 22 && t === "medium" && localStorage.getItem(AUTO_KEY) !== "medium") t = "high";
+    else if (avg < 22 && t === "medium" && localStorage.getItem(AUTO_KEY) !== "medium" && !TOUCH) t = "high"; // (mobile) never auto-raise on battery
     else this.probeDone = true;
     console.info(`[gfx] auto probe ${avg.toFixed(1)} ms -> ${t}`);
     localStorage.setItem(AUTO_KEY, t);

@@ -7,12 +7,9 @@ import type { WorldQueries } from "./queries";
 import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoints } from "./lights";
 import { Chunked, MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
-import { WallFrame, board, ledge, logEnd, windowKit } from "./buildingTrim";
+import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
+import { ATLAS, Builder, CELL_M, PLAIN_UV, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { yardRange } from "./yards";
-
-const CELL_M = 3;      // one window cell = 3 x 3 m of wall
-const ATLAS = 8;       // atlas has 8 x 8 cells
-const PLAIN_UV = 0.5 / ATLAS; // centre of cell (0,0), which is always a plain wall
 
 /** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
@@ -26,55 +23,26 @@ const PALETTE: Record<BuildingKind, string[]> = {
   industrial: ["#6d6f73", "#7a6f63"],
   other: ["#7c6a58", "#8a8a8a"],
 };
-const SNOW = new THREE.Color("#eef3fa");
-const SNOW_SHADE = new THREE.Color("#d5deea");
-const UNDERSIDE = new THREE.Color("#2a1e16");
-const FASCIA = new THREE.Color("#3a2a1e");
 const ICE = new THREE.Color("#cfe6f5");
 const WHITE_TRIM = new THREE.Color("#ece8de");
+const WHITE = new THREE.Color(1, 1, 1);
+const GLASS_LIT = new THREE.Color("#e0a868");
+const _lo = new THREE.Color(), _hi = new THREE.Color();
 
-/** Accumulates non-indexed triangles with colour, uv and the ground height under each vertex. */
-class Builder {
-  pos: number[] = [];
-  col: number[] = [];
-  uv: number[] = [];
-  gnd: number[] = [];
-  ground = 0;
-  tri(a: number[], b: number[], c: number[], color: THREE.Color, uva = [PLAIN_UV, PLAIN_UV], uvb = uva, uvc = uva): void {
-    this.pos.push(...a, ...b, ...c);
-    for (let i = 0; i < 3; i++) this.col.push(color.r, color.g, color.b);
-    this.uv.push(...uva, ...uvb, ...uvc);
-    this.gnd.push(this.ground, this.ground, this.ground);
-  }
-  quad(a: number[], b: number[], c: number[], d: number[], color: THREE.Color, uvs?: number[][]): void {
-    // a-b-c-d counter-clockwise seen from the front
-    if (uvs) {
-      this.tri(a, b, c, color, uvs[0], uvs[1], uvs[2]);
-      this.tri(a, c, d, color, uvs[0], uvs[2], uvs[3]);
-    } else {
-      this.tri(a, b, c, color);
-      this.tri(a, c, d, color);
-    }
-  }
-  /** Quad whose winding is flipped if needed so the face normal points along `dir`. */
-  quadFacing(a: number[], b: number[], c: number[], d: number[], color: THREE.Color, dir: number[]): void {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
-    if (nx * dir[0] + ny * dir[1] + nz * dir[2] >= 0) this.quad(a, b, c, d, color);
-    else this.quad(d, c, b, a, color);
-  }
-  geometry(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    g.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("aGround", new THREE.Float32BufferAttribute(this.gnd, 1));
-    g.computeVertexNormals();
-    g.computeBoundingSphere();
-    return g;
-  }
+/** Quad with a vertical colour gradient (bottom edge a-b, top edge d-c), winding facing n. */
+function gradQuad(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], lo: THREE.Color, hi: THREE.Color, n: number[]): void {
+  const base = B.pos.length / 3;
+  B.pos.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]);
+  for (const col of [lo, lo, hi, hi]) { B.nor.push(n[0], n[1], n[2]); B.col.push(col.r, col.g, col.b); }
+  if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0, 0, 0);
+  if (B.withExtra) for (let i = 0; i < 16; i++) B.extra.push(0);
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+  if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  else B.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
 }
+const GLASS_DARK = new THREE.Color("#2b3c4d");
 
 /** Window atlas: board-siding and log colour maps (walls are tinted by vertex colour) + a shared emissive map. */
 function windowTextures(): { boards: THREE.CanvasTexture; logs: THREE.CanvasTexture; emissive: THREE.CanvasTexture; lit: boolean[]; rects: number[][] } {
@@ -207,98 +175,6 @@ function addWalls(b: Builder, pts: Pt[], y0: number, y1: number, ground: number,
   }
 }
 
-/** Oriented bounding box with u along the long side. */
-function obb(pts: Pt[]) {
-  let best = 0, ux = 1, uz = 0;
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i];
-    const [bx, bz] = pts[(i + 1) % pts.length];
-    const l = Math.hypot(bx - ax, bz - az);
-    if (l > best) { best = l; ux = (bx - ax) / l; uz = (bz - az) / l; }
-  }
-  let vx = -uz, vz = ux;
-  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-  for (const [x, z] of pts) {
-    const u = x * ux + z * uz, v = x * vx + z * vz;
-    u0 = Math.min(u0, u); u1 = Math.max(u1, u);
-    v0 = Math.min(v0, v); v1 = Math.max(v1, v);
-  }
-  if (v1 - v0 > u1 - u0) {
-    [ux, uz, vx, vz] = [vx, vz, -ux, -uz];
-    [u0, u1, v0, v1] = [v0, v1, -u1, -u0];
-  }
-  return { ux, uz, vx, vz, u0, u1, v0, v1 };
-}
-
-/** Offset a (negative-area) polygon outwards by d (negative = inset). Returns null if it degenerates. */
-function offsetPolygon(pts: Pt[], d: number): Pt[] | null {
-  const n = pts.length;
-  const out: Pt[] = [];
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
-    let ax = p1[0] - p0[0], az = p1[1] - p0[1];
-    let bx = p2[0] - p1[0], bz = p2[1] - p1[1];
-    const la = Math.hypot(ax, az) || 1, lb = Math.hypot(bx, bz) || 1;
-    ax /= la; az /= la; bx /= lb; bz /= lb;
-    // outward normals (-dz, dx)
-    const nax = -az, naz = ax, nbx = -bz, nbz = bx;
-    let mx = nax + nbx, mz = naz + nbz;
-    const ml = Math.hypot(mx, mz);
-    if (ml < 1e-3) { mx = nbx; mz = nbz; } else { mx /= ml; mz /= ml; }
-    const cosHalf = mx * nbx + mz * nbz;
-    const k = d / Math.max(0.35, cosHalf);
-    out.push([p1[0] + mx * k, p1[1] + mz * k]);
-  }
-  // validity: same orientation, edges not flipped
-  if (Math.sign(signedArea(out)) !== Math.sign(signedArea(pts))) return null;
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const ox = pts[j][0] - pts[i][0], oz = pts[j][1] - pts[i][1];
-    const nx = out[j][0] - out[i][0], nz = out[j][1] - out[i][1];
-    if (ox * nx + oz * nz <= 0.05 * (ox * ox + oz * oz)) return null;
-  }
-  return out;
-}
-
-/** Split a rectilinear L-shaped hexagon into two rectangles (else null). */
-function splitL(pts: Pt[]): Pt[][] | null {
-  if (pts.length !== 6) return null;
-  const s = Math.sign(signedArea(pts));
-  let reflex = -1;
-  for (let i = 0; i < 6; i++) {
-    const a = pts[(i + 5) % 6], b = pts[i], c = pts[(i + 1) % 6];
-    const cr = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-    // convex corners turn with the polygon's orientation; the reflex one turns against it
-    if (Math.sign(cr) === s) { if (reflex >= 0) return null; reflex = i; }
-  }
-  if (reflex < 0) return null;
-  // rotate so the reflex vertex is index 0; then rectangles are (0,1,2,3') and (0,3',4,5)
-  const p = [0, 1, 2, 3, 4, 5].map((k) => pts[(reflex + k) % 6]);
-  // extend edge p5->p0 through p0 until it hits edge p2-p3
-  const dx = p[0][0] - p[5][0], dz = p[0][1] - p[5][1];
-  const ex = p[3][0] - p[2][0], ez = p[3][1] - p[2][1];
-  const den = dx * ez - dz * ex;
-  if (Math.abs(den) < 1e-6) return null;
-  const t = ((p[2][0] - p[0][0]) * ez - (p[2][1] - p[0][1]) * ex) / den;
-  const u = ((p[2][0] - p[0][0]) * dz - (p[2][1] - p[0][1]) * dx) / den;
-  if (t <= 0 || u <= 0 || u >= 1) return null;
-  const q: Pt = [p[0][0] + dx * t, p[0][1] + dz * t];
-  const a: Pt[] = [p[0], p[1], p[2], q];
-  const b: Pt[] = [q, p[3], p[4], p[5]];
-  for (const r of [a, b]) {
-    const ar = Math.abs(signedArea(r));
-    const o = obb(r);
-    if (ar < 12 || ar / ((o.u1 - o.u0) * (o.v1 - o.v0)) < 0.85) return null;
-  }
-  return [a, b];
-}
-
-/** What a roof reports back for decorations. */
-interface RoofInfo {
-  eaves: number[][];        // [x0,y0,z0,x1,y1,z1] eave lines (for icicles / Christmas lights)
-  chimney?: number[];       // [x, roofY, z, topY]
-}
-
 export interface DoorInfo {
   x: number; z: number; y: number;
   nx: number; nz: number;   // outward normal (towards the street)
@@ -317,98 +193,6 @@ export interface VenueFront {
   base: number;
   top: number;
   kind: BuildingKind;
-}
-
-const T_SNOW = 0.32;
-
-/** Gable roof over the OBB of a (near-rectangular) footprint, snow-loaded, with fascia and rounded cornice. */
-function gableRoof(roof: Builder, walls: Builder, pts: Pt[], y: number, color: THREE.Color, steep: boolean): RoofInfo {
-  const { ux, uz, vx, vz, u0, u1, v0, v1 } = obb(pts);
-  const P = (u: number, v: number, h: number) => [u * ux + v * vx, h, u * uz + v * vz];
-  const halfW = (v1 - v0) / 2;
-  const vm = (v0 + v1) / 2;
-  const rise = steep ? Math.min(halfW * 0.8, 5.5) : Math.min(halfW * 0.38, 3.5);
-  const o = 0.75, oe = 0.5; // side and gable-end overhang
-  const top = y + rise;
-  const eave = y - o * (rise / halfW);
-  const ua = u0 - oe, ub = u1 + oe;
-  const info: RoofInfo = { eaves: [] };
-  const up = [0, 1, 0], down = [0, -1, 0];
-  for (const side of [-1, 1]) {
-    const ve = side < 0 ? v0 - o : v1 + o;     // eave line
-    const outV = [side * vx, 0, side * vz];   // outward horizontal direction
-    // underside + fascia
-    roof.quadFacing(P(ua, ve, eave), P(ub, ve, eave), P(ub, vm, top), P(ua, vm, top), UNDERSIDE, down);
-    roof.quadFacing(P(ua, ve, eave - 0.22), P(ub, ve, eave - 0.22), P(ub, ve, eave), P(ua, ve, eave), FASCIA, outV);
-    // snow top, slightly overhanging the eave: rounded cornice (two bands)
-    const vb = ve + side * 0.14, vt = ve + side * 0.08;
-    const yb = eave + T_SNOW * 0.4, yt = eave + T_SNOW;
-    roof.quadFacing(P(ua, ve, eave), P(ub, ve, eave), P(ub, vb, yb), P(ua, vb, yb), SNOW_SHADE, outV);
-    roof.quadFacing(P(ua, vb, yb), P(ub, vb, yb), P(ub, vt, yt), P(ua, vt, yt), SNOW, [outV[0], 1, outV[2]]);
-    roof.quadFacing(P(ua - 0.04, vt, yt), P(ub + 0.04, vt, yt), P(ub + 0.04, vm, top + T_SNOW), P(ua - 0.04, vm, top + T_SNOW), SNOW, up);
-    // verges (gable-end edges): snow band and barge board
-    for (const [u, du] of [[ua, -1], [ub, 1]] as const) {
-      const ud = [du * ux, 0, du * uz];
-      roof.quadFacing(P(u, ve, eave), P(u, vm, top), P(u + du * 0.04, vm, top + T_SNOW), P(u + du * 0.04, vt, yt), SNOW_SHADE, ud);
-      roof.quadFacing(P(u, ve, eave - 0.22), P(u, vm, top - 0.22), P(u, vm, top), P(u, ve, eave), FASCIA, ud);
-    }
-    info.eaves.push([...P(ua, ve - side * 0.02, eave - 0.2), ...P(ub, ve - side * 0.02, eave - 0.2)]);
-  }
-  // gable triangles at both ends (double sided via two windings)
-  for (const u of [u0, u1]) {
-    const a = P(u, v0, y), b = P(u, v1, y), c = P(u, vm, top);
-    walls.tri(a, b, c, color);
-    walls.tri(a, c, b, color);
-  }
-  if (steep && u1 - u0 > 4) {
-    const cu = u0 + (u1 - u0) * 0.3, cv = vm + halfW * 0.35;
-    const ry = y + rise * (1 - 0.35);
-    const p = P(cu, cv, ry);
-    info.chimney = [p[0], ry, p[2], top + 0.9];
-  }
-  return info;
-}
-
-/** Low hipped roof (any footprint) made by insetting the outline; snow-loaded with a flat top. */
-function hipRoof(roof: Builder, pts: Pt[], y: number, inset: number, rise: number): RoofInfo | null {
-  const o = 0.6;
-  const outer = offsetPolygon(pts, o);
-  if (!outer) return null;
-  let inner: Pt[] | null = null;
-  let d = inset;
-  while (d > 0.25 && !(inner = offsetPolygon(pts, -d))) d *= 0.7;
-  if (!inner) return null;
-  const k = rise / d;
-  const top = y + rise;
-  const eave = y - o * k;
-  const n = pts.length;
-  const info: RoofInfo = { eaves: [] };
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const ex = pts[j][0] - pts[i][0], ez = pts[j][1] - pts[i][1];
-    const el = Math.hypot(ex, ez) || 1;
-    const outV = [-ez / el, 0, ex / el];
-    const O0 = [outer[i][0], eave, outer[i][1]], O1 = [outer[j][0], eave, outer[j][1]];
-    const I0 = [inner[i][0], top, inner[i][1]], I1 = [inner[j][0], top, inner[j][1]];
-    roof.quadFacing(O0, O1, I1, I0, UNDERSIDE, [0, -1, 0]);
-    roof.quadFacing([O0[0], eave - 0.22, O0[2]], [O1[0], eave - 0.22, O1[2]], O1, O0, FASCIA, outV);
-    const ob = (p: number[], s: number, h: number) => [p[0] + outV[0] * s, h, p[2] + outV[2] * s];
-    roof.quadFacing(O0, O1, ob(O1, 0.12, eave + T_SNOW * 0.4), ob(O0, 0.12, eave + T_SNOW * 0.4), SNOW_SHADE, outV);
-    roof.quadFacing(ob(O0, 0.12, eave + T_SNOW * 0.4), ob(O1, 0.12, eave + T_SNOW * 0.4), ob(O1, 0.06, eave + T_SNOW), ob(O0, 0.06, eave + T_SNOW), SNOW, [outV[0], 1, outV[2]]);
-    roof.quadFacing(ob(O0, 0.06, eave + T_SNOW), ob(O1, 0.06, eave + T_SNOW), [I1[0], top + T_SNOW, I1[2]], [I0[0], top + T_SNOW, I0[2]], SNOW, [0, 1, 0]);
-    if (el > 2) info.eaves.push([O0[0] - outV[0] * 0.02, eave - 0.2, O0[2] - outV[2] * 0.02, O1[0] - outV[0] * 0.02, eave - 0.2, O1[2] - outV[2] * 0.02]);
-  }
-  // flat snow top (slightly domed by being raised)
-  const contour = inner.map(([x, z]) => new THREE.Vector2(x, z));
-  const tris = THREE.ShapeUtils.triangulateShape(contour, []);
-  const yt = top + T_SNOW + 0.04;
-  for (const [a, b, c] of tris) {
-    const A = [inner[a][0], yt, inner[a][1]], B = [inner[b][0], yt, inner[b][1]], Cc = [inner[c][0], yt, inner[c][1]];
-    const cy = (B[2] - A[2]) * (Cc[0] - A[0]) - (B[0] - A[0]) * (Cc[2] - A[2]);
-    if (cy > 0) roof.tri(A, B, Cc, SNOW);
-    else roof.tri(A, Cc, B, SNOW);
-  }
-  return info;
 }
 
 // ---------------- detail prototypes (local: x along wall, z outwards, y up from ground) ----------------
@@ -517,6 +301,7 @@ const TRIM_RANGE = 280;
 interface TrimCtx {
   fine: Chunked;
   rects: number[][];
+  lit: boolean[];
   r: () => number;
 }
 
@@ -548,14 +333,14 @@ export class Town {
     const walls = new Builder();
     const logs = new Builder();
     const roofs = new Builder();
-    const det = new Chunked(600, hf.half);
+    const det = new Chunked(300, hf.half); // (perf) was 600: smaller chunks cull far better in the shadow pass
     const glo = new Chunked(600, hf.half);
     const r = rng(42);
     const col = new THREE.Color();
     const P = protos();
     const tex = windowTextures();
     // separate rng so the facade trim never shifts the main sequence (door placement etc.)
-    const trim: TrimCtx = { fine: new Chunked(TRIM_CHUNK, hf.half), rects: tex.rects, r: rng(4242) };
+    const trim: TrimCtx = { fine: new Chunked(TRIM_CHUNK, hf.half), rects: tex.rects, lit: tex.lit, r: rng(4242) };
     const venueByBuilding = new Map<string, VenueData>();
     for (const v of f.venues) {
       // venue -> building whose outline is nearest the door
@@ -568,7 +353,7 @@ export class Town {
     }
 
     for (const bd of f.buildings)
-      this.addBuilding(bd, hf, q, bd.kind === "cabin" ? logs : walls, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
+      this.addBuilding(bd, hf, q, (bd.logs ?? bd.kind === "cabin") ? logs : walls, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id));
 
     this.wallMat = new THREE.MeshLambertMaterial({
       vertexColors: true,
@@ -699,31 +484,42 @@ export class Town {
     for (const [x, z] of pts) ground = Math.min(ground, hf.heightAt(x, z));
     walls.ground = roofs.ground = ground;
     const area = Math.abs(signedArea(pts));
-    const height = Math.max(2.6, bd.height || bd.levels * 3 || 3);
+    const height = Math.max(2.4, bd.height || bd.levels * 3 || 3);
     const pal = PALETTE[bd.kind] ?? PALETTE.other;
-    col.set(pal[Math.floor(r() * pal.length)]);
-    col.multiplyScalar(0.9 + r() * 0.2);
+    col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
+    col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
     addWalls(walls, pts, ground - 3, top, ground, color);
 
-    const o = obb(pts);
-    const rect = area / ((o.u1 - o.u0) * (o.v1 - o.v0));
-    const small = bd.kind === "cabin" || bd.kind === "house" || area < 160;
-    const infos: RoofInfo[] = [];
-    if (bd.kind !== "industrial" && rect > 0.85) {
-      infos.push(gableRoof(roofs, walls, pts, top, color, small));
-    } else {
-      const parts = bd.kind !== "industrial" ? splitL(pts) : null;
-      if (parts) for (const p of parts) infos.push(gableRoof(roofs, walls, p, top, color, small));
-      else {
-        const hip = bd.kind === "industrial"
-          ? hipRoof(roofs, pts, top, 0.4, 0.05)
-          : hipRoof(roofs, pts, top, Math.min(5, (o.v1 - o.v0) * 0.3), Math.min(3, (o.v1 - o.v0) * 0.12));
-        if (hip) infos.push(hip);
-        else infos.push(hipRoof(roofs, pts, top, 0.3, 0.02) ?? { eaves: [] });
-      }
-    }
+    // ---- roof (roofs.ts): form, pitch and colours from tools/build_buildings.py
+    const isLog = bd.logs ?? bd.kind === "cabin";
+    const roofCol = new THREE.Color(bd.roofColor ?? ["#2b2d30", "#3a3d42", "#4a3328"][Math.floor(r() * 3)]);
+    const shed = area < 25;
+    const pitch = bd.pitch ?? (bd.kind === "industrial" ? 12 : bd.kind === "cabin" || bd.kind === "house" || area < 160 ? 36 : 20);
+    const trimPick = r();
+    const trimCol = bd.landmark === "glass" || bd.landmark === "station" ? roofCol.clone().multiplyScalar(0.9)
+      : (bd.kind === "house" || bd.kind === "apartments") && trimPick < 0.45 ? new THREE.Color("#e4dfd3")
+      : isLog && trimPick < 0.3 ? new THREE.Color("#ddd6c6")
+      : color.clone().multiplyScalar(0.62);
+    const bareR = r();
+    const info = buildRoof(roofs, walls, pts, top, {
+      shape: bd.roof ?? "gabled",
+      pitch,
+      roof: roofCol,
+      trim: trimCol,
+      wall: color.clone().multiplyScalar(isLog ? 0.92 : 0.97),
+      overhang: shed ? 0.3 : isLog ? 0.85 : bd.kind === "house" ? 0.7 : bd.kind === "industrial" ? 0.4 : bd.kind === "commercial" ? 0.5 : 0.6,
+      maxRise: isLog ? 6 : bd.kind === "hotel" ? 6 : bd.kind === "apartments" ? 5.2 : bd.kind === "commercial" ? 4.5 : 5.5,
+      // steep metal roofs shed their snow at the eaves on some houses
+      bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
+      terrace: !!bd.terrace,
+      sideScore: (x, z, nx, nz) => {
+        const rd = q.nearestRoad(x + nx * 3, z + nz * 3);
+        return rd ? rd.edge : 20;
+      },
+    });
+    const infos: RoofInfo[] = [info];
 
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;
@@ -733,8 +529,9 @@ export class Town {
 
     // chimneys (cabins and houses always, others sometimes) + icicles + eave lights
     for (const info of infos) {
-      if (info.chimney && (bd.kind === "cabin" || bd.kind === "house" || r() < 0.4)) {
-        const [x, y, z, ty] = info.chimney;
+      for (const ch of info.chimneys.slice(0, 1)) {
+        if (bd.landmark === "chapel" || !(bd.kind === "cabin" || bd.kind === "house" || isLog || r() < 0.4)) continue;
+        const [x, y, z, ty] = ch;
         D.add(P.chimney, place(x, y - 0.4, z, 0, 1, ty - y + 0.4, 1, m));
         this.chimneys.push(x, ty + 0.25, z);
       }
@@ -802,7 +599,12 @@ export class Town {
       if (venue) this.venueFronts.push({ venue, pts, edge: best, doorS: s, base: y, top, kind: bd.kind });
     }
 
-    this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue);
+    // ---- landmarks: glazed fronts (shopping blocks, gondola stations, modern hotels), chapel belfry
+    const glaze = new Map<number, [number, number]>();
+    if (bd.landmark === "glass" || bd.landmark === "station") this.glaze(bd, pts, ground, top, doorEdge, !!venue, D, G, glow, roofCol, glaze);
+    if (bd.landmark === "chapel" && info.ridge) this.chapel(info, color, roofCol, D, G, glow, m);
+
+    this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
 
     // ---- balconies on apartments and hotels; snow drift along the walls; window light spill
     const vs = CELL_M;
@@ -860,6 +662,7 @@ export class Town {
   private addFacade(
     bd: BuildingData, pts: Pt[], hf: Heightfield, ground: number, top: number, color: THREE.Color, D: MeshBuilder,
     t: TrimCtx, doorEdge: number, doorS: number, doorY: number, venue: boolean,
+    ex: { info: RoofInfo; walls: Builder; glaze: Map<number, [number, number]> },
   ): void {
     const r = t.r;
     const kind = bd.kind;
@@ -924,7 +727,7 @@ export class Town {
       }
 
       // log-cabin corner notches: alternate courses stick out past the corner
-      if (kind === "cabin" && len > 1.5) {
+      if ((bd.logs ?? kind === "cabin") && len > 1.5) {
         const k0 = Math.ceil((plinthTop - ground) / logH), k1 = Math.floor((top - ground) / logH) - 1;
         for (let k = k0; k <= k1; k++) {
           const y = ground + (k + 0.5) * logH;
@@ -958,11 +761,150 @@ export class Town {
             const sm = (gx0 + gx1) / 2;
             const h = hf.heightAt(F.ax + F.ux * sm + F.nx, F.az + F.uz * sm + F.nz);
             if (gy0 < h + 0.55) continue; // buried in the drift / uphill ground
+            const gz = ex.glaze.get(i);
+            if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue; // behind a glass front
             windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
           }
         }
       }
     }
+    if (kind !== "industrial" && bd.landmark !== "chapel") this.gableWindows(ex.info, ex.walls, Fn, t, trimC, sillC, bd.landmark === "station");
+  }
+
+  /**
+   * Loft windows in the gable ends. The glass is a quad of the wall atlas (so it lights up at night like the
+   * other windows) with 3D casings and a snowy sill from buildingTrim.
+   */
+  private gableWindows(info: RoofInfo, walls: Builder, Fn: MeshBuilder, t: TrimCtx, trimC: THREE.Color, sillC: THREE.Color, skip: boolean): void {
+    if (skip) return;
+    const F = new WallFrame();
+    const vs = 1 / (CELL_M * ATLAS);
+    for (const g of info.gables) {
+      if (g.rise < (g.dormer ? 1.3 : 1.8) || g.half < 1.5) continue;
+      // atlas cell with glass; single windows for narrow gables
+      let k = -1;
+      for (let tries = 0; tries < 24 && k < 0; tries++) {
+        const c = Math.floor(t.r() * ATLAS * ATLAS);
+        const n = t.rects[c].length / 4;
+        if (n === 1 || (n === 2 && g.half > 3.2 && !g.dormer)) k = c;
+      }
+      if (k < 0) continue;
+      const rc = t.rects[k];
+      const cx = k % ATLAS, cy = Math.floor(k / ATLAS);
+      let lo = Infinity, hi = -Infinity, l = Infinity, rr = -Infinity;
+      for (let j = 0; j < rc.length; j += 4) { lo = Math.min(lo, rc[j + 2]); hi = Math.max(hi, rc[j + 3]); l = Math.min(l, rc[j]); rr = Math.max(rr, rc[j + 1]); }
+      const sc = g.dormer ? 0.7 : 0.85;
+      const yb = g.y + (g.dormer ? 0.3 : Math.max(0.45, g.rise * 0.16));
+      const yt = yb + (hi - lo) * sc;
+      const wHalf = ((rr - l) * sc) / 2 + 0.3;
+      if (yt > g.y + g.rise - 0.4 || g.half * (1 - (yt + 0.15 - g.y) / g.rise) < wHalf) continue;
+      // wall frame along the gable base with its normal pointing out of the gable
+      const ux = g.nz, uz = -g.nx;
+      F.set(g.x - ux * g.half, g.z - uz * g.half, g.x + ux * g.half, g.z + uz * g.half);
+      const mid = (l + rr) / 2;
+      for (let j = 0; j < rc.length; j += 4) {
+        const s0 = g.half + (rc[j] - mid) * sc, s1 = g.half + (rc[j + 1] - mid) * sc;
+        const y0 = yb + (rc[j + 2] - lo) * sc, y1 = yb + (rc[j + 3] - lo) * sc;
+        const u0 = (cx * CELL_M + rc[j]) * vs, u1 = (cx * CELL_M + rc[j + 1]) * vs;
+        const v0 = (cy * CELL_M + rc[j + 2]) * vs, v1 = (cy * CELL_M + rc[j + 3]) * vs;
+        walls.quad(F.P(s0, y0, 0.012, [0, 0, 0]), F.P(s1, y0, 0.012, [0, 0, 0]), F.P(s1, y1, 0.012, [0, 0, 0]), F.P(s0, y1, 0.012, [0, 0, 0]), WHITE, [
+          [u0, v0], [u1, v0], [u1, v1], [u0, v1],
+        ]);
+        windowKit(Fn, F, s0, s1, y0, y1, trimC, sillC);
+      }
+    }
+  }
+
+  /** Curtain-wall glazing with mullions and transoms; ground floors lit (glow chunk), upper floors dark glass. */
+  private glaze(bd: BuildingData, pts: Pt[], ground: number, top: number, doorEdge: number, venue: boolean,
+    D: MeshBuilder, G: MeshBuilder, glow: GlowMap, frameC: THREE.Color, out: Map<number, [number, number]>): void {
+    const station = bd.landmark === "station";
+    let longest = 0;
+    for (let i = 0; i < pts.length; i++) longest = Math.max(longest, Math.hypot(pts[(i + 1) % pts.length][0] - pts[i][0], pts[(i + 1) % pts.length][1] - pts[i][1]));
+    const F = new WallFrame();
+    const n = [0, 0, 0], a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0], d = [0, 0, 0];
+    const mull = frameC.clone().lerp(new THREE.Color("#2a2a2a"), 0.5);
+    for (let i = 0; i < pts.length; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
+      F.set(ax, az, bx, bz);
+      const len = F.len;
+      if (len < 5) continue;
+      if (venue && i === doorEdge) continue; // venueWindows.ts owns that storefront
+      const tall = station || (bd.levels >= 3 && len >= longest * 0.8);
+      const y0 = ground + 0.7, y1 = tall ? top - 0.45 : Math.min(top - 0.45, ground + 3.1);
+      if (y1 - y0 < 1.5) continue;
+      out.set(i, [y0, y1]);
+      const s0 = 0.45, s1 = len - 0.45;
+      n[0] = F.nx; n[1] = 0; n[2] = F.nz;
+      // lit ground floor, dark glass above
+      const split = Math.min(y1, ground + 3.1);
+      const nm = Math.max(1, Math.round((s1 - s0) / 1.6));
+      for (let k = 0; k < nm; k++) {
+        // one pane per bay: warm interior light, brighter low down (shelves/tables), darker towards the ceiling
+        const p0 = s0 + ((s1 - s0) * k) / nm, p1 = s0 + ((s1 - s0) * (k + 1)) / nm;
+        const lit = 0.3 + 0.4 * Math.abs(Math.sin((i + 1) * 12.9898 + k * 78.233));
+        _lo.copy(GLASS_LIT).multiplyScalar(lit);
+        _hi.copy(GLASS_LIT).multiplyScalar(lit * 0.38);
+        gradQuad(G, F.P(p0, y0, 0.03, a), F.P(p1, y0, 0.03, b), F.P(p1, split, 0.03, c), F.P(p0, split, 0.03, d), _lo, _hi, n);
+      }
+      if (y1 > split + 0.1) quadN(D, F.P(s0, split, 0.03, a), F.P(s1, split, 0.03, b), F.P(s1, y1, 0.03, c), F.P(s0, y1, 0.03, d), GLASS_DARK, n);
+      // frame: mullions every ~1.6 m, transoms per storey
+      for (let k = 0; k <= nm; k++) {
+        const s = s0 + ((s1 - s0) * k) / nm;
+        board(D, F, s - 0.05, s + 0.05, y0 - 0.06, y1 + 0.06, 0.09, mull);
+      }
+      for (let y = y0; y <= y1 + 0.01; y += Math.max(1, (y1 - y0) / Math.max(1, Math.round((y1 - y0) / 3.1)))) board(D, F, s0, s1, y - 0.05, y + 0.05, 0.085, mull, 0);
+      board(D, F, s0, s1, y1 - 0.05, y1 + 0.06, 0.085, mull, 0);
+      for (let s = s0 + 2; s < s1 - 1; s += 4) glow.add(ax + F.ux * s + F.nx * 2, az + F.uz * s + F.nz * 2, 5, 0.3);
+    }
+  }
+
+  /** Small chapel: belfry with a spire and cross on the ridge, and a big glazed gable towards the fell. */
+  private chapel(info: RoofInfo, wall: THREE.Color, roofC: THREE.Color, D: MeshBuilder, G: MeshBuilder, glow: GlowMap, m: THREE.Matrix4): void {
+    const [x0, y0, z0, x1, , z1] = info.ridge!;
+    const L = Math.hypot(x1 - x0, z1 - z0) || 1;
+    const dx = (x1 - x0) / L, dz = (z1 - z0) / L;
+    const px = x0 + dx * 1.6, pz = z0 + dz * 1.6;
+    const belfry = new Proto([
+      { geo: box(1.6, 3.4, 1.6, 0, 1.7, 0), color: wall },
+      { geo: box(1.64, 0.9, 0.5, 0, 2.6, 0), color: new THREE.Color("#1d1814") },
+      { geo: box(0.5, 0.9, 1.64, 0, 2.6, 0), color: new THREE.Color("#1d1814") },
+      { geo: box(1.9, 0.14, 1.9, 0, 3.45, 0), color: roofC },
+      { geo: new THREE.ConeGeometry(1.32, 3.6, 4, 1).rotateY(Math.PI / 4).translate(0, 3.52 + 1.8, 0), color: roofC },
+      { geo: new THREE.ConeGeometry(1.0, 1.2, 4, 1).rotateY(Math.PI / 4).translate(0, 3.62 + 0.6, 0), color: SNOW },
+      { geo: box(0.09, 1.2, 0.09, 0, 7.6, 0), color: new THREE.Color("#d9cfae") },
+      { geo: box(0.6, 0.09, 0.09, 0, 7.85, 0), color: new THREE.Color("#d9cfae") },
+    ]);
+    D.add(belfry, place(px, y0 - 1.2, pz, Math.atan2(dx, dz), 1, 1, 1, m));
+    // glazed gable at the far end of the ridge
+    let g = info.gables[0], gd = -Infinity;
+    for (const q of info.gables) {
+      const s = (q.x - x0) * dx + (q.z - z0) * dz;
+      if (s > gd) { gd = s; g = q; }
+    }
+    if (!g) return;
+    const ux = g.nz, uz = -g.nx;
+    const F = new WallFrame().set(g.x - ux * g.half, g.z - uz * g.half, g.x + ux * g.half, g.z + uz * g.half);
+    const n = [F.nx, 0, F.nz];
+    const yb = g.y - 1.6, ya = g.y + g.rise - 0.7;
+    const w = g.half - 0.5;
+    const a = F.P(g.half - w, yb, 0.04, [0, 0, 0]), b = F.P(g.half + w, yb, 0.04, [0, 0, 0]);
+    const tl = F.P(g.half - w, g.y + 0.1, 0.04, [0, 0, 0]), tr = F.P(g.half + w, g.y + 0.1, 0.04, [0, 0, 0]);
+    const apex = F.P(g.half, ya, 0.04, [0, 0, 0]);
+    _lo.copy(GLASS_LIT).multiplyScalar(0.75);
+    _hi.copy(GLASS_LIT).multiplyScalar(0.3);
+    gradQuad(G, a, b, tr, tl, _lo, _hi, n);
+    _lo.copy(GLASS_LIT).multiplyScalar(0.22);
+    G.tri(tl, tr, apex, _lo);
+    G.tri(tl, apex, tr, _lo);
+    const mull = wall.clone().multiplyScalar(0.7);
+    for (let k = -3; k <= 3; k++) {
+      const s = g.half + (w * k) / 3.5;
+      const ytop = g.y + 0.1 + (ya - g.y - 0.1) * (1 - Math.abs(s - g.half) / w);
+      board(D, F, s - 0.06, s + 0.06, yb, ytop, 0.08, mull);
+    }
+    board(D, F, g.half - w, g.half + w, g.y + 0.05, g.y + 0.18, 0.08, mull, 0);
+    glow.add(g.x + g.nx * 3, g.z + g.nz * 3, 7, 0.4);
   }
 
   setNight(n: number): void {

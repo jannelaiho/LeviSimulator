@@ -1,0 +1,893 @@
+/**
+ * (outgames) Mölkky on a snowy pitch near the village square, against two locals who are always there.
+ *
+ * Real rules (simplified to one game): 12 numbered birch pins in the standard formation 3.5 m from the
+ * throwing line (molkkaari). Throw the mölkky underarm: one pin down = its number, several = how many fell.
+ * Fallen pins are stood up again where they lie, so the pins spread out over the game. First to EXACTLY 50
+ * wins; going over drops you back to 25; three misses in a row and you're out.
+ *
+ * Controls while playing: mouse / A D aim, W S throw power (the dotted arc + ring show where the mölkky
+ * lands, same look as the snowball arc in player/throwArc.ts), Space / click throws, Esc quits.
+ * Drunk: the arc wobbles and the release gets sloppy. Stakes go through sim/minigames.ts (molkkyStake /
+ * molkkyEnd); everything else (physics, turns, scores) is render-side.
+ */
+import * as THREE from "three";
+import { audio } from "../audio";
+import { lakeAt } from "../sim/iceField";
+import { buildPlaces } from "../events/places";
+import type { SimState } from "../sim";
+import { PRIORITY, registerAction } from "../player/actions";
+import { newPose, type CharacterBatch, type Look, type Pose } from "../npc/rig";
+import { idlePose } from "../npc/anim";
+import { makeLook } from "../npc/look";
+import { Rng } from "../npc/rng";
+import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
+import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
+
+/** formation rows, front (nearest the thrower) to back */
+const ROWS = [[1, 2], [3, 10, 4], [5, 11, 12, 6], [7, 9, 8]];
+const PIN_R = 0.04;
+const PIN_H = 0.2;
+const PIN_GAP = 0.088;
+const LINE_DIST = 3.5;
+const STICK_L = 0.24;
+const G = 9.81;
+const DRAG = 0.01;
+const H = 1 / 120;
+const ELEV = 0.42; // launch angle (underarm lob)
+const P_MIN = 4.2, P_MAX = 9.5;
+const AIM_MAX = 0.6;
+const DOTS = 40;
+
+type Phase = "idle" | "pick" | "aim" | "fly" | "settle" | "next" | "end";
+
+interface Pin {
+  n: number;
+  x: number;
+  z: number;
+  y: number;
+  up: boolean;
+  /** fall direction (unit) + animation clock (-delay before it starts) */
+  fx: number;
+  fz: number;
+  ft: number;
+  /** how far it skids along the fall direction (m) */
+  slide: number;
+  g: THREE.Group;
+}
+
+interface Player {
+  name: string;
+  score: number;
+  misses: number;
+  out: boolean;
+  npc: Local | null;
+}
+
+interface Local {
+  name: string;
+  look: Look;
+  x: number;
+  z: number;
+  yaw: number;
+  skill: number;
+  throwT: number;
+}
+
+const TAUNT = ["Mölkky is a game of patience. And of beer.", "Aim for the twelve. Everyone aims for the twelve.", "We play until fifty. Or until the beer freezes."];
+const NPC_GOOD = ["Exactly where I wanted it.", "Hah! Birch never lies.", "That's how my grandmother did it."];
+const NPC_MISS = ["The snow moved.", "Wind.", "I was being polite."];
+
+/** Score one throw: returns the new score and whether it wins (exactly 50; over 50 drops to 25). */
+export function molkkyScore(score: number, fallen: number[]): { score: number; pts: number; win: boolean; bust: boolean } {
+  const pts = fallen.length === 1 ? fallen[0] : fallen.length;
+  let s = score + pts;
+  const bust = s > 50;
+  if (bust) s = 25;
+  return { score: s, pts, win: s === 50, bust };
+}
+
+function pinGroup(n: number): THREE.Group {
+  const g = new THREE.Group();
+  const body = new THREE.Mesh(PIN_GEO, PIN_MAT);
+  body.position.y = PIN_H / 2;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 64;
+  const c = cv.getContext("2d")!;
+  c.fillStyle = "#e9dcb6";
+  c.fillRect(0, 0, 64, 64);
+  c.fillStyle = "#3a1e10";
+  c.font = "bold 40px sans-serif";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(String(n), 32, 35);
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const top = new THREE.Mesh(new THREE.CircleGeometry(PIN_R, 16).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: tex }));
+  top.position.y = PIN_H + 0.001;
+  // the number on the side too (big, so it reads from the throwing line)
+  const side = new THREE.Mesh(new THREE.PlaneGeometry(PIN_R * 1.7, PIN_R * 1.7), new THREE.MeshLambertMaterial({ map: tex }));
+  side.position.set(0, PIN_H * 0.62, PIN_R + 0.002);
+  side.name = "side";
+  g.add(body, top, side);
+  return g;
+}
+const PIN_GEO = new THREE.CylinderGeometry(PIN_R, PIN_R, PIN_H, 12);
+const PIN_MAT = new THREE.MeshLambertMaterial({ color: 0xe9dcb6 });
+const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0xd8b878 });
+
+export class Molkky implements Minigame {
+  phase: Phase = "idle";
+  /** throwing line centre + direction towards the pins */
+  readonly site: { x: number; z: number; y: number; dx: number; dz: number } | null;
+  private group = new THREE.Group();
+  private pins: Pin[] = [];
+  private stick: THREE.Mesh;
+  private sp = new THREE.Vector3();
+  private sv = new THREE.Vector3();
+  private spin = 0;
+  private landed = false;
+  private settleT = 0;
+  private locals: Local[] = [];
+  private players: Player[] = [];
+  private turn = 0;
+  private bet = 0;
+  private aim = 0;
+  private power = 0.45;
+  private keys = new Set<string>();
+  private waitT = 0;
+  private msg = "";
+  private hitThisThrow: number[] = [];
+  private yawSent = 0;
+  private yawT = 0;
+  private arcDots: THREE.InstancedMesh;
+  private ring: THREE.Mesh;
+  private ui;
+  private chatT = 8;
+  private throwAnim = -1;
+  private pickOpts: { label: string; v: number }[] = [];
+  private intox = 0;
+  /** debug (tests): next throw has no noise */
+  debugExact = false;
+
+  constructor(private c: MgCtx) {
+    this.group.name = "molkky";
+    c.scene.add(this.group);
+    this.stick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, STICK_L, 10).rotateZ(Math.PI / 2), STICK_MAT);
+    this.stick.visible = false;
+    this.group.add(this.stick);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
+    this.arcDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 6, 4), mat, DOTS);
+    this.arcDots.frustumCulled = false;
+    this.arcDots.renderOrder = 5;
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring.renderOrder = 5;
+    this.arcDots.visible = this.ring.visible = false;
+    this.group.add(this.arcDots, this.ring);
+    this.ui = mgPanel(c.hudRoot, "Mölkky", 320, 96);
+    this.site = this.findSite();
+    if (this.site) this.build();
+    this.registerActions();
+  }
+
+  get active(): boolean {
+    return this.phase !== "idle";
+  }
+
+  get spot(): { x: number; z: number } | null {
+    return this.site;
+  }
+
+  // ------------------------------------------------------------------ placement
+  /** A clear, flat strip of snow 20-60 m from the village square (off roads, pistes, lakes and props). */
+  private findSite(): Molkky["site"] {
+    const w = this.c.world;
+    const f = w.features;
+    const v = f.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
+    const sq = w.stats?.square ?? [v.x, v.z];
+    const probe = new THREE.Vector3();
+    // stay clear of the square's event spots (Santa's sleigh, snow-sculpture plots, ...)
+    let avoid: [number, number][] = [];
+    try {
+      const pl = buildPlaces(w);
+      avoid = [pl.santa, ...pl.sculptures, ...pl.hotels, pl.field.stand, ...(pl.karaoke ? [pl.karaoke.door] : [])];
+    } catch {
+      /* events not available: just the geometry checks */
+    }
+    const clear = (x: number, z: number, r: number) => {
+      if (w.isOnRoad(x, z) || w.pisteAt(x, z) || lakeAt(f, x, z)) return false;
+      if (avoid.some(([ax, az]) => (ax - x) ** 2 + (az - z) ** 2 < 81)) return false;
+      probe.set(x, 0, z);
+      return !w.collide(probe, r);
+    };
+    for (let r = 24; r <= 80; r += 4)
+      for (let k = 0; k < 24; k++) {
+        const a = k * (TAU / 24) + r * 0.13;
+        const cx = sq[0] + Math.cos(a) * r, cz = sq[1] + Math.sin(a) * r;
+        for (let q = 0; q < 4; q++) {
+          const da = a + (q * Math.PI) / 2;
+          const dx = Math.cos(da), dz = Math.sin(da);
+          // strip from 2.5 m behind the line to 3 m past the pins, 5 m wide (room for the locals)
+          let ok = true;
+          let lo = Infinity, hi = -Infinity;
+          for (let t = -2.5; t <= LINE_DIST + 3 && ok; t += 0.75)
+            for (const l of [-2.5, -1.2, 0, 1.2, 2.5]) {
+              const x = cx + dx * t - dz * l, z = cz + dz * t + dx * l;
+              if (!clear(x, z, 1.0)) {
+                ok = false;
+                break;
+              }
+              const y = w.heightAt(x, z);
+              lo = Math.min(lo, y);
+              hi = Math.max(hi, y);
+            }
+          if (ok && hi - lo < 0.45) return { x: cx, z: cz, y: w.heightAt(cx, cz), dx, dz };
+        }
+      }
+    return null;
+  }
+
+  private build(): void {
+    const s = this.site!;
+    const w = this.c.world;
+    // throwing line: a row of short birch logs pressed into the snow
+    const lineMat = new THREE.MeshLambertMaterial({ color: 0xcfc6b4 });
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 8).rotateZ(Math.PI / 2), lineMat);
+    log.position.set(s.x, w.heightAt(s.x, s.z) + 0.03, s.z);
+    log.rotation.y = Math.atan2(-s.dx, -s.dz); // across the throwing direction
+    this.group.add(log);
+    this.resetPins();
+    // scoreboard sign + a fire basket for light
+    const yaw = Math.atan2(-s.dx, -s.dz); // faces the thrower
+    const rx = -s.dz, rz = s.dx;
+    const bx = s.x + s.dx * (LINE_DIST + 1.8) + rx * 1.6, bz = s.z + s.dz * (LINE_DIST + 1.8) + rz * 1.6;
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 96;
+    const g = cv.getContext("2d")!;
+    g.fillStyle = "#24361f";
+    g.fillRect(0, 0, 256, 96);
+    g.fillStyle = "#f2e6c4";
+    g.font = "bold 34px sans-serif";
+    g.textAlign = "center";
+    g.fillText("MÖLKKY", 128, 40);
+    g.font = "17px sans-serif";
+    g.fillText("exactly 50 · over = 25 · E to play", 128, 74);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.45), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    const gy = w.heightAt(bx, bz);
+    sign.position.set(bx, gy + 1.2, bz);
+    sign.rotation.y = yaw;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), new THREE.MeshLambertMaterial({ color: 0x4a3020 }));
+    post.position.set(bx, gy + 0.6, bz);
+    this.group.add(sign, post);
+    const lx = s.x - s.dx * 1.2 - rx * 2, lz = s.z - s.dz * 1.2 - rz * 2;
+    const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.15, 0.35, 8), new THREE.MeshLambertMaterial({ color: 0x222222 }));
+    const ly = w.heightAt(lx, lz);
+    basket.position.set(lx, ly + 0.55, lz);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.4, 5), basket.material);
+    leg.position.set(lx, ly + 0.2, lz);
+    const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.4, 7), new THREE.MeshBasicMaterial({ color: 0xffa040 }));
+    flame.position.set(lx, ly + 0.9, lz);
+    flame.name = "flame";
+    const light = new THREE.PointLight(0xffa050, 7, 14, 1.6);
+    light.position.set(lx, ly + 1.3, lz);
+    this.group.add(basket, leg, flame, light);
+    // two locals who always fancy a game, standing to the side of the line
+    for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
+      const side = i === 0 ? 1 : -1;
+      const x = s.x - s.dx * 0.8 + rx * side * 1.5, z = s.z - s.dz * 0.8 + rz * side * 1.5;
+      this.locals.push({ name: nm, look: makeLook(new Rng(910 + i * 7), "local"), x, z, yaw: Math.atan2(-(s.dx + rx * -side * 0.6), -(s.dz + rz * -side * 0.6)), skill: i === 0 ? 0.7 : 0.45, throwT: -1 });
+    }
+  }
+
+  private resetPins(): void {
+    const s = this.site!;
+    for (const p of this.pins) this.group.remove(p.g);
+    this.pins = [];
+    const rx = -s.dz, rz = s.dx;
+    ROWS.forEach((row, ri) => {
+      row.forEach((n, ci) => {
+        const lat = (ci - (row.length - 1) / 2) * PIN_GAP;
+        const along = LINE_DIST + ri * PIN_GAP * 0.87;
+        const x = s.x + s.dx * along + rx * lat, z = s.z + s.dz * along + rz * lat;
+        const g = pinGroup(n);
+        const y = this.c.world.heightAt(x, z);
+        g.position.set(x, y, z);
+        g.rotation.y = Math.atan2(-s.dx, -s.dz); // numbers face the thrower
+        this.group.add(g);
+        this.pins.push({ n, x, z, y, up: true, fx: 0, fz: 0, ft: 0, slide: 0, g });
+      });
+    });
+  }
+
+  // ------------------------------------------------------------------ actions
+  private near(s: SimState): boolean {
+    const st = this.site;
+    const p = s.player;
+    return !!st && !s.interior && p.mode === "walk" && Math.hypot(st.x - p.x, st.z - p.z) < 4.5;
+  }
+
+  private registerActions(): void {
+    registerAction({
+      id: "outgames:molkky",
+      priority: PRIORITY.talk - 4,
+      label: (s) => (this.active || !this.near(s) ? null : "Play mölkky with Kaija & Pentti"),
+      run: (s) => this.openPick(s),
+    });
+  }
+
+  private openPick(s: SimState): void {
+    const money = Math.floor(s.stats.money);
+    this.pickOpts = [{ label: "Friendly game", v: 0 }];
+    for (const b of [5, 10, 20]) if (money >= b) this.pickOpts.push({ label: `€${b} each, winner takes all`, v: b });
+    this.phase = "pick";
+    this.show();
+    this.ui.extra.innerHTML = this.pickOpts.map((o, i) => `<div><b>${i + 1}</b> ${o.label}</div>`).join("");
+    this.ui.msg.textContent = `Pentti: "${pickR(TAUNT)}"`;
+    this.ui.help.innerHTML = `<b>1</b>–<b>${this.pickOpts.length}</b> choose · <b>Esc</b> never mind`;
+    this.ui.g.clearRect(0, 0, 320, 96);
+    this.ui.cv.style.display = "none";
+  }
+
+  private show(): void {
+    this.ui.el.classList.add("show");
+  }
+
+  private start(bet: number): void {
+    const st = this.site!;
+    this.bet = bet;
+    this.c.commands.push({ type: "minigame", cmd: { a: "molkkyStake", bet } });
+    this.players = [{ name: "You", score: 0, misses: 0, out: false, npc: null }, ...this.locals.map((l) => ({ name: l.name, score: 0, misses: 0, out: false, npc: l }))];
+    this.turn = 0;
+    this.resetPins();
+    this.aim = 0;
+    this.power = this.powerFor(LINE_DIST + 0.05);
+    this.ui.cv.style.display = "";
+    this.c.commands.push({ type: "teleport", x: st.x - st.dx * 0.35, z: st.z - st.dz * 0.35, yaw: Math.atan2(-st.dx, -st.dz) });
+    this.yawSent = 0;
+    this.c.rig.dist = 4.2;
+    this.msg = "You throw first. Guests do.";
+    this.beginTurn();
+  }
+
+  private beginTurn(): void {
+    const pl = this.players[this.turn];
+    this.stick.visible = false;
+    this.hitThisThrow = [];
+    if (pl.npc) {
+      this.phase = "next";
+      this.waitT = 1.4;
+      pl.npc.throwT = -1;
+    } else {
+      this.phase = "aim";
+    }
+  }
+
+  quit(): void {
+    if (this.phase === "idle") return;
+    const playing = this.phase !== "pick" && this.phase !== "end";
+    if (playing) this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won: false, bet: this.bet, pot: 0, quit: true } });
+    this.close();
+  }
+
+  private close(): void {
+    this.phase = "idle";
+    this.ui.el.classList.remove("show");
+    this.stick.visible = this.arcDots.visible = this.ring.visible = false;
+    this.c.rig.dist = 6;
+    this.keys.clear();
+    if (this.site) this.resetPins();
+  }
+
+  // ------------------------------------------------------------------ input
+  key(code: string, down: boolean): void {
+    if (code === "Escape") {
+      if (down) this.quit();
+      return;
+    }
+    if (this.phase === "pick") {
+      if (!down) return;
+      const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
+      if (m && +m[1] >= 1 && +m[1] <= this.pickOpts.length) this.start(this.pickOpts[+m[1] - 1].v);
+      else if (code === "KeyE") this.close();
+      return;
+    }
+    if (down) this.keys.add(code);
+    else this.keys.delete(code);
+    if (down && this.phase === "aim" && (code === "Space" || code === "Mouse0" || code === "KeyF" || code === "Enter")) this.playerThrow();
+  }
+
+  mouse(button: number, down: boolean): void {
+    if (button === 0) this.key("Mouse0", down);
+  }
+
+  look(dx: number): void {
+    if (this.phase === "aim") this.aim = clamp(this.aim - dx * 0.0016, -AIM_MAX, AIM_MAX);
+  }
+
+  // ------------------------------------------------------------------ throwing
+  private hand(yaw: number, out: THREE.Vector3): THREE.Vector3 {
+    const s = this.c.getState();
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const x = s.player.x + fx * 0.35 + Math.cos(yaw) * 0.2, z = s.player.z + fz * 0.35 - Math.sin(yaw) * 0.2;
+    return out.set(x, this.c.world.heightAt(x, z) + 0.55, z);
+  }
+
+  private launch(yaw: number, power: number, from: THREE.Vector3, outV: THREE.Vector3): void {
+    const sp = P_MIN + (P_MAX - P_MIN) * power;
+    const c = Math.cos(ELEV);
+    outV.set(-Math.sin(yaw) * sp * c, Math.sin(ELEV) * sp, -Math.cos(yaw) * sp * c);
+    void from;
+  }
+
+  /** flight only (no pins): landing point */
+  private landing(from: THREE.Vector3, v0: THREE.Vector3, out: THREE.Vector3, dots?: (p: THREE.Vector3, i: number) => void): THREE.Vector3 {
+    out.copy(from);
+    const v = v0.clone();
+    let t = 0, next = 0, i = 0;
+    while (t < 3) {
+      const sp = v.length();
+      v.multiplyScalar(1 / (1 + DRAG * sp * H));
+      v.y -= G * H;
+      out.addScaledVector(v, H);
+      t += H;
+      const g = this.c.world.heightAt(out.x, out.z);
+      if (out.y <= g) {
+        out.y = g;
+        break;
+      }
+      if (dots && t >= next) {
+        next += 0.045;
+        dots(out, i++);
+      }
+    }
+    return out;
+  }
+
+  /** power 0..1 that lands the mölkky `dist` m (horizontally) from the hand (binary search on the flight) */
+  private powerFor(dist: number): number {
+    const st = this.site!;
+    const yaw = this.baseYaw();
+    const from = new THREE.Vector3(st.x, st.y + 0.55, st.z);
+    let lo = 0, hi = 1;
+    const v = new THREE.Vector3(), o = new THREE.Vector3();
+    for (let k = 0; k < 16; k++) {
+      const m = (lo + hi) / 2;
+      this.launch(yaw, m, from, v);
+      this.landing(from, v, o);
+      if (Math.hypot(o.x - from.x, o.z - from.z) < dist) lo = m;
+      else hi = m;
+    }
+    return (lo + hi) / 2;
+  }
+
+  private baseYaw(): number {
+    const st = this.site!;
+    return Math.atan2(-st.dx, -st.dz);
+  }
+
+  private playerThrow(): void {
+    const s = this.c.getState();
+    const dr = s.stats.intox / 100;
+    const exact = this.debugExact;
+    this.debugExact = false;
+    const yaw = this.baseYaw() + this.aim + (exact ? 0 : (gauss() * (0.012 + dr * 0.05) + this.wobble() * 0.6) * aimMul(s, "molkky")); // (profiles) steadier with skill
+    const pw = clamp(this.power + (exact ? 0 : gauss() * (0.015 + dr * 0.05)), 0, 1);
+    this.throwFrom(yaw, pw, this.hand(this.baseYaw() + this.aim, new THREE.Vector3()));
+    this.c.commands.push({ type: "teleport", x: s.player.x, z: s.player.z, yaw: this.baseYaw() + this.aim });
+    this.throwAnim = 0;
+  }
+
+  /** drunk: the aim drifts on its own */
+  private wobble(): number {
+    const t = performance.now() / 1000;
+    return (Math.sin(t * 1.3) * 0.6 + Math.sin(t * 3.1 + 1) * 0.4) * (this.intox / 100) * 0.12;
+  }
+
+  private throwFrom(yaw: number, power: number, from: THREE.Vector3): void {
+    this.sp.copy(from);
+    this.launch(yaw, power, from, this.sv);
+    this.stick.position.copy(this.sp);
+    this.stick.rotation.set(0, yaw + Math.PI / 2, 0);
+    this.stick.visible = true;
+    this.spin = 0;
+    this.landed = false;
+    this.settleT = 0;
+    this.hitThisThrow = [];
+    this.phase = "fly";
+    this.arcDots.visible = this.ring.visible = false;
+    audio.play("click", null, { bus: "ui", gain: 0.3, pitch: 0.6 } as never);
+  }
+
+  private npcThrow(pl: Player): void {
+    const l = pl.npc!;
+    const st = this.site!;
+    const need = 50 - pl.score;
+    const up = this.pins.filter((p) => p.up);
+    // the pin worth going for: exactly what's needed if it stands, else the highest standing one (≤ need)
+    let target = up.find((p) => p.n === need) ?? null;
+    if (!target) {
+      const ok = up.filter((p) => p.n <= need).sort((a, b) => b.n - a.n);
+      target = ok[0] ?? null;
+    }
+    let tx: number, tz: number;
+    if (target) {
+      tx = target.x;
+      tz = target.z;
+    } else {
+      // nothing fits: lob it gently past everything (a deliberate miss beats going over 50)
+      tx = st.x + st.dx * (LINE_DIST + 2.2) + -st.dz * 1.2;
+      tz = st.z + st.dz * (LINE_DIST + 2.2) + st.dx * 1.2;
+    }
+    const from = new THREE.Vector3(l.x + st.dx * 0.5, 0, l.z + st.dz * 0.5);
+    from.y = this.c.world.heightAt(from.x, from.z) + 0.55;
+    const dx = tx - from.x, dz = tz - from.z;
+    const d = Math.hypot(dx, dz);
+    const yaw = Math.atan2(-dx, -dz);
+    const sig = 1 - l.skill;
+    // aim to land just short: the slide carries it in
+    const pw = clamp(this.powerFor(d - 0.25) + gauss() * 0.03 * sig, 0, 1);
+    this.throwFrom(yaw + gauss() * 0.03 * sig, pw, from);
+    l.throwT = 0;
+  }
+
+  // ------------------------------------------------------------------ physics
+  private step(dt: number): void {
+    const v = this.sv, p = this.sp;
+    const w = this.c.world;
+    for (let t = 0; t < dt; t += H) {
+      if (!this.landed) {
+        const sp = v.length();
+        v.multiplyScalar(1 / (1 + DRAG * sp * H));
+        v.y -= G * H;
+      }
+      p.addScaledVector(v, H);
+      const g = w.heightAt(p.x, p.z);
+      if (p.y <= g + 0.03 || this.landed) {
+        if (!this.landed) {
+          this.landed = true;
+          audio.play("thump", { x: p.x, y: p.y, z: p.z }, { gain: 0.3 });
+          v.x *= 0.45;
+          v.z *= 0.45;
+        }
+        p.y = g + 0.03;
+        v.y = 0;
+        const hs = Math.hypot(v.x, v.z);
+        const ns = Math.max(0, hs - 7 * H);
+        if (hs > 0) {
+          v.x *= ns / hs;
+          v.z *= ns / hs;
+        }
+      }
+      // pins
+      for (const pin of this.pins) {
+        if (!pin.up) continue;
+        if (p.y - pin.y > PIN_H + 0.03) continue;
+        const dx = pin.x - p.x, dz = pin.z - p.z;
+        if (dx * dx + dz * dz > (PIN_R + STICK_L * 0.3) ** 2) continue;
+        const hs = Math.hypot(v.x, v.z) || 1;
+        // a direct hit sends the pin skidding (faster stick, further)
+        this.knock(pin, v.x / hs + dx * 4, v.z / hs + dz * 4, 0, clamp(0.15 + hs * 0.12, 0.15, 0.9));
+        v.x *= 0.55;
+        v.z *= 0.55;
+      }
+    }
+    this.spin += dt * (this.landed ? Math.hypot(v.x, v.z) * 3 : 9);
+    this.stick.position.copy(p);
+    this.stick.rotation.x = this.landed ? 0 : this.spin;
+  }
+
+  /** a pin falls (direction fx,fz); falling pins topple their neighbours */
+  private knock(pin: Pin, fx: number, fz: number, delay: number, slide: number): void {
+    if (!pin.up) return;
+    const l = Math.hypot(fx, fz) || 1;
+    pin.up = false;
+    pin.fx = fx / l;
+    pin.fz = fz / l;
+    pin.ft = -delay;
+    pin.slide = slide;
+    this.hitThisThrow.push(pin.n);
+    setTimeout(() => audio.play("knock", { x: pin.x, y: pin.y, z: pin.z }, { gain: 0.25, pitch: 1.5 } as never), delay * 1000);
+    for (const o of this.pins) {
+      if (!o.up) continue;
+      const rx = o.x - pin.x, rz = o.z - pin.z;
+      const along = rx * pin.fx + rz * pin.fz;
+      const lat = Math.abs(rx * pin.fz - rz * pin.fx);
+      if (along > 0 && along < PIN_H * 0.9 && lat < PIN_R * 2 && Math.random() < 0.5) {
+        const rl = Math.hypot(rx, rz) || 1;
+        this.knock(o, pin.fx * 0.6 + (rx / rl) * 0.4, pin.fz * 0.6 + (rz / rl) * 0.4, delay + 0.08 + along * 0.8, pin.slide * 0.5);
+      }
+    }
+  }
+
+  private resolve(): void {
+    const pl = this.players[this.turn];
+    const fallen = this.hitThisThrow.slice();
+    // fallen pins are stood up where they lie (base moves half a pin along the fall)
+    for (const p of this.pins) {
+      if (p.up) continue;
+      p.x += p.fx * (PIN_H * 0.6 + p.slide);
+      p.z += p.fz * (PIN_H * 0.6 + p.slide);
+      p.y = this.c.world.heightAt(p.x, p.z);
+      p.up = true;
+      p.ft = 0;
+      p.g.position.set(p.x, p.y, p.z);
+      p.g.quaternion.setFromAxisAngle(UP, this.baseYaw());
+    }
+    if (!fallen.length) {
+      pl.misses++;
+      this.msg = pl.npc ? `${pl.name}: miss. "${pickR(NPC_MISS)}"` : "Miss!";
+      if (pl.misses >= 3) {
+        pl.out = true;
+        this.msg = `${pl.name === "You" ? "Three misses: you're out!" : `${pl.name} misses three in a row and is out.`}`;
+      }
+    } else {
+      pl.misses = 0;
+      const r = molkkyScore(pl.score, fallen);
+      pl.score = r.score;
+      const what = fallen.length === 1 ? `pin ${fallen[0]}` : `${fallen.length} pins`;
+      this.msg = `${pl.name === "You" ? "You" : pl.name} knock${pl.name === "You" ? "" : "s"} ${what}: +${r.pts}${r.bust ? " — OVER 50, back to 25!" : ""}`;
+      if (pl.npc && !r.bust && Math.random() < 0.5) this.c.npcs.say(pickR(NPC_GOOD), pl.npc.x, this.site!.y + 1.85, pl.npc.z);
+      if (r.win) return this.finish(this.turn);
+    }
+    const alive = this.players.filter((q) => !q.out);
+    if (this.players[0].out) return this.finish(-1);
+    if (alive.length === 1) return this.finish(this.players.indexOf(alive[0]));
+    do this.turn = (this.turn + 1) % this.players.length;
+    while (this.players[this.turn].out);
+    this.waitT = 1.1;
+    this.phase = "settle";
+  }
+
+  private finish(winner: number): void {
+    this.phase = "end";
+    this.waitT = 3.2;
+    const won = winner === 0;
+    const pot = this.bet * this.players.length;
+    this.msg = won ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.` : winner > 0 ? `${this.players[winner].name} wins. "Good game. Same time tomorrow?"` : "You're out. The locals finish without you, politely.";
+    this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won, bet: this.bet, pot } });
+    audio.play(won ? "cheer" : "groan", null, { bus: "ui", gain: 0.4 });
+  }
+
+  // ------------------------------------------------------------------ frame
+  update(dt: number, s: SimState, camPos: THREE.Vector3): void {
+    const st = this.site;
+    if (!st) return;
+    const near = Math.hypot(st.x - camPos.x, st.z - camPos.z) < 200;
+    this.group.visible = near || this.active;
+    if (near) {
+      const fl = this.group.getObjectByName("flame");
+      if (fl) fl.scale.setScalar(0.85 + Math.sin(performance.now() / 90) * 0.12);
+    }
+    // pins falling
+    for (const p of this.pins) {
+      if (p.up) continue;
+      p.ft += dt;
+      const k = clamp(p.ft / 0.35, 0, 1);
+      const ang = k * k * (Math.PI / 2 - 0.05);
+      AX.set(p.fz, 0, -p.fx); // horizontal axis perpendicular to the fall
+      p.g.quaternion.setFromAxisAngle(AX, ang).multiply(Q.setFromAxisAngle(UP, this.baseYaw()));
+      const sk = clamp(p.ft / 0.6, 0, 1) * (2 - clamp(p.ft / 0.6, 0, 1)) * p.slide; // skids out, slowing
+      const gx = p.x + p.fx * sk, gz = p.z + p.fz * sk;
+      p.g.position.set(gx, this.c.world.heightAt(gx, gz), gz);
+    }
+    if (!this.active) {
+      this.chatT -= dt;
+      if (this.chatT <= 0 && near) {
+        this.chatT = 18 + Math.random() * 20;
+        const l = pickR(this.locals);
+        if (l && Math.hypot(l.x - camPos.x, l.z - camPos.z) < 18) this.c.npcs.say(pickR(["Mölkky? One game. Five minutes. Maybe six hours.", "Pentti, it's your turn since 2019.", ...TAUNT]), l.x, st.y + 1.85, l.z);
+      }
+      return;
+    }
+    const p = s.player;
+    if (s.blackout || p.mode !== "walk" || s.interior || p.fall) return this.quit();
+    if (dt <= 0) return;
+    this.intox = s.stats.intox;
+    for (const l of this.locals) if (l.throwT >= 0) l.throwT += dt;
+    if (this.throwAnim >= 0) this.throwAnim += dt;
+    switch (this.phase) {
+      case "pick":
+        return;
+      case "aim": {
+        const k = this.keys;
+        if (k.has("KeyA") || k.has("ArrowLeft")) this.aim = clamp(this.aim + dt * 0.5, -AIM_MAX, AIM_MAX);
+        if (k.has("KeyD") || k.has("ArrowRight")) this.aim = clamp(this.aim - dt * 0.5, -AIM_MAX, AIM_MAX);
+        if (k.has("KeyW") || k.has("ArrowUp")) this.power = clamp(this.power + dt * 0.3, 0, 1);
+        if (k.has("KeyS") || k.has("ArrowDown")) this.power = clamp(this.power - dt * 0.3, 0, 1);
+        // face the aim (sim yaw via teleport in place, throttled)
+        this.yawT -= dt;
+        const yaw = this.baseYaw() + this.aim;
+        if (this.yawT <= 0 && Math.abs(yaw - this.yawSent) > 0.01) {
+          this.yawT = 0.08;
+          this.yawSent = yaw;
+          this.c.commands.push({ type: "teleport", x: p.x, z: p.z, yaw });
+        }
+        this.c.rig.yaw = yaw; // camera behind the throw
+        this.drawArc(yaw + this.wobble());
+        break;
+      }
+      case "fly": {
+        this.step(dt);
+        const hs = Math.hypot(this.sv.x, this.sv.z);
+        const off = Math.hypot(this.sp.x - st.x, this.sp.z - st.z) > 14;
+        if ((this.landed && hs < 0.05) || off) {
+          this.settleT += dt;
+          if (this.settleT > 0.9 && this.pins.every((q) => q.up || q.ft > 0.6)) this.resolve();
+        }
+        break;
+      }
+      case "settle":
+        this.waitT -= dt;
+        if (this.waitT <= 0) this.beginTurn();
+        break;
+      case "next": {
+        this.waitT -= dt;
+        if (this.waitT <= 0) this.npcThrow(this.players[this.turn]);
+        break;
+      }
+      case "end":
+        this.waitT -= dt;
+        if (this.waitT <= 0) {
+          this.close();
+          return;
+        }
+        break;
+    }
+    this.draw();
+  }
+
+  private drawArc(yaw: number): void {
+    const from = this.hand(yaw, TMP);
+    const v = TMP2;
+    this.launch(yaw, this.power, from, v);
+    const m = new THREE.Matrix4();
+    let n = 0;
+    const land = this.landing(from, v, TMP3, (q, i) => {
+      if (n >= DOTS) return;
+      const sc = 1 - (i / DOTS) * 0.4;
+      m.makeScale(sc, sc, sc).setPosition(q);
+      this.arcDots.setMatrixAt(n++, m);
+    });
+    this.arcDots.count = n;
+    this.arcDots.instanceMatrix.needsUpdate = true;
+    this.ring.position.set(land.x, land.y + 0.04, land.z);
+    this.arcDots.visible = this.ring.visible = true;
+  }
+
+  // ------------------------------------------------------------------ overlay
+  private draw(): void {
+    this.show();
+    const rows = this.players
+      .map((p, i) => `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${p.name}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`)
+      .join("");
+    this.ui.extra.innerHTML = `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`;
+    this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
+    this.ui.help.innerHTML = this.bet ? `Pot €${this.bet * this.players.length} · ` : "";
+    this.ui.help.innerHTML += "Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit";
+    // canvas: pins from above (left), power bar (right)
+    const g = this.ui.g;
+    const W = 320, Hh = 96;
+    g.clearRect(0, 0, W, Hh);
+    const st = this.site!;
+    const cx = st.x + st.dx * (LINE_DIST + 0.15), cz = st.z + st.dz * (LINE_DIST + 0.15);
+    const rx = -st.dz, rz = st.dx;
+    // fit every pin into the 200 x 96 map (zooms out as they scatter)
+    let ml = 0.3, ma = 0.15;
+    for (const p of this.pins) {
+      ml = Math.max(ml, Math.abs((p.x - cx) * rx + (p.z - cz) * rz));
+      ma = Math.max(ma, Math.abs((p.x - cx) * st.dx + (p.z - cz) * st.dz));
+    }
+    const sc = Math.min(110, 88 / ml, 38 / ma);
+    g.fillStyle = "rgba(230,240,250,0.12)";
+    g.fillRect(0, 0, 200, Hh);
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = "bold 10px sans-serif";
+    for (const p of this.pins) {
+      const lx = (p.x - cx) * rx + (p.z - cz) * rz;
+      const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
+      const X = 100 + lx * sc, Y = Hh / 2 - ly * sc;
+      if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
+      g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
+      g.beginPath();
+      g.arc(X, Y, 7, 0, TAU);
+      g.fill();
+      g.fillStyle = "#2a1408";
+      g.fillText(String(p.n), X, Y + 0.5);
+    }
+    g.textAlign = "left";
+    g.fillStyle = "#cfe0f0";
+    g.font = "11px sans-serif";
+    g.fillText("POWER", 214, 12);
+    g.fillStyle = "#1a2638";
+    g.fillRect(214, 22, 96, 12);
+    g.fillStyle = "#ffd21a";
+    g.fillRect(214, 22, 96 * this.power, 12);
+    const need = 50 - (this.players[0]?.score ?? 0);
+    g.fillStyle = "#cfe0f0";
+    g.fillText(`You need ${need}`, 214, 52);
+    if (this.intox > 30) {
+      g.fillStyle = "#ffb02a";
+      g.fillText("(you're wobbly)", 214, 70);
+    }
+  }
+
+  // ------------------------------------------------------------------ poses
+  pose(t: Pose, time: number): number | null {
+    if (!this.active || this.phase === "pick") return null;
+    idlePose(t, time, 2, 0.5);
+    const a = this.throwAnim;
+    if (this.phase === "aim") {
+      // mölkky held low in the right hand, a little bounce in the knees
+      t.shR = -0.25 + Math.sin(time * 2) * 0.05;
+      t.elbowR = 0.2;
+      t.torsoPitch = 0.12;
+      t.kneeL = t.kneeR = 0.18;
+    } else if (a >= 0 && a < 0.7) {
+      // underarm swing: back, then through to shoulder height
+      const k = a / 0.7;
+      t.shR = k < 0.3 ? -0.25 - k * 2.5 : -1 + (k - 0.3) * 5.5;
+      t.elbowR = 0.15;
+      t.torsoPitch = 0.2;
+      t.kneeL = t.kneeR = 0.25;
+    }
+    return 14;
+  }
+
+  figures(b: CharacterBatch, time: number, camPos: THREE.Vector3): void {
+    const st = this.site;
+    if (!st || Math.hypot(st.x - camPos.x, st.z - camPos.z) > 180) return;
+    const pose = FIG;
+    for (const [i, l] of this.locals.entries()) {
+      idlePose(pose, time, 2 + i, i * 1.7);
+      const a = l.throwT;
+      let x = l.x, z = l.z, yaw = l.yaw;
+      if (a >= 0 && a < 1.6) {
+        // step up to the line, swing, step back
+        x += st.dx * 0.5;
+        z += st.dz * 0.5;
+        yaw = Math.atan2(-st.dx, -st.dz);
+        const k = clamp(a / 0.6, 0, 1);
+        pose.shR = k < 0.3 ? -0.25 - k * 2.5 : -1 + (k - 0.3) * 4.5;
+        pose.elbowR = 0.15;
+        pose.torsoPitch = 0.2;
+      } else if (this.active) {
+        pose.shL = pose.shR = 0.3;
+        pose.elbowL = pose.elbowR = 1.6; // arms crossed, judging
+      }
+      b.add(x, this.c.world.heightAt(x, z), z, yaw, pose, l.look, Math.hypot(x - camPos.x, z - camPos.z) > 60 ? 1 : 0);
+    }
+  }
+
+  // ------------------------------------------------------------------ debug (tests)
+  debugScores(...sc: number[]): void {
+    sc.forEach((v, i) => this.players[i] && (this.players[i].score = v));
+  }
+  /** aim + power at pin n (from the player's spot), next throw without noise */
+  debugAimAt(n: number): void {
+    const st = this.site!;
+    const pin = this.pins.find((p) => p.n === n);
+    if (!pin) return;
+    // two passes: the hand position depends on the aim
+    for (let k = 0; k < 2; k++) {
+      const h = this.hand(this.baseYaw() + this.aim, new THREE.Vector3());
+      const dx = pin.x - h.x, dz = pin.z - h.z;
+      const a = Math.atan2(-dx, -dz) - this.baseYaw();
+      this.aim = Math.atan2(Math.sin(a), Math.cos(a));
+      this.power = this.powerFor(Math.hypot(dx, dz) - 0.25);
+    }
+    void st;
+    this.debugExact = true;
+  }
+}
+
+const FIG = newPose();
+const UP = new THREE.Vector3(0, 1, 0);
+const AX = new THREE.Vector3();
+const Q = new THREE.Quaternion();
+const TMP = new THREE.Vector3();
+const TMP2 = new THREE.Vector3();
+const TMP3 = new THREE.Vector3();

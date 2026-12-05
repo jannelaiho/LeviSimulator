@@ -21,6 +21,7 @@ import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
+import type { WireInvite } from "./protocol"; // (social)
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 
@@ -138,6 +139,8 @@ export class Net {
           this.chat.line("sys", `Connected to ${w.room} as ${w.nick}. ${w.players.length ? `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here.` : "Nobody else here yet."} Press T to chat.`);
         },
         join: (id, nick, look) => {
+          // (mpsync) same id + nick again = they reconnected (the room replaced their stale socket): keep the avatar
+          if (this.remotes.map.get(id)?.nick === nick) return;
           this.remotes.add(id, nick, look);
           this.chat.line("sys", `${nick} arrived in Sirkka`);
         },
@@ -185,6 +188,8 @@ export class Net {
         parked: (id, pk) => this.onParked?.(id, pk), // (netsync)
         shot: (id, weapon, ax, az, yaw, pitch) => this.onShot?.(id, weapon, ax, az, yaw, pitch), // (guns)
         loot: (id, nick, euros) => this.onLoot?.(id, nick, euros),
+        invite: (id, nick, inv) => this.onInvite?.(id, nick, inv), // (social)
+        inviteAnswer: (id, nick, ok) => this.onInviteAnswer?.(id, nick, ok), // (social)
         status: (s, why) => this.onStatus(s, why),
       },
       () => [this.id.nick, this.id.look],
@@ -389,6 +394,23 @@ export class Net {
     return this.client.send(["k", ...p]);
   }
 
+  // ---------------------------------------------------------------- (social) "do it together" invites (src/social)
+  /** (social) another player invited us (inv.x/z in cm) */
+  onInvite?: (id: number, nick: string, inv: WireInvite) => void;
+  /** (social) someone answered our invite */
+  onInviteAnswer?: (id: number, nick: string, ok: boolean) => void;
+  /** (social) invite player `to` (0 = everyone) to `act` at x/z (metres). False when offline. Server rate-limits. */
+  sendInvite(to: number, act: string, x: number, z: number, interior: string, label: string, need: number): boolean {
+    if (!this.client.isOnline) return false;
+    const it = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
+    return this.client.send(["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))]);
+  }
+  /** (social) answer an invite from player `id`. */
+  answerInvite(id: number, ok: boolean): boolean {
+    if (!this.client.isOnline) return false;
+    return this.client.send(["y", id, ok ? 1 : 0]);
+  }
+
   sendPing(x: number, z: number, label: string): boolean {
     if (!this.client.isOnline) return false;
     return this.client.send(["p", Math.round(x * 100), Math.round(z * 100), label.slice(0, 40)]);
@@ -549,6 +571,7 @@ export class Net {
       yaw = it.yaw;
       mode = MODES.indexOf("inside");
       if (it.seat >= 0) flags |= F.seated;
+      if (s.brawl?.eject) flags |= F.carried; // (mpsync) others draw us over a bouncer's shoulder
       flags |= this.interiorFlags?.() ?? 0;
     }
     flags |= this.emoteBits?.() ?? 0;
@@ -566,7 +589,7 @@ export class Net {
     if (this.started && this.client.isOnline) {
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
-        this.sendT = 0;
+        this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS); // (mpsync) steady 10 Hz cadence (was reset to 0: ~6-7 frame drift)
         const w = this.localWire(s);
         const key = JSON.stringify(w);
         if (key !== this.lastSent || now - this.lastSentAt > KEEPALIVE_MS) {

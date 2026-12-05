@@ -57,8 +57,6 @@ export type MinigameCommand =
   | { a: "catch"; sp: FishSpecies; kg: number }
   | { a: "sell"; where: "hut" | "kitchen" }
   | { a: "showOff"; audience: number }
-  /** seconds sat on the ice (warmth drains) */
-  | { a: "cold"; secs: number }
   /** pay the stake when a mölkky game starts */
   | { a: "molkkyStake"; bet: number }
   /** a mölkky game ended (pot = what the winner takes, only paid when won) */
@@ -133,9 +131,6 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       if (!c.audience) toast(s, pick(s, ["You hold up your fish to nobody. The fish is also unimpressed.", "You show your catch to a lamp post. It says nothing. Typical Finn."]));
       return;
     }
-    case "cold":
-      st.warmth = clamp(st.warmth - clamp(c.secs, 0, 30) * 0.25, 0, 100);
-      return;
     case "molkkyStake": {
       const bet = clamp(Math.round(c.bet), 0, 20);
       if (bet > st.money) return;

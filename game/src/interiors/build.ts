@@ -1021,7 +1021,7 @@ const PROPS: Record<string, PropFn> = {
   iceHole(c, p) {
     const b = c.b;
     const w = p.w ?? 2, d = p.d ?? 1.4;
-    b.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), p.x, 0.0, p.z, "#081624", "solid", 0, w, 1, d);
+    b.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), p.x, 0.0, p.z, "#12303f", "solid", 0, w, 1, d); // open water (dark, faintly blue-green, not a black void)
     b.geo(new THREE.TorusGeometry(0.5, 0.08, 4, 20), p.x, 0.02, p.z, "#e8f4ff", "solid", 0, w + 0.05, d + 0.05, 1, Math.PI / 2);
     // ice blocks around
     for (let i = 0; i < 10; i++) {

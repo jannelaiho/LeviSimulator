@@ -18,9 +18,10 @@ export default {
       // Only our own pages (or local dev) may open game sockets.
       const origin = req.headers.get("Origin");
       if (origin) {
-        const o = new URL(origin);
-        const local = o.hostname === "localhost" || o.hostname === "127.0.0.1";
-        if (o.host !== url.host && !local) return new Response("Forbidden origin", { status: 403 });
+        // (mpsync) a malformed / opaque origin ("null" from sandboxed frames) is a 403, not a 500
+        const o = URL.canParse(origin) ? new URL(origin) : null;
+        const local = o?.hostname === "localhost" || o?.hostname === "127.0.0.1";
+        if (!o || (o.host !== url.host && !local)) return new Response("Forbidden origin", { status: 403 });
       }
       const room = cleanRoom(url.searchParams.get("room")) || DEFAULT_ROOM;
       const stub = env.ROOMS.get(env.ROOMS.idFromName(room));

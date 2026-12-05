@@ -96,7 +96,12 @@ export interface TowState {
 }
 
 export interface PoliceState {
-  phase: "chase" | "leave";
+  /** (police) "stop": pulled over, the van parked behind you while an officer walks up, talks, walks back */
+  phase: "chase" | "stop" | "leave";
+  /** (police) the roadside stop: stage, seconds in it, walk time each way, the car to impound once you're out */
+  seq?: { stage: "walk" | "talk" | "back"; t: number; walk: number; impound: number; carX: number; carZ: number; carYaw: number } | null;
+  /** (police) driving off: seconds the way has been blocked by someone on foot */
+  waitT?: number;
   x: number;
   z: number;
   yaw: number;
@@ -227,4 +232,8 @@ export type DriveCommand =
   | { a: "wakeProp"; propId: number; kind: VehicleKind; x: number; z: number; yaw: number; color: string }
   /** (crash) phone "Hinaus": tow truck comes and fixes your (most recent / nearest) damaged vehicle for a fee */
   | { a: "tow" }
-  | { a: "returnSkis"; x: number; z: number };
+  | { a: "returnSkis"; x: number; z: number }
+  /** (police) render side: the departing poliisi van is out of sight -> drop it (never removed in view) */
+  | { a: "policeGone" }
+  /** (police) render side: an impounded car is out of sight -> towed away (never vanishes in view) */
+  | { a: "towed"; id: number };

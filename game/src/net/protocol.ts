@@ -72,6 +72,8 @@ export const F = {
   /** on a chair lift / gondola (seated) rather than a surface lift */
   seated: 16,
   gondola: 32,
+  /** (mpsync) inside an interior only: being carried out by the bouncer (reuses the lift-only gondola bit) */
+  carried: 32,
   /** crashed and getting up */
   gettingUp: 64,
   board: 128,
@@ -160,6 +162,48 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
   return { op: op as QuestOp, qid, data: out };
 }
 
+// ---------------------------------------------------------------- (shotski) shot ski over the quest relay
+
+/**
+ * (shotski) Shot ski rounds ride on the quest relay ("q" / "Q") with questId "shotski" (old clients ignore unknown
+ * quest ids, so no new tag and PROTO stays 1). data[0] is always the host (the buyer):
+ *   open   [host, run, xCm, zCm, yaw4096, slots, interior]   host: a ski is out at the row centre (resent while gathering)
+ *   join   [host, run, slot]                                 a player asks for a slot
+ *   roster [host, run, who0..who5]                           host: slot owners (player id, 0 NPC, -1 empty)
+ *   prog   [host, run, npcOutcomes]                          host: the 3-2-1 countdown starts now (2 bits per NPC slot)
+ *   mark   [host, run, slot, offsetMs]                       a participant's Space timing (9999 = never pressed)
+ *   leave  [host, run]                                       host: the round is over / cancelled; others: left
+ */
+export const SHOTSKI_QID = "shotski";
+export const SHOTSKI_RANGE_CM = 1500;
+/**
+ * Server-side check of a shotski message on top of validQuest. `sender` = the sender's id, `s` = their last state
+ * (positions must be next to the sender, in the same interior frame; only the host may open / roster / prog).
+ */
+export function validShotski(op: string, data: QuestData, sender: number, s: WireState | null): boolean {
+  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  if (!n(0, 1, 1e7) || !n(1, 0, 1e7)) return false;
+  const host = data[0] === sender;
+  switch (op) {
+    case "open":
+      if (!host || !s || data.length !== 7 || !n(2, -1e7, 1e7) || !n(3, -1e7, 1e7) || !n(4, 0, 4095) || !n(5, 4, 6) || typeof data[6] !== "string") return false;
+      return data[6] === s[11] && Math.hypot((data[2] as number) - s[0], (data[3] as number) - s[2]) <= SHOTSKI_RANGE_CM;
+    case "join":
+      return !host && data.length === 3 && n(2, 0, 5);
+    case "roster":
+      if (!host || data.length < 6) return false;
+      for (let i = 2; i < data.length; i++) if (!n(i, -1, 1e7)) return false;
+      return true;
+    case "prog":
+      return host && data.length === 3 && n(2, 0, 0xfff);
+    case "mark":
+      return data.length === 4 && n(2, 0, 5) && n(3, -9999, 9999);
+    case "leave":
+      return data.length === 2;
+  }
+  return false;
+}
+
 /**
  * [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior]
  * x/y/z in cm (ints), yaw 0..4095 (12-bit turn), speed cm/s, intox 0..100, steer -100..100,
@@ -172,8 +216,9 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
 export type WireState = [number, number, number, number, number, number, number, number, number, number, number, string];
 export const STATE_LEN = 12;
 
-/** [jacket, pants, hat, scarf, gear (0xRRGGBB), skin index 0..6, hatType 0..2] */
-export type WireLook = [number, number, number, number, number, number, number];
+/** [jacket, pants, hat, scarf, gear (0xRRGGBB), skin index 0..15, hatType 0..2]
+ *  (profiles) + optional [hair 0xRRGGBB, feat bits, height 0..255, build 0..255, accent 0xRRGGBB] (src/profiles/look.ts) */
+export type WireLook = [number, number, number, number, number, number, number, number?, number?, number?, number?, number?];
 
 export interface Welcome {
   id: number;
@@ -256,9 +301,10 @@ export function nextRoom(room: string): string {
 const isInt = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
 export function validLook(v: unknown): WireLook | null {
-  if (!Array.isArray(v) || v.length !== 7) return null;
+  if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null; // (profiles) 12 = with the character extras
   for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
-  if (!isInt(v[5], 0, 6) || !isInt(v[6], 0, 2)) return null;
+  if (!isInt(v[5], 0, 15) || !isInt(v[6], 0, 2)) return null;
+  if (v.length === 12 && !(isInt(v[7], 0, 0xffffff) && isInt(v[8], 0, 0xffffff) && isInt(v[9], 0, 255) && isInt(v[10], 0, 255) && isInt(v[11], 0, 0xffffff))) return null;
   return v.slice() as WireLook;
 }
 
@@ -302,3 +348,45 @@ export const yawToWire = (yaw: number): number => {
   return Math.round((t - Math.floor(t)) * 4096) & 4095;
 };
 export const wireToYaw = (q: number): number => (q / 4096) * Math.PI * 2;
+
+// ---------------------------------------------------------------- (social) "do it together" invitations (src/social)
+/**
+ * (social) Client -> server
+ *   ["v", to, act, x, z, interior, label, need]  invite player `to` (0 = everyone else in the room) to an activity:
+ *                                            act [a-z]{2,12} (src/social ACTS; unknown ones are shown generically so new
+ *                                            activities need no server change), x/z = meeting point (cm, world; within
+ *                                            INVITE_RANGE_CM of the sender unless they're inside), interior id or "",
+ *                                            label <= INVITE_LABEL_MAX, need = more players wanted 0..9.
+ *                                            One per INVITE_MIN_MS; room-wide one per INVITE_ALL_MS; same invitee one per INVITE_PAIR_MS.
+ *   ["y", inviterId, ok]                     answer an invite (1 = on my way, 0 = no thanks), once, within INVITE_TTL_MS
+ * (social) Server -> client (old clients ignore unknown tags, so PROTO stays 1)
+ *   ["V", fromId, nick, act, x, z, interior, label, need]   relayed invite (not echoed to the sender)
+ *   ["Y", fromId, nick, ok]                  (to the inviter only) the invitee's answer
+ */
+export const INVITE_MIN_MS = 8_000;
+export const INVITE_ALL_MS = 45_000;
+export const INVITE_PAIR_MS = 30_000;
+export const INVITE_TTL_MS = 90_000;
+export const INVITE_LABEL_MAX = 40;
+export const INVITE_RANGE_CM = 300_000;
+
+export interface WireInvite {
+  to: number;
+  act: string;
+  x: number;
+  z: number;
+  interior: string;
+  label: string;
+  need: number;
+}
+
+/** (social) Validate an invite payload (the array after the "v" / "V…nick" prefix, starting at `from`). Null if malformed. */
+export function validInvite(a: unknown[], from = 1): WireInvite | null {
+  if (a.length - from !== 7) return null;
+  const [to, act, x, z, interior, label, need] = a.slice(from);
+  if (!isInt(to, 0, 1e6) || typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return null;
+  if (!isInt(x, -400_000, 400_000) || !isInt(z, -400_000, 400_000) || !isInt(need, 0, 9)) return null;
+  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.\-]+$/.test(interior))) return null;
+  if (typeof label !== "string") return null;
+  return { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
+}

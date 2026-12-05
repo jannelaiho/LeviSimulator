@@ -1,6 +1,7 @@
 // Height field queries + the terrain mesh.
 import * as THREE from "three";
 import type { WorldMeta } from "../types";
+import { rng } from "./util";
 
 export class Heightfield {
   readonly n: number;
@@ -52,9 +53,10 @@ function makeDetailTexture(): THREE.DataTexture {
   const data = new Uint8Array(s * s * 4);
   // value noise from a few octaves of random grids
   const base = new Float32Array(s * s);
+  const rand = rng(4242); // (organic) deterministic: the same snow everywhere for every player
   for (let oct = 0; oct < 4; oct++) {
     const g = 8 << oct;
-    const grid = new Float32Array(g * g).map(() => Math.random());
+    const grid = new Float32Array(g * g).map(() => rand());
     const amp = 1 / (1 << oct);
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s; x++) {
@@ -153,6 +155,8 @@ float loL = dot(textureLod(map, vMapUv, 7.0).rgb, vec3(0.3, 0.59, 0.11));
 vec3 col = vec3(0.56, 0.58, 0.635) * mix(1.0, clamp(loL / 0.555, 0.72, 1.08), 0.4);
 col *= 0.92 + 0.16 * (n1 * 0.5 + n2 * 0.5);
 col *= 0.96 + 0.08 * nz(wp / 0.7) * nearF;
+// (organic) broad, soft brightness variation (wind-scoured vs. freshly deposited snow)
+col *= 0.95 + 0.1 * nz(wp / 311.0 + 0.47);
 float rmask = smoothstep(0.0, 0.14, road) * (1.0 - lake);
 float off = (1.0 - pcov) * (1.0 - rmask) * (1.0 - lake);
 // forest floor: a ragged but clear edge, shaded uneven snow, needle and twig litter, dips around trunks
@@ -183,7 +187,9 @@ if (deepP > 0.0) {
   vec2 dg = vec2(Dx - D0, Dz - D0) / 0.04;
   // back to world axes (dq is rotated + scaled)
   vec2 gw = vec2(0.8, 0.6) * dg.x / 13.0 + vec2(-0.6, 0.8) * dg.y / 29.0;
-  surfN.xz -= gw * 2.2 * deepP * (0.5 + 0.5 * nearF);
+  // (organic) drifts come and go: smooth wind-packed patches between rippled ones, so open snow doesn't tile
+  float dAmp = 0.25 + 0.95 * smoothstep(0.3, 0.7, nz(wp / 173.0 + 0.21));
+  surfN.xz -= gw * 2.2 * deepP * (0.5 + 0.5 * nearF) * dAmp;
   float hollow = 1.0 - smoothstep(0.3, 0.58, D0 * 0.8 + n1 * 0.2);
   col *= mix(vec3(1.0), vec3(0.86, 0.93, 1.07), hollow * deepP * 0.85);
   col *= 1.0 + 0.06 * smoothstep(0.55, 0.78, D0) * deepP;

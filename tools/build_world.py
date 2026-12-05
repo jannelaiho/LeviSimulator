@@ -475,6 +475,9 @@ def main():
     lifts, pistes, buildings, roads = build_features(nodes, ways, rels, tagged, heightfn)
     buildings = filter_buildings(buildings, pistes, lifts)
     building_index(buildings)
+    # appearance: storeys, roof form/pitch, roof colour from the orthophoto, landmarks (tools/build_buildings.py)
+    from build_buildings import enrich as enrich_buildings
+    enrich_buildings(buildings, ortho=np.load(RAW / "ortho_2m.npy"))
     venues, base, rental, home, sauna = build_venues(tagged, nodes, buildings, roads, pistes, lifts)
 
     peak = np.unravel_index(int(dem.argmax()), dem.shape)

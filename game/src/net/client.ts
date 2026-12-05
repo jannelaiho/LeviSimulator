@@ -1,5 +1,6 @@
 /** WebSocket connection to the Room Durable Object: connect, room hopping, reconnect, ping. */
 import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLook, type WireParked } from "./protocol";
+import { validInvite, type WireInvite } from "./protocol"; // (social)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
 
@@ -25,10 +26,18 @@ export interface NetHandlers {
   shot?(id: number, weapon: number, ax: number, az: number, yaw: number, pitch: number): void;
   /** (netsync) another player's sim moved a parked car (validated payload) */
   parked?(id: number, p: WireParked): void;
+  /** (social) another player invited us to an activity (x/z metres) */
+  invite?(id: number, nick: string, inv: WireInvite): void;
+  /** (social) the answer to one of our invites */
+  inviteAnswer?(id: number, nick: string, ok: boolean): void;
   status(s: NetStatus, why: string): void;
 }
 
-const BACKOFF = [3, 6, 12, 25, 45, 60];
+const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
+/** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
+const PONG_TIMEOUT_MS = 13_000;
+/** (mpsync) per-page-session token sent in the hello: the room drops our own stale ghost (old socket not yet closed) on reconnect */
+const SESSION = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
 
 function serverUrl(room: string): string {
   const q = new URLSearchParams(location.search).get("server");
@@ -48,6 +57,9 @@ export class NetClient {
   private retryTimer = 0;
   private pingTimer = 0;
   private pingSent = 0;
+  /** (mpsync) last time anything arrived on the socket; oldest unanswered ping (0 = none) */
+  private lastRx = 0;
+  private pingOut = 0;
   private openTimer = 0;
   private stopped = true;
   private fatal = false;
@@ -126,9 +138,15 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look]));
+      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION]));
+      this.lastRx = performance.now();
+      this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
+        const now = performance.now();
+        // (mpsync) dead-socket watchdog (timers may be throttled in hidden tabs: only an unanswered ping counts)
+        if (this.ws === ws && this.pingOut && this.pingOut > this.lastRx && now - this.pingOut > PONG_TIMEOUT_MS) return this.failed("no reply");
         if (ws.readyState === WebSocket.OPEN) {
+          if (!this.pingOut || this.pingOut < this.lastRx) this.pingOut = now;
           this.pingSent = performance.now();
           ws.send("ping");
         }
@@ -155,6 +173,7 @@ export class NetClient {
   }
 
   private message(data: string): void {
+    this.lastRx = performance.now();
     if (data === "pong") {
       const rtt = performance.now() - this.pingSent;
       this.ping = this.ping < 0 ? rtt : this.ping * 0.7 + rtt * 0.3;
@@ -226,6 +245,15 @@ export class NetClient {
         break;
       case "P":
         if (typeof m[1] === "number" && typeof m[3] === "number" && typeof m[4] === "number") h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));
+        break;
+      case "V": {
+        // (social) invite from another player
+        const inv = typeof m[1] === "number" ? validInvite([0, ...m.slice(3)], 0) : null;
+        if (inv) h.invite?.(m[1] as number, String(m[2] ?? "Someone"), inv);
+        break;
+      }
+      case "Y": // (social) answer to our invite
+        if (typeof m[1] === "number") h.inviteAnswer?.(m[1], String(m[2] ?? "Someone"), m[3] === 1);
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

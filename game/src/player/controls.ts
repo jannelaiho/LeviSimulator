@@ -1,5 +1,7 @@
 /** Keyboard + mouse. Turns raw input into SimInput (continuous) and key-press callbacks (commands). */
+import { lookDelta } from "../ui/prefs";
 import type { SimInput } from "../sim";
+import { TOUCH } from "../ui/device"; // (mobile)
 
 export class Controls {
   private keys = new Set<string>();
@@ -13,6 +15,10 @@ export class Controls {
   onRelease: (code: string) => void = () => {};
   /** Mouse button pressed while the pointer is locked (0 = left, 2 = right). */
   onMouse: (button: number, e: MouseEvent) => void = () => {};
+  /** (mobile) virtual joystick (src/ui/touch.ts): x = right, y = forward, -1..1; null = not touched */
+  stick: { x: number; y: number; run: boolean } | null = null;
+  /** (mobile) no pointer lock on touch: "locked" = the game (not a menu) has the input */
+  private touchLock = false;
 
   constructor(private canvas: HTMLCanvasElement) {
     window.addEventListener("keydown", (e) => {
@@ -49,10 +55,12 @@ export class Controls {
   }
 
   get locked(): boolean {
+    if (TOUCH) return this.touchLock; // (mobile)
     return document.pointerLockElement === this.canvas;
   }
 
   lock(): void {
+    if (TOUCH) return void (this.touchLock = true); // (mobile)
     if (!this.locked) {
       // requestPointerLock returns a promise in modern browsers; ignore failures (no user gesture)
       const r = this.canvas.requestPointerLock() as unknown as Promise<void> | undefined;
@@ -61,6 +69,7 @@ export class Controls {
   }
 
   unlock(): void {
+    if (TOUCH) return void (this.touchLock = false); // (mobile)
     if (this.locked) document.exitPointerLock();
   }
 
@@ -73,6 +82,12 @@ export class Controls {
     out.forward = (this.down("KeyW") || this.down("ArrowUp") ? 1 : 0) - (this.down("KeyS") || this.down("ArrowDown") ? 1 : 0);
     out.right = (this.down("KeyD") || this.down("ArrowRight") ? 1 : 0) - (this.down("KeyA") || this.down("ArrowLeft") ? 1 : 0);
     out.run = this.down("ShiftLeft") || this.down("ShiftRight");
+    const st = this.enabled ? this.stick : null; // (mobile) joystick, unless keys already steer
+    if (st && !out.forward && !out.right) {
+      out.forward = st.y;
+      out.right = st.x;
+      out.run ||= st.run;
+    }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
     out.camYaw = camYaw;
@@ -82,7 +97,8 @@ export class Controls {
   }
 
   consumeMouse(): { dx: number; dy: number; wheel: number } {
-    const r = { dx: this.mouseDX, dy: this.mouseDY, wheel: this.wheel };
+    const l = lookDelta(this.mouseDX, this.mouseDY); // sensitivity / invert (src/ui/prefs.ts)
+    const r = { dx: l.dx, dy: l.dy, wheel: this.wheel };
     this.mouseDX = this.mouseDY = this.wheel = 0;
     return r;
   }

@@ -9,9 +9,9 @@ const CSS = `
 .wanted .state{font:600 12px/1 var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--paper);margin-top:3px}
 .wanted.chase{animation:wantedflash .9s steps(2) infinite}
 .wanted.chase .state{color:var(--bad)}
-.wanted.search .state{color:#9cc8ff}
+.wanted.search .state{color:var(--muted)}
 .wanted.lost .state{color:var(--good)}
-@keyframes wantedflash{0%{box-shadow:inset 0 -3px 0 #ff2b2b}50%{box-shadow:inset 0 -3px 0 #2a5cff}}
+@keyframes wantedflash{0%{box-shadow:inset 0 -3px 0 var(--bad)}50%{box-shadow:inset 0 -3px 0 var(--info)}}
 `;
 
 export class WantedHud {

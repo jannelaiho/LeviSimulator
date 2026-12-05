@@ -41,20 +41,41 @@ class G {
     }
   }
   /** Drooping cone tier: base ring -> mid ring -> tip, colours from base to tip. */
-  tier(radius: number, y0: number, h: number, segs: number, cBase: THREE.Color, cMid: THREE.Color, cTop: THREE.Color, simple: boolean, bulge = 0.5, rot = 0): void {
+  tier(radius: number, y0: number, h: number, segs: number, cBase: THREE.Color, cMid: THREE.Color, cTop: THREE.Color, simple: boolean, bulge = 0.5, rot = 0, jitter = 0, ox = 0, oz = 0): void {
     const yTop = y0 + h;
+    // (organic) ragged branch tips: radius varies with angle (consistent per angle so rings stay closed)
+    const rf = (a: number) => radius * (1 + jitter * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3)));
+    // drooping tips: lower where the branch reaches further out
+    const yd = (a: number) => y0 - jitter * h * 0.35 * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3));
     for (let s = 0; s < segs; s++) {
       const a0 = (s / segs) * Math.PI * 2 + rot, a1 = ((s + 1) / segs) * Math.PI * 2 + rot;
-      const p0 = [Math.cos(a0) * radius, y0, Math.sin(a0) * radius];
-      const p1 = [Math.cos(a1) * radius, y0, Math.sin(a1) * radius];
-      const top = [0, yTop, 0];
+      const p0 = [ox + Math.cos(a0) * rf(a0), yd(a0), oz + Math.sin(a0) * rf(a0)];
+      const p1 = [ox + Math.cos(a1) * rf(a1), yd(a1), oz + Math.sin(a1) * rf(a1)];
+      const top = [ox, yTop, oz];
       if (simple) { this.tri(p0, top, p1, cBase, cTop, cBase); continue; }
       const ym = y0 + h * 0.45;
-      const m0 = [Math.cos(a0) * radius * bulge, ym, Math.sin(a0) * radius * bulge];
-      const m1 = [Math.cos(a1) * radius * bulge, ym, Math.sin(a1) * radius * bulge];
+      const m0 = [ox + Math.cos(a0) * rf(a0) * bulge, ym, oz + Math.sin(a0) * rf(a0) * bulge];
+      const m1 = [ox + Math.cos(a1) * rf(a1) * bulge, ym, oz + Math.sin(a1) * rf(a1) * bulge];
       this.tri(p0, m0, p1, cBase, cMid, cBase);
       this.tri(p1, m0, m1, cBase, cMid, cMid);
       this.tri(m0, top, m1, cMid, cTop, cMid);
+    }
+  }
+  /** (organic) Thin tapered branch from a to b (triangular cross-section). */
+  rod(a: number[], b: number[], r0: number, r1: number, c0: THREE.Color, c1 = c0, segs = 3): void {
+    const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+    const u = new THREE.Vector3(0, 1, 0).cross(d);
+    if (u.lengthSq() < 1e-6) u.set(1, 0, 0);
+    u.normalize();
+    const v = d.clone().cross(u).normalize();
+    const ring = (p: number[], r: number, s: number) => {
+      const t = (s / segs) * Math.PI * 2;
+      return [p[0] + (u.x * Math.cos(t) + v.x * Math.sin(t)) * r, p[1] + (u.y * Math.cos(t) + v.y * Math.sin(t)) * r, p[2] + (u.z * Math.cos(t) + v.z * Math.sin(t)) * r];
+    };
+    for (let s = 0; s < segs; s++) {
+      const a0 = ring(a, r0, s), a1 = ring(a, r0, s + 1), b0 = ring(b, r1, s), b1 = ring(b, r1, s + 1);
+      this.tri(a0, b0, a1, c0, c1, c0);
+      this.tri(a1, b0, b1, c0, c1, c1);
     }
   }
   geometry(): THREE.BufferGeometry {
@@ -85,12 +106,16 @@ function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
   const simple = lod === 1;
   if (type === 0) {
     // narrow Lapland spruce, snow on every tier
-    if (!simple) g.tube(0.018, 0.012, 0, 0.12, 4, BARK);
-    const tiers = simple ? 3 : 6;
+    // (organic) uneven tiers: ragged drooping tips, irregular spacing and widths, bare-ish lowest whorl
+    if (!simple) g.tube(0.018, 0.012, 0, 0.14, 4, BARK);
+    const tiers = simple ? 4 : 8;
+    const rr = rng(17);
     for (let t = 0; t < tiers; t++) {
       const f = t / tiers;
-      const c = t % 2 ? GREEN : GREEN2;
-      g.tier(0.2 * (1 - f * 0.82), 0.07 + f * 0.8, 0.3 - f * 0.1, simple ? 6 : 9, c, mix(c, SNOW, 0.75), SNOW, simple, 0.5, t * 0.6);
+      const c = mix(GREEN, GREEN2, rr());
+      const w = 0.19 * (1 - Math.pow(f, 1.15) * 0.84) * (0.85 + rr() * 0.3);
+      const snow = t === 0 ? 0.5 : 0.7 + rr() * 0.15;
+      g.tier(w, 0.06 + f * 0.82 + (rr() - 0.5) * 0.02, (0.3 - f * 0.1) * (simple ? 1.15 : 1), simple ? 6 : 9, c, mix(c, SNOW, snow), t === 0 ? mix(c, SNOW, 0.85) : SNOW, simple, 0.62, t * 1.7 + rr(), simple ? 0.06 : 0.1);
     }
   } else if (type === 1) {
     // tykky: crown snow load turns the spruce into an irregular, lumpy white pillar
@@ -126,22 +151,57 @@ function treeGeometry(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
     }
   } else if (type === 2) {
     // Scots pine: tall bare trunk, flat crown blobs
-    g.tube(0.022, 0.014, 0, 0.72, simple ? 3 : 5, PINE_BARK, mix(PINE_BARK, BARK, 0.3));
-    const blobs = simple ? 1 : 3;
-    for (let b = 0; b < blobs; b++) {
-      const y = 0.5 + b * 0.15;
-      g.tier(0.15 - b * 0.03, y, 0.2, simple ? 6 : 9, GREEN2, mix(GREEN2, SNOW, 0.7), SNOW, simple, 0.95, b);
+    // (organic) Scots pine: grey-brown lower trunk turning orange higher up, irregular clumped crown on
+    // short branches instead of stacked discs
+    const DARK_BARK = mix(BARK, PINE_BARK, 0.35);
+    g.tube(0.024, 0.019, 0, 0.35, simple ? 3 : 5, DARK_BARK, mix(DARK_BARK, PINE_BARK, 0.6));
+    g.tube(0.019, 0.01, 0.35, 0.9, simple ? 3 : 5, mix(DARK_BARK, PINE_BARK, 0.6), PINE_BARK);
+    const rr = rng(29);
+    // high-latitude pines have narrow, columnar crowns over the upper half of the stem
+    const clumps = simple ? 4 : 7;
+    for (let b = 0; b < clumps; b++) {
+      const f = b / clumps;
+      const a = b * 2.4 + rr() * 0.8;
+      const off = (1 - f) * (0.03 + rr() * 0.05);
+      const y = 0.42 + f * 0.46 + rr() * 0.03;
+      const ox = Math.cos(a) * off, oz = Math.sin(a) * off;
+      if (!simple) g.rod([0, y - 0.04, 0], [ox, y + 0.01, oz], 0.007, 0.004, PINE_BARK);
+      const c = mix(GREEN2, GREEN, rr() * 0.6);
+      g.tier((0.06 + (1 - f) * 0.06) * (0.85 + rr() * 0.3) * (simple ? 1.2 : 1), y - (simple ? 0.03 : 0), (0.12 + rr() * 0.05) * (simple ? 1.5 : 1), simple ? 6 : 8, c, mix(c, SNOW, 0.6), SNOW, simple, 0.8, a, 0.18, ox, oz);
     }
   } else {
-    // birch: white trunk with dark marks, purple-grey haze of bare twigs
+    // (organic) birch: white trunk with dark marks, a crown of thin upward-sweeping branches (see-through)
     const segs = simple ? 3 : 5;
-    for (let k = 0; k < (simple ? 1 : 5); k++) {
-      const y0 = simple ? 0 : k * 0.16, y1 = simple ? 0.8 : (k + 1) * 0.16;
-      g.tube(0.02 - y0 * 0.012, 0.02 - y1 * 0.012, y0, y1, segs, k % 2 ? BIRCH : mix(BIRCH, BARK, 0.25), BIRCH);
+    const bend = (y: number) => 0.015 * Math.sin(y * 4.1); // slightly crooked stem
+    for (let k = 0; k < (simple ? 1 : 6); k++) {
+      const y0 = simple ? 0 : k * 0.15, y1 = simple ? 0.85 : (k + 1) * 0.15;
+      g.tube(0.02 - y0 * 0.014, 0.02 - y1 * 0.014, y0, y1, segs, k % 2 ? BIRCH : mix(BIRCH, BARK, k === 0 ? 0.55 : 0.25), BIRCH, simple ? 0 : bend(y0));
     }
-    const tw = TWIGS;
-    g.tier(0.14, 0.34, 0.34, simple ? 5 : 7, tw, mix(tw, SNOW, 0.35), tw, simple, 1.1, 0);
-    if (!simple) g.tier(0.11, 0.56, 0.42, 7, tw, mix(tw, SNOW, 0.4), mix(tw, SNOW, 0.15), false, 1.15, 0.5);
+    const tw = TWIGS, twTip = mix(TWIGS, new THREE.Color("#8a6f6a"), 0.5);
+    if (simple) {
+      // far: a light, narrow haze of twigs
+      g.tier(0.12, 0.38, 0.6, 5, tw, mix(tw, SNOW, 0.25), tw, true, 1.1, 0, 0.15);
+    } else {
+      const rr = rng(41);
+      const prim = 9;
+      for (let i = 0; i < prim; i++) {
+        const y = 0.3 + (i / prim) * 0.55 + rr() * 0.04;
+        const a = i * 2.39996 + rr() * 0.5;
+        const L = (0.13 + rr() * 0.07) * (1 - (i / prim) * 0.55);
+        const up = 0.55 + rr() * 0.35 + (i / prim) * 0.4; // steeper near the top
+        const base = [bend(y), y, 0];
+        const tip = [base[0] + Math.cos(a) * L, y + L * up, Math.sin(a) * L];
+        g.rod(base, tip, 0.006, 0.003, tw, twTip);
+        // secondary twigs, drooping outward
+        for (let j = 0; j < 3; j++) {
+          const t = 0.35 + j * 0.25;
+          const p = [base[0] + (tip[0] - base[0]) * t, base[1] + (tip[1] - base[1]) * t, base[2] + (tip[2] - base[2]) * t];
+          const a2 = a + (j % 2 ? 0.7 : -0.7) + (rr() - 0.5) * 0.4, L2 = L * (0.45 + rr() * 0.25);
+          g.rod(p, [p[0] + Math.cos(a2) * L2, p[1] + L2 * (0.15 + rr() * 0.5), p[2] + Math.sin(a2) * L2], 0.0035, 0.0015, tw, twTip);
+        }
+      }
+      g.rod([bend(0.9), 0.9, 0], [bend(1), 1.0, 0.01], 0.006, 0.002, tw, twTip);
+    }
   }
   return g.geometry();
 }
@@ -197,15 +257,17 @@ function impostorTexture(): THREE.CanvasTexture {
   {
     const cx = 2 * W + W / 2;
     x.fillStyle = hex(PINE_BARK);
-    x.fillRect(cx - 4, H - 190, 8, 190);
-    for (let b = 0; b < 3; b++) {
+    x.fillRect(cx - 4, H - 200, 8, 200);
+    // (organic) narrow, clumpy column crown over the upper half (matches the mesh)
+    for (let b = 0; b < 6; b++) {
+      const ox = (r() - 0.5) * 18, y = H - 112 - b * 23, w = 34 - b * 3.5;
       x.fillStyle = hex(GREEN2);
       x.beginPath();
-      x.ellipse(cx, H - 120 - b * 40, 52 - b * 10, 26, 0, 0, Math.PI * 2);
+      x.ellipse(cx + ox, y, w, 17, 0, 0, Math.PI * 2);
       x.fill();
       x.fillStyle = "#dfe6ef";
       x.beginPath();
-      x.ellipse(cx, H - 132 - b * 40, 44 - b * 10, 13, 0, Math.PI, Math.PI * 2);
+      x.ellipse(cx + ox, y - 8, w * 0.8, 8, 0, Math.PI, Math.PI * 2);
       x.fill();
     }
   }
@@ -229,8 +291,24 @@ function impostorTexture(): THREE.CanvasTexture {
   return t;
 }
 
+// (organic) deterministic value noise for clumps, glades and stand age
+function hash2(ix: number, iz: number, seed: number): number {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iz, 668265263) ^ Math.imul(seed, 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x: number, z: number, scale: number, seed: number): number {
+  const gx = x / scale, gz = z / scale;
+  const ix = Math.floor(gx), iz = Math.floor(gz);
+  let fx = gx - ix, fz = gz - iz;
+  fx = fx * fx * (3 - 2 * fx);
+  fz = fz * fz * (3 - 2 * fz);
+  const a = hash2(ix, iz, seed), b = hash2(ix + 1, iz, seed), c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
+  return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+}
+
 /** Rasterise everything trees must avoid (pistes, roads, buildings, lifts, props) into a mask. */
-function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[]): Uint8ClampedArray {
+function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[], blurred?: { data: Uint8ClampedArray | null }): Uint8ClampedArray {
   const c = document.createElement("canvas");
   c.width = c.height = res;
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
@@ -266,6 +344,15 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
     ctx.beginPath();
     ctx.arc(X(circles[i]), X(circles[i + 1]), Math.max(1, circles[i + 2] * s), 0, Math.PI * 2);
     ctx.fill();
+  }
+  if (blurred) {
+    // (organic) soft "distance to clearing" field (~15 m falloff) for forest-edge transitions
+    const b = document.createElement("canvas");
+    b.width = b.height = res;
+    const bctx = b.getContext("2d", { willReadFrequently: true })!;
+    bctx.filter = "blur(5px)";
+    bctx.drawImage(c, 0, 0);
+    blurred.data = bctx.getImageData(0, 0, res, res).data;
   }
   return ctx.getImageData(0, 0, res, res).data;
 }
@@ -353,12 +440,19 @@ export class Forest {
     this.maskGain = 255 / p97;
     this.densityAt = density;
     const MRES = 2048;
-    const mask = avoidMask(f, half, MRES, avoidCircles);
-    const blocked = (x: number, z: number) => {
+    const soft: { data: Uint8ClampedArray | null } = { data: null };
+    const mask = avoidMask(f, half, MRES, avoidCircles, soft);
+    const mIdx = (x: number, z: number) => {
       const u = Math.min(MRES - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * MRES)));
       const v = Math.min(MRES - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * MRES)));
-      return mask[(v * MRES + u) * 4] > 100;
+      return (v * MRES + u) * 4;
     };
+    const blocked = (x: number, z: number) => mask[mIdx(x, z)] > 100;
+    // (organic) 0 deep in the forest .. ~0.5 right at a piste / road / clearing edge
+    const edgeAt = (x: number, z: number) => (soft.data ? soft.data[mIdx(x, z)] / 255 : 0);
+    // (organic) stand structure: clumps and small glades (~70 m), older / younger stands (~260 m)
+    const clumpAt = (x: number, z: number) => vnoise(x, z, 70, 11) * 0.65 + vnoise(x, z, 23, 12) * 0.35;
+    const ageAt = (x: number, z: number) => vnoise(x, z, 260, 13);
     this.isBlocked = blocked;
 
     // candidate positions on a jittered grid, then keep a fraction to hit `target`
@@ -374,6 +468,11 @@ export class Forest {
         const e = hf.heightAt(jx, jz);
         d *= 1 - THREE.MathUtils.smoothstep(e, 488, 526) * 0.92; // thinning at the open fell top
         if (d < 0.06 || blocked(jx, jz)) continue;
+        // (organic) clumps and glades; edges of clearings a little thinner (but not a hard wall)
+        const cl = clumpAt(jx, jz);
+        d *= THREE.MathUtils.smoothstep(cl, 0.18, 0.42) * (0.55 + 0.75 * cl);
+        d *= 1 - 0.45 * THREE.MathUtils.smoothstep(edgeAt(jx, jz), 0.12, 0.45);
+        if (d < 0.03) continue;
         const p = Math.pow(d, 1.3);
         cand.push(jx, jz, p, e);
         sum += p;
@@ -388,21 +487,28 @@ export class Forest {
       if (r() > cand[i + 2] * k) continue;
       const x = cand[i], z = cand[i + 1], e = cand[i + 3];
       const up = THREE.MathUtils.smoothstep(e, 300, 415);
+      // (organic) edge = 0 inside the stand .. 1 at a clearing; birches colonise edges, young trees fill them
+      const edge = THREE.MathUtils.smoothstep(edgeAt(x, z), 0.08, 0.45);
+      const age = ageAt(x, z), cl = clumpAt(x, z);
+      const birchP = 0.1 + 0.16 * edge + 0.08 * (1 - age);
       const roll = r();
       let type: TreeType;
       if (roll < up * 0.82) type = 1;
-      else if (roll < up * 0.82 + 0.13) type = 3;
-      else if (roll < up * 0.82 + 0.13 + 0.14 * (1 - up)) type = 2;
+      else if (roll < up * 0.82 + birchP) type = 3;
+      else if (roll < up * 0.82 + birchP + 0.14 * (1 - up) * (0.4 + age)) type = 2;
       else type = 0;
       let h: number;
       if (type === 1) h = 3 + r() * 4.5 * (1 - up * 0.4);
       else if (type === 2) h = 9 + r() * 8;
       else if (type === 3) h = 5 + r() * 7 * (1 - up * 0.6);
       else h = (5 + r() * r() * 12) * (1 - up * 0.45);
-      const w = h * (type === 1 ? 0.7 + r() * 0.35 : 0.8 + r() * 0.4);
+      // (organic) older stands taller, edges and open fell lower; some saplings everywhere (more at edges)
+      h *= (0.75 + 0.45 * age) * (0.85 + 0.3 * cl) * (1 - 0.3 * edge);
+      if (type !== 2 && r() < 0.07 + 0.2 * edge) h = 1.1 + r() * 2.6;
+      const w = h * (type === 1 ? 0.7 + r() * 0.35 : h < 4 ? 1.0 + r() * 0.4 : 0.8 + r() * 0.4);
       const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
-      buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.82 + r() * 0.3);
+      buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.8 + r() * 0.32);
     }
 
     // trunk circles for collisions (birches and pines are slim, spruces have skirts of branches)
@@ -423,11 +529,40 @@ export class Forest {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uWind = this.wind;
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uWind;")
+        .replace("#include <common>", "#include <common>\nuniform float uWind;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }")
+        // (organic) per-tree colour: the instance tint only colours foliage / twigs; snow and birch bark keep
+        // a neutral brightness. Some trees carry less snow (wind-shaken): patches of green show through.
+        .replace(
+          "#include <color_vertex>",
+          `#include <color_vertex>
+#if defined( USE_COLOR ) && defined( USE_INSTANCING_COLOR )
+{
+  vec3 ic = instanceColor.xyz;
+  float il = dot(ic, vec3(0.333));
+  float snowy = smoothstep(0.3, 0.75, max(color.r, color.b));
+  vec3 cc = color.rgb;
+  float load = treeHash(instanceMatrix[3].xz + 3.7);
+  float patchy = fract(sin(dot(position, vec3(91.7, 47.3, 63.1))) * 3758.54);
+  float bare = snowy * step(color.r * 1.03, color.b) * smoothstep(0.55, 1.0, patchy) * smoothstep(0.45, 0.05, load) * step(position.y, 0.9);
+  cc = mix(cc, vec3(0.06, 0.12, 0.08), bare * 0.75);
+  vColor.rgb = cc * mix(ic, vec3(il), snowy * (1.0 - bare));
+}
+#endif`,
+        )
         .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
 #ifdef USE_INSTANCING
+{
+  // (organic) per-tree silhouette: ragged, asymmetric crown and a slightly curved stem
+  float th = treeHash(instanceMatrix[3].xz);
+  float rxz = length(position.xz);
+  float ang = atan(position.z, position.x);
+  float k = 1.0 + 0.11 * sin(ang * 2.0 + th * 40.0 + position.y * 7.0) + 0.06 * sin(ang * 3.0 - th * 17.0 + position.y * 19.0);
+  transformed.xz *= mix(1.0, k, smoothstep(0.025, 0.06, rxz));
+  transformed.x += (fract(th * 13.7) - 0.5) * 0.06 * position.y * position.y;
+  transformed.z += (fract(th * 7.1) - 0.5) * 0.06 * position.y * position.y;
+}
 {
   vec2 ip = instanceMatrix[3].xz;
   float ph = uWind * 1.1 + ip.x * 0.071 + ip.y * 0.053;
@@ -445,6 +580,7 @@ export class Forest {
 
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
     const upV = new THREE.Vector3(0, 1, 0);
+    const leanQ = new THREE.Quaternion(), leanAx = new THREE.Vector3();
     const col = new THREE.Color();
     for (let bz = 0; bz < bdim; bz++)
       for (let bx = 0; bx < bdim; bx++) {
@@ -462,11 +598,19 @@ export class Forest {
                 const o = i * 7;
                 p.set(b[o], b[o + 2], b[o + 1]);
                 q.setFromAxisAngle(upV, b[o + 3]);
+                // (organic) a slight random lean (birches and saplings more), deterministic from position
+                const hx = Math.floor(b[o] * 7.3), hz = Math.floor(b[o + 1] * 7.3);
+                const la = hash2(hx, hz, 21) * Math.PI * 2;
+                const lean = hash2(hx, hz, 22) * (t === 3 ? 0.09 : t === 1 ? 0.025 : 0.045) * (b[o + 5] < 4 ? 1.6 : 1);
+                leanQ.setFromAxisAngle(leanAx.set(Math.cos(la), 0, Math.sin(la)), lean);
+                q.premultiply(leanQ);
                 sc.set(b[o + 4], b[o + 5], b[o + 4]);
                 m.compose(p, q, sc);
                 hi.setMatrixAt(i, m);
                 const l = b[o + 6];
-                hi.setColorAt(i, col.setRGB(l, l, l * 1.02));
+                // (organic) foliage hue: olive / blue-green / dark; the shader keeps snow and bark neutral
+                const ha = hash2(hx, hz, 23), hb = hash2(hx, hz, 24);
+                hi.setColorAt(i, col.setRGB(l * (0.88 + 0.42 * ha), l * (0.97 + 0.1 * hb), l * (0.9 + 0.28 * (1 - ha) * hb)));
                 impMats.push(b[o], b[o + 2], b[o + 1], b[o + 4], b[o + 5], l, t);
               }
               hi.computeBoundingSphere();
@@ -503,6 +647,8 @@ export class Forest {
         }
         this.big.push(bc);
       }
+    // (perf) ~3.5k static meshes (instances carry the transforms): skip their per-frame matrix recompose
+    for (const o of this.group.children) o.matrixAutoUpdate = false;
   }
 
   private makeImpostorMaterial(): THREE.MeshLambertMaterial {

@@ -133,6 +133,8 @@ export class EventSystem {
   private hidden = false;
   /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
+  /** (social) "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
+  socialTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
   /** karaoke night rhythm game (overlay) + where the mic is in the bar */
@@ -462,6 +464,13 @@ export class EventSystem {
       this.beacons.add(q.x, gy, q.z, "📍", "ping", cam, true);
       this.targets.unshift({ key: `ping:${q.id}`, x: q.x, y: gy, z: q.z, label: `📍 ${q.nick} @ ${q.label}`, kind: "ping" });
     }
+    const so = this.socialTarget; // (social)
+    if (so) {
+      const gy = w.heightAt(so.x, so.z);
+      eventMarkers.push({ x: so.x, z: so.z, icon: so.icon, label: so.label, active: true, kind: "ping" });
+      this.beacons.add(so.x, gy, so.z, so.icon, "ping", cam, true);
+      this.targets.unshift({ key: "social", x: so.x, y: gy, z: so.z, label: `${so.icon} ${so.label}`, kind: "ping" });
+    }
     for (const hs of this.hotspots()) {
       if (hs.names.includes("you")) continue;
       const gy = w.heightAt(hs.x, hs.z);
@@ -616,6 +625,8 @@ export class EventSystem {
     if (!this.targets.length) return null;
     const race = this.targets.find((t) => t.key === "race");
     if (race) return race;
+    const soc = this.targets.find((t) => t.key === "social"); // (social) the player just accepted it
+    if (soc && this.targetIdx < 0) return Math.hypot(soc.x - px, soc.z - pz) < 8 ? null : soc;
     if (this.targetIdx >= 0 && this.targetIdx < this.targets.length) return this.targets[this.targetIdx];
     // auto: the active quest's waypoint, else newest ping, else nearest live event, else nearest upcoming
     const quest = this.targets.find((t) => t.kind === "quest");

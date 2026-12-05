@@ -42,6 +42,26 @@ export function addSettingToggle(label: string, get: () => boolean, set: (on: bo
   document.querySelector(".snd-btn")?.addEventListener("click", () => (cb.checked = get())); // re-sync on open
 }
 
+/** Add a slider row to the settings panel. */
+export function addSettingSlider(label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, fmt: (v: number) => string = String): void {
+  const box = document.querySelector(".snd-panel .extra");
+  if (!box) return;
+  const l = document.createElement("label");
+  const name = document.createElement("span");
+  const r = document.createElement("input");
+  r.type = "range";
+  r.min = String(min);
+  r.max = String(max);
+  r.step = String(step);
+  const show = () => (name.textContent = `${label} ${fmt(Number(r.value))}`);
+  r.value = String(get());
+  show();
+  r.addEventListener("input", () => (set(Number(r.value)), show()));
+  l.append(name, r);
+  box.append(l);
+  document.querySelector(".snd-btn")?.addEventListener("click", () => ((r.value = String(get())), show())); // re-sync on open
+}
+
 /** Mount once (idempotent). Returns the root elements. */
 export function mountAudioSettings(parent: HTMLElement = document.body): void {
   if (document.querySelector(".snd-btn")) return;

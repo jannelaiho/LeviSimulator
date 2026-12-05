@@ -51,10 +51,12 @@ function headGeo(): THREE.BufferGeometry {
   const neck = prep(new THREE.CylinderGeometry(0.13, 0.19, 0.6, 8), MANE).rotateX(-0.75).translate(0, 0.2, -0.22);
   const mane = prep(new THREE.SphereGeometry(0.17, 8, 6), MANE).scale(0.9, 1.2, 1).translate(0, -0.02, -0.18);
   const head = prep(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), HEAD).rotateX(Math.PI / 2 + 0.35).translate(0, 0.42, -0.55);
-  const nose = prep(new THREE.SphereGeometry(0.075, 6, 5), NOSE).translate(0, 0.33, -0.72);
+  // muzzle: a furred, greyish snout tapering off the head (a round black ball read as a cartoon nose), a small dark nose pad on its tip
+  const nose = prep(new THREE.SphereGeometry(0.07, 7, 5), 0x6a5a4c).scale(0.95, 0.8, 1.15).translate(0, 0.335, -0.7);
+  const pad = prep(new THREE.SphereGeometry(0.03, 6, 4), NOSE).scale(1.3, 0.8, 0.7).translate(0, 0.33, -0.775);
   const earL = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD).rotateZ(1.2).translate(-0.12, 0.52, -0.45);
   const earR = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD).rotateZ(-1.2).translate(0.12, 0.52, -0.45);
-  const parts = [neck, mane, head, nose, earL, earR];
+  const parts = [neck, mane, head, nose, pad, earL, earR];
   // antlers: a main beam per side curving back and up, with a few tines
   for (const s of [-1, 1]) {
     const beam = (len: number, rx: number, rz: number, x: number, y: number, z: number, r = 0.022) =>

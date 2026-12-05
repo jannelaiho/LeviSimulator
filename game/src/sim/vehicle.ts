@@ -337,6 +337,15 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
     }
     case "tow": // (crash) phone Hinaus
       return callTow(s);
+    case "policeGone": // (police) the departing van is out of sight
+      if (d.police && d.police.phase === "leave") d.police = null;
+      return;
+    case "towed": {
+      // (police) an impounded car nobody is looking at: towed away
+      const i = d.vehicles.findIndex((q) => q.id === c.id && q.impounded && q.id !== d.current);
+      if (i >= 0) d.vehicles.splice(i, 1);
+      return;
+    }
     case "wakeProp": {
       // (crash) a parked decor car about to be hit becomes a real (unentered) vehicle so it can be shoved, dented, alarmed
       if (d.taken.includes(c.propId) || d.vehicles.length > 60) return;
@@ -982,10 +991,10 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     maybeSpawnPolice(s, v, dt);
   } else if (!d.police) d.trail.length = 0;
 
-  // impounded cars: towed away once the player is well away
+  // impounded cars: towed away once out of sight (render side: the "towed" command); far away regardless
   for (let i = d.vehicles.length - 1; i >= 0; i--) {
     const q = d.vehicles[i];
-    if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 180) d.vehicles.splice(i, 1);
+    if (q.impounded && q.id !== d.current && Math.hypot(q.x - p.x, q.z - p.z) > 180) d.vehicles.splice(i, 1); // (police) old rule until the render side sends towed
   }
   if (d.police) stepPolice(s, w, dt);
   if (d.taxi) stepTaxi(s, w, dt);
@@ -1085,12 +1094,32 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
   c.t += dt;
   if (c.phase === "leave") {
-    c.speed = Math.min(c.speed + 3 * dt, 14);
-    movePolice(s, c, w, c.yaw, dt);
-    // drives off and is gone once well away (not a few seconds later in plain view)
-    if (Math.hypot(p.x - c.x, p.z - c.z) > 260 || c.t > 60) d.police = null;
+    // (police) a new pursuit while it's still around: the same van turns back for you
+    if (pursuitActive(s) && wantedStars(s) >= 2 && p.mode === "drive" && !wantedOf(s).bust) {
+      c.phase = "chase";
+      c.t = 0;
+      c.pursuit = true;
+      c.seq = null;
+      return;
+    }
+    // (police) someone on foot in front of the van: wait (a toot), then edge round them
+    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+    const ax = p.x - c.x, az = p.z - c.z;
+    const ahead = ax * fx + az * fz, side = Math.abs(ax * -fz + az * fx);
+    const blocked = p.mode !== "drive" && p.mode !== "inside" && ahead > 0 && ahead < 8 && side < 2.2;
+    c.waitT = blocked ? (c.waitT ?? 0) + dt : 0;
+    let ty = c.yaw;
+    if (blocked && c.waitT < 2.5) c.speed = Math.max(0, c.speed - 8 * dt);
+    else {
+      if (blocked) ty = c.yaw + (ax * -fz + az * fx > 0 ? -0.6 : 0.6); // steer away from them
+      c.speed = Math.min(c.speed + (blocked ? 1.5 : 3) * dt, blocked ? 2.5 : 14);
+    }
+    movePolice(s, c, w, ty, dt);
+    // gone only once out of sight (render side sends "policeGone"); a far-away fallback for headless runs
+    if (Math.hypot(p.x - c.x, p.z - c.z) > 260 || c.t > 60) d.police = null; // (police) old rule until the render side sends policeGone
     return;
   }
+  if (c.phase === "stop") return stepStop(s, w, dt); // (police) the roadside stop
   const dist = Math.hypot(p.x - c.x, p.z - c.z);
   const wanted = pursuitActive(s);
   if (wanted) c.pursuit = true;
@@ -1155,7 +1184,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     // ~7 m when you stop, see `want` above). A van wallowing in a drift 20 m back doesn't count.
     if (playerSpeed < 2.5 && dist < 12) {
       c.stopT += dt;
-      if (c.stopT > 1.6) return resolveStop(s, w, false);
+      if (c.stopT > 1.6) return beginStop(s, pv); // (police) an officer gets out and walks up
     } else c.stopT = Math.max(0, c.stopT - dt);
     // told to stop and still flooring it: ran from the poliisi
     if (c.warned && playerSpeed > 6 && dist < 90) {
@@ -1284,7 +1313,8 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   const promille = (st.intox * 0.025).toFixed(2);
   const stars = wantedStars(s);
   const reason = wantedOf(s).reason || "fleeing the poliisi";
-  c.phase = "leave";
+  // (police) the van stays parked: stepStop walks the officer back, then it drives off
+  if (!c.seq) c.phase = "leave";
   c.t = 0;
   c.speed = 0;
   d.policeCd = 60;
@@ -1301,8 +1331,8 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
       st.money -= fine;
       d.heat = 0;
       clearWanted(s);
-      impound(s, v, w);
-      toast(s, `Breath test: ${promille} ‰, clean! "…and whose car is this?" The ${v.name} is impounded. Fine €${fine}. You walk.`, "bad");
+      impoundLater(s, v, w, c);
+      toast(s, `Breath test ${promille} ‰. Not your car, though: impounded, fine €${fine}.`, "bad");
       return;
     }
     st.fun += 2;
@@ -1317,18 +1347,96 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   st.money -= paid;
   const unpaid = fine - paid;
   fine = paid;
-  if (v) impound(s, v, w);
+  if (v) impoundLater(s, v, w, c);
   d.heat = 0;
   clearWanted(s);
   // booked at the roadside: no night in the putka / teleport, you walk on from here
   void putka;
   if (drunk) d.licenceBanDay = day(s);
-  d.police = null;
-  toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced, the day-fine system knows your salary)` : ""}${drunk ? ", licence confiscated for the rest of the day" : ""}, vehicle impounded. Call a taxi (O → taxi).`, "bad");
+  // (police) the van stays (stepStop walks the officer back, then it drives off); one short toast
+  toast(s, `${what}. Fine €${fine}${unpaid ? ` (+€${unpaid} invoiced)` : ""}${drunk ? ", licence gone for the day" : ""}. Car impounded.`, "bad");
   void hourOfDay;
 }
 
-/** The poliisi take the vehicle: you get out, it stays parked and locked, and is towed once you've left. */
+/**
+ * (police) Roadside stop, step by step (the render side shows it: src/npc/police.ts orders.stop): the van
+ * parks behind you, an officer gets out and walks to your window ("walk"), the breath test / talk ("talk":
+ * resolveStop at its start; if the car is impounded you're asked out halfway), the officer walks back and
+ * gets in ("back"), then the van drives off ("leave").
+ */
+function beginStop(s: SimState, v: VehicleState): void {
+  const d = driveOf(s);
+  const c = d.police!;
+  c.phase = "stop";
+  c.t = 0;
+  c.speed = 0;
+  c.stopT = 0;
+  c.seq = { stage: "walk", t: 0, walk: 1.2, impound: -1, carX: v.x, carZ: v.z, carYaw: v.yaw };
+}
+
+const STOP_TALK = 2.5; // (police) short until the walking officer is drawn (src/npc/police.ts orders.stop: TODO)
+
+function stepStop(s: SimState, w: SimWorld, dt: number): void {
+  const d = driveOf(s);
+  const c = d.police!;
+  const p = s.player;
+  const q = c.seq;
+  c.speed = Math.max(0, c.speed - 8 * dt);
+  if (!q) {
+    c.phase = "leave";
+    return;
+  }
+  q.t += dt;
+  const pv = p.mode === "drive" ? currentVehicle(s) : null;
+  // drove off before it was settled: that's running from the poliisi
+  if (q.stage !== "back" && pv && Math.abs(pv.speed) > 6) {
+    c.phase = "chase";
+    c.seq = null;
+    c.warned = true;
+    escalate(s, "Ran from the poliisi", "★★★ You drive off mid-stop. The officer jogs back to the van, very annoyed.");
+    return;
+  }
+  if (q.stage === "walk") {
+    // got out and legged it while wanted: the officers jump out and chase you on foot (as before)
+    if (p.mode !== "drive" && pursuitActive(s) && p.mode !== "inside" && Math.hypot(p.x - c.x, p.z - c.z) > 10) {
+      fledOnFoot(s, c.x, c.z, c.yaw);
+      d.police = null;
+      d.policeCd = 60;
+      return;
+    }
+    if (q.t >= q.walk) {
+      q.stage = "talk";
+      q.t = 0;
+      resolveStop(s, w, false);
+    }
+  } else if (q.stage === "talk") {
+    // impounded: "Ulos autosta, kiitos." You step out (the normal exit), the car is locked
+    const v = q.impound >= 0 ? d.vehicles.find((x) => x.id === q.impound) : null;
+    if (v && q.t >= 1 && !v.impounded) {
+      if (d.current === v.id) exitVehicle(s, v, w);
+      v.impounded = true;
+      v.vx = v.vz = v.speed = 0;
+    }
+    if (q.t >= STOP_TALK) {
+      q.stage = "back";
+      q.t = 0;
+    }
+  } else if (q.t >= q.walk + 0.8) {
+    c.phase = "leave";
+    c.t = 0;
+    c.seq = null;
+  }
+}
+
+/** (police) impounded at the stop: you're asked out of it a moment later (stepStop), not yanked out now. */
+function impoundLater(s: SimState, v: VehicleState, w: SimWorld, c: PoliceState): void {
+  if (c.seq) {
+    c.seq.impound = v.id;
+    v.vx = v.vz = v.speed = 0;
+  } else impound(s, v, w);
+}
+
+/** The poliisi take the vehicle: you get out, it stays parked and locked, and is towed once nobody's looking. */
 function impound(s: SimState, v: VehicleState, w: SimWorld): void {
   const d = driveOf(s);
   if (d.current === v.id) exitVehicle(s, v, w);

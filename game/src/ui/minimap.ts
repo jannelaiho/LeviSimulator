@@ -280,7 +280,7 @@ export class Minimap {
     drawEventMarkers(c, (x, z) => [(x - cx) * k + R, (z - cz) * k + R], dpr, false, S, S); // happenings / pings (src/events)
 
     // other players
-    c.font = `600 ${Math.round(10 * dpr)}px system-ui, sans-serif`;
+    c.font = `600 ${Math.round(11 * dpr)}px "DIN Condensed", "Bahnschrift", "Arial Narrow", sans-serif`;
     c.textAlign = "center";
     c.lineJoin = "round";
     const rim = R - 6 * dpr;

@@ -8,6 +8,7 @@
  * result goes to the sim as one { type: "bargame" } command (src/sim/bargames.ts) that moves the money,
  * fun and energy. InteriorSystem calls frame() after it has placed the indoor camera.
  */
+import { lookDelta } from "../ui/prefs"; // (settings)
 import * as THREE from "three";
 import type { Command, SimState } from "../sim/types";
 import { registerAction, PRIORITY } from "../player/actions";
@@ -15,6 +16,7 @@ import type { CameraRig } from "../player/cameraRig";
 import type { InteriorLayout } from "./layout";
 import type { InteriorLife } from "./life";
 import { DartsGame } from "./darts";
+import { ArmWrestle } from "./armwrestle";
 
 export interface BarCtx {
   push(cmd: Command): void;
@@ -140,11 +142,13 @@ export class BarUi {
 export class BarGames {
   readonly ui: BarUi;
   readonly darts: DartsGame;
+  readonly arm: ArmWrestle;
   private last: SimState | null = null;
 
   constructor(private ctx: BarCtx, parent: HTMLElement) {
     this.ui = new BarUi(parent);
     this.darts = new DartsGame(ctx, this.ui);
+    this.arm = new ArmWrestle(ctx, this.ui);
     addEventListener("keydown", this.onKey, true);
     addEventListener("mousedown", this.onMouseDown, true);
     document.addEventListener("mousemove", this.onMove);
@@ -159,11 +163,21 @@ export class BarGames {
         this.darts.open(s);
       },
     });
-    // TODO(bargames): arm wrestling (armwrestle.ts) not finished yet; the games-room table + local are decor for now
+    registerAction({
+      id: "bar:arm",
+      priority: PRIORITY.interior + 5,
+      where: "indoors",
+      label: (s) => (this.busy ? "" : this.arm.available(s) ? `💪 Arm wrestle ${this.arm.offer(s)}` : null),
+      run: (s) => {
+        if (this.busy) return true;
+        if (!this.arm.available(s)) return false;
+        this.arm.open(s);
+      },
+    });
   }
 
   private get game(): BarGame | null {
-    return this.darts.running ? this.darts : null;
+    return this.darts.running ? this.darts : this.arm.running ? this.arm : null;
   }
 
   /** a game or a bet picker owns the input */
@@ -176,6 +190,7 @@ export class BarGames {
     this.last = s;
     this.ui.tick();
     this.darts.frame(dt, s, camera, rig);
+    this.arm.frame(dt, s, camera, rig);
   }
 
   /** The room went away (left, loaded a save...). */
@@ -203,7 +218,8 @@ export class BarGames {
   };
 
   private onMove = (e: MouseEvent): void => {
-    this.game?.mouse(e.movementX || 0, e.movementY || 0);
+    const l = lookDelta(e.movementX || 0, e.movementY || 0); // (settings) invert / sensitivity
+    this.game?.mouse(l.dx, l.dy);
   };
 }
 

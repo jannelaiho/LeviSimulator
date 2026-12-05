@@ -92,12 +92,67 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
     p.vx *= 0.7;
     p.vz *= 0.7;
   }
+  const sc = styleScore(s, Math.round((flips * 70 + halfSpins * 25 + (flips && halfSpins ? 40 : 0)) * (onSkis ? 1 : 0.7) * (1 + drunk)));
   const cheer =
     drunk > 0.5 ? pick(s, [" Nobody believes you were drunk. Everyone believes you were drunk.", " The terrace goes wild.", " Your liver files a complaint, your legs don't."])
     : rand(s) < 0.5 ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift line saw that."]) : "";
-  toast(s, `${name}!${cheer} +${Math.round(fun)} fun`, "good");
+  toast(s, `${name}!${cheer} +${Math.round(fun)} fun · ${sc}`, "good");
   s.stats.energy = clamp(s.stats.energy - 1, 0, 100);
   return null;
+}
+
+// ---------------------------------------------------------------- (content) style points + combos
+/**
+ * Style points: every clean trick scores points; landing another within COMBO_WINDOW game minutes
+ * (≈ real seconds) chains a combo with a growing multiplier. Any crash (s.record.crashes moves) breaks
+ * the chain. Saved as an optional loose `style` field on SimState (old saves simply lack it).
+ */
+export interface StyleState {
+  /** points in the current combo chain */
+  chain: number;
+  /** tricks in the current chain */
+  combo: number;
+  /** s.time of the last clean landing */
+  lastT: number;
+  /** s.record.crashes at the last clean landing (a crash since then breaks the chain) */
+  crashes: number;
+  /** best chain ever / today, and the day `today` belongs to */
+  best: number;
+  today: number;
+  day: number;
+}
+const COMBO_WINDOW = 12;
+type SS = SimState & { style?: StyleState };
+export function styleOf(s: SimState): StyleState {
+  const x = s as SS;
+  return (x.style ??= { chain: 0, combo: 0, lastT: -1e9, crashes: s.record.crashes, best: 0, today: 0, day: -1 });
+}
+/** The current chain, or 0 if it has already timed out / been broken by a crash. */
+export function liveChain(s: SimState): number {
+  const st = styleOf(s);
+  return st.crashes === s.record.crashes && s.time - st.lastT <= COMBO_WINDOW ? st.chain : 0;
+}
+function styleScore(s: SimState, base: number): string {
+  const st = styleOf(s);
+  if (liveChain(s) <= 0) {
+    st.chain = 0;
+    st.combo = 0;
+  }
+  st.combo++;
+  const mult = Math.min(4, 1 + 0.5 * (st.combo - 1));
+  const pts = Math.round(base * mult);
+  st.chain += pts;
+  st.lastT = s.time;
+  st.crashes = s.record.crashes;
+  const d = Math.floor(s.time / 1440);
+  if (st.day !== d) {
+    st.day = d;
+    st.today = 0;
+  }
+  st.today = Math.max(st.today, st.chain);
+  const record = st.chain > st.best && st.best > 0 && st.combo > 1;
+  st.best = Math.max(st.best, st.chain);
+  return st.combo > 1 ? `${pts} pts ×${mult} · combo ${st.chain}${record ? " (personal best!)" : ""}` : `${pts} pts`;
 }
 
 function trickName(flips: number, dir: number, halfSpins: number): string {

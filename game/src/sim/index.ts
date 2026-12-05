@@ -9,6 +9,8 @@ import { tickCrime } from "./crime";
 import { tickParty } from "./party";
 import { stepIce, tickIce } from "./ice";
 import { stepPee } from "./pee";
+import { tickShotSki } from "./shotski"; // (shotski)
+import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";
@@ -24,6 +26,7 @@ export { crimeOf, heldWeapon, spawnTaken, type CrimeState, type CrimeCommand, ty
 
 /** Advance one fixed step (dt = TICK). Commands are applied first. */
 export function step(s: SimState, input: SimInput, commands: Command[], w: SimWorld, dt: number): void {
+  const prog = progressBefore(s); // (profiles)
   for (const c of commands) applyCommand(s, c, w);
   const p = s.player;
   const sub = p.mode === "lift" && p.fastForward ? 5 : 1;
@@ -60,11 +63,13 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     tickCrime(s, dt);
     tickParty(s, w, dt);
     tickIce(s, input, w, dt);
+    tickShotSki(s, input, w, dt); // (shotski) after movement: holds the row at the ski
     // No cold, no tiredness: keep it fun. (The fields stay for old saves and code that reads them.)
     s.stats.energy = 100;
     s.stats.warmth = 100;
     if (p.butt && p.mode !== "ski") p.butt = false;
   }
+  progressAfter(s, prog, commands, dt); // (profiles) skills level with use, small capped bonuses
   if (s.interior && p.mode !== "inside") s.interior = null; // blackouts / teleports drop you outside
   // safety net: a NaN anywhere (bad impulse, divide by zero) would black out the camera for good
   let lastGood = LAST_GOOD.get(s);

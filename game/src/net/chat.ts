@@ -3,9 +3,12 @@ import { CHAT_MAX } from "./protocol";
 
 const CSS = `
 .net-chat{position:absolute;left:16px;bottom:132px;width:min(440px,46vw);display:flex;flex-direction:column;gap:2px;pointer-events:none;font:400 13.5px/1.3 var(--f-body)}
-.net-chat .ln{padding:4px 9px;background:var(--plate);color:var(--paper);transition:opacity .8s;word-wrap:break-word;align-self:flex-start;max-width:100%}
+.net-chat .ln{padding:4px 9px;background:var(--plate);color:var(--paper);transition:opacity .6s;word-wrap:break-word;align-self:flex-start;max-width:100%;flex:none}
 .net-chat .ln.fade{opacity:0}
-.net-chat.open .ln{opacity:1!important}
+.net-chat .ln.gone{display:none} /* (chatfade) faded lines leave the layout; the open log shows them again */
+.net-chat.open{max-height:min(46vh,420px);overflow-y:auto;pointer-events:auto;scrollbar-width:thin} /* (chatfade) history, wheel/touch scroll */
+.net-chat.open .ln{opacity:1!important;display:block!important}
+@media (prefers-reduced-motion: reduce){.net-chat .ln{transition:none}} /* (chatfade) */
 .net-chat .ln b{font-weight:700;color:var(--sign)}
 .net-chat .ln.sys{color:var(--muted);font-style:italic}
 .net-chat .ln.err{color:var(--bad)}
@@ -25,6 +28,14 @@ const CSS = `
 .net-title input[type=checkbox]{accent-color:var(--sign);width:15px;height:15px;margin:0}
 `;
 
+// (chatfade) on-screen life of a line (ms from when it arrives here), lines shown at once, lines kept for the open log
+const CHAT_SHOW_MS = 20_000;
+const SYS_SHOW_MS = 8_000;
+const FADE_MS = 600; // matches the .ln opacity transition
+const SHOW_MAX = 6;
+const KEEP_MAX = 30;
+const reducedMotion = (): boolean => !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 export class ChatUi {
   readonly log: HTMLDivElement;
   readonly status: HTMLDivElement;
@@ -33,6 +44,7 @@ export class ChatUi {
   isOpen = false;
   onSubmit: (text: string) => void = () => {};
   onClose: () => void = () => {};
+  private fadeTimer = 0; // (chatfade)
 
   constructor(parent: HTMLElement) {
     if (!document.getElementById("net-css")) {
@@ -55,6 +67,7 @@ export class ChatUi {
     this.status = document.createElement("div");
     this.status.className = "panel net-status";
     parent.append(this.log, this.inWrap, this.status);
+    this.log.addEventListener("mousedown", (e) => { if (this.isOpen) e.preventDefault(); }); // (chatfade) clicking the open log keeps the input focused
 
     // Keep keys away from the game while typing (keyup still bubbles so held keys get released).
     this.input.addEventListener("keydown", (e) => {
@@ -79,6 +92,8 @@ export class ChatUi {
     this.isOpen = true;
     this.inWrap.classList.add("show");
     this.log.classList.add("open");
+    for (const ln of this.log.children) ln.classList.remove("gone"), delete (ln as HTMLElement).dataset.goneAt; // (chatfade) recent history again; faded lines fade again on close
+    this.log.scrollTop = this.log.scrollHeight;
     this.input.value = prefill;
     // focus after the current keydown finished so the opening key isn't typed
     setTimeout(() => this.input.focus(), 0);
@@ -89,6 +104,7 @@ export class ChatUi {
     this.isOpen = false;
     this.inWrap.classList.remove("show");
     this.log.classList.remove("open");
+    this.refresh(); // (chatfade) expired lines fade out again
     this.input.value = "";
     this.input.blur();
     this.onClose();
@@ -115,9 +131,42 @@ export class ChatUi {
       ln.append(b);
     }
     ln.append(document.createTextNode(text));
+    ln.dataset.until = String(Date.now() + (kind === "chat" ? CHAT_SHOW_MS : SYS_SHOW_MS)); // (chatfade)
     this.log.append(ln);
-    while (this.log.children.length > 8) this.log.firstElementChild!.remove();
-    setTimeout(() => ln.classList.add("fade"), 9000);
+    while (this.log.children.length > KEEP_MAX) this.log.firstElementChild!.remove();
+    if (this.isOpen) this.log.scrollTop = this.log.scrollHeight;
+    this.refresh();
+  }
+
+  /** (chatfade) While closed: the newest SHOW_MAX unexpired lines stay, everything else fades and then leaves the
+   *  layout. A line that faded stays faded (until = 0) except in the open log. One timer, for the next expiry. */
+  private refresh(): void {
+    clearTimeout(this.fadeTimer);
+    if (this.isOpen) return;
+    const now = Date.now();
+    const fade = reducedMotion() ? 0 : FADE_MS;
+    let shown = 0;
+    let next = Infinity;
+    const lns = this.log.children;
+    for (let i = lns.length - 1; i >= 0; i--) {
+      const ln = lns[i] as HTMLElement;
+      const until = Number(ln.dataset.until) || 0;
+      if (until > now && shown < SHOW_MAX) {
+        shown++;
+        next = Math.min(next, until);
+        continue;
+      }
+      ln.dataset.until = "0";
+      if (ln.classList.contains("gone")) continue;
+      if (!fade) ln.classList.add("fade", "gone");
+      else if (!ln.dataset.goneAt) {
+        ln.classList.add("fade");
+        ln.dataset.goneAt = String(now + fade);
+        next = Math.min(next, now + fade);
+      } else if (now >= Number(ln.dataset.goneAt)) ln.classList.add("gone");
+      else next = Math.min(next, Number(ln.dataset.goneAt));
+    }
+    if (next < Infinity) this.fadeTimer = window.setTimeout(() => this.refresh(), Math.max(16, next - Date.now() + 5));
   }
 
   setStatus(text: string, show: boolean): void {

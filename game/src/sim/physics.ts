@@ -64,6 +64,7 @@ function sampleSurface(s: SimState, w: SimWorld): void {
   const p = s.player;
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
   p.onRoad = w.isOnRoad(p.x, p.z);
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // (pathski) footway / pedestrian path: packed snow, not grit
 }
 
 function collide(s: SimState, w: SimWorld, r: number): boolean {
@@ -364,7 +365,9 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       // (deepski) off-piste powder: poling tops out lower (~3.5 m/s on W, ~6.9 on Shift: still beats wading / running
       // through it, but well below the piste's ~8); the fade is wider so a climb costs more
       const deepPole = !p.pisteId && !p.onRoad;
-      const fade = deepPole ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1) : clamp((8.5 - v) / 4, 0, 1);
+      // (pathski) a footpath: the stroke tops out a bit lower than on the piste (~5 m/s on W, ~7 on Shift)
+      const pathPole = !p.pisteId && !!p.onPath;
+      const fade = deepPole ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1) : pathPole ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1) : clamp((8.5 - v) / 4, 0, 1);
       const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2; // push phase of the stroke
       const push = (inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade; // + a little skating in between
       ax += dx * push;
@@ -388,7 +391,8 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       const latM = Math.hypot(lx, ly, lz);
       const slipA = Math.atan2(latM, Math.abs(along));
       const sk = clamp((slipA - 0.12) / 0.3, 0, 1); // 0 = carving .. 1 = skidding
-      const grip = SKIFUN_ENABLED ? (p.pisteId ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk) : p.pisteId ? 7 : 4.5;
+      const packed = !!p.pisteId || !!p.onPath; // (pathski) packed footpaths hold an edge like the piste
+      const grip = SKIFUN_ENABLED ? (packed ? 11 : 6) * (1 - 0.7 * sk) * (1 - 0.3 * drunk) : packed ? 7 : 4.5;
       const keep = Math.exp(-grip * dt);
       p.vx = along * dx + lx * keep;
       p.vy = along * dy + ly * keep;
@@ -422,10 +426,12 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     // Friction (snow type) + air drag, applied to speed magnitude
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0) {
-      let mu = p.pisteId ? 0.035 : p.onRoad ? 0.5 : 0.12;
+      // (pathski) footways / pedestrian paths are packed by boots and the village tractor: a touch slower than corduroy;
+      // only roads that carry cars are gritted
+      let mu = p.pisteId ? 0.035 : p.onPath ? 0.045 : p.onRoad ? 0.5 : 0.12;
       if ((p.wade ?? 0) > 0.05) mu = Math.min(mu, 0.15); // (banks) on bank snow, not the gritted road under it
       if (p.plough) mu += 0.35;
-      if (p.pisteId) mu *= wx.skiMu; // (wx) fresh powder / −30 sand / bluebird corduroy / spring slush + ice
+      if (p.pisteId || p.onPath) mu *= wx.skiMu; // (pathski) paths: same snow // (wx) fresh powder / −30 sand / bluebird corduroy / spring slush + ice
       const drag = p.tuck ? 0.0042 : 0.0058;
       let nvMag = v - (mu * G * N.y + drag * v * v) * dt;
       if (nvMag < 0.05 && (inp.forward <= 0.1 || p.plough) && !(p.butt && !p.plough)) nvMag = 0;

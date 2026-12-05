@@ -17,6 +17,8 @@ export interface SimWorld {
   normalAt(x: number, z: number, out: Vec3): Vec3;
   pisteAt(x: number, z: number): PisteData | null;
   isOnRoad(x: number, z: number): boolean;
+  /** (pathski) on a footway / pedestrian path, not a car road (packed snow, skis glide). Optional: absent = never. */
+  isOnPath?(x: number, z: number): boolean;
   /** Pushes pos out of buildings (mutates x/z). True if it collided. */
   collide(pos: Vec3, radius: number, feetY?: number): boolean; // (climb) feetY: on foot, what is below the feet doesn't block
   /** (climb) climbable obstacles / buildings near x,z (sim/climbShape.ts). Optional: absent = nothing to climb. */
@@ -100,6 +102,8 @@ export interface PlayerState {
   jumpBoost?: number;
   pisteId: string | null;
   onRoad: boolean;
+  /** (pathski) the road under you is a footway / pedestrian path (packed snow, not gritted); absent on old saves */
+  onPath?: boolean;
   /** Air trick in progress (sim/tricks.ts; absent on old saves) */
   trick?: import("./tricks").TrickState | null;
   /** Sliding down the hill on your butt (mode "ski" without skis; absent on old saves) */

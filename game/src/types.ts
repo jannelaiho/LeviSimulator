@@ -129,6 +129,8 @@ export interface World {
   pisteAt(x: number, z: number): PisteData | null;
   /** Is this point on a road/street/path (packed snow, walkable)? */
   isOnRoad(x: number, z: number): boolean;
+  /** (pathski) on a footway / pedestrian path and on no car road (packed snow: good skiing). Optional: absent = never. */
+  isOnPath?(x: number, z: number): boolean;
   /** Push a circle (player) out of building footprints. Mutates pos.x / pos.z. Returns true if a collision happened. */
   collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean; // (climb) feetY (on foot): things whose top is below the feet don't block
   /** (climb) climbable things (obstacles with a height, buildings) near x,z: src/world/queries.ts climbShapes */

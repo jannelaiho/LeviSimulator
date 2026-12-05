@@ -158,6 +158,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   if (p.wobble) p.wobble = Math.max(0, p.wobble - dt * 0.7);
   p.pisteId = w.pisteAt(p.x, p.z)?.id ?? null;
   p.onRoad = w.isOnRoad(p.x, p.z);
+  p.onPath = p.onRoad && !!w.isOnPath?.(p.x, p.z); // (pathski) footway / pedestrian path: packed snow, not grit
   p.butt = false;
 
   const net = xcNet(w.features);
@@ -380,7 +381,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     let mu = glideMu(T) * (lane === 1 ? 0.92 : 1);
     x.sink += ((deep ? clamp(0.55 + 0.1 * Math.sin(p.x * 0.7 + p.z * 0.5), 0, 1) : 0) - x.sink) * Math.min(1, 4 * dt);
     if (deep) mu = stepping ? 0.03 : 0.14 + 0.1 * x.sink;
-    else if (p.onRoad && lane === 0 && !p.pisteId) mu = 0.4; // gritted road: ouch, the bases
+    else if (p.onRoad && !p.onPath && lane === 0 && !p.pisteId) mu = 0.4; // gritted road: ouch, the bases ((pathski) footpaths are packed snow: normal glide)
     if (p.plough) mu += 0.32;
     const drag = tech === XT.tuck ? 0.0034 : tech === XT.dpole ? 0.0052 : 0.0062;
     let nm = v - (mu * G * N.y + drag * v * v) * dt;

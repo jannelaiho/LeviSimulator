@@ -155,7 +155,7 @@ export class GunGlue {
   private ammoEl: HTMLDivElement;
   private lastHudKey = "";
   /** tests / debug: what the last shot did */
-  last: { gun: GunId; hits: string[]; heat: string } | null = null;
+  last: { gun: GunId; hits: string[]; heat: string; place?: string; danger?: string } | null = null;
   /** (hunt) set by src/player/hunting.ts */
   hunt: HuntHook | null = null;
 
@@ -292,6 +292,7 @@ export class GunGlue {
 
     const hits: string[] = [];
     let people = false, police = false, deer = false, bear = false;
+    let reach = 0; // (huntheat) how far (m, from the shooter) the farthest pellet / bullet got
     if (def.flare) {
       this.launchFlare(muzzle, dir, false);
     } else {
@@ -309,6 +310,7 @@ export class GunGlue {
         }
         const { t, hit } = this.cast(origin, D, t0, def.range, s);
         M.copy(origin).addScaledVector(D, t);
+        reach = Math.max(reach, Math.hypot(M.x - p.x, M.z - p.z)); // (huntheat)
         switch (hit.k) {
           case "body": {
             const e = perBody.get(hit.b) ?? { n: 0, x: M.x, y: M.y, z: M.z, d: t - t0 };
@@ -381,7 +383,7 @@ export class GunGlue {
         void n;
       }
     }
-    this.heat(s, id, people, police, deer, bear, hits);
+    this.heat(s, id, people, police, deer, bear, hits, dir, reach, spread); // (huntheat) + the line of fire
   }
 
   /** Hip fire: the nearest person / animal / player in a narrow cone ahead (chest height). */
@@ -535,33 +537,105 @@ export class GunGlue {
 
   // ------------------------------------------------------------------ consequences
 
-  private heat(s: SimState, id: GunId, people: boolean, police: boolean, deer: boolean, bear: boolean, hits: string[]): void {
-    const p = s.player;
+  /**
+   * (huntheat) Where a shot is fired, as the law (and the village) sees it: "" = the wilds (forest, fell, hunting
+   * grounds), else why it is a settled place: the village (a venue within 170 m), houses / cabins within 60 m, a
+   * piste or a lift line within 30-40 m, a road with traffic (main / street) within 20 m. Decided by the
+   * place, not by who happens to hear it. Also window.__levi.crime.guns.place(x, z) for tests / debug.
+   */
+  place(x: number, z: number): string {
     const w = this.o.world;
-    const village = !!w.venueNear(p.x, p.z, 170);
-    let near = 0;
+    if (w.venueNear(x, z, 170)) return "village";
+    const f = w.features;
+    const near = (pts: readonly (readonly [number, number])[], r: number, closed: boolean): boolean => {
+      const n = pts.length;
+      if (!n) return false;
+      for (let i = closed ? 0 : 1; i < n; i++) {
+        const [ax, az] = pts[i === 0 ? n - 1 : i - 1], [bx, bz] = pts[i];
+        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+        const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+        if (Math.hypot(ax + dx * t - x, az + dz * t - z) < r) return true;
+      }
+      return n === 1 && Math.hypot(pts[0][0] - x, pts[0][1] - z) < r;
+    };
+    for (const b of f.buildings) {
+      const [bx, bz] = b.points[0] ?? [1e9, 1e9];
+      if (Math.abs(bx - x) < 140 && Math.abs(bz - z) < 140 && near(b.points, 60, true)) return "houses";
+    }
+    if (w.pisteAt(x, z)) return "piste";
+    for (let k = 0; k < 8; k++) if (w.pisteAt(x + Math.cos(k * 0.785) * 30, z + Math.sin(k * 0.785) * 30)) return "piste";
+    for (const l of f.lifts) if (near(l.points, 40, false)) return "lift";
+    for (const r of f.roads) if ((r.kind === "main" || r.kind === "street") && near(r.points, 20 + r.width / 2, false)) return "road"; // the roads cars drive (src/npc/vehicles.ts); 20 m ~ src/player/hunting.ts "next to a road"
+    return "";
+  }
+
+  private heat(s: SimState, id: GunId, people: boolean, police: boolean, deer: boolean, bear: boolean, hits: string[], dir?: THREE.Vector3, reach = 0, spread = 0): void {
+    const p = s.player;
+    // (huntheat) was: a venue within 170 m OR anyone (walkers, skiers, other players) within 50 m = "Firing a gun in
+    // the village", even deep in the forest. Now the place decides: in a settled place (village, houses, pistes,
+    // lifts, roads) people within earshot still bring the police; in the wilds hearing a shot is not a crime, only
+    // a shot that endangers somebody (close to the line of fire) is.
+    const place = s.interior ? "village" : this.place(p.x, p.z);
+    const village = place === "village";
+    let near = 0, crowd = 0;
     for (const b of this.o.npcs.bodies) {
       if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "deer") continue;
-      if (b.kind === "wild" || b.role === "hunter") continue; // (hunt) animals, and hunters (src/player/hunting.ts has their opinion)
-      if (Math.hypot(b.x - p.x, b.z - p.z) < (id === "flaregun" ? 25 : 50)) near++;
+      if (b.kind === "wild" || b.role === "hunter" || b.role === "dog") continue; // (hunt) animals, the hunting party and its spitz (src/player/hunting.ts has their opinion)
+      const d = Math.hypot(b.x - p.x, b.z - p.z);
+      if (d < (id === "flaregun" ? 25 : 50)) near++;
+      if (d < 35) crowd++;
     }
     if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
+    // (huntheat) a crowd (a dozen people within 35 m: a forest party, a race) makes any place a public one
+    const settled = place !== "" || crowd >= 12;
+    const heard = settled && (village || near > 0);
+    const danger = !people && !!dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
     const fire = (c: Omit<Extract<CrimeCommand, { a: "fired" }>, "a" | "w">, tag: string) => {
       this.cmd({ a: "fired", w: id, ...c });
-      this.last = { gun: id, hits, heat: tag };
+      this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger }; // (huntheat) place / danger: tests / debug
     };
-    if (near > 0 || village) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
+    if (heard || danger) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
     if (police) return fire({ heat: "escalate", reason: "Shooting at a poliisi officer", text: "★★★ You shot a poliisi officer. Every patrol in Lapland is on its way. This will not end with a pulla." }, "escalate");
     if (people) return fire({ heat: "escalate", reason: "Shooting people", text: "★★★ You shot someone. In Lapland. The poliisi are coming, and they are not coming for a chat." }, "escalate");
     if (id === "flaregun") {
-      if (village || near > 0) return fire({ heat: 40, reason: "firing a signal flare in the village" }, "heat");
+      if (heard) return fire({ heat: 40, reason: "firing a signal flare in the village" }, "heat");
       return fire({ text: this.wildMsg ? undefined : "A red star climbs over the fell. Somewhere, mountain rescue sighs and puts the kettle on." }, this.wild());
     }
-    if (village || near > 0) return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
+    if (heard) return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
+    // (huntheat) anywhere: a shot past someone (or right beside them) is reckless endangerment
+    if (danger) return fire({ heat: "escalate", reason: "Endangering people with a gun", text: "★★★ That shot went a few metres past a person. Reckless endangerment: the poliisi are on their way." }, "escalate");
     if (deer) return fire({ heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer in Lapland belongs to someone. That someone will hear about this." }, "heat");
     void bear; // a bear: self-defence, as far as anyone out here is concerned
     if (this.hunt?.quiet(hits)) return fire({}, "hunt"); // (hunt) src/player/hunting.ts had its say
     return fire({ text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." }, this.wild());
+  }
+
+  /**
+   * (huntheat) Did the shot from (x, z) along dir endanger anyone: a person (hunters too; not the spitz) or another
+   * player close to the line of fire: within a ~20-degree cone in front of the muzzle, at most 3.5 m from the line
+   * (wider by the shot's spread), from a metre in front of the shooter to where the shot stopped (+5 m).
+   */
+  private endangers(x: number, z: number, dir: THREE.Vector3, reach: number, spread: number): string {
+    const l = Math.hypot(dir.x, dir.z);
+    if (l < 0.2) return ""; // straight up / down
+    const fx = dir.x / l, fz = dir.z / l, end = reach + 5;
+    let along = 0, side = 0;
+    const close = (bx: number, bz: number): boolean => {
+      const dx = bx - x, dz = bz - z;
+      along = dx * fx + dz * fz;
+      side = Math.abs(dx * fz - dz * fx);
+      if (along < 1 || along > end) return false; // beside / behind the shooter is where a hunting partner stands
+      // a ~20-degree cone in front of the muzzle (a partner a few metres to the side is safe), at most 3.5 m wide
+      return side < Math.min(3.5, 0.5 + along * 0.36) + spread * along;
+    };
+    const who = (role: string) => `${role} ${along.toFixed(1)} m ahead, ${side.toFixed(1)} m off the line`;
+    for (const b of this.o.npcs.bodies) {
+      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.role === "dog" || b.role === "game" || b.r > 1.2 || b.kind === "wild" || b.kind === "deer" || b.kind === "moose" || (b.kind as string) === "bear") continue;
+      if ((b as { active?: boolean }).active === false) continue;
+      if (close(b.x, b.z)) return who(b.role);
+    }
+    if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && close(r.held.x, r.held.z)) return who("player");
+    return "";
   }
 
   private wild(): string {
@@ -682,8 +756,8 @@ export class GunGlue {
         this.puffs.spawn(M.x, M.z, gun === "rifle" ? 0.5 : 0.3, -dir.x, -dir.z, M.y);
       }
     }
-    // the locals near them run for it
-    this.o.npcs.panic(ax, az, gun === "flaregun" ? 20 : 45, SHOUTS);
+    // the locals near them run for it (huntheat: in a settled place; a shot out in the hunting woods is just a shot)
+    if (this.place(ax, az)) this.o.npcs.panic(ax, az, gun === "flaregun" ? 20 : 45, SHOUTS);
     this.hunt?.shot(ax, az, gun, true); // (hunt) and so do the animals
   }
 

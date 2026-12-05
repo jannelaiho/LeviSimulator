@@ -234,10 +234,17 @@ export class HuntGlue {
     const gun = now - this.lastFire.t < 1.5 ? this.lastFire.gun : null;
     const s = this.o.getState();
     const p = s.player;
-    if (!gun && (p.mode === "drive" || s.drive?.current)) {
+    // (solid) was `|| s.drive?.current`: current is -1 on foot / on skis, which is truthy, so a skier got the driving line
+    if (!gun && (p.mode === "drive" || (s.drive?.current ?? -1) >= 0)) {
       // roadkill: sad, not poaching
       this.log.push(`roadkill ${k.kind}`);
       this.say(`You hit a ${NAME[k.kind]}. It's a small one, and it was fast, and now it isn't. Drive slower in the woods.`, "bad", true);
+      return;
+    }
+    if (!gun && (p.mode === "ski" || p.mode === "crashed")) {
+      // (solid) skied into it: an accident too, with its own line
+      this.log.push(`skikill ${k.kind}`);
+      this.say(`You skied straight into a ${NAME[k.kind]}. Neither of you saw that coming. Mind the wildlife off-piste.`, "bad", true);
       return;
     }
     if (k.kind === "dog") {
@@ -369,7 +376,9 @@ export class HuntGlue {
   }
 
   private bearEvent(e: BearEvent, b: Bear): void {
-    if (e === "chase" || e === "swipe") this.bearCharged.add(b);
+    // (scores) a charge only counts as the bear's idea if you hadn't hit it yet: a bear you shoot turns on you in the same
+    // instant ("chase" fires from inside the hit), which used to look like a charge. See selfDefence below.
+    if ((e === "chase" || e === "swipe") && b.wound <= 0) this.bearCharged.add(b);
     if (e === "wounded") {
       this.say("You wounded the bear. It is not running away. It is coming for you. Shoot straight or run like you mean it.", "bad", true);
       this.log.push("bear wounded");
@@ -377,7 +386,11 @@ export class HuntGlue {
       const p = this.o.getState().player;
       this.lastKill = { kind: "bear", x: b.x, z: b.z, t: performance.now() / 1000 };
       this.o.blood.splat(b.x, b.z, 0.5);
-      const selfDefence = this.bearCharged.has(b) && b.wound < 7 && !this.bearShotFirst.has(b);
+      // (scores) was: `&& b.wound < 7`, which is never true here (a bear dies at wound >= BEAR_KILL = 13), so every bear
+      // was poached and the "self-defence" verdict (and the bear leaderboard) could not be reached
+      const selfDefence = this.bearCharged.has(b) && !this.bearShotFirst.has(b);
+      this.bearCharged.delete(b); // the pool slot is reused for the next bear
+      this.bearShotFirst.delete(b);
       this.log.push(selfDefence ? "bear selfdefence" : "bear poached");
       if (selfDefence) {
         this.heat(10, "shooting a bear (self-defence: reported)");
@@ -511,7 +524,10 @@ export class HuntGlue {
     const f = this.o.npcs.forest;
     const gun = this.o.guns.drawn(s);
     // a bear you shot before it ever charged you: no self-defence later
-    for (const b of this.o.npcs.bears.list) if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
+    for (const b of this.o.npcs.bears.list) {
+      if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
+      else if (!b.active) (this.bearCharged.delete(b), this.bearShotFirst.delete(b)); // (scores) gone: the next bear in this slot starts clean
+    }
     const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";
     const key = show ? `${lic}|${this.d.meat}|${f.joinedHunt() ? 1 : 0}` : "";

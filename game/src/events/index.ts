@@ -27,6 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
+import { BAR_GROUP } from "./barWalk";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -41,6 +42,7 @@ import {
   derbyNpcS,
   JUDGES,
   livePos,
+  polttaritAt,
   RACE_BETS,
   RACE_END,
   RAMP_H,
@@ -92,6 +94,7 @@ const NEAR = 600;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
+const o6 = [0, 0, 0, 0, 0, 0];
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -1274,9 +1277,8 @@ export class EventSystem {
   }
 
   private polttarit(h: Happening, now: number, pos: number[]): void {
-    const [x, z, dx, dz] = pos;
-    const moving = dx !== 0 || dz !== 0;
-    for (let i = 0; i < 7; i++) {
+    const [x, z] = pos;
+    for (let i = 0; i < BAR_GROUP; i++) {
       const groom = i === 0;
       const a = this.actors.get(`${h.id}:p${i}`, "street", groom ? "drunk" : "partier", (l, r) => {
         if (groom) {
@@ -1291,19 +1293,12 @@ export class EventSystem {
         }
       });
       a.drunk = groom ? 0.8 : 0.35;
-      if (moving) {
-        const back = i * 1.3;
-        const lat = (i % 2 ? 1 : -1) * 0.6 * (i > 0 ? 1 : 0);
-        const px = x - dx * back - dz * lat,
-          pz = z - dz * back + dx * lat;
-        this.actors.set(a, px, this.y(px, pz), pz, yawOf(dx, dz), "walk", 1.3);
-      } else {
-        const ang = (i / 7) * Math.PI * 2;
-        const r = groom ? 0 : 1.8;
-        const px = x + Math.cos(ang) * r,
-          pz = z + Math.sin(ang) * r;
-        this.actors.set(a, px, this.y(px, pz), pz, groom ? this.time * 0.5 : yawOf(x - px, z - pz), groom ? "dance" : i % 2 ? "cheer" : "dance");
-      }
+      // each member walks the round along the roads in its own place in the file (src/events/barWalk.ts)
+      const m = polttaritAt(this.P, h, now, i, o6);
+      const px = m[0],
+        pz = m[1];
+      if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.3);
+      else this.actors.set(a, px, this.y(px, pz), pz, groom ? this.time * 0.5 : yawOf(m[4] - px, m[5] - pz), groom ? "dance" : i % 2 ? "cheer" : "dance");
     }
     this.chant(
       h.id,

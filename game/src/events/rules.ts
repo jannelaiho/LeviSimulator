@@ -9,6 +9,7 @@ import { hash01 } from "../npc/rng";
 import type { Pt } from "../types";
 import { reportScore } from "../scores/report"; // (scores) slalom / big air / derby / karaoke results
 import { Path, type Places } from "./places";
+import { barFirst, barMember } from "./barWalk";
 import {
   bigairField,
   karaokeField,
@@ -220,11 +221,19 @@ export const torchS = (P: Places, h: Happening, now: number) => clamp((now - h.s
 export const RACE_BETS = 20,
   RACE_END = 42;
 
+/** Member i of the polttarit group (0 = the groom, who leads): [x, z, dirX, dirZ, ringX, ringZ], see barMember. */
+export function polttaritAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
+  return barMember(P.barWalk, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
+}
+const o6 = [0, 0, 0, 0, 0, 0];
+
 /** Live position of a happening (moving ones follow their route). */
 export function livePos(P: Places, h: Happening, now: number, out: number[] = [0, 0, 0, 0]): number[] {
   switch (h.kind) {
     case "polttarit":
-      return routePos(P.barRoute, h, now, 32, out);
+      polttaritAt(P, h, now, 0, o6);
+      for (let k = 0; k < 4; k++) out[k] = o6[k];
+      return out;
     case "celeb":
       return routePos(P.barRoute, h, now, 14, out);
     case "torch":

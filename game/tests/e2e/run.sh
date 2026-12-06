@@ -57,6 +57,7 @@ sit            low  sit.mjs
 ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
 choicewheel    low  choicewheel.mjs
+tuikku         low  tuikku.mjs
 bus-line       low  bus-line.mjs
 social         low  social.mjs
 meetup         low  meetup.mjs

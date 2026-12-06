@@ -64,7 +64,8 @@
     "season": ["wxseason"],
     "onewheel": ["tabwheel", "wheels"],
     "maprework": ["maps"],
-    "drops": ["drops"]
+    "drops": ["drops"],
+    "tuikku": ["tuikku", "choicewheel", "shotski", "sit"]
   },
   "tests": {
     "sledhill-run": {
@@ -98,6 +99,7 @@
         "game/src/player/npcSitSync.ts",
         "game/src/player/npcSitSync.feature.ts",
         "game/src/world/seats.ts",
+        "game/src/world/tuikku.ts",
         "game/src/minigames/molkky.ts",
         "game/src/player/actions.ts"
       ]
@@ -153,6 +155,10 @@
         "game/src/ui/choiceWheel.ts",
         "game/src/ui/choiceLayout.ts"
       ]
+    },
+    "tuikku": {
+      "script": "tuikku.mjs",
+      "covers": ["game/src/tuikku/", "game/src/world/tuikku.ts", "game/src/world/tuikkuPlan.ts", "game/src/world/tuikkuView.ts", "game/src/interiors/tuikku.ts"]
     },
     "choicewheel": {
       "script": "choicewheel.mjs",

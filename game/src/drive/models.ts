@@ -19,6 +19,7 @@ import {
   vehicleShape,
   VMAT,
   wheelGeos,
+  type ShapeKind,
   type VPart,
   type VShape,
 } from "./vehicleLook";
@@ -67,8 +68,9 @@ export interface VehicleModel {
   snowParts: THREE.Mesh[];
   /** snow slab on the windscreen (scaled by windscreen cover) */
   screenSnow: THREE.Mesh | null;
-  /** big mound hiding a snowed-in car */
+  /** big mound hiding a snowed-in car: built the first time the car is buried, from buryOf */
   bury: THREE.Mesh | null;
+  buryOf: { kind: ShapeKind; color: string; propId: number } | null;
 }
 
 function box(g: THREE.Object3D, w: number, h: number, d: number, x: number, y: number, z: number, m: THREE.Material): THREE.Mesh {
@@ -312,6 +314,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
     snowParts: [],
     screenSnow: null,
     bury: null,
+    buryOf: null,
     eye: new THREE.Vector3(0, 1.3, 0),
     cam: [7, 2.6],
     engine: new THREE.Vector3(0, 1, -1.5),
@@ -326,17 +329,7 @@ export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1):
       m.snowParts.push(o);
     }
   });
-  if (kind === "car" || kind === "van" || kind === "pickup" || kind === "taxi") {
-    // the same snow as the parked snowed-in car this one may have been dug out of; the car itself shows through
-    const shell = snowShell(kind, carVariant(color), snowLook(color, propId), BUDGET.on);
-    if (shell) {
-      shell.geo.userData.shared = true;
-      const bury = new THREE.Mesh(shell.geo, MAT.snow);
-      bury.visible = false;
-      body.add(bury);
-      m.bury = bury;
-    }
-  }
+  if (kind === "car" || kind === "van" || kind === "pickup" || kind === "taxi") m.buryOf = { kind, color, propId };
   if (kind !== "kicksled") {
     const beamMat = new THREE.MeshBasicMaterial({
       map: beamTexture(),
@@ -420,6 +413,17 @@ export class Runner {
 
 /** Show snow cover on a model: roof/body snow 0..1, windscreen 0..1, buried mound. */
 export function setModelSnow(m: VehicleModel, snow: number, screen: number, buried: boolean): void {
+  if (buried && !m.bury && m.buryOf) {
+    // the same snow as the parked snowed-in car this one may have been dug out of; the car itself shows through
+    const { kind, color, propId } = m.buryOf;
+    m.buryOf = null;
+    const shell = snowShell(kind, carVariant(color), snowLook(color, propId), BUDGET.on, false);
+    if (shell) {
+      for (const h of shell.hints) h.geo.dispose();
+      m.bury = new THREE.Mesh(shell.geo, MAT.snow);
+      m.body.add(m.bury);
+    }
+  }
   // a buried car's own roof and bonnet snow is inside the drift and would only poke through it
   const under = buried && !!m.bury;
   for (const p of m.snowParts) {

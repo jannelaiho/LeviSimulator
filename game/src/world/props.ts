@@ -106,7 +106,8 @@ function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
 /**
  * A car parked all winter: the snow follows the car's body (drive/snowShell.ts), with a few bits of the car
  * showing. The car under it is the one a player digs out: its body style follows the paint, its snow the prop id,
- * as on the car's own model (drive/models.ts).
+ * as on the car's own model (drive/models.ts). Kept only while the parked cars are placed: their vertices are copied
+ * into the chunks, and the collision keeps only the standing heights.
  */
 const snowedInProtos = new Map<string, { proto: Proto; foot: SnowFoot }>();
 function snowedInProto(hex: string, id: number): { proto: Proto; foot: SnowFoot } {
@@ -115,10 +116,10 @@ function snowedInProto(hex: string, id: number): { proto: Proto; foot: SnowFoot 
   const key = `${variant}:${look}`;
   const hit = snowedInProtos.get(key);
   if (hit) return hit;
-  const shell = snowShell("car", variant, look, BUDGET.on)!;
-  const parts: Part[] = [{ geo: shell.geo.clone().rotateY(Math.PI), color: SNOW, vertexColors: true }];
+  const shell = snowShell("car", variant, look, BUDGET.on, false)!;
+  const parts: Part[] = [{ geo: shell.geo.rotateY(Math.PI), color: SNOW, vertexColors: true }];
   for (const h of shell.hints)
-    parts.push({ geo: h.geo.clone().rotateY(Math.PI), color: h.role === "paint" ? PAINT : h.role === "snow" ? SNOW : new THREE.Color(ROLE_HEX[h.role]) });
+    parts.push({ geo: h.geo.rotateY(Math.PI), color: h.role === "paint" ? PAINT : h.role === "snow" ? SNOW : new THREE.Color(ROLE_HEX[h.role]) });
   const foot = snowFoot("car", variant, look)!;
   // standing heights over the drawn pad the prop sits on
   for (let k = 0; k < foot.grid.h.length; k++) foot.grid.h[k] += PAD_DECK;
@@ -775,6 +776,7 @@ export class Props {
     this.placeLeviBlackBanner(); // (audit)
     this.placeVenueDressing();
     this.placeParking();
+    snowedInProtos.clear();
     this.placeSnowbanks();
     this.placeStreetFurniture();
     this.placeYards();

@@ -274,6 +274,13 @@ export class RemotePlayer {
   private lastYaw = 0;
   private velX = 0;
   private velZ = 0;
+  /** ground velocity of the player as drawn (m/s), from the interpolated positions */
+  get velocityX(): number {
+    return this.velX;
+  }
+  get velocityZ(): number {
+    return this.velZ;
+  }
   private lastX = NaN;
   private lastZ = NaN;
   private chair: THREE.Group | null = null;

@@ -84,19 +84,46 @@ export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: 
   return Math.hypot(SEG[0] - SEG[2], SEG[1] - SEG[3]);
 }
 
-/** Server check of a "sled" quest message: both on sleds, next to each other, a bounded push, not too often. */
-export function validSledBump(op: string, d: QuestData, sender: number, s: WireState | null, t: WireState | null, sinceMs: number): boolean {
+/** the way a sled goes, as a unit vector, written by travelDir: [x, z] */
+export const DIR = [0, 0];
+/**
+ * Which way a sled travels, into DIR: along its last move (mx, mz) when that is at least `min` long, else along its
+ * heading `yaw`. The heading alone is not enough: a toboggan sliding backwards keeps pointing up the hill, and the
+ * speed on the wire has no sign.
+ */
+export function travelDir(mx: number, mz: number, min: number, yaw: number): void {
+  const l = Math.hypot(mx, mz);
+  if (l >= min && l > 0) {
+    DIR[0] = mx / l;
+    DIR[1] = mz / l;
+  } else {
+    DIR[0] = -Math.sin(yaw);
+    DIR[1] = -Math.cos(yaw);
+  }
+}
+/** server: a move between two states at least this long (cm) tells which way a sled is going */
+export const MOVE_MIN_CM = 20;
+/** receiver: a drawn velocity at least this fast (m/s) tells which way a sled is going */
+export const VEL_MIN = 0.5;
+
+/**
+ * Server check of a "sled" quest message: both on sleds, next to each other, a bounded push, not too often. (sMx, sMz)
+ * and (tMx, tMz) are the sender's and the target's last moves between two of their states (cm), 0 when not known.
+ */
+export function validSledBump(op: string, d: QuestData, sender: number, s: WireState | null, t: WireState | null, sinceMs: number, sMx = 0, sMz = 0, tMx = 0, tMz = 0): boolean {
   if (op !== "mark" || d.length !== 3 || !int(d, 0, 1, 1e7) || d[0] === sender) return false;
   const lim = BUMP_MAX * 100;
   if (!int(d, 1, -lim, lim) || !int(d, 2, -lim, lim) || Math.hypot(d[1] as number, d[2] as number) > lim) return false;
   if (sinceMs < BUMP_GAP_MS || !s || !t) return false;
   if (!onSled(s[4], s[7], s[10], s[11]) || !onSled(t[4], t[7], t[10], t[11])) return false;
   // The sender bounced off a late copy of the target, drawn up to BUMP_DELAY_MAX_S behind where its last state puts
-  // it: somewhere on the stretch of track just behind the target, along its own heading, not anywhere around it.
-  const back = Math.min(BUMP_LEAD_MAX_M * 100, Math.abs(t[5]) * BUMP_DELAY_MAX_S), ty = wireToYaw(t[3]);
-  const gap = segGap(s[0], s[2], s[0], s[2], t[0], t[2], t[0] + Math.sin(ty) * back, t[2] + Math.cos(ty) * back);
+  // it: somewhere on the stretch of track just behind the target, the way it came, not anywhere around it.
+  const back = Math.min(BUMP_LEAD_MAX_M * 100, Math.abs(t[5]) * BUMP_DELAY_MAX_S);
+  travelDir(tMx, tMz, MOVE_MIN_CM, wireToYaw(t[3]));
+  const gap = segGap(s[0], s[2], s[0], s[2], t[0], t[2], t[0] - DIR[0] * back, t[2] - DIR[1] * back);
   if (gap > BUMP_RANGE_CM) return false;
-  return pushedAway(SEG[2], SEG[3], s[0], s[2], wireToYaw(s[3]), s[5] * BUMP_AHEAD_S, 30, d[1] as number, d[2] as number);
+  travelDir(sMx, sMz, MOVE_MIN_CM, wireToYaw(s[3]));
+  return pushedAway(SEG[2], SEG[3], s[0], s[2], Math.atan2(-DIR[0], -DIR[1]), s[5] * BUMP_AHEAD_S, 30, d[1] as number, d[2] as number);
 }
 
 /**
@@ -104,13 +131,16 @@ export function validSledBump(op: string, d: QuestData, sender: number, s: WireS
  * see it is not riding right next to ours. The push is clamped to BUMP_MAX.
  *
  * Both sleds are seen late, each only along its own track. The sender is drawn `delayMs` behind (the render delay,
- * 110 to 700 ms), so it really is somewhere on the stretch ahead of where it is drawn, along its heading. And it hit a
+ * 110 to 700 ms), so it really is somewhere on the stretch ahead of where it is drawn, the way it is going: along
+ * its drawn velocity (fromVx, fromVz) when that is clear, else its heading (travelDir). And it hit a
  * copy of us drawn late on its screen, somewhere on the stretch behind us along our velocity (myVx, myVz), by its delay
  * for us, which we take to be about ours for it. Each stretch is at most BUMP_LEAD_MAX_M. The two stretches must come
  * within both radii + BUMP_LAG_M, and the push must point away from the sender's end of the closest pair of points.
  */
 export function bumpPush(
   from: { mode: string; flags: number; vcol: number; interior: string; x: number; z: number; yaw: number; speed: number } | null,
+  fromVx: number,
+  fromVz: number,
   delayMs: number,
   px: number,
   pz: number,
@@ -126,7 +156,8 @@ export function bumpPush(
   const d = Math.max(0, delayMs) / 1000;
   const ahead = Math.min(BUMP_LEAD_MAX_M, Math.abs(from.speed) * d) || 0;
   const mv = Math.hypot(myVx, myVz), back = Math.min(BUMP_LEAD_MAX_M, mv * d) || 0, k0 = mv > 1e-6 ? back / mv : 0;
-  const gap = segGap(from.x, from.z, from.x - Math.sin(from.yaw) * ahead, from.z - Math.cos(from.yaw) * ahead, px, pz, px - myVx * k0, pz - myVz * k0);
+  travelDir(fromVx, fromVz, VEL_MIN, from.yaw);
+  const gap = segGap(from.x, from.z, from.x + DIR[0] * ahead, from.z + DIR[1] * ahead, px, pz, px - myVx * k0, pz - myVz * k0);
   if (!(gap <= SLED_R[myKind] + SLED_R[w.kind] + BUMP_LAG_M)) return null;
   if (!pushedAway(SEG[2], SEG[3], SEG[0], SEG[1], 0, 0, 0.3, dvxCm, dvzCm)) return null;
   const dvx = dvxCm / 100, dvz = dvzCm / 100, v = Math.hypot(dvx, dvz);

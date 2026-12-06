@@ -12,7 +12,7 @@
 import { pruneChat } from "./chatKeep"; // (chatfade)
 import { DurableObject } from "cloudflare:workers";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
-import { SLED_QID, validSledBump } from "../src/sledhill/proto";
+import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
@@ -136,6 +136,9 @@ interface Conn {
   questT?: number;
   /** last sled bump relayed (ms) */
   sledT?: number;
+  /** the last move between two states of this player long enough to tell which way they go (cm) */
+  moveX?: number;
+  moveZ?: number;
   /** (guns) last shot relayed (ms) */
   shotT?: number;
   /** (throw) last thrown thing relayed */
@@ -282,6 +285,8 @@ export class Room extends DurableObject<Env> {
         c.stateTok -= 1;
         const s = validState(m, 1);
         if (!s) return this.strike(ws, c, 2);
+        const s0 = c.a.s;
+        if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
         c.a.s = s;
         c.a.rx = now;
         if (((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT) === PEE_EMOTE_WIRE) c.peeOn = true; // (pee) states are only sent on change
@@ -458,7 +463,7 @@ export class Room extends DurableObject<Env> {
           // a push on another player: both on sleds and next to each other in the states we have
           let t: Conn | null = null;
           for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
-          if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0))) return;
+          if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0), c.moveX, c.moveZ, t?.moveX, t?.moveZ)) return;
           c.sledT = now;
         }
         // a hand action (giving, eating, drinking) by a player on foot, on a lift or indoors

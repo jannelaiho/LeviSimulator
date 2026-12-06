@@ -137,6 +137,30 @@ try {
     await P.keyboard.press(`Digit${k + 1}`);
     await sleep(500);
     check((await P.evaluate(() => window.__levi.state.stats.money)) === m3, "and choosing it buys nothing");
+    // a line that has nothing to do with the wheel shows while it is open, clear of it; a standing tip waits for it to close
+    await P.evaluate(() => {
+      const ev = window.__levi.state.events;
+      ev.push({ text: "Someone across the room shouts your name.", kind: "info" });
+      ev.push({ text: "A standing tip that can wait.", kind: "info", after: true });
+    });
+    const shown = await until(
+      P,
+      () => {
+        const t = [...document.querySelectorAll(".toasts .toast:not(.out)")].find((e) => /shouts your name/.test(e.textContent));
+        const w = document.querySelector(".rwheel.choice")?.getBoundingClientRect();
+        if (!t || !w) return null;
+        const r = t.getBoundingClientRect();
+        return { clear: r.top >= w.bottom || r.bottom <= w.top };
+      },
+      null,
+      12000, // after the purchases' own lines
+    );
+    check(!!shown?.clear, `a line from elsewhere shows with the wheel open, clear of it (${JSON.stringify(shown)})`);
+    await sleep(6000);
+    check(
+      (await P.evaluate(() => [...document.querySelectorAll(".toasts .toast")].every((e) => !/can wait/.test(e.textContent)))) && (await info(P)).open,
+      "a standing tip waits while the wheel is open",
+    );
     await P.keyboard.press("Escape");
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc twice: back to the groups, then away from the counter");
@@ -172,6 +196,11 @@ try {
     check(
       !!(await until(P, () => window.__levi.state.player.mode !== "inside" && !window.__levi.choice.isOpen, null, 5000)),
       "E at the counter leaves the venue",
+    );
+    // lesser lines play one at a time at full length: the trip's opening tips are still ahead of it
+    check(
+      !!(await until(P, () => [...document.querySelectorAll(".toasts .toast")].some((e) => /can wait/.test(e.textContent)), null, 30000)),
+      "the standing tip shows once the wheel closes",
     );
     checkNoErrors("choicewheel desktop", P);
     await ctx.close();

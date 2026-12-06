@@ -90,6 +90,21 @@ try {
   await A.waitForTimeout(300);
   const m1 = await A.evaluate(() => window.__levi.state.stats.money);
   check(!!wd && Math.round(m1 - m0) === 198, `withdraw €200 (−€2 fee): money ${m0} → ${m1}`);
+  // the machine's answer shows while its wheel stays open, clear of the wheel
+  const said = await until(
+    A,
+    () => {
+      const t = [...document.querySelectorAll(".toasts .toast:not(.out)")].find((e) => /counts out/.test(e.textContent));
+      const w = document.querySelector(".rwheel.choice")?.getBoundingClientRect();
+      if (!t || !w || !window.__levi.choice.isOpen) return null;
+      const r = t.getBoundingClientRect();
+      return { text: t.textContent, clear: r.top >= w.bottom || r.bottom <= w.top, visible: getComputedStyle(t).visibility !== "hidden" };
+    },
+    null,
+    3000,
+  );
+  check(!!said && said.clear && said.visible, `the withdrawal is answered with the wheel open, below it (${JSON.stringify(said)})`);
+  await shot(A, "atm_answer");
   const again = await A.evaluate(() => {
     const c = window.__levi.choice.info;
     const i = c.ids.indexOf("atm:limit");

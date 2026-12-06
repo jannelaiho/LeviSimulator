@@ -359,15 +359,9 @@ async function main(): Promise<void> {
     getState: () => state,
     hudRoot: hud.root,
     hooks: {
-      openMenu: (title, sub, entries, line, onPick) => {
-        if (!menu.isOpen) menuKind = null;
-        state.venueLine = line;
-        menu.open(title, sub, entries, onPick);
-        controls.unlock();
-        controls.enabled = false;
-      },
+      choice,
       closeMenu: () => closeMenu(),
-      menuOpen: () => menu.isOpen,
+      menuOpen: () => menuUp(),
       toast: (text, kind = "info") => hud.toast({ text, kind }),
     },
   });

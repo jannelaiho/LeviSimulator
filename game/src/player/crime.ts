@@ -54,14 +54,17 @@ import { MoneyPopups, WeaponView, restAt, weaponModel } from "./weaponView";
 import { placeThrown } from "./throwProps"; // (throw) thrown weapons lie as they settled
 import { TOUCH } from "../ui/device"; // (touch2)
 import { escapeHtml } from "../ui/hud";
+import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns"; // (guns)
 import { isGun } from "../combat/weapons";
 import { isLootWeapon } from "../loot/defs"; // (loot)
 
 export interface CrimeHooks {
-  openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
+  /** the police chat and the bartending shift */
+  choice: ChoiceWheel;
   closeMenu(): void;
+  /** any menu or wheel is open */
   menuOpen(): boolean;
   toast(text: string, kind?: ToastKind): void;
 }
@@ -193,7 +196,6 @@ export class CrimeGlue implements StrikeHooks {
   private talkChosen = false;
   /** bartending shift */
   private shift: { left: number; tips: number; name: string; id: string; order: BarOrder; t0: number; good: number } | null = null;
-  private menuMine = false;
   private net: Net | null = null;
   /** (snowball) src/snowball flies thrown snowballs (true = handled); busy = no throw now (scooping / out) */
   snowballThrow: ((s: SimState, from: THREE.Vector3, yaw: number) => boolean) | null = null;
@@ -988,6 +990,7 @@ export class CrimeGlue implements StrikeHooks {
       else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
       else {
         this.shift = { left: 5, tips: 0, name: title, id, order: BAR_DRINKS[0], t0: 0, good: 0 };
+        if (!this.o.hooks.choice.isOpen) this.o.hooks.closeMenu(); // started from the old counter panel
         this.nextOrder();
       }
     } else if (e.id.startsWith("crime:bt:")) this.serve(Number(e.id.slice(9)));
@@ -1008,12 +1011,25 @@ export class CrimeGlue implements StrikeHooks {
       const j = Math.floor(r.next() * (i + 1));
       [opts[i], opts[j]] = [opts[j], opts[i]];
     }
-    const entries: MenuEntry[] = opts.map((d) => ({ kind: "action", id: `crime:bt:${BAR_DRINKS.indexOf(d)}`, label: `Serve: ${d.n}` }));
-    const line = `${r.pick(CUSTOMERS)}: "${r.pick(sh.order.calls)}"`;
+    // four slots at the four keys' natural spots; the order is timed from the moment it is on screen, and the wheel
+    // answers on key down, so a quick hand gets the tip
+    const choices: Choice[] = opts.map((d) => ({ id: `crime:bt:${BAR_DRINKS.indexOf(d)}`, label: d.n, full: `Serve: ${d.n}` }));
+    this.o.hooks.choice.open({
+      title: sh.name,
+      key: "crime:shift",
+      idle: `Order ${6 - sh.left}/5 · €${sh.tips} tips`,
+      line: `${r.pick(CUSTOMERS)}: "${r.pick(sh.order.calls)}"`,
+      choices,
+      onPick: (c) => this.serve(Number(c.id.slice(9))),
+      onLeave: () => this.walkOut(),
+    });
     sh.t0 = performance.now();
-    this.o.getState().venueLine = line;
-    this.menuMine = true;
-    this.o.hooks.openMenu(sh.name, `bartending shift · order ${6 - sh.left}/5 · tips €${sh.tips}`, entries, line, (e) => this.onPick(e, sh.name));
+  }
+
+  private walkOut(): void {
+    if (!this.shift) return;
+    this.o.hooks.toast("You walk out mid-shift. The manager pays you nothing and tells the whole bar.", "bad");
+    this.shift = null;
   }
 
   private serve(i: number): void {
@@ -1035,8 +1051,7 @@ export class CrimeGlue implements StrikeHooks {
     if (sh.left > 0) return this.nextOrder();
     const pay = 15 + sh.tips + (sh.good === 5 ? 5 : 0);
     this.shift = null;
-    this.menuMine = false;
-    this.o.hooks.closeMenu();
+    this.o.hooks.choice.close();
     this.cmd({
       a: "gain",
       amount: pay,
@@ -1056,29 +1071,44 @@ export class CrimeGlue implements StrikeHooks {
       `"Moi. Someone mentioned ${why}. Was that you?" The other officer sips coffee from a thermos lid.`,
       `"Noniin. ${why[0].toUpperCase()}${why.slice(1)}. In Lapland. At this hour?" He looks more tired than angry.`,
     ]);
-    const entries: MenuEntry[] = [
-      { kind: "action", id: "pt:apologise", label: 'Apologise ("Anteeksi!")' },
-      { kind: "action", id: "pt:pulla", label: "Offer them a pulla (€3)" },
-      { kind: "action", id: "pt:argue", label: "Argue" },
-      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ kind: "action" as const, id: "pt:bribe", label: 'Offer a "voluntary administrative fee"…' }] : []), // (social)
-      { kind: "action", id: "pt:run", label: "Run!" },
-    ];
-    s.venueLine = line;
     this.talkOpen = true;
     this.talkChosen = false;
-    this.menuMine = true;
-    this.o.hooks.openMenu("Poliisi", "a friendly chat (probably)", entries, line, (e) => {
-      if (!this.talkOpen) return;
-      if (e.id === "pt:bribe") return this.openBribe(s, line); // (social) pick an amount (the chat stays open)
-      this.talkChosen = true;
-      this.talkOpen = false;
-      this.menuMine = false;
-      const choice = e.id.slice(3) as PoliceChoice;
-      this.cmd({ a: "police", choice });
-      this.o.hooks.closeMenu();
-      if (choice === "pulla") audio.play("gulp", null, { gain: 0.5 });
-    });
+    this.talkWheel(s, line);
     audio.play("beep", null, { gain: 0.3, pitch: 0.8 });
+  }
+
+  private talkWheel(s: SimState, line: string): void {
+    const choices: Choice[] = [
+      { id: "pt:apologise", label: "Apologise", full: 'Apologise ("Anteeksi!")' },
+      { id: "pt:pulla", label: "Offer a pulla", full: "Offer them a pulla", sub: "€3", price: 3, disabled: s.stats.money < 3 },
+      { id: "pt:argue", label: "Argue" },
+      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ id: "pt:bribe", label: "A voluntary fee…", full: 'Offer a "voluntary administrative fee"…' }] : []),
+      { id: "pt:run", label: "Run!" },
+    ];
+    this.o.hooks.choice.open({
+      title: "Poliisi",
+      key: "poliisi",
+      idle: "A friendly chat (probably)",
+      line,
+      choices,
+      onPick: (c) => {
+        if (!this.talkOpen) return;
+        if (c.id === "pt:bribe") return this.openBribe(s, line); // pick an amount (the chat stays open)
+        this.talkChosen = true;
+        this.talkOpen = false;
+        const choice = c.id.slice(3) as PoliceChoice;
+        this.cmd({ a: "police", choice });
+        if (choice === "pulla") audio.play("gulp", null, { gain: 0.5 });
+      },
+      onLeave: () => this.saySilent(),
+    });
+  }
+
+  /** the chat went away without an answer (E, Esc, ×): you just stand there and say nothing */
+  private saySilent(): void {
+    if (!this.talkOpen) return;
+    this.talkOpen = false;
+    if (!this.talkChosen) this.cmd({ a: "police", choice: "silent" });
   }
 
   // (social) the amounts (src/social/bribe.ts); picking one sends { a: "police", choice: "bribe" }, Esc = say nothing
@@ -1086,14 +1116,22 @@ export class CrimeGlue implements StrikeHooks {
     const wq = wantedOf(s);
     const amounts = bribeAmounts(Math.max(wq.level, 2)).filter((a) => a <= s.stats.money);
     const officer = nearestOfficerSeed(this.o.npcs.police, s.player.x, s.player.z);
-    const entries: MenuEntry[] = amounts.map((a, i) => ({ kind: "action", id: `pt:fee:${a}`, label: i === 0 ? `€${a} "for the coffee fund"` : `€${a}` }));
-    this.o.hooks.openMenu("Poliisi", "a voluntary administrative fee", entries, line, (e) => {
-      if (!this.talkOpen) return;
-      this.talkChosen = true;
-      this.talkOpen = false;
-      this.menuMine = false;
-      this.cmd({ a: "police", choice: "bribe", amount: Number(e.id.slice(7)) || 0, officer });
-      this.o.hooks.closeMenu();
+    const choices: Choice[] = amounts.map((a, i) => ({ id: `pt:fee:${a}`, label: `€${a}`, sub: i === 0 ? '"for the coffee fund"' : undefined, price: a }));
+    this.o.hooks.choice.open({
+      title: "Poliisi",
+      key: "poliisi:fee",
+      idle: "A voluntary administrative fee",
+      line,
+      choices,
+      wallet: true,
+      onPick: (c) => {
+        if (!this.talkOpen) return;
+        this.talkChosen = true;
+        this.talkOpen = false;
+        this.cmd({ a: "police", choice: "bribe", amount: Number(c.id.slice(7)) || 0, officer });
+      },
+      onBack: () => this.talkWheel(s, line),
+      onLeave: () => this.saySilent(),
     });
   }
 
@@ -1229,17 +1267,9 @@ export class CrimeGlue implements StrikeHooks {
       if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside" && this.o.npcs.police.nearestOfficer(p.x, p.z) < 4)
         this.openTalk(s);
     }
-    if (this.talkOpen && !this.o.hooks.menuOpen()) {
-      // closed with E / Esc: you just stand there and say nothing
-      this.talkOpen = false;
-      this.menuMine = false;
-      if (!this.talkChosen) this.cmd({ a: "police", choice: "silent" });
-    }
-    if (this.shift && !this.o.hooks.menuOpen()) {
-      this.o.hooks.toast("You walk out mid-shift. The manager pays you nothing and tells the whole bar.", "bad");
-      this.shift = null;
-      this.menuMine = false;
-    }
+    // a wheel replaced by something else's without passing through onLeave
+    if (this.talkOpen && !this.o.hooks.choice.isOpen) this.saySilent();
+    if (this.shift && !this.o.hooks.choice.isOpen) this.walkOut();
     this.syncT -= dt;
     if (this.syncT <= 0) {
       this.syncT = 0.25;
@@ -1409,7 +1439,6 @@ export class CrimeGlue implements StrikeHooks {
       flying: this.view.flying,
       talkOpen: this.talkOpen,
       shift: !!this.shift,
-      menuMine: this.menuMine,
     };
   }
 }

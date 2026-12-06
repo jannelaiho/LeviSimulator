@@ -126,9 +126,9 @@ let samples = 0,
   bonnetToRoof = Infinity;
 for (const [kind, variant] of kinds)
   for (const look of [0, 9, 21]) {
+    // snowFoot takes no graphics tier: with nothing cached, then with both tiers' shells cached, it gives the same
     const f = snowFoot(kind, variant, look);
     const drawn = snowShell(kind, variant, look, false).geo;
-    // the box comes from the full-detail shell: the same whatever is drawn, and whatever was built before it
     snowShell(kind, variant, look, true);
     const g = snowFoot(kind, variant, look);
     if (g.hw !== f.hw || g.hd !== f.hd || g.zc !== f.zc || g.top !== f.top || g.grid.h.some((h, k) => h !== f.grid.h[k])) sameTiers = false;
@@ -155,7 +155,7 @@ for (const [kind, variant] of kinds)
     }
     bonnetToRoof = Math.min(bonnetToRoof, 0.45 - steepest);
   }
-check(sameTiers, "the collision box and standing heights are the same on full and low graphics");
+check(sameTiers, "the collision box and standing heights take no graphics tier and do not change with the shells already built");
 check(reach <= 2.45 + 1e-6, `the collision box stays within 2.45 m of the bay's centre (${reach.toFixed(2)} m)`);
 check(
   close >= samples * 0.995 && worstIn <= 0.25,

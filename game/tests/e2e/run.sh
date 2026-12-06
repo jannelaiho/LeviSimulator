@@ -62,6 +62,7 @@ social         low  social.mjs
 meetup         low  meetup.mjs
 radio          low  radio.mjs
 climb2-top     low  climb2-top.mjs
+roofstairs     low  roofstairs.mjs
 ride-ends      low  ride-ends.mjs
 knock          low  knock.mjs
 ride-herds     low  ride-herds.mjs

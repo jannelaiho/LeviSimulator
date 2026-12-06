@@ -83,6 +83,8 @@ export interface StreetWeatherIn {
   kind: string | null;
   k: number;
   tempC: number;
+  /** falling snow 0..1 (render/weather.ts): a light fresh cover settles on the packed snow */
+  snowfall: number;
 }
 
 /** Shader weather input: [melt (bare + slush), fresh snow, ice, wet], each 0..1. */
@@ -96,7 +98,7 @@ export function streetWeather(w: StreetWeatherIn, out: [number, number, number, 
   if (!w.forced) {
     melt += w.slush * 0.4;
     ice += w.ice * 0.5;
-    fresh = Math.max(fresh, w.powder * 0.8);
+    fresh = Math.max(fresh, w.powder * 0.8, smoothstep(0.35, 1, w.snowfall) * 0.45);
     if (w.kind === "blizzard") fresh = Math.max(fresh, w.k * 0.9);
     if (w.kind === "cold") ice += w.k * 0.5;
     if (w.tempC < -25) ice += 0.15;

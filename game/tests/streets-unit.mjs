@@ -79,18 +79,20 @@ ok(near(len(short), 5) && short.length === 2, "a road shorter than the zone: the
 ok(pts[0][0] === 0 && pts[2][1] === 40, "the road's points are not changed");
 
 // ---- weather
-const W = (o) => streetWeather({ season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12, ...o }, [0, 0, 0, 0]);
+const W = (o) => streetWeather({ season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12, snowfall: 0, ...o }, [0, 0, 0, 0]);
 const mid = W({});
 ok(mid[0] === 0 && mid[1] === 0 && near(mid[2], 0.25) && mid[3] === 0, "midwinter: no melt, no fresh snow, a little ice, dry");
 ok(W({ season: "spring" })[0] > 0.4 && W({ season: "vappu" })[0] > W({ season: "spring" })[0], "spring melts more, vappu most");
 ok(W({ kind: "blizzard", k: 1 })[1] > 0.8 && W({ kind: "blizzard", k: 1, season: "vappu" })[0] < 0.1, "a blizzard covers the street and hides the melt");
+ok(W({ snowfall: 1 })[1] > 0.3 && W({ snowfall: 1 })[1] < W({ kind: "blizzard", k: 1 })[1], "heavy snowfall: a light fresh cover, less than a blizzard");
+ok(W({ snowfall: 0.3 })[1] === 0, "light flurries leave the ploughed street as it is");
 ok(W({ kind: "cold", k: 1, tempC: -30 })[2] > 0.85, "a cold snap glazes the ice");
-const all = [W({ season: "vappu", slush: 1, ice: 1, kind: "cold", k: 1, tempC: -40, powder: 1 }), W({ season: "vappu", slush: 1 })];
+const all = [W({ season: "vappu", slush: 1, ice: 1, kind: "cold", k: 1, tempC: -40, powder: 1, snowfall: 1 }), W({ season: "vappu", slush: 1 })];
 ok(
   all.every((v) => v.every((c) => c >= 0 && c <= 1)),
   "every input stays in 0..1",
 );
-const forced = streetWeather({ season: "powder", forced: true, slush: 1, ice: 1, powder: 0, kind: "blizzard", k: 1, tempC: -40 }, [0, 0, 0, 0]);
+const forced = streetWeather({ season: "powder", forced: true, slush: 1, ice: 1, powder: 0, kind: "blizzard", k: 1, tempC: -40, snowfall: 1 }, [0, 0, 0, 0]);
 ok(near(forced[1], 0.85) && near(forced[2], 0.25) && forced[3] === 0, "?streets=powder ignores the live weather");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

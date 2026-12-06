@@ -10,7 +10,7 @@
 import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../combat/weapons";
 import { confiscateGuns, loadedRounds } from "./guns"; // (shoot) loadedRounds
 import { applyBrawlCommand, brawlState } from "./brawl";
-import { carryOf } from "./carry";
+import { carryOf, noteHand } from "./carry";
 import { clamp, pick, rand, toast } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
 import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
@@ -469,6 +469,7 @@ function policeTalk(s: SimState, choice: PoliceChoice, w: SimWorld): void {
   }
   if (choice === "pulla") {
     if (st.money >= 3) money(s, -3);
+    noteHand(s, "give", "pulla");
     toast(s, pick(s, PULLA), "good");
   } else if (choice === "apologise") toast(s, pick(s, SORRY), "info");
   else if (choice === "argue") toast(s, pick(s, ARGUE), "info");
@@ -491,6 +492,7 @@ export function policeBribe(s: SimState, amount: number, officer: number, w: Sim
   const b = brawlState(s);
   const why = (wq.reason || "the commotion").toLowerCase();
   amount = Math.max(0, Math.min(Math.round(amount), Math.floor(st.money)));
+  if (amount > 0) noteHand(s, "give", "eur");
   const out = bribeOutcome({ amount, stars: Math.max(wq.level, wantedStars(s)), reason: wq.reason || "", hour: hourOfDay(s), officer, knockdowns: b.knockdowns, roll: rand(s), roll2: rand(s), forceTired });
   const log = ((s as SimState & { bribes?: { n: number; last: string; fine: number } }).bribes ??= { n: 0, last: "", fine: 0 });
   log.n++;

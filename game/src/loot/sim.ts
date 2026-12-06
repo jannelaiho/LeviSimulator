@@ -10,6 +10,7 @@
  */
 import type { SimState, SimWorld } from "../sim/types";
 import { clamp, pick, toast } from "../sim/state";
+import { noteHand } from "../sim/carry";
 import { applyCrimeCommand, crimeOf } from "../sim/crime";
 import { addHeat } from "../sim/wanted";
 import { brawlState } from "../sim/brawl";
@@ -147,6 +148,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
         case "thermos":
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 30);
           st.intox = clamp(st.intox - 8, 0, 100);
+          noteHand(s, "drink", "thermos");
           toast(s, `A cup of thermos coffee, black as polar night. Warm all the way down, and the world wobbles a little less.${it.n > 1 ? " One cup left." : " The thermos is empty."}`, "good");
           spend();
           return;
@@ -155,6 +157,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
           st.intox = clamp(st.intox - 5, 0, 100);
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 10);
           st.fun += 1;
+          noteHand(s, "eat", "sausage");
           toast(s, `Makkara! Charred outside, mysterious inside. ${pick(s, FOOD_LINES)}`, "good");
           spend();
           return;
@@ -162,6 +165,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
           heal(s, 0.4);
           st.intox = clamp(st.intox - 3, 0, 100);
           st.fun += 1;
+          noteHand(s, "eat", "pulla");
           toast(s, `Cardamom pulla. ${pick(s, FOOD_LINES)}`, "good");
           spend();
           return;

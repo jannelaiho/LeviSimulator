@@ -13,6 +13,7 @@
  * Time: sim dt is real seconds; TIME_SCALE = 1 game minute per real second, so s.time units = seconds here too.
  */
 import { clamp, day, hourOfDay, pick, rand, toast } from "../sim/state";
+import { noteHand } from "../sim/carry";
 import type { SimState, SimWorld } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
 import { heatAt, type HeatSource } from "../world/heat";
@@ -398,5 +399,6 @@ export function grillMakkara(s: SimState, h: HeatSource): void {
   t.grilled[h.id] = 1;
   s.stats.fun += 2;
   s.stats.energy = clamp(s.stats.energy + 10, 0, 100);
+  noteHand(s, "eat", "makkara");
   toast(s, "There's a makkara in the cooler by the grill. Was. It's yours now: charred outside, lava inside. Perfect.", "good");
 }

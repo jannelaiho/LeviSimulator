@@ -15,7 +15,7 @@
 import * as THREE from "three";
 import { L, type Rand, FACE, exitDoor, STOOL_Y, type InteriorLayout, type LayoutInput, type Prop } from "./layout";
 import { plane, shade, type Ctx } from "./build";
-import { ITEMS, HAPPY, happyHour, type MenuEntry } from "../sim/items";
+import { ITEMS, type MenuEntry } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import { wx } from "../weather/state";
 import { weather } from "../render/weather";
@@ -28,14 +28,8 @@ const PI = Math.PI,
 export const isTuikku = (name: string): boolean => name === TUIKKU_NAME;
 
 // ------------------------------------------------------------------ menu
-const it = (id: ItemId, label: string, hh: boolean): MenuEntry => {
-  let price = ITEMS[id].price;
-  if (hh && (ITEMS[id].intox ?? 0) > 0) {
-    price = Math.round(price * HAPPY);
-    label += " (après-ski hour!)";
-  }
-  return { kind: "item", id, label, price };
-};
+/** A menu row in the place's own words; the wheel shows the price the till charges (counterChoices). */
+const it = (id: ItemId, label: string): MenuEntry => ({ kind: "item", id, label, price: ITEMS[id].price });
 const COUNTER_LINES = [
   "Tray, cutlery, a doughnut still warm from the fryer. The queue moves at exactly ski-boot speed.",
   '"Soup\'s on, burgers in five, munkki fresh out." Behind you, the whole of western Lapland in the window.',
@@ -46,41 +40,43 @@ const BAR_LINES = [
   '"After-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
   "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
 ];
-/** The two menus: the self-service food line and the après-ski bar (generic names; game items and prices). */
-export function tuikkuMenu(kind: "bar" | "counter", hour: number, pick: (n: number) => number): { sub: string; items: MenuEntry[]; line: string } {
+/**
+ * The two menus: the self-service food line and the après-ski bar (generic names; game items and prices). The
+ * venue is a restaurant, so its till has no happy hour and the rows carry list prices.
+ */
+export function tuikkuMenu(kind: "bar" | "counter", pick: (n: number) => number): { sub: string; items: MenuEntry[]; line: string } {
   if (kind === "counter") {
     return {
       sub: "self-service line",
       items: [
-        it("munkki", "Fresh munkki (sugar doughnut), still warm", false),
-        it("coffee", "Coffee & a cinnamon bun", false),
-        it("kaakao", "Hot chocolate with whipped cream", false),
-        it("lohikeitto", "Soup lunch: today salmon soup & rye bread", false),
-        it("burger", "Fell-top burger & fries", false),
-        it("poropizza", "Pizza (reindeer & chanterelle)", false),
-        it("makkaraperunat", "Loaded fries with sausage", false),
-        it("mustikkapiirakka", "Blueberry pie & vanilla sauce", false),
-        it("glogi", "Glögi (alcohol-free)", false),
-        it("water", ITEMS.water.name, false),
+        it("munkki", "Fresh munkki (sugar doughnut), still warm"),
+        it("coffee", "Coffee & a cinnamon bun"),
+        it("kaakao", "Hot chocolate with whipped cream"),
+        { ...it("lohikeitto", "Soup lunch: today salmon soup & rye bread"), short: "Salmon soup" },
+        it("burger", "Fell-top burger & fries"),
+        it("poropizza", "Pizza (reindeer & chanterelle)"),
+        it("makkaraperunat", "Loaded fries with sausage"),
+        it("mustikkapiirakka", "Blueberry pie & vanilla sauce"),
+        it("glogi", "Glögi (alcohol-free)"),
+        it("water", ITEMS.water.name),
       ],
       line: COUNTER_LINES[pick(COUNTER_LINES.length)],
     };
   }
-  const hh = happyHour("apres", hour);
   return {
     sub: "at the bar",
     items: [
-      it("beer", "Draught beer", hh),
-      it("lonkero", "Long drink (lonkero)", hh),
-      it("cider", "Cider", hh),
-      it("teraglogi", "Hot spiked glögi", hh),
-      it("minttu", "After-ski coffee kicker (minttu shot)", hh),
-      it("kossu", "Shot of Finnish vodka", hh),
-      it("jager", "Jäger shot", hh),
-      it("kuohari", "Sparkling wine", hh),
-      it("kaakao", "Hot chocolate", false),
-      it("water", ITEMS.water.name, false),
-      { kind: "action", id: "kippis", label: "Round for the whole terrace! (€40)" },
+      it("beer", "Draught beer"),
+      it("lonkero", "Long drink (lonkero)"),
+      it("cider", "Cider"),
+      it("teraglogi", "Hot spiked glögi"),
+      it("minttu", "After-ski coffee kicker (minttu shot)"),
+      it("kossu", "Shot of Finnish vodka"),
+      it("jager", "Jäger shot"),
+      it("kuohari", "Sparkling wine"),
+      it("kaakao", "Hot chocolate"),
+      it("water", ITEMS.water.name),
+      { kind: "action", id: "kippis", label: "Round for the whole terrace! (€40)", short: "Round for the terrace", price: 40 },
     ],
     line: BAR_LINES[pick(BAR_LINES.length)],
   };
@@ -332,7 +328,7 @@ function menuBoardTexture(): THREE.CanvasTexture {
   g.fillText("TUIKKUU", 256, 44);
   g.textAlign = "left";
   g.font = "21px 'Trebuchet MS', sans-serif";
-  const rows = tuikkuMenu("counter", 12, () => 0)
+  const rows = tuikkuMenu("counter", () => 0)
     .items.filter((m) => m.id !== "water")
     .slice(0, 7);
   rows.forEach((m, i) => {

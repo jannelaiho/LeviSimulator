@@ -506,6 +506,8 @@ const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) =
 export const forestRegistry: { current: Forest | null } = { current: null };
 
 export class Forest {
+  /** (looks) trees added inside the village core */
+  villageTrees = 0;
   readonly group = new THREE.Group();
   /** per small chunk: flat [x, z, trunkR, height] for collisions */
   private trunks: Float32Array[] = [];
@@ -662,6 +664,48 @@ export class Forest {
       const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
       const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
       buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, r() * Math.PI * 2, w, h, 0.8 + r() * 0.32);
+    }
+
+    // (looks) audit F1: tall snow-loaded spruces and pines (a few birches) between the buildings of the village core,
+    // in the same instanced chunks (no extra draw calls). Kept off roads / paths / buildings (the mask), well clear of
+    // venue doors and their signs, and only where a building stands within ~13 m (yards between houses).
+    {
+      const vr = rng(4711);
+      const VX = -1460, VZ = -1770, R = 330, S = 9;
+      const maxN = quality.tier === "low" ? 70 : 150;
+      const near = f.buildings.filter((b) => Math.hypot(b.points[0][0] - VX, b.points[0][1] - VZ) < R + 40);
+      const distB = (x: number, z: number) => {
+        let d = Infinity;
+        for (const b of near) {
+          const p = b.points;
+          for (let i = 0; i < p.length; i++) {
+            const [ax, az] = p[i], [bx, bz] = p[(i + 1) % p.length];
+            const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+            const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
+            d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z));
+          }
+        }
+        return d;
+      };
+      let n = 0;
+      for (let gz = -R; gz <= R && n < maxN; gz += S)
+        for (let gx = -R; gx <= R && n < maxN; gx += S) {
+          if (gx * gx + gz * gz > R * R || vr() > 0.55) continue;
+          const x = VX + gx + (vr() - 0.5) * S * 0.8, z = VZ + gz + (vr() - 0.5) * S * 0.8;
+          if (blocked(x, z) || blocked(x + 1.5, z) || blocked(x - 1.5, z) || blocked(x, z + 1.5) || blocked(x, z - 1.5)) continue;
+          if (f.venues.some((v) => Math.hypot(v.door[0] - x, v.door[1] - z) < 11)) continue;
+          const db = distB(x, z);
+          if (db < 4.5 || db > 13) continue;
+          const roll = vr();
+          const type: TreeType = roll < 0.55 ? 1 : roll < 0.88 ? 2 : 3;
+          const h = type === 1 ? 9 + vr() * 6 : type === 2 ? 12 + vr() * 6 : 8 + vr() * 4;
+          const w = h * (type === 1 ? 0.42 + vr() * 0.12 : type === 2 ? 0.5 + vr() * 0.15 : 0.55);
+          const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
+          const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
+          buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, vr() * Math.PI * 2, w, h, 0.9 + vr() * 0.2);
+          n++;
+        }
+      this.villageTrees = n;
     }
 
     // trunk circles for collisions (birches and pines are slim, spruces have skirts of branches)

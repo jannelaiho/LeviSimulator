@@ -1,6 +1,6 @@
 // (climb) climb2, part 3 of 3: a tour-bus-sized top through the extras path (ride it, the bus swinging round
 // throws you off), a bonnet slide across a parked car, and a snowy pitched roof (sober you creep, drunk you go off).
-import { check, finish, until, untilSim } from "../lib.mjs";
+import { check, finish, untilSim } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
 

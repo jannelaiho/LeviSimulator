@@ -9,9 +9,9 @@ import { SKIROB_ENABLED } from "../flags";
 export default defineFeature(
   "skirob",
   SKIROB_ENABLED && {
-    after: ["crime"],
+    after: ["crime", "wheels"],
     mount(ctx) {
-      initSkiRob({ npcs: ctx.npcs, getState: ctx.state });
+      initSkiRob({ npcs: ctx.npcs, getState: ctx.state, wheels: ctx.get("wheels") });
     },
   },
 );

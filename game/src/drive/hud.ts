@@ -1,4 +1,4 @@
-/** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning, taxi picker and the taxi fade. */
+/** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning and the taxi fade. */
 import type { SimState } from "../sim";
 import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar"; // (snowcar) drivetrain tag
@@ -16,23 +16,11 @@ const CSS = `
 .drv-police{position:absolute;left:50%;top:70px;transform:translateX(-50%);padding:9px 18px 6px;font:700 26px/1 var(--f-display);letter-spacing:.12em;display:none;animation:drvflash .5s steps(2) infinite}
 @keyframes drvflash{0%{background:#1f4fd8;color:#fff}100%{background:#e0202c;color:#fff}}
 .drv-fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:none}
-.drv-pick{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:16px 22px;min-width:340px;display:none;z-index:40;background:var(--plate-solid);border-top:6px solid var(--sign)}
-.drv-pick h3{margin:0 0 10px;padding-top:3px;font:700 30px/1 var(--f-display);text-transform:uppercase}
-.drv-pick .row{display:flex;justify-content:space-between;gap:16px;padding:7px 0;border-bottom:1px solid var(--rule);font:500 15px var(--f-body)}
-.drv-pick .row>span:last-child{font:700 19px/1 var(--f-display);color:var(--sign)}
-.drv-pick .row b{display:inline-block;min-width:20px;margin-right:10px;padding:2px 4px 0;box-sizing:border-box;text-align:center;background:var(--paper);color:var(--ink);border-radius:2px;font:700 14px/16px var(--f-display)}
-.drv-pick .sub{color:var(--muted);font-size:12px;margin-top:10px}
 .drv-ring{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);display:none;text-align:center;font:600 14px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);text-shadow:var(--outline)}
 .drv-ring svg{display:block;margin:0 auto 4px}
 .drv-vig{position:fixed;inset:0;pointer-events:none;opacity:0}
 .drv-screen{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;display:none}
 `;
-
-export interface TaxiDest {
-  name: string;
-  x: number;
-  z: number;
-}
 
 export class DriveHud {
   private panel: HTMLDivElement;
@@ -43,7 +31,6 @@ export class DriveHud {
   private heat: HTMLDivElement;
   private police: HTMLDivElement;
   private fade: HTMLDivElement;
-  private pick: HTMLDivElement;
   private last = "";
   private ring!: HTMLDivElement;
   private ringArc!: SVGCircleElement;
@@ -54,7 +41,6 @@ export class DriveHud {
   private snowTex: HTMLCanvasElement | null = null;
   private frostTex: HTMLCanvasElement | null = null;
   private frostLayer: HTMLCanvasElement | null = null;
-  dests: TaxiDest[] = [];
 
   constructor(root: HTMLElement) {
     if (!document.getElementById("drive-css")) {
@@ -81,7 +67,6 @@ export class DriveHud {
     this.fade = document.createElement("div");
     this.fade.className = "drv-fade";
     document.body.append(this.fade);
-    this.pick = mk("panel drv-pick");
     this.ring = mk("drv-ring");
     this.ring.innerHTML = `<svg width="64" height="64" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="#11161ce6" stroke="#f4f1e82e" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="26" fill="none" stroke="#ffc400" stroke-width="6" stroke-linecap="butt" transform="rotate(-90 32 32)" stroke-dasharray="163.4" stroke-dashoffset="163.4"/></svg><span></span>`;
     this.ringArc = this.ring.querySelector(".arc")!;
@@ -96,20 +81,6 @@ export class DriveHud {
     this.sctx = this.screen.getContext("2d")!;
     root.parentElement?.insertBefore(this.vig, root);
     root.parentElement?.insertBefore(this.screen, root);
-  }
-
-  get pickerOpen(): boolean {
-    return this.pick.style.display === "block";
-  }
-
-  openPicker(dests: TaxiDest[], fee: (d: TaxiDest) => number, money: number): void {
-    this.dests = dests;
-    const rows = dests.map((d, i) => `<div class="row"><span><b>${(i + 1) % 10}</b>${esc(d.name)}</span><span>€${fee(d)}</span></div>`).join("");
-    this.pick.innerHTML = `<h3>Call a taxi</h3>${rows}<div class="sub">Number key to choose · Esc to cancel · you have €${Math.round(money)}<br>The sober, legal, boring and correct way to get around.</div>`;
-    this.pick.style.display = "block";
-  }
-  closePicker(): void {
-    this.pick.style.display = "none";
   }
 
   /** Brushing progress ring (null = hidden). */
@@ -321,8 +292,4 @@ export class DriveHud {
     if (t && t.phase === "riding" && !t.arrive) f = t.t < 1 ? 0 : t.t < 2 ? t.t - 1 : t.t < 3 ? 3 - t.t : 0;
     this.setFade(f);
   }
-}
-
-function esc(s: string): string {
-  return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }

@@ -7,7 +7,7 @@
  *   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
  *   E / Q (src/player/actions.ts, registered in main.ts): eLabel / eRun, brushLabel / startBrush (hold E),
  *                       driving / hornNow (Q at the wheel; hold Q = SimInput.brush = wipers + lean out)
- *   controls.onPress:   if (drive.onKey(code, state, commands)) return;   (taxi picker digits + old-key aliases)
+ *   controls.onPress:   if (drive.onKey(code, state, commands)) return;   (old-key aliases)
  *   promptText():       drive.info(state) (handbrake hint, police chase, riding with …)
  *   frame (render):     drive.update(state, pos, dt, clock, paused, avatar.root) after avatar.update()
  *                       if (!drive.camera(state, pos, mouse, dt, clock, camBlocked)) rig.update(...)
@@ -188,10 +188,6 @@ export class DriveSystem {
   private dodgeT = 0;
   private time = 0;
   private lastTarget: Target | null = null;
-  /** the taxi destination picker is open (it owns the number keys) */
-  get pickerOpen(): boolean {
-    return this.hud.pickerOpen;
-  }
   private lastTargetT = -1;
   private brush: THREE.Group | null = null;
   /** set by src/drive/impacts.ts: it handles cars vs pedestrians (pushNpcs only does NPC traffic then) */
@@ -529,26 +525,11 @@ export class DriveSystem {
   }
 
   /**
-   * Key presses: the taxi picker's number keys, plus hidden aliases from the old scheme (V hood cam, R horn,
+   * Key presses: hidden aliases from the old scheme (V hood cam, R horn,
    * B brush). The taxi is called from the phone (Ruber), no longer with C (taxiphone). E and Q go through src/player/actions.ts (eRun / brushLabel / hornNow). Returns true if consumed.
    */
   onKey(code: string, s: SimState, commands: Command[]): boolean {
     const p = s.player;
-    if (this.hud.pickerOpen) {
-      const m = /^(Digit|Numpad)([0-9])$/.exec(code);
-      if (m) {
-        const i = (Number(m[2]) + 9) % 10;
-        const dest = this.hud.dests[i];
-        if (dest) commands.push({ type: "drive", cmd: { a: "callTaxi", name: dest.name, x: dest.x, z: dest.z } });
-        this.hud.closePicker();
-        return true;
-      }
-      if (code === "Escape") {
-        // (taxiphone) was: C or Esc
-        this.hud.closePicker();
-        return true;
-      }
-    }
     if (p.mode === "drive") {
       const v = currentVehicle(s);
       if (code === "KeyV") {

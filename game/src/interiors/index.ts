@@ -881,9 +881,10 @@ export class InteriorSystem {
     };
     if (this.meetHook?.use(p, s)) return; // (meetroom) stand-up screen, whiteboard, flip chart, phone, pulla
     if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
-      const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n);
+      // its own food line and bar menus
+      const m = tuikkuMenu(p.kind, (n) => Math.floor(this.rnd.next() * n) % n);
       return H.openCounter(lay.name, m.sub, m.items, m.line);
-    } // (tuikku) its own food line / bar menus
+    }
     switch (p.kind) {
       case "exit":
         return this.exit();

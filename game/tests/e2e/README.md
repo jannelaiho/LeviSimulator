@@ -34,9 +34,9 @@ only adds or removes job lines gets the jobs it adds; any other change to it mea
 know is listed with the smoke set: add it to the test that covers it. `node tests/covers-unit.mjs` (part of
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 
-One run per stage: a test that fails in the pool is run once more alone (`ONLY=<name> … 1`). Failed in the
-pool and passed alone means flaky: report it with the output and fix it; do not run it again to prove it.
-Run a test three times only when it failed alone.
+One run per stage: the runner runs a test that fails in the pool once more alone by itself (see "Flaky tests").
+Failed in the pool and passed alone means flaky: report it with its first run's output (`<test>.try1.log`) and fix
+it; do not run it again to prove it. Run a test three times only when it failed alone.
 
 ## Setup (once)
 

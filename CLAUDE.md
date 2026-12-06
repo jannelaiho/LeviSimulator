@@ -133,9 +133,10 @@ Testing comes in four tiers. Each stage runs its tier once:
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
-- **One run per stage.** Do not run tests again to show they are stable. A test that fails in the pool is run
-  once more alone. Failed in the pool and passed alone: report it as flaky with the output; it gets fixed, it
-  is not proven again. Run a test three times only when it failed alone.
+- **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
+  the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
+  as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
+  three times only when it failed alone.
 - **After a rebase,** run the e2e tests again only if the rebase brought in changes to the same area.
   Reviewers read the code and do not run e2e tests. CI on the pushed commit is the gate for merging.
 

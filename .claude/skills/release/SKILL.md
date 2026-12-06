@@ -47,7 +47,8 @@ git worktree remove <path> && git branch -D <branch>
    `e2e` skill); they must pass. It picks the affected tests since the last release plus the smoke set; turning on a
    flag adds that feature's tests, not the full suite. Run the full suite instead when it prints `FULL`, or
    when this is the first release of the day; never more than once a day otherwise. A test that failed in the
-   pool and passed alone is flaky: tell the person, with its output, and do not run it again.
+   pool and passed when the runner ran it again alone is listed as `flaky:`: tell the person, with its first
+   run's output (`<test>.try1.log`), and do not run it again.
 3. Write the notes to a file. One line per player-visible change, in plain language, no file names, under
    these headings in this order, leaving out any that are empty:
 

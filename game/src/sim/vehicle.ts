@@ -569,10 +569,13 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       return;
     }
     case "moveTaxiDrop": {
+      // only before boarding: the fare is re-priced for the new drop, and "Get in the taxi (€…)" shows it before you
+      // pay; once paid the drop stays put
       const t = d.taxi;
-      if (t && !t.arrive && taxiDropOpen(t)) {
+      if (t && !t.arrive && (t.phase === "coming" || t.phase === "waiting")) {
         t.dest.x = c.x;
         t.dest.z = c.z;
+        t.fee = taxiFee(s, p.x, p.z, c.x, c.z);
       }
       return;
     }

@@ -252,7 +252,7 @@ export type DriveCommand =
   | { a: "boardTaxi" }
   /** (taxiphone) phone → Ruber: cancel a taxi that is still coming / waiting (nothing paid yet) */
   | { a: "cancelTaxi" }
-  /** move the drop of a booked taxi that has not yet faded out on its way there (the person it goes to moved) */
+  /** move the drop of a booked taxi you have not yet got into (the person it goes to moved); the fare follows the distance */
   | { a: "moveTaxiDrop"; x: number; z: number }
   /** the person a booked taxi goes to has left: before boarding the car drives off, in the first seconds of the ride the fare comes back */
   | { a: "taxiTargetGone"; who: string }

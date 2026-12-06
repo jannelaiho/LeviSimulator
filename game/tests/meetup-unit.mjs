@@ -1,12 +1,12 @@
 // Node unit checks for the sim side of a taxi booked to another player (src/sim/vehicle.ts "moveTaxiDrop" and
-// "taxiTargetGone"): the drop follows them until the ride fades out, and their leaving cancels or refunds.
+// "taxiTargetGone"): the drop and the fare follow them until you get in, and their leaving cancels or refunds.
 //   node tests/meetup-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { applyDriveCommand, driveOf, taxiDropOpen } from "./src/sim/vehicle.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { applyDriveCommand, driveOf, taxiDropOpen, taxiFee } from "./src/sim/vehicle.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, applyDriveCommand, driveOf, taxiDropOpen } = M;
+const { newState, applyDriveCommand, driveOf, taxiDropOpen, taxiFee } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -37,17 +37,38 @@ const W = null;
 const drive = (s, cmd) => applyDriveCommand(s, cmd, W);
 const lastToast = (s) => s.events[s.events.length - 1]?.text ?? "";
 
-// ---- the drop follows
+// ---- the drop follows, and the fare with it, until you get in
 for (const [phase, t] of [
   ["coming", 3],
   ["waiting", 10],
-  ["riding", 1.5],
 ]) {
   const s = booked(phase, t);
-  drive(s, { a: "moveTaxiDrop", x: 800, z: 40 });
+  const near = taxiFee(s, 0, 0, 500, 0);
+  const far = taxiFee(s, 0, 0, 2500, 40);
+  drive(s, { a: "moveTaxiDrop", x: 2500, z: 40 });
   const d = driveOf(s).taxi.dest;
-  ok(d.x === 800 && d.z === 40, `${phase} at ${t} s: the drop moves to where they went`);
-  ok(driveOf(s).taxi.fee === 20, `${phase}: the booked fare stays as offered`);
+  ok(d.x === 2500 && d.z === 40, `${phase} at ${t} s: the drop moves to where they went`);
+  ok(far > near && driveOf(s).taxi.fee === far, `${phase}: the fare is re-priced for the longer ride (€${near} -> €${driveOf(s).taxi.fee})`);
+  drive(s, { a: "moveTaxiDrop", x: 300, z: 0 });
+  ok(driveOf(s).taxi.fee === taxiFee(s, 0, 0, 300, 0), `${phase}: and down again when they come closer (€${driveOf(s).taxi.fee})`);
+}
+{
+  // boardTaxi took €20: the ride is paid for, the drop no longer moves and nothing more is charged
+  const s = booked("riding", 1.5);
+  s.stats.money = 80;
+  drive(s, { a: "moveTaxiDrop", x: 2500, z: 40 });
+  ok(driveOf(s).taxi.dest.x === 500 && driveOf(s).taxi.fee === 20 && s.stats.money === 80, "riding (paid): the drop and the fare stay");
+}
+{
+  // a re-priced fare you cannot pay: the driver declines at the door, nothing is taken
+  const s = booked("waiting", 1);
+  s.stats.money = 15;
+  drive(s, { a: "moveTaxiDrop", x: 2500, z: 40 });
+  driveOf(s).taxi.x = 0;
+  s.player.mode = "walk";
+  drive(s, { a: "boardTaxi" });
+  ok(driveOf(s).taxi.phase === "waiting" && s.stats.money === 15, `too dear now (€${driveOf(s).taxi.fee} with €15): not boarded, nothing charged`);
+  ok(/declined/.test(lastToast(s)), `the driver says so: "${lastToast(s)}"`);
 }
 {
   const s = booked("riding", 2.5);

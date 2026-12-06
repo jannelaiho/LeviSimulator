@@ -772,7 +772,7 @@ async function main(): Promise<void> {
         wheels, // (touch2) HANDS / emote fan slots
         ctx: () => ({
           playing: playing && !introPlaying,
-          overlay: menu.isOpen || map.isOpen || help.isOpen || phone.isOpen || drive.pickerOpen,
+          overlay: menu.isOpen || map.isOpen || help.isOpen || phone.isOpen || drive.pickerOpen || !!host.maybe("things")?.boardOpen,
           wheel: wheels.isOpen,
           game: events.karaoke.active ? "karaoke" : minigames.current || interiors.bar.busy ? "game" : null,
           e: brawl.down || state.blackout ? "" : promptFor("E", state),

@@ -47,7 +47,6 @@ import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
 import { initSkiRob } from "./crime/skirob"; // (skirob) taking skis from NPCs (flag inside: SKIROB_ENABLED)
 import { ThrowGlue } from "./player/throwables"; // (throw) R: throw what you carry
-import { IceView } from "./player/ice";
 import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player/actions"; // (interact) setViewYaw (touch3) touchTagsE / preferE
 import { focusE, current as currentAction, debugTargets } from "./player/actions"; // (prompt2)
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade"; // (prompt2) standing controls fade on desktop
@@ -190,7 +189,6 @@ async function main(): Promise<void> {
   const drive = new DriveSystem({ scene, world, npcs, hudRoot: hud.root, camera, rig });
   const impacts = new Impacts({ scene, world, simWorld, npcs, drive, avatar, getState: () => state });
   const carry = new CarryView(scene, world, avatar);
-  const ice = new IceView(scene, world);
 
   let state: SimState = newState(spawn.x, spawn.z);
   const commands: Command[] = [];
@@ -979,10 +977,6 @@ async function main(): Promise<void> {
   const promptText = (): string => {
     const p = state.player;
     if (state.blackout) return "";
-    if (!state.interior) {
-      const ip = ice.prompt(state);
-      if (ip !== null) return ip;
-    }
     const override = host.promptOverride(state);
     if (override !== null) return override;
     if (p.liftDrop && !p.liftDrop.landed) return ""; // (liftexit) mid-air off a lift: no "Getting up…" yet
@@ -1176,7 +1170,6 @@ async function main(): Promise<void> {
     throws.update(dt, paused); // (throw)
     snowball?.update(dt, paused); // (snowball)
     host.frame("beforeDrive", frameInfo);
-    ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
     footKnock?.frame(dt, paused); // (knock) melee on props, built snowmen, the room relay
@@ -1297,7 +1290,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)

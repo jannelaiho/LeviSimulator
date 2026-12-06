@@ -205,3 +205,4 @@ Procedures that are too long for this file live in `.claude/skills/` and load wh
 | `review` | Asked to review a pull request or branch you did not write |
 | `release` | Asked to merge a pull request or publish a release |
 | `integrate` | Asked to merge one or more reviewed pull requests |
+| `switch-on` | A feature behind an off flag is to ship |

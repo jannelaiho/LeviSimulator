@@ -424,14 +424,7 @@
     },
     "maps": {
       "script": "maps.mjs",
-      "covers": [
-        "game/src/maps/",
-        "game/src/ui/map.ts",
-        "game/src/ui/minimap.ts",
-        "game/src/ui/skiPois.ts",
-        "game/src/events/markers.ts",
-        "game/src/sim/hop.ts"
-      ]
+      "covers": ["game/src/maps/", "game/src/sim/hop.ts", "game/src/sim/hopSpots.ts"]
     }
   }
 }

@@ -55,6 +55,18 @@ export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, has
   return inMeet && optOn && !muted && hasMic;
 }
 
+/**
+ * With open mic the player has one mute, carried through the meeting room's door: muted outside, the room's open
+ * mic starts muted (muted means nothing leaves); muted or unmuted in the room, they come out the same. With
+ * push-to-talk there is no mute to carry: the room mic starts live, as the player chose it.
+ */
+export function meetMuteOnEntry(mode: string, openMuted: boolean): boolean {
+  return mode === "open" && openMuted;
+}
+export function openMuteOnLeave(mode: string, meetMuted: boolean, openMuted: boolean): boolean {
+  return mode === "open" ? meetMuted : openMuted;
+}
+
 /** What the mic chip shows: the room open mic first, then the player's own open mic (T mutes it), then push-to-talk. */
 export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "live" | "idle";
 export function micChip(canTalk: boolean, roomMic: boolean, mode: string, openMuted: boolean, on: boolean): MicChip {

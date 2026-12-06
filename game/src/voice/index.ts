@@ -33,6 +33,8 @@ import {
   VOICE_DROP_M,
   VOICE_MEET_ROOM,
   meetMicLive,
+  meetMuteOnEntry,
+  openMuteOnLeave,
   voicePeerLimit,
   talkPill,
   type VoiceCand,
@@ -573,7 +575,8 @@ export class VoiceSystem {
     const inMeet = this.meetOpenHere;
     if (inMeet !== this.wasInMeet) {
       this.wasInMeet = inMeet;
-      this.meetMuted = false;
+      if (!inMeet) this.openMuted = openMuteOnLeave(this.settings.mode, this.meetMuted, this.openMuted);
+      this.meetMuted = inMeet && meetMuteOnEntry(this.settings.mode, this.openMuted);
       this.ptt = this.touchTalk = false;
       if (inMeet) this.tryTalk();
     }

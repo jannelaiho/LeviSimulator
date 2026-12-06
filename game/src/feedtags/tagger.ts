@@ -17,6 +17,7 @@ const CSS = `
 .fg-sheet .fg-tagrow button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-sheet .fg-tagrow button.on{background:var(--sign);color:var(--ink)}
 .fg-sheet .fg-tagrow kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
+.fg-sheet:has(input:focus) .fg-tagrow kbd.n,.fg-sheet:not(:has(input:focus)) .fg-tagrow kbd.tab{display:none}
 html.touch .fg-sheet .fg-tagrow kbd{display:none}
 html.touch .fg-sheet .fg-tagrow button{padding:8px 10px 7px}
 `;
@@ -61,20 +62,25 @@ export class FeedTags implements FeedTagging {
     this.offered = tagCandidates(players, me.x, me.z, this.o.net.id.nick);
     row.textContent = "";
     if (!this.offered.length) return;
+    // while the caption has the keys the number keys type into it: the chips' keys show once Tab has left it
     const label = document.createElement("span");
     label.textContent = `Tag up to ${FEED_TAG_MAX}`;
-    row.append(label);
+    const tab = document.createElement("kbd");
+    tab.className = "tab";
+    tab.textContent = "Tab";
+    row.append(label, tab);
     this.offered.forEach((nick, i) => {
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.tag = nick;
-      b.innerHTML = `<kbd>${i + 1}</kbd><span></span>`;
+      b.innerHTML = `<kbd class="n">${i + 1}</kbd><span></span>`;
       b.querySelector("span")!.textContent = nick;
       b.title = `Tag ${nick}`;
       b.onclick = () => this.toggle(nick);
-      // Enter on a focused chip tags; it must not also reach the sheet, where Enter posts
+      // Space on a focused chip tags it. Enter posts, as everywhere on the sheet: the button must not also click.
       b.onkeydown = (e) => {
-        if (e.code !== "Enter" && e.code !== "NumpadEnter" && e.code !== "Space") return;
+        if (e.code === "Enter" || e.code === "NumpadEnter") return void e.preventDefault();
+        if (e.code !== "Space") return;
         e.preventDefault();
         e.stopPropagation();
         this.toggle(nick);
@@ -84,7 +90,7 @@ export class FeedTags implements FeedTagging {
     this.paint();
   }
 
-  /** Number keys 1–6 toggle the chip with that key (the sheet hands over keys while the caption is not focused). */
+  /** Number keys 1–6 toggle the chip with that key (the sheet hands over keys while the caption is not focused: Tab leaves it). */
   key(code: string): boolean {
     const d = /^(?:Digit|Numpad)([1-9])$/.exec(code)?.[1];
     if (!d) return false;

@@ -5,7 +5,8 @@ import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
 
 const { browser, A, tp, rec, stopRec, pstate, setTick, putOn } = await openClimb();
-const lane = await findLane(A);
+// nothing to land on around the lane: thrown onto a parked car beside it (1.3 m up) you land on your feet
+const lane = await findLane(A, 9);
 
 // ---- 1. a bus-sized top through the extras path (src/player/climb.ts feeds the tour bus the same way)
 if (lane) {
@@ -36,22 +37,21 @@ if (lane) {
   console.log(`bus: perch ${mid.perch} up ${mid.up.toFixed(2)} off-centre ${Math.hypot(mid.x - b1.x, mid.z - b1.z).toFixed(2)}`);
   check(mid.perch && mid.up > 2.8 && Math.hypot(mid.x - b1.x, mid.z - b1.z) < 1.5, "riding on the bus top");
   // wait for the landing on the game state, not a fixed 3 s: on a busy machine the sim ran slower than the
-  // clock and the 3 s ended with the player still in the air ("crashed false, up 0.78")
+  // clock and the 3 s ended with the player still in the air ("crashed false, up 0.78"). The recorder runs on every
+  // sim step, so it sees the crash start; a landing on the feet counts only once it has lasted half a second.
   await until(
     A,
     () => {
-      const r = window.__crec,
-        p = window.__levi.state.player;
-      return r.thrown && (r.crashed || p.mode === "crashed" || (p.grounded && !p.perch && p.y - window.__levi.world.heightAt(p.x, p.z) < 0.1));
+      const r = window.__crec;
+      return r.thrown && (r.crashed || r.settled >= 30);
     },
     null,
     3000,
   );
   const r = await stopRec();
   const q = await pstate();
-  // the recorder samples once a drawn frame: on a busy machine the crash can start in a sim tick it has not seen yet
   const down = r.crashed || q.mode === "crashed";
-  console.log(`bus turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)} ${q.mode}`);
+  console.log(`bus turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)} ${q.mode} perch ${q.pid}`);
   check(r.thrown && down, `the bus swinging round throws you off; from 3 m you go down (thrown ${r.thrown}, crashed ${down})`);
   await setTick(null);
   await A.waitForTimeout(6000);

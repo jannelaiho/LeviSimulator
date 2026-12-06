@@ -30,6 +30,7 @@ import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
 import { YARDS_ENABLED } from "../flags";
 import { setOpenYardForest } from "./openYards/dress"; // (yards)
+import { decodeGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TUIKKU_ENABLED } from "../flags";
 import { TuikkuSite } from "./tuikku"; // (tuikku)
@@ -111,14 +112,23 @@ export interface WorldInternals {
 export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRenderer): Promise<World & WorldInternals> {
   const t0 = performance.now();
   const meta = await fetchJson<WorldMeta>("meta.json");
-  const [features, heightBuf, terrainImg, forestImg] = await Promise.all([
+  const [features, heightBuf, terrainImg, forestBuf] = await Promise.all([
     fetchJson<WorldFeatures>("features.json"),
     fetch(BASE + meta.heightFile).then((r) => {
       if (!r.ok) throw new Error("Failed to load " + meta.heightFile);
       return r.arrayBuffer();
     }),
     loadImage(BASE + meta.terrainTexture),
-    loadImage(BASE + meta.forestMask),
+    fetch(BASE + meta.forestMask).then((r) => {
+      if (!r.ok) throw new Error("Failed to load " + meta.forestMask);
+      return r.arrayBuffer();
+    }),
+  ]);
+  // one download: the trees read the mask from an image, the open-area dressing from the bytes (grayPng.ts)
+  const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
+  const [forestImg, forestGray] = await Promise.all([
+    loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl)),
+    YARDS_ENABLED ? decodeGrayPng(new Uint8Array(forestBuf)) : null,
   ]);
 
   // The look is tuned for ACES tone mapping in sRGB output.
@@ -164,7 +174,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   if (xcTracks)
     for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
-  if (YARDS_ENABLED) setOpenYardForest(forestImg, half); // (yards) the open-area dressing skips woodland
+  if (forestGray) setOpenYardForest(forestGray, half); // (yards) the open-area dressing skips woodland
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, features.venues);
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);

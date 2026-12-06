@@ -9,12 +9,15 @@
  * Routes (worker/index.ts forwards /api/feed*):
  *   GET    /api/feed?before=<id>&n=<≤20>   newest first, JSON { posts: FeedPost[], more }
  *   GET    /api/feed/<id>.jpg              the JPEG, Cache-Control public 1 day
- *   POST   /api/feed?room=<room>           JSON { img: base64 JPEG, cap, nick, col, filter, place, gtime } -> { post }
+ *   POST   /api/feed?room=<room>           JSON { img: base64 JPEG, cap, nick, col, filter, place, gtime, tags? } -> { post }
+ *                                         tags: nicks of players in the author's room right now (checked with that Room DO)
  *   POST   /api/feed/<id>/like?room=       toggle my like -> { liked, likes }
  *   POST   /api/feed/<id>/flag             JSON { kind: "hide" | "report" } -> { ok, hidden }
  *   DELETE /api/feed/<id>                  my own post
  *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1)
  * Every request carries X-Feed-Key (random per browser); only SHA-256(key) is stored ("who").
+ * A new post is pushed as ["p", id, nick, tags, quiet]: tags only to the author's room (a nick is unique within a room,
+ * not across rooms), quiet when the author posted a moment ago, so a burst of posts rings one banner at most.
  */
 import { DurableObject } from "cloudflare:workers";
 import { cleanRoom } from "../src/net/protocol";
@@ -23,6 +26,7 @@ import {
   cleanFilter,
   cleanNick,
   cleanShort,
+  cleanTags,
   FEED_CAP,
   FEED_GTIME_MAX,
   FEED_IMG_MAX,
@@ -30,11 +34,16 @@ import {
   FEED_IMG_MIN_SIDE,
   FEED_KEY_RE,
   FEED_MIN_GAP_MS,
+  FEED_NOTIFY_GAP_MS,
   FEED_PAGE,
   FEED_PER_HOUR,
   FEED_PLACE_MAX,
   FEED_REPORT_HIDE,
+  FEED_TAG_GAP_MS,
   type FeedPost,
+  postPush,
+  tagsFromColumn,
+  tagsToColumn,
 } from "../src/net/feedProto";
 
 const HOUR = 3_600_000;
@@ -110,6 +119,16 @@ export class Feed extends DurableObject<Env> {
     this.sql.exec(`CREATE INDEX IF NOT EXISTS ratelog_who ON ratelog(who, ts)`);
     // rooms whose players used the feed recently: they get the live pushes
     this.sql.exec(`CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
+    // tags came later: rows written before have none (""), and code from before never names the column
+    if (
+      !this.sql
+        .exec<Row>(`PRAGMA table_info(posts)`)
+        .toArray()
+        .some((c) => c.name === "tags")
+    )
+      this.sql.exec(`ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''`);
+    // who was told they were tagged by whom (lower-case nick), for FEED_TAG_GAP_MS
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS tagnotes(who TEXT NOT NULL, nick TEXT NOT NULL, ts INTEGER NOT NULL)`);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -129,7 +148,7 @@ export class Feed extends DurableObject<Env> {
 
     if (path === "/" && req.method === "GET")
       return this.list(who, Number(url.searchParams.get("before")) || 0, Number(url.searchParams.get("n")) || FEED_PAGE);
-    if (path === "/" && req.method === "POST") return this.post(req, who, now);
+    if (path === "/" && req.method === "POST") return this.post(req, who, now, room);
     if (path === "/debug/fill" && req.method === "POST") return this.debugFill(Math.min(400, Number(url.searchParams.get("n")) || 0), who, now);
 
     const m = /^\/(\d{1,9})(\/like|\/flag)?$/.exec(path);
@@ -190,7 +209,7 @@ export class Feed extends DurableObject<Env> {
     const lim = Math.max(1, Math.min(20, Math.floor(n)));
     const rows = this.sql
       .exec<Row>(
-        `SELECT p.id, p.ts, p.nick, p.col, p.cap, p.filter, p.place, p.gtime, p.likes, p.who = ? AS mine,
+        `SELECT p.id, p.ts, p.nick, p.col, p.cap, p.filter, p.place, p.gtime, p.likes, p.tags, p.who = ? AS mine,
            EXISTS(SELECT 1 FROM likes l WHERE l.post = p.id AND l.who = ?) AS liked
          FROM posts p
          WHERE p.hidden = 0 AND (? = 0 OR p.id < ?) AND NOT EXISTS(SELECT 1 FROM flags f WHERE f.post = p.id AND f.who = ?)
@@ -204,23 +223,27 @@ export class Feed extends DurableObject<Env> {
       )
       .toArray();
     const more = rows.length > lim;
-    const posts: FeedPost[] = rows.slice(0, lim).map((r) => ({
-      id: Number(r.id),
-      ts: Number(r.ts),
-      nick: String(r.nick),
-      col: Number(r.col),
-      cap: String(r.cap),
-      filter: String(r.filter),
-      place: String(r.place),
-      gtime: String(r.gtime),
-      likes: Number(r.likes),
-      liked: !!r.liked,
-      mine: !!r.mine,
-    }));
+    const posts: FeedPost[] = rows.slice(0, lim).map((r) => {
+      const tags = tagsFromColumn(r.tags);
+      return {
+        id: Number(r.id),
+        ts: Number(r.ts),
+        nick: String(r.nick),
+        col: Number(r.col),
+        cap: String(r.cap),
+        filter: String(r.filter),
+        place: String(r.place),
+        gtime: String(r.gtime),
+        likes: Number(r.likes),
+        liked: !!r.liked,
+        mine: !!r.mine,
+        ...(tags.length ? { tags } : {}),
+      };
+    });
     return json({ posts, more, cap: FEED_CAP });
   }
 
-  private async post(req: Request, who: string, now: number): Promise<Response> {
+  private async post(req: Request, who: string, now: number, room: string): Promise<Response> {
     const len = Number(req.headers.get("content-length") ?? 0);
     if (len > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
     // rate limits: per key (stored), per IP (memory only)
@@ -235,6 +258,8 @@ export class Feed extends DurableObject<Env> {
     const ipl = (this.ipLog.get(ip) ?? []).filter((t) => now - t < HOUR);
     if ((ipl.length && now - ipl[ipl.length - 1] < IP_MIN_GAP_MS) || ipl.length >= IP_PER_HOUR)
       return err(429, "Lots of posts from your network. Try again in a bit.");
+    // a post soon after the author's previous one is still listed, but rings no banner
+    const quiet = mine.length > 0 && now - mine[0] < FEED_NOTIFY_GAP_MS;
 
     let body: Record<string, unknown>;
     try {
@@ -256,10 +281,15 @@ export class Feed extends DurableObject<Env> {
     const filter = cleanFilter(body.filter);
     const place = cleanShort(body.place, FEED_PLACE_MAX) || "Levi";
     const gtime = cleanShort(body.gtime, FEED_GTIME_MAX);
+    const asked = cleanTags(body.tags, nick);
+    const tags = asked.length && room ? await this.inRoom(room, nick, asked) : [];
+    // the room lookup let other requests in: this key may have posted meanwhile
+    const again = this.sql.exec<Row>(`SELECT MAX(ts) AS t FROM ratelog WHERE who = ?`, who).one().t;
+    if (asked.length && again !== null && Date.now() - Number(again) < FEED_MIN_GAP_MS) return err(429, "One post at a time.");
 
     const buf = img.buffer.slice(img.byteOffset, img.byteOffset + img.byteLength) as ArrayBuffer;
     this.sql.exec(
-      `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img, tags) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       now,
       who,
       nick,
@@ -269,6 +299,7 @@ export class Feed extends DurableObject<Env> {
       place,
       gtime,
       buf,
+      tagsToColumn(tags),
     );
     const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
     this.sql.exec(`INSERT INTO ratelog(who, ts) VALUES(?, ?)`, who, now);
@@ -276,9 +307,49 @@ export class Feed extends DurableObject<Env> {
     this.ipLog.set(ip, ipl);
     if (this.ipLog.size > 2000) for (const [k, v] of this.ipLog) if (!v.length || now - v[v.length - 1] > HOUR) this.ipLog.delete(k);
     this.rotate();
-    this.push(["p", id, nick], now);
-    const post: FeedPost = { id, ts: now, nick, col, cap, filter, place, gtime, likes: 0, liked: false, mine: true };
+    const told = this.toldNow(who, tags, now);
+    this.push(postPush(id, nick, [], quiet), now, room ? { room, m: postPush(id, nick, told, quiet) } : undefined);
+    const post: FeedPost = { id, ts: now, nick, col, cap, filter, place, gtime, likes: 0, liked: false, mine: true, ...(tags.length ? { tags } : {}) };
     return json({ post }, 201);
+  }
+
+  /**
+   * The asked tags that are players in the author's room now, spelled as the room has them. None when the author is
+   * not in that room under this nick, or the room cannot say (an older Room without /feed-roster answers 426).
+   */
+  private async inRoom(room: string, author: string, asked: string[]): Promise<string[]> {
+    let roster: unknown;
+    try {
+      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch("https://room/feed-roster");
+      if (!res.ok) return [];
+      roster = await res.json();
+    } catch {
+      return [];
+    }
+    if (!Array.isArray(roster)) return [];
+    const byLower = new Map<string, string>();
+    for (const n of roster) if (typeof n === "string") byLower.set(n.toLowerCase(), n);
+    if (!byLower.has(author.toLowerCase())) return [];
+    const out: string[] = [];
+    for (const t of asked) {
+      const n = byLower.get(t.toLowerCase());
+      if (n) out.push(n);
+    }
+    return out;
+  }
+
+  /** The tags to tell now: each nick at most once per FEED_TAG_GAP_MS from one author (the tag still shows on the post). */
+  private toldNow(who: string, tags: string[], now: number): string[] {
+    if (!tags.length) return tags;
+    this.sql.exec(`DELETE FROM tagnotes WHERE ts < ?`, now - FEED_TAG_GAP_MS);
+    const out: string[] = [];
+    for (const t of tags) {
+      const n = t.toLowerCase();
+      if (this.sql.exec<Row>(`SELECT 1 FROM tagnotes WHERE who = ? AND nick = ? LIMIT 1`, who, n).toArray().length) continue;
+      this.sql.exec(`INSERT INTO tagnotes(who, nick, ts) VALUES(?, ?, ?)`, who, n, now);
+      out.push(t);
+    }
+    return out;
   }
 
   /** Keep the newest FEED_CAP posts; their likes / flags go with them. */
@@ -302,13 +373,18 @@ export class Feed extends DurableObject<Env> {
     return true;
   }
 
-  /** Tell the rooms used in the last 2 h (their Room DO broadcasts ["F", ...push] on its sockets). */
-  private push(m: unknown[], now: number): void {
+  /**
+   * Tell the rooms used in the last 2 h (their Room DO broadcasts ["F", ...push] on its sockets). own: a different
+   * push for one room (the author's, which alone hears about tags).
+   */
+  private push(m: unknown[], now: number, own?: { room: string; m: unknown[] }): void {
     const rooms = this.sql.exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR).toArray();
     this.sql.exec(`DELETE FROM rooms WHERE t <= ?`, now - 2 * HOUR);
-    const body = JSON.stringify(["F", ...m]);
+    const all = JSON.stringify(["F", ...m]);
+    const mine = own ? JSON.stringify(["F", ...own.m]) : all;
     for (const r of rooms) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(String(r.name)));
+      const body = own && String(r.name) === own.room ? mine : all;
       this.ctx.waitUntil(
         stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
           () => {},

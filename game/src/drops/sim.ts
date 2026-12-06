@@ -5,11 +5,11 @@
  * stale one in a loaded save is thrown away there, so a drop can never come back as a copy. No three.js.
  *
  * What may lie about: improvised and found weapons (with their wear), guns (with their rounds), a take-away drink,
- * the pack of cigarettes, pocket things, and stolen skis, which stay stolen for whoever picks them up. Never:
+ * the pack of cigarettes, pocket things (not a wallet), and stolen skis, which stay stolen for whoever picks them up. Never:
  * money (hand it over in person), your own or rental skis, the lift pass, quest things, the checked coat.
  */
 import { GUN_IDS, GUNS, WEAPONS, isGun, weaponAt, weaponIndex, type GunId } from "../combat/weapons";
-import { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS } from "../loot/defs";
+import { POCKET, POCKET_IDS, POCKET_MAX } from "../loot/defs";
 import { lootOf } from "../loot/sim";
 import { carryOf, drinkName } from "../sim/carry";
 import { crimeOf } from "../sim/crime";
@@ -180,11 +180,9 @@ export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | 
     const it = s.loot?.pocket[Number(what.slice(7))];
     if (!it) return null;
     const i = POCKET_IDS.indexOf(it.id);
-    return at({
-      code: CODE_POCKET + i,
-      a: clampInt(it.n, 0, POCKET_USES[i]),
-      b: i === WALLET_INDEX ? clampInt(it.owner ?? 0, 0, WALLET_OWNERS.length - 1) : 0,
-    });
+    // a wallet has no drop route: its cash would turn the ground into a way to hand out money
+    if (i === WALLET_INDEX) return null;
+    return at({ code: CODE_POCKET + i, a: clampInt(it.n, 0, POCKET_USES[i]), b: 0 });
   }
   if (what === "skis") {
     const m = s.drive?.skis;
@@ -311,7 +309,7 @@ function putIn(s: SimState, t: DropThing): void {
       return;
     case CODE_POCKET: {
       const id = POCKET_IDS[i];
-      lootOf(s).pocket.push({ id, n: t.a, ...(id === "wallet" ? { owner: Math.min(t.b, WALLET_OWNERS.length - 1) } : {}) });
+      lootOf(s).pocket.push({ id, n: t.a });
       return;
     }
     case CODE_SKIS: {

@@ -390,7 +390,14 @@
     },
     "drops": {
       "script": "drops.mjs",
-      "covers": ["game/src/drops/", "game/src/player/wheels.ts", "game/src/ui/radialWheel.ts", "game/src/ui/touch.ts"]
+      "covers": [
+        "game/src/drops/",
+        "game/src/player/wheels.ts",
+        "game/src/player/tabWheel.ts",
+        "game/src/player/wheelParts.ts",
+        "game/src/ui/radialWheel.ts",
+        "game/src/ui/touch.ts"
+      ]
     },
     "wheels": {
       "script": "wheels.mjs",

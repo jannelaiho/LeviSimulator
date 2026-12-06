@@ -158,6 +158,10 @@ export interface AppContext {
   // state, push and toast are plain functions: pass them on without binding.
   /** the current sim state (replaced when a trip starts or loads, so never keep the object) */
   state(): SimState;
+  /** a trip is on (not the title screen) */
+  playing(): boolean;
+  /** playing and not in the arrival cinematic */
+  active(): boolean;
   push(c: Command): void;
   toast(text: string, kind?: ToastKind): void;
 

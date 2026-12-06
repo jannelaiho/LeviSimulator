@@ -99,7 +99,6 @@ import { Cards } from "./cards";
 import { CARDS_ENABLED } from "./flags";
 import { Scores } from "./scores";
 import { SCORES_ENABLED } from "./flags";
-import { VOICE_ENABLED } from "./flags";
 import { ACHIEVEMENTS_ENABLED } from "./flags";
 import { DAILY_ENABLED } from "./flags";
 import { ToursGlue } from "./tours"; // (tours) husky safari, snowmobile safari, reindeer sleigh, aurora hunt
@@ -183,6 +182,7 @@ async function main(): Promise<void> {
   const commands: Command[] = [];
   const input: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
   let playing = false;
+  let introPlaying = false;
   let menuKind: "venue" | "booth" | "counter" | null = null;
   const prev = { x: 0, y: 0, z: 0 };
   // Features (src/**/*.feature.ts) mount as soon as what they list in `after` is published below.
@@ -203,6 +203,8 @@ async function main(): Promise<void> {
     commands,
     debugOn: import.meta.env.DEV || location.search.includes("debug"),
     state: () => state,
+    playing: () => playing,
+    active: () => playing && !introPlaying,
     push: (c) => commands.push(c),
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     ui: {
@@ -247,7 +249,6 @@ async function main(): Promise<void> {
     return Math.atan2(-dx, -dz);
   };
 
-  let introPlaying = false;
   const MEET_START = new URLSearchParams(location.search).has("meet"); // (meetroom) ?meet: start at the meeting-room door, no intro
   const introMod = import("./intro").catch((e) => (console.warn("[intro] failed to load", e), null)); // (perf)
   // ---- Title
@@ -471,18 +472,6 @@ async function main(): Promise<void> {
   }
   registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
   host.provide("keys", keys);
-  // (voice) proximity voice chat: off until the player opts in; only in a trip (never on the title / in the intro)
-  if (VOICE_ENABLED)
-    void import("./voice")
-      .then((m) => m.installVoice({ net, getState: () => state, active: () => playing && !introPlaying, doorOf: (id) => interiors.interiorWorld(id)?.door ?? null, camera, hudRoot: hud.root, profileId: () => profiles.playing?.id ?? "", phone: () => {
-        try {
-          return phone; // (call) created further down
-        } catch {
-          return null;
-        }
-      } }))
-      .then((v) => void (notifier.dnd = () => v.calls.dnd)) // (notif) the phone's Do-not-disturb: notification banners become badges
-      .catch((e) => console.warn("[voice] failed to load", e));
   const bum = new Bum({ world, npcs }); // (bum) bum a cigarette (src/player/bum.ts; sim/bum.ts)
   const smokeFx = new SmokeFx(scene); // (bum2) NPC smokers: glowing tips, puffs (src/npc/smoking.ts)
   /** hold E next to a snowy car (brush / dig) · hold Q at the wheel (max wipers + lean out) */

@@ -40,6 +40,8 @@ import { Bubbles } from "../npc/talk";
 import { audio } from "../audio";
 import { buildInterior, type BuiltInterior } from "./build";
 import { makeCollider, makeLayout, Rand, type Collider, type InteriorKind, type InteriorLayout, type Point } from "./layout";
+import { pointReach } from "./counterFaces";
+import { interactionSpots, SPOT_SLACK } from "../world/spots";
 import { InteriorLife, dancePose, sitPose } from "./life";
 import { remoteEmote } from "../player/emotes";
 import { remoteSkiPose } from "../player/shotskiPose"; // (shotski)
@@ -359,6 +361,7 @@ export class InteriorSystem {
       }
     }
     if (!lay || !door) return null;
+    for (const p of lay.points) if (p.spot) interactionSpots.add(p.spot);
     const col = makeCollider(lay);
     const iw: InteriorWorld = {
       name: lay.name,
@@ -640,7 +643,8 @@ export class InteriorSystem {
     let bs = Infinity;
     for (const p of e.lay.points) {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (d > p.r) continue;
+      // a counter or machine from its customer side, within reach; anything else within its circle
+      if (!pointReach(p, it.x, it.z)) continue;
       if (it.seat >= 0 && p.kind === "exit") continue;
       if (p.kind === "bed" && this.inBed(it, e)) continue; // (sweepfix) lying in bed: E stands you up (not "sleep" again)
       const sc = (d / p.r) * fac(p.x, p.z);
@@ -706,7 +710,8 @@ export class InteriorSystem {
     if (t.kind === "stand") return it.seat >= 0 ? 0 : null;
     if (t.kind === "point") {
       const d = Math.hypot(t.p.x - it.x, t.p.z - it.z);
-      if (d > t.p.r || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null; // (sweepfix) inBed
+      // the shown counter keeps a little slack at its zone's edge
+      if (!pointReach(t.p, it.x, it.z, SPOT_SLACK) || (it.seat >= 0 && t.p.kind === "exit") || (t.p.kind === "bed" && this.inBed(it, e))) return null;
       return (d / t.p.r) * fac(t.p.x, t.p.z);
     }
     if (it.seat >= 0) return null; // seated: only points / stand up
@@ -788,7 +793,7 @@ export class InteriorSystem {
     const y = this.lastLocal.y;
     e.lay.points.forEach((p, i) => {
       const d = Math.hypot(p.x - it.x, p.z - it.z);
-      if (d > p.r || (it.seat >= 0 && p.kind === "exit")) return;
+      if (!pointReach(p, it.x, it.z) || (it.seat >= 0 && p.kind === "exit")) return;
       out.push({ key: `p${i}`, label: p.kind === "exit" ? "Leave" : p.label, x: p.x, y, z: p.z, top: fk === `p${i}`, d });
     });
     if (it.seat < 0)

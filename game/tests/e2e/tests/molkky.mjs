@@ -44,7 +44,7 @@ try {
           for (let i = 0; i < o.count; i++) {
             o.getMatrixAt(i, M);
             M.premultiply(o.matrixWorld).decompose(v, q, sc);
-            if (Math.hypot(v.x - st.x, v.z - st.z) < 30) this.trees.push([v.x, v.z, 0.25 * Math.max(sc.x, sc.z)]);
+            if (Math.hypot(v.x - st.x, v.z - st.z) < 100) this.trees.push([v.x, v.z, 0.25 * Math.max(sc.x, sc.z)]);
           }
         });
         return this.trees.length;
@@ -64,9 +64,10 @@ try {
     };
     window.__molkkyT = T;
   });
-  // the trees near the pitch are drawn once the player stands there (a visual job: Low leaves some village trees out)
+  // the trees near the pitch are drawn once the player stands there (a visual job: Low leaves some village trees out);
+  // 100 m: on open village ground the nearest can be 80 m off
   const trees = await until(page, () => window.__molkkyT.scan() > 0 && window.__molkkyT.trees.length, null, 20000);
-  check(trees > 0, `the trees round the pitch are drawn (${trees} within 30 m)`);
+  check(trees > 0, `the trees round the pitch are drawn (${trees} within 100 m)`);
 
   // ---- the pitch is clear
   const clear = await page.evaluate(() => {

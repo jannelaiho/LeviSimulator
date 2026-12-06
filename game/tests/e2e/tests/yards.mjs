@@ -112,7 +112,8 @@ try {
     check(/Sit down/.test(await prompt()), `"Sit down" is offered at the table (${JSON.stringify(await prompt())})`);
     await page.keyboard.press("KeyE");
     const sat = await until(page, () => window.__levi.state.player.bench?.key ?? null, null, 4000);
-    check(!!sat && sat.startsWith(seat.key), `E sits down at the table (${sat})`);
+    // standing between a table's two benches, E may take the one across the table
+    check(!!sat && sat.startsWith("y:picnicTables:oy"), `E sits down at the table (${sat})`);
     check(!!(await until(page, () => window.__levi.avatar.pose.crouch > 0.25, null, 3000)), `seated pose (seat ${seat.h.toFixed(2)} m up)`);
     await shot(page, "picnic_seated");
     await page.keyboard.down("KeyW");

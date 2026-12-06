@@ -146,14 +146,26 @@ try {
   check(on[0] && on[1], "first T press: one microphone each (requested only now), both talkers");
 
   // open mic on A: T and a click on the chip mute and unmute it; muted, nothing is sent; the same microphone throughout.
-  // A simulated level of A's own microphone stands in for speech (the fake device's short beeps barely pass the attack)
+  // A simulated level of A's own microphone stands in for speech (the fake device's short beeps barely pass the attack).
+  // Without a relay there is no connection here, so "sent" is the sender loop's own decision for a nearby player and
+  // for a call partner (wouldSend), the one it applies to every connection with replaceTrack
   await A.evaluate(() => window.__leviVoice.setMode("open"));
   const chipIs = (want) => until(A, (w) => (document.querySelector(".vc-chip.show span")?.textContent === w ? true : null), want, 3000);
   await A.evaluate(() => window.__leviVoice.simulateMicLevel(0));
   check(!!(await chipIs("Mic open · T mutes")), "open mic, quiet: the chip says Mic open · T mutes");
+  const quietSend = await A.evaluate(() => ({ near: window.__leviVoice.wouldSend(false), call: window.__leviVoice.wouldSend(true) }));
+  check(!quietSend.near && quietSend.call, "open mic, quiet: the sender gives nothing to a nearby player, the open mic to a call partner");
   await A.evaluate(() => window.__leviVoice.simulateMicLevel(0.05));
-  const openSent = await until(A, () => (window.__leviVoice.transmitting && document.querySelector(".vc-chip.live") ? true : null), null, 3000);
-  check(!!openSent && !!(await chipIs("Mic live · T mutes")), "open mic, speaking: sent, the chip says Mic live · T mutes");
+  const openSent = await until(
+    A,
+    () => (window.__leviVoice.transmitting && window.__leviVoice.wouldSend(false) && document.querySelector(".vc-chip.live") ? true : null),
+    null,
+    3000,
+  );
+  check(
+    !!openSent && !!(await chipIs("Mic live · T mutes")),
+    "open mic, speaking: the sender gives the mic to a nearby player, the chip says Mic live · T mutes",
+  );
   await A.keyboard.down("KeyT");
   await A.keyboard.down("KeyT"); // a key repeat must not toggle again
   await A.keyboard.up("KeyT");
@@ -175,17 +187,23 @@ try {
     const end = performance.now() + 1500;
     while (performance.now() < end) {
       await new Promise((r) => requestAnimationFrame(r));
-      if (v.transmitting || [...v.peers.values()].some((p) => p.sending) || document.querySelector(".vc-chip.live")) sent++;
+      if (v.wouldSend(false) || v.wouldSend(true) || v.transmitting || document.querySelector(".vc-chip.live")) sent++;
     }
     return { sent, mics: window.__mics.length, live: window.__mics[0].getTracks().every((t) => t.readyState === "live") };
   });
-  check(silentMuted.sent === 0, `open mic muted: nothing sent for 1.5 s of speech (${silentMuted.sent} frames)`);
+  check(
+    silentMuted.sent === 0,
+    `open mic muted, 1.5 s of speech: the sender gives nothing to a nearby player or a call partner, the chip never goes live (${silentMuted.sent} frames)`,
+  );
   check(silentMuted.mics === 1 && silentMuted.live, "open mic muted: the microphone stays open (no new prompt)");
   await shot(A, "open-mic-muted");
   const focusBefore = await A.evaluate(() => document.activeElement?.tagName);
   await A.click(".vc-chip");
-  const unmuted = await until(A, () => (!window.__leviVoice.openMuted && window.__leviVoice.transmitting ? true : null), null, 2000);
-  check(!!unmuted && !!(await chipIs("Mic live · T mutes")), "open mic: a click on the chip unmutes it, and the speech is sent again");
+  const unmuted = await until(A, () => (!window.__leviVoice.openMuted && window.__leviVoice.wouldSend(false) ? true : null), null, 2000);
+  check(
+    !!unmuted && !!(await chipIs("Mic live · T mutes")),
+    "open mic: a click on the chip unmutes it, and the sender gives the speech to a nearby player again",
+  );
   const afterClick = await A.evaluate(() => ({ focus: document.activeElement?.tagName, lock: !!document.pointerLockElement }));
   check(afterClick.focus === focusBefore && !afterClick.lock, `the chip click takes neither focus nor the pointer (${afterClick.focus})`);
   await A.click(".vc-chip");

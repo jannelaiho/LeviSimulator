@@ -180,6 +180,8 @@ export class VoiceSystem {
   /** (meetroom) when the local microphone last had voice in it (for talking(selfId)) */
   private selfVoiceT = 0;
   private talkingNow = false;
+  /** a live call partner would hear the microphone this frame (not muted on the call or by the open-mic mute) */
+  private callOpen = false;
   private backoff = new Map<number, number>();
   private announcedFor = "";
   private ui: VoiceUi;
@@ -604,9 +606,10 @@ export class VoiceSystem {
     // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
     const cp = this.calls.livePeer;
     const ownMute = this.openMuted && this.settings.mode === "open" && !inMeet;
-    const callSend = !!cp && !!this.mic && this.settings.mode !== "listen" && !this.calls.muted && !ownMute;
+    this.callOpen = !!this.mic && this.settings.mode !== "listen" && !this.calls.muted && !ownMute;
+    const callSend = !!cp && this.callOpen;
     for (const p of this.peers.values()) {
-      const want = !!this.mic && (talk || (callSend && p.id === cp));
+      const want = this.sendsTo(p.id === cp);
       if (want === p.sending || !p.tx || p.closed) continue;
       p.sending = want;
       void p.tx.sender.replaceTrack(want ? this.micTrack() : null).catch(() => undefined);
@@ -617,6 +620,15 @@ export class VoiceSystem {
       this.tickT = now;
       this.tick(now);
     }
+  }
+
+  /** what the sender puts on a connection this frame: to anyone near while talking, to a live call partner while the call is open */
+  private sendsTo(callPartner: boolean): boolean {
+    return !!this.mic && (this.talkingNow || (callPartner && this.callOpen));
+  }
+  /** Tests only: this frame's sender decision for a nearby player, or for a call partner. */
+  wouldSend(callPartner: boolean): boolean {
+    return this.sendsTo(callPartner);
   }
 
   /** connection management (4 Hz) */

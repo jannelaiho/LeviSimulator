@@ -1187,8 +1187,10 @@ async function main(): Promise<void> {
     if (code === "Space" && brawl.guarding && (p.mode === "walk" || p.mode === "ski")) {
       controls.cancelJump(); // (fight2) Space while guarding = dodge, not a jump
       brawl.press("dodge");
-    }
+    } else if (code === "Space") controls.armJump();
   };
+  const jumpBlocked = (): boolean => !playing || overlayOpen() || wheels.isOpen;
+  controls.jumpBlocked = jumpBlocked;
   controls.onMouse = (button) => {
     if (!playing || menu.isOpen || map.isOpen || help.isOpen || phone.isOpen) return;
     if (button === 0) brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
@@ -1307,6 +1309,8 @@ async function main(): Promise<void> {
     frameInfo.state = state;
     tickInfo.state = state;
 
+    // a jump being charged ends without jumping when anything covers the game
+    if (jumpBlocked()) controls.dropCharge();
     if (!paused) {
       acc += dt;
       let n = 0;

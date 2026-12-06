@@ -98,8 +98,12 @@ export interface PlayerState {
   airTime: number;
   /** (gait) on-foot jump from standing: seconds of anticipation crouch left before takeoff (render hint; absent = none) */
   jumpWind?: number;
-  /** (jumphold) seconds of extra lift left while Space stays held after takeoff: hold longer = jump higher */
-  jumpBoost?: number;
+  /** a jump being charged: Space held on foot or on skis (sim/jumpCharge.ts); absent = none */
+  jumpCharge?: import("./jumpCharge").JumpCharge;
+  /** level (0..1) of the jump let go this tick; cleared at the end of the tick */
+  jumpGo?: number;
+  /** level (0..1) of a standing jump waiting out its anticipation crouch (jumpWind) */
+  jumpPow?: number;
   pisteId: string | null;
   onRoad: boolean;
   /** (pathski) the road under you is a footway / pedestrian path (packed snow, not gritted); absent on old saves */
@@ -227,9 +231,14 @@ export interface SimInput {
   forward: number; // -1..1 (W/S)
   right: number; // -1..1 (D/A)
   run: boolean;
+  /** Space went down this tick (one-tick pulse): stand up, pole, pull up… On foot and on skis it starts a charge */
   jump: boolean;
-  /** (jumphold) Space is still held: a jump keeps rising for a moment (sim/physics.ts) */
+  /** Space is down (sled: lie back / spin; a charging jump needs it) */
   jumpHeld?: boolean;
+  /** this Space press was given to jumping and is still held (src/player/controls.ts) */
+  jumpCharge?: boolean;
+  /** Space came up this tick after a press given to jumping: the charged jump goes (sim/jumpCharge.ts) */
+  jumpRelease?: boolean;
   /** Camera yaw, so walking is camera-relative */
   camYaw: number;
   /** Held Space while driving (sim/vehicle.ts) */

@@ -694,7 +694,8 @@ export class Net {
     }
     let flags = 0;
     if (p.grounded) flags |= F.grounded;
-    if (p.tuck) flags |= F.tuck;
+    // a jump being charged on skis is a tuck to everyone else too
+    if (p.tuck || (p.mode === "ski" && p.jumpCharge)) flags |= F.tuck;
     if (p.plough) flags |= F.plough;
     if (s.stats.hasSkis && !(p.mode === "walk" && skisAway(s))) flags |= F.hasSkis; // (skistash) put away: on foot others see no skis on the shoulder (on skis / lifts as before)
     if (s.carry?.hand) flags |= F.cup; // carried drink (sim/carry.ts), shown outdoors too

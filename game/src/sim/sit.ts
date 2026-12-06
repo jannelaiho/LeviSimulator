@@ -49,7 +49,6 @@ function pin(s: SimState, w: SimWorld): void {
   p.grounded = true;
   p.trip = null;
   p.jumpWind = undefined;
-  p.jumpBoost = undefined;
 }
 
 /** Leave the seat to a free spot: in front, then the sides, then behind (a picnic bench has the table in front). */

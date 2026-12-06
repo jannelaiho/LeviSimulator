@@ -32,6 +32,7 @@ import { playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt"; // (coat)
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
+import { jumpLevel } from "../sim/jumpCharge";
 import { peePose } from "./emotes"; // (pee)
 import { benchPose } from "./sit"; // (sit)
 import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
@@ -229,7 +230,9 @@ export class Avatar {
     const k = 1 - Math.exp(-8 * dt);
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
-    this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : 0) - this.tuckAmt) * k;
+    // a jump being charged on skis sinks into the tuck, deeper the longer it is held
+    const skiCharge = mode === "ski" && p.jumpCharge ? 0.45 + 0.55 * jumpLevel(p.jumpCharge.t) : 0;
+    this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : skiCharge) - this.tuckAmt) * k;
     const liftType = mode === "lift" && p.liftId ? (this.liftTypes.get(p.liftId) ?? "chair_lift") : "";
     // snap the pose only between unrelated modes (lifts, interiors, vehicles); falls and get-ups blend
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
@@ -258,7 +261,9 @@ export class Avatar {
       // idle and the walk cycle blend on the smoothed ground speed: no pop when starting / stopping (gait: locoPose)
       locoPose(t, this.gt, time, drunk > 0.4 ? 3 : st.warmth < 30 ? 2 : 5, 1.3);
       // (gait) jumps: anticipation crouch (standing), takeoff, tuck / stride split, landing absorb, by vertical speed
-      gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : 0);
+      // a charging jump holds the anticipation crouch, sinking deeper as it charges
+      const charge = p.jumpCharge && p.grounded ? 0.4 + 0.6 * jumpLevel(p.jumpCharge.t) : 0;
+      gaitAir(this.gt, p.grounded, p.vy, dt, p.jumpWind ? 1 : charge);
       jumpPose(t, this.gt);
       // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;

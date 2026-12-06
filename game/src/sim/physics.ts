@@ -12,6 +12,7 @@ import { wx } from "../weather/state"; // (wx) piste snow conditions
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb"; // (climb)
 import { CLIMB_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook"; // (sled) on a toboggan / snow tube the sled hill moves you
+import { JUMP_CAP_SKI, JUMP_CAP_WALK, jumpSpeedMul, tickJumpCharge } from "./jumpCharge";
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so
  *  the sim stays render-free), so footstep sounds land with the animated feet. */
@@ -25,28 +26,33 @@ function gaitPhase(dist: number, speed: number): number {
 const G = 9.81;
 /** (gait) anticipation crouch before a standing jump (s) */
 const JUMP_WIND = 0.13;
-function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number, run: boolean): void {
-  // (jumphold) a tap is a hop (~0.5 m); keeping Space down keeps you rising for a moment (up to ~1 m, was a fixed 0.75)
-  p.vy = 3.3 * (1 - 0.3 * drunk) * (run ? 1.1 : 1); // (jumphold) 3.0 made a tap only ~0.45 m
-  p.jumpBoost = JUMP_HOLD_T;
+/** take-off speed of a tapped jump on foot (m/s): a ~0.53 m hop; a full charge reaches JUMP_CAP_WALK times the height */
+const JUMP_V_WALK = 3.3;
+/** pop of a tapped jump on skis (m/s, along the ground normal): ~0.63 m on the flat */
+const JUMP_V_SKI = 3.6;
+function launchJump(p: SimState["player"], st: SimState["stats"], drunk: number, run: boolean, level: number): void {
+  p.vy = JUMP_V_WALK * (1 - 0.3 * drunk) * (run ? 1.1 : 1) * jumpSpeedMul(level, JUMP_CAP_WALK);
   p.grounded = false;
   st.energy = clamp(st.energy - 0.3, 0, 100);
 }
 export const MAX_SKI_SPEED = 30; // m/s ≈ 108 km/h
-/** (jumphold) how long a held Space keeps lifting after takeoff (s), and how hard (m/s²): on foot / on skis */
-const JUMP_HOLD_T = 0.28;
-const JUMP_HOLD_WALK = 5.5; // (jumphold) with the 3.3 m/s takeoff: tap ~0.55–0.65 m, hold ~0.95 m
-const JUMP_HOLD_SKI = 5.5; // (jumphold) 6.5 put a held 1.7 m kicker ~5 m over its lip at 50 km/h
-/** (jumphold) extra lift this tick while the jump key stays down; letting go ends it */
-function jumpHold(p: SimState["player"], inp: SimInput, dt: number, accel: number): number {
-  if (!p.jumpBoost) return 0;
-  if (!inp.jumpHeld) {
-    p.jumpBoost = undefined;
-    return 0;
-  }
-  const t = Math.min(dt, p.jumpBoost);
-  p.jumpBoost = p.jumpBoost - t > 1e-6 ? p.jumpBoost - t : undefined;
-  return accel * t;
+
+/** Where a held Space can charge a jump now: on foot or on downhill skis, free to move. Null elsewhere (Space means
+ *  something else there, or nothing). */
+function jumpMode(s: SimState, inp: SimInput): "walk" | "ski" | null {
+  const p = s.player;
+  if (s.blackout || s.interior || p.fall || p.bench || p.clm || p.pee || p.liftDrop) return null;
+  if ((s.brawl?.downT ?? 0) > 0 || inp.speedMul !== undefined) return null;
+  if (p.mode === "walk") return "walk";
+  if (p.mode === "ski" && !p.butt && !(XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis)) return "ski";
+  return null;
+}
+
+/** Once per sim step, before movement: advance the charge and set p.jumpGo when the key is let go. */
+export function stepJumpCharge(s: SimState, inp: SimInput, dt: number): void {
+  const held = !!(inp.jumpCharge && inp.jumpHeld);
+  const level = tickJumpCharge(s.player, inp.jump && !!inp.jumpCharge, held, !!inp.jumpRelease, jumpMode(s, inp), dt);
+  s.player.jumpGo = level >= 0 ? level : undefined;
 }
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
@@ -122,7 +128,8 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     const cy = inp.camYaw + drift;
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
-    let speed = inp.run && !inp.aim ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish ((shoot) no sprint while aiming)
+    // crouched to jump: walking pace, no sprint
+    let speed = inp.run && !inp.aim && !p.jumpCharge ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish ((shoot) no sprint while aiming)
     if (inp.aim) speed *= 0.45; // (shoot) careful steps with a gun shouldered
     if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
     if (st.energy < 15) speed *= 0.6;
@@ -240,20 +247,23 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   // (gait) from standing, a short anticipation crouch (JUMP_WIND s, animated by the avatar) before the takeoff; on the
   // move it takes off at once so the jump stays responsive
   const spd0 = Math.hypot(p.vx, p.vz);
-  if (p.grounded && inp.jump && st.energy > 3 && !p.jumpWind) {
-    if (spd0 < 0.8) p.jumpWind = JUMP_WIND;
-    else launchJump(p, st, drunk, inp.run);
+  // A hold already crouched for longer than the wind: it goes at once.
+  if (p.grounded && p.jumpGo !== undefined && st.energy > 3 && !p.jumpWind) {
+    if (spd0 < 0.8 && p.jumpGo === 0) {
+      p.jumpWind = JUMP_WIND;
+      p.jumpPow = 0;
+    } else launchJump(p, st, drunk, inp.run, p.jumpGo);
   }
   if (p.jumpWind) {
     p.jumpWind -= dt;
     if (!p.grounded || p.mode !== "walk") p.jumpWind = undefined;
     else if (p.jumpWind <= 0) {
       p.jumpWind = undefined;
-      launchJump(p, st, drunk, inp.run);
+      launchJump(p, st, drunk, inp.run, p.jumpPow ?? 0);
     }
   }
   if (!p.grounded) {
-    p.vy += jumpHold(p, inp, dt, JUMP_HOLD_WALK * (1 - 0.3 * drunk)) - G * dt; // (jumphold)
+    p.vy -= G * dt;
     p.y += p.vy * dt;
     trickAir(s, inp, dt, false);
     if (p.y <= ground) {
@@ -261,7 +271,6 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
       p.y = ground;
       p.vy = 0;
       p.grounded = true;
-      p.jumpBoost = undefined; // (jumphold)
       const bad = trickLand(s, false);
       if (bad) {
         crash(s, bad);
@@ -447,18 +456,17 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       v = nvMag;
     }
 
-    // Jump
-    if (inp.jump) {
-      // (jumphold) a tap is a small pop (was a fixed 4.5); holding Space keeps lifting for a moment: up to ~6 m/s in all
-      p.vx += N.x * 3.6;
-      p.vy += N.y * 3.6;
-      p.vz += N.z * 3.6;
+    // Jump: a tap is a small pop, a held Space crouches and pops higher when let go
+    if (p.jumpGo !== undefined) {
+      const pop = JUMP_V_SKI * jumpSpeedMul(p.jumpGo, JUMP_CAP_SKI);
+      p.vx += N.x * pop;
+      p.vy += N.y * pop;
+      p.vz += N.z * pop;
       p.grounded = false;
       p.airTime = 0;
-      p.jumpBoost = JUMP_HOLD_T;
     }
   } else {
-    p.vy += jumpHold(p, inp, dt, JUMP_HOLD_SKI) - G * dt; // (jumphold)
+    p.vy -= G * dt;
     p.airTime += dt;
     trickAir(s, inp, dt, true);
   }
@@ -500,7 +508,6 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
     p.vz -= vn * N.z;
     p.y = h;
     p.grounded = true;
-    p.jumpBoost = undefined; // (jumphold)
     const bad = trickLand(s, true);
     if (bad) {
       p.airTime = 0;

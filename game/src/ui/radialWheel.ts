@@ -106,6 +106,8 @@ export class RadialWheel {
   private pressed = AT_OUTSIDE;
   /** which slots are disabled, kept with the slots for stepping */
   private off: boolean[] = [];
+  /** the highlight was made with the arrows / WASD (not the mouse): E may choose it */
+  private keyed = false;
   /** a slot was clicked with a free pointer */
   onClick: ((i: number) => void) | null = null;
   /** the hub was clicked with a free pointer (grouped wheels: back) */
@@ -231,8 +233,16 @@ export class RadialWheel {
     const d = stepDir(code);
     if (!d) return false;
     const i = stepSlot(this.off, this.sel, d);
-    if (i >= 0) this.select(i);
+    if (i >= 0) {
+      this.select(i);
+      this.keyed = true;
+    }
     return true;
+  }
+
+  /** The highlight was made with the arrows / WASD, and the mouse has not moved it since. */
+  get keyHighlighted(): boolean {
+    return this.keyed && this.sel >= 0;
   }
 
   /** Digit keys: select slot n (1–9, 0 = the 10th; src/ui/wheelKeys.ts). Returns the index (or -1). */
@@ -335,6 +345,7 @@ export class RadialWheel {
   }
 
   private select(i: number): void {
+    this.keyed = false;
     const n = this.slots.length || 1;
     const a = (i / n) * Math.PI * 2;
     this.vx = Math.sin(a) * STICK;
@@ -352,8 +363,10 @@ export class RadialWheel {
 
   private pickFromStick(): void {
     if (!this.slots.length) return;
+    const was = this.sel;
     if (Math.hypot(this.vx, this.vy) < DEAD) this.sel = -1;
     else this.sel = this.slotAtAngle(Math.atan2(this.vx / this.g.rx, -this.vy / this.g.ry));
+    if (this.sel !== was) this.keyed = false;
     this.paint();
   }
 

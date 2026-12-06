@@ -4,7 +4,7 @@
  * tests/choicewheel-unit.mjs runs it in Node.
  */
 import { stripEmoji } from "./theme";
-import { FLAT_MAX, layoutWheel, stepDir, type WheelGroup, type WheelNode } from "./wheelKeys";
+import { confirmsHighlight, FLAT_MAX, layoutWheel, stepDir, type WheelGroup, type WheelNode } from "./wheelKeys";
 
 /** one stepping rule for every wheel (src/ui/wheelKeys.ts) */
 export { stepSlot } from "./wheelKeys";
@@ -85,10 +85,10 @@ export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighte
   switch (code) {
     case "Enter":
     case "NumpadEnter":
-      return o.highlighted ? { a: "commit" } : { a: "none" };
+      return confirmsHighlight(code, o) ? { a: "commit" } : { a: "none" };
     case "KeyE":
-      // only a highlight made with the keys: a mouse resting on a slot must not buy it when you press E to leave
-      return o.keyHighlighted ? { a: "commit" } : { a: "leave" };
+      // a mouse resting on a slot must not buy it when you press E to leave
+      return confirmsHighlight(code, o) ? { a: "commit" } : { a: "leave" };
     case "Escape":
       return o.canBack ? { a: "back" } : { a: "leave" };
     case "Backspace":

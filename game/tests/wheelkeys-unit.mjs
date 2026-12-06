@@ -1,6 +1,6 @@
 // (wheelkeys) Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
 //   node tests/wheelkeys-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, stepDir, stepSlot, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
+import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, stepDir, stepSlot, confirmsHighlight, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
 
 /** letters for keys past the tenth (any list that hands slotKey / keyIndex its own) */
 const LETTERS = "ABCDFG";
@@ -148,6 +148,14 @@ for (const ni of topSeen) {
       reached.add(n.items[j]);
 }
 ok(topSeen.size === nodes.length && reached.size === big.length, `23 entries in ${nodes.length} groups: every entry reached with arrows + Enter`);
+
+// Enter / E: E chooses only a highlight made with the keys (a locked mouse highlights at the slightest movement)
+const hl = (highlighted, keyHighlighted) => ({ highlighted, keyHighlighted });
+ok(confirmsHighlight("Enter", hl(true, false)) && confirmsHighlight("NumpadEnter", hl(true, true)), "Enter chooses any highlight");
+ok(!confirmsHighlight("Enter", hl(false, false)), "Enter with nothing highlighted chooses nothing");
+ok(!confirmsHighlight("KeyE", hl(true, false)), "E leaves a mouse-made highlight alone");
+ok(confirmsHighlight("KeyE", hl(true, true)), "E chooses a highlight made with the arrows");
+ok(!confirmsHighlight("KeyE", hl(false, false)) && !confirmsHighlight("Space", hl(true, true)), "E with nothing highlighted, or another key: nothing");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

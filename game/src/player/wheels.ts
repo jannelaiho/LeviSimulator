@@ -39,7 +39,7 @@ import { RadialWheel, type WheelSlot } from "../ui/radialWheel";
 import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes";
 import { TOUCH } from "../ui/device"; // (touch2)
 import { actionById } from "./actions"; // (touch2) the snowball slot
-import { keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys"; // (wheelkeys)
+import { confirmsHighlight, keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys";
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -185,11 +185,13 @@ export class Wheels {
         // the other wheel's key (or Tab) swaps to it in place; the key that swapped is now the one to let go of
         this.swap(op.w === "equip" ? "emote" : "equip", code);
       else if (code === "Enter" || code === "NumpadEnter" || code === "KeyE" || (code === op.key && !op.held && !e.repeat && op.grp)) {
-        // Enter / E picks the highlight on any ring (a group opens); inside a group I again does too, and with nothing
-        // highlighted there they repeat what was last used from it
+        // Enter picks the highlight on any ring (a group opens), E only one made with the arrows / WASD (the rule the
+        // choice wheel uses); inside a group I again picks too, and with nothing highlighted Enter or I again repeat
+        // what was last used from it
         if (op.grp) op.held = code === op.key;
-        if (w.selected >= 0) this.close(true);
-        else if (op.grp && !this.repeatLast()) this.close(false);
+        const sel = w.selected >= 0;
+        if (code === op.key ? sel : confirmsHighlight(code, { highlighted: sel, keyHighlighted: w.keyHighlighted })) this.close(true);
+        else if (op.grp && !sel && code !== "KeyE" && !this.repeatLast()) this.close(false);
       } else w.stepKey(code);
       return true; // the wheel eats every key while open (number keys never leak)
     }

@@ -171,6 +171,9 @@ async function main(): Promise<void> {
   let introPlaying = false;
   let menuKind: "venue" | "booth" | "counter" | null = null;
   const prev = { x: 0, y: 0, z: 0 };
+  /** something covers the game: touch buttons and the mic chip step aside */
+  const overlayOpen = (): boolean =>
+    menu.isOpen || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || drive.pickerOpen || !!host.maybe("things")?.boardOpen;
   // Features (src/**/*.feature.ts) mount as soon as what they list in `after` is published below.
   const host = new FeatureHost(FEATURES, {
     app,
@@ -203,6 +206,7 @@ async function main(): Promise<void> {
       },
       closeMenu: () => closeMenu(),
       menuOpen: () => menu.isOpen,
+      overlayOpen: () => overlayOpen(),
       toggleMap: (on) => toggleMap(on),
     },
   });
@@ -773,7 +777,7 @@ async function main(): Promise<void> {
         wheels, // (touch2) HANDS / emote fan slots
         ctx: () => ({
           playing: playing && !introPlaying,
-          overlay: menu.isOpen || map.isOpen || help.isOpen || phone.isOpen || drive.pickerOpen || !!host.maybe("things")?.boardOpen,
+          overlay: overlayOpen(),
           wheel: wheels.isOpen,
           game: events.karaoke.active ? "karaoke" : minigames.current || interiors.bar.busy ? "game" : null,
           e: brawl.down || state.blackout ? "" : promptFor("E", state),

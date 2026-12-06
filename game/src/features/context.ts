@@ -129,6 +129,8 @@ export interface UiServices {
   openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
   closeMenu(): void;
   menuOpen(): boolean;
+  /** a menu, the big map, Help, the phone, the taxi picker or a board covers the game */
+  overlayOpen(): boolean;
   toggleMap(on: boolean): void;
 }
 

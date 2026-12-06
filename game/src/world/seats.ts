@@ -30,7 +30,7 @@ export interface SeatSpot {
 export const SEAT_ROOM = 0.6;
 /** seat heights above the ground somebody can sit at with their feet on the ground (m) */
 export const SEAT_H_MIN = 0.3;
-export const SEAT_H_MAX = 0.66;
+export const SEAT_H_MAX = 0.58;
 /** benches in the props' knockables: sitting line 0.05 m behind the middle of the slats, seat top ~0.48 m, 1.5 m between the armrests */
 const BENCH = { back: 0.05, h: 0.48, w: 1.5 };
 

@@ -27,7 +27,7 @@ import { setLookTweak, type Outfit } from "../npc/look";
 import { FEAT, type Look } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { quality } from "../render/quality";
-import { registerAction, PRIORITY, aimAt } from "../player/actions";
+import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actions";
 import { audio } from "../audio";
 import { wx } from "../weather/state";
 import { liftClosedReason, UPPER_TOP_M } from "../weather/runtime";
@@ -36,8 +36,8 @@ import { toursOf } from "../tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
 import { SEASON_ENABLED } from "../flags";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { WEATHER_EVENTS_ENABLED } from "../flags";
-import { STAND_REACH } from "../player/reach";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -80,6 +80,8 @@ const STALL_R = 1.7;
 const SPRUCE_R = 1.3;
 const CHAIR_R = 0.6;
 const STAND_R = 1.4;
+/** half the width the stand serves from: it is 2.2 m wide */
+const STAND_SERVE_HALF = 1.3;
 
 const _free = new THREE.Vector3();
 /** Off the roads, out of solids, and clear of doors and counters (load time only). */
@@ -236,6 +238,28 @@ export class SeasonWx {
     this.treeSpots = spots.trees;
     this.chairSpots = spots.chairs;
     this.standPos = [spots.stand[0], spots.stand[1]];
+    {
+      const fx = Math.sin(spots.stand[2]),
+        fz = Math.cos(spots.stand[2]);
+      this.standSpots.push(
+        interactionSpots.add(
+          makeSpot({
+            kind: "stand",
+            ref: "fireworks",
+            name: "Fireworks",
+            room: "",
+            x: spots.stand[0] + fx * STAND_FRONT_M,
+            z: spots.stand[1] + fz * STAND_FRONT_M,
+            nx: fx,
+            nz: fz,
+            half: STAND_SERVE_HALF,
+            depth: COUNTER_REACH_M,
+            back: COUNTER_LEAN_M,
+            aim: 0,
+          }),
+        ),
+      );
+    }
     const [sx, sz] = P.square;
 
     // ---- decorated spruces: three stacked cones, lights as twinkling points
@@ -452,7 +476,7 @@ export class SeasonWx {
           ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${((s as RocketState).seasonRockets ?? 0) ? ` (you have ${(s as RocketState).seasonRockets})` : ""}`
           : null,
       run: (s) => this.buyRockets(s),
-      at: () => ({ x: this.standPos[0], z: this.standPos[1] }),
+      at: () => this.standSpots[0] ?? null,
     });
     registerAction({
       id: "season:rocket-light",
@@ -510,11 +534,13 @@ export class SeasonWx {
   private rocketPrice(): number {
     return season().id === "nye" ? 15 : 25;
   }
+  /** in front of the stand's counter */
   private nearStand(s: SimState): boolean {
     if (s.interior) return false;
-    const d = Math.hypot(s.player.x - this.standPos[0], s.player.z - this.standPos[1]);
-    return d < STAND_REACH && (d < 1.6 || aimAt(s.player.x, s.player.z, s.player.yaw, this.standPos[0], this.standPos[1]) > 0.5);
+    return !!this.standReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw());
   }
+  private standSpots: InteractionSpot[] = [];
+  private standReach = new SpotReach(() => this.standSpots);
   /** right at a tonttu (≤ 1.8 m) and facing it, gift not yet taken today */
   private elfReach(s: SimState): boolean {
     const e = this.elfNear;

@@ -16,15 +16,15 @@ import { audio } from "../audio";
 import { iceField, lakeAt, shoreDist, thicknessAt, type LakeInfo } from "../sim/iceField";
 import { FISH, GEAR_PRICE, coolerValue, minigamesOf, type FishSpecies } from "../sim/minigames";
 import type { SimState } from "../sim";
-import { PRIORITY, registerAction } from "../player/actions";
+import { currentViewYaw, PRIORITY, registerAction } from "../player/actions";
 import { type CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, seatedPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
 import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { setThinSolids } from "../world/thinSolids"; // (solid2) the hut blocks a walker
-import { ICE_HUT_REACH } from "../player/reach";
 
 const HOLE_LIFE = 900; // s
 const MAX_HOLES = 14;
@@ -216,6 +216,28 @@ export class IceFishing implements Minigame {
     }
     this.hut = this.site();
     if (this.hut) {
+      // the counter window faces the hut's +z, 1 m out from its centre; the hut is 2.4 m wide
+      const fx = Math.sin(this.hut.yaw),
+        fz = Math.cos(this.hut.yaw);
+      this.hutSpots.push(
+        interactionSpots.add(
+          makeSpot({
+            kind: "hut",
+            ref: "pilkki",
+            name: "Pilkki-Pekka",
+            room: "",
+            x: this.hut.x + fx,
+            z: this.hut.z + fz,
+            y: this.hut.y,
+            nx: fx,
+            nz: fz,
+            half: 1.2,
+            depth: COUNTER_REACH_M,
+            back: COUNTER_LEAN_M,
+            aim: 0,
+          }),
+        ),
+      );
       // (solid2) the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
       const pl = (this.c.world as { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number): void } }).placement;
       if (pl)
@@ -383,6 +405,14 @@ export class IceFishing implements Minigame {
     return g;
   }
 
+  private hutSpots: InteractionSpot[] = [];
+  private hutReach = new SpotReach(() => this.hutSpots);
+  /** in front of the hut's counter window */
+  private atHut(s: SimState): boolean {
+    const p = s.player;
+    return !!this.hutReach.pick(p.x, p.z, p.yaw, currentViewYaw());
+  }
+
   // ------------------------------------------------------------------ actions
   private registerActions(): void {
     const s0 = () => this.c.getState();
@@ -392,7 +422,7 @@ export class IceFishing implements Minigame {
       focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => {
         if (!this.hut || this.active || s.player.mode !== "walk") return null;
-        if (Math.hypot(this.hut.x - s.player.x, this.hut.z - s.player.z) > ICE_HUT_REACH) return null;
+        if (!this.atHut(s)) return null;
         const m = minigamesOf(s);
         if (!m.pilkki || !m.auger) return `Rent a pilkki rod + ice auger (€${GEAR_PRICE})`;
         if (m.cooler.length) return `Sell your catch to Pilkki-Pekka (€${coolerValue(m, "hut")})`;

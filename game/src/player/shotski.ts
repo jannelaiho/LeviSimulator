@@ -53,6 +53,7 @@ import type { Spot } from "../interiors/layout";
 import type { InteriorSystem } from "../interiors";
 import type { Avatar } from "./avatar";
 import { available, PRIORITY, registerAction } from "./actions";
+import { inSpot, outdoorCounter, scratchSpot, SPOT_SLACK, spotDistance } from "../world/spots";
 import { remoteSki, shotSkiPose, skiTip, type SkiPoseState } from "./shotskiPose";
 import { SHOTSKI_QID, wireToYaw, yawToWire } from "../net/protocol";
 
@@ -142,6 +143,8 @@ interface ViewData {
   inside: string;
 }
 
+/** reused for each outdoor counter checked */
+const _barSpot = scratchSpot("counter");
 const now = () => performance.now() / 1000;
 const sm = (a: number, b: number, x: number) => {
   const u = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -474,22 +477,25 @@ export class ShotSkiGlue {
   }
 
   /** the outdoor bartender at a counter within reach (src/npc/pedestrians.ts "bartender" standers) */
+  /** the outdoor bar counter the player stands at (its customer side, src/npc/rig.ts counterGeo), or null */
   private counterNear(s: SimState): Body | null {
     if (s.interior || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;
     const p = s.player;
     let best: Body | null = null,
-      bd = 3.4;
+      bd = Infinity;
     for (const b of this.o.npcs.hittables(this.tmpBodies)) {
       if (b.role !== "bartender" || b.fight) continue;
-      const q = b as Body & { hx?: number; hz?: number };
-      const dx = (q.hx ?? b.x) - p.x,
-        dz = (q.hz ?? b.z) - p.z;
-      const d = Math.hypot(dx, dz);
-      if (d > 1 && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d < 0.35) continue; // not facing the counter
+      const q = b as Body & { hx?: number; hz?: number; hyaw?: number };
+      // the counter stands at the bartender's post, not where they wander to
+      outdoorCounter(_barSpot, q.hx ?? b.x, q.hz ?? b.z, q.hyaw ?? b.yaw);
+      if (!inSpot(_barSpot, p.x, p.z, b === this.barShown ? SPOT_SLACK : 0)) continue;
+      const d = spotDistance(_barSpot, p.x, p.z);
       if (d < bd) (bd = d), (best = b);
     }
+    this.barShown = best;
     return best;
   }
+  private barShown: Body | null = null;
   private tmpBodies: Body[] = [];
 
   /** a remote ski still gathering with a free slot, right next to us */

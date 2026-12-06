@@ -32,7 +32,8 @@ import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import type { EventSystem } from "../events";
-import { registerAction, PRIORITY } from "./actions";
+import { registerAction, PRIORITY, currentViewYaw } from "./actions";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { spawnHidden, unseen, lodFor, type Ctx } from "../npc/common";
 import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
@@ -42,7 +43,6 @@ import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS, skiCourier } from "../ui/skiPois";
 import { takeSpot } from "../world/takenSpots";
-import { HUT_COUNTER_FRONT, HUT_R } from "./reach";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -76,6 +76,8 @@ const BRAND = "#13a3c9";
 /** metres from the hut centre to the counter's edge, and half the counter's width (hutGeometry) */
 const HUT_COUNTER_M = 1.5;
 const HUT_COUNTER_HALF = 2.2;
+/** half the width a customer is served from: the hatch is 3 m wide */
+const HUT_SERVE_HALF = 1.9;
 const PHASES = ["prep", "drive", "wait", "hand", "leave"] as const;
 type Phase = (typeof PHASES)[number];
 
@@ -400,13 +402,33 @@ export function placeHuts(w: GameWorld): Hut[] {
     if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);
   }
   // solid: the player and the sim walk round it
-  for (const h of huts) {
+  for (let i = 0; i < huts.length; i++) {
+    const h = huts[i];
     P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
     const rx = h.x + Math.cos(h.yaw) * 3.6,
       rz = h.z - Math.sin(h.yaw) * 3.6;
     P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
     // the queue at the counter: decorations placed after this (src/season) leave it empty
     w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
+    const fx = Math.sin(h.yaw),
+      fz = Math.cos(h.yaw);
+    interactionSpots.add(
+      makeSpot({
+        kind: "hut",
+        ref: String(i),
+        name: h.name,
+        room: "",
+        x: h.x + fx * HUT_COUNTER_M,
+        z: h.z + fz * HUT_COUNTER_M,
+        y: h.y,
+        nx: fx,
+        nz: fz,
+        half: HUT_SERVE_HALF,
+        depth: COUNTER_REACH_M,
+        back: COUNTER_LEAN_M,
+        aim: 0,
+      }),
+    );
   }
   console.info(
     "[skis] huts",
@@ -436,6 +458,7 @@ export class SkiHire {
     this.huts.push(...placeHuts(o.world));
     // what is placed after the huts keeps the room they keep round themselves
     for (const h of this.huts) takeSpot(h.x, h.z, HUT_CLEAR_M);
+    this.hutSpots = interactionSpots.of("hut");
     this.buildHuts();
     for (let i = 0; i < this.huts.length; i++) {
       const l = makeLook(new Rng(900 + i * 17), "ski");
@@ -498,21 +521,14 @@ export class SkiHire {
 
   // ================================================================ E at a hut
 
-  hutNear(x: number, z: number, r = HUT_R): Hut | null {
-    let best: Hut | null = null;
-    let bd = r;
-    for (const h of this.huts) {
-      // measured from the counter, 1.8 m in front of the centre
-      const cx = h.x + Math.sin(h.yaw) * HUT_COUNTER_FRONT,
-        cz = h.z + Math.cos(h.yaw) * HUT_COUNTER_FRONT;
-      const d = Math.min(Math.hypot(cx - x, cz - z), Math.hypot(h.x - x, h.z - z) - 1.5);
-      if (d < bd) {
-        bd = d;
-        best = h;
-      }
-    }
-    return best;
+  /** The hut whose counter the player stands at (in front of the hatch), or null. */
+  hutAt(s: SimState): Hut | null {
+    const p = s.player;
+    const sp = this.hutReach.pick(p.x, p.z, p.yaw, currentViewYaw());
+    return sp ? (this.huts[Number(sp.ref)] ?? null) : null;
   }
+  private hutSpots: InteractionSpot[] = [];
+  private hutReach = new SpotReach(() => this.hutSpots);
 
   private registerActions(): void {
     registerAction({
@@ -522,14 +538,14 @@ export class SkiHire {
       label: (s) => {
         const p = s.player;
         if (p.mode !== "walk" && p.mode !== "ski") return null;
-        const h = this.hutNear(p.x, p.z);
+        const h = this.hutAt(s);
         if (!h) return null;
         const st = s.stats;
         if (st.skiRental && !st.hasSkis) return `Fresh pair of your rental skis (€${REISSUE_FEE}) · SkiBuddy hut`;
         return st.hasSkis && st.hasLiftPass ? "SkiBuddy hut (rental · passes)" : `Rent skis${st.hasLiftPass ? "" : " / lift pass"} · SkiBuddy hut`;
       },
       run: (s) => {
-        const h = this.hutNear(s.player.x, s.player.z);
+        const h = this.hutAt(s);
         if (!h) return false;
         this.openHut(h);
       },

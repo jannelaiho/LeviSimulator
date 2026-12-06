@@ -91,7 +91,6 @@ import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL conte
 import { SnowballGlue } from "./snowball";
 import { SNOWBALL_ENABLED } from "./flags";
 import { FootKnock } from "./props/footKnock"; // (knock)
-import { KNOCK_ENABLED } from "./flags";
 import { Cards } from "./cards";
 import { CARDS_ENABLED } from "./flags";
 import { Scores } from "./scores";
@@ -1061,7 +1060,7 @@ async function main(): Promise<void> {
           ? "hop off first"
           : null;
   // (knock) knock props over on foot + build snowmen (src/props/footKnock.ts, src/snowman). After snowball / ride / quests: chains net.onQuest, avatar.toss, snowball.balls.onHit
-  const footKnock = KNOCK_ENABLED ? new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride }) : null;
+  const footKnock = new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride });
   brawl.knock = footKnock; // (freeze) fight2 -> knock: fists / feet that meet no body knock props
   host.provide("footKnock", footKnock);
   // (achv) achievements: reads the state, commands, score reports and toasts; rewards wait in the phone app (src/achievements)

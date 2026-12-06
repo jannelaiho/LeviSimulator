@@ -282,8 +282,7 @@ void main() {
   } else {
     y = max(hBil(xz), hCoarse(xz));
   }
-  // road / footpath ribbons sit a little above the terrain (src/world/roads.ts)
-  y += max(smoothstep(0.0, 0.08, sRd.b) * 0.12, smoothstep(0.0, 0.12, sRd.a) * 0.06);
+  // (roadfeet) the road / footpath deck above the terrain (src/world/roads.ts) comes in iD.y with heightAt (roadDeck.ts)
   y += iD.y + 0.025;
   vec4 mv = modelViewMatrix * vec4(xz.x, y, xz.y, 1.0);
   float dv = length(mv.xyz);
@@ -549,7 +548,7 @@ export class Tracks {
     C[i * 4 + 2] = Math.min(1, strength);
     C[i * 4 + 3] = rep;
     D[i * 2] = rep > 0 ? along % (rep * 64) : 0;
-    // kickers are part of heightAt but not of the height texture
+    // kickers and the road deck are part of heightAt but not of the height texture (roadfeet)
     D[i * 2 + 1] = this.world.heightAt(x, z) - this.world.ground.hf.heightAt(x, z);
     D[i * 2 + 1] += this.world.snowBankAt?.(x, z) ?? 0; // (banks) holes / grooves on the snowbank's surface
     if (i < this.lo) this.lo = i;

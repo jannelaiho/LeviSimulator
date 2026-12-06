@@ -25,6 +25,8 @@ import { dressOpenYards, type YardKit } from "./openYards/dress"; // (yards) ope
 import { registerHeat } from "./heat"; // (things) fire baskets warm you
 import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (slopemap) lit XC trails on the board
 import { SNOWMAN } from "../sim/climbShape"; // (climb)
+/** (roadfeet) parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
+const PAD_DECK = 0.075;
 
 const CHUNK = 300;
 /** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
@@ -1513,7 +1515,7 @@ export class Props {
             let parkH = 1.6, parkCk = 5, parkX = cx, parkZ = cz; // (climb) a snowed-in mound unless a car is put below; the box follows the drawn car
             const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
             if (r() < 0.13) {
-              this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint });
+              this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint, dy: PAD_DECK }); // (roadfeet) on the drawn pad
               this.takeable("mound", true);
               this.count("snowedInCars");
             } else {
@@ -1541,7 +1543,7 @@ export class Props {
               const back = Math.max(0, sh.foot![2] - 2.35);
               const front = sh.foot![1] - back;
               const px0 = cx + nx * back, pz0 = cz + nz * back;
-              this.put(proto, px0, pz0, yaw + (r() - 0.5) * 0.12, { paint: pc });
+              this.put(proto, px0, pz0, yaw + (r() - 0.5) * 0.12, { paint: pc, dy: PAD_DECK }); // (roadfeet) wheels on the drawn pad
               parkX = px0; // (climb) the car sits `back` m further from the road than the bay centre
               parkZ = pz0;
               this.takeable(kind, true);

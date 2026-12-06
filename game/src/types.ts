@@ -121,10 +121,12 @@ export interface LakeData {
 export interface World {
   meta: WorldMeta;
   features: WorldFeatures;
-  /** Terrain elevation (metres) at x,z, bilinear-interpolated. Outside the area: clamps to edge. */
+  /** Ground elevation (metres) at x,z: terrain, bilinear-interpolated, + slope kickers + the drawn road deck (roadfeet). Outside the area: clamps to edge. */
   heightAt(x: number, z: number): number;
   /** Unit surface normal at x,z (writes into `out` and returns it). */
   normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3;
+  /** (roadfeet) metres of drawn road / path / parking-pad deck above the bare terrain at x,z (already part of heightAt) */
+  roadDeckAt?(x: number, z: number): number;
   /** Downhill piste the point is on (nearest within ~25 m of a centreline, or inside an area), else null. */
   pisteAt(x: number, z: number): PisteData | null;
   /** Is this point on a road/street/path (packed snow, walkable)? */

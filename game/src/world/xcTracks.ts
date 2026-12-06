@@ -18,7 +18,7 @@ import { GAUGE, GROOVE_HW, xcNet, xcObstacles, type XcNet } from "../sim/xcTrack
 import { BUDGET } from "../render/budget";
 
 const CHUNK = 500;
-const LIFT = 0.1;
+export const LIFT = 0.1; // (roadfeet) exported: World.heightAt adds it on the trail (roadDeck.ts)
 const MARK_STEP = 50;
 const PLATE_STEP = 500;
 const LAMP_STEP = 38;

@@ -5,6 +5,7 @@ import type { LiftData, VenueData, World, WorldFeatures, WorldMeta } from "../ty
 import { Heightfield, buildTerrain, updateTerrainDetail } from "./terrain";
 import { buildLakeMask, buildSurfaceMask, buildYardMask } from "./surface";
 import { RoadSurface } from "./roads";
+import { LIFT as XC_LIFT } from "./xcTracks"; // (roadfeet)
 import { Nature } from "./nature";
 import { Roadside } from "./roadside"; // (organic)
 import { WallDrifts } from "./wallDrifts"; // (organic)
@@ -146,6 +147,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards(); // (yards) open-area dressing after the building yards, then the props' meshes
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  if (xcTracks) for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT); // (roadfeet) the groomed XC ribbon is drawn above the terrain too
   const venueWindows = new VenueWindows(town, features.venues);
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // (morejumps) landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
   root.add(jumps.group);
@@ -248,7 +250,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     root,
     venueWindows,
     ground: { hf, uniforms: terrain.uniforms, heightTex: terrain.heightTex, detailTex: terrain.detailTex }, // (tracks)
-    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z),
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z), // (roadfeet) + the drawn road deck
+    roadDeckAt: (x, z) => roads.deck.at(x, z), // (roadfeet)
     normalAt: (x, z, out) => {
       if (!jumps.near(x, z)) return hf.normalAt(x, z, out);
       const e = 0.35, H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true);
@@ -267,7 +270,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       }
       return hit;
     },
-    snowBankAt: (x, z) => bankField.depthAt(x, z), // (banks)
+    snowBankAt: (x, z) => { // (banks)
+      const d = bankField.depthAt(x, z);
+      return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // (roadfeet) above heightAt, which has the road deck in it
+    },
     climbShapes: (x, z, r, out) => dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b)), // (climb) + event props
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug

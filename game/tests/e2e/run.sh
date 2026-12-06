@@ -101,6 +101,7 @@ skirob         low  skirob.mjs
 wheels         low  wheels.mjs
 timescale      low  timescale.mjs
 tabwheel       low  tabwheel.mjs
+marks          low  marks.mjs
 JOBS
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi

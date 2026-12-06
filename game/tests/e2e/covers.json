@@ -62,7 +62,8 @@
     "roofstairs": ["roofstairs", "climb", "climb2-hop", "climb2-car", "climb2-top", "sit", "molkky", "things"],
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
-    "onewheel": ["tabwheel", "wheels"]
+    "onewheel": ["tabwheel", "wheels"],
+    "maprework": ["maps"]
   },
   "tests": {
     "sledhill-run": {
@@ -420,6 +421,10 @@
     "marks": {
       "script": "marks.mjs",
       "covers": ["game/src/marks/", "game/src/quests/index.ts", "game/src/player/reach.ts"]
+    },
+    "maps": {
+      "script": "maps.mjs",
+      "covers": ["game/src/maps/", "game/src/ui/map.ts", "game/src/ui/minimap.ts", "game/src/ui/skiPois.ts", "game/src/events/markers.ts"]
     }
   }
 }

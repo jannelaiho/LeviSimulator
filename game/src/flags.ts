@@ -32,7 +32,7 @@ export const JOIN_ENABLED: boolean = false;
 /** Taking skis from NPCs (src/crime/skirob.ts). */
 export const SKIROB_ENABLED: boolean = true;
 /** "Get there": prompts that suggest going to another player offer a taxi there or a paid beam. Off = the old prompts. */
-export const MEETUP_ENABLED: boolean = false;
+export const MEETUP_ENABLED: boolean = true;
 
 // ---- Live: on in production
 

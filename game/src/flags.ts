@@ -42,7 +42,7 @@ export const ONEWHEEL_ENABLED: boolean = true;
 /** The reworked minimap and big map (src/maps): a pale piste-and-town map with names, icons, a waypoint and a target arrow. Off = the old maps. */
 export const MAPREWORK_ENABLED: boolean = true;
 /** Dropping weapons and other things for anyone to pick up (src/drops): G on the equipment wheel, E to pick up; the room decides who gets it. */
-export const DROPS_ENABLED: boolean = false;
+export const DROPS_ENABLED: boolean = true;
 
 // ---- Live: on in production
 

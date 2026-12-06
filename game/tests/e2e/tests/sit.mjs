@@ -217,7 +217,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
 {
   for (const P of [A, B]) await P.evaluate(() => window.__npcsit.clear());
   // the same world time on both (lunch: picnic tables / benches busy), the same spot by the village square
-  await A.evaluate((m) => {
+  const target = await A.evaluate((m) => {
     // (npcsit2) a world day at `hour` with no blizzard / cold snap event (the schedule keeps people off the seats then)
     const W = window.__npcsit.schedInfo().now,
       S = window.__npcsit,
@@ -232,11 +232,12 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
         })
       ) {
         c.debugOffsetMs += (t - W) * 1000;
-        return d;
+        return t;
       }
     }
-    c.debugOffsetMs += ((((m - (W % 1440)) % 1440) + 1440) % 1440) * 1000;
-    return -1;
+    const add = (((m - (W % 1440)) % 1440) + 1440) % 1440;
+    c.debugOffsetMs += add * 1000;
+    return W + add;
   }, 12.5 * 60);
   await B.evaluate(
     (o) => {
@@ -269,8 +270,13 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     );
   // Compared once, when both clients are in the same schedule window (B's clock offset was set a moment ago), for a
   // window with visits near the square: the one under way can have none, and an empty list on A failed the check.
-  const win = (P) => P.evaluate(() => window.__npcsit.schedInfo().k);
-  await untilNode(async () => (await win(A)) === (await win(B)), 5000);
+  // both clients must show the new world time first: right after the offsets were set, a client that had not drawn a
+  // frame since still showed the old time, and two old windows compared equal
+  const win = (P, t) => P.evaluate((t) => window.__npcsit.schedInfo().now >= t - 1 && window.__npcsit.schedInfo().k, t);
+  await untilNode(async () => {
+    const [a, b] = [await win(A, target), await win(B, target)];
+    return a !== false && a === b;
+  }, 5000);
   let t0 = Math.floor(await A.evaluate(() => window.__npcsit.schedInfo().now));
   for (let i = 0; i < 10 && !(await sched(A, t0)); i++) t0 += 120;
   const sa = await sched(A, t0),

@@ -44,6 +44,7 @@
   ],
   "flags": {
     "things": ["things"],
+    "marks": ["marks"],
     "join": ["bus-line", "bus-torch"],
     "skirob": ["skirob"],
     "meetup": ["meetup"],
@@ -415,6 +416,10 @@
         "game/src/player/actions.ts",
         "game/src/loot/index.ts"
       ]
+    },
+    "marks": {
+      "script": "marks.mjs",
+      "covers": ["game/src/marks/", "game/src/quests/index.ts"]
     }
   }
 }

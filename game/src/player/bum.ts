@@ -16,6 +16,7 @@ import type { Body } from "../npc/common";
 import { ROLE_LABEL, type Role } from "../npc/talk";
 import { actionById, aimAt, PRIORITY, registerAction } from "./actions"; // (freeze) actionById
 import { isSmoker, smokeClock, smokingPose } from "../npc/smoking"; // (bum2) the visible smokers
+import { cueHand } from "../hands/cue";
 
 /** roles you can ask at all (kids, animals, drivers, a shot animal: never) */
 const ASKABLE = new Set<Role>(["local", "tourist", "drunk", "instructor", "skier", "boarder", "liftop", "partier", "bartender", "hunter", "herder", "guide", "snowshoer", "photographer", "camper", "lost", "police", "patrol", "bouncer"]);
@@ -95,6 +96,7 @@ export class Bum {
         const a = this.asking(s);
         if (!a) return false;
         c.push({ type: "carry", cmd: { a: "giveCig" } });
+        cueHand({ kind: "give", item: "cig", body: a });
         this.asker = null;
         this.say(a, pickOne(["\"Kiitos! You're a legend.\"", "\"Oh, thank you. Next one's on me. (It won't be.)\"", "\"Kiitos. Smoking area friends for life.\""]));
       },
@@ -186,6 +188,8 @@ export class Bum {
     const b = s.carry?.bum;
     if (b && b.seq !== this.seenSeq) {
       if (this.asked && b.line) this.say(this.asked, b.line);
+      // they hand it over (lit for you when your hands are free: then it goes to your lips, not a pocket)
+      if (this.asked && b.ok) cueHand({ kind: "take", item: "cig", body: this.asked, pocket: !s.carry?.smoke });
       this.seenSeq = b.seq;
     }
     if (paused) return;

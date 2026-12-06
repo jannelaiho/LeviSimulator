@@ -8,7 +8,7 @@ import { gunPose, throwPose, type GunId } from "../combat/weapons";
 import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
-import { CharacterBatch, newPose, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
 import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc) cross-country poses
@@ -113,8 +113,14 @@ export class Avatar {
   emote: ((t: Pose, mode: string, time: number) => number | null) | null = null;
   /** (throw) wind-up / release overlay for throwing what you carry (src/player/throwables.ts); returns the smoothing rate or null */
   toss: ((t: Pose, mode: string) => number | null) | null = null;
-  /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; sip / drag 0..1 raise it to the mouth */
-  hold = { cup: false, sip: 0, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0, twist: 0, legYaw: 0, pitchAdj: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
+  /**
+   * Hand actions (src/hands): handing over, taking, eating, drinking (sips of a carried drink included), layered on
+   * the stance; gets the body yaw and whether an emote / ride / climb owns the arms this frame. Returns the smoothing
+   * rate, or null when the hands are free.
+   */
+  hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
+  /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; drag 0..1 raises it to the mouth */
+  hold = { cup: false, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0, twist: 0, legYaw: 0, pitchAdj: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -283,12 +289,11 @@ export class Avatar {
     const h = this.hold;
     if ((h.cup || h.smoke) && (mode === "walk" || mode === "ski" || mode === "lift")) {
       if (h.cup) {
-        // drink held up in front, raised to the mouth on a sip; on skis the right pole is tucked under the arm
+        // drink held up in front (a sip is a hand action, src/hands); on skis the right pole is tucked under the arm
         t.cup = true;
-        t.shR = 0.35 + h.sip * 0.95;
-        t.elbowR = 1.5 + h.sip * 0.8;
-        t.armOutR = 0.22 - h.sip * 0.12;
-        t.headPitch -= h.sip * 0.4;
+        t.shR = 0.35;
+        t.elbowR = 1.5;
+        t.armOutR = 0.22;
         if (mode === "ski") t.poleR = 2.9;
       }
       if (h.smoke) {
@@ -368,6 +373,13 @@ export class Avatar {
     // emote overlay (src/player/wheels.ts sets this; returns the smoothing rate, or null when not emoting)
     const em = this.emote?.(t, mode, time);
     if (em != null) rate = em;
+    const ht = t as HandPose;
+    ht.held = 0;
+    ht.heldTilt = 0;
+    if (!fallen) {
+      const hr = this.hands?.(t, mode, p.yaw, em != null || !!p.clm || !!p.pee || (p.climb ?? 0) > 0.05 || h.busk > 0 || h.throwAt >= 0);
+      if (hr != null) rate = Math.max(rate, hr);
+    }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // (pee) src/sim/pee.ts
 
     // smooth towards the target pose (snaps on mode change)
@@ -383,6 +395,10 @@ export class Avatar {
     this.pose.cup = t.cup;
     this.pose.expr = t.expr;
     this.pose.xc = t.xc; // (xc)
+    const hp = this.pose as HandPose;
+    hp.held = ht.held;
+    hp.heldL = ht.heldL;
+    hp.heldTilt = ht.heldTilt;
 
     const yaw = p.yaw;
     this.chair.rotation.y = this.gondola.rotation.y = yaw;

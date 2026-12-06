@@ -14,7 +14,7 @@ import type { World } from "../types";
 
 // keep in sync with src/npc/rig.ts (arm / neck lengths) and sim/carry.ts (animation lengths)
 const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2, NECK_Y = 0.6;
-const SIP_T = 1.3, DRAG_T = 1.6;
+const DRAG_T = 1.6;
 
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
@@ -123,10 +123,8 @@ export class CarryView {
     const c = s.carry;
     const p = s.player;
     const av = this.avatar;
-    const sip = c && c.sipT > 0 ? Math.sin(Math.PI * Math.min(1, (1 - c.sipT / SIP_T) * 1.15)) : 0;
     const dr = c && c.dragT > 0 ? Math.sin(Math.PI * Math.min(1, (1 - c.dragT / DRAG_T) * 1.7)) : 0;
     av.hold.cup = !!c?.hand && p.mode !== "drive";
-    av.hold.sip = Math.max(0, sip);
     av.hold.smoke = !!c?.smoke && p.mode !== "drive";
     av.hold.drag = Math.max(0, dr);
 
@@ -206,12 +204,13 @@ export class CarryView {
     const av = this.avatar as unknown as { pose: Pose; look: Look; root: THREE.Group };
     const pose = av.pose, look = av.look;
     const sc = look.scale ?? 1, bulk = look.bulk ?? 1, stoop = look.stoop ?? 0;
-    _e.set(0, yaw, 0, "YXZ");
+    // the body may be turned on its feet (rootYaw: facing someone it hands something to, src/hands)
+    _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
-    R0.elements[12] = av.root.position.x;
+    R0.elements[12] = av.root.position.x + pose.rootX;
     R0.elements[13] = av.root.position.y + pose.rootY;
-    R0.elements[14] = av.root.position.z;
+    R0.elements[14] = av.root.position.z + pose.rootZ;
     loc(R, R0, 0, 0, 0, pose.rootPitch, 0, pose.rootRoll, "XYZ");
     loc(Pm, R, 0, HIP_H - pose.crouch, 0, 0, pose.pelvisYaw, 0, "XYZ");
     loc(Tm, Pm, 0, 0.05, 0, -(pose.torsoPitch + stoop), pose.torsoYaw, pose.torsoRoll, "XZY");

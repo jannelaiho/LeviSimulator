@@ -20,6 +20,7 @@ import { OUT as WALL, slideMove, wallsOf, type WallMem, type Walls } from "./wal
 import { Sitters, type SitState } from "./sitters"; // (npcsit) walkers sit on the outdoor seats
 import type { Visit } from "./sitSchedule"; // (npcsit2)
 import { smokeOverlay } from "./smoking"; // (bum2)
+import { clearHeld, npcHandPose } from "../hands/npcActs";
 
 const MAX_PEDS = 260;
 const SPAWN_R = 340;
@@ -1477,7 +1478,9 @@ export class Pedestrians {
         const gs = p.look?.scale ?? 1;
         if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
         this.sit.pose(p, pose, c, lod);
+        const hand = npcHandPose(p, pose); // handing the player something / taking it (src/hands)
         c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+        if (hand) clearHeld(pose);
         continue;
       }
       if (B && B.pose(p, pose, c.time)) {
@@ -1529,7 +1532,9 @@ export class Pedestrians {
         pose.shR = 0.25;
         pose.elbowR = 0.2;
       } else smokeOverlay(p, pose, c, lod); // (bum2) smokers smoke now and then (src/npc/smoking.ts)
+      const hand = npcHandPose(p, pose);
       c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+      if (hand) clearHeld(pose);
     }
     for (const g of this.groups.values())
       for (const s of g) {
@@ -1608,7 +1613,9 @@ export class Pedestrians {
               pose.cup = false;
             } else if (s.sk === "chat" || s.sk === "queue") smokeOverlay(s, pose, c, lod); // (bum2) the smoking area outside the door
         }
+        const hand = npcHandPose(s, pose);
         c.batch.add(s.x, s.y, s.z, yaw, pose, s.look, lod);
+        if (hand) clearHeld(pose);
       }
   }
 }

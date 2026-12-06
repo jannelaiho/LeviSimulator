@@ -32,6 +32,8 @@ import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";
 import type { CameraRig } from "../player/cameraRig";
 import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { remoteHands, type RemoteHandGate } from "../net/remotes";
+import { clearHeld } from "../hands/pose";
 import { idlePose, walkPose, drunkOverlay, stridePhase } from "../npc/anim";
 import { bareLook } from "../npc/look";
 import { Bubbles } from "../npc/talk";
@@ -176,6 +178,9 @@ const CLUB_DJ: Record<ClubConcept, string[]> = {
   lodge: ["The gondola DJ leans out of the cabin window: \"HUMPPA OR HOUSE?\" Before you answer: both.", "\"Levi, Levi, oi Levi\" again? The gondola DJ sighs, then plays it. Everyone climbs on the benches."],
 };
 const CLUB_DJ_STYLES: Record<ClubConcept, [string, string]> = { disco: ["eurodance", "schlager"], techno: ["techno", "house"], lodge: ["humppa", "house"] };
+
+/** what a remote player indoors is doing, for its hand actions (refilled per player per frame) */
+const INDOOR_GATE: RemoteHandGate = { mode: "inside", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: false, armed: false, cup: false };
 
 export class InteriorSystem {
   readonly scene = new THREE.Scene();
@@ -945,16 +950,11 @@ export class InteriorSystem {
       audio.play("kippis", null, { gain: 0.9 });
       audio.play("cheer", null, { delay: 0.5, gain: 0.8 });
     }
-    if (this.cur && (e.id === "roulette" || e.id === "contest")) this.startAnim("drink", 2.2);
     if (!this.cur || e.kind !== "item") return;
     const def = ITEMS[e.id as ItemId];
-    if (def && (def.intox ?? 0) > 0 && !SIPS[e.id as ItemId]) {
-      // shots are downed at the counter; take-away drinks go into your hand (sim/carry.ts)
-      this.hasCup = 40;
-      this.startAnim("drink", 2.2);
-    } else if (def && (def.intox ?? 0) <= 0 && (def.energy ?? 0) > 0 && !SIPS[e.id as ItemId]) {
-      this.startAnim("eat", 3); // (venues) food: a few bites at the counter (life.ts eatOverlay)
-    }
+    // shots are downed at the counter (a glass in the hand a while after); take-away drinks go into your hand
+    // (sim/carry.ts). Drinking and eating themselves are hand actions (src/hands), played from the sim's hints.
+    if (def && (def.intox ?? 0) > 0 && !SIPS[e.id as ItemId]) this.hasCup = 40;
   }
 
   private startAnim(kind: string, dur: number): void {
@@ -966,6 +966,16 @@ export class InteriorSystem {
   /** Emote layer on the local player's indoor pose (src/player/wheels.ts). */
   set playerOverlay(fn: ((p: Pose) => void) | null) {
     this.life.pOverlay = fn;
+  }
+
+  /** Hand actions on the local player's indoor figure (src/hands), standing, walking or seated. */
+  set playerHand(fn: ((p: Pose, yaw: number, turn: boolean) => void) | null) {
+    this.life.pHand = fn;
+  }
+
+  /** The local player's indoor animation that owns the whole body ("" = none: dancing, singing, sleeping, …). */
+  get playerAnim(): string {
+    return this.anim.kind;
   }
 
   /** Held-weapon arm pose on the local player's indoor figure when standing / walking (src/player/crime.ts). */
@@ -1116,8 +1126,7 @@ export class InteriorSystem {
     this.life.pBare = bare;
     const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
     this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
-    const sipT = s.carry?.sipT ?? 0; // sipping a carried drink (sim/carry.ts) reuses the drink animation
-    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, sipT > 0 && !this.anim.kind ? "drink" : this.anim.kind, sipT > 0 && !this.anim.kind ? (1.3 - sipT) * 1.5 : this.anim.t, this.hasCup > 0 || !!s.carry?.hand);
+    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, this.anim.kind, this.anim.t, this.hasCup > 0 || !!s.carry?.hand);
     this.lastLocal.x = fp.x;
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
@@ -1318,6 +1327,21 @@ export class InteriorSystem {
       if (!busy && !(c.flags & NF.cup) && weaponFromBits(c.flags).id) carryPose(p);
       if (!busy) remoteEmote(r.id, c.flags, p, 0, (c.flags & NF.cup) !== 0);
       if (!busy) remoteSkiPose(r.id, p, time); // (shotski) gripping / tipping a shot ski
+      clearHeld(p);
+      if (remoteHands.pose) {
+        // hand actions (src/hands): handing over, eating, drinking; seated too, not while dancing / fighting / carried
+        const g = INDOOR_GATE;
+        g.mode = "inside";
+        g.speed = c.speed;
+        g.down = (c.flags & 32768) !== 0;
+        g.fighting = (c.flags & (8192 | 16384)) !== 0;
+        g.busy = (c.flags & (NF.dance | NF.sing | NF.sleep | NF.plunge | 32)) !== 0;
+        g.yaw = c.yaw;
+        g.turn = !(c.flags & NF.seated) && c.speed <= 0.25;
+        g.armed = !!weaponFromBits(c.flags).id;
+        g.cup = (c.flags & NF.cup) !== 0;
+        remoteHands.pose(r.id, p, g);
+      }
       if (c.flags & (32 | 8192 | 16384 | 32768 | 2 | 4 | 64)) this.fight.remoteHook(c.flags, p, time, r.id); // (fight2) + guard / move bits 2|4|64 (src/combat/moves.ts moveBits) (barfight) swinging / knocked down / carried out (net F.swingA/B, F.down, F.carried)
       if (c.flags & 32) {
         // (mpsync) being thrown out: over a bouncer's shoulder. Our own bouncer NPC doesn't know, so draw a stand-in carrying them.

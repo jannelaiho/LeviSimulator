@@ -13,6 +13,7 @@ import { pruneChat } from "./chatKeep"; // (chatfade)
 import { DurableObject } from "cloudflare:workers";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
 import { SLED_QID, validSledBump } from "../src/sledhill/proto";
+import { HANDS_QID, validHands } from "../src/hands/proto";
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
 import { StatsPend, statsAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats"; // (stats)
@@ -460,6 +461,8 @@ export class Room extends DurableObject<Env> {
           if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0))) return;
           c.sledT = now;
         }
+        // a hand action (giving, eating, drinking) by a player on foot, on a lift or indoors
+        if (q.qid === HANDS_QID && !validHands(q.op, q.data, c.a.s ?? null)) return;
         c.questTok -= 1;
         this.st.f(`q:${q.qid}`); // (stats) quest / co-op relays by quest id (+ open / join / done separately)
         if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);

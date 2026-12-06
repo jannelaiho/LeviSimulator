@@ -48,7 +48,8 @@ export class PlayerGive {
     });
     const prev = net.onQuest;
     net.onQuest = (id, nick, op, qid, data) => {
-      if (this.give.receive(id, nick, op, qid, data)) return;
+      // a hand-over is also passed on: every screen plays it (src/hands watches the same messages)
+      this.give.receive(id, nick, op, qid, data);
       prev?.(id, nick, op, qid, data);
     };
 

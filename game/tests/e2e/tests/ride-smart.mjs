@@ -1,7 +1,7 @@
 // (ride) ride, part 2 of 4: the smart animal. Galloping into a venue wall (forced, the old dumb animal) throws the
 // rider; at a trot, steered straight at the wall, the smart one stops / swerves and nobody is thrown; village
 // gallop throws per minute before / after (scripted, seeded) and a trot that never throws.
-import { check, finish, until, shot, sleep } from "../lib.mjs";
+import { check, finish, until, shot, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide, findLake, goTo } from "../helpers/ride.mjs";
 import { need } from "../helpers/part.mjs";
@@ -39,8 +39,11 @@ const venueRun = (smart, v0) =>
     },
     { smart, v0 },
   );
+// the runs play out at the debug time scale 4 (__levi.timeScale: whole extra frames, the ride takes the same steps)
+const fast = (k) => ev((k) => window.__levi.timeScale(k), k);
 let slam = await venueRun(false, 11);
 if (slam) {
+  await fast(4);
   await page.keyboard.down("KeyW");
   await page.keyboard.down("ShiftLeft");
   const hit = await until(page, () => window.__levi.ride.debug().stats.slams > 0 || !window.__levi.ride.riding, null, 12000);
@@ -49,14 +52,17 @@ if (slam) {
   const st = await ev(() => window.__levi.ride.debug().stats);
   check(hit && st.slams + st.throws >= 2, `galloping into ${slam.v} (forced): stopped, rider thrown (slams ${st.slams})`);
   await until(page, () => window.__levi.state.player.mode === "walk", null, 20000);
+  await fast(1);
 } else console.log("(no venue / reindeer for the slam case)");
 // ---- the smart animal at a trot, rider steering straight at the wall: stops / swerves, nobody thrown
 slam = await venueRun(true, 4.5);
 if (slam) {
   const t0 = await ev(() => window.__levi.ride.stats.throws);
+  await fast(4);
   await page.keyboard.down("KeyW");
-  await sleep(14000);
+  await simWait(page, 14);
   await page.keyboard.up("KeyW");
+  await fast(1);
   const st = await ev(() => window.__levi.ride.debug());
   check(st.riding && st.stats.throws === t0, `trotting at ${slam.v}: no throw (stops ${st.stats.stops}, swerving ${st.stats.swerves.toFixed(1)} s)`);
   await shot(page, "smart-stop");

@@ -26,6 +26,20 @@ try {
 
   const tp = (P, x, z, yaw) => P.evaluate(({ x, z, yaw }) => window.__levi.commands.push({ type: "teleport", x, z, yaw }), { x, z, yaw });
   const ground = (P) => P.evaluate(() => window.__levi.drops.debug());
+  /**
+   * `viewer` sees the other player standing at (x, z). The room judges a drop or a grab by the position it last
+   * heard, so a press must wait until the new spot has gone through the room (the other client seeing it shows that).
+   */
+  const seenAt = (viewer, x, z) =>
+    until(
+      viewer,
+      ({ x, z }) => {
+        const r = [...window.__leviNet.remotes.map.values()][0];
+        return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.4;
+      },
+      { x, z },
+      10000,
+    );
   const targets = (P) => P.evaluate(() => window.__leviTargets().slice(0, 3));
   // the spawn is at the hotel door, which takes E: find open snow nearby where nothing else does
   const home = await A.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
@@ -53,6 +67,7 @@ try {
   await tp(A, sp.x, sp.z, 0);
   await tp(B, sp.x + 12, sp.z, 0);
   await until(A, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 0.3, sp, 5000);
+  check(!!(await seenAt(B, sp.x, sp.z)), "the room has A at the open spot");
 
   // A's kit: a rifle with rounds, a beer in hand
   await A.evaluate(() => {
@@ -106,6 +121,7 @@ try {
   for (const re of [/rifle/i, /beer/i]) {
     const g = (await ground(B)).find((g) => re.test(g.name));
     await tp(B, g.x + 0.6, g.z, -Math.PI / 2);
+    check(!!(await seenAt(A, g.x + 0.6, g.z)), `the room has B next to the ${g.name}`);
     const tg = await until(B, () => window.__leviTargets()[0]?.id === "drops:pick", null, 5000);
     if (!tg) console.log("B's E targets", JSON.stringify(await targets(B)));
     check(!!tg, `B's E is "Pick up" next to the ${g.name}`);
@@ -127,6 +143,7 @@ try {
   });
   await tp(A, sp.x, sp.z, 0);
   await until(A, ({ x, z }) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 0.3, sp, 5000);
+  check(!!(await seenAt(B, sp.x, sp.z)), "the room has A back at the open spot");
   await A.evaluate(() => window.__levi.commands.push({ type: "crime", cmd: { a: "take", w: "shovel", text: "." } }));
   check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "shovel", null, 5000)), "A holds a shovel");
   await A.evaluate(() => window.__levi.drops.wheel.run("weapon"));
@@ -143,6 +160,8 @@ try {
     // each faces away from the other, the shovel between them at their feet
     await tp(A, sh.x - 0.7, sh.z, Math.PI / 2);
     await tp(B, sh.x + 0.7, sh.z, -Math.PI / 2);
+    const there = await Promise.all([seenAt(B, sh.x - 0.7, sh.z), seenAt(A, sh.x + 0.7, sh.z)]);
+    check(there.every(Boolean), "the room has both beside the shovel");
     const ready = await Promise.all([A, B].map((P) => until(P, () => window.__leviTargets()[0]?.id === "drops:pick", null, 5000)));
     if (!ready.every(Boolean)) console.log("E targets", JSON.stringify(await targets(A)), JSON.stringify(await targets(B)));
     check(ready.every(Boolean), "both players' E is Pick up");

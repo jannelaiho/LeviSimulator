@@ -556,7 +556,8 @@ export class TouchControls {
       if (kind === "hold") sendKey(code, true);
     };
     const up = (e: TouchEvent) => {
-      e.preventDefault();
+      // a touchcancel cannot be cancelled; trying logs a browser intervention
+      if (e.cancelable) e.preventDefault();
       e.stopPropagation();
       if (!b.classList.contains("dn")) return;
       b.classList.remove("dn");
@@ -572,7 +573,15 @@ export class TouchControls {
     };
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
-    b.addEventListener("touchcancel", up, { passive: false });
+    // a cancelled touch (an edge swipe, a notification) is not a finger lifted: no jump
+    b.addEventListener(
+      "touchcancel",
+      (e) => {
+        if (b === this.jumpBtn) this.o.controls.dropCharge();
+        up(e);
+      },
+      { passive: false },
+    );
     if (code === "Space" && kind === "hold") b.addEventListener("touchmove", (e) => this.slideOff(b, e), { passive: false });
     return b;
   }

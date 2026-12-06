@@ -109,6 +109,14 @@ try {
     await touch("touchEnd", []);
     await sleep(1000);
     check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
+    // a touch the system cancels (an edge swipe, a notification) is not a jump either
+    await takeoffs();
+    await touch("touchStart", [{ ...jb, id: 6 }]);
+    await sleep(600);
+    const charged = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
+    await touch("touchCancel", []);
+    await sleep(1000);
+    check(charged && (await count()) === 0, `a cancelled touch on JUMP drops the charge without jumping (charging ${charged})`);
     await page.evaluate(() => (window.__tj.stop = true));
   }
 

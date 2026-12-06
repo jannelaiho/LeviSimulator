@@ -14,7 +14,7 @@ import { wx } from "../weather/state"; // (wx) blizzard snow / cold frost on car
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
 import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
 import { crash } from "./physics";
-import type { DriveCommand, DriveState, PoliceState, VehicleKind, VehicleState } from "./driveTypes";
+import type { DriveCommand, DriveState, PoliceState, TaxiState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
 import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
@@ -292,6 +292,8 @@ function addHeat(s: SimState, n: number, reason = "theft"): void {
 
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
+/** a taxi ride drives off for this long (s) before the fade jumps it to the drop */
+const TAXI_FADE_S = 2;
 // (policeintel) the drive van's line-of-sight probe (no per-call closures) and its search plan buffers
 let LOS_W: SimWorld | null = null;
 const LOS_P: Vec3 = { x: 0, y: 0, z: 0 };
@@ -563,6 +565,29 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (t && (t.phase === "coming" || t.phase === "waiting")) {
         t.phase = "leaving";
         t.t = 0;
+      }
+      return;
+    }
+    case "moveTaxiDrop": {
+      const t = d.taxi;
+      if (t && !t.arrive && taxiDropOpen(t)) {
+        t.dest.x = c.x;
+        t.dest.z = c.z;
+      }
+      return;
+    }
+    case "taxiTargetGone": {
+      const t = d.taxi;
+      if (!t || t.arrive) return;
+      if (t.phase === "coming" || t.phase === "waiting") {
+        t.phase = "leaving";
+        t.t = 0;
+        toast(s, `${c.who} left. Taxi cancelled, no charge.`);
+      } else if (taxiDropOpen(t) && t.fee > 0) {
+        // paid on boarding: give it back; the drop stays where they were
+        s.stats.money += t.fee;
+        toast(s, `${c.who} left. Fare refunded; the driver drops you where they were.`);
+        t.fee = 0;
       }
       return;
     }
@@ -2084,6 +2109,11 @@ export function taxiFee(s: SimState, fromX: number, fromZ: number, x: number, z:
   return Math.round(9 + km * 3.4 * 1.3 + (night ? 5 : 0));
 }
 
+/** The drop can still change: before boarding, or in the ride's first seconds before the fade jumps to it (stepTaxi). */
+export function taxiDropOpen(t: TaxiState): boolean {
+  return t.phase === "coming" || t.phase === "waiting" || (t.phase === "riding" && t.t < TAXI_FADE_S);
+}
+
 function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld): void {
   const d = driveOf(s);
   const p = s.player;
@@ -2246,7 +2276,7 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
           t.t = 3.61; // fall through to the drop-off below
         } else break;
       }
-      if (t.t < 2) {
+      if (t.t < TAXI_FADE_S) {
         t.speed = Math.min(t.speed + 4 * dt, 12);
         POS.x = t.x + fx * t.speed * dt;
         POS.z = t.z + fz * t.speed * dt;

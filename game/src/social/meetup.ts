@@ -1,7 +1,7 @@
 /**
- * (meetup) "Get there": a taxi or a paid beam to another player, offered only where a prompt already points at
+ * "Get there": a taxi or a paid beam to another player, offered only where a prompt already points at
  * them (social suggestions / invites / "meet me here" pings / the phone's Together list / Ruber's Friends).
- * Flag: MEETUP_ENABLED (src/flags.ts).
+ * Flag: MEETUP_ENABLED (src/flags.ts). It is not the session start next to others (src/social/spawnNear.ts).
  *
  *   taxi   the normal phone taxi (sim "callTaxi": normal fare by distance, the car comes, E to board, the short
  *          fade ride). The drop is the nearest drivable road point to the player (indoors: to their venue's door);
@@ -15,9 +15,10 @@
  * (solo / offline players are never reachable), and a player who answered your invite with "can't right now"
  * (K) is off limits for NOT_NOW_S unless they invite you themselves.
  * Remotes see what they already see for a taxi (you get in, then appear at the drop) or a position jump.
+ * Nothing new goes over the wire. The booked trip lives only in this page: after a reload the taxi is a plain one.
  */
 import type { Command, SimState } from "../sim";
-import { driveOf, taxiFee } from "../sim/vehicle";
+import { driveOf, taxiDropOpen, taxiFee } from "../sim/vehicle";
 import type { TaxiState } from "../sim/driveTypes";
 import { pursuitActive, wantedOf } from "../sim/wanted";
 import type { World } from "../types";
@@ -39,6 +40,8 @@ const BEAM_MIN = 40;
 const ROAD_NOTE = 25;
 /** no drivable road within this: no taxi */
 const ROAD_MAX = 1500;
+/** how often a booked taxi's drop is moved after the player it goes to (s) */
+const FOLLOW_S = 0.5;
 
 /** Where a prompt wants you to go. follow = a player id (their live position), else the fixed x/z (interior: its door). */
 export interface MeetDest {
@@ -76,7 +79,10 @@ const km = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1
 export class Meetup {
   private notNowT = new Map<number, number>();
   private segs: number[] | null = null;
-  private ride: { dest: MeetDest; name: string; obj: TaxiState | null; t0: number } | null = null;
+  private ride: { dest: MeetDest; name: string; nick: string; obj: TaxiState | null; t0: number } | null = null;
+  private followT = 0;
+  /** nearest-road result, reused (the drop is looked up a few times a second while a taxi is booked) */
+  private road = { x: 0, z: 0, d: 0 };
 
   constructor(private o: MeetupOptions) {}
 
@@ -156,57 +162,56 @@ export class Meetup {
   go(kind: "taxi" | "beam", dest: MeetDest): boolean {
     const s = this.o.getState();
     const m = this.plan(dest, s);
+    // the person, not the prompt's label ("Aino", not "Aino: Sauna at Hullu Poro")
+    const nick = this.o.net.remotes.map.get(dest.follow || dest.who[0])?.nick ?? dest.label;
     if (kind === "taxi") {
-      if (!m.taxi) return (this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false);
-      const name = m.taxi.note ? `the road nearest ${dest.label}` : dest.label;
+      if (!m.taxi) return this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false;
+      const name = m.taxi.note ? `the road nearest ${nick}` : nick;
       this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name, x: m.taxi.x, z: m.taxi.z } });
-      this.ride = { dest, name, obj: null, t0: now() };
+      this.ride = { dest, name, nick, obj: null, t0: now() };
       return true;
     }
     if (!m.beam) return (this.o.toast(`No beam: ${m.beamWhy}.`, "info"), false);
     this.o.commands.push({ type: "crime", cmd: { a: "pay", amount: BEAM_FEE, text: "" } });
     this.o.commands.push({ type: "teleport", x: m.beam.x, z: m.beam.z, yaw: m.beam.yaw });
     const lines = [
-      `Beamed to ${dest.label}. €${BEAM_FEE}. Your atoms arrived in roughly the right order.`,
-      `Bzzt. You're next to ${dest.label}. €${BEAM_FEE}, and one sock stayed behind.`,
-      `Beamed to ${dest.label} for €${BEAM_FEE}. The reindeer saw nothing. The reindeer will tell everyone.`,
+      `Beamed to ${nick}. €${BEAM_FEE}. Your atoms arrived in roughly the right order.`,
+      `Bzzt. You're next to ${nick}. €${BEAM_FEE}, and one sock stayed behind.`,
+      `Beamed to ${nick} for €${BEAM_FEE}. The reindeer saw nothing. The reindeer will tell everyone.`,
     ];
     this.o.toast(lines[Math.floor(Math.random() * lines.length)], "good");
     return true;
   }
 
-  /** Every frame: the booked taxi's drop follows the player; they left = cancel / refund (one line). */
+  /** Every frame: the booked taxi's drop follows the player; they left = cancel / refund (the sim decides which). */
   update(s: SimState): void {
     const r = this.ride;
     if (!r) return;
     const t = driveOf(s).taxi;
     if (!r.obj) {
       if (t && t.dest.name === r.name && t.phase === "coming") r.obj = t;
-      else if (now() - r.t0 > 2) this.ride = null; // the sim said no (toast from there)
+      // the sim said no (it toasts why)
+      else if (now() - r.t0 > 2) this.ride = null;
       return;
     }
-    if (t !== r.obj || t.arrive) return void (this.ride = null);
-    const before = t.phase === "coming" || t.phase === "waiting" || (t.phase === "riding" && t.t < 1.9);
-    if (!before) return void (this.ride = null);
+    if (t !== r.obj || t.arrive || !taxiDropOpen(t)) return void (this.ride = null);
+    const tn = now();
+    // our own socket dropping for a moment is not them leaving
+    if (tn < this.followT || !this.o.net.client.isOnline) return;
+    this.followT = tn + FOLLOW_S;
     const w = this.offLimits(r.dest) ? null : this.where(r.dest);
     if (!w) {
-      if (t.phase === "riding") {
-        s.stats.money += t.fee; // paid on boarding: give it back (the drop stays where they were)
-        this.o.toast(`${r.dest.label} left. Fare refunded; the driver drops you where they were.`, "info");
-        t.fee = 0;
-      } else {
-        t.phase = "leaving"; // nothing paid yet
-        t.t = 0;
-        this.o.toast(`${r.dest.label} left. Taxi cancelled, no charge.`, "info");
-      }
+      this.o.commands.push({ type: "drive", cmd: { a: "taxiTargetGone", who: r.nick } });
       this.ride = null;
       return;
     }
     const rp = this.roadPoint(w.x, w.z);
-    if (rp && rp.d <= ROAD_MAX) {
-      t.dest.x = rp.x;
-      t.dest.z = rp.z;
-    }
+    if (rp && rp.d <= ROAD_MAX && Math.hypot(rp.x - t.dest.x, rp.z - t.dest.z) > 1) this.o.commands.push({ type: "drive", cmd: { a: "moveTaxiDrop", x: rp.x, z: rp.z } });
+  }
+
+  /** Debug / tests: the player a booked taxi is following, if any. */
+  get trip(): string | null {
+    return this.ride ? this.ride.nick : null;
   }
 
   // ------------------------------------------------------------------ internals
@@ -261,7 +266,7 @@ export class Meetup {
     return freeSpotNear(this.o.world, x, z, out ? [0, 1.5, 3, 4.5, 6, 8, 10] : [3, 4, 5.5, 7, 9, 12, 15, 19]);
   }
 
-  /** Nearest point on a drivable road (main / street / service). */
+  /** Nearest point on a drivable road (main / street / service). The result object is reused: read it at once. */
   private roadPoint(x: number, z: number): { x: number; z: number; d: number } | null {
     if (!this.segs) {
       const a: number[] = [];
@@ -272,7 +277,8 @@ export class Meetup {
       this.segs = a;
     }
     const g = this.segs;
-    let best: { x: number; z: number; d: number } | null = null;
+    const best = this.road;
+    best.d = Infinity;
     for (let i = 0; i < g.length; i += 4) {
       const ax = g[i],
         az = g[i + 1],
@@ -285,8 +291,8 @@ export class Meetup {
       const px = ax + dx * k,
         pz = az + dz * k;
       const d = Math.hypot(px - x, pz - z);
-      if (!best || d < best.d) best = { x: px, z: pz, d };
+      if (d < best.d) (best.x = px), (best.z = pz), (best.d = d);
     }
-    return best;
+    return best.d < Infinity ? best : null;
   }
 }

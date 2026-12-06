@@ -1,8 +1,13 @@
 // The reworked maps (src/maps), offline. Desktop: M opens the big map, a mouse drag pans it, the wheel and the
 // − / = keys zoom it, the centre button and C bring you back, a click on a place opens its card and "Set waypoint"
 // makes it the target; after M closes the map the minimap points at the target from its rim, in the right
-// direction, with the distance; the minimap steps aside while the phone is open. Phone (iPhone 13 landscape):
-// Menu → Map opens it, a one-finger drag pans, a pinch zooms, the + button zooms, the × closes it.
+// direction, with the distance; the minimap steps aside while the phone is open. Teleport hotspots: a hotspot's
+// card offers Teleport, which moves you there through the sim; straight after, the card says it is recharging; on a
+// lift it says why not; an ordinary place offers no hotspot teleport. Night: at 22:00 both maps switch to the dark
+// palette, never while the big map is open, and back by day. Phone (iPhone 13 landscape): a small minimap under the
+// clock, clear of the touch buttons and the money plate, that a tap turns into the big map and that steps aside for
+// the phone and a wheel; Menu → Map opens the big map, a one-finger drag pans, a pinch zooms, the + button zooms,
+// the × closes it.
 // SKIP unless `maprework` is on (VITE_FLAGS=maprework). Unit checks: node tests/maps-unit.mjs
 import { chromium, devices } from "playwright";
 import {
@@ -20,22 +25,29 @@ import {
   skipIntro,
   waitTitle,
   BASE,
+  OUT,
 } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
 /** in-page: the big map's view */
 const view = () => window.__levi.maps.big.debugState();
+/** Move the game clock forward to this hour (online the clock is the shared one: move its debug offset). */
+const setHour = (page, h) =>
+  page.evaluate((h) => {
+    const s = window.__levi.state;
+    const c = window.__leviClock;
+    const d = (((h * 60 - (s.time % 1440)) % 1440) + 1440) % 1440;
+    if (c && s.clockShared) c.debugOffsetMs += d * 1000;
+    else s.time += d;
+  }, h);
 
 try {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   await boot(page);
   if (!(await page.evaluate(() => !!window.__levi.maps))) await skipFlagOff(browser, "maprework");
-  // the village square at noon, offline, so the places around are the same every run
-  await page.evaluate(() => {
-    const L = window.__levi;
-    L.commands.push({ type: "teleport", x: -1440, z: -1800 });
-    L.state.time = Math.floor(L.state.time / 1440) * 1440 + 720;
-  });
+  // the village square at noon, so the places around and the palette are the same every run
+  await page.evaluate(() => window.__levi.commands.push({ type: "teleport", x: -1440, z: -1800 }));
+  await setHour(page, 12);
   await until(page, () => Math.hypot(window.__levi.state.player.x + 1440, window.__levi.state.player.z + 1800) < 30);
   check(await until(page, () => window.__levi.maps.mini.debugState().shown && window.__levi.maps.mini.debugState().draws > 2), "the minimap is up and drawing");
 
@@ -139,6 +151,78 @@ try {
   check(await until(page, () => !window.__levi.maps.mini.debugState().shown), "the minimap steps aside while the phone is open");
   await page.keyboard.press("KeyO");
   check(await until(page, () => !window.__levi.phone.isOpen && window.__levi.maps.mini.debugState().shown), "and is back after");
+
+  // ---- teleport hotspots
+  const hs = await page.evaluate(() => window.__levi.maps.hotspots.map((h) => ({ id: h.id, name: h.name, x: h.x, z: h.z })));
+  check(hs.length >= 6 && hs.length <= 10, `a short list of hotspots (${hs.map((h) => h.id).join(", ")})`);
+  const front = hs.find((h) => h.id === "front");
+  const square = hs.find((h) => h.id === "square");
+  const pickOn = async (name) => {
+    await page.waitForTimeout(150);
+    const p = await page.evaluate((n) => window.__levi.maps.big.placeOnScreen(n), name);
+    if (!p) return false;
+    await page.mouse.click(stage.x + p.x, stage.y + p.y);
+    return !!(await until(page, (n) => window.__levi.maps.big.debugState().picked === n, name));
+  };
+  await page.keyboard.press("KeyM");
+  check(await until(page, () => window.__levi.maps.big.debugState().open), "M opens the big map again");
+  await page.keyboard.press("KeyC");
+  check(!!front && (await pickOn(front.name)), "the Front Slope hotspot is on the map, and a click opens its card");
+  let bs = await page.evaluate(view);
+  check(bs.hop === "front" && bs.teleport === "on", `its card offers Teleport (${bs.teleport}: "${bs.hopText}")`);
+  await shot(page, "hotspot");
+  await page.click(".map2-card [data-a=teleport]");
+  check(await until(page, () => !window.__levi.maps.big.debugState().open), "Teleport closes the map");
+  check(
+    await until(page, (f) => Math.hypot(window.__levi.state.player.x - f.x, window.__levi.state.player.z - f.z) < 2, front),
+    "and puts you at the hotspot (through the sim's command queue)",
+  );
+  check((await page.evaluate(() => window.__levi.state.cooldown.hop)) !== undefined, "the recharge starts");
+  await page.keyboard.press("KeyM");
+  await until(page, () => window.__levi.maps.big.debugState().open);
+  check(!!square && (await pickOn(square.name)), "the village square hotspot is on the map");
+  bs = await page.evaluate(view);
+  check(bs.teleport === "off" && /^Teleport: recharging, ready in [12]:\d\d$/.test(bs.hopText), `straight after, it is recharging ("${bs.hopText}")`);
+  await shot(page, "recharging");
+  // on a lift: refused for the hotel start's reason (the sim is paused under the map, so the state holds)
+  await page.evaluate(() => {
+    window.__levi.state.cooldown.hop = undefined;
+    window.__levi.state.player.mode = "lift";
+  });
+  const lift = await until(page, () => /lift/.test(window.__levi.maps.big.debugState().hopText) && window.__levi.maps.big.debugState());
+  check(!!lift && lift.teleport === "off", `on a lift the card says why not ("${lift ? lift.hopText : "?"}")`);
+  await shot(page, "refused");
+  await page.evaluate(() => (window.__levi.state.player.mode = "walk"));
+  check(await until(page, () => window.__levi.maps.big.debugState().teleport === "on"), "off the lift it may go again");
+  const plain = await page.evaluate((hs) => {
+    const far = (p) => hs.every((h) => Math.hypot(h.x - p.wx, h.z - p.wz) > 60);
+    return window.__levi.maps.big.placesOnScreen().find((p) => far(p) && p.x > 40 && p.y > 40 && p.x < window.innerWidth - 420 && p.y < 560) ?? null;
+  }, hs);
+  if (plain) {
+    await page.mouse.click(stage.x + plain.x, stage.y + plain.y);
+    await until(page, (n) => window.__levi.maps.big.debugState().picked === n, plain.name);
+    bs = await page.evaluate(view);
+    check(bs.hop === null && bs.hopText === "", `an ordinary place (${plain.name}) is no hotspot: a waypoint, and only the debug build's teleport`);
+  }
+
+  // ---- night: both maps go dark, never while the big map is open
+  check(!(await page.evaluate(view)).night, "by day the big map is pale");
+  await setHour(page, 22);
+  await page.waitForTimeout(800);
+  check(!(await page.evaluate(view)).night, "the palette does not switch under the open big map");
+  await page.keyboard.press("KeyM");
+  check(await until(page, () => window.__levi.maps.mini.debugState().night), "at 22:00, with the map closed, the minimap switches to night");
+  await page.waitForTimeout(2000);
+  const mm = await page.evaluate(() => window.__levi.maps.mini.debugState().box);
+  await page.screenshot({ path: `${OUT}/shots/maps_night-minimap.png`, clip: { x: mm.x - 6, y: mm.y - 6, width: mm.w + 12, height: mm.h + 12 } });
+  await page.keyboard.press("KeyM");
+  await until(page, () => window.__levi.maps.big.debugState().open);
+  await page.waitForTimeout(1200);
+  check((await page.evaluate(view)).night, "and the big map opens dark");
+  await shot(page, "night");
+  await page.keyboard.press("KeyM");
+  await setHour(page, 12);
+  check(await until(page, () => !window.__levi.maps.mini.debugState().night), "by day they are pale again");
   checkNoErrors("desktop", page);
 
   // ---- a phone: menu → map, drag, pinch, the + button, ×
@@ -158,6 +242,18 @@ try {
       const r = e.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }, sel);
+  /** the centre of the first visible match, once there is one */
+  const centreWhen = (sel) =>
+    until(
+      ph,
+      (s) => {
+        const e = [...document.querySelectorAll(s)].find((q) => q.getBoundingClientRect().width > 0);
+        if (!e) return null;
+        const r = e.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      },
+      sel,
+    );
   const tap = async (p) => {
     await touch("touchStart", [p]);
     await touch("touchEnd", []);
@@ -203,6 +299,70 @@ try {
   await shot(ph, "phone");
   await tap(await centreOf(".tc-x"));
   check(await until(ph, () => !window.__levi.maps.big.debugState().open), "phone: × closes the map");
+
+  // ---- the phone's own small minimap
+  const pm = await until(ph, () => {
+    const d = window.__levi.maps.mini.debugState();
+    return d.visible && d.box.w > 0 ? d : null;
+  });
+  check(!!pm, "phone: a minimap is on screen");
+  if (pm) {
+    check(pm.box.w <= 96 && pm.box.h <= 96, `phone: it is small (${Math.round(pm.box.w)} × ${Math.round(pm.box.h)} px)`);
+    const clashes = () =>
+      ph.evaluate(() => {
+        const d = window.__levi.maps.mini.debugState();
+        const b = d.box;
+        const out = [];
+        const over = (r) => r.width > 0 && r.left < b.x + b.w && r.right > b.x && r.top < b.y + b.h && r.bottom > b.y;
+        for (const e of document.querySelectorAll(".tc .b, .hud-tl, .hud-tr, .tc-ph, .toasts"))
+          if (getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden" && over(e.getBoundingClientRect())) out.push(e.className);
+        return out;
+      });
+    await ph.waitForTimeout(400);
+    const clash = await clashes();
+    check(clash.length === 0, `phone: it is clear of the touch buttons and the money plate (${clash.join(", ") || "nothing in the way"})`);
+    const safe = await ph.evaluate(() => {
+      const r = document.querySelector(".ui").getBoundingClientRect();
+      return { l: r.left, t: r.top };
+    });
+    check(pm.box.x >= safe.l && pm.box.y >= safe.t, "phone: and inside the safe area, clear of the notch");
+    await shot(ph, "phone-minimap");
+    await tap({ x: pm.box.x + pm.box.w / 2, y: pm.box.y + pm.box.h / 2 });
+    check(await until(ph, () => window.__levi.maps.big.debugState().open), "phone: a tap on the minimap opens the big map");
+    check(await until(ph, () => !window.__levi.maps.mini.debugState().visible), "phone: the minimap is not shown under it");
+    await tap(await centreWhen(".tc-x"));
+    await until(ph, () => !window.__levi.maps.big.debugState().open);
+    check(await until(ph, () => window.__levi.maps.mini.debugState().visible), "phone: it is back after the map");
+    await tap(await centreWhen(".tc-ph"));
+    check(await until(ph, () => window.__levi.phone.isOpen), "phone: the phone opens");
+    check(await until(ph, () => !window.__levi.maps.mini.debugState().visible), "phone: the minimap steps aside for the phone");
+    await tap(await centreWhen(".tc-x"));
+    await until(ph, () => !window.__levi.phone.isOpen);
+    check(await until(ph, () => window.__levi.maps.mini.debugState().visible), "phone: and comes back");
+    // a wheel: the emote wheel on foot, else the equipment wheel (in a car there is no emote wheel)
+    const key = (type, code) =>
+      ph.evaluate(([t, c]) => document.dispatchEvent(new KeyboardEvent(t, { code: c, key: c.slice(3).toLowerCase(), bubbles: true })), [type, code]);
+    let wheelKey = null;
+    for (const code of ["KeyY", "KeyI"]) {
+      await key("keydown", code);
+      if (await until(ph, () => !!document.querySelector(".rwheel.show"), undefined, 3000)) {
+        wheelKey = code;
+        break;
+      }
+      await key("keyup", code);
+    }
+    check(!!wheelKey, `phone: a wheel opens (${wheelKey})`);
+    if (wheelKey) {
+      check(await until(ph, () => !window.__levi.maps.mini.debugState().visible), "phone: the minimap steps aside for a wheel");
+      await shot(ph, "phone-wheel");
+      await key("keyup", wheelKey);
+      await ph.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", key: "Escape", bubbles: true })));
+      check(
+        await until(ph, () => !document.querySelector(".rwheel.show") && window.__levi.maps.mini.debugState().visible),
+        "phone: and comes back when it closes",
+      );
+    }
+  }
   checkNoErrors("phone", ph);
 } catch (e) {
   await exception(e);

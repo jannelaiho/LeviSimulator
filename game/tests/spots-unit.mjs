@@ -64,6 +64,7 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
+export { TuikkuSite } from "./src/world/tuikku.ts";
 export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 `,
     resolveDir: ROOT,
@@ -200,7 +201,8 @@ const ok = (c, m) => {
   const info = console.info;
   console.info = noop;
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
+  // the panorama restaurant's deck, stairs and racks are solids the lift and hut spots must stay clear of
+  const tuikku = M.TUIKKU_ENABLED ? M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group) : null;
   const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
@@ -211,6 +213,7 @@ const ok = (c, m) => {
   const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
   new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards();
+  if (tuikku) props.avoid.push(...tuikku.clear);
   const world = {
     meta,
     features: f,
@@ -350,6 +353,39 @@ const ok = (c, m) => {
   ok(noStand.length === 0, `every room counter can be stood at${noStand.length ? `: not ${noStand.join("; ")}` : ""}`);
   ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);
   ok(behind.length === 0, `no room counter is served from behind${behind.length ? `: ${behind.join("; ")}` : ""}`);
+
+  // Tuikkuu: the way in from the snow, and inside where a guest stands at its counters and its door
+  if (tuikku) {
+    const v = f.venues.find((x) => x.id === "v22");
+    // straight out from the door's wall (the fire baskets and the ski rack stand to either side of this line)
+    const door = town.doors.find((d) => d.venue?.id === v.id);
+    const out = [1.2, 1.6, 2.4].map((d) => [d, door.x + door.nx * d, door.z + door.nz * d]);
+    const stood = out.filter(([, x, z]) => standable(x, z)).map(([d]) => d);
+    ok(stood.length === 3, `Tuikkuu's door can be walked up to straight on (open ground ${stood.join(", ")} m out)`);
+    const b = f.buildings.find((x) => x.venueId === v.id);
+    const lay = M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0 });
+    const col = M.makeCollider(lay);
+    const serves = lay.points.filter((p) => p.kind === "bar" || p.kind === "counter");
+    const wrong = serves
+      .filter((p) => {
+        const sp = p.spot;
+        if (!sp) return true;
+        const front = (d) => ({ x: p.x + sp.nx * d, z: p.z + sp.nz * d });
+        const back = { x: sp.x - sp.nx * 0.6, z: sp.z - sp.nz * 0.6 };
+        // offered where the guest stands (the point itself, and a step back from it), not from behind the counter
+        return !M.pointReach(p, p.x, p.z) || !M.pointReach(p, front(0.5).x, front(0.5).z) || M.pointReach(p, back.x, back.z) || col.collide(front(0.3), 0.25);
+      })
+      .map((p) => p.label);
+    ok(
+      serves.length === 3 && wrong.length === 0,
+      `Tuikkuu's ${serves.length} counters are offered in front of them and not behind${wrong.length ? `: not ${wrong.join("; ")}` : ""}`,
+    );
+    const exit = lay.points.find((p) => p.kind === "exit");
+    ok(
+      !!exit && M.pointReach(exit, exit.x, exit.z - 0.6) && !col.collide({ x: exit.x, z: exit.z - 0.6 }, 0.25),
+      "Tuikkuu's door is offered a step inside it, on open floor",
+    );
+  }
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

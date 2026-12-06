@@ -182,6 +182,7 @@ export class EventSystem {
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
+    void this.P.barWalk; // the bar round is built on first use: build it now, at load, not in the first frame that needs it
     this.rules = new Rules(this.P);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();

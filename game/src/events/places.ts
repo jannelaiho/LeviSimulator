@@ -31,8 +31,9 @@ export interface Places {
   sauna: VenueData | null;
   /** bar doors in a walkable chain (polttarit / celebrity routes) */
   barRoute: Pt[];
-  /** the polttarit round of those bars along the roads */
-  barWalk: BarWalk;
+  /** the polttarit round of those bars along the roads (built on first use: the Mölkky court's site search builds
+   * Places too, and needs none of it) */
+  readonly barWalk: BarWalk;
   /** tour bus: the whole drive (way in, stop at path distance `stop`, way out); wid = road width per path point (busfix) */
   bus: { path: Path; stop: number; wid: number[] };
   hotels: Pt[];
@@ -355,6 +356,8 @@ export function buildPlaces(w: World): Places {
     .filter((v) => v.kind === "bar")
     .sort((a, b) => Math.hypot(a.door[0] - sq[0], a.door[1] - sq[1]) - Math.hypot(b.door[0] - sq[0], b.door[1] - sq[1]))[0];
 
+  const walkRoute = route.length ? route : [sq];
+  let walk: BarWalk | null = null;
   return {
     square: sq,
     torch: { path: torchPath, name: tp.name || "Front Slope", base: tb },
@@ -364,7 +367,10 @@ export function buildPlaces(w: World): Places {
     arena: venue(/Areena/i) ?? null,
     sauna: f.venues.find((v) => v.kind === "sauna") ?? null,
     barRoute: route.length ? route : [sq],
-    barWalk: barWalk(w, route.length ? route : [sq]),
+    get barWalk() {
+      walk ??= barWalk(w, walkRoute);
+      return walk;
+    },
     bus: { path: bus, stop, wid: drive.wid },
     hotels: hotels.length ? hotels : [[village.x, village.z]],
     santa,

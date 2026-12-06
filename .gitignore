@@ -20,5 +20,6 @@ __pycache__/
 
 # local notes and tooling
 PLAN.md
-.claude/
+.claude/*
+!.claude/skills/
 .DS_Store

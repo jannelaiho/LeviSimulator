@@ -36,8 +36,10 @@ Things to know before changing code:
 
 ## Never do these
 
-- **Never merge a pull request, publish a release or deploy.** No `wrangler deploy`, no `gh release create`,
-  no push to `main`. A person does these.
+- **Never merge a pull request, publish a release or deploy on your own initiative.** No `wrangler deploy`,
+  no `gh release create`, no push to `main`. These happen only when the person you are working for asks for
+  that action in the current session, and a go-ahead for one release or merge does not cover the next. When
+  asked to release, follow the `release` skill.
 - **Never read, print, copy or commit secrets.** That means `.env`, `.dev.vars` and the values of the
   production Worker's secrets. You may refer to a secret by name. Do not call Cloudflare account APIs.
 - **Never call the National Land Survey (NLS) API or run `tools/fetch_nls.py`.** That data was fetched once and
@@ -65,7 +67,8 @@ Things to know before changing code:
    example `fix: keep the camera free when standing on a roof or a car`. No body explaining the reasoning,
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests.
-5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it.
+5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it, or to
+   tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge button.
 6. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
    so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
    pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
@@ -90,8 +93,8 @@ npm run build
 for t in tests/*-unit.mjs; do node "$t" || exit 1; done
 ```
 
-Then the end-to-end tests, which play the built game in a browser against a local server
-(`npx wrangler dev`; see [game/tests/e2e/README.md](game/tests/e2e/README.md)):
+Then the end-to-end tests, which play the built game in a browser against a local server. The `e2e` skill has
+the procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has every setting and the list of tests.
 
 - **The tests that cover what you touched.** Find them by searching `tests/e2e/tests` for the feature.
 - **The smoke set:** `ONLY="sanity|ios|touch|feed|social" npm run test:e2e -- http://127.0.0.1:8787`
@@ -122,3 +125,12 @@ Prove logic with a unit test where that shows the same thing.
 `main` is released by publishing a GitHub Release tagged `vYYYY.MM.DD.N`, which triggers the deploy workflow.
 CI on pull requests and `main` type-checks and builds, and never deploys. Release notes are grouped as
 Features, Fixes, Technical improvements and Known issues.
+
+## Skills
+
+Procedures that are too long for this file live in `.claude/skills/` and load when their task comes up:
+
+| Skill | Use it when |
+|---|---|
+| `e2e` | Running end-to-end tests for a change, or working out why one failed |
+| `release` | Asked to merge a pull request or publish a release |

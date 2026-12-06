@@ -324,7 +324,8 @@ ok(
     oldBoth = 0,
     rooms = 0,
     tuikku = 0;
-  const both = [];
+  const both = [],
+    unseen = [];
   for (const v of f.venues) {
     const b = f.buildings.find((q) => q.venueId === v.id);
     const lay = L.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? area(b.points) : 0, own: /your hotel/i.test(v.name) });
@@ -335,21 +336,28 @@ ok(
       const lp = lay.points[Number(p.id.split(":").pop())];
       if (p.zone) zoned++;
       if (p.zone && /tuikku/i.test(v.name)) tuikku++;
-      let n = 0;
+      let n = 0,
+        outside = 0;
       for (let x = -6; x <= 6; x += 0.1)
         for (let z = -6; z <= 6; z += 0.1) {
           const qx = p.x + x,
             qz = p.z + z;
-          if (!L.pointReach(lp, qx, qz, S.SPOT_SLACK)) continue;
-          if (markStrength(Math.hypot(qx - p.x, qz - p.z), reachGap(p, qx, qz)) > 0) n++;
+          const s = markStrength(Math.hypot(qx - p.x, qz - p.z), reachGap(p, qx, qz));
+          if (!L.pointReach(lp, qx, qz, S.SPOT_SLACK)) {
+            if (s > 0) outside++;
+            continue;
+          }
+          if (s > 0) n++;
           if (markStrength(Math.hypot(qx - p.x, qz - p.z), Math.hypot(qx - p.ax, qz - p.az) - p.reach) > 0) oldBoth++;
         }
       if (n) both.push(`${v.name}: ${lp.label} (${n})`);
+      if (p.zone && !outside) unseen.push(`${v.name}: ${lp.label}`);
     }
   }
   ok(rooms > 30 && counters > 40 && zoned > 40, `room counters in every room built (${counters} in ${rooms} rooms, ${zoned} with a customer side)`);
   ok(tuikku > 0, `the panorama restaurant's counters are among them (${tuikku})`);
   ok(oldBoth > 0, `the old circle showed a mark where the order prompt shows (${oldBoth} grid points)`);
+  ok(unseen.length === 0, `every counter with a customer side shows its mark outside its zone${unseen.length ? `: not ${unseen.slice(0, 6).join("; ")}` : ""}`);
   ok(both.length === 0, `no room counter shows its mark where its prompt shows${both.length ? `: ${both.slice(0, 6).join("; ")}` : ""}`);
 }
 

@@ -17,7 +17,7 @@
  * lower id offers. Spatial audio through the game's AudioContext (audio.e): distance falloff, panning, muffled
  * through a door (one inside, one out), silent across different interiors.
  */
-import * as THREE from "three";
+import type * as THREE from "three";
 import { audio } from "../audio";
 import { voiceHook } from "../net/client";
 import type { Net } from "../net";
@@ -39,6 +39,8 @@ import {
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
 import { CallManager, type PhoneLike } from "./calls"; // (call)
+import { SPEAK_LEVEL } from "./speaking";
+import { TalkIcons } from "./talkIcon";
 
 export type VoiceMode = "ptt" | "open" | "listen";
 export type VoiceStatus = "off" | "starting" | "on" | "unavailable" | "resting" | "nomic" | "offline";
@@ -50,8 +52,10 @@ export interface VoiceOptions {
   active: () => boolean;
   /** outdoor door of an interior (world metres) */
   doorOf: (id: string) => { x: number; z: number } | null;
-  camera: THREE.Camera;
-  hudRoot: HTMLElement;
+  /** the game camera (indoors too): the speaking mark keeps a minimum size on screen */
+  camera: THREE.PerspectiveCamera;
+  /** a remote player's name tag in the interior we are in (the speaking mark rides on it) */
+  interiorTag: (id: number) => THREE.Sprite | null;
   /** the character being played (mutes are saved per character) */
   profileId: () => string;
   /** (call) the in-game phone (created after voice is installed: a getter) */
@@ -106,6 +110,8 @@ class Peer {
   an: AnalyserNode | null = null;
   buf: Float32Array<ArrayBuffer> | null = null;
   speaking = 0;
+  /** level of their voice as we hear it this frame (RMS 0..1), 0 when it does not reach us */
+  level = 0;
   connected = false;
   sentAt = performance.now();
   closed = false;
@@ -170,10 +176,11 @@ export class VoiceSystem {
   private backoff = new Map<number, number>();
   private announcedFor = "";
   private ui: VoiceUi;
-  private cues = new Map<number, HTMLDivElement>();
-  private cueRoot: HTMLDivElement;
+  /** the speaking mark over each heard player's name tag */
+  readonly icons: TalkIcons;
+  /** test levels standing in for received audio, by player id (debug handle only) */
+  private fakeLevels = new Map<number, number>();
   private tickT = 0;
-  private v = new THREE.Vector3();
   /** every SDP this client sent / received (debug + e2e privacy check) */
   readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
   /** (call) phone calls between two players in the room */
@@ -182,9 +189,12 @@ export class VoiceSystem {
   constructor(private o: VoiceOptions) {
     voiceHook.on = (m) => this.onMessage(m);
     if (this.settings.on) this.status = "starting"; // (voice2) listener by default: joins voice with the room
-    this.cueRoot = document.createElement("div");
-    Object.assign(this.cueRoot.style, { position: "fixed", inset: "0", pointerEvents: "none", overflow: "hidden", zIndex: "5" });
-    o.hudRoot.append(this.cueRoot);
+    this.icons = new TalkIcons({
+      remotes: o.net.remotes.map,
+      camera: o.camera,
+      level: (id) => this.levelOf(id),
+      interiorTag: o.interiorTag,
+    });
     this.ui = mountVoiceUi(this);
     this.calls = new CallManager(this, () => o.phone?.() ?? null, o.profileId); // (call)
     this.bindKeys();
@@ -284,6 +294,16 @@ export class VoiceSystem {
     return !!p && now - p.speaking < 300;
   }
 
+  /** level of a player's voice as it reaches us this frame (RMS 0..1) */
+  private levelOf(id: number): number {
+    return this.fakeLevels.get(id) ?? this.peers.get(id)?.level ?? 0;
+  }
+  /** Tests only: pretend a player's voice reaches us at this level (RMS 0..1), or null to go back to the real audio. */
+  simulateLevel(id: number, rms: number | null): void {
+    if (rms === null) this.fakeLevels.delete(id);
+    else this.fakeLevels.set(id, rms);
+  }
+
   // (call) ---------------------------------------------------------
   get net(): Net {
     return this.o.net;
@@ -341,8 +361,6 @@ export class VoiceSystem {
     this.sentTalker = -1;
     this.status = "off";
     this.ui.live(false, false);
-    for (const c of this.cues.values()) c.remove();
-    this.cues.clear();
     this.ui.refresh();
   }
 
@@ -503,6 +521,8 @@ export class VoiceSystem {
 
   private frame(): void {
     const now = performance.now();
+    // before the early returns: with voice off or out of a trip the peers are gone and the marks fade out
+    this.icons.update(now);
     const on = this.settings.on && this.status !== "off";
     if (!on) return;
     if (!this.o.active()) {
@@ -649,9 +669,6 @@ export class VoiceSystem {
     const st = this.o.getState();
     const ctx = audio.e?.ctx;
     const t = ctx?.currentTime ?? 0;
-    const cam = this.o.camera;
-    const w = innerWidth,
-      h = innerHeight;
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
       const call = id === this.calls.livePeer; // (call) the call partner: phone audio only, never doubled by the positional path
@@ -668,39 +685,15 @@ export class VoiceSystem {
           pn.positionZ.setTargetAtTime(g.z, t, 0.05);
         } else pn.setPosition(g.x, g.y, g.z);
       } else if (p.el && !p.el.muted) p.el.volume = call ? 1 : Math.min(1, k);
-      // speaking cue over their head
       let lvl = 0;
       if (p.an && p.buf) {
         p.an.getFloatTimeDomainData(p.buf);
         for (const v of p.buf) lvl += v * v;
         lvl = Math.sqrt(lvl / p.buf.length);
       }
-      p.speaking = lvl > 0.01 ? performance.now() : p.speaking;
-      const talking = performance.now() - p.speaking < 300 && k > 0;
-      const r = this.o.net.remotes.map.get(id);
-      let cue = this.cues.get(id);
-      if (talking && r?.visible) {
-        if (!cue) {
-          cue = document.createElement("div");
-          cue.className = "sub-cue vc-cue";
-          cue.textContent = "•))";
-          cue.style.color = "var(--paper, #fff)";
-          this.cueRoot.append(cue);
-          this.cues.set(id, cue);
-        }
-        this.v
-          .copy(r.head)
-          .setY(r.head.y + 0.45)
-          .project(cam);
-        if (this.v.z > 1 || this.v.z < -1) cue.style.display = "none";
-        else {
-          cue.style.display = "";
-          cue.style.transform = `translate(${((this.v.x * 0.5 + 0.5) * w).toFixed(1)}px, ${((-this.v.y * 0.5 + 0.5) * h).toFixed(1)}px) translate(-50%, -100%)`;
-        }
-      } else if (cue) {
-        cue.remove();
-        this.cues.delete(id);
-      }
+      p.speaking = lvl > SPEAK_LEVEL ? performance.now() : p.speaking;
+      // only a voice that reaches us marks the speaker: out of earshot (gain 0) counts as silence, a call partner is heard
+      p.level = k > 0 || call ? lvl : 0;
     }
   }
 
@@ -812,8 +805,6 @@ export class VoiceSystem {
     if (bye) this.o.net.client.send(["d", id, "b"]);
     if (backoffMs && id === this.calls.livePeer) backoffMs = Math.min(backoffMs, 3000); // (call) reconnect a call quickly
     if (backoffMs) this.backoff.set(id, performance.now() + backoffMs);
-    this.cues.get(id)?.remove();
-    this.cues.delete(id);
     this.ui.refresh();
   }
 

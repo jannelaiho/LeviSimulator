@@ -374,6 +374,11 @@ export class InteriorSystem {
     return e;
   }
 
+  /** a remote player's name tag in the interior we are in, while they are drawn here */
+  remoteTag(id: number): THREE.Sprite | null {
+    return this.remotePoses.get(id)?.tag ?? null;
+  }
+
   /** For the sim (SimWorld.interior). */
   interiorWorld(id: string): InteriorWorld | null {
     return this.entry(id)?.iw ?? null;

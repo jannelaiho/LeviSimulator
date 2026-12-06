@@ -390,7 +390,8 @@
         "game/src/ui/choiceWheel.ts",
         "game/src/ui/choiceLayout.ts",
         "game/src/world/spots.ts",
-        "game/src/world/spots.feature.ts"
+        "game/src/world/spots.feature.ts",
+        "game/src/world/props.ts"
       ]
     },
     "skirob": {

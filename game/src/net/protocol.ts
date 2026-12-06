@@ -208,6 +208,18 @@ export const PING_LABEL_MAX = 40;
 export const PING_MIN_MS = 20_000;
 export const PING_RANGE_CM = 30_000;
 
+/**
+ * A "meet here" ping is about where its sender is: within PING_RANGE_CM of their last state, or, inside a building
+ * (that state is in the interior's own coordinates), of where they last stood outdoors, which is that building's
+ * door. A sender never seen outdoors this session cannot ping from inside. The message itself is unchanged.
+ */
+export function pingInRange(s: WireState | null, lastOut: readonly [number, number] | null | undefined, x: number, z: number): boolean {
+  if (!s) return false;
+  const ax = s[11] ? lastOut?.[0] : s[0],
+    az = s[11] ? lastOut?.[1] : s[2];
+  return ax !== undefined && az !== undefined && Math.hypot(ax - x, az - z) <= PING_RANGE_CM;
+}
+
 /** Co-op quest messages (src/quests/coop.ts): data[0] is always the group's host id. */
 export const QUEST_OPS = ["open", "roster", "join", "leave", "done", "pass", "mark", "prog"] as const;
 export type QuestOp = (typeof QUEST_OPS)[number];

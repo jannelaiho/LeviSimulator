@@ -1,12 +1,13 @@
 // Node unit checks for the sim side of a taxi booked to another player (src/sim/vehicle.ts "moveTaxiDrop" and
-// "taxiTargetGone"): the drop and the fare follow them until you get in, and their leaving cancels or refunds.
+// "taxiTargetGone"): the drop and the fare follow them until you get in, and their leaving cancels or refunds; and
+// the server's check that a "meet me here" ping (which offers everyone a trip) is near its sender (pingInRange).
 //   node tests/meetup-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export { applyDriveCommand, driveOf, taxiDropOpen, taxiFee } from "./src/sim/vehicle.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export { applyDriveCommand, driveOf, taxiDropOpen, taxiFee } from "./src/sim/vehicle.ts"; export { pingInRange, PING_RANGE_CM } from "./src/net/protocol.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +18,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, applyDriveCommand, driveOf, taxiDropOpen, taxiFee } = M;
+const { newState, applyDriveCommand, driveOf, taxiDropOpen, taxiFee, pingInRange, PING_RANGE_CM } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -119,6 +120,20 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
   const s = booked("riding", 1, { arrive: true, fee: 0 });
   drive(s, { a: "taxiTargetGone", who: "Aino" });
   ok(driveOf(s).taxi.phase === "riding" && s.stats.money === 100, "the arrival taxi is not cancelled");
+}
+
+// ---- "meet me here" pings (worker/room.ts): the message is unchanged, so old and new clients send the same thing
+{
+  // WireState: [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior] (cm)
+  const st = (x, z, interior = "") => [x, 0, z, 0, 0, 0, 0, 0, 0, 0, 0, interior];
+  const door = [120_000, -40_000];
+  ok(pingInRange(st(100_000, -40_000), null, 100_500, -40_000), "outdoors: a ping a few metres away goes out");
+  ok(!pingInRange(st(100_000, -40_000), null, 100_000 + PING_RANGE_CM + 100, -40_000), "outdoors: one further than PING_RANGE_CM does not");
+  // inside, the state is in the interior's own small coordinates; the client pings its venue's door
+  ok(pingInRange(st(300, 150, "bar12:main"), door, 120_300, -40_000), "inside: a ping at the door you came in by goes out");
+  ok(!pingInRange(st(300, 150, "bar12:main"), door, 400_000, 300_000), "inside: a ping anywhere else on the map does not (it used to)");
+  ok(!pingInRange(st(300, 150, "bar12:main"), null, 120_300, -40_000), "inside, never seen outdoors this session: no ping");
+  ok(!pingInRange(null, door, 120_300, -40_000), "no state yet: no ping");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

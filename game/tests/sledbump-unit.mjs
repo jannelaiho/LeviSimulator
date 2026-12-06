@@ -6,7 +6,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/sledhill/proto.ts"; export { sledToWire } from "./src/sledhill/wire.ts"; export { F, MODES, validQuest, QUEST_OPS } from "./src/net/protocol.ts";`,
+    contents: `export * from "./src/sledhill/proto.ts"; export { sledToWire } from "./src/sledhill/wire.ts"; export { F, MODES, validQuest, QUEST_OPS } from "./src/net/protocol.ts"; export { QUEST_BY_ID } from "./src/quests/defs.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { SLED_QID, SLED_R, BUMP_MAX, BUMP_RANGE_CM, BUMP_GAP_MS, BUMP_LAG_M, BUMP_LEAD_MAX_M, validSledBump, bumpPush, onSled, sledToWire, F, MODES, validQuest } = M;
+const { SLED_QID, SLED_R, BUMP_MAX, BUMP_RANGE_CM, BUMP_GAP_MS, BUMP_LAG_M, BUMP_LEAD_MAX_M, validSledBump, bumpPush, onSled, sledToWire, F, MODES, validQuest, QUEST_BY_ID } = M;
 
 let bad = 0;
 const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
@@ -87,9 +87,9 @@ ok(v("mark", D(2, -300, 0), A, st(20, 0)), "server: closer than 30 cm the direct
 const far = ["mark", SLED_QID, [2, 1200, 0]];
 ok(!!validQuest(...far), "an old server relays the message (a quest op, a valid quest id, small ints)");
 ok(!bumpPush(cur(300, 0), 0, 0, 0, 0, 1200, 0), "a push relayed unchecked by an old server from a sled 300 m away: refused on arrival");
-// an old client: "sled" is not a quest id any older client handles, so its quest code drops the message unread;
-// it never sends one either, so a new server only ever sees these from new clients
-ok(SLED_QID === "sled" && /^[a-z0-9_]{1,24}$/.test(SLED_QID), "the quest id is a valid one an old client has no handler for");
+// an old client: its quest code (src/quests/coop.ts receive) drops a quest id that is not in QUEST_BY_ID; it never
+// sends one either, so a new server only ever sees these from new clients
+ok(!QUEST_BY_ID.has(SLED_QID), `an old client's quest table has no "${SLED_QID}": it drops the message unread`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

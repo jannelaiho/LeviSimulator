@@ -28,7 +28,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { vesselOf, consumeKind, actDur, heldAt, canPlay, newAct, ActQueue, RELEASE_AT, GRIP_AT, GIVE_S, TAKE_S } = M;
+const { vesselOf, consumeKind, actDur, heldAt, canPlay, drinkTilt, newAct, ActQueue, RELEASE_AT, GRIP_AT, GIVE_S, TAKE_S } = M;
 const { VESSEL, ACT, HANDS_QID, validHands, handsToWire, handsFromWire, handPose, validQuest, ITEMS, POCKET, GiveNet, noteHand, HAND_RING } = M;
 
 let bad = 0;
@@ -116,6 +116,9 @@ ok(!canPlay(G({ fighting: true })) && !canPlay(G({ down: true })) && !canPlay(G(
 const lugeSrc = readFileSync(new URL("../src/interiors/clubFx.ts", import.meta.url), "utf8");
 const luge = lugeSrc.slice(lugeSrc.indexOf('case "luge"'), lugeSrc.indexOf("return true", lugeSrc.indexOf('case "luge"')));
 ok(consumeKind("jaalasi") === "drink" && luge.includes('item: "jaalasi"') && !/startAnim\(/.test(luge), "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation");
+const tiltOut = { tilt: 0, head: 0 };
+const shotTip = drinkTilt(VESSEL.shot, tiltOut).tilt;
+ok(drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt, "drink tilt fills the caller's object (no allocation per frame); a shot tips further than a mug");
 
 // ---------------------------------------------------------------- poses
 {

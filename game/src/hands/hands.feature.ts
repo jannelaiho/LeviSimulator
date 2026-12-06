@@ -38,8 +38,16 @@ export default defineFeature("hands", {
     const local = new LocalHands({
       getState: ctx.state,
       bodies: () => ctx.npcs.bodies,
-      rightHand: () => ({ cup: av.hold.cup, weapon: av.hold.weapon || !!av.hold.gun }),
-      fight: () => ({ swing: !!av.fight?.swing, down: (av.fight?.downT ?? 0) > 0 }),
+      rightHand: (o) => {
+        o.cup = av.hold.cup;
+        o.weapon = av.hold.weapon || !!av.hold.gun;
+        return o;
+      },
+      fight: (o) => {
+        o.swing = !!av.fight?.swing;
+        o.down = (av.fight?.downT ?? 0) > 0;
+        return o;
+      },
       roomAnim: () => interiors.playerAnim,
       send: (data) => net.sendQuest("pass", HANDS_QID, data),
     });

@@ -14,14 +14,23 @@ import { VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
 import type { HandCue } from "./cue";
 
+export interface RightHand {
+  cup: boolean;
+  weapon: boolean;
+}
+export interface FightNow {
+  swing: boolean;
+  down: boolean;
+}
+
 export interface LocalHandsDeps {
   getState(): SimState;
   /** NPCs near the player (src/npc NpcSystem.bodies) */
   bodies(): readonly Body[];
-  /** right hand busy: a carried drink / an improvised weapon in it */
-  rightHand(): { cup: boolean; weapon: boolean };
-  /** brawling: a swing is being thrown / knocked down */
-  fight(): { swing: boolean; down: boolean };
+  /** right hand busy: a carried drink / an improvised weapon in it (called every frame: fill `out`, do not allocate) */
+  rightHand(out: RightHand): RightHand;
+  /** brawling: a swing is being thrown / knocked down (called every frame: fill `out`) */
+  fight(out: FightNow): FightNow;
   /** indoors: an animation that owns the whole body (dancing, singing, sleeping…), "" = none */
   roomAnim(): string;
   /** announce an action to the room (false = offline / over the budget: nothing to do) */
@@ -35,6 +44,8 @@ const CUP = VESSEL.glass;
 
 const GATE: GateIn = { mode: "", speed: 0, grounded: true, fighting: false, down: false, busy: false };
 const FRAME: HandFrame = { yaw: 0, turn: true };
+const RIGHT: RightHand = { cup: false, weapon: false };
+const FIGHT: FightNow = { swing: false, down: false };
 
 export class LocalHands {
   readonly q = new ActQueue();
@@ -60,7 +71,7 @@ export class LocalHands {
     this.hints(s);
     if (paused) return;
     const p = s.player;
-    const f = this.d.fight();
+    const f = this.d.fight(FIGHT);
     const g = GATE;
     g.mode = p.mode;
     g.speed = Math.abs(p.speed);
@@ -78,7 +89,7 @@ export class LocalHands {
     const a = this.q.cur;
     if (!a || busy) return null;
     FRAME.yaw = yaw;
-    FRAME.turn = turn && !this.d.rightHand().weapon;
+    FRAME.turn = turn && !this.d.rightHand(RIGHT).weapon;
     return handPose(t, a, FRAME);
   }
 
@@ -160,7 +171,7 @@ export class LocalHands {
   /** The hand to use: the right one unless it already holds something else (a carried drink, a weapon). */
   private sideFor(carried: boolean): number {
     if (carried) return 1;
-    const r = this.d.rightHand();
+    const r = this.d.rightHand(RIGHT);
     return r.weapon || r.cup ? -1 : 1;
   }
 

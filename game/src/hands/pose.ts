@@ -1,0 +1,156 @@
+/**
+ * Upper-body poses for hand actions, layered on whatever the body is already doing (standing, walking, seated, on a
+ * lift, indoors): one arm reaches out to hand something over or take it, brings food up in bites, raises and tilts a
+ * drink. The same code poses the local avatar, remote players and NPCs. Legs and hips are left alone; it does not
+ * decide when to play (./timing.ts) and changes no game state.
+ */
+import type { HandPose, Pose } from "../npc/rig";
+import { bitesOf, drinkTilt, heldAt, type Act } from "./timing";
+import { VESSEL } from "./proto";
+
+interface Arm {
+  sh: number;
+  el: number;
+  out: number;
+  tw: number;
+}
+/** arm targets: hand held out at chest height / at the chest / at the hip pocket / at the mouth / food ready */
+const REACH: Arm = { sh: 1.15, el: 0.45, out: 0.1, tw: 0.15 };
+const CHEST: Arm = { sh: 0.55, el: 1.6, out: 0.18, tw: 0.3 };
+const POCKET: Arm = { sh: -0.15, el: 0.75, out: 0.3, tw: -0.25 };
+const MOUTH: Arm = { sh: 1.18, el: 2.35, out: 0.05, tw: 0.42 };
+const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
+/** the arm the pose starts from (copied from the base pose every call: no allocation) */
+const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
+const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const smooth = (t: number) => {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+};
+function mix(out: Arm, a: Arm, b: Arm, k: number): Arm {
+  out.sh = a.sh + (b.sh - a.sh) * k;
+  out.el = a.el + (b.el - a.el) * k;
+  out.out = a.out + (b.out - a.out) * k;
+  out.tw = a.tw + (b.tw - a.tw) * k;
+  return out;
+}
+const wrap = (a: number) => a - Math.round(a / (Math.PI * 2)) * Math.PI * 2;
+
+/** Options for one call. Reused by the callers (keep one object, fill it per frame). */
+export interface HandFrame {
+  /** the body's own yaw (rad), to turn towards Act.face */
+  yaw: number;
+  /** may the whole body turn (standing, not seated / walking): else only the shoulders and the head */
+  turn: boolean;
+}
+
+/** How much the action is "on" (turn to face, head): eases in and out over a quarter second. */
+function envelope(a: Act): number {
+  if (a.kind === "offer") return smooth(a.t / 0.3);
+  return smooth(a.t / 0.25) * smooth((a.dur - a.t) / 0.25);
+}
+
+/**
+ * Layer action `a` onto pose `p` (already holding the body's own pose). Returns the pose smoothing rate to use.
+ */
+export function handPose(p: Pose, a: Act, f: HandFrame): number {
+  const L = a.side < 0;
+  const hp = p as HandPose;
+  _rest.sh = L ? p.shL : p.shR;
+  _rest.el = L ? p.elbowL : p.elbowR;
+  _rest.out = L ? p.armOutL : p.armOutR;
+  _rest.tw = L ? p.twistL : p.twistR;
+  const u = a.t / a.dur;
+  let tilt = 0;
+  let head = 0;
+  let arm: Arm = _rest;
+  switch (a.kind) {
+    case "offer": {
+      arm = mix(_a, _rest, REACH, smooth(a.t / 0.35));
+      arm.sh += 0.03 * Math.sin(a.t * 2.1);
+      head = 0.1;
+      break;
+    }
+    case "give": {
+      // reach out (unless the hand is already out from an offer), hold a beat, let go with a little push, back
+      const r = u < 0.6 ? (a.out ? 1 : smooth(u / 0.35)) : 1 - smooth((u - 0.6) / 0.4);
+      arm = mix(_a, _rest, REACH, r);
+      arm.sh += 0.1 * smooth((u - 0.45) / 0.12) * (1 - smooth((u - 0.6) / 0.15));
+      head = 0.12 * r;
+      break;
+    }
+    case "take": {
+      if (u < 0.55) arm = mix(_a, _rest, REACH, smooth(u / 0.35));
+      else if (u < 0.78) arm = mix(_a, REACH, CHEST, smooth((u - 0.55) / 0.23));
+      else if (a.pocket && u < 0.9) arm = mix(_a, CHEST, POCKET, smooth((u - 0.78) / 0.12));
+      else if (a.pocket) arm = mix(_a, POCKET, _rest, smooth((u - 0.9) / 0.1));
+      else arm = mix(_a, CHEST, _rest, smooth((u - 0.78) / 0.22));
+      head = 0.15 * (1 - smooth((u - 0.6) / 0.3));
+      break;
+    }
+    case "eat": {
+      // up to the chest, then bites: up to the mouth (head dips to meet it), chew, down a little; then lower
+      const n = bitesOf(a.style);
+      const b0 = 0.14, b1 = 0.86;
+      if (u < b0) arm = mix(_a, _rest, READY, smooth(u / b0));
+      else if (u < b1) {
+        const c = ((u - b0) / (b1 - b0)) * n;
+        const up = Math.sin(Math.PI * clamp((c - Math.floor(c)) * 1.25, 0, 1));
+        arm = mix(_a, READY, MOUTH, up * up * (3 - 2 * up));
+        head = 0.14 * up + 0.04 * Math.sin(a.t * 14) * (1 - up);
+        if (up > 0.85) p.expr = 1;
+      } else arm = mix(_a, READY, _rest, smooth((u - b1) / (1 - b1)));
+      break;
+    }
+    case "drink": {
+      // raise, tip it up (and the head back with it), lower; a shot is thrown back, a mug just sipped
+      const { tilt: tmax, head: hmax } = drinkTilt(a.style);
+      const up = u < 0.3 ? smooth(u / 0.3) : u < 0.72 ? 1 : 1 - smooth((u - 0.72) / 0.28);
+      const tip = smooth((u - 0.22) / 0.18) * (1 - smooth((u - 0.62) / 0.16));
+      arm = mix(_a, _rest, MOUTH, up);
+      tilt = tmax * tip + 0.25 * up;
+      head = -hmax * tip;
+      arm.sh += 0.12 * tip;
+      break;
+    }
+  }
+  if (L) {
+    p.shL = arm.sh;
+    p.elbowL = arm.el;
+    p.armOutL = arm.out;
+    p.twistL = arm.tw;
+  } else {
+    p.shR = arm.sh;
+    p.elbowR = arm.el;
+    p.armOutR = arm.out;
+    p.twistR = arm.tw;
+    // the right hand draws the thing itself (a carried drink included), so the plain carried cup steps aside
+    p.cup = false;
+  }
+  p.headPitch += head;
+  hp.held = heldAt(a.kind, a.t, a.dur, a.pocket) ? a.vessel : 0;
+  hp.heldL = L;
+  hp.heldTilt = tilt;
+  // turn to face whoever is on the other side of the hand-over
+  if (Number.isFinite(a.face)) {
+    const w = envelope(a);
+    const rel = wrap(a.face - f.yaw);
+    if (f.turn) p.rootYaw = rel * w;
+    else {
+      const tw = clamp(rel, -0.6, 0.6);
+      p.torsoYaw += tw * w;
+      p.headYaw += clamp(rel - tw, -0.5, 0.5) * w;
+    }
+  }
+  return a.kind === "drink" && a.style === VESSEL.shot ? 26 : 18;
+}
+
+/** Clear the hand channels (a pose object shared between characters). */
+export function clearHeld(p: Pose): void {
+  const hp = p as HandPose;
+  hp.held = 0;
+  hp.heldL = false;
+  hp.heldTilt = 0;
+}

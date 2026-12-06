@@ -52,6 +52,12 @@ To test a specific commit without touching your working tree, build it in a git 
 `wrangler dev` from that worktree's `game/` directory; pass `--persist-to <dir>` to keep the server's state
 (rooms, feed) out of the way.
 
+## Sharing a machine
+
+`sh tests/e2e/gate.sh <command>` runs a browser script once one of a few machine-wide slots is free
+(`E2E_GATE_SLOTS`, default 3). Use it for every script that opens a browser when more than one person or agent
+tests on the same machine.
+
 ## Run one test
 
 ```sh

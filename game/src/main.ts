@@ -989,6 +989,7 @@ async function main(): Promise<void> {
   if (ride) crime.guns.busy = () => ride.riding; // (shoot) no aiming / firing a gun from the saddle
   if (ride) brawl.busy = () => ride.riding; // (deerhit) no punches / kicks / shoves from the saddle
   impacts.ride = ride; // (deerhit) the ridden reindeer knocks people over (src/drive/impacts.ts ridePeople)
+  host.provide("ride", ride);
   // (sled) the sled hill east of Lastenmaa (src/sledhill). After ride: chains avatar.emote; sets net.sledBits, the stepSki hook
   const sledHill = SLEDHILL_ENABLED
     ? new SledHill({
@@ -1004,6 +1005,7 @@ async function main(): Promise<void> {
         busy: () => !!ride?.riding || !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
       })
     : null;
+  host.provide("sledHill", sledHill);
   // (join) ski bus line + tour coach rides (src/bus), torch / sparkler / aurora / clap (src/events/join.ts). After sledHill: chains avatar.emote and remoteSled.pose; sets net.joinBits
   const join = JOIN_ENABLED
     ? mountJoin({

@@ -1,7 +1,7 @@
 /**
  * Interaction marks: a small quiet sign over the places near the player where E does something (a counter, a
  * machine, a lift gate, a game, a board, a door), so they are easy to find. Purely local and purely visual; it
- * never decides what E does. Hidden while anything covers the game or the player moves fast.
+ * never decides what E does. Hidden while anything covers the game or the player is carried or skis fast.
  */
 import * as THREE from "three";
 import type { SimState } from "../sim";
@@ -12,7 +12,7 @@ import type { InteriorSystem } from "../interiors";
 import type { PointKind } from "../interiors/layout";
 import { markerCtx, markerMode } from "../ui/markers";
 import { interactionPoints, type InteractionPoint, type PointSources } from "./points";
-import { MARKS, selectMarks, type MarkPick, type MarkView as SelView } from "./select";
+import { MARKS, selectMarks, tooFast, type MarkPick, type MarkView as SelView } from "./select";
 import { MarkView, cellOf } from "./view";
 
 /** metres above the ground (outdoors) or the floor (indoors) the mark floats: just over a head */
@@ -29,12 +29,6 @@ const REBUILD_S = 2;
 const LIFTS_S = 2;
 /** fade rate (1/s) */
 const FADE = 7;
-/**
- * Faster than this (m/s) the marks would be noise, whatever carries you: skis, a reindeer or a tour sled (those
- * keep mode "walk" and set the speed), or a sprint (7.8 m/s). A walk is 3 m/s. At the wheel nothing is usable.
- */
-const FAST = 5.5;
-const FAST_CAR = 3;
 /** with this much cash an ATM is no help (drawn dimmer) */
 const CASH_ENOUGH = 60;
 /** a vending machine's cheapest can, about */
@@ -68,6 +62,8 @@ export interface MarkSources {
   questMarks(out: Float32Array): number;
   /** a menu, the phone, a wheel or a board covers the game */
   covered(): boolean;
+  /** on a reindeer, a tour sled or a sled hill sled */
+  carried(): boolean;
 }
 
 interface Slot {
@@ -208,7 +204,7 @@ export class Marks {
     if (s.blackout) return "blackout";
     const p = s.player;
     if (p.mode === "lift" || p.mode === "crashed") return "riding";
-    if (Math.abs(p.speed) > (p.mode === "drive" ? FAST_CAR : FAST)) return "fast";
+    if (tooFast(p.mode, p.speed, this.o.carried())) return "fast";
     return "";
   }
 

@@ -103,8 +103,9 @@ export interface SocialOptions {
   /** a minigame has the keyboard (don't nag) */
   busy?: () => boolean;
   /**
-   * Another part of the game uses this key here right now (B brushes the car you stand at, K is the car radio): the
-   * line then leaves the key alone, because a line can appear at any moment, unasked, while the player is using it.
+   * Another part of the game uses this key here right now (B brushes the car you stand at, K is the car radio): a
+   * meet-up line then leaves the key alone, because it can appear at any moment, unasked, while the player is using
+   * it. Other lines keep K as they always had it, so an invite at the wheel can still be declined or muted.
    */
   keyBusy?: (code: string) => boolean;
   /** close the phone (after "Go") */
@@ -401,7 +402,7 @@ export class SocialSystem {
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
     if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
-    if (this.o.keyBusy?.(code)) return false;
+    if (l.kind === "meet" && this.o.keyBusy?.(code)) return false;
     if (e.repeat) return true;
     const s = this.o.getState();
     if (l.kind === "meet" && code !== "KeyK") return (this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true); // (meetup)

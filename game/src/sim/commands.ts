@@ -8,7 +8,8 @@ import { clamp, pick, toast, quip, skipTime } from "./state"; // (clock) skipTim
 import { sleep } from "./stats";
 import { applyDriveCommand } from "./vehicle";
 import { applyBrawlCommand, bannedAt, thrownOutOf } from "./brawl"; // (barfight) thrownOutOf
-import { applyCarryCommand, buyToHand } from "./carry";
+import { applyCarryCommand, buyToHand, noteHand } from "./carry";
+import { consumeKind } from "../hands/timing";
 import { applyCrimeCommand } from "./crime";
 import { applyPeeCommand } from "./pee";
 import { applyMinigameCommand } from "./minigames"; // (outgames)
@@ -288,6 +289,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
     st.xcSkis = xcKind;
     noteRental(s, xcKind); // (skis)
   }
+  noteHand(s, consumeKind(id) ?? "take", id);
   let line = line0 + pick(s, def.lines); // (xc) line0: ski swap note
   if (before < 50 && st.intox >= 50) line += " You feel AMAZING. Your skiing is probably fine. (It is not.)";
   else if (before < 75 && st.intox >= 75) line += " The room is doing a slow-motion slalom.";

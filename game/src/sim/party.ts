@@ -5,7 +5,7 @@
  * Plain serialisable state on SimState.party (optional: old saves lack it). No three.js.
  */
 import { HAPPY, happyHour, ITEMS } from "./items";
-import { SIPS } from "./carry";
+import { noteHand, SIPS } from "./carry";
 import { venueStyle } from "./venueStyle"; // (venues)
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { ItemId, SimState, SimWorld } from "./types";
@@ -119,6 +119,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       st.money -= 40;
       st.intox = clamp(st.intox + 6, 0, 100);
       st.fun += 12 + 6 * sweet(st.intox);
+      noteHand(s, "drink", "beer");
       P.cheerSeq++;
       countDrink(s, true, v?.id ?? null, v?.name);
       return say(pick(s, [
@@ -149,6 +150,7 @@ export function partyAct(s: SimState, a: PartyAction, w: SimWorld): void {
       st.money -= 12;
       st.intox = clamp(st.intox + 10, 0, 100);
       countDrink(s, true, v?.id ?? null, v?.name);
+      noteHand(s, "drink", "shot");
       const r = rand(s);
       if (r < 1 / 6) {
         st.fun += 12;
@@ -240,6 +242,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
           st.intox = clamp(st.intox + 8, 0, 100);
           st.fun += 3;
           countDrink(s, true, null);
+          noteHand(s, "drink", "shot");
         } else st.fun += sh.fun ?? 0;
       }
     }
@@ -260,6 +263,7 @@ export function tickParty(s: SimState, w: SimWorld, dt: number): void {
     st.intox = clamp(st.intox + 8, 0, 100);
     c.oppIntox += 9 + rand(s) * 5;
     countDrink(s, true, null);
+    noteHand(s, "drink", "shot");
     const youOut = st.intox >= 80 || (st.intox > 60 && rand(s) < (st.intox - 60) * 0.012);
     const oppOut = c.oppIntox >= c.oppTol;
     if (oppOut && !youOut) {

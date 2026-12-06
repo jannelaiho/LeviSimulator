@@ -70,6 +70,26 @@ export interface CarryState {
   emptyT: number;
   /** (bum) who you asked for a cigarette lately, the answer to show (sim/bum.ts); absent until the first ask */
   bum?: import("./bum").BumState;
+  /** render hint: what the hands just did (src/hands plays it), see noteHand(); absent until the first */
+  act?: HandHints;
+}
+
+export type HandHintKind = "eat" | "drink" | "give" | "take";
+/** The last few hand actions: seq counts them, ring[seq % HAND_RING] = "kind:item" (an item id, "cig", "eur", …). */
+export interface HandHints {
+  seq: number;
+  ring: string[];
+}
+export const HAND_RING = 4;
+
+/**
+ * Note that the player ate / drank / handed over / was handed `item` just now, for the renderer to animate (the
+ * effect has already been applied). Several in one tick are all kept (up to HAND_RING).
+ */
+export function noteHand(s: SimState, kind: HandHintKind, item: string): void {
+  const h = (carryOf(s).act ??= { seq: 0, ring: [] });
+  h.seq++;
+  h.ring[h.seq % HAND_RING] = `${kind}:${item}`;
 }
 
 /** use: sip (or smoke when smoke / no drink) · drop: pick up what is in reach, else put down · put: put down only (never picks up; a cigarette before the skis) */
@@ -135,6 +155,7 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
   if (id === "smokes") {
     st.money -= price;
     c.cigs += CIGS_PER_PACK;
+    noteHand(s, "take", "pack");
     say(s, `${pick(s, def.lines)} (${c.cigs} in the pack. Hold Q with empty hands to light one — outside, please.)`);
     return true;
   }
@@ -147,6 +168,7 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
   const swap = c.hand ? " The bartender takes your empty glass with a sigh." : "";
   c.hand = { item: id, sips: n, total: n };
   c.emptyT = 0;
+  noteHand(s, "take", id);
   const how = id === "kuohari" ? "Q: pop it (stand back) · hold Q: put it down." : id === "flask" ? "Q: a nip · hold Q: put it down. A Lapland survival tool." : "Q: sip · hold Q: put it down. Take-away terrace culture!";
   say(s, `${def.name}, to go.${swap} ${how}`, "good");
   return true;
@@ -217,6 +239,7 @@ function sip(s: SimState): void {
   h.sips--;
   c.sipT = SIP_T;
   c.sipSeq++;
+  noteHand(s, "drink", h.item);
   if (p.mode === "lift" && h.sips === h.total - 1 && rand(s) < 0.5) toast(s, "A drink on the chairlift. The Alps could never.", "drunk");
   if (h.sips === 0) {
     let line = pick(s, def.lines);

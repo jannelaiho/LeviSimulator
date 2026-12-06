@@ -82,8 +82,9 @@ the verdict, the findings and the limits of the review.
 - **Blocking** means a bug a player or another developer would hit, a broken rule from `CLAUDE.md`, a test
   that does not test what it claims, or a description that misstates what was verified. Everything else is
   non-blocking.
-- **Report at most five non-blocking findings,** the ones most worth fixing. Leave out style, naming, long
-  lines, commit-message quibbles and anything a formatter or linter would catch.
+- **Every non-blocking finding must be meaningful:** something a developer would choose to fix once told.
+  There is no limit on how many. Leave out style, naming, long lines, commit-message quibbles and anything a
+  formatter or linter would catch.
 - Give each finding a concrete trigger. "Might be fragile" is not a finding; find the case or leave it out.
 - If you found nothing, say so in one line. Do not pad.
 

@@ -20,7 +20,7 @@
 // ---- Held back: off in production until the feature is finished
 
 /** Open-area dressing (src/world/openYards): seeded furniture and life in courtyards, squares, car parks and village gaps. */
-export const YARDS_ENABLED: boolean = false;
+export const YARDS_ENABLED: boolean = true;
 /** Worn winter street surfaces (src/world/streets.ts: wear map and road shader layer). */
 export const STREETS_ENABLED: boolean = true;
 /** Tuikkuu, the panorama restaurant on the fell's north shoulder (src/world/tuikku.ts, src/interiors/tuikku.ts, src/tuikku). Off = the plain venue building. */

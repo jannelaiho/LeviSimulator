@@ -10,7 +10,7 @@ try {
   const page = watchErrors(await ctx.newPage());
   await boot(page);
   const A = page;
-  if (!(await A.evaluate(() => !!window.__leviThings))) await skipFlagOff(browser, "things")
+  if (!(await A.evaluate(() => !!window.__leviThings))) await skipFlagOff(browser, "things");
   const tp = (x, z, yaw) => A.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
   /** stand d m in front of (x, z) along direction a, facing it */

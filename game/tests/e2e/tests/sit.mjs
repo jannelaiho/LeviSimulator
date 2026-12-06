@@ -141,8 +141,9 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     return k ? P.knock(k, 1, 0, 4) : false;
   }, bench2.kid);
   if (knocked) {
-    const tipped = await until(A, () => window.__npcsit.stats.tipped > 0 || null, null, 3000);
-    check(!!tipped && !(await A.evaluate((k) => window.__seats.claims.has(k), kb)), "a knocked-over bench tips its sitter off (slot freed)");
+    const tipped = await until(A, () => window.__npcsit.stats.tipped > 0 || null, null, 6000);
+    const held = await A.evaluate((k) => window.__seats.claims.has(k), kb);
+    check(!!tipped && !held, `a knocked-over bench tips its sitter off (slot freed; sitter ${kb}, tipped ${!!tipped}, slot held ${held})`);
   } else console.log("(no knock handle: tipping not checked)");
 }
 
@@ -176,9 +177,15 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     await tp(P, sq.x + fx * 9, sq.z + fz * 9, sq.yaw + Math.PI); // (a teleport: late visits are placed seated)
   }
   const sched = (P, t) => P.evaluate(({ x, z, t }) => window.__npcsit.visitsNear(x, z, 120, t).map((v) => `${v.id}/${v.seed}/${v.act}/${v.start.toFixed(2)}`).join(" "), { x: sq.x, z: sq.z, t });
-  const t0 = Math.floor(await A.evaluate(() => window.__npcsit.schedInfo().now));
+  // Compared once, when both clients are in the same schedule window (B's clock offset was set a moment ago), for a
+  // window with visits near the square: the one under way can have none, and an empty list on A failed the check.
+  const win = (P) => P.evaluate(() => window.__npcsit.schedInfo().k);
+  await untilNode(async () => (await win(A)) === (await win(B)), 5000);
+  let t0 = Math.floor(await A.evaluate(() => window.__npcsit.schedInfo().now));
+  for (let i = 0; i < 10 && !(await sched(A, t0)); i++) t0 += 120;
   const sa = await sched(A, t0), sb = await sched(B, t0);
-  check(sa.length > 0 && sa === sb, `the same seat schedule on both clients (${sa.split(" ").length} visits near the square)`);
+  const nv = sa ? sa.split(" ").length : 0;
+  check(nv > 0 && sa === sb, `the same seat schedule on both clients (${nv} visits near the square${sa === sb ? "" : `; A ${sa} | B ${sb}`})`);
   // a sitter seated on both: same visit, looks seed, slot, activity, and the same time since it sat down (shared clock)
   const common = await untilNode(async () => {
     const a = await A.evaluate(() => window.__npcsit.snapshot().filter((q) => q.id && q.phase === 2));

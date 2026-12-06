@@ -1,19 +1,14 @@
 /**
- * (join) The village ski bus line ("Skibussi 1"): route + timetable, pure functions of the road data and the
- * shelter positions. Every client builds the same line, and the timetable is a function of the shared clock
- * (src/bus/line.ts), so the coaches are in the same place for everyone.
+ * The village ski bus line ("Skibussi 1"): route and timetable, pure functions of the road data and the real bus
+ * stops (OpenStreetMap, world features busStops). Every client builds the same line, and the timetable is a function
+ * of the shared clock (src/bus/line.ts), so the coaches are in the same place for everyone.
  *
- * The line is an out-and-back cycle on the main road (the Kittilä road past the village) and the street along the
- * north edge of the village to the front slopes:
+ * The route is the list PLAN below: points on named roads, in driving order, joined by the shortest way along the
+ * main roads and streets. At a point marked `turn` the coach turns round (the end of a branch of the line). It
+ * drives on the right-hand lane and stops at every real stop it passes with the stop on its door side (right),
+ * DWELL s each. Most stops are pairs, one per direction, so the branches are driven out and back.
  *
- *   north end -> south along the main road -> south end (turn) -> back north -> east along the village street to
- *   the Front Slopes stop (turn) -> back west -> north to the north end (turn) -> again
- *
- * The coach drives on the right-hand lane (lane line = the centreline shifted right) and turns at the three ends
- * in a turning loop. It stops at every bus shelter it passes with the shelter on its door side (right), plus the
- * village street and the Front Slopes stop. Dwell DWELL s at each stop.
- *
- * No three.js; tests bundle this with esbuild and run it in Node.
+ * No three.js; tests run it in Node.
  */
 import type { Pt, RoadData } from "../types";
 
@@ -21,7 +16,7 @@ export interface BusStop {
   name: string;
   /** distance along the lane path of the coach origin while it stands there */
   s: number;
-  /** the waiting spot (shelter bench / kerb), for the "Get on" reach */
+  /** the waiting spot (the stop sign, or the shelter bench), for the "Get on" reach */
   wx: number;
   wz: number;
 }
@@ -41,28 +36,65 @@ export interface BusLineRoute {
   times: [number, number][];
 }
 
+/** A stop the line may serve: where it is (the OSM node) and where people wait for it. */
+export interface StopSpot {
+  name: string;
+  x: number;
+  z: number;
+  /** unit normal from the road to the side the stop is on (src/world/busStopKerb.ts) */
+  nx: number;
+  nz: number;
+  wx: number;
+  wz: number;
+}
+
 export const DS = 2;
 export const DWELL = 12;
 /** door centre ahead of the coach origin (src/drive/vehicleLook.ts busShape, as src/events/bus.ts) */
 export const DOOR_Z = 5.15;
 export const AXLE_F = 3.9;
 export const AXLE_R = 3.4;
+/** a stop further than this from the lane (m) is not on the line (hotel drives the coach does not enter) */
+const STOP_REACH = 26;
 
-/** the line's ends + the village street stops (parody / plain names) */
-const ENDS = {
-  north: { name: "Kittilä road north", x: -1875, z: -1466 },
-  south: { name: "Sirkka south", x: -1678, z: -2440 },
-  slopes: { name: "Front Slopes · Express gondoli", x: -1352, z: -1709 },
-};
-const STREET_STOPS = [{ name: "Village north", x: -1487, z: -1669 }];
-/** shelter names by nearest point (the six main-road shelters; others get "Bus shelter") */
-const SHELTER_NAMES: { name: string; x: number; z: number }[] = [
-  { name: "Kittilä road north", x: -1875, z: -1466 },
-  { name: "Taiga junction", x: -1748, z: -1704 },
-  { name: "Roundabout", x: -1608, z: -1767 },
-  { name: "Sirkka hotels", x: -1615, z: -1969 },
-  { name: "Ä-market road", x: -1613, z: -2210 },
-  { name: "Sirkka south", x: -1678, z: -2440 },
+interface Via {
+  /** the road the point is on (stable OSM-based road id) */
+  road: string;
+  x: number;
+  z: number;
+  turn?: true;
+}
+
+/**
+ * The line in driving order, a cycle. It starts after the turn at the Zero Point terminus by the front slopes and
+ * runs its branches out and back so that each stop of a pair is passed on its own side.
+ */
+const PLAN: Via[] = [
+  // Zero Point -> west along Hissitie -> the little roundabout -> north-east up Leviraitti (Leviraitti 14)
+  { road: "r23447653", x: -1410, z: -1687 },
+  { road: "r50918622", x: -1544, z: -1866 },
+  // on north past Leviraitti 22, round beyond Himmeriikintie, back down
+  { road: "r10743837", x: -1419, z: -2448, turn: true },
+  // east along Rakkavaarantie (Hullu Poro I), the Hullu Poro roundabout, Wanha Poro, the Kelorakka roundabout,
+  // Kelorakka P, round beyond Kelorakka E
+  { road: "r23447703", x: -1400, z: -2093 },
+  { road: "r396584953", x: -1200, z: -2021 },
+  { road: "r122085210", x: -623, z: -2393, turn: true },
+  // back west (Kelorakka E, Hullu Poro L), down Leviraitti (Leviraitti 13), the roundabouts, north up Levintie
+  // past Kätkä to Kätkän th, round beyond it
+  { road: "r23447703", x: -1400, z: -2093 },
+  { road: "r50918622", x: -1544, z: -1866 },
+  { road: "r27705245", x: -1628, z: -1950 },
+  { road: "r121858445", x: -1872, z: -2718, turn: true },
+  // back (Kätkä), down Myllyjoentie (Martinmukka, Mylly), out along Kätkänrannantie past Hotelli K5, round
+  { road: "r25444529", x: -1759, z: -2469 },
+  { road: "r25444529", x: -1835, z: -2300 },
+  { road: "r41423613", x: -1905, z: -1727, turn: true },
+  // to the big roundabout and south on Levintie to Koutaniementie, round beyond it
+  { road: "r119432522", x: -1884, z: -1355, turn: true },
+  // north again, the roundabouts, east along Hissitie (Hotelli levitunturi) to Zero Point R2 and R1, round
+  { road: "r23447653", x: -1410, z: -1687 },
+  { road: "r122084741", x: -1239, z: -1747, turn: true },
 ];
 
 interface G {
@@ -70,11 +102,13 @@ interface G {
   z: number[];
   w: number[];
   adj: number[][];
+  /** undirected segments: a, b, road index */
   seg: number[];
 }
 const keyOf = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2)}`;
 
-function graph(roads: RoadData[]): G {
+/** main roads and streets near the plan, directed where they are roundabouts */
+function graph(roads: RoadData[], box: [number, number, number, number]): G {
   const g: G = { x: [], z: [], w: [], adj: [], seg: [] };
   const ids = new Map<string, number>();
   const node = (x: number, z: number, w: number) => {
@@ -90,11 +124,12 @@ function graph(roads: RoadData[]): G {
     }
     return id;
   };
-  for (const rd of roads) {
+  for (let ri = 0; ri < roads.length; ri++) {
+    const rd = roads[ri];
     if ((rd.kind !== "main" && rd.kind !== "street") || rd.points.length < 2) continue;
     const pts = rd.points,
       n = pts.length;
-    if (!pts.some((p) => Math.abs(p[0] + 1600) < 700 && Math.abs(p[1] + 1950) < 900)) continue;
+    if (!pts.some((p) => p[0] > box[0] && p[0] < box[1] && p[1] > box[2] && p[1] < box[3])) continue;
     // roundabouts one way (anticlockwise on the map: right-hand traffic), as src/events/busRoute.ts
     const loop = n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 0.5;
     let fwd = true,
@@ -105,7 +140,8 @@ function graph(roads: RoadData[]): G {
       fwd = area < 0;
       back = !fwd;
     }
-    const cost = rd.kind === "street" ? 1.6 : 1; // keep to the main road where there is a choice
+    // keep to the main roads where there is a choice
+    const cost = rd.kind === "street" ? 1.6 : 1;
     for (let i = 0; i < n - 1; i++) {
       const a = node(pts[i][0], pts[i][1], rd.width),
         b = node(pts[i + 1][0], pts[i + 1][1], rd.width);
@@ -113,19 +149,20 @@ function graph(roads: RoadData[]): G {
       const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       if (fwd) g.adj[a].push(b, len * cost);
       if (back) g.adj[b].push(a, len * cost);
-      g.seg.push(a, b);
+      g.seg.push(a, b, ri);
     }
   }
   return g;
 }
 
-/** add a node on the nearest segment to (x, z), linked both ways */
-function attach(g: G, x: number, z: number): number {
-  let bd = 80,
+/** add a node on the segment of road `road` nearest (x, z), linked both ways; -1 = that road is not there */
+function attach(g: G, roads: RoadData[], road: string, x: number, z: number): number {
+  let bd = 30,
     ba = -1,
     bb = -1,
     bt = 0;
-  for (let i = 0; i < g.seg.length; i += 2) {
+  for (let i = 0; i < g.seg.length; i += 3) {
+    if (roads[g.seg[i + 2]].id !== road) continue;
     const a = g.seg[i],
       b = g.seg[i + 1];
     const dx = g.x[b] - g.x[a],
@@ -146,9 +183,11 @@ function attach(g: G, x: number, z: number): number {
   g.adj.push([]);
   const la = Math.hypot(px - g.x[ba], pz - g.z[ba]),
     lb = Math.hypot(px - g.x[bb], pz - g.z[bb]);
-  g.adj[id].push(ba, la, bb, lb);
-  g.adj[ba].push(id, la);
-  g.adj[bb].push(id, lb);
+  // a one-way segment (a roundabout) stays one way through the new node
+  const ab = g.adj[ba].indexOf(bb) >= 0,
+    ba2 = g.adj[bb].indexOf(ba) >= 0;
+  if (ab) g.adj[ba].push(id, la), g.adj[id].push(bb, lb);
+  if (ba2) g.adj[bb].push(id, lb), g.adj[id].push(ba, la);
   return id;
 }
 
@@ -171,8 +210,9 @@ function path(g: G, from: number, to: number): number[] {
       if (nd < dist[v]) (dist[v] = nd), (prev[v] = u);
     }
   }
+  if (!Number.isFinite(dist[to])) return [];
   const out: number[] = [];
-  for (let u = to, guard = 0; u >= 0 && guard < 5000; u = prev[u], guard++) out.push(u);
+  for (let u = to, guard = 0; u >= 0 && guard < 20000; u = prev[u], guard++) out.push(u);
   return out.reverse();
 }
 
@@ -205,22 +245,9 @@ function laneOf(c: Pt[], w: number[]): Pt[] {
   return out;
 }
 
-/** points of a leg: graph path from a to b, closer than 1 m merged */
-function leg(g: G, a: number, b: number): { c: Pt[]; w: number[] } {
-  const ids = path(g, a, b);
-  const c: Pt[] = [],
-    w: number[] = [];
-  for (const u of ids) {
-    if (c.length && Math.hypot(g.x[u] - c[c.length - 1][0], g.z[u] - c[c.length - 1][1]) < 1) continue;
-    c.push([g.x[u], g.z[u]]);
-    w.push(g.w[u]);
-  }
-  return { c, w };
-}
-
 /**
- * A turning loop at the end of a leg: from the lane end (heading f, right normal r) out to the right, round a
- * circle ahead and back into the other lane, ending where the next leg's lane starts.
+ * A turning loop at the end of a branch: from the lane end (heading f, right normal r) out to the right, round a
+ * circle ahead and back into the other lane, ending where the next run's lane starts.
  */
 function turn(end: Pt, f: Pt, start: Pt): Pt[] {
   const R = 8.5,
@@ -239,7 +266,8 @@ function turn(end: Pt, f: Pt, start: Pt): Pt[] {
     out.push(at(L * k, o + (R - o) * e));
   }
   for (let i = 0; i <= 12; i++) {
-    const a = (i / 12) * Math.PI; // from the right, round the front, to the left
+    // from the right, round the front, to the left
+    const a = (i / 12) * Math.PI;
     out.push(at(L + Math.sin(a) * R, Math.cos(a) * R));
   }
   for (let i = 3; i >= 1; i--) {
@@ -250,29 +278,50 @@ function turn(end: Pt, f: Pt, start: Pt): Pt[] {
   return out;
 }
 
-export interface ShelterSpot {
-  x: number;
-  z: number;
+/** The plan's runs (centrelines between two turns), or null when a road of the plan is missing (other data). */
+function runs(roads: RoadData[]): { c: Pt[]; w: number[] }[] | null {
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity;
+  for (const v of PLAN) (x0 = Math.min(x0, v.x)), (x1 = Math.max(x1, v.x)), (z0 = Math.min(z0, v.z)), (z1 = Math.max(z1, v.z));
+  const g = graph(roads, [x0 - 300, x1 + 300, z0 - 300, z1 + 300]);
+  const nodes = PLAN.map((v) => attach(g, roads, v.road, v.x, v.z));
+  if (nodes.some((n) => n < 0)) return null;
+  const out: { c: Pt[]; w: number[] }[] = [];
+  let cur: { c: Pt[]; w: number[] } = { c: [], w: [] };
+  // PLAN ends with a turn, so the first run starts at the last point
+  for (let i = 0; i < PLAN.length; i++) {
+    const from = nodes[(i + PLAN.length - 1) % PLAN.length],
+      to = nodes[i];
+    const ids = path(g, from, to);
+    if (ids.length < 2) return null;
+    for (const u of ids) {
+      const last = cur.c[cur.c.length - 1];
+      if (last && Math.hypot(g.x[u] - last[0], g.z[u] - last[1]) < 1) continue;
+      cur.c.push([g.x[u], g.z[u]]);
+      cur.w.push(g.w[u]);
+    }
+    if (PLAN[i].turn) {
+      out.push(cur);
+      cur = { c: [], w: [] };
+    }
+  }
+  return out;
 }
 
 /**
- * Build the line. `shelters` = bus-shelter seats (src/world/seats.ts keys "bus:…"). Returns null when the roads
+ * Build the line. `stops` = the stops it may serve (src/bus/line.ts: the real stops). Returns null when the roads
  * are not there (other data, tests with a stub world).
  */
-export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?: (x: number, z: number) => number): BusLineRoute | null {
-  const g = graph(roads);
-  if (g.x.length < 10) return null;
-  const nN = attach(g, ENDS.north.x - 8, ENDS.north.z - 30);
-  const nS = attach(g, ENDS.south.x - 12, ENDS.south.z - 32);
-  const nF = attach(g, ENDS.slopes.x + 8, ENDS.slopes.z);
-  if (nN < 0 || nS < 0 || nF < 0) return null;
-  const legs = [leg(g, nN, nS), leg(g, nS, nF), leg(g, nF, nN)];
-  if (legs.some((l) => l.c.length < 2)) return null;
-  const lanes = legs.map((l) => laneOf(l.c, l.w));
+export function buildLine(roads: RoadData[], stops: StopSpot[]): BusLineRoute | null {
+  const rs = runs(roads);
+  if (!rs || rs.some((r) => r.c.length < 2)) return null;
+  const lanes = rs.map((r) => laneOf(r.c, r.w));
   const pts: Pt[] = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < lanes.length; i++) {
     const ln = lanes[i],
-      nx = lanes[(i + 1) % 3];
+      nx = lanes[(i + 1) % lanes.length];
     for (const p of ln) pts.push(p);
     const a = ln[ln.length - 2],
       b = ln[ln.length - 1];
@@ -284,51 +333,30 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
   for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
   const total = cum[cum.length - 1];
   const at = (s: number, o: number[]) => pathAt(pts, cum, s, o);
-  // ---- stops: shelters on the door side within 10 m of the lane, the street stops, the Front Slopes end
+  // ---- stops: each real stop where the coach passes it on its door side, nearest pass
   const o4 = [0, 0, 0, 0];
-  const stops: BusStop[] = [];
-  const nearest = (x: number, z: number, rightOnly: boolean, maxD: number): number => {
+  const line: BusStop[] = [];
+  for (const q of stops) {
     let best = -1,
-      bd = maxD;
+      bd = STOP_REACH;
     for (let s = 0; s < total; s += 1) {
       at(s, o4);
-      const dx = x - o4[0],
-        dz = z - o4[1],
+      const dx = q.x - o4[0],
+        dz = q.z - o4[1],
         d = Math.hypot(dx, dz);
       if (d >= bd) continue;
-      if (rightOnly && dx * -o4[3] + dz * o4[2] < 0.5) continue; // right of the heading = (-dz, dx)
+      // right of the heading = (-dz, dx); a node drawn on the road itself goes by the side its sign is on
+      const right = d < 4 ? q.nx * -o4[3] + q.nz * o4[2] > 0.7 : dx * -o4[3] + dz * o4[2] > 0.5;
+      if (!right) continue;
       bd = d;
       best = s;
     }
-    return best;
-  };
-  const name = (x: number, z: number) => {
-    let n = "Bus shelter",
-      bd = 30;
-    for (const q of SHELTER_NAMES) if (Math.hypot(q.x - x, q.z - z) < bd) (bd = Math.hypot(q.x - x, q.z - z)), (n = q.name);
-    return n;
-  };
-  for (const sh of shelters) {
-    const s = nearest(sh.x, sh.z, true, 11);
-    if (s >= 0) stops.push({ name: name(sh.x, sh.z), s: s - DOOR_Z + 0.5, wx: sh.x, wz: sh.z });
+    if (best >= 0) line.push({ name: q.name, s: best - DOOR_Z + 0.5, wx: q.wx, wz: q.wz });
   }
-  for (const q of STREET_STOPS) {
-    const s = nearest(q.x, q.z, false, 12);
-    if (s >= 0) {
-      at(s, o4);
-      stops.push({ name: q.name, s: s - DOOR_Z + 0.5, wx: o4[0] - o4[3] * 3, wz: o4[1] + o4[2] * 3 });
-    }
-  }
-  {
-    // the Front Slopes stop: the end of the eastbound leg, before the turning loop
-    const s = cum[lanes[0].length + 19 + lanes[1].length - 1] - 10;
-    at(s + DOOR_Z, o4);
-    stops.push({ name: ENDS.slopes.name, s, wx: o4[0] - o4[3] * 3, wz: o4[1] + o4[2] * 3 });
-  }
-  for (const st of stops) st.s = ((st.s % total) + total) % total;
-  stops.sort((a, b) => a.s - b.s);
-  // two shelters that map to (almost) the same spot: keep one
-  for (let i = stops.length - 1; i > 0; i--) if (stops[i].s - stops[i - 1].s < 15) stops.splice(i, 1);
+  for (const st of line) st.s = ((st.s % total) + total) % total;
+  line.sort((a, b) => a.s - b.s);
+  // two stops that map to (almost) the same spot: keep one
+  for (let i = line.length - 1; i > 0; i--) if (line[i].s - line[i - 1].s < 15) line.splice(i, 1);
   // ---- speed profile: 40 km/h, slower in bends and on the turning loops, braking to every stop
   const n = Math.floor(total / DS);
   const lim: number[] = [];
@@ -343,7 +371,7 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
     const kurv = Math.abs(da) / 8;
     lim.push(Math.max(2.5, Math.min(11, Math.sqrt(1.4 / Math.max(kurv, 1e-4)))));
   }
-  const stopK = new Set(stops.map((q) => Math.round(q.s / DS)));
+  const stopK = new Set(line.map((q) => Math.round(q.s / DS)));
   const V = lim.slice();
   for (const k of stopK) V[k] = 0;
   const ACC = 0.9,
@@ -360,7 +388,7 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
   const T: number[] = [0];
   const times: [number, number][] = [];
   let t = 0;
-  const kOf = stops.map((q) => Math.round(q.s / DS));
+  const kOf = line.map((q) => Math.round(q.s / DS));
   for (let k = 0; k < n; k++) {
     const j = kOf.indexOf(k);
     if (j >= 0) {
@@ -370,9 +398,8 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
     t += DS / Math.max(0.35, (V[k] + V[k + 1]) / 2);
     T.push(t);
   }
-  for (let j = 0; j < stops.length; j++) stops[j].s = kOf[j] * DS;
-  void heightAt;
-  return { pts, cum, total: n * DS, stops, T, V, cycle: t, times };
+  for (let j = 0; j < line.length; j++) line[j].s = kOf[j] * DS;
+  return { pts, cum, total: n * DS, stops: line, T, V, cycle: t, times };
 }
 
 /** point at distance s along the closed polyline: [x, z, dirX, dirZ] */

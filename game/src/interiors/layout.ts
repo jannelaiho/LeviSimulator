@@ -166,6 +166,8 @@ export interface Spot {
     | "retro";
   /** (clubs) dance style for "dance" spots (life.ts dancePose: 0 fist pump, 1 wave, 2 robot, 3 techno stomp, 4 disco point, 5 humppa hop) */
   dance?: number;
+  /** a standing extra left out on low graphics (never a seated one: seat claims must agree on every client) */
+  lowOff?: boolean;
 }
 export interface Prop {
   t: string;

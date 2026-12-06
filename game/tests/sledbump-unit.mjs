@@ -17,7 +17,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { SLED_QID, SLED_R, BUMP_MAX, BUMP_RANGE_CM, BUMP_GAP_MS, BUMP_LAG_M, validSledBump, bumpPush, onSled, sledToWire, F, MODES, validQuest } = M;
+const { SLED_QID, SLED_R, BUMP_MAX, BUMP_RANGE_CM, BUMP_GAP_MS, BUMP_LAG_M, BUMP_LEAD_MAX_M, validSledBump, bumpPush, onSled, sledToWire, F, MODES, validQuest } = M;
 
 let bad = 0;
 const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
@@ -51,24 +51,29 @@ ok(v("mark", D(), A, st(150, 0, { vcol: tube })), "a tube counts as a sled");
 ok(!v("mark", D(), A, B, BUMP_GAP_MS - 1) && v("mark", D(), A, B, BUMP_GAP_MS), `at most one bump per ${BUMP_GAP_MS} ms from a sender`);
 
 // --- receiver
-const cur = (x, z, o = {}) => ({ mode: o.mode ?? "ski", flags: o.flags ?? F.seated, vcol: o.vcol ?? tob, interior: o.interior ?? "", x, z });
+const cur = (x, z, o = {}) => ({ mode: o.mode ?? "ski", flags: o.flags ?? F.seated, vcol: o.vcol ?? tob, interior: o.interior ?? "", x, z, speed: o.speed ?? 0 });
 const lim = SLED_R[0] + SLED_R[0] + BUMP_LAG_M;
-const p = bumpPush(cur(1, 0), 0, 0, 0, 300, -100);
+const p = bumpPush(cur(1, 0), 0, 0, 0, 0, 300, -100);
 ok(!!p && Math.abs(p.dvx - 3) < 1e-9 && Math.abs(p.dvz + 1) < 1e-9, "a sled next to ours: the push is taken (cm/s to m/s)");
-ok(bumpPush(cur(lim - 0.01, 0), 0, 0, 0, 100, 0) && !bumpPush(cur(lim + 0.01, 0), 0, 0, 0, 100, 0), `from at most both radii + ${BUMP_LAG_M} m`);
-ok(!bumpPush(null, 0, 0, 0, 100, 0), "a sender we do not see: nothing");
-ok(!bumpPush(cur(1, 0, { mode: "walk", flags: 0 }), 0, 0, 0, 100, 0), "a sender on foot: nothing");
-ok(!bumpPush(cur(1, 0, { vcol: sledToWire({ kind: 0, passenger: true, driver: 3 }) }), 0, 0, 0, 100, 0), "a sender sitting behind someone: nothing");
-const big = bumpPush(cur(1, 0), 0, 0, 0, 1e7, 1e7);
+ok(bumpPush(cur(lim - 0.01, 0), 0, 0, 0, 0, 100, 0) && !bumpPush(cur(lim + 0.01, 0), 0, 0, 0, 0, 100, 0), `from at most both radii + ${BUMP_LAG_M} m`);
+// a fast sender is drawn late: 10 m/s at 300 ms is 3 m further back, at 2 m/s only 0.6 m
+const fast = (x) => ({ ...cur(x, 0), speed: 10 });
+ok(!!bumpPush(fast(lim + 2.9), 300, 0, 0, 0, 100, 0) && !bumpPush(fast(lim + 3.1), 300, 0, 0, 0, 100, 0), "a fast sender drawn late: the range grows by its speed x the render delay");
+ok(!bumpPush({ ...cur(lim + 2.9, 0), speed: 2 }, 300, 0, 0, 0, 100, 0), "a slow sender: little extra range");
+ok(!bumpPush({ ...cur(lim + BUMP_LEAD_MAX_M + 0.1, 0), speed: 30 }, 700, 0, 0, 0, 100, 0) && !!bumpPush({ ...cur(lim + BUMP_LEAD_MAX_M - 0.1, 0), speed: 30 }, 700, 0, 0, 0, 100, 0), `the extra range stops at ${BUMP_LEAD_MAX_M} m`);
+ok(!bumpPush(null, 0, 0, 0, 0, 100, 0), "a sender we do not see: nothing");
+ok(!bumpPush(cur(1, 0, { mode: "walk", flags: 0 }), 0, 0, 0, 0, 100, 0), "a sender on foot: nothing");
+ok(!bumpPush(cur(1, 0, { vcol: sledToWire({ kind: 0, passenger: true, driver: 3 }) }), 0, 0, 0, 0, 100, 0), "a sender sitting behind someone: nothing");
+const big = bumpPush(cur(1, 0), 0, 0, 0, 0, 1e7, 1e7);
 ok(!!big && Math.abs(Math.hypot(big.dvx, big.dvz) - BUMP_MAX) < 1e-9, `a huge push is clamped to ${BUMP_MAX} m/s`);
-ok(!bumpPush(cur(1, 0), 0, 0, 0, "300", 0) && !bumpPush(cur(1, 0), 0, 0, 0, NaN, 0), "a push that is not a number: nothing");
+ok(!bumpPush(cur(1, 0), 0, 0, 0, 0, "300", 0) && !bumpPush(cur(1, 0), 0, 0, 0, 0, NaN, 0), "a push that is not a number: nothing");
 ok(onSled("ski", F.seated, tube, "") && !onSled("ski", 0, tube, ""), "riding = mode ski, seated, the sled tag");
 
 // --- old / new
 // an old server checks only the shape: it relays a stranger's push from across the hill, and the receiver check refuses it
 const far = ["mark", SLED_QID, [2, 1200, 0]];
 ok(!!validQuest(...far), "an old server relays the message (a quest op, a valid quest id, small ints)");
-ok(!bumpPush(cur(300, 0), 0, 0, 0, 1200, 0), "a push relayed unchecked by an old server from a sled 300 m away: refused on arrival");
+ok(!bumpPush(cur(300, 0), 0, 0, 0, 0, 1200, 0), "a push relayed unchecked by an old server from a sled 300 m away: refused on arrival");
 // an old client: "sled" is not a quest id any older client handles, so its quest code drops the message unread;
 // it never sends one either, so a new server only ever sees these from new clients
 ok(SLED_QID === "sled" && /^[a-z0-9_]{1,24}$/.test(SLED_QID), "the quest id is a valid one an old client has no handler for");

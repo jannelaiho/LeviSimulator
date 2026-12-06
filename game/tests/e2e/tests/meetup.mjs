@@ -172,7 +172,6 @@ try {
   await key(B, "KeyU");
   const meet = await lineIs(B, "meet", "beam €60");
   check(!!meet && /Utaxi €\d+Bbeam €60Kwalk$/.test(meet), `U: B's line offers U taxi · B beam · K walk, prices on the keys: "${meet}"`);
-  check(!!(await until(A, () => window.__toasts.some((t) => /on the way/.test(t)), null, 10000)), "A hears B is on the way");
   await shot(B, "meet-line");
   const m0 = (await pos(B)).money;
   const here = await pos(B);
@@ -193,6 +192,9 @@ try {
   );
   check(!!beamed, `B: beamed next to A (${beamed && d2(beamed, HOTEL).toFixed(1)} m)`);
   check(beamed && m0 - beamed.money === 60, `B paid €60 (${m0} -> ${beamed?.money})`);
+  // B's meet and ask lines last 10-12 s (src/social/index.ts): A's toast is checked once B has beamed, never waited on
+  // before, so a slow relay or a busy toast queue cannot run B's lines out
+  check(!!(await until(A, () => window.__toasts.some((t) => /on the way/.test(t)), null, 10000)), "A hears B is on the way");
   check(await remoteNear(A, idB, HOTEL, 25), "A sees B next to them");
   check(!!(await until(B, () => window.__levi.social.state.kind === null, null, 5000)), "B's prompt line clears");
   await shot(A, "beamed-in");

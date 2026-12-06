@@ -1,7 +1,8 @@
 # Coding conventions
 
 How code in this repository is written. It covers the decisions a formatter or linter cannot make; layout and
-syntax are left to tools. For how work flows (branches, pull requests, checks), see
+syntax are left to [Biome](https://biomejs.dev), configured in `game/biome.json`: run `npm run format` and
+`npm run lint` in `game/`, and `npm run check` checks both without writing, as CI does. For how work flows (branches, pull requests, checks), see
 [CONTRIBUTING.md](CONTRIBUTING.md) and [CLAUDE.md](CLAUDE.md).
 
 When existing code breaks a convention here, follow the convention in new code and fix the old code when you
@@ -30,6 +31,8 @@ are already changing it. Do not mix a clean-up into an unrelated pull request.
 - **`as unknown as` is a last resort.** It is acceptable at a real boundary the types cannot describe: parsed
   JSON, a `window` debug handle, a third-party object. It is not acceptable for reaching a private field of
   another module or for skipping a type you could write. If another module needs something, export it with a type.
+  Lint rejects a new one (`game/lint/no-unknown-cast.grit`); the files that already had one are listed in
+  `game/biome.json` and only warn. A real boundary gets a `// biome-ignore lint/plugin/no-unknown-cast: <why>`.
 - Validate at the boundary and trust inside. Anything from the network, storage or a URL is checked once
   where it enters, into a typed value; code past that point does not re-check.
 - Prefer a union of string literals or a discriminated union to booleans that only make sense in combination.
@@ -72,6 +75,8 @@ The game runs on phones. Code that runs every frame or every tick is held to a s
 
 - A comment says **why**: the constraint, the bug it prevents, the unit, the non-obvious order. It does not
   restate the code, and it does not record history or authorship; git does that.
+- **A lint suppression says why.** `// biome-ignore <rule>: <reason>` on the line above, never a bare one. A
+  rule that fights a pattern this code uses on purpose is turned off in `game/biome.json`, not suppressed line by line.
 - **No feature tags.** Older code marks lines with tags such as `(loot)` or `(policefix)`. Do not add new
   ones, and remove them from lines you rewrite.
 - A comment sits on the line above the code, not at the end of a long line. One idea per comment.

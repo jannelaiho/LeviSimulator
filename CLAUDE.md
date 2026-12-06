@@ -106,6 +106,8 @@ allocated in code that runs every frame.
 Run from `game/`:
 
 ```sh
+npm run format               # Biome formats in place; run it again if check still reports formatting
+npm run check                # formatting and lint, as CI runs it
 npx tsc --noEmit -p .        # the client
 npx tsc -p worker --noEmit   # the Worker
 npm run build

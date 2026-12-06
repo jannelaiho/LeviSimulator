@@ -29,6 +29,7 @@ import { PRIORITY, registerAction } from "../player/actions";
 import { Coop, type CoopNet } from "./coop";
 import { GIVERS, QUESTS, QUEST_BY_ID, type GiverId, type Pt2, type QCtx, type QuestDef, type QuestPlaces, type QuestRun, type Target } from "./defs";
 import { QuestTracker } from "./ui";
+import { spotTaken } from "../world/takenSpots";
 import { weather } from "../render/weather"; // (content) aurora strength for the aurora photo quest
 
 /** how many of the nearest quest givers with something new to offer show a "!" */
@@ -80,6 +81,8 @@ interface GiverSpot {
 
 const MAX_SOLO = 3;
 const TALK_R = 3.2;
+/** room a giver keeps from ground other things took (takenSpots), so what lies there is not what E picks (m) */
+const GIVER_ROOM = 2;
 const TAU = Math.PI * 2;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
@@ -302,7 +305,8 @@ export class QuestSystem {
     };
 
     // ---- giver spots
-    /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street). */
+    /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street), and
+     * clear of placed things (a kick sled at her feet takes E from the giver). */
     const nearRoad = (x: number, z: number) =>
       w.isOnRoad(x, z) || [0, 1, 2, 3, 4, 5].some((i) => w.isOnRoad(x + Math.cos(i * 1.05) * 3.5, z + Math.sin(i * 1.05) * 3.5));
     const nudge = (x: number, z: number): Pt2 => {
@@ -313,7 +317,7 @@ export class QuestSystem {
           this.v.set(x + Math.cos(a) * ring * 1.5, 0, z + Math.sin(a) * ring * 1.5);
           for (let i = 0; i < 4 && w.collide(this.v, 0.8); i++);
           fallback ??= { x: this.v.x, z: this.v.z };
-          if (!nearRoad(this.v.x, this.v.z)) return { x: this.v.x, z: this.v.z };
+          if (!nearRoad(this.v.x, this.v.z) && !spotTaken(this.v.x, this.v.z, GIVER_ROOM)) return { x: this.v.x, z: this.v.z };
         }
       }
       return fallback!;

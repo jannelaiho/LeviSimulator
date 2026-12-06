@@ -115,7 +115,6 @@ export class ClubFx {
       case "luge": {
         audio.play("glass", null, { gain: 0.6 });
         audio.play("gulp", null, { gain: 0.7, delay: 0.7 });
-        H.startAnim("drink", 2.2);
         H.push({ type: "buy", item: "jaalasi" });
         H.toast("The ice bartender pours kossu into the top of the luge. It slides down the ice, round a curve, into your mouth. Your teeth file a complaint.", "info");
         return true;

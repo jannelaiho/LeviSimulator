@@ -67,7 +67,7 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { XC_ENABLED } from "./src/flags.ts";
 export { seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
-export { benchLegs } from "./src/player/sit.ts";
+export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
 export { newPose, HIP_H, THIGH, SHIN } from "./src/npc/rig.ts";
 export * as THREE from "three";
 `,
@@ -97,8 +97,9 @@ const ok = (c, m) => {
   let hipOff = 0,
     below = 0,
     floating = 0,
+    intoSeat = 0,
     lift = 0;
-  const worst = { below: "", floating: "" };
+  const worst = { below: "", floating: "", intoSeat: "" };
   for (let h = M.SEAT_H_MIN; h <= M.SEAT_H_MAX + 1e-9; h += 0.025)
     for (const scale of [0.55, 0.7, 0.88, 1, 1.1])
       for (const sway of [0, 0.5, 1]) {
@@ -115,21 +116,28 @@ const ok = (c, m) => {
             below++;
             worst.below = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
           }
-          // a grown-up's resting foot is on the ground; moving it forward lifts it only a little
-          if (scale >= 0.88 && sw === 0 && over > 0.01) {
+          // a grown-up's resting foot is on the ground on an ordinary seat height; on a high one a short sitter's
+          // feet hang a little, and moving a foot forward lifts it only a little
+          if (scale >= 1 && h <= 0.54 && sw === 0 && over > 0.01) {
             floating++;
             worst.floating = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
           }
           if (scale >= 0.88) lift = Math.max(lift, over);
-          if (k > a + 1e-9 || a < 0.45) below++;
+          if (k > a + 1e-9) below++;
+          // the thigh's centre line stays at or above the seat surface out to the seat's front edge
+          if (M.SEAT_FRONT / Math.tan(a) > M.HIP_ON_SEAT + 1e-9) {
+            intoSeat++;
+            worst.intoSeat = `h ${h.toFixed(2)} scale ${scale} hip angle ${a.toFixed(2)}`;
+          }
         }
       }
   ok(hipOff < 1e-6, `the hips are on the seat for every height and size (worst ${hipOff.toExponential(1)} m)`);
   ok(below === 0, `no foot below the ground, no knee bent backwards${worst.below ? `: ${worst.below}` : ""}`);
-  ok(floating === 0, `a grown-up's resting foot is on the ground at every seat height${worst.floating ? `: ${worst.floating}` : ""}`);
-  ok(lift < 0.07, `a foot moved forward stays near the ground (up to ${lift.toFixed(3)} m)`);
+  ok(floating === 0, `a grown-up's resting foot is on the ground on seats up to 0.54 m${worst.floating ? `: ${worst.floating}` : ""}`);
+  ok(lift < 0.14, `a grown-up's foot stays near the ground on the highest seat, moved forward or not (up to ${lift.toFixed(3)} m)`);
+  ok(intoSeat === 0, `the thighs stay on the seat out to its front edge, never through it${worst.intoSeat ? `: ${worst.intoSeat}` : ""}`);
   M.benchLegs(p, 0.48, 0.6, 0, 0);
-  ok(p.hipL >= 0.45 && p.kneeL <= p.hipL, "a child on a bench sits with its thighs on it and its feet dangling");
+  ok(p.kneeL <= p.hipL, "a child on a bench sits with its thighs on it and its feet dangling");
 }
 
 // ---- the world as the game builds it: every slot a sitter can take is on its seat

@@ -51,19 +51,23 @@ interface Cand {
 }
 
 /** hip joint above the seat surface (m, at scale 1) */
-const HIP_ON_SEAT = 0.1;
+export const HIP_ON_SEAT = 0.1;
 /** ankle above the sole of the boot (m, at scale 1): a standing rig's straight legs end here */
 const ANKLE_H = HIP_H - THIGH - SHIN;
 /** thighs on the seat: hip angle from hanging straight down (rad) */
 const SEAT_HIP = 1.45;
-/** the thighs slope down no further than this on a high seat; past it the feet dangle (rad) */
-const PERCH_HIP = 0.5;
+/** from the hips to the seat's front edge (m): a bench's slats or a planter's timber cap */
+export const SEAT_FRONT = 0.27;
+/** the thighs slope down no further than this, so they stay on the seat out to its front edge; past it a short
+ * sitter's feet hang a little above the ground (rad from hanging straight down) */
+export const THIGH_MIN = Math.atan2(SEAT_FRONT, HIP_ON_SEAT);
 /** how far forward the feet move at most when a sitter shifts them (rad of shin) */
 const FEET_SWAY = 0.14;
 
 /**
  * Hips at the seat surface and the feet on the ground for a seat h metres above it, drawn at `scale`: the shins
- * angle forward on a low seat, the thighs slope down on a high one (a child on a bench lets its feet dangle).
+ * angle forward on a low seat, the thighs slope down on a high one, but never into the seat (a child or a short
+ * sitter on a high seat lets its feet dangle).
  * sway 0..1 per leg moves that foot forward, which only lifts it, so a foot never goes below the ground.
  */
 export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number): Pose {
@@ -73,7 +77,7 @@ export function benchLegs(p: Pose, h: number, scale: number, swayL: number, sway
   let thigh = SEAT_HIP,
     shin = 0;
   const shinDrop = drop - THIGH * Math.cos(SEAT_HIP);
-  if (shinDrop >= SHIN) thigh = Math.max(PERCH_HIP, Math.acos(Math.min(1, (drop - SHIN) / THIGH)));
+  if (shinDrop >= SHIN) thigh = Math.max(THIGH_MIN, Math.acos(Math.min(1, (drop - SHIN) / THIGH)));
   else shin = Math.acos(Math.max(0.2, shinDrop / SHIN));
   p.hipL = p.hipR = thigh;
   p.kneeL = thigh - shin - FEET_SWAY * Math.min(1, Math.max(0, swayL));

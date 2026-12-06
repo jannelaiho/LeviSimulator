@@ -22,6 +22,7 @@ import {
   fixedMember,
   isSwipe,
   otherTab,
+  movedOffTap,
   stackGear,
   SWIPE_PX,
   tabFor,
@@ -285,7 +286,7 @@ export class TabWheel {
     if (this.refreshT > 0) return;
     this.refreshT = REFRESH_S;
     const s = this.host.getState();
-    if (!this.canOpen(s)) return this.close();
+    if (!this.canOpen(s) || movedOffTap({ held: this.op.held, key: this.op.key, player: s.player })) return this.close();
     const n = this.slotEntry.length;
     this.build(s);
     this.w.setSlots(this.slotsShown());

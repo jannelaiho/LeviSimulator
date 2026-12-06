@@ -64,8 +64,22 @@ if (line?.stops?.length >= 2) {
   const cA = await A.evaluate(() => window.__join.bus.coaches[0]),
     cB = await B.evaluate(() => window.__join.bus.coaches[0]);
   check(Math.hypot(cA.x - cB.x, cA.z - cB.z) < 2, `same place on both (${Math.hypot(cA.x - cB.x, cA.z - cB.z).toFixed(2)} m apart)`);
-  await A.waitForTimeout(600);
-  const pr = await prompt(A);
+  // A turns to the coach, as a player boarding would: a door A faces (A's own hotel can stand beside the stop) wins E
+  await A.evaluate(() => {
+    const c = window.__join.bus.coaches[0],
+      p = window.__levi.state.player,
+      yaw = Math.atan2(-(c.x - p.x), -(c.z - p.z));
+    window.__levi.commands.push({ type: "teleport", x: p.x, z: p.z, yaw });
+    window.__levi.rig.yaw = yaw;
+  });
+  const promptIs = (P, re) =>
+    until(
+      P,
+      (re) => new RegExp(re, "i").test(document.querySelector(".hud-prompt")?.innerText ?? "") && document.querySelector(".hud-prompt").innerText,
+      re,
+      5000,
+    );
+  const pr = (await promptIs(A, "ski bus")) || (await prompt(A));
   if (!check(/ski bus/i.test(pr), `E prompt at the stop (${JSON.stringify(pr)})`))
     console.log(
       "E actions here:",
@@ -79,7 +93,12 @@ if (line?.stops?.length >= 2) {
     );
   await A.keyboard.press("KeyE");
   const on = await until(A, () => !!window.__join.bus.ride, null, 4000);
-  check(!!on, "E: on the bus");
+  // not on board: everything after this would fail with it, so the run stops here
+  if (!check(!!on, "E: on the bus")) {
+    errorsOk("A", A, true);
+    errorsOk("B", B, true);
+    await finish(browser);
+  }
   await shot(A, "riding");
   const idA = await A.evaluate(() => window.__leviNet.selfId);
   // B: A is a seated passenger inside B's coach 0, also once it moves
@@ -96,8 +115,7 @@ if (line?.stops?.length >= 2) {
   const moving = await untilNode(() => B.evaluate(() => window.__join.bus.coaches[0].v > 4), 40000, 250);
   check(!!moving, "the coach drives on");
   check(!!(await A.evaluate(() => window.__join.bus.ride)), "A still on board as it leaves");
-  await A.waitForTimeout(400);
-  const pr2 = await prompt(A);
+  const pr2 = (await promptIs(A, "next stop")) || (await prompt(A));
   await A.keyboard.press("KeyE"); // get off at the next stop
   check(/next stop/i.test(pr2) && !!(await until(A, () => window.__join.bus.ride?.want, null, 2000)), `E: get off at the next stop (${JSON.stringify(pr2)})`);
   if (moving) {

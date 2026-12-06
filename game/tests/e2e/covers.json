@@ -58,6 +58,7 @@
     "sledhill": ["sledhill-run", "sledhill-tube", "sledhill-kids", "sledhill-flow", "sledhill-mp"],
     "ride": ["ride-basic", "ride-smart", "ride-ends", "ride-herds", "ridetch"],
     "climb": ["climb", "climb2-hop", "climb2-car", "climb2-top"],
+    "roofstairs": ["roofstairs"],
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"]
   },
@@ -206,6 +207,20 @@
     "climb2-top": {
       "script": "climb2-top.mjs",
       "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/world/roofs.ts"]
+    },
+    "roofstairs": {
+      "script": "roofstairs.mjs",
+      "covers": [
+        "game/src/roofstairs/",
+        "game/src/player/climb.ts",
+        "game/src/player/climbPose.ts",
+        "game/src/sim/climb.ts",
+        "game/src/sim/climbShape.ts",
+        "game/src/world/index.ts",
+        "game/src/world/town.ts",
+        "game/src/world/roofs.ts",
+        "game/src/npc/walls.ts"
+      ]
     },
     "knock": {
       "script": "knock.mjs",

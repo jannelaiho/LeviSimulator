@@ -69,6 +69,7 @@ ride-basic     low  ride-basic.mjs
 feed           low  feed.mjs
 daily          low  daily.mjs
 sanity         low  sanity.mjs
+settings       low  settings.mjs
 pvp            low  pvp.mjs
 climb          low  climb.mjs
 sledhill-mp    low  sledhill-mp.mjs

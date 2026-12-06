@@ -103,6 +103,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `ridetch` | `ride-touch.mjs` | (ride) Riding on a phone (iPhone 13 profile): mount layout, stick walk / trot thresholds, GALLOP button, steering, whoa, `setGait()` |
 | `police` | `police.mjs` | Brawl heat calls the police: the van arrives, officers chase; running away |
 | `sanity` | `sanity.mjs` | Minimal HUD, skis as inventory, downhill skiing, driving on snow |
+| `settings` | `settings.mjs` | Sound & settings and Help at 1280×720: the panel fits in the window, Esc (also with a select focused), the speaker button and a click outside close it, the keys work again afterwards (Space does not reopen it, H opens Help), Help closes by Esc and by click, every text in both at WCAG AA contrast |
 | `music` | `conga-music.mjs` | Conga tune for two clients: fade in/out, same beat phase, kick window, indoor ducking |
 | `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
 | `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube spins (on the wire), a fence spill (the empty sled slides on), a pile-up with a sitter in the lane, sledding on a ski piste: warned, then fined |

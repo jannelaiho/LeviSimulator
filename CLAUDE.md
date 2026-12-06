@@ -121,7 +121,7 @@ Testing comes in four tiers. Each stage runs its tier once:
 
 | Tier | What | When |
 |---|---|---|
-| T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on pull requests and `main`, except changes made only of documents and agent rules |
+| T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on every pull request (not on `main`), except one made only of documents and agent rules; a release runs it locally on the release commit |
 | T1 | the affected e2e tests plus the smoke set | once, before you open the pull request |
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
 | T3 | the full e2e suite | at most once a day (the first release of the day), or when the e2e harness, the sim step or the world pipeline changed |
@@ -176,8 +176,8 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 ## Releases (for reference; a person runs them)
 
 `main` is released by publishing a GitHub Release tagged `vYYYY.MM.DD.N`, which triggers the deploy workflow.
-CI on pull requests and `main` checks formatting and lint, type-checks, builds and runs the unit tests, and never
-deploys. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
+CI on pull requests checks formatting and lint, type-checks, builds and runs the unit tests, and never deploys.
+Nothing runs on `main` itself: the release runs those checks locally on the commit it releases. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 
 ## Skills
 

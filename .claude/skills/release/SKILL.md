@@ -40,9 +40,11 @@ git worktree remove <path> && git branch -D <branch>
 
 1. `main` contains what is meant to ship and nothing unfinished that is not behind a flag. List the commits
    since the last release: `git log --oneline $(gh release view --json tagName -q .tagName)..origin/main`.
-2. The checks in `CLAUDE.md` have been run on that commit, once: CI is green on it (check, type-checks,
-   build, unit tests), and the e2e tests that `npm run test:affected -- <last release tag>` picks have passed
-   (the `e2e` skill). It picks the affected tests since the last release plus the smoke set; turning on a
+2. The checks in `CLAUDE.md` have been run on that commit, once. CI does not run on `main`, and its head may
+   be a documents-only merge or a Dependabot squash commit that nothing built, so run T0 yourself on the exact
+   release commit, in a worktree of it: `npm run check`, both type-checks, `npm run build` and
+   `npm run test:unit`. Then run the e2e tests that `npm run test:affected -- <last release tag>` picks (the
+   `e2e` skill); they must pass. It picks the affected tests since the last release plus the smoke set; turning on a
    flag adds that feature's tests, not the full suite. Run the full suite instead when it prints `FULL`, or
    when this is the first release of the day; never more than once a day otherwise. A test that failed in the
    pool and passed alone is flaky: tell the person, with its output, and do not run it again.

@@ -26,7 +26,13 @@ function sinkLook(m: VehicleModel, v: VehicleState): SinkLook {
   const berms: THREE.Mesh[] = [];
   const hw = sp.wid / 2 - 0.08;
   const hl = sp.wheelbase / 2;
-  for (const [x, z] of [[-hw, -hl], [hw, -hl], [-hw, hl], [hw, hl], [0, -sp.len / 2 - 0.15]] as const) {
+  for (const [x, z] of [
+    [-hw, -hl],
+    [hw, -hl],
+    [-hw, hl],
+    [hw, hl],
+    [0, -sp.len / 2 - 0.15],
+  ] as const) {
     const b = new THREE.Mesh(BERM_GEO, BERM_MAT);
     b.position.set(x, 0, z);
     b.visible = false;
@@ -40,7 +46,12 @@ function sinkLook(m: VehicleModel, v: VehicleState): SinkLook {
  * After place(): lower the model, size the berms, and spray snow from spinning wheels.
  * puff(at, vx, vy, vz, life) = the drive system's snow puff pool.
  */
-export function applySink(m: VehicleModel, v: VehicleState, dt: number, puff: (at: THREE.Vector3, vx: number, vy: number, vz: number, life: number) => void): void {
+export function applySink(
+  m: VehicleModel,
+  v: VehicleState,
+  dt: number,
+  puff: (at: THREE.Vector3, vx: number, vy: number, vz: number, life: number) => void,
+): void {
   const s = vehicleSink(v);
   if (s <= 0 && !(m.root.userData as { sink?: SinkLook }).sink) return;
   const lk = sinkLook(m, v);
@@ -64,9 +75,16 @@ export function applySink(m: VehicleModel, v: VehicleState, dt: number, puff: (a
     wheelPositions(v, WP);
     const back = v.kind === "snowmobile" ? 1 : 2 + (Math.random() < 0.5 ? 1 : 0); // rear wheels / track throw it
     const i = v.kind === "snowmobile" ? 2 : back;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const dir = v.speed < -0.1 ? 1 : -1; // thrown backwards from the drive direction
     V.set(WP[i * 2], m.root.position.y + s + 0.1, WP[i * 2 + 1]);
-    puff(V, fx * dir * (2 + Math.random() * 2) + (Math.random() - 0.5), 1.5 + Math.random() * 1.5, fz * dir * (2 + Math.random() * 2) + (Math.random() - 0.5), 0.7);
+    puff(
+      V,
+      fx * dir * (2 + Math.random() * 2) + (Math.random() - 0.5),
+      1.5 + Math.random() * 1.5,
+      fz * dir * (2 + Math.random() * 2) + (Math.random() - 0.5),
+      0.7,
+    );
   }
 }

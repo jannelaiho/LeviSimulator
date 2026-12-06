@@ -35,7 +35,10 @@ export function flagOmega(L: number, S: number): number {
   return (0.7 + 2.2 * S) / Math.sqrt(Math.max(L, 0.2) * 0.6);
 }
 
-interface PhaseClass { om: (S: number) => number; u: { value: THREE.Vector2 } }
+interface PhaseClass {
+  om: (S: number) => number;
+  u: { value: THREE.Vector2 };
+}
 const classes = new Map<string, PhaseClass>();
 /**
  * Integrated wave phase for one flag size: x = fundamental, y = the 1.7x harmonic, both wrapped to 2 pi.
@@ -165,10 +168,14 @@ function code(kind: FlagKind, o: FlagOpts, withNormal: boolean): string {
   float fph = fract(fb.x * 0.1731 + fb.z * 0.2913);
   float fS = flagSpeed(uFlagWind.z, fph);
   vec3 fP, fN;
-  ${withNormal ? `flagClothPN(fu, fd.y, fw, uFlagWind.xy, fS, ${f(o.L ?? 1.8)}, fph, uFlagPh, fP, fN);
+  ${
+    withNormal
+      ? `flagClothPN(fu, fd.y, fw, uFlagWind.xy, fS, ${f(o.L ?? 1.8)}, fph, uFlagPh, fP, fN);
   // keep the back faces facing back (front = +z in the prop frame)
   if (dot(normal, vec3(fs, 0.0, fc)) < 0.0) fN = -fN;
-  flagN = fN;` : `fP = flagCloth(fu, fd.y, fw, uFlagWind.xy, fS, ${f(o.L ?? 1.8)}, fph, uFlagPh);`}
+  flagN = fN;`
+      : `fP = flagCloth(fu, fd.y, fw, uFlagWind.xy, fS, ${f(o.L ?? 1.8)}, fph, uFlagPh);`
+  }
   flagP = fb + fP;
   // drawn as real cloth near the camera (render/flagSim.ts): collapse this copy
   for (int i = 0; i < ${FLAG_HIDE_MAX}; i++) {
@@ -177,7 +184,9 @@ function code(kind: FlagKind, o: FlagOpts, withNormal: boolean): string {
   }`;
   }
   // gate
-  const hw = f(o.hw ?? 0.45), y0 = f(o.y0 ?? 1.7), h = f(o.h ?? 0.6);
+  const hw = f(o.hw ?? 0.45),
+    y0 = f(o.y0 ?? 1.7),
+    h = f(o.h ?? 0.6);
   return `
   mat4 fm = modelMatrix;
   #ifdef USE_INSTANCING
@@ -189,12 +198,16 @@ function code(kind: FlagKind, o: FlagOpts, withNormal: boolean): string {
   float fS = flagSpeed(uFlagWind.z, fph);
   float fz = gateBillow(position.xy, fwz, fS, ${hw}, ${y0}, ${h}, fph, uFlagPh);
   flagP = position + vec3(0.0, 0.0, fz);
-  ${withNormal ? `if (abs(normal.z) > 0.5) {
+  ${
+    withNormal
+      ? `if (abs(normal.z) > 0.5) {
     float fe = 0.03;
     float dx = gateBillow(position.xy + vec2(fe, 0.0), fwz, fS, ${hw}, ${y0}, ${h}, fph, uFlagPh) - fz;
     float dy = gateBillow(position.xy + vec2(0.0, fe), fwz, fS, ${hw}, ${y0}, ${h}, fph, uFlagPh) - fz;
     flagN = normalize(vec3(-dx / fe, -dy / fe, 1.0)) * sign(normal.z);
-  } else flagN = normal;` : ""}`;
+  } else flagN = normal;`
+      : ""
+  }`;
 }
 
 /** Patch a (Lambert / Standard / depth) material so its vertices flutter as flag cloth. Chains any existing onBeforeCompile. */
@@ -252,20 +265,37 @@ export function clothQuad(w: number, h: number, rect: number[], segX = 10, segY 
 }
 
 // ---- CPU copy of the "world" model (render/flagSim.ts starts a simulated flag from the pose drawn so far)
-const hashF = (n: number) => { const x = Math.sin(n) * 43758.5453; return x - Math.floor(x); };
-const noiseF = (x: number) => { const i = Math.floor(x), fr = x - i; return hashF(i) + (hashF(i + 1) - hashF(i)) * fr * fr * (3 - 2 * fr); };
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hashF = (n: number) => {
+  const x = Math.sin(n) * 43758.5453;
+  return x - Math.floor(x);
+};
+const noiseF = (x: number) => {
+  const i = Math.floor(x),
+    fr = x - i;
+  return hashF(i) + (hashF(i + 1) - hashF(i)) * fr * fr * (3 - 2 * fr);
+};
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 /** Phase of a world flag at pole (x, z) (same as the shader). */
-export function worldFlagPh(x: number, z: number): number { const v = x * 0.1731 + z * 0.2913; return v - Math.floor(v); }
+export function worldFlagPh(x: number, z: number): number {
+  const v = x * 0.1731 + z * 0.2913;
+  return v - Math.floor(v);
+}
 /** flagCloth() of FLAG_GLSL on the CPU: offset from the hoist anchor (world axes) into `out`. */
 export function flagClothCPU(u: number, v: number, L: number, ph: number, Ph: THREE.Vector2, out: THREE.Vector3): THREE.Vector3 {
-  const U = flagUniforms, t = U.uFlagTime.value, W = U.uFlagWind.value;
+  const U = flagUniforms,
+    t = U.uFlagTime.value,
+    W = U.uFlagWind.value;
   const g = noiseF(t * 0.23 + ph * 17) * 0.65 + noiseF(t * 0.71 + ph * 5) * 0.35;
   const S = W.z * Math.max(0, 1 + (g - 0.5) * 2 * U.uFlagGusty.value);
-  const s2 = S * S, fly = s2 / (s2 + 5);
+  const s2 = S * S,
+    fly = s2 / (s2 + 5);
   const s = Math.min(Math.max(u / L, 0), 1.2);
   const sw = (0.35 + (0.06 - 0.35) * fly) * (2 * noiseF(t * 0.09 + ph * 13) - 1);
-  const dx = W.x * Math.cos(sw) - W.y * Math.sin(sw), dz = W.x * Math.sin(sw) + W.y * Math.cos(sw);
+  const dx = W.x * Math.cos(sw) - W.y * Math.sin(sw),
+    dz = W.x * Math.sin(sw) + W.y * Math.cos(sw);
   const droop = Math.min(1.42 + (0.05 - 1.42) * fly + (0.1 + (0.07 - 0.1) * fly) * s, 1.5);
   const k = 6.9115 / L;
   const a = L * s * (0.012 + 0.075 * sstep(0.05, 0.6, fly));

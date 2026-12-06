@@ -109,7 +109,10 @@ export class Particles {
     const grow = this.o.grow ?? 1;
     const e = this.tmpE;
     for (let i = 0; i < count; i++) {
-      const s0 = this.seeds[i * 4], s1 = this.seeds[i * 4 + 1], s2 = this.seeds[i * 4 + 2], s3 = this.seeds[i * 4 + 3];
+      const s0 = this.seeds[i * 4],
+        s1 = this.seeds[i * 4 + 1],
+        s2 = this.seeds[i * 4 + 2],
+        s3 = this.seeds[i * 4 + 3];
       const age = (((t + s0 * life) % life) + life) % life;
       const birth = t - age;
       emitter(birth, e);
@@ -120,7 +123,8 @@ export class Particles {
         continue;
       }
       // random direction (biased upward a bit)
-      const th = s1 * Math.PI * 2, ph = Math.acos(1 - 2 * s2);
+      const th = s1 * Math.PI * 2,
+        ph = Math.acos(1 - 2 * s2);
       const sp = spread * (0.4 + 0.6 * s3);
       const vx = e.vel.x + Math.sin(ph) * Math.cos(th) * sp;
       const vy = e.vel.y + Math.abs(Math.cos(ph)) * sp;

@@ -26,7 +26,12 @@ import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
 import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
 
 /** formation rows, front (nearest the thrower) to back */
-const ROWS = [[1, 2], [3, 10, 4], [5, 11, 12, 6], [7, 9, 8]];
+const ROWS = [
+  [1, 2],
+  [3, 10, 4],
+  [5, 11, 12, 6],
+  [7, 9, 8],
+];
 const PIN_R = 0.04;
 const PIN_H = 0.2;
 const PIN_GAP = 0.088;
@@ -36,7 +41,8 @@ const G = 9.81;
 const DRAG = 0.01;
 const H = 1 / 120;
 const ELEV = 0.42; // launch angle (underarm lob)
-const P_MIN = 4.2, P_MAX = 9.5;
+const P_MIN = 4.2,
+  P_MAX = 9.5;
 const AIM_MAX = 0.6;
 const DOTS = 40;
 
@@ -75,7 +81,11 @@ interface Local {
   throwT: number;
 }
 
-const TAUNT = ["Mölkky is a game of patience. And of beer.", "Aim for the twelve. Everyone aims for the twelve.", "We play until fifty. Or until the beer freezes."];
+const TAUNT = [
+  "Mölkky is a game of patience. And of beer.",
+  "Aim for the twelve. Everyone aims for the twelve.",
+  "We play until fifty. Or until the beer freezes.",
+];
 const NPC_GOOD = ["Exactly where I wanted it.", "Hah! Birch never lies.", "That's how my grandmother did it."];
 const NPC_MISS = ["The snow moved.", "Wind.", "I was being polite."];
 
@@ -161,7 +171,10 @@ export class Molkky implements Minigame {
     this.arcDots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.04, 6, 4), mat, DOTS);
     this.arcDots.frustumCulled = false;
     this.arcDots.renderOrder = 5;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.22, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.16, 0.22, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }),
+    );
     this.ring.renderOrder = 5;
     this.arcDots.visible = this.ring.visible = false;
     this.group.add(this.arcDots, this.ring);
@@ -204,16 +217,20 @@ export class Molkky implements Minigame {
     for (let r = 24; r <= 80; r += 4)
       for (let k = 0; k < 24; k++) {
         const a = k * (TAU / 24) + r * 0.13;
-        const cx = sq[0] + Math.cos(a) * r, cz = sq[1] + Math.sin(a) * r;
+        const cx = sq[0] + Math.cos(a) * r,
+          cz = sq[1] + Math.sin(a) * r;
         for (let q = 0; q < 4; q++) {
           const da = a + (q * Math.PI) / 2;
-          const dx = Math.cos(da), dz = Math.sin(da);
+          const dx = Math.cos(da),
+            dz = Math.sin(da);
           // strip from 2.5 m behind the line to 3 m past the pins, 5 m wide (room for the locals)
           let ok = true;
-          let lo = Infinity, hi = -Infinity;
+          let lo = Infinity,
+            hi = -Infinity;
           for (let t = -2.5; t <= LINE_DIST + 3 && ok; t += 0.75)
             for (const l of [-2.5, -1.2, 0, 1.2, 2.5]) {
-              const x = cx + dx * t - dz * l, z = cz + dz * t + dx * l;
+              const x = cx + dx * t - dz * l,
+                z = cz + dz * t + dx * l;
               if (!clear(x, z, 1.0)) {
                 ok = false;
                 break;
@@ -240,8 +257,10 @@ export class Molkky implements Minigame {
     this.resetPins();
     // scoreboard sign + a fire basket for light
     const yaw = Math.atan2(-s.dx, -s.dz); // faces the thrower
-    const rx = -s.dz, rz = s.dx;
-    const bx = s.x + s.dx * (LINE_DIST + 1.8) + rx * 1.6, bz = s.z + s.dz * (LINE_DIST + 1.8) + rz * 1.6;
+    const rx = -s.dz,
+      rz = s.dx;
+    const bx = s.x + s.dx * (LINE_DIST + 1.8) + rx * 1.6,
+      bz = s.z + s.dz * (LINE_DIST + 1.8) + rz * 1.6;
     const cv = document.createElement("canvas");
     cv.width = 256;
     cv.height = 96;
@@ -265,7 +284,8 @@ export class Molkky implements Minigame {
     this.group.add(sign, post);
     addThinPole(bx, bz, 0.06, "molkkySign", true); // (solid2)
     this.signAt = { x: bx, z: bz };
-    const lx = s.x - s.dx * 1.2 - rx * 2, lz = s.z - s.dz * 1.2 - rz * 2;
+    const lx = s.x - s.dx * 1.2 - rx * 2,
+      lz = s.z - s.dz * 1.2 - rz * 2;
     const basket = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.15, 0.35, 8), new THREE.MeshLambertMaterial({ color: 0x222222 }));
     const ly = w.heightAt(lx, lz);
     basket.position.set(lx, ly + 0.55, lz);
@@ -281,8 +301,17 @@ export class Molkky implements Minigame {
     // two locals who always fancy a game, standing to the side of the line
     for (const [i, nm] of ["Kaija", "Pentti"].entries()) {
       const side = i === 0 ? 1 : -1;
-      const x = s.x - s.dx * 0.8 + rx * side * 1.5, z = s.z - s.dz * 0.8 + rz * side * 1.5;
-      this.locals.push({ name: nm, look: makeLook(new Rng(910 + i * 7), "local"), x, z, yaw: Math.atan2(-(s.dx + rx * -side * 0.6), -(s.dz + rz * -side * 0.6)), skill: i === 0 ? 0.7 : 0.45, throwT: -1 });
+      const x = s.x - s.dx * 0.8 + rx * side * 1.5,
+        z = s.z - s.dz * 0.8 + rz * side * 1.5;
+      this.locals.push({
+        name: nm,
+        look: makeLook(new Rng(910 + i * 7), "local"),
+        x,
+        z,
+        yaw: Math.atan2(-(s.dx + rx * -side * 0.6), -(s.dz + rz * -side * 0.6)),
+        skill: i === 0 ? 0.7 : 0.45,
+        throwT: -1,
+      });
     }
   }
 
@@ -290,12 +319,14 @@ export class Molkky implements Minigame {
     const s = this.site!;
     for (const p of this.pins) this.group.remove(p.g);
     this.pins = [];
-    const rx = -s.dz, rz = s.dx;
+    const rx = -s.dz,
+      rz = s.dx;
     ROWS.forEach((row, ri) => {
       row.forEach((n, ci) => {
         const lat = (ci - (row.length - 1) / 2) * PIN_GAP;
         const along = LINE_DIST + ri * PIN_GAP * 0.87;
-        const x = s.x + s.dx * along + rx * lat, z = s.z + s.dz * along + rz * lat;
+        const x = s.x + s.dx * along + rx * lat,
+          z = s.z + s.dz * along + rz * lat;
         const g = pinGroup(n);
         const y = this.c.world.heightAt(x, z);
         g.position.set(x, y, z);
@@ -348,7 +379,10 @@ export class Molkky implements Minigame {
     const st = this.site!;
     this.bet = bet;
     this.c.commands.push({ type: "minigame", cmd: { a: "molkkyStake", bet } });
-    this.players = [{ name: "You", score: 0, misses: 0, out: false, npc: null }, ...this.locals.map((l) => ({ name: l.name, score: 0, misses: 0, out: false, npc: l }))];
+    this.players = [
+      { name: "You", score: 0, misses: 0, out: false, npc: null },
+      ...this.locals.map((l) => ({ name: l.name, score: 0, misses: 0, out: false, npc: l })),
+    ];
     this.turn = 0;
     this.resetPins();
     this.aim = 0;
@@ -420,8 +454,10 @@ export class Molkky implements Minigame {
   // ------------------------------------------------------------------ throwing
   private hand(yaw: number, out: THREE.Vector3): THREE.Vector3 {
     const s = this.c.getState();
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const x = s.player.x + fx * 0.35 + Math.cos(yaw) * 0.2, z = s.player.z + fz * 0.35 - Math.sin(yaw) * 0.2;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const x = s.player.x + fx * 0.35 + Math.cos(yaw) * 0.2,
+      z = s.player.z + fz * 0.35 - Math.sin(yaw) * 0.2;
     return out.set(x, this.c.world.heightAt(x, z) + 0.55, z);
   }
 
@@ -436,7 +472,9 @@ export class Molkky implements Minigame {
   private landing(from: THREE.Vector3, v0: THREE.Vector3, out: THREE.Vector3, dots?: (p: THREE.Vector3, i: number) => void): THREE.Vector3 {
     out.copy(from);
     const v = v0.clone();
-    let t = 0, next = 0, i = 0;
+    let t = 0,
+      next = 0,
+      i = 0;
     while (t < 3) {
       const sp = v.length();
       v.multiplyScalar(1 / (1 + DRAG * sp * H));
@@ -461,8 +499,10 @@ export class Molkky implements Minigame {
     const st = this.site!;
     const yaw = this.baseYaw();
     const from = new THREE.Vector3(st.x, st.y + 0.55, st.z);
-    let lo = 0, hi = 1;
-    const v = new THREE.Vector3(), o = new THREE.Vector3();
+    let lo = 0,
+      hi = 1;
+    const v = new THREE.Vector3(),
+      o = new THREE.Vector3();
     for (let k = 0; k < 16; k++) {
       const m = (lo + hi) / 2;
       this.launch(yaw, m, from, v);
@@ -480,7 +520,7 @@ export class Molkky implements Minigame {
     const set = up.length ? up : this.pins;
     if (!set.length) return null;
     this.focusV.set(0, 0, 0);
-    for (const p of set) this.focusV.x += p.x, this.focusV.y += p.y, this.focusV.z += p.z;
+    for (const p of set) (this.focusV.x += p.x), (this.focusV.y += p.y), (this.focusV.z += p.z);
     return this.focusV.multiplyScalar(1 / set.length);
   }
 
@@ -544,7 +584,8 @@ export class Molkky implements Minigame {
     }
     const from = new THREE.Vector3(l.x + st.dx * 0.5, 0, l.z + st.dz * 0.5);
     from.y = this.c.world.heightAt(from.x, from.z) + 0.55;
-    const dx = tx - from.x, dz = tz - from.z;
+    const dx = tx - from.x,
+      dz = tz - from.z;
     const d = Math.hypot(dx, dz);
     const yaw = Math.atan2(-dx, -dz);
     const sig = 1 - l.skill;
@@ -556,7 +597,8 @@ export class Molkky implements Minigame {
 
   // ------------------------------------------------------------------ physics
   private step(dt: number): void {
-    const v = this.sv, p = this.sp;
+    const v = this.sv,
+      p = this.sp;
     const w = this.c.world;
     for (let t = 0; t < dt; t += H) {
       if (!this.landed) {
@@ -586,7 +628,8 @@ export class Molkky implements Minigame {
       for (const pin of this.pins) {
         if (!pin.up) continue;
         if (p.y - pin.y > PIN_H + 0.03) continue;
-        const dx = pin.x - p.x, dz = pin.z - p.z;
+        const dx = pin.x - p.x,
+          dz = pin.z - p.z;
         if (dx * dx + dz * dz > (PIN_R + STICK_L * 0.3) ** 2) continue;
         const hs = Math.hypot(v.x, v.z) || 1;
         // a direct hit sends the pin skidding (faster stick, further)
@@ -613,7 +656,8 @@ export class Molkky implements Minigame {
     setTimeout(() => audio.play("knock", { x: pin.x, y: pin.y, z: pin.z }, { gain: 0.25, pitch: 1.5 } as never), delay * 1000);
     for (const o of this.pins) {
       if (!o.up) continue;
-      const rx = o.x - pin.x, rz = o.z - pin.z;
+      const rx = o.x - pin.x,
+        rz = o.z - pin.z;
       const along = rx * pin.fx + rz * pin.fz;
       const lat = Math.abs(rx * pin.fz - rz * pin.fx);
       if (along > 0 && along < PIN_H * 0.9 && lat < PIN_R * 2 && Math.random() < 0.5) {
@@ -667,7 +711,11 @@ export class Molkky implements Minigame {
     this.waitT = 3.2;
     const won = winner === 0;
     const pot = this.bet * this.players.length;
-    this.msg = won ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.` : winner > 0 ? `${this.players[winner].name} wins. "Good game. Same time tomorrow?"` : "You're out. The locals finish without you, politely.";
+    this.msg = won
+      ? `EXACTLY 50! You win${pot ? ` the €${pot} pot` : ""}. Kaija claps with her mittens.`
+      : winner > 0
+        ? `${this.players[winner].name} wins. "Good game. Same time tomorrow?"`
+        : "You're out. The locals finish without you, politely.";
     this.c.commands.push({ type: "minigame", cmd: { a: "molkkyEnd", won, bet: this.bet, pot } });
     audio.play(won ? "cheer" : "groan", null, { bus: "ui", gain: 0.4 });
   }
@@ -691,7 +739,8 @@ export class Molkky implements Minigame {
       AX.set(p.fz, 0, -p.fx); // horizontal axis perpendicular to the fall
       p.g.quaternion.setFromAxisAngle(AX, ang).multiply(Q.setFromAxisAngle(UP, this.baseYaw()));
       const sk = clamp(p.ft / 0.6, 0, 1) * (2 - clamp(p.ft / 0.6, 0, 1)) * p.slide; // skids out, slowing
-      const gx = p.x + p.fx * sk, gz = p.z + p.fz * sk;
+      const gx = p.x + p.fx * sk,
+        gz = p.z + p.fz * sk;
       p.g.position.set(gx, this.c.world.heightAt(gx, gz), gz);
     }
     if (!this.active) {
@@ -699,7 +748,8 @@ export class Molkky implements Minigame {
       if (this.chatT <= 0 && near) {
         this.chatT = 18 + Math.random() * 20;
         const l = pickR(this.locals);
-        if (l && Math.hypot(l.x - camPos.x, l.z - camPos.z) < 18) this.c.npcs.say(pickR(["Mölkky? One game. Five minutes. Maybe six hours.", "Pentti, it's your turn since 2019.", ...TAUNT]), l.x, st.y + 1.85, l.z);
+        if (l && Math.hypot(l.x - camPos.x, l.z - camPos.z) < 18)
+          this.c.npcs.say(pickR(["Mölkky? One game. Five minutes. Maybe six hours.", "Pentti, it's your turn since 2019.", ...TAUNT]), l.x, st.y + 1.85, l.z);
       }
       return;
     }
@@ -783,7 +833,10 @@ export class Molkky implements Minigame {
   private draw(): void {
     this.show();
     const rows = this.players
-      .map((p, i) => `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${p.name}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`)
+      .map(
+        (p, i) =>
+          `<tr class="${p.out ? "out" : i === this.turn && this.phase !== "end" ? "turn" : ""}"><td>${p.name}</td><td>${p.score}</td><td>${"✕".repeat(p.misses)}</td></tr>`,
+      )
       .join("");
     this.ui.extra.innerHTML = `<table><tr><td></td><td>score</td><td>misses</td></tr>${rows}</table>`;
     this.ui.msg.textContent = this.phase === "aim" && !this.msg ? "Your throw." : this.msg;
@@ -791,13 +844,17 @@ export class Molkky implements Minigame {
     this.ui.help.innerHTML += "Mouse / <b>A D</b> aim · <b>W S</b> power · <b>Space</b> / click throw · <b>Esc</b> quit";
     // canvas: pins from above (left), power bar (right)
     const g = this.ui.g;
-    const W = 320, Hh = 96;
+    const W = 320,
+      Hh = 96;
     g.clearRect(0, 0, W, Hh);
     const st = this.site!;
-    const cx = st.x + st.dx * (LINE_DIST + 0.15), cz = st.z + st.dz * (LINE_DIST + 0.15);
-    const rx = -st.dz, rz = st.dx;
+    const cx = st.x + st.dx * (LINE_DIST + 0.15),
+      cz = st.z + st.dz * (LINE_DIST + 0.15);
+    const rx = -st.dz,
+      rz = st.dx;
     // fit every pin into the 200 x 96 map (zooms out as they scatter)
-    let ml = 0.3, ma = 0.15;
+    let ml = 0.3,
+      ma = 0.15;
     for (const p of this.pins) {
       ml = Math.max(ml, Math.abs((p.x - cx) * rx + (p.z - cz) * rz));
       ma = Math.max(ma, Math.abs((p.x - cx) * st.dx + (p.z - cz) * st.dz));
@@ -811,7 +868,8 @@ export class Molkky implements Minigame {
     for (const p of this.pins) {
       const lx = (p.x - cx) * rx + (p.z - cz) * rz;
       const ly = (p.x - cx) * st.dx + (p.z - cz) * st.dz;
-      const X = 100 + lx * sc, Y = Hh / 2 - ly * sc;
+      const X = 100 + lx * sc,
+        Y = Hh / 2 - ly * sc;
       if (X < 0 || X > 200 || Y < 0 || Y > Hh) continue;
       g.fillStyle = p.up ? "#e9dcb6" : "#8a7e66";
       g.beginPath();
@@ -866,7 +924,9 @@ export class Molkky implements Minigame {
     for (const [i, l] of this.locals.entries()) {
       idlePose(pose, time, 2 + i, i * 1.7);
       const a = l.throwT;
-      let x = l.x, z = l.z, yaw = l.yaw;
+      let x = l.x,
+        z = l.z,
+        yaw = l.yaw;
       if (a >= 0 && a < 1.6) {
         // step up to the line, swing, step back
         x += st.dx * 0.5;
@@ -896,7 +956,8 @@ export class Molkky implements Minigame {
     // two passes: the hand position depends on the aim
     for (let k = 0; k < 2; k++) {
       const h = this.hand(this.baseYaw() + this.aim, new THREE.Vector3());
-      const dx = pin.x - h.x, dz = pin.z - h.z;
+      const dx = pin.x - h.x,
+        dz = pin.z - h.z;
       const a = Math.atan2(-dx, -dz) - this.baseYaw();
       this.aim = Math.atan2(Math.sin(a), Math.cos(a));
       this.power = this.powerFor(Math.hypot(dx, dz) - 0.25);

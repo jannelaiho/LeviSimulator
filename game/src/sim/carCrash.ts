@@ -54,7 +54,16 @@ const sled = (v: VehicleState) => v.kind === "snowmobile" || v.kind === "kicksle
 const carLike = (v: VehicleState) => v.kind !== "snowmobile" && v.kind !== "kicksled" && v.kind !== "snowcat";
 
 /** Vehicle masses (kg) for two-way collisions (render side uses these too). */
-export const VEHICLE_MASS: Record<string, number> = { car: 1400, van: 2000, taxi: 1600, pickup: 1900, police: 2300, snowmobile: 320, kicksled: 90, snowcat: 8500 };
+export const VEHICLE_MASS: Record<string, number> = {
+  car: 1400,
+  van: 2000,
+  taxi: 1600,
+  pickup: 1900,
+  police: 2300,
+  snowmobile: 320,
+  kicksled: 90,
+  snowcat: 8500,
+};
 
 export function isFlipped(v: VehicleState): boolean {
   return !!v.flip && v.flip.rest;
@@ -82,18 +91,18 @@ const AIRBAG_LINES = [
   "The airbag goes off with a bang. Your face now smells of talcum powder.",
   "Airbag deployed. You're fine. Your pride and the bonnet are not.",
 ];
-const ROLL_LINES = [
-  "The car goes over. Sky, snow, sky, snow…",
-  "Rollover! Everything loose in the car is now on the ceiling. So are you.",
-];
+const ROLL_LINES = ["The car goes over. Sky, snow, sky, snow…", "Rollover! Everything loose in the car is now on the ceiling. So are you."];
 
 /** Zone damage for a hit of `speed` m/s with contact normal (nx, nz) pointing from the obstacle to the car. */
 export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number, nz: number, cx?: number, cz?: number): void {
   if (speed < 2.5 || v.kind === "snowcat") return;
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
   // direction from the car towards what it hit; with a contact point (OBB car-on-car), where on the body it was hit
-  let hf = -(nx * fx + nz * fz), hr = -(nx * rx + nz * rz);
+  let hf = -(nx * fx + nz * fz),
+    hr = -(nx * rx + nz * rz);
   if (cx !== undefined && cz !== undefined) {
     const sp = VEHICLE_SPECS[v.kind];
     hf = ((cx - v.x) * fx + (cz - v.z) * fz) / (sp.len / 2);
@@ -164,7 +173,8 @@ export function crashPre(s: SimState, v: VehicleState, w: SimWorld, dt: number):
   }
   // sliding sideways into deep snow trips a car over (the classic Lapland ditch roll)
   if (carLike(v) && (v.offD ?? 0) > 20 && !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z)) {
-    const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const rx = Math.cos(v.yaw),
+      rz = -Math.sin(v.yaw);
     const vs = v.vx * rx + v.vz * rz;
     if (Math.abs(vs) > 7.5) {
       emit({ vid: v.id, kind: "trip", x: v.x, y: v.y, z: v.z, nx: -Math.sign(vs) * rx, nz: -Math.sign(vs) * rz, speed: Math.abs(vs), zone: vs > 0 ? 3 : 2 });
@@ -183,7 +193,8 @@ export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: numb
   const hs = Math.hypot(v.vx, v.vz);
   if (br > 0.25 && hs > 6 && v.kind !== "snowcat" && v.kind !== "kicksled") {
     // (banks) cresting a snowbank at speed: it was a ramp. Off you go.
-    const ux = v.vx / hs, uz = v.vz / hs;
+    const ux = v.vx / hs,
+      uz = v.vz / hs;
     const ahead = vehicleBankRide(v.kind, bankAt(w, v.x + ux * 0.6, v.z + uz * 0.6));
     if (ahead < br - 0.12) {
       const slope = (br - vehicleBankRide(v.kind, bankAt(w, v.x - ux * 1.2, v.z - uz * 1.2))) / 1.2;
@@ -211,11 +222,13 @@ export function groundFollow(s: SimState, v: VehicleState, w: SimWorld, dt: numb
 }
 
 function launch(s: SimState, v: VehicleState, hs: number): void {
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
   const vs = v.vx * rx + v.vz * rz;
   const kmh = hs * 3.6;
   // the front wheels leave the lip first: the nose drops a little in the air
-  let vr = 0, vp = -0.25 - Math.min(0.4, hs * 0.012);
+  let vr = 0,
+    vp = -0.25 - Math.min(0.4, hs * 0.012);
   const wild = clamp((kmh - 40) / 35, 0, 0.8) + Math.min(0.4, Math.abs(vs) * 0.07) + Math.abs(v.steer) * 0.15;
   if (kmh > 40 && rand(s) < wild) {
     if (Math.abs(vs) > 2 || rand(s) < 0.55) vr = (vs >= 0 ? 1 : -1) * (1.8 + rand(s) * 1.6 + Math.abs(vs) * 0.15);
@@ -235,7 +248,8 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
     v.y = w.heightAt(v.x, v.z);
     return;
   }
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
   if (v.air) {
     v.vy = (v.vy ?? 0) - G * dt;
     v.x += v.vx * dt;
@@ -291,9 +305,11 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
   }
   // slow: settle onto the nearest face (side / roof / wheels), continuing the way it turns
   if (hs2 < 2.2 && Math.abs(f.vr) < 2.6 && Math.abs(f.vp) < 2.6) {
-    const tr = (Math.abs(f.vr) > 0.4 ? (f.vr > 0 ? Math.ceil(f.roll / QUARTER - 0.15) : Math.floor(f.roll / QUARTER + 0.15)) : Math.round(f.roll / QUARTER)) * QUARTER;
+    const tr =
+      (Math.abs(f.vr) > 0.4 ? (f.vr > 0 ? Math.ceil(f.roll / QUARTER - 0.15) : Math.floor(f.roll / QUARTER + 0.15)) : Math.round(f.roll / QUARTER)) * QUARTER;
     const tp = Math.round(f.pitch / Math.PI) * Math.PI;
-    const sr = Math.max(1.5, Math.abs(f.vr)) * dt, sp = Math.max(1.5, Math.abs(f.vp)) * dt;
+    const sr = Math.max(1.5, Math.abs(f.vr)) * dt,
+      sp = Math.max(1.5, Math.abs(f.vp)) * dt;
     f.roll += clamp(tr - f.roll, -sr, sr);
     f.pitch += clamp(tp - f.pitch, -sp, sp);
     f.vr = Math.sign(tr - f.roll) * Math.min(Math.abs(f.vr), 2.5);
@@ -314,9 +330,13 @@ export function stepTumble(s: SimState, v: VehicleState, w: SimWorld, dt: number
         f.roll = Math.atan2(Math.sin(f.roll), Math.cos(f.roll));
         f.pitch = Math.atan2(Math.sin(f.pitch), Math.cos(f.pitch));
         if (mine) {
-          toast(s, u < -0.7
-            ? "On the roof. You hang in the seatbelt, upside down, very calm, very Finnish. E to crawl out."
-            : "It comes to rest on its side. You climb out through the window like a submarine captain. E to get out.", "bad");
+          toast(
+            s,
+            u < -0.7
+              ? "On the roof. You hang in the seatbelt, upside down, very calm, very Finnish. E to crawl out."
+              : "It comes to rest on its side. You climb out through the window like a submarine captain. E to get out.",
+            "bad",
+          );
         }
       }
     }
@@ -329,7 +349,8 @@ function land(s: SimState, v: VehicleState, f: FlipState, g: number): void {
   v.vy = 0;
   v.air = false;
   const up = upY(f);
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
   const hs = Math.hypot(v.vx, v.vz);
   if (up > 0.82 && Math.abs(f.vr) < 2.2 && Math.abs(f.vp) < 2.2) {
     // on its wheels: suspension bottoms out
@@ -378,7 +399,9 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
   if (p.mode === "drive" && d.current >= 0) {
     const v = d.vehicles.find((q) => q.id === d.current);
     if (v && sled(v) && v.flip && !v.air && (Math.abs(v.flip.vr) > 1 || Math.abs(v.flip.vp) > 1 || upY(v.flip) < 0.8)) {
-      const vx = v.vx, vz = v.vz, vy = v.vy ?? 0;
+      const vx = v.vx,
+        vz = v.vz,
+        vy = v.vy ?? 0;
       exitVehicle(s, v, w);
       v.vx = vx * 0.55;
       v.vz = vz * 0.55;
@@ -409,7 +432,8 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
       d.tow = null;
       // far away: Pertti brings it to you
       if (d.current !== v.id && Math.hypot(v.x - p.x, v.z - p.z) > 60 && (p.mode === "walk" || p.mode === "ski")) {
-        const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+        const rx = Math.cos(p.yaw),
+          rz = -Math.sin(p.yaw);
         P.x = p.x + rx * 5;
         P.z = p.z + rz * 5;
         w.collide(P, VEHICLE_SPECS[v.kind].wid / 2 + 0.5);
@@ -422,7 +446,11 @@ export function tickCrash(s: SimState, w: SimWorld, dt: number): void {
       v.vx = v.vz = v.speed = 0;
       v.rolling = false;
       emit({ vid: v.id, kind: "tow", x: v.x, y: v.y, z: v.z, nx: 0, nz: 0, speed: 0, zone: 4 });
-      toast(s, `Hinaus-Pertti's tow truck rumbles off. Your ${v.name} is on its wheels, bumpers zip-tied back on, airbag stuffed back in. €${t.fee}. "Älä kerro kenellekään." (Don't tell anyone.)`, "good");
+      toast(
+        s,
+        `Hinaus-Pertti's tow truck rumbles off. Your ${v.name} is on its wheels, bumpers zip-tied back on, airbag stuffed back in. €${t.fee}. "Älä kerro kenellekään." (Don't tell anyone.)`,
+        "good",
+      );
     }
   }
 }
@@ -438,7 +466,8 @@ export function pushFlipped(s: SimState, inp: SimInput, dt: number): boolean {
   for (const v of d.vehicles) {
     if (!v.flip?.rest) continue;
     const sp = VEHICLE_SPECS[v.kind];
-    const dx = p.x - v.x, dz = p.z - v.z;
+    const dx = p.x - v.x,
+      dz = p.z - v.z;
     const lf = dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw);
     const lr = dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw);
     const dist = Math.hypot(Math.max(0, Math.abs(lf) - sp.len / 2), Math.max(0, Math.abs(lr) - sp.wid / 2));
@@ -460,11 +489,15 @@ export function pushFlipped(s: SimState, inp: SimInput, dt: number): boolean {
     best.damage += sled(best) ? 0 : 2;
     s.stats.fun += 4;
     emit({ vid: best.id, kind: "push", x: best.x, y: best.y, z: best.z, nx: 0, nz: 0, speed: 3, zone: 4 });
-    toast(s, helpers > 0
-      ? `"Yksi, kaksi, KOLME!" Together you roll the ${best.name} back onto its wheels. Teamwork.`
-      : sled(best)
-        ? `You heave the ${best.name} back upright.`
-        : `With a lot of grunting you rock the ${best.name} back onto its wheels. It lands with a heavy bounce.`, "good");
+    toast(
+      s,
+      helpers > 0
+        ? `"Yksi, kaksi, KOLME!" Together you roll the ${best.name} back onto its wheels. Teamwork.`
+        : sled(best)
+          ? `You heave the ${best.name} back upright.`
+          : `With a lot of grunting you rock the ${best.name} back onto its wheels. It lands with a heavy bounce.`,
+      "good",
+    );
     d.pushing = -1;
   }
   return true;
@@ -480,9 +513,16 @@ export function npcCarCrash(s: SimState, kmh: number): void {
   if (kmh > 45) wantedHeat(s, 3, "car crash", true);
   if (d.msgCd <= 0) {
     d.msgCd = 6;
-    toast(s, kmh > 45
-      ? "You T-boned a local. The other driver is out of the car and already on the phone to the vakuutusyhtiö (insurance)."
-      : pick(s, ["Fender bender. The other driver gets out to inspect the damage, slowly, in silence.", "Kolari! A small one. Somebody's Saturday just got worse."]), "bad");
+    toast(
+      s,
+      kmh > 45
+        ? "You T-boned a local. The other driver is out of the car and already on the phone to the vakuutusyhtiö (insurance)."
+        : pick(s, [
+            "Fender bender. The other driver gets out to inspect the damage, slowly, in silence.",
+            "Kolari! A small one. Somebody's Saturday just got worse.",
+          ]),
+      "bad",
+    );
   }
 }
 

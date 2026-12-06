@@ -26,11 +26,7 @@ export const FEED_COUNT_GAP_MS = 3 * 60_000;
  * other people; one per liker nick per post per session), the likes from others on one of my posts (my own like on it
  * taken off), another person's post I liked (by id: unlike + like again counts once).
  */
-export type FeedStat =
-  | { k: "post"; day: string; subject: string | null }
-  | { k: "best"; n: number }
-  | { k: "likeIn" }
-  | { k: "liked"; id: number };
+export type FeedStat = { k: "post"; day: string; subject: string | null } | { k: "best"; n: number } | { k: "likeIn" } | { k: "liked"; id: number };
 const statFns: ((e: FeedStat) => void)[] = [];
 export function onFeedStat(fn: (e: FeedStat) => void): void {
   statFns.push(fn);
@@ -116,9 +112,20 @@ function loadStore(): Store {
   } catch {
     /* fresh */
   }
-  const key = typeof s.key === "string" && FEED_KEY_RE.test(s.key) ? s.key : Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join("");
+  const key =
+    typeof s.key === "string" && FEED_KEY_RE.test(s.key)
+      ? s.key
+      : Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => (b % 36).toString(36)).join("");
   const nums = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is number => typeof n === "number").slice(-60) : []); // (frosta)
-  return { prompt: s.prompt !== false, noted: !!s.noted, mine: nums(s.mine), key, counted: Number(s.counted) || 0, selfLiked: nums(s.selfLiked), seen: Number(s.seen) || 0 }; // (frosta)
+  return {
+    prompt: s.prompt !== false,
+    noted: !!s.noted,
+    mine: nums(s.mine),
+    key,
+    counted: Number(s.counted) || 0,
+    selfLiked: nums(s.selfLiked),
+    seen: Number(s.seen) || 0,
+  }; // (frosta)
 }
 
 /** HTTP base of the feed: same origin as the game socket (?server= / VITE_NET_URL), else this origin. */
@@ -136,9 +143,15 @@ function feedBase(): string {
 /** A photo for the feed: centre square of the frame, filtered + tinted + vignetted like the postcard, JPEG ~25–60 KB. */
 export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string | null): string {
   const side = Math.min(gl.width, gl.height);
-  const sx = (gl.width - side) / 2, sy = (gl.height - side) / 2;
+  const sx = (gl.width - side) / 2,
+    sy = (gl.height - side) / 2;
   let out = "";
-  for (const [N, q] of [[560, 0.72], [560, 0.6], [480, 0.55], [400, 0.5]] as const) {
+  for (const [N, q] of [
+    [560, 0.72],
+    [560, 0.6],
+    [480, 0.55],
+    [400, 0.5],
+  ] as const) {
     const c = document.createElement("canvas");
     c.width = c.height = N;
     const g = c.getContext("2d")!;
@@ -182,7 +195,8 @@ export class FrostaFeed {
   private pending: { jpeg: string; meta: PostMeta; subject: string | null } | null = null; // (frosta) subject: what was in frame (never sent)
   private posting = false;
   // feed view
-  private view: { body: HTMLElement; list: HTMLElement; pill: HTMLElement; end: HTMLElement; io: IntersectionObserver; more: IntersectionObserver } | null = null;
+  private view: { body: HTMLElement; list: HTMLElement; pill: HTMLElement; end: HTMLElement; io: IntersectionObserver; more: IntersectionObserver } | null =
+    null;
   private oldest = 0;
   private newest = 0;
   private hasMore = false;
@@ -224,12 +238,16 @@ export class FrostaFeed {
     this.sheetIn.addEventListener("keydown", (e) => {
       if (e.isComposing) return;
       e.stopPropagation(); // typing a caption must not move / emote / snap
-      if (e.key === "Enter") (e.preventDefault(), void this.submit());
-      else if (e.key === "Escape") (e.preventDefault(), this.closeSheet(true));
+      if (e.key === "Enter") e.preventDefault(), void this.submit();
+      else if (e.key === "Escape") e.preventDefault(), this.closeSheet(true);
     });
     o.overlay.append(this.sheet);
     o.net.onFeed = (m) => this.onPush(m);
-    addSettingToggle("Frostagram: offer to post snaps", () => this.st.prompt, (on) => ((this.st.prompt = on), this.save()));
+    addSettingToggle(
+      "Frostagram: offer to post snaps",
+      () => this.st.prompt,
+      (on) => ((this.st.prompt = on), this.save()),
+    );
   }
 
   private save(): void {
@@ -251,7 +269,8 @@ export class FrostaFeed {
   // ------------------------------------------------------------------ posting
 
   /** After a snap: show "Post to Frostagram / Keep private" (unless switched off in Settings or offline). */
-  offer(jpeg: string, meta: PostMeta, subject: string | null = null): boolean { // (frosta) subject
+  offer(jpeg: string, meta: PostMeta, subject: string | null = null): boolean {
+    // (frosta) subject
     if (!this.st.prompt || !this.o.net.client.isOnline) return false;
     this.pending = { jpeg, meta, subject };
     this.sheetImg.src = jpeg;
@@ -320,7 +339,12 @@ export class FrostaFeed {
 
   // ------------------------------------------------------------------ HTTP
 
-  private async api<T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}): Promise<(T & { error?: string; status?: number }) | null> {
+  private async api<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    q: Record<string, string> = {},
+  ): Promise<(T & { error?: string; status?: number }) | null> {
     const qs = new URLSearchParams({ room: this.o.net.client.room, ...q }).toString();
     try {
       const res = await fetch(`${this.base}${path}?${qs}`, {
@@ -361,14 +385,24 @@ export class FrostaFeed {
       // (frosta) a like by somebody else (the server pushes no others): once per liker per post; best = likes minus mine
       const lk = `${m[1]}:${String(m[2] ?? "")}`;
       const first = !this.likesIn.has(lk);
-      if (first) (this.likesIn.add(lk), stat({ k: "likeIn" }));
+      if (first) this.likesIn.add(lk), stat({ k: "likeIn" });
       const others = likes - (this.st.selfLiked.includes(m[1]) ? 1 : 0);
       stat({ k: "best", n: others });
       // (notif) a like (once per liker per post) and a like milestone, as phone notifications; the old toast when they're off
       const ms = [5, 10, 25, 50, 100].includes(others) && !this.told.has(`${m[1]}:${others}`);
       if (ms) this.told.add(`${m[1]}:${others}`);
       if (ms && notify({ app: "feed", key: "feed.milestone", text: `Your photo hit ${others} likes`, item: m[1] })) return;
-      if (first && notify({ app: "feed", key: "feed.like", text: `${String(m[2] ?? "Someone").slice(0, 16)} liked your photo`, many: (n) => `${n} new likes on your photos`, item: m[1] })) return;
+      if (
+        first &&
+        notify({
+          app: "feed",
+          key: "feed.like",
+          text: `${String(m[2] ?? "Someone").slice(0, 16)} liked your photo`,
+          many: (n) => `${n} new likes on your photos`,
+          item: m[1],
+        })
+      )
+        return;
       if (!first) return;
       // quiet + coalesced: at most one toast every 8 s
       const now = performance.now();
@@ -414,7 +448,10 @@ export class FrostaFeed {
       },
       { root: body, rootMargin: "500px 0px" },
     );
-    const more = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && this.hasMore && void this.load(gen, false), { root: body, rootMargin: "300px 0px" });
+    const more = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && this.hasMore && void this.load(gen, false), {
+      root: body,
+      rootMargin: "300px 0px",
+    });
     more.observe(end);
     this.view = { body, list, pill, end, io, more };
     pill.onclick = () => {
@@ -442,13 +479,16 @@ export class FrostaFeed {
   private async load(gen: number, fresh: boolean): Promise<void> {
     if (this.loading && !fresh) return;
     this.loading = true;
-    const r = await this.api<{ posts?: FeedPost[]; more?: boolean }>("GET", "", undefined, { n: String(FEED_PAGE), ...(fresh ? {} : { before: String(this.oldest) }) });
+    const r = await this.api<{ posts?: FeedPost[]; more?: boolean }>("GET", "", undefined, {
+      n: String(FEED_PAGE),
+      ...(fresh ? {} : { before: String(this.oldest) }),
+    });
     this.loading = false;
     const v = this.view;
     if (!v || gen !== this.gen) return;
     if (!r || !r.posts) {
       if (fresh) v.list.innerHTML = "";
-      v.end.textContent = r ? r.error ?? "The feed is having a sauna break." : "Offline — the feed needs a connection.";
+      v.end.textContent = r ? (r.error ?? "The feed is having a sauna break.") : "Offline — the feed needs a connection.";
       return;
     }
     if (fresh) {
@@ -458,7 +498,8 @@ export class FrostaFeed {
     }
     for (const p of r.posts) {
       v.list.append(this.card(p));
-      if (p.mine) { // (frosta) likes from others on my posts (my own like taken off)
+      if (p.mine) {
+        // (frosta) likes from others on my posts (my own like taken off)
         this.selfMark(p.id, p.liked);
         stat({ k: "best", n: p.likes - (p.liked ? 1 : 0) });
       }
@@ -466,7 +507,8 @@ export class FrostaFeed {
       this.oldest = this.oldest ? Math.min(this.oldest, p.id) : p.id;
     }
     this.hasMore = !!r.more;
-    if (fresh && this.want) { // (notif) opened from a notification: that post, highlighted
+    if (fresh && this.want) {
+      // (notif) opened from a notification: that post, highlighted
       const el = v.list.querySelector<HTMLElement>(`.fg-post[data-id="${this.want}"]`);
       this.want = 0;
       if (el) {
@@ -475,14 +517,20 @@ export class FrostaFeed {
         setTimeout(() => el.classList.remove("fg-hi"), 2500);
       }
     }
-    if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest, this.save()); // (frosta)
-    v.end.textContent = this.hasMore ? "Loading…" : v.list.children.length ? "That's all. Go make memories." : "No posts yet. Be the first: Camera, Space, Post.";
+    if (fresh && this.newest > this.st.seen) (this.st.seen = this.newest), this.save(); // (frosta)
+    v.end.textContent = this.hasMore
+      ? "Loading…"
+      : v.list.children.length
+        ? "That's all. Go make memories."
+        : "No posts yet. Be the first: Camera, Space, Post.";
     // the sentinel may still be in view after a short page: keep going
-    if (this.hasMore) requestAnimationFrame(() => {
-      if (this.view !== v || gen !== this.gen) return;
-      const b = v.body.getBoundingClientRect(), e = v.end.getBoundingClientRect();
-      if (e.top < b.bottom + 300) void this.load(gen, false);
-    });
+    if (this.hasMore)
+      requestAnimationFrame(() => {
+        if (this.view !== v || gen !== this.gen) return;
+        const b = v.body.getBoundingClientRect(),
+          e = v.end.getBoundingClientRect();
+        if (e.top < b.bottom + 300) void this.load(gen, false);
+      });
   }
 
   /** (frosta) remember whether I liked one of my own posts (its like is not counted as from others) */
@@ -531,10 +579,10 @@ export class FrostaFeed {
       const r = await this.api<{ liked?: boolean; likes?: number }>("POST", `/${p.id}/like`, undefined, { nick: this.o.net.id.nick });
       if (r && typeof r.likes === "number") {
         setLike(!!r.liked, r.likes);
-        if (p.mine) this.selfMark(p.id, !!r.liked); // (frosta) liking your own post counts for nothing
+        if (p.mine)
+          this.selfMark(p.id, !!r.liked); // (frosta) liking your own post counts for nothing
         else if (r.liked) stat({ k: "liked", id: p.id }); // (frosta)
-      }
-      else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
+      } else setLike(!on, Math.max(0, n + (on ? -1 : 1)));
     };
     const menu = el.querySelector<HTMLElement>(".fg-menu")!;
     const gone = (text: string) => {

@@ -11,7 +11,8 @@ const { browser, A, tp, rec, stopRec, pstate } = await openClimb();
 const bench = await findBench(A);
 if (check(!!bench, "a bench to stand beside")) {
   const b = bench;
-  const bx = b.x + b.nx * b.d, bz = b.z + b.nz * b.d;
+  const bx = b.x + b.nx * b.d,
+    bz = b.z + b.nz * b.d;
   // beside it, facing along it
   await tp(bx, bz, Math.atan2(-b.c, b.s));
   await A.waitForTimeout(700);
@@ -47,11 +48,19 @@ if (check(!!bench, "a bench to stand beside")) {
 
 // ---- 1. drunk vault: some fail (a stumble / fall), none get stuck
 if (bench) {
-  let fails = 0, stuck = 0;
+  let fails = 0,
+    stuck = 0;
   for (let i = 0; i < 6; i++) {
     const b = bench;
     await tp(b.x + b.nx * b.d, b.z + b.nz * b.d, Math.atan2(b.nx, b.nz));
-    await A.evaluate(() => { const p = window.__levi.state.player; if (p.mode !== "walk") { p.mode = "walk"; p.fall = null; } window.__levi.state.stats.intox = 84; });
+    await A.evaluate(() => {
+      const p = window.__levi.state.player;
+      if (p.mode !== "walk") {
+        p.mode = "walk";
+        p.fall = null;
+      }
+      window.__levi.state.stats.intox = 84;
+    });
     await A.waitForTimeout(600);
     await rec();
     await A.keyboard.down("KeyW");
@@ -69,7 +78,9 @@ if (bench) {
   console.log(`drunk vaults: ${fails}/6 failed, ${stuck} stuck`);
   check(stuck === 0, "drunk vaults never get stuck mid-act");
   if (!fails) console.log("note: no drunk vault failed this run (random, ~35% each at intox 84)");
-  await A.evaluate(() => { window.__levi.state.stats.intox = 0; });
+  await A.evaluate(() => {
+    window.__levi.state.stats.intox = 0;
+  });
 }
 
 errorsOk("A", A, true); // the old climb2's one console-error check (the other parts guard it with a FAIL-only line)

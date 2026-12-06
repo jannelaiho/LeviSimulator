@@ -53,7 +53,10 @@ export class ArmWrestle implements BarGame {
   /** debug (tests): every press counts as perfectly on the beat */
   debugPerfect = false;
 
-  constructor(private ctx: BarCtx, private ui: BarUi) {
+  constructor(
+    private ctx: BarCtx,
+    private ui: BarUi,
+  ) {
     ctx.life.pGame = (p, d) => this.playerPose(p, d);
     ctx.life.npcGame = (role, p, d) => {
       if (role === "arm wrestler") this.npcPose(p, d);
@@ -274,7 +277,7 @@ export class ArmWrestle implements BarGame {
     ui.labs.children[1].textContent = "his knuckles";
     // pulse ring: shrinks to a dot on each beat; flashes on a good press
     const now = performance.now() / 1000;
-    const ph = (((now - this.beat0) % BEAT) + BEAT) % BEAT / BEAT;
+    const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
     const live = this.phase === "pull";
     const sc = live ? 0.35 + 0.65 * (1 - ph) : 0.6;
     ui.pulse.style.transform = `scale(${sc.toFixed(3)})`;

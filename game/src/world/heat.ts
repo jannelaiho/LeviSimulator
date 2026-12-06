@@ -45,8 +45,10 @@ export function registerHeat(h: HeatSource): void {
   if (ids.has(h.id) || !Number.isFinite(h.x) || !Number.isFinite(h.z)) return;
   ids.add(h.id);
   const n = list.push(h) - 1;
-  const i0 = Math.floor((h.x - h.r) / CELL), i1 = Math.floor((h.x + h.r) / CELL);
-  const j0 = Math.floor((h.z - h.r) / CELL), j1 = Math.floor((h.z + h.r) / CELL);
+  const i0 = Math.floor((h.x - h.r) / CELL),
+    i1 = Math.floor((h.x + h.r) / CELL);
+  const j0 = Math.floor((h.z - h.r) / CELL),
+    j1 = Math.floor((h.z + h.r) / CELL);
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const k = key(i, j);
@@ -105,9 +107,12 @@ export function heatAt(x: number, z: number, hour: number, boost?: (h: HeatSourc
 
 /** Nearest registered source (lit or not) within r of (x, z), optionally of some kinds. */
 export function heatNear(x: number, z: number, r: number, kinds?: HeatKind[]): HeatSource | null {
-  let best: HeatSource | null = null, bd = r;
-  const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);
-  const j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
+  let best: HeatSource | null = null,
+    bd = r;
+  const i0 = Math.floor((x - r) / CELL),
+    i1 = Math.floor((x + r) / CELL);
+  const j0 = Math.floor((z - r) / CELL),
+    j1 = Math.floor((z + r) / CELL);
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const l = grid.get(key(i, j));

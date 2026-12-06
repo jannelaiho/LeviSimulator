@@ -192,9 +192,15 @@ type PadBtn = { code: string; label: string; sub?: string; pos: string; kind: "h
 export function padFor(mg: string): PadBtn[] | null {
   switch (mg) {
     case "darts":
-      return [{ code: "Space", label: "Throw", sub: "drag to aim", pos: "r1", kind: "tap", big: true }, { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" }];
+      return [
+        { code: "Space", label: "Throw", sub: "drag to aim", pos: "r1", kind: "tap", big: true },
+        { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
+      ];
     case "arm":
-      return [{ code: "Space", label: "Pull", sub: "on the pulse", pos: "r1", kind: "tap", big: true }, { code: "Escape", label: "Give up", pos: "quit", kind: "confirm" }];
+      return [
+        { code: "Space", label: "Pull", sub: "on the pulse", pos: "r1", kind: "tap", big: true },
+        { code: "Escape", label: "Give up", pos: "quit", kind: "confirm" },
+      ];
     case "molkky":
       return [
         { code: "Space", label: "Throw", sub: "drag: aim", pos: "r1", kind: "tap", big: true },
@@ -203,7 +209,10 @@ export function padFor(mg: string): PadBtn[] | null {
         { code: "Escape", label: "Quit", pos: "quit", kind: "confirm" },
       ];
     case "ice":
-      return [{ code: "Space", label: "Jig", sub: "hold: reel", pos: "r1", kind: "hold", big: true }, { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" }];
+      return [
+        { code: "Space", label: "Jig", sub: "hold: reel", pos: "r1", kind: "hold", big: true },
+        { code: "Escape", label: "Stand up", pos: "quit", kind: "tap" },
+      ];
     case "karaoke":
       return [
         { code: "ArrowLeft", label: "←", pos: "l1", kind: "hold" },
@@ -289,7 +298,7 @@ export class TouchModes {
     // (touch4) voice chat: hold to talk (only exists with VOICE_ENABLED, shown while voiceApi.available())
     if (VOICE_ENABLED) {
       this.talkBtn = this.btn("talk", "Talk<small>hold</small>", (d) => voiceApi.setTalking?.(d));
-      const off = () => (this.talkBtn as HTMLDivElement & { reset?: () => void } | null)?.reset?.();
+      const off = () => (this.talkBtn as (HTMLDivElement & { reset?: () => void }) | null)?.reset?.();
       addEventListener("blur", off);
       addEventListener("pagehide", off);
       document.addEventListener("visibilitychange", () => document.hidden && off());
@@ -302,14 +311,18 @@ export class TouchModes {
     const b = div(`b x3 ${cls}`, this.el);
     b.innerHTML = html;
     let id = -1;
-    b.addEventListener("touchstart", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (id >= 0) return;
-      id = e.changedTouches[0].identifier;
-      b.classList.add("dn");
-      cb(true);
-    }, { passive: false });
+    b.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (id >= 0) return;
+        id = e.changedTouches[0].identifier;
+        b.classList.add("dn");
+        cb(true);
+      },
+      { passive: false },
+    );
     const up = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -331,21 +344,29 @@ export class TouchModes {
 
   /** FIRE: a press is one shot; a drag that starts on it also aims the view (one thumb aims and shoots). */
   private fireButton(b: HTMLDivElement): void {
-    b.addEventListener("touchstart", (e) => {
-      const t = e.changedTouches[0];
-      if (this.fireTouch >= 0) return;
-      this.fireTouch = t.identifier;
-      this.fireXY = { x: t.clientX, y: t.clientY };
-      this.h.guns?.fireOnce();
-    }, { passive: false });
-    b.addEventListener("touchmove", (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier !== this.fireTouch) continue;
-        this.h.look(t.clientX - this.fireXY.x, t.clientY - this.fireXY.y);
+    b.addEventListener(
+      "touchstart",
+      (e) => {
+        const t = e.changedTouches[0];
+        if (this.fireTouch >= 0) return;
+        this.fireTouch = t.identifier;
         this.fireXY = { x: t.clientX, y: t.clientY };
-      }
-    }, { passive: false });
+        this.h.guns?.fireOnce();
+      },
+      { passive: false },
+    );
+    b.addEventListener(
+      "touchmove",
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          if (t.identifier !== this.fireTouch) continue;
+          this.h.look(t.clientX - this.fireXY.x, t.clientY - this.fireXY.y);
+          this.fireXY = { x: t.clientX, y: t.clientY };
+        }
+      },
+      { passive: false },
+    );
     const up = (e: TouchEvent) => {
       if ([...e.changedTouches].some((t) => t.identifier === this.fireTouch)) this.fireTouch = -1;
     };
@@ -495,7 +516,8 @@ export class TouchModes {
       const b = div(`b ${k.pos}${k.big ? " big" : ""}`, this.gp);
       b.innerHTML = `${esc(k.label)}${k.sub ? `<small>${esc(k.sub)}</small>` : ""}${k.kind === "confirm" ? '<i class="ring"></i>' : ""}`;
       b.dataset.code = k.code;
-      let id = -1, timer = 0;
+      let id = -1,
+        timer = 0;
       const down = (e: TouchEvent) => {
         e.preventDefault();
         e.stopPropagation();
@@ -563,27 +585,37 @@ export class TouchModes {
       const sp = document.createElement("span");
       sp.textContent = tagText(t.label);
       d.append(sp);
-      let id = -1, x0 = 0, y0 = 0;
-      d.addEventListener("touchstart", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const p = e.changedTouches[0];
-        id = p.identifier;
-        x0 = p.clientX;
-        y0 = p.clientY;
-        d.classList.add("dn");
-      }, { passive: false });
-      d.addEventListener("touchend", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        d.classList.remove("dn");
-        const p = [...e.changedTouches].find((q) => q.identifier === id);
-        id = -1;
-        if (!p || Math.hypot(p.clientX - x0, p.clientY - y0) > 20) return; // a drag is not a tap
-        const cur = this.tagList.find((q) => q.id === t.id && q.key === t.key) ?? t;
-        if (DANGER.test(cur.label)) return; // never fire those from a tag (the capsule asks for a hold)
-        if (this.h.pickTag?.(cur)) this.h.tap("KeyE");
-      }, { passive: false });
+      let id = -1,
+        x0 = 0,
+        y0 = 0;
+      d.addEventListener(
+        "touchstart",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const p = e.changedTouches[0];
+          id = p.identifier;
+          x0 = p.clientX;
+          y0 = p.clientY;
+          d.classList.add("dn");
+        },
+        { passive: false },
+      );
+      d.addEventListener(
+        "touchend",
+        (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          d.classList.remove("dn");
+          const p = [...e.changedTouches].find((q) => q.identifier === id);
+          id = -1;
+          if (!p || Math.hypot(p.clientX - x0, p.clientY - y0) > 20) return; // a drag is not a tap
+          const cur = this.tagList.find((q) => q.id === t.id && q.key === t.key) ?? t;
+          if (DANGER.test(cur.label)) return; // never fire those from a tag (the capsule asks for a hold)
+          if (this.h.pickTag?.(cur)) this.h.tap("KeyE");
+        },
+        { passive: false },
+      );
       d.addEventListener("touchcancel", () => ((id = -1), d.classList.remove("dn")));
       return d;
     });
@@ -593,14 +625,16 @@ export class TouchModes {
     const cam = this.h.camera?.();
     if (!cam || !this.tagEls.length) return;
     const r = this.el.getBoundingClientRect();
-    const W = r.width, H = r.height;
+    const W = r.width,
+      H = r.height;
     const inside = !!this.h.indoors?.();
     this.tagList.forEach((t, i) => {
       const el = this.tagEls[i];
       if (!el) return;
       const y = t.y ?? (this.h.heightAt ? this.h.heightAt(t.x, t.z) : 0);
       V.set(t.x, y + (inside ? 1.55 : 2.1), t.z).project(cam);
-      let sx = (V.x * 0.5 + 0.5) * W, sy = (-V.y * 0.5 + 0.5) * H;
+      let sx = (V.x * 0.5 + 0.5) * W,
+        sy = (-V.y * 0.5 + 0.5) * H;
       const ok = V.z < 1 && V.z > -1 && sx > 30 && sx < W - 30 && sy > 50 && sy < H - 10;
       // keep clear of the right cluster and the stick corner (a tag must never sit under a thumb)
       const blocked = (sx > W - 250 && sy > H - 200) || (sx < 190 && sy > H - 190);
@@ -617,7 +651,11 @@ export class TouchModes {
 }
 
 function tagText(label: string): string {
-  const t = label.replace(/<[^>]*>/g, "").replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim();
+  const t = label
+    .replace(/<[^>]*>/g, "")
+    .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
   return t.length > 22 ? t.slice(0, 21) + "…" : t;
 }
 function esc(s: string): string {

@@ -80,7 +80,8 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
       ? pick(s, ["Over-rotated. You land on your back and keep going. YARD SALE!", "Too much flip. The mountain catches you with your face."])
       : pick(s, ["Under-rotated. You land on your head like a lawn dart.", "Half a flip short. The snow thanks you for the headbutt."]);
   }
-  if (Math.abs(spinRes) > spinTol) return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
+  if (Math.abs(spinRes) > spinTol)
+    return pick(s, ["You landed sideways. Skis and knees disagree. YARD SALE!", "Spin not finished. Neither are you, apparently."]);
   if (!tried || (flips === 0 && halfSpins === 0)) return null;
 
   const drunk = s.stats.intox / 100;
@@ -94,8 +95,15 @@ export function trickLand(s: SimState, onSkis: boolean): string | null {
   }
   const sc = styleScore(s, Math.round((flips * 70 + halfSpins * 25 + (flips && halfSpins ? 40 : 0)) * (onSkis ? 1 : 0.7) * (1 + drunk)));
   const cheer =
-    drunk > 0.5 ? pick(s, [" Nobody believes you were drunk. Everyone believes you were drunk.", " The terrace goes wild.", " Your liver files a complaint, your legs don't."])
-    : rand(s) < 0.5 ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift line saw that."]) : "";
+    drunk > 0.5
+      ? pick(s, [
+          " Nobody believes you were drunk. Everyone believes you were drunk.",
+          " The terrace goes wild.",
+          " Your liver files a complaint, your legs don't.",
+        ])
+      : rand(s) < 0.5
+        ? pick(s, [" Clean!", " Stomped it!", " Send it!", " The lift line saw that."])
+        : "";
   toast(s, `${name}!${cheer} +${Math.round(fun)} fun · ${sc}`, "good");
   s.stats.energy = clamp(s.stats.energy - 1, 0, 100);
   return null;

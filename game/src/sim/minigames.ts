@@ -78,7 +78,7 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
   switch (c.a) {
     case "buyGear": {
       if (m.pilkki && m.auger) return;
-      if (st.money < GEAR_PRICE) return toast(s, "Pilkki-Pekka: \"No money, no fish. That's the Lappish way.\"", "bad");
+      if (st.money < GEAR_PRICE) return toast(s, 'Pilkki-Pekka: "No money, no fish. That\'s the Lappish way."', "bad");
       st.money -= GEAR_PRICE;
       m.pilkki = m.auger = true;
       toast(s, `You rent a pilkki rod, a bucket and a hand auger (€${GEAR_PRICE}). Pekka: "Drill where the ice is thick. Not where I'm standing."`, "good");
@@ -130,7 +130,11 @@ export function applyMinigameCommand(s: SimState, c: MinigameCommand): void {
       m.showT = s.time;
       const best = m.cooler.reduce((a, f) => (f.kg * FISH[f.sp].price > a.kg * FISH[a.sp].price ? f : a));
       st.fun += Math.min(8, 1 + best.kg * 1.2 + c.audience);
-      if (!c.audience) toast(s, pick(s, ["You hold up your fish to nobody. The fish is also unimpressed.", "You show your catch to a lamp post. It says nothing. Typical Finn."]));
+      if (!c.audience)
+        toast(
+          s,
+          pick(s, ["You hold up your fish to nobody. The fish is also unimpressed.", "You show your catch to a lamp post. It says nothing. Typical Finn."]),
+        );
       return;
     }
     case "molkkyStake": {

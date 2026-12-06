@@ -52,7 +52,11 @@ export class YardSale {
   /** impact hook (NpcSystem.pow: a powder puff; the text is ignored) */
   pow: ((text: string, x: number, y: number, z: number, big: boolean) => void) | null = null;
 
-  constructor(scene: THREE.Scene, private world: World, private avatar: Avatar) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+    private avatar: Avatar,
+  ) {
     this.group.name = "yard-sale";
     scene.add(this.group);
   }
@@ -189,7 +193,8 @@ export class YardSale {
     if (!s.stats.hasSkis) return; // nothing to scatter (crashed while walking)
     this.avatar.gearOff = true;
     const dir = sp > 0.5 ? Math.atan2(this.prevVx, this.prevVz) : p.yaw;
-    const fx = sp > 0.5 ? this.prevVx / sp : -Math.sin(p.yaw), fz = sp > 0.5 ? this.prevVz / sp : -Math.cos(p.yaw);
+    const fx = sp > 0.5 ? this.prevVx / sp : -Math.sin(p.yaw),
+      fz = sp > 0.5 ? this.prevVz / sp : -Math.cos(p.yaw);
     const color = this.avatar.gearColor;
     const make = (pole: boolean): void => {
       const mat = pole ? this.poleMat.clone() : this.mat.clone();
@@ -199,10 +204,19 @@ export class YardSale {
       const along = (0.35 + Math.random() * 0.6) * Math.min(sp, 22);
       const side = (Math.random() - 0.5) * (2 + sp * 0.25);
       const pc: Piece = {
-        mesh, x: p.x, y: p.y + 0.5, z: p.z,
-        vx: fx * along - fz * side, vz: fz * along + fx * side, vy: 0.8 + Math.random() * (0.8 + sp * 0.08),
+        mesh,
+        x: p.x,
+        y: p.y + 0.5,
+        z: p.z,
+        vx: fx * along - fz * side,
+        vz: fz * along + fx * side,
+        vy: 0.8 + Math.random() * (0.8 + sp * 0.08),
         spin: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(6 + sp * 0.4),
-        rest: false, yaw: dir + (Math.random() - 0.5) * 3, slide: false, pole, t: 0,
+        rest: false,
+        yaw: dir + (Math.random() - 0.5) * 3,
+        slide: false,
+        pole,
+        t: 0,
       };
       mesh.position.set(pc.x, pc.y, pc.z);
       this.group.add(mesh);

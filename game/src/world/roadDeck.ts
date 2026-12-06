@@ -23,7 +23,9 @@ export class RoadDeck {
     this.dim = Math.ceil((half * 2) / CELL);
   }
 
-  private key(cx: number, cz: number): number { return cz * this.dim + cx; }
+  private key(cx: number, cz: number): number {
+    return cz * this.dim + cx;
+  }
   private ci(v: number): number {
     const c = Math.floor((v + this.half) / CELL);
     return c < 0 ? 0 : c >= this.dim ? this.dim - 1 : c;
@@ -43,7 +45,8 @@ export class RoadDeck {
     const reach = r + CELL * 0.7072; // cell centre -> any point of the cell
     for (let cz = this.ci(Math.min(az, bz) - r); cz <= this.ci(Math.max(az, bz) + r); cz++)
       for (let cx = this.ci(Math.min(ax, bx) - r); cx <= this.ci(Math.max(ax, bx) + r); cx++) {
-        const px = -this.half + (cx + 0.5) * CELL, pz = -this.half + (cz + 0.5) * CELL;
+        const px = -this.half + (cx + 0.5) * CELL,
+          pz = -this.half + (cz + 0.5) * CELL;
         if (segDist(px, pz, ax, az, bx, bz) <= reach) this.add(id, cx, cz);
       }
   }
@@ -55,12 +58,14 @@ export class RoadDeck {
     const cuts = endLen > 0 && total > 0 ? [Math.min(endLen, total), Math.max(0, total - endLen)] : [];
     let s0 = 0;
     for (let i = 1; i < pts.length; i++) {
-      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-      const l = Math.hypot(bx - ax, bz - az), s1 = s0 + l;
+      const [ax, az] = pts[i - 1],
+        [bx, bz] = pts[i];
+      const l = Math.hypot(bx - ax, bz - az),
+        s1 = s0 + l;
       // split this segment at the taper boundaries that fall inside it
       const ts = [0, ...cuts.filter((c) => c > s0 && c < s1).map((c) => (c - s0) / l), 1].sort((p, q) => p - q);
       for (let k = 1; k < ts.length; k++) {
-        const m = s0 + l * (ts[k - 1] + ts[k]) / 2;
+        const m = s0 + (l * (ts[k - 1] + ts[k])) / 2;
         const end = cuts.length > 0 && (m < cuts[0] || m > cuts[1]);
         this.segment(ax + (bx - ax) * ts[k - 1], az + (bz - az) * ts[k - 1], ax + (bx - ax) * ts[k], az + (bz - az) * ts[k], hw, end ? lift - endDrop : lift);
       }
@@ -73,8 +78,7 @@ export class RoadDeck {
     const id = this.items.length / 8;
     this.items.push(1, x, z, dx, dz, ha, hb, lift);
     const r = Math.hypot(ha, hb) + 2 * EDGE;
-    for (let cz = this.ci(z - r); cz <= this.ci(z + r); cz++)
-      for (let cx = this.ci(x - r); cx <= this.ci(x + r); cx++) this.add(id, cx, cz);
+    for (let cz = this.ci(z - r); cz <= this.ci(z + r); cz++) for (let cx = this.ci(x - r); cx <= this.ci(x + r); cx++) this.add(id, cx, cz);
   }
 
   /** Metres of road deck above the bare terrain at x, z (0 off the roads). */
@@ -90,12 +94,15 @@ export class RoadDeck {
       let e: number; // signed distance from the drawn edge (negative inside)
       if (it[o] === 0) e = segDist(x, z, it[o + 1], it[o + 2], it[o + 3], it[o + 4]) - it[o + 5];
       else {
-        const rx = x - it[o + 1], rz = z - it[o + 2], dx = it[o + 3], dz = it[o + 4];
+        const rx = x - it[o + 1],
+          rz = z - it[o + 2],
+          dx = it[o + 3],
+          dz = it[o + 4];
         e = Math.max(Math.abs(rx * dx + rz * dz) - it[o + 5], Math.abs(-rx * dz + rz * dx) - it[o + 6]);
       }
       if (it[o] === 1) e -= EDGE; // pads abut each other: full height up to the drawn edge, the ramp outside it
       if (e >= EDGE) continue;
-      const h = e <= -EDGE ? lift : lift * (EDGE - e) / (2 * EDGE);
+      const h = e <= -EDGE ? lift : (lift * (EDGE - e)) / (2 * EDGE);
       if (h > best) best = h;
     }
     return best;
@@ -103,10 +110,12 @@ export class RoadDeck {
 }
 
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const vx = bx - ax, vz = bz - az;
+  const vx = bx - ax,
+    vz = bz - az;
   const l2 = vx * vx + vz * vz;
   let t = l2 > 0 ? ((px - ax) * vx + (pz - az) * vz) / l2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const dx = px - ax - vx * t, dz = pz - az - vz * t;
+  const dx = px - ax - vx * t,
+    dz = pz - az - vz * t;
   return Math.sqrt(dx * dx + dz * dz);
 }

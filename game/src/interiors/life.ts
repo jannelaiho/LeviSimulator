@@ -131,7 +131,7 @@ function clubLook(r: Rng, outfit: "haalari" | "black" | "glam" | "retro", base: 
 /** (coat) in clubs about half the guests have their jackets in the narikka (src/npc/shirt.ts); deterministic per spot */
 function coatOff(lay: InteriorLayout, spot: Spot, i: number, look: Look): Look {
   if (lay.kind !== "club" || (spot.outfit !== "street" && spot.outfit !== "ski")) return look;
-  return ((Math.imul(i + 7, 2654435761) >>> 0) % 100) < 55 ? shirtLook(look) : look;
+  return (Math.imul(i + 7, 2654435761) >>> 0) % 100 < 55 ? shirtLook(look) : look;
 }
 
 /** Dancing: bounce, arm pumps, hip sway. style 0 fist pump, 1 wave, 2 ski-boot robot, (clubs) 3 techno stomp, 4 disco point, 5 humppa hop. */
@@ -182,7 +182,7 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.shL = 0.5;
     p.elbowL = 1.4;
     p.armOutL = 0.25;
-    p.pelvisYaw = (k ? 0.35 : -0.2);
+    p.pelvisYaw = k ? 0.35 : -0.2;
     p.torsoRoll = k ? -0.15 : 0.1;
     p.headPitch = k ? -0.35 : 0.1;
   } else if (style === 5) {
@@ -202,7 +202,7 @@ export function dancePose(p: Pose, t: number, seed: number, style: number, beat:
     p.shR = k ? 0.2 : 1.5;
     p.elbowL = k ? 1.57 : 0.2;
     p.elbowR = k ? 0.2 : 1.57;
-    p.torsoYaw = (k ? 0.3 : -0.3);
+    p.torsoYaw = k ? 0.3 : -0.3;
     p.crouch = 0.05 + (Math.floor(t * 4) % 2) * 0.05;
   }
   return p;
@@ -325,87 +325,175 @@ interface CrowdWalk {
 }
 
 const ROLE_LINES: Record<string, string[]> = {
-  bartender: ["\"Another one? I'm not judging. I'm counting.\"", "\"We have three beers: cold, colder and Lapin Kultsi.\"", "\"Tip? In Finland the tip is silence.\""],
-  regular: ["\"I've been on this stool since 1987. The stool is now part of me.\"", "\"Skiing? No. I come here for the après. Every year. Twenty years.\"", "\"Don't sit there. That's Pekka's spot. Pekka is in Thailand.\""],
-  skier: ["\"Did you see my run? No? Nobody did. It was incredible.\"", "\"My legs are made of lingonberry jam now.\"", "\"Black run tomorrow. Probably. Maybe. We'll see.\""],
-  dancer: ["\"WOOO! I CAN'T HEAR YOU! THIS IS MY SONG!\"", "\"Dance in ski boots, they said. It'll be fun, they said.\"", "\"I lost my friends three songs ago. Who are you? You're my friend now.\""],
-  local: ["*silent Finnish nod*", "\"It's only −25. Spring is coming.\"", "\"Tourists. Cute. They wear six layers.\""],
-  patron: ["\"The reindeer stew is incredible. Sorry, Rudolph.\"", "\"Is it night? It's always night. I've lost track of days.\"", "\"Mm.\" (Finnish for a long conversation.)"],
-  singer: ["\"♪ It's the final countdooown ♪\"", "\"Next song: a Finnish tango. Nobody will survive.\""],
-  clubber: ["\"WHAT?\"", "\"Have you seen my glove? It's the left one. And the right one.\"", "\"The DJ is my cousin's ex-boyfriend's dentist.\""],
-  DJ: ["\"Requests? Sure. *continues playing the same beat*\"", "\"This next one goes out to the people still wearing ski boots.\""],
-  bouncer: ["\"VIP only. You are a VIP: a Very Intoxicated Person. Still no.\"", "\"Move along, snowflake.\""],
-  VIP: ["\"We're VIPs. Very Important Pensioners. Retired dentists from Espoo.\""],
-  "toilet queue": ["\"Don't even think about cutting the line.\"", "\"Someone's been in there for 40 minutes. We think he's living there now.\"", "\"*crosses legs harder*\""],
-  chef: ["\"YES CHEF! (I am the chef.)\"", "\"The secret ingredient is butter. And more butter.\""],
-  waiter: ["\"Table for one? Or for one and your hangover?\""],
-  barista: ["\"Oat milk? This is Lapland. We have reindeer milk. Kidding. Probably.\""],
-  "hungry skier": ["\"I would fight a bear for a burger right now.\""],
-  receptionist: ["\"Checkout is at 11. Your dignity checked out yesterday.\""],
-  "hotel guest": ["\"The sauna on our floor is broken. I'm suing Finland.\"", "\"Have you seen the northern lights? I've seen a postcard.\""],
-  "sauna-goer": ["\"More löyly. MORE.\"", "\"In Finland we discuss nothing in the sauna. It is perfect.\"", "\"Are you going in the avanto? Coward.\""],
-  "steaming Finn": ["\"Water is +1 °C. Practically a jacuzzi.\"", "\"Ahhhh. Now I can feel my soul again.\""],
-  "rental clerk": ["\"Boot size? Doesn't matter, we only have 38 and 47.\""],
-  cashier: ["\"Bag? Five cents. Salmiakki? That's on the house. Nobody else buys it.\""],
-  shopper: ["\"Where's the normal candy? This is all salty liquorice!\"", "\"Lonkero, rye bread, sausage. Dinner of champions.\""],
-  "band singer": ["\"Thank you, thank you! Autographs are €5, selfies €10, hugs free.\"", "\"I wrote 'Levi Levi Levi' on a chairlift. It took the whole ride.\""],
-  guitarist: ["*plays a solo at you personally*", "\"Three chords and the truth. Mostly three chords.\""],
-  bassist: ["\"Nobody notices the bass player. Thanks for noticing.\"", "*nods to the beat. Says nothing. A true Finnish bassist.*"],
+  bartender: [
+    "\"Another one? I'm not judging. I'm counting.\"",
+    '"We have three beers: cold, colder and Lapin Kultsi."',
+    '"Tip? In Finland the tip is silence."',
+  ],
+  regular: [
+    '"I\'ve been on this stool since 1987. The stool is now part of me."',
+    '"Skiing? No. I come here for the après. Every year. Twenty years."',
+    "\"Don't sit there. That's Pekka's spot. Pekka is in Thailand.\"",
+  ],
+  skier: [
+    '"Did you see my run? No? Nobody did. It was incredible."',
+    '"My legs are made of lingonberry jam now."',
+    '"Black run tomorrow. Probably. Maybe. We\'ll see."',
+  ],
+  dancer: [
+    '"WOOO! I CAN\'T HEAR YOU! THIS IS MY SONG!"',
+    '"Dance in ski boots, they said. It\'ll be fun, they said."',
+    '"I lost my friends three songs ago. Who are you? You\'re my friend now."',
+  ],
+  local: ["*silent Finnish nod*", '"It\'s only −25. Spring is coming."', '"Tourists. Cute. They wear six layers."'],
+  patron: [
+    '"The reindeer stew is incredible. Sorry, Rudolph."',
+    "\"Is it night? It's always night. I've lost track of days.\"",
+    '"Mm." (Finnish for a long conversation.)',
+  ],
+  singer: ['"♪ It\'s the final countdooown ♪"', '"Next song: a Finnish tango. Nobody will survive."'],
+  clubber: ['"WHAT?"', '"Have you seen my glove? It\'s the left one. And the right one."', "\"The DJ is my cousin's ex-boyfriend's dentist.\""],
+  DJ: ['"Requests? Sure. *continues playing the same beat*"', '"This next one goes out to the people still wearing ski boots."'],
+  bouncer: ['"VIP only. You are a VIP: a Very Intoxicated Person. Still no."', '"Move along, snowflake."'],
+  VIP: ['"We\'re VIPs. Very Important Pensioners. Retired dentists from Espoo."'],
+  "toilet queue": [
+    '"Don\'t even think about cutting the line."',
+    "\"Someone's been in there for 40 minutes. We think he's living there now.\"",
+    '"*crosses legs harder*"',
+  ],
+  chef: ['"YES CHEF! (I am the chef.)"', '"The secret ingredient is butter. And more butter."'],
+  waiter: ['"Table for one? Or for one and your hangover?"'],
+  barista: ['"Oat milk? This is Lapland. We have reindeer milk. Kidding. Probably."'],
+  "hungry skier": ['"I would fight a bear for a burger right now."'],
+  receptionist: ['"Checkout is at 11. Your dignity checked out yesterday."'],
+  "hotel guest": ['"The sauna on our floor is broken. I\'m suing Finland."', '"Have you seen the northern lights? I\'ve seen a postcard."'],
+  "sauna-goer": ['"More löyly. MORE."', '"In Finland we discuss nothing in the sauna. It is perfect."', '"Are you going in the avanto? Coward."'],
+  "steaming Finn": ['"Water is +1 °C. Practically a jacuzzi."', '"Ahhhh. Now I can feel my soul again."'],
+  "rental clerk": ['"Boot size? Doesn\'t matter, we only have 38 and 47."'],
+  cashier: ['"Bag? Five cents. Salmiakki? That\'s on the house. Nobody else buys it."'],
+  shopper: ['"Where\'s the normal candy? This is all salty liquorice!"', '"Lonkero, rye bread, sausage. Dinner of champions."'],
+  "band singer": ['"Thank you, thank you! Autographs are €5, selfies €10, hugs free."', "\"I wrote 'Levi Levi Levi' on a chairlift. It took the whole ride.\""],
+  guitarist: ["*plays a solo at you personally*", '"Three chords and the truth. Mostly three chords."'],
+  bassist: ['"Nobody notices the bass player. Thanks for noticing."', "*nods to the beat. Says nothing. A true Finnish bassist.*"],
   drummer: ["\"WHAT? I CAN'T HEAR YOU! I'M THE DRUMMER!\"", "*twirls a stick, drops it, pretends that was the plan*"],
   keyboardist: ["\"This keyboard has a 'humppa' button. I'm not allowed to press it. Yet.\""],
   // (bargames) interiors/darts.ts, armwrestle.ts
-  "arm wrestler": ["\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"", "*cracks knuckles one at a time. It takes a while. He has big knuckles.*"],
-  "darts local": ["\"301, straight out. Loser buys the next round and tells nobody.\"", "\"I aim at the 20. Sometimes the 20 moves.\""],
-  friend: ["\"You found it! Most people get lost at the third reindeer.\"", "\"Sauna in ten minutes. Then the snow. Then regret.\"", "\"Teemu is 30! Teemu, say something! ...Teemu is asleep.\"", "\"Have a sausage. Have two. It's a mökki law.\""],
+  "arm wrestler": [
+    "\"Arm wrestle? Sit. Or don't. I'll be here. I've been here since 1994.\"",
+    "*cracks knuckles one at a time. It takes a while. He has big knuckles.*",
+  ],
+  "darts local": ['"301, straight out. Loser buys the next round and tells nobody."', '"I aim at the 20. Sometimes the 20 moves."'],
+  friend: [
+    '"You found it! Most people get lost at the third reindeer."',
+    '"Sauna in ten minutes. Then the snow. Then regret."',
+    '"Teemu is 30! Teemu, say something! ...Teemu is asleep."',
+    '"Have a sausage. Have two. It\'s a mökki law."',
+  ],
   // (venues) new roles + per-style lines ("<style>:<role>" wins over the plain role)
-  "coat check": ["\"€3. Number 666. Don't lose it. Nobody finds anything here after 2 a.m.\"", "\"Is that a jacket or a sleeping bag? Either way, €3.\""],
-  "lobby bartender": ["\"A lakka by the fire? It's what the Finnish grandparents drink. They live to 100.\"", "\"The fireplace is real. The bear by the lift is also real. Was.\""],
-  "apres:bartender": ["\"Beer, lonkero or a shot ski? Wrong, the answer is all three.\"", "\"Boots stay on. Dignity comes off.\"", "\"Happy hour till six. Then it's just 'hour'.\""],
-  "apres:regular": ["\"I skied once. In 2004. I've been at this table since.\"", "\"When the band plays 'Levi Levi Levi', everybody stands on the benches. Rules.\""],
-  "pub:bartender": ["\"Eight taps. Seven are local. One is for tourists. Guess which.\"", "\"Darts are in the back. Kalevi has been winning since 1998.\"", "\"The stout pairs well with silence. We have plenty of that.\""],
+  "coat check": ['"€3. Number 666. Don\'t lose it. Nobody finds anything here after 2 a.m."', '"Is that a jacket or a sleeping bag? Either way, €3."'],
+  "lobby bartender": [
+    '"A lakka by the fire? It\'s what the Finnish grandparents drink. They live to 100."',
+    '"The fireplace is real. The bear by the lift is also real. Was."',
+  ],
+  "apres:bartender": [
+    '"Beer, lonkero or a shot ski? Wrong, the answer is all three."',
+    '"Boots stay on. Dignity comes off."',
+    "\"Happy hour till six. Then it's just 'hour'.\"",
+  ],
+  "apres:regular": [
+    '"I skied once. In 2004. I\'ve been at this table since."',
+    "\"When the band plays 'Levi Levi Levi', everybody stands on the benches. Rules.\"",
+  ],
+  "pub:bartender": [
+    '"Eight taps. Seven are local. One is for tourists. Guess which."',
+    '"Darts are in the back. Kalevi has been winning since 1998."',
+    '"The stout pairs well with silence. We have plenty of that."',
+  ],
   "pub:local": ["*raises his stout one centimetre. That's a full Finnish welcome.*", "\"Pub quiz on Thursday. The answer is always 'Kekkonen'.\""],
-  "pub:regular": ["\"This booth has my shape in it. Find your own booth.\"", "\"Try the Kaamos IPA. It tastes like the dark. In a good way.\""],
-  "karaoke:bartender": ["\"I've heard 'My Heart Will Go On' 14 times tonight. My heart will not.\"", "\"Liquid courage at the bar, song book on the sofa table.\""],
-  "karaoke:singer": ["\"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪\" (It's an original.)", "\"I'm warming up. This IS the warm-up.\""],
-  "karaoke:patron": ["\"Who keeps choosing tango? Show yourself.\"", "\"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points.\""],
+  "pub:regular": ['"This booth has my shape in it. Find your own booth."', '"Try the Kaamos IPA. It tastes like the dark. In a good way."'],
+  "karaoke:bartender": [
+    "\"I've heard 'My Heart Will Go On' 14 times tonight. My heart will not.\"",
+    '"Liquid courage at the bar, song book on the sofa table."',
+  ],
+  "karaoke:singer": ['"♪ Levi, Levi, oi Levi, the snow is in my shoes ♪" (It\'s an original.)', '"I\'m warming up. This IS the warm-up."'],
+  "karaoke:patron": ['"Who keeps choosing tango? Show yourself."', '"Sing something! The bar gives a free shot for 90 points. Nobody has ever got 90 points."'],
   // (clubs) per-club concept lines (sim/clubs.ts)
-  "disco:clubber": ["\"Our guild's overalls are orange. Our sauna is orange. Our future is orange.\"", "\"Seventeen badges on my haalarit. This one is for surviving Wappu.\"", "\"The floor lights up! Like in a film! Which film? ALL OF THEM!\""],
-  "disco:dancer": ["\"POINT AT THE BALL! POINT AT THE BALL!\"", "\"Is this song from 1994 or did they write it yesterday? Doesn't matter!\"", "\"Dance-off at the ring! I lost to a guy in a tracksuit. Twice.\""],
-  "disco:bartender": ["\"Student beer: four euros. Student dignity: free.\"", "\"The floor is sticky on purpose. It's called grip.\""],
-  "disco:DJ": ["\"Next up: the 1997 remix of the 1994 remix.\"", "\"Requests? Sure. Is it eurodance? Then yes.\""],
-  "disco:singer": ["\"♪ Porsas, Porsas, dance all niiight ♪\"", "\"This karaoke has no screen delay. I still miss every line.\""],
-  "techno:dancer": ["*nods. Doesn't stop. Has not stopped since 23:14.*", "\"Shh. The drop is in four minutes.\"", "*eyes closed* \"I'm not dancing. I'm being danced.\""],
-  "techno:clubber": ["\"Phones away. The sticker on your camera is a lifestyle.\"", "\"I came for the DJ. Who is the DJ? Nobody knows. That's the point.\""],
-  "techno:bartender": ["*points at the water tap* *points at you* *nods*", "\"Mate-Pakkanen. Trust the process.\""],
+  "disco:clubber": [
+    '"Our guild\'s overalls are orange. Our sauna is orange. Our future is orange."',
+    '"Seventeen badges on my haalarit. This one is for surviving Wappu."',
+    '"The floor lights up! Like in a film! Which film? ALL OF THEM!"',
+  ],
+  "disco:dancer": [
+    '"POINT AT THE BALL! POINT AT THE BALL!"',
+    '"Is this song from 1994 or did they write it yesterday? Doesn\'t matter!"',
+    '"Dance-off at the ring! I lost to a guy in a tracksuit. Twice."',
+  ],
+  "disco:bartender": ['"Student beer: four euros. Student dignity: free."', '"The floor is sticky on purpose. It\'s called grip."'],
+  "disco:DJ": ['"Next up: the 1997 remix of the 1994 remix."', '"Requests? Sure. Is it eurodance? Then yes."'],
+  "disco:singer": ['"♪ Porsas, Porsas, dance all niiight ♪"', '"This karaoke has no screen delay. I still miss every line."'],
+  "techno:dancer": [
+    "*nods. Doesn't stop. Has not stopped since 23:14.*",
+    '"Shh. The drop is in four minutes."',
+    "*eyes closed* \"I'm not dancing. I'm being danced.\"",
+  ],
+  "techno:clubber": ['"Phones away. The sticker on your camera is a lifestyle."', '"I came for the DJ. Who is the DJ? Nobody knows. That\'s the point."'],
+  "techno:bartender": ["*points at the water tap* *points at you* *nods*", '"Mate-Pakkanen. Trust the process."'],
   "techno:DJ": ["*does not look up*", "*adjusts one knob by one millimetre. The crowd screams.*"],
-  "techno:bouncer": ["\"Black is the dress code. Your jacket is 'tangerine'.\"", "\"VIP is bottle service. €120. The rope has opinions.\""],
-  "techno:VIP": ["\"We have a booth and a magnum. We still can't hear each other.\"", "\"The mirror ceiling is great. I can see my own bald spot dancing.\""],
-  "lodge:skier": ["\"Boots on, helmet on the rack, bench under my feet. Perfect evening.\"", "\"Somebody ring the bell! I'm not rich, but somebody is!\"", "\"Have you been in the ice bar? My eyebrows are still frozen.\""],
-  "lodge:dancer": ["\"HUMPPA! HOUSE! HUMPPA-HOUSE!\"", "\"Dancing on the bench is allowed. Falling off it is tradition.\""],
-  "lodge:bartender": ["\"Bell's for rounds. Ring it by accident and you're still paying.\"", "\"Tuolihissi warms you up from the inside. Like a chairlift with a blanket.\""],
-  "lodge:DJ": ["\"Best booth in Lapland. It even sways when the bass hits.\"", "\"Cabin number seven. Lifted me up in 1987, been here ever since.\""],
-  "lodge:ice bartender": ["\"−5 in here. The glasses are ice, the bar is ice, I am mostly ice.\"", "\"The luge shot: kossu down a slide of ice. Open wide.\""],
-  "club:bartender": ["\"WHAT? VODKA-PATTERI? OK!\"", "\"THE GREEN LASERS ARE NEW! THE CEILING IS NOT!\""],
-  "lappish:waiter": ["\"Salmon soup, sautéed reindeer or the char. All three is also a correct answer.\"", "\"Leipäjuusto squeaks. If it doesn't squeak, send it back.\""],
-  "lappish:chef": ["\"Butter, reindeer, lingonberry. Repeat until spring.\"", "\"The char was caught through the ice this morning. By my uncle. With a stick.\""],
-  "lappish:patron": ["\"The reindeer is incredible. Sorry, Rudolph.\"", "\"Cloudberry jam on cheese. My doctor says no. My heart says MORE.\""],
-  "seafood:waiter": ["\"The crab is priced by the leg. You are priced by the bib.\"", "\"Muikku: you eat the heads. That's where the courage is.\""],
-  "seafood:chef": ["\"Salmon on a plank, plank by the fire, fire by me. Simple.\""],
-  "asian:waiter": ["\"Ramen with reindeer. Fusion! The reindeer did not consent to the fusion.\"", "\"Chopsticks are on the table. Forks are on request. Shame is free.\""],
-  "asian:chef": ["\"The secret of the broth: 14 hours and one very patient reindeer.\""],
-  "fastfood:chef": ["\"Makkaraperunat, kebab or pizza? It's past midnight: the answer is yes.\"", "\"Garlic sauce? Of course garlic sauce.\""],
-  "fastfood:waiter": ["\"Number 47! ...47? Anyone? It's a pizza with reindeer, it won't wait.\"", "\"Sit anywhere. The booth with the ski pole stuck in it is taken.\""],
-  "fastfood:hungry skier": ["\"I've skied six runs and drunk six beers. I need a kebab the size of a snowmobile.\"", "\"Is it breakfast or dinner? Yes.\""],
-  "kiosk:chef": ["\"Atomi is two sausages inside a meat pie. Science.\"", "\"Coffee's been on since Tuesday. It's character-building.\""],
-  "kiosk:waiter": ["\"Pump number? No? Just the slot machine then. Every night.\"", "\"We sell ice scrapers, motor oil and salmiakki. A complete Lapland breakfast.\""],
-  "kiosk:local": ["\"This machine owes me €4,000. I'm just collecting.\"", "*stares at the slot machine like it insulted his mother*"],
-  "cafe:barista": ["\"The korvapuusti came out of the oven twelve minutes ago. You can tell by the queue.\"", "\"Refills are free. We'll judge silently from the fourth.\""],
+  "techno:bouncer": ["\"Black is the dress code. Your jacket is 'tangerine'.\"", '"VIP is bottle service. €120. The rope has opinions."'],
+  "techno:VIP": ['"We have a booth and a magnum. We still can\'t hear each other."', '"The mirror ceiling is great. I can see my own bald spot dancing."'],
+  "lodge:skier": [
+    '"Boots on, helmet on the rack, bench under my feet. Perfect evening."',
+    '"Somebody ring the bell! I\'m not rich, but somebody is!"',
+    '"Have you been in the ice bar? My eyebrows are still frozen."',
+  ],
+  "lodge:dancer": ['"HUMPPA! HOUSE! HUMPPA-HOUSE!"', '"Dancing on the bench is allowed. Falling off it is tradition."'],
+  "lodge:bartender": [
+    "\"Bell's for rounds. Ring it by accident and you're still paying.\"",
+    '"Tuolihissi warms you up from the inside. Like a chairlift with a blanket."',
+  ],
+  "lodge:DJ": ['"Best booth in Lapland. It even sways when the bass hits."', '"Cabin number seven. Lifted me up in 1987, been here ever since."'],
+  "lodge:ice bartender": ['"−5 in here. The glasses are ice, the bar is ice, I am mostly ice."', '"The luge shot: kossu down a slide of ice. Open wide."'],
+  "club:bartender": ['"WHAT? VODKA-PATTERI? OK!"', '"THE GREEN LASERS ARE NEW! THE CEILING IS NOT!"'],
+  "lappish:waiter": [
+    '"Salmon soup, sautéed reindeer or the char. All three is also a correct answer."',
+    '"Leipäjuusto squeaks. If it doesn\'t squeak, send it back."',
+  ],
+  "lappish:chef": ['"Butter, reindeer, lingonberry. Repeat until spring."', '"The char was caught through the ice this morning. By my uncle. With a stick."'],
+  "lappish:patron": ['"The reindeer is incredible. Sorry, Rudolph."', '"Cloudberry jam on cheese. My doctor says no. My heart says MORE."'],
+  "seafood:waiter": ['"The crab is priced by the leg. You are priced by the bib."', '"Muikku: you eat the heads. That\'s where the courage is."'],
+  "seafood:chef": ['"Salmon on a plank, plank by the fire, fire by me. Simple."'],
+  "asian:waiter": [
+    '"Ramen with reindeer. Fusion! The reindeer did not consent to the fusion."',
+    '"Chopsticks are on the table. Forks are on request. Shame is free."',
+  ],
+  "asian:chef": ['"The secret of the broth: 14 hours and one very patient reindeer."'],
+  "fastfood:chef": ['"Makkaraperunat, kebab or pizza? It\'s past midnight: the answer is yes."', '"Garlic sauce? Of course garlic sauce."'],
+  "fastfood:waiter": [
+    "\"Number 47! ...47? Anyone? It's a pizza with reindeer, it won't wait.\"",
+    '"Sit anywhere. The booth with the ski pole stuck in it is taken."',
+  ],
+  "fastfood:hungry skier": ['"I\'ve skied six runs and drunk six beers. I need a kebab the size of a snowmobile."', '"Is it breakfast or dinner? Yes."'],
+  "kiosk:chef": ['"Atomi is two sausages inside a meat pie. Science."', "\"Coffee's been on since Tuesday. It's character-building.\""],
+  "kiosk:waiter": [
+    '"Pump number? No? Just the slot machine then. Every night."',
+    '"We sell ice scrapers, motor oil and salmiakki. A complete Lapland breakfast."',
+  ],
+  "kiosk:local": ['"This machine owes me €4,000. I\'m just collecting."', "*stares at the slot machine like it insulted his mother*"],
+  "cafe:barista": [
+    '"The korvapuusti came out of the oven twelve minutes ago. You can tell by the queue."',
+    '"Refills are free. We\'ll judge silently from the fourth."',
+  ],
 };
 
 /** (crowd) seconds between people leaving / arriving out of view, while seen (after CHURN_FORCE s), and the wait */
-const CHURN_STEP = 0.35, CHURN_STEP_SEEN = 0.9, CHURN_FORCE = 40;
+const CHURN_STEP = 0.35,
+  CHURN_STEP_SEEN = 0.9,
+  CHURN_FORCE = 40;
 /** (crowd) walkers through the door: at most this many at once, one starting every WALK_GAP s, at WALK_V m/s; leavers wave for WAVE_T s first */
-const MAX_WALK = 3, WALK_GAP = 1.1, WALK_V = 1.3, WAVE_T = 0.9;
+const MAX_WALK = 3,
+  WALK_GAP = 1.1,
+  WALK_V = 1.3,
+  WAVE_T = 0.9;
 
 export class InteriorLife {
   readonly batch = new CharacterBatch(72, "interior-npcs");
@@ -508,12 +596,14 @@ export class InteriorLife {
     this.occ = o;
     const h = ((hour % 24) + 24) % 24;
     const djOn = h >= 20 || h < 4 || (h >= 15 && h < 18.5);
-    const want: Npc[] = this.npcs.filter((n) => {
-      if (n.spot.role === "DJ") return djOn;
-      if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
-      if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
-      return n.spot.p <= 0 || o >= n.spot.p;
-    }).filter((n) => !this.evicted.has(n)); // (saunaseat) made room for a player: gone until the next visit
+    const want: Npc[] = this.npcs
+      .filter((n) => {
+        if (n.spot.role === "DJ") return djOn;
+        if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
+        if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
+        return n.spot.p <= 0 || o >= n.spot.p;
+      })
+      .filter((n) => !this.evicted.has(n)); // (saunaseat) made room for a player: gone until the next visit
     this.reserveSeats(want); // (saunaseat)
     if (first) {
       // (crowd) just walked in: the room is as busy as the hour says
@@ -558,18 +648,27 @@ export class InteriorLife {
   private reserveSeats(want: Npc[]): void {
     const lay = this.lay;
     if (!lay) return;
-    const roomOf = (x: number, z: number) => lay.rooms.findIndex((r) => !r.outdoor && x >= r.x0 - 0.05 && x <= r.x1 + 0.05 && z >= r.z0 - 0.05 && z <= r.z1 + 0.05);
+    const roomOf = (x: number, z: number) =>
+      lay.rooms.findIndex((r) => !r.outdoor && x >= r.x0 - 0.05 && x <= r.x1 + 0.05 && z >= r.z0 - 0.05 && z <= r.z1 + 0.05);
     const total = new Map<number, number>();
     for (const st of lay.seats) if (st.type !== "bed") total.set(roomOf(st.x, st.z), (total.get(roomOf(st.x, st.z)) ?? 0) + 1);
     const used = new Map<number, number>();
     const drop = new Set<Npc>();
     const seated = want.filter((n) => n.spot.seat !== undefined && lay.seats[n.spot.seat]?.type !== "bed");
-    for (const n of seated) if (n.spot.p <= 0) { const k = roomOf(n.spot.x, n.spot.z); used.set(k, (used.get(k) ?? 0) + 1); }
+    for (const n of seated)
+      if (n.spot.p <= 0) {
+        const k = roomOf(n.spot.x, n.spot.z);
+        used.set(k, (used.get(k) ?? 0) + 1);
+      }
     const order = seated.filter((n) => n.spot.p > 0).sort((a, b) => a.spot.p - b.spot.p || this.npcs.indexOf(a) - this.npcs.indexOf(b));
     for (const n of order) {
-      if (this.playerSeats.has(n.spot.seat!)) { drop.add(n); continue; }
+      if (this.playerSeats.has(n.spot.seat!)) {
+        drop.add(n);
+        continue;
+      }
       if (lay.kind !== "sauna") continue; // (saunaseat) the free-seat reserve is for the sauna only; other venues fill up at peak
-      const k = roomOf(n.spot.x, n.spot.z), tot = total.get(k) ?? 0;
+      const k = roomOf(n.spot.x, n.spot.z),
+        tot = total.get(k) ?? 0;
       const reserve = tot <= 2 ? 1 : Math.min(tot, Math.max(2, tot <= 10 ? Math.ceil(tot / 3) : 0, this.players + 1));
       const u = used.get(k) ?? 0;
       if (u >= tot - reserve) drop.add(n);
@@ -600,7 +699,8 @@ export class InteriorLife {
     this.evicted.add(n);
     const s = n.spot;
     // the nearest walkable inner door of the room they sit in, else the entrance
-    let door: { x: number; z: number } | null = null, bd = Infinity;
+    let door: { x: number; z: number } | null = null,
+      bd = Infinity;
     for (const o of this.lay.openings) {
       if (!o.walk) continue;
       const d = Math.hypot(o.x - s.x, o.z - s.z);
@@ -631,17 +731,31 @@ export class InteriorLife {
     const on = new Set(this.active);
     let walking = 0;
     for (const n of this.active) if (n.walk) walking++;
-    let pick: Npc | null = null, best = -Infinity, left = 0;
+    let pick: Npc | null = null,
+      best = -Infinity,
+      left = 0;
     for (const n of this.npcs) {
       const isOn = on.has(n);
       if (n.walk) {
-        if (n.walk.out && want.has(n)) n.walk = { ...n.walk, out: false, x0: n.dx ?? n.walk.x0, z0: n.dz ?? n.walk.z0, x1: n.spot.x, z1: n.spot.z, len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)), t0: t }; // changed their mind: back to the spot
+        if (n.walk.out && want.has(n))
+          n.walk = {
+            ...n.walk,
+            out: false,
+            x0: n.dx ?? n.walk.x0,
+            z0: n.dz ?? n.walk.z0,
+            x1: n.spot.x,
+            z1: n.spot.z,
+            len: Math.hypot(n.spot.x - (n.dx ?? n.walk.x0), n.spot.z - (n.dz ?? n.walk.z0)),
+            t0: t,
+          }; // changed their mind: back to the spot
         continue;
       }
       if (isOn === want.has(n)) continue;
       left++;
       const s = n.spot;
-      const x = isOn && n.dx !== undefined ? n.dx : s.x, y = isOn && n.dy !== undefined ? n.dy : s.y ?? 0, z = isOn && n.dz !== undefined ? n.dz : s.z;
+      const x = isOn && n.dx !== undefined ? n.dx : s.x,
+        y = isOn && n.dy !== undefined ? n.dy : (s.y ?? 0),
+        z = isOn && n.dz !== undefined ? n.dz : s.z;
       // someone drawn away from their spot (a shot ski guest, a fight) stays until they're back
       if (isOn && Math.hypot(x - (s.x + n.ox), z - (s.z + n.oz)) > 1.2) continue;
       const door = this.doorFor(x, y, z);
@@ -660,7 +774,8 @@ export class InteriorLife {
           return;
         }
       }
-      let seen = false, d = 0;
+      let seen = false,
+        d = 0;
       if (cam) {
         this.frusS.center.set(x, y + 1, z);
         this.frusS.radius = 1.1;
@@ -688,9 +803,11 @@ export class InteriorLife {
 
   /** (crowd) the entrance door nearest to (x, z) if the straight line from there is clear (walls, furniture), else null */
   private doorFor(x: number, y: number, z: number): { x: number; z: number } | null {
-    const col = this.col, lay = this.lay;
+    const col = this.col,
+      lay = this.lay;
     if (!col || !lay || y > 0.35) return null; // on a stage / platform: no stairs to walk
-    let door: { x: number; z: number } | null = null, bd = Infinity;
+    let door: { x: number; z: number } | null = null,
+      bd = Infinity;
     for (const q of lay.points) {
       if (q.kind !== "exit") continue;
       const d = Math.hypot(q.x - x, q.z - z);
@@ -700,9 +817,11 @@ export class InteriorLife {
     // sample the line; the first / last 0.6 m may brush a stool or the door frame
     const n = Math.ceil(bd / 0.3);
     for (let i = 1; i < n; i++) {
-      const u = i / n, along = u * bd;
+      const u = i / n,
+        along = u * bd;
       if (along < 0.6 || along > bd - 0.6) continue;
-      const px = x + (door.x - x) * u, pz = z + (door.z - z) * u;
+      const px = x + (door.x - x) * u,
+        pz = z + (door.z - z) * u;
       if (!col.open(px, pz, 0.1)) return null;
       const c = this.colTmp;
       c.x = px;
@@ -716,7 +835,8 @@ export class InteriorLife {
   private walkAt(n: Npc, t: number, p: Pose): { x: number; z: number; yaw: number } | null {
     const w = n.walk!;
     let a = t - w.t0;
-    const dx = w.x1 - w.x0, dz = w.z1 - w.z0;
+    const dx = w.x1 - w.x0,
+      dz = w.z1 - w.z0;
     const yawTo = w.len > 0.05 ? Math.atan2(-dx, -dz) : n.spot.yaw; // forward = (-sin, -cos)
     if (w.out && a < WAVE_T) {
       // a wave goodbye to the room before heading for the door
@@ -751,10 +871,13 @@ export class InteriorLife {
 
   /** Nearest talkable NPC in front of (x,z). */
   nearest(x: number, z: number, yaw: number, max = 1.7): { label: string; line: (r: () => number) => string; x: number; z: number } | null {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    let best: Npc | null = null, bd = Infinity;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    let best: Npc | null = null,
+      bd = Infinity;
     for (const n of this.active) {
-      const dx = n.spot.x + n.ox - x, dz = n.spot.z + n.oz - z;
+      const dx = n.spot.x + n.ox - x,
+        dz = n.spot.z + n.oz - z;
       const d = Math.hypot(dx, dz);
       if (d > max) continue;
       const facing = d < 0.8 ? 1 : (dx * fx + dz * fz) / d;
@@ -778,122 +901,139 @@ export class InteriorLife {
       const s = n.spot;
       const p = n.pose;
       let y = s.y ?? 0;
-      let x = s.x, z = s.z, yaw = s.yaw;
+      let x = s.x,
+        z = s.z,
+        yaw = s.yaw;
       const wk = n.walk ? this.walkAt(n, t, p) : null; // (crowd) walking in / out through the door
       if (wk) {
         x = wk.x;
         z = wk.z;
         yaw = wk.yaw;
         y = this.col ? this.col.floorAt(x, z) : 0;
-      } else switch (s.act) {
-        case "sit":
-        case "sauna": {
-          const seat = s.seat !== undefined ? this.lay!.seats[s.seat] : undefined;
-          sitPose(p, t, n.seed, seat?.y ?? 0.46, s.act === "sit" && n.style !== 2);
-          if (s.act === "sauna") {
-            p.torsoPitch = 0.35;
-            p.shL = p.shR = 0.7;
-            p.elbowL = p.elbowR = 1.3;
-            p.headPitch = 0.3 + Math.sin(t * 0.3 + n.seed) * 0.1;
-          }
-          y = 0;
-          x -= Math.sin(yaw) * -0.08;
-          z -= Math.cos(yaw) * -0.08;
-          break;
-        }
-        case "dance":
-          if (this.bandPlaying && n.style !== 1) {
-            // gig crowd: everyone jumps on the beat
-            y += Math.max(0, Math.sin(t * Math.PI * 2 * 1.15 + n.seed)) * 0.22;
-          }
-          n.ox = Math.sin(t * 0.3 + n.seed) * 0.3;
-          n.oz = Math.cos(t * 0.23 + n.seed * 2) * 0.3;
-          x += n.ox;
-          z += n.oz;
-          yaw += Math.sin(t * 0.4 + n.seed) * 0.8;
-          dancePose(p, t, n.seed, n.style, beat);
-          break;
-        case "staff":
-          idlePose(p, t, 0, n.seed);
-          if (Math.sin(t * 0.3 + n.seed) > 0.2) {
-            // wiping the counter / plating
-            p.shR = 0.9;
-            p.elbowR = 1.0;
-            p.armOutR = 0.1;
-            p.torsoYaw = Math.sin(t * 3 + n.seed) * 0.25;
-            p.torsoPitch = 0.15;
-            x += Math.sin(t * 0.21 + n.seed) * 0.6 * Math.cos(yaw);
-          }
-          break;
-        case "dj":
-          idlePose(p, t, 0, n.seed);
-          p.shL = 2.5;
-          p.elbowL = 2.4;
-          p.armOutL = 0.6;
-          p.shR = 0.9 + Math.sin(t * 6) * 0.1;
-          p.elbowR = 0.7;
-          p.headPitch = 0.15 + beat * 0.25;
-          p.crouch = 0.03 + beat * 0.04;
-          break;
-        case "sing":
-          idlePose(p, t, 0, n.seed);
-          p.shR = 1.3;
-          p.elbowR = 2.1;
-          p.shL = 1.2 + Math.sin(t * 1.3) * 0.5;
-          p.armOutL = 0.9;
-          p.elbowL = 0.3;
-          p.headPitch = -0.25;
-          p.torsoRoll = Math.sin(t * 1.7) * 0.15;
-          drunkOverlay(p, 0.5, t, n.seed);
-          break;
-        case "mic":
-        case "guitar":
-        case "bass":
-        case "drums":
-        case "keys":
-          bandPose(p, s.act, t, n.seed, beat, this.bandPlaying);
-          if (s.act === "drums") {
+      } else
+        switch (s.act) {
+          case "sit":
+          case "sauna": {
+            const seat = s.seat !== undefined ? this.lay!.seats[s.seat] : undefined;
+            sitPose(p, t, n.seed, seat?.y ?? 0.46, s.act === "sit" && n.style !== 2);
+            if (s.act === "sauna") {
+              p.torsoPitch = 0.35;
+              p.shL = p.shR = 0.7;
+              p.elbowL = p.elbowR = 1.3;
+              p.headPitch = 0.3 + Math.sin(t * 0.3 + n.seed) * 0.1;
+            }
+            y = 0;
             x -= Math.sin(yaw) * -0.08;
             z -= Math.cos(yaw) * -0.08;
+            break;
           }
-          break;
-        case "queue":
-          idlePose(p, t, 2, n.seed);
-          p.legOutL = p.legOutR = -0.1; // legs crossed: needs to go
-          p.crouch += Math.abs(Math.sin(t * 5 + n.seed)) * 0.02;
-          p.headYaw = Math.sin(t * 0.8 + n.seed) * 0.6;
-          break;
-        case "drink":
-          idlePose(p, t, 1, n.seed);
-          break;
-        case "talk":
-          idlePose(p, t, 0, n.seed);
-          break;
-        case "phone":
-          idlePose(p, t, 4, n.seed);
-          break;
-        case "steam":
-          idlePose(p, t, 3, n.seed);
-          p.headPitch = -0.3;
-          break;
-        default:
-          idlePose(p, t, n.spot.role === "bouncer" ? 2 : 3, n.seed);
-      }
+          case "dance":
+            if (this.bandPlaying && n.style !== 1) {
+              // gig crowd: everyone jumps on the beat
+              y += Math.max(0, Math.sin(t * Math.PI * 2 * 1.15 + n.seed)) * 0.22;
+            }
+            n.ox = Math.sin(t * 0.3 + n.seed) * 0.3;
+            n.oz = Math.cos(t * 0.23 + n.seed * 2) * 0.3;
+            x += n.ox;
+            z += n.oz;
+            yaw += Math.sin(t * 0.4 + n.seed) * 0.8;
+            dancePose(p, t, n.seed, n.style, beat);
+            break;
+          case "staff":
+            idlePose(p, t, 0, n.seed);
+            if (Math.sin(t * 0.3 + n.seed) > 0.2) {
+              // wiping the counter / plating
+              p.shR = 0.9;
+              p.elbowR = 1.0;
+              p.armOutR = 0.1;
+              p.torsoYaw = Math.sin(t * 3 + n.seed) * 0.25;
+              p.torsoPitch = 0.15;
+              x += Math.sin(t * 0.21 + n.seed) * 0.6 * Math.cos(yaw);
+            }
+            break;
+          case "dj":
+            idlePose(p, t, 0, n.seed);
+            p.shL = 2.5;
+            p.elbowL = 2.4;
+            p.armOutL = 0.6;
+            p.shR = 0.9 + Math.sin(t * 6) * 0.1;
+            p.elbowR = 0.7;
+            p.headPitch = 0.15 + beat * 0.25;
+            p.crouch = 0.03 + beat * 0.04;
+            break;
+          case "sing":
+            idlePose(p, t, 0, n.seed);
+            p.shR = 1.3;
+            p.elbowR = 2.1;
+            p.shL = 1.2 + Math.sin(t * 1.3) * 0.5;
+            p.armOutL = 0.9;
+            p.elbowL = 0.3;
+            p.headPitch = -0.25;
+            p.torsoRoll = Math.sin(t * 1.7) * 0.15;
+            drunkOverlay(p, 0.5, t, n.seed);
+            break;
+          case "mic":
+          case "guitar":
+          case "bass":
+          case "drums":
+          case "keys":
+            bandPose(p, s.act, t, n.seed, beat, this.bandPlaying);
+            if (s.act === "drums") {
+              x -= Math.sin(yaw) * -0.08;
+              z -= Math.cos(yaw) * -0.08;
+            }
+            break;
+          case "queue":
+            idlePose(p, t, 2, n.seed);
+            p.legOutL = p.legOutR = -0.1; // legs crossed: needs to go
+            p.crouch += Math.abs(Math.sin(t * 5 + n.seed)) * 0.02;
+            p.headYaw = Math.sin(t * 0.8 + n.seed) * 0.6;
+            break;
+          case "drink":
+            idlePose(p, t, 1, n.seed);
+            break;
+          case "talk":
+            idlePose(p, t, 0, n.seed);
+            break;
+          case "phone":
+            idlePose(p, t, 4, n.seed);
+            break;
+          case "steam":
+            idlePose(p, t, 3, n.seed);
+            p.headPitch = -0.3;
+            break;
+          default:
+            idlePose(p, t, n.spot.role === "bouncer" ? 2 : 3, n.seed);
+        }
       if (this.npcGame) {
         // (bargames)
         const d = this.gd;
-        d.x = x; d.y = y; d.z = z; d.yaw = yaw;
+        d.x = x;
+        d.y = y;
+        d.z = z;
+        d.yaw = yaw;
         this.npcGame(s.role, p, d);
-        x = d.x; y = d.y; z = d.z; yaw = d.yaw;
+        x = d.x;
+        y = d.y;
+        z = d.z;
+        yaw = d.yaw;
       }
       if (this.npcFight) {
         // (barfight)
         const d = this.gd;
-        d.x = x; d.y = y; d.z = z; d.yaw = yaw;
+        d.x = x;
+        d.y = y;
+        d.z = z;
+        d.yaw = yaw;
         this.npcFight(s, p, d, t, n.look);
-        x = d.x; y = d.y; z = d.z; yaw = d.yaw;
+        x = d.x;
+        y = d.y;
+        z = d.z;
+        yaw = d.yaw;
       }
-      n.dx = x; n.dy = y; n.dz = z; // (crowd)
+      n.dx = x;
+      n.dy = y;
+      n.dz = z; // (crowd)
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
@@ -909,9 +1049,27 @@ export class InteriorLife {
   /**
    * Player character. anim: current one-shot animation ("" = none) with elapsed time.
    */
-  updatePlayer(x: number, y: number, z: number, yaw: number, speed: number, walkPhase: number, seatY: number | null, seatType: string | null, intox: number, t: number, beat: number, anim: string, at: number, hasCup: boolean): void {
+  updatePlayer(
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    speed: number,
+    walkPhase: number,
+    seatY: number | null,
+    seatType: string | null,
+    intox: number,
+    t: number,
+    beat: number,
+    anim: string,
+    at: number,
+    hasCup: boolean,
+  ): void {
     const p = this.tmp;
-    let ry = y, rx = x, rz = z, ryaw = yaw;
+    let ry = y,
+      rx = x,
+      rz = z,
+      ryaw = yaw;
     const drunk = intox / 100;
     if (anim === "dance") dancePose(p, t, 0.7, Math.floor(at / 3) % 3, beat);
     else if (anim === "sing") {
@@ -942,10 +1100,16 @@ export class InteriorLife {
       // avanto: wind up, jump into the middle of the ice hole (pPlungeAt), bob in the water, climb back out
       idlePose(p, t, 2, 1);
       const H = this.pPlungeAt;
-      const hx = H ? H.x : x, hz = H ? H.z : z;
-      const dx = hx - x, dz = hz - z;
+      const hx = H ? H.x : x,
+        hz = H ? H.z : z;
+      const dx = hx - x,
+        dz = hz - z;
       if (Math.hypot(dx, dz) > 0.05) ryaw = Math.atan2(-dx, -dz); // forward = (-sin, -cos): face the hole
-      const T0 = 0.3, T1 = 0.8, T2 = 1.05, T3 = 2.6, T4 = 3.4;
+      const T0 = 0.3,
+        T1 = 0.8,
+        T2 = 1.05,
+        T3 = 2.6,
+        T4 = 3.4;
       const DEEP = 1.3;
       if (at < T0) {
         p.crouch = 0.18 * (at / T0);
@@ -1012,17 +1176,29 @@ export class InteriorLife {
     if (this.pGame) {
       // (bargames)
       const d = this.gd;
-      d.x = rx; d.y = ry; d.z = rz; d.yaw = ryaw;
+      d.x = rx;
+      d.y = ry;
+      d.z = rz;
+      d.yaw = ryaw;
       this.pGame(p, d);
-      rx = d.x; ry = d.y; rz = d.z; ryaw = d.yaw;
+      rx = d.x;
+      ry = d.y;
+      rz = d.z;
+      ryaw = d.yaw;
     }
     let snap = false;
     if (this.pFight) {
       // (barfight)
       const d = this.gd;
-      d.x = rx; d.y = ry; d.z = rz; d.yaw = ryaw;
+      d.x = rx;
+      d.y = ry;
+      d.z = rz;
+      d.yaw = ryaw;
       snap = this.pFight(p, d, t, this.pLook);
-      rx = d.x; ry = d.y; rz = d.z; ryaw = d.yaw;
+      rx = d.x;
+      ry = d.y;
+      rz = d.z;
+      ryaw = d.yaw;
     }
     // smooth
     const cur = this.pPose as unknown as Record<string, number | boolean>;

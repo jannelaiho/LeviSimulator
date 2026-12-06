@@ -12,7 +12,9 @@ import { setThinSolids } from "../world/thinSolids";
 import type { World } from "../types";
 
 /** block size: along the wall, height, thickness (m) */
-export const BW = 0.72, BH = 0.36, BD = 0.55;
+export const BW = 0.72,
+  BH = 0.36,
+  BD = 0.55;
 /** fort centre distance from the arena centre along its axis (m) */
 export const FORT_D = 12;
 /** main wall: in front of the fort centre (towards the enemy) */
@@ -75,9 +77,17 @@ export class Forts {
   /** test counters */
   readonly stats = { hits: 0, broke: 0 };
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     const snow = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color("#2a3550") });
-    const blockGeo = protoGeo([{ geo: deform(box(BW, BH, BD), (v) => v.set(v.x * (1 + Math.sin(v.y * 9 + v.z * 5) * 0.03), v.y, v.z * (1 + Math.cos(v.x * 7) * 0.04))), color: C("#eef3fa") }]);
+    const blockGeo = protoGeo([
+      {
+        geo: deform(box(BW, BH, BD), (v) => v.set(v.x * (1 + Math.sin(v.y * 9 + v.z * 5) * 0.03), v.y, v.z * (1 + Math.cos(v.x * 7) * 0.04))),
+        color: C("#eef3fa"),
+      },
+    ]);
     const chunkGeo = protoGeo([{ geo: deform(sphere(0.2, 6, 4), (v) => v.set(v.x * 1.3, v.y * 0.8, v.z)), color: C("#e8eef7") }]);
     this.batch = new InstBatch(blockGeo, snow, 160, "snowfort-blocks");
     this.chunks = new InstBatch(chunkGeo, snow, 200, "snowfort-chunks");
@@ -89,12 +99,18 @@ export class Forts {
       const g = new THREE.Group();
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 2.4, 6), new THREE.MeshLambertMaterial({ color: "#6b4a2e" }));
       pole.position.y = 1.2;
-      const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.45, 0.02), new THREE.MeshLambertMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.25) }));
+      const cloth = new THREE.Mesh(
+        new THREE.BoxGeometry(0.7, 0.45, 0.02),
+        new THREE.MeshLambertMaterial({ color: col, emissive: new THREE.Color(col).multiplyScalar(0.25) }),
+      );
       cloth.position.set(0.37, 2.1, 0);
       cloth.name = "cloth";
       g.add(pole, cloth);
       this.flags.push(g);
-      const pile = new THREE.Mesh(protoGeo([{ geo: deform(sphere(0.9, 10, 6, 0, 0, 0).scale(1, 0.45, 1), (v) => v.set(v.x, Math.max(0, v.y), v.z)), color: C("#f1f5fb") }]), snow);
+      const pile = new THREE.Mesh(
+        protoGeo([{ geo: deform(sphere(0.9, 10, 6, 0, 0, 0).scale(1, 0.45, 1), (v) => v.set(v.x, Math.max(0, v.y), v.z)), color: C("#f1f5fb") }]),
+        snow,
+      );
       pile.name = "pile";
       this.extras.add(g, pile);
     }
@@ -105,9 +121,12 @@ export class Forts {
   local(t: number, u: number, w: number, out: number[] = [0, 0]): number[] {
     const s = this.site!;
     const dir = t === 0 ? 1 : -1; // u points towards the enemy
-    const cx = s.x - s.ax * FORT_D * dir, cz = s.z - s.az * FORT_D * dir;
-    const ux = s.ax * dir, uz = s.az * dir; // towards the enemy
-    const wx = -uz, wz = ux;
+    const cx = s.x - s.ax * FORT_D * dir,
+      cz = s.z - s.az * FORT_D * dir;
+    const ux = s.ax * dir,
+      uz = s.az * dir; // towards the enemy
+    const wx = -uz,
+      wz = ux;
     out[0] = cx + ux * u + wx * w;
     out[1] = cz + uz * u + wz * w;
     return out;
@@ -147,14 +166,15 @@ export class Forts {
         }
       }
       // side wings (two blocks long, two high)
-      for (const sgn of [-1, 1]) for (let c = 0; c < 2; c++, col++) {
-        const u = WALL_U - BD / 2 - BW / 2 - c * BW;
-        const w = sgn * ((COLS / 2) * BW + BD / 2 - 0.05);
-        for (let r = 0; r < 2; r++) {
-          this.local(t, u, w, p);
-          this.blocks.push(this.mk(t, u, w, r, true, p[0], p[1], yaw + Math.PI / 2, col));
+      for (const sgn of [-1, 1])
+        for (let c = 0; c < 2; c++, col++) {
+          const u = WALL_U - BD / 2 - BW / 2 - c * BW;
+          const w = sgn * ((COLS / 2) * BW + BD / 2 - 0.05);
+          for (let r = 0; r < 2; r++) {
+            this.local(t, u, w, p);
+            this.blocks.push(this.mk(t, u, w, r, true, p[0], p[1], yaw + Math.PI / 2, col));
+          }
         }
-      }
       const fl = this.flagAt(t, p);
       const g = this.flags[t];
       g.position.set(fl[0], this.world.heightAt(fl[0], fl[1]), fl[1]);
@@ -204,8 +224,10 @@ export class Forts {
   inFort(x: number, z: number): boolean {
     const s = this.site;
     if (!s) return false;
-    const dx = x - s.x, dz = z - s.z;
-    const u = dx * s.ax + dz * s.az, w = -dx * s.az + dz * s.ax;
+    const dx = x - s.x,
+      dz = z - s.z;
+    const u = dx * s.ax + dz * s.az,
+      w = -dx * s.az + dz * s.ax;
     const fu = Math.abs(Math.abs(u) - (FORT_D - WALL_U));
     return fu < 2 && Math.abs(w) < (COLS / 2) * BW + 1;
   }
@@ -218,14 +240,21 @@ export class Forts {
     for (let i = 0; i < this.blocks.length; i++) {
       const b = this.blocks[i];
       if (b.fall >= 0 || Math.abs(b.x - x) > 1 || Math.abs(b.z - z) > 1 || Math.abs(b.y - y) > BH / 2 + r) continue;
-      const c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
-      const dx = x - b.x, dz = z - b.z;
-      const lx = dx * c - dz * sn, lz = dx * sn + dz * c; // block frame (x along the wall)
-      const hx = BW / 2 + r, hz = BD / 2 + r, hy = BH / 2 + r;
+      const c = Math.cos(b.yaw),
+        sn = Math.sin(b.yaw);
+      const dx = x - b.x,
+        dz = z - b.z;
+      const lx = dx * c - dz * sn,
+        lz = dx * sn + dz * c; // block frame (x along the wall)
+      const hx = BW / 2 + r,
+        hz = BD / 2 + r,
+        hy = BH / 2 + r;
       const ly = y - b.y;
       if (Math.abs(lx) > hx || Math.abs(lz) > hz || Math.abs(ly) > hy) continue;
       // the face it came through: least penetration
-      const px = hx - Math.abs(lx), pz = hz - Math.abs(lz), py = hy - Math.abs(ly);
+      const px = hx - Math.abs(lx),
+        pz = hz - Math.abs(lz),
+        py = hy - Math.abs(ly);
       if (py < px && py < pz) n.set(0, Math.sign(ly) || 1, 0);
       else if (pz < px) {
         const sz = Math.sign(lz) || 1;
@@ -307,7 +336,13 @@ export class Forts {
         const sc = Math.max(0.55, 1 - b.fall * 0.02);
         for (let k = 0; k < 3; k++) {
           const a = b.spin + k * 2.1;
-          this.chunks.add(b.rx + Math.cos(a) * 0.22, b.ry - 0.1 + (k === 2 ? 0.08 : 0) - drop, b.rz + Math.sin(a) * 0.22, a + b.fall * b.spin * (b.ry > g + 0.13 ? 1 : 0), sc * (0.8 + k * 0.15));
+          this.chunks.add(
+            b.rx + Math.cos(a) * 0.22,
+            b.ry - 0.1 + (k === 2 ? 0.08 : 0) - drop,
+            b.rz + Math.sin(a) * 0.22,
+            a + b.fall * b.spin * (b.ry > g + 0.13 ? 1 : 0),
+            sc * (0.8 + k * 0.15),
+          );
         }
       }
     }
@@ -324,8 +359,10 @@ export class Forts {
         let run: Block[] = [];
         const flush = () => {
           if (!run.length) return;
-          const a = run[0], z = run[run.length - 1];
-          const cx = (a.x + z.x) / 2, cz = (a.z + z.z) / 2;
+          const a = run[0],
+            z = run[run.length - 1];
+          const cx = (a.x + z.x) / 2,
+            cz = (a.z + z.z) / 2;
           out.push(cx, cz, (run.length * BW) / 2, BD / 2, a.yaw);
           run = [];
         };
@@ -333,7 +370,8 @@ export class Forts {
         for (const b of this.blocks) {
           if (b.row !== 0) continue;
           const ok = b.fall < 0;
-          const same = prev && prev.fort === b.fort && prev.side === b.side && prev.yaw === b.yaw && Math.abs(Math.hypot(prev.x - b.x, prev.z - b.z) - BW) < 0.05;
+          const same =
+            prev && prev.fort === b.fort && prev.side === b.side && prev.yaw === b.yaw && Math.abs(Math.hypot(prev.x - b.x, prev.z - b.z) - BW) < 0.05;
           if (!ok || !same) flush();
           if (ok) run.push(b);
           prev = b;

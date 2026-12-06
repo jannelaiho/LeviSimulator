@@ -10,7 +10,10 @@ import type { AppContext, Feature, FrameHookOptions, FrameInfo, FramePhase, Hand
 import { diagnose, nextReady, topoOrder } from "./resolve";
 
 /** The shared services main.ts builds before any feature mounts. */
-export type CoreServices = Omit<AppContext, "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "debug" | "debugGlobal" | "onDispose">;
+export type CoreServices = Omit<
+  AppContext,
+  "get" | "maybe" | "provide" | "onFrame" | "onTick" | "onPromptOverride" | "onPisteName" | "debug" | "debugGlobal" | "onDispose"
+>;
 
 interface Hook<A> {
   id: string;
@@ -34,7 +37,10 @@ export class FeatureHost {
   /** mount order, with "=name" where a system was published in between (window.__leviFeatures) */
   readonly log: string[] = [];
 
-  constructor(features: readonly Feature[], private readonly core: CoreServices) {
+  constructor(
+    features: readonly Feature[],
+    private readonly core: CoreServices,
+  ) {
     for (const f of features) {
       if (this.byId.has(f.id)) throw new Error(`feature "${f.id}" is defined twice`);
       this.byId.set(f.id, f);
@@ -70,7 +76,10 @@ export class FeatureHost {
     for (const id of ids) {
       const f = this.byId.get(id);
       if (!f) throw new Error(`main.ts requires unknown feature "${id}"`);
-      if (f.enabled && !this.mounted.has(id)) throw new Error(`main.ts requires feature "${id}" here, but it is not mounted yet (waiting for: ${f.after.filter((a) => !this.settled(a)).join(", ")})`);
+      if (f.enabled && !this.mounted.has(id))
+        throw new Error(
+          `main.ts requires feature "${id}" here, but it is not mounted yet (waiting for: ${f.after.filter((a) => !this.settled(a)).join(", ")})`,
+        );
     }
   }
 

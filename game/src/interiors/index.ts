@@ -47,9 +47,9 @@ import { carryPose, weaponFromBits } from "../combat/weapons";
 import { InteriorAudio, JUKEBOX, STYLES } from "./audio";
 /** (barfix) the bartender on the fourth, eighth... song skip in a row */
 const JUKE_QUIP = [
-  "The bartender: \"Pick one. Any one. Please.\"",
-  "The bartender: \"That machine has feelings, you know.\"",
-  "The bartender: \"If you change it again I'm putting on the tango. Forever.\"",
+  'The bartender: "Pick one. Any one. Please."',
+  'The bartender: "That machine has feelings, you know."',
+  'The bartender: "If you change it again I\'m putting on the tango. Forever."',
 ];
 import { addBandPoster, bandNow, BANTER, BAND_NAME, gigOn } from "./band";
 import { BarGames } from "./bargames"; // (bargames) darts in the bar games room
@@ -130,23 +130,43 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   toilet: [
     "You use the toilet. There is a framed photo of a reindeer watching you. You feel judged.",
     "The toilet roll is sandpaper-grade. Character-building, a Finn would say.",
-    "You knock. A voice: \"Five more minutes!\" It has been five more minutes since 23:10.",
+    'You knock. A voice: "Five more minutes!" It has been five more minutes since 23:10.',
     "You flush. The whole building hears it. A polite Finnish silence follows.",
   ],
-  window: ["Polar night. Snow, stars, the floodlit fell and, if you squint, the aurora. Worth every euro of the minibar.", "You press your forehead against the cold glass. Somewhere out there, your skis are judging you."],
-  dryer: ["Your boots are on the dryer. They smell like a reindeer's armpit, but a WARM reindeer's armpit.", "The boot dryer hums. Tomorrow your feet will be toasty for the first eleven seconds."],
-  vip: ["Bouncer: \"VIP only. You are a VIP: a Very Intoxicated Person. Still no.\"", "Bouncer: \"Name?\" You say your name. \"Not on the list.\" There is no list. You checked.", "The VIPs are three retired dentists from Espoo sharing one bottle of cava."],
-  rack: ["You pick up a ski. It's 190 cm. You are not.", "A ski with a sticker: \"PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD.\""],
+  window: [
+    "Polar night. Snow, stars, the floodlit fell and, if you squint, the aurora. Worth every euro of the minibar.",
+    "You press your forehead against the cold glass. Somewhere out there, your skis are judging you.",
+  ],
+  dryer: [
+    "Your boots are on the dryer. They smell like a reindeer's armpit, but a WARM reindeer's armpit.",
+    "The boot dryer hums. Tomorrow your feet will be toasty for the first eleven seconds.",
+  ],
+  vip: [
+    'Bouncer: "VIP only. You are a VIP: a Very Intoxicated Person. Still no."',
+    'Bouncer: "Name?" You say your name. "Not on the list." There is no list. You checked.',
+    "The VIPs are three retired dentists from Espoo sharing one bottle of cava.",
+  ],
+  rack: ["You pick up a ski. It's 190 cm. You are not.", 'A ski with a sticker: "PROPERTY OF THE RENTAL. DO NOT LICK IN THE COLD."'],
   boots: ["Every boot on the wall is either size 38 or 47. There is no in-between.", "You smell a boot. Never smell a rental boot."],
-  salmiakki: ["You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.", "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.", "\"Turkinpippuri\" extra strong. Your tongue files for divorce."],
+  salmiakki: [
+    "You try salmiakki. Your face folds in on itself like a deck chair. A Finn nods with pride.",
+    "Salty liquorice: the taste of Finnish resilience. You'll be tasting it until Tuesday.",
+    '"Turkinpippuri" extra strong. Your tongue files for divorce.',
+  ],
   shelf: ["You browse. Rye bread, sausage, more rye bread. A fine selection of rye bread.", "Hand warmers: €9. Your hands cost less than that."],
-  tv: ["Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)", "Ski jumping replays. A man in the corner says \"I could do that\" for the fourth time."],
-  towel: ["You grab a towel. It is small. It is very, very small.", "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered."], // (sweepfix) no towel item: no "acquired"
-  bell: ["Ding! The receptionist looks up slowly. \"Yes?\" You panic and ask about the weather. \"Cold.\""],
+  tv: [
+    "Slalom on TV: a Finn is leading by 0.03 s. The whole bar holds its breath. (Finns can do that for a long time.)",
+    'Ski jumping replays. A man in the corner says "I could do that" for the fourth time.',
+  ],
+  towel: [
+    "You grab a towel. It is small. It is very, very small.",
+    "You grab a towel to sit on in the sauna. Etiquette: towel under the bum, always. Nothing else is covered.",
+  ], // (sweepfix) no towel item: no "acquired"
+  bell: ['Ding! The receptionist looks up slowly. "Yes?" You panic and ask about the weather. "Cold."'],
   // (venues)
   coat: [
     "Coat check: €3. Your jacket gets number 666. The attendant doesn't smile. Neither does the jacket.",
-    "\"Narikka is mandatory.\" You hand over your jacket, two mittens, a buff, a hat and a single ski pole. You get one ticket.",
+    '"Narikka is mandatory." You hand over your jacket, two mittens, a buff, a hat and a single ski pole. You get one ticket.',
     "The coat check is a mountain of identical black jackets. Good luck at 3 a.m.",
   ],
   slots: [
@@ -157,30 +177,53 @@ const POINT_LINES: Partial<Record<Point["kind"], string[]>> = {
   quiz: [
     "PUB QUIZ THURSDAY. Q1: how many words do Finns have for slush? A: yes.",
     "The beer list is chalked in three handwritings. One of them is clearly drunk.",
-    "Last week's quiz winners: \"Team Hangover\". Runner-up: \"Team Still Drunk\".",
+    'Last week\'s quiz winners: "Team Hangover". Runner-up: "Team Still Drunk".',
   ],
   songbook: [
     "The song book: 4,000 songs. 3,000 of them are Finnish tangos. 999 are power ballads. One is the birthday song.",
-    "Someone has written \"NOT AGAIN\" next to every ballad about final countdowns.",
+    'Someone has written "NOT AGAIN" next to every ballad about final countdowns.',
     "You find a song called 'Lumihanki Love'. The request slip already has 6 names on it.",
   ],
   tank: [
     "Three king crabs stare back at you. One raises a claw. You decide it's a wave.",
-    "A sign on the tank: \"PLEASE DO NOT NAME THE CRABS.\" Someone has named them Pekka, Pirkko and Kalevi.",
+    'A sign on the tank: "PLEASE DO NOT NAME THE CRABS." Someone has named them Pekka, Pirkko and Kalevi.',
   ],
-  dj: ["You request a song. The DJ nods, keeps playing the same beat. Respect.", "\"Can you play something Finnish?\" The DJ plays a techno remix of a polka. The floor goes wild."],
+  dj: [
+    "You request a song. The DJ nods, keeps playing the same beat. Respect.",
+    '"Can you play something Finnish?" The DJ plays a techno remix of a polka. The floor goes wild.',
+  ],
 };
 
 /** (clubs) DJ request lines + the two genres the DJ flips between, per club concept (sim/clubs.ts) */
 const CLUB_DJ: Record<ClubConcept, string[]> = {
-  disco: ["\"Something from 1994? Everything I own is from 1994.\" The DJ flips the record.", "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it."],
-  techno: ["You ask for \"something with words\". The DJ stares at you through sunglasses for 32 bars.", "The DJ nods without looking up. Three minutes later the kick drum changes slightly. That was your request."],
-  lodge: ["The gondola DJ leans out of the cabin window: \"HUMPPA OR HOUSE?\" Before you answer: both.", "\"Levi, Levi, oi Levi\" again? The gondola DJ sighs, then plays it. Everyone climbs on the benches."],
+  disco: [
+    '"Something from 1994? Everything I own is from 1994." The DJ flips the record.',
+    "You request ABBA-but-not-ABBA. The DJ plays a eurodance cover of a humppa classic. The students lose it.",
+  ],
+  techno: [
+    'You ask for "something with words". The DJ stares at you through sunglasses for 32 bars.',
+    "The DJ nods without looking up. Three minutes later the kick drum changes slightly. That was your request.",
+  ],
+  lodge: [
+    'The gondola DJ leans out of the cabin window: "HUMPPA OR HOUSE?" Before you answer: both.',
+    '"Levi, Levi, oi Levi" again? The gondola DJ sighs, then plays it. Everyone climbs on the benches.',
+  ],
 };
 const CLUB_DJ_STYLES: Record<ClubConcept, [string, string]> = { disco: ["eurodance", "schlager"], techno: ["techno", "house"], lodge: ["humppa", "house"] };
 
 /** what a remote player indoors is doing, for its hand actions (refilled per player per frame) */
-const INDOOR_GATE: RemoteHandGate = { mode: "inside", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: false, armed: false, cup: false };
+const INDOOR_GATE: RemoteHandGate = {
+  mode: "inside",
+  speed: 0,
+  grounded: true,
+  fighting: false,
+  down: false,
+  busy: false,
+  yaw: 0,
+  turn: false,
+  armed: false,
+  cup: false,
+};
 
 export class InteriorSystem {
   readonly scene = new THREE.Scene();
@@ -216,7 +259,21 @@ export class InteriorSystem {
   private fog = new THREE.Fog("#000000", 500, 1000);
   private bubbles: Bubbles;
   private remoteBatch = new CharacterBatch(44, "interior-remotes");
-  private remotePoses = new Map<number, { pose: Pose; tag: THREE.Sprite; phase: number; x: number; y: number; z: number; yaw: number; look: Look; flags: number; carrier?: { pose: Pose; phase: number; x: number; z: number } }>();
+  private remotePoses = new Map<
+    number,
+    {
+      pose: Pose;
+      tag: THREE.Sprite;
+      phase: number;
+      x: number;
+      y: number;
+      z: number;
+      yaw: number;
+      look: Look;
+      flags: number;
+      carrier?: { pose: Pose; phase: number; x: number; z: number };
+    }
+  >();
   /**
    * Called at the end of frame() while inside, once everybody is posed: hand-held props (weapons,
    * src/player/crime.ts). Gets the local figure (id -1) and every remote figure in this room.
@@ -263,8 +320,17 @@ export class InteriorSystem {
     this.life.npcFight = this.fight.npcHook;
     this.life.pFight = this.fight.playerHook;
     // (clubs) per-club signature spots + the last-song ritual (interiors/clubFx.ts)
-    this.clubFx = new ClubFx({ push: (c) => this.o.hooks.push(c), toast: (t, k) => this.o.hooks.toast(t, k), startAnim: (k, d) => this.startAnim(k, d), sfx: (k) => this.music.sfx(k), parent: o.parent });
-    this.bar = new BarGames({ push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) }, o.parent);
+    this.clubFx = new ClubFx({
+      push: (c) => this.o.hooks.push(c),
+      toast: (t, k) => this.o.hooks.toast(t, k),
+      startAnim: (k, d) => this.startAnim(k, d),
+      sfx: (k) => this.music.sfx(k),
+      parent: o.parent,
+    });
+    this.bar = new BarGames(
+      { push: (c) => this.o.hooks.push(c), life: this.life, scene: this.scene, layout: (s) => (s.interior ? this.layout(s.interior.id) : null) },
+      o.parent,
+    );
   }
 
   /** Connect multiplayer: remotes in the same interior are drawn inside. */
@@ -318,7 +384,8 @@ export class InteriorSystem {
   }
 
   /** Enterable door near (x,z): venues plus extra places (the mökki). */
-  doorNear(x: number, z: number, max: number): { id: string; name: string; door?: [number, number] } | null { // (touch3) + door (world tags)
+  doorNear(x: number, z: number, max: number): { id: string; name: string; door?: [number, number] } | null {
+    // (touch3) + door (world tags)
     const v = this.o.world.venueNear(x, z, max);
     let best: { id: string; name: string; door?: [number, number] } | null = v ? { id: v.id, name: v.name, door: [v.door[0], v.door[1]] } : null;
     let bd = v ? Math.hypot(v.door[0] - x, v.door[1] - z) : max;
@@ -361,11 +428,15 @@ export class InteriorSystem {
     if (!best) return;
     const c = centroid(best.points);
     // door: midpoint of the footprint edge facing the village, pushed outward
-    let ex = c[0], ez = c[1], el = Infinity;
+    let ex = c[0],
+      ez = c[1],
+      el = Infinity;
     const pts = best.points;
     for (let i = 0; i < pts.length; i++) {
-      const a = pts[i], b = pts[(i + 1) % pts.length];
-      const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      const a = pts[i],
+        b = pts[(i + 1) % pts.length];
+      const mx = (a[0] + b[0]) / 2,
+        mz = (a[1] + b[1]) / 2;
       const d = Math.hypot(mx - sp.x, mz - sp.z);
       if (d < el && Math.hypot(b[0] - a[0], b[1] - a[1]) > 2) {
         el = d;
@@ -373,10 +444,12 @@ export class InteriorSystem {
         ez = mz;
       }
     }
-    const ox = ex - c[0], oz = ez - c[1];
+    const ox = ex - c[0],
+      oz = ez - c[1];
     const ol = Math.hypot(ox, oz) || 1;
     const p = new THREE.Vector3();
-    let dx = ex + (ox / ol) * 1.2, dz = ez + (oz / ol) * 1.2;
+    let dx = ex + (ox / ol) * 1.2,
+      dz = ez + (oz / ol) * 1.2;
     for (let k = 1.2; k < 6; k += 0.4) {
       dx = ex + (ox / ol) * k;
       dz = ez + (oz / ol) * k;
@@ -392,7 +465,10 @@ export class InteriorSystem {
     post.position.set(0, 0.8, 0);
     const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.32, 0.25), new THREE.MeshBasicMaterial({ color: "#ffb860" }));
     lamp.position.set(0, 1.75, 0);
-    const halo = new THREE.Mesh(new THREE.SphereGeometry(0.9, 12, 8), new THREE.MeshBasicMaterial({ color: "#ff9a40", transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }));
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(0.9, 12, 8),
+      new THREE.MeshBasicMaterial({ color: "#ff9a40", transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
     halo.position.copy(lamp.position);
     const cv = document.createElement("canvas");
     cv.width = 256;
@@ -501,7 +577,12 @@ export class InteriorSystem {
     audio.venueMusicGain = 1;
     this.bandMode = "";
     if (e.lay.music === "arena")
-      this.o.hooks.toast(gigOn(hourOfDay(s)) ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.` : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`, "good");
+      this.o.hooks.toast(
+        gigOn(hourOfDay(s))
+          ? `LIVE TONIGHT: ${BAND_NAME}! The whole hall is jumping.`
+          : `Live tonight 21–01: ${BAND_NAME}. Right now a sound engineer says "yksi, yksi" into a mic.`,
+        "good",
+      );
     if (e.lay.kind === "cabin") this.music.play("humppa", 0.9);
     else this.music.stop();
     void b;
@@ -531,7 +612,11 @@ export class InteriorSystem {
     if (this.busy || this.leaving) return;
     this.leaving = true;
     audio.play("door", null, { gain: 0.8 });
-    this.fade(() => this.o.hooks.push({ type: "leave" }), 120, () => (this.leaving = false));
+    this.fade(
+      () => this.o.hooks.push({ type: "leave" }),
+      120,
+      () => (this.leaving = false),
+    );
   }
 
   // ------------------------------------------------------------------ interaction
@@ -562,7 +647,9 @@ export class InteriorSystem {
     const key = (b: typeof best) => (b === null ? "" : b.kind === "seat" ? `s${b.i}` : `p${e.lay.points.indexOf(b.p)}`);
     if (it.seat >= 0) return best ? { t: best, key: key(best), score: bs } : { t: { kind: "stand" }, key: "stand", score: 0 };
     const order = best !== null && (best.p.kind === "bar" || best.p.kind === "counter"); // (venues) ordering beats a nearby stool…
-    let bud = -1, budS = Infinity, freeNear = false; // (saunaseat) the nearest occupied seat, any free seat within 3 m
+    let bud = -1,
+      budS = Infinity,
+      freeNear = false; // (saunaseat) the nearest occupied seat, any free seat within 3 m
     e.lay.seats.forEach((st, i) => {
       const d = Math.hypot(st.x - it.x, st.z - it.z);
       const r = st.type === "bed" ? 0 : st.y > 0.8 ? 1.7 : 1.1;
@@ -591,7 +678,11 @@ export class InteriorSystem {
     const n = this.life.nearest(it.x, it.z, it.yaw);
     if (n && (!best || bs > 0.45)) {
       const aim = aimAt(it.x, it.z, it.yaw, n.x, n.z);
-      return { t: { kind: "npc", label: n.label, say: n.line, x: n.x, z: n.z, aim }, key: `n${n.x.toFixed(2)},${n.z.toFixed(2)}`, score: 0.45 + 0.5 * (1 - aim) };
+      return {
+        t: { kind: "npc", label: n.label, say: n.line, x: n.x, z: n.z, aim },
+        key: `n${n.x.toFixed(2)},${n.z.toFixed(2)}`,
+        score: 0.45 + 0.5 * (1 - aim),
+      };
     }
     return best ? { t: best, key: key(best), score: bs } : null;
   }
@@ -701,7 +792,15 @@ export class InteriorSystem {
         if ((taken && fk !== `s${i}`) || st.type === "bed") return;
         const d = Math.hypot(st.x - it.x, st.z - it.z);
         if (d > (st.y > 0.8 ? 1.7 : 1.1)) return;
-        out.push({ key: `s${i}`, label: taken ? "Make room" : st.type === "stool" ? "Stool" : st.type === "sofa" ? "Sofa" : "Sit", x: st.x, y, z: st.z, top: fk === `s${i}`, d });
+        out.push({
+          key: `s${i}`,
+          label: taken ? "Make room" : st.type === "stool" ? "Stool" : st.type === "sofa" ? "Sofa" : "Sit",
+          x: st.x,
+          y,
+          z: st.z,
+          top: fk === `s${i}`,
+          d,
+        });
       });
     out.sort((a, b) => Number(b.top) - Number(a.top) || a.d - b.d);
     return out.slice(0, n).map(({ d: _d, ...r }) => r);
@@ -715,7 +814,14 @@ export class InteriorSystem {
     const m = /^([ps])(\d+)$/.exec(key);
     if (!m) return false;
     const i = +m[2];
-    const t: ITarget | null = m[1] === "p" ? (e.lay.points[i] ? { kind: "point", p: e.lay.points[i] } : null) : e.lay.seats[i] ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) } : null; // (saunaseat) budge
+    const t: ITarget | null =
+      m[1] === "p"
+        ? e.lay.points[i]
+          ? { kind: "point", p: e.lay.points[i] }
+          : null
+        : e.lay.seats[i]
+          ? { kind: "seat", i, budge: this.life.seatsTaken.has(i) }
+          : null; // (saunaseat) budge
     if (!t || this.rescore(s, t) === null) return false;
     this.focus = { key, room: it.id, t, chal: null, since: performance.now() / 1000 };
     this.shownAt = performance.now() / 1000;
@@ -738,12 +844,20 @@ export class InteriorSystem {
     const lay = e.lay;
     // (interact) act on what the prompt shows: the stable target from this frame (prompt() runs every frame)
     const now = performance.now() / 1000;
-    const t = this.focus && this.focus.room === s.interior.id && now - this.shownAt < 0.3 && this.rescore(s, this.focus.t) !== null ? this.focus.t : this.target(s, now);
+    const t =
+      this.focus && this.focus.room === s.interior.id && now - this.shownAt < 0.3 && this.rescore(s, this.focus.t) !== null
+        ? this.focus.t
+        : this.target(s, now);
     const H = this.o.hooks;
     if (!t) return;
     if (t.kind === "stand") return H.push({ type: "sit", seat: -1 });
     // (interact) line picked on E; (subtitles) shown as a subtitle with the speaker's label, not a toast
-    if (t.kind === "npc") return this.bubbles.say(t.say(() => this.rnd.next()), new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z), { who: cap(t.label) });
+    if (t.kind === "npc")
+      return this.bubbles.say(
+        t.say(() => this.rnd.next()),
+        new THREE.Vector3(t.x, this.lastLocal.y + 1.9, t.z),
+        { who: cap(t.label) },
+      );
     if (t.kind === "seat") {
       this.anim.kind = "";
       if (this.life.seatsTaken.has(t.i)) return this.makeRoom(s, t.i); // (saunaseat)
@@ -756,7 +870,10 @@ export class InteriorSystem {
       H.toast(lines[Math.floor(this.rnd.next() * lines.length)], "info");
     };
     if (this.meetHook?.use(p, s)) return; // (meetroom) stand-up screen, whiteboard, flip chart, phone, pulla
-    if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) { const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n); return H.openMenu(lay.name, m.sub, m.items, m.line); } // (tuikku) its own food line / bar menus
+    if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
+      const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n);
+      return H.openMenu(lay.name, m.sub, m.items, m.line);
+    } // (tuikku) its own food line / bar menus
     switch (p.kind) {
       case "exit":
         return this.exit();
@@ -765,26 +882,65 @@ export class InteriorSystem {
         const st = lay.style ?? (kind === "club" ? "club" : "apres");
         const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // (clubs) each club's own bar
         const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
-        return H.openMenu(lay.name, sub, styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)), this.pickLine(copy.line));
+        return H.openMenu(
+          lay.name,
+          sub,
+          styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
+          this.pickLine(copy.line),
+        );
       }
       case "counter": {
-        if (kind === "hotel") return H.openMenu(lay.name, "reception · ski storage", [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })], "\"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too.\""); // (skis) hotel ski storage
-        if (kind === "rental") return H.openMenu(lay.name, "rental counter", [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")], "\"Boot size?\" the teenager asks, without looking up from a phone."); // (skis) + re-issue of lost rental skis
-        if (kind === "shop") return H.openMenu(lay.name, "checkout", styleMenu("shop"), "\"Bag? Points card? Salmiakki?\" the cashier recites, in one breath."); // (venues)
+        if (kind === "hotel")
+          return H.openMenu(
+            lay.name,
+            "reception · ski storage",
+            [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
+            '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
+          ); // (skis) hotel ski storage
+        if (kind === "rental")
+          return H.openMenu(
+            lay.name,
+            "rental counter",
+            [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
+            '"Boot size?" the teenager asks, without looking up from a phone.',
+          ); // (skis) + re-issue of lost rental skis
+        if (kind === "shop") return H.openMenu(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.'); // (venues)
         // (venues) restaurant / café / fast food / kiosk menus by style
         const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
         const copy = STYLE_COPY[st];
-        return H.openMenu(lay.name, copy.sub, styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"), this.pickLine(copy.line));
+        return H.openMenu(
+          lay.name,
+          copy.sub,
+          styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
+          this.pickLine(copy.line),
+        );
       }
       case "fridge":
         // (venues) the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
-        if (kind === "sauna") return H.openMenu(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), "A sign: \"SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you.\"");
-        if (lay.style === "fastfood" || lay.style === "kiosk") return H.openMenu(lay.name, "drinks fridge", this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]), "The fridge hums. A sticker says: \"NO ALCOHOL AFTER 21 — (except, apparently, here)\".");
+        if (kind === "sauna")
+          return H.openMenu(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
+        if (lay.style === "fastfood" || lay.style === "kiosk")
+          return H.openMenu(
+            lay.name,
+            "drinks fridge",
+            this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]),
+            'The fridge hums. A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
+          );
         return H.openMenu(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
       case "minibar":
-        return H.openMenu(lay.name, "minibar (hotel prices, sorry)", this.itemsMenu(["beer", "lonkero", "jager", "water"]), "A tiny fridge. A tiny price list. Enormous prices.");
+        return H.openMenu(
+          lay.name,
+          "minibar (hotel prices, sorry)",
+          this.itemsMenu(["beer", "lonkero", "jager", "water"]),
+          "A tiny fridge. A tiny price list. Enormous prices.",
+        );
       case "party":
-        return H.openMenu(lay.name, "party table (chip in for the beer fund)", this.itemsMenu(["beer", "lonkero", "kossu", "pontikka", "glogi", "water"]), "Teemu: \"Help yourself! The beer fund accepts cash, cards and future favours.\"");
+        return H.openMenu(
+          lay.name,
+          "party table (chip in for the beer fund)",
+          this.itemsMenu(["beer", "lonkero", "kossu", "pontikka", "glogi", "water"]),
+          'Teemu: "Help yourself! The beer fund accepts cash, cards and future favours."',
+        );
       case "dance":
         this.startAnim("dance", 7);
         return H.push({ type: "act", action: "dance" });
@@ -813,7 +969,7 @@ export class InteriorSystem {
         return;
       }
       case "kiuas":
-        if (kind === "cabin") return H.toast("Teemu: \"Sauna's almost warm! Ten more minutes.\" He has said this for two hours.", "info");
+        if (kind === "cabin") return H.toast('Teemu: "Sauna\'s almost warm! Ten more minutes." He has said this for two hours.', "info");
         this.startAnim("loyly", 1.5);
         this.steamT = 5;
         audio.play("hiss", null, { gain: 0.9 });
@@ -832,7 +988,8 @@ export class InteriorSystem {
         const nowMs = performance.now();
         this.jukeN = nowMs - this.jukeT < 20000 ? this.jukeN + 1 : 1;
         this.jukeT = nowMs;
-        if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0) return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
+        if (kind !== "cabin" && this.jukeN >= 4 && this.jukeN % 4 === 0)
+          return H.toast(`Now playing “${STYLES[id].name}”. ${JUKE_QUIP[(this.jukeN / 4 - 1) % JUKE_QUIP.length]}`, "info");
         return H.toast(`${kind === "cabin" ? "Stereo" : "Jukebox"} (€0, the coin slot is broken): now playing “${STYLES[id].name}”.`, "good");
       }
       case "toilet":
@@ -873,7 +1030,8 @@ export class InteriorSystem {
         return H.push({ type: "act", action: "mosh" });
       }
       case "dj": {
-        if (lay.concept) H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info"); // (clubs)
+        if (lay.concept)
+          H.toast(this.pickLine(CLUB_DJ[lay.concept]), "info"); // (clubs)
         else say("dj");
         const pair = lay.concept ? CLUB_DJ_STYLES[lay.concept] : ["eurodance", "techno"]; // (clubs) the club's own genres
         const id = this.music.currentId === pair[0] ? pair[1] : pair[0];
@@ -1000,7 +1158,11 @@ export class InteriorSystem {
     if (!this.cur) return false;
     if (self) {
       const pos = new THREE.Vector3();
-      this.bubbles.say(text, pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z), { who: nick, seconds: 5, follow: () => pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z) });
+      this.bubbles.say(text, pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z), {
+        who: nick,
+        seconds: 5,
+        follow: () => pos.set(this.lastLocal.x, this.lastLocal.y + 2.1, this.lastLocal.z),
+      });
       return true;
     }
     for (const r of this.remotes()) {
@@ -1075,7 +1237,8 @@ export class InteriorSystem {
     if (far) this.snapCam = true;
 
     // walked out through the street door?
-    if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject) for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
+    if (!this.busy && !this.leaving && it.seat < 0 && !s.brawl?.eject)
+      for (const z of e.col.exitZones) if (it.x >= z.x0 && it.x <= z.x1 && it.z >= z.z0 && it.z <= z.z1) this.exit();
 
     // (clubs) beat: the music you actually hear (the venue playlist or the jukebox / DJ override, audio.musicBeat /
     // musicBar); a 126 bpm clock only while no music plays (audio not started / muted / the sauna)
@@ -1083,7 +1246,7 @@ export class InteriorSystem {
     this.musicIdle = mBar !== this.musicBar0 ? 0 : this.musicIdle + dt;
     this.musicBar0 = mBar;
     const live = this.musicIdle < 0.5 && this.music.currentId !== "sauna";
-    const beat = live ? audio.musicBeat() : Math.max(0, 1 - ((clock * 126) / 60 % 1) * 5);
+    const beat = live ? audio.musicBeat() : Math.max(0, 1 - (((clock * 126) / 60) % 1) * 5);
     const bar = live && Number.isFinite(mBar) && mBar >= 0 ? mBar : (clock * 126) / 240; // (clubs) never negative / NaN (count-ins)
     for (const a of b.anims) a({ t, dt, beat, bar });
     if (e.lay.concept) this.clubFx.frame(dt, e.lay, b, hourOfDay(s), Math.floor(s.time / 1440)); // (clubs) last song + house lights
@@ -1095,7 +1258,8 @@ export class InteriorSystem {
         L.light.intensity = L.base * (0.5 + 0.7 * beat);
         L.light.position.x += Math.sin(t * 0.9 + L.phase) * dt * 1.5;
       } else if (L.fx === "pulse") L.light.intensity = L.base * (0.3 + 0.9 * beat);
-      else if (L.fx === "strobe") L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // (clubs) techno strobe
+      else if (L.fx === "strobe")
+        L.light.intensity = L.base * (0.03 + strobeLevel(bar, beat)) * house; // (clubs) techno strobe
       else if (L.fx === "sweep") {
         // (clubs) a moving head: fixed colour, swept round its home position, punching on the kick
         const o = (L.light.userData.home ??= L.light.position.clone()) as THREE.Vector3;
@@ -1126,7 +1290,22 @@ export class InteriorSystem {
     this.life.pBare = bare;
     const hole = bare ? e.lay.props.find((q) => q.t === "iceHole") : undefined;
     this.life.pPlungeAt = hole ? { x: hole.x, z: hole.z } : null;
-    this.life.updatePlayer(fp.x, fp.y, fp.z, fp.yaw, p.speed, p.walkPhase, seat ? seat.y : null, seat ? seat.type : null, s.stats.intox, clock, beat, this.anim.kind, this.anim.t, this.hasCup > 0 || !!s.carry?.hand);
+    this.life.updatePlayer(
+      fp.x,
+      fp.y,
+      fp.z,
+      fp.yaw,
+      p.speed,
+      p.walkPhase,
+      seat ? seat.y : null,
+      seat ? seat.type : null,
+      s.stats.intox,
+      clock,
+      beat,
+      this.anim.kind,
+      this.anim.t,
+      this.hasCup > 0 || !!s.carry?.hand,
+    );
     this.lastLocal.x = fp.x;
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
@@ -1156,17 +1335,22 @@ export class InteriorSystem {
     const pitch = Math.max(-0.2, Math.min(0.95, rig.pitch));
     let dist = Math.max(1.6, Math.min(4.2, rig.dist * 0.7));
     const ceil = e.col.ceilingAt(fp.x, fp.z);
-    const sx = Math.sin(rig.yaw) * Math.cos(pitch), sz = Math.cos(rig.yaw) * Math.cos(pitch), sy = Math.sin(pitch);
+    const sx = Math.sin(rig.yaw) * Math.cos(pitch),
+      sz = Math.cos(rig.yaw) * Math.cos(pitch),
+      sy = Math.sin(pitch);
     if (sy > 0.01 && Number.isFinite(ceil)) dist = Math.min(dist, Math.max(0.6, (ceil - 0.25 - eyeY) / sy));
     for (let i = 1; i <= 12; i++) {
       const d = (dist * i) / 12;
-      const x = tgt.x + sx * d, z = tgt.z + sz * d;
+      const x = tgt.x + sx * d,
+        z = tgt.z + sz * d;
       if (!e.col.open(x, z, 0.16)) {
         dist = Math.max(0.35, d - dist / 12);
         break;
       }
     }
-    let cx = tgt.x + sx * dist, cy = tgt.y + sy * dist, cz = tgt.z + sz * dist;
+    let cx = tgt.x + sx * dist,
+      cy = tgt.y + sy * dist,
+      cz = tgt.z + sz * dist;
     const floor = e.col.floorAt(cx, cz) + 0.35;
     if (cy < floor) cy = floor;
     const dr = intox / 100;
@@ -1205,7 +1389,8 @@ export class InteriorSystem {
       if (!c || c.interior !== this.cur || r.id === self) continue;
       n++;
       if (!(c.flags & NF.seated)) continue;
-      let bi = -1, bd = 0.7;
+      let bi = -1,
+        bd = 0.7;
       lay.seats.forEach((st, i) => {
         const d = Math.hypot(st.x - c.x, st.z - c.z);
         if (d < bd) (bd = d), (bi = i);
@@ -1219,9 +1404,10 @@ export class InteriorSystem {
   private makeRoom(s: SimState, i: number): void {
     const who = this.life.makeRoom(i, this.t);
     if (!who) return;
-    const lines = this.entry(s.interior!.id)?.lay.kind === "sauna"
-      ? ["\"Mahtuu! There's always room on the lauteet.\"", "\"Sit, sit. I was going to the avanto anyway.\"", "\"Take my spot. I've been cooked enough.\""]
-      : ["\"Oh! Sure, sit. I was leaving.\"", "\"Mahtuu! I'll go stand somewhere.\"", "\"Take it, take it.\""];
+    const lines =
+      this.entry(s.interior!.id)?.lay.kind === "sauna"
+        ? ['"Mahtuu! There\'s always room on the lauteet."', '"Sit, sit. I was going to the avanto anyway."', '"Take my spot. I\'ve been cooked enough."']
+        : ['"Oh! Sure, sit. I was leaving."', '"Mahtuu! I\'ll go stand somewhere."', '"Take it, take it."'];
     this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.6, who.z), { who: cap(who.role), seconds: 3 });
     const id = s.interior!.id;
     window.setTimeout(() => {
@@ -1241,7 +1427,12 @@ export class InteriorSystem {
     for (const d of b.doors) {
       const near = (x: number, z: number) => Math.hypot(x - d.x, z - d.z) < 1.0;
       let by = near(this.fp.x, this.fp.z);
-      if (!by) for (const r of this.remotes()) if (r.cur && r.cur.interior === this.cur && near(r.cur.x, r.cur.z)) { by = true; break; }
+      if (!by)
+        for (const r of this.remotes())
+          if (r.cur && r.cur.interior === this.cur && near(r.cur.x, r.cur.z)) {
+            by = true;
+            break;
+          }
       if (!by) by = this.life.walkerNear(d.x, d.z, 1.0);
       const was = d.open;
       d.open = by ? Math.min(1, d.open + dt * 3.5) : Math.max(0, d.open - dt * 2.2);
@@ -1256,7 +1447,12 @@ export class InteriorSystem {
         const who = this.life.activeSpots.find((q) => q.act === "sauna");
         if (who) {
           d.nagT = 14;
-          const lines = ["\"Ovi kiinni! The löyly is escaping!\"", "\"Ovi kiinni! Were you born in a tent?\"", "\"Door! DOOR! We are heating the changing room now.\"", "\"In or out. The kiuas is not for the whole building.\""];
+          const lines = [
+            '"Ovi kiinni! The löyly is escaping!"',
+            '"Ovi kiinni! Were you born in a tent?"',
+            '"Door! DOOR! We are heating the changing room now."',
+            '"In or out. The kiuas is not for the whole building."',
+          ];
           this.bubbles.say(this.pickLine(lines), new THREE.Vector3(who.x, this.lastLocal.y + 1.7, who.z), { who: cap(who.role), seconds: 3 });
         }
       }
@@ -1294,7 +1490,8 @@ export class InteriorSystem {
         p.armOutL = 1.0;
       } else if (c.flags & NF.seated) {
         // find the seat it sits on (layouts are identical for everyone)
-        let sy = 0.46, best = 1.2;
+        let sy = 0.46,
+          best = 1.2;
         for (const st of lay.seats) {
           const d = Math.hypot(st.x - c.x, st.z - c.z);
           if (d < best) {
@@ -1311,7 +1508,8 @@ export class InteriorSystem {
       } else {
         idlePose(p, time, c.flags & NF.cup ? 1 : drunk > 0.4 ? 3 : 0, r.id);
       }
-      let cx = c.x, cz = c.z;
+      let cx = c.x,
+        cz = c.z;
       if (c.flags & NF.plunge) {
         y -= 1.1;
         if (hole && Math.hypot(hole.x - c.x, hole.z - c.z) < 3.5) {
@@ -1457,13 +1655,15 @@ export class InteriorSystem {
 function polyArea(pts: [number, number][]): number {
   let a = 0;
   for (let i = 0; i < pts.length; i++) {
-    const p = pts[i], q = pts[(i + 1) % pts.length];
+    const p = pts[i],
+      q = pts[(i + 1) % pts.length];
     a += p[0] * q[1] - q[0] * p[1];
   }
   return Math.abs(a) / 2;
 }
 function centroid(pts: [number, number][]): [number, number] {
-  let x = 0, z = 0;
+  let x = 0,
+    z = 0;
   for (const p of pts) {
     x += p[0];
     z += p[1];

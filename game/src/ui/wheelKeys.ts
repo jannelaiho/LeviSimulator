@@ -64,9 +64,7 @@ export interface WheelGroup {
 }
 
 /** A node on the top ring of a grouped wheel: one entry (a group of one collapses to its entry) or a group. */
-export type WheelNode =
-  | { kind: "item"; item: number }
-  | { kind: "group"; id: string; label: string; icon: string; items: number[] };
+export type WheelNode = { kind: "item"; item: number } | { kind: "group"; id: string; label: string; icon: string; items: number[] };
 
 /**
  * Group entries for the top ring, or null = keep the wheel flat (FLAT_MAX or fewer entries).
@@ -90,7 +88,13 @@ export function layoutWheel(entries: readonly { group?: string }[], groups: read
     const parts = Math.ceil(items.length / RING_MAX);
     for (let p = 0; p < parts; p++) {
       const chunk = items.slice(p * RING_MAX, (p + 1) * RING_MAX);
-      out.push({ kind: "group", id: parts > 1 ? `${g.id}#${p}` : g.id, label: parts > 1 ? `${g.label} ${p + 1}/${parts}` : g.label, icon: g.icon, items: chunk });
+      out.push({
+        kind: "group",
+        id: parts > 1 ? `${g.id}#${p}` : g.id,
+        label: parts > 1 ? `${g.label} ${p + 1}/${parts}` : g.label,
+        icon: g.icon,
+        items: chunk,
+      });
     }
   }
   return out;

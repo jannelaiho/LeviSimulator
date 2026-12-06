@@ -98,7 +98,11 @@ export class BarUi {
   /** "1..n: option" picker in the top panel; Esc = null. */
   pick(title: string, line: string, opts: { label: string; v: number }[], cb: (v: number | null) => void): void {
     this.picking = { opts, cb };
-    this.show(title, line + opts.map((o, i) => `<span class="opt"><b>${i + 1}</b> ${o.label}</span>`).join(""), "<b>1</b>–<b>" + opts.length + "</b> choose · <b>Esc</b> never mind");
+    this.show(
+      title,
+      line + opts.map((o, i) => `<span class="opt"><b>${i + 1}</b> ${o.label}</span>`).join(""),
+      "<b>1</b>–<b>" + opts.length + "</b> choose · <b>Esc</b> never mind",
+    );
   }
 
   pickKey(code: string): void {
@@ -145,7 +149,10 @@ export class BarGames {
   readonly arm: ArmWrestle;
   private last: SimState | null = null;
 
-  constructor(private ctx: BarCtx, parent: HTMLElement) {
+  constructor(
+    private ctx: BarCtx,
+    parent: HTMLElement,
+  ) {
     this.ui = new BarUi(parent);
     this.darts = new DartsGame(ctx, this.ui);
     this.arm = new ArmWrestle(ctx, this.ui);

@@ -106,7 +106,13 @@ const PATROL = [
   "SKI PATROL: 'This is a ski run, not a toboggan run. €20.'",
   "SKI PATROL: 'Sir. SIR. That is a snow tube. On a red. €20.'",
 ];
-const SKIER_MAD = ["Get that thing off the piste!", "Sledge hill's over THERE!", "Are you kidding me?!", "Ski patrol!! SKI PATROL!", "Nearly took my legs out!"];
+const SKIER_MAD = [
+  "Get that thing off the piste!",
+  "Sledge hill's over THERE!",
+  "Are you kidding me?!",
+  "Ski patrol!! SKI PATROL!",
+  "Nearly took my legs out!",
+];
 const BAIL = ["You bail out. The sled carries on without you.", "You roll off. Your sled goes on to have a better day than you.", "Abandon ship!"];
 const SPILL_LINE: Record<string, string[]> = {
   slide: ["Too much lean. Over you go, sled on top.", "The sled went sideways. So did you."],
@@ -120,7 +126,7 @@ const HINT_KEY = "levi.sled.hint";
 const POS = new THREE.Vector3();
 const EV = newEvents();
 const NEAR: Sledder[] = [];
-const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 /** a bump with the same player within this many seconds is the same bump (both clients can see it) */
 const BUMP_SAME_S = 0.6;
@@ -145,12 +151,39 @@ export class SledHill {
   private lastSpeedShown = -99;
   private sayT = 0;
   /** counters for tests */
-  readonly stats = { takes: 0, rides: 0, spills: 0, pileups: 0, lastKmh: 0, lastDist: 0, bestKmh: 0, bestDist: 0, fines: 0, warns: 0, remoteBounces: 0, bumpsHeard: 0, bumpsIn: 0, npcHits: 0, races: 0, raceResult: "", passengers: 0, behindRides: 0, lastSpill: "" };
+  readonly stats = {
+    takes: 0,
+    rides: 0,
+    spills: 0,
+    pileups: 0,
+    lastKmh: 0,
+    lastDist: 0,
+    bestKmh: 0,
+    bestDist: 0,
+    fines: 0,
+    warns: 0,
+    remoteBounces: 0,
+    bumpsHeard: 0,
+    bumpsIn: 0,
+    npcHits: 0,
+    races: 0,
+    raceResult: "",
+    passengers: 0,
+    behindRides: 0,
+    lastSpill: "",
+  };
 
   constructor(private o: SledOptions) {
     this.hill = new HillView(o.world);
     o.scene.add(this.hill.group, this.pool.group);
-    for (const b of hillSolids()) (o.world as World & { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number): void } }).placement?.addBox(b.x, b.z, b.hw, b.hd, b.yaw);
+    for (const b of hillSolids())
+      (o.world as World & { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number): void } }).placement?.addBox(
+        b.x,
+        b.z,
+        b.hw,
+        b.hd,
+        b.yaw,
+      );
     this.npc = new SledNpcs(o.world, o.npcs, this.pool);
     o.npcs.extras.push(this.npc.update);
     this.npc.hooks.onTrap = (kmh, who) => {
@@ -169,7 +202,17 @@ export class SledHill {
       const s = o.getState();
       if (r && mode === "ski" && s.player.butt) {
         const b = r.sled;
-        riderPose(t, { kind: r.behind != null ? TOBOGGAN : b.kind, speed: s.player.speed, lean: r.ctl.lean, brake: r.ctl.brake, flat: r.ctl.flat, back: r.behind != null, time, seed: 0.4, spin: b.kind === TUBE && r.behind == null ? angDiff(b.heading, b.spin) : 0 });
+        riderPose(t, {
+          kind: r.behind != null ? TOBOGGAN : b.kind,
+          speed: s.player.speed,
+          lean: r.ctl.lean,
+          brake: r.ctl.brake,
+          flat: r.ctl.flat,
+          back: r.behind != null,
+          time,
+          seed: 0.4,
+          spin: b.kind === TUBE && r.behind == null ? angDiff(b.heading, b.spin) : 0,
+        });
         return b.kind === TUBE ? 1000 : 14; // a tube's spin wraps: no smoothing across the wrap
       }
       const em = prevEm?.(t, mode, time) ?? null;
@@ -192,7 +235,19 @@ export class SledHill {
     if (data[0] !== this.o.net.selfId || !r || r.behind != null) return;
     // an old server relays this unchecked: only a sled we can see riding right next to ours can push us
     const rp = this.o.net.remotes.map.get(from);
-    const push = bumpPush(rp?.visible ? rp.cur : null, rp?.velocityX ?? 0, rp?.velocityZ ?? 0, rp?.delay ?? 0, r.sled.x, r.sled.z, r.sled.vx, r.sled.vz, r.sled.kind, data[1], data[2]);
+    const push = bumpPush(
+      rp?.visible ? rp.cur : null,
+      rp?.velocityX ?? 0,
+      rp?.velocityZ ?? 0,
+      rp?.delay ?? 0,
+      r.sled.x,
+      r.sled.z,
+      r.sled.vx,
+      r.sled.vz,
+      r.sled.kind,
+      data[1],
+      data[2],
+    );
     if (!push) return;
     this.stats.bumpsHeard++;
     const last = this.bumpT.get(from);
@@ -211,7 +266,8 @@ export class SledHill {
     return Math.hypot(s.player.x - p.x, s.player.z - p.z) < r;
   }
   private looseNear(s: SimState): LooseSled | null {
-    let best: LooseSled | null = null, bd = 1.8;
+    let best: LooseSled | null = null,
+      bd = 1.8;
     for (const l of this.npc.loose) {
       if (l.owner) continue;
       if (Math.hypot(l.sled.vx, l.sled.vz) > 1.2) continue;
@@ -381,7 +437,8 @@ export class SledHill {
   private raceLane(s: SimState): number {
     const r = this.ride;
     if (!r || r.behind != null || this.race || s.player.speed > 0.6) return -1;
-    const ss = sOf(s.player.x, s.player.z), u = uOf(s.player.x, s.player.z);
+    const ss = sOf(s.player.x, s.player.z),
+      u = uOf(s.player.x, s.player.z);
     if (ss < GATE_S - 4 || ss > GATE_S + 3) return -1;
     return laneAt(ss, u);
   }
@@ -395,7 +452,12 @@ export class SledHill {
     try {
       if (!localStorage.getItem(HINT_KEY)) {
         localStorage.setItem(HINT_KEY, "1");
-        this.o.toast(kind === TUBE ? "Snow tube: E sit down · W push off · it steers itself · Space spin · E get up" : "Toboggan: E sit down · W push off · A/D lean · S heels in · Space lie back · E get up", "info");
+        this.o.toast(
+          kind === TUBE
+            ? "Snow tube: E sit down · W push off · it steers itself · Space spin · E get up"
+            : "Toboggan: E sit down · W push off · A/D lean · S heels in · Space lie back · E get up",
+          "info",
+        );
       }
     } catch {
       /* private mode */
@@ -424,7 +486,24 @@ export class SledHill {
   private newRide(sl: Sled, color: number): Ride {
     // a bump that came in as the last ride ended (a spill, Q, a teleport) belongs to that ride
     this.bumpIn = null;
-    return { sled: sl, ctl: newCtl(), color, fromTop: false, trapped: false, kmh: 0, t: 0, moved: false, still: 0, jumpWas: false, passenger: null, behind: null, behindT: 0, hold: false, jumpHold: false, piste: 0 };
+    return {
+      sled: sl,
+      ctl: newCtl(),
+      color,
+      fromTop: false,
+      trapped: false,
+      kmh: 0,
+      t: 0,
+      moved: false,
+      still: 0,
+      jumpWas: false,
+      passenger: null,
+      behind: null,
+      behindT: 0,
+      hold: false,
+      jumpHold: false,
+      piste: 0,
+    };
   }
 
   private sit(s: SimState): boolean | void {
@@ -433,7 +512,8 @@ export class SledHill {
     const p = s.player;
     this.carry = null;
     const sl = c.sled;
-    const ss = sOf(p.x, p.z), u = uOf(p.x, p.z);
+    const ss = sOf(p.x, p.z),
+      u = uOf(p.x, p.z);
     const atTop = ss > GATE_S - 5 && ss < GATE_S + 4 && laneAt(ss, u) >= 0;
     sl.x = p.x;
     sl.z = p.z;
@@ -636,7 +716,8 @@ export class SledHill {
     const code = c && c.mode === "ski" ? sledFromWire(c.vcol) : null;
     r.behindT += dt;
     if (!c || !code || code.passenger || code.carry) {
-      const vx = p.vx, vz = p.vz;
+      const vx = p.vx,
+        vz = p.vz;
       this.ride = null;
       if (c?.mode === "crashed" || Math.hypot(vx, vz) > 3) {
         crash(s, c?.mode === "crashed" ? "Your driver crashed. So did you." : "Your driver's gone. You roll off.");
@@ -645,10 +726,13 @@ export class SledHill {
       } else this.standUp(s, false);
       return true;
     }
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    const nx = c.x - fx * 0.62, nz = c.z - fz * 0.62;
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    const nx = c.x - fx * 0.62,
+      nz = c.z - fz * 0.62;
     const k = Math.min(1, dt * 20);
-    const ox = p.x, oz = p.z;
+    const ox = p.x,
+      oz = p.z;
     p.x += (nx - p.x) * k;
     p.z += (nz - p.z) * k;
     p.y = w.heightAt(p.x, p.z);
@@ -708,16 +792,18 @@ export class SledHill {
       }
       return;
     }
-    const kidOut = !rc.kid.on || rc.kid.race !== null && rc.kid.race.done === false && rc.kid.st !== "ride" && rc.t > 2;
+    const kidOut = !rc.kid.on || (rc.kid.race !== null && rc.kid.race.done === false && rc.kid.st !== "ride" && rc.t > 2);
     const mineDone = rc.mine >= 0 || rc.mine === -2 || (!this.ride && rc.mine === -1);
     const theirsDone = rc.theirs >= 0 || kidOut;
     if ((mineDone && theirsDone) || rc.t > 40) {
       rc.done = true;
       this.race = null;
-      const me = rc.mine >= 0 ? rc.mine : Infinity, them = rc.theirs >= 0 ? rc.theirs : Infinity;
+      const me = rc.mine >= 0 ? rc.mine : Infinity,
+        them = rc.theirs >= 0 ? rc.theirs : Infinity;
       let res: string;
       if (me === Infinity && them === Infinity) res = "Nobody finished. A draw, of sorts.";
-      else if (me < them && !rc.falseStart) res = `You win! ${me.toFixed(2)} s vs ${them === Infinity ? "a spill" : them.toFixed(2) + " s"}. ${rc.kid.name} demands a rematch.`;
+      else if (me < them && !rc.falseStart)
+        res = `You win! ${me.toFixed(2)} s vs ${them === Infinity ? "a spill" : them.toFixed(2) + " s"}. ${rc.kid.name} demands a rematch.`;
       else if (me < them) res = `First down, but you jumped the start. ${rc.kid.name} is telling everyone.`;
       else res = `${rc.kid.name} wins: ${them.toFixed(2)} s vs ${me === Infinity ? "your spill" : me.toFixed(2) + " s"}. Beaten by a seven-year-old.`;
       this.stats.raceResult = res;
@@ -733,7 +819,15 @@ export class SledHill {
     const p = s.player;
     let r = this.ride;
     sledSim.riding = !!r;
-    sledSim.label = r ? (r.behind != null ? "Two-up (passenger)" : r.sled.kind === TUBE ? "Tubing" : r.passenger ? "Tobogganing, two-up" : "Tobogganing") : null;
+    sledSim.label = r
+      ? r.behind != null
+        ? "Two-up (passenger)"
+        : r.sled.kind === TUBE
+          ? "Tubing"
+          : r.passenger
+            ? "Tobogganing, two-up"
+            : "Tobogganing"
+      : null;
     // the ride ended elsewhere: a crash from impacts (person, tree, remote), Q skis-off, a teleport…
     if (r && !(p.mode === "ski" && p.butt)) {
       if (p.mode === "crashed") {
@@ -752,7 +846,8 @@ export class SledHill {
     if (this.carry && (p.mode !== "walk" || s.interior)) this.dropCarry(s);
     // the magic carpet carries walkers up
     if (p.mode === "walk" && !s.interior) {
-      const ss = sOf(p.x, p.z), u = uOf(p.x, p.z);
+      const ss = sOf(p.x, p.z),
+        u = uOf(p.x, p.z);
       if (ss > CARPET.s1 && ss < CARPET.s0 && Math.abs(u - CARPET.u) < CARPET.hw && hillLife(hourOfDay(s)) > 0) {
         p.x -= D.x * CARPET.speed * dt;
         p.z -= D.z * CARPET.speed * dt;
@@ -776,7 +871,8 @@ export class SledHill {
 
   private trap(s: SimState, r: Ride): void {
     const p = s.player;
-    const ss = sOf(p.x, p.z), u = uOf(p.x, p.z);
+    const ss = sOf(p.x, p.z),
+      u = uOf(p.x, p.z);
     if (r.trapped || ss < TRAP_S || ss > TRAP_S + 4 || u < FENCE_W - 2 || u > FENCE_E + 2) return;
     r.trapped = true;
     const kmh = Math.hypot(p.vx, p.vz) * 3.6;
@@ -876,7 +972,8 @@ export class SledHill {
       b.z = p.z;
       b.vx = p.vx;
       b.vz = p.vz;
-      const ovx = o.vx, ovz = o.vz;
+      const ovx = o.vx,
+        ovz = o.vz;
       const v = bounceSleds(b, 1, o, 1);
       p.x = b.x;
       p.z = b.z;
@@ -888,7 +985,9 @@ export class SledHill {
         // their half of the bounce, once per bump (they skip it when they felt it themselves)
         const last = this.bumpT.get(id);
         if (last === undefined || this.time - last >= BUMP_SAME_S) {
-          const jx = o.vx - ovx, jz = o.vz - ovz, k = Math.min(1, BUMP_MAX / Math.max(1e-6, Math.hypot(jx, jz)));
+          const jx = o.vx - ovx,
+            jz = o.vz - ovz,
+            k = Math.min(1, BUMP_MAX / Math.max(1e-6, Math.hypot(jx, jz)));
           this.o.net.sendQuest("mark", SLED_QID, [id, Math.round(jx * k * 100), Math.round(jz * k * 100)]);
         }
         this.bumpT.set(id, this.time);
@@ -907,7 +1006,8 @@ export class SledHill {
     const b = s.brawl;
     if (b && b.downT > 0) return;
     const hit = (sl: Sled, rider: Sledder | null): boolean => {
-      const dx = p.x - sl.x, dz = p.z - sl.z;
+      const dx = p.x - sl.x,
+        dz = p.z - sl.z;
       const d = Math.hypot(dx, dz);
       if (d > SLED_R[sl.kind] + 0.3) return false;
       const v = Math.hypot(sl.vx, sl.vz);
@@ -920,7 +1020,15 @@ export class SledHill {
         }
         return false;
       }
-      flattened(s, this.o.simWorld, sl.vx * 0.55, sl.vz * 0.55, rider ? pick(["Sledded. Right in the shins.", "A kid on a toboggan takes your legs out. Strike!", "Run over by a snow tube. It didn't even slow down."]) : "A runaway sled takes your legs out. Nobody's on it. Nobody's sorry.");
+      flattened(
+        s,
+        this.o.simWorld,
+        sl.vx * 0.55,
+        sl.vz * 0.55,
+        rider
+          ? pick(["Sledded. Right in the shins.", "A kid on a toboggan takes your legs out. Strike!", "Run over by a snow tube. It didn't even slow down."])
+          : "A runaway sled takes your legs out. Nobody's on it. Nobody's sorry.",
+      );
       sl.vx *= 0.5;
       sl.vz *= 0.5;
       this.stats.npcHits++;
@@ -947,7 +1055,8 @@ export class SledHill {
     this.skierT -= dt;
     if (this.skierT <= 0 && p.speed > 4) {
       this.skierT = 3 + Math.random() * 3;
-      let best: { x: number; y: number; z: number; h: number } | null = null, bd = 30;
+      let best: { x: number; y: number; z: number; h: number } | null = null,
+        bd = 30;
       for (const b of this.o.npcs.bodies) {
         if (b.role !== "skier" && b.role !== "boarder" && b.role !== "instructor" && b.kind !== "patrol") continue;
         const d = Math.hypot(b.x - p.x, b.z - p.z);
@@ -988,9 +1097,11 @@ export class SledHill {
     if (r && p.mode === "ski" && r.behind == null) {
       const b = r.sled;
       const yaw = b.kind === TUBE ? b.spin : b.heading;
-      const fx = -Math.sin(b.heading), fz = -Math.cos(b.heading);
+      const fx = -Math.sin(b.heading),
+        fz = -Math.cos(b.heading);
       const back = r.passenger ? 0.28 : 0;
-      const x = pos.x - fx * back, z = pos.z - fz * back;
+      const x = pos.x - fx * back,
+        z = pos.z - fz * back;
       const tl = groundTilt(hA, x, z, yaw);
       this.pool.add(b.kind, x, root.position.y, z, yaw, b.grounded ? tl.pitch : tl.pitch * 0.5, tl.roll, colorOf(b.kind, r.color));
       if (r.passenger) {
@@ -1013,7 +1124,8 @@ export class SledHill {
     const hA = (qx: number, qz: number) => this.o.world.heightAt(qx, qz);
     if (sl.kind === TOBOGGAN) {
       // towed on its rope: trails 1.5 m behind
-      const dx = c.tx - x, dz = c.tz - z;
+      const dx = c.tx - x,
+        dz = c.tz - z;
       const d = Math.hypot(dx, dz);
       if (d > 1.5) {
         c.tx = x + (dx / d) * 1.5;
@@ -1027,7 +1139,8 @@ export class SledHill {
       this.pool.add(0, c.tx, hA(c.tx, c.tz), c.tz, ty, tl.pitch, tl.roll, colorOf(0, c.color));
     } else {
       // under the right arm, on edge
-      const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const rx = Math.cos(yaw),
+        rz = -Math.sin(yaw);
       this.pool.add(1, x + rx * 0.5, y + 0.55, z + rz * 0.5, yaw + Math.PI / 2, 0, Math.PI / 2, colorOf(1, c.color));
     }
   }
@@ -1039,14 +1152,30 @@ export class SledHill {
     const r = this.ride;
     if (r && p.mode === "ski" && p.butt) {
       if (r.behind != null) return sledToWire({ kind: 0, passenger: true, driver: r.behind });
-      return sledToWire({ kind: r.sled.kind, brake: r.ctl.brake > 0.3, flat: r.ctl.flat, color: r.color, spinRate: r.sled.kind === TUBE ? r.sled.spinRate : 0, lean: r.ctl.lean });
+      return sledToWire({
+        kind: r.sled.kind,
+        brake: r.ctl.brake > 0.3,
+        flat: r.ctl.flat,
+        color: r.color,
+        spinRate: r.sled.kind === TUBE ? r.sled.spinRate : 0,
+        lean: r.ctl.lean,
+      });
     }
     if (this.carry && p.mode === "walk") return sledToWire({ kind: this.carry.sled.kind, carry: true, color: this.carry.color });
     return 0;
   }
 
   /** remotes.ts: a remote player's sled (riding / carrying); returns the pose smoothing rate or null */
-  private remotePose(id: number, smp: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number }, mode: string, down: boolean, tp: Pose, y: number, time: number, dt: number): number | null {
+  private remotePose(
+    id: number,
+    smp: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+    mode: string,
+    down: boolean,
+    tp: Pose,
+    y: number,
+    time: number,
+    dt: number,
+  ): number | null {
     const w = sledFromWire(smp.vcol);
     if (!w || down) return null;
     let m = this.remotes.get(id);
@@ -1072,7 +1201,8 @@ export class SledHill {
       }
       const ownBehind = this.ride?.behind === id;
       const back = two || ownBehind ? 0.28 : 0;
-      const x = smp.x + Math.sin(smp.yaw) * back, z = smp.z + Math.cos(smp.yaw) * back;
+      const x = smp.x + Math.sin(smp.yaw) * back,
+        z = smp.z + Math.cos(smp.yaw) * back;
       const tl = groundTilt(hA, x, z, yaw);
       this.pool.add(w.kind, x, y, z, yaw, tl.pitch, tl.roll, colorOf(w.kind, w.color));
       riderPose(tp, { kind: w.kind, speed: smp.speed, lean: w.lean, brake: w.brake ? 1 : 0, flat: w.flat, back: false, time, seed: id * 0.37, spin: spinRel });
@@ -1121,10 +1251,19 @@ export class SledHill {
   debug(): Record<string, unknown> {
     const r = this.ride;
     return {
-      riding: !!r, carrying: this.carry ? NAMES[this.carry.sled.kind] : null, kind: r ? NAMES[r.sled.kind] : null,
-      speed: r ? Math.hypot(r.sled.vx, r.sled.vz) : 0, s: sOf(this.o.getState().player.x, this.o.getState().player.z), u: uOf(this.o.getState().player.x, this.o.getState().player.z),
-      race: !!this.race, passenger: !!r?.passenger, behind: r?.behind ?? null, pool: this.pool.drawn, remotes: this.remotes.size,
-      ...this.stats, npc: this.npc.debug(),
+      riding: !!r,
+      carrying: this.carry ? NAMES[this.carry.sled.kind] : null,
+      kind: r ? NAMES[r.sled.kind] : null,
+      speed: r ? Math.hypot(r.sled.vx, r.sled.vz) : 0,
+      s: sOf(this.o.getState().player.x, this.o.getState().player.z),
+      u: uOf(this.o.getState().player.x, this.o.getState().player.z),
+      race: !!this.race,
+      passenger: !!r?.passenger,
+      behind: r?.behind ?? null,
+      pool: this.pool.drawn,
+      remotes: this.remotes.size,
+      ...this.stats,
+      npc: this.npc.debug(),
     };
   }
 }

@@ -29,9 +29,35 @@ import { seatUse } from "../world/seats"; // (freeze)
 import { subtitles, type Sub } from "../ui/subtitles";
 import { wantedStars } from "../sim/wanted";
 import {
-  ACCEPT, AFTER_VENUE_S, BACK_UP, CHEER, CONGA, CROWDED, EXCUSES, FLEE, FOLLOW_MAX_S, FOLLOW_MIN_S, GIVE_CIG, GIVE_DRINK, KIPPIS,
-  LEAD_DONE, LEAD_START, MAX_FOLLOWERS, ON_DUTY_NO, REFUSE, WITH_FRIENDS, direction, inviteChance, invitesFor, isPerson, leadChance,
-  pickR, rapportAfter, smallTalk, wayLine, type InviteKind,
+  ACCEPT,
+  AFTER_VENUE_S,
+  BACK_UP,
+  CHEER,
+  CONGA,
+  CROWDED,
+  EXCUSES,
+  FLEE,
+  FOLLOW_MAX_S,
+  FOLLOW_MIN_S,
+  GIVE_CIG,
+  GIVE_DRINK,
+  KIPPIS,
+  LEAD_DONE,
+  LEAD_START,
+  MAX_FOLLOWERS,
+  ON_DUTY_NO,
+  REFUSE,
+  WITH_FRIENDS,
+  direction,
+  inviteChance,
+  invitesFor,
+  isPerson,
+  leadChance,
+  pickR,
+  rapportAfter,
+  smallTalk,
+  wayLine,
+  type InviteKind,
 } from "./rules";
 import { isAlcohol, takeFrom } from "./give";
 import { cueHand } from "../hands/cue";
@@ -137,7 +163,15 @@ export class NpcSocial {
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "talk"));
     if ((this.force === null ? this.rng() : 0) > 0.45) return false; // tests (force set): always the context line
     const w = safeWx();
-    const line = smallTalk({ role: n.role, hour: hourOfDay(s), tempC: w?.tempC ?? null, wxName: w?.event?.name ?? null, next: this.nextHappening(s), roll: this.rng(), roll2: hashBody(b) });
+    const line = smallTalk({
+      role: n.role,
+      hour: hourOfDay(s),
+      tempC: w?.tempC ?? null,
+      wxName: w?.event?.name ?? null,
+      next: this.nextHappening(s),
+      roll: this.rng(),
+      roll2: hashBody(b),
+    });
     if (!line || line === this.said.get(b)) return false;
     this.said.set(b, line);
     b.onTalk?.(s.player.x, s.player.z);
@@ -178,12 +212,13 @@ export class NpcSocial {
   openFor(s: SimState): boolean {
     const n = this.target(s);
     if (!n) return false;
-    const b = n.body, role = n.role;
+    const b = n.body,
+      role = n.role;
     const entries: MenuEntry[] = [];
     const fol = this.isFollower(b);
-    if (fol) entries.push({ kind: "action", id: "soc:bye", label: "\"See you later!\" (let them go)" });
+    if (fol) entries.push({ kind: "action", id: "soc:bye", label: '"See you later!" (let them go)' });
     else {
-      const lab: Record<InviteKind, string> = { drink: "\"Come for a drink?\"", slopes: "\"Ski together?\"", sauna: "\"Sauna?\"" };
+      const lab: Record<InviteKind, string> = { drink: '"Come for a drink?"', slopes: '"Ski together?"', sauna: '"Sauna?"' };
       for (const k of invitesFor(role, hourOfDay(s))) entries.push({ kind: "action", id: `soc:inv:${k}`, label: lab[k] });
     }
     const c = s.carry;
@@ -211,14 +246,26 @@ export class NpcSocial {
     if (id.startsWith("soc:inv:")) this.invite(s, b, id.slice(8) as InviteKind);
     else if (id === "soc:give:drink") this.giveDrink(s, b);
     else if (id === "soc:give:cig") this.giveCig(s, b);
-    else if (id === "soc:bum") this.d.bum?.bumFrom(b, s, this.d.commands); // (bum) their answer comes as the person's subtitle
+    else if (id === "soc:bum")
+      this.d.bum?.bumFrom(b, s, this.d.commands); // (bum) their answer comes as the person's subtitle
     else if (id === "soc:bye") {
       const f = this.isFollower(b);
       if (f) this.drop(f, "See you around! Kiitos!");
     } else if (id.startsWith("soc:way:")) this.way(s, b, Number(id.slice(8)));
     else if (id === "soc:chat") {
       const w = safeWx();
-      this.say(b, smallTalk({ role, hour: hourOfDay(s), tempC: w?.tempC ?? null, wxName: w?.event?.name ?? null, next: this.nextHappening(s), roll: this.rng(), roll2: this.rng() }) ?? "Nice day. Well. A day.");
+      this.say(
+        b,
+        smallTalk({
+          role,
+          hour: hourOfDay(s),
+          tempC: w?.tempC ?? null,
+          wxName: w?.event?.name ?? null,
+          next: this.nextHappening(s),
+          roll: this.rng(),
+          roll2: this.rng(),
+        }) ?? "Nice day. Well. A day.",
+      );
     }
   }
 
@@ -235,8 +282,14 @@ export class NpcSocial {
       return false;
     }
     const chance = inviteChance({
-      role, kind, hour: hourOfDay(s), intox: s.stats.intox, dignity: s.brawl?.dignity ?? 100, stars: wantedStars(s),
-      rapport: this.rapport.get(b) ?? 0, refusedRecently: this.t - (this.refused.get(b) ?? -1e9) < 60,
+      role,
+      kind,
+      hour: hourOfDay(s),
+      intox: s.stats.intox,
+      dignity: s.brawl?.dignity ?? 100,
+      stars: wantedStars(s),
+      rapport: this.rapport.get(b) ?? 0,
+      refusedRecently: this.t - (this.refused.get(b) ?? -1e9) < 60,
     });
     if (this.roll() >= chance) {
       this.refused.set(b, this.t);
@@ -268,8 +321,8 @@ export class NpcSocial {
     const h = s.carry?.hand;
     if (!h || h.sips <= 0) return false;
     if (role === "kid" && isAlcohol(h.item)) return false; // never offered; never works
-    if (role === "police") return this.say(b, GIVE_DRINK.police), false;
-    if (STAFF.has(role) && isAlcohol(h.item)) return this.say(b, GIVE_DRINK.staff), false;
+    if (role === "police") return (this.say(b, GIVE_DRINK.police), false);
+    if (STAFF.has(role) && isAlcohol(h.item)) return (this.say(b, GIVE_DRINK.staff), false);
     if (!takeFrom(s, { kind: "drink", item: h.item, n: 1 })) return false;
     cueHand({ kind: "give", item: h.item, body: b, carried: true });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "drink"));
@@ -282,9 +335,9 @@ export class NpcSocial {
   giveCig(s: SimState, b: Body): boolean {
     const role = (b.role ?? "") as string;
     if (role === "kid" || (s.carry?.cigs ?? 0) < 1) return false;
-    if (role === "police") return this.say(b, GIVE_CIG.police), false;
+    if (role === "police") return (this.say(b, GIVE_CIG.police), false);
     // some people just don't smoke (deterministic per person)
-    if (hashBody(b) < 0.3) return this.say(b, pickR(GIVE_CIG.quit, this.rng())), false;
+    if (hashBody(b) < 0.3) return (this.say(b, pickR(GIVE_CIG.quit, this.rng())), false);
     this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } }); // (bum) sim/bum.ts: one fewer, the smoking-area friendship
     cueHand({ kind: "give", item: "cig", body: b });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "cig"));
@@ -307,7 +360,7 @@ export class NpcSocial {
   private openWay(s: SimState, b: Body): void {
     const list = this.wayList(s);
     const entries: MenuEntry[] = list.map((v, i) => ({ kind: "action", id: `soc:way:${i}`, label: `The way to ${v.name}?` }));
-    this.d.openMenu(cap(ROLE_LABEL[(b.role ?? "tourist") as Role]), "ask the way", entries, "\"Where do you want to go?\"", (e) => this.pick(e.id, b));
+    this.d.openMenu(cap(ROLE_LABEL[(b.role ?? "tourist") as Role]), "ask the way", entries, '"Where do you want to go?"', (e) => this.pick(e.id, b));
     this.menuFor = b;
   }
   way(s: SimState, b: Body, i: number): void {
@@ -341,20 +394,25 @@ export class NpcSocial {
     if (paused) return;
     this.t += dt;
     const p = s.player;
-    const inside = s.interior?.id ?? (p.mode === "inside" ? p.venueId ?? "in" : "");
+    const inside = s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "in") : "");
     // went in through a door: companions near you come in too
     if (inside && !this.wasInside) {
       const door = this.enteredAt ?? { x: p.x, z: p.z };
       for (const f of this.followers.slice()) {
         const d = Math.hypot(f.p.x - door.x, f.p.z - door.z);
         if (d < 30 && f.kind !== "lead") {
-          this.inside.push({ who: { look: f.p.look, role: f.p.role, drunk: f.p.drunk ?? 0, h: f.p.h, seed: f.p.seed }, kind: f.kind as InviteKind, label: roleName(f.p.role) ?? "Friend" });
+          this.inside.push({
+            who: { look: f.p.look, role: f.p.role, drunk: f.p.drunk ?? 0, h: f.p.h, seed: f.p.seed },
+            kind: f.kind as InviteKind,
+            label: roleName(f.p.role) ?? "Friend",
+          });
           this.peds.socialVanish(f.p);
           this.followers.splice(this.followers.indexOf(f), 1);
         } else this.drop(f, null);
       }
       this.lastIntox = s.stats.intox;
-      if (this.inside.length) this.sayInside(pickR(["Nice place! First round's on you.", "Ooh, warm. I can feel my face again."], this.rng()), this.inside[0].label);
+      if (this.inside.length)
+        this.sayInside(pickR(["Nice place! First round's on you.", "Ooh, warm. I can feel my face again."], this.rng()), this.inside[0].label);
     }
     // came out: they step out after you and stay a little longer
     if (!inside && this.wasInside && this.inside.length) {
@@ -367,7 +425,8 @@ export class NpcSocial {
     if (!inside) this.enteredAt = { x: p.x, z: p.z };
     if (inside) return this.updateInside(s);
 
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
     const fighting = (s.brawl?.downT ?? 0) > 0 || !!s.brawl?.swing || this.d.npcs.angryCount > 0;
     if (fighting) this.fightT = this.t;
     const karaoke = this.d.events.karaoke.active;
@@ -378,14 +437,16 @@ export class NpcSocial {
         this.drop(f, null);
         continue;
       }
-      if (q.conga) { // joined your conga line (pedestrians recruit)
+      if (q.conga) {
+        // joined your conga line (pedestrians recruit)
         q.soc = null;
         this.followers.splice(this.followers.indexOf(f), 1);
         this.say(q, pickR(CONGA, this.rng()));
         continue;
       }
       const dPl = Math.hypot(q.x - p.x, q.z - p.z);
-      if (dPl > 70 || p.mode === "lift" || p.mode === "drive") { // lost you (lift, taxi, skiing off)
+      if (dPl > 70 || p.mode === "lift" || p.mode === "drive") {
+        // lost you (lift, taxi, skiing off)
         this.drop(f, dPl < 25 ? (p.mode === "lift" ? "See you at the top! (I'm not going up there.)" : "I'll… catch up. Moi!") : null);
         continue;
       }
@@ -406,7 +467,8 @@ export class NpcSocial {
       if (this.t - this.fightT > 10) f.fought = false;
       if (!f.fought && this.t - this.fightT < 0.5 && dPl < 25) {
         f.fought = true;
-        if (this.roll() < (q.role === "drunk" || q.role === "partier" ? 0.5 : 0.15)) this.say(q, pickR(BACK_UP, this.rng())); // stays: verbal back-up only (no ally notion in the brawl yet)
+        if (this.roll() < (q.role === "drunk" || q.role === "partier" ? 0.5 : 0.15))
+          this.say(q, pickR(BACK_UP, this.rng())); // stays: verbal back-up only (no ally notion in the brawl yet)
         else {
           this.drop(f, pickR(FLEE, this.rng()));
           continue;
@@ -417,15 +479,25 @@ export class NpcSocial {
         this.say(q, pickR(CHEER, this.rng()));
       }
       // walk beside / behind you
-      const side = k % 2 === 0 ? 1 : -1, back = 1.4 + Math.floor(k / 2) * 0.9;
-      const tx = p.x - fx * back + fz * side * 0.9, tz = p.z - fz * back - fx * side * 0.9;
+      const side = k % 2 === 0 ? 1 : -1,
+        back = 1.4 + Math.floor(k / 2) * 0.9;
+      const tx = p.x - fx * back + fz * side * 0.9,
+        tz = p.z - fz * back - fx * side * 0.9;
       const dt2 = Math.hypot(tx - q.x, tz - q.z);
       const spd = dt2 < 0.4 ? 0 : Math.min(4.2, Math.max(1.2, p.speed + 0.4, dt2 * 0.9));
       q.soc = { x: tx, z: tz, spd, face: true };
       if (f.lineT && this.t > f.lineT && dPl < 6) {
         f.lineT = this.t + 40 + this.rng() * 40;
         const w = safeWx();
-        const l = smallTalk({ role: q.role ?? "tourist", hour: hourOfDay(s), tempC: w?.tempC ?? null, wxName: w?.event?.name ?? null, next: this.nextHappening(s), roll: this.rng(), roll2: this.rng() });
+        const l = smallTalk({
+          role: q.role ?? "tourist",
+          hour: hourOfDay(s),
+          tempC: w?.tempC ?? null,
+          wxName: w?.event?.name ?? null,
+          next: this.nextHappening(s),
+          roll: this.rng(),
+          roll2: this.rng(),
+        });
         if (l) this.say(q, l);
       }
       k++;
@@ -452,7 +524,14 @@ export class NpcSocial {
   /** debug / tests */
   debug(): unknown {
     return {
-      followers: this.followers.map((f) => ({ role: f.p.role, kind: f.kind, x: +f.p.x.toFixed(1), z: +f.p.z.toFixed(1), left: Math.round(f.until - this.t), active: f.p.active })),
+      followers: this.followers.map((f) => ({
+        role: f.p.role,
+        kind: f.kind,
+        x: +f.p.x.toFixed(1),
+        z: +f.p.z.toFixed(1),
+        left: Math.round(f.until - this.t),
+        active: f.p.active,
+      })),
       inside: this.inside.map((c) => c.label),
       t: +this.t.toFixed(1),
       log: this.log.slice(-6),

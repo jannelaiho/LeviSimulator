@@ -53,7 +53,8 @@ const DAY = 24 * HOUR;
 const IP_BURST = 30;
 const IP_REFILL_MS = 1000;
 
-const json = (o: unknown, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 const err = (status: number, error: string) => json({ error }, status);
 
 async function hashWho(key: string, char: string): Promise<string> {
@@ -131,7 +132,8 @@ export class Scores extends DurableObject<Env> {
   private async submit(req: Request, key: string, now: number): Promise<Response> {
     const wall = Date.now(); // rate limits always run on the real clock
     if (!this.take(this.keyRate, key, SCORES_BURST, SCORES_REFILL_MS, wall)) return err(429, "Easy now. The scorekeeper writes with a pencil.");
-    if (!this.take(this.ipRate, req.headers.get("cf-connecting-ip") ?? "local", IP_BURST, IP_REFILL_MS, wall)) return err(429, "Lots of records from your network. Try again in a bit.");
+    if (!this.take(this.ipRate, req.headers.get("cf-connecting-ip") ?? "local", IP_BURST, IP_REFILL_MS, wall))
+      return err(429, "Lots of records from your network. Try again in a bit.");
     if (Number(req.headers.get("content-length") ?? 0) > 4096) return err(413, "Too much.");
     let body: Record<string, unknown>;
     try {
@@ -188,7 +190,14 @@ export class Scores extends DurableObject<Env> {
         this.sql.exec(
           `INSERT INTO scores(board, period, who, nick, value, rv, detail, ts) VALUES(?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT(board, period, who) DO UPDATE SET nick = excluded.nick, value = excluded.value, rv = excluded.rv, detail = excluded.detail, ts = excluded.ts`,
-          def.id, pk, who, nick, value, rv, detail, now,
+          def.id,
+          pk,
+          who,
+          nick,
+          value,
+          rv,
+          detail,
+          now,
         );
         myRv = rv;
         myTs = now;
@@ -196,7 +205,11 @@ export class Scores extends DurableObject<Env> {
         if (!mine)
           this.sql.exec(
             `DELETE FROM scores WHERE board = ? AND period = ? AND who IN (SELECT who FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT -1 OFFSET ?)`,
-            def.id, pk, def.id, pk, SCORES_KEEP,
+            def.id,
+            pk,
+            def.id,
+            pk,
+            SCORES_KEEP,
           );
       }
       const rank = this.rank(def.id, pk, myRv, myTs);
@@ -211,7 +224,13 @@ export class Scores extends DurableObject<Env> {
   }
 
   private rank(board: string, pk: string, rv: number, ts: number): number {
-    return 1 + Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM scores WHERE board = ? AND period = ? AND (rv < ? OR (rv = ? AND ts < ?))`, board, pk, rv, rv, ts).one().n);
+    return (
+      1 +
+      Number(
+        this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM scores WHERE board = ? AND period = ? AND (rv < ? OR (rv = ? AND ts < ?))`, board, pk, rv, rv, ts).one()
+          .n,
+      )
+    );
   }
 
   /** Old days / weeks go (string compare works: the keys are zero-padded). At most once an hour. */
@@ -228,11 +247,19 @@ export class Scores extends DurableObject<Env> {
    * relays the text to its sockets through its existing Frostagram relay (worker/room.ts "/feed-notify", tag "F").
    */
   private push(board: string, nick: string, value: number, period: Period, now: number): void {
-    const rooms = this.sql.exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR).toArray().map((r) => String(r.name));
+    const rooms = this.sql
+      .exec<Row>(`SELECT name FROM rooms WHERE t > ? ORDER BY t DESC LIMIT 20`, now - 2 * HOUR)
+      .toArray()
+      .map((r) => String(r.name));
     const body = JSON.stringify(["F", "s", board, nick, value, period]);
     for (const name of rooms) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
-      this.ctx.waitUntil(stub.fetch("https://room/feed-notify", { method: "POST", body }).then(() => {}, () => {}));
+      this.ctx.waitUntil(
+        stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
+          () => {},
+          () => {},
+        ),
+      );
     }
   }
 
@@ -244,9 +271,14 @@ export class Scores extends DurableObject<Env> {
     if (!def || !period) return err(400, "No such board");
     const P = periodsAt(now);
     const pk = P[period];
-    const rows = this.sql.exec<Row>(`SELECT who, nick, value, detail, ts FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT ?`, def.id, pk, SCORES_TOP).toArray();
+    const rows = this.sql
+      .exec<Row>(`SELECT who, nick, value, detail, ts FROM scores WHERE board = ? AND period = ? ORDER BY rv, ts LIMIT ?`, def.id, pk, SCORES_TOP)
+      .toArray();
     const out: ScoreRow[] = rows.map((r, i) => [i + 1, String(r.nick), Number(r.value), String(r.detail), Number(r.ts), who && r.who === who ? 1 : 0]);
-    const total = rows.length < SCORES_TOP ? rows.length : Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM scores WHERE board = ? AND period = ?`, def.id, pk).one().n);
+    const total =
+      rows.length < SCORES_TOP
+        ? rows.length
+        : Number(this.sql.exec<Row>(`SELECT COUNT(*) AS n FROM scores WHERE board = ? AND period = ?`, def.id, pk).one().n);
     let me: BoardReply["me"] = null;
     if (who) {
       const m = this.sql.exec<Row>(`SELECT value, rv, detail, ts FROM scores WHERE board = ? AND period = ? AND who = ?`, def.id, pk, who).toArray()[0];
@@ -289,7 +321,8 @@ export class Scores extends DurableObject<Env> {
     const def = boardOf(b);
     if (!def) return err(400, "No such board");
     const P = periodsAt(now);
-    const A = ["Tipsy", "Frosty", "Wobbly", "Turbo", "Sauna", "Polar", "Grumpy", "Soggy"], N = ["Lemming", "Moose", "Yeti", "Muikku", "Kicksled", "Ptarmigan", "Gnome"];
+    const A = ["Tipsy", "Frosty", "Wobbly", "Turbo", "Sauna", "Polar", "Grumpy", "Soggy"],
+      N = ["Lemming", "Moose", "Yeti", "Muikku", "Kicksled", "Ptarmigan", "Gnome"];
     for (let i = 0; i < Math.min(300, n); i++) {
       const f = ((i * 7919) % 1000) / 1000;
       // the lower 70 % of the board's range, so a real test score can still win

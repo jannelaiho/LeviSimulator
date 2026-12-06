@@ -12,7 +12,14 @@ export async function openPair() {
   }
   const [A, B] = await Promise.all([player(), player()]);
   if (!(await A.evaluate(() => !!window.__join))) await skipFlagOff(browser, "join", " (no window.__join: no ski bus or torch descent)");
-  const tp = (P, x, z, yaw) => P.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
+  const tp = (P, x, z, yaw) =>
+    P.evaluate(
+      (a) => {
+        window.__levi.commands.push({ type: "teleport", ...a });
+        window.__levi.rig.yaw = a.yaw;
+      },
+      { x, z, yaw },
+    );
   const prompt = (P) => P.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
   return { browser, A, B, tp, prompt };
 }

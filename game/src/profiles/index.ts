@@ -197,20 +197,28 @@ export class Profiles {
     const cards = list
       .map((c) => {
         const on = act?.id === c.id;
-        const nm = this.renaming === c.id ? `<input class="pf-rename" data-rename="${c.id}" maxlength="16" value="${esc(c.name)}" spellcheck="false">` : `<div class="nm">${esc(c.name)}</div>`;
+        const nm =
+          this.renaming === c.id
+            ? `<input class="pf-rename" data-rename="${c.id}" maxlength="16" value="${esc(c.name)}" spellcheck="false">`
+            : `<div class="nm">${esc(c.name)}</div>`;
         const card = `<button class="pf-card ${on ? "on" : ""}" data-c="${c.id}" aria-pressed="${on}"><img alt="" src="${this.portrait(c)}">${nm}<div class="sub">${esc(this.summary(c))}</div></button>`;
-        const more = on ? `<button class="pf-more ${this.menuOpen ? "open" : ""}" data-k="menu" aria-label="Manage ${esc(c.name)}" aria-haspopup="menu" aria-expanded="${this.menuOpen}" title="Manage character">⋯</button>` : "";
+        const more = on
+          ? `<button class="pf-more ${this.menuOpen ? "open" : ""}" data-k="menu" aria-label="Manage ${esc(c.name)}" aria-haspopup="menu" aria-expanded="${this.menuOpen}" title="Manage character">⋯</button>`
+          : "";
         return `<div class="pf-slot ${on ? "on" : ""}">${card}${more}${on && this.menuOpen ? this.menuHtml(c, hasSave) : ""}</div>`;
       })
       .join("");
-    const add = list.length && list.length < MAX_CHARS
-      ? `<div class="pf-slot pf-add"><button class="pf-card add" data-k="new"><span class="plus">+</span>New character<small>${list.length}/${MAX_CHARS} slots</small></button><button class="pf-link" data-k="import">or import a code</button></div>`
-      : "";
+    const add =
+      list.length && list.length < MAX_CHARS
+        ? `<div class="pf-slot pf-add"><button class="pf-card add" data-k="new"><span class="plus">+</span>New character<small>${list.length}/${MAX_CHARS} slots</small></button><button class="pf-link" data-k="import">or import a code</button></div>`
+        : "";
     const acts = act
       ? `<button class="btn primary pf-play" data-k="play"><span class="tri"></span>${hasSave ? `Continue as ${esc(act.name)}` : `Play as ${esc(act.name)}`}</button>`
       : `<button class="btn primary pf-play" data-k="new"><span class="plus">+</span>Create character</button><button class="pf-link" data-k="import">or import a code</button>`;
     const first = !list.length ? `<div class="pf-first">Pick a name and a jacket. Everything else you earn on the slopes and in the bars.</div>` : "";
-    const migrated = this.store.migrated ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>` : "";
+    const migrated = this.store.migrated
+      ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>`
+      : "";
     this.box.classList.toggle("pf-empty", !list.length);
     this.box.innerHTML = `${list.length ? `<div class="pf-row">${cards}${add}</div>` : first}<div class="pf-acts">${acts}<span class="pf-online"></span></div>${migrated}`;
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // (titleui) keep Net's checkbox + listeners
@@ -244,25 +252,36 @@ export class Profiles {
       }
       menuAct(() => this.o.start(true))();
     });
-    on("edit", menuAct(() => void this.editLook()));
-    on("ren", menuAct(() => {
-      this.renaming = act!.id;
-      this.render();
-    }));
-    on("code", menuAct(() => {
-      this.render();
-      void this.exportCode();
-    }));
-    on("import", () => this.codes.ask(async (code) => {
-      try {
-        const c = await this.store.importCode(code);
+    on(
+      "edit",
+      menuAct(() => void this.editLook()),
+    );
+    on(
+      "ren",
+      menuAct(() => {
+        this.renaming = act!.id;
         this.render();
-        this.o.hudRoot.dispatchEvent(new CustomEvent("profiles:imported", { detail: c.id }));
-        return null;
-      } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-      }
-    }));
+      }),
+    );
+    on(
+      "code",
+      menuAct(() => {
+        this.render();
+        void this.exportCode();
+      }),
+    );
+    on("import", () =>
+      this.codes.ask(async (code) => {
+        try {
+          const c = await this.store.importCode(code);
+          this.render();
+          this.o.hudRoot.dispatchEvent(new CustomEvent("profiles:imported", { detail: c.id }));
+          return null;
+        } catch (e) {
+          return e instanceof Error ? e.message : String(e);
+        }
+      }),
+    );
     on("del", () => {
       if (this.confirm !== "del") {
         this.confirm = "del";
@@ -348,13 +367,14 @@ export class Profiles {
   /** (titleui) keyboard on the title: ←/→ pick a character, Enter plays, Esc closes the menu, ↑/↓ walk the menu.
    *  Capture phase on window: the box itself swallows keys (guard) so they never reach the game. */
   private wireTitleKeys(): void {
-    const titleUp = () => this.titleEl.classList.contains("show") && !this.playing && !this.creator.isOpen && !document.querySelector(".pf-code.show, .overlay.help.show");
+    const titleUp = () =>
+      this.titleEl.classList.contains("show") && !this.playing && !this.creator.isOpen && !document.querySelector(".pf-code.show, .overlay.help.show");
     addEventListener(
       "keydown",
       (e) => {
-        if (!titleUp() || e.repeat && e.key === "Enter") return;
+        if (!titleUp() || (e.repeat && e.key === "Enter")) return;
         const t = e.target as HTMLElement | null;
-        if (t && (t.tagName === "INPUT" && (t as HTMLInputElement).type === "text" || t.tagName === "TEXTAREA")) return;
+        if (t && ((t.tagName === "INPUT" && (t as HTMLInputElement).type === "text") || t.tagName === "TEXTAREA")) return;
         const inBox = !!t && this.box.contains(t) && t.tagName === "BUTTON";
         if (e.key === "Escape" && this.menuOpen) {
           e.preventDefault();
@@ -395,7 +415,8 @@ export class Profiles {
       (e) => {
         if (!this.menuOpen) return;
         const t = e.target as Node;
-        const m = this.box.querySelector(".pf-menu"), more = this.box.querySelector(".pf-more");
+        const m = this.box.querySelector(".pf-menu"),
+          more = this.box.querySelector(".pf-more");
         if (m?.contains(t) || more?.contains(t)) return;
         if (!this.box.contains(t)) this.swallow = true;
         this.menuOpen = false;
@@ -474,7 +495,8 @@ export class Profiles {
     const skills = SKILLS.map((k) => {
       const xp = p.xp[k.id];
       const lv = levelOf(xp);
-      const lo = xpFor(lv), hi = xpFor(Math.min(MAX_LEVEL, lv + 1));
+      const lo = xpFor(lv),
+        hi = xpFor(Math.min(MAX_LEVEL, lv + 1));
       const pct = lv >= MAX_LEVEL ? 100 : Math.max(0, Math.min(100, ((xp - lo) / (hi - lo)) * 100));
       return `<div class="sk"><b>${k.name}</b><span class="lv">${lv}${lv >= MAX_LEVEL ? " max" : ""}</span><span class="bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${lv ? k.bonus(lv / MAX_LEVEL) : `Grows with ${k.how}.`}</small></div>`;
     }).join("");

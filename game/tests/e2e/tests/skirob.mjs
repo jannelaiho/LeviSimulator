@@ -14,11 +14,28 @@ try {
   if (!(await A.evaluate(() => !!window.__leviSkirob))) await skipFlagOff(browser, "skirob");
   await worldTo(A, 11 * 60); // daytime: skiers carry skis through the village, the slopes are busy
   // own rental skis (most players, most of the time)
-  await A.evaluate(() => { const s = window.__levi.state; s.stats.hasSkis = true; if (s.drive) s.drive.skis = null; window.__leviSkirob.api.force = 0; });
+  await A.evaluate(() => {
+    const s = window.__levi.state;
+    s.stats.hasSkis = true;
+    if (s.drive) s.drive.skis = null;
+    window.__leviSkirob.api.force = 0;
+  });
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
-  const tp = (x, z, yaw) => A.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
+  const tp = (x, z, yaw) =>
+    A.evaluate(
+      (a) => {
+        window.__levi.commands.push({ type: "teleport", ...a });
+        window.__levi.rig.yaw = a.yaw;
+      },
+      { x, z, yaw },
+    );
   const heat = () => A.evaluate(() => window.__levi.state.brawl?.heat ?? 0);
-  const holdKey = async (k) => { await A.keyboard.down(k); await A.waitForTimeout(700); await A.keyboard.up(k); await A.waitForTimeout(500); };
+  const holdKey = async (k) => {
+    await A.keyboard.down(k);
+    await A.waitForTimeout(700);
+    await A.keyboard.up(k);
+    await A.waitForTimeout(500);
+  };
 
   // ---- 1. a pedestrian carrying skis: sneak up behind, Hold E
   const venues = await A.evaluate(() => window.__levi.world.features.venues.map((v) => ({ x: v.door[0], z: v.door[1], name: v.name })));
@@ -41,7 +58,9 @@ try {
       return { x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1, yaw: b.yaw };
     }, ped);
     await tp(placed.x, placed.z, placed.yaw);
-    await A.evaluate((y) => { window.__levi.state.player.yaw = y; }, placed.yaw);
+    await A.evaluate((y) => {
+      window.__levi.state.player.yaw = y;
+    }, placed.yaw);
     const p1 = await until(A, () => /Snatch the skis/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
     const pr = await prompt();
     console.log("prompt behind the carrier (owning rental skis):", JSON.stringify(pr));
@@ -50,14 +69,28 @@ try {
     const h0 = await heat();
     await holdKey("KeyE");
     // the pickpocket prompt picks the nearest back in reach: in a walking group that may be the carrier's neighbour
-    const r = await A.evaluate(() => { const v = window.__leviSkirob.api.victim; const s = window.__levi.state; return { carried: window.__leviSkirob.carried(), worn: s.drive?.skis ?? null, has: s.stats.hasSkis, gone: !!v && window.__leviSkirob.skiless(v), carry: v?.carry, fight: v?.fight?.mode ?? null }; });
+    const r = await A.evaluate(() => {
+      const v = window.__leviSkirob.api.victim;
+      const s = window.__levi.state;
+      return {
+        carried: window.__leviSkirob.carried(),
+        worn: s.drive?.skis ?? null,
+        has: s.stats.hasSkis,
+        gone: !!v && window.__leviSkirob.skiless(v),
+        carry: v?.carry,
+        fight: v?.fight?.mode ?? null,
+      };
+    });
     console.log("after snatch:", JSON.stringify(r));
     check(!!r.carried && r.carried.itemId >= 900000 && r.has && !r.worn, `the stolen ${r.carried?.label} are carried; the own pair stays the player's`);
     check(r.gone && r.carry === false, "the victim no longer carries skis");
     check(!!r.fight, `the victim reacts (${r.fight})`);
     check((await heat()) > h0, "poliisi heat went up");
     check(!/Snatch/.test(await prompt()), "no second snatch while carrying a pair");
-    await A.evaluate(() => { const b = window.__skirobB; b.speed = b._sp; });
+    await A.evaluate(() => {
+      const b = window.__skirobB;
+      b.speed = b._sp;
+    });
     await shot(A, "2_after_snatch");
 
     // ---- 2. the fence buys the carried pair
@@ -70,20 +103,37 @@ try {
     await shot(A, "3_fence");
     await A.keyboard.press("KeyE");
     await A.waitForTimeout(800);
-    const sold = await A.evaluate(() => ({ carried: window.__leviSkirob.carried(), has: window.__levi.state.stats.hasSkis, money: window.__levi.state.stats.money }));
+    const sold = await A.evaluate(() => ({
+      carried: window.__leviSkirob.carried(),
+      has: window.__levi.state.stats.hasSkis,
+      money: window.__levi.state.stats.money,
+    }));
     check(!sold.carried && sold.has && sold.money > m0, `sold for €${(sold.money - m0).toFixed(0)}; own skis kept`);
   }
 
   // ---- 3. a skier knocked over on the slope: E takes their skis (still owning rental skis)
-  await A.evaluate(() => { const s = window.__levi.state; if (s.brawl) s.brawl.heat = 0; });
-  const lifts = await A.evaluate(() => window.__levi.world.features.lifts.map((l) => ({ x: l.points[0][0], z: l.points[0][1], x1: l.points[l.points.length - 1][0], z1: l.points[l.points.length - 1][1] })));
+  await A.evaluate(() => {
+    const s = window.__levi.state;
+    if (s.brawl) s.brawl.heat = 0;
+  });
+  const lifts = await A.evaluate(() =>
+    window.__levi.world.features.lifts.map((l) => ({
+      x: l.points[0][0],
+      z: l.points[0][1],
+      x1: l.points[l.points.length - 1][0],
+      z1: l.points[l.points.length - 1][1],
+    })),
+  );
   let sk = null;
   for (const l of lifts.slice(0, 8)) {
     await tp((l.x + l.x1) / 2 + 25, (l.z + l.z1) / 2, 0);
     await A.waitForTimeout(3500);
     sk = await A.evaluate(() => {
       const p = window.__levi.state.player;
-      const list = window.__levi.npcs.skierCol.skiers.filter((q) => q.active && !q.patrol && !q.akja && !q.fight && q.role !== "instructor" && q.kind !== "kid" && q.out === 0 && Math.hypot(q.x - p.x, q.z - p.z) < 120);
+      const list = window.__levi.npcs.skierCol.skiers.filter(
+        (q) =>
+          q.active && !q.patrol && !q.akja && !q.fight && q.role !== "instructor" && q.kind !== "kid" && q.out === 0 && Math.hypot(q.x - p.x, q.z - p.z) < 120,
+      );
       list.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       const q = list[0];
       if (!q) return null;
@@ -104,7 +154,13 @@ try {
     await shot(A, "4_skier_down");
     await A.keyboard.press("KeyE");
     await A.waitForTimeout(800);
-    const r = await A.evaluate(() => ({ carried: window.__leviSkirob.carried(), has: window.__levi.state.stats.hasSkis, gone: window.__leviSkirob.skiless(window.__skirobS), out: window.__skirobS.out, prompt: document.querySelector(".hud-prompt")?.innerText ?? "" }));
+    const r = await A.evaluate(() => ({
+      carried: window.__leviSkirob.carried(),
+      has: window.__levi.state.stats.hasSkis,
+      gone: window.__leviSkirob.skiless(window.__skirobS),
+      out: window.__skirobS.out,
+      prompt: document.querySelector(".hud-prompt")?.innerText ?? "",
+    }));
     console.log("after take:", JSON.stringify(r));
     check(!!r.carried && r.has, `the player carries the skier's ${r.carried?.label}`);
     check(r.gone && r.out === 3, "the skier is drawn without skis and walks off on foot afterwards");
@@ -112,7 +168,11 @@ try {
     await shot(A, "5_skier_robbed");
     // Hold Q ditches the carried pair; E picks it up again; Q still means your own skis
     await holdKey("KeyQ");
-    const dropped = await A.evaluate(() => ({ carried: window.__leviSkirob.carried(), ground: (window.__levi.state.carry?.ground ?? []).filter((g) => g.stolen).length, mode: window.__levi.state.player.mode }));
+    const dropped = await A.evaluate(() => ({
+      carried: window.__leviSkirob.carried(),
+      ground: (window.__levi.state.carry?.ground ?? []).filter((g) => g.stolen).length,
+      mode: window.__levi.state.player.mode,
+    }));
     check(!dropped.carried && dropped.ground >= 1 && dropped.mode === "walk", `Hold Q drops the stolen pair in the snow (${JSON.stringify(dropped)})`);
     const p4 = await until(A, () => /Pick up the/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4000);
     check(!!p4, `E: Pick up the stolen pair (${JSON.stringify(await prompt())})`);

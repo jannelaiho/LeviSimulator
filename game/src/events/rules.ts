@@ -93,13 +93,17 @@ export interface SledRun {
 /** Big air: jumps per rider per contest. */
 export const AIR_TRIES = 3;
 /** Kicker ramp: length before the lip (m) and lip height (m). */
-export const RAMP_L = 7, RAMP_H = 1.9;
+export const RAMP_L = 7,
+  RAMP_H = 1.9;
 export const rampH = (d: number) => (d <= -RAMP_L || d >= 0 ? 0 : RAMP_H * Math.pow((d + RAMP_L) / RAMP_L, 1.6));
 export const JUDGES = ["Kaarina (FIN)", "Hansi (AUT)", "Ludvig (SWE)"] as const;
 const TAU = Math.PI * 2;
 
 /** Reindeer derby heats run on the wall clock so everyone online races the same heat. */
-export const DERBY_HEAT = 100, DERBY_LINEUP = 12, DERBY_LAPS = 2, DERBY_CPS = 6;
+export const DERBY_HEAT = 100,
+  DERBY_LINEUP = 12,
+  DERBY_LAPS = 2,
+  DERBY_CPS = 6;
 export const DERBY_LANES = [-4, -1.4, 1.4, 4];
 export const DERBY_NPCS = ["Aslak & Salama", "Pirjo & Pörrö", "Uula & Turbo-Tonttu", "Elle & Pertti", "Niilo & Lumipallo", "Sanna & Rudolfin Serkku"] as const;
 
@@ -108,7 +112,7 @@ export function derbyHeat(heat: number, lapLen: number): { name: string; T: numb
   const out: { name: string; T: number; stopAt: number }[] = [];
   const off = Math.floor(hash01(heat, 91) * DERBY_NPCS.length);
   for (let i = 0; i < 3; i++) {
-    const T = (lapLen * DERBY_LAPS) / 8.6 * (0.92 + hash01(heat, 92 + i) * 0.38);
+    const T = ((lapLen * DERBY_LAPS) / 8.6) * (0.92 + hash01(heat, 92 + i) * 0.38);
     out.push({ name: DERBY_NPCS[(off + i * 2) % DERBY_NPCS.length], T, stopAt: hash01(heat, 95 + i) < 0.3 ? 0.3 + hash01(heat, 98 + i) * 0.5 : -1 });
   }
   return out;
@@ -157,10 +161,30 @@ export const ACHIEVEMENTS: Record<string, string> = {
 };
 
 const DARES = [
-  { text: "DARE: down a shot of Salmiakki-kossu in one go!", done: "You did it. Your face did a thing. The group chants your name (wrong name, but still).", fun: 15, intox: 12 },
-  { text: "DARE: sing the chorus of a Finnish schlager to a stranger!", done: "'Ei oo, ei oo, ei oo…' A stranger joins in. Then three more. Goosebumps.", fun: 14, intox: 0 },
-  { text: "DARE: belly-flop into the snowbank!", done: "FWUMP. Perfect form. The groom gives you a 9.5. You find snow in places snow should not be.", fun: 20, intox: 0 },
-  { text: "DARE: wear the groom's reindeer antlers into the next bar!", done: "The bouncer looks at the antlers. Then at you. 'Respect.' You're in.", fun: 16, intox: 4 },
+  {
+    text: "DARE: down a shot of Salmiakki-kossu in one go!",
+    done: "You did it. Your face did a thing. The group chants your name (wrong name, but still).",
+    fun: 15,
+    intox: 12,
+  },
+  {
+    text: "DARE: sing the chorus of a Finnish schlager to a stranger!",
+    done: "'Ei oo, ei oo, ei oo…' A stranger joins in. Then three more. Goosebumps.",
+    fun: 14,
+    intox: 0,
+  },
+  {
+    text: "DARE: belly-flop into the snowbank!",
+    done: "FWUMP. Perfect form. The groom gives you a 9.5. You find snow in places snow should not be.",
+    fun: 20,
+    intox: 0,
+  },
+  {
+    text: "DARE: wear the groom's reindeer antlers into the next bar!",
+    done: "The bouncer looks at the antlers. Then at you. 'Respect.' You're in.",
+    fun: 16,
+    intox: 4,
+  },
 ] as const;
 
 const near = (s: SimState, x: number, z: number, r: number) => Math.hypot(s.player.x - x, s.player.z - z) <= r;
@@ -173,13 +197,17 @@ const o4 = [0, 0, 0, 0];
 export function routePos(route: Pt[], h: Happening, now: number, slot: number, out: number[] = [0, 0, 0, 0]): number[] {
   const n = route.length;
   const k = Math.max(0, now - h.start) / slot;
-  const i = Math.floor(k), f = k - i;
+  const i = Math.floor(k),
+    f = k - i;
   const off = Math.floor(hash01(seedT(h), 3) * n); // (clock) world-seeded
-  const a = route[(i + off) % n], b = route[(i + 1 + off) % n];
+  const a = route[(i + off) % n],
+    b = route[(i + 1 + off) % n];
   const w = clamp((f - 0.7) / 0.3, 0, 1); // stand 70 % of the slot, walk the rest
   out[0] = a[0] + (b[0] - a[0]) * w;
   out[1] = a[1] + (b[1] - a[1]) * w;
-  const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1;
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1],
+    l = Math.hypot(dx, dz) || 1;
   out[2] = w > 0 && w < 1 ? dx / l : 0;
   out[3] = w > 0 && w < 1 ? dz / l : 0;
   return out;
@@ -189,7 +217,8 @@ export function routePos(route: Pt[], h: Happening, now: number, slot: number, o
 export const torchS = (P: Places, h: Happening, now: number) => clamp((now - h.start) / ((h.end - h.start) * 0.75), 0, 1) * P.torch.path.total;
 
 /** Reindeer race phases: bets until +20 min, race +20..+42, results after. */
-export const RACE_BETS = 20, RACE_END = 42;
+export const RACE_BETS = 20,
+  RACE_END = 42;
 
 /** Live position of a happening (moving ones follow their route). */
 export function livePos(P: Places, h: Happening, now: number, out: number[] = [0, 0, 0, 0]): number[] {
@@ -238,7 +267,8 @@ export class Rules {
       // (fix3) the world day must exist, not the trip day: online, trip day 1's "yesterday" (0) is world day shift,
       // whose late happenings still run just after world midnight
       p = day + this.shift >= 1 ? dayPlan(day + this.shift, this.P) : [];
-      if (this.shift) { // (clock) world day → this character's clock
+      if (this.shift) {
+        // (clock) world day → this character's clock
         const k = this.shift * 1440;
         for (const h of p) {
           h.start -= k;
@@ -369,7 +399,8 @@ export class Rules {
           if (hs.dares && hs.dares.id === h.id) hs.dares.cd -= dt;
           break;
         case "bus":
-          if (live && now - h.start > 68 && close(40) && this.once(hs, h.id + ":hi")) { // (busfix) once people are actually off the coach (it arrives a minute in)
+          if (live && now - h.start > 68 && close(40) && this.once(hs, h.id + ":hi")) {
+            // (busfix) once people are actually off the coach (it arrives a minute in)
             st.fun += 4;
             this.toast(s, "A tourist with three suitcases asks you where Santa lives. You point vaguely north. Everyone is happy.");
           }
@@ -413,7 +444,11 @@ export class Rules {
         return this.toast(s, "🌌 REVONTULET! The northern lights are out — look north! Everyone in the street just stopped.", "good");
       case "celeb": {
         const c = celebOf(seedDay(h));
-        return this.toast(s, `🤳 OMG is that ${c.name}, ${c.what}? Spotted near the bars, a crowd is forming. (walk up to them and press E for a selfie)`, "good");
+        return this.toast(
+          s,
+          `🤳 OMG is that ${c.name}, ${c.what}? Spotted near the bars, a crowd is forming. (walk up to them and press E for a selfie)`,
+          "good",
+        );
       }
       case "storm":
         return this.toast(s, "🌨️ WHITEOUT. Lifts are on hold until it blows over. Visibility: your own nose, on a good day.", "bad");
@@ -484,7 +519,11 @@ export class Rules {
       const w = sculptureWinner(h, n);
       const v = hs.vote && hs.vote.id === h.id ? hs.vote.pick : -1;
       if (v >= 0 || close)
-        this.toast(s, `☃️ Snow sculpture winner: "${SCULPTURES[w % SCULPTURES.length]}"!${v === w ? " You voted for it! +fun, and the sculptor hugs you. Cold hug." : v >= 0 ? " Your pick lost. The judges were bribed with pulla." : ""}`, v === w ? "good" : "info");
+        this.toast(
+          s,
+          `☃️ Snow sculpture winner: "${SCULPTURES[w % SCULPTURES.length]}"!${v === w ? " You voted for it! +fun, and the sculptor hugs you. Cold hug." : v >= 0 ? " Your pick lost. The judges were bribed with pulla." : ""}`,
+          v === w ? "good" : "info",
+        );
       if (v === w) s.stats.fun += 15;
     }
   }
@@ -595,15 +634,19 @@ export class Rules {
     const hs = this.state(s);
     const field = slalomField(h, this.P.slalom.path.total);
     const mine = hs.best && hs.best.id === h.id ? hs.best.t : null;
-    const rows = [...field.map((f) => ({ ...f, me: false })), ...(mine !== null ? [{ name: "YOU", t: mine, me: true }] : [])].sort((a, b) => a.t - b.t).slice(0, 4);
-    if (mine !== null || near(s, h.x, h.z, 250)) this.toast(s, `🏁 Slalom final standings: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(2)}`).join(" · ")}`, "info");
+    const rows = [...field.map((f) => ({ ...f, me: false })), ...(mine !== null ? [{ name: "YOU", t: mine, me: true }] : [])]
+      .sort((a, b) => a.t - b.t)
+      .slice(0, 4);
+    if (mine !== null || near(s, h.x, h.z, 250))
+      this.toast(s, `🏁 Slalom final standings: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(2)}`).join(" · ")}`, "info");
   }
 
   // ------------------------------------------------------------------ big air
   /** Signed distance along the kicker direction (+ = past the lip) and lateral offset. */
   kickerRel(x: number, z: number): [number, number] {
     const K = this.P.kicker;
-    const rx = x - K.lip[0], rz = z - K.lip[1];
+    const rx = x - K.lip[0],
+      rz = z - K.lip[1];
     return [rx * K.dir[0] + rz * K.dir[1], rx * -K.dir[1] + rz * K.dir[0]];
   }
 
@@ -650,7 +693,11 @@ export class Rules {
       if (d > 14 && p.mode === "ski") {
         a.phase = "result";
         a.last = null;
-        return this.toast(s, "You went AROUND the kicker. Judge Ludvig writes something long in Swedish. (E at the landing: tow back up, no jump used.)", "bad");
+        return this.toast(
+          s,
+          "You went AROUND the kicker. Judge Ludvig writes something long in Swedish. (E at the landing: tow back up, no jump used.)",
+          "bad",
+        );
       }
       if (a.t > 150) {
         a.phase = "result";
@@ -673,7 +720,8 @@ export class Rules {
   private scoreJump(s: S, h: Happening, a: AirRun): void {
     const st = s.stats;
     const landed = s.player.mode !== "crashed";
-    const flips = Math.round(Math.abs(a.flip) / TAU), halfSpins = Math.round(Math.abs(a.spin) / Math.PI);
+    const flips = Math.round(Math.abs(a.flip) / TAU),
+      halfSpins = Math.round(Math.abs(a.spin) / Math.PI);
     const air = Math.round(a.airT * 10) / 10;
     const airPts = clamp(a.airT * 1.6, 0, 4.5);
     const rotPts = Math.min(6, flips * 2.6 + halfSpins * 0.9 + (flips && halfSpins ? 0.8 : 0));
@@ -705,7 +753,10 @@ export class Rules {
       msg += ` Podium! €${prize}.`;
       this.achieve(s, "air");
     }
-    msg += a.tries < AIR_TRIES ? ` (E near the landing: tow back up, ${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)` : " That was your last jump.";
+    msg +=
+      a.tries < AIR_TRIES
+        ? ` (E near the landing: tow back up, ${AIR_TRIES - a.tries} jump${AIR_TRIES - a.tries > 1 ? "s" : ""} left)`
+        : " That was your last jump.";
     this.toast(s, msg, landed ? "good" : "bad");
   }
 
@@ -717,8 +768,11 @@ export class Rules {
   private airResults(s: S, h: Happening): void {
     const hs = this.state(s);
     const mine = hs.air && hs.air.id === h.id && hs.air.best > 0 ? hs.air.best : null;
-    const rows = [...bigairField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])].sort((a, b) => b.t - a.t).slice(0, 4);
-    if (mine !== null || near(s, h.x, h.z, 250)) this.toast(s, `🏁 Big Air final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(1)}`).join(" · ")}`, "info");
+    const rows = [...bigairField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])]
+      .sort((a, b) => b.t - a.t)
+      .slice(0, 4);
+    if (mine !== null || near(s, h.x, h.z, 250))
+      this.toast(s, `🏁 Big Air final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t.toFixed(1)}`).join(" · ")}`, "info");
   }
 
   private wy(x: number, z: number): number {
@@ -742,8 +796,11 @@ export class Rules {
     const pts = this.P.derby.loop.pts;
     let best = Infinity;
     for (let i = 1; i < pts.length; i++) {
-      const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-      const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const [ax, az] = pts[i - 1],
+        [bx, bz] = pts[i];
+      const dx = bx - ax,
+        dz = bz - az,
+        l2 = dx * dx + dz * dz || 1;
       const t = clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
       best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t));
     }
@@ -798,10 +855,12 @@ export class Rules {
       const sp = Math.hypot(r.vx, r.vz);
       const ns = sp + (target - sp) * (1 - Math.exp(-(target > sp ? 0.8 : 1.6) * dt));
       r.yaw -= inp.r * 1.6 * dt * Math.min(1, 0.35 + sp / 6);
-      const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+      const fx = -Math.sin(r.yaw),
+        fz = -Math.cos(r.yaw);
       // ice: the sled slides, its velocity only slowly follows where the reindeer points
       const k = 1 - Math.exp(-(D.lake ? 2.2 : 5) * dt);
-      let ux = sp > 0.2 ? r.vx / sp : fx, uz = sp > 0.2 ? r.vz / sp : fz;
+      let ux = sp > 0.2 ? r.vx / sp : fx,
+        uz = sp > 0.2 ? r.vz / sp : fz;
       ux += (fx - ux) * k;
       uz += (fz - uz) * k;
       const ul = Math.hypot(ux, uz) || 1;
@@ -833,7 +892,11 @@ export class Rules {
           const npcs = derbyHeat(r.heat, lap);
           r.place = npcs.filter((n) => n.T < time).length + 1;
           r.t = time;
-          reportScore("town.derby", time, r.missed ? `${r.missed} marker${r.missed > 1 ? "s" : ""} missed` : r.place === 1 ? "heat winner" : `place ${r.place}`); // (scores)
+          reportScore(
+            "town.derby",
+            time,
+            r.missed ? `${r.missed} marker${r.missed > 1 ? "s" : ""} missed` : r.place === 1 ? "heat winner" : `place ${r.place}`,
+          ); // (scores)
           s.stats.fun += 15 + (4 - r.place) * 5;
           this.attend(s, h);
           let msg = `🏁 FINISH! ${time.toFixed(2)} s${r.missed ? ` (+${r.missed * 3} s missed markers)` : ""}: place ${r.place}/4.`;
@@ -890,10 +953,13 @@ export class Rules {
     const place = field.filter((f) => f.score > k.best).length + 1;
     st.fun += 8 + res.score / 40;
     const crowd =
-      res.acc > 0.85 ? "The whole bar sings the chorus back at you. A ski instructor cries into his lonkero."
-      : res.acc > 0.65 ? "Solid! People are swaying. One guy lifts his lighter (it's a phone torch, it's 2026)."
-      : res.acc > 0.4 ? "Mixed reviews. The bartender turned the volume down 'by accident'."
-      : "Brutal. A dog outside howls in sympathy. The crowd claps, mostly so it stops.";
+      res.acc > 0.85
+        ? "The whole bar sings the chorus back at you. A ski instructor cries into his lonkero."
+        : res.acc > 0.65
+          ? "Solid! People are swaying. One guy lifts his lighter (it's a phone torch, it's 2026)."
+          : res.acc > 0.4
+            ? "Mixed reviews. The bartender turned the volume down 'by accident'."
+            : "Brutal. A dog outside howls in sympathy. The crowd claps, mostly so it stops.";
     let msg = `🎤 "${res.song}": ${res.score} pts (${Math.round(res.acc * 100)} % on beat, best combo ${res.combo}). ${crowd} Leaderboard place ${place}/${field.length + 1}.`;
     if (place === 1 && !k.paid) {
       k.paid = true;
@@ -908,7 +974,9 @@ export class Rules {
   private karaokeResults(s: S, h: Happening): void {
     const hs = this.state(s);
     const mine = hs.kara && hs.kara.id === h.id && hs.kara.best > 0 ? hs.kara.best : null;
-    const rows = [...karaokeField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])].sort((a, b) => b.t - a.t).slice(0, 4);
+    const rows = [...karaokeField(h).map((f) => ({ name: f.name, t: f.score })), ...(mine !== null ? [{ name: "YOU", t: mine }] : [])]
+      .sort((a, b) => b.t - a.t)
+      .slice(0, 4);
     if (mine !== null || this.karaokeHere(s) || (s.interior && this.P.karaoke && s.interior.id.split(":")[0] === this.P.karaoke.id))
       this.toast(s, `🎤 Karaoke night final: ${rows.map((r, i) => `${i + 1}. ${r.name} ${r.t}`).join(" · ")}`, "info");
   }
@@ -933,7 +1001,8 @@ export class Rules {
           }
           break;
         case "slalom":
-          if (t >= 0 && !hs.run && near(s, this.P.slalom.office[0], this.P.slalom.office[1], 12)) return { label: "Register for the slalom (free snowmobile ride to the start)", h };
+          if (t >= 0 && !hs.run && near(s, this.P.slalom.office[0], this.P.slalom.office[1], 12))
+            return { label: "Register for the slalom (free snowmobile ride to the start)", h };
           break;
         case "bigair": {
           const K = this.P.kicker;
@@ -959,7 +1028,8 @@ export class Rules {
           if (near(s, pos[0], pos[1], 9) && !hs.done.includes(h.id + ":sauna")) return { label: "Enter the sauna marathon", h };
           break;
         case "polttarit":
-          if (near(s, pos[0], pos[1], 7) && (!hs.dares || hs.dares.id !== h.id || (hs.dares.cd <= 0 && hs.dares.n < 4))) return { label: "Take the polttarit dare", h };
+          if (near(s, pos[0], pos[1], 7) && (!hs.dares || hs.dares.id !== h.id || (hs.dares.cd <= 0 && hs.dares.n < 4)))
+            return { label: "Take the polttarit dare", h };
           break;
         case "celeb":
           if (near(s, pos[0], pos[1], 6) && !hs.done.includes(h.id + ":selfie")) return { label: `Selfie with ${celebOf(seedDay(h)).name}`, h };
@@ -970,7 +1040,8 @@ export class Rules {
   }
 
   nearestSculpture(s: SimState, r: number): number {
-    let best = -1, bd = r;
+    let best = -1,
+      bd = r;
     this.P.sculptures.forEach((q, i) => {
       const d = Math.hypot(s.player.x - q[0], s.player.z - q[1]);
       if (d < bd) {
@@ -1007,7 +1078,11 @@ export class Rules {
       }
       case "bigair": {
         if (!st.hasSkis) {
-          this.toast(s, "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)", "bad"); // (skis)
+          this.toast(
+            s,
+            "Judge Kaarina looks at your boots: 'Skis. This is a SKI jump. The sauna marathon is that way.' (Rent skis first: phone → SkiBuddy, or a hut at the lift.)",
+            "bad",
+          ); // (skis)
           return true;
         }
         let a = hs.air && hs.air.id === h.id ? hs.air : null;
@@ -1019,7 +1094,11 @@ export class Rules {
         commands.push({ type: "teleport", x: K.start[0], z: K.start[1], yaw: Math.atan2(-K.dir[0], -K.dir[1]) }); // facing the kicker
         if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
         if (st.intox > 40) this.toast(s, "Judge Hansi sniffs. 'Liquid courage, ja? Very traditional. Go.'", "drunk");
-        this.toast(s, `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`, "good");
+        this.toast(
+          s,
+          `🎿 Jump ${a.tries + 1}/${AIR_TRIES}: you're on the in-run. Push off (W) and ride straight at the kicker under the green pillar. In the air: let go of W, then hold S = backflip, W = frontflip, A/D = spin. Land on your skis! Judges score air time + rotation.`,
+          "good",
+        );
         return true;
       }
       case "derby": {
@@ -1028,10 +1107,30 @@ export class Rules {
         let heat = Math.floor(now / DERBY_HEAT);
         if (now - heat * DERBY_HEAT > DERBY_LINEUP - 4) heat++;
         const [gx, gz] = this.derbyGrid(0);
-        hs.sled = { id: h.id, heat, x: gx, z: gz, yaw: Math.atan2(-D.dir[0], -D.dir[1]), vx: 0, vz: 0, stam: 100, stop: 0, next: 0, missed: 0, t: 0, done: false, doneT: 0, place: 0 };
+        hs.sled = {
+          id: h.id,
+          heat,
+          x: gx,
+          z: gz,
+          yaw: Math.atan2(-D.dir[0], -D.dir[1]),
+          vx: 0,
+          vz: 0,
+          stam: 100,
+          stop: 0,
+          next: 0,
+          missed: 0,
+          t: 0,
+          done: false,
+          doneT: 0,
+          place: 0,
+        };
         if (s.player.mode === "ski") commands.push({ type: "toggleSkis" });
         const wait = Math.max(0, Math.round(heat * DERBY_HEAT + DERBY_LINEUP - now));
-        this.toast(s, `🛷 A herder hands you the reins. Heat starts in ${wait} s. W = "Hyvä poro!" (faster, but it tires), S = brake, A/D = steer. ${DERBY_LAPS} laps through the green pillars; it's ice, so steer early!`, "good");
+        this.toast(
+          s,
+          `🛷 A herder hands you the reins. Heat starts in ${wait} s. W = "Hyvä poro!" (faster, but it tires), S = brake, A/D = steer. ${DERBY_LAPS} laps through the green pillars; it's ice, so steer early!`,
+          "good",
+        );
         return true;
       }
       case "slalom": {
@@ -1046,7 +1145,11 @@ export class Rules {
         commands.push({ type: "teleport", x: o[0], z: o[1], yaw: Math.atan2(-o[2], -o[3]) }); // facing down the course
         if (s.player.mode !== "ski") commands.push({ type: "toggleSkis" });
         hs.run = { id: h.id, t: 0, next: 0, missed: 0, still: 0 };
-        this.toast(s, `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`, "good");
+        this.toast(
+          s,
+          `A snowmobile drops you at the start hut. Ski DOWNHILL through the ${this.P.slalom.gates.length} gates: follow the glowing green pillar and pass close to each flag. Missed gate = +2 s. The clock starts when you push off (W). Finish under the banner at the bottom!`,
+          "good",
+        );
         void x;
         void z;
         return true;
@@ -1070,7 +1173,7 @@ export class Rules {
         } else {
           st.fun += 15;
           st.money += 5;
-          this.toast(s, "\"Ho ho hoo! Have you been nice?\" You get woollen socks and a €5 gift card for… a sock shop.", "good");
+          this.toast(s, '"Ho ho hoo! Have you been nice?" You get woollen socks and a €5 gift card for… a sock shop.', "good");
         }
         return true;
       }

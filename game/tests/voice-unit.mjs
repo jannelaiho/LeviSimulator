@@ -2,14 +2,43 @@
 // hysteresis, voice falloff, signalling validation and the zero-cost budget guard.
 //   node tests/voice-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
-  filterSdp, isRelayCandidate, tKeyAction, needsLink, sdpLeaks, tuneOpus, validSignal, cleanIceServers, pickPeers, voiceGain, reserveBudget, dayKey, budgetSource, VOICE_REAL_FRESH_MS, VOICE_DUTY,
-  VOICE_CONNECT_M, VOICE_DROP_M, VOICE_RESERVE_BYTES,
-  meetMicLive, VOICE_MAX_PEERS, VOICE_MEET_PEERS, voicePeerLimit, voiceReserveBytes,
-  validCall, activeCall, callLinked, callOp, CALL_RING_MS, CALL_RING_MIN_MS, CALL_REDIAL_MS,
+  filterSdp,
+  isRelayCandidate,
+  tKeyAction,
+  needsLink,
+  sdpLeaks,
+  tuneOpus,
+  validSignal,
+  cleanIceServers,
+  pickPeers,
+  voiceGain,
+  reserveBudget,
+  dayKey,
+  budgetSource,
+  VOICE_REAL_FRESH_MS,
+  VOICE_DUTY,
+  VOICE_CONNECT_M,
+  VOICE_DROP_M,
+  VOICE_RESERVE_BYTES,
+  meetMicLive,
+  VOICE_MAX_PEERS,
+  VOICE_MEET_PEERS,
+  voicePeerLimit,
+  voiceReserveBytes,
+  validCall,
+  activeCall,
+  callLinked,
+  callOp,
+  CALL_RING_MS,
+  CALL_RING_MIN_MS,
+  CALL_REDIAL_MS,
 } from "../src/voice/proto.ts";
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 
 // A Chrome-style offer with every candidate type a browser can produce (IPs are documentation ranges).
 const SDP = [
@@ -45,37 +74,83 @@ ok(!!f, "a browser offer passes the filter");
 const lines = f.sdp.split("\r\n");
 const cands = lines.filter((l) => l.startsWith("a=candidate:"));
 ok(f.relay === 2 && cands.length === 2, `only the 2 relay candidates survive (${cands.length})`);
-ok(cands.every((l) => / typ relay /.test(l)), "every surviving candidate is typ relay");
-ok(cands.every((l) => / raddr 0\.0\.0\.0 rport 0 /.test(l)), "relay raddr / rport (the client's own address) blanked");
+ok(
+  cands.every((l) => / typ relay /.test(l)),
+  "every surviving candidate is typ relay",
+);
+ok(
+  cands.every((l) => / raddr 0\.0\.0\.0 rport 0 /.test(l)),
+  "relay raddr / rport (the client's own address) blanked",
+);
 ok(!/192\.168\.1\.20|203\.0\.113\.5|\.local/.test(f.sdp), "no host, public or mDNS address of the sender anywhere");
 ok(lines.includes("c=IN IP4 0.0.0.0") && !lines.some((l) => l.startsWith("a=rtcp:")), "c= line blanked, a=rtcp address line gone");
-ok(lines.some((l) => l === "o=- 4611731400430051336 2 IN IP4 127.0.0.1"), "o= address replaced");
+ok(
+  lines.some((l) => l === "o=- 4611731400430051336 2 IN IP4 127.0.0.1"),
+  "o= address replaced",
+);
 ok(sdpLeaks(f.sdp) === null, "sdpLeaks: filtered SDP is clean");
 ok(sdpLeaks(SDP) !== null, "sdpLeaks: raw SDP is flagged");
 ok(filterSdp(f.sdp).sdp === f.sdp, "filter is idempotent");
-const hostOnly = SDP.split("\r\n").filter((l) => !/typ relay/.test(l)).join("\r\n");
+const hostOnly = SDP.split("\r\n")
+  .filter((l) => !/typ relay/.test(l))
+  .join("\r\n");
 ok(filterSdp(hostOnly).relay === 0, "an SDP without relay candidates leaves 0 (the client then sends nothing)");
 ok(filterSdp("hello") === null && filterSdp("v=0\r\n" + "a=x\r\n".repeat(2000)) === null && filterSdp(42) === null, "junk / oversize rejected");
 ok(filterSdp("v=0\r\na=café\r\n") === null, "non-ASCII rejected");
-ok(isRelayCandidate("candidate:5 1 udp 41885439 198.51.100.7 61234 typ relay raddr 0.0.0.0 rport 0") && !isRelayCandidate("candidate:1 1 udp 1 10.0.0.1 1 typ host") && !isRelayCandidate("candidate:x 1 udp 1 1.2.3.4 1 typ relayed"), "isRelayCandidate");
+ok(
+  isRelayCandidate("candidate:5 1 udp 41885439 198.51.100.7 61234 typ relay raddr 0.0.0.0 rport 0") &&
+    !isRelayCandidate("candidate:1 1 udp 1 10.0.0.1 1 typ host") &&
+    !isRelayCandidate("candidate:x 1 udp 1 1.2.3.4 1 typ relayed"),
+  "isRelayCandidate",
+);
 
 const t = tuneOpus(f.sdp);
 ok(/a=fmtp:111 minptime=10;stereo=0;sprop-stereo=0;usedtx=1;useinbandfec=1;maxaveragebitrate=28000/.test(t), "Opus tuned: mono, DTX, FEC, 28 kbps");
 ok(/a=fmtp:111 [^\r\n]*\r\n/.test(tuneOpus(SDP.replace("a=fmtp:111 minptime=10;useinbandfec=1\r\n", ""))), "fmtp added when missing");
 
-ok(!!validSignal(["d", 3, "o", "v=0"], 1) && !validSignal(["d", 3, "o", ""], 1) && !validSignal(["d", 3, "b", "x"], 1) && !validSignal(["d", 0, "b"], 1) && !validSignal(["d", 3, "z"], 1) && !!validSignal(["d", 3, "b"], 1), "validSignal");
-const ice = cleanIceServers([{ urls: ["stun:stun.cloudflare.com:3478"] }, { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp", "stun:x"], username: "u", credential: "c" }]);
+ok(
+  !!validSignal(["d", 3, "o", "v=0"], 1) &&
+    !validSignal(["d", 3, "o", ""], 1) &&
+    !validSignal(["d", 3, "b", "x"], 1) &&
+    !validSignal(["d", 0, "b"], 1) &&
+    !validSignal(["d", 3, "z"], 1) &&
+    !!validSignal(["d", 3, "b"], 1),
+  "validSignal",
+);
+const ice = cleanIceServers([
+  { urls: ["stun:stun.cloudflare.com:3478"] },
+  { urls: ["turn:turn.cloudflare.com:3478?transport=udp", "turns:turn.cloudflare.com:443?transport=tcp", "stun:x"], username: "u", credential: "c" },
+]);
 ok(ice.length === 1 && ice[0].urls.length === 2 && ice[0].urls.every((u) => u.startsWith("turn")), "ICE servers: TURN only, STUN dropped");
 
 // hysteresis: connect at 35 m, keep until 50 m, 6 nearest
 const cur = new Set([1]);
-ok(pickPeers([{ id: 1, d: 45 }, { id: 2, d: 40 }], cur).has(1) && !pickPeers([{ id: 1, d: 45 }, { id: 2, d: 40 }], cur).has(2), "keep a current peer at 45 m, do not start one at 40 m");
+ok(
+  pickPeers(
+    [
+      { id: 1, d: 45 },
+      { id: 2, d: 40 },
+    ],
+    cur,
+  ).has(1) &&
+    !pickPeers(
+      [
+        { id: 1, d: 45 },
+        { id: 2, d: 40 },
+      ],
+      cur,
+    ).has(2),
+  "keep a current peer at 45 m, do not start one at 40 m",
+);
 ok(!pickPeers([{ id: 1, d: VOICE_DROP_M + 1 }], cur).has(1) && pickPeers([{ id: 2, d: VOICE_CONNECT_M }], new Set()).has(2), "drop past 50 m, connect at 35 m");
 const many = Array.from({ length: 10 }, (_, i) => ({ id: i + 1, d: i * 3 }));
 const six = pickPeers(many, new Set());
 ok(six.size === 6 && [1, 2, 3, 4, 5, 6].every((i) => six.has(i)), "cap: the 6 nearest");
 ok(!pickPeers([{ id: 9, d: Infinity }], new Set([9])).has(9), "different interiors (Infinity) never connect");
-ok(voiceGain(1, false) === 1 && voiceGain(VOICE_DROP_M, false) === 0 && voiceGain(20, true) < voiceGain(20, false) && voiceGain(Infinity, false) === 0, "falloff + muffle");
+ok(
+  voiceGain(1, false) === 1 && voiceGain(VOICE_DROP_M, false) === 0 && voiceGain(20, true) < voiceGain(20, false) && voiceGain(Infinity, false) === 0,
+  "falloff + muffle",
+);
 
 // budget guard
 const st = { days: {} };
@@ -93,7 +168,11 @@ ok(!reserveBudget(st4, now, 1e9, 700, 25), "analytics: the real 30-day figure is
 // (voice2) with analytics, old reservations are replaced by the real bytes: default-on voice does not run dry
 const st5 = { days: {}, real: 10e9, realDay: 2e9, realT: now };
 let n5 = 0;
-for (let i = 0; i < 1000; i++) if (reserveBudget(st5, now + i * 60_000, VOICE_RESERVE_BYTES, 700, 25)) { n5++; st5.realT = now + i * 60_000; }
+for (let i = 0; i < 1000; i++)
+  if (reserveBudget(st5, now + i * 60_000, VOICE_RESERVE_BYTES, 700, 25)) {
+    n5++;
+    st5.realT = now + i * 60_000;
+  }
 ok(n5 === 1000, `analytics fresh every minute: 1000 credentials over ~17 h all granted (${n5})`);
 const st6 = { days: {}, real: 10e9, realDay: 24.99e9, realT: now };
 ok(!reserveBudget(st6, now, VOICE_RESERVE_BYTES, 700, 25), "analytics: today's real 24.99 GB + a reservation > 25 GB day cap");
@@ -105,18 +184,33 @@ ok(n7 === Math.floor(25e9 / VOICE_RESERVE_BYTES), `analytics stale (no new read)
 // (voice2) the T key: tKeyAction(featureOn, trusted, voiceOn, mode, micDenied)
 ok(tKeyAction(false, true, true, "ptt", false) === "chat" && tKeyAction(false, true, false, "ptt", false) === "chat", "feature off: T opens chat");
 ok(tKeyAction(true, false, true, "ptt", false) === "chat", "a synthetic KeyT (touch Chat button) still opens chat");
-ok(tKeyAction(true, true, true, "ptt", false) === "talk" && tKeyAction(true, true, true, "open", false) === "talk", "voice on (default listener): T talks, the first press asks for the mic");
-ok(tKeyAction(true, true, true, "listen", false) === "none" && tKeyAction(true, true, false, "ptt", false) === "none", "listen only / voice off: T does nothing");
+ok(
+  tKeyAction(true, true, true, "ptt", false) === "talk" && tKeyAction(true, true, true, "open", false) === "talk",
+  "voice on (default listener): T talks, the first press asks for the mic",
+);
+ok(
+  tKeyAction(true, true, true, "listen", false) === "none" && tKeyAction(true, true, false, "ptt", false) === "none",
+  "listen only / voice off: T does nothing",
+);
 ok(tKeyAction(true, true, true, "ptt", true) === "none", "microphone refused this session: T does nothing (no nagging)");
 ok(needsLink(true, false) && needsLink(false, true) && !needsLink(false, false), "two listeners never connect; a talker and a listener do");
 
 // (call) phone calls: the server's state machine (callOp) and the checks the worker makes
 ok(validCall(["z", "ring", 5])?.op === "ring" && validCall(["z", "decline", 5, "u"])?.reason === "u", "validCall: ring / decline u");
-ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["z", "ring", 1.5]) && !validCall(["z", "ring", "5"]) && !validCall(["z", "ring", 5, "x"]), "validCall rejects junk ops, ids, reasons");
+ok(
+  !validCall(["z", "dial", 5]) &&
+    !validCall(["z", "ring", 0]) &&
+    !validCall(["z", "ring", 1.5]) &&
+    !validCall(["z", "ring", "5"]) &&
+    !validCall(["z", "ring", 5, "x"]),
+  "validCall rejects junk ops, ids, reasons",
+);
 {
   const side = (id, voice = true) => ({ id, voice, s: {} });
   let T = 1_000_000;
-  const A = side(1), B = side(2), C = side(3);
+  const A = side(1),
+    B = side(2),
+    C = side(3);
   let r = callOp("ring", A, B, T);
   ok(r.toA?.[1] === "ringing" && r.toB?.[1] === "ring" && r.toB?.[2] === 1, "ring: caller hears ringing, callee rings");
   ok(!callLinked(A, B, T), "a ringing call does not open signalling (only a live one)");
@@ -124,7 +218,10 @@ ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["
   ok(callOp("ring", A, C, T + 11_000).toA?.[3] === "busy", "caller already in a call: busy");
   ok(callOp("accept", C, A, T).toA?.[1] === "hangup" && !callLinked(A, C, T), "accept without a ring from that player: refused");
   r = callOp("accept", B, A, T + 2000);
-  ok(r.toA?.[1] === "live" && r.toB?.[1] === "accept" && callLinked(A, B, T + 2000) && callLinked(B, A, T + 2000), "accept: both live, signalling linked both ways");
+  ok(
+    r.toA?.[1] === "live" && r.toB?.[1] === "accept" && callLinked(A, B, T + 2000) && callLinked(B, A, T + 2000),
+    "accept: both live, signalling linked both ways",
+  );
   ok(!callLinked(A, C, T + 2000), "a live call links only its two players");
   ok(callLinked(A, B, T + 10 * CALL_RING_MS), "a live call does not expire");
   r = callOp("hangup", B, A, T + 60_000);
@@ -133,7 +230,10 @@ ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["
   T += 100_000;
   ok(callOp("ring", A, B, T).toA?.[1] === "ringing", "ring again later");
   ok(callOp("cancel", A, B, T + 500).toB?.[1] === "cancel" && !B.s.call, "caller cancels: callee stops ringing");
-  ok(callOp("ring", A, C, T + 2000).toA?.[3] === "rate" && callOp("ring", A, C, T + CALL_RING_MIN_MS + 1).toA?.[1] === "ringing", "one ring per 10 s per caller");
+  ok(
+    callOp("ring", A, C, T + 2000).toA?.[3] === "rate" && callOp("ring", A, C, T + CALL_RING_MIN_MS + 1).toA?.[1] === "ringing",
+    "one ring per 10 s per caller",
+  );
   // decline: no re-ring of the same callee for 30 s
   r = callOp("decline", C, A, T + CALL_RING_MIN_MS + 500);
   ok(r.toB?.[1] === "decline" && !A.s.call && !C.s.call, "decline: both free");
@@ -143,7 +243,8 @@ ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["
   ok(callOp("decline", C, A, T2 + CALL_REDIAL_MS + 2, "u").toB?.[3] === "u", "decline u (DND / muted / phone shut): caller sees unavailable");
   // expiry: an unanswered ring stops counting; accept after it is refused
   T += 1_000_000;
-  const D = side(4), E = side(5);
+  const D = side(4),
+    E = side(5);
   callOp("ring", D, E, T);
   ok(!!activeCall(E.s, T + CALL_RING_MS - 1) && !activeCall(E.s, T + CALL_RING_MS + 1), "an unanswered ring expires after CALL_RING_MS");
   ok(callOp("accept", E, D, T + CALL_RING_MS + 1).toA?.[1] === "hangup" && !callLinked(D, E, T + CALL_RING_MS + 1), "accept after the ring expired: refused");
@@ -151,15 +252,31 @@ ok(!validCall(["z", "dial", 5]) && !validCall(["z", "ring", 0]) && !validCall(["
   const F = side(6, false);
   ok(callOp("ring", D, F, T + 100_000).toA?.[3] === "unavailable", "callee with voice off: unavailable");
   ok(callOp("ring", F, D, T + 100_000).toA?.[3] === "off", "caller with voice off: told to turn it on");
-  ok(callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable", "not in the room / self: unavailable");
+  ok(
+    callOp("ring", D, null, T + 200_000).toA?.[3] === "unavailable" && callOp("ring", D, D, T + 300_000).toA?.[3] === "unavailable",
+    "not in the room / self: unavailable",
+  );
 }
 
 // (meetroom) the meeting room keeps up to 11 connections (12 seats); everywhere else the nearest 6
 {
   const twelve = Array.from({ length: 11 }, (_, i) => ({ id: i + 2, d: 1 + i * 0.5 }));
-  ok(voicePeerLimit("meetroom") === VOICE_MEET_PEERS && VOICE_MEET_PEERS === 11 && voicePeerLimit("") === VOICE_MAX_PEERS && voicePeerLimit("bar") === VOICE_MAX_PEERS && voicePeerLimit(undefined) === VOICE_MAX_PEERS, "peer limit: 11 in meetroom, 6 elsewhere");
-  ok(pickPeers(twelve, new Set(), voicePeerLimit("meetroom")).size === 11 && pickPeers(twelve, new Set(), voicePeerLimit("")).size === 6, "a full stand-up table: all 11 others connected in meetroom, the nearest 6 elsewhere");
-  ok(voiceReserveBytes("meetroom") === voiceReserveBytes("") * 12 / 7 && voiceReserveBytes("") === VOICE_RESERVE_BYTES, "meetroom credentials reserve for 11 peers + a call (12/7 of the normal)");
+  ok(
+    voicePeerLimit("meetroom") === VOICE_MEET_PEERS &&
+      VOICE_MEET_PEERS === 11 &&
+      voicePeerLimit("") === VOICE_MAX_PEERS &&
+      voicePeerLimit("bar") === VOICE_MAX_PEERS &&
+      voicePeerLimit(undefined) === VOICE_MAX_PEERS,
+    "peer limit: 11 in meetroom, 6 elsewhere",
+  );
+  ok(
+    pickPeers(twelve, new Set(), voicePeerLimit("meetroom")).size === 11 && pickPeers(twelve, new Set(), voicePeerLimit("")).size === 6,
+    "a full stand-up table: all 11 others connected in meetroom, the nearest 6 elsewhere",
+  );
+  ok(
+    voiceReserveBytes("meetroom") === (voiceReserveBytes("") * 12) / 7 && voiceReserveBytes("") === VOICE_RESERVE_BYTES,
+    "meetroom credentials reserve for 11 peers + a call (12/7 of the normal)",
+  );
 }
 
 // (meetroom) open mic in the meeting room: live only inside, with the option on, not muted, with a microphone
@@ -172,7 +289,12 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
 // (voice3) usage figure failing / stale: voice keeps running on the estimate, the caps still hold
 {
   const T = Date.UTC(2026, 11, 6, 12);
-  ok(budgetSource({ days: {} }, T) === "estimate" && budgetSource({ days: {}, real: 1, realT: T - 1000 }, T) === "real" && budgetSource({ days: {}, real: 1, realT: T - VOICE_REAL_FRESH_MS - 1 }, T) === "stale", "budgetSource: estimate / real (fresh) / stale");
+  ok(
+    budgetSource({ days: {} }, T) === "estimate" &&
+      budgetSource({ days: {}, real: 1, realT: T - 1000 }, T) === "real" &&
+      budgetSource({ days: {}, real: 1, realT: T - VOICE_REAL_FRESH_MS - 1 }, T) === "stale",
+    "budgetSource: estimate / real (fresh) / stale",
+  );
   const a = { days: {}, real: 5e9, realDay: 1e9, realT: T - 7 * 3600_000 };
   ok(reserveBudget(a, T, VOICE_RESERVE_BYTES, 700, 25), "stale for 7 h (was: fail closed): still granted");
   const b = { days: { [dayKey(T)]: 24.99e9 }, real: 5e9, realDay: 1e9, realT: T - 7 * 3600_000 };
@@ -182,11 +304,14 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   const d = { days: { [dayKey(T)]: 24.99e9 }, real: 5e9, realDay: 1e9, realT: T - 60_000 };
   ok(reserveBudget(d, T, VOICE_RESERVE_BYTES, 700, 25), "fresh real figure: it alone is the measure (the estimate's 24.99 GB is ignored)");
   // sizing: a realistic day of 40 players each holding a credential all the time (one per 17 min) on the estimate
-  const perDay40 = 40 * (24 * 60 / 17);
-  ok(VOICE_DUTY === 0.15 && Math.floor(25e9 / VOICE_RESERVE_BYTES) > 10 * (24 * 60 / 17) && 25e9 / (VOICE_RESERVE_BYTES * 40 * 60 / 17) > 9, `estimate sizing: ${(VOICE_RESERVE_BYTES / 1e6).toFixed(1)} MB / credential; 10 players all day fit in 25 GB, 40 nonstop last ${(25e9 / (VOICE_RESERVE_BYTES * 40 * 60 / 17)).toFixed(1)} h (${Math.round(perDay40)} credentials/day at 40)`);
+  const perDay40 = 40 * ((24 * 60) / 17);
+  ok(
+    VOICE_DUTY === 0.15 && Math.floor(25e9 / VOICE_RESERVE_BYTES) > 10 * ((24 * 60) / 17) && 25e9 / ((VOICE_RESERVE_BYTES * 40 * 60) / 17) > 9,
+    `estimate sizing: ${(VOICE_RESERVE_BYTES / 1e6).toFixed(1)} MB / credential; 10 players all day fit in 25 GB, 40 nonstop last ${(25e9 / ((VOICE_RESERVE_BYTES * 40 * 60) / 17)).toFixed(1)} h (${Math.round(perDay40)} credentials/day at 40)`,
+  );
   const e = { days: {} };
   let n = 0;
-  const N = Math.ceil(24 * 60 / 17 * 10);
+  const N = Math.ceil(((24 * 60) / 17) * 10);
   for (let i = 0; i < N; i++) if (reserveBudget(e, T, VOICE_RESERVE_BYTES, 700, 25)) n++;
   ok(n === N, `estimate only: 10 players' day of credentials all granted (${n})`);
 }

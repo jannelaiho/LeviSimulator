@@ -8,7 +8,10 @@ export class ScreenEffects {
   private lastFilter = "";
   private lastFade = -1;
 
-  constructor(private gl: HTMLCanvasElement, parent: HTMLElement) {
+  constructor(
+    private gl: HTMLCanvasElement,
+    parent: HTMLElement,
+  ) {
     this.ghost = document.createElement("canvas");
     this.ghost.className = "fx-ghost";
     this.gctx = this.ghost.getContext("2d")!;
@@ -55,7 +58,8 @@ export class ScreenEffects {
     let fade = 0;
     if (s.blackout) {
       const t = s.blackout.t;
-      fade = t < BLACKOUT_FADE ? t / BLACKOUT_FADE : t < BLACKOUT_FADE + 1 ? 1 : Math.max(0, 1 - (t - BLACKOUT_FADE - 1) / (BLACKOUT_TOTAL - BLACKOUT_FADE - 1));
+      fade =
+        t < BLACKOUT_FADE ? t / BLACKOUT_FADE : t < BLACKOUT_FADE + 1 ? 1 : Math.max(0, 1 - (t - BLACKOUT_FADE - 1) / (BLACKOUT_TOTAL - BLACKOUT_FADE - 1));
     }
     if (Math.abs(fade - this.lastFade) > 0.01) {
       this.fade.style.opacity = fade.toFixed(2);

@@ -35,7 +35,8 @@ export interface TumbleGround {
 
 /** Car top profiles (front to rear). */
 export function carProfile(kind: string, len: number): number[] {
-  const f = len / 2, r = -len / 2;
+  const f = len / 2,
+    r = -len / 2;
   switch (kind) {
     case "snowmobile":
       // nose cone, hood, windshield, seat (the rider is gone by then or ducks)
@@ -58,9 +59,8 @@ const SUB = 1 / 240;
 /** body-frame contact points (m, unscaled, origin = centre of mass, deer faces -z) */
 const PTS: number[] = [
   // rounded torso: shoulders / haunches (narrow back ridge so it ends up on its side, not its back)
-  -0.26, -0.18, -0.7, 0.26, -0.18, -0.7, -0.26, -0.18, 0.72, 0.26, -0.18, 0.72,
-  -0.2, 0.24, -0.65, 0.2, 0.24, -0.65, -0.2, 0.24, 0.68, 0.2, 0.24, 0.68,
-  -0.3, 0.02, 0, 0.3, 0.02, 0, 0, 0.32, 0, 0, -0.3, 0,
+  -0.26, -0.18, -0.7, 0.26, -0.18, -0.7, -0.26, -0.18, 0.72, 0.26, -0.18, 0.72, -0.2, 0.24, -0.65, 0.2, 0.24, -0.65, -0.2, 0.24, 0.68, 0.2, 0.24, 0.68, -0.3,
+  0.02, 0, 0.3, 0.02, 0, 0, 0.32, 0, 0, -0.3, 0,
   // neck and head, antler crown
   0, 0.35, -1.05, 0, 0.75, -0.9,
   // knees (lower legs fold when it lands on them)
@@ -123,7 +123,10 @@ export class DeerBody {
 
   /** world-space lever arm of contact point i into out */
   private arm(i: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.set(PTS[i * 3], PTS[i * 3 + 1], PTS[i * 3 + 2]).multiplyScalar(this.s).applyQuaternion(this.q);
+    return out
+      .set(PTS[i * 3], PTS[i * 3 + 1], PTS[i * 3 + 2])
+      .multiplyScalar(this.s)
+      .applyQuaternion(this.q);
   }
 
   /** Effective inverse mass along n at lever r. */
@@ -179,9 +182,13 @@ export class DeerBody {
     if (v > 0.1) this.vel.multiplyScalar(Math.max(0, 1 - ((0.5 * 1.2 * 0.9 * 1.0 * v) / this.m) * h));
     this.w.multiplyScalar(Math.exp(-0.25 * h));
     this.inertia();
-    let push = 0, pnx = 0, pny = 0, pnz = 0;
+    let push = 0,
+      pnx = 0,
+      pny = 0,
+      pnz = 0;
     const car = this.car;
-    const cfx = car ? -Math.sin(car.yaw) : 0, cfz = car ? -Math.cos(car.yaw) : 0;
+    const cfx = car ? -Math.sin(car.yaw) : 0,
+      cfz = car ? -Math.cos(car.yaw) : 0;
     for (let it = 0; it < 2; it++) {
       for (let i = 0; i < NP; i++) {
         this.arm(i, _r);
@@ -203,7 +210,8 @@ export class DeerBody {
         }
         // ---- the car (kinematic)
         if (car) {
-          const dx = _p.x - car.x, dz = _p.z - car.z;
+          const dx = _p.x - car.x,
+            dz = _p.z - car.z;
           const a = dx * cfx + dz * cfz;
           const sd = dx * -cfz + dz * cfx;
           const y = _p.y - car.y;
@@ -211,7 +219,9 @@ export class DeerBody {
           if (Math.abs(sd) < hw && a < car.len / 2 && a > -car.len / 2 && y > 0.12) {
             const [top, slope, glass] = profileAt(car.prof, a);
             if (y < top) {
-              const dUp = top - y, dF = car.len / 2 - a, dS = hw - Math.abs(sd);
+              const dUp = top - y,
+                dF = car.len / 2 - a,
+                dS = hw - Math.abs(sd);
               let kind = 0;
               if (dF < dUp && dF < dS) {
                 _n.set(cfx, 0, cfz);
@@ -249,7 +259,8 @@ export class DeerBody {
     // buildings: slide along the wall, lose the normal part
     _col.set(this.pos.x, 0, this.pos.z);
     if (gnd.collide(_col, 0.5 * this.s)) {
-      const nx = _col.x - this.pos.x, nz = _col.z - this.pos.z;
+      const nx = _col.x - this.pos.x,
+        nz = _col.z - this.pos.z;
       const nl = Math.hypot(nx, nz);
       if (nl > 1e-5 && Number.isFinite(nl)) {
         const vn = (this.vel.x * nx + this.vel.z * nz) / nl;
@@ -312,7 +323,10 @@ export class DeerBody {
 /** Profile height, slope (dh/da, + = rising towards the rear) and whether it's glass at a. */
 function profileAt(p: readonly number[], a: number): [number, number, boolean] {
   for (let i = 0; i + 3 < p.length; i += 2) {
-    const a0 = p[i], h0 = p[i + 1], a1 = p[i + 2], h1 = p[i + 3];
+    const a0 = p[i],
+      h0 = p[i + 1],
+      a1 = p[i + 2],
+      h1 = p[i + 3];
     if (a <= a0 && a >= a1) {
       const t = (a0 - a) / Math.max(1e-3, a0 - a1);
       const slope = (h1 - h0) / Math.max(1e-3, a0 - a1);

@@ -174,30 +174,36 @@ export class Fight {
     const ok = (cx: number, cz: number, ax: number, az: number): number => {
       // samples over the arena: no solids, mostly snow (not road), gentle slope; returns a badness score or -1
       const g0 = w.heightAt(cx, cz);
-      let road = 0, n = 0;
-      for (let u = -16; u <= 16; u += 2) for (let s = -7; s <= 7; s += 3.5) {
-        const x = cx + ax * u - az * s, z = cz + az * u + ax * s;
-        v.set(x, 0, z);
-        if (w.collide(v, 0.9)) return -1;
-        if (Math.abs(w.heightAt(x, z) - g0) > 2.2) return -1;
-        for (const a of avoid) if (Math.hypot(a[0] - x, a[1] - z) < 7) return -1;
-        if (w.isOnRoad(x, z)) road++;
-        n++;
-      }
+      let road = 0,
+        n = 0;
+      for (let u = -16; u <= 16; u += 2)
+        for (let s = -7; s <= 7; s += 3.5) {
+          const x = cx + ax * u - az * s,
+            z = cz + az * u + ax * s;
+          v.set(x, 0, z);
+          if (w.collide(v, 0.9)) return -1;
+          if (Math.abs(w.heightAt(x, z) - g0) > 2.2) return -1;
+          for (const a of avoid) if (Math.hypot(a[0] - x, a[1] - z) < 7) return -1;
+          if (w.isOnRoad(x, z)) road++;
+          n++;
+        }
       return road / n > 0.15 ? -1 : road / n;
     };
     const used: [number, number][] = [];
     for (const [ax0, az0, name] of anchors) {
-      let best: Spot | null = null, bs = Infinity;
+      let best: Spot | null = null,
+        bs = Infinity;
       for (let r = 0; r <= 90 && !best; r += 9) {
         const ring = r === 0 ? 1 : Math.round((r * Math.PI * 2) / 9);
         for (let i = 0; i < ring; i++) {
           const a = (i / ring) * Math.PI * 2;
-          const cx = ax0 + Math.cos(a) * r, cz = az0 + Math.sin(a) * r;
+          const cx = ax0 + Math.cos(a) * r,
+            cz = az0 + Math.sin(a) * r;
           if (used.some((q) => Math.hypot(q[0] - cx, q[1] - cz) < 60)) continue;
           for (let k = 0; k < 4; k++) {
             const yaw = (k / 4) * Math.PI;
-            const ax = Math.cos(yaw), az = Math.sin(yaw);
+            const ax = Math.cos(yaw),
+              az = Math.sin(yaw);
             const sc = ok(cx, cz, ax, az);
             if (sc < 0) continue;
             const score = sc + r * 0.002;
@@ -216,7 +222,8 @@ export class Fight {
   }
 
   spotNear(x: number, z: number, r: number): Spot | null {
-    let best: Spot | null = null, bd = r;
+    let best: Spot | null = null,
+      bd = r;
     for (const s of this.spots) {
       const d = Math.hypot(s.x - x, s.z - z);
       if (d < bd) {
@@ -269,10 +276,31 @@ export class Fight {
       looks.push(lk);
     }
     const m: Match = {
-      key, spot, seed, rounds, roundS, sched, host, roster: [], log: [], score: [0, 0], hits: new Map(), out: new Map(), outFrom: new Map(), flag: [0, 0],
-      plans: new Map(), spawned: new Set(), ended: false, dirty: true, replayT: 0, looks, poses: looks.map(() => newPose()),
+      key,
+      spot,
+      seed,
+      rounds,
+      roundS,
+      sched,
+      host,
+      roster: [],
+      log: [],
+      score: [0, 0],
+      hits: new Map(),
+      out: new Map(),
+      outFrom: new Map(),
+      flag: [0, 0],
+      plans: new Map(),
+      spawned: new Set(),
+      ended: false,
+      dirty: true,
+      replayT: 0,
+      looks,
+      poses: looks.map(() => newPose()),
       bodies: looks.map((_, i) => ({ x: 0, y: 0, z: 0, yaw: 0, r: 0.34, h: 1.7, role: null, kind: "person" as const, fight: null, drunk: 0, slot: i })),
-      arrive: looks.map(() => null), lastPos: looks.map(() => [NaN, NaN] as [number, number]), announced: new Set(),
+      arrive: looks.map(() => null),
+      lastPos: looks.map(() => [NaN, NaN] as [number, number]),
+      announced: new Set(),
     };
     // fighters take punches / bottles in their stride (no brawl state): a line and on with the fight
     for (const b of m.bodies) b.react = { strike: () => this.o.say("Hey! Snowballs only!", b.x, b.y + 2, b.z), launch: () => false };
@@ -285,7 +313,8 @@ export class Fight {
     if (this.at(spot.id, now)) return null;
     const key = Math.round(now + GATHER_S * 1000);
     const seed = Math.floor(Math.random() * 1e6);
-    const rounds = this.debugRounds || ROUNDS, roundS = this.debugRoundS || ROUND_S;
+    const rounds = this.debugRounds || ROUNDS,
+      roundS = this.debugRoundS || ROUND_S;
     const m = this.make(spot, key, seed, rounds, roundS, false, this.o.selfId());
     this.matches.set(key, m);
     this.stats.opened++;
@@ -309,10 +338,11 @@ export class Fight {
   /** players per team at t */
   private counts(m: Match, t: number): [number, number] {
     const team = new Map<number, number>();
-    for (const r of m.roster) if (r.t <= t) {
-      if (r.team < 0) team.delete(r.id);
-      else team.set(r.id, r.team);
-    }
+    for (const r of m.roster)
+      if (r.t <= t) {
+        if (r.team < 0) team.delete(r.id);
+        else team.set(r.id, r.team);
+      }
     const c: [number, number] = [0, 0];
     for (const v of team.values()) c[v]++;
     return c;
@@ -332,10 +362,11 @@ export class Fight {
   }
   players(m: Match, t = Infinity): Map<number, number> {
     const team = new Map<number, number>();
-    for (const r of m.roster) if (r.t <= t) {
-      if (r.team < 0) team.delete(r.id);
-      else team.set(r.id, r.team);
-    }
+    for (const r of m.roster)
+      if (r.t <= t) {
+        if (r.team < 0) team.delete(r.id);
+        else team.set(r.id, r.team);
+      }
     return team;
   }
 
@@ -420,8 +451,10 @@ export class Fight {
   private P(m: Match, t: number, u: number, w: number, out = _o): number[] {
     const s = m.spot;
     const dir = t === 0 ? 1 : -1;
-    const cx = s.x - s.ax * FORT_D * dir, cz = s.z - s.az * FORT_D * dir;
-    const ux = s.ax * dir, uz = s.az * dir;
+    const cx = s.x - s.ax * FORT_D * dir,
+      cz = s.z - s.az * FORT_D * dir;
+    const ux = s.ax * dir,
+      uz = s.az * dir;
     out[0] = cx + ux * u - uz * w;
     out[1] = cz + uz * u + ux * w;
     return out;
@@ -488,7 +521,10 @@ export class Fight {
   /** opponents of `team` at t: player ids (> 0) and NPC slots (as -(slot + 1)) */
   private opponents(m: Match, team: number, t: number): number[] {
     const out: number[] = [];
-    const pl = [...this.players(m, t)].filter(([, tm]) => tm !== team).map(([id]) => id).sort((a, b) => a - b);
+    const pl = [...this.players(m, t)]
+      .filter(([, tm]) => tm !== team)
+      .map(([id]) => id)
+      .sort((a, b) => a - b);
     out.push(...pl);
     const o = team === 0 ? 1 : 0;
     for (let i = 0; i < SIDE; i++) if (this.active(m, o * SIDE + i, t)) out.push(-(o * SIDE + i + 1));
@@ -516,35 +552,38 @@ export class Fight {
     const live = (t: number) => this.roundAt(m, t) >= 0;
     for (const e of m.log) {
       if (e.t > now) continue;
-      evs.push({ t: e.t, f: () => {
-        if (!live(e.t)) return;
-        if (e.k === "hitP") {
-          const vt = this.teamOf(m, e.victim, e.t);
-          if (vt < 0 || this.isOut(m, "p" + e.victim, e.t)) return;
-          const bt = e.slot >= 0 ? (e.slot < SIDE ? 0 : 1) : this.teamOf(m, e.by, e.t);
-          if (bt < 0 || bt === vt) return;
-          if (e.slot >= 0 && (!this.active(m, e.slot, e.t) || this.isOut(m, "n" + e.slot, e.t))) return;
-          m.score[bt]++;
-          if (e.slot < 0) m.hits.set(e.by, (m.hits.get(e.by) ?? 0) + 1);
-          setOut("p" + e.victim, e.t);
-          for (let f = 0; f < 2; f++) if (m.flag[f] === e.victim) m.flag[f] = 0; // the flag goes home
-        } else if (e.k === "hitN") {
-          const bt = this.teamOf(m, e.by, e.t);
-          const st = e.slot < SIDE ? 0 : 1;
-          if (bt < 0 || bt === st || !this.active(m, e.slot, e.t) || this.isOut(m, "n" + e.slot, e.t) || this.isOut(m, "p" + e.by, e.t)) return;
-          m.score[bt]++;
-          m.hits.set(e.by, (m.hits.get(e.by) ?? 0) + 1);
-          setOut("n" + e.slot, e.t);
-        } else {
-          const tm = this.teamOf(m, e.who, e.t);
-          if (tm < 0) return;
-          if (e.k === "grab" && e.team !== tm && !m.flag[e.team] && !this.isOut(m, "p" + e.who, e.t)) m.flag[e.team] = e.who;
-          else if (e.k === "cap" && m.flag[e.team] === e.who) {
-            m.flag[e.team] = 0;
-            m.score[tm] += CAP_PTS;
-          } else if (e.k === "drop" && m.flag[e.team] === e.who) m.flag[e.team] = 0;
-        }
-      } });
+      evs.push({
+        t: e.t,
+        f: () => {
+          if (!live(e.t)) return;
+          if (e.k === "hitP") {
+            const vt = this.teamOf(m, e.victim, e.t);
+            if (vt < 0 || this.isOut(m, "p" + e.victim, e.t)) return;
+            const bt = e.slot >= 0 ? (e.slot < SIDE ? 0 : 1) : this.teamOf(m, e.by, e.t);
+            if (bt < 0 || bt === vt) return;
+            if (e.slot >= 0 && (!this.active(m, e.slot, e.t) || this.isOut(m, "n" + e.slot, e.t))) return;
+            m.score[bt]++;
+            if (e.slot < 0) m.hits.set(e.by, (m.hits.get(e.by) ?? 0) + 1);
+            setOut("p" + e.victim, e.t);
+            for (let f = 0; f < 2; f++) if (m.flag[f] === e.victim) m.flag[f] = 0; // the flag goes home
+          } else if (e.k === "hitN") {
+            const bt = this.teamOf(m, e.by, e.t);
+            const st = e.slot < SIDE ? 0 : 1;
+            if (bt < 0 || bt === st || !this.active(m, e.slot, e.t) || this.isOut(m, "n" + e.slot, e.t) || this.isOut(m, "p" + e.by, e.t)) return;
+            m.score[bt]++;
+            m.hits.set(e.by, (m.hits.get(e.by) ?? 0) + 1);
+            setOut("n" + e.slot, e.t);
+          } else {
+            const tm = this.teamOf(m, e.who, e.t);
+            if (tm < 0) return;
+            if (e.k === "grab" && e.team !== tm && !m.flag[e.team] && !this.isOut(m, "p" + e.who, e.t)) m.flag[e.team] = e.who;
+            else if (e.k === "cap" && m.flag[e.team] === e.who) {
+              m.flag[e.team] = 0;
+              m.score[tm] += CAP_PTS;
+            } else if (e.k === "drop" && m.flag[e.team] === e.who) m.flag[e.team] = 0;
+          }
+        },
+      });
     }
     // NPC throws at NPCs: a seeded coin decides
     for (let r = 0; r < m.rounds; r++) {
@@ -556,30 +595,37 @@ export class Fight {
           if (sg.tw < 0) return;
           const tw = rs + sg.tw * 1000;
           if (tw > now || tw - rs >= m.roundS * 1000) return;
-          evs.push({ t: tw, f: () => {
-            if (!this.active(m, slot, tw) || this.isOut(m, "n" + slot, tw)) return;
-            const team = slot < SIDE ? 0 : 1;
-            const opp = this.opponents(m, team, tw);
-            if (!opp.length) return;
-            const tgt = opp[Math.floor(hash01(m.seed, slot * 977 + r * 131 + k * 7, 23) * opp.length)];
-            if (tgt > 0) return; // at a player: the player's own client decides
-            const ts = -tgt - 1;
-            if (this.isOut(m, "n" + ts, tw)) return;
-            if (hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw)) {
-              m.score[team]++;
-              setOut("n" + ts, tw + 700);
-            }
-          } });
+          evs.push({
+            t: tw,
+            f: () => {
+              if (!this.active(m, slot, tw) || this.isOut(m, "n" + slot, tw)) return;
+              const team = slot < SIDE ? 0 : 1;
+              const opp = this.opponents(m, team, tw);
+              if (!opp.length) return;
+              const tgt = opp[Math.floor(hash01(m.seed, slot * 977 + r * 131 + k * 7, 23) * opp.length)];
+              if (tgt > 0) return; // at a player: the player's own client decides
+              const ts = -tgt - 1;
+              if (this.isOut(m, "n" + ts, tw)) return;
+              if (hash01(m.seed, slot * 977 + r * 131 + k * 7, 29) < this.npcHitP(m, slot, ts, tw)) {
+                m.score[team]++;
+                setOut("n" + ts, tw + 700);
+              }
+            },
+          });
         });
       }
     }
     // the round's end clears outs and sends carried flags home
     for (let r = 0; r < m.rounds; r++) {
       const re = this.roundStart(m, r) + m.roundS * 1000;
-      if (re <= now) evs.push({ t: re, f: () => {
-        m.out.clear();
-        m.flag = [0, 0];
-      } });
+      if (re <= now)
+        evs.push({
+          t: re,
+          f: () => {
+            m.out.clear();
+            m.flag = [0, 0];
+          },
+        });
     }
     evs.sort((a, b) => a.t - b.t);
     for (const e of evs) e.f();
@@ -589,7 +635,8 @@ export class Fight {
 
   /** chance an NPC's throw at another NPC hits: worse at range and against one in cover */
   private npcHitP(m: Match, slot: number, ts: number, t: number): number {
-    const a = [0, 0], b = [0, 0];
+    const a = [0, 0],
+      b = [0, 0];
     this.planPos(m, slot, t, a);
     const tp = this.planPos(m, ts, t, b);
     const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -621,14 +668,20 @@ export class Fight {
         const from = [0, 0];
         this.planPos(m, slot, tw, from);
         const fy = this.o.world.heightAt(from[0], from[1]) + 1.55;
-        let tx: number, ty: number, tz: number, lob = false, aim = -1;
+        let tx: number,
+          ty: number,
+          tz: number,
+          lob = false,
+          aim = -1;
         if (tgt > 0) {
           const p = tgt === meId ? this.o.me() : this.o.other(tgt);
           if (!p || this.isOut(m, "p" + tgt, tw)) return;
           // players: no lead, so a moving target is hard to hit; about half are aimed off on purpose
           const off = hash01(m.seed, slot * 977 + r * 131 + k * 7, 31) < 0.45 ? 0 : 1.2 + hash01(m.seed, slot, k * 13) * 1.6;
           const side = hash01(m.seed, k, slot * 3) < 0.5 ? -1 : 1;
-          const dx = p.x - from[0], dz = p.z - from[1], d = Math.hypot(dx, dz) || 1;
+          const dx = p.x - from[0],
+            dz = p.z - from[1],
+            d = Math.hypot(dx, dz) || 1;
           tx = p.x + (-dz / d) * off * side;
           tz = p.z + (dx / d) * off * side;
           ty = p.y + 1.25;
@@ -643,13 +696,16 @@ export class Fight {
           this.planPos(m, ts, tw + (d0 / 14 + 0.15) * 1000, b);
           const off = hit ? 0 : 1.4 + hash01(m.seed, slot, k * 17) * 1.5;
           const side = hash01(m.seed, k, slot * 5) < 0.5 ? -1 : 1;
-          const dx = b[0] - from[0], dz = b[1] - from[1], d = Math.hypot(dx, dz) || 1;
+          const dx = b[0] - from[0],
+            dz = b[1] - from[1],
+            d = Math.hypot(dx, dz) || 1;
           tx = b[0] + (-dz / d) * off * side;
           tz = b[1] + (dx / d) * off * side;
           ty = this.o.world.heightAt(b[0], b[1]) + 1.1;
           // a decided miss at someone behind their fort: into the wall in front of them (chunks fly)
           if (!hit && hash01(m.seed, slot * 977 + r * 131 + k * 7, 37) < 0.6) {
-            const tt = 1 - team, w = (hash01(m.seed, slot, k * 19) - 0.5) * 5;
+            const tt = 1 - team,
+              w = (hash01(m.seed, slot, k * 19) - 0.5) * 5;
             this.P(m, tt, 1.6, w, b);
             tx = b[0];
             tz = b[1];
@@ -685,7 +741,10 @@ export class Fight {
         this.replay(m, now);
         this.stats.ended++;
         const [a, b] = m.score;
-        const line = a === b ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.` : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
+        const line =
+          a === b
+            ? `Lumisota at ${m.spot.name}: a ${a}–${b} draw. Everybody is wet.`
+            : `Lumisota at ${m.spot.name}: Team ${TEAM_NAMES[a > b ? 0 : 1]} wins ${Math.max(a, b)}–${Math.min(a, b)}!`;
         const me = this.o.me();
         const close = !!me && Math.hypot(me.x - m.spot.x, me.z - m.spot.z) < 80;
         const myTeam = this.teamOf(m, this.o.selfId(), now);
@@ -699,7 +758,8 @@ export class Fight {
   /** forts follow the match that is on nearest to the camera */
   arena(camX: number, camZ: number): Match | null {
     const now = this.o.now();
-    let best: Match | null = null, bd = 300;
+    let best: Match | null = null,
+      bd = 300;
     for (const m of this.matches.values()) {
       const d = Math.hypot(m.spot.x - camX, m.spot.z - camZ);
       if (d < bd && this.phase(m, now) !== "gone") {
@@ -728,7 +788,7 @@ export class Fight {
       if (Number.isFinite(lp[0])) {
         const d = Math.hypot(lp[0] - out[0], lp[1] - out[1]);
         if (d > 0.05 && d < 8) {
-          const k = Math.min(1, 3.5 * (1 / 60) / Math.max(0.05, d));
+          const k = Math.min(1, (3.5 * (1 / 60)) / Math.max(0.05, d));
           out[0] = lp[0] + (out[0] - lp[0]) * Math.max(k, 0.06);
           out[1] = lp[1] + (out[1] - lp[1]) * Math.max(k, 0.06);
         }
@@ -779,21 +839,32 @@ export class Fight {
       if (!Number.isFinite(lp[0])) continue; // never drawn here
       const body = m.bodies[slot];
       // away from the arena centre, fanned out a little per fighter
-      let dx = body.x - m.spot.x, dz = body.z - m.spot.z;
+      let dx = body.x - m.spot.x,
+        dz = body.z - m.spot.z;
       const l = Math.hypot(dx, dz) || 1;
       const turn = (hash01(m.seed, slot, 91) - 0.5) * 1.2;
       dx /= l;
       dz /= l;
-      const c = Math.cos(turn), s = Math.sin(turn);
+      const c = Math.cos(turn),
+        s = Math.sin(turn);
       const team = slot < SIDE ? 0 : 1;
-      this.leavers.push({ b: body, dx: dx * c - dz * s, dz: dx * s + dz * c, look: m.looks[slot], pose: m.poses[slot], t: -hash01(m.seed, slot, 92) * 1.5, won: a === b ? 0 : (a > b ? 0 : 1) === team ? 1 : -1 });
+      this.leavers.push({
+        b: body,
+        dx: dx * c - dz * s,
+        dz: dx * s + dz * c,
+        look: m.looks[slot],
+        pose: m.poses[slot],
+        t: -hash01(m.seed, slot, 92) * 1.5,
+        won: a === b ? 0 : (a > b ? 0 : 1) === team ? 1 : -1,
+      });
     }
   }
 
   /** (lumifix) draw / walk the leavers; drop each once it is out of view (or > 160 m away) */
   private drawLeavers(c: Ctx): void {
     for (let i = this.leavers.length - 1; i >= 0; i--) {
-      const L = this.leavers[i], b = L.b;
+      const L = this.leavers[i],
+        b = L.b;
       L.t += c.dt;
       const walking = L.t > 0;
       if (walking) {
@@ -810,7 +881,8 @@ export class Fight {
       c.bodies.push(b);
       const lod = lodFor(c, b.x, b.y, b.z);
       if (lod < 0) continue;
-      const p = L.pose, t = c.time + b.slot * 1.7;
+      const p = L.pose,
+        t = c.time + b.slot * 1.7;
       if (walking) walkPose(p, stridePhase(t * 3.2, 1.35), 1.35);
       else {
         idlePose(p, t, 1, b.slot);
@@ -841,7 +913,9 @@ export class Fight {
         } else {
           if (ph === "gather" && !m.arrive[slot]) {
             // walk in from out of sight: behind the camera, beyond the arena
-            const dx = m.spot.x - c.cam.x, dz = m.spot.z - c.cam.z, d = Math.hypot(dx, dz) || 1;
+            const dx = m.spot.x - c.cam.x,
+              dz = m.spot.z - c.cam.z,
+              d = Math.hypot(dx, dz) || 1;
             const side = (slot % 2 ? 1 : -1) * (6 + (slot % SIDE) * 2);
             m.arrive[slot] = [c.cam.x - (dx / d) * 18 + (-dz / d) * side, c.cam.z - (dz / d) * 18 + (dx / d) * side];
           }
@@ -849,14 +923,16 @@ export class Fight {
         const st = playing ? this.fighterPos(m, slot, now, pos) : { walking: false, cover: false, outT: -1, rt: 0, seg: null };
         const lp = m.lastPos[slot];
         const moved = Number.isFinite(lp[0]) ? Math.hypot(pos[0] - lp[0], pos[1] - lp[1]) : 0;
-        const dirX = moved > 0.002 ? pos[0] - lp[0] : 0, dirZ = moved > 0.002 ? pos[1] - lp[1] : 0;
+        const dirX = moved > 0.002 ? pos[0] - lp[0] : 0,
+          dirZ = moved > 0.002 ? pos[1] - lp[1] : 0;
         lp[0] = pos[0];
         lp[1] = pos[1];
         b.x = pos[0];
         b.z = pos[1];
         b.y = c.world.heightAt(b.x, b.z);
         // face: the way it walks, else the other fort
-        const ex = m.spot.x + m.spot.ax * FORT_D * (team === 0 ? 1 : -1), ez = m.spot.z + m.spot.az * FORT_D * (team === 0 ? 1 : -1);
+        const ex = m.spot.x + m.spot.ax * FORT_D * (team === 0 ? 1 : -1),
+          ez = m.spot.z + m.spot.az * FORT_D * (team === 0 ? 1 : -1);
         b.yaw = moved > 0.002 ? Math.atan2(-dirX, -dirZ) : Math.atan2(-(ex - b.x), -(ez - b.z));
         (b as Body & { crouchH?: number }).crouchH = st.cover ? 1.15 : b.h;
         c.bodies.push(b);
@@ -909,7 +985,8 @@ export class Fight {
   /** local view of a fighter got hit: a line (cheap, no state) */
   fighterSays(m: Match, slot: number): void {
     const b = m.bodies[slot];
-    if (hash01(slot, Math.floor(this.o.now() / 997), 3) < 0.5) this.o.say(LINES_HIT[Math.floor(hash01(slot, Math.floor(this.o.now() / 13), 4) * LINES_HIT.length)], b.x, b.y + 2, b.z);
+    if (hash01(slot, Math.floor(this.o.now() / 997), 3) < 0.5)
+      this.o.say(LINES_HIT[Math.floor(hash01(slot, Math.floor(this.o.now() / 13), 4) * LINES_HIT.length)], b.x, b.y + 2, b.z);
   }
 
   /** is player id out right now in match m */
@@ -922,7 +999,9 @@ export class Fight {
 const _b = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 /** launch velocity (low arc, no wind, small ball) from (x, y, z) to (tx, ty, tz) at `speed` */
 export function aimAt(x: number, y: number, z: number, tx: number, ty: number, tz: number, speed: number): [number, number, number] {
-  const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz) || 1;
+  const dx = tx - x,
+    dz = tz - z,
+    d = Math.hypot(dx, dz) || 1;
   const reach = (el: number): number => {
     _b.x = 0;
     _b.y = y;
@@ -936,7 +1015,9 @@ export function aimAt(x: number, y: number, z: number, tx: number, ty: number, t
     }
     return _b.x;
   };
-  let lo = -0.5, hi = 0.78, el = hi;
+  let lo = -0.5,
+    hi = 0.78,
+    el = hi;
   if (reach(hi) >= d) {
     for (let i = 0; i < 16; i++) {
       const mid = (lo + hi) / 2;

@@ -26,7 +26,9 @@ const spy = () => {
   window.WebSocket = class extends WS {
     constructor(...a) {
       super(...a);
-      this.addEventListener("message", (e) => { if (VOICE.has(tagOf(e.data))) window.__vlog.push({ dir: "in", m: JSON.parse(e.data), t: Date.now() }); });
+      this.addEventListener("message", (e) => {
+        if (VOICE.has(tagOf(e.data))) window.__vlog.push({ dir: "in", m: JSON.parse(e.data), t: Date.now() });
+      });
     }
     send(d) {
       if (VOICE.has(tagOf(d))) window.__vlog.push({ dir: "out", m: JSON.parse(d), t: Date.now() });
@@ -41,19 +43,32 @@ const spy = () => {
       const t0 = Date.now();
       window.__pcEvents ??= [];
       for (const ev of ["connectionstatechange", "iceconnectionstatechange", "icegatheringstatechange", "signalingstatechange"])
-        this.addEventListener(ev, () => window.__pcEvents.push(`${Date.now() - t0}ms ${ev.replace("statechange", "")}=${this.connectionState}/${this.iceConnectionState}/${this.iceGatheringState}/${this.signalingState}`));
+        this.addEventListener(ev, () =>
+          window.__pcEvents.push(
+            `${Date.now() - t0}ms ${ev.replace("statechange", "")}=${this.connectionState}/${this.iceConnectionState}/${this.iceGatheringState}/${this.signalingState}`,
+          ),
+        );
     }
-    setConfiguration(cfg) { window.__pcConfigs.push(JSON.parse(JSON.stringify(cfg ?? {}))); return super.setConfiguration(cfg); }
+    setConfiguration(cfg) {
+      window.__pcConfigs.push(JSON.parse(JSON.stringify(cfg ?? {})));
+      return super.setConfiguration(cfg);
+    }
   };
   const gum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-  navigator.mediaDevices.getUserMedia = async (c) => { const s = await gum(c); window.__mics.push(s); return s; };
+  navigator.mediaDevices.getUserMedia = async (c) => {
+    const s = await gum(c);
+    window.__mics.push(s);
+    return s;
+  };
 };
 
 async function player() {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, permissions: ["microphone"] });
   await ctx.addInitScript(spy);
   const page = watchErrors(await ctx.newPage());
-  page.on("console", (m) => { if (/\[voice\] failed to load/.test(m.text())) page.errors.push(m.text()); }); // a broken chunk is a failure, not a skip
+  page.on("console", (m) => {
+    if (/\[voice\] failed to load/.test(m.text())) page.errors.push(m.text());
+  }); // a broken chunk is a failure, not a skip
   return boot(page, { online: true, query: `&lowgfx=1${room}` });
 }
 
@@ -70,7 +85,12 @@ const leakOf = (sdp) => {
   }
   return null;
 };
-const sigs = (P) => P.evaluate(() => window.__vlog.filter((e) => (e.dir === "out" && e.m[0] === "d") || (e.dir === "in" && e.m[0] === "D")).map((e) => ({ dir: e.dir, kind: e.m[2], sdp: e.m[3] ?? "", t: e.t })));
+const sigs = (P) =>
+  P.evaluate(() =>
+    window.__vlog
+      .filter((e) => (e.dir === "out" && e.m[0] === "d") || (e.dir === "in" && e.m[0] === "D"))
+      .map((e) => ({ dir: e.dir, kind: e.m[2], sdp: e.m[3] ?? "", t: e.t })),
+  );
 
 try {
   const [A, B] = await Promise.all([player(), player()]);
@@ -79,27 +99,44 @@ try {
   // the lazy chunk is requested while the game boots, long before the HUD is up: when it is still missing a few
   // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/flags.ts)
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice, null, 2000)));
-  if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e)))) await skipFlagOff(browser, "voice", " (no voice module loaded)");
+  if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e))))
+    await skipFlagOff(browser, "voice", " (no voice module loaded)");
   check(loaded[0] && loaded[1], "voice module loaded (lazy chunk)");
   const ids = { a: await A.evaluate(() => window.__leviNet.selfId), b: await B.evaluate(() => window.__leviNet.selfId) };
 
   // far apart: B 300 m east of A
-  const sp = await A.evaluate(() => { const s = window.__levi.state.player; return { x: s.x, z: s.z }; });
+  const sp = await A.evaluate(() => {
+    const s = window.__levi.state.player;
+    return { x: s.x, z: s.z };
+  });
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 300, z }), sp);
   // (voice2) default: in voice as a listener, no microphone, no dialog, no credentials
-  const idle = await until(A, () => window.__leviVoice.settings.on && window.__leviVoice.status === "on" && window.__mics.length === 0 && !document.querySelector(".vc-dlg") ? true : null, null, 10000);
+  const idle = await until(
+    A,
+    () =>
+      window.__leviVoice.settings.on && window.__leviVoice.status === "on" && window.__mics.length === 0 && !document.querySelector(".vc-dlg") ? true : null,
+    null,
+    10000,
+  );
   check(!!idle, "listener by default: voice on, no microphone, no dialog");
   const knows = await until(A, (b) => window.__leviVoice.voiceOn.has(b), ids.b, 10000);
   check(!!knows, "A learns that B has voice on");
   // both try to speak once (T): the microphone is requested only now
-  for (const P of [A, B]) { await P.keyboard.down("KeyT"); await P.waitForTimeout(300); await P.keyboard.up("KeyT"); }
+  for (const P of [A, B]) {
+    await P.keyboard.down("KeyT");
+    await P.waitForTimeout(300);
+    await P.keyboard.up("KeyT");
+  }
   const on = await Promise.all([A, B].map((P) => until(P, () => window.__mics.length === 1 && window.__leviVoice.isTalker, null, 10000)));
   check(on[0] && on[1], "first T press: one microphone each (requested only now), both talkers");
 
   // far: no signalling at all
   await sleep(3000);
   const farSig = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");
-  check(farSig.length === 0 && !(await A.evaluate(() => window.__vlog.some((e) => e.dir === "out" && e.m[0] === "i"))), `300 m apart: no offer / answer, no credentials requested (${farSig.length})`);
+  check(
+    farSig.length === 0 && !(await A.evaluate(() => window.__vlog.some((e) => e.dir === "out" && e.m[0] === "i"))),
+    `300 m apart: no offer / answer, no credentials requested (${farSig.length})`,
+  );
 
   // near: B walks up to 8 m
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
@@ -116,9 +153,31 @@ try {
     await skip(browser, "no TURN relay on this server (set VOICE_DEV_TURN for a local one): signalling / media not tested");
   }
   check(Array.isArray(cred?.[2]) && cred[2].every((s) => s.urls.every((u) => /^turns?:/.test(u))), "credentials carry TURN urls only (no STUN)");
-  const got = await until(A, () => window.__vlog.some((e) => (e.dir === "out" && e.m[0] === "d" && (e.m[2] === "o" || e.m[2] === "a")) || (e.dir === "in" && e.m[0] === "D" && (e.m[2] === "o" || e.m[2] === "a"))), null, 20000);
+  const got = await until(
+    A,
+    () =>
+      window.__vlog.some(
+        (e) =>
+          (e.dir === "out" && e.m[0] === "d" && (e.m[2] === "o" || e.m[2] === "a")) || (e.dir === "in" && e.m[0] === "D" && (e.m[2] === "o" || e.m[2] === "a")),
+      ),
+    null,
+    20000,
+  );
   check(!!got, "8 m apart: offer / answer exchanged");
-  const diag = async (P, n) => console.log(`  ${n}:`, JSON.stringify(await P.evaluate(() => ({ status: window.__leviVoice.status, roster: window.__leviVoice.roster(), peers: [...window.__leviVoice.peers.keys()], me: [window.__levi.state.player.x, window.__levi.state.player.z].map(Math.round), log: window.__vlog.map((e) => `${e.dir}:${e.m[0]}${e.m[0] === "d" || e.m[0] === "D" ? e.m[2] : ""}`).join(" "), pc: (window.__pcEvents ?? []).slice(-12) }))));
+  const diag = async (P, n) =>
+    console.log(
+      `  ${n}:`,
+      JSON.stringify(
+        await P.evaluate(() => ({
+          status: window.__leviVoice.status,
+          roster: window.__leviVoice.roster(),
+          peers: [...window.__leviVoice.peers.keys()],
+          me: [window.__levi.state.player.x, window.__levi.state.player.z].map(Math.round),
+          log: window.__vlog.map((e) => `${e.dir}:${e.m[0]}${e.m[0] === "d" || e.m[0] === "D" ? e.m[2] : ""}`).join(" "),
+          pc: (window.__pcEvents ?? []).slice(-12),
+        })),
+      ),
+    );
   if (!got) await Promise.all([diag(A, "A"), diag(B, "B")]);
   const conn = await Promise.all([A, B].map((P, i) => until(P, (o) => !!window.__leviVoice.peers.get(o)?.connected, i ? ids.a : ids.b, 25000)));
   check(conn[0] && conn[1], "the relay-only media connection comes up on both sides (local TURN)");
@@ -126,14 +185,25 @@ try {
 
   // connected but nobody holds push-to-talk: nothing is sent, B hears nothing
   await sleep(1500);
-  const silent = await B.evaluate((a) => { const p = window.__leviVoice.peers.get(a); return !!p && performance.now() - p.speaking > 1000; }, ids.a);
+  const silent = await B.evaluate((a) => {
+    const p = window.__leviVoice.peers.get(a);
+    return !!p && performance.now() - p.speaking > 1000;
+  }, ids.a);
   check(silent, "connected, push-to-talk not held: B hears nothing from A's (live, beeping) fake microphone");
   // PTT: the chip lights up, B hears A
   await A.keyboard.down("KeyT");
   const live = await until(A, () => document.querySelector(".vc-chip.show.live") !== null && window.__leviVoice.transmitting, null, 3000);
   check(!!live, "holding T = mic live chip on");
   await shot(A, "mic-live");
-  const heard = await until(B, (a) => { const p = window.__leviVoice.peers.get(a); return !!p && performance.now() - p.speaking < 500; }, ids.a, 8000);
+  const heard = await until(
+    B,
+    (a) => {
+      const p = window.__leviVoice.peers.get(a);
+      return !!p && performance.now() - p.speaking < 500;
+    },
+    ids.a,
+    8000,
+  );
   check(!!heard, "B hears A's (fake) microphone while A holds push-to-talk");
   await A.keyboard.up("KeyT");
   const quiet = await until(A, () => !window.__leviVoice.transmitting && !document.querySelector(".vc-chip.live"), null, 3000);
@@ -144,8 +214,13 @@ try {
   const leaks = all.map((s) => leakOf(s.sdp)).filter(Boolean);
   const relayN = all.map((s) => (s.sdp.match(/^a=candidate:.* typ relay/gm) ?? []).length);
   check(all.length >= 4 && leaks.length === 0, `${all.length} SDPs on the wire, none with a host / srflx / mDNS candidate or address (${leaks[0] ?? "clean"})`);
-  check(relayN.every((n) => n > 0), `every SDP carries relay candidates (${relayN.join(",")})`);
-  const sentTrickle = await Promise.all([A, B].map((P) => P.evaluate(() => window.__vlog.filter((e) => e.dir === "out" && e.m[0] === "d" && !["o", "a", "b", "r"].includes(e.m[2])).length)));
+  check(
+    relayN.every((n) => n > 0),
+    `every SDP carries relay candidates (${relayN.join(",")})`,
+  );
+  const sentTrickle = await Promise.all(
+    [A, B].map((P) => P.evaluate(() => window.__vlog.filter((e) => e.dir === "out" && e.m[0] === "d" && !["o", "a", "b", "r"].includes(e.m[2])).length)),
+  );
   check(sentTrickle[0] + sentTrickle[1] === 0, "no separate candidate messages (no trickle ICE)");
   const cfgs = [...(await A.evaluate(() => window.__pcConfigs)), ...(await B.evaluate(() => window.__pcConfigs))];
   check(cfgs.length > 0 && cfgs.every((c) => c.iceTransportPolicy === "relay"), `every RTCPeerConnection config is relay-only (${cfgs.length})`);
@@ -153,7 +228,9 @@ try {
     const p = window.__leviVoice.peers.get(b);
     const out = [];
     if (!p) return out;
-    (await p.pc.getStats()).forEach((r) => { if (r.type === "local-candidate" || r.type === "remote-candidate") out.push(r.candidateType); });
+    (await p.pc.getStats()).forEach((r) => {
+      if (r.type === "local-candidate" || r.type === "remote-candidate") out.push(r.candidateType);
+    });
     return out;
   }, ids.b);
   check(stats.length > 0 && stats.every((t) => t === "relay"), `A's ICE agent only knows relay candidates (${[...new Set(stats)].join(",")})`);
@@ -175,15 +252,29 @@ try {
   await A.click(".snd-btn");
   await A.click(".vc-set [data-vc=on]");
   await A.click(".snd-btn");
-  const off = await until(A, () => !window.__leviVoice.settings.on && window.__leviVoice.peers.size === 0 && window.__mics.every((s) => s.getTracks().every((t) => t.readyState === "ended")), null, 5000);
-  check(!!off, "voice off: every connection closed, microphone track readyState \"ended\"");
+  const off = await until(
+    A,
+    () =>
+      !window.__leviVoice.settings.on &&
+      window.__leviVoice.peers.size === 0 &&
+      window.__mics.every((s) => s.getTracks().every((t) => t.readyState === "ended")),
+    null,
+    5000,
+  );
+  check(!!off, 'voice off: every connection closed, microphone track readyState "ended"');
   const chipOff = await A.evaluate(() => !document.querySelector(".vc-chip.show"));
   check(chipOff, "voice off: no mic chip");
   const bKnows = await until(B, (a) => !window.__leviVoice.voiceOn.has(a), ids.a, 5000);
   check(!!bKnows, "B is told A's voice is off");
   const before = await A.evaluate(() => window.__vlog.filter((e) => e.dir === "in" && e.m[0] === "D").length);
   const lastSdp = (await sigs(B)).filter((s) => s.kind === "o" || s.kind === "a").at(-1)?.sdp;
-  await B.evaluate(({ a, sdp }) => { window.__leviNet.client.send(["d", a, "o", sdp]); window.__leviNet.client.send(["d", a, "r"]); }, { a: ids.a, sdp: lastSdp });
+  await B.evaluate(
+    ({ a, sdp }) => {
+      window.__leviNet.client.send(["d", a, "o", sdp]);
+      window.__leviNet.client.send(["d", a, "r"]);
+    },
+    { a: ids.a, sdp: lastSdp },
+  );
   await sleep(2500);
   const after = await A.evaluate(() => window.__vlog.filter((e) => e.dir === "in" && e.m[0] === "D").length);
   check(after === before, `a player with voice off receives no signalling at all (${before} -> ${after})`);

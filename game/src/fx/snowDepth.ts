@@ -20,7 +20,12 @@ interface Masks {
 let M: Masks | null = null;
 
 type Ground = {
-  uniforms: { uSurf: { value: THREE.Texture | null }; uLake: { value: THREE.Texture | null }; uYard: { value: THREE.Texture | null }; uDetailR?: { value: number } };
+  uniforms: {
+    uSurf: { value: THREE.Texture | null };
+    uLake: { value: THREE.Texture | null };
+    uYard: { value: THREE.Texture | null };
+    uDetailR?: { value: number };
+  };
   hf: { half: number };
   detailTex?: THREE.Texture; // (deepski) the near-field terrain's micro-relief noise (world/terrain.ts)
 };
@@ -34,7 +39,9 @@ const dataOf = (t: THREE.Texture | null): { data: Uint8Array; width: number } | 
 
 /** Hook up the masks (call once after loadWorld). Without it everything reads as deep powder-free (0). */
 export function initSnowDepth(ground: Ground): void {
-  const s = dataOf(ground.uniforms.uSurf.value), l = dataOf(ground.uniforms.uLake.value), y = dataOf(ground.uniforms.uYard.value);
+  const s = dataOf(ground.uniforms.uSurf.value),
+    l = dataOf(ground.uniforms.uLake.value),
+    y = dataOf(ground.uniforms.uYard.value);
   if (!s || !l || !y) return;
   M = { surf: s.data, sRes: s.width, lake: l.data, lRes: l.width, yard: y.data, yRes: y.width, half: ground.hf.half };
   const d = dataOf(ground.detailTex ?? null); // (deepski)
@@ -47,8 +54,12 @@ function bil(d: Uint8Array, res: number, stride: number, c: number, x: number, z
   let gz = ((z + half) / (2 * half)) * (cellCentred ? res : res - 1) - (cellCentred ? 0.5 : 0);
   gx = gx < 0 ? 0 : gx > res - 1.001 ? res - 1.001 : gx;
   gz = gz < 0 ? 0 : gz > res - 1.001 ? res - 1.001 : gz;
-  const ix = gx | 0, iz = gz | 0, fx = gx - ix, fz = gz - iz;
-  const i = (iz * res + ix) * stride + c, r = res * stride;
+  const ix = gx | 0,
+    iz = gz | 0,
+    fx = gx - ix,
+    fz = gz - iz;
+  const i = (iz * res + ix) * stride + c,
+    r = res * stride;
   const a = d[i] + (d[i + stride] - d[i]) * fx;
   const b = d[i + r] + (d[i + r + stride] - d[i + r]) * fx;
   return (a + (b - a) * fz) / 255;
@@ -62,14 +73,18 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** smooth value noise ~0..1 on a ~4 m grid (drift depth variation) */
 function vnoise(x: number, z: number): number {
-  const gx = x / 4.3, gz = z / 4.3;
-  const ix = Math.floor(gx), iz = Math.floor(gz);
-  const fx = gx - ix, fz = gz - iz;
+  const gx = x / 4.3,
+    gz = z / 4.3;
+  const ix = Math.floor(gx),
+    iz = Math.floor(gz);
+  const fx = gx - ix,
+    fz = gz - iz;
   const h = (a: number, b: number) => {
     const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
     return s - Math.floor(s);
   };
-  const sx = fx * fx * (3 - 2 * fx), sz = fz * fz * (3 - 2 * fz);
+  const sx = fx * fx * (3 - 2 * fx),
+    sz = fz * fz * (3 - 2 * fz);
   return mix(mix(h(ix, iz), h(ix + 1, iz), sx), mix(h(ix, iz + 1), h(ix + 1, iz + 1), sx), sz);
 }
 
@@ -114,9 +129,14 @@ export function snowSinkAt(x: number, z: number): number {
 
 /** (deepski) repeat-wrapped bilinear sample of the detail noise's R channel at texture coords (u, v), 0..1 */
 function detailR(u: number, v: number): number {
-  const d = D!, n = d.res;
-  const gx = u * n - 0.5, gz = v * n - 0.5;
-  const ix = Math.floor(gx), iz = Math.floor(gz), fx = gx - ix, fz = gz - iz;
+  const d = D!,
+    n = d.res;
+  const gx = u * n - 0.5,
+    gz = v * n - 0.5;
+  const ix = Math.floor(gx),
+    iz = Math.floor(gz),
+    fx = gx - ix,
+    fz = gz - iz;
   const at = (i: number, j: number) => d.data[((((j % n) + n) % n) * n + (((i % n) + n) % n)) * 4];
   const a = at(ix, iz) + (at(ix + 1, iz) - at(ix, iz)) * fx;
   const b = at(ix, iz + 1) + (at(ix + 1, iz + 1) - at(ix, iz + 1)) * fx;
@@ -144,7 +164,8 @@ export function snowReliefAt(x: number, z: number): number {
  * (npc/xcAnim.ts) already place the ski on the snow.
  */
 export function skiSinkAt(x: number, z: number, yaw: number, xc: boolean): number {
-  const fx = -Math.sin(yaw) * 0.7, fz = -Math.cos(yaw) * 0.7;
+  const fx = -Math.sin(yaw) * 0.7,
+    fz = -Math.cos(yaw) * 0.7;
   const lift = Math.max(snowReliefAt(x, z), snowReliefAt(x + fx, z + fz), snowReliefAt(x - fx, z - fz));
   return Math.min(0.015, snowSinkAt(x, z) * 0.12) - lift - (xc ? 0 : 0.06);
 }

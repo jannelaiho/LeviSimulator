@@ -159,10 +159,12 @@ export const SPAWN_LOOKAHEAD = 4;
  * r = radius of the spot (a group, a herd) on top of the usual 4 m.
  */
 export function spawnHidden(c: Ctx, x: number, y: number, z: number, far = 380, minCam = 45, r = 0): boolean {
-  const dx = x - c.cam.x, dz = z - c.cam.z;
+  const dx = x - c.cam.x,
+    dz = z - c.cam.z;
   if (dx * dx + dz * dz < minCam * minCam) return false;
   if (!unseenR(c, x, y, z, far, r)) return false;
-  const vx = c.camVX ?? 0, vz = c.camVZ ?? 0;
+  const vx = c.camVX ?? 0,
+    vz = c.camVZ ?? 0;
   if (vx * vx + vz * vz < 4) return true; // walking pace: the camera won't catch up with it
   for (let k = 1; k <= 3; k++) {
     const t = (SPAWN_LOOKAHEAD * k) / 3;

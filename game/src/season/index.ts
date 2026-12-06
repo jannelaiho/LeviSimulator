@@ -17,7 +17,16 @@ let lastWall = Date.now();
 let checkT = 99;
 const listeners: ((s: Season, prev: Season) => void)[] = [];
 
-const DEFAULT: Season = { ...seasonAt(Date.UTC(2027, 0, 20, 10)), id: "kaamos", name: "Kaamos", offSeason: false, daylight: 0, crowd: 1, snowCover: 1, xmas: 0 };
+const DEFAULT: Season = {
+  ...seasonAt(Date.UTC(2027, 0, 20, 10)),
+  id: "kaamos",
+  name: "Kaamos",
+  offSeason: false,
+  daylight: 0,
+  crowd: 1,
+  snowCover: 1,
+  xmas: 0,
+};
 
 /** Current season period (the default kaamos when SEASON_ENABLED is false). */
 export function season(): Season {
@@ -38,12 +47,32 @@ function urlDate(wallMs: number): void {
   }
   if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
     (window as unknown as Record<string, unknown>).__leviSeason = {
-      get season() { return season(); },
-      get neutral() { return neutral; },
-      set neutral(v: boolean) { neutral = v; checkT = 99; },
-      setDate(s: string) { neutral = false; const t = parseDebugDate(s, lastWall); if (t !== null) { offsetMs = t - lastWall; checkT = 99; } return t !== null; },
-      clear() { offsetMs = 0; checkT = 99; },
-      get offsetMs() { return offsetMs; },
+      get season() {
+        return season();
+      },
+      get neutral() {
+        return neutral;
+      },
+      set neutral(v: boolean) {
+        neutral = v;
+        checkT = 99;
+      },
+      setDate(s: string) {
+        neutral = false;
+        const t = parseDebugDate(s, lastWall);
+        if (t !== null) {
+          offsetMs = t - lastWall;
+          checkT = 99;
+        }
+        return t !== null;
+      },
+      clear() {
+        offsetMs = 0;
+        checkT = 99;
+      },
+      get offsetMs() {
+        return offsetMs;
+      },
     };
 }
 /** Wall clock (ms) the season is computed from, debug offset included. */

@@ -37,7 +37,15 @@ export function tickStats(s: SimState, w: SimWorld, dt: number): void {
     st.energy -= 0.8 * m;
     s.cooldown.cold -= m;
     if (s.cooldown.cold <= 0) {
-      toast(s, pick(s, ["Your toes have filed a formal complaint. Get inside!", "You can no longer feel your face. Glögi or sauna, now!", "Frostbite is knocking. It's −25 °C, genius."]), "bad");
+      toast(
+        s,
+        pick(s, [
+          "Your toes have filed a formal complaint. Get inside!",
+          "You can no longer feel your face. Glögi or sauna, now!",
+          "Frostbite is knocking. It's −25 °C, genius.",
+        ]),
+        "bad",
+      );
       s.cooldown.cold = 20;
     }
   }

@@ -163,7 +163,8 @@ export class Snowmen {
 
   private spotFree(x: number, z: number, r: number, except: Snowman | null): boolean {
     const w = this.o.world;
-    const pl = (w as World & { placement?: { obstacleNear(x: number, z: number, r: number): boolean; nearBuilding(x: number, z: number, m: number): boolean } }).placement;
+    const pl = (w as World & { placement?: { obstacleNear(x: number, z: number, r: number): boolean; nearBuilding(x: number, z: number, m: number): boolean } })
+      .placement;
     if (pl && (pl.obstacleNear(x, z, r) || pl.nearBuilding(x, z, r))) return false;
     if (w.isOnRoad(x, z) || w.pisteAt(x, z)) return false;
     for (const m of this.list) if (m !== except && Math.hypot(m.x - x, m.z - z) < R[0] * m.size + r + 0.2) return false;
@@ -182,8 +183,20 @@ export class Snowmen {
       if (this.cur && this.cur.stage === 0) this.drop(this.cur, false); // a lump you walked away from
       const drunk = s.stats.intox / 100;
       c = {
-        key: `me:${this.nextSid}`, owner: 0, sid: this.nextSid++, x, z, y: this.o.world.heightAt(x, z), stage: 0, prog: 0, size: 0.8,
-        lean: drunk > 0.3 ? Math.max(-0.5, Math.min(0.5, (Math.random() - 0.5) * drunk * 1.4)) : 0, decor: 0, down: 0, born: performance.now(), melt: false,
+        key: `me:${this.nextSid}`,
+        owner: 0,
+        sid: this.nextSid++,
+        x,
+        z,
+        y: this.o.world.heightAt(x, z),
+        stage: 0,
+        prog: 0,
+        size: 0.8,
+        lean: drunk > 0.3 ? Math.max(-0.5, Math.min(0.5, (Math.random() - 0.5) * drunk * 1.4)) : 0,
+        decor: 0,
+        down: 0,
+        born: performance.now(),
+        melt: false,
       };
       this.list.push(c);
       this.cur = c;
@@ -279,7 +292,18 @@ export class Snowmen {
   /** announce one of mine to the room */
   announce(c: Snowman): void {
     if (c.owner !== 0 || !this.o.net) return;
-    this.o.net.send([2, c.sid, Math.round(c.x * 100), Math.round(c.z * 100), c.stage + (c.decor | (c.down ? 8 : 0)) * 4 + Math.round(c.lean * 100 + 50) * 64, Math.round(c.size * 100)], c.key, 60);
+    this.o.net.send(
+      [
+        2,
+        c.sid,
+        Math.round(c.x * 100),
+        Math.round(c.z * 100),
+        c.stage + (c.decor | (c.down ? 8 : 0)) * 4 + Math.round(c.lean * 100 + 50) * 64,
+        Math.round(c.size * 100),
+      ],
+      c.key,
+      60,
+    );
   }
   /** a new player arrived: tell them about mine */
   announceAll(): void {
@@ -291,11 +315,27 @@ export class Snowmen {
     if (d[0] === 2 && d.length >= 6) {
       const key = `${id}:${d[1]}`;
       let c = this.list.find((m) => m.key === key);
-      const x = d[2] / 100, z = d[3] / 100;
+      const x = d[2] / 100,
+        z = d[3] / 100;
       if (!Number.isFinite(x + z)) return;
       if (!c) {
         if (this.list.length >= MAX_ALL) this.dropOldestRemote();
-        c = { key, owner: id, sid: d[1], x, z, y: this.o.world.heightAt(x, z), stage: 0, prog: 0, size: 1, lean: 0, decor: 0, down: 0, born: performance.now(), melt: false };
+        c = {
+          key,
+          owner: id,
+          sid: d[1],
+          x,
+          z,
+          y: this.o.world.heightAt(x, z),
+          stage: 0,
+          prog: 0,
+          size: 1,
+          lean: 0,
+          decor: 0,
+          down: 0,
+          born: performance.now(),
+          melt: false,
+        };
         this.list.push(c);
       }
       c.x = x;
@@ -427,7 +467,8 @@ export class Snowmen {
     this.group.remove(v.root);
     v.root.traverse((o) => {
       const mm = o as THREE.Mesh;
-      if (mm.isMesh && mm.material !== SNOW && mm.material !== STONE && mm.material !== STICK && mm.material !== CARROT && mm.material !== PAPER) (mm.material as THREE.Material).dispose();
+      if (mm.isMesh && mm.material !== SNOW && mm.material !== STONE && mm.material !== STICK && mm.material !== CARROT && mm.material !== PAPER)
+        (mm.material as THREE.Material).dispose();
     });
     this.views.delete(key);
   }
@@ -485,7 +526,9 @@ export class Snowmen {
     }
     const full = c.stage >= 3;
     v.head.visible = full && c.down === 0;
-    const hy = ys[2], hr = R[2] * sz, hx = c.lean * 0.16;
+    const hy = ys[2],
+      hr = R[2] * sz,
+      hx = c.lean * 0.16;
     for (const o of v.head.children) {
       if (o.name.startsWith("eye")) {
         const ex = o.name === "eye-1" ? -1 : 1;

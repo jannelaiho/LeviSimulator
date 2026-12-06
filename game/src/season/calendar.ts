@@ -63,7 +63,15 @@ const fmtCache: { f: Intl.DateTimeFormat | null } = { f: null };
 export function helsinkiParts(ms: number): { y: number; mo: number; d: number; h: number; mi: number } {
   try {
     if (!fmtCache.f)
-      fmtCache.f = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Helsinki", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      fmtCache.f = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Europe/Helsinki",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      });
     const o: Record<string, number> = {};
     for (const p of fmtCache.f.formatToParts(new Date(ms))) if (p.type !== "literal") o[p.type] = Number(p.value);
     return { y: o.year, mo: o.month, d: o.day, h: o.hour % 24, mi: o.minute };
@@ -137,7 +145,10 @@ export function parseDebugDate(s: string, nowMs = Date.now()): number | null {
   const m = /^(?:(\d{4})-)?(\d{1,2})-(\d{1,2})(?:[T ](\d{1,2})(?::(\d{2}))?)?$/.exec(s.trim());
   if (!m) return null;
   const y = m[1] ? Number(m[1]) : helsinkiParts(nowMs).y;
-  const mo = Number(m[2]), d = Number(m[3]), h = Number(m[4] ?? 12), mi = Number(m[5] ?? 0);
+  const mo = Number(m[2]),
+    d = Number(m[3]),
+    h = Number(m[4] ?? 12),
+    mi = Number(m[5] ?? 0);
   const off = mo > 3 && mo < 11 ? 3 : 2;
   return Date.UTC(y, mo - 1, d, h - off, mi);
 }

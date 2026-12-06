@@ -59,7 +59,12 @@ export function transformFlags(code: string, serve: boolean, envList: string, lo
   if (fromEnv.unknown.length) {
     throw new Error(`VITE_FLAGS: unknown flag ${fromEnv.unknown.join(", ")}; known: ${known.join(", ")}`);
   }
-  if (envList) log(`VITE_FLAGS overrides: ${Object.entries(fromEnv.set).map(([n, on]) => (on ? n : `-${n}`)).join(", ")}`);
+  if (envList)
+    log(
+      `VITE_FLAGS overrides: ${Object.entries(fromEnv.set)
+        .map(([n, on]) => (on ? n : `-${n}`))
+        .join(", ")}`,
+    );
   const value = (name: string, def: string) => String(fromEnv.set[name.toLowerCase()] ?? def === "true");
   if (!serve) {
     const out = code.replace(FLAG_LINE, (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = ${value(name, def)};`);
@@ -72,7 +77,9 @@ export function transformFlags(code: string, serve: boolean, envList: string, lo
     FLAG_LINE,
     (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${value(name, def)});`,
   );
-  return out + `
+  return (
+    out +
+    `
 var __flagUrl;
 function __flagOverride(name, def) {
   if (!import.meta.env.DEV || typeof location === "undefined") return def;
@@ -85,7 +92,8 @@ function __flagOverride(name, def) {
 function __parseFlagList(list, known) {
   return (${parseFlagList.toString()})(list, known);
 }
-`;
+`
+  );
 }
 
 export function flagsOverride(): Plugin {

@@ -9,13 +9,19 @@
 import { HIP_H, newPose, resetPose, type Pose } from "./rig";
 import { mixPose } from "./anim";
 
-const TH = 0.42, SH = 0.42, LEG = TH + SH;
-const UARM = 0.29, FARM = 0.29; // forearm to the pole grip
-const SHOULDER_UP = 0.48, TORSO_BASE = 0.05;
+const TH = 0.42,
+  SH = 0.42,
+  LEG = TH + SH;
+const UARM = 0.29,
+  FARM = 0.29; // forearm to the pole grip
+const SHOULDER_UP = 0.48,
+  TORSO_BASE = 0.05;
 /** XC pole: grip to tip (rig poleGeo 1.12 m scaled by XC_POLE 1.33) */
 const POLE = 1.45;
 /** boot toe (binding pivot) relative to the ankle on a flat foot: 0.16 ahead, 0.1 below; toe point 0.028 above the snow */
-const TOE_F = 0.16, TOE_D = 0.1, TOE_Y = 0.028;
+const TOE_F = 0.16,
+  TOE_D = 0.1,
+  TOE_Y = 0.028;
 const ROOT_Y = 0.03;
 
 export const XC_TECHS = 8;
@@ -80,7 +86,8 @@ function legIK(fx: number, dy: number): void {
  * (toe stays on the ski), leg abducted by `out` rad (skating: the side reach shortens the vertical one).
  */
 function leg(p: Pose, left: boolean, tf: number, lift: number, heel: number, out: number, skiPitch: number): void {
-  const c = Math.cos(heel), s = Math.sin(heel);
+  const c = Math.cos(heel),
+    s = Math.sin(heel);
   const ax = tf - TOE_F * c + TOE_D * s;
   const ay = TOE_Y + lift + TOE_F * s + TOE_D * c;
   const dy = (hipY - ay) / Math.max(0.6, Math.cos(out));
@@ -103,7 +110,8 @@ function leg(p: Pose, left: boolean, tf: number, lift: number, heel: number, out
 function handY(p: Pose, sh: number, elbow: number): number {
   const tp = p.torsoPitch;
   const sy = hipY + TORSO_BASE + SHOULDER_UP * Math.cos(tp);
-  const au = sh - tp, af = au + elbow;
+  const au = sh - tp,
+    af = au + elbow;
   return sy - UARM * Math.cos(au) - FARM * Math.cos(af);
 }
 /**
@@ -146,7 +154,10 @@ function base(p: Pose, a: XcPoseIn): void {
 /** Diagonal stride. Half-phase h 0..2 per leg: kick 0..0.35, recovery ..1, glide ..2. */
 function strideLeg(p: Pose, left: boolean, h: number, deep: number): void {
   const back = -0.5 + 0.2 * deep;
-  let tf: number, lift = 0, heel = 0, ski = 0;
+  let tf: number,
+    lift = 0,
+    heel = 0,
+    ski = 0;
   if (h < 0.35) {
     const k = h / 0.35;
     tf = lerp(0.12, back, smooth(k));
@@ -180,7 +191,8 @@ function strideArm(p: Pose, left: boolean, h: number): void {
 function stride(p: Pose, a: XcPoseIn, deep: number): void {
   base(p, a);
   const ph = a.phase % 1;
-  const hR = ph * 2, hL = (ph * 2 + 1) % 2;
+  const hR = ph * 2,
+    hL = (ph * 2 + 1) % 2;
   p.crouch = 0.14 + 0.03 * Math.cos(ph * Math.PI * 4) + 0.06 * deep + 0.04 * a.tired;
   p.torsoPitch = 0.5 + 0.05 * Math.sin(ph * Math.PI * 4 + 1) + 0.1 * deep + 0.06 * a.tired;
   setHip(p);
@@ -197,7 +209,10 @@ function stride(p: Pose, a: XcPoseIn, deep: number): void {
 }
 /** Double-pole stroke u 0..1: reach up, crunch down onto the poles, push through, swing back up. */
 function dpoleArms(p: Pose, u: number, outK = 1): void {
-  let sh: number, el: number, plant: number, free = 0.3;
+  let sh: number,
+    el: number,
+    plant: number,
+    free = 0.3;
   if (u < 0.18) {
     const k = smooth(u / 0.18);
     sh = lerp(0.9, 1.3, k);
@@ -240,7 +255,10 @@ function dpole(p: Pose, a: XcPoseIn): void {
 }
 /** V-skate (V2: a double-pole with every stroke). Half-phase h 0..2 per leg: push out 0..0.45, recover ..1, glide ..2. */
 function skateLeg(p: Pose, left: boolean, h: number, roll: number): void {
-  let tf: number, lift = 0, out: number, heel = 0;
+  let tf: number,
+    lift = 0,
+    out: number,
+    heel = 0;
   if (h < 0.45) {
     const k = smooth(h / 0.45);
     tf = lerp(0.12, -0.18, k);
@@ -263,7 +281,8 @@ function skateLeg(p: Pose, left: boolean, h: number, roll: number): void {
 function skate(p: Pose, a: XcPoseIn): void {
   base(p, a);
   const ph = a.phase % 1;
-  const hR = ph * 2, hL = (ph * 2 + 1) % 2;
+  const hR = ph * 2,
+    hL = (ph * 2 + 1) % 2;
   p.crouch = 0.13 + 0.04 * Math.cos(ph * Math.PI * 4) + 0.04 * a.tired;
   p.torsoPitch = 0.42 + 0.12 * Math.max(0, Math.sin(ph * Math.PI * 4 - 0.6));
   setHip(p);

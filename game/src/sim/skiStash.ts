@@ -144,5 +144,9 @@ export function applySkiStashCommand(s: SimState, c: SkiStashCommand): void {
   s.stats.money -= STASH_FETCH_FEE;
   putOn(s, rec);
   setStash(s, null);
-  toast(s, `"Left them somewhere? Happens every day." A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. Q to put them on.`, "good");
+  toast(
+    s,
+    `"Left them somewhere? Happens every day." A teenager on a snowmobile brings ${stashName(rec)} back. €${STASH_FETCH_FEE}. Q to put them on.`,
+    "good",
+  );
 }

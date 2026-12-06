@@ -57,7 +57,14 @@ function loadPref(): Pref {
 const CAR_LEVEL = [0, 0.3, 0.62];
 /** venue styles that have a radio on, and when (game hours [from, to)) */
 const VENUE_RADIO: Partial<Record<VenueStyle, [number, number]>> = {
-  rental: [8, 19], kiosk: [6, 24], cafe: [7, 13], fastfood: [10, 17], pub: [10, 14], apres: [10, 12], lappish: [11, 14], shop: [9, 12],
+  rental: [8, 19],
+  kiosk: [6, 24],
+  cafe: [7, 13],
+  fastfood: [10, 17],
+  pub: [10, 14],
+  apres: [10, 12],
+  lappish: [11, 14],
+  shop: [9, 12],
 };
 const inHours = (h: number, [a, b]: [number, number]) => (a <= b ? h >= a && h < b : h >= a || h < b);
 const VKINDS = ["car", "van", "taxi", "pickup", "police", "snowmobile", "kicksled", "snowcat"] as const;
@@ -76,7 +83,16 @@ export class RadioSystem {
   private w: RadioWiring = {};
   private world: World | null = null;
   // speakers
-  private car!: { g: Smooth; cut: GainNode; stat: Smooth; statSrc: AudioBufferSourceNode | null; statIn: GainNode; bleed: Talker; bleedG: Smooth; bleedOn: boolean };
+  private car!: {
+    g: Smooth;
+    cut: GainNode;
+    stat: Smooth;
+    statSrc: AudioBufferSourceNode | null;
+    statIn: GainNode;
+    bleed: Talker;
+    bleedG: Smooth;
+    bleedOn: boolean;
+  };
   private ven!: { g: Smooth; lp: Smooth; pan: PannerNode };
   private hut!: { g: Smooth; pan: PannerNode };
   private rem!: { g: Smooth; pan: PannerNode };
@@ -98,7 +114,22 @@ export class RadioSystem {
   private venues: { v: VenueData; style: VenueStyle; x: number; z: number; y: number; level: number }[] = [];
   private toastFn: ((t: string) => void) | null = null;
   /** debug */
-  readonly info = { car: 0, venue: 0, hut: 0, remote: 0, q: 1, active: false, item: "", song: "", songPos: 0, prog: 0, offset: 0, lagMs: 0, hearing: 0, updateMs: 0 };
+  readonly info = {
+    car: 0,
+    venue: 0,
+    hut: 0,
+    remote: 0,
+    q: 1,
+    active: false,
+    item: "",
+    song: "",
+    songPos: 0,
+    prog: 0,
+    offset: 0,
+    lagMs: 0,
+    hearing: 0,
+    updateMs: 0,
+  };
   /** a world snapshot for the current speech item (tests can read it) */
   lastWorld: RadioWorld = EMPTY_WORLD;
   /** debug: force the hearing (subtitles) on */
@@ -193,7 +224,16 @@ export class RadioSystem {
     const bleedG = e.gain(0, cut);
     const bleedBp = e.filter("bandpass", 1100, 1.2, bleedG);
     const bleed = new Talker(c, bleedBp, 0.35);
-    this.car = { g: new Smooth(c, carG.gain, 0.25), cut, stat: new Smooth(c, statIn.gain, 0.05), statSrc: null, statIn: statBp as unknown as GainNode, bleed, bleedG: new Smooth(c, bleedG.gain, 0.4), bleedOn: false };
+    this.car = {
+      g: new Smooth(c, carG.gain, 0.25),
+      cut,
+      stat: new Smooth(c, statIn.gain, 0.05),
+      statSrc: null,
+      statIn: statBp as unknown as GainNode,
+      bleed,
+      bleedG: new Smooth(c, bleedG.gain, 0.4),
+      bleedOn: false,
+    };
     this.carIn = hp;
     // venue: through the walls (low-pass) / the room; ducked by conga lines like the venue music
     const duck = audio.musicDuck ?? e.music;
@@ -307,7 +347,9 @@ export class RadioSystem {
     const cab = this.inCab(s);
     const vol = this.pref.vol;
     let carT = cab && !s.blackout ? CAR_LEVEL[vol] : 0;
-    let venT = 0, hutT = 0, remT = 0;
+    let venT = 0,
+      hutT = 0,
+      remT = 0;
     let hear = 0;
     // a crash cuts the car radio for a moment
     const cr = s.record?.crashes ?? 0;
@@ -334,13 +376,15 @@ export class RadioSystem {
       }
     } else if (!cab) {
       // nearest radio venue door within 40 m: through the walls, opening up at the door
-      let best: (typeof this.venues)[number] | null = null, bd = 40;
+      let best: (typeof this.venues)[number] | null = null,
+        bd = 40;
       for (const v of this.venues) {
         const d = Math.hypot(v.x - p.x, v.z - p.z);
         if (d < bd && this.takesVenue(v.v, hour)) (bd = d), (best = v);
       }
       if (best) {
-        const near = clamp01(1 - bd / 30), door = clamp01(1 - bd / 6);
+        const near = clamp01(1 - bd / 30),
+          door = clamp01(1 - bd / 6);
         venT = (0.18 + 0.2 * best.level) * (1 - clamp01((bd - 25) / 15));
         this.ven.lp.set(160 + 1500 * near * near + 2500 * door * door);
         setPos(this.ven.pan, best.x, best.y, best.z);
@@ -348,7 +392,8 @@ export class RadioSystem {
       }
       // a lift operator's hut, by day
       if (hour >= 9 && hour < 17 && p.mode !== "lift") {
-        let hb: { x: number; z: number; y: number } | null = null, hd = 22;
+        let hb: { x: number; z: number; y: number } | null = null,
+          hd = 22;
         for (const st of this.stations) {
           const d = Math.hypot(st.x - p.x, st.z - p.z);
           if (d < hd) (hd = d), (hb = st);
@@ -362,7 +407,8 @@ export class RadioSystem {
       // other players' cars (windows shut), outdoors
       const rm = this.w.net?.remotes?.map;
       if (rm) {
-        let rb: { x: number; y: number; z: number } | null = null, rd = 28;
+        let rb: { x: number; y: number; z: number } | null = null,
+          rd = 28;
         for (const rp of rm.values()) {
           const cur = rp.cur;
           if (!cur || cur.mode !== "drive" || !(cur.veh > 0) || cur.interior) continue;
@@ -441,16 +487,27 @@ export class RadioSystem {
     this.subtitlesFor(dt, s, prog, hour);
     const it = f.item;
     Object.assign(this.info, {
-      car: +carT.toFixed(3), venue: +venT.toFixed(3), hut: +hutT.toFixed(3), remote: +remT.toFixed(3), q: +q.toFixed(2), active: true,
-      item: it ? `${it.kind}${it.ad ? ":" + it.ad : ""}${it.special ? ":" + it.special : ""}@${it.block}:${it.idx}` : "", song: it?.kind === "song" ? LIBRARY[it.song!].title : "",
-      songPos: f.playerSong ? +f.songPos(heard).toFixed(3) : -1, prog: +prog.toFixed(3), offset: +f.offset.toFixed(4), lagMs: Math.round((now - heard) * 1000), hearing: +this.hearing.toFixed(2),
+      car: +carT.toFixed(3),
+      venue: +venT.toFixed(3),
+      hut: +hutT.toFixed(3),
+      remote: +remT.toFixed(3),
+      q: +q.toFixed(2),
+      active: true,
+      item: it ? `${it.kind}${it.ad ? ":" + it.ad : ""}${it.special ? ":" + it.special : ""}@${it.block}:${it.idx}` : "",
+      song: it?.kind === "song" ? LIBRARY[it.song!].title : "",
+      songPos: f.playerSong ? +f.songPos(heard).toFixed(3) : -1,
+      prog: +prog.toFixed(3),
+      offset: +f.offset.toFixed(4),
+      lagMs: Math.round((now - heard) * 1000),
+      hearing: +this.hearing.toFixed(2),
     });
     this.info.updateMs = performance.now() - t0;
   }
 
   /** 0..1: distance from the mast, terrain between (sampled every ~150 m) */
   reception(world: World, x: number, z: number, y: number): number {
-    const dx = x - MAST.x, dz = z - MAST.z;
+    const dx = x - MAST.x,
+      dz = z - MAST.z;
     const d = Math.hypot(dx, dz);
     const mh = world.heightAt(MAST.x, MAST.z) + MAST.h;
     const ry = y + 1.5;
@@ -458,7 +515,8 @@ export class RadioSystem {
     const n = Math.min(40, Math.max(4, Math.floor(d / 150)));
     for (let i = 1; i < n; i++) {
       const f = i / n;
-      const lx = MAST.x + dx * f, lz = MAST.z + dz * f;
+      const lx = MAST.x + dx * f,
+        lz = MAST.z + dz * f;
       const ly = mh + (ry - mh) * f;
       const over = world.heightAt(lx, lz) - ly;
       if (over > block) block = over;
@@ -578,7 +636,14 @@ export class RadioSystem {
     const { cur } = itemAt(prog);
     const pos = prog - cur.start;
     const song = cur.kind === "song" ? songOf(cur.song!) : null;
-    return { prog, item: `${cur.kind}@${cur.block}:${cur.idx}`, title: song ? LIBRARY[cur.song!].title : "", pos, bar: song ? Math.floor((pos - 0.4) / song.barLen) : -1, lines: this.lines };
+    return {
+      prog,
+      item: `${cur.kind}@${cur.block}:${cur.idx}`,
+      title: song ? LIBRARY[cur.song!].title : "",
+      pos,
+      bar: song ? Math.floor((pos - 0.4) / song.barLen) : -1,
+      lines: this.lines,
+    };
   }
 }
 
@@ -589,6 +654,7 @@ export function installRadio(w: RadioWiring): RadioSystem {
   radio.wire(w);
   audio.radio = radio;
   setRadioCtl({ toggle: () => radio.toggle(), inCab: (s) => radio.inCab(s as SimState) });
-  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug"))) (window as unknown as Record<string, unknown>).__leviRadio = radio;
+  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
+    (window as unknown as Record<string, unknown>).__leviRadio = radio;
   return radio;
 }

@@ -23,7 +23,17 @@ import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
 import type { SimState, SimWorld } from "../sim";
 import type { VehicleState } from "../sim/driveTypes";
-import { deerThrowRider, flattened as flattenedSim, hitDeer, rideInto, runOver, skiCrash as skiCrashSim, smashProp, type DeerOutcome, type HitWhat } from "../sim/impacts"; // (deerhit) rideInto
+import {
+  deerThrowRider,
+  flattened as flattenedSim,
+  hitDeer,
+  rideInto,
+  runOver,
+  skiCrash as skiCrashSim,
+  smashProp,
+  type DeerOutcome,
+  type HitWhat,
+} from "../sim/impacts"; // (deerhit) rideInto
 import { VEHICLE_MASS } from "../sim/carCrash";
 import { carProfile, type CarProxy } from "../npc/deerTumble";
 import { crash } from "../sim/physics";
@@ -61,12 +71,26 @@ const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const CAR_POW = ["STRIKE!", "KA-BLAM!", "TÖMPS!", "BOINK!", "HUMAN BOWLING!", "YEET!", "VAKUUTUS!", "KAPOW!", "WHUMP!"];
 const DEER_POW = ["BOING!", "PORO!", "KLONK!", "*SNORT*"];
 const SKI_POW = ["STRIKE!", "YARD SALE!", "KA-TUMBLE!", "BONK!", "TÖMPS!", "SPLAT!"];
-const VICTIM = ["AAAAAAA!", "Mun polvi! (My knee!)", "Perkeleeeee!", "I'm flyyyyying!", "Äitiii! (Mummy!)", "Not again…", "My lonkero!!", "Vakuutus!! (Insurance!!)"];
+const VICTIM = [
+  "AAAAAAA!",
+  "Mun polvi! (My knee!)",
+  "Perkeleeeee!",
+  "I'm flyyyyying!",
+  "Äitiii! (Mummy!)",
+  "Not again…",
+  "My lonkero!!",
+  "Vakuutus!! (Insurance!!)",
+];
 const KID_VICTIM = ["WHEEE!", "Again! AGAIN!", "Best. Holiday. EVER."];
 const SKI_VICTIM = ["Hey! HEY!", "Anteeksi?! (Excuse me?!)", "My new skis!", "Watch where you're going!", "Oof!"];
 const BYSTANDER = [
-  "Poliisi! POLIISI!", "Did you see that?!", "Soitan 112! (Calling 112!)", "Hullu kuski! (Crazy driver!)", "Somebody film this!",
-  "Ei voi olla totta… (Unbelievable…)", "Get the number plate!",
+  "Poliisi! POLIISI!",
+  "Did you see that?!",
+  "Soitan 112! (Calling 112!)",
+  "Hullu kuski! (Crazy driver!)",
+  "Somebody film this!",
+  "Ei voi olla totta… (Unbelievable…)",
+  "Get the number plate!",
 ];
 const SKI_BYSTANDER = ["Ouch!", "YARD SALE!", "Ski patrol!", "Hullu! (Madman!)", "10/10, would watch again", "Oho! (Whoa!)"];
 const DODGE = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
@@ -92,7 +116,7 @@ const TRAFFIC_TEXT: Record<number, string> = {
   3: "A snowmobile runs you over. Two-stroke smoke and humiliation.",
   4: "The snowplough buries you in a perfect windrow. Very efficient.",
   5: "A piste groomer rolls over you. You're now corduroy.",
-  6: "The poliisi van knocks you over. \"Oho. Sorry. …Are you drunk?\"",
+  6: 'The poliisi van knocks you over. "Oho. Sorry. …Are you drunk?"',
 };
 /** (solid2) flattened by a car nobody drives (a parked one somebody shoved) */
 const LONE_CAR = ["A parked car comes sliding at you. Nobody at the wheel. You lose.", "Hit by a parked car. Parked! Explain that to the insurance."];
@@ -114,7 +138,12 @@ const DRUNK_EDGE = [
 ];
 
 const N = new THREE.Vector3();
-const HIT_BY_SKIER = ["A skier ploughs straight into you. Yard sale for two!", "Somebody on rental skis takes you out from behind. STRIKE!", "Hit by a skier! Skis, poles and apologies everywhere.", "A snowboarder cleans you up like a bowling pin."]; // (skicol)
+const HIT_BY_SKIER = [
+  "A skier ploughs straight into you. Yard sale for two!",
+  "Somebody on rental skis takes you out from behind. STRIKE!",
+  "Hit by a skier! Skis, poles and apologies everywhere.",
+  "A snowboarder cleans you up like a bowling pin.",
+]; // (skicol)
 const PEOPLE_SKI = 4.2; // m/s (~15 km/h): above this skiing into something is a crash
 const CAR_HIT = 2.2; // m/s (~8 km/h): below this a car just nudges people
 
@@ -124,7 +153,8 @@ export interface RideHitter {
   struck(tier: 0 | 1 | 2): void;
 }
 /** (deerhit) gaits (m/s, src/player/reindeerRide.ts gaitState): trot from 2.6, gallop from 7 */
-const RIDE_TROT = 2.6, RIDE_GALLOP = 7;
+const RIDE_TROT = 2.6,
+  RIDE_GALLOP = 7;
 const RIDE_POW = ["PORO!", "BOINK!", "TÖMPS!", "*SNORT*", "STRIKE!"];
 /** (deerhit) animals the ridden reindeer does not knock down (the ski / car paths have their own rules for them) */
 const DEER_SKIP = (b: Body): boolean => b.kind === "deer" || b.kind === "moose" || b.kind === "bear" || b.kind === "wild";
@@ -198,7 +228,8 @@ export class Impacts {
       }
       return;
     }
-    if (p.mode === "walk" && this.ride) { // (deerhit) riding a reindeer into people / other players
+    if (p.mode === "walk" && this.ride) {
+      // (deerhit) riding a reindeer into people / other players
       const rb = this.ride.rideBody();
       if (rb) {
         this.ridePeople(s, rb, dt);
@@ -239,7 +270,8 @@ export class Impacts {
     this.hitT.set(h.b, this.time); // skiPeople() won't count the same contact twice
     if (s.blackout || s.interior || (p.mode !== "ski" && p.mode !== "walk" && p.mode !== "crashed")) return;
     const rel = Number.isFinite(h.rel) ? h.rel : 0;
-    const ux = h.ux, uz = h.uz;
+    const ux = h.ux,
+      uz = h.uz;
     if (rel >= PEOPLE_SKI) {
       // both go down (the NPC already fell in npc/skiers.ts); harder hits throw you further
       audio.play("thump", p, { gain: 0.9 });
@@ -302,9 +334,11 @@ export class Impacts {
       if (q === cur) continue;
       seen.add(q.id);
       const lp = this.lonePose.get(q.id);
-      let vx = 0, vz = 0;
+      let vx = 0,
+        vz = 0;
       if (lp) {
-        const mx = q.x - lp[0], mz = q.z - lp[1];
+        const mx = q.x - lp[0],
+          mz = q.z - lp[1];
         if (dt > 0 && mx * mx + mz * mz < 9) {
           vx = mx / dt;
           vz = mz / dt;
@@ -330,15 +364,21 @@ export class Impacts {
       const ours = this.shovedByUs.has(q.id);
       if (ours && q.loose) this.carProps(s, q); // bins, signs, benches in its way
       const sp = VEHICLE_SPECS[q.kind];
-      const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw);
+      const fx = -Math.sin(q.yaw),
+        fz = -Math.cos(q.yaw),
+        rx = Math.cos(q.yaw),
+        rz = -Math.sin(q.yaw);
       const reach = sp.len / 2 + 1.3;
       bodies ??= this.d.npcs.hittables(this.bodies);
       for (const b of bodies) {
-        const dx = b.x - q.x, dz = b.z - q.z;
+        const dx = b.x - q.x,
+          dz = b.z - q.z;
         if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
         if (b.fight?.mode === "air") continue;
-        const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
-        const hl = sp.len / 2 + b.r, hw = sp.wid / 2 + b.r;
+        const lf = dx * fx + dz * fz,
+          lr = dx * rx + dz * rz;
+        const hl = sp.len / 2 + b.r,
+          hw = sp.wid / 2 + b.r;
         if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
         let nx: number, nz: number, k: number, tx: number, tz: number, tk: number;
         if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -369,10 +409,21 @@ export class Impacts {
         if (closing >= CAR_HIT && b.fight?.mode !== "down" && !this.recently(b, 1.5)) this.loneHit(s, q, b, vx, vz, spd, ours);
       }
       // the player on foot: the sim keeps them 0.35 m off the box; a car sliding into that is a hit
-      if (spd >= CAR_HIT && this.trafficT <= 0 && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") && !s.blackout && !s.interior && !(CLIMB_ENABLED && climbBusy(s))) { // (climb) riding on its roof is not being run over
-        const dx = p.x - q.x, dz = p.z - q.z;
-        const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
-        const hl = sp.len / 2 + 0.6, hw = sp.wid / 2 + 0.6;
+      if (
+        spd >= CAR_HIT &&
+        this.trafficT <= 0 &&
+        (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") &&
+        !s.blackout &&
+        !s.interior &&
+        !(CLIMB_ENABLED && climbBusy(s))
+      ) {
+        // (climb) riding on its roof is not being run over
+        const dx = p.x - q.x,
+          dz = p.z - q.z;
+        const lf = dx * fx + dz * fz,
+          lr = dx * rx + dz * rz;
+        const hl = sp.len / 2 + 0.6,
+          hw = sp.wid / 2 + 0.6;
         if (Math.abs(lf) < hl && Math.abs(lr) < hw) {
           const pen = hl - Math.abs(lf) < hw - Math.abs(lr);
           const nx = pen ? fx * (Math.sign(lf) || 1) : rx * (Math.sign(lr) || 1);
@@ -394,11 +445,18 @@ export class Impacts {
   /** (solid2) a car nobody drives slides into b: knocked down like a run-over (src/npc/fight.ts launch), scaled by speed */
   private loneHit(s: SimState, q: VehicleState, b: Body, vx: number, vz: number, spd: number, ours: boolean): void {
     this.hitT.set(b, this.time);
-    const ux = vx / spd, uz = vz / spd;
+    const ux = vx / spd,
+      uz = vz / spd;
     const animal = b.kind === "deer" || b.kind === "moose" || b.kind === "bear";
     const h = animal ? 0.35 : 0.85;
     const kick = (Math.random() - 0.5) * spd * 0.3;
-    this.d.npcs.launch(b, ux * spd * h - uz * kick, animal ? 1.5 + spd * 0.08 : Math.min(11, 2.2 + spd * 0.42), uz * spd * h + ux * kick, animal ? 2 : 5 + Math.random() * 3);
+    this.d.npcs.launch(
+      b,
+      ux * spd * h - uz * kick,
+      animal ? 1.5 + spd * 0.08 : Math.min(11, 2.2 + spd * 0.42),
+      uz * spd * h + ux * kick,
+      animal ? 2 : 5 + Math.random() * 3,
+    );
     if (q.loose) {
       // a body slows the sliding car a little (a reindeer more)
       q.vx *= animal ? 0.5 : 0.86;
@@ -419,12 +477,15 @@ export class Impacts {
 
   private carPeople(s: SimState, v: VehicleState, dt: number): void {
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const spd = v.speed, aspd = Math.abs(spd);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const spd = v.speed,
+      aspd = Math.abs(spd);
     for (const b of this.d.npcs.hittables(this.bodies)) {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
-      const dx = b.x - v.x, dz = b.z - v.z;
+      const dx = b.x - v.x,
+        dz = b.z - v.z;
       if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
       const along = dx * fx + dz * fz;
       const side = dx * -fz + dz * fx;
@@ -489,17 +550,25 @@ export class Impacts {
 
   private runOverNpc(s: SimState, v: VehicleState, b: Body): void {
     this.hitT.set(b, this.time);
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const aspd = Math.abs(v.speed);
     const vl = Math.hypot(v.vx, v.vz);
-    const ux = vl > 0.5 ? v.vx / vl : fx * Math.sign(v.speed || 1), uz = vl > 0.5 ? v.vz / vl : fz * Math.sign(v.speed || 1);
+    const ux = vl > 0.5 ? v.vx / vl : fx * Math.sign(v.speed || 1),
+      uz = vl > 0.5 ? v.vz / vl : fz * Math.sign(v.speed || 1);
     if (b.kind === "moose") return void (this.stats.runOver++, mooseCarHit(this.d, s, v, b, aspd, ux, uz)); // (moose) ~450 kg: src/player/mooseGlue.ts
     // (bear) src/npc/bear.ts: a ~250 kg animal hits like a reindeer (it rolls + toasts via its own react hook)
     const bear = b.kind === "bear";
     const deer = b.kind === "deer" || bear;
     const kick = (Math.random() - 0.5) * aspd * 0.3;
     const h = deer ? 0.35 : 0.85;
-    this.d.npcs.launch(b, ux * aspd * h - uz * kick, deer ? 1.5 + aspd * 0.08 : Math.min(11, 2.2 + aspd * 0.42), uz * aspd * h + ux * kick, deer ? 2 : 5 + Math.random() * 3);
+    this.d.npcs.launch(
+      b,
+      ux * aspd * h - uz * kick,
+      deer ? 1.5 + aspd * 0.08 : Math.min(11, 2.2 + aspd * 0.42),
+      uz * aspd * h + ux * kick,
+      deer ? 2 : 5 + Math.random() * 3,
+    );
     // the car: people slow it a bit, a reindeer is like hitting a fridge
     if (deer) {
       registerImpact(s, v, aspd * 0.8);
@@ -539,10 +608,12 @@ export class Impacts {
   private carDeer(s: SimState, v: VehicleState, b: Body): void {
     this.hitT.set(b, this.time);
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const vl = Math.hypot(v.vx, v.vz);
     const sg = Math.sign(v.speed || 1);
-    const ux = vl > 0.5 ? v.vx / vl : fx * sg, uz = vl > 0.5 ? v.vz / vl : fz * sg;
+    const ux = vl > 0.5 ? v.vx / vl : fx * sg,
+      uz = vl > 0.5 ? v.vz / vl : fz * sg;
     const rel = Math.max(Math.abs(v.speed), vl);
     const kmh = rel * 3.6;
     const sled = v.kind === "snowmobile" || v.kind === "kicksled";
@@ -556,40 +627,50 @@ export class Impacts {
       const cv = currentVehicle(s);
       return cv && cv.id === id ? cv : null;
     };
-    const res = this.d.npcs.deerHit(b, {
-      ux, uz, rel, carMass: mCar, hb,
-      car: (o: CarProxy) => {
-        const q = driveOf(this.d.getState()).vehicles.find((x) => x.id === id);
-        if (!q) return false;
-        o.x = q.x;
-        o.y = q.y;
-        o.z = q.z;
-        o.yaw = q.yaw;
-        o.vx = q.vx;
-        o.vz = q.vz;
-        o.len = sp.len;
-        o.wid = sp.wid;
-        o.prof = prof;
-        return true;
+    const res = this.d.npcs.deerHit(
+      b,
+      {
+        ux,
+        uz,
+        rel,
+        carMass: mCar,
+        hb,
+        car: (o: CarProxy) => {
+          const q = driveOf(this.d.getState()).vehicles.find((x) => x.id === id);
+          if (!q) return false;
+          o.x = q.x;
+          o.y = q.y;
+          o.z = q.z;
+          o.yaw = q.yaw;
+          o.vx = q.vx;
+          o.vz = q.vz;
+          o.len = sp.len;
+          o.wid = sp.wid;
+          o.prof = prof;
+          return true;
+        },
+        onCar: (jx, jz, glass) => {
+          // the deer riding up the bonnet pushes back on the car; a hard hit on the glass cracks it
+          const q = live();
+          if (!q) return;
+          q.vx += jx / mCar;
+          q.vz += jz / mCar;
+          q.speed = q.vx * -Math.sin(q.yaw) + q.vz * -Math.cos(q.yaw);
+          if (glass > 4.5 && kmh > 40 && enclosed && !cracked) {
+            cracked = q.cracked = true;
+            audio.play("shatter", { x: q.x + -Math.sin(q.yaw) * 0.6, y: q.y + 1.3, z: q.z + -Math.cos(q.yaw) * 0.6 }, { gain: 0.55, pitch: 1.1 });
+          }
+        },
       },
-      onCar: (jx, jz, glass) => {
-        // the deer riding up the bonnet pushes back on the car; a hard hit on the glass cracks it
-        const q = live();
-        if (!q) return;
-        q.vx += jx / mCar;
-        q.vz += jz / mCar;
-        q.speed = q.vx * -Math.sin(q.yaw) + q.vz * -Math.cos(q.yaw);
-        if (glass > 4.5 && kmh > 40 && enclosed && !cracked) {
-          cracked = q.cracked = true;
-          audio.play("shatter", { x: q.x + -Math.sin(q.yaw) * 0.6, y: q.y + 1.3, z: q.z + -Math.cos(q.yaw) * 0.6 }, { gain: 0.55, pitch: 1.1 });
-        }
-      },
-    }, v.x, v.z);
+      v.x,
+      v.z,
+    );
     if (!res) return;
     this.stats.runOver++;
     // momentum: the car loses J / m along the strike direction
     const dv = res.J / mCar;
-    const pvx = v.vx, pvz = v.vz;
+    const pvx = v.vx,
+      pvz = v.vz;
     v.vx -= ux * dv;
     v.vz -= uz * dv;
     v.speed = v.vx * fx + v.vz * fz;
@@ -648,9 +729,11 @@ export class Impacts {
       const car = r.car;
       if (!r.visible || !car || Math.abs(car.speed) < CAR_HIT) continue;
       const sp = VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car;
-      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+      const fx = -Math.sin(car.yaw),
+        fz = -Math.cos(car.yaw);
       for (const b of deer) {
-        const dx = b.x - car.x, dz = b.z - car.z;
+        const dx = b.x - car.x,
+          dz = b.z - car.z;
         if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
         const along = (dx * fx + dz * fz) * Math.sign(car.speed);
         const side = dx * -fz + dz * fx;
@@ -659,24 +742,32 @@ export class Impacts {
         this.hitT.set(b, this.time);
         const sg = Math.sign(car.speed);
         const prof = carProfile(car.kind, sp.len);
-        const res = this.d.npcs.deerHit(b, {
-          ux: fx * sg, uz: fz * sg, rel: Math.abs(car.speed), carMass: VEHICLE_MASS[car.kind] ?? 1400,
-          hb: car.kind === "kicksled" ? 0.25 : car.kind === "snowmobile" ? 0.45 : 0.5,
-          car: (o: CarProxy) => {
-            const c = this.net?.remotes.map.get(id)?.car;
-            if (!c) return false;
-            o.x = c.x;
-            o.y = this.d.world.heightAt(c.x, c.z);
-            o.z = c.z;
-            o.yaw = c.yaw;
-            o.vx = -Math.sin(c.yaw) * c.speed;
-            o.vz = -Math.cos(c.yaw) * c.speed;
-            o.len = sp.len;
-            o.wid = sp.wid;
-            o.prof = prof;
-            return true;
+        const res = this.d.npcs.deerHit(
+          b,
+          {
+            ux: fx * sg,
+            uz: fz * sg,
+            rel: Math.abs(car.speed),
+            carMass: VEHICLE_MASS[car.kind] ?? 1400,
+            hb: car.kind === "kicksled" ? 0.25 : car.kind === "snowmobile" ? 0.45 : 0.5,
+            car: (o: CarProxy) => {
+              const c = this.net?.remotes.map.get(id)?.car;
+              if (!c) return false;
+              o.x = c.x;
+              o.y = this.d.world.heightAt(c.x, c.z);
+              o.z = c.z;
+              o.yaw = c.yaw;
+              o.vx = -Math.sin(c.yaw) * c.speed;
+              o.vz = -Math.cos(c.yaw) * c.speed;
+              o.len = sp.len;
+              o.wid = sp.wid;
+              o.prof = prof;
+              return true;
+            },
           },
-        }, car.x, car.z);
+          car.x,
+          car.z,
+        );
         if (res) audio.play("thump", b, { gain: Math.min(1.1, 0.4 + Math.abs(car.speed) * 0.04), pitch: 0.65 });
       }
     }
@@ -711,7 +802,8 @@ export class Impacts {
       seen.add(id);
       let st = this.remoteCarPose.get(id);
       if (!st) this.remoteCarPose.set(id, (st = { x: car.x, z: car.z, vx: 0, vz: 0 }));
-      const mx = car.x - st.x, mz = car.z - st.z;
+      const mx = car.x - st.x,
+        mz = car.z - st.z;
       if (dt > 0 && mx * mx + mz * mz < 25) {
         const k = 1 - Math.exp(-12 * dt);
         st.vx += (mx / dt - st.vx) * k;
@@ -721,22 +813,25 @@ export class Impacts {
       st.z = car.z;
       if (Math.abs(car.x - p.x) > 120 || Math.abs(car.z - p.z) > 120) continue;
       const spd = Math.hypot(st.vx, st.vz);
-      const sp = mt ? { len: 1.7 * mt.scale, wid: 0.75 * mt.scale } : VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car; // (deerhit)
+      const sp = mt ? { len: 1.7 * mt.scale, wid: 0.75 * mt.scale } : (VEHICLE_SPECS[car.kind] ?? VEHICLE_SPECS.car); // (deerhit)
       if (mt && mt.hop) continue; // (deerhit) mid-jump: over their heads
-      const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+      const fx = -Math.sin(car.yaw),
+        fz = -Math.cos(car.yaw);
       const along0 = st.vx * fx + st.vz * fz; // signed forward speed
       bodies ??= this.d.npcs.hittables(this.bodies);
       for (const b of bodies) {
         if (b.kind === "deer") continue; // remoteDeer
         const m = b.fight?.mode;
         if (m === "air" || m === "down") continue;
-        const dx = b.x - car.x, dz = b.z - car.z;
+        const dx = b.x - car.x,
+          dz = b.z - car.z;
         if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
         const along = dx * fx + dz * fz;
         const side = dx * -fz + dz * fx;
         const halfW = sp.wid / 2 + b.r;
         if (Math.abs(along) < sp.len / 2 + b.r && Math.abs(side) < halfW) {
-          if (mt) { // (deerhit) a remote rider: the same tiers as our own ride, ours = false (no heat here)
+          if (mt) {
+            // (deerhit) a remote rider: the same tiers as our own ride, ours = false (no heat here)
             if (!DEER_SKIP(b) && !this.recently(b, 1.5) && this.rideHitNpc(s, b, car.x, car.z, st.vx, st.vz, spd, -fz, fx, false) >= 0) continue;
           } else if (spd >= CAR_HIT && !this.recently(b, 1.5)) {
             this.loneHit(s, Impacts.NOT_LOOSE, b, st.vx, st.vz, spd, false);
@@ -763,7 +858,8 @@ export class Impacts {
   /** Points along the car's centre line (incl. a look-ahead in the driving direction) and their radius. */
   private carPoints(v: VehicleState, look: number): number[] {
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const r = sp.wid / 2;
     const half = Math.max(0, sp.len / 2 - r);
     const dir = v.speed >= 0 ? 1 : -1;
@@ -781,9 +877,11 @@ export class Impacts {
     const r = sp.wid / 2;
     this.props.near(v.x, v.z, sp.len / 2 + look + 3, this.near);
     if (!this.near.length) return;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const vl = Math.hypot(v.vx, v.vz);
-    const ux = vl > 0.3 ? v.vx / vl : fx, uz = vl > 0.3 ? v.vz / vl : fz;
+    const ux = vl > 0.3 ? v.vx / vl : fx,
+      uz = vl > 0.3 ? v.vz / vl : fz;
     for (const k of this.near) {
       let hit = false;
       for (let i = 0; i < pts.length && !hit; i += 2) hit = knockDist(k, pts[i], pts[i + 1]) < r;
@@ -796,7 +894,11 @@ export class Impacts {
       if (k.kind === "lamp" || k.kind === "rack") registerImpact(s, v, aspd * 0.5);
       else v.damage += mass * 6;
       this.d.npcs.pow(pick(PROP_POW[k.kind]), k.x, k.y + 1.2, k.z, aspd > 8);
-      audio.play(k.kind === "snowman" ? "land" : k.kind === "lamp" || k.kind === "bin" || k.kind === "sign" ? "clunk" : "thump", { x: k.x, y: k.y + 0.5, z: k.z }, { gain: 0.9 });
+      audio.play(
+        k.kind === "snowman" ? "land" : k.kind === "lamp" || k.kind === "bin" || k.kind === "sign" ? "clunk" : "thump",
+        { x: k.x, y: k.y + 0.5, z: k.z },
+        { gain: 0.9 },
+      );
       if (k.kind === "lamp") audio.play("glass", { x: k.x, y: k.y + 5, z: k.z }, { gain: 0.6, delay: 0.5 });
       smashProp(s, k.kind, aspd * 3.6);
       this.stats.props++;
@@ -807,18 +909,23 @@ export class Impacts {
   private carSolid(s: SimState, v: VehicleState): void {
     const sp = VEHICLE_SPECS[v.kind];
     const r = sp.wid / 2;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const pts = this.carPoints(v, 0);
     pts.length = 6; // no look-ahead for solid things
-    let worst = 0, wnx = 0, wnz = 0;
+    let worst = 0,
+      wnx = 0,
+      wnz = 0;
     const push = (tx: number, tz: number, tr: number) => {
       for (let i = 0; i < pts.length; i += 2) {
-        const dx = pts[i] - tx, dz = pts[i + 1] - tz;
+        const dx = pts[i] - tx,
+          dz = pts[i + 1] - tz;
         const min = r + tr;
         const d2 = dx * dx + dz * dz;
         if (d2 >= min * min || d2 < 1e-6) continue;
         const dd = Math.sqrt(d2);
-        const nx = dx / dd, nz = dz / dd;
+        const nx = dx / dd,
+          nz = dz / dd;
         v.x += nx * (min - dd);
         v.z += nz * (min - dd);
         for (let j = 0; j < pts.length; j += 2) {
@@ -850,7 +957,9 @@ export class Impacts {
       registerImpact(s, v, worst, wnx, wnz);
       if (worst > 3 && this.treeT <= 0) {
         this.treeT = 1.5;
-        const x = v.x + fx * sp.len * 0.5, z = v.z + fz * sp.len * 0.5, y = this.d.world.heightAt(x, z);
+        const x = v.x + fx * sp.len * 0.5,
+          z = v.z + fz * sp.len * 0.5,
+          y = this.d.world.heightAt(x, z);
         this.d.npcs.pow(worst > 8 ? "KA-BONK!" : "BONK!", x, y + 1.5, z, worst > 8);
         audio.play("treeCrack", { x, y: y + 2, z }, { gain: 0.8 });
         audio.play("thump", { x, y, z }, { gain: 0.9 });
@@ -865,12 +974,15 @@ export class Impacts {
     const aspd = Math.abs(v.speed);
     if (!net || aspd < CAR_HIT) return;
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
-      const dx = c.x - v.x, dz = c.z - v.z;
-      const along = dx * fx + dz * fz, side = dx * -fz + dz * fx;
+      const dx = c.x - v.x,
+        dz = c.z - v.z;
+      const along = dx * fx + dz * fz,
+        side = dx * -fz + dz * fx;
       if (Math.abs(along) > sp.len / 2 + 0.7 || Math.abs(side) > sp.wid / 2 + 0.6) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 2.5) continue;
@@ -895,9 +1007,12 @@ export class Impacts {
     for (const c of npcCars(this.d.npcs)) {
       if (Math.abs(c.v) < 1.2) continue;
       if (Math.abs(c.x - p.x) > 10 || Math.abs(c.z - p.z) > 10) continue;
-      const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
-      const dx = p.x - c.x, dz = p.z - c.z;
-      const along = dx * cfx + dz * cfz, side = dx * -cfz + dz * cfx;
+      const cfx = -Math.sin(c.yaw),
+        cfz = -Math.cos(c.yaw);
+      const dx = p.x - c.x,
+        dz = p.z - c.z;
+      const along = dx * cfx + dz * cfz,
+        side = dx * -cfz + dz * cfx;
       if (c.type === 3) {
         // (sled) a snowmobile's real 2.9 x 1.1 m body; its box push (npc/vehicles.ts pushOut) holds you 0.4 m off
         // it, so the nose reaches 0.55 m further (moving into you = hit), the flanks only 0.3 (brushing past = a shove).
@@ -913,7 +1028,8 @@ export class Impacts {
         this.flattenedByTraffic(s, c, cfx, cfz, side);
         return;
       }
-      const len = c.r * 2.6, wid = c.r * 1.15;
+      const len = c.r * 2.6,
+        wid = c.r * 1.15;
       if (Math.abs(along) > len / 2 + 0.35 || Math.abs(side) > wid / 2 + 0.35) continue;
       this.flattenedByTraffic(s, c, cfx, cfz, side);
       return;
@@ -925,7 +1041,8 @@ export class Impacts {
     this.trafficT = 3;
     const sgn = Math.sign(side) || 1;
     const v = Number.isFinite(c.v) ? Math.abs(c.v) : 8;
-    let vx = cfx * v * 0.9 + -cfz * sgn * 2.5, vz = cfz * v * 0.9 + cfx * sgn * 2.5;
+    let vx = cfx * v * 0.9 + -cfz * sgn * 2.5,
+      vz = cfz * v * 0.9 + cfx * sgn * 2.5;
     if (!Number.isFinite(vx) || !Number.isFinite(vz)) vx = vz = 0;
     this.flattened(s, this.d.simWorld, vx, vz, TRAFFIC_TEXT[c.type] ?? undefined);
     this.d.npcs.pow(pick(CAR_POW), p.x, p.y + 1.4, p.z, true);
@@ -946,13 +1063,16 @@ export class Impacts {
    */
   private ridePeople(s: SimState, rb: NonNullable<ReturnType<RideHitter["rideBody"]>>, dt: number): void {
     const spd = Math.max(0, rb.v);
-    const fx = -Math.sin(rb.yaw), fz = -Math.cos(rb.yaw);
-    const len = 1.7 * rb.ds, wid = 0.75 * rb.ds;
+    const fx = -Math.sin(rb.yaw),
+      fz = -Math.cos(rb.yaw);
+    const len = 1.7 * rb.ds,
+      wid = 0.75 * rb.ds;
     for (const b of this.d.npcs.hittables(this.bodies)) {
       if (DEER_SKIP(b)) continue;
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
-      const dx = b.x - rb.x, dz = b.z - rb.z;
+      const dx = b.x - rb.x,
+        dz = b.z - rb.z;
       if (Math.abs(dx) > 16 || Math.abs(dz) > 16) continue;
       const along = dx * fx + dz * fz;
       const side = dx * -fz + dz * fx;
@@ -990,7 +1110,8 @@ export class Impacts {
    * stagger or sit down in the snow (1). Gallop: bowled over (2). Heat only for ours.
    */
   private rideHitNpc(s: SimState, b: Body, ox: number, oz: number, vx: number, vz: number, spd: number, sx: number, sz: number, ours: boolean): number {
-    const ux = spd > 0.1 ? vx / spd : 0, uz = spd > 0.1 ? vz / spd : 0;
+    const ux = spd > 0.1 ? vx / spd : 0,
+      uz = spd > 0.1 ? vz / spd : 0;
     const what: HitWhat = b.kind === "kid" ? "kid" : b.kind === "patrol" || b.kind === "bouncer" ? "patrol" : "person";
     if (spd < RIDE_TROT) {
       if (spd < 0.6 || this.recently(b, 3)) return -1;
@@ -1036,14 +1157,18 @@ export class Impacts {
     const net = this.net;
     const spd = rb.v;
     if (!net || spd < RIDE_TROT || rb.air > 1) return;
-    const fx = -Math.sin(rb.yaw), fz = -Math.cos(rb.yaw);
-    const len = 1.7 * rb.ds, wid = 0.75 * rb.ds;
+    const fx = -Math.sin(rb.yaw),
+      fz = -Math.cos(rb.yaw);
+    const len = 1.7 * rb.ds,
+      wid = 0.75 * rb.ds;
     for (const [id, r] of net.remotes.map) {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
       if (c.mode === "walk" && mountFromWire(c.vcol)) continue; // riding too
-      const dx = c.x - rb.x, dz = c.z - rb.z;
-      const along = dx * fx + dz * fz, side = dx * -fz + dz * fx;
+      const dx = c.x - rb.x,
+        dz = c.z - rb.z;
+      const along = dx * fx + dz * fz,
+        side = dx * -fz + dz * fx;
       if (Math.abs(along) > len / 2 + 0.4 || Math.abs(side) > wid / 2 + 0.4) continue;
       const last = this.remoteHitT.get(id);
       if (last !== undefined && this.time - last < 2.5) continue;
@@ -1069,7 +1194,8 @@ export class Impacts {
     const spd = this.skiSpeed(s);
     if (spd < 0.8) return;
     const look = Math.min(0.15, 0.6 / spd) * spd; // ~0.15 s ahead, at most 0.6 m
-    const qx = p.x + (p.vx / spd) * look, qz = p.z + (p.vz / spd) * look;
+    const qx = p.x + (p.vx / spd) * look,
+      qz = p.z + (p.vz / spd) * look;
     for (const b of this.d.npcs.hittables(this.bodies)) {
       const m = b.fight?.mode;
       if (m === "air" || m === "down") continue;
@@ -1109,8 +1235,10 @@ export class Impacts {
     const spd = this.skiSpeed(s);
     if (spd < 1) return;
     const look = Math.min(0.15 * spd, 0.8);
-    const ux = p.vx / spd, uz = p.vz / spd;
-    const qx = p.x + ux * look, qz = p.z + uz * look;
+    const ux = p.vx / spd,
+      uz = p.vz / spd;
+    const qx = p.x + ux * look,
+      qz = p.z + uz * look;
     this.props.near(p.x, p.z, look + 2, this.near);
     for (const k of this.near) {
       if (Math.min(knockDist(k, p.x, p.z), knockDist(k, qx, qz), knockDist(k, (p.x + qx) / 2, (p.z + qz) / 2)) > 0.4) continue;
@@ -1138,7 +1266,8 @@ export class Impacts {
     const p = s.player;
     const spd = this.skiSpeed(s);
     const look = Math.min(0.15 * spd, 0.8);
-    const ux = spd > 0.1 ? p.vx / spd : 0, uz = spd > 0.1 ? p.vz / spd : 0;
+    const ux = spd > 0.1 ? p.vx / spd : 0,
+      uz = spd > 0.1 ? p.vz / spd : 0;
     const box: { hit: [number, number, number] | null } = { hit: null };
     const test = (tx: number, tz: number, tr: number) => {
       if (box.hit) return;
@@ -1155,10 +1284,13 @@ export class Impacts {
     const [tx, tz, tr] = box.hit;
     // glancing blow or head-on? contact normal on the trunk circle where the look-ahead ray meets it
     const R = tr + 0.35;
-    const rx = p.x - tx, rz = p.z - tz;
-    const b = rx * ux + rz * uz, c = rx * rx + rz * rz - R * R;
+    const rx = p.x - tx,
+      rz = p.z - tz;
+    const b = rx * ux + rz * uz,
+      c = rx * rx + rz * rz - R * R;
     const t = c <= 0 ? 0 : Math.max(0, -b - Math.sqrt(Math.max(0, b * b - c)));
-    let nx = rx + ux * t, nz = rz + uz * t;
+    let nx = rx + ux * t,
+      nz = rz + uz * t;
     const nl = Math.hypot(nx, nz) || 1;
     nx /= nl;
     nz /= nl;
@@ -1230,7 +1362,8 @@ export class Impacts {
     this.d.world.normalAt(p.x, p.z, N);
     const steep = N.y < 0.92;
     const drunk = s.stats.intox / 100;
-    let carve = 0, deep = 0;
+    let carve = 0,
+      deep = 0;
     if (Math.abs(p.steer) > 0.75 && spd > 11) carve = 0.01 * (steep ? 2 : 1) * (spd / 12);
     if (!p.pisteId && !p.onRoad && spd > 9) deep = 0.018 * (spd / 12);
     const rate = (carve + deep) * (1 + drunk * drunk * 10);
@@ -1257,10 +1390,12 @@ export class Impacts {
 
   private pushOut(s: SimState, x: number, z: number, min: number): void {
     const p = s.player;
-    const dx = p.x - x, dz = p.z - z;
+    const dx = p.x - x,
+      dz = p.z - z;
     const d = Math.hypot(dx, dz);
     if (d >= min) return;
-    const nx = d > 1e-4 ? dx / d : 1, nz = d > 1e-4 ? dz / d : 0;
+    const nx = d > 1e-4 ? dx / d : 1,
+      nz = d > 1e-4 ? dz / d : 0;
     p.x = x + nx * min;
     p.z = z + nz * min;
     const vn = p.vx * nx + p.vz * nz;
@@ -1282,13 +1417,16 @@ export class Impacts {
     const s = this.d.getState();
     if (!s) return;
     const p = s.player;
-    let dx = p.x - ax, dz = p.z - az;
+    let dx = p.x - ax,
+      dz = p.z - az;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d;
     dz /= d;
     const v = Math.max(3, kmh / 3.6);
-    if (kind === HIT_CAR) this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), `${nick} ran you over! You do a lovely triple axel into the snow.`);
-    else if (this.ridingNick(nick)) this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`); // (deerhit)
+    if (kind === HIT_CAR)
+      this.flattened(s, this.d.simWorld, dx * (4 + v * 0.6), dz * (4 + v * 0.6), `${nick} ran you over! You do a lovely triple axel into the snow.`);
+    else if (this.ridingNick(nick))
+      this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} rode you down on a reindeer. Hoofprints on your jacket.`); // (deerhit)
     else this.flattened(s, this.d.simWorld, dx * v * 0.5, dz * v * 0.5, `${nick} skied into you. Yard sale for two!`);
     this.d.npcs.pow(kind === HIT_CAR ? pick(CAR_POW) : pick(SKI_POW), p.x, p.y + 1.4, p.z, true);
     audio.play("thump", null, { gain: 1 });
@@ -1299,7 +1437,8 @@ export class Impacts {
 
 /** Distance from point (px, pz) to segment a-b. */
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax, dz = bz - az;
+  const dx = bx - ax,
+    dz = bz - az;
   const l2 = dx * dx + dz * dz;
   let t = l2 > 1e-9 ? ((px - ax) * dx + (pz - az) * dz) / l2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;

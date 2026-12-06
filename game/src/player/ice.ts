@@ -32,11 +32,12 @@ function crackTexture(seed: number): THREE.Texture {
   c.width = c.height = 256;
   const g = c.getContext("2d")!;
   let s = seed;
-  const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   g.lineCap = "round";
   const branch = (x: number, y: number, a: number, len: number, w: number, depth: number) => {
     for (let i = 0; i < len; i += 6) {
-      const nx = x + Math.cos(a) * 6, ny = y + Math.sin(a) * 6;
+      const nx = x + Math.cos(a) * 6,
+        ny = y + Math.sin(a) * 6;
       g.strokeStyle = "rgba(30,55,80,0.85)";
       g.lineWidth = w;
       g.beginPath();
@@ -93,11 +94,21 @@ class Particles {
   readonly points: THREE.Points;
   private list: Particle[] = [];
   private pos: Float32Array;
-  constructor(private max: number, color: number, size: number, opacity: number, private gravity: number, tex: THREE.Texture) {
+  constructor(
+    private max: number,
+    color: number,
+    size: number,
+    opacity: number,
+    private gravity: number,
+    tex: THREE.Texture,
+  ) {
     this.pos = new Float32Array(max * 3);
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
-    this.points = new THREE.Points(g, new THREE.PointsMaterial({ color, size, map: tex, transparent: true, opacity, depthWrite: false, sizeAttenuation: true }));
+    this.points = new THREE.Points(
+      g,
+      new THREE.PointsMaterial({ color, size, map: tex, transparent: true, opacity, depthWrite: false, sizeAttenuation: true }),
+    );
     this.points.frustumCulled = false;
   }
   emit(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number): void {
@@ -150,7 +161,10 @@ export class IceView {
     return iceField(this.world.features);
   }
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     this.group.name = "lakeIce";
     scene.add(this.group);
     const puff = radialTexture("rgba(255,255,255,1)", "rgba(255,255,255,0)");
@@ -176,7 +190,8 @@ export class IceView {
     if (spots.length) {
       const mat = new THREE.MeshBasicMaterial({ map: radialTexture("rgba(255,255,255,0.55)", "rgba(255,255,255,0)"), ...DECAL, opacity: 0.75 });
       const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), mat, spots.length);
-      const m4 = new THREE.Matrix4(), c = new THREE.Color();
+      const m4 = new THREE.Matrix4(),
+        c = new THREE.Color();
       spots.forEach(({ s, level, base }, i) => {
         const d = s.r * 1.9;
         m4.makeScale(d, 1, d).setPosition(s.x, level + 0.05, s.z);
@@ -269,7 +284,8 @@ export class IceView {
     const count = h.kind === "vehicle" ? 9 : h.kind === "lead" ? 3 : 6;
     for (let i = 0; i < count; i++) {
       const c = new THREE.Mesh(this.chunkGeo, this.chunkMat);
-      const a = i * 2.39 + h.id, d = h.r * (0.3 + 0.55 * ((i * 0.618) % 1));
+      const a = i * 2.39 + h.id,
+        d = h.r * (0.3 + 0.55 * ((i * 0.618) % 1));
       const s = 0.25 + ((i * 0.37 + h.id * 0.11) % 1) * 0.5 * (h.kind === "vehicle" ? 1.6 : 1);
       c.scale.set(s, 1, s * (0.6 + ((i * 0.73) % 1) * 0.6));
       c.position.set(Math.cos(a) * d, 0.06, Math.sin(a) * d);
@@ -293,8 +309,17 @@ export class IceView {
 
   private splash(x: number, y: number, z: number, n: number, power: number): void {
     for (let i = 0; i < n; i++) {
-      const a = Math.random() * Math.PI * 2, sp = (0.5 + Math.random()) * power;
-      this.spray.emit(x + Math.cos(a) * 0.4, y + 0.1, z + Math.sin(a) * 0.4, Math.cos(a) * sp, power * (0.6 + Math.random() * 0.9), Math.sin(a) * sp, 0.6 + Math.random() * 0.8);
+      const a = Math.random() * Math.PI * 2,
+        sp = (0.5 + Math.random()) * power;
+      this.spray.emit(
+        x + Math.cos(a) * 0.4,
+        y + 0.1,
+        z + Math.sin(a) * 0.4,
+        Math.cos(a) * sp,
+        power * (0.6 + Math.random() * 0.9),
+        Math.sin(a) * sp,
+        0.6 + Math.random() * 0.8,
+      );
     }
   }
 
@@ -329,7 +354,8 @@ export class IceView {
     if (ice.plungeSeq !== this.seen.plunge) {
       this.seen.plunge = ice.plungeSeq;
       const sw = ice.swim;
-      const x = sw?.x ?? p.x, z = sw?.z ?? p.z;
+      const x = sw?.x ?? p.x,
+        z = sw?.z ?? p.z;
       this.splash(x, level, z, ice.plungeHeavy ? 140 : 70, ice.plungeHeavy ? 4.5 : 3);
       audio.play("treeCrack", { x, y: level, z }, { pitch: 0.8, gain: 1.1 });
       audio.play("splash", null, { gain: 1.3, pitch: ice.plungeHeavy ? 0.6 : 0.9 });
@@ -351,7 +377,15 @@ export class IceView {
     if (ice.skim && Math.random() < dt * 60) {
       // rooster tail behind the skis
       const a = Math.atan2(p.vx, p.vz);
-      this.spray.emit(p.x, level + 0.1, p.z, -Math.sin(a) * 2 + (Math.random() - 0.5) * 2, 2 + Math.random() * 2, -Math.cos(a) * 2 + (Math.random() - 0.5) * 2, 0.8);
+      this.spray.emit(
+        p.x,
+        level + 0.1,
+        p.z,
+        -Math.sin(a) * 2 + (Math.random() - 0.5) * 2,
+        2 + Math.random() * 2,
+        -Math.cos(a) * 2 + (Math.random() - 0.5) * 2,
+        0.8,
+      );
     }
     // creak under stress even between cracks
     this.creakT -= dt;
@@ -364,7 +398,15 @@ export class IceView {
       this.steamT -= dt;
       if (this.steamT <= 0) {
         this.steamT = 0.08;
-        this.steam.emit(p.x + (Math.random() - 0.5) * 0.4, p.y + 0.9 + Math.random() * 0.8, p.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 0.4, (Math.random() - 0.5) * 0.3, 2.2);
+        this.steam.emit(
+          p.x + (Math.random() - 0.5) * 0.4,
+          p.y + 0.9 + Math.random() * 0.8,
+          p.z + (Math.random() - 0.5) * 0.4,
+          (Math.random() - 0.5) * 0.3,
+          0.4,
+          (Math.random() - 0.5) * 0.3,
+          2.2,
+        );
         if (Math.random() < 0.5) this.spray.emit(p.x + (Math.random() - 0.5) * 0.3, p.y + 0.6, p.z + (Math.random() - 0.5) * 0.3, 0, -0.5, 0, 0.5);
       }
     }
@@ -444,7 +486,8 @@ export class IceView {
     if (ice.rescue) return "";
     const sw = ice.swim;
     if (sw) {
-      const n = 10, f = Math.min(n, Math.round(sw.grip * n));
+      const n = 10,
+        f = Math.min(n, Math.round(sw.grip * n));
       const left = Math.max(0, Math.ceil(SWIM_LIMIT - sw.t));
       return `IN THE LAKE! Alternate <b>A</b> / <b>D</b> to claw your way out <span style="font-family:monospace">[${"▮".repeat(f)}${"▯".repeat(n - f)}]</span> · arms go numb in ${left} s`;
     }

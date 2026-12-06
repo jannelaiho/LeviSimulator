@@ -19,8 +19,7 @@ function detect(): boolean {
 
 /** iPhone / iPad (iPadOS reports "Macintosh" with touch points). Every iOS browser is WebKit with tight GPU memory. */
 export const IOS =
-  typeof navigator !== "undefined" &&
-  (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
+  typeof navigator !== "undefined" && (/iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 export const TOUCH = detect();
 /** small screen (phone): tighter HUD, lower graphics */

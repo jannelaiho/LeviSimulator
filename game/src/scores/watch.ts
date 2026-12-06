@@ -98,7 +98,8 @@ export class ScoreWatch {
       this.wasGround = false;
     }
     if (this.land) {
-      if (!skiing || s.record.crashes !== this.land.crashes) this.land = null; // that was a crash, not a landing
+      if (!skiing || s.record.crashes !== this.land.crashes)
+        this.land = null; // that was a crash, not a landing
       else if ((this.land.t -= dt) <= 0) {
         if (this.land.d > run.jump) run.jump = this.land.d;
         this.land = null;

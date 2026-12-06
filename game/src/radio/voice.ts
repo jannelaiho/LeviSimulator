@@ -49,7 +49,8 @@ let glottalCtx: BaseAudioContext | null = null;
 function glottalWave(c: BaseAudioContext): PeriodicWave {
   if (glottal && glottalCtx === c) return glottal;
   const n = 40;
-  const re = new Float32Array(n), im = new Float32Array(n);
+  const re = new Float32Array(n),
+    im = new Float32Array(n);
   for (let k = 1; k < n; k++) im[k] = Math.pow(k, -1.15) * (k % 2 ? 1 : 0.8);
   glottal = c.createPeriodicWave(re, im);
   glottalCtx = c;
@@ -68,7 +69,11 @@ class Tract {
   private nsrc: AudioBufferSourceNode;
   private nodes: AudioNode[] = [];
   readonly detune: AudioParam;
-  constructor(readonly c: BaseAudioContext, gains = [1, 0.55, 0.22], q = [6, 9, 11]) {
+  constructor(
+    readonly c: BaseAudioContext,
+    gains = [1, 0.55, 0.22],
+    q = [6, 9, 11],
+  ) {
     this.out = c.createGain();
     const osc = (this.osc = c.createOscillator());
     osc.setPeriodicWave(glottalWave(c));
@@ -175,7 +180,15 @@ export function syllables(seed: number, dur: number, v: VoiceSpec, from = 0.25):
         let f0 = v.f0 * decl * stress * (1 + (r() - 0.5) * v.range * 0.5);
         if (last) f0 *= question ? 1.18 : 0.88;
         const cr = r();
-        out.push({ t, d, v: pickVowel(r()), c: cr < 0.3 ? 2 : cr < 0.5 ? 1 : cr < 0.78 ? 3 : 0, f0, amp: (k === 0 ? 1 : 0.78) * (0.85 + r() * 0.3), end: k === n - 1 });
+        out.push({
+          t,
+          d,
+          v: pickVowel(r()),
+          c: cr < 0.3 ? 2 : cr < 0.5 ? 1 : cr < 0.78 ? 3 : 0,
+          f0,
+          amp: (k === 0 ? 1 : 0.78) * (0.85 + r() * 0.3),
+          end: k === n - 1,
+        });
         t += d;
       }
       t += 0.025 + r() * 0.05;
@@ -193,7 +206,11 @@ export class Talker {
   private t0 = 0;
   private form = 1;
   key = "";
-  constructor(private c: BaseAudioContext, private dest: AudioNode, private level = 0.5) {}
+  constructor(
+    private c: BaseAudioContext,
+    private dest: AudioNode,
+    private level = 0.5,
+  ) {}
 
   /** speak a new stream starting at context time t0 (may be in the past: joins mid-sentence) */
   say(key: string, t0: number, seed: number, dur: number, v: VoiceSpec): void {
@@ -282,7 +299,11 @@ export class Singer {
   private shift = 0;
   private seed = 0;
   private lastEnd = 0;
-  constructor(private c: BaseAudioContext, dest: AudioNode, level = 0.42) {
+  constructor(
+    private c: BaseAudioContext,
+    dest: AudioNode,
+    level = 0.42,
+  ) {
     this.out = c.createGain();
     this.out.gain.value = level;
     this.out.connect(dest);
@@ -335,7 +356,8 @@ export class Singer {
 
   /** a melody note: true = sung (verse / chorus), false = leave it to the instrument */
   note(t: number, midi: number, dur: number, vel: number, kind: string): boolean {
-    const tr = this.tract, db = this.dbl;
+    const tr = this.tract,
+      db = this.dbl;
     if (!tr || !db || (kind !== "verse" && kind !== "chorus")) return false;
     singStats.notes++;
     const r = rng((this.seed * 31 + Math.round(t * 50)) >>> 0);

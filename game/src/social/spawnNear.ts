@@ -259,7 +259,8 @@ export class SpawnNear {
   private groundOf(c: { x: number; z: number; interior: string; mode: string }): { x: number; z: number; out: [number, number] | null } {
     const dw = c.interior ? this.o.interiors.interiorWorld(c.interior)?.door : null;
     if (dw) {
-      const ox = -Math.sin(dw.yaw), oz = -Math.cos(dw.yaw);
+      const ox = -Math.sin(dw.yaw),
+        oz = -Math.cos(dw.yaw);
       return { x: dw.x + ox * 2.5, z: dw.z + oz * 2.5, out: [ox, oz] };
     }
     if (c.mode === "inside") {
@@ -281,7 +282,8 @@ export class SpawnNear {
       sp ??= freeSpotNear(w, g.x, g.z, moving ? [4, 6, 8, 10, 13, 16, 20, 25, 30] : [10, 13, 16, 20, 25, 30], skip);
     }
     if (!sp) return null;
-    const fx = g.out ? g.x - g.out[0] * 2.5 : g.x, fz = g.out ? g.z - g.out[1] * 2.5 : g.z; // face them / the door
+    const fx = g.out ? g.x - g.out[0] * 2.5 : g.x,
+      fz = g.out ? g.z - g.out[1] * 2.5 : g.z; // face them / the door
     return { x: sp[0], z: sp[1], yaw: Math.atan2(-(fx - sp[0]), -(fz - sp[1])) };
   }
 
@@ -307,7 +309,10 @@ function nearCentreline(p: PisteData | null, x: number, z: number): boolean {
   if (!p || p.area) return false;
   const q = p.points;
   for (let i = 1; i < q.length; i++) {
-    const ax = q[i - 1][0], az = q[i - 1][1], dx = q[i][0] - ax, dz = q[i][1] - az;
+    const ax = q[i - 1][0],
+      az = q[i - 1][1],
+      dx = q[i][0] - ax,
+      dz = q[i][1] - az;
     const l2 = dx * dx + dz * dz;
     const k = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
     if (Math.hypot(ax + dx * k - x, az + dz * k - z) < 8) return true;

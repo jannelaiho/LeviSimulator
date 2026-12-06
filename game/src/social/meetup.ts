@@ -113,7 +113,13 @@ export class Meetup {
     else {
       const fee = taxiFee(s, p.x, p.z, rp.x, rp.z);
       if (money < fee) out.taxiWhy = `taxi €${fee}: not enough cash`;
-      else out.taxi = { x: rp.x, z: rp.z, fee, note: w.vehicle ? "they're on the move: nearest road" : rp.d > ROAD_NOTE ? `nearest road, ${km(rp.d)} from them` : "" };
+      else
+        out.taxi = {
+          x: rp.x,
+          z: rp.z,
+          fee,
+          note: w.vehicle ? "they're on the move: nearest road" : rp.d > ROAD_NOTE ? `nearest road, ${km(rp.d)} from them` : "",
+        };
     }
     // beam
     const lb = this.localWhy(s, true) || busy;
@@ -152,13 +158,13 @@ export class Meetup {
     const s = this.o.getState();
     const m = this.plan(dest, s);
     if (kind === "taxi") {
-      if (!m.taxi) return this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false;
+      if (!m.taxi) return (this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false);
       const name = m.taxi.note ? `the road nearest ${dest.label}` : dest.label;
       this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name, x: m.taxi.x, z: m.taxi.z } });
       this.ride = { dest, name, obj: null, t0: now() };
       return true;
     }
-    if (!m.beam) return this.o.toast(`No beam: ${m.beamWhy}.`, "info"), false;
+    if (!m.beam) return (this.o.toast(`No beam: ${m.beamWhy}.`, "info"), false);
     this.o.commands.push({ type: "crime", cmd: { a: "pay", amount: BEAM_FEE, text: "" } });
     this.o.commands.push({ type: "teleport", x: m.beam.x, z: m.beam.z, yaw: m.beam.yaw });
     const lines = [
@@ -219,7 +225,8 @@ export class Meetup {
     const door = (interior: string) => {
       const dw = this.o.interiors.interiorWorld(interior)?.door;
       if (!dw) return null;
-      const ox = -Math.sin(dw.yaw), oz = -Math.cos(dw.yaw); // the way out
+      const ox = -Math.sin(dw.yaw),
+        oz = -Math.cos(dw.yaw); // the way out
       return { x: dw.x + ox * 2.5, z: dw.z + oz * 2.5, fx: dw.x, fz: dw.z, mode: "inside", vehicle: false, out: [ox, oz] as [number, number] };
     };
     if (d.follow) {
@@ -268,11 +275,16 @@ export class Meetup {
     const g = this.segs;
     let best: { x: number; z: number; d: number } | null = null;
     for (let i = 0; i < g.length; i += 4) {
-      const ax = g[i], az = g[i + 1], bx = g[i + 2], bz = g[i + 3];
-      const dx = bx - ax, dz = bz - az;
+      const ax = g[i],
+        az = g[i + 1],
+        bx = g[i + 2],
+        bz = g[i + 3];
+      const dx = bx - ax,
+        dz = bz - az;
       const l2 = dx * dx + dz * dz;
       const k = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
-      const px = ax + dx * k, pz = az + dz * k;
+      const px = ax + dx * k,
+        pz = az + dz * k;
       const d = Math.hypot(px - x, pz - z);
       if (!best || d < best.d) best = { x: px, z: pz, d };
     }
@@ -285,7 +297,14 @@ export class Meetup {
  * candidates round x/z, not pushed by buildings, within 2.5 m of their height, off the pistes (a piste spot only as
  * the fallback). skip = extra hard test (true = never use); face = a heading (yaw) whose candidates come first per ring.
  */
-export function freeSpotNear(w: World, x: number, z: number, rings: number[], skip?: (x: number, z: number) => boolean, face?: number): [number, number] | null {
+export function freeSpotNear(
+  w: World,
+  x: number,
+  z: number,
+  rings: number[],
+  skip?: (x: number, z: number) => boolean,
+  face?: number,
+): [number, number] | null {
   const h0 = w.heightAt(x, z);
   let fallback: [number, number] | null = null;
   for (const r of rings) {
@@ -297,7 +316,8 @@ export function freeSpotNear(w: World, x: number, z: number, rings: number[], sk
       order.sort((a, b) => off(a) - off(b));
     }
     for (const a of order) {
-      const cx = x + Math.cos(a) * r, cz = z + Math.sin(a) * r;
+      const cx = x + Math.cos(a) * r,
+        cz = z + Math.sin(a) * r;
       POS.set(cx, 0, cz);
       if (w.collide(POS, 0.5) || Math.abs(POS.x - cx) + Math.abs(POS.z - cz) > 1e-6) continue;
       if (Math.abs(w.heightAt(cx, cz) - h0) > 2.5) continue;

@@ -80,8 +80,10 @@ export class LookPreview {
       last = now;
       this.t += dt;
       if (this.drag === null) this.yaw += this.spin * dt;
-      const w = Math.max(1, host.clientWidth), h = Math.max(1, host.clientHeight);
-      if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio()) || this.canvas.height !== Math.round(h * this.renderer.getPixelRatio())) this.renderer.setSize(w, h, true);
+      const w = Math.max(1, host.clientWidth),
+        h = Math.max(1, host.clientHeight);
+      if (this.canvas.width !== Math.round(w * this.renderer.getPixelRatio()) || this.canvas.height !== Math.round(h * this.renderer.getPixelRatio()))
+        this.renderer.setSize(w, h, true);
       this.draw(w, h);
     };
     this.raf = requestAnimationFrame(loop);
@@ -94,7 +96,9 @@ export class LookPreview {
 
   /** A still portrait (3/4 view) as a data URL. */
   portrait(l: Look, w = 150, h = 190): string {
-    const was = this.look, yaw = this.yaw, t = this.t;
+    const was = this.look,
+      yaw = this.yaw,
+      t = this.t;
     this.look = l;
     this.yaw = 0.45;
     this.t = 1.2;

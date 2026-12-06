@@ -7,12 +7,22 @@ import * as THREE from "three";
 import type { MeshBuilder } from "./mesh";
 
 export class WallFrame {
-  ax = 0; az = 0; ux = 1; uz = 0; nx = 0; nz = 1; len = 0;
+  ax = 0;
+  az = 0;
+  ux = 1;
+  uz = 0;
+  nx = 0;
+  nz = 1;
+  len = 0;
   set(ax: number, az: number, bx: number, bz: number): this {
     const len = Math.hypot(bx - ax, bz - az) || 1;
-    this.ax = ax; this.az = az; this.len = len;
-    this.ux = (bx - ax) / len; this.uz = (bz - az) / len;
-    this.nx = -this.uz; this.nz = this.ux;
+    this.ax = ax;
+    this.az = az;
+    this.len = len;
+    this.ux = (bx - ax) / len;
+    this.uz = (bz - az) / len;
+    this.nx = -this.uz;
+    this.nz = this.ux;
     return this;
   }
   /** world position of wall-local (s, y, d), written into `o` */
@@ -24,7 +34,10 @@ export class WallFrame {
   }
 }
 
-const _a = [0, 0, 0], _b = [0, 0, 0], _c = [0, 0, 0], _d = [0, 0, 0];
+const _a = [0, 0, 0],
+  _b = [0, 0, 0],
+  _c = [0, 0, 0],
+  _d = [0, 0, 0];
 
 /** One indexed quad (4 verts, 2 tris) with a flat normal `n`; winding made to face `n`. */
 export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: number[], col: THREE.Color, n: number[]): void {
@@ -36,9 +49,15 @@ export function quadN(B: MeshBuilder, a: number[], b: number[], c: number[], d: 
   }
   if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0, 0, 0);
   if (B.withExtra) for (let i = 0; i < 16; i++) B.extra.push(0);
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2];
+  const vx = c[0] - a[0],
+    vy = c[1] - a[1],
+    vz = c[2] - a[2];
+  const fx = uy * vz - uz * vy,
+    fy = uz * vx - ux * vz,
+    fz = ux * vy - uy * vx;
   if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   else B.idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
 }
@@ -51,22 +70,44 @@ const _n = [0, 0, 0];
  * for the cap and fanned from point 0, so keep it convex). Segments before `from` are not drawn (they
  * still close the caps).
  */
-export function extrude(B: MeshBuilder, F: WallFrame, s0: number, s1: number, prof: number[], cols: THREE.Color | THREE.Color[], caps = 0, capCol?: THREE.Color, from = 0): void {
+export function extrude(
+  B: MeshBuilder,
+  F: WallFrame,
+  s0: number,
+  s1: number,
+  prof: number[],
+  cols: THREE.Color | THREE.Color[],
+  caps = 0,
+  capCol?: THREE.Color,
+  from = 0,
+): void {
   const n = prof.length / 2;
   for (let i = from; i < n - 1; i++) {
-    const d0 = prof[i * 2], y0 = prof[i * 2 + 1], d1 = prof[i * 2 + 2], y1 = prof[i * 2 + 3];
-    let nd = y1 - y0, ny = -(d1 - d0);
+    const d0 = prof[i * 2],
+      y0 = prof[i * 2 + 1],
+      d1 = prof[i * 2 + 2],
+      y1 = prof[i * 2 + 3];
+    let nd = y1 - y0,
+      ny = -(d1 - d0);
     const l = Math.hypot(nd, ny) || 1;
-    nd /= l; ny /= l;
-    _n[0] = F.nx * nd; _n[1] = ny; _n[2] = F.nz * nd;
+    nd /= l;
+    ny /= l;
+    _n[0] = F.nx * nd;
+    _n[1] = ny;
+    _n[2] = F.nz * nd;
     const col = Array.isArray(cols) ? cols[Math.min(i, cols.length - 1)] : cols;
     quadN(B, F.P(s0, y0, d0, _a), F.P(s1, y0, d0, _b), F.P(s1, y1, d1, _c), F.P(s0, y1, d1, _d), col, _n);
   }
   if (!caps) return;
   const cc = capCol ?? (Array.isArray(cols) ? cols[0] : cols);
-  for (const [s, bit, sg] of [[s0, 1, -1], [s1, 2, 1]] as const) {
+  for (const [s, bit, sg] of [
+    [s0, 1, -1],
+    [s1, 2, 1],
+  ] as const) {
     if (!(caps & bit)) continue;
-    _n[0] = F.ux * sg; _n[1] = 0; _n[2] = F.uz * sg;
+    _n[0] = F.ux * sg;
+    _n[1] = 0;
+    _n[2] = F.uz * sg;
     const m = prof[0] === prof[(n - 1) * 2] && prof[1] === prof[(n - 1) * 2 + 1] ? n - 2 : n - 1; // closed loop: skip the repeat
     for (let i = 1; i < m; i++) {
       // a degenerate quad (two identical points) = triangle; keeps quadN as the only emitter
@@ -87,20 +128,33 @@ function triN(B: MeshBuilder, a: number[], b: number[], c: number[], col: THREE.
   }
   if (B.withUv) B.uv.push(0, 0, 0, 0, 0, 0);
   if (B.withExtra) for (let i = 0; i < 12; i++) B.extra.push(0);
-  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-  const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-  const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2];
+  const vx = c[0] - a[0],
+    vy = c[1] - a[1],
+    vz = c[2] - a[2];
+  const fx = uy * vz - uz * vy,
+    fy = uz * vx - ux * vz,
+    fz = ux * vy - uy * vx;
   if (fx * n[0] + fy * n[1] + fz * n[2] >= 0) B.idx.push(base, base + 1, base + 2);
   else B.idx.push(base, base + 2, base + 1);
 }
 
 /** Flat board on the wall: front face plus side faces (`sides`: 1 = at s0, 2 = at s1). */
 export function board(B: MeshBuilder, F: WallFrame, s0: number, s1: number, y0: number, y1: number, dep: number, col: THREE.Color, sides = 3): void {
-  _n[0] = F.nx; _n[1] = 0; _n[2] = F.nz;
+  _n[0] = F.nx;
+  _n[1] = 0;
+  _n[2] = F.nz;
   quadN(B, F.P(s0, y0, dep, _a), F.P(s1, y0, dep, _b), F.P(s1, y1, dep, _c), F.P(s0, y1, dep, _d), col, _n);
-  for (const [s, sg, bit] of [[s0, -1, 1], [s1, 1, 2]] as const) {
+  for (const [s, sg, bit] of [
+    [s0, -1, 1],
+    [s1, 1, 2],
+  ] as const) {
     if (!(sides & bit)) continue;
-    _n[0] = F.ux * sg; _n[1] = 0; _n[2] = F.uz * sg;
+    _n[0] = F.ux * sg;
+    _n[1] = 0;
+    _n[2] = F.uz * sg;
     quadN(B, F.P(s, y0, 0, _a), F.P(s, y0, dep, _b), F.P(s, y1, dep, _c), F.P(s, y1, 0, _d), col, _n);
   }
 }
@@ -119,7 +173,8 @@ export function snowLedge(B: MeshBuilder, F: WallFrame, s0: number, s1: number, 
  * gx0..gx1 along the wall, gy0..gy1 absolute heights.
  */
 export function windowKit(B: MeshBuilder, F: WallFrame, gx0: number, gx1: number, gy0: number, gy1: number, trim: THREE.Color, sill: THREE.Color): void {
-  const f = 0.12, dep = 0.05;
+  const f = 0.12,
+    dep = 0.05;
   // jambs (front + outer side face)
   board(B, F, gx0 - f, gx0, gy0 - 0.02, gy1 + f, dep, trim, 1);
   board(B, F, gx1, gx1 + f, gy0 - 0.02, gy1 + f, dep, trim, 2);
@@ -129,7 +184,8 @@ export function windowKit(B: MeshBuilder, F: WallFrame, gx0: number, gx1: number
   extrude(B, F, gx0 - f - 0.04, gx1 + f + 0.04, [0, hy, 0.085, hy, 0.085, hy + 0.06], trim, 0);
   snowLedge(B, F, gx0 - f - 0.04, gx1 + f + 0.04, hy + 0.06, 0.085, 0.05);
   // sill poking out past the casings, with a snow cushion
-  const sy = gy0 - 0.04, sb = sy - 0.08;
+  const sy = gy0 - 0.04,
+    sb = sy - 0.08;
   extrude(B, F, gx0 - f - 0.07, gx1 + f + 0.07, [0, sb, 0.16, sb, 0.16, sy], sill, 3, sill);
   snowLedge(B, F, gx0 - f - 0.06, gx1 + f + 0.06, sy, 0.16, 0.08, 3);
 }

@@ -84,7 +84,7 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   words.forEach((w, i) => g.fillText(w, 128, 150 + i * 34));
   g.fillStyle = "#ffd23a";
   g.font = "italic 18px 'Trebuchet MS', sans-serif";
-  g.fillText("\"Levi Levi Levi\" · \"Poro-boogie\"", 128, 340);
+  g.fillText('"Levi Levi Levi" · "Poro-boogie"', 128, 340);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const grp = new THREE.Group();
@@ -98,10 +98,13 @@ export function addBandPoster(world: World, outdoor: THREE.Scene): void {
   }
   grp.add(board);
   // beside the door, facing away from the building
-  const dx = v.door[0] - v.x, dz = v.door[1] - v.z;
+  const dx = v.door[0] - v.x,
+    dz = v.door[1] - v.z;
   const l = Math.hypot(dx, dz) || 1;
-  const ox = dx / l, oz = dz / l;
-  const px = v.door[0] + ox * 1.6 - oz * 2.4, pz = v.door[1] + oz * 1.6 + ox * 2.4;
+  const ox = dx / l,
+    oz = dz / l;
+  const px = v.door[0] + ox * 1.6 - oz * 2.4,
+    pz = v.door[1] + oz * 1.6 + ox * 2.4;
   grp.position.set(px, world.heightAt(px, pz), pz);
   grp.rotation.y = Math.atan2(ox, oz);
   grp.name = "band-poster";

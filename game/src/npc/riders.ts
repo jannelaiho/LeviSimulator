@@ -59,7 +59,11 @@ export class LiftRiders {
   private primed = false;
   drawn = 0;
 
-  constructor(scene: THREE.Scene, private world: World, seed: number) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+    seed: number,
+  ) {
     const r = new Rng(seed);
     for (let i = 0; i < LOOKS; i++) {
       const l = makeLook(r, r.chance(0.15) ? "kid" : "ski");
@@ -97,7 +101,9 @@ export class LiftRiders {
       const n = set.mesh.count;
       const up = set.mesh.userData.up as Uint8Array | undefined;
       for (let i = 0; i < n; i++) {
-        const x = a[i * 16 + 12], y = a[i * 16 + 13], z = a[i * 16 + 14];
+        const x = a[i * 16 + 12],
+          y = a[i * 16 + 13],
+          z = a[i * 16 + 14];
         // travel direction = carrier local +z; riders only on the uphill line
         fwd.set(a[i * 16 + 8], 0, a[i * 16 + 10]).normalize();
         const goingUp = up ? up[i] === 1 : this.world.heightAt(x + fwd.x * 6, z + fwd.z * 6) - this.world.heightAt(x - fwd.x * 6, z - fwd.z * 6) > 0.2;
@@ -112,7 +118,8 @@ export class LiftRiders {
           // Boarding: decide once for the whole ride (lifts closed: nobody new gets on). Riders only ever get
           // seated while the carrier is off-screen / out of range, so nobody pops onto a chair at the bottom
           // station in plain view; a carrier that leaves in view rides empty until it's out of sight.
-          if (life <= 0 || npcLiftClosedAt(x, z)) set.load[i] = 0; // (wx) closed lift (blizzard / early season): nobody boards
+          if (life <= 0 || npcLiftClosedAt(x, z))
+            set.load[i] = 0; // (wx) closed lift (blizzard / early season): nobody boards
           else if (this.primed && !unseen(c, x, y - 3, z, FAR + 10)) {
             this.remember(set, a, i);
             continue;
@@ -124,7 +131,8 @@ export class LiftRiders {
         this.remember(set, a, i);
         const riders = set.load[i];
         if (riders <= 0) continue;
-        const dx = x - c.cam.x, dz = z - c.cam.z;
+        const dx = x - c.cam.x,
+          dz = z - c.cam.z;
         if (dx * dx + dz * dz > FAR * FAR) continue;
         m.fromArray(a, i * 16);
         const yaw = Math.atan2(fwd.x, fwd.z) + Math.PI; // our characters face -z
@@ -147,7 +155,8 @@ export class LiftRiders {
             const look = this.looks[(i * 5 + k * 11) % LOOKS];
             const lat = riders === 2 ? (k ? 0.38 : -0.38) : 0;
             seat.set(lat, -3.25, 0).applyMatrix4(m);
-            const gx = seat.x + fwd.x * 0.25, gz = seat.z + fwd.z * 0.25;
+            const gx = seat.x + fwd.x * 0.25,
+              gz = seat.z + fwd.z * 0.25;
             const gy = this.world.heightAt(gx, gz);
             const lod = lodFor(c, gx, gy, gz, FAR);
             if (lod < 0) continue;
@@ -171,7 +180,8 @@ export class LiftRiders {
 
   /** Keep the carrier's latest uphill grip position / heading, for unloading at the top. */
   private remember(set: CarrierSet, a: Float32Array, i: number): void {
-    const L = set.last, o = i * 7;
+    const L = set.last,
+      o = i * 7;
     L[o] = a[i * 16 + 12];
     L[o + 1] = a[i * 16 + 13];
     L[o + 2] = a[i * 16 + 14];
@@ -184,8 +194,11 @@ export class LiftRiders {
 
   /** The carrier just went over the top: if anyone could see it, its riders step off and ski away. */
   private dismount(c: Ctx, set: CarrierSet, i: number): void {
-    const L = set.last, o = i * 7;
-    const x = L[o], y = L[o + 1], z = L[o + 2];
+    const L = set.last,
+      o = i * 7;
+    const x = L[o],
+      y = L[o + 1],
+      z = L[o + 2];
     if (x === 0 && z === 0) return;
     if (unseen(c, x, y - 3, z, FAR + 10)) return; // nobody watching: they simply leave with the chair
     const riders = set.load[i];
@@ -193,11 +206,20 @@ export class LiftRiders {
       const chair = set.kind === "chair";
       const look = this.looks[chair ? (i * 7 + k * 13) % LOOKS : (i * 5 + k * 11) % LOOKS];
       const lat = chair ? -0.95 + (k * 1.9) / 3 + (riders < 4 ? 0.3 : 0) : riders === 2 ? (k ? 0.38 : -0.38) : 0;
-      const gx = x + L[o + 5] * lat, gz = z + L[o + 6] * lat;
+      const gx = x + L[o + 5] * lat,
+        gz = z + L[o + 6] * lat;
       this.off.push({
-        x: gx, y: chair ? y - 2.52 - HIP_H * look.scale + 0.06 : this.world.heightAt(gx, gz), z: gz,
-        fx: L[o + 3], fz: L[o + 4], rx: L[o + 5], rz: L[o + 6], side: lat * 0.5 + (hash01(i, k, 77) - 0.5) * 0.4,
-        t: 0, look, seed: i * 3.1 + k,
+        x: gx,
+        y: chair ? y - 2.52 - HIP_H * look.scale + 0.06 : this.world.heightAt(gx, gz),
+        z: gz,
+        fx: L[o + 3],
+        fz: L[o + 4],
+        rx: L[o + 5],
+        rz: L[o + 6],
+        side: lat * 0.5 + (hash01(i, k, 77) - 0.5) * 0.4,
+        t: 0,
+        look,
+        seed: i * 3.1 + k,
       });
     }
   }

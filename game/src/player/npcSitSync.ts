@@ -37,11 +37,18 @@ export function initNpcSitSync(o: { npcs: NpcSystem; net: Net; getState: () => S
     const w = weatherAt(((m - WORLD_EPOCH_MIN) * 1000) / TIME_SCALE - dbgOffset() + weather.offsetMs); // (as the live weather: real time + its debug offset)
     const season = wx.season?.id ?? null;
     const ev = eventAt(m, season);
-    return { snow: w.snow, wind: Math.hypot(w.windX, w.windZ), kind: ev && ev.phase !== "warning" ? ev.ev.kind : null, k: ev ? ev.k : 0, tempC: ev ? undefined : baseTemp(m, season) };
+    return {
+      snow: w.snow,
+      wind: Math.hypot(w.windX, w.windZ),
+      kind: ev && ev.phase !== "warning" ? ev.ev.kind : null,
+      k: ev ? ev.k : 0,
+      tempC: ev ? undefined : baseTemp(m, season),
+    };
   };
 
   // relay out: a small budget of our own under the room's quest limit (3/s shared with other quests)
-  let tok = 3, tokT = performance.now();
+  let tok = 3,
+    tokT = performance.now();
   const queue: number[][] = [];
   const pump = () => {
     const now = performance.now();

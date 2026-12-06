@@ -7,14 +7,45 @@ import * as THREE from "three";
 import type { World } from "../types";
 import { haloPoints } from "../world/lights";
 import {
-  bales, bumpAt, CARPET, D, FENCE_E, FENCE_MID, FENCE_S0, FENCE_S1, FENCE_W, FIRE, floods, GATE_S, HUT, KICKER, LANES, PATH_U, R, RACK,
-  RUNOUT_U0, RUNOUT_U1, SIGN, toWorld, TRAP_S, YAW_DOWN, BANK_S,
+  bales,
+  bumpAt,
+  CARPET,
+  D,
+  FENCE_E,
+  FENCE_MID,
+  FENCE_S0,
+  FENCE_S1,
+  FENCE_W,
+  FIRE,
+  floods,
+  GATE_S,
+  HUT,
+  KICKER,
+  LANES,
+  PATH_U,
+  R,
+  RACK,
+  RUNOUT_U0,
+  RUNOUT_U1,
+  SIGN,
+  toWorld,
+  TRAP_S,
+  YAW_DOWN,
+  BANK_S,
 } from "./site";
 
 const lam = (color: THREE.ColorRepresentation, extra: THREE.MeshLambertMaterialParameters = {}) => new THREE.MeshLambertMaterial({ color, ...extra });
 
 /** A canvas texture with centred text lines. */
-export function textTexture(lines: string[], w: number, h: number, bg: string, fg: string, font = "bold 44px sans-serif", border?: string): { tex: THREE.CanvasTexture; ctx: CanvasRenderingContext2D; draw: (l: string[]) => void } {
+export function textTexture(
+  lines: string[],
+  w: number,
+  h: number,
+  bg: string,
+  fg: string,
+  font = "bold 44px sans-serif",
+  border?: string,
+): { tex: THREE.CanvasTexture; ctx: CanvasRenderingContext2D; draw: (l: string[]) => void } {
   const cv = document.createElement("canvas");
   cv.width = w;
   cv.height = h;
@@ -34,7 +65,11 @@ export function textTexture(lines: string[], w: number, h: number, bg: string, f
     ctx.textBaseline = "middle";
     const lh = h / (ls.length + 0.4);
     ls.forEach((l, i) => {
-      const f = l.startsWith("#") ? font.replace(/(\d+)px/, (_, n) => `${Math.round(+n * 1.35)}px`) : l.startsWith("~") ? font.replace("bold ", "").replace(/(\d+)px/, (_, n) => `${Math.round(+n * 0.62)}px`) : font;
+      const f = l.startsWith("#")
+        ? font.replace(/(\d+)px/, (_, n) => `${Math.round(+n * 1.35)}px`)
+        : l.startsWith("~")
+          ? font.replace("bold ", "").replace(/(\d+)px/, (_, n) => `${Math.round(+n * 0.62)}px`)
+          : font;
       ctx.font = f;
       ctx.fillText(l.replace(/^[#~]/, ""), w / 2, lh * (i + 0.7), w * 0.94);
     });
@@ -51,7 +86,10 @@ export function tobogganGeo(): THREE.BufferGeometry {
   const sideL = new THREE.BoxGeometry(0.05, 0.14, 1.0).translate(-0.26, 0.11, 0.06);
   const sideR = sideL.clone().translate(0.52, 0, 0);
   const back = new THREE.BoxGeometry(0.52, 0.16, 0.05).translate(0, 0.12, 0.57);
-  const nose = new THREE.CylinderGeometry(0.2, 0.2, 0.52, 10, 1, false, 0, Math.PI / 2).rotateZ(Math.PI / 2).scale(1, 0.85, 0.9).translate(0, 0.21, -0.45);
+  const nose = new THREE.CylinderGeometry(0.2, 0.2, 0.52, 10, 1, false, 0, Math.PI / 2)
+    .rotateZ(Math.PI / 2)
+    .scale(1, 0.85, 0.9)
+    .translate(0, 0.21, -0.45);
   const handL = new THREE.BoxGeometry(0.06, 0.03, 0.16).translate(-0.29, 0.17, 0.2);
   const handR = handL.clone().translate(0.58, 0, 0);
   parts.push(tub, sideL, sideR, back, nose, handL, handR);
@@ -72,10 +110,12 @@ function mergeGeos(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
     n += q.getAttribute("position").count;
     return q;
   });
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3);
+  const pos = new Float32Array(n * 3),
+    nor = new Float32Array(n * 3);
   let o = 0;
   for (const g of flat) {
-    const p = g.getAttribute("position"), nn = g.getAttribute("normal");
+    const p = g.getAttribute("position"),
+      nn = g.getAttribute("normal");
     pos.set(p.array as Float32Array, o * 3);
     nor.set(nn.array as Float32Array, o * 3);
     o += p.count;
@@ -146,9 +186,14 @@ export class SledPool {
 
 /** Slope pitch / roll of something with heading `yaw` sitting on the ground at (x, z). */
 export function groundTilt(heightAt: (x: number, z: number) => number, x: number, z: number, yaw: number, len = 0.6): { pitch: number; roll: number } {
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-  const hf = heightAt(x + fx * len, z + fz * len) + bumpAt(x + fx * len, z + fz * len), hb = heightAt(x - fx * len, z - fz * len) + bumpAt(x - fx * len, z - fz * len);
-  const hr = heightAt(x + rx * 0.3, z + rz * 0.3), hl = heightAt(x - rx * 0.3, z - rz * 0.3);
+  const fx = -Math.sin(yaw),
+    fz = -Math.cos(yaw),
+    rx = Math.cos(yaw),
+    rz = -Math.sin(yaw);
+  const hf = heightAt(x + fx * len, z + fz * len) + bumpAt(x + fx * len, z + fz * len),
+    hb = heightAt(x - fx * len, z - fz * len) + bumpAt(x - fx * len, z - fz * len);
+  const hr = heightAt(x + rx * 0.3, z + rz * 0.3),
+    hl = heightAt(x - rx * 0.3, z - rz * 0.3);
   return { pitch: Math.atan2(hf - hb, 2 * len), roll: Math.atan2(hl - hr, 0.6) };
 }
 
@@ -175,7 +220,8 @@ export class HillView {
     const posts: THREE.Vector3[] = [];
     const panels: { a: THREE.Vector3; b: THREE.Vector3 }[] = [];
     for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
-      const s0 = u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0, s1 = u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1;
+      const s0 = u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0,
+        s1 = u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1;
       let prev: THREE.Vector3 | null = null;
       for (let s = s0; s <= s1 + 0.01; s += 3) {
         const p = at(s, u);
@@ -192,7 +238,10 @@ export class HillView {
     const netMat = lam("#ff6a13", { transparent: true, opacity: 0.82, side: THREE.DoubleSide, emissive: new THREE.Color("#3a1200") });
     const netGeo = new THREE.PlaneGeometry(1, 0.75);
     const netMesh = new THREE.InstancedMesh(netGeo, netMat, panels.length);
-    const q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pp = new THREE.Vector3();
+    const q = new THREE.Quaternion(),
+      e = new THREE.Euler(),
+      sc = new THREE.Vector3(),
+      pp = new THREE.Vector3();
     panels.forEach(({ a, b }, i) => {
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       e.set(0, Math.atan2(-(b.z - a.z), b.x - a.x), Math.atan2(b.y - a.y, len), "YZX");
@@ -215,7 +264,14 @@ export class HillView {
       p1.position.x = -1.9;
       const p2 = new THREE.Mesh(pole, pm);
       p2.position.x = 1.9;
-      const sign = textTexture([l.wild ? "KAMIKAZE" : "FAMILY", l.wild ? "~kicker ahead · no refunds" : "~gentle-ish"], 512, 128, l.wild ? "#b91c1c" : "#1d4ed8", "#ffffff", "bold 54px sans-serif");
+      const sign = textTexture(
+        [l.wild ? "KAMIKAZE" : "FAMILY", l.wild ? "~kicker ahead · no refunds" : "~gentle-ish"],
+        512,
+        128,
+        l.wild ? "#b91c1c" : "#1d4ed8",
+        "#ffffff",
+        "bold 54px sans-serif",
+      );
       const board = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 0.55), new THREE.MeshLambertMaterial({ map: sign.tex, side: THREE.DoubleSide }));
       board.position.y = 2.05;
       g.add(p1, p2, board);
@@ -286,8 +342,11 @@ export class HillView {
       this.carpetTex.wrapS = this.carpetTex.wrapT = THREE.RepeatWrapping;
       this.carpetTex.repeat.set(1, (CARPET.s0 - CARPET.s1) / 1.2);
       const n = Math.ceil((CARPET.s0 - CARPET.s1) / 2) + 1;
-      const pos: number[] = [], uv: number[] = [], idx: number[] = [];
-      const wpos: number[] = [], widx: number[] = [];
+      const pos: number[] = [],
+        uv: number[] = [],
+        idx: number[] = [];
+      const wpos: number[] = [],
+        widx: number[] = [];
       for (let i = 0; i < n; i++) {
         const s = CARPET.s0 + ((CARPET.s1 - CARPET.s0) * i) / (n - 1);
         for (const k of [-1, 1]) {
@@ -356,17 +415,22 @@ export class HillView {
 
     // ---- the kicker: a snow mesh on the terrain that follows bumpAt
     {
-      const ns = 14, nu = 8;
-      const pos: number[] = [], idx: number[] = [];
-      for (let i = 0; i <= ns; i++) for (let j = 0; j <= nu; j++) {
-        const s = KICKER.s0 - 0.5 + ((KICKER.s1 - KICKER.s0 + 1) * i) / ns, u = KICKER.u - KICKER.hw - 0.2 + ((2 * KICKER.hw + 0.4) * j) / nu;
-        const p = toWorld(s, u);
-        pos.push(p.x, h(p.x, p.z) + bumpAt(p.x, p.z) + 0.03, p.z);
-        if (i > 0 && j > 0) {
-          const a = (i - 1) * (nu + 1) + j - 1, b = a + nu + 1;
-          idx.push(a, b, a + 1, a + 1, b, b + 1);
+      const ns = 14,
+        nu = 8;
+      const pos: number[] = [],
+        idx: number[] = [];
+      for (let i = 0; i <= ns; i++)
+        for (let j = 0; j <= nu; j++) {
+          const s = KICKER.s0 - 0.5 + ((KICKER.s1 - KICKER.s0 + 1) * i) / ns,
+            u = KICKER.u - KICKER.hw - 0.2 + ((2 * KICKER.hw + 0.4) * j) / nu;
+          const p = toWorld(s, u);
+          pos.push(p.x, h(p.x, p.z) + bumpAt(p.x, p.z) + 0.03, p.z);
+          if (i > 0 && j > 0) {
+            const a = (i - 1) * (nu + 1) + j - 1,
+              b = a + nu + 1;
+            idx.push(a, b, a + 1, a + 1, b, b + 1);
+          }
         }
-      }
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
       g.setIndex(idx);
@@ -416,8 +480,21 @@ export class HillView {
       g.position.copy(c);
       g.rotation.y = YAW_DOWN + Math.PI - 0.5;
       const t = textTexture(
-        ["#KELKKAMÄKI", "LEVI SLEDGE HILL", "~1. Sit down. Gravity does the rest.", "~2. The run-out is not a picnic spot.", "~3. Adults on tubes: at own risk (and ours).", "~4. Steering is a rumour.", "~Management is not responsible for spines."],
-        768, 560, "#0f3b2e", "#f8f3e3", "bold 48px sans-serif", "#f8f3e3",
+        [
+          "#KELKKAMÄKI",
+          "LEVI SLEDGE HILL",
+          "~1. Sit down. Gravity does the rest.",
+          "~2. The run-out is not a picnic spot.",
+          "~3. Adults on tubes: at own risk (and ours).",
+          "~4. Steering is a rumour.",
+          "~Management is not responsible for spines.",
+        ],
+        768,
+        560,
+        "#0f3b2e",
+        "#f8f3e3",
+        "bold 48px sans-serif",
+        "#f8f3e3",
       );
       const board = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.9), new THREE.MeshLambertMaterial({ map: t.tex, side: THREE.DoubleSide }));
       board.position.y = 2.0;
@@ -430,7 +507,8 @@ export class HillView {
 
     // ---- speed trap: two posts, a banner over the lanes, a display board on the west post
     {
-      const a = at(TRAP_S, FENCE_W - 1.8), b = at(TRAP_S, FENCE_E + 1.8);
+      const a = at(TRAP_S, FENCE_W - 1.8),
+        b = at(TRAP_S, FENCE_E + 1.8);
       const pole = new THREE.CylinderGeometry(0.07, 0.07, 3.4, 6).translate(0, 1.7, 0);
       const pm = lam("#334155");
       const p1 = new THREE.Mesh(pole, pm);
@@ -522,7 +600,8 @@ export function hillSolids(): { x: number; z: number; hw: number; hd: number; ya
   const out: { x: number; z: number; hw: number; hd: number; yaw: number }[] = [];
   const yawAlong = Math.atan2(-D.z, D.x); // box local x along the hill
   for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
-    const s0 = u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0, s1 = u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1;
+    const s0 = u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0,
+      s1 = u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1;
     // in 12 m pieces (the obstacle grid likes small boxes)
     for (let s = s0; s < s1 - 0.01; s += 12) {
       const e = Math.min(s1, s + 12);

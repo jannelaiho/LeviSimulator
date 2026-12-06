@@ -80,7 +80,8 @@ export function handsToWire(m: HandMsg): number[] {
 export function handsFromWire(op: string, d: readonly unknown[]): HandMsg | null {
   if (op !== "pass" || d.length < 4) return null;
   const act = actName(Number(d[0]));
-  const v = Number(d[1]), f = Number(d[2]);
+  const v = Number(d[1]),
+    f = Number(d[2]);
   if (!act || !isInt(v, 0, VESSEL_MAX) || !isInt(f, -1, 4095)) return null;
   return { act, vessel: v as Vessel, face: f < 0 ? NaN : (f / 4096) * Math.PI * 2, pocket: (Number(d[3]) & HAND_POCKET) !== 0 };
 }

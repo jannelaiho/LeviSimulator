@@ -35,7 +35,11 @@ export class Cast {
   /** (intro2) the tours' people, seeded as src/tours/view.ts seeds them (same faces, same jackets) */
   tourLook(key: "guide" | "t1" | "t2" | "herder" | "aila"): Look {
     const T: Record<string, [number, Outfit, string | null, 0 | 1 | 2]> = {
-      guide: [4102, "ski", "#d9a400", 1], t1: [4103, "ski", null, 1], t2: [4104, "ski", null, 1], herder: [4105, "local", "#27425e", 2], aila: [4106, "local", "#2f5b3a", 0],
+      guide: [4102, "ski", "#d9a400", 1],
+      t1: [4103, "ski", null, 1],
+      t2: [4104, "ski", null, 1],
+      herder: [4105, "local", "#27425e", 2],
+      aila: [4106, "local", "#2f5b3a", 0],
     };
     let l = this.looks.get("tour-" + key);
     if (!l) {
@@ -77,10 +81,16 @@ export class Car {
   place(world: World, x: number, z: number, yaw: number, dist: number, steer = 0): void {
     const r = this.m.root;
     r.visible = true;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const L = 2.2, W = 0.8;
-    const yf = world.heightAt(x + fx * L, z + fz * L), yb = world.heightAt(x - fx * L, z - fz * L);
-    const yr = world.heightAt(x + rx * W, z + rz * W), yl = world.heightAt(x - rx * W, z - rz * W);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
+    const L = 2.2,
+      W = 0.8;
+    const yf = world.heightAt(x + fx * L, z + fz * L),
+      yb = world.heightAt(x - fx * L, z - fz * L);
+    const yr = world.heightAt(x + rx * W, z + rz * W),
+      yl = world.heightAt(x - rx * W, z - rz * W);
     r.position.set(x, (yf + yb + yr + yl) / 4, z);
     r.rotation.set(0, yaw, 0, "YXZ");
     this.m.body.rotation.set(Math.atan2(yf - yb, 2 * L), 0, Math.atan2(yr - yl, 2 * W) * 0.6, "XYZ");
@@ -124,7 +134,10 @@ export class BlueWash {
   private pos: THREE.BufferAttribute;
   private col: THREE.BufferAttribute;
   private static N = 24;
-  constructor(parent: THREE.Object3D, readonly R = 16) {
+  constructor(
+    parent: THREE.Object3D,
+    readonly R = 16,
+  ) {
     const N = BlueWash.N;
     const g = new THREE.PlaneGeometry(2 * R, 2 * R, N, N).rotateX(-Math.PI / 2);
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
@@ -132,7 +145,16 @@ export class BlueWash {
     this.col = g.attributes.color as THREE.BufferAttribute;
     this.pos.setUsage(THREE.DynamicDrawUsage);
     this.col.setUsage(THREE.DynamicDrawUsage);
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
     this.mesh = new THREE.Mesh(g, m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 2;
@@ -141,14 +163,18 @@ export class BlueWash {
   }
   /** centre (x, z) = the light bar, h = its height above the ground; yaw = the car's; t = shot time */
   place(height: (x: number, z: number) => number, x: number, z: number, yaw: number, t: number, gain = 1): void {
-    const N = BlueWash.N, R = this.R, step = (2 * R) / N;
+    const N = BlueWash.N,
+      R = this.R,
+      step = (2 * R) / N;
     const spin = t * 7.5 + yaw; // two lobes, half a turn apart
     const y0 = height(x, z);
     for (let j = 0; j <= N; j++)
       for (let i = 0; i <= N; i++) {
         const k = j * (N + 1) + i;
-        const lx = -R + i * step, lz = -R + j * step;
-        const px = x + lx, pz = z + lz;
+        const lx = -R + i * step,
+          lz = -R + j * step;
+        const px = x + lx,
+          pz = z + lz;
         this.pos.setXYZ(k, lx, height(px, pz) + 0.05 - y0, lz);
         const d = Math.hypot(lx, lz);
         const a = Math.atan2(lx, lz);
@@ -203,7 +229,8 @@ export class Deer {
     this.root.add(body, this.head);
     for (let k = 0; k < 4; k++) {
       const leg = new THREE.Mesh(g.leg, mat);
-      const front = k < 2, side = k % 2 ? 1 : -1;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
       leg.position.set(side * 0.17, 0.82, front ? -0.45 : 0.5);
       this.legs.push(leg);
       this.root.add(leg);
@@ -217,14 +244,16 @@ export class Deer {
   place(world: World, x: number, z: number, yaw: number, phase: number, v: number, graze: number, look: number, t: number): void {
     const r = this.root;
     r.visible = true;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     const pitch = Math.atan2(world.heightAt(x + fx, z + fz) - world.heightAt(x - fx, z - fz), 2);
     r.position.set(x, world.heightAt(x, z) + Math.abs(Math.sin(phase)) * 0.02 * v, z);
     r.rotation.set(Math.max(-0.4, Math.min(0.4, pitch)), yaw, 0, "YXZ");
     const chew = Math.sin(t * 6) * 0.03 * graze;
     this.head.rotation.set(-1.15 * graze + chew, look, 0, "YXZ");
     for (let k = 0; k < 4; k++) {
-      const front = k < 2, side = k % 2 ? 1 : -1;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
       const ph = phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
       this.legs[k].rotation.set(Math.sin(ph) * 0.45 * Math.min(1, v), 0, 0);
     }

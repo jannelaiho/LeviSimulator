@@ -80,7 +80,10 @@ const GRADE: GradeKey[] = [
 ];
 const INDOOR_KEY: GradeKey = [0, [0.95, 0.96, 1.06], [1.06, 1.0, 0.92], 1.08, [0.004, 0.002, 0.004]];
 
-const _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _f = new THREE.Vector3(), _Z = new THREE.Vector3(0, 0, 1);
+const _q = new THREE.Quaternion(),
+  _qi = new THREE.Quaternion(),
+  _f = new THREE.Vector3(),
+  _Z = new THREE.Vector3(0, 0, 1);
 
 export class Graphics {
   composer: EffectComposer | null = null;
@@ -102,7 +105,10 @@ export class Graphics {
   night = 0;
   spec: TierSpec;
 
-  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene) {
+  constructor(
+    private renderer: THREE.WebGLRenderer,
+    private scene: THREE.Scene,
+  ) {
     this.spec = quality.spec;
     this.applyTier();
     quality.onChange(() => {
@@ -178,10 +184,11 @@ export class Graphics {
         L.shadow.radius = 2.5;
       }
     }
-    if (was !== r.shadowMap.enabled) this.scene.traverse((o) => {
-      const m = (o as THREE.Mesh).material;
-      if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
-    });
+    if (was !== r.shadowMap.enabled)
+      this.scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        if (m) for (const mm of Array.isArray(m) ? m : [m]) mm.needsUpdate = true;
+      });
     this.flagT = 0;
   }
 
@@ -189,7 +196,7 @@ export class Graphics {
   applyStyle(): void {
     const s = this.spec;
     const c = this.composer;
-    const want = !!c && (s.outlines && stylePrefs.outlines || s.ao > 0 && stylePrefs.lighting);
+    const want = !!c && ((s.outlines && stylePrefs.outlines) || (s.ao > 0 && stylePrefs.lighting));
     if (want && !this.style) this.style = new StylePass(s.msaa);
     if (c && this.style) {
       const p0 = c.passes[0];
@@ -245,7 +252,10 @@ export class Graphics {
       if (!m.isMesh) return;
       const mat = m.material as THREE.Material;
       if (!mat || Array.isArray(mat)) return;
-      const lit = (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial || (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial || (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial;
+      const lit =
+        (mat as THREE.MeshLambertMaterial).isMeshLambertMaterial ||
+        (mat as THREE.MeshStandardMaterial).isMeshStandardMaterial ||
+        (mat as THREE.MeshPhongMaterial).isMeshPhongMaterial;
       if (!lit) return;
       if (!m.receiveShadow) {
         m.receiveShadow = true;
@@ -254,7 +264,15 @@ export class Graphics {
       const n = m.name;
       const big = m.geometry.boundingSphere ? m.geometry.boundingSphere.radius > 1500 : false;
       // userData.noShadow: opt-out for fine detail that would only cost shadow-pass time (town facade trim)
-      m.castShadow = !m.userData.noShadow && !mat.transparent && !big && n !== "terrain" && n !== "terrain-detail" && n !== "trees-impostor" && n !== "trees-mid" && (mat as THREE.MeshLambertMaterial).alphaTest === 0;
+      m.castShadow =
+        !m.userData.noShadow &&
+        !mat.transparent &&
+        !big &&
+        n !== "terrain" &&
+        n !== "terrain-detail" &&
+        n !== "trees-impostor" &&
+        n !== "trees-mid" &&
+        (mat as THREE.MeshLambertMaterial).alphaTest === 0;
     });
   }
 
@@ -264,7 +282,9 @@ export class Graphics {
     const x = Math.min(Math.max(1 - (Math.abs(h - 12) - 1.8) / 2.6, 0), 1);
     this.night = 1 - x * x * (3 - 2 * x);
     // (style) time-of-day grade: blend the neighbouring palette keys
-    let a = GRADE[0], b = GRADE[0], t = 0;
+    let a = GRADE[0],
+      b = GRADE[0],
+      t = 0;
     if (h <= GRADE[0][0] || h >= GRADE[GRADE.length - 1][0]) a = b = NIGHT_KEY;
     else
       for (let i = 0; i < GRADE.length - 1; i++)
@@ -336,7 +356,13 @@ export class Graphics {
       u.uAspect.value = innerWidth / innerHeight;
       u.uTime.value = (this.time * 60) % 1000;
       const n = outdoor ? this.night : 0.3;
-      const old: GradeKey = [0, [0.93 + (0.88 - 0.93) * n, 0.97 + (0.95 - 0.97) * n, 1.09 + (1.16 - 1.09) * n], [1.05 + 0.03 * n, 1.0, 0.95 - 0.05 * n], 1.1, [0, 0, 0]];
+      const old: GradeKey = [
+        0,
+        [0.93 + (0.88 - 0.93) * n, 0.97 + (0.95 - 0.97) * n, 1.09 + (1.16 - 1.09) * n],
+        [1.05 + 0.03 * n, 1.0, 0.95 - 0.05 * n],
+        1.1,
+        [0, 0, 0],
+      ];
       const gk = !this.spec.styleLight ? old : outdoor ? this.grade : INDOOR_KEY; // (style) old fixed day / night pair unless stylised
       (u.uLo.value as THREE.Vector3).fromArray(gk[1]);
       (u.uHi.value as THREE.Vector3).fromArray(gk[2]);

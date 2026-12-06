@@ -137,7 +137,8 @@ export class TourRemotes {
       const lead = Math.min(c.age, 1.6);
       const cap = c.phase === "out" || c.phase === "break" ? stopS : endS;
       for (let i = 0; i < 3; i++) {
-        const k = c.net[i], d = c.sleds[i];
+        const k = c.net[i],
+          d = c.sleds[i];
         // where it should be by now; never past the stop, never into the sled in front
         let want = k.s + (moving && c.hold <= 0 ? k.v * lead : 0);
         want = Math.min(want, i === 0 ? cap : c.sleds[i - 1].s - 5);

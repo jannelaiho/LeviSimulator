@@ -38,9 +38,29 @@ const DUCK: Partial<Record<Sfx, [number, number]>> = {
 };
 
 export type Sfx =
-  | "whoosh" | "brake" | "engine" | "siren" | "thud" | "splash" | "crunch" | "snore" | "shutter" | "bus" | "boom" | "wind" | "cheer" | "whoop" | "bark" | "bells" | "chime" | "rip"
+  | "whoosh"
+  | "brake"
+  | "engine"
+  | "siren"
+  | "thud"
+  | "splash"
+  | "crunch"
+  | "snore"
+  | "shutter"
+  | "bus"
+  | "boom"
+  | "wind"
+  | "cheer"
+  | "whoop"
+  | "bark"
+  | "bells"
+  | "chime"
+  | "rip"
   // (intro3) the jet: a passing roar (pitched on the score's A), the tyres, reverse thrust; and the game's own one-shots
-  | "jet" | "reverse" | "chirp" | "game";
+  | "jet"
+  | "reverse"
+  | "chirp"
+  | "game";
 
 export interface Cue {
   t: number;
@@ -100,7 +120,12 @@ export class IntroAudio {
   drift = 0;
   anchors = 0;
 
-  constructor(private cues: Cue[], private segs: MusicSeg[], env?: AudioEnv, score?: { notes: Note[]; sweeps: Sweep[] }) {
+  constructor(
+    private cues: Cue[],
+    private segs: MusicSeg[],
+    env?: AudioEnv,
+    score?: { notes: Note[]; sweeps: Sweep[] },
+  ) {
     this.cues.sort((a, b) => a.t - b.t);
     const e = audio.e;
     if (!env) {
@@ -198,7 +223,8 @@ export class IntroAudio {
   }
 
   private playNote(n: Note, when: number): void {
-    const ctx = this.ctx!, smp = this.bank!.get(n.id);
+    const ctx = this.ctx!,
+      smp = this.bank!.get(n.id);
     const src = ctx.createBufferSource();
     src.buffer = smp.buf;
     const rate = n.midi < 0 ? 1 : Math.pow(2, (n.midi - smp.base) / 12);
@@ -225,7 +251,8 @@ export class IntroAudio {
   }
 
   private startSeg(seg: MusicSeg, T: number): void {
-    const ctx = this.ctx!, bank = this.bank!;
+    const ctx = this.ctx!,
+      bank = this.bank!;
     const song = this.songs.get(seg)!;
     const player = new SongPlayer(ctx, bank);
     const gain = ctx.createGain();
@@ -271,16 +298,19 @@ export class IntroAudio {
     const out = this.out!;
     out.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
     const srcs = [...this.sources];
-    setTimeout(() => {
-      for (const s of srcs) {
-        try {
-          s.stop();
-        } catch {
-          /* already stopped */
+    setTimeout(
+      () => {
+        for (const s of srcs) {
+          try {
+            s.stop();
+          } catch {
+            /* already stopped */
+          }
         }
-      }
-      out.disconnect();
-    }, (fade + 0.8) * 1000);
+        out.disconnect();
+      },
+      (fade + 0.8) * 1000,
+    );
     this.ctx = null;
   }
 
@@ -293,7 +323,8 @@ export class IntroAudio {
     const dk = c.duck ?? DUCK[c.sfx];
     if (dk && this.duck) {
       // the score steps back for the hits (a quick dip, a slower recovery)
-      const g = this.duck.gain, hold = dk[0] || dur;
+      const g = this.duck.gain,
+        hold = dk[0] || dur;
       g.setTargetAtTime(dk[1], Math.max(this.ctx!.currentTime, when - 0.04), 0.025);
       g.setTargetAtTime(1, when + hold, 0.22);
     }
@@ -318,7 +349,11 @@ export class IntroAudio {
         w.gain.setValueAtTime(0.0001, when);
         w.gain.exponentialRampToValueAtTime(0.06 * v, pass);
         w.gain.exponentialRampToValueAtTime(0.0001, when + dur);
-        for (const [f, k] of [[880, 1], [1760, 0.5], [220, 2]] as const) {
+        for (const [f, k] of [
+          [880, 1],
+          [1760, 0.5],
+          [220, 2],
+        ] as const) {
           const o = this.osc(k === 2 ? "sawtooth" : "sine", f * 1.04, when, dur, k === 2 ? this.filter("lowpass", 500, 1, w) : w);
           o.frequency.setValueAtTime(f * 1.04, pass - 0.1);
           o.frequency.exponentialRampToValueAtTime(f * 0.94, pass + 0.25);
@@ -451,7 +486,10 @@ export class IntroAudio {
         break;
       }
       case "shutter": {
-        for (const [dt, f] of [[0, 3500], [0.07, 2200]] as const) {
+        for (const [dt, f] of [
+          [0, 3500],
+          [0.07, 2200],
+        ] as const) {
           const g = this.gain(out);
           this.env(g, when + dt, 0.6 * v, 0.001, 0.035);
           this.noiseSrc(when + dt, 0.06, this.filter("bandpass", f, 1.5, g));

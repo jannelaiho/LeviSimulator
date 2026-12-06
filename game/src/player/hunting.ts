@@ -43,8 +43,16 @@ const PROTECTED_HEAT: Partial<Record<AnimalKind, number>> = { wolverine: 92, owl
 /** kg of meat a carcass gives (the fox: a pelt, no meat) */
 const MEAT: Partial<Record<AnimalKind, number>> = { hare: 2.2, ptarmigan: 0.4, capercaillie: 2.6 };
 const NAME: Record<AnimalKind, string> = {
-  hare: "mountain hare", fox: "red fox", ptarmigan: "willow ptarmigan", capercaillie: "capercaillie", jay: "Siberian jay",
-  squirrel: "red squirrel", owl: "owl", wolverine: "wolverine", raven: "raven", dog: "hunting dog",
+  hare: "mountain hare",
+  fox: "red fox",
+  ptarmigan: "willow ptarmigan",
+  capercaillie: "capercaillie",
+  jay: "Siberian jay",
+  squirrel: "red squirrel",
+  owl: "owl",
+  wolverine: "wolverine",
+  raven: "raven",
+  dog: "hunting dog",
 };
 const CARD_PRICE = 25;
 const PERMIT_PRICE = 15;
@@ -53,9 +61,27 @@ const MOOSE_PRICE = 60;
 const MEAT_EURO = 12;
 
 const CHEERS = ["Hyvä! Clean shot.", "Nice. The dog says thank you.", "That's dinner. Well done.", "Kippis later. Good shot.", "Hyvä laukaus! (Good shot!)"];
-const FOUND = ["Dog's got something. Quiet now.", "Slowly. Let the dog hold it.", "There, past the spruce. Yours if you want it.", "Safe angle first. Then shoot.", "Breathe out. Then squeeze."];
-const QUIET = ["Keep the line. Eight metres.", "Never swing through the line.", "Orange on? Good.", "If you're not sure what it is, it's a no.", "Backstop. Always the backstop.", "Walk quieter. You sound like a snowmobile."];
-const ANGRY = ["HEY! That's protected! Put the gun DOWN.", "Perkele! Do you know what that costs?!", "We'll be calling that in. Sorry. Not sorry.", "That's not hunting. That's a crime with snow on it."];
+const FOUND = [
+  "Dog's got something. Quiet now.",
+  "Slowly. Let the dog hold it.",
+  "There, past the spruce. Yours if you want it.",
+  "Safe angle first. Then shoot.",
+  "Breathe out. Then squeeze.",
+];
+const QUIET = [
+  "Keep the line. Eight metres.",
+  "Never swing through the line.",
+  "Orange on? Good.",
+  "If you're not sure what it is, it's a no.",
+  "Backstop. Always the backstop.",
+  "Walk quieter. You sound like a snowmobile.",
+];
+const ANGRY = [
+  "HEY! That's protected! Put the gun DOWN.",
+  "Perkele! Do you know what that costs?!",
+  "We'll be calling that in. Sorry. Not sorry.",
+  "That's not hunting. That's a crime with snow on it.",
+];
 const SELFIE_KILL = [
   "Frostagram: you, proudly, with your %s. The comments are 50% 'respect', 50% 'murderer', 100% Finnish uncles saying 'pieni'.",
   "Frostagram: trophy shot with the %s. Someone's grandad comments 'Hyvä poika'. It's not your grandad.",
@@ -88,17 +114,19 @@ export class HuntGlue {
   /** tests / debug: the last verdicts */
   readonly log: string[] = [];
 
-  constructor(private o: {
-    npcs: NpcSystem;
-    guns: GunGlue;
-    world: World;
-    blood: BloodFx;
-    commands: Command[];
-    getState: () => SimState;
-    toast: (text: string, kind: ToastKind) => void;
-    hudRoot: HTMLElement;
-    lastShot?: () => string | null;
-  }) {
+  constructor(
+    private o: {
+      npcs: NpcSystem;
+      guns: GunGlue;
+      world: World;
+      blood: BloodFx;
+      commands: Command[];
+      getState: () => SimState;
+      toast: (text: string, kind: ToastKind) => void;
+      hudRoot: HTMLElement;
+      lastShot?: () => string | null;
+    },
+  ) {
     try {
       const raw = localStorage.getItem("levisim.hunt");
       if (raw) Object.assign(this.d, JSON.parse(raw));
@@ -219,7 +247,11 @@ export class HuntGlue {
     this.heat(55, "killing someone's reindeer");
     this.lastKill = { kind: "reindeer", x: b.x, z: b.z, t: performance.now() / 1000 };
     this.log.push("kill reindeer");
-    this.say("You shot a reindeer. Every reindeer in Lapland belongs to someone, and that someone has a snowmobile, a cousin in the poliisi and a very long memory.", "bad", true);
+    this.say(
+      "You shot a reindeer. Every reindeer in Lapland belongs to someone, and that someone has a snowmobile, a cousin in the poliisi and a very long memory.",
+      "bad",
+      true,
+    );
     this.hunters(this.pick(ANGRY), b.x, b.z);
   }
 
@@ -268,9 +300,16 @@ export class HuntGlue {
     if (prot) {
       this.heat(prot, `killing a protected ${name}`);
       this.log.push(`protected ${k.kind}`);
-      if (!this.hunters(this.pick(ANGRY), k.x, k.z)) audio.play("dogHowl", { x: p.x + 300, y: p.y, z: p.z - 200 }, { gain: 0.4, ref: 80, delay: 1, reverb: 0.5 });
-      if (k.kind === "wolverine") this.say("You killed a wolverine. There are maybe 300 in all of Finland and now there are 299. This is a very serious crime. The poliisi are coming, and so is the newspaper.", "bad", true);
-      else if (k.kind === "jay") this.say("You killed a kuukkeli. The Siberian jay is protected, beloved, and was only ever after your makkara. Shame. Also: heat.", "bad", true);
+      if (!this.hunters(this.pick(ANGRY), k.x, k.z))
+        audio.play("dogHowl", { x: p.x + 300, y: p.y, z: p.z - 200 }, { gain: 0.4, ref: 80, delay: 1, reverb: 0.5 });
+      if (k.kind === "wolverine")
+        this.say(
+          "You killed a wolverine. There are maybe 300 in all of Finland and now there are 299. This is a very serious crime. The poliisi are coming, and so is the newspaper.",
+          "bad",
+          true,
+        );
+      else if (k.kind === "jay")
+        this.say("You killed a kuukkeli. The Siberian jay is protected, beloved, and was only ever after your makkara. Shame. Also: heat.", "bad", true);
       else this.say(`The ${name} is protected in Finland. That was not hunting, that was a crime. (+heat)` + how, "bad", true);
       return;
     }
@@ -279,7 +318,11 @@ export class HuntGlue {
       this.heat(26, "hunting without a licence");
       this.log.push(`nolicence ${k.kind}`);
       this.hunters("Where's your card? No card, no hunting. That's how it works here.", k.x, k.z);
-      this.say(`A ${name}, shot without a hunting licence. That's poaching. Erä-Pöllö (Ski Rental, back counter) sells the metsästyskortti, for next time. (+heat)`, "bad", true);
+      this.say(
+        `A ${name}, shot without a hunting licence. That's poaching. Erä-Pöllö (Ski Rental, back counter) sells the metsästyskortti, for next time. (+heat)`,
+        "bad",
+        true,
+      );
       return;
     }
     if (gun === "pistol") {
@@ -298,7 +341,8 @@ export class HuntGlue {
     this.say(
       overkill
         ? `A ${name}, with a hunting rifle. Legal. There's not a lot left to cook, mind. E to take it.`
-        : `A clean shot: one ${name}, legally, with a licence. E on it to take it.${k.hunt ? " The hunters nod. From Finns, that's a standing ovation." : ""}` + how,
+        : `A clean shot: one ${name}, legally, with a licence. E on it to take it.${k.hunt ? " The hunters nod. From Finns, that's a standing ovation." : ""}` +
+            how,
       "good",
       true,
     );
@@ -333,7 +377,11 @@ export class HuntGlue {
     const share = this.o.npcs.forest.joinedHunt() ? 1 : 0;
     this.d.meat = Math.round((this.d.meat + kg) * 10) / 10;
     this.save();
-    this.say(`You take the ${NAME[k.kind]}${scale}: ${kg.toFixed(1)} kg of game meat in your pack (${this.d.meat} kg).${off} Restaurant kitchens buy it; or grill some at a laavu fire.${share ? " The hunters show you how to dress it. You pretend you knew." : ""}`, "good", true);
+    this.say(
+      `You take the ${NAME[k.kind]}${scale}: ${kg.toFixed(1)} kg of game meat in your pack (${this.d.meat} kg).${off} Restaurant kitchens buy it; or grill some at a laavu fire.${share ? " The hunters show you how to dress it. You pretend you knew." : ""}`,
+      "good",
+      true,
+    );
     return true;
   }
 
@@ -353,8 +401,18 @@ export class HuntGlue {
       const moose = this.moosePermit;
       if (f.joinHunt(p.x, p.z, true, moose)) {
         this.log.push("joined");
-        this.hunters(moose ? "Moose permit? Good. Walk with us. When the dog has him, you'll hear it." : "Licence? Good. Walk with us, eight metres apart. Shoot only what the dog finds.", x, z);
-        this.say(`You join the hunting party.${moose ? " A moose drive today: wait for a clean shot at the bull, with a safe backstop." : ""} Walk with the line, keep the orange on, shoot only what the dog finds, never towards a person.`, "good", true);
+        this.hunters(
+          moose
+            ? "Moose permit? Good. Walk with us. When the dog has him, you'll hear it."
+            : "Licence? Good. Walk with us, eight metres apart. Shoot only what the dog finds.",
+          x,
+          z,
+        );
+        this.say(
+          `You join the hunting party.${moose ? " A moose drive today: wait for a clean shot at the bull, with a safe backstop." : ""} Walk with the line, keep the orange on, shoot only what the dog finds, never towards a person.`,
+          "good",
+          true,
+        );
       }
     } else if (e === "dogFound") {
       this.hunters(this.pick(FOUND), p.x, p.z);
@@ -371,7 +429,11 @@ export class HuntGlue {
       const st = this.o.getState().stats;
       st.warmth = Math.min(100, st.warmth + 15);
       st.fun += 10;
-      this.say(`You grill ${kg.toFixed(1)} kg of your own game over the laavu fire. The campers go quiet with respect, then ask for some. (+warmth +fun)`, "good", true);
+      this.say(
+        `You grill ${kg.toFixed(1)} kg of your own game over the laavu fire. The campers go quiet with respect, then ask for some. (+warmth +fun)`,
+        "good",
+        true,
+      );
     }
   }
 
@@ -395,10 +457,18 @@ export class HuntGlue {
       if (selfDefence) {
         this.heat(10, "shooting a bear (self-defence: reported)");
         reportScore("hunt.bear", b.kg, "it charged first"); // (scores) the only bear that counts
-        this.say(`The bear is down: ${fmtKg("bear", b.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`, "info", true);
+        this.say(
+          `The bear is down: ${fmtKg("bear", b.kg)} of it. Self-defence: you'll have to report it, and the paperwork will take longer than the bear did.`,
+          "info",
+          true,
+        );
       } else {
         this.heat(65, "poaching a bear");
-        this.say("You killed a bear without a permit. That is poaching, in a country that counts its bears one by one. The poliisi want a word. Several words.", "bad", true);
+        this.say(
+          "You killed a bear without a permit. That is poaching, in a country that counts its bears one by one. The poliisi want a word. Several words.",
+          "bad",
+          true,
+        );
         this.hunters(this.pick(ANGRY), p.x, p.z);
       }
     }
@@ -421,7 +491,11 @@ export class HuntGlue {
       reportScore("hunt.moose", m.kg, m.calf ? "a calf. Really?" : m.antlers ? "young bull" : ""); // (scores)
       this.hunters("HIRVI KAATUI! The moose is down! Peijaiset tonight!", m.x, m.z);
       audio.play("cheer", null, { gain: 0.5 });
-      this.say(`The ${m.calf ? "calf" : "moose"} is down: ${fmtKg("mooseBull", m.kg)}, clean and legal. The party cheers (quietly, they're Finnish), gets the tractor, and your share is ${kg} kg of meat (${this.d.meat} kg in your pack). (+fun)`, "good", true);
+      this.say(
+        `The ${m.calf ? "calf" : "moose"} is down: ${fmtKg("mooseBull", m.kg)}, clean and legal. The party cheers (quietly, they're Finnish), gets the tractor, and your share is ${kg} kg of meat (${this.d.meat} kg in your pack). (+fun)`,
+        "good",
+        true,
+      );
       return;
     }
     this.heat(this.moosePermit ? 40 : 60, this.moosePermit ? "shooting a moose outside the hunting party" : "poaching a moose");
@@ -442,11 +516,20 @@ export class HuntGlue {
     const s = this.o.getState();
     const extra: MenuEntry[] = [];
     if (sub === "rental counter" || sub === "rental") {
-      if (!this.licensed) extra.push({ kind: "action", id: "hunt:licence", label: this.d.card ? "Erä-Pöllö: day hunting permit (today)" : "Erä-Pöllö: metsästyskortti (hunting card) + day permit", price: this.d.card ? PERMIT_PRICE : CARD_PRICE });
-      else if (!this.moosePermit) extra.push({ kind: "action", id: "hunt:moose", label: "Erä-Pöllö: moose-hunt permit share (today, with a hunting party)", price: MOOSE_PRICE });
+      if (!this.licensed)
+        extra.push({
+          kind: "action",
+          id: "hunt:licence",
+          label: this.d.card ? "Erä-Pöllö: day hunting permit (today)" : "Erä-Pöllö: metsästyskortti (hunting card) + day permit",
+          price: this.d.card ? PERMIT_PRICE : CARD_PRICE,
+        });
+      else if (!this.moosePermit)
+        extra.push({ kind: "action", id: "hunt:moose", label: "Erä-Pöllö: moose-hunt permit share (today, with a hunting party)", price: MOOSE_PRICE });
     }
-    if (this.d.meat > 0 && this.restaurant(s, sub)) extra.push({ kind: "action", id: "hunt:sell", label: `Sell your game meat to the kitchen (${this.d.meat} kg, €${MEAT_EURO}/kg)` });
-    if (this.d.pelts > 0 && (sub === "rental counter" || sub === "rental")) extra.push({ kind: "action", id: "hunt:pelt", label: `Erä-Pöllö: sell ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""} (€20 each)` });
+    if (this.d.meat > 0 && this.restaurant(s, sub))
+      extra.push({ kind: "action", id: "hunt:sell", label: `Sell your game meat to the kitchen (${this.d.meat} kg, €${MEAT_EURO}/kg)` });
+    if (this.d.pelts > 0 && (sub === "rental counter" || sub === "rental"))
+      extra.push({ kind: "action", id: "hunt:pelt", label: `Erä-Pöllö: sell ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""} (€20 each)` });
     return extra.length ? [...extra, ...entries] : entries;
   }
   private restaurant(s: SimState, sub: string): boolean {
@@ -476,15 +559,23 @@ export class HuntGlue {
       this.d.permitDay = this.day(s);
       this.save();
       this.log.push("licence");
-      this.say(first
-        ? "Metsästyskortti + day permit, stamped. Game today: hare, ptarmigan, capercaillie, fox. Protected: wolverine, owls, jays, squirrels, ravens. Reindeer belong to someone. Bears: don't. Orange vest is free advice."
-        : "Day permit, stamped. Same rules as yesterday. The hares have been told.", "good", true);
+      this.say(
+        first
+          ? "Metsästyskortti + day permit, stamped. Game today: hare, ptarmigan, capercaillie, fox. Protected: wolverine, owls, jays, squirrels, ravens. Reindeer belong to someone. Bears: don't. Orange vest is free advice."
+          : "Day permit, stamped. Same rules as yesterday. The hares have been told.",
+        "good",
+        true,
+      );
     } else if (e.id === "hunt:moose") {
       if (!pay(MOOSE_PRICE)) return true;
       this.d.mooseDay = this.day(s);
       this.save();
       this.log.push("moose permit");
-      this.say("A share of the hunting club's moose permit, for today. Find the hunters in the woods (orange vests, a barking spitz) and join their line. A moose is shot by the party, never alone.", "good", true);
+      this.say(
+        "A share of the hunting club's moose permit, for today. Find the hunters in the woods (orange vests, a barking spitz) and join their line. A moose is shot by the party, never alone.",
+        "good",
+        true,
+      );
     } else if (e.id === "hunt:sell") {
       const eur = Math.round(this.d.meat * MEAT_EURO);
       st.money += eur;
@@ -494,7 +585,11 @@ export class HuntGlue {
       audio.play("cash", null, { gain: 0.6 });
     } else if (e.id === "hunt:pelt") {
       st.money += this.d.pelts * 20;
-      this.say(`Erä-Pöllö takes ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""}: €${this.d.pelts * 20}. "Nice winter coat," he says, about the fox.`, "good", true);
+      this.say(
+        `Erä-Pöllö takes ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""}: €${this.d.pelts * 20}. "Nice winter coat," he says, about the fox.`,
+        "good",
+        true,
+      );
       this.d.pelts = 0;
       this.save();
     }
@@ -510,7 +605,9 @@ export class HuntGlue {
     net.onQuest = (id, nick, op, qid, data) => {
       prev?.(id, nick, op, qid, data);
       if (qid !== HUNT_QID || op !== "mark" || id === net.selfId) return;
-      const x = Number(data[0]) / 100, z = Number(data[1]) / 100, k = ANIMAL_KINDS[Number(data[2])];
+      const x = Number(data[0]) / 100,
+        z = Number(data[1]) / 100,
+        k = ANIMAL_KINDS[Number(data[2])];
       const p = this.o.getState().player;
       if (!k || !Number.isFinite(x + z) || Math.hypot(x - p.x, z - p.z) > 250) return;
       this.o.npcs.forest.remoteKill(k, x, z);
@@ -526,7 +623,7 @@ export class HuntGlue {
     // a bear you shot before it ever charged you: no self-defence later
     for (const b of this.o.npcs.bears.list) {
       if (b.active && b.wound > 0 && !this.bearCharged.has(b)) this.bearShotFirst.add(b);
-      else if (!b.active) (this.bearCharged.delete(b), this.bearShotFirst.delete(b)); // (scores) gone: the next bear in this slot starts clean
+      else if (!b.active) this.bearCharged.delete(b), this.bearShotFirst.delete(b); // (scores) gone: the next bear in this slot starts clean
     }
     const show = !s.interior && (!!gun || !!f.joinedHunt() || (this.d.meat > 0 && f.stats.inWoods));
     const lic = this.licensed ? `licence <b>✓</b>${this.moosePermit ? " · moose <b>✓</b>" : ""}` : gun ? "no hunting licence" : "";
@@ -542,7 +639,14 @@ export class HuntGlue {
       const k = this.lastKill;
       const p = s.player;
       if (Math.hypot(k.x - p.x, k.z - p.z) < 12 && performance.now() / 1000 - k.t < 600) {
-        const name = k.kind === "reindeer" ? "someone's reindeer" : k.kind === "bear" ? "bear (the poliisi will also enjoy this photo)" : k.kind === "moose" ? "moose" : NAME[k.kind as AnimalKind] ?? k.kind;
+        const name =
+          k.kind === "reindeer"
+            ? "someone's reindeer"
+            : k.kind === "bear"
+              ? "bear (the poliisi will also enjoy this photo)"
+              : k.kind === "moose"
+                ? "moose"
+                : (NAME[k.kind as AnimalKind] ?? k.kind);
         this.say(this.pick(SELFIE_KILL).replace("%s", name), "good", true);
       }
     }

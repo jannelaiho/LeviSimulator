@@ -28,7 +28,8 @@ let idle = true;
 function idleLoop() {
   if (!idle) return;
   requestAnimationFrame(idleLoop);
-  const x = -1480, z = -1520;
+  const x = -1480,
+    z = -1520;
   camera.position.set(x, world.heightAt(x, z) + 30, z);
   camera.lookAt(-1245, world.heightAt(-1245, -1206), -1206);
   world.update(1 / 60, camera);

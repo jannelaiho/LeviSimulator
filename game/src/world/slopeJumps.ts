@@ -43,7 +43,11 @@ export class SlopeJumps {
   private grid = new Map<number, Jump[]>();
 
   /** (morejumps) `obstacleNear`: solid props already placed on / beside the runs (snow guns, signs…): keep landings clear */
-  constructor(private hf: Heightfield, f: WorldFeatures, obstacleNear?: (x: number, z: number, r: number) => boolean) {
+  constructor(
+    private hf: Heightfield,
+    f: WorldFeatures,
+    obstacleNear?: (x: number, z: number, r: number) => boolean,
+  ) {
     this.group.name = "slope-jumps";
     const lifts = f.lifts.map((l) => l.points);
     const ok = (x: number, z: number, minD: number) => {
@@ -60,11 +64,15 @@ export class SlopeJumps {
     // where NPC skiers stop, lift-top starts), other runs cutting across, lift lines (towers, queues) and buildings
     const ends = allRuns.flatMap((p) => [p.points[0], p.points[p.points.length - 1]]);
     const liftBottoms = f.lifts.map((l) => {
-      const a = l.points[0], b = l.points[l.points.length - 1];
+      const a = l.points[0],
+        b = l.points[l.points.length - 1];
       return hf.heightAt(a[0], a[1]) < hf.heightAt(b[0], b[1]) ? a : b;
     });
     const boxes = f.buildings.map((b) => {
-      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      let x0 = Infinity,
+        x1 = -Infinity,
+        z0 = Infinity,
+        z1 = -Infinity;
       for (const [x, z] of b.points) {
         x0 = Math.min(x0, x);
         x1 = Math.max(x1, x);
@@ -77,7 +85,8 @@ export class SlopeJumps {
       for (const [ex, ez] of ends) if (Math.hypot(ex - jx - dx * 20, ez - jz - dz * 20) < 45 || Math.hypot(ex - jx, ez - jz) < 45) return false;
       for (const [bx, bz] of liftBottoms) if (Math.hypot(bx - jx - dx * 20, bz - jz - dz * 20) < 80) return false;
       for (let d = -8; d <= 50; d += 5) {
-        const x = jx + dx * d, z = jz + dz * d;
+        const x = jx + dx * d,
+          z = jz + dz * d;
         for (const pts of lifts) if (distToPolyline(pts, x, z) < 14) return false;
         for (const [x0, x1, z0, z1] of boxes) if (x > x0 - hw - 4 && x < x1 + hw + 4 && z > z0 - hw - 4 && z < z1 + hw + 4) return false;
         if (d >= -2 && obstacleNear) for (let lat = -hw; lat <= hw; lat += hw) if (obstacleNear(x - dz * lat, z + dx * lat, 1.5)) return false;
@@ -107,11 +116,18 @@ export class SlopeJumps {
       const step = park ? 60 : novice ? 170 : SPACING;
       let station = 0;
       for (let s = park ? 60 : novice ? 110 : 90; s < len - 90 && this.jumps.length < MAX_JUMPS; s += step) {
-        const a = at(pts, s - 30), b = at(pts, s), c = at(pts, s + 35);
-        const ux = b[0] - a[0], uz = b[1] - a[1], ul = Math.hypot(ux, uz) || 1;
-        const dx = ux / ul, dz = uz / ul;
+        const a = at(pts, s - 30),
+          b = at(pts, s),
+          c = at(pts, s + 35);
+        const ux = b[0] - a[0],
+          uz = b[1] - a[1],
+          ul = Math.hypot(ux, uz) || 1;
+        const dx = ux / ul,
+          dz = uz / ul;
         // straight-ish run, in-run steep enough to carry speed, landing at least as steep, not a cliff
-        const ox = c[0] - b[0], oz = c[1] - b[1], ol = Math.hypot(ox, oz) || 1;
+        const ox = c[0] - b[0],
+          oz = c[1] - b[1],
+          ol = Math.hypot(ox, oz) || 1;
         if ((dx * ox + dz * oz) / ol < 0.94) continue;
         const inrun = (hf.heightAt(a[0], a[1]) - hf.heightAt(b[0], b[1])) / 30;
         const land = (hf.heightAt(b[0], b[1]) - hf.heightAt(c[0], c[1])) / 35;
@@ -125,16 +141,20 @@ export class SlopeJumps {
         // (morejumps) every other steep-run station is extra large, and so is a large one on a steep stretch of a red run
         const bigHill = p.difficulty === "intermediate" && inrun >= 0.22 && land >= 0.25;
         const main: SizeKey = novice ? "s" : steep ? (n % 2 === 1 ? "xl" : "l") : park ? "l" : n % 3 === 2 ? (bigHill ? "xl" : "l") : "m";
-        const x = b[0] - dz * sideSign * off, z = b[1] + dx * sideSign * off;
+        const x = b[0] - dz * sideSign * off,
+          z = b[1] + dx * sideSign * off;
         // (morejumps) the flight line must stay on the run: a bend would send you into the trees
         const lands = (jx: number, jz: number) =>
-          distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 && distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 && clearLine(p.points, jx, jz, dx, dz, 3);
+          distToPolyline(pts, jx + dx * 25, jz + dz * 25) < 11 &&
+          distToPolyline(pts, jx + dx * 45, jz + dz * 45) < 13 &&
+          clearLine(p.points, jx, jz, dx, dz, 3);
         if (!ok(x, z, 55) || !lands(x, z)) continue;
         this.jumps.push({ x, z, dx, dz, ...SIZE[main] });
         // a smaller one on the other side (not on novice runs: those keep one roller per station)
         if (!novice && this.jumps.length < MAX_JUMPS) {
           const second: SizeKey = main === "xl" ? "l" : main === "l" ? "m" : "s";
-          const x2 = b[0] + dz * sideSign * off, z2 = b[1] - dx * sideSign * off;
+          const x2 = b[0] + dz * sideSign * off,
+            z2 = b[1] - dx * sideSign * off;
           if (ok(x2, z2, 12) && lands(x2, z2)) this.jumps.push({ x: x2, z: z2, dx, dz, ...SIZE[second] });
         }
       }
@@ -173,9 +193,14 @@ export class SlopeJumps {
   }
 
   private buildMesh(): void {
-    const NA = 14, NL = 8; // segments along / across
-    const pos: number[] = [], col: number[] = [], idx: number[] = [];
-    const snow = new THREE.Color("#f4f8ff"), side = new THREE.Color("#dfe8f5"), dye = new THREE.Color("#ff6a1a");
+    const NA = 14,
+      NL = 8; // segments along / across
+    const pos: number[] = [],
+      col: number[] = [],
+      idx: number[] = [];
+    const snow = new THREE.Color("#f4f8ff"),
+      side = new THREE.Color("#dfe8f5"),
+      dye = new THREE.Color("#ff6a1a");
     for (const j of this.jumps) {
       const base = pos.length / 3;
       const hw = j.W / 2 + 0.6;
@@ -183,17 +208,19 @@ export class SlopeJumps {
         const d = -j.L + (j.L + 0.25) * (i / NA); // to just past the lip (vertical-ish face)
         for (let k = 0; k <= NL; k++) {
           const lat = -hw + (2 * hw * k) / NL;
-          const x = j.x + j.dx * d - j.dz * lat, z = j.z + j.dz * d + j.dx * lat;
+          const x = j.x + j.dx * d - j.dz * lat,
+            z = j.z + j.dz * d + j.dx * lat;
           const lipFace = d > 0;
           const h = lipFace ? 0 : shape(j, x, z);
           pos.push(x, this.hf.heightAt(x, z) + h + 0.02, z);
-          const c = (d > -0.45 && d <= 0 && Math.abs(lat) < j.W / 2) ? dye : Math.abs(lat) > j.W / 2 - 0.3 ? side : snow;
+          const c = d > -0.45 && d <= 0 && Math.abs(lat) < j.W / 2 ? dye : Math.abs(lat) > j.W / 2 - 0.3 ? side : snow;
           col.push(c.r, c.g, c.b);
         }
       }
       for (let i = 0; i < NA; i++)
         for (let k = 0; k < NL; k++) {
-          const a = base + i * (NL + 1) + k, b = a + NL + 1;
+          const a = base + i * (NL + 1) + k,
+            b = a + NL + 1;
           idx.push(a, a + 1, b, a + 1, b + 1, b);
         }
     }
@@ -213,7 +240,8 @@ export class SlopeJumps {
 
 /** Kicker height at (x, z): ramp rising to the lip, sloped side walls, sheer drop past the lip. */
 function shape(j: Jump, x: number, z: number, smooth = false): number {
-  const rx = x - j.x, rz = z - j.z;
+  const rx = x - j.x,
+    rz = z - j.z;
   let d = rx * j.dx + rz * j.dz; // + = past the lip
   if (smooth && d >= 0 && d < 0.6) d = -1e-3;
   if (d >= 0 || d <= -j.L) return 0;
@@ -243,10 +271,15 @@ function at(pts: Pt[], s: number): Pt {
 
 /** (morejumps) distance to a polyline and the unit direction of its nearest segment */
 function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; dz: number } {
-  let best = Infinity, bdx = 1, bdz = 0;
+  let best = Infinity,
+    bdx = 1,
+    bdz = 0;
   for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-    const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+    const [ax, az] = pts[i - 1],
+      [bx, bz] = pts[i];
+    const vx = bx - ax,
+      vz = bz - az,
+      l2 = vx * vx + vz * vz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
     const d = Math.hypot(ax + vx * t - x, az + vz * t - z);
     if (d < best) {
@@ -262,8 +295,11 @@ function nearestDir(pts: Pt[], x: number, z: number): { d: number; dx: number; d
 function distToPolyline(pts: Pt[], x: number, z: number): number {
   let best = Infinity;
   for (let i = 1; i < pts.length; i++) {
-    const [ax, az] = pts[i - 1], [bx, bz] = pts[i];
-    const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+    const [ax, az] = pts[i - 1],
+      [bx, bz] = pts[i];
+    const vx = bx - ax,
+      vz = bz - az,
+      l2 = vx * vx + vz * vz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
     best = Math.min(best, Math.hypot(ax + vx * t - x, az + vz * t - z));
   }

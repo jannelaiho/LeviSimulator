@@ -32,7 +32,10 @@ export function hideStoolProto(seed: number): Proto {
   const hide = r() < 0.5 ? HIDE : HIDE_L;
   return new Proto([
     pt(cyl(0.2, 0.23, 0.42, 7, 0, 0.21, 0), WOOD),
-    pt(deform(cyl(0.3, 0.27, 0.06, 7, 0, 0.44, 0), (v) => (v.y -= Math.max(0, Math.hypot(v.x, v.z) - 0.2) * 0.6)), hide),
+    pt(
+      deform(cyl(0.3, 0.27, 0.06, 7, 0, 0.44, 0), (v) => (v.y -= Math.max(0, Math.hypot(v.x, v.z) - 0.2) * 0.6)),
+      hide,
+    ),
     pt(lumpy(cyl(0.16, 0.2, 0.05, 6, 0.04, 0.49, -0.03), seed), SNOW),
   ]);
 }
@@ -69,7 +72,10 @@ export function lightPostProto(): Proto {
     pt(cyl(0.07, 0.09, 3.1, 6, 0, 1.55, 0), WOOD_D),
     pt(box(0.5, 0.06, 0.06, 0, 3.0, 0), WOOD_D),
     pt(cyl(0.1, 0.11, 0.08, 6, 0, 3.14, 0), SNOW),
-    pt(deform(sphere(0.45, 7, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.5, v.z)), SNOW2),
+    pt(
+      deform(sphere(0.45, 7, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.5, v.z)),
+      SNOW2,
+    ),
   ]);
 }
 
@@ -79,7 +85,14 @@ export function hotTubProto(): Proto {
   const n = 16;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
-    p.push(pt(box(0.42, 0.95, 0.07).rotateY(a).translate(Math.sin(a) * 1.02, 0.475, Math.cos(a) * 1.02), i % 2 ? WOOD : C("#7a5636")));
+    p.push(
+      pt(
+        box(0.42, 0.95, 0.07)
+          .rotateY(a)
+          .translate(Math.sin(a) * 1.02, 0.475, Math.cos(a) * 1.02),
+        i % 2 ? WOOD : C("#7a5636"),
+      ),
+    );
   }
   for (const y of [0.2, 0.75]) p.push(pt(new THREE.TorusGeometry(1.07, 0.025, 3, 16).rotateX(Math.PI / 2).translate(0, y, 0), DARK));
   p.push(pt(cyl(1.0, 1.0, 0.04, 16, 0, 0.82, 0), C("#2e6f7a"))); // water (bright teal so it reads at night too)
@@ -88,7 +101,12 @@ export function hotTubProto(): Proto {
   p.push(pt(box(0.9, 0.3, 0.5, 0, 0.15, 1.35), WOOD_L)); // step
   p.push(pt(lumpy(bx(0.95, 0.1, 0.5, 0, 0.33, 1.35, 0, 0, 0, [2, 1, 1]), 2), SNOW));
   p.push(pt(bx(1.7, 0.08, 1.3, -1.55, 0.62, 0.0, 0, 0, 1.15), WOOD_D)); // lid leaning on the side
-  p.push(pt(deform(sphere(1.6, 10, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.14, v.z)), SNOW2)); // trodden snow ring
+  p.push(
+    pt(
+      deform(sphere(1.6, 10, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.14, v.z)),
+      SNOW2,
+    ),
+  ); // trodden snow ring
   return new Proto(p);
 }
 
@@ -114,12 +132,39 @@ export function slideProto(paint: THREE.Color): Proto {
 /** Small outdoor rink: flat ice sheet (w x d) inside 0.55 m boards with a gate gap on the +z side (gap at x 0). */
 export function rinkProto(w: number, d: number, gate: number): Proto {
   const p: Part[] = [pt(box(w, 0.06, d, 0, 0.03, 0), ICE)];
-  const hb = 0.55, t = 0.1;
-  const BOARD = C("#f4f6f8"), CAP = C("#c8282e");
+  const hb = 0.55,
+    t = 0.1;
+  const BOARD = C("#f4f6f8"),
+    CAP = C("#c8282e");
   const side = (len: number, x: number, z: number, ry: number) => {
-    p.push(pt(box(len, hb, t).rotateY(ry).translate(x, hb / 2, z), BOARD));
-    p.push(pt(box(len + 0.02, 0.06, t + 0.04).rotateY(ry).translate(x, hb + 0.03, z), CAP));
-    p.push(pt(lumpy(bx(len, 0.18, 0.7, 0, 0.09, 0, 0, 0, 0, [Math.max(2, Math.round(len / 2)), 1, 1]).rotateY(ry).translate(x + (ry ? Math.sign(x) * 0.42 : 0), 0, z + (ry ? 0 : Math.sign(z) * 0.42)), 5, 0.12), SNOW)); // ploughed snow outside the boards
+    p.push(
+      pt(
+        box(len, hb, t)
+          .rotateY(ry)
+          .translate(x, hb / 2, z),
+        BOARD,
+      ),
+    );
+    p.push(
+      pt(
+        box(len + 0.02, 0.06, t + 0.04)
+          .rotateY(ry)
+          .translate(x, hb + 0.03, z),
+        CAP,
+      ),
+    );
+    p.push(
+      pt(
+        lumpy(
+          bx(len, 0.18, 0.7, 0, 0.09, 0, 0, 0, 0, [Math.max(2, Math.round(len / 2)), 1, 1])
+            .rotateY(ry)
+            .translate(x + (ry ? Math.sign(x) * 0.42 : 0), 0, z + (ry ? 0 : Math.sign(z) * 0.42)),
+          5,
+          0.12,
+        ),
+        SNOW,
+      ),
+    ); // ploughed snow outside the boards
   };
   side(w, 0, -d / 2, 0);
   const seg = (w - gate) / 2;
@@ -135,7 +180,13 @@ export function rinkProto(w: number, d: number, gate: number): Proto {
 /** World-space footprint pieces of rinkProto's boards in its frame: [lx, lz, hw, hd] each. */
 export function rinkBoards(w: number, d: number, gate: number): [number, number, number, number][] {
   const seg = (w - gate) / 2;
-  return [[0, -d / 2, w / 2, 0.08], [-(gate / 2 + seg / 2), d / 2, seg / 2, 0.08], [gate / 2 + seg / 2, d / 2, seg / 2, 0.08], [-w / 2, 0, 0.08, d / 2], [w / 2, 0, 0.08, d / 2]];
+  return [
+    [0, -d / 2, w / 2, 0.08],
+    [-(gate / 2 + seg / 2), d / 2, seg / 2, 0.08],
+    [gate / 2 + seg / 2, d / 2, seg / 2, 0.08],
+    [-w / 2, 0, 0.08, d / 2],
+    [w / 2, 0, 0.08, d / 2],
+  ];
 }
 
 /** Notice board on two posts with a snow-capped roof (village info board, no text). */
@@ -192,7 +243,10 @@ export function tarpCarProto(seed: number): Proto {
   const tarp = [C("#3a5f8a"), C("#5b6168"), C("#4a5a3a"), C("#7a7f86")][Math.floor(r() * 4)];
   const body = deform(new THREE.BoxGeometry(1.85, 0.8, 4.3, 3, 2, 6).translate(0, 0.75, 0), (v) => {
     const f = Math.abs(v.z) / 2.15;
-    if (v.y > 0.9) { v.x *= 1 - 0.18 * (v.y - 0.9) / 0.25; v.y += 0.45 * Math.max(0, 1 - Math.max(0, f - 0.25) * 2.2); }
+    if (v.y > 0.9) {
+      v.x *= 1 - (0.18 * (v.y - 0.9)) / 0.25;
+      v.y += 0.45 * Math.max(0, 1 - Math.max(0, f - 0.25) * 2.2);
+    }
     v.y -= 0.12 * f * f;
   });
   const p: Part[] = [pt(body, tarp)];
@@ -216,15 +270,26 @@ export function dryerProto(seed: number): Proto {
     for (let i = 0; i < 4; i++) p.push(pt(rod(arm((i / 4) * Math.PI * 2 + 0.4, d), arm(((i + 1) / 4) * Math.PI * 2 + 0.4, d), 0.006, 3), C("#e8e8e0")));
   const cols = [C("#c8d6e6"), C("#e6c8c8"), C("#f0ecd8"), C("#a8c0d8"), C("#d8b070"), C("#88a0c8")];
   for (let i = 0; i < 7; i++) {
-    const side = Math.floor(r() * 4), d = [0.6, 1.0, 1.35][Math.floor(r() * 3)], t = 0.2 + r() * 0.6;
-    const a0 = (side / 4) * Math.PI * 2 + 0.4, a1 = ((side + 1) / 4) * Math.PI * 2 + 0.4;
-    const A = arm(a0, d), B = arm(a1, d), P = A.clone().lerp(B, t);
+    const side = Math.floor(r() * 4),
+      d = [0.6, 1.0, 1.35][Math.floor(r() * 3)],
+      t = 0.2 + r() * 0.6;
+    const a0 = (side / 4) * Math.PI * 2 + 0.4,
+      a1 = ((side + 1) / 4) * Math.PI * 2 + 0.4;
+    const A = arm(a0, d),
+      B = arm(a1, d),
+      P = A.clone().lerp(B, t);
     const yaw = Math.atan2(B.x - A.x, B.z - A.z) + Math.PI / 2;
-    const w = 0.3 + r() * 0.35, h = 0.35 + r() * 0.4;
+    const w = 0.3 + r() * 0.35,
+      h = 0.35 + r() * 0.4;
     p.push(pt(bx(w, h, 0.03, P.x, P.y - h / 2, P.z, 0, yaw, (r() - 0.5) * 0.15), cols[Math.floor(r() * cols.length)]));
     p.push(pt(bx(w, 0.03, 0.05, P.x, P.y + 0.01, P.z, 0, yaw), SNOW)); // frost on the top edge
   }
-  p.push(pt(deform(sphere(0.5, 7, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.3, v.z)), SNOW2));
+  p.push(
+    pt(
+      deform(sphere(0.5, 7, 3), (v) => v.set(v.x, Math.max(v.y, 0) * 0.3, v.z)),
+      SNOW2,
+    ),
+  );
   return new Proto(p);
 }
 
@@ -246,7 +311,8 @@ export function iglooProto(seed: number): Proto {
   });
   const tunnel = new THREE.CylinderGeometry(0.55, 0.55, 1.0, 8, 1, false, -Math.PI / 2, Math.PI).rotateX(-Math.PI / 2).translate(0, 0, 1.4);
   const p: Part[] = [pt(dome, SNOW), pt(tunnel, SNOW2)];
-  for (const y of [0.35, 0.7, 1.0]) p.push(pt(new THREE.TorusGeometry(Math.sqrt(1.36 * 1.36 - y * y), 0.018, 3, 14).rotateX(Math.PI / 2).translate(0, y, 0), SNOW2));
+  for (const y of [0.35, 0.7, 1.0])
+    p.push(pt(new THREE.TorusGeometry(Math.sqrt(1.36 * 1.36 - y * y), 0.018, 3, 14).rotateX(Math.PI / 2).translate(0, y, 0), SNOW2));
   p.push(pt(new THREE.CircleGeometry(0.42, 8, 0, Math.PI).translate(0, 0.01, 1.905), C("#2a3442")));
   return new Proto(p);
 }
@@ -290,7 +356,7 @@ export function sledCoverProto(seed: number): Proto {
   const body = deform(new THREE.BoxGeometry(1.0, 0.75, 2.6, 2, 2, 5).translate(0, 0.55, -0.15), (v) => {
     const f = (v.z + 1.45) / 2.6;
     if (v.y > 0.6) v.y += 0.35 * Math.max(0, 1 - Math.abs(f - 0.55) * 3);
-    if (f > 0.85) v.y -= 0.25 * (f - 0.85) / 0.15;
+    if (f > 0.85) v.y -= (0.25 * (f - 0.85)) / 0.15;
     v.x *= 1 - 0.15 * Math.max(0, v.y - 0.6);
   });
   const p: Part[] = [pt(body, cover)];
@@ -306,13 +372,15 @@ export function sledCoverProto(seed: number): Proto {
 export function sculptureProto(seed: number): Proto {
   const p: Part[] = [pt(lumpy(bx(1.5, 0.45, 1.1, 0, 0.225, 0, 0, 0, 0, [3, 1, 2]), seed, 0.03), SNOW2)];
   const L = (g: THREE.BufferGeometry, s: number) => lumpy(g, s, 0.06);
-  if (seed % 2) { // bear
+  if (seed % 2) {
+    // bear
     p.push(pt(L(deform(sphere(0.55, 9, 6), (v) => v.set(v.x, v.y * 1.15, v.z * 0.9)).translate(0, 0.95, 0), seed), SNOW));
     p.push(pt(L(sphere(0.33, 8, 5, 0, 1.68, 0.05), seed + 1), SNOW));
     p.push(pt(sphere(0.13, 6, 4, 0, 1.62, 0.32), SNOW), pt(sphere(0.04, 5, 3, 0, 1.65, 0.45), DARK));
     for (const x of [-0.22, 0.22]) p.push(pt(sphere(0.1, 6, 4, x, 1.95, 0), SNOW), pt(sphere(0.035, 5, 3, x * 0.55, 1.76, 0.3), DARK));
     for (const x of [-0.3, 0.3]) p.push(pt(L(deform(sphere(0.2, 6, 4), (v) => v.set(v.x, v.y, v.z * 1.6)).translate(x, 0.55, 0.45), seed + 3), SNOW));
-  } else { // reindeer
+  } else {
+    // reindeer
     p.push(pt(L(deform(sphere(0.5, 9, 6), (v) => v.set(v.x * 0.75, v.y * 0.75, v.z * 1.35)).translate(0, 1.0, 0), seed), SNOW));
     for (const x of [-0.22, 0.22]) for (const z of [-0.4, 0.4]) p.push(pt(cyl(0.08, 0.1, 0.6, 6, x, 0.6, z), SNOW));
     p.push(pt(rod(V(0, 1.1, 0.55), V(0, 1.55, 0.8), 0.14, 6), SNOW));
@@ -329,12 +397,30 @@ export function sculptureProto(seed: number): Proto {
 
 /** Half-buried drift (for an abandoned pulkka / sledge). */
 export function driftProto(seed: number): Proto {
-  return new Proto([pt(lumpy(deform(sphere(0.7, 8, 3), (v) => v.set(v.x * 1.1, Math.max(v.y, 0) * 0.32, v.z * 0.8)), seed, 0.1), SNOW)]);
+  return new Proto([
+    pt(
+      lumpy(
+        deform(sphere(0.7, 8, 3), (v) => v.set(v.x * 1.1, Math.max(v.y, 0) * 0.32, v.z * 0.8)),
+        seed,
+        0.1,
+      ),
+      SNOW,
+    ),
+  ]);
 }
 
 /** Low ploughed bank along a path edge (2.6 x 0.9 m, 0.35 m high), long side along x. */
 export function lowBankProto(seed: number): Proto {
-  return new Proto([pt(lumpy(deform(sphere(1, 8, 3), (v) => v.set(v.x * 1.3, Math.max(v.y, 0) * 0.35, v.z * 0.45)), seed, 0.12), SNOW)]);
+  return new Proto([
+    pt(
+      lumpy(
+        deform(sphere(1, 8, 3), (v) => v.set(v.x * 1.3, Math.max(v.y, 0) * 0.35, v.z * 0.45)),
+        seed,
+        0.12,
+      ),
+      SNOW,
+    ),
+  ]);
 }
 
 /** Cheap snow lantern (lumilyhty, 0.95 m) for the long lantern rows; the candle glow is the yards.ts glow proto. */

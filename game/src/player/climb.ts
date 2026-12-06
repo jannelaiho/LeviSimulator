@@ -29,7 +29,15 @@ export class ClimbGlue {
   readonly stats = { seen: 0, extras: 0 };
 
   constructor(private o: ClimbOpts) {
-    (globalThis as { __climb?: unknown }).__climb = { glue: this, extra: climbExtra, shapes: (x: number, z: number, r = 3) => { const out: ClimbShape[] = []; const n = o.world.climbShapes?.(x, z, r, out) ?? 0; return out.slice(0, n).map((q) => ({ ...q })); } };
+    (globalThis as { __climb?: unknown }).__climb = {
+      glue: this,
+      extra: climbExtra,
+      shapes: (x: number, z: number, r = 3) => {
+        const out: ClimbShape[] = [];
+        const n = o.world.climbShapes?.(x, z, r, out) ?? 0;
+        return out.slice(0, n).map((q) => ({ ...q }));
+      },
+    };
   }
 
   /** test hook: runs once per fixed sim step, before it, after the extras are filled (e2e scripts move a vehicle / add a bus tick-exactly) */
@@ -62,7 +70,8 @@ export class ClimbGlue {
         } else continue;
         let id = this.ids.get(c);
         if (id === undefined) this.ids.set(c, (id = this.nextId++));
-        const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+        const fx = -Math.sin(c.yaw),
+          fz = -Math.cos(c.yaw);
         const off = (front - rear) / 2;
         const e = (climbExtra.list[n] ??= { id: 0, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
         n++;

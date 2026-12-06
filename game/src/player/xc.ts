@@ -83,7 +83,8 @@ export class XcGlue {
       priority: PRIORITY.event - 5,
       label: (s) => (this.nearStart(s) && !s.xc?.race ? (onXc(s) ? `Start the ${len} time trial` : "Latu time trial: put XC skis on first") : null),
       holdLabel: (s) => (this.nearStart(s) && !s.xc?.race && onXc(s) ? "Race Pappa Pertti (82)" : null),
-      at: () => { // (prompt2) competing targets: the start line (a kota seat you face wins)
+      at: () => {
+        // (prompt2) competing targets: the start line (a kota seat you face wins)
         const c = this.net.course;
         return c ? { x: c.start.x, z: c.start.z, r: 1.5 } : null;
       },
@@ -103,7 +104,8 @@ export class XcGlue {
         if (!k || s.player.mode === "drive" || s.player.mode === "inside") return null;
         return Math.hypot(s.player.x - k.x, s.player.z - k.z) < 7 ? `Hot blueberry juice by the fire (€${KOTA_PRICE})` : null;
       },
-      at: () => { // (prompt2) the fire
+      at: () => {
+        // (prompt2) the fire
         const k = this.net.kota;
         return k ? { x: k.x, z: k.z, r: 1 } : null;
       },
@@ -179,7 +181,10 @@ export class XcGlue {
       this.pdT = H.trail;
       const t = this.net.trails[H.trail];
       const c = this.net.course;
-      this.pd.name = c && c.trail === H.trail ? `Latu · ${t.name || "lit trail"} (${((2 * c.out) / 1000).toFixed(1)} km course)` : `Latu${t.name ? ` · ${t.name}` : " (XC trail)"}`;
+      this.pd.name =
+        c && c.trail === H.trail
+          ? `Latu · ${t.name || "lit trail"} (${((2 * c.out) / 1000).toFixed(1)} km course)`
+          : `Latu${t.name ? ` · ${t.name}` : " (XC trail)"}`;
     }
     return this.pd;
   }

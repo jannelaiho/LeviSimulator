@@ -119,7 +119,12 @@ export class NpcSystem {
     this.batch.sinkAt = fn;
   }
 
-  constructor(scene: THREE.Scene, private world: World, overlayParent: HTMLElement, seed = 1) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+    overlayParent: HTMLElement,
+    seed = 1,
+  ) {
     this.root.name = "npcs";
     this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);
@@ -149,8 +154,22 @@ export class NpcSystem {
     this.bubbles = new Bubbles(overlayParent);
     const v = new THREE.Vector3();
     this.ctx = {
-      world, rng: this.rng, batch: this.batch, time: 0, dt: 0, hour: 12, px: 0, py: 0, pz: 0, pyaw: 0, pmode: "walk",
-      cam: new THREE.Vector3(), frustum: this.frustum, bodies: [], obstacles: [], budget: 1,
+      world,
+      rng: this.rng,
+      batch: this.batch,
+      time: 0,
+      dt: 0,
+      hour: 12,
+      px: 0,
+      py: 0,
+      pz: 0,
+      pyaw: 0,
+      pmode: "walk",
+      cam: new THREE.Vector3(),
+      frustum: this.frustum,
+      bodies: [],
+      obstacles: [],
+      budget: 1,
       say: (text, x, y, z, small, who) => this.bubbles.say(text, v.set(x, y, z), { small, seconds: 2.4, who, prio: small ? 1 : 2 }), // (subtitles) who / prio
     };
     this.peds.onAmbient = (x, y, z, role) => {
@@ -221,7 +240,8 @@ export class NpcSystem {
     camera.updateMatrixWorld();
     // (popin) camera velocity (spawnHidden look-ahead) and cuts: a jump of > 60 m in one frame (teleport, respawn,
     // interiors) or the first frame lets the crowd fill at once (c.fill, ~0.6 s); otherwise NPCs only spawn unseen
-    const cx0 = c.cam.x, cz0 = c.cam.z;
+    const cx0 = c.cam.x,
+      cz0 = c.cam.z;
     c.cam.setFromMatrixPosition(camera.matrixWorld);
     const jump = Math.hypot(c.cam.x - cx0, c.cam.z - cz0);
     if (!this.camInit || jump > 60) {
@@ -272,12 +292,16 @@ export class NpcSystem {
 
   /** Automatic quality: shrink the NPC budget when frames are slow, grow it back with headroom. */
   private scaleQuality(): void {
-    if (typeof document !== "undefined" && document.hidden) { this.lastNow = 0; return; } // (bgtick) hidden-tab 10 Hz ticks are not slow frames
+    if (typeof document !== "undefined" && document.hidden) {
+      this.lastNow = 0;
+      return;
+    } // (bgtick) hidden-tab 10 Hz ticks are not slow frames
     const now = performance.now();
     const ft = this.lastNow ? now - this.lastNow : 16;
     this.lastNow = now;
     if (ft > 250) return; // tab switch / pause hitch
-    if (ft > 38) { // ~30 fps is acceptable: only thin the crowds below ~26 fps
+    if (ft > 38) {
+      // ~30 fps is acceptable: only thin the crowds below ~26 fps
       this.slowT += ft / 1000;
       this.fastT = 0;
     } else if (ft < 30) {
@@ -298,11 +322,14 @@ export class NpcSystem {
 
   /** Nearest NPC the player could talk to (in front of / very close to the player). */
   nearestTalkable(x: number, z: number, yaw: number, maxDist = 2.6): { body: Body; role: Role; label: string } | null {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    let best: Body | null = null, bd = Infinity;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    let best: Body | null = null,
+      bd = Infinity;
     for (const b of this.ctx.bodies) {
       if (!b.role || b.role === "driver" || b.fight) continue;
-      const dx = b.x - x, dz = b.z - z;
+      const dx = b.x - x,
+        dz = b.z - z;
       const d = Math.hypot(dx, dz);
       if (d > maxDist + b.r) continue;
       const facing = d < 1.2 ? 1 : (dx * fx + dz * fz) / (d || 1);
@@ -476,7 +503,8 @@ export class NpcSystem {
 
   /** Bystanders within `radius` of (x, z) flee; a couple of them shout one of `lines`. Returns how many reacted. */
   panic(x: number, z: number, radius: number, lines: readonly string[], except?: Body | null): number {
-    let n = 0, said = 0;
+    let n = 0,
+      said = 0;
     for (const b of this.ctx.bodies) {
       if (b === except || b.fight || b.r > 1.2 || b.role === "driver" || !b.role) continue;
       const d = Math.hypot(b.x - x, b.z - z);
@@ -485,7 +513,14 @@ export class NpcSystem {
       if (b.kind === "bouncer" || b.kind === "patrol") {
         if (said < 3) {
           said++;
-          this.ctx.say(b.kind === "patrol" ? (b.role === "police" ? "Poliisi! Nobody move!" : "Ski patrol! Nobody move!") : "Hey! HEY!", b.x, b.y + b.h + 0.3, b.z, true, b.role === "police" ? "Poliisi" : roleName(b.role)); // (subtitles) who
+          this.ctx.say(
+            b.kind === "patrol" ? (b.role === "police" ? "Poliisi! Nobody move!" : "Ski patrol! Nobody move!") : "Hey! HEY!",
+            b.x,
+            b.y + b.h + 0.3,
+            b.z,
+            true,
+            b.role === "police" ? "Poliisi" : roleName(b.role),
+          ); // (subtitles) who
         }
         continue;
       }
@@ -532,16 +567,22 @@ export class NpcSystem {
    * Gently push the player out of NPCs (walking/skiing only). Mutates p.x/p.z.
    * collide() keeps the result out of buildings. Returns true if pushed.
    */
-  pushPlayer(p: { x: number; z: number; mode: string; vx?: number; vz?: number }, dt: number, collide?: (x: number, z: number) => { x: number; z: number }): boolean {
+  pushPlayer(
+    p: { x: number; z: number; mode: string; vx?: number; vz?: number },
+    dt: number,
+    collide?: (x: number, z: number) => { x: number; z: number },
+  ): boolean {
     if (!this.enabled || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed")) return false;
     const R = 0.4;
     let pushed = false;
     if (!Number.isFinite(p.x + p.z)) return false;
-    const x0 = p.x, z0 = p.z;
+    const x0 = p.x,
+      z0 = p.z;
     for (const b of this.ctx.bodies) {
       if (b.fight?.mode === "down") continue;
       if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
-      let dx = p.x - b.x, dz = p.z - b.z;
+      let dx = p.x - b.x,
+        dz = p.z - b.z;
       const min = R + b.r;
       let d2 = dx * dx + dz * dz;
       if (d2 >= min * min) continue;
@@ -552,9 +593,11 @@ export class NpcSystem {
         d2 = 1e-8;
       }
       const d = Math.sqrt(d2);
-      const ix = dx / Math.max(d, 1e-4), iz = dz / Math.max(d, 1e-4);
+      const ix = dx / Math.max(d, 1e-4),
+        iz = dz / Math.max(d, 1e-4);
       const il = Math.hypot(ix, iz) || 1;
-      const nx = ix / il, nz = iz / il;
+      const nx = ix / il,
+        nz = iz / il;
       const overlap = min - Math.min(d, min);
       // soft but firm: resolve most of the overlap within a few frames (bodies squeeze a little, never
       // swallow you), exponential so it doesn't depend on frame rate

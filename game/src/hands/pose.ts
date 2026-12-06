@@ -94,7 +94,8 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     case "eat": {
       // up to the chest, then bites: up to the mouth (head dips to meet it), chew, down a little; then lower
       const n = bitesOf(a.style);
-      const b0 = 0.14, b1 = 0.86;
+      const b0 = 0.14,
+        b1 = 0.86;
       if (u < b0) arm = mix(_a, _rest, READY, smooth(u / b0));
       else if (u < b1) {
         const c = ((u - b0) / (b1 - b0)) * n;

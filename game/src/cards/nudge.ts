@@ -75,7 +75,8 @@ export class PackNudge {
     if (busy || (p.mode !== "walk" && p.mode !== "inside") || s.crime?.weapon || Math.hypot(p.vx, p.vz) > 3) return false;
     if (b && (b.heat > 0.5 || b.policeComing || b.downT > 0 || b.swing)) return false;
     if (this.hudRoot.classList.contains("pregame") || document.querySelector(".ph.show")) return false;
-    if ([...document.querySelectorAll<HTMLElement>(".mg, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none")) return false;
+    if ([...document.querySelectorAll<HTMLElement>(".mg, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none"))
+      return false;
     return true;
   }
 

@@ -113,7 +113,8 @@ export interface ShotSolve {
 
 /** Ray (o + d t) vs an upright cylinder at (cx, cz), radius r, from y0 to y1. Entry t (>= t0) or -1. */
 function rayCyl(o: THREE.Vector3, d: THREE.Vector3, t0: number, cx: number, y0: number, cz: number, r: number, y1: number): number {
-  const fx = o.x - cx, fz = o.z - cz;
+  const fx = o.x - cx,
+    fz = o.z - cz;
   const a = d.x * d.x + d.z * d.z;
   if (a < 1e-9) {
     // straight up / down
@@ -130,7 +131,8 @@ function rayCyl(o: THREE.Vector3, d: THREE.Vector3, t0: number, cx: number, y0: 
   if (tout < t0) return -1;
   if (tin < t0) tin = t0;
   // the segment inside the cylinder must cross the body's height span
-  const ya = o.y + d.y * tin, yb = o.y + d.y * tout;
+  const ya = o.y + d.y * tin,
+    yb = o.y + d.y * tout;
   if (Math.max(ya, yb) < y0 || Math.min(ya, yb) > y1) return -1;
   if (ya >= y0 && ya <= y1) return tin;
   // enters above / below and crosses into the span further in
@@ -222,7 +224,9 @@ export class GunGlue {
     this.group.name = "guns";
     o.scene.add(this.group);
     this.puffs = new SnowPuffs(this.group, (x, z) => o.world.heightAt(x, z));
-    this.flash = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: "#ffd9a0", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    this.flash = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glow(), color: "#ffd9a0", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+    );
     this.flash.visible = false;
     this.group.add(this.flash);
     // crosshair + rounds left (only while a gun is drawn)
@@ -239,7 +243,8 @@ export class GunGlue {
     document.addEventListener("mousedown", (e) => {
       if (e.button === 2 && locked() && this.drawn()) this.aimHeld = prefs.aimToggle ? !this.aimHeld : true; // (shoot) "Aim: hold / toggle"
       if (e.button === 0 && locked() && this.drawn()) this.triggerHeld = true;
-      if (e.button === 1 && locked() && this.drawn() && this.rig) { // (shoot) middle mouse: the other shoulder
+      if (e.button === 1 && locked() && this.drawn() && this.rig) {
+        // (shoot) middle mouse: the other shoulder
         e.preventDefault();
         this.swapShoulder();
       }
@@ -249,11 +254,15 @@ export class GunGlue {
       if (e.button === 0) this.triggerHeld = false;
     });
     // (shoot) the wheel while aiming the rifle: up = scope x4, again x8; down = back out
-    window.addEventListener("wheel", (e) => {
-      if (!locked() || this.aim < 0.5 || this.drawn() !== "rifle" || !e.deltaY) return;
-      if (e.deltaY < 0) this.scopeMag = this.scopeMag === 0 ? 4 : 8;
-      else this.scopeMag = this.scopeMag === 8 ? 4 : 0;
-    }, { passive: true });
+    window.addEventListener(
+      "wheel",
+      (e) => {
+        if (!locked() || this.aim < 0.5 || this.drawn() !== "rifle" || !e.deltaY) return;
+        if (e.deltaY < 0) this.scopeMag = this.scopeMag === 0 ? 4 : 8;
+        else this.scopeMag = this.scopeMag === 8 ? 4 : 0;
+      },
+      { passive: true },
+    );
     window.addEventListener("keydown", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true; // (shoot) hold your breath
       if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
@@ -306,7 +315,8 @@ export class GunGlue {
     const s = this.o.getState();
     const id = this.drawn(s);
     if (!id) return null;
-    const total = s.crime?.guns?.[id] ?? 0, mag = loadedRounds(s, id);
+    const total = s.crime?.guns?.[id] ?? 0,
+      mag = loadedRounds(s, id);
     return { mag, size: GUNS[id].mag, spare: total - mag, gun: id };
   }
 
@@ -446,7 +456,8 @@ export class GunGlue {
     const t0 = 0;
     if (this.aim < 0.3) p.yaw = Math.atan2(-dir.x, -dir.z); // from the hip: the body turns to the shot
     const spread = sol.spread;
-    const yawOut = Math.atan2(-dir.x, -dir.z), pitchOut = Math.asin(Math.max(-1, Math.min(1, dir.y)));
+    const yawOut = Math.atan2(-dir.x, -dir.z),
+      pitchOut = Math.asin(Math.max(-1, Math.min(1, dir.y)));
 
     // effects: flash, bang, echo, the bolt / pump
     this.muzzleFlash(muzzle, id === "flaregun" ? 0.5 : 0.9);
@@ -469,7 +480,10 @@ export class GunGlue {
     this.hunt?.shot(p.x, p.z, id, false); // (hunt) the whole wood hears it
 
     const hits: string[] = [];
-    let people = false, police = false, deer = false, bear = false;
+    let people = false,
+      police = false,
+      deer = false,
+      bear = false;
     let reach = 0; // (huntheat) how far (m, from the shooter) the farthest pellet / bullet got
     if (def.flare) {
       // (shoot) the flare leaves the muzzle toward the reticle's point
@@ -483,10 +497,13 @@ export class GunGlue {
         D.copy(dir);
         if (spread > 0) {
           // uniform-ish in a cone
-          const a = Math.random() * Math.PI * 2, r = spread * Math.sqrt(Math.random());
+          const a = Math.random() * Math.PI * 2,
+            r = spread * Math.sqrt(Math.random());
           const ux = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
           const uy = new THREE.Vector3().crossVectors(ux, dir).normalize();
-          D.addScaledVector(ux, Math.cos(a) * r).addScaledVector(uy, Math.sin(a) * r).normalize();
+          D.addScaledVector(ux, Math.cos(a) * r)
+            .addScaledVector(uy, Math.sin(a) * r)
+            .normalize();
         }
         const { t, hit } = this.cast(origin, D, t0, def.range, s);
         M.copy(origin).addScaledVector(D, t);
@@ -530,7 +547,9 @@ export class GunGlue {
         const fall = Math.max(0.25, 1 - e.d / Math.min(def.range, 150)); // pellets / bullets lose punch with distance ((shoot) the rifle's longer reach keeps its old falloff)
         const k = e.n * fall;
         const kind = b.kind as string;
-        const fx = D.x, fz = D.z, fl = Math.hypot(fx, fz) || 1;
+        const fx = D.x,
+          fz = D.z,
+          fl = Math.hypot(fx, fz) || 1;
         if (kind === "wild") {
           // (hunt) a small forest animal (src/npc/forestLife.ts): its own hit / death; src/player/hunting.ts judges it
           hits.push(`wild:${b.role ?? "animal"}`);
@@ -550,7 +569,8 @@ export class GunGlue {
         const big = kind === "bear" || kind === "moose";
         const mod: AttackMod = { range: 0, dmg: def.dmg * k * (big && id === "shotgun" ? 0.3 : 1), push: def.push * Math.min(1.6, k), burst: "" };
         const r = this.o.npcs.hitBody(b, fx / fl, fz / fl, mod);
-        if (kind === "bear" || kind === "moose") { // (moose) its own reaction (src/npc/moose.ts): it leaves
+        if (kind === "bear" || kind === "moose") {
+          // (moose) its own reaction (src/npc/moose.ts): it leaves
           bear = true;
           hits.push(kind);
           continue; // the bear decides what it thinks of that (src/npc bear)
@@ -584,7 +604,8 @@ export class GunGlue {
    */
   solve(s = this.o.getState(), id: GunId | null = this.drawn(s), out?: ShotSolve): ShotSolve | null {
     if (!id) return null;
-    const p = s.player, def = GUNS[id];
+    const p = s.player,
+      def = GUNS[id];
     const r = out ?? { o: new THREE.Vector3(), d: new THREE.Vector3(), at: new THREE.Vector3(), dist: 0, look: "none" as Hit["k"], spread: 0, assisted: false };
     r.o.set(p.x, p.y + 1.35, p.z);
     r.assisted = false;
@@ -618,7 +639,8 @@ export class GunGlue {
 
   /** (shoot) Cone half-angle now: from the hip .. aimed with aim 0..1, plus bloom with how fast you move. */
   spreadNow(s: SimState, id: GunId): number {
-    const p = s.player, def = GUNS[id];
+    const p = s.player,
+      def = GUNS[id];
     const a = Math.max(0, Math.min(1, this.aim));
     const aimed = def.spreadScope > 0 ? def.spreadAim + (def.spreadScope - def.spreadAim) * Math.min(1, this.scopeK) : def.spreadAim;
     return def.spreadHip + (aimed - def.spreadHip) * a + Math.min(def.bloomMax, def.bloom * Math.hypot(p.vx, p.vz));
@@ -630,7 +652,9 @@ export class GunGlue {
    * integrated into a torso yaw / arm pitch correction, so it converges on the aim point whatever the arm keyframes do.
    */
   private posePass(s: SimState, id: GunId | null, dt: number, paused: boolean): void {
-    const av = this.o.avatar.hold, p = s.player, rig = this.rig;
+    const av = this.o.avatar.hold,
+      p = s.player,
+      rig = this.rig;
     if (id !== this.poseGun) (this.poseGun = id), (this.adjY = this.adjP = 0);
     const k = Math.min(1, this.aim * 2);
     // legs: toward where you walk (backwards: facing the aim, stepping back), within ±1 rad
@@ -649,9 +673,15 @@ export class GunGlue {
       const m = this.o.view.muzzlePos(BM);
       const bd = m && this.o.view.barrelDir(BH);
       if (m && bd) {
-        const bx = bd.x, by = bd.y, bz = bd.z, bl = Math.hypot(bx, by, bz);
+        const bx = bd.x,
+          by = bd.y,
+          bz = bd.z,
+          bl = Math.hypot(bx, by, bz);
         const at = this.probeSol.at;
-        const wx = at.x - m.x, wy = at.y - m.y, wz = at.z - m.z, wl = Math.hypot(wx, wy, wz);
+        const wx = at.x - m.x,
+          wy = at.y - m.y,
+          wz = at.z - m.z,
+          wl = Math.hypot(wx, wy, wz);
         if (bl > 1e-3 && wl > 1.5) {
           const ey = wrapA(Math.atan2(-wx, -wz) - Math.atan2(-bx, -bz));
           const ep = Math.asin(wy / wl) - Math.asin(by / bl);
@@ -716,9 +746,14 @@ export class GunGlue {
   /** (shoot) Light assist: the body closest (by angle, within maxAng of the camera ray) up to maxD m; animals before people. */
   private assist(cam: THREE.Vector3, dir: THREE.Vector3, maxAng: number, maxD: number, maxT: number): THREE.Vector3 | null {
     if (maxAng <= 0.002) return null;
-    let best: THREE.Vector3 | null = null, ba = maxAng, bestAnimal = false;
+    let best: THREE.Vector3 | null = null,
+      ba = maxAng,
+      bestAnimal = false;
     const consider = (tx: number, ty: number, tz: number, animal: boolean) => {
-      const dx = tx - cam.x, dy = ty - cam.y, dz = tz - cam.z, d = Math.hypot(dx, dy, dz);
+      const dx = tx - cam.x,
+        dy = ty - cam.y,
+        dz = tz - cam.z,
+        d = Math.hypot(dx, dy, dz);
       const t = dx * dir.x + dy * dir.y + dz * dir.z;
       if (t <= 0 || t > maxT || Math.hypot(tx - this.o.getState().player.x, tz - this.o.getState().player.z) > maxD) return;
       const ang = Math.acos(Math.min(1, t / d));
@@ -734,14 +769,17 @@ export class GunGlue {
       const animal = k === "wild" || k === "deer" || k === "bear" || k === "moose" || b.role === "reindeer";
       consider(b.x, b.y + b.h * 0.6, b.z, animal);
     }
-    if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z, false);
+    if (this.net)
+      for (const r of this.net.remotes.map.values())
+        if (r.visible && r.cur && !r.cur.interior && (r.cur.mode === "walk" || r.cur.mode === "ski")) consider(r.held.x, r.held.y + 1.2, r.held.z, false);
     return best;
   }
 
   /** First thing along o + d t (t0..range). */
   private cast(o: THREE.Vector3, d: THREE.Vector3, t0: number, range: number, s: SimState, onlyLook = false): { t: number; hit: Hit } {
     const w = this.o.world;
-    let bestT = range, hit: Hit = { k: "none" };
+    let bestT = range,
+      hit: Hit = { k: "none" };
     if (!onlyLook) {
       // NPC bodies (people, kids, reindeer, bears, moving skiers)
       for (const b of this.o.npcs.hittables(HITTABLE)) {
@@ -791,12 +829,16 @@ export class GunGlue {
     const hl = Math.hypot(d.x, d.z);
     if (F && hl > 1e-4) {
       for (let a = t0; a < bestT; a += 40) {
-        const b = Math.min(bestT, a + 40), m = (a + b) / 2;
+        const b = Math.min(bestT, a + 40),
+          m = (a + b) / 2;
         F.eachShotTrunk(o.x + d.x * m, o.z + d.z * m, ((b - a) / 2) * hl + 0.05, (tx, tz, tr0, h) => {
           const tr = tr0 * 0.85;
           // a quick 2D miss test first, the terrain height only for trunks the ray passes
-          const fx = tx - o.x, fz = tz - o.z, along = (fx * d.x + fz * d.z) / (hl * hl);
-          const px = o.x + d.x * along - tx, pz = o.z + d.z * along - tz;
+          const fx = tx - o.x,
+            fz = tz - o.z,
+            along = (fx * d.x + fz * d.z) / (hl * hl);
+          const px = o.x + d.x * along - tx,
+            pz = o.z + d.z * along - tz;
           if (px * px + pz * pz > tr * tr) return;
           const g = w.heightAt(tx, tz);
           const t = rayCyl(o, d, t0, tx, g - 0.5, tz, tr, g - 0.35 + h * 0.9);
@@ -812,11 +854,14 @@ export class GunGlue {
     const pp = propPhysicsRegistry.current;
     let lastProp = -9;
     for (let t = Math.max(t0, 0.3); t < bestT; t += step) {
-      const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
+      const x = o.x + d.x * t,
+        y = o.y + d.y * t,
+        z = o.z + d.z * t;
       const g = w.heightAt(x, z);
       if (y <= g) {
         // refine between the last two samples
-        let lo = t - step, hi = t;
+        let lo = t - step,
+          hi = t;
         for (let i = 0; i < 6; i++) {
           const m = (lo + hi) / 2;
           if (o.y + d.y * m <= w.heightAt(o.x + d.x * m, o.z + d.z * m)) hi = m;
@@ -840,19 +885,28 @@ export class GunGlue {
 
   /** Ray vs a vehicle's oriented box (half length hl along its heading, half width hw, height h). */
   private rayBox(o: THREE.Vector3, d: THREE.Vector3, t0: number, cx: number, cy: number, cz: number, yaw: number, hl: number, hw: number, h: number): number {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw); // forward
-    const rx = -fz, rz = fx; // right
-    const ox = o.x - cx, oz = o.z - cz;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw); // forward
+    const rx = -fz,
+      rz = fx; // right
+    const ox = o.x - cx,
+      oz = o.z - cz;
     const lo = [ox * fx + oz * fz, ox * rx + oz * rz, o.y - cy];
     const ld = [d.x * fx + d.z * fz, d.x * rx + d.z * rz, d.y];
-    const lim = [[-hl, hl], [-hw, hw], [0.15, h]];
-    let tmin = t0, tmax = Infinity;
+    const lim = [
+      [-hl, hl],
+      [-hw, hw],
+      [0.15, h],
+    ];
+    let tmin = t0,
+      tmax = Infinity;
     for (let i = 0; i < 3; i++) {
       if (Math.abs(ld[i]) < 1e-9) {
         if (lo[i] < lim[i][0] || lo[i] > lim[i][1]) return -1;
         continue;
       }
-      let a = (lim[i][0] - lo[i]) / ld[i], b = (lim[i][1] - lo[i]) / ld[i];
+      let a = (lim[i][0] - lo[i]) / ld[i],
+        b = (lim[i][1] - lo[i]) / ld[i];
       if (a > b) [a, b] = [b, a];
       tmin = Math.max(tmin, a);
       tmax = Math.min(tmax, b);
@@ -861,15 +915,23 @@ export class GunGlue {
     return tmin;
   }
 
-  private hitVehicle(v: { x: number; z: number; yaw: number; dent?: number[]; cracked?: boolean } | null, at: THREE.Vector3, d: THREE.Vector3, first: boolean): void {
+  private hitVehicle(
+    v: { x: number; z: number; yaw: number; dent?: number[]; cracked?: boolean } | null,
+    at: THREE.Vector3,
+    d: THREE.Vector3,
+    first: boolean,
+  ): void {
     if (!first) return;
     const glass = at.y - this.o.world.heightAt(at.x, at.z) > 0.95;
     audio.play(glass ? "glass" : "clunk", { x: at.x, y: at.y, z: at.z }, { gain: 0.7, pitch: glass ? 1.1 : 1.5 });
     if (!v) return;
     // a light dent on the side it came from; a high hit cracks the windscreen
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const lx = at.x - v.x, lz = at.z - v.z;
-    const hf = lx * fx + lz * fz, hr = lx * -fz + lz * fx;
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const lx = at.x - v.x,
+      lz = at.z - v.z;
+    const hf = lx * fx + lz * fz,
+      hr = lx * -fz + lz * fx;
     const zone = Math.abs(hf) > Math.abs(hr) * 1.6 ? (hf > 0 ? 0 : 1) : hr > 0 ? 3 : 2;
     const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);
     dent[zone] = Math.min(1, dent[zone] + 0.04);
@@ -916,8 +978,11 @@ export class GunGlue {
       const n = pts.length;
       if (!n) return false;
       for (let i = closed ? 0 : 1; i < n; i++) {
-        const [ax, az] = pts[i === 0 ? n - 1 : i - 1], [bx, bz] = pts[i];
-        const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+        const [ax, az] = pts[i === 0 ? n - 1 : i - 1],
+          [bx, bz] = pts[i];
+        const dx = bx - ax,
+          dz = bz - az,
+          l2 = dx * dx + dz * dz;
         const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
         if (Math.hypot(ax + dx * t - x, az + dz * t - z) < r) return true;
       }
@@ -934,7 +999,18 @@ export class GunGlue {
     return "";
   }
 
-  private heat(s: SimState, id: GunId, people: boolean, police: boolean, deer: boolean, bear: boolean, hits: string[], dir?: THREE.Vector3, reach = 0, spread = 0): void {
+  private heat(
+    s: SimState,
+    id: GunId,
+    people: boolean,
+    police: boolean,
+    deer: boolean,
+    bear: boolean,
+    hits: string[],
+    dir?: THREE.Vector3,
+    reach = 0,
+    spread = 0,
+  ): void {
     const p = s.player;
     // (huntheat) was: a venue within 170 m OR anyone (walkers, skiers, other players) within 50 m = "Firing a gun in
     // the village", even deep in the forest. Now the place decides: in a settled place (village, houses, pistes,
@@ -942,15 +1018,26 @@ export class GunGlue {
     // a shot that endangers somebody (close to the line of fire) is.
     const place = s.interior ? "village" : this.place(p.x, p.z);
     const village = place === "village";
-    let near = 0, crowd = 0;
+    let near = 0,
+      crowd = 0;
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.r > 1.2 || (b.kind as string) === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "deer") continue;
+      if (
+        !b.role ||
+        b.role === "driver" ||
+        b.role === "reindeer" ||
+        b.r > 1.2 ||
+        (b.kind as string) === "bear" ||
+        b.kind === "moose" /* (moose) */ ||
+        b.kind === "deer"
+      )
+        continue;
       if (b.kind === "wild" || b.role === "hunter" || b.role === "dog") continue; // (hunt) animals, the hunting party and its spitz (src/player/hunting.ts has their opinion)
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < (id === "flaregun" ? 25 : 50)) near++;
       if (d < 35) crowd++;
     }
-    if (this.net) for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
+    if (this.net)
+      for (const r of this.net.remotes.map.values()) if (r.visible && r.cur && !r.cur.interior && Math.hypot(r.held.x - p.x, r.held.z - p.z) < 60) near++;
     // (huntheat) a crowd (a dozen people within 35 m: a forest party, a race) makes any place a public one
     const settled = place !== "" || crowd >= 12;
     const heard = settled && (village || near > 0);
@@ -960,19 +1047,50 @@ export class GunGlue {
       this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger }; // (huntheat) place / danger: tests / debug
     };
     if (heard || danger) this.o.npcs.panic(p.x, p.z, id === "flaregun" ? 20 : 45, SHOUTS);
-    if (police) return fire({ heat: "escalate", reason: "Shooting at a poliisi officer", text: "★★★ You shot a poliisi officer. Every patrol in Lapland is on its way. This will not end with a pulla." }, "escalate");
-    if (people) return fire({ heat: "escalate", reason: "Shooting people", text: "★★★ You shot someone. In Lapland. The poliisi are coming, and they are not coming for a chat." }, "escalate");
+    if (police)
+      return fire(
+        {
+          heat: "escalate",
+          reason: "Shooting at a poliisi officer",
+          text: "★★★ You shot a poliisi officer. Every patrol in Lapland is on its way. This will not end with a pulla.",
+        },
+        "escalate",
+      );
+    if (people)
+      return fire(
+        { heat: "escalate", reason: "Shooting people", text: "★★★ You shot someone. In Lapland. The poliisi are coming, and they are not coming for a chat." },
+        "escalate",
+      );
     if (id === "flaregun") {
       if (heard) return fire({ heat: 40, reason: "firing a signal flare in the village" }, "heat");
-      return fire({ text: this.wildMsg ? undefined : "A red star climbs over the fell. Somewhere, mountain rescue sighs and puts the kettle on." }, this.wild());
+      return fire(
+        { text: this.wildMsg ? undefined : "A red star climbs over the fell. Somewhere, mountain rescue sighs and puts the kettle on." },
+        this.wild(),
+      );
     }
-    if (heard) return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
+    if (heard)
+      return fire({ heat: "escalate", reason: "Firing a gun in the village", text: "★★★ BANG. The whole village heard that. So did the poliisi." }, "escalate");
     // (huntheat) anywhere: a shot past someone (or right beside them) is reckless endangerment
-    if (danger) return fire({ heat: "escalate", reason: "Endangering people with a gun", text: "★★★ That shot went a few metres past a person. Reckless endangerment: the poliisi are on their way." }, "escalate");
-    if (deer) return fire({ heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer in Lapland belongs to someone. That someone will hear about this." }, "heat");
+    if (danger)
+      return fire(
+        {
+          heat: "escalate",
+          reason: "Endangering people with a gun",
+          text: "★★★ That shot went a few metres past a person. Reckless endangerment: the poliisi are on their way.",
+        },
+        "escalate",
+      );
+    if (deer)
+      return fire(
+        { heat: 30, reason: "shooting someone's reindeer", text: "Every reindeer in Lapland belongs to someone. That someone will hear about this." },
+        "heat",
+      );
     void bear; // a bear: self-defence, as far as anyone out here is concerned
     if (this.hunt?.quiet(hits)) return fire({}, "hunt"); // (hunt) src/player/hunting.ts had its say
-    return fire({ text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." }, this.wild());
+    return fire(
+      { text: this.wildMsg ? undefined : "The shot rolls off the fell and comes back twice. Somewhere, a dog barks. Nobody else cares." },
+      this.wild(),
+    );
   }
 
   /**
@@ -983,10 +1101,14 @@ export class GunGlue {
   private endangers(x: number, z: number, dir: THREE.Vector3, reach: number, spread: number): string {
     const l = Math.hypot(dir.x, dir.z);
     if (l < 0.2) return ""; // straight up / down
-    const fx = dir.x / l, fz = dir.z / l, end = reach + 5;
-    let along = 0, side = 0;
+    const fx = dir.x / l,
+      fz = dir.z / l,
+      end = reach + 5;
+    let along = 0,
+      side = 0;
     const close = (bx: number, bz: number): boolean => {
-      const dx = bx - x, dz = bz - z;
+      const dx = bx - x,
+        dz = bz - z;
       along = dx * fx + dz * fz;
       side = Math.abs(dx * fz - dz * fx);
       if (along < 1 || along > end) return false; // beside / behind the shooter is where a hunting partner stands
@@ -995,7 +1117,19 @@ export class GunGlue {
     };
     const who = (role: string) => `${role} ${along.toFixed(1)} m ahead, ${side.toFixed(1)} m off the line`;
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.role === "dog" || b.role === "game" || b.r > 1.2 || b.kind === "wild" || b.kind === "deer" || b.kind === "moose" || (b.kind as string) === "bear") continue;
+      if (
+        !b.role ||
+        b.role === "driver" ||
+        b.role === "reindeer" ||
+        b.role === "dog" ||
+        b.role === "game" ||
+        b.r > 1.2 ||
+        b.kind === "wild" ||
+        b.kind === "deer" ||
+        b.kind === "moose" ||
+        (b.kind as string) === "bear"
+      )
+        continue;
       if ((b as { active?: boolean }).active === false) continue;
       if (close(b.x, b.z)) return who(b.role);
     }
@@ -1018,7 +1152,9 @@ export class GunGlue {
   }
 
   private launchFlare(from: THREE.Vector3, dir: THREE.Vector3, ghost: boolean): void {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: "#ff4a2a", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: glow(), color: "#ff4a2a", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }),
+    );
     sprite.scale.setScalar(1.6);
     const core = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshBasicMaterial({ color: "#fff0e0" }));
     sprite.position.copy(from);
@@ -1075,9 +1211,17 @@ export class GunGlue {
       if (kind === "deer" || b.role === "reindeer") this.o.npcs.launch(b, (d.x / fl) * 2.5, 0.5, (d.z / fl) * 2.5, 2.5);
       else {
         this.o.npcs.hitBody(b, d.x / fl, d.z / fl, { range: 0, dmg: GUNS.flaregun.dmg, push: GUNS.flaregun.push, burst: "" });
-        if (kind !== "bear" && kind !== "moose") { // (moose)
+        if (kind !== "bear" && kind !== "moose") {
+          // (moose)
           this.o.npcs.say(FLARE_LINES[Math.floor(Math.random() * FLARE_LINES.length)], b.x, b.y + b.h + 0.3, b.z);
-          this.cmd({ a: "fired", w: "flaregun", hitOnly: true, heat: "escalate", reason: "Shooting people with a flare pistol", text: "★★★ You hit someone with a signal flare. Mountain rescue is not coming. The poliisi are." });
+          this.cmd({
+            a: "fired",
+            w: "flaregun",
+            hitOnly: true,
+            heat: "escalate",
+            reason: "Shooting people with a flare pistol",
+            text: "★★★ You hit someone with a signal flare. Mountain rescue is not coming. The poliisi are.",
+          });
         }
       }
       f.v.multiplyScalar(-0.15);
@@ -1138,8 +1282,10 @@ export class GunGlue {
     const out: MenuEntry[] = [];
     const g = s.crime?.guns ?? {};
     for (const id of ids) {
-      const def = GUNS[id], w = WEAPONS[id];
-      if (g[id] === undefined) out.push({ kind: "action", id: `crime:gun:buy:${id}`, label: `${seller}: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`, price: def.price });
+      const def = GUNS[id],
+        w = WEAPONS[id];
+      if (g[id] === undefined)
+        out.push({ kind: "action", id: `crime:gun:buy:${id}`, label: `${seller}: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`, price: def.price });
       else out.push({ kind: "action", id: `crime:gun:ammo:${id}`, label: `${seller}: ${def.ammoName} ×${def.box} (you have ${g[id]})`, price: def.boxPrice });
     }
     return out;
@@ -1175,7 +1321,8 @@ export class GunGlue {
     // (shoot) the recoil comes back by itself
     if (this.rig && (this.recoilP !== 0 || this.recoilY !== 0) && step > 0) {
       const k = 1 - Math.exp(-this.recoilRate * step);
-      const dp = this.recoilP * k, dy = this.recoilY * k;
+      const dp = this.recoilP * k,
+        dy = this.recoilY * k;
       this.rig.pitch += dp;
       this.rig.yaw -= dy;
       this.recoilP -= dp;
@@ -1188,7 +1335,10 @@ export class GunGlue {
     // long frame cannot overshoot (was: two exponential eases, ~0.3 s to 95%, and the camera's own lag on top)
     if (dt > 0) {
       const w = want ? 21.6 : 26; // 90% after 3.89 / w: 0.18 s in, 0.15 s out
-      const x0 = this.aim - want, v0 = this.aimV, e = Math.exp(-w * dt), c = v0 + w * x0;
+      const x0 = this.aim - want,
+        v0 = this.aimV,
+        e = Math.exp(-w * dt),
+        c = v0 + w * x0;
       this.aim = want + (x0 + c * dt) * e;
       this.aimV = (v0 - w * c * dt) * e;
       if (this.aim > 1) (this.aim = 1), (this.aimV = 0);
@@ -1252,7 +1402,8 @@ export class GunGlue {
     }
     {
       const cam = this.camera;
-      const H = window.innerHeight, W = window.innerWidth;
+      const H = window.innerHeight,
+        W = window.innerWidth;
       const half = Math.tan(((cam?.fov ?? 60) * Math.PI) / 360);
       const gap = id ? (Math.tan(this.spreadNow(s, id)) / half) * (H / 2) : 0;
       let blocked: { x: number; y: number } | null = null;
@@ -1263,8 +1414,12 @@ export class GunGlue {
       const def = id ? GUNS[id] : null;
       let ring = id && def && def.cycle >= 0.9 && this.cd > 0 ? 1 - this.cd / def.cycle : -1;
       const rl = this.reload;
-      if (id && def && rl) ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur; // (shoot) reloading
-      this.ret.update({ on: !!id, aim: this.aim, gap, dashed: !!id && this.probe.dashed, ring, blocked, scope: this.scopeK, lowered: !!id && this.probe.lowered }, dt);
+      if (id && def && rl)
+        ring = def.reloadEach ? Math.min(1, (loadedRounds(s, id) + rl.t / rl.dur) / Math.max(1, Math.min(def.mag, s.crime?.guns?.[id] ?? 0))) : rl.t / rl.dur; // (shoot) reloading
+      this.ret.update(
+        { on: !!id, aim: this.aim, gap, dashed: !!id && this.probe.dashed, ring, blocked, scope: this.scopeK, lowered: !!id && this.probe.lowered },
+        dt,
+      );
     }
     const ammo = id ? (s.crime?.guns?.[id] ?? 0) : 0;
     const inMag = id ? loadedRounds(s, id) : 0;
@@ -1273,7 +1428,10 @@ export class GunGlue {
       this.lastHudKey = key;
       this.ammoEl.style.display = id ? "block" : "none";
       // (shoot) magazine guns: "loaded | the rest" (e.g. "Hunting rifle · 4 | 16"); the flare pistol: how many flares
-      if (id) this.ammoEl.textContent = GUNS[id].mag ? `${WEAPONS[id].name} · ${inMag} | ${ammo - inMag}${this.reload ? " · reloading" : ""}` : `${WEAPONS[id].name} · ${ammo} ${GUNS[id].ammoName}${this.cd > 0 ? " · …" : ""}`;
+      if (id)
+        this.ammoEl.textContent = GUNS[id].mag
+          ? `${WEAPONS[id].name} · ${inMag} | ${ammo - inMag}${this.reload ? " · reloading" : ""}`
+          : `${WEAPONS[id].name} · ${ammo} ${GUNS[id].ammoName}${this.cd > 0 ? " · …" : ""}`;
     }
   }
 
@@ -1286,6 +1444,23 @@ export class GunGlue {
   debug(): Record<string, unknown> {
     const s = this.o.getState();
     const id0 = this.drawn(s);
-    return { drawn: id0, aim: this.aim, cd: this.cd, guns: s.crime?.guns ?? null, flares: this.flares.length, last: this.last, fired: this.fired, loaded: id0 ? loadedRounds(s, id0) : null, reloading: !!this.reload, adj: [this.adjY, this.adjP], scope: this.scopeMag, scopeK: this.scopeK, winded: this.winded, breath: this.breath, wobble: this.wobble, probe: { ...this.probe, stop: this.probe.stop?.toArray() ?? null } };
+    return {
+      drawn: id0,
+      aim: this.aim,
+      cd: this.cd,
+      guns: s.crime?.guns ?? null,
+      flares: this.flares.length,
+      last: this.last,
+      fired: this.fired,
+      loaded: id0 ? loadedRounds(s, id0) : null,
+      reloading: !!this.reload,
+      adj: [this.adjY, this.adjP],
+      scope: this.scopeMag,
+      scopeK: this.scopeK,
+      winded: this.winded,
+      breath: this.breath,
+      wobble: this.wobble,
+      probe: { ...this.probe, stop: this.probe.stop?.toArray() ?? null },
+    };
   }
 }

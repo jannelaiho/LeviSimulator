@@ -31,7 +31,14 @@ function star(c: CanvasRenderingContext2D, x: number, y: number, r: number): voi
  * Draw all markers. toXY maps world x/z to canvas pixels; px = canvas pixel scale (dpr);
  * labels = draw names next to markers; w/h = canvas size for culling.
  */
-export function drawEventMarkers(c: CanvasRenderingContext2D, toXY: (x: number, z: number) => [number, number], px: number, labels: boolean, w: number, h: number): void {
+export function drawEventMarkers(
+  c: CanvasRenderingContext2D,
+  toXY: (x: number, z: number) => [number, number],
+  px: number,
+  labels: boolean,
+  w: number,
+  h: number,
+): void {
   if (!eventMarkers.length) return;
   const t = performance.now() / 1000;
   c.save();

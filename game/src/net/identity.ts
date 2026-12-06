@@ -7,8 +7,50 @@ import { SHIRT_BIT, shirtLook } from "../npc/shirt"; // (coat)
 
 const KEY = "levisim.net.v1";
 
-const ADJ = ["Tipsy", "Frosty", "Wobbly", "Sleepy", "Turbo", "Fuzzy", "Brave", "Soggy", "Sneaky", "Jolly", "Grumpy", "Shiny", "Loud", "Lost", "Sauna", "Polar", "Crispy", "Dizzy", "Mighty", "Cosy"];
-const NOUN = ["Lemming", "Reindeer", "Moose", "Snowman", "Husky", "Owl", "Gnome", "Yeti", "Elf", "Wolverine", "Salmon", "Lynx", "Mitten", "Sausage", "Pancake", "Penguin", "Troll", "Ptarmigan", "Kicksled", "Muikku"];
+const ADJ = [
+  "Tipsy",
+  "Frosty",
+  "Wobbly",
+  "Sleepy",
+  "Turbo",
+  "Fuzzy",
+  "Brave",
+  "Soggy",
+  "Sneaky",
+  "Jolly",
+  "Grumpy",
+  "Shiny",
+  "Loud",
+  "Lost",
+  "Sauna",
+  "Polar",
+  "Crispy",
+  "Dizzy",
+  "Mighty",
+  "Cosy",
+];
+const NOUN = [
+  "Lemming",
+  "Reindeer",
+  "Moose",
+  "Snowman",
+  "Husky",
+  "Owl",
+  "Gnome",
+  "Yeti",
+  "Elf",
+  "Wolverine",
+  "Salmon",
+  "Lynx",
+  "Mitten",
+  "Sausage",
+  "Pancake",
+  "Penguin",
+  "Troll",
+  "Ptarmigan",
+  "Kicksled",
+  "Muikku",
+];
 
 export function randomNick(): string {
   const r = (a: string[]) => a[Math.floor(Math.random() * a.length)];
@@ -33,19 +75,23 @@ export function toLook(w: WireLook): Look {
   return (l.feat ?? 0) & SHIRT_BIT ? shirtLook(l) : l; // (coat) jacket in a coat check: the under-layer (src/npc/shirt.ts)
 }
 function toLook0(w: WireLook): Look {
-  return wireExtras({ // (profiles) hair / build / height / accent + more skin tones from a character look
-    jacket: col(w[0]),
-    pants: col(w[1]),
-    hat: col(w[2]),
-    glove: col(0x1a1a1a),
-    boot: col(0x2a2a2a),
-    scarf: col(w[3]),
-    skin: col(SKINS[w[5]] ?? SKINS[0]),
-    gear: col(w[4]),
-    hatType: (w[6] as 0 | 1 | 2) ?? 0,
-    scale: 1,
-    bulk: 1.05,
-  }, w);
+  return wireExtras(
+    {
+      // (profiles) hair / build / height / accent + more skin tones from a character look
+      jacket: col(w[0]),
+      pants: col(w[1]),
+      hat: col(w[2]),
+      glove: col(0x1a1a1a),
+      boot: col(0x2a2a2a),
+      scarf: col(w[3]),
+      skin: col(SKINS[w[5]] ?? SKINS[0]),
+      gear: col(w[4]),
+      hatType: (w[6] as 0 | 1 | 2) ?? 0,
+      scale: 1,
+      bulk: 1.05,
+    },
+    w,
+  );
 }
 
 export interface Identity {

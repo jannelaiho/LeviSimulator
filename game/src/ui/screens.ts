@@ -83,7 +83,8 @@ export class HelpScreen {
       ["Backspace ×2", "Quit the tracked quest"],
       ["H / Esc", "Help · close menus"],
     ];
-    if (VOICE_ENABLED) { // (voice) T = hold to talk, chat on Enter (user-requested rows)
+    if (VOICE_ENABLED) {
+      // (voice) T = hold to talk, chat on Enter (user-requested rows)
       const chat = rows.findIndex(([, v]) => v === "Chat");
       if (chat >= 0) rows[chat] = ["Enter", "Chat"];
       rows.splice(chat >= 0 ? chat + 1 : rows.length - 2, 0, ["T", "Hold to talk (voice chat)"]);

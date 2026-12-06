@@ -16,7 +16,24 @@
  *   device class (desktop/tablet/phone), graphics tier, client build id, feature/error event counts,
  *   per-room online count (room names are the public ?room= names players typed).
  */
-import { emptyAgg, bump, MAP_CAP, lenBucket, applyReport, mergeAgg, hourKey, hourStart, dayKey, onlineTotal, HOURS_KEEP, DAYS_KEEP, LEN_LABELS, type Agg, type Cur, type Report } from "./statsAgg";
+import {
+  emptyAgg,
+  bump,
+  MAP_CAP,
+  lenBucket,
+  applyReport,
+  mergeAgg,
+  hourKey,
+  hourStart,
+  dayKey,
+  onlineTotal,
+  HOURS_KEEP,
+  DAYS_KEEP,
+  LEN_LABELS,
+  type Agg,
+  type Cur,
+  type Report,
+} from "./statsAgg";
 import { VOICE_DAY_GB, VOICE_MONTH_GB, type BudgetState } from "../src/voice/proto";
 import { VOICE_SERVER_ON } from "./voice";
 import STATS_PAGE from "./stats.html"; // text module (wrangler default rule for *.html)
@@ -214,7 +231,10 @@ export async function statsAdd(storage: DurableObjectStorage, req: Request): Pro
 }
 
 async function prune(storage: DurableObjectStorage, now: number): Promise<void> {
-  for (const [p, cut] of [[H, H + hourKey(now - HOURS_KEEP * 3600_000)], [D, D + dayKey(now - DAYS_KEEP * 86_400_000)]] as const) {
+  for (const [p, cut] of [
+    [H, H + hourKey(now - HOURS_KEEP * 3600_000)],
+    [D, D + dayKey(now - DAYS_KEEP * 86_400_000)],
+  ] as const) {
     const old = [...(await storage.list({ prefix: p, end: cut, limit: 128 })).keys()];
     if (old.length) await storage.delete(old);
   }
@@ -238,7 +258,9 @@ export async function statsGet(storage: DurableObjectStorage): Promise<Response>
   return Response.json({
     t: now,
     online,
-    rooms: Object.entries(rooms).map(([room, [on, at]]) => ({ room, on, ago: Math.round((now - at) / 1000) })).sort((a, b) => b.on - a.on),
+    rooms: Object.entries(rooms)
+      .map(([room, [on, at]]) => ({ room, on, ago: Math.round((now - at) / 1000) }))
+      .sort((a, b) => b.on - a.on),
     hours: hours.sort((a, b) => a.t - b.t),
     days: [...days].map(([day, v]) => ({ ...v, day })).sort((a, b) => (a.day < b.day ? -1 : 1)),
     lenLabels: LEN_LABELS,
@@ -297,7 +319,8 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
     });
   }
   const m = /^Bearer\s+(.+)$/.exec(req.headers.get("authorization") ?? "");
-  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY))) return new Response("Unauthorized", { status: 401, headers: { ...BASE_HEADERS, "www-authenticate": "Bearer" } });
+  if (!m || !(await keyOk(m[1].trim(), env.STATS_KEY)))
+    return new Response("Unauthorized", { status: 401, headers: { ...BASE_HEADERS, "www-authenticate": "Bearer" } });
   const get = async (room: string, path: string): Promise<unknown> => {
     try {
       const r = await env.ROOMS.get(env.ROOMS.idFromName(room)).fetch(`https://stats${path}`);
@@ -307,5 +330,5 @@ export async function statsRoute(req: Request, env: StatsEnv, path: string): Pro
     }
   };
   const [stats, voice] = await Promise.all([get(STATS_ROOM, "/stats-get"), get(STATS_BUDGET_ROOM, "/stats-voice")]);
-  return Response.json({ ...(stats as object | null ?? { error: "stats unavailable" }), voice }, { headers: BASE_HEADERS });
+  return Response.json({ ...((stats as object | null) ?? { error: "stats unavailable" }), voice }, { headers: BASE_HEADERS });
 }

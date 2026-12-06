@@ -106,7 +106,7 @@ export function filterSdp(sdp: unknown): { sdp: string; relay: number } | null {
     }
     if (/^o=/i.test(line)) {
       const f = line.split(" ");
-      if (f.length >= 6) f[f.length - 1] = "127.0.0.1", (f[f.length - 2] = "IP4");
+      if (f.length >= 6) (f[f.length - 1] = "127.0.0.1"), (f[f.length - 2] = "IP4");
       out.push(f.join(" "));
       continue;
     }
@@ -153,7 +153,9 @@ export function tuneOpus(sdp: string, maxKbps = 28): string {
 
 /** Validate a client "d" message (after the tag). */
 export function validSignal(m: unknown[], from = 1): { to: number; kind: SignalKind; sdp: string } | null {
-  const to = m[from], kind = m[from + 1], sdp = m[from + 2] ?? "";
+  const to = m[from],
+    kind = m[from + 1],
+    sdp = m[from + 2] ?? "";
   if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
   if (typeof kind !== "string" || !KINDS.has(kind)) return null;
   if (typeof sdp !== "string" || sdp.length > VOICE_SDP_MAX) return null;
@@ -261,7 +263,8 @@ export function reserveBudget(st: BudgetState, now: number, bytes: number, month
   let estMonth = 0;
   for (const v of Object.values(st.days)) estMonth += v;
   const estDay = st.days[today] ?? 0;
-  let month = estMonth, day = estDay;
+  let month = estMonth,
+    day = estDay;
   const src = budgetSource(st, now);
   if (src !== "estimate") {
     let pending = 0;
@@ -309,7 +312,9 @@ export interface CallSide {
 }
 
 export function validCall(m: unknown[], from = 1): { op: CallOpName; to: number; reason: string } | null {
-  const op = m[from], to = m[from + 1], r = m[from + 2] ?? "";
+  const op = m[from],
+    to = m[from + 1],
+    r = m[from + 2] ?? "";
   if (typeof op !== "string" || !CALL_OPS.has(op)) return null;
   if (typeof to !== "number" || !Number.isInteger(to) || to <= 0 || to > 1000) return null;
   if (r !== "" && r !== "u") return null;
@@ -324,7 +329,8 @@ export function activeCall(s: CallSlot, now: number): CallState | null {
 
 /** both sides agree they are in a live call with each other: only then may signalling skip the range check */
 export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
-  const ca = activeCall(a.s, now), cb = activeCall(b.s, now);
+  const ca = activeCall(a.s, now),
+    cb = activeCall(b.s, now);
   return !!ca && !!cb && ca.st === "live" && cb.st === "live" && ca.peer === b.id && cb.peer === a.id;
 }
 
@@ -334,7 +340,8 @@ export function callLinked(a: CallSide, b: CallSide, now: number): boolean {
  */
 export function callOp(op: CallOpName, a: CallSide, b: CallSide | null, now: number, reason = ""): { toA?: unknown[]; toB?: unknown[] } {
   const bid = b?.id ?? 0;
-  const ca = activeCall(a.s, now), cb = b ? activeCall(b.s, now) : null;
+  const ca = activeCall(a.s, now),
+    cb = b ? activeCall(b.s, now) : null;
   const end = () => {
     a.s.call = null;
     if (b && cb?.peer === a.id) b.s.call = null;

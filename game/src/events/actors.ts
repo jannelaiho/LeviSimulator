@@ -61,7 +61,27 @@ export class Actors {
     const r = new Rng(h >>> 0);
     const look = makeLook(r, outfit);
     tweak?.(look, r);
-    return { x: 0, y: 0, z: 0, yaw: 0, r: 0.38, h: 1.95 * look.scale, role, look, act: "idle", seed: r.next() * 100, phase: r.next() * 6, speed: 0, live: true, aim: 0, variant: r.int(5), kind: outfit === "kid" ? "kid" : "person", fight: null, friends: null, drunk: 0 };
+    return {
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      r: 0.38,
+      h: 1.95 * look.scale,
+      role,
+      look,
+      act: "idle",
+      seed: r.next() * 100,
+      phase: r.next() * 6,
+      speed: 0,
+      live: true,
+      aim: 0,
+      variant: r.int(5),
+      kind: outfit === "kid" ? "kid" : "person",
+      fight: null,
+      friends: null,
+      drunk: 0,
+    };
   }
 
   /** Place an actor this frame. Skips position updates while it is in a brawl (fight.ts moves it). */

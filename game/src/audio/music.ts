@@ -56,7 +56,10 @@ export async function renderBabble(target: BaseAudioContext, talkers = 7, second
         g.gain.exponentialRampToValueAtTime(0.0001, t + d);
         g.connect(tk);
         const pre = c.createGain();
-        for (const [f, q] of [[F1, 5], [F2, 8]] as const) {
+        for (const [f, q] of [
+          [F1, 5],
+          [F2, 8],
+        ] as const) {
           const b = c.createBiquadFilter();
           b.type = "bandpass";
           b.frequency.value = f * (0.9 + r() * 0.2);
@@ -65,7 +68,7 @@ export async function renderBabble(target: BaseAudioContext, talkers = 7, second
         }
         const o = c.createOscillator();
         o.type = "sawtooth";
-        const f0 = base * (1 + 0.15 * Math.sin(t * 3 + k)) * (1 - s / syl * 0.12);
+        const f0 = base * (1 + 0.15 * Math.sin(t * 3 + k)) * (1 - (s / syl) * 0.12);
         o.frequency.setValueAtTime(f0, t);
         o.frequency.linearRampToValueAtTime(f0 * (0.9 + r() * 0.2), t + d);
         o.connect(pre);

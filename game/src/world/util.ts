@@ -46,8 +46,10 @@ export function signedArea(pts: Pt[]): number {
 export function pointInPolygon(x: number, z: number, pts: Pt[]): boolean {
   let inside = false;
   for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const xi = pts[i][0], zi = pts[i][1];
-    const xj = pts[j][0], zj = pts[j][1];
+    const xi = pts[i][0],
+      zi = pts[i][1];
+    const xj = pts[j][0],
+      zj = pts[j][1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -55,11 +57,13 @@ export function pointInPolygon(x: number, z: number, pts: Pt[]): boolean {
 
 /** Squared distance from point to segment a-b. */
 export function distSqToSegment(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax, dz = bz - az;
+  const dx = bx - ax,
+    dz = bz - az;
   const len2 = dx * dx + dz * dz;
   let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0;
   t = t < 0 ? 0 : t > 1 ? 1 : t;
-  const ex = ax + dx * t - px, ez = az + dz * t - pz;
+  const ex = ax + dx * t - px,
+    ez = az + dz * t - pz;
   return ex * ex + ez * ez;
 }
 
@@ -73,21 +77,19 @@ export function polylineLength(pts: Pt[]): number {
  * Walk along a polyline and call fn every `spacing` metres (starting at `offset`).
  * fn receives position and the unit direction of the current segment.
  */
-export function walkPolyline(
-  pts: Pt[],
-  spacing: number,
-  offset: number,
-  fn: (x: number, z: number, dx: number, dz: number, i: number) => void,
-): void {
+export function walkPolyline(pts: Pt[], spacing: number, offset: number, fn: (x: number, z: number, dx: number, dz: number, i: number) => void): void {
   let next = offset;
   let travelled = 0;
   let count = 0;
   for (let i = 1; i < pts.length; i++) {
-    const ax = pts[i - 1][0], az = pts[i - 1][1];
-    const bx = pts[i][0], bz = pts[i][1];
+    const ax = pts[i - 1][0],
+      az = pts[i - 1][1];
+    const bx = pts[i][0],
+      bz = pts[i][1];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 1e-6) continue;
-    const dx = (bx - ax) / len, dz = (bz - az) / len;
+    const dx = (bx - ax) / len,
+      dz = (bz - az) / len;
     while (next <= travelled + len) {
       const t = next - travelled;
       fn(ax + dx * t, az + dz * t, dx, dz, count++);

@@ -54,17 +54,19 @@ export class ForestGlue {
   private lastShot: string | null = null;
   private readonly sensed = { vx: 0, vz: 0, vehicle: false, sprint: false };
 
-  constructor(private o: {
-    npcs: NpcSystem;
-    drive: DriveSystem;
-    getState: () => SimState;
-    emote: () => number;
-    toast: (text: string, kind: ToastKind) => void;
-    /** paw / hoof prints (src/fx/tracks.ts), optional */
-    print?: (x: number, z: number, fx: number, fz: number, size: number) => void;
-    /** Frostagram's last snapshot (src/player/phone.ts lastShot) */
-    lastShot?: () => string | null;
-  }) {
+  constructor(
+    private o: {
+      npcs: NpcSystem;
+      drive: DriveSystem;
+      getState: () => SimState;
+      emote: () => number;
+      toast: (text: string, kind: ToastKind) => void;
+      /** paw / hoof prints (src/fx/tracks.ts), optional */
+      print?: (x: number, z: number, fx: number, fz: number, size: number) => void;
+      /** Frostagram's last snapshot (src/player/phone.ts lastShot) */
+      lastShot?: () => string | null;
+    },
+  ) {
     const f = o.npcs.forest;
     f.sense = () => this.sense();
     f.onEvent = (e) => this.event(e);

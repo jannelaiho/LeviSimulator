@@ -151,7 +151,10 @@ export class Skiers {
   private hot: number[] = [];
   brawl: Brawl | null = null;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     const f = world.features;
     for (const p of f.pistes) {
@@ -177,11 +180,13 @@ export class Skiers {
       if (Math.abs(h0 - h1) < 8) continue; // flat connector: skip
       const pts = new Float32Array(raw.length);
       if (h0 >= h1) pts.set(raw);
-      else for (let i = 0; i < n; i++) {
-        pts[i * 2] = raw[(n - 1 - i) * 2];
-        pts[i * 2 + 1] = raw[(n - 1 - i) * 2 + 1];
-      }
-      let cx = 0, cz = 0;
+      else
+        for (let i = 0; i < n; i++) {
+          pts[i * 2] = raw[(n - 1 - i) * 2];
+          pts[i * 2 + 1] = raw[(n - 1 - i) * 2 + 1];
+        }
+      let cx = 0,
+        cz = 0;
       for (let i = 0; i < n; i++) {
         cx += pts[i * 2];
         cz += pts[i * 2 + 1];
@@ -195,13 +200,15 @@ export class Skiers {
     // continuation: where a run ends near another run (start or middle), carry on down that one
     for (let a = 0; a < this.runs.length; a++) {
       const A = this.runs[a];
-      const ex = A.pts[(A.n - 1) * 2], ez = A.pts[(A.n - 1) * 2 + 1];
+      const ex = A.pts[(A.n - 1) * 2],
+        ez = A.pts[(A.n - 1) * 2 + 1];
       const eh = world.heightAt(ex, ez);
       for (let b = 0; b < this.runs.length; b++) {
         if (a === b) continue;
         const B = this.runs[b];
         if (Math.hypot(B.cx - ex, B.cz - ez) > B.rad + 30) continue;
-        let bj = -1, bd = 30 * 30;
+        let bj = -1,
+          bd = 30 * 30;
         for (let j = 0; j < B.n - 4; j++) {
           const d = (B.pts[j * 2] - ex) ** 2 + (B.pts[j * 2 + 1] - ez) ** 2;
           if (d < bd) {
@@ -215,7 +222,8 @@ export class Skiers {
         // skier arriving there looped through those last 16 m at full speed for as long as you watched: a growing
         // knot of skiers colliding and knocking each other down beside the lift queue. A strictly lower end also
         // makes a cycle impossible. Runs that lose their continuation are dead ends: the run-out below.
-        const bex = B.pts[(B.n - 1) * 2], bez = B.pts[(B.n - 1) * 2 + 1];
+        const bex = B.pts[(B.n - 1) * 2],
+          bez = B.pts[(B.n - 1) * 2 + 1];
         if ((B.n - 1 - bj) * STEP < 24 || Math.hypot(bex - ex, bez - ez) < 20 || world.heightAt(bex, bez) > eh - 0.3) continue;
         A.next.push(b, bj);
       }
@@ -252,13 +260,57 @@ export class Skiers {
 
   private blank(): Skier {
     return {
-      active: false, x: 0, y: 0, z: 0, r: 0.5, h: 1.9, role: "skier", look: makeLook(this.rng, "ski"), seed: 0, run: 0, s: 0,
-      v: 0, vTarget: 8, amp: 4, wave: 22, phase: 0, base: 0, yaw: 0, yawRate: 0, board: false, plough: false, fallT: 0,
-      fallStyle: 0, restT: 0, leader: null, lag: 0, slope: 0, edge: 0, talkT: 0, patrol: false, akja: false, victim: null, groanT: 0,
-      kind: "person", fight: null, friends: null, jx: 0, jz: 0,
-      out: 0, gx: 0, gz: 0, outT: 0, dest: 0, stopS: 1, leanS: 0, wph: 0, // (skiers)
-      av: 0, hitCD: 0, // (skicol)
-      legs: 0, wx: 0, wz: 0, // (skijam)
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      r: 0.5,
+      h: 1.9,
+      role: "skier",
+      look: makeLook(this.rng, "ski"),
+      seed: 0,
+      run: 0,
+      s: 0,
+      v: 0,
+      vTarget: 8,
+      amp: 4,
+      wave: 22,
+      phase: 0,
+      base: 0,
+      yaw: 0,
+      yawRate: 0,
+      board: false,
+      plough: false,
+      fallT: 0,
+      fallStyle: 0,
+      restT: 0,
+      leader: null,
+      lag: 0,
+      slope: 0,
+      edge: 0,
+      talkT: 0,
+      patrol: false,
+      akja: false,
+      victim: null,
+      groanT: 0,
+      kind: "person",
+      fight: null,
+      friends: null,
+      jx: 0,
+      jz: 0,
+      out: 0,
+      gx: 0,
+      gz: 0,
+      outT: 0,
+      dest: 0,
+      stopS: 1,
+      leanS: 0,
+      wph: 0, // (skiers)
+      av: 0,
+      hitCD: 0, // (skicol)
+      legs: 0,
+      wx: 0,
+      wz: 0, // (skijam)
     };
   }
 
@@ -266,9 +318,13 @@ export class Skiers {
   private at(run: Run, s: number, out: number[]): void {
     let f = s / STEP;
     f = clamp(f, 0, run.n - 1.001);
-    const i = Math.floor(f), t = f - i;
+    const i = Math.floor(f),
+      t = f - i;
     const p = run.pts;
-    const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3];
+    const ax = p[i * 2],
+      az = p[i * 2 + 1],
+      bx = p[i * 2 + 2],
+      bz = p[i * 2 + 3];
     out[0] = ax + (bx - ax) * t;
     out[1] = az + (bz - az) * t;
     const l = Math.hypot(bx - ax, bz - az) || 1;
@@ -379,7 +435,8 @@ export class Skiers {
         if (!initial)
           for (let k = 1; k <= kids; k++) {
             this.at(run, Math.max(0, s - k * 3.2), pt);
-            if (!spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 100)) { // (popin)
+            if (!spawnHidden(c, pt[0], this.world.heightAt(pt[0], pt[1]), pt[1], 760, 100)) {
+              // (popin)
               kids = k - 1;
               break;
             }
@@ -446,8 +503,16 @@ export class Skiers {
         sk.groanT -= dt;
         if (sk.groanT <= 0) {
           sk.groanT = this.rng.range(4, 9);
-          const fx = Math.sin(sk.yaw), fz = Math.cos(sk.yaw);
-          c.say(this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]), sk.x + fx * 2.7, sk.y + 1, sk.z + fz * 2.7, true, "Skier"); // (subtitles) who
+          const fx = Math.sin(sk.yaw),
+            fz = Math.cos(sk.yaw);
+          c.say(
+            this.rng.pick(["Owww… my knee…", "Is it broken? It feels broken.", "Tell my mother I did the black run!", "Not so fast!! OW!", "*groan*"]),
+            sk.x + fx * 2.7,
+            sk.y + 1,
+            sk.z + fz * 2.7,
+            true,
+            "Skier",
+          ); // (subtitles) who
         }
       }
       if (sk.out > 0) {
@@ -496,7 +561,13 @@ export class Skiers {
       }
       sk.s += sk.v * dt;
       if (sk.v > 0.3) sk.phase += ((sk.v * dt) / sk.wave) * Math.PI * 2;
-      if (!run.next.length && !sk.leader && sk.fallT <= 0 && (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) && !unseen(c, sk.x, sk.y, sk.z, 760)) {
+      if (
+        !run.next.length &&
+        !sk.leader &&
+        sk.fallT <= 0 &&
+        (run.n - 1) * STEP - sk.s < clamp((sk.v * sk.v) / 6.4 - 6, 8, 30) &&
+        !unseen(c, sk.x, sk.y, sk.z, 760)
+      ) {
         // (skijam) a dead-end run: start the run-out at braking distance from the end, not on its last point (was:
         // full speed to the end, then an instant drop to the run-out's speed limit, in the middle of whoever stood there)
         this.startRunOut(sk, run);
@@ -508,10 +579,11 @@ export class Skiers {
           const k = this.rng.int(run.next.length / 2) * 2;
           sk.run = run.next[k];
           sk.s = run.next[k + 1] * STEP;
-          for (const f of this.skiers) if (f.active && f.leader === sk) {
-            f.run = sk.run;
-            f.s = Math.max(0, sk.s - f.lag);
-          }
+          for (const f of this.skiers)
+            if (f.active && f.leader === sk) {
+              f.run = sk.run;
+              f.s = Math.max(0, sk.s - f.lag);
+            }
         } else if (!sk.leader && unseen(c, sk.x, sk.y, sk.z, 760)) {
           this.kill(sk, c);
           active--;
@@ -527,14 +599,17 @@ export class Skiers {
       }
       const R = this.runs[sk.run];
       this.at(R, sk.s, pt);
-      const nx = -pt[3], nz = pt[2];
+      const nx = -pt[3],
+        nz = pt[2];
       // (skicol) look ahead and steer around the player, other skiers, trees, pylons, props, buildings: av shifts
       // the whole line sideways (rate-limited, drifts back once clear); brakes when it can't get round in time
       if (dt > 0) this.avoid(sk, c, pt[0], pt[1], pt[2], pt[3], sk.base * 0.4 + sk.amp * Math.sin(sk.phase), dt);
       const lat = sk.base * 0.4 + sk.amp * Math.sin(sk.phase) + sk.av;
-      const tx = pt[0] + nx * lat, tz = pt[1] + nz * lat;
+      const tx = pt[0] + nx * lat,
+        tz = pt[1] + nz * lat;
       // a jump in the run position (hand-off to a connecting run) eases out instead of teleporting
-      const ox = sk.x - (tx + sk.jx), oz = sk.z - (tz + sk.jz);
+      const ox = sk.x - (tx + sk.jx),
+        oz = sk.z - (tz + sk.jz);
       if (Math.hypot(ox, oz) > Math.max(1.5, sk.v * dt * 2 + 0.5)) {
         sk.jx += ox;
         sk.jz += oz;
@@ -543,7 +618,8 @@ export class Skiers {
       sk.jx *= ek;
       sk.jz *= ek;
       if (Math.abs(sk.jx) + Math.abs(sk.jz) < 0.01) sk.jx = sk.jz = 0;
-      const mx = tx + sk.jx - sk.x, mz = tz + sk.jz - sk.z;
+      const mx = tx + sk.jx - sk.x,
+        mz = tz + sk.jz - sk.z;
       const m = Math.hypot(mx, mz);
       sk.x = tx + sk.jx;
       sk.z = tz + sk.jz;
@@ -562,7 +638,8 @@ export class Skiers {
       } else sk.yawRate *= 0.9;
       if (dt > 0) this.resolve(sk, c, nx, nz, dt); // (skicol) never inside a trunk / pylon / prop / other skier / you
       this.lean(sk, dt);
-      const fx = -Math.sin(sk.yaw), fz = -Math.cos(sk.yaw);
+      const fx = -Math.sin(sk.yaw),
+        fz = -Math.cos(sk.yaw);
       sk.slope = Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2);
       sk.edge = Math.sin(sk.phase);
     }
@@ -613,7 +690,8 @@ export class Skiers {
     }
     if (dt > 0 && Number.isFinite(this.plx)) {
       const k = Math.min(1, dt * 8);
-      const vx = (c.px - this.plx) / dt, vz = (c.pz - this.plz) / dt;
+      const vx = (c.px - this.plx) / dt,
+        vz = (c.pz - this.plz) / dt;
       if (Math.hypot(vx, vz) < 40) {
         this.pvx += (vx - this.pvx) * k;
         this.pvz += (vz - this.pvz) * k;
@@ -639,7 +717,8 @@ export class Skiers {
 
   /** one circular obstacle near the probe (aX, aZ, radius aR): lateral push along (aNx, aNz) */
   private obst(ox: number, oz: number, or: number, dyn: boolean): void {
-    const dx = this.aX - ox, dz = this.aZ - oz;
+    const dx = this.aX - ox,
+      dz = this.aZ - oz;
     const m = this.aR + or;
     const d2 = dx * dx + dz * dz;
     if (d2 >= m * m) return;
@@ -662,7 +741,8 @@ export class Skiers {
     const tl = this.towerCells!.get(cellOf(x, z));
     if (tl) for (const i of tl) this.obst(liftTowers[i], liftTowers[i + 1], liftTowers[i + 2] + 0.3, false);
     // other skiers ahead of it (one ahead going the same way faster is no problem: only slower / crossing ones)
-    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    const cx = Math.floor(x / CELL),
+      cz = Math.floor(z / CELL);
     for (let ix = cx - 1; ix <= cx + 1; ix++)
       for (let iz = cz - 1; iz <= cz + 1; iz++) {
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
@@ -680,7 +760,8 @@ export class Skiers {
     const P = this.probe;
     P.set(x, 0, z);
     if (this.world.collide(P, r * 0.8)) {
-      const px = P.x - x, pz = P.z - z;
+      const px = P.x - x,
+        pz = P.z - z;
       const pl = Math.hypot(px, pz);
       if (pl > 1e-3) {
         const s = (px * this.aNx + pz * this.aNz) / pl;
@@ -692,7 +773,8 @@ export class Skiers {
 
   private avoid(sk: Skier, c: Ctx, cx0: number, cz0: number, dx: number, dz: number, lat0: number, dt: number): void {
     sk.hitCD -= dt;
-    const nx = -dz, nz = dx;
+    const nx = -dz,
+      nz = dx;
     if (sk.fallT > 0 || sk.v < 0.6 || Math.hypot(sk.x - c.cam.x, sk.z - c.cam.z) > 400) {
       sk.av *= Math.exp(-0.5 * dt);
       return;
@@ -703,7 +785,8 @@ export class Skiers {
     this.aLat = 0;
     this.aPen = 0;
     this.aDyn = 0;
-    let near = 0, dyn = 0;
+    let near = 0,
+      dyn = 0;
     const lat = lat0 + sk.av;
     // probes along its line at 0.3 / 0.8 / 1.5 s
     for (let k = 0; k < 3; k++) {
@@ -736,19 +819,23 @@ export class Skiers {
     if (sk.out > 0) return;
     const R = 0.4;
     // other skiers (grid): never pass through each other; a hard knock at speed can take one down
-    const cx = Math.floor(sk.x / CELL), cz = Math.floor(sk.z / CELL);
-    const svx = -Math.sin(sk.yaw) * sk.v, svz = -Math.cos(sk.yaw) * sk.v;
+    const cx = Math.floor(sk.x / CELL),
+      cz = Math.floor(sk.z / CELL);
+    const svx = -Math.sin(sk.yaw) * sk.v,
+      svz = -Math.cos(sk.yaw) * sk.v;
     for (let ix = cx - 1; ix <= cx + 1; ix++)
       for (let iz = cz - 1; iz <= cz + 1; iz++)
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
           const o = this.skiers[j];
           if (o === sk || !o.active || o.fight) continue;
-          const ox = sk.x - o.x, oz = sk.z - o.z;
+          const ox = sk.x - o.x,
+            oz = sk.z - o.z;
           const d2 = ox * ox + oz * oz;
           const m = o.out > 0 ? 1.0 : 0.85;
           if (d2 >= m * m) continue;
           const d = Math.sqrt(d2) || 1e-3;
-          let ux = ox / d, uz = oz / d;
+          let ux = ox / d,
+            uz = oz / d;
           if (d2 < 1e-6) {
             ux = nx;
             uz = nz;
@@ -775,19 +862,22 @@ export class Skiers {
         }
     // the local player
     if (this.playerOut(c) && sk.fallT <= 0) {
-      const ox = sk.x - c.px, oz = sk.z - c.pz;
+      const ox = sk.x - c.px,
+        oz = sk.z - c.pz;
       const m = c.pmode === "crashed" ? 1.05 : 0.85;
       const d2 = ox * ox + oz * oz;
       if (d2 < m * m) {
         const d = Math.sqrt(d2) || 1e-3;
-        const ux = d2 > 1e-6 ? ox / d : nx, uz = d2 > 1e-6 ? oz / d : nz;
+        const ux = d2 > 1e-6 ? ox / d : nx,
+          uz = d2 > 1e-6 ? oz / d : nz;
         const ov = m - d;
         sk.x += ux * ov;
         sk.z += uz * ov;
         sk.av += (ux * nx + uz * nz) * ov;
         if (sk.hitCD <= 0) {
           sk.hitCD = 2;
-          const rvx = svx - this.pvx, rvz = svz - this.pvz;
+          const rvx = svx - this.pvx,
+            rvz = svz - this.pvz;
           const rel = Math.hypot(rvx, rvz);
           this.colStats.playerHits++;
           let h = this.hitPool.pop();
@@ -813,7 +903,8 @@ export class Skiers {
       }
     }
     // static solids last, so the shoves above never leave it inside one: trunks / pylons
-    const x0 = sk.x, z0 = sk.z;
+    const x0 = sk.x,
+      z0 = sk.z;
     this.aX = sk.x;
     this.aZ = sk.z;
     forestRegistry.current?.eachTrunk(sk.x, sk.z, R, this.pushTrunk);
@@ -836,7 +927,8 @@ export class Skiers {
   }
 
   private pushTrunk = (tx: number, tz: number, tr: number): void => {
-    const dx = this.aX - tx, dz = this.aZ - tz;
+    const dx = this.aX - tx,
+      dz = this.aZ - tz;
     const m = 0.4 + tr;
     const d2 = dx * dx + dz * dz;
     if (d2 >= m * m) return;
@@ -877,21 +969,27 @@ export class Skiers {
   /** (skiers) Reached the end of a run that leads nowhere: pick a free run-out spot and start braking towards it. */
   private startRunOut(sk: Skier, run: Run): void {
     const n = run.n;
-    const ex = run.pts[(n - 1) * 2], ez = run.pts[(n - 1) * 2 + 1];
+    const ex = run.pts[(n - 1) * 2],
+      ez = run.pts[(n - 1) * 2 + 1];
     const k0 = Math.max(0, n - 4);
-    let dx = ex - run.pts[k0 * 2], dz = ez - run.pts[k0 * 2 + 1];
+    let dx = ex - run.pts[k0 * 2],
+      dz = ez - run.pts[k0 * 2 + 1];
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
     const r = this.rng;
     // keep the side of the piste it came down on, fan out in front of the run's end
     const side = Math.sign((sk.x - ex) * -dz + (sk.z - ez) * dx) || (r.chance(0.5) ? 1 : -1);
-    let bx = ex + dx * 4, bz = ez + dz * 4, best = -1;
+    let bx = ex + dx * 4,
+      bz = ez + dz * 4,
+      best = -1;
     for (let t = 0; t < 14; t++) {
       const ang = side * r.range(0.15, 1.5) * (t < 8 ? 1 : r.chance(0.5) ? 1 : -1);
       const dist = r.range(5, 11) + t * 0.8;
-      const ca = Math.cos(ang), sa = Math.sin(ang);
-      const gx = ex + (dx * ca - dz * sa) * dist, gz = ez + (dz * ca + dx * sa) * dist;
+      const ca = Math.cos(ang),
+        sa = Math.sin(ang);
+      const gx = ex + (dx * ca - dz * sa) * dist,
+        gz = ez + (dz * ca + dx * sa) * dist;
       if (this.walls.blocked(gx, gz, 0.9) >= 0) continue;
       // distance to the nearest other run-out skier's spot / position and to queue members
       let near = Infinity;
@@ -927,10 +1025,13 @@ export class Skiers {
       sk.fallT -= dt;
       sk.v = Math.max(0, sk.v - (3.5 + 0.12 * sk.v) * dt);
     }
-    let mx = 0, mz = 0, extraLean = 0;
+    let mx = 0,
+      mz = 0,
+      extraLean = 0;
     const yaw0 = sk.yaw;
     if (sk.out === 1) {
-      const dx = sk.gx - sk.x, dz = sk.gz - sk.z;
+      const dx = sk.gx - sk.x,
+        dz = sk.gz - sk.z;
       const d = Math.hypot(dx, dz);
       // braking: never faster than what stops on the spot (~3 m/s²), plus snow friction
       const a = sk.plough ? 2 : 3.2;
@@ -938,7 +1039,8 @@ export class Skiers {
       if (sk.fallT <= 0 && d > 0.05 && sk.v > 0.3) {
         // (skijam) somebody standing / walking / lying in its way: brake to stop short of them and slide the goal
         // sideways to pass (was: glided straight through the crowd, shoving everyone)
-        const hx = dx / d, hz = dz / d;
+        const hx = dx / d,
+          hz = dz / d;
         const gap = this.gapAhead(sk, c, hx, hz, Math.min(6, 1.5 + sk.v * 0.9));
         if (gap < 1e9) {
           sk.v = Math.min(sk.v, Math.max(Math.sqrt(2 * a * Math.max(0, gap - 1.15)), sk.v - 10 * dt));
@@ -970,10 +1072,10 @@ export class Skiers {
         this.pickWalk(sk);
         // (skijam) time enough to get there (was a flat 60 s = 75 m: walkers to a hut further off stopped half way for good)
         if ((sk.out as number) === 3) sk.outT = 25 + Math.hypot(sk.gx - sk.x, sk.gz - sk.z) * 1.3;
-      }
-      else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
+      } else if (sk.out === 4 && sk.dest === 2) sk.yaw += angDiff(sk.yaw, Math.atan2(-(sk.gx - sk.x), -(sk.gz - sk.z))) * Math.min(1, dt * 3);
     } else if (sk.out === 3) {
-      const dx = sk.gx - sk.x, dz = sk.gz - sk.z;
+      const dx = sk.gx - sk.x,
+        dz = sk.gz - sk.z;
       const d = Math.hypot(dx, dz);
       sk.outT -= dt;
       sk.v = sk.talkT > 0 || sk.fallT > 0 ? 0 : Math.min(1.25 * (sk.look.scale || 1), d * 2);
@@ -992,8 +1094,11 @@ export class Skiers {
           // (skijam) walking away keeps walking (was: stopped for good 45 m on, so a watched base filled up)
           sk.legs++;
           const m = Math.hypot(sk.gx - sk.wx, sk.gz - sk.wz) || 1;
-          const ux = (sk.gx - sk.wx) / m, uz = (sk.gz - sk.wz) / m;
-          const a = r.range(-0.5, 0.5), ca = Math.cos(a), sa = Math.sin(a);
+          const ux = (sk.gx - sk.wx) / m,
+            uz = (sk.gz - sk.wz) / m;
+          const a = r.range(-0.5, 0.5),
+            ca = Math.cos(a),
+            sa = Math.sin(a);
           sk.wx = sk.x;
           sk.wz = sk.z;
           sk.gx = sk.x + (ux * ca - uz * sa) * 45;
@@ -1013,15 +1118,18 @@ export class Skiers {
       }
     }
     // separation: nobody stands inside anyone else (~1.2 m apart), incl. the lift queue
-    let px = 0, pz = 0;
+    let px = 0,
+      pz = 0;
     // (skijam) neighbours from the frame's skier grid (was: every run-out skier against all 160)
-    const gcx = Math.floor(sk.x / CELL), gcz = Math.floor(sk.z / CELL);
+    const gcx = Math.floor(sk.x / CELL),
+      gcz = Math.floor(sk.z / CELL);
     for (let ix = gcx - 1; ix <= gcx + 1; ix++)
       for (let iz = gcz - 1; iz <= gcz + 1; iz++)
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
           const o = this.skiers[j];
           if (o === sk || !o.active || o.out === 0) continue;
-          const ox = sk.x + mx - o.x, oz = sk.z + mz - o.z;
+          const ox = sk.x + mx - o.x,
+            oz = sk.z + mz - o.z;
           const d2 = ox * ox + oz * oz;
           if (d2 > 1.44 || d2 < 1e-8) continue;
           const d = Math.sqrt(d2);
@@ -1030,7 +1138,8 @@ export class Skiers {
         }
     if (this.playerOut(c)) {
       // (skicol) and the player: step aside, never through you
-      const ox = sk.x + mx - c.px, oz = sk.z + mz - c.pz;
+      const ox = sk.x + mx - c.px,
+        oz = sk.z + mz - c.pz;
       const d2 = ox * ox + oz * oz;
       if (d2 < 1.0 && d2 > 1e-8) {
         const d = Math.sqrt(d2);
@@ -1041,7 +1150,8 @@ export class Skiers {
     for (const q of this.queues.values()) {
       if (!q.length || Math.abs(q[0].x - sk.x) + Math.abs(q[0].z - sk.z) > 80) continue; // (skijam) not this lift's queue
       for (const m of q) {
-        const ox = sk.x + mx - m.x, oz = sk.z + mz - m.z;
+        const ox = sk.x + mx - m.x,
+          oz = sk.z + mz - m.z;
         const d2 = ox * ox + oz * oz;
         if (d2 > 1.0 || d2 < 1e-8) continue;
         const d = Math.sqrt(d2);
@@ -1049,7 +1159,8 @@ export class Skiers {
         pz += (oz / d) * (1 - d);
       }
     }
-    const pl = Math.hypot(px, pz), pmax = 2.5 * dt; // (skicol) was 1.5: quick enough to step out of your way
+    const pl = Math.hypot(px, pz),
+      pmax = 2.5 * dt; // (skicol) was 1.5: quick enough to step out of your way
     if (pl > pmax) {
       px *= pmax / pl;
       pz *= pmax / pl;
@@ -1071,7 +1182,8 @@ export class Skiers {
     const turn = angDiff(yaw0, sk.yaw);
     sk.yawRate += (turn / Math.max(dt, 1e-3) - sk.yawRate) * Math.min(1, dt * 6);
     this.lean(sk, dt, extraLean);
-    const fx = -Math.sin(sk.yaw), fz = -Math.cos(sk.yaw);
+    const fx = -Math.sin(sk.yaw),
+      fz = -Math.cos(sk.yaw);
     sk.slope = sk.out === 1 ? Math.atan2(this.world.heightAt(sk.x + fx, sk.z + fz) - this.world.heightAt(sk.x - fx, sk.z - fz), 2) : 0;
   }
 
@@ -1084,13 +1196,15 @@ export class Skiers {
   private gapAhead(sk: Skier, c: Ctx, hx: number, hz: number, reach: number): number {
     let best = 1e9;
     this.bLat = 0;
-    const cx = Math.floor(sk.x / CELL), cz = Math.floor(sk.z / CELL);
+    const cx = Math.floor(sk.x / CELL),
+      cz = Math.floor(sk.z / CELL);
     for (let ix = cx - 1; ix <= cx + 1; ix++)
       for (let iz = cz - 1; iz <= cz + 1; iz++)
         for (let j = this.gHead[((ix * 73856093) ^ (iz * 19349663)) & (GRID - 1)]; j >= 0; j = this.gNext[j]) {
           const o = this.skiers[j];
           if (o === sk || !o.active || !(o.out > 1 || o.fallT > 0 || o.v < sk.v * 0.5)) continue;
-          const ox = o.x - sk.x, oz = o.z - sk.z;
+          const ox = o.x - sk.x,
+            oz = o.z - sk.z;
           const al = ox * hx + oz * hz;
           if (al < 0.2 || al > reach || al >= best) continue;
           const la = oz * hx - ox * hz;
@@ -1101,7 +1215,8 @@ export class Skiers {
     for (const q of this.queues.values()) {
       if (!q.length || Math.abs(q[0].x - sk.x) + Math.abs(q[0].z - sk.z) > 80) continue;
       for (const m of q) {
-        const ox = m.x - sk.x, oz = m.z - sk.z;
+        const ox = m.x - sk.x,
+          oz = m.z - sk.z;
         const al = ox * hx + oz * hz;
         if (al < 0.2 || al > reach || al >= best) continue;
         const la = oz * hx - ox * hz;
@@ -1111,8 +1226,10 @@ export class Skiers {
       }
     }
     if (this.playerOut(c)) {
-      const ox = c.px - sk.x, oz = c.pz - sk.z;
-      const al = ox * hx + oz * hz, la = oz * hx - ox * hz;
+      const ox = c.px - sk.x,
+        oz = c.pz - sk.z;
+      const al = ox * hx + oz * hz,
+        la = oz * hx - ox * hz;
       if (al >= 0.2 && al <= reach && al < best && Math.abs(la) <= 0.95) {
         best = al;
         this.bLat = la;
@@ -1143,7 +1260,8 @@ export class Skiers {
       // single file behind the queue (or the station if there's none), one spot per newcomer
       const [bx, bz] = lift.points[0];
       const [nx, nz] = lift.points[1];
-      let ux = nx - bx, uz = nz - bz;
+      let ux = nx - bx,
+        uz = nz - bz;
       const ul = Math.hypot(ux, uz) || 1;
       ux /= ul;
       uz /= ul;
@@ -1152,7 +1270,8 @@ export class Skiers {
       let waiting = 0;
       for (const o of this.skiers) if (o.active && o !== sk && o.out >= 3 && o.dest === 2 && Math.hypot(o.gx - bx, o.gz - bz) < back + 40) waiting++;
       back += waiting * 1.3;
-      const gx = bx - ux * back, gz = bz - uz * back;
+      const gx = bx - ux * back,
+        gz = bz - uz * back;
       // (skijam) at most 6 waiting behind a queue (they wait until unseen): the rest go for a coffee / walk off
       if (waiting < 6 && this.walls.blocked(gx, gz, 0.5) < 0) {
         sk.gx = gx;
@@ -1248,17 +1367,31 @@ export class Skiers {
   private makeView(key: string): QueueMember[] {
     const [is, hs, gs] = key.split("|").map(Number);
     const r = new Rng(Math.floor(hash01(is, hs, gs + 5) * 1e9));
-    const cx = this.spots[is] + r.range(-10, 10) + gs * 9, cz = this.spots[is + 1] + r.range(-10, 10);
+    const cx = this.spots[is] + r.range(-10, 10) + gs * 9,
+      cz = this.spots[is + 1] + r.range(-10, 10);
     const n = 1 + r.int(4);
     const yaw = r.next() * 6.28;
     const out: QueueMember[] = [];
     for (let i = 0; i < n; i++) {
       const lat = (i - (n - 1) / 2) * 0.55;
-      const x = cx + Math.cos(yaw) * lat, z = cz - Math.sin(yaw) * lat;
+      const x = cx + Math.cos(yaw) * lat,
+        z = cz - Math.sin(yaw) * lat;
       const look = makeLook(r, r.chance(0.7) ? "ski" : "street");
       out.push({
-        x, y: this.world.heightAt(x, z), z, r: 0.4, h: 1.95 * look.scale, role: "tourist", look, yaw: yaw + r.range(-0.2, 0.2),
-        seed: r.next() * 100, board: false, act: i === 0 ? 1 : 2, kind: "person", fight: null, friends: null,
+        x,
+        y: this.world.heightAt(x, z),
+        z,
+        r: 0.4,
+        h: 1.95 * look.scale,
+        role: "tourist",
+        look,
+        yaw: yaw + r.range(-0.2, 0.2),
+        seed: r.next() * 100,
+        board: false,
+        act: i === 0 ? 1 : 2,
+        kind: "person",
+        fight: null,
+        friends: null,
       });
     }
     // (navcol) a viewpoint next to a lift-top hut: whoever would stand inside it stays home
@@ -1273,11 +1406,13 @@ export class Skiers {
     const r = new Rng(Math.floor(hash01(id.length * 977 + Number(id.replace(/\D/g, "").slice(-6)), Number(hs)) * 1e9));
     const [bx, bz] = lift.points[0];
     const [nx, nz] = lift.points[1];
-    let ux = nx - bx, uz = nz - bz;
+    let ux = nx - bx,
+      uz = nz - bz;
     const ul = Math.hypot(ux, uz) || 1;
     ux /= ul;
     uz /= ul;
-    const px = -uz, pz = ux;
+    const px = -uz,
+      pz = ux;
     const big = lift.type === "gondola" || lift.name.includes("Express");
     const half = lift.type === "gondola" ? 12 : lift.type === "chair_lift" ? 8.5 : 3;
     const n = Math.round((big ? r.range(22, 40) : r.range(6, 14)) * Math.max(0.3, life) * (0.5 + 0.5 * this.budget));
@@ -1285,15 +1420,28 @@ export class Skiers {
     const out: QueueMember[] = [];
     const yaw = Math.atan2(-ux, -uz);
     for (let i = 0; i < n; i++) {
-      const row = Math.floor(i / perRow), col = (i % perRow) - (perRow - 1) / 2;
+      const row = Math.floor(i / perRow),
+        col = (i % perRow) - (perRow - 1) / 2;
       const back = half + 2 + row * 2.2 + r.range(-0.3, 0.3);
       const x = bx - ux * back + px * (col * 1.0 + r.range(-0.15, 0.15));
       const z = bz - uz * back + pz * (col * 1.0 + r.range(-0.15, 0.15));
       const look = makeLook(r, r.chance(0.12) ? "kid" : "ski");
       if (look.scale < 0.8) look.hatType = 1;
       out.push({
-        x, y: this.world.heightAt(x, z), z, r: 0.45, h: 1.95 * look.scale, role: r.chance(0.2) ? "boarder" : "skier",
-        look, yaw: yaw + r.range(-0.4, 0.4), seed: r.next() * 100, board: false, act: 0, kind: look.scale < 0.8 ? "kid" : "person", fight: null, friends: null,
+        x,
+        y: this.world.heightAt(x, z),
+        z,
+        r: 0.45,
+        h: 1.95 * look.scale,
+        role: r.chance(0.2) ? "boarder" : "skier",
+        look,
+        yaw: yaw + r.range(-0.4, 0.4),
+        seed: r.next() * 100,
+        board: false,
+        act: 0,
+        kind: look.scale < 0.8 ? "kid" : "person",
+        fight: null,
+        friends: null,
       });
       out[i].board = out[i].role === "boarder";
     }
@@ -1328,7 +1476,8 @@ export class Skiers {
       let yaw = sk.yaw;
       if (sk.akja && sk.victim) {
         // the groaning tourist in the rescue sled
-        const bx = sk.x + Math.sin(sk.yaw) * 2.7, bz = sk.z + Math.cos(sk.yaw) * 2.7;
+        const bx = sk.x + Math.sin(sk.yaw) * 2.7,
+          bz = sk.z + Math.cos(sk.yaw) * 2.7;
         crashPose(pose, 0, c.time, 0.05);
         pose.rootY = 0.32;
         pose.armOutL = pose.armOutR = 0.15;

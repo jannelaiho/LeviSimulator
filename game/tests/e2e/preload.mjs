@@ -24,7 +24,8 @@ const FRAME_SKIP = Number(process.env.E2E_FRAME_SKIP ?? 3); // low gfx: run rAF 
 
 /** In-page: requestAnimationFrame callbacks fire on every `skip`-th vsync (ids stay cancellable). */
 const capFrames = (skip) => {
-  const raf = window.requestAnimationFrame.bind(window), caf = window.cancelAnimationFrame.bind(window);
+  const raf = window.requestAnimationFrame.bind(window),
+    caf = window.cancelAnimationFrame.bind(window);
   let seq = 0;
   const live = new Map();
   window.requestAnimationFrame = (cb) => {
@@ -32,12 +33,21 @@ const capFrames = (skip) => {
     let n = 0;
     const tick = (t) => {
       if (!live.has(id)) return;
-      if (++n >= skip) { live.delete(id); cb(t); } else live.set(id, raf(tick));
+      if (++n >= skip) {
+        live.delete(id);
+        cb(t);
+      } else live.set(id, raf(tick));
     };
     live.set(id, raf(tick));
     return id;
   };
-  window.cancelAnimationFrame = (id) => { const r = live.get(id); if (r !== undefined) { live.delete(id); caf(r); } };
+  window.cancelAnimationFrame = (id) => {
+    const r = live.get(id);
+    if (r !== undefined) {
+      live.delete(id);
+      caf(r);
+    }
+  };
 };
 
 if (room) {
@@ -62,7 +72,10 @@ if (room) {
     c.newPage = async (...a) => wrapPage(await np(...a));
     return c;
   };
-  for (const [type, isChromium] of [[chromium, true], [webkit, false]]) {
+  for (const [type, isChromium] of [
+    [chromium, true],
+    [webkit, false],
+  ]) {
     const launch = type.launch.bind(type);
     type.launch = async (opts = {}, ...rest) => {
       const b = await launch(isChromium ? { ...opts, args: [...(opts.args ?? []), ...AUDIO_ARGS] } : opts, ...rest);
@@ -78,4 +91,7 @@ const T0 = Date.now();
 const log0 = console.log.bind(console);
 console.log = (...a) => log0(`[${((Date.now() - T0) / 1000).toFixed(1)}s]`, ...a);
 const LIMIT = Number(process.env.E2E_TEST_TIMEOUT ?? 300) * SLOW;
-setTimeout(() => { console.log(`FAIL watchdog: test still running after ${LIMIT} s`); process.exit(124); }, LIMIT * 1000).unref();
+setTimeout(() => {
+  console.log(`FAIL watchdog: test still running after ${LIMIT} s`);
+  process.exit(124);
+}, LIMIT * 1000).unref();

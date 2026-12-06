@@ -46,7 +46,6 @@ import { DailyUi } from "./ui";
 import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash"; // (dailycash)
 
-
 const KEY = "levisim.daily.v1";
 const POLL = 0.25;
 const QID = "daily";
@@ -54,11 +53,24 @@ const CASH_KEY = "levisim.dailycash.v1"; // (dailycash) the device's allowance r
 const CASH_CALM = 3; // (dailycash) seconds of calm play (walking / skiing outdoors) before the allowance pays
 
 /** the features this build has (templates of switched-off features are never drawn) */
-export const BUILD_FLAGS: Flags = { tours: TOURS_ENABLED, cards: CARDS_ENABLED, scores: SCORES_ENABLED, xc: XC_ENABLED, forest: FOREST_LIFE, ride: RIDE_ENABLED, snowball: SNOWBALL_ENABLED, sled: false }; // sled: no detectable sled-hill result yet
+export const BUILD_FLAGS: Flags = {
+  tours: TOURS_ENABLED,
+  cards: CARDS_ENABLED,
+  scores: SCORES_ENABLED,
+  xc: XC_ENABLED,
+  forest: FOREST_LIFE,
+  ride: RIDE_ENABLED,
+  snowball: SNOWBALL_ENABLED,
+  sled: false,
+}; // sled: no detectable sled-hill result yet
 
 /** the slice of src/cards used here */
 export interface DailyCards {
-  readonly store: { of(id: string): { packs: number; earned: number; pity: { r: number; e: number; l: number; f: number } }; touch(): void; flush(force?: boolean): void };
+  readonly store: {
+    of(id: string): { packs: number; earned: number; pity: { r: number; e: number; l: number; f: number } };
+    touch(): void;
+    flush(force?: boolean): void;
+  };
   grantPacks(n: number): number;
 }
 
@@ -164,7 +176,10 @@ export class Daily {
       live: this.live,
       cash: () => this.cashText(), // (dailycash)
     });
-    o.achv.setToday(() => this.ui.html(), (root) => this.ui.bind(root));
+    o.achv.setToday(
+      () => this.ui.html(),
+      (root) => this.ui.bind(root),
+    );
     if (o.tile) {
       const tile = o.tile;
       Object.defineProperty(tile, "sub", { configurable: true, get: () => this.tileSub() });
@@ -378,16 +393,32 @@ export class Daily {
     if (DAILY_KEYS.has(k)) this.engine.add(k, n);
   }
   /** test hook: today's list with progress */
-  status(): { day: number; left: string; streak: number; best: number; owed: number; list: { id: string; name: string; n: number; v: number; done: boolean }[] } {
+  status(): {
+    day: number;
+    left: string;
+    streak: number;
+    best: number;
+    owed: number;
+    list: { id: string; name: string; n: number; v: number; done: boolean }[];
+  } {
     const c = this.data.cur;
-    const list = c ? [...c.picks.map((p, i) => ({ p, done: c.done[i] })), ...(c.bonus ? [{ p: c.bonus, done: c.bonusDone }] : [])].map(({ p, done }) => ({ id: p.id, name: TPL_BY_ID.get(p.id)?.name ?? p.id, n: p.n, v: this.book.progress(p), done })) : [];
+    const list = c
+      ? [...c.picks.map((p, i) => ({ p, done: c.done[i] })), ...(c.bonus ? [{ p: c.bonus, done: c.bonusDone }] : [])].map(({ p, done }) => ({
+          id: p.id,
+          name: TPL_BY_ID.get(p.id)?.name ?? p.id,
+          n: p.n,
+          v: this.book.progress(p),
+          done,
+        }))
+      : [];
     return { day: c?.day ?? 0, left: fmtLeft(msToReset(this.now())), streak: this.book.streakNow(), best: this.data.best, owed: this.book.waiting(), list };
   }
 }
 
 /** "+1 pack · €15", "+2 packs · next card rare or better · €50" */
 export function rewardLine(list: DailyOwed[]): string {
-  let packs = 0, money = 0;
+  let packs = 0,
+    money = 0;
   const pity: string[] = [];
   for (const o of list) {
     packs += o.packs;

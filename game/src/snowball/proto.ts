@@ -51,8 +51,13 @@ type Data = (number | string)[];
 /** [x cm, y cm, z cm, yaw, mode, …, interior] (protocol.ts WireState): only what the checks read */
 type St = readonly unknown[] | null;
 
-const n = (d: Data, i: number, lo: number, hi: number) => typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
-const near = (d: Data, ix: number, iz: number, s: St) => !!s && typeof s[0] === "number" && typeof s[2] === "number" && Math.hypot((d[ix] as number) - (s[0] as number), (d[iz] as number) - (s[2] as number)) <= SNOW_RANGE_CM;
+const n = (d: Data, i: number, lo: number, hi: number) =>
+  typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+const near = (d: Data, ix: number, iz: number, s: St) =>
+  !!s &&
+  typeof s[0] === "number" &&
+  typeof s[2] === "number" &&
+  Math.hypot((d[ix] as number) - (s[0] as number), (d[iz] as number) - (s[2] as number)) <= SNOW_RANGE_CM;
 /** outdoors, on foot or on skis (mode 0 walk, 1 ski) */
 const outOnFoot = (s: St) => !!s && !s[11] && (s[4] === 0 || s[4] === 1);
 
@@ -68,7 +73,16 @@ export function validSnowball(op: string, d: Data, s: St): boolean {
   }
   if (op === "mark") {
     if (k !== 3 || d.length !== 8 || !s || s[11]) return false;
-    return n(d, 1, 0, 1e7) && n(d, 2, 0, CLOCK_MOD - 1) && n(d, 3, 0, 1) && n(d, 4, -1e7, 1e7) && n(d, 5, -1e7, 1e7) && n(d, 6, -1e7, 1e7) && n(d, 7, 0, 4095) && near(d, 4, 6, s);
+    return (
+      n(d, 1, 0, 1e7) &&
+      n(d, 2, 0, CLOCK_MOD - 1) &&
+      n(d, 3, 0, 1) &&
+      n(d, 4, -1e7, 1e7) &&
+      n(d, 5, -1e7, 1e7) &&
+      n(d, 6, -1e7, 1e7) &&
+      n(d, 7, 0, 4095) &&
+      near(d, 4, 6, s)
+    );
   }
   if (op === "pass") return k === 4 && d.length === 4 && outOnFoot(s) && n(d, 1, -1e7, 1e7) && n(d, 2, -1e7, 1e7) && n(d, 3, 1, 40) && near(d, 1, 2, s);
   return false;

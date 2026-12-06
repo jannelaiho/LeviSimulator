@@ -60,11 +60,18 @@ export class WorldClock {
     }
     let d = wrap(w, 1440) - wrap(s.time, 1440);
     d = wrap(d, 1440); // forward distance 0..1440
-    if (d > 1440 - MAX_BACK) d -= 1440; // a little behind: step back instead of skipping a day
+    if (d > 1440 - MAX_BACK)
+      d -= 1440; // a little behind: step back instead of skipping a day
     // on connect: if going forward would roll the trip over to the next day but stepping back stays on the same
     // day, step back (a fresh Day 1 11:00 joining a 07:00 world stays Day 1). Timers set in the skipped-back hours
     // (bans, respawns) just last a bit longer.
-    else if (!this.shared && d > 0 && Math.floor((s.time + d) / 1440) !== Math.floor(s.time / 1440) && Math.floor((s.time + d - 1440) / 1440) === Math.floor(s.time / 1440)) d -= 1440;
+    else if (
+      !this.shared &&
+      d > 0 &&
+      Math.floor((s.time + d) / 1440) !== Math.floor(s.time / 1440) &&
+      Math.floor((s.time + d - 1440) / 1440) === Math.floor(s.time / 1440)
+    )
+      d -= 1440;
     if (Math.abs(d) > 1 / 60) {
       if (!this.shared || Math.abs(d) > 1) {
         // a real jump (connect, pause, a skip we missed): blend the sky along the short way round

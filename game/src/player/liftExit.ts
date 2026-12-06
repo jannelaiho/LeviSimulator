@@ -95,9 +95,11 @@ export class LiftExitGlue {
     const pts = path.points;
     let i = 0;
     while (i < pts.length - 2 && path.cum[i + 1] < this.chairS) i++;
-    const a = pts[i], b = pts[i + 1];
+    const a = pts[i],
+      b = pts[i + 1];
     const f = Math.min(1, Math.max(0, (this.chairS - path.cum[i]) / (path.cum[i + 1] - path.cum[i] || 1)));
-    const x = a.x + (b.x - a.x) * f, z = a.z + (b.z - a.z) * f;
+    const x = a.x + (b.x - a.x) * f,
+      z = a.z + (b.z - a.z) * f;
     // same seat height as the rider's (sim stepLift)
     const y = Math.max(this.o.simWorld.heightAt(x, z) + 0.5, a.y + (b.y - a.y) * f - 2.5);
     c.position.set(x, y, z);

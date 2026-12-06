@@ -14,7 +14,19 @@
 import { SOCIAL_ENABLED } from "../flags";
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe"; // (social)
 import * as THREE from "three";
-import { THROW_RELEASE, THROW_TOTAL, WEAPONS, attackMod, carryPose, weaponAt, weaponFromBits, weaponIndex, weaponToBits, type AttackMod, type WeaponId } from "../combat/weapons";
+import {
+  THROW_RELEASE,
+  THROW_TOTAL,
+  WEAPONS,
+  attackMod,
+  carryPose,
+  weaponAt,
+  weaponFromBits,
+  weaponIndex,
+  weaponToBits,
+  type AttackMod,
+  type WeaponId,
+} from "../combat/weapons";
 import { BloodFx } from "../fx/blood";
 import type { Body, NpcSystem } from "../npc";
 import { idlePose } from "../npc/anim";
@@ -77,16 +89,41 @@ type Target =
   | { k: "busk"; spot: Spot };
 
 const LABEL: Record<string, string> = {
-  local: "local", tourist: "tourist", drunk: "very happy tourist", instructor: "ski instructor", skier: "skier", boarder: "snowboarder",
-  kid: "kid", liftop: "lift attendant", partier: "party animal", patrol: "ski patrol", police: "poliisi officer", bouncer: "bouncer",
+  local: "local",
+  tourist: "tourist",
+  drunk: "very happy tourist",
+  instructor: "ski instructor",
+  skier: "skier",
+  boarder: "snowboarder",
+  kid: "kid",
+  liftop: "lift attendant",
+  partier: "party animal",
+  patrol: "ski patrol",
+  police: "poliisi officer",
+  bouncer: "bouncer",
 };
 const WALLET_BITS = [
-  "a reindeer sticker", "a hotel key card", "a Moomin plaster", "three salmiakki", "a lift pass from 2009", "a photo of a husky",
-  "a sauna token", "a receipt for 14 lonkeros", "a tiny pencil", "a lucky rune stone", "a frequent-flyer card", "half a korvapuusti",
+  "a reindeer sticker",
+  "a hotel key card",
+  "a Moomin plaster",
+  "three salmiakki",
+  "a lift pass from 2009",
+  "a photo of a husky",
+  "a sauna token",
+  "a receipt for 14 lonkeros",
+  "a tiny pencil",
+  "a lucky rune stone",
+  "a frequent-flyer card",
+  "half a korvapuusti",
 ];
 const VARAS = ["VARAS! (Thief!)", "Hey! My wallet!", "Varas! Poliisi!", "Did you just…?! VARAS!"];
 const BYSTANDER = ["Varas!", "He's robbing them!", "Poliisi! POLIISI!", "Not cool, tourist!"];
-const FENCE_LINES = ["Psst. Got skis? Hot skis? I buy skis.", "Skis from the racks, yes? Bring them here. Cash.", "I am not here. You are not here.", "Nice jacket. Is it… available?"];
+const FENCE_LINES = [
+  "Psst. Got skis? Hot skis? I buy skis.",
+  "Skis from the racks, yes? Bring them here. Cash.",
+  "I am not here. You are not here.",
+  "Nice jacket. Is it… available?",
+];
 const COIN_LINES = ["*clink*", "Kiitos!", "Encore!", "Bravo!", "*clink clink*", "Hyvä!"];
 const COIN_BAD = ["Please stop.", "*coin* …for you to stop.", "Lopeta! (Stop!)"];
 
@@ -103,7 +140,15 @@ const BAR_DRINKS: BarOrder[] = [
   { n: "Pear cider", calls: ["Päärynäsiideri!", "Siideri, kiitos!", "The pear one!"] },
   { n: "Glass of water", calls: ["Vettä…", "Just water. Please. Please.", "Lasi vettä."] },
 ];
-const CUSTOMERS = ["A sunburnt tourist", "A local in a reindeer sweater", "A snowboarder", "A hen party (all of them)", "Teemu", "A ski instructor", "A man in a full moose costume"];
+const CUSTOMERS = [
+  "A sunburnt tourist",
+  "A local in a reindeer sweater",
+  "A snowboarder",
+  "A hen party (all of them)",
+  "Teemu",
+  "A ski instructor",
+  "A man in a full moose costume",
+];
 
 const V = new THREE.Vector3();
 const V2 = new THREE.Vector3();
@@ -164,14 +209,30 @@ export class CrimeGlue implements StrikeHooks {
     this.blood = new BloodFx(o.scene, o.world);
     this.view = new WeaponView(o.scene, o.world, o.avatar);
     this.arc = new ThrowArc(o.scene, o.world);
-    addEventListener("keydown", (e) => { if (e.key === "Shift") this.shiftDown = true; });
-    addEventListener("keyup", (e) => { if (e.key === "Shift") this.shiftDown = false; });
+    addEventListener("keydown", (e) => {
+      if (e.key === "Shift") this.shiftDown = true;
+    });
+    addEventListener("keyup", (e) => {
+      if (e.key === "Shift") this.shiftDown = false;
+    });
     addEventListener("blur", () => (this.shiftDown = false));
     this.spots = crimeSpots(o.world);
     this.group.name = "crime-props";
     o.scene.add(this.group);
     this.pops = new MoneyPopups(o.hudRoot);
-    this.guns = new GunGlue({ scene: o.scene, world: o.world, npcs: o.npcs, avatar: o.avatar, commands: o.commands, getState: o.getState, hudRoot: o.hudRoot, view: this.view, blood: this.blood, toast: o.hooks.toast, follow: (b) => this.follow(b) });
+    this.guns = new GunGlue({
+      scene: o.scene,
+      world: o.world,
+      npcs: o.npcs,
+      avatar: o.avatar,
+      commands: o.commands,
+      getState: o.getState,
+      hudRoot: o.hudRoot,
+      view: this.view,
+      blood: this.blood,
+      toast: o.hooks.toast,
+      follow: (b) => this.follow(b),
+    });
     // car / skier hits: a big splat where they land
     o.npcs.onLaunched = (b, speed) => {
       if (speed < 4) return;
@@ -191,7 +252,21 @@ export class CrimeGlue implements StrikeHooks {
       look.pants = new THREE.Color("#2a2a33");
       look.hat = new THREE.Color("#111111");
       look.hatType = 0;
-      this.fence = { x: f.x, y: o.world.heightAt(f.x, f.z), z: f.z, yaw: f.yaw, r: 0.36, h: 1.75, role: "local", kind: "person", fight: null, drunk: 0, pose: newPose(), look, t: 0 };
+      this.fence = {
+        x: f.x,
+        y: o.world.heightAt(f.x, f.z),
+        z: f.z,
+        yaw: f.yaw,
+        r: 0.36,
+        h: 1.75,
+        role: "local",
+        kind: "person",
+        fight: null,
+        drunk: 0,
+        pose: newPose(),
+        look,
+        t: 0,
+      };
     }
     o.npcs.extras.push((c) => this.drawFence(c));
     this.registerActions();
@@ -210,7 +285,8 @@ export class CrimeGlue implements StrikeHooks {
           const t = this.target(s);
           return t && kinds.includes(t.k) ? plain(this.prompt(s)) : null;
         },
-        at: (s) => { // (prompt2) competing targets: the person / spot (a door you walk into wins)
+        at: (s) => {
+          // (prompt2) competing targets: the person / spot (a door you walk into wins)
           const t = this.target(s);
           if (!t || !kinds.includes(t.k)) return null;
           return "b" in t ? { x: t.b.x, z: t.b.z } : "spot" in t ? { x: t.spot.x, z: t.spot.z } : null;
@@ -305,10 +381,23 @@ export class CrimeGlue implements StrikeHooks {
       if (!down || s.player.mode === "inside") return net.sendLoot(robber, 0);
       const euros = Math.max(0, Math.min(50, Math.floor(s.stats.money * 0.25)));
       net.sendLoot(robber, euros);
-      if (euros > 0) this.cmd({ a: "pay", amount: euros, text: `${nick} went through your pockets while you were seeing stars. −€${euros}. (They left the reindeer sticker.)` });
+      if (euros > 0)
+        this.cmd({
+          a: "pay",
+          amount: euros,
+          text: `${nick} went through your pockets while you were seeing stars. −€${euros}. (They left the reindeer sticker.)`,
+        });
     };
     net.onLoot = (_victim, nick, euros) => {
-      if (euros > 0) this.cmd({ a: "gain", amount: euros, crime: true, heat: 8, reason: `robbing ${nick}`, text: `You go through ${nick}'s pockets: €${euros} and a crumpled lift ticket. Classy.` });
+      if (euros > 0)
+        this.cmd({
+          a: "gain",
+          amount: euros,
+          crime: true,
+          heat: 8,
+          reason: `robbing ${nick}`,
+          text: `You go through ${nick}'s pockets: €${euros} and a crumpled lift ticket. Classy.`,
+        });
       else this.o.hooks.toast(`${nick} is already back on their feet — or broke. Either way: nothing.`, "info");
     };
   }
@@ -422,10 +511,13 @@ export class CrimeGlue implements StrikeHooks {
    * target for them), so the arc remote players see matches the thrower's in most cases.
    */
   private aimAssist(x: number, z: number, yaw: number, self: SimState["player"] | null): THREE.Vector3 | null {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    let best: THREE.Vector3 | null = null, bd = 30;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    let best: THREE.Vector3 | null = null,
+      bd = 30;
     const consider = (tx: number, ty: number, tz: number) => {
-      const dx = tx - x, dz = tz - z;
+      const dx = tx - x,
+        dz = tz - z;
       const d = Math.hypot(dx, dz);
       if (d < 1 || d > bd || (dx * fx + dz * fz) / d < 0.93) return;
       bd = d;
@@ -451,7 +543,8 @@ export class CrimeGlue implements StrikeHooks {
         this.blood.burst(h.x, h.y, h.z, h.fx, h.fz, def.blood);
         this.blood.bleed(this.follow(b), 14);
         this.cmd({ a: "heat", amount: def.heat, reason: "throwing bottles at people" });
-      } else if (this.rng.chance(0.5)) this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
+      } else if (this.rng.chance(0.5))
+        this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
       if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` }); // (loot) found throwables / pebbles
       return true;
     }
@@ -480,9 +573,19 @@ export class CrimeGlue implements StrikeHooks {
     if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || (s.brawl?.downT ?? 0) > 0) return null;
     const npcs = this.o.npcs;
     // 1. a knocked-down person: rob them
-    let best: Body | null = null, bd = 2.2;
+    let best: Body | null = null,
+      bd = 2.2;
     for (const b of npcs.bodies) {
-      if (!b.role || b.role === "driver" || b.role === "reindeer" || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" /* (moose) */ || this.robbed.has(b)) continue;
+      if (
+        !b.role ||
+        b.role === "driver" ||
+        b.role === "reindeer" ||
+        b.kind === "deer" ||
+        b.kind === "bear" ||
+        b.kind === "moose" /* (moose) */ ||
+        this.robbed.has(b)
+      )
+        continue;
       if (!b.fight || b.fight.mode !== "down") continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
@@ -505,7 +608,8 @@ export class CrimeGlue implements StrikeHooks {
     // 4. weapons lying around
     const handsFree = !(s.carry?.hand && s.carry.hand.sips > 0);
     if (handsFree) {
-      let w: WeaponSpot | null = null, wd = 1.9;
+      let w: WeaponSpot | null = null,
+        wd = 1.9;
       for (const sp of this.spots.weapons) {
         const d = Math.hypot(sp.x - p.x, sp.z - p.z);
         if (d < wd && !spawnTaken(s, sp.key)) {
@@ -535,19 +639,38 @@ export class CrimeGlue implements StrikeHooks {
       }
     }
     // 5. empties for the pantti
-    for (const sp of this.spots.litter) if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && Math.hypot(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key)) return { k: "can", spot: sp };
+    for (const sp of this.spots.litter)
+      if (Math.abs(sp.x - p.x) < 1.6 && Math.abs(sp.z - p.z) < 1.6 && Math.hypot(sp.x - p.x, sp.z - p.z) < 1.5 && !spawnTaken(s, sp.key))
+        return { k: "can", spot: sp };
     // 6. pickpocketing: someone standing with their back to you
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
     // only on foot, sneaking up slowly, right behind them (not while skiing past or walking by)
-    let pb: Body | null = null, pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0; // (sweepfix) 1.3 → 1.8 m
+    let pb: Body | null = null,
+      pd = p.mode === "walk" && Math.hypot(p.vx, p.vz) < 2.2 ? 1.8 : 0; // (sweepfix) 1.3 → 1.8 m
     for (const b of npcs.bodies) {
       if (Math.abs(b.y - p.y) > 1.2 || !npcs.drawnNear(b.x, b.z, 0.8)) continue; // someone you can actually see
-      if (!b.role || b.fight || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" /* (moose) */ || b.kind === "kid" || b.kind === "bouncer" || b.kind === "patrol" || b.role === "driver" || b.role === "reindeer" || b.role === "police") continue;
+      if (
+        !b.role ||
+        b.fight ||
+        b.kind === "deer" ||
+        b.kind === "bear" ||
+        b.kind === "moose" /* (moose) */ ||
+        b.kind === "kid" ||
+        b.kind === "bouncer" ||
+        b.kind === "patrol" ||
+        b.role === "driver" ||
+        b.role === "reindeer" ||
+        b.role === "police"
+      )
+        continue;
       if (this.robbed.has(b) || b === this.fence) continue;
-      const dx = b.x - p.x, dz = b.z - p.z;
+      const dx = b.x - p.x,
+        dz = b.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d > pd || d < 0.2) continue;
-      const bfx = -Math.sin(b.yaw), bfz = -Math.cos(b.yaw);
+      const bfx = -Math.sin(b.yaw),
+        bfz = -Math.cos(b.yaw);
       // they face away from you (behind or beside them, never in front of their face), and you roughly face them
       if ((bfx * dx + bfz * dz) / d < 0.05 || (fx * dx + fz * dz) / d < 0.3) continue; // (sweepfix) was 0.35 / 0.5 (≈ 70° / 60°), now ≈ 87° / 72°
       pd = d;
@@ -575,9 +698,13 @@ export class CrimeGlue implements StrikeHooks {
       case "robPlayer":
         return `<b>E</b>: Go through ${escapeHtml(t.nick)}'s pockets`;
       case "fence":
-        return s.drive?.skis && s.stats.hasSkis ? `<b>E</b>: Sell the ${escapeHtml(s.drive.skis.label)} to the guy in the tracksuit` : "<b>E</b>: Talk to the guy in the tracksuit";
+        return s.drive?.skis && s.stats.hasSkis
+          ? `<b>E</b>: Sell the ${escapeHtml(s.drive.skis.label)} to the guy in the tracksuit`
+          : "<b>E</b>: Talk to the guy in the tracksuit";
       case "pick":
-        return t.spot.price ? `<b>E</b>: Buy ${WEAPONS[t.spot.w].a} from ${escapeHtml(t.spot.where ?? "the bin")} (€${t.spot.price})` : `<b>E</b>: Pick up ${WEAPONS[t.spot.w].a}`;
+        return t.spot.price
+          ? `<b>E</b>: Buy ${WEAPONS[t.spot.w].a} from ${escapeHtml(t.spot.where ?? "the bin")} (€${t.spot.price})`
+          : `<b>E</b>: Pick up ${WEAPONS[t.spot.w].a}`;
       case "ground":
         return `<b>E</b>: Pick up ${WEAPONS[t.w].a}`;
       case "sign":
@@ -631,12 +758,20 @@ export class CrimeGlue implements StrikeHooks {
         audio.play(t.spot.price ? "cash" : "clack", null, { gain: 0.6 });
         if (t.spot.w === "chair") {
           // the bouncer has opinions about his terrace furniture
-          let bb: Body | null = null, bd = 30;
-          for (const b of this.o.npcs.bodies) if (b.kind === "bouncer" && !b.fight && Math.hypot(b.x - p.x, b.z - p.z) < bd) {
-            bd = Math.hypot(b.x - p.x, b.z - p.z);
-            bb = b;
-          }
-          if (bb) this.o.npcs.say(this.rng.pick(["Put. The chair. Down.", "That chair is NOT to go.", "Hei! Tuoli takaisin! (Chair back!)"]), bb.x, bb.y + bb.h + 0.3, bb.z);
+          let bb: Body | null = null,
+            bd = 30;
+          for (const b of this.o.npcs.bodies)
+            if (b.kind === "bouncer" && !b.fight && Math.hypot(b.x - p.x, b.z - p.z) < bd) {
+              bd = Math.hypot(b.x - p.x, b.z - p.z);
+              bb = b;
+            }
+          if (bb)
+            this.o.npcs.say(
+              this.rng.pick(["Put. The chair. Down.", "That chair is NOT to go.", "Hei! Tuoli takaisin! (Chair back!)"]),
+              bb.x,
+              bb.y + bb.h + 0.3,
+              bb.z,
+            );
         }
         return true;
       case "ground":
@@ -644,7 +779,13 @@ export class CrimeGlue implements StrikeHooks {
         audio.play("clack", null, { gain: 0.6 });
         return true;
       case "sign":
-        this.cmd({ a: "take", w: "sign", key: `w:sign:${t.id}`, respawn: 600, text: "You wrench the bent sign off its broken pole. It now says \"ST\". LMB: swing it." });
+        this.cmd({
+          a: "take",
+          w: "sign",
+          key: `w:sign:${t.id}`,
+          respawn: 600,
+          text: 'You wrench the bent sign off its broken pole. It now says "ST". LMB: swing it.',
+        });
         if (propPhysicsRegistry.current?.takeAway(t.id)) this.signsTaken.add(t.id);
         audio.play("clunk", null, { gain: 0.7 });
         return true;
@@ -670,14 +811,22 @@ export class CrimeGlue implements StrikeHooks {
     const def = WEAPONS[sp.w];
     const how = def.throwOnly ? "LMB: throw." : def.throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it.";
     switch (sp.w) {
-      case "shovel": return `You borrow a snow shovel from beside the door. Driveways around the village pay for shovelling (orange stakes). ${how}`;
-      case "chair": return `You pick up a terrace chair. The bouncer narrows his eyes. ${how}`;
-      case "fish": return `You pinch a frozen fish from the ice fisherman's bucket. He doesn't look up. He has seen worse. ${how}`;
-      case "chicken": return `€4 for a rubber chicken. Best money you've spent all trip. ${how}`;
-      case "baguette": return `A day-old baguette from the crate by the door. Frozen solid. ${how}`;
-      case "pole": return `Someone's ski pole, stuck in the snowbank. Now it's your ski pole. ${how}`;
-      case "ski": return `A lost ski. Its partner is somewhere on the fell, grieving. ${how}`;
-      default: return `You pick up ${def.a}. ${how}`;
+      case "shovel":
+        return `You borrow a snow shovel from beside the door. Driveways around the village pay for shovelling (orange stakes). ${how}`;
+      case "chair":
+        return `You pick up a terrace chair. The bouncer narrows his eyes. ${how}`;
+      case "fish":
+        return `You pinch a frozen fish from the ice fisherman's bucket. He doesn't look up. He has seen worse. ${how}`;
+      case "chicken":
+        return `€4 for a rubber chicken. Best money you've spent all trip. ${how}`;
+      case "baguette":
+        return `A day-old baguette from the crate by the door. Frozen solid. ${how}`;
+      case "pole":
+        return `Someone's ski pole, stuck in the snowbank. Now it's your ski pole. ${how}`;
+      case "ski":
+        return `A lost ski. Its partner is somewhere on the fell, grieving. ${how}`;
+      default:
+        return `You pick up ${def.a}. ${how}`;
     }
   }
 
@@ -721,7 +870,14 @@ export class CrimeGlue implements StrikeHooks {
     const chance = Math.max(0.15, Math.min(0.7, 0.62 - st.intox * 0.004 - (s.crime?.weapon ? 0.12 : 0) - (s.player.speed > 2 ? 0.15 : 0)));
     if (r.next() < chance) {
       const euros = Math.round(r.range(3, b.role === "tourist" || b.role === "partier" ? 40 : 25));
-      this.cmd({ a: "gain", amount: euros, crime: true, heat: 3, reason: "pickpocketing", text: `Smooth. You lift a wallet from the ${label}'s back pocket: €${euros} and ${r.pick(WALLET_BITS)}. They didn't notice a thing.` });
+      this.cmd({
+        a: "gain",
+        amount: euros,
+        crime: true,
+        heat: 3,
+        reason: "pickpocketing",
+        text: `Smooth. You lift a wallet from the ${label}'s back pocket: €${euros} and ${r.pick(WALLET_BITS)}. They didn't notice a thing.`,
+      });
       audio.play("steal", null, { gain: 0.5 });
       return;
     }
@@ -744,7 +900,13 @@ export class CrimeGlue implements StrikeHooks {
       if (v >= 1) {
         this.progress.delete(d.key);
         const pay = Math.round(8 + this.rng.next() * 8 + (s.stats.intox > 50 ? -3 : 0));
-        this.cmd({ a: "gain", amount: pay, key: d.key, respawn: 360, text: `Driveway at ${d.name} cleared! The owner hands you €${pay} and says "Kiitos." That's a lot of words for a Finn.` });
+        this.cmd({
+          a: "gain",
+          amount: pay,
+          key: d.key,
+          respawn: 360,
+          text: `Driveway at ${d.name} cleared! The owner hands you €${pay} and says "Kiitos." That's a lot of words for a Finn.`,
+        });
         audio.play("cash", null, { gain: 0.6 });
       }
       return;
@@ -758,7 +920,18 @@ export class CrimeGlue implements StrikeHooks {
     this.buskT = 1.3;
     const p = s.player;
     const near: Body[] = [];
-    for (const b of this.o.npcs.bodies) if (b.role && !b.fight && b.kind !== "deer" && b.kind !== "bear" && b.kind !== "moose" /* (moose) */ && b.role !== "driver" && b.role !== "reindeer" && Math.hypot(b.x - p.x, b.z - p.z) < 16) near.push(b);
+    for (const b of this.o.npcs.bodies)
+      if (
+        b.role &&
+        !b.fight &&
+        b.kind !== "deer" &&
+        b.kind !== "bear" &&
+        b.kind !== "moose" /* (moose) */ &&
+        b.role !== "driver" &&
+        b.role !== "reindeer" &&
+        Math.hypot(b.x - p.x, b.z - p.z) < 16
+      )
+        near.push(b);
     if (this.rng.next() > Math.min(0.8, 0.25 + near.length * 0.1) || !near.length) return;
     const b = this.rng.pick(near);
     const gen = b.role === "tourist" || b.role === "partier" || b.role === "drunk" ? 1.5 : b.kind === "kid" ? 0.4 : 0.9;
@@ -780,7 +953,8 @@ export class CrimeGlue implements StrikeHooks {
     const extra: MenuEntry[] = [];
     const c = s.crime;
     if (sub === "checkout" || sub === "shop") {
-      if (c && c.empties > 0) extra.push({ kind: "action", id: "crime:pantti", label: `Return ${c.empties} empt${c.empties === 1 ? "y" : "ies"} (pantti machine)` });
+      if (c && c.empties > 0)
+        extra.push({ kind: "action", id: "crime:pantti", label: `Return ${c.empties} empt${c.empties === 1 ? "y" : "ies"} (pantti machine)` });
       if (c?.weapon) extra.push({ kind: "action", id: "crime:till", label: `Hold up the till with ${WEAPONS[c.weapon.id].a}` });
     }
     if (sub === "rental counter" || sub === "rental") extra.push(...this.guns.menuEntries(s)); // (guns) the Erä-Pöllö hunting counter
@@ -788,7 +962,8 @@ export class CrimeGlue implements StrikeHooks {
     const tail: MenuEntry[] = [];
     if (sub === "checkout" || sub === "shop") tail.push(...this.guns.menuEntries(s, ["pistol", "rifle", "shotgun", "flaregun"], "Hunting shelf"));
     if (sub === "at the bar" || sub === "bar") tail.push(...this.guns.menuEntries(s, ["pistol", "shotgun", "flaregun"], "A local who knows a guy"));
-    if (sub === "at the bar" || sub === "bar" || sub === "club") extra.push({ kind: "action", id: "crime:shift", label: "Work a bartending shift (€15 + tips)" });
+    if (sub === "at the bar" || sub === "bar" || sub === "club")
+      extra.push({ kind: "action", id: "crime:shift", label: "Work a bartending shift (€15 + tips)" });
     // first, so they stay on the 1–9 keys
     return extra.length || tail.length ? [...extra, ...entries, ...tail] : entries;
   }
@@ -809,8 +984,8 @@ export class CrimeGlue implements StrikeHooks {
       audio.play("cash", null, { gain: 0.8 });
       this.o.hooks.closeMenu();
     } else if (e.id === "crime:shift") {
-      if (bannedAt(s, id)) this.o.hooks.toast("The manager remembers your last visit. \"You? Behind MY bar? Ei.\"", "bad");
-      else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast("\"Shift's covered, thanks. Come back later.\"", "info");
+      if (bannedAt(s, id)) this.o.hooks.toast('The manager remembers your last visit. "You? Behind MY bar? Ei."', "bad");
+      else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
       else {
         this.shift = { left: 5, tips: 0, name: title, id, order: BAR_DRINKS[0], t0: 0, good: 0 };
         this.nextOrder();
@@ -862,7 +1037,13 @@ export class CrimeGlue implements StrikeHooks {
     this.shift = null;
     this.menuMine = false;
     this.o.hooks.closeMenu();
-    this.cmd({ a: "gain", amount: pay, key: `bar:${sh.id}`, respawn: 120, text: `Shift over at ${sh.name}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? " + €5 \"employee of the hour\" bonus" : ""}. The manager offers you a job. You decline. You're on holiday.` });
+    this.cmd({
+      a: "gain",
+      amount: pay,
+      key: `bar:${sh.id}`,
+      respawn: 120,
+      text: `Shift over at ${sh.name}: ${sh.good}/5 orders right. €15 wage + €${sh.tips} tips${sh.good === 5 ? ' + €5 "employee of the hour" bonus' : ""}. The manager offers you a job. You decline. You're on holiday.`,
+    });
   }
 
   // ------------------------------------------------------------------ the poliisi want a word
@@ -876,10 +1057,10 @@ export class CrimeGlue implements StrikeHooks {
       `"Noniin. ${why[0].toUpperCase()}${why.slice(1)}. In Lapland. At this hour?" He looks more tired than angry.`,
     ]);
     const entries: MenuEntry[] = [
-      { kind: "action", id: "pt:apologise", label: "Apologise (\"Anteeksi!\")" },
+      { kind: "action", id: "pt:apologise", label: 'Apologise ("Anteeksi!")' },
       { kind: "action", id: "pt:pulla", label: "Offer them a pulla (€3)" },
       { kind: "action", id: "pt:argue", label: "Argue" },
-      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ kind: "action" as const, id: "pt:bribe", label: "Offer a \"voluntary administrative fee\"…" }] : []), // (social)
+      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ kind: "action" as const, id: "pt:bribe", label: 'Offer a "voluntary administrative fee"…' }] : []), // (social)
       { kind: "action", id: "pt:run", label: "Run!" },
     ];
     s.venueLine = line;
@@ -931,7 +1112,8 @@ export class CrimeGlue implements StrikeHooks {
       // after the release the thing is in the air, not in the hand
       if (this.view.updateOther(pid, released ? null : h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2)) seen.add(pid);
       if (h.at < 0) this.otherFired.delete(pid);
-      else if (released && !this.otherFired.has(pid) && !(h.id === "snowball" && !this.ghostSnowballs)) { // (snowball)
+      else if (released && !this.otherFired.has(pid) && !(h.id === "snowball" && !this.ghostSnowballs)) {
+        // (snowball)
         this.otherFired.add(pid);
         this.view.updateOther(pid, h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2);
         this.view.updateOther(pid, null, 0, 0, 0, 0, r.drawnPose, r.look);
@@ -973,7 +1155,16 @@ export class CrimeGlue implements StrikeHooks {
     {
       const hw = c?.weapon?.id ?? null;
       const hd = hw ? WEAPONS[hw] : null;
-      if (hw && hd?.throwable && (hd.throwOnly || this.shiftDown) && !(hw === "snowball" && this.snowballArc) /* (snowball) */ && !paused && !this.throwing && !s.interior && (p.mode === "walk" || p.mode === "ski")) {
+      if (
+        hw &&
+        hd?.throwable &&
+        (hd.throwOnly || this.shiftDown) &&
+        !(hw === "snowball" && this.snowballArc) /* (snowball) */ &&
+        !paused &&
+        !this.throwing &&
+        !s.interior &&
+        (p.mode === "walk" || p.mode === "ski")
+      ) {
         const from = this.view.handPos(new THREE.Vector3(), p.yaw);
         from.y = Math.max(from.y, p.y + 1.5);
         this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
@@ -1035,7 +1226,8 @@ export class CrimeGlue implements StrikeHooks {
       this.talkPending = false;
       const wq = (s as SimState & { wanted?: { talk?: boolean; phase: string } }).wanted;
       // only with an officer actually standing next to you (a chat queued behind another menu may be stale)
-      if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside" && this.o.npcs.police.nearestOfficer(p.x, p.z) < 4) this.openTalk(s);
+      if (wq?.talk && (wq.phase === "chase" || wq.phase === "search") && p.mode !== "inside" && this.o.npcs.police.nearestOfficer(p.x, p.z) < 4)
+        this.openTalk(s);
     }
     if (this.talkOpen && !this.o.hooks.menuOpen()) {
       // closed with E / Esc: you just stand there and say nothing
@@ -1083,26 +1275,35 @@ export class CrimeGlue implements StrikeHooks {
     if (key !== this.groundKey) {
       this.groundKey = key;
       const keep = new Set(list.map((g) => g.id));
-      for (const [id, o] of this.groundObjs) if (!keep.has(id)) {
-        this.group.remove(o);
-        this.groundObjs.delete(id);
-      }
-      for (const g of list) if (!this.groundObjs.has(g.id)) {
-        const m = weaponModel(g.w);
-        if (m.rest === "lean") m.rest = "flat";
-        const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw); // (throw)
-        this.groundObjs.set(g.id, o);
-        this.group.add(o);
-      }
+      for (const [id, o] of this.groundObjs)
+        if (!keep.has(id)) {
+          this.group.remove(o);
+          this.groundObjs.delete(id);
+        }
+      for (const g of list)
+        if (!this.groundObjs.has(g.id)) {
+          const m = weaponModel(g.w);
+          if (m.rest === "lean") m.rest = "flat";
+          const o = g.q && g.y !== undefined ? placeThrown(g.w, g.x, g.y, g.z, g.q) : restAt(m, w, g.x, g.z, g.yaw); // (throw)
+          this.groundObjs.set(g.id, o);
+          this.group.add(o);
+        }
     }
     // empties
     for (const sp of this.spots.litter) {
       let o = this.litterObjs.get(sp.key);
       const show = near(sp.x, sp.z) && !spawnTaken(s, sp.key);
       if (!o && show) {
-        o = sp.name === "can"
-          ? new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: sp.key.length % 2 ? "#3a7bd5" : "#c9c9c9" }))
-          : new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 }));
+        o =
+          sp.name === "can"
+            ? new THREE.Mesh(
+                new THREE.CylinderGeometry(0.033, 0.033, 0.12, 8).rotateZ(Math.PI / 2),
+                new THREE.MeshLambertMaterial({ color: sp.key.length % 2 ? "#3a7bd5" : "#c9c9c9" }),
+              )
+            : new THREE.Mesh(
+                new THREE.CylinderGeometry(0.032, 0.032, 0.24, 8).rotateZ(Math.PI / 2),
+                new THREE.MeshLambertMaterial({ color: "#5a3a1a", transparent: true, opacity: 0.85 }),
+              );
         o.position.set(sp.x, w.heightAt(sp.x, sp.z) + 0.035, sp.z);
         o.rotation.y = sp.yaw;
         o.scale.setScalar(1.4);
@@ -1121,7 +1322,12 @@ export class CrimeGlue implements StrikeHooks {
         root.rotation.y = d.yaw;
         const stake = new THREE.CylinderGeometry(0.025, 0.025, 1.1, 5);
         const sm = new THREE.MeshLambertMaterial({ color: "#ff6a00", emissive: "#5a2000" });
-        for (const [x, z] of [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8]]) {
+        for (const [x, z] of [
+          [-1.8, -1.8],
+          [1.8, -1.8],
+          [-1.8, 1.8],
+          [1.8, 1.8],
+        ]) {
           const st = new THREE.Mesh(stake, sm);
           st.position.set(x, 0.55, z);
           root.add(st);
@@ -1190,9 +1396,20 @@ export class CrimeGlue implements StrikeHooks {
   debug(): Record<string, unknown> {
     const s = this.o.getState();
     return {
-      weapon: s.crime?.weapon ?? null, spots: { weapons: this.spots.weapons.length, litter: this.spots.litter.length, driveways: this.spots.driveways.length, busk: this.spots.busk.length, fence: !!this.spots.fence },
+      weapon: s.crime?.weapon ?? null,
+      spots: {
+        weapons: this.spots.weapons.length,
+        litter: this.spots.litter.length,
+        driveways: this.spots.driveways.length,
+        busk: this.spots.busk.length,
+        fence: !!this.spots.fence,
+      },
       guns: this.guns.debug(),
-      blood: this.blood.stats(), flying: this.view.flying, talkOpen: this.talkOpen, shift: !!this.shift, menuMine: this.menuMine,
+      blood: this.blood.stats(),
+      flying: this.view.flying,
+      talkOpen: this.talkOpen,
+      shift: !!this.shift,
+      menuMine: this.menuMine,
     };
   }
 }

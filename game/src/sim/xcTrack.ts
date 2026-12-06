@@ -121,10 +121,14 @@ export function xcObstacles(f: WorldFeatures): Obstacles {
 
 /** chaikin output -> points every STEP m + cumulative length */
 function resampleTrail(sm: Pt[]): { pts: Pt[]; xs: number[]; zs: number[]; cum: number[]; len: number } | null {
-  const xs: number[] = [sm[0][0]], zs: number[] = [sm[0][1]], cum: number[] = [0];
-  let acc = 0, carry = 0;
+  const xs: number[] = [sm[0][0]],
+    zs: number[] = [sm[0][1]],
+    cum: number[] = [0];
+  let acc = 0,
+    carry = 0;
   for (let i = 1; i < sm.length; i++) {
-    const [ax, az] = sm[i - 1], [bx, bz] = sm[i];
+    const [ax, az] = sm[i - 1],
+      [bx, bz] = sm[i];
     const l = Math.hypot(bx - ax, bz - az);
     if (l < 1e-4) continue;
     let d = STEP - carry;
@@ -151,7 +155,8 @@ function chaikin(pts: Pt[], iters: number): Pt[] {
   for (let k = 0; k < iters && a.length > 2; k++) {
     const b: Pt[] = [a[0]];
     for (let i = 0; i < a.length - 1; i++) {
-      const [x0, z0] = a[i], [x1, z1] = a[i + 1];
+      const [x0, z0] = a[i],
+        [x1, z1] = a[i + 1];
       b.push([x0 * 0.75 + x1 * 0.25, z0 * 0.75 + z1 * 0.25], [x0 * 0.25 + x1 * 0.75, z0 * 0.25 + z1 * 0.75]);
     }
     b.push(a[a.length - 1]);
@@ -219,8 +224,10 @@ function build(f: WorldFeatures, route = true): XcNet {
   trails.forEach((t, ti) => {
     const m = t.hw + 3;
     for (let i = 0; i < t.xs.length - 1; i++) {
-      const x0 = Math.min(t.xs[i], t.xs[i + 1]) - m, x1 = Math.max(t.xs[i], t.xs[i + 1]) + m;
-      const z0 = Math.min(t.zs[i], t.zs[i + 1]) - m, z1 = Math.max(t.zs[i], t.zs[i + 1]) + m;
+      const x0 = Math.min(t.xs[i], t.xs[i + 1]) - m,
+        x1 = Math.max(t.xs[i], t.xs[i + 1]) + m;
+      const z0 = Math.min(t.zs[i], t.zs[i + 1]) - m,
+        z1 = Math.max(t.zs[i], t.zs[i + 1]) + m;
       for (let cz = ci(z0); cz <= ci(z1); cz++)
         for (let cx = ci(x0); cx <= ci(x1); cx++) {
           const k = cz * dim + cx;
@@ -234,15 +241,23 @@ function build(f: WorldFeatures, route = true): XcNet {
   const at = (x: number, z: number, out: XcHit, margin = 1.5): XcHit | null => {
     const l = cells.get(ci(z) * dim + ci(x));
     if (!l) return null;
-    let best = -1, bd = Infinity, bu = 0, bf = 0;
+    let best = -1,
+      bd = Infinity,
+      bu = 0,
+      bf = 0;
     for (let k = 0; k < l.length; k++) {
-      const ti = (l[k] / 65536) | 0, i = l[k] & 65535;
+      const ti = (l[k] / 65536) | 0,
+        i = l[k] & 65535;
       const t = trails[ti];
-      const ax = t.xs[i], az = t.zs[i], dx = t.xs[i + 1] - ax, dz = t.zs[i + 1] - az;
+      const ax = t.xs[i],
+        az = t.zs[i],
+        dx = t.xs[i + 1] - ax,
+        dz = t.zs[i + 1] - az;
       const L2 = dx * dx + dz * dz || 1;
       let fr = ((x - ax) * dx + (z - az) * dz) / L2;
       fr = fr < 0 ? 0 : fr > 1 ? 1 : fr;
-      const px = ax + dx * fr - x, pz = az + dz * fr - z;
+      const px = ax + dx * fr - x,
+        pz = az + dz * fr - z;
       const d2 = px * px + pz * pz;
       const lim = t.hw + margin;
       if (d2 < lim * lim && d2 < bd) {
@@ -254,15 +269,19 @@ function build(f: WorldFeatures, route = true): XcNet {
       }
     }
     if (best < 0) return null;
-    const ti = (best / 65536) | 0, i = best & 65535;
+    const ti = (best / 65536) | 0,
+      i = best & 65535;
     const t = trails[ti];
-    const dx = t.xs[i + 1] - t.xs[i], dz = t.zs[i + 1] - t.zs[i];
+    const dx = t.xs[i + 1] - t.xs[i],
+      dz = t.zs[i + 1] - t.zs[i];
     const L = Math.hypot(dx, dz) || 1;
     // smooth tangent: blend towards the neighbouring segment near the ends of this one
-    let tx = dx / L, tz = dz / L;
+    let tx = dx / L,
+      tz = dz / L;
     const j = bf < 0.5 ? i - 1 : i + 1;
     if (j >= 0 && j < t.xs.length - 1) {
-      const ex = t.xs[j + 1] - t.xs[j], ez = t.zs[j + 1] - t.zs[j];
+      const ex = t.xs[j + 1] - t.xs[j],
+        ez = t.zs[j + 1] - t.zs[j];
       const el = Math.hypot(ex, ez) || 1;
       const w = 0.5 - Math.abs(bf - 0.5); // 0 mid-segment .. 0.5 at the joint
       tx = tx * (1 - w) + (ex / el) * w;
@@ -275,10 +294,14 @@ function build(f: WorldFeatures, route = true): XcNet {
     let curv = 0;
     const a = Math.min(i + 1, t.xs.length - 2);
     if (a > i || i > 0) {
-      const p = a > i ? i : i - 1, q = p + 1;
-      const ux = t.xs[p + 1] - t.xs[p], uz = t.zs[p + 1] - t.zs[p];
-      const vx = t.xs[q + 1] - t.xs[q], vz = t.zs[q + 1] - t.zs[q];
-      const lu = Math.hypot(ux, uz) || 1, lv = Math.hypot(vx, vz) || 1;
+      const p = a > i ? i : i - 1,
+        q = p + 1;
+      const ux = t.xs[p + 1] - t.xs[p],
+        uz = t.zs[p + 1] - t.zs[p];
+      const vx = t.xs[q + 1] - t.xs[q],
+        vz = t.zs[q + 1] - t.zs[q];
+      const lu = Math.hypot(ux, uz) || 1,
+        lv = Math.hypot(vx, vz) || 1;
       const cr = (ux * vz - uz * vx) / (lu * lv); // sin of the turn (+ = right-handed in x/z = turning right on screen?)
       curv = -cr / ((lu + lv) / 2); // + = bends left of the travel direction (towards -right)
     }
@@ -305,7 +328,8 @@ function build(f: WorldFeatures, route = true): XcNet {
     const t = trails[ti];
     const c = t.cum;
     s = s < 0 ? 0 : s > t.len ? t.len : s;
-    let lo = 0, hi = c.length - 1;
+    let lo = 0,
+      hi = c.length - 1;
     while (hi - lo > 1) {
       const m = (lo + hi) >> 1;
       if (c[m] <= s) lo = m;
@@ -313,7 +337,8 @@ function build(f: WorldFeatures, route = true): XcNet {
     }
     const L = c[hi] - c[lo] || 1;
     const fr = (s - c[lo]) / L;
-    const dx = t.xs[hi] - t.xs[lo], dz = t.zs[hi] - t.zs[lo];
+    const dx = t.xs[hi] - t.xs[lo],
+      dz = t.zs[hi] - t.zs[lo];
     const dl = Math.hypot(dx, dz) || 1;
     o.x = t.xs[lo] + dx * fr;
     o.z = t.zs[lo] + dz * fr;
@@ -353,7 +378,10 @@ function build(f: WorldFeatures, route = true): XcNet {
     gates.push(2 * out);
     const P = { x: 0, z: 0, tx: 0, tz: 0 };
     pointAt(ci0, s0, P);
-    const sx = P.x, sz = P.z, stx = P.tx * dir, stz = P.tz * dir;
+    const sx = P.x,
+      sz = P.z,
+      stx = P.tx * dir,
+      stz = P.tz * dir;
     pointAt(ci0, s0 + dir * out, P);
     course = { trail: ci0, dir, s0, out, gates, start: { x: sx, z: sz, yaw: Math.atan2(-stx, -stz) }, turn: { x: P.x, z: P.z } };
   }
@@ -376,8 +404,10 @@ function build(f: WorldFeatures, route = true): XcNet {
   let kota: XcNet["kota"] = null;
   if (course) {
     const { x, z, yaw } = course.start;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const lx = fz, lz = -fx; // left = -(right) = -(-fz, fx)
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const lx = fz,
+      lz = -fx; // left = -(right) = -(-fz, fx)
     kota = { x: x + lx * 14 - fx * 6, z: z + lz * 14 - fz * 6, yaw };
     // (xc) an open spot: off every trail corridor, clear of buildings / roads / pistes (try left, then right, nearer
     // or further and a little along)
@@ -386,7 +416,8 @@ function build(f: WorldFeatures, route = true): XcNet {
       search: for (const side of [1, -1])
         for (const d of [14, 18, 11, 22, 26])
           for (const al of [-6, 0, -12, 6]) {
-            const kx = x + lx * d * side + fx * al, kz = z + lz * d * side + fz * al;
+            const kx = x + lx * d * side + fx * al,
+              kz = z + lz * d * side + fz * al;
             if (obs.spotClear(kx, kz, 6) && !at(kx, kz, H, 4)) {
               kota = { x: kx, z: kz, yaw };
               break search;
@@ -398,7 +429,8 @@ function build(f: WorldFeatures, route = true): XcNet {
   const boards: XcNet["boards"] = [];
   if (course) {
     const { x, z, yaw } = course.start;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     // on the right of the start, facing the skier coming in (back towards -forward)
     boards.push({ x: x - fz * (trails[course.trail].hw + 1.6) - fx * 3, z: z + fx * (trails[course.trail].hw + 1.6) - fz * 3, yaw: yaw + Math.PI });
   }
@@ -406,9 +438,12 @@ function build(f: WorldFeatures, route = true): XcNet {
   for (const t of trails) {
     if (t.len < 300) continue;
     for (const end of [0, 1]) {
-      const i = end ? t.xs.length - 1 : 0, j = end ? i - 1 : 1;
+      const i = end ? t.xs.length - 1 : 0,
+        j = end ? i - 1 : 1;
       const d = Math.hypot(t.xs[i] - VILLAGE[0], t.zs[i] - VILLAGE[1]);
-      const tx = t.xs[j] - t.xs[i], tz = t.zs[j] - t.zs[i], l = Math.hypot(tx, tz) || 1;
+      const tx = t.xs[j] - t.xs[i],
+        tz = t.zs[j] - t.zs[i],
+        l = Math.hypot(tx, tz) || 1;
       heads.push({ x: t.xs[i], z: t.zs[i], tx: tx / l, tz: tz / l, hw: t.hw, d });
     }
   }
@@ -417,7 +452,8 @@ function build(f: WorldFeatures, route = true): XcNet {
     if (boards.length >= 3) break;
     if (boards.some((b) => Math.hypot(b.x - h.x, b.z - h.z) < 150)) continue;
     // beside the trail, 8 m in, facing back out along it
-    const bx = h.x + h.tx * 8 - h.tz * (h.hw + 1.6), bz = h.z + h.tz * 8 + h.tx * (h.hw + 1.6);
+    const bx = h.x + h.tx * 8 - h.tz * (h.hw + 1.6),
+      bz = h.z + h.tz * 8 + h.tx * (h.hw + 1.6);
     if (obs && !obs.spotClear(bx, bz, 1)) continue; // (xc) not on a road / in a car park
     boards.push({ x: bx, z: bz, yaw: Math.atan2(h.tx, h.tz) });
   }

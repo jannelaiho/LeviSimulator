@@ -24,7 +24,8 @@ type Builder = (inp: LayoutInput, r: Rand, seed: number) => InteriorLayout;
 /** Toilets room beside the main room; door in the shared wall. side = which wall of the main room it hangs off. */
 function toilets(l: L, r: Rand, side: "east" | "west", wallX: number, z0: number, z1: number, doorZ: number, outfit: () => Spot["outfit"], nQueue = 6): void {
   const s = side === "east" ? 1 : -1;
-  const x0 = side === "east" ? wallX : wallX - 3.2, x1 = side === "east" ? wallX + 3.2 : wallX;
+  const x0 = side === "east" ? wallX : wallX - 3.2,
+    x1 = side === "east" ? wallX + 3.2 : wallX;
   l.room("Toilets", x0, z0, x1, z1, 3.0, "#2a2a30", "#3a3f48", "#202024");
   l.door(wallX, doorZ, "z", 1.0, "#303030");
   l.prop("sign", wallX - s * 0.06, doorZ - 1.0, { y: 2.0, yaw: side === "east" ? FACE.east : FACE.west, s: "WC", c: "#ffffff", c2: "#222", w: 0.5, h: 0.3 });
@@ -37,14 +38,16 @@ function toilets(l: L, r: Rand, side: "east" | "west", wallX: number, z0: number
   const mx = wallX + s * 1.1;
   l.point("toilet", mx, z0 + 1.3, 1.1, "Knock on the toilet door");
   l.point("toilet", mx, doorZ, 0.9, "Join the toilet queue");
-  for (let i = 0; i < nQueue; i++) l.spot(mx - s * 0.1 + (i % 2) * 0.15 * s, z0 + 2.1 + i * 0.6, 0, "queue", i < 2 ? 0 : 0.1 + i * 0.12, "toilet queue", { outfit: outfit() });
+  for (let i = 0; i < nQueue; i++)
+    l.spot(mx - s * 0.1 + (i % 2) * 0.15 * s, z0 + 2.1 + i * 0.6, 0, "queue", i < 2 ? 0 : 0.1 + i * 0.12, "toilet queue", { outfit: outfit() });
   l.prop("mirror", wallX + s * 0.03, z0 + 0.8, { y: 1.5, yaw: side === "east" ? FACE.west : FACE.east });
   l.prop("tubeLights", (x0 + x1) / 2, (z0 + z1) / 2, { y: 2.98, w: 2.4, d: z1 - z0, n: 2 });
 }
 
 /** Coat check (narikka) counter against the south wall between x0..x1: staff behind, customers to the north. */
 function coatSouth(l: L, D: number, x0: number, x1: number, c: string, c2: string, sign: string, neon: string): void {
-  const cx = (x0 + x1) / 2, cz = D / 2 - 1.45;
+  const cx = (x0 + x1) / 2,
+    cz = D / 2 - 1.45;
   l.prop("counter", cx, cz, { w: x1 - x0, d: 0.6, h: 1.05, yaw: PI, c, c2 });
   l.solid(cx, cz, x1 - x0, 0.65);
   l.solid(x0 - 0.15, (cz + D / 2) / 2, 0.3, D / 2 - cz);
@@ -57,7 +60,8 @@ function coatSouth(l: L, D: number, x0: number, x1: number, c: string, c2: strin
 
 /** Coat check against the west wall between z0..z1 (customers to the east). */
 function coatWest(l: L, W: number, z0: number, z1: number, c: string, c2: string, sign: string, neon: string): void {
-  const cx = -W / 2 + 1.45, cz = (z0 + z1) / 2;
+  const cx = -W / 2 + 1.45,
+    cz = (z0 + z1) / 2;
   l.prop("counter", cx, cz, { w: z1 - z0, d: 0.6, h: 1.05, yaw: H_PI, c, c2 });
   l.solid(cx, cz, 0.65, z1 - z0);
   l.solid((-W / 2 + cx) / 2, z0 - 0.15, cx + W / 2, 0.3);
@@ -77,28 +81,52 @@ function wpick<T>(r: Rand, opts: [T, number][]): T {
 // ------------------------------------------------------------------ DISCO: Hullu Porsas
 const disco: Builder = (inp, r, seed) => {
   const l = new L(r);
-  const W = 20, D = 15, h = 4.8;
+  const W = 20,
+    D = 15,
+    h = 4.8;
   l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#24142e", "#4a2470", "#1a0e24");
   const doorX = -W / 2 + 3;
   exitDoor(l, doorX, D, 1.6, "#3a1030");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.85, s: "EXIT → SNOW", c: "#36ff7a", w: 1.6, h: 0.35, yaw: 0 });
-  const crowd = (): Spot["outfit"] => wpick<Spot["outfit"]>(r, [["haalari", 0.55], ["retro", 0.3], ["street", 0.15]]);
+  const crowd = (): Spot["outfit"] =>
+    wpick<Spot["outfit"]>(r, [
+      ["haalari", 0.55],
+      ["retro", 0.3],
+      ["street", 0.15],
+    ]);
   // walls: neon tube bands + checker wainscot, a big neon pig
   l.prop("neonBands", 0, 0, { w: W, d: D, y: 3.1, c: "#ff2fae", c2: "#2fe6ff" });
   l.prop("pigNeon", -W / 2 + 0.08, -3.6, { y: 2.9, yaw: FACE.west, c: "#ff5ab4" });
   l.prop("neon", -W / 2 + 0.07, -3.6, { y: 4.15, s: "HULLU PORSAS", c: "#ff5ab4", w: 3.8, h: 0.6, yaw: FACE.west });
 
   // --- lit tile floor (the heart of it) + mirror ball + moving heads
-  const fx0 = -4, fx1 = 4, fz0 = -4.6, fz1 = 1.4;
-  const fcx = (fx0 + fx1) / 2, fcz = (fz0 + fz1) / 2;
+  const fx0 = -4,
+    fx1 = 4,
+    fz0 = -4.6,
+    fz1 = 1.4;
+  const fcx = (fx0 + fx1) / 2,
+    fcz = (fz0 + fz1) / 2;
   l.prop("discoFloor", fcx, fcz, { w: fx1 - fx0, d: fz1 - fz0 });
   l.point("dance", fcx, fcz, 3.0, "Hit the light-up dance floor");
   const nD = 24;
   for (let i = 0; i < nD; i++) {
-    l.spot(r.range(fx0 + 0.5, fx1 - 0.5), r.range(fz0 + 0.5, fz1 - 0.5), r.range(-PI, PI), "dance", i < 4 ? 0.08 + i * 0.05 : 0.25 + (i / nD) * 0.72, "dancer", {
-      outfit: crowd(),
-      dance: wpick(r, [[4, 0.42], [1, 0.28], [0, 0.22], [2, 0.08]]),
-    });
+    l.spot(
+      r.range(fx0 + 0.5, fx1 - 0.5),
+      r.range(fz0 + 0.5, fz1 - 0.5),
+      r.range(-PI, PI),
+      "dance",
+      i < 4 ? 0.08 + i * 0.05 : 0.25 + (i / nD) * 0.72,
+      "dancer",
+      {
+        outfit: crowd(),
+        dance: wpick(r, [
+          [4, 0.42],
+          [1, 0.28],
+          [0, 0.22],
+          [2, 0.08],
+        ]),
+      },
+    );
   }
   l.prop("mirrorBall", fcx, fcz, { y: h - 1.0, w: 0.6 });
   l.prop("ballSpecks", fcx, fcz, { y: h - 1.0, w: W, d: D, h, n: 170 });
@@ -110,7 +138,9 @@ const disco: Builder = (inp, r, seed) => {
   l.point("danceoff", 0, 3.0, 1.0, "Challenge someone to a dance-off");
 
   // --- karaoke-disco stage + DJ on the north wall
-  const sx0 = -4.2, sx1 = 4.2, sz1 = -D / 2 + 2.4;
+  const sx0 = -4.2,
+    sx1 = 4.2,
+    sz1 = -D / 2 + 2.4;
   l.platforms.push({ x0: sx0, z0: -D / 2, x1: sx1, z1: sz1, h: 0.55 });
   l.prop("stage", 0, (-D / 2 + sz1) / 2, { w: sx1 - sx0, d: sz1 + D / 2, h: 0.55 });
   l.prop("karaokeScreen", -1.2, -D / 2 + 0.13, { y: 1.15, w: 4.2, h: 2.0, yaw: PI });
@@ -129,7 +159,9 @@ const disco: Builder = (inp, r, seed) => {
   l.prop("stageLights", 0, -D / 2 + 2.2, { y: h - 0.1, w: 8 });
 
   // --- long bar on the east wall
-  const bx = W / 2 - 2.0, bz0 = -0.4, bz1 = 5.6;
+  const bx = W / 2 - 2.0,
+    bz0 = -0.4,
+    bz1 = 5.6;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.7, h: 1.1, yaw: -H_PI, c: "#3a1048", c2: "#ff2fae" });
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
@@ -156,7 +188,8 @@ const disco: Builder = (inp, r, seed) => {
     for (let k = 0; k < 3; k++) {
       // round the table, on its west half, facing it
       const a = PI * 0.7 + k * PI * 0.3;
-      const sx = x + 0.15 + Math.cos(a) * 0.95, sz = bz + Math.sin(a) * 0.95;
+      const sx = x + 0.15 + Math.cos(a) * 0.95,
+        sz = bz + Math.sin(a) * 0.95;
       l.seatNpc(sx, sz, Math.atan2(Math.cos(a), Math.sin(a)), 0.45, "sofa", 0.15 + r.next() * 0.7, "clubber", "sit", crowd());
     }
   }
@@ -173,7 +206,8 @@ const disco: Builder = (inp, r, seed) => {
 
   // --- high tables between the floor and the bar
   for (let i = 0; i < 3; i++) {
-    const x = 2.6 + i * 1.9, z = D / 2 - 2.4 - (i % 2) * 0.5;
+    const x = 2.6 + i * 1.9,
+      z = D / 2 - 2.4 - (i % 2) * 0.5;
     l.prop("highTable", x, z, {});
     l.solid(x, z, 0.6, 0.6);
     l.spot(x + 0.5, z + 0.2, H_PI + 0.3, "drink", 0.2 + i * 0.2, "clubber", { outfit: crowd() });
@@ -188,18 +222,27 @@ const disco: Builder = (inp, r, seed) => {
   l.light(3.5, h - 0.4, fcz, "#2fd6ff", 7, 13, "disco");
   l.light(0, h - 1.2, -5.2, "#fff0d8", 6, 12, "pulse");
   l.light(bx - 0.6, 2.7, (bz0 + bz1) / 2, "#ff9ad8", 3.5, 8);
-  return l.build("club", inp.id, inp.name, "Mirror ball, light-up floor, a pink neon pig and two hundred students in overalls. It's 1994 in here and it always will be.", seed, {
-    hemi: { sky: "#9a6cc8", ground: "#2c1436", i: 1.05 },
-    background: "#07030a",
-    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "eurodance",
-  });
+  return l.build(
+    "club",
+    inp.id,
+    inp.name,
+    "Mirror ball, light-up floor, a pink neon pig and two hundred students in overalls. It's 1994 in here and it always will be.",
+    seed,
+    {
+      hemi: { sky: "#9a6cc8", ground: "#2c1436", i: 1.05 },
+      background: "#07030a",
+      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+      music: "eurodance",
+    },
+  );
 };
 
 // ------------------------------------------------------------------ TECHNO: Taiga
 const techno: Builder = (inp, r, seed) => {
   const l = new L(r);
-  const W = 22, D = 17, h = 6.5;
+  const W = 22,
+    D = 17,
+    h = 6.5;
   l.room("Club", -W / 2, -D / 2, W / 2, D / 2, h, "#38383a", "#46464a", "#0b0b0d");
   const doorX = W / 2 - 3.2;
   exitDoor(l, doorX, D, 1.6, "#111111");
@@ -209,7 +252,14 @@ const techno: Builder = (inp, r, seed) => {
   l.prop("truss", 0, -1.5, { y: h - 0.6, w: W - 3, d: D - 5 });
 
   // --- birch-trunk pillars ("taiga"), UV-lit
-  for (const [x, z] of [[-6.5, -3.5], [-6.5, 3.0], [0, 4.6], [5.0, 3.0], [-2.5, -0.2], [2.8, -0.6]] as const) {
+  for (const [x, z] of [
+    [-6.5, -3.5],
+    [-6.5, 3.0],
+    [0, 4.6],
+    [5.0, 3.0],
+    [-2.5, -0.2],
+    [2.8, -0.6],
+  ] as const) {
     l.prop("birchPillar", x, z, { h, c: "#b35cff" });
     l.solid(x, z, 0.5, 0.5);
   }
@@ -240,11 +290,20 @@ const techno: Builder = (inp, r, seed) => {
     const z = -3.8 + row * 1.5 + r.range(-0.35, 0.35);
     if (Math.abs(x + 2.5) < 0.6 && Math.abs(z + 0.2) < 0.6) continue;
     if (Math.abs(x - 2.8) < 0.6 && Math.abs(z + 0.6) < 0.6) continue;
-    l.spot(x, z, r.range(-0.35, 0.35), "dance", i < 5 ? 0.06 + i * 0.04 : 0.22 + (i / nD) * 0.75, "dancer", { outfit: blk(), dance: wpick(r, [[3, 0.78], [0, 0.14], [2, 0.08]]) });
+    l.spot(x, z, r.range(-0.35, 0.35), "dance", i < 5 ? 0.06 + i * 0.04 : 0.22 + (i / nD) * 0.75, "dancer", {
+      outfit: blk(),
+      dance: wpick(r, [
+        [3, 0.78],
+        [0, 0.14],
+        [2, 0.08],
+      ]),
+    });
   }
 
   // --- concrete bar on the west wall
-  const bx = -W / 2 + 2.2, bz0 = -1.6, bz1 = 6.2;
+  const bx = -W / 2 + 2.2,
+    bz0 = -1.6,
+    bz1 = 6.2;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.75, h: 1.12, yaw: H_PI, c: "#56565a", c2: "#ff2a2a" });
   l.solid(bx, (bz0 + bz1) / 2, 0.8, bz1 - bz0);
   l.solid((-W / 2 + bx) / 2, bz0 - 0.2, bx + W / 2, 0.4);
@@ -262,7 +321,10 @@ const techno: Builder = (inp, r, seed) => {
   l.spot(-W / 2 + 1.1, bz0 + 1.2, -H_PI, "staff", 0.5, "bartender", { outfit: "black" });
 
   // --- raised VIP gallery (east) under a mirror ceiling, bottle service behind a velvet rope
-  const gx0 = W / 2 - 4.8, gz0 = -D / 2, gz1 = -1.4, gh = 1.2;
+  const gx0 = W / 2 - 4.8,
+    gz0 = -D / 2,
+    gz1 = -1.4,
+    gh = 1.2;
   l.platforms.push({ x0: gx0, z0: gz0, x1: W / 2, z1: gz1, h: gh });
   const stX0 = W / 2 - 1.9;
   for (let k = 0; k < 3; k++) l.platforms.push({ x0: stX0, z0: gz1 + k * 0.7, x1: W / 2, z1: gz1 + (k + 1) * 0.7, h: gh - (k + 1) * 0.3 });
@@ -306,23 +368,37 @@ const techno: Builder = (inp, r, seed) => {
   l.light(-3.5, h - 0.8, -2.5, "#ff1a1a", 9, 16, "sweep");
   l.light(3, 4.0, 3.5, "#8a3aff", 6, 18, "pulse");
   l.light(W / 2 - 2.4, 3.6, -D / 2 + 3, "#ffc070", 4, 8);
-  return l.build("club", inp.id, inp.name, "Concrete, birch trunks, smoke and one kick drum that started in 2019 and never stopped. Nobody talks. Everybody is wearing black.", seed, {
-    hemi: { sky: "#50506a", ground: "#121216", i: 0.6 },
-    background: "#020203",
-    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "techno",
-  });
+  return l.build(
+    "club",
+    inp.id,
+    inp.name,
+    "Concrete, birch trunks, smoke and one kick drum that started in 2019 and never stopped. Nobody talks. Everybody is wearing black.",
+    seed,
+    {
+      hemi: { sky: "#50506a", ground: "#121216", i: 0.6 },
+      background: "#020203",
+      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+      music: "techno",
+    },
+  );
 };
 
 // ------------------------------------------------------------------ LODGE: Hissi Après Ski & Night Club
 const lodge: Builder = (inp, r, seed) => {
   const l = new L(r);
-  const W = 16, D = 12.5, h = 3.8;
+  const W = 16,
+    D = 12.5,
+    h = 3.8;
   l.room("Hissi", -W / 2, -D / 2, W / 2, D / 2, h, "#6a4a2e", "#7a5232", "#4a3220", { logs: true });
   const doorX = -W / 2 + 3.2;
   exitDoor(l, doorX, D, 1.6, "#5a3a22");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 2.65, s: "ULOS · OUT", c: "#36ff7a", w: 1.4, h: 0.32, yaw: 0 });
-  const ski = (): Spot["outfit"] => wpick<Spot["outfit"]>(r, [["ski", 0.7], ["local", 0.15], ["street", 0.15]]);
+  const ski = (): Spot["outfit"] =>
+    wpick<Spot["outfit"]>(r, [
+      ["ski", 0.7],
+      ["local", 0.15],
+      ["street", 0.15],
+    ]);
 
   // --- gondola DJ booth on the north wall + the lift cable over the dance floor
   l.prop("gondola", 0, -D / 2 + 1.0, { yaw: PI, c: "#d8202a" });
@@ -335,17 +411,26 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("spotBeams", 0, -2.2, { y: h - 0.2, n: 4, s: "warm", w: 5, d: 3 });
 
   // --- dance floor (wood) in front of the gondola: humppa meets house
-  const fx0 = -3, fx1 = 3.2, fz0 = -4.4, fz1 = 0.2;
+  const fx0 = -3,
+    fx1 = 3.2,
+    fz0 = -4.4,
+    fz1 = 0.2;
   l.point("dance", (fx0 + fx1) / 2, (fz0 + fz1) / 2, 2.6, "Dance (humppa house, ski boots on)");
   for (let i = 0; i < 16; i++) {
     l.spot(r.range(fx0 + 0.4, fx1 - 0.4), r.range(fz0 + 0.4, fz1 - 0.4), r.range(-PI, PI), "dance", i < 3 ? 0.1 + i * 0.06 : 0.3 + (i / 16) * 0.65, "dancer", {
       outfit: ski(),
-      dance: wpick(r, [[5, 0.5], [0, 0.3], [1, 0.2]]),
+      dance: wpick(r, [
+        [5, 0.5],
+        [0, 0.3],
+        [1, 0.2],
+      ]),
     });
   }
 
   // --- long table to dance on (après rules), benches both sides
-  const tx = 1.0, tz = 3.0, tw = 4.6;
+  const tx = 1.0,
+    tz = 3.0,
+    tw = 4.6;
   l.prop("longTable", tx, tz, { w: tw, d: 0.85 });
   l.solid(tx, tz, tw, 0.85);
   for (const s of [-1, 1]) {
@@ -381,7 +466,9 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("sign", -5.0, -D / 2 + 0.06, { y: 2.55, s: "MAX 2 HENKEÄ · 2 PERSONS", c: "#111", c2: "#ffd23a", w: 2.2, h: 0.3, yaw: 0 });
 
   // --- bar on the east wall with the round bell (signature)
-  const bx = W / 2 - 2.0, bz0 = -0.2, bz1 = 5.2;
+  const bx = W / 2 - 2.0,
+    bz0 = -0.2,
+    bz1 = 5.2;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.7, h: 1.1, yaw: -H_PI, c: "#5a3a22", c2: "#3b2414" });
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
@@ -414,7 +501,10 @@ const lodge: Builder = (inp, r, seed) => {
   l.prop("bootRow", doorX + 2.0, D / 2 - 0.35, { w: 2.0, n: 5, yaw: 0 });
 
   // --- ice bar annex (north-east): ice blocks, furs, an ice luge (signature)
-  const ix0 = W / 2, ix1 = W / 2 + 5.0, iz0 = -D / 2, iz1 = -0.9;
+  const ix0 = W / 2,
+    ix1 = W / 2 + 5.0,
+    iz0 = -D / 2,
+    iz1 = -0.9;
   l.room("Ice bar", ix0, iz0, ix1, iz1, 3.0, "#cfd6d8", "#9ec8e0", "#dceaf2");
   l.door(ix0, -3.2, "z", 1.3, "#9ec8e0");
   l.prop("neon", W / 2 - 0.07, -3.2, { y: 2.55, s: "JÄÄBAARI −5°C", c: "#6ad8ff", w: 1.8, h: 0.38, yaw: FACE.east });
@@ -444,12 +534,19 @@ const lodge: Builder = (inp, r, seed) => {
   l.light(0.1, h - 0.4, -2.2, "#ff6a2a", 6, 11, "sweep");
   l.light(bx - 0.4, 2.6, 2.6, "#ffcf8a", 3.5, 9);
   l.light((ix0 + ix1) / 2, 2.4, (iz0 + iz1) / 2, "#5ac0ff", 4.5, 8);
-  return l.build("club", inp.id, inp.name, "Log walls, a fire, antlers, a gondola with a DJ in it and a room full of ski boots stomping to humppa house. Ring the bell if you're feeling rich.", seed, {
-    hemi: { sky: "#d0a078", ground: "#3a2214", i: 0.7 },
-    background: "#0a0604",
-    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "humppa",
-  });
+  return l.build(
+    "club",
+    inp.id,
+    inp.name,
+    "Log walls, a fire, antlers, a gondola with a DJ in it and a room full of ski boots stomping to humppa house. Ring the bell if you're feeling rich.",
+    seed,
+    {
+      hemi: { sky: "#d0a078", ground: "#3a2214", i: 0.7 },
+      background: "#0a0604",
+      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+      music: "humppa",
+    },
+  );
 };
 
 export const CLUB_BUILDERS: Record<ClubConcept, Builder> = { disco, techno, lodge };

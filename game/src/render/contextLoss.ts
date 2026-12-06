@@ -54,11 +54,15 @@ export function watchContextLoss(canvas: HTMLCanvasElement, save: () => void): v
       }
       console.warn(`[gfx] WebGL context lost (${list.length} in 10 min)`);
       if (list.length >= 3) {
-        show(`<div style="font:700 26px/1 var(--f-display,sans-serif);text-transform:uppercase;color:var(--sign,#ffc400)">Graphics ran out of memory</div><div>Your trip is saved. Close other tabs or apps, then try again.</div><button style="padding:12px 22px;border:0;background:var(--sign,#ffc400);color:#11161c;font:700 18px/1 var(--f-display,sans-serif);text-transform:uppercase">Try again</button>`);
+        show(
+          `<div style="font:700 26px/1 var(--f-display,sans-serif);text-transform:uppercase;color:var(--sign,#ffc400)">Graphics ran out of memory</div><div>Your trip is saved. Close other tabs or apps, then try again.</div><button style="padding:12px 22px;border:0;background:var(--sign,#ffc400);color:#11161c;font:700 18px/1 var(--f-display,sans-serif);text-transform:uppercase">Try again</button>`,
+        );
         note!.querySelector("button")!.addEventListener("click", () => location.reload());
         return;
       }
-      show(`<div style="font:700 26px/1 var(--f-display,sans-serif);text-transform:uppercase">Graphics reset, reloading…</div><div style="color:var(--muted,#9aa5b1)">${list.length >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`);
+      show(
+        `<div style="font:700 26px/1 var(--f-display,sans-serif);text-transform:uppercase">Graphics reset, reloading…</div><div style="color:var(--muted,#9aa5b1)">${list.length >= 2 ? "Switching to the lightest graphics." : "Your trip is saved."}</div>`,
+      );
       // give the browser a moment (a restore may come); reload either way: custom GPU resources don't come back
       reloadT = window.setTimeout(() => location.reload(), 1800);
     },

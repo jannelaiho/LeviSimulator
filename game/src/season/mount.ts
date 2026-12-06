@@ -50,7 +50,10 @@ export interface SeasonDeps {
 }
 
 const C = (h: string) => new THREE.Color(h);
-const RED = C("#c8141c"), WHITE = C("#f4f2ec"), ELF = C("#2f7d3a"), BLACK = C("#141414");
+const RED = C("#c8141c"),
+  WHITE = C("#f4f2ec"),
+  ELF = C("#2f7d3a"),
+  BLACK = C("#141414");
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
 
 type RocketState = SimState & { seasonRockets?: number; seasonGifts?: string[] };
@@ -82,7 +85,16 @@ export class SeasonWx {
   private signCtx: CanvasRenderingContext2D;
   private signTex: THREE.CanvasTexture;
   private signText = "";
-  private boards: { mesh: THREE.Mesh; ctx: CanvasRenderingContext2D; tex: THREE.CanvasTexture; liftId: string; name: string; x: number; z: number; text: string }[] = [];
+  private boards: {
+    mesh: THREE.Mesh;
+    ctx: CanvasRenderingContext2D;
+    tex: THREE.CanvasTexture;
+    liftId: string;
+    name: string;
+    x: number;
+    z: number;
+    text: string;
+  }[] = [];
   private boardT = 0;
   // weather fx
   private drift: THREE.Points;
@@ -103,7 +115,8 @@ export class SeasonWx {
   readonly t = { fwMs: 0, fxMs: 0 };
 
   constructor(private o: SeasonDeps) {
-    const W = o.world, P = o.places;
+    const W = o.world,
+      P = o.places;
     this.fw = new FireworksShow((x, z) => W.heightAt(x, z), quality.tier !== "low");
     o.scene.add(this.fw.group);
     o.extras.push(this.actors.draw as (c: unknown) => void);
@@ -113,18 +126,27 @@ export class SeasonWx {
     this.xmasLights = o.scene.getObjectByName("christmas-lights") ?? null;
     // launch sites: the field at the bottom of the front slope + half-way up it; people's rockets round the village
     const mid = P.torch.path.at(P.torch.path.total * 0.55);
-    const top = P.torch.path.at(0), base = P.torch.base;
+    const top = P.torch.path.at(0),
+      base = P.torch.base;
     const up = W.heightAt(top[0], top[1]) > W.heightAt(base[0], base[1]);
     const slope = up ? mid : P.torch.path.at(P.torch.path.total * 0.45);
-    this.sites = { main: [[base[0], base[1]], [slope[0], slope[1]]], village: [P.square[0], P.square[1], 320] };
+    this.sites = {
+      main: [
+        [base[0], base[1]],
+        [slope[0], slope[1]],
+      ],
+      village: [P.square[0], P.square[1], 320],
+    };
 
     // ---- places for decorations (free ground, off the roads)
     const v = new THREE.Vector3();
     const free = (x: number, z: number, r: number) => (v.set(x, 0, z), !W.collide(v, r) && !W.isOnRoad(x, z));
     const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
       for (let i = 0; i < n && out.length < max; i++) {
-        const a = hash01(i, salt, 7) * Math.PI * 2, r = r0 + (r1 - r0) * hash01(i, salt, 8);
-        const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+        const a = hash01(i, salt, 7) * Math.PI * 2,
+          r = r0 + (r1 - r0) * hash01(i, salt, 8);
+        const x = cx + Math.cos(a) * r,
+          z = cz + Math.sin(a) * r;
         if (!free(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
         out.push([x, z, Math.atan2(cx - x, cz - z) + Math.PI]);
       }
@@ -134,14 +156,18 @@ export class SeasonWx {
     // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
     {
       const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre
-      let nx = sx - zp[0], nz = sz - zp[1];
+      let nx = sx - zp[0],
+        nz = sz - zp[1];
       const nl = Math.hypot(nx, nz) || 1;
-      nx /= nl; nz /= nl;
-      const dx = -nz, dz = nx;
+      nx /= nl;
+      nz /= nl;
+      const dx = -nz,
+        dz = nx;
       for (const off of [9, 12, 15]) {
         for (let i = 0; i < 16 && this.stallSpots.length < 12; i++) {
           const t = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3.3;
-          const x = sx + dx * t + nx * off, z = sz + dz * t + nz * off;
+          const x = sx + dx * t + nx * off,
+            z = sz + dz * t + nz * off;
           if (!free(x, z, 1.7) || this.stallSpots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
           this.stallSpots.push([x, z, Math.atan2(-nx, -nz)]);
         }
@@ -159,11 +185,17 @@ export class SeasonWx {
     // ---- decorated spruces: three stacked cones, lights as twinkling points
     const tg = new THREE.ConeGeometry(1.5, 2.6, 8);
     tg.translate(0, 1.3, 0);
-    const parts = [tg.clone().scale(1, 1, 1).translate(0, 0.4, 0), tg.clone().scale(0.78, 0.8, 0.78).translate(0, 1.9, 0), tg.clone().scale(0.52, 0.65, 0.52).translate(0, 3.1, 0)];
+    const parts = [
+      tg.clone().scale(1, 1, 1).translate(0, 0.4, 0),
+      tg.clone().scale(0.78, 0.8, 0.78).translate(0, 1.9, 0),
+      tg.clone().scale(0.52, 0.65, 0.52).translate(0, 3.1, 0),
+    ];
     const treeG = mergeGeos(parts);
     this.trees = new THREE.InstancedMesh(treeG, new THREE.MeshLambertMaterial({ color: "#1f4a2e" }), Math.max(1, this.treeSpots.length));
     this.trees.name = "season-trees";
-    const lp: number[] = [], lc: number[] = [], lph: number[] = [];
+    const lp: number[] = [],
+      lc: number[] = [],
+      lph: number[] = [];
     const tm = new THREE.Matrix4();
     const pal = [C("#ffd27a"), C("#ff4a3a"), C("#4ab0ff"), C("#ffffff"), C("#7aff8a")];
     this.treeSpots.forEach(([x, z, yaw], i) => {
@@ -171,7 +203,10 @@ export class SeasonWx {
       tm.makeRotationY(yaw).setPosition(x, y, z);
       this.trees.setMatrixAt(i, tm);
       for (let k = 0; k < 46; k++) {
-        const t = k / 46, hgt = 0.6 + t * 3.9, r = 1.45 * (1 - t * 0.88), a = k * 2.3 + i;
+        const t = k / 46,
+          hgt = 0.6 + t * 3.9,
+          r = 1.45 * (1 - t * 0.88),
+          a = k * 2.3 + i;
         lp.push(x + Math.cos(a) * r, y + hgt, z + Math.sin(a) * r);
         const c = pal[(k + i) % (i % 3 === 0 ? 1 : pal.length)];
         lc.push(c.r, c.g, c.b);
@@ -184,15 +219,20 @@ export class SeasonWx {
     lg.setAttribute("position", new THREE.Float32BufferAttribute(lp, 3));
     lg.setAttribute("aCol", new THREE.Float32BufferAttribute(lc, 3));
     lg.setAttribute("aPh", new THREE.Float32BufferAttribute(lph, 1));
-    this.treeLights = new THREE.Points(lg, new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uOn: { value: 1 } },
-      vertexShader: `attribute vec3 aCol; attribute float aPh; uniform float uTime, uScale, uOn; varying vec3 vC;
+    this.treeLights = new THREE.Points(
+      lg,
+      new THREE.ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uScale: { value: 400 }, uOn: { value: 1 } },
+        vertexShader: `attribute vec3 aCol; attribute float aPh; uniform float uTime, uScale, uOn; varying vec3 vC;
         void main() { float tw = 0.65 + 0.35 * sin(uTime * 2.1 + aPh * 3.0); vC = aCol * tw * 2.4 * uOn;
           vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
           gl_PointSize = clamp(uScale * 0.16 / max(-mv.z, 1.0), 1.0, 14.0); }`,
-      fragmentShader: `varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * exp(-d * d * 3.5), 1.0); }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    }));
+        fragmentShader: `varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC * exp(-d * d * 3.5), 1.0); }`,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
+    );
     this.treeLights.frustumCulled = false;
     this.treeLights.visible = false;
     this.treeLights.name = "season-tree-lights";
@@ -209,11 +249,17 @@ export class SeasonWx {
     const hatch = new THREE.BoxGeometry(1.8, 0.85, 0.05).translate(0, 1.55, 0.81);
     const eave = new THREE.BoxGeometry(3.2, 0.06, 0.06).translate(0, 2.05, 1.18);
     this.stallBase = new THREE.InstancedMesh(counter, new THREE.MeshLambertMaterial({ color: "#ffffff" }), Math.max(1, this.stallSpots.length));
-    this.stallRoof = new THREE.InstancedMesh(mergeGeos([roof, hatch, eave]), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, this.stallSpots.length));
+    this.stallRoof = new THREE.InstancedMesh(
+      mergeGeos([roof, hatch, eave]),
+      new THREE.MeshLambertMaterial({ vertexColors: true }),
+      Math.max(1, this.stallSpots.length),
+    );
     {
       const g = this.stallRoof.geometry as THREE.BufferGeometry;
-      const n = g.getAttribute("position").count, col = new Float32Array(n * 3);
-      const nRoof = roof.toNonIndexed().getAttribute("position").count, nHatch = hatch.toNonIndexed().getAttribute("position").count;
+      const n = g.getAttribute("position").count,
+        col = new Float32Array(n * 3);
+      const nRoof = roof.toNonIndexed().getAttribute("position").count,
+        nHatch = hatch.toNonIndexed().getAttribute("position").count;
       for (let i = 0; i < n; i++) {
         const c = i < nRoof ? [0.93, 0.95, 0.98] : i < nRoof + nHatch ? [1.0, 0.75, 0.42] : [1.0, 0.85, 0.5];
         col.set(c, i * 3);
@@ -284,10 +330,13 @@ export class SeasonWx {
       .sort((a, b) => b.len - a.len)
       .slice(0, 8);
     for (const { l } of lifts) {
-      const [ax, az] = l.points[0], [bx, bz] = l.points[1] ?? l.points[0];
+      const [ax, az] = l.points[0],
+        [bx, bz] = l.points[1] ?? l.points[0];
       const d = Math.hypot(bx - ax, bz - az) || 1;
-      const ux = (bx - ax) / d, uz = (bz - az) / d;
-      let px = ax - ux * 6 - uz * 7, pz = az - uz * 6 + ux * 7;
+      const ux = (bx - ax) / d,
+        uz = (bz - az) / d;
+      let px = ax - ux * 6 - uz * 7,
+        pz = az - uz * 6 + ux * 7;
       if (!free(px, pz, 1)) (px = ax - ux * 6 + uz * 7), (pz = az - uz * 6 - ux * 7);
       if (!free(px, pz, 1)) continue;
       const cv = document.createElement("canvas");
@@ -312,7 +361,10 @@ export class SeasonWx {
     this.driftPos = new Float32Array(this.driftN * 3);
     const dg = new THREE.BufferGeometry();
     dg.setAttribute("position", new THREE.BufferAttribute(this.driftPos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.drift = new THREE.Points(dg, new THREE.PointsMaterial({ color: "#e8eef8", size: 0.14, transparent: true, opacity: 0.8, depthWrite: false, map: softDot(), fog: false }));
+    this.drift = new THREE.Points(
+      dg,
+      new THREE.PointsMaterial({ color: "#e8eef8", size: 0.14, transparent: true, opacity: 0.8, depthWrite: false, map: softDot(), fog: false }),
+    );
     this.drift.frustumCulled = false;
     this.drift.visible = false;
     for (let i = 0; i < this.driftN; i++) this.driftPos[i * 3 + 1] = -9999;
@@ -321,7 +373,10 @@ export class SeasonWx {
     this.breathAge = new Float32Array(24).fill(9);
     const bg = new THREE.BufferGeometry();
     bg.setAttribute("position", new THREE.BufferAttribute(this.breathPos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.breath = new THREE.Points(bg, new THREE.PointsMaterial({ color: "#dfe8f4", size: 0.35, transparent: true, opacity: 0.35, depthWrite: false, map: softDot() }));
+    this.breath = new THREE.Points(
+      bg,
+      new THREE.PointsMaterial({ color: "#dfe8f4", size: 0.35, transparent: true, opacity: 0.35, depthWrite: false, map: softDot() }),
+    );
     this.breath.frustumCulled = false;
     this.breath.visible = false;
 
@@ -336,7 +391,10 @@ export class SeasonWx {
       id: "season:rockets-buy",
       priority: PRIORITY.door - 10,
       focus: "static",
-      label: (s) => (SEASON_ENABLED && this.nearStand(s) ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${((s as RocketState).seasonRockets ?? 0) ? ` (you have ${(s as RocketState).seasonRockets})` : ""}` : null),
+      label: (s) =>
+        SEASON_ENABLED && this.nearStand(s)
+          ? `Buy fireworks: 3 rockets €${this.rocketPrice()}${((s as RocketState).seasonRockets ?? 0) ? ` (you have ${(s as RocketState).seasonRockets})` : ""}`
+          : null,
       run: (s) => this.buyRockets(s),
       at: () => ({ x: this.standPos[0], z: this.standPos[1] }),
     });
@@ -362,7 +420,8 @@ export class SeasonWx {
       run: (s) => this.takeGift(s),
       at: () => (this.elfNear ? { x: this.elfNear.x, z: this.elfNear.z } : null),
     });
-    if (import.meta.env.DEV || (typeof location !== "undefined" && location.search.includes("debug"))) (window as unknown as Record<string, unknown>).__leviSeasonFx = this;
+    if (import.meta.env.DEV || (typeof location !== "undefined" && location.search.includes("debug")))
+      (window as unknown as Record<string, unknown>).__leviSeasonFx = this;
   }
 
   // ------------------------------------------------------------------ outfits
@@ -416,7 +475,12 @@ export class SeasonWx {
     const r = s as RocketState;
     r.seasonRockets = (r.seasonRockets ?? 0) + 3;
     const inWin = season().id === "nye";
-    s.events.push({ text: inWin ? `Rasse hands over three rockets. "Point the pointy end up. E to light, away from things. Not at the hotel."` : `Rasse looks both ways. "Off-season stock, €${p}. If the poliisi asks, these are very loud candles." (E to light)`, kind: "good" });
+    s.events.push({
+      text: inWin
+        ? `Rasse hands over three rockets. "Point the pointy end up. E to light, away from things. Not at the hotel."`
+        : `Rasse looks both ways. "Off-season stock, €${p}. If the poliisi asks, these are very loud candles." (E to light)`,
+      kind: "good",
+    });
     audio.play("cash", null, { bus: "ui" });
   }
   private lightRocket(s: SimState): void {
@@ -424,12 +488,27 @@ export class SeasonWx {
     if (!r.seasonRockets) return;
     r.seasonRockets--;
     const p = s.player;
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    const x = p.x + fx * 2.5, z = p.z + fz * 2.5;
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    const x = p.x + fx * 2.5,
+      z = p.z + fz * 2.5;
     const cam = this.camPos;
-    this.fw.launch({ t: this.prevNow, x, z, kind: hash01(Math.floor(this.time * 1000), 1) < 0.5 ? "small" : "peony", size: 0, seed: Math.floor(Math.random() * 1e9), rocket: true }, 0, cam);
+    this.fw.launch(
+      {
+        t: this.prevNow,
+        x,
+        z,
+        kind: hash01(Math.floor(this.time * 1000), 1) < 0.5 ? "small" : "peony",
+        size: 0,
+        seed: Math.floor(Math.random() * 1e9),
+        rocket: true,
+      },
+      0,
+      cam,
+    );
     // the poliisi's opinion depends on where you are
-    const W = this.o.world, v = new THREE.Vector3(x, 0, z);
+    const W = this.o.world,
+      v = new THREE.Vector3(x, 0, z);
     const nearHouse = W.collide(v, 8);
     const onPiste = !!W.pisteAt(x, z);
     const crowd = Math.hypot(x - this.o.places.square[0], z - this.o.places.square[1]) < 30;
@@ -438,13 +517,13 @@ export class SeasonWx {
     const nyeHours = inWin && (h >= 18 || h < 2);
     let line: string;
     if (nearHouse) {
-      line = "Poliisi (megaphone): \"Not next to the wooden buildings! Everything here is made of pine and optimism.\"";
+      line = 'Poliisi (megaphone): "Not next to the wooden buildings! Everything here is made of pine and optimism."';
       if (!nyeHours && s.stats.money >= 40) {
         s.stats.money -= 40;
         line += " Fine: €40.";
       }
-    } else if (onPiste) line = "Poliisi (from the snowmobile): \"Not on the piste, there are people skiing under that. Off the slope, please.\"";
-    else if (crowd && nyeHours) line = "Poliisi gives a thumbs-up from the van: \"Nice. Goggles next time. And hold it further from your face.\"";
+    } else if (onPiste) line = 'Poliisi (from the snowmobile): "Not on the piste, there are people skiing under that. Off the slope, please."';
+    else if (crowd && nyeHours) line = 'Poliisi gives a thumbs-up from the van: "Nice. Goggles next time. And hold it further from your face."';
     else if (nyeHours) line = "The rocket whistles up into the polar night. Somewhere a dog files a complaint.";
     else {
       line = "Poliisi: \"It's not New Year. Rockets are for 18:00–02:00 on New Year's Eve. That's a €40 'fee'.\"";
@@ -464,7 +543,7 @@ export class SeasonWx {
     const r = s as RocketState;
     r.seasonGifts = [...(r.seasonGifts ?? []).slice(-20), e.key];
     if (s.stats.intox > 45) {
-      s.events.push({ text: "The tonttu checks a list, then your breath, then hands you a lump of coal. \"Joulupukki sees the bar tab.\"", kind: "bad" });
+      s.events.push({ text: 'The tonttu checks a list, then your breath, then hands you a lump of coal. "Joulupukki sees the bar tab."', kind: "bad" });
       cueHand({ kind: "take", item: "coal", at: e, pocket: true });
       this.o.achieve?.(s, "coal");
       return;
@@ -472,7 +551,7 @@ export class SeasonWx {
     const gifts = [
       ["Woollen socks, knitted by somebody's mummo. Itchy. Perfect.", 6, 0],
       ["A joulutorttu, still warm. The jam is lava. Worth it.", 8, 0],
-      ["A €10 note in a tiny envelope: \"for glögi\".", 5, 10],
+      ['A €10 note in a tiny envelope: "for glögi".', 5, 10],
       ["A reflector shaped like a reindeer. Finnish law approves.", 6, 0],
       ["A pipari heart with your name on it. Spelt wrong.", 7, 0],
     ] as const;
@@ -511,13 +590,15 @@ export class SeasonWx {
     tlm.uniforms.uScale.value = viewportH * 0.9;
     const market = xm >= 0.75 && h >= 10 && h < 21;
     this.stallBase.visible = this.stallRoof.visible = xm >= 0.75 && !indoors;
-    if (market && !indoors) this.stallSpots.forEach(([x, z, yaw], i) => {
-      const a = this.actors.get(`mk:${i}`, "local", "local", (l) => {
-        if (i % 2) l.hat = RED.clone();
+    if (market && !indoors)
+      this.stallSpots.forEach(([x, z, yaw], i) => {
+        const a = this.actors.get(`mk:${i}`, "local", "local", (l) => {
+          if (i % 2) l.hat = RED.clone();
+        });
+        const bx = x + Math.sin(yaw) * 1.1,
+          bz = z + Math.cos(yaw) * 1.1;
+        this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
       });
-      const bx = x + Math.sin(yaw) * 1.1, bz = z + Math.cos(yaw) * 1.1;
-      this.actors.set(a, bx, W.heightAt(bx, bz), bz, yaw + Math.PI, (Math.floor(this.time / 4) + i) % 3 ? "idle" : "wave");
-    });
     // elves: four tonttu walking loops round the square / along the bar street, handing out gifts
     this.elfNear = null;
     if (xm >= 0.75 && h >= 10 && h < 21 && !indoors) {
@@ -535,7 +616,8 @@ export class SeasonWx {
         // deterministic route on the world clock: round the square, wide loop
         const ph = (now / 60) * 0.35 + i * 1.57;
         const R = 14 + 6 * Math.sin(ph * 0.5 + i);
-        const x = P.square[0] + Math.cos(ph) * R, z = P.square[1] + Math.sin(ph) * R;
+        const x = P.square[0] + Math.cos(ph) * R,
+          z = P.square[1] + Math.sin(ph) * R;
         const walking = Math.sin(now * 0.05 + i * 2) > -0.4;
         this.actors.set(a, x, W.heightAt(x, z), z, -ph + (walking ? 0 : Math.PI / 2), walking ? "walk" : "wave", walking ? 1.1 : 0);
         const d = Math.hypot(x - s.player.x, z - s.player.z);
@@ -544,13 +626,16 @@ export class SeasonWx {
     }
 
     // ---- spring / bluebird terraces
-    const terrace = (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) || (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
+    const terrace =
+      (wx.kind === "bluebird" && wx.k > 0.3 && h > 9.5 && h < 16.5) ||
+      (SEASON_ENABLED && (sea.id === "spring" || sea.id === "vappu") && h > 10 && h < 18.5 && wx.tempC > -8 && !wx.kind);
     this.chairs.visible = terrace && !indoors;
-    if (terrace && !indoors) this.chairSpots.forEach(([x, z, yaw], i) => {
-      if (i % 3 === 2) return;
-      const a = this.actors.get(`tr:${i}`, "street", "tourist", (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP));
-      this.actors.set(a, x, W.heightAt(x, z) + 0.35, z, yaw, "sit");
-    });
+    if (terrace && !indoors)
+      this.chairSpots.forEach(([x, z, yaw], i) => {
+        if (i % 3 === 2) return;
+        const a = this.actors.get(`tr:${i}`, "street", "tourist", (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP));
+        this.actors.set(a, x, W.heightAt(x, z) + 0.35, z, yaw, "sit");
+      });
 
     // ---- New Year: crowd, sign, bar countdown, the show
     const nye = SEASON_ENABLED && sea.id === "nye";
@@ -560,9 +645,12 @@ export class SeasonWx {
     if (indoors && !this.wasIndoors && !paused) {
       const ev = wx.ev ? `${wx.ev.kind}:${wx.ev.start}` : "";
       let line = "";
-      if (wx.kind === "blizzard" && !this.toldKey.has("in:" + ev)) (line = "The bar is packed: the whole fell came in out of the blizzard. Ski boots steaming on every radiator."), this.toldKey.add("in:" + ev);
-      else if (wx.kind === "cold" && !this.toldKey.has("in:" + ev)) (line = "−30 outside: everyone is ordering glögi and hot chocolate. Your glasses fog up so hard you order from memory."), this.toldKey.add("in:" + ev);
-      else if (SEASON_ENABLED && sea.id === "vappu" && !this.toldKey.has("in:vappu")) (line = "Vappu! White student caps on every head, sima and munkki on every table, streamers in the ceiling fan."), this.toldKey.add("in:vappu");
+      if (wx.kind === "blizzard" && !this.toldKey.has("in:" + ev))
+        (line = "The bar is packed: the whole fell came in out of the blizzard. Ski boots steaming on every radiator."), this.toldKey.add("in:" + ev);
+      else if (wx.kind === "cold" && !this.toldKey.has("in:" + ev))
+        (line = "−30 outside: everyone is ordering glögi and hot chocolate. Your glasses fog up so hard you order from memory."), this.toldKey.add("in:" + ev);
+      else if (SEASON_ENABLED && sea.id === "vappu" && !this.toldKey.has("in:vappu"))
+        (line = "Vappu! White student caps on every head, sima and munkki on every table, streamers in the ceiling fan."), this.toldKey.add("in:vappu");
       if (line) s.events.push({ text: line, kind: "info" });
     }
     this.wasIndoors = indoors;
@@ -584,7 +672,7 @@ export class SeasonWx {
     if (WEATHER_EVENTS_ENABLED && wx.kind === "blizzard" && wx.k > 0.2) this.refundTours(s);
 
     // the burst light on the snow everywhere (after the sky has set its colours this frame)
-    if (this.hemi && (this.fw.flash.r + this.fw.flash.g + this.fw.flash.b) > 0.01) {
+    if (this.hemi && this.fw.flash.r + this.fw.flash.g + this.fw.flash.b > 0.01) {
       // fades with distance from the show (a burst 3 km away doesn't light your snow)
       const dd = Math.hypot(camera.position.x - this.sites.main[0][0], camera.position.z - this.sites.main[0][1]);
       const f = 1.3 / (1 + (dd / 700) ** 2);
@@ -599,7 +687,17 @@ export class SeasonWx {
     this.t.fxMs += (performance.now() - t0 - this.t.fxMs) * 0.05;
   }
 
-  private updateNewYear(s: SimState, nye: boolean, now: number, h: number, indoors: boolean, viewportH: number, camera: THREE.Camera, dt: number, paused: boolean): void {
+  private updateNewYear(
+    s: SimState,
+    nye: boolean,
+    now: number,
+    h: number,
+    indoors: boolean,
+    viewportH: number,
+    camera: THREE.Camera,
+    dt: number,
+    paused: boolean,
+  ): void {
     const t0 = performance.now();
     const k = Math.round(now / 1440); // the nearest midnight
     const toMid = k * 1440 - now; // minutes (= real seconds) to that midnight (negative after it)
@@ -609,10 +707,23 @@ export class SeasonWx {
       const n = Math.round(30 * Math.min(1, (60 - toMid) / 45) * Math.min(1, (45 + toMid) / 20));
       for (let i = 0; i < n; i++) {
         const a = this.actors.get(`ny:${i}`, i % 5 === 0 ? "kid" : "street", "tourist");
-        const ang = hash01(i, 1, 9) * Math.PI * 2, r = 4 + 12 * Math.sqrt(hash01(i, 2, 9));
-        const x = P.square[0] + Math.cos(ang) * r, z = P.square[1] + Math.sin(ang) * r;
+        const ang = hash01(i, 1, 9) * Math.PI * 2,
+          r = 4 + 12 * Math.sqrt(hash01(i, 2, 9));
+        const x = P.square[0] + Math.cos(ang) * r,
+          z = P.square[1] + Math.sin(ang) * r;
         const look = Math.atan2(-(this.sites.main[1][0] - x), -(this.sites.main[1][1] - z));
-        const act = toMid <= 0 && toMid > -8 ? ((i + Math.floor(this.time * 2)) % 3 ? "cheer" : "dance") : toMid < 0 ? (i % 4 ? "point" : "phone") : i % 6 === 0 ? "phone" : "idle";
+        const act =
+          toMid <= 0 && toMid > -8
+            ? (i + Math.floor(this.time * 2)) % 3
+              ? "cheer"
+              : "dance"
+            : toMid < 0
+              ? i % 4
+                ? "point"
+                : "phone"
+              : i % 6 === 0
+                ? "phone"
+                : "idle";
         this.actors.set(a, x, this.o.world.heightAt(x, z), z, look, act);
       }
     }
@@ -649,14 +760,28 @@ export class SeasonWx {
       const key = `ny:${k}`;
       if (indoors && toMid <= 10 && toMid > -2 && !this.toldKey.has(key)) {
         this.toldKey.add(key);
-        s.events.push({ text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.", kind: "good" });
+        s.events.push({
+          text: "🍾 The whole bar counts down: KYMMENEN… YHDEKSÄN… … HYVÄÄ UUTTA VUOTTA! Strangers hug you. Outside, the sky starts thumping.",
+          kind: "good",
+        });
         s.stats.fun += 15;
       } else if (!indoors && toMid <= 0 && toMid > -3 && !this.toldKey.has(key)) {
         this.toldKey.add(key);
         const d = Math.hypot(s.player.x - P.square[0], s.player.z - P.square[1]);
-        s.events.push({ text: d < 300 ? "🎆 HYVÄÄ UUTTA VUOTTA! The square cheers, the front slope erupts, somebody's mitten is on fire again." : "🎆 Midnight! Over the village the sky lights up — the bangs arrive a few seconds later.", kind: "good" });
+        s.events.push({
+          text:
+            d < 300
+              ? "🎆 HYVÄÄ UUTTA VUOTTA! The square cheers, the front slope erupts, somebody's mitten is on fire again."
+              : "🎆 Midnight! Over the village the sky lights up — the bangs arrive a few seconds later.",
+          kind: "good",
+        });
         s.stats.fun += 15;
-        if (d < 400) audio.play("cheer", { x: P.square[0], y: this.o.world.heightAt(P.square[0], P.square[1]) + 2, z: P.square[1] }, { gain: 1.2, ref: 40, delay: d / 343 });
+        if (d < 400)
+          audio.play(
+            "cheer",
+            { x: P.square[0], y: this.o.world.heightAt(P.square[0], P.square[1]) + 2, z: P.square[1] },
+            { gain: 1.2, ref: 40, delay: d / 343 },
+          );
       }
     }
     // the show: launches on the world clock
@@ -680,7 +805,18 @@ export class SeasonWx {
       for (let j = this.prevWallSec + 1; j <= ws && j - this.prevWallSec < 10; j++) {
         if (hash01(j, 1, 0x2027) < 0.85) {
           const site = this.sites.main[j % 2];
-          this.fw.launch({ t: now, x: site[0] + (hash01(j, 2) - 0.5) * 30, z: site[1] + (hash01(j, 3) - 0.5) * 30, kind: (["peony", "chrys", "willow", "ring", "palm", "strobe"] as const)[j % 6], size: 2, seed: j }, 0, cam);
+          this.fw.launch(
+            {
+              t: now,
+              x: site[0] + (hash01(j, 2) - 0.5) * 30,
+              z: site[1] + (hash01(j, 3) - 0.5) * 30,
+              kind: (["peony", "chrys", "willow", "ring", "palm", "strobe"] as const)[j % 6],
+              size: 2,
+              seed: j,
+            },
+            0,
+            cam,
+          );
         }
       }
     }
@@ -697,7 +833,8 @@ export class SeasonWx {
     this.drift.visible = bl > 0.05 && !indoors;
     if (this.drift.visible) {
       const n = Math.round(this.driftN * bl);
-      const cx = camera.position.x, cz = camera.position.z;
+      const cx = camera.position.x,
+        cz = camera.position.z;
       const wxv = wx.windMs > 0.1 ? wx.windMs : 1;
       const len = Math.hypot(wx.windMs, 0.0001);
       void len;
@@ -705,14 +842,17 @@ export class SeasonWx {
       const P = this.driftPos;
       const R = 45;
       for (let i = 0; i < n; i++) {
-        let x = P[i * 3], z = P[i * 3 + 2];
+        let x = P[i * 3],
+          z = P[i * 3 + 2];
         const sp = wxv * (0.7 + 0.6 * hash01(i, 5));
         x += w[0] * sp * dt;
         z += w[1] * sp * dt;
-        let dx = x - cx, dz = z - cz;
+        let dx = x - cx,
+          dz = z - cz;
         if (P[i * 3 + 1] < -9000 || dx * dx + dz * dz > R * R) {
           // respawn upwind of the camera
-          const a = hash01(i, Math.floor(this.time * 3), 11) * Math.PI * 2, r = R * Math.sqrt(hash01(i, Math.floor(this.time * 3), 12));
+          const a = hash01(i, Math.floor(this.time * 3), 11) * Math.PI * 2,
+            r = R * Math.sqrt(hash01(i, Math.floor(this.time * 3), 12));
           x = cx + Math.cos(a) * r;
           z = cz + Math.sin(a) * r;
           dx = x - cx;
@@ -734,7 +874,8 @@ export class SeasonWx {
       const p = s.player;
       if (this.breathT <= 0) {
         this.breathT = 2.6;
-        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
         for (let q = 0; q < 6; q++) {
           const i = this.breathI++ % 24;
           this.breathAge[i] = -q * 0.05;
@@ -754,7 +895,7 @@ export class SeasonWx {
         }
         if (a < 0) continue;
         const sp = 0.9 * Math.exp(-a * 2);
-        this.breathPos[i * 3] += this.breathDir[0] * sp * dt + (i % 3 - 1) * 0.02 * dt;
+        this.breathPos[i * 3] += this.breathDir[0] * sp * dt + ((i % 3) - 1) * 0.02 * dt;
         this.breathPos[i * 3 + 1] += 0.12 * dt;
         this.breathPos[i * 3 + 2] += this.breathDir[1] * sp * dt;
       }
@@ -788,8 +929,21 @@ export class SeasonWx {
       if (!lift) continue;
       const closed = liftClosedReason(lift);
       const top = this.o.world.heightAt(lift.points[lift.points.length - 1][0], lift.points[lift.points.length - 1][1]);
-      const status = closed ? (wx.upperClosed ? "CLOSED · blizzard" : "CLOSED · early season") : wx.closingIn !== null && top > UPPER_TOP_M ? `CLOSES IN ${wx.closingIn} MIN` : "OPEN";
-      const lines = [`${b.name}`.toUpperCase().slice(0, 26), status, `Now ${fmtTemp(wx.tempC)} · wind ${Math.round(wx.windMs)} m/s`, `Today: ${wx.today}`, `Tomorrow: ${wx.tomorrow}`, SEASON_ENABLED ? sea.name : ""];
+      const status = closed
+        ? wx.upperClosed
+          ? "CLOSED · blizzard"
+          : "CLOSED · early season"
+        : wx.closingIn !== null && top > UPPER_TOP_M
+          ? `CLOSES IN ${wx.closingIn} MIN`
+          : "OPEN";
+      const lines = [
+        `${b.name}`.toUpperCase().slice(0, 26),
+        status,
+        `Now ${fmtTemp(wx.tempC)} · wind ${Math.round(wx.windMs)} m/s`,
+        `Today: ${wx.today}`,
+        `Tomorrow: ${wx.tomorrow}`,
+        SEASON_ENABLED ? sea.name : "",
+      ];
       const text = lines.join("|");
       if (text === b.text) continue;
       b.text = text;
@@ -817,7 +971,14 @@ export class SeasonWx {
 
   /** debug numbers */
   get stats(): { stars: number; trees: number; stalls: number; boards: number; fwMs: number; fxMs: number } {
-    return { stars: this.fw.active, trees: this.trees.count, stalls: this.stallSpots.length, boards: this.boards.length, fwMs: +this.t.fwMs.toFixed(3), fxMs: +this.t.fxMs.toFixed(3) };
+    return {
+      stars: this.fw.active,
+      trees: this.trees.count,
+      stalls: this.stallSpots.length,
+      boards: this.boards.length,
+      fwMs: +this.t.fwMs.toFixed(3),
+      fxMs: +this.t.fxMs.toFixed(3),
+    };
   }
   get burstLog() {
     return this.fw.log;
@@ -861,7 +1022,8 @@ function softDot(): THREE.Texture {
 }
 
 function mergeGeos(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [];
+  const pos: number[] = [],
+    nor: number[] = [];
   for (const g of gs) {
     const q = g.index ? g.toNonIndexed() : g;
     pos.push(...(q.getAttribute("position").array as Float32Array));

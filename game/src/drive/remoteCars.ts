@@ -37,7 +37,12 @@ interface Entry {
   seen: number;
 }
 
-const DENT: readonly (readonly [number, number, number, number])[] = [[0, 0, 0, 0], [0.3, 0, 0.1, 0], [0.6, 0.25, 0.2, 0.15], [1, 0.5, 0.35, 0.3]];
+const DENT: readonly (readonly [number, number, number, number])[] = [
+  [0, 0, 0, 0],
+  [0.3, 0, 0.1, 0],
+  [0.6, 0.25, 0.2, 0.15],
+  [1, 0.5, 0.35, 0.3],
+];
 
 export class RemoteCars {
   private cars = new Map<number, Entry>();
@@ -46,7 +51,11 @@ export class RemoteCars {
   time = 0;
   private frame = 0;
 
-  constructor(private group: THREE.Group, private place: Place, private offRoad: IsSoft) {}
+  constructor(
+    private group: THREE.Group,
+    private place: Place,
+    private offRoad: IsSoft,
+  ) {}
 
   get count(): number {
     return this.cars.size;
@@ -95,10 +104,15 @@ export class RemoteCars {
     m.root.position.y -= e.sink;
     const y = m.root.position.y;
     // damage tier + rollover onto the roof (eased over, eased back)
-    const tier = ((flags & F.carDmgA) ? 1 : 0) | ((flags & F.carDmgB) ? 2 : 0);
+    const tier = (flags & F.carDmgA ? 1 : 0) | (flags & F.carDmgB ? 2 : 0);
     const flipped = (flags & F.carFlip) !== 0;
     e.roll += Math.max(-dt * 5, Math.min(dt * 5, (flipped ? Math.PI : 0) - e.roll));
-    const v = e.v as unknown as { dent: number[] | null; bumper: number[] | null; cracked: boolean; flip: { roll: number; pitch: number; rest: boolean } | null };
+    const v = e.v as unknown as {
+      dent: number[] | null;
+      bumper: number[] | null;
+      cracked: boolean;
+      flip: { roll: number; pitch: number; rest: boolean } | null;
+    };
     v.dent = tier ? [...DENT[tier]] : null;
     v.bumper = tier >= 3 ? [2, 1] : tier >= 2 ? [1, 0] : null;
     v.cracked = tier >= 2;

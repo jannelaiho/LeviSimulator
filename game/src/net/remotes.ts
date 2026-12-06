@@ -8,7 +8,22 @@ import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
 import type { GateIn } from "../hands/timing";
-import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
+import {
+  buttPose,
+  crashPose,
+  drunkOverlay,
+  gaitAir,
+  gaitReset,
+  gaitTrack,
+  jumpPose,
+  idlePose,
+  locoPose,
+  locoWeight,
+  newGait,
+  seatedPose,
+  skiPose,
+  skisOnShoulder,
+} from "../npc/anim"; // (gait) shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { xcFromWire } from "./protocol"; // (xc)
 import { newXcAnim, xcAdvance, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc)
@@ -66,7 +81,9 @@ export interface RemoteCarView {
 }
 /** (remotecar) src/drive draws remote players' vehicles with the real models up close: returns null = not drawn (use the boxy prop) */
 export const remoteCarModel: {
-  fn: ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null) | null;
+  fn:
+    | ((id: number, kind: VehicleKind, color: number, x: number, z: number, yaw: number, speed: number, flags: number, dt: number) => RemoteCarView | null)
+    | null;
   drop: ((id: number) => void) | null;
 } = { fn: null, drop: null };
 /** (remotecar) detailed models only this close (m); the boxy prop beyond (with a little hysteresis) */
@@ -78,8 +95,34 @@ const seatLift = (kind: VehicleKind) => (kind === "snowmobile" || kind === "kick
 export const remoteCarLook: { fn: ((id: number, prop: THREE.Group, flags: number, dt: number) => void) | null } = { fn: null };
 /** (ride) src/player/reindeerRide.ts poses remote reindeer riders (and draws the reindeer): returns the smoothing rate, null = not riding. on = could be riding (walk, no vehicle, outdoors, not knocked down); y = the ground under them */
 /** (sled) a remote sledder: draws their sled (riding / carrying) and poses them; returns the smoothing rate or null (src/sledhill) */
-export const remoteSled: { pose: ((id: number, s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number }, mode: string, down: boolean, tp: Pose, y: number, time: number, dt: number) => number | null) | null } = { pose: null };
-export const remoteMount: { pose: ((id: number, s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number }, on: boolean, tp: Pose, look: Look, y: number, time: number, dt: number) => number | null) | null } = { pose: null };
+export const remoteSled: {
+  pose:
+    | ((
+        id: number,
+        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        mode: string,
+        down: boolean,
+        tp: Pose,
+        y: number,
+        time: number,
+        dt: number,
+      ) => number | null)
+    | null;
+} = { pose: null };
+export const remoteMount: {
+  pose:
+    | ((
+        id: number,
+        s: { x: number; z: number; yaw: number; speed: number; steer: number; vcol: number },
+        on: boolean,
+        tp: Pose,
+        look: Look,
+        y: number,
+        time: number,
+        dt: number,
+      ) => number | null)
+    | null;
+} = { pose: null };
 
 /** Render delay behind the newest data (client sends 10 Hz, server batches 10 Hz). */
 export const INTERP_MS = 120;
@@ -112,10 +155,42 @@ interface Sample {
 }
 
 const NUM_KEYS = [
-  "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
-  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "footL", "footR", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
-  "xcSkiL", "xcSkiR", // (xc)
+  "rootPitch",
+  "rootRoll",
+  "rootY",
+  "crouch",
+  "pelvisYaw",
+  "torsoPitch",
+  "torsoRoll",
+  "torsoYaw",
+  "headPitch",
+  "headYaw",
+  "hipL",
+  "hipR",
+  "legOutL",
+  "legOutR",
+  "kneeL",
+  "kneeR",
+  "footPitch",
+  "footL",
+  "footR",
+  "shL",
+  "shR",
+  "armOutL",
+  "armOutR",
+  "elbowL",
+  "elbowR",
+  "twistL",
+  "twistR",
+  "poleL",
+  "poleR",
+  "skiYawL",
+  "skiYawR",
+  "rootYaw",
+  "rootX",
+  "rootZ",
+  "xcSkiL",
+  "xcSkiR", // (xc)
 ] as const;
 /** falls (src/npc/ragdoll.ts): body-frame fields the ragdoll drives directly */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -162,12 +237,22 @@ function box(mat: THREE.Material, sx: number, sy: number, sz: number, x: number,
 
 function chairProp(): THREE.Group {
   const g = new THREE.Group();
-  g.add(box(MAT_CHAIR, 1.2, 0.1, 0.55, 0, -0.02, 0), box(MAT_CHAIR, 1.2, 0.65, 0.08, 0, 0.33, 0.3), box(MAT_METAL, 0.07, 2.5, 0.07, 0, 1.3, 0.3), box(MAT_METAL, 1.2, 0.05, 0.05, 0, 0.45, -0.5));
+  g.add(
+    box(MAT_CHAIR, 1.2, 0.1, 0.55, 0, -0.02, 0),
+    box(MAT_CHAIR, 1.2, 0.65, 0.08, 0, 0.33, 0.3),
+    box(MAT_METAL, 0.07, 2.5, 0.07, 0, 1.3, 0.3),
+    box(MAT_METAL, 1.2, 0.05, 0.05, 0, 0.45, -0.5),
+  );
   return g;
 }
 function gondolaProp(): THREE.Group {
   const g = new THREE.Group();
-  g.add(box(MAT_CHAIR, 1.9, 0.12, 1.9, 0, -0.9, 0), box(MAT_GLASS, 1.88, 1.85, 1.88, 0, 0.08, 0), box(MAT_METAL, 2, 0.15, 2, 0, 1.05, 0), box(MAT_METAL, 0.1, 1.5, 0.1, 0, 1.85, 0));
+  g.add(
+    box(MAT_CHAIR, 1.9, 0.12, 1.9, 0, -0.9, 0),
+    box(MAT_GLASS, 1.88, 1.85, 1.88, 0, 0.08, 0),
+    box(MAT_METAL, 2, 0.15, 2, 0, 1.05, 0),
+    box(MAT_METAL, 0.1, 1.5, 0.1, 0, 1.85, 0),
+  );
   return g;
 }
 /** [length, height, width, cabin?] per VEHICLES kind */
@@ -247,7 +332,18 @@ export interface RemoteHandGate extends GateIn {
  * when its hands are free.
  */
 export const remoteHands: { pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null } = { pose: null };
-const HAND_GATE: RemoteHandGate = { mode: "", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: false, armed: false, cup: false };
+const HAND_GATE: RemoteHandGate = {
+  mode: "",
+  speed: 0,
+  grounded: true,
+  fighting: false,
+  down: false,
+  busy: false,
+  yaw: 0,
+  turn: false,
+  armed: false,
+  cup: false,
+};
 
 export class RemotePlayer {
   look: Look;
@@ -309,7 +405,11 @@ export class RemotePlayer {
   /** this player's car this frame (when driving), for passengers to sit in */
   car: CarPose | null = null;
 
-  constructor(readonly id: number, public nick: string, look: WireLook) {
+  constructor(
+    readonly id: number,
+    public nick: string,
+    look: WireLook,
+  ) {
     this.look = toLook(look);
     this.tag = makeTag(nick, this.look.jacket);
     this.group.add(this.tag.sprite);
@@ -406,7 +506,8 @@ export class RemotePlayer {
   /** (mpsync) ease the render delay toward the jitter-buffer need; returns this player's render time. */
   renderTime(now: number, dt: number): number {
     const want = this.needM < 0 ? INTERP_MS : Math.max(DELAY_MIN, Math.min(DELAY_MAX, this.needM + 2.5 * this.needD + 10));
-    const S = this.samples, n = S.length;
+    const S = this.samples,
+      n = S.length;
     if (n > 1 && S[n - 1].x === S[n - 2].x && S[n - 1].z === S[n - 2].z && S[n - 1].y === S[n - 2].y && now - Math.max(this.delay, want) >= S[n - 2].t) {
       this.delay = want; // standing still on screen either way: re-time instantly (invisible)
       return now - this.delay;
@@ -418,7 +519,16 @@ export class RemotePlayer {
   }
 
   /** Fill the batch (returns false if hidden). */
-  update(t: number, dt: number, time: number, world: World, cam: THREE.Vector3, batch: CharacterBatch, hideAll: boolean, carOf?: (id: number) => CarPose | null): void {
+  update(
+    t: number,
+    dt: number,
+    time: number,
+    world: World,
+    cam: THREE.Vector3,
+    batch: CharacterBatch,
+    hideAll: boolean,
+    carOf?: (id: number) => CarPose | null,
+  ): void {
     const s = this.sampleAt(t);
     this.car = null;
     // passenger: sit in the driver's (interpolated) car rather than at our own, older seat position
@@ -468,7 +578,8 @@ export class RemotePlayer {
     this.tuck += ((mode === "ski" && flags & F.tuck ? 1 : 0) - this.tuck) * k;
     // ground velocity from the interpolated positions (drives the fall slide / tumble)
     if (dt > 0) {
-      const jx = s.x - this.lastX, jz = s.z - this.lastZ;
+      const jx = s.x - this.lastX,
+        jz = s.z - this.lastZ;
       if (Number.isFinite(jx + jz) && Math.hypot(jx, jz) < 5) {
         const kv = 1 - Math.exp(-10 * dt);
         this.velX += (jx / dt - this.velX) * kv;
@@ -513,14 +624,31 @@ export class RemotePlayer {
       // (xc) cross-country skier: technique + stroke pace from the wire, the cycle runs on our clock
       const xw = xcFromWire(s.vcol)!;
       const an = (this.xcAnim ??= newXcAnim());
-      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+      const fx = -Math.sin(s.yaw),
+        fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
       const tech = flags & F.plough ? 6 : flags & F.tuck ? 5 : xw.tech;
-      xcPose(tp, an, { tech, phase: xcAdvance(an, tech, xw.period, dt), lean: this.lean * 0.6, slopePitch: pitch, speed: s.speed, time, seed: this.seed, sink: xw.sink, tired: 0 }, dt);
+      xcPose(
+        tp,
+        an,
+        {
+          tech,
+          phase: xcAdvance(an, tech, xw.period, dt),
+          lean: this.lean * 0.6,
+          slopePitch: pitch,
+          speed: s.speed,
+          time,
+          seed: this.seed,
+          sink: xw.sink,
+          tired: 0,
+        },
+        dt,
+      );
       drunkOverlay(tp, Math.max(0, drunk - 0.3), time, this.seed);
       rate = 40;
     } else if (mode === "ski") {
-      const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
+      const fx = -Math.sin(s.yaw),
+        fz = -Math.cos(s.yaw);
       const pitch = Math.atan2(world.heightAt(s.x + fx, s.z + fz) - world.heightAt(s.x - fx, s.z - fz), 2);
       skiPose(tp, this.lean, this.tuck, flags & F.plough ? 1 : 0, pitch, time, this.seed);
       if (flags & F.pole && grounded) {
@@ -613,11 +741,13 @@ export class RemotePlayer {
     if ((mode === "walk" || mode === "ski") && !(flags & F.down) && remoteSkiPose(this.id, tp, time)) rate = 14; // (shotski) gripping / tipping a shot ski
     const mounted = remoteMount.pose?.(this.id, s, mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down), tp, this.look, y, time, dt) ?? null; // (ride) astride a reindeer
     if (mounted != null) rate = mounted;
-    if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) { // (climb) vault / hang / pull-up (src/player/climbPose.ts)
+    if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) {
+      // (climb) vault / hang / pull-up (src/player/climbPose.ts)
       const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk);
       if (cr != null) rate = cr;
     }
-    if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) { // (sled) on / carrying a sled
+    if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {
+      // (sled) on / carrying a sled
       const sr = remoteSled.pose?.(this.id, s, mode, (flags & F.down) !== 0, tp, y, time, dt) ?? null;
       if (sr != null) rate = sr;
     }
@@ -640,7 +770,10 @@ export class RemotePlayer {
       FIN.hands = down && (flags & F.plough) !== 0;
       FIN.roll = mode === "crashed";
       FIN.getUp = flags & F.gettingUp ? Math.min(1, this.upT / (mode === "crashed" ? 1.5 : 0.9)) : -1;
-      if (mode === "crashed" && climbFromWire(s.vcol)?.on) { FIN.nx = FIN.nz = 0; FIN.ny = 1; } // (climb3) lying on a flat top, not the slope below it
+      if (mode === "crashed" && climbFromWire(s.vcol)?.on) {
+        FIN.nx = FIN.nz = 0;
+        FIN.ny = 1;
+      } // (climb3) lying on a flat top, not the slope below it
       else groundNormal((x, z) => world.heightAt(x, z), s.x, s.z, FIN as { nx: number; ny: number; nz: number });
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
@@ -658,13 +791,23 @@ export class RemotePlayer {
     } else if (mode === "walk" || mode === "ski") {
       const sw = (flags & F.swingA ? 1 : 0) | (flags & F.swingB ? 2 : 0);
       if (sw === 1) {
-        tp.shR = 1.6; tp.elbowR = 0.15; tp.torsoYaw = -0.35; tp.shL = 1.2; tp.elbowL = 1.9;
+        tp.shR = 1.6;
+        tp.elbowR = 0.15;
+        tp.torsoYaw = -0.35;
+        tp.shL = 1.2;
+        tp.elbowL = 1.9;
         rate = 30;
       } else if (sw === 2) {
-        tp.shR = 1.9; tp.armOutR = 0.9; tp.elbowR = 0.3; tp.torsoYaw = -0.8; tp.torsoPitch = 0.25;
+        tp.shR = 1.9;
+        tp.armOutR = 0.9;
+        tp.elbowR = 0.3;
+        tp.torsoYaw = -0.8;
+        tp.torsoPitch = 0.25;
         rate = 16;
       } else if (sw === 3) {
-        tp.shL = tp.shR = 1.5; tp.elbowL = tp.elbowR = 0.2; tp.torsoPitch = 0.3;
+        tp.shL = tp.shR = 1.5;
+        tp.elbowL = tp.elbowR = 0.2;
+        tp.torsoPitch = 0.3;
         rate = 26;
       }
       const fr = remoteFightPose(this.id, flags, tp, time); // (fight2) the real move (kicks, the 1-2-3, guard) over the generic one
@@ -687,7 +830,11 @@ export class RemotePlayer {
       g.grounded = grounded || mode === "lift";
       g.down = fallen;
       g.fighting = fightOn;
-      g.busy = mounted != null || (this.held.at >= 0 && this.held.at < THROW_TOTAL) || (mode === "walk" && climbFromWire(s.vcol) != null) || (mode === "walk" && (flags >>> 20 & 15) !== 0);
+      g.busy =
+        mounted != null ||
+        (this.held.at >= 0 && this.held.at < THROW_TOTAL) ||
+        (mode === "walk" && climbFromWire(s.vcol) != null) ||
+        (mode === "walk" && ((flags >>> 20) & 15) !== 0);
       g.yaw = s.yaw;
       g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
       g.armed = armed;
@@ -739,7 +886,8 @@ export class RemotePlayer {
     }
     if (this.vehicle) remoteCarLook.fn?.(this.id, this.vehicle, mode === "drive" ? s.flags : 0, dt); // (crash) dents / rollover of their car
     let cy = y;
-    let bx = s.x, bz = s.z;
+    let bx = s.x,
+      bz = s.z;
     if (mode === "drive" && s.veh > 0) {
       const kind = VEHICLES[s.veh - 1] ?? "car";
       // (remotecar) in a detailed see-through model: seats at its seat base height (as src/drive ownPose) and seat backs
@@ -755,9 +903,17 @@ export class RemotePlayer {
 
     const lod = dist < 70 ? 0 : dist < 260 ? 1 : 2;
     // (tracks) boots sink into deep powder (src/fx/snowDepth.ts); not seated, swimming or in the air
-    const onSnow = mounted == null && (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) && s.veh === 0 && !seated && y > world.heightAt(s.x, s.z) - 0.3; // (ride) not sunk into the reindeer
+    const onSnow =
+      mounted == null &&
+      (mode === "walk" || mode === "crashed" || (mode === "ski" && grounded)) &&
+      s.veh === 0 &&
+      !seated &&
+      y > world.heightAt(s.x, s.z) - 0.3; // (ride) not sunk into the reindeer
     const onSkis = mode === "ski" && !(flags & F.seated); // (deepski) skis float a few cm deep, on the visible snow relief
-    cy -= this.sink.update(onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0, dt); // (banks) no extra sink in a bank
+    cy -= this.sink.update(
+      onSnow && (world.snowBankAt?.(bx, bz) ?? 0) <= 0.05 ? (onSkis ? skiSinkAt(bx, bz, s.yaw, !!xcFromWire(s.vcol)) : snowSinkAt(bx, bz)) : 0,
+      dt,
+    ); // (banks) no extra sink in a bank
     if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, s.yaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;
@@ -793,7 +949,10 @@ export class RemotePlayers {
   localCar: (() => CarPose | null) | null = null;
   private carOf = (id: number): CarPose | null => (id === this.selfId ? (this.localCar?.() ?? null) : (this.map.get(id)?.car ?? null));
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     this.root.name = "remote-players";
     this.root.add(this.batch.group);
     scene.add(this.root);

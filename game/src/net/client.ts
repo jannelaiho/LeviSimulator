@@ -56,7 +56,8 @@ const PONG_TIMEOUT_MS = 13_000;
 // replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
 // Never the nick: a different player with the same name has a different token. Other tabs have their own token.
 const TAB_KEY = "levisim.net.tab"; // (reloadclone)
-function tabToken(fresh = false): string { // (reloadclone)
+function tabToken(fresh = false): string {
+  // (reloadclone)
   let t = "";
   try {
     t = (!fresh && sessionStorage.getItem(TAB_KEY)) || "";
@@ -80,7 +81,8 @@ let SESSION = tabToken(); // (reloadclone) let: a duplicated tab (copied session
 function helloInfo(): [number, number, number, string] {
   let gfx = -1;
   try {
-    const set = localStorage.getItem("levisim.gfx"), auto = localStorage.getItem("levisim.gfx.auto"); // keys of src/render/quality.ts
+    const set = localStorage.getItem("levisim.gfx"),
+      auto = localStorage.getItem("levisim.gfx.auto"); // keys of src/render/quality.ts
     const t = set === "low" || set === "medium" || set === "high" ? set : LOW_END ? "low" : auto;
     gfx = t === "low" ? 0 : t === "medium" ? 1 : t === "high" ? 2 : -1;
   } catch {
@@ -115,9 +117,15 @@ export class NetClient {
   private stopped = true;
   private fatal = false;
 
-  constructor(private h: NetHandlers, private hello: () => [string, WireLook]) {
+  constructor(
+    private h: NetHandlers,
+    private hello: () => [string, WireLook],
+  ) {
     // (reloadclone) best-effort bye: close our socket while the page goes away (reload / leave), so the room hears it
-    if (typeof window !== "undefined") window.addEventListener("pagehide", (e) => { if (!e.persisted) this.drop(); });
+    if (typeof window !== "undefined")
+      window.addEventListener("pagehide", (e) => {
+        if (!e.persisted) this.drop();
+      });
   }
 
   start(room = DEFAULT_ROOM): void {
@@ -285,10 +293,12 @@ export class NetClient {
         break;
       }
       case "X":
-        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? weaponFull(m[6], m[7]) : 0); // (loot) a found weapon's own index when the 8th element agrees
+        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number")
+          h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? weaponFull(m[6], m[7]) : 0); // (loot) a found weapon's own index when the 8th element agrees
         break;
       case "Q":
-        if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5])) h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);
+        if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5]))
+          h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);
         break;
       case "K": {
         // (netsync) parked car pose from another player
@@ -303,7 +313,14 @@ export class NetClient {
         break;
       }
       case "B": // (guns) someone fired
-        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number" && typeof m[4] === "number" && typeof m[5] === "number" && typeof m[6] === "number")
+        if (
+          typeof m[1] === "number" &&
+          typeof m[2] === "number" &&
+          typeof m[3] === "number" &&
+          typeof m[4] === "number" &&
+          typeof m[5] === "number" &&
+          typeof m[6] === "number"
+        )
           h.shot?.(m[1], m[2], m[3] / 100, m[4] / 100, m[5] / 1000, m[6] / 1000);
         break;
       case "R":
@@ -313,7 +330,8 @@ export class NetClient {
         if (typeof m[1] === "number" && typeof m[3] === "number") h.loot?.(m[1], String(m[2] ?? "Someone"), m[3]);
         break;
       case "P":
-        if (typeof m[1] === "number" && typeof m[3] === "number" && typeof m[4] === "number") h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));
+        if (typeof m[1] === "number" && typeof m[3] === "number" && typeof m[4] === "number")
+          h.ping?.(m[1], String(m[2]), m[3] / 100, m[4] / 100, String(m[5] ?? "here").slice(0, 40));
         break;
       case "V": {
         // (social) invite from another player

@@ -53,14 +53,126 @@ export interface VehicleSpec {
 }
 
 export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
-  car: { name: "Volvoo 245 Polar Estate", len: 4.4, wid: 1.8, maxV: 36, accel: 3.6, brake: 3.4, maxRev: 6, steer: 0.55, wheelbase: 2.7, grip: 3.2, offroad: "stuck", licence: true, enclosed: true },
-  van: { name: "Fordson Transitti", len: 4.8, wid: 1.9, maxV: 31, accel: 2.8, brake: 3.0, maxRev: 5, steer: 0.5, wheelbase: 3.1, grip: 2.8, offroad: "stuck", licence: true, enclosed: true },
-  taxi: { name: "Mersedes E-Taksi", len: 4.6, wid: 1.85, maxV: 38, accel: 3.9, brake: 3.6, maxRev: 6, steer: 0.55, wheelbase: 2.9, grip: 3.3, offroad: "stuck", licence: true, enclosed: true },
-  pickup: { name: "Toyoda Hilux-ish", len: 5.2, wid: 1.9, maxV: 34, accel: 3.4, brake: 3.4, maxRev: 6, steer: 0.5, wheelbase: 3.1, grip: 3.6, offroad: "slow", licence: true, enclosed: true },
-  police: { name: "Poliisi van", len: 5.0, wid: 1.95, maxV: 40, accel: 4.0, brake: 4.0, maxRev: 6, steer: 0.5, wheelbase: 3.2, grip: 3.6, offroad: "stuck", licence: true, enclosed: true },
-  snowmobile: { name: "Linksi 600 snowmobile", len: 2.9, wid: 1.1, maxV: 17, accel: 4.2, brake: 4.5, maxRev: 3, steer: 0.6, wheelbase: 1.7, grip: 4.5, offroad: "ok", licence: true, enclosed: false },
-  kicksled: { name: "Potkukelkka (kick sled)", len: 2.0, wid: 0.6, maxV: 7, accel: 1.5, brake: 2.5, maxRev: 0.6, steer: 0.5, wheelbase: 1.4, grip: 6, offroad: "slow", licence: false, enclosed: false },
-  snowcat: { name: "PisteBullie 600 groomer", len: 6.5, wid: 4.2, maxV: 6.5, accel: 1.6, brake: 4, maxRev: 3, steer: 0.0, wheelbase: 3.5, grip: 9, offroad: "tank", licence: true, enclosed: true },
+  car: {
+    name: "Volvoo 245 Polar Estate",
+    len: 4.4,
+    wid: 1.8,
+    maxV: 36,
+    accel: 3.6,
+    brake: 3.4,
+    maxRev: 6,
+    steer: 0.55,
+    wheelbase: 2.7,
+    grip: 3.2,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  van: {
+    name: "Fordson Transitti",
+    len: 4.8,
+    wid: 1.9,
+    maxV: 31,
+    accel: 2.8,
+    brake: 3.0,
+    maxRev: 5,
+    steer: 0.5,
+    wheelbase: 3.1,
+    grip: 2.8,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  taxi: {
+    name: "Mersedes E-Taksi",
+    len: 4.6,
+    wid: 1.85,
+    maxV: 38,
+    accel: 3.9,
+    brake: 3.6,
+    maxRev: 6,
+    steer: 0.55,
+    wheelbase: 2.9,
+    grip: 3.3,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  pickup: {
+    name: "Toyoda Hilux-ish",
+    len: 5.2,
+    wid: 1.9,
+    maxV: 34,
+    accel: 3.4,
+    brake: 3.4,
+    maxRev: 6,
+    steer: 0.5,
+    wheelbase: 3.1,
+    grip: 3.6,
+    offroad: "slow",
+    licence: true,
+    enclosed: true,
+  },
+  police: {
+    name: "Poliisi van",
+    len: 5.0,
+    wid: 1.95,
+    maxV: 40,
+    accel: 4.0,
+    brake: 4.0,
+    maxRev: 6,
+    steer: 0.5,
+    wheelbase: 3.2,
+    grip: 3.6,
+    offroad: "stuck",
+    licence: true,
+    enclosed: true,
+  },
+  snowmobile: {
+    name: "Linksi 600 snowmobile",
+    len: 2.9,
+    wid: 1.1,
+    maxV: 17,
+    accel: 4.2,
+    brake: 4.5,
+    maxRev: 3,
+    steer: 0.6,
+    wheelbase: 1.7,
+    grip: 4.5,
+    offroad: "ok",
+    licence: true,
+    enclosed: false,
+  },
+  kicksled: {
+    name: "Potkukelkka (kick sled)",
+    len: 2.0,
+    wid: 0.6,
+    maxV: 7,
+    accel: 1.5,
+    brake: 2.5,
+    maxRev: 0.6,
+    steer: 0.5,
+    wheelbase: 1.4,
+    grip: 6,
+    offroad: "slow",
+    licence: false,
+    enclosed: false,
+  },
+  snowcat: {
+    name: "PisteBullie 600 groomer",
+    len: 6.5,
+    wid: 4.2,
+    maxV: 6.5,
+    accel: 1.6,
+    brake: 4,
+    maxRev: 3,
+    steer: 0.0,
+    wheelbase: 3.5,
+    grip: 9,
+    offroad: "tank",
+    licence: true,
+    enclosed: true,
+  },
 };
 
 /**
@@ -68,14 +180,48 @@ export const VEHICLE_SPECS: Record<VehicleKind, VehicleSpec> = {
  * forward = (-sin yaw, -cos yaw), right = (cos yaw, -sin yaw)). Index 0 is the driver, 1.. the passengers.
  */
 export const RIDE_SEATS: Record<VehicleKind, readonly (readonly [number, number, number])[]> = {
-  car: [[-0.42, 0.1, 0], [0.42, 0.1, 0], [-0.42, -0.85, 0], [0.42, -0.85, 0]],
-  taxi: [[-0.42, 0.1, 0], [0.42, 0.1, 0], [-0.42, -0.9, 0], [0.42, -0.9, 0]],
-  police: [[-0.45, 0.5, 0.15], [0.45, 0.5, 0.15], [-0.45, -0.6, 0.15], [0.45, -0.6, 0.15]],
-  van: [[-0.45, 0.6, 0.15], [0.45, 0.6, 0.15], [-0.45, -0.6, 0.15], [0.45, -0.6, 0.15]],
-  pickup: [[-0.42, 0.3, 0.05], [0.42, 0.3, 0.05], [-0.42, -0.55, 0.05], [0.42, -0.55, 0.05]],
-  snowmobile: [[0, -0.3, 0], [0, -0.82, 0]], // (sled) = src/player/ridePose.ts SLED_ANCHOR (driver at the grips, passenger behind)
-  kicksled: [[0, -0.65, 0], [0, 0.25, -0.1]],
-  snowcat: [[-0.6, 0.9, 0.5], [0.6, 0.9, 0.5]],
+  car: [
+    [-0.42, 0.1, 0],
+    [0.42, 0.1, 0],
+    [-0.42, -0.85, 0],
+    [0.42, -0.85, 0],
+  ],
+  taxi: [
+    [-0.42, 0.1, 0],
+    [0.42, 0.1, 0],
+    [-0.42, -0.9, 0],
+    [0.42, -0.9, 0],
+  ],
+  police: [
+    [-0.45, 0.5, 0.15],
+    [0.45, 0.5, 0.15],
+    [-0.45, -0.6, 0.15],
+    [0.45, -0.6, 0.15],
+  ],
+  van: [
+    [-0.45, 0.6, 0.15],
+    [0.45, 0.6, 0.15],
+    [-0.45, -0.6, 0.15],
+    [0.45, -0.6, 0.15],
+  ],
+  pickup: [
+    [-0.42, 0.3, 0.05],
+    [0.42, 0.3, 0.05],
+    [-0.42, -0.55, 0.05],
+    [0.42, -0.55, 0.05],
+  ],
+  snowmobile: [
+    [0, -0.3, 0],
+    [0, -0.82, 0],
+  ], // (sled) = src/player/ridePose.ts SLED_ANCHOR (driver at the grips, passenger behind)
+  kicksled: [
+    [0, -0.65, 0],
+    [0, 0.25, -0.1],
+  ],
+  snowcat: [
+    [-0.6, 0.9, 0.5],
+    [0.6, 0.9, 0.5],
+  ],
 };
 
 /** World position of a seat (writes x/z into out; y offset returned as out.y relative to the car). */
@@ -88,13 +234,37 @@ export function seatOffset(kind: VehicleKind, seat: number, x: number, z: number
   return out;
 }
 
-const CAR_NAMES = ["Volvoo 245 Polar Estate", "Saabö 900 Turbo-ish", "Toyoda Corollo", "Skodaa Octaavia Kombi", "Volksvägen Passaati", "Nissun Qashqaai", "Opal Astraa", "Fiatti Pandaa 4x4"];
+const CAR_NAMES = [
+  "Volvoo 245 Polar Estate",
+  "Saabö 900 Turbo-ish",
+  "Toyoda Corollo",
+  "Skodaa Octaavia Kombi",
+  "Volksvägen Passaati",
+  "Nissun Qashqaai",
+  "Opal Astraa",
+  "Fiatti Pandaa 4x4",
+];
 const VAN_NAMES = ["Fordson Transitti", "Mersedes Sprintteri", "Volksvägen Kuljettaja"];
 
 export function newDriveState(): DriveState {
   return {
-    vehicles: [], current: -1, nextId: 1, taken: [], skis: null, licenceBanDay: 0, heat: 0, police: null, taxi: null, chaser: null,
-    trail: [], trailT: 0, policeCd: 20, msgCd: 0, rentalNagged: false, seeded: false, drunkWarned: false,
+    vehicles: [],
+    current: -1,
+    nextId: 1,
+    taken: [],
+    skis: null,
+    licenceBanDay: 0,
+    heat: 0,
+    police: null,
+    taxi: null,
+    chaser: null,
+    trail: [],
+    trailT: 0,
+    policeCd: 20,
+    msgCd: 0,
+    rentalNagged: false,
+    seeded: false,
+    drunkWarned: false,
   };
 }
 
@@ -132,17 +302,46 @@ const losBlocked = (x: number, z: number): boolean => {
   LOS_P.z = z;
   return !!LOS_W && LOS_W.collide(LOS_P, 0.2);
 };
-const SP_OUT: number[] = [], SP_CAND: number[] = [], SP_SCR: number[] = [];
+const SP_OUT: number[] = [],
+  SP_CAND: number[] = [],
+  SP_SCR: number[] = [];
 /** (policeintel) trail points (0.25 s each) the van still follows past the last sighting: it saw which way you turned */
 const TRAIL_PEEK = 8;
 
 function makeVehicle(s: SimState, kind: VehicleKind, x: number, z: number, yaw: number, color: string, w: SimWorld, propId = -1, name?: string): VehicleState {
   const d = driveOf(s);
   const id = d.nextId++;
-  const nm = name ?? (kind === "car" ? CAR_NAMES[(propId >= 0 ? propId : id) % CAR_NAMES.length] : kind === "van" ? VAN_NAMES[(propId >= 0 ? propId : id) % VAN_NAMES.length] : VEHICLE_SPECS[kind].name);
+  const nm =
+    name ??
+    (kind === "car"
+      ? CAR_NAMES[(propId >= 0 ? propId : id) % CAR_NAMES.length]
+      : kind === "van"
+        ? VAN_NAMES[(propId >= 0 ? propId : id) % VAN_NAMES.length]
+        : VEHICLE_SPECS[kind].name);
   const v: VehicleState = {
-    id, kind, name: nm, color, x, y: w.heightAt(x, z), z, yaw, vx: 0, vz: 0, steer: 0, speed: 0, damage: 0, propId, stuckT: 0, braking: false, drift: 0, stolen: true,
-    snow: 0, screen: 0, frost: 0, buried: false, entered: false,
+    id,
+    kind,
+    name: nm,
+    color,
+    x,
+    y: w.heightAt(x, z),
+    z,
+    yaw,
+    vx: 0,
+    vz: 0,
+    steer: 0,
+    speed: 0,
+    damage: 0,
+    propId,
+    stuckT: 0,
+    braking: false,
+    drift: 0,
+    stolen: true,
+    snow: 0,
+    screen: 0,
+    frost: 0,
+    buried: false,
+    entered: false,
   };
   if (propId >= 0) {
     v.snow = v.screen = propSnow(propId, kind);
@@ -160,7 +359,8 @@ function freeSpot(w: SimWorld, x: number, z: number, r: number, minD = 0, maxD =
       const a = (i / n) * Math.PI * 2 + dist * 0.37;
       POS.x = x + Math.cos(a) * dist;
       POS.z = z + Math.sin(a) * dist;
-      const px = POS.x, pz = POS.z;
+      const px = POS.x,
+        pz = POS.z;
       if (!w.collide(POS, r) && Math.abs(POS.x - px) + Math.abs(POS.z - pz) < 1e-6) return [px, pz];
     }
   }
@@ -222,22 +422,37 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
           if (kind === "kicksled") toast(s, `You borrow a ${v.name}. Nobody locks those. Nobody ever will. W kick · A/D steer · S brake.`, "good");
           else {
             addHeat(s, 8, "car theft");
-            toast(s, pick(s, [
-              `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`,
-              `You hot-wire the ${v.name} with a lift pass and positive thinking. It works.`,
-              `The ${v.name} starts on the third try. The engine-heater cable comes along for the first few metres. *twang*`,
-            ]), "info");
+            toast(
+              s,
+              pick(s, [
+                `The ${v.name} is unlocked, keys in the ignition. This is Lapland. You are now a car thief.`,
+                `You hot-wire the ${v.name} with a lift pass and positive thinking. It works.`,
+                `The ${v.name} starts on the third try. The engine-heater cable comes along for the first few metres. *twang*`,
+              ]),
+              "info",
+            );
           }
         } else {
           if (c.kind === "police") escalate(s, "Stole the poliisi van", "★★★ You stole the POLIISI VAN. With the siren. Everybody in Sirkka is filming.");
           else addHeat(s, 20, "carjacking");
-          toast(s, c.kind === "snowmobile" // (sled)
-            ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
-            : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`, "bad");
+          toast(
+            s,
+            c.kind === "snowmobile" // (sled)
+              ? `You haul the rider off the ${v.name}. They did not consent. The poliisi will hear about this.`
+              : `You commandeer the ${v.name}. The driver did not consent. The poliisi will hear about this.`,
+            "bad",
+          );
         }
       }
       if (!v) return;
-      if (v.flip) return toast(s, v.flip.rest ? "It's lying on its side / roof. Hold E next to it to push it back onto its wheels (friends help), or phone Hinaus." : "Wait for it to stop tumbling first.", "bad"); // (crash)
+      if (v.flip)
+        return toast(
+          s,
+          v.flip.rest
+            ? "It's lying on its side / roof. Hold E next to it to push it back onto its wheels (friends help), or phone Hinaus."
+            : "Wait for it to stop tumbling first.",
+          "bad",
+        ); // (crash)
       if (v.buried) return toast(s, "It's still a snow sculpture with a car somewhere inside. Hold E next to it to dig it out first.", "bad");
       if (!v.entered && c.a === "enterOwn" && v.propId >= 0 && v.kind !== "kicksled") {
         addHeat(s, 8, "car theft");
@@ -246,17 +461,36 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       v.entered = true;
       // (fix3) the hints below wait until the theft / hot-wire line (pushed just above) has gone: one toast at a time
       if ((v.screen ?? 0) > 0.4 || ((v.frost ?? 0) > 0.5 && VEHICLE_SPECS[v.kind].enclosed)) {
-        s.events.push({ text: v.kind === "snowmobile" // (sled) no windows to clear on a snowmobile
-          ? "You sit down in a cold cushion of snow and peer over a frosted windscreen. (Get off and hold E next to it to brush the seat and screen.)"
-          : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)", kind: "bad", after: true });
+        s.events.push({
+          text:
+            v.kind === "snowmobile" // (sled) no windows to clear on a snowmobile
+              ? "You sit down in a cold cushion of snow and peer over a frosted windscreen. (Get off and hold E next to it to brush the seat and screen.)"
+              : "You can't see a thing. Finnish law says clear ALL windows, by the way. (Get out and hold E next to it to brush.)",
+          kind: "bad",
+          after: true,
+        });
       }
       if (st(s).hasSkis) {
-        s.events.push({ text: kind === "snowmobile" ? "You strap your skis to the snowmobile rack." : kind === "kicksled" ? "You balance your skis on the kick sled seat. Wobbly." : "Your skis go in the boot. Carefully. Mostly.", kind: "info", after: true });
+        s.events.push({
+          text:
+            kind === "snowmobile"
+              ? "You strap your skis to the snowmobile rack."
+              : kind === "kicksled"
+                ? "You balance your skis on the kick sled seat. Wobbly."
+                : "Your skis go in the boot. Carefully. Mostly.",
+          kind: "info",
+          after: true,
+        });
       }
       d.current = v.id;
-      if (wx.kind === "cold" && wx.k > 0.4 && VEHICLE_SPECS[v.kind].enclosed && v.kind !== "kicksled") { // (wx) −30: slow to start
+      if (wx.kind === "cold" && wx.k > 0.4 && VEHICLE_SPECS[v.kind].enclosed && v.kind !== "kicksled") {
+        // (wx) −30: slow to start
         coldCrank = 2.5 + 2 * (v.frost ?? 0);
-        s.events.push({ text: "Rrr… rrr… rrrrr… The engine thinks about it at −30. (It'll catch in a few seconds. The block heater cable is still plugged in, by the way.)", kind: "info", after: true });
+        s.events.push({
+          text: "Rrr… rrr… rrrrr… The engine thinks about it at −30. (It'll catch in a few seconds. The block heater cable is still plugged in, by the way.)",
+          kind: "info",
+          after: true,
+        });
       }
       v.rolling = false;
       p.butt = false; // (sled) straight off skis / a butt-slide onto a snowmobile
@@ -270,7 +504,8 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       if (spec.licence && s.stats.intox > 15) {
         d.drunkWarned = true;
         toast(s, "Rattijuoppo! Drunk driving in Finland = huge fines and you lose your licence. Take a taxi (M → Call a taxi).", "drunk");
-      } else if (kind === "snowcat") { // (minhud) no keyboard driving lesson toast for ordinary cars any more
+      } else if (kind === "snowcat") {
+        // (minhud) no keyboard driving lesson toast for ordinary cars any more
         toast(s, "You are now grooming the piste. 6 km/h of pure power. A/D turn on the spot.", "good");
       }
       return;
@@ -299,16 +534,20 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
         v.vz = vz;
         v.speed = speed;
         v.rolling = true;
-        const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+        const rx = Math.cos(v.yaw),
+          rz = -Math.sin(v.yaw);
         p.vx = vx * 0.55 - rx * 2.5;
         p.vz = vz * 0.55 - rz * 2.5;
         p.speed = Math.hypot(p.vx, p.vz);
         s.stats.fun += 4 + Math.abs(speed) * 0.2;
-        crash(s, pick(s, [
-          `You bail out at ${Math.round(Math.abs(speed) * 3.6)} km/h like an action hero. You land like a bag of frozen laundry.`,
-          `Door open, roll, roll, roll… snowbank. The ${v.name} carries on without you, full of confidence.`,
-          "Stunt double not included. You tumble through the snow while your ride goes on an adventure of its own.",
-        ]));
+        crash(
+          s,
+          pick(s, [
+            `You bail out at ${Math.round(Math.abs(speed) * 3.6)} km/h like an action hero. You land like a bag of frozen laundry.`,
+            `Door open, roll, roll, roll… snowbank. The ${v.name} carries on without you, full of confidence.`,
+            "Stunt double not included. You tumble through the snow while your ride goes on an adventure of its own.",
+          ]),
+        );
         return;
       }
       exitVehicle(s, v, w);
@@ -319,7 +558,8 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       return callTaxi(s, c.name, c.x, c.z, w);
     case "arriveTaxi":
       return arriveTaxi(s, c.name, c.x, c.z, w);
-    case "cancelTaxi": { // (taxiphone) nothing paid before boarding; the car drives off (same as the meet-up cancel)
+    case "cancelTaxi": {
+      // (taxiphone) nothing paid before boarding; the car drives off (same as the meet-up cancel)
       const t = d.taxi;
       if (t && (t.phase === "coming" || t.phase === "waiting")) {
         t.phase = "leaving";
@@ -342,24 +582,36 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       t.yaw = Math.atan2(-(t.dest.x - t.x), -(t.dest.z - t.z)); // off we go, roughly that way
       p.mode = "drive";
       d.current = -1;
-      toast(s, pick(s, [
-        `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will. Very Finnish. Very relaxing.`,
-        `Taxi to ${t.dest.name}. €${t.fee}. The driver drives 80 on sheet ice with one finger. You feel totally safe.`,
-        `Taxi to ${t.dest.name}. €${t.fee}. Responsible choice! Your mum would be proud.`,
-      ]), "good");
+      toast(
+        s,
+        pick(s, [
+          `Taxi to ${t.dest.name}. €${t.fee}. The driver has not said a word and never will. Very Finnish. Very relaxing.`,
+          `Taxi to ${t.dest.name}. €${t.fee}. The driver drives 80 on sheet ice with one finger. You feel totally safe.`,
+          `Taxi to ${t.dest.name}. €${t.fee}. Responsible choice! Your mum would be proud.`,
+        ]),
+        "good",
+      );
       return;
     }
     case "hopIn": {
       if (d.ride || d.current >= 0 || (d.taxi && d.taxi.phase === "riding")) return;
       if (p.mode !== "walk" && p.mode !== "ski") return;
       if (Math.hypot(c.x - p.x, c.z - p.z) > 9 || !RIDE_SEATS[c.kind] || c.seat < 1 || c.seat >= RIDE_SEATS[c.kind].length) return;
-      if (p.mode === "ski") toast(s, c.kind === "snowmobile" || c.kind === "kicksled" ? "You hold your skis on your lap. Wobbly." : "Skis off, skis in the boot.");
+      if (p.mode === "ski")
+        toast(s, c.kind === "snowmobile" || c.kind === "kicksled" ? "You hold your skis on your lap. Wobbly." : "Skis off, skis in the boot.");
       d.ride = { driver: c.driver, nick: c.nick, kind: c.kind, seat: c.seat, x: c.x, y: c.y, z: c.z, yaw: c.yaw, speed: 0 };
       p.mode = "drive";
       p.vx = p.vy = p.vz = 0;
       p.speed = 0;
       p.tuck = p.plough = false;
-      const where = c.kind === "kicksled" ? `the seat of ${c.nick}'s kick sled` : c.kind === "snowmobile" ? `the back of ${c.nick}'s snowmobile` : c.seat === 1 ? `the front seat next to ${c.nick}` : `the back seat of ${c.nick}'s ${c.kind === "police" ? "poliisi van" : c.kind === "snowcat" ? "piste groomer" : c.kind}`;
+      const where =
+        c.kind === "kicksled"
+          ? `the seat of ${c.nick}'s kick sled`
+          : c.kind === "snowmobile"
+            ? `the back of ${c.nick}'s snowmobile`
+            : c.seat === 1
+              ? `the front seat next to ${c.nick}`
+              : `the back seat of ${c.nick}'s ${c.kind === "police" ? "poliisi van" : c.kind === "snowcat" ? "piste groomer" : c.kind}`;
       toast(s, `You hop onto ${where}. E to get out.`, "good");
       return;
     }
@@ -406,13 +658,22 @@ export function exitVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const p = s.player;
   const spec = VEHICLE_SPECS[v.kind];
   // step out on the left side (or wherever is free)
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-  let ox = v.x - rx * (spec.wid / 2 + 0.7), oz = v.z - rz * (spec.wid / 2 + 0.7);
-  for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
+  let ox = v.x - rx * (spec.wid / 2 + 0.7),
+    oz = v.z - rz * (spec.wid / 2 + 0.7);
+  for (const [a, b] of [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+  ] as const) {
     POS.x = v.x + rx * a * (spec.wid / 2 + 0.7) + fx * b * (spec.len / 2 + 0.8);
     POS.z = v.z + rz * a * (spec.wid / 2 + 0.7) + fz * b * (spec.len / 2 + 0.8);
-    const px = POS.x, pz = POS.z;
+    const px = POS.x,
+      pz = POS.z;
     if (!w.collide(POS, 0.4)) {
       ox = px;
       oz = pz;
@@ -448,14 +709,23 @@ function leaveRide(s: SimState, w: SimWorld, jump: boolean): void {
   if (!r) return;
   const spec = VEHICLE_SPECS[r.kind] ?? VEHICLE_SPECS.car;
   const side = (RIDE_SEATS[r.kind]?.[r.seat]?.[0] ?? 1) < 0 ? -1 : 1;
-  const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
-  const rx = Math.cos(r.yaw), rz = -Math.sin(r.yaw);
+  const fx = -Math.sin(r.yaw),
+    fz = -Math.cos(r.yaw);
+  const rx = Math.cos(r.yaw),
+    rz = -Math.sin(r.yaw);
   const off = spec.wid / 2 + 0.7;
-  let ox = r.x + rx * side * off, oz = r.z + rz * side * off;
-  for (const [a, b] of [[side, 0], [-side, 0], [0, -1], [0, 1]] as const) {
+  let ox = r.x + rx * side * off,
+    oz = r.z + rz * side * off;
+  for (const [a, b] of [
+    [side, 0],
+    [-side, 0],
+    [0, -1],
+    [0, 1],
+  ] as const) {
     POS.x = r.x + rx * a * off + fx * b * (spec.len / 2 + 0.8);
     POS.z = r.z + rz * a * off + fz * b * (spec.len / 2 + 0.8);
-    const px = POS.x, pz = POS.z;
+    const px = POS.x,
+      pz = POS.z;
     if (!w.collide(POS, 0.4)) {
       ox = px;
       oz = pz;
@@ -477,11 +747,14 @@ function leaveRide(s: SimState, w: SimWorld, jump: boolean): void {
     p.vx = fx * r.speed * 0.6 + rx * side * 2;
     p.vz = fz * r.speed * 0.6 + rz * side * 2;
     p.speed = Math.hypot(p.vx, p.vz);
-    crash(s, pick(s, [
-      `You dive out of ${r.nick}'s moving vehicle like an action hero. You land like a sack of potatoes.`,
-      `"STOP THE CAR!" "No." You jump anyway. The snowbank catches you. Mostly.`,
-      `You bail out at ${Math.round(Math.abs(r.speed) * 3.6)} km/h. ${r.nick} doesn't even slow down.`,
-    ]));
+    crash(
+      s,
+      pick(s, [
+        `You dive out of ${r.nick}'s moving vehicle like an action hero. You land like a sack of potatoes.`,
+        `"STOP THE CAR!" "No." You jump anyway. The snowbank catches you. Mostly.`,
+        `You bail out at ${Math.round(Math.abs(r.speed) * 3.6)} km/h. ${r.nick} doesn't even slow down.`,
+      ]),
+    );
   }
 }
 
@@ -539,7 +812,8 @@ export function stepDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
 function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, dt: number): void {
   if (crashPre(s, v, w, dt)) return; // (crash) spinning / flying / tumbling / on its roof: no driving
-  if (coldCrank > 0) { // (wx) cold snap: the engine cranks for a while before it catches
+  if (coldCrank > 0) {
+    // (wx) cold snap: the engine cranks for a while before it catches
     coldCrank -= dt;
     inp = { ...inp, forward: 0 };
   }
@@ -578,8 +852,10 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   const deep = depth > 0;
   w.normalAt(v.x, v.z, N);
 
-  let fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-  let rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  let fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  let rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
   let vl = v.vx * fx + v.vz * fz;
   let vs = v.vx * rx + v.vz * rz;
   // climbing grade in the driving direction (0 = flat / downhill)
@@ -609,7 +885,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   const resist0 = resist; // (snowcar) what the banks add on top
   // (banks) ploughing into a snowbank: the bank (under the body or the front bumper) drags you down hard
   {
-    const fx0 = -Math.sin(v.yaw), fz0 = -Math.cos(v.yaw);
+    const fx0 = -Math.sin(v.yaw),
+      fz0 = -Math.cos(v.yaw);
     const bh = Math.max(bankAt(w, v.x, v.z), bankAt(w, v.x + fx0 * 1.8, v.z + fz0 * 1.8));
     if (bh > 0.03) {
       resist += vehicleBankDrag(v.kind, bh, v.vx * fx0 + v.vz * fz0);
@@ -671,17 +948,22 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     a *= 1 - 0.45 * bog;
     if (v.stuckT > 2.5 && driveOf(s).msgCd <= 0) {
       driveOf(s).msgCd = 25;
-      toast(s, pick(s, [
-        "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
-        "The car is beached on a metre of powder. Even the reindeer are laughing.",
-        "Vroom vroom… nothing. Cars don't do deep snow. Snowmobiles do.",
-      ]), "bad");
+      toast(
+        s,
+        pick(s, [
+          "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
+          "The car is beached on a metre of powder. Even the reindeer are laughing.",
+          "Vroom vroom… nothing. Cars don't do deep snow. Snowmobiles do.",
+        ]),
+        "bad",
+      );
     }
   } else if (!deep) v.stuckT = Math.max(0, v.stuckT - dt);
   // rocking: W / S alternation (each push held ~0.3 s+) packs the snow under the wheels and frees the car.
   // v.rock = signed time the current direction has been held (S while rolling forward counts: that's the rock back)
   if (deep && Math.abs(thr) > 0.1) {
-    const dir = thr < 0 ? -1 : 1, r = v.rock ?? 0;
+    const dir = thr < 0 ? -1 : 1,
+      r = v.rock ?? 0;
     if (Math.sign(r) !== dir) {
       if (Math.abs(r) > 0.3 && v.stuckT > 0.1) v.stuckT = Math.max(0, v.stuckT - 0.6);
       v.rock = dir * dt;
@@ -702,7 +984,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   if (vl > maxV + 0.5) vl -= (vl - maxV) * Math.min(1, 2 * dt);
 
   // gravity along the slope (cars slide down pistes, the groomer barely notices)
-  const gx = G * N.y * N.x, gz = G * N.y * N.z;
+  const gx = G * N.y * N.x,
+    gz = G * N.y * N.z;
   const gMul = sp.offroad === "tank" ? 0.08 : v.kind === "snowmobile" ? 0.55 : 1;
   const gl = (gx * fx + gz * fz) * gMul;
   const gs = (gx * rx + gz * rz) * gMul;
@@ -722,11 +1005,14 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   if (v.kind === "snowcat") {
     yawRate = steer * 0.7; // tracks turn on the spot
   } else {
-    const ang = steer * sp.steer / (1 + Math.abs(vl) / 18);
+    const ang = (steer * sp.steer) / (1 + Math.abs(vl) / 18);
     yawRate = (vl * Math.tan(ang)) / sp.wheelbase;
     if (handbrake) yawRate *= 1.5;
     // (sledturn) a sled can't out-turn its skis: cap the turn at ~0.75 g sideways (it was 2 rad/s+ at any speed)
-    if (v.kind === "snowmobile") { const cap = Math.min(1.5, 7.5 / Math.max(1, Math.abs(vl))) * (handbrake ? 1.4 : 1); yawRate = clamp(yawRate, -cap, cap); }
+    if (v.kind === "snowmobile") {
+      const cap = Math.min(1.5, 7.5 / Math.max(1, Math.abs(vl))) * (handbrake ? 1.4 : 1);
+      yawRate = clamp(yawRate, -cap, cap);
+    }
   }
   v.yaw -= yawRate * dt;
 
@@ -776,8 +1062,10 @@ export function vehicleSink(v: VehicleState): number {
  */
 export function wheelPositions(v: VehicleState, out: number[] = []): number[] {
   const sp = VEHICLE_SPECS[v.kind];
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
   const hw = sp.wid / 2 - (v.kind === "snowmobile" ? 0.07 : v.kind === "snowcat" ? 0.4 : 0.12);
   const hl = v.kind === "snowmobile" ? 0.9 : v.kind === "kicksled" ? 0.65 : v.kind === "snowcat" ? sp.len * 0.35 : sp.wheelbase / 2;
   let i = 0;
@@ -798,23 +1086,31 @@ const CRASH_LINES = [
 
 export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
   const sp = VEHICLE_SPECS[v.kind];
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
   const r = sp.wid / 2;
   const off = Math.max(0, sp.len / 2 - r);
   const n = off > 0.2 ? 3 : 1;
-  let worst = 0, wnx = 0, wnz = 0, wcx: number | undefined, wcz: number | undefined;
+  let worst = 0,
+    wnx = 0,
+    wnz = 0,
+    wcx: number | undefined,
+    wcz: number | undefined;
   for (let i = 0; i < n; i++) {
     const o = n === 1 ? 0 : -off + (2 * off * i) / (n - 1);
     POS.x = v.x + fx * o;
     POS.z = v.z + fz * o;
-    const bx = POS.x, bz = POS.z;
+    const bx = POS.x,
+      bz = POS.z;
     if (!w.collide(POS, r)) continue;
-    const dx = POS.x - bx, dz = POS.z - bz;
+    const dx = POS.x - bx,
+      dz = POS.z - bz;
     const dl = Math.hypot(dx, dz);
     if (dl < 1e-6) continue;
     v.x += dx;
     v.z += dz;
-    const nx = dx / dl, nz = dz / dl;
+    const nx = dx / dl,
+      nz = dz / dl;
     const vn = v.vx * nx + v.vz * nz;
     if (vn < 0) {
       if (-vn > worst) {
@@ -839,13 +1135,17 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
     const B = bodyOf(q, BB);
     const c = obbContact(A, B);
     if (!c) continue;
-    const ax = A.vx, az = A.vz, bx = B.vx, bz = B.vz;
+    const ax = A.vx,
+      az = A.vz,
+      bx = B.vx,
+      bz = B.vz;
     const imp = resolve(A, B, c, 0.2, 0.35);
     hit = true;
     setBody(q, B);
     if (imp > 0.4 && q.id !== d.current) q.loose = true;
     if (imp > 1) {
-      const dva = Math.hypot(A.vx - ax, A.vz - az), dvb = Math.hypot(B.vx - bx, B.vz - bz);
+      const dva = Math.hypot(A.vx - ax, A.vz - az),
+        dvb = Math.hypot(B.vx - bx, B.vz - bz);
       if (dva > worst) {
         worst = dva;
         wnx = c.nx;
@@ -865,7 +1165,8 @@ export function collideVehicle(s: SimState, v: VehicleState, w: SimWorld): void 
     const B = policeBody(pc, BB);
     const c = obbContact(A, B);
     if (c) {
-      const ax = A.vx, az = A.vz;
+      const ax = A.vx,
+        az = A.vz;
       const imp = resolve(A, B, c, 0.2, 0.35);
       hit = true;
       setPolice(pc, B);
@@ -911,7 +1212,8 @@ function setBody(v: VehicleState, b: Body): void {
   v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
 }
 function policeBody(c: PoliceState, b: Body): Body {
-  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  const fx = -Math.sin(c.yaw),
+    fz = -Math.cos(c.yaw);
   b.x = c.x;
   b.z = c.z;
   b.yaw = c.yaw;
@@ -924,7 +1226,8 @@ function policeBody(c: PoliceState, b: Body): Body {
   return b;
 }
 function setPolice(c: PoliceState, b: Body): void {
-  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  const fx = -Math.sin(c.yaw),
+    fz = -Math.cos(c.yaw);
   c.x = b.x;
   c.z = b.z;
   const vl = b.vx * fx + b.vz * fz;
@@ -942,10 +1245,15 @@ function stepLoose(s: SimState, v: VehicleState, w: SimWorld, dt: number): void 
   POS.z = v.z;
   const yard = !onRoad && !piste && w.collide(POS, 9);
   const mu = onRoad || yard ? 0.32 : piste ? 0.26 : 0.55; // powder piles up in front of the sliding car
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-  let vl = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw),
+    rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
+  let vl = v.vx * fx + v.vz * fz,
+    vs = v.vx * rx + v.vz * rz;
   // parked in gear with the handbrake on: rolling along is resisted less than sliding sideways
-  const dl = mu * G * (v.flip ? 1.4 : 0.7) * dt, ds = mu * G * (v.flip ? 1.4 : 1.0) * dt;
+  const dl = mu * G * (v.flip ? 1.4 : 0.7) * dt,
+    ds = mu * G * (v.flip ? 1.4 : 1.0) * dt;
   vl = Math.abs(vl) <= dl ? 0 : vl - Math.sign(vl) * dl;
   vs = Math.abs(vs) <= ds ? 0 : vs - Math.sign(vs) * ds;
   v.vx = fx * vl + rx * vs;
@@ -971,14 +1279,16 @@ function stepLoose(s: SimState, v: VehicleState, w: SimWorld, dt: number): void 
 /** A vehicle nobody is driving (the driver bailed out): coasts, drifts a little, hits things, stops. */
 function rollDriverless(s: SimState, v: VehicleState, w: SimWorld, dt: number): void {
   if (v.flip || v.air) return; // (crash) tumbling: tickCrash steps it
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
   let sp = v.vx * fx + v.vz * fz;
   const deep = !w.isOnRoad(v.x, v.z) && !w.pisteAt(v.x, v.z);
   const dec = (deep ? 7 : 1.6) * dt;
   sp = Math.abs(sp) <= dec ? 0 : sp - Math.sign(sp) * dec;
   // nobody at the wheel: it wanders
   v.yaw += Math.sin(s.time * 0.9 + v.id) * 0.12 * dt * Math.min(1, Math.abs(sp) / 5);
-  const nfx = -Math.sin(v.yaw), nfz = -Math.cos(v.yaw);
+  const nfx = -Math.sin(v.yaw),
+    nfz = -Math.cos(v.yaw);
   v.vx = nfx * sp;
   v.vz = nfz * sp;
   v.x += v.vx * dt;
@@ -1086,14 +1396,17 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   if (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed") {
     for (const q of d.vehicles) {
       const qs = VEHICLE_SPECS[q.kind];
-      const dx = p.x - q.x, dz = p.z - q.z;
+      const dx = p.x - q.x,
+        dz = p.z - q.z;
       if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
       if (CLIMB_ENABLED && aboveVehicle(s, q.y, q.kind)) continue; // (climb) standing on it / climbing it, not walking into it
       // oriented box push-out
-      const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw);
+      const fx = -Math.sin(q.yaw),
+        fz = -Math.cos(q.yaw);
       const lf = dx * fx + dz * fz;
       const lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
-      const hl = qs.len / 2 + 0.35, hw = qs.wid / 2 + 0.35;
+      const hl = qs.len / 2 + 0.35,
+        hw = qs.wid / 2 + 0.35;
       if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
       if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
         const push = (hl - Math.abs(lf)) * Math.sign(lf || 1);
@@ -1108,12 +1421,19 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     }
     // (police) the poliisi van is solid too (was: you could walk straight through it)
     const pc = d.police;
-    if (pc && !(CLIMB_ENABLED && aboveVehicle(s, w.heightAt(p.x, p.z), "police"))) { // (climb) up on the van
+    if (pc && !(CLIMB_ENABLED && aboveVehicle(s, w.heightAt(p.x, p.z), "police"))) {
+      // (climb) up on the van
       const ps = VEHICLE_SPECS.police;
-      const dx = p.x - pc.x, dz = p.z - pc.z;
-      const fx = -Math.sin(pc.yaw), fz = -Math.cos(pc.yaw), rx = Math.cos(pc.yaw), rz = -Math.sin(pc.yaw);
-      const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
-      const hl = ps.len / 2 + 0.35, hw = ps.wid / 2 + 0.35;
+      const dx = p.x - pc.x,
+        dz = p.z - pc.z;
+      const fx = -Math.sin(pc.yaw),
+        fz = -Math.cos(pc.yaw),
+        rx = Math.cos(pc.yaw),
+        rz = -Math.sin(pc.yaw);
+      const lf = dx * fx + dz * fz,
+        lr = dx * rx + dz * rz;
+      const hl = ps.len / 2 + 0.35,
+        hw = ps.wid / 2 + 0.35;
       if (Math.abs(lf) < hl && Math.abs(lr) < hw) {
         let nx: number, nz: number, push: number;
         if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -1140,11 +1460,13 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
 
   // stolen ski flavour
   if (d.skis) {
-    if (!s.stats.hasSkis) d.skis = null; // expired / taken back elsewhere
+    if (!s.stats.hasSkis)
+      d.skis = null; // expired / taken back elsewhere
     else if (p.mode === "ski" && p.grounded && p.speed > 2) {
       const sp = Math.hypot(p.vx, p.vy, p.vz) || 1;
       let k = 1;
-      if (d.skis.kind === "race") k = 1 + (0.3 * dt) / sp; // freshly waxed race skis
+      if (d.skis.kind === "race")
+        k = 1 + (0.3 * dt) / sp; // freshly waxed race skis
       else if (d.skis.kind === "kids") k = Math.exp(-0.35 * dt); // 90 cm of disappointment
       p.vx *= k;
       p.vy *= k;
@@ -1159,11 +1481,15 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     const venue = w.features.venues.find((q) => q.id === p.venueId);
     if (venue?.kind === "rental" && d.skis && !d.rentalNagged) {
       d.rentalNagged = true;
-      toast(s, pick(s, [
-        `Rental guy: "Nice ${d.skis.label}. Funny, someone reported exactly those stolen an hour ago." He writes something down.`,
-        `Rental guy: "Want those ${d.skis.label} waxed? We do 'no questions asked' waxing. €40."`,
-        `Rental guy squints at your ${d.skis.label}: "Those are not ours. Those are not YOURS either, are they?"`,
-      ]), "bad");
+      toast(
+        s,
+        pick(s, [
+          `Rental guy: "Nice ${d.skis.label}. Funny, someone reported exactly those stolen an hour ago." He writes something down.`,
+          `Rental guy: "Want those ${d.skis.label} waxed? We do 'no questions asked' waxing. €40."`,
+          `Rental guy squints at your ${d.skis.label}: "Those are not ours. Those are not YOURS either, are they?"`,
+        ]),
+        "bad",
+      );
     }
   } else if (p.mode !== "inside") d.rentalNagged = false;
   void inp;
@@ -1195,7 +1521,20 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   // wanted (sim/wanted.ts): a pursuit is on, so a poliisi car comes after the vehicle right away
   if (pursuitActive(s) && wantedStars(s) >= 2) {
     if (!policeSee(s)) return; // (policeintel) nobody saw you get in / drive off: no blue lights in the mirror (yet)
-    d.police = { phase: "chase", x: d.trail[idx * 2], z: d.trail[idx * 2 + 1], yaw: v.yaw, speed: Math.abs(v.speed), idx: idx + 1, t: 0, nearT: 0, stopT: 0, warned: true, pursuit: true, seenN: d.trail.length / 2 }; // (policeintel) seenN
+    d.police = {
+      phase: "chase",
+      x: d.trail[idx * 2],
+      z: d.trail[idx * 2 + 1],
+      yaw: v.yaw,
+      speed: Math.abs(v.speed),
+      idx: idx + 1,
+      t: 0,
+      nearT: 0,
+      stopT: 0,
+      warned: true,
+      pursuit: true,
+      seenN: d.trail.length / 2,
+    }; // (policeintel) seenN
     toast(s, `Blue lights in your mirror. The poliisi are on your tail. Lose them (off-road on a snowmobile works wonders) or stop (S) and give up.`, "bad");
     return;
   }
@@ -1209,7 +1548,18 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   if (Math.abs(v.speed) > 25) rate += 0.01;
   if (rand(s) >= rate * dt) return;
   // appear behind, on our own trail
-  const police = { phase: "chase" as const, x: d.trail[idx * 2], z: d.trail[idx * 2 + 1], yaw: v.yaw, speed: Math.abs(v.speed), idx: idx + 1, t: 0, nearT: 0, stopT: 0, warned: false };
+  const police = {
+    phase: "chase" as const,
+    x: d.trail[idx * 2],
+    z: d.trail[idx * 2 + 1],
+    yaw: v.yaw,
+    speed: Math.abs(v.speed),
+    idx: idx + 1,
+    t: 0,
+    nearT: 0,
+    stopT: 0,
+    warned: false,
+  };
   d.police = police;
   toast(s, "Blue lights in your mirror. POLIISI! Pull over: stop the vehicle (S).", intox > 15 ? "bad" : "info");
 }
@@ -1230,9 +1580,12 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       return;
     }
     // (police) someone on foot in front of the van: wait (a toot), then edge round them
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    const ax = p.x - c.x, az = p.z - c.z;
-    const ahead = ax * fx + az * fz, side = Math.abs(ax * -fz + az * fx);
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    const ax = p.x - c.x,
+      az = p.z - c.z;
+    const ahead = ax * fx + az * fz,
+      side = Math.abs(ax * -fz + az * fx);
     const blocked = p.mode !== "drive" && p.mode !== "inside" && ahead > 0 && ahead < 8 && side < 2.2;
     c.waitT = blocked ? (c.waitT ?? 0) + dt : 0;
     let ty = c.yaw;
@@ -1255,7 +1608,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       c.speed = Math.max(c.speed - 4 * dt, -2);
       ty = c.yaw - away * 0.9;
     } else if (!(blocked && ahead < 5.5 && side < 1.6)) {
-      const ox = c.x, oz = c.z;
+      const ox = c.x,
+        oz = c.z;
       movePolice(s, c, w, ty, dt);
       c.stuckT = Math.hypot(c.x - ox, c.z - oz) < 0.4 * dt ? (c.stuckT ?? 0) + dt : 0;
       if (c.stuckT > 1.5) {
@@ -1294,20 +1648,26 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   const sees = !wanted || policeSee(s);
   const searching = wanted && (wantedOf(s).phase === "search" || !sees); // (policeintel)
   // follow the trail (or head straight for the player when close / out of trail)
-  let tx = p.x, tz = p.z;
+  let tx = p.x,
+    tz = p.z;
   const n = sees ? d.trail.length / 2 : Math.min(d.trail.length / 2, (c.seenN ?? 0) + TRAIL_PEEK); // (policeintel)
   // (policefix) a trail point counts as reached within a speed-scaled radius, or once it is behind the van (was: only
   // within 3 m, and the van turns at a limited rate since the crash physics: a point missed by a few metres, e.g. after
   // steering round something or cutting a corner, was circled for ever while the player sat waiting, or the van drove
   // straight past them following old trail); a later point nearer than the current one skips ahead
-  const pfx = -Math.sin(c.yaw), pfz = -Math.cos(c.yaw), reach = Math.max(3, Math.abs(c.speed) * 0.35);
+  const pfx = -Math.sin(c.yaw),
+    pfz = -Math.cos(c.yaw),
+    reach = Math.max(3, Math.abs(c.speed) * 0.35);
   while (c.idx < n) {
-    const qx = d.trail[c.idx * 2] - c.x, qz = d.trail[c.idx * 2 + 1] - c.z, ql = Math.hypot(qx, qz);
+    const qx = d.trail[c.idx * 2] - c.x,
+      qz = d.trail[c.idx * 2 + 1] - c.z,
+      ql = Math.hypot(qx, qz);
     if (ql < reach || (ql < 30 && qx * pfx + qz * pfz < 0)) c.idx++;
     else break;
   }
   if (c.idx < n) {
-    let bj = c.idx, bd = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
+    let bj = c.idx,
+      bd = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
     for (let j = c.idx + 1; j < Math.min(n, c.idx + 40); j++) {
       const dj = Math.hypot(d.trail[j * 2] - c.x, d.trail[j * 2 + 1] - c.z);
       if (dj < bd) {
@@ -1319,7 +1679,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   }
   // (policefix) the player is close, or much nearer straight ahead than along the trail (turned back towards the van,
   // looped round): drop the old trail and go straight for them (was: only within 14 m, so a head-on van drove past)
-  if (sees && c.idx < n && dist > 14) { // (policeintel) only straight for you when it can see you
+  if (sees && c.idx < n && dist > 14) {
+    // (policeintel) only straight for you when it can see you
     let rem = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
     for (let j = c.idx + 1; j < n && rem < 1e4; j++) rem += Math.hypot(d.trail[j * 2] - d.trail[j * 2 - 2], d.trail[j * 2 + 1] - d.trail[j * 2 - 1]);
     if (dist < 25 || rem > dist * 1.5 + 30) c.idx = n;
@@ -1334,7 +1695,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       c.sgen = it.gen;
       c.si = 0;
       SP_CAND.length = 0;
-      for (const v of w.features.venues) if (Math.abs(v.door[0] - it.x) < SEARCH_R && Math.abs(v.door[1] - it.z) < SEARCH_R) SP_CAND.push(v.door[0], v.door[1], 2, 0);
+      for (const v of w.features.venues)
+        if (Math.abs(v.door[0] - it.x) < SEARCH_R && Math.abs(v.door[1] - it.z) < SEARCH_R) SP_CAND.push(v.door[0], v.door[1], 2, 0);
       for (const q of d.vehicles) if (q.id !== d.current && Math.abs(q.x - it.x) < SEARCH_R && Math.abs(q.z - it.z) < SEARCH_R) SP_CAND.push(q.x, q.z, 3, 0);
       searchPoints(it, SP_CAND, 6, 7, SP_OUT, SP_SCR);
     }
@@ -1369,7 +1731,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       toast(s, "In your mirror: the poliisi van wallowing in a snowdrift, wheels spinning. An officer gets out and shakes a fist.", "good");
     }
   }
-  const dx = tx - c.x, dz = tz - c.z;
+  const dx = tx - c.x,
+    dz = tz - c.z;
   const dl = Math.hypot(dx, dz);
   // (policefix) slow for a sharp turn (a U-turn back to the player, a tight corner) instead of orbiting the target
   if (dl > 0.5 && dist > 7.5) {
@@ -1400,9 +1763,11 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       if (c.stopT > (dist < 12 ? 1.6 : 2.5)) return beginStop(s, pv); // (police) an officer gets out and walks up
     } else c.stopT = Math.max(0, c.stopT - dt);
     // told to stop and still flooring it: ran from the poliisi
-    if (c.warned && playerSpeed > 6 && dist < 90 && sees) { // (policeintel) only running if they see you run
+    if (c.warned && playerSpeed > 6 && dist < 90 && sees) {
+      // (policeintel) only running if they see you run
       c.fleeT = (c.fleeT ?? 0) + dt;
-      if (c.fleeT > 7 && wantedStars(s) < 3) escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
+      if (c.fleeT > 7 && wantedStars(s) < 3)
+        escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
     }
     // (no timer arrest: the old "nearT > 28 s → a second van boxes you in" busted players out of thin air;
     // you're only stopped when you actually stop next to them)
@@ -1416,7 +1781,8 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       return beginStop(s, null);
     }
     // on foot and moving off: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
-    if (dist < 150 && c.t > 1 && wanted && sees && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) { // (policeintel) sees
+    if (dist < 150 && c.t > 1 && wanted && sees && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) {
+      // (policeintel) sees
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;
@@ -1453,7 +1819,8 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
       for (const f of [0.5, 1]) {
         POS.x = c.x - Math.sin(a) * look * f;
         POS.z = c.z - Math.cos(a) * look * f;
-        const px = POS.x, pz = POS.z;
+        const px = POS.x,
+          pz = POS.z;
         if (w.collide(POS, 1.3) || Math.abs(POS.x - px) + Math.abs(POS.z - pz) > 1e-6 || carAt(d, px, pz, 1.4)) blocked = true;
       }
       if (!blocked) {
@@ -1468,8 +1835,11 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
   const turn = Math.min(Math.abs(da), (0.6 + Math.min(c.speed, 12) * 0.12) * dt);
   c.yaw += Math.sign(da) * turn;
   // a knock's sideways slide and spin die away with tyre friction
-  let svx = c.svx ?? 0, svz = c.svz ?? 0, sw = c.w ?? 0;
-  const sv = Math.hypot(svx, svz), dec = 0.6 * G * dt;
+  let svx = c.svx ?? 0,
+    svz = c.svz ?? 0,
+    sw = c.w ?? 0;
+  const sv = Math.hypot(svx, svz),
+    dec = 0.6 * G * dt;
   if (sv > 0) {
     const k = Math.max(0, sv - dec) / sv;
     svx *= k;
@@ -1480,15 +1850,18 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
   c.svz = svz;
   c.w = sw;
   c.yaw += sw * dt;
-  const ox = c.x, oz = c.z;
+  const ox = c.x,
+    oz = c.z;
   c.x += -Math.sin(c.yaw) * c.speed * dt + svx * dt;
   c.z += -Math.cos(c.yaw) * c.speed * dt + svz * dt;
   // walls: push the front and back circles out, slide along
-  const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
+  const fx = -Math.sin(c.yaw),
+    fz = -Math.cos(c.yaw);
   for (const o of [1.6, -1.6, 0]) {
     POS.x = c.x + fx * o;
     POS.z = c.z + fz * o;
-    const px = POS.x, pz = POS.z;
+    const px = POS.x,
+      pz = POS.z;
     if (w.collide(POS, 1.1)) {
       c.x += POS.x - px;
       c.z += POS.z - pz;
@@ -1502,7 +1875,8 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
     const B = bodyOf(q, BB);
     const ct = obbContact(A, B);
     if (!ct) continue;
-    const bx = B.vx, bz = B.vz;
+    const bx = B.vx,
+      bz = B.vz;
     const imp = resolve(A, B, ct, 0.2, 0.35);
     setPolice(c, A);
     setBody(q, B);
@@ -1516,10 +1890,12 @@ function movePolice(s: SimState, c: PoliceState, w: SimWorld, ty: number, dt: nu
 /** Is (x, z) within `pad` m of any vehicle's box? (the poliisi van steers round parked / stopped cars) */
 function carAt(d: DriveState, x: number, z: number, pad: number): boolean {
   for (const q of d.vehicles) {
-    const dx = x - q.x, dz = z - q.z;
+    const dx = x - q.x,
+      dz = z - q.z;
     if (Math.abs(dx) > 8 || Math.abs(dz) > 8) continue;
     const sp = VEHICLE_SPECS[q.kind];
-    const lf = dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw), lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
+    const lf = dx * -Math.sin(q.yaw) + dz * -Math.cos(q.yaw),
+      lr = dx * Math.cos(q.yaw) - dz * Math.sin(q.yaw);
     if (Math.abs(lf) < sp.len / 2 + pad && Math.abs(lr) < sp.wid / 2 + pad) return true;
   }
   return false;
@@ -1531,7 +1907,7 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
   const st = s.stats;
   const p = s.player;
   // (police) stopped on foot next to the car you just got out of: that car counts
-  const lc = p.mode !== "drive" && c.seq?.carId !== undefined ? d.vehicles.find((q) => q.id === c.seq!.carId) ?? null : null;
+  const lc = p.mode !== "drive" && c.seq?.carId !== undefined ? (d.vehicles.find((q) => q.id === c.seq!.carId) ?? null) : null;
   const v = p.mode === "drive" ? currentVehicle(s) : lc && Math.hypot(lc.x - p.x, lc.z - p.z) < 20 ? lc : null;
   const promille = (st.intox * 0.025).toFixed(2);
   const stars = wantedStars(s);
@@ -1545,7 +1921,11 @@ function resolveStop(s: SimState, w: SimWorld, fled: boolean): void {
     const fine = Math.min(st.money, 100);
     st.money -= fine;
     d.heat = Math.max(0, d.heat - 10);
-    toast(s, `Breath test: ${promille} ‰, fine. But: "Lumiukko-auto!" (snowman car). Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`, "bad");
+    toast(
+      s,
+      `Breath test: ${promille} ‰, fine. But: "Lumiukko-auto!" (snowman car). Driving with snow on the windows: €${fine} fine. Brush it off (hold E next to it).`,
+      "bad",
+    );
     return;
   }
   if (st.intox < 15 && !fled && stars < 2) {
@@ -1596,8 +1976,20 @@ function beginStop(s: SimState, v: VehicleState | null): void {
   c.speed = 0;
   c.stopT = 0;
   // (police) on foot: the officer walks up to you (render side: orders.stop follows carX/Z = you)
-  const x = v ? v.x : p.x, z = v ? v.z : p.z, yaw = v ? v.yaw : p.yaw;
-  c.seq = { stage: "walk", t: 0, walk: clamp(Math.hypot(x - c.x, z - c.z) / 1.5 + 1.6, 2.5, 10), impound: -1, carX: x, carZ: z, carYaw: yaw, carId: v ? v.id : c.lastCar, foot: !v };
+  const x = v ? v.x : p.x,
+    z = v ? v.z : p.z,
+    yaw = v ? v.yaw : p.yaw;
+  c.seq = {
+    stage: "walk",
+    t: 0,
+    walk: clamp(Math.hypot(x - c.x, z - c.z) / 1.5 + 1.6, 2.5, 10),
+    impound: -1,
+    carX: x,
+    carZ: z,
+    carYaw: yaw,
+    carId: v ? v.id : c.lastCar,
+    foot: !v,
+  };
 }
 
 const STOP_TALK = 5; // (police) the officer at your window: breath test, verdict (src/npc/police.ts updateStop)
@@ -1712,7 +2104,8 @@ function callTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld):
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     for (const dist of [55, 38, 24]) {
-      const sx = p.x + Math.cos(a) * dist, sz = p.z + Math.sin(a) * dist;
+      const sx = p.x + Math.cos(a) * dist,
+        sz = p.z + Math.sin(a) * dist;
       let clear = true;
       for (let k = 0; k <= dist - 6 && clear; k += 3) {
         POS.x = sx + ((p.x - sx) * k) / dist;
@@ -1745,7 +2138,8 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     for (const dist of [70, 50, 32]) {
-      const sx = dest[0] + Math.cos(a) * dist, sz = dest[1] + Math.sin(a) * dist;
+      const sx = dest[0] + Math.cos(a) * dist,
+        sz = dest[1] + Math.sin(a) * dist;
       let clear = true;
       for (let k = 0; k <= dist - 6 && clear; k += 3) {
         POS.x = sx + ((dest[0] - sx) * k) / dist;
@@ -1762,13 +2156,27 @@ function arriveTaxi(s: SimState, name: string, x: number, z: number, w: SimWorld
     }
   }
   const at = best ?? [dest[0] + 20, dest[1]];
-  d.taxi = { phase: "riding", arrive: true, x: at[0], z: at[1], yaw: Math.atan2(-(dest[0] - at[0]), -(dest[1] - at[1])), speed: 11, t: 0, dest: { name, x: dest[0], z: dest[1] }, fee: 0 };
+  d.taxi = {
+    phase: "riding",
+    arrive: true,
+    x: at[0],
+    z: at[1],
+    yaw: Math.atan2(-(dest[0] - at[0]), -(dest[1] - at[1])),
+    speed: 11,
+    t: 0,
+    dest: { name, x: dest[0], z: dest[1] },
+    fee: 0,
+  };
   p.mode = "drive";
   d.current = -1;
   p.x = at[0];
   p.z = at[1];
   p.y = w.heightAt(at[0], at[1]);
-  toast(s, `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : " No skis? Phone (O) → SkiBuddy brings them."}`, "good"); // (skis)
+  toast(
+    s,
+    `Your taxi from Kittilä airport pulls up next to ${name}. The ride is on the house. Go say hi!${s.stats.hasSkis ? "" : " No skis? Phone (O) → SkiBuddy brings them."}`,
+    "good",
+  ); // (skis)
 }
 
 function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
@@ -1776,10 +2184,12 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
   const t = d.taxi!;
   const p = s.player;
   t.t += dt;
-  const fx = -Math.sin(t.yaw), fz = -Math.cos(t.yaw);
+  const fx = -Math.sin(t.yaw),
+    fz = -Math.cos(t.yaw);
   switch (t.phase) {
     case "coming": {
-      const dx = p.x - t.x, dz = p.z - t.z;
+      const dx = p.x - t.x,
+        dz = p.z - t.z;
       const dist = Math.hypot(dx, dz);
       if (dist < 6) {
         t.phase = "waiting";
@@ -1820,7 +2230,8 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
     case "riding": {
       if (t.arrive) {
         // drive straight in, slow down, then drop the player off (same exit as a normal ride)
-        const dx = t.dest.x - t.x, dz = t.dest.z - t.z;
+        const dx = t.dest.x - t.x,
+          dz = t.dest.z - t.z;
         const dist = Math.hypot(dx, dz);
         const want = dist < 4 ? 0 : Math.min(11, (dist - 3) * 0.8);
         t.speed += clamp(want - t.speed, -7 * dt, 3 * dt);
@@ -1864,7 +2275,8 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
       }
       if (t.t > 3.6) {
         p.mode = "walk";
-        const rx = Math.cos(t.yaw), rz = -Math.sin(t.yaw);
+        const rx = Math.cos(t.yaw),
+          rz = -Math.sin(t.yaw);
         POS.x = t.x - rx * 1.8;
         POS.z = t.z - rz * 1.8;
         w.collide(POS, 0.4);
@@ -1874,7 +2286,14 @@ function stepTaxi(s: SimState, w: SimWorld, dt: number): void {
         p.yaw = t.yaw;
         p.vx = p.vy = p.vz = 0;
         s.stats.warmth = clamp(s.stats.warmth + 15, 0, 100);
-        toast(s, pick(s, [`Arrived at ${t.dest.name}. The driver says "Kiitos." That was the whole conversation.`, `${t.dest.name}. Safe, warm and sober-ish. Hyvä sinä!`]), "good");
+        toast(
+          s,
+          pick(s, [
+            `Arrived at ${t.dest.name}. The driver says "Kiitos." That was the whole conversation.`,
+            `${t.dest.name}. Safe, warm and sober-ish. Hyvä sinä!`,
+          ]),
+          "good",
+        );
         t.phase = "leaving";
         t.t = 0;
       }
@@ -1912,7 +2331,13 @@ export function skiLabel(itemId: number, board: boolean): StolenLabel {
 }
 type StolenLabel = { label: string; kind: "race" | "kids" | "normal" | "board" };
 
-const OWNER_SHOUTS = ["HEI! NE ON MUN SUKSET!", "HEY! Those are MY skis!", "Seis! Varas! (Stop! Thief!)", "PERKELE! My skis!", "Those were a Christmas present!!"];
+const OWNER_SHOUTS = [
+  "HEI! NE ON MUN SUKSET!",
+  "HEY! Those are MY skis!",
+  "Seis! Varas! (Stop! Thief!)",
+  "PERKELE! My skis!",
+  "Those were a Christmas present!!",
+];
 
 function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: number, w: SimWorld): void {
   const d = driveOf(s);
@@ -1925,7 +2350,14 @@ function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: nu
   d.skis = { itemId, label: m.label, kind: m.kind };
   s.stats.hasSkis = true;
   addHeat(s, 10, "ski theft");
-  const extra = m.kind === "race" ? " Freshly waxed. These are FAST." : m.kind === "kids" ? " …they are 90 cm long and have a cartoon reindeer on them." : board ? " You'll ride it like skis. Nobody will notice. (Everybody will notice.)" : "";
+  const extra =
+    m.kind === "race"
+      ? " Freshly waxed. These are FAST."
+      : m.kind === "kids"
+        ? " …they are 90 cm long and have a cartoon reindeer on them."
+        : board
+          ? " You'll ride it like skis. Nobody will notice. (Everybody will notice.)"
+          : "";
   toast(s, `You "borrow" a pair of ${m.label}.${extra} Q to put them on.`, m.kind === "race" ? "good" : "drunk");
   // the owner might come out right now
   if (rand(s) < 0.45) {
@@ -1938,7 +2370,8 @@ function stealSkis(s: SimState, itemId: number, board: boolean, x: number, z: nu
         best = v;
       }
     }
-    const sx = best ? best.door[0] : x + 6, sz = best ? best.door[1] : z + 6;
+    const sx = best ? best.door[0] : x + 6,
+      sz = best ? best.door[1] : z + 6;
     const shout = pick(s, OWNER_SHOUTS);
     d.chaser = { x: sx, z: sz, t: 0, itemId, shout };
     addHeat(s, 10, "ski theft");
@@ -1959,10 +2392,14 @@ function returnSkis(s: SimState, x: number, z: number): void {
   s.stats.fun += 5;
   d.heat = Math.max(0, d.heat - 15);
   if (d.chaser) d.chaser = null;
-  toast(s, pick(s, [
-    `You put the ${label} back. Karma +100. Somewhere a ski god smiles.`,
-    `${label} returned. Your grandmother would be proud. Your inner criminal is disappointed.`,
-  ]), "good");
+  toast(
+    s,
+    pick(s, [
+      `You put the ${label} back. Karma +100. Somewhere a ski god smiles.`,
+      `${label} returned. Your grandmother would be proud. Your inner criminal is disappointed.`,
+    ]),
+    "good",
+  );
 }
 
 function stepChaser(s: SimState, dt: number): void {
@@ -1970,7 +2407,8 @@ function stepChaser(s: SimState, dt: number): void {
   const c = d.chaser!;
   const p = s.player;
   c.t += dt;
-  const dx = p.x - c.x, dz = p.z - c.z;
+  const dx = p.x - c.x,
+    dz = p.z - c.z;
   const dist = Math.hypot(dx, dz);
   if (!d.skis || d.skis.itemId !== c.itemId) {
     d.chaser = null;
@@ -2033,7 +2471,8 @@ const FROST_RATE = 1 / 900;
 
 function vehBoxDist(px: number, pz: number, v: VehicleState): number {
   const sp = VEHICLE_SPECS[v.kind];
-  const dx = px - v.x, dz = pz - v.z;
+  const dx = px - v.x,
+    dz = pz - v.z;
   const lf = dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw);
   const lr = dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw);
   return Math.hypot(Math.max(0, Math.abs(lf) - sp.len / 2), Math.max(0, Math.abs(lr) - sp.wid / 2));
@@ -2070,25 +2509,36 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       cur.snow = Math.max(0, (cur.snow ?? 0) - dt * (spd < 8 ? 0.2 : 0.07)); // the roof is hard to reach at speed
       if (wasLean === 0 && (cur.screen > 0.05 || cur.frost > 0.05 || cur.snow > 0.05)) {
         s.stats.fun += spd > 14 ? 2 : 0.5;
-        toast(s, spd > 14
-          ? pick(s, [
-              `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
-              "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
-            ])
-          : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]), "info");
+        toast(
+          s,
+          spd > 14
+            ? pick(s, [
+                `Wipers on maximum at ${Math.round(spd * 3.6)} km/h, blower on hurricane. Steering: optional.`,
+                "Wipers on maximum, blower on hurricane. Rally Finland would be proud.",
+              ])
+            : pick(s, ["Wipers on max, blower on full. Lapland car wash: drive-through edition.", "Wipers on max. The snow fights back. You win, mostly."]),
+          "info",
+        );
       }
-      if (Math.max(cur.screen ?? 0, VEHICLE_SPECS[cur.kind].enclosed ? cur.frost ?? 0 : 0) < 0.02 && wasLean > 0.9 && d.snowMsgCd <= 0) {
+      if (Math.max(cur.screen ?? 0, VEHICLE_SPECS[cur.kind].enclosed ? (cur.frost ?? 0) : 0) < 0.02 && wasLean > 0.9 && d.snowMsgCd <= 0) {
         d.snowMsgCd = 30;
         toast(s, "Windscreen clear! You can see Lapland again. It's mostly dark.", "good");
       }
     }
     if (visibilityLoss(cur) > 0.55 && spd > 8 && d.snowMsgCd <= 0) {
       d.snowMsgCd = 30;
-      toast(s, cur.kind === "snowmobile" ? "The snowmobile's little windscreen is caked white. You ride with your head stuck out to the side like a dog." : pick(s, [ // (sled)
-        "You can't see a thing. Finnish law says clear ALL windows, by the way.",
-        "Driving by Braille. The wipers are doing their best. Their best is not enough.",
-        "Visibility: one wiper-shaped slice of Lapland. Hold Q for max wipers.",
-      ]), "bad");
+      toast(
+        s,
+        cur.kind === "snowmobile"
+          ? "The snowmobile's little windscreen is caked white. You ride with your head stuck out to the side like a dog."
+          : pick(s, [
+              // (sled)
+              "You can't see a thing. Finnish law says clear ALL windows, by the way.",
+              "Driving by Braille. The wipers are doing their best. Their best is not enough.",
+              "Visibility: one wiper-shaped slice of Lapland. Hold Q for max wipers.",
+            ]),
+        "bad",
+      );
     }
   }
   // brushing / digging (hold E on foot, or the old B)
@@ -2123,7 +2573,11 @@ function stepSnow(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
     v.snow = v.screen = v.frost = 0;
     d.brushing = -1;
     s.stats.fun += 1;
-    toast(s, pick(s, ["Lapland car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud. Your fingers would not."]), "good");
+    toast(
+      s,
+      pick(s, ["Lapland car wash complete.", "Spotless. For about forty minutes.", "All windows clear. The poliisi would be proud. Your fingers would not."]),
+      "good",
+    );
   }
   void w;
 }

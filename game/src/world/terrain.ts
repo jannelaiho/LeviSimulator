@@ -30,10 +30,12 @@ export class Heightfield {
     let gz = (z + this.half) / this.cell;
     gx = gx < 0 ? 0 : gx > n - 1 ? n - 1 : gx;
     gz = gz < 0 ? 0 : gz > n - 1 ? n - 1 : gz;
-    let ix = Math.floor(gx), iz = Math.floor(gz);
+    let ix = Math.floor(gx),
+      iz = Math.floor(gz);
     if (ix > n - 2) ix = n - 2;
     if (iz > n - 2) iz = n - 2;
-    const fx = gx - ix, fz = gz - iz;
+    const fx = gx - ix,
+      fz = gz - iz;
     const h = this.h;
     const i = iz * n + ix;
     const a = h[i] + (h[i + 1] - h[i]) * fx;
@@ -43,8 +45,10 @@ export class Heightfield {
 
   normalAt(x: number, z: number, out: THREE.Vector3): THREE.Vector3 {
     const e = this.cell;
-    const hl = this.heightAt(x - e, z), hr = this.heightAt(x + e, z);
-    const hn = this.heightAt(x, z - e), hs = this.heightAt(x, z + e);
+    const hl = this.heightAt(x - e, z),
+      hr = this.heightAt(x + e, z);
+    const hn = this.heightAt(x, z - e),
+      hs = this.heightAt(x, z + e);
     return out.set(hl - hr, 2 * e, hn - hs).normalize();
   }
 }
@@ -62,12 +66,18 @@ function makeDetailTexture(): THREE.DataTexture {
     const amp = 1 / (1 << oct);
     for (let y = 0; y < s; y++)
       for (let x = 0; x < s; x++) {
-        const fx = (x / s) * g, fy = (y / s) * g;
-        const x0 = Math.floor(fx), y0 = Math.floor(fy);
-        const tx = fx - x0, ty = fy - y0;
-        const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
-        const g00 = grid[(y0 % g) * g + (x0 % g)], g10 = grid[(y0 % g) * g + ((x0 + 1) % g)];
-        const g01 = grid[((y0 + 1) % g) * g + (x0 % g)], g11 = grid[((y0 + 1) % g) * g + ((x0 + 1) % g)];
+        const fx = (x / s) * g,
+          fy = (y / s) * g;
+        const x0 = Math.floor(fx),
+          y0 = Math.floor(fy);
+        const tx = fx - x0,
+          ty = fy - y0;
+        const sx = tx * tx * (3 - 2 * tx),
+          sy = ty * ty * (3 - 2 * ty);
+        const g00 = grid[(y0 % g) * g + (x0 % g)],
+          g10 = grid[(y0 % g) * g + ((x0 + 1) % g)];
+        const g01 = grid[((y0 + 1) % g) * g + (x0 % g)],
+          g11 = grid[((y0 + 1) % g) * g + ((x0 + 1) % g)];
         base[y * s + x] += amp * (g00 + (g10 - g00) * sx + (g01 - g00) * sy + (g00 - g10 - g01 + g11) * sx * sy);
       }
   }
@@ -352,23 +362,37 @@ spk2 *= (1.0 - smoothstep(5.0, mix(30.0, 45.0, deepP), dist)) * (1.0 - rmask) * 
 totalEmissiveRadiance += vec3(0.85, 0.92, 1.0) * spk2 * (0.1 + glow * 1.6);
 `;
 
-function terrainMaterial(texture: THREE.Texture, u: TerrainUniforms, detail: THREE.Texture, half: number, hf: Heightfield | null, heightTex: THREE.Texture | null): THREE.MeshLambertMaterial {
+function terrainMaterial(
+  texture: THREE.Texture,
+  u: TerrainUniforms,
+  detail: THREE.Texture,
+  half: number,
+  hf: Heightfield | null,
+  heightTex: THREE.Texture | null,
+): THREE.MeshLambertMaterial {
   const mat = new THREE.MeshLambertMaterial({ map: texture });
   const isDetail = !!hf;
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
-      uGlowMap: u.uGlowMap, uGlowStrength: u.uGlowStrength, uSurf: u.uSurf, uLake: u.uLake,
-      uForest: u.uForest, uForestGain: u.uForestGain, uYard: u.uYard, uOff: u.uOff, uDetailR: u.uDetailR,
-      uHiDetail: u.uHiDetail, uHiSquare: u.uHiSquare, // (hdport)
+      uGlowMap: u.uGlowMap,
+      uGlowStrength: u.uGlowStrength,
+      uSurf: u.uSurf,
+      uLake: u.uLake,
+      uForest: u.uForest,
+      uForestGain: u.uForestGain,
+      uYard: u.uYard,
+      uOff: u.uOff,
+      uDetailR: u.uDetailR,
+      uHiDetail: u.uHiDetail,
+      uHiSquare: u.uHiSquare, // (hdport)
       uPowder: wxPowderU, // (wx)
-      uDetail: { value: detail }, uHalf: { value: half }, uIsBase: { value: isDetail ? 0 : 1 },
+      uDetail: { value: detail },
+      uHalf: { value: half },
+      uIsBase: { value: isDetail ? 0 : 1 },
     });
     let vs = shader.vertexShader.replace("#include <common>", "#include <common>\n" + COMMON_V);
     if (!isDetail) {
-      vs = vs.replace(
-        "#include <project_vertex>",
-        "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normal;",
-      );
+      vs = vs.replace("#include <project_vertex>", "#include <project_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWN = normal;");
     } else {
       shader.uniforms.uHeight = { value: heightTex };
       shader.uniforms.uN = { value: hf!.n };
@@ -433,7 +457,8 @@ export function buildTerrain(
   const tmp = new THREE.Vector3();
   for (let r = 0; r < m; r++) {
     for (let c = 0; c < m; c++) {
-      const gi = r * step, gj = c * step;
+      const gi = r * step,
+        gj = c * step;
       const x = -hf.half + gj * hf.cell;
       const z = -hf.half + gi * hf.cell;
       const k = r * m + c;
@@ -452,9 +477,16 @@ export function buildTerrain(
   let o = 0;
   for (let r = 0; r < m - 1; r++)
     for (let c = 0; c < m - 1; c++) {
-      const a = r * m + c, b = a + 1, d = a + m, e = d + 1;
-      idx[o++] = a; idx[o++] = d; idx[o++] = b;
-      idx[o++] = b; idx[o++] = d; idx[o++] = e;
+      const a = r * m + c,
+        b = a + 1,
+        d = a + m,
+        e = d + 1;
+      idx[o++] = a;
+      idx[o++] = d;
+      idx[o++] = b;
+      idx[o++] = b;
+      idx[o++] = d;
+      idx[o++] = e;
     }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));

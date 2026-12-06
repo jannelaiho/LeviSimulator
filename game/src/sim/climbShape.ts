@@ -76,7 +76,8 @@ function profile(sh: ClimbShape, lz: number): number {
 }
 
 export function localOf(sh: ClimbShape, x: number, z: number, out: { lx: number; lz: number }): typeof out {
-  const rx = x - sh.x, rz = z - sh.z;
+  const rx = x - sh.x,
+    rz = z - sh.z;
   out.lx = rx * sh.c - rz * sh.s;
   out.lz = rx * sh.s + rz * sh.c;
   return out;
@@ -86,7 +87,10 @@ const L = { lx: 0, lz: 0 };
 function pip(x: number, z: number, p: number[]): boolean {
   let inside = false;
   for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-    const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1];
+    const xi = p[i],
+      zi = p[i + 1],
+      xj = p[j],
+      zj = p[j + 1];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi + 1e-12) + xi) inside = !inside;
   }
   return inside;
@@ -94,11 +98,15 @@ function pip(x: number, z: number, p: number[]): boolean {
 function edgeDist(x: number, z: number, p: number[]): number {
   let best = Infinity;
   for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-    const ax = p[j], az = p[j + 1], dx = p[i] - ax, dz = p[i + 1] - az;
+    const ax = p[j],
+      az = p[j + 1],
+      dx = p[i] - ax,
+      dz = p[i + 1] - az;
     const l2 = dx * dx + dz * dz;
     let t = l2 > 0 ? ((x - ax) * dx + (z - az) * dz) / l2 : 0;
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const ex = ax + dx * t - x, ez = az + dz * t - z;
+    const ex = ax + dx * t - x,
+      ez = az + dz * t - z;
     best = Math.min(best, ex * ex + ez * ez);
   }
   return Math.sqrt(best);
@@ -139,10 +147,16 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   if (sh.poly) {
     const p = sh.poly;
     if (pip(ox, oz, p)) return false;
-    let t0 = Infinity, t1 = Infinity, nx = 0, nz = 0;
+    let t0 = Infinity,
+      t1 = Infinity,
+      nx = 0,
+      nz = 0;
     const ts: number[] = [];
     for (let i = 0, n = p.length, j = n - 2; i < n; j = i, i += 2) {
-      const ax = p[j], az = p[j + 1], ex = p[i] - ax, ez = p[i + 1] - az;
+      const ax = p[j],
+        az = p[j + 1],
+        ex = p[i] - ax,
+        ez = p[i + 1] - az;
       const den = dx * ez - dz * ex;
       if (Math.abs(den) < 1e-9) continue;
       const t = ((ax - ox) * ez - (az - oz) * ex) / den;
@@ -169,15 +183,18 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
     return true;
   }
   if (sh.circle) {
-    const rx = ox - sh.x, rz = oz - sh.z;
-    const b = rx * dx + rz * dz, c = rx * rx + rz * rz - sh.hw * sh.hw;
+    const rx = ox - sh.x,
+      rz = oz - sh.z;
+    const b = rx * dx + rz * dz,
+      c = rx * rx + rz * rz - sh.hw * sh.hw;
     if (c <= 0) return false;
     const disc = b * b - c;
     if (disc < 0 || b > 0) return false;
     const q = Math.sqrt(disc);
     out[0] = -b - q;
     out[1] = -b + q;
-    const hx = rx + dx * out[0], hz = rz + dz * out[0];
+    const hx = rx + dx * out[0],
+      hz = rz + dz * out[0];
     const hl = Math.hypot(hx, hz) || 1;
     out[2] = hx / hl;
     out[3] = hz / hl;
@@ -185,11 +202,15 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   }
   // oriented box: slabs in local frame
   localOf(sh, ox, oz, L);
-  const ldx = dx * sh.c - dz * sh.s, ldz = dx * sh.s + dz * sh.c;
-  let tin = -Infinity, tout = Infinity, ax = 0;
+  const ldx = dx * sh.c - dz * sh.s,
+    ldz = dx * sh.s + dz * sh.c;
+  let tin = -Infinity,
+    tout = Infinity,
+    ax = 0;
   const slab = (o: number, d: number, h: number, axis: number): boolean => {
     if (Math.abs(d) < 1e-9) return Math.abs(o) < h;
-    let a = (-h - o) / d, b = (h - o) / d;
+    let a = (-h - o) / d,
+      b = (h - o) / d;
     if (a > b) [a, b] = [b, a];
     if (a > tin) {
       tin = a;
@@ -203,19 +224,26 @@ export function rayShape(sh: ClimbShape, ox: number, oz: number, dx: number, dz:
   out[0] = tin;
   out[1] = tout;
   // normal in local frame -> world (local x axis = (c, -s), local z axis = (s, c))
-  const lnx = Math.abs(ax) === 1 ? Math.sign(ax) : 0, lnz = Math.abs(ax) === 2 ? Math.sign(ax) : 0;
+  const lnx = Math.abs(ax) === 1 ? Math.sign(ax) : 0,
+    lnz = Math.abs(ax) === 2 ? Math.sign(ax) : 0;
   out[2] = lnx * sh.c + lnz * sh.s;
   out[3] = -lnx * sh.s + lnz * sh.c;
   return true;
 }
 
 /** (climb) Building wall top rule, as src/world/town.ts: floor at the uphill edge (capped 2.5 m above the low side) + 0.45, walls >= 2.4 m */
-export function buildingClimb(b: { height: number; levels: number; points: [number, number][] | number[][]; roof?: string; pitch?: number; kind: string }, heightAt: (x: number, z: number) => number): { base: number; h: number; pitch: number; rise: number; slick: number; poly: number[] } {
-  let low = Infinity, high = -Infinity, area = 0;
+export function buildingClimb(
+  b: { height: number; levels: number; points: [number, number][] | number[][]; roof?: string; pitch?: number; kind: string },
+  heightAt: (x: number, z: number) => number,
+): { base: number; h: number; pitch: number; rise: number; slick: number; poly: number[] } {
+  let low = Infinity,
+    high = -Infinity,
+    area = 0;
   const pts = b.points as number[][];
   const poly: number[] = [];
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], c = pts[(i + 1) % pts.length];
+    const a = pts[i],
+      c = pts[(i + 1) % pts.length];
     for (let k = 0; k < 3; k++) {
       const y = heightAt(a[0] + ((c[0] - a[0]) * k) / 3, a[1] + ((c[1] - a[1]) * k) / 3);
       low = Math.min(low, y);
@@ -227,7 +255,7 @@ export function buildingClimb(b: { height: number; levels: number; points: [numb
   area = Math.abs(area) / 2;
   const base = Math.min(high, low + 2.5) + 0.45;
   const h = Math.max(2.4, b.height || b.levels * 3 || 3);
-  const deg = b.roof === "flat" ? 0 : b.pitch ?? (b.kind === "industrial" ? 12 : b.kind === "cabin" || b.kind === "house" || area < 160 ? 36 : 20);
+  const deg = b.roof === "flat" ? 0 : (b.pitch ?? (b.kind === "industrial" ? 12 : b.kind === "cabin" || b.kind === "house" || area < 160 ? 36 : 20));
   const pitch = Math.tan((deg * Math.PI) / 180);
   const rise = b.roof === "flat" ? 0 : Math.min(6, Math.sqrt(area) * 0.5 * pitch);
   return { base, h, pitch, rise, slick: deg >= 25 ? 0.6 : deg >= 15 ? 0.25 : 0.05, poly };

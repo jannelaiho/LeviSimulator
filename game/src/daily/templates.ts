@@ -12,7 +12,22 @@
  * `need` names a feature flag: the template exists only while that feature is on.
  */
 export type Tier = "easy" | "medium" | "spicy" | "bonus";
-export type Kind = "slopes" | "lifts" | "nightlife" | "village" | "sauna" | "vehicles" | "law" | "wild" | "water" | "events" | "tours" | "cards" | "together" | "snow" | "photo"; // (frosta) photo
+export type Kind =
+  | "slopes"
+  | "lifts"
+  | "nightlife"
+  | "village"
+  | "sauna"
+  | "vehicles"
+  | "law"
+  | "wild"
+  | "water"
+  | "events"
+  | "tours"
+  | "cards"
+  | "together"
+  | "snow"
+  | "photo"; // (frosta) photo
 export type FlagKey = "tours" | "cards" | "scores" | "xc" | "forest" | "ride" | "snowball" | "sled";
 export type Flags = Record<FlagKey, boolean>;
 
@@ -27,13 +42,41 @@ export interface Tpl {
   m: string[];
   /** parameter choices (the target) */
   n: number[];
-  unit?: "km" | "m" | "km/h" | "pts" | "×" | "stars" | "people" | "fish" | "lifts" | "pistes" | "venues" | "bars" | "drinks" | "packs" | "kinds" | "quests" | "hits" | "likes" | "photos"; // (frosta) likes, photos
+  unit?:
+    | "km"
+    | "m"
+    | "km/h"
+    | "pts"
+    | "×"
+    | "stars"
+    | "people"
+    | "fish"
+    | "lifts"
+    | "pistes"
+    | "venues"
+    | "bars"
+    | "drinks"
+    | "packs"
+    | "kinds"
+    | "quests"
+    | "hits"
+    | "likes"
+    | "photos"; // (frosta) likes, photos
   /** shown value = metric × scale (metres shown as km) */
   scale?: number;
   need?: FlagKey;
 }
 
-const T = (id: string, tier: Tier, kind: Kind, name: string, desc: string, m: string | string[], n: number[] = [1], x: Partial<Tpl> = {}): Tpl => ({ id, tier, kind, name, desc, m: Array.isArray(m) ? m : [m], n, ...x });
+const T = (id: string, tier: Tier, kind: Kind, name: string, desc: string, m: string | string[], n: number[] = [1], x: Partial<Tpl> = {}): Tpl => ({
+  id,
+  tier,
+  kind,
+  name,
+  desc,
+  m: Array.isArray(m) ? m : [m],
+  n,
+  ...x,
+});
 const KM = { unit: "km", scale: 0.001 } as const;
 
 export const TEMPLATES: Tpl[] = [
@@ -61,7 +104,10 @@ export const TEMPLATES: Tpl[] = [
 
   // ------------------------------------------------------------------ medium: an activity
   T("m_fish", "medium", "water", "Hole Story", "Catch {n} through the ice. Patience, then more patience.", "fish", [2, 3], { unit: "fish" }),
-  T("m_jump", "medium", "slopes", "Send It, Measured", "Land a jump of {n} on downhill skis and ski away.", "b:ski.jump", [10, 15, 20], { unit: "m", need: "scores" }),
+  T("m_jump", "medium", "slopes", "Send It, Measured", "Land a jump of {n} on downhill skis and ski away.", "b:ski.jump", [10, 15, 20], {
+    unit: "m",
+    need: "scores",
+  }),
   T("m_speed", "medium", "slopes", "Speed Trap", "Hold {n} on skis. Tuck, point, pray.", "b:ski.speed", [55, 65, 75], { unit: "km/h", need: "scores" }),
   T("m_trick", "medium", "slopes", "Flair Tax", "Land a single trick worth {n}.", "b:ski.trick", [80, 150], { unit: "pts", need: "scores" }),
   T("m_black", "medium", "slopes", "Black Run Tax", "Ski {n} of black runs. Screaming is allowed.", "black_m", [300, 600], { unit: "m" }),
@@ -72,7 +118,16 @@ export const TEMPLATES: Tpl[] = [
   T("m_derby", "medium", "events", "Antler Power", "Race a heat in the reindeer sled derby (10:30–12:00).", "r:town.derby"),
   T("m_karaoke_night", "medium", "events", "Crowd Work", "Sing on stage at karaoke night (19:00–22:30).", "r:town.karaoke"),
   T("m_xc_trial", "medium", "slopes", "There and Back Again, Briskly", "Finish the cross-country time trial.", "r:ski.xc", [1], { need: "xc" }),
-  T("m_tour", "medium", "tours", "Brochure Tourist", "Finish any safari or tour. Photos optional, invoice not.", ["tour:husky", "tour:safari", "tour:reindeer", "tour:aurora"], [1], { need: "tours" }),
+  T(
+    "m_tour",
+    "medium",
+    "tours",
+    "Brochure Tourist",
+    "Finish any safari or tour. Photos optional, invoice not.",
+    ["tour:husky", "tour:safari", "tour:reindeer", "tour:aurora"],
+    [1],
+    { need: "tours" },
+  ),
   T("m_husky", "medium", "tours", "Mush Hour", "Finish the husky safari. The dogs did most of it.", "tour:husky", [1], { need: "tours" }),
   T("m_safari", "medium", "tours", "Convoy Discipline", "Finish the snowmobile safari without overtaking the guide.", "tour:safari", [1], { need: "tours" }),
   T("m_farm", "medium", "tours", "Lichen Logistics", "Finish the reindeer farm visit.", "tour:reindeer", [1], { need: "tours" }),
@@ -87,7 +142,10 @@ export const TEMPLATES: Tpl[] = [
   T("m_fleet", "medium", "vehicles", "Fleet Test", "Drive {n} of vehicle.", "v_kinds", [2, 3], { unit: "kinds" }),
   T("m_summit", "medium", "wild", "After-Hours Summit", "Stand on the summit between 22:00 and 04:00.", "summit_night"),
   T("m_venues", "medium", "village", "Door to Door Sales", "Step inside {n}.", "venues", [6], { unit: "venues" }),
-  T("m_lumisota", "medium", "snow", "Snow Diplomacy", "Land {n} in one Lumisota snowball fight (village square).", "b:town.snowball", [2, 4], { unit: "hits", need: "snowball" }),
+  T("m_lumisota", "medium", "snow", "Snow Diplomacy", "Land {n} in one Lumisota snowball fight (village square).", "b:town.snowball", [2, 4], {
+    unit: "hits",
+    need: "snowball",
+  }),
 
   // ------------------------------------------------------------------ spicy: comedic trouble
   T("s_bounce", "spicy", "law", "Escorted Exit", "Leave a bar in the arms of the bouncer.", "eject"),
@@ -146,8 +204,38 @@ export function fmtN(t: Tpl, n: number): string {
   if (!u) return `${v}`;
   if (u === "×") return v === 1 ? "once" : v === 2 ? "twice" : `${v} times`;
   if (u === "km" || u === "m" || u === "km/h" || u === "pts") return `${v.toLocaleString("en-GB")} ${u}`;
-  const one: Record<string, string> = { lifts: "lift", pistes: "piste", venues: "venue", bars: "bar", drinks: "drink", packs: "bufo pack", fish: "fish", stars: "star", people: "people", kinds: "kind", quests: "errand", hits: "hit", likes: "like", photos: "photo" }; // (frosta)
-  const many: Record<string, string> = { lifts: "lifts", pistes: "different pistes", venues: "different venues", bars: "different bars", drinks: "drinks", packs: "bufo packs", fish: "fish", stars: "stars", people: "people", kinds: "different kinds", quests: "errands", hits: "hits", likes: "likes", photos: "photos" }; // (frosta)
+  const one: Record<string, string> = {
+    lifts: "lift",
+    pistes: "piste",
+    venues: "venue",
+    bars: "bar",
+    drinks: "drink",
+    packs: "bufo pack",
+    fish: "fish",
+    stars: "star",
+    people: "people",
+    kinds: "kind",
+    quests: "errand",
+    hits: "hit",
+    likes: "like",
+    photos: "photo",
+  }; // (frosta)
+  const many: Record<string, string> = {
+    lifts: "lifts",
+    pistes: "different pistes",
+    venues: "different venues",
+    bars: "different bars",
+    drinks: "drinks",
+    packs: "bufo packs",
+    fish: "fish",
+    stars: "stars",
+    people: "people",
+    kinds: "different kinds",
+    quests: "errands",
+    hits: "hits",
+    likes: "likes",
+    photos: "photos",
+  }; // (frosta)
   return `${v} ${v === 1 ? one[u] : many[u]}`;
 }
 

@@ -273,7 +273,7 @@ export class SocialSystem {
   offer(act: string, x: number, z: number, interior = "", opts: SocialOffer = {}): boolean {
     if (!this.others) return false;
     const a0 = /^[a-z]{2,12}$/.test(act) ? act : "meet";
-    if (opts.need === 0 && this.outgoing.has(a0)) return this.withdraw(a0), false; // slots filled
+    if (opts.need === 0 && this.outgoing.has(a0)) return (this.withdraw(a0), false); // slots filled
     const t = performance.now();
     const to = opts.to ?? 0;
     const wait = Math.max(INVITE_MIN_MS - (t - this.lastInviteT), to ? 0 : INVITE_ALL_MS - (t - this.lastInviteAllT));
@@ -287,7 +287,11 @@ export class SocialSystem {
     this.lastInviteT = t;
     if (!to) this.lastInviteAllT = t;
     this.outgoing.set(a, { t: now(), seen: false });
-    const who = to ? (this.o.net.remotes.map.get(to)?.nick ?? "them") : this.others === 1 ? [...this.o.net.remotes.map.values()][0].nick : `the ${this.others} others online`;
+    const who = to
+      ? (this.o.net.remotes.map.get(to)?.nick ?? "them")
+      : this.others === 1
+        ? [...this.o.net.remotes.map.values()][0].nick
+        : `the ${this.others} others online`;
     if (!opts.quiet) this.o.toast(`Invited ${who}: ${label}.`, "good");
     if (to) this.pendingAnswers.set(to, label);
     else for (const id of this.o.net.remotes.map.keys()) this.pendingAnswers.set(id, label);
@@ -320,7 +324,11 @@ export class SocialSystem {
     if (this.invites.length) {
       const p = s.player;
       const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
-      this.dropInvites((q) => (a !== null && a.act === q.act) || (q.interior ? !!myVenue && q.interior.split(":")[0] === myVenue : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12));
+      this.dropInvites(
+        (q) =>
+          (a !== null && a.act === q.act) ||
+          (q.interior ? !!myVenue && q.interior.split(":")[0] === myVenue : !s.interior && Math.hypot(q.x - p.x, q.z - p.z) < 12),
+      );
     }
     // sent: withdraw once the activity the hook reported is over or full; forget old ones
     for (const [act, o] of this.outgoing) {
@@ -384,7 +392,7 @@ export class SocialSystem {
     if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false; // (meetup) B = beam
     if (e.repeat) return true;
     const s = this.o.getState();
-    if (l.kind === "meet" && code !== "KeyK") return this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true; // (meetup)
+    if (l.kind === "meet" && code !== "KeyK") return (this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true); // (meetup)
     if (code === "KeyU") this.accept(l, s);
     else {
       if (l.kind === "invite" && l.from) {
@@ -419,13 +427,29 @@ export class SocialSystem {
       this.setTarget(l.target);
       const p = s.player;
       const d = Math.hypot(l.target.x - p.x, l.target.z - p.z);
-      if (this.meetup && (l.kind === "sugg" || l.kind === "invite") && this.showMeet({ label: l.target.label, follow: l.target.follow, who: l.ids, x: l.target.x, z: l.target.z, interior: l.target.interior }, `Arrow set → ${l.target.label}, ${km(d)}`, "walk")) return; // (meetup)
+      if (
+        this.meetup &&
+        (l.kind === "sugg" || l.kind === "invite") &&
+        this.showMeet(
+          { label: l.target.label, follow: l.target.follow, who: l.ids, x: l.target.x, z: l.target.z, interior: l.target.interior },
+          `Arrow set → ${l.target.label}, ${km(d)}`,
+          "walk",
+        )
+      )
+        return; // (meetup)
       const canTaxi = !s.interior && (p.mode === "walk" || p.mode === "ski") && !driveOf(s).taxi;
       if (d > 700 && canTaxi) {
         // far away on foot: offer a taxi as the follow-up line (U again)
         const fee = taxiFee(s, p.x, p.z, l.target.x, l.target.z);
         this.line = null;
-        this.show({ kind: "taxi", key: "taxi", html: `Arrow set → ${escapeHtml(l.target.label)}, ${km(d)}<em> · taxi there for €${fee}?</em>`, until: now() + 10, ids: [], target: l.target });
+        this.show({
+          kind: "taxi",
+          key: "taxi",
+          html: `Arrow set → ${escapeHtml(l.target.label)}, ${km(d)}<em> · taxi there for €${fee}?</em>`,
+          until: now() + 10,
+          ids: [],
+          target: l.target,
+        });
         return;
       }
       this.o.toast(`Arrow → ${l.target.label} (${km(d)}). Follow the cyan beacon.`, "info");
@@ -443,7 +467,15 @@ export class SocialSystem {
     if (!plan.taxi && !plan.beam) return false;
     const keys = `${plan.taxi ? `<span class="k"><b>U</b>taxi</span>` : ""}${plan.beam ? `<span class="k"><b>B</b>beam</span>` : ""}<span class="k"><b>K</b>${no}</span>`;
     this.line = null;
-    this.show({ kind: "meet", key: "meet", html: `${escapeHtml(head)}<em> · ${escapeHtml(m.offerText(plan))}</em>`, until: now() + 12, ids: dest.who, meet: dest, keys });
+    this.show({
+      kind: "meet",
+      key: "meet",
+      html: `${escapeHtml(head)}<em> · ${escapeHtml(m.offerText(plan))}</em>`,
+      until: now() + 12,
+      ids: dest.who,
+      meet: dest,
+      keys,
+    });
     return true;
   }
 
@@ -468,7 +500,17 @@ export class SocialSystem {
     if ((this.muted.get(id) ?? 0) > now()) return;
     this.meetup?.invitedBy(id); // (meetup)
     this.invites = this.invites.filter((q) => q.from !== id);
-    this.invites.push({ from: id, nick, act: inv.act, x: inv.x / 100, z: inv.z / 100, interior: inv.interior, label: inv.label || "here", need: inv.need, until: now() + T.invite });
+    this.invites.push({
+      from: id,
+      nick,
+      act: inv.act,
+      x: inv.x / 100,
+      z: inv.z / 100,
+      interior: inv.interior,
+      label: inv.label || "here",
+      need: inv.need,
+      until: now() + T.invite,
+    });
     if (this.invites.length > 3) this.invites.shift();
     const a = ACTS[inv.act] ?? ACTS.meet;
     this.o.net.chat.line("sys", `${nick} invites you: ${inv.label || a.name}${inv.need ? ` (${inv.need} more needed)` : ""}.`);
@@ -520,7 +562,8 @@ export class SocialSystem {
     const a = ACTS[q.act] ?? ACTS.meet;
     const p = s.player;
     const door = q.interior ? this.o.interiors.interiorWorld(q.interior)?.door : null;
-    const x = door ? door.x : q.x, z = door ? door.z : q.z;
+    const x = door ? door.x : q.x,
+      z = door ? door.z : q.z;
     const d = Math.hypot(x - p.x, z - p.z);
     this.show({
       kind: "invite",
@@ -551,7 +594,17 @@ export class SocialSystem {
     if (c.interior) {
       const v = this.venueOf(c.interior);
       if (!v) return null;
-      const d: Doing = { ...base, act: "meet", what: `at ${v.name}`, x: v.x, z: v.z, interior: c.interior, venueKind: v.kind, venueName: v.name, group: `v:${v.id}` };
+      const d: Doing = {
+        ...base,
+        act: "meet",
+        what: `at ${v.name}`,
+        x: v.x,
+        z: v.z,
+        interior: c.interior,
+        venueKind: v.kind,
+        venueName: v.name,
+        group: `v:${v.id}`,
+      };
       const lay = this.o.interiors.layout(c.interior);
       const near = (t: string, r: number) => lay?.props.some((p) => p.t === t && Math.hypot(p.x - c.x, p.z - c.z) < r);
       if (v.kind === "sauna" || c.flags & F.plunge) Object.assign(d, { act: "sauna", what: `in the sauna at ${v.name}` });
@@ -561,20 +614,34 @@ export class SocialSystem {
       else if (c.flags & F.dance) Object.assign(d, { act: "dance", what: `dancing at ${v.name}` });
       return d;
     }
-    const x = c.x, z = c.z;
+    const x = c.x,
+      z = c.z;
     if (c.mode === "lift") {
       const l = w.liftNear(x, z, 80);
       const gondola = !!(c.flags & F.gondola) || l?.type === "gondola";
       const top = l?.points[l.points.length - 1];
       const nm = l?.name || (gondola ? "gondola" : "lift");
-      return { ...base, act: gondola ? "gondola" : "race", what: gondola ? `on the ${nm}` : `riding the ${nm}`, x, z, group: `lift:${l?.id ?? "?"}`, moving: true, meet: top ? { x: top[0], z: top[1], label: `top of the ${nm}` } : undefined };
+      return {
+        ...base,
+        act: gondola ? "gondola" : "race",
+        what: gondola ? `on the ${nm}` : `riding the ${nm}`,
+        x,
+        z,
+        group: `lift:${l?.id ?? "?"}`,
+        moving: true,
+        meet: top ? { x: top[0], z: top[1], label: `top of the ${nm}` } : undefined,
+      };
     }
-    if (c.mode === "drive" || c.mode === "ride") return { ...base, act: "meet", what: c.mode === "drive" ? "driving" : "riding along", x, z, group: `car:${id}`, moving: true };
+    if (c.mode === "drive" || c.mode === "ride")
+      return { ...base, act: "meet", what: c.mode === "drive" ? "driving" : "riding along", x, z, group: `car:${id}`, moving: true };
     if (c.mode === "crashed" || c.flags & F.down) return { ...base, act: "meet", what: "lying in the snow", x, z, group: `down:${id}` };
     // outdoor activity spots (mölkky, ice fishing)
-    for (const sp of this.o.spots?.() ?? []) if (Math.hypot(sp.x - x, sp.z - z) < sp.r) return { ...base, act: sp.act, what: sp.label, x: sp.x, z: sp.z, group: `spot:${sp.act}` };
+    for (const sp of this.o.spots?.() ?? [])
+      if (Math.hypot(sp.x - x, sp.z - z) < sp.r) return { ...base, act: sp.act, what: sp.label, x: sp.x, z: sp.z, group: `spot:${sp.act}` };
     // a live happening
-    const h = this.o.events.rules.around(s.time).find((q) => s.time >= q.start && s.time < q.end && q.kind !== "storm" && q.kind !== "aurora" && q.kind !== "bus");
+    const h = this.o.events.rules
+      .around(s.time)
+      .find((q) => s.time >= q.start && s.time < q.end && q.kind !== "storm" && q.kind !== "aurora" && q.kind !== "bus");
     if (h) {
       const pos = livePos(this.o.events.places, h, s.time);
       if (Math.hypot(pos[0] - x, pos[1] - z) < 70) return { ...base, act: "event", what: `at the ${h.title}`, x: pos[0], z: pos[1], group: `ev:${h.id}` };
@@ -583,7 +650,16 @@ export class SocialSystem {
       const pis = w.pisteAt(x, z);
       if (pis?.name) {
         const bottom = this.bottomOf(pis.points);
-        return { ...base, act: "ski", what: `skiing ${pis.name}`, x, z, group: `piste:${pis.id}`, moving: true, meet: bottom ? { x: bottom[0], z: bottom[1], label: `bottom of ${pis.name}` } : undefined };
+        return {
+          ...base,
+          act: "ski",
+          what: `skiing ${pis.name}`,
+          x,
+          z,
+          group: `piste:${pis.id}`,
+          moving: true,
+          meet: bottom ? { x: bottom[0], z: bottom[1], label: `bottom of ${pis.name}` } : undefined,
+        };
       }
       return { ...base, act: "ski", what: "skiing", x, z, group: `ski:${id}`, moving: true };
     }
@@ -594,7 +670,8 @@ export class SocialSystem {
 
   private bottomOf(pts: [number, number][] | number[][]): number[] | null {
     if (!pts.length) return null;
-    let best = pts[0], by = Infinity;
+    let best = pts[0],
+      by = Infinity;
     for (const p of pts) {
       const y = this.o.world.heightAt(p[0], p[1]);
       if (y < by) (by = y), (best = p);
@@ -609,7 +686,10 @@ export class SocialSystem {
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
     const ds = this.doings();
     // already with someone: no nagging
-    if (ds.some((d) => (d.interior && myVenue && d.interior.split(":")[0] === myVenue) || (!d.interior && !s.interior && Math.hypot(d.x - p.x, d.z - p.z) < 40))) return;
+    if (
+      ds.some((d) => (d.interior && myVenue && d.interior.split(":")[0] === myVenue) || (!d.interior && !s.interior && Math.hypot(d.x - p.x, d.z - p.z) < 40))
+    )
+      return;
     const groups = new Map<string, Doing[]>();
     for (const d of ds) groups.set(d.group, [...(groups.get(d.group) ?? []), d]);
     const hod = hourOfDay(s);
@@ -622,10 +702,15 @@ export class SocialSystem {
       if ((this.keyT.get(key) ?? -1e9) > t - T.keyCool) continue;
       const n = list.length;
       const who = names(list.map((d) => d.nick));
-      const mx = d0.meet?.x ?? d0.x, mz = d0.meet?.z ?? d0.z;
+      const mx = d0.meet?.x ?? d0.x,
+        mz = d0.meet?.z ?? d0.z;
       const dist = Math.hypot(mx - p.x, mz - p.z);
       if (dist > 6000 || (dist < 40 && !s.interior)) continue;
-      let text = "", score = 0, icon = ACTS[d0.act]?.icon ?? "👥", label = d0.nick, follow = 0;
+      let text = "",
+        score = 0,
+        icon = ACTS[d0.act]?.icon ?? "👥",
+        label = d0.nick,
+        follow = 0;
       switch (d0.act) {
         case "sauna":
           text = `${who} ${are(n)} in the sauna at ${d0.venueName}: löyly for ${n + 1}?`;
@@ -650,7 +735,8 @@ export class SocialSystem {
           break;
         case "molkky":
         case "icefish":
-          text = d0.act === "molkky" ? `Mölkky at the village green: ${who} ${are(n)} playing, join in` : `${who} ${are(n)} ice fishing at the hut: bring snacks`;
+          text =
+            d0.act === "molkky" ? `Mölkky at the village green: ${who} ${are(n)} playing, join in` : `${who} ${are(n)} ice fishing at the hut: bring snacks`;
           score = 2.5;
           label = d0.act === "molkky" ? "Mölkky" : "Ice fishing hut";
           break;
@@ -702,8 +788,20 @@ export class SocialSystem {
       }
       score += Math.min(2, (n - 1) * 0.5) - dist / 2500;
       if (!best || score > best.score) {
-        const target: Target = { label, icon: ACTS[act]?.icon ?? icon, x: mx, z: mz, interior: d0.meet ? "" : d0.interior, follow: d0.meet ? 0 : follow || (d0.moving ? d0.id : 0), until: t + T.target };
-        best = { score, text, line: { kind: "sugg", key, html: `${escapeHtml(text)}<em> · ${km(dist)}</em>`, until: t + T.show, ids: list.map((d) => d.id), target } };
+        const target: Target = {
+          label,
+          icon: ACTS[act]?.icon ?? icon,
+          x: mx,
+          z: mz,
+          interior: d0.meet ? "" : d0.interior,
+          follow: d0.meet ? 0 : follow || (d0.moving ? d0.id : 0),
+          until: t + T.target,
+        };
+        best = {
+          score,
+          text,
+          line: { kind: "sugg", key, html: `${escapeHtml(text)}<em> · ${km(dist)}</em>`, until: t + T.show, ids: list.map((d) => d.id), target },
+        };
       }
     }
     // happenings starting soon that someone is already waiting at
@@ -719,7 +817,18 @@ export class SocialSystem {
       const score = 2.7 + at.length * 0.3 - dist / 2500;
       if (!best || score > best.score) {
         const text = `${h.title} at ${mmToClock(h.start)}: ${names(at.map((d) => d.nick))} ${are(at.length)} already there`;
-        best = { score, text, line: { kind: "sugg", key, html: `${escapeHtml(text)}<em> · ${km(dist)}</em>`, until: t + T.show, ids: at.map((d) => d.id), target: { label: h.title, icon: h.icon, x: pos[0], z: pos[1], interior: "", follow: 0, until: t + T.target } } };
+        best = {
+          score,
+          text,
+          line: {
+            kind: "sugg",
+            key,
+            html: `${escapeHtml(text)}<em> · ${km(dist)}</em>`,
+            until: t + T.show,
+            ids: at.map((d) => d.id),
+            target: { label: h.title, icon: h.icon, x: pos[0], z: pos[1], interior: "", follow: 0, until: t + T.target },
+          },
+        };
       }
     }
     if (!best) return;
@@ -747,7 +856,8 @@ export class SocialSystem {
       if (near("armTable", 2.2)) return { act: "arm", ...at, label: `Arm wrestling at ${v.name}` };
       return any ? { act: "meet", ...at, label: `Drinks at ${v.name}` } : null;
     }
-    for (const sp of this.o.spots?.() ?? []) if (Math.hypot(sp.x - p.x, sp.z - p.z) < sp.r) return { act: sp.act, x: sp.x, z: sp.z, interior: "", label: sp.title, need: sp.act === "molkky" ? 1 : 0 };
+    for (const sp of this.o.spots?.() ?? [])
+      if (Math.hypot(sp.x - p.x, sp.z - p.z) < sp.r) return { act: sp.act, x: sp.x, z: sp.z, interior: "", label: sp.title, need: sp.act === "molkky" ? 1 : 0 };
     if (p.mode === "lift" && p.liftId) {
       const l = this.o.world.features.lifts.find((q) => q.id === p.liftId);
       const top = l?.points[l.points.length - 1];
@@ -784,7 +894,9 @@ export class SocialSystem {
     // everyone's already here: nothing to invite them to
     const p = s.player;
     const myVenue = s.interior ? s.interior.id.split(":")[0] : "";
-    const away = [...this.o.net.remotes.map.values()].filter((r) => r.cur && !(myVenue && r.cur.interior.split(":")[0] === myVenue) && !(!myVenue && !r.cur.interior && Math.hypot(r.cur.x - p.x, r.cur.z - p.z) < 40));
+    const away = [...this.o.net.remotes.map.values()].filter(
+      (r) => r.cur && !(myVenue && r.cur.interior.split(":")[0] === myVenue) && !(!myVenue && !r.cur.interior && Math.hypot(r.cur.x - p.x, r.cur.z - p.z) < 40),
+    );
     if (!away.length) return null;
     return c;
   }
@@ -842,12 +954,12 @@ export class SocialSystem {
       : l.keys // (meetup)
         ? l.keys
         : l.kind === "invite"
-        ? `<span class="k"><b>U</b>join</span><span class="k"><b>K</b>no</span>`
-        : l.kind === "propose"
-          ? `<span class="k"><b>U</b>invite</span><span class="k"><b>K</b>no</span>`
-          : l.kind === "taxi"
-            ? `<span class="k"><b>U</b>taxi</span><span class="k"><b>K</b>walk</span>`
-            : `<span class="k"><b>U</b>go</span><span class="k"><b>K</b>skip</span>`;
+          ? `<span class="k"><b>U</b>join</span><span class="k"><b>K</b>no</span>`
+          : l.kind === "propose"
+            ? `<span class="k"><b>U</b>invite</span><span class="k"><b>K</b>no</span>`
+            : l.kind === "taxi"
+              ? `<span class="k"><b>U</b>taxi</span><span class="k"><b>K</b>walk</span>`
+              : `<span class="k"><b>U</b>go</span><span class="k"><b>K</b>skip</span>`;
     const html = l ? `<i class="sq"></i><span class="t">${l.html}</span>${keys}` : "";
     if (html !== this.html) {
       this.html = html;
@@ -891,8 +1003,13 @@ export class SocialSystem {
           this.offer(m.act, m.x, m.z, m.interior, { label: m.label, need: m.need, to: Number(b.dataset.inv) });
         }),
     );
-    for (const [sel, kind] of [["[data-mt]", "taxi"], ["[data-mb]", "beam"]] as const) // (meetup) taxi / beam buttons
-      el.querySelectorAll<HTMLButtonElement>(sel).forEach((b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.())); // (meetup)
+    for (const [sel, kind] of [
+      ["[data-mt]", "taxi"],
+      ["[data-mb]", "beam"],
+    ] as const) // (meetup) taxi / beam buttons
+      el.querySelectorAll<HTMLButtonElement>(sel).forEach(
+        (b) => (b.onclick = () => this.meetup?.go(kind, this.meetup.playerDest(Number(b.dataset.mt ?? b.dataset.mb))) && this.o.closePhone?.()),
+      ); // (meetup)
     const all = el.querySelector<HTMLButtonElement>("[data-invall]");
     if (all)
       all.onclick = () => {
@@ -905,7 +1022,18 @@ export class SocialSystem {
   private meetRow(d: Doing, s: SimState): string {
     if (!this.meetup) return "";
     const m = this.meetup.plan(this.meetup.playerDest(d.id, d.nick), s);
-    const why = m.taxi && m.beam ? (m.taxi.note ? m.taxi.note : "") : !m.taxi && !m.beam ? (m.taxiWhy === m.beamWhy ? m.taxiWhy : `${m.taxiWhy}; ${m.beamWhy}`) : m.taxi ? `no beam: ${m.beamWhy}` : `no taxi: ${m.taxiWhy}`;
+    const why =
+      m.taxi && m.beam
+        ? m.taxi.note
+          ? m.taxi.note
+          : ""
+        : !m.taxi && !m.beam
+          ? m.taxiWhy === m.beamWhy
+            ? m.taxiWhy
+            : `${m.taxiWhy}; ${m.beamWhy}`
+          : m.taxi
+            ? `no beam: ${m.beamWhy}`
+            : `no taxi: ${m.taxiWhy}`;
     const tb = m.taxi ? `<button class="ph-btn alt" data-mt="${d.id}" title="Taxi there">Taxi €${m.taxi.fee}</button>` : "";
     const bb = m.beam ? `<button class="ph-btn alt" data-mb="${d.id}" title="Beam there, instantly">Beam €${BEAM_FEE}</button>` : "";
     return `<div class="ph-tg mt"><span class="n"><span class="m">${escapeHtml(why)}</span></span>${tb}${bb}</div>`;

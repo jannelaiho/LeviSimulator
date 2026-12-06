@@ -27,7 +27,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 10,
     intox: 12,
     fun: 2,
-    lines: ["Gin and grapefruit. Finland's national beverage since 1952.", "Lonkero means 'tentacle'. Nobody knows why.", "Tastes like summer. It is not summer."],
+    lines: [
+      "Gin and grapefruit. Finland's national beverage since 1952.",
+      "Lonkero means 'tentacle'. Nobody knows why.",
+      "Tastes like summer. It is not summer.",
+    ],
   },
   jager: {
     name: "Jägerhirvi shot",
@@ -37,7 +41,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     lines: ["The deer on the bottle winks at you.", "Medicinal. Probably.", "A herbal decision."],
   },
   kossu: {
-    name: "Koskenkorpi shot (\"kossu\")",
+    name: 'Koskenkorpi shot ("kossu")',
     price: 7,
     intox: 15,
     fun: 3,
@@ -56,7 +60,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 7,
     intox: 14,
     fun: 4,
-    lines: ["Black, salty, sweet. Tastes like a Finnish childhood that went wrong.", "Your tongue is now black. You look like a happy reindeer.", "Salmari! The tourists next to you gag. You feel superior."],
+    lines: [
+      "Black, salty, sweet. Tastes like a Finnish childhood that went wrong.",
+      "Your tongue is now black. You look like a happy reindeer.",
+      "Salmari! The tourists next to you gag. You feel superior.",
+    ],
   },
   fisu: {
     name: "Fisu shot (menthol liquorice fire)",
@@ -64,10 +72,14 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 13,
     warmth: 8,
     fun: 3,
-    lines: ["Menthol. Liquorice. Pain. Your sinuses are now clear until March.", "It burns going down and somehow also going up.", "Cough-drop vodka. Medicinal. Allegedly."],
+    lines: [
+      "Menthol. Liquorice. Pain. Your sinuses are now clear until March.",
+      "It burns going down and somehow also going up.",
+      "Cough-drop vodka. Medicinal. Allegedly.",
+    ],
   },
   jaloviina: {
-    name: "Jalopiina \"one star\" brandy",
+    name: 'Jalopiina "one star" brandy',
     price: 8,
     intox: 16,
     warmth: 6,
@@ -86,7 +98,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 9,
     intox: 9,
     fun: 2,
-    lines: ["Sweet pear cider. Dangerous: tastes like juice, behaves like a reindeer.", "You can't taste the alcohol. That's the trap.", "Päärynä! A word you can now almost pronounce."],
+    lines: [
+      "Sweet pear cider. Dangerous: tastes like juice, behaves like a reindeer.",
+      "You can't taste the alcohol. That's the trap.",
+      "Päärynä! A word you can now almost pronounce.",
+    ],
   },
   teraglogi: {
     name: "Spiked glögi (terästetty)",
@@ -94,7 +110,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     warmth: 26,
     intox: 10,
     fun: 2,
-    lines: ["Glögi with a splash of 'yes'. Raisins AND regret.", "Warm on the outside, warm on the inside, wobbly in the middle.", "The almonds are drunk too."],
+    lines: [
+      "Glögi with a splash of 'yes'. Raisins AND regret.",
+      "Warm on the outside, warm on the inside, wobbly in the middle.",
+      "The almonds are drunk too.",
+    ],
   },
   minttu: {
     name: "Mynttu-kaakao (cocoa + mint liqueur)",
@@ -102,28 +122,44 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     warmth: 30,
     intox: 11,
     fun: 3,
-    lines: ["Hot cocoa with a mint liqueur rocket inside. The official drink of the slopes.", "Whipped cream moustache acquired. Wear it with pride.", "Tastes like an after-dinner mint that wants to fight."],
+    lines: [
+      "Hot cocoa with a mint liqueur rocket inside. The official drink of the slopes.",
+      "Whipped cream moustache acquired. Wear it with pride.",
+      "Tastes like an after-dinner mint that wants to fight.",
+    ],
   },
   gambina: {
-    name: "Gampiina (the student's \"port wine\")",
+    name: 'Gampiina (the student\'s "port wine")',
     price: 8,
     intox: 13,
     fun: 3,
-    lines: ["Gampiina: vermouth-ish, gin-ish, regret-ish. Student classic.", "It's pink-brown. It's legendary. It's €8 of questionable choices.", "Somewhere a Finnish student nods in respect."],
+    lines: [
+      "Gampiina: vermouth-ish, gin-ish, regret-ish. Student classic.",
+      "It's pink-brown. It's legendary. It's €8 of questionable choices.",
+      "Somewhere a Finnish student nods in respect.",
+    ],
   },
   kuohari: {
     name: "Bottle of kuohari (sparkling, sprayable)",
     price: 45,
     intox: 24,
     fun: 8,
-    lines: ["The bottle is empty. Was it a victory? Every bottle is a victory.", "You drank sparkling wine straight from the bottle in ski boots. Iconic.", "Bubbles: 0. Dignity: also 0. Fun: maximum."],
+    lines: [
+      "The bottle is empty. Was it a victory? Every bottle is a victory.",
+      "You drank sparkling wine straight from the bottle in ski boots. Iconic.",
+      "Bubbles: 0. Dignity: also 0. Fun: maximum.",
+    ],
   },
   metri: {
     name: "Shot metre (10 shots for the gang)",
     price: 55,
     intox: 16,
     fun: 18,
-    lines: ["A metre-long board of shots lands on the bar. Strangers become family. KIPPIS!", "Ten shots, eight new best friends, one of them is a reindeer herder named Jussi.", "The bar counts down in Finnish. You join in. Yksi, kaksi, KOLME!"],
+    lines: [
+      "A metre-long board of shots lands on the bar. Strangers become family. KIPPIS!",
+      "Ten shots, eight new best friends, one of them is a reindeer herder named Jussi.",
+      "The bar counts down in Finnish. You join in. Yksi, kaksi, KOLME!",
+    ],
   },
   pontikka: {
     name: "Teemu's pontikka (do not ask)",
@@ -131,7 +167,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 26,
     warmth: 10,
     fun: 8,
-    lines: ["Teemu's home-made moonshine. Tastes like a tractor's soul.", "You can see sounds now. Teemu nods proudly.", "\"Made it in the sauna,\" says Teemu. You decide not to ask which part."],
+    lines: [
+      "Teemu's home-made moonshine. Tastes like a tractor's soul.",
+      "You can see sounds now. Teemu nods proudly.",
+      '"Made it in the sauna," says Teemu. You decide not to ask which part.',
+    ],
   },
   flask: {
     name: "Taskumatti (hip flask of Jalopiina)",
@@ -139,7 +179,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 40,
     warmth: 16,
     fun: 6,
-    lines: ["The flask is empty. A true Lapland survival tool.", "Your grandfather would be proud. Your liver files a complaint.", "Empty. You shake it anyway. Twice."],
+    lines: [
+      "The flask is empty. A true Lapland survival tool.",
+      "Your grandfather would be proud. Your liver files a complaint.",
+      "Empty. You shake it anyway. Twice.",
+    ],
   },
   stew: {
     name: "Sautéed reindeer, mash & lingonberries", // (venues) poronkäristys
@@ -154,7 +198,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     // (carrot) not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
     name: "Carrot (one, loose)",
     price: 1,
-    lines: ["One carrot. The cashier asks if you need a bag. For one carrot.", "You pocket a single carrot. It's for art. You don't explain.", "One carrot, €1. The cashier has questions. She asks none of them."],
+    lines: [
+      "One carrot. The cashier asks if you need a bag. For one carrot.",
+      "You pocket a single carrot. It's for art. You don't explain.",
+      "One carrot, €1. The cashier has questions. She asks none of them.",
+    ],
   },
   water: {
     name: "Glass of water",
@@ -178,7 +226,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   smokes: {
     name: "Pohjantähti Lights (10)",
     price: 9,
-    lines: ["The pack has a picture of a sad lung on it. Very motivating.", "Lapland prices: each cigarette costs about as much as a reindeer sausage.", "The cashier hands them over without looking up. A silent judgement."],
+    lines: [
+      "The pack has a picture of a sad lung on it. Very motivating.",
+      "Lapland prices: each cigarette costs about as much as a reindeer sausage.",
+      "The cashier hands them over without looking up. A silent judgement.",
+    ],
   },
   // ---------------------------------------------------------------- (venues) food: sobers you a little, gives energy
   lohikeitto: {
@@ -187,7 +239,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 30,
     intox: -5,
     fun: 1,
-    lines: ["Creamy salmon soup with dill. Your grandmother-in-another-life approves.", "There is a whole potato field in this soup. Perfect.", "You dunk the rye bread. Nobody stops you. Freedom."],
+    lines: [
+      "Creamy salmon soup with dill. Your grandmother-in-another-life approves.",
+      "There is a whole potato field in this soup. Perfect.",
+      "You dunk the rye bread. Nobody stops you. Freedom.",
+    ],
   },
   leipajuusto: {
     name: "Leipäjuusto with cloudberry jam",
@@ -195,7 +251,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 12,
     intox: -2,
     fun: 3,
-    lines: ["Squeaky cheese! It squeaks against your teeth like fresh snow.", "Warm squeaky cheese and cloudberry jam. Lapland's answer to crème brûlée.", "Cloudberries: the orange gold of the bogs. Worth the mosquitoes. (It's winter. No mosquitoes. Bonus.)"],
+    lines: [
+      "Squeaky cheese! It squeaks against your teeth like fresh snow.",
+      "Warm squeaky cheese and cloudberry jam. Lapland's answer to crème brûlée.",
+      "Cloudberries: the orange gold of the bogs. Worth the mosquitoes. (It's winter. No mosquitoes. Bonus.)",
+    ],
   },
   nieria: {
     name: "Grilled Arctic char, dill potatoes",
@@ -203,7 +263,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 40,
     intox: -4,
     fun: 2,
-    lines: ["The char was swimming under the ice yesterday. Today it's your best friend.", "Butter, dill, fish. The holy trinity of Lappish cooking.", "So fresh it nearly flops off the plate."],
+    lines: [
+      "The char was swimming under the ice yesterday. Today it's your best friend.",
+      "Butter, dill, fish. The holy trinity of Lappish cooking.",
+      "So fresh it nearly flops off the plate.",
+    ],
   },
   poropizza: {
     name: "Pororumba pizza (smoked reindeer, chanterelles)",
@@ -211,7 +275,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 35,
     intox: -5,
     fun: 2,
-    lines: ["Smoked reindeer on a pizza. Italy has been informed. Italy is crying.", "You eat the whole pizza standing up, like a true après athlete.", "Chanterelles, reindeer, cheese. The forest, but melted."],
+    lines: [
+      "Smoked reindeer on a pizza. Italy has been informed. Italy is crying.",
+      "You eat the whole pizza standing up, like a true après athlete.",
+      "Chanterelles, reindeer, cheese. The forest, but melted.",
+    ],
   },
   burger: {
     name: "Reindeer burger & fries",
@@ -219,7 +287,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 35,
     intox: -5,
     fun: 2,
-    lines: ["A reindeer burger. Somewhere a sleigh is one member short.", "Lingonberry mayo! A Finnish condiment revolution.", "You eat it in four bites. The fries in three."],
+    lines: [
+      "A reindeer burger. Somewhere a sleigh is one member short.",
+      "Lingonberry mayo! A Finnish condiment revolution.",
+      "You eat it in four bites. The fries in three.",
+    ],
   },
   kebab: {
     name: "Kebab & fries, garlic sauce",
@@ -227,7 +299,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 32,
     intox: -6,
     fun: 2,
-    lines: ["Kebab at 2 a.m.: the true national dish, a taxi driver tells you.", "Garlic sauce on everything. Including, somehow, your hat.", "Your breath could now melt the avanto."],
+    lines: [
+      "Kebab at 2 a.m.: the true national dish, a taxi driver tells you.",
+      "Garlic sauce on everything. Including, somehow, your hat.",
+      "Your breath could now melt the avanto.",
+    ],
   },
   makkaraperunat: {
     name: "Makkaraperunat (sausage & fries, mustard)",
@@ -235,7 +311,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 24,
     intox: -5,
     fun: 2,
-    lines: ["Sausage, fries, mustard, ketchup, regret. The Finnish nightcap.", "You eat it with a tiny wooden fork. It takes 40 minutes. Worth it.", "The grill cook nods: \"Good choice. Everyone's choice.\""],
+    lines: [
+      "Sausage, fries, mustard, ketchup, regret. The Finnish nightcap.",
+      "You eat it with a tiny wooden fork. It takes 40 minutes. Worth it.",
+      'The grill cook nods: "Good choice. Everyone\'s choice."',
+    ],
   },
   atomi: {
     name: "Atomi (meat pie, two sausages, everything)",
@@ -243,7 +323,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 20,
     intox: -4,
     fun: 3,
-    lines: ["A deep-fried meat pie split open and stuffed with two sausages and every sauce. Nuclear.", "The Atomi detonates in your mouth. Your stomach files a complaint.", "Petrol-station haute cuisine. Three stars from the Michelan tyre guide."],
+    lines: [
+      "A deep-fried meat pie split open and stuffed with two sausages and every sauce. Nuclear.",
+      "The Atomi detonates in your mouth. Your stomach files a complaint.",
+      "Petrol-station haute cuisine. Three stars from the Michelan tyre guide.",
+    ],
   },
   makkara: {
     name: "Grilled sausage with mustard",
@@ -251,14 +335,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 12,
     intox: -2,
     fun: 1,
-    lines: ["Sauna sausage, blistered on the stones. The only food a Finn will cook naked.", "Mustard, sausage, silence. Perfect.", "It's 60% sausage and 40% mystery. 100% delicious."],
+    lines: [
+      "Sauna sausage, blistered on the stones. The only food a Finn will cook naked.",
+      "Mustard, sausage, silence. Perfect.",
+      "It's 60% sausage and 40% mystery. 100% delicious.",
+    ],
   },
   korvapuusti: {
     name: "Korvapuusti (cinnamon bun)",
     price: 4,
     energy: 10,
     fun: 1,
-    lines: ["A cinnamon bun the size of your face. The name means 'slapped ear'. Nobody knows why.", "Cardamom, cinnamon, butter. Your mood: restored.", "Pearl sugar crunches like fresh snow."],
+    lines: [
+      "A cinnamon bun the size of your face. The name means 'slapped ear'. Nobody knows why.",
+      "Cardamom, cinnamon, butter. Your mood: restored.",
+      "Pearl sugar crunches like fresh snow.",
+    ],
   },
   munkki: {
     name: "Munkki (sugar doughnut)",
@@ -300,7 +392,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     name: "Patteri energy drink (blue, alarming)",
     price: 4,
     energy: 25,
-    lines: ["Tastes like a melted ski-wax gummy bear. Your eyes open wider than necessary.", "Your heart is now doing 160 bpm. The club's tempo exactly.", "Battery charged. Brain: not included."],
+    lines: [
+      "Tastes like a melted ski-wax gummy bear. Your eyes open wider than necessary.",
+      "Your heart is now doing 160 bpm. The club's tempo exactly.",
+      "Battery charged. Brain: not included.",
+    ],
   },
   // ---------------------------------------------------------------- (venues) drinks
   ipa: {
@@ -308,28 +404,44 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 10,
     intox: 13,
     fun: 3,
-    lines: ["Hoppy, bitter, cloudy. Like the polar night, but with grapefruit.", "The brewer at the bar watches you sip. You nod. He exhales.", "It tastes like a pine forest that went to university."],
+    lines: [
+      "Hoppy, bitter, cloudy. Like the polar night, but with grapefruit.",
+      "The brewer at the bar watches you sip. You nod. He exhales.",
+      "It tastes like a pine forest that went to university.",
+    ],
   },
   stout: {
     name: "Tunturi Stout (dark as January)",
     price: 10,
     intox: 14,
     fun: 2,
-    lines: ["Black as kaamos, smooth as a groomed piste.", "A stout with a reindeer on the label. The reindeer looks tired. Relatable.", "Coffee, chocolate, beer. Three food groups."],
+    lines: [
+      "Black as kaamos, smooth as a groomed piste.",
+      "A stout with a reindeer on the label. The reindeer looks tired. Relatable.",
+      "Coffee, chocolate, beer. Three food groups.",
+    ],
   },
   gt: {
     name: "Napapiiri gin & tonic (lingonberry)",
     price: 13,
     intox: 13,
     fun: 3,
-    lines: ["Arctic gin with lingonberries and a sprig of spruce. Sophisticated. You hold it with your pinky out.", "The ice cubes are from a local lake. Probably.", "Gin tonic: Lonkero's posh cousin."],
+    lines: [
+      "Arctic gin with lingonberries and a sprig of spruce. Sophisticated. You hold it with your pinky out.",
+      "The ice cubes are from a local lake. Probably.",
+      "Gin tonic: Lonkero's posh cousin.",
+    ],
   },
   revontuli: {
     name: "Revontuli cocktail (it glows, probably)",
     price: 14,
     intox: 14,
     fun: 5,
-    lines: ["Green and purple swirls in a glass. Northern lights you can drink.", "Tastes like aurora and blue raspberry. You can see sounds.", "The cocktail glows under the UV lights. So do your teeth."],
+    lines: [
+      "Green and purple swirls in a glass. Northern lights you can drink.",
+      "Tastes like aurora and blue raspberry. You can see sounds.",
+      "The cocktail glows under the UV lights. So do your teeth.",
+    ],
   },
   vodkapatteri: {
     name: "Vodka-Patteri (vodka + energy drink)",
@@ -344,14 +456,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     price: 11,
     intox: 11,
     fun: 2,
-    lines: ["You swirl it. You sniff it. You have no idea what you're doing. Delicious.", "Notes of blackcurrant, oak and fireplace smoke.", "Red wine by the fire. Your ski jacket has never looked so classy."],
+    lines: [
+      "You swirl it. You sniff it. You have no idea what you're doing. Delicious.",
+      "Notes of blackcurrant, oak and fireplace smoke.",
+      "Red wine by the fire. Your ski jacket has never looked so classy.",
+    ],
   },
   lakka: {
     name: "Lakka (cloudberry liqueur)",
     price: 9,
     intox: 10,
     fun: 3,
-    lines: ["Cloudberry liqueur: sweet, golden, dangerous. Like a Lappish summer in a tiny glass.", "Your grandma's favourite. Now yours. Kippis, mummo.", "Tastes like jam that learned to party."],
+    lines: [
+      "Cloudberry liqueur: sweet, golden, dangerous. Like a Lappish summer in a tiny glass.",
+      "Your grandma's favourite. Now yours. Kippis, mummo.",
+      "Tastes like jam that learned to party.",
+    ],
   },
   avec: {
     name: "Kahvi avec (coffee + a cognac)",
@@ -359,7 +479,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 9,
     energy: 10,
     fun: 2,
-    lines: ["Coffee with a cognac on the side. Awake and relaxed at the same time.", "The fireplace crackles. You feel like a retired ski champion.", "Very civilised. You almost put on a cardigan."],
+    lines: [
+      "Coffee with a cognac on the side. Awake and relaxed at the same time.",
+      "The fireplace crackles. You feel like a retired ski champion.",
+      "Very civilised. You almost put on a cardigan.",
+    ],
   },
   // ---------------------------------------------------------------- (venues) seafood + Asian fusion
   kingcrab: {
@@ -368,7 +492,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 30,
     intox: -5,
     fun: 6,
-    lines: ["A crab leg longer than your forearm. You crack it like a ski pole. Worth every euro.", "Garlic butter on your chin, on your sleeve, on your soul.", "The crab came from the Barents Sea. It's further from home than you are."],
+    lines: [
+      "A crab leg longer than your forearm. You crack it like a ski pole. Worth every euro.",
+      "Garlic butter on your chin, on your sleeve, on your soul.",
+      "The crab came from the Barents Sea. It's further from home than you are.",
+    ],
   },
   muikku: {
     name: "Fried vendace (muikku), mash & dill",
@@ -376,7 +504,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 25,
     intox: -4,
     fun: 2,
-    lines: ["Tiny crispy fish, eaten whole, heads and all. A Finn nods: you passed.", "Muikku: the popcorn of Finnish lakes.", "Fifty little fish look up at you. You eat them anyway."],
+    lines: [
+      "Tiny crispy fish, eaten whole, heads and all. A Finn nods: you passed.",
+      "Muikku: the popcorn of Finnish lakes.",
+      "Fifty little fish look up at you. You eat them anyway.",
+    ],
   },
   loimulohi: {
     name: "Flame-grilled salmon (loimulohi)",
@@ -399,7 +531,11 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 32,
     intox: -6,
     fun: 3,
-    lines: ["Rich broth, noodles, slices of smoked reindeer. Osaka meets Kittilä.", "You slurp loudly. In here it's polite. In Finland it's a scandal.", "The egg is perfectly jammy. You'd fight a bear for this bowl."],
+    lines: [
+      "Rich broth, noodles, slices of smoked reindeer. Osaka meets Kittilä.",
+      "You slurp loudly. In here it's polite. In Finland it's a scandal.",
+      "The egg is perfectly jammy. You'd fight a bear for this bowl.",
+    ],
   },
   sushi: {
     name: "Arctic sushi (char & salmon)",
@@ -415,7 +551,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     energy: 15,
     intox: -3,
     fun: 2,
-    lines: ["Crispy dumplings with lingonberry dip. Fusion! Confusion! Delicious!", "You drop one with the chopsticks. It rolls under the table. You mourn it."],
+    lines: [
+      "Crispy dumplings with lingonberry dip. Fusion! Confusion! Delicious!",
+      "You drop one with the chopsticks. It rolls under the table. You mourn it.",
+    ],
   },
   baobun: {
     name: "Bao buns, pulled reindeer",
@@ -450,25 +589,37 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   // ---------------------------------------------------------------- (clubs) club signature drinks (sim/clubs.ts)
   haalarikalja: {
-    name: "Student beer (\"haalarikalja\", plastic cup)",
+    name: 'Student beer ("haalarikalja", plastic cup)',
     price: 4,
     intox: 10,
     fun: 2,
-    lines: ["Lukewarm, foamy, €4. It tastes exactly like student life.", "Half of it goes on your sleeve. That's the overalls' job.", "A guy in orange overalls clinks your plastic cup. Brothers now."],
+    lines: [
+      "Lukewarm, foamy, €4. It tastes exactly like student life.",
+      "Half of it goes on your sleeve. That's the overalls' job.",
+      "A guy in orange overalls clinks your plastic cup. Brothers now.",
+    ],
   },
   discopink: {
     name: "Disco Pinkki (pink vodka lemonade, 1994 recipe)",
     price: 8,
     intox: 12,
     fun: 5,
-    lines: ["It's pink. It glows a little under the UV. So do your teeth.", "Tastes like a bubblegum that went to art school.", "Instant 90s. You feel an urge to wear a bucket hat."],
+    lines: [
+      "It's pink. It glows a little under the UV. So do your teeth.",
+      "Tastes like a bubblegum that went to art school.",
+      "Instant 90s. You feel an urge to wear a bucket hat.",
+    ],
   },
   porsasshot: {
     name: "Hullu Porsas shot (pink, sweet, dangerous)",
     price: 5,
     intox: 14,
     fun: 4,
-    lines: ["The bartender oinks as you drink it. House rule.", "Strawberry, vodka, regret. In that order.", "Everyone at the bar oinks. You oink back. You belong."],
+    lines: [
+      "The bartender oinks as you drink it. House rule.",
+      "Strawberry, vodka, regret. In that order.",
+      "Everyone at the bar oinks. You oink back. You belong.",
+    ],
   },
   blacktaiga: {
     name: "Black Taiga (black vodka + energy, served in the dark)",
@@ -476,20 +627,32 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 14,
     energy: 15,
     fun: 4,
-    lines: ["Black as the forest at 3 a.m. Your pupils are now the size of dinner plates.", "Tastes like liquorice and a kick drum.", "You can hear the bass in your teeth. Good sign."],
+    lines: [
+      "Black as the forest at 3 a.m. Your pupils are now the size of dinner plates.",
+      "Tastes like liquorice and a kick drum.",
+      "You can hear the bass in your teeth. Good sign.",
+    ],
   },
   matepakkanen: {
     name: "Mate-Pakkanen (frosty mate soda, no alcohol)",
     price: 5,
     energy: 30,
-    lines: ["Yerba mate and frost. You will dance until Tuesday.", "Every techno person here is drinking this. It's a uniform.", "Your heart does 140 bpm. Locked in."],
+    lines: [
+      "Yerba mate and frost. You will dance until Tuesday.",
+      "Every techno person here is drinking this. It's a uniform.",
+      "Your heart does 140 bpm. Locked in.",
+    ],
   },
   magnum: {
     name: "Bottle service: Kuohari magnum with sparklers (VIP)",
     price: 120,
     intox: 22,
     fun: 18,
-    lines: ["A waitress marches it over with two sparklers and a dead-serious face. The whole club looks. Worth it.", "€120 of fizz. You are a VIP now: Very Indebted Person.", "The sparklers set off nothing, by Finnish law. You still feel like a rap video."],
+    lines: [
+      "A waitress marches it over with two sparklers and a dead-serious face. The whole club looks. Worth it.",
+      "€120 of fizz. You are a VIP now: Very Indebted Person.",
+      "The sparklers set off nothing, by Finnish law. You still feel like a rap video.",
+    ],
   },
   tuolihissi: {
     name: "Tuolihissi (hot blueberry shot in a heated cup)",
@@ -497,14 +660,22 @@ export const ITEMS: Record<ItemId, ItemDef> = {
     intox: 11,
     warmth: 18,
     fun: 3,
-    lines: ["Hot, sweet, purple. Like riding the chairlift in a sleeping bag.", "Your fingers thaw. Your judgement does not.", "Blueberry and something strong. Mostly the strong."],
+    lines: [
+      "Hot, sweet, purple. Like riding the chairlift in a sleeping bag.",
+      "Your fingers thaw. Your judgement does not.",
+      "Blueberry and something strong. Mostly the strong.",
+    ],
   },
   jaalasi: {
     name: "Ice-glass kossu (served in a glass made of ice)",
     price: 9,
     intox: 15,
     fun: 4,
-    lines: ["The glass is ice. The kossu is colder. Your lips stick to it for a second.", "You drink, then bite the glass. The bartender nods. Correct.", "Clear as the ice bar walls. Hits like a snowplough."],
+    lines: [
+      "The glass is ice. The kossu is colder. Your lips stick to it for a second.",
+      "You drink, then bite the glass. The bartender nods. Correct.",
+      "Clear as the ice bar walls. Hits like a snowplough.",
+    ],
   },
 };
 
@@ -553,9 +724,43 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
   };
   switch (kind) {
     case "bar":
-      return [d("beer"), d("lonkero"), d("cider"), d("kossu"), d("salmari"), d("fisu"), d("jager"), d("vissy"), d("teraglogi"), d("minttu"), d("kuohari"), d("metri"), item("water"), act("kippis", "Round for the house! (€40)"), act("contest", "Drinking contest vs. a local (€20 stake)"), act("roulette", "Shot roulette (€12, one of six is evil)"), act("dance", "Dance in ski boots"), act("karaoke", "Karaoke")];
+      return [
+        d("beer"),
+        d("lonkero"),
+        d("cider"),
+        d("kossu"),
+        d("salmari"),
+        d("fisu"),
+        d("jager"),
+        d("vissy"),
+        d("teraglogi"),
+        d("minttu"),
+        d("kuohari"),
+        d("metri"),
+        item("water"),
+        act("kippis", "Round for the house! (€40)"),
+        act("contest", "Drinking contest vs. a local (€20 stake)"),
+        act("roulette", "Shot roulette (€12, one of six is evil)"),
+        act("dance", "Dance in ski boots"),
+        act("karaoke", "Karaoke"),
+      ];
     case "club":
-      return [d("beer"), d("lonkero"), d("cider"), d("kossu"), d("salmari"), d("jager"), d("gambina"), d("kuohari"), d("metri"), item("water"), act("kippis", "Round for the house! (€40)"), act("roulette", "Shot roulette (€12, one of six is evil)"), act("dance", "Dance floor"), act("karaoke", "Karaoke")];
+      return [
+        d("beer"),
+        d("lonkero"),
+        d("cider"),
+        d("kossu"),
+        d("salmari"),
+        d("jager"),
+        d("gambina"),
+        d("kuohari"),
+        d("metri"),
+        item("water"),
+        act("kippis", "Round for the house! (€40)"),
+        act("roulette", "Shot roulette (€12, one of six is evil)"),
+        act("dance", "Dance floor"),
+        act("karaoke", "Karaoke"),
+      ];
     case "restaurant":
       return [item("stew"), item("glogi"), d("teraglogi"), d("beer"), d("cider"), d("jaloviina"), item("water")];
     case "cafe":
@@ -587,36 +792,171 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
     }
     return e;
   };
-  const party = [act("kippis", "Round for the house! (€40)"), act("contest", "Drinking contest vs. a local (€20 stake)"), act("roulette", "Shot roulette (€12, one of six is evil)")];
+  const party = [
+    act("kippis", "Round for the house! (€40)"),
+    act("contest", "Drinking contest vs. a local (€20 stake)"),
+    act("roulette", "Shot roulette (€12, one of six is evil)"),
+  ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")]; // (clubs)
   switch (style) {
     case "apres":
     case "bar":
-      return [d("beer"), d("lonkero"), d("cider"), d("kossu"), d("salmari"), d("fisu"), d("jager"), d("teraglogi"), d("minttu"), d("kuohari"), d("metri"), item("water"), ...party, act("dance", "Dance in ski boots"), act("karaoke", "Karaoke")];
+      return [
+        d("beer"),
+        d("lonkero"),
+        d("cider"),
+        d("kossu"),
+        d("salmari"),
+        d("fisu"),
+        d("jager"),
+        d("teraglogi"),
+        d("minttu"),
+        d("kuohari"),
+        d("metri"),
+        item("water"),
+        ...party,
+        act("dance", "Dance in ski boots"),
+        act("karaoke", "Karaoke"),
+      ];
     case "pub":
-      return [d("beer"), d("ipa"), d("stout"), d("cider"), d("lonkero"), d("jaloviina"), d("kossu"), d("vissy"), d("lakka"), item("makkaraperunat"), item("water"), ...party, act("karaoke", "Open-mic karaoke")];
+      return [
+        d("beer"),
+        d("ipa"),
+        d("stout"),
+        d("cider"),
+        d("lonkero"),
+        d("jaloviina"),
+        d("kossu"),
+        d("vissy"),
+        d("lakka"),
+        item("makkaraperunat"),
+        item("water"),
+        ...party,
+        act("karaoke", "Open-mic karaoke"),
+      ];
     case "karaoke":
-      return [d("beer"), d("lonkero"), d("cider"), d("gt"), d("revontuli"), d("kossu"), d("salmari"), d("jager"), d("kuohari"), d("metri"), item("water"), party[0], party[2], act("karaoke", "Karaoke"), act("dance", "Dance")];
+      return [
+        d("beer"),
+        d("lonkero"),
+        d("cider"),
+        d("gt"),
+        d("revontuli"),
+        d("kossu"),
+        d("salmari"),
+        d("jager"),
+        d("kuohari"),
+        d("metri"),
+        item("water"),
+        party[0],
+        party[2],
+        act("karaoke", "Karaoke"),
+        act("dance", "Dance"),
+      ];
     case "club":
     case "arena":
-      return [d("beer"), d("lonkero"), d("gt"), d("vodkapatteri"), d("revontuli"), d("kossu"), d("salmari"), d("jager"), d("gambina"), d("kuohari"), d("metri"), item("water"), party[0], party[2], act("dance", "Dance floor"), act("karaoke", "Karaoke")];
+      return [
+        d("beer"),
+        d("lonkero"),
+        d("gt"),
+        d("vodkapatteri"),
+        d("revontuli"),
+        d("kossu"),
+        d("salmari"),
+        d("jager"),
+        d("gambina"),
+        d("kuohari"),
+        d("metri"),
+        item("water"),
+        party[0],
+        party[2],
+        act("dance", "Dance floor"),
+        act("karaoke", "Karaoke"),
+      ];
     case "lappish":
     case "restaurant":
-      return [item("stew"), item("lohikeitto"), item("nieria"), item("leipajuusto"), item("mustikkapiirakka"), item("glogi"), d("teraglogi"), d("beer"), d("wine"), d("lakka"), item("water")];
+      return [
+        item("stew"),
+        item("lohikeitto"),
+        item("nieria"),
+        item("leipajuusto"),
+        item("mustikkapiirakka"),
+        item("glogi"),
+        d("teraglogi"),
+        d("beer"),
+        d("wine"),
+        d("lakka"),
+        item("water"),
+      ];
     case "seafood":
-      return [item("kingcrab"), item("loimulohi"), item("muikku"), item("lohikeitto"), item("leipajuusto"), d("whitewine"), d("beer"), d("lakka"), item("water")];
+      return [
+        item("kingcrab"),
+        item("loimulohi"),
+        item("muikku"),
+        item("lohikeitto"),
+        item("leipajuusto"),
+        d("whitewine"),
+        d("beer"),
+        d("lakka"),
+        item("water"),
+      ];
     case "asian":
       return [item("ramen"), item("sushi"), item("gyoza"), item("baobun"), d("sake"), d("beer"), d("gt"), item("kaakao"), item("water")];
     case "fastfood":
       return [item("poropizza"), item("burger"), item("kebab"), item("makkaraperunat"), item("atomi"), item("patteri"), d("beer"), item("water")];
     case "cafe":
-      return [item("coffee"), item("korvapuusti"), item("munkki"), item("mustikkapiirakka"), item("pannukakku"), item("karjalanpiirakka"), item("kaakao"), item("glogi"), d("minttu"), item("water")];
+      return [
+        item("coffee"),
+        item("korvapuusti"),
+        item("munkki"),
+        item("mustikkapiirakka"),
+        item("pannukakku"),
+        item("karjalanpiirakka"),
+        item("kaakao"),
+        item("glogi"),
+        d("minttu"),
+        item("water"),
+      ];
     case "kiosk":
-      return [item("coffee"), item("munkki"), item("atomi"), item("makkaraperunat"), item("karjalanpiirakka"), item("patteri"), item("smokes"), item("water"), item("carrot")]; // (carrot)
+      return [
+        item("coffee"),
+        item("munkki"),
+        item("atomi"),
+        item("makkaraperunat"),
+        item("karjalanpiirakka"),
+        item("patteri"),
+        item("smokes"),
+        item("water"),
+        item("carrot"),
+      ]; // (carrot)
     case "hotel":
-      return [d("wine"), d("gt"), d("avec"), d("lakka"), d("jaloviina"), d("beer"), d("kuohari"), item("glogi"), item("coffee"), item("leipajuusto"), item("water")];
+      return [
+        d("wine"),
+        d("gt"),
+        d("avec"),
+        d("lakka"),
+        d("jaloviina"),
+        d("beer"),
+        d("kuohari"),
+        item("glogi"),
+        item("coffee"),
+        item("leipajuusto"),
+        item("water"),
+      ];
     case "shop":
-      return [item("water"), item("carrot"), item("beer"), item("lonkero"), item("cider"), item("gambina"), item("coffee"), item("karjalanpiirakka"), item("makkara"), item("patteri"), item("flask"), item("smokes")]; // (carrot)
+      return [
+        item("water"),
+        item("carrot"),
+        item("beer"),
+        item("lonkero"),
+        item("cider"),
+        item("gambina"),
+        item("coffee"),
+        item("karjalanpiirakka"),
+        item("makkara"),
+        item("patteri"),
+        item("flask"),
+        item("smokes"),
+      ]; // (carrot)
     case "sauna":
       return [item("beer"), item("cider"), item("lonkero"), item("makkara"), item("water")];
     default:

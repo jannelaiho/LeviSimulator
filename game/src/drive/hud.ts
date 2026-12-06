@@ -104,9 +104,7 @@ export class DriveHud {
 
   openPicker(dests: TaxiDest[], fee: (d: TaxiDest) => number, money: number): void {
     this.dests = dests;
-    const rows = dests
-      .map((d, i) => `<div class="row"><span><b>${(i + 1) % 10}</b>${esc(d.name)}</span><span>€${fee(d)}</span></div>`)
-      .join("");
+    const rows = dests.map((d, i) => `<div class="row"><span><b>${(i + 1) % 10}</b>${esc(d.name)}</span><span>€${fee(d)}</span></div>`).join("");
     this.pick.innerHTML = `<h3>Call a taxi</h3>${rows}<div class="sub">Number key to choose · Esc to cancel · you have €${Math.round(money)}<br>The sober, legal, boring and correct way to get around.</div>`;
     this.pick.style.display = "block";
   }
@@ -148,7 +146,8 @@ export class DriveHud {
     this.vig.style.opacity = "0";
     this.screen.style.display = "block";
     const g = this.sctx;
-    const W = 640, H = 360;
+    const W = 640,
+      H = 360;
     g.clearRect(0, 0, W, H);
     // snow outside, with the wiper arcs cut out
     if (screen > 0.03) {
@@ -204,7 +203,9 @@ export class DriveHud {
     g.fillStyle = "rgba(236,242,250,0.93)";
     g.fillRect(0, 0, 640, 360);
     for (let i = 0; i < 900; i++) {
-      const x = Math.random() * 640, y = Math.random() * 360, r = 2 + Math.random() * 14;
+      const x = Math.random() * 640,
+        y = Math.random() * 360,
+        r = 2 + Math.random() * 14;
       g.fillStyle = Math.random() < 0.5 ? "rgba(255,255,255,0.6)" : "rgba(190,205,225,0.35)";
       g.beginPath();
       g.arc(x, y, r, 0, Math.PI * 2);
@@ -224,7 +225,9 @@ export class DriveHud {
     g.strokeStyle = "rgba(255,255,255,0.55)";
     for (let i = 0; i < 260; i++) {
       // ice ferns
-      let x = Math.random() * 640, y = Math.random() * 360, a = Math.random() * Math.PI * 2;
+      let x = Math.random() * 640,
+        y = Math.random() * 360,
+        a = Math.random() * Math.PI * 2;
       g.lineWidth = 0.5 + Math.random() * 1.5;
       g.beginPath();
       g.moveTo(x, y);

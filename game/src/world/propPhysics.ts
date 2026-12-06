@@ -144,7 +144,10 @@ export class PropPhysics {
   /** (knock) the debris of a spawnSnowman() handle was cleaned up */
   onGone: ((handle: number) => void) | null = null;
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     this.group.name = "knocked-props";
     scene.add(this.group);
     this.puffs = new SnowPuffs(this.group, (x, z) => world.heightAt(x, z));
@@ -211,8 +214,10 @@ export class PropPhysics {
     this.list = props.knockables();
     for (const k of this.list) {
       const reach = k.r + k.hw;
-      const x0 = Math.floor((k.x - reach) / CELL), x1 = Math.floor((k.x + reach) / CELL);
-      const z0 = Math.floor((k.z - reach) / CELL), z1 = Math.floor((k.z + reach) / CELL);
+      const x0 = Math.floor((k.x - reach) / CELL),
+        x1 = Math.floor((k.x + reach) / CELL);
+      const z0 = Math.floor((k.z - reach) / CELL),
+        z1 = Math.floor((k.z + reach) / CELL);
       for (let cz = z0; cz <= z1; cz++)
         for (let cx = x0; cx <= x1; cx++) {
           const key = this.key(cx, cz);
@@ -230,8 +235,10 @@ export class PropPhysics {
     out.length = 0;
     if (!this.build()) return out;
     const props = propsRegistry.current!;
-    const x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL);
-    const z0 = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL);
+    const x0 = Math.floor((x - r) / CELL),
+      x1 = Math.floor((x + r) / CELL);
+    const z0 = Math.floor((z - r) / CELL),
+      z1 = Math.floor((z + r) / CELL);
     for (let cz = z0; cz <= z1; cz++)
       for (let cx = x0; cx <= x1; cx++) {
         const a = this.grid.get(this.key(cx, cz));
@@ -247,16 +254,37 @@ export class PropPhysics {
 
   private blank(k: Knockable, root: THREE.Group, mode: Mode): Flying {
     return {
-      id: k.id, kind: k.kind, root, mode, x: k.x, y: k.y, z: k.z, v: new THREE.Vector3(), w: new THREE.Vector3(),
-      he: new THREE.Vector3(0.3, 0.3, 0.3), invI: new THREE.Vector3(1, 1, 1), ang: 0, angV: 0, angMax: Math.PI / 2, h: 2,
-      axis: new THREE.Vector3(1, 0, 0), dx: 0, dz: 1, rest: false, sleepT: 0, landT: 0, age: 0, balls: null,
+      id: k.id,
+      kind: k.kind,
+      root,
+      mode,
+      x: k.x,
+      y: k.y,
+      z: k.z,
+      v: new THREE.Vector3(),
+      w: new THREE.Vector3(),
+      he: new THREE.Vector3(0.3, 0.3, 0.3),
+      invI: new THREE.Vector3(1, 1, 1),
+      ang: 0,
+      angV: 0,
+      angMax: Math.PI / 2,
+      h: 2,
+      axis: new THREE.Vector3(1, 0, 0),
+      dx: 0,
+      dz: 1,
+      rest: false,
+      sleepT: 0,
+      landT: 0,
+      age: 0,
+      balls: null,
     };
   }
 
   /**
    * Knock a prop over, pushed along (dx, dz) (unit) at `speed` m/s. Returns false if it is already down.
    */
-  knock(k: Knockable, dx: number, dz: number, speed: number, how: KnockHow = "full"): boolean { // (knock) how
+  knock(k: Knockable, dx: number, dz: number, speed: number, how: KnockHow = "full"): boolean {
+    // (knock) how
     const props = propsRegistry.current;
     if (!props) return false;
     const got = props.detachKnockable(k.id);
@@ -312,7 +340,9 @@ export class PropPhysics {
       BB.getCenter(C);
       BB.getSize(T1).multiplyScalar(0.5);
       f.he.set(Math.max(0.05, T1.x), Math.max(0.05, T1.y), Math.max(0.05, T1.z));
-      const a2 = f.he.x * f.he.x, b2 = f.he.y * f.he.y, c2 = f.he.z * f.he.z;
+      const a2 = f.he.x * f.he.x,
+        b2 = f.he.y * f.he.y,
+        c2 = f.he.z * f.he.z;
       f.invI.set(3 / (b2 + c2), 3 / (a2 + c2), 3 / (a2 + b2));
       inner.position.copy(C).negate();
       f.x = k.x + C.x;
@@ -343,10 +373,28 @@ export class PropPhysics {
    * (knock) Snowman lumps: balls stacked from base y (radii bottom-up), the first `keep` stay standing (rest), the
    * rest fly along (dx, dz) at v; a hat / carrot come off with the head (left lying on the snow).
    */
-  private makeBalls(f: Flying, x: number, y0: number, z: number, rs: number[], dx: number, dz: number, v: number, keep: number, mat: THREE.Material, hat: boolean | number, carrot: boolean, lean = 0): void {
+  private makeBalls(
+    f: Flying,
+    x: number,
+    y0: number,
+    z: number,
+    rs: number[],
+    dx: number,
+    dz: number,
+    v: number,
+    keep: number,
+    mat: THREE.Material,
+    hat: boolean | number,
+    carrot: boolean,
+    lean = 0,
+  ): void {
     let y = y0;
     f.balls = [];
-    let hx = x, hy = y0, hz = z, hr = 0.2, hv = new THREE.Vector3();
+    let hx = x,
+      hy = y0,
+      hz = z,
+      hr = 0.2,
+      hv = new THREE.Vector3();
     for (let i = 0; i < rs.length; i++) {
       const r = rs[i];
       y += r;
@@ -361,7 +409,11 @@ export class PropPhysics {
       const side = (Math.random() - 0.5) * vv * 0.35;
       const bv = stay ? new THREE.Vector3() : new THREE.Vector3(dx * vv - dz * side, 0.6 + vv * 0.12 + i * 0.4, dz * vv + dx * side);
       f.balls.push({ mesh, r, p: mesh.position, v: bv, rest: stay, stand: stay });
-      hx = x + ox; hy = y; hz = z; hr = r; hv = bv;
+      hx = x + ox;
+      hy = y;
+      hz = z;
+      hr = r;
+      hv = bv;
       y += r * 0.85;
     }
     const extra = (geo: THREE.BufferGeometry, m: THREE.Material, oy: number, ox: number, vy: number): void => {
@@ -445,7 +497,20 @@ export class PropPhysics {
    * (knock) A built snowman (src/snowman) goes over: its own figure is hidden by the caller, these lumps take over.
    * handle < 0 (not a knockable id). radii bottom-up; keep = how many stay standing (1 = beheaded only… 0 = all).
    */
-  spawnSnowman(handle: number, x: number, y: number, z: number, radii: number[], dx: number, dz: number, speed: number, keep: number, hat: boolean | number, carrot: boolean, lean = 0): void {
+  spawnSnowman(
+    handle: number,
+    x: number,
+    y: number,
+    z: number,
+    radii: number[],
+    dx: number,
+    dz: number,
+    speed: number,
+    keep: number,
+    hat: boolean | number,
+    carrot: boolean,
+    lean = 0,
+  ): void {
     const old = this.flying.findIndex((q) => q.id === handle);
     if (old >= 0) this.remove(old);
     const dl = Math.hypot(dx, dz) || 1;
@@ -523,7 +588,8 @@ export class PropPhysics {
 
   private stepLean(f: Flying, dt: number): void {
     // damped spring onto the bent angle (plastic deformation: it doesn't spring back up)
-    const k = 40, c = 9;
+    const k = 40,
+      c = 9;
     f.angV += (k * (f.angMax - f.ang) - c * f.angV) * dt;
     f.ang = Math.max(0, f.ang + f.angV * dt);
     if (f.age > 0.4 && Math.abs(f.angV) < 0.02 && Math.abs(f.ang - f.angMax) < 0.01) {
@@ -550,11 +616,14 @@ export class PropPhysics {
       Q.set(f.w.x * h * 0.5, f.w.y * h * 0.5, f.w.z * h * 0.5, 0).multiply(q);
       q.set(q.x + Q.x, q.y + Q.y, q.z + Q.z, q.w + Q.w).normalize();
       // contact: the box corners below the terrain
-      let n = 0, maxPen = 0;
+      let n = 0,
+        maxPen = 0;
       C.set(0, 0, 0);
       for (let c = 0; c < 8; c++) {
         T1.set(c & 1 ? f.he.x : -f.he.x, c & 2 ? f.he.y : -f.he.y, c & 4 ? f.he.z : -f.he.z).applyQuaternion(q);
-        const wx = f.x + T1.x, wy = f.y + T1.y, wz = f.z + T1.z;
+        const wx = f.x + T1.x,
+          wy = f.y + T1.y,
+          wz = f.z + T1.z;
         const pen = this.world.heightAt(wx, wz) - wy;
         if (pen > -0.005) {
           C.add(T1);
@@ -668,15 +737,27 @@ export class PropPhysics {
 
   /** Debug / tests: state of the knocked props. */
   debugList(): { id: number; kind: KnockKind; mode: Mode; x: number; y: number; z: number; ground: number; rest: boolean; ang: number }[] {
-    return this.flying.map((f) => ({ id: f.id, kind: f.kind, mode: f.mode, x: f.x, y: f.y, z: f.z, ground: this.world.heightAt(f.x, f.z), rest: f.rest, ang: f.ang }));
+    return this.flying.map((f) => ({
+      id: f.id,
+      kind: f.kind,
+      mode: f.mode,
+      x: f.x,
+      y: f.y,
+      z: f.z,
+      ground: this.world.heightAt(f.x, f.z),
+      rest: f.rest,
+      ang: f.ang,
+    }));
   }
 }
 
 /** Distance from (x, z) to the edge of a knockable (negative = inside). */
 export function knockDist(k: Knockable, x: number, z: number): number {
-  const rx = x - k.x, rz = z - k.z;
+  const rx = x - k.x,
+    rz = z - k.z;
   if (k.hw <= 0) return Math.hypot(rx, rz) - k.r;
-  const c = Math.cos(k.yaw), s = Math.sin(k.yaw);
+  const c = Math.cos(k.yaw),
+    s = Math.sin(k.yaw);
   const lx = rx * c - rz * s; // along the local x axis (c, -s)
   const lz = rx * s + rz * c;
   const ox = Math.max(0, Math.abs(lx) - k.hw);

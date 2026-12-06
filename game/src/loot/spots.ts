@@ -40,7 +40,8 @@ const RANGE = 2400;
 const pointIn = (x: number, z: number, poly: [number, number][]): boolean => {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-    const [xi, zi] = poly[i], [xj, zj] = poly[j];
+    const [xi, zi] = poly[i],
+      [xj, zj] = poly[j];
     if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
@@ -72,7 +73,8 @@ export function lootSpots(world: World): LootSpot[] {
     for (const d of [0.8, 1.6, 2.4, 3.2])
       for (let k = 0; k < 12; k++) {
         const a = (k / 12) * Math.PI * 2;
-        const cx = x + Math.sin(a) * d, cz = z + Math.cos(a) * d;
+        const cx = x + Math.sin(a) * d,
+          cz = z + Math.cos(a) * d;
         if (clear(cx, cz)) return [cx, cz];
       }
     return null;
@@ -117,31 +119,37 @@ export function lootSpots(world: World): LootSpot[] {
   // venues: behind bars / clubs, rental shops, café / hotel / shop doors
   for (const v of f.venues) {
     if (!near(v.x, v.z)) continue;
-    let ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+    let ox = v.door[0] - v.x,
+      oz = v.door[1] - v.z;
     const depth = Math.hypot(ox, oz) || 1;
     ox /= depth;
     oz /= depth;
-    const sx = -oz, sz = ox;
+    const sx = -oz,
+      sz = ox;
     const yaw = Math.atan2(-ox, -oz);
     if (v.kind === "bar" || v.kind === "club") add("bar", v.x - ox * (depth + 2.5) + sx * 1.5, v.z - oz * (depth + 2.5) + sz * 1.5, yaw, 14);
     else if (v.kind === "rental") {
       add("rental", v.door[0] - sx * 3.4 + ox * 2, v.door[1] - sz * 3.4 + oz * 2, yaw, 6);
       add("rental", v.door[0] + sx * 3.6 + ox * 2.8, v.door[1] + sz * 3.6 + oz * 2.8, yaw, 6);
-    } else if (v.kind === "cafe" || v.kind === "hotel" || v.kind === "shop") add("door", v.door[0] + sx * 3.8 + ox * 2.6, v.door[1] + sz * 3.8 + oz * 2.6, yaw, 12);
+    } else if (v.kind === "cafe" || v.kind === "hotel" || v.kind === "shop")
+      add("door", v.door[0] + sx * 3.8 + ox * 2.6, v.door[1] + sz * 3.8 + oz * 2.6, yaw, 12);
   }
 
   // lift huts: bottom (beside the queue) and top
   for (const l of f.lifts) {
-    const b = l.points[0], t = l.points[l.points.length - 1];
+    const b = l.points[0],
+      t = l.points[l.points.length - 1];
     if (!b || !t || !near(b[0], b[1], 3000)) continue;
     const n = l.points[1] ?? t;
-    let dx = n[0] - b[0], dz = n[1] - b[1];
+    let dx = n[0] - b[0],
+      dz = n[1] - b[1];
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
     add("lift", b[0] - dx * 6 - dz * 4, b[1] - dz * 6 + dx * 4, Math.atan2(dx, dz), 20);
     const m = l.points[l.points.length - 2] ?? b;
-    let ex = t[0] - m[0], ez = t[1] - m[1];
+    let ex = t[0] - m[0],
+      ez = t[1] - m[1];
     const el = Math.hypot(ex, ez) || 1;
     ex /= el;
     ez /= el;
@@ -157,12 +165,14 @@ export function lootSpots(world: World): LootSpot[] {
   }
   for (const lk of f.lakes ?? []) {
     if (lk.kind !== "lake" || lk.area < 15000 || lk.outline.length < 3) continue;
-    let cx = 0, cz = 0;
+    let cx = 0,
+      cz = 0;
     for (const [x, z] of lk.outline) (cx += x), (cz += z);
     cx /= lk.outline.length;
     cz /= lk.outline.length;
     const v = lk.outline[Math.floor(rnd() * lk.outline.length)];
-    const x = cx + (v[0] - cx) * 0.5, z = cz + (v[1] - cz) * 0.5;
+    const x = cx + (v[0] - cx) * 0.5,
+      z = cz + (v[1] - cz) * 0.5;
     if (pointIn(x, z, lk.outline)) add("ice", x, z, rnd() * 6.28, 12);
   }
 
@@ -171,15 +181,19 @@ export function lootSpots(world: World): LootSpot[] {
     if (r.kind !== "main" && r.kind !== "street") continue;
     let acc = 60 + rnd() * 100;
     for (let i = 1; i < r.points.length; i++) {
-      const [ax, az] = r.points[i - 1], [bx, bz] = r.points[i];
+      const [ax, az] = r.points[i - 1],
+        [bx, bz] = r.points[i];
       const L = Math.hypot(bx - ax, bz - az);
       if (L < 1e-3) continue;
       acc -= L;
       if (acc > 0) continue;
       acc = 160 + rnd() * 200;
-      const t = rnd() * 0.8 + 0.1, side = rnd() < 0.5 ? -1 : 1;
-      const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-      const px = (-(bz - az) / L) * side, pz = ((bx - ax) / L) * side;
+      const t = rnd() * 0.8 + 0.1,
+        side = rnd() < 0.5 ? -1 : 1;
+      const x = ax + (bx - ax) * t,
+        z = az + (bz - az) * t;
+      const px = (-(bz - az) / L) * side,
+        pz = ((bx - ax) / L) * side;
       const off = r.width / 2 + 1.6;
       if (near(x, z, 2000)) add("road", x + px * off, z + pz * off, Math.atan2(bx - ax, bz - az), 18);
     }
@@ -189,14 +203,18 @@ export function lootSpots(world: World): LootSpot[] {
   for (const b of f.buildings) {
     if (b.kind !== "cabin" && !b.logs) continue;
     if (b.points.length < 3 || rnd() > 0.3) continue;
-    let cx = 0, cz = 0;
+    let cx = 0,
+      cz = 0;
     for (const [x, z] of b.points) (cx += x), (cz += z);
     cx /= b.points.length;
     cz /= b.points.length;
     if (!near(cx, cz)) continue;
-    const [ax, az] = b.points[0], [bx2, bz2] = b.points[1];
-    const mx = (ax + bx2) / 2, mz = (az + bz2) / 2;
-    let ox = mx - cx, oz = mz - cz;
+    const [ax, az] = b.points[0],
+      [bx2, bz2] = b.points[1];
+    const mx = (ax + bx2) / 2,
+      mz = (az + bz2) / 2;
+    let ox = mx - cx,
+      oz = mz - cz;
     const ol = Math.hypot(ox, oz) || 1;
     ox /= ol;
     oz /= ol;
@@ -208,7 +226,8 @@ export function lootSpots(world: World): LootSpot[] {
     const shapes: ClimbShape[] = [];
     for (const b of f.buildings) {
       if (b.height < 3 || b.height > 12 || b.points.length < 3 || rnd() > 0.12) continue;
-      let cx = 0, cz = 0;
+      let cx = 0,
+        cz = 0;
       for (const [x, z] of b.points) (cx += x), (cz += z);
       cx /= b.points.length;
       cz /= b.points.length;
@@ -231,11 +250,14 @@ export function lootSpots(world: World): LootSpot[] {
   // forest: off to the side of the lift lines, among the trees
   for (const l of f.lifts) {
     if (l.points.length < 2 || rnd() > 0.6) continue;
-    const a = l.points[0], b = l.points[l.points.length - 1];
-    const t = 0.3 + rnd() * 0.4, side = rnd() < 0.5 ? -1 : 1;
+    const a = l.points[0],
+      b = l.points[l.points.length - 1];
+    const t = 0.3 + rnd() * 0.4,
+      side = rnd() < 0.5 ? -1 : 1;
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const off = 40 + rnd() * 35;
-    const x = a[0] + (b[0] - a[0]) * t + (-(b[1] - a[1]) / L) * side * off, z = a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / L) * side * off;
+    const x = a[0] + (b[0] - a[0]) * t + (-(b[1] - a[1]) / L) * side * off,
+      z = a[1] + (b[1] - a[1]) * t + ((b[0] - a[0]) / L) * side * off;
     if (!near(x, z, 3200) || world.isOnRoad(x, z) || world.pisteAt(x, z)) continue;
     add("forest", x, z, rnd() * 6.28, 16);
   }

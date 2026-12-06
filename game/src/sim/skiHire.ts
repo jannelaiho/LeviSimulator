@@ -32,7 +32,12 @@ const RENT_ITEM = { downhill: "rental", classic: "xcclassic", skate: "xcskate" }
 export const SKI_LABEL: Record<SkiKind, string> = { downhill: "downhill skis", classic: "XC classic skis", skate: "XC skate skis" };
 
 /** What a delivery of `kind` (+ a lift pass) costs this player right now: skis part, pass part, delivery fee. */
-export function deliveryQuote(s: SimState, kind: SkiKind, pass: boolean, fee: number): { skis: number; pass: number; fee: number; total: number; nothing: boolean } {
+export function deliveryQuote(
+  s: SimState,
+  kind: SkiKind,
+  pass: boolean,
+  fee: number,
+): { skis: number; pass: number; fee: number; total: number; nothing: boolean } {
   const st = s.stats;
   const same = st.skiRental === kind;
   const have = st.hasSkis && !s.drive?.skis && (kind === "downhill" ? !st.xcSkis : st.xcSkis === kind);
@@ -52,8 +57,10 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
   const st = s.stats;
   const out: MenuEntry[] = [];
   const stash = stashOf(s); // (skistash) a stashed own pair: the counter fetches it instead of a re-issue
-  if (stash && !stash.stolen && !st.hasSkis) out.push({ kind: "action", id: "skihire:stash", label: `Fetch ${stashName(stash)} from where you left them`, price: STASH_FETCH_FEE });
-  else if (st.skiRental && !st.hasSkis) out.push({ kind: "action", id: "skihire:reissue", label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`, price: REISSUE_FEE });
+  if (stash && !stash.stolen && !st.hasSkis)
+    out.push({ kind: "action", id: "skihire:stash", label: `Fetch ${stashName(stash)} from where you left them`, price: STASH_FETCH_FEE });
+  else if (st.skiRental && !st.hasSkis)
+    out.push({ kind: "action", id: "skihire:reissue", label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`, price: REISSUE_FEE });
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
   if (opts.pass !== false) out.push(it("liftpass"));

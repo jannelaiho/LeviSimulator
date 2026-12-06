@@ -192,10 +192,14 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     const deg = `${t < 0 ? "−" : ""}${Math.abs(t)} °C`;
     if (t <= -20) {
       ps.lamps = (ps.lamps ?? 0) + 1;
-      toast(s, pick(s, [
-        `${deg}. It freezes on the lamp post as a small amber icicle. Public art, technically.`,
-        `The lamp post, ${deg}: a little amber icicle forms. The town will remember. Briefly.`,
-      ]), "drunk");
+      toast(
+        s,
+        pick(s, [
+          `${deg}. It freezes on the lamp post as a small amber icicle. Public art, technically.`,
+          `The lamp post, ${deg}: a little amber icicle forms. The town will remember. Briefly.`,
+        ]),
+        "drunk",
+      );
     } else toast(s, pick(s, ["The lamp post has seen worse.", `Only ${deg}: too warm for an icicle. Disappointing.`]), "info");
     return;
   }
@@ -218,15 +222,35 @@ export function applyPeeCommand(s: SimState, cmd: PeeCommand): void {
     addHeat(s, 6, "public urination");
     b.dignity = clamp(b.dignity - 5, 0, 100);
     st.money = Math.max(0, st.money - FINE); // (pee) a small public-urination fine
-    toast(s, pick(s, [
-      `The poliisi saw that. Notebook out: public urination, €${FINE}.`,
-      `Right in front of the poliisi. "Järjestyslaki." €${FINE}, and a long look.`,
-    ]), "bad");
+    toast(
+      s,
+      pick(s, [
+        `The poliisi saw that. Notebook out: public urination, €${FINE}.`,
+        `Right in front of the poliisi. "Järjestyslaki." €${FINE}, and a long look.`,
+      ]),
+      "bad",
+    );
   } else if ((cmd.seen ?? 0) > 0) {
     b.dignity = clamp(b.dignity - 3, 0, 100);
-    toast(s, pick(s, ["Public urination. Someone films it for the group chat.", "Witnesses. Finnish ones, so nobody will ever mention it.", "A family walks past. Nobody makes eye contact."]), "bad");
+    toast(
+      s,
+      pick(s, [
+        "Public urination. Someone films it for the group chat.",
+        "Witnesses. Finnish ones, so nobody will ever mention it.",
+        "A family walks past. Nobody makes eye contact.",
+      ]),
+      "bad",
+    );
   } else if (st.intox > 40 && rand(s) < 0.3) {
-    toast(s, pick(s, ["Steam rises into the polar night. Majestic, in a way.", "A reindeer watches without judgement.", "You lose a staring contest with a pine tree."]), "drunk");
+    toast(
+      s,
+      pick(s, [
+        "Steam rises into the polar night. Majestic, in a way.",
+        "A reindeer watches without judgement.",
+        "You lose a staring contest with a pine tree.",
+      ]),
+      "drunk",
+    );
   }
 }
 
@@ -270,7 +294,15 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
         ps.queue = undefined;
         bl = 0;
         ps.hinted = false;
-        toast(s, pick(s, ["Your turn at last. The relief is almost spiritual.", "Finally. Someone has written a poem on the wall. It's not bad.", "In. Out. Somebody knocks the whole time."]), "good");
+        toast(
+          s,
+          pick(s, [
+            "Your turn at last. The relief is almost spiritual.",
+            "Finally. Someone has written a poem on the wall. It's not bad.",
+            "In. Out. Somebody knocks the whole time.",
+          ]),
+          "good",
+        );
       }
     }
   }
@@ -284,7 +316,8 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
       a.t += dt;
       // (pee) steer the stream: W/S reach, A/D sideways; the pressure left caps the reach; drink sways it
       const reachMax = Math.max(AIM_MIN, peeReach(bl));
-      const ox = a.ax ?? 0, oz = a.az ?? 0.55;
+      const ox = a.ax ?? 0,
+        oz = a.az ?? 0.55;
       let ax = ox + inp.right * AIM_SPEED * dt + Math.cos(a.t * 2.3) * 0.35 * (st.intox / 100) * dt;
       let az = oz + inp.forward * AIM_SPEED * dt;
       ax = clamp(ax, -AIM_SIDE, AIM_SIDE);

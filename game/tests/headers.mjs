@@ -3,7 +3,10 @@
 // Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 const BASE = (process.argv[2] || process.env.E2E_BASE || "http://127.0.0.1:8787").replace(/\/$/, "");
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 const get = (path, mode = "no-cors") => fetch(BASE + path, { redirect: "manual", headers: { "sec-fetch-mode": mode } });
 
 const index = await (await get("/", "navigate")).text();

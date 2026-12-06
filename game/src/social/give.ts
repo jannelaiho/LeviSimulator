@@ -90,7 +90,8 @@ export function giveables(s: SimState, money = true): GiveItem[] {
 /** Could s take it (hands free for a drink, money cap)? null = yes, else the reason. */
 export function canHold(s: SimState, it: GiveItem): string | null {
   if (it.kind === "drink") return s.carry?.hand && s.carry.hand.sips > 0 ? "Your hands are full: finish or put down your drink first." : null;
-  if (it.kind === "eur") return giftOf(s).inEur + it.n > EUR_DAY_IN ? `You've been handed €${EUR_DAY_IN} today already. The tax office would like a word.` : null;
+  if (it.kind === "eur")
+    return giftOf(s).inEur + it.n > EUR_DAY_IN ? `You've been handed €${EUR_DAY_IN} today already. The tax office would like a word.` : null;
   return null;
 }
 
@@ -136,9 +137,19 @@ function money(s: SimState, amount: number): void {
 
 // ------------------------------------------------------------------ wire
 
-const toWire = (to: number, oid: number, it: GiveItem): (number | string)[] => [to, oid, it.kind, it.item ?? "", Math.round(it.n), Math.round(it.sips ?? 0), Math.round(it.total ?? 0)];
+const toWire = (to: number, oid: number, it: GiveItem): (number | string)[] => [
+  to,
+  oid,
+  it.kind,
+  it.item ?? "",
+  Math.round(it.n),
+  Math.round(it.sips ?? 0),
+  Math.round(it.total ?? 0),
+];
 function fromWire(d: unknown[]): GiveItem | null {
-  const kind = d[2], item = d[3], n = Number(d[4]);
+  const kind = d[2],
+    item = d[3],
+    n = Number(d[4]);
   if (kind !== "drink" && kind !== "cig" && kind !== "pack" && kind !== "eur") return null;
   if (!Number.isFinite(n) || n < 1) return null;
   if (kind === "drink" && (typeof item !== "string" || !(item in ITEMS))) return null;
@@ -301,7 +312,8 @@ export class GiveNet {
       }
       giftOf(s).given++;
       this.log.push(`gave ${id} ${oid}`);
-      if (viaBum) this.h.cigOut!(o.nick); // its own toast + fun
+      if (viaBum)
+        this.h.cigOut!(o.nick); // its own toast + fun
       else {
         this.h.toast(`${o.nick} takes ${describe(o.it)}.`, "good");
         s.stats.fun += 1;
@@ -320,7 +332,7 @@ export class GiveNet {
       if (canHold(s, it)) return true; // changed meanwhile: cannot happen for drinks (checked on accept, nothing else fills hands that fast)
       giftOf(s).got++;
       this.log.push(`got ${id} ${oid}`);
-      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return this.h.cigIn(nick), true; // (bum) lit for you / into the pack
+      if (it.kind === "cig" && it.n === 1 && this.h.cigIn) return (this.h.cigIn(nick), true); // (bum) lit for you / into the pack
       putTo(s, it);
       this.h.toast(`${nick} hands you ${describe(it)}.${it.kind === "drink" ? " Q: sip." : ""}`, "good");
       return true;
@@ -330,7 +342,14 @@ export class GiveNet {
       if (this.out && this.out.to === id && this.out.oid === oid) {
         this.out = null;
         if (why === "declined") this.declinedBy.set(id, this.now());
-        this.h.toast(why === "busy" ? `${nick} is busy with someone else's offer.` : why === "full" ? `${nick}'s hands are full.` : `${nick} doesn't take it. You keep it.`, "info");
+        this.h.toast(
+          why === "busy"
+            ? `${nick} is busy with someone else's offer.`
+            : why === "full"
+              ? `${nick}'s hands are full.`
+              : `${nick} doesn't take it. You keep it.`,
+          "info",
+        );
         this.log.push(`back ${why}`);
       }
       if (this.inc && this.inc.from === id && this.inc.oid === oid) {

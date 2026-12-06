@@ -77,9 +77,31 @@ const HEAD_STALE_MS = 6500;
 const RESEND_MS = 3000;
 const PARTY_ACTS = new Set(["dance", "drink", "talk", "phone", "stand", "queue"]);
 
-const JOIN_LINES = ["CONGA! Wait for me!", "Oh, we're doing this? We're doing this.", "Hands on shoulders, I know the rules!", "I'm not drunk enough for this. …Yes I am.", "Kippis and conga!", "My physio said no. My hips say yes.", "Left, left, right, KICK!", "Make room, I'm a professional!"];
-const LEAVE_FAR = ["This is too far from my drink.", "I'm out, my jacket's back there!", "Bye! This isn't my neighbourhood.", "Wait, where are we? I'm going back.", "My feet have left the chat."];
-const LEAVE_STOP = ["Again! Again!", "Best two minutes of my holiday.", "I need a lonkero after that.", "That was cardio, right?", "Same time tomorrow!", "My hips will remember this."];
+const JOIN_LINES = [
+  "CONGA! Wait for me!",
+  "Oh, we're doing this? We're doing this.",
+  "Hands on shoulders, I know the rules!",
+  "I'm not drunk enough for this. …Yes I am.",
+  "Kippis and conga!",
+  "My physio said no. My hips say yes.",
+  "Left, left, right, KICK!",
+  "Make room, I'm a professional!",
+];
+const LEAVE_FAR = [
+  "This is too far from my drink.",
+  "I'm out, my jacket's back there!",
+  "Bye! This isn't my neighbourhood.",
+  "Wait, where are we? I'm going back.",
+  "My feet have left the chat.",
+];
+const LEAVE_STOP = [
+  "Again! Again!",
+  "Best two minutes of my holiday.",
+  "I need a lonkero after that.",
+  "That was cardio, right?",
+  "Same time tomorrow!",
+  "My hips will remember this.",
+];
 const WELCOME = ["Tervetuloa! Hands here!", "New recruit! Grab on!", "Hold on tight, we're doing a lap!", "Shoulders, not the hood!"];
 const START = ["CONGA! Who's in?", "Everybody! Conga line! Now!", "Grab my shoulders, strangers!", "Conga time. This is not a drill."];
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -112,7 +134,8 @@ function trailPush(t: Trail, x: number, y: number, z: number, room: string): voi
   t.hz = z;
   for (let guard = 0; guard < 8; guard++) {
     const i = t.n * 3;
-    const lx = t.a[i], lz = t.a[i + 2];
+    const lx = t.a[i],
+      lz = t.a[i + 2];
     const d = Math.hypot(x - lx, z - lz);
     if (d < TRAIL_STEP) return;
     const k = TRAIL_STEP / d;
@@ -126,11 +149,16 @@ function trailPush(t: Trail, x: number, y: number, z: number, room: string): voi
 }
 /** point `d` m back along the path from the head (out = [x, y, z, yaw]); the head itself if the trail is short */
 function trailAt(t: Trail, d: number, out: number[]): void {
-  let px = t.hx, py = t.hy, pz = t.hz, left = d;
+  let px = t.hx,
+    py = t.hy,
+    pz = t.hz,
+    left = d;
   out[3] = NaN;
   for (let k = 0; k < t.c; k++) {
     const i = ((t.n - k + TRAIL_N) % TRAIL_N) * 3;
-    const qx = t.a[i], qy = t.a[i + 1], qz = t.a[i + 2];
+    const qx = t.a[i],
+      qy = t.a[i + 1],
+      qz = t.a[i + 2];
     const seg = Math.hypot(qx - px, qz - pz);
     if (seg > 1e-4) {
       if (seg >= left) {
@@ -238,10 +266,12 @@ export class CongaGlue {
     // HUD: one small pill while in a line (beat dot + keys); nothing otherwise
     const cue = (this.cue = document.createElement("div"));
     cue.className = "conga-cue";
-    cue.style.cssText = "position:fixed;left:50%;bottom:21%;transform:translateX(-50%);padding:3px 10px;border-radius:12px;background:rgba(0,0,0,.38);color:#fff;font:600 12px/1.5 system-ui,sans-serif;pointer-events:none;display:none;z-index:6;white-space:nowrap;transition:background .12s";
+    cue.style.cssText =
+      "position:fixed;left:50%;bottom:21%;transform:translateX(-50%);padding:3px 10px;border-radius:12px;background:rgba(0,0,0,.38);color:#fff;font:600 12px/1.5 system-ui,sans-serif;pointer-events:none;display:none;z-index:6;white-space:nowrap;transition:background .12s";
     o.hudRoot.appendChild(cue);
     const st = document.createElement("style");
-    st.textContent = ".conga-cue i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff3;margin-right:6px;vertical-align:0;transition:background .08s,transform .08s}.conga-cue.kick i{background:#ffd34d;transform:scale(1.5)}.conga-cue.hit{background:rgba(40,140,60,.6)}.conga-cue.miss{background:rgba(120,40,40,.45)}";
+    st.textContent =
+      ".conga-cue i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#fff3;margin-right:6px;vertical-align:0;transition:background .08s,transform .08s}.conga-cue.kick i{background:#ffd34d;transform:scale(1.5)}.conga-cue.hit{background:rgba(40,140,60,.6)}.conga-cue.miss{background:rgba(120,40,40,.45)}";
     document.head.appendChild(st);
 
     const peds = o.npcs.pedestrians;
@@ -286,7 +316,12 @@ export class CongaGlue {
     });
     // (conga) the emote wheel (hold Y): start / stop, with the reason when it isn't possible here
     o.wheels?.emoteExtras.push({
-      slot: (s) => this.mode === 1 ? { icon: "💃", label: "Stop the conga" } : this.mode >= 2 ? { icon: "💃", label: "Leave the conga" } : { icon: "💃", label: "Start a conga", sub: this.whyNot(s) ?? "grab some shoulders" },
+      slot: (s) =>
+        this.mode === 1
+          ? { icon: "💃", label: "Stop the conga" }
+          : this.mode >= 2
+            ? { icon: "💃", label: "Leave the conga" }
+            : { icon: "💃", label: "Start a conga", sub: this.whyNot(s) ?? "grab some shoulders" },
       run: () => {
         const s = o.getState();
         if (this.mode === 1) return this.stop("stop");
@@ -304,7 +339,9 @@ export class CongaGlue {
       aim: (s) => {
         const c = this.cand;
         const p = this.pos(s);
-        const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+        const dx = c.x - p.x,
+          dz = c.z - p.z,
+          d = Math.hypot(dx, dz);
         return d < 0.5 ? 1 : Math.max(0, (-Math.sin(p.yaw) * dx - Math.cos(p.yaw) * dz) / d);
       },
       label: (s) => (this.findJoin(s) ? "Join the conga 💃" : null),
@@ -327,7 +364,8 @@ export class CongaGlue {
 
     // ---- wire: the pose for everyone else (chain the emote bits: wheels / pee / police)
     const prevBits = o.net.emoteBits;
-    o.net.emoteBits = () => (this.mode !== 0 && this.onFoot(o.getState()) ? emoteToBits(this.mode === 1 ? CONGA_HEAD_EMOTE : CONGA_EMOTE) : prevBits?.() ?? 0);
+    o.net.emoteBits = () =>
+      this.mode !== 0 && this.onFoot(o.getState()) ? emoteToBits(this.mode === 1 ? CONGA_HEAD_EMOTE : CONGA_EMOTE) : (prevBits?.() ?? 0);
     // ---- quest relay
     const prevQ = o.net.onQuest;
     o.net.onQuest = (id, nick, op, qid, data) => {
@@ -362,7 +400,16 @@ export class CongaGlue {
   }
   /** debug / tests */
   get info(): { mode: number; host: number; roster: number[]; npcs: number; indoor: number; d: number; combo: number; heads: number[] } {
-    return { mode: this.mode, host: this.host, roster: this.roster.slice(), npcs: this.o.npcs.pedestrians.congaFollowers, indoor: this.inF.size, d: this.myD, combo: this.combo, heads: [...this.heads.keys()] };
+    return {
+      mode: this.mode,
+      host: this.host,
+      roster: this.roster.slice(),
+      npcs: this.o.npcs.pedestrians.congaFollowers,
+      indoor: this.inF.size,
+      d: this.myD,
+      combo: this.combo,
+      heads: [...this.heads.keys()],
+    };
   }
 
   /** Space = kick on the beat, Esc = leave / stop. True when the key was used. */
@@ -411,7 +458,8 @@ export class CongaGlue {
     }
     const out = this.tmp;
     if (!this.target(out)) return;
-    const ex = out[0] - p.x, ez = out[2] - p.z;
+    const ex = out[0] - p.x,
+      ez = out[2] - p.z;
     const dist = Math.hypot(ex, ez);
     // target speed estimate (the line ahead moving)
     if (!Number.isNaN(this.lastTX)) {
@@ -425,8 +473,10 @@ export class CongaGlue {
     const len = Math.hypot(inp.forward, inp.right);
     if (len > 0.5) {
       const cy = inp.camYaw;
-      const f = inp.forward / len, r = inp.right / len;
-      const dx = -Math.sin(cy) * f + Math.cos(cy) * r, dz = -Math.cos(cy) * f - Math.sin(cy) * r;
+      const f = inp.forward / len,
+        r = inp.right / len;
+      const dx = -Math.sin(cy) * f + Math.cos(cy) * r,
+        dz = -Math.cos(cy) * f - Math.sin(cy) * r;
       const fy = Number.isNaN(out[3]) ? p.yaw : out[3];
       const along = dx * -Math.sin(fy) + dz * -Math.cos(fy);
       if (inp.run || along < 0.25) this.offT += TICK;
@@ -546,14 +596,19 @@ export class CongaGlue {
       if (this.drumIdx > -1e8 && !tune) audio.play("congaDrum", { x: p.x, y: p.y + 1, z: p.z }, { gain: 0.22 } as never);
       this.drumIdx = k;
       // the line shouts along now and then
-      if (!tune && this.mode === 1 && k % 8 === 0 && this.o.npcs.pedestrians.congaFollowers + this.inF.size >= 3) audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.18, pitch: 0.95 } as never);
+      if (!tune && this.mode === 1 && k % 8 === 0 && this.o.npcs.pedestrians.congaFollowers + this.inF.size >= 3)
+        audio.play("congaHey", { x: p.x, y: p.y + 1.6, z: p.z }, { gain: 0.18, pitch: 0.95 } as never);
     }
     const kick = Math.abs(Math.sin(beat * Math.PI * 0.5)) > 0.92;
     this.cue.classList.toggle("kick", kick);
     const n = this.mode === 1 ? 1 + this.roster.length + this.o.npcs.pedestrians.congaFollowers + this.countIn() : 0;
     if (now >= this.flashUntil && (n !== this.cueN || this.cueText === "")) {
       this.cueN = n;
-      this.setCue(this.mode === 1 ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>Q</b> stop` : `<i></i>Conga! · <b>Space</b> on the kick · <b>E</b> leave`);
+      this.setCue(
+        this.mode === 1
+          ? `<i></i>Leading a conga (${n}) · <b>Space</b> on the kick · <b>Q</b> stop`
+          : `<i></i>Conga! · <b>Space</b> on the kick · <b>E</b> leave`,
+      );
     }
     this.showCue(true);
   }
@@ -577,7 +632,8 @@ export class CongaGlue {
       n++;
     };
     const p = this.pos(s);
-    if (this.mode === 1) add(`p:${net.selfId}:${this.run}`, p.x, p.y, p.z, this.room, true, 1 + this.roster.length + this.o.npcs.pedestrians.congaFollowers + this.countIn());
+    if (this.mode === 1)
+      add(`p:${net.selfId}:${this.run}`, p.x, p.y, p.z, this.room, true, 1 + this.roster.length + this.o.npcs.pedestrians.congaFollowers + this.countIn());
     for (const [id, h] of this.heads) {
       const r = net.remotes.map.get(id)?.cur;
       if (r) add(`p:${id}:${h.run}`, r.x, r.y, r.z, r.interior, this.mode === 3 && this.host === id, 1 + h.members.length);
@@ -674,7 +730,12 @@ export class CongaGlue {
       peds.leadConga(true);
     }
     this.inT = 1;
-    this.o.toast(room ? "💃 You conga through the door. The line outside waves goodbye; the dance floor looks at you hopefully." : "💃 Out into the snow, still conga-ing. New recruits wanted.", "good");
+    this.o.toast(
+      room
+        ? "💃 You conga through the door. The line outside waves goodbye; the dance floor looks at you hopefully."
+        : "💃 Out into the snow, still conga-ing. New recruits wanted.",
+      "good",
+    );
   }
 
   private start(s: SimState): void {
@@ -837,7 +898,8 @@ export class CongaGlue {
   private receive(id: number, nick: string, op: string, data: unknown[]): void {
     const net = this.o.net;
     if (id === net.selfId) return;
-    const host = data[0], run = data[1];
+    const host = data[0],
+      run = data[1];
     if (typeof host !== "number" || typeof run !== "number") return;
     if (op === "roster" && host === id) {
       let h = this.heads.get(id);
@@ -866,9 +928,10 @@ export class CongaGlue {
       const s = this.o.getState();
       const r = net.remotes.map.get(id)?.cur;
       if (!r || r.interior !== (s.interior?.id ?? "")) return;
-      const tail = this.roster.length ? net.remotes.map.get(this.roster[this.roster.length - 1])?.cur ?? null : null;
+      const tail = this.roster.length ? (net.remotes.map.get(this.roster[this.roster.length - 1])?.cur ?? null) : null;
       const p = this.pos(s);
-      const tx = tail ? tail.x : p.x, tz = tail ? tail.z : p.z;
+      const tx = tail ? tail.x : p.x,
+        tz = tail ? tail.z : p.z;
       if (Math.hypot(r.x - tx, r.z - tz) > JOIN_R + 3 && Math.hypot(r.x - p.x, r.z - p.z) > JOIN_R + 3) return;
       this.roster.push(id);
       this.rosterT = 0;
@@ -879,7 +942,8 @@ export class CongaGlue {
       if (host === id) {
         // the head ended it
         this.heads.delete(id);
-        if (this.mode === 3 && this.host === id) this.leave("The conga leader called it (or went through a door: follow and join again). High-fives all round.");
+        if (this.mode === 3 && this.host === id)
+          this.leave("The conga leader called it (or went through a door: follow and join again). High-fives all round.");
       } else if (this.mode === 1 && host === net.selfId && run === this.run) {
         const i = this.roster.indexOf(id);
         if (i >= 0) {
@@ -925,8 +989,20 @@ export class CongaGlue {
     const spot = this.inCand[k];
     const bonus = spot.act === "dance" ? 1.4 : 1;
     if (Math.random() < mood * bonus && !this.inF.has(spot)) {
-      const x = this.inCandPos[k * 4], y = this.inCandPos[k * 4 + 1], z = this.inCandPos[k * 4 + 2];
-      this.inF.set(spot, { x, y, z, yaw: this.inCandPos[k * 4 + 3], d: this.roster.length * GAP_P + GAP_P + n * GAP_NPC, phase: 0, speed: 0, seed: Math.random() * 10, back: false });
+      const x = this.inCandPos[k * 4],
+        y = this.inCandPos[k * 4 + 1],
+        z = this.inCandPos[k * 4 + 2];
+      this.inF.set(spot, {
+        x,
+        y,
+        z,
+        yaw: this.inCandPos[k * 4 + 3],
+        d: this.roster.length * GAP_P + GAP_P + n * GAP_NPC,
+        phase: 0,
+        speed: 0,
+        seed: Math.random() * 10,
+        back: false,
+      });
       if (Math.random() < 0.6) this.say(pick(JOIN_LINES), x, y + 2.05, z);
     }
     this.inCand.length = this.inCandPos.length = 0;
@@ -949,7 +1025,10 @@ export class CongaGlue {
       return;
     }
     const dt = Math.min(0.1, this.dt);
-    let tx: number, ty: number, tz: number, ty2 = f.yaw;
+    let tx: number,
+      ty: number,
+      tz: number,
+      ty2 = f.yaw;
     if (f.back || this.mode !== 1) {
       f.back = true;
       tx = spot.x;
@@ -963,11 +1042,13 @@ export class CongaGlue {
       tz = this.tmp[2];
       if (!Number.isNaN(this.tmp[3])) ty2 = this.tmp[3];
     }
-    const dx = tx - f.x, dz = tz - f.z;
+    const dx = tx - f.x,
+      dz = tz - f.z;
     const dist = Math.hypot(dx, dz);
     const cap = (f.back ? 1.3 : 2.8) * dt;
     const k = f.back ? 1 : 1 - Math.exp(-8 * dt);
-    let mx = dx * k, mz = dz * k;
+    let mx = dx * k,
+      mz = dz * k;
     const m = Math.hypot(mx, mz);
     if (m > cap) (mx *= cap / m), (mz *= cap / m);
     f.x += mx;

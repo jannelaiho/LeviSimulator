@@ -134,7 +134,11 @@ export class Aurora {
     const list = this.low ? CURTAINS.slice(0, 2) : CURTAINS;
     const segs = this.low ? 64 : 180;
     const rows = this.low ? 1 : 3; // a few rows so the vertical profile isn't stretched across 2 vertices
-    const pos: number[] = [], uv: number[] = [], cur: number[] = [], shp: number[] = [], idx: number[] = [];
+    const pos: number[] = [],
+      uv: number[] = [],
+      cur: number[] = [],
+      shp: number[] = [],
+      idx: number[] = [];
     list.forEach((c, k) => {
       const start = pos.length / 3;
       for (let i = 0; i <= segs; i++) {

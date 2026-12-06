@@ -38,7 +38,7 @@ export class InteriorAudio {
   enabled = true;
 
   get currentName(): string {
-    return this.styleId && this.styleId !== "sauna" ? STYLES[this.styleId]?.name ?? "" : "";
+    return this.styleId && this.styleId !== "sauna" ? (STYLES[this.styleId]?.name ?? "") : "";
   }
   get currentId(): string {
     return this.styleId;

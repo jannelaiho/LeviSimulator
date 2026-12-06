@@ -49,7 +49,8 @@ export class WantedHud {
       // (policeintel) pulsing only while they actually see you; on their way / lost sight = steady
       const sees = policeSee(s);
       cls = sees ? "chase" : "search";
-      label = w!.talk && sees ? "They want a word" : sees ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : w!.spotted ? "Out of sight…" : "On their way…";
+      label =
+        w!.talk && sees ? "They want a word" : sees ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : w!.spotted ? "Out of sight…" : "On their way…";
     } else if (phase === "search") {
       cls = "search";
       label = s.player.mode === "inside" ? "Searching… (they're outside)" : "Searching…";

@@ -231,8 +231,10 @@ export class TourBus {
       const k = Math.abs(angDiff(a0, Math.atan2(o4[2], o4[3]))) / 6;
       return clamp(Math.sqrt(1.3 / Math.max(k, 1e-4)), 3, far ? 14 : 10);
     };
-    const nIn = Math.floor((this.stop - AXLE_R) / DS), nOut = Math.floor((path.total - AXLE_F - this.stop) / DS);
-    const ACC = 0.9, DEC = 1.5;
+    const nIn = Math.floor((this.stop - AXLE_R) / DS),
+      nOut = Math.floor((path.total - AXLE_F - this.stop) / DS);
+    const ACC = 0.9,
+      DEC = 1.5;
     // way in: stop - k*DS. Brake towards the stop (k = 0), accelerate from wherever it is slower
     this.vIn = [0];
     for (let k = 1; k <= nIn; k++) this.vIn.push(Math.min(limit(this.stop - k * DS), Math.sqrt(this.vIn[k - 1] ** 2 + 2 * DEC * DS)));
@@ -251,11 +253,13 @@ export class TourBus {
 
   /** Walks from the coach door to the nearest hotels and a couple of places in the centre. */
   private buildDests(): void {
-    const w = this.o.world, f = w.features;
+    const w = this.o.world,
+      f = w.features;
     const c: Coach = { s: this.stop, v: 0, phase: "stand", standT: 0, door: 0, hold: 0, blockedT: 0, blocker: "", x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
     this.pose(c);
     this.path.at(this.stop, o4);
-    const from: Pt = [o4[0], o4[1]], fwd: Pt = [o4[2], o4[3]];
+    const from: Pt = [o4[0], o4[1]],
+      fwd: Pt = [o4[2], o4[3]];
     const cands = f.venues
       .map((v) => ({ v, d: Math.hypot(v.door[0] - from[0], v.door[1] - from[1]) }))
       .filter((q) => q.d < 330 && q.d > 25)
@@ -263,11 +267,19 @@ export class TourBus {
     const hotels = cands.filter((q) => q.v.kind === "hotel").slice(0, 5);
     const others = cands.filter((q) => q.v.kind === "cafe" || q.v.kind === "restaurant" || q.v.kind === "rental" || q.v.kind === "shop").slice(0, 8);
     const front = (v: { x: number; z: number; door: Pt }): Pt => {
-      const ox = v.door[0] - v.x, oz = v.door[1] - v.z, l = Math.hypot(ox, oz) || 1;
+      const ox = v.door[0] - v.x,
+        oz = v.door[1] - v.z,
+        l = Math.hypot(ox, oz) || 1;
       return [v.door[0] + (ox / l) * 1.6, v.door[1] + (oz / l) * 1.6];
     };
     const all = [...hotels, ...others];
-    const routes = walkRoutes(f.roads, from, fwd, all.map((q) => ({ front: front(q.v), door: q.v.door })), 380);
+    const routes = walkRoutes(
+      f.roads,
+      from,
+      fwd,
+      all.map((q) => ({ front: front(q.v), door: q.v.door })),
+      380,
+    );
     const made = all
       .map((q, i) => ({ q, r: routes[i] }))
       .filter((m) => m.r && m.r.pts.length >= 2)
@@ -276,7 +288,8 @@ export class TourBus {
     for (const m of [...pick(true, 3), ...pick(false, 2)]) this.dests.push({ name: m.q.v.name, path: new Path(m.r!.pts), enter: true });
     if (!this.dests.length) {
       // no door within reach (another world): they set off along the kerb and wander off
-      const rx = -fwd[1], rz = fwd[0];
+      const rx = -fwd[1],
+        rz = fwd[0];
       const a: Pt = [from[0] + rx * 3.3, from[1] + rz * 3.3];
       this.dests.push({ name: "", path: new Path([a, [a[0] + fwd[0] * 140, a[1] + fwd[1] * 140]]), enter: false });
     }
@@ -293,15 +306,20 @@ export class TourBus {
 
   /** World pose of the coach at c.s: both axles on the lane line, so it swings through bends like a long vehicle. */
   private pose(c: Coach): void {
-    const path = this.path, w = this.o.world;
-    const sf = clamp(c.s + AXLE_F, 0.1, path.total), sr = clamp(c.s - AXLE_R, 0, path.total - 0.1);
+    const path = this.path,
+      w = this.o.world;
+    const sf = clamp(c.s + AXLE_F, 0.1, path.total),
+      sr = clamp(c.s - AXLE_R, 0, path.total - 0.1);
     path.at(sf, o4);
     const lf = this.lane(sf);
-    const fx = o4[0] - o4[3] * lf, fz = o4[1] + o4[2] * lf;
+    const fx = o4[0] - o4[3] * lf,
+      fz = o4[1] + o4[2] * lf;
     path.at(sr, o4);
     const lr = this.lane(sr);
-    const rx = o4[0] - o4[3] * lr, rz = o4[1] + o4[2] * lr;
-    let dx = fx - rx, dz = fz - rz;
+    const rx = o4[0] - o4[3] * lr,
+      rz = o4[1] + o4[2] * lr;
+    let dx = fx - rx,
+      dz = fz - rz;
     const L = Math.hypot(dx, dz);
     if (L < 0.5) {
       dx = o4[2];
@@ -314,7 +332,8 @@ export class TourBus {
     c.x = rx + (fx - rx) * k;
     c.z = rz + (fz - rz) * k;
     c.yaw = yawOf(dx, dz);
-    const hf = w.heightAt(c.x + dx * AXLE_F, c.z + dz * AXLE_F), hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
+    const hf = w.heightAt(c.x + dx * AXLE_F, c.z + dz * AXLE_F),
+      hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
     c.y = hr + (hf - hr) * k;
     c.pitch = Math.atan2(hf - hr, AXLE_F + AXLE_R);
   }
@@ -333,7 +352,8 @@ export class TourBus {
     if (T < 0) return null;
     const inv = (t: number[], v: number[], want: number): [number, number] | null => {
       if (want > t[t.length - 1]) return null;
-      let lo = 0, hi = t.length - 1;
+      let lo = 0,
+        hi = t.length - 1;
       while (hi - lo > 1) {
         const m = (lo + hi) >> 1;
         if (t[m] <= want) lo = m;
@@ -375,7 +395,8 @@ export class TourBus {
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     this.indoors = !!s.interior;
     // a camera cut (first frame, teleport, respawn, stepping out of a venue): for a moment things may be placed in view
-    if (Math.hypot(this.cam.x - this.lastCam.x, this.cam.z - this.lastCam.z) > 60 || (this.wasIndoors && !this.indoors)) this.cutUntil = performance.now() + 600;
+    if (Math.hypot(this.cam.x - this.lastCam.x, this.cam.z - this.lastCam.z) > 60 || (this.wasIndoors && !this.indoors))
+      this.cutUntil = performance.now() + 600;
     this.lastCam.copy(this.cam);
     this.wasIndoors = this.indoors;
     const cut = performance.now() < this.cutUntil;
@@ -383,7 +404,18 @@ export class TourBus {
     for (const h of list) {
       if (h.kind !== "bus" || this.runs.has(h.id)) continue;
       const T = now - h.start;
-      if (T >= 0 && T < TAIL_T) this.runs.set(h.id, { h, T, coach: null, coachDone: false, seat: new Array<Seat>(N).fill(0), walkers: new Array<Walker | null>(N).fill(null), lastOff: -1e9, honked: false, resyncUntil: -1 });
+      if (T >= 0 && T < TAIL_T)
+        this.runs.set(h.id, {
+          h,
+          T,
+          coach: null,
+          coachDone: false,
+          seat: new Array<Seat>(N).fill(0),
+          walkers: new Array<Walker | null>(N).fill(null),
+          lastOff: -1e9,
+          honked: false,
+          resyncUntil: -1,
+        });
     }
     this.prop.active = false;
     this.mine.clear();
@@ -417,7 +449,21 @@ export class TourBus {
       }
       // put it on the road where the timetable has it, but never in plain view: if that spot is on screen, further
       // back down the road in (it then runs late, and its passengers with it)
-      const n: Coach = { s: tt.s, v: tt.v, phase: tt.phase, standT: tt.phase === "stand" ? run.T - BUS_ARRIVE_T : 0, door: tt.phase === "stand" && run.T - BUS_ARRIVE_T > DOORS_T ? 1 : 0, hold: 0, blockedT: 0, blocker: "", x: 0, y: 0, z: 0, yaw: 0, pitch: 0 };
+      const n: Coach = {
+        s: tt.s,
+        v: tt.v,
+        phase: tt.phase,
+        standT: tt.phase === "stand" ? run.T - BUS_ARRIVE_T : 0,
+        door: tt.phase === "stand" && run.T - BUS_ARRIVE_T > DOORS_T ? 1 : 0,
+        hold: 0,
+        blockedT: 0,
+        blocker: "",
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+      };
       const p = s.player;
       const hidden = (): boolean => {
         this.pose(n);
@@ -520,7 +566,12 @@ export class TourBus {
     }
     this.pose(c);
     // gone: at the end of the road, or well on its way and out of sight
-    if (c.phase === "out" && (c.s > this.stop + 220 || c.s >= this.stop + (this.vOut.length - 1) * DS - 1) && this.unseen(c.x, c.y, c.z, 600, 9) && Math.hypot(c.x - this.cam.x, c.z - this.cam.z) > 150) {
+    if (
+      c.phase === "out" &&
+      (c.s > this.stop + 220 || c.s >= this.stop + (this.vOut.length - 1) * DS - 1) &&
+      this.unseen(c.x, c.y, c.z, 600, 9) &&
+      Math.hypot(c.x - this.cam.x, c.z - this.cam.z) > 150
+    ) {
       run.coach = null;
       run.coachDone = true;
       return;
@@ -551,12 +602,15 @@ export class TourBus {
 
   /** Free road (m) ahead of the coach's nose in its lane: people, the player(s), vehicles. Sets c.blocker. */
   private freeAhead(c: Coach, s: SimState): number {
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    const hw = this.box[0], nose = this.box[1];
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    const hw = this.box[0],
+      nose = this.box[1];
     let free = 60;
     let who: Coach["blocker"] = "";
     const check = (x: number, z: number, r: number, margin: number, kind: "p" | "v") => {
-      const dx = x - c.x, dz = z - c.z;
+      const dx = x - c.x,
+        dz = z - c.z;
       const along = dx * fx + dz * fz - nose;
       if (along < -1.2 || along > 45) return;
       // the corridor follows the heading: only trust it as far as the road is straight
@@ -570,7 +624,8 @@ export class TourBus {
     };
     const p = s.player;
     if (!s.interior && p.mode !== "inside" && p.mode !== "lift") check(p.x, p.z, p.mode === "drive" ? 1.2 : 0.45, p.mode === "drive" ? 0.3 : 0.1, "p");
-    for (const r of this.o.net?.remotes.map.values() ?? []) if (r.cur && !r.cur.interior) check(r.cur.x, r.cur.z, r.cur.mode === "drive" ? 1.2 : 0.45, 0.1, "p");
+    for (const r of this.o.net?.remotes.map.values() ?? [])
+      if (r.cur && !r.cur.interior) check(r.cur.x, r.cur.z, r.cur.mode === "drive" ? 1.2 : 0.45, 0.1, "p");
     for (const b of this.o.npcs.bodies) {
       if (Math.abs(b.x - c.x) > 60 || Math.abs(b.z - c.z) > 60) continue;
       if (b.r > 1.2 || b.role === "driver") {
@@ -590,13 +645,19 @@ export class TourBus {
   /** NPCs on foot don't stand inside the coach: sideways out of its body (its own passengers come out through the door). */
   private shove(): void {
     const q = this.prop;
-    const fx = -Math.sin(q.yaw), fz = -Math.cos(q.yaw), rx = Math.cos(q.yaw), rz = -Math.sin(q.yaw);
-    const off = (this.box[1] - this.box[2]) / 2, hl = (this.box[1] + this.box[2]) / 2;
+    const fx = -Math.sin(q.yaw),
+      fz = -Math.cos(q.yaw),
+      rx = Math.cos(q.yaw),
+      rz = -Math.sin(q.yaw);
+    const off = (this.box[1] - this.box[2]) / 2,
+      hl = (this.box[1] + this.box[2]) / 2;
     for (const b of this.o.npcs.bodies) {
       if (b.r > 1.2 || b.role === "driver" || b.fight || this.mine.has(b as Actor)) continue;
-      const dx = b.x - q.x, dz = b.z - q.z;
+      const dx = b.x - q.x,
+        dz = b.z - q.z;
       if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
-      const lf = dx * fx + dz * fz - off, lr = dx * rx + dz * rz;
+      const lf = dx * fx + dz * fz - off,
+        lr = dx * rx + dz * rz;
       const hw = this.box[0] + Math.min(0.4, b.r);
       if (Math.abs(lf) >= hl + 0.3 || Math.abs(lr) >= hw) continue;
       const k = (hw - Math.abs(lr)) * Math.sign(lr || 1);
@@ -614,15 +675,21 @@ export class TourBus {
   }
 
   private stepWalkers(run: Run, dt: number, s: SimState, cut: boolean): void {
-    const w = this.o.world, A = this.o.actors, c = run.coach;
-    const fxB = c ? -Math.sin(c.yaw) : 0, fzB = c ? -Math.cos(c.yaw) : 0, rxB = c ? Math.cos(c.yaw) : 0, rzB = c ? -Math.sin(c.yaw) : 0;
+    const w = this.o.world,
+      A = this.o.actors,
+      c = run.coach;
+    const fxB = c ? -Math.sin(c.yaw) : 0,
+      fzB = c ? -Math.cos(c.yaw) : 0,
+      rxB = c ? Math.cos(c.yaw) : 0,
+      rzB = c ? -Math.sin(c.yaw) : 0;
     // ---- next one off: the coach stands with its door open, one at a time
     if (c && c.phase === "stand" && c.door >= 1 && dt > 0) {
       const i = run.seat.indexOf(0);
       if (i >= 0 && run.T >= this.offTime(i) && run.T - run.lastOff >= GAP_T) {
         const hw = this.box[0];
         // from just inside the door down to the road beside it
-        const x = c.x + fxB * DOOR_Z + rxB * (hw - 0.5), z = c.z + fzB * DOOR_Z + rzB * (hw - 0.5);
+        const x = c.x + fxB * DOOR_Z + rxB * (hw - 0.5),
+          z = c.z + fzB * DOOR_Z + rzB * (hw - 0.5);
         const wk = this.walker(run, i, x, z, yawOf(rxB, rzB), 0);
         wk.phase = 0;
         wk.tx = c.x + fxB * DOOR_Z + rxB * (hw + 0.85);
@@ -644,7 +711,8 @@ export class TourBus {
       }
       d.path.at(Math.max(0, prog), p4);
       const lat = this.latOf(i);
-      const x = p4[0] - p4[3] * lat, z = p4[1] + p4[2] * lat;
+      const x = p4[0] - p4[3] * lat,
+        z = p4[1] + p4[2] * lat;
       if (!cut && !this.unseen(x, w.heightAt(x, z), z, 380, 3)) continue;
       if (!s.interior && Math.hypot(s.player.x - x, s.player.z - z) < 2) continue;
       const wk = this.walker(run, i, x, z, yawOf(p4[2], p4[3]), Math.max(0, prog));
@@ -675,7 +743,9 @@ export class TourBus {
       if (dt > 0) {
         if (wk.phase === 0) {
           // down the steps: straight out of the door
-          const dx = wk.tx - wk.x, dz = wk.tz - wk.z, d = Math.hypot(dx, dz);
+          const dx = wk.tx - wk.x,
+            dz = wk.tz - wk.z,
+            d = Math.hypot(dx, dz);
           wk.sp = 0.8;
           const m = Math.min(d, wk.sp * dt);
           if (d > 1e-3) {
@@ -695,7 +765,11 @@ export class TourBus {
         // the clock stepped and it is far off its timetable, out of sight both here and there: jump
         if (wk.phase === 1 && run.T < run.resyncUntil) {
           const prog = (run.T - wk.t0 - 1.5) * wk.v * 0.97;
-          if (Math.abs(prog - wk.prog) > 12 && this.unseen(wk.x, a.y, wk.z, 380, 3) && (this.indoors || Math.hypot(wk.x - this.cam.x, wk.z - this.cam.z) > 30)) {
+          if (
+            Math.abs(prog - wk.prog) > 12 &&
+            this.unseen(wk.x, a.y, wk.z, 380, 3) &&
+            (this.indoors || Math.hypot(wk.x - this.cam.x, wk.z - this.cam.z) > 30)
+          ) {
             if (prog >= wk.dest.path.total - 1) {
               run.walkers[i] = null;
               run.seat[i] = 2;
@@ -703,7 +777,8 @@ export class TourBus {
               continue;
             }
             wk.dest.path.at(Math.max(0, prog), p4);
-            const x = p4[0] - p4[3] * wk.lat, z = p4[1] + p4[2] * wk.lat;
+            const x = p4[0] - p4[3] * wk.lat,
+              z = p4[1] + p4[2] * wk.lat;
             if (this.unseen(x, w.heightAt(x, z), z, 380, 3)) {
               wk.x = x;
               wk.z = z;
@@ -717,8 +792,12 @@ export class TourBus {
       const y = w.heightAt(wk.x, wk.z);
       A.set(a, wk.x, y, wk.z, wk.yaw, wk.sp > 0.15 ? "walk" : "idle", wk.sp);
       // suitcase towed behind on the right: it follows, it doesn't snap round when they turn
-      const fx = -Math.sin(wk.yaw), fz = -Math.cos(wk.yaw), rx = Math.cos(wk.yaw), rz = -Math.sin(wk.yaw);
-      const tx = wk.x - fx * 0.55 + rx * 0.3, tz = wk.z - fz * 0.55 + rz * 0.3;
+      const fx = -Math.sin(wk.yaw),
+        fz = -Math.cos(wk.yaw),
+        rx = Math.cos(wk.yaw),
+        rz = -Math.sin(wk.yaw);
+      const tx = wk.x - fx * 0.55 + rx * 0.3,
+        tz = wk.z - fz * 0.55 + rz * 0.3;
       const k = dt > 0 ? 1 - Math.exp(-dt * 9) : 0;
       if (Math.hypot(tx - wk.cx, tz - wk.cz) > 2.5) {
         wk.cx = tx;
@@ -740,7 +819,27 @@ export class TourBus {
 
   private walker(run: Run, i: number, x: number, z: number, yaw: number, prog: number): Walker {
     const key = `${run.h.id}:t${i}`;
-    const wk: Walker = { i, key, dest: this.destOf(i), v: this.speedOf(run, i), lat: this.latOf(i), phase: 1, prog, x, z, yaw, tx: x, tz: z, cx: x, cz: z, cyaw: yaw, best: prog, stall: 0, sp: 0, t0: Math.min(run.T, this.offTime(i)) };
+    const wk: Walker = {
+      i,
+      key,
+      dest: this.destOf(i),
+      v: this.speedOf(run, i),
+      lat: this.latOf(i),
+      phase: 1,
+      prog,
+      x,
+      z,
+      yaw,
+      tx: x,
+      tz: z,
+      cx: x,
+      cz: z,
+      cyaw: yaw,
+      best: prog,
+      stall: 0,
+      sp: 0,
+      t0: Math.min(run.T, this.offTime(i)),
+    };
     run.walkers[i] = wk;
     run.seat[i] = 1;
     const a = this.o.actors.get(key, "street", "tourist");
@@ -780,12 +879,16 @@ export class TourBus {
     const ahead = Math.min(path.total, wk.prog + 1.8);
     path.at(ahead, p4);
     const lat = wk.lat * clamp((path.total - ahead) / 6, 0, 1);
-    let tx = p4[0] - p4[3] * lat, tz = p4[1] + p4[2] * lat;
+    let tx = p4[0] - p4[3] * lat,
+      tz = p4[1] + p4[2] * lat;
     let sp = wk.v;
-    const fx = -Math.sin(wk.yaw), fz = -Math.cos(wk.yaw);
+    const fx = -Math.sin(wk.yaw),
+      fz = -Math.cos(wk.yaw);
     // someone right in front (another passenger, the player): step round them, don't walk through them
     const dodge = (ox: number, oz: number, slow: number) => {
-      const dx = ox - wk.x, dz = oz - wk.z, d = Math.hypot(dx, dz);
+      const dx = ox - wk.x,
+        dz = oz - wk.z,
+        d = Math.hypot(dx, dz);
       if (d > 1.3 || d < 1e-3) return;
       const along = (dx * fx + dz * fz) / d;
       if (along < 0.25) return;
@@ -815,12 +918,55 @@ export class TourBus {
     for (const run of this.runs.values()) {
       const c = run.coach;
       out.push({
-        id: run.h.id, T: run.T, coachDone: run.coachDone, seat: run.seat.join(""),
-        coach: c ? { s: c.s, v: c.v, phase: c.phase, door: c.door, x: c.x, y: c.y, z: c.z, yaw: c.yaw, pitch: c.pitch, hold: c.hold, blockedT: c.blockedT, blocker: c.blocker, free: c.free, bx: c.bx, bz: c.bz, want: this.profile(c) } : null,
-        walkers: run.walkers.filter(Boolean).map((q) => ({ i: q!.i, x: q!.x, z: q!.z, yaw: q!.yaw, v: q!.v, sp: q!.sp, prog: q!.prog, phase: q!.phase, total: q!.dest.path.total, dest: q!.dest.name })),
+        id: run.h.id,
+        T: run.T,
+        coachDone: run.coachDone,
+        seat: run.seat.join(""),
+        coach: c
+          ? {
+              s: c.s,
+              v: c.v,
+              phase: c.phase,
+              door: c.door,
+              x: c.x,
+              y: c.y,
+              z: c.z,
+              yaw: c.yaw,
+              pitch: c.pitch,
+              hold: c.hold,
+              blockedT: c.blockedT,
+              blocker: c.blocker,
+              free: c.free,
+              bx: c.bx,
+              bz: c.bz,
+              want: this.profile(c),
+            }
+          : null,
+        walkers: run.walkers.filter(Boolean).map((q) => ({
+          i: q!.i,
+          x: q!.x,
+          z: q!.z,
+          yaw: q!.yaw,
+          v: q!.v,
+          sp: q!.sp,
+          prog: q!.prog,
+          phase: q!.phase,
+          total: q!.dest.path.total,
+          dest: q!.dest.name,
+        })),
       });
     }
-    return { runs: out, stop: this.stop, total: this.path?.total, box: this.box, tIn: this.tIn[this.tIn.length - 1], tOut: this.tOut[this.tOut.length - 1], dests: this.dests.map((d) => ({ name: d.name, len: d.path.total, pts: d.path.pts })), stats: this.stats, depart: BUS_DEPART_T };
+    return {
+      runs: out,
+      stop: this.stop,
+      total: this.path?.total,
+      box: this.box,
+      tIn: this.tIn[this.tIn.length - 1],
+      tOut: this.tOut[this.tOut.length - 1],
+      dests: this.dests.map((d) => ({ name: d.name, len: d.path.total, pts: d.path.pts })),
+      stats: this.stats,
+      depart: BUS_DEPART_T,
+    };
   }
   /** the drive's pose at path distance s (tests) */
   poseAt(s: number): { x: number; y: number; z: number; yaw: number } {

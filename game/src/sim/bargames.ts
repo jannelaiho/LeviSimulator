@@ -23,31 +23,33 @@ export interface BarGameCommand {
 
 const DARTS_WIN = [
   "{vs} shakes your hand without a word. In Finland that's a standing ovation.",
-  "{vs} pays up. \"Beginner's luck.\" It is the third time he has said that tonight.",
+  '{vs} pays up. "Beginner\'s luck." It is the third time he has said that tonight.',
   "Game shot! {vs} stares at the board as if it owed him money. Now it owes you.",
 ];
 const DARTS_LOSE = [
-  "{vs} checks out and pockets the bet. \"Again?\" It is not a question, it's a business plan.",
-  "{vs} wins. \"The board leans a bit to the left,\" he says kindly. It doesn't.",
+  '{vs} checks out and pockets the bet. "Again?" It is not a question, it\'s a business plan.',
+  '{vs} wins. "The board leans a bit to the left," he says kindly. It doesn\'t.',
   "Game to {vs}. He has been practising since the Winter War.",
 ];
 const DARTS_QUIT = ["You hand the darts back mid-game. {vs} nods. Respect for knowing your limits, or something."];
 const DARTS_PRACTICE = ["{n} points of practice. The wall around the board has been practising too.", "Practice over: {n} points. The board survived. Mostly."];
 const ARM_WIN = [
-  "His hand hits the table. {vs} flexes his fingers: \"Hm.\" That's a whole compliment.",
+  'His hand hits the table. {vs} flexes his fingers: "Hm." That\'s a whole compliment.',
   "You win! {vs} orders you a beer with his other, still-working arm.",
-  "Down he goes. {vs}: \"I let you win.\" He did not let you win.",
+  'Down he goes. {vs}: "I let you win." He did not let you win.',
 ];
 const ARM_LOSE = [
-  "Your knuckles kiss the table. {vs}: \"Good try. For a tourist.\"",
+  'Your knuckles kiss the table. {vs}: "Good try. For a tourist."',
   "{vs} wins without spilling his beer. He was holding it in the other hand the whole time.",
-  "Slam. {vs} wipes the table where your hand was. \"Next.\"",
+  'Slam. {vs} wipes the table where your hand was. "Next."',
 ];
-const ARM_SPRAIN = ["Slam! Something in your wrist goes \"pling\". {vs}: \"Snow on it. Snow fixes everything.\""];
-const ARM_QUIT = ["You let go. {vs} shrugs: \"Smart. My cousin tried to finish once. He writes left-handed now.\""];
+const ARM_SPRAIN = ['Slam! Something in your wrist goes "pling". {vs}: "Snow on it. Snow fixes everything."'];
+const ARM_QUIT = ['You let go. {vs} shrugs: "Smart. My cousin tried to finish once. He writes left-handed now."'];
 
 function line(s: SimState, arr: string[], c: BarGameCommand): string {
-  return pick(s, arr).replace(/\{vs\}/g, c.vs || "The local").replace(/\{n\}/g, String(Math.round(c.n ?? 0)));
+  return pick(s, arr)
+    .replace(/\{vs\}/g, c.vs || "The local")
+    .replace(/\{n\}/g, String(Math.round(c.n ?? 0)));
 }
 
 export function applyBarGameCommand(s: SimState, c: BarGameCommand): void {

@@ -74,13 +74,30 @@ const DEFAULT_SPEC: FootSpec = { need: 3.5, heavy: true, heat: 2, h: 1.2 };
 export const footSpec = (k: KnockKind): FootSpec => FOOT[k] ?? DEFAULT_SPEC;
 
 /** what a move does to a prop (independent of what it does to people: kicks are good at bins) */
-const PROP_PUSH: Record<MoveId, number> = { jab: 1.1, cross: 1.4, hook: 1.9, haymaker: 2.6, shove: 2.8, lowkick: 2.2, pushkick: 3.4, dropkick: 5.2, stomp: 1.0 };
+const PROP_PUSH: Record<MoveId, number> = {
+  jab: 1.1,
+  cross: 1.4,
+  hook: 1.9,
+  haymaker: 2.6,
+  shove: 2.8,
+  lowkick: 2.2,
+  pushkick: 3.4,
+  dropkick: 5.2,
+  stomp: 1.0,
+};
 const RUNUP = 0.5;
 const isPunch = (m: string): boolean => m === "jab" || m === "cross" || m === "hook" || m === "haymaker" || m === "punch";
 
 const POW: Partial<Record<KnockKind, string[]>> = {
-  bench: ["CRACK!", "KRAK!"], bin: ["KOLINA!", "BONG!", "CLANG!"], snowman: ["POOF!", "FLUMPH!", "R.I.P. FROSTY"], sign: ["BOINNG!", "TWANG!"],
-  rack: ["KLANG!", "SKI-SPLOSION!"], fence: ["SNAP!", "CRACK!"], sledge: ["BONK!", "WHEE!"], heater: ["PLINK!", "BOINK!"], lamp: ["KLONK!"],
+  bench: ["CRACK!", "KRAK!"],
+  bin: ["KOLINA!", "BONG!", "CLANG!"],
+  snowman: ["POOF!", "FLUMPH!", "R.I.P. FROSTY"],
+  sign: ["BOINNG!", "TWANG!"],
+  rack: ["KLANG!", "SKI-SPLOSION!"],
+  fence: ["SNAP!", "CRACK!"],
+  sledge: ["BONK!", "WHEE!"],
+  heater: ["PLINK!", "BOINK!"],
+  lamp: ["KLONK!"],
 };
 const KID_CRY = ["Waaaah! My snowmaaan!", "*sobs* He had a NAME!", "ÄITIII! They broke Lumiukko!", "Why would you DO that?!"];
 const OWNER_SHOUT = ["Hey! HEY! That took us all morning!", "Perkele! The kids built that!", "Are you serious?! Vandal!", "I've got your face on my phone!"];
@@ -180,16 +197,19 @@ export class FootKnock {
   meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean {
     this.external = true;
     const dl = Math.hypot(dir.x, dir.z) || 1;
-    const ux = dir.x / dl, uz = dir.z / dl;
+    const ux = dir.x / dl,
+      uz = dir.z / dl;
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
     // (freeze) the run-up as our own watcher measured it (the recent speed: a shove has already braked you by the impact frame)
     if (kind in PROP_PUSH) impulse = Math.max(impulse, PROP_PUSH[kind as MoveId] + Math.max(this.runV, this.peakV) * RUNUP);
-    const tx = origin.x + ux * reach * 0.5, tz = origin.z + uz * reach * 0.5;
+    const tx = origin.x + ux * reach * 0.5,
+      tz = origin.z + uz * reach * 0.5;
     const r = reach * 0.5 + 0.15;
     const sm = this.snowmen.near2(tx, tz, r, SM)[0];
     if (sm) return this.hitBuilt(sm, ux, uz, impulse, kind, true);
-    let best: Knockable | null = null, bd = Infinity;
+    let best: Knockable | null = null,
+      bd = Infinity;
     for (const k of [...pp.near(tx, tz, r + 0.3, NEAR), ...pp.partial(tx, tz, r + 0.3, HALF)]) {
       const d = knockDist(k, tx, tz);
       if (d < r && d < bd) (bd = d), (best = k);
@@ -203,10 +223,12 @@ export class FootKnock {
     const pp = propPhysicsRegistry.current;
     if (!pp) return false;
     for (let d = 0.3; d <= reach + 1e-6; d += 0.15) {
-      const qx = x + fx * d, qz = z + fz * d;
+      const qx = x + fx * d,
+        qz = z + fz * d;
       const c = this.snowmen.near2(qx, qz, 0.2, SM)[0];
       if (c) return this.hitBuilt(c, fx, fz, imp, move, true);
-      for (const k of [...pp.near(qx, qz, 0.6, NEAR), ...pp.partial(qx, qz, 0.6, HALF)]) if (knockDist(k, qx, qz) < 0.2) return this.hitProp(k, fx, fz, imp, move, true);
+      for (const k of [...pp.near(qx, qz, 0.6, NEAR), ...pp.partial(qx, qz, 0.6, HALF)])
+        if (knockDist(k, qx, qz) < 0.2) return this.hitProp(k, fx, fz, imp, move, true);
     }
     return false;
   }
@@ -296,11 +318,18 @@ export class FootKnock {
   private consequences(kind: KnockKind, x: number, y: number, z: number, how: KnockHow, by: string, others: boolean, spd: number): void {
     const n = this.o.npcs;
     n.pow(how === "head" ? "POP!" : pick(POW[kind] ?? ["THUD!"]), x, y + 1.2, z, spd > 6);
-    audio.play(kind === "snowman" ? "land" : kind === "bin" || kind === "sign" || kind === "lamp" || kind === "heater" ? "clunk" : "thump", { x, y: y + 0.5, z }, { gain: 0.8 });
+    audio.play(
+      kind === "snowman" ? "land" : kind === "bin" || kind === "sign" || kind === "lamp" || kind === "heater" ? "clunk" : "thump",
+      { x, y: y + 0.5, z },
+      { gain: 0.8 },
+    );
     if (how === "head") this.stats.heads++;
     // who saw it
-    let kid: Body | null = null, adult: Body | null = null, seen = false;
-    let kd = 26, ad = 22;
+    let kid: Body | null = null,
+      adult: Body | null = null,
+      seen = false;
+    let kd = 26,
+      ad = 22;
     for (const b of n.bodies) {
       if (!b.role || b.role === "driver") continue;
       if (b.kind !== "person" && b.kind !== "kid" && b.kind !== "patrol" && b.kind !== "bouncer") continue;
@@ -331,7 +360,8 @@ export class FootKnock {
 
   private snowballHit(big: boolean, vx: number, vz: number, x: number, y: number, z: number): void {
     const v = Math.hypot(vx, vz) || 1;
-    const ux = vx / v, uz = vz / v;
+    const ux = vx / v,
+      uz = vz / v;
     const sm = this.snowmen.near2(x, z, 0.25, SM)[0];
     if (sm) {
       if (big && sm.down === 0 && sm.stage >= 3 && y > sm.y + this.snowmen.height(sm) * 0.7) {
@@ -402,7 +432,8 @@ export class FootKnock {
     if (ride?.riding) {
       const g = ride.gaitState();
       if (g.gait === "gallop" && g.v > 6.5) {
-        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
         if (this.sweepAt(p.x + fx * 1.1, p.z + fz * 1.1, 0.7, fx, fz, g.v * 0.8, Infinity)) this.stats.gallop++;
       }
       return;
@@ -418,7 +449,8 @@ export class FootKnock {
     }
     if (v < 1.5 && this.runV < 4.5) return;
     const sliding = p.mode === "crashed" || (p.mode === "ski" && (p.butt || v < 4.2));
-    const ux = v > 0.1 ? p.vx / v : -Math.sin(p.yaw), uz = v > 0.1 ? p.vz / v : -Math.cos(p.yaw);
+    const ux = v > 0.1 ? p.vx / v : -Math.sin(p.yaw),
+      uz = v > 0.1 ? p.vz / v : -Math.cos(p.yaw);
     if (sliding && downT <= 0 && v > 1.6) {
       if (this.sweepAt(p.x + ux * 0.35, p.z + uz * 0.35, 0.45, ux, uz, v * 0.9, 2.2)) {
         this.stats.slide++;
@@ -430,7 +462,8 @@ export class FootKnock {
       for (const c of this.snowmen.near2(p.x + ux * 0.4, p.z + uz * 0.4, 0.4, SM)) this.hitBuilt(c, ux, uz, v * 0.8, "ski", true);
     } else if (p.mode === "walk" && downT <= 0 && this.runV >= 5) {
       // sprinting into light things (the prop's solid stopped us: use the recent speed and where we face)
-      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
       if (this.sweepAt(p.x + fx * 0.4, p.z + fz * 0.4, 0.4, fx, fz, this.runV * 0.6, 2.2)) this.stats.run++;
     }
   }
@@ -462,7 +495,7 @@ export class FootKnock {
     const net = this.o.net;
     if (net && net.client.isOnline) {
       let fresh = false;
-      for (const id of net.remotes.map.keys()) if (!this.known.has(id)) (this.known.add(id), (fresh = true));
+      for (const id of net.remotes.map.keys()) if (!this.known.has(id)) this.known.add(id), (fresh = true);
       if (fresh) this.snowmen.announceAll();
     }
   }
@@ -472,8 +505,10 @@ export class FootKnock {
   private headlessSolids(s: SimState): void {
     const pp = propPhysicsRegistry.current;
     if (!pp) return;
-    const p = s.player, sol: number[] = [];
-    for (const k of pp.partial(p.x, p.z, 80, HALF)) if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") sol.push(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), 0, 0);
+    const p = s.player,
+      sol: number[] = [];
+    for (const k of pp.partial(p.x, p.z, 80, HALF))
+      if (k.kind === "snowman" && pp.stateOf(k.id) === "headless") sol.push(k.x, k.z, Math.max(0.25, Math.min(0.6, k.r * 0.85)), 0, 0);
     const sig = sol.map((v) => v.toFixed(2)).join(",");
     if (sig === this.headSig) return;
     this.headSig = sig;
@@ -503,9 +538,11 @@ export class FootKnock {
     const near = [...pp.near(p.x, p.z, 2.8, NEAR), ...pp.partial(p.x, p.z, 2.8, HALF)]; // beheaded / bent ones too
     for (const k of near) {
       // the closest point of the prop's centre line to us
-      let cx = k.x, cz = k.z;
+      let cx = k.x,
+        cz = k.z;
       if (k.hw > 0) {
-        const c = Math.cos(k.yaw), sn = Math.sin(k.yaw);
+        const c = Math.cos(k.yaw),
+          sn = Math.sin(k.yaw);
         const t = Math.max(-k.hw, Math.min(k.hw, (p.x - k.x) * c - (p.z - k.z) * sn));
         cx = k.x + c * t;
         cz = k.z - sn * t;
@@ -514,7 +551,8 @@ export class FootKnock {
     }
     for (const c of this.snowmen.near2(p.x, p.z, 2.8, SM)) TGT.push({ x: c.x, y: c.y, z: c.z, r: this.snowmen.radius(c), h: this.snowmen.height(c), ref: c });
     if (TGT.length === 0) return;
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
     const run = move === "dropkick" ? Math.max(0, p.vx * fx + p.vz * fz) * (MOVES.dropkick.post + MOVES.dropkick.pre) + 0.5 : 0;
     const h = sweep(move, p.x, p.y, p.z, p.yaw, TGT, { slow: b.swing?.slow ?? 1, advance: MOVES[move].lunge * 0.05 + run });
     const imp = PROP_PUSH[move] + this.runV * RUNUP;

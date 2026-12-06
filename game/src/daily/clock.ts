@@ -7,7 +7,16 @@ const TZ = "Europe/Helsinki";
 const DAY_MS = 86_400_000;
 let fmt: Intl.DateTimeFormat | null = null;
 try {
-  fmt = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric", hourCycle: "h23" });
+  fmt = new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "numeric",
+    second: "numeric",
+    hourCycle: "h23",
+  });
 } catch {
   fmt = null;
 }
@@ -17,7 +26,8 @@ export function helsinki(ms: number): { y: number; m: number; d: number; ofDay: 
   if (fmt) {
     const p: Record<string, number> = {};
     for (const x of fmt.formatToParts(new Date(ms))) if (x.type !== "literal") p[x.type] = Number(x.value);
-    if (p.year && p.month && p.day) return { y: p.year, m: p.month, d: p.day, ofDay: (((p.hour % 24) * 60 + p.minute) * 60 + p.second) * 1000 + (((ms % 1000) + 1000) % 1000) };
+    if (p.year && p.month && p.day)
+      return { y: p.year, m: p.month, d: p.day, ofDay: (((p.hour % 24) * 60 + p.minute) * 60 + p.second) * 1000 + (((ms % 1000) + 1000) % 1000) };
   }
   const t = new Date(ms + 2 * 3600_000);
   return { y: t.getUTCFullYear(), m: t.getUTCMonth() + 1, d: t.getUTCDate(), ofDay: ms + 2 * 3600_000 - Math.floor((ms + 2 * 3600_000) / DAY_MS) * DAY_MS };

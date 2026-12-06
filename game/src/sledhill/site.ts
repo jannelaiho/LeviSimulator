@@ -74,13 +74,15 @@ export function runoutAt(s: number, u: number): number {
 }
 /** Anywhere on the hill site (for NPC / loose-sled bookkeeping, the race, the patrol rules). */
 export function onSite(x: number, z: number, margin = 0): boolean {
-  const s = sOf(x, z), u = uOf(x, z);
+  const s = sOf(x, z),
+    u = uOf(x, z);
   return s > -16 - margin && s < BANK_S + 8 + margin && u > -20 - margin && u < 16 + margin;
 }
 
 /** Extra height of the kicker at (x, z) (m, 0 elsewhere): a ramp up over its first 5 m, a short drop at the lip. */
 export function bumpAt(x: number, z: number): number {
-  const s = sOf(x, z), u = uOf(x, z);
+  const s = sOf(x, z),
+    u = uOf(x, z);
   const k = KICKER;
   if (s < k.s0 || s > k.s1 || Math.abs(u - k.u) > k.hw) return 0;
   const across = Math.cos(((u - k.u) / k.hw) * Math.PI * 0.5);
@@ -93,7 +95,8 @@ export function bumpAt(x: number, z: number): number {
 export function fenceLines(): [number, number, number, number][] {
   const out: [number, number, number, number][] = [];
   for (const u of [FENCE_W, FENCE_MID, FENCE_E]) {
-    const a = toWorld(u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0, u), b = toWorld(u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1, u);
+    const a = toWorld(u === FENCE_MID ? FENCE_S0 + 1 : FENCE_S0, u),
+      b = toWorld(u === FENCE_MID ? FENCE_S1 - 6 : FENCE_S1, u);
     out.push([a.x, a.z, b.x, b.z]);
   }
   return out;
@@ -102,13 +105,15 @@ export function fenceLines(): [number, number, number, number][] {
 /** Straw bales: centre (world) + yaw, 1.9 x 0.9 m each. A curved row across the end of the run-out, two at each fence end. */
 export function bales(): { x: number; z: number; yaw: number }[] {
   const out: { x: number; z: number; yaw: number }[] = [];
-  const mid = (RUNOUT_U0 + RUNOUT_U1) / 2, half = (RUNOUT_U1 - RUNOUT_U0) / 2;
+  const mid = (RUNOUT_U0 + RUNOUT_U1) / 2,
+    half = (RUNOUT_U1 - RUNOUT_U0) / 2;
   for (let u = RUNOUT_U0 + 0.5; u <= RUNOUT_U1 - 0.4; u += 2.05) {
     const k = (u - mid) / half;
     const p = toWorld(BALES_S - k * k * 2.5, u);
     // tangent of the row in world x / z -> box yaw (local x = (cos yaw, -sin yaw), as queries.addBox / Object3D)
-    const ds = -2 * k * 2.5 / half;
-    const tx = D.x * ds + R.x, tz = D.z * ds + R.z;
+    const ds = (-2 * k * 2.5) / half;
+    const tx = D.x * ds + R.x,
+      tz = D.z * ds + R.z;
     out.push({ x: p.x, z: p.z, yaw: Math.atan2(-tz, tx) });
   }
   for (const u of [FENCE_W, FENCE_E]) {
@@ -121,10 +126,15 @@ export function bales(): { x: number; z: number; yaw: number }[] {
 /** Floodlight poles (world) + the spot each lights. */
 export function floods(): { x: number; z: number; tx: number; tz: number }[] {
   const pts: [number, number, number, number][] = [
-    [18, 9, 30, -1], [58, 9, 66, 0], [112, 15, 118, 3], [40, -16.5, 48, -6], [92, -16.5, 104, -5],
+    [18, 9, 30, -1],
+    [58, 9, 66, 0],
+    [112, 15, 118, 3],
+    [40, -16.5, 48, -6],
+    [92, -16.5, 104, -5],
   ];
   return pts.map(([s, u, ts, tu]) => {
-    const a = toWorld(s, u), b = toWorld(ts, tu);
+    const a = toWorld(s, u),
+      b = toWorld(ts, tu);
     return { x: a.x, z: a.z, tx: b.x, tz: b.z };
   });
 }
@@ -137,10 +147,11 @@ export function sledLights(heightAt: (x: number, z: number) => number): { x: num
 /** Circles the forest keeps clear (flat x, z, r triples, as Props.avoid): the whole site plus a margin. */
 export function sledClear(): number[] {
   const out: number[] = [];
-  for (let s = -18; s <= BANK_S + 8; s += 7) for (let u = -21; u <= 16; u += 7) {
-    const p = toWorld(s, u);
-    out.push(p.x, p.z, 6.5);
-  }
+  for (let s = -18; s <= BANK_S + 8; s += 7)
+    for (let u = -21; u <= 16; u += 7) {
+      const p = toWorld(s, u);
+      out.push(p.x, p.z, 6.5);
+    }
   return out;
 }
 

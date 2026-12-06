@@ -63,7 +63,10 @@ export class RoadNet {
       });
       this.roads.push({ kind: rd.kind, width: rd.width, pts, n, node });
       for (let i = 0; i < n - 1; i++) {
-        const ax = pts[i * 2], az = pts[i * 2 + 1], bx = pts[i * 2 + 2], bz = pts[i * 2 + 3];
+        const ax = pts[i * 2],
+          az = pts[i * 2 + 1],
+          bx = pts[i * 2 + 2],
+          bz = pts[i * 2 + 3];
         const len = Math.hypot(bx - ax, bz - az);
         if (len < 0.5) continue;
         const s = this.segR.length;
@@ -88,8 +91,10 @@ export class RoadNet {
   segmentsNear(x: number, z: number, radius: number, out: number[] = []): number[] {
     out.length = 0;
     const r2 = radius * radius;
-    const c0 = Math.floor((x - radius) / CELL), c1 = Math.floor((x + radius) / CELL);
-    const d0 = Math.floor((z - radius) / CELL), d1 = Math.floor((z + radius) / CELL);
+    const c0 = Math.floor((x - radius) / CELL),
+      c1 = Math.floor((x + radius) / CELL);
+    const d0 = Math.floor((z - radius) / CELL),
+      d1 = Math.floor((z + radius) / CELL);
     for (let cx = c0; cx <= c1; cx++)
       for (let cz = d0; cz <= d1; cz++) {
         const c = this.grid.get(cx * 100000 + cz);
@@ -101,15 +106,18 @@ export class RoadNet {
 
   segLen(c: Cursor): number {
     const p = this.roads[c.r].pts;
-    const a = c.i * 2, b = (c.i + c.dir) * 2;
+    const a = c.i * 2,
+      b = (c.i + c.dir) * 2;
     return Math.hypot(p[b] - p[a], p[b + 1] - p[a + 1]);
   }
 
   /** Writes [x, z, dirX, dirZ] of the cursor's position into out (on the centreline). */
   sample(c: Cursor, out: Float64Array | number[]): void {
     const p = this.roads[c.r].pts;
-    const a = c.i * 2, b = (c.i + c.dir) * 2;
-    const dx = p[b] - p[a], dz = p[b + 1] - p[a + 1];
+    const a = c.i * 2,
+      b = (c.i + c.dir) * 2;
+    const dx = p[b] - p[a],
+      dz = p[b + 1] - p[a + 1];
     const l = Math.hypot(dx, dz) || 1;
     const f = Math.min(1, c.t / l);
     out[0] = p[a] + dx * f;
@@ -140,7 +148,8 @@ export class RoadNet {
         let total = 0;
         const cands: number[] = [];
         for (let k = 0; k < ln.length; k += 2) {
-          const r2 = ln[k], i2 = ln[k + 1];
+          const r2 = ln[k],
+            i2 = ln[k + 1];
           const rr = this.roads[r2];
           const w = weight ? weight(rr.kind) : 1;
           if (w <= 0) continue;
@@ -182,7 +191,8 @@ export class RoadNet {
 
   /** Cursor at the start of segment s (random direction). */
   cursorAt(s: number, rng: Rng): Cursor {
-    const r = this.segR[s], i = this.segI[s];
+    const r = this.segR[s],
+      i = this.segI[s];
     const t = rng.next() * this.segL[s];
     if (rng.chance(0.5)) return { r, i, dir: 1, t };
     return { r, i: i + 1, dir: -1, t: this.segL[s] - t };
@@ -191,12 +201,18 @@ export class RoadNet {
   /** Nearest vertex cursor to a point (within radius), or null. */
   nearest(x: number, z: number, radius: number): Cursor | null {
     const segs = this.segmentsNear(x, z, radius + 50);
-    let best: Cursor | null = null, bd = radius * radius;
+    let best: Cursor | null = null,
+      bd = radius * radius;
     for (const s of segs) {
-      const r = this.segR[s], i = this.segI[s];
+      const r = this.segR[s],
+        i = this.segI[s];
       const p = this.roads[r].pts;
-      const ax = p[i * 2], az = p[i * 2 + 1], bx = p[i * 2 + 2], bz = p[i * 2 + 3];
-      const dx = bx - ax, dz = bz - az;
+      const ax = p[i * 2],
+        az = p[i * 2 + 1],
+        bx = p[i * 2 + 2],
+        bz = p[i * 2 + 3];
+      const dx = bx - ax,
+        dz = bz - az;
       const l2 = dx * dx + dz * dz || 1;
       const f = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
       const d = (ax + dx * f - x) ** 2 + (az + dz * f - z) ** 2;

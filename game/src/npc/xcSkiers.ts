@@ -92,7 +92,27 @@ export class XcSkiers {
         look.hair = new THREE.Color("#d6d4d0");
       }
     }
-    return { on: false, kind, skate: false, trail: 0, s: 0, dir: 1, cruise: 3, v: 0, u: 0, uWant: 0, x: 0, y: 0, z: 0, yaw: 0, tech: 1, look, an: newXcAnim(), sayT: 5, passT: 0 };
+    return {
+      on: false,
+      kind,
+      skate: false,
+      trail: 0,
+      s: 0,
+      dir: 1,
+      cruise: 3,
+      v: 0,
+      u: 0,
+      uWant: 0,
+      x: 0,
+      y: 0,
+      z: 0,
+      yaw: 0,
+      tech: 1,
+      look,
+      an: newXcAnim(),
+      sayT: 5,
+      passT: 0,
+    };
   }
 
   private respawn(sk: Sk, c: Ctx, evening: boolean): boolean {
@@ -184,7 +204,8 @@ export class XcSkiers {
     const t = this.net.trails[sk.trail];
     // grade along travel
     this.net.pointAt(sk.trail, sk.s, P);
-    const x0 = P.x, z0 = P.z;
+    const x0 = P.x,
+      z0 = P.z;
     const ahead = Math.min(t.len, Math.max(0, sk.s + sk.dir * 3));
     this.net.pointAt(sk.trail, ahead, P);
     const run = Math.hypot(P.x - x0, P.z - z0) || 1;
@@ -192,8 +213,10 @@ export class XcSkiers {
     let target = sk.cruise * Math.max(0.3, 1 - grade * 4.5);
     if (grade < -0.03) target = Math.min(13, sk.cruise + -grade * 60);
     // the player in the way: shout "Latu!" and step round (or wait behind for a moment)
-    const fx = sk.dir * P.tx, fz = sk.dir * P.tz;
-    const dx = this.player.x - sk.x, dz = this.player.z - sk.z;
+    const fx = sk.dir * P.tx,
+      fz = sk.dir * P.tz;
+    const dx = this.player.x - sk.x,
+      dz = this.player.z - sk.z;
     const along = dx * fx + dz * fz;
     const side = Math.abs(dx * -fz + dz * fx);
     sk.sayT -= dt;
@@ -227,7 +250,18 @@ export class XcSkiers {
       sk.v *= 0.3;
     }
     sk.u += (sk.uWant - sk.u) * Math.min(1, dt * 1.5);
-    sk.tech = grade > 0.12 ? 4 : grade < -0.04 && sk.v > 6 ? 5 : grade < -0.02 ? 0 : sk.skate ? 3 : sk.kind === "local" && grade < 0.03 && Math.sin(sk.s * 0.02) > 0.3 ? 2 : 1;
+    sk.tech =
+      grade > 0.12
+        ? 4
+        : grade < -0.04 && sk.v > 6
+          ? 5
+          : grade < -0.02
+            ? 0
+            : sk.skate
+              ? 3
+              : sk.kind === "local" && grade < 0.03 && Math.sin(sk.s * 0.02) > 0.3
+                ? 2
+                : 1;
     this.place(sk);
   }
 
@@ -273,7 +307,22 @@ export class XcSkiers {
     if (lod < 0) return;
     const per = Math.max(0.5, Math.min(1.15, 1.45 - 0.13 * sk.v)) * (sk.tech === 2 ? 1.3 : 1);
     const ph = xcAdvance(sk.an, sk.tech, per, dt);
-    xcPose(POSE, sk.an, { tech: sk.tech, phase: ph, lean: 0, slopePitch: 0, speed: sk.v, time: c.time, seed: sk.look.seed ?? 0.5, sink: 0, tired: sk.kind === "tourist" ? 0.5 : 0 }, dt);
+    xcPose(
+      POSE,
+      sk.an,
+      {
+        tech: sk.tech,
+        phase: ph,
+        lean: 0,
+        slopePitch: 0,
+        speed: sk.v,
+        time: c.time,
+        seed: sk.look.seed ?? 0.5,
+        sink: 0,
+        tired: sk.kind === "tourist" ? 0.5 : 0,
+      },
+      dt,
+    );
     c.batch.add(sk.x, sk.y, sk.z, sk.yaw, POSE, sk.look, lod);
   }
 

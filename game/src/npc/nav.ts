@@ -18,7 +18,10 @@ export class GridNav {
   private runs = 0;
   private frame = -1;
 
-  constructor(private world: World, private radius = 0.5) {}
+  constructor(
+    private world: World,
+    private radius = 0.5,
+  ) {}
 
   private isBlocked(ix: number, iz: number): boolean {
     const k = key(ix, iz);
@@ -55,8 +58,10 @@ export class GridNav {
     }
     if (this.runs >= 3) return null; // spread the cost over frames
     this.runs++;
-    const sx = Math.floor(ax / CELL), sz = Math.floor(az / CELL);
-    let gx = Math.floor(bx / CELL), gz = Math.floor(bz / CELL);
+    const sx = Math.floor(ax / CELL),
+      sz = Math.floor(az / CELL);
+    let gx = Math.floor(bx / CELL),
+      gz = Math.floor(bz / CELL);
     // goal inside a footprint (player at a door): use the nearest free cell
     if (this.isBlocked(gx, gz)) {
       let found = false;
@@ -77,7 +82,8 @@ export class GridNav {
     const g = new Map<number, number>();
     const from = new Map<number, number>();
     const h = (ix: number, iz: number) => {
-      const dx = Math.abs(ix - gx), dz = Math.abs(iz - gz);
+      const dx = Math.abs(ix - gx),
+        dz = Math.abs(iz - gz);
       return Math.max(dx, dz) + 0.414 * Math.min(dx, dz);
     };
     const push = (f: number, k: number) => {
@@ -97,7 +103,8 @@ export class GridNav {
         open[0] = last;
         let i = 0;
         for (;;) {
-          const l = i * 2 + 1, r = l + 1;
+          const l = i * 2 + 1,
+            r = l + 1;
           let m = i;
           if (l < open.length && open[l][0] < open[m][0]) m = l;
           if (r < open.length && open[r][0] < open[m][0]) m = r;
@@ -112,7 +119,8 @@ export class GridNav {
     g.set(sk, 0);
     push(h(sx, sz), sk);
     let n = 0;
-    let best = sk, bestH = h(sx, sz);
+    let best = sk,
+      bestH = h(sx, sz);
     while (open.length && n++ < maxNodes) {
       const [, k] = pop();
       if (k === gk) {
@@ -120,7 +128,8 @@ export class GridNav {
         bestH = 0;
         break;
       }
-      const ix = Math.floor(k / 65536) - OFF, iz = (k % 65536) - OFF;
+      const ix = Math.floor(k / 65536) - OFF,
+        iz = (k % 65536) - OFF;
       const gc = g.get(k)!;
       const hh = h(ix, iz);
       if (hh < bestH) {
@@ -130,7 +139,8 @@ export class GridNav {
       for (let dx = -1; dx <= 1; dx++)
         for (let dz = -1; dz <= 1; dz++) {
           if (!dx && !dz) continue;
-          const nx = ix + dx, nz = iz + dz;
+          const nx = ix + dx,
+            nz = iz + dz;
           if (this.isBlocked(nx, nz)) continue;
           if (dx && dz && (this.isBlocked(ix + dx, iz) || this.isBlocked(ix, iz + dz))) continue;
           const nk = key(nx, nz);

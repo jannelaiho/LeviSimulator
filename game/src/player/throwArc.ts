@@ -10,14 +10,15 @@ import { LOOT_THROW_DRAG, LOOT_THROW_SPEED } from "../loot/defs"; // (loot)
 
 export const PROJ_G = 9.81;
 export const THROW_DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009, ...LOOT_THROW_DRAG }; // (loot)
-export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : (LOOT_THROW_SPEED as Partial<Record<WeaponId, number>>)[w] ?? 14); // (loot) pebbles fly fast
+export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : ((LOOT_THROW_SPEED as Partial<Record<WeaponId, number>>)[w] ?? 14)); // (loot) pebbles fly fast
 
 /** Launch velocity for a throw of `w` from `from` facing `yaw`, aimed at `target` (aim assist) if any. */
 export function throwVelocity(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, out: THREE.Vector3): THREE.Vector3 {
   const speed = throwSpeed(w);
   const k = THROW_DRAG[w] ?? 0.01;
   if (target) {
-    const dx = target.x - from.x, dz = target.z - from.z;
+    const dx = target.x - from.x,
+      dz = target.z - from.z;
     const d = Math.hypot(dx, dz) || 1;
     // flight time with drag slowing the horizontal speed: d = ln(1 + k v t) / k
     const t = Math.max(0.15, (Math.exp(k * d) - 1) / (k * speed));
@@ -37,7 +38,10 @@ export class ThrowArc {
   private ring: THREE.Mesh;
   private group = new THREE.Group();
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.055, 6, 4), mat, DOTS);
     this.dots.frustumCulled = false;
@@ -60,9 +64,12 @@ export class ThrowArc {
     const k = THROW_DRAG[w] ?? 0.01;
     P.copy(from);
     const m = new THREE.Matrix4();
-    let n = 0, t = 0, landed = false;
+    let n = 0,
+      t = 0,
+      landed = false;
     // a dot every ~0.06 s of flight, marching slowly along the arc so it reads as a path
-    const spacing = 0.06, offset = (time * 0.12) % spacing;
+    const spacing = 0.06,
+      offset = (time * 0.12) % spacing;
     let next = offset;
     while (t < 4 && n < DOTS) {
       const sp = V.length();

@@ -12,10 +12,26 @@
 import type { Bank, DrumId, InstId, SampleId } from "./bank";
 
 export type GenreId =
-  | "schlager" | "humppa" | "polka" | "tango" | "eurodance" | "techno" | "house" | "lounge" | "jazz" | "muzak"
-  | "rockpub" | "boogie" | "metal" | "karaoke" | "reggae" | "latin"
+  | "schlager"
+  | "humppa"
+  | "polka"
+  | "tango"
+  | "eurodance"
+  | "techno"
+  | "house"
+  | "lounge"
+  | "jazz"
+  | "muzak"
+  | "rockpub"
+  | "boogie"
+  | "metal"
+  | "karaoke"
+  | "reggae"
+  | "latin"
   | "jenkka" // (congamusic) the conga line's own tune
-  | "ambient" | "joulu" | "iskelma"; // (radio) Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
+  | "ambient"
+  | "joulu"
+  | "iskelma"; // (radio) Lapland ambient, Christmas-style shuffle, Finnish schlager ballad (src/radio)
 
 export type SectionKind = "count" | "intro" | "verse" | "chorus" | "break" | "solo" | "outro";
 export interface Section {
@@ -152,11 +168,17 @@ const liveFill = (b: Bar) => {
   if (!s.live || !b.fill) return false;
   const k = b.r();
   if (k < 0.4) {
-    b.d("snare", 12, 0.8); b.d("snare", 13, 0.6); b.d("tomHi", 14, 0.8); b.d("tomLo", 15, 0.9);
+    b.d("snare", 12, 0.8);
+    b.d("snare", 13, 0.6);
+    b.d("tomHi", 14, 0.8);
+    b.d("tomLo", 15, 0.9);
   } else if (k < 0.75) {
     for (let i = 8; i < 16; i++) b.d(i < 12 ? "snare" : i < 14 ? "tomHi" : "tomLo", i, 0.5 + 0.06 * (i - 8));
   } else {
-    b.d("tomHi", 12, 0.8); b.d("tomHi", 13, 0.7); b.d("tomLo", 14, 0.8); b.d("tomLo", 15, 0.8);
+    b.d("tomHi", 12, 0.8);
+    b.d("tomHi", 13, 0.7);
+    b.d("tomLo", 14, 0.8);
+    b.d("tomLo", 15, 0.8);
   }
   return true;
 };
@@ -179,23 +201,49 @@ const crashOnFirst = (b: Bar, vel = 0.7) => {
 const G: Record<GenreId, Genre> = {
   // après-ski party: four on the floor, disco octave bass, off-beat accordion / brass, sing-along tune
   schlager: {
-    name: "Après-ski schlager", bpm: [118, 132], minor: 0.1, phrase: 8,
-    progs: [[0, 4, 5, 3], [0, 3, 4, 0], [0, 3, 0, 4], [5, 3, 0, 4], [0, 4, 3, 4], [0, 0, 3, 4]],
-    progsMinor: [[0, 5, 2, 6], [0, 3, 4, 0]],
-    leads: ["accordion", "brass", "leadSaw", "clarinet"], chords: ["accordion", "organ", "brass", "piano"], basses: ["bassSynth", "bassFinger", "tuba"], pads: ["strings"],
-    dens: [0.45, 0.6], reg: 67, trim: 0.6, gap: 3.5, len: [130, 200],
+    name: "Après-ski schlager",
+    bpm: [118, 132],
+    minor: 0.1,
+    phrase: 8,
+    progs: [
+      [0, 4, 5, 3],
+      [0, 3, 4, 0],
+      [0, 3, 0, 4],
+      [5, 3, 0, 4],
+      [0, 4, 3, 4],
+      [0, 0, 3, 4],
+    ],
+    progsMinor: [
+      [0, 5, 2, 6],
+      [0, 3, 4, 0],
+    ],
+    leads: ["accordion", "brass", "leadSaw", "clarinet"],
+    chords: ["accordion", "organ", "brass", "piano"],
+    basses: ["bassSynth", "bassFinger", "tuba"],
+    pads: ["strings"],
+    dens: [0.45, 0.6],
+    reg: 67,
+    trim: 0.6,
+    gap: 3.5,
+    len: [130, 200],
     bar(b) {
-      const s = b.song, e = b.sec.energy, kind = b.sec.kind;
+      const s = b.song,
+        e = b.sec.energy,
+        kind = b.sec.kind;
       if (ending(b, s.chord)) return;
       crashOnFirst(b);
       if (kind !== "break" || b.k >= b.len - 2) for (let i = 0; i < 16; i += 4) b.d("kick", i, 1);
-      if (e >= 2) { b.d(s.v & 1 ? "clap" : "snare", 4, 0.8); b.d(s.v & 1 ? "clap" : "snare", 12, 0.8); }
+      if (e >= 2) {
+        b.d(s.v & 1 ? "clap" : "snare", 4, 0.8);
+        b.d(s.v & 1 ? "clap" : "snare", 12, 0.8);
+      }
       if (kind === "chorus") for (let i = 0; i < 16; i += 2) b.d("tamb", i, i % 4 ? 0.7 : 0.4);
       for (let i = 2; i < 16; i += 4) b.d("hatO", i, e >= 2 ? 0.7 : 0.4);
       if (kind !== "intro" || b.k >= 2)
         for (let i = 0; i < 16; i += 2) {
-          if (s.bass === "tuba") { if (i % 4 === 0) b.n("tuba", i, i % 8 ? b.root + 7 : b.root, 2, 1); }
-          else b.n(s.bass, i, i % 4 ? b.root + 12 : b.root, 1.6, i % 4 ? 0.75 : 1);
+          if (s.bass === "tuba") {
+            if (i % 4 === 0) b.n("tuba", i, i % 8 ? b.root + 7 : b.root, 2, 1);
+          } else b.n(s.bass, i, i % 4 ? b.root + 12 : b.root, 1.6, i % 4 ? 0.75 : 1);
         }
       if (e >= 1) for (let i = 2; i < 16; i += 4) b.c(s.chord, i, 1.5, 0.75);
       if (kind === "chorus" && s.pad) b.c(s.pad, 0, 16, 0.35);
@@ -206,21 +254,44 @@ const G: Record<GenreId, Genre> = {
   },
   // humppa: fast two-beat, bass on 1 & 3, chord + snare on 2 & 4, clarinet / accordion runs
   humppa: {
-    name: "Humppa", bpm: [176, 200], minor: 0.25, phrase: 8,
-    progs: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0], [0, 0, 3, 3, 4, 4, 0, 0]],
-    progsMinor: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0]],
-    leads: ["clarinet", "accordion", "brass"], chords: ["accordion", "piano"], basses: ["bassUpright", "tuba"],
-    dens: [0.6, 0.75], reg: 67, trim: 1.13, gap: 3, len: [120, 170],
+    name: "Humppa",
+    bpm: [176, 200],
+    minor: 0.25,
+    phrase: 8,
+    progs: [
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0],
+      [0, 0, 3, 3, 4, 4, 0, 0],
+    ],
+    progsMinor: [
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0],
+    ],
+    leads: ["clarinet", "accordion", "brass"],
+    chords: ["accordion", "piano"],
+    basses: ["bassUpright", "tuba"],
+    dens: [0.6, 0.75],
+    reg: 67,
+    trim: 1.13,
+    gap: 3,
+    len: [120, 170],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
       crashOnFirst(b, 0.5);
-      b.d("kickSoft", 0, 0.9); b.d("kickSoft", 8, 0.8);
-      b.d("snare", 4, 0.55); b.d("snare", 12, 0.55);
-      b.d("hatC", 4, 0.5); b.d("hatC", 12, 0.5);
+      b.d("kickSoft", 0, 0.9);
+      b.d("kickSoft", 8, 0.8);
+      b.d("snare", 4, 0.55);
+      b.d("snare", 12, 0.55);
+      b.d("hatC", 4, 0.5);
+      b.d("hatC", 12, 0.5);
       b.n(s.bass, 0, b.root, 3, 1);
       b.n(s.bass, 8, b.r() < 0.6 ? b.root + 7 : b.root - 5, 3, 0.9);
-      if (kind !== "intro" || b.k >= 1) { b.c(s.chord, 4, 2.5, 0.8); b.c(s.chord, 12, 2.5, 0.8); }
+      if (kind !== "intro" || b.k >= 1) {
+        b.c(s.chord, 4, 2.5, 0.8);
+        b.c(s.chord, 12, 2.5, 0.8);
+      }
       if (kind !== "break") b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
       else for (let i = 0; i < 16; i += 2) b.n(s.lead, i, b.sc((i / 2) % 5, 72), 1.8, 0.6);
       if (b.fill && kind !== "outro") fillSnare(b, 13, "snareSoft");
@@ -228,53 +299,129 @@ const G: Record<GenreId, Genre> = {
   },
   // accordion polka: oom-pah tuba on 8ths, accordion chords on the off-beats, accordion melody
   polka: {
-    name: "Accordion polka", bpm: [108, 126], minor: 0.15, phrase: 8,
-    progs: [[0, 4, 4, 0], [0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0]],
-    leads: ["accordion", "clarinet"], chords: ["accordion"], basses: ["tuba", "bassUpright"],
-    dens: [0.7, 0.8], reg: 69, trim: 1.3, gap: 3, len: [110, 160],
+    name: "Accordion polka",
+    bpm: [108, 126],
+    minor: 0.15,
+    phrase: 8,
+    progs: [
+      [0, 4, 4, 0],
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0],
+    ],
+    leads: ["accordion", "clarinet"],
+    chords: ["accordion"],
+    basses: ["tuba", "bassUpright"],
+    dens: [0.7, 0.8],
+    reg: 69,
+    trim: 1.3,
+    gap: 3,
+    len: [110, 160],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
       for (let i = 0; i < 16; i += 4) b.n(s.bass, i, i % 8 ? b.root + 7 : b.root, 1.8, 1);
-      for (let i = 2; i < 16; i += 4) { b.c(s.chord, i, 1.2, 0.7); b.d("snareSoft", i, 0.5); }
-      b.d("kickSoft", 0, 0.6); b.d("kickSoft", 8, 0.5);
+      for (let i = 2; i < 16; i += 4) {
+        b.c(s.chord, i, 1.2, 0.7);
+        b.d("snareSoft", i, 0.5);
+      }
+      b.d("kickSoft", 0, 0.6);
+      b.d("kickSoft", 8, 0.5);
       if (kind !== "intro") b.mel("accordion", 0.9, kind === "chorus" ? 12 : 5);
       if (kind === "chorus") for (let i = 0; i < 16; i += 4) b.d("tamb", i + 2, 0.5);
     },
   },
   // Finnish-tango-ish: minor, habanera bass, staccato chords, a wistful accordion / strings line
   tango: {
-    name: "Tango", bpm: [100, 120], minor: 0.9, phrase: 8,
-    progs: [[0, 3, 4, 0], [0, 5, 3, 4]],
-    progsMinor: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0], [0, 6, 5, 4], [0, 3, 6, 2, 5, 3, 4, 4]],
-    leads: ["accordion", "strings", "clarinet"], chords: ["piano", "accordion"], basses: ["bassUpright"], pads: ["strings"],
-    dens: [0.4, 0.5], reg: 67, trim: 1.54, gap: 4, len: [120, 180],
+    name: "Tango",
+    bpm: [100, 120],
+    minor: 0.9,
+    phrase: 8,
+    progs: [
+      [0, 3, 4, 0],
+      [0, 5, 3, 4],
+    ],
+    progsMinor: [
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0],
+      [0, 6, 5, 4],
+      [0, 3, 6, 2, 5, 3, 4, 4],
+    ],
+    leads: ["accordion", "strings", "clarinet"],
+    chords: ["piano", "accordion"],
+    basses: ["bassUpright"],
+    pads: ["strings"],
+    dens: [0.4, 0.5],
+    reg: 67,
+    trim: 1.54,
+    gap: 4,
+    len: [120, 180],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
       // habanera: dotted 8th + 16th + two 8ths
-      b.n(s.bass, 0, b.root, 2.6, 1); b.n(s.bass, 3, b.root + 7, 0.9, 0.7); b.n(s.bass, 4, b.root + 7, 1.8, 0.8); b.n(s.bass, 6, b.root + 12, 1.6, 0.7);
-      b.n(s.bass, 8, b.root, 2.6, 0.95); b.n(s.bass, 11, b.root + 7, 0.9, 0.7); b.n(s.bass, 12, b.root + 7, 1.8, 0.8); b.n(s.bass, 14, b.next, 1.6, 0.7);
-      b.c(s.chord, 0, 1.2, 0.9); b.c(s.chord, 4, 1, 0.6); b.c(s.chord, 8, 1.2, 0.85); b.c(s.chord, 12, 1, 0.6);
-      b.d("kickSoft", 0, 0.6); b.d("kickSoft", 8, 0.5);
-      if (b.sec.energy >= 2) { b.d("rim", 4, 0.4); b.d("rim", 12, 0.45); b.d("brush", 14, 0.5); }
+      b.n(s.bass, 0, b.root, 2.6, 1);
+      b.n(s.bass, 3, b.root + 7, 0.9, 0.7);
+      b.n(s.bass, 4, b.root + 7, 1.8, 0.8);
+      b.n(s.bass, 6, b.root + 12, 1.6, 0.7);
+      b.n(s.bass, 8, b.root, 2.6, 0.95);
+      b.n(s.bass, 11, b.root + 7, 0.9, 0.7);
+      b.n(s.bass, 12, b.root + 7, 1.8, 0.8);
+      b.n(s.bass, 14, b.next, 1.6, 0.7);
+      b.c(s.chord, 0, 1.2, 0.9);
+      b.c(s.chord, 4, 1, 0.6);
+      b.c(s.chord, 8, 1.2, 0.85);
+      b.c(s.chord, 12, 1, 0.6);
+      b.d("kickSoft", 0, 0.6);
+      b.d("kickSoft", 8, 0.5);
+      if (b.sec.energy >= 2) {
+        b.d("rim", 4, 0.4);
+        b.d("rim", 12, 0.45);
+        b.d("brush", 14, 0.5);
+      }
       if (kind === "chorus" && s.pad) b.c(s.pad, 0, 16, 0.3);
       if (kind !== "intro") b.mel(s.lead, 0.9, kind === "chorus" ? 12 : 0);
     },
   },
   // Euro dance: 4otf, off-beat octave bass, supersaw stabs, minor, big chorus lead, snare-roll build
   eurodance: {
-    name: "Euro dance", bpm: [132, 142], minor: 0.85, phrase: 8,
-    progs: [[0, 4, 5, 3], [5, 3, 0, 4]],
-    progsMinor: [[0, 5, 2, 6], [0, 6, 5, 6], [0, 3, 5, 4], [5, 6, 0, 0]],
-    leads: ["supersaw", "leadSquare", "leadSaw"], chords: ["supersaw", "piano"], basses: ["bassSynth"], pads: ["pad"],
-    dens: [0.45, 0.65], reg: 67, trim: 0.4, gap: 0.6, len: [150, 220],
+    name: "Euro dance",
+    bpm: [132, 142],
+    minor: 0.85,
+    phrase: 8,
+    progs: [
+      [0, 4, 5, 3],
+      [5, 3, 0, 4],
+    ],
+    progsMinor: [
+      [0, 5, 2, 6],
+      [0, 6, 5, 6],
+      [0, 3, 5, 4],
+      [5, 6, 0, 0],
+    ],
+    leads: ["supersaw", "leadSquare", "leadSaw"],
+    chords: ["supersaw", "piano"],
+    basses: ["bassSynth"],
+    pads: ["pad"],
+    dens: [0.45, 0.65],
+    reg: 67,
+    trim: 0.4,
+    gap: 0.6,
+    len: [150, 220],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       const brk = kind === "break";
       if (!brk || b.k < 1) for (let i = 0; i < 16; i += 4) b.d("kickBig", i, 1);
-      if (!brk) { b.d("clap", 4, 0.8); b.d("clap", 12, 0.8); }
-      for (let i = 0; i < 16; i++) if (i % 4 === 2) b.d("hatO", i, 0.6); else if (e >= 2) b.d("hatC", i, i % 2 ? 0.35 : 0.5);
+      if (!brk) {
+        b.d("clap", 4, 0.8);
+        b.d("clap", 12, 0.8);
+      }
+      for (let i = 0; i < 16; i++)
+        if (i % 4 === 2) b.d("hatO", i, 0.6);
+        else if (e >= 2) b.d("hatC", i, i % 2 ? 0.35 : 0.5);
       if (brk && b.fill) for (let i = 0; i < 16; i++) b.d("snare", i, 0.3 + i * 0.04);
       if (!brk) for (let i = 2; i < 16; i += 4) b.n(s.bass, i, b.root + (i === 14 && s.v & 1 ? 12 : 0), 1.7, 1);
       const stab = s.v & 2 ? [0, 3, 6, 10, 12] : [2, 6, 10, 13];
@@ -286,19 +433,48 @@ const G: Record<GenreId, Genre> = {
   },
   // techno: rolling 16th bass between the kicks, off-beat open hats, dub stabs, a pluck arp
   techno: {
-    name: "Techno", bpm: [124, 130], minor: 0.95, phrase: 8, harm: 4,
-    progs: [[0, 3]], progsMinor: [[0, 5], [0, 6], [0, 3], [0, 0, 5, 6]],
-    leads: ["pluck", "bell"], chords: ["supersaw", "organ"], basses: ["bassSynth", "bassSub"],
-    dens: [0.5, 0.5], reg: 72, trim: 0.46, gap: 0.5, len: [170, 240],
+    name: "Techno",
+    bpm: [124, 130],
+    minor: 0.95,
+    phrase: 8,
+    harm: 4,
+    progs: [[0, 3]],
+    progsMinor: [
+      [0, 5],
+      [0, 6],
+      [0, 3],
+      [0, 0, 5, 6],
+    ],
+    leads: ["pluck", "bell"],
+    chords: ["supersaw", "organ"],
+    basses: ["bassSynth", "bassSub"],
+    dens: [0.5, 0.5],
+    reg: 72,
+    trim: 0.46,
+    gap: 0.5,
+    len: [170, 240],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (kind !== "break") for (let i = 0; i < 16; i += 4) b.d("kickBig", i, 1);
-      if (e >= 2) { b.d("clap", 4, 0.5); b.d("clap", 12, 0.5); }
+      if (e >= 2) {
+        b.d("clap", 4, 0.5);
+        b.d("clap", 12, 0.5);
+      }
       for (let i = 2; i < 16; i += 4) b.d("hatO", i, 0.55);
       if (e >= 2) for (let i = 0; i < 16; i++) if (i % 4 !== 2) b.d("hatC", i, 0.22 + 0.1 * (i % 2));
-      if (s.v & 1) { b.d("rim", 3, 0.4); b.d("rim", 11, 0.35); b.d("rim", 14, 0.3); }
-      if (kind !== "intro" && kind !== "break") for (let i = 0; i < 16; i++) if (i % 4 && b.r() < 0.85) b.n(s.bass, i, b.root + (b.r() < 0.12 ? 12 : 0), 0.8, 0.85);
-      if (b.abs % 2 === 0 && kind !== "intro") { b.c(s.chord, 6, 2, 0.5); b.c(s.chord, 10, 1.5, 0.25); }
+      if (s.v & 1) {
+        b.d("rim", 3, 0.4);
+        b.d("rim", 11, 0.35);
+        b.d("rim", 14, 0.3);
+      }
+      if (kind !== "intro" && kind !== "break")
+        for (let i = 0; i < 16; i++) if (i % 4 && b.r() < 0.85) b.n(s.bass, i, b.root + (b.r() < 0.12 ? 12 : 0), 0.8, 0.85);
+      if (b.abs % 2 === 0 && kind !== "intro") {
+        b.c(s.chord, 6, 2, 0.5);
+        b.c(s.chord, 10, 1.5, 0.25);
+      }
       if (kind === "chorus" || kind === "solo" || kind === "break") {
         const arp = s.v & 2 ? [0, 3, 6, 8, 11, 14] : [0, 2, 4, 6, 8, 10, 12, 14];
         for (let j = 0; j < arp.length; j++) b.n(s.lead, arp[j], b.ch[(j * (s.v + 1)) % b.ch.length] + 12, 1.5, 0.45);
@@ -307,17 +483,41 @@ const G: Record<GenreId, Genre> = {
   },
   // house: piano chords on the off-beats, organ-ish bass, shaker
   house: {
-    name: "House", bpm: [120, 126], minor: 0.5, phrase: 8, sevenths: true,
-    progs: [[0, 5, 3, 4], [3, 4, 0, 5]], progsMinor: [[0, 6, 5, 6], [0, 3, 6, 2]],
-    leads: ["organ", "vibes"], chords: ["piano", "organ", "epiano"], basses: ["bassSynth", "bassSub"],
-    dens: [0.35, 0.5], reg: 72, trim: 0.6, gap: 0.5, len: [160, 220],
+    name: "House",
+    bpm: [120, 126],
+    minor: 0.5,
+    phrase: 8,
+    sevenths: true,
+    progs: [
+      [0, 5, 3, 4],
+      [3, 4, 0, 5],
+    ],
+    progsMinor: [
+      [0, 6, 5, 6],
+      [0, 3, 6, 2],
+    ],
+    leads: ["organ", "vibes"],
+    chords: ["piano", "organ", "epiano"],
+    basses: ["bassSynth", "bassSub"],
+    dens: [0.35, 0.5],
+    reg: 72,
+    trim: 0.6,
+    gap: 0.5,
+    len: [160, 220],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (kind !== "break") for (let i = 0; i < 16; i += 4) b.d("kick", i, 1);
-      b.d("clap", 4, 0.6); b.d("clap", 12, 0.6);
+      b.d("clap", 4, 0.6);
+      b.d("clap", 12, 0.6);
       for (let i = 2; i < 16; i += 4) b.d("hatO", i, 0.5);
       for (let i = 0; i < 16; i++) b.d("shaker", i, i % 2 ? 0.6 : 0.35);
-      if (kind !== "intro") { b.n(s.bass, 0, b.root, 1.5, 1); b.n(s.bass, 3, b.root + 12, 1, 0.6); b.n(s.bass, 6, b.root, 1.5, 0.9); b.n(s.bass, 10, b.root + 7, 1.5, 0.7); }
+      if (kind !== "intro") {
+        b.n(s.bass, 0, b.root, 1.5, 1);
+        b.n(s.bass, 3, b.root + 12, 1, 0.6);
+        b.n(s.bass, 6, b.root, 1.5, 0.9);
+        b.n(s.bass, 10, b.root + 7, 1.5, 0.7);
+      }
       const pat = s.v & 1 ? [2, 6, 10, 14] : [0, 3, 6, 10];
       if (kind !== "intro" || b.k >= b.len / 2) for (const i of pat) b.c(s.chord, i, 1.6, 0.6);
       if (kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, 12);
@@ -325,17 +525,42 @@ const G: Record<GenreId, Genre> = {
   },
   // bossa lounge: rim clave, shaker, dotted bass, syncopated e-piano comping, flute / vibes melody
   lounge: {
-    name: "Bossa lounge", bpm: [118, 136], minor: 0.35, phrase: 8, sevenths: true,
-    progs: [[0, 0, 1, 4], [1, 4, 0, 5], [3, 2, 1, 4], [0, 5, 1, 4]], progsMinor: [[0, 3, 6, 2], [3, 4, 0, 0]],
-    leads: ["flute", "vibes", "epiano"], chords: ["epiano", "gtrClean", "piano"], basses: ["bassUpright", "bassFinger"], pads: ["pad", "strings"],
-    dens: [0.35, 0.45], reg: 72, trim: 1.45, gap: 4, len: [130, 190],
+    name: "Bossa lounge",
+    bpm: [118, 136],
+    minor: 0.35,
+    phrase: 8,
+    sevenths: true,
+    progs: [
+      [0, 0, 1, 4],
+      [1, 4, 0, 5],
+      [3, 2, 1, 4],
+      [0, 5, 1, 4],
+    ],
+    progsMinor: [
+      [0, 3, 6, 2],
+      [3, 4, 0, 0],
+    ],
+    leads: ["flute", "vibes", "epiano"],
+    chords: ["epiano", "gtrClean", "piano"],
+    basses: ["bassUpright", "bassFinger"],
+    pads: ["pad", "strings"],
+    dens: [0.35, 0.45],
+    reg: 72,
+    trim: 1.45,
+    gap: 4,
+    len: [130, 190],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
-      b.n(s.bass, 0, b.root, 5, 0.95); b.n(s.bass, 6, b.root + 7, 2, 0.75); b.n(s.bass, 8, b.root + 7, 5, 0.85); b.n(s.bass, 14, b.next, 2, 0.75);
+      b.n(s.bass, 0, b.root, 5, 0.95);
+      b.n(s.bass, 6, b.root + 7, 2, 0.75);
+      b.n(s.bass, 8, b.root + 7, 5, 0.85);
+      b.n(s.bass, 14, b.next, 2, 0.75);
       for (const i of [0, 3, 6, 10, 12]) b.d("rim", i, 0.45);
       for (let i = 0; i < 16; i += 2) b.d("shaker", i, i % 4 ? 0.6 : 0.4);
-      b.d("kickSoft", 0, 0.5); b.d("kickSoft", 8, 0.4);
+      b.d("kickSoft", 0, 0.5);
+      b.d("kickSoft", 8, 0.4);
       const comp = s.v & 1 ? [0, 3, 6, 10, 13] : [2, 5, 8, 11, 14];
       for (const i of comp) b.c(s.chord, i, 2, 0.55);
       if (kind === "chorus" && s.pad) b.c(s.pad, 0, 16, 0.25);
@@ -344,37 +569,83 @@ const G: Record<GenreId, Genre> = {
   },
   // swing jazz trio: ride + feathered kick, walking bass, piano comping, vibes / piano lines
   jazz: {
-    name: "Swing trio", bpm: [104, 150], minor: 0.2, phrase: 8, sevenths: true, swing8: 0.32,
-    progs: [[1, 4, 0, 0], [0, 5, 1, 4], [2, 5, 1, 4], [0, 3, 1, 4]], progsMinor: [[0, 3, 1, 4], [0, 5, 1, 4]],
-    leads: ["vibes", "piano", "epiano"], chords: ["piano", "epiano"], basses: ["bassUpright"],
-    dens: [0.5, 0.6], reg: 72, trim: 1.56, gap: 4, len: [120, 180],
+    name: "Swing trio",
+    bpm: [104, 150],
+    minor: 0.2,
+    phrase: 8,
+    sevenths: true,
+    swing8: 0.32,
+    progs: [
+      [1, 4, 0, 0],
+      [0, 5, 1, 4],
+      [2, 5, 1, 4],
+      [0, 3, 1, 4],
+    ],
+    progsMinor: [
+      [0, 3, 1, 4],
+      [0, 5, 1, 4],
+    ],
+    leads: ["vibes", "piano", "epiano"],
+    chords: ["piano", "epiano"],
+    basses: ["bassUpright"],
+    dens: [0.5, 0.6],
+    reg: 72,
+    trim: 1.56,
+    gap: 4,
+    len: [120, 180],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
       for (const i of [0, 4, 6, 8, 12, 14]) b.d("ride", i, i % 4 ? 0.55 : 0.8);
-      b.d("hatPedal", 4, 0.7); b.d("hatPedal", 12, 0.7);
+      b.d("hatPedal", 4, 0.7);
+      b.d("hatPedal", 12, 0.7);
       if (b.r() < 0.3) b.d("snareSoft", pick(b.r, [6, 10, 14]), 0.35);
       for (let q = 0; q < 4; q++) {
         const n = q === 3 ? b.next + (b.r() < 0.5 ? 1 : -1) : q === 0 ? b.root : b.root + pick(b.r, q === 2 ? [7, 7, 4, 3] : [2, 3, 4, 5]);
         b.n(s.bass, q * 4, n, 3.6, q === 0 ? 1 : 0.8);
         b.d("kickSoft", q * 4, 0.15);
       }
-      const c1 = pick(b.r, [0, 2, 6]), c2 = pick(b.r, [8, 10, 14]);
-      b.c(s.chord, c1, 2.5, 0.55); b.c(s.chord, c2, 2, 0.45);
+      const c1 = pick(b.r, [0, 2, 6]),
+        c2 = pick(b.r, [8, 10, 14]);
+      b.c(s.chord, c1, 2.5, 0.55);
+      b.c(s.chord, c2, 2, 0.45);
       if (kind !== "intro") b.mel(s.lead, 0.7, kind === "chorus" || kind === "solo" ? 12 : 5);
     },
   },
   // shop / kiosk background: soft bossa-lite with vibes and pads
   muzak: {
-    name: "Muzak", bpm: [92, 108], minor: 0.1, phrase: 8, sevenths: true,
-    progs: [[0, 5, 3, 4], [0, 3, 1, 4], [3, 4, 2, 5]],
-    leads: ["vibes", "flute", "marimba"], chords: ["epiano", "pad"], basses: ["bassFinger", "bassSub"], pads: ["pad"],
-    dens: [0.35, 0.4], reg: 72, trim: 1.15, gap: 3, len: [120, 160],
+    name: "Muzak",
+    bpm: [92, 108],
+    minor: 0.1,
+    phrase: 8,
+    sevenths: true,
+    progs: [
+      [0, 5, 3, 4],
+      [0, 3, 1, 4],
+      [3, 4, 2, 5],
+    ],
+    leads: ["vibes", "flute", "marimba"],
+    chords: ["epiano", "pad"],
+    basses: ["bassFinger", "bassSub"],
+    pads: ["pad"],
+    dens: [0.35, 0.4],
+    reg: 72,
+    trim: 1.15,
+    gap: 3,
+    len: [120, 160],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord, "kickSoft")) return;
-      b.n(s.bass, 0, b.root, 5, 0.9); b.n(s.bass, 6, b.root + 7, 2, 0.6); b.n(s.bass, 8, b.root + 12, 4, 0.7); b.n(s.bass, 12, b.root + 7, 3, 0.6);
-      b.d("kickSoft", 0, 0.5); b.d("kickSoft", 10, 0.35); b.d("rim", 4, 0.3); b.d("rim", 12, 0.3);
+      b.n(s.bass, 0, b.root, 5, 0.9);
+      b.n(s.bass, 6, b.root + 7, 2, 0.6);
+      b.n(s.bass, 8, b.root + 12, 4, 0.7);
+      b.n(s.bass, 12, b.root + 7, 3, 0.6);
+      b.d("kickSoft", 0, 0.5);
+      b.d("kickSoft", 10, 0.35);
+      b.d("rim", 4, 0.3);
+      b.d("rim", 12, 0.3);
       for (let i = 0; i < 16; i += 2) b.d("shaker", i, 0.45);
       b.c(s.pad, 0, 16, 0.3);
       if (s.chord !== "pad") for (const i of [2, 6, 10, 14]) b.c(s.chord, i, 2, 0.4);
@@ -383,21 +654,53 @@ const G: Record<GenreId, Genre> = {
   },
   // rock pub: driving kit, eighth-note bass, power chords and chugs, organ / lead guitar
   rockpub: {
-    name: "Pub rock", bpm: [112, 148], minor: 0.35, phrase: 8,
-    progs: [[0, 3, 4, 3], [0, 4, 5, 3], [0, 6, 3, 0], [0, 3, 0, 4]], progsMinor: [[0, 5, 6, 0], [0, 6, 5, 6], [0, 3, 5, 4]],
-    leads: ["gtrLead", "organ", "gtrLead"], chords: ["gtrPower"], basses: ["bassFinger"], pads: ["organ"],
-    dens: [0.45, 0.55], reg: 67, trim: 0.68, gap: 4, len: [140, 200],
+    name: "Pub rock",
+    bpm: [112, 148],
+    minor: 0.35,
+    phrase: 8,
+    progs: [
+      [0, 3, 4, 3],
+      [0, 4, 5, 3],
+      [0, 6, 3, 0],
+      [0, 3, 0, 4],
+    ],
+    progsMinor: [
+      [0, 5, 6, 0],
+      [0, 6, 5, 6],
+      [0, 3, 5, 4],
+    ],
+    leads: ["gtrLead", "organ", "gtrLead"],
+    chords: ["gtrPower"],
+    basses: ["bassFinger"],
+    pads: ["organ"],
+    dens: [0.45, 0.55],
+    reg: 67,
+    trim: 0.68,
+    gap: 4,
+    len: [140, 200],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (ending(b, "gtrPower")) return;
       crashOnFirst(b, 0.8);
-      b.d("kick", 0, 1); b.d("kick", 8, 0.95); if (s.v & 1) b.d("kick", 10, 0.8); if (e >= 3) b.d("kick", 6, 0.7);
-      if (kind !== "intro" || b.k >= b.len / 2) { b.d("snare", 4, 0.95); b.d("snare", 12, 0.95); }
+      b.d("kick", 0, 1);
+      b.d("kick", 8, 0.95);
+      if (s.v & 1) b.d("kick", 10, 0.8);
+      if (e >= 3) b.d("kick", 6, 0.7);
+      if (kind !== "intro" || b.k >= b.len / 2) {
+        b.d("snare", 4, 0.95);
+        b.d("snare", 12, 0.95);
+      }
       for (let i = 0; i < 16; i += 2) b.d(e >= 3 ? "ride" : "hatC", i, i % 4 ? 0.55 : 0.8);
       for (let i = 0; i < 16; i += 2) b.n(s.bass, i, b.root, 1.7, i % 4 ? 0.8 : 1);
       const pr = b.ch[0] - 12; // power chords on the chord root
       if (kind === "verse" && !(s.v & 2)) for (let i = 0; i < 16; i += 2) b.n("gtrChug", i, pr - 12, 1.5, 0.7);
-      else { b.n("gtrPower", 0, pr - 12, 7, 0.85); b.n("gtrPower", 8, pr - 12, b.r() < 0.5 ? 7 : 3, 0.8); if (e >= 3) b.n("gtrPower", 14, pr - 12, 2, 0.7); }
+      else {
+        b.n("gtrPower", 0, pr - 12, 7, 0.85);
+        b.n("gtrPower", 8, pr - 12, b.r() < 0.5 ? 7 : 3, 0.8);
+        if (e >= 3) b.n("gtrPower", 14, pr - 12, 2, 0.7);
+      }
       if (kind === "chorus" && s.pad === "organ") b.c("organ", 0, 16, 0.3);
       if (kind === "chorus" || kind === "solo") b.mel(s.lead, 0.8, kind === "solo" ? 5 : 0);
       if (!liveFill(b) && b.fill && kind !== "outro") fillSnare(b, 12);
@@ -405,38 +708,81 @@ const G: Record<GenreId, Genre> = {
   },
   // shuffle boogie: 12-bar blues, piano left-hand boogie, swung kit
   boogie: {
-    name: "Boogie", bpm: [130, 156], minor: 0, phrase: 12, swing8: 0.33,
-    progs: [[0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4], [0, 3, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4]],
-    leads: ["piano", "brass", "gtrLead"], chords: ["piano", "organ", "brass"], basses: ["bassUpright", "bassFinger"],
-    dens: [0.55, 0.65], reg: 72, trim: 0.875, gap: 4, len: [120, 170],
+    name: "Boogie",
+    bpm: [130, 156],
+    minor: 0,
+    phrase: 12,
+    swing8: 0.33,
+    progs: [
+      [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4],
+      [0, 3, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4],
+    ],
+    leads: ["piano", "brass", "gtrLead"],
+    chords: ["piano", "organ", "brass"],
+    basses: ["bassUpright", "bassFinger"],
+    dens: [0.55, 0.65],
+    reg: 72,
+    trim: 0.875,
+    gap: 4,
+    len: [120, 170],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, s.chord)) return;
       crashOnFirst(b, 0.6);
-      b.d("kick", 0, 0.9); b.d("kick", 8, 0.8); b.d("snare", 4, 0.8); b.d("snare", 12, 0.85);
+      b.d("kick", 0, 0.9);
+      b.d("kick", 8, 0.8);
+      b.d("snare", 4, 0.8);
+      b.d("snare", 12, 0.85);
       for (let i = 0; i < 16; i += 2) b.d("hatC", i, i % 4 ? 0.5 : 0.7);
       const walk = [0, 4, 7, 9, 10, 9, 7, 4];
       for (let i = 0; i < 8; i++) b.n(s.bass, i * 2, b.root + walk[i], 1.8, i % 2 ? 0.75 : 0.95);
       for (let i = 0; i < 8; i++) b.n("piano", i * 2, b.root + 12 + walk[i], 1.6, 0.45);
-      if (s.chord !== "piano" && kind !== "intro") { b.c(s.chord, 2, 1.5, 0.55); b.c(s.chord, 10, 1.5, 0.55); }
+      if (s.chord !== "piano" && kind !== "intro") {
+        b.c(s.chord, 2, 1.5, 0.55);
+        b.c(s.chord, 10, 1.5, 0.55);
+      }
       if (kind !== "intro") b.mel(s.lead, 0.75, kind === "chorus" || kind === "solo" ? 12 : 5);
       if (!liveFill(b) && b.fill && kind !== "outro") fillSnare(b, 13);
     },
   },
   // "Lapland metal": double kick, chugging 16ths, power chords, lead guitar
   metal: {
-    name: "Lapland metal", bpm: [140, 168], minor: 1, phrase: 8,
-    progs: [[0, 5, 6, 0]], progsMinor: [[0, 0, 5, 6], [0, 5, 3, 4], [0, 6, 5, 4], [0, 1, 0, 6]],
-    leads: ["gtrLead"], chords: ["gtrPower"], basses: ["bassFinger"],
-    dens: [0.5, 0.6], reg: 67, trim: 0.45, gap: 4, len: [130, 180],
+    name: "Lapland metal",
+    bpm: [140, 168],
+    minor: 1,
+    phrase: 8,
+    progs: [[0, 5, 6, 0]],
+    progsMinor: [
+      [0, 0, 5, 6],
+      [0, 5, 3, 4],
+      [0, 6, 5, 4],
+      [0, 1, 0, 6],
+    ],
+    leads: ["gtrLead"],
+    chords: ["gtrPower"],
+    basses: ["bassFinger"],
+    dens: [0.5, 0.6],
+    reg: 67,
+    trim: 0.45,
+    gap: 4,
+    len: [130, 180],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (ending(b, "gtrPower", "kickBig")) return;
       crashOnFirst(b, 0.9);
       const pr = b.ch[0] - 24;
       if (e >= 3) for (let i = 0; i < 16; i++) b.d("kick", i, i % 2 ? 0.7 : 0.9);
-      else { b.d("kick", 0, 1); b.d("kick", 3, 0.8); b.d("kick", 8, 1); b.d("kick", 10, 0.8); }
-      b.d("snare", 4, 1); b.d("snare", 12, 1);
+      else {
+        b.d("kick", 0, 1);
+        b.d("kick", 3, 0.8);
+        b.d("kick", 8, 1);
+        b.d("kick", 10, 0.8);
+      }
+      b.d("snare", 4, 1);
+      b.d("snare", 12, 1);
       for (let i = 0; i < 16; i += 2) b.d(e >= 3 ? "ride" : "hatC", i, 0.6);
       for (let i = 0; i < 16; i++) {
         if (kind === "chorus" && i % 8 === 0) b.n("gtrPower", i, pr, 7.5, 0.9);
@@ -449,22 +795,51 @@ const G: Record<GenreId, Genre> = {
   },
   // karaoke backing track: pop / power ballad, piano + strings, a soft guide melody, a key change at the end
   karaoke: {
-    name: "Karaoke backing", bpm: [72, 112], minor: 0.3, phrase: 8,
-    progs: [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4], [0, 3, 5, 4]], progsMinor: [[0, 5, 2, 6], [0, 3, 6, 2]],
-    leads: ["bell", "vibes", "flute"], chords: ["piano", "epiano"], basses: ["bassFinger", "bassSynth"], pads: ["strings", "pad"],
-    dens: [0.4, 0.5], reg: 72, trim: 1.03, gap: 5, len: [130, 200],
+    name: "Karaoke backing",
+    bpm: [72, 112],
+    minor: 0.3,
+    phrase: 8,
+    progs: [
+      [0, 4, 5, 3],
+      [0, 5, 3, 4],
+      [5, 3, 0, 4],
+      [0, 3, 5, 4],
+    ],
+    progsMinor: [
+      [0, 5, 2, 6],
+      [0, 3, 6, 2],
+    ],
+    leads: ["bell", "vibes", "flute"],
+    chords: ["piano", "epiano"],
+    basses: ["bassFinger", "bassSynth"],
+    pads: ["strings", "pad"],
+    dens: [0.4, 0.5],
+    reg: 72,
+    trim: 1.03,
+    gap: 5,
+    len: [130, 200],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (ending(b, s.chord)) return;
       crashOnFirst(b, 0.6);
       if (e >= 2) {
-        b.d("kick", 0, 0.9); b.d("kick", 8, 0.8); if (s.v & 1) b.d("kick", 10, 0.6);
-        b.d("snare", 4, 0.75); b.d("snare", 12, 0.8);
+        b.d("kick", 0, 0.9);
+        b.d("kick", 8, 0.8);
+        if (s.v & 1) b.d("kick", 10, 0.6);
+        b.d("snare", 4, 0.75);
+        b.d("snare", 12, 0.8);
         for (let i = 0; i < 16; i += 2) b.d("hatC", i, 0.4);
       }
-      b.n(s.bass, 0, b.root, 7, 0.9); b.n(s.bass, 8, b.r() < 0.5 ? b.root : b.root + 7, 7, 0.8);
+      b.n(s.bass, 0, b.root, 7, 0.9);
+      b.n(s.bass, 8, b.r() < 0.5 ? b.root : b.root + 7, 7, 0.8);
       if (e <= 2) for (let i = 0; i < 16; i += 2) b.n(s.chord, i, b.ch[(i / 2) % b.ch.length] + (i >= 8 ? 12 : 0), 2.5, 0.5);
-      else { b.c(s.chord, 0, 6, 0.7); b.c(s.chord, 6, 2, 0.5); b.c(s.chord, 8, 7, 0.65); }
+      else {
+        b.c(s.chord, 0, 6, 0.7);
+        b.c(s.chord, 6, 2, 0.5);
+        b.c(s.chord, 8, 7, 0.65);
+      }
       if ((kind === "chorus" || kind === "solo") && s.pad) b.c(s.pad, 0, 16, 0.35);
       if (kind !== "intro") b.mel(s.lead, 0.5, 5);
       if (b.fill && e >= 2 && kind !== "outro") fillSnare(b, 12, "snareSoft");
@@ -472,41 +847,101 @@ const G: Record<GenreId, Genre> = {
   },
   // reggae one-drop: kick + rim on 3, guitar skank on the off-beats, organ bubble, melodic bass
   reggae: {
-    name: "Reggae", bpm: [72, 84], minor: 0.4, phrase: 8, swing16: 0.2,
-    progs: [[0, 3, 0, 4], [0, 4, 5, 3], [0, 3, 4, 3]], progsMinor: [[0, 3, 0, 3], [0, 6, 5, 6]],
-    leads: ["accordion", "flute", "organ"], chords: ["gtrMute"], basses: ["bassSub", "bassFinger"],
-    dens: [0.35, 0.45], reg: 67, trim: 1.34, gap: 4, len: [140, 200],
+    name: "Reggae",
+    bpm: [72, 84],
+    minor: 0.4,
+    phrase: 8,
+    swing16: 0.2,
+    progs: [
+      [0, 3, 0, 4],
+      [0, 4, 5, 3],
+      [0, 3, 4, 3],
+    ],
+    progsMinor: [
+      [0, 3, 0, 3],
+      [0, 6, 5, 6],
+    ],
+    leads: ["accordion", "flute", "organ"],
+    chords: ["gtrMute"],
+    basses: ["bassSub", "bassFinger"],
+    dens: [0.35, 0.45],
+    reg: 67,
+    trim: 1.34,
+    gap: 4,
+    len: [140, 200],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, "organ", "kickSoft")) return;
-      b.d("kick", 8, 0.9); b.d("rim", 8, 0.7);
+      b.d("kick", 8, 0.9);
+      b.d("rim", 8, 0.7);
       for (let i = 0; i < 16; i += 2) b.d("hatC", i, i % 4 ? 0.4 : 0.25);
       if (b.fill && kind !== "outro") b.d("snare", 14, 0.5);
       // skank on beats 2 and 4 + organ bubble
-      b.c("gtrMute", 4, 1, 0.8); b.c("gtrMute", 12, 1, 0.8);
+      b.c("gtrMute", 4, 1, 0.8);
+      b.c("gtrMute", 12, 1, 0.8);
       if (kind !== "intro") for (const i of [2, 3, 6, 7, 10, 11, 14, 15]) b.n("organ", i, b.ch[i % b.ch.length], 0.8, i % 2 ? 0.3 : 0.45);
-      const bl = s.v & 1 ? [[0, 0, 3], [3, 7, 1], [6, 12, 2], [10, 7, 2], [12, 5, 2]] : [[2, 0, 2], [4, 0, 1], [6, 7, 2], [10, 12, 3], [14, 10, 2]];
+      const bl =
+        s.v & 1
+          ? [
+              [0, 0, 3],
+              [3, 7, 1],
+              [6, 12, 2],
+              [10, 7, 2],
+              [12, 5, 2],
+            ]
+          : [
+              [2, 0, 2],
+              [4, 0, 1],
+              [6, 7, 2],
+              [10, 12, 3],
+              [14, 10, 2],
+            ];
       for (const [st, iv, l] of bl) b.n(s.bass, st, b.root + iv, l, 0.95);
       if (kind === "chorus" || kind === "solo" || kind === "verse") b.mel(s.lead, 0.7, kind === "chorus" ? 12 : 5);
     },
   },
   // latin / cumbia: son clave, congas, guiro-ish shaker, piano montuno, anticipated bass
   latin: {
-    name: "Latin", bpm: [92, 108], minor: 0.45, phrase: 8,
-    progs: [[0, 3, 4, 3], [0, 4, 4, 0], [0, 3, 4, 0]], progsMinor: [[0, 3, 4, 0], [0, 6, 5, 4]],
-    leads: ["flute", "brass", "marimba"], chords: ["piano", "marimba"], basses: ["bassUpright", "bassFinger"],
-    dens: [0.5, 0.6], reg: 72, trim: 1.64, gap: 4, len: [130, 190],
+    name: "Latin",
+    bpm: [92, 108],
+    minor: 0.45,
+    phrase: 8,
+    progs: [
+      [0, 3, 4, 3],
+      [0, 4, 4, 0],
+      [0, 3, 4, 0],
+    ],
+    progsMinor: [
+      [0, 3, 4, 0],
+      [0, 6, 5, 4],
+    ],
+    leads: ["flute", "brass", "marimba"],
+    chords: ["piano", "marimba"],
+    basses: ["bassUpright", "bassFinger"],
+    dens: [0.5, 0.6],
+    reg: 72,
+    trim: 1.64,
+    gap: 4,
+    len: [130, 190],
     bar(b) {
-      const s = b.song, kind = b.sec.kind;
+      const s = b.song,
+        kind = b.sec.kind;
       if (ending(b, "piano", "kickSoft")) return;
       const clave = b.abs % 2 === 0 ? [0, 3, 6] : [4, 8];
       for (const i of clave) b.d("clave", i, 0.6);
       for (let i = 0; i < 16; i++) b.d("shaker", i, i % 4 === 0 ? 0.6 : 0.35);
-      b.d("congaLo", 6, 0.7); b.d("congaHi", 7, 0.6); b.d("congaHi", 12, 0.8); b.d("congaLo", 14, 0.8); b.d("congaHi", 15, 0.5);
+      b.d("congaLo", 6, 0.7);
+      b.d("congaHi", 7, 0.6);
+      b.d("congaHi", 12, 0.8);
+      b.d("congaLo", 14, 0.8);
+      b.d("congaHi", 15, 0.5);
       if (s.v & 1) b.d("cowbell", 0, 0.45), b.d("cowbell", 8, 0.4);
-      b.d("kickSoft", 0, 0.6); b.d("kickSoft", 8, 0.5);
+      b.d("kickSoft", 0, 0.6);
+      b.d("kickSoft", 8, 0.5);
       // tumbao bass: anticipations on the "and of 2" and beat 4
-      b.n(s.bass, 6, b.root + 7, 5, 0.95); b.n(s.bass, 12, b.next, 4, 0.9);
+      b.n(s.bass, 6, b.root + 7, 5, 0.95);
+      b.n(s.bass, 12, b.next, 4, 0.9);
       if (kind !== "intro" || b.k >= 1) {
         const ch = b.ch;
         for (let i = 0; i < 16; i += 2) {
@@ -521,13 +956,32 @@ const G: Record<GenreId, Genre> = {
   // beats/s = 132 bpm), oom-pah bass, accordion "pah" on every off-beat 8th, the snare / clap on 2 & 4 (the kicks),
   // and the jenkka "hop-hop-hop" stabs closing every 4-bar phrase. Original motifs only (generic polka / jenkka idiom).
   jenkka: {
-    name: "Conga jenkka", bpm: [132, 132], minor: 0.12, phrase: 8,
-    progs: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0, 0, 3, 4, 0], [0, 0, 3, 0, 4, 4, 0, 0], [0, 4, 0, 4, 3, 0, 4, 0]],
-    progsMinor: [[0, 0, 4, 4, 4, 4, 0, 0], [0, 3, 4, 0]],
-    leads: ["accordion", "clarinet"], chords: ["accordion"], basses: ["tuba", "bassUpright"],
-    dens: [0.62, 0.78], reg: 69, trim: 1.25, gap: 0, len: [95, 130],
+    name: "Conga jenkka",
+    bpm: [132, 132],
+    minor: 0.12,
+    phrase: 8,
+    progs: [
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0, 0, 3, 4, 0],
+      [0, 0, 3, 0, 4, 4, 0, 0],
+      [0, 4, 0, 4, 3, 0, 4, 0],
+    ],
+    progsMinor: [
+      [0, 0, 4, 4, 4, 4, 0, 0],
+      [0, 3, 4, 0],
+    ],
+    leads: ["accordion", "clarinet"],
+    chords: ["accordion"],
+    basses: ["tuba", "bassUpright"],
+    dens: [0.62, 0.78],
+    reg: 69,
+    trim: 1.25,
+    gap: 0,
+    len: [95, 130],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (ending(b, s.chord, "kickSoft")) return;
       crashOnFirst(b, 0.45);
       const hop = b.k % 4 === 3 && kind !== "intro"; // the "hop-hop-hop" bar
@@ -538,52 +992,123 @@ const G: Record<GenreId, Genre> = {
       b.d("kickSoft", 0, 0.9);
       if (!hop) b.d("kickSoft", 8, 0.75);
       // the kicks (2 & 4): snare + clap in the busy sections
-      b.d("snare", 4, 0.62); b.d("snare", 12, hop ? 0.8 : 0.62);
-      if (e >= 3 || s.v & 1) { b.d("clap", 4, 0.55); b.d("clap", 12, 0.55); }
+      b.d("snare", 4, 0.62);
+      b.d("snare", 12, hop ? 0.8 : 0.62);
+      if (e >= 3 || s.v & 1) {
+        b.d("clap", 4, 0.55);
+        b.d("clap", 12, 0.55);
+      }
       for (let i = 2; i < 16; i += 4) b.d(kind === "chorus" ? "tamb" : "hatC", i, 0.45);
       // accordion "pah" on every off-beat 8th (the bounce), short and dry
       if (kind !== "intro" || b.k >= 2) for (let i = 2; i < 16; i += 4) if (!(hop && i >= 8)) b.c(s.chord, i, 1.1, 0.72);
-      if (hop) for (const i of [8, 10, 12]) { b.c(s.chord, i, 0.9, 0.9); b.d("kickSoft", i, 0.7); }
+      if (hop)
+        for (const i of [8, 10, 12]) {
+          b.c(s.chord, i, 0.9, 0.9);
+          b.d("kickSoft", i, 0.7);
+        }
       if (kind === "break") for (let i = 0; i < 16; i += 2) b.n(s.lead, i, b.sc([0, 2, 4, 2, 0, 4, 7, 4][i / 2], 72), 1.6, 0.6);
       else if (kind !== "intro" || b.k >= b.len - 2) b.mel(s.lead, 0.85, kind === "chorus" ? 12 : 5);
     },
   },
   // (radio) Lapland ambient: slow pads, sub bass, sparse bell arpeggios, a shaker only when it lifts (src/radio)
   ambient: {
-    name: "Lapland ambient", bpm: [68, 82], minor: 0.6, phrase: 8, harm: 2, sevenths: true,
-    progs: [[0, 5, 3, 4], [0, 3, 5, 4]], progsMinor: [[0, 5], [0, 3, 5, 6], [0, 6, 5, 3]],
-    leads: ["flute", "vibes", "bell"], chords: ["pad", "strings"], basses: ["bassSub"], pads: ["strings", "pad"],
-    dens: [0.28, 0.38], reg: 72, trim: 1.0, gap: 4, len: [130, 180],
+    name: "Lapland ambient",
+    bpm: [68, 82],
+    minor: 0.6,
+    phrase: 8,
+    harm: 2,
+    sevenths: true,
+    progs: [
+      [0, 5, 3, 4],
+      [0, 3, 5, 4],
+    ],
+    progsMinor: [
+      [0, 5],
+      [0, 3, 5, 6],
+      [0, 6, 5, 3],
+    ],
+    leads: ["flute", "vibes", "bell"],
+    chords: ["pad", "strings"],
+    basses: ["bassSub"],
+    pads: ["strings", "pad"],
+    dens: [0.28, 0.38],
+    reg: 72,
+    trim: 1.0,
+    gap: 4,
+    len: [130, 180],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
-      if (b.sec.kind === "outro" && b.fill) { b.c(s.chord, 0, 16, 0.6); b.n(s.bass, 0, b.root, 16, 0.8); b.n("bell", 0, b.ch[0] + 24, 8, 0.4); return; }
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
+      if (b.sec.kind === "outro" && b.fill) {
+        b.c(s.chord, 0, 16, 0.6);
+        b.n(s.bass, 0, b.root, 16, 0.8);
+        b.n("bell", 0, b.ch[0] + 24, 8, 0.4);
+        return;
+      }
       if (b.k % 2 === 0) b.c(s.chord, 0, 32, 0.55);
       b.n(s.bass, 0, b.root, b.k % 2 ? 15 : 31, 0.75);
       const arp = s.v & 1 ? [0, 6, 10, 12] : [0, 3, 8, 11, 14];
       for (let j = 0; j < arp.length; j++) if (b.r() < (kind === "intro" ? 0.5 : 0.75)) b.n("bell", arp[j], b.ch[(j + b.k) % b.ch.length] + 12, 4, 0.32);
-      if (e >= 2) { b.d("kickSoft", 0, 0.45); if (s.v & 2) b.d("kickSoft", 10, 0.3); b.d("rim", 12, 0.25); }
-      if (kind === "chorus") { for (let i = 2; i < 16; i += 4) b.d("shaker", i, 0.35); if (s.pad !== s.chord) b.c(s.pad, 0, 16, 0.3, 1); }
+      if (e >= 2) {
+        b.d("kickSoft", 0, 0.45);
+        if (s.v & 2) b.d("kickSoft", 10, 0.3);
+        b.d("rim", 12, 0.25);
+      }
+      if (kind === "chorus") {
+        for (let i = 2; i < 16; i += 4) b.d("shaker", i, 0.35);
+        if (s.pad !== s.chord) b.c(s.pad, 0, 16, 0.3, 1);
+      }
       if (kind === "verse" || kind === "chorus" || kind === "solo") b.mel(s.lead, 0.6, kind === "chorus" ? 12 : 5);
     },
   },
   // (radio) Christmas-style shuffle: sleigh-bell 8ths (tamb + shaker), brushed kit, walking bass, piano on 2 & 4, a
   // glockenspiel doubling the tune in the chorus. Original motifs only (no carol melodies).
   joulu: {
-    name: "Christmas shuffle", bpm: [104, 124], minor: 0.08, phrase: 8, swing8: 0.22,
-    progs: [[0, 3, 4, 0], [0, 5, 1, 4], [0, 3, 0, 4], [0, 0, 3, 4], [0, 2, 3, 4]], progsMinor: [[0, 3, 4, 0]],
-    leads: ["brass", "flute", "clarinet"], chords: ["piano", "organ"], basses: ["bassUpright", "tuba"], pads: ["strings"],
-    dens: [0.5, 0.6], reg: 69, trim: 1.05, gap: 4, len: [130, 170],
+    name: "Christmas shuffle",
+    bpm: [104, 124],
+    minor: 0.08,
+    phrase: 8,
+    swing8: 0.22,
+    progs: [
+      [0, 3, 4, 0],
+      [0, 5, 1, 4],
+      [0, 3, 0, 4],
+      [0, 0, 3, 4],
+      [0, 2, 3, 4],
+    ],
+    progsMinor: [[0, 3, 4, 0]],
+    leads: ["brass", "flute", "clarinet"],
+    chords: ["piano", "organ"],
+    basses: ["bassUpright", "tuba"],
+    pads: ["strings"],
+    dens: [0.5, 0.6],
+    reg: 69,
+    trim: 1.05,
+    gap: 4,
+    len: [130, 170],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
-      if (ending(b, s.chord, "kickSoft")) { b.d("tamb", 0, 0.9); b.n("bell", 0, b.ch[2] + 12, 12, 0.6); return; }
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
+      if (ending(b, s.chord, "kickSoft")) {
+        b.d("tamb", 0, 0.9);
+        b.n("bell", 0, b.ch[2] + 12, 12, 0.6);
+        return;
+      }
       crashOnFirst(b, 0.4);
       for (let i = 0; i < 16; i += 2) b.d("tamb", i, i % 4 ? 0.7 : 0.45);
       if (e >= 2) for (let i = 1; i < 16; i += 2) b.d("shaker", i, 0.3);
-      b.d("kickSoft", 0, 0.8); b.d("kickSoft", 8, 0.65);
-      b.d(e >= 3 ? "snare" : "brush", 4, e >= 3 ? 0.6 : 0.7); b.d(e >= 3 ? "snare" : "brush", 12, e >= 3 ? 0.65 : 0.7);
-      if (kind !== "intro" || b.k >= 2) for (let q = 0; q < 4; q++) b.n(s.bass, q * 4, q === 3 ? b.next + (b.next > b.root ? -1 : 1) : q % 2 ? b.root + 7 : b.root, 3.5, q ? 0.8 : 1);
-      if (kind !== "intro") { b.c(s.chord, 4, 2.5, 0.6); b.c(s.chord, 12, 2.5, 0.6); }
-      else for (let i = 0; i < 16; i += 4) b.n("bell", i, b.ch[(i / 4) % b.ch.length] + 12, 3, 0.45);
+      b.d("kickSoft", 0, 0.8);
+      b.d("kickSoft", 8, 0.65);
+      b.d(e >= 3 ? "snare" : "brush", 4, e >= 3 ? 0.6 : 0.7);
+      b.d(e >= 3 ? "snare" : "brush", 12, e >= 3 ? 0.65 : 0.7);
+      if (kind !== "intro" || b.k >= 2)
+        for (let q = 0; q < 4; q++) b.n(s.bass, q * 4, q === 3 ? b.next + (b.next > b.root ? -1 : 1) : q % 2 ? b.root + 7 : b.root, 3.5, q ? 0.8 : 1);
+      if (kind !== "intro") {
+        b.c(s.chord, 4, 2.5, 0.6);
+        b.c(s.chord, 12, 2.5, 0.6);
+      } else for (let i = 0; i < 16; i += 4) b.n("bell", i, b.ch[(i / 4) % b.ch.length] + 12, 3, 0.45);
       if (kind === "chorus" && s.pad) b.c(s.pad, 0, 16, 0.3);
       if (kind === "chorus" || kind === "solo") b.mel("bell", 0.4, 17);
       if (kind !== "intro") b.mel(s.lead, 0.8, kind === "chorus" ? 12 : 5);
@@ -593,22 +1118,59 @@ const G: Record<GenreId, Genre> = {
   // (radio) iskelmä ballad: a wistful Finnish schlager, minor more often than not, piano arpeggios in the verse, block
   // chords + strings in the chorus, a steady soft kit
   iskelma: {
-    name: "Iskelmä", bpm: [90, 108], minor: 0.7, phrase: 8,
-    progs: [[0, 4, 5, 3], [0, 5, 3, 4], [5, 3, 0, 4]], progsMinor: [[0, 3, 6, 2], [0, 5, 3, 4], [0, 3, 4, 0], [0, 6, 3, 4]],
-    leads: ["accordion", "strings", "clarinet", "leadSaw"], chords: ["piano", "epiano", "gtrClean"], basses: ["bassFinger", "bassSynth"], pads: ["strings"],
-    dens: [0.42, 0.55], reg: 67, trim: 1.0, gap: 4, len: [130, 180],
+    name: "Iskelmä",
+    bpm: [90, 108],
+    minor: 0.7,
+    phrase: 8,
+    progs: [
+      [0, 4, 5, 3],
+      [0, 5, 3, 4],
+      [5, 3, 0, 4],
+    ],
+    progsMinor: [
+      [0, 3, 6, 2],
+      [0, 5, 3, 4],
+      [0, 3, 4, 0],
+      [0, 6, 3, 4],
+    ],
+    leads: ["accordion", "strings", "clarinet", "leadSaw"],
+    chords: ["piano", "epiano", "gtrClean"],
+    basses: ["bassFinger", "bassSynth"],
+    pads: ["strings"],
+    dens: [0.42, 0.55],
+    reg: 67,
+    trim: 1.0,
+    gap: 4,
+    len: [130, 180],
     bar(b) {
-      const s = b.song, kind = b.sec.kind, e = b.sec.energy;
+      const s = b.song,
+        kind = b.sec.kind,
+        e = b.sec.energy;
       if (ending(b, s.chord, "kickSoft")) return;
       crashOnFirst(b, 0.5);
       if (kind !== "intro" || b.k >= b.len / 2) {
-        b.d("kick", 0, 0.85); b.d("kick", 8, 0.75); if (s.v & 1) b.d("kick", 10, 0.5);
-        if (e >= 2) { b.d("snare", 4, 0.7); b.d("snare", 12, 0.75); } else { b.d("rim", 4, 0.4); b.d("rim", 12, 0.45); }
+        b.d("kick", 0, 0.85);
+        b.d("kick", 8, 0.75);
+        if (s.v & 1) b.d("kick", 10, 0.5);
+        if (e >= 2) {
+          b.d("snare", 4, 0.7);
+          b.d("snare", 12, 0.75);
+        } else {
+          b.d("rim", 4, 0.4);
+          b.d("rim", 12, 0.45);
+        }
         for (let i = 0; i < 16; i += 2) b.d("hatC", i, i % 4 ? 0.3 : 0.42);
       }
-      b.n(s.bass, 0, b.root, 5, 0.95); b.n(s.bass, 6, b.root + 7, 2, 0.7); b.n(s.bass, 8, b.root, 5, 0.85); b.n(s.bass, 14, b.next, 2, 0.7);
+      b.n(s.bass, 0, b.root, 5, 0.95);
+      b.n(s.bass, 6, b.root + 7, 2, 0.7);
+      b.n(s.bass, 8, b.root, 5, 0.85);
+      b.n(s.bass, 14, b.next, 2, 0.7);
       if (kind === "verse" || kind === "intro") for (let i = 0; i < 16; i += 2) b.n(s.chord, i, b.ch[(i / 2) % b.ch.length] + (i >= 8 ? 12 : 0), 2.5, 0.45);
-      else { b.c(s.chord, 0, 6, 0.6); b.c(s.chord, 6, 2, 0.45); b.c(s.chord, 8, 7, 0.55); }
+      else {
+        b.c(s.chord, 0, 6, 0.6);
+        b.c(s.chord, 6, 2, 0.45);
+        b.c(s.chord, 8, 7, 0.55);
+      }
       if ((kind === "chorus" || kind === "solo") && s.pad) b.c(s.pad, 0, 16, 0.35);
       if (kind !== "intro") b.mel(s.lead, 0.8, kind === "chorus" ? 12 : 5);
       if (b.fill && e >= 2 && kind !== "outro") fillSnare(b, 13, "snareSoft");
@@ -621,11 +1183,29 @@ export const genreName = (g: GenreId) => G[g].name;
 
 // ------------------------------------------------------------------ the generator
 
-const TITLE_A = ["Tunturi", "Lumi", "Poro", "Revontuli", "Kaamos", "Hanki", "Kelo", "Sauna", "Rinne", "Hissi", "Kuura", "Pakkas", "Napapiiri", "Ruska", "Avanto"];
+const TITLE_A = [
+  "Tunturi",
+  "Lumi",
+  "Poro",
+  "Revontuli",
+  "Kaamos",
+  "Hanki",
+  "Kelo",
+  "Sauna",
+  "Rinne",
+  "Hissi",
+  "Kuura",
+  "Pakkas",
+  "Napapiiri",
+  "Ruska",
+  "Avanto",
+];
 const TITLE_B = ["Boogie", "Tango", "Disco", "Party", "Love", "Express", "Dream", "Groove", "Night", "Fever", "Waltz", "Shuffle", "Anthem", "Holiday", "Blues"];
 
 function genMotif(r: () => number, dens: number, sync: boolean): Motif {
-  const s: number[] = [], l: number[] = [], d: number[] = [];
+  const s: number[] = [],
+    l: number[] = [],
+    d: number[] = [];
   let deg = pick(r, [0, 2, 4, 2]);
   for (let st = 0; st < 32; ) {
     const strong = st % 8 === 0;
@@ -641,7 +1221,11 @@ function genMotif(r: () => number, dens: number, sync: boolean): Motif {
     }
     st += sync ? 1 : 2;
   }
-  if (!s.length) { s.push(0); d.push(0); l.push(0); }
+  if (!s.length) {
+    s.push(0);
+    d.push(0);
+    l.push(0);
+  }
   for (let i = 0; i < s.length; i++) l[i] = Math.min(8, (i + 1 < s.length ? s[i + 1] : 32) - s[i]);
   return { s: Int8Array.from(s), l: Int8Array.from(l), d: Int8Array.from(d) };
 }
@@ -658,8 +1242,15 @@ function arrange(g: Genre, r: () => number, bars: number, live: boolean): Sectio
   if (live) add("count", 1, 0);
   add("intro", r() < 0.5 ? P / 2 : P, 1);
   const order: [SectionKind, number, number][] = [
-    ["verse", big ? 2 : 1, 2], ["chorus", 1, 3], ["verse", big ? 2 : 1, 2], ["chorus", big && r() < 0.5 ? 2 : 1, 3],
-    [r() < 0.5 ? "break" : "solo", 1, 2], ["chorus", 1, 3], ["chorus", 1, 3], ["verse", 1, 2], ["chorus", 1, 3],
+    ["verse", big ? 2 : 1, 2],
+    ["chorus", 1, 3],
+    ["verse", big ? 2 : 1, 2],
+    ["chorus", big && r() < 0.5 ? 2 : 1, 3],
+    [r() < 0.5 ? "break" : "solo", 1, 2],
+    ["chorus", 1, 3],
+    ["chorus", 1, 3],
+    ["verse", 1, 2],
+    ["chorus", 1, 3],
   ];
   const outroN = Math.max(2, P / 2);
   for (const [kind, phrases, en] of order) {
@@ -697,7 +1288,8 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
     if (last) for (let i = sections.indexOf(last); i < sections.length; i++) sections[i].shift = r() < 0.5 ? 1 : 2;
   }
   const progs = minor && g.progsMinor ? g.progsMinor : g.progs;
-  const vp = pick(r, progs), cp = r() < 0.6 ? pick(r, progs) : vp;
+  const vp = pick(r, progs),
+    cp = r() < 0.6 ? pick(r, progs) : vp;
   const harm = g.harm ?? 1;
   const chords = new Int8Array(total);
   for (const sec of sections) {
@@ -706,7 +1298,15 @@ export function makeSong(genre: GenreId, seed: number, opts: SongOpts = {}): Son
   }
   const chordInst = pick(r, g.chords);
   const lead = pick(r, g.leads.filter((x) => x !== chordInst).length ? g.leads.filter((x) => x !== chordInst) : g.leads);
-  const sync = genre !== "polka" && genre !== "humppa" && genre !== "tango" && genre !== "jazz" && genre !== "jenkka" && genre !== "ambient" && genre !== "joulu" && genre !== "iskelma"; // (congamusic) jenkka: straight 8ths; (radio) sung genres too
+  const sync =
+    genre !== "polka" &&
+    genre !== "humppa" &&
+    genre !== "tango" &&
+    genre !== "jazz" &&
+    genre !== "jenkka" &&
+    genre !== "ambient" &&
+    genre !== "joulu" &&
+    genre !== "iskelma"; // (congamusic) jenkka: straight 8ths; (radio) sung genres too
   const song: Song = {
     id: `${genre}:${seed}`,
     genre,
@@ -780,7 +1380,10 @@ export class SongPlayer {
   onEnd: ((song: Song, t: number) => void) | null = null;
   private ended = true;
 
-  constructor(readonly ctx: BaseAudioContext, readonly bank: Bank) {
+  constructor(
+    readonly ctx: BaseAudioContext,
+    readonly bank: Bank,
+  ) {
     this.out = ctx.createGain();
     this.inp = ctx.createGain();
     // glue: evens out arrangement / instrument differences between songs (one compressor per player)
@@ -794,13 +1397,35 @@ export class SongPlayer {
     this.out.gain.value = 1.4; // make-up
     const self = this;
     const b: Bar = {
-      song: null as unknown as Song, sec: null as unknown as Section, k: 0, len: 0, abs: 0, r: Math.random, fill: false, first: false,
-      deg: 0, root: 36, next: 36, ch: this.chTones,
-      d(id, step, vel = 1) { self.drum(id, step, vel); },
-      n(inst, step, midi, len, vel = 1) { self.note(inst, step, midi, len, vel); },
-      c(inst, step, len, vel = 1, oct = 0) { for (let i = 0; i < b.ch.length; i++) self.note(inst, step, b.ch[i] + oct * 12, len, vel * (i ? 0.8 : 1)); },
-      mel(inst, vel = 0.8, oct = 0) { self.inMel = !!self.melHook && (inst ?? b.song.lead) === b.song.lead; self.melody(inst ?? b.song.lead, vel, oct); self.inMel = false; }, // (radio) inMel
-      sc(deg, base) { return self.scale(b.deg + deg, base); },
+      song: null as unknown as Song,
+      sec: null as unknown as Section,
+      k: 0,
+      len: 0,
+      abs: 0,
+      r: Math.random,
+      fill: false,
+      first: false,
+      deg: 0,
+      root: 36,
+      next: 36,
+      ch: this.chTones,
+      d(id, step, vel = 1) {
+        self.drum(id, step, vel);
+      },
+      n(inst, step, midi, len, vel = 1) {
+        self.note(inst, step, midi, len, vel);
+      },
+      c(inst, step, len, vel = 1, oct = 0) {
+        for (let i = 0; i < b.ch.length; i++) self.note(inst, step, b.ch[i] + oct * 12, len, vel * (i ? 0.8 : 1));
+      },
+      mel(inst, vel = 0.8, oct = 0) {
+        self.inMel = !!self.melHook && (inst ?? b.song.lead) === b.song.lead;
+        self.melody(inst ?? b.song.lead, vel, oct);
+        self.inMel = false;
+      }, // (radio) inMel
+      sc(deg, base) {
+        return self.scale(b.deg + deg, base);
+      },
     };
     this.bar = b;
   }

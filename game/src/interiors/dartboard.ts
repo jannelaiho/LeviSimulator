@@ -56,7 +56,8 @@ export function dartboardTexture(): THREE.CanvasTexture {
   g.fill();
   const wedge = (r0: number, r1: number, i: number, col: string) => {
     // canvas angle 0 = +x, clockwise (y down); our 0 = up
-    const a0 = ((i * 18 - 9 - 90) * Math.PI) / 180, a1 = ((i * 18 + 9 - 90) * Math.PI) / 180;
+    const a0 = ((i * 18 - 9 - 90) * Math.PI) / 180,
+      a1 = ((i * 18 + 9 - 90) * Math.PI) / 180;
     g.fillStyle = col;
     g.beginPath();
     g.arc(C, C, r1 * k, a0, a1);

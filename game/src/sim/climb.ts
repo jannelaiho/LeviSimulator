@@ -100,7 +100,15 @@ let shN = 0;
 const R4 = [0, 0, 0, 0];
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
-const VH: Record<string, [number, number]> = { car: [1.45, CK.car], taxi: [1.5, CK.car], van: [2.0, CK.van], pickup: [1.85, CK.pickup], police: [2.05, CK.van], snowmobile: [1.0, CK.plain], snowcat: [3.0, CK.bus] };
+const VH: Record<string, [number, number]> = {
+  car: [1.45, CK.car],
+  taxi: [1.5, CK.car],
+  van: [2.0, CK.van],
+  pickup: [1.85, CK.pickup],
+  police: [2.05, CK.van],
+  snowmobile: [1.0, CK.plain],
+  snowcat: [3.0, CK.bus],
+};
 
 function drive(s: SimState): DriveState | undefined {
   return (s as SimState & { drive?: DriveState }).drive;
@@ -118,8 +126,22 @@ function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): numb
     if (Math.abs(vx - x) > r + sp.len || Math.abs(vz - z) > r + sp.len) return;
     const o = (SH[shN] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
     shN++;
-    o.id = id; o.x = vx; o.z = vz; o.c = Math.cos(yaw); o.s = Math.sin(yaw); o.hw = sp.wid / 2; o.hd = sp.len / 2; o.circle = false;
-    o.base = vy; o.h = hk[0]; o.ck = hk[1]; o.poly = null; o.pitch = 0; o.rise = 0; o.slick = 0; o.cop = cop || kind === "police";
+    o.id = id;
+    o.x = vx;
+    o.z = vz;
+    o.c = Math.cos(yaw);
+    o.s = Math.sin(yaw);
+    o.hw = sp.wid / 2;
+    o.hd = sp.len / 2;
+    o.circle = false;
+    o.base = vy;
+    o.h = hk[0];
+    o.ck = hk[1];
+    o.poly = null;
+    o.pitch = 0;
+    o.rise = 0;
+    o.slick = 0;
+    o.cop = cop || kind === "police";
   };
   if (d) {
     for (const q of d.vehicles) {
@@ -128,7 +150,8 @@ function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): numb
       put(q.id, q.x, Number.isFinite(q.y) ? q.y : w.heightAt(q.x, q.z), q.z, q.yaw, q.kind);
     }
     const pc = d.police as unknown as { x?: number; z?: number; yaw?: number } | null | undefined;
-    if (pc && typeof pc.x === "number" && typeof pc.z === "number" && typeof pc.yaw === "number") put(99999, pc.x, w.heightAt(pc.x, pc.z), pc.z, pc.yaw, "police", true);
+    if (pc && typeof pc.x === "number" && typeof pc.z === "number" && typeof pc.yaw === "number")
+      put(99999, pc.x, w.heightAt(pc.x, pc.z), pc.z, pc.yaw, "police", true);
   }
   for (let i = 0; i < climbExtra.n; i++) {
     const e = climbExtra.list[i];
@@ -172,22 +195,42 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
     if (onShape(sh, p.x, p.z, 0)) continue; // standing on / in it
     if (!rayShape(sh, p.x, p.z, dx, dz, R4) || R4[0] > maxD) continue;
     if (best && R4[0] >= best.d) continue;
-    const hx = p.x + dx * R4[0], hz = p.z + dz * R4[0];
+    const hx = p.x + dx * R4[0],
+      hz = p.z + dz * R4[0];
     const depth = R4[1] - R4[0];
     let top = surfaceAt(sh, hx + dx * Math.min(0.3, depth * 0.5), hz + dz * Math.min(0.3, depth * 0.5), 0.05);
     if (sh.ck === CK.wall) top = p.y + 9; // not climbable: only ever a slap
     if (!Number.isFinite(top) || top - p.y <= STEP) continue;
     best = HIT;
-    HIT.d = R4[0]; HIT.depth = depth; HIT.top = top; HIT.nx = R4[2]; HIT.nz = R4[3]; HIT.hx = hx; HIT.hz = hz; HIT.id = sh.id; HIT.slick = sh.slick ?? 0; HIT.sh = sh;
+    HIT.d = R4[0];
+    HIT.depth = depth;
+    HIT.top = top;
+    HIT.nx = R4[2];
+    HIT.nz = R4[3];
+    HIT.hx = hx;
+    HIT.hz = hz;
+    HIT.id = sh.id;
+    HIT.slick = sh.slick ?? 0;
+    HIT.sh = sh;
   }
   if (best) return best;
   // a big snowbank face (sim/snowBank.ts): the bank field is the shape
   if (w.snowBankAt) {
     for (let d = 0.35; d <= maxD + 0.3; d += 0.25) {
-      const x = p.x + dx * d, z = p.z + dz * d;
+      const x = p.x + dx * d,
+        z = p.z + dz * d;
       const top = w.heightAt(x, z) + bankSupport(bankAt(w, x, z));
       if (top - p.y > 0.72 && top - p.y < LEAP_MAX) {
-        HIT.d = Math.max(0, d - 0.3); HIT.depth = 3; HIT.top = top; HIT.nx = -dx; HIT.nz = -dz; HIT.hx = p.x + dx * HIT.d; HIT.hz = p.z + dz * HIT.d; HIT.id = -1; HIT.slick = 0.5; HIT.sh = null;
+        HIT.d = Math.max(0, d - 0.3);
+        HIT.depth = 3;
+        HIT.top = top;
+        HIT.nx = -dx;
+        HIT.nz = -dz;
+        HIT.hx = p.x + dx * HIT.d;
+        HIT.hz = p.z + dz * HIT.d;
+        HIT.id = -1;
+        HIT.slick = 0.5;
+        HIT.sh = null;
         return HIT;
       }
     }
@@ -197,7 +240,8 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
 
 /** top under (x, z) among the gathered shapes (<= maxY), and which */
 function topUnder(x: number, z: number, maxY: number): { y: number; sh: ClimbShape | null } {
-  let y = -Infinity, best: ClimbShape | null = null;
+  let y = -Infinity,
+    best: ClimbShape | null = null;
   for (let i = 0; i < shN; i++) {
     if (SH[i].ck === CK.wall) continue;
     const t = surfaceAt(SH[i], x, z, 0.12);
@@ -221,7 +265,24 @@ function handsFree(s: SimState): boolean {
 function start(s: SimState, k: number, dur: number, x1: number, y1: number, z1: number, h: Hit, extra?: Partial<ClimbAct>): void {
   const p = s.player;
   const drunk = s.stats.intox / 100;
-  p.clm = { k, t: 0, dur: dur * (1 + 0.8 * Math.max(0, drunk - 0.2)), x0: p.x, y0: p.y, z0: p.z, x1, y1, z1, ey: h.top, nx: h.nx, nz: h.nz, fx: h.hx + h.nx * 0.33, fz: h.hz + h.nz * 0.33, id: h.id, ...extra };
+  p.clm = {
+    k,
+    t: 0,
+    dur: dur * (1 + 0.8 * Math.max(0, drunk - 0.2)),
+    x0: p.x,
+    y0: p.y,
+    z0: p.z,
+    x1,
+    y1,
+    z1,
+    ey: h.top,
+    nx: h.nx,
+    nz: h.nz,
+    fx: h.hx + h.nx * 0.33,
+    fz: h.hz + h.nz * 0.33,
+    id: h.id,
+    ...extra,
+  };
   p.jumpWind = undefined;
   p.jumpBoost = undefined;
   p.yaw = Math.atan2(h.nx, h.nz); // face the thing (forward = -normal)
@@ -241,10 +302,13 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   if (b && (b.downT > 0 || b.swing)) return false;
   const drunk = s.stats.intox / 100;
   // which way: the keys (camera relative), else where you face
-  let dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
+  let dx = -Math.sin(p.yaw),
+    dz = -Math.cos(p.yaw);
   const len = Math.hypot(inp.forward, inp.right);
   if (len > 0.1) {
-    const f = inp.forward / len, r = inp.right / len, cy = inp.camYaw;
+    const f = inp.forward / len,
+      r = inp.right / len,
+      cy = inp.camYaw;
     dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     dz = -Math.cos(cy) * f - Math.sin(cy) * r;
   }
@@ -262,7 +326,8 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       // over it (thin, free behind) or onto it; only with the keys pointing into it (standing still, Space is a hop)
       if (len <= 0.1 && !runVault) return false;
       const land = h.depth + 0.5;
-      const lx = h.hx + dx * land, lz = h.hz + dz * land;
+      const lx = h.hx + dx * land,
+        lz = h.hz + dz * land;
       const gy = h.sh ? groundAt(s, w, lx, lz, h.top - 0.2) : Infinity;
       POS.x = lx;
       POS.y = gy;
@@ -270,12 +335,16 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       // thin enough (a car bonnet is slid across), lower ground and room behind it
       const free = h.sh && h.depth <= (rel <= 1.05 ? 2.1 : 1.15) && gy < h.top - 0.2 && !w.collide(POS, 0.35, gy) && !(w.collideThin?.(POS, 0.35) ?? false);
       if (free) {
-        start(s, CA.vault, 0.32 + 0.1 * rel + 0.12 * h.depth, lx, gy, lz, h, { sv: Math.max(2.2, Math.min(6.5, sp * 0.85)), fail: drunk > 0.45 && rand(s) < (drunk - 0.45) * 0.9 });
+        start(s, CA.vault, 0.32 + 0.1 * rel + 0.12 * h.depth, lx, gy, lz, h, {
+          sv: Math.max(2.2, Math.min(6.5, sp * 0.85)),
+          fail: drunk > 0.45 && rand(s) < (drunk - 0.45) * 0.9,
+        });
         return true;
       }
       if (!jump) return false;
       const inn = Math.min(0.45, h.depth * 0.5);
-      const ox = h.hx + dx * inn, oz = h.hz + dz * inn;
+      const ox = h.hx + dx * inn,
+        oz = h.hz + dz * inn;
       gather(s, w, ox, oz, 0.5);
       const ty = Math.max(topUnder(ox, oz, h.top + 0.6).y, h.sh ? -Infinity : h.top);
       start(s, CA.onto, 0.45 + 0.3 * rel, ox, Number.isFinite(ty) ? ty : h.top, oz, h, { fail: h.slick > 0.3 && rand(s) < h.slick * 0.25 + drunk * 0.3 });
@@ -290,7 +359,8 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   }
   // in the air: grab an edge your hands reach, or slap the wall
   if (!handsFree(s)) return false;
-  const mvx = sp > 0.5 ? p.vx / sp : dx, mvz = sp > 0.5 ? p.vz / sp : dz;
+  const mvx = sp > 0.5 ? p.vx / sp : dx,
+    mvz = sp > 0.5 ? p.vz / sp : dz;
   const h = probe(s, w, mvx, mvz, 0.85) ?? probe(s, w, dx, dz, 0.85);
   if (!h) return false;
   const rel = h.top - p.y;
@@ -347,7 +417,19 @@ function setPerch(s: SimState, w: SimWorld): void {
   const sh = t.sh;
   if (p.perch && p.perch.id === sh.id && p.perch.air === undefined) return;
   const yaw = Math.atan2(sh.s, sh.c);
-  p.perch = { id: sh.id, px: sh.x, pz: sh.z, pyaw: yaw, vx: 0, vz: 0, car: sh.ck >= CK.car && sh.ck <= CK.snow, roof: sh.ck === CK.building || sh.h > 1.9, cop: !!sh.cop, slick: sh.slick ?? 0, seen: p.perch?.seen };
+  p.perch = {
+    id: sh.id,
+    px: sh.x,
+    pz: sh.z,
+    pyaw: yaw,
+    vx: 0,
+    vz: 0,
+    car: sh.ck >= CK.car && sh.ck <= CK.snow,
+    roof: sh.ck === CK.building || sh.h > 1.9,
+    cop: !!sh.cop,
+    slick: sh.slick ?? 0,
+    seen: p.perch?.seen,
+  };
 }
 
 function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
@@ -369,7 +451,9 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       if (u >= 1) {
         p.y = a.y1;
         p.grounded = true;
-        const dx = a.x1 - a.x0, dz = a.z1 - a.z0, dl = Math.hypot(dx, dz) || 1;
+        const dx = a.x1 - a.x0,
+          dz = a.z1 - a.z0,
+          dl = Math.hypot(dx, dz) || 1;
         p.vx = (dx / dl) * (a.sv ?? 2.5);
         p.vz = (dz / dl) * (a.sv ?? 2.5);
         end(s);
@@ -438,20 +522,41 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       const len = Math.hypot(inp.forward, inp.right);
       let into = 0;
       if (len > 0.1) {
-        const f = inp.forward / len, r = inp.right / len, cy = inp.camYaw;
-        const dx = -Math.sin(cy) * f + Math.cos(cy) * r, dz = -Math.cos(cy) * f - Math.sin(cy) * r;
+        const f = inp.forward / len,
+          r = inp.right / len,
+          cy = inp.camYaw;
+        const dx = -Math.sin(cy) * f + Math.cos(cy) * r,
+          dz = -Math.cos(cy) * f - Math.sin(cy) * r;
         into = -(dx * a.nx + dz * a.nz);
       }
       if (into > 0.4 || inp.jump) {
         const drunk = s.stats.intox / 100;
         const inn = 0.5;
-        const tx = a.x0 - a.nx * (0.33 + inn), tz = a.z0 - a.nz * (0.33 + inn);
+        const tx = a.x0 - a.nx * (0.33 + inn),
+          tz = a.z0 - a.nz * (0.33 + inn);
         gather(s, w, tx, tz, 0.5);
         const on = topUnder(tx, tz, a.ey + 0.8);
         const ty = on.sh ? on.y : groundAt(s, w, tx, tz, a.ey + 0.8); // no shape: a snowbank
-        const slick = on.sh ? on.sh.slick ?? 0 : 0.5;
+        const slick = on.sh ? (on.sh.slick ?? 0) : 0.5;
         const fail = rand(s) < slick * 0.3 + Math.max(0, drunk - 0.35) * 0.5;
-        p.clm = { k: CA.pull, t: 0, dur: 0.95 * (1 + 0.9 * Math.max(0, drunk - 0.2)), x0: a.x0, y0: a.y0, z0: a.z0, x1: tx, y1: ty, z1: tz, ey: a.ey, nx: a.nx, nz: a.nz, fx: a.x0, fz: a.z0, id: a.id, fail };
+        p.clm = {
+          k: CA.pull,
+          t: 0,
+          dur: 0.95 * (1 + 0.9 * Math.max(0, drunk - 0.2)),
+          x0: a.x0,
+          y0: a.y0,
+          z0: a.z0,
+          x1: tx,
+          y1: ty,
+          z1: tz,
+          ey: a.ey,
+          nx: a.nx,
+          nz: a.nz,
+          fx: a.x0,
+          fz: a.z0,
+          id: a.id,
+          fail,
+        };
         s.stats.fun += 1;
         return;
       }
@@ -685,7 +790,8 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
     return;
   }
   const dyaw = yaw - last.pyaw;
-  const mx = sh.x - last.px, mz = sh.z - last.pz;
+  const mx = sh.x - last.px,
+    mz = sh.z - last.pz;
   if (Math.abs(mx) + Math.abs(mz) > 8) {
     last.px = sh.x;
     last.pz = sh.z;
@@ -693,8 +799,10 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
     return;
   }
   const move = (x: number, z: number): [number, number] => {
-    const rx = x - last.px, rz = z - last.pz;
-    const c = Math.cos(dyaw), sn = Math.sin(dyaw);
+    const rx = x - last.px,
+      rz = z - last.pz;
+    const c = Math.cos(dyaw),
+      sn = Math.sin(dyaw);
     // rotation about +y by dyaw (yaw convention: rotation.y)
     return [sh.x + rx * c + rz * sn, sh.z - rx * sn + rz * c];
   };
@@ -706,20 +814,23 @@ export function tickClimb(s: SimState, w: SimWorld, dt: number): void {
       [a.x0, a.z0] = move(a.x0, a.z0);
       [a.x1, a.z1] = move(a.x1, a.z1);
       [a.fx, a.fz] = move(a.fx, a.fz);
-      const c = Math.cos(dyaw), sn = Math.sin(dyaw);
-      const nx = a.nx * c + a.nz * sn, nz = -a.nx * sn + a.nz * c;
+      const c = Math.cos(dyaw),
+        sn = Math.sin(dyaw);
+      const nx = a.nx * c + a.nz * sn,
+        nz = -a.nx * sn + a.nz * c;
       a.nx = nx;
       a.nz = nz;
     }
   }
-  const vx = dt > 0 ? mx / dt : 0, vz = dt > 0 ? mz / dt : 0;
+  const vx = dt > 0 ? mx / dt : 0,
+    vz = dt > 0 ? mz / dt : 0;
   const acc = dt > 0 ? Math.hypot(vx - last.vx, vz - last.vz) / dt : 0;
   last.px = sh.x;
   last.pz = sh.z;
   last.pyaw = yaw;
   const spd = Math.hypot(vx, vz);
   // standing on a moving car: hard braking / swerving / speed throws you off
-  if (ref && !p.clm && p.grounded && (acc > 7 || (spd > 7 && rand(s) < dt * 0.35 * (spd - 7)) || Math.abs(dyaw) / Math.max(dt, 1e-3) * spd > 9)) {
+  if (ref && !p.clm && p.grounded && (acc > 7 || (spd > 7 && rand(s) < dt * 0.35 * (spd - 7)) || (Math.abs(dyaw) / Math.max(dt, 1e-3)) * spd > 9)) {
     p.grounded = false;
     p.vy = 1.6;
     p.vx = last.vx + (rand(s) - 0.5) * 2;

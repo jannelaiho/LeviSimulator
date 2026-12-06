@@ -230,18 +230,30 @@ export function sightRange(c: ViewCond): number {
  * (distance, view cone), then the line sampled every LOS_STEP m through `blocked(x, z)` (true = something solid
  * there): LOS_RUN blocked samples in a row or LOS_TOTAL in all = no line of sight. Bounded: at most range / LOS_STEP samples.
  */
-export function canSeeFrom(ox: number, oz: number, oyaw: number, cone: number, px: number, pz: number, range: number, blocked: (x: number, z: number) => boolean): boolean {
-  const dx = px - ox, dz = pz - oz;
+export function canSeeFrom(
+  ox: number,
+  oz: number,
+  oyaw: number,
+  cone: number,
+  px: number,
+  pz: number,
+  range: number,
+  blocked: (x: number, z: number) => boolean,
+): boolean {
+  const dx = px - ox,
+    dz = pz - oz;
   const d = Math.hypot(dx, dz);
   if (d > range) return false;
   if (d < 3) return true;
   if (d > NEAR_SENSE && Number.isFinite(oyaw)) {
-    const fx = -Math.sin(oyaw), fz = -Math.cos(oyaw);
+    const fx = -Math.sin(oyaw),
+      fz = -Math.cos(oyaw);
     const cos = (dx * fx + dz * fz) / d;
     if (cos < Math.cos(cone)) return false;
   }
   const n = Math.ceil(d / LOS_STEP);
-  let run = 0, total = 0;
+  let run = 0,
+    total = 0;
   for (let i = 1; i < n; i++) {
     const t = i / n;
     if (blocked(ox + dx * t, oz + dz * t)) {
@@ -252,7 +264,11 @@ export function canSeeFrom(ox: number, oz: number, oyaw: number, cone: number, p
 }
 
 /** Search spot kinds (searchPoints output, every 4th number). */
-export const SP_LKP = 0, SP_AHEAD = 1, SP_DOOR = 2, SP_CAR = 3, SP_RING = 4;
+export const SP_LKP = 0,
+  SP_AHEAD = 1,
+  SP_DOOR = 2,
+  SP_CAR = 3,
+  SP_RING = 4;
 
 /** A tiny deterministic hash -> 0..1 (search ring angles; same LKP + seed = same plan). */
 function hash01(a: number, b: number): number {
@@ -271,10 +287,12 @@ function hash01(a: number, b: number): number {
  */
 export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, seed: number, out: number[], scratch: number[]): number {
   out.length = 0;
-  const lx = it.x, lz = it.z;
+  const lx = it.x,
+    lz = it.z;
   out.push(lx, lz, SP_LKP, 0);
   const sp = Math.hypot(it.vx, it.vz);
-  const hx = sp > 0.6 ? it.vx / sp : 0, hz = sp > 0.6 ? it.vz / sp : 0;
+  const hx = sp > 0.6 ? it.vx / sp : 0,
+    hz = sp > 0.6 ? it.vz / sp : 0;
   if (sp > 0.6 && max > 1) {
     const reach = Math.min(40, 10 + sp * 3);
     out.push(lx + hx * reach * 0.5, lz + hz * reach * 0.5, SP_AHEAD, 0);
@@ -283,7 +301,8 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
   // candidates: score = distance, minus a bonus for being ahead of the suspect's heading
   scratch.length = 0;
   for (let i = 0; i + 3 < cand.length; i += 4) {
-    const cx = cand[i], cz = cand[i + 1];
+    const cx = cand[i],
+      cz = cand[i + 1];
     const d = Math.hypot(cx - lx, cz - lz);
     if (d > SEARCH_R) continue;
     const ahead = d > 0.1 ? ((cx - lx) * hx + (cz - lz) * hz) / d : 0;
@@ -291,7 +310,8 @@ export function searchPoints(it: Intel, cand: ArrayLike<number>, max: number, se
   }
   // insertion sort by score (few candidates)
   for (let a = 2; a < scratch.length; a += 2) {
-    const s0 = scratch[a], i0 = scratch[a + 1];
+    const s0 = scratch[a],
+      i0 = scratch[a + 1];
     let b = a - 2;
     while (b >= 0 && scratch[b] > s0) {
       scratch[b + 2] = scratch[b];

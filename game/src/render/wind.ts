@@ -22,7 +22,10 @@ export interface Wind {
 const HEIGHT_GAIN = 1.4;
 
 const cur: Wind = { dx: 1, dz: 0, speed: 0, gusty: 0.35 };
-let wx = 0, wz = 0, gu = 0.35, lastMs = -1;
+let wx = 0,
+  wz = 0,
+  gu = 0.35,
+  lastMs = -1;
 
 /**
  * Mean wind for this frame (eased so a forced change or a weather blend never snaps every flag at once).
@@ -43,7 +46,10 @@ export function sampleWind(): Wind {
   const g = 0.35 + (kind === "blizzard" ? 0.45 * kk : 0) - (kind === "cold" ? 0.2 * kk : 0);
   gu += (g - gu) * k;
   const s = Math.hypot(wx, wz);
-  if (s > 1e-4) { cur.dx = wx / s; cur.dz = wz / s; }
+  if (s > 1e-4) {
+    cur.dx = wx / s;
+    cur.dz = wz / s;
+  }
   cur.speed = s;
   cur.gusty = gu;
   return cur;
@@ -55,7 +61,8 @@ function hash(n: number): number {
   return x - Math.floor(x);
 }
 export function noise1(x: number): number {
-  const i = Math.floor(x), f = x - i;
+  const i = Math.floor(x),
+    f = x - i;
   return hash(i) + (hash(i + 1) - hash(i)) * f * f * (3 - 2 * f);
 }
 /** Gust factor (multiplies the mean speed) at time t (s) for a flag with phase ph (0..1). Mean ~1. */

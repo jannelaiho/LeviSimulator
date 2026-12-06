@@ -28,7 +28,10 @@ function boulderProto(seed: number): Proto {
     v.y = v.y * 0.6 - 0.25;
   });
   const cap = deform(sphere(1, 7, 3), (v) => v.set(v.x * 0.85, Math.max(v.y, 0) * 0.35 + 0.08, v.z * 0.85));
-  return new Proto([{ geo: rock, color: C("#4b4845") }, { geo: cap, color: C("#eef3fa") }]);
+  return new Proto([
+    { geo: rock, color: C("#4b4845") },
+    { geo: cap, color: C("#eef3fa") },
+  ]);
 }
 
 export class Roadside {
@@ -52,8 +55,10 @@ export class Roadside {
       const spacing = road.kind === "main" ? 50 : 60;
       for (const side of [-1, 1]) {
         walkPolyline(road.points, spacing, side > 0 ? spacing / 2 : 3, (x, z, dx, dz) => {
-          const nx = -dz * side, nz = dx * side;
-          const px = x + nx * off, pz = z + nz * off;
+          const nx = -dz * side,
+            nz = dx * side;
+          const px = x + nx * off,
+            pz = z + nz * off;
           // rural only: no poles in the village, at junctions, on pistes or next to other things
           if (q.nearBuilding(px, pz, 22) || q.isOnRoad(px, pz) || q.pisteAt(px, pz) || q.obstacleNear(px, pz, 0.6)) return;
           const y = hf.heightAt(px, pz); // the proto already reaches 0.3 m below the snow
@@ -69,9 +74,11 @@ export class Roadside {
         // occasional boulders pushed aside when the road was built, half buried in the verge
         walkPolyline(road.points, 37, 11 + side * 5, (x, z, dx, dz) => {
           if (r() > 0.22) return;
-          const nx = -dz * side, nz = dx * side;
+          const nx = -dz * side,
+            nz = dx * side;
           const d = off + 1.2 + r() * 3;
-          const px = x + nx * d, pz = z + nz * d;
+          const px = x + nx * d,
+            pz = z + nz * d;
           if (q.nearBuilding(px, pz, 6) || q.isOnRoad(px, pz) || q.pisteAt(px, pz) || q.obstacleNear(px, pz, 1.2)) return;
           const s = 0.35 + r() * 0.55;
           set.at(px, pz).add(rocks[Math.floor(r() * 3)], place(px, hf.heightAt(px, pz), pz, r() * 6.28, s * (1 + r() * 0.4), s, s));

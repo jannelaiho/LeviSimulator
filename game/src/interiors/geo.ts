@@ -59,19 +59,55 @@ export class GeoBag {
   }
 
   /** Box centred at (x, y, z) — y is the BOTTOM of the box. */
-  box(x: number, y: number, z: number, w: number, h: number, d: number, color: THREE.ColorRepresentation, mat: MatClass = "solid", rx = 0, ry = 0, rz = 0): void {
+  box(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: THREE.ColorRepresentation,
+    mat: MatClass = "solid",
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ): void {
     _q.setFromEuler(_e.set(rx, ry, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y + h / 2, z), _q, _s.set(w, h, d));
     this.add(boxCache, l, color, mat);
   }
   /** Box centred at (x, y, z) (y = centre). */
-  boxC(x: number, y: number, z: number, w: number, h: number, d: number, color: THREE.ColorRepresentation, mat: MatClass = "solid", rx = 0, ry = 0, rz = 0): void {
+  boxC(
+    x: number,
+    y: number,
+    z: number,
+    w: number,
+    h: number,
+    d: number,
+    color: THREE.ColorRepresentation,
+    mat: MatClass = "solid",
+    rx = 0,
+    ry = 0,
+    rz = 0,
+  ): void {
     _q.setFromEuler(_e.set(rx, ry, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(w, h, d));
     this.add(boxCache, l, color, mat);
   }
   /** Vertical cylinder, bottom at y. rTop as a fraction of r. */
-  cyl(x: number, y: number, z: number, r: number, h: number, color: THREE.ColorRepresentation, seg = 10, mat: MatClass = "solid", rTopK = 1, rx = 0, rz = 0): void {
+  cyl(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    h: number,
+    color: THREE.ColorRepresentation,
+    seg = 10,
+    mat: MatClass = "solid",
+    rTopK = 1,
+    rx = 0,
+    rz = 0,
+  ): void {
     _q.setFromEuler(_e.set(rx, 0, rz));
     const l = new THREE.Matrix4().compose(_p.set(x, y + h / 2, z), _q, _s.set(r, h, r));
     if (rx || rz) {
@@ -88,7 +124,19 @@ export class GeoBag {
     this.add(g, l, color, mat);
   }
   /** Raw geometry (already in local units) with a transform. */
-  geo(g: THREE.BufferGeometry, x: number, y: number, z: number, color: THREE.ColorRepresentation, mat: MatClass = "solid", ry = 0, sx = 1, sy = 1, sz = 1, rx = 0): void {
+  geo(
+    g: THREE.BufferGeometry,
+    x: number,
+    y: number,
+    z: number,
+    color: THREE.ColorRepresentation,
+    mat: MatClass = "solid",
+    ry = 0,
+    sx = 1,
+    sy = 1,
+    sz = 1,
+    rx = 0,
+  ): void {
     _q.setFromEuler(_e.set(rx, ry, 0));
     const l = new THREE.Matrix4().compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz));
     this.add(g, l, color, mat);
@@ -201,7 +249,7 @@ export function viewTexture(seed: number, aurora = true): THREE.CanvasTexture {
   g.fillStyle = sky;
   g.fillRect(0, 0, 256, 256);
   let s = seed >>> 0 || 1;
-  const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
   g.fillStyle = "#ffffff";
   for (let i = 0; i < 70; i++) g.fillRect(rnd() * 256, rnd() * 150, 1.3, 1.3);
   if (aurora) {

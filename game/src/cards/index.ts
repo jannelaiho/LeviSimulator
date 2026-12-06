@@ -37,7 +37,6 @@ import { CardStore, type CharCards } from "./store";
 import type { PhoneScoresApp } from "../scores/app";
 import type { Album } from "./album";
 
-
 export const MAX_PACKS = 15;
 const COOLDOWN_MS = 3 * 60_000;
 const PB_COOLDOWN_MS = 10 * 60_000;
@@ -145,7 +144,7 @@ export class Cards {
     }
     c.packs++;
     c.earned++;
-    if (quiet) return this.store.touch(), true; // the caller tells the player (a line in the robbery's own loot text)
+    if (quiet) return (this.store.touch(), true); // the caller tells the player (a line in the robbery's own loot text)
     this.earnedN++;
     this.toastAt ||= performance.now() + 1200; // several reasons at once (a PB at the end of a race) share one toast
     this.store.touch();
@@ -334,7 +333,13 @@ export class Cards {
       g.fillText("BUFO", 32, 80);
       const tex = new THREE.CanvasTexture(cv);
       tex.colorSpace = THREE.SRGBColorSpace;
-      this.packMat = new THREE.MeshStandardMaterial({ map: tex, emissive: new THREE.Color("#3a8a40"), emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.3 });
+      this.packMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: new THREE.Color("#3a8a40"),
+        emissiveIntensity: 0.55,
+        roughness: 0.35,
+        metalness: 0.3,
+      });
     }
     const m = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.62, 0.06), this.packMat);
     m.castShadow = true;
@@ -355,8 +360,8 @@ export class Cards {
     const st = this.o.getState().stats;
     const c = this.mine();
     if (!c) return true;
-    if (c.packs >= MAX_PACKS) return this.o.toast(`Your pack bag is full (${MAX_PACKS}). Open some first.`, "info"), true;
-    if (st.money < PACK_PRICE) return this.o.toast(`A pack is €${PACK_PRICE}. You have €${Math.floor(st.money)}.`, "bad"), true;
+    if (c.packs >= MAX_PACKS) return (this.o.toast(`Your pack bag is full (${MAX_PACKS}). Open some first.`, "info"), true);
+    if (st.money < PACK_PRICE) return (this.o.toast(`A pack is €${PACK_PRICE}. You have €${Math.floor(st.money)}.`, "bad"), true);
     st.money -= PACK_PRICE;
     audio.play("cash", null, { bus: "ui", gain: 0.6 });
     c.packs++;
@@ -472,11 +477,14 @@ function placePickups(w: World): Pickup[] {
   const gond = f.lifts.filter((l) => l.type === "gondola" && l.points.length > 1).sort((a, b) => len(b.points) - len(a.points))[0];
   if (gond) {
     const [a, b] = gond.points.slice(-2);
-    const dx = b[0] - a[0], dz = b[1] - a[1], d = Math.hypot(dx, dz) || 1;
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      d = Math.hypot(dx, dz) || 1;
     add(b[0] + (dx / d) * 9 - (dz / d) * 4, b[1] + (dz / d) * 9 + (dx / d) * 4, "past the gondola top station");
   }
   // the cabin farthest from the village: on its far side
-  let far: { x: number; z: number; r: number } | null = null, fd = 0;
+  let far: { x: number; z: number; r: number } | null = null,
+    fd = 0;
   for (const b of f.buildings) {
     if (b.kind !== "cabin" || b.points.length < 3) continue;
     const cx = b.points.reduce((s, q) => s + q[0], 0) / b.points.length;
@@ -488,19 +496,23 @@ function placePickups(w: World): Pickup[] {
     }
   }
   if (far) {
-    const ux = (far.x - village.x) / fd, uz = (far.z - village.z) / fd;
+    const ux = (far.x - village.x) / fd,
+      uz = (far.z - village.z) / fd;
     add(far.x + ux * (far.r + 2.5), far.z + uz * (far.r + 2.5), "behind a remote cabin");
   }
   // behind the sauna and behind the first club (opposite the door)
   for (const kind of ["sauna", "club"]) {
     const v = f.venues.find((q) => q.kind === kind);
     if (!v) continue;
-    const dx = v.x - v.door[0], dz = v.z - v.door[1], d = Math.hypot(dx, dz) || 1;
+    const dx = v.x - v.door[0],
+      dz = v.z - v.door[1],
+      d = Math.hypot(dx, dz) || 1;
     add(v.x + (dx / d) * (d + 4), v.z + (dz / d) * (d + 4), `behind the ${kind}`);
   }
   // the middle of the fun park
   const park = f.pistes.find((q) => q.type === "snow_park" && q.points.length);
-  if (park) add(park.points.reduce((s, q) => s + q[0], 0) / park.points.length, park.points.reduce((s, q) => s + q[1], 0) / park.points.length, "in the fun park");
+  if (park)
+    add(park.points.reduce((s, q) => s + q[0], 0) / park.points.length, park.points.reduce((s, q) => s + q[1], 0) / park.points.length, "in the fun park");
   // out on the biggest lake
   const lake = [...(f.lakes ?? [])].sort((a, b) => b.area - a.area)[0];
   if (lake && lake.outline.length) {
@@ -509,9 +521,12 @@ function placePickups(w: World): Pickup[] {
     add(cx, cz, "out on the lake");
   }
   // the top of the longest black run
-  const black = f.pistes.filter((q) => q.type === "downhill" && (q.difficulty === "advanced" || q.difficulty === "expert") && !q.area && q.points.length > 1).sort((a, b) => len(b.points) - len(a.points))[0];
+  const black = f.pistes
+    .filter((q) => q.type === "downhill" && (q.difficulty === "advanced" || q.difficulty === "expert") && !q.area && q.points.length > 1)
+    .sort((a, b) => len(b.points) - len(a.points))[0];
   if (black) {
-    const a = black.points[0], b = black.points[black.points.length - 1];
+    const a = black.points[0],
+      b = black.points[black.points.length - 1];
     const top = w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? a : b;
     add(top[0] + 3, top[1] - 3, "at the top of the black run");
   }

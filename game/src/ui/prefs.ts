@@ -23,7 +23,18 @@ export interface Prefs {
 }
 
 const KEY = "levi.prefs";
-const DEFAULTS: Prefs = { invertY: false, invertX: false, sens: 1, fov: 65, shake: true, aimSens: 1, scopeSens: 1, aimToggle: false, spawnNear: false, spawnWho: "" }; // (shoot) aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
+const DEFAULTS: Prefs = {
+  invertY: false,
+  invertX: false,
+  sens: 1,
+  fov: 65,
+  shake: true,
+  aimSens: 1,
+  scopeSens: 1,
+  aimToggle: false,
+  spawnNear: false,
+  spawnWho: "",
+}; // (shoot) aimSens / scopeSens / aimToggle (spawnsel) spawnNear / spawnWho
 const subs: ((p: Prefs) => void)[] = [];
 
 function load(): Prefs {

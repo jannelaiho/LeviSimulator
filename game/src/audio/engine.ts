@@ -55,7 +55,12 @@ export function saveSettings(s: AudioSettings): void {
 /** Smoothly drives an AudioParam towards targets, skipping redundant automation events. */
 export class Smooth {
   private last = NaN;
-  constructor(private ctx: BaseAudioContext, readonly param: AudioParam, private tc = 0.08, private eps = 0.002) {}
+  constructor(
+    private ctx: BaseAudioContext,
+    readonly param: AudioParam,
+    private tc = 0.08,
+    private eps = 0.002,
+  ) {}
   set(v: number, tc = this.tc): void {
     if (Math.abs(v - this.last) <= this.eps * Math.max(1, Math.abs(v))) return;
     this.last = v;
@@ -106,7 +111,10 @@ export class Engine {
   private masterS: Smooth;
   private busS: Smooth[];
 
-  constructor(readonly ctx: BaseAudioContext, settings: AudioSettings = DEFAULT_SETTINGS) {
+  constructor(
+    readonly ctx: BaseAudioContext,
+    settings: AudioSettings = DEFAULT_SETTINGS,
+  ) {
     this.settings = { ...settings };
     const c = ctx;
     this.limiter = c.createDynamicsCompressor();
@@ -382,7 +390,8 @@ export function impulse(c: BaseAudioContext, seconds: number, decay: number, ear
 function softClipCurve(): Float32Array<ArrayBuffer> {
   const n = 2048;
   const c = new Float32Array(n);
-  const knee = 0.7, room = 0.18;
+  const knee = 0.7,
+    room = 0.18;
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * 2 - 1;
     const a = Math.abs(x);

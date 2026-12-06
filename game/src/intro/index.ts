@@ -59,7 +59,8 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const toHide = new Set<THREE.Object3D>(opts.hide ?? []);
   // (event beacons, event props, quest props and minigame figures are part of the live game, not the film)
   // (intro2) also the live tours' moving parts (src/tours/view.ts) and the floating card packs (the film draws its own)
-  const HIDE = /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
+  const HIDE =
+    /^(npcs?|vehicles|reindeer|characters|avatar|player|event-beacons|event-props|quests|iceFishing|molkky|cards-pickup|tours-(dogs|dog-legs|lines|deer|deer-head|deer-legs|dogsled|sleigh|reki))$/i;
   scene.traverse((o) => {
     if (HIDE.test(o.name) && o !== stage.root) toHide.add(o);
   });
@@ -88,7 +89,9 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const W = window as unknown as { __introT?: number; __introSeek?: number };
   if (dbg) {
     // (intro2) offline level check of the intro's sound (src/intro/levels.ts; a separate chunk, debug only)
-    const cues = stage.cues.map((c) => ({ ...c })), segs = stage.music.slice(), list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
+    const cues = stage.cues.map((c) => ({ ...c })),
+      segs = stage.music.slice(),
+      list = shots.map((s) => ({ name: s.name, start: s.start!, dur: s.dur }));
     (window as unknown as Record<string, unknown>).__introLevels = () => import("./levels").then((m) => m.measure(cues, segs, list, total, stage.score));
   }
   // (intro3) the drunk screen (the look of src/player/effects.ts: a CSS filter on the canvas + a double-vision ghost)
@@ -100,12 +103,15 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
   const gctx = LOW_END ? null : ghost.getContext("2d");
   if (gctx) container.appendChild(ghost);
   const drunkFx = (d: number, time: number) => {
-    const blur = Math.max(0, d - 0.35) * 4, sat = 1 + d * 0.7, hue = d > 0.6 ? Math.sin(time * 0.5) * (d - 0.6) * 40 : 0;
+    const blur = Math.max(0, d - 0.35) * 4,
+      sat = 1 + d * 0.7,
+      hue = d > 0.6 ? Math.sin(time * 0.5) * (d - 0.6) * 40 : 0;
     const f = d > 0.02 ? `blur(${blur.toFixed(1)}px) saturate(${sat.toFixed(2)}) hue-rotate(${Math.round(hue)}deg)` : "";
     if (f !== lastFilter) gl.style.filter = lastFilter = f;
     const ga = Math.min(0.45, Math.max(0, (d - 0.45) * 1.1));
     if (gctx && ga > 0.01) {
-      const w = gl.width >> 1, h = gl.height >> 1;
+      const w = gl.width >> 1,
+        h = gl.height >> 1;
       if (ghost.width !== w || ghost.height !== h) {
         ghost.width = w;
         ghost.height = h;
@@ -118,7 +124,15 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
     } else if (ghost.style.display !== "none") ghost.style.display = "none";
   };
   if (dbg && stage.info.length) console.info("[intro] " + stage.info.join("; "));
-  if (dbg) console.info("[intro] built in", Math.round(performance.now() - t0ms), "ms;", shots.map((s) => `${s.name}@${s.start!.toFixed(1)}`).join(" "), "total", total.toFixed(1));
+  if (dbg)
+    console.info(
+      "[intro] built in",
+      Math.round(performance.now() - t0ms),
+      "ms;",
+      shots.map((s) => `${s.name}@${s.start!.toFixed(1)}`).join(" "),
+      "total",
+      total.toFixed(1),
+    );
 
   return new Promise<void>((resolve) => {
     let raf = 0;
@@ -229,7 +243,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
         gfx.render(scene, cam, true);
         restoreCull();
       } else renderer.render(scene, cam);
-      drunkFx(endAt >= 0 ? 0 : fx?.drunk ?? 0, T); // right after the render: the canvas is still valid to copy
+      drunkFx(endAt >= 0 ? 0 : (fx?.drunk ?? 0), T); // right after the render: the canvas is still valid to copy
       const fadeIn = 1 - smooth(T / 0.3);
       const fadeOut = smooth((T - (total - 1.1)) / 1.0);
       const exitFade = endAt >= 0 ? smooth((T - endAt) / 0.35) : 0;
@@ -279,7 +293,13 @@ async function loadCard(overlay: Overlay, gone: () => boolean, dbg: boolean): Pr
     if (i < 0) i = C.cards.findIndex((c) => c[2] === 4 && !(c[3] & 2));
     if (i < 0) return;
     const [id, , rar, flags] = C.cards[i];
-    const name = C.names[id] ?? id.split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+    const name =
+      C.names[id] ??
+      id
+        .split("-")
+        .filter(Boolean)
+        .map((w) => w[0].toUpperCase() + w.slice(1))
+        .join(" ");
     const url = `${import.meta.env.BASE_URL ?? "/"}cards/i/${id}.${flags & 2 ? "gif" : "webp"}`;
     const img = new Image();
     img.decoding = "async";

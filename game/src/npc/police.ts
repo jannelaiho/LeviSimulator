@@ -149,7 +149,17 @@ const FREE_R = 2.6;
 /** an officer who hasn't closed in on the player for this long can't reach them: stops counting as a lookout */
 const UNREACH_T = 12;
 
-const SHOUTS = ["Seis! Poliisi!", "Pysähdy!", "Seis tai… tai… SEIS!", "Poliisi! Seis!", "Älä juokse!", "Hei! Sinä siellä!", "Pysähdy heti!", "Me tiedetään missä sun hotelli on!", "Juokseminen on turhaa!"];
+const SHOUTS = [
+  "Seis! Poliisi!",
+  "Pysähdy!",
+  "Seis tai… tai… SEIS!",
+  "Poliisi! Seis!",
+  "Älä juokse!",
+  "Hei! Sinä siellä!",
+  "Pysähdy heti!",
+  "Me tiedetään missä sun hotelli on!",
+  "Juokseminen on turhaa!",
+];
 const SLIP = ["Hups!", "Voi pyhä sylvi!", "Liukasta!", "Perkele, jäätä!", "Voi rähmä!", "Auts!"];
 const SEARCH = ["Missä se on?", "Se meni tuonne!", "Huhuu? Tule esiin!", "Tarkista lumikasat.", "Ei näy…", "Kahvi jäähtyy…"];
 const WAIT = ["Me odotetaan.", "Kyllä se sieltä tulee.", "Termos on täynnä.", "Meillä on aikaa.", "Ovi on tässä. Me ollaan tässä."];
@@ -157,17 +167,31 @@ const GRAB = ["KIINNI!", "Sain sut!", "Nyt jäit kiinni!", "Käsi selän taakse!
 const SLIPPED = ["Hups! Se pääsi irti!", "Perkele, liukas!", "Hei! Takaisin!"];
 const GIVEUP = ["No, ei sitten.", "Kahville.", "Ensi kerralla!", "Paperitöitä…"];
 // (policeintel) lost sight / sweeping the search spots (sim/policeIntel.ts searchPoints kinds)
-const LOSTSIGHT = ["Missä se on? (Where did they go?)", "Hetkinen… minne se meni? (Wait… where'd they go?)", "Se oli tässä just! (They were RIGHT here!)", "Kadotin sen! (Lost 'em!)"];
+const LOSTSIGHT = [
+  "Missä se on? (Where did they go?)",
+  "Hetkinen… minne se meni? (Wait… where'd they go?)",
+  "Se oli tässä just! (They were RIGHT here!)",
+  "Kadotin sen! (Lost 'em!)",
+];
 const AT_LKP = ["Tässä se oli. (This is where they were.)", "Ei ketään. (Nobody.)", "Jäljet loppuu tähän… (The tracks end here…)"];
 const AHEAD = ["Se meni tuonne! (They went that way!)", "Tuohon suuntaan! (That way!)", "Seuraa jälkiä! (Follow the tracks!)"];
 const CARS = ["Katso autojen takaa! (Check behind the cars!)", "Tarkista parkkipaikka! (Check the car park!)", "Onko se auton alla? (Under a car?!)"];
 const WENT_IN = ["Se meni tuonne sisään! (They went in there!)", "Ovelle! (Cover the door!)"];
 const DOOR_BARK: Record<string, string> = {
-  bar: "Tarkista baari! (Check the bar!)", club: "Tarkista klubi! (Check the club! …ugh, the bass.)", restaurant: "Tarkista ravintola! (Check the restaurant!)",
-  cafe: "Tarkista kahvila! (Check the café! …and grab a munkki.)", hotel: "Tarkista hotellin aula! (Check the hotel lobby!)", shop: "Tarkista kauppa! (Check the shop!)",
-  rental: "Tarkista vuokraamo! (Check the ski rental!)", sauna: "Tarkista sauna! (Check the sauna!) …No, YOU check the sauna.",
+  bar: "Tarkista baari! (Check the bar!)",
+  club: "Tarkista klubi! (Check the club! …ugh, the bass.)",
+  restaurant: "Tarkista ravintola! (Check the restaurant!)",
+  cafe: "Tarkista kahvila! (Check the café! …and grab a munkki.)",
+  hotel: "Tarkista hotellin aula! (Check the hotel lobby!)",
+  shop: "Tarkista kauppa! (Check the shop!)",
+  rental: "Tarkista vuokraamo! (Check the ski rental!)",
+  sauna: "Tarkista sauna! (Check the sauna!) …No, YOU check the sauna.",
 };
-const PHONE = ["*on the phone* Poliisi? Yes, they're RIGHT here!", "*dials 112* Hei, the one you're after just ran past me!", "*whispers into phone* …by the snowbank. Wearing a hat. Yes, a hat."];
+const PHONE = [
+  "*on the phone* Poliisi? Yes, they're RIGHT here!",
+  "*dials 112* Hei, the one you're after just ran past me!",
+  "*whispers into phone* …by the snowbank. Wearing a hat. Yes, a hat.",
+];
 const TALK_CALL = ["Hei! Hetkinen!", "Moi! A word, please?", "Ei hätää — just talking!", "Odota vähän! (Wait a sec!)", "Hei, sinä! Ei mitään vakavaa."];
 const TALK_HI = ["Noniin. Mitäs täällä?", "Moi. So… what happened here?", "Iltaa. (Evening.) We had a call about you."];
 const BAIL = ["SEIS! POLIISI!", "Pysähdy!", "Poliisi! Seis!"];
@@ -195,9 +219,24 @@ function officerLook(r: Rng): Look {
   if (r.chance(0.35)) feat |= FEAT.MUSTACHE;
   if (r.chance(0.2)) feat |= FEAT.BEARD;
   return {
-    jacket: NAVY, pants: DARK, hat: NAVY, glove: GLOVE, boot: BOOT, scarf: DARK, skin: r.pick(SKINS), gear: NAVY,
-    hatType: 0, scale: r.range(0.97, 1.08), bulk: r.range(1.08, 1.18), accent: REFLECT, hair: r.pick(HAIRS),
-    feat, mouth: FEAT.FLAT, stoop: 0, limb: r.range(1, 1.12), seed: r.next(),
+    jacket: NAVY,
+    pants: DARK,
+    hat: NAVY,
+    glove: GLOVE,
+    boot: BOOT,
+    scarf: DARK,
+    skin: r.pick(SKINS),
+    gear: NAVY,
+    hatType: 0,
+    scale: r.range(0.97, 1.08),
+    bulk: r.range(1.08, 1.18),
+    accent: REFLECT,
+    hair: r.pick(HAIRS),
+    feat,
+    mouth: FEAT.FLAT,
+    stoop: 0,
+    limb: r.range(1, 1.12),
+    seed: r.next(),
   };
 }
 
@@ -205,7 +244,17 @@ export class PoliceForce {
   private vans: Van[] = [];
   private rng: Rng;
   private orders: PoliceOrders = {
-    active: false, stars: 0, phase: "none", unseen: 99, lx: 0, lz: 0, door: null, driving: false, playerDown: false, drunk: 0, handoff: null,
+    active: false,
+    stars: 0,
+    phase: "none",
+    unseen: 99,
+    lx: 0,
+    lz: 0,
+    door: null,
+    driving: false,
+    playerDown: false,
+    drunk: 0,
+    handoff: null,
   };
   private seeT = 0;
   private spawnCd = 0;
@@ -246,7 +295,12 @@ export class PoliceForce {
     return this.world.collide(this.probe, 0.2);
   };
 
-  constructor(private world: World, private vehicles: Vehicles, private brawl: Brawl, seed: number) {
+  constructor(
+    private world: World,
+    private vehicles: Vehicles,
+    private brawl: Brawl,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.nav = new GridNav(world, 0.45);
     vehicles.policeExternal = true;
@@ -271,10 +325,15 @@ export class PoliceForce {
     return n;
   }
   /** debug / tests: officers and vans */
-  debug(): { vans: { x: number; z: number; state: string }[]; officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean; grab: number | null; block: number }[] } {
+  debug(): {
+    vans: { x: number; z: number; state: string }[];
+    officers: { x: number; z: number; mode: string; fight: string | null; slip: boolean; grab: number | null; block: number }[];
+  } {
     return {
       vans: this.vans.map((v) => ({ x: v.v.x, z: v.v.z, state: v.state })),
-      officers: [...this.vans.flatMap((v) => v.officers), ...(this.stopCop ? [this.stopCop] : [])].filter((o) => o.mode !== "ride").map((o) => ({ x: o.x, z: o.z, mode: o.mode, fight: o.fight?.mode ?? null, slip: o.slipT > 0, grab: o.grabT ?? null, block: o.blockT ?? 0 })),
+      officers: [...this.vans.flatMap((v) => v.officers), ...(this.stopCop ? [this.stopCop] : [])]
+        .filter((o) => o.mode !== "ride")
+        .map((o) => ({ x: o.x, z: o.z, mode: o.mode, fight: o.fight?.mode ?? null, slip: o.slipT > 0, grab: o.grabT ?? null, block: o.blockT ?? 0 })),
     };
   }
 
@@ -290,8 +349,25 @@ export class PoliceForce {
     const at = parkedYaw === null ? this.approach(c, x, z) : null;
     if (parkedYaw === null && !at) return false;
     const v: VanV = {
-      active: true, x, y: 0, z, r: 2, h: 2.2, role: null, type: 6, cur: { r: 0, i: 0, dir: 1, t: 0 }, v: 0, vmax: 11, yaw: parkedYaw ?? 0, pitch: 0,
-      color: VAN_WHITE, look: null, honkT: 0, stopT: 0, run: 0, s: 0,
+      active: true,
+      x,
+      y: 0,
+      z,
+      r: 2,
+      h: 2.2,
+      role: null,
+      type: 6,
+      cur: { r: 0, i: 0, dir: 1, t: 0 },
+      v: 0,
+      vmax: 11,
+      yaw: parkedYaw ?? 0,
+      pitch: 0,
+      color: VAN_WHITE,
+      look: null,
+      honkT: 0,
+      stopT: 0,
+      run: 0,
+      s: 0,
     };
     if (parkedYaw === null && at) {
       v.x = at[0];
@@ -300,13 +376,48 @@ export class PoliceForce {
       v.v = 6;
     }
     v.y = this.world.heightAt(v.x, v.z);
-    const van: Van = { v, state: parkedYaw === null ? "arrive" : "parked", t: 0, stuckT: 0, lastD: 1e9, officers: [], sirenT: 0, path: [], wp: 0, routeT: 4, gx: x, gz: z };
+    const van: Van = {
+      v,
+      state: parkedYaw === null ? "arrive" : "parked",
+      t: 0,
+      stuckT: 0,
+      lastD: 1e9,
+      officers: [],
+      sirenT: 0,
+      path: [],
+      wp: 0,
+      routeT: 4,
+      gx: x,
+      gz: z,
+    };
     if (parkedYaw === null) this.reroute(van, x, z);
     for (let i = 0; i < 2; i++) {
       const o: Officer = {
-        x: v.x, y: v.y, z: v.z, yaw: v.yaw, r: 0.36, h: 1.8, role: "police", kind: "patrol", drunk: 0, fight: null,
-        look: officerLook(this.rng), pose: newPose(), van, mode: "ride", phase: this.rng.next() * 6, spd: 0, tx: v.x, tz: v.z,
-        wanderT: 0, touchT: 0, shoutT: this.rng.range(0.5, 2), slipT: 0, hit: false, side: i === 0 ? -1 : 1, seed: this.rng.next() * 7,
+        x: v.x,
+        y: v.y,
+        z: v.z,
+        yaw: v.yaw,
+        r: 0.36,
+        h: 1.8,
+        role: "police",
+        kind: "patrol",
+        drunk: 0,
+        fight: null,
+        look: officerLook(this.rng),
+        pose: newPose(),
+        van,
+        mode: "ride",
+        phase: this.rng.next() * 6,
+        spd: 0,
+        tx: v.x,
+        tz: v.z,
+        wanderT: 0,
+        touchT: 0,
+        shoutT: this.rng.range(0.5, 2),
+        slipT: 0,
+        hit: false,
+        side: i === 0 ? -1 : 1,
+        seed: this.rng.next() * 7,
       };
       van.officers.push(o);
     }
@@ -323,11 +434,17 @@ export class PoliceForce {
     let pushed = false;
     for (const van of this.vans) {
       const v = van.v;
-      const dx = p.x - v.x, dz = p.z - v.z;
+      const dx = p.x - v.x,
+        dz = p.z - v.z;
       if (Math.abs(dx) > 5 || Math.abs(dz) > 5) continue;
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-      const lf = dx * fx + dz * fz, lr = dx * rx + dz * rz;
-      const hl = 2.5 + r, hw = 1.0 + r;
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw),
+        rx = Math.cos(v.yaw),
+        rz = -Math.sin(v.yaw);
+      const lf = dx * fx + dz * fz,
+        lr = dx * rx + dz * rz;
+      const hl = 2.5 + r,
+        hw = 1.0 + r;
       if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
       let nx: number, nz: number, k: number;
       if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -342,7 +459,8 @@ export class PoliceForce {
       p.x += nx * k;
       p.z += nz * k;
       if (p.vx !== undefined && p.vz !== undefined) {
-        const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+        const sx = nx * Math.sign(k),
+          sz = nz * Math.sign(k);
         const vn = p.vx * sx + p.vz * sz;
         if (vn < 0) {
           p.vx -= sx * vn;
@@ -357,7 +475,8 @@ export class PoliceForce {
   /** (police) a door point on the van's side (side -1 = left / driver, 1 = right), `out` m from its centre line, pushed out of walls */
   private door(van: Van, side: number, out = 1.7): [number, number] {
     const v = van.v;
-    const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const rx = Math.cos(v.yaw),
+      rz = -Math.sin(v.yaw);
     this.probe.set(v.x + rx * side * out, 0, v.z + rz * side * out);
     this.world.collide(this.probe, 0.4);
     return [this.probe.x, this.probe.z];
@@ -409,7 +528,8 @@ export class PoliceForce {
         heap[0] = last;
         let i = 0;
         for (;;) {
-          const l = i * 2 + 1, r = l + 1;
+          const l = i * 2 + 1,
+            r = l + 1;
           let m = i;
           if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
           if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
@@ -429,7 +549,8 @@ export class PoliceForce {
       const [c, k] = pop();
       if (c > (cost.get(k) ?? Infinity)) continue;
       if (c > radius) break;
-      const r = Math.floor(k / 100000), i = k % 100000;
+      const r = Math.floor(k / 100000),
+        i = k % 100000;
       const road = net.roads[r];
       const p = road.pts;
       for (const j of [i - 1, i + 1]) {
@@ -471,15 +592,22 @@ export class PoliceForce {
     const tree = this.roadTree(x, z, 320);
     const anyway = this.spawnFail > 8;
     // (popin) camera forward (towards the player) for the fallback: never pop a van in on screen or close by
-    const cam = cx.cam, fdx = cx.px - cam.x, fdz = cx.pz - cam.z, fl = Math.hypot(fdx, fdz) || 1;
+    const cam = cx.cam,
+      fdx = cx.px - cam.x,
+      fdz = cx.pz - cam.z,
+      fl = Math.hypot(fdx, fdz) || 1;
     if (tree) {
-      let best = -1, bs = Infinity;
+      let best = -1,
+        bs = Infinity;
       for (const [k, c] of tree.cost) {
         if (c < 100 || c > 300) continue;
-        const r = Math.floor(k / 100000), i = k % 100000;
+        const r = Math.floor(k / 100000),
+          i = k % 100000;
         const p = this.vehicles.net.roads[r].pts;
         if (Math.hypot(p[i * 2] - x, p[i * 2 + 1] - z) < 60) continue;
-        const sx = p[i * 2], sz = p[i * 2 + 1], sy = this.world.heightAt(sx, sz);
+        const sx = p[i * 2],
+          sz = p[i * 2 + 1],
+          sy = this.world.heightAt(sx, sz);
         const dc = Math.hypot(sx - cam.x, sz - cam.z);
         // (popin) out of sight now and over the next seconds of camera travel, >= 60 m from the camera; after ~8 s
         // of failing ("anyway"): still >= 60 m away, the least visible spot (behind the camera, far) wins
@@ -520,8 +648,10 @@ export class PoliceForce {
       return;
     }
     // start from whichever end of the van's segment is cheaper
-    const a = cur.r * 100000 + cur.i, b = cur.r * 100000 + cur.i + 1;
-    const ca = tree.cost.get(a), cb = tree.cost.get(b);
+    const a = cur.r * 100000 + cur.i,
+      b = cur.r * 100000 + cur.i + 1;
+    const ca = tree.cost.get(a),
+      cb = tree.cost.get(b);
     const k = ca === undefined ? (cb === undefined ? -1 : b) : cb === undefined || ca <= cb ? a : b;
     van.path = k >= 0 ? this.pathFrom(tree, k, x, z) : [x, z];
   }
@@ -556,7 +686,9 @@ export class PoliceForce {
         of.z = v.z;
         return true;
       }
-      const dx = of.ex! - of.x, dz = of.ez! - of.z, d = Math.hypot(dx, dz);
+      const dx = of.ex! - of.x,
+        dz = of.ez! - of.z,
+        d = Math.hypot(dx, dz);
       const st = Math.min(d, 2.4 * dt);
       if (d > 1e-3) {
         of.x += (dx / d) * st;
@@ -576,7 +708,9 @@ export class PoliceForce {
       return true;
     }
     if (of.mode === "board") {
-      const dx = v.x - of.x, dz = v.z - of.z, d = Math.hypot(dx, dz);
+      const dx = v.x - of.x,
+        dz = v.z - of.z,
+        d = Math.hypot(dx, dz);
       const st = Math.min(d, 2 * dt);
       if (d > 1e-3) {
         of.x += (dx / d) * st;
@@ -651,7 +785,8 @@ export class PoliceForce {
       for (const of of van.officers) this.updateOfficer(c, of, pursue);
       // (police) gone only when nobody sees it go: out of sight and well away (or really far)
       const dc = Math.hypot(van.v.x - c.cam.x, van.v.z - c.cam.z);
-      if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420)) this.vans.splice(i, 1);
+      if (van.state === "leave" && van.officers.every((q) => q.mode === "ride") && ((dc > 90 && unseen(c, van.v.x, van.v.y ?? 0, van.v.z)) || dc > 420))
+        this.vans.splice(i, 1);
     }
     this.updateStop(c);
     // (police) pedestrians / skiers don't walk through a van either
@@ -770,9 +905,12 @@ export class PoliceForce {
         tz = v.z + (v.z - c.pz);
       }
       // (police) someone on foot in front of the van: stop, toot, then edge round them
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-      const ax = c.px - v.x, az = c.pz - v.z;
-      const ahead = ax * fx + az * fz, lat = ax * -fz + az * fx;
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw);
+      const ax = c.px - v.x,
+        az = c.pz - v.z;
+      const ahead = ax * fx + az * fz,
+        lat = ax * -fz + az * fx;
       const blocked = c.pmode !== "drive" && c.pmode !== "inside" && ahead > 0 && ahead < 8 && Math.abs(lat) < 2.3;
       van.stuckT = blocked ? van.stuckT + dt : 0;
       if (blocked && van.stuckT < 2.5) {
@@ -852,15 +990,18 @@ export class PoliceForce {
       v.z = this.probe.z;
       v.v *= 0.9;
     }
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5), by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5),
+      by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
     v.y = (fy + by) / 2;
     v.pitch = Math.atan2(fy - by, 5);
-    for (const of of van.officers) if (of.mode === "ride") {
-      of.x = v.x;
-      of.z = v.z;
-      of.y = v.y;
-    }
+    for (const of of van.officers)
+      if (of.mode === "ride") {
+        of.x = v.x;
+        of.z = v.z;
+        of.y = v.y;
+      }
   }
 
   private updateOfficer(c: Ctx, of: Officer, pursue: boolean): void {
@@ -898,7 +1039,8 @@ export class PoliceForce {
         of.lkGen = o.gen;
       }
       mode = o.seeing || (o.phase === "chase" && !of.atLkp) ? "chase" : "search";
-      if (of.mode === "chase" && mode === "search" && !o.talk && this.rng.chance(0.6)) c.say(this.rng.pick(LOSTSIGHT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
+      if (of.mode === "chase" && mode === "search" && !o.talk && this.rng.chance(0.6))
+        c.say(this.rng.pick(LOSTSIGHT), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
     }
     if (mode === "return" && of.mode !== "return" && of.mode !== "winded") {
       // (police) a runner stops, hands on knees, catches their breath first; then the walk back
@@ -911,7 +1053,8 @@ export class PoliceForce {
     if (!pursue) of.puffed = false;
     of.mode = mode;
 
-    const dx = c.px - of.x, dz = c.pz - of.z;
+    const dx = c.px - of.x,
+      dz = c.pz - of.z;
     const dp = Math.hypot(dx, dz) || 1e-3;
     // only a player out in the open, at the officer's level, can be grabbed
     // ((police) 2.5 m: standing on a snowbank (sim snowbank physics) must not make you un-arrestable)
@@ -940,10 +1083,11 @@ export class PoliceForce {
         of.y = this.world.heightAt(of.x, of.z);
         if (of.grabT >= GRAB_HOLD && this.caughtCd <= 0) {
           this.caughtCd = 4;
-          for (const v of this.vans) for (const q of v.officers) {
-            q.grabT = undefined;
-            q.touchT = 0;
-          }
+          for (const v of this.vans)
+            for (const q of v.officers) {
+              q.grabT = undefined;
+              q.touchT = 0;
+            }
           // (police) this officer keeps hold for the booking; the player is walked to the van's near side
           this.bustGrab = of;
           const side = this.sideOf(of.van, c.px, c.pz);
@@ -1010,8 +1154,14 @@ export class PoliceForce {
           // for the grab to hold (above).
           if (canGrab && dp < GRAB_R) of.touchT += dt;
           else of.touchT = Math.max(0, of.touchT - dt * 0.5);
-          if (canGrab && this.caughtCd <= 0 && (of.touchT > TOUCH_T || (o.playerDown && dp < 2.3)) && (of.ghostT ?? 0) <= 0
-            && !this.grabbing() && this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)) {
+          if (
+            canGrab &&
+            this.caughtCd <= 0 &&
+            (of.touchT > TOUCH_T || (o.playerDown && dp < 2.3)) &&
+            (of.ghostT ?? 0) <= 0 &&
+            !this.grabbing() &&
+            this.nav.clear(of.x, of.z, c.px, c.pz, 0.15)
+          ) {
             of.touchT = 0;
             of.grabT = 0;
             c.say(this.rng.pick(GRAB), of.x, of.y + of.h + 0.3, of.z, false, "Poliisi");
@@ -1047,21 +1197,23 @@ export class PoliceForce {
             of.wanderT = this.rng.range(7, 11);
             if (np > 0 && pts) {
               const k = this.searchNext++ % np;
-              const kind = pts[k * 4 + 2], sub = pts[k * 4 + 3];
+              const kind = pts[k * 4 + 2],
+                sub = pts[k * 4 + 3];
               // a step off the exact spot (two officers never stand on each other)
               of.tx = pts[k * 4] + this.rng.range(-2, 2);
               of.tz = pts[k * 4 + 1] + this.rng.range(-2, 2);
               let line: string | null = null;
               if (kind === SP_DOOR) {
                 const v = sub >= 0 ? this.world.features.venues[sub] : null;
-                line = v ? DOOR_BARK[v.kind] ?? null : this.rng.pick(WENT_IN);
+                line = v ? (DOOR_BARK[v.kind] ?? null) : this.rng.pick(WENT_IN);
               } else if (kind === SP_AHEAD) line = this.rng.chance(0.6) ? this.rng.pick(AHEAD) : null;
               else if (kind === SP_CAR) line = this.rng.chance(0.6) ? this.rng.pick(CARS) : null;
               else if (kind === SP_LKP) line = this.rng.chance(0.5) ? this.rng.pick(AT_LKP) : null;
               else line = this.rng.chance(0.35) ? this.rng.pick(SEARCH) : null;
               if (line && Math.hypot(of.x - c.cam.x, of.z - c.cam.z) < 90) c.say(line, of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
             } else {
-              const a = this.rng.next() * Math.PI * 2, r = this.rng.range(4, 26);
+              const a = this.rng.next() * Math.PI * 2,
+                r = this.rng.range(4, 26);
               of.tx = o.lx + Math.cos(a) * r;
               of.tz = o.lz + Math.sin(a) * r;
               if (this.rng.chance(0.4)) c.say(this.rng.pick(SEARCH), of.x, of.y + of.h + 0.3, of.z, true, "Poliisi");
@@ -1109,9 +1261,11 @@ export class PoliceForce {
     }
     // around buildings: steer for the next A* waypoint when the straight line is blocked (src/npc/nav.ts)
     const [sx, sz] = this.steer(of, dt);
-    let mx = sx - of.x, mz = sz - of.z;
+    let mx = sx - of.x,
+      mz = sz - of.z;
     const ml = Math.hypot(mx, mz);
-    const x0 = of.x, z0 = of.z;
+    const x0 = of.x,
+      z0 = of.z;
     let step = 0;
     if (ml > 0.3 && speed > 0.05) {
       step = Math.min(ml, speed * dt);
@@ -1168,15 +1322,17 @@ export class PoliceForce {
     const g0 = this.bustGrab;
     if (!g0 || g0.mode === "ride" || g0.mode === "board" || g0.fight) {
       // (friendly chat gone wrong / the holder got flattened) the nearest officer on foot takes hold
-      let best: Officer | null = null, bd = Infinity;
-      for (const v of this.vans) for (const q of v.officers) {
-        if (q.mode === "ride" || q.mode === "exit" || q.mode === "board" || q.fight) continue;
-        const d = Math.hypot(q.x - c.px, q.z - c.pz);
-        if (d < bd) {
-          bd = d;
-          best = q;
+      let best: Officer | null = null,
+        bd = Infinity;
+      for (const v of this.vans)
+        for (const q of v.officers) {
+          if (q.mode === "ride" || q.mode === "exit" || q.mode === "board" || q.fight) continue;
+          const d = Math.hypot(q.x - c.px, q.z - c.pz);
+          if (d < bd) {
+            bd = d;
+            best = q;
+          }
         }
-      }
       this.bustGrab = best;
     }
     const grab = of === this.bustGrab;
@@ -1184,7 +1340,10 @@ export class PoliceForce {
     of.grabT = undefined;
     of.slipT = 0;
     of.windT = 0;
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw), rx = Math.cos(c.pyaw), rz = -Math.sin(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw),
+      rx = Math.cos(c.pyaw),
+      rz = -Math.sin(c.pyaw);
     let tx: number, tz: number;
     if (grab) {
       tx = c.px - fx * 0.5 + rx * 0.32;
@@ -1196,7 +1355,9 @@ export class PoliceForce {
       tz = c.pz - rz * 1.35 + fz * 0.45;
       of.hold = null;
     }
-    const dx = tx - of.x, dz = tz - of.z, d = Math.hypot(dx, dz);
+    const dx = tx - of.x,
+      dz = tz - of.z,
+      d = Math.hypot(dx, dz);
     const sp = grab && d < 1.5 ? 6 : d > 4 ? RUN : 2.6;
     const st = Math.min(d, sp * dt);
     if (d > 1e-3) {
@@ -1261,7 +1422,9 @@ export class PoliceForce {
    * driver door, walks to your window in time for the talk, talks, walks back and gets in before it drives off.
    */
   private updateStop(c: Ctx): void {
-    const o = this.orders, st = o.stop, dv = o.dvan;
+    const o = this.orders,
+      st = o.stop,
+      dv = o.dvan;
     const dt = c.dt;
     if (dv) this.standInVan(dv.x, dv.z, dv.yaw);
     let cop = this.stopCop;
@@ -1269,9 +1432,32 @@ export class PoliceForce {
       if (!st || !dv || dv.phase !== "stop" || st.stage !== "walk" || st.t > st.walk * 0.5) return;
       const van = this.stopVan!;
       cop = {
-        x: dv.x, y: van.v.y, z: dv.z, yaw: dv.yaw + Math.PI / 2, r: 0.36, h: 1.8, role: "police", kind: "patrol", drunk: 0, fight: null,
-        look: officerLook(this.rng), pose: newPose(), van, mode: "exit", phase: 0, spd: 0, tx: dv.x, tz: dv.z,
-        wanderT: 0, touchT: 0, shoutT: 0, slipT: 0, hit: false, side: -1, seed: this.rng.next() * 7, delay: 0.3,
+        x: dv.x,
+        y: van.v.y,
+        z: dv.z,
+        yaw: dv.yaw + Math.PI / 2,
+        r: 0.36,
+        h: 1.8,
+        role: "police",
+        kind: "patrol",
+        drunk: 0,
+        fight: null,
+        look: officerLook(this.rng),
+        pose: newPose(),
+        van,
+        mode: "exit",
+        phase: 0,
+        spd: 0,
+        tx: dv.x,
+        tz: dv.z,
+        wanderT: 0,
+        touchT: 0,
+        shoutT: 0,
+        slipT: 0,
+        hit: false,
+        side: -1,
+        seed: this.rng.next() * 7,
+        delay: 0.3,
       };
       [cop.ex, cop.ez] = this.door(van, -1);
       this.stopCop = cop;
@@ -1299,7 +1485,10 @@ export class PoliceForce {
     let face: number | null = null;
     if (st && dv && dv.phase === "stop" && st.stage !== "back") {
       // to the driver's (left) window, a step ahead of the B-pillar
-      const fx = -Math.sin(st.cyaw), fz = -Math.cos(st.cyaw), rx = Math.cos(st.cyaw), rz = -Math.sin(st.cyaw);
+      const fx = -Math.sin(st.cyaw),
+        fz = -Math.cos(st.cyaw),
+        rx = Math.cos(st.cyaw),
+        rz = -Math.sin(st.cyaw);
       // (impounded: steps back to let you out)
       const back = st.impound && st.stage === "talk" && st.t > 1.6 ? 1.3 : 0;
       cop.tx = st.cx - rx * (1.6 + back) + fx * (0.5 + back);
@@ -1332,7 +1521,9 @@ export class PoliceForce {
     }
     cop.spd += clamp(speed - cop.spd, -10 * dt, 6 * dt);
     const [sx, sz] = this.steer(cop, dt);
-    const mx = sx - cop.x, mz = sz - cop.z, ml = Math.hypot(mx, mz);
+    const mx = sx - cop.x,
+      mz = sz - cop.z,
+      ml = Math.hypot(mx, mz);
     let step = 0;
     if (ml > 0.05 && cop.spd > 0.05) {
       step = Math.min(ml, cop.spd * dt);
@@ -1365,7 +1556,8 @@ export class PoliceForce {
 
   /** Where to walk this frame: straight at the target if the line is clear, else along an A* path. */
   private steer(of: Officer, dt: number): [number, number] {
-    const tx = of.tx, tz = of.tz;
+    const tx = of.tx,
+      tz = of.tz;
     if (Math.hypot(tx - of.x, tz - of.z) < 1.5) {
       of.nav = null;
       return [tx, tz];

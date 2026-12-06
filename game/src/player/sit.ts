@@ -69,7 +69,12 @@ const near: SeatSpot[] = [];
 let cache: { t: number; x: number; z: number; c: Cand | null } = { t: -1, x: 0, z: 0, c: null };
 
 const DEBUG = { sits: 0, stands: 0, last: null as Cand | null };
-(globalThis as { __sit?: unknown }).__sit = { DEBUG, find: (s: SimState) => find(s, true), canSit: (s: SimState) => canSit(s), avail: (s: SimState) => available("E", s).map((e) => `${e.a.id}:${e.label}`) };
+(globalThis as { __sit?: unknown }).__sit = {
+  DEBUG,
+  find: (s: SimState) => find(s, true),
+  canSit: (s: SimState) => canSit(s),
+  avail: (s: SimState) => available("E", s).map((e) => `${e.a.id}:${e.label}`),
+};
 
 function canSit(s: SimState): boolean {
   const p = s.player;
@@ -100,7 +105,8 @@ function find(s: SimState, force = false): Cand | null {
   const p = s.player;
   const now = performance.now();
   if (!force && now - cache.t < 100 && cache.x === p.x && cache.z === p.z) return cache.c;
-  let best: Cand | null = null, bd = REACH;
+  let best: Cand | null = null,
+    bd = REACH;
   const others = remoteSitters();
   const free = (x: number, z: number) => !others.some((o) => Math.abs(o.x - x) < TAKEN_R && Math.abs(o.z - z) < TAKEN_R);
   for (const st of seatsNear(p.x, p.z, REACH, near)) {
@@ -118,7 +124,8 @@ function find(s: SimState, force = false): Cand | null {
   for (const c of chairs) {
     if (Math.abs(c.x - p.x) > REACH || Math.abs(c.z - p.z) > REACH) continue;
     // chair back at its local +z: a sitter faces local -z (= its yaw), hips a few cm towards the back
-    const x = c.x + Math.sin(c.yaw) * 0.03, z = c.z + Math.cos(c.yaw) * 0.03;
+    const x = c.x + Math.sin(c.yaw) * 0.03,
+      z = c.z + Math.cos(c.yaw) * 0.03;
     const d = Math.hypot(x - p.x, z - p.z);
     if (d >= bd || spawnTaken(s, c.key) || !free(x, z) || npcSeated(c.key)) continue; // (npcsit)
     bd = d;
@@ -142,7 +149,8 @@ export function initSitting(o: SitOpts): void {
       e.key = key;
       n++;
     };
-    const s = o.getState(), b = s.player.bench;
+    const s = o.getState(),
+      b = s.player.bench;
     if (b && s.player.mode === "walk" && !s.interior) put(b.x, b.z, b.key);
     for (const r of remoteSitters()) put(r.x, r.z, null);
     return n;
@@ -160,7 +168,8 @@ export function initSitting(o: SitOpts): void {
         if (!c || (close && Math.hypot(c.x - s.player.x, c.z - s.player.z) > CLOSE)) return null;
         return c.chair ? "Sit on the chair" : "Sit down";
       },
-      at: (s) => { // (touch3) world tag over the seat
+      at: (s) => {
+        // (touch3) world tag over the seat
         const c = canSit(s) ? find(s) : null;
         return c ? { x: c.x, z: c.z } : null;
       },

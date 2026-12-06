@@ -123,7 +123,11 @@ export class Stage {
   private xc = newXcAnim();
   private hf: { heightAt(x: number, z: number): number } | null;
 
-  constructor(readonly world: World, readonly low: boolean, aspect: number) {
+  constructor(
+    readonly world: World,
+    readonly low: boolean,
+    aspect: number,
+  ) {
     this.root.name = "intro";
     this.cam = new THREE.PerspectiveCamera(45, aspect, 0.3, 9000);
     this.cast = new Cast(low ? 16 : 26);
@@ -145,11 +149,61 @@ export class Stage {
     }
     if (CARDS_ENABLED) this.pack = new Pack(this.root);
     const k = low ? 0.5 : 1;
-    this.spray = this.addParts({ count: Math.round(160 * k), life: 0.38, size: 0.13, color: "#f4f8ff", opacity: 0.45, spread: 1.4, gravity: -6, drag: 1.6, grow: 1.8 });
-    this.puff = this.addParts({ count: Math.round(140 * k), life: 1.0, size: 0.28, color: "#eef3fb", opacity: 0.35, spread: 2.2, gravity: -3, drag: 1.8, grow: 2.2 });
-    this.steam = this.addParts({ count: Math.round(90 * k), life: 2.6, size: 0.3, color: "#d4dce8", opacity: 0.11, spread: 0.2, gravity: 0.3, drag: 0.6, grow: 2.8 });
-    this.splash = this.addParts({ count: Math.round(110 * k), life: 1.0, size: 0.2, color: "#dcebf6", opacity: 0.85, spread: 2.2, gravity: -9.8, drag: 0.4, grow: 1.4 });
-    this.exhaust = this.addParts({ count: Math.round(70 * k), life: 1.1, size: 0.3, color: "#dfe6f0", opacity: 0.14, spread: 0.4, gravity: 0.6, drag: 1.2, grow: 3 });
+    this.spray = this.addParts({
+      count: Math.round(160 * k),
+      life: 0.38,
+      size: 0.13,
+      color: "#f4f8ff",
+      opacity: 0.45,
+      spread: 1.4,
+      gravity: -6,
+      drag: 1.6,
+      grow: 1.8,
+    });
+    this.puff = this.addParts({
+      count: Math.round(140 * k),
+      life: 1.0,
+      size: 0.28,
+      color: "#eef3fb",
+      opacity: 0.35,
+      spread: 2.2,
+      gravity: -3,
+      drag: 1.8,
+      grow: 2.2,
+    });
+    this.steam = this.addParts({
+      count: Math.round(90 * k),
+      life: 2.6,
+      size: 0.3,
+      color: "#d4dce8",
+      opacity: 0.11,
+      spread: 0.2,
+      gravity: 0.3,
+      drag: 0.6,
+      grow: 2.8,
+    });
+    this.splash = this.addParts({
+      count: Math.round(110 * k),
+      life: 1.0,
+      size: 0.2,
+      color: "#dcebf6",
+      opacity: 0.85,
+      spread: 2.2,
+      gravity: -9.8,
+      drag: 0.4,
+      grow: 1.4,
+    });
+    this.exhaust = this.addParts({
+      count: Math.round(70 * k),
+      life: 1.1,
+      size: 0.3,
+      color: "#dfe6f0",
+      opacity: 0.14,
+      spread: 0.4,
+      gravity: 0.6,
+      drag: 1.2,
+      grow: 3,
+    });
     const raw = world as unknown as { ground?: { hf?: { heightAt(x: number, z: number): number } } };
     this.hf = raw.ground?.hf ?? null;
     this.build();
@@ -270,9 +324,11 @@ export class Stage {
   // ------------------------------------------------------------------ the film
 
   private build(): void {
-    const world = this.world, f = world.features;
+    const world = this.world,
+      f = world.features;
     const village = f.spawns.find((s) => s.id === "village") ?? { x: -1433, z: -1826 };
-    const cast = this.cast, hero = cast.hero;
+    const cast = this.cast,
+      hero = cast.hero;
     const p = cast.pose;
     let T = 0;
     const add = (s: Shot) => {
@@ -284,7 +340,14 @@ export class Stage {
 
     // ---- the bus route (src/events/busRoute.ts): in along the Kittilä road to the stop in the village
     const drive = busDrive(f.roads, village);
-    const bus = new Path(drive.pts.length > 1 ? drive.pts : [[village.x - 900, village.z + 600], [village.x, village.z]]);
+    const bus = new Path(
+      drive.pts.length > 1
+        ? drive.pts
+        : [
+            [village.x - 900, village.z + 600],
+            [village.x, village.z],
+          ],
+    );
     let stopS = bus.total * 0.6;
     {
       let bd = Infinity;
@@ -304,10 +367,14 @@ export class Stage {
     };
     /** the straightest stretch of road in [a, b] (len m), for the roadside camera */
     const straight = (a: number, b: number, len: number): number => {
-      let best = (a + b) / 2, bs = Infinity;
+      let best = (a + b) / 2,
+        bs = Infinity;
       for (let s = Math.max(len, a); s < Math.min(b, bus.total - len); s += 10) {
-        const o0 = bus.at(s - len), o1 = bus.at(s), o2 = bus.at(s + len * 0.3);
-        const h0 = Math.atan2(o1[0] - o0[0], o1[1] - o0[1]), h1 = Math.atan2(o2[0] - o1[0], o2[1] - o1[1]);
+        const o0 = bus.at(s - len),
+          o1 = bus.at(s),
+          o2 = bus.at(s + len * 0.3);
+        const h0 = Math.atan2(o1[0] - o0[0], o1[1] - o0[1]),
+          h1 = Math.atan2(o2[0] - o1[0], o2[1] - o1[1]);
         let d = Math.abs(h1 - h0);
         if (d > Math.PI) d = 2 * Math.PI - d;
         if (d < bs) {
@@ -338,7 +405,8 @@ export class Stage {
           const q = this.at(bus, s);
           const [lx, lz] = rightOf(q[2], q[3]);
           const lane = widAt(s) * 0.25;
-          const x = q[0] + lx * lane, z = q[1] + lz * lane;
+          const x = q[0] + lx * lane,
+            z = q[1] + lz * lane;
           this.bus.place(world, x, z, yawOf(q[2], q[3]), s);
           this.bus.lights(true, skyNight(11.7));
           camP.y = this.gb(camP.x, camP.z) + 1.0;
@@ -368,13 +436,21 @@ export class Stage {
       const stop = bus.at(stopS).slice();
       const fell = V(-1190, 0, -1300);
       fell.y = this.gy(fell.x, fell.z) - 25;
-      const sx = stop[0], sz = stop[1];
-      let ax = sx - fell.x, az = sz - fell.z;
+      const sx = stop[0],
+        sz = stop[1];
+      let ax = sx - fell.x,
+        az = sz - fell.z;
       const al = Math.hypot(ax, az) || 1;
       ax /= al;
       az /= al;
       // pedestrians on the pavement near the stop
-      const walkers = [0, 1, 2].map((i) => ({ look: cast.look("ped" + i, i === 1 ? "local" : "street", 101 + i), side: i % 2 ? 1 : -1, s0: stopS - 30 + i * 21, v: 1.1 + i * 0.15, dir: i === 1 ? -1 : 1 }));
+      const walkers = [0, 1, 2].map((i) => ({
+        look: cast.look("ped" + i, i === 1 ? "local" : "street", 101 + i),
+        side: i % 2 ? 1 : -1,
+        s0: stopS - 30 + i * 21,
+        v: 1.1 + i * 0.15,
+        dir: i === 1 ? -1 : 1,
+      }));
       add({
         name: "village",
         dur,
@@ -386,7 +462,8 @@ export class Stage {
           const q = this.at(bus, s);
           const [lx, lz] = rightOf(q[2], q[3]);
           const lane = widAt(s) * 0.25;
-          const x = q[0] + lx * lane, z = q[1] + lz * lane;
+          const x = q[0] + lx * lane,
+            z = q[1] + lz * lane;
           this.bus.place(world, x, z, yawOf(q[2], q[3]), s);
           this.bus.lights(true, skyNight(13.6));
           for (const wk of walkers) {
@@ -394,12 +471,14 @@ export class Stage {
             const wq = this.at(bus, ws);
             const [wx, wz] = rightOf(wq[2], wq[3]);
             const off = (widAt(ws) / 2 + 1.2) * wk.side;
-            const px = wq[0] + wx * off, pz = wq[1] + wz * off;
+            const px = wq[0] + wx * off,
+              pz = wq[1] + wz * off;
             walkPose(p, stridePhase(ws, wk.v), wk.v);
             cast.add(px, this.gy(px, pz), pz, yawOf(wq[2] * wk.dir, wq[3] * wk.dir), p, wk.look);
           }
           const k = easeInOut(u);
-          const dist = lerp(16, 70, k), h = lerp(3.2, 52, k);
+          const dist = lerp(16, 70, k),
+            h = lerp(3.2, 52, k);
           const cp = this.v.set(sx + ax * dist + lx * 5, 0, sz + az * dist + lz * 5);
           cp.y = this.gb(cp.x, cp.z) + h;
           const tgt = this.w.set(lerp(x, fell.x, smooth(u * 1.1)), lerp(this.gy(x, z) + 2, fell.y, smooth(u * 1.1)), lerp(z, fell.z, smooth(u * 1.1)));
@@ -411,13 +490,20 @@ export class Stage {
     }
 
     // ---- the front slope: a clean carve, a real kicker, the yard sale
-    const front = f.pistes.find((q) => q.id === "piste33513164" && !q.area) ?? f.pistes.filter((q) => q.type === "downhill" && !q.area).sort((a, b) => Math.hypot(a.points[0][0] + 1300, a.points[0][1] + 1400) - Math.hypot(b.points[0][0] + 1300, b.points[0][1] + 1400))[0];
-    const down = (pts: Pt[]): Pt[] => (this.gy(pts[0][0], pts[0][1]) >= this.gy(pts[pts.length - 1][0], pts[pts.length - 1][1]) ? pts.slice() : pts.slice().reverse());
+    const front =
+      f.pistes.find((q) => q.id === "piste33513164" && !q.area) ??
+      f.pistes
+        .filter((q) => q.type === "downhill" && !q.area)
+        .sort((a, b) => Math.hypot(a.points[0][0] + 1300, a.points[0][1] + 1400) - Math.hypot(b.points[0][0] + 1300, b.points[0][1] + 1400))[0];
+    const down = (pts: Pt[]): Pt[] =>
+      this.gy(pts[0][0], pts[0][1]) >= this.gy(pts[pts.length - 1][0], pts[pts.length - 1][1]) ? pts.slice() : pts.slice().reverse();
     const slope = new Path(down(front.points));
     // permanent kickers (world/slopeJumps.ts) are part of the ground: find them by the bump they add to the terrain
     let jump: { s: number; path: Path; h: number } | null = null;
     {
-      const near = f.pistes.filter((q) => q.type === "downhill" && !q.area && q.points.length > 1 && Math.hypot(q.points[0][0] + 1250, q.points[0][1] + 1350) < 900);
+      const near = f.pistes.filter(
+        (q) => q.type === "downhill" && !q.area && q.points.length > 1 && Math.hypot(q.points[0][0] + 1250, q.points[0][1] + 1350) < 900,
+      );
       for (const pq of [front, ...near]) {
         const path = new Path(down(pq.points));
         let run = 0;
@@ -435,7 +521,10 @@ export class Stage {
     }
     // ============================================================ 3. a clean carve
     {
-      const dur = 2.6, v = 13, amp = 6, lam = 30;
+      const dur = 2.6,
+        v = 13,
+        amp = 6,
+        lam = 30;
       let s0 = slope.total * 0.28;
       for (let s = slope.total * 0.22; s < slope.total * 0.6; s += 5) {
         let ok = true;
@@ -454,7 +543,9 @@ export class Stage {
         const lat = amp * Math.sin(((s - s0) / lam) * Math.PI * 2 + 0.6);
         return out.set(o[0] + rx * lat, 0, o[1] + rz * lat);
       };
-      const a = V(), b = V(), c = V();
+      const a = V(),
+        b = V(),
+        c = V();
       add({
         name: "carve",
         dur,
@@ -467,12 +558,15 @@ export class Stage {
           pos(s - 0.6, c);
           const yaw = yawOf(b.x - a.x, b.z - a.z);
           // lateral acceleration from the curvature -> lean into the turn
-          const ax = (b.x - 2 * a.x + c.x) / 0.36, az = (b.z - 2 * a.z + c.z) / 0.36;
-          const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-          const aLat = (ax * rx + az * rz) * v * v / 1; // + = towards the right
+          const ax = (b.x - 2 * a.x + c.x) / 0.36,
+            az = (b.z - 2 * a.z + c.z) / 0.36;
+          const rx = Math.cos(yaw),
+            rz = -Math.sin(yaw);
+          const aLat = ((ax * rx + az * rz) * v * v) / 1; // + = towards the right
           const lean = Math.max(-0.75, Math.min(0.75, Math.atan(-aLat / 9.8) * 1.1));
           const y = this.gy(a.x, a.z);
-          const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+          const fx = -Math.sin(yaw),
+            fz = -Math.cos(yaw);
           const pitch = Math.atan2(this.gy(a.x + fx, a.z + fz) - this.gy(a.x - fx, a.z - fz), 2);
           skiPose(p, lean, 0.15, 0, pitch, t, 0.3);
           cast.add(a.x, y, a.z, yaw, p, hero);
@@ -506,16 +600,20 @@ export class Stage {
       const jp = jump?.path ?? slope;
       const js = jump?.s ?? slope.total * 0.45;
       const lip = jp.at(js).slice();
-      const dx = lip[2], dz = lip[3];
+      const dx = lip[2],
+        dz = lip[3];
       const [sxx, szz] = rightOf(dx, dz);
       const v0 = 14.5;
       const lipY = this.gy(lip[0], lip[1]);
-      const vh = v0 * Math.cos(0.34), vy0 = v0 * Math.sin(0.34) + 1.2;
+      const vh = v0 * Math.cos(0.34),
+        vy0 = v0 * Math.sin(0.34) + 1.2;
       const lipT = 0.95; // sim time at the lip
       // flight until the ground catches up
       let flight = 1.2;
       for (let tt = 0.2; tt < 3; tt += 0.005) {
-        const x = lip[0] + dx * vh * tt, z = lip[1] + dz * vh * tt, y = lipY + vy0 * tt - 4.9 * tt * tt;
+        const x = lip[0] + dx * vh * tt,
+          z = lip[1] + dz * vh * tt,
+          y = lipY + vy0 * tt - 4.9 * tt * tt;
         if (y <= this.gy(x, z) + 0.02) {
           flight = tt;
           break;
@@ -575,13 +673,16 @@ export class Stage {
           camK.y = this.gy(camK.x, camK.z) + 0.6;
           const tg = V(lerp(lip[0], hip.x, 0.6), lerp(lipY + 1.5, hip.y + 1, 0.7), lerp(lip[1], hip.z, 0.6));
           this.aim(camK, tg, 62);
-          this.emit.spray = tau < lipT ? (time, out) => {
-            const tq = tauAt(time);
-            flyAt(tq, out.pos);
-            out.pos.y += 0.1;
-            out.vel.set(dx * 2, 1, dz * 2);
-            out.rate = tq < lipT ? 0.35 : 0;
-          } : null;
+          this.emit.spray =
+            tau < lipT
+              ? (time, out) => {
+                  const tq = tauAt(time);
+                  flyAt(tq, out.pos);
+                  out.pos.y += 0.1;
+                  out.vel.set(dx * 2, 1, dz * 2);
+                  out.rate = tq < lipT ? 0.35 : 0;
+                }
+              : null;
           this.particles(this.spray, "spray", t, this.emit.spray);
           return this.focus.set(lip[0], lipY, lip[1]);
         },
@@ -595,14 +696,26 @@ export class Stage {
       flyAt(landT, land);
       const landYaw = yaw0 + spinTo;
       // tumble: the hips run on down the fall line, bouncing, rolling forward 1.75 turns
-      const tumble0 = landT + 0.22, tumbleT = 1.25, slideT = 0.55;
+      const tumble0 = landT + 0.22,
+        tumbleT = 1.25,
+        slideT = 0.55;
       const vT = vh * 0.85;
-      const travel = (u: number) => vT * (1 - Math.exp(-1.6 * u)) / 1.6; // metres down the hill after u s
+      const travel = (u: number) => (vT * (1 - Math.exp(-1.6 * u))) / 1.6; // metres down the hill after u s
       const fall = { x: 0, z: 0 };
       const pieces: Piece[] = [];
       for (let i = 0; i < 4; i++) {
         const sd = (rand(i, 3) - 0.5) * 2;
-        pieces.push({ t0: tumble0 + 0.05 + i * 0.07, x: 0, y: 0, z: 0, vx: dx * vT * (0.5 + 0.4 * rand(i, 1)) + sxx * sd * 3.5, vy: 3 + 3 * rand(i, 2), vz: dz * vT * (0.5 + 0.4 * rand(i, 1)) + szz * sd * 3.5, spin: (rand(i, 4) - 0.5) * 18, yaw: rand(i, 5) * 6.28 });
+        pieces.push({
+          t0: tumble0 + 0.05 + i * 0.07,
+          x: 0,
+          y: 0,
+          z: 0,
+          vx: dx * vT * (0.5 + 0.4 * rand(i, 1)) + sxx * sd * 3.5,
+          vy: 3 + 3 * rand(i, 2),
+          vz: dz * vT * (0.5 + 0.4 * rand(i, 1)) + szz * sd * 3.5,
+          spin: (rand(i, 4) - 0.5) * 18,
+          yaw: rand(i, 5) * 6.28,
+        });
       }
       const pieceAt = (pc: Piece, tau: number, o: THREE.Object3D) => {
         let u = tau - pc.t0;
@@ -613,8 +726,12 @@ export class Stage {
         o.visible = true;
         // released from the feet / hands at the moment of the first impact
         const r0 = landingHip(pc.t0);
-        let x = r0.x, z = r0.z, y = r0.y + 0.3;
-        let vx = pc.vx, vy = pc.vy, vz = pc.vz;
+        let x = r0.x,
+          z = r0.z,
+          y = r0.y + 0.3;
+        let vx = pc.vx,
+          vy = pc.vy,
+          vz = pc.vz;
         let rot = pc.yaw;
         let spin = pc.spin; // (intro2) local: the piece is re-simulated from its release every frame
         const dt = 1 / 60;
@@ -652,7 +769,8 @@ export class Stage {
         const bounce = u < tumbleT ? Math.abs(Math.sin((u / tumbleT) * Math.PI * 2.5)) * 0.7 * (1 - u / tumbleT) : 0;
         return hipTmp.set(fall.x, g + 0.1 + (u < tumbleT ? 0.45 * (1 - u / tumbleT) : 0) + bounce, fall.z);
       };
-      const P1 = newPose(), P2 = newPose();
+      const P1 = newPose(),
+        P2 = newPose();
       const camY = V(land.x + dx * 7 - sxx * 9.5, 0, land.z + dz * 7 - szz * 9.5);
       add({
         name: "yardsale",
@@ -684,7 +802,8 @@ export class Stage {
             const u = tau - tumble0;
             const hp = landingHip(tau);
             yaw = landYaw + 0.25 + Math.min(u, tumbleT) * 0.8;
-            const bx = Math.sin(yaw), bz = Math.cos(yaw); // "back" of the body frame
+            const bx = Math.sin(yaw),
+              bz = Math.cos(yaw); // "back" of the body frame
             let theta: number;
             if (u < tumbleT) {
               // forward somersaults: the rig pivots at the feet, so the feet go where the hips need them
@@ -763,9 +882,12 @@ export class Stage {
         const yard = this.shots[this.shots.length - 1];
         const yawS = landYaw + 0.25 + tumbleT * 0.8; // how he ended up sitting
         const hp = landingHip(tumble0 + tumbleT + slideT + 2).clone();
-        const bx = Math.sin(yawS), bz = Math.cos(yawS);
-        const hx = hp.x - bx * 0.75, hz = hp.z - bz * 0.75; // where he sits
-        const fx = -bx, fz = -bz; // the way he faces
+        const bx = Math.sin(yawS),
+          bz = Math.cos(yawS);
+        const hx = hp.x - bx * 0.75,
+          hz = hp.z - bz * 0.75; // where he sits
+        const fx = -bx,
+          fz = -bz; // the way he faces
         const pk = V(hx + fx * 1.7, 0, hz + fz * 1.7);
         const [qx, qz] = rightOf(fx, fz);
         const pack = this.pack;
@@ -800,15 +922,19 @@ export class Stage {
     // ============================================================ 6. the lit track at dusk (cross-country): only
     // when the tours are switched off (with them on, the quiet side of the holiday is the tours)
     if (!TOURS_ENABLED) {
-      const dur = 3.0, v = 5.6;
-      const kunto = f.pistes.find((q) => q.type === "nordic" && /kuntorata/i.test(q.name ?? "")) ?? f.pistes.filter((q) => q.type === "nordic" && !q.area).sort((a, b) => b.points.length - a.points.length)[0];
+      const dur = 3.0,
+        v = 5.6;
+      const kunto =
+        f.pistes.find((q) => q.type === "nordic" && /kuntorata/i.test(q.name ?? "")) ??
+        f.pistes.filter((q) => q.type === "nordic" && !q.area).sort((a, b) => b.points.length - a.points.length)[0];
       const trail = new Path(kunto.points);
       // a straight-ish stretch two thirds of the way along
       let s0 = trail.total * 0.62;
       {
         let bd = Infinity;
         for (let s = trail.total * 0.3; s < trail.total * 0.85; s += 10) {
-          const a = trail.at(s), b = trail.at(s + 25);
+          const a = trail.at(s),
+            b = trail.at(s + 25);
           const d = Math.abs(Math.atan2(a[2], a[3]) - Math.atan2(b[2], b[3]));
           const slope = Math.abs(this.gy(a[0], a[1]) - this.gy(b[0], b[1]));
           if (d + slope * 0.1 < bd) {
@@ -826,7 +952,9 @@ export class Stage {
         run: (t) => {
           const s = s0 + v * t;
           const o = this.at(trail, s);
-          const x = o[0], z = o[1], yaw = yawOf(o[2], o[3]);
+          const x = o[0],
+            z = o[1],
+            yaw = yawOf(o[2], o[3]);
           const y = this.gy(x, z);
           const phase = (t / 0.72) % 1;
           xcPose(p, this.xc, { tech: 3, phase, lean: 0, slopePitch: 0, speed: v, time: t, seed: 0.6, sink: 0, tired: 0.1 }, 10);
@@ -843,18 +971,23 @@ export class Stage {
       cue(T - dur, "wind", dur, 0.6);
     }
 
-
     // ============================================================ 6. (tours) the quiet side: huskies, the convoy, the sleigh
     const sites = TOURS_ENABLED ? tourSites(f) : null;
     if (sites && this.team) {
       const team = this.team;
       const loop = sites.husky.loop;
       const P = this.pp;
-      const dur = 3.3, v = 6.6, tTip = 1.75;
+      const dur = 3.3,
+        v = 6.6,
+        tTip = 1.75;
       // the sharpest bend on the loop that comes after a straight run-in
-      let sB = loop.len * 0.5, best = -1;
+      let sB = loop.len * 0.5,
+        best = -1;
       for (let s = 30; s < loop.len - 30; s += 2) {
-        const sc = Math.abs(curvatureAt(loop, s, 5)) - 0.8 * Math.abs(curvatureAt(loop, s - 15, 5)) - 0.5 * Math.abs(this.gy(...this.xz(loop, s + 8)) - this.gy(...this.xz(loop, s - 8))) / 16;
+        const sc =
+          Math.abs(curvatureAt(loop, s, 5)) -
+          0.8 * Math.abs(curvatureAt(loop, s - 15, 5)) -
+          (0.5 * Math.abs(this.gy(...this.xz(loop, s + 8)) - this.gy(...this.xz(loop, s - 8)))) / 16;
         if (sc > best) {
           best = sc;
           sB = s;
@@ -865,8 +998,10 @@ export class Stage {
       const s0 = sTip - v * tTip;
       pathAt(loop, sB, P);
       const apex = V(P.x, 0, P.z);
-      const ax = P.tx, az = P.tz;
-      const ox = P.tz * sgn, oz = -P.tx * sgn; // outside of the bend (left of the trail when it bends right)
+      const ax = P.tx,
+        az = P.tz;
+      const ox = P.tz * sgn,
+        oz = -P.tx * sgn; // outside of the bend (left of the trail when it bends right)
       const sledAt = (t: number, o: THREE.Vector3): { yaw: number; roll: number; s: number; lean: number } => {
         const u = t - tTip;
         const st = u < 0 ? s0 + v * t : sTip + v * 0.8 * u;
@@ -881,7 +1016,8 @@ export class Stage {
       // the musher's flight: off the runners to the outside of the bend, into the snow
       const r0 = V();
       const tip = sledAt(tTip, r0);
-      const tfx = -Math.sin(tip.yaw), tfz = -Math.cos(tip.yaw);
+      const tfx = -Math.sin(tip.yaw),
+        tfz = -Math.cos(tip.yaw);
       r0.x -= tfx * TM.SLED.footZ;
       r0.z -= tfz * TM.SLED.footZ;
       const y0 = this.gy(r0.x, r0.z) + 0.35;
@@ -896,15 +1032,17 @@ export class Stage {
       const flyYaw = Math.atan2(-hv.x, -hv.z);
       const flyAt = (u: number, o: THREE.Vector3) => {
         if (u < uL) return o.set(r0.x + hv.x * u, y0 + 2.4 * u - 4.9 * u * u, r0.z + hv.z * u);
-        const d = uL + (1 - Math.exp(-3.2 * (u - uL))) / 3.2 * 0.6; // ploughs on a little
-        const x = r0.x + hv.x * d, z = r0.z + hv.z * d;
+        const d = uL + ((1 - Math.exp(-3.2 * (u - uL))) / 3.2) * 0.6; // ploughs on a little
+        const x = r0.x + hv.x * d,
+          z = r0.z + hv.z * d;
         return o.set(x, this.gy(x, z), z);
       };
       // camera: low on the outside of the bend, just inside the cleared corridor; the team comes at it and turns
       // (on the cleared trail itself, past the apex and a little to the outside: no tree trunks in the lens)
       pathAt(loop, sB + 9, P);
       const camH = V(P.x + ox * 1.6, 0, P.z + oz * 1.6);
-      const sp = V(), hpos = V();
+      const sp = V(),
+        hpos = V();
       add({
         name: "husky",
         dur,
@@ -914,7 +1052,8 @@ export class Stage {
           const st = sledAt(t, sp);
           team.place((x, z) => this.gy(x, z), loop, st.s, sp.x, sp.z, st.yaw, st.roll, t < tTip ? v : v * 0.8, st.s);
           const u = t - tTip;
-          const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
+          const fx = -Math.sin(st.yaw),
+            fz = -Math.cos(st.yaw);
           if (u < 0) {
             mushPose(p, { lean: st.lean * (u > -0.4 ? 1.4 : 1), brake: 0, kick: -1, running: false, speed: v, dist: st.s, time: t });
             if (u > -0.35) {
@@ -923,7 +1062,8 @@ export class Stage {
               p.armOutL = 0.9;
               p.expr = 1;
             }
-            const x = sp.x - fx * TM.SLED.footZ, z = sp.z - fz * TM.SLED.footZ;
+            const x = sp.x - fx * TM.SLED.footZ,
+              z = sp.z - fz * TM.SLED.footZ;
             cast.add(x, this.gy(x, z) + TM.SLED.footY + 0.03, z, st.yaw, p, hero);
           } else {
             flyAt(u, hpos);
@@ -970,12 +1110,18 @@ export class Stage {
     if (sites && this.convoy.length) {
       // ---- 6b. the snowmobile safari: in line behind the guide. Mostly.
       const loop = sites.safari.loop;
-      const dur = 3.0, v = 8.5, gap = 7.5;
+      const dur = 3.0,
+        v = 8.5,
+        gap = 7.5;
       // a long gentle stretch away from the base and the lean-to
-      let sM = loop.len * 0.35, best = Infinity;
+      let sM = loop.len * 0.35,
+        best = Infinity;
       for (let s = 60; s < loop.len - 60; s += 4) {
         const [x, z] = this.xz(loop, s);
-        const sc = Math.abs(curvatureAt(loop, s, 20)) * 40 + (Math.hypot(x - sites.base[0], z - sites.base[1]) < 70 ? 5 : 0) + (Math.abs(s - sites.safari.stopS) < 60 ? 5 : 0);
+        const sc =
+          Math.abs(curvatureAt(loop, s, 20)) * 40 +
+          (Math.hypot(x - sites.base[0], z - sites.base[1]) < 70 ? 5 : 0) +
+          (Math.abs(s - sites.safari.stopS) < 60 ? 5 : 0);
         if (sc < best) {
           best = sc;
           sM = s;
@@ -1003,13 +1149,22 @@ export class Stage {
             const hero4 = i === 3;
             const weave = hero4 ? 1.6 * Math.sin(t * 2.6 + 0.4) : 0;
             const steer = hero4 ? Math.cos(t * 2.6 + 0.4) * 0.6 : 0;
-            const x = P.x - P.tz * weave, z = P.z + P.tx * weave;
+            const x = P.x - P.tz * weave,
+              z = P.z + P.tx * weave;
             const yaw = Math.atan2(-P.tx, -P.tz) - steer * 0.3;
             const c = sleds[i];
             c.place(world, x, z, yaw, s, -steer * 0.4);
             c.lights(true, skyNight(13.4));
             c.m.root.updateMatrixWorld(true);
-            sledRidePose(p, { role: 0, scale: hero4 ? hero.scale : looks[i].scale, bulk: hero4 ? hero.bulk : looks[i].bulk, speed: v, steer, time: t + i, seed: 1 + i });
+            sledRidePose(p, {
+              role: 0,
+              scale: hero4 ? hero.scale : looks[i].scale,
+              bulk: hero4 ? hero.bulk : looks[i].bulk,
+              speed: v,
+              steer,
+              time: t + i,
+              seed: 1 + i,
+            });
             if (i === 0 && t > 1.4) p.headYaw = -1.1 * smooth((t - 1.4) / 0.4); // the guide looks back. Again.
             if (hero4 && t > 0.8) {
               // one hand off the bar: waving at the camera
@@ -1045,9 +1200,11 @@ export class Stage {
       // ---- 6c. the reindeer sleigh in the blue hour
       const sleigh = this.sleigh;
       const loop = sites.reindeer.loop;
-      const dur = 3.2, v = 2.4;
+      const dur = 3.2,
+        v = 2.4;
       // the stretch of the loop furthest from the paddock fence (the farm in the background)
-      let sS = loop.len * 0.5, best = -1;
+      let sS = loop.len * 0.5,
+        best = -1;
       for (let s = 0; s < loop.len; s += 2) {
         const [x, z] = this.xz(loop, s);
         const d = Math.hypot(x - sites.reindeer.paddock.x, z - sites.reindeer.paddock.z) - Math.abs(curvatureAt(loop, s, 6)) * 200;
@@ -1076,8 +1233,11 @@ export class Stage {
           Deer.glow.value = 0.12;
           const s = s0 + v * t;
           pathAt(loop, s, P);
-          const x = P.x, z = P.z, yaw = Math.atan2(-P.tx, -P.tz);
-          const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+          const x = P.x,
+            z = P.z,
+            yaw = Math.atan2(-P.tx, -P.tz);
+          const fx = -Math.sin(yaw),
+            fz = -Math.cos(yaw);
           sleigh.place((a, b) => this.gy(a, b), x, z, yaw);
           const d = -TM.SLEIGH.deerZ;
           pathAt(loop, s + d, P);
@@ -1107,16 +1267,31 @@ export class Stage {
       const dur = 4.4;
       const ice = iceField(f);
       let best = ice.lakes.find((l) => l.camp && l.lake.kind === "lake" && Math.hypot(l.camp.x - village.x, l.camp.z - village.z) < 1800) ?? null;
-      for (const l of ice.lakes) if (l.camp && best && Math.hypot(l.camp.x - village.x, l.camp.z - village.z) < Math.hypot(best.camp!.x - village.x, best.camp!.z - village.z)) best = l;
-      const camp = best?.camp ?? { x: -1248, z: -1657, yaw: 0, holes: [[-1248, -1657], [-1251, -1659]] as [number, number][] };
+      for (const l of ice.lakes)
+        if (l.camp && best && Math.hypot(l.camp.x - village.x, l.camp.z - village.z) < Math.hypot(best.camp!.x - village.x, best.camp!.z - village.z)) best = l;
+      const camp = best?.camp ?? {
+        x: -1248,
+        z: -1657,
+        yaw: 0,
+        holes: [
+          [-1248, -1657],
+          [-1251, -1659],
+        ] as [number, number][],
+      };
       // (intro2) with the tours on, this is the aurora hunt: the guide's shore meadow on Immeljärvi (src/tours/sites.ts),
       // the group staring at the sky, and one of them going for a swim. Without them, the ice-fishing camp.
       let aur: [number, number] | null = null;
       if (sites) {
         const sp0 = sites.aurora.spot;
-        for (const [dx, dz] of [[0, -1], [0.5, -0.87], [-0.5, -0.87], [0.87, -0.5]])
+        for (const [dx, dz] of [
+          [0, -1],
+          [0.5, -0.87],
+          [-0.5, -0.87],
+          [0.87, -0.5],
+        ])
           for (let d = 2; d < 140 && !aur; d += 1) {
-            const x = sp0.x + dx * d, z = sp0.z + dz * d;
+            const x = sp0.x + dx * d,
+              z = sp0.z + dz * d;
             if (lakeAt(f, x, z)) aur = [x + dx * 9, z + dz * 9];
           }
       }
@@ -1132,8 +1307,12 @@ export class Stage {
       const fisher = cast.look("fisher", "local", 7);
       const startP: Pt = [h1[0] - 2.6, h1[1] + 1.6];
       const walkLen = Math.hypot(h1[0] - startP[0], h1[1] - startP[1]) - 0.7;
-      const ux = (h1[0] - startP[0]) / (walkLen + 0.7), uz = (h1[1] - startP[1]) / (walkLen + 0.7);
-      const wv = 1.05, tStop = walkLen / wv, tJump = tStop + 0.75, tSplash = tJump + 0.3;
+      const ux = (h1[0] - startP[0]) / (walkLen + 0.7),
+        uz = (h1[1] - startP[1]) / (walkLen + 0.7);
+      const wv = 1.05,
+        tStop = walkLen / wv,
+        tJump = tStop + 0.75,
+        tSplash = tJump + 0.3;
       const P1 = newPose();
       const watchers = aur
         ? [
@@ -1167,7 +1346,8 @@ export class Stage {
           } else {
             // the aurora hunters, heads back, watching the sky; the splash gets half a glance
             for (const w of watchers) {
-              const x = h1[0] + w.dx, z = h1[1] + w.dz;
+              const x = h1[0] + w.dx,
+                z = h1[1] + w.dz;
               idlePose(P1, t, w.seed, 1.3 + w.seed);
               P1.headPitch = -0.5 + (t > tSplash + 0.3 ? 0.35 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0);
               P1.headYaw = t > tSplash + 0.3 ? -0.5 * smooth((t - tSplash - 0.3) * 3) * (1 - smooth((t - tSplash - 1.3) * 2)) : 0;
@@ -1182,7 +1362,8 @@ export class Stage {
             // the guide's snowmobile and cargo sled, parked on the shore behind them
             const c = this.convoy[3];
             if (c && this.reki) {
-              const yx = h1[0] - 8.5, yz = h1[1] + 2.5;
+              const yx = h1[0] - 8.5,
+                yz = h1[1] + 2.5;
               this.reki.place((a, b) => this.gy(a, b), yx, yz, 0.4);
               const d = TM.REKI.hitch + 1.25;
               c.place(world, yx - Math.sin(0.4) * d, yz - Math.cos(0.4) * d, 0.4, 0);
@@ -1224,7 +1405,10 @@ export class Stage {
             const d = walkLen + Math.min(1, u / 0.3) * 0.7;
             x = startP[0] + ux * d;
             z = startP[1] + uz * d;
-            const drop = u < 0.3 ? 0.25 * Math.sin((u / 0.3) * Math.PI) : -Math.min(1.42, (u - 0.3) * 6) + (u > 0.55 ? Math.sin((u - 0.55) * 5) * 0.06 * Math.exp(-(u - 0.55)) : 0);
+            const drop =
+              u < 0.3
+                ? 0.25 * Math.sin((u / 0.3) * Math.PI)
+                : -Math.min(1.42, (u - 0.3) * 6) + (u > 0.55 ? Math.sin((u - 0.55) * 5) * 0.06 * Math.exp(-(u - 0.55)) : 0);
             y = holeY + drop;
             idlePose(p, t, 0, 0.4);
             p.shL = p.shR = u < 0.4 ? 2.6 : 1.2;
@@ -1242,7 +1426,8 @@ export class Stage {
           this.aim(cp, V(h1[0] + 1.5, holeY + 1.75, h1[1] - 6), 58);
           this.emit.steam = (time, out) => {
             const i = aur ? 0 : Math.floor(time * 7) % 2;
-            const hx = i ? h2[0] : h1[0], hz = i ? h2[1] : h1[1];
+            const hx = i ? h2[0] : h1[0],
+              hz = i ? h2[1] : h1[1];
             out.pos.set(hx + (rand(Math.floor(time * 13)) - 0.5) * 0.6, holeY + 0.1, hz + (rand(Math.floor(time * 13), 2) - 0.5) * 0.6);
             out.vel.set(0.15, 0.35, -0.05);
             // (intro2) the hole breathes harder once a body has gone in
@@ -1264,7 +1449,8 @@ export class Stage {
 
     // ---- the après-ski club and its street
     const club = f.venues.find((v) => /Hissi/i.test(v.name) && v.kind === "club") ?? f.venues.find((v) => v.kind === "club") ?? f.venues[0];
-    let ox = club.door[0] - club.x, oz = club.door[1] - club.z;
+    let ox = club.door[0] - club.x,
+      oz = club.door[1] - club.z;
     {
       const l = Math.hypot(ox, oz) || 1;
       ox /= l;
@@ -1279,7 +1465,14 @@ export class Stage {
       const spots = Array.from({ length: crowdN }, (_, i) => {
         const a = (i / (crowdN - 1) - 0.5) * 2.4;
         const r = 3.2 + (i % 3) * 1.3 + rand(i, 9) * 0.6;
-        return { x: door[0] + ox * Math.cos(a) * r + cx * Math.sin(a) * r * 1.3, z: door[1] + oz * Math.cos(a) * r + cz * Math.sin(a) * r * 1.3, emote: [3, 7, 4, 3, 7, 3, 4, 7, 3, 7][i], cup: i % 3 !== 1, off: rand(i, 7) * 3, look: cast.look("party" + i, i % 4 === 0 ? "street" : "ski", 300 + i) };
+        return {
+          x: door[0] + ox * Math.cos(a) * r + cx * Math.sin(a) * r * 1.3,
+          z: door[1] + oz * Math.cos(a) * r + cz * Math.sin(a) * r * 1.3,
+          emote: [3, 7, 4, 3, 7, 3, 4, 7, 3, 7][i],
+          cup: i % 3 !== 1,
+          off: rand(i, 7) * 3,
+          look: cast.look("party" + i, i % 4 === 0 ? "street" : "ski", 300 + i),
+        };
       });
       const heroSpot = { x: door[0] + ox * 4.4, z: door[1] + oz * 4.4 };
       add({
@@ -1314,7 +1507,10 @@ export class Stage {
     // ============================================================ 9. the conga line takes the street
     const congaStart = T;
     {
-      const dur = 3.8, n = this.low ? 6 : 9, vH = 1.25, gap = 0.82;
+      const dur = 3.8,
+        n = this.low ? 6 : 9,
+        vH = 1.25,
+        gap = 0.82;
       // out of the door, a turn along the facade, down the street
       const pts: Pt[] = [
         [door[0] - ox * 1.5, door[1] - oz * 1.5],
@@ -1340,7 +1536,8 @@ export class Stage {
             walkPose(p, stridePhase(s, vH), vH);
             congaPose(p, i === 0, beat);
             if (i > 0) drunkOverlay(p, 0.25, t, i);
-            const x = o[0], z = o[1];
+            const x = o[0],
+              z = o[1];
             cast.add(x, this.gy(x, z), z, yawOf(o[2], o[3]), p, looks[i]);
           }
           // (intro2) a three-quarter from across the street, tracking the middle of the line as it crosses the frame
@@ -1356,7 +1553,8 @@ export class Stage {
     // ============================================================ 10. snowmobile, poliisi (late night)
     const chaseS = Math.min(bus.total - 260, stopS + 70);
     {
-      const dur = 3.3, vS = 12.5;
+      const dur = 3.3,
+        vS = 12.5;
       add({
         name: "chase",
         dur,
@@ -1367,7 +1565,8 @@ export class Stage {
           const o = this.at(bus, s);
           const [rx, rz] = rightOf(o[2], o[3]);
           const weave = 1.4 * Math.sin(t * 2.3);
-          const x = o[0] + rx * weave, z = o[1] + rz * weave;
+          const x = o[0] + rx * weave,
+            z = o[1] + rz * weave;
           const steer = Math.cos(t * 2.3) * 0.5;
           const yaw = yawOf(o[2], o[3]) - steer * 0.35;
           this.sled.place(world, x, z, yaw, s, -steer * 0.4);
@@ -1380,7 +1579,8 @@ export class Stage {
           const ps = s - 6.5;
           const q = this.at(bus, ps);
           const [qx, qz] = rightOf(q[2], q[3]);
-          const pX = q[0] - qx * 0.9, pZ = q[1] - qz * 0.9;
+          const pX = q[0] - qx * 0.9,
+            pZ = q[1] - qz * 0.9;
           this.police.place(world, pX, pZ, yawOf(q[2], q[3]), ps);
           this.police.lights(true, 1);
           this.police.blue(t);
@@ -1415,7 +1615,8 @@ export class Stage {
       const r = bus.at(sR).slice();
       const [rx, rz] = rightOf(r[2], r[3]);
       const roadYaw = yawOf(r[2], r[3]);
-      const sledStop = sR - 4.6, polStop = sR - 13;
+      const sledStop = sR - 4.6,
+        polStop = sR - 13;
       const sledAt = (t: number) => sledStop - 26 * Math.pow(1 - Math.min(1, t / 1.5), 2);
       const polAt = (t: number) => polStop - 34 * Math.pow(1 - Math.min(1, t / 1.9), 2);
       add({
@@ -1429,12 +1630,33 @@ export class Stage {
           const dyaw = roadYaw + Math.PI / 2;
           // (intro2) head round to the headlights once they stop, then back to chewing for the photo
           const lookAt = t < 1.0 ? 0.1 : 0.6 * smooth((t - 1.0) / 0.6) * (1 - 0.4 * smooth((t - 3.3) / 0.5));
-          this.deer[0].place(world, r[0] + rx * 0.8, r[1] + rz * 0.8, dyaw, 0, 0, t > 3.4 ? 0.25 * smooth((t - 3.4) / 0.5) : 0.05, lookAt + Math.sin(t * 0.7) * 0.04, t);
-          this.deer[1].place(world, r[0] + rx * (widAt(sR) / 2 + 2.5) - r[2] * 9, r[1] + rz * (widAt(sR) / 2 + 2.5) - r[3] * 9, roadYaw + 2.2, 0, 0, 0.85, 0, t + 1.3);
+          this.deer[0].place(
+            world,
+            r[0] + rx * 0.8,
+            r[1] + rz * 0.8,
+            dyaw,
+            0,
+            0,
+            t > 3.4 ? 0.25 * smooth((t - 3.4) / 0.5) : 0.05,
+            lookAt + Math.sin(t * 0.7) * 0.04,
+            t,
+          );
+          this.deer[1].place(
+            world,
+            r[0] + rx * (widAt(sR) / 2 + 2.5) - r[2] * 9,
+            r[1] + rz * (widAt(sR) / 2 + 2.5) - r[3] * 9,
+            roadYaw + 2.2,
+            0,
+            0,
+            0.85,
+            0,
+            t + 1.3,
+          );
           const s = sledAt(t);
           const o = this.at(bus, s);
           const [ax, az] = rightOf(o[2], o[3]);
-          const sx = o[0] + ax * 0.4, sz = o[1] + az * 0.4;
+          const sx = o[0] + ax * 0.4,
+            sz = o[1] + az * 0.4;
           this.sled.place(world, sx, sz, roadYaw, s);
           this.sled.lights(true, 1);
           this.sled.m.root.updateMatrixWorld(true);
@@ -1483,12 +1705,14 @@ export class Stage {
     {
       const dur = 3.4;
       const hotel = f.venues.find((v) => /your hotel/i.test(v.name)) ?? f.venues.find((v) => v.kind === "hotel") ?? club;
-      let hx = hotel.door[0] - hotel.x, hz = hotel.door[1] - hotel.z;
+      let hx = hotel.door[0] - hotel.x,
+        hz = hotel.door[1] - hotel.z;
       const hl = Math.hypot(hx, hz) || 1;
       hx /= hl;
       hz /= hl;
       const [sx2, sz2] = rightOf(hx, hz);
-      const bx = hotel.door[0] + hx * 3.2 + sx2 * 1.6, bz = hotel.door[1] + hz * 3.2 + sz2 * 1.6;
+      const bx = hotel.door[0] + hx * 3.2 + sx2 * 1.6,
+        bz = hotel.door[1] + hz * 3.2 + sz2 * 1.6;
       const lieYaw = yawOf(sx2, sz2);
       add({
         name: "morning",
@@ -1507,12 +1731,24 @@ export class Stage {
           cast.add(bx, by, bz, lieYaw, p, hero);
           // a reindeer has come to investigate: it walks in past his head, side on to us, and sniffs the beanie
           const dk = smooth(t / 1.4);
-          const hdx = bx - sx2 * 1.2, hdz = bz - sz2 * 1.2; // his head (lying on his back, head towards -side)
+          const hdx = bx - sx2 * 1.2,
+            hdz = bz - sz2 * 1.2; // his head (lying on his back, head towards -side)
           const reach = 1.25; // root to muzzle with the head down
           const back = lerp(3.2, 0, dk);
-          const dx2 = hdx - sx2 * (reach + back) + hx * 0.15, dz2 = hdz - sz2 * (reach + back) + hz * 0.15;
+          const dx2 = hdx - sx2 * (reach + back) + hx * 0.15,
+            dz2 = hdz - sz2 * (reach + back) + hz * 0.15;
           const sniff = t > 1.4 ? Math.sin(t * 9) * 0.05 : 0;
-          this.deer[0].place(world, dx2, dz2, yawOf(sx2, sz2), t * 6, t < 1.4 ? 0.6 * (1 - dk) : 0, t < 1.2 ? 0.25 : 0.25 + 0.65 * smooth((t - 1.2) / 0.5), sniff, t);
+          this.deer[0].place(
+            world,
+            dx2,
+            dz2,
+            yawOf(sx2, sz2),
+            t * 6,
+            t < 1.4 ? 0.6 * (1 - dk) : 0,
+            t < 1.2 ? 0.25 : 0.25 + 0.65 * smooth((t - 1.2) / 0.5),
+            sniff,
+            t,
+          );
           const k = easeInOut(t / dur);
           const cp = V(bx + hx * lerp(6.4, 5.4, k) - sx2 * 0.6, 0, bz + hz * lerp(6.4, 5.4, k) - sz2 * 0.6);
           cp.y = this.gy(cp.x, cp.z) + lerp(1.6, 1.35, k);
@@ -1539,7 +1775,7 @@ export class Stage {
           const k = easeInOut(t / dur);
           const cp = V(lerp(top.x, top.x + (vil.x - top.x) * 0.18, k), 0, lerp(top.z, top.z + (vil.z - top.z) * 0.18, k));
           cp.y = this.gy(cp.x, cp.z) + lerp(6, 70, k);
-          const tg = V(vil.x, this.gy(vil.x, vil.z) + lerp(10, 190, smooth(t / dur * 1.15)), vil.z - 300 * k);
+          const tg = V(vil.x, this.gy(vil.x, vil.z) + lerp(10, 190, smooth((t / dur) * 1.15)), vil.z - 300 * k);
           this.aim(cp, tg, 52);
           return this.focus.set(vil.x, this.gy(vil.x, vil.z), vil.z);
         },
@@ -1568,7 +1804,9 @@ export class Stage {
    * were not built (a feature switched off) collapse, and the score's form follows the cut.
    */
   private compose(plan: [string, number, number][]): void {
-    const raw = this.shots.splice(0), cues = this.cues.splice(0), cards = this.cards.splice(0);
+    const raw = this.shots.splice(0),
+      cues = this.cues.splice(0),
+      cards = this.cards.splice(0);
     const by = new Map(raw.map((s) => [s.name, s]));
     const owner = (t: number) => raw.find((s) => t >= s.start! - 1e-6 && t < s.start! + s.dur - 1e-6) ?? null;
     const rawTitle = this.titleAt;
@@ -1579,13 +1817,16 @@ export class Stage {
     for (const [name, beats, off] of plan) {
       const r = by.get(name);
       if (!r) continue;
-      const dur = beats * BEAT, start = T, fx = r.fx;
+      const dur = beats * BEAT,
+        start = T,
+        fx = r.fx;
       at[name] = start;
       this.shots.push({ name, dur, tod: r.tod, wx: r.wx, start, run: (t) => r.run(t + off), fx: fx ? (t) => fx(t + off) : undefined });
       const map = (t: number) => start + (t - r.start! - off);
       for (const c of cues) {
         if (owner(c.t) !== r) continue;
-        let rel = c.t - r.start! - off, d = c.dur;
+        let rel = c.t - r.start! - off,
+          d = c.dur;
         if (rel < -0.02) {
           if (!d || rel + d < 0.25) continue; // a sustained sound already going: join it at the cut
           d += rel;
@@ -1655,7 +1896,8 @@ function smoothPts(pts: Pt[], iters = 2): Pt[] {
   for (let k = 0; k < iters; k++) {
     const out: Pt[] = [p[0]];
     for (let i = 0; i < p.length - 1; i++) {
-      const [x0, z0] = p[i], [x1, z1] = p[i + 1];
+      const [x0, z0] = p[i],
+        [x1, z1] = p[i + 1];
       out.push([x0 * 0.75 + x1 * 0.25, z0 * 0.75 + z1 * 0.25], [x0 * 0.25 + x1 * 0.75, z0 * 0.25 + z1 * 0.75]);
     }
     out.push(p[p.length - 1]);
@@ -1663,4 +1905,3 @@ function smoothPts(pts: Pt[], iters = 2): Pt[] {
   }
   return p;
 }
-

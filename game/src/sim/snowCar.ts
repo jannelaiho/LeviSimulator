@@ -43,7 +43,15 @@ export interface CarTraits {
   tag: string;
 }
 
-const T = (drive: 0 | 1 | 2, clr: number, assist: number, front: number, plough: number, label: string): CarTraits => ({ drive, clr, assist, front, plough, label, tag: label.split(" ")[0] });
+const T = (drive: 0 | 1 | 2, clr: number, assist: number, front: number, plough: number, label: string): CarTraits => ({
+  drive,
+  clr,
+  assist,
+  front,
+  plough,
+  label,
+  tag: label.split(" ")[0],
+});
 
 export const CAR_TRAITS = {
   hatch: T(0, 0.15, 0.55, 0.61, 1.0, "FWD hatchback"),
@@ -61,9 +69,22 @@ export const CAR_TRAITS = {
   police: T(2, 0.21, 0.75, 0.52, 0.85, "AWD poliisi van"),
 };
 /** car body styles in src/drive/vehicleLook.ts CAR_STYLES order */
-const STYLE_TRAITS: CarTraits[] = [CAR_TRAITS.hatch, CAR_TRAITS.saloon, CAR_TRAITS.estate, CAR_TRAITS.crossover, CAR_TRAITS.suv, CAR_TRAITS.minivan, CAR_TRAITS.oldSaloon, CAR_TRAITS.coupe];
+const STYLE_TRAITS: CarTraits[] = [
+  CAR_TRAITS.hatch,
+  CAR_TRAITS.saloon,
+  CAR_TRAITS.estate,
+  CAR_TRAITS.crossover,
+  CAR_TRAITS.suv,
+  CAR_TRAITS.minivan,
+  CAR_TRAITS.oldSaloon,
+  CAR_TRAITS.coupe,
+];
 /** the same styles with four-wheel drive (a car whose name says 4x4, e.g. the "Fiatti Pandaa 4x4") */
-const STYLE_TRAITS_4X4: CarTraits[] = STYLE_TRAITS.map((t) => (t.drive === 2 ? t : { ...t, drive: 2 as const, assist: Math.max(t.assist, 0.65), plough: t.plough * 0.9, label: "4x4 " + t.label.split(" ").slice(1).join(" "), tag: "4x4" }));
+const STYLE_TRAITS_4X4: CarTraits[] = STYLE_TRAITS.map((t) =>
+  t.drive === 2
+    ? t
+    : { ...t, drive: 2 as const, assist: Math.max(t.assist, 0.65), plough: t.plough * 0.9, label: "4x4 " + t.label.split(" ").slice(1).join(" "), tag: "4x4" },
+);
 
 /** Body style 0..7 of a car of this paint (same hash as vehicleLook.ts carVariant, % 8; no three.js here). */
 export function carStyle(color: string): number {
@@ -77,15 +98,22 @@ export function carStyle(color: string): number {
   return (h % 1000) % 8;
 }
 
-let cV: VehicleState | null = null, cColor = "", cName = "", cT: CarTraits = CAR_TRAITS.saloon;
+let cV: VehicleState | null = null,
+  cColor = "",
+  cName = "",
+  cT: CarTraits = CAR_TRAITS.saloon;
 /** Driving traits of a wheeled vehicle (snowmobiles / sleds / the groomer: null). */
 export function carTraits(v: { kind: VehicleKind; color: string; name: string }): CarTraits | null {
   if (!SNOWCAR_ENABLED) return null;
   switch (v.kind) {
-    case "taxi": return CAR_TRAITS.taxi;
-    case "pickup": return CAR_TRAITS.pickup;
-    case "police": return CAR_TRAITS.police;
-    case "van": return v.name.includes("Kuljettaja") ? CAR_TRAITS.van4x4 : CAR_TRAITS.van;
+    case "taxi":
+      return CAR_TRAITS.taxi;
+    case "pickup":
+      return CAR_TRAITS.pickup;
+    case "police":
+      return CAR_TRAITS.police;
+    case "van":
+      return v.name.includes("Kuljettaja") ? CAR_TRAITS.van4x4 : CAR_TRAITS.van;
     case "car":
       if (v === cV && v.color === cColor && v.name === cName) return cT;
       cV = v as VehicleState;
@@ -157,7 +185,8 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
   const m = MASS[v.kind] ?? 1500;
   const Iz = (m * (sp.len * sp.len + sp.wid * sp.wid)) / 12;
   const L = sp.wheelbase;
-  const a = L * (1 - tr.front), b = L * tr.front; // cg to front / rear axle
+  const a = L * (1 - tr.front),
+    b = L * tr.front; // cg to front / rear axle
   const cgH = 0.45 + tr.clr;
   const depth = I.depth;
   const awd = tr.drive === 2;
@@ -192,13 +221,16 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
   if (hb) braking = true;
   v.braking = braking;
 
-  const gx = G * N.y * N.x, gz = G * N.y * N.z; // gravity along the slope (world)
+  const gx = G * N.y * N.x,
+    gz = G * N.y * N.z; // gravity along the slope (world)
   const h = dt / SUB;
   let spinSum = 0;
   let r = -(v.yawV ?? 0); // right-turn-positive yaw rate
   for (let k = 0; k < SUB; k++) {
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const rx = Math.cos(v.yaw),
+      rz = -Math.sin(v.yaw);
     let vl = v.vx * fx + v.vz * fz;
     let vs = v.vx * rx + v.vz * rz;
     const spd = Math.hypot(vl, vs);
@@ -208,7 +240,8 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     let Nf = Wt * tr.front - (m * (lastAx - gl) * cgH) / L;
     Nf = clamp(Nf, Wt * 0.2, Wt * 0.8);
     const Nr = Wt - Nf;
-    const capF0 = mu * Nf, capR0 = mu * Nr;
+    const capF0 = mu * Nf,
+      capR0 = mu * Nr;
     // sliding: the assist trims the throttle (ESP), then yaw control below
     const beta = Math.abs(vl) > 3 ? Math.atan2(vs, Math.abs(vl)) : 0;
     const over = Math.abs(beta) - 0.1;
@@ -216,12 +249,15 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     // drive split and wheelspin (traction control trims the request, more for AWD)
     const shF = tr.drive === 0 ? 1 : tr.drive === 1 ? 0 : 0.45;
     const tcs = 1 + 0.9 * (1 - tr.assist);
-    let reqF = drive * cut * shF, reqR = drive * cut * (1 - shF);
+    let reqF = drive * cut * shF,
+      reqR = drive * cut * (1 - shF);
     if (hb && tr.drive !== 0) reqR = 0; // RWD / AWD: the locked rear can't drive (clutch in)
-    let spinF = 0, spinR = 0;
+    let spinF = 0,
+      spinR = 0;
     reqF = clamp(reqF, -capF0 * tcs, capF0 * tcs);
     reqR = clamp(reqR, -capR0 * tcs, capR0 * tcs);
-    let Fxf = reqF, Fxr = reqR;
+    let Fxf = reqF,
+      Fxr = reqR;
     if (Math.abs(reqF) > capF0) {
       spinF = Math.abs(reqF) / capF0 - 1;
       Fxf = Math.sign(reqF) * capF0 * (1 - 0.1 * Math.min(1, spinF * 2));
@@ -250,7 +286,8 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     }
     // steering (less lock at speed) and tyre slip
     const delta = (I.steer * sp.steer) / (1 + Math.abs(vl) / 20);
-    const cd = Math.cos(delta), sd = Math.sin(delta);
+    const cd = Math.cos(delta),
+      sd = Math.sin(delta);
     const vden = Math.max(spd, 4);
     const cs = 9 * (sp.grip / 3.2);
     const vyf = (vs + r * a) * cd - vl * sd;
@@ -270,7 +307,8 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
       Mz -= tr.assist * Math.min(1, over * 4) * 4 * Iz * (r - rT);
     }
     // integrate (world frame)
-    const ax = Ffwd / m, ay = Frt / m;
+    const ax = Ffwd / m,
+      ay = Frt / m;
     let nvx = v.vx + (ax * fx + ay * rx) * h;
     let nvz = v.vz + (ax * fz + ay * rz) * h;
     // gravity: static friction holds a parked car on a gentle slope
@@ -305,9 +343,12 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     v.z += v.vz * h;
   }
   v.yawV = -r;
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-  const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
-  const vl = v.vx * fx + v.vz * fz, vs = v.vx * rx + v.vz * rz;
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
+  const rx = Math.cos(v.yaw),
+    rz = -Math.sin(v.yaw);
+  const vl = v.vx * fx + v.vz * fz,
+    vs = v.vx * rx + v.vz * rz;
   v.drift = Math.abs(vs);
   v.slip = Math.hypot(vl, vs) > 2 ? Math.atan2(vs, Math.abs(vl)) : 0;
   // wheelspin hint: how much faster the driven wheels turn than the ground goes (m/s)
@@ -326,17 +367,28 @@ export function stepSnowCar(s: SimState, v: VehicleState, sp: CarSpecLike, tr: C
     const d = driveOf(s);
     if (v.stuckT > 2.5 && d.msgCd <= 0) {
       d.msgCd = 25;
-      toast(s, pick(s, awd
-        ? ["Even four-wheel drive has limits. Rock it: W, S, W, S… or back out along your tracks.", "All four wheels spinning, snow to the doors. Rock it free (W, S, W, S) or reverse out."]
-        : [
-          "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
-          "The car is beached on a metre of powder. Even the reindeer are laughing.",
-          "Vroom vroom… nothing. Two-wheel drive doesn't do deep snow. Snowmobiles do.",
-        ]), "bad");
+      toast(
+        s,
+        pick(
+          s,
+          awd
+            ? [
+                "Even four-wheel drive has limits. Rock it: W, S, W, S… or back out along your tracks.",
+                "All four wheels spinning, snow to the doors. Rock it free (W, S, W, S) or reverse out.",
+              ]
+            : [
+                "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
+                "The car is beached on a metre of powder. Even the reindeer are laughing.",
+                "Vroom vroom… nothing. Two-wheel drive doesn't do deep snow. Snowmobiles do.",
+              ],
+        ),
+        "bad",
+      );
     }
   } else if (depth <= 0) v.stuckT = Math.max(0, v.stuckT - dt);
   if (depth > 0 && Math.abs(thr) > 0.1) {
-    const dir = thr < 0 ? -1 : 1, rk = v.rock ?? 0;
+    const dir = thr < 0 ? -1 : 1,
+      rk = v.rock ?? 0;
     if (Math.sign(rk) !== dir) {
       if (Math.abs(rk) > 0.3 && v.stuckT > 0.1) v.stuckT = Math.max(0, v.stuckT - 0.6);
       v.rock = dir * dt;

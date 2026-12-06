@@ -21,7 +21,10 @@ class Grid {
     return c < 0 ? 0 : c >= this.dim ? this.dim - 1 : c;
   }
   insertBox(id: number, x0: number, z0: number, x1: number, z1: number): void {
-    const cx0 = this.ci(x0), cx1 = this.ci(x1), cz0 = this.ci(z0), cz1 = this.ci(z1);
+    const cx0 = this.ci(x0),
+      cx1 = this.ci(x1),
+      cz0 = this.ci(z0),
+      cz1 = this.ci(z1);
     for (let cz = cz0; cz <= cz1; cz++)
       for (let cx = cx0; cx <= cx1; cx++) {
         const k = cz * this.dim + cx;
@@ -36,16 +39,22 @@ class Grid {
 }
 
 interface Seg {
-  ax: number; az: number; bx: number; bz: number;
-  owner: number;   // index of road / piste
-  r2: number;      // squared accept radius
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  owner: number; // index of road / piste
+  r2: number; // squared accept radius
 }
 
 /** Static obstacle used by collide(): circle (hw = radius, hd = 0) or oriented box. */
 interface Obstacle {
-  x: number; z: number;
-  hw: number; hd: number;   // half extents (box) or radius in hw (circle)
-  c: number; s: number;     // cos/sin of yaw (box local x axis = (c, -s))
+  x: number;
+  z: number;
+  hw: number;
+  hd: number; // half extents (box) or radius in hw (circle)
+  c: number;
+  s: number; // cos/sin of yaw (box local x axis = (c, -s))
   circle: boolean;
   /** (climb) height of its top above the ground (undefined = unknown: not climbable, always solid), climb kind (sim/climbShape.ts CK), ground y (lazy) */
   h?: number;
@@ -57,7 +66,8 @@ export interface RoadHit {
   /** distance from the road EDGE (negative = on the road) */
   edge: number;
   owner: number;
-  dx: number; dz: number;   // unit direction of the road segment
+  dx: number;
+  dz: number; // unit direction of the road segment
   width: number;
 }
 
@@ -101,10 +111,15 @@ export class WorldQueries {
     this.areaGrid = new Grid(half);
 
     f.buildings.forEach((b, i) => {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
       for (const [x, z] of b.points) {
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-        z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
       }
       this.buildingGrid.insertBox(i, x0 - 3, z0 - 3, x1 + 3, z1 + 3);
     });
@@ -117,10 +132,15 @@ export class WorldQueries {
     f.pistes.forEach((p, i) => {
       if (p.type !== "downhill" && p.type !== "snow_park") return; // skip nordic, sled, MTB etc.
       if (p.area) {
-        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        let x0 = Infinity,
+          z0 = Infinity,
+          x1 = -Infinity,
+          z1 = -Infinity;
         for (const [x, z] of p.points) {
-          x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-          z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+          x0 = Math.min(x0, x);
+          x1 = Math.max(x1, x);
+          z0 = Math.min(z0, z);
+          z1 = Math.max(z1, z);
         }
         this.areaGrid.insertBox(i, x0, z0, x1, z1);
         this.areas.push(i);
@@ -132,17 +152,20 @@ export class WorldQueries {
 
   pisteAt(x: number, z: number): PisteData | null {
     const segs = this.pisteGrid.at(x, z);
-    let best = -1, bestD = Infinity;
+    let best = -1,
+      bestD = Infinity;
     if (segs)
       for (const id of segs) {
         const s = this.pisteSegs[id];
         const d = distSqToSegment(x, z, s.ax, s.az, s.bx, s.bz);
-        if (d < s.r2 && d < bestD) { bestD = d; best = s.owner; }
+        if (d < s.r2 && d < bestD) {
+          bestD = d;
+          best = s.owner;
+        }
       }
     if (best >= 0) return this.pistes[best];
     const areas = this.areaGrid.at(x, z);
-    if (areas)
-      for (const i of areas) if (pointInPolygon(x, z, this.pistes[i].points)) return this.pistes[i];
+    if (areas) for (const i of areas) if (pointInPolygon(x, z, this.pistes[i].points)) return this.pistes[i];
     return null;
   }
 
@@ -181,8 +204,7 @@ export class WorldQueries {
     for (const i of list) {
       const pts = this.buildings[i].points;
       if (pointInPolygon(x, z, pts)) return true;
-      for (let k = 0, j = pts.length - 1; k < pts.length; j = k++)
-        if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m2) return true;
+      for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m2) return true;
     }
     return false;
   }
@@ -225,14 +247,16 @@ export class WorldQueries {
   }
 
   /** Register a solid circle the player cannot walk through. */
-  addCircle(x: number, z: number, r: number, h?: number, ck = 0): void { // (climb) h: top above the ground (climbable), ck: climb kind
+  addCircle(x: number, z: number, r: number, h?: number, ck = 0): void {
+    // (climb) h: top above the ground (climbable), ck: climb kind
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw: r, hd: 0, c: 1, s: 0, circle: true, h, ck });
     this.obstacleGrid.insertBox(id, x - r - 2, z - r - 2, x + r + 2, z + r + 2);
   }
 
   /** Register a solid oriented box (half extents along its local x / z, yaw like Object3D.rotation.y). */
-  addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0): void { // (climb) h: top above the ground (climbable), ck: climb kind
+  addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0): void {
+    // (climb) h: top above the ground (climbable), ck: climb kind
     const id = this.obstacles.length;
     this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
     const r = Math.hypot(hw, hd) + 2;
@@ -288,8 +312,22 @@ export class WorldQueries {
       if (Math.abs(o.x - x) > ext || Math.abs(o.z - z) > ext) return;
       const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
       n++;
-      sh.id = -1; sh.x = o.x; sh.z = o.z; sh.c = o.c; sh.s = o.s; sh.hw = o.hw; sh.hd = o.hd; sh.circle = o.circle;
-      sh.base = this.obsBase(o); sh.h = wall ? 2.5 : o.h!; sh.ck = wall ? 7 : o.ck ?? 0; sh.poly = null; sh.pitch = 0; sh.rise = 0; sh.slick = o.ck === 5 ? 0.7 : 0; sh.cop = false;
+      sh.id = -1;
+      sh.x = o.x;
+      sh.z = o.z;
+      sh.c = o.c;
+      sh.s = o.s;
+      sh.hw = o.hw;
+      sh.hd = o.hd;
+      sh.circle = o.circle;
+      sh.base = this.obsBase(o);
+      sh.h = wall ? 2.5 : o.h!;
+      sh.ck = wall ? 7 : (o.ck ?? 0);
+      sh.poly = null;
+      sh.pitch = 0;
+      sh.rise = 0;
+      sh.slick = o.ck === 5 ? 0.7 : 0;
+      sh.cop = false;
     };
     const ol = this.obstacleGrid.at(x, z);
     if (ol) for (const id of ol) put(this.obstacles[id]);
@@ -302,16 +340,29 @@ export class WorldQueries {
         const b = this.bClimb(i);
         const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
         n++;
-        sh.id = -1; sh.x = b.poly[0]; sh.z = b.poly[1]; sh.c = 1; sh.s = 0; sh.hw = 0; sh.hd = 0; sh.circle = false;
-        sh.base = b.base; sh.h = b.h; sh.ck = 6; sh.poly = b.poly; sh.pitch = b.pitch; sh.rise = b.rise; sh.slick = b.slick; sh.cop = false;
+        sh.id = -1;
+        sh.x = b.poly[0];
+        sh.z = b.poly[1];
+        sh.c = 1;
+        sh.s = 0;
+        sh.hw = 0;
+        sh.hd = 0;
+        sh.circle = false;
+        sh.base = b.base;
+        sh.h = b.h;
+        sh.ck = 6;
+        sh.poly = b.poly;
+        sh.pitch = b.pitch;
+        sh.rise = b.rise;
+        sh.slick = b.slick;
+        sh.cop = false;
       }
     return n;
   }
   private nearBuildingI(i: number, x: number, z: number, m: number): boolean {
     const pts = this.buildings[i].points;
     if (pointInPolygon(x, z, pts)) return true;
-    for (let k = 0, j = pts.length - 1; k < pts.length; j = k++)
-      if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m * m) return true;
+    for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) if (distSqToSegment(x, z, pts[j][0], pts[j][1], pts[k][0], pts[k][1]) < m * m) return true;
     return false;
   }
 
@@ -326,12 +377,14 @@ export class WorldQueries {
       for (const id of list) {
         const o = this.obstacles[id];
         if (o.hw < 0) continue; // (freeze) knocked over: switched off
-        const rx = x - o.x, rz = z - o.z;
+        const rx = x - o.x,
+          rz = z - o.z;
         if (o.circle) {
           const r = o.hw > 1 ? 0.3 : o.hw;
           if ((o.hw > 1 ? h < 8 : h < 2.2) && rx * rx + rz * rz < r * r) return true;
         } else if (h < 2.2) {
-          const lx = rx * o.c - rz * o.s, lz = rx * o.s + rz * o.c;
+          const lx = rx * o.c - rz * o.s,
+            lz = rx * o.s + rz * o.c;
           if (Math.abs(lx) < o.hw && Math.abs(lz) < o.hd) return true;
         }
       }
@@ -348,8 +401,15 @@ export class WorldQueries {
     for (const id of list) {
       const o = this.obstacles[id];
       if (o.hw < 0) continue; // (freeze) knocked over (hw = -100): a circle's "radius" -100 pushed walkers ~100 m away
-      if (feetY !== undefined && o.h !== undefined && o.hw > 0 && feetY >= this.obsBase(o) + (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c)) - CLIMB_STEP) continue; // (climb) feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
-      const rx = pos.x - o.x, rz = pos.z - o.z;
+      if (
+        feetY !== undefined &&
+        o.h !== undefined &&
+        o.hw > 0 &&
+        feetY >= this.obsBase(o) + (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c)) - CLIMB_STEP
+      )
+        continue; // (climb) feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
+      const rx = pos.x - o.x,
+        rz = pos.z - o.z;
       if (o.circle) {
         const min = o.hw + radius;
         const d2 = rx * rx + rz * rz;
@@ -366,18 +426,27 @@ export class WorldQueries {
       if (Math.abs(lx) >= o.hw + radius || Math.abs(lz) >= o.hd + radius) continue;
       const cx = Math.max(-o.hw, Math.min(o.hw, lx));
       const cz = Math.max(-o.hd, Math.min(o.hd, lz));
-      let ox = lx - cx, oz = lz - cz;
+      let ox = lx - cx,
+        oz = lz - cz;
       let d = Math.hypot(ox, oz);
       let nx: number, nz: number;
       if (d > 1e-6) {
         if (d >= radius) continue;
-        ox /= d; oz /= d;
-        nx = cx + ox * radius; nz = cz + oz * radius;
+        ox /= d;
+        oz /= d;
+        nx = cx + ox * radius;
+        nz = cz + oz * radius;
       } else {
         // centre inside the box: push out through the nearest face
-        const px = o.hw - Math.abs(lx), pz = o.hd - Math.abs(lz);
-        if (px < pz) { nx = Math.sign(lx || 1) * (o.hw + radius); nz = lz; }
-        else { nx = lx; nz = Math.sign(lz || 1) * (o.hd + radius); }
+        const px = o.hw - Math.abs(lx),
+          pz = o.hd - Math.abs(lz);
+        if (px < pz) {
+          nx = Math.sign(lx || 1) * (o.hw + radius);
+          nz = lz;
+        } else {
+          nx = lx;
+          nz = Math.sign(lz || 1) * (o.hd + radius);
+        }
       }
       // back to world
       pos.x = o.x + nx * o.c + nz * o.s;
@@ -392,10 +461,12 @@ export class WorldQueries {
    * few passes: in a concave corner (or between two close solids) one push-out can shove you into the
    * other wall, which used to jitter back and forth every frame; iterating settles it in the corner.
    */
-  collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean { // (climb) feetY: skip what you stand above (on foot only)
+  collide(pos: THREE.Vector3, radius: number, feetY?: number): boolean {
+    // (climb) feetY: skip what you stand above (on foot only)
     let hit = false;
     for (let pass = 0; pass < 4; pass++) {
-      const x0 = pos.x, z0 = pos.z;
+      const x0 = pos.x,
+        z0 = pos.z;
       if (!this.collideOnce(pos, radius, feetY)) break;
       hit = true;
       if (Math.abs(pos.x - x0) + Math.abs(pos.z - z0) < 1e-4) break;
@@ -417,33 +488,58 @@ export class WorldQueries {
     for (const i of list) {
       if (feetY !== undefined && this.groundAt && feetY >= this.bClimb(i).base + this.bClimb(i).h - 0.15) continue; // (climb) up on its roof
       const pts = this.buildings[i].points;
-      const px = pos.x, pz = pos.z;
+      const px = pos.x,
+        pz = pos.z;
       // nearest point on the outline
-      let bestD = Infinity, nx = 0, nz = 0, ex = 0, ez = 0;
+      let bestD = Infinity,
+        nx = 0,
+        nz = 0,
+        ex = 0,
+        ez = 0;
       for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) {
-        const ax = pts[j][0], az = pts[j][1], bx = pts[k][0], bz = pts[k][1];
-        const dx = bx - ax, dz = bz - az;
+        const ax = pts[j][0],
+          az = pts[j][1],
+          bx = pts[k][0],
+          bz = pts[k][1];
+        const dx = bx - ax,
+          dz = bz - az;
         const len2 = dx * dx + dz * dz;
         let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0;
         t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const cx = ax + dx * t, cz = az + dz * t;
+        const cx = ax + dx * t,
+          cz = az + dz * t;
         const d = (px - cx) * (px - cx) + (pz - cz) * (pz - cz);
-        if (d < bestD) { bestD = d; nx = cx; nz = cz; ex = dx; ez = dz; }
+        if (d < bestD) {
+          bestD = d;
+          nx = cx;
+          nz = cz;
+          ex = dx;
+          ez = dz;
+        }
       }
       const inside = pointInPolygon(px, pz, pts);
       const dist = Math.sqrt(bestD);
       if (!inside && dist >= radius) continue;
       // direction from the outline point to the player (flip when inside)
-      let ox = px - nx, oz = pz - nz;
+      let ox = px - nx,
+        oz = pz - nz;
       const ol = Math.hypot(ox, oz);
       if (ol > 1e-6) {
-        ox /= ol; oz /= ol;
-        if (inside) { ox = -ox; oz = -oz; }
+        ox /= ol;
+        oz /= ol;
+        if (inside) {
+          ox = -ox;
+          oz = -oz;
+        }
       } else {
         // exactly on the outline: use the edge's normal, pointing away from the polygon
         const el = Math.hypot(ex, ez) || 1;
-        ox = ez / el; oz = -ex / el;
-        if (pointInPolygon(nx + ox * 0.05, nz + oz * 0.05, pts)) { ox = -ox; oz = -oz; }
+        ox = ez / el;
+        oz = -ex / el;
+        if (pointInPolygon(nx + ox * 0.05, nz + oz * 0.05, pts)) {
+          ox = -ox;
+          oz = -oz;
+        }
       }
       pos.x = nx + ox * radius;
       pos.z = nz + oz * radius;

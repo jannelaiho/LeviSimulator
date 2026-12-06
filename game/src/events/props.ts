@@ -39,7 +39,12 @@ export class InstBatch {
   solidH: number[] | null = null;
   private solH: number[] = [];
   private solHPub: number[] = [];
-  constructor(geo: THREE.BufferGeometry, mat: THREE.Material, readonly cap: number, name: string) {
+  constructor(
+    geo: THREE.BufferGeometry,
+    mat: THREE.Material,
+    readonly cap: number,
+    name: string,
+  ) {
     this.mesh = new THREE.InstancedMesh(geo, mat, cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -60,9 +65,11 @@ export class InstBatch {
     this.mesh.setMatrixAt(this.n++, _m.compose(_p.set(x, y, z), _q, _s.set(sx, sy, sz)));
     const f = this.solid; // (solid2) world footprint of this instance
     if (f && !pitch && !roll) {
-      const c = Math.cos(yaw), si = Math.sin(yaw);
+      const c = Math.cos(yaw),
+        si = Math.sin(yaw);
       for (let i = 0; i + 3 < f.length; i += 4) {
-        const lx = f[i] * sx, lz = f[i + 1] * sz;
+        const lx = f[i] * sx,
+          lz = f[i + 1] * sz;
         this.sol.push(x + lx * c + lz * si, z - lx * si + lz * c, f[i + 2] * (f[i + 3] > 0 ? sx : Math.max(sx, sz)), f[i + 3] * sz, yaw);
         if (this.solidH) this.solH.push(y, (this.solidH[i >> 2] ?? 0) * sy); // (climb)
       }
@@ -91,7 +98,10 @@ const snowMat = () => new THREE.MeshLambertMaterial({ vertexColors: true, emissi
 
 // ---------------------------------------------------------------- geometries
 function reindeerBody(): THREE.BufferGeometry {
-  const brown = C("#6b4a2e"), light = C("#d9cbb0"), dark = C("#3b2a1c"), antler = C("#c8b48a");
+  const brown = C("#6b4a2e"),
+    light = C("#d9cbb0"),
+    dark = C("#3b2a1c"),
+    antler = C("#c8b48a");
   const parts: Part[] = [
     { geo: deform(sphere(0.5, 10, 7), (v) => v.set(v.x * 0.75, v.y * 0.8, v.z * 1.6)).translate(0, 1.05, 0), color: brown },
     { geo: sphere(0.32, 8, 6).translate(0, 1.0, 0.55), color: light },
@@ -101,9 +111,25 @@ function reindeerBody(): THREE.BufferGeometry {
     { geo: sphere(0.16, 6, 4).translate(0, 1.35, -0.85), color: light },
   ];
   for (const s of [-1, 1]) {
-    parts.push({ geo: cyl(0.035, 0.05, 0.6, 5).rotateZ(s * 0.5).translate(s * 0.15, 2.05, -0.95), color: antler });
-    parts.push({ geo: cyl(0.03, 0.035, 0.35, 5).rotateZ(-s * 0.4).rotateX(0.6).translate(s * 0.32, 2.3, -1.05), color: antler });
-    parts.push({ geo: cyl(0.03, 0.03, 0.3, 5).rotateX(-0.7).translate(s * 0.22, 2.25, -0.85), color: antler });
+    parts.push({
+      geo: cyl(0.035, 0.05, 0.6, 5)
+        .rotateZ(s * 0.5)
+        .translate(s * 0.15, 2.05, -0.95),
+      color: antler,
+    });
+    parts.push({
+      geo: cyl(0.03, 0.035, 0.35, 5)
+        .rotateZ(-s * 0.4)
+        .rotateX(0.6)
+        .translate(s * 0.32, 2.3, -1.05),
+      color: antler,
+    });
+    parts.push({
+      geo: cyl(0.03, 0.03, 0.3, 5)
+        .rotateX(-0.7)
+        .translate(s * 0.22, 2.25, -0.85),
+      color: antler,
+    });
     parts.push({ geo: box(0.08, 0.05, 0.16).translate(s * 0.15, 1.85, -0.95), color: dark });
   }
   return protoGeo(parts);
@@ -116,7 +142,9 @@ function reindeerLeg(): THREE.BufferGeometry {
   ]);
 }
 function sleigh(): THREE.BufferGeometry {
-  const red = C("#b3121b"), gold = C("#d9a441"), wood = C("#5b3a22");
+  const red = C("#b3121b"),
+    gold = C("#d9a441"),
+    wood = C("#5b3a22");
   return protoGeo([
     { geo: box(1.2, 0.5, 2.0).translate(0, 0.55, 0), color: red },
     { geo: box(1.2, 0.7, 0.2).translate(0, 0.9, 0.95), color: red },
@@ -137,7 +165,9 @@ function sleigh(): THREE.BufferGeometry {
  * middle, forward = -z, the door on its right at z = -5.15), so it is added at the coach's pose.
  */
 function bus(): THREE.BufferGeometry {
-  const lit = C("#ffe2a8"), frame = C("#16181c"), step = C("#3a3d44");
+  const lit = C("#ffe2a8"),
+    frame = C("#16181c"),
+    step = C("#3a3d44");
   const x = 2.55 / 2;
   return protoGeo([
     { geo: box(0.03, 2.25, 0.86).translate(x + 0.022, 1.78, -5.15), color: lit },
@@ -161,7 +191,9 @@ function suitcase(): THREE.BufferGeometry {
   ]);
 }
 function hut(): THREE.BufferGeometry {
-  const wood = C("#7a4b2a"), roof = C("#3a2a20"), sign = C("#ffd21a");
+  const wood = C("#7a4b2a"),
+    roof = C("#3a2a20"),
+    sign = C("#ffd21a");
   return protoGeo([
     { geo: box(3, 2.4, 2.4).translate(0, 1.2, 0), color: wood },
     { geo: box(3.4, 0.25, 2.9).translate(0, 2.5, 0), color: roof },
@@ -184,14 +216,21 @@ function snowBlock(): THREE.BufferGeometry {
 }
 /** Four sculptures, built bottom-up (scaled in y by build progress). */
 function sculptureGeos(): THREE.BufferGeometry[] {
-  const w = C("#f4f8ff"), ice = C("#bfe4ff"), dk = C("#202a38");
+  const w = C("#f4f8ff"),
+    ice = C("#bfe4ff"),
+    dk = C("#202a38");
   return [
     protoGeo([
       { geo: sphere(1.6, 12, 9).translate(0, 1.4, 0), color: w },
       { geo: sphere(1.15, 12, 9).translate(0, 3.4, 0), color: w },
       { geo: sphere(0.8, 10, 8).translate(0, 4.9, 0), color: w },
       { geo: box(1.2, 0.25, 0.12).translate(0, 5.05, -0.72), color: dk },
-      { geo: cyl(0.02, 0.14, 0.7, 6).rotateX(-Math.PI / 2).translate(0, 4.8, -1.1), color: C("#ff7a1a") },
+      {
+        geo: cyl(0.02, 0.14, 0.7, 6)
+          .rotateX(-Math.PI / 2)
+          .translate(0, 4.8, -1.1),
+        color: C("#ff7a1a"),
+      },
     ]),
     protoGeo([
       { geo: deform(sphere(1, 10, 8), (v) => v.set(v.x * 0.9, v.y * 0.7, v.z * 1.8)).translate(0, 1.3, 0), color: w },
@@ -222,7 +261,8 @@ function foamBlob(): THREE.BufferGeometry {
   return protoGeo([{ geo: new THREE.IcosahedronGeometry(1, 1), color: C("#ffffff") }]);
 }
 function stall(): THREE.BufferGeometry {
-  const wood = C("#6b4528"), cloth = C("#1f6fd1");
+  const wood = C("#6b4528"),
+    cloth = C("#1f6fd1");
   return protoGeo([
     { geo: box(2.6, 1.0, 0.9).translate(0, 0.5, 0), color: wood },
     { geo: box(0.08, 2.3, 0.08).translate(-1.25, 1.15, 0.4), color: wood },
@@ -245,9 +285,11 @@ function kicker(len = 7, H = 1.9, W = 4.6): THREE.BufferGeometry {
   }
   const P: number[] = [];
   const tri = (a: number[], b: number[], c: number[]) => P.push(...a, ...b, ...c);
-  const hw = W / 2, base = -0.6;
+  const hw = W / 2,
+    base = -0.6;
   for (let i = 0; i < N; i++) {
-    const [z0, y0] = prof[i], [z1, y1] = prof[i + 1];
+    const [z0, y0] = prof[i],
+      [z1, y1] = prof[i + 1];
     // top (snow), facing up/back
     tri([-hw, y0, z0], [hw, y0, z0], [hw, y1, z1]);
     tri([-hw, y0, z0], [hw, y1, z1], [-hw, y1, z1]);
@@ -327,9 +369,30 @@ export class EventProps {
     this.huts.solidH = [2.6, 1.0];
     this.blocks.solidH = [1.0];
     this.stoves.solid = [0, 0, 0.8, 0];
-    const sculptSolid = [[0, 0, 1.5, 0], [0, 0, 0.9, 1.7], [0, 0, 1.1, 1.1], [0, -0.15, 0.8, 1.45]];
+    const sculptSolid = [
+      [0, 0, 1.5, 0],
+      [0, 0, 0.9, 1.7],
+      [0, 0, 1.1, 1.1],
+      [0, -0.15, 0.8, 1.45],
+    ];
     this.sculpt.forEach((b, i) => (b.solid = sculptSolid[i] ?? null));
-    this.all = [this.deer, this.legs, this.sleighs, this.bus, this.poles, this.flags, this.cases, this.huts, this.banners, this.blocks, ...this.sculpt, this.foam, this.stalls, this.stoves, this.kickers];
+    this.all = [
+      this.deer,
+      this.legs,
+      this.sleighs,
+      this.bus,
+      this.poles,
+      this.flags,
+      this.cases,
+      this.huts,
+      this.banners,
+      this.blocks,
+      ...this.sculpt,
+      this.foam,
+      this.stalls,
+      this.stoves,
+      this.kickers,
+    ];
     // per-instance colours for gate flags & suitcases
     for (const b of [this.flags, this.cases]) b.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(b.cap * 3), 3);
     for (const b of this.all) this.group.add(b.mesh);
@@ -358,11 +421,15 @@ export class EventProps {
   reindeer(x: number, y: number, z: number, yaw: number, phase: number, run: number): void {
     const bob = run * Math.abs(Math.sin(phase)) * 0.12;
     this.deer.add(x, y + bob, z, yaw, 1, 1, 1, run * Math.sin(phase) * 0.05);
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     let k = 0;
     for (const along of [-0.55, 0.55])
       for (const side of [-0.22, 0.22]) {
-        const lx = x + fx * along + rx * side, lz = z + fz * along + rz * side;
+        const lx = x + fx * along + rx * side,
+          lz = z + fz * along + rz * side;
         const sw = run * Math.sin(phase + (k++ % 2 ? Math.PI : 0) + (along > 0 ? 0.5 : 0)) * 0.7;
         this.legs.add(lx, y + 0.95 + bob, lz, yaw, 1, 1, 1, sw);
       }

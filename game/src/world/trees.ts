@@ -9,10 +9,10 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { hiDetail, quality } from "../render/quality"; // (hdport)
 
 const SMALL = 225;
-const GROUP = 3;                 // 3 x 3 small chunks per super-chunk
+const GROUP = 3; // 3 x 3 small chunks per super-chunk
 const BIG = SMALL * GROUP;
 const LOD_HI = 210;
-const LOD_EXPAND = 760;          // super-chunks closer than this are drawn as small chunks with meshes
+const LOD_EXPAND = 760; // super-chunks closer than this are drawn as small chunks with meshes
 
 const GREEN = new THREE.Color("#0e2317");
 const GREEN2 = new THREE.Color("#18301f");
@@ -35,25 +35,44 @@ class G {
   /** Open cylinder / frustum. */
   tube(r0: number, r1: number, y0: number, y1: number, segs: number, c0: THREE.Color, c1 = c0, ox = 0, oz = 0): void {
     for (let s = 0; s < segs; s++) {
-      const a0 = (s / segs) * Math.PI * 2, a1 = ((s + 1) / segs) * Math.PI * 2;
+      const a0 = (s / segs) * Math.PI * 2,
+        a1 = ((s + 1) / segs) * Math.PI * 2;
       const p = (a: number, r: number, y: number) => [ox + Math.cos(a) * r, y, oz + Math.sin(a) * r];
       this.tri(p(a0, r0, y0), p(a0, r1, y1), p(a1, r0, y0), c0, c1, c0);
       this.tri(p(a1, r0, y0), p(a0, r1, y1), p(a1, r1, y1), c0, c1, c1);
     }
   }
   /** Drooping cone tier: base ring -> mid ring -> tip, colours from base to tip. */
-  tier(radius: number, y0: number, h: number, segs: number, cBase: THREE.Color, cMid: THREE.Color, cTop: THREE.Color, simple: boolean, bulge = 0.5, rot = 0, jitter = 0, ox = 0, oz = 0): void {
+  tier(
+    radius: number,
+    y0: number,
+    h: number,
+    segs: number,
+    cBase: THREE.Color,
+    cMid: THREE.Color,
+    cTop: THREE.Color,
+    simple: boolean,
+    bulge = 0.5,
+    rot = 0,
+    jitter = 0,
+    ox = 0,
+    oz = 0,
+  ): void {
     const yTop = y0 + h;
     // (organic) ragged branch tips: radius varies with angle (consistent per angle so rings stay closed)
     const rf = (a: number) => radius * (1 + jitter * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3)));
     // drooping tips: lower where the branch reaches further out
     const yd = (a: number) => y0 - jitter * h * 0.35 * (0.6 * Math.sin(3 * a + rot * 3.1) + 0.4 * Math.sin(5 * a + rot * 7.3));
     for (let s = 0; s < segs; s++) {
-      const a0 = (s / segs) * Math.PI * 2 + rot, a1 = ((s + 1) / segs) * Math.PI * 2 + rot;
+      const a0 = (s / segs) * Math.PI * 2 + rot,
+        a1 = ((s + 1) / segs) * Math.PI * 2 + rot;
       const p0 = [ox + Math.cos(a0) * rf(a0), yd(a0), oz + Math.sin(a0) * rf(a0)];
       const p1 = [ox + Math.cos(a1) * rf(a1), yd(a1), oz + Math.sin(a1) * rf(a1)];
       const top = [ox, yTop, oz];
-      if (simple) { this.tri(p0, top, p1, cBase, cTop, cBase); continue; }
+      if (simple) {
+        this.tri(p0, top, p1, cBase, cTop, cBase);
+        continue;
+      }
       const ym = y0 + h * 0.45;
       const m0 = [ox + Math.cos(a0) * rf(a0) * bulge, ym, oz + Math.sin(a0) * rf(a0) * bulge];
       const m1 = [ox + Math.cos(a1) * rf(a1) * bulge, ym, oz + Math.sin(a1) * rf(a1) * bulge];
@@ -71,10 +90,17 @@ class G {
     const v = d.clone().cross(u).normalize();
     const ring = (p: number[], r: number, s: number) => {
       const t = (s / segs) * Math.PI * 2;
-      return [p[0] + (u.x * Math.cos(t) + v.x * Math.sin(t)) * r, p[1] + (u.y * Math.cos(t) + v.y * Math.sin(t)) * r, p[2] + (u.z * Math.cos(t) + v.z * Math.sin(t)) * r];
+      return [
+        p[0] + (u.x * Math.cos(t) + v.x * Math.sin(t)) * r,
+        p[1] + (u.y * Math.cos(t) + v.y * Math.sin(t)) * r,
+        p[2] + (u.z * Math.cos(t) + v.z * Math.sin(t)) * r,
+      ];
     };
     for (let s = 0; s < segs; s++) {
-      const a0 = ring(a, r0, s), a1 = ring(a, r0, s + 1), b0 = ring(b, r1, s), b1 = ring(b, r1, s + 1);
+      const a0 = ring(a, r0, s),
+        a1 = ring(a, r0, s + 1),
+        b0 = ring(b, r1, s),
+        b1 = ring(b, r1, s + 1);
       this.tri(a0, b0, a1, c0, c1, c0);
       this.tri(a1, b0, b1, c0, c1, c1);
     }
@@ -116,18 +142,33 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
       const c = mix(GREEN, GREEN2, rr());
       const w = 0.19 * (1 - Math.pow(f, 1.15) * 0.84) * (0.85 + rr() * 0.3);
       const snow = t === 0 ? 0.5 : 0.7 + rr() * 0.15;
-      g.tier(w, 0.06 + f * 0.82 + (rr() - 0.5) * 0.02, (0.3 - f * 0.1) * (simple ? 1.15 : 1), simple ? 6 : 9, c, mix(c, SNOW, snow), t === 0 ? mix(c, SNOW, 0.85) : SNOW, simple, 0.62, t * 1.7 + rr(), simple ? 0.06 : 0.1);
+      g.tier(
+        w,
+        0.06 + f * 0.82 + (rr() - 0.5) * 0.02,
+        (0.3 - f * 0.1) * (simple ? 1.15 : 1),
+        simple ? 6 : 9,
+        c,
+        mix(c, SNOW, snow),
+        t === 0 ? mix(c, SNOW, 0.85) : SNOW,
+        simple,
+        0.62,
+        t * 1.7 + rr(),
+        simple ? 0.06 : 0.1,
+      );
     }
   } else if (type === 1) {
     // tykky: crown snow load turns the spruce into an irregular, lumpy white pillar
-    const rings = simple ? 5 : 10, segs = simple ? 6 : 10;
+    const rings = simple ? 5 : 10,
+      segs = simple ? 6 : 10;
     const rr = rng(4);
     const ph = Array.from({ length: 6 }, () => rr() * 6.28);
     const ring: { p: number[]; c: THREE.Color }[][] = [];
-    let lx = 0, lz = 0;
+    let lx = 0,
+      lz = 0;
     for (let k = 0; k <= rings; k++) {
       const y = (k / rings) * 0.94;
-      lx += (rr() - 0.5) * 0.03; lz += (rr() - 0.5) * 0.03;
+      lx += (rr() - 0.5) * 0.03;
+      lz += (rr() - 0.5) * 0.03;
       const base = 0.25 * (1 - Math.pow(y, 1.6) * 0.78);
       const row: { p: number[]; c: THREE.Color }[] = [];
       for (let s = 0; s < segs; s++) {
@@ -141,13 +182,17 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
     }
     for (let k = 0; k < rings; k++)
       for (let s = 0; s < segs; s++) {
-        const a0 = ring[k][s], a1 = ring[k][(s + 1) % segs], b0 = ring[k + 1][s], b1 = ring[k + 1][(s + 1) % segs];
+        const a0 = ring[k][s],
+          a1 = ring[k][(s + 1) % segs],
+          b0 = ring[k + 1][s],
+          b1 = ring[k + 1][(s + 1) % segs];
         g.tri(a0.p, b0.p, a1.p, a0.c, b0.c, a1.c);
         g.tri(a1.p, b0.p, b1.p, a1.c, b0.c, b1.c);
       }
     const top = [lx, 1, lz];
     for (let s = 0; s < segs; s++) {
-      const a0 = ring[rings][s], a1 = ring[rings][(s + 1) % segs];
+      const a0 = ring[rings][s],
+        a1 = ring[rings][(s + 1) % segs];
       g.tri(a0.p, top, a1.p, a0.c, SNOW, a1.c);
     }
   } else if (type === 2) {
@@ -165,20 +210,37 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
       const a = b * 2.4 + rr() * 0.8;
       const off = (1 - f) * (0.03 + rr() * 0.05);
       const y = 0.42 + f * 0.46 + rr() * 0.03;
-      const ox = Math.cos(a) * off, oz = Math.sin(a) * off;
+      const ox = Math.cos(a) * off,
+        oz = Math.sin(a) * off;
       if (!simple) g.rod([0, y - 0.04, 0], [ox, y + 0.01, oz], 0.007, 0.004, PINE_BARK);
       const c = mix(GREEN2, GREEN, rr() * 0.6);
-      g.tier((0.06 + (1 - f) * 0.06) * (0.85 + rr() * 0.3) * (simple ? 1.2 : 1), y - (simple ? 0.03 : 0), (0.12 + rr() * 0.05) * (simple ? 1.5 : 1), simple ? 6 : 8, c, mix(c, SNOW, 0.6), SNOW, simple, 0.8, a, 0.18, ox, oz);
+      g.tier(
+        (0.06 + (1 - f) * 0.06) * (0.85 + rr() * 0.3) * (simple ? 1.2 : 1),
+        y - (simple ? 0.03 : 0),
+        (0.12 + rr() * 0.05) * (simple ? 1.5 : 1),
+        simple ? 6 : 8,
+        c,
+        mix(c, SNOW, 0.6),
+        SNOW,
+        simple,
+        0.8,
+        a,
+        0.18,
+        ox,
+        oz,
+      );
     }
   } else {
     // (organic) birch: white trunk with dark marks, a crown of thin upward-sweeping branches (see-through)
     const segs = simple ? 3 : 5;
     const bend = (y: number) => 0.015 * Math.sin(y * 4.1); // slightly crooked stem
     for (let k = 0; k < (simple ? 1 : 6); k++) {
-      const y0 = simple ? 0 : k * 0.15, y1 = simple ? 0.85 : (k + 1) * 0.15;
+      const y0 = simple ? 0 : k * 0.15,
+        y1 = simple ? 0.85 : (k + 1) * 0.15;
       g.tube(0.02 - y0 * 0.014, 0.02 - y1 * 0.014, y0, y1, segs, k % 2 ? BIRCH : mix(BIRCH, BARK, k === 0 ? 0.55 : 0.25), BIRCH, simple ? 0 : bend(y0));
     }
-    const tw = TWIGS, twTip = mix(TWIGS, new THREE.Color("#8a6f6a"), 0.5);
+    const tw = TWIGS,
+      twTip = mix(TWIGS, new THREE.Color("#8a6f6a"), 0.5);
     if (simple) {
       // far: a light, narrow haze of twigs
       g.tier(0.12, 0.38, 0.6, 5, tw, mix(tw, SNOW, 0.25), tw, true, 1.1, 0, 0.15);
@@ -197,7 +259,8 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
         for (let j = 0; j < 3; j++) {
           const t = 0.35 + j * 0.25;
           const p = [base[0] + (tip[0] - base[0]) * t, base[1] + (tip[1] - base[1]) * t, base[2] + (tip[2] - base[2]) * t];
-          const a2 = a + (j % 2 ? 0.7 : -0.7) + (rr() - 0.5) * 0.4, L2 = L * (0.45 + rr() * 0.25);
+          const a2 = a + (j % 2 ? 0.7 : -0.7) + (rr() - 0.5) * 0.4,
+            L2 = L * (0.45 + rr() * 0.25);
           g.rod(p, [p[0] + Math.cos(a2) * L2, p[1] + L2 * (0.15 + rr() * 0.5), p[2] + Math.sin(a2) * L2], 0.0035, 0.0015, tw, twTip);
         }
       }
@@ -209,16 +272,17 @@ function treeGeometry(type: TreeType, lod: 0 | 1, extra?: (g: G) => void): THREE
 }
 
 // ---- (hdport) High tier only: snow-loaded spruce / pine with chunky clumps, built lazily on first use
-const UNDER = new THREE.Color("#0a1a10");      // shaded underside of the branch tiers
+const UNDER = new THREE.Color("#0a1a10"); // shaded underside of the branch tiers
 const SNOW_SHADE = new THREE.Color("#b9c6d8"); // snow edge in its own shadow
-const CLUMP = new THREE.Color("#f4f4f6");      // clumps: r ~ b, so the shader's "wind-shaken" bare patches skip them
+const CLUMP = new THREE.Color("#f4f4f6"); // clumps: r ~ b, so the shader's "wind-shaken" bare patches skip them
 
 /**
  * (hdport) One snow-loaded branch tier (4 * segs triangles): a dark underside cone, a ragged green fringe of
  * drooping branch tips and a white snow shelf (scalloped lip) up to the tip.
  */
 function hdTier(g: G, R: number, y0: number, h: number, segs: number, c: THREE.Color, rot: number, rr: () => number, snow = 1, ox = 0, oz = 0): void {
-  const A: number[][] = [], B: number[][] = [];
+  const A: number[][] = [],
+    B: number[][] = [];
   for (let s = 0; s < segs; s++) {
     const a = rot + (s / segs) * Math.PI * 2;
     // long and short branch tips alternate (ragged silhouette); the long ones droop further
@@ -230,17 +294,22 @@ function hdTier(g: G, R: number, y0: number, h: number, segs: number, c: THREE.C
     B.push([ox + Math.cos(ab) * rb, y0 + h * (0.03 + rr() * 0.05), oz + Math.sin(ab) * rb]);
   }
   // apex / underside centre nudged off the axis: the instance shader's atan(z, x) is undefined at x = z = 0
-  const U = [ox + 0.002, y0 + h * 0.45, oz], top = [ox + 0.002, y0 + h, oz + 0.001];
-  const tip = mix(c, UNDER, 0.3), fringe = mix(c, GREEN2, 0.6);
-  const edge = mix(fringe, SNOW_SHADE, 0.2 * snow), cap = mix(c, SNOW, snow);
+  const U = [ox + 0.002, y0 + h * 0.45, oz],
+    top = [ox + 0.002, y0 + h, oz + 0.001];
+  const tip = mix(c, UNDER, 0.3),
+    fringe = mix(c, GREEN2, 0.6);
+  const edge = mix(fringe, SNOW_SHADE, 0.2 * snow),
+    cap = mix(c, SNOW, snow);
   // scalloped snow edge: the lip over the short (odd) branch tips stays partly green
   const lips = B.map((_, s) => mix(c, mix(SNOW_SHADE, SNOW, 0.5), snow * (s % 2 ? 0.35 + rr() * 0.25 : 1)));
   for (let s = 0; s < segs; s++) {
-    const n = (s + 1) % segs, lip = lips[s], lipN = lips[n];
-    g.tri(A[n], U, A[s], UNDER, UNDER, UNDER);                      // underside, facing down
-    g.tri(A[s], B[s], A[n], tip, edge, tip);                         // green fringe
+    const n = (s + 1) % segs,
+      lip = lips[s],
+      lipN = lips[n];
+    g.tri(A[n], U, A[s], UNDER, UNDER, UNDER); // underside, facing down
+    g.tri(A[s], B[s], A[n], tip, edge, tip); // green fringe
     g.tri(A[n], B[s], B[n], tip, edge, edge);
-    g.tri(B[s], top, B[n], lip, cap, lipN);                           // snow shelf
+    g.tri(B[s], top, B[n], lip, cap, lipN); // snow shelf
   }
 }
 
@@ -249,7 +318,7 @@ function hdClump(g: G, x: number, y: number, z: number, w: number, ht: number, r
   const ring: number[][] = [];
   for (let i = 0; i < 5; i++) {
     const a = rot + (i / 5) * Math.PI * 2;
-    const r = w * (0.8 + 0.25 * ((i * 7) % 3) / 2);
+    const r = w * (0.8 + (0.25 * ((i * 7) % 3)) / 2);
     ring.push([x + Math.cos(a) * r, y - ht * 0.35, z + Math.sin(a) * r]);
   }
   const apex = [x + Math.cos(rot) * w * 0.15, y + ht, z + Math.sin(rot) * w * 0.15];
@@ -290,13 +359,17 @@ function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
       const f = t / 5;
       const c = mix(GREEN, UNDER, 0.4);
       const R = 0.2 * (1 - Math.pow(f, 1.1) * 0.82);
-      const y0 = 0.06 + f * 0.8, h = 0.32 - f * 0.08, rot = t * 1.9 + rr();
+      const y0 = 0.06 + f * 0.8,
+        h = 0.32 - f * 0.08,
+        rot = t * 1.9 + rr();
       const A: number[][] = [];
       for (let s = 0; s < 6; s++) {
-        const a = rot + (s / 6) * Math.PI * 2, j = s % 2 ? 0.72 : 1.0;
+        const a = rot + (s / 6) * Math.PI * 2,
+          j = s % 2 ? 0.72 : 1.0;
         A.push([Math.cos(a) * R * j, y0 - h * 0.18 * (j - 0.6), Math.sin(a) * R * j]);
       }
-      const top = [0, y0 + h, 0], tc = t === 0 ? mix(c, SNOW, 0.7) : SNOW;
+      const top = [0, y0 + h, 0],
+        tc = t === 0 ? mix(c, SNOW, 0.7) : SNOW;
       for (let s = 0; s < 6; s++) g.tri(A[s], top, A[(s + 1) % 6], c, tc, c);
     }
   } else if (type === 2 && lod === 0) {
@@ -311,7 +384,8 @@ function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
       const a = b * 2.4 + rr() * 0.8;
       const off = (1 - f) * (0.03 + rr() * 0.05);
       const y = 0.42 + f * 0.46 + rr() * 0.03;
-      const ox = Math.cos(a) * off, oz = Math.sin(a) * off;
+      const ox = Math.cos(a) * off,
+        oz = Math.sin(a) * off;
       g.rod([0, y - 0.04, 0], [ox, y + 0.01, oz], 0.007, 0.004, PINE_BARK);
       const c = mix(GREEN2, GREEN, rr() * 0.6);
       const R = (0.06 + (1 - f) * 0.06) * (0.85 + rr() * 0.3);
@@ -321,22 +395,29 @@ function treeGeometryHd(type: TreeType, lod: 0 | 1): THREE.BufferGeometry {
     }
   } else {
     // pine mid, tykky and birch: the base geometry; the near tykky gets a few chunky snow lumps on its pillar
-    return treeGeometry(type, lod, type === 1 && lod === 0 ? (gg) => {
-      const rr = rng(44);
-      for (let k = 0; k < 7; k++) {
-        const y = 0.15 + (k / 7) * 0.7 + rr() * 0.05;
-        const a = k * 2.4 + rr();
-        const r = 0.25 * (1 - Math.pow(y, 1.6) * 0.78) * 0.95;
-        hdClump(gg, Math.cos(a) * r, y, Math.sin(a) * r, 0.07 * (1 - y * 0.5), 0.05, a);
-      }
-    } : undefined);
+    return treeGeometry(
+      type,
+      lod,
+      type === 1 && lod === 0
+        ? (gg) => {
+            const rr = rng(44);
+            for (let k = 0; k < 7; k++) {
+              const y = 0.15 + (k / 7) * 0.7 + rr() * 0.05;
+              const a = k * 2.4 + rr();
+              const r = 0.25 * (1 - Math.pow(y, 1.6) * 0.78) * 0.95;
+              hdClump(gg, Math.cos(a) * r, y, Math.sin(a) * r, 0.07 * (1 - y * 0.5), 0.05, a);
+            }
+          }
+        : undefined,
+    );
   }
   return g.geometry();
 }
 
 /** Impostor atlas: one 128 x 256 column per tree type. */
 function impostorTexture(): THREE.CanvasTexture {
-  const W = 128, H = 256;
+  const W = 128,
+    H = 256;
   const c = document.createElement("canvas");
   c.width = W * TYPES;
   c.height = H;
@@ -388,7 +469,9 @@ function impostorTexture(): THREE.CanvasTexture {
     x.fillRect(cx - 4, H - 200, 8, 200);
     // (organic) narrow, clumpy column crown over the upper half (matches the mesh)
     for (let b = 0; b < 6; b++) {
-      const ox = (r() - 0.5) * 18, y = H - 112 - b * 23, w = 34 - b * 3.5;
+      const ox = (r() - 0.5) * 18,
+        y = H - 112 - b * 23,
+        w = 34 - b * 3.5;
       x.fillStyle = hex(GREEN2);
       x.beginPath();
       x.ellipse(cx + ox, y, w, 17, 0, 0, Math.PI * 2);
@@ -426,12 +509,18 @@ function hash2(ix: number, iz: number, seed: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 function vnoise(x: number, z: number, scale: number, seed: number): number {
-  const gx = x / scale, gz = z / scale;
-  const ix = Math.floor(gx), iz = Math.floor(gz);
-  let fx = gx - ix, fz = gz - iz;
+  const gx = x / scale,
+    gz = z / scale;
+  const ix = Math.floor(gx),
+    iz = Math.floor(gz);
+  let fx = gx - ix,
+    fz = gz - iz;
   fx = fx * fx * (3 - 2 * fx);
   fz = fz * fz * (3 - 2 * fz);
-  const a = hash2(ix, iz, seed), b = hash2(ix + 1, iz, seed), c = hash2(ix, iz + 1, seed), d = hash2(ix + 1, iz + 1, seed);
+  const a = hash2(ix, iz, seed),
+    b = hash2(ix + 1, iz, seed),
+    c = hash2(ix, iz + 1, seed),
+    d = hash2(ix + 1, iz + 1, seed);
   return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
 }
 
@@ -488,12 +577,14 @@ function avoidMask(f: WorldFeatures, half: number, res: number, circles: number[
 interface SmallChunk {
   hi: THREE.InstancedMesh[];
   mid: THREE.InstancedMesh[];
-  x0: number; z0: number;
+  x0: number;
+  z0: number;
 }
 interface BigChunk {
   imp: THREE.InstancedMesh | null;
   small: SmallChunk[];
-  x0: number; z0: number;
+  x0: number;
+  z0: number;
 }
 
 const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) => {
@@ -538,14 +629,18 @@ export class Forest {
   eachShotTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
     const d = this.tdim;
     if (!d) return;
-    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)), c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
-    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)), c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
+    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)),
+      c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
+    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)),
+      c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
     for (let cz = c0z; cz <= c1z; cz++)
       for (let cx = c0x; cx <= c1x; cx++) {
         const a = this.shotTrunks[cz * d + cx];
         if (!a) continue;
         for (let i = 0; i < a.length; i += 4) {
-          const dx = a[i] - x, dz = a[i + 1] - z, m = r + a[i + 2];
+          const dx = a[i] - x,
+            dz = a[i + 1] - z,
+            m = r + a[i + 2];
           if (dx * dx + dz * dz < m * m) fn(a[i], a[i + 1], a[i + 2], a[i + 3]);
         }
       }
@@ -555,14 +650,18 @@ export class Forest {
   eachTrunk(x: number, z: number, r: number, fn: (tx: number, tz: number, tr: number, h: number) => void): void {
     const d = this.tdim;
     if (!d) return;
-    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)), c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
-    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)), c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
+    const c0x = Math.max(0, Math.floor((x - r - 1 + this.thalf) / SMALL)),
+      c1x = Math.min(d - 1, Math.floor((x + r + 1 + this.thalf) / SMALL));
+    const c0z = Math.max(0, Math.floor((z - r - 1 + this.thalf) / SMALL)),
+      c1z = Math.min(d - 1, Math.floor((z + r + 1 + this.thalf) / SMALL));
     for (let cz = c0z; cz <= c1z; cz++)
       for (let cx = c0x; cx <= c1x; cx++) {
         const a = this.trunks[cz * d + cx];
         if (!a) continue;
         for (let i = 0; i < a.length; i += 4) {
-          const dx = a[i] - x, dz = a[i + 1] - z, m = r + a[i + 2];
+          const dx = a[i] - x,
+            dz = a[i + 1] - z,
+            m = r + a[i + 2];
           if (dx * dx + dz * dz < m * m) fn(a[i], a[i + 1], a[i + 2], a[i + 3]);
         }
       }
@@ -572,7 +671,8 @@ export class Forest {
     this.group.name = "forest";
     const half = hf.half;
     // forest density from forest.png (grayscale)
-    const fw = forestImg.width, fh = forestImg.height;
+    const fw = forestImg.width,
+      fh = forestImg.height;
     const fc = document.createElement("canvas");
     fc.width = fw;
     fc.height = fh;
@@ -582,10 +682,14 @@ export class Forest {
     // the mask is often dim: normalise so the 97th percentile counts as full forest
     const hist = new Uint32Array(256);
     for (let i = 0; i < fpx.length; i += 4) hist[fpx[i]]++;
-    let acc = 0, p97 = 255;
+    let acc = 0,
+      p97 = 255;
     for (let v = 0; v < 256; v++) {
       acc += hist[v];
-      if (acc >= 0.97 * fw * fh) { p97 = Math.max(v, 1); break; }
+      if (acc >= 0.97 * fw * fh) {
+        p97 = Math.max(v, 1);
+        break;
+      }
     }
     const density = (x: number, z: number) => {
       const u = Math.min(fw - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * fw)));
@@ -617,7 +721,8 @@ export class Forest {
     let sum = 0;
     for (let z = -half + STEP / 2; z < half; z += STEP)
       for (let x = -half + STEP / 2; x < half; x += STEP) {
-        const jx = x + (r() - 0.5) * STEP, jz = z + (r() - 0.5) * STEP;
+        const jx = x + (r() - 0.5) * STEP,
+          jz = z + (r() - 0.5) * STEP;
         let d = density(jx, jz);
         if (d < 0.06) continue;
         const e = hf.heightAt(jx, jz);
@@ -640,11 +745,14 @@ export class Forest {
     const buckets: number[][][] = Array.from({ length: sdim * sdim }, () => Array.from({ length: TYPES }, () => []));
     for (let i = 0; i < cand.length; i += 4) {
       if (r() > cand[i + 2] * k) continue;
-      const x = cand[i], z = cand[i + 1], e = cand[i + 3];
+      const x = cand[i],
+        z = cand[i + 1],
+        e = cand[i + 3];
       const up = THREE.MathUtils.smoothstep(e, 300, 415);
       // (organic) edge = 0 inside the stand .. 1 at a clearing; birches colonise edges, young trees fill them
       const edge = THREE.MathUtils.smoothstep(edgeAt(x, z), 0.08, 0.45);
-      const age = ageAt(x, z), cl = clumpAt(x, z);
+      const age = ageAt(x, z),
+        cl = clumpAt(x, z);
       const birchP = 0.1 + 0.16 * edge + 0.08 * (1 - age);
       const roll = r();
       let type: TreeType;
@@ -671,7 +779,10 @@ export class Forest {
     // venue doors and their signs, and only where a building stands within ~13 m (yards between houses).
     {
       const vr = rng(4711);
-      const VX = -1460, VZ = -1770, R = 330, S = 9;
+      const VX = -1460,
+        VZ = -1770,
+        R = 330,
+        S = 9;
       const maxN = quality.tier === "low" ? 70 : 150;
       const near = f.buildings.filter((b) => Math.hypot(b.points[0][0] - VX, b.points[0][1] - VZ) < R + 40);
       const distB = (x: number, z: number) => {
@@ -679,8 +790,11 @@ export class Forest {
         for (const b of near) {
           const p = b.points;
           for (let i = 0; i < p.length; i++) {
-            const [ax, az] = p[i], [bx, bz] = p[(i + 1) % p.length];
-            const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+            const [ax, az] = p[i],
+              [bx, bz] = p[(i + 1) % p.length];
+            const dx = bx - ax,
+              dz = bz - az,
+              l2 = dx * dx + dz * dz || 1;
             const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
             d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z));
           }
@@ -691,7 +805,8 @@ export class Forest {
       for (let gz = -R; gz <= R && n < maxN; gz += S)
         for (let gx = -R; gx <= R && n < maxN; gx += S) {
           if (gx * gx + gz * gz > R * R || vr() > 0.55) continue;
-          const x = VX + gx + (vr() - 0.5) * S * 0.8, z = VZ + gz + (vr() - 0.5) * S * 0.8;
+          const x = VX + gx + (vr() - 0.5) * S * 0.8,
+            z = VZ + gz + (vr() - 0.5) * S * 0.8;
           if (blocked(x, z) || blocked(x + 1.5, z) || blocked(x - 1.5, z) || blocked(x, z + 1.5) || blocked(x, z - 1.5)) continue;
           if (f.venues.some((v) => Math.hypot(v.door[0] - x, v.door[1] - z) < 11)) continue;
           const db = distB(x, z);
@@ -736,7 +851,10 @@ export class Forest {
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uWind = this.wind;
       sh.vertexShader = sh.vertexShader
-        .replace("#include <common>", "#include <common>\nuniform float uWind;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }")
+        .replace(
+          "#include <common>",
+          "#include <common>\nuniform float uWind;\nfloat treeHash(vec2 p) { return fract(sin(dot(floor(p * 7.3), vec2(127.1, 311.7))) * 43758.5453); }",
+        )
         // (organic) per-tree colour: the instance tint only colours foliage / twigs; snow and birch bark keep
         // a neutral brightness. Some trees carry less snow (wind-shaken): patches of green show through.
         .replace(
@@ -785,9 +903,13 @@ export class Forest {
     this.impostorMat = this.makeImpostorMaterial();
     const impGeo = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+    const m = new THREE.Matrix4(),
+      q = new THREE.Quaternion(),
+      sc = new THREE.Vector3(),
+      p = new THREE.Vector3();
     const upV = new THREE.Vector3(0, 1, 0);
-    const leanQ = new THREE.Quaternion(), leanAx = new THREE.Vector3();
+    const leanQ = new THREE.Quaternion(),
+      leanAx = new THREE.Vector3();
     const col = new THREE.Color();
     for (let bz = 0; bz < bdim; bz++)
       for (let bx = 0; bx < bdim; bx++) {
@@ -806,7 +928,8 @@ export class Forest {
                 p.set(b[o], b[o + 2], b[o + 1]);
                 q.setFromAxisAngle(upV, b[o + 3]);
                 // (organic) a slight random lean (birches and saplings more), deterministic from position
-                const hx = Math.floor(b[o] * 7.3), hz = Math.floor(b[o + 1] * 7.3);
+                const hx = Math.floor(b[o] * 7.3),
+                  hz = Math.floor(b[o + 1] * 7.3);
                 const la = hash2(hx, hz, 21) * Math.PI * 2;
                 const lean = hash2(hx, hz, 22) * (t === 3 ? 0.09 : t === 1 ? 0.025 : 0.045) * (b[o + 5] < 4 ? 1.6 : 1);
                 leanQ.setFromAxisAngle(leanAx.set(Math.cos(la), 0, Math.sin(la)), lean);
@@ -816,7 +939,8 @@ export class Forest {
                 hi.setMatrixAt(i, m);
                 const l = b[o + 6];
                 // (organic) foliage hue: olive / blue-green / dark; the shader keeps snow and bark neutral
-                const ha = hash2(hx, hz, 23), hb = hash2(hx, hz, 24);
+                const ha = hash2(hx, hz, 23),
+                  hb = hash2(hx, hz, 24);
                 hi.setColorAt(i, col.setRGB(l * (0.88 + 0.42 * ha), l * (0.97 + 0.1 * hb), l * (0.9 + 0.28 * (1 - ha) * hb)));
                 impMats.push(b[o], b[o + 2], b[o + 1], b[o + 4], b[o + 5], l, t);
               }
@@ -881,10 +1005,7 @@ export class Forest {
 vec3 toCam = cameraPosition - impP; toCam.y = 0.0; toCam = normalize(toCam + vec3(1e-4, 0.0, 0.0));
 vec3 transformedNormal = normalize((viewMatrix * vec4(normalize(toCam * 0.45 + vec3(0.0, 0.9, 0.0)), 0.0)).xyz);`,
         )
-        .replace(
-          "#include <uv_vertex>",
-          `vMapUv = vec2((floor(instanceColor.g * 3.0 + 0.5) + uv.x) / 4.0, uv.y);`,
-        )
+        .replace("#include <uv_vertex>", `vMapUv = vec2((floor(instanceColor.g * 3.0 + 0.5) + uv.x) / 4.0, uv.y);`)
         .replace("#include <color_vertex>", "vColor.rgb = vec3(instanceColor.r);")
         .replace(
           "#include <project_vertex>",
@@ -906,7 +1027,8 @@ gl_Position = projectionMatrix * mvPosition;`,
 
   update(camera: THREE.Camera, maxDist: number): void {
     this.wind.value = performance.now() / 1000;
-    const px = camera.position.x, pz = camera.position.z;
+    const px = camera.position.x,
+      pz = camera.position.z;
     for (const b of this.big) {
       const d = boxDist(px, pz, b.x0, b.z0, BIG);
       const expand = d < LOD_EXPAND;

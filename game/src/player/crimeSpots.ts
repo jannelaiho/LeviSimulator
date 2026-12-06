@@ -63,7 +63,8 @@ export function crimeSpots(world: World): CrimeSpots {
   };
   const near = (v: { x: number; z: number }) => Math.hypot(v.x - sp.x, v.z - sp.z) < RANGE;
   const frame = (v: VenueData) => {
-    let ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+    let ox = v.door[0] - v.x,
+      oz = v.door[1] - v.z;
     const l = Math.hypot(ox, oz) || 1;
     ox /= l;
     oz /= l;
@@ -75,7 +76,10 @@ export function crimeSpots(world: World): CrimeSpots {
     const q = free(x, z);
     if (q) weapons.push({ key, w, x: q[0], z: q[1], yaw, respawn, price, where });
   };
-  let shovels = 0, chairs = 0, bread = 0, chickens = 0;
+  let shovels = 0,
+    chairs = 0,
+    bread = 0,
+    chickens = 0;
   for (const v of venues) {
     const fr = frame(v);
     const yaw = Math.atan2(-fr.ox, -fr.oz);
@@ -105,7 +109,8 @@ export function crimeSpots(world: World): CrimeSpots {
     const b = l.points[0];
     if (!b || !near({ x: b[0], z: b[1] })) continue;
     const n = l.points[1] ?? b;
-    let dx = n[0] - b[0], dz = n[1] - b[1];
+    let dx = n[0] - b[0],
+      dz = n[1] - b[1];
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl;
     dz /= dl;
@@ -116,8 +121,16 @@ export function crimeSpots(world: World): CrimeSpots {
   for (const L of iceField(f).lakes) {
     const c = L.camp;
     if (!c) continue;
-    const ox = Math.sin(c.yaw), oz = Math.cos(c.yaw);
-    weapons.push({ key: `w:fish:${Math.round(c.x)}:${Math.round(c.z)}`, w: "fish", x: c.x + ox * 1.6 + oz * 1.1, z: c.z + oz * 1.6 - ox * 1.1, yaw: c.yaw + 1.2, respawn: 60 });
+    const ox = Math.sin(c.yaw),
+      oz = Math.cos(c.yaw);
+    weapons.push({
+      key: `w:fish:${Math.round(c.x)}:${Math.round(c.z)}`,
+      w: "fish",
+      x: c.x + ox * 1.6 + oz * 1.1,
+      z: c.z + oz * 1.6 - ox * 1.1,
+      yaw: c.yaw + 1.2,
+      respawn: 60,
+    });
   }
 
   // empty cans / bottles: outside bars, clubs, the shop, a few by the hotels
@@ -128,9 +141,11 @@ export function crimeSpots(world: World): CrimeSpots {
     const n = v.kind === "bar" || v.kind === "club" ? 3 : v.kind === "shop" || v.kind === "hotel" ? 1 : 0;
     const fr = frame(v);
     for (let i = 0; i < n; i++) {
-      const side = (rnd() - 0.5) * 9, out = 2 + rnd() * 6;
+      const side = (rnd() - 0.5) * 9,
+        out = 2 + rnd() * 6;
       const q = free(v.door[0] + fr.sx * side + fr.ox * out, v.door[1] + fr.sz * side + fr.oz * out, 0.3);
-      if (q && !litter.some((l) => Math.hypot(l.x - q[0], l.z - q[1]) < 2.5)) litter.push({ key: `can:${li++}`, x: q[0], z: q[1], yaw: rnd() * 6.28, name: rnd() < 0.5 ? "can" : "bottle" });
+      if (q && !litter.some((l) => Math.hypot(l.x - q[0], l.z - q[1]) < 2.5))
+        litter.push({ key: `can:${li++}`, x: q[0], z: q[1], yaw: rnd() * 6.28, name: rnd() < 0.5 ? "can" : "bottle" });
     }
   }
 
@@ -154,7 +169,12 @@ export function crimeSpots(world: World): CrimeSpots {
     const fr = frame(v);
     // on the pavement by the wall, not in the street
     let q: [number, number] | null = null;
-    for (const [out, side] of [[2.2, 3.5], [2.2, -3.5], [3.5, 4.5], [1.6, 5]]) {
+    for (const [out, side] of [
+      [2.2, 3.5],
+      [2.2, -3.5],
+      [3.5, 4.5],
+      [1.6, 5],
+    ]) {
       const c = free(v.door[0] + fr.ox * out + fr.sx * side, v.door[1] + fr.oz * out + fr.sz * side, 0.8);
       if (c && !world.isOnRoad(c[0], c[1])) {
         q = c;

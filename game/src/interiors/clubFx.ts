@@ -116,7 +116,10 @@ export class ClubFx {
         audio.play("glass", null, { gain: 0.6 });
         audio.play("gulp", null, { gain: 0.7, delay: 0.7 });
         H.push({ type: "buy", item: "jaalasi" });
-        H.toast("The ice bartender pours kossu into the top of the luge. It slides down the ice, round a curve, into your mouth. Your teeth file a complaint.", "info");
+        H.toast(
+          "The ice bartender pours kossu into the top of the luge. It slides down the ice, round a curve, into your mouth. Your teeth file a complaint.",
+          "info",
+        );
         return true;
       }
       case "bassbin":
@@ -128,21 +131,25 @@ export class ClubFx {
         // VIP gallery: €120 bottle service and the rope opens (techno club)
         const g = lay.points.find((q) => q.kind === "lift");
         if (s.stats.money < 120) {
-          H.toast("The VIP bouncer looks at your wallet. Then at you. \"Bottle service is €120. The dance floor is free.\"", "bad");
+          H.toast('The VIP bouncer looks at your wallet. Then at you. "Bottle service is €120. The dance floor is free."', "bad");
           return true;
         }
         if (s.stats.intox > 70) {
-          H.toast("\"Not in that state. VIP means Very Important Posture.\"", "bad");
+          H.toast('"Not in that state. VIP means Very Important Posture."', "bad");
           return true;
         }
         H.push({ type: "buy", item: "magnum" });
         audio.play("cheer", null, { gain: 0.7, delay: 0.4 });
         if (g) {
           const plat = lay.platforms.reduce<(typeof lay.platforms)[number] | null>((a, q) => (!a || q.h > a.h ? q : a), null); // the gallery deck (highest)
-          const x = plat ? (plat.x0 + plat.x1) / 2 - 0.6 : g.x, z = plat ? (plat.z0 + plat.z1) / 2 + 0.8 : g.z - 2;
+          const x = plat ? (plat.x0 + plat.x1) / 2 - 0.6 : g.x,
+            z = plat ? (plat.z0 + plat.z1) / 2 + 0.8 : g.z - 2;
           window.setTimeout(() => H.push({ type: "interiorWarp", x, z, yaw: -Math.PI / 2 }), 400);
         }
-        H.toast("The rope opens. A waitress marches a magnum with sparklers up to the VIP gallery. Everyone looks. You are a VIP now (Very Indebted Person).", "good");
+        H.toast(
+          "The rope opens. A waitress marches a magnum with sparklers up to the VIP gallery. Everyone looks. You are a VIP now (Very Indebted Person).",
+          "good",
+        );
         return true;
       }
     }

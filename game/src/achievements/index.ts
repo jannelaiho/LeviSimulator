@@ -31,7 +31,6 @@ import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 
-
 /** the slice of src/cards (Cards) used here */
 export interface CardsLike {
   readonly store: { of(id: string): { packs: number; earned: number; c: Record<string, unknown>; got: number[]; ven: string[] } };
@@ -300,7 +299,14 @@ export class Achievements {
     if (parts) audio.play("cash", null, { bus: "ui", gain: 0.5 });
     const d = list.length === 1 ? ACH_BY_ID.get(list[0].id) : null;
     const head = parts ? `${d ? d.name : `Claimed ${list.length}`}: ${parts}.` : "";
-    return [head, looks.length ? "Wear it from Profile." : "", bagFull ? "Pack bag full: open some in Bufo Album; the rest waits here." : "", passWaits ? "You already hold a lift pass: this one waits here." : ""].filter(Boolean).join(" ");
+    return [
+      head,
+      looks.length ? "Wear it from Profile." : "",
+      bagFull ? "Pack bag full: open some in Bufo Album; the rest waits here." : "",
+      passWaits ? "You already hold a lift pass: this one waits here." : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
   }
 
   /** debug / tests: the catalogue size and what this character has */

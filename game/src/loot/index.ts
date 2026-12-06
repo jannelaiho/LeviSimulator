@@ -196,13 +196,33 @@ export class LootGlue {
   }
 
   /** Debug / tests: today's stocked spots. */
-  debug(): { spots: number; moved: number; dead: number; stocked: number; taken: number[]; room: number; day: number; drops: number; list: { i: number; cat: string; kind: string; x: number; y: number; z: number }[] } {
+  debug(): {
+    spots: number;
+    moved: number;
+    dead: number;
+    stocked: number;
+    taken: number[];
+    room: number;
+    day: number;
+    drops: number;
+    list: { i: number; cat: string; kind: string; x: number; y: number; z: number }[];
+  } {
     const s = this.o.getState();
     const list = (this.spots ?? []).flatMap((sp) => {
       const st = this.stocked[sp.i];
       return st ? [{ i: sp.i, cat: sp.cat, kind: st.kind, x: Math.round(sp.x * 10) / 10, y: Math.round(sp.y * 10) / 10, z: Math.round(sp.z * 10) / 10 }] : [];
     });
-    return { spots: this.spots?.length ?? 0, moved: audit.moved, dead: audit.dead, stocked: list.length, taken: this.takenList(s), room: this.room, day: this.day, drops: this.drops.length, list };
+    return {
+      spots: this.spots?.length ?? 0,
+      moved: audit.moved,
+      dead: audit.dead,
+      stocked: list.length,
+      taken: this.takenList(s),
+      room: this.room,
+      day: this.day,
+      drops: this.drops.length,
+      list,
+    };
   }
 
   private makeObj(kind: LootKind, x: number, y: number, z: number, yaw: number): THREE.Object3D {
@@ -261,7 +281,8 @@ export class LootGlue {
   private target(s: SimState): Target | null {
     const p = s.player;
     if ((p.mode !== "walk" && p.mode !== "ski") || s.interior || (s.brawl?.downT ?? 0) > 0 || !this.spots) return null;
-    let best: Target | null = null, bd = REACH;
+    let best: Target | null = null,
+      bd = REACH;
     const taken = this.takenList(s);
     for (const sh of this.shown.keys()) {
       if (sh[0] === "s") {
@@ -342,7 +363,13 @@ export class LootGlue {
         return true;
       }
       const def = WEAPONS[kind];
-      const how = def.throwOnly ? "LMB: throw." : kind === "slingshot" ? `LMB: fire a pebble (${def.dur} left).` : def.throwable ? "LMB: swing · Shift+LMB: throw." : "LMB: swing it.";
+      const how = def.throwOnly
+        ? "LMB: throw."
+        : kind === "slingshot"
+          ? `LMB: fire a pebble (${def.dur} left).`
+          : def.throwable
+            ? "LMB: swing · Shift+LMB: throw."
+            : "LMB: swing it.";
       const text = t.k === "drop" ? `You pick up ${def.a}. ${how}` : `${FOUND[kind] ?? `You pick up ${def.a}.`} ${how} (Q puts it down.)`;
       this.o.commands.push({ type: "crime", cmd: { a: "take", w: kind, text } });
       audio.play("clack", null, { gain: 0.6, pitch: 0.9 });
@@ -358,7 +385,16 @@ export class LootGlue {
         // pockets full: the first thing comes out and stays here instead (the room sees it too)
         const out = L!.pocket[0];
         const p = s.player;
-        this.leave({ who: -1, gid: this.dropSeq++, kind: out.id, extra: out.owner ?? 0, x: p.x - Math.sin(p.yaw) * 0.7, y: p.y, z: p.z - Math.cos(p.yaw) * 0.7, t: this.time });
+        this.leave({
+          who: -1,
+          gid: this.dropSeq++,
+          kind: out.id,
+          extra: out.owner ?? 0,
+          x: p.x - Math.sin(p.yaw) * 0.7,
+          y: p.y,
+          z: p.z - Math.cos(p.yaw) * 0.7,
+          t: this.time,
+        });
         this.cmd({ a: "remove", i: 0 });
         this.o.toast(`Pockets full: you leave ${POCKET[out.id].a} here instead.`);
       }
@@ -421,7 +457,9 @@ export class LootGlue {
       const t = performance.now();
       if (t - (this.bangFrom.get(from) ?? -1e9) < 1000) return;
       this.bangFrom.set(from, t);
-      const x = d[0] / 100, y = d[1] / 100, z = d[2] / 100;
+      const x = d[0] / 100,
+        y = d[1] / 100,
+        z = d[2] / 100;
       const p = this.o.getState().player;
       if (!Number.isFinite(x + y + z) || Math.hypot(x - p.x, z - p.z) > 600) return;
       const spark = sparkle();
@@ -431,7 +469,9 @@ export class LootGlue {
       this.bangs.push({ x, y, z, t: FUSE, spark, done: false, remote: true });
     } else if (kind === 2 && d.length >= 6) {
       const k = this.kindOf(d[1]);
-      const x = d[2] / 100, y = d[3] / 100, z = d[4] / 100;
+      const x = d[2] / 100,
+        y = d[3] / 100,
+        z = d[4] / 100;
       if (!k || !Number.isFinite(x + y + z) || this.drops.some((q) => q.who === from && q.gid === d[0])) return;
       if (this.drops.length > 40) this.drops.shift();
       this.drops.push({ who: from, gid: d[0], kind: k, extra: d[5] | 0, x, y, z, t: this.time });
@@ -466,11 +506,40 @@ export class LootGlue {
       const left = def.uses > 1 ? ` · ${it.n} left` : "";
       // (wheelkeys) grouped wheel: food together, the sled with the skis, the rest falls into Pockets
       const group = it.id === "thermos" || it.id === "sausage" || it.id === "pulla" ? "food" : it.id === "sled" ? "skis" : undefined;
-      if (it.id === "headlamp") out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
-      else if (it.id === "binoculars") out.push({ icon: def.icon, label: this.binoc ? "Lower the binoculars" : "Binoculars", sub: "zoom · walk to stop", disabled: busy || !!s.interior, run: () => (this.binoc = !this.binoc) });
-      else if (it.id === "firecrackers") out.push({ icon: def.icon, label: "Light a firecracker", sub: `toss it ahead${left}`, disabled: busy || !!s.interior || this.bangCd > 0, run: () => this.firecracker(i) });
-      else if (it.id === "sled") out.push({ icon: def.icon, label: "Plastic sled", sub: "slide on it", group, disabled: busy || !!s.interior, run: () => void buttSlide(this.o.getState(), this.o.commands) });
-      else if (it.id === "wallet") out.push({ icon: def.icon, label: "Lost wallet: keep the cash", sub: `or find ${WALLET_OWNERS[it.owner ?? 0].name} the ${WALLET_OWNERS[it.owner ?? 0].label}`, run: () => this.cmd({ a: "use", i }) });
+      if (it.id === "headlamp")
+        out.push({ icon: def.icon, label: L?.lamp ? "Headlamp off" : "Headlamp on", sub: "pocket", run: () => this.cmd({ a: "lamp" }) });
+      else if (it.id === "binoculars")
+        out.push({
+          icon: def.icon,
+          label: this.binoc ? "Lower the binoculars" : "Binoculars",
+          sub: "zoom · walk to stop",
+          disabled: busy || !!s.interior,
+          run: () => (this.binoc = !this.binoc),
+        });
+      else if (it.id === "firecrackers")
+        out.push({
+          icon: def.icon,
+          label: "Light a firecracker",
+          sub: `toss it ahead${left}`,
+          disabled: busy || !!s.interior || this.bangCd > 0,
+          run: () => this.firecracker(i),
+        });
+      else if (it.id === "sled")
+        out.push({
+          icon: def.icon,
+          label: "Plastic sled",
+          sub: "slide on it",
+          group,
+          disabled: busy || !!s.interior,
+          run: () => void buttSlide(this.o.getState(), this.o.commands),
+        });
+      else if (it.id === "wallet")
+        out.push({
+          icon: def.icon,
+          label: "Lost wallet: keep the cash",
+          sub: `or find ${WALLET_OWNERS[it.owner ?? 0].name} the ${WALLET_OWNERS[it.owner ?? 0].label}`,
+          run: () => this.cmd({ a: "use", i }),
+        });
       else out.push({ icon: def.icon, label: def.name, sub: `${def.verb}${left}`, group, disabled: busy, run: () => this.cmd({ a: "use", i }) });
     }
     return out;
@@ -484,7 +553,8 @@ export class LootGlue {
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski") || this.bangCd > 0) return;
     this.bangCd = BANG_CD;
     this.cmd({ a: "spend", i });
-    const x = p.x - Math.sin(p.yaw) * 5, z = p.z - Math.cos(p.yaw) * 5;
+    const x = p.x - Math.sin(p.yaw) * 5,
+      z = p.z - Math.cos(p.yaw) * 5;
     const y = this.o.world.heightAt(x, z) + 0.2;
     const spark = sparkle();
     spark.material.color.set("#ffb050");
@@ -513,7 +583,8 @@ export class LootGlue {
     if (b.remote) return;
     this.relay.event(1, [Math.round(b.x * 100), Math.round(b.y * 100), Math.round(b.z * 100)]);
     const sp = this.o.world.features.spawns.find((q) => q.id === "village");
-    if (n > 0 || (sp && Math.hypot(b.x - sp.x, b.z - sp.z) < 700)) this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: 3, reason: "setting off firecrackers in the village" } });
+    if (n > 0 || (sp && Math.hypot(b.x - sp.x, b.z - sp.z) < 700))
+      this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: 3, reason: "setting off firecrackers in the village" } });
   }
 
   /** CrimeGlue.lootSwing: the slingshot fires a pebble (the throw relay shows it to everyone else). */
@@ -528,11 +599,15 @@ export class LootGlue {
     const from = this.o.crime.view.handPos(new THREE.Vector3(), p.yaw);
     from.y = Math.max(from.y, p.y + 1.45);
     // aim: the person nearest the line of sight within ~12°, out to 35 m (else straight ahead)
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    let best: THREE.Vector3 | null = null, bs = 0.2;
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    let best: THREE.Vector3 | null = null,
+      bs = 0.2;
     for (const b of this.o.npcs.bodies) {
       if (!b.role || b.role === "driver") continue;
-      const dx = b.x - p.x, dz = b.z - p.z, d = Math.hypot(dx, dz);
+      const dx = b.x - p.x,
+        dz = b.z - p.z,
+        d = Math.hypot(dx, dz);
       if (d < 1.5 || d > 35) continue;
       const off = 1 - (dx * fx + dz * fz) / d;
       if (off < 0.022 && off < bs) (bs = off), (best = V.set(b.x, b.y + b.h * 0.72, b.z).clone());
@@ -548,8 +623,10 @@ export class LootGlue {
   // ------------------------------------------------------------------ per frame
 
   private placeLamp(fx: LampFx, x: number, z: number, yaw: number, head: THREE.Vector3, night: number): void {
-    const f = -Math.sin(yaw), g = -Math.cos(yaw);
-    const lx = x + f * 4.2, lz = z + g * 4.2;
+    const f = -Math.sin(yaw),
+      g = -Math.cos(yaw);
+    const lx = x + f * 4.2,
+      lz = z + g * 4.2;
     fx.disc.visible = fx.dot.visible = true;
     fx.disc.position.set(lx, this.o.world.heightAt(lx, lz) + (this.o.world.snowBankAt?.(lx, lz) ?? 0) + 0.06, lz);
     fx.disc.scale.setScalar(3.4);

@@ -25,10 +25,15 @@ const world = await loadWorld(scene, renderer);
 let hours = num("t", 20);
 world.setTimeOfDay(hours);
 
-let x = num("x", -1400), z = num("z", -1700);
+let x = num("x", -1400),
+  z = num("z", -1700);
 const spawn = world.features.spawns.find((s) => s.id === params.get("spawn"));
-if (spawn) { x = spawn.x; z = spawn.z; }
-let yaw = num("yaw", 0), pitch = num("pitch", -0.15);
+if (spawn) {
+  x = spawn.x;
+  z = spawn.z;
+}
+let yaw = num("yaw", 0),
+  pitch = num("pitch", -0.15);
 camera.position.set(x, world.heightAt(x, z) + num("y", 2), z);
 
 const keys = new Set<string>();
@@ -36,7 +41,10 @@ addEventListener("keydown", (e) => {
   keys.add(e.code);
   if (e.code === "BracketLeft") world.setTimeOfDay((hours = (hours + 23) % 24));
   if (e.code === "BracketRight") world.setTimeOfDay((hours = (hours + 1) % 24));
-  if (e.code === "KeyP") console.log(`?x=${camera.position.x.toFixed(0)}&z=${camera.position.z.toFixed(0)}&y=${(camera.position.y - world.heightAt(camera.position.x, camera.position.z)).toFixed(0)}&yaw=${yaw.toFixed(2)}&pitch=${pitch.toFixed(2)}&t=${hours}`);
+  if (e.code === "KeyP")
+    console.log(
+      `?x=${camera.position.x.toFixed(0)}&z=${camera.position.z.toFixed(0)}&y=${(camera.position.y - world.heightAt(camera.position.x, camera.position.z)).toFixed(0)}&yaw=${yaw.toFixed(2)}&pitch=${pitch.toFixed(2)}&t=${hours}`,
+    );
 });
 addEventListener("keyup", (e) => keys.delete(e.code));
 let drag = false;
@@ -49,8 +57,11 @@ addEventListener("mousemove", (e) => {
 });
 
 const timer = new THREE.Timer();
-let frames = 0, fpsT = 0, fps = 0;
-const fwd = new THREE.Vector3(), right = new THREE.Vector3();
+let frames = 0,
+  fpsT = 0,
+  fps = 0;
+const fwd = new THREE.Vector3(),
+  right = new THREE.Vector3();
 const probe = new THREE.Vector3();
 function frame(now?: number) {
   timer.update(now);
@@ -79,7 +90,11 @@ function frame(now?: number) {
 
   frames++;
   fpsT += dt;
-  if (fpsT > 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
+  if (fpsT > 0.5) {
+    fps = frames / fpsT;
+    frames = 0;
+    fpsT = 0;
+  }
   const info = renderer.info.render;
   hud.textContent =
     `fps ${fps.toFixed(0)}  calls ${info.calls}  tris ${(info.triangles / 1000).toFixed(0)}k\n` +

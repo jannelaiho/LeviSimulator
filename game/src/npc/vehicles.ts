@@ -5,7 +5,22 @@
  */
 import * as THREE from "three";
 import { quality } from "../render/quality";
-import { lampGlow, paintForVariant, pushLamps, shapeFoot, skyNight, mergeParts, paintMaterial, placedWheelParts, roleClass, vehicleLighting, vehicleShape, VMAT, type ShapeKind, type VPart } from "../drive/vehicleLook";
+import {
+  lampGlow,
+  paintForVariant,
+  pushLamps,
+  shapeFoot,
+  skyNight,
+  mergeParts,
+  paintMaterial,
+  placedWheelParts,
+  roleClass,
+  vehicleLighting,
+  vehicleShape,
+  VMAT,
+  type ShapeKind,
+  type VPart,
+} from "../drive/vehicleLook";
 import type { RoadKind, World } from "../types";
 import { sledRidePose, SLED_ANCHOR } from "../player/ridePose"; // (sled)
 import { lodFor, spawnHidden, unseen, type Body, type Ctx } from "./common"; // (popin) spawnHidden
@@ -28,9 +43,23 @@ const TRAFFIC_WID = [1.8, 1.85, 2.55, 1.1, 2.5, 4.2, 2.0]; // (deer) widths, as 
  * (vehicles) Body footprints of the models in src/drive/vehicleLook.ts as [half width, front (local -z), rear (+z)]
  * from the model origin - the bus overhangs, the plough's blade sticks out ~5.6 m ahead. Used for spacing.
  */
-let FOOT: [number, number, number][] = [[0.9, 2.3, 2.26], [0.93, 2.38, 2.35], [1.28, 6.51, 6.13], [0.53, 1.5, 1.46], [1.3, 5.57, 3.99], [2.1, 3.28, 4.13], [0.99, 2.6, 2.55]]; // per row, from the models (vehicleGeos)
+let FOOT: [number, number, number][] = [
+  [0.9, 2.3, 2.26],
+  [0.93, 2.38, 2.35],
+  [1.28, 6.51, 6.13],
+  [0.53, 1.5, 1.46],
+  [1.3, 5.57, 3.99],
+  [2.1, 3.28, 4.13],
+  [0.99, 2.6, 2.55],
+]; // per row, from the models (vehicleGeos)
 /** (vehicles) a drivable car in the world (the player's, parked ones) as traffic sees it */
-export interface SolidCar { x: number; z: number; yaw: number; kind: string; color: string }
+export interface SolidCar {
+  x: number;
+  z: number;
+  yaw: number;
+  kind: string;
+  color: string;
+}
 const rowOf = (v: Vehicle): number => (v.type === 0 && v.style !== undefined ? STYLE_ROW[v.style] : v.type);
 const footOf = (v: Vehicle): [number, number, number] => FOOT[rowOf(v)];
 /**
@@ -38,24 +67,48 @@ const footOf = (v: Vehicle): [number, number, number] => FOOT[rowOf(v)];
  * separating-axis test on the swept interval. Boxes: position, yaw (forward (-sin, -cos)), footprint [hw, front, rear];
  * A gets `side` extra half width. 0 = touching now. B behind A (moving away) = 40.
  */
-function sweep(ax: number, az: number, ayaw: number, fa: [number, number, number], bx: number, bz: number, byaw: number, fb: [number, number, number], side: number): number {
-  const afx = -Math.sin(ayaw), afz = -Math.cos(ayaw), bfx = -Math.sin(byaw), bfz = -Math.cos(byaw);
-  const aoff = (fa[1] - fa[2]) / 2, boff = (fb[1] - fb[2]) / 2;
-  const cax = ax + afx * aoff, caz = az + afz * aoff, cbx = bx + bfx * boff, cbz = bz + bfz * boff;
-  const ahl = (fa[1] + fa[2]) / 2, ahw = fa[0] + side, bhl = (fb[1] + fb[2]) / 2, bhw = fb[0];
-  let lo = -1e9, hi = 1e9;
+function sweep(
+  ax: number,
+  az: number,
+  ayaw: number,
+  fa: [number, number, number],
+  bx: number,
+  bz: number,
+  byaw: number,
+  fb: [number, number, number],
+  side: number,
+): number {
+  const afx = -Math.sin(ayaw),
+    afz = -Math.cos(ayaw),
+    bfx = -Math.sin(byaw),
+    bfz = -Math.cos(byaw);
+  const aoff = (fa[1] - fa[2]) / 2,
+    boff = (fb[1] - fb[2]) / 2;
+  const cax = ax + afx * aoff,
+    caz = az + afz * aoff,
+    cbx = bx + bfx * boff,
+    cbz = bz + bfz * boff;
+  const ahl = (fa[1] + fa[2]) / 2,
+    ahw = fa[0] + side,
+    bhl = (fb[1] + fb[2]) / 2,
+    bhw = fb[0];
+  let lo = -1e9,
+    hi = 1e9;
   // axes: A forward, A right, B forward, B right
   const axes = [afx, afz, -afz, afx, bfx, bfz, -bfz, bfx];
   for (let i = 0; i < 8; i += 2) {
-    const nx = axes[i], nz = axes[i + 1];
-    const R = ahl * Math.abs(afx * nx + afz * nz) + ahw * Math.abs(-afz * nx + afx * nz) + bhl * Math.abs(bfx * nx + bfz * nz) + bhw * Math.abs(-bfz * nx + bfx * nz);
+    const nx = axes[i],
+      nz = axes[i + 1];
+    const R =
+      ahl * Math.abs(afx * nx + afz * nz) + ahw * Math.abs(-afz * nx + afx * nz) + bhl * Math.abs(bfx * nx + bfz * nz) + bhw * Math.abs(-bfz * nx + bfx * nz);
     const d0 = (cbx - cax) * nx + (cbz - caz) * nz;
     const k = afx * nx + afz * nz; // how moving A along its heading shifts it on this axis
     if (Math.abs(k) < 1e-6) {
       if (Math.abs(d0) > R) return 40;
       continue;
     }
-    const s0 = (d0 - R) / k, s1 = (d0 + R) / k;
+    const s0 = (d0 - R) / k,
+      s1 = (d0 + R) / k;
     lo = Math.max(lo, Math.min(s0, s1));
     hi = Math.min(hi, Math.max(s0, s1));
     if (lo > hi) return 40;
@@ -96,13 +149,27 @@ export interface PropVehicle {
  * pushed. `v` = the vehicle's forward speed: a walker shoved by the nose of a moving vehicle is also eased towards
  * the nearer side, so a slow-moving bus slides them off its corner instead of bulldozing them down the road.
  */
-function boxPush(p: { x: number; z: number; vx?: number; vz?: number }, x: number, z: number, yaw: number, f: [number, number, number], r: number, v = 0): boolean {
-  const dx = p.x - x, dz = p.z - z;
+function boxPush(
+  p: { x: number; z: number; vx?: number; vz?: number },
+  x: number,
+  z: number,
+  yaw: number,
+  f: [number, number, number],
+  r: number,
+  v = 0,
+): boolean {
+  const dx = p.x - x,
+    dz = p.z - z;
   if (Math.abs(dx) > 9 || Math.abs(dz) > 9) return false;
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const fx = -Math.sin(yaw),
+    fz = -Math.cos(yaw),
+    rx = Math.cos(yaw),
+    rz = -Math.sin(yaw);
   const off = (f[1] - f[2]) / 2; // box centre is off the model origin when nose / tail differ
-  const lf = dx * fx + dz * fz - off, lr = dx * rx + dz * rz;
-  const hl = (f[1] + f[2]) / 2 + r, hw = f[0] + r;
+  const lf = dx * fx + dz * fz - off,
+    lr = dx * rx + dz * rz;
+  const hl = (f[1] + f[2]) / 2 + r,
+    hw = f[0] + r;
   if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) return false;
   let nx: number, nz: number, k: number;
   if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -122,7 +189,8 @@ function boxPush(p: { x: number; z: number; vx?: number; vz?: number }, x: numbe
   p.x += nx * k;
   p.z += nz * k;
   if (p.vx !== undefined && p.vz !== undefined) {
-    const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+    const sx = nx * Math.sign(k),
+      sz = nz * Math.sign(k);
     const vn = p.vx * sx + p.vz * sz;
     if (vn < 0) {
       p.vx -= sx * vn;
@@ -152,8 +220,22 @@ export interface RunLine {
  * [shape, look variant] - car variants are style + 8 x extras (src/drive/vehicleLook CAR_STYLES).
  */
 const ROWS: [ShapeKind, number][] = [
-  ["car", 10], ["taxi", 1], ["bus", 1], ["snowmobile", 1], ["plow", 1], ["snowcat", 1], ["police", 1],
-  ["car", 8], ["car", 1], ["car", 11], ["car", 20], ["car", 21], ["car", 6], ["car", 7], ["pickup", 1], ["van", 1],
+  ["car", 10],
+  ["taxi", 1],
+  ["bus", 1],
+  ["snowmobile", 1],
+  ["plow", 1],
+  ["snowcat", 1],
+  ["police", 1],
+  ["car", 8],
+  ["car", 1],
+  ["car", 11],
+  ["car", 20],
+  ["car", 21],
+  ["car", 6],
+  ["car", 7],
+  ["pickup", 1],
+  ["van", 1],
 ];
 /** traffic car style (0-7 CAR_STYLES, 8 pickup, 9 delivery van) -> row; the estate is row 0 */
 const STYLE_ROW = [7, 8, 0, 9, 10, 11, 12, 13, 14, 15];
@@ -187,7 +269,7 @@ function beamTexture(): THREE.Texture {
     for (let x = 0; x < 64; x++) {
       const v = y / 127; // 0 = far end, 1 = at the car
       const spread = 0.25 + 0.75 * (1 - v);
-      const u = Math.abs(x / 63 - 0.5) * 2 / spread;
+      const u = (Math.abs(x / 63 - 0.5) * 2) / spread;
       const a = Math.max(0, 1 - u * u) * Math.pow(Math.sin(v * Math.PI * 0.95), 0.8) * (0.25 + 0.75 * v);
       const i = (y * 64 + x) * 4;
       img.data[i] = 255;
@@ -250,7 +332,22 @@ export interface NpcWreck {
 const BEACON: Record<number, [number, number, number]> = { 4: [3.0, -2.6, 0], 5: [3.55, -0.2, 0], 6: [2.42, -1.0, 0] };
 
 // (vehicles) winter palette: mostly white / silver / grey / black / dark blue, the odd red or green
-const PAINTS = ["#f2f2f2", "#111214", "#8a9099", "#b8bec6", "#2a3f66", "#e8e8e8", "#c9c9c9", "#1f2a36", "#5d636b", "#f4f4f0", "#7a1820", "#3a4a3a", "#3c4f78", "#2a2c30"].map((h) => new THREE.Color(h));
+const PAINTS = [
+  "#f2f2f2",
+  "#111214",
+  "#8a9099",
+  "#b8bec6",
+  "#2a3f66",
+  "#e8e8e8",
+  "#c9c9c9",
+  "#1f2a36",
+  "#5d636b",
+  "#f4f4f0",
+  "#7a1820",
+  "#3a4a3a",
+  "#3c4f78",
+  "#2a2c30",
+].map((h) => new THREE.Color(h));
 const tmp = [0, 0, 0, 0];
 /** (sledturn) most a traffic snowmobile's heading turns per second */
 const SLED_YAW = 2.2;
@@ -266,8 +363,10 @@ const _bs = new THREE.Vector3();
 /** beacon instances: 16 roof beacons + (crash) 4 hazard blinkers per wrecked car */
 const BEACON_CAP = 48;
 const HAZ_SCALE = new THREE.Vector3(0.9, 0.55, 0.35);
-const BLUE_ON = new THREE.Color(0.3, 0.5, 4), BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
-const ORANGE_ON = new THREE.Color(4, 1.6, 0.1), ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
+const BLUE_ON = new THREE.Color(0.3, 0.5, 4),
+  BLUE_OFF = new THREE.Color(0.05, 0.08, 0.4);
+const ORANGE_ON = new THREE.Color(4, 1.6, 0.1),
+  ORANGE_OFF = new THREE.Color(0.4, 0.15, 0.02);
 
 export class Vehicles {
   readonly group = new THREE.Group();
@@ -307,7 +406,10 @@ export class Vehicles {
   /** honk / driver comments */
   onHonk: ((x: number, y: number, z: number, text: string) => void) | null = null;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.group.name = "vehicles";
     this.net = new RoadNet(world.features.roads, ["main", "street"]);
@@ -328,8 +430,14 @@ export class Vehicles {
       this.meshes.push(row);
     }
     this.beamMat = new THREE.MeshBasicMaterial({
-      map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      map: beamTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     const bg = new THREE.PlaneGeometry(5, 18).rotateX(-Math.PI / 2).translate(0, 0.2, -11);
     this.beams = new THREE.InstancedMesh(bg, this.beamMat, MAX_VEHICLES + MAX_GROOMERS + 2);
@@ -339,11 +447,7 @@ export class Vehicles {
     this.beams.renderOrder = 2;
     this.group.add(this.beams);
     this.group.add(lampGlow.points); // (vehicles) low-tier lamp halos
-    this.beacons = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8),
-      new THREE.MeshBasicMaterial({ toneMapped: false }),
-      BEACON_CAP,
-    );
+    this.beacons = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.22, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BEACON_CAP);
     this.beacons.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(BEACON_CAP * 3), 3);
     this.beacons.frustumCulled = false;
     this.beacons.count = 0;
@@ -354,8 +458,25 @@ export class Vehicles {
 
   private blankV(): Vehicle {
     return {
-      active: false, x: 0, y: 0, z: 0, r: 1.6, h: 1.8, role: "driver", type: 0, cur: { r: 0, i: 0, dir: 1, t: 0 }, v: 0, vmax: 10,
-      yaw: 0, pitch: 0, color: PAINTS[0], look: null, honkT: 0, stopT: 0, run: 0, s: 0,
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      r: 1.6,
+      h: 1.8,
+      role: "driver",
+      type: 0,
+      cur: { r: 0, i: 0, dir: 1, t: 0 },
+      v: 0,
+      vmax: 10,
+      yaw: 0,
+      pitch: 0,
+      color: PAINTS[0],
+      look: null,
+      honkT: 0,
+      stopT: 0,
+      run: 0,
+      s: 0,
     };
   }
 
@@ -397,9 +518,14 @@ export class Vehicles {
     const hs = Math.hypot(w.vx, w.vz);
     // (crash) tyre friction: rolling along its length is easy, sliding sideways is not; snow off the road stops it sooner
     const mu = this.world.isOnRoad(v.x, v.z) ? 0.35 : 0.6;
-    const hfx = -Math.sin(v.yaw), hfz = -Math.cos(v.yaw), hrx = Math.cos(v.yaw), hrz = -Math.sin(v.yaw);
-    let vl = w.vx * hfx + w.vz * hfz, vs = w.vx * hrx + w.vz * hrz;
-    const dl = mu * 9.81 * 0.8 * dt, ds = mu * 9.81 * dt; // its driver stands on the brake
+    const hfx = -Math.sin(v.yaw),
+      hfz = -Math.cos(v.yaw),
+      hrx = Math.cos(v.yaw),
+      hrz = -Math.sin(v.yaw);
+    let vl = w.vx * hfx + w.vz * hfz,
+      vs = w.vx * hrx + w.vz * hrz;
+    const dl = mu * 9.81 * 0.8 * dt,
+      ds = mu * 9.81 * dt; // its driver stands on the brake
     vl = Math.abs(vl) <= dl ? 0 : vl - Math.sign(vl) * dl;
     vs = Math.abs(vs) <= ds ? 0 : vs - Math.sign(vs) * ds;
     w.vx = hfx * vl + hrx * vs;
@@ -410,9 +536,11 @@ export class Vehicles {
     const dw = ((mu * 9.81 * 1.6) / (LEN[v.type] / 2)) * dt;
     w.spin = Math.abs(w.spin) <= dw ? 0 : w.spin - Math.sign(w.spin) * dw;
     v.v = 0;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const half = LEN[v.type] / 2;
-    const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half), by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
+    const fy = this.world.heightAt(v.x + fx * half, v.z + fz * half),
+      by = this.world.heightAt(v.x - fx * half, v.z - fz * half);
     v.y = (fy + by) / 2;
     v.pitch = Math.atan2(fy - by, half * 2);
     if (hs < 0.2) w.hold -= dt;
@@ -472,7 +600,8 @@ export class Vehicles {
     const v = this.police;
     if (!v || this.policeExternal) return;
     const dt = c.dt;
-    const dx = c.px - v.x, dz = c.pz - v.z;
+    const dx = c.px - v.x,
+      dz = c.pz - v.z;
     const d = Math.hypot(dx, dz);
     if (this.policeLeaving) {
       v.v = Math.min(v.vmax * 1.4, v.v + 3 * dt);
@@ -495,8 +624,10 @@ export class Vehicles {
     if (!this.police) return;
     v.x += -Math.sin(v.yaw) * v.v * dt;
     v.z += -Math.cos(v.yaw) * v.v * dt;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5), by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const fy = this.world.heightAt(v.x + fx * 2.5, v.z + fz * 2.5),
+      by = this.world.heightAt(v.x - fx * 2.5, v.z - fz * 2.5);
     v.y = (fy + by) / 2;
     v.pitch = Math.atan2(fy - by, 5);
   }
@@ -519,8 +650,12 @@ export class Vehicles {
           if (Math.hypot(run.cx - c.px, run.cz - c.pz) > 700 + run.rad) continue;
           const gs = (run.n - 1) * 4 * this.rng.range(0.3, 1);
           // (popin) a snowcat (lit, drawn to 900 m) starts its climb out of sight, not on the slope in plain view
-          const gf = clamp(gs / 4, 0, run.n - 1.001), gi = Math.floor(gf), gt = gf - gi, rp = run.pts;
-          const sx = rp[gi * 2] + (rp[gi * 2 + 2] - rp[gi * 2]) * gt + Math.cos(ri) * 4, sz = rp[gi * 2 + 1] + (rp[gi * 2 + 3] - rp[gi * 2 + 1]) * gt;
+          const gf = clamp(gs / 4, 0, run.n - 1.001),
+            gi = Math.floor(gf),
+            gt = gf - gi,
+            rp = run.pts;
+          const sx = rp[gi * 2] + (rp[gi * 2 + 2] - rp[gi * 2]) * gt + Math.cos(ri) * 4,
+            sz = rp[gi * 2 + 1] + (rp[gi * 2 + 3] - rp[gi * 2 + 1]) * gt;
           if (!c.fill && !spawnHidden(c, sx, this.world.heightAt(sx, sz), sz, 900, 150, 4)) continue;
           g.run = ri;
           g.s = gs;
@@ -549,16 +684,20 @@ export class Vehicles {
       }
       let f = g.s / 4;
       f = clamp(f, 0, run.n - 1.001);
-      const i = Math.floor(f), t = f - i;
+      const i = Math.floor(f),
+        t = f - i;
       const p = run.pts;
-      const x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t, z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t;
+      const x = p[i * 2] + (p[i * 2 + 2] - p[i * 2]) * t,
+        z = p[i * 2 + 1] + (p[i * 2 + 3] - p[i * 2 + 1]) * t;
       // climbing: facing up the run (towards decreasing s)
       const yaw = Math.atan2(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]);
       g.x = x + Math.cos(g.run) * 4;
       g.z = z;
       g.yaw += angDiff(g.yaw, yaw) * Math.min(1, dt * 1.5);
-      const fx = -Math.sin(g.yaw), fz = -Math.cos(g.yaw);
-      const fy = this.world.heightAt(g.x + fx * 2.5, g.z + fz * 2.5), by = this.world.heightAt(g.x - fx * 2.5, g.z - fz * 2.5);
+      const fx = -Math.sin(g.yaw),
+        fz = -Math.cos(g.yaw);
+      const fy = this.world.heightAt(g.x + fx * 2.5, g.z + fz * 2.5),
+        by = this.world.heightAt(g.x - fx * 2.5, g.z - fz * 2.5);
       g.y = Math.max(fy, by) - 0.2;
       g.pitch = Math.atan2(fy - by, 5);
       c.bodies.push(g);
@@ -574,17 +713,21 @@ export class Vehicles {
   trafficAt(x: number, z: number, r: number): TrafficCar | null {
     for (const v of this.list) {
       if (!v.active || v.wreck || v.v < 2) continue;
-      const dx = x - v.x, dz = z - v.z;
+      const dx = x - v.x,
+        dz = z - v.z;
       if (Math.abs(dx) > 9 || Math.abs(dz) > 9) continue;
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-      const along = dx * fx + dz * fz, side = Math.abs(dx * -fz + dz * fx);
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw);
+      const along = dx * fx + dz * fz,
+        side = Math.abs(dx * -fz + dz * fx);
       if (along > 0 && along < LEN[v.type] / 2 + r && side < TRAFFIC_WID[v.type] / 2 + r * 0.6) return v;
     }
     return null;
   }
   /** (npcsit) the nearest ski bus / tour coach (type 2, traffic or scripted) within r of (x, z), for people waiting at a shelter */
   busNear(x: number, z: number, r: number): TrafficCar | null {
-    let best: TrafficCar | null = null, bd = r;
+    let best: TrafficCar | null = null,
+      bd = r;
     for (const l of [this.list, this.props] as TrafficCar[][])
       for (const v of l) {
         if (!v.active || v.type !== 2 || Math.abs(v.x - x) > r || Math.abs(v.z - z) > r) continue;
@@ -624,13 +767,19 @@ export class Vehicles {
     let pushed = false;
     for (const v of this.list) {
       if (!v.active || v.type !== 3) continue;
-      const dx = p.x - v.x, dz = p.z - v.z;
+      const dx = p.x - v.x,
+        dz = p.z - v.z;
       if (Math.abs(dx) > 4 || Math.abs(dz) > 4) continue;
       const f = footOf(v);
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw),
+        rx = Math.cos(v.yaw),
+        rz = -Math.sin(v.yaw);
       const off = (f[1] - f[2]) / 2; // box centre is off the model origin when nose / tail differ
-      const lf = dx * fx + dz * fz - off, lr = dx * rx + dz * rz;
-      const hl = (f[1] + f[2]) / 2 + r, hw = f[0] + r;
+      const lf = dx * fx + dz * fz - off,
+        lr = dx * rx + dz * rz;
+      const hl = (f[1] + f[2]) / 2 + r,
+        hw = f[0] + r;
       if (Math.abs(lf) >= hl || Math.abs(lr) >= hw) continue;
       let nx: number, nz: number, k: number;
       if (hl - Math.abs(lf) < hw - Math.abs(lr)) {
@@ -645,7 +794,8 @@ export class Vehicles {
       p.x += nx * k;
       p.z += nz * k;
       if (p.vx !== undefined && p.vz !== undefined) {
-        const sx = nx * Math.sign(k), sz = nz * Math.sign(k);
+        const sx = nx * Math.sign(k),
+          sz = nz * Math.sign(k);
         const vn = p.vx * sx + p.vz * sz;
         if (vn < 0) {
           p.vx -= sx * vn;
@@ -711,13 +861,20 @@ export class Vehicles {
    * ~2.5 m/s² from there), and right now while its heading still lags the trail (just past a junction turn).
    */
   private sledBendV(net: RoadNet, v: Vehicle): number {
-    const c = v.cur, road = net.roads[c.r], p = road.pts;
-    const a = c.i, b = c.i + c.dir, nx = b + c.dir;
+    const c = v.cur,
+      road = net.roads[c.r],
+      p = road.pts;
+    const a = c.i,
+      b = c.i + c.dir,
+      nx = b + c.dir;
     const bendV = (turn: number) => clamp(11 - 5 * turn, 3.5, 12);
     let lim = 12;
     if (road.node[b] < 0 && nx >= 0 && nx < road.n) {
-      const ux = p[b * 2] - p[a * 2], uz = p[b * 2 + 1] - p[a * 2 + 1], wx = p[nx * 2] - p[b * 2], wz = p[nx * 2 + 1] - p[b * 2 + 1];
-      const turn = Math.acos(clamp((ux * wx + uz * wz) / ((Math.hypot(ux, uz) * Math.hypot(wx, wz)) || 1), -1, 1));
+      const ux = p[b * 2] - p[a * 2],
+        uz = p[b * 2 + 1] - p[a * 2 + 1],
+        wx = p[nx * 2] - p[b * 2],
+        wz = p[nx * 2 + 1] - p[b * 2 + 1];
+      const turn = Math.acos(clamp((ux * wx + uz * wz) / (Math.hypot(ux, uz) * Math.hypot(wx, wz) || 1), -1, 1));
       const left = Math.max(0, net.segLen(c) - c.t);
       lim = Math.sqrt(bendV(turn) ** 2 + 2 * 2.5 * left);
     }
@@ -754,12 +911,26 @@ export class Vehicles {
       v.type = type;
       v.style = style;
       v.cur = cur;
-      v.vmax = type === 3 ? r.range(7, 10.5) : // (sledturn) trail sleds 25–38 km/h (were up to 43)
-         road.kind === "main" ? r.range(11, 15) : r.range(6, 9);
+      v.vmax =
+        type === 3
+          ? r.range(7, 10.5)
+          : // (sledturn) trail sleds 25–38 km/h (were up to 43)
+            road.kind === "main"
+            ? r.range(11, 15)
+            : r.range(6, 9);
       if (type === 2) v.vmax *= 0.8;
       if (type === 4) v.vmax = 7;
       v.v = v.vmax * 0.8;
-      v.color = type === 1 ? PAINTS[r.chance(0.5) ? 1 : 0] : type === 2 ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7") : type === 4 ? new THREE.Color("#ff7a00") : type === 3 ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"])) : r.pick(PAINTS);
+      v.color =
+        type === 1
+          ? PAINTS[r.chance(0.5) ? 1 : 0]
+          : type === 2
+            ? new THREE.Color(r.chance(0.5) ? "#1f5fbf" : "#e7e7e7")
+            : type === 4
+              ? new THREE.Color("#ff7a00")
+              : type === 3
+                ? new THREE.Color(r.pick(["#d01818", "#1a1a1a", "#f2c400", "#1e7d32", "#1747a6"]))
+                : r.pick(PAINTS);
       if (type === 0 && style! < 8) v.color = new THREE.Color(paintForVariant("#" + v.color.getHexString(), ROWS[STYLE_ROW[style!]][1])); // (vehicles) look rides on the paint
       v.look = type === 3 ? makeLook(r, "local") : null;
       if (v.look) v.look.hatType = 1;
@@ -812,11 +983,13 @@ export class Vehicles {
       }
       const net = v.type === 3 ? this.snowNet : this.net;
       // brake for anything in our lane ahead
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+      const fx = -Math.sin(v.yaw),
+        fz = -Math.cos(v.yaw);
       const half = LEN[v.type] / 2;
       let free = 40;
       const check = (ox: number, oz: number, w: number) => {
-        const rx = ox - v.x, rz = oz - v.z;
+        const rx = ox - v.x,
+          rz = oz - v.z;
         const along = rx * fx + rz * fz;
         if (along < 0 || along > 40) return;
         const side = Math.abs(rx * -fz + rz * fx);
@@ -839,19 +1012,27 @@ export class Vehicles {
         v.stopT += dt;
         if (v.stopT > 6 && v.honkT <= 0 && this.onHonk && d < 60) {
           v.honkT = 12;
-          this.onHonk(v.x, v.y + 2, v.z, v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]));
+          this.onHonk(
+            v.x,
+            v.y + 2,
+            v.z,
+            v.type === 4 ? "Out of the way, I'm plowing here!" : this.rng.pick(["TÖÖT!", "Poro! Again!", "*honk honk*", "Liiku nyt! (Move it!)", "Perkele…"]),
+          );
         }
       } else v.stopT = 0;
       v.honkT -= dt;
       net.advance(v.cur, v.v * dt, this.rng, (k: RoadKind) => (k === "main" ? 2 : k === "street" ? 0.8 : 1));
       net.sample(v.cur, tmp);
       const lane = this.lane(v);
-      const tx = tmp[0] - tmp[3] * lane, tz = tmp[1] + tmp[2] * lane;
+      const tx = tmp[0] - tmp[3] * lane,
+        tz = tmp[1] + tmp[2] * lane;
       const k = 1 - Math.exp(-(v.type === 3 ? 3.5 : 6) * dt); // (sledturn) sleds round the trail's corners off a bit more
-      let mx = (tx - v.x) * k, mz = (tz - v.z) * k;
+      let mx = (tx - v.x) * k,
+        mz = (tz - v.z) * k;
       if (v.type === 3) {
         // (sledturn) no sprinting to catch up with the trail after cutting a corner
-        const ml = Math.hypot(mx, mz), mmax = Math.max(1, v.v) * 1.1 * dt;
+        const ml = Math.hypot(mx, mz),
+          mmax = Math.max(1, v.v) * 1.1 * dt;
         if (ml > mmax) {
           mx *= mmax / ml;
           mz *= mmax / ml;
@@ -910,7 +1091,12 @@ export class Vehicles {
         // (crash) hazard lights: four orange blinkers at the corners
         const on = Math.floor(c.time * 2.4) % 2 === 0;
         const hl = LEN[t] / 2 + 0.02;
-        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        for (const [sx, sz] of [
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ] as const) {
           if (nbc >= BEACON_CAP) break;
           Mb.makeTranslation(sx * 0.72, 0.8, sz * hl).scale(HAZ_SCALE);
           Mb.premultiply(M);
@@ -928,7 +1114,15 @@ export class Vehicles {
       if (t === 6) beacon(M, t, 1);
       if (t === 3 && v.look) {
         // (sled) astride, feet on the boards, hands on the grips (src/player/ridePose.ts); the rider's root at the seat anchor
-        sledRidePose(this.riderPose, { role: 0, scale: v.look.scale, bulk: v.look.bulk, speed: v.wreck ? 0 : v.v, steer: 0, time: c.time, seed: v.color.r * 7 });
+        sledRidePose(this.riderPose, {
+          role: 0,
+          scale: v.look.scale,
+          bulk: v.look.bulk,
+          speed: v.wreck ? 0 : v.v,
+          steer: 0,
+          time: c.time,
+          seed: v.color.r * 7,
+        });
         P.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]).applyMatrix4(M);
         c.batch.add(P.x, P.y, P.z, v.yaw, this.riderPose, v.look, 0);
       }
@@ -940,7 +1134,12 @@ export class Vehicles {
       if (q.braking) this.extras[this.extras.length - 1].lamp = BRAKE;
       if (q.hazard) {
         const on = Math.floor(c.time * 2.4) % 2 === 0;
-        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        for (const [sx, sz] of [
+          [-1, -1],
+          [1, -1],
+          [-1, 1],
+          [1, 1],
+        ] as const) {
           if (nbc >= BEACON_CAP) break;
           Mb.makeTranslation(sx * (q.box[0] - 0.2), 0.95, sz < 0 ? -q.box[1] + 0.1 : q.box[2] - 0.1).scale(HAZ_SCALE);
           Mb.premultiply(m);

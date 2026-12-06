@@ -140,21 +140,28 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const pistes = new PisteExtras(hf, features, glow, lightSources);
   const xcTracks = XC_ENABLED ? new XcTracks(hf, features, glow, lightSources, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null; // (xc) before glow.build(): lamp pools; null when the flag is off
   if (xcTracks) root.add(xcTracks.group); // (xc) feature flag
-  if (xcTracks) for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5) l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
+  if (xcTracks)
+    for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
+      l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
   if (YARDS_ENABLED) setOpenYardForest(forestImg, half); // (yards) the open-area dressing skips woodland
   const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards(); // (yards) open-area dressing after the building yards, then the props' meshes
   const roads = new RoadSurface(hf, features, queries, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
-  if (xcTracks) for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT); // (roadfeet) the groomed XC ribbon is drawn above the terrain too
+  if (xcTracks)
+    for (const t of xcTracks.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, XC_LIFT); // (roadfeet) the groomed XC ribbon is drawn above the terrain too
   const venueWindows = new VenueWindows(town, features.venues);
   const jumps = new SlopeJumps(hf, features, (x, z, r) => queries.obstacleNear(x, z, r)); // (morejumps) landings clear of props // kickers on the pistes: part of the ground (heightAt / normalAt below)
   root.add(jumps.group);
   root.add(venueWindows.group);
   if (TOURS_ENABLED) props.avoid.push(...tourSites(features).clear); // (tours) no trees on the tour trails / yards
-  if (tuikku) { props.avoid.push(...tuikku.clear); root.add(tuikku.group); } // (tuikku)
-  if (SLEDHILL_ENABLED) { // (sled) no trees on the sled hill; its floodlights and fire glow at night (before glow.build())
+  if (tuikku) {
+    props.avoid.push(...tuikku.clear);
+    root.add(tuikku.group);
+  } // (tuikku)
+  if (SLEDHILL_ENABLED) {
+    // (sled) no trees on the sled hill; its floodlights and fire glow at night (before glow.build())
     props.avoid.push(...sledClear());
     for (const l of sledLights((x, z) => hf.heightAt(x, z))) {
       glow.add(l.tx, l.tz, 22, 0.55);
@@ -188,19 +195,27 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
   // nearest-first lookups
   const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
-    let best: VenueData | null = null, bd = maxDist * maxDist;
+    let best: VenueData | null = null,
+      bd = maxDist * maxDist;
     for (const v of features.venues) {
       const d = (v.door[0] - x) ** 2 + (v.door[1] - z) ** 2;
-      if (d <= bd) { bd = d; best = v; }
+      if (d <= bd) {
+        bd = d;
+        best = v;
+      }
     }
     return best;
   };
   const liftNear = (x: number, z: number, maxDist: number): LiftData | null => {
-    let best: LiftData | null = null, bd = maxDist * maxDist;
+    let best: LiftData | null = null,
+      bd = maxDist * maxDist;
     for (const l of features.lifts) {
       const [bx, bz] = l.points[0];
       const d = (bx - x) ** 2 + (bz - z) ** 2;
-      if (d <= bd) { bd = d; best = l; }
+      if (d <= bd) {
+        bd = d;
+        best = l;
+      }
     }
     return best;
   };
@@ -254,7 +269,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     roadDeckAt: (x, z) => roads.deck.at(x, z), // (roadfeet)
     normalAt: (x, z, out) => {
       if (!jumps.near(x, z)) return hf.normalAt(x, z, out);
-      const e = 0.35, H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true);
+      const e = 0.35,
+        H = (a: number, b: number) => hf.heightAt(a, b) + jumps.bump(a, b, true);
       return out.set(H(x - e, z) - H(x + e, z), 2 * e, H(x, z - e) - H(x, z + e)).normalize();
     },
     pisteAt: (x, z) => queries.pisteAt(x, z),
@@ -264,20 +280,23 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       let hit = queries.collide(pos, radius, feetY); // (climb) feetY
       // (solid2) event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big
       // "anything near?" probes (ploughed-yard test, spawn spots): those are about permanent things
-      if (radius <= 3 && collideDyn(pos, radius, feetY)) { // (climb) feetY
+      if (radius <= 3 && collideDyn(pos, radius, feetY)) {
+        // (climb) feetY
         queries.collide(pos, radius, feetY); // pushed into a wall: the wall wins
         hit = true;
       }
       return hit;
     },
-    snowBankAt: (x, z) => { // (banks)
+    snowBankAt: (x, z) => {
+      // (banks)
       const d = bankField.depthAt(x, z);
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // (roadfeet) above heightAt, which has the road deck in it
     },
     climbShapes: (x, z, r, out) => dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b)), // (climb) + event props
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug
-    placement: { // (skis)
+    placement: {
+      // (skis)
       occHit: (x, z, r) => props.occ.hit(x, z, r),
       obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r),
       nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
@@ -316,7 +335,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
 
 /** (mobile) Shrink a big image to max px on a side (canvas; the decoded original can be dropped). */
 function downscale(img: HTMLImageElement | ImageBitmap, max: number): HTMLImageElement | ImageBitmap | HTMLCanvasElement {
-  const w = img.width, h = img.height;
+  const w = img.width,
+    h = img.height;
   if (Math.max(w, h) <= max) return img;
   const k = max / Math.max(w, h);
   const c = document.createElement("canvas");

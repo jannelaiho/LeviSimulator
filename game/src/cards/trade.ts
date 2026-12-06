@@ -89,7 +89,10 @@ export function doTrade(rng: () => number, col: TradeCol, t: number, byRarity: r
   const finish = rollFinish(rng);
   for (const [cid, serial] of gave) {
     const copies = col.c[cid];
-    copies.splice(copies.findIndex((x) => x[0] === serial), 1);
+    copies.splice(
+      copies.findIndex((x) => x[0] === serial),
+      1,
+    );
   }
   (col.c[id] ??= []).push([++col.pulls, finish, day]);
   return { id, rarity: def.to, finish, gave };

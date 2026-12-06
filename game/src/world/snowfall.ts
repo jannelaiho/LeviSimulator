@@ -21,7 +21,10 @@ export class Snowfall {
   private mat: THREE.ShaderMaterial;
   private gust = 0;
   private time = 0;
-  constructor(private count = 30000, private box = 60) {
+  constructor(
+    private count = 30000,
+    private box = 60,
+  ) {
     const r = rng(17);
     const pos = new Float32Array(count * 3);
     const seed = new Float32Array(count);
@@ -87,7 +90,8 @@ export class Snowfall {
   // ---- (style) near layer: a few hundred big, soft, slowly tumbling flakes in a small box around the lens
   private near: { points: THREE.Points; mat: THREE.ShaderMaterial; count: number };
   private nearLayer(): { points: THREE.Points; mat: THREE.ShaderMaterial; count: number } {
-    const count = 420, B = 10; // 10 divides the far layer's 60 m drift wrap: no jumps
+    const count = 420,
+      B = 10; // 10 divides the far layer's 60 m drift wrap: no jumps
     const r = rng(29);
     const pos = new Float32Array(count * 3);
     const seed = new Float32Array(count);
@@ -101,7 +105,14 @@ export class Snowfall {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
     const mat = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uCam: { value: new THREE.Vector3() }, uWind: { value: new THREE.Vector3() }, uScale: { value: 400 }, uBright: { value: 1 }, uAmt: { value: 1 } },
+      uniforms: {
+        uTime: { value: 0 },
+        uCam: { value: new THREE.Vector3() },
+        uWind: { value: new THREE.Vector3() },
+        uScale: { value: 400 },
+        uBright: { value: 1 },
+        uAmt: { value: 1 },
+      },
       vertexShader: `
         attribute float seed;
         uniform float uTime, uScale, uAmt;
@@ -201,12 +212,14 @@ export class Plumes {
         pos[i * 3 + 2] = chimneys[c + 2];
         seed[i] = (i % per) / per + r() * 0.05;
       }
-      this.smokeMat = this.makeMat(`
+      this.smokeMat = this.makeMat(
+        `
           float life = fract(uTime * 0.09 + seed + fract(position.x * 0.37) );
           vec3 p = position + vec3(life * life * 3.0 + sin(seed * 20.0 + uTime * 0.5) * 0.3 * life, life * 7.0, life * life * 1.6);
           float size = 0.6 + life * 3.2;
           vA = smoothstep(0.0, 0.12, life) * (1.0 - life) * 0.55 * uAmount;`,
-        "vec3(0.62, 0.64, 0.7)");
+        "vec3(0.62, 0.64, 0.7)",
+      );
       this.group.add(this.points(pos, seed, this.smokeMat, "chimney-smoke"));
     }
     if (sprays.length) {
@@ -226,7 +239,8 @@ export class Plumes {
         dir[i * 3 + 2] = sprays[c + 4];
         seed[i] = r();
       }
-      this.sprayMat = this.makeMat(`
+      this.sprayMat = this.makeMat(
+        `
           float life = fract(uTime * 0.45 + seed);
           vec3 d = normalize(vec3(dir.x, 0.0, dir.z));
           vec3 side = vec3(-d.z, 0.0, d.x);
@@ -234,7 +248,9 @@ export class Plumes {
           vec3 p = position + d * life * 16.0 + side * spread * life * 6.0 + vec3(0.0, life * 4.5 - life * life * 6.5, 0.0);
           float size = 0.5 + life * 3.5;
           vA = smoothstep(0.0, 0.08, life) * (1.0 - life) * 0.75;`,
-        "vec3(0.9, 0.94, 1.0)", "attribute vec3 dir;");
+        "vec3(0.9, 0.94, 1.0)",
+        "attribute vec3 dir;",
+      );
       const pts = this.points(pos, seed, this.sprayMat, "cannon-spray");
       pts.geometry.setAttribute("dir", new THREE.BufferAttribute(dir, 3));
       this.group.add(pts);

@@ -7,14 +7,21 @@ import * as THREE from "three";
 import { box, C, cyl, deform, sphere, type Part } from "../world/mesh";
 import { protoGeo } from "../events/props";
 
-const WOOD = C("#7a5a3c"), WOOD_D = C("#55402c"), WOOD_L = C("#9a7a54"), SNOW = C("#eef3fa"), IRON = C("#2a2c30");
-const RED = C("#7c2a22"), TRIM = C("#e6e2d6"), ROPE = C("#b8a888");
+const WOOD = C("#7a5a3c"),
+  WOOD_D = C("#55402c"),
+  WOOD_L = C("#9a7a54"),
+  SNOW = C("#eef3fa"),
+  IRON = C("#2a2c30");
+const RED = C("#7c2a22"),
+  TRIM = C("#e6e2d6"),
+  ROPE = C("#b8a888");
 const part = (geo: THREE.BufferGeometry, color: THREE.Color): Part => ({ geo, color });
 const ell = (rx: number, ry: number, rz: number, c: THREE.Color, x: number, y: number, z: number, seg = 8): Part =>
   part(deform(sphere(1, seg, Math.max(4, Math.round(seg * 0.7))), (v) => v.set(v.x * rx, v.y * ry, v.z * rz)).translate(x, y, z), c);
 /** a round pole from a to b */
 function pole(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r: number, c: THREE.Color, seg = 5): Part {
-  const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+  const a = new THREE.Vector3(ax, ay, az),
+    b = new THREE.Vector3(bx, by, bz);
   const d = b.clone().sub(a);
   const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
@@ -32,7 +39,11 @@ export const DOG_LEG = { x: 0.075, y: 0.4, zf: -0.2, zh: 0.22, len: 0.4, r: 0.03
  * tail, a coloured X-back harness. Legs are separate (legGeo), so it can trot, gallop, sit and lie down.
  */
 export function huskyGeo(): THREE.BufferGeometry {
-  const G = C("#6f7278"), D = C("#3c3e44"), W = C("#e9e6df"), K = C("#141212"), HAR = C("#b3262b");
+  const G = C("#6f7278"),
+    D = C("#3c3e44"),
+    W = C("#e9e6df"),
+    K = C("#141212"),
+    HAR = C("#b3262b");
   const parts: Part[] = [
     ell(0.115, 0.125, 0.3, G, 0, 0.5, 0.02),
     ell(0.1, 0.1, 0.25, W, 0, 0.45, 0.0), // belly
@@ -88,7 +99,12 @@ export function dogSledGeo(): THREE.BufferGeometry {
   parts.push(pole(-0.22, 1.02, 0.52, 0.22, 1.02, 0.52, 0.022, WOOD)); // handlebar
   for (let i = 0; i < 6; i++) parts.push(part(box(0.44, 0.012, 0.16, 0, 0.285, -0.86 + i * 0.25), WOOD_L)); // bed slats
   parts.push(part(box(0.38, 0.02, 0.3, 0, 0.06, 0.62), IRON)); // brake / drag mat
-  parts.push(part(deform(box(0.4, 0.26, 1.0, 0, 0.43, -0.3), (v) => (v.y > 0.45 ? v.set(v.x * 0.86, v.y, v.z * 0.94) : v)), C("#5a2326"))); // sled bag
+  parts.push(
+    part(
+      deform(box(0.4, 0.26, 1.0, 0, 0.43, -0.3), (v) => (v.y > 0.45 ? v.set(v.x * 0.86, v.y, v.z * 0.94) : v)),
+      C("#5a2326"),
+    ),
+  ); // sled bag
   parts.push(part(box(0.41, 0.03, 1.0, 0, 0.5, -0.3), C("#2b2f38"))); // bag strap
   return protoGeo(parts);
 }
@@ -100,7 +116,8 @@ export const SLEIGH = { guestY: 0.7, guestZ: 0.55, driverY: 0.72, driverZ: -0.45
 
 /** A low wooden reindeer sleigh: turned-up runners, plank tub, a hide on the back bench, two shafts to the harness. */
 export function sleighGeo(): THREE.BufferGeometry {
-  const HIDE = C("#8d8478"), HIDE_L = C("#c9c2b4");
+  const HIDE = C("#8d8478"),
+    HIDE_L = C("#c9c2b4");
   const parts: Part[] = [];
   for (const s of [-1, 1]) {
     const x = s * 0.36;
@@ -118,7 +135,12 @@ export function sleighGeo(): THREE.BufferGeometry {
   parts.push(part(box(0.84, 0.4, 0.04, 0, 0.42, -0.87), WOOD)); // dash
   parts.push(part(box(0.8, 0.3, 0.42, 0, 0.39, 0.66), WOOD_D)); // back bench (a box)
   parts.push(part(box(0.8, 0.34, 0.3, 0, 0.41, -0.45), WOOD_D)); // driver's box
-  parts.push(part(deform(box(0.82, 0.06, 0.62, 0, 0.575, 0.66), (v) => v.set(v.x, v.y + Math.sin(v.x * 7) * 0.012, v.z)), HIDE)); // reindeer hide
+  parts.push(
+    part(
+      deform(box(0.82, 0.06, 0.62, 0, 0.575, 0.66), (v) => v.set(v.x, v.y + Math.sin(v.x * 7) * 0.012, v.z)),
+      HIDE,
+    ),
+  ); // reindeer hide
   parts.push(part(box(0.5, 0.04, 0.3, 0.08, 0.6, 0.76), HIDE_L));
   parts.push(part(box(0.78, 0.3, 0.05, 0, 0.78, 0.99), HIDE));
   return protoGeo(parts);
@@ -126,7 +148,11 @@ export function sleighGeo(): THREE.BufferGeometry {
 
 /** A lantern that hangs on the sleigh / stands on a post: the glass is a separate unlit mesh (lanternGlassGeo). */
 export function lanternGeo(): THREE.BufferGeometry {
-  return protoGeo([part(cyl(0.05, 0.06, 0.03, 6, 0, 0.0, 0), IRON), part(cyl(0.02, 0.055, 0.05, 6, 0, 0.19, 0), IRON), part(new THREE.TorusGeometry(0.035, 0.006, 3, 8).translate(0, 0.25, 0), IRON)]);
+  return protoGeo([
+    part(cyl(0.05, 0.06, 0.03, 6, 0, 0.0, 0), IRON),
+    part(cyl(0.02, 0.055, 0.05, 6, 0, 0.19, 0), IRON),
+    part(new THREE.TorusGeometry(0.035, 0.006, 3, 8).translate(0, 0.25, 0), IRON),
+  ]);
 }
 export function lanternGlassGeo(): THREE.BufferGeometry {
   return new THREE.CylinderGeometry(0.04, 0.045, 0.14, 6).translate(0, 0.095, 0);
@@ -139,7 +165,9 @@ export const REKI = { seatY: 0.5, seatZ: 0.25, hitch: 2.9 };
 
 /** Passenger sled towed behind a snowmobile: steel runners, plywood tub with a bench, a windscreen, a drawbar. */
 export function cargoSledGeo(): THREE.BufferGeometry {
-  const TUB = C("#2c3440"), SEAT = C("#1c1d20"), SCREEN = C("#9fb2c0");
+  const TUB = C("#2c3440"),
+    SEAT = C("#1c1d20"),
+    SCREEN = C("#9fb2c0");
   const parts: Part[] = [];
   for (const s of [-1, 1]) {
     parts.push(part(box(0.06, 0.04, 2.5, s * 0.48, 0.02, 0.1), IRON));
@@ -166,7 +194,10 @@ export function kennelGeo(): THREE.BufferGeometry {
     part(box(0.9, 0.62, 1.1, 0, 0.39, 0), WOOD),
     part(box(0.96, 0.08, 1.16, 0, 0.05, 0), WOOD_D),
     part(box(1.06, 0.05, 1.26, 0, 0.74, 0).rotateZ(0.0), WOOD_D),
-    part(deform(box(1.08, 0.2, 1.28, 0, 0.86, 0), (v) => (v.y > 0.86 ? v.set(v.x * 0.82, v.y, v.z * 0.86) : v)), SNOW),
+    part(
+      deform(box(1.08, 0.2, 1.28, 0, 0.86, 0), (v) => (v.y > 0.86 ? v.set(v.x * 0.82, v.y, v.z * 0.86) : v)),
+      SNOW,
+    ),
     part(new THREE.CircleGeometry(0.19, 10).rotateY(Math.PI).translate(0, 0.36, -0.552), C("#17120e")),
     part(box(0.6, 0.03, 0.5, 0, 0.02, -0.8), C("#c7a964")), // straw in front
   ];
@@ -175,7 +206,10 @@ export function kennelGeo(): THREE.BufferGeometry {
 
 /** A stake-out post with a ring. */
 export function stakeGeo(): THREE.BufferGeometry {
-  return protoGeo([part(cyl(0.035, 0.04, 0.5, 5, 0, 0.25, 0), WOOD_D), part(new THREE.TorusGeometry(0.05, 0.008, 3, 8).rotateX(Math.PI / 2).translate(0, 0.42, 0), IRON)]);
+  return protoGeo([
+    part(cyl(0.035, 0.04, 0.5, 5, 0, 0.25, 0), WOOD_D),
+    part(new THREE.TorusGeometry(0.05, 0.008, 3, 8).rotateX(Math.PI / 2).translate(0, 0.42, 0), IRON),
+  ]);
 }
 
 /**
@@ -183,14 +217,25 @@ export function stakeGeo(): THREE.BufferGeometry {
  * a separate unlit mesh (kotaGlowGeo) so it shines at night.
  */
 export function kotaGeo(): THREE.BufferGeometry {
-  const R = 2.5, H = 1.7;
+  const R = 2.5,
+    H = 1.7;
   const parts: Part[] = [];
   // walls: stacked log rings (hexagonal prisms, alternating shade)
-  for (let i = 0; i < 7; i++) parts.push(part(new THREE.CylinderGeometry(R, R, H / 7 - 0.01, 6, 1).rotateY(Math.PI / 6).translate(0, 0.12 + (i + 0.5) * (H / 7), 0), i % 2 ? WOOD : WOOD_D));
+  for (let i = 0; i < 7; i++)
+    parts.push(
+      part(new THREE.CylinderGeometry(R, R, H / 7 - 0.01, 6, 1).rotateY(Math.PI / 6).translate(0, 0.12 + (i + 0.5) * (H / 7), 0), i % 2 ? WOOD : WOOD_D),
+    );
   parts.push(part(new THREE.CylinderGeometry(R + 0.12, R + 0.12, 0.14, 6).rotateY(Math.PI / 6).translate(0, 0.07, 0), C("#4a4744"))); // plinth
   // roof: dark shingles, snow on the lower two thirds, the smoke cap on top
   parts.push(part(new THREE.ConeGeometry(R + 0.55, 2.5, 6, 1).rotateY(Math.PI / 6).translate(0, H + 0.1 + 1.25, 0), C("#2e2a28")));
-  parts.push(part(deform(new THREE.ConeGeometry(R + 0.62, 2.5, 6, 3).rotateY(Math.PI / 6).translate(0, H + 0.17 + 1.25, 0), (v) => (v.y > H + 1.75 ? v.set(v.x * 0.9, Math.min(v.y, H + 1.82), v.z * 0.9) : v)), SNOW));
+  parts.push(
+    part(
+      deform(new THREE.ConeGeometry(R + 0.62, 2.5, 6, 3).rotateY(Math.PI / 6).translate(0, H + 0.17 + 1.25, 0), (v) =>
+        v.y > H + 1.75 ? v.set(v.x * 0.9, Math.min(v.y, H + 1.82), v.z * 0.9) : v,
+      ),
+      SNOW,
+    ),
+  );
   parts.push(part(cyl(0.3, 0.34, 0.5, 6, 0, H + 2.6, 0), IRON));
   parts.push(part(new THREE.ConeGeometry(0.5, 0.25, 6).translate(0, H + 3.0, 0), IRON));
   // door (plank, with a frame) on the -z wall; the wall there is at z = -R cos(30°)
@@ -202,14 +247,17 @@ export function kotaGeo(): THREE.BufferGeometry {
   // window frames on the two walls next to the door
   for (const s of [-1, 1]) {
     const a = s * (Math.PI / 3);
-    const g = box(0.78, 0.68, 0.08).rotateY(-a).translate(Math.sin(a) * -zw * 1.0, 1.05, Math.cos(a) * zw * 1.0);
+    const g = box(0.78, 0.68, 0.08)
+      .rotateY(-a)
+      .translate(Math.sin(a) * -zw * 1.0, 1.05, Math.cos(a) * zw * 1.0);
     parts.push(part(g, TRIM));
   }
   return protoGeo(parts);
 }
 /** the two window panes of the kota (unlit, warm) */
 export function kotaGlowGeo(): THREE.BufferGeometry {
-  const R = 2.5, zw = -R * Math.cos(Math.PI / 6);
+  const R = 2.5,
+    zw = -R * Math.cos(Math.PI / 6);
   const gs: THREE.BufferGeometry[] = [];
   for (const s of [-1, 1]) {
     const a = s * (Math.PI / 3);
@@ -221,13 +269,18 @@ export function kotaGlowGeo(): THREE.BufferGeometry {
 
 /** Open-fronted snowmobile shelter, falu red with white corner boards, 6.4 x 3.2 m; the open side faces -z. */
 export function shedGeo(): THREE.BufferGeometry {
-  const W = 6.4, D = 3.2, H = 2.5;
+  const W = 6.4,
+    D = 3.2,
+    H = 2.5;
   const parts: Part[] = [
     part(box(W, H, 0.12, 0, H / 2, D / 2), RED),
     part(box(0.12, H, D, -W / 2, H / 2, 0), RED),
     part(box(0.12, H, D, W / 2, H / 2, 0), RED),
     part(box(W + 0.5, 0.12, D + 0.9, 0, H + 0.18, -0.15).rotateX(0.1), C("#2e2a28")),
-    part(deform(box(W + 0.56, 0.28, D + 0.96, 0, H + 0.38, -0.15).rotateX(0.1), (v) => v), SNOW),
+    part(
+      deform(box(W + 0.56, 0.28, D + 0.96, 0, H + 0.38, -0.15).rotateX(0.1), (v) => v),
+      SNOW,
+    ),
     part(box(W, 0.2, 0.14, 0, H - 0.1, -D / 2), TRIM), // lintel
     part(box(W - 0.3, 0.05, 0.45, 0, 1.5, D / 2 - 0.3), WOOD), // helmet shelf
     part(box(1.2, 0.8, 0.5, -W / 2 + 0.9, 0.4, D / 2 - 0.4), WOOD_D), // work bench
@@ -245,7 +298,10 @@ export function shedGeo(): THREE.BufferGeometry {
  * board on the roof (the text is a separate textured quad). 2.6 x 2.0 m, the hatch faces -z.
  */
 export function kioskGeo(): THREE.BufferGeometry {
-  const W = 2.6, D = 2.0, H = 2.3, BLUE = C("#27425e");
+  const W = 2.6,
+    D = 2.0,
+    H = 2.3,
+    BLUE = C("#27425e");
   const parts: Part[] = [
     part(box(W, 1.0, 0.1, 0, 0.5, -D / 2), BLUE), // front, below the hatch
     part(box(W, 0.45, 0.1, 0, H - 0.22, -D / 2), BLUE), // above the hatch
@@ -263,12 +319,35 @@ export function kioskGeo(): THREE.BufferGeometry {
   ];
   for (const s of [-1, 1]) {
     parts.push(part(box(0.1, H, 0.1, s * (W / 2), H / 2, -D / 2), TRIM));
-    parts.push(part(box(W / 2 + 0.5, 0.08, D + 0.6, s * (W / 4 + 0.1), H + 0.33, 0).rotateZ(-s * 0.42).translate(s * 0.0, 0.0, 0), C("#2e2a28")));
+    parts.push(
+      part(
+        box(W / 2 + 0.5, 0.08, D + 0.6, s * (W / 4 + 0.1), H + 0.33, 0)
+          .rotateZ(-s * 0.42)
+          .translate(s * 0.0, 0.0, 0),
+        C("#2e2a28"),
+      ),
+    );
     parts.push(part(box(W / 2 + 0.52, 0.2, D + 0.64, s * (W / 4 + 0.1), H + 0.47, 0).rotateZ(-s * 0.42), SNOW));
   }
   // gable infill
-  parts.push(part(new THREE.CylinderGeometry(0.01, W / 2 + 0.02, 0.62, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.08 / (W / 2)).translate(0, H + 0.3, -D / 2), BLUE));
-  parts.push(part(new THREE.CylinderGeometry(0.01, W / 2 + 0.02, 0.62, 4, 1).rotateY(Math.PI / 4).scale(1, 1, 0.08 / (W / 2)).translate(0, H + 0.3, D / 2), BLUE));
+  parts.push(
+    part(
+      new THREE.CylinderGeometry(0.01, W / 2 + 0.02, 0.62, 4, 1)
+        .rotateY(Math.PI / 4)
+        .scale(1, 1, 0.08 / (W / 2))
+        .translate(0, H + 0.3, -D / 2),
+      BLUE,
+    ),
+  );
+  parts.push(
+    part(
+      new THREE.CylinderGeometry(0.01, W / 2 + 0.02, 0.62, 4, 1)
+        .rotateY(Math.PI / 4)
+        .scale(1, 1, 0.08 / (W / 2))
+        .translate(0, H + 0.3, D / 2),
+      BLUE,
+    ),
+  );
   return protoGeo(parts);
 }
 /** the lit inside of the kiosk hatch (unlit, warm) */
@@ -302,7 +381,11 @@ export function benchLogGeo(): THREE.BufferGeometry {
 
 /** Lamp post for the yards: a pole with an arm; the lantern itself is lanternGeo / lanternGlassGeo at [0.35, 2.55, 0]. */
 export function lampPostGeo(): THREE.BufferGeometry {
-  return protoGeo([part(cyl(0.05, 0.065, 2.9, 6, 0, 1.45, 0), WOOD_D), pole(0, 2.82, 0, 0.38, 2.82, 0, 0.025, WOOD_D), part(box(0.14, 0.05, 0.14, 0, 2.93, 0), SNOW)]);
+  return protoGeo([
+    part(cyl(0.05, 0.065, 2.9, 6, 0, 1.45, 0), WOOD_D),
+    pole(0, 2.82, 0, 0.38, 2.82, 0, 0.025, WOOD_D),
+    part(box(0.14, 0.05, 0.14, 0, 2.93, 0), SNOW),
+  ]);
 }
 
 /** Trail stake, 1.5 m: a thin pole with a coloured, reflective top (orange cross for the snowmobile route). */

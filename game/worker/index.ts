@@ -41,7 +41,14 @@ export default {
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
       const okOrigin = !origin || (!!o && (o.host === url.host || o.hostname === "localhost" || o.hostname === "127.0.0.1"));
       if (!okOrigin) return new Response("Forbidden origin", { status: 403 });
-      const cors: Record<string, string> = origin ? { "access-control-allow-origin": origin, "access-control-allow-headers": "content-type, x-feed-key", "access-control-allow-methods": "GET, POST, DELETE", vary: "Origin" } : {};
+      const cors: Record<string, string> = origin
+        ? {
+            "access-control-allow-origin": origin,
+            "access-control-allow-headers": "content-type, x-feed-key",
+            "access-control-allow-methods": "GET, POST, DELETE",
+            vary: "Origin",
+          }
+        : {};
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-max-age": "86400" } });
       const res = await env.FEED.get(env.FEED.idFromName("global")).fetch(req);
       if (!origin) return res;
@@ -55,7 +62,14 @@ export default {
       const o = origin && URL.canParse(origin) ? new URL(origin) : null;
       const okOrigin = !origin || (!!o && (o.host === url.host || o.hostname === "localhost" || o.hostname === "127.0.0.1"));
       if (!okOrigin) return new Response("Forbidden origin", { status: 403 });
-      const cors: Record<string, string> = origin ? { "access-control-allow-origin": origin, "access-control-allow-headers": "content-type, x-score-key", "access-control-allow-methods": "GET, POST", vary: "Origin" } : {};
+      const cors: Record<string, string> = origin
+        ? {
+            "access-control-allow-origin": origin,
+            "access-control-allow-headers": "content-type, x-score-key",
+            "access-control-allow-methods": "GET, POST",
+            vary: "Origin",
+          }
+        : {};
       if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: { ...cors, "access-control-max-age": "86400" } });
       const res = await env.SCORES.get(env.SCORES.idFromName("global")).fetch(req);
       if (!origin) return res;

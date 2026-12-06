@@ -37,8 +37,11 @@ export interface MayhemCtx {
 const rightOf = (dx: number, dz: number): [number, number] => [-dz, dx];
 
 export function buildMayhem(S: Stage, k: MayhemCtx): void {
-  const world = S.world, f = world.features;
-  const cast = S.cast, hero = cast.hero, p = cast.pose;
+  const world = S.world,
+    f = world.features;
+  const cast = S.cast,
+    hero = cast.hero,
+    p = cast.pose;
   const low = S.low;
   const H = new Hands();
   const drinks = new Drinks(S.root);
@@ -46,7 +49,18 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   const moose = new Moose(S.root);
   const jet = new Jet(S.root);
   S.extras.push(drinks, guns, moose, jet);
-  const flareTrail = S.addParts({ count: low ? 40 : 90, life: 0.7, size: 0.5, color: "#ff5a3a", opacity: 0.8, spread: 0.6, gravity: 0.5, drag: 1.4, grow: 2.2, additive: true });
+  const flareTrail = S.addParts({
+    count: low ? 40 : 90,
+    life: 0.7,
+    size: 0.5,
+    color: "#ff5a3a",
+    opacity: 0.8,
+    spread: 0.6,
+    gravity: 0.5,
+    drag: 1.4,
+    grow: 2.2,
+    additive: true,
+  });
   const shards = S.addParts({ count: low ? 30 : 60, life: 0.6, size: 0.05, color: "#e8f4ff", opacity: 0.9, spread: 3.2, gravity: -9.8, drag: 0.6, grow: 1 });
   const WX = k.WX;
   const { door, ox, oz, cx, cz } = k.club;
@@ -54,7 +68,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   const cl = (a: number, b: number): [number, number] => [door[0] + ox * a + cx * b, door[1] + oz * a + cz * b];
   const gy = (x: number, z: number) => S.gy(x, z);
   const T0 = () => k.now();
-  const looks = (key: string, n: number, seed: number): Look[] => Array.from({ length: n }, (_, i) => cast.look(key + i, i % 3 === 1 ? "street" : i % 3 === 2 ? "local" : "ski", seed + i));
+  const looks = (key: string, n: number, seed: number): Look[] =>
+    Array.from({ length: n }, (_, i) => cast.look(key + i, i % 3 === 1 ? "street" : i % 3 === 2 ? "local" : "ski", seed + i));
   const big = (key: string, seed: number, jacket: string): Look => {
     const l = { ...cast.look(key, "local", seed) };
     l.jacket = new THREE.Color(jacket);
@@ -85,17 +100,22 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   {
     const lakes = (f.lakes ?? []).filter((l) => l.kind === "lake").sort((a, b) => b.area - a.area);
     const L = lakes[0];
-    let C: Pt = [k.village.x + 900, k.village.z + 900], d: Pt = [0, -1], len = 900;
+    let C: Pt = [k.village.x + 900, k.village.z + 900],
+      d: Pt = [0, -1],
+      len = 900;
     if (L) {
       // the long axis (principal component of the shoreline)
-      let mx = 0, mz = 0;
+      let mx = 0,
+        mz = 0;
       for (const [x, z] of L.outline) {
         mx += x;
         mz += z;
       }
       mx /= L.outline.length;
       mz /= L.outline.length;
-      let sxx = 0, szz = 0, sxz = 0;
+      let sxx = 0,
+        szz = 0,
+        sxz = 0;
       for (const [x, z] of L.outline) {
         sxx += (x - mx) ** 2;
         szz += (z - mz) ** 2;
@@ -104,10 +124,11 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz);
       d = [Math.cos(ang), Math.sin(ang)];
       // the stretch of the axis that is on the ice
-      let a0 = 0, a1 = 0;
+      let a0 = 0,
+        a1 = 0;
       for (let s = 0; s < 3000 && lakeAt(f, mx + d[0] * s, mz + d[1] * s); s += 10) a1 = s;
       for (let s = 0; s > -3000 && lakeAt(f, mx + d[0] * s, mz + d[1] * s); s -= 10) a0 = s;
-      C = [mx + d[0] * (a0 + a1) / 2, mz + d[1] * (a0 + a1) / 2];
+      C = [mx + (d[0] * (a0 + a1)) / 2, mz + (d[1] * (a0 + a1)) / 2];
       len = Math.max(500, a1 - a0 - 20);
     }
     const lvl = gy(C[0], C[1]);
@@ -125,7 +146,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const tod = 13.5; // the blue polar noon-twilight
     // ---- approach: lights blazing, over the camera's head
     {
-      const v = 74, s0 = -330;
+      const v = 74,
+        s0 = -330;
       const camS = -215;
       add("approach", 4, tod, WX({ snow: 0.08, cloud: 0.25, windX: 0.8 }), (t) => {
         runway.place(C[0], lvl, C[1], yawR);
@@ -220,13 +242,16 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         (g.getObjectByName("fill") as THREE.Mesh).visible = true;
       }
       for (let j = 0; j < 3; j++) {
-        const px = BAR[0] + barF[0] * 1.5 + brx * row[j], pz = BAR[1] + barF[1] * 1.5 + brz * row[j];
+        const px = BAR[0] + barF[0] * 1.5 + brx * row[j],
+          pz = BAR[1] + barF[1] * 1.5 + brz * row[j];
         const yaw = barYaw + Math.PI;
         const u = t - (slam[j] - 0.42); // 0 reach, 0.1 lift, 0.2 swig, 0.36 down, 0.42 slam
         idlePose(p, t, 0, j);
         drunkOverlay(p, 0.35, t, j * 2);
         p.expr = 2;
-        let inHand = false, tip = 0, empty = false;
+        let inHand = false,
+          tip = 0,
+          empty = false;
         if (u >= 0 && u < 0.1) {
           const a = smooth(u / 0.1);
           p.shR = lerp(0.3, 0.95, a);
@@ -295,7 +320,9 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const crew = [cast.look("ski0", "ski", 51), hero, cast.look("ski2", "street", 53), cast.look("ski3", "ski", 54)];
     const offs = [-0.825, -0.275, 0.275, 0.825];
     const yaw = yawOf(ox, oz);
-    const Xa = V(rr, 0, rz2), Ya = V(0, 1, 0), Za = V().crossVectors(Xa, Ya);
+    const Xa = V(rr, 0, rz2),
+      Ya = V(0, 1, 0),
+      Za = V().crossVectors(Xa, Ya);
     const basis = new THREE.Matrix4().makeBasis(Xa, Ya, Za);
     const q0 = new THREE.Quaternion().setFromRotationMatrix(basis);
     const hs = V();
@@ -303,7 +330,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const lift = smooth((t - B * 0.75) / 0.22) * (1 - smooth((t - 2.3 * B) / 0.2));
       hs.set(0, 0, 0);
       for (let i = 0; i < 4; i++) {
-        const x = Q[0] + rr * offs[i], z = Q[1] + rz2 * offs[i];
+        const x = Q[0] + rr * offs[i],
+          z = Q[1] + rz2 * offs[i];
         idlePose(p, t, 0, i + 5);
         p.shL = p.shR = 0.95 + 0.75 * lift;
         p.elbowL = p.elbowR = 1.25 + 0.55 * lift;
@@ -349,7 +377,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const ring = Array.from({ length: n }, (_, i) => {
       const a = -1.2 + (i / (n - 1)) * 2.4 + Math.PI; // a half ring on the club side
       const r = 1.9 + (i % 3) * 0.55;
-      const x = hs[0] + (ox * Math.cos(a) + cx * Math.sin(a)) * r, z = hs[1] + (oz * Math.cos(a) + cz * Math.sin(a)) * r;
+      const x = hs[0] + (ox * Math.cos(a) + cx * Math.sin(a)) * r,
+        z = hs[1] + (oz * Math.cos(a) + cz * Math.sin(a)) * r;
       return { x, z, look: cast.look("kip" + i, i % 3 === 1 ? "street" : "ski", 600 + i), lag: rand(i, 3) * 0.12 };
     });
     add("kippis", 4, 20.9, WX({ snow: 0.3, cloud: 0.45 }), (t) => {
@@ -387,46 +416,55 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const [rx, rz] = rightOf(fx, fz);
     const yaw = yawOf(fx, fz);
     const hy = gy(hx, hz);
-    const tx = spot.tree[0], tz = spot.tree[1], th = spot.tree[2];
+    const tx = spot.tree[0],
+      tz = spot.tree[1],
+      th = spot.tree[2];
     const dist = Math.hypot(tx - hx, tz - hz);
     const crown = Math.max(4, th * 0.6);
     const pc = Math.atan2(gy(tx, tz) + crown - (hy + 1.45), dist);
     const ts = 2 * B;
     const mz = V();
     // ---- the shot
-    add("rifle", 4, 12.4, WX({ snow: 0.12, cloud: 0.3, windX: 0.3 }), (t) => {
-      idlePose(p, t, 0, 7);
-      gunPose(p, "rifle", pc + Math.sin(t * 2.1) * 0.01);
-      const kick = t > ts ? Math.exp(-(t - ts) * 9) : 0;
-      p.torsoPitch -= 0.13 * kick;
-      p.shR += 0.12 * kick;
-      p.shL += 0.12 * kick;
-      p.headPitch += 0.08 * kick;
-      p.crouch = 0.06;
-      p.expr = t > ts && t < ts + 0.35 ? 1 : 0;
-      // working the bolt
-      const bolt = t > 3 * B ? Math.sin(clamp01((t - 3 * B) / 0.3) * Math.PI) : 0;
-      p.elbowR += 0.5 * bolt;
-      p.shR -= 0.25 * bolt;
-      cast.add(hx, hy, hz, yaw, p, hero);
-      H.set(hx, hy, hz, yaw, p, hero);
-      H.hold(guns.rifle, true);
-      if (t >= ts && t < ts + 0.06) {
-        guns.muzzle(guns.rifle, mz);
-        guns.flash.position.copy(mz);
-        guns.flash.visible = true;
-        guns.flash.scale.setScalar(0.6);
-      }
-      // the snow comes off the tree it hit
-      burst(S.puff, t, ts + 0.06, ts + 0.45, V(tx, gy(tx, tz) + crown, tz), V(0, -2.5, 0), 1);
-      // three-quarter behind on his right, the rifle side-on, the tree beyond; a slow push
-      const kk = easeOut(t / (4 * B));
-      const cp = V(hx - fx * lerp(1.6, 1.2, kk) + rx * lerp(2.7, 2.3, kk), hy + 1.55, hz - fz * lerp(1.6, 1.2, kk) + rz * lerp(2.7, 2.3, kk));
-      const look = V(hx + fx * 2.2, hy + 1.55 + Math.tan(pc) * 2.2 * 0.6, hz + fz * 2.2);
-      S.aim(cp, look, 48, 0.3);
-      shake(t, ts, 0.06);
-      return S.focus.set(hx, hy, hz);
-    }, (t) => ({ tint: "#fff3d0", tintA: t >= ts && t < ts + 0.05 ? 0.22 : 0 }));
+    add(
+      "rifle",
+      4,
+      12.4,
+      WX({ snow: 0.12, cloud: 0.3, windX: 0.3 }),
+      (t) => {
+        idlePose(p, t, 0, 7);
+        gunPose(p, "rifle", pc + Math.sin(t * 2.1) * 0.01);
+        const kick = t > ts ? Math.exp(-(t - ts) * 9) : 0;
+        p.torsoPitch -= 0.13 * kick;
+        p.shR += 0.12 * kick;
+        p.shL += 0.12 * kick;
+        p.headPitch += 0.08 * kick;
+        p.crouch = 0.06;
+        p.expr = t > ts && t < ts + 0.35 ? 1 : 0;
+        // working the bolt
+        const bolt = t > 3 * B ? Math.sin(clamp01((t - 3 * B) / 0.3) * Math.PI) : 0;
+        p.elbowR += 0.5 * bolt;
+        p.shR -= 0.25 * bolt;
+        cast.add(hx, hy, hz, yaw, p, hero);
+        H.set(hx, hy, hz, yaw, p, hero);
+        H.hold(guns.rifle, true);
+        if (t >= ts && t < ts + 0.06) {
+          guns.muzzle(guns.rifle, mz);
+          guns.flash.position.copy(mz);
+          guns.flash.visible = true;
+          guns.flash.scale.setScalar(0.6);
+        }
+        // the snow comes off the tree it hit
+        burst(S.puff, t, ts + 0.06, ts + 0.45, V(tx, gy(tx, tz) + crown, tz), V(0, -2.5, 0), 1);
+        // three-quarter behind on his right, the rifle side-on, the tree beyond; a slow push
+        const kk = easeOut(t / (4 * B));
+        const cp = V(hx - fx * lerp(1.6, 1.2, kk) + rx * lerp(2.7, 2.3, kk), hy + 1.55, hz - fz * lerp(1.6, 1.2, kk) + rz * lerp(2.7, 2.3, kk));
+        const look = V(hx + fx * 2.2, hy + 1.55 + Math.tan(pc) * 2.2 * 0.6, hz + fz * 2.2);
+        S.aim(cp, look, 48, 0.3);
+        shake(t, ts, 0.06);
+        return S.focus.set(hx, hy, hz);
+      },
+      (t) => ({ tint: "#fff3d0", tintA: t >= ts && t < ts + 0.05 ? 0.22 : 0 }),
+    );
     const s0 = T0() - 4 * B;
     k.game(s0 + ts, "gunshot", 1, { variant: 0, duck: [0.35, 0.45] });
     k.game(s0 + ts + 0.28, "shotEcho", 0.9);
@@ -434,17 +472,21 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     k.game(s0 + 3 * B, "gunAction", 1);
 
     // ---- the moose it woke: out of the trees, straight at him
-    const vM = 11, vH = 6.2;
+    const vM = 11,
+      vH = 6.2;
     const mAt = (t: number) => 11 - vM * t; // metres ahead of the hero (along fw)
     const hAt = (t: number) => (t < 0.28 ? 0 : -vH * (t - 0.28)) - (t > 0.95 ? 0 : 0);
     add("moose", 4, 12.5, WX({ snow: 0.15, cloud: 0.3, windX: 0.3 }), (t) => {
       // the moose (a little to the right of his line, so it thunders past the lens)
       const m = mAt(t);
       const side = 1.2 + Math.max(0, 1.2 - m) * 0.25;
-      const mx = hx + fx * m + rx * side, mzz = hz + fz * m + rz * side;
+      const mx = hx + fx * m + rx * side,
+        mzz = hz + fz * m + rz * side;
       moose.place(mx, gy(mx, mzz), mzz, yaw + Math.PI - 0.05, t * 13, 1, 0.6);
       // the hero: turns, drops the rifle, runs at us, trips and goes face first into the snow
-      let hp = 0, y = hy, yawH = yaw;
+      let hp = 0,
+        y = hy,
+        yawH = yaw;
       if (t < 0.28) {
         idlePose(p, t, 0, 7);
         gunPose(p, "rifle", 0.05);
@@ -469,13 +511,14 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         yawH = yaw + Math.PI;
         const a = smooth(u / 0.22);
         crashPose(p, 1, t, 0.9);
-        p.rootPitch = -Math.PI / 2 * a;
+        p.rootPitch = (-Math.PI / 2) * a;
         p.rootY = 0.16 * a;
         p.shL = p.shR = lerp(2.4, 2.9, a);
         p.expr = 1;
         y = gy(hx + fx * hp, hz + fz * hp) - 0.05 * a;
       }
-      const px = hx + fx * hp, pz = hz + fz * hp;
+      const px = hx + fx * hp,
+        pz = hz + fz * hp;
       cast.add(px, t < 0.98 ? gy(px, pz) : y, pz, yawH, p, hero);
       // the rifle, dropped where he stood
       if (t >= 0.28) {
@@ -518,54 +561,70 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const [rx, rz] = rightOf(fwd.x, fwd.z);
     const yaw = yawOf(fwd.x, fwd.z);
     const hy = gy(vx, vz);
-    const up = 0.95, ts = 0.5 * B;
-    const fp = V(), m0 = V(), v0 = V();
+    const up = 0.95,
+      ts = 0.5 * B;
+    const fp = V(),
+      m0 = V(),
+      v0 = V();
     const flareAt = (u: number, out: THREE.Vector3) => {
       // a drag-y ballistic arc from the muzzle
       const dr = (1 - Math.exp(-0.9 * u)) / 0.9;
-      return out.copy(m0).addScaledVector(v0, dr).add(V(0, -1.6 * u * u, 0));
+      return out
+        .copy(m0)
+        .addScaledVector(v0, dr)
+        .add(V(0, -1.6 * u * u, 0));
     };
-    add("flare", 3, 22.6, WX({ snow: 0.05, cloud: 0.05, activity: 0.8 }), (t) => {
-      idlePose(p, t, 0, 9);
-      flarePose(p, up);
-      p.expr = t > ts ? 2 : 0;
-      const kick = t > ts ? Math.exp(-(t - ts) * 8) : 0;
-      p.shR += 0.2 * kick;
-      p.shL = 0.3;
-      p.armOutL = 0.5;
-      cast.add(vx, hy, vz, yaw, p, hero);
-      H.set(vx, hy, vz, yaw, p, hero);
-      H.hold(guns.flare, false);
-      guns.muzzle(guns.flare, m0);
-      v0.set(0, 0, 0).setFromMatrixColumn(guns.flare.matrix, 1).normalize().multiplyScalar(34);
-      if (t >= ts) {
-        const u = t - ts;
-        flareAt(u, fp);
-        guns.flareBall.visible = guns.flareCore.visible = true;
-        guns.flareBall.position.copy(fp);
-        guns.flareCore.position.copy(fp);
-        const fl = 1 + 0.15 * Math.sin(t * 40);
-        guns.flareBall.scale.setScalar(3.4 * fl);
-        guns.flareCore.scale.setScalar(0.8 * fl);
-        if (u < 0.05) {
-          guns.flash.visible = true;
-          guns.flash.position.copy(m0);
+    add(
+      "flare",
+      3,
+      22.6,
+      WX({ snow: 0.05, cloud: 0.05, activity: 0.8 }),
+      (t) => {
+        idlePose(p, t, 0, 9);
+        flarePose(p, up);
+        p.expr = t > ts ? 2 : 0;
+        const kick = t > ts ? Math.exp(-(t - ts) * 8) : 0;
+        p.shR += 0.2 * kick;
+        p.shL = 0.3;
+        p.armOutL = 0.5;
+        cast.add(vx, hy, vz, yaw, p, hero);
+        H.set(vx, hy, vz, yaw, p, hero);
+        H.hold(guns.flare, false);
+        guns.muzzle(guns.flare, m0);
+        v0.set(0, 0, 0).setFromMatrixColumn(guns.flare.matrix, 1).normalize().multiplyScalar(34);
+        if (t >= ts) {
+          const u = t - ts;
+          flareAt(u, fp);
+          guns.flareBall.visible = guns.flareCore.visible = true;
+          guns.flareBall.position.copy(fp);
+          guns.flareCore.position.copy(fp);
+          const fl = 1 + 0.15 * Math.sin(t * 40);
+          guns.flareBall.scale.setScalar(3.4 * fl);
+          guns.flareCore.scale.setScalar(0.8 * fl);
+          if (u < 0.05) {
+            guns.flash.visible = true;
+            guns.flash.position.copy(m0);
+          }
         }
-      }
-      S.particles(flareTrail, "", t, (time, out) => {
-        const u = Math.max(0, time - ts);
-        flareAt(u, out.pos);
-        out.vel.set(0, -1, 0);
-        out.rate = time >= ts ? 1 : 0;
-      });
-      // low, behind and to the side, tilting up after it
-      const kk = smooth((t - ts) / 0.9);
-      const cp = V(vx - fwd.x * 3.4 + rx * 1.9, hy + 0.7, vz - fwd.z * 3.4 + rz * 1.9);
-      const head = V(vx, hy + 1.6, vz);
-      const tg = t > ts ? head.clone().lerp(fp, 0.55 * kk) : head.add(V(fwd.x * 3, 1.2, fwd.z * 3));
-      S.aim(cp, tg, 56, 0.3);
-      return S.focus.set(vx, hy, vz);
-    }, (t) => ({ tint: "radial-gradient(ellipse at 55% 15%, rgba(255,70,40,.95), rgba(160,20,10,.35) 55%, rgba(0,0,0,0) 85%)", tintA: t > ts ? 0.32 * smooth((t - ts) / 0.25) * (0.85 + 0.15 * Math.sin(t * 37)) : 0 }));
+        S.particles(flareTrail, "", t, (time, out) => {
+          const u = Math.max(0, time - ts);
+          flareAt(u, out.pos);
+          out.vel.set(0, -1, 0);
+          out.rate = time >= ts ? 1 : 0;
+        });
+        // low, behind and to the side, tilting up after it
+        const kk = smooth((t - ts) / 0.9);
+        const cp = V(vx - fwd.x * 3.4 + rx * 1.9, hy + 0.7, vz - fwd.z * 3.4 + rz * 1.9);
+        const head = V(vx, hy + 1.6, vz);
+        const tg = t > ts ? head.clone().lerp(fp, 0.55 * kk) : head.add(V(fwd.x * 3, 1.2, fwd.z * 3));
+        S.aim(cp, tg, 56, 0.3);
+        return S.focus.set(vx, hy, vz);
+      },
+      (t) => ({
+        tint: "radial-gradient(ellipse at 55% 15%, rgba(255,70,40,.95), rgba(160,20,10,.35) 55%, rgba(0,0,0,0) 85%)",
+        tintA: t > ts ? 0.32 * smooth((t - ts) / 0.25) * (0.85 + 0.15 * Math.sin(t * 37)) : 0,
+      }),
+    );
     const s0 = T0() - 3 * B;
     k.game(s0 + ts, "gunshot", 1, { variant: 2, duck: [0.25, 0.55] });
     k.game(s0 + ts + 0.05, "hiss", 0.8);
@@ -575,13 +634,18 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   // ============================================================ 7. the street brawl (and a bottle)
   {
     const M = cl(6.0, 3.2);
-    const ax = cx, az = cz;
-    const yawH = yawOf(ax, az), yawO = yawOf(-ax, -az);
+    const ax = cx,
+      az = cz;
+    const yawH = yawOf(ax, az),
+      yawO = yawOf(-ax, -az);
     const opp = big("brawler", 77, "#22262d");
     const pair2 = [cast.look("br2a", "street", 81), cast.look("br2b", "local", 82)];
     const watchers = looks("brw", low ? 3 : 5, 830);
-    const tP1 = B, tP2 = 2 * B, tH = 3 * B; // hits on the beat
-    const bThrow = 2.3 * B, bHit = 3.5 * B;
+    const tP1 = B,
+      tP2 = 2 * B,
+      tH = 3 * B; // hits on the beat
+    const bThrow = 2.3 * B,
+      bHit = 3.5 * B;
     const thrower = cast.look("thrower", "ski", 85);
     const tpos = cl(2.2, 7.5);
     const bottleEnd = V();
@@ -594,7 +658,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const sway = Math.sin(t * 5) * 0.06;
       // hero
       const hit2 = t > tP2 ? Math.exp(-(t - tP2) * 7) : 0;
-      let hx = M[0] - ax * 0.62 - ax * 0.2 * hit2, hz = M[1] - az * 0.62 - az * 0.2 * hit2;
+      let hx = M[0] - ax * 0.62 - ax * 0.2 * hit2,
+        hz = M[1] - az * 0.62 - az * 0.2 * hit2;
       idlePose(p, t, 0, 1);
       swingPose(p, -1, 0, 0);
       const sw = (t0: number, kind: number, wind: number) => {
@@ -610,7 +675,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       // opponent
       const hit1 = t > tP1 ? Math.exp(-(t - tP1) * 7) : 0;
       const down = t > tH ? clamp01((t - tH) / 0.34) : 0;
-      const ox2 = M[0] + ax * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down)), oz2 = M[1] + az * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down));
+      const ox2 = M[0] + ax * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down)),
+        oz2 = M[1] + az * (0.62 + 0.25 * hit1 + 1.0 * easeOut(down));
       if (down <= 0) {
         idlePose(p, t, 0, 2);
         swingPose(p, -1, 0, 0);
@@ -631,7 +697,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       const W = cl(8.2, 1.0);
       for (let i = 0; i < 2; i++) {
         const s = i ? 1 : -1;
-        const wx = W[0] + ax * s * 0.45 + Math.sin(t * 3 + i) * 0.15, wz = W[1] + az * s * 0.45;
+        const wx = W[0] + ax * s * 0.45 + Math.sin(t * 3 + i) * 0.15,
+          wz = W[1] + az * s * 0.45;
         idlePose(p, t, 0, 10 + i);
         swingPose(p, 2, 1, 0.5 + 0.5 * Math.sin(t * 6 + i * 2));
         p.torsoPitch += 0.35;
@@ -702,7 +769,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const yawOut = yawOf(ox, oz);
     const tRel = 2 * B; // the throw, on the beat
     const walk = (t: number) => -0.6 + 1.5 * Math.min(t, tRel); // m out of the door
-    const rel = V(), vel = V(ox * 4.2, 3.4, oz * 4.2);
+    const rel = V(),
+      vel = V(ox * 4.2, 3.4, oz * 4.2);
     let landT = 0.6;
     const relPos = (t: number) => {
       const d0 = walk(t);
@@ -711,7 +779,9 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     {
       const r0 = relPos(tRel);
       for (let u = 0.05; u < 1.5; u += 0.01) {
-        const x = r0.x + vel.x * u, z = r0.z + vel.z * u, y = r0.y + vel.y * u - 4.9 * u * u;
+        const x = r0.x + vel.x * u,
+          z = r0.z + vel.z * u,
+          y = r0.y + vel.y * u - 4.9 * u * u;
         if (y < S.gb(x, z) - 0.1) {
           landT = u;
           break;
@@ -748,14 +818,16 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
           rel.set(r0.x + vel.x * u, r0.y + vel.y * u - 4.9 * u * u, r0.z + vel.z * u);
           cast.add(rel.x, rel.y, rel.z, yawOut, p, hero);
         } else {
-          const x = r0.x + vel.x * landT, z = r0.z + vel.z * landT;
+          const x = r0.x + vel.x * landT,
+            z = r0.z + vel.z * landT;
           crashPose(p, 1, t, 0.6);
           p.expr = 1;
           cast.add(x, S.gb(x, z) - 0.25, z, yawOut, p, hero);
         }
       }
       const r0 = relPos(tRel);
-      const lx = r0.x + vel.x * landT, lz = r0.z + vel.z * landT;
+      const lx = r0.x + vel.x * landT,
+        lz = r0.z + vel.z * landT;
       burst(S.puff, t, tRel + landT, tRel + landT + 0.2, V(lx, S.gb(lx, lz) + 0.2, lz), V(0, 2.2, 0), 1);
       // his mate in the doorway, a cup, laughing
       idlePose(p, t, 1, 6);
@@ -781,12 +853,14 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   // ============================================================ 9. a shove in the snow
   {
     const M = cl(7.5, -2.0);
-    const ax = -cx, az = -cz;
+    const ax = -cx,
+      az = -cz;
     const yawH = yawOf(ax, az);
     const victim = cast.look("pvp", "ski", 101);
     const tS = B; // contact on the beat
     add("shove", 3, 23.5, WX({ snow: 0.4, cloud: 0.6 }), (t) => {
-      const hx = M[0] - ax * 0.55, hz = M[1] - az * 0.55;
+      const hx = M[0] - ax * 0.55,
+        hz = M[1] - az * 0.55;
       idlePose(p, t, 0, 3);
       drunkOverlay(p, 0.4, t, 2);
       if (t < tS) swingPose(p, 2, clamp01((t - (tS - 0.22)) / 0.22), 0);
@@ -796,7 +870,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       // the victim: back-pedals, sits down hard in the snow
       const u = Math.max(0, t - tS);
       const back = 1.6 * easeOut(u / 0.55);
-      const vx = M[0] + ax * (0.55 + back), vz = M[1] + az * (0.55 + back);
+      const vx = M[0] + ax * (0.55 + back),
+        vz = M[1] + az * (0.55 + back);
       if (u < 0.45) {
         walkPose(p, stridePhase(-back * 2, 3), 3);
         p.torsoPitch -= 0.35 * Math.min(1, u * 5);
@@ -829,47 +904,55 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const s0p = cl(5.5, -9);
     const dir: Pt = [cx, cz];
     const [sx, sz] = rightOf(dir[0], dir[1]);
-    const v = 1.3, tTrip = 2 * B + 0.12;
+    const v = 1.3,
+      tTrip = 2 * B + 0.12;
     const posAt = (t: number): [number, number] => {
       const d = v * Math.min(t, tTrip) + (t > tTrip ? 0.9 * easeOut((t - tTrip) / 0.4) : 0);
       const w = Math.sin(d * 2.2) * 0.45;
       return [s0p[0] + dir[0] * d + sx * w, s0p[1] + dir[1] * d + sz * w];
     };
-    add("stumble", 4, 23.8, WX({ snow: 0.5, cloud: 0.7, windX: 1.0 }), (t) => {
-      const [x, z] = posAt(t);
-      const [x2, z2] = posAt(t + 0.05);
-      const yaw = yawOf(x2 - x, z2 - z) + Math.sin(t * 2.6) * 0.3;
-      let y = gy(x, z);
-      if (t < tTrip) {
-        walkPose(p, stridePhase(v * t, v), v);
-        drunkOverlay(p, 1, t * 1.4, 4);
-        p.shR = 1.2;
-        p.elbowR = 1.4;
-        p.cup = true;
-        p.expr = 2;
-      } else {
-        const u = t - tTrip;
-        const a = smooth(u / 0.28);
-        crashPose(p, 1, t, 0.15);
-        p.rootPitch = -Math.PI / 2 * a;
-        p.rootY = 0.16 * a;
-        p.shL = p.shR = 2.6;
-        p.cup = false;
-        p.expr = 1;
-        y = gy(x, z) - 0.1 * a;
-      }
-      cast.add(x, y, z, yaw, p, hero);
-      const tp = posAt(tTrip + 0.4);
-      burst(S.puff, t, tTrip + 0.26, tTrip + 0.42, V(tp[0], gy(tp[0], tp[1]) + 0.2, tp[1]), V(0, 1.5, 0), 1);
-      // handheld from in front, drifting, tilted (the drunk camera)
-      const [fx, fz] = posAt(Math.min(t, tTrip) + 1.6);
-      const cp = V(fx + sx * 0.8, 0, fz + sz * 0.8);
-      cp.y = gy(cp.x, cp.z) + 1.25 - 0.4 * smooth((t - tTrip) / 0.5);
-      S.aim(cp, V(x, y + (t < tTrip ? 1.3 : 0.35), z), 50, 0.3);
-      S.cam.rotateZ(Math.sin(t * 1.7) * 0.12 + 0.06);
-      shake(t, tTrip + 0.3, 0.05);
-      return S.focus.set(x, y, z);
-    }, (t) => ({ drunk: 0.9 - 0.2 * smooth((t - 3 * B) / 0.3), black: smooth((t - 3.3 * B) / (0.7 * B)) }));
+    add(
+      "stumble",
+      4,
+      23.8,
+      WX({ snow: 0.5, cloud: 0.7, windX: 1.0 }),
+      (t) => {
+        const [x, z] = posAt(t);
+        const [x2, z2] = posAt(t + 0.05);
+        const yaw = yawOf(x2 - x, z2 - z) + Math.sin(t * 2.6) * 0.3;
+        let y = gy(x, z);
+        if (t < tTrip) {
+          walkPose(p, stridePhase(v * t, v), v);
+          drunkOverlay(p, 1, t * 1.4, 4);
+          p.shR = 1.2;
+          p.elbowR = 1.4;
+          p.cup = true;
+          p.expr = 2;
+        } else {
+          const u = t - tTrip;
+          const a = smooth(u / 0.28);
+          crashPose(p, 1, t, 0.15);
+          p.rootPitch = (-Math.PI / 2) * a;
+          p.rootY = 0.16 * a;
+          p.shL = p.shR = 2.6;
+          p.cup = false;
+          p.expr = 1;
+          y = gy(x, z) - 0.1 * a;
+        }
+        cast.add(x, y, z, yaw, p, hero);
+        const tp = posAt(tTrip + 0.4);
+        burst(S.puff, t, tTrip + 0.26, tTrip + 0.42, V(tp[0], gy(tp[0], tp[1]) + 0.2, tp[1]), V(0, 1.5, 0), 1);
+        // handheld from in front, drifting, tilted (the drunk camera)
+        const [fx, fz] = posAt(Math.min(t, tTrip) + 1.6);
+        const cp = V(fx + sx * 0.8, 0, fz + sz * 0.8);
+        cp.y = gy(cp.x, cp.z) + 1.25 - 0.4 * smooth((t - tTrip) / 0.5);
+        S.aim(cp, V(x, y + (t < tTrip ? 1.3 : 0.35), z), 50, 0.3);
+        S.cam.rotateZ(Math.sin(t * 1.7) * 0.12 + 0.06);
+        shake(t, tTrip + 0.3, 0.05);
+        return S.focus.set(x, y, z);
+      },
+      (t) => ({ drunk: 0.9 - 0.2 * smooth((t - 3 * B) / 0.3), black: smooth((t - 3.3 * B) / (0.7 * B)) }),
+    );
     const s0 = T0() - 4 * B;
     k.game(s0 + 0.2, "laugh", 0.5, { pitch: 0.8 });
     k.game(s0 + tTrip + 0.3, "thump", 1, { duck: [0.2, 0.6] });
@@ -878,7 +961,14 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
 
   // ============================================================ 11. blackout
   {
-    add("blackout", 2, 23.8, WX({ snow: 0.5, cloud: 0.7 }), () => S.focus, () => ({ black: 1 }));
+    add(
+      "blackout",
+      2,
+      23.8,
+      WX({ snow: 0.5, cloud: 0.7 }),
+      () => S.focus,
+      () => ({ black: 1 }),
+    );
     const s0 = T0() - 2 * B;
     k.game(s0 + 0.12, "heartbeat", 0.9);
     k.game(s0 + 0.45, "snore", 0.6);
@@ -891,37 +981,45 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
     const yaw = yawOf(-cx, -cz) + 0.4;
     const shotsT = [0.02, B, 2 * B];
     const mz = V();
-    add("pistol", 3, 23.9, WX({ snow: 0.35, cloud: 0.5 }), (t) => {
-      const hy = gy(P[0], P[1]);
-      idlePose(p, t, 0, 2);
-      gunPose(p, "pistol", 0.9);
-      drunkOverlay(p, 0.5, t, 1);
-      let kick = 0;
-      for (const s of shotsT) if (t > s) kick = Math.max(kick, Math.exp(-(t - s) * 10));
-      p.shR += 0.25 * kick;
-      p.shL += 0.25 * kick;
-      p.expr = 1;
-      cast.add(P[0], hy, P[1], yaw, p, hero);
-      H.set(P[0], hy, P[1], yaw, p, hero);
-      H.hold(guns.pistol, true);
-      for (const s of shotsT)
-        if (t >= s && t < s + 0.05) {
-          guns.muzzle(guns.pistol, mz);
-          guns.flash.visible = true;
-          guns.flash.position.copy(mz);
-          guns.flash.scale.setScalar(0.3);
-        }
-      // the van's blue already on the snow at the end
-      if (t > 2.3 * B) S.wash.place((a, b) => S.gb(a, b), P[0] - cx * 9, P[1] - cz * 9, polYaw, t, smooth((t - 2.3 * B) / 0.2));
-      // in front of him, a little low: the gun up against the sky, the club behind
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-      const [rx, rz] = rightOf(fx, fz);
-      const cp = V(P[0] + fx * 2.4 + rx * 0.9, 0, P[1] + fz * 2.4 + rz * 0.9);
-      cp.y = hy + 1.0;
-      S.aim(cp, V(P[0] + rx * 0.15, hy + 1.75, P[1] + rz * 0.15), 50, 0.3);
-      for (const s of shotsT) shake(t, s, 0.03);
-      return S.focus.set(P[0], hy, P[1]);
-    }, (t) => ({ tint: "#fff3d0", tintA: shotsT.some((s) => t >= s && t < s + 0.045) ? 0.1 : 0 }));
+    add(
+      "pistol",
+      3,
+      23.9,
+      WX({ snow: 0.35, cloud: 0.5 }),
+      (t) => {
+        const hy = gy(P[0], P[1]);
+        idlePose(p, t, 0, 2);
+        gunPose(p, "pistol", 0.9);
+        drunkOverlay(p, 0.5, t, 1);
+        let kick = 0;
+        for (const s of shotsT) if (t > s) kick = Math.max(kick, Math.exp(-(t - s) * 10));
+        p.shR += 0.25 * kick;
+        p.shL += 0.25 * kick;
+        p.expr = 1;
+        cast.add(P[0], hy, P[1], yaw, p, hero);
+        H.set(P[0], hy, P[1], yaw, p, hero);
+        H.hold(guns.pistol, true);
+        for (const s of shotsT)
+          if (t >= s && t < s + 0.05) {
+            guns.muzzle(guns.pistol, mz);
+            guns.flash.visible = true;
+            guns.flash.position.copy(mz);
+            guns.flash.scale.setScalar(0.3);
+          }
+        // the van's blue already on the snow at the end
+        if (t > 2.3 * B) S.wash.place((a, b) => S.gb(a, b), P[0] - cx * 9, P[1] - cz * 9, polYaw, t, smooth((t - 2.3 * B) / 0.2));
+        // in front of him, a little low: the gun up against the sky, the club behind
+        const fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw);
+        const [rx, rz] = rightOf(fx, fz);
+        const cp = V(P[0] + fx * 2.4 + rx * 0.9, 0, P[1] + fz * 2.4 + rz * 0.9);
+        cp.y = hy + 1.0;
+        S.aim(cp, V(P[0] + rx * 0.15, hy + 1.75, P[1] + rz * 0.15), 50, 0.3);
+        for (const s of shotsT) shake(t, s, 0.03);
+        return S.focus.set(P[0], hy, P[1]);
+      },
+      (t) => ({ tint: "#fff3d0", tintA: shotsT.some((s) => t >= s && t < s + 0.045) ? 0.1 : 0 }),
+    );
     const s0 = T0() - 3 * B;
     for (const s of shotsT) k.game(s0 + s, "gunshot", 0.9, { variant: 0, pitch: 1.25, duck: [0.15, 0.6] });
     k.game(s0 + 2 * B + 0.3, "shotEcho", 0.8);
@@ -948,7 +1046,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
       police(t);
       // walked towards the van after the cuffs
       const w = t > tCuff + 0.15 ? 1.4 * (t - tCuff - 0.15) : 0;
-      const hx = P[0] - cx * w, hz = P[1] - cz * w;
+      const hx = P[0] - cx * w,
+        hz = P[1] - cz * w;
       const hy = gy(hx, hz);
       idlePose(p, t, 0, 2);
       if (w > 0) walkPose(p, stridePhase(w, 1.4), 1.4);
@@ -960,7 +1059,8 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
         const [rx, rz] = rightOf(-cx, -cz);
         // they come in from the van and take an arm each
         const inK = smooth(t / 0.55);
-        const ex = hx + rx * s * 0.55 + cx * lerp(-2.5 - i, 0.25, inK) * 1, ez = hz + rz * s * 0.55 + cz * lerp(-2.5 - i, 0.25, inK);
+        const ex = hx + rx * s * 0.55 + cx * lerp(-2.5 - i, 0.25, inK) * 1,
+          ez = hz + rz * s * 0.55 + cz * lerp(-2.5 - i, 0.25, inK);
         if (inK < 1) walkPose(p, stridePhase(inK * 3, 2.5), 2.5);
         else if (w > 0) walkPose(p, stridePhase(w, 1.4), 1.4);
         else idlePose(p, t, 0, 7 + i);
@@ -1002,12 +1102,14 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
   // ---------------------------------------------------------------- the forest spot (deterministic search)
   function forestSpot(): { hp: Pt; fw: Pt; tree: [number, number, number] } {
     const F = forestRegistry.current;
-    const vx = k.village.x, vz = k.village.z;
+    const vx = k.village.x,
+      vz = k.village.z;
     if (F) {
       for (let r = 520; r < 1900; r += 45)
         for (let a = 0; a < 32; a++) {
           const ang = (a / 32) * Math.PI * 2 + r * 0.013;
-          const x = vx + Math.cos(ang) * r, z = vz + Math.sin(ang) * r;
+          const x = vx + Math.cos(ang) * r,
+            z = vz + Math.sin(ang) * r;
           const dn = F.densityAt(x, z);
           if (dn < 0.5 || dn > 0.97) continue;
           if (world.isOnRoad(x, z) || world.pisteAt(x, z) || lakeAt(f, x, z) || Math.abs(x) > 2500 || Math.abs(z) > 2500) continue;
@@ -1017,32 +1119,41 @@ export function buildMayhem(S: Stage, k: MayhemCtx): void {
           for (const cand of tr) {
             const dd = Math.hypot(cand[0] - x, cand[1] - z);
             if (dd < 13 || dd > 21 || cand[2] < 7) continue;
-            const dx = (cand[0] - x) / dd, dz = (cand[1] - z) / dd;
+            const dx = (cand[0] - x) / dd,
+              dz = (cand[1] - z) / dd;
             const [rx, rz] = rightOf(dx, dz);
             // a clear line to it, and behind him (the moose run, the camera)
             const clear = tr.every(([tx, tz]) => {
               if (tx === cand[0] && tz === cand[1]) return true;
-              const ux = tx - x, uz = tz - z;
-              const s = ux * dx + uz * dz, lat = Math.abs(ux * rx + uz * rz);
+              const ux = tx - x,
+                uz = tz - z;
+              const s = ux * dx + uz * dz,
+                lat = Math.abs(ux * rx + uz * rz);
               if (s > -1 && s < dd - 2 && lat < 1.4) return false;
               return true;
             });
             if (!clear) continue;
             let bad = false;
             F.eachTrunk(x - dx * 9, z - dz * 9, 8, (tx, tz) => {
-              const ux = tx - x, uz = tz - z;
-              const s = ux * dx + uz * dz, lat = Math.abs(ux * rx + uz * rz);
+              const ux = tx - x,
+                uz = tz - z;
+              const s = ux * dx + uz * dz,
+                lat = Math.abs(ux * rx + uz * rz);
               if (s < 0 && s > -9.5 && lat < 1.4) bad = true;
             });
             if (bad) continue;
             // the two camera spots (rifle: behind on his right; moose: on his line, behind) clear of canopies
-            const cams: Pt[] = [[x - dx * 1.4 + rx * 2.5, z - dz * 1.4 + rz * 2.5], [x - dx * 3.5 - rx * 6.5, z - dz * 3.5 - rz * 6.5]];
+            const cams: Pt[] = [
+              [x - dx * 1.4 + rx * 2.5, z - dz * 1.4 + rz * 2.5],
+              [x - dx * 3.5 - rx * 6.5, z - dz * 3.5 - rz * 6.5],
+            ];
             F.eachTrunk(x - dx * 4, z - dz * 4, 12, (tx, tz) => {
               for (const [qx, qz] of cams) if (Math.hypot(tx - qx, tz - qz) < 4.6) bad = true;
             });
             if (bad) continue;
             let maxDh = 0;
-            for (let s = -10; s <= dd; s += 2) maxDh = Math.max(maxDh, Math.abs(gy(x + dx * s, z + dz * s) - gy(x, z) - (s * (gy(x + dx * dd, z + dz * dd) - gy(x, z))) / dd));
+            for (let s = -10; s <= dd; s += 2)
+              maxDh = Math.max(maxDh, Math.abs(gy(x + dx * s, z + dz * s) - gy(x, z) - (s * (gy(x + dx * dd, z + dz * dd) - gy(x, z))) / dd));
             const slope = Math.abs(gy(x + dx * 4, z + dz * 4) - gy(x - dx * 4, z - dz * 4)) / 8;
             if (maxDh > 1.2 || slope > 0.12) continue;
             S.info.push(`forest spot ${Math.round(x)},${Math.round(z)} density ${dn.toFixed(2)} tree ${dd.toFixed(1)} m h ${cand[2].toFixed(1)}`);

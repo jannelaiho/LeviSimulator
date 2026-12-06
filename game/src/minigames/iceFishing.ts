@@ -62,7 +62,13 @@ const JUNK = ["an old rubber boot", "a frozen mitten (left)", "a Koff can from 1
 
 const BIG_LINES = ["Ohhoh! Iso kala!", "Now THAT is a fish!", "Perkele, what a monster!", "Photo! Somebody take a photo!", "I've sat here 30 years for that."];
 const SMALL_LINES = ["Pikkunen. Throw it back… or don't.", "Bait-sized. Nice.", "Cute fish.", "Ahven is ahven.", "Soup fish!"];
-const AMBIENT = ["Nothing for three hours. Perfect day.", "Shh. You'll scare them.", "Coffee? It's mostly kossu.", "Pilkki needs patience. And kossu.", "The ahven are deep today."];
+const AMBIENT = [
+  "Nothing for three hours. Perfect day.",
+  "Shh. You'll scare them.",
+  "Coffee? It's mostly kossu.",
+  "Pilkki needs patience. And kossu.",
+  "The ahven are deep today.",
+];
 
 function holeGroup(y: number): THREE.Group {
   const g = new THREE.Group();
@@ -82,7 +88,15 @@ const RING_GEO = new THREE.RingGeometry(0.1, 0.24, 18).rotateX(-Math.PI / 2);
 const SHAV_GEO = new THREE.RingGeometry(0.2, 0.55, 22).rotateX(-Math.PI / 2);
 const WATER_MAT = new THREE.MeshLambertMaterial({ color: 0x0a1822, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
 const SLUSH_MAT = new THREE.MeshLambertMaterial({ color: 0xaebfcc, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-const SHAV_MAT = new THREE.MeshLambertMaterial({ color: 0xf4f8ff, transparent: true, opacity: 0.8, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+const SHAV_MAT = new THREE.MeshLambertMaterial({
+  color: 0xf4f8ff,
+  transparent: true,
+  opacity: 0.8,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -4,
+  polygonOffsetUnits: -4,
+});
 const BUCKET_MAT = new THREE.MeshLambertMaterial({ color: 0xc23a2a });
 
 function rodModel(): THREE.Group {
@@ -107,7 +121,15 @@ function bucketMesh(): THREE.Mesh {
   return m;
 }
 
-const FISH_COL: Record<FishSpecies, number> = { ahven: 0x6f8a3a, hauki: 0x5a7040, siika: 0xc8ccd0, made: 0x5a4a32, harjus: 0x8a8ea8, nieria: 0xc0603a, kultaahven: 0xffc830 };
+const FISH_COL: Record<FishSpecies, number> = {
+  ahven: 0x6f8a3a,
+  hauki: 0x5a7040,
+  siika: 0xc8ccd0,
+  made: 0x5a4a32,
+  harjus: 0x8a8ea8,
+  nieria: 0xc0603a,
+  kultaahven: 0xffc830,
+};
 
 function fishMesh(sp: FishSpecies, kg: number): THREE.Group {
   const g = new THREE.Group();
@@ -192,9 +214,11 @@ export class IceFishing implements Minigame {
       this.shavings.push({ m, vx: 0, vy: 0, vz: 0, t: 9 });
     }
     this.hut = this.site();
-    if (this.hut) { // (solid2) the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
+    if (this.hut) {
+      // (solid2) the 2.4 x 2 m body blocks walkers, skiers and snowmobiles (on-foot only if there is no placement API)
       const pl = (this.c.world as { placement?: { addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number): void } }).placement;
-      if (pl) pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // (climb) its roof: 2.2 m
+      if (pl)
+        pl.addBox(this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw, 2.2); // (climb) its roof: 2.2 m
       else setThinSolids("iceFishingHut", [this.hut.x, this.hut.z, 1.2, 1.0, this.hut.yaw], [this.hut.y, 2.2]); // (climb) heights
     }
     this.registerActions();
@@ -238,23 +262,33 @@ export class IceFishing implements Minigame {
     // the hut: towards the nearest shore if possible (people walk in from there)
     let hut: { x: number; z: number; y: number; yaw: number } | null = null;
     for (let k = 0; k < 60 && !hut; k++) {
-      const a = k * 0.83, d = 9 + (k % 5) * 2;
-      const x = camp.x + Math.cos(a) * d, z = camp.z + Math.sin(a) * d;
+      const a = k * 0.83,
+        d = 9 + (k % 5) * 2;
+      const x = camp.x + Math.cos(a) * d,
+        z = camp.z + Math.sin(a) * d;
       if (!free(x, z, 25, taken)) continue;
       hut = { x, z, y, yaw: Math.atan2(camp.x - x, camp.z - z) };
     }
     if (!hut) return null;
     taken.push([hut.x, hut.z, 5]);
     this.group.add(this.hutModel(hut.x, y, hut.z, hut.yaw));
-    this.pekka = { look: makeLook(new Rng(77), "local"), x: hut.x + Math.sin(hut.yaw) * 1.6 + Math.cos(hut.yaw) * 1.1, z: hut.z + Math.cos(hut.yaw) * 1.6 - Math.sin(hut.yaw) * 1.1, yaw: hut.yaw };
+    this.pekka = {
+      look: makeLook(new Rng(77), "local"),
+      x: hut.x + Math.sin(hut.yaw) * 1.6 + Math.cos(hut.yaw) * 1.1,
+      z: hut.z + Math.cos(hut.yaw) * 1.6 - Math.sin(hut.yaw) * 1.1,
+      yaw: hut.yaw,
+    };
     // NPC ice fishers on buckets (static: they are there from the start, never pop in)
     for (let k = 0; k < 80 && this.fishers.length < 4; k++) {
-      const a = r.next() * TAU, d = 7 + r.next() * 16;
-      const x = camp.x + Math.cos(a) * d, z = camp.z + Math.sin(a) * d;
+      const a = r.next() * TAU,
+        d = 7 + r.next() * 16;
+      const x = camp.x + Math.cos(a) * d,
+        z = camp.z + Math.sin(a) * d;
       if (!free(x, z, 22, taken)) continue;
       taken.push([x, z, 5]);
       const yaw = r.next() * TAU;
-      const hx = x - Math.sin(yaw) * SIT_DIST, hz = z - Math.cos(yaw) * SIT_DIST;
+      const hx = x - Math.sin(yaw) * SIT_DIST,
+        hz = z - Math.cos(yaw) * SIT_DIST;
       const hg = holeGroup(y);
       hg.position.x = hx;
       hg.position.z = hz;
@@ -367,7 +401,16 @@ export class IceFishing implements Minigame {
         const m = minigamesOf(s);
         if (!m.pilkki || !m.auger) cmds.push({ type: "minigame", cmd: { a: "buyGear" } });
         else if (m.cooler.length) cmds.push({ type: "minigame", cmd: { a: "sell", where: "hut" } });
-        else this.pekkaSay(pickR(["Tap on the beat. Fish like a steady rhythm. Like Finnish tango.", "Small twitch is a nibble. Big dip — STRIKE!", "When the line screams, let go. When it's slack, reel.", "Ice is thinner near the shore and the river mouth. Don't be a statistic.", "Golden perch? Legend. My grandfather saw one. He was very drunk."]));
+        else
+          this.pekkaSay(
+            pickR([
+              "Tap on the beat. Fish like a steady rhythm. Like Finnish tango.",
+              "Small twitch is a nibble. Big dip — STRIKE!",
+              "When the line screams, let go. When it's slack, reel.",
+              "Ice is thinner near the shore and the river mouth. Don't be a statistic.",
+              "Golden perch? Legend. My grandfather saw one. He was very drunk.",
+            ]),
+          );
       },
     });
     registerAction({
@@ -490,7 +533,8 @@ export class IceFishing implements Minigame {
   private drillSpot(s: SimState): { ok: boolean; why: string; x: number; z: number; y: number } | null {
     const p = s.player;
     const f = this.c.world.features;
-    const x = p.x - Math.sin(p.yaw) * SIT_DIST, z = p.z - Math.cos(p.yaw) * SIT_DIST;
+    const x = p.x - Math.sin(p.yaw) * SIT_DIST,
+      z = p.z - Math.cos(p.yaw) * SIT_DIST;
     const L = lakeAt(f, x, z);
     if (!L) return null;
     const out = { ok: false, why: "", x, z, y: L.lake.level };
@@ -517,7 +561,8 @@ export class IceFishing implements Minigame {
 
   private sitAt(s: SimState, h: { x: number; z: number; y: number; own: Hole | null }): void {
     const p = s.player;
-    let dx = h.x - p.x, dz = h.z - p.z;
+    let dx = h.x - p.x,
+      dz = h.z - p.z;
     const d = Math.hypot(dx, dz) || 1;
     dx /= d;
     dz /= d;
@@ -532,7 +577,8 @@ export class IceFishing implements Minigame {
 
   private begin(_s: SimState): void {
     this.ui.el.classList.add("show");
-    this.ui.help.innerHTML = "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up";
+    this.ui.help.innerHTML =
+      "Tap <b>W</b>/<b>Space</b> on the beat to jig · strike on a <b>big dip</b> · hold to reel, release when it strains · <b>Esc</b> stand up";
     this.c.rig.dist = 3.4;
   }
 
@@ -796,7 +842,8 @@ export class IceFishing implements Minigame {
   private shaving(x: number, y: number, z: number): void {
     const sh = this.shavings.find((q) => q.t > 1.2);
     if (!sh) return;
-    const a = Math.random() * TAU, sp = rnd(0.4, 1.3);
+    const a = Math.random() * TAU,
+      sp = rnd(0.4, 1.3);
     sh.m.position.set(x, y + 0.06, z);
     sh.vx = Math.cos(a) * sp;
     sh.vz = Math.sin(a) * sp;
@@ -846,7 +893,8 @@ export class IceFishing implements Minigame {
     this.group.visible = !!near || this.active;
     if (!near) return;
     for (const f of this.fishers) {
-      const fx = -Math.sin(f.yaw), fz = -Math.cos(f.yaw);
+      const fx = -Math.sin(f.yaw),
+        fz = -Math.cos(f.yaw);
       f.rod.position.set(f.x + fx * 0.36 + Math.cos(f.yaw) * 0.08, f.y + 0.6, f.z + fz * 0.36 - Math.sin(f.yaw) * 0.08);
       f.rod.rotation.y = f.yaw;
       const jig = Math.max(0, Math.sin(time * 6.5 + f.seed)) ** 6;
@@ -862,8 +910,10 @@ export class IceFishing implements Minigame {
 
   private place3D(s: SimState, now: number): void {
     const p = s.player;
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    const rx = Math.cos(p.yaw),
+      rz = -Math.sin(p.yaw);
     const y = this.hole?.y ?? p.y;
     this.bucket.position.set(p.x, y + 0.21, p.z);
     this.bucket.visible = this.phase !== "drill";
@@ -945,10 +995,12 @@ export class IceFishing implements Minigame {
   // ------------------------------------------------------------------ overlay
   private draw(now: number): void {
     const g = this.ui.g;
-    const W = 340, H = 190;
+    const W = 340,
+      H = 190;
     g.clearRect(0, 0, W, H);
     // --- cross-section (left)
-    const sx = 0, sw = 160;
+    const sx = 0,
+      sw = 160;
     const wg = g.createLinearGradient(0, 22, 0, H);
     wg.addColorStop(0, "#1d4a6e");
     wg.addColorStop(1, "#051424");
@@ -1006,12 +1058,13 @@ export class IceFishing implements Minigame {
       }
     }
     // --- right side: beat track, meters
-    const rx = 176, rw = 156;
+    const rx = 176,
+      rw = 156;
     g.textAlign = "left";
     g.font = "11px sans-serif";
     g.fillStyle = "#cfe0f0";
     g.fillText("JIG ON THE BEAT", rx, 12);
-    const ph = (((now - this.beat0) % BEAT) + BEAT) % BEAT / BEAT;
+    const ph = ((((now - this.beat0) % BEAT) + BEAT) % BEAT) / BEAT;
     g.fillStyle = "#1a2638";
     g.fillRect(rx, 18, rw, 14);
     const zw = (BEAT_WIN / BEAT) * rw;
@@ -1054,7 +1107,9 @@ export class IceFishing implements Minigame {
       this.flashT > 0
         ? this.flash
         : this.phase === "reel"
-          ? this.reeling ? "Reeling…" : "Let it run…"
+          ? this.reeling
+            ? "Reeling…"
+            : "Let it run…"
           : this.phase === "drill"
             ? "Drilling…"
             : `Cooler: ${m?.cooler.length ?? 0} fish${m?.cooler.length ? ` (€${coolerValue(m, "kitchen")} at a restaurant)` : ""}`;

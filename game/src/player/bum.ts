@@ -19,7 +19,27 @@ import { isSmoker, smokeClock, smokingPose } from "../npc/smoking"; // (bum2) th
 import { cueHand } from "../hands/cue";
 
 /** roles you can ask at all (kids, animals, drivers, a shot animal: never) */
-const ASKABLE = new Set<Role>(["local", "tourist", "drunk", "instructor", "skier", "boarder", "liftop", "partier", "bartender", "hunter", "herder", "guide", "snowshoer", "photographer", "camper", "lost", "police", "patrol", "bouncer"]);
+const ASKABLE = new Set<Role>([
+  "local",
+  "tourist",
+  "drunk",
+  "instructor",
+  "skier",
+  "boarder",
+  "liftop",
+  "partier",
+  "bartender",
+  "hunter",
+  "herder",
+  "guide",
+  "snowshoer",
+  "photographer",
+  "camper",
+  "lost",
+  "police",
+  "patrol",
+  "bouncer",
+]);
 /** roles that are never smokers here (they refuse in their own words, sim/bum.ts) */
 const NEVER_SMOKE = new Set<Role>(["police", "patrol", "bouncer", "instructor", "liftop"]);
 /** real seconds between two "can I bum one?" asks from NPCs (plus a random wait) */
@@ -98,14 +118,17 @@ export class Bum {
         c.push({ type: "carry", cmd: { a: "giveCig" } });
         cueHand({ kind: "give", item: "cig", body: a });
         this.asker = null;
-        this.say(a, pickOne(["\"Kiitos! You're a legend.\"", "\"Oh, thank you. Next one's on me. (It won't be.)\"", "\"Kiitos. Smoking area friends for life.\""]));
+        this.say(
+          a,
+          pickOne(['"Kiitos! You\'re a legend."', "\"Oh, thank you. Next one's on me. (It won't be.)\"", '"Kiitos. Smoking area friends for life."']),
+        );
       },
       holdLabel: (s) => (this.asking(s) ? "say no" : null),
       hold: (s) => {
         const a = this.asking(s);
         if (!a) return;
         this.asker = null;
-        this.say(a, pickOne(["\"Fair enough. Eleven euros a pack, I get it.\"", "\"No worries.\" They ask the next person.", "\"Ok, ok.\""]));
+        this.say(a, pickOne(['"Fair enough. Eleven euros a pack, I get it."', '"No worries." They ask the next person.', '"Ok, ok."']));
       },
       aim: (s) => {
         const a = this.asking(s);
@@ -144,7 +167,18 @@ export class Bum {
     if (!b.role || !ASKABLE.has(b.role) || b.kind === "kid" || s.interior) return false;
     this.asked = b;
     b.onTalk?.(s.player.x, s.player.z);
-    commands.push({ type: "carry", cmd: { a: "bum", who: this.idOf(b), role: b.role, smoker: this.smoker(b), drunk: b.drunk ?? (b.role === "drunk" ? 0.8 : b.role === "partier" ? 0.4 : 0), bar: this.atBar(b.x, b.z), lit: this.smokingNow(b) } });
+    commands.push({
+      type: "carry",
+      cmd: {
+        a: "bum",
+        who: this.idOf(b),
+        role: b.role,
+        smoker: this.smoker(b),
+        drunk: b.drunk ?? (b.role === "drunk" ? 0.8 : b.role === "partier" ? 0.4 : 0),
+        bar: this.atBar(b.x, b.z),
+        lit: this.smokingNow(b),
+      },
+    });
     return true;
   }
 
@@ -166,7 +200,8 @@ export class Bum {
     const p = s.player;
     const c = s.carry;
     if (!c?.smoke || c.cigs <= 0 || s.interior || p.mode !== "walk" || (!force && !this.atBar(p.x, p.z, 20))) return false;
-    let best: Body | null = null, bd = 4;
+    let best: Body | null = null,
+      bd = 4;
     for (const b of this.o.npcs.bodies) {
       // only someone who can stop and wait for the answer
       if (!b.role || !ASKABLE.has(b.role) || NEVER_SMOKE.has(b.role) || b.kind === "kid" || b.fight || !b.holdTalk) continue;
@@ -179,7 +214,14 @@ export class Bum {
     if (!best) return false;
     this.asker = { b: best, until: performance.now() / 1000 + 9 };
     best.onTalk?.(p.x, p.z);
-    this.say(best, pickOne(["\"Hey… could I bum one off you?\"", "\"Sorry, do you have a spare cigarette? I'll pay you back. In spirit.\"", "\"Psst. One cigarette? Mine froze.\""]));
+    this.say(
+      best,
+      pickOne([
+        '"Hey… could I bum one off you?"',
+        '"Sorry, do you have a spare cigarette? I\'ll pay you back. In spirit."',
+        '"Psst. One cigarette? Mine froze."',
+      ]),
+    );
     return true;
   }
 

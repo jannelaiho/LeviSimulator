@@ -54,7 +54,8 @@ export function cleanDetail(raw: unknown): string {
 /** "87.3 km/h", "412.5 kg", "2:07.4" (unit "time" = seconds shown as m:ss) */
 export function fmtScore(def: BoardDef, v: number, unit = true): string {
   if (def.unit === "time") {
-    const m = Math.floor(v / 60), s = v - m * 60;
+    const m = Math.floor(v / 60),
+      s = v - m * 60;
     return `${m}:${s < 10 ? "0" : ""}${s.toFixed(def.digits ?? 0)}`;
   }
   const n = v.toFixed(def.digits ?? 0);
@@ -67,7 +68,16 @@ const TZ = "Europe/Helsinki";
 let fmt: Intl.DateTimeFormat | null = null;
 /** Wall clock in Levi for a UTC ms timestamp. */
 function local(ms: number): { y: number; mo: number; d: number; secs: number } {
-  fmt ??= new Intl.DateTimeFormat("en-GB", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" });
+  fmt ??= new Intl.DateTimeFormat("en-GB", {
+    timeZone: TZ,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
   const p: Record<string, number> = {};
   for (const x of fmt.formatToParts(new Date(ms))) if (x.type !== "literal") p[x.type] = Number(x.value);
   return { y: p.year, mo: p.month, d: p.day, secs: (p.hour % 24) * 3600 + p.minute * 60 + p.second };

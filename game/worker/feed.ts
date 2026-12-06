@@ -127,7 +127,8 @@ export class Feed extends DurableObject<Env> {
     const room = cleanRoom(url.searchParams.get("room"));
     if (room) this.sql.exec(`INSERT INTO rooms(name, t) VALUES(?, ?) ON CONFLICT(name) DO UPDATE SET t = excluded.t`, room, now);
 
-    if (path === "/" && req.method === "GET") return this.list(who, Number(url.searchParams.get("before")) || 0, Number(url.searchParams.get("n")) || FEED_PAGE);
+    if (path === "/" && req.method === "GET")
+      return this.list(who, Number(url.searchParams.get("before")) || 0, Number(url.searchParams.get("n")) || FEED_PAGE);
     if (path === "/" && req.method === "POST") return this.post(req, who, now);
     if (path === "/debug/fill" && req.method === "POST") return this.debugFill(Math.min(400, Number(url.searchParams.get("n")) || 0), who, now);
 
@@ -180,7 +181,9 @@ export class Feed extends DurableObject<Env> {
     const r = this.sql.exec<Row>(`SELECT img FROM posts WHERE id = ? AND hidden = 0`, id).toArray()[0];
     if (!r) return new Response("Not found", { status: 404, headers: { "cache-control": "public, max-age=300" } });
     // ids are never reused (AUTOINCREMENT), so a long browser cache is safe; one day keeps hidden posts from lingering forever
-    return new Response(r.img as ArrayBuffer, { headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } });
+    return new Response(r.img as ArrayBuffer, {
+      headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" },
+    });
   }
 
   private list(who: string, before: number, n: number): Response {
@@ -192,13 +195,27 @@ export class Feed extends DurableObject<Env> {
          FROM posts p
          WHERE p.hidden = 0 AND (? = 0 OR p.id < ?) AND NOT EXISTS(SELECT 1 FROM flags f WHERE f.post = p.id AND f.who = ?)
          ORDER BY p.id DESC LIMIT ?`,
-        who, who, before, before, who, lim + 1,
+        who,
+        who,
+        before,
+        before,
+        who,
+        lim + 1,
       )
       .toArray();
     const more = rows.length > lim;
     const posts: FeedPost[] = rows.slice(0, lim).map((r) => ({
-      id: Number(r.id), ts: Number(r.ts), nick: String(r.nick), col: Number(r.col), cap: String(r.cap), filter: String(r.filter),
-      place: String(r.place), gtime: String(r.gtime), likes: Number(r.likes), liked: !!r.liked, mine: !!r.mine,
+      id: Number(r.id),
+      ts: Number(r.ts),
+      nick: String(r.nick),
+      col: Number(r.col),
+      cap: String(r.cap),
+      filter: String(r.filter),
+      place: String(r.place),
+      gtime: String(r.gtime),
+      likes: Number(r.likes),
+      liked: !!r.liked,
+      mine: !!r.mine,
     }));
     return json({ posts, more, cap: FEED_CAP });
   }
@@ -208,12 +225,16 @@ export class Feed extends DurableObject<Env> {
     if (len > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
     // rate limits: per key (stored), per IP (memory only)
     this.sql.exec(`DELETE FROM ratelog WHERE ts < ?`, now - HOUR);
-    const mine = this.sql.exec<Row>(`SELECT ts FROM ratelog WHERE who = ? ORDER BY ts DESC`, who).toArray().map((r) => Number(r.ts));
+    const mine = this.sql
+      .exec<Row>(`SELECT ts FROM ratelog WHERE who = ? ORDER BY ts DESC`, who)
+      .toArray()
+      .map((r) => Number(r.ts));
     if (mine.length && now - mine[0] < FEED_MIN_GAP_MS) return err(429, `One post every ${FEED_MIN_GAP_MS / 1000} s. Admire the last one a bit.`);
     if (mine.length >= FEED_PER_HOUR) return err(429, `That's ${FEED_PER_HOUR} posts this hour. The fell needs a break.`);
     const ip = req.headers.get("cf-connecting-ip") ?? "local";
     const ipl = (this.ipLog.get(ip) ?? []).filter((t) => now - t < HOUR);
-    if ((ipl.length && now - ipl[ipl.length - 1] < IP_MIN_GAP_MS) || ipl.length >= IP_PER_HOUR) return err(429, "Lots of posts from your network. Try again in a bit.");
+    if ((ipl.length && now - ipl[ipl.length - 1] < IP_MIN_GAP_MS) || ipl.length >= IP_PER_HOUR)
+      return err(429, "Lots of posts from your network. Try again in a bit.");
 
     let body: Record<string, unknown>;
     try {
@@ -227,7 +248,8 @@ export class Feed extends DurableObject<Env> {
     if (!img) return err(400, "No photo");
     if (img.length > FEED_IMG_MAX) return err(413, "That photo is too big.");
     const sz = jpegSize(img);
-    if (!sz || sz.w < FEED_IMG_MIN_SIDE || sz.h < FEED_IMG_MIN_SIDE || sz.w > FEED_IMG_MAX_SIDE || sz.h > FEED_IMG_MAX_SIDE) return err(400, "Only Frostagram snaps can be posted.");
+    if (!sz || sz.w < FEED_IMG_MIN_SIDE || sz.h < FEED_IMG_MIN_SIDE || sz.w > FEED_IMG_MAX_SIDE || sz.h > FEED_IMG_MAX_SIDE)
+      return err(400, "Only Frostagram snaps can be posted.");
     const nick = cleanNick(body.nick) || "Tourist";
     const col = typeof body.col === "number" && Number.isInteger(body.col) && body.col >= 0 && body.col <= 0xffffff ? body.col : 0x888888;
     const cap = cleanCaption(body.cap);
@@ -236,7 +258,18 @@ export class Feed extends DurableObject<Env> {
     const gtime = cleanShort(body.gtime, FEED_GTIME_MAX);
 
     const buf = img.buffer.slice(img.byteOffset, img.byteOffset + img.byteLength) as ArrayBuffer;
-    this.sql.exec(`INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`, now, who, nick, col, cap, filter, place, gtime, buf);
+    this.sql.exec(
+      `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      now,
+      who,
+      nick,
+      col,
+      cap,
+      filter,
+      place,
+      gtime,
+      buf,
+    );
     const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
     this.sql.exec(`INSERT INTO ratelog(who, ts) VALUES(?, ?)`, who, now);
     ipl.push(now);
@@ -276,7 +309,12 @@ export class Feed extends DurableObject<Env> {
     const body = JSON.stringify(["F", ...m]);
     for (const r of rooms) {
       const stub = this.env.ROOMS.get(this.env.ROOMS.idFromName(String(r.name)));
-      this.ctx.waitUntil(stub.fetch("https://room/feed-notify", { method: "POST", body }).then(() => {}, () => {}));
+      this.ctx.waitUntil(
+        stub.fetch("https://room/feed-notify", { method: "POST", body }).then(
+          () => {},
+          () => {},
+        ),
+      );
     }
   }
 
@@ -285,7 +323,18 @@ export class Feed extends DurableObject<Env> {
     if ((this.env as unknown as { FEED_DEBUG?: string }).FEED_DEBUG !== "1") return err(404, "Not found");
     const img = tinyJpeg();
     for (let i = 0; i < n; i++)
-      this.sql.exec(`INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`, now + i, "robot:" + who, "FillBot", 0x3366cc, `fill #${i + 1}`, "Raw", "Debugville", "Day 1 · 12:00", img);
+      this.sql.exec(
+        `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        now + i,
+        "robot:" + who,
+        "FillBot",
+        0x3366cc,
+        `fill #${i + 1}`,
+        "Raw",
+        "Debugville",
+        "Day 1 · 12:00",
+        img,
+      );
     this.rotate();
     const st = this.sql.exec<Row>(`SELECT COUNT(*) AS n, MIN(id) AS lo, MAX(id) AS hi FROM posts`).one();
     return json({ count: Number(st.n), minId: Number(st.lo), maxId: Number(st.hi), dbBytes: this.sql.databaseSize });

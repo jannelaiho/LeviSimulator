@@ -30,7 +30,23 @@ interface Note {
 }
 
 const LANE_KEYS: Record<string, number> = { ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3, KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3 };
-const SWALLOW = new Set(["ArrowLeft", "ArrowDown", "ArrowUp", "ArrowRight", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyW", "KeyA", "KeyS", "Space", "KeyE", "KeyQ", "Escape"]);
+const SWALLOW = new Set([
+  "ArrowLeft",
+  "ArrowDown",
+  "ArrowUp",
+  "ArrowRight",
+  "KeyD",
+  "KeyF",
+  "KeyJ",
+  "KeyK",
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "Space",
+  "KeyE",
+  "KeyQ",
+  "Escape",
+]);
 const LANE_COL = ["#ff4fa3", "#4fd8ff", "#7dff6a", "#ffd21a"];
 const LANE_GLYPH = ["←", "↓", "↑", "→"];
 const BEATS_PER_LINE = 8;
@@ -72,7 +88,8 @@ export function karaokeStage(world: World, v: VenueData): { x: number; z: number
   if (b) {
     const pts = b.points;
     for (let i = 0; i < pts.length; i++) {
-      const p = pts[i], q = pts[(i + 1) % pts.length];
+      const p = pts[i],
+        q = pts[(i + 1) % pts.length];
       area += p[0] * q[1] - q[0] * p[1];
     }
     area = Math.abs(area) / 2;
@@ -223,7 +240,8 @@ export class KaraokeGame {
   /** Lane key pressed. */
   press(lane: number): void {
     const t = this.now() - this.t0;
-    let best: Note | null = null, bd = WIN;
+    let best: Note | null = null,
+      bd = WIN;
     for (const n of this.notes) {
       if (n.hit !== 0 || n.lane !== lane) continue;
       const d = Math.abs(n.t - t);
@@ -294,11 +312,14 @@ export class KaraokeGame {
     const li = Math.max(0, Math.min(song.lyrics.length - 1, Math.floor((t / this.beat - COUNT_IN + 0.5) / BEATS_PER_LINE)));
     const words = song.lyrics[li].split(" ");
     const sung = this.notes.filter((n) => n.line === li && n.t <= t + 0.05).length;
-    const ly = t < COUNT_IN * this.beat ? `${Math.max(1, Math.ceil(COUNT_IN - t / this.beat))}…` : words.map((w, i) => (i < sung ? `<span class="on">${esc(w)}</span>` : esc(w))).join(" ");
+    const ly =
+      t < COUNT_IN * this.beat
+        ? `${Math.max(1, Math.ceil(COUNT_IN - t / this.beat))}…`
+        : words.map((w, i) => (i < sung ? `<span class="on">${esc(w)}</span>` : esc(w))).join(" ");
     if (ly !== this.lastLy) {
       this.lastLy = ly;
       this.lyEl.innerHTML = ly;
-      this.ly2El.textContent = t < COUNT_IN * this.beat ? song.lyrics[0] : song.lyrics[li + 1] ?? "";
+      this.ly2El.textContent = t < COUNT_IN * this.beat ? song.lyrics[0] : (song.lyrics[li + 1] ?? "");
     }
     this.scoreEl.innerHTML = `Score <b>${this.pts}</b> · combo <b>${this.combo}</b>`;
     this.draw(t);
@@ -306,11 +327,15 @@ export class KaraokeGame {
   }
 
   private draw(t: number): void {
-    const g = this.g, W = this.cv.width, H = this.cv.height;
+    const g = this.g,
+      W = this.cv.width,
+      H = this.cv.height;
     g.clearRect(0, 0, W, H);
-    const lw = 84, x0 = (W - lw * 4) / 2, hitY = H - 38;
+    const lw = 84,
+      x0 = (W - lw * 4) / 2,
+      hitY = H - 38;
     // beat pulse
-    const ph = ((t / this.beat) % 1 + 1) % 1;
+    const ph = (((t / this.beat) % 1) + 1) % 1;
     g.fillStyle = `rgba(255,79,163,${0.12 * (1 - ph)})`;
     g.fillRect(0, 0, W, H);
     for (let l = 0; l < 4; l++) {

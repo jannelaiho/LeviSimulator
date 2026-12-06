@@ -45,7 +45,8 @@ function benches(): void {
   for (const k of props.knockables()) {
     if (k.kind !== "bench") continue;
     // bench front = its local +z; a sitter faces that way (yaw + π), hips a little behind the middle
-    const fx = Math.sin(k.yaw), fz = Math.cos(k.yaw);
+    const fx = Math.sin(k.yaw),
+      fz = Math.cos(k.yaw);
     insert({ key: `b${k.id}`, x: k.x - fx * BENCH.back, z: k.z - fz * BENCH.back, y: k.y, yaw: k.yaw + Math.PI, h: BENCH.h, w: BENCH.w, kid: k.id });
   }
 }
@@ -66,8 +67,10 @@ export function seatsNear(x: number, z: number, r: number, out: SeatSpot[] = [])
   benches();
   out.length = 0;
   const props = propsRegistry.current;
-  const c0x = Math.floor((x - r - 2) / CELL), c1x = Math.floor((x + r + 2) / CELL);
-  const c0z = Math.floor((z - r - 2) / CELL), c1z = Math.floor((z + r + 2) / CELL);
+  const c0x = Math.floor((x - r - 2) / CELL),
+    c1x = Math.floor((x + r + 2) / CELL);
+  const c0z = Math.floor((z - r - 2) / CELL),
+    c1z = Math.floor((z + r + 2) / CELL);
   for (let cz = c0z; cz <= c1z; cz++)
     for (let cx = c0x; cx <= c1x; cx++) {
       const l = cells.get(ckey(cx, cz));
@@ -96,7 +99,8 @@ export function slotAt(s: SeatSpot, i: number): { x: number; z: number } {
 const tmp: SeatSpot[] = [];
 /** Seat height for somebody sitting at (x, z) (remote players), or the usual bench height. */
 export function seatHeightAt(x: number, z: number): number {
-  let best = 0.48, bd = 0.5;
+  let best = 0.48,
+    bd = 0.5;
   for (const s of seatsNear(x, z, 0.5, tmp))
     for (let i = 0, n = slotsOf(s); i < n; i++) {
       const p = slotAt(s, i);

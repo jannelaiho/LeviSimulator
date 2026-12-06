@@ -8,7 +8,7 @@ export const TOUR_IDS: TourId[] = ["husky", "safari", "reindeer", "aurora"];
 
 export const COMPANY = "Lapland Overpromise Safaris";
 export const COMPANY_SHORT = "Overpromise Safaris";
-export const COMPANY_SLOGAN = "\"Nature guarantees nothing. Neither do we.\"";
+export const COMPANY_SLOGAN = '"Nature guarantees nothing. Neither do we."';
 
 export interface TourDef {
   id: TourId;
@@ -26,10 +26,46 @@ export interface TourDef {
 }
 
 export const TOURS: Record<TourId, TourDef> = {
-  husky: { id: "husky", name: "Husky safari", blurb: "drive your own dog team round the forest loop, timed", price: 45, from: 8, to: 20, board: "tours.husky", startLabel: "Husky safari: the kennels" },
-  safari: { id: "safari", name: "Snowmobile safari", blurb: "guided convoy to the lean-to on the lake shore, sausage included", price: 55, from: 8, to: 23, board: "tours.safari", startLabel: "Snowmobile safari: the shed" },
-  reindeer: { id: "reindeer", name: "Reindeer sleigh ride", blurb: "a slow lap in a sleigh, lichen for the herd, hot juice in the kota", price: 30, from: 9, to: 21, board: "tours.reindeer", startLabel: "Reindeer farm: the sleigh" },
-  aurora: { id: "aurora", name: "Aurora hunt", blurb: "out to the dark lake shore to wait for the northern lights", price: 35, from: 17, to: 6, board: "tours.aurora", startLabel: "Aurora hunt: the sled" },
+  husky: {
+    id: "husky",
+    name: "Husky safari",
+    blurb: "drive your own dog team round the forest loop, timed",
+    price: 45,
+    from: 8,
+    to: 20,
+    board: "tours.husky",
+    startLabel: "Husky safari: the kennels",
+  },
+  safari: {
+    id: "safari",
+    name: "Snowmobile safari",
+    blurb: "guided convoy to the lean-to on the lake shore, sausage included",
+    price: 55,
+    from: 8,
+    to: 23,
+    board: "tours.safari",
+    startLabel: "Snowmobile safari: the shed",
+  },
+  reindeer: {
+    id: "reindeer",
+    name: "Reindeer sleigh ride",
+    blurb: "a slow lap in a sleigh, lichen for the herd, hot juice in the kota",
+    price: 30,
+    from: 9,
+    to: 21,
+    board: "tours.reindeer",
+    startLabel: "Reindeer farm: the sleigh",
+  },
+  aurora: {
+    id: "aurora",
+    name: "Aurora hunt",
+    blurb: "out to the dark lake shore to wait for the northern lights",
+    price: 35,
+    from: 17,
+    to: 6,
+    board: "tours.aurora",
+    startLabel: "Aurora hunt: the sled",
+  },
 };
 /** aurora hunt by snowmobile sled instead of the minibus: surcharge */
 export const AURORA_SLED_EXTRA = 15;

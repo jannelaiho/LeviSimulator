@@ -64,7 +64,8 @@ interface Board {
 }
 
 const REACH = 1.5;
-const hh = (m: number) => `${String(Math.floor(((m % 1440) + 1440) % 1440 / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
+const hh = (m: number) =>
+  `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
 
 export class ThingsGlue {
   readonly machines: MachineSpot[] = [];
@@ -84,7 +85,12 @@ export class ThingsGlue {
     o.scene.add(this.view.group);
     this.overlay = new BoardOverlay(o.hudRoot);
     this.registerActions();
-    console.info("[things] machines", this.machines.map((m) => `${m.name} @ ${m.x.toFixed(0)},${m.z.toFixed(0)}`), "boards", this.boards.length);
+    console.info(
+      "[things] machines",
+      this.machines.map((m) => `${m.name} @ ${m.x.toFixed(0)},${m.z.toFixed(0)}`),
+      "boards",
+      this.boards.length,
+    );
   }
 
   // ================================================================ heat
@@ -116,7 +122,8 @@ export class ThingsGlue {
     for (const a of openYardStats.list) {
       const vig = a.vig[0]?.startsWith("cars") ? a.vig.slice(2) : a.vig;
       vig.forEach((v, i) => {
-        const x = a.at[i * 2], z = a.at[i * 2 + 1];
+        const x = a.at[i * 2],
+          z = a.at[i * 2 + 1];
         if (!Number.isFinite(x)) return;
         if (v === "tub") registerHeat({ id: `oy:tub:${x}:${z}`, kind: "tub", x, z, r: 3.0, power: 2.4 });
         else if (v === "board") this.boards.push({ kind: "notice", x, z, name: "Village notice board" });
@@ -157,21 +164,22 @@ export class ThingsGlue {
       for (const r of radii)
         for (let k = 0; k < 24; k++) {
           const a = (k / 24) * Math.PI * 2;
-          const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+          const x = x0 + Math.cos(a) * r,
+            z = z0 + Math.sin(a) * r;
           if (add(kind, name, x, z, Math.atan2(x0 - x, z0 - z))) return true;
         }
       return false;
     };
     /** beside a door, off its path: sideways 2.8-5 m, a little out, facing out */
     const byDoor = (kind: MachineSpot["kind"], name: string, door: [number, number], cx: number, cz: number): boolean => {
-      let ox = door[0] - cx, oz = door[1] - cz;
+      let ox = door[0] - cx,
+        oz = door[1] - cz;
       const l = Math.hypot(ox, oz) || 1;
       ox /= l;
       oz /= l;
       const yaw = Math.atan2(ox, oz);
       for (const side of [3.0, -3.0, 3.8, -3.8, 4.8, -4.8, 6, -6, 7.5, -7.5])
-        for (const out of [0.9, 1.4, 2.0, 2.8])
-          if (add(kind, name, door[0] + ox * out - oz * side, door[1] + oz * out + ox * side, yaw)) return true;
+        for (const out of [0.9, 1.4, 2.0, 2.8]) if (add(kind, name, door[0] + ox * out - oz * side, door[1] + oz * out + ox * side, yaw)) return true;
       return ring(kind, name, door[0] + ox * 2, door[1] + oz * 2, [6, 8, 10]); // the door opens onto a street: across the way, facing it
     };
     const village = f.spawns.find((s) => s.id === "village") ?? f.spawns[0] ?? { x: 0, z: 0 };
@@ -198,26 +206,33 @@ export class ThingsGlue {
     for (const b of bases.slice(0, 2)) ring("vend", `Automaatti · ${b.name} base`, b.x, b.z, [14, 17, 20, 24, 28]);
     const bus = SEATS_DEBUG.list.filter((q) => q.key.startsWith("bus:")).sort((a, b) => dv(a.x, a.z) - dv(b.x, b.z))[0];
     if (bus) {
-      const yaw = bus.yaw - Math.PI, s = Math.sin(yaw), c = Math.cos(yaw);
-      const cx = bus.x + 0.47 * s, cz = bus.z + 0.47 * c;
+      const yaw = bus.yaw - Math.PI,
+        s = Math.sin(yaw),
+        c = Math.cos(yaw);
+      const cx = bus.x + 0.47 * s,
+        cz = bus.z + 0.47 * c;
       let done = false;
       for (const lz of [-0.3, 0.6, -1.4]) {
-        for (const lx of [2.7, -2.7, 3.4, -3.4, 4.2, -4.2]) if ((done = add("vend", "Automaatti · bus stop", cx + lx * c + lz * s, cz - lx * s + lz * c, yaw))) break;
+        for (const lx of [2.7, -2.7, 3.4, -3.4, 4.2, -4.2])
+          if ((done = add("vend", "Automaatti · bus stop", cx + lx * c + lz * s, cz - lx * s + lz * c, yaw))) break;
         if (done) break;
       }
     }
     for (const m of this.machines) {
-      const hw = m.kind === "atm" ? 0.42 : 0.52, hd = m.kind === "atm" ? 0.33 : 0.42;
+      const hw = m.kind === "atm" ? 0.42 : 0.52,
+        hd = m.kind === "atm" ? 0.33 : 0.42;
       P?.addBox(m.x, m.z, hw, hd, m.yaw, m.kind === "atm" ? 1.75 : 1.95);
     }
   }
 
   private machineNear(s: SimState, kind: MachineSpot["kind"]): MachineSpot | null {
     const p = s.player;
-    let best: MachineSpot | null = null, bd = REACH;
+    let best: MachineSpot | null = null,
+      bd = REACH;
     for (const m of this.machines) {
       if (m.kind !== kind) continue;
-      const fx = m.x + Math.sin(m.yaw) * 0.85, fz = m.z + Math.cos(m.yaw) * 0.85; // standing in front
+      const fx = m.x + Math.sin(m.yaw) * 0.85,
+        fz = m.z + Math.cos(m.yaw) * 0.85; // standing in front
       const d = Math.hypot(fx - p.x, fz - p.z);
       if (d < bd) {
         bd = d;
@@ -229,7 +244,8 @@ export class ThingsGlue {
 
   /** (fight2) the machine a kick / shove at (x, z) hits, if any: then call kicked(m) */
   machineAt(x: number, z: number, r = 1.2): MachineSpot | null {
-    let best: MachineSpot | null = null, bd = r;
+    let best: MachineSpot | null = null,
+      bd = r;
     for (const m of this.machines) {
       const d = Math.hypot(m.x - x, m.z - z);
       if (d < bd) {
@@ -252,12 +268,18 @@ export class ThingsGlue {
     const show = () => {
       const a = T.thingsOf(s).atm;
       this.menuAt = m;
-      this.o.openMenu(m.name, "Nosto · holiday account", T.atmMenu(s), `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`, (e) => {
-        const st = this.o.getState();
-        const again = T.atmPick(st, e.id, "Nosto");
-        if (again && this.menuAt === m) show();
-        else this.close();
-      });
+      this.o.openMenu(
+        m.name,
+        "Nosto · holiday account",
+        T.atmMenu(s),
+        `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
+        (e) => {
+          const st = this.o.getState();
+          const again = T.atmPick(st, e.id, "Nosto");
+          if (again && this.menuAt === m) show();
+          else this.close();
+        },
+      );
     };
     show();
   }
@@ -290,7 +312,8 @@ export class ThingsGlue {
 
   private boardNear(s: SimState): Board | null {
     const p = s.player;
-    let best: Board | null = null, bd = 2.6;
+    let best: Board | null = null,
+      bd = 2.6;
     for (const b of this.boards) {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
@@ -312,17 +335,32 @@ export class ThingsGlue {
     }
     lines.push({
       head: "LIFTS",
-      text: wx?.upperLiftsClosed ? "Upper lifts CLOSED (blizzard). Lower lifts running. The gondola café is open and smug about it." : "Running. Day pass at any SkiBuddy hut or ticket booth. Lift pass checks are random. So is the ski patrol's mood.",
+      text: wx?.upperLiftsClosed
+        ? "Upper lifts CLOSED (blizzard). Lower lifts running. The gondola café is open and smug about it."
+        : "Running. Day pass at any SkiBuddy hut or ticket booth. Lift pass checks are random. So is the ski patrol's mood.",
     });
     const now = s.time;
-    const list = (this.o.happenings?.(now) ?? []).filter((h) => !h.surprise && h.end > now).sort((a, b) => a.start - b.start).slice(0, 4);
-    lines.push({ head: "TODAY IN LEVI", text: list.length ? list.map((h) => `${hh(h.start)} ${h.title} (${h.place})`).join(" · ") : "Nothing scheduled. Make your own fun. Responsibly-ish." });
-    if (wx && Number.isFinite(wx.tempC)) lines.push({ head: "WEATHER", text: [`${wx.tempC} °C, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + "." });
+    const list = (this.o.happenings?.(now) ?? [])
+      .filter((h) => !h.surprise && h.end > now)
+      .sort((a, b) => a.start - b.start)
+      .slice(0, 4);
+    lines.push({
+      head: "TODAY IN LEVI",
+      text: list.length ? list.map((h) => `${hh(h.start)} ${h.title} (${h.place})`).join(" · ") : "Nothing scheduled. Make your own fun. Responsibly-ish.",
+    });
+    if (wx && Number.isFinite(wx.tempC))
+      lines.push({
+        head: "WEATHER",
+        text: [`${wx.tempC} °C, wind ${wx.windMs} m/s`, wx.today, wx.tomorrow ? `Tomorrow: ${wx.tomorrow}` : ""].filter(Boolean).join(". ") + ".",
+      });
     else lines.push({ head: "WEATHER", text: "Cold. Tomorrow: also cold." });
     const h = hourOfDay(s);
     lines.push(
       h >= 15 && h < 19
-        ? { head: "⚠ TOURIST AVALANCHE WARNING", text: "Après-ski in progress. Large groups in matching jackets may descend on bars without warning. Keep to the side." }
+        ? {
+            head: "⚠ TOURIST AVALANCHE WARNING",
+            text: "Après-ski in progress. Large groups in matching jackets may descend on bars without warning. Keep to the side.",
+          }
         : { head: "LOST & FOUND", text: "One mitten (left). One mitten (also left). A dignity, unclaimed since Friday." },
     );
     lines.push({ head: "WARM UP", text: "Fire baskets on the square and by the bar doors. Hand warmers at the Automaatti. Hot tubs: ask nicely." });
@@ -392,7 +430,12 @@ export class ThingsGlue {
         if (b.kind === "notice") this.overlay.open(this.notice(s));
         else {
           o.openMap();
-          o.toast(b.kind === "xcmap" ? "Ladut (ski trails): the blue lines. You are the arrow. (M / Esc to close)" : `Slope map: you are the arrow.${SLEDHILL_ENABLED ? " The sled hill is east of Lastenmaa." : ""} (M / Esc to close)`, "info");
+          o.toast(
+            b.kind === "xcmap"
+              ? "Ladut (ski trails): the blue lines. You are the arrow. (M / Esc to close)"
+              : `Slope map: you are the arrow.${SLEDHILL_ENABLED ? " The sled hill is east of Lastenmaa." : ""} (M / Esc to close)`,
+            "info",
+          );
         }
       },
     });
@@ -403,7 +446,14 @@ export class ThingsGlue {
       const q = placedNear(p.x, p.z, r + 1.3, names);
       return q;
     };
-    const yard = (id: string, names: readonly string[], label: (s: SimState, q: PlacedProp) => string | null, run: (s: SimState, q: PlacedProp, c: Command[]) => void, r = 1.2, pri = PRIORITY.door - 20) =>
+    const yard = (
+      id: string,
+      names: readonly string[],
+      label: (s: SimState, q: PlacedProp) => string | null,
+      run: (s: SimState, q: PlacedProp, c: Command[]) => void,
+      r = 1.2,
+      pri = PRIORITY.door - 20,
+    ) =>
       registerAction({
         id,
         priority: pri,
@@ -427,44 +477,103 @@ export class ThingsGlue {
     const owner = (s: SimState, c: Command[], what: string, p: number) => {
       if (Math.random() < p) {
         c.push({ type: "crime", cmd: { a: "heat", amount: 2, reason: what } });
-        o.toast(`"HEI! ${["Mitä sä teet?", "That's ours!", "Ei saa!"][Math.floor(Math.random() * 3)]}" A face in the window. Nothing serious, but they'll remember you.`, "bad");
+        o.toast(
+          `"HEI! ${["Mitä sä teet?", "That's ours!", "Ei saa!"][Math.floor(Math.random() * 3)]}" A face in the window. Nothing serious, but they'll remember you.`,
+          "bad",
+        );
       }
     };
 
-    yard("things:mail", ["mailboxes", "mailboxRacks"], () => "Peek in the mailbox", (s) => {
-      const r = T.mailPeek(s, !!o.givePack);
-      if (r.pack) o.givePack?.("mailbox");
-    }, 0.4);
-    yard("things:outhouse", ["outhouses"], (s, q) => ((s.stats.bladder ?? 0) > 30 ? "Use the outhouse" : "Outhouse"), (s, q) => T.outhouseUse(s, q.id), 1.0);
-    yard("things:wood", ["woodpiles"], (s) => (T.thingsOf(s).logs ? null : "Take a log"), (s, _q, c) => {
-      if (T.takeLog(s)) owner(s, c, "taking firewood from a yard", 0.15);
-    }, 1.25);
-    yard("things:shovel", ["shovelPiles"], (s, q) => (spawnTaken(s, `things:shovel:${q.id}`) || s.crime?.weapon?.id === "shovel" ? null : "Take a snow shovel"), (s, q, c) => {
-      c.push({ type: "crime", cmd: { a: "take", w: "shovel", key: `things:shovel:${q.id}`, respawn: 240, text: "You \"borrow\" a snow shovel. Driveways pay €14 a go, they say. LMB: swing it." } });
-      owner(s, c, "borrowing a neighbour's shovel", 0.25);
-    }, 1.0);
-    yard("things:skis", ["leaningSkis"], (s, q) => (s.drive?.taken.includes(skiId(q)) ? null : "Borrow the skis (they're someone's)"), (s, q, c) => {
-      c.push({ type: "drive", cmd: { a: "stealSkis", itemId: skiId(q), board: false, x: q.x, z: q.z } });
-    }, 0.6);
-    yard("things:kota", ["kotas"], () => "Peek into the kota", (s, q) => {
-      const h = heatNear(q.x, q.z, 1, ["kota"]);
-      o.toast(h && burningAt(h, hourOfDay(s)) ? "Inside: a fire, reindeer hides, three silent Finns and a kettle. Nobody looks up. You're welcome to stand close to the walls: they're warm." : "The kota is dark and smells of smoke and old sausages. The fire gets lit in the evening.", "info");
-    }, 2.5);
+    yard(
+      "things:mail",
+      ["mailboxes", "mailboxRacks"],
+      () => "Peek in the mailbox",
+      (s) => {
+        const r = T.mailPeek(s, !!o.givePack);
+        if (r.pack) o.givePack?.("mailbox");
+      },
+      0.4,
+    );
+    yard(
+      "things:outhouse",
+      ["outhouses"],
+      (s, q) => ((s.stats.bladder ?? 0) > 30 ? "Use the outhouse" : "Outhouse"),
+      (s, q) => T.outhouseUse(s, q.id),
+      1.0,
+    );
+    yard(
+      "things:wood",
+      ["woodpiles"],
+      (s) => (T.thingsOf(s).logs ? null : "Take a log"),
+      (s, _q, c) => {
+        if (T.takeLog(s)) owner(s, c, "taking firewood from a yard", 0.15);
+      },
+      1.25,
+    );
+    yard(
+      "things:shovel",
+      ["shovelPiles"],
+      (s, q) => (spawnTaken(s, `things:shovel:${q.id}`) || s.crime?.weapon?.id === "shovel" ? null : "Take a snow shovel"),
+      (s, q, c) => {
+        c.push({
+          type: "crime",
+          cmd: {
+            a: "take",
+            w: "shovel",
+            key: `things:shovel:${q.id}`,
+            respawn: 240,
+            text: 'You "borrow" a snow shovel. Driveways pay €14 a go, they say. LMB: swing it.',
+          },
+        });
+        owner(s, c, "borrowing a neighbour's shovel", 0.25);
+      },
+      1.0,
+    );
+    yard(
+      "things:skis",
+      ["leaningSkis"],
+      (s, q) => (s.drive?.taken.includes(skiId(q)) ? null : "Borrow the skis (they're someone's)"),
+      (s, q, c) => {
+        c.push({ type: "drive", cmd: { a: "stealSkis", itemId: skiId(q), board: false, x: q.x, z: q.z } });
+      },
+      0.6,
+    );
+    yard(
+      "things:kota",
+      ["kotas"],
+      () => "Peek into the kota",
+      (s, q) => {
+        const h = heatNear(q.x, q.z, 1, ["kota"]);
+        o.toast(
+          h && burningAt(h, hourOfDay(s))
+            ? "Inside: a fire, reindeer hides, three silent Finns and a kettle. Nobody looks up. You're welcome to stand close to the walls: they're warm."
+            : "The kota is dark and smells of smoke and old sausages. The fire gets lit in the evening.",
+          "info",
+        );
+      },
+      2.5,
+    );
     // grills: light / grill a makkara
-    yard("things:grill", ["grills"], (s, q) => {
-      const t = s.things;
-      const lit = (t?.lit[`y:${q.id}`] ?? 0) > s.time;
-      if (!lit) return "Light the grill";
-      return t?.grilled[`y:${q.id}`] ? null : "Grill a makkara";
-    }, (s, q, c) => {
-      const h = heatNear(q.x, q.z, 0.5, ["grill"]);
-      if (!h) return;
-      const lit = (T.thingsOf(s).lit[h.id] ?? 0) > s.time;
-      if (!lit) {
-        T.lightGrill(s, h);
-        owner(s, c, "using someone's grill", 0.2);
-      } else T.grillMakkara(s, h);
-    }, 0.6);
+    yard(
+      "things:grill",
+      ["grills"],
+      (s, q) => {
+        const t = s.things;
+        const lit = (t?.lit[`y:${q.id}`] ?? 0) > s.time;
+        if (!lit) return "Light the grill";
+        return t?.grilled[`y:${q.id}`] ? null : "Grill a makkara";
+      },
+      (s, q, c) => {
+        const h = heatNear(q.x, q.z, 0.5, ["grill"]);
+        if (!h) return;
+        const lit = (T.thingsOf(s).lit[h.id] ?? 0) > s.time;
+        if (!lit) {
+          T.lightGrill(s, h);
+          owner(s, c, "using someone's grill", 0.2);
+        } else T.grillMakkara(s, h);
+      },
+      0.6,
+    );
     // a log onto any fire (fire pits, baskets, laavus, kotas)
     registerAction({
       id: "things:feed",
@@ -496,7 +605,8 @@ export class ThingsGlue {
     // forest laavus: positions show up in FOREST_POIS while near (deterministic sites)
     if ((this.poiT -= dt) <= 0) {
       this.poiT = 2;
-      for (const q of FOREST_POIS) registerHeat({ id: `laavu:${Math.round(q.x)}:${Math.round(q.z)}`, kind: "laavu", x: q.x, z: q.z, r: 4.2, power: 0.9, flame: true, hours: [7, 1] });
+      for (const q of FOREST_POIS)
+        registerHeat({ id: `laavu:${Math.round(q.x)}:${Math.round(q.z)}`, kind: "laavu", x: q.x, z: q.z, r: 4.2, power: 0.9, flame: true, hours: [7, 1] });
     }
     // walked away from the machine: close its menu
     if (this.menuAt) {
@@ -531,4 +641,3 @@ function skiId(q: PlacedProp): number {
   for (let i = 0; i < q.id.length; i++) h = Math.imul(h ^ q.id.charCodeAt(i), 16777619);
   return 700000 + ((h >>> 0) % 100000);
 }
-

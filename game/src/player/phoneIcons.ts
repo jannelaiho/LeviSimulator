@@ -23,7 +23,8 @@ export interface PhoneIcon {
 function star(cx: number, cy: number, R: number, r = R * 0.45): string {
   let d = "";
   for (let i = 0; i < 10; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI) / 5, q = i % 2 ? r : R;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5,
+      q = i % 2 ? r : R;
     d += `${i ? "L" : "M"}${(cx + q * Math.cos(a)).toFixed(2)} ${(cy + q * Math.sin(a)).toFixed(2)}`;
   }
   return d + "Z";
@@ -33,7 +34,9 @@ function star(cx: number, cy: number, R: number, r = R * 0.45): string {
 function flake(cx: number, cy: number, l: number): string {
   let d = "";
   for (let i = 0; i < 3; i++) {
-    const a = (i * Math.PI) / 3, dx = l * Math.sin(a), dy = l * Math.cos(a);
+    const a = (i * Math.PI) / 3,
+      dx = l * Math.sin(a),
+      dy = l * Math.cos(a);
     d += `M${(cx - dx).toFixed(2)} ${(cy - dy).toFixed(2)}L${(cx + dx).toFixed(2)} ${(cy + dy).toFixed(2)}`;
   }
   return d;

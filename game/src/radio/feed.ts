@@ -33,7 +33,10 @@ export class RadioFeed {
   private curItem: Item | null = null;
   running = false;
 
-  constructor(readonly ctx: BaseAudioContext, readonly bank: Bank) {
+  constructor(
+    readonly ctx: BaseAudioContext,
+    readonly bank: Bank,
+  ) {
     const c = ctx;
     this.out = c.createGain();
     this.out.gain.value = 1;
@@ -55,7 +58,8 @@ export class RadioFeed {
     this.player.out.connect(this.musicG);
     this.singer = new Singer(c, this.musicG);
     this.talker = new Talker(c, comp, 0.68);
-    this.player.melHook = (t, midi, dur, vel, kind) => (this.player.song === this.sungSong && this.singer.active ? this.singer.note(t, midi, dur, vel, kind) : false);
+    this.player.melHook = (t, midi, dur, vel, kind) =>
+      this.player.song === this.sungSong && this.singer.active ? this.singer.note(t, midi, dur, vel, kind) : false;
   }
 
   /** what is on air at programme time p */
@@ -142,7 +146,17 @@ export class RadioFeed {
           this.singer.begin(it.seed & 1 ? "f" : "m", it.seed);
           const b = 0.14;
           const o = it.seed & 1 ? k + 12 : k;
-          this.singer.phrase(ts + 1.05, [[o, b], [o + 2, b], [o + 4, b * 1.5], [o + 7, b], [o + 4, b], [o + 2, b], [o + 4, b], [o, b], [o + 7, b * 4]]);
+          this.singer.phrase(ts + 1.05, [
+            [o, b],
+            [o + 2, b],
+            [o + 4, b * 1.5],
+            [o + 7, b],
+            [o + 4, b],
+            [o + 2, b],
+            [o + 4, b],
+            [o, b],
+            [o + 7, b * 4],
+          ]);
         }
         const pr = PRESENTERS[it.presenter];
         this.talker.say(key, t0 + 3.4, it.seed, it.dur - 3.4, pr);
@@ -183,4 +197,3 @@ export class RadioFeed {
     return this.player.pos(now);
   }
 }
-

@@ -33,8 +33,32 @@ import { weather } from "../render/weather";
 import { audio } from "../audio";
 import { TOUCH } from "../ui/device";
 import {
-  AURORA_GUIDE, AURORA_LINES, AURORA_SLED_EXTRA, COMPANY, COMPANY_SHORT, COMPANY_SLOGAN, GUIDE, GUIDE_BREAK, GUIDE_BRIEF, GUIDE_CLOSE, GUIDE_GO, GUIDE_KILL,
-  GUIDE_OFF, GUIDE_OVERTAKE, GUIDE_SLOW, HERDER, HERDER_END, HERDER_LINES, HERDER_STOP, hoursText, MUSHER, MUSHER_BRIEF, MUSHER_LINES_OFF, TOUR_IDS, TOURS, type TourId,
+  AURORA_GUIDE,
+  AURORA_LINES,
+  AURORA_SLED_EXTRA,
+  COMPANY,
+  COMPANY_SHORT,
+  COMPANY_SLOGAN,
+  GUIDE,
+  GUIDE_BREAK,
+  GUIDE_BRIEF,
+  GUIDE_CLOSE,
+  GUIDE_GO,
+  GUIDE_KILL,
+  GUIDE_OFF,
+  GUIDE_OVERTAKE,
+  GUIDE_SLOW,
+  HERDER,
+  HERDER_END,
+  HERDER_LINES,
+  HERDER_STOP,
+  hoursText,
+  MUSHER,
+  MUSHER_BRIEF,
+  MUSHER_LINES_OFF,
+  TOUR_IDS,
+  TOURS,
+  type TourId,
 } from "./defs";
 import { book, bookBlock, fmtLap, isOpen, priceOf, remember, toursOf, MEMORIES } from "./state";
 import { tourSites, type TourSites } from "./sites";
@@ -189,7 +213,20 @@ export class ToursGlue {
     for (let i = 0; i < HERD.length; i++) {
       const a = (i / HERD.length) * Math.PI * 2 + 0.6;
       const r = 3 + (i % 3) * 2.2;
-      this.herd.push({ x: pd.x + Math.cos(a) * r, z: pd.z + Math.sin(a) * r, yaw: a * 2, v: 0, phase: i * 1.7, graze: 0, tx: 0, tz: 0, t: i * 1.3, fed: false, spook: 0, eatT: 0 });
+      this.herd.push({
+        x: pd.x + Math.cos(a) * r,
+        z: pd.z + Math.sin(a) * r,
+        yaw: a * 2,
+        v: 0,
+        phase: i * 1.7,
+        graze: 0,
+        tx: 0,
+        tz: 0,
+        t: i * 1.3,
+        fed: false,
+        spook: 0,
+        eatT: 0,
+      });
     }
     this.view = new ToursView({ scene: o.scene, world: w, npcs: o.npcs, net: o.net, sites: this.sites, desk: this.desk, glue: this });
     this.registerActions();
@@ -205,7 +242,7 @@ export class ToursGlue {
     const prevBits = o.net.emoteBits;
     o.net.emoteBits = () => {
       const id = this.wireEmote(o.getState());
-      return id ? emoteToBits(id) : prevBits?.() ?? 0;
+      return id ? emoteToBits(id) : (prevBits?.() ?? 0);
     };
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => {
@@ -253,13 +290,19 @@ export class ToursGlue {
     for (let r = 16; r <= 60; r += 4) {
       for (let k = 0; k < 28; k++) {
         const a = (k / 28) * Math.PI * 2 + r * 0.13;
-        const x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
+        const x = sx + Math.cos(a) * r,
+          z = sz + Math.sin(a) * r;
         if (pl && (pl.nearBuilding(x, z, 4.5) || pl.roadEdge(x, z) < 3.5 || pl.occHit(x, z, 3.4) || pl.obstacleNear(x, z, 3.2))) continue;
         if (w.isOnRoad(x, z) || w.pisteAt(x, z)) continue;
         V.set(x, 0, z);
         if (w.collide(V, 2.6)) continue;
         const h = w.heightAt(x, z);
-        const slope = Math.max(Math.abs(w.heightAt(x + 2, z) - h), Math.abs(w.heightAt(x - 2, z) - h), Math.abs(w.heightAt(x, z + 2) - h), Math.abs(w.heightAt(x, z - 2) - h));
+        const slope = Math.max(
+          Math.abs(w.heightAt(x + 2, z) - h),
+          Math.abs(w.heightAt(x - 2, z) - h),
+          Math.abs(w.heightAt(x, z + 2) - h),
+          Math.abs(w.heightAt(x, z - 2) - h),
+        );
         if (slope > 0.45) continue;
         const c = Math.abs(r - 24) + slope * 20 + (pl ? Math.max(0, 9 - pl.roadEdge(x, z)) * 0.5 : 0);
         if (!best || c < best.c) best = { x, z, c };
@@ -296,12 +339,25 @@ export class ToursGlue {
       if (id === "aurora") {
         const other = open ? hoursText(d) : `closed, runs ${hoursText(d)}`;
         entries.push({ kind: "action", id: "tour:aurora", label: `${d.name} by minibus · ${held && t.booked?.sled ? other : tag}`, price: d.price });
-        entries.push({ kind: "action", id: "tour:aurora:sled", label: `${d.name} by snowmobile sled · ${held && !t.booked?.sled ? other : tag}`, price: d.price + AURORA_SLED_EXTRA });
+        entries.push({
+          kind: "action",
+          id: "tour:aurora:sled",
+          label: `${d.name} by snowmobile sled · ${held && !t.booked?.sled ? other : tag}`,
+          price: d.price + AURORA_SLED_EXTRA,
+        });
       } else entries.push({ kind: "action", id: `tour:${id}`, label: `${d.name} · ${tag}`, price: d.price });
     }
     if (t.booked) {
-      entries.push({ kind: "action", id: "tour:shuttle", label: t.booked.id === "aurora" && !t.booked.sled ? "Minibus to the lake shore now (included)" : "Shuttle to the safari base (included)" });
-      entries.push({ kind: "action", id: "tour:refund", label: `Cancel the ${TOURS[t.booked.id].name.toLowerCase()} (refund €${Math.floor(t.booked.paid * 0.8)})` });
+      entries.push({
+        kind: "action",
+        id: "tour:shuttle",
+        label: t.booked.id === "aurora" && !t.booked.sled ? "Minibus to the lake shore now (included)" : "Shuttle to the safari base (included)",
+      });
+      entries.push({
+        kind: "action",
+        id: "tour:refund",
+        label: `Cancel the ${TOURS[t.booked.id].name.toLowerCase()} (refund €${Math.floor(t.booked.paid * 0.8)})`,
+      });
     }
     const line = t.booked
       ? `"You hold a ticket for the ${TOURS[t.booked.id].name.toLowerCase()}. The shuttle is included. So is the weather."`
@@ -328,7 +384,8 @@ export class ToursGlue {
     }
     const m = /^tour:(husky|safari|reindeer|aurora)(:sled)?$/.exec(e.id);
     if (!m) return;
-    const id = m[1] as TourId, sled = !!m[2];
+    const id = m[1] as TourId,
+      sled = !!m[2];
     const why = bookBlock(s, id, sled);
     if (why) {
       s.venueLine = `"${why}"`;
@@ -358,11 +415,13 @@ export class ToursGlue {
     const p = s.player;
     const w = this.o.world;
     if (d.current >= 0 || d.ride || d.taxi?.phase === "riding" || (p.mode !== "walk" && p.mode !== "ski") || s.interior || s.blackout) return false;
-    let best: [number, number] | null = null, bestScore = -1;
+    let best: [number, number] | null = null,
+      bestScore = -1;
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
       for (const dist of [70, 50, 34]) {
-        const sx = x + Math.cos(a) * dist, sz = z + Math.sin(a) * dist;
+        const sx = x + Math.cos(a) * dist,
+          sz = z + Math.sin(a) * dist;
         let clear = true;
         for (let k = 0; k <= dist - 6 && clear; k += 3) {
           V.set(sx + ((x - sx) * k) / dist, 0, sz + ((z - sz) * k) / dist);
@@ -393,8 +452,8 @@ export class ToursGlue {
     if (!b || this.active) return false;
     if (b.id === "aurora" && !b.sled) return this.startAurora(s, false);
     const e = this.sites.entrance;
-    if (Math.hypot(e.x - s.player.x, e.z - s.player.z) < 150) return this.o.toast("You are at the safari base. Follow the signs.", "info"), false;
-    if (!this.driveIn(s, "the safari base", e.x, e.z)) return this.o.toast("The shuttle picks you up on foot, outdoors.", "info"), false;
+    if (Math.hypot(e.x - s.player.x, e.z - s.player.z) < 150) return (this.o.toast("You are at the safari base. Follow the signs.", "info"), false);
+    if (!this.driveIn(s, "the safari base", e.x, e.z)) return (this.o.toast("The shuttle picks you up on foot, outdoors.", "info"), false);
     return true;
   }
 
@@ -402,9 +461,10 @@ export class ToursGlue {
     const t = toursOf(s);
     if (!t.rideHome || this.active) return false;
     const dk = this.desk ?? { x: this.o.world.stats.square[0], z: this.o.world.stats.square[1], yaw: 0 };
-    const x = dk.x - Math.sin(dk.yaw) * 7, z = dk.z - Math.cos(dk.yaw) * 7;
-    if (Math.hypot(x - s.player.x, z - s.player.z) < 250) return (t.rideHome = false), false;
-    if (!this.driveIn(s, "the village square", x, z)) return this.o.toast("The shuttle picks you up on foot, outdoors.", "info"), false;
+    const x = dk.x - Math.sin(dk.yaw) * 7,
+      z = dk.z - Math.cos(dk.yaw) * 7;
+    if (Math.hypot(x - s.player.x, z - s.player.z) < 250) return ((t.rideHome = false), false);
+    if (!this.driveIn(s, "the village square", x, z)) return (this.o.toast("The shuttle picks you up on foot, outdoors.", "info"), false);
     t.rideHome = false;
     return true;
   }
@@ -421,7 +481,8 @@ export class ToursGlue {
     if (this.active) return null;
     const b = toursOf(s).booked;
     const d = TOURS[id];
-    if (id === "safari" && (b?.id === id || !b) && isOpen(s, id) && this.remotes.startBusy()) return `${d.name}: ${GUIDE} is busy with another group. One moment.`;
+    if (id === "safari" && (b?.id === id || !b) && isOpen(s, id) && this.remotes.startBusy())
+      return `${d.name}: ${GUIDE} is busy with another group. One moment.`;
     if (b?.id === id) return isOpen(s, id) ? `Start the ${d.name.toLowerCase()}` : `${d.name}: closed until ${String(d.from).padStart(2, "0")}:00`;
     if (b) return null;
     const sled = id === "aurora";
@@ -447,8 +508,13 @@ export class ToursGlue {
     const gs = () => this.o.getState();
     // ---- the kiosk in the village
     registerAction({
-      id: "tours:desk", priority: PRIORITY.door + 20, focus: "static",
-      label: (s) => (this.desk && this.near(s, this.desk.x - Math.sin(this.desk.yaw) * 1.6, this.desk.z - Math.cos(this.desk.yaw) * 1.6, 2.6) ? `${COMPANY_SHORT}: book a tour` : null),
+      id: "tours:desk",
+      priority: PRIORITY.door + 20,
+      focus: "static",
+      label: (s) =>
+        this.desk && this.near(s, this.desk.x - Math.sin(this.desk.yaw) * 1.6, this.desk.z - Math.cos(this.desk.yaw) * 1.6, 2.6)
+          ? `${COMPANY_SHORT}: book a tour`
+          : null,
       run: (s) => this.deskMenu(s),
     });
     // ---- starts (and tickets on the spot)
@@ -461,20 +527,24 @@ export class ToursGlue {
     for (const [id, at, r] of starts) {
       const pos = at();
       registerAction({
-        id: `tours:start:${id}`, priority: PRIORITY.event, focus: "static",
+        id: `tours:start:${id}`,
+        priority: PRIORITY.event,
+        focus: "static",
         label: (s) => (this.near(s, pos.x, pos.z, r) ? this.startLabel(s, id) : null),
         run: (s) => this.startHere(s, id),
       });
     }
     // ---- husky: hike / back on / give up
     registerAction({
-      id: "tours:husky", priority: PRIORITY.seat,
+      id: "tours:husky",
+      priority: PRIORITY.seat,
       label: (s) => {
         const a = this.active;
         if (a?.kind !== "husky" || s.player.mode !== "walk") return null;
         const r = a.run;
         if (r.phase === "ready") return "Hike! (pull the snow hook)";
-        if (r.phase === "off") return this.near(s, r.x + Math.sin(r.yaw) * 0.6, r.z + Math.cos(r.yaw) * 0.6, 3.2) && r.v < 3.2 ? "Step back onto the runners" : null;
+        if (r.phase === "off")
+          return this.near(s, r.x + Math.sin(r.yaw) * 0.6, r.z + Math.cos(r.yaw) * 0.6, 3.2) && r.v < 3.2 ? "Step back onto the runners" : null;
         if (r.phase === "run" && r.v < 0.8) return "Give up the lap";
         return null;
       },
@@ -489,7 +559,10 @@ export class ToursGlue {
     });
     // the control hint for the first seconds on the runners (keyboard; touch gets one toast)
     registerAction({
-      id: "tours:husky:hint", key: "Q", priority: PRIORITY.drive, raw: true,
+      id: "tours:husky:hint",
+      key: "Q",
+      priority: PRIORITY.drive,
+      raw: true,
       label: () => {
         const a = this.active;
         if (TOUCH || a?.kind !== "husky" || a.run.phase === "off" || a.run.phase === "finish" || a.age > 22) return null;
@@ -499,10 +572,14 @@ export class ToursGlue {
     });
     // ---- safari: the sausage at the lean-to
     registerAction({
-      id: "tours:makkara", priority: PRIORITY.event, focus: "static",
+      id: "tours:makkara",
+      priority: PRIORITY.event,
+      focus: "static",
       label: (s) => {
         const a = this.active;
-        return a?.kind === "safari" && a.run.phase === "break" && !a.run.ate && this.near(s, t.safari.fire[0], t.safari.fire[1], 3.6) ? "Grill a sausage" : null;
+        return a?.kind === "safari" && a.run.phase === "break" && !a.run.ate && this.near(s, t.safari.fire[0], t.safari.fire[1], 3.6)
+          ? "Grill a sausage"
+          : null;
       },
       run: (s) => {
         const a = this.active;
@@ -518,10 +595,14 @@ export class ToursGlue {
     });
     // ---- reindeer farm: lichen, feeding, the kota
     registerAction({
-      id: "tours:lichen", priority: PRIORITY.event, focus: "static",
+      id: "tours:lichen",
+      priority: PRIORITY.event,
+      focus: "static",
       label: (s) => {
         const a = this.active;
-        return a?.kind === "reindeer" && a.phase === "farm" && !a.fedAll && a.lichen === 0 && this.near(s, t.reindeer.feed.x, t.reindeer.feed.z, 2.6) ? "Take lichen for the herd" : null;
+        return a?.kind === "reindeer" && a.phase === "farm" && !a.fedAll && a.lichen === 0 && this.near(s, t.reindeer.feed.x, t.reindeer.feed.z, 2.6)
+          ? "Take lichen for the herd"
+          : null;
       },
       run: () => {
         const a = this.active;
@@ -531,7 +612,9 @@ export class ToursGlue {
       },
     });
     registerAction({
-      id: "tours:feed", priority: PRIORITY.event + 5, focus: "mobile",
+      id: "tours:feed",
+      priority: PRIORITY.event + 5,
+      focus: "mobile",
       label: (s) => {
         const a = this.active;
         if (a?.kind !== "reindeer" || a.phase !== "farm" || a.lichen <= 0) return null;
@@ -553,11 +636,15 @@ export class ToursGlue {
       },
     });
     registerAction({
-      id: "tours:kota", priority: PRIORITY.door + 10, focus: "static",
+      id: "tours:kota",
+      priority: PRIORITY.door + 10,
+      focus: "static",
       label: (s) => {
         const a = this.active;
         const k = t.reindeer.kota;
-        return a?.kind === "reindeer" && a.phase === "farm" && !a.juice && this.near(s, k.x - Math.sin(k.yaw) * 2.9, k.z - Math.cos(k.yaw) * 2.9, 2.4) ? "Hot juice by the fire" : null;
+        return a?.kind === "reindeer" && a.phase === "farm" && !a.juice && this.near(s, k.x - Math.sin(k.yaw) * 2.9, k.z - Math.cos(k.yaw) * 2.9, 2.4)
+          ? "Hot juice by the fire"
+          : null;
       },
       run: (s) => {
         const a = this.active;
@@ -572,11 +659,17 @@ export class ToursGlue {
     });
     // ---- aurora: call it a night
     registerAction({
-      id: "tours:aurora:end", priority: PRIORITY.event, focus: "static",
+      id: "tours:aurora:end",
+      priority: PRIORITY.event,
+      focus: "static",
       label: (s) => {
         const a = this.active;
         const sp = t.aurora.spot;
-        return a?.kind === "aurora" && a.phase === "watch" && a.t > 8 && this.near(s, sp.x + 1.4, sp.z, 2.8) ? (a.best > 0 ? `Call it a night (best photo ${a.best}/100)` : "Call it a night") : null;
+        return a?.kind === "aurora" && a.phase === "watch" && a.t > 8 && this.near(s, sp.x + 1.4, sp.z, 2.8)
+          ? a.best > 0
+            ? `Call it a night (best photo ${a.best}/100)`
+            : "Call it a night"
+          : null;
       },
       run: (s) => {
         const a = this.active;
@@ -585,10 +678,13 @@ export class ToursGlue {
     });
     // ---- the ride back
     registerAction({
-      id: "tours:home", priority: PRIORITY.talk - 10, focus: "static",
+      id: "tours:home",
+      priority: PRIORITY.talk - 10,
+      focus: "static",
       label: (s) => {
         if (this.active || !toursOf(s).rideHome) return null;
-        const e = t.entrance, sp = t.aurora.spot;
+        const e = t.entrance,
+          sp = t.aurora.spot;
         return this.near(s, e.x, e.z, 5) || this.near(s, sp.x + 1.4, sp.z, 3) ? "Shuttle back to the village (included)" : null;
       },
       run: (s) => void this.shuttleHome(s),
@@ -598,7 +694,8 @@ export class ToursGlue {
   private deerNear(s: SimState): number {
     const p = s.player;
     if (p.mode !== "walk" || s.interior) return -1;
-    let best = -1, bd = 2.3 * 2.3;
+    let best = -1,
+      bd = 2.3 * 2.3;
     for (let i = 0; i < this.herd.length; i++) {
       const d = this.herd[i];
       if (d.fed) continue;
@@ -732,7 +829,8 @@ export class ToursGlue {
       if (ev === "start") {
         audio.play("dogBark", { x: r.x, y: p.y + 0.5, z: r.z }, { gain: 0.9, ref: 8 });
       } else if (ev === "fall") {
-        const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+        const fx = -Math.sin(r.yaw),
+          fz = -Math.cos(r.yaw);
         const side = r.why === "tip" ? Math.sign(r.roll || 1) * -1.5 : 0;
         p.vx = fx * r.v * 0.55 + Math.cos(r.yaw) * side;
         p.vz = fz * r.v * 0.55 - Math.sin(r.yaw) * side;
@@ -747,12 +845,16 @@ export class ToursGlue {
         this.o.toast("The sled ran into the dogs. Tangle. Brake on the downhills.", "bad");
         audio.play("dogBark", { x: r.x, y: p.y + 0.5, z: r.z }, { gain: 0.8, ref: 8, pitch: 1.2 });
       } else if (ev === "tired") {
-        this.o.toast(TOUCH ? "The team is out of breath. Help them on the hills: stick forward." : "The team is out of breath. Help on the hills: W kick, Shift run.", "info");
+        this.o.toast(
+          TOUCH ? "The team is out of breath. Help them on the hills: stick forward." : "The team is out of breath. Help on the hills: W kick, Shift run.",
+          "info",
+        );
       } else if (ev === "kick" && r.v < 6) audio.play("step", { x: p.x, y: p.y, z: p.z }, { gain: 0.5 });
       else if (ev === "finish") audio.play("cheer", { x: r.x, y: p.y + 1, z: r.z }, { gain: 0.35, ref: 12 });
     }
     if (r.phase === "off") {
-      if (r.offT > 150 || Math.hypot(p.x - r.x, p.z - r.z) > 220) this.endHusky(s, false, "The dogs went home without you. Kaisa has seen worse. Not much worse.");
+      if (r.offT > 150 || Math.hypot(p.x - r.x, p.z - r.z) > 220)
+        this.endHusky(s, false, "The dogs went home without you. Kaisa has seen worse. Not much worse.");
       return;
     }
     const back = r.running ? 1.75 : SLED.footZ;
@@ -773,7 +875,10 @@ export class ToursGlue {
     this.finish(s, "husky", r.time, r.falls ? `${r.falls} fall${r.falls > 1 ? "s" : ""}` : "clean run", (x, y) => x < y);
     s.stats.fun += 25 + (r.falls ? 0 : 10);
     const mem = [remember(s, "musher"), r.time < 110 ? remember(s, "musherFast") : null].filter(Boolean);
-    this.o.toast(`Husky loop: ${fmtLap(r.time)}${r.falls ? `, ${r.falls} fall${r.falls > 1 ? "s" : ""}` : ", clean run"}.${mem.length ? ` Memory: ${mem.map(tag).join(", ")}.` : ""}`, "good");
+    this.o.toast(
+      `Husky loop: ${fmtLap(r.time)}${r.falls ? `, ${r.falls} fall${r.falls > 1 ? "s" : ""}` : ", clean run"}.${mem.length ? ` Memory: ${mem.map(tag).join(", ")}.` : ""}`,
+      "good",
+    );
     // step off to the side of the sled
     const p = s.player;
     V.set(p.x - Math.cos(r.yaw) * 1.1, 0, p.z + Math.sin(r.yaw) * 1.1);
@@ -792,8 +897,29 @@ export class ToursGlue {
     const loop = this.sites.safari.loop;
     const [x, z, yaw] = playerSlot(loop, 0);
     const v: VehicleState = {
-      id: d.nextId++, kind: "snowmobile", name: TOUR_SLED_NAME, color: "#d9a400", x, y: w.heightAt(x, z), z, yaw, vx: 0, vz: 0, steer: 0, speed: 0,
-      damage: 0, propId: -1, stuckT: 0, braking: false, drift: 0, stolen: false, snow: 0, screen: 0, frost: 0, buried: false, entered: true,
+      id: d.nextId++,
+      kind: "snowmobile",
+      name: TOUR_SLED_NAME,
+      color: "#d9a400",
+      x,
+      y: w.heightAt(x, z),
+      z,
+      yaw,
+      vx: 0,
+      vz: 0,
+      steer: 0,
+      speed: 0,
+      damage: 0,
+      propId: -1,
+      stuckT: 0,
+      braking: false,
+      drift: 0,
+      stolen: false,
+      snow: 0,
+      screen: 0,
+      frost: 0,
+      buried: false,
+      entered: true,
     };
     d.vehicles.push(v);
     this.leftSled = null;
@@ -886,7 +1012,14 @@ export class ToursGlue {
     this.finish(s, "safari", r.score, detail, (x, y) => x > y);
     s.stats.fun += 20 + Math.round(r.score / 5);
     const mem = [r.overtakes + r.offs === 0 ? remember(s, "convoy") : null, r.score >= 90 ? remember(s, "convoyStar") : null].filter(Boolean);
-    const verdict = r.score >= 90 ? `"A duckling. Finally."` : r.score >= 60 ? `"Acceptable. Mostly behind me."` : r.score >= 30 ? `"You were on the tour. Technically."` : `"I have guided reindeer with more discipline."`;
+    const verdict =
+      r.score >= 90
+        ? `"A duckling. Finally."`
+        : r.score >= 60
+          ? `"Acceptable. Mostly behind me."`
+          : r.score >= 30
+            ? `"You were on the tour. Technically."`
+            : `"I have guided reindeer with more discipline."`;
     this.o.toast(`Convoy score ${r.score}/100. ${GUIDE}: ${verdict}${mem.length ? ` Memory: ${mem.map(tag).join(", ")}.` : ""}`, "good");
   }
 
@@ -895,7 +1028,24 @@ export class ToursGlue {
   private startSleigh(s: SimState): void {
     toursOf(s).booked = null;
     for (const d of this.herd) d.fed = false;
-    const a: SleighAct = { kind: "reindeer", phase: "ride", s: 0, v: 0, stopT: 0, stopped: false, lineT: 3.5, line: Math.floor(Math.random() * HERDER_LINES.length), lichen: 0, feedT: -1, fedAll: false, juice: false, farmT: 0, x: 0, z: 0, yaw: 0 };
+    const a: SleighAct = {
+      kind: "reindeer",
+      phase: "ride",
+      s: 0,
+      v: 0,
+      stopT: 0,
+      stopped: false,
+      lineT: 3.5,
+      line: Math.floor(Math.random() * HERDER_LINES.length),
+      lichen: 0,
+      feedT: -1,
+      fedAll: false,
+      juice: false,
+      farmT: 0,
+      x: 0,
+      z: 0,
+      yaw: 0,
+    };
     this.active = a;
     this.placeSleigh(a);
     this.pinSeat(s, a.x, a.z, a.yaw, SLEIGH.guestZ);
@@ -946,7 +1096,11 @@ export class ToursGlue {
       this.bellT -= dt * Math.min(1, a.v);
       if (this.bellT <= 0 && a.v > 0.5) {
         this.bellT = 0.85;
-        audio.play("jingle", { x: a.x - Math.sin(a.yaw) * 2.6, y: p.y + 1, z: a.z - Math.cos(a.yaw) * 2.6 }, { gain: 0.22, ref: 5, pitch: 1.25 + Math.random() * 0.15 });
+        audio.play(
+          "jingle",
+          { x: a.x - Math.sin(a.yaw) * 2.6, y: p.y + 1, z: a.z - Math.cos(a.yaw) * 2.6 },
+          { gain: 0.22, ref: 5, pitch: 1.25 + Math.random() * 0.15 },
+        );
       }
       if (left <= 0.05 && a.v < 0.12) {
         a.phase = "farm";
@@ -991,7 +1145,22 @@ export class ToursGlue {
 
   private startAurora(s: SimState, sled: boolean): boolean {
     const t = this.sites.aurora;
-    const a: AuroraAct = { kind: "aurora", phase: sled ? "sled" : "bus", sled, s: 0, v: 0, t: 0, lineT: 6, best: 0, shots: 0, seen: 0, lastShot: this.o.lastShot(), x: 0, z: 0, yaw: 0 };
+    const a: AuroraAct = {
+      kind: "aurora",
+      phase: sled ? "sled" : "bus",
+      sled,
+      s: 0,
+      v: 0,
+      t: 0,
+      lineT: 6,
+      best: 0,
+      shots: 0,
+      seen: 0,
+      lastShot: this.o.lastShot(),
+      x: 0,
+      z: 0,
+      yaw: 0,
+    };
     if (sled) {
       this.placeReki(a);
       this.pinSeat(s, a.x, a.z, a.yaw, REKI.seatZ);
@@ -1048,7 +1217,17 @@ export class ToursGlue {
       a.lineT = 15;
       const h = hourOfDay(s);
       const dusk = h > 7.6 && h < 16.4;
-      const set = dusk ? [AURORA_LINES.dusk] : weather.aurora > 0.3 ? AURORA_LINES.show : weather.cloud > 0.55 ? AURORA_LINES.cloud : weather.activity < 0.25 ? AURORA_LINES.quiet : weather.aurora > 0.08 ? AURORA_LINES.faint : AURORA_LINES.wait;
+      const set = dusk
+        ? [AURORA_LINES.dusk]
+        : weather.aurora > 0.3
+          ? AURORA_LINES.show
+          : weather.cloud > 0.55
+            ? AURORA_LINES.cloud
+            : weather.activity < 0.25
+              ? AURORA_LINES.quiet
+              : weather.aurora > 0.08
+                ? AURORA_LINES.faint
+                : AURORA_LINES.wait;
       this.say(AURORA_GUIDE, pick(set), this.view.ailaAt(), 40);
     }
     if (near > 170 || a.t > 540) this.endAurora(s, a);
@@ -1072,9 +1251,23 @@ export class ToursGlue {
       const first = a.best === 0;
       if (score > a.best) a.best = score;
       s.stats.fun += first ? 12 : 2;
-      this.say(AURORA_GUIDE, score >= 70 ? "That one goes on the office wall." : score >= 35 ? "Green. Recognisably green. Good." : "Something is there. The camera is being polite.", this.view.ailaAt(), 40);
+      this.say(
+        AURORA_GUIDE,
+        score >= 70
+          ? "That one goes on the office wall."
+          : score >= 35
+            ? "Green. Recognisably green. Good."
+            : "Something is there. The camera is being polite.",
+        this.view.ailaAt(),
+        40,
+      );
     } else {
-      this.say(AURORA_GUIDE, weather.aurora > 0.15 ? "The aurora is north. That way. Behind the phone." : "A very good photo of the dark.", this.view.ailaAt(), 40);
+      this.say(
+        AURORA_GUIDE,
+        weather.aurora > 0.15 ? "The aurora is north. That way. Behind the phone." : "A very good photo of the dark.",
+        this.view.ailaAt(),
+        40,
+      );
     }
   }
 
@@ -1090,7 +1283,10 @@ export class ToursGlue {
       s.stats.fun += 8;
       s.stats.warmth = clamp(s.stats.warmth + 25, 0, 100);
       const m = remember(s, "auroraBust");
-      this.o.toast(`${a.seen > 0.3 ? "It was right there and you took no photo. You get hot juice." : AURORA_LINES.bust}${m ? ` Memory: ${tag(m)}.` : ""}`, "info");
+      this.o.toast(
+        `${a.seen > 0.3 ? "It was right there and you took no photo. You get hot juice." : AURORA_LINES.bust}${m ? ` Memory: ${tag(m)}.` : ""}`,
+        "info",
+      );
     }
   }
 
@@ -1124,7 +1320,8 @@ export class ToursGlue {
         const at = this.startOf(b.id);
         target = { x: at.x, z: at.z, label: TOURS[b.id].startLabel, icon: "🛷" };
       } else if (a?.kind === "husky" && a.run.phase === "off" && p.mode === "walk") target = { x: a.run.x, z: a.run.z, label: "Your dog team", icon: "🐕" };
-      else if (a?.kind === "safari" && a.run.phase === "break" && !a.run.ate && p.mode === "walk") target = { x: t.safari.fire[0], z: t.safari.fire[1], label: "Sausage break", icon: "🔥" };
+      else if (a?.kind === "safari" && a.run.phase === "break" && !a.run.ate && p.mode === "walk")
+        target = { x: t.safari.fire[0], z: t.safari.fire[1], label: "Sausage break", icon: "🔥" };
     }
     (this.o.events as unknown as { tourTarget?: typeof target }).tourTarget = target;
     this.syncRoom(dt);
@@ -1145,7 +1342,9 @@ export class ToursGlue {
    */
   private syncRoom(dt: number): void {
     const a = this.active;
-    let code = 0, data: number[] | null = null, every = CONVOY_SEND_S;
+    let code = 0,
+      data: number[] | null = null,
+      every = CONVOY_SEND_S;
     if (a?.kind === "safari") {
       data = encodeConvoy(a.run);
       code = data[0];
@@ -1179,10 +1378,18 @@ export class ToursGlue {
     if (this.barkT > 0) return;
     this.barkT = hype ? 0.25 + Math.random() * 0.45 : d < 40 ? 2.5 + Math.random() * 5 : 7 + Math.random() * 9;
     if (a?.kind === "husky" && a.run.phase === "run" && d > 50) return;
-    const ang = Math.random() * 6.28, r = Math.random() * 8;
-    const src = hype && Math.random() < 0.5 ? { x: a.run.x - Math.sin(a.run.yaw) * 5, z: a.run.z - Math.cos(a.run.yaw) * 5 } : { x: y.x + Math.cos(ang) * r, z: y.z + Math.sin(ang) * r };
+    const ang = Math.random() * 6.28,
+      r = Math.random() * 8;
+    const src =
+      hype && Math.random() < 0.5
+        ? { x: a.run.x - Math.sin(a.run.yaw) * 5, z: a.run.z - Math.cos(a.run.yaw) * 5 }
+        : { x: y.x + Math.cos(ang) * r, z: y.z + Math.sin(ang) * r };
     const howl = Math.random() < (hype ? 0.12 : 0.08);
-    audio.play(howl ? "dogHowl" : "dogBark", { x: src.x, y: p.y + 0.4, z: src.z }, { gain: howl ? 0.5 : hype ? 0.75 : 0.5, ref: howl ? 20 : 9, pitch: 0.85 + Math.random() * 0.4, reverb: 0.2 });
+    audio.play(
+      howl ? "dogHowl" : "dogBark",
+      { x: src.x, y: p.y + 0.4, z: src.z },
+      { gain: howl ? 0.5 : hype ? 0.75 : 0.5, ref: howl ? 20 : 9, pitch: 0.85 + Math.random() * 0.4, reverb: 0.2 },
+    );
   }
 
   /** (ride) A paddock reindeer left outside after a ride: to the gate (east side), then in. False once it is home. */
@@ -1194,9 +1401,11 @@ export class ToursGlue {
       return false;
     }
     // outside: to a point 3 m out from the gate; at the gate: straight in
-    const gx = pd.x + PADDOCK_R + 3, gz = pd.z;
+    const gx = pd.x + PADDOCK_R + 3,
+      gz = pd.z;
     const atGate = Math.hypot(d.x - gx, d.z - gz) < 2.5 || (r < PADDOCK_R + 1 && d.x > pd.x + PADDOCK_R - 3);
-    const tx = atGate ? pd.x + 4 : gx, tz = atGate ? pd.z : gz;
+    const tx = atGate ? pd.x + 4 : gx,
+      tz = atGate ? pd.z : gz;
     let da = Math.atan2(-(tx - d.x), -(tz - d.z)) - d.yaw;
     da = Math.atan2(Math.sin(da), Math.cos(da));
     d.yaw += da * Math.min(1, dt * 2.5);
@@ -1222,10 +1431,12 @@ export class ToursGlue {
       if (d.ridden) continue; // (ride) under a rider (src/player/reindeerRide.ts)
       if (d.out && this.walkHome(d, dt)) continue; // (ride) let out of the paddock: home through the gate
       d.t -= dt;
-      const dx = p.x - d.x, dz = p.z - d.z;
+      const dx = p.x - d.x,
+        dz = p.z - d.z;
       const pdist = Math.hypot(dx, dz);
       let speed = 0;
-      let tx = d.tx, tz = d.tz;
+      let tx = d.tx,
+        tz = d.tz;
       if (d.eatT > 0) {
         d.eatT -= dt;
         d.graze += (1 - d.graze) * Math.min(1, dt * 3);
@@ -1246,7 +1457,8 @@ export class ToursGlue {
       } else {
         if (d.t <= 0) {
           d.t = 4 + Math.random() * 9;
-          const ang = Math.random() * 6.28, r = Math.sqrt(Math.random()) * R;
+          const ang = Math.random() * 6.28,
+            r = Math.sqrt(Math.random()) * R;
           d.tx = pd.x + Math.cos(ang) * r;
           d.tz = pd.z + Math.sin(ang) * r;
           tx = d.tx;
@@ -1257,7 +1469,9 @@ export class ToursGlue {
       // keep the target inside the fence
       const tr = Math.hypot(tx - pd.x, tz - pd.z);
       if (tr > R) (tx = pd.x + ((tx - pd.x) / tr) * R), (tz = pd.z + ((tz - pd.z) / tr) * R);
-      const ex = tx - d.x, ez = tz - d.z, el = Math.hypot(ex, ez);
+      const ex = tx - d.x,
+        ez = tz - d.z,
+        el = Math.hypot(ex, ez);
       if (el < 0.4) speed = 0;
       if (el > 0.05) {
         let da = Math.atan2(-ex, -ez) - d.yaw;
@@ -1303,8 +1517,10 @@ export class ToursGlue {
           html += `<div class="ph-card hi">Ticket: <b>${esc(d.name)}</b>${bus ? " by minibus" : t.booked.id === "aurora" ? " by sled" : ""} · ${hoursText(d)}<br>${bus ? "The minibus leaves when you say so." : `Start: ${dist < 1000 ? `${Math.round(dist)} m` : `${(dist / 1000).toFixed(1)} km`} away, at the safari base.`}</div>`;
           html += `<button class="ph-row" data-a="go"><span>🚐</span><span class="n">${bus ? "Minibus to the lake shore" : "Shuttle to the safari base"}</span><span class="m">included</span></button>`;
           html += `<button class="ph-row" data-a="refund"><span>✕</span><span class="n">Cancel the ticket</span><span class="m">refund €${Math.floor(t.booked.paid * 0.8)}</span></button>`;
-        } else html += `<div class="ph-card">Book here, at the kiosk by the square, or pay on the spot at the safari base west of Sirkka. You have <b>€${Math.round(s.stats.money)}</b>.</div>`;
-        if (!a && t.rideHome) html += `<button class="ph-row" data-a="home"><span>🚐</span><span class="n">Shuttle back to the village</span><span class="m">included</span></button>`;
+        } else
+          html += `<div class="ph-card">Book here, at the kiosk by the square, or pay on the spot at the safari base west of Sirkka. You have <b>€${Math.round(s.stats.money)}</b>.</div>`;
+        if (!a && t.rideHome)
+          html += `<button class="ph-row" data-a="home"><span>🚐</span><span class="n">Shuttle back to the village</span><span class="m">included</span></button>`;
         html += `<div class="ph-sec">Tours</div>`;
         const opts: { id: TourId; sled: boolean }[] = [];
         for (const id of TOUR_IDS) for (const sled of id === "aurora" ? [false, true] : [false]) opts.push({ id, sled });
@@ -1312,7 +1528,14 @@ export class ToursGlue {
           const d = TOURS[o.id];
           const why = a ? "On a tour already." : bookBlock(s, o.id, o.sled);
           const best = t.best[o.id];
-          const bt = best === undefined ? "" : o.id === "husky" ? ` · best ${fmtLap(best)}` : o.id === "reindeer" ? ` · best ${best.toFixed(1)} s` : ` · best ${best}/100`;
+          const bt =
+            best === undefined
+              ? ""
+              : o.id === "husky"
+                ? ` · best ${fmtLap(best)}`
+                : o.id === "reindeer"
+                  ? ` · best ${best.toFixed(1)} s`
+                  : ` · best ${best}/100`;
           const nm = o.id === "aurora" ? `${d.name}, ${o.sled ? "snowmobile sled" : "minibus"}` : d.name;
           html += `<button class="ph-row" data-i="${i}" ${why ? `disabled title="${esc(why)}"` : ""}><span></span><span class="n">${esc(nm)}<br><small style="opacity:.75">${hoursText(d)}${isOpen(s, o.id) ? "" : " · closed now"}${o.sled ? "" : esc(bt)}</small></span><span class="m">€${priceOf(o.id, o.sled)}</span></button>`;
         });

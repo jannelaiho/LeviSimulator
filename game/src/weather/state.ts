@@ -49,11 +49,35 @@ export interface WxLive {
 }
 
 export const wx: WxLive = {
-  kind: null, phase: null, k: 0, ev: null, now: 0, tempC: -12, windMs: 2, windX: 0.8, windZ: 0.6, upperClosed: false, closingIn: null,
-  powder: 0, slush: 0, ice: 0, daylight: 0, dayLen: 0, skiMu: 1, traffic: 1, barFill: 1, wildlife: 1, carSnow: 1, carFrost: 1,
-  windGain: 1, squeak: false, battery: 78, today: "", tomorrow: "", season: seasonAt(Date.now()),
+  kind: null,
+  phase: null,
+  k: 0,
+  ev: null,
+  now: 0,
+  tempC: -12,
+  windMs: 2,
+  windX: 0.8,
+  windZ: 0.6,
+  upperClosed: false,
+  closingIn: null,
+  powder: 0,
+  slush: 0,
+  ice: 0,
+  daylight: 0,
+  dayLen: 0,
+  skiMu: 1,
+  traffic: 1,
+  barFill: 1,
+  wildlife: 1,
+  carSnow: 1,
+  carFrost: 1,
+  windGain: 1,
+  squeak: false,
+  battery: 78,
+  today: "",
+  tomorrow: "",
+  season: seasonAt(Date.now()),
 };
-
 
 /** (wx) terrain shader uniform: fresh snow on the pistes (world/terrain.ts), = wx.powder */
 export const wxPowderU = { value: 0 };

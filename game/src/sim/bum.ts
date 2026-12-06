@@ -37,48 +37,39 @@ export const BUM_ASK_AGAIN = 45;
 const MOOCH_DECAY = 20;
 /** roles that never hand one over (they are asked all the same, and say no in their own way) */
 const NEVER: Record<string, string[]> = {
-  police: ["\"Sir. We are the poliisi. We are not a kiosk.\"", "\"No. And put that lighter away, there are children on this street.\""],
-  patrol: ["\"I'm on duty. Also I don't smoke. Also: no.\"", "\"Ski patrol. We carry bandages, not cigarettes.\""],
-  bouncer: ["\"No.\" He doesn't even look at you.", "\"Do I look like a vending machine?\" He looks like a wardrobe. A no-smoking wardrobe."],
+  police: ['"Sir. We are the poliisi. We are not a kiosk."', '"No. And put that lighter away, there are children on this street."'],
+  patrol: ["\"I'm on duty. Also I don't smoke. Also: no.\"", '"Ski patrol. We carry bandages, not cigarettes."'],
+  bouncer: ['"No." He doesn\'t even look at you.', '"Do I look like a vending machine?" He looks like a wardrobe. A no-smoking wardrobe.'],
 };
 const GIVE = [
-  "\"Sure, here.\" They shake one out of the pack for you.",
-  "\"Take one. It's minus twenty, we have to stick together.\"",
-  "\"Here. Don't tell my wife.\"",
+  '"Sure, here." They shake one out of the pack for you.',
+  '"Take one. It\'s minus twenty, we have to stick together."',
+  '"Here. Don\'t tell my wife."',
 ];
 const GIVE_REMARK = [
   "\"Here. That'll be one beer later.\" You both know it won't.",
-  "\"Fine. But this is how it starts. Then you're out here at 3 a.m. like me.\"",
+  '"Fine. But this is how it starts. Then you\'re out here at 3 a.m. like me."',
   "\"These are menthol. Don't complain, it's free.\"",
 ];
-const LAST = [
-  "They look into the pack. One left. A long sigh. \"…Take it. Merry Christmas.\"",
-  "\"My last one.\" They hand it over like a family heirloom.",
-];
+const LAST = ['They look into the pack. One left. A long sigh. "…Take it. Merry Christmas."', '"My last one." They hand it over like a family heirloom.'];
 const REFUSE = [
-  "\"Buy your own, they're eleven euros.\"",
-  "\"Sorry, last one.\" There are clearly six in the pack.",
-  "\"Nope. Lapland prices, my friend. Every cigarette is a reindeer sausage.\"",
+  '"Buy your own, they\'re eleven euros."',
+  '"Sorry, last one." There are clearly six in the pack.',
+  '"Nope. Lapland prices, my friend. Every cigarette is a reindeer sausage."',
   "They pretend not to understand English. Then Finnish. Then Swedish.",
 ];
 const AGAIN = [
-  "\"You again? I gave you one ten minutes ago.\"",
-  "\"No. You're the one going round asking everybody.\"",
-  "\"Didn't you just ask me that? Go buy a pack.\"",
+  '"You again? I gave you one ten minutes ago."',
+  '"No. You\'re the one going round asking everybody."',
+  '"Didn\'t you just ask me that? Go buy a pack."',
 ];
-const MOOCHER = [
-  "\"I saw you asking half the street. No.\"",
-  "\"The shop is right there. Open till late.\"",
-];
+const MOOCHER = ['"I saw you asking half the street. No."', '"The shop is right there. Open till late."'];
 const NON_SMOKER = [
-  "\"I don't smoke.\" A pause. \"Want some nuuska? No? Fine.\"",
-  "\"Don't smoke, sorry. I quit. Eleven years, four months.\"",
+  '"I don\'t smoke." A pause. "Want some nuuska? No? Fine."',
+  '"Don\'t smoke, sorry. I quit. Eleven years, four months."',
   "\"I don't smoke. Do you want a salmiakki instead?\" They don't actually have one.",
 ];
-const PAID = (n: number) => [
-  `"Sure. €${n}." You pay. Capitalism reaches the smoking area.`,
-  `"€${n} and it's yours." Highway robbery. You pay anyway.`,
-];
+const PAID = (n: number) => [`"Sure. €${n}." You pay. Capitalism reaches the smoking area.`, `"€${n} and it's yours." Highway robbery. You pay anyway.`];
 
 export function bumOf(s: SimState): BumState {
   const c = carryOf(s);
@@ -129,7 +120,7 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
         // non-smokers: now and then someone has an emergency pack
         if (r < 0.12 + drunk * 0.15 - (b.mooch - 1) * 0.05) {
           receive(s);
-          return answer(s, b, cmd.who, "\"I don't smoke… but I keep a pack for emergencies. This is an emergency.\"", true);
+          return answer(s, b, cmd.who, '"I don\'t smoke… but I keep a pack for emergencies. This is an emergency."', true);
         }
         return answer(s, b, cmd.who, pick(s, NON_SMOKER), false);
       }
@@ -147,10 +138,20 @@ export function applyBumCommand(s: SimState, cmd: BumCommand): void {
         }
         receive(s);
         // (bum2) smoking one already: they light yours off theirs
-        if (cmd.lit && carryOf(s).smoke && k < 0.45) return answer(s, b, cmd.who, pick(s, ["They hand you one and hold out their own: you light yours off the glowing tip. Very film noir.", "\"Here.\" They light yours off theirs, tip to tip. Instant smoking-area friends."]), true);
+        if (cmd.lit && carryOf(s).smoke && k < 0.45)
+          return answer(
+            s,
+            b,
+            cmd.who,
+            pick(s, [
+              "They hand you one and hold out their own: you light yours off the glowing tip. Very film noir.",
+              '"Here." They light yours off theirs, tip to tip. Instant smoking-area friends.',
+            ]),
+            true,
+          );
         if (k < 0.27) return answer(s, b, cmd.who, pick(s, LAST), true);
         if (k < 0.5) return answer(s, b, cmd.who, pick(s, GIVE_REMARK), true);
-        return answer(s, b, cmd.who, drunk > 0.5 ? "\"Take TWO! No, take one, I need the other. Love you, man.\"" : pick(s, GIVE), true);
+        return answer(s, b, cmd.who, drunk > 0.5 ? '"Take TWO! No, take one, I need the other. Love you, man."' : pick(s, GIVE), true);
       }
       return answer(s, b, cmd.who, pick(s, REFUSE), false);
     }

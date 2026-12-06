@@ -19,7 +19,10 @@ export class BankFx {
   private others = new Map<unknown, Walker>();
   private frame = 0;
 
-  constructor(parent: THREE.Object3D, private world: World) {
+  constructor(
+    parent: THREE.Object3D,
+    private world: World,
+  ) {
     this.puffs = new SnowPuffs(parent, (x, z) => world.heightAt(x, z) + (world.snowBankAt?.(x, z) ?? 0));
   }
 
@@ -41,14 +44,20 @@ export class BankFx {
     this.puffs.spawn(x + dirX * 0.35, z + dirZ * 0.35, amount(h), dirX, dirZ);
   }
 
-  update(dt: number, s: SimState, camera: THREE.Camera, remotes: Iterable<{ cur: { x: number; z: number; mode: string; speed: number } | null; visible: boolean; id: number }>): void {
+  update(
+    dt: number,
+    s: SimState,
+    camera: THREE.Camera,
+    remotes: Iterable<{ cur: { x: number; z: number; mode: string; speed: number } | null; visible: boolean; id: number }>,
+  ): void {
     this.frame++;
     if (dt > 0) this.puffs.update(dt);
     if (!(dt > 0) || s.interior) return;
     const cam = camera.position;
     const p = s.player;
     const sp = Math.hypot(p.vx, p.vz);
-    const dx = sp > 0.1 ? p.vx / sp : 0, dz = sp > 0.1 ? p.vz / sp : 0;
+    const dx = sp > 0.1 ? p.vx / sp : 0,
+      dz = sp > 0.1 ? p.vz / sp : 0;
     const crashed = p.mode === "crashed";
     if (crashed && !this.wasCrashed) {
       // went down into a bank: a proper burst of snow
@@ -75,10 +84,17 @@ export class BankFx {
         if (b < 0.08 || Math.abs(v.speed) < 1.2) continue;
         if ((v.x - cam.x) ** 2 + (v.z - cam.z) ** 2 > 150 * 150) continue;
         if (Math.random() > dt * (4 + Math.abs(v.speed) * 1.2)) continue;
-        const fx = -Math.sin(v.yaw) * Math.sign(v.speed), fz = -Math.cos(v.yaw) * Math.sign(v.speed);
+        const fx = -Math.sin(v.yaw) * Math.sign(v.speed),
+          fz = -Math.cos(v.yaw) * Math.sign(v.speed);
         const len = v.kind === "snowmobile" || v.kind === "kicksled" ? 1.3 : 2.2;
         const side = (Math.random() - 0.5) * 1.6;
-        this.puffs.spawn(v.x + fx * len - fz * side, v.z + fz * len + fx * side, Math.min(1.5, 0.4 + b * 0.8 + Math.abs(v.speed) * 0.05), fx * Math.abs(v.speed) * 0.4, fz * Math.abs(v.speed) * 0.4);
+        this.puffs.spawn(
+          v.x + fx * len - fz * side,
+          v.z + fz * len + fx * side,
+          Math.min(1.5, 0.4 + b * 0.8 + Math.abs(v.speed) * 0.05),
+          fx * Math.abs(v.speed) * 0.4,
+          fz * Math.abs(v.speed) * 0.4,
+        );
       }
     // other players wading (derived locally from the bank field: no extra wire data)
     if ((this.frame & 1) === 0)
@@ -88,7 +104,8 @@ export class BankFx {
         if ((c.x - cam.x) ** 2 + (c.z - cam.z) ** 2 > 60 * 60) continue;
         let w = this.others.get(r.id);
         if (!w) this.others.set(r.id, (w = { x: c.x, z: c.z, acc: 0 }));
-        const ox = w.x, oz = w.z;
+        const ox = w.x,
+          oz = w.z;
         const d = Math.hypot(c.x - ox, c.z - oz) || 1;
         this.stride(w, c.x, c.z, 0.7, (h) => 0.15 + Math.min(0.8, h * 0.5), (c.x - ox) / d, (c.z - oz) / d);
       }

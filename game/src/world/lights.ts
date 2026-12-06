@@ -78,7 +78,10 @@ export class GlowMap {
   private ctx: CanvasRenderingContext2D;
   private canvas: HTMLCanvasElement;
   private s: number;
-  constructor(private half: number, private res = 4096) {
+  constructor(
+    private half: number,
+    private res = 4096,
+  ) {
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = res;
     this.ctx = this.canvas.getContext("2d", { willReadFrequently: true })!;
@@ -89,7 +92,8 @@ export class GlowMap {
   }
   /** Add a soft circular pool of light (radius in metres, strength 0..1). */
   add(x: number, z: number, radius: number, strength: number): void {
-    const px = (x + this.half) * this.s, pz = (z + this.half) * this.s;
+    const px = (x + this.half) * this.s,
+      pz = (z + this.half) * this.s;
     const r = Math.max(1.5, radius * this.s);
     const g = this.ctx.createRadialGradient(px, pz, 0, px, pz, r);
     const v = Math.round(255 * strength);
@@ -122,7 +126,11 @@ export class LightPool {
   private active: (LightSource | null)[] = [];
   private time = 0;
   strength = 1;
-  constructor(scene: THREE.Scene, private sources: LightSource[], count = 6) {
+  constructor(
+    scene: THREE.Scene,
+    private sources: LightSource[],
+    count = 6,
+  ) {
     for (let i = 0; i < count; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 20, 2);
       l.position.set(0, -9999, 0);

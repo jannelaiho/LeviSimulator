@@ -199,7 +199,8 @@ export function setViewYaw(yaw: number | null): void {
 }
 /** 0..1: how centred (tx, tz) is for someone at (x, z) facing `yaw` or looking along the camera (best of both). */
 export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number): number {
-  const dx = tx - x, dz = tz - z;
+  const dx = tx - x,
+    dz = tz - z;
   const d = Math.hypot(dx, dz);
   if (d < 0.35) return 1;
   const c = (y: number) => (-Math.sin(y) * dx - Math.cos(y) * dz) / d;
@@ -217,7 +218,8 @@ function ranked(list: Avail[], s: SimState): Avail[] {
   let lastStatic = -1;
   list.forEach((e, i) => e.a.focus === "static" && (lastStatic = i));
   if (lastStatic < 0) return arbitrate(list, s); // (prompt2)
-  const keep: Avail[] = [], demoted: Avail[] = [];
+  const keep: Avail[] = [],
+    demoted: Avail[] = [];
   list.forEach((e, i) => {
     let aim = 1;
     if (e.a.focus === "mobile" && i < lastStatic) {
@@ -241,7 +243,10 @@ function ranked(list: Avail[], s: SimState): Avail[] {
 // toward it). Actions without at() keep their priority slot.
 
 /** a door you face (aim ≥ this) from closer than DOOR_NEAR m counts DOOR_BONUS × as near */
-const DOOR_AIM = 0.6, DOOR_NEAR = 3, DOOR_BONUS = 0.2, DOOR_TOUCH = 1.3; // (freeze) was 0.35: the Panimö outdoor counter beat its faced door
+const DOOR_AIM = 0.6,
+  DOOR_NEAR = 3,
+  DOOR_BONUS = 0.2,
+  DOOR_TOUCH = 1.3; // (freeze) was 0.35: the Panimö outdoor counter beat its faced door
 /** the runner-up is offered as Hold E only within this many metres (edge distance) */
 const RIVAL_NEAR = 4;
 /** the shown pick counts this × as near (no flip-flop between two targets at about the same spot) */
@@ -310,7 +315,8 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   cand.sort((a, b) => a.c - b.c);
   const out = list.slice();
   slots.forEach((i, k) => (out[i] = cand[k].e));
-  const w = cand[0], win = w.e;
+  const w = cand[0],
+    win = w.e;
   // the runner-up: a different thing (two bands of one seat, same spot or label, don't count)
   const run = cand.find((q, k) => k > 0 && q.d <= RIVAL_NEAR && q.e.label !== win.label && Math.hypot(q.x - w.x, q.z - w.z) > 0.3);
   if (run && !(win.a.hold && win.a.holdLabel && win.a.holdLabel(s))) {
@@ -431,7 +437,10 @@ export function promptFor(key: ActionKey, s: SimState): string {
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
   const hl = a.hold && a.holdLabel ? a.holdLabel(s) : null;
   if (hl) parts.push(`<b>Hold ${key}</b>: ${hl}`);
-  else if (key === "E" && !lastPick?.stale) { const alt = holdAlt(a, s); if (alt) parts.push(`<b>Hold E</b>: ${alt.label}`); } // (fix3)
+  else if (key === "E" && !lastPick?.stale) {
+    const alt = holdAlt(a, s);
+    if (alt) parts.push(`<b>Hold E</b>: ${alt.label}`);
+  } // (fix3)
   return parts.join(" · ");
 }
 
@@ -459,7 +468,8 @@ export class ActionKeys {
       const disp = shownE && now - shownE.t < 0.3 ? list.find((q) => q.a === shownE!.a) : undefined; // on screen and still here
       const shown = disp ?? picked;
       if (!shown) return false;
-      if (!disp && lastPick?.stale) list = ranked(list, s); // it just vanished: run the best thing that's really here
+      if (!disp && lastPick?.stale)
+        list = ranked(list, s); // it just vanished: run the best thing that's really here
       else list = [shown, ...list.filter((q) => q.a !== shown.a)];
     }
     if (!list.length) return false;

@@ -59,7 +59,7 @@ export function shotSkiPose(p: Pose, s: SkiPoseState, time: number): Pose {
     p.headPitch = p.headPitch * (1 - head) - 0.7 * head;
     p.torsoPitch = -0.14 * head;
     p.crouch = Math.max(p.crouch, 0.02);
-    if (s.t > SKI_READY && s.t < GO_T - 0.2) p.crouch += 0.015 * Math.max(0, Math.sin((s.t - SKI_READY) * Math.PI * 2 / SKI_BEAT)); // nodding along to the count
+    if (s.t > SKI_READY && s.t < GO_T - 0.2) p.crouch += 0.015 * Math.max(0, Math.sin(((s.t - SKI_READY) * Math.PI * 2) / SKI_BEAT)); // nodding along to the count
   } else if (s.phase === "after") {
     const k = 1 - sm(SKI_AFTER - 0.8, SKI_AFTER, s.t);
     if (s.out === 1) {

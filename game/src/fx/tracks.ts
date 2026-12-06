@@ -32,7 +32,9 @@ export interface TrackGround {
 }
 
 // ---------------------------------------------------------------- atlas
-const TILE = 256, COLS = 4, ROWS = 2;
+const TILE = 256,
+  COLS = 4,
+  ROWS = 2;
 const enum T {
   Boot = 0,
   Posthole = 1,
@@ -48,11 +50,12 @@ type Draw = (c: CanvasRenderingContext2D, ox: number, oy: number) => void;
 
 function rnd(seed: number): () => number {
   let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
 function makeAtlas(): THREE.DataTexture {
-  const W = TILE * COLS, H = TILE * ROWS;
+  const W = TILE * COLS,
+    H = TILE * ROWS;
   const out = new Uint8Array(W * H * 4);
   /** render one channel of one tile; tiled ones are drawn 3x on a tall canvas and the middle copy kept */
   const tile = (index: number, ch: number, tiled: boolean, blur: number, draw: Draw) => {
@@ -66,7 +69,8 @@ function makeAtlas(): THREE.DataTexture {
     if (tiled) for (let k = 0; k < 3; k++) draw(x, 0, k * TILE);
     else draw(x, 0, 0);
     const d = x.getImageData(0, tiled ? TILE : 0, TILE, TILE).data;
-    const tx = (index % COLS) * TILE, ty = Math.floor(index / COLS) * TILE;
+    const tx = (index % COLS) * TILE,
+      ty = Math.floor(index / COLS) * TILE;
     for (let y = 0; y < TILE; y++)
       for (let xx = 0; xx < TILE; xx++) {
         const v = d[(y * TILE + xx) * 4];
@@ -127,7 +131,8 @@ function makeAtlas(): THREE.DataTexture {
     for (let i = 0; i < 70; i++) {
       const a = r() * Math.PI * 2;
       const front = Math.sin(a) < 0; // top half
-      const rx = front ? 62 : 46, ry = front ? 72 : 120;
+      const rx = front ? 62 : 46,
+        ry = front ? 72 : 120;
       const cy = front ? 80 : 150;
       ell(c, ox + 128 + Math.cos(a) * rx * (1 + r() * 0.15), oy + cy + Math.sin(a) * ry * (1 + r() * 0.08), 7 + r() * 10, 7 + r() * 9);
     }
@@ -408,11 +413,15 @@ export class Tracks {
     // 2 x 3 grid in the unit square (x across, z along), so long strips bend with the ground
     const pos: number[] = [];
     const idx: number[] = [];
-    const NX = 2, NZ = 3;
+    const NX = 2,
+      NZ = 3;
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) pos.push(i / NX - 0.5, 0, j / NZ - 0.5);
     for (let j = 0; j < NZ; j++)
       for (let i = 0; i < NX; i++) {
-        const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, e = c + 1;
+        const a = j * (NX + 1) + i,
+          b = a + 1,
+          c = a + NX + 1,
+          e = c + 1;
         idx.push(a, c, b, b, c, e);
       }
     const geo = new THREE.InstancedBufferGeometry();
@@ -527,14 +536,31 @@ export class Tracks {
     return true;
   }
 
-  private push(x: number, z: number, fx: number, fz: number, w: number, l: number, tile: number, mirror: boolean, depth: number, strength: number, life: number, rep: number, along: number): void {
+  private push(
+    x: number,
+    z: number,
+    fx: number,
+    fz: number,
+    w: number,
+    l: number,
+    tile: number,
+    mirror: boolean,
+    depth: number,
+    strength: number,
+    life: number,
+    rep: number,
+    along: number,
+  ): void {
     if (strength <= 0.01) return;
     if (!this.layerOk(x, z, life)) return; // (lumifix)
     const i = this.head;
     this.head = (this.head + 1) % this.cap;
     if (this.head === 0) this.wrapped = true;
     this.filled = Math.min(this.cap, this.filled + 1);
-    const A = this.aA.array as Float32Array, B = this.aB.array as Float32Array, C = this.aC.array as Float32Array, D = this.aD.array as Float32Array;
+    const A = this.aA.array as Float32Array,
+      B = this.aB.array as Float32Array,
+      C = this.aC.array as Float32Array,
+      D = this.aD.array as Float32Array;
     A[i * 4] = x;
     A[i * 4 + 1] = z;
     A[i * 4 + 2] = fx;
@@ -572,13 +598,15 @@ export class Tracks {
   /** footprints (+ a wading trench in deep powder) */
   private walk(key: unknown, x: number, z: number, speed: number, life: number, npc: boolean): void {
     const e = this.em(key, x, z);
-    const ddx = x - e.x, ddz = z - e.z;
+    const ddx = x - e.x,
+      ddz = z - e.z;
     const d = Math.hypot(ddx, ddz);
     if (d < 0.02) return;
     e.dx += (ddx / d - e.dx) * 0.5;
     e.dz += (ddz / d - e.dz) * 0.5;
     const dl = Math.hypot(e.dx, e.dz) || 1;
-    const fx = e.dx / dl, fz = e.dz / dl;
+    const fx = e.dx / dl,
+      fz = e.dz / dl;
     e.x = x;
     e.z = z;
     e.acc += d;
@@ -594,7 +622,8 @@ export class Tracks {
     if (e.acc >= stride) {
       e.acc = Math.min(e.acc - stride, stride);
       e.side = -e.side;
-      const rx = -fz * e.side * 0.12, rz = fx * e.side * 0.12;
+      const rx = -fz * e.side * 0.12,
+        rz = fx * e.side * 0.12;
       const deep = soft > 0.62;
       if (deep) {
         // posthole with a drag mark behind it (the hole sits at the front of the tile)
@@ -606,7 +635,7 @@ export class Tracks {
       }
     }
     // scuffed trench in deep powder
-    if (soft > 0.7 && bank <= 0.05) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, 0.75 * (soft - 0.6) / 0.4, life, 1.4, 0, 0);
+    if (soft > 0.7 && bank <= 0.05) this.strip(e, x, z, 1.1, 0.55, T.Trench, 0.1 * soft, (0.75 * (soft - 0.6)) / 0.4, life, 1.4, 0, 0);
     else {
       e.sx = x;
       e.sz = z;
@@ -617,8 +646,22 @@ export class Tracks {
    * Lay a strip quad from the emitter's segment start to (x, z) once it is `seg` m long.
    * off = lateral offset (m, right of travel) of the strip centre from the emitter path.
    */
-  private strip(e: Em, x: number, z: number, seg: number, w: number, tile: number, depth: number, strength: number, life: number, rep: number, off: number, minSeg = 0.05): boolean {
-    const dx = x - e.sx, dz = z - e.sz;
+  private strip(
+    e: Em,
+    x: number,
+    z: number,
+    seg: number,
+    w: number,
+    tile: number,
+    depth: number,
+    strength: number,
+    life: number,
+    rep: number,
+    off: number,
+    minSeg = 0.05,
+  ): boolean {
+    const dx = x - e.sx,
+      dz = z - e.sz;
     const d = Math.hypot(dx, dz);
     if (d < seg) return false;
     // (lumifix) never one long quad: a step much longer than a normal segment (a snap, a fast slide, a respawn
@@ -628,9 +671,11 @@ export class Tracks {
       e.sz = z;
       return false;
     }
-    const fx = dx / d, fz = dz / d;
+    const fx = dx / d,
+      fz = dz / d;
     if (d > minSeg) {
-      const n = Math.ceil(d / STRIP_MAX), pl = d / n;
+      const n = Math.ceil(d / STRIP_MAX),
+        pl = d / n;
       for (let k = 0; k < n; k++) {
         const c = (k + 0.5) * pl;
         this.push(e.sx + fx * c - fz * off, e.sz + fz * c + fx * off, fx, fz, w, pl + 0.02, tile, false, depth, strength, life, rep, e.along + k * pl);
@@ -655,7 +700,8 @@ export class Tracks {
     const soft = snowSoftness(x, z);
     const seg = Math.min(1.6, Math.max(0.45, speed * 0.07));
     const deep = Math.max(0, (soft - 0.4) / 0.6);
-    const fx = e.dx, fz = e.dz;
+    const fx = e.dx,
+      fz = e.dz;
     const moved = Math.hypot(x - e.sx, z - e.sz);
     if (moved > 0.01) {
       e.dx = (x - e.sx) / moved;
@@ -669,7 +715,8 @@ export class Tracks {
       e.sprayT = 12;
       const s = Math.sign(steer || 1);
       // tile's +u side is the outside of the turn: right turn (steer > 0) throws snow left
-      const ox = -fz * -s * 0.4, oz = fx * -s * 0.4;
+      const ox = -fz * -s * 0.4,
+        oz = fx * -s * 0.4;
       this.push(x + ox, z + oz, fx, fz, 1.5, 1.6, T.Spray, s > 0, 0.05 + deep * 0.08, 0.6 + deep * 0.4, life * 0.7, 0, 0);
     }
   }
@@ -684,14 +731,17 @@ export class Tracks {
   /** a vehicle: rear wheels / belt / runners at its current pose */
   private vehicle(key: string | object, kind: VehicleKind | "bus" | "plough", x: number, z: number, yaw: number, speed: number, life: number, sink = 0): void {
     const spec = kind === "bus" ? { wid: 2.5, wheelbase: 5.6 } : kind === "plough" ? { wid: 2.5, wheelbase: 4.2 } : VEHICLE_SPECS[kind];
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     const soft = snowSoftness(x, z);
     // the body sitting in the snow (sim/vehicle.ts vehicleSink) means proper ruts even at the edge of the powder
     const deep = Math.min(1, Math.max((soft - 0.45) / 0.55, sink / 0.3, 0));
     const seg = Math.min(2.4, Math.max(0.7, Math.abs(speed) * 0.09));
     const wheel = (k: string, lat: number, back: number, w: number, tile: number, depth: number, str: number, rep: number) => {
-      const wx = x + rx * lat - fx * back, wz = z + rz * lat - fz * back;
+      const wx = x + rx * lat - fx * back,
+        wz = z + rz * lat - fz * back;
       const e = this.stripOnly(typeof key === "string" ? key + k : this.subKey(key, k), wx, wz);
       return this.strip(e, wx, wz, seg, w, tile, depth, str, life, rep, 0);
     };
@@ -716,7 +766,8 @@ export class Tracks {
     if (deep > 0.15) {
       // one rut strip per side following the wheel strips (separate emitters so segments line up)
       for (const s of [-1, 1]) {
-        const wx = x + rx * s * lat - fx * back, wz = z + rz * s * lat - fz * back;
+        const wx = x + rx * s * lat - fx * back,
+          wz = z + rz * s * lat - fz * back;
         const e = this.stripOnly(typeof key === "string" ? key + "rut" + s : this.subKey(key, "rut" + s), wx, wz);
         this.strip(e, wx, wz, seg, w + 0.3, T.Trench, 0.08 + deep * 0.14, 0.4 + deep * 0.4, life, 1.8, 0);
       }
@@ -760,12 +811,14 @@ export class Tracks {
       if (knocked && onGround && (p.mode === "walk" || p.mode === "ski")) {
         if (Math.hypot(p.vx, p.vz) > 0.8) this.smear("me", p.x, p.z, 1.0, 0.9, life);
         else this.ems.delete("me");
-      } else if (p.mode === "walk" && onGround && rideNow.me) this.ems.delete("me"); // (ride) on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
+      } else if (p.mode === "walk" && onGround && rideNow.me)
+        this.ems.delete("me"); // (ride) on a reindeer: its hoof prints (src/player/reindeerRide.ts), not boots
       else if (p.mode === "walk" && onGround) this.walk("me", p.x, p.z, p.speed, life, false);
       else if (p.mode === "ski" && p.butt && onGround) this.smear("me", p.x, p.z, 0.6, 0.9, life);
       else if (p.mode === "ski" && onGround) {
         const sp = Math.hypot(p.vx, p.vz);
-        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
         const slip = sp > 1 ? Math.min(1, Math.abs(fx * p.vz - fz * p.vx) / sp) : 0;
         this.ski("me", p.x, p.z, sp, p.steer, life, slip);
       } else if (p.mode === "crashed" && Math.hypot(p.vx, p.vz) > 0.8 && onGround) this.smear("me", p.x, p.z, 1.0, 0.9, life);
@@ -787,12 +840,14 @@ export class Tracks {
       const key = "r" + r.id;
       const grounded = (s.flags & F.grounded) !== 0;
       if (s.mode === "drive" && r.car) {
-        if (Math.abs(r.car.speed) > 0.3 && r.car.y < this.world.heightAt(r.car.x, r.car.z) + 0.5) this.vehicle(key + "car", r.car.kind, r.car.x, r.car.z, r.car.yaw, r.car.speed, life);
+        if (Math.abs(r.car.speed) > 0.3 && r.car.y < this.world.heightAt(r.car.x, r.car.z) + 0.5)
+          this.vehicle(key + "car", r.car.kind, r.car.x, r.car.z, r.car.yaw, r.car.speed, life);
       } else if (s.flags & F.down && (s.mode === "walk" || s.mode === "ski")) {
         // (netsync) knocked down (brawl / run over): sliding body trench like the local player, no footprints
         if (s.speed > 0.8) this.smear(key, s.x, s.z, 1.0, 0.9, life);
         else this.ems.delete(key);
-      } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol)) this.ems.delete(key); // (ride) riding a reindeer: hoof prints come from reindeerRide.ts
+      } else if (s.mode === "walk" && s.veh === 0 && grounded && mountFromWire(s.vcol))
+        this.ems.delete(key); // (ride) riding a reindeer: hoof prints come from reindeerRide.ts
       else if (s.mode === "walk" && s.veh === 0 && grounded) this.walk(key, s.x, s.z, s.speed, life, false);
       else if (s.mode === "ski" && grounded && s.flags & F.seated) this.smear(key, s.x, s.z, 0.6, 0.9, life);
       else if (s.mode === "ski" && grounded) this.ski(key, s.x, s.z, s.speed, s.steer, life, 0);
@@ -810,7 +865,20 @@ export class Tracks {
       const CR2 = 120 * 120;
       for (const c of npcCars(this.d.npcs)) {
         if (!near(c.x, c.z, CR2) || Math.abs(c.v) < 0.5) continue;
-        const k: VehicleKind | "bus" | "plough" = c.type === 2 ? "bus" : c.type === 3 ? "snowmobile" : c.type === 4 ? "plough" : c.type === 5 ? "snowcat" : c.type === 6 ? "police" : c.type === 1 ? "taxi" : "car";
+        const k: VehicleKind | "bus" | "plough" =
+          c.type === 2
+            ? "bus"
+            : c.type === 3
+              ? "snowmobile"
+              : c.type === 4
+                ? "plough"
+                : c.type === 5
+                  ? "snowcat"
+                  : c.type === 6
+                    ? "police"
+                    : c.type === 1
+                      ? "taxi"
+                      : "car";
         this.vehicle(c, k, c.x, c.z, c.yaw, c.v, life * 0.5);
       }
     }
@@ -823,7 +891,12 @@ export class Tracks {
   private upload(): void {
     this.geo.instanceCount = this.filled;
     if (this.hi < 0) return;
-    for (const [a, n] of [[this.aA, 4], [this.aB, 4], [this.aC, 4], [this.aD, 2]] as const) {
+    for (const [a, n] of [
+      [this.aA, 4],
+      [this.aB, 4],
+      [this.aC, 4],
+      [this.aD, 2],
+    ] as const) {
       a.clearUpdateRanges();
       if (this.wrapped) a.addUpdateRange(0, this.cap * n);
       else a.addUpdateRange(this.lo * n, (this.hi - this.lo + 1) * n);

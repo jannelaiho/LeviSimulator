@@ -11,7 +11,11 @@ import { RadioFeed } from "./feed";
 import { singStats } from "./voice";
 import { itemAt, LIBRARY, songOf } from "./station";
 
-export async function renderProgramme(p0: number, seconds: number, opts: { sampleRate?: number; level?: number; space?: "hall" | "out" | "room" | "small" } = {}): Promise<{ wav: string; log: string[]; stats: Record<string, number> }> {
+export async function renderProgramme(
+  p0: number,
+  seconds: number,
+  opts: { sampleRate?: number; level?: number; space?: "hall" | "out" | "room" | "small" } = {},
+): Promise<{ wav: string; log: string[]; stats: Record<string, number> }> {
   const sr = opts.sampleRate ?? 44100;
   const ctx = new OfflineAudioContext(2, Math.ceil(sr * seconds), sr);
   const e = new Engine(ctx);
@@ -34,7 +38,9 @@ export async function renderProgramme(p0: number, seconds: number, opts: { sampl
         last = k;
         const s = it.kind === "song" ? LIBRARY[it.song!] : null;
         const so = it.kind === "song" ? songOf(it.song!) : null;
-        log.push(`${(it.start - p0).toFixed(1).padStart(7)}s ${it.kind}${it.ad ? ":" + it.ad : ""}${it.special ? ":" + it.special : ""} ${it.dur.toFixed(1)}s ${s ? `"${s.title}" — ${s.artist} [${so!.genre} ${so!.bpm} bpm ${"C C# D Eb E F F# G Ab A Bb B".split(" ")[so!.key]}${so!.minor ? "m" : ""}${it.fade !== undefined ? ", faded" : ""}]` : it.presenter}`);
+        log.push(
+          `${(it.start - p0).toFixed(1).padStart(7)}s ${it.kind}${it.ad ? ":" + it.ad : ""}${it.special ? ":" + it.special : ""} ${it.dur.toFixed(1)}s ${s ? `"${s.title}" — ${s.artist} [${so!.genre} ${so!.bpm} bpm ${"C C# D Eb E F F# G Ab A Bb B".split(" ")[so!.key]}${so!.minor ? "m" : ""}${it.fade !== undefined ? ", faded" : ""}]` : it.presenter}`,
+        );
       }
     }
   };
@@ -60,7 +66,9 @@ export function wavBase64(b: AudioBuffer): string {
   const ch = b.numberOfChannels;
   const n = b.length;
   const data = new DataView(new ArrayBuffer(44 + n * ch * 2));
-  const w = (o: number, str: string) => { for (let i = 0; i < str.length; i++) data.setUint8(o + i, str.charCodeAt(i)); };
+  const w = (o: number, str: string) => {
+    for (let i = 0; i < str.length; i++) data.setUint8(o + i, str.charCodeAt(i));
+  };
   w(0, "RIFF");
   data.setUint32(4, 36 + n * ch * 2, true);
   w(8, "WAVE");

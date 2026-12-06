@@ -97,9 +97,32 @@ export interface IceState {
 export function iceOf(s: SimState): IceState {
   if (!s.ice) {
     s.ice = {
-      stress: 0, crackSeq: 0, crackX: 0, crackZ: 0, crackHard: 0, crackCd: 0, warned: 0, plungeSeq: 0, plungeHeavy: false,
-      climbSeq: 0, climbOk: false, swim: null, wet: 0, wetMsgCd: 0, skim: null, holes: [], wrecks: [], nextId: 1, rescue: null,
-      air: false, spike: 0, metFisher: false, plunges: 0, lakeId: "", thick: 0, need: 0,
+      stress: 0,
+      crackSeq: 0,
+      crackX: 0,
+      crackZ: 0,
+      crackHard: 0,
+      crackCd: 0,
+      warned: 0,
+      plungeSeq: 0,
+      plungeHeavy: false,
+      climbSeq: 0,
+      climbOk: false,
+      swim: null,
+      wet: 0,
+      wetMsgCd: 0,
+      skim: null,
+      holes: [],
+      wrecks: [],
+      nextId: 1,
+      rescue: null,
+      air: false,
+      spike: 0,
+      metFisher: false,
+      plunges: 0,
+      lakeId: "",
+      thick: 0,
+      need: 0,
     };
   }
   return s.ice;
@@ -107,10 +130,24 @@ export function iceOf(s: SimState): IceState {
 
 /** Surface load (ice needed = load * 10 cm). */
 const VEHICLE_LOAD: Record<VehicleKind, number> = {
-  kicksled: 1.1, snowmobile: 1.9, car: 4.6, taxi: 4.8, van: 6, pickup: 6, police: 6.2, snowcat: 9,
+  kicksled: 1.1,
+  snowmobile: 1.9,
+  car: 4.6,
+  taxi: 4.8,
+  van: 6,
+  pickup: 6,
+  police: 6.2,
+  snowcat: 9,
 };
 const HOLE_R: Record<VehicleKind, number> = {
-  kicksled: 1.6, snowmobile: 2.2, car: 3.2, taxi: 3.2, van: 3.6, pickup: 3.6, police: 3.6, snowcat: 4.5,
+  kicksled: 1.6,
+  snowmobile: 2.2,
+  car: 3.2,
+  taxi: 3.2,
+  van: 3.6,
+  pickup: 3.6,
+  police: 3.6,
+  snowcat: 4.5,
 };
 /** Minimum ski speed (m/s) to skim over open water instead of going in. */
 export const SKIM_SPEED = 8;
@@ -218,11 +255,15 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
   if (inp.jump) sw.grip += 0.05 * weak * dt;
   sw.grip = Math.max(0, sw.grip - 0.22 * dt);
   if (sw.msgCd <= 0 && sw.t > 1.2 && sw.grip < 0.15) {
-    toast(s, pick(s, [
-      "Alternate A / D to claw at the ice edge. (Hold W if you believe in miracles.)",
-      "Ice claws! Should have bought ice claws. Every Finn has a pair round their neck. You have a lanyard from the bar.",
-      "Kick your legs, get flat, claw forward. A / D, A / D!",
-    ]), "bad");
+    toast(
+      s,
+      pick(s, [
+        "Alternate A / D to claw at the ice edge. (Hold W if you believe in miracles.)",
+        "Ice claws! Should have bought ice claws. Every Finn has a pair round their neck. You have a lanyard from the bar.",
+        "Kick your legs, get flat, claw forward. A / D, A / D!",
+      ]),
+      "bad",
+    );
     sw.msgCd = 7;
   }
   if (sw.grip >= 1) {
@@ -235,11 +276,15 @@ function swim(s: SimState, sw: SwimState, inp: SimInput, w: SimWorld, dt: number
       ice.climbOk = false;
       const h = ice.holes.find((q) => q.id === sw.holeId);
       if (h) h.r = Math.min(h.r + 0.3, 6); // the edge breaks off
-      toast(s, pick(s, [
-        "You get an elbow out… the edge snaps off. Back in. Splash.",
-        "Halfway out! The ice disagrees. Splash.",
-        "You slide back in like a seal that skipped leg day.",
-      ]), "bad");
+      toast(
+        s,
+        pick(s, [
+          "You get an elbow out… the edge snaps off. Back in. Splash.",
+          "Halfway out! The ice disagrees. Splash.",
+          "You slide back in like a seal that skipped leg day.",
+        ]),
+        "bad",
+      );
     }
     if (!ice.swim) return false;
   }
@@ -261,7 +306,8 @@ function climbOut(s: SimState, sw: SwimState, w: SimWorld): void {
   const st = s.stats;
   const h = ice.holes.find((q) => q.id === sw.holeId);
   const r = (h?.r ?? 1.5) + 1.3;
-  const fx = -Math.sin(sw.yaw), fz = -Math.cos(sw.yaw);
+  const fx = -Math.sin(sw.yaw),
+    fz = -Math.cos(sw.yaw);
   p.x = sw.x + fx * r;
   p.z = sw.z + fz * r;
   p.y = w.heightAt(p.x, p.z);
@@ -281,11 +327,15 @@ function climbOut(s: SimState, sw: SwimState, w: SimWorld): void {
   st.intox = clamp(st.intox - 12, 0, 100); // cold shock: the most expensive sobering-up in Lapland
   const b = brawlState(s);
   b.dignity = clamp(b.dignity - 8, 0, 100);
-  toast(s, pick(s, [
-    "You flop out onto the ice like a freshly landed whitefish. Roll away from the hole. Then find a sauna to dry off.",
-    "Out! You are alive, steaming and wetter than you have ever been. Your trousers are already freezing into a sculpture.",
-    "Freedom! You steam like a fresh karjalanpiirakka.",
-  ]), "good");
+  toast(
+    s,
+    pick(s, [
+      "You flop out onto the ice like a freshly landed whitefish. Roll away from the hole. Then find a sauna to dry off.",
+      "Out! You are alive, steaming and wetter than you have ever been. Your trousers are already freezing into a sculpture.",
+      "Freedom! You steam like a fresh karjalanpiirakka.",
+    ]),
+    "good",
+  );
 }
 
 function wakeRescued(s: SimState, w: SimWorld): void {
@@ -314,7 +364,11 @@ function wakeRescued(s: SimState, w: SimWorld): void {
   st.fun += 10;
   const b = brawlState(s);
   b.dignity = clamp(b.dignity - 15, 0, 100);
-  toast(s, "You wake up at your hotel wrapped in a foil blanket like a burrito. An ice fisherman hauled you out with his pilkki rod and the terveyskeskus (health centre) thawed you.", "drunk");
+  toast(
+    s,
+    "You wake up at your hotel wrapped in a foil blanket like a burrito. An ice fisherman hauled you out with his pilkki rod and the terveyskeskus (health centre) thawed you.",
+    "drunk",
+  );
   if (bill > 0) toast(s, `Health centre bill, foil blanket and "fishing-rod rescue fee": €${bill}.`, "bad");
 }
 
@@ -327,7 +381,18 @@ function plunge(s: SimState, w: SimWorld, L: LakeInfo, x: number, z: number, r: 
   // face back the way we came (that ice held us)
   const v = Math.hypot(p.vx, p.vz);
   const yaw = v > 0.3 ? Math.atan2(p.vx, p.vz) : p.yaw + Math.PI; // forward = (-sin, -cos): yaw pointing backwards
-  ice.swim = { x: h.x + (x - h.x) * 0.3, z: h.z + (z - h.z) * 0.3, level: L.lake.level, t: 0, grip: 0, lastSide: 0, attempts: 0, yaw, holeId: h.id, msgCd: 2.5 };
+  ice.swim = {
+    x: h.x + (x - h.x) * 0.3,
+    z: h.z + (z - h.z) * 0.3,
+    level: L.lake.level,
+    t: 0,
+    grip: 0,
+    lastSide: 0,
+    attempts: 0,
+    yaw,
+    holeId: h.id,
+    msgCd: 2.5,
+  };
   ice.stress = 0;
   ice.skim = null;
   ice.plungeSeq++;
@@ -362,11 +427,15 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
       ice.wet = Math.max(0, ice.wet - dt);
       ice.wetMsgCd -= dt;
       if (ice.wetMsgCd <= 0) {
-        toast(s, pick(s, [
-          "Your jeans have frozen solid. You walk like a nutcracker soldier.",
-          "Your hair is now icicles. Very metal.",
-          "You squelch with every step. A passing reindeer looks at you with pity. A sauna would dry you off.",
-        ]), "bad");
+        toast(
+          s,
+          pick(s, [
+            "Your jeans have frozen solid. You walk like a nutcracker soldier.",
+            "Your hair is now icicles. Very metal.",
+            "You squelch with every step. A passing reindeer looks at you with pity. A sauna would dry you off.",
+          ]),
+          "bad",
+        );
         ice.wetMsgCd = 30;
       }
     }
@@ -377,7 +446,10 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   if (ice.swim || ice.rescue) return;
 
   // what is on the ice and how heavy it is
-  let x = p.x, z = p.z, load = 0, vehicle = false;
+  let x = p.x,
+    z = p.z,
+    load = 0,
+    vehicle = false;
   let vkind: VehicleKind | null = null;
   const d = s.drive;
   if (p.mode === "drive") {
@@ -422,7 +494,11 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   // the fisherman
   if (!ice.metFisher && L.camp && Math.hypot(x - L.camp.x, z - L.camp.z) < 7) {
     ice.metFisher = true;
-    toast(s, "An ice fisherman on an upturned bucket. He has not caught anything since 1987 and has never been happier. He nods once. That's a long conversation up here.", "info");
+    toast(
+      s,
+      "An ice fisherman on an upturned bucket. He has not caught anything since 1987 and has never been happier. He nods once. That's a long conversation up here.",
+      "info",
+    );
   }
 
   const S = iceThick(s, L, x, z);
@@ -466,9 +542,19 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   if (hole) {
     if (p.mode === "ski" && p.speed >= SKIM_SPEED) return startSkim(s, x, z);
     if (vehicle) return vehicleThrough(s, w, L, vkind!, hole);
-    plunge(s, w, L, x, z, hole.r, false, hole.kind === "player"
-      ? "You walk straight back into the hole you made earlier. A classic. The lake thanks you for your loyalty."
-      : "You step into open water. It was right there. Dark, round, obviously a hole.", hole);
+    plunge(
+      s,
+      w,
+      L,
+      x,
+      z,
+      hole.r,
+      false,
+      hole.kind === "player"
+        ? "You walk straight back into the hole you made earlier. A classic. The lake thanks you for your loyalty."
+        : "You step into open water. It was right there. Dark, round, obviously a hole.",
+      hole,
+    );
     return;
   }
 
@@ -499,11 +585,20 @@ export function tickIce(s: SimState, inp: SimInput, w: SimWorld, dt: number): vo
   if (ice.stress >= 1) {
     if (p.mode === "ski" && p.speed >= SKIM_SPEED) return startSkim(s, x, z);
     if (vehicle) return vehicleThrough(s, w, L, vkind!, null);
-    plunge(s, w, L, x, z, 1.5 + rand(s) * 0.5, false, pick(s, [
-      "CRACK! The ice gives way and Lapland swallows you whole. −22 °C air, +1 °C water. Your body chooses violence.",
-      "SPLOOSH. You are now doing an avanto. Nobody charged you for it. Nobody is impressed either.",
-      "The ice says its one word, and you're in. The water is so cold it feels hot. That's bad.",
-    ]));
+    plunge(
+      s,
+      w,
+      L,
+      x,
+      z,
+      1.5 + rand(s) * 0.5,
+      false,
+      pick(s, [
+        "CRACK! The ice gives way and Lapland swallows you whole. −22 °C air, +1 °C water. Your body chooses violence.",
+        "SPLOOSH. You are now doing an avanto. Nobody charged you for it. Nobody is impressed either.",
+        "The ice says its one word, and you're in. The water is so cold it feels hot. That's bad.",
+      ]),
+    );
   }
 }
 
@@ -512,10 +607,26 @@ function warn(s: SimState, vehicle: boolean, why: string): void {
   const drunk = s.stats.intox > 55;
   if (ice.warned === 0) {
     if (drunk) toast(s, pick(s, ["Something under you is going 'pew pew'. Probably a reindeer.", "Funny noises. You laugh at them."]), "drunk");
-    else if (vehicle) toast(s, "The ice under the car is making noises. Lapland ice speaks only one word, and it's not 'welcome'. Back off, slowly. Or floor it and pray.", "bad");
+    else if (vehicle)
+      toast(
+        s,
+        "The ice under the car is making noises. Lapland ice speaks only one word, and it's not 'welcome'. Back off, slowly. Or floor it and pray.",
+        "bad",
+      );
     else
-      toast(s, `The ice is making noises. Lapland ice speaks only one word, and it's not 'welcome'.${why === "inlet" || why === "outlet" ? " (Moving water under here: the ice never gets thick by a stream.)" : why === "reeds" ? " (Reeds near the shore keep the ice thin.)" : ""}`, "bad");
-  } else if (!drunk) toast(s, vehicle ? "Spider-web cracks around the wheels. The car is suddenly very, very quiet." : "CRACK. Cracks race out from your boots. Go back the way you came. Gently.", "bad");
+      toast(
+        s,
+        `The ice is making noises. Lapland ice speaks only one word, and it's not 'welcome'.${why === "inlet" || why === "outlet" ? " (Moving water under here: the ice never gets thick by a stream.)" : why === "reeds" ? " (Reeds near the shore keep the ice thin.)" : ""}`,
+        "bad",
+      );
+  } else if (!drunk)
+    toast(
+      s,
+      vehicle
+        ? "Spider-web cracks around the wheels. The car is suddenly very, very quiet."
+        : "CRACK. Cracks race out from your boots. Go back the way you came. Gently.",
+      "bad",
+    );
   ice.warned++;
 }
 
@@ -549,11 +660,21 @@ function vehicleThrough(s: SimState, w: SimWorld, L: LakeInfo, kind: VehicleKind
   p.x = v.x;
   p.z = v.z;
   const small = kind === "kicksled" || kind === "snowmobile";
-  plunge(s, w, L, v.x, v.z, h.r, true, small
-    ? `The ${v.name || kind} breaks through and drags you in with it. Ice roads are for people who check the ice first.`
-    : pick(s, [
-      `The ${v.name || "car"} breaks through with a long, sad CRUNCH and noses into ${L.lake.name}. You swim out of the window like a stunt double.`,
-      `GLUG. The ${v.name || "car"} is now a submarine. Insurance does not cover "drove onto ${L.lake.name}".`,
-    ]), h);
+  plunge(
+    s,
+    w,
+    L,
+    v.x,
+    v.z,
+    h.r,
+    true,
+    small
+      ? `The ${v.name || kind} breaks through and drags you in with it. Ice roads are for people who check the ice first.`
+      : pick(s, [
+          `The ${v.name || "car"} breaks through with a long, sad CRUNCH and noses into ${L.lake.name}. You swim out of the window like a stunt double.`,
+          `GLUG. The ${v.name || "car"} is now a submarine. Insurance does not cover "drove onto ${L.lake.name}".`,
+        ]),
+    h,
+  );
   if (!small) s.stats.fun += 10;
 }

@@ -37,7 +37,19 @@ const FIGHT_KINDS = new Set(["bar", "club", "restaurant"]);
 /** seconds from the first blow until the bouncer / bartender comes over */
 const EJECT_AFTER = { bouncer: 3.5, staff: 5.5 };
 const STAFF = new Set(["bartender", "bouncer", "waiter", "chef", "barista", "DJ"]);
-const DRUNK: Record<string, number> = { regular: 0.65, clubber: 0.7, dancer: 0.55, skier: 0.45, local: 0.5, patron: 0.3, "darts local": 0.6, "arm wrestler": 0.6, VIP: 0.4, "toilet queue": 0.5, "hungry skier": 0.35 };
+const DRUNK: Record<string, number> = {
+  regular: 0.65,
+  clubber: 0.7,
+  dancer: 0.55,
+  skier: 0.45,
+  local: 0.5,
+  patron: 0.3,
+  "darts local": 0.6,
+  "arm wrestler": 0.6,
+  VIP: 0.4,
+  "toilet queue": 0.5,
+  "hungry skier": 0.35,
+};
 const CHEER = ["Tappelu! Tappelu!", "TAPPELU!", "Ooooh!", "Get him!", "Not the jukebox!", "Kuvaa! Film it!"];
 const BACK_OFF = ["Whoa whoa whoa!", "Not my beer!", "I'm out.", "Hey, careful!"];
 const BARTENDER = ["Hei! Ei täällä! (Not in here!)", "OI! Take it outside!", "That's it. Security!"];
@@ -71,7 +83,15 @@ interface IBody extends Body {
 export interface IndoorBrawl {
   canFight(s: SimState): boolean;
   aim(s: SimState): void;
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null, opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean }): AttackResult & { warned?: boolean };
+  attack(
+    kind: AttackKind,
+    x: number,
+    z: number,
+    yaw: number,
+    miss: boolean,
+    mod: AttackMod | null,
+    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
+  ): AttackResult & { warned?: boolean };
   /** (barfix) may the next plain punch / shove be a warning shove? (not in a fight, not hit lately, target not warned) */
   softOk?(s: SimState, remote: boolean): boolean;
   /** (fight2) the people in the room (interior-local), for the limb sweep */
@@ -167,7 +187,10 @@ export class BarFight implements IndoorBrawl {
       const calm = !this.fighting;
       this.grabbed.add(i);
       this.onGrab?.(i);
-      c.push({ type: "crime", cmd: { a: "take", w: "chair", text: calm ? "You pick up a chair. The bartender stops polishing a glass." : "You grab a chair. Very wrestling." } });
+      c.push({
+        type: "crime",
+        cmd: { a: "take", w: "chair", text: calm ? "You pick up a chair. The bartender stops polishing a glass." : "You grab a chair. Very wrestling." },
+      });
       if (calm) {
         const bt = this.list.find((b) => b.spot.role === "bartender" || b.spot.role === "bouncer");
         if (bt) this.say(bt, pick(["Put. The chair. Down.", "Hei! That's a chair, not a weapon.", "Don't even think about it."]));
@@ -193,7 +216,8 @@ export class BarFight implements IndoorBrawl {
   private chairNear(s: SimState): number {
     const it = s.interior;
     if (!this.lay || !it || !this.canFight(s) || s.crime?.weapon || s.carry?.hand || (s.brawl?.downT ?? 0) > 0) return -1;
-    let best = -1, bd = 1.3;
+    let best = -1,
+      bd = 1.3;
     this.lay.seats.forEach((st, i) => {
       if ((st.type !== "chair" && st.type !== "stool") || this.grabbed.has(i) || this.o.seatTaken(i)) return;
       const d = Math.hypot(st.x - it.x, st.z - it.z);
@@ -247,16 +271,31 @@ export class BarFight implements IndoorBrawl {
       const staff = STAFF.has(spot.role);
       const sc = look?.scale ?? 1;
       b = {
-        spot, staff, look,
-        x: spot.x, y: spot.y ?? 0, z: spot.z, yaw: spot.yaw,
-        r: 0.3 * (look?.bulk ?? 1), h: 1.75 * sc,
+        spot,
+        staff,
+        look,
+        x: spot.x,
+        y: spot.y ?? 0,
+        z: spot.z,
+        yaw: spot.yaw,
+        r: 0.3 * (look?.bulk ?? 1),
+        h: 1.75 * sc,
         role: staff ? "bartender" : "partier",
         // staff never "fight back" through the brawl engine: the enforcer logic below takes over
         kind: "person",
-        drunk: staff ? 0 : DRUNK[spot.role] ?? 0.4,
-        fight: null, friends: null,
-        hx: spot.x, hz: spot.z, hy: spot.y ?? 0, hyaw: spot.yaw,
-        back: false, wph: 0, cheer: false, job: "", stuck: 0, wasDown: false,
+        drunk: staff ? 0 : (DRUNK[spot.role] ?? 0.4),
+        fight: null,
+        friends: null,
+        hx: spot.x,
+        hz: spot.z,
+        hy: spot.y ?? 0,
+        hyaw: spot.yaw,
+        back: false,
+        wph: 0,
+        cheer: false,
+        job: "",
+        stuck: 0,
+        wasDown: false,
       };
       this.bodies.set(spot, b);
     }
@@ -285,7 +324,10 @@ export class BarFight implements IndoorBrawl {
     b.hyaw = d.yaw;
     if (b.fight) {
       this.brawl.pose(b, p, t);
-      d.x = b.x; d.y = b.y; d.z = b.z; d.yaw = b.yaw;
+      d.x = b.x;
+      d.y = b.y;
+      d.z = b.z;
+      d.yaw = b.yaw;
       return;
     }
     if (b.job) {
@@ -293,29 +335,50 @@ export class BarFight implements IndoorBrawl {
       p.expr = 1;
       if (b.job === "carry") {
         // one arm round the player's legs on the shoulder, the other pointing at the door
-        p.shL = 2.3; p.elbowL = 1.6; p.armOutL = 0.15;
-        p.shR = 1.3; p.elbowR = 0.2; p.armOutR = 0.3;
+        p.shL = 2.3;
+        p.elbowL = 1.6;
+        p.armOutL = 0.15;
+        p.shR = 1.3;
+        p.elbowR = 0.2;
+        p.armOutR = 0.3;
       } else {
-        p.shL = p.shR = 1.0; p.elbowL = p.elbowR = 1.4; p.torsoPitch = 0.2;
+        p.shL = p.shR = 1.0;
+        p.elbowL = p.elbowR = 1.4;
+        p.torsoPitch = 0.2;
       }
-      d.x = b.x; d.y = this.world.heightAt(b.x, b.z); d.z = b.z; d.yaw = b.yaw;
+      d.x = b.x;
+      d.y = this.world.heightAt(b.x, b.z);
+      d.z = b.z;
+      d.yaw = b.yaw;
       return;
     }
     if (b.back) {
       walkPose(p, b.wph, 1.2);
-      d.x = b.x; d.y = this.world.heightAt(b.x, b.z); d.z = b.z; d.yaw = b.yaw;
+      d.x = b.x;
+      d.y = this.world.heightAt(b.x, b.z);
+      d.z = b.z;
+      d.yaw = b.yaw;
       return;
     }
     if (b.cheer) {
       // fists in the air, bouncing
       const k = Math.abs(Math.sin(t * 6 + spot.x));
-      p.shL = 2.5 + k * 0.4; p.elbowL = 0.6; p.armOutL = 0.3;
-      if (spot.act !== "sit") { p.shR = 2.3 + (1 - k) * 0.5; p.elbowR = 0.7; p.armOutR = 0.3; }
+      p.shL = 2.5 + k * 0.4;
+      p.elbowL = 0.6;
+      p.armOutL = 0.3;
+      if (spot.act !== "sit") {
+        p.shR = 2.3 + (1 - k) * 0.5;
+        p.elbowR = 0.7;
+        p.armOutR = 0.3;
+      }
       p.expr = 1;
       p.headPitch = -0.15;
       if (spot.act !== "sit") d.y += k * 0.05;
     }
-    b.x = d.x; b.z = d.z; b.y = d.y; b.yaw = d.yaw;
+    b.x = d.x;
+    b.z = d.z;
+    b.y = d.y;
+    b.yaw = d.yaw;
   };
 
   /**
@@ -368,14 +431,19 @@ export class BarFight implements IndoorBrawl {
       return;
     }
     if (id >= 0 && remoteFightPose(id, flags, p, t, true) != null) return; // (fight2) the real move / guard
-    const code = ((flags & 8192) ? 1 : 0) | ((flags & 16384) ? 2 : 0);
+    const code = (flags & 8192 ? 1 : 0) | (flags & 16384 ? 2 : 0);
     if (code) {
       const k = Math.min(1, ((t * 4) % 1) * 2);
-      p.shL = 1.1; p.elbowL = 2.0;
+      p.shL = 1.1;
+      p.elbowL = 2.0;
       if (code === 3) {
-        p.shL = p.shR = 1.5; p.elbowL = p.elbowR = 0.3 + k; p.torsoPitch = 0.2;
+        p.shL = p.shR = 1.5;
+        p.elbowL = p.elbowR = 0.3 + k;
+        p.torsoPitch = 0.2;
       } else {
-        p.shR = 1.55; p.elbowR = 0.15 + k * 0.6; p.torsoYaw = code === 2 ? -0.8 : -0.4;
+        p.shR = 1.55;
+        p.elbowR = 0.15 + k * 0.6;
+        p.torsoYaw = code === 2 ? -0.8 : -0.4;
       }
       p.expr = 1;
     }
@@ -424,7 +492,8 @@ export class BarFight implements IndoorBrawl {
       if (bd.job) continue;
       if (bd.back) {
         // walk back to the spot (or the seat)
-        const dx = bd.hx - bd.x, dz = bd.hz - bd.z;
+        const dx = bd.hx - bd.x,
+          dz = bd.hz - bd.z;
         const dd = Math.hypot(dx, dz);
         if (dd < 0.12 || dt <= 0) {
           if (dd < 0.12) bd.back = false;
@@ -480,7 +549,7 @@ export class BarFight implements IndoorBrawl {
     if (cheerer) this.say(cheerer, pick(CHEER));
     audio.play("cheer", null, { gain: 0.5, delay: 0.3 });
     // who throws you out: the bouncer if there is one, else the bartender, else any staff
-    const rank = (b: IBody) => ({ bouncer: 0, bartender: 1, waiter: 2, barista: 2, chef: 3 } as Record<string, number>)[b.spot.role] ?? 9;
+    const rank = (b: IBody) => (({ bouncer: 0, bartender: 1, waiter: 2, barista: 2, chef: 3 }) as Record<string, number>)[b.spot.role] ?? 9;
     this.enforcer = this.list.filter((b) => b.staff).sort((a, b) => rank(a) - rank(b))[0] ?? null;
     const bt = this.list.find((b) => b.spot.role === "bartender");
     if (bt) window.setTimeout(() => this.fightT >= 0 && this.say(bt, pick(BARTENDER)), 700);
@@ -512,7 +581,8 @@ export class BarFight implements IndoorBrawl {
         e.job = "carry";
         return;
       }
-      const dx = it.x - e.x, dz = it.z - e.z;
+      const dx = it.x - e.x,
+        dz = it.z - e.z;
       const d = Math.hypot(dx, dz);
       e.yaw += angDiff(e.yaw, Math.atan2(-dx, -dz)) * Math.min(1, dt * 10);
       if (d < 0.85) {
@@ -524,7 +594,8 @@ export class BarFight implements IndoorBrawl {
         return;
       }
       const step = Math.min(d - 0.6, (3.6 + Math.min(2.4, (this.fightT - wait) * 0.4)) * dt); // speeds up if you run
-      const tx = e.x + (dx / d) * step, tz = e.z + (dz / d) * step;
+      const tx = e.x + (dx / d) * step,
+        tz = e.z + (dz / d) * step;
       if (e.stuck < 0.4) {
         // around the furniture when possible; vaults the bar / shoulders through when stuck
         const pos = { x: tx, z: tz };
@@ -546,7 +617,8 @@ export class BarFight implements IndoorBrawl {
       e.back = true;
       return;
     }
-    const ox = e.x, oz = e.z;
+    const ox = e.x,
+      oz = e.z;
     e.x = it.x;
     e.z = it.z;
     e.yaw = it.yaw + Math.PI;
@@ -558,12 +630,16 @@ export class BarFight implements IndoorBrawl {
   aim(s: SimState): void {
     const it = s.interior;
     if (!it) return;
-    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
-    let best: { x: number; z: number } | null = null, bd = 2.4;
+    const fx = -Math.sin(it.yaw),
+      fz = -Math.cos(it.yaw);
+    let best: { x: number; z: number } | null = null,
+      bd = 2.4;
     this.aimed = null; // (barfix)
     for (const b of this.list) {
       if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) continue;
-      const dx = b.x - it.x, dz = b.z - it.z, d = Math.hypot(dx, dz);
+      const dx = b.x - it.x,
+        dz = b.z - it.z,
+        d = Math.hypot(dx, dz);
       if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < -0.17) continue;
       bd = d;
       best = { x: b.x, z: b.z };
@@ -580,7 +656,15 @@ export class BarFight implements IndoorBrawl {
     return !a || (this.warned.get(a) ?? -1) <= this.time;
   }
 
-  attack(kind: AttackKind, x: number, z: number, yaw: number, miss: boolean, mod: AttackMod | null, opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean }): AttackResult & { warned?: boolean } {
+  attack(
+    kind: AttackKind,
+    x: number,
+    z: number,
+    yaw: number,
+    miss: boolean,
+    mod: AttackMod | null,
+    opt?: { move?: MoveId; sweep?: import("../combat/hit").SweepHit | null; warn?: boolean },
+  ): AttackResult & { warned?: boolean } {
     const was = opt?.warn ? new Set(this.list.filter((q) => q.fight)) : null; // (barfix) who was already in it
     const r = this.brawl.attack(this.c, kind, x, z, yaw, miss, mod, opt); // (fight2) opt: the move + its limb sweep
     const v = r.victim as IBody | null;
@@ -597,7 +681,8 @@ export class BarFight implements IndoorBrawl {
       this.stats.hits++;
       playFx(kind === "haymaker" || r.knockedDown ? "big" : "hit", 0.6);
       this.kickoff();
-      this.guilty ||= r.victim && (r.victim as Partial<IBody>).staff ? "for hitting the staff" : kind === "shove" ? "for shoving people" : "for throwing punches"; // (barfix)
+      this.guilty ||=
+        r.victim && (r.victim as Partial<IBody>).staff ? "for hitting the staff" : kind === "shove" ? "for shoving people" : "for throwing punches"; // (barfix)
     } else playFx("whoosh", 0.35);
     return r;
   }
@@ -622,7 +707,10 @@ export class BarFight implements IndoorBrawl {
     this.stats.playerHits++;
     this.lastHurt = this.time; // (barfix)
     playFx(h.strength > 1 ? "big" : "hit", 0.55);
-    const text = h.strength > 1 ? pick(["A regular lays you out on the sticky floor.", "Somebody's uncle sends you across the room.", "You meet the floor. It's been mopped. Once."]) : "";
+    const text =
+      h.strength > 1
+        ? pick(["A regular lays you out on the sticky floor.", "Somebody's uncle sends you across the room.", "You meet the floor. It's been mopped. Once."])
+        : "";
     this.o.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: "person", text } });
     this.kickoff();
     const it = this.s?.interior;
@@ -639,19 +727,24 @@ export class BarFight implements IndoorBrawl {
   private spill(x: number, z: number, vx: number, vz: number): void {
     const lay = this.lay;
     if (!lay) return;
-    let top: { x: number; z: number; y: number } | null = null, bd = 1.3;
+    let top: { x: number; z: number; y: number } | null = null,
+      bd = 1.3;
     for (const p of lay.props) {
       let d: number;
       if (p.t === "table" || p.t === "roundTable") d = Math.hypot(p.x - x, p.z - z);
       else if (p.t === "counter") {
         // distance to the counter box (rotated by yaw)
-        const c = Math.cos(-(p.yaw ?? 0)), sn = Math.sin(-(p.yaw ?? 0));
-        const lx = (x - p.x) * c - (z - p.z) * sn, lz = (x - p.x) * sn + (z - p.z) * c;
+        const c = Math.cos(-(p.yaw ?? 0)),
+          sn = Math.sin(-(p.yaw ?? 0));
+        const lx = (x - p.x) * c - (z - p.z) * sn,
+          lz = (x - p.x) * sn + (z - p.z) * c;
         d = Math.hypot(Math.max(0, Math.abs(lx) - (p.w ?? 1) / 2), Math.max(0, Math.abs(lz) - (p.d ?? 0.7) / 2));
         if (d < bd) {
           // the nearest point on the counter
-          const qx = Math.max(-(p.w ?? 1) / 2, Math.min((p.w ?? 1) / 2, lx)), qz = Math.max(-(p.d ?? 0.7) / 2, Math.min((p.d ?? 0.7) / 2, lz));
-          const cc = Math.cos(p.yaw ?? 0), ss = Math.sin(p.yaw ?? 0);
+          const qx = Math.max(-(p.w ?? 1) / 2, Math.min((p.w ?? 1) / 2, lx)),
+            qz = Math.max(-(p.d ?? 0.7) / 2, Math.min((p.d ?? 0.7) / 2, lz));
+          const cc = Math.cos(p.yaw ?? 0),
+            ss = Math.sin(p.yaw ?? 0);
           bd = d;
           top = { x: p.x + qx * cc - qz * ss, z: p.z + qx * ss + qz * cc, y: p.h ?? 1.1 };
         }
@@ -669,7 +762,14 @@ export class BarFight implements IndoorBrawl {
       m.position.set(top.x + (Math.random() - 0.5) * 0.3, this.world.heightAt(top.x, top.z) + top.y + 0.07, top.z + (Math.random() - 0.5) * 0.3);
       this.group.add(m);
       const k = Number.isFinite(vx + vz) ? 0.5 : 0;
-      this.flying.push({ mesh: m, vx: vx * k + (Math.random() - 0.5) * 1.5, vy: 1.2 + Math.random() * 1.2, vz: vz * k + (Math.random() - 0.5) * 1.5, t: 0, shard: false });
+      this.flying.push({
+        mesh: m,
+        vx: vx * k + (Math.random() - 0.5) * 1.5,
+        vy: 1.2 + Math.random() * 1.2,
+        vz: vz * k + (Math.random() - 0.5) * 1.5,
+        t: 0,
+        shard: false,
+      });
     }
     audio.play("clatter", { x: top.x, y: top.y, z: top.z }, { gain: 0.5, pitch: 1.4 });
   }
@@ -696,7 +796,8 @@ export class BarFight implements IndoorBrawl {
             const sm = new THREE.Mesh(SHARD_GEO, SHARD_MAT);
             sm.position.copy(m.position).setY(floor + 0.03);
             this.group.add(sm);
-            const a = Math.random() * Math.PI * 2, v = 0.6 + Math.random() * 1.4;
+            const a = Math.random() * Math.PI * 2,
+              v = 0.6 + Math.random() * 1.4;
             this.flying.push({ mesh: sm, vx: Math.cos(a) * v + f.vx * 0.3, vy: 0.8 + Math.random(), vz: Math.sin(a) * v + f.vz * 0.3, t: 0, shard: true });
           }
           m.removeFromParent();
@@ -754,20 +855,33 @@ export class BarFight implements IndoorBrawl {
   }
 
   /** Debug / tests. */
-  debug(): { fightT: number; enforcer: string | null; job: string; guilty: string; bodies: { role: string; mode: string | null; x: number; z: number }[]; stats: BarFight["stats"] } {
+  debug(): {
+    fightT: number;
+    enforcer: string | null;
+    job: string;
+    guilty: string;
+    bodies: { role: string; mode: string | null; x: number; z: number }[];
+    stats: BarFight["stats"];
+  } {
     return {
       fightT: Math.round(this.fightT * 10) / 10,
       enforcer: this.enforcer?.spot.role ?? null,
       job: this.enforcer?.job ?? "",
       guilty: this.guilty, // (barfix)
-      bodies: this.list.map((b) => ({ role: b.spot.role, mode: b.fight?.mode ?? (b.job || (b.back ? "back" : b.cheer ? "cheer" : null)), x: Math.round(b.x * 10) / 10, z: Math.round(b.z * 10) / 10 })),
+      bodies: this.list.map((b) => ({
+        role: b.spot.role,
+        mode: b.fight?.mode ?? (b.job || (b.back ? "back" : b.cheer ? "cheer" : null)),
+        x: Math.round(b.x * 10) / 10,
+        z: Math.round(b.z * 10) / 10,
+      })),
       stats: this.stats,
     };
   }
 
   /** Debug / tests: the nearest body to (x, z). */
   nearestBody(x: number, z: number): Body | null {
-    let best: Body | null = null, bd = Infinity;
+    let best: Body | null = null,
+      bd = Infinity;
     for (const b of this.list) {
       const d = Math.hypot(b.x - x, b.z - z);
       if (d < bd) {
@@ -788,8 +902,12 @@ function swingPose(t: Pose, b: BrawlState, time: number): void {
   if (localFightPose(t, b, time) != null) return; // (fight2) moves, guard, dodge, hit reactions (src/combat/localPose.ts)
   const sw = b.swing;
   if (!sw) {
-    t.shL = 1.15; t.elbowL = 2.1; t.armOutL = 0.25;
-    t.shR = 0.95; t.elbowR = 2.2; t.armOutR = 0.25;
+    t.shL = 1.15;
+    t.elbowL = 2.1;
+    t.armOutL = 0.25;
+    t.shR = 0.95;
+    t.elbowR = 2.2;
+    t.armOutR = 0.25;
     t.crouch = Math.max(t.crouch, 0.1 + 0.05 * Math.sin(time * 9));
     t.torsoPitch += 0.1;
     return;
@@ -797,34 +915,58 @@ function swingPose(t: Pose, b: BrawlState, time: number): void {
   t.expr = 1;
   const u = sw.t / sw.hitAt;
   const after = Math.min(1, (sw.t - sw.hitAt) / Math.max(0.05, sw.dur - sw.hitAt));
-  t.shL = 1.1; t.elbowL = 2.0; t.armOutL = 0.2;
+  t.shL = 1.1;
+  t.elbowL = 2.0;
+  t.armOutL = 0.2;
   if (sw.kind === "punch") {
     if (u < 1) {
-      t.shR = 0.6; t.elbowR = 2.3; t.armOutR = 0.3; t.torsoYaw = 0.3;
+      t.shR = 0.6;
+      t.elbowR = 2.3;
+      t.armOutR = 0.3;
+      t.torsoYaw = 0.3;
     } else {
       const r = 1 - after * 0.7;
-      t.shR = 1.55 * r + 0.6 * (1 - r); t.elbowR = 0.1 + 2 * (1 - r); t.armOutR = 0.05; t.torsoYaw = -0.45 * r;
+      t.shR = 1.55 * r + 0.6 * (1 - r);
+      t.elbowR = 0.1 + 2 * (1 - r);
+      t.armOutR = 0.05;
+      t.torsoYaw = -0.45 * r;
       t.torsoPitch += 0.15 * r;
     }
     return;
   }
   if (sw.kind === "haymaker") {
     if (u < 1) {
-      t.shR = -0.4 - 0.4 * u; t.elbowR = 1.2; t.armOutR = 1.3; t.torsoYaw = 0.8 * u; t.torsoPitch -= 0.15 * u;
-      t.kneeL += 0.25; t.kneeR += 0.25;
+      t.shR = -0.4 - 0.4 * u;
+      t.elbowR = 1.2;
+      t.armOutR = 1.3;
+      t.torsoYaw = 0.8 * u;
+      t.torsoPitch -= 0.15 * u;
+      t.kneeL += 0.25;
+      t.kneeR += 0.25;
     } else {
       const r = 1 - after;
-      t.shR = 1.45; t.elbowR = 0.25; t.armOutR = 0.7 * r + 0.2; t.torsoYaw = -0.95 * (0.3 + 0.7 * r); t.torsoPitch += 0.35 * r;
+      t.shR = 1.45;
+      t.elbowR = 0.25;
+      t.armOutR = 0.7 * r + 0.2;
+      t.torsoYaw = -0.95 * (0.3 + 0.7 * r);
+      t.torsoPitch += 0.35 * r;
       if (sw.miss) t.rootRoll += 0.35 * Math.sin(after * Math.PI);
     }
     return;
   }
   if (u < 1) {
-    t.shL = t.shR = 1.0; t.elbowL = t.elbowR = 1.9; t.armOutL = t.armOutR = 0.25; t.torsoPitch -= 0.05;
+    t.shL = t.shR = 1.0;
+    t.elbowL = t.elbowR = 1.9;
+    t.armOutL = t.armOutR = 0.25;
+    t.torsoPitch -= 0.05;
   } else {
     const r = 1 - after * 0.6;
-    t.shL = t.shR = 1.5; t.elbowL = t.elbowR = 0.2 + (1 - r) * 1.5; t.armOutL = t.armOutR = 0.12; t.torsoPitch += 0.3 * r;
-    t.hipL += 0.4 * r; t.kneeL += 0.3 * r;
+    t.shL = t.shR = 1.5;
+    t.elbowL = t.elbowR = 0.2 + (1 - r) * 1.5;
+    t.armOutL = t.armOutR = 0.12;
+    t.torsoPitch += 0.3 * r;
+    t.hipL += 0.4 * r;
+    t.kneeL += 0.3 * r;
   }
 }
 

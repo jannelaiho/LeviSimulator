@@ -76,7 +76,10 @@ export class CongaMusic {
   /** sfx hook (GameAudio.play) for the "hei!" chant */
   hey: ((x: number, y: number, z: number, delay: number, gain: number) => void) | null = null;
 
-  constructor(private e: Engine, bank: Bank) {
+  constructor(
+    private e: Engine,
+    bank: Bank,
+  ) {
     const c = e.ctx;
     this.duckNode = e.gain(1, e.music);
     this.duckS = new Smooth(c, this.duckNode.gain, 0.5);
@@ -89,7 +92,19 @@ export class CongaMusic {
       const player = new SongPlayer(c, bank);
       player.maxSources = 48;
       player.out.connect(hp);
-      const slot: CSlot = { player, id: "", song: null, g: new Smooth(c, gain.gain, 0.4), gain, lp: new Smooth(c, lp.frequency, 0.3), pan, idle: 0, target: 0, heiBar: -1, line: null };
+      const slot: CSlot = {
+        player,
+        id: "",
+        song: null,
+        g: new Smooth(c, gain.gain, 0.4),
+        gain,
+        lp: new Smooth(c, lp.frequency, 0.3),
+        pan,
+        idle: 0,
+        target: 0,
+        heiBar: -1,
+        line: null,
+      };
       // loop the line's song seamlessly (the last notes ring on)
       player.onEnd = (song, t) => {
         if (slot.id && slot.song === song) player.chain(song, t);
@@ -151,7 +166,10 @@ export class CongaMusic {
   update(dt: number, listener: number[]): void {
     const now = this.e.ctx.currentTime;
     // which lines? yours first, then the nearest (same room, in range)
-    let a: CongaLine | null = null, b: CongaLine | null = null, da = 1e9, db = 1e9;
+    let a: CongaLine | null = null,
+      b: CongaLine | null = null,
+      da = 1e9,
+      db = 1e9;
     for (const l of this.lines) {
       if (l.room !== this.room) continue;
       const d = l.mine ? -1 : Math.hypot(l.x - listener[0], l.z - listener[2]);
@@ -245,20 +263,46 @@ export class CongaMusic {
   }
 
   /** debug / tests */
-  get info(): { duck: number; slots: { id: string; song: string; title: string; bpm: number; bars: number; gain: number; target: number; beat: number; wall: number; server: number; start0: number; lagMs: number }[] } {
+  get info(): {
+    duck: number;
+    slots: {
+      id: string;
+      song: string;
+      title: string;
+      bpm: number;
+      bars: number;
+      gain: number;
+      target: number;
+      beat: number;
+      wall: number;
+      server: number;
+      start0: number;
+      lagMs: number;
+    }[];
+  } {
     const heard = this.heardNow(); // (congasync)
     const lag = this.e.ctx.currentTime - heard;
     return {
       duck: +this.duckNode.gain.value.toFixed(3),
-      slots: this.slots.filter((s) => s.id).map((s) => ({
-        id: s.id, song: s.song?.id ?? "", title: s.song?.title ?? "", bpm: s.song?.bpm ?? 0, bars: s.song?.bars ?? 0,
-        gain: +s.gain.gain.value.toFixed(3), target: +s.target.toFixed(3),
-        // song position (beats) being heard right now, and the clocks at this moment (to compare clients)
-        // (congasync) was (currentTime + latency - start0): that added the latency instead of taking it off, so the
-        // "heard" beat read 2x the output latency (~70 ms) ahead of what was actually coming out of the speaker
-        beat: (heard - s.player.start0) * CONGA_BPS, wall: Date.now(), server: congaClock.now(),
-        start0: s.player.start0, lagMs: Math.round(lag * 1000),
-      })),
+      slots: this.slots
+        .filter((s) => s.id)
+        .map((s) => ({
+          id: s.id,
+          song: s.song?.id ?? "",
+          title: s.song?.title ?? "",
+          bpm: s.song?.bpm ?? 0,
+          bars: s.song?.bars ?? 0,
+          gain: +s.gain.gain.value.toFixed(3),
+          target: +s.target.toFixed(3),
+          // song position (beats) being heard right now, and the clocks at this moment (to compare clients)
+          // (congasync) was (currentTime + latency - start0): that added the latency instead of taking it off, so the
+          // "heard" beat read 2x the output latency (~70 ms) ahead of what was actually coming out of the speaker
+          beat: (heard - s.player.start0) * CONGA_BPS,
+          wall: Date.now(),
+          server: congaClock.now(),
+          start0: s.player.start0,
+          lagMs: Math.round(lag * 1000),
+        })),
     };
   }
 }

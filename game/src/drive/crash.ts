@@ -101,7 +101,20 @@ class Debris {
     for (let i = 0; i < MAX_DEB; i++) this.mesh.setMatrixAt(i, ZERO);
   }
 
-  spawn(kind: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, sx: number, sy: number, sz: number, color: number, life: number): void {
+  spawn(
+    kind: number,
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    sx: number,
+    sy: number,
+    sz: number,
+    color: number,
+    life: number,
+  ): void {
     const i = this.next;
     this.next = (this.next + 1) % MAX_DEB;
     this.px[i] = x;
@@ -352,8 +365,12 @@ export class CrashFx {
     const kind = v?.kind ?? "car";
     const sp = VEHICLE_SPECS[kind];
     const yaw = v?.yaw ?? 0;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    let ox = 0, oz = 0;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
+    let ox = 0,
+      oz = 0;
     if (e.zone === 0) (ox = fx * sp.len * 0.5), (oz = fz * sp.len * 0.5);
     else if (e.zone === 1) (ox = -fx * sp.len * 0.5), (oz = -fz * sp.len * 0.5);
     else if (e.zone === 2) (ox = -rx * sp.wid * 0.5), (oz = -rz * sp.wid * 0.5);
@@ -381,20 +398,40 @@ export class CrashFx {
         if (e.glass) audio.play("shatter", at, { gain: 0.9, delay: 0.04 });
         if (e.airbag) audio.play("airbag", at, { gain: 0.9, delay: 0.03 });
         // sparks: metal on metal / walls / ice (not soft snow landings)
-        const nx = e.nx, nz = e.nz;
+        const nx = e.nx,
+          nz = e.nz;
         const nSp = e.kind === "hit" ? Math.min(40, Math.round(sp * 2)) : e.kind === "roll" ? Math.round(sp) : 0;
         for (let i = 0; i < nSp; i++) {
           const a = Math.random() * 6.28;
           const k = 2 + Math.random() * sp * 0.5;
-          this.sparks.spawn(at.x, at.y - 0.15, at.z, nx * k + Math.cos(a) * k * 0.7 + (v?.vx ?? 0) * 0.4, 0.5 + Math.random() * 3, nz * k + Math.sin(a) * k * 0.7 + (v?.vz ?? 0) * 0.4);
+          this.sparks.spawn(
+            at.x,
+            at.y - 0.15,
+            at.z,
+            nx * k + Math.cos(a) * k * 0.7 + (v?.vx ?? 0) * 0.4,
+            0.5 + Math.random() * 3,
+            nz * k + Math.sin(a) * k * 0.7 + (v?.vz ?? 0) * 0.4,
+          );
         }
         // plastic / paint chips
         const nDeb = Math.min(26, Math.round(sp * (e.kind === "hit" ? 1.1 : 0.7)));
         for (let i = 0; i < nDeb; i++) {
           const k = 1 + Math.random() * sp * 0.25;
           const sz = 0.04 + Math.random() * 0.1;
-          this.debris.spawn(0, at.x, at.y, at.z, nx * k + (Math.random() - 0.5) * 3 + (v?.vx ?? 0) * 0.5, 1 + Math.random() * 3, nz * k + (Math.random() - 0.5) * 3 + (v?.vz ?? 0) * 0.5,
-            sz, 0.015 + Math.random() * 0.02, sz * (0.6 + Math.random()), Math.random() < 0.55 ? 0x1a1c20 : paint, 40 + Math.random() * 20);
+          this.debris.spawn(
+            0,
+            at.x,
+            at.y,
+            at.z,
+            nx * k + (Math.random() - 0.5) * 3 + (v?.vx ?? 0) * 0.5,
+            1 + Math.random() * 3,
+            nz * k + (Math.random() - 0.5) * 3 + (v?.vz ?? 0) * 0.5,
+            sz,
+            0.015 + Math.random() * 0.02,
+            sz * (0.6 + Math.random()),
+            Math.random() < 0.55 ? 0x1a1c20 : paint,
+            40 + Math.random() * 20,
+          );
         }
         if (e.glass || (e.kind === "hit" && sp > 9 && Math.random() < 0.6)) this.glass(at, v, 24);
         if (e.bumperOff && v) this.lostBumper(at, v, e.zone);
@@ -416,7 +453,7 @@ export class CrashFx {
       case "tow":
         audio.play("clunk", at, { gain: 0.8 });
         audio.play("engine", at, { gain: 0.5 });
-        this.d.npcs.say("Pertti: \"Joo. Valmis.\" (Yep. Done.)", e.x, e.y + 2.4, e.z);
+        this.d.npcs.say('Pertti: "Joo. Valmis." (Yep. Done.)', e.x, e.y + 2.4, e.z);
         break;
     }
   }
@@ -424,15 +461,27 @@ export class CrashFx {
   private glass(at: THREE.Vector3, v: VehicleState | undefined, n: number): void {
     for (let i = 0; i < n; i++) {
       const sz = 0.02 + Math.random() * 0.05;
-      this.debris.spawn(1, at.x + (Math.random() - 0.5) * 0.8, at.y + 0.3, at.z + (Math.random() - 0.5) * 0.8,
-        (Math.random() - 0.5) * 3 + (v?.vx ?? 0) * 0.5, 0.5 + Math.random() * 2.5, (Math.random() - 0.5) * 3 + (v?.vz ?? 0) * 0.5,
-        sz, 0.008, sz, Math.random() < 0.5 ? 0xbfe3f2 : 0x8fb8cc, 30 + Math.random() * 15);
+      this.debris.spawn(
+        1,
+        at.x + (Math.random() - 0.5) * 0.8,
+        at.y + 0.3,
+        at.z + (Math.random() - 0.5) * 0.8,
+        (Math.random() - 0.5) * 3 + (v?.vx ?? 0) * 0.5,
+        0.5 + Math.random() * 2.5,
+        (Math.random() - 0.5) * 3 + (v?.vz ?? 0) * 0.5,
+        sz,
+        0.008,
+        sz,
+        Math.random() < 0.5 ? 0xbfe3f2 : 0x8fb8cc,
+        30 + Math.random() * 15,
+      );
     }
   }
 
   private lostBumper(at: THREE.Vector3, v: VehicleState, zone: number): void {
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const dir = zone === 0 ? 1 : -1;
     // a long bar: box scaled (width, height, depth), yawed like the car via a random-ish start rotation
     this.debris.spawn(4, at.x, at.y - 0.2, at.z, fx * dir * 2.5 + v.vx * 0.6, 1.8, fz * dir * 2.5 + v.vz * 0.6, sp.wid + 0.04, 0.2, 0.16, 0x1c2026, 120);
@@ -443,8 +492,20 @@ export class CrashFx {
       const a = Math.random() * 6.28;
       const k = 0.8 + Math.random() * (1 + sp * 0.18);
       const sz = 0.08 + Math.random() * 0.18;
-      this.debris.spawn(2, x + Math.cos(a) * 0.6, y + Math.random() * 0.3, z + Math.sin(a) * 0.6, Math.cos(a) * k + (v?.vx ?? 0) * 0.3, 1.2 + Math.random() * (1.5 + sp * 0.1), Math.sin(a) * k + (v?.vz ?? 0) * 0.3,
-        sz, sz, sz, 0xf2f6fc, 0.8 + Math.random() * 0.6);
+      this.debris.spawn(
+        2,
+        x + Math.cos(a) * 0.6,
+        y + Math.random() * 0.3,
+        z + Math.sin(a) * 0.6,
+        Math.cos(a) * k + (v?.vx ?? 0) * 0.3,
+        1.2 + Math.random() * (1.5 + sp * 0.1),
+        Math.sin(a) * k + (v?.vz ?? 0) * 0.3,
+        sz,
+        sz,
+        sz,
+        0xf2f6fc,
+        0.8 + Math.random() * 0.6,
+      );
     }
   }
 
@@ -500,12 +561,14 @@ export class CrashFx {
     // oriented box vs oriented box (sim/carPhysics.ts), impulses with mass + inertia; moving or standing still
     const A = bodyOf(v, TA);
     for (const c of npcCars(this.d.npcs)) {
-      const cdx = c.x - v.x, cdz = c.z - v.z;
+      const cdx = c.x - v.x,
+        cdz = c.z - v.z;
       if (Math.abs(cdx) > 18 || Math.abs(cdz) > 18) continue;
       // groomers and the traffic poliisi van don't get knocked about (no wreck state); a missing speed = parked prop
       const solid = c.type === 5 || c.type === 6 || !Number.isFinite(c.v) || !!c.fixed; // (busfix) fixed: scripted (the tour bus)
       const w0 = c.wreck;
-      const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
+      const cfx = -Math.sin(c.yaw),
+        cfz = -Math.cos(c.yaw);
       const B = TB;
       B.x = c.x;
       B.z = c.z;
@@ -513,12 +576,16 @@ export class CrashFx {
       B.vx = w0 ? w0.vx : cfx * (Number.isFinite(c.v) ? c.v : 0);
       B.vz = w0 ? w0.vz : cfz * (Number.isFinite(c.v) ? c.v : 0);
       B.w = w0 ? w0.spin : 0;
-      B.m = solid ? Infinity : NPC_MASS[c.type] ?? 1500;
+      B.m = solid ? Infinity : (NPC_MASS[c.type] ?? 1500);
       B.len = NPC_LEN[c.type] ?? c.r * 2.6;
       B.wid = NPC_WID[c.type] ?? c.r * 1.15;
       const ct = obbContact(A, B);
       if (!ct) continue;
-      const ax = A.vx, az = A.vz, bvx = B.vx, bvz = B.vz, bw = B.w;
+      const ax = A.vx,
+        az = A.vz,
+        bvx = B.vx,
+        bvz = B.vz,
+        bw = B.w;
       const imp = resolve(A, B, ct, 0.2, 0.35); // closing speed
       v.x = A.x;
       v.z = A.z;
@@ -530,7 +597,10 @@ export class CrashFx {
         c.x = B.x;
         c.z = B.z;
       }
-      const bnx = ct.nx, bnz = ct.nz, cx = ct.cx, cz = ct.cz;
+      const bnx = ct.nx,
+        bnz = ct.nz,
+        cx = ct.cx,
+        cz = ct.cz;
       const dv1 = Math.hypot(A.vx - ax, A.vz - az);
       if (imp < 0.8) continue;
       const kmh = imp * 3.6;
@@ -541,7 +611,16 @@ export class CrashFx {
         // knocked: it slides + spins with what the impulse gave it (deltas onto an existing wreck)
         // (sled) a hard hit throws a snowmobile rider off; the empty sled waits to be towed (no riderless driving off)
         const sledThrow = c.type === 3 && kmh > 12 && !!c.look;
-        crashNpcCar(this.d.npcs, c, w0 ? B.vx - bvx : B.vx, w0 ? B.vz - bvz : B.vz, w0 ? B.w - bw : B.w, (imp > 2 ? 14 : 4) + kmh * 0.35, kmh > 55 || (c.type === 3 && kmh > 30) || sledThrow, kmh / 90);
+        crashNpcCar(
+          this.d.npcs,
+          c,
+          w0 ? B.vx - bvx : B.vx,
+          w0 ? B.vz - bvz : B.vz,
+          w0 ? B.w - bw : B.w,
+          (imp > 2 ? 14 : 4) + kmh * 0.35,
+          kmh > 55 || (c.type === 3 && kmh > 30) || sledThrow,
+          kmh / 90,
+        );
         if (sledThrow) this.d.drive.throwSledRider(c);
       }
       if (imp < 1.2) continue;
@@ -569,7 +648,20 @@ export class CrashFx {
     for (let i = 0; i < n; i++) {
       const k = 0.5 + Math.random() * sp * 0.2;
       const sz = 0.04 + Math.random() * 0.09;
-      this.debris.spawn(0, x, y, z, -nx * k + (Math.random() - 0.5) * 2.5, 1 + Math.random() * 2, -nz * k + (Math.random() - 0.5) * 2.5, sz, 0.02, sz, Math.random() < 0.5 ? 0x1a1c20 : col, 45);
+      this.debris.spawn(
+        0,
+        x,
+        y,
+        z,
+        -nx * k + (Math.random() - 0.5) * 2.5,
+        1 + Math.random() * 2,
+        -nz * k + (Math.random() - 0.5) * 2.5,
+        sz,
+        0.02,
+        sz,
+        Math.random() < 0.5 ? 0x1a1c20 : col,
+        45,
+      );
     }
     if (sp > 10) {
       for (let i = 0; i < 12; i++) {
@@ -591,8 +683,10 @@ export class CrashFx {
         q.honked = true;
         if (q.angry > 0.15) audio.play("horn", { x: c.x, y: c.y + 1, z: c.z }, { gain: 0.7, variant: 0 });
       }
-      const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
-      const doorX = c.x - rx * 1.25, doorZ = c.z - rz * 1.25;
+      const rx = Math.cos(c.yaw),
+        rz = -Math.sin(c.yaw);
+      const doorX = c.x - rx * 1.25,
+        doorZ = c.z - rz * 1.25;
       // get out once the car has stopped
       if (!q.r && !gone && q.t > 1.6 && Math.hypot(c.wreck!.vx, c.wreck!.vz) < 0.3) {
         q.r = new Runner(pick(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222", "#4a5a70"]));
@@ -613,12 +707,16 @@ export class CrashFx {
         gx = doorX;
         gz = doorZ;
       } else {
-        const dx = talkTo[0] - doorX, dz = talkTo[1] - doorZ, dl = Math.hypot(dx, dz) || 1;
+        const dx = talkTo[0] - doorX,
+          dz = talkTo[1] - doorZ,
+          dl = Math.hypot(dx, dz) || 1;
         const reach = Math.min(dl - 2.6, 9); // walks a few metres towards you, not all the way
         gx = doorX + (dx / dl) * Math.max(0, reach);
         gz = doorZ + (dz / dl) * Math.max(0, reach);
       }
-      const dx = gx - q.x, dz = gz - q.z, dl = Math.hypot(dx, dz);
+      const dx = gx - q.x,
+        dz = gz - q.z,
+        dl = Math.hypot(dx, dz);
       const walking = dl > 0.3;
       if (walking) {
         const sp = Math.min(dl, 1.5 * dt);
@@ -668,7 +766,8 @@ export class CrashFx {
       // they move themselves (on their client, which runs the same contact on its side): we only take our half
       const ct = obbContact(A, B);
       if (!ct) continue;
-      const ax = A.vx, az = A.vz;
+      const ax = A.vx,
+        az = A.vz;
       const imp = resolve(A, B, ct, 0.2, 0.35);
       v.x = A.x;
       v.z = A.z;
@@ -676,7 +775,8 @@ export class CrashFx {
       v.vz = A.vz;
       v.spinV = A.w;
       v.speed = v.vx * -Math.sin(v.yaw) + v.vz * -Math.cos(v.yaw);
-      const bnx = ct.nx, bnz = ct.nz;
+      const bnx = ct.nx,
+        bnz = ct.nz;
       const dv = Math.hypot(A.vx - ax, A.vz - az);
       if (imp < 1.2) continue;
       const last = this.remoteHitT.get(id);
@@ -705,7 +805,7 @@ export class CrashFx {
         this.remoteSeen.delete(id);
         continue;
       }
-      const dmg = ((c.flags & F.carDmgA) ? 1 : 0) | ((c.flags & F.carDmgB) ? 2 : 0);
+      const dmg = (c.flags & F.carDmgA ? 1 : 0) | (c.flags & F.carDmgB ? 2 : 0);
       let seen = this.remoteSeen.get(id);
       if (!seen) {
         this.remoteSeen.set(id, (seen = { dmg, speed: car.speed, t: this.time, roll: 0, tint: dmg, base: -1 }));
@@ -713,9 +813,12 @@ export class CrashFx {
       }
       const drop = seen.speed - car.speed;
       if (dmg > seen.dmg || (drop > 6 && this.time - seen.t < 0.4)) {
-        const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+        const fx = -Math.sin(car.yaw),
+          fz = -Math.cos(car.yaw);
         const sp = Math.max(drop, 6 + (dmg - seen.dmg) * 4);
-        const x = car.x + fx * 2, z = car.z + fz * 2, y = car.y + 0.6;
+        const x = car.x + fx * 2,
+          z = car.z + fz * 2,
+          y = car.y + 0.6;
         audio.play("crunch", { x, y, z }, { gain: Math.min(1.2, 0.5 + sp * 0.05), variant: sp > 13 ? 2 : 1 });
         for (let i = 0; i < Math.min(30, sp * 2); i++) this.sparks.spawn(x, y, z, (Math.random() - 0.5) * 8, Math.random() * 3, (Math.random() - 0.5) * 8);
         for (let i = 0; i < Math.min(20, sp); i++) {
@@ -733,21 +836,43 @@ export class CrashFx {
       seen.dmg = dmg;
       // smoke from badly damaged remote cars
       if (dmg >= 2 && Math.random() < (dmg === 3 ? 0.25 : 0.08)) {
-        const fx = -Math.sin(car.yaw), fz = -Math.cos(car.yaw);
+        const fx = -Math.sin(car.yaw),
+          fz = -Math.cos(car.yaw);
         const sz = 0.25 + Math.random() * 0.25;
-        this.debris.spawn(3, car.x + fx * 1.6, car.y + 1.1, car.z + fz * 1.6, (Math.random() - 0.5) * 0.5, 0.8, (Math.random() - 0.5) * 0.5, sz, sz, sz, dmg === 3 ? 0x2a2b2e : 0x6a6d72, 1.8);
+        this.debris.spawn(
+          3,
+          car.x + fx * 1.6,
+          car.y + 1.1,
+          car.z + fz * 1.6,
+          (Math.random() - 0.5) * 0.5,
+          0.8,
+          (Math.random() - 0.5) * 0.5,
+          sz,
+          sz,
+          sz,
+          dmg === 3 ? 0x2a2b2e : 0x6a6d72,
+          1.8,
+        );
       }
     }
   }
 
   /** remotes.ts hook: tint by damage, roll the box prop over when they're flipped. */
   private styleRemote(id: number, prop: THREE.Group, flags: number, dt: number): void {
-    const dmg = ((flags & F.carDmgA) ? 1 : 0) | ((flags & F.carDmgB) ? 2 : 0);
+    const dmg = (flags & F.carDmgA ? 1 : 0) | (flags & F.carDmgB ? 2 : 0);
     const flip = (flags & F.carFlip) !== 0;
-    const st = (prop.userData.crash ??= { roll: 0, base: -1, sink: 0, px: prop.position.x, pz: prop.position.z, off: 0 }) as { roll: number; base: number; sink: number; px: number; pz: number; off: number };
+    const st = (prop.userData.crash ??= { roll: 0, base: -1, sink: 0, px: prop.position.x, pz: prop.position.z, off: 0 }) as {
+      roll: number;
+      base: number;
+      sink: number;
+      px: number;
+      pz: number;
+      off: number;
+    };
     // sinking into deep snow, from the terrain under them (their sim isn't ours): off road / piste for a while
     const w = this.d.world;
-    const x = prop.position.x, z = prop.position.z;
+    const x = prop.position.x,
+      z = prop.position.z;
     const sp = dt > 0 ? Math.hypot(x - st.px, z - st.pz) / dt : 0;
     st.px = x;
     st.pz = z;
@@ -829,10 +954,12 @@ function crackMaterial(): THREE.MeshBasicMaterial {
   g.strokeStyle = "rgba(235,245,255,0.85)";
   g.lineCap = "round";
   // impact star + spider web
-  const cx = 90, cy = 120;
+  const cx = 90,
+    cy = 120;
   for (let i = 0; i < 14; i++) {
     const a = (i / 14) * Math.PI * 2 + Math.random() * 0.3;
-    let x = cx, y = cy;
+    let x = cx,
+      y = cy;
     g.lineWidth = 1.6;
     g.beginPath();
     g.moveTo(x, y);
@@ -861,7 +988,14 @@ function crackMaterial(): THREE.MeshBasicMaterial {
   g.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  crackMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  crackMat = new THREE.MeshBasicMaterial({
+    map: t,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+  });
   return crackMat;
 }
 const AIRBAG_MAT = new THREE.MeshLambertMaterial({ color: 0xf4f4f0 });
@@ -872,14 +1006,17 @@ function lookOf(m: VehicleModel, v: VehicleState): Look {
   const ud = m.root.userData as { crash?: Look };
   if (ud.crash) return ud.crash;
   const sp = VEHICLE_SPECS[v.kind];
-  const L = sp.len, W = sp.wid;
+  const L = sp.len,
+    W = sp.wid;
   const base = new Map<THREE.Object3D, Base>();
   let top = 0.9;
   for (const o of m.body.children) {
     if (!(o instanceof THREE.Mesh) || o.userData.base instanceof THREE.Vector3) continue; // snow parts: setModelSnow scales them
     o.geometry.computeBoundingBox();
     const bb = o.geometry.boundingBox!;
-    const dx = (bb.max.x - bb.min.x) * o.scale.x, dy = (bb.max.y - bb.min.y) * o.scale.y, dz = (bb.max.z - bb.min.z) * o.scale.z;
+    const dx = (bb.max.x - bb.min.x) * o.scale.x,
+      dy = (bb.max.y - bb.min.y) * o.scale.y,
+      dz = (bb.max.z - bb.min.z) * o.scale.z;
     let zone: Base["zone"] = "-";
     if (dz > L * 0.75 && o.material === m.paint) {
       zone = "long";
@@ -907,8 +1044,12 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
   const anyDamage = !!dent || !!v.bumper || v.airbag || v.cracked;
   if (!anyDamage && !flip && !v.air && !m.root.userData.crash) return;
   const lk = lookOf(m, v);
-  const cf = dent?.[0] ?? 0, cr = dent?.[1] ?? 0, cl = dent?.[2] ?? 0, cri = dent?.[3] ?? 0;
-  const bf = v.bumper?.[0] ?? 0, br = v.bumper?.[1] ?? 0;
+  const cf = dent?.[0] ?? 0,
+    cr = dent?.[1] ?? 0,
+    cl = dent?.[2] ?? 0,
+    cri = dent?.[3] ?? 0;
+  const bf = v.bumper?.[0] ?? 0,
+    br = v.bumper?.[1] ?? 0;
   const car = carLike(v.kind);
   for (const [o, b] of lk.base) {
     o.position.copy(b.p);
@@ -1020,8 +1161,10 @@ export function applyDamageLook(m: VehicleModel, v: VehicleState, y: number, dt:
   }
   if (lk.roll !== 0 || lk.pitch !== 0) {
     m.body.rotation.set(lk.pitch, 0, lk.roll);
-    const cR = Math.abs(Math.cos(lk.roll)), sR = Math.abs(Math.sin(lk.roll));
-    const cP = Math.abs(Math.cos(lk.pitch)), sP = Math.abs(Math.sin(lk.pitch));
+    const cR = Math.abs(Math.cos(lk.roll)),
+      sR = Math.abs(Math.sin(lk.roll));
+    const cP = Math.abs(Math.cos(lk.pitch)),
+      sP = Math.abs(Math.sin(lk.pitch));
     const h = (lk.H / 2) * cR * cP + (lk.W / 2) * sR + (lk.L / 2) * sP * cR * 0.9;
     V.set(0, lk.H / 2, 0).applyEuler(m.body.rotation);
     m.body.position.set(-V.x, h - V.y, -V.z);

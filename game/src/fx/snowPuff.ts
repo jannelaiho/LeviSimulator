@@ -36,7 +36,10 @@ export class SnowPuffs {
   private puffs: Puff[] = [];
   private next = 0;
 
-  constructor(parent: THREE.Object3D, private heightAt: (x: number, z: number) => number) {
+  constructor(
+    parent: THREE.Object3D,
+    private heightAt: (x: number, z: number) => number,
+  ) {
     this.group.name = "snow-puffs";
     const map = softTexture();
     for (let i = 0; i < POOL; i++) {

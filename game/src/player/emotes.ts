@@ -25,13 +25,34 @@ export interface EmoteDef {
 
 /** Slot order on the wheel (clockwise from the top). id = index + 1. */
 export const EMOTES: EmoteDef[] = [
-  { id: 1, name: "Moi!", icon: "👋", dur: 2.4, say: ["Moi!", "Moi moi!", "Terve!", "Heippa!", "Moikka!"], reply: ["Moi!", "Moi moi!", "Terve terve.", "…moi.", "Päivää!"] },
+  {
+    id: 1,
+    name: "Moi!",
+    icon: "👋",
+    dur: 2.4,
+    say: ["Moi!", "Moi moi!", "Terve!", "Heippa!", "Moikka!"],
+    reply: ["Moi!", "Moi moi!", "Terve terve.", "…moi.", "Päivää!"],
+  },
   { id: 2, name: "Point", icon: "👉", dur: 2.6, say: ["Katso! Tuolla!", "Over there!", "THAT one."] },
-  { id: 3, name: "Humppa", icon: "🕺", dur: 0, say: ["Humppa!", "Jenkka time!", "Hum-pa-pa, hum-pa-pa!"], reply: ["Oho, humppaa!", "Not at this hour…", "Go go go!", "*claps off-beat*"] },
+  {
+    id: 3,
+    name: "Humppa",
+    icon: "🕺",
+    dur: 0,
+    say: ["Humppa!", "Jenkka time!", "Hum-pa-pa, hum-pa-pa!"],
+    reply: ["Oho, humppaa!", "Not at this hour…", "Go go go!", "*claps off-beat*"],
+  },
   { id: 4, name: "Jee!", icon: "✊", dur: 2.4, say: ["JEE!", "Hyvä!", "YES!", "Mahtavaa!"], reply: ["Jee!", "Hyvä hyvä!"] },
   { id: 5, name: "Facepalm", icon: "🤦", dur: 2.6, say: ["Voi ei…", "Voi että.", "Why am I like this."] },
   { id: 6, name: "Shrug", icon: "🤷", dur: 2.2, say: ["Emmä tiiä.", "No niin.", "¯\\_(ツ)_/¯"] },
-  { id: 7, name: "Kippis!", icon: "🍻", dur: 2.8, say: ["Kippis!", "Kippis kaikille!", "Skål! …I mean, kippis!"], reply: ["Kippis!", "Kippis!", "Hölökyn kölökyn!"] },
+  {
+    id: 7,
+    name: "Kippis!",
+    icon: "🍻",
+    dur: 2.8,
+    say: ["Kippis!", "Kippis kaikille!", "Skål! …I mean, kippis!"],
+    reply: ["Kippis!", "Kippis!", "Hölökyn kölökyn!"],
+  },
   { id: 8, name: "The Worm", icon: "🐛", dur: 4.2, say: ["Katsokaa tätä!", "Hold my lonkero."] },
 ];
 export const EMOTE_COUNT = EMOTES.length;
@@ -221,7 +242,8 @@ export function applyEmote(p: Pose, id: number, at: number, cup = false, aimPitc
     case 3: {
       // humppa: bouncy two-step holding an invisible partner, the odd spin of the hips
       const ph = at * Math.PI * 2 * 1.15;
-      const s = Math.sin(ph), b = Math.abs(Math.sin(ph));
+      const s = Math.sin(ph),
+        b = Math.abs(Math.sin(ph));
       p.crouch = 0.05 + b * 0.09;
       p.hipL = 0.15 + Math.max(0, s) * 0.55;
       p.hipR = 0.15 + Math.max(0, -s) * 0.55;
@@ -372,7 +394,16 @@ export const emoteEvents: { onRemote: ((playerId: number, emote: number) => void
 export function remoteEmote(playerId: number, flags: number, p: Pose, rate: number, cup: boolean, now = performance.now() / 1000): number {
   const id = emoteFromBits(flags);
   let e = remoteEm.get(playerId);
-  if (!id || (!emoteDef(id) && id !== PEE_EMOTE && id !== CUFF_EMOTE && id !== CONGA_EMOTE && id !== CONGA_HEAD_EMOTE && !(TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)))) { // (tours)
+  if (
+    !id ||
+    (!emoteDef(id) &&
+      id !== PEE_EMOTE &&
+      id !== CUFF_EMOTE &&
+      id !== CONGA_EMOTE &&
+      id !== CONGA_HEAD_EMOTE &&
+      !(TOURS_ENABLED && (id === TOUR_MUSH_EMOTE || id === TOUR_SEAT_EMOTE)))
+  ) {
+    // (tours)
     if (e) e.id = 0;
     return rate;
   }

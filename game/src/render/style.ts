@@ -205,7 +205,13 @@ export class StylePass extends Pass {
     const depth = new THREE.DepthTexture(1, 1);
     depth.type = THREE.UnsignedIntType;
     this.rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples, depthTexture: depth });
-    const aoOpts = { type: THREE.HalfFloatType, format: THREE.RGFormat, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter } as const;
+    const aoOpts = {
+      type: THREE.HalfFloatType,
+      format: THREE.RGFormat,
+      depthBuffer: false,
+      magFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearFilter,
+    } as const;
     this.aoRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     this.blurRT = new THREE.WebGLRenderTarget(1, 1, aoOpts);
     const proj = { value: new THREE.Vector4() };
@@ -214,15 +220,36 @@ export class StylePass extends Pass {
     this.aoMat = new THREE.ShaderMaterial({
       ...common,
       fragmentShader: AO_FS,
-      uniforms: { tDepth: { value: depth }, uProj: proj, uDepthSize: dsize, uTexel: { value: new THREE.Vector2() }, uRadius: { value: 1.1 }, uIntensity: { value: 2.8 }, uFar: { value: 180 } },
+      uniforms: {
+        tDepth: { value: depth },
+        uProj: proj,
+        uDepthSize: dsize,
+        uTexel: { value: new THREE.Vector2() },
+        uRadius: { value: 1.1 },
+        uIntensity: { value: 2.8 },
+        uFar: { value: 180 },
+      },
     });
-    this.blurMat = new THREE.ShaderMaterial({ ...common, fragmentShader: BLUR_FS, uniforms: { tAO: { value: this.aoRT.texture }, uTexel: { value: new THREE.Vector2() } } });
+    this.blurMat = new THREE.ShaderMaterial({
+      ...common,
+      fragmentShader: BLUR_FS,
+      uniforms: { tAO: { value: this.aoRT.texture }, uTexel: { value: new THREE.Vector2() } },
+    });
     this.compMat = new THREE.ShaderMaterial({
       ...common,
       fragmentShader: COMP_FS,
       uniforms: {
-        tColor: { value: this.rt.texture }, tDepth: { value: depth }, tAO: { value: this.blurRT.texture }, uProj: proj, uDepthSize: dsize,
-        uTexel: { value: new THREE.Vector2() }, uAO: { value: 1 }, uLine: { value: 1 }, uLineFar: { value: 140 }, uLineW: { value: 1 }, uDebug: { value: 0 },
+        tColor: { value: this.rt.texture },
+        tDepth: { value: depth },
+        tAO: { value: this.blurRT.texture },
+        uProj: proj,
+        uDepthSize: dsize,
+        uTexel: { value: new THREE.Vector2() },
+        uAO: { value: 1 },
+        uLine: { value: 1 },
+        uLineFar: { value: 140 },
+        uLineW: { value: 1 },
+        uDebug: { value: 0 },
         uInk: { value: new THREE.Color(0.1, 0.11, 0.24) },
       },
     });
@@ -248,7 +275,8 @@ export class StylePass extends Pass {
 
   private sizeAO(): void {
     const s = this.aoScale || 0.25;
-    const aw = Math.max(2, Math.round(this.w * s)), ah = Math.max(2, Math.round(this.h * s));
+    const aw = Math.max(2, Math.round(this.w * s)),
+      ah = Math.max(2, Math.round(this.h * s));
     if (this.aoRT.width !== aw || this.aoRT.height !== ah) {
       this.aoRT.setSize(aw, ah);
       this.blurRT.setSize(aw, ah);

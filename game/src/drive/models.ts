@@ -5,7 +5,23 @@
 import * as THREE from "three";
 import { box as roundBox } from "../world/mesh";
 import type { VehicleKind } from "../sim/driveTypes";
-import { lampGlow, lensOff, pushLamps, carVariant, fakePlate, mergeParts, paintMaterial, plateMaterial, releasePaint, roleClass, vehicleShape, VMAT, wheelGeos, type VPart, type VShape } from "./vehicleLook";
+import {
+  lampGlow,
+  lensOff,
+  pushLamps,
+  carVariant,
+  fakePlate,
+  mergeParts,
+  paintMaterial,
+  plateMaterial,
+  releasePaint,
+  roleClass,
+  vehicleShape,
+  VMAT,
+  wheelGeos,
+  type VPart,
+  type VShape,
+} from "./vehicleLook";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -176,7 +192,21 @@ function fromShape(m: VehicleModel, shape: VShape): void {
   const groups = new Map<string, THREE.Group>();
   for (const bm of built.meshes) {
     const mat =
-      bm.mat === "paint" ? m.paint : bm.mat === "matte" ? VMAT.matte : bm.mat === "shiny" ? VMAT.shiny : bm.mat === "glass" ? VMAT.glass : bm.mat === "light" ? (m.lamp ?? VMAT.light) : bm.mat === "head" ? m.head : bm.mat === "tail" ? m.tail : MAT.snow;
+      bm.mat === "paint"
+        ? m.paint
+        : bm.mat === "matte"
+          ? VMAT.matte
+          : bm.mat === "shiny"
+            ? VMAT.shiny
+            : bm.mat === "glass"
+              ? VMAT.glass
+              : bm.mat === "light"
+                ? (m.lamp ?? VMAT.light)
+                : bm.mat === "head"
+                  ? m.head
+                  : bm.mat === "tail"
+                    ? m.tail
+                    : MAT.snow;
     const mesh = new THREE.Mesh(bm.geo, mat);
     mesh.position.copy(bm.pos);
     if (bm.pivot) {
@@ -267,11 +297,23 @@ export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel
   const pc = kind === "police" ? "#f4f6f8" : kind === "taxi" && !color ? "#111214" : color || "#c9ccd1";
   const paint = kind === "kicksled" ? new THREE.MeshLambertMaterial({ color: pc }) : paintMaterial(pc);
   const m: VehicleModel = {
-    root, body, frontWheels: [], wheels: [], paint,
+    root,
+    body,
+    frontWheels: [],
+    wheels: [],
+    paint,
     tail: new THREE.MeshBasicMaterial({ color: 0x7a0d0d, toneMapped: false }),
     head: new THREE.MeshBasicMaterial({ color: 0xb8bcc0, toneMapped: false }),
     lamp: VMAT.light.clone(),
-    blue: [], beam: null, snowParts: [], screenSnow: null, bury: null, eye: new THREE.Vector3(0, 1.3, 0), cam: [7, 2.6], engine: new THREE.Vector3(0, 1, -1.5), wheelR: 0.33,
+    blue: [],
+    beam: null,
+    snowParts: [],
+    screenSnow: null,
+    bury: null,
+    eye: new THREE.Vector3(0, 1.3, 0),
+    cam: [7, 2.6],
+    engine: new THREE.Vector3(0, 1, -1.5),
+    wheelR: 0.33,
   };
   if (kind === "kicksled") kicksled(m);
   else fromShape(m, vehicleShape(kind, carVariant(color)));
@@ -291,8 +333,15 @@ export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel
   }
   if (kind !== "kicksled") {
     const beamMat = new THREE.MeshBasicMaterial({
-      map: beamTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, opacity: 0.5,
+      map: beamTexture(),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+      opacity: 0.5,
     });
     const len = kind === "snowmobile" ? 12 : 18;
     const beam = new THREE.Mesh(new THREE.PlaneGeometry(kind === "snowmobile" ? 3.5 : 5, len).rotateX(-Math.PI / 2).translate(0, 0.25, -len / 2 - 2), beamMat);

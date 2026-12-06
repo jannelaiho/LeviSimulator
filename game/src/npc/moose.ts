@@ -70,7 +70,8 @@ type State = "browse" | "walk" | "stand" | "alert" | "agitated" | "charge" | "ki
 /** (hunt) weapon damage that kills a moose: ~2 rifle hits (GUNS rifle dmg 6, less at range); birdshot barely counts (src/player/guns.ts) */
 export const MOOSE_KILL = 9;
 
-export interface Moose extends Body, NavMem { // (solid) + steering memory
+export interface Moose extends Body, NavMem {
+  // (solid) + steering memory
   active: boolean;
   /** (hunt) weapon damage taken (>= MOOSE_KILL: dead) */
   wound: number;
@@ -159,8 +160,21 @@ function seg(a: [number, number, number], b: [number, number, number], ra: numbe
   g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, d.normalize()));
   return g.translate(a[0], a[1], a[2]);
 }
-function ball(r: number, sx: number, sy: number, sz: number, x: number, y: number, z: number, c: THREE.ColorRepresentation, w = 10, h = 7): THREE.BufferGeometry {
-  return prep(new THREE.SphereGeometry(r, w, h), c).scale(sx, sy, sz).translate(x, y, z);
+function ball(
+  r: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  x: number,
+  y: number,
+  z: number,
+  c: THREE.ColorRepresentation,
+  w = 10,
+  h = 7,
+): THREE.BufferGeometry {
+  return prep(new THREE.SphereGeometry(r, w, h), c)
+    .scale(sx, sy, sz)
+    .translate(x, y, z);
 }
 /** Short dense winter coat: a little vertex jitter + colour variation (as the bear's shag, milder). */
 function coat(g: THREE.BufferGeometry, amp: number, vary = 0.12): THREE.BufferGeometry {
@@ -168,7 +182,9 @@ function coat(g: THREE.BufferGeometry, amp: number, vary = 0.12): THREE.BufferGe
   const n = g.getAttribute("normal") as THREE.BufferAttribute;
   const c = g.getAttribute("color") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
     const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
     const r = h - Math.floor(h);
     const d = (r - 0.4) * amp;
@@ -180,9 +196,20 @@ function coat(g: THREE.BufferGeometry, amp: number, vary = 0.12): THREE.BufferGe
   return g;
 }
 // winter moose: very dark brown, near-black mane / hump, pale grey "stockings", brown face, long overhanging muzzle
-const BODY = 0x54402f, DARK = 0x3f2f22, MANE = 0x2e2219, LEG = 0xa89c8c, LEG_D = 0x7a6e62, FACE = 0x5c4634, MUZ = 0x6a523e, NOSE = 0x14100c, HOOF = 0x1b1712, ANT = 0xc2b08c, EAR = 0x553f2e;
+const BODY = 0x54402f,
+  DARK = 0x3f2f22,
+  MANE = 0x2e2219,
+  LEG = 0xa89c8c,
+  LEG_D = 0x7a6e62,
+  FACE = 0x5c4634,
+  MUZ = 0x6a523e,
+  NOSE = 0x14100c,
+  HOOF = 0x1b1712,
+  ANT = 0xc2b08c,
+  EAR = 0x553f2e;
 /** hip pivot (root coords) */
-const HIP_Y = 1.32, HIP_Z = 0.6;
+const HIP_Y = 1.32,
+  HIP_Z = 0.6;
 /** neck pivot (root coords): the head group (neck + head) pitches about the front of the withers */
 const NECK = [0, 1.64, -0.74] as const;
 const FRONT_PIV = [0.2, 1.22, -0.56] as const;
@@ -190,13 +217,18 @@ const FRONT_PIV = [0.2, 1.22, -0.56] as const;
 /** torso in root coords, moved to the hip pivot */
 function torsoGeo(): THREE.BufferGeometry {
   const parts = [
-    prep(new THREE.CapsuleGeometry(0.42, 0.9, 6, 14), BODY).rotateX(Math.PI / 2).scale(0.8, 1.08, 1).translate(0, 1.36, 0.06),
+    prep(new THREE.CapsuleGeometry(0.42, 0.9, 6, 14), BODY)
+      .rotateX(Math.PI / 2)
+      .scale(0.8, 1.08, 1)
+      .translate(0, 1.36, 0.06),
     ball(0.36, 0.85, 1.05, 1.0, 0, 1.42, -0.5, DARK), // shoulders
     ball(0.3, 0.72, 0.85, 1.75, 0, 1.64, -0.42, MANE), // withers hump (top ~1.9 m)
     ball(0.3, 0.8, 1.0, 0.8, 0, 1.18, -0.7, DARK), // brisket
     ball(0.36, 0.84, 0.92, 0.9, 0, 1.42, 0.62, BODY), // rump (lower than the withers: the sloping back)
     ball(0.38, 0.78, 0.66, 1.55, 0, 1.12, 0.04, DARK), // belly
-    prep(new THREE.ConeGeometry(0.05, 0.14, 5), DARK).rotateX(-2.6).translate(0, 1.52, 0.97), // stub tail
+    prep(new THREE.ConeGeometry(0.05, 0.14, 5), DARK)
+      .rotateX(-2.6)
+      .translate(0, 1.52, 0.97), // stub tail
   ];
   return coat(merge(parts), 0.025).translate(0, -HIP_Y, -HIP_Z);
 }
@@ -270,14 +302,27 @@ function hindLegGeo(): THREE.BufferGeometry {
 }
 
 let GEO: {
-  torso: THREE.BufferGeometry; head: THREE.BufferGeometry; ear: THREE.BufferGeometry; hackle: THREE.BufferGeometry;
-  front: THREE.BufferGeometry; hind: THREE.BufferGeometry; spikes: THREE.BufferGeometry; forks: THREE.BufferGeometry;
-  adult: THREE.MeshLambertMaterial; calf: THREE.MeshLambertMaterial;
+  torso: THREE.BufferGeometry;
+  head: THREE.BufferGeometry;
+  ear: THREE.BufferGeometry;
+  hackle: THREE.BufferGeometry;
+  front: THREE.BufferGeometry;
+  hind: THREE.BufferGeometry;
+  spikes: THREE.BufferGeometry;
+  forks: THREE.BufferGeometry;
+  adult: THREE.MeshLambertMaterial;
+  calf: THREE.MeshLambertMaterial;
 } | null = null;
 function makeMeshes(): MooseMeshes {
   GEO ??= {
-    torso: torsoGeo(), head: headGeo(), ear: earGeo(), hackle: hackleGeo(), front: frontLegGeo(), hind: hindLegGeo(),
-    spikes: antlerGeo(1), forks: antlerGeo(2),
+    torso: torsoGeo(),
+    head: headGeo(),
+    ear: earGeo(),
+    hackle: hackleGeo(),
+    front: frontLegGeo(),
+    hind: hindLegGeo(),
+    spikes: antlerGeo(1),
+    forks: antlerGeo(2),
     adult: new THREE.MeshLambertMaterial({ vertexColors: true }),
     // winter calves: a warmer, lighter brown
     calf: new THREE.MeshLambertMaterial({ vertexColors: true, color: new THREE.Color(1.45, 1.18, 0.95) }),
@@ -342,8 +387,14 @@ function makeMeshes(): MooseMeshes {
 
 /** A generic yellow warning triangle with a red border and a black moose silhouette, on a grey post. Faces -z. */
 function signGeo(): THREE.BufferGeometry {
-  const tri = (r: number, z: number, c: THREE.ColorRepresentation) => prep(new THREE.CircleGeometry(r, 3), c).rotateZ(Math.PI / 2).translate(0, 2.05, z);
-  const box = (w: number, h: number, x: number, y: number, rz = 0) => prep(new THREE.PlaneGeometry(w, h), 0x111111).rotateZ(rz).translate(x, 2.0 + y, -0.032);
+  const tri = (r: number, z: number, c: THREE.ColorRepresentation) =>
+    prep(new THREE.CircleGeometry(r, 3), c)
+      .rotateZ(Math.PI / 2)
+      .translate(0, 2.05, z);
+  const box = (w: number, h: number, x: number, y: number, rz = 0) =>
+    prep(new THREE.PlaneGeometry(w, h), 0x111111)
+      .rotateZ(rz)
+      .translate(x, 2.0 + y, -0.032);
   const parts = [
     prep(new THREE.CylinderGeometry(0.035, 0.035, 2.0, 6), 0x8d9296).translate(0, 1.0, 0.03),
     tri(0.62, -0.01, 0x9a9ea2).rotateY(Math.PI), // back face (the plain back of a sign)
@@ -400,7 +451,10 @@ export class MooseHerd {
   /** debug: hold every moose in one pose ("walk" / "trot" animate in place) */
   debugPose: "stand" | "browse" | "walk" | "trot" | "agitated" | "kick" | "down" | null = null;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.group.name = "moose";
     this.net = new RoadNet(world.features.roads, ["main", "street", "track"]);
@@ -410,10 +464,53 @@ export class MooseHerd {
       const meshes = makeMeshes();
       this.group.add(meshes.root);
       const m: Moose = {
-        active: false, x: 0, y: 0, z: 0, r: 1.0, h: 2.1, yaw: 0, role: "moose", kind: "moose", fight: null, friends: null,
-        state: "browse", st: 0, v: 0, phase: 0, scale: 1, kg: 0, calf: false, antlers: 0, lead: null, young: null, agit: 0, wound: 0, bluff: true,
-        rear: 0, roll: 0, rollSide: 1, earBack: 0, hackle: 0, headYaw: 0, headPitch: 0, kickT: -1, kickHit: false, stampT: 0,
-        lvx: 0, lvz: 0, lastD: 1e9, tx: 0, tz: 0, t: 0, pauseOnRoad: false, life: 0, sighted: false, roadSaid: false, kicks: 0, bluffs: 0, meshes,
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        r: 1.0,
+        h: 2.1,
+        yaw: 0,
+        role: "moose",
+        kind: "moose",
+        fight: null,
+        friends: null,
+        state: "browse",
+        st: 0,
+        v: 0,
+        phase: 0,
+        scale: 1,
+        kg: 0,
+        calf: false,
+        antlers: 0,
+        lead: null,
+        young: null,
+        agit: 0,
+        wound: 0,
+        bluff: true,
+        rear: 0,
+        roll: 0,
+        rollSide: 1,
+        earBack: 0,
+        hackle: 0,
+        headYaw: 0,
+        headPitch: 0,
+        kickT: -1,
+        kickHit: false,
+        stampT: 0,
+        lvx: 0,
+        lvz: 0,
+        lastD: 1e9,
+        tx: 0,
+        tz: 0,
+        t: 0,
+        pauseOnRoad: false,
+        life: 0,
+        sighted: false,
+        roadSaid: false,
+        kicks: 0,
+        bluffs: 0,
+        meshes,
       };
       m.react = this.reactFor(m);
       m.onTalk = () => {
@@ -459,7 +556,8 @@ export class MooseHerd {
     for (let s = 0; s < n && picks.length < 6; s++) {
       const rd = net.roads[net.segR[s]];
       if (rd.kind !== "main") continue;
-      const x = net.segX[s], z = net.segZ[s];
+      const x = net.segX[s],
+        z = net.segZ[s];
       const dv = Math.hypot(x - MOOSE_VILLAGE.x, z - MOOSE_VILLAGE.z);
       if (dv < 600 || dv > 2500 || net.segL[s] < 8) continue;
       let ok = true;
@@ -471,9 +569,13 @@ export class MooseHerd {
       const s = picks[k];
       const rd = net.roads[net.segR[s]];
       const i = net.segI[s];
-      const ax = rd.pts[i * 2], az = rd.pts[i * 2 + 1], bx = rd.pts[i * 2 + 2], bz = rd.pts[i * 2 + 3];
+      const ax = rd.pts[i * 2],
+        az = rd.pts[i * 2 + 1],
+        bx = rd.pts[i * 2 + 2],
+        bz = rd.pts[i * 2 + 3];
       const l = Math.hypot(bx - ax, bz - az) || 1;
-      let dx = (bx - ax) / l, dz = (bz - az) / l;
+      let dx = (bx - ax) / l,
+        dz = (bz - az) / l;
       // alternate the direction of travel it warns
       if (k % 2) {
         dx = -dx;
@@ -481,11 +583,17 @@ export class MooseHerd {
       }
       // on the right-hand verge (Finland drives on the right): right of travel = (-dz, dx)
       const off = rd.width / 2 + 1.6;
-      const x = net.segX[s] - dz * off, z = net.segZ[s] + dx * off;
+      const x = net.segX[s] - dz * off,
+        z = net.segZ[s] + dx * off;
       if (!Number.isFinite(this.world.heightAt(x, z)) || this.world.isOnRoad(x, z)) continue;
       // the face (-z) looks back at oncoming traffic: face direction = -(travel)
       const yaw = Math.atan2(dx, dz);
-      gs.push(geo.clone().rotateY(yaw).translate(x, this.world.heightAt(x, z) - 0.05, z));
+      gs.push(
+        geo
+          .clone()
+          .rotateY(yaw)
+          .translate(x, this.world.heightAt(x, z) - 0.05, z),
+      );
       this.signs.push(x, z, yaw);
     }
     if (!gs.length) return;
@@ -552,7 +660,8 @@ export class MooseHerd {
    */
   spawnAt(x: number, z: number, tx: number, tz: number, kind: "cow" | "lone" | "bull" = "lone", state: State = "browse"): Moose | null {
     if (!Number.isFinite(x + z + tx + tz)) return null;
-    let a: Moose | null = null, b: Moose | null = null;
+    let a: Moose | null = null,
+      b: Moose | null = null;
     for (const m of this.list) {
       if (m.active) continue;
       if (!a) a = m;
@@ -574,7 +683,8 @@ export class MooseHerd {
     }
     if (kind === "cow" && b) {
       // the calf a few metres behind, on the same side
-      const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+      const fx = -Math.sin(a.yaw),
+        fz = -Math.cos(a.yaw);
       this.place(b, x - fx * 3.5 + fz * 1.2, z - fz * 3.5 - fx * 1.2, tx, tz, state, true);
       b.lead = a;
       a.young = b;
@@ -606,19 +716,26 @@ export class MooseHerd {
     if (!this.segs.length) return null;
     for (let k = 0; k < 24; k++) {
       const s = this.segs[r.int(this.segs.length)];
-      const sx = net.segX[s], sz = net.segZ[s];
+      const sx = net.segX[s],
+        sz = net.segZ[s];
       const dp = Math.hypot(sx - px, sz - pz);
       if (dp < minD || dp > maxD) continue;
       if (Math.hypot(sx - MOOSE_VILLAGE.x, sz - MOOSE_VILLAGE.z) < EDGE_R + 40) continue;
       const rd = net.roads[net.segR[s]];
       const i = net.segI[s];
-      const ax = rd.pts[i * 2], az = rd.pts[i * 2 + 1], bx = rd.pts[i * 2 + 2], bz = rd.pts[i * 2 + 3];
+      const ax = rd.pts[i * 2],
+        az = rd.pts[i * 2 + 1],
+        bx = rd.pts[i * 2 + 2],
+        bz = rd.pts[i * 2 + 3];
       const l = Math.hypot(bx - ax, bz - az) || 1;
-      const nx = -(bz - az) / l, nz = (bx - ax) / l;
+      const nx = -(bz - az) / l,
+        nz = (bx - ax) / l;
       const side = r.chance(0.5) ? 1 : -1;
       const off = rd.width / 2 + r.range(18, 28);
-      const x = sx + nx * off * side, z = sz + nz * off * side;
-      const tx = sx - nx * (rd.width / 2 + 30) * side, tz = sz - nz * (rd.width / 2 + 30) * side;
+      const x = sx + nx * off * side,
+        z = sz + nz * off * side;
+      const tx = sx - nx * (rd.width / 2 + 30) * side,
+        tz = sz - nz * (rd.width / 2 + 30) * side;
       if (!this.okSpot(x, z) || !Number.isFinite(this.world.heightAt(tx, tz))) continue;
       if (needUnseen && c && !unseen(c, x, this.world.heightAt(x, z), z)) continue;
       const m = this.spawnAt(x, z, tx, tz, kind, "walk");
@@ -640,8 +757,10 @@ export class MooseHerd {
     if (r.chance(twilight ? 0.6 : 0.4) && this.spawnCrossing(c, c.px, c.pz, 60, 170, true, kind)) return true;
     const f = forestRegistry.current;
     for (let k = 0; k < 28; k++) {
-      const a = r.next() * Math.PI * 2, d = r.range(70, 140);
-      const x = c.px + Math.cos(a) * d, z = c.pz + Math.sin(a) * d;
+      const a = r.next() * Math.PI * 2,
+        d = r.range(70, 140);
+      const x = c.px + Math.cos(a) * d,
+        z = c.pz + Math.sin(a) * d;
       if (!this.okSpot(x, z)) continue;
       // forest edges / birch and willow scrub: some trees, not the deep spruce forest (relaxed after a few tries)
       if (f && k < 18) {
@@ -650,7 +769,8 @@ export class MooseHerd {
       }
       if (!unseen(c, x, this.world.heightAt(x, z), z)) continue;
       const off = r.range(-30, 30);
-      const tx = c.px + Math.cos(a + Math.PI / 2) * off + Math.cos(a) * 30, tz = c.pz + Math.sin(a + Math.PI / 2) * off + Math.sin(a) * 30;
+      const tx = c.px + Math.cos(a + Math.PI / 2) * off + Math.cos(a) * 30,
+        tz = c.pz + Math.sin(a + Math.PI / 2) * off + Math.sin(a) * 30;
       return !!this.spawnAt(x, z, tx, tz, kind, "browse");
     }
     return false;
@@ -666,7 +786,8 @@ export class MooseHerd {
   /** Debug: a moose `dist` m in front of the player (or the camera when driving), facing you. */
   spawnNear(c: Ctx, dist = 30, kind: "cow" | "lone" | "bull" = "lone"): Moose | null {
     this.clearAll();
-    let fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    let fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     if (c.pmode === "drive") {
       fx = c.px - c.cam.x;
       fz = c.pz - c.cam.z;
@@ -674,7 +795,8 @@ export class MooseHerd {
       fx /= l;
       fz /= l;
     }
-    const x = c.px + fx * dist, z = c.pz + fz * dist;
+    const x = c.px + fx * dist,
+      z = c.pz + fz * dist;
     const m = this.spawnAt(x, z, c.px - fx * 50, c.pz - fz * 50, kind, "browse");
     if (m) {
       m.yaw = Math.atan2(fx, fz) + 1.2; // side-on, browsing
@@ -819,7 +941,8 @@ export class MooseHerd {
       // traffic brakes for a moose on the road, and for one about to step onto it
       if (c.world.isOnRoad(m.x, m.z)) c.obstacles.push(m.x, m.z);
       else if (m.v > 0.3 && (m.state === "walk" || m.state === "stand")) {
-        const fx = -Math.sin(m.yaw) * 3, fz = -Math.cos(m.yaw) * 3;
+        const fx = -Math.sin(m.yaw) * 3,
+          fz = -Math.cos(m.yaw) * 3;
         if (c.world.isOnRoad(m.x + fx, m.z + fz)) c.obstacles.push(m.x + fx, m.z + fz);
       }
     }
@@ -835,7 +958,8 @@ export class MooseHerd {
     const r = this.rng;
     m.st += dt;
     m.life += dt;
-    const dx = c.px - m.x, dz = c.pz - m.z;
+    const dx = c.px - m.x,
+      dz = c.pz - m.z;
     const d = Math.hypot(dx, dz) || 1e-3;
     const toYaw = Math.atan2(-dx, -dz);
     const vr = m.lastD < 1e8 ? (d - m.lastD) / dt : 0; // + = player moving away
@@ -856,7 +980,8 @@ export class MooseHerd {
     // noise: horn / shouting (and, one day, dogs)
     for (let i = 0; i < this.noiseN; i++) {
       const n = this.noises[i];
-      if (Math.hypot(n.x - m.x, n.z - m.z) < n.r && m.state !== "down" && m.state !== "flee" && m.state !== "kick" && m.state !== "killed") this.toFlee(m, "scared");
+      if (Math.hypot(n.x - m.x, n.z - m.z) < n.r && m.state !== "down" && m.state !== "flee" && m.state !== "kick" && m.state !== "killed")
+        this.toFlee(m, "scared");
     }
     // a road crossing in view
     if (!m.roadSaid && m.meshes.root.visible && d < 140 && c.world.isOnRoad(m.x, m.z)) {
@@ -873,17 +998,29 @@ export class MooseHerd {
     let want = 0;
     let face = m.yaw;
     let turn = 2.5;
-    let hp = 0, hy = 0, ear = 0, hack = 0;
+    let hp = 0,
+      hy = 0,
+      ear = 0,
+      hack = 0;
 
     // a calf follows its mother (unless she charges: then it hangs back and watches)
     const lead = m.lead && m.lead.active ? m.lead : null;
     if (m.calf && !lead && m.state !== "down" && m.state !== "stumble" && m.state !== "flee" && m.state !== "leave") this.setState(m, "leave");
     if (m.calf && lead && m.state !== "down" && m.state !== "stumble") {
-      const lf = -Math.sin(lead.yaw), lz = -Math.cos(lead.yaw);
-      const tx = lead.x - lf * 3.5 + lz * 1.3, tz = lead.z - lz * 3.5 - lf * 1.3;
-      const gx = tx - m.x, gz = tz - m.z, gd = Math.hypot(gx, gz);
+      const lf = -Math.sin(lead.yaw),
+        lz = -Math.cos(lead.yaw);
+      const tx = lead.x - lf * 3.5 + lz * 1.3,
+        tz = lead.z - lz * 3.5 - lf * 1.3;
+      const gx = tx - m.x,
+        gz = tz - m.z,
+        gd = Math.hypot(gx, gz);
       const ls = lead.state;
-      m.state = ls === "flee" || ls === "leave" || ls === "stumble" ? "leave" : ls === "charge" || ls === "kick" || ls === "agitated" || ls === "alert" ? "alert" : "browse";
+      m.state =
+        ls === "flee" || ls === "leave" || ls === "stumble"
+          ? "leave"
+          : ls === "charge" || ls === "kick" || ls === "agitated" || ls === "alert"
+            ? "alert"
+            : "browse";
       if (ls === "charge" || ls === "kick") {
         face = toYaw;
         hp = -0.2;
@@ -927,7 +1064,8 @@ export class MooseHerd {
         }
         case "walk": {
           // crossing (or just going somewhere): a steady, long-legged walk
-          const tdx = m.tx - m.x, tdz = m.tz - m.z;
+          const tdx = m.tx - m.x,
+            tdz = m.tz - m.z;
           face = Math.atan2(-tdx, -tdz);
           turn = 1.6;
           want = 1.6;
@@ -1151,7 +1289,8 @@ export class MooseHerd {
     if (m.state !== "down") {
       const tc = this.vehicles?.trafficAt(m.x, m.z, m.r) ?? null;
       if (tc) {
-        const fx = -Math.sin(tc.yaw), fz = -Math.cos(tc.yaw);
+        const fx = -Math.sin(tc.yaw),
+          fz = -Math.cos(tc.yaw);
         this.stats.trafficHits++;
         this.launched(m, fx * 3, fz * 3);
       }
@@ -1207,8 +1346,10 @@ export class MooseHerd {
   private mvX = 0;
   private mvZ = 0;
   private readonly trunkCb = (tx: number, tz: number, tr: number): void => {
-    const ddx = this.mvX - tx, ddz = this.mvZ - tz;
-    const dd = Math.hypot(ddx, ddz), mm = tr + 0.5;
+    const ddx = this.mvX - tx,
+      ddz = this.mvZ - tz;
+    const dd = Math.hypot(ddx, ddz),
+      mm = tr + 0.5;
     if (dd < mm && dd > 1e-4) {
       this.mvX = tx + (ddx / dd) * mm;
       this.mvZ = tz + (ddz / dd) * mm;
@@ -1218,14 +1359,16 @@ export class MooseHerd {
     if (!Number.isFinite(mx + mz)) return;
     // (solid) was World.collide alone (a bare push-out: it slid along a wall while facing it). animalMove is the same
     // collision plus the memory navFace() steers by, and keeps a moose off the lake ice. Trunks as before, below.
-    const ox = m.x, oz = m.z;
+    const ox = m.x,
+      oz = m.z;
     animalMove(c.world, m, mx, mz, m.r, m, c.dt, false, true);
     this.mvX = m.x;
     this.mvZ = m.z;
     m.x = ox;
     m.z = oz;
     forestRegistry.current?.eachTrunk(this.mvX, this.mvZ, 1.2, this.trunkCb);
-    const x = this.mvX, z = this.mvZ;
+    const x = this.mvX,
+      z = this.mvZ;
     if (!Number.isFinite(x + z) || Math.hypot(x - m.x, z - m.z) > 3) return;
     m.x = x;
     m.z = z;
@@ -1255,7 +1398,8 @@ export class MooseHerd {
         if (!m.calf) this.onEvent?.("sight", m);
       }
       const t = c.time;
-      const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
+      const fx = -Math.sin(m.yaw),
+        fz = -Math.cos(m.yaw);
       const w = this.world;
       const pitch = clamp(Math.atan2(w.heightAt(m.x + fx * 1.4, m.z + fz * 1.4) - w.heightAt(m.x - fx * 1.4, m.z - fz * 1.4), 2.8), -0.4, 0.4);
       const run = clamp((m.v - 2.4) / 2.5, 0, 1);

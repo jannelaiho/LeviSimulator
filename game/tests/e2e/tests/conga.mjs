@@ -24,21 +24,33 @@ const spot = await A.evaluate(() => {
   const vs = L.world.features.venues.filter((v) => v.kind === "bar");
   vs.sort((a, b) => Math.hypot(a.door[0] + 1450, a.door[1] + 1800) - Math.hypot(b.door[0] + 1450, b.door[1] + 1800));
   const v = vs[0];
-  const ox = v.door[0] - v.x, oz = v.door[1] - v.z, l = Math.hypot(ox, oz) || 1;
-  const x = v.door[0] + (ox / l) * 7, z = v.door[1] + (oz / l) * 7, yaw = Math.atan2(-ox, -oz);
+  const ox = v.door[0] - v.x,
+    oz = v.door[1] - v.z,
+    l = Math.hypot(ox, oz) || 1;
+  const x = v.door[0] + (ox / l) * 7,
+    z = v.door[1] + (oz / l) * 7,
+    yaw = Math.atan2(-ox, -oz);
   L.commands.push({ type: "teleport", x, z, yaw });
   return { x, z, yaw };
 });
 const bSpot = { x: spot.x + Math.sin(spot.yaw) * 2.2, z: spot.z + Math.cos(spot.yaw) * 2.2, yaw: spot.yaw };
-await B.evaluate(({ x, z, yaw }) => { window.__levi.commands.push({ type: "teleport", x, z, yaw }); }, bSpot);
+await B.evaluate(({ x, z, yaw }) => {
+  window.__levi.commands.push({ type: "teleport", x, z, yaw });
+}, bSpot);
 // each sees the other standing at its spot
-const near = ({ x, z }) => { const r = [...window.__leviNet.remotes.map.values()][0]; return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.5; };
+const near = ({ x, z }) => {
+  const r = [...window.__leviNet.remotes.map.values()][0];
+  return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.5;
+};
 const placed = await Promise.all([until(A, near, bSpot, 15000), until(B, near, spot, 15000)]);
 check(placed[0] && placed[1], "A at the bar door, B 2.2 m behind (each sees the other there)");
 // A line ends by itself after 12 s standing still (STILL_END in src/player/conga.ts). A stands still until B has
 // joined, and on a busy machine the steps before the join took longer than that, so the line had ended before B
 // pressed E. The debug switch holds it until B is in the line; walking is tested after the join.
-const keepLine = (on) => A.evaluate((on) => { window.__levi.conga.holdStill = on; }, on);
+const keepLine = (on) =>
+  A.evaluate((on) => {
+    window.__levi.conga.holdStill = on;
+  }, on);
 await keepLine(true);
 await A.evaluate(() => window.__levi.conga["start"](window.__levi.state));
 const started = await until(A, () => window.__levi.conga.info.mode === 1, null, 5000);
@@ -47,8 +59,20 @@ console.log("A", await info(A));
 console.log("B sees heads", await info(B));
 check(!!started, "A leads a conga (mode 1)");
 check(!!bSees, "B sees A's conga line");
-const prompt = (P) => P.evaluate(() => [...document.querySelectorAll("div")].map((d) => d.textContent).concat(window.__leviPromptAll?.() ?? "").find((t) => /Join the conga|Leave the conga|Stop the conga/.test(t ?? "") && t.length < 120) ?? ""); // (prompt2) + the full line (standing controls fade)
-const joinPrompt = await until(B, () => [...document.querySelectorAll("div")].some((d) => /Join the conga/.test(d.textContent ?? "") && d.textContent.length < 120), null, 8000);
+const prompt = (P) =>
+  P.evaluate(
+    () =>
+      [...document.querySelectorAll("div")]
+        .map((d) => d.textContent)
+        .concat(window.__leviPromptAll?.() ?? "")
+        .find((t) => /Join the conga|Leave the conga|Stop the conga/.test(t ?? "") && t.length < 120) ?? "",
+  ); // (prompt2) + the full line (standing controls fade)
+const joinPrompt = await until(
+  B,
+  () => [...document.querySelectorAll("div")].some((d) => /Join the conga/.test(d.textContent ?? "") && d.textContent.length < 120),
+  null,
+  8000,
+);
 console.log("B prompt:", await prompt(B));
 check(!!joinPrompt, "B is offered 'Join the conga'");
 await B.keyboard.press("KeyE");
@@ -59,13 +83,24 @@ console.log("B after join", await info(B));
 check(!!joined && !!inRoster, "B joined: B follows (mode 3), A's roster has B");
 await keepLine(false);
 // A leads: walk forward with small turns; B is steered along behind
-const pos = (P) => P.evaluate(() => { const p = window.__levi.state.player; return [p.x, p.z]; });
+const pos = (P) =>
+  P.evaluate(() => {
+    const p = window.__levi.state.player;
+    return [p.x, p.z];
+  });
 const [a0, b0] = await Promise.all([pos(A), pos(B)]);
 let maxD = 0;
-let a1 = a0, b1 = b0, aMoved = 0;
-for (let i = 0; i < 12 && (i < 4 || aMoved < 3); i++) { // 4 legs; more only when a busy machine slows the sim
-  await A.keyboard.down("KeyW"); await sleep(1500); await A.keyboard.up("KeyW");
-  await A.keyboard.down("KeyD"); await sleep(200); await A.keyboard.up("KeyD");
+let a1 = a0,
+  b1 = b0,
+  aMoved = 0;
+for (let i = 0; i < 12 && (i < 4 || aMoved < 3); i++) {
+  // 4 legs; more only when a busy machine slows the sim
+  await A.keyboard.down("KeyW");
+  await sleep(1500);
+  await A.keyboard.up("KeyW");
+  await A.keyboard.down("KeyD");
+  await sleep(200);
+  await A.keyboard.up("KeyD");
   [a1, b1] = await Promise.all([pos(A), pos(B)]);
   aMoved = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
   const d = Math.hypot(a1[0] - b1[0], a1[1] - b1[1]);
@@ -77,12 +112,18 @@ check(aMoved > 3 && bMoved > aMoved * 0.5 && maxD < 5, `B followed A: A moved ${
 const still = await Promise.all([infoO(A), infoO(B)]);
 check(still[0].mode === 1 && still[1].mode === 3, "the line held together while walking");
 const flags = await Promise.all([
-  A.evaluate((id) => (window.__leviNet.remotes.map.get(id)?.cur?.flags ?? 0) >>> 20 & 15, ids.B),
-  B.evaluate((id) => (window.__leviNet.remotes.map.get(id)?.cur?.flags ?? 0) >>> 20 & 15, ids.A),
+  A.evaluate((id) => ((window.__leviNet.remotes.map.get(id)?.cur?.flags ?? 0) >>> 20) & 15, ids.B),
+  B.evaluate((id) => ((window.__leviNet.remotes.map.get(id)?.cur?.flags ?? 0) >>> 20) & 15, ids.A),
 ]);
 console.log("emote on the wire: A sees B", flags[0], "B sees A", flags[1]);
 check(flags[0] > 0 && flags[1] > 0, `conga emotes on the wire both ways (A sees B ${flags[0]}, B sees A ${flags[1]})`);
-await A.evaluate(() => { const L = window.__levi; L.rig.autoFollow = false; L.rig.dist = 10; L.rig.pitch = 0.45; L.rig.yaw = L.state.player.yaw + Math.PI * 0.6; });
+await A.evaluate(() => {
+  const L = window.__levi;
+  L.rig.autoFollow = false;
+  L.rig.dist = 10;
+  L.rig.pitch = 0.45;
+  L.rig.yaw = L.state.player.yaw + Math.PI * 0.6;
+});
 await sleep(500);
 await Promise.all([shot(A, "A_sees_B_behind"), shot(B, "B_in_line")]);
 console.log("A npcs in line", (await infoO(A)).npcs);
@@ -101,5 +142,6 @@ const stopped = await until(A, () => window.__levi.conga.info.mode === 0, null, 
 const gone = await until(B, () => window.__levi.conga.info.heads.length === 0, null, 8000);
 console.log("A after stop", await info(A), "B heads", (await infoO(B)).heads);
 check(!!stopped && !!gone, "A stopped the conga: A mode 0, B sees no line");
-checkNoErrors("A", A); checkNoErrors("B", B);
+checkNoErrors("A", A);
+checkNoErrors("B", B);
 await finish(browser);

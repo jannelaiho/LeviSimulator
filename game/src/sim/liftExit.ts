@@ -70,19 +70,13 @@ const TBAR_GO = [
   "Let go! The bar boings away. You wobble like a newborn reindeer.",
   "You bail off the drag lift. The liftie at the top will never know. (They know.)",
 ];
-const TBAR_SIT = [
-  "You let go and immediately sit down. Very controlled. Very deliberate.",
-  "Letting go: easy. Staying upright: apparently optional.",
-];
+const TBAR_SIT = ["You let go and immediately sit down. Very controlled. Very deliberate.", "Letting go: easy. Staying upright: apparently optional."];
 const CHAIR_JUMP = [
   "You lift the safety bar and push off. Gravity takes it from here.",
   "Bold exit. The chair carries on without you, unbothered.",
-  "You shout \"YOLO\" in Finnish (\"JOLO\") and jump.",
+  'You shout "YOLO" in Finnish ("JOLO") and jump.',
 ];
-const CHAIR_HOP_LAND = [
-  "You hop off the chair and stick the landing. Mostly.",
-  "Off the chair, onto the snow, still upright. Nobody saw. Probably.",
-];
+const CHAIR_HOP_LAND = ["You hop off the chair and stick the landing. Mostly.", "Off the chair, onto the snow, still upright. Nobody saw. Probably."];
 const CHAIR_FALL_LAND = [
   "THUD. The snow is less soft than it looked from up there.",
   "You land like a sack of potatoes in a Gore-Tex jacket.",
@@ -102,10 +96,7 @@ const PATROL = [
   "A ski patrol snowmobile slows down, looks at you for a long moment, and drives off shaking its head.",
   'Ski patrol: "Lift pass stays. Dignity, not so much."',
 ];
-const DEEP = [
-  "You vanish into waist-deep powder. Only your hat shows.",
-  "Off-piste powder catches you like a giant cold marshmallow.",
-];
+const DEEP = ["You vanish into waist-deep powder. Only your hat shows.", "Off-piste powder catches you like a giant cold marshmallow."];
 
 /** What leaving this lift right now would do (label for the E prompt), or null when not on a lift. */
 export function liftExitLabel(s: SimState, w: SimWorld): string | null {
@@ -134,20 +125,28 @@ function lineFrame(s: SimState, w: SimWorld): { ux: number; uz: number; sx: numb
   const pts = path.points;
   let i = 0;
   while (i < pts.length - 2 && path.cum[i + 1] < p.liftS) i++;
-  const a = pts[i], b = pts[i + 1];
+  const a = pts[i],
+    b = pts[i + 1];
   const l = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-  const ux = (b.x - a.x) / l, uz = (b.z - a.z) / l;
+  const ux = (b.x - a.x) / l,
+    uz = (b.z - a.z) / l;
   // outward = the side of the riding line away from the centreline (towers, the down line)
-  let sx = -uz, sz = ux;
+  let sx = -uz,
+    sz = ux;
   const data = w.features.lifts.find((d) => d.id === p.liftId);
   if (data && data.points.length >= 2) {
-    let best = Infinity, cx = p.x, cz = p.z;
+    let best = Infinity,
+      cx = p.x,
+      cz = p.z;
     for (let k = 0; k < data.points.length - 1; k++) {
-      const [x0, z0] = data.points[k], [x1, z1] = data.points[k + 1];
-      const dx = x1 - x0, dz = z1 - z0;
+      const [x0, z0] = data.points[k],
+        [x1, z1] = data.points[k + 1];
+      const dx = x1 - x0,
+        dz = z1 - z0;
       const L2 = dx * dx + dz * dz || 1;
       const f = clamp(((p.x - x0) * dx + (p.z - z0) * dz) / L2, 0, 1);
-      const qx = x0 + dx * f, qz = z0 + dz * f;
+      const qx = x0 + dx * f,
+        qz = z0 + dz * f;
       const d2 = (p.x - qx) ** 2 + (p.z - qz) ** 2;
       if (d2 < best) {
         best = d2;
@@ -304,7 +303,8 @@ export function stepLiftDrop(s: SimState, w: SimWorld, dt: number): boolean {
   const drag = 1 - 0.05 * dt;
   p.vx *= drag;
   p.vz *= drag;
-  const bx = p.x, bz = p.z;
+  const bx = p.x,
+    bz = p.z;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
   p.y += p.vy * dt;
@@ -315,8 +315,8 @@ export function stepLiftDrop(s: SimState, w: SimWorld, dt: number): boolean {
     // bounced off a building / station: lose the horizontal speed
     p.x = POS.x;
     p.z = POS.z;
-    p.vx = (p.x - bx) / Math.max(dt, 1e-3) * 0.2;
-    p.vz = (p.z - bz) / Math.max(dt, 1e-3) * 0.2;
+    p.vx = ((p.x - bx) / Math.max(dt, 1e-3)) * 0.2;
+    p.vz = ((p.z - bz) / Math.max(dt, 1e-3)) * 0.2;
   }
   p.airTime += dt;
   p.grounded = false;

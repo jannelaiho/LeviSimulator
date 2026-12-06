@@ -22,15 +22,21 @@ import type { SimState, ToastKind } from "../sim/types";
 import type { RemoteLike } from "./index";
 import { voiceApi } from "../voice/flag"; // (meetroom) open mic switch + who is talking (filled by the voice chunk)
 
-const PI = Math.PI, H_PI = PI / 2;
+const PI = Math.PI,
+  H_PI = PI / 2;
 
 export const MEET_ID = "meetroom";
 export const MEET_NAME = "Kokoustila Poro (meeting room)";
 export const STANDUP_QID = "standup";
 
 // room size (m)
-const W = 9, D = 10, HGT = 2.9;
-const TX = 0.3, TZ = -0.4, TW = 1.3, TL = 5.2; // the table: centre, width (x), length (z)
+const W = 9,
+  D = 10,
+  HGT = 2.9;
+const TX = 0.3,
+  TZ = -0.4,
+  TW = 1.3,
+  TL = 5.2; // the table: centre, width (x), length (z)
 const SCREEN = { x: TX, z: -D / 2 + 0.07, y: 1.78, w: 2.8, h: 1.575 };
 
 // ------------------------------------------------------------------ outdoor door
@@ -52,34 +58,44 @@ export function meetDoor(world: World): { door: [number, number]; yaw: number; w
   const b = v ? f.buildings.find((q) => q.venueId === v!.id) : undefined;
   if (!v || !b || b.points.length < 3) return null;
   const pts = b.points;
-  let cx = 0, cz = 0;
+  let cx = 0,
+    cz = 0;
   for (const p of pts) (cx += p[0]), (cz += p[1]);
   cx /= pts.length;
   cz /= pts.length;
   // the facade edge the hotel entrance is on
-  let bi = 0, bd = Infinity, bt = 0;
+  let bi = 0,
+    bd = Infinity,
+    bt = 0;
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], q = pts[(i + 1) % pts.length];
-    const ex = q[0] - a[0], ez = q[1] - a[1];
+    const a = pts[i],
+      q = pts[(i + 1) % pts.length];
+    const ex = q[0] - a[0],
+      ez = q[1] - a[1];
     const len2 = ex * ex + ez * ez;
     if (len2 < 1) continue;
     const t = Math.max(0, Math.min(1, ((v.door[0] - a[0]) * ex + (v.door[1] - a[1]) * ez) / len2));
     const d = Math.hypot(a[0] + ex * t - v.door[0], a[1] + ez * t - v.door[1]);
     if (d < bd) (bd = d), (bi = i), (bt = t);
   }
-  const a = pts[bi], q = pts[(bi + 1) % pts.length];
+  const a = pts[bi],
+    q = pts[(bi + 1) % pts.length];
   const len = Math.hypot(q[0] - a[0], q[1] - a[1]);
-  const ux = (q[0] - a[0]) / len, uz = (q[1] - a[1]) / len;
+  const ux = (q[0] - a[0]) / len,
+    uz = (q[1] - a[1]) / len;
   // ~9 m along the wall, towards the side with more room (stay 1.5 m off the corners)
   const s0 = bt * len;
   let s = s0 + 9 <= len - 1.5 ? s0 + 9 : s0 - 9 >= 1.5 ? s0 - 9 : len - s0 > s0 ? Math.min(len - 1.5, s0 + 6) : Math.max(1.5, s0 - 6);
   if (Math.abs(s - s0) < 4) s = len / 2;
-  const wx = a[0] + ux * s, wz = a[1] + uz * s;
+  const wx = a[0] + ux * s,
+    wz = a[1] + uz * s;
   // outward normal: away from the footprint centre
-  let nx = -uz, nz = ux;
+  let nx = -uz,
+    nz = ux;
   if (nx * (wx - cx) + nz * (wz - cz) < 0) (nx = -nx), (nz = -nz);
   const p = new THREE.Vector3();
-  let dx = wx + nx * 1.2, dz = wz + nz * 1.2;
+  let dx = wx + nx * 1.2,
+    dz = wz + nz * 1.2;
   for (let k = 1.2; k < 5; k += 0.4) {
     dx = wx + nx * k;
     dz = wz + nz * k;
@@ -102,31 +118,41 @@ export function meetMarker(world: World, m: NonNullable<ReturnType<typeof meetDo
   leaf.position.set(0, 1.07, 0.08);
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.2), new THREE.MeshBasicMaterial({ color: "#ffd9a0" }));
   glass.position.set(0.3, 1.25, 0.145);
-  const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 0.5), new THREE.MeshBasicMaterial({ map: textTex(512, 136, (c) => {
-    c.fillStyle = "#1d2a3a";
-    c.fillRect(0, 0, 512, 136);
-    c.fillStyle = "#ffe7a8";
-    c.textAlign = "center";
-    c.font = "bold 52px 'Trebuchet MS', sans-serif";
-    c.fillText("KOKOUSTILA PORO", 256, 62);
-    c.font = "26px 'Trebuchet MS', sans-serif";
-    c.fillStyle = "#cfe3ff";
-    c.fillText("meeting room · daily stand-ups · pulla", 256, 108);
-  }) }));
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.9, 0.5),
+    new THREE.MeshBasicMaterial({
+      map: textTex(512, 136, (c) => {
+        c.fillStyle = "#1d2a3a";
+        c.fillRect(0, 0, 512, 136);
+        c.fillStyle = "#ffe7a8";
+        c.textAlign = "center";
+        c.font = "bold 52px 'Trebuchet MS', sans-serif";
+        c.fillText("KOKOUSTILA PORO", 256, 62);
+        c.font = "26px 'Trebuchet MS', sans-serif";
+        c.fillStyle = "#cfe3ff";
+        c.fillText("meeting room · daily stand-ups · pulla", 256, 108);
+      }),
+    }),
+  );
   plate.position.set(0, 2.55, 0.15);
-  const hint = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshBasicMaterial({ map: textTex(160, 116, (c) => {
-    c.fillStyle = "#f4f1e8";
-    c.fillRect(0, 0, 160, 116);
-    c.fillStyle = "#c0302a";
-    c.textAlign = "center";
-    c.font = "bold 24px 'Trebuchet MS', sans-serif";
-    c.fillText("VARATTU", 80, 36);
-    c.fillStyle = "#333";
-    c.font = "15px 'Trebuchet MS', sans-serif";
-    c.fillText("recurring daily", 80, 66);
-    c.fillText("until heat death", 80, 88);
-    c.fillText("of the universe", 80, 108);
-  }) }));
+  const hint = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.5, 0.36),
+    new THREE.MeshBasicMaterial({
+      map: textTex(160, 116, (c) => {
+        c.fillStyle = "#f4f1e8";
+        c.fillRect(0, 0, 160, 116);
+        c.fillStyle = "#c0302a";
+        c.textAlign = "center";
+        c.font = "bold 24px 'Trebuchet MS', sans-serif";
+        c.fillText("VARATTU", 80, 36);
+        c.fillStyle = "#333";
+        c.font = "15px 'Trebuchet MS', sans-serif";
+        c.fillText("recurring daily", 80, 66);
+        c.fillText("until heat death", 80, 88);
+        c.fillText("of the universe", 80, 108);
+      }),
+    }),
+  );
   hint.position.set(-0.95, 1.45, 0.14);
   g.add(leaf, glass, plate, hint);
   return g;
@@ -153,7 +179,8 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.solid(TX, TZ, TW, TL);
   for (const side of [-1, 1])
     for (let i = 0; i < 5; i++) {
-      const x = TX + side * (TW / 2 + 0.42), z = TZ - 2.0 + i * 1.0;
+      const x = TX + side * (TW / 2 + 0.42),
+        z = TZ - 2.0 + i * 1.0;
       const yaw = Math.atan2(side, 0); // face the table
       l.prop("chair", x, z, { yaw, c: "#2f3a4a" });
       l.seat(x, z, yaw, 0.47, "chair");
@@ -188,7 +215,7 @@ export function meetLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLay
   l.light(TX, HGT - 0.3, TZ - 1.4, "#f4f8ff", 3.2, 11);
   l.light(TX, HGT - 0.3, TZ + 1.6, "#f4f8ff", 3.2, 11);
   l.light(W / 2 - 1.0, 2.0, 2.7, "#ffd9a0", 1.5, 5);
-  return l.build("hotel", inp.id, inp.name, "Kokoustila Poro. Booked \"daily, recurring, forever\". E at the screen starts the meeting clock.", seed, {
+  return l.build("hotel", inp.id, inp.name, 'Kokoustila Poro. Booked "daily, recurring, forever". E at the screen starts the meeting clock.', seed, {
     hemi: { sky: "#f4f6ff", ground: "#4a4e56", i: 1.0 },
     background: "#0c1018",
     spawn: { x: doorX, z: D / 2 - 1.1, yaw: 0 },
@@ -216,24 +243,29 @@ function screenCanvas(): HTMLCanvasElement {
 export const MEET_PROPS: Record<string, PropFn> = {
   mtTable(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.3, d = p.d ?? 5;
+    const w = p.w ?? 1.3,
+      d = p.d ?? 5;
     b.box(p.x, 0.72, p.z, w, 0.05, d, "#d8d2c4");
     b.box(p.x, 0.715, p.z, w + 0.02, 0.012, d + 0.02, "#7a7f86");
     for (const s of [-1, 1]) b.box(p.x, 0, p.z + s * (d / 2 - 0.5), w - 0.3, 0.72, 0.08, "#5a5f66");
     b.box(p.x, 0.05, p.z, 0.08, 0.06, d - 1, "#5a5f66");
     // the speakerphone: a squat triangle with three glowing dots, and its cable doing its best impression of spaghetti
-    const sx = p.x, sz = p.z + 1.9;
+    const sx = p.x,
+      sz = p.z + 1.9;
     b.cyl(sx, 0.745, sz, 0.17, 0.035, "#2a2d31", 3);
     b.cyl(sx, 0.78, sz, 0.05, 0.012, "#45494f", 8);
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * PI * 2 + 0.5;
       b.sphere(sx + Math.cos(a) * 0.09, 0.783, sz + Math.sin(a) * 0.09, 0.012, i === 0 ? "#40ff70" : "#ff4a3a", 4, "glow");
     }
-    let cx = sx + 0.12, cz = sz;
+    let cx = sx + 0.12,
+      cz = sz;
     for (let i = 0; i < 26; i++) {
       const a = i * 1.9 + Math.sin(i * 0.7) * 2;
-      const nx = cx + Math.cos(a) * 0.08 + 0.025, nz = cz + Math.sin(a) * 0.08;
-      const mx = (cx + nx) / 2, mz = (cz + nz) / 2;
+      const nx = cx + Math.cos(a) * 0.08 + 0.025,
+        nz = cz + Math.sin(a) * 0.08;
+      const mx = (cx + nx) / 2,
+        mz = (cz + nz) / 2;
       b.boxC(mx, 0.752, mz, Math.hypot(nx - cx, nz - cz) + 0.01, 0.012, 0.012, "#1a1a1a", "solid", 0, -Math.atan2(nz - cz, nx - cx), 0);
       cx = nx;
       cz = nz;
@@ -249,7 +281,9 @@ export const MEET_PROPS: Record<string, PropFn> = {
     b.box(p.x + 0.2, 0.745, p.z + 0.9, 0.13, 0.02, 0.02, "#1d5fd6");
   },
   mtScreen(c, p) {
-    const w = p.w ?? 2.8, h = p.h ?? 1.575, y = p.y ?? 1.8;
+    const w = p.w ?? 2.8,
+      h = p.h ?? 1.575,
+      y = p.y ?? 1.8;
     c.b.push(p.x, y, p.z, p.yaw);
     c.b.box(0, -h / 2 - 0.05, 0.02, w + 0.1, h + 0.1, 0.06, "#121417");
     c.b.box(0, -h / 2 - 0.25, 0.05, 0.1, 0.2, 0.02, "#2a2d31"); // the HDMI cable nobody can find the adapter for
@@ -268,40 +302,51 @@ export const MEET_PROPS: Record<string, PropFn> = {
     });
   },
   mtWhiteboard(c, p) {
-    const w = 2.4, h = 1.2, y = 0.95;
+    const w = 2.4,
+      h = 1.2,
+      y = 0.95;
     c.b.push(p.x, y, p.z, p.yaw);
     c.b.box(0, -0.04, -0.02, w + 0.08, h + 0.08, 0.03, "#b8bcc2");
     c.b.box(0, -0.06, -0.08, w * 0.8, 0.03, 0.1, "#b8bcc2"); // pen tray
     c.b.box(-0.3, -0.03, -0.08, 0.12, 0.02, 0.02, "#c0302a");
     c.b.pop();
     const [x, z] = wposP(p, 0, -0.04);
-    plane(c, textTex(512, 256, (g) => {
-      g.fillStyle = "#fbfbf8";
-      g.fillRect(0, 0, 512, 256);
-      g.font = "bold 30px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
-      g.fillStyle = "#1d5fd6";
-      g.fillText("Q1 GOALS", 24, 42);
-      g.font = "22px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
-      g.fillStyle = "#222";
-      g.fillText("1. Ski", 24, 80);
-      g.fillText("2. Sauna", 24, 110);
-      g.fillText("3. Ship it (what is \"it\"?)", 24, 140);
-      g.fillText("4. Sync about syncing", 24, 170);
-      g.fillStyle = "#c0302a";
-      g.fillText("DO NOT ERASE!!!  (2019)", 24, 228);
-      g.strokeStyle = "#2a8a3a";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(400, 110, 55, 0, PI * 2);
-      g.moveTo(345, 110);
-      g.lineTo(455, 110);
-      g.moveTo(400, 55);
-      g.lineTo(400, 165);
-      g.stroke();
-      g.fillStyle = "#2a8a3a";
-      g.font = "18px 'Comic Sans MS', sans-serif";
-      g.fillText("synergy", 365, 195);
-    }), x, y + h / 2 - 0.04, z, p.yaw ?? 0, w, h);
+    plane(
+      c,
+      textTex(512, 256, (g) => {
+        g.fillStyle = "#fbfbf8";
+        g.fillRect(0, 0, 512, 256);
+        g.font = "bold 30px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
+        g.fillStyle = "#1d5fd6";
+        g.fillText("Q1 GOALS", 24, 42);
+        g.font = "22px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
+        g.fillStyle = "#222";
+        g.fillText("1. Ski", 24, 80);
+        g.fillText("2. Sauna", 24, 110);
+        g.fillText('3. Ship it (what is "it"?)', 24, 140);
+        g.fillText("4. Sync about syncing", 24, 170);
+        g.fillStyle = "#c0302a";
+        g.fillText("DO NOT ERASE!!!  (2019)", 24, 228);
+        g.strokeStyle = "#2a8a3a";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(400, 110, 55, 0, PI * 2);
+        g.moveTo(345, 110);
+        g.lineTo(455, 110);
+        g.moveTo(400, 55);
+        g.lineTo(400, 165);
+        g.stroke();
+        g.fillStyle = "#2a8a3a";
+        g.font = "18px 'Comic Sans MS', sans-serif";
+        g.fillText("synergy", 365, 195);
+      }),
+      x,
+      y + h / 2 - 0.04,
+      z,
+      p.yaw ?? 0,
+      w,
+      h,
+    );
   },
   mtFlip(c, p) {
     const b = c.b;
@@ -311,44 +356,53 @@ export const MEET_PROPS: Record<string, PropFn> = {
     b.box(0, 0.85, 0.0, 0.72, 0.9, 0.02, "#f4f4f0");
     b.pop();
     const [x, z] = wposP(p, 0, -0.02);
-    plane(c, textTex(256, 320, (g) => {
-      g.fillStyle = "#f8f8f4";
-      g.fillRect(0, 0, 256, 320);
-      g.fillStyle = "#222";
-      g.font = "bold 26px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
-      g.fillText("BURNDOWN", 50, 36);
-      g.strokeStyle = "#222";
-      g.lineWidth = 3;
-      g.beginPath();
-      g.moveTo(30, 60);
-      g.lineTo(30, 280);
-      g.lineTo(240, 280);
-      g.stroke();
-      g.strokeStyle = "#9aa0a8";
-      g.setLineDash([8, 6]);
-      g.beginPath();
-      g.moveTo(30, 90);
-      g.lineTo(235, 278);
-      g.stroke();
-      g.setLineDash([]);
-      g.strokeStyle = "#c0302a";
-      g.lineWidth = 5;
-      g.beginPath();
-      g.moveTo(30, 200);
-      const ys = [195, 185, 190, 160, 150, 120, 125, 90, 70, 52];
-      ys.forEach((yy, i) => g.lineTo(52 + i * 20, yy));
-      g.stroke();
-      g.fillStyle = "#c0302a";
-      g.font = "18px 'Comic Sans MS', sans-serif";
-      g.fillText("we are here →", 60, 312);
-      g.save();
-      g.translate(20, 230);
-      g.rotate(-H_PI);
-      g.fillStyle = "#555";
-      g.font = "14px sans-serif";
-      g.fillText("work left", 0, 0);
-      g.restore();
-    }), x, 1.3, z, p.yaw ?? 0, 0.68, 0.85);
+    plane(
+      c,
+      textTex(256, 320, (g) => {
+        g.fillStyle = "#f8f8f4";
+        g.fillRect(0, 0, 256, 320);
+        g.fillStyle = "#222";
+        g.font = "bold 26px 'Comic Sans MS', 'Trebuchet MS', sans-serif";
+        g.fillText("BURNDOWN", 50, 36);
+        g.strokeStyle = "#222";
+        g.lineWidth = 3;
+        g.beginPath();
+        g.moveTo(30, 60);
+        g.lineTo(30, 280);
+        g.lineTo(240, 280);
+        g.stroke();
+        g.strokeStyle = "#9aa0a8";
+        g.setLineDash([8, 6]);
+        g.beginPath();
+        g.moveTo(30, 90);
+        g.lineTo(235, 278);
+        g.stroke();
+        g.setLineDash([]);
+        g.strokeStyle = "#c0302a";
+        g.lineWidth = 5;
+        g.beginPath();
+        g.moveTo(30, 200);
+        const ys = [195, 185, 190, 160, 150, 120, 125, 90, 70, 52];
+        ys.forEach((yy, i) => g.lineTo(52 + i * 20, yy));
+        g.stroke();
+        g.fillStyle = "#c0302a";
+        g.font = "18px 'Comic Sans MS', sans-serif";
+        g.fillText("we are here →", 60, 312);
+        g.save();
+        g.translate(20, 230);
+        g.rotate(-H_PI);
+        g.fillStyle = "#555";
+        g.font = "14px sans-serif";
+        g.fillText("work left", 0, 0);
+        g.restore();
+      }),
+      x,
+      1.3,
+      z,
+      p.yaw ?? 0,
+      0.68,
+      0.85,
+    );
   },
   mtCoffee(c, p) {
     const b = c.b;
@@ -368,16 +422,25 @@ export const MEET_PROPS: Record<string, PropFn> = {
     b.sphere(0.55, 0.99, 0, 0.06, "#d89a4a", 6, "solid", 0.6);
     b.pop();
     const [x, z] = wposP(p, 0, 0.27);
-    plane(c, textTex(256, 72, (g) => {
-      g.fillStyle = "#fff8d8";
-      g.fillRect(0, 0, 256, 72);
-      g.fillStyle = "#5a2a10";
-      g.textAlign = "center";
-      g.font = "bold 22px 'Trebuchet MS', sans-serif";
-      g.fillText("PULLA: 1 per person", 128, 30);
-      g.font = "16px 'Trebuchet MS', sans-serif";
-      g.fillText("(this means you, Jari)", 128, 56);
-    }), x, 1.55, z, p.yaw ?? 0, 0.7, 0.2);
+    plane(
+      c,
+      textTex(256, 72, (g) => {
+        g.fillStyle = "#fff8d8";
+        g.fillRect(0, 0, 256, 72);
+        g.fillStyle = "#5a2a10";
+        g.textAlign = "center";
+        g.font = "bold 22px 'Trebuchet MS', sans-serif";
+        g.fillText("PULLA: 1 per person", 128, 30);
+        g.font = "16px 'Trebuchet MS', sans-serif";
+        g.fillText("(this means you, Jari)", 128, 56);
+      }),
+      x,
+      1.55,
+      z,
+      p.yaw ?? 0,
+      0.7,
+      0.2,
+    );
   },
   mtCeiling(c, p) {
     for (const dz of [-1.4, 1.6]) {
@@ -389,7 +452,8 @@ export const MEET_PROPS: Record<string, PropFn> = {
 
 function wposP(p: Prop, lx: number, lz: number): [number, number] {
   const yaw = p.yaw ?? 0;
-  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
   return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
 }
 
@@ -406,28 +470,27 @@ export interface StandupNet {
 const MEET_POINTS = new Set<Point["kind"]>(["screen", "whiteboard", "flipchart", "speakerphone", "pulla"]);
 const LINES: Partial<Record<Point["kind"], string[]>> = {
   whiteboard: [
-    "\"DO NOT ERASE\", dated 2019. Nobody dares. It has outlived two reorganisations.",
-    "Q1 goals: ski, sauna, ship it. Nobody knows what \"it\" is. Two of three on track.",
-    "Someone drew a circle and wrote \"synergy\". It has been the strategy ever since.",
+    '"DO NOT ERASE", dated 2019. Nobody dares. It has outlived two reorganisations.',
+    'Q1 goals: ski, sauna, ship it. Nobody knows what "it" is. Two of three on track.',
+    'Someone drew a circle and wrote "synergy". It has been the strategy ever since.',
   ],
   flipchart: [
-    "The burndown goes up. \"It's a burn-UP chart,\" says the facilitator, confidently.",
+    'The burndown goes up. "It\'s a burn-UP chart," says the facilitator, confidently.',
     "Work left: more than yesterday. Velocity: impressive, in the wrong direction.",
     "The ideal line is dashed. So are everyone's hopes.",
   ],
   speakerphone: [
-    "Beep. \"You are the first participant in this meeting.\" You have been here for ten minutes.",
+    'Beep. "You are the first participant in this meeting." You have been here for ten minutes.',
     "The cable is knotted in a way that would impress a sailor. Three green lights, one red. Nobody knows why.",
-    "\"Can you hear me now?\" says the phone, to nobody. Then: \"…kssshhhh…\"",
+    '"Can you hear me now?" says the phone, to nobody. Then: "…kssshhhh…"',
     "You press mute. Or unmute. The phone isn't telling.",
   ],
   pulla: [
     "Coffee: hot, black, strong enough to stand a spoon in. Pulla: cardamom. Morale +10.",
     "There is one pulla left. Taking it is a career decision. You take it.",
-    "The thermos says \"tea\". It is coffee. It is always coffee.",
+    'The thermos says "tea". It is coffee. It is always coffee.',
   ],
 };
-
 
 /** the board's clock turns amber after this long (it's a daily) */
 const AMBER_MS = 15 * 60_000;
@@ -489,7 +552,7 @@ export class Standup {
     if (p.kind === "speakerphone" && voiceApi.roomOpenMic) {
       // (meetroom) the conference phone is the room's open-mic switch (saved; turning it on asks for the microphone)
       const on = !voiceApi.roomOpenMic.get();
-      if (on && !voiceApi.available?.()) return this.o.toast("Voice chat is off or listen-only: turn it on in Sound & settings first.", "info"), true;
+      if (on && !voiceApi.available?.()) return (this.o.toast("Voice chat is off or listen-only: turn it on in Sound & settings first.", "info"), true);
       voiceApi.roomOpenMic.set(on);
       this.o.toast(on ? "Open mic in this room: on. You're live while you're in here; T mutes." : "Open mic in this room: off. Hold T to talk.", "info");
       return true;
@@ -552,7 +615,9 @@ export class Standup {
       return;
     }
     const n = (i: number) => (typeof data[i] === "number" ? (data[i] as number) : NaN);
-    const host = n(0), run = n(1), ms = Math.max(0, n(2) || 0);
+    const host = n(0),
+      run = n(1),
+      ms = Math.max(0, n(2) || 0);
     if (!Number.isFinite(run)) return;
     if (op === "done") {
       if (!c || c.run !== run || c.done) return;
@@ -600,10 +665,11 @@ export class Standup {
     this.drawT = now;
     const cv = screenCanvas();
     const g = cv.getContext("2d")!;
-    const Wd = cv.width, Hd = cv.height;
+    const Wd = cv.width,
+      Hd = cv.height;
     const c = this.cur;
     const running = !!c && !c.done;
-    const el = c ? (c.done || now - c.t0) : 0;
+    const el = c ? c.done || now - c.t0 : 0;
     const amber = running && el >= AMBER_MS;
     g.fillStyle = "#0e1a2b";
     g.fillRect(0, 0, Wd, Hd);
@@ -662,6 +728,8 @@ export class Standup {
 
 function clock(s: number): string {
   const t = Math.max(0, Math.floor(s));
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), ss = String(t % 60).padStart(2, "0");
+  const h = Math.floor(t / 3600),
+    m = Math.floor((t % 3600) / 60),
+    ss = String(t % 60).padStart(2, "0");
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }

@@ -53,7 +53,13 @@ for (let i = 0; i < N; i++) {
   BY_SET[SET[i]].push(i);
 }
 const BY_RARITY_ID = BY_RARITY.map((t) => t.map((i) => ID[i]));
-const nameOf = (i: number) => CAT.names[ID[i]] ?? ID[i].split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+const nameOf = (i: number) =>
+  CAT.names[ID[i]] ??
+  ID[i]
+    .split("-")
+    .filter(Boolean)
+    .map((w) => w[0].toUpperCase() + w.slice(1))
+    .join(" ");
 const BASE = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
 const imgOf = (i: number) => `${BASE}cards/i/${ID[i]}.${FLAGS[i] & 2 ? "gif" : "webp"}`;
 const numOf = (i: number) => String(i + 1).padStart(4, "0");
@@ -68,7 +74,8 @@ function bestCopy(copies: Copy[] | undefined): Copy | null {
 }
 
 export function collectionScore(c: CharCards): { distinct: number; score: number } {
-  let distinct = 0, score = 0;
+  let distinct = 0,
+    score = 0;
   for (const [id, copies] of Object.entries(c.c)) {
     const i = INDEX.get(id);
     const b = bestCopy(copies);
@@ -269,7 +276,8 @@ function tilt(el: HTMLElement): void {
   if (!card || TOUCH) return;
   el.addEventListener("pointermove", (e) => {
     const r = card.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    const x = (e.clientX - r.left) / r.width - 0.5,
+      y = (e.clientY - r.top) / r.height - 0.5;
     card.classList.add("tilt");
     card.style.setProperty("--ry", `${(x * 16).toFixed(1)}deg`);
     card.style.setProperty("--rx", `${(-y * 16).toFixed(1)}deg`);
@@ -284,7 +292,11 @@ function tilt(el: HTMLElement): void {
 
 // ------------------------------------------------------------------ the album
 
-type View = { k: "home" } | { k: "coll" } /* (coll) */ | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 } | { k: "card"; i: number; copy: number; from: View };
+type View =
+  | { k: "home" }
+  | { k: "coll" } /* (coll) */
+  | { k: "set"; s: number; page: number; tab: 0 | 1 | 2 }
+  | { k: "card"; i: number; copy: number; from: View };
 const PER_PAGE = 16;
 const REPORT_GAP_MS = 0; // the card boards are quiet (no toasts): report on every close of the pack view
 
@@ -332,7 +344,8 @@ export function createAlbum(h: AlbumHost): Album {
       return;
     }
     if (view.k === "home") drawHome(body, c);
-    else if (view.k === "coll") coll.draw(body, c); // (coll)
+    else if (view.k === "coll")
+      coll.draw(body, c); // (coll)
     else if (view.k === "set") drawSet(body, c, view);
     else drawCard(body, c, view);
   }
@@ -359,23 +372,29 @@ export function createAlbum(h: AlbumHost): Album {
     b.querySelector<HTMLButtonElement>("[data-a=open]")!.onclick = () => openPack();
     b.querySelectorAll<HTMLButtonElement>("[data-tr]").forEach((el) => (el.onclick = () => trade(Number(el.dataset.tr))));
     const more = b.querySelector<HTMLButtonElement>("[data-a=trades]");
-    if (more) more.onclick = () => {
-      tradeOpen = !tradeOpen;
-      homeScroll = b.scrollTop;
-      draw();
-      body?.querySelector<HTMLButtonElement>(tradeOpen ? "[data-tr]" : "[data-a=trades]")?.focus({ preventScroll: true });
-    };
-    b.querySelectorAll<HTMLButtonElement>(".ba-set").forEach((el) => (el.onclick = () => {
-      homeScroll = b.scrollTop;
-      go({ k: "set", s: Number(el.dataset.s), page: 0, tab: 0 });
-    }));
-    b.querySelector<HTMLButtonElement>("[data-a=coll]")!.onclick = () => { // (coll)
+    if (more)
+      more.onclick = () => {
+        tradeOpen = !tradeOpen;
+        homeScroll = b.scrollTop;
+        draw();
+        body?.querySelector<HTMLButtonElement>(tradeOpen ? "[data-tr]" : "[data-a=trades]")?.focus({ preventScroll: true });
+      };
+    b.querySelectorAll<HTMLButtonElement>(".ba-set").forEach(
+      (el) =>
+        (el.onclick = () => {
+          homeScroll = b.scrollTop;
+          go({ k: "set", s: Number(el.dataset.s), page: 0, tab: 0 });
+        }),
+    );
+    b.querySelector<HTMLButtonElement>("[data-a=coll]")!.onclick = () => {
+      // (coll)
       homeScroll = b.scrollTop;
       coll.enter();
       go({ k: "coll" });
     };
     const input = b.querySelector("input")!;
-    guard(input, () => { // (coll) search = the Collection, filtered by the query
+    guard(input, () => {
+      // (coll) search = the Collection, filtered by the query
       if (!input.value.trim()) return;
       homeScroll = b.scrollTop;
       coll.enter(input.value.trim());
@@ -408,22 +427,27 @@ export function createAlbum(h: AlbumHost): Album {
     void from;
     return (
       (list.length ? `<div class="ba-grid">${cells}</div>` : `<div class="ph-card">Nothing here yet.</div>`) +
-      (pages > 1 ? `<div class="ba-pager"><button class="ph-btn alt" data-pg="-1"${p ? "" : " disabled"}>‹</button><span>Page ${p + 1} / ${pages}</span><button class="ph-btn alt" data-pg="1"${p < pages - 1 ? "" : " disabled"}>›</button></div>` : "")
+      (pages > 1
+        ? `<div class="ba-pager"><button class="ph-btn alt" data-pg="-1"${p ? "" : " disabled"}>‹</button><span>Page ${p + 1} / ${pages}</span><button class="ph-btn alt" data-pg="1"${p < pages - 1 ? "" : " disabled"}>›</button></div>`
+        : "")
     );
   }
   function wireGrid(b: HTMLElement, from: View): void {
-    b.querySelectorAll<HTMLButtonElement>(".ba-cell").forEach((el) => (el.onclick = () => {
-      const i = Number(el.dataset.i);
-      const copies = h.data()?.c[ID[i]];
-      const best = bestCopy(copies);
-      go({ k: "card", i, copy: best && copies ? copies.indexOf(best) : -1, from });
-    }));
+    b.querySelectorAll<HTMLButtonElement>(".ba-cell").forEach(
+      (el) =>
+        (el.onclick = () => {
+          const i = Number(el.dataset.i);
+          const copies = h.data()?.c[ID[i]];
+          const best = bestCopy(copies);
+          go({ k: "card", i, copy: best && copies ? copies.indexOf(best) : -1, from });
+        }),
+    );
     b.querySelectorAll<HTMLButtonElement>("[data-pg]").forEach((el) => (el.onclick = () => page(Number(el.dataset.pg))));
   }
 
   function setList(c: CharCards, v: { s: number; tab: 0 | 1 | 2 }): number[] {
     const all = BY_SET[v.s];
-    return v.tab === 0 ? all : all.filter((i) => (owned(c, i) > 0) === (v.tab === 1));
+    return v.tab === 0 ? all : all.filter((i) => owned(c, i) > 0 === (v.tab === 1));
   }
 
   function drawSet(b: HTMLElement, c: CharCards, v: Extract<View, { k: "set" }>): void {
@@ -436,11 +460,14 @@ export function createAlbum(h: AlbumHost): Album {
       `<small style="font-size:11.5px;opacity:.8">${esc(blurb)} ${have}/${all.length} found.</small></div>` +
       `<div class="ba-tabs">${["All", "Found", "Missing"].map((t, k) => `<button data-t="${k}"${k === v.tab ? ' class="on"' : ""}>${t}</button>`).join("")}</div>` +
       grid(c, list, v.page, v);
-    b.querySelectorAll<HTMLButtonElement>(".ba-tabs button").forEach((el) => (el.onclick = () => {
-      v.tab = Number(el.dataset.t) as 0 | 1 | 2;
-      v.page = 0;
-      draw();
-    }));
+    b.querySelectorAll<HTMLButtonElement>(".ba-tabs button").forEach(
+      (el) =>
+        (el.onclick = () => {
+          v.tab = Number(el.dataset.t) as 0 | 1 | 2;
+          v.page = 0;
+          draw();
+        }),
+    );
     wireGrid(b, v);
     b.scrollTop = 0;
     setFoot(TOUCH ? "Tap a card · ‹ › pages" : "←/→ page · ↑/↓ Enter · Esc back");
@@ -463,7 +490,9 @@ export function createAlbum(h: AlbumHost): Album {
         `<div><span class="k">This copy</span> serial ${String(cp[0]).padStart(5, "0")} · day ${cp[2]}</div>` +
         `<div><span class="k">Finish</span> ${FINISHES[f].name}${f ? ` · ${oneIn(FINISHES[f].p)} pulls` : ` · special finishes ${oneIn(1 - FINISHES[0].p)}`}</div>` +
         `<div><span class="k">This card</span> about ${oneIn(cardP)} pulls</div>` +
-        (copies.length > 1 ? `<div class="ba-copies">${copies.map((x, k) => `<button data-c="${k}"${k === v.copy ? ' class="on"' : ""}>#${String(x[0]).padStart(5, "0")} ${FINISHES[x[1]].name}</button>`).join("")}</div>` : "")
+        (copies.length > 1
+          ? `<div class="ba-copies">${copies.map((x, k) => `<button data-c="${k}"${k === v.copy ? ' class="on"' : ""}>#${String(x[0]).padStart(5, "0")} ${FINISHES[x[1]].name}</button>`).join("")}</div>`
+          : "")
       : `<h3>Not found yet</h3><div><span class="k">Rarity</span> ${RNAME[RAR[i]]} · <span class="k">Set</span> ${esc(CAT.sets[SET[i]][0])}</div>` +
         `<div><span class="k">Card</span> № ${numOf(i)} / ${N} · about ${oneIn(cardP)} pulls</div>`;
     b.innerHTML = `<div class="ba-det"><button class="big" style="font-size:20px" title="${own ? "Look closer" : ""}">${cardHtml(i, { finish: f, own })}</button><div class="ba-info">${info}</div></div>`;
@@ -471,10 +500,13 @@ export function createAlbum(h: AlbumHost): Album {
     const big = b.querySelector<HTMLButtonElement>(".big")!;
     tilt(big);
     if (own) big.onclick = () => showLarge(i, f);
-    b.querySelectorAll<HTMLButtonElement>(".ba-copies button").forEach((el) => (el.onclick = () => {
-      v.copy = Number(el.dataset.c);
-      draw();
-    }));
+    b.querySelectorAll<HTMLButtonElement>(".ba-copies button").forEach(
+      (el) =>
+        (el.onclick = () => {
+          v.copy = Number(el.dataset.c);
+          draw();
+        }),
+    );
     b.scrollTop = 0;
     setFoot(TOUCH ? "Tap the card to look closer" : own ? "Enter look closer · Esc back" : "Esc back");
     if (own) big.focus({ preventScroll: true });
@@ -544,14 +576,19 @@ export function createAlbum(h: AlbumHost): Album {
     h.save();
     pendingReport = true;
     draw(); // the album behind the view shows the new counts at once
-    overlay = new Overlay(pulls, fresh, pulls.map((p) => owned(c, p.card)), {
-      again: () => (h.data()?.packs ?? 0) > 0,
-      onAgain: () => {
-        closeOverlay(false);
-        openPack();
+    overlay = new Overlay(
+      pulls,
+      fresh,
+      pulls.map((p) => owned(c, p.card)),
+      {
+        again: () => (h.data()?.packs ?? 0) > 0,
+        onAgain: () => {
+          closeOverlay(false);
+          openPack();
+        },
+        onClose: () => closeOverlay(true),
       },
-      onClose: () => closeOverlay(true),
-    });
+    );
   }
   /** a trade-up: done and saved before the reveal (a reload can't re-roll or repeat it), then one face-down card */
   function trade(t: number): void {
@@ -565,11 +602,24 @@ export function createAlbum(h: AlbumHost): Album {
     pendingReport = true;
     draw();
     const i = INDEX.get(r.id)!;
-    overlay = new Overlay([{ card: i, rarity: r.rarity, finish: r.finish }], [true], [1], { again: () => false, onAgain: () => {}, onClose: () => closeOverlay(true) }, false, true);
+    overlay = new Overlay(
+      [{ card: i, rarity: r.rarity, finish: r.finish }],
+      [true],
+      [1],
+      { again: () => false, onAgain: () => {}, onClose: () => closeOverlay(true) },
+      false,
+      true,
+    );
   }
   function showLarge(i: number, f: number): void {
     if (overlay) return;
-    overlay = new Overlay([{ card: i, rarity: RAR[i] as Pull["rarity"], finish: f }], [false], [0], { again: () => false, onAgain: () => {}, onClose: () => closeOverlay(false) }, true);
+    overlay = new Overlay(
+      [{ card: i, rarity: RAR[i] as Pull["rarity"], finish: f }],
+      [false],
+      [0],
+      { again: () => false, onAgain: () => {}, onClose: () => closeOverlay(false) },
+      true,
+    );
   }
   function closeOverlay(redraw: boolean): void {
     overlay?.destroy();
@@ -591,7 +641,7 @@ export function createAlbum(h: AlbumHost): Album {
       report();
     },
     back: () => {
-      if (overlay) return closeOverlay(true), true;
+      if (overlay) return (closeOverlay(true), true);
       if (!body?.isConnected || view.k === "home") return false;
       view = view.k === "card" ? view.from : { k: "home" };
       draw();
@@ -600,7 +650,8 @@ export function createAlbum(h: AlbumHost): Album {
     key: (code) => {
       if (!body?.isConnected) return false;
       if (view.k === "coll") return coll.key(code); // (coll) arrows move through the grid
-      if (view.k === "card" && view.from.k === "coll" && (code === "ArrowRight" || code === "ArrowLeft")) return collStep(code === "ArrowRight" ? 1 : -1), true; // (coll)
+      if (view.k === "card" && view.from.k === "coll" && (code === "ArrowRight" || code === "ArrowLeft"))
+        return (collStep(code === "ArrowRight" ? 1 : -1), true); // (coll)
       if (code === "ArrowRight" || code === "ArrowLeft") {
         if (view.k === "set") page(code === "ArrowRight" ? 1 : -1);
         return true;
@@ -621,7 +672,8 @@ export function createAlbum(h: AlbumHost): Album {
     get overlayOpen() {
       return !!overlay;
     },
-    openPack: () => { // (fix3)
+    openPack: () => {
+      // (fix3)
       if (overlay || (h.data()?.packs ?? 0) <= 0) return false;
       openPack();
       return !!overlay;
@@ -667,10 +719,18 @@ class Overlay {
   private rm = reducedMotion();
   private timers: number[] = [];
 
-  constructor(private pulls: Pull[], private fresh: boolean[], private counts: number[], private hk: OverlayHooks, private single = false, trade = false) {
+  constructor(
+    private pulls: Pull[],
+    private fresh: boolean[],
+    private counts: number[],
+    private hk: OverlayHooks,
+    private single = false,
+    trade = false,
+  ) {
     this.el = document.createElement("div");
     this.el.className = `bco${this.rm ? " rm" : ""}`;
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const vw = window.innerWidth,
+      vh = window.innerHeight;
     const pack = !single && !trade;
     // (packrip) a short landscape screen (phone on its side): the pack / stack on the left, the turned cards beside it,
     // both sized from the height so nothing runs off the bottom
@@ -810,7 +870,10 @@ class Overlay {
     else if (r >= 1) audio.play("ding", null, { bus: "ui", gain: 0.2 + r * 0.07, pitch: 1 + r * 0.12, delay: 0.08 });
     if (p.finish) audio.play("ding", null, { bus: "ui", gain: 0.2, pitch: 1.6, delay: 0.22 });
     const n = this.cards.length;
-    this.hint.textContent = n > 1 ? `${this.d + 1} / ${n} · ${TOUCH ? "tap" : "Space"} for ${this.d + 1 < n ? "the next card" : "all of them"}` : `${TOUCH ? "Tap" : "Space"} to finish`;
+    this.hint.textContent =
+      n > 1
+        ? `${this.d + 1} / ${n} · ${TOUCH ? "tap" : "Space"} for ${this.d + 1 < n ? "the next card" : "all of them"}`
+        : `${TOUCH ? "Tap" : "Space"} to finish`;
   }
 
   /** for people with a pile of packs: every card still in the stack goes face up to the row at once */

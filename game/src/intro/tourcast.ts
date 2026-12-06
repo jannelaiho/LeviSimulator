@@ -6,8 +6,13 @@ import * as THREE from "three";
 import * as MD from "../tours/models";
 import { pathAt, type PathPt, type TPath } from "../tours/path";
 
-const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4();
-const Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3(), TR = new THREE.Vector3();
+const M = new THREE.Matrix4(),
+  M2 = new THREE.Matrix4(),
+  M3 = new THREE.Matrix4();
+const Q = new THREE.Quaternion(),
+  E = new THREE.Euler(),
+  SC = new THREE.Vector3(),
+  TR = new THREE.Vector3();
 const COL = new THREE.Color();
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -19,7 +24,12 @@ function mat(x: number, y: number, z: number, yaw: number, pitch = 0, roll = 0, 
 class Inst {
   readonly mesh: THREE.InstancedMesh;
   n = 0;
-  constructor(geo: THREE.BufferGeometry, m: THREE.Material, readonly cap: number, tint = false) {
+  constructor(
+    geo: THREE.BufferGeometry,
+    m: THREE.Material,
+    readonly cap: number,
+    tint = false,
+  ) {
     this.mesh = new THREE.InstancedMesh(geo, m, cap);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     if (tint) this.mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3);
@@ -45,7 +55,14 @@ class Inst {
 /** dog pairs ahead of the sled's tow point, as in src/tours/view.ts */
 const PAIR_S = [1.55, 3.15, 4.75];
 const PAIR_X = 0.3;
-const DOG_TINT = [[1, 1, 1], [0.82, 0.78, 0.72], [1.08, 1.02, 0.96], [0.7, 0.7, 0.74], [0.95, 0.86, 0.74], [0.86, 0.9, 0.96]];
+const DOG_TINT = [
+  [1, 1, 1],
+  [0.82, 0.78, 0.72],
+  [1.08, 1.02, 0.96],
+  [0.7, 0.7, 0.74],
+  [0.95, 0.86, 0.74],
+  [0.86, 0.9, 0.96],
+];
 
 export type Ground = (x: number, z: number) => number;
 
@@ -77,12 +94,15 @@ export class DogTeam {
    */
   place(gy: Ground, path: TPath, s: number, x: number, z: number, yaw: number, roll: number, v: number, dist: number): void {
     this.group.visible = true;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     const y = gy(x, z);
     const pitch = Math.atan2(gy(x + fx * 1.1, z + fz * 1.1) - gy(x - fx * 1.1, z - fz * 1.1), 2.2);
     this.sled.position.set(x, y + 0.02 + Math.abs(Math.sin(roll)) * 0.25, z);
     this.sled.rotation.set(pitch, yaw, -roll, "YXZ");
-    let lx = x + fx * 1.3, lz = z + fz * 1.3, ly = y + 0.3;
+    let lx = x + fx * 1.3,
+      lz = z + fz * 1.3,
+      ly = y + 0.3;
     for (let k = 0; k < 3; k++) {
       pathAt(path, s + 1.3 + PAIR_S[k], P);
       const py = gy(P.x, P.z);
@@ -94,7 +114,8 @@ export class DogTeam {
       ly = py + 0.36;
       for (const side of [-1, 1]) {
         const i = k * 2 + (side > 0 ? 1 : 0);
-        const dx = P.x - P.tz * PAIR_X * side, dz = P.z + P.tx * PAIR_X * side;
+        const dx = P.x - P.tz * PAIR_X * side,
+          dz = P.z + P.tx * PAIR_X * side;
         this.dog(dx, gy(dx, dz), dz, dyaw, slope, v, dist, i);
         this.line(P.x - P.tx * 0.55, py + 0.36, P.z - P.tz * 0.55, dx + P.tx * 0.2, py + 0.6, dz + P.tz * 0.2, 0.008);
       }
@@ -104,7 +125,9 @@ export class DogTeam {
     this.lines.end();
   }
   private line(ax: number, ay: number, az: number, bx: number, by: number, bz: number, r = 0.011): void {
-    const dx = bx - ax, dy = by - ay, dz = bz - az;
+    const dx = bx - ax,
+      dy = by - ay,
+      dz = bz - az;
     const L = Math.hypot(dx, dy, dz);
     if (L < 0.02) return;
     this.lines.push(mat((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2, Math.atan2(-dx, -dz), Math.atan2(dy, Math.hypot(dx, dz)), 0, r * 2, r * 2, L));
@@ -124,7 +147,8 @@ export class DogTeam {
     const tint = DOG_TINT[i % DOG_TINT.length];
     this.dogs.push(M2, COL.setRGB(tint[0], tint[1], tint[2]));
     for (let k = 0; k < 4; k++) {
-      const front = k < 2, side = k % 2 ? 1 : -1;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
       const trot = ph + (front === side > 0 ? 0 : Math.PI);
       const gal = ph + (front ? 0 : Math.PI * 0.85) + side * 0.3;
       const ang = Math.sin(trot * (1 - gallop) + gal * gallop) * amp;
@@ -154,7 +178,8 @@ export class Sleigh {
     this.mats.push(lit, glow);
     const body = new THREE.Mesh(MD.sleighGeo(), lit);
     body.castShadow = true;
-    const lan = new THREE.Mesh(MD.lanternGeo(), lit), glass = new THREE.Mesh(MD.lanternGlassGeo(), glow);
+    const lan = new THREE.Mesh(MD.lanternGeo(), lit),
+      glass = new THREE.Mesh(MD.lanternGlassGeo(), glow);
     lan.position.set(MD.SLEIGH.lampX - 0.08, MD.SLEIGH.lampY - 0.27, MD.SLEIGH.lampZ);
     glass.position.copy(lan.position);
     this.group.add(body, lan, glass);
@@ -162,7 +187,8 @@ export class Sleigh {
     parent.add(this.group);
   }
   place(gy: Ground, x: number, z: number, yaw: number): void {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     this.group.visible = true;
     this.group.position.set(x, gy(x, z) + 0.01, z);
     this.group.rotation.set(Math.atan2(gy(x + fx, z + fz) - gy(x - fx, z - fz), 2), yaw, 0, "YXZ");
@@ -188,7 +214,8 @@ export class Reki {
     parent.add(this.mesh);
   }
   place(gy: Ground, x: number, z: number, yaw: number): void {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     this.mesh.visible = true;
     this.mesh.position.set(x, gy(x, z) + 0.01, z);
     this.mesh.rotation.set(Math.atan2(gy(x + fx, z + fz) - gy(x - fx, z - fz), 2), yaw, 0, "YXZ");

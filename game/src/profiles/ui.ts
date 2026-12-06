@@ -58,7 +58,10 @@ export class Creator {
   private unlocked: string[] = [];
   private done: ((r: CreatorResult | null) => void) | null = null;
 
-  constructor(parent: HTMLElement, private preview: LookPreview) {
+  constructor(
+    parent: HTMLElement,
+    private preview: LookPreview,
+  ) {
     this.o = document.createElement("div");
     this.o.className = "overlay pf-creator";
     parent.append(this.o);
@@ -130,7 +133,10 @@ export class Creator {
     const rewards = REWARDS.filter((r) => this.unlocked.includes(r.id));
     form.innerHTML =
       `<div class="pf-sec">Who</div>` +
-      f("Name", `<input type="text" data-k="name" maxlength="${NICK_MAX}" value="${esc(this.name)}" spellcheck="false" title="2–${NICK_MAX} letters, digits, _ . -">`) +
+      f(
+        "Name",
+        `<input type="text" data-k="name" maxlength="${NICK_MAX}" value="${esc(this.name)}" spellcheck="false" title="2–${NICK_MAX} letters, digits, _ . -">`,
+      ) +
       f("Height", `<input type="range" data-r="height" min="0.9" max="1.1" step="0.01" value="${L.height}">`) +
       f("Build", `<input type="range" data-r="build" min="0.95" max="1.18" step="0.01" value="${L.build}">`) +
       f("Skin", skins) +
@@ -148,11 +154,20 @@ export class Creator {
       `<div class="pf-sec">Head &amp; gear</div>` +
       f("Hat", seg("hatType", HAT_STYLES)) +
       f("Colour", sw("hat", HAT_COLOURS)) +
-      (L.hatType === 0 ? f("Goggles", `<div class="pf-seg" data-bool="goggles"><button data-v="0" class="${L.goggles ? "" : "on"}">None</button><button data-v="1" class="${L.goggles ? "on" : ""}">On the beanie</button></div>`) : "") +
+      (L.hatType === 0
+        ? f(
+            "Goggles",
+            `<div class="pf-seg" data-bool="goggles"><button data-v="0" class="${L.goggles ? "" : "on"}">None</button><button data-v="1" class="${L.goggles ? "on" : ""}">On the beanie</button></div>`,
+          )
+        : "") +
       f("Scarf", sw("scarf", [...new Set([L.jacket, ...HAT_COLOURS])])) +
       f("Skis", sw("gear", GEAR_COLOURS)) +
       (rewards.length
-        ? `<div class="pf-sec">Earned</div>` + f("Wear", `<div class="pf-sw">${rewards.map((r) => `<button class="rw ${L.wear.includes(r.id) ? "on" : ""}" data-wear="${r.id}">${esc(r.name)}</button>`).join("")}</div>`)
+        ? `<div class="pf-sec">Earned</div>` +
+          f(
+            "Wear",
+            `<div class="pf-sw">${rewards.map((r) => `<button class="rw ${L.wear.includes(r.id) ? "on" : ""}" data-wear="${r.id}">${esc(r.name)}</button>`).join("")}</div>`,
+          )
         : "");
     const nameIn = form.querySelector<HTMLInputElement>("input[data-k=name]")!;
     nameIn.addEventListener("input", () => {

@@ -75,7 +75,7 @@ export function keyHash(s: string): number {
   return h >>> 0;
 }
 
-const hourOf = (t: number) => ((((t % 1440) + 1440) % 1440) / 60);
+const hourOf = (t: number) => (((t % 1440) + 1440) % 1440) / 60;
 
 interface Persona {
   role: SitRole;
@@ -87,7 +87,8 @@ function persona(kind: SeatKind, hour: number, r: (salt: number) => number): Per
   if (kind === "swing") return { role: "kid", outfit: "kid", drunk: 0 };
   const night = hour >= 22 || hour < 3.5;
   if (night && r(11) < 0.35) return { role: "drunk", outfit: r(12) < 0.5 ? "street" : "ski", drunk: 0.5 + 0.5 * r(13) };
-  if (kind === "chair" && hour >= 15 && hour < 23.5 && r(14) < 0.5) return { role: "partier", outfit: r(15) < 0.5 ? "ski" : "street", drunk: r(16) < 0.3 ? 0.3 + 0.3 * r(17) : 0 };
+  if (kind === "chair" && hour >= 15 && hour < 23.5 && r(14) < 0.5)
+    return { role: "partier", outfit: r(15) < 0.5 ? "ski" : "street", drunk: r(16) < 0.3 ? 0.3 + 0.3 * r(17) : 0 };
   if (hour >= 9 && hour < 17 && r(18) < 0.25) return { role: "skier", outfit: "ski", drunk: 0 };
   if (r(19) < 0.3) return { role: "local", outfit: "local", drunk: 0 };
   return { role: "tourist", outfit: r(20) < 0.3 ? "ski" : "street", drunk: 0 };
@@ -150,7 +151,8 @@ function actFor(kind: SeatKind, h: number, p: Persona, pair: boolean, r: number)
   if (pair) return "talk";
   if (kind === "bus") return "wait";
   if (kind === "chair") return r < 0.6 ? "drink" : r < 0.85 ? "phone" : "rest";
-  const lunch = h >= 11 && h < 14, fika = h >= 14.5 && h < 17.5;
+  const lunch = h >= 11 && h < 14,
+    fika = h >= 14.5 && h < 17.5;
   if (kind === "picnic") return lunch ? (r < 0.75 ? "snack" : "phone") : r < 0.5 ? "rest" : "phone";
   if (r < 0.3) return "rest";
   if (r < 0.5) return "phone";
@@ -159,7 +161,15 @@ function actFor(kind: SeatKind, h: number, p: Persona, pair: boolean, r: number)
 }
 function durFor(act: SitAct, kind: SeatKind, r: number, storm: boolean): number {
   const range: Record<SitAct, [number, number]> = {
-    rest: [15, 55], phone: [25, 80], snack: [50, 140], drink: [80, 220], watch: [35, 110], talk: [50, 160], slump: [90, 260], wait: [60, 200], swing: [20, 60],
+    rest: [15, 55],
+    phone: [25, 80],
+    snack: [50, 140],
+    drink: [80, 220],
+    watch: [35, 110],
+    talk: [50, 160],
+    slump: [90, 260],
+    wait: [60, 200],
+    swing: [20, 60],
   };
   const [a, b] = range[act];
   let d = a + (b - a) * r;
@@ -194,7 +204,19 @@ export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: numb
     const dur = Math.min(durFor(act, kind, r(4), stormy(w)), t0 + WIN - EDGE - s0);
     const start = s0;
     return {
-      seat, kind, slot, mate, k, start, end: start + dur, act, seed: Math.floor(r(6) * 2 ** 31), role: p.role, outfit: p.outfit, drunk: p.drunk, prio: r(7),
+      seat,
+      kind,
+      slot,
+      mate,
+      k,
+      start,
+      end: start + dur,
+      act,
+      seed: Math.floor(r(6) * 2 ** 31),
+      role: p.role,
+      outfit: p.outfit,
+      drunk: p.drunk,
+      prio: r(7),
     };
   };
   // a pair first (two neighbouring slots), then singles on the slots left

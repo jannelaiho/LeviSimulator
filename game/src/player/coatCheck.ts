@@ -156,11 +156,14 @@ export class CoatGlue {
     }
     // rack frame: the jackets hang behind the counter, in a row along the wall, facing the customer
     const rack = lay.props.find((p) => p.t === "coatRack" && Math.hypot(p.x - pt.x, p.z - pt.z) < 4);
-    const bx = rack ? rack.x : pt.x - 1.2, bz = rack ? rack.z : pt.z;
+    const bx = rack ? rack.x : pt.x - 1.2,
+      bz = rack ? rack.z : pt.z;
     // facing: from the rack toward the coat point (the customer)
-    const fx = pt.x - bx, fz = pt.z - bz;
+    const fx = pt.x - bx,
+      fz = pt.z - bz;
     const yaw = Math.atan2(fx, fz);
-    const ax = Math.cos(yaw), az = -Math.sin(yaw); // along the wall
+    const ax = Math.cos(yaw),
+      az = -Math.sin(yaw); // along the wall
     const depth = 0.24; // just in front of the rack's own coats
     // hang them on the side of the rack away from the attendant (who'd otherwise stand in front of them)
     const att = lay.spots.find((q) => q.role === "coat check" && Math.hypot(q.x - bx, q.z - bz) < 3);
@@ -207,7 +210,8 @@ export function hangingJacket(look: Look, ticket: number): THREE.Group {
   const g = new THREE.Group();
   g.name = "hung-jacket";
   // a touch of emissive: clubs are dark and the jacket should read from the counter
-  const mat = (c: THREE.ColorRepresentation, r = 0.85) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0, emissive: new THREE.Color(c).multiplyScalar(0.22) });
+  const mat = (c: THREE.ColorRepresentation, r = 0.85) =>
+    new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: 0, emissive: new THREE.Color(c).multiplyScalar(0.22) });
   const jm = mat(look.jacket);
   const acc = (look.feat ?? 0) & FEAT.TWO_TONE && look.accent ? mat(look.accent) : jm;
   const top = 1.6;

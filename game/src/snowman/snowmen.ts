@@ -7,7 +7,7 @@
  * Decoration is automatic: a carrot from your pocket if you have one (stats.carrots), else a stick; stone eyes and
  * buttons, stick arms; a cigarette from your pack if you smoke. Drunk builders make lopsided snowmen.
  *
- * Tap E still scoops a snowball (we fall through to the snowball action); a big snowball is Hold R.
+ * Tap E still scoops a snowball (we run the snowball action); a big snowball is Hold R.
  * Cap: 3 standing per player (the oldest melts once you are away from it), 30 in the room.
  *
  * Multiplayer (src/props/knockNet.ts): each finished ball is announced ([2, …]), so others see it grow; a knock is
@@ -121,7 +121,9 @@ export class Snowmen {
         return l ?? "";
       },
       holdLabel: (s) => (this.canBuild(s) ? this.holdText(s) : null),
-      run: () => false, // a tap is the snowball scoop's
+      // a tap is the snowball scoop's, run here: on desktop the scoop is a minor action, which available() leaves
+      // out of the fall-through list whenever this labelled action is there
+      run: (s, commands) => actionById("crime:snowball")?.run(s, commands) ?? false,
       hold: (s) => void this.start(s),
       release: () => void (this.rolling = false),
       at: (s) => {

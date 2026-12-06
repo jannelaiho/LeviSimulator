@@ -25,6 +25,7 @@ import { onBought, partyAct, priceOf, type PartyAction } from "./party";
 import { applySkiHireCommand, noteRental } from "./skiHire"; // (skis)
 import { exitLift } from "./liftExit"; // (liftexit)
 import { applySit } from "./sit"; // (sit)
+import { hopStart } from "./hop";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
 /** (sweepfix) somewhere worth sliding down on your butt: off the streets, on a piste or a slope of ≈ 6° or more */
@@ -252,20 +253,30 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyClimbCommand(s, cmd);
       break;
 
+    case "hop":
+      if (!hopStart(s)) break;
+      teleport(s, cmd, w);
+      break;
+
     case "teleport":
-      p.mode = p.mode === "ski" ? "ski" : "walk";
-      p.clm = p.perch = null; // (climb)
-      p.liftId = null;
-      p.venueId = null;
-      s.interior = null;
-      p.x = cmd.x;
-      p.z = cmd.z;
-      p.y = w.heightAt(cmd.x, cmd.z);
-      p.vx = p.vy = p.vz = 0;
-      p.grounded = true;
-      if (cmd.yaw !== undefined) p.yaw = cmd.yaw;
+      teleport(s, cmd, w);
       break;
   }
+}
+
+function teleport(s: SimState, cmd: { x: number; z: number; yaw?: number }, w: SimWorld): void {
+  const p = s.player;
+  p.mode = p.mode === "ski" ? "ski" : "walk";
+  p.clm = p.perch = null; // (climb)
+  p.liftId = null;
+  p.venueId = null;
+  s.interior = null;
+  p.x = cmd.x;
+  p.z = cmd.z;
+  p.y = w.heightAt(cmd.x, cmd.z);
+  p.vx = p.vy = p.vz = 0;
+  p.grounded = true;
+  if (cmd.yaw !== undefined) p.yaw = cmd.yaw;
 }
 
 function buy(s: SimState, id: ItemId, w: SimWorld): void {

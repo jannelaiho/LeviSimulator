@@ -28,7 +28,7 @@ export interface Shape {
 }
 
 /** Icons on the map, a small consistent set by what you can do there. */
-export type PlaceKind = "home" | "bar" | "food" | "shop" | "rental" | "hotel" | "sauna" | "bus" | "taxi" | "atm" | "activity";
+export type PlaceKind = "home" | "bar" | "food" | "shop" | "rental" | "hotel" | "sauna" | "bus" | "taxi" | "atm" | "activity" | "hop";
 
 export interface Place {
   kind: PlaceKind;

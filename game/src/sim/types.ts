@@ -194,7 +194,14 @@ export interface SimState {
   venueLine: string;
   /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */
   interior?: InteriorState | null;
-  cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number /** flavour-text cooldown (game min), see quip() */; quip?: number };
+  cooldown: {
+    patrol: number;
+    cold: number;
+    stumbleMsg: number;
+    tired: number /** flavour-text cooldown (game min), see quip() */;
+    quip?: number /** game minute of the last map teleport (sim/hop.ts) */;
+    hop?: number;
+  };
   record: { topSpeed: number; distanceSkied: number; drinks: number; crashes: number };
   /** Vehicles, poliisi, taxis, stolen skis (sim/vehicle.ts; old saves lack it) */
   drive?: import("./driveTypes").DriveState;
@@ -338,6 +345,8 @@ export type Command =
   | { type: "liftExit" }
   | { type: "act"; action: ActionId }
   | { type: "teleport"; x: number; z: number; yaw?: number }
+  /** the big map's teleport to a hotspot: refused or recharging per sim/hop.ts, else a teleport */
+  | { type: "hop"; x: number; z: number; yaw?: number }
   /** Vehicles / taxi / stolen skis (sim/vehicle.ts) */
   | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
   /** Punches, getting hit, police (sim/brawl.ts) */

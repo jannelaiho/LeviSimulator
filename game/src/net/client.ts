@@ -52,7 +52,26 @@ const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dr
 /** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
 const PONG_TIMEOUT_MS = 13_000;
 /** (mpsync) per-page-session token sent in the hello: the room drops our own stale ghost (old socket not yet closed) on reconnect */
-const SESSION = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
+// (reloadclone) kept per browser tab in sessionStorage, so a page reload says hello with the same token and the room
+// replaces the old page's player (whose close may never have reached it) instead of leaving a clone of us standing there.
+// Never the nick: a different player with the same name has a different token. Other tabs have their own token.
+const TAB_KEY = "levisim.net.tab"; // (reloadclone)
+function tabToken(fresh = false): string { // (reloadclone)
+  let t = "";
+  try {
+    t = (!fresh && sessionStorage.getItem(TAB_KEY)) || "";
+  } catch {
+    /* storage blocked: a token for this page only */
+  }
+  if (!/^[a-z0-9]{8,32}$/.test(t)) t = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => (b % 36).toString(36)).join("");
+  try {
+    sessionStorage.setItem(TAB_KEY, t);
+  } catch {
+    /* storage blocked */
+  }
+  return t;
+}
+let SESSION = tabToken(); // (reloadclone) let: a duplicated tab (copied sessionStorage) mints a new one, see onclose 4003
 
 /**
  * (stats) anonymous hello extra for the owner's aggregate stats (worker/stats.ts): [touch 0|1, phone 0|1, graphics
@@ -96,7 +115,10 @@ export class NetClient {
   private stopped = true;
   private fatal = false;
 
-  constructor(private h: NetHandlers, private hello: () => [string, WireLook]) {}
+  constructor(private h: NetHandlers, private hello: () => [string, WireLook]) {
+    // (reloadclone) best-effort bye: close our socket while the page goes away (reload / leave), so the room hears it
+    if (typeof window !== "undefined") window.addEventListener("pagehide", (e) => { if (!e.persisted) this.drop(); });
+  }
 
   start(room = DEFAULT_ROOM): void {
     this.stopped = false;
@@ -191,6 +213,9 @@ export class NetClient {
       this.ws = null;
       clearInterval(this.pingTimer);
       if (ev.code === 4001) return; // room full: "f" already handled
+      // (reloadclone) 4003 on our live socket = another tab said hello with our token (a duplicated tab copies
+      // sessionStorage) and took this player over: carry on as a separate player with a token of our own
+      if (ev.code === 4003) (SESSION = tabToken(true)), (this.fails = 0);
       this.failed(ev.reason || `closed ${ev.code}`);
     };
   }

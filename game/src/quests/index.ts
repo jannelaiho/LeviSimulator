@@ -1,13 +1,13 @@
 /**
- * Quests: quest givers standing around Sirkka with a "!" over their heads, a dialog card (the venue
- * menu UI) to accept / decline, a compact tracker under the intoxication bar, and a waypoint that
+ * Quests: quest givers standing around Sirkka with a "!" over their heads, who speak their pitch on the prompt line
+ * while the choice wheel offers Accept / Not now, a compact tracker under the intoxication bar, and a waypoint that
  * feeds the events beacon / edge arrow / minimap (EventSystem.questTarget). Solo quests: defs.ts.
  * Co-op quests over the multiplayer relay: coop.ts.
  *
  * Saved in an optional `quests` field on SimState (old saves simply lack it).
  *
  * main.ts wiring:
- *   const quests = new QuestSystem({ scene, world, npcs, events, net, hudRoot, mokkiDoor, dialog, toast });
+ *   const quests = new QuestSystem({ scene, world, npcs, events, net, hudRoot, mokkiDoor, choice, toast });
  *   (E at a giver / relay hand-off is a context action: src/player/actions.ts, PRIORITY.quest)
  *   quests.tick(state, dt)                           after the sim steps (before toasts are drained)
  *   quests.update(dt, state, camera, hidden)         after events.update (re-adds its map markers)
@@ -15,7 +15,8 @@
 import * as THREE from "three";
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { day, type SimState } from "../sim";
-import type { MenuEntry } from "../sim/items";
+import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
+import { shortLabel } from "../ui/choiceLayout";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import type { EventSystem } from "../events";
@@ -59,12 +60,8 @@ export interface QuestOptions {
   net?: CoopNet | null;
   /** outdoor door of the mökki (src/interiors), if it exists */
   mokkiDoor?: () => { x: number; z: number; yaw: number } | null;
-  /** venue-menu style dialog card */
-  dialog: {
-    open(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
-    close(): void;
-    readonly isOpen: boolean;
-  };
+  /** the choice wheel (src/ui/choiceWheel.ts): the giver's quests, then Accept / Not now */
+  choice: ChoiceWheel;
   toast(text: string, kind?: "info" | "good" | "bad" | "drunk"): void;
 }
 
@@ -413,6 +410,11 @@ export class QuestSystem {
     if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviQuests = this;
   }
 
+  /** Where a giver stands when not walking with you (tests go there). */
+  giverAt(id: GiverId): Pt2 | null {
+    return this.givers.some((q) => q.id === id) ? this.giverHome(id) : null;
+  }
+
   private giverHome(id: GiverId): Pt2 {
     const g = this.givers.find((q) => q.id === id)!;
     return { x: g.x, z: g.z };
@@ -630,7 +632,7 @@ export class QuestSystem {
 
   /** E at a giver / relay hand-off. */
   interact(s: SimState): boolean {
-    if (this.o.dialog.isOpen) return false;
+    if (this.o.choice.isOpen) return false;
     if (this.coop.passTarget(s)) return this.coop.pass(s);
     const g = this.nearGiver(s);
     if (!g) return false;
@@ -652,73 +654,79 @@ export class QuestSystem {
   private openMain(s: SimState, id: GiverId): void {
     const gv = GIVERS[id];
     const q = questsOf(s);
-    const entries: MenuEntry[] = [];
-    const lines: string[] = [];
+    const entries: Choice[] = [];
     for (const grp of this.coop.joinable(id)) {
       const host = grp.nicks.get(grp.host) ?? "someone";
-      entries.push({ kind: "action", id: `join:${grp.key}`, label: `👥 Join ${host}'s '${grp.def.title}' (${grp.members.length}/${grp.def.coop!.min}+)` });
+      entries.push({
+        id: `join:${grp.key}`,
+        label: shortLabel(`Join ${host}`),
+        full: `Join ${host}'s '${grp.def.title}'`,
+        sub: `co-op · ${grp.members.length}/${grp.def.coop!.min}+`,
+      });
     }
     const mine = this.coop.mine();
     for (const def of QUESTS) {
       if (def.giver !== id) continue;
       if (def.coop) {
-        if (mine?.qid === def.id) entries.push({ kind: "action", id: `leave:${def.id}`, label: `Leave co-op: ${def.title}` });
+        if (mine?.qid === def.id)
+          entries.push({ id: `leave:${def.id}`, label: "Leave the co-op", full: `Leave co-op: ${def.title}`, sub: shortLabel(def.title) });
         else if (!this.coop.joinable(id).some((g) => g.qid === def.id))
-          entries.push({ kind: "action", id: `ask:${def.id}`, label: `👥 Co-op: ${def.title} (${def.coop.min}+ players)`, price: def.reward.money });
+          entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: `co-op · ${def.coop.min}+ players` });
         continue;
       }
-      if (q.active.some((r) => r.id === def.id)) entries.push({ kind: "action", id: `drop:${def.id}`, label: `Give up: ${def.title}` });
+      if (q.active.some((r) => r.id === def.id))
+        entries.push({ id: `drop:${def.id}`, label: "Give up", full: `Give up: ${def.title}`, sub: shortLabel(def.title) });
       else if (this.available(s, def)) {
         const repeat = q.done[def.id] !== undefined;
-        entries.push({
-          kind: "action",
-          id: `ask:${def.id}`,
-          label: `📜 ${def.title}${repeat ? " (again)" : ""}`,
-          price: Math.round(def.reward.money * (repeat ? 0.5 : 1)),
-        });
-        if (!lines.length) lines.push(def.pitch);
+        const money = Math.round(def.reward.money * (repeat ? 0.5 : 1));
+        entries.push({ id: `ask:${def.id}`, label: shortLabel(def.title), full: def.title, sub: `reward €${money}${repeat ? " · again" : ""}` });
       }
     }
-    entries.push({ kind: "action", id: "bye", label: "Bye!" });
+    entries.push({ id: "bye", label: "Bye!" });
     const hello = gv.hello[Math.floor(Math.random() * gv.hello.length)];
     const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
-    this.o.dialog.open(gv.label, offers ? "quests · pick one to hear more" : "nothing new right now", entries, `${gv.name}: ${offers ? hello : gv.idle}`, (e) =>
-      this.pick(e),
-    );
+    this.o.choice.open({
+      title: gv.label,
+      key: `quests:${id}`,
+      line: `${gv.name}: ${offers ? hello : gv.idle}`,
+      idle: offers ? "Quests" : "…",
+      choices: entries,
+      onPick: (e) => this.pick(e.id),
+    });
     audio.play("jingle", null, { bus: "ui", gain: 0.3 });
   }
 
-  private openOffer(s: SimState, def: QuestDef): void {
+  private openOffer(s: SimState, def: QuestDef, say?: string): void {
     const gv = GIVERS[def.giver];
     const repeat = questsOf(s).done[def.id] !== undefined;
     const money = Math.round(def.reward.money * (def.coop || !repeat ? 1 : 0.5));
-    const entries: MenuEntry[] = [
-      {
-        kind: "action",
-        id: `${def.coop ? "start" : "take"}:${def.id}`,
-        label: def.coop ? `Start it (needs ${def.coop.min}+ players online)` : "Accept",
-        price: money,
-      },
-      { kind: "action", id: `back:${def.giver}`, label: "Not now" },
+    const reward = `€${money} + ${def.reward.fun} fun`;
+    const entries: Choice[] = [
+      def.coop
+        ? { id: `start:${def.id}`, label: "Start it", full: `Start it (needs ${def.coop.min}+ players online)`, sub: reward }
+        : { id: `take:${def.id}`, label: "Accept", sub: reward },
+      { id: `back:${def.giver}`, label: "Not now" },
     ];
-    const steps = def.steps.map((t, i) => `${i + 1}. ${t}`).join("  ");
-    this.o.dialog.open(
-      `${def.coop ? "👥 " : "📜 "}${def.title}`,
-      `${gv.label} · reward €${money} + ${def.reward.fun} fun`,
-      entries,
-      `${gv.name}: ${def.pitch}   —   ${steps}`,
-      (e) => this.pick(e),
-    );
+    // the giver says the pitch; the steps show in the tracker and the phone once it is accepted
+    this.o.choice.open({
+      title: def.title,
+      key: `quest:${def.id}`,
+      line: `${gv.name}: ${say ?? def.pitch}`,
+      idle: gv.name,
+      choices: entries,
+      onPick: (e) => this.pick(e.id),
+      onBack: () => this.openMain(s, def.giver),
+    });
   }
 
-  private pick(e: MenuEntry): void {
+  private pick(id: string): void {
     const s = this.state;
     if (!s) return;
-    const [op, arg] = e.id.split(/:(.*)/s);
+    const [op, arg] = id.split(/:(.*)/s);
     const q = questsOf(s);
     switch (op) {
       case "bye":
-        this.o.dialog.close();
+        this.o.choice.close();
         return;
       case "back":
         this.openMain(s, arg as GiverId);
@@ -732,22 +740,16 @@ export class QuestSystem {
         const def = QUEST_BY_ID.get(arg);
         if (!def) return;
         const why = def.blocked?.(this.ctx);
-        if (why) {
-          this.o.dialog.close();
-          this.o.toast(`${GIVERS[def.giver].name}: ${why}`, "info");
-          return;
-        }
-        if (q.active.length >= MAX_SOLO) {
-          this.o.dialog.close();
-          this.o.toast(`You already have ${MAX_SOLO} quests going. Finish or give one up first (talk to its giver).`, "bad");
-          return;
-        }
+        // the giver answers on the prompt line and the offer stays up
+        if (why) return this.openOffer(s, def, why);
+        if (q.active.length >= MAX_SOLO)
+          return this.openOffer(s, def, `"You already have ${MAX_SOLO} quests going. Finish one, or give one up with its giver."`);
         const r: QuestRun = { id: def.id, step: 0, n: 0, t: 0, x: 0, z: 0, k: 0, a: 0, b: 0, day: day(s) };
         this.ctx.s = s;
         def.start?.(r, this.ctx);
         q.active.push(r);
         q.focus = q.active.length - 1;
-        this.o.dialog.close();
+        this.o.choice.close();
         this.o.toast(`📜 New quest: ${def.title}. ${def.steps[0]}.`, "good");
         this.tracker.flash();
         return;
@@ -756,13 +758,13 @@ export class QuestSystem {
         const i = q.active.findIndex((r) => r.id === arg);
         if (i >= 0) q.active.splice(i, 1);
         if (q.focus >= q.active.length) q.focus = 0;
-        this.o.dialog.close();
+        this.o.choice.close();
         this.o.toast(`Quest dropped: ${QUEST_BY_ID.get(arg)?.title}. ${GIVERS[QUEST_BY_ID.get(arg)!.giver].name} pretends not to mind.`, "info");
         return;
       }
       case "start": {
         const def = QUEST_BY_ID.get(arg);
-        this.o.dialog.close();
+        this.o.choice.close();
         if (!def) return;
         if (!this.coop.online) return this.o.toast("Co-op quests need other players online. (Connect from the title screen; T to chat.)", "bad");
         if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first (talk to its giver).", "bad");
@@ -771,14 +773,14 @@ export class QuestSystem {
       }
       case "join": {
         const g = this.coop.groups.get(arg);
-        this.o.dialog.close();
+        this.o.choice.close();
         if (!g) return this.o.toast("That group just finished or broke up.", "info");
         if (this.coop.mine()) return this.o.toast("You're already in a co-op quest. Leave it first.", "bad");
         this.coop.join(g);
         return;
       }
       case "leave":
-        this.o.dialog.close();
+        this.o.choice.close();
         this.coop.leave();
         return;
     }

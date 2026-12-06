@@ -1050,10 +1050,11 @@ async function main(): Promise<void> {
     social.meetup = meetup;
     phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   }
-  // the big map's hotspot teleport: what the sim cannot see (src/maps/bigMap.ts)
+  // the big map's hotspot teleport: these games and rides live only in this page, not in the sim state, so only the
+  // map's card can refuse for them; the sim refuses for everything it holds (src/sim/hop.ts)
   if (bigMap)
     bigMap.hopBusy = () =>
-      minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined
+      minigames.current || conga.active || snowball?.fight.joined
         ? "finish the game first"
         : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
           ? "hop off first"

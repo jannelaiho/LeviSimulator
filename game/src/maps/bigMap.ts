@@ -128,7 +128,7 @@ export class BigMap {
   hotspots: () => readonly Hotspot[] = () => [];
   /** why a teleport is refused now (null = it may go) */
   hopWhy: () => string | null = () => null;
-  /** what the rest of the game says stops a teleport now (a minigame, a ride): set in main.ts */
+  /** what stops a teleport that only this page knows (a minigame, a ride; the sim cannot see them): set in main.ts */
   hopBusy: () => string | null = () => null;
   /** the card's Teleport on a hotspot, when not refused */
   onHop: (h: Hotspot) => void = () => {};

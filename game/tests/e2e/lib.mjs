@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { chromium, firefox, webkit } from "playwright";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** Server under test (run.sh sets it from its first argument). */
@@ -23,13 +24,13 @@ export const GPU_ARGS = SOFTWARE
     : ["--ignore-gpu-blocklist", "--enable-gpu"];
 
 /** Screenshot to <out>/shots/<test>_<label>.png (test = the job name from run.sh); returns the PNG buffer. */
-export async function shot(page, label) {
+export async function shot(page, label, timeout = 30000) {
   const test = process.env.E2E_NAME ?? path.basename(process.argv[1] ?? "test", ".mjs");
   const file = path.join(OUT, "shots", `${test}_${label}.png`);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   // a screenshot is evidence, not a check: on a stalled page it is skipped (null) instead of ending the test
   return page
-    .screenshot({ path: file, timeout: 30000 * SLOW })
+    .screenshot({ path: file, timeout: timeout * SLOW })
     .catch((e) => (console.log(`(no screenshot "${label}": ${String(e.message).split("\n")[0]})`), null));
 }
 
@@ -48,9 +49,59 @@ export const check = (cond, msg) => {
   if (!cond) failed++;
   return !!cond;
 };
+
+// Every browser a test launches, so that a test that dies can still screenshot its pages and close them.
+const browsers = new Set();
+for (const type of [chromium, firefox, webkit]) {
+  const launch = type.launch.bind(type);
+  type.launch = async (...a) => {
+    const b = await launch(...a);
+    browsers.add(b);
+    b.on("disconnected", () => browsers.delete(b));
+    return b;
+  };
+}
+/** Close `browser` and every other browser this test launched; a browser that will not close is left to the exit. */
+async function closeAll(browser) {
+  const all = new Set(browsers);
+  if (browser) all.add(browser);
+  await Promise.all([...all].map((b) => b.close().catch(() => {})));
+}
+
+/**
+ * Record an exception as a FAIL line with its stack and screenshot every page that is still alive. The test goes
+ * on: a top-level `catch (e) { await exception(e); }` lets the checks after it run and finish() exit non-zero.
+ */
+export async function exception(e) {
+  const text = String(e?.stack ?? e);
+  const first = text.split("\n")[0];
+  check(false, `exception: ${first}`);
+  const rest = text.split("\n").slice(1).join("\n");
+  if (rest) console.log(rest);
+  const pages = [...browsers].filter((b) => b.isConnected()).flatMap((b) => b.contexts().flatMap((c) => c.pages()));
+  for (const [i, p] of pages.entries()) if (!p.isClosed()) await shot(p, `exception${pages.length > 1 ? i + 1 : ""}`, 10000);
+}
+
+// A throw that no test code catches, or a rejected promise nobody awaits, ends the test as a failure: Node's own
+// exit would print no FAIL line and take no screenshot. Node reports a throw at the top level as either event
+// (depending on --import), so both get the same FAIL line. A second error while the first is handled is only logged.
+let dying = false;
+const died = async (e, origin) => {
+  if (dying) return void console.log(`(${origin} while ending the test: ${String(e?.stack ?? e).split("\n")[0]})`);
+  dying = true;
+  // the screenshots and closes must not hang the test: the preload watchdog would report a hang instead
+  setTimeout(() => process.exit(1), 60000 * SLOW).unref();
+  await exception(e).catch(() => {});
+  await closeAll();
+  console.log("SOME FAILED");
+  process.exit(1);
+};
+process.on("uncaughtException", (e, origin) => void died(e, origin));
+process.on("unhandledRejection", (e) => void died(e, "unhandledRejection"));
+
 /** Close the browser, print the summary, exit non-zero when a check failed. */
 export async function finish(browser) {
-  await browser?.close().catch(() => {});
+  await closeAll(browser);
   console.log(failed ? "SOME FAILED" : "ALL OK");
   process.exit(failed ? 1 : 0);
 }
@@ -60,7 +111,7 @@ export async function finish(browser) {
  * "SKIP reason" line and stop. run.sh lists skipped tests; a skip is never counted as a pass.
  */
 export async function skip(browser, reason) {
-  await browser?.close().catch(() => {});
+  await closeAll(browser);
   console.log("SKIP " + reason);
   process.exit(0);
 }

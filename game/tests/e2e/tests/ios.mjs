@@ -2,7 +2,7 @@
 // the game runs for a few seconds on the phone render budget without errors / a page crash.
 // Console warnings are printed, not failed.
 import { webkit, devices } from "playwright";
-import { BASE, SLOW, check, finish, skip, until, shot, skipIntro } from "../lib.mjs";
+import { BASE, SLOW, check, exception, finish, skip, until, shot, skipIntro } from "../lib.mjs";
 const browser = await webkit.launch();
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = await ctx.newPage();
@@ -85,7 +85,7 @@ try {
   );
   check(last.px === 1, `phone budget: pixel ratio ${last.px}, canvas ${last.canvas.join("x")}, ${last.calls} draw calls, ${last.tris} triangles`);
 } catch (e) {
-  check(false, "flow error " + e.message.slice(0, 200));
+  await exception(e);
 }
 await shot(page, "game");
 if (warnings.length) console.log(warnings.join("\n"));

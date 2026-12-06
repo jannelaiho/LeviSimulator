@@ -10,7 +10,7 @@
 // Media needs a TURN relay: the dev worker hands one out only when VOICE_DEV_TURN is set (a throwaway local TURN).
 // Without it the server answers "unavailable": the test checks that path and SKIPs the rest.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skip, skipFlagOff, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, skip, skipFlagOff, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=voice-${Date.now() % 1e6}`;
@@ -282,6 +282,6 @@ try {
   checkNoErrors("A", A);
   checkNoErrors("B", B);
 } catch (e) {
-  check(false, `test crashed: ${e?.stack ?? e}`);
+  await exception(e);
 }
 await finish(browser);

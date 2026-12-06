@@ -96,8 +96,9 @@ html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}
 html.choice-open .nt-ban{visibility:hidden}
-html.touch.choice-open .ui .toasts{top:auto;right:auto;left:50%;bottom:6px;transform:translateX(-50%);width:calc(100vw - 120px);align-items:center}
-html.touch.choice-open .ui:has(.toasts .toast:not(.out)) .hud-prompt{visibility:hidden}
+html.touch.choice-open .ui .toasts{top:4px;right:auto;bottom:auto;left:50%;transform:translateX(-50%);width:calc(100vw - 150px);align-items:center;zoom:1}
+html.touch.choice-open .ui .toast{font-size:13px;line-height:1.3;text-align:center}
+html.touch.choice-open .ui .toast.out{display:none}
 html.choice-open:not(.touch) .ui .hud-prompt{top:var(--choice-below,auto)!important;bottom:auto!important}
 html.touch.choice-open .ui .hud-tl{visibility:hidden}
 `;
@@ -114,7 +115,9 @@ const PROMPT_GAP = 12;
 const HIGHLIGHT_MAX_DEG = 90;
 /** touch: the speaker's line sits below the wheel, at the bottom edge (the buttons are hidden while it is open) */
 const TOUCH_LINE_ROOM = 62;
-const TOUCH_TOP = 8;
+/** touch: the strip above the wheel, between the × and the money plate, where a line that arrives (two lines of
+ *  13 px text) shows without covering the wheel or the speaker's line */
+const TOUCH_TOP = 50;
 
 type Ring = { node: WheelNode | null; choice: number };
 

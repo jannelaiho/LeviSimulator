@@ -168,6 +168,7 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     minorAlt = null;
     ambientAlt = null;
     heldUnder = null;
+    heldOver = null;
   }
   if (key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) {
     const real = out.filter((e) => !e.a.minor);
@@ -176,28 +177,35 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
     // only the snow underfoot competes: the thing lying on it is what E is about
     if (alt && real.every((e) => e.a.ground || !e.label) && alt.a.priority > real[0].a.priority) {
       real.unshift(alt);
+      // rolling a snowman or packing a big one stays reachable beside it
+      heldUnder = firstHold(real, 1, s);
+      heldOver = alt.a;
       return real;
     }
     if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
     return real;
   }
   if (key === "E" && out.length > 1 && out[0].a.ambient && !out[0].a.hold) {
-    for (let i = 1; i < out.length; i++) {
-      const b = out[i].a;
-      if (b.hold && b.holdLabel && b.holdLabel(s)) {
-        heldUnder = b;
-        break;
-      }
-    }
+    heldUnder = firstHold(out, 1, s);
   }
   return out;
+}
+/** the first action from `from` on that has a hold variant on offer now */
+function firstHold(list: { a: ContextAction }[], from: number, s: SimState): ContextAction | null {
+  for (let i = from; i < list.length; i++) {
+    const b = list[i].a;
+    if (b.hold && b.holdLabel && b.holdLabel(s)) return b;
+  }
+  return null;
 }
 /** (fix3) the pick-up the last available("E") set aside (it ranked above the real target). */
 let minorAlt: { a: ContextAction; label: string } | null = null;
 /** the ambient action the last available("E") set aside: Hold E only when nothing more specific wants it */
 let ambientAlt: { a: ContextAction; label: string } | null = null;
-/** an ambient action took E: the hold of the first action below it that has one keeps Hold E */
+/** an ambient action or a thing lying on the snow took E: the first hold below it keeps Hold E */
 let heldUnder: ContextAction | null = null;
+/** the thing lying on the snow that heldUnder is the Hold E of */
+let heldOver: ContextAction | null = null;
 /** what holdAlt returns for heldUnder (reused: the prompt asks every frame) */
 const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
 const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
@@ -207,7 +215,7 @@ const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_AC
  */
 function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
-  if (heldUnder && heldUnder !== a && a.ambient) {
+  if (heldUnder && heldUnder !== a && (a.ambient || a === heldOver)) {
     const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
     if (l) {
       underAlt.a = heldUnder;

@@ -201,13 +201,16 @@ scene([lie, roll, scoop, pack], () => {
   ok(press(HOLD_S + 0.2) === "hold roll,release roll", "open snow: holding E rolls, letting go stops");
 });
 
-// 9b. a thing dropped on open snow: it takes E over scooping or rolling the snow it lies on
+// 9b. a thing dropped on open snow: it takes E over scooping or rolling the snow it lies on, and rolling a snowman
+// stays Hold E
 const dropped = { id: "drops:pick", priority: PRIORITY.pickUp - 25, minor: true, label: () => "Pick up a snow shovel", run: tapOf("drop") };
 const rollScoop = { ...roll, ground: true, label: () => "Scoop a snowball" };
 scene([dropped, rollScoop, scoop, pack], () => {
   const p = prompt();
-  ok(p.startsWith("E: Pick up a snow shovel"), `open snow, a dropped shovel: picking it up is E (${p})`);
+  ok(p === "E: Pick up a snow shovel · Hold E: Roll a snowball (snowman)", `open snow, a dropped shovel: picking it up is E, rolling is Hold E (${p})`);
   ok(press(0.1) === "tap drop", "open snow: a tap picks the shovel up");
+  const r = press(HOLD_S + 0.2);
+  ok(r === "hold roll,release roll", `open snow beside a dropped shovel: holding E rolls, letting go stops (${r})`);
 });
 // ...but a real target in front still keeps E over the pick-up beside it
 scene([dropped, rollScoop, door], () => {

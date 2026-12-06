@@ -63,7 +63,7 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
-export { barWalk, barMember, barExit, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
+export { barWalk, barMember, barExit, exitTime, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
@@ -291,25 +291,60 @@ const where = (l) =>
     ok(r.fastest < FASTEST, `${name}: nobody jumps, fastest ${r.fastest.toFixed(2)} m per game minute`);
   }
 
-  // a crowd that cannot walk in out of sight comes out of the bar's door (EventSystem.celeb): door to stop to ring
+  // a crowd that cannot walk in out of sight comes out of the bar's door (EventSystem.celeb): one after another, each
+  // on its own way to its ring place, never through a wall, the celebrity or anyone already standing in place
+  const E = M.ENTOURAGE;
+  const SPOT = 0.8; // about a body's width
   const o4 = [0, 0, 0, 0],
     o6 = [0, 0, 0, 0, 0, 0];
   const exits = B.doors.filter((d) => d).length;
-  let exitHits = 0,
-    exitLong = 0;
+  let planned = 0,
+    exitHits = 0,
+    exitLong = 0,
+    throughStar = 0,
+    throughFan = 0,
+    nearest = Infinity;
+  const state = new Int8Array(E.n);
+  const spots = [];
   for (let k = 0; k < B.stops.length; k++) {
     if (!B.doors[k]) continue;
-    for (let i = 0; i < M.ENTOURAGE.n; i++) {
-      let d = 0.5; // the doorway itself is in the wall
-      for (; M.barExit(B, M.ENTOURAGE, k, i, d, o4); d += 0.1) if (walls.blocked(o4[0], o4[1], BODY) >= 0) exitHits++;
-      // and it ends in its ring place, where the shared clock stands it
-      M.barMember(B, M.ENTOURAGE, k, 0.5, i, o6);
-      if (Math.hypot(o4[0] - o6[0], o4[1] - o6[1]) > 1e-9) exitLong++;
+    const time = M.exitTime(B, E, k);
+    if (time < 0) continue;
+    planned++;
+    for (let i = 0; i < E.n; i++) {
+      M.barMember(B, E, k, 0.5, i, o6);
+      spots[i] = [o6[0], o6[1]];
+    }
+    state.fill(0);
+    for (let t = 0; t <= time + 0.5; t += 0.02) {
+      for (let i = 0; i < E.n; i++) state[i] = M.barExit(B, E, k, i, t, o4) === 2 ? 2 : state[i];
+      for (let i = 0; i < E.n; i++) {
+        const r = M.barExit(B, E, k, i, t, o4);
+        if (r !== 1) continue;
+        const fromDoor = Math.hypot(o4[0] - B.doors[k][0], o4[1] - B.doors[k][1]);
+        if (fromDoor > 0.5 && walls.blocked(o4[0], o4[1], BODY) >= 0) exitHits++;
+        for (let j = 0; j < E.n; j++) {
+          if (j === i || state[j] !== 2) continue;
+          const dd = Math.hypot(o4[0] - spots[j][0], o4[1] - spots[j][1]);
+          nearest = Math.min(nearest, dd);
+          if (dd < SPOT) {
+            if (j === 0) throughStar++;
+            else throughFan++;
+          }
+        }
+      }
+    }
+    for (let i = 0; i < E.n; i++) {
+      if (M.barExit(B, E, k, i, time + 0.01, o4) !== 2) exitLong++;
+      else if (Math.hypot(o4[0] - spots[i][0], o4[1] - spots[i][1]) > 1e-9) exitLong++;
     }
   }
   ok(exits >= B.stops.length / 2, `most bars have a door the crowd can come out of (${exits} of ${B.stops.length})`);
+  ok(planned === exits, `every such door has a way out for the whole crowd (${planned} of ${exits})`);
   ok(exitHits === 0, `coming out of a bar, nobody walks through a wall${exitHits ? ` (${exitHits})` : ""}`);
-  ok(exitLong === 0, `coming out of a bar, each one ends in its ring place${exitLong ? ` (${exitLong} off)` : ""}`);
+  ok(throughStar === 0, `coming out of a bar, nobody passes within ${SPOT} m of the celebrity standing on the stop${throughStar ? ` (${throughStar})` : ""}`);
+  ok(throughFan === 0, `coming out of a bar, nobody passes within ${SPOT} m of a fan already in place (nearest ${nearest.toFixed(2)} m)`);
+  ok(exitLong === 0, `coming out of a bar, each one ends in its ring place by the exit time${exitLong ? ` (${exitLong} off)` : ""}`);
 
   // the happenings themselves, as the game places them: the groom is where livePos says the group is
   const o = [0, 0, 0, 0, 0, 0],

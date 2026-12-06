@@ -43,7 +43,7 @@ const wanted = st((s) => {
 ok(hopBlock(wanted) === "wanted", "chased by the poliisi: refused");
 ok(hopBlock(st((s) => (s.player.mode = "drive"))) === "vehicle", "driving: refused");
 ok(hopBlock(st((s) => (s.player.mode = "lift"))) === "vehicle", "on a lift: refused");
-ok(hopBlock(st((s) => setCarried(s, { itemId: 5, label: "Fischer pair" }))) === "stolen", "with stolen skis: refused");
+ok(hopBlock(st((s) => setCarried(s, { itemId: 5, label: "Fizzer pair" }))) === "stolen", "with stolen skis: refused");
 ok(hopBlock(st((s) => (s.ice = { swim: { t: 4 }, rescue: null }))) === "ice", "in an ice hole: refused");
 ok(
   hopBlock(
@@ -58,6 +58,55 @@ ok(
 ok(hopBlock(st((s) => (s.player.mode = "crashed"))) === "down", "crashed: refused, and the card says you are down");
 ok(hopBlock(st((s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, putka: { applied: true } }))) === "putka", "in the putka: refused");
 ok(hopBlock(st((s) => (s.shotski = { run: { t: 1 }, seq: 0, nearT: 0, near: false }))) === "shotski", "mid shot-ski: refused");
+
+// something being done to you: a jump would cut it short and skip how it ends
+const brawl = (extra) => (s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, downT: 0, ...extra });
+ok(hopBlock(st(brawl({ downT: 2.5, downTotal: 3 }))) === "down", "knocked down in a fight (still on foot): refused");
+const carried = st((s) => {
+  s.player.mode = "inside";
+  s.interior = { id: "v3" };
+  brawl({ eject: { id: "v3", t: 1, why: "for throwing punches" } })(s);
+});
+ok(hopBlock(carried) === "carried", "carried out by the bouncer: refused");
+const W0 = { heightAt: () => 12 };
+applyCommand(carried, { type: "hop", x: 5, z: 6 }, W0);
+ok(carried.brawl.eject && carried.interior?.id === "v3", "and a hop sent anyway leaves the carry-out (and its ban) as it was");
+ok(hopBlock(st(brawl({ swing: { kind: "punch", t: 0.1, dur: 0.4, hitAt: 0.2, miss: false, fell: false } }))) === "fight", "mid-swing: refused");
+ok(hopBlock(st(brawl({ dodge: { t: 0.1, dx: 1, dz: 0 } }))) === "fight", "mid-dodge: refused");
+const bust = st((s) => {
+  s.wanted = {
+    phase: "idle",
+    level: 0,
+    unseen: 0,
+    lx: 0,
+    lz: 0,
+    t: 1,
+    reason: "",
+    driveHeat: 0,
+    msgCd: 0,
+    liftMsg: false,
+    handoff: null,
+    arrests: 0,
+    bust: { stage: "cuff", t: 1, tx: null, tz: null },
+  };
+});
+ok(hopBlock(bust) === "wanted", "being cuffed and booked: refused");
+ok(hopBlock(st((s) => (s.player.fall = { t: 0.3 }))) === "down", "falling or sliding after a fall: refused");
+ok(hopBlock(st((s) => (s.player.liftDrop = { t: 0.2 }))) === "air", "dropping off a lift: refused (the landing would be skipped)");
+ok(hopBlock(st((s) => (s.player.grounded = false))) === "air", "in mid-air: refused");
+ok(hopBlock(st((s) => (s.player.trick = { t: 0.1 }))) === "air", "mid-trick: refused");
+ok(
+  hopBlock(
+    st((s) => {
+      s.player.mode = "inside";
+      s.interior = { id: "v7" };
+      s.player.grounded = false;
+    }),
+  ) === null,
+  "indoors the airborne flag means nothing: allowed (the door is outside)",
+);
+ok(hopBlock(st((s) => (s.player.bench = { id: "b1", seat: 0 }))) === "seated", "sitting on a bench: refused");
+ok(hopBlock(st((s) => (s.player.pee = { t: 1 }))) === "busy", "mid-pee: refused");
 
 // every state the hotel start refuses, the teleport refuses too
 const hotelCases = [wanted, st((s) => (s.player.mode = "drive")), st((s) => (s.player.mode = "crashed")), st((s) => (driveOf(s).ride = { host: 3 }))];

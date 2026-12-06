@@ -39,6 +39,8 @@ export const ROOFSTAIRS_ENABLED: boolean = true;
 export const FROSTATAG_ENABLED: boolean = true;
 /** One wheel with Gear and Emotes tabs and stacks of similar gear (src/player/tabWheel.ts): Y, I and the touch buttons open it. Off = two wheels that swap in place. */
 export const ONEWHEEL_ENABLED: boolean = true;
+/** The reworked minimap and big map (src/maps): a pale piste-and-town map with names, icons, a waypoint and a target arrow. Off = the old maps. */
+export const MAPREWORK_ENABLED: boolean = false;
 
 // ---- Live: on in production
 

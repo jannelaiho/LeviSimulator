@@ -197,6 +197,8 @@ export class EventSystem {
   guideTarget: { x: number; z: number; label: string; icon: string } | null = null;
   /** frame cost of update() in ms (smoothed), for perf checks */
   ms = 0;
+  /** the target the edge arrow follows this frame, before its distance fade (the maps point at it too) */
+  tracked: ArrowTarget | null = null;
   /** karaoke night rhythm game (overlay) + where the mic is in the bar */
   readonly karaoke: KaraokeGame;
   private stage: { x: number; z: number; r: number } | null = null;
@@ -633,6 +635,7 @@ export class EventSystem {
     this.puffs.end(vh);
     // HUD: arrow + panel
     const pick = this.pickTarget(p.x, p.z);
+    this.tracked = pick;
     this.beacons.end(indoors || paused ? null : pick); // (markers) relevance filter needs the tracked target
     // (markers) edge arrow: only the tracked target, fading out by ~800 m (race pillars always); none in menus / games
     let arrowT = indoors || paused || markerCtx.hide ? null : pick;

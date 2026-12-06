@@ -8,7 +8,7 @@ import fs from "node:fs";
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/bus/route.ts"; export * from "./src/world/busStopKerb.ts";`,
+    contents: `export * from "./src/bus/route.ts"; export * from "./src/world/busStopKerb.ts"; export * from "./src/bus/stopNames.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -19,7 +19,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { buildLine, pathAt, timetable, stopKerb, isVirtualStop, DWELL } = M;
+const { buildLine, pathAt, timetable, stopKerb, isVirtualStop, stopShown, DWELL } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -134,6 +134,13 @@ if (L) {
   // the same line on every client: a second build is identical
   const L2 = buildLine(f.roads, spots);
   ok(L2 && L2.cycle === L.cycle && L2.stops.map((q) => q.s).join() === L.stops.map((q) => q.s).join(), "deterministic");
+  // the names a player sees: no stop is called after a real business (they get the venue's parody or their street)
+  const DENY = ["Hullu Poro", "Wanha Poro", "K5", "Levitunturi", "Zero Point"];
+  const shown = f.busStops.map((b) => stopShown(b.name));
+  const real = shown.filter((n) => DENY.some((d) => n.toLowerCase().includes(d.toLowerCase())));
+  ok(real.length === 0, `no stop shown under a real business name${real.length ? ` (${real.join(", ")})` : ""}`);
+  ok(new Set(L.stops.map((q) => stopShown(q.name))).size === L.stops.length, "every stop on the line shown under its own name");
+  console.log(`  shown: ${L.stops.map((q) => stopShown(q.name)).join(" / ")}`);
   // other data (no such roads): no line, no crash
   ok(buildLine([], spots) === null, "no roads: null");
 }

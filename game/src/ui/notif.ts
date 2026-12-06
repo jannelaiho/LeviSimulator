@@ -23,6 +23,7 @@ import type { SimState } from "../sim/types";
 import { audio } from "../audio";
 import { addSettingSelect } from "./audioSettings";
 import { iconHtml } from "../player/phoneIcons";
+import { enqueue, type NotifItem, pickBanner, takeBanner } from "./notifQueue";
 
 export type NotifApp = "feed" | "scores" | "cards" | "calls" | (string & {});
 export interface NotifIn {
@@ -37,20 +38,12 @@ export interface NotifIn {
   item?: number | string;
   /** icon id of src/player/phoneIcons.ts (default: the app's) */
   icon?: string;
+  /** a banner with a higher prio shows before waiting ones (default 0) */
+  prio?: number;
+  /** the key of a waiting banner this one makes redundant: it is dropped when this one shows */
+  drops?: string;
 }
-interface Item {
-  id: number;
-  app: NotifApp;
-  key: string;
-  text: string;
-  many?: (n: number) => string;
-  n: number;
-  item?: number | string;
-  icon?: string;
-  /** first / last arrival (ms) */
-  t0: number;
-  t: number;
-}
+type Item = NotifItem;
 export type NotifMode = "on" | "badges" | "off";
 
 export const BATCH_MS = 20_000;
@@ -107,6 +100,11 @@ export interface NotifierOptions {
   /** open the phone at an app (and item) */
   open: (app: NotifApp, item?: number | string) => void;
   phoneOpen: () => boolean;
+  /**
+   * Something covers the game, as the rest of the HUD counts it (main.ts overlayOpen: a choice wheel, the map,
+   * Help, the phone, a board) or an equipment / emote wheel is open: a banner waits, and one showing goes.
+   */
+  covered: () => boolean;
 }
 
 let inst: Notifier | null = null;
@@ -196,19 +194,11 @@ export class Notifier {
       last.item = n.item ?? last.item;
       last.text = n.many!(last.n);
     } else {
-      this.items.push({ id: ++this.seq, app: n.app, key: n.key, text: n.text, many: n.many, n: 1, item: n.item, icon: n.icon, t0: now, t: now });
+      this.items.push({ id: ++this.seq, app: n.app, key: n.key, text: n.text, many: n.many, n: 1, item: n.item, icon: n.icon, prio: 0, t0: now, t: now });
       if (this.items.length > LIST_MAX) this.items.splice(0, this.items.length - LIST_MAX);
     }
     // the banner queue: merge into a waiting one of the same key
-    if (this.mode === "on") {
-      const q = this.queue.get(n.key);
-      if (q) {
-        q.n++;
-        q.t = now;
-        q.item = n.item ?? q.item;
-        q.text = q.many ? q.many(q.n) : n.text;
-      } else this.queue.set(n.key, { id: ++this.seq, app: n.app, key: n.key, text: n.text, many: n.many, n: 1, item: n.item, icon: n.icon, t0: now, t: now });
-    }
+    if (this.mode === "on") enqueue(this.queue, n, now, ++this.seq);
     this.t = 1; // redraw badges now
     return true;
   }
@@ -276,7 +266,8 @@ export class Notifier {
 
   update(dt: number, s: SimState | null, playing: boolean): void {
     const now = Date.now();
-    if (this.shown && now >= this.shown.until) this.hide();
+    // a banner showing when something opens goes at once: on touch it would sit on the choice wheel's top strip
+    if (this.shown && (now >= this.shown.until || this.o.covered())) this.hide();
     if ((this.t += dt) < 0.25) return;
     this.t = 0;
     if (this.listed.size && !document.querySelector(".nt-list")) {
@@ -287,15 +278,10 @@ export class Notifier {
     if (this.mode !== "on" || !playing || !s) return;
     for (const [k, q] of this.queue) if (now - q.t0 > MAX_WAIT_MS) this.queue.delete(k); // too old for a banner; the list keeps it
     if (this.shown || !this.queue.size || this.dnd() || now - this.lastBanner < BANNER_GAP_MS || !this.calm(s)) return;
-    // the oldest one that is ready (gathered, past its cooldown)
-    let pick: Item | null = null;
-    for (const q of this.queue.values()) {
-      if (now - q.t < GATHER_MS && now - q.t0 < 3 * GATHER_MS) continue;
-      if (now - (this.lastKey.get(q.key) ?? -1e9) < cooldownOf(q.key)) continue;
-      if (!pick || q.t0 < pick.t0) pick = q;
-    }
+    // the most important, then the oldest, that is ready (gathered, past its cooldown)
+    const pick = pickBanner(this.queue, now, this.lastKey, cooldownOf, GATHER_MS);
     if (!pick) return;
-    this.queue.delete(pick.key);
+    takeBanner(this.queue, pick);
     this.lastBanner = now;
     this.lastKey.set(pick.key, now);
     this.show(pick, now);
@@ -317,8 +303,7 @@ export class Notifier {
 
   /** calm enough for a banner */
   private calm(s: SimState): boolean {
-    if (this.o.phoneOpen() || s.blackout) return false;
-    if (document.documentElement.classList.contains("choice-open")) return false; // the banner would sit on the top slot
+    if (this.o.phoneOpen() || s.blackout || this.o.covered()) return false;
     if (this.o.hudRoot.classList.contains("pregame")) return false;
     const p = s.player;
     if (p.airTime > 0.05 || p.liftDrop || p.clm) return false;

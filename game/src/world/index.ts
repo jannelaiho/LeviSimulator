@@ -377,7 +377,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       dressing.update(camera); // (forest)
       roadside.update(camera); // (organic)
       wallDrifts.update(camera); // (organic)
-      roads.update(camera);
+      roads.update(camera, dt);
       xcTracks?.update(dt, camera); // (xc)
       updateTerrainDetail(terrain.uniforms, terrain.detail, hf, camera);
       props.update(dt, camera);

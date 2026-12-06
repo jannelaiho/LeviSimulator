@@ -1,7 +1,7 @@
 // (sled) Shared setup of the sledhill-* parts (was one script, tests/sledhill.mjs): one player offline on the sled
 // hill (SKIP without SLEDHILL_ENABLED), the hill frame, ride helpers; and the online pair for sledhill-mp.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot, simWait } from "../lib.mjs";
 
 // hill frame (src/sledhill/site.ts): s down the hill from the top centre, u across (+ east)
 const HILL = () => {
@@ -42,11 +42,15 @@ export async function openSled({ empty = true } = {}) {
     );
   const pushOff = async () => {
     await page.keyboard.down("KeyW");
-    await sleep(350);
+    await simWait(page, 0.35);
     await page.keyboard.up("KeyW");
   };
+  /** the debug time scale (__levi.timeScale): a run down the hill plays out at 4 x, step for step as at real time */
+  const fast = (k) => ev((k) => window.__levi.timeScale(k), k);
   const rideOut = async () => {
+    await fast(4);
     const ok = await until(page, () => !window.__levi.sled.riding, null, 12000);
+    await fast(1);
     if (!ok) console.log("still riding:", JSON.stringify(await sd()));
     return ok;
   };
@@ -67,7 +71,7 @@ export async function openSled({ empty = true } = {}) {
     }, on);
   const upright = () => until(page, () => window.__levi.state.player.mode === "walk" || window.__levi.state.player.mode === "ski", null, 15000);
   if (empty) await emptyHill(false);
-  return { browser, page, ev, sd, tp, pushOff, rideOut, emptyHill, upright };
+  return { browser, page, ev, sd, tp, pushOff, rideOut, emptyHill, upright, fast };
 }
 
 /** Two players online (sledhill-mp), each with the hill frame. */

@@ -7,7 +7,7 @@ import { errorsOk } from "../helpers/part.mjs";
 import { need } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
 // the hill with its NPCs (the old script had them back on since its pile-up check)
-const { browser, page, ev, sd, tp, pushOff, rideOut } = await openSled({ empty: false });
+const { browser, page, ev, sd, tp, pushOff, rideOut, fast } = await openSled({ empty: false });
 let d;
 await tp(1.5, -3.5);
 need(
@@ -60,6 +60,7 @@ await page.keyboard.press("KeyQ");
 check(await until(page, () => window.__levi.sled.debug().race, null, 3000), "the race is on: a kid at the other gate");
 await until(page, () => !window.__levi.sled.ride?.hold, null, 6000); // 3, 2, 1, GO
 await pushOff();
+await fast(4);
 await until(page, () => !window.__levi.sled.debug().race, null, 45000);
 d = await sd();
 check(/wins|win!|first down|draw|nobody/i.test(d.raceResult), `race result: ${d.raceResult}`);
@@ -96,6 +97,7 @@ check(
   ),
   "the lifts still carry NPCs",
 );
+await fast(1);
 
 errorsOk("offline", page, false);
 await finish(browser);

@@ -18,6 +18,8 @@ const RAIL_T = 0.06;
 /** rails reach this far under a flight: nobody walks in under the low end (m) */
 const RAIL_SKIRT = 1;
 const CELL = 8;
+/** the ground in front of a stair's entry or a ladder's foot that later placements leave free: its radius (m) */
+const APPROACH = 1;
 /** how far in over the roof's edge a plain ladder's walkway reaches (m) */
 const PLAIN_IN = 0.6;
 /** items are filed in every cell within this of their box (m): a lookup reads its own cell only */
@@ -35,6 +37,8 @@ export class RoofSolids {
   readonly shapes: ClimbShape[] = [];
   /** outlines (x, z corners) of every footprint, for the NPCs' wall hash */
   readonly outlines: [number, number][][] = [];
+  /** the ground kept free to get on: x, z, r of each stair entry and ladder foot */
+  readonly approaches: number[] = [];
   private readonly cells = new Map<number, number[]>();
   private readonly footCells = new Map<number, number[]>();
   private readonly shapeCells = new Map<number, number[]>();
@@ -75,6 +79,26 @@ export class RoofSolids {
       hit = true;
     }
     return hit;
+  }
+
+  /** Does a circle overlap a tower, a ladder or the ground in front of one? For things placed after load. */
+  near(x: number, z: number, r: number): boolean {
+    const l = this.footCells.get(key(Math.floor(x / CELL), Math.floor(z / CELL)));
+    if (l)
+      for (let j = 0; j < l.length; j++) {
+        const i = l[j],
+          a = this.feet;
+        const rx = x - a[i],
+          rz = z - a[i + 1];
+        const lx = rx * a[i + 2] - rz * a[i + 3],
+          lz = rx * a[i + 3] + rz * a[i + 2];
+        const ex = Math.abs(lx) - a[i + 4],
+          ez = Math.abs(lz) - a[i + 5];
+        if (Math.hypot(Math.max(0, ex), Math.max(0, ez)) < r) return true;
+      }
+    const q = this.approaches;
+    for (let i = 0; i < q.length; i += 3) if ((q[i] - x) ** 2 + (q[i + 1] - z) ** 2 < (q[i + 2] + r) ** 2) return true;
+    return false;
   }
 
   /** Append the climb shapes near (x, z) to out from n; returns the new count. Reuses out's objects. */
@@ -154,6 +178,8 @@ export class RoofSolids {
     // corner columns, ground to handrail
     for (const s of [0, TL]) for (const d of [g, g + 2 * W]) this.rail(a, s - 0.04, d, s + 0.04, d, a.foot - 1, a.top + STAIR.rail, 0);
     this.footprint(a, TL / 2, (g + 2 * W + 0.05) / 2, TL / 2 + 0.05, (g + 2 * W + 0.05) / 2);
+    const [ex, ez] = toWorld(a, -APPROACH, g + 1.5 * W);
+    this.approaches.push(ex, ez, APPROACH);
   }
 
   private ladder(l: LadderPlan): void {
@@ -171,6 +197,8 @@ export class RoofSolids {
     const hn = l.off / 2 + 0.04;
     this.layer(l, 0, hn, LADDER.half + 0.08, hn, l.foot - 1, l.step - 0.5, 0);
     this.footprint(l, 0, hn, LADDER.half + 0.08, hn);
+    const [fx, fz] = toWorld(l, 0, l.off + APPROACH);
+    this.approaches.push(fx, fz, APPROACH);
   }
 
   /** a walkway top along n from d = dc - hn (y = yIn) to dc + hn (y = yOut) */

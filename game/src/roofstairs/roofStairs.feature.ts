@@ -41,6 +41,9 @@ export default defineFeature(
       // NPC walkers steer round building footprints only (src/npc/walls.ts): the towers and ladders join them
       const walls = wallsOf(w);
       for (const o of solids.outlines) walls.addFootprint(o);
+      // and nothing placed by rule from here on stands in the way up (vending machines, built snowmen)
+      const q = solids.approaches;
+      for (let i = 0; i < q.length; i += 3) w.keepClear.capsule(q[i], q[i + 1], q[i], q[i + 1], q[i + 2]);
       const view = new RoofStairsView(plan.list, w.meta.size / 2);
       w.root.add(view.group);
       ctx.onFrame("sky", () => view.update(ctx.camera));

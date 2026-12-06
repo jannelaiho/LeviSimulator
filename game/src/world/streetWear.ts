@@ -3,8 +3,10 @@
 // test can call it (tests/streets-unit.mjs); drawing the map and the shader live in streets.ts.
 import type { Pt } from "../types";
 
-/** Wear map texels per side. */
+/** Wear map texels per side on Medium / High. */
 export const WEAR_RES = 1024;
+/** Wear map texels per side on Low (a quarter of the memory; junction blobs are still ~5 texels wide). */
+export const WEAR_RES_LOW = 512;
 /** Side of the square the wear map covers (m), centred on the village. */
 export const WEAR_SIZE = 1600;
 export const WEAR_X0 = -1500 - WEAR_SIZE / 2;

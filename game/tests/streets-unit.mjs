@@ -7,6 +7,7 @@ import {
   VILLAGE_X,
   VILLAGE_Z,
   WEAR_RES,
+  WEAR_RES_LOW,
   WEAR_SIZE,
   WEAR_X0,
   WEAR_Z0,
@@ -29,9 +30,10 @@ const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
 const [c0x, c0z] = wearPixel(WEAR_X0, WEAR_Z0, WEAR_RES);
 const [c1x, c1z] = wearPixel(WEAR_X0 + WEAR_SIZE, WEAR_Z0 + WEAR_SIZE, WEAR_RES);
 ok(near(c0x, 0) && near(c0z, 0) && near(c1x, WEAR_RES) && near(c1z, WEAR_RES), "the map's corners land on its pixel corners");
-const [vx, vz] = wearPixel(VILLAGE_X, VILLAGE_Z, WEAR_RES);
-ok(vx > WEAR_RES * 0.25 && vx < WEAR_RES * 0.75 && vz > WEAR_RES * 0.25 && vz < WEAR_RES * 0.75, "the village is well inside the map");
+const [vx, vz] = wearPixel(VILLAGE_X, VILLAGE_Z, WEAR_RES_LOW);
+ok(vx > WEAR_RES_LOW * 0.25 && vx < WEAR_RES_LOW * 0.75 && vz > WEAR_RES_LOW * 0.25 && vz < WEAR_RES_LOW * 0.75, "the village is well inside the map");
 ok(inWearBox(VILLAGE_X, VILLAGE_Z) && !inWearBox(554, 626) && inWearBox(WEAR_X0 - 5, WEAR_Z0, 10), "box test: village in, summit out, margin");
+ok(WEAR_SIZE / WEAR_RES_LOW <= 3.2, `low graphics map still resolves a junction (${(WEAR_SIZE / WEAR_RES_LOW).toFixed(2)} m per texel)`);
 
 // ---- traffic
 ok(

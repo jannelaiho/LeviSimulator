@@ -6,7 +6,6 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { LOW_END } from "../ui/device";
-import { SKIFUN_ENABLED } from "../flags";
 
 const SPRAY = LOW_END ? 160 : 640;
 const DUST = LOW_END ? 30 : 110;
@@ -114,7 +113,7 @@ export class SkiSpray {
   }
 
   update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number): void {
-    if (dt <= 0 || !SKIFUN_ENABLED) return;
+    if (dt <= 0) return;
     const p = s.player;
     const skiing = p.mode === "ski" && !p.butt && !s.interior && !s.stats.xcSkis;
     const sp = Math.hypot(p.vx, p.vz);

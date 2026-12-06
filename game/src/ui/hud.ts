@@ -1,5 +1,4 @@
 /** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
-import { SKIFUN_ENABLED } from "../flags";
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
@@ -134,8 +133,8 @@ export class Hud {
       this.mode,
       (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) /* (sled) */ + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
     );
-    // (skifun) top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
-    if (SKIFUN_ENABLED && p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
+    // top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
+    if (p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
     else if (p.mode !== "crashed") this.runTop = 0;
     if (p.mode === "ski" || p.mode === "lift" || p.mode === "crashed") {
       const top = this.runTop >= 25 && p.mode !== "lift" && this.runTop - p.speed * 3.6 >= 3 ? ` · top ${Math.round(this.runTop)}` : "";

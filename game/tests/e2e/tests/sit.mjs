@@ -90,6 +90,28 @@ if (check(!!seat, "a street bench is a seat")) {
   const sat = await until(A, () => window.__levi.state.player.bench, null, 4000);
   check(!!sat, `E sits down (${sat?.key})`);
   check(!!(await until(A, () => window.__levi.avatar.pose.crouch > 0.25, null, 3000)), "seated pose (hips down to the seat)");
+  // a passer-by walks right into the seated player: no shove off the seat
+  const bumped = await A.evaluate(async () => {
+    const L = window.__levi,
+      p = L.state.player;
+    const w = L.npcs.pedestrians.nearestWalker(p.x, p.z);
+    if (!w) return null;
+    const key = p.bench?.key ?? null;
+    let overlapped = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 1500) {
+      // pressed against the sitter's front, inside the player's body radius
+      w.x = p.x - Math.sin(p.yaw) * 0.25;
+      w.z = p.z - Math.cos(p.yaw) * 0.25;
+      overlapped++;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return { key, after: L.state.player.bench?.key ?? null, overlapped };
+  });
+  check(
+    !!bumped && bumped.overlapped > 10 && bumped.after === bumped.key,
+    `a walker pressed against the sitter does not push them off the seat (${JSON.stringify(bumped)})`,
+  );
   const em = await A.evaluate(() => {
     window.__levi.wheels.start(1);
     return window.__levi.wheels.emote;

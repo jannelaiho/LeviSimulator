@@ -2,7 +2,7 @@
 // away from any fire), a notice board / slope map opens and closes, the Nosto ATM withdrawal works once per game day,
 // the vending machine sells an item (or jams and a thump frees it), and the mailbox / outhouse / woodpile actions fire.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -208,6 +208,8 @@ try {
   check(notice.lines.length >= 4 && notice.lines.some((l) => /LIFTS/.test(l.head)), `notice board text (${notice.lines.map((l) => l.head).join(", ")})`);
 
   checkNoErrors("A", A);
+} catch (e) {
+  await exception(e);
 } finally {
   await finish(browser);
 }

@@ -2,7 +2,7 @@
 // to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored offer times out and nothing
 // moves; bribing the poliisi: forced outcomes and the fine numbers.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   async function player() {
@@ -255,7 +255,7 @@ try {
   checkNoErrors("social A", A);
   checkNoErrors("social B", B);
 } catch (e) {
-  check(false, `exception: ${e?.message ?? e}`);
+  await exception(e);
 } finally {
   await finish(browser);
 }

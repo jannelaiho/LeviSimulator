@@ -4,7 +4,7 @@
 //  - a standing shove doesn't move a bench, a shove with a run-up does;
 //  - Hold E three times on open snow builds a snowman: it exists, B sees it, it is solid; a kick flattens it on both.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const room = "knock" + Math.floor(Math.random() * 1e6);
@@ -248,6 +248,6 @@ try {
   checkNoErrors("A", A);
   checkNoErrors("B", B);
 } catch (e) {
-  check(false, "exception: " + (e?.stack ?? e));
+  await exception(e);
 }
 await finish(browser);

@@ -4,7 +4,7 @@
 //  - A snowballs a tourist (they laugh);
 //  - A starts a Lumisota, B joins the other team, A's hit puts B out on both screens and the score agrees.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, sharedClock, sleep, worldTo } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const room = "snowball" + Math.floor(Math.random() * 1e6);
@@ -311,6 +311,8 @@ try {
   check(JSON.stringify(sc[0]) === JSON.stringify(sc[1]) && sc[0][0] + sc[0][1] > 0, `the same score on both screens (${sc[0].join("–")} / ${sc[1].join("–")})`);
   checkNoErrors("A", A);
   checkNoErrors("B", B);
+} catch (e) {
+  await exception(e);
 } finally {
   await finish(browser);
 }

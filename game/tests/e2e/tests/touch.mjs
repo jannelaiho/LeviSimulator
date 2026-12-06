@@ -3,7 +3,7 @@
 // (touch3) then the per-mode layouts with real (CDP) touches: the on-foot thumb arc, driving with the GAS / BRAKE pedals
 // while the stick steers, the reindeer layout (GALLOP), a minigame pad (karaoke lanes + Flee needs a hold).
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
@@ -203,7 +203,7 @@ try {
     check(still && (await until(page, () => !window.__levi.events.karaoke.active, null, 3000)), "Flee: a tap is ignored, a hold leaves the stage");
   }
 } catch (e) {
-  check(false, "touch modes flow: " + e.message.split("\n")[0]);
+  await exception(e);
 }
 checkNoErrors("touch", page);
 await finish(browser);

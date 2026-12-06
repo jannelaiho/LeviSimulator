@@ -7,7 +7,7 @@
 //   - hotel bed: E stands you up
 //   - (bum) bum a cigarette from a smoker, asking twice is refused, kids / poliisi are never offered, an NPC asks you
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, SLACK, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -523,7 +523,7 @@ try {
   }
   checkNoErrors("sweepfix", P);
 } catch (e) {
-  check(false, "threw: " + String(e?.stack ?? e).slice(0, 400));
+  await exception(e);
 } finally {
   await finish(browser);
 }

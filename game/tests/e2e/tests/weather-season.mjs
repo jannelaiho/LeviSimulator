@@ -2,7 +2,7 @@
 // the live state now, then both fast-forwarded (same debug clock offset) into the next blizzard, and the
 // season from the real date (no override) and from a ?date= override (New Year window).
 import { chromium } from "playwright";
-import { GPU_ARGS, sleep, check, finish, watchErrors, checkNoErrors, boot, sharedClock } from "../lib.mjs";
+import { GPU_ARGS, sleep, check, exception, finish, watchErrors, checkNoErrors, boot, sharedClock } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
 async function player(q = "") {
@@ -71,6 +71,6 @@ try {
   checkNoErrors("weather A", A);
   checkNoErrors("weather B", B);
 } catch (e) {
-  check(false, "weather-season threw: " + e.message);
+  await exception(e);
 }
 await finish(browser);

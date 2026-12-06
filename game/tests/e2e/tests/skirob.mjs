@@ -3,7 +3,7 @@
 // carried pair; a slope skier knocked over (npcs.launch, the collision path) offers "Take the skier's skis" on E; Hold Q
 // ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on. Skipped when SKIROB_ENABLED is off.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -185,6 +185,8 @@ try {
     check(!!on && after.carried && !after.worn, "Q puts the player's own skis on; the stolen pair stays carried");
   }
   checkNoErrors("skirob", A);
+} catch (e) {
+  await exception(e);
 } finally {
   await finish(browser);
 }

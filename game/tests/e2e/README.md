@@ -185,6 +185,10 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
 - The Frostagram feed is one store for all rooms and a dev server keeps it between runs. It allows one post
   per 30 s per player and one per 10 s per IP address, so keep it to one posting test per suite.
 - End with `await finish(browser)` and add the test to the job list in `run.sh`.
+- Let exceptions through. `lib.mjs` turns an uncaught throw or an unhandled rejection into a `FAIL exception:` line
+  with the stack, screenshots the pages still open, closes the browser and exits 1. A test that wraps its body in a
+  top-level `try` hands the exception over with `catch (e) { await exception(e); }`; a bare `try { … } finally {
+  await finish(browser); }` would exit 0 and hide it (`tests/e2e-harness-unit.mjs` checks this).
 - Keep a test (one job) under about a minute: the suite's wall time is never shorter than its longest job. A long
   test is split into parts that each boot their own state (teleports, debug handles, the clock offset) instead of
   relying on an earlier part: name them `<test>-<part>` in `tests/` and in the job list, so `ONLY=<test>` still runs

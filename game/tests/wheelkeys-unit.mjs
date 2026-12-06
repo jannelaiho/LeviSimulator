@@ -1,6 +1,9 @@
 // (wheelkeys) Node unit checks for src/ui/wheelKeys.ts: slot → key labels, key → slot, the grouping of big wheels.
 //   node tests/wheelkeys-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, FLAT_MAX, RING_MAX, MENU_LETTERS } from "../src/ui/wheelKeys.ts";
+import { slotKey, keyIndex, keysHint, namedKeys, layoutWheel, FLAT_MAX, RING_MAX } from "../src/ui/wheelKeys.ts";
+
+/** letters for keys past the tenth (any list that hands slotKey / keyIndex its own) */
+const LETTERS = "ABCDFG";
 
 let bad = 0;
 const ok = (c, m) => {
@@ -11,16 +14,15 @@ const ok = (c, m) => {
 // labels: 1–9, 0, then letters (or nothing)
 ok([...Array(10)].map((_, i) => slotKey(i)).join("") === "1234567890", "first ten keys are 1–9 then 0");
 ok(slotKey(10) === "" && slotKey(-1) === "", "no letters given: no key past ten");
-ok(slotKey(10, MENU_LETTERS) === MENU_LETTERS[0], "past ten: a letter");
-ok(!/[EWSHMXZ]/.test(MENU_LETTERS), "menu letters skip E / W / S / H / M / X / Z");
+ok(slotKey(10, LETTERS) === LETTERS[0], "past ten: a letter");
 
 // every label maps back to its slot with one key
 for (const n of [3, 9, 10, 15]) {
   let all = true;
   for (let i = 0; i < n; i++) {
-    const k = slotKey(i, MENU_LETTERS);
+    const k = slotKey(i, LETTERS);
     const code = /\d/.test(k) ? `Digit${k}` : `Key${k}`;
-    if (keyIndex(code, MENU_LETTERS) !== i || keyIndex(code.replace("Digit", "Numpad"), MENU_LETTERS) !== i) all = false;
+    if (keyIndex(code, LETTERS) !== i || keyIndex(code.replace("Digit", "Numpad"), LETTERS) !== i) all = false;
   }
   ok(all, `${n} entries: each label's key selects it (digits and numpad)`);
 }

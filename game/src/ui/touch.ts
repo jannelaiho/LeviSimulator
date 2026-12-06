@@ -117,11 +117,10 @@ function mouse(type: string, target: EventTarget, x: number, y: number, extra: R
 const CSS = `
 html.touch,html.touch body{overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
 html.touch canvas.gl{touch-action:none}
-html.touch .overlay,html.touch .menu-list,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel{touch-action:pan-y}
-html.touch button,html.touch .menu-item,html.touch .map-btn{touch-action:manipulation}
+html.touch .overlay,html.touch .ph,html.touch .ph *,html.touch .map-side,html.touch .ev-panel,html.touch .snd-panel{touch-action:pan-y}
+html.touch button,html.touch .map-btn{touch-action:manipulation}
 html.touch .ui{left:env(safe-area-inset-left);right:env(safe-area-inset-right);top:env(safe-area-inset-top);bottom:env(safe-area-inset-bottom)}
 html.touch .hud-lock,html.touch .hud-hint,html.touch .title p[style]{display:none!important}
-html.touch .menu-item{min-height:44px}
 html.touch .menu-foot span:first-child{display:none}
 html.touch .map-zoom button{width:44px;height:44px}
 html.touch .map-btn{min-height:44px}
@@ -184,17 +183,6 @@ html.touch .bg-hud b,html.touch .mg .help b,html.touch .so-line b,html.touch .mg
 .tc-fan .cap{position:absolute;left:50%;top:10px;transform:translateX(-62%);min-width:220px;max-width:46vw;padding:8px 14px 7px;box-sizing:border-box;background:var(--plate-solid);text-align:center}
 .tc-fan .cap b{display:block;font:700 19px/1.1 var(--f-display);text-transform:uppercase;color:var(--sign)}
 .tc-fan .cap span{display:block;font:500 12px/1.25 var(--f-body);color:var(--paper);margin-top:3px}
-/* (touch2) venue menus: a right-hand sheet, 48 px rows, drinks first and jobs / specials after a divider */
-html.touch .overlay.venue-menu{justify-content:flex-end;align-items:stretch}
-html.touch .venue-menu .card,html.phone .venue-menu .card{zoom:1;min-width:0;max-width:none;width:min(440px,58vw);height:100%;max-height:none;overflow:hidden;display:flex;flex-direction:column;border-top:0;border-left:6px solid var(--sign);padding:10px 14px 6px 16px}
-html.touch .venue-menu h2{font-size:24px;margin:0 0 2px}
-html.touch .venue-menu .line{font-size:13px;line-height:1.3;max-height:2.7em;overflow:hidden;margin:4px 0}
-html.touch .venue-menu .menu-list{flex:1;min-height:0;max-height:none;overflow-y:auto}
-html.touch .venue-menu .menu-item{min-height:48px;flex:none;order:1}
-html.touch .venue-menu .menu-item.act{order:3}
-html.touch .venue-menu .menu-item .k{display:none}
-html.touch .venue-menu .tc-sep{order:2;padding:10px 8px 4px;font:600 11px/1 var(--f-display);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);border-top:1px solid var(--rule)}
-html.touch .venue-menu .menu-foot{margin-top:6px}
 /* (touch2) phone: full size (no zoom), 44 px back button and rows, the screen scrolls */
 html.touch .ph-head button{min-width:44px;min-height:44px;box-sizing:border-box;display:grid;place-items:center;font-size:24px;padding:0}
 html.touch .ph-head{padding:4px 10px 4px 4px}
@@ -523,7 +511,6 @@ export class TouchControls {
     if (now - this.wordsT > 250) {
       this.wordsT = now;
       touchWords(this.jumpLabel);
-      this.venueSep();
       this.placePhone();
     }
     if (game && !this.m3.padOwned) this.buildPad(c);
@@ -869,17 +856,6 @@ export class TouchControls {
     if (this.phBtn.style.right !== v) this.phBtn.style.right = v;
   }
 
-  /** venue menus: a divider between the drinks and the jobs / specials (only when there are both) */
-  private venueSep(): void {
-    const list = document.querySelector<HTMLElement>(".venue-menu.show .menu-list");
-    if (!list || list.querySelector(".tc-sep")) return;
-    if (!list.querySelector(".menu-item.act") || !list.querySelector(".menu-item:not(.act)")) return;
-    const d = document.createElement("div");
-    d.className = "tc-sep";
-    d.textContent = "More";
-    list.append(d);
-  }
-
   /** Y / I: open the wheel and keep it open until a slot is tapped (pointer "unlocked" so taps are clicks). */
   private wheel(code: string): void {
     if (this.c.wheel) return tapKey("Escape");
@@ -1079,12 +1055,6 @@ export class TouchControls {
         mouse("mousemove", map, -9999, -9999); // cancel the drag-as-click
         this.pinch = this.pinchDist();
       }
-      return;
-    }
-    if (t.classList.contains("venue-menu") && t.classList.contains("show")) {
-      // (touch2) the dimmed game beside the venue sheet: leave
-      e.preventDefault();
-      tapKey("Escape");
       return;
     }
     const kc = keycapOf(t);

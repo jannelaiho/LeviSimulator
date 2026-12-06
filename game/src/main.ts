@@ -30,7 +30,6 @@ import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
 import { Hud, escapeHtml } from "./ui/hud";
 import { stripEmoji } from "./ui/theme";
-import { VenueMenu } from "./ui/menu";
 import { ChoiceWheel } from "./ui/choiceWheel";
 import { COUNTER_GROUPS, COUNTER_REST, counterChoices, leavesCounter, type CounterChoice } from "./ui/counterChoices";
 import { priceOf } from "./sim/party";
@@ -152,7 +151,6 @@ async function main(): Promise<void> {
   // ---- Game objects
   const effects = new ScreenEffects(renderer.domElement, app);
   const hud = new Hud(app);
-  const menu = new VenueMenu(hud.root);
   // conversations, counters and machines: the choice wheel (src/ui/choiceWheel.ts); what they say is on the prompt line
   const choice = new ChoiceWheel(hud.root, {
     shown: (spec) => {
@@ -167,7 +165,6 @@ async function main(): Promise<void> {
       controls.lock();
     },
   });
-  const menuUp = () => menu.isOpen || choice.isOpen;
   const map = new TrailMap(hud.root, f, world.meta);
   const help = new HelpScreen(hud.root);
   mountAudioSettings();
@@ -188,12 +185,11 @@ async function main(): Promise<void> {
   const input: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
   let playing = false;
   let introPlaying = false;
-  let menuKind: "venue" | "booth" | "counter" | null = null;
   /** the counter wheel of a venue without an interior is up */
   let venueWheel = false;
   const prev = { x: 0, y: 0, z: 0 };
   /** something covers the game: touch buttons and the mic chip step aside */
-  const overlayOpen = (): boolean => menuUp() || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || !!host.maybe("things")?.boardOpen;
+  const overlayOpen = (): boolean => choice.isOpen || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || !!host.maybe("things")?.boardOpen;
   // Features (src/**/*.feature.ts) mount as soon as what they list in `after` is published below.
   const host = new FeatureHost(FEATURES, {
     app,
@@ -217,15 +213,6 @@ async function main(): Promise<void> {
     push: (c) => commands.push(c),
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     ui: {
-      openMenu: (title, sub, entries, line, onPick) => {
-        menuKind = null;
-        state.venueLine = line;
-        menu.open(title, sub, entries, onPick);
-        controls.unlock();
-        controls.enabled = false;
-      },
-      closeMenu: () => closeMenu(),
-      menuOpen: () => menu.isOpen,
       overlayOpen: () => overlayOpen(),
       choice,
       toggleMap: (on) => toggleMap(on),
@@ -335,7 +322,7 @@ async function main(): Promise<void> {
     hooks: {
       push: (c) => commands.push(c),
       toast: (text, kind = "info") => hud.toast({ text, kind }),
-      openMenu: (title, sub, entries, line) => {
+      openCounter: (title, sub, entries, line) => {
         const room = state.interior?.id;
         openCounter(title, sub.charAt(0).toUpperCase() + sub.slice(1), line, () => counterRows(sub, entries), {
           keep: () => state.player.mode === "inside" && state.interior?.id === room,
@@ -362,8 +349,7 @@ async function main(): Promise<void> {
     hudRoot: hud.root,
     hooks: {
       choice,
-      closeMenu: () => closeMenu(),
-      menuOpen: () => menuUp(),
+      menuOpen: () => choice.isOpen,
       toast: (text, kind = "info") => hud.toast({ text, kind }),
     },
   });
@@ -518,7 +504,7 @@ async function main(): Promise<void> {
   host.provide("quests", quests);
 
   renderer.domElement.addEventListener("click", () => {
-    if (playing && !menuUp() && !map.isOpen && !phone.isOpen) controls.lock();
+    if (playing && !choice.isOpen && !map.isOpen && !phone.isOpen) controls.lock();
   });
 
   // ---- Menus
@@ -573,13 +559,7 @@ async function main(): Promise<void> {
       { keep: () => Math.hypot(state.player.x - at.x, state.player.z - at.z) < 6 },
     );
   };
-  const closeMenu = () => {
-    if (menuKind === "venue") commands.push({ type: "leave" });
-    menu.close();
-    menuKind = null;
-    controls.enabled = true;
-    controls.lock();
-  };
+
   // ---- E / Q context actions (src/player/actions.ts; other modules can registerAction() too)
   const keys = new ActionKeys(commands);
   const promptFade = new PromptFade(); // (prompt2)
@@ -1103,7 +1083,6 @@ async function main(): Promise<void> {
     if (!playing) return;
     save();
     phone.close();
-    if (menu.isOpen) closeMenu();
     choice.close();
     if (map.isOpen) toggleMap(false);
     if (help.isOpen) help.toggle(false);
@@ -1123,11 +1102,11 @@ async function main(): Promise<void> {
     if (!playing) return;
     if (cards?.onKey(code, e)) return; // (cards) the pack opening view takes the keys while it is up
     if (wheels.isOpen && wheels.onPress(code, e)) return;
-    if (phone.onPress(code, e, menuUp() || map.isOpen || help.isOpen)) return; // phone (O)
-    if (!menuUp() && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "KIPPIS"
-    if (!menuUp() && !map.isOpen && !help.isOpen && conga.onKey(code)) return; // (conga) Space = kick on the beat, Esc = leave
-    if (net.onKey(code, e, menuUp() || map.isOpen || help.isOpen)) return;
-    if (social.onKey(code, e, menuUp() || map.isOpen || help.isOpen)) return; // (social) U go · K skip
+    if (phone.onPress(code, e, choice.isOpen || map.isOpen || help.isOpen)) return; // phone (O)
+    if (!choice.isOpen && !map.isOpen && !help.isOpen && shotski.onKey(code)) return; // (shotski) Space = drink on "KIPPIS"
+    if (!choice.isOpen && !map.isOpen && !help.isOpen && conga.onKey(code)) return; // (conga) Space = kick on the beat, Esc = leave
+    if (net.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return;
+    if (social.onKey(code, e, choice.isOpen || map.isOpen || help.isOpen)) return; // (social) U go · K skip
     const p = state.player;
     if (code === "KeyH") return help.toggle();
     if (help.isOpen && code === "Escape") return help.toggle(false);
@@ -1137,21 +1116,13 @@ async function main(): Promise<void> {
     }
     if (
       (code === "KeyX" || code === "KeyZ") &&
-      carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, menuUp())
+      carry.onKey(code, controls.down("ShiftLeft") || controls.down("ShiftRight") || e.shiftKey, state, commands, choice.isOpen)
     )
       return;
     if (choice.isOpen) {
       // no native button click or page scroll on top of the wheel's own handling
       if (/^(Enter|NumpadEnter|Arrow(Up|Down|Left|Right)|Space)$/.test(code)) e.preventDefault();
       choice.key(code);
-      return;
-    }
-    if (menu.isOpen) {
-      if (/^(Enter|NumpadEnter|Arrow(Up|Down))$/.test(code)) e.preventDefault(); // (sweepfix) no native button click / list scroll on top of ours
-      if (code === "KeyE" && menu.hasSel)
-        menu.key(code); // (sweepfix) E picks the arrow-key highlight
-      else if (code === "KeyE" || code === "Escape") closeMenu();
-      else menu.key(code);
       return;
     }
     if (wheels.onPress(code, e)) return;
@@ -1201,7 +1172,7 @@ async function main(): Promise<void> {
   const jumpBlocked = (): boolean => !playing || overlayOpen() || wheels.isOpen;
   controls.jumpBlocked = jumpBlocked;
   controls.onMouse = (button) => {
-    if (!playing || menuUp() || map.isOpen || help.isOpen || phone.isOpen) return;
+    if (!playing || choice.isOpen || map.isOpen || help.isOpen || phone.isOpen) return;
     if (button === 0) brawl.swing(controls.down("ShiftLeft") || controls.down("ShiftRight") ? "haymaker" : "punch");
     else if (button === 2) brawl.swing("shove");
   };
@@ -1209,7 +1180,7 @@ async function main(): Promise<void> {
     wheels.onRelease(code);
     if (code === "KeyF" && fHold >= 0) {
       fHold = -1;
-      if (playing && (!state.interior || brawl.indoorOk) && !menuUp() && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
+      if (playing && (!state.interior || brawl.indoorOk) && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("punch");
     }
     if ((code === "KeyF" || code === "Space") && state.player.fastForward) commands.push({ type: "fastForward", on: false });
     if (code === "KeyE" && !keys.release("E", state)) promptFade.poke(); // (prompt2)
@@ -1246,7 +1217,7 @@ async function main(): Promise<void> {
       (p.mode === "walk" || p.mode === "ski" || (p.mode === "inside" && brawl.indoorOk)) &&
       !brawl.busy() &&
       !drive.driving(state) &&
-      !menuUp() &&
+      !choice.isOpen &&
       !phone.isOpen &&
       !help.isOpen &&
       !map.isOpen; // (fighthint)
@@ -1391,7 +1362,6 @@ async function main(): Promise<void> {
           });
         }
       }
-      if (menu.isOpen) menu.setLine(state.venueLine, state.stats.money);
       if (wasInside && p.mode !== "inside") save(); // autosave on venue exit
       wasInside = p.mode === "inside";
 
@@ -1427,7 +1397,7 @@ async function main(): Promise<void> {
     if (!paused) brawl.update(dt); // (fight2) hold timers (guard / push kick), PvP impact sync, camera kick
     if (fHold >= 0 && !paused && (fHold += dt) >= F_HAYMAKER) {
       fHold = -1;
-      if ((!state.interior || brawl.indoorOk) && !menuUp() && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker"); // (barfight) indoorOk
+      if ((!state.interior || brawl.indoorOk) && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen) brawl.swing("haymaker"); // (barfight) indoorOk
     }
     // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
@@ -1464,7 +1434,7 @@ async function main(): Promise<void> {
     cards?.update(paused ? 0 : dt, state, playing && !introPlaying); // (cards) daily / venue / hidden packs, the toast
     achv?.update(paused ? 0 : dt, state, playing && !introPlaying); // (achv) a few reads a second, the "★" toast
     daily?.update(paused ? 0 : dt, state, playing && !introPlaying); // (daily) the day's three: progress, one toast per challenge
-    social.update(dt, state, playing, paused || menuUp() || phone.isOpen); // (social)
+    social.update(dt, state, playing, paused || choice.isOpen || phone.isOpen); // (social)
     socialX?.update(dt, state, paused || !playing); // (social) companions, give offers
     minigames.update(paused ? 0 : dt, state, camera.position); // (minigames)
     if (!drive.camera(state, pos, mouse, dt, clock, camBlocked))
@@ -1510,9 +1480,9 @@ async function main(): Promise<void> {
         }
       }
     }
-    markerCtx.hide = menuUp() || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
+    markerCtx.hide = choice.isOpen || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
-    guide?.update(dt, playing, paused || menuUp() || phone.isOpen); // (guide) waypoint arrival + the odd suggestion
+    guide?.update(dt, playing, paused || choice.isOpen || phone.isOpen); // (guide) waypoint arrival + the odd suggestion
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join?.update(paused || !playing ? 0 : dt, state); // (join) the ski bus line (before npcs draw the traffic)
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
@@ -1539,7 +1509,7 @@ async function main(): Promise<void> {
       phone.afterRender(renderer.domElement); // selfie snapshot (same frame as the render)
     }
     effects.update(state, clock);
-    audio.update(dt, state, camera, world, { playing, paused, menu: menuUp(), map: map.isOpen, help: help.isOpen, npcs });
+    audio.update(dt, state, camera, world, { playing, paused, menu: choice.isOpen, map: map.isOpen, help: help.isOpen, npcs });
 
     minimap.update(dt, state, playing && !map.isOpen && !help.isOpen);
     hudT += dt;
@@ -1547,7 +1517,7 @@ async function main(): Promise<void> {
       hudT = 0;
       const piste = p.pisteId ? (pisteById.get(p.pisteId) ?? null) : host.pisteName(state); // a cross-country trail name instead of "Off-piste"
       choice.tick(state.stats.money);
-      hud.update(state, piste, promptText(), !controls.locked && !menuUp() && !map.isOpen && !help.isOpen && !phone.isOpen);
+      hud.update(state, piste, promptText(), !controls.locked && !choice.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update(); // (mobile)
     }

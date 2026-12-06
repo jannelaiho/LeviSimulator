@@ -1,7 +1,7 @@
 /**
  * The choice wheel: conversations, counters, desks and machines as a radial wheel over the game, opened with a tap
  * of E and open until a choice ends it or the player leaves. It shows choices; what a choice does is the caller's
- * business (onPick pushes the same commands the old menu did). It knows nothing of game state: main.ts puts the
+ * business (onPick pushes the commands). It knows nothing of game state: main.ts puts the
  * speaker's line on the prompt line and hands the wallet in through tick().
  *
  * Long lists (more than ten) become a ring of groups first, by each choice's `group` (src/ui/choiceLayout.ts). A

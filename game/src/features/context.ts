@@ -7,7 +7,6 @@ import type * as THREE from "three";
 import type { PisteData } from "../types";
 import type { loadWorld } from "../world";
 import type { Command, SimInput, SimState, SimWorld, ToastKind } from "../sim";
-import type { MenuEntry } from "../sim/items";
 import type { Hud } from "../ui/hud";
 import type { ChoiceWheel } from "../ui/choiceWheel";
 import type { Controls } from "../player/controls";
@@ -126,11 +125,7 @@ export interface FrameHookOptions {
 
 /** Menus and the big map, owned by main.ts. */
 export interface UiServices {
-  /** open a counter / dialog menu that is not a venue (closing it does not leave a venue) */
-  openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
-  closeMenu(): void;
-  menuOpen(): boolean;
-  /** a menu or choice wheel, the big map, Help, the phone or a board covers the game */
+  /** a choice wheel, the big map, Help, the phone or a board covers the game */
   overlayOpen(): boolean;
   /** conversations, counters, machines: the choice wheel (src/ui/choiceWheel.ts) */
   readonly choice: ChoiceWheel;

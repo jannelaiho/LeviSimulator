@@ -15,6 +15,10 @@
 
 <!-- Which e2e tests ran, pass and fail counts, and any that skipped. -->
 
+## Review
+
+<!-- Code changes: an independent review is posted as a comment before merging. Documentation only: write "Exempt". -->
+
 ## Not verified
 
 <!-- Paths checked by type-check only, devices not tried, multiplayer cases not run. Write "Nothing" only if that is true. -->

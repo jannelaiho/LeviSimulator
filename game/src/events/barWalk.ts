@@ -290,16 +290,27 @@ function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
   return { lead, way, time: done / T.pace };
 }
 
-function exitPlan(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
+/**
+ * Plan troupe T coming out of every bar on round B. Planning is slow (hundreds of candidate ways per bar): do it at
+ * load. Until it is done, nobody comes out of a door (exitTime is -1).
+ */
+export function planExits(B: BarWalk, T: Troupe): void {
   let m = plans.get(B);
   if (!m) plans.set(B, (m = new Map()));
-  let l = m.get(T);
-  if (!l) m.set(T, (l = []));
-  if (l[k] === undefined) l[k] = planExit(B, T, k);
-  return l[k];
+  if (m.has(T)) return;
+  const l: (ExitPlan | null)[] = [];
+  for (let k = 0; k < B.stops.length; k++) l[k] = planExit(B, T, k);
+  m.set(T, l);
 }
 
-/** Minutes troupe T needs to come out of stop k's door into its ring; -1 if it cannot (no door, or no clear way). */
+function exitPlan(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
+  return plans.get(B)?.get(T)?.[k] ?? null;
+}
+
+/**
+ * Minutes troupe T needs to come out of stop k's door into its ring; -1 if it cannot (no door, no clear way, or not
+ * planned by planExits).
+ */
 export function exitTime(B: BarWalk, T: Troupe, k: number): number {
   return exitPlan(B, T, k)?.time ?? -1;
 }

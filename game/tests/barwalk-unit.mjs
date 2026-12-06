@@ -63,7 +63,7 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
-export { barWalk, barMember, barExit, exitTime, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
+export { barWalk, barMember, barExit, exitTime, planExits, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
@@ -294,6 +294,10 @@ const where = (l) =>
   // a crowd that cannot walk in out of sight comes out of the bar's door (EventSystem.celeb): one after another, each
   // on its own way to its ring place, never through a wall, the celebrity or anyone already standing in place
   const E = M.ENTOURAGE;
+  ok(M.exitTime(B, E, 0) === -1, "before the ways out are planned, nobody comes out of a door");
+  const tPlan = performance.now();
+  M.planExits(B, E);
+  console.log(`planning the ways out of ${B.stops.length} bars took ${(performance.now() - tPlan).toFixed(1)} ms`);
   const SPOT = 0.8; // about a body's width
   const o4 = [0, 0, 0, 0],
     o6 = [0, 0, 0, 0, 0, 0];

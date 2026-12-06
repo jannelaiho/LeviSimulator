@@ -30,12 +30,12 @@ import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
 import { YARDS_ENABLED } from "../flags";
 import { setOpenYardForest } from "./openYards/dress"; // (yards)
-import { decodeGrayPng } from "./grayPng";
+import { readGrayPng } from "./grayPng";
 import { VenueWindows } from "./venueWindows";
 import { TUIKKU_ENABLED } from "../flags";
 import { TuikkuSite } from "./tuikku"; // (tuikku)
 import { Plumes, Snowfall } from "./snowfall";
-import { loadImage } from "./util";
+import { imagePixels, loadImage } from "./util";
 import { TOUCH } from "../ui/device"; // (mobile)
 import { BUDGET } from "../render/budget"; // (mobile)
 import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids"; // (solid2) (climb) dynClimbShapes
@@ -126,10 +126,17 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   ]);
   // one download: the trees read the mask from an image, the open-area dressing from the bytes (grayPng.ts)
   const forestUrl = URL.createObjectURL(new Blob([forestBuf], { type: "image/png" }));
-  const [forestImg, forestGray] = await Promise.all([
-    loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl)),
-    YARDS_ENABLED ? decodeGrayPng(new Uint8Array(forestBuf)) : null,
-  ]);
+  const forestImg = await loadImage(forestUrl).finally(() => URL.revokeObjectURL(forestUrl));
+  const forestGray = YARDS_ENABLED
+    ? await readGrayPng(new Uint8Array(forestBuf), () => {
+        const w = forestImg.width,
+          h = forestImg.height;
+        const rgba = imagePixels(forestImg, w, h);
+        const px = new Uint8Array(w * h);
+        for (let i = 0; i < px.length; i++) px[i] = rgba[i * 4];
+        return { width: w, height: h, px };
+      })
+    : null;
 
   // The look is tuned for ACES tone mapping in sRGB output.
   renderer.toneMapping = THREE.ACESFilmicToneMapping;

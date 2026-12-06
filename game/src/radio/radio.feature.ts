@@ -6,7 +6,7 @@ import type { Look } from "../npc/rig";
 import { RADIO_ENABLED } from "../flags";
 
 export default defineFeature("radio", RADIO_ENABLED && {
-  after: ["events"],
+  after: ["net", "events"],
   mount(ctx) {
     const net = ctx.get("net");
     const events = ctx.get("events");

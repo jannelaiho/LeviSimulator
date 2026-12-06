@@ -7,7 +7,7 @@ import { defineFeature } from "../features/context";
 import { PeeGlue } from "./pee";
 
 export default defineFeature("pee", {
-  after: ["quests", "wheels", "interiors"],
+  after: ["net", "quests", "wheels", "interiors"],
   mount(ctx) {
     const pee = new PeeGlue({
       scene: ctx.scene,

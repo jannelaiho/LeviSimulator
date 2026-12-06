@@ -109,6 +109,11 @@ export const remoteSled: {
       ) => number | null)
     | null;
 } = { pose: null };
+/**
+ * A remote passenger of a vehicle this client runs on its own clock (the ski bus, src/bus/line.ts): moves the
+ * sample onto that vehicle's seat in our copy, so a late or patchy sender is still drawn inside it.
+ */
+export const remoteSeat: { at: ((id: number, s: { x: number; z: number; yaw: number; vcol: number }) => void) | null } = { at: null };
 export const remoteMount: {
   pose:
     | ((
@@ -550,6 +555,7 @@ export class RemotePlayer {
         rideKind = c.kind;
       }
     }
+    if (s && s.mode === "walk" && s.veh === 0 && !s.interior) remoteSeat.at?.(this.id, s);
     this.cur = s;
     const hidden = !s || hideAll || s.mode === "inside" || !!s.interior;
     this.visible = !hidden;

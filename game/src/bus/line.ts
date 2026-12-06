@@ -34,7 +34,8 @@ import { registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
 import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
-import { joinFromWire, JK } from "./wire";
+import { joinFromWire, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
+import { remoteSeat } from "../net/remotes";
 
 export const FARE = 4;
 /** coach floor above the road (low-floor ski bus / tour coach) and seat height above the floor */
@@ -116,13 +117,18 @@ export interface BusLineOpts {
 /** what we read of the tour bus (src/events/bus.ts keeps its runs private; read-only here) */
 type TourCoach = { phase: string; door: number; x: number; y: number; z: number; yaw: number; v: number };
 
-/** seat i inside the coach: [along (forward +), across (right +)] */
-function seatLocal(i: number, coach: boolean): [number, number] {
+/** seat i inside the coach, written to `out`: [along (forward +), across (right +)] */
+function seatLocal(i: number, coach: boolean, out: number[]): number[] {
   const row = Math.floor(i / 2),
     side = i % 2 ? 1 : -1;
-  return [(coach ? 2.8 : 3.4) - row * 1.15, side * 0.72];
+  out[0] = (coach ? 2.8 : 3.4) - row * 1.15;
+  out[1] = side * 0.72;
+  return out;
 }
+const _seat = [0, 0];
 const SEATS = 14;
+/** a remote passenger this close to one of our coaches (m) is drawn on its seat: a late sender trails the coach */
+const SEAT_SNAP = 25;
 
 export class BusLine {
   route: BusLineRoute | null = null;
@@ -154,6 +160,30 @@ export class BusLine {
       this.coaches.push({ prop, s: 0, v: 0, init: false, hold: 0, hit: 0, door: -1, onTime: true, blockedT: 0, x: 0, y: 0, z: 0, yaw: 0 });
     }
     this.actions();
+    remoteSeat.at = (id, s) => this.seatRemote(id, s);
+  }
+
+  /** Another player riding the ski bus: on a seat of our coach nearest where they are (src/net/remotes.ts remoteSeat). */
+  private seatRemote(id: number, s: { x: number; z: number; yaw: number; vcol: number }): void {
+    if ((s.vcol & JOIN_TAG_MASK) !== JOIN_TAG || (s.vcol & 15) !== JK.bus || !this.route) return;
+    let best: Coach | null = null,
+      bd = SEAT_SNAP;
+    for (const c of this.coaches) {
+      const d = c.prop.active ? Math.hypot(c.x - s.x, c.z - s.z) : Infinity;
+      if (d < bd) (bd = d), (best = c);
+    }
+    if (!best) return;
+    seatLocal(id % SEATS, false, _seat);
+    const a = _seat[0],
+      b = _seat[1],
+      yaw = best.yaw;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
+    s.x = best.x + fx * a + rx * b;
+    s.z = best.z + fz * a + rz * b;
+    s.yaw = yaw;
   }
 
   // ------------------------------------------------------------------ line
@@ -540,7 +570,9 @@ export class BusLine {
 
   private pin(s: SimState, x: number, z: number, yaw: number, seat: number, coach: boolean): void {
     const p = s.player;
-    const [a, b] = seatLocal(seat, coach);
+    seatLocal(seat, coach, _seat);
+    const a = _seat[0],
+      b = _seat[1];
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw),
       rx = Math.cos(yaw),

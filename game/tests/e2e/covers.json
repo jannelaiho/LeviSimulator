@@ -5,6 +5,7 @@
     "game/tests/e2e/gate.sh",
     "game/tests/e2e/lib.mjs",
     "game/tests/e2e/preload.mjs",
+    "game/src/debug/simClock.feature.ts",
     "game/src/sim/index.ts",
     "game/src/sim/state.ts",
     "game/src/world/index.ts",

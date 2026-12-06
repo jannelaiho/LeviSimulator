@@ -165,6 +165,15 @@ export const until = (page, fn, arg, timeout = 15000) =>
     (h) => h.jsonValue(),
     () => null,
   );
+/**
+ * Wait until the page's sim has run `seconds` of sim time (window.__levi.simClock, fixed steps), not wall time: on
+ * a machine too busy to keep up with real time the wait gets longer instead of the test seeing too little happen.
+ * Resolves true, or false when the sim did not get there in a generous wall-clock limit (it is paused, or stalled).
+ */
+export async function simWait(page, seconds) {
+  const target = await page.evaluate((s) => window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9), seconds);
+  return !!(await until(page, (t) => window.__levi.simClock.ticks >= t, target, 5000 + seconds * 2000));
+}
 /** Poll a node-side async predicate (for conditions that span two pages). */
 export async function untilNode(pred, timeout = 15000, every = 100) {
   const t0 = Date.now();

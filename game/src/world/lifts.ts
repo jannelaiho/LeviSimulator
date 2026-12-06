@@ -430,7 +430,7 @@ export class Lifts {
         const bx = carpetPts[i + 3],
           by = carpetPts[i + 4],
           bz = carpetPts[i + 5];
-        if (isNaN(ax) || isNaN(bx)) continue;
+        if (Number.isNaN(ax) || Number.isNaN(bx)) continue;
         const l = Math.hypot(bx - ax, bz - az) || 1;
         const ox = (-(bz - az) / l) * 0.6,
           oz = ((bx - ax) / l) * 0.6;

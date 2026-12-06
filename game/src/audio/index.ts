@@ -878,7 +878,7 @@ export class GameAudio {
       this.lastMode = s.player.mode;
     }
     const p = s.player;
-    if (!isNaN(pv.money) && !s.blackout) {
+    if (!Number.isNaN(pv.money) && !s.blackout) {
       if (st.money < pv.money - 0.4) {
         this.play("cash", null, { bus: "ui" });
         this.lastUiSound = this.clock;
@@ -1294,7 +1294,7 @@ export class GameAudio {
     const c = this.e!.ctx;
     const offline = typeof OfflineAudioContext !== "undefined" && c instanceof OfflineAudioContext;
     const real = Date.now() / 1000 - c.currentTime;
-    if (isNaN(this.wallBase) || (!offline && Math.abs(real - this.wallBase) > 1)) this.wallBase = real;
+    if (Number.isNaN(this.wallBase) || (!offline && Math.abs(real - this.wallBase) > 1)) this.wallBase = real;
     return this.wallBase + c.currentTime + this.wallSkip;
   }
   /** Debug: seconds added to the music wall clock (skip ahead in playlists). */

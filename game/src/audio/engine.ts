@@ -29,7 +29,7 @@ export function loadSettings(): AudioSettings {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
       const s = JSON.parse(raw) as Partial<AudioSettings>;
-      const n = (v: unknown, d: number) => (typeof v === "number" && isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+      const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
       return {
         master: n(s.master, DEFAULT_SETTINGS.master),
         music: n(s.music, DEFAULT_SETTINGS.music),

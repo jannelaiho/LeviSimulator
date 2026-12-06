@@ -34,6 +34,7 @@ import { SLEDHILL_ENABLED } from "../flags";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
+import { FedFlame } from "./fedFlame";
 import * as T from "./sim";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
@@ -75,6 +76,7 @@ export class ThingsGlue {
   readonly boards: Board[] = [];
   private view: MachineView;
   private overlay: BoardOverlay;
+  private fedFlame: FedFlame;
   /** a menu we opened: which machine (closed when you walk off) */
   private menuAt: MachineSpot | null = null;
   private poiT = 0;
@@ -87,6 +89,8 @@ export class ThingsGlue {
     this.view = new MachineView(this.machines);
     o.scene.add(this.view.group);
     this.overlay = new BoardOverlay(o.hudRoot);
+    this.fedFlame = new FedFlame((x, z) => o.world.heightAt(x, z));
+    o.scene.add(this.fedFlame.mesh);
     this.registerActions();
     console.info(
       "[things] machines",
@@ -619,6 +623,7 @@ export class ThingsGlue {
     const h = hourOfDay(s);
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));
     this.view.setNight(dark);
+    this.fedFlame.update(dt, s);
     // forest laavus: positions show up in FOREST_POIS while near (deterministic sites)
     if ((this.poiT -= dt) <= 0) {
       this.poiT = 2;

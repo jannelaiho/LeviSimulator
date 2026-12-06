@@ -19,7 +19,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { cleanTags, tagsToColumn, tagsFromColumn, postPush, readPostPush, FEED_TAG_MAX, postNotice, tagCandidates, toggleTag, TAG_PICK_MAX } = M;
-const { enqueue, pickBanner, takeBanner } = M;
+const { enqueue, pickBanner, takeBanner, postQuiet, tagTells, FEED_NOTIFY_GAP_MS, FEED_TAG_GAP_MS } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -77,6 +77,22 @@ ok(
   // the client from before tags: `m[0] === "p" && typeof m[1] === "number"`, then m[2] as the nick
   const old = (m) => (m[0] === "p" && typeof m[1] === "number" && typeof m[2] === "string" ? `${m[2]} posted #${m[1]}` : null);
   ok(old(pushed) === "Aino posted #41", "an old client reads the new push's first three fields as before");
+}
+
+// ---- the server's limits per author: by key, by nick and by network, so a fresh key per post gets round none
+{
+  const now = 10_000_000;
+  const ago = (ms) => now - ms;
+  ok(!postQuiet([], [], [], now), "a first post rings");
+  ok(postQuiet([ago(60_000)], [], [], now), "the same key a minute ago: quiet");
+  ok(postQuiet([], [ago(60_000)], [], now), "a fresh key, the same nick a minute ago: quiet");
+  ok(!postQuiet([], [], [ago(60_000)], now), "one other post from the network: still rings (friends on one wifi)");
+  ok(postQuiet([], [], [ago(60_000), ago(30_000)], now), "a fresh key and nick, but the network rang twice: quiet");
+  ok(!postQuiet([ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1), ago(FEED_NOTIFY_GAP_MS + 2)], now), "older than the gap: rings again");
+  ok(tagTells([], [], now), "a first tag tells");
+  ok(!tagTells([ago(60_000)], [], now), "the same author (key or nick) told that nick a minute ago: not again");
+  ok(tagTells([], [ago(60_000)], now) && !tagTells([], [ago(60_000), ago(30_000)], now), "the network may tell a nick twice, not three times");
+  ok(tagTells([ago(FEED_TAG_GAP_MS + 1)], [], now), "older than the tag gap: tells again");
 }
 
 // ---- whom a post tells

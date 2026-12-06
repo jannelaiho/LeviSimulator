@@ -50,9 +50,6 @@ import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player
 import { focusE, current as currentAction, debugTargets } from "./player/actions"; // (prompt2)
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade"; // (prompt2) standing controls fade on desktop
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
-import { Bum } from "./player/bum"; // (bum)
-import { isSmoker, SmokeFx, smokingPose, smokeBudget, smokeClock, smokeForce } from "./npc/smoking"; // (bum2)
-import { quality } from "./render/quality"; // (bum2) smoker cap per tier
 import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
@@ -472,8 +469,6 @@ async function main(): Promise<void> {
   }
   registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
   host.provide("keys", keys);
-  const bum = new Bum({ world, npcs }); // (bum) bum a cigarette (src/player/bum.ts; sim/bum.ts)
-  const smokeFx = new SmokeFx(scene); // (bum2) NPC smokers: glowing tips, puffs (src/npc/smoking.ts)
   /** hold E next to a snowy car (brush / dig) · hold Q at the wheel (max wipers + lean out) */
   const brushHeld = () =>
     (keys.holding("E")?.id === "vehicle" && controls.down("KeyE")) || (keys.holding("Q")?.id === "drive" && controls.down("KeyQ"));
@@ -588,7 +583,7 @@ async function main(): Promise<void> {
   phone.inFrame = () => npcs.forest.animalInFrame(30); // (frosta) Frostagram achievements: a reindeer / animal in the posted snap (the forest's selfie check)
   // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
   const socialX = installSocialExtras({
-    world, npcs, events, interiors, net, commands, bum, getState: () => state, // (bum) cigarettes go through sim/bum.ts
+    world, npcs, events, interiors, net, commands, bum: host.get("bum"), getState: () => state, // (bum) cigarettes go through sim/bum.ts
     toast: (text, kind = "info") => hud.toast({ text, kind }),
     openMenu: (title, sub, entries, line, onPick) => {
       if (!menu.isOpen) menuKind = null;
@@ -1123,7 +1118,6 @@ async function main(): Promise<void> {
     carry.update(state, dt, clock);
     crime.update(dt, paused);
     loot?.update(dt, paused); // (loot) after crime (guns set the camera aim; binoculars override it), before the camera
-    bum.update(dt, state, paused); // (bum)
     host.frame("player", frameInfo);
     hunt.update(); // (hunt) licence plate, trophy selfies
     throws.update(dt, paused); // (throw)
@@ -1194,7 +1188,6 @@ async function main(): Promise<void> {
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
-    { const h = hourOfDay(state); smokeFx.update(paused ? 0 : dt, h < 9 || h > 15 ? 1 : h < 10 || h > 14 ? 0.5 : 0.15, quality.tier, paused); } // (bum2) NPC cigarette tips + smoke
     host.frame("afterNpcs", frameInfo);
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
     skiStash.update(paused || !playing ? 0 : dt); // (skistash) after events.update (map marker list)
@@ -1238,8 +1231,6 @@ async function main(): Promise<void> {
   // Dev handle for testing from the console
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThings = things; // (things) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviBum = bum; // (bum) debug / tests
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSmoke = { isSmoker, smokingPose, smokeBudget, smokeClock, force: smokeForce, fx: smokeFx }; // (bum2) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests

@@ -29,9 +29,7 @@ import { applySit } from "./sit"; // (sit)
 import { hopStart } from "./hop";
 import { hotspotById, landingAt } from "./hopSpots";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
-
-/** Metres from the start of a lift's line within which boarding it is accepted. */
-const LIFT_BOARD_M = 40;
+import { LIFT_BOARD_M } from "../world/spots";
 
 /** (sweepfix) somewhere worth sliding down on your butt: off the streets, on a piste or a slope of ≈ 6° or more */
 export function buttSlope(w: Pick<SimWorld, "heightAt" | "pisteAt" | "isOnRoad">, x: number, z: number): boolean {
@@ -169,7 +167,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       const path = w.liftPath(cmd.liftId);
       if (!path) return;
       const b = path.points[0];
-      // the entrance zone runs down the queue up to about 31 m from the bottom of the line (world/spots.ts)
+      // wherever the entrance is offered: down the queue below the station (world/spots.ts liftReachMax)
       if (Math.hypot(b.x - p.x, b.z - p.z) > LIFT_BOARD_M) return;
       if (!st.hasLiftPass) {
         toast(s, "The gate beeps angrily. No lift pass!", "bad");

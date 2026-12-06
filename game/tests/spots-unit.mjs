@@ -142,7 +142,7 @@ const ok = (c, m) => {
   ok(cut.z === sp.z && cut.depth > 8 && cut.depth < 10, `a building across the queue: the zone ends there (${cut.depth} m)`);
   const small = M.liftEntrySpot({ ...lift, type: "t-bar" });
   ok(small.half < sp.half && small.depth < sp.depth, "a surface lift's entrance is narrower and shorter than a chairlift's");
-  ok(sp.depth + st.halfL + 2 < 40, "the deepest entrance is inside the sim's boarding distance (sim/commands.ts)");
+  ok(M.LIFT_BOARD_M > M.liftReachMax() && M.LIFT_BOARD_M < 45, `the sim's boarding distance covers the farthest entrance (${M.LIFT_BOARD_M.toFixed(1)} m)`);
 }
 
 // ---- hysteresis: the shown spot keeps a margin, a new one must be fully inside
@@ -246,6 +246,30 @@ const ok = (c, m) => {
   const plain = new Map(f.lifts.filter((l) => l.points.length >= 2).map((l) => [l.id, M.liftEntrySpot(l)]));
   const shifted = lifts.filter((s) => Math.hypot(s.x - plain.get(s.ref).x, s.z - plain.get(s.ref).z) > 0.01).map((s) => s.name);
   const short = lifts.filter((s) => s.depth < plain.get(s.ref).depth).map((s) => `${s.name} ${s.depth} m`);
+  // every corner of every lift's zone, with the shown lift's slack, is within the sim's boarding distance of the
+  // start of the up line (the line offset to the right of travel, as src/world/lifts.ts lays it)
+  const gapOf = { gondola: 3.2, chair_lift: 3.0, "t-bar": 1.6, drag_lift: 1.6, platter: 1.2, magic_carpet: 0 };
+  const farLifts = [];
+  let farthest = 0;
+  for (const s of lifts) {
+    const l = f.lifts.find((x) => x.id === s.ref);
+    const [[ax, az], [bx, bz]] = l.points;
+    const len = Math.hypot(bx - ax, bz - az),
+      g = gapOf[l.type] ?? 2;
+    const ux = ax + (-(bz - az) / len) * g,
+      uz = az + ((bx - ax) / len) * g;
+    for (const d of [-M.LIFT_SLACK, s.depth + M.LIFT_SLACK])
+      for (const w of [-1, 1]) {
+        const a = (s.half + M.LIFT_SLACK) * w;
+        const dist = Math.hypot(s.x + s.nx * d - s.nz * a - ux, s.z + s.nz * d + s.nx * a - uz);
+        farthest = Math.max(farthest, dist);
+        if (dist > M.LIFT_BOARD_M) farLifts.push(`${s.name} ${dist.toFixed(1)} m`);
+      }
+  }
+  ok(
+    farLifts.length === 0,
+    `every lift's whole entrance zone is inside the sim's boarding distance (farthest ${farthest.toFixed(1)} of ${M.LIFT_BOARD_M.toFixed(1)} m)${farLifts.length ? `: not ${farLifts.join(", ")}` : ""}`,
+  );
   ok(shifted.length <= 4 && short.length <= 6, `few entrances needed moving (${shifted.join(", ") || "none"}) or shortening (${short.join(", ") || "none"})`);
   const liftBad = lifts.filter((s) => !usable(s)).map((s) => s.name);
   ok(liftBad.length === 0, `every lift entrance can be stood at${liftBad.length ? `: not ${liftBad.join(", ")}` : ""}`);

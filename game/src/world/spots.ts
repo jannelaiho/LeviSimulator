@@ -166,6 +166,24 @@ export function liftStation(type: string): { halfL: number; half: number; depth:
   return { halfL, half, depth };
 }
 
+/** The widest offset of a lift's up line from its centreline (the gondola's, src/world/lifts.ts specFor). */
+const LIFT_LINE_GAP_MAX = 3.2;
+const LIFT_TYPES = ["gondola", "chair_lift", "t-bar", "platter", "drag_lift", "magic_carpet", "other"];
+
+/**
+ * The farthest a player still offered a lift can stand from the start of its up line, over every kind of lift:
+ * the station's half length, the most a building can push the entrance out, the queue, the shown lift's slack,
+ * and across: the line's offset, the queue's half width and the slack. The sim accepts boarding within this.
+ */
+export function liftReachMax(): number {
+  let m = 0;
+  for (const t of LIFT_TYPES) {
+    const st = liftStation(t);
+    m = Math.max(m, Math.hypot(st.halfL + LIFT_MAX_SHIFT + st.depth + LIFT_SLACK, LIFT_LINE_GAP_MAX + st.half + LIFT_SLACK));
+  }
+  return m;
+}
+
 /**
  * Least facing for a lift entrance when standing still: not turned away from the station (within about 107°), so
  * someone who stopped side-on in the queue still gets it; someone walking past it backwards does not.
@@ -221,6 +239,9 @@ export function liftEntrySpot(l: LiftLike, blocked?: (x: number, z: number) => b
     aim: LIFT_AIM,
   });
 }
+
+/** Metres from the start of a lift's up line within which the sim accepts boarding it: liftReachMax() and a metre. */
+export const LIFT_BOARD_M = liftReachMax() + 1;
 
 // ------------------------------------------------------------------ outdoor bar counters
 

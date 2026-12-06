@@ -12,6 +12,7 @@ import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets"; // (streets)
 import { STREETS_ENABLED } from "./streetsFlag"; // (streets)
+import { RoadDeck } from "./roadDeck"; // (roadfeet)
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };
 const PARK = 5;
@@ -42,6 +43,8 @@ export class RoadSurface {
   private roadBufs = new Map<number, Buf>();
   private pathBufs = new Map<number, Buf>();
   streets: StreetStats | null = null; // (streets)
+  /** (roadfeet) the drawn deck heights above the terrain, for World.heightAt */
+  readonly deck: RoadDeck;
 
   constructor(
     private hf: Heightfield,
@@ -54,6 +57,7 @@ export class RoadSurface {
     detailTex: THREE.Texture,
   ) {
     this.group.name = "roads";
+    this.deck = new RoadDeck(hf.half); // (roadfeet)
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
@@ -288,6 +292,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     }
     // 4. emit
     const lift0 = LIFT[kind] + ((seed * 7) % 3) * 0.004;
+    this.deck.polyline(pts, hw, lift0, closed ? 0 : 8, 0.015); // (roadfeet) the same lift (lower over the last 8 m of an open end)
     const mid = keep[Math.floor(keep.length / 2)];
     const b = this.buf(kind, xs[mid], zs[mid]);
     const cols = across.length;
@@ -324,6 +329,7 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   private pad(bay: ParkingBay): void {
     const b = this.buf(PARK, bay.x, bay.z);
     const lift = LIFT[PARK];
+    this.deck.rect(bay.x, bay.z, bay.dx, bay.dz, 1.36, 2.9, lift); // (roadfeet)
     const row = b.verts;
     const up = bay.dx * bay.nz - bay.dz * bay.nx > 0;
     for (const a of [-1.36, 0, 1.36])

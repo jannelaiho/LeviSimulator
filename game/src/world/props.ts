@@ -31,8 +31,11 @@ import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape"; // (climb)
 import { isVirtualStop, stopKerb } from "./busStopKerb";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot } from "./spots";
 /** (roadfeet) parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
 const PAD_DECK = 0.075;
+/** Half the width a ticket booth's customer can be served from: its front wall is 2.6 m wide. */
+const BOOTH_HALF_M = 1.25;
 
 const CHUNK = 300;
 /** (perf) near-range sets (props-near, prop-signs) use smaller chunks: culls much better in the shadow pass. They share
@@ -1723,6 +1726,26 @@ export class Props {
           this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
           this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7); // (climb) ticket booth roof
           this.keep.counter(px, pz, yawDown, 1.15, 1.6);
+          // its window: the booth's front wall is 1.1 m ahead of its centre, the ledge 1.9 m wide
+          const fx = Math.sin(yawDown),
+            fz = Math.cos(yawDown);
+          interactionSpots.add(
+            makeSpot({
+              kind: "booth",
+              ref: lift.id,
+              name: lift.name,
+              room: "",
+              x: px + fx * 1.1,
+              z: pz + fz * 1.1,
+              y: py,
+              nx: fx,
+              nz: fz,
+              half: BOOTH_HALF_M,
+              depth: COUNTER_REACH_M,
+              back: COUNTER_LEAN_M,
+              aim: 0,
+            }),
+          );
           this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);
           this.lights.push({
             x: px + Math.sin(yawDown) * 2,

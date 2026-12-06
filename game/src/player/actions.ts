@@ -239,6 +239,8 @@ let viewYaw: number | null = null;
 export function setViewYaw(yaw: number | null): void {
   viewYaw = yaw;
 }
+/** The camera yaw main.ts last set (null = none): spots ask whether the player looks at them. */
+export const currentViewYaw = (): number | null => viewYaw;
 /** 0..1: how centred (tx, tz) is for someone at (x, z) facing `yaw` or looking along the camera (best of both). */
 export function aimAt(x: number, z: number, yaw: number, tx: number, tz: number): number {
   const dx = tx - x,

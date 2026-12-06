@@ -30,6 +30,14 @@ export function tapKeepsOpen(p: { mode: string; speed: number }): boolean {
   return (p.mode === "walk" || p.mode === "inside") && Math.abs(p.speed) < STILL_MPS;
 }
 
+/**
+ * Whether a wheel that a tap left open must close now: once the player moves after all (a reindeer, a conga, a
+ * slope, a shove), as the open wheel holds the movement keys. A held key or a wheel opened by touch stays.
+ */
+export function movedOffTap(o: { held: boolean; key: string; player: { mode: string; speed: number } }): boolean {
+  return !o.held && o.key !== "" && !tapKeepsOpen(o.player);
+}
+
 /** The tab a key opens the closed wheel on: Y Emotes, I and Shift+Tab Gear, plain Tab the tab used last. null = no wheel key. */
 export function openTab(code: string, shift: boolean, last: WheelTab | null): WheelTab | null {
   if (code === "KeyY") return "emotes";

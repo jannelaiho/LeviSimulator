@@ -16,9 +16,22 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { arcEdges, slotAtEdges, GEAR_FAMILIES, stackGear, cycleAt, extraMember, fixedMember, tabKey, openTab, tabFor, isSwipe, tapKeepsOpen } = await import(
-  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
-);
+const {
+  arcEdges,
+  slotAtEdges,
+  GEAR_FAMILIES,
+  stackGear,
+  cycleAt,
+  extraMember,
+  fixedMember,
+  tabKey,
+  openTab,
+  tabFor,
+  isSwipe,
+  tapKeepsOpen,
+  movedOffTap,
+  swallowsDrag,
+} = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 
 let bad = 0;
 const ok = (c, m) => {
@@ -160,6 +173,14 @@ ok(
   ["ski", "lift", "drive", "crashed"].every((mode) => !tapKeepsOpen({ mode, speed: 0 })),
   "on skis, a lift, in a car or down, a tap closes it on release (the steering stays)",
 );
+const still = { mode: "walk", speed: 0 };
+ok(!movedOffTap({ held: false, key: "KeyI", player: still }), "a tapped wheel stays open while the player stands still");
+ok(
+  movedOffTap({ held: false, key: "KeyI", player: { mode: "walk", speed: 3 } }) && movedOffTap({ held: false, key: "KeyY", player: { mode: "ski", speed: 0 } }),
+  "it closes once the player moves after all (a reindeer, a conga, a slope) or is on skis",
+);
+ok(!movedOffTap({ held: true, key: "KeyI", player: { mode: "walk", speed: 3 } }), "a held key keeps it open while moving");
+ok(!movedOffTap({ held: false, key: "", player: { mode: "walk", speed: 3 } }), "a wheel opened by touch stays (the stick is a separate thumb)");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

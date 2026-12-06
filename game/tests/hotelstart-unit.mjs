@@ -47,8 +47,24 @@ ok(hotelStartBlock(saved((s) => (s.player.mode = "lift"))) === "vehicle", "on a 
 ok(hotelStartBlock(saved((s) => (driveOf(s).ride = { host: 3 }))) === "vehicle", "a passenger in someone's car: refused");
 ok(hotelStartBlock(saved((s) => setCarried(s, { itemId: 5, label: "Fischer pair" }))) === "stolen", "carrying a stolen pair: refused");
 ok(hotelStartBlock(saved((s) => (driveOf(s).skis = { itemId: 6, label: "Atomic pair" }))) === "stolen", "wearing a stolen pair: refused");
+ok(hotelStartBlock(saved((s) => (s.ice = { swim: { t: 4 }, rescue: null }))) === "ice", "swimming in an ice hole: refused");
+ok(hotelStartBlock(saved((s) => (s.ice = { swim: null, rescue: { applied: false } }))) === "ice", "being rescued from the ice: refused");
+const coat = (at, inside) => (s) => {
+  s.coat = { at, name: "Hullu Poro", ticket: 12, day: 1, chill: 0, sweat: 0, warned: false, was: null, stage: 0, cd: 0 };
+  s.player.mode = "inside";
+  s.interior = { id: inside };
+};
+ok(hotelStartBlock(saved(coat("v3", "v3"))) === "coat", "inside the venue holding your jacket: refused");
+ok(hotelStartBlock(saved(coat("v3", "v7"))) === null, "jacket in another venue's coat check: allowed (you already left it)");
+ok(hotelStartBlock(saved((s) => (s.player.mode = "crashed"))) === "busy", "lying in the snow after a crash: refused");
+ok(hotelStartBlock(saved((s) => (s.brawl = { ...(s.brawl ?? {}), heat: 0, putka: { applied: true } }))) === "busy", "in the putka: refused");
+ok(hotelStartBlock(saved((s) => (s.shotski = { run: { t: 1 }, seq: 0, nearT: 0, near: false }))) === "busy", "mid shot-ski: refused");
 ok(
-  ["wanted", "vehicle", "stolen", "busy"].every((k) => typeof HOTEL_BLOCK_TEXT[k] === "string" && HOTEL_BLOCK_TEXT[k].length > 0),
+  deserialize(serialize({ ...newState(0, 0, 1), blackout: { t: 1, applied: false } })).blackout === null,
+  "a loaded save never holds a blackout (so it needs no check)",
+);
+ok(
+  ["wanted", "vehicle", "stolen", "ice", "coat", "busy"].every((k) => typeof HOTEL_BLOCK_TEXT[k] === "string" && HOTEL_BLOCK_TEXT[k].length > 0),
   "every refusal has a reason to show",
 );
 

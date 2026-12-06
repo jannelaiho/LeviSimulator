@@ -21,6 +21,7 @@ Open an issue with:
    npm run typecheck
    npx tsc -p worker
    npm run build
+   npm run test:unit
    ```
 5. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
 

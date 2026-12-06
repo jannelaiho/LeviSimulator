@@ -1,5 +1,5 @@
 /**
- * Things that do something (src/things): fires that warm you, yard props you can use, readable boards, Nosto
+ * Things that do something (src/things): fires that warm you, yard props you can use, readable boards, Rahaa
  * ATMs and vending machines. Published as "things" so the touch controls can step aside while a notice is open.
  */
 import { defineFeature } from "../features/context";

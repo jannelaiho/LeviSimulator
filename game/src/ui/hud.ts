@@ -3,6 +3,7 @@ import { SKIFUN_ENABLED } from "../flags";
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";
+import { backAt, joinAt, nextAt } from "./toastQueue";
 import { sledSim } from "../sledhill/simHook"; // (sled) "Tobogganing" / "Tubing"
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?: HTMLElement, html = ""): HTMLElementTagNameMap[K] {
@@ -239,7 +240,7 @@ export class Hud {
     // a lesser line on screen when a choice wheel opens waits for it to close
     if (wheel && this.cur?.t.after) this.holdCur();
     // the pump for lesser lines held while the phone or a choice wheel was open (the fade timer in hideCur pumps the rest)
-    if (!this.cur && this.queue.length && !(this.queue[0].after && lesserWait())) this.show(this.queue.shift()!);
+    this.pump();
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
   }
@@ -257,9 +258,9 @@ export class Hud {
       return this.show(t);
     }
     if (this.cur) {
-      if (t.after) return void this.queue.push(t); // a lesser line just waits its turn
-      const i = this.queue.findIndex((q) => q.after);
-      this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
+      // a lesser line just waits its turn; an ordinary one goes ahead of the lesser ones
+      this.queue.splice(joinAt(this.queue, t), 0, t);
+      if (t.after) return;
       // others waiting: the one on screen stays only as long as it takes to read
       const c = this.cur.t,
         read = c.life ? 4500 : 1800 + c.text.length * 25;
@@ -299,13 +300,22 @@ export class Hud {
     this.hideCur(life);
   }
 
-  /** the lesser line on screen goes back to the head of the line, to be read in full once the choice wheel closes */
+  /** the next line, if none is on screen: lesser lines wait while the phone or a choice wheel is open, ordinary ones
+   *  pass them */
+  private pump(): void {
+    if (this.cur) return;
+    const i = nextAt(this.queue, lesserWait());
+    if (i >= 0) this.show(this.queue.splice(i, 1)[0]);
+  }
+
+  /** the lesser line on screen goes back ahead of the other lesser lines, to be read in full once the choice wheel
+   *  closes (ordinary lines keep passing it) */
   private holdCur(): void {
     const c = this.cur;
     if (!c) return;
     this.cur = null;
     c.e.remove();
-    this.queue.unshift(c.t);
+    this.queue.splice(backAt(this.queue), 0, c.t);
   }
 
   /** the toast on screen fades out in `ms` (never later than already planned); the next one follows the fade */
@@ -321,7 +331,7 @@ export class Hud {
       if (this.cur === c) this.cur = null;
       window.setTimeout(() => c.e.remove(), 450);
       window.setTimeout(() => {
-        if (!this.cur && this.queue.length && !(this.queue[0].after && lesserWait())) this.show(this.queue.shift()!);
+        this.pump();
       }, 200); // the next one after the fade
     }, ms);
   }

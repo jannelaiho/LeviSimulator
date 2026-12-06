@@ -331,6 +331,7 @@
       "covers": [
         "game/src/player/shotski.ts",
         "game/src/player/shotskiPose.ts",
+        "game/src/world/spots.ts",
         "game/src/sim/shotski.ts",
         "game/src/interiors/",
         "game/src/minigames/",
@@ -382,7 +383,15 @@
     },
     "things": {
       "script": "things.mjs",
-      "covers": ["game/src/things/", "game/src/player/carry.ts", "game/src/player/actions.ts", "game/src/ui/choiceWheel.ts", "game/src/ui/choiceLayout.ts"]
+      "covers": [
+        "game/src/things/",
+        "game/src/player/carry.ts",
+        "game/src/player/actions.ts",
+        "game/src/ui/choiceWheel.ts",
+        "game/src/ui/choiceLayout.ts",
+        "game/src/world/spots.ts",
+        "game/src/world/spots.feature.ts"
+      ]
     },
     "skirob": {
       "script": "skirob.mjs",

@@ -96,6 +96,11 @@ const SILLY: WeaponId[] = ["chicken", "baguette", "fish", "snowball"];
 const BEATEN_S = 90;
 /** a victim can take their skis back for this long (s) */
 const GRUDGE_S = 60;
+/**
+ * A snatch or threat started on someone still goes through if they step away during the hold (m from the player):
+ * a walker covers about half a metre in the HOLD_S it takes, which carries them out of the 1.8 m pickpocket reach.
+ */
+const LUNGE_M = 2.6;
 
 let seq = 0;
 const rnd = (): number => api.force ?? Math.random();
@@ -371,8 +376,13 @@ export function initSkiRob(d: SkiRobDeps): void {
   const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) => {
     let hold0 = a.hold,
       holdLabel0 = a.holdLabel;
+    // the person the hold was offered for (read at the key press), so it lands on them, not on whoever is nearest then
+    let offered: Body | null = null;
+    const stillThere = (s: SimState, b: Body | null): b is Body =>
+      !!b && !b.fight && hasSkis(b) && canTake(s) && Math.hypot(b.x - s.player.x, b.z - s.player.z) < LUNGE_M;
     const hold = (s: SimState, c: Command[]) => {
-      const b = target(s);
+      const b = stillThere(s, offered) ? offered : target(s);
+      offered = null;
       if (b) act(s, b, c);
       else if (hold0) hold0.call(a, s, c);
       else a.run(s, c);
@@ -382,7 +392,15 @@ export function initSkiRob(d: SkiRobDeps): void {
       return b ? label(b) : holdLabel0 ? holdLabel0.call(a, s) : null;
     };
     // setters: a later (re-)decoration by its owner replaces the original underneath, never throws
-    Object.defineProperty(a, "hold", { configurable: true, get: () => (target(getState()) ? hold : hold0), set: (v) => (hold0 = v) });
+    Object.defineProperty(a, "hold", {
+      configurable: true,
+      get: () => {
+        const b = target(getState());
+        if (b) offered = b;
+        return b ? hold : hold0;
+      },
+      set: (v) => (hold0 = v),
+    });
     Object.defineProperty(a, "holdLabel", { configurable: true, get: () => (target(getState()) ? holdLabel : holdLabel0), set: (v) => (holdLabel0 = v) });
   };
 

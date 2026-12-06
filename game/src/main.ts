@@ -52,18 +52,16 @@ import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade"; // (p
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
 import { CongaGlue } from "./player/conga"; // (conga)
-import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
 import { XC_ENABLED } from "./flags";
 import { startBackgroundTicker } from "./ui/bgTicker"; // (bgtick)
 import { Phone } from "./player/phone";
 import { Notifier } from "./ui/notif"; // (notif) phone notifications // phone apps: taxi · friends/chat/ping · selfie (O)
 import { SkiHire } from "./player/skiHire"; // (skis) SkiBuddy huts at the lift bases + ski delivery app
 import { skiHireMenu } from "./sim/skiHire"; // (skis)
-import { SkiStashView } from "./player/skiStash"; // (skistash)
 import { skisAway } from "./sim/skiStash"; // (skistash)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
-import { MEET_ID, Standup } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
+import { MEET_ID } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
 import { MEETUP_ENABLED } from "./flags";
 import { SpawnNear } from "./social/spawnNear"; // (spawnsel) start where you left off / near players
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
@@ -103,7 +101,6 @@ import { SledHill } from "./sledhill"; // (sled) the sled hill: toboggans, snow 
 import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
 import { JOIN_ENABLED } from "./flags";
-import { initNpcSitSync } from "./player/npcSitSync"; // (npcsit2)
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy } from "./sim/climb"; // (climb)
 import { ThingsGlue } from "./things"; // (things)
@@ -519,8 +516,6 @@ async function main(): Promise<void> {
   hunt.connectNet(net); // (hunt) kills relayed (quest channel)
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
   const minigames = new Minigames({ scene, world, npcs, rig, controls, commands, getState: () => state, hudRoot: hud.root, toast: (text, kind = "info") => hud.toast({ text, kind }), avatar });
-  // (meetroom) synced stand-up over the quest relay; after quests (coop.ts sets net.onQuest without chaining), chains the rest
-  interiors.meetHook = new Standup({ net, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }) });
   // (shotski) shot ski at outdoor bar counters + inside bars (src/player/shotski.ts; sim/shotski.ts). After quests: chains net.onQuest
   const shotski = new ShotSkiGlue({
     scene, world, simWorld, npcs, avatar, interiors, net, commands, getState: () => state, hudRoot: hud.root, rig, // (shotski) rig: side view of the row during the round
@@ -537,7 +532,6 @@ async function main(): Promise<void> {
   });
   host.provide("shotski", shotski);
   // (conga) join / start conga lines, player lines over the quest relay (src/player/conga.ts). After police / shotski: chains emoteBits, avatar.emote, onQuest, life hooks
-  const xc = XC_ENABLED ? new XcGlue({ world, npcs, avatar, getState: () => state, hudRoot: hud.root }) : null; // (xc)
   const conga = new CongaGlue({ world, npcs, net, avatar, interiors, commands, getState: () => state, hudRoot: hud.root, wheels, toast: (text, kind = "info") => hud.toast({ text, kind }) }); // (conga) wheels: "Start a conga" on the emote wheel
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
@@ -642,7 +636,6 @@ async function main(): Promise<void> {
   });
   phone.skiApp = skiHire.phoneApp(); // (skis)
   host.provide("skiHire", skiHire);
-  const skiStash = new SkiStashView({ scene, world, net, getState: () => state }); // (skistash) stashed skis: rack / planted model, E to take, map marker, relay. Chains net.onQuest
   // (scores) Kunniataulu: listens to reportScore() from every system, keeps personal bests, submits online (src/scores)
   const scores = SCORES_ENABLED
     ? new Scores({ net, toast: (text, kind = "info") => hud.toast({ text, kind }), char: () => profiles.playing, charIds: () => profiles.store.list.map((c) => c.id) })
@@ -670,7 +663,6 @@ async function main(): Promise<void> {
   const loot = LOOT_ENABLED
     ? new LootGlue({ scene, world, npcs, avatar, crime, rig, net, wheels, commands, getState: () => state, toast: (text) => hud.toast({ text, kind: "info" }), dayShift: () => worldClock.dayShift, givePack: cards ? (reason) => cards.give(reason) : null })
     : null;
-  initNpcSitSync({ npcs, net, getState: () => state }); // (npcsit2) who sits on the seats: the shared schedule (src/player/npcSitSync.ts). After the quests: chains net.onQuest
   // (snowball) scoop / throw snowballs anywhere on snow + the Lumisota snowball fight (src/snowball). After crime / throws: chains their hooks
   const snowball = SNOWBALL_ENABLED
     ? new SnowballGlue({
@@ -1097,7 +1089,6 @@ async function main(): Promise<void> {
     // what we're riding (open vehicles show the rider: snowmobile seat, kick sled runners)
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
     { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
-    xc?.update(dt); // (xc) avatar XC pose inputs, HUD, NPC skiers
     host.frame("pose", frameInfo);
     tours?.pose(avatar.root, pos); // (tours) on the runners / the bench, not sunk into the snow
     ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock); // (ride) the reindeer under the rider
@@ -1181,7 +1172,6 @@ async function main(): Promise<void> {
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     host.frame("afterNpcs", frameInfo);
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
-    skiStash.update(paused || !playing ? 0 : dt); // (skistash) after events.update (map marker list)
     host.frame("beforeNet", frameInfo);
     net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
@@ -1206,7 +1196,7 @@ async function main(): Promise<void> {
     hudT += dt;
     if (hudT > 0.1 && playing) {
       hudT = 0;
-      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : (xc?.trailPiste(state) ?? host.pisteName(state)); // (xc) XC trail name instead of "Off-piste"
+      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : host.pisteName(state); // a cross-country trail name instead of "Off-piste"
       hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update(); // (mobile)
@@ -1224,7 +1214,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, hunt, minigames, social, shotski, conga, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)

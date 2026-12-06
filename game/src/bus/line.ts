@@ -85,6 +85,8 @@ interface Coach {
   /** following the timetable exactly (false = held up / catching up) */
   onTime: boolean;
   blockedT: number;
+  /** the first stop it went past while a gap in the updates was skipped, for a rider who wanted off there (-1 = none) */
+  skipped: number;
   x: number;
   y: number;
   z: number;
@@ -130,6 +132,8 @@ const _seat = [0, 0];
 const SEATS = 14;
 /** a remote passenger this close to one of our coaches (m) is drawn on its seat: a late sender trails the coach */
 const SEAT_SNAP = 25;
+/** a gap between updates longer than this (s of the shared clock: a stalled tab, a pause) is skipped, not driven */
+const GAP = 1;
 
 export class BusLine {
   route: BusLineRoute | null = null;
@@ -158,7 +162,7 @@ export class BusLine {
         box: this.box,
       };
       o.npcs.traffic.props.push(prop);
-      this.coaches.push({ prop, s: 0, v: 0, init: false, hold: 0, hit: 0, door: -1, onTime: true, blockedT: 0, x: 0, y: 0, z: 0, yaw: 0 });
+      this.coaches.push({ prop, s: 0, v: 0, init: false, hold: 0, hit: 0, door: -1, onTime: true, blockedT: 0, skipped: -1, x: 0, y: 0, z: 0, yaw: 0 });
     }
     this.actions();
     remoteSeat.at = (id, s) => this.seatRemote(id, s);
@@ -220,6 +224,8 @@ export class BusLine {
     }
   }
 
+  /** shared clock at the last update that ran (-1 = none yet) */
+  private lastClock = -1;
   /** tests only: seconds added to the clock (set the same on every client to keep them together) */
   offset = 0;
   /** the shared clock (seconds) */
@@ -316,23 +322,35 @@ export class BusLine {
     this.build();
     const L = this.route;
     if (!L) return;
-    dt = Math.min(dt, 0.1);
+    // the coaches move by the shared clock, not by the frame time (capped in main.ts): a slow frame or a stalled tab
+    // must not leave them behind the timetable the other clients run. Paused (dt 0) they stand; the time missed is
+    // made up when the game runs again.
+    const now = this.clock();
+    let el = 0,
+      jump = false;
+    if (dt > 0) {
+      const d = this.lastClock < 0 ? dt : now - this.lastClock;
+      this.lastClock = now;
+      jump = Math.abs(d) > GAP;
+      el = clamp(d, 0, GAP);
+    }
     for (let i = 0; i < this.coaches.length; i++) {
       const c = this.coaches[i];
       const tt = this.ttOf(i);
       const cyc = Math.floor(tt / L.cycle);
       const r = timetable(L, tt);
       const target = cyc * L.total + r.s;
-      if (!c.init || Math.abs(target - c.s) > 400) {
+      if (!c.init) {
         c.s = target;
         c.v = r.v;
         c.init = true;
         c.onTime = true;
       }
       const prop = c.prop;
-      if (dt > 0) {
+      if (jump || Math.abs(target - c.s) > 400) this.skip(c, target, r.v, s);
+      else if (el > 0) {
         // run someone over (src/drive/impacts.ts zeroes the prop's speed): stop, hazards, a look from the driver
-        if (prop.v === 0 && c.v > 1.2) {
+        if (prop.active && prop.v === 0 && c.v > 1.2) {
           c.hit = 4;
           c.v = 0;
           c.onTime = false;
@@ -343,9 +361,9 @@ export class BusLine {
         const free = this.freeAhead(c, s);
         const diff = target - c.s;
         if (c.hit > 0) {
-          c.hit -= dt;
+          c.hit -= el;
           c.v = 0;
-        } else if (c.onTime && free > 12 + r.v * 1.2 && Math.abs(diff) < 3) {
+        } else if (c.onTime && free > 12 + r.v * 1.2 && Math.abs(diff) < 3 + r.v * el) {
           // on the timetable: exactly where it says (same on every client)
           c.s = target;
           c.v = r.v;
@@ -353,7 +371,7 @@ export class BusLine {
         } else {
           c.onTime = false;
           if (c.hold > 0) {
-            c.hold -= dt;
+            c.hold -= el;
             c.v = 0;
             // done: just past the stop, so the next one is ahead (standing on it, it arrived there again and again)
             if (c.hold <= 0) c.s += 0.4;
@@ -364,17 +382,17 @@ export class BusLine {
             let want = diff <= 0.05 ? 0 : Math.min((L.V[k] ?? 8) * 1.25 + 0.5, r.v + diff * 0.6 + 0.8);
             want = Math.min(want, Math.sqrt(2 * 1.4 * Math.max(0, toStop)) + 0.2, Math.max(0, (free - 2.2) * 0.9));
             const acc = want < c.v ? (free < 14 ? 6 : 2.4) : 1.1;
-            c.v = clamp(c.v + clamp(want - c.v, -acc * dt, acc * dt), 0, 15);
+            c.v = clamp(c.v + clamp(want - c.v, -acc * el, acc * el), 0, 15);
             if (c.v < 0.3 && free < 8) {
-              c.blockedT += dt;
+              c.blockedT += el;
               if (c.blockedT > 3 && prop.honkT <= 0) {
                 prop.honkT = 12;
                 this.say(c.blockedT > 9 ? "TÖÖT! (He points at the timetable.)" : "*honk*", c);
               }
             } else if (c.v > 1) c.blockedT = 0;
-            const step = Math.min(c.v * dt, Math.max(0, toStop));
+            const step = Math.min(c.v * el, Math.max(0, toStop));
             c.s += step;
-            if (toStop - step < 0.05 && toStop >= 0 && c.v * dt >= toStop - 0.05) {
+            if (toStop - step < 0.05 && toStop >= 0 && c.v * el >= toStop - 0.05) {
               // arrived (late): stand the rest of the dwell, at least 6 s
               c.s = ns.at;
               c.v = 0;
@@ -408,6 +426,65 @@ export class BusLine {
       (prop as PropVehicle & { willStop?: boolean }).willStop = door >= 0 || ns.at - c.s < 50;
       if (prop.honkT > 0) prop.honkT = Math.max(0, prop.honkT - dt);
     }
+  }
+
+  /**
+   * A gap in the updates: the coach goes straight to where the timetable has it, as on every other client, and
+   * carries its rider there. It never jumps through a player standing in its lane (us, or another player on foot or
+   * in a car): it stops short of the first one and then drives on as a held-up coach would.
+   */
+  private skip(c: Coach, target: number, v: number, s: SimState): void {
+    const from = c.s;
+    c.skipped = -1;
+    c.hit = 0;
+    c.hold = 0;
+    c.blockedT = 0;
+    if (target < from - 0.6) {
+      c.onTime = from - target > 30;
+      if (c.onTime) {
+        // the clock stepped back a long way (a test, a clock correction): back where the timetable has it
+        c.s = target;
+        c.v = v;
+      } else c.v = 0; // a little ahead of the timetable: wait for it
+      return;
+    }
+    if (target <= from) {
+      // standing at a stop through the gap
+      c.s = target;
+      c.v = v;
+      c.onTime = true;
+      return;
+    }
+    let to = target;
+    const L = this.route!;
+    const hw = this.box[0] + 0.8,
+      nose = this.box[1] + 2.5;
+    const p = s.player;
+    const me = !this.ride && !s.interior && p.mode !== "inside" && p.mode !== "lift" && !p.perch;
+    for (let q = from + nose; q < target + nose; q += 2) {
+      pathAt(L.pts, L.cum, ((q % L.total) + L.total) % L.total, o4);
+      let hit = me && Math.hypot(p.x - o4[0], p.z - o4[1]) < hw;
+      if (!hit)
+        for (const rp of this.o.net?.remotes.map.values() ?? []) {
+          const o = rp.cur;
+          if (!o || o.interior) continue;
+          const jw = joinFromWire(o.vcol);
+          if (jw && (jw.kind === JK.bus || jw.kind === JK.coach)) continue;
+          if (Math.hypot(o.x - o4[0], o.z - o4[1]) < hw) {
+            hit = true;
+            break;
+          }
+        }
+      if (hit) {
+        to = Math.max(from, q - nose);
+        break;
+      }
+    }
+    c.s = to;
+    c.v = to === target ? v : 0;
+    c.onTime = to === target;
+    const ns = this.nextStop(from + 0.7);
+    if (ns.at < to - 0.6) c.skipped = ns.j;
   }
 
   private say(text: string, c: { x: number; y: number; z: number }, who = "Bus driver"): void {
@@ -546,6 +623,18 @@ export class BusLine {
     } else {
       const c = this.coaches[r.ci];
       ({ x: cx, y: cy, z: cz, yaw } = c);
+      // the coach went past the stop we wanted while a gap was skipped: we got off there, as the timetable has it
+      if (c.skipped >= 0) {
+        const st = this.route!.stops[c.skipped];
+        c.skipped = -1;
+        if (r.want) {
+          this.alight(s, pick(OFF_LINES));
+          p.x = st.wx;
+          p.z = st.wz;
+          p.y = this.o.world.heightAt(st.wx, st.wz);
+          return;
+        }
+      }
       // arriving at / leaving a stop
       if (c.door !== r.lastDoor) {
         if (c.door >= 0) {
@@ -606,6 +695,7 @@ export class BusLine {
     const t = ci < 0 ? this.tourCoach() : null;
     if (ci >= 0 ? this.coaches[ci].door < 0 : !t) return void this.o.toast("The doors close in your face. Next one.", "info");
     const c = ci >= 0 ? this.coaches[ci] : t!;
+    if (ci >= 0) this.coaches[ci].skipped = -1;
     const taken = this.takenSeats(c.x, c.z);
     let seat = Math.floor(Math.random() * SEATS);
     for (let k = 0; k < SEATS && taken.has(seat); k++) seat = (seat + 1) % SEATS;

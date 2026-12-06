@@ -853,7 +853,7 @@ export class Props {
         heaterPost: heaterPostProto(),
         car: (kind, paint) => carProto(kind, paint),
       },
-      cars: { colors: CAR_COLORS, styleW: STYLE_W, styleWHotel: STYLE_W_HOTEL, rental: RENTAL_COLORS },
+      cars: { colors: CAR_COLORS, styleW: STYLE_W, styleWHotel: STYLE_W_HOTEL, rental: RENTAL_COLORS, padDeck: PAD_DECK },
     };
   }
 

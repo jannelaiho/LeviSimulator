@@ -72,7 +72,8 @@ export interface YardKit {
     heaterPost: Proto;
     car(kind: "car" | "van" | "pickup", paint: THREE.Color): Proto;
   };
-  cars: { colors: string[]; styleW: number[]; styleWHotel: number[]; rental: string[] };
+  /** padDeck: how far the drawn parking pad lies above the ground (m) */
+  cars: { colors: string[]; styleW: number[]; styleWHotel: number[]; rental: string[]; padDeck: number };
   /** extra keep-out circles (x, z, r): sled hill, tour sites */
   keepOut: number[];
   /** door ways and counter queues that stay empty */
@@ -98,6 +99,8 @@ const LIFT_QUEUE_CLEAR = 4;
 /** a parking bay's drawn pad (roads.ts pad): half width along the road, half length out from it (m) */
 const PAD_HW = 1.36,
   PAD_HL = 2.9;
+/** most a parked car's pad may rise from one corner to another (m) */
+const PAD_MAX_DROP = 0.3;
 
 type Theme = "square" | "bar" | "hotel" | "carpark" | "apartments" | "cabin" | "verge";
 type Vig =
@@ -1755,12 +1758,29 @@ class Dresser {
           if (k.q.isOnRoad(px, pz) && lz > -2) fit = false;
         }
       }
+      const yaw = Math.atan2(c.nx, c.nz);
+      // the door ways and counter queues stay empty, and the pad lies flat enough for a parked car
+      if (fit && k.keep.hitBox(c.x, c.z, yaw, PAD_HW, PAD_HL)) fit = false;
+      if (fit) {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (const [lx, lz] of [
+          [-PAD_HW, -PAD_HL],
+          [PAD_HW, -PAD_HL],
+          [-PAD_HW, PAD_HL],
+          [PAD_HW, PAD_HL],
+        ]) {
+          const h = this.y(c.x + c.dx * lx + c.nx * lz, c.z + c.dz * lx + c.nz * lz);
+          lo = Math.min(lo, h);
+          hi = Math.max(hi, h);
+        }
+        if (hi - lo > PAD_MAX_DROP) fit = false;
+      }
       if (!fit) {
         run = 0;
         continue;
       }
       run++;
-      const yaw = Math.atan2(c.nx, c.nz);
       k.parkingBays.push({ x: c.x, z: c.z, dx: c.dx, dz: c.dz, nx: c.nx, nz: c.nz });
       this.addPad(c);
       parked.push([c.x, c.z]);
@@ -1792,9 +1812,14 @@ class Dresser {
         }
         const sh = kind === "car" ? vehicleShape("car", carVariant("#" + pc.getHexString())) : vehicleShape(kind, 1);
         const back = Math.max(0, sh.foot![2] - 2.35);
-        k.put(k.P.car(kind, pc), c.x + c.nx * back, c.z + c.nz * back, yaw + (r() - 0.5) * 0.1, { paint: pc });
+        const px = c.x + c.nx * back,
+          pz = c.z + c.nz * back;
+        // wheels on the drawn pad, and a box with the roof and bonnet heights, as the props' own parked cars
+        k.put(k.P.car(kind, pc), px, pz, yaw + (r() - 0.5) * 0.1, { paint: pc, dy: C2.padDeck });
         k.takeable(kind, true);
-        k.q.addBox(c.x, c.z, 0.95, 2.3, yaw, 1.5);
+        const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
+        const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
+        k.q.addBox(px, pz, 0.95, 2.3, yaw, parkH, parkCk);
         k.avoid.push(c.x, c.z, 3);
         k.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
         n++;

@@ -1,8 +1,7 @@
 {
-  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed.",
+  "about": "Which e2e tests cover which files. Read by affected.mjs (npm run test:affected) and checked by tests/covers-unit.mjs. Paths are from the repository root; one ending in / covers everything under it. A test's own script and the helpers it imports count as covered without being listed. A shared file gets the smoke set plus the few tests listed for it, never a per-test match. A change to run.sh that only adds or removes job lines picks the jobs it adds; any other change to run.sh means the full suite.",
   "smoke": ["sanity", "ios", "touch", "feed", "social"],
   "full": [
-    "game/tests/e2e/run.sh",
     "game/tests/e2e/gate.sh",
     "game/tests/e2e/lib.mjs",
     "game/tests/e2e/preload.mjs",
@@ -15,20 +14,20 @@
     "game/package-lock.json",
     "game/vite.config.ts"
   ],
-  "shared": [
-    "game/src/main.ts",
-    "game/src/net/index.ts",
-    "game/src/net/protocol.ts",
-    "game/src/sim/types.ts",
-    "game/src/ui/screens.ts",
-    "game/worker/room.ts",
-    "game/worker/index.ts",
-    "game/src/flags.ts",
-    "game/src/types.ts",
-    "game/src/features/",
-    "game/index.html",
-    "game/package.json"
-  ],
+  "shared": {
+    "game/src/main.ts": ["flow"],
+    "game/src/net/index.ts": ["pvp", "sledhill-mp"],
+    "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
+    "game/src/sim/types.ts": [],
+    "game/src/ui/screens.ts": [],
+    "game/worker/room.ts": ["pvp", "sledhill-mp"],
+    "game/worker/index.ts": [],
+    "game/src/flags.ts": [],
+    "game/src/types.ts": [],
+    "game/src/features/": [],
+    "game/index.html": [],
+    "game/package.json": []
+  },
   "ignore": [
     "\\.md$",
     "^\\.claude/",
@@ -62,11 +61,26 @@
     "season": ["wxseason"]
   },
   "tests": {
-    "sledhill-run": { "script": "sledhill-run.mjs", "covers": ["game/src/sledhill/"] },
-    "sledhill-tube": { "script": "sledhill-tube.mjs", "covers": ["game/src/sledhill/"] },
-    "sledhill-kids": { "script": "sledhill-kids.mjs", "covers": ["game/src/sledhill/", "game/src/npc/skiers.ts", "game/src/npc/vehicles.ts"] },
-    "sledhill-flow": { "script": "sledhill-flow.mjs", "covers": ["game/src/sledhill/npc.ts", "game/src/sledhill/physics.ts", "game/src/sledhill/site.ts"] },
-    "sledhill-mp": { "script": "sledhill-mp.mjs", "covers": ["game/src/sledhill/wire.ts", "game/src/sledhill/proto.ts", "game/src/net/remotes.ts"] },
+    "sledhill-run": {
+      "script": "sledhill-run.mjs",
+      "covers": ["game/src/sledhill/"]
+    },
+    "sledhill-tube": {
+      "script": "sledhill-tube.mjs",
+      "covers": ["game/src/sledhill/"]
+    },
+    "sledhill-kids": {
+      "script": "sledhill-kids.mjs",
+      "covers": ["game/src/sledhill/", "game/src/npc/skiers.ts", "game/src/npc/vehicles.ts"]
+    },
+    "sledhill-flow": {
+      "script": "sledhill-flow.mjs",
+      "covers": ["game/src/sledhill/npc.ts", "game/src/sledhill/physics.ts", "game/src/sledhill/site.ts"]
+    },
+    "sledhill-mp": {
+      "script": "sledhill-mp.mjs",
+      "covers": ["game/src/sledhill/wire.ts", "game/src/sledhill/proto.ts", "game/src/net/remotes.ts"]
+    },
     "sit": {
       "script": "sit.mjs",
       "covers": [
@@ -78,7 +92,8 @@
         "game/src/player/npcSitSync.ts",
         "game/src/player/npcSitSync.feature.ts",
         "game/src/world/seats.ts",
-        "game/src/minigames/molkky.ts"
+        "game/src/minigames/molkky.ts",
+        "game/src/player/actions.ts"
       ]
     },
     "ride-basic": {
@@ -92,13 +107,22 @@
         "game/src/npc/riders.ts"
       ]
     },
-    "ride-smart": { "script": "ride-smart.mjs", "covers": ["game/src/player/reindeerRide.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"] },
+    "ride-smart": {
+      "script": "ride-smart.mjs",
+      "covers": ["game/src/player/reindeerRide.ts", "game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts"]
+    },
     "ride-ends": {
       "script": "ride-ends.mjs",
       "covers": ["game/src/player/reindeerRide.ts", "game/src/player/rideNow.ts", "game/src/sim/brawl.ts", "game/src/sim/ice.ts"]
     },
-    "ride-herds": { "script": "ride-herds.mjs", "covers": ["game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts", "game/src/player/reindeerRide.ts"] },
-    "ridetch": { "script": "ride-touch.mjs", "covers": ["game/src/player/reindeerRide.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"] },
+    "ride-herds": {
+      "script": "ride-herds.mjs",
+      "covers": ["game/src/npc/reindeer.ts", "game/src/npc/animalNav.ts", "game/src/player/reindeerRide.ts"]
+    },
+    "ridetch": {
+      "script": "ride-touch.mjs",
+      "covers": ["game/src/player/reindeerRide.ts", "game/src/ui/touch.ts", "game/src/ui/touchModes.ts"]
+    },
     "sweepfix": {
       "script": "sweepfix.mjs",
       "covers": [
@@ -114,7 +138,10 @@
         "game/src/sim/xc.ts",
         "game/src/player/xc.ts",
         "game/src/tours/",
-        "game/src/player/promptFade.ts"
+        "game/src/player/promptFade.ts",
+        "game/src/player/actions.ts",
+        "game/src/ui/choiceWheel.ts",
+        "game/src/ui/choiceLayout.ts"
       ]
     },
     "choicewheel": {
@@ -137,12 +164,26 @@
       "script": "bus-torch.mjs",
       "covers": ["game/src/events/join.ts", "game/src/events/joinView.ts", "game/src/scores/", "game/worker/scores.ts"]
     },
-    "social": { "script": "social.mjs", "covers": ["game/src/social/", "game/src/npc/talk.ts", "game/src/player/carry.ts", "game/src/sim/carry.ts"] },
+    "social": {
+      "script": "social.mjs",
+      "covers": [
+        "game/src/social/",
+        "game/src/npc/talk.ts",
+        "game/src/player/carry.ts",
+        "game/src/sim/carry.ts",
+        "game/src/player/actions.ts",
+        "game/src/ui/choiceWheel.ts",
+        "game/src/ui/choiceLayout.ts"
+      ]
+    },
     "meetup": {
       "script": "meetup.mjs",
       "covers": ["game/src/social/meetup.ts", "game/src/sim/vehicle.ts", "game/src/player/phone.ts", "game/src/voice/mutes.ts"]
     },
-    "radio": { "script": "radio.mjs", "covers": ["game/src/radio/", "game/src/audio/"] },
+    "radio": {
+      "script": "radio.mjs",
+      "covers": ["game/src/radio/", "game/src/audio/"]
+    },
     "climb": {
       "script": "climb.mjs",
       "covers": [
@@ -157,11 +198,26 @@
       "script": "climb2-hop.mjs",
       "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/sim/climbShape.ts", "game/src/world/seats.ts"]
     },
-    "climb2-car": { "script": "climb2-car.mjs", "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/drive/"] },
-    "climb2-top": { "script": "climb2-top.mjs", "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/world/roofs.ts"] },
-    "knock": { "script": "knock.mjs", "covers": ["game/src/props/", "game/src/snowman/"] },
-    "clock": { "script": "clock.mjs", "covers": ["game/src/net/worldClock.ts", "game/src/sim/stats.ts", "game/src/sim/vehicle.ts"] },
-    "clock2": { "script": "clock-happenings.mjs", "covers": ["game/src/events/", "game/src/weather/", "game/src/net/worldClock.ts"] },
+    "climb2-car": {
+      "script": "climb2-car.mjs",
+      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/drive/"]
+    },
+    "climb2-top": {
+      "script": "climb2-top.mjs",
+      "covers": ["game/src/player/climb.ts", "game/src/sim/climb.ts", "game/src/world/roofs.ts"]
+    },
+    "knock": {
+      "script": "knock.mjs",
+      "covers": ["game/src/props/", "game/src/snowman/", "game/src/player/actions.ts"]
+    },
+    "clock": {
+      "script": "clock.mjs",
+      "covers": ["game/src/net/worldClock.ts", "game/src/sim/stats.ts", "game/src/sim/vehicle.ts"]
+    },
+    "clock2": {
+      "script": "clock-happenings.mjs",
+      "covers": ["game/src/events/", "game/src/weather/", "game/src/net/worldClock.ts"]
+    },
     "police": {
       "script": "police.mjs",
       "covers": [
@@ -173,7 +229,10 @@
         "game/src/player/brawl.ts"
       ]
     },
-    "pvp": { "script": "pvp.mjs", "covers": ["game/src/combat/", "game/src/sim/brawl.ts", "game/src/player/brawl.ts", "game/src/net/remotes.ts"] },
+    "pvp": {
+      "script": "pvp.mjs",
+      "covers": ["game/src/combat/", "game/src/sim/brawl.ts", "game/src/player/brawl.ts", "game/src/net/remotes.ts"]
+    },
     "hunt": {
       "script": "hunt.mjs",
       "covers": [
@@ -188,8 +247,14 @@
         "game/src/player/forestGlue.ts"
       ]
     },
-    "snowball": { "script": "snowball.mjs", "covers": ["game/src/snowball/", "game/src/player/throwables.ts", "game/src/player/throwArc.ts"] },
-    "jump": { "script": "jump.mjs", "covers": ["game/src/sim/jumpCharge.ts", "game/src/sim/physics.ts", "game/src/player/controls.ts"] },
+    "snowball": {
+      "script": "snowball.mjs",
+      "covers": ["game/src/snowball/", "game/src/player/throwables.ts", "game/src/player/throwArc.ts", "game/src/player/actions.ts"]
+    },
+    "jump": {
+      "script": "jump.mjs",
+      "covers": ["game/src/sim/jumpCharge.ts", "game/src/sim/physics.ts", "game/src/player/controls.ts"]
+    },
     "sanity": {
       "script": "sanity.mjs",
       "covers": [
@@ -205,13 +270,34 @@
       "script": "settings.mjs",
       "covers": ["game/src/ui/audioSettings.ts", "game/src/ui/prefs.ts", "game/src/ui/theme.ts", "game/src/ui/style.css"]
     },
-    "touch": { "script": "touch.mjs", "covers": ["game/src/ui/touch.ts", "game/src/ui/touchModes.ts", "game/src/ui/device.ts"] },
-    "ios": { "script": "ios.mjs", "covers": ["game/src/ui/device.ts", "game/src/render/quality.ts", "game/src/render/budget.ts", "game/src/render/index.ts"] },
-    "flow": { "script": "flow.mjs", "covers": ["game/src/intro/", "game/src/profiles/", "game/src/npc/pedestrians.ts", "game/src/npc/index.ts"] },
-    "title-intro": { "script": "title-intro.mjs", "covers": ["game/src/intro/", "game/src/profiles/"] },
-    "title-hotel": { "script": "title-hotel.mjs", "covers": ["game/src/sim/hotelStart.ts", "game/src/profiles/"] },
-    "conga": { "script": "conga.mjs", "covers": ["game/src/player/conga.ts", "game/src/sim/conga.ts"] },
-    "music": { "script": "conga-music.mjs", "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts"] },
+    "touch": {
+      "script": "touch.mjs",
+      "covers": ["game/src/ui/touch.ts", "game/src/ui/touchModes.ts", "game/src/ui/device.ts"]
+    },
+    "ios": {
+      "script": "ios.mjs",
+      "covers": ["game/src/ui/device.ts", "game/src/render/quality.ts", "game/src/render/budget.ts", "game/src/render/index.ts"]
+    },
+    "flow": {
+      "script": "flow.mjs",
+      "covers": ["game/src/intro/", "game/src/profiles/", "game/src/npc/pedestrians.ts", "game/src/npc/index.ts"]
+    },
+    "title-intro": {
+      "script": "title-intro.mjs",
+      "covers": ["game/src/intro/", "game/src/profiles/"]
+    },
+    "title-hotel": {
+      "script": "title-hotel.mjs",
+      "covers": ["game/src/sim/hotelStart.ts", "game/src/profiles/"]
+    },
+    "conga": {
+      "script": "conga.mjs",
+      "covers": ["game/src/player/conga.ts", "game/src/sim/conga.ts"]
+    },
+    "music": {
+      "script": "conga-music.mjs",
+      "covers": ["game/src/audio/congaMusic.ts", "game/src/audio/engine.ts", "game/src/player/conga.ts"]
+    },
     "shotski": {
       "script": "shotski.mjs",
       "covers": [
@@ -221,12 +307,23 @@
         "game/src/interiors/",
         "game/src/minigames/",
         "game/src/sim/bargames.ts",
-        "game/src/sim/minigames.ts"
+        "game/src/sim/minigames.ts",
+        "game/src/ui/choiceWheel.ts",
+        "game/src/ui/choiceLayout.ts"
       ]
     },
-    "wxseason": { "script": "weather-season.mjs", "covers": ["game/src/weather/", "game/src/season/"] },
-    "voice": { "script": "voice.mjs", "covers": ["game/src/voice/", "game/worker/voice.ts"] },
-    "feed": { "script": "feed.mjs", "covers": ["game/src/player/frostafeed.ts", "game/src/net/feedProto.ts", "game/worker/feed.ts", "game/worker/feedDb.ts"] },
+    "wxseason": {
+      "script": "weather-season.mjs",
+      "covers": ["game/src/weather/", "game/src/season/"]
+    },
+    "voice": {
+      "script": "voice.mjs",
+      "covers": ["game/src/voice/", "game/worker/voice.ts"]
+    },
+    "feed": {
+      "script": "feed.mjs",
+      "covers": ["game/src/player/frostafeed.ts", "game/src/net/feedProto.ts", "game/worker/feed.ts", "game/worker/feedDb.ts", "game/src/player/phone.ts"]
+    },
     "feedtags": {
       "script": "feedtags.mjs",
       "covers": [
@@ -235,13 +332,26 @@
         "game/src/ui/notif.ts",
         "game/src/ui/notifQueue.ts",
         "game/worker/feed.ts",
-        "game/worker/feedDb.ts"
+        "game/worker/feedDb.ts",
+        "game/src/player/phone.ts"
       ]
     },
-    "daily": { "script": "daily.mjs", "covers": ["game/src/daily/", "game/src/achievements/"] },
-    "celeb": { "script": "celeb-arrive.mjs", "covers": ["game/src/events/", "game/src/npc/walls.ts"] },
-    "things": { "script": "things.mjs", "covers": ["game/src/things/", "game/src/player/carry.ts"] },
-    "skirob": { "script": "skirob.mjs", "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts"] },
+    "daily": {
+      "script": "daily.mjs",
+      "covers": ["game/src/daily/", "game/src/achievements/", "game/src/player/phone.ts"]
+    },
+    "celeb": {
+      "script": "celeb-arrive.mjs",
+      "covers": ["game/src/events/", "game/src/npc/walls.ts"]
+    },
+    "things": {
+      "script": "things.mjs",
+      "covers": ["game/src/things/", "game/src/player/carry.ts", "game/src/player/actions.ts", "game/src/ui/choiceWheel.ts", "game/src/ui/choiceLayout.ts"]
+    },
+    "skirob": {
+      "script": "skirob.mjs",
+      "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts", "game/src/player/actions.ts"]
+    },
     "wheels": {
       "script": "wheels.mjs",
       "covers": [

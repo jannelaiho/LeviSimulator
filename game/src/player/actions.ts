@@ -390,6 +390,9 @@ function pick(key: ActionKey, s: SimState, now = performance.now() / 1000): Avai
   return lastPick ? lastPick.e : null;
 }
 
+/** The id of the action the E prompt shows now, or null; allocates nothing, for per-frame checks. */
+export const focusEId = (): string | null => (lastPick && !lastPick.hidden ? lastPick.e.a.id : null);
+
 /** (interact) debug / tests: the action id + label the E prompt currently shows. */
 export function focusE(): { id: string; label: string; stale: boolean } | null {
   return lastPick && !lastPick.hidden ? { id: lastPick.e.a.id, label: lastPick.e.label, stale: lastPick.stale } : null;

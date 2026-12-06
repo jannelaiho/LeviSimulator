@@ -6,7 +6,7 @@
 //    ends on the hotel's roof edge;
 //  - A walks up to a cabin's wall ladder, Space climbs it onto the roof walkway, walking back off the edge at the
 //    ladder climbs down to the ground on the feet.
-// SKIP unless the build has `roofstairs` on (VITE_FLAGS=roofstairs).
+// SKIP in a build with `roofstairs` off (VITE_FLAGS=-roofstairs).
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, exception, finish, shot, skipFlagOff, until, untilNode, watchErrors } from "../lib.mjs";
 

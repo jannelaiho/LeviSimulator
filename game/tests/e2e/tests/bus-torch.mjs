@@ -15,7 +15,31 @@ const torch = await A.evaluate(() => {
 });
 if (check(!!torch, "a torchlight descent is on the plan")) {
   for (const P of [A, B]) await worldTo(P, torch.start - 6);
+  // a spot by the top with nothing lying at your feet: a found item there takes E first, by design (src/loot, which
+  // stocks the spots around the player: go there first, then look)
   await tp(A, torch.x + 3, torch.z + 3, 0);
+  await until(A, () => {
+    const l = window.__levi.loot;
+    return !l || l.debug().spots > 0;
+  });
+  await A.waitForTimeout(800);
+  const spot = await A.evaluate(({ x, z }) => {
+    // the torch is offered within 30 m of the top: of a ring of spots there, the one furthest from any find (a
+    // player put on the slope slides a few metres before stopping)
+    const items = window.__levi.loot?.debug().list ?? [];
+    let best = [x + 3, z + 3],
+      bd = -1;
+    for (const r of [4, 8, 12])
+      for (let k = 0; k < 8; k++) {
+        const px = x + r * Math.cos((k * Math.PI) / 4),
+          pz = z + r * Math.sin((k * Math.PI) / 4);
+        let d = Infinity;
+        for (const q of items) d = Math.min(d, Math.hypot(q.x - px, q.z - pz));
+        if (d > bd) (bd = d), (best = [px, pz]);
+      }
+    return best;
+  }, torch);
+  await tp(A, spot[0], spot[1], 0);
   await tp(B, torch.x + 8, torch.z + 8, Math.PI * 0.75);
   await A.waitForTimeout(1200);
   const pr = await prompt(A);

@@ -12,6 +12,7 @@
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { CA, type ClimbAct } from "../sim/climb";
+import { CK, type ClimbShape } from "../sim/climbShape";
 
 export const CLIMB_TAG = 0x700000;
 export const CLIMB_TAG_MASK = 0xf00000;
@@ -46,14 +47,18 @@ export function climbFromWire(v: number): ClimbWire | null {
   return { k: (v & 7) - 1, u: ((v >> 3) & 63) / 63, rel: ((v >> 9) & 127) / 10, on: (v & (1 << 16)) !== 0, fail: (v & (1 << 17)) !== 0 };
 }
 
+/** ladder limb cycle per metre climbed: a hand and the opposite foot up a 0.3 m rung each half cycle */
+const LADDER_CYCLE = Math.PI / 0.3;
+
 const sm = (u: number): number => u * u * (3 - 2 * u);
 const cl = (u: number): number => (u < 0 ? 0 : u > 1 ? 1 : u);
 
 /**
  * Pose for act k at progress u (0..1), the edge rel m above the feet. Writes the joints it owns over whatever
- * the walk / jump pose set. Returns the smoothing rate.
+ * the walk / jump pose set. On a ladder the limbs follow the feet's height y, so they stop when the climber does.
+ * Returns the smoothing rate.
  */
-export function climbPose(t: Pose, k: number, u: number, rel: number, time: number, drunk: number, fail: boolean): number {
+export function climbPose(t: Pose, k: number, u: number, rel: number, time: number, drunk: number, fail: boolean, y = 0): number {
   t.rootX = t.rootZ = 0;
   t.rootYaw = 0;
   t.skis = t.skis === 1 ? 2 : t.skis; // skis never on the feet up a wall: slung over the shoulder
@@ -162,7 +167,7 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
     }
     case CA.ladder: {
       // hand over hand, the opposite foot stepping up a rung with each hand
-      const c = Math.sin(time * 7);
+      const c = Math.sin(y * LADDER_CYCLE);
       t.crouch = 0;
       t.torsoPitch = 0.06;
       t.headPitch = -0.3;
@@ -199,22 +204,70 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
 
 /** Local avatar: pose from the sim act. */
 export function climbPoseLocal(t: Pose, a: ClimbAct, feetY: number, time: number, drunk: number): number {
-  return climbPose(t, a.k, a.k === CA.hang ? 0 : Math.min(1, a.t / a.dur), a.ey - feetY, time, drunk, !!a.fail);
+  return climbPose(t, a.k, a.k === CA.hang ? 0 : Math.min(1, a.t / a.dur), a.ey - feetY, time, drunk, !!a.fail, feetY);
+}
+
+/** What a remote player's hang is looked up in: World.climbShapes. */
+export interface LadderLookup {
+  climbShapes?(x: number, z: number, r: number, out: ClimbShape[]): number;
+}
+const near: ClimbShape[] = [];
+
+/**
+ * Is a hang at feet (x, y, z) on a wall ladder? The wire sends a ladder climb as a hang (no room for its own act
+ * kind), and every client places the ladders the same way, so the shapes here say which hangs are ladders.
+ */
+export function hangOnLadder(w: LadderLookup, x: number, y: number, z: number): boolean {
+  const n = w.climbShapes ? w.climbShapes(x, z, 1, near) : 0;
+  for (let i = 0; i < n; i++) {
+    const sh = near[i];
+    if (sh.ck !== CK.ladder) continue;
+    // local z is the wall's outward normal (s, c); the climber's feet are a little out from the rails
+    const dx = x - sh.x,
+      dz = z - sh.z;
+    const across = dx * sh.c - dz * sh.s,
+      out = dx * sh.s + dz * sh.c;
+    if (Math.abs(across) < sh.hw + 0.3 && out > -0.3 && out < 1 && y > sh.base - 0.5 && y < sh.base + sh.h + 0.5) return true;
+  }
+  return false;
 }
 
 /** typical act lengths (s) for remote players: progress runs on our clock between the 10 Hz samples */
 const DUR = [0.5, 0.75, 1, 0.95, 0.6, 0.3, 0.5];
-const rem = new Map<number, { k: number; u: number }>();
+const rem = new Map<number, { k: number; u: number; ladder: boolean }>();
 
-/** Remote player: pose from the wire code (vcol). Returns the smoothing rate, or null when not climbing. */
-export function remoteClimbPose(id: number, vcol: number, t: Pose, time: number, dt: number, drunk: number): number | null {
+/**
+ * Remote player: pose from the wire code (vcol), the feet at (x, y, z). A hang on a wall ladder is drawn climbing
+ * it. Returns the smoothing rate, or null when not climbing.
+ */
+export function remoteClimbPose(
+  id: number,
+  vcol: number,
+  t: Pose,
+  time: number,
+  dt: number,
+  drunk: number,
+  world: LadderLookup,
+  x: number,
+  y: number,
+  z: number,
+): number | null {
   const w = climbFromWire(vcol);
   if (!w || w.k < 0) {
     rem.delete(id);
     return null;
   }
   let r = rem.get(id);
-  if (!r || r.k !== w.k) rem.set(id, (r = { k: w.k, u: w.u }));
+  if (!r || r.k !== w.k) rem.set(id, (r = { k: w.k, u: w.u, ladder: false }));
+  // until it is found to be one (the first samples may come before they are on the ladder's line)
+  if (w.k === CA.hang && !r.ladder) r.ladder = hangOnLadder(world, x, y, z);
+  if (r.ladder) return climbPose(t, CA.ladder, 0, w.rel, time, drunk, w.fail, y);
   r.u = Math.min(1, Math.max(r.u + dt / (DUR[w.k] ?? 0.6), w.u));
   return climbPose(t, w.k, r.u, w.rel, time, drunk, w.fail);
+}
+
+/** A remote player's climb as last drawn (for tests): the act kind, CA.ladder for a hang on a ladder; -1 if none. */
+export function remoteClimbKind(id: number): number {
+  const r = rem.get(id);
+  return !r ? -1 : r.ladder ? CA.ladder : r.k;
 }

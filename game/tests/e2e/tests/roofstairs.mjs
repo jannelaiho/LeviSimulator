@@ -1,7 +1,7 @@
 // (roofstairs) Roof stairs and ladders, two players in one room:
 //  - A walks up the stair tower on the player's hotel with W (the test only turns the camera at each landing), flight
 //    by flight to the top landing, over the bridge and onto the roof: the feet end at the roof's height, up on it;
-//  - B draws A up there at that height (positions sync; no protocol change);
+//  - B draws A up there at that height (positions sync; no protocol change), and climbing a ladder (sent as a hang);
 //  - A walks up to a cabin's wall ladder, Space climbs it onto the roof walkway, walking back off the edge at the
 //    ladder climbs down to the ground on the feet;
 //  - and up a plain wall ladder (the way up where no stair or roof ladder fits) onto the roof's edge.
@@ -150,6 +150,9 @@ try {
     const onLadder = await until(A, () => window.__levi.state.player.clm?.k === 7, null, 3000);
     await A.keyboard.up("KeyW");
     check(!!onLadder, "Space at the ladder climbs it");
+    // B gets it as a hang (the wire has no ladder act) and draws A climbing the ladder, as A sees it
+    const seenClimbing = await untilNode(() => B.evaluate((id) => window.__leviNet.remotes.map.get(id)?.climbKind === 7, idA), 6000, 100);
+    check(!!seenClimbing, "B draws A climbing the ladder, not hanging");
     const atop = await until(
       A,
       (y) => {

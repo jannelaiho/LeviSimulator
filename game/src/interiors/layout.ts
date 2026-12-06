@@ -7,6 +7,8 @@
  * south wall (+z) and the player spawns just inside facing north (-z, yaw 0).
  * Prop yaw: rotation about +y of an object whose front faces -z (yaw PI = faces south, -PI/2 = east).
  */
+import { faceCounters } from "./counterFaces";
+import type { InteractionSpot } from "../world/spots";
 import { arena } from "./arena";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
 import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
@@ -118,6 +120,8 @@ export interface Point {
   label: string;
   /** for "lift": target position + yaw */
   to?: { x: number; z: number; yaw: number };
+  /** a counter's or machine's customer side, when the room's solids show it (counterFaces.ts) */
+  spot?: InteractionSpot;
 }
 export type SpotAct =
   | "staff"
@@ -396,6 +400,7 @@ export function makeLayout(inp: LayoutInput): InteriorLayout {
   const style = inp.style ?? venueStyle(inp.kind, inp.name);
   const lay = makeLayoutKind({ ...inp, style });
   lay.style = style;
+  faceCounters(lay);
   return lay;
 }
 

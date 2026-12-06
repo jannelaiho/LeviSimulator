@@ -95,7 +95,8 @@ html.phone .rwheel.choice.show{transform:none}
 html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw - 120px)}
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}
-html.choice-open .nt-ban{visibility:hidden}
+html.choice-open .nt-ban,html.choice-open .ui .toasts{visibility:hidden}
+html.choice-open:not(.touch) .ui .hud-prompt{top:var(--choice-below,auto)!important;bottom:auto!important}
 html.touch.choice-open .ui .hud-tl{visibility:hidden}
 `;
 
@@ -105,6 +106,8 @@ const HUB = 0.5;
 const DESKTOP_MAX = 480;
 const PROMPT_ROOM = 190;
 const TOP_ROOM = 16;
+/** desktop: between the wheel's lower edge and the speaker's line */
+const PROMPT_GAP = 12;
 /** a wheel of two or three choices lights its slot, not half the screen */
 const HIGHLIGHT_MAX_DEG = 90;
 /** touch: the speaker's line sits below the wheel, at the bottom edge (the buttons are hidden while it is open) */
@@ -419,6 +422,8 @@ export class ChoiceWheel {
         ry: (d * (1 + HUB)) / 4,
         top: Math.min(vh / 2, TOP_ROOM + d / 2 + Math.max(0, (vh - PROMPT_ROOM - TOP_ROOM - d) / 2)),
       };
+      // the speaker's line hangs from the wheel's lower edge, so however many lines it wraps to it never covers the wheel
+      document.documentElement.style.setProperty("--choice-below", `${Math.round(g.top! + d / 2 + PROMPT_GAP)}px`);
     }
     this.geo = g;
     this.sizeSlots();

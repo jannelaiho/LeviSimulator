@@ -2,9 +2,11 @@
 // (src/player/actions.ts available / holdAlt), driven through the real prompt and key state machine: the target's
 // own hold, a pick-up and the competing target beside it (a log for the fire by a door or a bench) all come before
 // it; it is Hold E where nothing else wants it; where it takes E itself, Hold E stays with the hold it outranked
-// (pack a big snowball, roll a snowman), and that hold runs and is released like its own.
+// (pack a big snowball, roll a snowman), and that hold runs and is released like its own. The same for the fireworks
+// sparkler and a rocket in the pocket, and the game's own registrations of all three carry the ambient flag.
 //   node tests/holdrank-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -205,6 +207,65 @@ scene([lie], () => {
   ok(p === "E: Lie down", `nothing else: E lies down (${p})`);
   ok(press(0.1) === "tap lie", "nothing else: a tap lies down");
 });
+
+// 11. a happening on offer (a bet, a vote) with nothing beside it: the lie-down is still Hold E
+const bet = { id: "event:bet", priority: PRIORITY.event, label: () => "Place a bet", run: tapOf("bet") };
+scene([lie, bet], () => {
+  const p = prompt();
+  ok(p === "E: Place a bet · Hold E: Lie down", `a happening: the lie-down is Hold E (${p})`);
+  ok(press(HOLD_S + 0.2) === "tap lie", "a happening: holding E lies down");
+});
+
+// 12. the fireworks sparkler and a rocket in your pocket are about nothing in front of you either: by a fire with a log
+// they leave Hold E to the log, at the door alone they are Hold E, and with nothing else they are E
+const sparkler = { id: "join:sparkler", priority: PRIORITY.event - 20, minor: true, ambient: true, label: () => "Light a sparkler", run: tapOf("sparkler") };
+const rocket = {
+  id: "season:rocket-light",
+  priority: PRIORITY.event - 15,
+  minor: true,
+  ambient: true,
+  label: () => "Light a rocket (3 left)",
+  run: tapOf("rocket"),
+};
+for (const [amb, name] of [
+  [sparkler, "Light a sparkler"],
+  [rocket, "Light a rocket (3 left)"],
+]) {
+  scene([amb, door, feed], () => {
+    const p = prompt();
+    ok(p === "E: Enter Bistro · Hold E: Throw the log on the fire", `${amb.id}, door + fire: the log is Hold E (${p})`);
+    ok(press(HOLD_S + 0.2) === "tap feed", `${amb.id}, door + fire: holding E throws the log`);
+  });
+  scene([amb, bench, feed], () => {
+    const p = prompt();
+    ok(p === "E: Sit down · Hold E: Throw the log on the fire", `${amb.id}, bench + fire: the log is Hold E (${p})`);
+  });
+  scene([amb, door], () => {
+    const p = prompt();
+    ok(p === `E: Enter Bistro · Hold E: ${name}`, `${amb.id}, door alone: it is Hold E (${p})`);
+  });
+  scene([amb], () => {
+    const p = prompt();
+    ok(p === `E: ${name}`, `${amb.id} alone: it is E (${p})`);
+  });
+}
+// all three ambient at once (fireworks under the aurora, rockets in the pocket): the log still wins Hold E
+scene([lie, sparkler, rocket, door, feed], () => {
+  const p = prompt();
+  ok(p === "E: Enter Bistro · Hold E: Throw the log on the fire", `lie-down + sparkler + rocket, door + fire: the log is Hold E (${p})`);
+});
+
+// 13. the game's own registrations carry the flag the cases above stand in for
+for (const [file, id] of [
+  ["src/events/join.ts", "join:aurora-lie"],
+  ["src/events/join.ts", "join:sparkler"],
+  ["src/season/mount.ts", "season:rocket-light"],
+]) {
+  const src = readFileSync(file, "utf8");
+  const at = src.indexOf(`id: "${id}"`);
+  const block = at < 0 ? "" : src.slice(at, src.indexOf("label:", at));
+  ok(/\bambient: true\b/.test(block), `${id} (${file}) is flagged ambient`);
+}
 
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

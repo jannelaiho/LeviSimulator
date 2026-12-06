@@ -21,7 +21,6 @@ import { RIDE_ENABLED } from "../flags";
 import { CLIMB_ENABLED } from "../flags";
 import { SEASON_ENABLED } from "../flags";
 import { TUIKKU_ENABLED } from "../flags";
-import { SOCIAL_ENABLED } from "../flags";
 import { SKIROB_ENABLED } from "../flags";
 import { VOICE_ENABLED } from "../flags";
 import { CARDS_ENABLED } from "../flags";
@@ -555,7 +554,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Whatever you give",
     how: "Hold E on a person: talk menu",
-    on: SOCIAL_ENABLED,
   },
   {
     id: "frosta",

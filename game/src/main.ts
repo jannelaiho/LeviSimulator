@@ -185,7 +185,6 @@ async function main(): Promise<void> {
   const input: SimInput = { forward: 0, right: 0, run: false, jump: false, camYaw: 0 };
   let playing = false;
   let introPlaying = false;
-  /** the counter wheel of a venue without an interior is up */
   const prev = { x: 0, y: 0, z: 0 };
   /** something covers the game: touch buttons and the mic chip step aside */
   const overlayOpen = (): boolean => choice.isOpen || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || !!host.maybe("things")?.boardOpen;

@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import type { LiftData, LiftType, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { GlowMap, type LightSource } from "./lights";
+import type { GlowMap, LightSource } from "./lights";
 
 const STEP = 2; // resample spacing of cable lines (m)
 

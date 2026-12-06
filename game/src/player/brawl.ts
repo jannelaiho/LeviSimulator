@@ -14,7 +14,7 @@
  */
 import * as THREE from "three";
 import { playFx } from "../npc/fightfx";
-import { type Command, type SimState, type SwingKind } from "../sim";
+import type { Command, SimState, SwingKind } from "../sim";
 import type { NpcSystem } from "../npc";
 import type { World } from "../types";
 import type { Net } from "../net";

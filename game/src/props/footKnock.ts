@@ -25,7 +25,7 @@
  * Multiplayer: every knock / collapse on this client (cars, skis, guns, feet…: PropPhysics.knockListeners) is relayed
  * (src/props/knockNet.ts), and remote ones are replayed here. No worker change.
  */
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";

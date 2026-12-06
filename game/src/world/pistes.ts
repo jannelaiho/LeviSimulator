@@ -3,7 +3,7 @@ import { SKIFUN_ENABLED } from "../flags";
 import * as THREE from "three";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
-import { GlowMap, type LightSource, haloPoints } from "./lights";
+import { type GlowMap, type LightSource, haloPoints } from "./lights";
 import { polylineLength, walkPolyline } from "./util";
 
 /** (audit) the brightest-lit runs (levi.fi: G.2 Levi Black, W.2, W.3 and the Front Slopes) */

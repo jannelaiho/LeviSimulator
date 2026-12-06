@@ -24,7 +24,7 @@ import { newPose, type Look, type Pose } from "../npc/rig";
 import { crashPose, idlePose, stridePhase, walkPose } from "../npc/anim";
 import { tossPose } from "../player/throwables";
 import type { Places } from "../events/places";
-import { FORT_D, Forts } from "./forts";
+import { FORT_D, type Forts } from "./forts";
 import { H, SMALL, stepBall } from "./balls";
 
 export const TEAM_NAMES = ["Red", "Blue"] as const;

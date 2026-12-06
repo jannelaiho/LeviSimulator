@@ -9,7 +9,7 @@
  * fun and energy. InteriorSystem calls frame() after it has placed the indoor camera.
  */
 import { lookDelta } from "../ui/prefs"; // (settings)
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { Command, SimState } from "../sim/types";
 import { registerAction, PRIORITY } from "../player/actions";
 import type { CameraRig } from "../player/cameraRig";

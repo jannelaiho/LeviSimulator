@@ -7,7 +7,7 @@
 import type { World } from "../types";
 import { LOW_END } from "../ui/device";
 import { buildMapData, type MapData } from "./mapData";
-import { makeRelief, paintTile } from "./mapPaint";
+import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
 import { pickBand } from "./mapMath";
 
 /** metres per tile pixel of each band, finest first */
@@ -145,6 +145,27 @@ export class MapTiles {
       this.used[i] = 0;
     }
   }
+
+  /** the palette the tiles are drawn in */
+  get night(): boolean {
+    return PAL.night;
+  }
+
+  /**
+   * Switch the palette. Every tile is dropped and redrawn on demand into the canvases it already has (no new memory;
+   * the views borrow the coarsest band for the first frames), and the hill shading is redone in the new colours.
+   */
+  setNight(night: boolean): void {
+    if (night === PAL.night) return;
+    setMapNight(night);
+    this.relief = null;
+    this.keys.fill(-1);
+    this.used.fill(0);
+    this.epoch++;
+  }
+
+  /** bumped by every palette switch, so an open view knows to redraw its base */
+  epoch = 0;
 
   /** tiles held right now */
   get held(): number {

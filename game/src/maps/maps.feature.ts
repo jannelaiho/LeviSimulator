@@ -2,15 +2,18 @@
  * Wires the reworked maps (built in main.ts in place of the old ones) to the rest of the game: the target the
  * arrow follows, the map waypoint (the "Show on map" slot of src/events, cleared on arrival), other players,
  * ATMs, the teleport hotspots (src/maps/hotspots.ts, refused and recharged by src/sim/hop.ts), a teleport to
- * anywhere in debug builds, and the debug handle window.__levi.maps. With the flag off, none of it is built.
+ * anywhere in debug builds, and the day and night palettes, and the debug handle
+ * window.__levi.maps. With the flag off, none of it is built.
  */
 import { defineFeature } from "../features/context";
 import { MAPREWORK_ENABLED, XC_ENABLED } from "../flags";
+import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
 import { xcNet } from "../sim/xcTrack";
 import { freeSpotNear } from "../social/freeSpot";
 import { hotspotsOf } from "./hotspots";
-import { waitText } from "./mapMath";
+import { mapNight, waitText } from "./mapMath";
+import { mapTiles } from "./tiles";
 import type { BigMap } from "./bigMap";
 import type { MiniMap } from "./miniMap";
 import type { Place } from "./mapData";
@@ -111,6 +114,16 @@ export default defineFeature(
         ctx.ui.toggleMap(false);
         ctx.rig.snap();
       };
+
+      // the palette follows the sky; never under an open big map, and the minimap cross-fades
+      const tiles = mapTiles(ctx.world);
+      ctx.onFrame("afterNpcs", (fr) => {
+        if (!fr.playing || big.isOpen) return;
+        const night = mapNight((((fr.state.time % 1440) + 1440) % 1440) / 60, weather.dayLen ?? 0);
+        if (night === tiles.night) return;
+        mini.crossFade();
+        tiles.setNight(night);
+      });
 
       ctx.debug("maps", { big, mini, hotspots: big.hotspots });
     },

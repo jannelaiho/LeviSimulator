@@ -161,6 +161,15 @@ export function pickBand(bands: readonly number[], devMpp: number): number {
 /** Tile index range covering [a, b) metres with tiles of `span` metres starting at `origin`. */
 export const tileFrom = (a: number, origin: number, span: number): number => Math.floor((a - origin) / span);
 
+/**
+ * Whether the maps wear the night palette at this game hour: when the sky is dark, as src/world/sky.ts draws it.
+ * In midwinter that is outside about 8:45–15:15; dayLen (0..1, src/render/weather.ts) widens the light hours in spring.
+ */
+export function mapNight(hour: number, dayLen = 0): boolean {
+  const h = ((hour % 24) + 24) % 24;
+  return Math.abs(h - 12) > Math.max(3.25, 3.4 + 6 * dayLen);
+}
+
 /** A short wait as m:ss, rounded up (seconds, for the teleport's recharge on the map card). */
 export function waitText(sec: number): string {
   const t = Math.max(0, Math.ceil(sec));

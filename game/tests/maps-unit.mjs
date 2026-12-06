@@ -38,6 +38,7 @@ const {
   pickBand,
   buildMapData,
   stopShown,
+  mapNight,
   waitText,
   hotspotsOf,
   hotspotNear,
@@ -190,6 +191,12 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
   );
   ok(d.stations.length === f.lifts.length * 4, "two stations per lift");
 }
+
+// ---- the night palette follows the sky
+ok(!mapNight(12) && !mapNight(9) && !mapNight(15), "midwinter: the day palette from about nine to three");
+ok(mapNight(8) && mapNight(16) && mapNight(22) && mapNight(2), "midwinter: the night palette before eight and after four");
+ok(mapNight(-2) === mapNight(22) && mapNight(36) === mapNight(12), "any hour wraps round the day");
+ok(!mapNight(7, 0.5) && !mapNight(17, 0.5) && mapNight(23, 1), "spring days keep the day palette longer, but not round the clock");
 
 // ---- the recharge as m:ss
 ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:01" && waitText(-3) === "0:00", "a wait reads as m:ss, rounded up");

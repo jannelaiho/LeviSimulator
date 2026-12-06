@@ -146,6 +146,10 @@ export class BigMap {
   private cardHop: HTMLElement;
   private hopText = "";
   private hopAt = 0;
+  /** place-name widths in CSS px (the font never changes), so a drag or a pinch measures nothing */
+  private nameW = new Map<string, number>();
+  /** the same for the happenings' names, in their own font */
+  private eventW = new Map<string, number>();
   private wpBtn: HTMLButtonElement;
   private tpBtn: HTMLButtonElement;
   private scaleEl: HTMLDivElement;
@@ -360,6 +364,8 @@ export class BigMap {
     this.overlay.classList.remove("show");
     this.drop(-1);
     this.tiles.trim();
+    // happenings and pings come and go: their widths are kept only while the map is open
+    this.eventW.clear();
   }
 
   /** Called every frame while open: draws what changed. */
@@ -515,7 +521,11 @@ export class BigMap {
         const kind = this.hitKind[i];
         if (kind !== "home" && kind !== "hop" && v.mpp > NAME_MPP) continue;
         const name = this.hitName[i];
-        const w = c.measureText(name).width / pr;
+        let w = this.nameW.get(name);
+        if (w === undefined) {
+          w = c.measureText(name).width / pr;
+          this.nameW.set(name, w);
+        }
         const x = this.hitX[i],
           y = this.hitY[i];
         const off = r / pr + 3;
@@ -579,7 +589,11 @@ export class BigMap {
       if (v.mpp > 1.4) continue;
       const sx = x / pr,
         sy = y / pr;
-      const w = c.measureText(m.label).width / pr;
+      let w = this.eventW.get(m.label);
+      if (w === undefined) {
+        w = c.measureText(m.label).width / pr;
+        this.eventW.set(m.label, w);
+      }
       if (this.dynBoxes.place(sx + 8, sy - 8, sx + 10 + w, sy + 8)) haloText(c, m.label, x + 9 * pr, y, PAL.text, 3 * pr);
     }
 

@@ -75,8 +75,10 @@ export class MiniMap {
   private zoom = DEFAULT_ZOOM;
   private allowed = false;
   private t = REDRAW;
-  /** phones: seconds until the next look at what is beside it */
-  private placeT = 0;
+  /** phones: what is beside it may have moved (a resize, the touch layout or the clock plate changed) */
+  private placeDirty = true;
+  /** phones: watching the touch buttons and the clock plate, once they exist */
+  private watching = false;
   private zoomT = 0;
   private me = { x: 0, z: 0, yaw: 0, inside: false };
   private copCar = { on: false, x: 0, z: 0 };
@@ -213,11 +215,11 @@ export class MiniMap {
     if (this.root.classList.contains("hid") === show) this.root.classList.toggle("hid", !show);
     if (this.zoomT > 0 && (this.zoomT -= dt) <= 0) this.zoomTag.classList.remove("show");
     if (!show) {
-      this.placeT = 0;
+      this.placeDirty = true;
       return;
     }
-    if (PHONE && (this.placeT -= dt) <= 0) {
-      this.placeT = 0.25;
+    if (PHONE && this.placeDirty) {
+      this.placeDirty = false;
       this.placeOnPhone();
     }
     this.t += dt;
@@ -235,6 +237,9 @@ export class MiniMap {
   private placeOnPhone(): void {
     const ui = this.root.parentElement;
     if (!ui) return;
+    if (!this.watching) this.watch(ui);
+    // the touch layout is not built yet: look again next frame
+    if (!this.watching) this.placeDirty = true;
     const o = ui.getBoundingClientRect();
     let right = 0;
     const tl = ui.querySelector<HTMLElement>(".hud-tl");
@@ -246,6 +251,28 @@ export class MiniMap {
     }
     const left = `${Math.round(Math.max(16, right + 8))}px`;
     if (this.root.style.left !== left) this.root.style.left = left;
+  }
+
+  /** Phones: place again only when something beside it changes, not every frame. */
+  private watch(ui: HTMLElement): void {
+    const tc = document.querySelector<HTMLElement>(".tc");
+    const tl = ui.querySelector<HTMLElement>(".hud-tl");
+    if (!tc || !tl) return;
+    this.watching = true;
+    const dirty = () => {
+      this.placeDirty = true;
+    };
+    addEventListener("resize", dirty);
+    addEventListener("orientationchange", dirty);
+    new ResizeObserver(dirty).observe(tl);
+    // the touch mode (data-m) and the mode buttons coming and going (talk, radio): not every button press
+    new MutationObserver((list) => {
+      for (const m of list)
+        if (m.attributeName === "data-m" || (m.target as Element).classList?.contains("x3")) {
+          this.placeDirty = true;
+          return;
+        }
+    }).observe(tc, { attributes: true, subtree: true, attributeFilter: ["data-m", "class"] });
   }
 
   /** Where the local player is outdoors: the car they drive, the door of where they are inside, else on foot. */

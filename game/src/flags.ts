@@ -68,8 +68,6 @@ export const SCORES_ENABLED: boolean = true;
 export const SOCIAL_ENABLED: boolean = true;
 /** Snowballs anywhere (scoop, throw, splats, reactions) and the Lumisota snowball fight. */
 export const SNOWBALL_ENABLED: boolean = true;
-/** Knocking street props over on foot (src/props/footKnock.ts) and building snowmen (src/snowman). */
-export const KNOCK_ENABLED: boolean = true;
 /** The sled hill (src/sledhill): toboggans, snow tubes, NPC sledders, the speed trap. */
 export const SLEDHILL_ENABLED: boolean = true;
 /** Day trips: husky safari, reindeer sleigh ride, guided snowmobile safari, aurora hunt (src/tours). */

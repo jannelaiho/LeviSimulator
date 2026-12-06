@@ -113,6 +113,29 @@ function walkRound(B, walls, at) {
     }
   return { inWall, fastest, n };
 }
+/** Distance from (x, z) to the nearest building footprint, every building checked (negative inside one). */
+function wallDist(buildings, x, z) {
+  let best = Infinity;
+  for (const b of buildings) {
+    const P = b.points;
+    let inside = false,
+      d = Infinity;
+    for (let k = 0, j = P.length - 1; k < P.length; j = k++) {
+      const [ax, az] = P[j],
+        [bx, bz] = P[k];
+      if (bz > z !== az > z && x < ((ax - bx) * (z - bz)) / (az - bz) + bx) inside = !inside;
+      const dx = bx - ax,
+        dz = bz - az,
+        l2 = dx * dx + dz * dz;
+      const t = l2 > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+      d = Math.min(d, Math.hypot(ax + dx * t - x, az + dz * t - z));
+    }
+    best = Math.min(best, inside ? -d : d);
+  }
+  return best;
+}
+/** Room a stop needs: the standing ring, or a member easing out of it into the file, plus a body (barWalk.ts STOP_CLEAR). */
+const STOP_ROOM = 4.05;
 const where = (l) =>
   l
     .slice(0, 4)
@@ -158,8 +181,8 @@ const where = (l) =>
   ]);
   const walls = new M.Walls(world);
   ok(
-    B.stops.every((s) => walls.blocked(s[0], s[1], 2) < 0),
-    `each stop is clear of the buildings (${B.stops.map((s) => s.map((v) => v.toFixed(1)).join(",")).join(" ")})`,
+    B.stops.every((s) => wallDist(world.features.buildings, s[0], s[1]) >= STOP_ROOM),
+    `each stop has ${STOP_ROOM} m clear of the buildings all round (${B.stops.map((s) => s.map((v) => v.toFixed(1)).join(",")).join(" ")})`,
   );
   ok(
     B.legs.every((l) => l.pts.some((p) => Math.abs(p[1]) < 0.01 && p[0] > 20 && p[0] < 60)),
@@ -243,6 +266,11 @@ const where = (l) =>
   ok(
     B.stops.every((s, i) => Math.hypot(s[0] - places.barRoute[i][0], s[1] - places.barRoute[i][1]) < 12),
     "each stop is near its bar's door",
+  );
+  const room = B.stops.map((s) => wallDist(f.buildings, s[0], s[1]));
+  ok(
+    room.every((d) => d >= STOP_ROOM),
+    `each stop has ${STOP_ROOM} m clear of the buildings all round (nearest wall ${Math.min(...room).toFixed(2)} m)`,
   );
   const r = walkRound(B, walls, (t, i, o) => M.barMember(B, 0, t, i, o));
   ok(

@@ -247,6 +247,11 @@ const RIVAL_NEAR = 4;
 /** the shown pick counts this × as near (no flip-flop between two targets at about the same spot) */
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
+/** a plain loop: arbitrate runs every frame */
+function hasAction(cand: { e: Avail }[], id: string): boolean {
+  for (const q of cand) if (q.e.a.id === id) return true;
+  return false;
+}
 
 function targetCost(e: Avail, s: SimState): { c: number; d: number; x: number; z: number; faced: boolean } | null {
   if (!e.label || !e.a.at) return null;
@@ -289,6 +294,9 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   // (freeze) a reindeer you can ride: riding it beats talking to it (social's talk picks the faced one of the herd, the
   // ride the nearest, so either could be cheaper; talk stays the Hold E rival)
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  // "Bum a cigarette" is the more specific ask of the same person as "Talk to" and keeps talk's Hold E menu. Their costs
+  // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
+  if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;
   // Someone asking you for a cigarette waits for your answer, so E answers them: a parked car or a passer-by you faced
   // took E and the asker gave up. A door you face or walk into still wins (they ask near bar doors, and E there should
   // take you in); giving is then the Hold E rival.

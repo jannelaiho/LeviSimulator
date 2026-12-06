@@ -43,6 +43,8 @@ ONLY="sanity|ios|touch|feed|social|police" npm run test:e2e -- http://127.0.0.1:
 ```
 
 - `ONLY` is a regular expression over test names; add the touched-area tests to the smoke set.
+- On a machine shared with other agents, run it through the gate so the whole run takes one slot:
+  `sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:8787 3`. One-off look scripts go through it too.
 - The last argument is the number of parallel browsers. Use 2 or 3 on a shared or busy machine. More is not
   faster once the machine is loaded, and load is the main cause of false failures.
 - The run ends with `SUITE OK` or `SUITE FAILED: …`. Per-test logs are in `tests/e2e/out/<test>.log`,

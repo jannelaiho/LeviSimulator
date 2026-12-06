@@ -32,7 +32,10 @@ Things to know before changing code:
 - **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
   other players. Append; never renumber.
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
-- **Debug handles** for tests live on `window.__levi`, `window.__leviNet` and `window.__leviQuests`.
+- **Debug handles** for tests live on `window.__levi` (state, commands, world, npcs and most systems),
+  `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.
+- **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
+  features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 
 ## Never do these
 
@@ -104,10 +107,21 @@ If your change alters behaviour a test asserts, update the test in the same pull
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
 until it passes.
 
-Headless browsers are heavy on this game. Launch Chromium with
-`--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS, use `&lowgfx=1` unless you are judging
-looks, run one browser per script and at most a few scripts at a time, and always close what you opened.
-Prove logic with a unit test where that shows the same thing.
+Headless browsers are heavy on this game, and several agents may share one machine:
+
+- **Start every script that opens a browser through the gate:** `sh tests/e2e/gate.sh node my-look.mjs`. It
+  waits for one of a few machine-wide slots. The suite runner counts as one script; give it 2 or 3 workers.
+- Launch Chromium with `--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS; without them it
+  renders on the CPU.
+- Use `&lowgfx=1` unless you are judging looks. One browser per script; a multiplayer look opens its two or
+  three clients in that one browser. Always close it, and check nothing of yours is left running.
+- Test a frozen build (`npx vite build --outDir <your own directory>`), never a hot-reloading dev server and
+  never another checkout's `dist`.
+- Prove logic with a unit test where that shows the same thing.
+
+**Waiting on background work:** wait on a process id (`while kill -0 $PID`) or a marker line in a log, always
+with a time limit. Never loop on `pgrep -f <pattern>`: the loop's own command line matches the pattern and
+it waits forever.
 
 ## What a pull request must say
 

@@ -1,6 +1,7 @@
 // Node unit checks for the outdoor seats (src/world/seats.ts) and the seated pose (src/player/sit.ts benchLegs): the
 // legs reach the ground from any seat height a seat offers without going through it, and over the whole world as the
-// game builds it at load (town, props, yards, the hotel square's planters, the season's decorations) every slot a
+// game builds it at load (town, Tuikkuu's terrace when it is on, props, yards, the hotel square's planters, the season's
+// decorations) every slot a
 // sitter can take has a seat surface right under the hips at the height it claims, nothing standing in the sitter's
 // body and no Christmas tree, market stall or deckchair on it.
 //   node tests/seats-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
@@ -65,7 +66,8 @@ export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
-export { XC_ENABLED } from "./src/flags.ts";
+export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { TuikkuSite } from "./src/world/tuikku.ts";
 export { seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
 export { newPose, HIP_H, THIGH, SHIN } from "./src/npc/rig.ts";
@@ -156,6 +158,7 @@ const info = console.info;
 console.info = noop;
 // the same steps, in the same order, as loadWorld (src/world/index.ts) and main.ts
 const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+const tuikku = M.TUIKKU_ENABLED ? M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group) : null;
 const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
 if (xc)
   for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
@@ -202,7 +205,7 @@ console.info = info;
 // what is drawn: the props' and the yards' meshes, cast against straight down
 const meshes = [];
 const scene = new THREE.Group();
-for (const g of [props.group, yards.group, xc?.group]) if (g) scene.add(g);
+for (const g of [props.group, yards.group, xc?.group, tuikku?.group]) if (g) scene.add(g);
 scene.updateMatrixWorld(true);
 scene.traverse((o) => {
   if (o.isMesh) meshes.push(o);
@@ -280,6 +283,9 @@ const kotaMiddle = kota.filter((s) => {
   return M.slotsOf(s) === 3 && M.sittable(M.slotHeight(s, heightAt(p.x, p.z)));
 });
 ok(kota.length === 2 && kotaMiddle.length === 2, `both fire logs by the kota offer their middle place (${kotaMiddle.length} of ${kota.length})`);
+const tk = families.get("tuikku");
+if (M.TUIKKU_ENABLED)
+  ok(!!tk && tk.taken >= tk.slots * 0.5, `Tuikkuu's terrace chairs and picnic benches offer at least half their places (${tk?.taken} of ${tk?.slots})`);
 ok(!!tori && tori.taken >= tori.slots * 0.5, `the hotel square's planters keep at least half their rim as seats (${tori?.taken} of ${tori?.slots})`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

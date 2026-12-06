@@ -338,6 +338,8 @@ const ROOF = "#2a2c2f",
   SNOW_SH = "#dde6f2",
   RAIL_W = "#e6e6de";
 const METAL = "#8e9499";
+/** height of a deckchair's sling under the sitter's hips (m) */
+const DECKCHAIR_SEAT = 0.36;
 
 export interface TuikkuStats {
   tris: { shell: number; detail: number; glass: number; total: number };
@@ -799,18 +801,18 @@ export class TuikkuSite {
       const sx = Math.cos(yaw),
         sz = -Math.sin(yaw);
       for (const s of [-1, 1]) det.box(x + sx * s * 0.29, y, z + sz * s * 0.29, 0.05, 0.3, 1.25, yaw, WOOD_L);
-      det.box(x + fx * 0.15, y + 0.26, z + fz * 0.15, 0.56, 0.05, 0.62, yaw, cloth, 0.12);
-      det.box(x - fx * 0.3, y + 0.28, z - fz * 0.3, 0.56, 0.05, 0.78, yaw, cloth, 0.95);
+      det.box(x + fx * 0.15, y + DECKCHAIR_SEAT - 0.05, z + fz * 0.15, 0.56, 0.05, 0.62, yaw, cloth, 0.12);
+      det.box(x - fx * 0.3, y + DECKCHAIR_SEAT - 0.03, z - fz * 0.3, 0.56, 0.05, 0.78, yaw, cloth, 0.95);
     };
     const cloths = ["#2f6fe0", "#e9eef4", "#2f6fe0", "#f2c94c"];
-    P.deckChairs.forEach((c, i) => {
-      deckchair(c.x, D.top, c.z, c.yaw, cloths[i % cloths.length]);
-      addSeat(`tuikku:dc${i}`, c.x, c.z, D.top, c.yaw, 0.38, 0.6);
-    });
+    // The outdoor seats (world/seats.ts) stand on the terrain: the deck's chairs and tables are drawn and the
+    // terrace life sits people on them, but they are not offered to the player, who would sit at ground level
+    // under the deck.
+    P.deckChairs.forEach((c, i) => deckchair(c.x, D.top, c.z, c.yaw, cloths[i % cloths.length]));
     P.terraceChairs.forEach((c, i) => {
       const y = H(c.x, c.z);
       deckchair(c.x, y, c.z, c.yaw, cloths[(i * 3 + 1) % cloths.length]);
-      addSeat(`tuikku:tc${i}`, c.x, c.z, y, c.yaw, 0.38, 0.6);
+      addSeat(`tuikku:tc${i}`, c.x, c.z, y, c.yaw, DECKCHAIR_SEAT, 0.6, true);
       det.box(c.x, y - 0.25, c.z, 1.1, 0.3, 1.6, c.yaw, SNOW_SH); // a trodden snow pad
     });
     const picnic = (x: number, y: number, z: number, yaw: number, key: string, onDeck: boolean) => {
@@ -825,8 +827,8 @@ export class TuikkuSite {
         det.box(x + cx * s * 0.7, y, z + sz * s * 0.7, 0.08, 0.72, 0.7, yaw, WOOD);
         det.box(x + px * s * 0.68, y + 0.42, z + pz * s * 0.68, 1.9, 0.05, 0.28, yaw, WOOD_L);
         det.box(x + px * s * 0.68, y, z + pz * s * 0.68, 1.6, 0.42, 0.08, yaw, WOOD);
-        // seat faces the table: away from the bench's side
-        addSeat(`tuikku:${key}${s > 0 ? "a" : "b"}`, x + px * s * 0.66, z + pz * s * 0.66, y, Math.atan2(px * s, pz * s), 0.45, 1.8);
+        // seat faces the table: away from the bench's side; level on sloping ground, so measured per slot
+        if (!onDeck) addSeat(`tuikku:${key}${s > 0 ? "a" : "b"}`, x + px * s * 0.66, z + pz * s * 0.66, y, Math.atan2(px * s, pz * s), 0.47, 1.8, true);
       }
       q.addBox(x, z, 0.95, 0.4, yaw, (onDeck ? y - H(x, z) : 0) + 0.78, 0);
     };

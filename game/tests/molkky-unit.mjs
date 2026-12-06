@@ -72,6 +72,7 @@ export * as P from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
 export { takeSpot, clearTakenSpots } from "./src/world/takenSpots.ts";
 export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { TuikkuSite } from "./src/world/tuikku.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -393,6 +394,7 @@ const rng = (seed) => () => {
     console.info = noop;
     // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
     const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
+    if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, [], terrain.uniforms, town.group);
     const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
     if (xc)
       for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
@@ -437,7 +439,6 @@ const rng = (seed) => () => {
       },
     };
   };
-  ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
   /** the placers that run before the pitch, as the game runs them, reporting the ground they take as they do there */
   const placeTheRest = (world) => {
     const info = console.info;

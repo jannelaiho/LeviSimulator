@@ -722,8 +722,8 @@ function bookIt(s: SimState): void {
   q.paid = paid;
   b.knockdowns = 0;
   st.fun += 2;
-  toast(s, `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.`, "bad");
-  confiscateStolenSkis(s);
+  const skis = confiscateStolenSkis(s);
+  toast(s, `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.${skis ? ` ${skis}` : ""}`, "bad");
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 

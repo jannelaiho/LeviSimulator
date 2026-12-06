@@ -9,9 +9,8 @@ import { heatSources, type HeatKind } from "../world/heat";
 import { liftClosedReason } from "../weather/runtime";
 import type { LiftData } from "../types";
 import type { InteriorSystem } from "../interiors";
-import type { PointKind } from "../interiors/layout";
 import { markerCtx, markerMode } from "../ui/markers";
-import { interactionPoints, type InteractionPoint, type PointSources } from "./points";
+import { interactionPoints, roomPoints, type InteractionPoint, type PointSources } from "./points";
 import { MARKS, riding, selectMarks, tooFast, type MarkPick, type MarkView as SelView } from "./select";
 import { MarkView, cellOf } from "./view";
 
@@ -33,8 +32,6 @@ const FADE = 7;
 const CASH_ENOUGH = 60;
 /** a vending machine's cheapest can, about */
 const VEND_MIN = 2;
-/** indoor points that are a counter someone serves at */
-const SERVED: ReadonlySet<PointKind> = new Set<PointKind>(["bar", "counter", "coat", "bell"]);
 const FIRE_KINDS: ReadonlySet<HeatKind> = new Set<HeatKind>(["basket", "firepit", "laavu", "kota", "grill"]);
 
 /** how a point decides whether it is usable now */
@@ -194,9 +191,7 @@ export class Marks {
     const lay = id ? this.o.interiors.layout(id) : null;
     const iw = id ? this.o.interiors.interiorWorld(id) : null;
     if (!lay || !iw) return;
-    lay.points.forEach((p, k) => {
-      if (SERVED.has(p.kind)) this.roomPts.push({ id: `room:${id}:${k}`, kind: "buy", x: p.x, z: p.z, yaw: 0, ax: p.x, az: p.z, reach: p.r });
-    });
+    this.roomPts = roomPoints(id, lay.points);
     this.roomYs = new Float32Array(this.roomPts.length);
     this.roomPts.forEach((p, i) => (this.roomYs[i] = iw.floorAt(p.x, p.z) + HEIGHT_IN));
   }

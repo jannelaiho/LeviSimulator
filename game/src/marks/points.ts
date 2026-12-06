@@ -6,6 +6,7 @@
  */
 import { BOARD_REACH, COURT_REACH, DOOR_REACH, FIRE_REACH } from "../player/reach";
 import { spotStand, type InteractionSpot } from "../world/spots";
+import type { Point, PointKind } from "../interiors/layout";
 import type { VenueData } from "../types";
 
 /**
@@ -94,5 +95,21 @@ export function interactionPoints(src: PointSources): InteractionPoint[] {
   for (const b of src.boards ?? []) at(`board:${Math.round(b.x)}:${Math.round(b.z)}`, "info", b.x, b.z, 0, BOARD_REACH);
   for (const f of src.fires ?? []) at(`fire:${f.id}`, "fire", f.x, f.z, 0, FIRE_REACH);
   for (const v of src.venues ?? []) at(`door:${v.id}`, "door", v.door[0], v.door[1], yawToward(v.door[0], v.door[1], v.x, v.z), DOOR_REACH);
+  return out;
+}
+
+/** room points someone serves at */
+const SERVED: ReadonlySet<PointKind> = new Set<PointKind>(["bar", "counter", "coat", "bell"]);
+
+/**
+ * The points of a room's serving counters, in room coordinates. A counter with a customer side
+ * (src/interiors/counterFaces.ts) is offered in that zone, so its mark fades there; the others keep their circle.
+ */
+export function roomPoints(room: string, points: readonly Point[]): InteractionPoint[] {
+  const out: InteractionPoint[] = [];
+  points.forEach((p, k) => {
+    if (!SERVED.has(p.kind)) return;
+    out.push({ id: `room:${room}:${k}`, kind: "buy", x: p.x, z: p.z, yaw: p.spot?.yaw ?? 0, ax: p.x, az: p.z, reach: p.r, zone: p.spot });
+  });
   return out;
 }

@@ -174,6 +174,25 @@ export async function simWait(page, seconds) {
   const target = await page.evaluate((s) => window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9), seconds);
   return !!(await until(page, (t) => window.__levi.simClock.ticks >= t, target, 5000 + seconds * 2000));
 }
+/**
+ * until() with its limit in sim time: poll `fn(arg)` in the page until it returns something truthy (that value), or
+ * null once the sim has run `seconds` without it. For what the game does in its own time (a taxi driving up, a ride),
+ * so a slow machine is given the same game time as a quick one; the wall-clock limit is only a backstop for a stalled page.
+ */
+export const untilSim = async (page, fn, arg, seconds) => {
+  const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
+  const r = await until(
+    page,
+    ({ src, arg, t0, n }) => {
+      const v = new Function(`return (${src})`)()(arg);
+      if (v) return { v };
+      return (window.__levi.simClock.ticks - t0) * window.__levi.simClock.dt > n ? { v: null } : false;
+    },
+    { src: fn.toString(), arg, t0, n: seconds },
+    5000 + seconds * 2000,
+  );
+  return r ? r.v : null;
+};
 /** Poll a node-side async predicate (for conditions that span two pages). */
 export async function untilNode(pred, timeout = 15000, every = 100) {
   const t0 = Date.now();

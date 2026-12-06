@@ -11,15 +11,15 @@ import { stepIce, tickIce } from "./ice";
 import { stepPee, peeWalk } from "./pee"; // (pee) peeWalk: bursting wobble
 import { tickShotSki } from "./shotski"; // (shotski)
 import { tickXc } from "./xc"; // (xc) cross-country skiing
-import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { XC_ENABLED } from "../flags";
 import { stepLiftDrop } from "./liftExit"; // (liftexit)
 import { tickCoat } from "./coat"; // (coat) narikka: cold without the jacket, sweat with it
 import { progressAfter, progressBefore } from "./progress"; // (profiles) skills / rewards
 import { stepSit } from "./sit"; // (sit) outdoor benches / chairs
 import { tickClimb } from "./climb"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 import { tickThings } from "../things/sim"; // (things)
-import { THINGS_ENABLED } from "../things/flag"; // (things) feature flag
+import { THINGS_ENABLED } from "../flags";
 import type { Command, SimInput, SimState, SimWorld } from "./types";
 
 export * from "./types";

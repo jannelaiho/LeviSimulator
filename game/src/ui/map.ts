@@ -5,7 +5,8 @@
 import { DIFFICULTY_COLOR, type WorldFeatures, type WorldMeta } from "../types";
 import { drawEventMarkers } from "../events/markers";
 import { drawSkiPois } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
-import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
+import { xcNet } from "../sim/xcTrack";
+import { XC_ENABLED } from "../flags";
 
 const STATIC = 2048;
 export const VENUE_COLOR: Record<string, string> = {

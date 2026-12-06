@@ -26,7 +26,7 @@ import { STYLE_COPY } from "../sim/venueStyle"; // (venues)
 import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { ClubFx, strobeLevel } from "./clubFx"; // (clubs)
 import { isTuikku, tuikkuMenu } from "./tuikku"; // (tuikku)
-import { TUIKKU_ENABLED } from "../world/tuikkuFlag"; // (tuikku)
+import { TUIKKU_ENABLED } from "../flags";
 import type { ItemId } from "../sim/types";
 import { hourOfDay } from "../sim/state";
 import { SIPS } from "../sim/carry";

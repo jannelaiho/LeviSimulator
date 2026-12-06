@@ -20,14 +20,12 @@ import { notify } from "../ui/notif"; // (notif)
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { boardOf, BOARDS, type BoardDef } from "./boards";
-import { SCORES_ENABLED } from "./flag";
 import { better, cleanDetail, fmtScore, PERIOD_NAME, periodsAt, SCORES_BATCH, validScore, type BoardReply, type Period, type SubmitReply, type SummaryReply } from "./proto";
 import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
 import { ScoreWatch } from "./watch";
 import { ScoresApp, type PhoneScoresApp } from "./app";
 
-export { SCORES_ENABLED };
 
 export interface ScoresOptions {
   net: Net;

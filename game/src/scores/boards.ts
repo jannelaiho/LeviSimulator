@@ -2,9 +2,9 @@
  * (scores) Registry of leaderboards. One entry per board; any system may add its own boards here (mark the line
  * with your tag). The leaderboard system owns everything else in this folder.
  */
-import { ACHIEVEMENTS_ENABLED } from "../achievements/flag"; // (rc) the achv.points board follows the achievements switch
-import { JOIN_ENABLED } from "../events/joinFlag"; // (join) the event.torch board follows the join switch
-import { DAILY_ENABLED } from "../daily/flag"; // (daily) the daily.streak board follows the daily-challenge switch
+import { ACHIEVEMENTS_ENABLED } from "../flags";
+import { JOIN_ENABLED } from "../flags";
+import { DAILY_ENABLED } from "../flags";
 
 export interface BoardDef {
   /** stable id, also the server key: lowercase letters, digits and dots, e.g. "hunt.biggest" */

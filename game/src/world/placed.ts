@@ -4,7 +4,7 @@
  * kotas, fire pits). Plain data, deterministic (same seeded placement on all clients). No three.js.
  */
 
-import { THINGS_ENABLED } from "../things/flag";
+import { THINGS_ENABLED } from "../flags";
 
 export interface PlacedProp {
   /** yards.ts item name: "mailboxes", "outhouses", "woodpiles", "grills", "shovelPiles", "leaningSkis", "kotas", "firePits"… */

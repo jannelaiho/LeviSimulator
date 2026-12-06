@@ -1,5 +1,5 @@
 /**
- * (skirob) Taking skis from people (NPCs only; release 2, behind SKIROB_ENABLED in ./skirobFlag.ts).
+ * Taking skis from people (NPCs only, behind SKIROB_ENABLED in src/flags.ts).
  *
  * Who has skis: pedestrians carrying them on the shoulder (Ped.carry), people standing outside a bar / in a door queue
  * with skis (Stander.skis), the lift queue (QueueMember act 0), and slope skiers / boarders (stopped, fallen or knocked
@@ -37,7 +37,8 @@ import type { StolenSkis } from "../sim/driveTypes";
 import { isGun, WEAPONS, type WeaponId } from "../combat/weapons";
 import { actionById, PRIORITY, registerAction, type ContextAction } from "../player/actions";
 import { audio } from "../audio";
-import { SKIROB_ENABLED, skiless } from "./skirobFlag";
+import { skiless } from "./skirobFlag";
+import { SKIROB_ENABLED } from "../flags";
 
 export interface SkiRobDeps {
   npcs: NpcSystem;

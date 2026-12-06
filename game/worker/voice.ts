@@ -37,10 +37,10 @@ import {
   type BudgetState,
 } from "../src/voice/proto";
 import type { WireState } from "../src/net/protocol";
-import { VOICE_ENABLED } from "../src/voice/flag";
+import { VOICE_ENABLED } from "../src/flags";
 
 /**
- * The one switch for the whole feature, client AND server: src/voice/flag.ts VOICE_ENABLED. false = the room ignores
+ * The one switch for the whole feature, client AND server: src/flags.ts VOICE_ENABLED. false = the room ignores
  * "a" / "i" / "d" (no relay, no credentials minted, the budget ledger untouched), whatever secrets are set.
  */
 export const VOICE_SERVER_ON: boolean = VOICE_ENABLED;

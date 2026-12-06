@@ -21,9 +21,7 @@ import { clamp, pick, toast } from "./state";
 import { lakeAt } from "./iceField";
 import { MASS } from "./carPhysics";
 import { driveOf } from "./vehicle";
-
-/** (snowcar) master switch: false = the old driving model, no roost / camera / audio / HUD changes */
-export const SNOWCAR_ENABLED = true;
+import { SNOWCAR_ENABLED } from "../flags";
 
 const G = 9.81;
 /** same arcade brake multiplier as sim/vehicle.ts */

@@ -1,6 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim"; // (loot)
-import { LOOT_ENABLED } from "../loot/flag"; // (loot)
+import { LOOT_ENABLED } from "../flags";
 import { wx } from "../weather/state"; // (wx) braver avanto at −30
 import { applyClimbCommand } from "./climb"; // (climb)
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
@@ -16,7 +16,7 @@ import { applyBarGameCommand } from "./bargames"; // (bargames)
 import { applyShotSkiCommand } from "./shotski"; // (shotski)
 import { applyCongaCommand } from "./conga"; // (conga)
 import { applyXcCommand } from "./xc"; // (xc)
-import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
+import { XC_ENABLED } from "../flags";
 import { applyCoatCommand, coatAfterAct, coatStopsLeave } from "./coat"; // (coat) narikka
 import { CLUB_DOOR, clubConcept } from "./clubs"; // (clubs) door policy per club
 import { onBought, partyAct, priceOf, type PartyAction } from "./party";

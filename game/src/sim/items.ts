@@ -1,4 +1,4 @@
-import { XC_ENABLED } from "./xcTrack"; // (xc)
+import { XC_ENABLED } from "../flags";
 import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle"; // (venues)

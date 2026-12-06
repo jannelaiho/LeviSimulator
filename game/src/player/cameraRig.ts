@@ -1,6 +1,6 @@
 /** Third-person orbit camera with drunk sway. */
 import { prefs } from "../ui/prefs"; // (settings)
-import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
+import { SKIFUN_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 

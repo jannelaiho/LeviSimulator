@@ -11,7 +11,7 @@ import { arena } from "./arena";
 import { venueStyle, type VenueStyle } from "../sim/venueStyle"; // (venues)
 import { clubConcept, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { CLUB_BUILDERS } from "./clubs"; // (clubs) one floor plan per club concept
-import { TUIKKU_ENABLED } from "../world/tuikkuFlag"; // (tuikku)
+import { TUIKKU_ENABLED } from "../flags";
 import { isTuikku, tuikkuLayout } from "./tuikku"; // (tuikku) the panorama restaurant's own floor plan
 import { MEET_ID, meetLayout } from "./meetroom"; // (meetroom) the conference room in your hotel's conference wing
 

@@ -5,7 +5,7 @@
  * Debug: URL ?date=2026-12-31T23:50 (Helsinki local), or window.__leviSeason.setDate("12-24") / .clear().
  * The debug date is an offset added to the wall clock, so it keeps running from the given moment.
  */
-import { SEASON_ENABLED } from "./flag";
+import { SEASON_ENABLED } from "../flags";
 import { parseDebugDate, realNewYear, seasonAt, type Season } from "./calendar";
 
 let offsetMs = 0;

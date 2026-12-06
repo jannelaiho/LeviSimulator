@@ -1,7 +1,7 @@
 // Procedural texture atlas for prop signs: trail map, piste signs, street names, flags, banners.
 import * as THREE from "three";
 import { rng } from "./util";
-import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { YARDS_ENABLED } from "../flags";
 
 const REUSE_Y0 = 608, REUSE_Y1 = 940; // (audit) the generic street / direction band, reused when real labels are given
 const W = 2048, H0 = 1024; // (audit) the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)

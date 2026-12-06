@@ -28,12 +28,12 @@ import { FX_LOOT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./prot
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol"; // (social)
 import { xcToWire } from "./protocol"; // (xc)
-import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
+import { XC_ENABLED } from "../flags";
 import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves"; // (fight2)
 import { climbToWire } from "../player/climbPose"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 import { voiceTakesT } from "../voice/flag"; // (voice)
 
 /** A remote driver you could hop in with (src/drive target picking). */

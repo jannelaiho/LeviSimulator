@@ -17,20 +17,20 @@ import { Town } from "./town";
 import { Lifts } from "./lifts";
 import { PisteExtras } from "./pistes";
 import { XcTracks } from "./xcTracks"; // (xc) cross-country tracks, lamps, boards, kota
-import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
-import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours) feature flag
+import { XC_ENABLED } from "../flags";
+import { TOURS_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites"; // (tours) trail corridors + yards the forest keeps clear
 import { tourLights } from "../tours/lights"; // (tours) lanterns at the safari base, the lean-to fire
-import { SLEDHILL_ENABLED } from "../sledhill/flag"; // (sled) feature flag
+import { SLEDHILL_ENABLED } from "../flags";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site"; // (sled) the sled hill keeps clear of trees, floodlights + fire
 import { WorldQueries } from "./queries";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
-import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { YARDS_ENABLED } from "../flags";
 import { setOpenYardForest } from "./openYards/dress"; // (yards)
 import { VenueWindows } from "./venueWindows";
-import { TUIKKU_ENABLED } from "./tuikkuFlag"; // (tuikku)
+import { TUIKKU_ENABLED } from "../flags";
 import { TuikkuSite } from "./tuikku"; // (tuikku)
 import { Plumes, Snowfall } from "./snowfall";
 import { loadImage } from "./util";

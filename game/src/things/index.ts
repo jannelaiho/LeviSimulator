@@ -1,5 +1,5 @@
 /**
- * (things) Glue for the things that do something (feature flag: src/things/flag.ts):
+ * Glue for the things that do something (feature flag: THINGS_ENABLED in src/flags.ts):
  *
  *  1. Warmth from fires: registers heat sources (src/world/heat.ts) for the yard fire pits / kotas / grills (from
  *     src/world/placed.ts), the XC trail kota, the safari kota + laavu, forest laavus, open-yard hot tubs. Fire
@@ -27,10 +27,10 @@ import { SEATS_DEBUG } from "../world/seats";
 import { openYardStats } from "../world/openYards/dress";
 import { FOREST_POIS } from "../npc/forestLife";
 import { xcNet } from "../sim/xcTrack";
-import { XC_ENABLED } from "../sim/xcTrack";
+import { XC_ENABLED } from "../flags";
 import { tourSites } from "../tours/sites";
-import { TOURS_ENABLED } from "../sim/toursFlag";
-import { SLEDHILL_ENABLED } from "../sledhill/flag";
+import { TOURS_ENABLED } from "../flags";
+import { SLEDHILL_ENABLED } from "../flags";
 import { wxReport } from "../weather/report";
 import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";

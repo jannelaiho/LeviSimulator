@@ -32,8 +32,8 @@ import { fmtTemp } from "../weather/events";
 import { toursOf } from "../tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
-import { SEASON_ENABLED } from "./flag";
-import { WEATHER_EVENTS_ENABLED } from "../weather/eventsFlag";
+import { SEASON_ENABLED } from "../flags";
+import { WEATHER_EVENTS_ENABLED } from "../flags";
 
 export interface SeasonDeps {
   scene: THREE.Scene;

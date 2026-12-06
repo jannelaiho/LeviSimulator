@@ -25,14 +25,12 @@ import { progOf, REWARDS } from "../sim/progress";
 import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
-import { ACHIEVEMENTS_ENABLED } from "./flag";
 import { ACH_BY_ID, ACHIEVEMENTS, TIER_NAMES, type Targets } from "./catalogue";
 import { AchEngine, type CharAch, type Env, type Grant, type Owed } from "./engine";
 import { AchStore } from "./store";
 import { AchApp, rewardText } from "./app";
 import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 
-export { ACHIEVEMENTS_ENABLED };
 
 /** the slice of src/cards (Cards) used here */
 export interface CardsLike {

@@ -5,7 +5,7 @@
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
 import { wx } from "../weather/state"; // (wx) wind bed + squeaky cold snow
-import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
+import { SKIFUN_ENABLED } from "../flags";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
@@ -16,7 +16,7 @@ import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
 import { venueStyle } from "../sim/venueStyle";
-import { SNOWCAR_ENABLED } from "../sim/snowCar"; // (snowcar)
+import { SNOWCAR_ENABLED } from "../flags";
 import { occupancy } from "../interiors/life";
 import { TOUCH } from "../ui/device"; // (bgtick)
 import { bandNow, gigOn } from "../interiors/band";

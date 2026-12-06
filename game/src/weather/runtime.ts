@@ -19,7 +19,7 @@
  *   tours/state.ts        safari bookings blocked / refunded: tourWeatherBlock()
  *   player/phone.ts       weather line + cold battery: wxPhoneLine(), wx.battery
  */
-import { WEATHER_EVENTS_ENABLED } from "./eventsFlag";
+import { WEATHER_EVENTS_ENABLED } from "../flags";
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
 import { season, seasonFrame } from "../season";
 import { worldMinutes } from "../net/worldClock";

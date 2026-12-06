@@ -13,7 +13,8 @@ import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear"; // (bear)
 import { MOOSE_BLIPS } from "../npc/moose"; // (moose)
 import { FOREST_POIS } from "../npc/forestLife"; // (forest)
-import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (xc) cross-country tracks
+import { xcNet } from "../sim/xcTrack";
+import { XC_ENABLED } from "../flags";
 import { drawSkiPois, SKI_POI_RANGE } from "./skiPois"; // (skis) rental huts + SkiBuddy courier
 
 const CSS = `

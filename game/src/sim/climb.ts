@@ -1,6 +1,6 @@
 /**
  * (climb) Climbing on foot: step up, vault, mantle, hang, pull up, stand on top, fall off. Plain TS over
- * SimState, fixed tick, deterministic (rand(s) only). Feature flag: src/player/climbFlag.ts.
+ * SimState, fixed tick, deterministic (rand(s) only). Feature flag: CLIMB_ENABLED in src/flags.ts.
  *
  * What is climbable comes from one place per kind of thing (sim/climbShape.ts ClimbShape):
  *  - street furniture with a height (src/world/queries.ts obstacles: benches, fences, bins, racks, parked cars,

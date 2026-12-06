@@ -273,19 +273,17 @@ export function outdoorCounter(out: InteractionSpot, x: number, z: number, yaw: 
 
 /**
  * Every spot placed so far (outdoors, and each interior's counters once its room is built). Read-only for other
- * features; `version` changes whenever the list does.
+ * features.
  */
 class SpotRegistry {
   private readonly list: InteractionSpot[] = [];
   private readonly byId = new Map<string, InteractionSpot>();
-  version = 0;
 
   add(sp: InteractionSpot): InteractionSpot {
     const old = this.byId.get(sp.id);
     if (old) this.list.splice(this.list.indexOf(old), 1);
     this.list.push(sp);
     this.byId.set(sp.id, sp);
-    this.version++;
     return sp;
   }
 

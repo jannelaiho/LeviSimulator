@@ -168,16 +168,27 @@ export const until = (page, fn, arg, timeout = 15000) =>
 /**
  * Wait until the page's sim has run `seconds` of sim time (window.__levi.simClock, fixed steps), not wall time: on
  * a machine too busy to keep up with real time the wait gets longer instead of the test seeing too little happen.
- * Resolves true, or false when the sim did not get there in a generous wall-clock limit (it is paused, or stalled).
+ * Throws when the sim did not get there in a generous wall-clock limit (it is paused, or stalled): what the test
+ * checks next would fail for a reason it cannot name.
  */
 export async function simWait(page, seconds) {
-  const target = await page.evaluate((s) => window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9), seconds);
-  return !!(await until(page, (t) => window.__levi.simClock.ticks >= t, target, 5000 + seconds * 2000));
+  const [t0, target] = await page.evaluate(
+    (s) => [window.__levi.simClock.ticks, window.__levi.simClock.ticks + Math.ceil(s / window.__levi.simClock.dt - 1e-9)],
+    seconds,
+  );
+  if (!(await until(page, (t) => window.__levi.simClock.ticks >= t, target, 5000 + seconds * 2000))) throw new Error(await stalled(page, t0, seconds));
+  return true;
 }
+/** The message for a sim that did not run: how far it got. */
+const stalled = async (page, t0, seconds) => {
+  const ran = await page.evaluate((t0) => (window.__levi.simClock.ticks - t0) * window.__levi.simClock.dt, t0).catch(() => null);
+  return `the sim stalled: ${ran === null ? "the page is gone" : `${ran.toFixed(2)} of ${seconds} sim s ran`} (paused, or the machine cannot keep up)`;
+};
 /**
  * until() with its limit in sim time: poll `fn(arg)` in the page until it returns something truthy (that value), or
  * null once the sim has run `seconds` without it. For what the game does in its own time (a taxi driving up, a ride),
- * so a slow machine is given the same game time as a quick one; the wall-clock limit is only a backstop for a stalled page.
+ * so a slow machine is given the same game time as a quick one. The wall-clock limit is only a backstop: hitting it
+ * means the sim stalled, which throws.
  */
 export const untilSim = async (page, fn, arg, seconds) => {
   const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
@@ -191,7 +202,8 @@ export const untilSim = async (page, fn, arg, seconds) => {
     { src: fn.toString(), arg, t0, n: seconds },
     5000 + seconds * 2000,
   );
-  return r ? r.v : null;
+  if (!r) throw new Error(await stalled(page, t0, seconds));
+  return r.v;
 };
 /** Poll a node-side async predicate (for conditions that span two pages). */
 export async function untilNode(pred, timeout = 15000, every = 100) {

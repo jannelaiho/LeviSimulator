@@ -5,6 +5,7 @@
  *                        (or click, Enter, E) to play
  *   hold I (Shift+Tab)  equipment wheel: drink, smoke, weapon, hands free, phone, butt-slide, skis
  *   1–8 (wheel closed)  use that equipment slot directly (same order, clockwise from the top)
+ *   Y / I / Tab (open)  swap to the other wheel in place; let go of the key that swapped to pick
  *
  * (wheelkeys) Every slot's label is its key (1–9, then 0). A wheel with more than ten entries (the equipment wheel once
  * the pockets fill up) shows a ring of groups first (src/ui/wheelKeys.ts layoutWheel): pick a group (key / click /
@@ -180,6 +181,9 @@ export class Wheels {
       else if (code === "Escape") this.close(false);
       else if (w.digit(code) >= 0)
         this.close(true); // (wheelkeys) a group drills in (stays open), an entry is used
+      else if (code !== op.key && (code === "Tab" || code === (op.w === "equip" ? "KeyY" : "KeyI")))
+        // the other wheel's key (or Tab) swaps to it in place; the key that swapped is now the one to let go of
+        this.swap(op.w === "equip" ? "emote" : "equip", code);
       else if (code === "Enter" || code === "NumpadEnter" || code === "KeyE" || (code === op.key && !op.held && !e.repeat && op.grp)) {
         // Enter / E picks the highlight on any ring (a group opens); inside a group I again does too, and with nothing
         // highlighted there they repeat what was last used from it
@@ -219,15 +223,34 @@ export class Wheels {
     return m;
   }
 
+  /** Whether that wheel may open now (emotes only on your own two feet; equipment walking, skiing, on a lift, indoors). */
+  private allowed(which: "emote" | "equip", s: SimState): boolean {
+    if (s.blackout) return false;
+    if (which === "emote") return this.canEmote(s);
+    const m = s.player.mode;
+    return !!s.interior || m === "walk" || m === "ski" || m === "lift";
+  }
+
+  /**
+   * Swap the open wheel for the other one, nothing highlighted. Releasing the key that opened the first wheel then
+   * does nothing: only `key` picks on release. Where the other wheel can't open, the open one stays as it is.
+   */
+  private swap(to: "emote" | "equip", key: string): void {
+    if (!this.allowed(to, this.o.getState())) return;
+    this.wheel()?.close();
+    this.open = null;
+    this.openWheel(to, key);
+  }
+
   private openWheel(which: "emote" | "equip", key: string): void {
     const s = this.o.getState();
-    if (s.blackout) return;
+    if (!this.allowed(which, s)) {
+      if (which === "emote" && !s.blackout) this.warn();
+      return;
+    }
     if (which === "emote") {
-      if (!this.canEmote(s)) return this.warn();
       this.entries = this.emoteEntries(s); // (wheelkeys) (conga) extra entries (e.g. "Start a conga") after the emotes
     } else {
-      const m = s.player.mode;
-      if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return;
       this.entries = this.equipSlots(s);
       this.refreshT = 0;
     }

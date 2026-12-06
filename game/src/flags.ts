@@ -35,8 +35,6 @@ export const SKIROB_ENABLED: boolean = true;
 export const MEETUP_ENABLED: boolean = true;
 /** Steel stairs and wall ladders up to the roofs of some buildings (src/roofstairs): walk up, look around, try not to slide off. */
 export const ROOFSTAIRS_ENABLED: boolean = true;
-/** Frostagram tags and post banners (src/feedtags): tag room-mates when posting; a banner tells the tagged and the others, O opens the post. */
-export const FROSTATAG_ENABLED: boolean = true;
 /** One wheel with Gear and Emotes tabs and stacks of similar gear (src/player/tabWheel.ts): Y, I and the touch buttons open it. Off = two wheels that swap in place. */
 export const ONEWHEEL_ENABLED: boolean = true;
 /** The reworked minimap and big map (src/maps): a pale piste-and-town map with names, icons, a waypoint and a target arrow. Off = the old maps. */

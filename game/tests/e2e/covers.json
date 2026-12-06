@@ -48,7 +48,6 @@
     "join": ["bus-line", "bus-torch"],
     "skirob": ["skirob"],
     "meetup": ["meetup"],
-    "frostatag": ["feedtags", "feed"],
     "voice": ["voice"],
     "achievements": ["daily"],
     "daily": ["daily"],

@@ -102,6 +102,10 @@ const PAD_HW = 1.36,
   PAD_HL = 2.9;
 /** a notice board faces a road or path this close (m), else the open yard */
 const BOARD_ROAD_M = 15;
+/** a prop stands on the lowest ground this far out across its reach (its corners, not the tips of its parts) */
+const SINK_REACH = 0.7;
+/** and never more than this below the ground at its middle (m) */
+const MAX_SINK = 0.3;
 /** most a parked car's pad may rise from one corner to another (m) */
 const PAD_MAX_DROP = 0.3;
 
@@ -309,10 +313,13 @@ class Dresser {
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
   private recent = new Map<string, number[]>();
+  /** each prototype's horizontal reach from its origin (m) */
+  private reach = new Map<Proto, number>();
   /** parking-bay pads (the ones the props parked and the dressing's own rows) by 16 m cell: [x, z, dx, dz, …] */
   private pads = new Map<number, number[]>();
 
   constructor(private k: YardKit) {
+    this.k = this.levelled(k);
     const ko: number[] = [...k.keepOut];
     if (SLEDHILL_ENABLED) ko.push(...sledClear()); // the sled hill (its own fences, lanes, fire)
     if (TOURS_ENABLED) ko.push(...tourSites(k.f).clear); // tour trails, kiosk and yards
@@ -432,6 +439,40 @@ class Dresser {
         }
       }
     return false;
+  }
+
+  /** The kit with put() standing a prop on the lowest ground under it, as the rental huts stand, so no edge floats
+   * on a slope. A prop given its own dy, a snow bank, and a knockable (its record keeps the ground at its middle)
+   * stand as given. */
+  private levelled(k: YardKit): YardKit {
+    let knock = false;
+    return {
+      ...k,
+      kBegin: (x, z) => {
+        knock = true;
+        k.kBegin(x, z);
+      },
+      kEnd: (kind, r, yaw, hw) => {
+        knock = false;
+        k.kEnd(kind, r, yaw, hw);
+      },
+      put: (p, x, z, yaw, o = {}) => k.put(p, x, z, yaw, o.dy !== undefined || o.layer === "bank" || knock ? o : { ...o, dy: this.sink(p, x, z, o.s ?? 1) }),
+    };
+  }
+  /** How far below the ground at (x, z) the lowest ground under the prop's footprint lies (m, 0 or less). */
+  private sink(p: Proto, x: number, z: number, s: number): number {
+    let r = this.reach.get(p);
+    if (r === undefined) {
+      r = 0;
+      for (let i = 0; i < p.pos.length; i += 3) r = Math.max(r, Math.hypot(p.pos[i], p.pos[i + 2]));
+      this.reach.set(p, r);
+    }
+    const R = r * s * SINK_REACH,
+      h = this.k.hf;
+    const g = h.heightAt(x, z);
+    let lo = g;
+    for (let a = 0; a < 8; a++) lo = Math.min(lo, h.heightAt(x + Math.sin(a * 0.785) * R, z + Math.cos(a * 0.785) * R));
+    return Math.max(-MAX_SINK, lo - g);
   }
 
   private ck(x: number, z: number): number {
@@ -677,12 +718,13 @@ class Dresser {
     this.hits.push(x, z, r);
     takeSpot(x, z, r);
   }
-  /** A seat h above the ground the prop's mesh stands on at (px, pz): the seat is level, so on sloping or paved
+  /** A seat h above the ground the prop `prop` stands on at (px, pz): the seat is level, so on sloping or paved
    * ground its height above the ground differs from place to place (seats.ts slotHeight). */
-  private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, px = x, pz = z): void {
+  private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, prop: Proto, px = x, pz = z): void {
     // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
     const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : "y:hideBenches";
-    addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, this.y(px, pz), yaw, h, w, true);
+    const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
+    addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, y, yaw, h, w, true);
   }
   private count(name: string, n = 1): void {
     this.k.count("yard:" + name, n);
@@ -705,9 +747,10 @@ class Dresser {
           const sx = x + Math.sin(ang) * 1.9,
             sz = z + Math.cos(ang) * 1.9;
           const face = Math.atan2(sx - x, sz - z); // forward (-sin, -cos) points at the fire
-          k.put(i % 2 ? Q.stool1 : Q.stool0, sx, sz, face + r());
+          const stool = i % 2 ? Q.stool1 : Q.stool0;
+          k.put(stool, sx, sz, face + r());
           this.circle(sx, sz, 0.26, 0.5);
-          this.seat("stool", sx, sz, face, 0.47, 0.5);
+          this.seat("stool", sx, sz, face, 0.47, 0.5, stool);
         }
         if (v === "barFire") {
           for (let i = 0; i < 3; i++) {
@@ -746,7 +789,7 @@ class Dresser {
         const [sx, sz] = this.at(x, z, yaw, -1.5, 1.5);
         k.put(Q.stool0, sx, sz, yaw);
         this.circle(sx, sz, 0.26, 0.5);
-        this.seat("tubstool", sx, sz, yaw + Math.PI, 0.47, 0.5);
+        this.seat("tubstool", sx, sz, yaw + Math.PI, 0.47, 0.5, Q.stool0);
         this.mark(x, z, NEED.tub - 0.3);
         this.count("hotTubs");
         return true;
@@ -764,7 +807,7 @@ class Dresser {
           }
         for (const px of [-0.6, 0.6]) {
           const [qx, qz] = this.at(sx, sz, yaw, px, 0);
-          this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46, sx, sz);
+          this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46, Q.swing, sx, sz);
         }
         const slidePaint = C(["#e83a3a", "#f2c200", "#1f8fd1", "#2bb673"][Math.floor(r() * 4)]);
         k.put(N.slideProto(slidePaint), lx, lz, yaw + Math.PI / 2);
@@ -805,7 +848,7 @@ class Dresser {
           [-0.66, Math.PI],
         ] as const) {
           const [sx, sz] = this.at(x, z, yaw, 0, lz);
-          this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, x, z);
+          this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, Q.picnic, x, z);
         }
         this.mark(x, z, NEED.picnic);
         this.count("picnicTables");
@@ -1236,7 +1279,7 @@ class Dresser {
             [-0.66, Math.PI],
           ] as const) {
             const [sx, sz] = this.at(tx, tz, yaw, 0, lz);
-            this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, tx, tz);
+            this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, Q.picnic, tx, tz);
           }
         }
         const [ix, iz] = this.at(x, z, yaw, 0, 1.8);

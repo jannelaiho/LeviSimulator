@@ -3,9 +3,13 @@
 // the season's decorations), with no parked car in front of a door and no decoration in front of a door or counter.
 //   node tests/keepclear-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
-// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
+// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked. Its
+// getImageData returns noise, as browsers that resist fingerprinting do: placement must not read pixels back from a
+// canvas, or the ids below would change from run to run. The open-area dressing is built whatever YARDS_ENABLED says,
+// with the forest mask decoded from public/world as the game decodes it (src/world/grayPng.ts).
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
+import { inflateSync } from "node:zlib";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 
@@ -15,7 +19,12 @@ const ctx2d = () =>
     {
       get(t, k) {
         if (k in t) return t[k];
-        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "getImageData")
+          return (_x, _y, w, h) => {
+            const data = new Uint8ClampedArray(w * h * 4);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 256;
+            return { data, width: w, height: h };
+          };
         if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
         if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
         return () => {};
@@ -66,6 +75,8 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
 export { XC_ENABLED, YARDS_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { decodeGrayPng } from "./src/world/grayPng.ts";
+export { setOpenYardForest } from "./src/world/openYards/dress.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 `,
     resolveDir: ROOT,
@@ -76,6 +87,17 @@ export { TuikkuSite } from "./src/world/tuikku.ts";
   platform: "node",
   write: false,
   logLevel: "silent",
+  plugins: [
+    {
+      name: "yards-on",
+      setup(b) {
+        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
+          contents: readFileSync(a.path, "utf8").replace(/YARDS_ENABLED: boolean = false/, "YARDS_ENABLED: boolean = true"),
+          loader: "ts",
+        }));
+      },
+    },
+  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { KeepClear } = M;
@@ -124,13 +146,43 @@ const ok = (c, m) => {
   ok(c.count === 1 && d.count === 2 && k.count === 2, "a door is two zones, a counter one");
 }
 
+// ---- the forest mask, decoded from its bytes (no canvas): the same pixels as an independent decode with node:zlib
+const W = ROOT + "public/world/";
+const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+const forestPng = readFileSync(W + meta.forestMask);
+const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
+{
+  const idat = [];
+  for (let o = 8; o + 8 <= forestPng.length; o += 12 + forestPng.readUInt32BE(o))
+    if (forestPng.toString("latin1", o + 4, o + 8) === "IDAT") idat.push(forestPng.subarray(o + 8, o + 8 + forestPng.readUInt32BE(o)));
+  const raw = inflateSync(Buffer.concat(idat));
+  const { width: w, height: h } = forest;
+  const px = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const f = raw[y * (w + 1)],
+        v = raw[y * (w + 1) + 1 + x];
+      const a = x ? px[y * w + x - 1] : 0,
+        b = y ? px[(y - 1) * w + x] : 0,
+        c = x && y ? px[(y - 1) * w + x - 1] : 0;
+      const p = a + b - c,
+        pa = Math.abs(p - a),
+        pb = Math.abs(p - b),
+        pc = Math.abs(p - c);
+      const pred = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f];
+      px[y * w + x] = (v + pred) & 255;
+    }
+  let same = forest.px.length === px.length;
+  for (let i = 0; same && i < px.length; i++) same = forest.px[i] === px[i];
+  ok(same && w === 1024 && h === 1024, `the forest mask decodes to the file's own pixels (${w} x ${h})`);
+}
+
 // ---- the whole world, built as world/index.ts and main.ts build it
 {
-  const W = ROOT + "public/world/";
-  const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
   const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
   const hb = readFileSync(W + meta.heightFile);
   const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+  M.setOpenYardForest(forest, meta.size / 2);
   const terrain = M.buildTerrain(hf, { image: {} }, 2);
   const q = new M.WorldQueries(f, meta.size / 2);
   q.groundAt = (x, z) => hf.heightAt(x, z);

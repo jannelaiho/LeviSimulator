@@ -20,7 +20,8 @@ import type { KeepClear } from "../keepClear";
 import type { Proto } from "../mesh";
 import type { KnockKind, TakeableKind } from "../props";
 import { C } from "../mesh";
-import { imagePixels, rng } from "../util";
+import { rng } from "../util";
+import type { GrayImage } from "../grayPng";
 import { SLEDHILL_ENABLED } from "../../flags";
 import { sledClear } from "../../sledhill/site";
 import { TOURS_ENABLED } from "../../flags";
@@ -260,13 +261,17 @@ let yardHits: CircleSet | null = null;
 export function openYardHit(x: number, z: number, r: number): boolean {
   return !!yardHits && yardHits.hit(x, z, r);
 }
-/** Forest density 0..1 from forest.png, normalised like trees.ts (world/index.ts calls this before the props are placed). */
-export function setOpenYardForest(img: CanvasImageSource & { width: number; height: number }, half: number): void {
+/**
+ * Forest density 0..1 from forest.png, normalised like trees.ts (world/index.ts calls this before the props are
+ * placed). The pixels come decoded from the file's bytes (grayPng.ts), not read back from a canvas: which areas are
+ * dressed decides every yard takeable's id, so it must be the same on every client.
+ */
+export function setOpenYardForest(img: GrayImage, half: number): void {
   const w = img.width,
-    h = img.height;
-  const px = imagePixels(img, w, h);
+    h = img.height,
+    px = img.px;
   const hist = new Uint32Array(256);
-  for (let i = 0; i < px.length; i += 4) hist[px[i]]++;
+  for (let i = 0; i < px.length; i++) hist[px[i]]++;
   let acc = 0,
     p97 = 255;
   for (let v = 0; v < 256; v++) {
@@ -279,7 +284,7 @@ export function setOpenYardForest(img: CanvasImageSource & { width: number; heig
   forestAt = (x, z) => {
     const u = Math.min(w - 1, Math.max(0, Math.floor(((x + half) / (2 * half)) * w)));
     const v = Math.min(h - 1, Math.max(0, Math.floor(((z + half) / (2 * half)) * h)));
-    return Math.min(1, px[(v * w + u) * 4] / p97);
+    return Math.min(1, px[v * w + u] / p97);
   };
 }
 /** (Node analysis) set the density function directly. */

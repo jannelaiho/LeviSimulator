@@ -7,8 +7,11 @@ import type { RadialWheel, WheelGeometry, WheelSlot } from "../ui/radialWheel";
 import { ICON, svg } from "../ui/touch";
 import { EMOTES } from "./emotes";
 
-/** id: what it is, where a label changes with its state (a gun: "gun:rifle") */
-export type WheelEntry = WheelSlot & { run?: () => void; id?: string };
+/** id: what it is, where a label changes with its state (a gun: "gun:rifle"); what: the inventory entry it drops (src/drops) */
+export type WheelEntry = WheelSlot & { run?: () => void; id?: string; what?: string };
+
+/** the key that drops the highlighted thing while the gear wheel is open */
+export const DROP_KEY = "KeyG";
 
 export interface TabWheelHost {
   hudRoot: HTMLElement;
@@ -27,6 +30,9 @@ export interface TabWheelHost {
   setInput(on: boolean): void;
   /** one entry per gun you own (draw / swap to / sling it), stacked in one slot */
   guns(s: SimState): WheelEntry[];
+  /** dropping an entry's thing (WheelEntry.what): whether it can go now, and drop it */
+  canDrop(what: string): boolean;
+  drop(what: string): void;
 }
 
 /** desktop: the smallest wheel, px, and what is kept free above and below it */

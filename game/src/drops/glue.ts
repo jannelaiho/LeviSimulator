@@ -20,7 +20,7 @@ import { FX_DROPS } from "../net/protocol";
 import type { Net } from "../net";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { WheelDrop } from "../player/wheels";
-import { CODE_SKIS, DROP_LIFE_MS, DROP_TAG, OP_DROP, OP_GONE, OP_GRAB, OP_REFUSED, validWireDrop } from "./proto";
+import { CODE_SKIS, DROP_LIFE_MS, DROP_TAG, OP_DROP, OP_GONE, OP_GRAB, OP_NOGRAB, OP_REFUSED, validWireDrop } from "./proto";
 import { canTake, dropKind, dropSource, dropsOf, thingName, type DropKind, type DropThing } from "./sim";
 import { unseen } from "../npc/sight";
 import { dropModel } from "./models";
@@ -205,6 +205,13 @@ export class DropGlue {
       // someone picked it up: it goes with them. Cleared away (the room's cap or its time): out of sight only
       if (taker) this.remove(g);
       else this.fade(g);
+    } else if (op === OP_NOGRAB) {
+      // the room would not hand it over from where it saw us: it stays, try again from closer
+      const g = this.items.find((q) => q.id === m[2]);
+      if (!g || !g.grabT) return;
+      g.grabT = 0;
+      this.scanT = 0;
+      this.say("Not from there. Step right up to it.");
     } else if (op === OP_REFUSED) {
       // our drop never reached the ground: it comes back to us (or stays at our feet if it no longer fits)
       const t = typeof m[2] === "number" ? this.pending.get(m[2]) : undefined;

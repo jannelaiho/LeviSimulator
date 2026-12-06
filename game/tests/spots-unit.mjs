@@ -142,6 +142,15 @@ const ok = (c, m) => {
   ok(cut.z === sp.z && cut.depth > 8 && cut.depth < 10, `a building across the queue: the zone ends there (${cut.depth} m)`);
   const small = M.liftEntrySpot({ ...lift, type: "t-bar" });
   ok(small.half < sp.half && small.depth < sp.depth, "a surface lift's entrance is narrower and shorter than a chairlift's");
+  // the worst case: a gondola (the longest station, the widest queue) with a building pushing its entrance out
+  // as far as it goes; every corner of the held zone is inside the sim's boarding distance of the up line's start
+  const gst = M.liftStation("gondola");
+  const gon = M.liftEntrySpot({ ...lift, type: "gondola" }, (x, z) => z > gst.halfL - 1 && z < gst.halfL + 5.6 && Math.abs(x) < 6);
+  let gFar = 0;
+  for (const d of [-M.LIFT_SLACK, gon.depth + M.LIFT_SLACK])
+    for (const w of [-1, 1]) gFar = Math.max(gFar, Math.hypot(w * (gon.half + M.LIFT_SLACK) - 3.2, gon.z + d));
+  ok(gon.z > gst.halfL + 5 && gon.depth === gst.depth, `a gondola's entrance pushed out by a building (${(gon.z - gst.halfL).toFixed(1)} m)`);
+  ok(gFar <= M.LIFT_BOARD_M, `its held zone's farthest corner is inside the sim's boarding distance (${gFar.toFixed(1)} of ${M.LIFT_BOARD_M.toFixed(1)} m)`);
   ok(M.LIFT_BOARD_M > M.liftReachMax() && M.LIFT_BOARD_M < 45, `the sim's boarding distance covers the farthest entrance (${M.LIFT_BOARD_M.toFixed(1)} m)`);
 }
 
@@ -305,6 +314,7 @@ const ok = (c, m) => {
   const noFace = [],
     noStand = [],
     behind = [];
+  let oldBehind = 0;
   for (const v of f.venues) {
     const b = f.buildings.find((q) => q.venueId === v.id);
     const lay = M.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? polyArea(b.points) : 0, own: /your hotel/i.test(v.name) });
@@ -323,14 +333,22 @@ const ok = (c, m) => {
           if (M.inSpot(sp, x, z) && !col.collide(pos, 0.25)) can = true;
         }
       if (!can) noStand.push(`${v.name}: ${p.label}`);
-      // the old circle reached behind the counter; the spot does not
-      if (M.pointReach(p, p.x - sp.nx * 2.2, p.z - sp.nz * 2.2)) behind.push(`${v.name}: ${p.label}`);
+      // a point behind the counter that the old circle around the point still reached: the spot does not
+      const ahead = (p.x - sp.x) * sp.nx + (p.z - sp.z) * sp.nz;
+      const t = p.r - ahead - 0.05;
+      if (t > M.COUNTER_LEAN_M + 0.05) {
+        const bx = p.x - sp.nx * (ahead + t),
+          bz = p.z - sp.nz * (ahead + t);
+        if (Math.hypot(bx - p.x, bz - p.z) <= p.r) oldBehind++;
+        if (M.pointReach(p, bx, bz)) behind.push(`${v.name}: ${p.label}`);
+      }
       void i;
     });
   }
   ok(counters > 40, `room counters found (${counters})`);
   ok(noFace.length === 0, `every room counter has a customer side${noFace.length ? `: not ${noFace.join("; ")}` : ""}`);
   ok(noStand.length === 0, `every room counter can be stood at${noStand.length ? `: not ${noStand.join("; ")}` : ""}`);
+  ok(oldBehind > 10, `the old circle reached behind the counter at many counters (${oldBehind})`);
   ok(behind.length === 0, `no room counter is served from behind${behind.length ? `: ${behind.join("; ")}` : ""}`);
 }
 

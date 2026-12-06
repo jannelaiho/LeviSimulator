@@ -5,6 +5,9 @@
 //   - two things in the pockets (11 entries, a ring of groups): arrows reach every group, Enter opens one, arrows
 //     reach every entry in it, Esc goes back; the thermos picked from "Food & drink" with arrows + Enter only
 //   - the emote wheel (Y): arrows visit every emote
+//   - swapping in place: Y in the equipment wheel opens the emotes, I in the emotes the equipment, Tab either way;
+//     nothing highlighted after a swap, letting go of the first key picks nothing, letting go of the key that swapped
+//     picks; Space in a swapped wheel is no jump; on skis (no emotes) Y leaves the equipment wheel as it is
 //   - after closing, the arrows walk again
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -133,6 +136,64 @@ try {
   await P.keyboard.press("Escape");
   await P.keyboard.up("KeyY");
   check((await info()).open === null, "Esc closes the emote wheel");
+
+  // ---- swap in place
+  const open = (w) => until(P, (x) => window.__levi.wheels.info.open === x, w, 3000);
+  await P.keyboard.down("KeyI");
+  check(!!(await open("equip")), "hold I: equipment");
+  await press("ArrowRight");
+  await P.keyboard.down("KeyY");
+  let w = await info();
+  check(w.open === "emote" && w.sel === -1 && w.labels.length === emo.labels.length, "Y in the equipment wheel swaps to the emotes, nothing highlighted");
+  await P.keyboard.up("KeyI");
+  w = await info();
+  check(w.open === "emote" && (await P.evaluate(() => window.__levi.wheels.emote)) === 0, "letting go of I after the swap picks nothing");
+  const y0 = await P.evaluate(() => window.__levi.state.player.y);
+  await P.keyboard.down("Space");
+  await P.keyboard.up("Space");
+  const jumped = await until(P, (y) => window.__levi.state.player.y > y + 0.2 || !window.__levi.state.player.grounded, y0, 1000);
+  check(!jumped && (await P.evaluate(() => window.__levi.wheels.isOpen)), "Space in the swapped wheel is no jump");
+  await press("ArrowRight");
+  await P.keyboard.down("KeyI");
+  w = await info();
+  check(w.open === "equip" && w.sel === -1, "I in the emote wheel swaps back, nothing highlighted");
+  await P.keyboard.up("KeyY");
+  check((await info()).open === "equip", "letting go of Y after swapping back picks nothing");
+  await P.keyboard.up("KeyI");
+  check(
+    (await info()).open === null && (await P.evaluate(() => window.__levi.wheels.emote)) === 0,
+    "letting go of I with nothing highlighted closes, nothing used",
+  );
+  // Tab swaps too, and the swapped wheel picks on letting go of Tab
+  await P.keyboard.down("KeyY");
+  await open("emote");
+  await P.keyboard.down("Tab");
+  check((await info()).open === "equip", "Tab in the emote wheel swaps to the equipment");
+  await P.keyboard.up("KeyY");
+  check((await info()).open === "equip", "letting go of Y after Tab swapped picks nothing");
+  await P.keyboard.down("KeyY");
+  check((await info()).open === "emote", "Y swaps back again");
+  await P.keyboard.up("Tab");
+  await press("ArrowRight");
+  check((await info()).labels[(await info()).sel] === emo.labels[0], "the first emote highlighted");
+  await P.keyboard.up("KeyY");
+  check(!!(await until(P, () => window.__levi.wheels.emote === 1, null, 3000)), "letting go of Y plays the emote picked after the swaps");
+  // no emotes on skis: Y leaves the equipment wheel as it is
+  await P.evaluate(() => window.__levi.wheels.stop());
+  await P.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
+  check(!!(await until(P, () => window.__levi.state.player.mode === "ski", null, 5000)), "skis on");
+  await P.keyboard.down("KeyI");
+  check(!!(await open("equip")), "on skis: hold I opens the equipment wheel");
+  const before = await info();
+  await P.keyboard.down("KeyY");
+  w = await info();
+  check(w.open === "equip" && w.labels.join() === before.labels.join(), "on skis Y does not swap to emotes: the equipment wheel stays");
+  await P.keyboard.up("KeyY");
+  check((await info()).open === "equip", "letting go of Y there does nothing");
+  await P.keyboard.press("Escape");
+  await P.keyboard.up("KeyI");
+  await P.evaluate(() => window.__levi.commands.push({ type: "toggleSkis" }));
+  check(!!(await until(P, () => window.__levi.state.player.mode === "walk", null, 5000)), "skis off");
 
   // ---- the arrows walk again once the wheel is closed
   const at2 = await pos();

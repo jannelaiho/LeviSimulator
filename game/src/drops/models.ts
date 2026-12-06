@@ -62,12 +62,72 @@ function template(code: number): THREE.Object3D {
   return t;
 }
 
-/** A new object for the thing at the origin, facing +z before its yaw: skis lie flat, the rest sit on the snow. */
+/** small things are drawn a little larger than life so they read on the snow at a few metres, not huge */
+const SCALE = 1.3;
+
+let patchGeo: THREE.PlaneGeometry | null = null;
+let patchMat: THREE.Material | null = null;
+/** where the thing pressed into the snow: a soft dark oval under it (one shared plane, a 32 px gradient) */
+function patch(): THREE.Mesh {
+  if (!patchGeo) {
+    patchGeo = new THREE.PlaneGeometry(1, 1);
+    patchGeo.rotateX(-Math.PI / 2);
+    const c = document.createElement("canvas");
+    c.width = c.height = 32;
+    const g = c.getContext("2d")!;
+    const r = g.createRadialGradient(16, 16, 2, 16, 16, 16);
+    r.addColorStop(0, "#fff");
+    r.addColorStop(0.55, "rgba(255,255,255,0.55)");
+    r.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = r;
+    g.fillRect(0, 0, 32, 32);
+    const tex = new THREE.CanvasTexture(c);
+    patchMat = new THREE.MeshLambertMaterial({
+      color: "#56627a",
+      transparent: true,
+      opacity: 0.5,
+      alphaMap: tex,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+  }
+  const m = new THREE.Mesh(patchGeo, patchMat!);
+  m.renderOrder = -1;
+  return m;
+}
+
+/** footprint (x, z extent in m) of each kind's model, measured once */
+const footprints = new Map<number, [number, number]>();
+const _box = new THREE.Box3();
+const _size = new THREE.Vector3();
+
+/**
+ * A new object for the thing at the origin, facing +z before its yaw: lying on the snow with a pressed patch
+ * under it. Skis lie flat; the rest at a modest scale-up.
+ */
 export function dropModel(t: DropThing): THREE.Object3D {
   const cat = Math.floor(t.code / 100) * 100;
   // drinks show how full they are and skis their kind: both are built from shared, cached geometry already
-  if (cat === CODE_DRINK) return drinkModel(DROP_DRINKS[t.code - cat] ?? "beer", t.a, t.b);
-  if (cat === CODE_SKIS) return skiModel((STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0]).kind);
-  if (cat === CODE_CIGS) return template(CODE_CIGS).clone();
-  return template(t.code).clone();
+  let inner: THREE.Object3D;
+  if (cat === CODE_DRINK) inner = drinkModel(DROP_DRINKS[t.code - cat] ?? "beer", t.a, t.b);
+  else if (cat === CODE_SKIS) inner = skiModel((STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0]).kind);
+  else {
+    inner = template(cat === CODE_CIGS ? CODE_CIGS : t.code).clone();
+    inner.scale.setScalar(SCALE);
+  }
+  const key = t.code * 16 + (cat === CODE_SKIS ? t.b : 0);
+  let fp = footprints.get(key);
+  if (!fp) {
+    inner.updateMatrixWorld(true);
+    _box.setFromObject(inner).getSize(_size);
+    fp = [Math.max(0.12, _size.x * 1.25 + 0.1), Math.max(0.12, _size.z * 1.25 + 0.1)];
+    footprints.set(key, fp);
+  }
+  const g = new THREE.Group();
+  const p = patch();
+  p.scale.set(fp[0], 1, fp[1]);
+  p.position.y = 0.012;
+  g.add(p, inner);
+  return g;
 }

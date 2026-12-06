@@ -226,3 +226,15 @@ export function stickStep(
   if (landed && onPitch(f, px, pz) && !onPitch(f, nx, nz)) return STICK_STOP;
   return STICK_MOVE;
 }
+
+/** Is (x, z) at least `min` m from every standing pin (up) in the list? */
+export function clearOfPins(x: number, z: number, pins: readonly { x: number; z: number; up: boolean }[], min: number): boolean {
+  for (let i = 0; i < pins.length; i++) {
+    const p = pins[i];
+    if (!p.up) continue;
+    const dx = p.x - x,
+      dz = p.z - z;
+    if (dx * dx + dz * dz < min * min) return false;
+  }
+  return true;
+}

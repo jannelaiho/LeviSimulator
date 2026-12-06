@@ -24,6 +24,7 @@ import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
 import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
 import { pitchGround } from "./molkkyGround";
 import {
+  clearOfPins,
   findPitch,
   inField,
   LINE_DIST,
@@ -54,6 +55,8 @@ const STICK_R = 0.06;
 const STICK_LOW_M = 1.6;
 /** What is left of the mölkky's speed when it glances back off something solid in the air. */
 const STICK_BOUNCE_KEEP = 0.25;
+/** Standing pins' centres at least this far apart: a pin's width, a little under the formation's spacing (m). */
+const PIN_SPACING = PIN_R * 2 + 0.005;
 const STICK_L = 0.24;
 const G = 9.81;
 const DRAG = 0.01;
@@ -672,8 +675,8 @@ export class Molkky implements Minigame {
   private readonly pinInField = (x: number, z: number): boolean => inField(this.site!, x, z);
   /** a knocked pin stops before this: something solid within its clearance */
   private readonly pinBlocked = (x: number, z: number): boolean => !this.live.free(x, z, PIN_CLEAR_R);
-  /** a pin may stand here */
-  private readonly pinFree = (x: number, z: number): boolean => this.pinInField(x, z) && !this.pinBlocked(x, z);
+  /** a pin may stand here: in the field, clear of solids and a pin's width from every pin already standing */
+  private readonly pinFree = (x: number, z: number): boolean => this.pinInField(x, z) && !this.pinBlocked(x, z) && clearOfPins(x, z, this.pins, PIN_SPACING);
 
   /** a pin falls (direction fx,fz); falling pins topple their neighbours */
   private knock(pin: Pin, fx: number, fz: number, delay: number, slide: number): void {

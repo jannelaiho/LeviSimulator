@@ -251,6 +251,39 @@ const rng = (seed) => () => {
   ok(settled > 0 && inside === 0, `no lob over the spruce comes to rest inside its skirt (${inside} of 41; ${settled} came down into it)`);
 }
 
+// ---- pins stood up at the same spot keep a pin's width between them
+{
+  const f = { x: 0, z: 0, dx: 0, dz: 1 };
+  const SPACING = 0.085;
+  // all twelve skid against the same trunk at the far edge of the field
+  const trunk = { x: 0.5, z: P.PITCH_FRONT - 0.2, r: 0.4 };
+  const pins = Array.from({ length: 12 }, (_, i) => ({ n: i + 1, x: 0.5, z: P.PITCH_FRONT - 0.9, up: false }));
+  const solid = (x, z) => Math.hypot(x - trunk.x, z - trunk.z) < trunk.r + 0.1;
+  const free = (x, z) => P.inField(f, x, z) && !solid(x, z) && P.clearOfPins(x, z, pins, SPACING);
+  const spot = { x: 0, z: 0 };
+  for (const p of pins) {
+    const d = P.slideDistance(p.x, p.z, 0, 1, 1.2, (x, z) => P.inField(f, x, z), solid);
+    if (P.restSpot(p.x, p.z + d, free, spot)) (p.x = spot.x), (p.z = spot.z);
+    p.up = true;
+  }
+  let close = 0;
+  for (let i = 0; i < pins.length; i++)
+    for (let j = i + 1; j < pins.length; j++) if (Math.hypot(pins[i].x - pins[j].x, pins[i].z - pins[j].z) < SPACING - 1e-9) close++;
+  ok(close === 0, `twelve pins stopped at one trunk stand a pin's width apart (${close} pairs too close)`);
+  ok(
+    pins.every((p) => !solid(p.x, p.z) && P.inField(f, p.x, p.z)),
+    "none inside the trunk or off the field",
+  );
+  const formation = [
+    { x: 0, z: 0, up: true },
+    { x: 0.088, z: 0, up: true },
+  ];
+  ok(
+    P.clearOfPins(0.088 * 2, 0, formation, SPACING) && !P.clearOfPins(0.12, 0, formation, SPACING),
+    "the formation's spacing counts as clear, closer does not",
+  );
+}
+
 // ---- the pitch search passes over a pitch with something in it
 {
   const flat = { open: () => true, free: () => true, height: () => 0 };

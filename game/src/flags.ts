@@ -26,7 +26,7 @@ export const STREETS_ENABLED: boolean = false;
 /** Tuikkuu, the panorama restaurant on the fell's north shoulder (src/world/tuikku.ts, src/interiors/tuikku.ts, src/tuikku). Off = the plain venue building. */
 export const TUIKKU_ENABLED: boolean = false;
 /** Things that do something: warmth from fires, usable yard props, readable trail maps and boards, the Rahaa ATM and vending machines (src/things). */
-export const THINGS_ENABLED: boolean = false;
+export const THINGS_ENABLED: boolean = true;
 /** Board the buses (src/bus) and join the happenings (src/events/join.ts). */
 export const JOIN_ENABLED: boolean = false;
 /** Taking skis from NPCs (src/crime/skirob.ts). */

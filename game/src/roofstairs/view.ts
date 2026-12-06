@@ -4,12 +4,14 @@
  * except the chunk visibility check. It draws only; what is solid is src/roofstairs/solids.ts.
  */
 import * as THREE from "three";
+import { LOW_END } from "../ui/device";
 import { Chunked, type MeshBuilder, Proto } from "../world/mesh";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 const CHUNK = 250;
-/** chunks further than this from the camera are hidden (m) */
-const RANGE = 650;
+/** chunks further than this from the camera are hidden (m); shorter on the low graphics tier */
+export const RANGE = 650;
+export const RANGE_LOW = 280;
 /** rung spacing on a wall ladder and on a roof ladder (m) */
 const RUNG = 0.3;
 const ROOF_RUNG = 0.4;
@@ -35,12 +37,16 @@ export class RoofStairsView {
   readonly group = new THREE.Group();
   readonly material = new THREE.MeshLambertMaterial({ vertexColors: true });
   readonly stats: RoofViewStats = { chunks: 0, triangles: 0 };
-  private readonly chunks: { mesh: THREE.Mesh; cx: number; cz: number }[] = [];
+  private readonly chunks: { mesh: THREE.Mesh; cx: number; cz: number; tris: number }[] = [];
   private readonly steel: Proto;
   private readonly dark: Proto;
   private readonly grating: Proto;
 
-  constructor(list: readonly RoofAccess[], half: number) {
+  constructor(
+    list: readonly RoofAccess[],
+    half: number,
+    private readonly range = LOW_END ? RANGE_LOW : RANGE,
+  ) {
     this.group.name = "roof-stairs";
     const cube = new THREE.BoxGeometry(1, 1, 1);
     this.steel = new Proto([{ geo: cube, color: STEEL }]);
@@ -59,19 +65,27 @@ export class RoofStairsView {
       const mesh = new THREE.Mesh(b.geometry(), this.material);
       mesh.name = "roof-stairs";
       this.group.add(mesh);
-      this.chunks.push({ mesh, cx, cz });
+      this.chunks.push({ mesh, cx, cz, tris: b.idx.length / 3 });
       this.stats.triangles += b.idx.length / 3;
     }
     this.stats.chunks = this.chunks.length;
   }
 
   /** Hide the chunks far from the camera. Allocates nothing. */
-  update(camera: THREE.Camera): void {
+  update(camera: { position: { x: number; z: number } }): void {
     const p = camera.position;
+    const r = this.range + CHUNK / 2;
     for (let i = 0; i < this.chunks.length; i++) {
       const c = this.chunks[i];
-      c.mesh.visible = Math.abs(c.cx - p.x) < RANGE + CHUNK / 2 && Math.abs(c.cz - p.z) < RANGE + CHUNK / 2;
+      c.mesh.visible = Math.abs(c.cx - p.x) < r && Math.abs(c.cz - p.z) < r;
     }
+  }
+
+  /** triangles in the chunks update() left showing */
+  get visibleTriangles(): number {
+    let n = 0;
+    for (const c of this.chunks) if (c.mesh.visible) n += c.tris;
+    return n;
   }
 
   dispose(): void {

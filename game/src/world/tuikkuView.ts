@@ -15,6 +15,7 @@
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { TuikkuPlan } from "./tuikkuPlan";
+import { quality } from "../render/quality";
 
 export interface ViewSource {
   plan: TuikkuPlan;
@@ -28,9 +29,9 @@ export function setTuikkuViewSource(s: ViewSource): void {
   src = s;
   // paint the view in the background, a few ms per idle slice, so walking in does not stall on it
   if (typeof window === "undefined") return;
-  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number })
-    .requestIdleCallback;
-  const tick = (dl?: { timeRemaining(): number }) => {
+  // (Safari before 18 has no requestIdleCallback: a timer instead)
+  const ric = "requestIdleCallback" in window ? window.requestIdleCallback.bind(window) : null;
+  const tick = (dl?: IdleDeadline) => {
     if (tuikkuPanoramaStep(dl ? Math.min(10, Math.max(3, dl.timeRemaining())) : 4)) return;
     if (ric) ric(tick, { timeout: 250 });
     else window.setTimeout(tick, 40);
@@ -41,8 +42,11 @@ export function setTuikkuViewSource(s: ViewSource): void {
 /** How the painting went: total main-thread ms, slices, done. */
 export const panoStats = { ms: 0, slices: 0, done: false, syncMs: 0 };
 
-/** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6) */
+/** cylinder the textures are made for (interior metres, floor = 0, eye at 1.6); texture size in pixels */
 export const PANO = { R: 60, y0: -40, y1: 45, eye: 1.6, W: 2048, H: 768 };
+/** the texture size on low graphics: a quarter of the pixels (2 × 1.5 MB instead of 2 × 6 MB, plus mipmaps) */
+const LOW_W = 1024,
+  LOW_H = 384;
 
 /** far fells: [compass bearing °, distance km, height m, half-width °] */
 const FELLS: [number, number, number, number][] = [
@@ -72,7 +76,7 @@ function hash(a: number, b: number): number {
 
 type Pano = { day: THREE.CanvasTexture; night: THREE.CanvasTexture };
 let painted: Pano | null = null;
-let job: { c: number; col: (c: number) => void; finish: () => Pano } | null = null;
+let job: { c: number; w: number; col: (c: number) => void; finish: () => Pano } | null = null;
 
 /** The two panorama textures (null without the world source); finishes any unpainted columns right now. */
 export function tuikkuPanorama(): Pano | null {
@@ -80,7 +84,7 @@ export function tuikkuPanorama(): Pano | null {
   const t0 = performance.now();
   job ??= startPano();
   if (!job) return null;
-  while (job.c < PANO.W) job.col(job.c++);
+  while (job.c < job.w) job.col(job.c++);
   painted = job.finish();
   job = null;
   panoStats.syncMs = performance.now() - t0;
@@ -95,8 +99,8 @@ export function tuikkuPanoramaStep(budgetMs: number): boolean {
   const t0 = performance.now();
   job ??= startPano();
   if (!job) return false;
-  while (job.c < PANO.W && performance.now() - t0 < budgetMs) job.col(job.c++);
-  if (job.c >= PANO.W) {
+  while (job.c < job.w && performance.now() - t0 < budgetMs) job.col(job.c++);
+  if (job.c >= job.w) {
     painted = job.finish();
     job = null;
     panoStats.done = true;
@@ -106,10 +110,13 @@ export function tuikkuPanoramaStep(budgetMs: number): boolean {
   return !!painted;
 }
 
-function startPano(): { c: number; col: (c: number) => void; finish: () => Pano } | null {
+function startPano(): { c: number; w: number; col: (c: number) => void; finish: () => Pano } | null {
   if (!src || typeof document === "undefined") return null;
   const { plan, heightAt, density, features, half } = src;
-  const { W, H, R, y0, y1, eye } = PANO;
+  const { R, y0, y1, eye } = PANO;
+  const low = quality.tier === "low";
+  const W = low ? LOW_W : PANO.W,
+    H = low ? LOW_H : PANO.H;
   const day = new ImageData(W, H),
     night = new ImageData(W, H);
   const dd = day.data,
@@ -356,10 +363,10 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     t.wrapS = THREE.RepeatWrapping;
-    t.anisotropy = 4;
+    t.anisotropy = low ? 1 : 4;
     return t;
   };
-  return { c: 0, col, finish: () => ({ day: mk(day), night: mk(night) }) };
+  return { c: 0, w: W, col, finish: () => ({ day: mk(day), night: mk(night) }) };
 }
 
 /** how far the aurora lowers the night alpha at the curtain's brightest (of 255): the shader reads it back */

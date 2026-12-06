@@ -6,7 +6,7 @@
  *   taxi   the normal phone taxi (sim "callTaxi": normal fare by distance, the car comes, E to board, the short
  *          fade ride). The drop is the nearest drivable road point to the player (indoors: to their venue's door);
  *          further than ROAD_NOTE m from them = the offer says "nearest road". The drop follows the player while
- *          the taxi comes / waits; they leave the room = taxi cancelled (nothing paid yet) or the fare refunded.
+ *          the taxi comes / waits, and the fare with it; they leave the room = taxi cancelled (nothing paid yet) or the fare refunded.
  *   beam   instant: BEAM_FEE, a few metres from them on free, non-piste ground, facing them (sim "teleport").
  *          Not while: indoors, on a lift / dropping off one, in a vehicle, falling / down, the poliisi on you,
  *          a minigame / ride / conga / shot ski / snowball match. Not to someone on a lift or in a vehicle.
@@ -208,7 +208,7 @@ export class Meetup {
       return;
     }
     const rp = this.roadPoint(w.x, w.z);
-    if (rp && rp.d <= ROAD_MAX && Math.hypot(rp.x - t.dest.x, rp.z - t.dest.z) > 1)
+    if (t.phase !== "riding" && rp && rp.d <= ROAD_MAX && Math.hypot(rp.x - t.dest.x, rp.z - t.dest.z) > 1)
       this.o.commands.push({ type: "drive", cmd: { a: "moveTaxiDrop", x: rp.x, z: rp.z } });
   }
 

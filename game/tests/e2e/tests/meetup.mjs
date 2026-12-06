@@ -199,7 +199,17 @@ try {
     window.__levi.commands.push({ type: "teleport", x, z, yaw });
     window.__levi.rig.yaw = yaw;
   });
-  check(!!(await until(B, () => /Get in the taxi/.test(window.__leviPromptAll?.() ?? ""), null, 5000)), "next to it, E says 'Get in the taxi'");
+  // the drop followed A, so the fare was re-priced: the prompt shows what E will charge
+  const shown = await until(
+    B,
+    () => {
+      const m = /Get in the taxi \(€(\d+)\)/.exec(window.__leviPromptAll?.() ?? "");
+      return m && Number(m[1]) === window.__levi.state.drive?.taxi?.fee && Number(m[1]);
+    },
+    null,
+    5000,
+  );
+  check(!!shown, `next to it, E says 'Get in the taxi (€${shown})' (booked at €${trip?.fee}, A has moved since)`);
   const m2 = (await pos(B)).money;
   await key(B, "KeyE");
   check(!!(await until(B, () => window.__levi.state.drive?.taxi?.phase === "riding", null, 5000)), "E: B gets in");
@@ -213,7 +223,7 @@ try {
   );
   check(!!dropped, `B is dropped next to A (${dropped && d2(dropped, MOVED).toFixed(0)} m)`);
   const paid = m2 - (await pos(B)).money;
-  check(!!trip && paid === trip.fee, `B paid the booked fare (€${paid}, booked €${trip?.fee})`);
+  check(!!shown && paid === shown, `B paid the fare the prompt showed (€${paid}, shown €${shown})`);
   check(await remoteNear(A, idB, MOVED, 40), "A sees B arrive");
   await shot(B, "taxi-arrived");
 

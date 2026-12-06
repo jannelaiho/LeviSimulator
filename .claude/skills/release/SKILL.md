@@ -52,6 +52,13 @@ git worktree remove <path> && git branch -D <branch>
 
    Known issues are honest: include what was found and not fixed, and what was not tested on real devices.
 
+   Show the visible changes. Under a feature or fix that changed what a player sees, put one screenshot, or
+   a before and after pair for a changed look, directly below its line. Use the images the pull requests
+   already put on the `pr-assets` branch, with the same link form
+   (`https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`); take a new one only when
+   none of them shows the change well. A few good images, not every one: at most one per line, and none for
+   changes with nothing to see. Give each a short alt text that says what it shows.
+
 ### Publish
 
 The tag is `vYYYY.MM.DD.N`: today's date and the next free number for the day, starting at 1.

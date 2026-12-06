@@ -1,14 +1,16 @@
 /**
  * The world as the mölkky pitch sees it (molkkyPitch.ts PitchGround): roads, pistes, lakes, doors and event spots
  * rule a pitch out; props, poles, signs, trees and snow banks are in the way of it, its pins and its mölkky.
- * Placing the pitch counts only what stands for good (the same on every client and every graphics tier); a game
- * in progress also meets what is there right now (event stalls, a knocked-over sign where it lies).
+ * Placing the pitch counts only what stands for good (the same on every client and every graphics tier), including
+ * the ground later placers took (world/takenSpots.ts); a game in progress also meets what is there right now (event
+ * stalls, a knocked-over sign where it lies).
  */
 import * as THREE from "three";
 import { buildPlaces } from "../events/places";
 import { lakeAt } from "../sim/iceField";
 import type { World } from "../types";
 import type { KeepClear } from "../world/keepClear";
+import { spotTaken } from "../world/takenSpots";
 import { collideThin } from "../world/thinSolids";
 import { forestRegistry } from "../world/trees";
 import type { PitchGround } from "./molkkyPitch";
@@ -52,6 +54,7 @@ export function pitchGround(w: PitchWorld, live: boolean): PitchGround {
   return {
     open(x, z, r) {
       if (w.isOnRoad(x, z) || w.pisteAt(x, z) || lakeAt(f, x, z) || w.keepClear?.hit(x, z, r)) return false;
+      if (!live && spotTaken(x, z, r)) return false;
       for (let i = 0; i < spots.length; i += 2) {
         const dx = spots[i] - x,
           dz = spots[i + 1] - z;

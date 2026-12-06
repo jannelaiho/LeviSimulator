@@ -1,7 +1,8 @@
 // Node unit checks for the mölkky pitch (src/minigames/molkkyPitch.ts, molkkyGround.ts): a knocked pin or the mölkky
-// sliding into something stops short of it, a pin is never stood up inside anything or off the field, a pitch with
-// something in it is passed over; then the pitch the game picks in the world built from public/world as the game
-// builds it, checked clear without the game's own tests, the sign beside it, and the season's decorations off it.
+// sliding into something stops short of it, a lob coming down into something lands beside it, a pin is never stood up
+// inside anything, another pin or off the field, a pitch with something in it is passed over; then the pitch the game
+// picks in the world built from public/world as the game builds it, after the rental huts and the season's
+// decorations: checked clear without the game's own tests, the sign beside it, and those placed where they always were.
 // The forest (trees) needs the browser's image decoding: the e2e test (tests/e2e/tests/molkky.mjs) covers trees.
 //   node tests/molkky-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
@@ -69,6 +70,7 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export * as P from "./src/minigames/molkkyPitch.ts";
 export { pitchGround } from "./src/minigames/molkkyGround.ts";
+export { takeSpot, clearTakenSpots } from "./src/world/takenSpots.ts";
 export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 `,
     resolveDir: ROOT,
@@ -280,7 +282,25 @@ const rng = (seed) => () => {
     };
   };
   ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
+  /** the placers that run before the pitch, as the game runs them, reporting the ground they take as they do there */
+  const placeTheRest = (world) => {
+    const info = console.info;
+    console.info = noop;
+    const places = M.buildPlaces(world);
+    // skiHire.ts SkiHire: each hut keeps 4 m; season/mount.ts SeasonWx: stall 1.7, spruce 1.3, deckchair 0.6, stand 1.4
+    const huts = M.placeHuts(world);
+    for (const h of huts) M.takeSpot(h.x, h.z, 4);
+    const season = M.seasonSpots(world, places);
+    for (const [x, z] of season.stalls) M.takeSpot(x, z, 1.7);
+    for (const [x, z] of season.trees) M.takeSpot(x, z, 1.3);
+    for (const [x, z] of season.chairs) M.takeSpot(x, z, 0.6);
+    M.takeSpot(season.stand[0], season.stand[1], 1.4);
+    console.info = info;
+    return { huts, season };
+  };
+  M.clearTakenSpots();
   const { q, props, world } = buildWorld();
+  const { huts, season } = placeTheRest(world);
   const t0 = performance.now();
   const f = M.P.findPitch(M.pitchGround(world, false), props.square[0], props.square[1]);
   const ms = performance.now() - t0;
@@ -330,28 +350,36 @@ const rng = (seed) => () => {
       for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF; l += 0.5) if (world.keepClear.hit(f.x + f.dx * a + rx * l, f.z + f.dz * a + rz * l, 0)) door++;
     ok(door === 0, "the pitch is not in front of a door or a counter");
 
-    // as the game goes on: the pitch kept clear, its sign beside it, then the rental huts and the season
-    M.P.reservePitch(world.keepClear, f);
+    // the sign beside it
     const sign = { x: 0, z: 0 };
     M.P.signSpot(M.pitchGround(world, false), f, sign);
     ok(!M.P.onPitch(f, sign.x, sign.z, -0.3), "the mölkky sign stands outside the pitch");
     ok(!kn.some((k) => Math.hypot(k.x - sign.x, k.z - sign.z) < k.r + k.hw + 0.3), "and not in another sign, board or bench");
-    let inside = 0;
-    for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT; a += 0.5)
-      for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF; l += 0.5) if (!world.keepClear.hit(f.x + f.dx * a + rx * l, f.z + f.dz * a + rz * l, 0)) inside++;
-    ok(inside === 0, "the whole pitch is kept clear for what is placed after it");
-    const info = console.info;
-    console.info = noop;
-    const places = M.buildPlaces(world);
-    const huts = M.placeHuts(world);
-    const season = M.seasonSpots(world, places);
-    console.info = info;
+
+    // what was placed before it is where it was, and keeps its room
     const on = (list, r) => list.filter(([x, z]) => M.P.onPitch(f, x, z, -r)).length;
     ok(season.trees.length >= 20 && on(season.trees, 1.5) === 0, `no Christmas spruce on the pitch (${on(season.trees, 1.5)} of ${season.trees.length})`);
     ok(on(season.chairs, 0.6) === 0 && on(season.stalls, 1.7) === 0 && on([season.stand], 1.4) === 0, "no deckchair, market stall or fireworks stand on it");
+    let nearHut = 0;
+    for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT + 1e-6; a += 0.25)
+      for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF + 1e-6; l += 0.25)
+        for (const h of huts) if (Math.hypot(f.x + f.dx * a + rx * l - h.x, f.z + f.dz * a + rz * l - h.z) < 4) nearHut++;
+    ok(nearHut === 0, "the pitch keeps 4 m from every rental hut");
+    const front = huts.find((h) => /Front Slope/.test(h.name));
     ok(
-      huts.every((h) => !M.P.onPitch(f, h.x, h.z, -3)),
-      "no rental hut on it",
+      !!front && Math.hypot(front.x + 1346.0, front.z + 1646.6) < 0.1,
+      `the Front Slope hut stands where it always did, -1346.0, -1646.6 (${front ? `${front.x.toFixed(1)}, ${front.z.toFixed(1)}` : "none"})`,
+    );
+    // and the huts in a world with no mölkky at all land in the same places
+    M.clearTakenSpots();
+    const plain = placeTheRest(buildWorld().world);
+    ok(
+      plain.huts.length === huts.length && plain.huts.every((h, i) => h.x === huts[i].x && h.z === huts[i].z && h.yaw === huts[i].yaw),
+      `the rental huts land where they do without the pitch (${huts.length})`,
+    );
+    ok(
+      plain.season.trees.length === season.trees.length && plain.season.trees.every((t, i) => t[0] === season.trees[i][0] && t[1] === season.trees[i][1]),
+      "and so do the Christmas spruces",
     );
   }
 }

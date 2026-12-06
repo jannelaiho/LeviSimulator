@@ -166,9 +166,6 @@ export function findPitch(g: PitchGround, cx: number, cz: number): PitchFrame | 
   return null;
 }
 
-/** How far round the pitch the reservation reaches (m). */
-const RESERVE_EDGE_M = 0.2;
-
 /** Along the lane from the line, the spots tried for the sign, nearest the thrower first (m); its clearance (m). */
 const SIGN_ALONG = [0.5, -1, 2, -2];
 const SIGN_R = 0.3;
@@ -192,21 +189,5 @@ export function signSpot(g: PitchGround, f: PitchFrame, out: { x: number; z: num
       out.z = z;
       return;
     }
-  }
-}
-
-/**
- * Keep the pitch clear of what is placed after it (world/keepClear.ts: the season's spruces, stalls and deckchairs
- * ask it): two capsules side by side cover the rectangle and a little round it, overhanging its ends by half its
- * half-width.
- */
-export function reservePitch(keep: { capsule(ax: number, az: number, bx: number, bz: number, r: number): void }, f: PitchFrame): void {
-  const h = PITCH_HALF / 2;
-  for (let side = -1; side <= 1; side += 2) {
-    const ox = -f.dz * h * side,
-      oz = f.dx * h * side;
-    const ax = f.x - f.dx * PITCH_BACK + ox,
-      az = f.z - f.dz * PITCH_BACK + oz;
-    keep.capsule(ax, az, f.x + f.dx * PITCH_FRONT + ox, f.z + f.dz * PITCH_FRONT + oz, h + RESERVE_EDGE_M);
   }
 }

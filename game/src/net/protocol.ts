@@ -27,6 +27,7 @@
  *                                            data = array of <= 8 ints / short strings (validQuest); 3/s, burst 6
  *   ["k", ...WireParked]                     (netsync) a parked car (world prop id) I knocked moved / stopped (validParked;
  *                                            near my last state; PARK_RATE/s). Sent on change, <= 10/s per car
+ *   ["m", op, …]                             a thing dropped for others / picked up (src/drops/proto.ts; only with FX_DROPS)
  * Server -> client
  *   ["w", Welcome]                           you joined: your id/nick + roster + chat history
  *   ["f", nextRoom]                          room full, try nextRoom (socket then closes)
@@ -52,6 +53,7 @@
  *                                            the latest resting pose per car and hands them to joiners in Welcome.parked
  *   ["Q", id, nick, op, questId, data]       a relayed quest message (also echoed to the sender); clients work out the
  *                                            co-op quest state themselves from these + the players' states
+ *   ["M", op, …]                             a dropped thing lies there / is gone / was refused (src/drops/proto.ts; FX_DROPS only)
  */
 
 export const PROTO = 1;
@@ -133,6 +135,15 @@ export const FLAGS_MAX = 0x3fffffff; // bit 24: mid-throw (src/combat/weapons.ts
  *                      the server sends the look-alike code to clients without FX_LOOT
  */
 export const FX_LOOT = 1;
+/**
+ * Capability bit: understands things dropped for others to pick up (src/drops/proto.ts: "m" / "M", Welcome.drops).
+ * A client sends "m" only to a server that announced it; a server sends "M" only to a client that announced it.
+ */
+export const FX_DROPS = 2;
+/** every capability bit this server understands (Welcome.fx) */
+export const SERVER_FX = FX_LOOT | FX_DROPS;
+/** A hello's capability bits as the server keeps them: bits it does not know are dropped (an old client sends FX_LOOT or none). */
+export const helloFx = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) ? v & SERVER_FX : 0);
 export const LOOT_EXT_SHIFT = 25;
 export const LOOT_EXT_MASK = 0xf << LOOT_EXT_SHIFT;
 export const LAMP_BIT = 1 << 29;
@@ -319,6 +330,8 @@ export interface Welcome {
   t?: number;
   /** (loot) server capability bits (FX_LOOT); old servers omit it */
   fx?: number;
+  /** things lying about for anyone to pick up (src/drops/proto.ts); only to clients with FX_DROPS, old servers omit it */
+  drops?: import("../drops/proto").WireDrop[];
   /** this connection's Frostagram feed token (src/net/feedProto.ts readFeedToken); only to this player; old servers omit it */
   ft?: string;
 }

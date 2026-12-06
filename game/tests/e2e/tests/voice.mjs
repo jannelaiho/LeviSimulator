@@ -122,6 +122,19 @@ try {
   check(!!idle, "listener by default: voice on, no microphone, no dialog");
   const knows = await until(A, (b) => window.__leviVoice.voiceOn.has(b), ids.b, 10000);
   check(!!knows, "A learns that B has voice on");
+  // A picks its voice peers from its own interpolated copy of B, which follows the teleport only after B's next
+  // snapshot: until that copy is out of range, a T press would rightly ask for credentials
+  const apart = await until(
+    A,
+    (b) => {
+      const c = window.__leviNet.remotes.map.get(b)?.cur,
+        p = window.__levi.state.player;
+      return c && Math.hypot(c.x - p.x, c.z - p.z) > 50 ? Math.round(Math.hypot(c.x - p.x, c.z - p.z)) : null;
+    },
+    ids.b,
+    15000,
+  );
+  check(!!apart, `A sees B far away before anyone speaks (${apart} m)`);
   // both try to speak once (T): the microphone is requested only now
   for (const P of [A, B]) {
     await P.keyboard.down("KeyT");

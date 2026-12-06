@@ -23,6 +23,7 @@
  * not ring a banner each time.
  */
 import { DurableObject } from "cloudflare:workers";
+import { LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
 import { cleanRoom } from "../src/net/protocol";
 import {
   cleanCaption,
@@ -48,7 +49,6 @@ import {
   postQuiet,
   readFeedToken,
   tagTells,
-  tagsFromColumn,
   tagsToColumn,
 } from "../src/net/feedProto";
 
@@ -115,30 +115,7 @@ export class Feed extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS posts(
-      id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, col INTEGER NOT NULL,
-      cap TEXT NOT NULL, filter TEXT NOT NULL, place TEXT NOT NULL, gtime TEXT NOT NULL, img BLOB NOT NULL,
-      likes INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)`);
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS likes(post INTEGER NOT NULL, who TEXT NOT NULL, PRIMARY KEY(post, who))`);
-    // kind 0 = hidden by this player, 1 = reported (also hides it for them)
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS flags(post INTEGER NOT NULL, who TEXT NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(post, who))`);
-    // post times per key for the rate limit (survives deletes / rotation); pruned to the last hour
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS ratelog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
-    this.sql.exec(`CREATE INDEX IF NOT EXISTS ratelog_who ON ratelog(who, ts)`);
-    // rooms whose players used the feed recently: they get the live pushes
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
-    // tags came later: rows written before have none (""), and code from before never names the column
-    if (
-      !this.sql
-        .exec<Row>(`PRAGMA table_info(posts)`)
-        .toArray()
-        .some((c) => c.name === "tags")
-    )
-      this.sql.exec(`ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''`);
-    // who (a key hash, or "n:" + the author's lower-case nick) told whom (lower-case nick) they were tagged, for FEED_TAG_GAP_MS
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS tagnotes(who TEXT NOT NULL, nick TEXT NOT NULL, ts INTEGER NOT NULL)`);
-    // when each author nick ("n:" + lower case) last posted, for FEED_NOTIFY_GAP_MS whatever key they use
-    this.sql.exec(`CREATE TABLE IF NOT EXISTS notelog(src TEXT NOT NULL, ts INTEGER NOT NULL)`);
+    migrateFeed((q, ...a) => this.sql.exec<Row>(q, ...a).toArray());
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -217,39 +194,9 @@ export class Feed extends DurableObject<Env> {
 
   private list(who: string, before: number, n: number): Response {
     const lim = Math.max(1, Math.min(20, Math.floor(n)));
-    const rows = this.sql
-      .exec<Row>(
-        `SELECT p.id, p.ts, p.nick, p.col, p.cap, p.filter, p.place, p.gtime, p.likes, p.tags, p.who = ? AS mine,
-           EXISTS(SELECT 1 FROM likes l WHERE l.post = p.id AND l.who = ?) AS liked
-         FROM posts p
-         WHERE p.hidden = 0 AND (? = 0 OR p.id < ?) AND NOT EXISTS(SELECT 1 FROM flags f WHERE f.post = p.id AND f.who = ?)
-         ORDER BY p.id DESC LIMIT ?`,
-        who,
-        who,
-        before,
-        before,
-        who,
-        lim + 1,
-      )
-      .toArray();
+    const rows = this.sql.exec<Row>(LIST_SQL, who, who, before, before, who, lim + 1).toArray();
     const more = rows.length > lim;
-    const posts: FeedPost[] = rows.slice(0, lim).map((r) => {
-      const tags = tagsFromColumn(r.tags);
-      return {
-        id: Number(r.id),
-        ts: Number(r.ts),
-        nick: String(r.nick),
-        col: Number(r.col),
-        cap: String(r.cap),
-        filter: String(r.filter),
-        place: String(r.place),
-        gtime: String(r.gtime),
-        likes: Number(r.likes),
-        liked: !!r.liked,
-        mine: !!r.mine,
-        ...(tags.length ? { tags } : {}),
-      };
-    });
+    const posts: FeedPost[] = rows.slice(0, lim).map(postFromRow);
     return json({ posts, more, cap: FEED_CAP });
   }
 

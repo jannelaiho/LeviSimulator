@@ -1,13 +1,14 @@
 // Node unit checks for Frostagram tags and post banners: the tag cleaning the Worker applies (cleanTags), the stored
-// tag column (old rows have ""), the new-post push read by new and old clients from new and old servers, whom a post
+// tag column (old rows have ""), the feed database migrated from one written before tags (Node's SQLite), the new-post push read by new and old clients from new and old servers, whom a post
 // tells and how (postNotice), the tag picker's order and cap, and the banner queue (merging, priority, dropping).
 //   node tests/feedtags-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
+import { DatabaseSync } from "node:sqlite";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/net/feedProto.ts"; export * from "./src/feedtags/rules.ts"; export * from "./src/ui/notifQueue.ts";`,
+    contents: `export * from "./src/net/feedProto.ts"; export * from "./src/feedtags/rules.ts"; export * from "./src/ui/notifQueue.ts"; export * from "./worker/feedDb.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -20,6 +21,7 @@ const out = await build({
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { cleanTags, tagsToColumn, tagsFromColumn, postPush, readPostPush, FEED_TAG_MAX, postNotice, tagCandidates, toggleTag, TAG_PICK_MAX } = M;
 const { readFeedToken, rosterFor } = M;
+const { migrateFeed, LIST_SQL, postFromRow } = M;
 const { enqueue, pickBanner, takeBanner, postQuiet, tagTells, FEED_NOTIFY_GAP_MS, FEED_TAG_GAP_MS } = M;
 
 let bad = 0;
@@ -54,6 +56,55 @@ ok(tagsToColumn([]) === "" && same(tagsFromColumn(""), []), "no tags = an empty 
 ok(same(tagsFromColumn(tagsToColumn(["Kalle", "Liisa"])), ["Kalle", "Liisa"]), "tags round-trip through the column");
 ok(same(tagsFromColumn(null), []) && same(tagsFromColumn(undefined), []) && same(tagsFromColumn(7), []), "a missing or odd column reads as no tags");
 ok(same(tagsFromColumn("Kalle <x> Liisa"), ["Kalle", "Liisa"]), "a garbled word in the column is skipped");
+
+// ---- a feed database written before tags existed: migrated in place, its rows listed with no tags
+{
+  const db = new DatabaseSync(":memory:");
+  const exec = (sql, ...args) => {
+    const st = db.prepare(sql);
+    return st.columns().length ? st.all(...args) : (st.run(...args), []);
+  };
+  // the tables exactly as worker/feed.ts created them before tags
+  exec(`CREATE TABLE posts(
+      id INTEGER PRIMARY KEY AUTOINCREMENT, ts INTEGER NOT NULL, who TEXT NOT NULL, nick TEXT NOT NULL, col INTEGER NOT NULL,
+      cap TEXT NOT NULL, filter TEXT NOT NULL, place TEXT NOT NULL, gtime TEXT NOT NULL, img BLOB NOT NULL,
+      likes INTEGER NOT NULL DEFAULT 0, reports INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0)`);
+  exec(`CREATE TABLE likes(post INTEGER NOT NULL, who TEXT NOT NULL, PRIMARY KEY(post, who))`);
+  exec(`CREATE TABLE flags(post INTEGER NOT NULL, who TEXT NOT NULL, kind INTEGER NOT NULL, PRIMARY KEY(post, who))`);
+  exec(`CREATE TABLE ratelog(who TEXT NOT NULL, ts INTEGER NOT NULL)`);
+  exec(`CREATE TABLE rooms(name TEXT PRIMARY KEY, t INTEGER NOT NULL)`);
+  const oldInsert = `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+  exec(oldInsert, 1000, "k1", "Aino", 0x3366cc, "Kaamos", "Raw", "Levi", "Day 1 · 12:00", Buffer.from([0xff, 0xd8]));
+  const hasTags = () => exec(`PRAGMA table_info(posts)`).some((c) => c.name === "tags");
+  ok(!hasTags(), "the old database has no tag column");
+  migrateFeed(exec);
+  migrateFeed(exec);
+  ok(hasTags(), "migrating adds the tag column (and running it again is harmless)");
+  const list = () => exec(LIST_SQL, "me", "me", 0, 0, "me", 10).map(postFromRow);
+  const old = list()[0];
+  ok(old?.nick === "Aino" && old.cap === "Kaamos" && !("tags" in old), "a post written before tags lists, with no tags field");
+  exec(
+    `INSERT INTO posts(ts, who, nick, col, cap, filter, place, gtime, img, tags) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    2000,
+    "k2",
+    "Kalle",
+    1,
+    "",
+    "Raw",
+    "Levi",
+    "",
+    Buffer.from([0xff, 0xd8]),
+    tagsToColumn(["Aino", "Liisa"]),
+  );
+  ok(same(list()[0].tags, ["Aino", "Liisa"]), "a tagged post written after lists its tags");
+  // rolled back: the code from before tags inserts without naming the column
+  exec(oldInsert, 3000, "k3", "Pekka", 1, "", "Raw", "Levi", "", Buffer.from([0xff, 0xd8]));
+  ok(list()[0].nick === "Pekka" && !("tags" in list()[0]), "a post written by the old code after the migration lists, with no tags");
+  ok(
+    ["tagnotes", "notelog"].every((t) => exec(`SELECT name FROM sqlite_master WHERE name = ?`, t).length === 1),
+    "the new limit tables exist",
+  );
+}
 
 // ---- the push: new server -> new client, old server -> new client, new server -> old client
 const pushed = postPush(41, "Aino", ["Kalle"], false);

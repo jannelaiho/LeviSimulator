@@ -46,9 +46,19 @@ try {
     // found and frozen in the same evaluate: a walking carrier has moved on by the next one. Frozen for the
     // approach (a walking target is a timing test, not a feature test); someone in a group follows their leader's
     // trail at the leader's pace, so the leader stops too
+    // the pickpocket prompt takes the nearest back in reach, so nobody else may stand within reach of the spot behind
     ped = await A.evaluate(() => {
-      const c = window.__leviSkirob.carriers(60).find((q) => q.owner === "ped" && !q.fight);
-      const b = c && window.__levi.npcs.bodies.find((q) => q.x === c.x && q.z === c.z);
+      const bodies = window.__levi.npcs.bodies;
+      const behind = (b) => ({ x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1 });
+      const alone = (b) => {
+        const p = behind(b);
+        return !bodies.some((q) => q !== b && q.role && Math.hypot(q.x - p.x, q.z - p.z) < 2.6);
+      };
+      const c = window.__leviSkirob.carriers(60).find((q) => {
+        const b = q.owner === "ped" && !q.fight && bodies.find((o) => o.x === q.x && o.z === q.z);
+        return !!b && alone(b);
+      });
+      const b = c && bodies.find((q) => q.x === c.x && q.z === c.z);
       if (!b) return null;
       for (const q of b.leader ? [b, b.leader] : [b]) {
         q._sp = q.speed;
@@ -96,6 +106,14 @@ try {
     check(r.gone && r.carry === false, "the victim no longer carries skis");
     check(!!r.fight, `the victim reacts (${r.fight})`);
     check((await heat()) > h0, "poliisi heat went up");
+    // with no pursuit on, the call is the crime scene: the poliisi know where it happened and why, nothing more
+    const intel = await A.evaluate(() => {
+      const s = window.__levi.state,
+        w = s.wanted,
+        it = w?.intel;
+      return it ? { src: it.src, d: Math.hypot(it.x - s.player.x, it.z - s.player.z), reason: w.reason, phase: w.phase } : null;
+    });
+    check(!!intel && intel.src === "crime" && intel.d < 3 && /skis/.test(intel.reason), `the poliisi learn the scene of the snatch (${JSON.stringify(intel)})`);
     check(!/Snatch/.test(await prompt()), "no second snatch while carrying a pair");
     await shot(A, "2_after_snatch");
 

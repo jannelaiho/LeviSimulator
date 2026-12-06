@@ -1,5 +1,6 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
-//  - B invites A, A says no (K): B hears "can't right now" and cannot taxi / beam to A for a while;
+//  - B invites A, A says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
+//    while, and B's "meet me here" ping puts no taxi / beam line on A's screen;
 //  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam, B (key B) beams next to A for €60;
 //  - A's "meet me here" ping gives B a taxi / beam line, U books the taxi; a taxi booked from the phone follows A
 //    when A moves, B gets in (E) and is dropped next to A;
@@ -106,8 +107,21 @@ try {
     window.__levi.social.offer("meet", p.x, p.z, "", { label: "Meet on the street", to });
   }, idA);
   check(!!(await lineIs(A, "invite", "invites you")), "A gets B's invite on the prompt line");
+  // Shift+K: "can't right now" and B muted for 10 minutes
+  await A.keyboard.down("ShiftLeft");
   await key(A, "KeyK");
-  check(!!(await until(B, () => window.__toasts.some((t) => /can't right now/.test(t)), null, 10000)), "A's K: B hears 'can't right now'");
+  await A.keyboard.up("ShiftLeft");
+  check(!!(await until(B, () => window.__toasts.some((t) => /can't right now/.test(t)), null, 10000)), "A's Shift+K: B hears 'can't right now'");
+  // a muted player's "meet me here" ping reaches the chat but puts no taxi / beam line on A's screen
+  await B.evaluate(() => {
+    const p = window.__levi.state.player;
+    window.__leviNet.sendPing(p.x, p.z, "the street");
+  });
+  check(
+    !!(await until(A, () => /meet me at the street/.test(document.querySelector(".net-chat")?.textContent ?? ""), null, 10000)),
+    "A gets muted B's ping in the chat",
+  );
+  check(await A.evaluate(() => window.__levi.social.state.kind !== "meet"), "but no taxi / beam line for it");
   const notNow = await B.evaluate((id) => {
     const M = window.__levi.social.meetup;
     const m = M.plan(M.playerDest(id), window.__levi.state);

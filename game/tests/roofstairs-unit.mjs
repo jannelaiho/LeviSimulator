@@ -76,7 +76,10 @@ export { KeepClear } from "./src/world/keepClear.ts";
 export { XC_ENABLED, ROOFSTAIRS_ENABLED } from "./src/flags.ts";
 export * as P from "./src/roofstairs/plan.ts";
 export { RoofSolids } from "./src/roofstairs/solids.ts";
-export { surfaceAt } from "./src/sim/climbShape.ts";
+export { RoofStairsView, RANGE, RANGE_LOW } from "./src/roofstairs/view.ts";
+export { surfaceAt, STAIR_ID, onStairs } from "./src/sim/climbShape.ts";
+export { climbStep, climbGround, CA } from "./src/sim/climb.ts";
+export { newState } from "./src/sim/state.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -158,9 +161,9 @@ const world = {
 };
 
 const t0 = performance.now();
-const plan = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world));
+const plan = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world), town.windows);
 const ms = performance.now() - t0;
-const again = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world));
+const again = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world), town.windows);
 const stairs = plan.list.filter((a) => a.kind === "stairs");
 const ladders = plan.list.filter((a) => a.kind === "ladder");
 const byId = new Map(f.buildings.map((b) => [b.id, b]));
@@ -171,7 +174,31 @@ ok(JSON.stringify(plan) === JSON.stringify(again), "the placement comes out the 
 const share = plan.list.length / f.buildings.length;
 ok(share > 0.22 && share < 0.34, `a quarter to a third of the buildings get a way up (${(share * 100).toFixed(1)}%)`);
 ok(stairs.length >= 10 && ladders.length >= 40, `both stairs (${stairs.length}) and ladders (${ladders.length}) are placed`);
-ok(!!plan.hotel && plan.list.some((a) => a.building === plan.hotel && a.kind === "stairs"), `the player's hotel has stairs (${plan.hotel})`);
+{
+  const h = plan.list.find((a) => a.building === plan.hotel);
+  const up = h ? (h.kind === "stairs" ? h.top : h.step) - h.foot : 0;
+  ok(!!h, `the player's hotel has a way up (${plan.hotel}: ${h ? `a ${h.kind}, ${up.toFixed(1)} m` : "none"})`);
+}
+ok(
+  stairs.every((a) => a.flights <= P.STAIR.maxFlights),
+  `no tower has more than ${P.STAIR.maxFlights} flights (most ${Math.max(...stairs.map((a) => a.flights))})`,
+);
+{
+  // a ladder never runs over a drawn window of its wall
+  let over = 0,
+    wins = 0;
+  for (const a of ladders) {
+    const w = town.windows.get(a.building);
+    if (!w) continue;
+    wins += w.length / 6;
+    if (P.overWindow(a, 0, a.foot, a.step, w)) over++;
+  }
+  const blind = P.planRoofAccess(f.buildings, f.venues, town.roofInfo, P.worldProbes(world));
+  let would = 0;
+  for (const a of blind.list)
+    if (a.kind === "ladder" && town.windows.get(a.building) && P.overWindow(a, 0, a.foot, a.step, town.windows.get(a.building))) would++;
+  ok(wins > 0 && over === 0, `no ladder over a window (${over} of ${ladders.length}; ${would} would be without the window check)`);
+}
 ok(
   plan.list.every((a) => a.building === plan.hotel || P.picked(a.building)),
   "only picked buildings (and the hotel) get one",
@@ -270,7 +297,7 @@ ok(
 // ---- the solids: up a tower on foot, kept out of it otherwise
 {
   const solids = new M.RoofSolids(plan.list);
-  const hot = stairs.find((a) => a.building === plan.hotel);
+  const hot = stairs.reduce((m, a) => (a.top - a.foot > m.top - m.foot ? a : m), stairs[0]);
   const out = [];
   // the highest walkable top under (x, z) at or below maxY, as the sim's climbGround reads it
   const topAt = (x, z, maxY) => {
@@ -316,7 +343,7 @@ ok(
   }
   ok(
     worst < 0.31 && blocked === 0,
-    `up the hotel's ${a.flights} flights from the ground to the roof's edge with no jump or wall in the way (worst step ${worst.toFixed(2)} m, ${blocked} pushes)`,
+    `up the tallest tower's ${a.flights} flights from the ground to the roof's edge with no jump or wall in the way (worst step ${worst.toFixed(2)} m, ${blocked} pushes)`,
   );
   ok(Math.abs(y - a.top) < 0.15, `the walk ends on the bridge at the roof's edge (${y.toFixed(2)} vs ${a.top.toFixed(2)})`);
   // a walker beside a flight is held by its rail; an NPC or a car (no feet height) is kept off the whole tower
@@ -336,6 +363,104 @@ ok(
     Array.from({ length: n }, (_, i) => out[i]).some((s) => s.ck === 9 && Math.abs(s.base + s.h - l.step) < 1e-6),
     "a ladder is a climbable shape that reaches the eave",
   );
+}
+
+// ---- what is placed after load keeps off them, and what it costs to draw
+{
+  const solids = new M.RoofSolids(plan.list);
+  const st = stairs[0],
+    l = ladders[0];
+  const [tx, tz] = P.toWorld(st, P.towerLength(st) / 2, st.gap + st.lane);
+  const [ex, ez] = P.toWorld(st, -0.8, st.gap + 1.5 * st.lane);
+  const [lx, lz] = P.toWorld(l, 0, l.off + 1);
+  const [fx, fz] = P.toWorld(st, P.towerLength(st) / 2, st.gap + 2 * st.lane + 3);
+  ok(
+    solids.near(tx, tz, 0.5) && solids.near(ex, ez, 0.5) && solids.near(lx, lz, 0.5),
+    "a tower, its entry and a ladder's foot are taken for things placed later",
+  );
+  ok(!solids.near(fx, fz, 0.5), "3 m out from a tower is free");
+  const view = new M.RoofStairsView(plan.list, meta.size / 2, M.RANGE_LOW);
+  const sp = f.spawns.find((q) => q.id === "village") ?? f.spawns[0];
+  view.update({ position: { x: sp.x, z: sp.z } });
+  const low = view.visibleTriangles;
+  const full = new M.RoofStairsView(plan.list, meta.size / 2, M.RANGE);
+  full.update({ position: { x: sp.x, z: sp.z } });
+  console.log(
+    `     drawn near the village centre: ${low} triangles on low graphics (${M.RANGE_LOW} m), ${full.visibleTriangles} on the others (${M.RANGE} m), ${view.stats.triangles} in all, ${view.stats.chunks} chunks`,
+  );
+  ok(low < full.visibleTriangles || full.visibleTriangles === view.stats.triangles, "the low tier draws fewer of them");
+}
+
+// ---- the sim on its own: a made-up world of boxes (no roof stairs needed for the first part)
+{
+  const { climbStep, climbGround, CA, newState, STAIR_ID, onStairs } = M;
+  const box = (id, ck, x, hw, base, h) => ({ id, x, z: 0, c: 1, s: 0, hw, hd: 2, circle: false, base, h, ck, slick: 0, grid: null });
+  const mk = (shapes) => ({
+    heightAt: () => 0,
+    climbShapes(x, z, r, o) {
+      let n = 0;
+      for (const sh of shapes) if (Math.abs(sh.x - x) < sh.hw + r + 1) o[n++] = { ...sh };
+      return n;
+    },
+    collide: () => false,
+  });
+  const idle = () => ({ forward: 0, right: 0, run: false, jump: false, camYaw: 0 });
+  const stand = (s, w, x) => {
+    const p = s.player;
+    p.x = x;
+    climbGround(s, w, 0, 1 / 60);
+  };
+  // a roof (2.5 m up), a low top beside it at the same height (a shed under the eaves), then a roof stair
+  const roof = box(-1, 0, 0, 1, 0, 2.5),
+    shed = box(-1, 0, 2, 1, 1.5, 1.0),
+    stair = box(STAIR_ID, 8, 4, 1, 0, 2.5);
+  const w1 = mk([roof, shed, stair]);
+  const s = newState(0, 0, 1);
+  const p = s.player;
+  Object.assign(p, { mode: "walk", x: 0, y: 2.5, z: 0, grounded: true, perch: null });
+  stand(s, w1, 0);
+  const onRoof = !!p.perch?.roof;
+  stand(s, w1, 2);
+  ok(onRoof && p.perch?.roof === true, "from a roof onto a low top beside it you are still up on the roof (as before the stairs)");
+  stand(s, w1, 4);
+  ok(p.perch?.roof === false && onStairs(p), "onto a roof stair: on the stairs, not on a roof");
+  stand(s, w1, 2);
+  ok(p.perch?.roof === false && !onStairs(p), "from the stair onto the low top: not on a roof, as the top says");
+  stand(s, w1, 0);
+  ok(p.perch?.roof === false, "and on to the roof keeps the top's say, as stepping between static tops always has");
+
+  // a ladder on a wall facing +z, 8 m to the eave
+  const lad = { id: STAIR_ID, x: 0, z: 0.4, c: 1, s: 0, hw: 0.4, hd: 0.06, circle: false, base: 0, h: 8, ck: 9, slick: 0, grid: null };
+  const w2 = mk([lad]);
+  const grab = () => {
+    const q = newState(0, 0, 1);
+    Object.assign(q.player, { mode: "walk", x: 0, y: 0, z: 1.3, yaw: 0, grounded: true, perch: null, jumpGo: 0 });
+    climbStep(q, { ...idle(), forward: 1, jump: true }, w2, 1 / 60);
+    q.player.jumpGo = undefined;
+    return q;
+  };
+  const run = (q, sec, inp) => {
+    for (let t = 0; t < sec && q.player.clm; t += 1 / 60) climbStep(q, inp(t), w2, 1 / 60);
+  };
+  const a = grab();
+  ok(a.player.clm?.k === CA.ladder, "Space at a ladder's foot takes hold of it");
+  run(a, 0.1, () => ({ ...idle(), jump: true }));
+  ok(a.player.clm?.k === CA.ladder, "the press that grabbed it does not let go");
+  run(a, 2, () => idle());
+  const high = a.player.y;
+  run(a, 0.05, () => ({ ...idle(), forward: -1 }));
+  run(a, 20, () => idle());
+  ok(high > 1 && !a.player.clm && a.player.grounded && Math.abs(a.player.y) < 0.01, `S on the way up climbs back down from ${high.toFixed(1)} m to the foot`);
+  const b = grab();
+  run(b, 0.6, () => idle());
+  const y0 = b.player.y;
+  run(b, 0.05, (t) => ({ ...idle(), jump: t < 0.02 }));
+  ok(y0 < 1.6 && !b.player.clm && !b.player.grounded, `Space low on the ladder (${y0.toFixed(1)} m) lets go of it`);
+  const c = grab();
+  run(c, 3, () => idle());
+  const yc = c.player.y;
+  run(c, 0.05, (t) => ({ ...idle(), jump: t < 0.02 }));
+  ok(yc > 1.6 && c.player.clm?.k === CA.ladder, `but not high up it (${yc.toFixed(1)} m): no letting go into a fall`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

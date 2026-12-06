@@ -26,6 +26,7 @@ import { applySkiHireCommand, noteRental } from "./skiHire"; // (skis)
 import { exitLift } from "./liftExit"; // (liftexit)
 import { applySit } from "./sit"; // (sit)
 import { hopStart } from "./hop";
+import { hotspotById, landingAt } from "./hopSpots";
 import type { Command, ItemId, SimState, SimWorld } from "./types";
 
 /** (sweepfix) somewhere worth sliding down on your butt: off the streets, on a piste or a slope of ≈ 6° or more */
@@ -253,16 +254,22 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       applyClimbCommand(s, cmd);
       break;
 
-    case "hop":
-      if (!hopStart(s)) break;
-      teleport(s, cmd, w);
+    case "hop": {
+      const h = hotspotById(w, cmd.id);
+      if (!h || !hopStart(s)) break;
+      const at = landingAt(w, h, s.drive?.vehicles ?? [], LAND);
+      teleport(s, { x: at[0], z: at[1], yaw: h.yaw }, w);
       break;
+    }
 
     case "teleport":
       teleport(s, cmd, w);
       break;
   }
 }
+
+/** where a hop lands (reused) */
+const LAND: [number, number] = [0, 0];
 
 function teleport(s: SimState, cmd: { x: number; z: number; yaw?: number }, w: SimWorld): void {
   const p = s.player;

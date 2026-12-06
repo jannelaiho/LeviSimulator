@@ -2,7 +2,7 @@
  * The big map (M): the whole stage is a north-up map you drag, pinch, scroll and key around, with names that come
  * in as you zoom, a button and key to centre on yourself, and a card for a tapped place that can set it as your
  * waypoint (the "Show on map" waypoint of src/events: beacon, map pin and edge arrow). A few hotspots, drawn as
- * diamonds, also offer a teleport (src/maps/hotspots.ts, src/sim/hop.ts); the card says why when it is refused. The side panel keeps the
+ * diamonds, also offer a teleport (src/sim/hopSpots.ts, src/sim/hop.ts); the card says why when it is refused. The side panel keeps the
  * taxi, the meet-up ping, the arrow target and "Today in Levi". It keeps TrailMap's interface, so main.ts uses
  * either. The static base comes from the shared tiles; only the moving layer is redrawn while it is open.
  */
@@ -19,7 +19,7 @@ import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 import type { MapTarget } from "./miniMap";
-import { type Hotspot, hotspotNear } from "./hotspots";
+import { type Hotspot, hotspotNear } from "../sim/hopSpots";
 
 /** metres per CSS pixel when the map first opens (about a kilometre across a laptop screen) */
 const OPEN_MPP = 0.9;
@@ -124,8 +124,8 @@ export class BigMap {
   target: () => MapTarget | null = () => null;
   /** more places with an icon, such as ATMs */
   extraPlaces: () => readonly Place[] = () => [];
-  /** the teleport hotspots (maps.feature.ts) */
-  hotspots: readonly Hotspot[] = [];
+  /** the teleport hotspots (maps.feature.ts: the sim's list) */
+  hotspots: () => readonly Hotspot[] = () => [];
   /** why a teleport is refused now (null = it may go) */
   hopWhy: () => string | null = () => null;
   /** what the rest of the game says stops a teleport now (a minigame, a ride): set in main.ts */
@@ -497,7 +497,7 @@ export class BigMap {
     const r = (v.mpp <= 0.6 ? 8 : 7) * pr;
     if (data.home) this.placeIcon(data.home.kind, data.home.x, data.home.z, data.home.name, data.home.what, r * 1.15);
     // the teleport spots at every zoom, so they can be found from the overview
-    for (const h of this.hotspots) this.placeIcon("hop", h.x, h.z, h.name, h.what, r);
+    for (const h of this.hotspots()) this.placeIcon("hop", h.x, h.z, h.name, h.what, r);
     if (v.mpp <= ICON_MPP) {
       for (const p of data.places) if (p.kind !== "bus" && p.kind !== "taxi") this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
       for (const p of SKI_POIS) this.placeIcon("rental", p.x, p.z, p.name, "Skis and lift passes", r);
@@ -687,7 +687,7 @@ export class BigMap {
     if (best < 0) return this.pick(null);
     const x = this.hitWX[best],
       z = this.hitWZ[best];
-    this.pick({ kind: this.hitKind[best], name: this.hitName[best], what: this.hitWhat[best], x, z, hop: hotspotNear(this.hotspots, x, z) });
+    this.pick({ kind: this.hitKind[best], name: this.hitName[best], what: this.hitWhat[best], x, z, hop: hotspotNear(this.hotspots(), x, z) });
   }
 
   private pick(p: Picked | null): void {

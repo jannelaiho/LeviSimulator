@@ -1,0 +1,181 @@
+/**
+ * The teleport hotspots (src/sim/hop.ts): a short fixed list of the places people go most, made from the world data
+ * and held by the sim, so a "hop" command names one by id and the sim looks the spot up. Each is put down on free
+ * ground: clear of buildings, poles and the things placed after the world loaded (rental huts, the season's
+ * decorations, src/world/takenSpots.ts). Ids are stable; the big map draws the same list.
+ */
+import { XC_ENABLED } from "../flags";
+import { spotTaken } from "../world/takenSpots";
+import type { WorldFeatures } from "../types";
+import type { SimWorld, Vec3 } from "./types";
+import { xcNet } from "./xcTrack";
+
+export interface Hotspot {
+  /** stable: commands, tests and the debug handle name hotspots by it */
+  id: string;
+  name: string;
+  /** what the map card says under the name */
+  what: string;
+  x: number;
+  z: number;
+  /** the heading you arrive with, if it matters */
+  yaw?: number;
+}
+
+/** a world point, or null where the world has none */
+type At = { x: number; z: number } | null;
+
+/** the village square when the world data names none (src/events/places.ts uses the same) */
+export const VILLAGE_SQUARE: readonly [number, number] = [-1440, -1780];
+
+/** the main après-ski venue: the foam-party club, else the first club (src/events/places.ts uses the same) */
+export function apresVenue(f: WorldFeatures): WorldFeatures["venues"][number] | null {
+  return f.venues.find((v) => /Hissi Apr/i.test(v.name)) ?? f.venues.find((v) => v.kind === "club") ?? null;
+}
+
+/** spawn id → hotspot id, name and what the card says; in the order the list is shown */
+const SPAWNS: readonly (readonly [string, string, string, string])[] = [
+  ["village", "hotel", "Your hotel", "Your room and the ski storage"],
+  ["frontslope", "front", "Front Slope", "Express gondoli and the North chair"],
+  ["summit", "summit", "Levitunturi summit", "The top of the fell"],
+  ["lift23480535", "gondola", "Gondoli 2000", "The gondola on the north side"],
+  ["lift23480533", "south", "Levi South", "Sunny Express and the South chair"],
+  ["lift779425284", "west", "Levi West", "The Levi West chair"],
+  ["lift23480526", "east", "Levi Six", "The east side's six-seat chair"],
+];
+
+/**
+ * The hotspots: the spawns above, the village square, the cross-country start and the main après-ski venue (its
+ * door, from outside). settle(x, z) moves a point onto free ground, or returns null to leave the hotspot out.
+ */
+export function hotspotsOf(
+  f: WorldFeatures,
+  square: At,
+  xcStart: At,
+  apres: { x: number; z: number; name: string } | null,
+  settle: (x: number, z: number) => [number, number] | null,
+): Hotspot[] {
+  const out: Hotspot[] = [];
+  const add = (id: string, name: string, what: string, at: At) => {
+    if (!at) return;
+    const p = settle(at.x, at.z);
+    if (p) out.push({ id, name, what, x: p[0], z: p[1] });
+  };
+  for (const [spawn, id, name, what] of SPAWNS) add(id, name, what, f.spawns.find((p) => p.id === spawn) ?? null);
+  add("square", "Village square", "Where the happenings start", square);
+  add("xc", "Cross-country start", "The latu and the kota", xcStart);
+  if (apres) add("apres", apres.name, "Après-ski, from four", apres);
+  return out;
+}
+
+/** rings (m) searched for free ground round a hotspot */
+const RINGS = [0, 3, 6, 10, 15, 22];
+/** room kept round a landing spot (m) */
+const ROOM = 0.6;
+const POS: Vec3 = { x: 0, y: 0, z: 0 };
+
+/** Nothing solid here: no building or pole pushes a player out, nothing placed later stands on it, level ground. */
+export function landingFree(w: SimWorld, x: number, z: number, h0 = w.heightAt(x, z)): boolean {
+  POS.x = x;
+  POS.y = w.heightAt(x, z);
+  POS.z = z;
+  if (w.collide(POS, ROOM) || POS.x !== x || POS.z !== z) return false;
+  if (w.collideThin?.(POS, ROOM) || POS.x !== x || POS.z !== z) return false;
+  if (spotTaken(x, z, ROOM)) return false;
+  return Math.abs(w.heightAt(x, z) - h0) <= 2.5;
+}
+
+/** The first free spot on rings round x/z, off the pistes (a piste spot only as the fallback), or null. */
+export function settleOn(w: SimWorld, x: number, z: number): [number, number] | null {
+  const h0 = w.heightAt(x, z);
+  let fallback: [number, number] | null = null;
+  for (const r of RINGS) {
+    const n = r === 0 ? 1 : 16;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r * 0.7;
+      const cx = x + Math.cos(a) * r,
+        cz = z + Math.sin(a) * r;
+      if (!landingFree(w, cx, cz, h0)) continue;
+      if (!w.pisteAt(cx, cz)) return [cx, cz];
+      fallback ??= [cx, cz];
+    }
+  }
+  return fallback;
+}
+
+const LISTS = new WeakMap<SimWorld, Hotspot[]>();
+
+/**
+ * This world's hotspots, made the first time they are asked for (the big map opening, or a hop), by when the huts
+ * and decorations have taken their ground.
+ */
+export function hopSpots(w: SimWorld): readonly Hotspot[] {
+  let l = LISTS.get(w);
+  if (!l) {
+    const f = w.features;
+    const xc = XC_ENABLED ? (xcNet(f).course?.start ?? xcNet(f).kota) : null;
+    const club = apresVenue(f);
+    l = hotspotsOf(
+      f,
+      { x: VILLAGE_SQUARE[0], z: VILLAGE_SQUARE[1] },
+      xc ? { x: xc.x, z: xc.z } : null,
+      club ? { x: club.door[0], z: club.door[1], name: club.name } : null,
+      (x, z) => settleOn(w, x, z),
+    );
+    LISTS.set(w, l);
+  }
+  return l;
+}
+
+/** The hotspot with this id, or null. */
+export function hotspotById(w: SimWorld, id: string): Hotspot | null {
+  for (const h of hopSpots(w)) if (h.id === id) return h;
+  return null;
+}
+
+/** metres from a hotspot that count as it: a tapped place this close offers the hotspot's teleport */
+export const HOTSPOT_NEAR = 40;
+
+/** The hotspot within HOTSPOT_NEAR metres of a point, or null. */
+export function hotspotNear(list: readonly Hotspot[], x: number, z: number): Hotspot | null {
+  let best: Hotspot | null = null;
+  let bd = HOTSPOT_NEAR;
+  for (const h of list) {
+    const d = Math.hypot(h.x - x, h.z - z);
+    if (d < bd) {
+      bd = d;
+      best = h;
+    }
+  }
+  return best;
+}
+
+/** metres kept from a parked or moving vehicle when landing */
+const CAR_ROOM = 3.2;
+
+/**
+ * Where to put the player down at h now: the spot itself, or the nearest free spot round it when a vehicle stands
+ * on it (vehicles move, so this is decided at the moment of the hop). out receives x, z.
+ */
+export function landingAt(w: SimWorld, h: Hotspot, cars: readonly { x: number; z: number }[], out: [number, number]): [number, number] {
+  const clear = (x: number, z: number) => {
+    for (const c of cars) if (Math.hypot(c.x - x, c.z - z) < CAR_ROOM) return false;
+    return true;
+  };
+  out[0] = h.x;
+  out[1] = h.z;
+  if (clear(h.x, h.z)) return out;
+  const h0 = w.heightAt(h.x, h.z);
+  for (const r of [4, 7, 10])
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const x = h.x + Math.cos(a) * r,
+        z = h.z + Math.sin(a) * r;
+      if (clear(x, z) && landingFree(w, x, z, h0)) {
+        out[0] = x;
+        out[1] = z;
+        return out;
+      }
+    }
+  return out;
+}

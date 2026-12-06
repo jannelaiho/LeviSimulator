@@ -3,11 +3,12 @@
 // the player only when allowed, starts the recharge, and says why when it does not.
 //   node tests/hop-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
+import fs from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export { newState } from "./src/sim/state.ts"; export * from "./src/sim/hop.ts"; export { hotelStartBlock } from "./src/sim/hotelStart.ts"; export { applyCommand } from "./src/sim/commands.ts"; export { driveOf } from "./src/sim/vehicle.ts"; export { setCarried } from "./src/sim/stolenSkis.ts";`,
+    contents: `export { newState } from "./src/sim/state.ts"; export * from "./src/sim/hop.ts"; export { hotelStartBlock } from "./src/sim/hotelStart.ts"; export { applyCommand } from "./src/sim/commands.ts"; export { driveOf } from "./src/sim/vehicle.ts"; export { setCarried } from "./src/sim/stolenSkis.ts"; export { hopSpots, hotspotById } from "./src/sim/hopSpots.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -18,7 +19,11 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { newState, hopBlock, hopWait, hopStart, HOP_BLOCK_TEXT, HOP_COOLDOWN, hotelStartBlock, applyCommand, driveOf, setCarried } = M;
+const { newState, hopBlock, hopWait, hopStart, HOP_BLOCK_TEXT, HOP_COOLDOWN, hotelStartBlock, applyCommand, driveOf, setCarried, hopSpots, hotspotById } = M;
+
+/** a sim world on the real map data with flat, open ground (what lands where is maps-unit's business) */
+const features = JSON.parse(fs.readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
+const W = { features, heightAt: () => 12, pisteAt: () => null, isOnRoad: () => false, collide: () => false, normalAt: (x, z, o) => o, liftPath: () => null };
 
 let bad = 0;
 const ok = (c, m) => {
@@ -68,8 +73,7 @@ const carried = st((s) => {
   brawl({ eject: { id: "v3", t: 1, why: "for throwing punches" } })(s);
 });
 ok(hopBlock(carried) === "carried", "carried out by the bouncer: refused");
-const W0 = { heightAt: () => 12 };
-applyCommand(carried, { type: "hop", x: 5, z: 6 }, W0);
+applyCommand(carried, { type: "hop", id: "summit" }, W);
 ok(carried.brawl.eject && carried.interior?.id === "v3", "and a hop sent anyway leaves the carry-out (and its ban) as it was");
 ok(hopBlock(st(brawl({ swing: { kind: "punch", t: 0.1, dur: 0.4, hitAt: 0.2, miss: false, fell: false } }))) === "fight", "mid-swing: refused");
 ok(hopBlock(st(brawl({ dodge: { t: 0.1, dx: 1, dz: 0 } }))) === "fight", "mid-dodge: refused");
@@ -138,19 +142,31 @@ ok(HOP_COOLDOWN === 120, "free, and two minutes to recharge");
 ok(hopBlock(st((s) => (s.cooldown.hop = s.time - HOP_COOLDOWN))) === null, "ready again once it has recharged");
 ok(hopWait(st((s) => (s.cooldown.hop = s.time + 500))) === 0, "a clock that went back (a new world clock) does not lock it");
 
-// the command
-const W = { heightAt: () => 12 };
+// the command names a hotspot; the sim looks it up
+const hotel = hotspotById(W, "hotel");
+ok(
+  hopSpots(W).length >= 6 && hopSpots(W).length <= 10 && !!hotel,
+  `the sim holds the list (${hopSpots(W)
+    .map((h) => h.id)
+    .join(", ")})`,
+);
 const s = st((q) => (q.stats.money = 50));
-applyCommand(s, { type: "hop", x: -1433, z: -1826, yaw: 1 }, W);
-ok(s.player.x === -1433 && s.player.z === -1826 && s.player.y === 12 && s.player.yaw === 1, "allowed: the player is put down at the hotspot");
+applyCommand(s, { type: "hop", id: "hotel" }, W);
+ok(s.player.x === hotel.x && s.player.z === hotel.z && s.player.y === 12, "allowed: the player is put down at the hotspot");
 ok(s.stats.money === 50, "it costs nothing");
 ok(s.cooldown.hop === s.time && hopBlock(s) === "cooldown", "and starts the recharge");
 const n = s.events.length;
-applyCommand(s, { type: "hop", x: 500, z: 500 }, W);
-ok(s.player.x === -1433 && s.events.length === n + 1 && /recharging/.test(s.events[n].text), "a second one straight away is refused, with the reason");
+applyCommand(s, { type: "hop", id: "summit" }, W);
+ok(s.player.x === hotel.x && s.events.length === n + 1 && /recharging/.test(s.events[n].text), "a second one straight away is refused, with the reason");
 const r = st((q) => (q.player.mode = "lift"));
-applyCommand(r, { type: "hop", x: 500, z: 500 }, W);
+applyCommand(r, { type: "hop", id: "summit" }, W);
 ok(r.player.x === 900 && r.player.mode === "lift" && r.cooldown.hop === undefined, "refused on a lift: nothing moves and no recharge starts");
+const u = st();
+applyCommand(u, { type: "hop", id: "anywhere-i-like" }, W);
+ok(u.player.x === 900 && u.cooldown.hop === undefined && u.events.length === 0, "an id that is no hotspot goes nowhere: no free x/z teleport");
+const car = st((q) => (driveOf(q).vehicles = [{ id: 1, x: hotel.x, z: hotel.z }]));
+applyCommand(car, { type: "hop", id: "hotel" }, W);
+ok(Math.hypot(car.player.x - hotel.x, car.player.z - hotel.z) >= 3.2, "a car parked on the spot: you land beside it, not inside it");
 const t = st();
 applyCommand(t, { type: "teleport", x: 5, z: 6 }, W);
 ok(t.player.x === 5 && t.cooldown.hop === undefined, "the debug teleport is untouched: no refusal, no recharge");

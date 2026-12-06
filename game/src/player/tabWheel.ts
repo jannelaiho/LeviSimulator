@@ -24,7 +24,7 @@ import {
   otherTab,
   movedOffTap,
   stackGear,
-  SWIPE_PX,
+  swallowsDrag,
   tabFor,
   tapKeepsOpen,
   tabKey,
@@ -508,11 +508,17 @@ export class TabWheel {
     if (!this.op || !p) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
-    // sideways across a stack: its next thing; across the middle: the other tab (instead of closing). A finger that
-    // moved off a stack at a slant is no swipe, but it never uses the slot either
+    // sideways across a stack: its next thing; across the middle: the other tab (instead of closing). A slanted drag
+    // that ends on the stack it began on is neither, and uses nothing; one that slides onto another slot chooses it
     const onStack = p.i >= 0 && this.stacked(p.i);
     const swipe = isSwipe(dx, dy) && (onStack || p.i === AT_HUB);
-    const slanted = onStack && !swipe && Math.hypot(dx, dy) > SWIPE_PX;
+    const slanted = swallowsDrag({
+      from: p.i,
+      to: this.w.pointAt(e.clientX, e.clientY),
+      stacked: onStack,
+      swipe,
+      moved: Math.hypot(dx, dy),
+    });
     if (!p.swallowed && !swipe && !slanted) return;
     e.preventDefault();
     e.stopPropagation();

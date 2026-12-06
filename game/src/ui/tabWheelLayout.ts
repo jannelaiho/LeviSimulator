@@ -38,6 +38,14 @@ export function movedOffTap(o: { held: boolean; key: string; player: { mode: str
   return !o.held && o.key !== "" && !tapKeepsOpen(o.player);
 }
 
+/**
+ * Whether a press that began on a stacked slot and moved before it lifted is swallowed (nothing used): only when it
+ * lifts on that same stack. A slide onto another slot chooses that slot.
+ */
+export function swallowsDrag(o: { from: number; to: number; stacked: boolean; swipe: boolean; moved: number }): boolean {
+  return o.stacked && !o.swipe && o.moved > SWIPE_PX && o.to === o.from;
+}
+
 /** The tab a key opens the closed wheel on: Y Emotes, I and Shift+Tab Gear, plain Tab the tab used last. null = no wheel key. */
 export function openTab(code: string, shift: boolean, last: WheelTab | null): WheelTab | null {
   if (code === "KeyY") return "emotes";

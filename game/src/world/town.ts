@@ -359,6 +359,8 @@ export class Town {
   readonly lamps: number[] = [];
   /** Each building's drawn roof (eave lines, ridge), by building id: roof stairs and ladders meet it (src/roofstairs). */
   readonly roofInfo = new Map<string, RoofInfo>();
+  /** the wall windows drawn on each building (by id): x0, z0, x1, z1, y0, y1 per window, along the wall's face */
+  readonly windows = new Map<string, number[]>();
   private details: DetailChunk[] = [];
   private signs: THREE.Object3D[] = [];
   // (looks) pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
@@ -1173,6 +1175,11 @@ export class Town {
             const gz = ex.glaze.get(i);
             if (gz && gy1 > gz[0] - 0.3 && gy0 < gz[1] + 0.3) continue; // behind a glass front
             windowKit(Fn, F, gx0, gx1, gy0, gy1, trimC, sillC);
+            if (ROOFSTAIRS_ENABLED && !this.sinking) {
+              let wl = this.windows.get(bd.id);
+              if (!wl) this.windows.set(bd.id, (wl = []));
+              wl.push(F.ax + F.ux * gx0, F.az + F.uz * gx0, F.ax + F.ux * gx1, F.az + F.uz * gx1, gy0, gy1);
+            }
           }
         }
       }

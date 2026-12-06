@@ -95,6 +95,8 @@ export interface WorldInternals {
   keepClear: KeepClear;
   /** Each building's drawn roof by building id (filled only while ROOFSTAIRS_ENABLED) */
   roofs: ReadonlyMap<string, RoofInfo>;
+  /** the wall windows drawn on each building (src/world/town.ts Town.windows) */
+  windows: ReadonlyMap<string, readonly number[]>;
   /** Register solids added after load (see ExtraSolids) */
   addSolids(solids: ExtraSolids): void;
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
@@ -214,12 +216,12 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z))); // (tours)
   const pool = new LightPool(scene, lightSources, 8);
   const extras: ExtraSolids[] = [];
-
-  // nearest-first lookups
   const extrasNear = (x: number, z: number, r: number): boolean => {
     for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
     return false;
   };
+
+  // nearest-first lookups
   const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
     let best: VenueData | null = null,
       bd = maxDist * maxDist;
@@ -330,6 +332,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     },
     keepClear,
     roofs: town.roofInfo,
+    windows: town.windows,
     addSolids: (solids) => void extras.push(solids),
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug

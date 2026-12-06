@@ -449,7 +449,9 @@ export function promptFor(key: ActionKey, s: SimState): string {
  * main.ts feeds it key down / up and calls tick() every frame.
  */
 export class ActionKeys {
-  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction } | null = null; // (fix3) alt: the pick-up a hold runs
+  // alt: the pick-up a hold runs. hold: the variant offered at the press; an action may only offer it while its
+  // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
+  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; hold?: ContextAction["hold"] } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
 
   constructor(private commands: Command[]) {}
@@ -477,7 +479,7 @@ export class ActionKeys {
     // (freeze) a hold that offers nothing here (holdLabel null) leaves Hold E to the pick-up / rival the prompt shows
     const quietHold = !!a.hold && !!a.holdLabel && !a.holdLabel(s) && key === "E" && !!holdAlt(a, s);
     if (a.hold && !quietHold) {
-      this.pending = { key, a, t0: now };
+      this.pending = { key, a, t0: now, hold: a.hold };
       return true;
     }
     const alt = key === "E" ? holdAlt(a, s) : null; // (fix3) tap = the real target, hold = the pick-up beside it
@@ -512,7 +514,7 @@ export class ActionKeys {
       this.pending = null;
       if (p.alt) return void p.alt.run(s, this.commands); // (fix3) a one-off (the pick-up), nothing to release
       this.held = { key: p.key, a: p.a };
-      p.a.hold!(s, this.commands);
+      p.hold!.call(p.a, s, this.commands);
     }
   }
 

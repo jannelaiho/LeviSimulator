@@ -36,6 +36,7 @@ import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLi
 import { isVirtualStop, stopKerb } from "../world/busStopKerb";
 import { joinFromWire, JK, JOIN_TAG, JOIN_TAG_MASK } from "./wire";
 import { remoteSeat } from "../net/remotes";
+import { stopShown } from "./stopNames";
 
 export const FARE = 4;
 /** coach floor above the road (low-floor ski bus / tour coach) and seat height above the floor */
@@ -235,7 +236,7 @@ export class BusLine {
 
   private stopName(j: number): string {
     const L = this.route;
-    return L ? L.stops[((j % L.stops.length) + L.stops.length) % L.stops.length].name : "";
+    return L ? stopShown(L.stops[((j % L.stops.length) + L.stops.length) % L.stops.length].name) : "";
   }
 
   /** index of the next stop at / after unwrapped s */
@@ -654,7 +655,7 @@ export class BusLine {
     return {
       cycle: L?.cycle,
       total: L?.total,
-      stops: L?.stops.map((q, j) => ({ ...q, t: L.times[j] })),
+      stops: L?.stops.map((q, j) => ({ ...q, shown: stopShown(q.name), t: L.times[j] })),
       clock: this.clock(),
       coaches: this.coaches.map((c) => ({ s: c.s, v: c.v, x: c.x, z: c.z, yaw: c.yaw, door: c.door, onTime: c.onTime, hold: c.hold })),
       ride: this.ride,

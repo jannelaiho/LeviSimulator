@@ -35,10 +35,12 @@ export interface OnsetState {
   on: boolean;
   /** the previous reading (ms), -1 before any: the frame time sets the gap */
   prev: number;
+  /** the time between the two readings before this one (ms), 0 before there were two */
+  frame: number;
 }
 
 export function newOnsetState(): OnsetState {
-  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1 };
+  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1, frame: 0 };
 }
 
 /** the quiet stretch that restarts the attack, for a reading `frameMs` after the previous one */
@@ -52,8 +54,12 @@ export function onsetStep(s: OnsetState, voiced: boolean, now: number, holdMs: n
     // a pause longer than the hold ends the run: the next voice starts a new one, with its own attack
     if (s.since < 0 || now - s.last >= holdMs) s.since = now;
     s.last = now;
-  } else if (!s.on && s.since >= 0 && now - s.last > onsetGap(s.prev < 0 ? 0 : now - s.prev)) s.since = -1;
+  }
+  const dt = s.prev < 0 ? 0 : now - s.prev;
+  // the shorter of this frame and the one before: a single long frame (a hitch) does not stretch the gap
+  if (!voiced && !s.on && s.since >= 0 && now - s.last > onsetGap(s.frame > 0 ? Math.min(dt, s.frame) : dt)) s.since = -1;
   s.prev = now;
+  s.frame = dt;
   s.on = s.since >= 0 && now - s.last < holdMs && s.last - s.since >= SPEAK_ATTACK_MS;
   return s.on;
 }
@@ -79,7 +85,7 @@ export interface SpeakState extends OnsetState {
 }
 
 export function newSpeakState(): SpeakState {
-  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1, t: -1, env: 0, arcs: 1, arcsT: Number.NEGATIVE_INFINITY };
+  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1, frame: 0, t: -1, env: 0, arcs: 1, arcsT: Number.NEGATIVE_INFINITY };
 }
 
 /** Feed one reading (level RMS 0..1 at `now` ms); returns whether the player counts as speaking. */

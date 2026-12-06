@@ -131,6 +131,9 @@ import { ThingsGlue } from "./things"; // (things)
 import { THINGS_ENABLED } from "./flags";
 import { LOOT_ENABLED } from "./flags";
 import { LootGlue } from "./loot"; // (loot)
+import { FeatureHost } from "./features/host";
+import { FEATURES } from "./features/registry";
+import type { FrameInfo, TickInfo } from "./features/context";
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -195,7 +198,42 @@ async function main(): Promise<void> {
   let playing = false;
   let menuKind: "venue" | "booth" | "counter" | null = null;
   const prev = { x: 0, y: 0, z: 0 };
+  // Features (src/**/*.feature.ts) mount as soon as what they list in `after` is published below.
+  const host = new FeatureHost(FEATURES, {
+    app,
+    renderer,
+    scene,
+    camera,
+    gfx,
+    world,
+    simWorld,
+    hud,
+    controls,
+    avatar,
+    npcs,
+    rig,
+    drive,
+    commands,
+    debugOn: import.meta.env.DEV || location.search.includes("debug"),
+    state: () => state,
+    push: (c) => commands.push(c),
+    toast: (text, kind = "info") => hud.toast({ text, kind }),
+    ui: {
+      openMenu: (title, sub, entries, line, onPick) => {
+        menuKind = null;
+        state.venueLine = line;
+        menu.open(title, sub, entries, onPick);
+        controls.unlock();
+        controls.enabled = false;
+      },
+      closeMenu: () => closeMenu(),
+      menuOpen: () => menu.isOpen,
+      toggleMap: (on) => toggleMap(on),
+    },
+  });
+  host.start();
   const brawl = new BrawlGlue(npcs, world, commands, () => state);
+  host.provide("brawl", brawl);
   const police = new PoliceGlue(npcs, world, () => state, hud.root);
 
   const save = () => {
@@ -279,6 +317,9 @@ async function main(): Promise<void> {
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
   const worldClock = new WorldClock(); // (clock)
   const profiles = new Profiles({ titleSlot: title.slot, hudRoot: hud.root, avatar, net, start: (fresh) => void startTrip(fresh) }); // (profiles)
+  host.provide("net", net);
+  host.provide("worldClock", worldClock);
+  host.provide("profiles", profiles);
   // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
   const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
   const skiSpray = new SkiSpray(scene, (x, z) => world.heightAt(x, z)); // (skifun)
@@ -314,6 +355,7 @@ async function main(): Promise<void> {
   simWorld.interior = (id) => interiors.interiorWorld(id);
   interiors.connectNet(() => net.remotes.map.values(), () => net.selfId);
   net.interiorFlags = () => interiors.wireFlags();
+  host.provide("interiors", interiors);
   brawl.connectNet(net);
   // weapons, blood, robbery, odd jobs, chats with the poliisi (src/player/crime.ts)
   const crime = new CrimeGlue({
@@ -338,6 +380,7 @@ async function main(): Promise<void> {
   brawl.rig = rig; // (fight2) camera kick when hit
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
+  host.provide("crime", crime);
   initSkiRob({ npcs, getState: () => state }); // (skirob) no-op when SKIROB_ENABLED is false
   initSitting({ world, getState: () => state, remotes: () => net.remotes.map.values() }); // (sit) benches / chairs outdoors (src/player/sit.ts)
   const climbGlue = CLIMB_ENABLED ? new ClimbGlue({ world, npcs, getState: () => state, push: (c) => commands.push(c) }) : null; // (climb) tour bus / poliisi vans to climb, heat (src/player/climb.ts)
@@ -384,6 +427,7 @@ async function main(): Promise<void> {
   applyFov();
   onPrefs(applyFov);
   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
+  host.provide("events", events);
   if (RADIO_ENABLED) void import("./radio").then((m) => m.installRadio({ toast: (t) => hud.toast({ text: t, kind: "info" }), net: net as never, events: events as never, npcs: npcs as never, jacket: () => (avatar as unknown as { look?: Look }).look?.jacket?.getHex() ?? null })).catch((e) => console.warn("[radio] failed to load", e)); // (radio) Radio Poronkusema (src/radio)
   wxBindWorld(world.features.lifts, world.heightAt); // (wx) lift tops for the blizzard closures
   const seasonWx = mountSeasonWx({ scene, world, places: events.rules.P, extras: npcs.extras as unknown as ((c: unknown) => void)[], achieve: (s, k) => events.rules.achieve(s, k), replan: () => (events.rules as unknown as { plans: Map<number, unknown> }).plans.clear() }); // (season) (wx) decorations, New Year fireworks, weather fx
@@ -407,6 +451,8 @@ async function main(): Promise<void> {
       },
     },
   });
+
+  host.provide("quests", quests);
 
   renderer.domElement.addEventListener("click", () => {
     if (playing && !menu.isOpen && !map.isOpen && !phone.isOpen) controls.lock();
@@ -455,6 +501,7 @@ async function main(): Promise<void> {
     w.__leviTargets = () => debugTargets(state);
   }
   registerBuiltinActions({ world, npcs, drive, events, interiors, openBooth });
+  host.provide("keys", keys);
   // (voice) proximity voice chat: off until the player opts in; only in a trip (never on the title / in the intro)
   if (VOICE_ENABLED)
     void import("./voice")
@@ -511,11 +558,13 @@ async function main(): Promise<void> {
     openPhone: () => phone.open(),
     digitsBusy: () => drive.pickerOpen, // number keys = equipment hotkeys unless the taxi picker is up
   });
+  host.provide("wheels", wheels);
   // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
   const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state, avatar, interiors, push: (c) => commands.push(c), wheels, toast: (text) => hud.toast({ text, kind: "info" }) }); // (pee) avatar: pee dance; push: contest / lamp post; (pee wheel) Y wheel entry
   // (coat) narikka: hand in / collect the jacket at a club's coat check (src/player/coatCheck.ts, sim/coat.ts)
   const coat = new CoatGlue({ interiors, net, hudRoot: hud.root, getState: () => state, push: (c) => commands.push(c), avatarLook: () => (avatar as unknown as { look?: Look }).look });
   police.attach({ commands, avatar, net, drive }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals; (policeintel) drive: the horn is heard
+  host.provide("police", police);
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
@@ -541,6 +590,7 @@ async function main(): Promise<void> {
       closeMenu: () => closeMenu(),
     },
   });
+  host.provide("shotski", shotski);
   // (conga) join / start conga lines, player lines over the quest relay (src/player/conga.ts). After police / shotski: chains emoteBits, avatar.emote, onQuest, life hooks
   const xc = XC_ENABLED ? new XcGlue({ world, npcs, avatar, getState: () => state, hudRoot: hud.root }) : null; // (xc)
   const conga = new CongaGlue({ world, npcs, net, avatar, interiors, commands, getState: () => state, hudRoot: hud.root, wheels, toast: (text, kind = "info") => hud.toast({ text, kind }) }); // (conga) wheels: "Start a conga" on the emote wheel
@@ -549,6 +599,7 @@ async function main(): Promise<void> {
     hudRoot: hud.root, controls, rig, world, net, events, interiors, wheels: () => wheels, commands,
     getState: () => state, toggleMap, toast: (text, kind = "info") => hud.toast({ text, kind }),
   });
+  host.provide("phone", phone);
   // (social) "do it together": one suggestion line (U go · K skip), player invites, Together list in the phone
   const social = new SocialSystem({
     hudRoot: hud.root, world, net, events, interiors, commands, getState: () => state,
@@ -575,6 +626,7 @@ async function main(): Promise<void> {
   phone.notifKey = () => notifier.openKey(); // (notif)
   phone.onShow = (app) => notifier.seen(app); // (notif)
   if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviNotif = notifier; // (notif)
+  host.provide("notifier", notifier);
   phone.inFrame = () => npcs.forest.animalInFrame(30); // (frosta) Frostagram achievements: a reindeer / animal in the posted snap (the forest's selfie check)
   // (social) Hold E on "Talk to …": invite / give / ask the way; "Give something to <player>" (src/social/extras.ts)
   const socialX = installSocialExtras({
@@ -644,6 +696,7 @@ async function main(): Promise<void> {
     },
   });
   phone.skiApp = skiHire.phoneApp(); // (skis)
+  host.provide("skiHire", skiHire);
   const skiStash = new SkiStashView({ scene, world, net, getState: () => state }); // (skistash) stashed skis: rack / planted model, E to take, map marker, relay. Chains net.onQuest
   // (scores) Kunniataulu: listens to reportScore() from every system, keeps personal bests, submits online (src/scores)
   const scores = SCORES_ENABLED
@@ -667,6 +720,7 @@ async function main(): Promise<void> {
     : null;
   if (cards) phone.cardsApp = cards.phoneApp(); // (cards) after Safaris, before Kunniataulu
   if (cards) phone.onOpenKey = () => cards.takeOffer(); // (fix3) O while the pack offer shows: straight into it
+  host.provide("cards", cards);
   // (loot) things to find around the world: weapons, throwables, pocket things; shared per room + world day (src/loot)
   const loot = LOOT_ENABLED
     ? new LootGlue({ scene, world, npcs, avatar, crime, rig, net, wheels, commands, getState: () => state, toast: (text) => hud.toast({ text, kind: "info" }), dayShift: () => worldClock.dayShift, givePack: cards ? (reason) => cards.give(reason) : null })
@@ -742,6 +796,7 @@ async function main(): Promise<void> {
   // (knock) knock props over on foot + build snowmen (src/props/footKnock.ts, src/snowman). After snowball / ride / quests: chains net.onQuest, avatar.toss, snowball.balls.onHit
   const footKnock = KNOCK_ENABLED ? new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride }) : null;
   brawl.knock = footKnock; // (freeze) fight2 -> knock: fists / feet that meet no body knock props
+  host.provide("footKnock", footKnock);
   // (things) fires warm you, yard props you can use, readable boards, Nosto ATMs + vending machines (src/things)
   const things = THINGS_ENABLED
     ? new ThingsGlue({
@@ -928,6 +983,8 @@ async function main(): Promise<void> {
       const ip = ice.prompt(state);
       if (ip !== null) return ip;
     }
+    const override = host.promptOverride(state);
+    if (override !== null) return override;
     if (p.liftDrop && !p.liftDrop.landed) return ""; // (liftexit) mid-air off a lift: no "Getting up…" yet
     if (p.mode === "crashed") return "Getting up… slowly…";
     if (brawl.down) return "";
@@ -977,6 +1034,8 @@ async function main(): Promise<void> {
   let clock = 0;
   let wasInside = false;
   const pos = new THREE.Vector3();
+  const frameInfo: FrameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state, pos };
+  const tickInfo: TickInfo = { dt: TICK, state, input };
 
   // (bgtick) bg = a sim-only frame from the background ticker while the tab is hidden (no rendering)
   const frame = (now: number, bg = false) => {
@@ -995,6 +1054,14 @@ async function main(): Promise<void> {
     if (playing) worldClock.sync(state, net.remotes.serverNow(), net.client.isOnline); // (clock) online: s.time follows the shared world clock
     events.rules.setShift(worldClock.dayShift); // (clock) online: happenings seeded from the shared world day
     const p = state.player;
+    frameInfo.dt = dt;
+    frameInfo.playing = playing;
+    frameInfo.paused = paused;
+    frameInfo.active = playing && !introPlaying;
+    frameInfo.clock = clock;
+    frameInfo.bg = bg;
+    frameInfo.state = state;
+    tickInfo.state = state;
 
     if (!paused) {
       acc += dt;
@@ -1012,6 +1079,7 @@ async function main(): Promise<void> {
         join?.steer(input); // (join) on the bus / lying in the snow: no walking
         if (brushHeld()) input.brush = true;
         climbGlue?.update(TICK); // (climb) bus / van tops for this step, an officer watching
+        host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
         tours?.tick(state, TICK); // (tours) the active tour; pins the player to the sled
         ride?.tick(state, TICK); // (ride) the reindeer moves, the rider is pinned to it / thrown off
@@ -1090,10 +1158,12 @@ async function main(): Promise<void> {
     avatar.rideKind = p.mode === "drive" ? (state.drive?.vehicles.find((q) => q.id === state.drive!.current)?.kind ?? state.drive?.ride?.kind ?? null) : null;
     { const rv = p.mode === "drive" ? state.drive?.vehicles.find((q) => q.id === state.drive!.current) : undefined; avatar.rideRole = rv ? 0 : 1; avatar.rideSteer = rv?.steer ?? 0; avatar.rideSpeed = rv?.speed ?? state.drive?.ride?.speed ?? 0; } // (sled) ride pose inputs
     xc?.update(dt); // (xc) avatar XC pose inputs, HUD, NPC skiers
+    host.frame("pose", frameInfo);
     tours?.pose(avatar.root, pos); // (tours) on the runners / the bench, not sunk into the snow
     ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock); // (ride) the reindeer under the rider
     sledHill?.frame(avatar.root, pos, paused ? 0 : dt); // (sled) the sled under you / on its rope; hill lights, carpet
     things?.update(paused ? 0 : dt, state, playing && !paused); // (things) machine glow, forest laavu heat, menus / boards you walked away from
+    host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state); // (skistash) put-away skis: not on the shoulder
     avatar.update(p, state.stats, dt, pitch, clock);
     applyTrickRotation(avatar.root, p);
@@ -1101,14 +1171,17 @@ async function main(): Promise<void> {
     crime.update(dt, paused);
     loot?.update(dt, paused); // (loot) after crime (guns set the camera aim; binoculars override it), before the camera
     bum.update(dt, state, paused); // (bum)
+    host.frame("player", frameInfo);
     hunt.update(); // (hunt) licence plate, trophy selfies
     throws.update(dt, paused); // (throw)
     snowball?.update(dt, paused); // (snowball)
+    host.frame("beforeDrive", frameInfo);
     ice.update(state, paused ? 0 : dt, clock, avatar.root);
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
     footKnock?.frame(dt, paused); // (knock) melee on props, built snowmen, the room relay
     liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
+    host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
     notifier.update(dt, state, playing && !introPlaying); // (notif) banners at calm moments, badges
@@ -1128,6 +1201,7 @@ async function main(): Promise<void> {
     updateFlagSims(dt, camera, !state.interior); // (flagfix) after the world picked its chunks; render/flagSim.ts
     seasonWx.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height, paused || !playing); // (season) (wx) after the sky set its light (firework flashes add to it)
     tuikkuLife?.update(dt, state); // (tuikku)
+    host.frame("sky", frameInfo);
     police.frame(playing && !map.isOpen && !help.isOpen);
     spawnSel.update(dt); // (spawnsel) before the arrival taxi: a "near players" start replaces it
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
@@ -1171,8 +1245,10 @@ async function main(): Promise<void> {
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed
     npcs.update(paused ? 0 : dt, { x: pos.x, y: pos.y, z: pos.z, yaw: p.yaw, mode: p.mode, hour: hourOfDay(state), down: brawl.down }, camera);
     { const h = hourOfDay(state); smokeFx.update(paused ? 0 : dt, h < 9 || h > 15 ? 1 : h < 10 || h > 14 ? 0.5 : 0.15, quality.tier, paused); } // (bum2) NPC cigarette tips + smoke
+    host.frame("afterNpcs", frameInfo);
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
     skiStash.update(paused || !playing ? 0 : dt); // (skistash) after events.update (map marker list)
+    host.frame("beforeNet", frameInfo);
     net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
     tracks.update(dt, state, camera, paused || !playing); // (tracks)
@@ -1180,6 +1256,7 @@ async function main(): Promise<void> {
     bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
     coat.update(paused ? 0 : dt); // (coat) narikka: jacketless look, wire bit, jackets on the rack, ticket / freezing HUD
+    host.frame("afterRemotes", frameInfo);
     conga.update(paused ? 0 : dt, state); // (conga) before the interior figures are posed
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
     const indoors = interiors.frame(paused ? 0 : dt, state, rig, clock, camera);
@@ -1200,7 +1277,7 @@ async function main(): Promise<void> {
     hudT += dt;
     if (hudT > 0.1 && playing) {
       hudT = 0;
-      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : (xc?.trailPiste(state) ?? null); // (xc) XC trail name instead of "Off-piste"
+      const piste = p.pisteId ? pisteById.get(p.pisteId) ?? null : (xc?.trailPiste(state) ?? host.pisteName(state)); // (xc) XC trail name instead of "Off-piste"
       hud.update(state, piste, promptText(), !controls.locked && !menu.isOpen && !map.isOpen && !help.isOpen && !phone.isOpen);
       if (map.isOpen) map.setPlayer(p.x, p.z, p.yaw);
       touch?.update(); // (mobile)
@@ -1220,7 +1297,9 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot }; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
+  host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)
 }
 

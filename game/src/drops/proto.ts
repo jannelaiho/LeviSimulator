@@ -13,9 +13,10 @@
  *   ["M", 0, nonce, ...WireDrop]                 an item lies there (nonce: the dropper's own, 0 to everyone else)
  *   ["M", 1, id, taker]                          item id is gone: taker = the player who got it, 0 = cleared away
  *   ["M", 2, nonce]                              (to the dropper only) your drop was refused: keep it
+ *   ["M", 3, id]                                 (to the grabber only) you cannot take it from there: it stays
  *   Welcome.drops                                the items lying about when you join
- *   Welcome.dn                                   nonces of your page's recent drops the room took (a drop on its way
- *                                                when the line went: there = the room has it, missing = it never came)
+ *   Welcome.dv                                   [lo, hi, ...taken]: what the room vouches for about your page's drops
+ *                                                (DropTable.vouch); absent = it cannot say, and a drop in doubt is lost
  */
 
 /** [id, dropper, code, x, y, z, yaw, a, b, ageMs] */
@@ -228,11 +229,20 @@ export function validWireDrop(v: readonly unknown[], from = 0): WireDrop | null 
 
 // ---------------------------------------------------------------- the room's table (worker/room.ts)
 
-/** recent accepted drops the room remembers (for reconnecting droppers) */
-const ACC_N = 64;
+/** page tokens the room keeps a drop record for, and accepted nonces per token (older ones: no longer vouched for) */
+const REC_TOKENS = 32;
+const REC_ACC = 8;
+/** One page token's drops as this room saw them: every drop message from nonce lo up to hi was handled here. */
+interface DropRec {
+  lo: number;
+  hi: number;
+  /** the nonces in [lo, hi] the room took */
+  acc: number[];
+}
 export interface DropSnap {
   v: number[];
-  k: [string, number][];
+  /** [token, lo, hi, ...accepted] per page token */
+  k: (string | number)[][];
 }
 
 interface Stored {
@@ -260,15 +270,45 @@ export class DropTable {
   nextId = 1;
   /** bumped on every change: of several stashed copies (a socket that died with an old one), the newest wins */
   ver = 0;
-  /** [page token, nonce] of recent drops the room took, newest last: a reconnecting dropper learns which arrived */
-  acc: [string, number][] = [];
+  /** per page token: which drop messages this room handled (see vouch) */
+  recs = new Map<string, DropRec>();
+
+  /**
+   * A drop message from page token `tok` was handled: taken or refused. A page's nonces only grow, so the record
+   * covers every nonce from its first one on; anything that breaks that (a nonce out of order, an accepted nonce
+   * pushed out by newer ones) narrows what the room can vouch for instead of guessing.
+   */
+  note(tok: string | undefined, nonce: number, took: boolean): void {
+    if (!tok) return;
+    let r = this.recs.get(tok);
+    if (r && nonce <= r.hi) {
+      this.recs.delete(tok);
+      r = undefined;
+    }
+    if (!r) {
+      if (this.recs.size >= REC_TOKENS) this.recs.delete(this.recs.keys().next().value!);
+      r = { lo: nonce, hi: nonce, acc: [] };
+      this.recs.set(tok, r);
+    }
+    r.hi = nonce;
+    if (took) r.acc.push(nonce);
+    while (r.acc.length > REC_ACC) r.lo = r.acc.shift()! + 1;
+    this.ver++;
+  }
+
+  /**
+   * What the room can vouch for about page token `tok`'s drops (Welcome.dv): [lo, hi, ...taken]. Every nonce from
+   * lo on was either taken (listed) or never reached the ground here; nothing below lo, and nothing at all without
+   * a record (another room, a new token, a room that lost its memory): null.
+   */
+  vouch(tok: string | undefined): number[] | null {
+    const r = tok ? this.recs.get(tok) : undefined;
+    return r ? [r.lo, r.hi, ...r.acc] : null;
+  }
 
   /** Put a validated drop down. Returns the item and the ids cleared away to make room (oldest first). */
   add(by: number, d: DropIn, now: number, tok?: string): { item: WireDrop; removed: number[] } {
-    if (tok) {
-      this.acc.push([tok, d.nonce]);
-      if (this.acc.length > ACC_N) this.acc.shift();
-    }
+    this.note(tok, d.nonce, true);
     const removed = this.sweep(now);
     let mine = 0;
     for (const q of this.items) if (q.by === by) mine++;
@@ -313,19 +353,18 @@ export class DropTable {
     return this.items.map((q) => wire(q, now));
   }
 
-  /** Plain numbers for a hibernating room to keep in a socket attachment ([nextId, ...each item's 10 fields]). */
-  /** The nonces of drops the room took from this page token (Welcome.dn). */
-  accepted(tok: string): number[] {
-    const out: number[] = [];
-    for (const [t, n] of this.acc) if (t === tok) out.push(n);
-    return out;
+  /** Anything worth keeping through hibernation: items or drop records. */
+  get empty(): boolean {
+    return !this.items.length && !this.recs.size;
   }
 
-  /** For a hibernating room's socket attachment: [ver, nextId, ...each item's 10 fields] and the recent drop nonces. */
+  /** For a hibernating room's socket attachment: [ver, nextId, ...each item's 10 fields] and the drop records. */
   snapshot(): DropSnap {
     const v = [this.ver, this.nextId];
     for (const q of this.items) v.push(q.id, q.by, q.code, q.x, q.y, q.z, q.yaw, q.a, q.b, q.t);
-    return { v, k: this.acc.slice() };
+    const k: (string | number)[][] = [];
+    for (const [t, r] of this.recs) k.push([t, r.lo, r.hi, ...r.acc]);
+    return { v, k };
   }
 
   restore(snap: unknown): void {
@@ -339,8 +378,14 @@ export class DropTable {
       if (!int(id, 1, 1e9) || !dropCodeOk(code) || !dataOk(code, a, b) || typeof t !== "number") continue;
       this.items.push({ id, by, code, x, y, z, yaw, a, b, t });
     }
+    this.recs.clear();
     const k = (snap as DropSnap).k;
-    this.acc = Array.isArray(k) ? k.filter((e) => Array.isArray(e) && typeof e[0] === "string" && int(e[1], 1, 0x7fffffff)).slice(-ACC_N) : [];
+    if (Array.isArray(k))
+      for (const e of k.slice(-REC_TOKENS)) {
+        if (!Array.isArray(e) || typeof e[0] !== "string" || !e.slice(1).every((n) => int(n, 1, 0x7fffffff))) continue;
+        const [lo, hi, ...acc] = e.slice(1) as number[];
+        if (lo !== undefined && hi !== undefined && lo <= hi) this.recs.set(e[0], { lo, hi, acc: acc.slice(-REC_ACC) });
+      }
   }
 
   /**

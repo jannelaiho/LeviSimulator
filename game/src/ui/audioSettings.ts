@@ -3,6 +3,7 @@
  * toggles other modules add with addSettingToggle() (e.g. the minimap). N still mutes (unlisted alias).
  */
 import { audio, type AudioSettings } from "../audio";
+import { TOUCH } from "./device";
 
 const CSS = `
 .snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
@@ -138,6 +139,27 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     panel.classList.toggle("show");
     audio.play("click", null, { bus: "ui" });
   });
+  const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
+  // Esc closes the panel before anything else takes it, as Help promises; capture runs ahead of the panel's own stopPropagation
+  addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code !== "Escape" || !shown()) return;
+      e.stopImmediatePropagation();
+      panel.classList.remove("show");
+    },
+    true,
+  );
+  // touch closes it with its own × and Options buttons, which a tap outside would race
+  if (!TOUCH)
+    addEventListener(
+      "mousedown",
+      (e) => {
+        const t = e.target as Node;
+        if (shown() && !panel.contains(t) && !btn.contains(t)) panel.classList.remove("show");
+      },
+      true,
+    );
 
   let flashT = 0;
   addEventListener("keydown", (e) => {

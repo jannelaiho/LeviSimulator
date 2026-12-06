@@ -505,9 +505,7 @@ async function main(): Promise<void> {
   host.provide("wheels", wheels);
   // the police wrap the emote hooks pee wrapped
   host.require("pee");
-  // The police glue would also listen to the horn if given the drive system. It never heard it: the bear
-  // glue used to replace the single honk callback right after this. Passing `drive` here is a gameplay change.
-  police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
+  police.attach({ commands, avatar, net, drive }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
   // hunting wraps the bear, moose and forest event hooks
   host.require("bear", "moose", "forest");

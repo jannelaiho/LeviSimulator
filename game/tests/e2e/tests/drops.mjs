@@ -1,9 +1,10 @@
 // Dropping things for anyone to pick up, two players in one room (src/drops):
-//   - A drops a rifle and a beer from the equipment wheel with real keys (hold I, arrows, G): both leave A's
-//     inventory and both players see the two things on the ground
+//   - A drops a rifle from the tabbed wheel with real keys (hold I, arrows, G); on the touch route a slide from HANDS
+//     onto the beer, a rest and a lift takes a sip and drops nothing, then pressing and holding its slot on the open
+//     wheel drops it: both leave A's inventory and both players see the two things on the ground
 //   - B walks up to each and presses E: B owns the rifle (with its rounds) and the beer; A sees them gone
 //   - A drops a shovel; A and B both press E on it at the same moment: the room gives it to exactly one of them and
-//     it is gone for both
+//     it is gone for both. The winner drops it again by pressing and holding its slot, and both grab at once
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
@@ -84,8 +85,8 @@ try {
   /** hold I, step with Right to the slot whose label matches, check the hub shows G, press G, let go */
   const dropWith = async (P, re) => {
     await P.keyboard.down("KeyI");
-    const open = await until(P, () => window.__levi.wheels.info.open === "equip", null, 5000);
-    if (!open) throw new Error("the equipment wheel did not open");
+    const open = await until(P, () => window.__levi.wheels.info.open === "tabs" && window.__levi.wheels.info.focus === "gear", null, 5000);
+    if (!open) throw new Error("the wheel did not open on Gear");
     const n = (await P.evaluate(() => window.__levi.wheels.info.labels.length)) + 1;
     for (let k = 0; k < n; k++) {
       const w = await P.evaluate(() => window.__levi.wheels.info);
@@ -100,12 +101,68 @@ try {
     return until(P, () => !window.__levi.wheels.info.open, null, 3000);
   };
   check(!!(await dropWith(A, /rifle/i)), "G closes the wheel");
+  /**
+   * Open the wheel as the HANDS button does and show the thing whose label matches in its Gear slot (a stack shows one
+   * thing at a time: its number key shows the next). Returns the slot's screen point, or null.
+   */
+  const touchOpenOn = async (P, re) => {
+    const src = re.source;
+    const k = await P.evaluate((src) => {
+      const W = window.__levi.wheels;
+      if (!W.touchOne("equip")) return -1;
+      return W.info.stacks.findIndex((st) => st.labels.some((l) => new RegExp(src, "i").test(l)));
+    }, src);
+    for (let n = 0; k >= 0 && k < 9 && n < 6; n++) {
+      if (await P.evaluate(({ src, k }) => new RegExp(src, "i").test(window.__levi.wheels.info.labels[k]), { src, k })) break;
+      await P.keyboard.press(`Digit${k + 1}`);
+    }
+    return P.evaluate(
+      ({ src, k }) => (k >= 0 && new RegExp(src, "i").test(window.__levi.wheels.info.labels[k]) ? window.__levi.wheels.oneSlotPoint(k) : null),
+      { src, k },
+    );
+  };
+  /** The touch drop: press and hold the slot on the open wheel; it drops after a moment, and the lift uses nothing. */
+  const dropByTouch = async (P, re) => {
+    const pt = await touchOpenOn(P, re);
+    check(!!pt, `the open wheel shows ${re.source} in a Gear slot`);
+    if (!pt) return;
+    await P.evaluate((pt) => {
+      const ev = (type) =>
+        new PointerEvent(type, { pointerType: "touch", pointerId: 7, isPrimary: true, clientX: pt.x, clientY: pt.y, bubbles: true, cancelable: true });
+      const el = document.elementFromPoint(pt.x, pt.y);
+      window.__dropT = performance.now();
+      el?.dispatchEvent(ev("pointerdown"));
+      window.__dropUp = () => el?.dispatchEvent(ev("pointerup"));
+    }, pt);
+    const held = await until(P, () => !window.__levi.wheels.isOpen && Math.round(performance.now() - window.__dropT), null, 5000);
+    check(!!held && held >= 550, `pressing and holding it drops it and closes the wheel (after ${held} ms)`);
+    await P.evaluate(() => window.__dropUp());
+  };
   check(!!(await until(A, () => window.__levi.state.crime.guns?.rifle === undefined, null, 5000)), "the rifle left A's inventory");
   await A.evaluate(() => {
     const p = window.__levi.state.player;
     p.yaw += 1.2; // the next thing lands beside the first, not on it
   });
-  await dropWith(A, /beer/i);
+  // a slide from HANDS onto a slot, a second's rest, a lift: that uses the slot (a sip) and never drops it
+  const sips0 = await A.evaluate(() => window.__levi.state.carry.hand?.sips ?? 0);
+  const on0 = await A.evaluate(() => window.__levi.drops.items.length);
+  const spt = await touchOpenOn(A, /beer/i);
+  check(!!spt, "the open wheel shows the beer in a Gear slot");
+  if (spt) {
+    await A.evaluate((pt) => window.__levi.wheels.touchSlide(pt.x, pt.y), spt);
+    await A.waitForTimeout(1000);
+    const still = await A.evaluate(() => window.__levi.wheels.isOpen);
+    await A.evaluate((pt) => window.__levi.wheels.touchLift(pt.x, pt.y), spt);
+    const sipped = await until(A, (s0) => (window.__levi.state.carry.hand?.sips ?? 0) < s0, sips0, 5000);
+    await A.waitForTimeout(800);
+    const after = await A.evaluate(() => ({ on: window.__levi.drops.items.length, hand: window.__levi.state.carry.hand }));
+    check(
+      still && !!sipped && after.hand?.item === "beer" && after.on === on0,
+      `slide onto the beer, rest 1 s, lift: still open while resting, a sip taken, nothing dropped (${JSON.stringify(after)})`,
+    );
+  }
+  const sipsLeft = await A.evaluate(() => window.__levi.state.carry.hand?.sips ?? 0);
+  await dropByTouch(A, /beer/i);
   check(!!(await until(A, () => !(window.__levi.state.carry.hand?.sips > 0), null, 5000)), "the beer left A's hand");
   const both = await Promise.all(
     [A, B].map((P) => until(P, () => window.__levi.drops.debug().filter((g) => !g.local).length === 2 && window.__levi.drops.debug(), null, 10000)),
@@ -132,7 +189,7 @@ try {
   const bHas = await B.evaluate(() => ({ rifle: window.__levi.state.crime?.guns?.rifle, hand: window.__levi.state.carry?.hand }));
   console.log("B has", JSON.stringify(bHas));
   check(bHas.rifle === rounds, `B owns the rifle with its ${rounds} rounds (${bHas.rifle})`);
-  check(bHas.hand?.item === "beer" && bHas.hand.sips === 3, "B holds the beer, as full as A left it");
+  check(bHas.hand?.item === "beer" && bHas.hand.sips === sipsLeft, `B holds the beer, as full as A left it (${sipsLeft} sips)`);
   check(!!(await until(A, () => window.__levi.drops.debug().length === 0, null, 8000)), "A sees both things gone");
   check(await A.evaluate(() => window.__levi.state.crime.guns?.rifle === undefined), "A did not get the rifle back");
 
@@ -209,8 +266,16 @@ try {
     return own[0] ? A : B;
   };
   const winner = await race(sh, true);
-  // the winner drops it again; this time both ask the room at the same moment
-  await winner.evaluate(() => window.__levi.drops.wheel.run("weapon"));
+  // the winner drops it again (a long press on the open wheel); this time both ask the room at the same moment
+  const kept = await winner.evaluate(() => window.__levi.state.carry?.hand ?? null);
+  await dropByTouch(winner, /shovel/i);
+  // the command lands on the winner's next tick
+  const left = await until(winner, () => window.__levi.state.crime?.weapon?.id !== "shovel", null, 5000);
+  const after = await winner.evaluate(() => ({ weapon: window.__levi.state.crime?.weapon?.id ?? null, hand: window.__levi.state.carry?.hand ?? null }));
+  check(
+    !!left && JSON.stringify(after.hand) === JSON.stringify(kept),
+    `the shovel left the winner's hands, and nothing else was used (${JSON.stringify(after)})`,
+  );
   const sh2 = await until(winner === A ? B : A, () => window.__levi.drops.debug().find((g) => !g.local && /shovel/i.test(g.name)) ?? false, null, 10000);
   check(!!sh2, "the shovel is back on the ground");
   check(!!(await until(winner, () => window.__levi.drops.debug().some((g) => !g.local), null, 10000)), "both see it");

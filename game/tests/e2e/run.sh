@@ -97,6 +97,7 @@ ios            full ios.mjs
 clock2         low  clock-happenings.mjs
 celeb          low  celeb-arrive.mjs
 things         low  things.mjs
+spots          low  spots.mjs
 skirob         low  skirob.mjs
 wheels         low  wheels.mjs
 timescale      low  timescale.mjs

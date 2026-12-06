@@ -2,6 +2,7 @@
 //   node tests/e2e/affected.mjs [base]     base: a branch or tag (default origin/main; the last release tag for a release)
 // Compares <base>...HEAD plus anything not committed yet. Prints one line per test with the files that chose it,
 // then the last line: ONLY="a|b|c" (the tests plus the smoke set), FULL (run the whole suite) or NONE (no e2e).
+// A base that does not exist prints one line and FULL.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,12 +14,33 @@ export const loadMap = () => JSON.parse(fs.readFileSync(path.join(HERE, "covers.
 /** A covers.json path: one ending in "/" covers everything under it, any other names one file. */
 export const matches = (entry, file) => (entry.endsWith("/") ? file.startsWith(entry) : file === entry);
 
+export const RUN_SH = "game/tests/e2e/run.sh";
+/** A job line of run.sh's lists: "<name> <low|full> <script>.mjs". */
+const JOB = /^([a-z0-9-]+)\s+(?:low|full)\s+\S+\.mjs\s*$/;
+
+/**
+ * The changed lines of run.sh (a `git diff -U0` of it) -> { added: [job names], other: true when anything but
+ * job lines changed }. Removed job lines need nothing run.
+ */
+export function runShChange(diff) {
+  const added = [];
+  let other = false;
+  for (const l of diff.split("\n")) {
+    if (!/^[+-]/.test(l) || /^(\+\+\+|---) /.test(l)) continue;
+    const job = JOB.exec(l.slice(1));
+    if (!job) other = true;
+    else if (l[0] === "+") added.push(job[1]);
+  }
+  return { added, other };
+}
+
 /**
  * files: changed paths from the repository root. flags: lower-case flag names whose line in flags.ts changed.
  * scripts: test job -> its script source (to find which tests import a changed helper).
+ * runSh: runShChange() of run.sh's diff; without it a changed run.sh means the full suite.
  * Returns { full: [reasons], tests: Map(name -> [reasons]), unmapped: [files] }.
  */
-export function affected(files, map, { flags = [], scripts = {} } = {}) {
+export function affected(files, map, { flags = [], scripts = {}, runSh = null } = {}) {
   const full = [];
   const tests = new Map();
   const unmapped = [];
@@ -35,8 +57,15 @@ export function affected(files, map, { flags = [], scripts = {} } = {}) {
       full.push(f);
       continue;
     }
-    if (map.shared.some((e) => matches(e, f))) {
+    if (f === RUN_SH) {
+      if (!runSh || runSh.other) full.push(f);
+      else for (const name of runSh.added) add(name, `${f} (job added)`);
+      continue;
+    }
+    const shared = Object.keys(map.shared).find((e) => matches(e, f));
+    if (shared) {
       for (const s of map.smoke) add(s, `${f} (shared: smoke)`);
+      for (const name of map.shared[shared]) add(name, `${f} (shared)`);
       continue;
     }
     let hit = false;
@@ -61,14 +90,22 @@ const lines = (s) => (s ? s.split("\n").filter(Boolean) : []);
 function main() {
   const base = process.argv[2] ?? "origin/main";
   process.chdir(git(["rev-parse", "--show-toplevel"]));
+  let from;
+  try {
+    // the fork point: what the base gained since then is not this change's
+    from = execFileSync("git", ["merge-base", base, "HEAD"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    console.log(`no such base: ${base} (try git fetch, or name a branch or tag that exists)`);
+    console.log("FULL");
+    return;
+  }
   const files = [
     ...new Set([
-      ...lines(git(["diff", "--name-only", `${base}...HEAD`])),
-      ...lines(git(["diff", "--name-only", "HEAD"])),
+      ...lines(git(["diff", "--name-only", "--no-renames", from])), // the fork point against the working tree: commits and uncommitted edits
       ...lines(git(["ls-files", "--others", "--exclude-standard"])),
     ]),
   ];
-  const flagDiff = git(["diff", "-U0", base, "--", "game/src/flags.ts"]);
+  const flagDiff = git(["diff", "-U0", "--no-renames", from, "--", "game/src/flags.ts"]);
   const flags = [...new Set([...flagDiff.matchAll(/^[+-]export const ([A-Z_]+)_ENABLED/gm)].map((m) => m[1].toLowerCase()))];
   const map = loadMap();
   const scripts = {};
@@ -76,7 +113,8 @@ function main() {
     const p = path.join(HERE, "tests", t.script);
     if (fs.existsSync(p)) scripts[name] = fs.readFileSync(p, "utf8");
   }
-  const r = affected(files, map, { flags, scripts });
+  const runSh = runShChange(git(["diff", "-U0", "--no-renames", from, "--", RUN_SH]));
+  const r = affected(files, map, { flags, scripts, runSh });
   console.log(`${files.length} files changed since ${base}`);
   for (const fl of flags) if (!map.flags[fl]?.length) console.log(`flag ${fl}: no e2e test covers it`);
   for (const f of r.unmapped) console.log(`not in covers.json: ${f} (no e2e test maps it: smoke only)`);

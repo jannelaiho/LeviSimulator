@@ -4,9 +4,10 @@
 //   node tests/covers-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import fs from "node:fs";
 import path from "node:path";
-import { affected, loadMap } from "./e2e/affected.mjs";
+import { fileURLToPath } from "node:url";
+import { affected, loadMap, RUN_SH, runShChange } from "./e2e/affected.mjs";
 
-const game = new URL("..", import.meta.url).pathname;
+const game = fileURLToPath(new URL("..", import.meta.url));
 const repo = path.join(game, "..");
 const map = loadMap();
 
@@ -35,12 +36,12 @@ ok(wrongJob.length === 0, `every entry is a run.sh job with the same script (wro
 const noMap = [...jobs.keys()].filter((n) => !map.tests[n]);
 ok(noMap.length === 0, `every run.sh job has an entry (missing: ${noMap.join(" ") || "none"})`);
 
-const paths = [...map.full, ...map.shared, ...entries.flatMap(([, t]) => t.covers)];
+const paths = [...map.full, ...Object.keys(map.shared), ...entries.flatMap(([, t]) => t.covers)];
 const gone = [...new Set(paths)].filter((p) => !fs.existsSync(path.join(repo, p)) || (p.endsWith("/") && !fs.statSync(path.join(repo, p)).isDirectory()));
 ok(gone.length === 0, `every mapped path exists (gone: ${gone.join(" ") || "none"})`);
-const named = [...map.smoke, ...Object.values(map.flags).flat()];
+const named = [...map.smoke, ...Object.values(map.flags).flat(), ...Object.values(map.shared).flat()];
 const unknown = named.filter((n) => !map.tests[n]);
-ok(unknown.length === 0, `the smoke set and the flag lists name known tests (unknown: ${unknown.join(" ") || "none"})`);
+ok(unknown.length === 0, `the smoke set, the flag lists and the shared files' additions name known tests (unknown: ${unknown.join(" ") || "none"})`);
 const flagsTs = fs.readFileSync(path.join(game, "src/flags.ts"), "utf8");
 const noFlag = Object.keys(map.flags).filter((f) => !flagsTs.includes(`export const ${f.toUpperCase()}_ENABLED`));
 ok(noFlag.length === 0, `every flag in the map is in src/flags.ts (unknown: ${noFlag.join(" ") || "none"})`);
@@ -56,10 +57,33 @@ ok(
   `a sled hill file picks the sled hill tests and the smoke set (${names(r)})`,
 );
 ok(!r.tests.has("pvp"), "and not unrelated tests");
-r = pick(["game/src/main.ts", "game/worker/room.ts"]);
-ok(r.full.length === 0 && names(r) === smoke, `shared files pick the smoke set only (${names(r)})`);
+r = pick(["game/src/sim/types.ts", "game/src/ui/screens.ts"]);
+ok(r.full.length === 0 && names(r) === smoke, `shared files with no additions pick the smoke set only (${names(r)})`);
+r = pick(["game/src/main.ts"]);
+ok(r.full.length === 0 && names(r) === [...map.smoke, "flow"].sort().join(" "), `main.ts picks the smoke set and flow (${names(r)})`);
+r = pick(["game/worker/room.ts"]);
+ok(
+  r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + 3,
+  `the room relay picks the smoke set and a few multiplayer tests (${names(r)})`,
+);
+r = pick(["game/src/net/protocol.ts"]);
+ok(!r.tests.has("feedtags") && !r.tests.has("meetup"), "a shared file does not pick every test that would match it");
 r = pick(["game/tests/e2e/lib.mjs"]);
 ok(r.full.length === 1, "the e2e harness means the full suite");
+const added = runShChange("--- a/game/tests/e2e/run.sh\n+++ b/game/tests/e2e/run.sh\n@@ -40,0 +41 @@\n+newtest        low  newtest.mjs\n");
+ok(added.added.join() === "newtest" && !added.other, "a run.sh diff that only adds a job line is read as that job");
+r = pick([RUN_SH], { runSh: added });
+ok(
+  r.full.length === 0 && r.tests.has("newtest") && map.smoke.every((n) => r.tests.has(n)),
+  `a new job in run.sh picks that job and the smoke set, not the full suite (${names(r)})`,
+);
+r = pick([RUN_SH], { runSh: runShChange("@@ -105 +105 @@\n-xargs -P 1\n+xargs -P 2\n") });
+ok(r.full.length === 1, "any other change to run.sh means the full suite");
+ok(runShChange("@@ -50 +50 @@\n-sit            low  sit.mjs\n").added.length === 0, "a removed job line needs nothing run");
+r = pick([RUN_SH]);
+ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
+r = pick(["game/src/player/actions.ts"]);
+ok(r.tests.has("things") && r.tests.has("wheels"), `the action keys pick things (Hold E ranking) and wheels (${names(r)})`);
 r = pick(["game/src/sim/index.ts"]);
 ok(r.full.length === 1, "the sim step means the full suite");
 r = pick(["tools/build_world.py"]);

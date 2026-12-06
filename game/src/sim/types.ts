@@ -339,6 +339,8 @@ export type Command =
   | { type: "crime"; cmd: import("./crime").CrimeCommand }
   /** (loot) found things: pockets, taken spots (src/loot/sim.ts) */
   | { type: "loot"; cmd: import("../loot/sim").LootCommand }
+  /** fires, the ATM, vending machines and yard props (src/things/sim.ts) */
+  | { type: "things"; cmd: import("../things/sim").ThingsCommand }
   /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */

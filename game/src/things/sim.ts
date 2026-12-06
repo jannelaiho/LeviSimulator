@@ -14,9 +14,9 @@
  */
 import { clamp, day, hourOfDay, pick, rand, toast } from "../sim/state";
 import { noteHand } from "../sim/carry";
-import type { SimState, SimWorld } from "../sim/types";
+import type { ItemId, SimState, SimWorld } from "../sim/types";
 import type { MenuEntry } from "../sim/items";
-import { heatAt, type HeatSource } from "../world/heat";
+import { heatAt, heatSources, type HeatSource } from "../world/heat";
 
 export interface ThingsState {
   /** game minutes of hand warmer left */
@@ -41,7 +41,23 @@ export interface ThingsState {
   atm: AtmState;
   /** a vending machine holding your snack hostage */
   jam: { id: string; item: string; price: number } | null;
+  /** the last command that reports back to the glue (ATM menu refresh, a mailbox pack): its tag and outcome */
+  res?: { tag: number; pack: boolean };
 }
+
+/**
+ * What the glue asks for (src/things/index.ts): every change to SimState.things goes through these on the
+ * command queue. `tag` marks commands whose outcome the glue waits for (it reads `res`).
+ */
+export type ThingsCommand =
+  | { a: "atm"; id: string; tag: number }
+  | { a: "vend"; machine: string; id: string }
+  | { a: "thump"; machine: string }
+  | { a: "mail"; cards: boolean; tag: number }
+  | { a: "outhouse"; id: string }
+  | { a: "log" }
+  | { a: "feed"; heat: string }
+  | { a: "grill"; heat: string };
 
 export interface AtmState {
   /** holiday account balance (€) */
@@ -90,6 +106,80 @@ export function thingsOf(s: SimState): ThingsState {
     jam: null,
   });
   return t;
+}
+
+const EMPTY: ThingsState = {
+  warmers: 0,
+  logs: 0,
+  fed: {},
+  lit: {},
+  grilled: {},
+  close: 0,
+  singeCd: 0,
+  warmCd: 0,
+  heat: 0,
+  mailN: 0,
+  atm: { bank: ATM.BANK_START, debt: 0, wdDay: 0, parentsDay: 0, odDay: 0, eatenDay: 0 },
+  jam: null,
+};
+
+/** Read-only: the things state, or the starting values when nothing has happened yet (creates nothing). */
+export function thingsView(s: SimState): Readonly<ThingsState> {
+  return (s as { things?: ThingsState }).things ?? EMPTY;
+}
+
+/** The glue's reading of an ATM: is the card stuck inside today? */
+export function atmCardIn(s: SimState): boolean {
+  return thingsView(s).atm.eatenDay === day(s);
+}
+
+function heatById(id: string): HeatSource | null {
+  for (const h of heatSources()) if (h.id === id) return h;
+  return null;
+}
+
+function report(s: SimState, tag: number, pack: boolean): void {
+  thingsOf(s).res = { tag, pack };
+}
+
+/** Apply one command. Returns an item to buy through the normal buy path (the vending machine), else null. */
+export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | null {
+  switch (cmd.a) {
+    case "atm":
+      atmPick(s, cmd.id);
+      report(s, cmd.tag, false);
+      return null;
+    case "vend": {
+      const got = vendPick(s, cmd.machine, cmd.id);
+      return got && got !== "warmers" ? (got as ItemId) : null;
+    }
+    case "thump": {
+      const got = vendThump(s, cmd.machine);
+      return got && got !== "warmers" ? (got as ItemId) : null;
+    }
+    case "mail":
+      report(s, cmd.tag, mailPeek(s, cmd.cards).pack);
+      return null;
+    case "outhouse":
+      outhouseUse(s, cmd.id);
+      return null;
+    case "log":
+      takeLog(s);
+      return null;
+    case "feed": {
+      const h = heatById(cmd.heat);
+      if (h) feedFire(s, h);
+      return null;
+    }
+    case "grill": {
+      const h = heatById(cmd.heat);
+      if (!h || h.kind !== "grill") return null;
+      if ((thingsOf(s).lit[h.id] ?? 0) > s.time) grillMakkara(s, h);
+      else lightGrill(s, h);
+      return null;
+    }
+  }
+  return null;
 }
 
 /** Local multiplier for a source: fed log 1.6, lit grill 1, else 0 (= as the world has it). */
@@ -199,7 +289,8 @@ function atmDay(s: SimState): { a: AtmState; d: number } {
 
 /** What the machine offers now (menu entries; ids "atm:*"). */
 export function atmMenu(s: SimState): MenuEntry[] {
-  const { a, d } = atmDay(s);
+  const a = thingsView(s).atm,
+    d = day(s);
   if (a.eatenDay === d) return [{ kind: "action", id: "atm:eaten", label: "Your card is inside the machine. Stare at it" }];
   const out: MenuEntry[] = [];
   const room = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
@@ -308,7 +399,7 @@ export const VEND: VendItem[] = [
 ];
 
 export function vendMenu(s: SimState, machine: string): MenuEntry[] {
-  const t = thingsOf(s);
+  const t = thingsView(s);
   if (t.jam?.id === machine) return [{ kind: "action", id: "vend:stuck", label: "Your snack is stuck. Thump the machine" }];
   return VEND.map((v) => ({ kind: "action" as const, id: v.id, label: v.label, price: v.price }));
 }

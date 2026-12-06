@@ -82,6 +82,12 @@ export class ThingsGlue {
   /** a menu we opened: which machine (closed when you walk off) */
   private menuAt: MachineSpot | null = null;
   private poiT = 0;
+  /** last command tag handed out (see nextTag) */
+  private tag = 0;
+  /** an ATM choice on its way through the sim: show the menu again when it is done */
+  private atmWait: { tag: number; show: () => void } | null = null;
+  /** a mailbox peek on its way: hand out the card pack it may find */
+  private mailWait = 0;
   private tubsDone = false;
 
   constructor(private o: ThingsOptions) {
@@ -267,15 +273,19 @@ export class ThingsGlue {
 
   /** (fight2) the hook a kick lands on: same as the E thump (a vending machine holding a snack drops it 60 % of the time) */
   kicked(m: MachineSpot): void {
-    const s = this.o.getState();
-    const got = T.vendThump(s, m.id);
-    if (got && got !== "warmers") this.o.commands.push({ type: "buy", item: got as never });
+    this.o.commands.push({ type: "things", cmd: { a: "thump", machine: m.id } });
+  }
+
+  /** a tag for a command whose outcome update() waits for (unique against what the state last reported) */
+  private nextTag(s: SimState): number {
+    this.tag = Math.max(this.tag, T.thingsView(s).res?.tag ?? 0) + 1;
+    return this.tag;
   }
 
   private openAtm(m: MachineSpot): void {
     const s = this.o.getState();
     const show = () => {
-      const a = T.thingsOf(s).atm;
+      const a = T.thingsView(s).atm;
       this.menuAt = m;
       this.o.openMenu(
         m.name,
@@ -283,10 +293,10 @@ export class ThingsGlue {
         T.atmMenu(s),
         `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
         (e) => {
-          const st = this.o.getState();
-          const again = T.atmPick(st, e.id, "Rahaa");
-          if (again && this.menuAt === m) show();
-          else this.close();
+          const tag = this.nextTag(this.o.getState());
+          this.o.commands.push({ type: "things", cmd: { a: "atm", id: e.id, tag } });
+          // update() shows the menu again with the new balance once the sim has run it
+          this.atmWait = { tag, show };
         },
       );
     };
@@ -297,9 +307,7 @@ export class ThingsGlue {
     const s = this.o.getState();
     this.menuAt = m;
     this.o.openMenu(m.name, "snacks · drinks · hand warmers", T.vendMenu(s, m.id), "A humming red box. Prices displayed proudly.", (e) => {
-      const st = this.o.getState();
-      const got = T.vendPick(st, m.id, e.id);
-      if (got && got !== "warmers") this.o.commands.push({ type: "buy", item: got as never });
+      this.o.commands.push({ type: "things", cmd: { a: "vend", machine: m.id, id: e.id } });
       this.close();
     });
   }
@@ -497,9 +505,10 @@ export class ThingsGlue {
       "things:mail",
       ["mailboxes", "mailboxRacks"],
       () => "Peek in the mailbox",
-      (s) => {
-        const r = T.mailPeek(s, !!o.givePack);
-        if (r.pack) o.givePack?.("mailbox");
+      (s, _q, c) => {
+        const tag = this.nextTag(s);
+        c.push({ type: "things", cmd: { a: "mail", cards: !!o.givePack, tag } });
+        this.mailWait = tag;
       },
       0.4,
     );
@@ -507,15 +516,16 @@ export class ThingsGlue {
       "things:outhouse",
       ["outhouses"],
       (s, q) => ((s.stats.bladder ?? 0) > 30 ? "Use the outhouse" : "Outhouse"),
-      (s, q) => T.outhouseUse(s, q.id),
+      (_s, q, c) => c.push({ type: "things", cmd: { a: "outhouse", id: q.id } }),
       1.0,
     );
     yard(
       "things:wood",
       ["woodpiles"],
-      (s) => (T.thingsOf(s).logs ? null : "Take a log"),
+      (s) => (T.thingsView(s).logs ? null : "Take a log"),
       (s, _q, c) => {
-        if (T.takeLog(s)) owner(s, c, "taking firewood from a yard", 0.15);
+        c.push({ type: "things", cmd: { a: "log" } });
+        owner(s, c, "taking firewood from a yard", 0.15);
       },
       1.25,
     );
@@ -575,11 +585,8 @@ export class ThingsGlue {
       (s, q, c) => {
         const h = heatNear(q.x, q.z, 0.5, ["grill"]);
         if (!h) return;
-        const lit = (T.thingsOf(s).lit[h.id] ?? 0) > s.time;
-        if (!lit) {
-          T.lightGrill(s, h);
-          owner(s, c, "using someone's grill", 0.2);
-        } else T.grillMakkara(s, h);
+        c.push({ type: "things", cmd: { a: "grill", heat: h.id } });
+        if ((T.thingsView(s).lit[h.id] ?? 0) <= s.time) owner(s, c, "using someone's grill", 0.2);
       },
       0.6,
     );
@@ -590,10 +597,10 @@ export class ThingsGlue {
       focus: "static",
       label: (s) => (walking(s) && s.things?.logs && this.fireNear(s) ? "Throw the log on the fire" : null),
       at: (s) => this.fireAt(s),
-      run: (s) => {
+      run: (s, c) => {
         const h = this.fireNear(s);
         if (!h) return false;
-        T.feedFire(s, h);
+        c.push({ type: "things", cmd: { a: "feed", heat: h.id } });
       },
     });
   }
@@ -631,6 +638,18 @@ export class ThingsGlue {
       this.poiT = 2;
       for (const q of FOREST_POIS)
         registerHeat({ id: `laavu:${Math.round(q.x)}:${Math.round(q.z)}`, kind: "laavu", x: q.x, z: q.z, r: 4.2, power: 0.9, flame: true, hours: [7, 1] });
+    }
+    // outcomes of commands the sim has run since
+    const res = s.things?.res;
+    if (this.atmWait && res && res.tag >= this.atmWait.tag) {
+      const show = this.atmWait.show;
+      this.atmWait = null;
+      if (this.menuAt && T.atmCardIn(s)) this.close();
+      else if (this.menuAt) show();
+    }
+    if (this.mailWait && res && res.tag >= this.mailWait) {
+      if (res.tag === this.mailWait && res.pack) this.o.givePack?.("mailbox");
+      this.mailWait = 0;
     }
     // walked away from the machine: close its menu
     if (this.menuAt) {

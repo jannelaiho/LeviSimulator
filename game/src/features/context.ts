@@ -9,6 +9,7 @@ import type { loadWorld } from "../world";
 import type { Command, SimInput, SimState, SimWorld, ToastKind } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { Hud } from "../ui/hud";
+import type { ChoiceWheel } from "../ui/choiceWheel";
 import type { Controls } from "../player/controls";
 import type { Avatar } from "../player/avatar";
 import type { NpcSystem } from "../npc";
@@ -129,8 +130,10 @@ export interface UiServices {
   openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
   closeMenu(): void;
   menuOpen(): boolean;
-  /** a menu, the big map, Help, the phone, the taxi picker or a board covers the game */
+  /** a menu or choice wheel, the big map, Help, the phone, the taxi picker or a board covers the game */
   overlayOpen(): boolean;
+  /** conversations, counters, machines: the choice wheel (src/ui/choiceWheel.ts) */
+  readonly choice: ChoiceWheel;
   toggleMap(on: boolean): void;
 }
 

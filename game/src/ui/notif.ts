@@ -317,6 +317,7 @@ export class Notifier {
   /** calm enough for a banner */
   private calm(s: SimState): boolean {
     if (this.o.phoneOpen() || s.blackout) return false;
+    if (document.documentElement.classList.contains("choice-open")) return false; // the banner would sit on the top slot
     if (this.o.hudRoot.classList.contains("pregame")) return false;
     const p = s.player;
     if (p.airTime > 0.05 || p.liftDrop || p.clm) return false;

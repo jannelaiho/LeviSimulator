@@ -107,6 +107,7 @@ marks          low  marks.mjs
 maps           low  maps.mjs
 drops          low  drops.mjs
 streets        low  streets.mjs
+yards          low  yards.mjs
 JOBS
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi

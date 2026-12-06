@@ -246,8 +246,10 @@ export interface OpenYardStats {
   vignettes: Record<string, number>;
   themes: Record<string, number>;
   list: { id: number; theme: Theme; x: number; z: number; area: number; vig: string[]; at: number[] }[];
+  /** (tests) every prop the dressing placed: flat [x, z, reach (m), …] */
+  items: number[];
 }
-export const openYardStats: OpenYardStats = { ms: 0, areas: 0, dressed: 0, areaM2: 0, vignettes: {}, themes: {}, list: [] };
+export const openYardStats: OpenYardStats = { ms: 0, areas: 0, dressed: 0, areaM2: 0, vignettes: {}, themes: {}, list: [], items: [] };
 (globalThis as { __openYards?: OpenYardStats }).__openYards = openYardStats;
 
 let forestAt: ((x: number, z: number) => number) | null = null;
@@ -333,8 +335,8 @@ class Dresser {
       if (l.points.length < 2) continue;
       // the queue maze runs downhill from the bottom station; a circle round the station covers it
       const big = l.type === "gondola" || l.type === "chair_lift";
-      const reach = (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
-      ko.push(l.points[0][0], l.points[0][1], reach + LIFT_QUEUE_CLEAR);
+      const queue = (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
+      ko.push(l.points[0][0], l.points[0][1], queue + LIFT_QUEUE_CLEAR);
     }
     for (const b of k.parkingBays) this.addPad(b);
     this.input = {
@@ -456,18 +458,25 @@ class Dresser {
         knock = false;
         k.kEnd(kind, r, yaw, hw);
       },
-      put: (p, x, z, yaw, o = {}) => k.put(p, x, z, yaw, o.dy !== undefined || o.layer === "bank" || knock ? o : { ...o, dy: this.sink(p, x, z, o.s ?? 1) }),
+      put: (p, x, z, yaw, o = {}) => {
+        openYardStats.items.push(x, z, this.reachOf(p) * (o.s ?? 1));
+        k.put(p, x, z, yaw, o.dy !== undefined || o.layer === "bank" || knock ? o : { ...o, dy: this.sink(p, x, z, o.s ?? 1) });
+      },
     };
   }
-  /** How far below the ground at (x, z) the lowest ground under the prop's footprint lies (m, 0 or less). */
-  private sink(p: Proto, x: number, z: number, s: number): number {
+  /** a prototype's horizontal reach from its origin (m) */
+  private reachOf(p: Proto): number {
     let r = this.reach.get(p);
     if (r === undefined) {
       r = 0;
       for (let i = 0; i < p.pos.length; i += 3) r = Math.max(r, Math.hypot(p.pos[i], p.pos[i + 2]));
       this.reach.set(p, r);
     }
-    const R = r * s * SINK_REACH,
+    return r;
+  }
+  /** How far below the ground at (x, z) the lowest ground under the prop's footprint lies (m, 0 or less). */
+  private sink(p: Proto, x: number, z: number, s: number): number {
+    const R = this.reachOf(p) * s * SINK_REACH,
       h = this.k.hf;
     const g = h.heightAt(x, z);
     let lo = g;

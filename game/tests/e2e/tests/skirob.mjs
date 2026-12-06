@@ -43,20 +43,25 @@ try {
   for (const v of venues.slice(0, 12)) {
     await tp(v.x + 3, v.z + 3, 0);
     await A.waitForTimeout(3500);
-    ped = await A.evaluate(() => window.__leviSkirob.carriers(60).find((c) => c.owner === "ped" && !c.fight) ?? null);
+    // found and frozen in the same evaluate: a walking carrier has moved on by the next one. Frozen for the
+    // approach (a walking target is a timing test, not a feature test); someone in a group follows their leader's
+    // trail at the leader's pace, so the leader stops too
+    ped = await A.evaluate(() => {
+      const c = window.__leviSkirob.carriers(60).find((q) => q.owner === "ped" && !q.fight);
+      const b = c && window.__levi.npcs.bodies.find((q) => q.x === c.x && q.z === c.z);
+      if (!b) return null;
+      for (const q of b.leader ? [b, b.leader] : [b]) {
+        q._sp = q.speed;
+        q.speed = 0.01;
+      }
+      window.__skirobB = b;
+      return { ...c, behind: { x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1, yaw: b.yaw } };
+    });
     if (ped) break;
   }
   check(!!ped, `found a pedestrian carrying skis (${JSON.stringify(ped)})`);
   if (ped) {
-    // freeze them for the approach (a walking target is a timing test, not a feature test)
-    const placed = await A.evaluate((c) => {
-      const b = window.__levi.npcs.bodies.find((q) => q.x === c.x && q.z === c.z);
-      if (!b) return null;
-      b._sp = b.speed;
-      b.speed = 0.01;
-      window.__skirobB = b;
-      return { x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1, yaw: b.yaw };
-    }, ped);
+    const placed = ped.behind;
     await tp(placed.x, placed.z, placed.yaw);
     await A.evaluate((y) => {
       window.__levi.state.player.yaw = y;
@@ -67,6 +72,11 @@ try {
     check(!!p1 && /Pickpocket/.test(pr), "with own skis: pickpocket prompt with Hold E: Snatch the skis");
     await shot(A, "1_behind_carrier");
     const h0 = await heat();
+    // they walk on as the key goes down: a snatch started in reach lands although they step out of it during the hold
+    await A.evaluate(() => {
+      const b = window.__skirobB;
+      for (const q of b.leader ? [b, b.leader] : [b]) q.speed = q._sp;
+    });
     await holdKey("KeyE");
     // the pickpocket prompt picks the nearest back in reach: in a walking group that may be the carrier's neighbour
     const r = await A.evaluate(() => {
@@ -87,10 +97,6 @@ try {
     check(!!r.fight, `the victim reacts (${r.fight})`);
     check((await heat()) > h0, "poliisi heat went up");
     check(!/Snatch/.test(await prompt()), "no second snatch while carrying a pair");
-    await A.evaluate(() => {
-      const b = window.__skirobB;
-      b.speed = b._sp;
-    });
     await shot(A, "2_after_snatch");
 
     // ---- 2. the fence buys the carried pair

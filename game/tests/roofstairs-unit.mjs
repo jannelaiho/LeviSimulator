@@ -4,8 +4,8 @@
 // placement makes: you walk up a tower's flights, stand on its landings and step onto the roof; NPCs and cars are
 // kept out, the camera is not.
 //   node tests/roofstairs-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
-// The sources are bundled in memory with esbuild, with ROOFSTAIRS_ENABLED switched on in that bundle only (as a
-// VITE_FLAGS build does), so the town keeps the roof lines the placement reads.
+// The sources are bundled in memory with esbuild. The town keeps the roof lines the placement reads only while
+// ROOFSTAIRS_ENABLED is on, so the test checks that first.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -49,16 +49,6 @@ globalThis.localStorage = { getItem: () => null, setItem: noop };
 globalThis.matchMedia = () => ({ matches: false });
 globalThis.Image = class {};
 
-const flagsOn = {
-  name: "roofstairs-on",
-  setup(b) {
-    b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
-      contents: readFileSync(a.path, "utf8").replace("ROOFSTAIRS_ENABLED: boolean = false", "ROOFSTAIRS_ENABLED: boolean = true"),
-      loader: "ts",
-    }));
-  },
-};
-
 const out = await build({
   stdin: {
     contents: `
@@ -90,7 +80,6 @@ export { newState } from "./src/sim/state.ts";
   platform: "node",
   write: false,
   logLevel: "silent",
-  plugins: [flagsOn],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { P } = M;
@@ -103,7 +92,7 @@ const ok = (c, m) => {
 
 // ---- the pick and the sizes
 {
-  ok(M.ROOFSTAIRS_ENABLED, "the bundle has the flag on");
+  ok(M.ROOFSTAIRS_ENABLED, "ROOFSTAIRS_ENABLED is on in src/flags.ts");
   const ids = Array.from({ length: 4000 }, (_, i) => `b${1000003 * i + 17}`);
   const share = ids.filter((id) => P.picked(id)).length / ids.length;
   ok(share > 0.35 && share < 0.45, `about ${P.SHARE}% of buildings are picked (${(share * 100).toFixed(1)}%)`);

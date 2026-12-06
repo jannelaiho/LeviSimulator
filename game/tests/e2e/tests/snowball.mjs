@@ -70,7 +70,9 @@ try {
     tries = 0;
   for (; tries < 4 && !hit; tries++) {
     if (tries) {
-      await A.evaluate(() => window.__leviSnow.startScoop(window.__levi.state, false, false));
+      await A.keyboard.down("KeyR");
+      await sleep(100);
+      await A.keyboard.up("KeyR");
       await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000);
     }
     await A.evaluate(() => {
@@ -210,6 +212,47 @@ try {
     }
     check(laughed, "a tourist / kid laughs it off");
   } else console.log("(no tourist nearby)");
+  // ---- a tap of E where the prompt reads "E: Scoop a snowball · Hold E: Roll a snowball (snowman)" scoops one.
+  // The snowman owns that prompt and hands the tap to the scoop; the R scoop above never went through it.
+  const open = await A.evaluate(([ax, az]) => {
+    const w = window.__levi.world,
+      n = new window.__levi.camera.position.constructor();
+    for (let r = 50; r < 400; r += 9)
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2,
+          x = ax + Math.sin(a) * r,
+          z = az + Math.cos(a) * r;
+        if (
+          !w.isOnRoad(x, z) &&
+          !w.pisteAt(x, z) &&
+          w.normalAt(x, z, n).y > 0.985 &&
+          !w.placement?.obstacleNear(x, z, 4) &&
+          !w.placement?.nearBuilding(x, z, 6)
+        )
+          return [x, z];
+      }
+    return null;
+  }, at);
+  if (check(!!open, `open snow away from the arena (${open?.map((v) => v.toFixed(0))})`)) {
+    await A.evaluate(([x, z]) => {
+      if (window.__levi.state.crime) window.__levi.state.crime.weapon = null;
+      window.__levi.commands.push({ type: "teleport", x, z });
+    }, open);
+    const pr = await until(
+      A,
+      () => {
+        const t = document.querySelector(".hud-prompt")?.innerText ?? "";
+        return /Scoop a snowball/.test(t) && /Roll a snowball/.test(t) ? t : null;
+      },
+      null,
+      5000,
+    );
+    check(!!pr, `the prompt offers the scoop on E and the snowman on Hold E (${JSON.stringify(pr)})`);
+    await A.keyboard.down("KeyE");
+    await sleep(100);
+    await A.keyboard.up("KeyE");
+    check(!!(await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000)), "a tap of E scoops a snowball");
+  }
   // ---- Lumisota: A starts, B joins
   await A.evaluate(([x, z]) => window.__levi.commands.push({ type: "teleport", x, z }), at);
   await until(A, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) < 1, at, 5000);
@@ -277,7 +320,9 @@ try {
   );
   let out = false;
   for (let t = 0; t < 4 && !out; t++) {
-    await A.evaluate(() => window.__leviSnow.startScoop(window.__levi.state, false, false));
+    await A.keyboard.down("KeyR");
+    await sleep(100);
+    await A.keyboard.up("KeyR");
     await until(A, () => window.__levi.state.crime?.weapon?.id === "snowball", null, 3000);
     await A.evaluate(() => {
       const p = window.__levi.state.player;

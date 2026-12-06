@@ -74,6 +74,7 @@ touch          full touch.mjs
 title-intro    full title-intro.mjs
 title-hotel    full title-hotel.mjs
 hunt           low  hunt.mjs
+molkky         full molkky.mjs
 snowball       full snowball.mjs
 ride-basic     low  ride-basic.mjs
 feed           low  feed.mjs

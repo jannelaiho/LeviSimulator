@@ -1,0 +1,360 @@
+// Node unit checks for the mölkky pitch (src/minigames/molkkyPitch.ts, molkkyGround.ts): a knocked pin or the mölkky
+// sliding into something stops short of it, a pin is never stood up inside anything or off the field, a pitch with
+// something in it is passed over; then the pitch the game picks in the world built from public/world as the game
+// builds it, checked clear without the game's own tests, the sign beside it, and the season's decorations off it.
+// The forest (trees) needs the browser's image decoding: the e2e test (tests/e2e/tests/molkky.mjs) covers trees.
+//   node tests/molkky-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
+// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+
+const ctx2d = () =>
+  new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+        return () => {};
+      },
+      set(t, k, v) {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+const noop = () => {};
+globalThis.document = {
+  createElement: (n) =>
+    n === "canvas"
+      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+      : { style: {}, appendChild: noop, addEventListener: noop },
+  querySelector: () => null,
+  body: { appendChild: noop },
+  addEventListener: noop,
+};
+globalThis.window = globalThis;
+globalThis.addEventListener = noop;
+globalThis.removeEventListener = noop;
+globalThis.requestAnimationFrame = () => 0;
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.screen = { width: 1920, height: 1080 };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.Image = class {};
+
+const out = await build({
+  stdin: {
+    contents: `
+export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
+export { WorldQueries } from "./src/world/queries.ts";
+export { GlowMap } from "./src/world/lights.ts";
+export { Town } from "./src/world/town.ts";
+export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
+export { Yards } from "./src/world/yards.ts";
+export { RoadSurface } from "./src/world/roads.ts";
+export { SlopeJumps } from "./src/world/slopeJumps.ts";
+export { Props } from "./src/world/props.ts";
+export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
+export { KeepClear } from "./src/world/keepClear.ts";
+export { buildPlaces } from "./src/events/places.ts";
+export { lakeAt } from "./src/sim/iceField.ts";
+export { placeHuts } from "./src/player/skiHire.ts";
+export { seasonSpots } from "./src/season/mount.ts";
+export * as P from "./src/minigames/molkkyPitch.ts";
+export { pitchGround } from "./src/minigames/molkkyGround.ts";
+export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { P } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+/** seeded 0..1 (mulberry32), so a failure can be run again */
+const rng = (seed) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+// ---- a knocked pin sliding into something
+{
+  const tree = { x: 1, z: 0, r: 0.3 };
+  const CLEAR = 0.1;
+  const blocked = (x, z) => Math.hypot(x - tree.x, z - tree.z) < tree.r + CLEAR;
+  const d = P.slideDistance(0, 0, 1, 0, 2, () => true, blocked);
+  ok(d > 0.5 && d <= 0.6, `a pin skidding 2 m at a trunk 1 m off stops short of it (${d.toFixed(2)} m)`);
+  ok(!blocked(d, 0), "where it stops is clear of the trunk");
+  ok(P.slideDistance(0, 0, 0, 1, 0.8, () => true, blocked) === 0.8, "a pin skidding past the trunk goes its whole way");
+  ok(P.slideDistance(0.65, 0, 1, 0, 1, () => true, blocked) === 0, "a pin already against the trunk does not move into it");
+  const f = { x: 0, z: 0, dx: 0, dz: 1 };
+  const e = P.slideDistance(
+    0,
+    P.PITCH_FRONT - 0.6,
+    0,
+    1,
+    2,
+    (x, z) => P.inField(f, x, z),
+    () => false,
+  );
+  ok(P.inField(f, 0, P.PITCH_FRONT - 0.6 + e) && e < 0.25, `a pin skidding off the far end stops at the field's edge (${e.toFixed(2)} m)`);
+  const s = P.slideDistance(
+    P.PITCH_HALF - 0.6,
+    5,
+    1,
+    0,
+    2,
+    (x, z) => P.inField(f, x, z),
+    () => false,
+  );
+  ok(P.inField(f, P.PITCH_HALF - 0.6 + s, 5) && s < 0.25, "and at its side");
+}
+
+// ---- pins never stand inside anything: many knocks in a field with things in it
+{
+  const r = rng(7);
+  let inside = 0,
+    off = 0,
+    unfree = 0,
+    n = 0;
+  for (let trial = 0; trial < 300; trial++) {
+    const yaw = r() * Math.PI * 2;
+    const f = { x: r() * 100 - 50, z: r() * 100 - 50, dx: Math.cos(yaw), dz: Math.sin(yaw) };
+    const rx = -f.dz,
+      rz = f.dx;
+    // round things (trunks, poles) and boxes (benches, boards) inside the field, as if something came in since
+    const things = [];
+    for (let i = 0; i < 4; i++) {
+      const a = P.FIELD_NEAR + r() * (P.PITCH_FRONT - P.FIELD_NEAR),
+        l = (r() * 2 - 1) * P.PITCH_HALF;
+      things.push({ x: f.x + f.dx * a + rx * l, z: f.z + f.dz * a + rz * l, r: 0.05 + r() * 0.6, box: r() < 0.4, yaw: r() * 3 });
+    }
+    const hit = (x, z, c) =>
+      things.some((t) => {
+        const ox = x - t.x,
+          oz = z - t.z;
+        if (!t.box) return Math.hypot(ox, oz) < t.r + c;
+        const lx = ox * Math.cos(t.yaw) - oz * Math.sin(t.yaw),
+          lz = ox * Math.sin(t.yaw) + oz * Math.cos(t.yaw);
+        return Math.abs(lx) < t.r * 2 + c && Math.abs(lz) < t.r * 0.5 + c;
+      });
+    const field = (x, z) => P.inField(f, x, z);
+    const blocked = (x, z) => hit(x, z, 0.1);
+    const free = (x, z) => field(x, z) && !blocked(x, z);
+    const spot = { x: 0, z: 0 };
+    for (let k = 0; k < 20; k++) {
+      // a standing pin somewhere free, knocked any way, as far as a hard throw sends one
+      const a = P.FIELD_NEAR + r() * (P.PITCH_FRONT - P.FIELD_NEAR),
+        l = (r() * 2 - 1) * P.PITCH_HALF;
+      const x = f.x + f.dx * a + rx * l,
+        z = f.z + f.dz * a + rz * l;
+      if (!free(x, z)) continue;
+      const fa = r() * Math.PI * 2;
+      const d = P.slideDistance(x, z, Math.cos(fa), Math.sin(fa), 0.12 + r() * 0.9, field, blocked);
+      const ex = x + Math.cos(fa) * d,
+        ez = z + Math.sin(fa) * d;
+      n++;
+      if (hit(ex, ez, 0)) inside++;
+      if (!field(ex, ez)) off++;
+      // the stand-up rule when the spot is taken anyway: a pin wanted inside a thing goes to the nearest free spot
+      const wx = things[k % 4].x,
+        wz = things[k % 4].z;
+      if (P.restSpot(wx, wz, free, spot) && !free(spot.x, spot.z)) unfree++;
+    }
+  }
+  ok(n > 3000, `knocked pins tried (${n})`);
+  ok(inside === 0, `no knocked pin comes to rest inside a trunk, pole or box (${inside})`);
+  ok(off === 0, `no knocked pin leaves the field (${off})`);
+  ok(unfree === 0, `a pin stood up where something stands goes to a free spot instead (${unfree})`);
+  const a = { x: 0, z: 0 },
+    b = { x: 0, z: 0 };
+  const taken = (x, z) => Math.hypot(x - 3, z - 3) > 0.75;
+  P.restSpot(3, 3, taken, a);
+  P.restSpot(3, 3, taken, b);
+  ok(a.x === b.x && a.z === b.z && Math.abs(Math.hypot(a.x - 3, a.z - 3) - 0.8) < 0.01, "the free spot is the nearest one, the same every time");
+}
+
+// ---- the pitch search passes over a pitch with something in it
+{
+  const flat = { open: () => true, free: () => true, height: () => 0 };
+  const f = { x: 0, z: 0, dx: 0, dz: 1 };
+  ok(P.pitchClear(flat, f), "an empty flat pitch is clear");
+  // the tree in the report: a snow-loaded spruce 1.6 m behind the pins
+  const tree = (tx, tz, r) => ({ ...flat, free: (x, z, pr) => Math.hypot(x - tx, z - tz) >= pr + r });
+  ok(!P.pitchClear(tree(0.4, 5.1, 1.5), f), "a spruce behind the pins rules the pitch out");
+  ok(!P.pitchClear(tree(P.PITCH_HALF + 0.3, 7, 0.06), f), "so does a sign post at its side");
+  ok(P.pitchClear(tree(P.PITCH_HALF + 1.5, 4, 0.06), f), "a post well beside it does not");
+  ok(!P.pitchClear({ ...flat, height: (x, z) => z * 0.05 }, f), "a slope over 0.45 m along the pitch rules it out");
+  ok(!P.pitchClear({ ...flat, open: (x, z) => !(z > -2.3 && z < -1.6) }, f), "a road across the back of it rules it out");
+  // only one corner of the ring is clear: the search finds it, and the pitch it gives is clear
+  const okAt = (x, z) => Math.hypot(x - 40, z - 0) < 14;
+  const g = { open: (x, z) => okAt(x, z), free: () => true, height: () => 0 };
+  const p = P.findPitch(g, 0, 0);
+  ok(!!p && P.pitchClear(g, p), `the search finds the one clear spot (${p ? `${p.x.toFixed(1)}, ${p.z.toFixed(1)}` : "none"})`);
+  const q = P.findPitch(g, 0, 0);
+  ok(!!q && q.x === p.x && q.z === p.z && q.dx === p.dx, "and the same one every time");
+  ok(P.findPitch({ ...g, open: () => false }, 0, 0) === null, "no pitch where nothing is clear");
+  const sign = { x: 0, z: 0 };
+  P.signSpot(flat, f, sign);
+  ok(!P.onPitch(f, sign.x, sign.z, -0.3), `the sign stands outside the pitch (${sign.x.toFixed(2)}, ${sign.z.toFixed(2)})`);
+}
+
+// ---- the world: the pitch the game picks
+{
+  const buildWorld = () => {
+    const W = ROOT + "public/world/";
+    const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+    const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+    const hb = readFileSync(W + meta.heightFile);
+    const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+    const terrain = M.buildTerrain(hf, { image: {} }, 2);
+    const q = new M.WorldQueries(f, meta.size / 2);
+    q.groundAt = (x, z) => hf.heightAt(x, z);
+    M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+    const glow = new M.GlowMap(meta.size / 2, 8);
+    const info = console.info;
+    console.info = noop;
+    // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
+    const town = new M.Town(hf, f, q, glow, [], terrain.uniforms);
+    const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, [], terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+    if (xc)
+      for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+        l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+    const keepClear = new M.KeepClear();
+    keepClear.doors(town.doors, f.venues);
+    const props = new M.Props(hf, f, q, town, glow, [], terrain.uniforms, keepClear);
+    new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+    props.finishOpenYards();
+    const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+    if (xc)
+      for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+    const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
+    console.info = info;
+    return {
+      q,
+      props,
+      world: {
+        meta,
+        features: f,
+        stats: { square: props.square },
+        heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
+        normalAt: (x, z, o) => hf.normalAt(x, z, o),
+        pisteAt: (x, z) => q.pisteAt(x, z),
+        isOnRoad: (x, z) => q.isOnRoad(x, z),
+        collide: (p, r, fy) => {
+          let hit = q.collide(p, r, fy);
+          if (r <= 3 && M.collideDyn(p, r, fy)) {
+            q.collide(p, r, fy);
+            hit = true;
+          }
+          return hit;
+        },
+        placement: {
+          occHit: (x, z, r) => props.occ.hit(x, z, r),
+          obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
+          nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
+          roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
+          addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
+        },
+        keepClear,
+      },
+    };
+  };
+  ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
+  const { q, props, world } = buildWorld();
+  const t0 = performance.now();
+  const f = M.P.findPitch(M.pitchGround(world, false), props.square[0], props.square[1]);
+  const ms = performance.now() - t0;
+  ok(
+    !!f,
+    `the mölkky pitch is found (${f ? `${f.x.toFixed(1)}, ${f.z.toFixed(1)}, heading ${Math.atan2(f.dz, f.dx).toFixed(2)}` : "none"}; ${ms.toFixed(0)} ms)`,
+  );
+  if (f) {
+    const rx = -f.dz,
+      rz = f.dx;
+    const kn = props.knockables();
+    const probe = { x: 0, y: 0, z: 0 };
+    let road = 0,
+      solid = 0,
+      knock = 0,
+      lo = Number.POSITIVE_INFINITY,
+      hi = Number.NEGATIVE_INFINITY;
+    const near = [];
+    for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT + 1e-6; a += 0.25)
+      for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF + 1e-6; l += 0.25) {
+        const x = f.x + f.dx * a + rx * l,
+          z = f.z + f.dz * a + rz * l;
+        if (world.isOnRoad(x, z) || world.pisteAt(x, z) || M.lakeAt(world.features, x, z)) road++;
+        probe.x = x;
+        probe.z = z;
+        if (q.collide(probe, 0.05)) solid++;
+        for (const k of kn) {
+          // a knockable's centre line (benches, boards, signs, bins, fences, parked cars): its hit radius round it
+          const c = Math.cos(k.yaw),
+            s = -Math.sin(k.yaw);
+          const t = Math.max(-k.hw, Math.min(k.hw, (x - k.x) * c + (z - k.z) * s));
+          if (Math.hypot(x - k.x - c * t, z - k.z - s * t) < k.r) {
+            knock++;
+            if (near.length < 4) near.push(`${k.kind} ${k.id}`);
+          }
+        }
+        const y = world.heightAt(x, z);
+        lo = Math.min(lo, y);
+        hi = Math.max(hi, y);
+      }
+    ok(road === 0, `no road, piste or lake on the pitch (${road})`);
+    ok(solid === 0, `no building or solid prop on the pitch (${solid})`);
+    ok(knock === 0, `no sign, board, bench, bin, fence or parked car on the pitch (${knock}${near.length ? `: ${near.join(", ")}` : ""})`);
+    ok(hi - lo < 0.45, `the pitch is flat (${(hi - lo).toFixed(2)} m)`);
+    let door = 0;
+    for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT; a += 0.5)
+      for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF; l += 0.5) if (world.keepClear.hit(f.x + f.dx * a + rx * l, f.z + f.dz * a + rz * l, 0)) door++;
+    ok(door === 0, "the pitch is not in front of a door or a counter");
+
+    // as the game goes on: the pitch kept clear, its sign beside it, then the rental huts and the season
+    M.P.reservePitch(world.keepClear, f);
+    const sign = { x: 0, z: 0 };
+    M.P.signSpot(M.pitchGround(world, false), f, sign);
+    ok(!M.P.onPitch(f, sign.x, sign.z, -0.3), "the mölkky sign stands outside the pitch");
+    ok(!kn.some((k) => Math.hypot(k.x - sign.x, k.z - sign.z) < k.r + k.hw + 0.3), "and not in another sign, board or bench");
+    let inside = 0;
+    for (let a = -P.PITCH_BACK; a <= P.PITCH_FRONT; a += 0.5)
+      for (let l = -P.PITCH_HALF; l <= P.PITCH_HALF; l += 0.5) if (!world.keepClear.hit(f.x + f.dx * a + rx * l, f.z + f.dz * a + rz * l, 0)) inside++;
+    ok(inside === 0, "the whole pitch is kept clear for what is placed after it");
+    const info = console.info;
+    console.info = noop;
+    const places = M.buildPlaces(world);
+    const huts = M.placeHuts(world);
+    const season = M.seasonSpots(world, places);
+    console.info = info;
+    const on = (list, r) => list.filter(([x, z]) => M.P.onPitch(f, x, z, -r)).length;
+    ok(season.trees.length >= 20 && on(season.trees, 1.5) === 0, `no Christmas spruce on the pitch (${on(season.trees, 1.5)} of ${season.trees.length})`);
+    ok(on(season.chairs, 0.6) === 0 && on(season.stalls, 1.7) === 0 && on([season.stand], 1.4) === 0, "no deckchair, market stall or fireworks stand on it");
+    ok(
+      huts.every((h) => !M.P.onPitch(f, h.x, h.z, -3)),
+      "no rental hut on it",
+    );
+  }
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

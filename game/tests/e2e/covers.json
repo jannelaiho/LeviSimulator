@@ -234,6 +234,10 @@
       "script": "pvp.mjs",
       "covers": ["game/src/combat/", "game/src/sim/brawl.ts", "game/src/player/brawl.ts", "game/src/net/remotes.ts"]
     },
+    "molkky": {
+      "script": "molkky.mjs",
+      "covers": ["game/src/minigames/", "game/src/sim/minigames.ts", "game/src/world/trees.ts", "game/src/world/keepClear.ts", "game/src/world/thinSolids.ts"]
+    },
     "hunt": {
       "script": "hunt.mjs",
       "covers": [

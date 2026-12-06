@@ -6,7 +6,7 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: `export * from "./src/drive/snowShell.ts"; export { vehicleShape, N_CAR_STYLES, carVariant } from "./src/drive/vehicleLook.ts";`,
+    contents: `export * from "./src/drive/snowShell.ts"; export { gridTop } from "./src/sim/climbShape.ts"; export { vehicleShape, N_CAR_STYLES, carVariant } from "./src/drive/vehicleLook.ts";`,
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +17,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { snowShell, snowLook, SNOW_LOOKS, vehicleShape, N_CAR_STYLES } = M;
+const { snowShell, snowFoot, snowLook, gridTop, SNOW_LOOKS, vehicleShape, N_CAR_STYLES } = M;
 
 let failed = 0;
 function check(ok, what) {
@@ -92,15 +92,76 @@ check(looks.size >= 5, `different paints give different looks (${looks.size} of 
 
 const ids = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8].map((id) => snowLook("#c9ccd1", id)));
 check(ids.size >= 5 && snowLook("#c9ccd1", 12) === snowLook("#17181b", 12), `cars of one paint on different props differ (${ids.size} of 9)`);
-let maxHw = 0,
-  maxHd = 0;
-for (let v = 0; v < 24; v++) {
-  const s = snowShell("car", v, 0, false);
-  maxHw = Math.max(maxHw, s.hw);
-  maxHd = Math.max(maxHd, s.hd);
+// what you stand on: the collision box and its heights against the drawn snow, for every style, on every tier
+/** the highest drawn snow straight above shell (x, z), or -Infinity off it */
+function drawnAt(geo, x, z) {
+  const p = geo.getAttribute("position"),
+    ix = geo.index;
+  let best = -Infinity;
+  for (let t = 0; t < ix.count; t += 3) {
+    const a = ix.getX(t),
+      b = ix.getX(t + 1),
+      c = ix.getX(t + 2);
+    const ax = p.getX(a),
+      az = p.getZ(a),
+      bx = p.getX(b),
+      bz = p.getZ(b),
+      cx = p.getX(c),
+      cz = p.getZ(c);
+    const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(den) < 1e-12) continue;
+    const wa = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den,
+      wb = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den,
+      wc = 1 - wa - wb;
+    if (wa < 0 || wb < 0 || wc < 0) continue;
+    best = Math.max(best, wa * p.getY(a) + wb * p.getY(b) + wc * p.getY(c));
+  }
+  return best;
 }
-console.log(`INFO widest snow ${maxHw.toFixed(2)} m half, longest ${maxHd.toFixed(2)} m half`);
-
+let samples = 0,
+  close = 0,
+  worstIn = 0,
+  reach = 0,
+  sameTiers = true,
+  bonnetToRoof = Infinity;
+for (const [kind, variant] of kinds)
+  for (const look of [0, 9, 21]) {
+    const f = snowFoot(kind, variant, look);
+    const drawn = snowShell(kind, variant, look, false).geo;
+    // the box comes from the full-detail shell: the same whatever is drawn, and whatever was built before it
+    snowShell(kind, variant, look, true);
+    const g = snowFoot(kind, variant, look);
+    if (g.hw !== f.hw || g.hd !== f.hd || g.zc !== f.zc || g.top !== f.top || g.grid.h.some((h, k) => h !== f.grid.h[k])) sameTiers = false;
+    reach = Math.max(reach, Math.abs(f.zc) + f.hd);
+    // a fixed lattice over the box; box-local (lx, lz) is shell (-lx, zc - lz), the prop being turned half a turn
+    for (let i = 0; i <= 20; i++)
+      for (let j = 0; j <= 40; j++) {
+        const lx = (-1 + i / 10) * f.hw * 0.999,
+          lz = (-1 + j / 20) * f.hd * 0.999;
+        const d = Math.max(0.5, drawnAt(drawn, -lx, f.zc - lz));
+        const e = Math.abs(gridTop(f.grid, lx, lz) - d);
+        if (Math.min(f.hw - Math.abs(lx), f.hd - Math.abs(lz)) < 0.25) continue;
+        samples++;
+        if (e <= 0.15) close++;
+        worstIn = Math.max(worstIn, e);
+      }
+    // along the middle, bonnet or boot up to the roof (the ends are faces you climb): no 20 cm stride higher than a step
+    let prev = gridTop(f.grid, 0, -f.hd + 0.25),
+      steepest = 0;
+    for (let lz = -f.hd + 0.45; lz <= f.hd - 0.25; lz += 0.2) {
+      const t = gridTop(f.grid, 0, lz);
+      steepest = Math.max(steepest, Math.abs(t - prev));
+      prev = t;
+    }
+    bonnetToRoof = Math.min(bonnetToRoof, 0.45 - steepest);
+  }
+check(sameTiers, "the collision box and standing heights are the same on full and low graphics");
+check(reach <= 2.45 + 1e-6, `the collision box stays within 2.45 m of the bay's centre (${reach.toFixed(2)} m)`);
+check(
+  close >= samples * 0.995 && worstIn <= 0.25,
+  `standing heights within 0.15 m of the drawn snow away from the box's edges (${close} of ${samples}, worst ${worstIn.toFixed(2)} m)`,
+);
+check(bonnetToRoof > 0, `from bonnet or boot to roof the snow rises less than a step per 20 cm (margin ${bonnetToRoof.toFixed(2)} m)`);
 let drawnReach = 0;
 for (const [kind, variant] of kinds)
   for (let look = 0; look < SNOW_LOOKS; look++)

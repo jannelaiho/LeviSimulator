@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { BuildingData, PisteData, Pt, RoadData, WorldFeatures } from "../types";
 import { distSqToSegment, pointInPolygon } from "./util";
-import { buildingClimb, profileTop, type ClimbShape } from "../sim/climbShape"; // (climb)
+import { buildingClimb, profileTop, type ClimbShape, type TopGrid } from "../sim/climbShape"; // (climb)
 
 const CELL = 50;
 /** (climb) step height: an obstacle whose top is at most this far above your feet is stepped onto, not a wall */
@@ -60,6 +60,8 @@ interface Obstacle {
   h?: number;
   ck?: number;
   base?: number;
+  /** a top that follows a drawn shape (sim/climbShape.ts TopGrid); h is then its highest point */
+  grid?: TopGrid;
 }
 
 export interface RoadHit {
@@ -255,10 +257,10 @@ export class WorldQueries {
   }
 
   /** Register a solid oriented box (half extents along its local x / z, yaw like Object3D.rotation.y). */
-  addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0): void {
-    // (climb) h: top above the ground (climbable), ck: climb kind
+  addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck = 0, grid?: TopGrid): void {
+    // (climb) h: top above the ground (climbable), ck: climb kind, grid: a top that is not flat
     const id = this.obstacles.length;
-    this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck });
+    this.obstacles.push({ x, z, hw, hd, c: Math.cos(yaw), s: Math.sin(yaw), circle: false, h, ck, grid });
     const r = Math.hypot(hw, hd) + 2;
     this.obstacleGrid.insertBox(id, x - r, z - r, x + r, z + r);
   }
@@ -328,6 +330,7 @@ export class WorldQueries {
       sh.rise = 0;
       sh.slick = o.ck === 5 ? 0.7 : 0;
       sh.cop = false;
+      sh.grid = o.grid ?? null;
     };
     const ol = this.obstacleGrid.at(x, z);
     if (ol) for (const id of ol) put(this.obstacles[id]);
@@ -356,6 +359,7 @@ export class WorldQueries {
         sh.rise = b.rise;
         sh.slick = b.slick;
         sh.cop = false;
+        sh.grid = null;
       }
     return n;
   }
@@ -405,7 +409,10 @@ export class WorldQueries {
         feetY !== undefined &&
         o.h !== undefined &&
         o.hw > 0 &&
-        feetY >= this.obsBase(o) + (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c)) - CLIMB_STEP
+        feetY >=
+          this.obsBase(o) +
+            (o.circle ? o.h : profileTop(o.h, o.ck ?? 0, o.hd, (pos.x - o.x) * o.s + (pos.z - o.z) * o.c, (pos.x - o.x) * o.c - (pos.z - o.z) * o.s, o.grid)) -
+            CLIMB_STEP
       )
         continue; // (climb) feet above its top here (a car's bonnet is lower than its roof): you stand / step on it
       const rx = pos.x - o.x,

@@ -142,6 +142,7 @@ function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): numb
     o.rise = 0;
     o.slick = 0;
     o.cop = cop || kind === "police";
+    o.grid = null;
   };
   if (d) {
     for (const q of d.vehicles) {
@@ -158,6 +159,7 @@ function gather(s: SimState, w: SimWorld, x: number, z: number, r: number): numb
     if (Math.abs(e.x - x) > r + 8 || Math.abs(e.z - z) > r + 8) continue;
     const o = (SH[shN] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
     shN++;
+    o.grid = null;
     Object.assign(o, e);
     o.poly = null;
   }

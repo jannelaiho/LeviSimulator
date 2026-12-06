@@ -16,7 +16,7 @@ import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs"
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns"; // (audit)
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
-import { snowLook, snowShell } from "../drive/snowShell";
+import { type SnowFoot, snowFoot, snowLook, snowShell } from "../drive/snowShell";
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // (flagfix) near flags as simulated cloth
 import { BUDGET } from "../render/budget"; // (mobile)
@@ -108,8 +108,8 @@ function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
  * showing. The car under it is the one a player digs out: its body style follows the paint, its snow the prop id,
  * as on the car's own model (drive/models.ts).
  */
-const snowedInProtos = new Map<string, { proto: Proto; top: number; hw: number; hd: number }>();
-function snowedInProto(hex: string, id: number): { proto: Proto; top: number; hw: number; hd: number } {
+const snowedInProtos = new Map<string, { proto: Proto; foot: SnowFoot }>();
+function snowedInProto(hex: string, id: number): { proto: Proto; foot: SnowFoot } {
   const variant = carVariant(hex) % N_CAR_VARIANTS;
   const look = snowLook(hex, id);
   const key = `${variant}:${look}`;
@@ -119,7 +119,11 @@ function snowedInProto(hex: string, id: number): { proto: Proto; top: number; hw
   const parts: Part[] = [{ geo: shell.geo.clone().rotateY(Math.PI), color: SNOW, vertexColors: true }];
   for (const h of shell.hints)
     parts.push({ geo: h.geo.clone().rotateY(Math.PI), color: h.role === "paint" ? PAINT : h.role === "snow" ? SNOW : new THREE.Color(ROLE_HEX[h.role]) });
-  const out = { proto: new Proto(parts), top: shell.top, hw: shell.hw, hd: shell.hd };
+  const foot = snowFoot("car", variant, look)!;
+  // standing heights over the drawn pad the prop sits on
+  for (let k = 0; k < foot.grid.h.length; k++) foot.grid.h[k] += PAD_DECK;
+  foot.top += PAD_DECK;
+  const out = { proto: new Proto(parts), foot };
   snowedInProtos.set(key, out);
   return out;
 }
@@ -2178,13 +2182,14 @@ export class Props {
     // nose towards the heater post (away from the road)
     const yaw = Math.atan2(nx, nz);
     if (car.kind === "mound") {
-      const buried = snowedInProto("#" + car.pc.getHexString(), id >= 0 ? id : this.takeRecs.length);
+      const { proto, foot } = snowedInProto("#" + car.pc.getHexString(), id >= 0 ? id : this.takeRecs.length);
+      const yw = yaw + car.yawJitter;
       // on the drawn pad, like the parked cars
-      this.put(buried.proto, cx, cz, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
+      this.put(proto, cx, cz, yw, { paint: car.pc, dy: PAD_DECK });
       this.takeable("mound", true, -1, id);
       this.count("snowedInCars");
-      // the box follows the drawn snow: roof and bonnet heights (sim/climbShape.ts), snow underfoot
-      this.q.addBox(cx, cz, buried.hw, buried.hd, yaw, buried.top, 5);
+      // the box lies under the drawn snow (turned half a turn, as the prop is) and you stand on the snow's own heights
+      this.q.addBox(cx - Math.sin(yw) * foot.zc, cz - Math.cos(yw) * foot.zc, foot.hw, foot.hd, yw, foot.top, 5, foot.grid);
       this.avoid.push(cx, cz, 3);
       return;
     }

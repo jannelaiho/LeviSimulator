@@ -1,0 +1,162 @@
+// Node unit checks for the ski bus coaches (src/bus/line.ts) through slow frames and stalls: they move by the
+// shared clock, so after a 2 s or a 30 s gap every coach is where the timetable has it; a player standing in the
+// lane is not jumped through; a rider who wanted off at a stop passed in the gap gets off there.
+//   node tests/busline-stall-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// Bundled in memory with esbuild; the modules that need the browser game around them are stubbed.
+import { build } from "esbuild";
+import fs from "node:fs";
+
+const root = new URL("..", import.meta.url).pathname;
+const STUB = {
+  "../player/actions": "export const registerAction = () => {}; export const PRIORITY = { seat: 0 };",
+  "../world/seats": "export const seatsNear = () => [];",
+  "../net/remotes": "export const remoteSeat = { at: null };",
+};
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/bus/line.ts"; export { timetable, pathAt } from "./src/bus/route.ts";`,
+    resolveDir: root,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  write: false,
+  logLevel: "silent",
+  plugins: [
+    {
+      name: "stub",
+      setup(b) {
+        b.onResolve({ filter: /^\.\.\/(player\/actions|world\/seats|net\/remotes)$/ }, (a) => ({ path: a.path, namespace: "stub" }));
+        b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: STUB[a.path], loader: "js" }));
+      },
+    },
+  ],
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { BusLine, timetable, pathAt } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
+const world = { features: f, heightAt: () => 0 };
+const npcs = {
+  traffic: { props: [], solids: [], kindFootprint: () => [1.28, 6.5, 6.1] },
+  bodies: [],
+  bubbles: { say() {} },
+};
+const s = {
+  player: { x: 1e6, y: 0, z: 1e6, yaw: 0, vx: 0, vy: 0, vz: 0, speed: 0, mode: "walk", grounded: true },
+  interior: null,
+  blackout: false,
+  brawl: null,
+  stats: { hasLiftPass: true, money: 0, intox: 0, fun: 0 },
+};
+const bus = new BusLine({ world, npcs, net: null, getState: () => s, toast() {}, tour: null });
+let T = 1_000_000;
+bus.clock = () => T;
+const frames = (n, dt = 1 / 60) => {
+  for (let k = 0; k < n; k++) {
+    T += dt;
+    bus.update(dt, s);
+    bus.tick(s);
+  }
+};
+// the frame after a stall: main.ts caps dt at 0.1 s whatever the gap was
+const stall = (sec) => {
+  T += sec;
+  bus.update(0.1, s);
+  bus.tick(s);
+};
+const worst = () => {
+  const L = bus.route;
+  let w = 0;
+  bus.coaches.forEach((c, i) => {
+    const r = timetable(L, T + (i * L.cycle) / bus.coaches.length);
+    let d = Math.abs((((c.s % L.total) + L.total) % L.total) - r.s);
+    d = Math.min(d, L.total - d);
+    w = Math.max(w, d);
+  });
+  return w;
+};
+
+frames(300);
+ok(!!bus.route, "the line is built");
+ok(worst() < 0.5, `on the timetable after 5 s of frames (worst ${worst().toFixed(2)} m)`);
+for (const sec of [0.4, 2, 30]) {
+  stall(sec);
+  const w0 = worst();
+  frames(60);
+  const w1 = worst();
+  ok(w0 < 0.5 && w1 < 0.5, `a ${sec} s stall: every coach where the timetable has it (${w0.toFixed(2)} m, a second later ${w1.toFixed(2)} m)`);
+  ok(
+    bus.coaches.every((c) => c.onTime),
+    `a ${sec} s stall: every coach still on time`,
+  );
+}
+
+// the clock stepping back (a clock correction): a little, the coaches wait; a long way, they go back onto the timetable
+T -= 0.5;
+frames(1);
+ok(
+  bus.coaches.every((c) => c.v === 0 || c.onTime),
+  "the clock half a second back: the coaches wait for it",
+);
+frames(120);
+ok(worst() < 0.5 && bus.coaches.every((c) => c.onTime), `and are on the timetable again (worst ${worst().toFixed(2)} m)`);
+for (const sec of [30, 120]) {
+  stall(-sec);
+  ok(worst() < 0.5 && bus.coaches.every((c) => c.onTime), `the clock ${sec} s back: every coach on the timetable (worst ${worst().toFixed(2)} m)`);
+  frames(60);
+}
+
+// a player standing in the lane of a coach that a 30 s gap would carry past them
+const L = bus.route;
+const o = [0, 0, 0, 0];
+let found = null;
+for (let tries = 0; tries < 400 && !found; tries++) {
+  frames(30, 0.5);
+  const c = bus.coaches[0];
+  const after = timetable(L, T + 30).s;
+  let ahead = after - (((c.s % L.total) + L.total) % L.total);
+  if (ahead < 0) ahead += L.total;
+  if (ahead > 80 && ahead < 600) found = { s0: c.s, mid: c.s + ahead / 2 };
+}
+ok(!!found, "found a stretch a coach covers in 30 s");
+if (found) {
+  pathAt(L.pts, L.cum, ((found.mid % L.total) + L.total) % L.total, o);
+  s.player.x = o[0];
+  s.player.z = o[1];
+  stall(30);
+  const c = bus.coaches[0];
+  ok(c.s < found.mid - 6.5 && c.s >= found.s0, `the coach stops short of a player in its lane (${(found.mid - c.s).toFixed(1)} m before them)`);
+  ok(!c.onTime, "and is behind its timetable");
+  s.player.x = s.player.z = 1e6;
+  const before = c.s;
+  frames(600);
+  ok(c.s > before + 20, `once the lane is clear it drives on (${(c.s - before).toFixed(0)} m in 10 s)`);
+  stall(5);
+  ok(worst() < 0.5, "a later gap puts it back on the timetable");
+}
+
+// a rider who wants off: a long gap that passes stops puts them off at the first one passed
+{
+  const c = bus.coaches[1];
+  frames(10);
+  bus.ride = { ci: 1, seat: 0, want: true, slept: false, lastDoor: c.door, bx: 0, bz: 0, t: 0 };
+  frames(1);
+  const from = c.s;
+  const firstAfter = L.stops.find((q) => q.s > (((from % L.total) + L.total) % L.total) + 1) ?? L.stops[0];
+  if (bus.ride) stall(240);
+  ok(bus.ride === null, "the rider is off the coach after a long gap");
+  const d = Math.hypot(s.player.x - firstAfter.wx, s.player.z - firstAfter.wz);
+  ok(d < 1, `at the first stop the coach passed (${firstAfter.name}, ${d.toFixed(1)} m from where people wait)`);
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

@@ -1,6 +1,6 @@
 name: CI
 
-# Type-checks and builds the game and the Worker and runs the unit tests. Never deploys.
+# Checks formatting and lint, type-checks and builds the game and the Worker and runs the unit tests. Never deploys.
 # Second job: a Dependabot pull request with only patch / minor updates is squash-merged once the build has passed
 # on it. Majors and three.js are labelled and left for a person. (The end-to-end suite, game/tests/e2e, runs by hand
 # on a developer machine before a release: it needs a GPU to run at real speed.)
@@ -30,6 +30,8 @@ jobs:
           cache: npm
           cache-dependency-path: game/package-lock.json
       - run: npm ci
+      - name: Check formatting and lint
+        run: npm run check
       - name: Type-check the Worker
         run: npx tsc -p worker
       - name: Type-check and build the game

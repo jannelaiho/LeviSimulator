@@ -30,6 +30,7 @@ import { registerHeat } from "./heat"; // (things) fire baskets warm you
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape"; // (climb)
+import { isVirtualStop, stopKerb } from "./busStopKerb";
 /** (roadfeet) parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
 const PAD_DECK = 0.075;
 
@@ -1211,31 +1212,13 @@ export class Props {
 
   // ---------------------------------------------------------------- (audit) real ski-bus stops and taxi stands (OSM)
   private placeRealBusStops(): void {
-    const kinds = new Set(["main", "street", "service"]);
     for (const st of this.f.busStops ?? []) {
-      if (/^Hissitie [IL]$/.test(st.name)) continue; // OSM: "virtual stops, not marked on the ground"
-      // nearest road segment: direction and the side the stop node is on
-      let best: { d: number; x: number; z: number; dx: number; dz: number; w: number; side: number } | null = null;
-      for (const road of this.f.roads) {
-        if (!kinds.has(road.kind)) continue;
-        for (let i = 0; i + 1 < road.points.length; i++) {
-          const [ax, az] = road.points[i],
-            [bx, bz] = road.points[i + 1];
-          const L = Math.hypot(bx - ax, bz - az) || 1,
-            dx = (bx - ax) / L,
-            dz = (bz - az) / L;
-          const t = Math.max(0, Math.min(L, (st.x - ax) * dx + (st.z - az) * dz));
-          const cx = ax + dx * t,
-            cz = az + dz * t,
-            d = Math.hypot(st.x - cx, st.z - cz);
-          if (!best || d < best.d) best = { d, x: cx, z: cz, dx, dz, w: road.width, side: (st.x - cx) * -dz + (st.z - cz) * dx >= 0 ? 1 : -1 };
-        }
-      }
-      if (!best || best.d > 30) continue;
-      const { dx, dz, w } = best;
-      const nx = -dz * best.side,
-        nz = dx * best.side;
-      const yaw = Math.atan2(-nx, -nz); // open side / sign face towards the road
+      if (isVirtualStop(st.name)) continue;
+      const best = stopKerb(this.f.roads, st.x, st.z);
+      if (!best) continue;
+      const { dx, dz, w, nx, nz } = best;
+      // open side / sign face towards the road
+      const yaw = Math.atan2(-nx, -nz);
       let placedShelter = false;
       if (st.shelter) {
         for (const slide of [0, 4, -4, 8, -8]) {
@@ -1251,8 +1234,8 @@ export class Props {
         }
       }
       // the stop sign on a pole by the kerb
-      const px = best.x + nx * (w / 2 + 1.0) + dx * 2.6,
-        pz = best.z + nz * (w / 2 + 1.0) + dz * 2.6;
+      const px = best.signX,
+        pz = best.signZ;
       if (!placedShelter && !this.free(px, pz, 0.4, 0.2, true)) continue;
       this.kBegin(px, pz);
       this.put(P.pole(2.9), px, pz, 0);

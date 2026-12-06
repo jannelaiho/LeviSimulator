@@ -114,6 +114,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
 | `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |
+| `jump` | `jump.mjs` | The charged jump, on foot and on skis: holding Space never jumps (2 s, 3 s, key repeat, through a landing), letting go jumps once; a tap is the plain hop, a 1 s and a 3 s hold reach the same cap; a blur or Help opened while held drops it |
 | `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
 | `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
 | `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride, thrown off when it swings round), a bonnet slide, a snowy pitched roof drunk |

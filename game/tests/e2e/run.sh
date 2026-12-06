@@ -72,6 +72,7 @@ sanity         low  sanity.mjs
 settings       low  settings.mjs
 pvp            low  pvp.mjs
 climb          low  climb.mjs
+jump           low  jump.mjs
 sledhill-mp    low  sledhill-mp.mjs
 shotski        full shotski.mjs
 flow           full flow.mjs

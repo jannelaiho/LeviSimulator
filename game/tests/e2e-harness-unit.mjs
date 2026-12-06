@@ -70,20 +70,37 @@ ok(
 
 fs.rmSync(dir, { recursive: true, force: true });
 
-// A top-level `finally { await finish() }` exits before an exception it did not catch can surface, so every e2e test
-// with a top-level try hands the exception to the shared handler first, in a catch arm of that same try.
+// A `finally { await finish() }` exits before an exception it did not catch can surface, so every e2e test hands the
+// exception to the shared handler first: a top-level try in a catch arm of that same try, and so does any try at any
+// depth (in a function, a loop, an if) whose finally ends the test with finish() or skip().
 /** Why `src` breaks that rule, or "" when it keeps it. */
 const unhandled = (src) => {
   const lines = src.split("\n");
-  for (let i = 0; i < lines.length; i++) {
-    if (!/^try \{/.test(lines[i])) continue;
-    let caught = false;
-    for (let j = i + 1; j < lines.length && !/^\}\s*$/.test(lines[j]); j++) {
-      if (/^\} catch\b/.test(lines[j])) {
-        if (!/^\s+await exception\(e\);$/.test(lines[j + 1] ?? "")) return `line ${j + 1}: a catch that does not call exception(e)`;
-        caught = true;
-      } else if (/^\} finally\b/.test(lines[j]) && !caught) return `line ${j + 1}: a finally with no catch in its own try`;
+  /** the catch arms (line numbers) of the try that opens at line i and reaches line end at the same indent */
+  const catchesOf = (i, end, pad) => {
+    const out = [];
+    for (let j = i + 1; j < end; j++) {
+      // the try closed before this finally: it is not that try's
+      if (lines[j].trimEnd() === `${pad}}`) return null;
+      if (lines[j].startsWith(`${pad}} catch`)) out.push(j);
     }
+    return out;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)\} (catch|finally)\b/.exec(lines[i]);
+    if (!m) continue;
+    const pad = m[1];
+    if (m[2] === "catch") {
+      if (pad === "" && !/^\s+await exception\(e\);$/.test(lines[i + 1] ?? "")) return `line ${i + 1}: a catch that does not call exception(e)`;
+      continue;
+    }
+    // a finally: at the top level always, deeper only when it ends the test
+    if (pad !== "" && !/^\s*await (finish|skip)\(/.test(lines[i + 1] ?? "")) continue;
+    let t = i - 1;
+    while (t >= 0 && !lines[t].startsWith(`${pad}try {`)) t--;
+    const arms = t >= 0 ? catchesOf(t, i, pad) : null;
+    if (!arms?.length) return `line ${i + 1}: a finally with no catch in its own try`;
+    if (!arms.some((c) => /^\s+await exception\(e\);$/.test(lines[c + 1] ?? ""))) return `line ${i + 1}: its try's catch does not call exception(e)`;
   }
   return "";
 };
@@ -94,12 +111,15 @@ ok(
   "the static check refuses a bare try / finally after an earlier try / catch",
 );
 ok(unhandled("try {\n  a();\n} catch (e) {\n  check(false, String(e));\n}\n") !== "", "the static check refuses a catch that does not call exception(e)");
+const nested = (arm) => `if (x) {\n  try {\n    b();\n  }${arm} finally {\n    await finish(browser);\n  }\n}\n`;
+ok(unhandled(nested("")) !== "", "the static check refuses an indented bare try / finally that ends the test");
+ok(unhandled(nested(" catch (e) {\n    await exception(e);\n  }")) === "", "the static check accepts an indented try / catch exception / finally finish");
 const testsDir = path.join(root, "tests/e2e/tests");
 for (const f of fs.readdirSync(testsDir).filter((f) => f.endsWith(".mjs"))) {
   const src = fs.readFileSync(path.join(testsDir, f), "utf8");
-  if (/^try \{/m.test(src)) {
+  if (/^\s*try \{/m.test(src)) {
     const why = unhandled(src);
-    ok(!why, `${f}: its top-level try hands exceptions to exception()${why ? ` (${why})` : ""}`);
+    ok(!why, `${f}: its try blocks hand exceptions to exception()${why ? ` (${why})` : ""}`);
   }
 }
 

@@ -15,12 +15,16 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test:unit": "for t in tests/*-unit.mjs; do node \"$t\" || exit 1; done",
-    "test:e2e": "sh tests/e2e/run.sh"
+    "test:e2e": "sh tests/e2e/run.sh",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome ci ."
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@types/three": "^0.187.0",
     "playwright": "^1.65.2",
     "typescript": "^7.0.2",

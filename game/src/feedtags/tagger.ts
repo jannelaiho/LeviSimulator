@@ -8,7 +8,7 @@ import { cleanNick, FEED_TAG_MAX, readPostPush } from "../net/feedProto";
 import type { FeedTagging } from "../player/frostafeed";
 import { notify } from "../ui/notif";
 import { readVoiceMutes, voiceMutesKey } from "../voice/mutes";
-import { postNotice, tagCandidates, toggleTag } from "./rules";
+import { chipRefuge, chipStep, postNotice, tagCandidates, toggleTag } from "./rules";
 
 const CSS = `
 .fg-sheet .fg-tagrow{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
@@ -84,9 +84,7 @@ export class FeedTags implements FeedTagging {
         if (e.code === "Tab") {
           e.preventDefault();
           e.stopPropagation();
-          const chips = row.querySelectorAll<HTMLButtonElement>("button[data-tag]");
-          const next = chips[i + (e.shiftKey ? -1 : 1)];
-          (next ?? row.closest(".fg-sheet")?.querySelector<HTMLInputElement>("input"))?.focus();
+          this.focusChip(chipStep(this.enabled(), i, e.shiftKey ? -1 : 1));
           return;
         }
         if (e.code !== "Space") return;
@@ -120,12 +118,29 @@ export class FeedTags implements FeedTagging {
   private paint(): void {
     if (!this.row) return;
     const full = this.picked.length >= FEED_TAG_MAX;
-    for (const b of this.row.querySelectorAll<HTMLButtonElement>("button[data-tag]")) {
+    const chips = this.row.querySelectorAll<HTMLButtonElement>("button[data-tag]");
+    let lost = -1;
+    chips.forEach((b, i) => {
       const on = this.picked.includes(b.dataset.tag ?? "");
       b.classList.toggle("on", on);
-      b.disabled = full && !on;
+      const off = full && !on;
+      if (off && !b.disabled && document.activeElement === b) lost = i;
+      b.disabled = off;
       b.setAttribute("aria-pressed", on ? "true" : "false");
-    }
+    });
+    // a focused chip that was just disabled would drop focus to the page, where the game cancels Tab
+    if (lost >= 0) this.focusChip(chipRefuge(this.enabled(), lost));
+  }
+
+  /** Which chips can take focus, in key order. */
+  private enabled(): boolean[] {
+    return this.row ? Array.from(this.row.querySelectorAll<HTMLButtonElement>("button[data-tag]"), (b) => !b.disabled) : [];
+  }
+
+  /** Focus chip `i`, or the caption for -1. */
+  private focusChip(i: number): void {
+    const target = i >= 0 ? this.row?.querySelectorAll<HTMLButtonElement>("button[data-tag]")[i] : this.row?.closest(".fg-sheet")?.querySelector("input");
+    target?.focus();
   }
 
   // ------------------------------------------------------------------ the banner

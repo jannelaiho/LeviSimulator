@@ -33,6 +33,8 @@ export const JOIN_ENABLED: boolean = true;
 export const SKIROB_ENABLED: boolean = true;
 /** "Get there": prompts that suggest going to another player offer a taxi there or a paid beam. Off = the old prompts. */
 export const MEETUP_ENABLED: boolean = true;
+/** Frostagram tags and post banners (src/feedtags): tag room-mates when posting; a banner tells the tagged and the others, O opens the post. */
+export const FROSTATAG_ENABLED: boolean = false;
 
 // ---- Live: on in production
 

@@ -1,7 +1,7 @@
 // Interaction marks by the village square: walking up to the Rahaa ATM, the tours kiosk and the SkiBuddy hut shows a
 // quiet mark over each, the mark is gone wherever that thing's E prompt shows (at arm's length for the ATM, from
-// over 5 m for the hut), never more than a handful show, and all of them vanish while the phone is open and come
-// back when it closes. The marks are on in every build.
+// over 5 m for the hut), never more than a handful show, and all of them vanish while the phone or the wheel is open
+// and come back when it closes. The marks are on in every build.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
@@ -80,6 +80,21 @@ try {
   await page.keyboard.press("Escape");
   await until(page, () => !window.__levi.phone.isOpen, null, 5000);
   check(!!(await markOf(desk.id)), "the kiosk's mark is back once the phone is closed");
+
+  // ---- the wheel (the tabbed one where it is on, else the old gear wheel) covers the game the same way
+  await page.keyboard.press("KeyI");
+  const wheelUp = await until(page, () => window.__levi.wheels.isOpen, null, 3000);
+  const variant = await page.evaluate(() => window.__levi.wheels.variant);
+  const hidden = await until(
+    page,
+    () => window.__levi.marks.list().length === 0 && window.__levi.marks.hiddenBy === "menu" && window.__levi.marks.view.count === 0,
+    null,
+    3000,
+  );
+  check(!!wheelUp && !!hidden, `every mark vanishes while the ${variant === "tabs" ? "tabbed" : "gear"} wheel is open`);
+  if (await page.evaluate(() => window.__levi.wheels.isOpen)) await page.keyboard.press("Escape");
+  await until(page, () => !window.__levi.wheels.isOpen, null, 3000);
+  check(!!(await until(page, (id) => window.__levi.marks.list().some((q) => q.id === id), desk.id, 3000)), "the kiosk's mark is back once the wheel is closed");
 
   // ---- in reach the prompt takes over and the mark fades out
   await standOff(atm, 1.1);

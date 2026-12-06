@@ -13,8 +13,6 @@
  */
 import * as THREE from "three";
 import { audio } from "../audio";
-import { lakeAt } from "../sim/iceField";
-import { buildPlaces } from "../events/places";
 import type { SimState } from "../sim";
 import { PRIORITY, registerAction } from "../player/actions";
 import { newPose, type CharacterBatch, type Look, type Pose } from "../npc/rig";
@@ -24,6 +22,8 @@ import { Rng } from "../npc/rng";
 import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./common";
 import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
 import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
+import { pitchGround } from "./molkkyGround";
+import { findPitch, inField, LINE_DIST, onPitch, type PitchGround, reservePitch, restSpot, signSpot, slideDistance } from "./molkkyPitch";
 
 /** formation rows, front (nearest the thrower) to back */
 const ROWS = [
@@ -35,7 +35,13 @@ const ROWS = [
 const PIN_R = 0.04;
 const PIN_H = 0.2;
 const PIN_GAP = 0.088;
-const LINE_DIST = 3.5;
+/** A pin stands at least this far from anything solid (its own radius and a little air) (m). */
+const PIN_CLEAR_R = 0.1;
+/** The mölkky's radius against solids (m), and below what height over the ground it can hit them (a tree's skirt, a board). */
+const STICK_R = 0.06;
+const STICK_LOW_M = 1.6;
+/** What is left of the mölkky's speed when it glances back off something solid in the air. */
+const STICK_BOUNCE = 0.25;
 const STICK_L = 0.24;
 const G = 9.81;
 const DRAG = 0.01;
@@ -60,6 +66,8 @@ interface Pin {
   ft: number;
   /** how far it skids along the fall direction (m) */
   slide: number;
+  /** how far its base moves before it is stood up again, cut short by whatever it runs into (m) */
+  rest: number;
   g: THREE.Group;
 }
 
@@ -160,6 +168,8 @@ export class Molkky implements Minigame {
   private intox = 0;
   /** debug (tests): next throw has no noise */
   debugExact = false;
+  /** the world as it is now, for where pins and the mölkky can go */
+  private readonly live: PitchGround;
 
   constructor(private c: MgCtx) {
     this.group.name = "molkky";
@@ -180,6 +190,7 @@ export class Molkky implements Minigame {
     this.group.add(this.arcDots, this.ring);
     this.ui = mgPanel(c.hudRoot, "Mölkky", 320, 96);
     this.site = this.findSite();
+    this.live = pitchGround(c.world, true);
     if (this.site) this.build();
     this.registerActions();
   }
@@ -193,56 +204,19 @@ export class Molkky implements Minigame {
   }
 
   // ------------------------------------------------------------------ placement
-  /** A clear, flat strip of snow 20-60 m from the village square (off roads, pistes, lakes and props). */
+  /**
+   * A clear, flat pitch 24-80 m from the village square (molkkyPitch.ts findPitch): off roads, pistes, lakes,
+   * doors and event spots, with nothing standing in it. Then the pitch is kept clear of what is placed later
+   * (the season's spruces, stalls and deckchairs ask world.keepClear).
+   */
   private findSite(): Molkky["site"] {
     const w = this.c.world;
-    const f = w.features;
-    const v = f.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
+    const v = w.features.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
     const sq = w.stats?.square ?? [v.x, v.z];
-    const probe = new THREE.Vector3();
-    // stay clear of the square's event spots (Santa's sleigh, snow-sculpture plots, ...)
-    let avoid: [number, number][] = [];
-    try {
-      const pl = buildPlaces(w);
-      avoid = [pl.santa, ...pl.sculptures, ...pl.hotels, pl.field.stand, ...(pl.karaoke ? [pl.karaoke.door] : [])];
-    } catch {
-      /* events not available: just the geometry checks */
-    }
-    const clear = (x: number, z: number, r: number) => {
-      if (w.isOnRoad(x, z) || w.pisteAt(x, z) || lakeAt(f, x, z)) return false;
-      if (avoid.some(([ax, az]) => (ax - x) ** 2 + (az - z) ** 2 < 81)) return false;
-      probe.set(x, 0, z);
-      return !w.collide(probe, r);
-    };
-    for (let r = 24; r <= 80; r += 4)
-      for (let k = 0; k < 24; k++) {
-        const a = k * (TAU / 24) + r * 0.13;
-        const cx = sq[0] + Math.cos(a) * r,
-          cz = sq[1] + Math.sin(a) * r;
-        for (let q = 0; q < 4; q++) {
-          const da = a + (q * Math.PI) / 2;
-          const dx = Math.cos(da),
-            dz = Math.sin(da);
-          // strip from 2.5 m behind the line to 3 m past the pins, 5 m wide (room for the locals)
-          let ok = true;
-          let lo = Infinity,
-            hi = -Infinity;
-          for (let t = -2.5; t <= LINE_DIST + 3 && ok; t += 0.75)
-            for (const l of [-2.5, -1.2, 0, 1.2, 2.5]) {
-              const x = cx + dx * t - dz * l,
-                z = cz + dz * t + dx * l;
-              if (!clear(x, z, 1.0)) {
-                ok = false;
-                break;
-              }
-              const y = w.heightAt(x, z);
-              lo = Math.min(lo, y);
-              hi = Math.max(hi, y);
-            }
-          if (ok && hi - lo < 0.45) return { x: cx, z: cz, y: w.heightAt(cx, cz), dx, dz };
-        }
-      }
-    return null;
+    const f = findPitch(pitchGround(w, false), sq[0], sq[1]);
+    if (!f) return null;
+    if (w.keepClear) reservePitch(w.keepClear, f);
+    return { x: f.x, z: f.z, y: w.heightAt(f.x, f.z), dx: f.dx, dz: f.dz };
   }
 
   private build(): void {
@@ -259,8 +233,10 @@ export class Molkky implements Minigame {
     const yaw = Math.atan2(-s.dx, -s.dz); // faces the thrower
     const rx = -s.dz,
       rz = s.dx;
-    const bx = s.x + s.dx * (LINE_DIST + 1.8) + rx * 1.6,
-      bz = s.z + s.dz * (LINE_DIST + 1.8) + rz * 1.6;
+    const at = { x: 0, z: 0 };
+    signSpot(pitchGround(w, false), s, at);
+    const bx = at.x,
+      bz = at.z;
     const cv = document.createElement("canvas");
     cv.width = 256;
     cv.height = 96;
@@ -332,7 +308,7 @@ export class Molkky implements Minigame {
         g.position.set(x, y, z);
         g.rotation.y = Math.atan2(-s.dx, -s.dz); // numbers face the thrower
         this.group.add(g);
-        this.pins.push({ n, x, z, y, up: true, fx: 0, fz: 0, ft: 0, slide: 0, g });
+        this.pins.push({ n, x, z, y, up: true, fx: 0, fz: 0, ft: 0, slide: 0, rest: 0, g });
       });
     });
   }
@@ -606,7 +582,18 @@ export class Molkky implements Minigame {
         v.multiplyScalar(1 / (1 + DRAG * sp * H));
         v.y -= G * H;
       }
-      p.addScaledVector(v, H);
+      const nx = p.x + v.x * H,
+        nz = p.z + v.z * H;
+      if ((v.x !== 0 || v.z !== 0) && this.stickStopped(p.x, p.z, nx, nz, p.y - w.heightAt(nx, nz))) {
+        // in the air it glances back off; on the snow it stops against it
+        const k = this.landed ? 0 : -STICK_BOUNCE;
+        v.x *= k;
+        v.z *= k;
+      } else {
+        p.x = nx;
+        p.z = nz;
+      }
+      p.y += v.y * H;
       const g = w.heightAt(p.x, p.z);
       if (p.y <= g + 0.03 || this.landed) {
         if (!this.landed) {
@@ -643,6 +630,23 @@ export class Molkky implements Minigame {
     this.stick.rotation.x = this.landed ? 0 : this.spin;
   }
 
+  /**
+   * Does the mölkky moving from (px, pz) to (nx, nz), `above` m over the ground, run into something? Low enough it
+   * meets anything solid; sliding on the snow, the pitch's edge stops it too, so it never ends up out of reach.
+   */
+  private stickStopped(px: number, pz: number, nx: number, nz: number, above: number): boolean {
+    if (above < STICK_LOW_M && !this.live.free(nx, nz, STICK_R)) return true;
+    const st = this.site!;
+    return this.landed && onPitch(st, px, pz) && !onPitch(st, nx, nz);
+  }
+
+  /** a knocked pin may slide on to here: still in the field */
+  private readonly pinInField = (x: number, z: number): boolean => inField(this.site!, x, z);
+  /** a knocked pin stops before this: something solid within its clearance */
+  private readonly pinBlocked = (x: number, z: number): boolean => !this.live.free(x, z, PIN_CLEAR_R);
+  /** a pin may stand here */
+  private readonly pinFree = (x: number, z: number): boolean => this.pinInField(x, z) && !this.pinBlocked(x, z);
+
   /** a pin falls (direction fx,fz); falling pins topple their neighbours */
   private knock(pin: Pin, fx: number, fz: number, delay: number, slide: number): void {
     if (!pin.up) return;
@@ -652,6 +656,8 @@ export class Molkky implements Minigame {
     pin.fz = fz / l;
     pin.ft = -delay;
     pin.slide = slide;
+    // the base moves half a pin along the fall plus the skid, unless something or the field's edge stops it first
+    pin.rest = slideDistance(pin.x, pin.z, pin.fx, pin.fz, PIN_H * 0.6 + slide, this.pinInField, this.pinBlocked);
     this.hitThisThrow.push(pin.n);
     setTimeout(() => audio.play("knock", { x: pin.x, y: pin.y, z: pin.z }, { gain: 0.25, pitch: 1.5 } as never), delay * 1000);
     for (const o of this.pins) {
@@ -670,11 +676,13 @@ export class Molkky implements Minigame {
   private resolve(): void {
     const pl = this.players[this.turn];
     const fallen = this.hitThisThrow.slice();
-    // fallen pins are stood up where they lie (base moves half a pin along the fall)
+    // fallen pins are stood up where they lie; a spot taken since (something knocked in the way) gives the nearest free one
     for (const p of this.pins) {
       if (p.up) continue;
-      p.x += p.fx * (PIN_H * 0.6 + p.slide);
-      p.z += p.fz * (PIN_H * 0.6 + p.slide);
+      if (restSpot(p.x + p.fx * p.rest, p.z + p.fz * p.rest, this.pinFree, REST)) {
+        p.x = REST.x;
+        p.z = REST.z;
+      }
       p.y = this.c.world.heightAt(p.x, p.z);
       p.up = true;
       p.ft = 0;
@@ -738,7 +746,8 @@ export class Molkky implements Minigame {
       const ang = k * k * (Math.PI / 2 - 0.05);
       AX.set(p.fz, 0, -p.fx); // horizontal axis perpendicular to the fall
       p.g.quaternion.setFromAxisAngle(AX, ang).multiply(Q.setFromAxisAngle(UP, this.baseYaw()));
-      const sk = clamp(p.ft / 0.6, 0, 1) * (2 - clamp(p.ft / 0.6, 0, 1)) * p.slide; // skids out, slowing
+      // skids out, slowing, as far as it gets (the base stands up again PIN_H * 0.6 further on)
+      const sk = clamp(p.ft / 0.6, 0, 1) * (2 - clamp(p.ft / 0.6, 0, 1)) * Math.max(0, p.rest - PIN_H * 0.6);
       const gx = p.x + p.fx * sk,
         gz = p.z + p.fz * sk;
       p.g.position.set(gx, this.c.world.heightAt(gx, gz), gz);
@@ -945,8 +954,25 @@ export class Molkky implements Minigame {
   }
 
   // ------------------------------------------------------------------ debug (tests)
+  /** where the pins are (up = standing) and the mölkky (shown = in play) */
+  debugPins(): { n: number; x: number; y: number; z: number; up: boolean }[] {
+    return this.pins.map((p) => ({ n: p.n, x: p.x, y: p.y, z: p.z, up: p.up }));
+  }
+  debugStick(): { x: number; y: number; z: number; shown: boolean; moving: boolean } {
+    return { x: this.sp.x, y: this.sp.y, z: this.sp.z, shown: this.stick.visible, moving: !this.landed || Math.hypot(this.sv.x, this.sv.z) > 0.05 };
+  }
+  /** aim (radians off the lane, ±0.6) and power (0..1) for the next throw, without noise */
+  debugAim(aim: number, power: number): void {
+    this.aim = clamp(aim, -AIM_MAX, AIM_MAX);
+    this.power = clamp(power, 0, 1);
+    this.debugExact = true;
+  }
   debugScores(...sc: number[]): void {
     sc.forEach((v, i) => this.players[i] && (this.players[i].score = v));
+  }
+  /** nobody has missed: the game goes on (tests that throw many times) */
+  debugNoMisses(): void {
+    for (const p of this.players) p.misses = 0;
   }
   /** aim + power at pin n (from the player's spot), next throw without noise */
   debugAimAt(n: number): void {
@@ -974,3 +1000,4 @@ const Q = new THREE.Quaternion();
 const TMP = new THREE.Vector3();
 const TMP2 = new THREE.Vector3();
 const TMP3 = new THREE.Vector3();
+const REST = { x: 0, z: 0 };

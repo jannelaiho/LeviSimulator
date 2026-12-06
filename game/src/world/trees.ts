@@ -587,6 +587,28 @@ interface BigChunk {
   z0: number;
 }
 
+/** Village trees between the buildings: how many, and how many the Low tier draws (the first ones of the same walk). */
+const VILLAGE_TREES = 150;
+const VILLAGE_TREES_LOW = 70;
+
+/** Collision circle of a tree (m): birches and pines are slim, spruces have skirts of branches. w = instance width. */
+const trunkRadius = (type: TreeType, w: number): number => (type === 2 || type === 3 ? 0.16 : 0.22) + w * 0.035;
+/**
+ * How far the lowest branches reach from the stem (m), from the collision circle: the widest tree geometry is about
+ * 0.3 x its instance width at the base, and the width is (trunkR − 0.16) / 0.035 or less. Errs on the wide side.
+ */
+const baseReach = (trunkR: number): number => Math.max(trunkR, (trunkR - 0.16) * 8.6);
+/** Does the circle (x, z, r) reach under any tree of a flat [x, z, trunkR, height] list? */
+function baseHit(a: ArrayLike<number>, x: number, z: number, r: number): boolean {
+  for (let i = 0; i + 3 < a.length; i += 4) {
+    const dx = a[i] - x,
+      dz = a[i + 1] - z,
+      m = r + baseReach(a[i + 2]);
+    if (dx * dx + dz * dz < m * m) return true;
+  }
+  return false;
+}
+
 const boxDist = (px: number, pz: number, x0: number, z0: number, size: number) => {
   const dx = Math.max(x0 - px, 0, px - (x0 + size));
   const dz = Math.max(z0 - pz, 0, pz - (z0 + size));
@@ -621,6 +643,11 @@ export class Forest {
   /** Is the point kept clear (piste, road, building, lift, prop)? */
   isBlocked: (x: number, z: number) => boolean = () => false;
 
+  /** Village trees the Low tier leaves out: flat [x, z, trunkR, height], for placement only (treeBaseNear) */
+  private readonly unplanted: number[] = [];
+  /** the widest base of any tree (m): bounds the cells treeBaseNear looks in */
+  private maxReach = 0;
+
   /** (shoot) per small chunk: flat [x, z, visible trunk radius at the base, height] (bullets: no branches, no canopy) */
   private shotTrunks: Float32Array[] = [];
 
@@ -644,6 +671,27 @@ export class Forest {
           if (dx * dx + dz * dz < m * m) fn(a[i], a[i + 1], a[i + 2], a[i + 3]);
         }
       }
+  }
+
+  /**
+   * Does the circle (x, z, r) reach under a tree, counting the spread of its lowest branches (a snow-loaded spruce is
+   * metres wide at the snow)? For keeping ground clear, not for collisions. `all` also counts the village trees the
+   * Low tier does not draw, so whatever is placed with it stands in the same place on every tier.
+   */
+  treeBaseNear(x: number, z: number, r: number, all: boolean): boolean {
+    const d = this.tdim;
+    if (!d) return false;
+    const reach = r + this.maxReach;
+    const c0x = Math.max(0, Math.floor((x - reach + this.thalf) / SMALL)),
+      c1x = Math.min(d - 1, Math.floor((x + reach + this.thalf) / SMALL));
+    const c0z = Math.max(0, Math.floor((z - reach + this.thalf) / SMALL)),
+      c1z = Math.min(d - 1, Math.floor((z + reach + this.thalf) / SMALL));
+    for (let cz = c0z; cz <= c1z; cz++)
+      for (let cx = c0x; cx <= c1x; cx++) {
+        const a = this.trunks[cz * d + cx];
+        if (a && baseHit(a, x, z, r)) return true;
+      }
+    return all && baseHit(this.unplanted, x, z, r);
   }
 
   /** Trunks overlapping the circle (x, z, r): calls fn(tx, tz, trunkR, height) for each. */
@@ -783,7 +831,7 @@ export class Forest {
         VZ = -1770,
         R = 330,
         S = 9;
-      const maxN = quality.tier === "low" ? 70 : 150;
+      const maxN = quality.tier === "low" ? VILLAGE_TREES_LOW : VILLAGE_TREES;
       const near = f.buildings.filter((b) => Math.hypot(b.points[0][0] - VX, b.points[0][1] - VZ) < R + 40);
       const distB = (x: number, z: number) => {
         let d = Infinity;
@@ -802,8 +850,10 @@ export class Forest {
         return d;
       };
       let n = 0;
-      for (let gz = -R; gz <= R && n < maxN; gz += S)
-        for (let gx = -R; gx <= R && n < maxN; gx += S) {
+      // the walk always goes as far as the full count, so the trees Low leaves out are known (unplanted) and the
+      // trees it draws are the same as the first ones on every other tier
+      for (let gz = -R; gz <= R && n < VILLAGE_TREES; gz += S)
+        for (let gx = -R; gx <= R && n < VILLAGE_TREES; gx += S) {
           if (gx * gx + gz * gz > R * R || vr() > 0.55) continue;
           const x = VX + gx + (vr() - 0.5) * S * 0.8,
             z = VZ + gz + (vr() - 0.5) * S * 0.8;
@@ -817,10 +867,13 @@ export class Forest {
           const w = h * (type === 1 ? 0.42 + vr() * 0.12 : type === 2 ? 0.5 + vr() * 0.15 : 0.55);
           const cx = Math.min(sdim - 1, Math.floor((x + half) / SMALL));
           const cz = Math.min(sdim - 1, Math.floor((z + half) / SMALL));
-          buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, vr() * Math.PI * 2, w, h, 0.9 + vr() * 0.2);
+          const yaw = vr() * Math.PI * 2,
+            l = 0.9 + vr() * 0.2;
+          if (n < maxN) buckets[cz * sdim + cx][type].push(x, z, hf.heightAt(x, z) - 0.35, yaw, w, h, l);
+          else this.unplanted.push(x, z, trunkRadius(type, w), h);
           n++;
         }
-      this.villageTrees = n;
+      this.villageTrees = Math.min(n, maxN);
     }
 
     // trunk circles for collisions (birches and pines are slim, spruces have skirts of branches)
@@ -829,10 +882,12 @@ export class Forest {
     this.trunks = buckets.map((types) => {
       const out: number[] = [];
       types.forEach((b, t) => {
-        for (let o = 0; o < b.length; o += 7) out.push(b[o], b[o + 1], (t === 2 || t === 3 ? 0.16 : 0.22) + b[o + 4] * 0.035, b[o + 5]);
+        for (let o = 0; o < b.length; o += 7) out.push(b[o], b[o + 1], trunkRadius(t as TreeType, b[o + 4]), b[o + 5]);
       });
+      for (let i = 2; i < out.length; i += 4) this.maxReach = Math.max(this.maxReach, baseReach(out[i]));
       return new Float32Array(out);
     });
+    for (let i = 2; i < this.unplanted.length; i += 4) this.maxReach = Math.max(this.maxReach, baseReach(this.unplanted[i]));
     // (shoot) the visible stems for bullets (treeGeometry: tube radius x instance width; tykky = a snowed-in spruce)
     this.shotTrunks = buckets.map((types) => {
       const out: number[] = [];

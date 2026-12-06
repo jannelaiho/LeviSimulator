@@ -1,15 +1,16 @@
 /** (outgames) Shared bits of the outdoor minigames (src/minigames): context, overlay panel, small helpers. */
 import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
-import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import type { Controls } from "../player/controls";
 import type { CharacterBatch, Pose } from "../npc/rig";
+import type { PitchWorld } from "./molkkyGround";
 
 export interface MgCtx {
   scene: THREE.Scene;
-  world: World & { stats?: { square?: [number, number] } };
+  /** the world with the loader's placement handles (the mölkky pitch keeps clear of doors and props) */
+  world: PitchWorld;
   npcs: NpcSystem;
   rig: CameraRig;
   controls: Controls;

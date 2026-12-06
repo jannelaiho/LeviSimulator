@@ -62,8 +62,9 @@ Things to know before changing code:
 1. **One task, one branch, one pull request.** Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`,
    `chore/…`. Work in a git worktree when other work is going on in the same checkout. Finished work is
    committed and pushed; it is never left uncommitted in a working tree.
-2. **Unfinished features go behind a flag** (a `flag.ts` or `…Flag.ts` exporting `…_ENABLED`), off by default.
-   `main` must always be releasable. Do not flip another feature's flag in your branch.
+2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
+   `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
+   for your build (`VITE_FLAGS=things npx vite build`, or `?flags=things` on the dev server) instead of editing the file.
 3. **Commits are atomic:** one feature or fix each, and the tree type-checks at every commit.
 4. **Commit messages** are `type: summary` with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`,
    `build` or `ci`. No scope in brackets, lower-case imperative, and the subject names what it is about, for

@@ -5,6 +5,7 @@
  * at tile edges and could not keep clear of each other); the maps place them per view.
  */
 import type { World } from "../types";
+import { quality } from "../render/quality";
 import { LOW_END } from "../ui/device";
 import { buildMapData, type MapData } from "./mapData";
 import { PAL, makeRelief, paintTile, setMapNight } from "./mapPaint";
@@ -13,8 +14,10 @@ import { pickBand } from "./mapMath";
 /** metres per tile pixel of each band, finest first */
 export const BANDS: readonly number[] = [0.25, 0.5, 1, 2, 4, 8];
 export const TILE_PX = 256;
-/** tiles kept: 256 KB each (96 = 24 MB; low-end devices 40 = 10 MB) */
-const CAPACITY = LOW_END ? 40 : 96;
+/** tiles kept: 256 KB each, so 96 = 24 MB; on low graphics or a low-end device 40 = 10 MB */
+const CAPACITY = 96;
+const CAPACITY_LOW = 40;
+const capFor = (): number => (LOW_END || quality.tier === "low" ? CAPACITY_LOW : CAPACITY);
 /** what is kept while the big map is closed: the minimap needs at most 9 */
 const IDLE_KEEP = 16;
 const KEY_OFF = 500;
@@ -29,6 +32,8 @@ export class MapTiles {
   private used = new Float64Array(CAPACITY);
   private tiles: (HTMLCanvasElement | null)[] = new Array(CAPACITY).fill(null);
   private clock = 0;
+  /** slots in use: fewer on low graphics */
+  private cap = capFor();
   /** tiles drawn so far (for the debug handle) */
   drawn = 0;
 
@@ -43,6 +48,21 @@ export class MapTiles {
     };
     img.onerror = () => console.warn("[maps] no forest mask; the map is drawn without the forest tint");
     img.src = `/world/${world.meta.forestMask}`;
+    quality.onChange(() => this.setCap(capFor()));
+  }
+
+  /** Use this many slots; tiles in the slots given up are freed. */
+  private setCap(n: number): void {
+    for (let i = n; i < this.cap; i++) this.free(i);
+    this.cap = n;
+  }
+
+  private free(i: number): void {
+    const cv = this.tiles[i];
+    if (cv) cv.width = cv.height = 0;
+    this.tiles[i] = null;
+    this.keys[i] = -1;
+    this.used[i] = 0;
   }
 
   private key(band: number, ix: number, iz: number): number {
@@ -51,7 +71,7 @@ export class MapTiles {
 
   private find(key: number): number {
     const k = this.keys;
-    for (let i = 0; i < k.length; i++) if (k[i] === key) return i;
+    for (let i = 0; i < this.cap; i++) if (k[i] === key) return i;
     return -1;
   }
 
@@ -66,7 +86,7 @@ export class MapTiles {
     if (!render) return null;
     // the least recently used slot (an empty one is never used)
     i = 0;
-    for (let j = 1; j < CAPACITY; j++) if (this.used[j] < this.used[i]) i = j;
+    for (let j = 1; j < this.cap; j++) if (this.used[j] < this.used[i]) i = j;
     let cv = this.tiles[i];
     if (!cv) {
       cv = document.createElement("canvas");
@@ -134,16 +154,9 @@ export class MapTiles {
   /** Free tiles beyond the few the minimap needs (the big map closed). */
   trim(): void {
     const order: number[] = [];
-    for (let i = 0; i < CAPACITY; i++) if (this.tiles[i]) order.push(i);
+    for (let i = 0; i < this.cap; i++) if (this.tiles[i]) order.push(i);
     order.sort((a, b) => this.used[b] - this.used[a]);
-    for (let j = IDLE_KEEP; j < order.length; j++) {
-      const i = order[j];
-      const cv = this.tiles[i];
-      if (cv) cv.width = cv.height = 0;
-      this.tiles[i] = null;
-      this.keys[i] = -1;
-      this.used[i] = 0;
-    }
+    for (let j = IDLE_KEEP; j < order.length; j++) this.free(order[j]);
   }
 
   /** the palette the tiles are drawn in */

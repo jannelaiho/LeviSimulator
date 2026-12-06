@@ -10,15 +10,14 @@
 // The feed is one store for all rooms; its per-network limits (one post per 10 s per IP, banner and tag counts per IP)
 // would make this test and feed refuse or silence each other locally, where every player has one address: run the
 // worker with --var FEED_DEBUG:1, which lifts them (worker/feedLimits.ts).
-// SKIP unless the build has `frostatag` on (VITE_FLAGS=frostatag).
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, realErrors, boot, skip, skipFlagOff, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, realErrors, boot, skip, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
   const [A, B, C] = await Promise.all([player(), player(), player()]);
   await Promise.all([A, B, C].map((p) => boot(p, { query: "&lowgfx=1", online: true })));
-  if (!(await A.evaluate(() => !!window.__levi.feedTags))) await skipFlagOff(browser, "frostatag");
+  check(await A.evaluate(() => !!window.__levi.feedTags), "the tagging feature is mounted (window.__levi.feedTags)");
   // the debug fill answers only on a worker started with FEED_DEBUG=1, the one that lifts the per-network limits
   const testWorker = await A.evaluate(
     async () => (await fetch("/api/feed/debug/fill?n=0", { method: "POST", headers: { "x-feed-key": window.__levi.phone.feed.st.key } })).status,

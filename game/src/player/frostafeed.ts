@@ -9,7 +9,6 @@
  * overlay, render() fills the "feed" phone screen, teardown() when leaving it.
  * Only canvas captures of the game are ever posted (there is no file picker); the server checks JPEG + size.
  */
-import { FROSTATAG_ENABLED } from "../flags";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_KEY_RE, FEED_PAGE, type FeedPost } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -596,7 +595,7 @@ export class FrostaFeed {
     const cap = el.querySelector<HTMLElement>(".fg-cap")!;
     if (p.cap) cap.textContent = p.cap;
     else cap.remove();
-    if (FROSTATAG_ENABLED && p.tags?.length) {
+    if (p.tags?.length) {
       const tags = document.createElement("div");
       tags.className = "fg-tags";
       tags.textContent = `with ${p.tags.join(", ")}`;

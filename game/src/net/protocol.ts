@@ -211,13 +211,14 @@ export const PING_RANGE_CM = 30_000;
 /**
  * A "meet here" ping is about where its sender is: within PING_RANGE_CM of their last state, or, inside a building
  * (that state is in the interior's own coordinates), of where they last stood outdoors, which is that building's
- * door. A sender never seen outdoors this session cannot ping from inside. The message itself is unchanged.
+ * door. The server knows no doors, so a sender it has not seen outdoors on this connection (one who joined or
+ * reloaded indoors) is let through inside as it always was, rather than have an honest ping vanish while their
+ * client says it was sent. The message itself is unchanged.
  */
 export function pingInRange(s: WireState | null, lastOut: readonly [number, number] | null | undefined, x: number, z: number): boolean {
   if (!s) return false;
-  const ax = s[11] ? lastOut?.[0] : s[0],
-    az = s[11] ? lastOut?.[1] : s[2];
-  return ax !== undefined && az !== undefined && Math.hypot(ax - x, az - z) <= PING_RANGE_CM;
+  if (!s[11]) return Math.hypot(s[0] - x, s[2] - z) <= PING_RANGE_CM;
+  return !lastOut || Math.hypot(lastOut[0] - x, lastOut[1] - z) <= PING_RANGE_CM;
 }
 
 /** Co-op quest messages (src/quests/coop.ts): data[0] is always the group's host id. */

@@ -132,7 +132,11 @@ ok(!taxiDropOpen({ phase: "leaving", t: 0 }), "a leaving taxi takes no new drop"
   // inside, the state is in the interior's own small coordinates; the client pings its venue's door
   ok(pingInRange(st(300, 150, "bar12:main"), door, 120_300, -40_000), "inside: a ping at the door you came in by goes out");
   ok(!pingInRange(st(300, 150, "bar12:main"), door, 400_000, 300_000), "inside: a ping anywhere else on the map does not (it used to)");
-  ok(!pingInRange(st(300, 150, "bar12:main"), null, 120_300, -40_000), "inside, never seen outdoors this session: no ping");
+  // joined or reloaded indoors: the server has no door for them, so inside it checks as it did before (only the map bounds)
+  ok(pingInRange(st(300, 150, "bar12:main"), null, 120_300, -40_000), "inside, not seen outdoors on this connection: a ping at the door goes out");
+  ok(pingInRange(st(300, 150, "bar12:main"), undefined, 120_300, -40_000), "the same with no outdoor position stored at all (an older attachment)");
+  ok(!pingInRange(st(100_000, -40_000), null, 300_000, -40_000), "outdoors with no stored position: still only near the state");
+  ok(!pingInRange(st(100_000, -40_000), door, 300_000, -40_000), "outdoors, a stored door does not widen the range");
   ok(!pingInRange(null, door, 120_300, -40_000), "no state yet: no ping");
 }
 

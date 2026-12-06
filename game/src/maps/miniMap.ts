@@ -77,6 +77,8 @@ export class MiniMap {
   private t = REDRAW;
   /** phones: what is beside it may have moved (a resize, the touch layout or the clock plate changed) */
   private placeDirty = true;
+  /** other players' name widths in CSS px */
+  private nickW = new Map<string, number>();
   /** phones: watching the touch buttons and the clock plate, once they exist */
   private watching = false;
   private zoomT = 0;
@@ -327,6 +329,9 @@ export class MiniMap {
     const boxes = this.boxes;
     boxes.reset();
     boxes.block(SIZE / 2 - 14, SIZE / 2 - 14, SIZE / 2 + 14, SIZE / 2 + 14);
+    // the north mark and the scale stay readable
+    boxes.block(SIZE / 2 - 9, 0, SIZE / 2 + 9, 15);
+    boxes.block(0, SIZE - 22, 52, SIZE);
     drawLabels(c, this.tiles.data, v, this.fonts, boxes, MAX_LABELS);
 
     // places you can use, when close enough to tell apart
@@ -419,7 +424,16 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     drawPlayerDot(c, x, y, jacketCss(rp), (e.inside ? 4 : 3) * pr, !e.inside || this.spot.inside);
-    if (e.inside) haloText(c, rp.nick, x, y - 7 * pr, PAL.text, 3 * pr);
+    // names only where they fit clear of the rest; the phone's small map shows the dots alone
+    if (!e.inside || PHONE) return;
+    let w = this.nickW.get(rp.nick);
+    if (w === undefined) {
+      w = c.measureText(rp.nick).width / pr;
+      this.nickW.set(rp.nick, w);
+    }
+    const sx = x / pr,
+      sy = y / pr - 7;
+    if (this.boxes.place(sx - w / 2, sy - 10, sx + w / 2, sy + 2)) haloText(c, rp.nick, x, y - 7 * pr, PAL.text, 3 * pr);
   };
 
   private place(p: Place, r: number): void {

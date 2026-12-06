@@ -27,6 +27,7 @@ import {
   talkPill,
   meetMuteOnEntry,
   openMuteOnLeave,
+  callHearsMic,
   VOICE_MAX_PEERS,
   VOICE_MEET_PEERS,
   voicePeerLimit,
@@ -367,6 +368,24 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   ok(!meetMuteOnEntry("ptt", true) && !meetMuteOnEntry("listen", true), "push-to-talk: the room mic starts live as before, a stale open-mic mute is ignored");
   ok(openMuteOnLeave("open", true, false) && !openMuteOnLeave("open", false, true), "open mic: muted or unmuted in the room, the same outside");
   ok(openMuteOnLeave("ptt", false, true) && !openMuteOnLeave("ptt", true, false), "push-to-talk: leaving the room leaves the open-mic mute alone");
+}
+
+{
+  // a live call partner: callHearsMic(hasMic, mode, callMuted, inMeet, meetMuted, openMuted)
+  ok(!callHearsMic(true, "open", false, false, false, true), "open mic muted outside: the call partner hears nothing");
+  ok(callHearsMic(true, "open", false, false, false, false), "open mic live outside: the call partner hears it");
+  ok(!callHearsMic(true, "open", false, true, true, true), "open mic muted, carried into the room with a call: the call partner hears nothing");
+  ok(!callHearsMic(true, "open", false, true, true, false), "muted in the room (T there): the call partner hears nothing");
+  ok(callHearsMic(true, "open", false, true, false, true), "unmuted in the room: the call partner hears it (the room mute decides indoors)");
+  ok(
+    callHearsMic(true, "ptt", false, false, false, true) && callHearsMic(true, "ptt", false, true, true, true),
+    "push-to-talk: the call hears the mic as before, whatever the mutes",
+  );
+  ok(!callHearsMic(true, "open", true, false, false, false) && !callHearsMic(true, "ptt", true, false, false, false), "muted on the call: nothing");
+  ok(
+    !callHearsMic(true, "listen", false, false, false, false) && !callHearsMic(false, "open", false, false, false, false),
+    "listen only or no microphone: nothing",
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

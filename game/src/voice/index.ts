@@ -35,6 +35,7 @@ import {
   meetMicLive,
   meetMuteOnEntry,
   openMuteOnLeave,
+  callHearsMic,
   voicePeerLimit,
   talkPill,
   type VoiceCand,
@@ -605,8 +606,7 @@ export class VoiceSystem {
     this.talkingNow = talk;
     // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
     const cp = this.calls.livePeer;
-    const ownMute = this.openMuted && this.settings.mode === "open" && !inMeet;
-    this.callOpen = !!this.mic && this.settings.mode !== "listen" && !this.calls.muted && !ownMute;
+    this.callOpen = callHearsMic(!!this.mic, this.settings.mode, this.calls.muted, inMeet, this.meetMuted, this.openMuted);
     const callSend = !!cp && this.callOpen;
     for (const p of this.peers.values()) {
       const want = this.sendsTo(p.id === cp);

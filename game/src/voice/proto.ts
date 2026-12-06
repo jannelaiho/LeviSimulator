@@ -67,6 +67,16 @@ export function openMuteOnLeave(mode: string, meetMuted: boolean, openMuted: boo
   return mode === "open" ? meetMuted : openMuted;
 }
 
+/**
+ * A live call partner hears the microphone unless the call is muted or the player's own open-mic mute is on: in
+ * the meeting room that mute is the room's (it carries through the door), outside it is the open mic's. Push-to-talk
+ * has no such mute: a call hears it as before.
+ */
+export function callHearsMic(hasMic: boolean, mode: string, callMuted: boolean, inMeet: boolean, meetMuted: boolean, openMuted: boolean): boolean {
+  const ownMute = mode === "open" && (inMeet ? meetMuted : openMuted);
+  return hasMic && mode !== "listen" && !callMuted && !ownMute;
+}
+
 /** What the mic chip shows: the room open mic first, then the player's own open mic (T mutes it), then push-to-talk. */
 export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "live" | "idle";
 export function micChip(canTalk: boolean, roomMic: boolean, mode: string, openMuted: boolean, on: boolean): MicChip {

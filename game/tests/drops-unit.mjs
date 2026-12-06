@@ -430,7 +430,7 @@ const out1 = (s, what) => {
   tick();
   ok(s.carry.cigs === 0, "the line goes: it waits (the room may have it)");
   net.client.isOnline = true;
-  G.onWelcome({ fx: M.FX_DROPS });
+  G.onWelcome({ fx: M.FX_DROPS, room: "sirkka" });
   run();
 
   // Back in a room after the line went with a drop on its way. Whatever happened, at most one copy exists: the
@@ -447,7 +447,9 @@ const out1 = (s, what) => {
     tick();
     net.client.isOnline = true;
     const r = room(M.validDrop(m));
-    G.onWelcome({ fx: M.FX_DROPS, ...(r.dv ? { dv: r.dv } : {}) });
+    G.onWelcome({ fx: M.FX_DROPS, room: r.room ?? "sirkka", ...(r.dv ? { dv: r.dv } : {}) });
+    // the next case's drop goes to the room this one ended in: start each from the same room
+    if (r.room) G.onWelcome({ fx: M.FX_DROPS, room: "sirkka" });
     run();
     const back = s.carry.cigs === 12 ? 1 : 0;
     ok(back + r.elsewhere <= 1 && back === (want === "back" ? 1 : 0), `${label}: ${back ? "given back" : "not given back"}, ${r.elsewhere} elsewhere`);
@@ -467,12 +469,12 @@ const out1 = (s, what) => {
     "kept",
   );
   limbo(
-    "it never reached the room",
+    "it never reached the room (above what the room handled: it may still be on its way)",
     () => {
       const T = roomWith();
       return { dv: T.vouch(TOK), elsewhere: 0 };
     },
-    "back",
+    "lost",
   );
   limbo(
     "the room refused it (the answer was lost)",
@@ -540,6 +542,26 @@ const out1 = (s, what) => {
       const T = new M.DropTable();
       T.add(1, d, 0, undefined);
       return { dv: T.vouch(undefined), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "taken by one room, back in a second room that has its own record for the page",
+    (d) => {
+      const T = roomWith();
+      T.add(1, d, 0, TOK);
+      const T2 = new M.DropTable();
+      T2.note(TOK, 1, true);
+      return { room: "sirkka-2", dv: T2.vouch(TOK), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "refused by one room, back in a second room whose record has the same numbers",
+    (d) => {
+      const T2 = roomWith();
+      T2.note(TOK, d.nonce, false);
+      return { room: "sirkka-2", dv: T2.vouch(TOK), elsewhere: 0 };
     },
     "lost",
   );

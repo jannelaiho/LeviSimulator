@@ -8,8 +8,8 @@
  *  - Picking up: E (a minor pick-up: it never takes E from a door, a car or a person). Online the room decides who
  *    gets it; only the winner's sim adds it. A thing that no longer fits stays at the winner's feet.
  *  - A drop on its way when the line goes waits until the next welcome. The room says what it can vouch for about
- *    this page's drops (Welcome.dv): one it vouches it never took comes back into the inventory; anything else is
- *    the room's or lost, never a copy.
+ *    this page's drops (Welcome.dv): one that the room it was sent to vouches it handled and never took comes back
+ *    into the inventory; anything else is the room's or lost, never a copy.
  *  - Lifetime: past DROP_LIFE_MS a thing is cleared away once nobody here can see it (unseen()); the room forgets it
  *    later. A thing the room clears away (its cap, its time) is likewise only taken off the screen out of sight.
  * It deliberately has no HUD of its own: every line goes on the prompt line.
@@ -75,14 +75,20 @@ const _n = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 
+/** a drop sent to the room, and which room: only that room can vouch for it */
+interface InFlight {
+  thing: DropThing;
+  room: string;
+}
+
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 /** Welcome.dv says the room took nonce n */
 export function vouchedTaken(dv: unknown, n: number): boolean {
   return Array.isArray(dv) && dv.length >= 2 && dv.slice(2).includes(n);
 }
-/** Welcome.dv says the room handled every drop from its lo on and n was not one it took: n never reached the ground */
+/** Welcome.dv says the room handled every drop from lo to hi, n among them, and did not take n: it never reached the ground */
 export function vouchedNotTaken(dv: unknown, n: number): boolean {
-  return Array.isArray(dv) && dv.length >= 2 && dv.every(isInt) && n >= dv[0] && !dv.slice(2).includes(n);
+  return Array.isArray(dv) && dv.length >= 2 && dv.every(isInt) && n >= dv[0] && n <= dv[1] && !dv.slice(2).includes(n);
 }
 
 export class DropGlue {
@@ -92,9 +98,11 @@ export class DropGlue {
   private localId = -1;
   private nonce = 1 + Math.floor(Math.random() * 1e6);
   /** our drops sent to the room, by nonce, until it answers */
-  private pending = new Map<number, { thing: DropThing }>();
+  private pending = new Map<number, InFlight>();
   /** drops on their way when the line went, until the next welcome says whether the room took them */
-  private limbo = new Map<number, { thing: DropThing }>();
+  private limbo = new Map<number, InFlight>();
+  /** the room of the last welcome: where a drop sent now goes */
+  private room = "";
   /** the camera as unseen() wants it, refreshed every scan */
   private view = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private scanT = 0;
@@ -242,16 +250,19 @@ export class DropGlue {
         const d = Array.isArray(v) ? validWireDrop(v) : null;
         if (d) this.add(d[0], { code: d[2], a: d[7], b: d[8] }, d[3] / 100, d[5] / 100, (d[6] / 4096) * Math.PI * 2, d[9]);
       }
-    // drops sent just before the line went. Back only what the room vouches it never took; whatever it cannot
-    // vouch for (another room, a new token, a room that lost its memory, a nonce older than its record) is lost,
-    // never copied: it may be lying in the room, or in someone's pocket by now
+    // drops sent just before the line went. Back only what the room they were sent to vouches it handled and never
+    // took; whatever it cannot vouch for (another room, a new token, a room that lost its memory, a nonce outside its
+    // record) is lost, never copied: it may be lying in the room, or in someone's pocket by now
     for (const [n, t] of this.pending) this.limbo.set(n, t);
     this.pending.clear();
     for (const [n, t] of this.limbo) {
-      if (fx && vouchedNotTaken(w.dv, n)) this.giveBack(t.thing);
-      else if (!(fx && vouchedTaken(w.dv, n))) this.stats.lost++;
+      // another room's record says nothing about a drop sent to the first one, whatever its numbers
+      const there = !!fx && !!t.room && t.room === w.room;
+      if (there && vouchedNotTaken(w.dv, n)) this.giveBack(t.thing);
+      else if (!(there && vouchedTaken(w.dv, n))) this.stats.lost++;
     }
     this.limbo.clear();
+    this.room = typeof w.room === "string" ? w.room : "";
   }
 
   /** a drop of ours that never reached the room: back into the inventory (or at our feet if it no longer fits) */
@@ -329,7 +340,7 @@ export class DropGlue {
         const yaw = Math.round(((((t.yaw / (Math.PI * 2)) % 1) + 1) % 1) * 4096) & 4095;
         const sent = this.o.net.client.send([DROP_TAG, OP_DROP, n, t.code, Math.round(t.x * 100), Math.round(y * 100), Math.round(t.z * 100), yaw, t.a, t.b]);
         // never sent (the line just went): it stays with us; sent: it is the room's to answer for
-        if (sent) this.pending.set(n, { thing });
+        if (sent) this.pending.set(n, { thing, room: this.room });
         else this.giveBack(thing);
       } else this.add(this.localId--, thing, t.x, t.z, t.yaw, 0);
     }

@@ -6,7 +6,7 @@
  *    and wet clothes after the lake (sim/ice.ts). stats.warmth itself is pinned at 100 by sim/index.ts.
  *    Too close to an open flame for too long: a smoking-mitten line (cosmetic).
  *  - Local fire state: a log you fed (bigger, warmer for a while), a grill you lit. Local only (not shared online).
- *  - Nosto ATM: a holiday account, a daily withdrawal, the parents' transfer, an emergency overdraft, receipts,
+ *  - Rahaa ATM: a holiday account, a daily withdrawal, the parents' transfer, an emergency overdraft, receipts,
  *    the card-eating machine (drunk).
  *  - Vending machine jams, hand warmers, mailbox / outhouse / woodpile bits.
  *
@@ -179,7 +179,7 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
   } else T.close = Math.max(0, T.close - dt * 2);
 }
 
-// ------------------------------------------------------------------ Nosto ATM
+// ------------------------------------------------------------------ Rahaa ATM
 
 const RECEIPT = [
   'The receipt adds: "Have you considered NOT buying the €19 burger?"',
@@ -217,7 +217,7 @@ function payDebt(a: AtmState): number {
 }
 
 /** Run a menu choice. Returns true if the menu should stay open (refreshed). */
-export function atmPick(s: SimState, id: string, name = "Nosto"): boolean {
+export function atmPick(s: SimState, id: string, name = "Rahaa"): boolean {
   const { a, d } = atmDay(s);
   const st = s.stats;
   if (id === "atm:eaten")

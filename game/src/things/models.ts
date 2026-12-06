@@ -1,5 +1,5 @@
 /**
- * (things) Low-poly street machines: the Nosto ATM (a free-standing kiosk) and the Automaatti vending machine.
+ * Low-poly street machines: the Rahaa ATM (a free-standing kiosk) and the Automaatti vending machine.
  * All machines are baked into two meshes in world space: the bodies (Lambert, vertex colours) and the lit faces
  * (one canvas atlas, MeshBasicMaterial whose colour main.ts / index.ts dims by day and brightens at night: the glow
  * without a real light).
@@ -48,9 +48,9 @@ function face(w: number, h: number, x: number, y: number, z: number, uv: [number
 function bodyParts(kind: MachineKind): THREE.BufferGeometry[] {
   if (kind === "atm")
     return [
-      box(0.78, 1.55, 0.6, 0, 0.775, 0, "#1d3f73"), // kiosk
-      box(0.84, 0.12, 0.66, 0, 1.6, 0, "#e8b400"), // yellow lid
-      box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e8b400"), // sign board
+      box(0.78, 1.55, 0.6, 0, 0.775, 0, "#4e5f4c"), // kiosk
+      box(0.84, 0.12, 0.66, 0, 1.6, 0, "#8f978c"), // grey lid
+      box(0.84, 0.36, 0.08, 0, 1.86, -0.27, "#e6e7e2"), // sign board
       box(0.6, 0.06, 0.18, 0, 1.0, 0.36, "#2a2e33"), // keypad shelf
       box(0.9, 0.12, 0.7, 0, 1.69, 0.02, "#f2f4f6"), // snow on the lid
     ];
@@ -65,7 +65,7 @@ function bodyParts(kind: MachineKind): THREE.BufferGeometry[] {
 function faceParts(kind: MachineKind): THREE.BufferGeometry[] {
   if (kind === "atm")
     return [
-      face(0.78, 0.32, 0, 1.86, -0.225, [0, 0, 0.5, 0.25]), // NOSTO sign
+      face(0.78, 0.32, 0, 1.86, -0.225, [0, 0, 0.5, 0.25]), // RAHAA sign
       face(0.44, 0.34, 0, 1.25, 0.305, [0, 0.25, 0.5, 0.5]), // screen
     ];
   return [face(0.62, 1.3, -0.12, 1.15, 0.395, [0.5, 0, 1, 1])]; // glass front with the snacks
@@ -81,15 +81,15 @@ function atlas(): THREE.CanvasTexture {
   cv.height = H;
   const g = cv.getContext("2d")!;
   // ATM sign (v 0..0.25 = bottom quarter of the left half; canvas y is flipped)
-  g.fillStyle = "#e8b400";
+  g.fillStyle = "#ecede8";
   g.fillRect(0, H * 0.75, W / 2, H * 0.25);
-  g.fillStyle = "#1d3f73";
+  g.fillStyle = "#2b302b";
   g.font = "bold 70px sans-serif";
   g.textAlign = "center";
   g.textBaseline = "middle";
-  g.fillText("NOSTO", W / 4, H * 0.875);
+  g.fillText("RAHAA", W / 4, H * 0.875);
   // ATM screen
-  g.fillStyle = "#3a8fd8";
+  g.fillStyle = "#3f6a6c";
   g.fillRect(0, H * 0.5, W / 2, H * 0.25);
   g.fillStyle = "#e9f4ff";
   g.font = "bold 30px sans-serif";

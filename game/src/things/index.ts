@@ -7,7 +7,7 @@
  *     The effect is in the sim (src/things/sim.ts tickThings).
  *  2. Yard props: mailbox, outhouse, woodpile (a log for a fire), grill, shovel pile, leaning skis, kota.
  *  3. Trail maps open the trail map view (M) with "you are here"; info boards open a notice overlay (board.ts).
- *  4. The Nosto ATM and Automaatti vending machines: placed deterministically (village square, hotel fronts, lift
+ *  4. The Rahaa ATM and Automaatti vending machines: placed deterministically (village square, hotel fronts, lift
  *     bases, a bus stop), solid, lit faces at night, menus through the shared menu (main.ts openMenu).
  *
  * Everything registers through the public action API (src/player/actions.ts registerAction). Multiplayer:
@@ -193,11 +193,11 @@ export class ThingsGlue {
     const dv = (x: number, z: number) => Math.hypot(x - village.x, z - village.z);
     // ATMs: the village square (the "bank" side), the shop nearest the square, the hotel nearest the village spawn
     const sq = propsRegistry.current?.square ?? [village.x, village.z];
-    ring("atm", "Nosto ATM · Village square", sq[0], sq[1], [11.5, 13, 15]);
+    ring("atm", "Rahaa ATM · Village square", sq[0], sq[1], [11.5, 13, 15]);
     const shop = f.venues.filter((v) => v.kind === "shop").sort((a, b) => Math.hypot(a.x - sq[0], a.z - sq[1]) - Math.hypot(b.x - sq[0], b.z - sq[1]))[0];
-    if (shop) byDoor("atm", `Nosto ATM · ${shop.name}`, shop.door, shop.x, shop.z);
+    if (shop) byDoor("atm", `Rahaa ATM · ${shop.name}`, shop.door, shop.x, shop.z);
     const hotels = f.venues.filter((v) => v.kind === "hotel").sort((a, b) => dv(a.x, a.z) - dv(b.x, b.z));
-    if (hotels[0]) byDoor("atm", `Nosto ATM · ${hotels[0].name}`, hotels[0].door, hotels[0].x, hotels[0].z);
+    if (hotels[0]) byDoor("atm", `Rahaa ATM · ${hotels[0].name}`, hotels[0].door, hotels[0].x, hotels[0].z);
     // vending: the hotel front, the two busiest lift bases, a bus stop near the village
     if (hotels[0]) byDoor("vend", `Automaatti · ${hotels[0].name}`, hotels[0].door, hotels[0].x, hotels[0].z);
     if (hotels[1]) byDoor("vend", `Automaatti · ${hotels[1].name}`, hotels[1].door, hotels[1].x, hotels[1].z);
@@ -277,12 +277,12 @@ export class ThingsGlue {
       this.menuAt = m;
       this.o.openMenu(
         m.name,
-        "Nosto · holiday account",
+        "Rahaa · holiday account",
         T.atmMenu(s),
         `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
         (e) => {
           const st = this.o.getState();
-          const again = T.atmPick(st, e.id, "Nosto");
+          const again = T.atmPick(st, e.id, "Rahaa");
           if (again && this.menuAt === m) show();
           else this.close();
         },
@@ -385,7 +385,7 @@ export class ThingsGlue {
       id: "things:atm",
       priority: PRIORITY.door + 12,
       focus: "static",
-      label: (s) => (walking(s) && this.machineNear(s, "atm") ? "Nosto ATM" : null),
+      label: (s) => (walking(s) && this.machineNear(s, "atm") ? "Rahaa ATM" : null),
       aim: (s) => {
         const m = this.machineNear(s, "atm");
         return m ? aimAt(s.player.x, s.player.z, s.player.yaw, m.x, m.z) : 0;

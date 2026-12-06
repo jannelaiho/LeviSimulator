@@ -218,7 +218,7 @@ export interface SimState {
   coat?: import("./coat").CoatState;
   /** (tours) day trips: the paid booking, personal bests, trip memories (src/tours/state.ts; old saves lack it) */
   tours?: import("../tours/state").ToursState;
-  /** (things) fires you fed / grills you lit (local), hand warmers, the Nosto ATM account, a jammed vending machine (src/things/sim.ts; old saves lack it) */
+  /** fires you fed / grills you lit (local), hand warmers, the Rahaa ATM account, a jammed vending machine (src/things/sim.ts; old saves lack it) */
   things?: import("../things/sim").ThingsState;
 }
 

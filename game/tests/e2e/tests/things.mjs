@@ -1,5 +1,5 @@
 // (things) Things that do something: warming up at a fire basket (coat chill falls faster than at a control spot
-// away from any fire), a notice board / slope map opens and closes, the Nosto ATM withdrawal works once per game day,
+// away from any fire), a notice board / slope map opens and closes, the Rahaa ATM withdrawal works once per game day,
 // the vending machine sells an item (or jams and a thump frees it), and the mailbox / outhouse / woodpile actions fire.
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -73,7 +73,7 @@ try {
   // ---- ATM: withdraw once per day
   const atm = await A.evaluate(() => window.__leviThings.machines.find((m) => m.kind === "atm"));
   await standAt(atm.x, atm.z, atm.yaw, 0.9);
-  check(/Nosto/.test(await prompt()), `prompt at the ATM (${JSON.stringify(await prompt())})`);
+  check(/Rahaa/.test(await prompt()), `prompt at the ATM (${JSON.stringify(await prompt())})`);
   await A.keyboard.press("KeyE");
   const menuUp = await until(A, () => !!document.querySelector(".venue-menu.show"), null, 4000);
   check(!!menuUp, "E opens the ATM menu");

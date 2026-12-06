@@ -1,8 +1,9 @@
 /**
  * The big map's teleport to a hotspot (src/maps/hotspots.ts): free, then it needs HOP_COOLDOWN to recharge, so it
  * gets you to the slopes or back to the village but is no way out of a chase. It is refused for the same reasons as
- * the title's hotel start (src/sim/hotelStart.ts), and also mid-blackout, in a race you entered, or while it
- * recharges. The map asks hopBlock() to show the reason on its card; the sim asks again when the command arrives.
+ * the title's hotel start (src/sim/hotelStart.ts), and also whenever something is being done to you (knocked
+ * down, carried out by a bouncer, mid-fight, falling), in the air or dropping off a lift, sitting or busy, in a race
+ * you entered, or while it recharges: a jump would cut those short and skip what they end with. The map asks hopBlock() to show the reason on its card; the sim asks again when the command arrives.
  */
 import { hotelStartBlock, HOTEL_BLOCK_TEXT, type HotelBlock } from "./hotelStart";
 import { pick, toast } from "./state";
@@ -11,7 +12,7 @@ import type { SimState } from "./types";
 /** game minutes between teleports: two real minutes at TIME_SCALE 1 */
 export const HOP_COOLDOWN = 120;
 
-export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "race" | "cooldown";
+export type HopBlock = HotelBlock | "down" | "putka" | "shotski" | "carried" | "fight" | "air" | "seated" | "race" | "cooldown";
 
 /** the reason on the map's card and in the toast, after "Teleport: " */
 export const HOP_BLOCK_TEXT: Record<HopBlock, string> = {
@@ -19,6 +20,10 @@ export const HOP_BLOCK_TEXT: Record<HopBlock, string> = {
   down: "not while you are down",
   putka: "not from the putka",
   shotski: "finish the shot ski first",
+  carried: "not while the bouncer has hold of you",
+  fight: "not in the middle of a fight",
+  air: "land first",
+  seated: "stand up first",
   race: "not in the middle of a race",
   cooldown: "recharging",
 };
@@ -47,14 +52,22 @@ export function hopWait(s: SimState): number {
 
 /** null = the teleport may go now. Reads the state and changes nothing. */
 export function hopBlock(s: SimState): HopBlock | null {
+  const p = s.player;
   const b = hotelStartBlock(s);
   if (b === "busy") {
-    if (s.player.mode === "crashed") return "down";
+    if (p.mode === "crashed") return "down";
     if (s.brawl?.putka) return "putka";
     return s.shotski?.run ? "shotski" : "busy";
   }
   if (b) return b;
-  if (s.blackout) return "busy";
+  if (s.blackout || p.pee) return "busy";
+  const br = s.brawl;
+  // the bouncer's carry ends in the ban, the confiscation and the snow; a knockdown ends in getting up
+  if (br?.eject) return "carried";
+  if ((br?.downT ?? 0) > 0 || p.fall) return "down";
+  if (br?.swing || br?.dodge) return "fight";
+  if (p.liftDrop || (p.mode !== "inside" && (!p.grounded || p.trick))) return "air";
+  if (p.bench) return "seated";
   if (racing(s)) return "race";
   if (hopWait(s) > 0) return "cooldown";
   return null;

@@ -1,9 +1,11 @@
 // (ride) ride, part 4 of 4: the safari paddock herd (the prompt names it, Antti's fee, homesick, walks home, the
 // fence jump) and the forest herder's herd.
-import { check, finish, until, shot, sleep } from "../lib.mjs";
+import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide } from "../helpers/ride.mjs";
 const { browser, page, ev } = await openRide();
+// the long stretches are timed in sim seconds at the debug time scale 4 (__levi.timeScale: the same steps, faster)
+const fast = (k) => ev((k) => window.__levi.timeScale(k), k);
 await ev(() => {
   window.__levi.ride.smart = true;
 });
@@ -86,9 +88,11 @@ if (farm && farm.n) {
     return 0;
   }, farm);
   void home;
+  await fast(4);
   await page.keyboard.down("KeyW");
-  await sleep(5000);
+  await simWait(page, 5);
   await page.keyboard.up("KeyW");
+  await fast(1);
   const hs = await ev((f) => {
     const r = window.__levi.ride.ride;
     const want = Math.atan2(-(f.x + 15.5 - r.x), -(f.z - r.z));
@@ -104,7 +108,9 @@ if (farm && farm.n) {
     const d = window.__levi.tours.herd.find((d) => d.out);
     return d ? Math.hypot(d.x - f.x, d.z - f.z) : -1;
   }, farm);
-  await sleep(6000);
+  await fast(4);
+  await simWait(page, 6);
+  await fast(1);
   const d1 = await ev((f) => {
     const d = window.__levi.tours.herd.find((d) => d.out);
     return d ? Math.hypot(d.x - f.x, d.z - f.z) : -1;
@@ -136,7 +142,9 @@ if (farm && farm.n) {
       window.__levi.rig.pitch = 0.1;
     });
     await shot(page, "fence-hop");
-    await sleep(1500);
+    await fast(4);
+    await simWait(page, 1.5);
+    await fast(1);
     await page.keyboard.up("KeyW");
     const r = await ev((f) => {
       const r = window.__levi.ride.ride;

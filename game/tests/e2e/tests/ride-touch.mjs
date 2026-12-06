@@ -2,7 +2,7 @@
 // the thumb stick walks (half a push) and trots (all the way: the rim no longer gallops), the GALLOP button gallops,
 // the stick steers, back = whoa; ReindeerRide.setGait() holds a gait without the stick. Skipped without RIDE_ENABLED.
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, finish, skipFlagOff, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, finish, skipFlagOff, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
@@ -83,10 +83,12 @@ const v = () => ev(() => window.__levi.ride.gaitState());
 const hold = async (dx, dy, ms) => {
   await touch("touchStart", [[sx, sy]]);
   for (let k = 1; k <= 4; k++) await touch("touchMove", [[sx + (dx * k) / 4, sy + (dy * k) / 4]]);
-  await sleep(ms);
+  await simWait(page, ms / 1000);
 };
 const release = () => touch("touchEnd", []);
 
+// the holds are in sim seconds, played at the debug time scale 4 (__levi.timeScale: the same steps, faster)
+await ev(() => window.__levi.timeScale(4));
 await hold(0, -0.38 * 46, 3500); // a little past the dead zone: a walk
 let g = await v();
 check(g.gait === "walk" && g.v > 1.2 && g.v < 2.2, `half a push forward: a walk (${g.v.toFixed(2)} m/s, ${g.gait})`);
@@ -105,7 +107,7 @@ const gb = await ev(() => {
 });
 if (gb) {
   await touch("touchStart", [[gb.x, gb.y]]);
-  await sleep(5000);
+  await simWait(page, 5);
   g = await v();
   check(g.gait === "gallop" && g.v > 9, `GALLOP held: a gallop (${g.v.toFixed(2)} m/s)`);
   await shot(page, "touch-gallop");
@@ -120,12 +122,12 @@ if (gb) {
       [gb.x, gb.y],
       [sx + (40 * k) / 4, sy],
     ]);
-  await sleep(1500);
+  await simWait(page, 1.5);
   const y1 = await ev(() => window.__levi.ride.ride.yaw);
   check(y1 < y0 - 0.4, `stick right turns right at the gallop (${(y0 - y1).toFixed(2)} rad in 1.5 s)`);
   await release();
 } else check(false, "a GALLOP button in the mount layout");
-await sleep(300);
+await simWait(page, 0.3);
 // stick back: whoa
 await hold(0, 40, 3000);
 g = await v();
@@ -133,13 +135,14 @@ check(Math.abs(g.v) < 1, `stick back: whoa (${g.v.toFixed(2)} m/s)`);
 await release();
 // the API for a gait control: setGait(n) holds a gait without the stick, null hands it back
 await ev(() => window.__levi.ride.setGait(2));
-await sleep(3500);
+await simWait(page, 3.5);
 g = await v();
 check(g.held === 2 && g.gait === "trot", `setGait(2): trots on its own (${g.v.toFixed(2)} m/s)`);
 await ev(() => window.__levi.ride.setGait(null));
-await sleep(3500);
+await simWait(page, 3.5);
 g = await v();
 check(g.held === null && g.v < 0.5, `setGait(null): back to the stick, stops (${g.v.toFixed(2)} m/s)`);
 
+await ev(() => window.__levi.timeScale(1));
 checkNoErrors("ride-touch", page);
 await finish(browser);

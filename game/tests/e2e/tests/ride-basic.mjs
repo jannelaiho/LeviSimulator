@@ -3,7 +3,7 @@
 // mount code in vcol (walk mode), a buck that you lose throws you through the air into the normal fall and the
 // reindeer goes back to its herd. Without RIDE_ENABLED (src/flags.ts) every part is skipped.
 // (The parts of the old tests/ride.mjs: ride-basic, ride-smart, ride-ends, ride-herds; setup in helpers/ride.mjs.)
-import { check, finish, until, shot, sleep } from "../lib.mjs";
+import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openRide, findLake } from "../helpers/ride.mjs";
 const { browser, page, ev } = await openRide({ counted: true });
@@ -53,26 +53,28 @@ await ev((lk) => {
 }, lake);
 await sleep(600);
 
-// ---- trot, gallop, turn
+// ---- trot, gallop, turn: held in sim seconds at the debug time scale 4 (__levi.timeScale: the same steps, faster)
+await ev(() => window.__levi.timeScale(4));
 await page.keyboard.down("KeyW");
-await sleep(3000);
+await simWait(page, 3);
 r = await rd();
 check(r.riding && Math.abs(r.v - 4.5) < 0.3 && r.speed > 4, `W: a trot (${r.v?.toFixed(2)} m/s)`);
 check(await ev(() => (window.__leviNet.mountBits?.() & 0xf00000) === 0x500000), "the wire carries the mount code (vcol, walk mode)");
 await page.keyboard.down("ShiftLeft");
-await sleep(5000);
+await simWait(page, 5);
 r = await rd();
 check(r.riding && r.v > 9 && r.v < 17, `Shift+W: a gallop, below a snowmobile (${r.v?.toFixed(2)} m/s)`);
 await shot(page, "gallop");
 await page.keyboard.up("ShiftLeft");
-await sleep(2000);
+await simWait(page, 2);
 const y0 = (await rd()).yaw;
 await page.keyboard.down("KeyD");
-await sleep(2000);
+await simWait(page, 2);
 await page.keyboard.up("KeyD");
 const y1 = (await rd()).yaw;
 check(y1 < y0 - 1 && y1 > y0 - 4.5, `D turns right, slowly (${(y0 - y1).toFixed(2)} rad in 2 s)`);
 await page.keyboard.up("KeyW");
+await ev(() => window.__levi.timeScale(1));
 await until(page, () => Math.abs(window.__levi.ride.debug().v ?? 9) < 0.1, null, 6000);
 
 // ---- E means "get off" while mounted (lifts, doors, vehicles wait)

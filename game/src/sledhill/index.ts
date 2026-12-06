@@ -192,7 +192,7 @@ export class SledHill {
     if (data[0] !== this.o.net.selfId || !r || r.behind != null) return;
     // an old server relays this unchecked: only a sled we can see riding right next to ours can push us
     const rp = this.o.net.remotes.map.get(from);
-    const push = bumpPush(rp?.visible ? rp.cur : null, rp?.delay ?? 0, r.sled.x, r.sled.z, r.sled.kind, data[1], data[2]);
+    const push = bumpPush(rp?.visible ? rp.cur : null, rp?.delay ?? 0, r.sled.x, r.sled.z, Math.hypot(r.sled.vx, r.sled.vz), r.sled.kind, data[1], data[2]);
     if (!push) return;
     this.stats.bumpsHeard++;
     const last = this.bumpT.get(from);

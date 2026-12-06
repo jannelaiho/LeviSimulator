@@ -7,28 +7,34 @@ call it every frame.
 
 Create `src/<folder>/<name>.feature.ts` (for example `src/player/bear.feature.ts`). Every file matching
 `src/**/*.feature.ts` is found by `registry.ts` through Vite's `import.meta.glob`; there is no list to edit.
+A simplified sketch (the real bear has no flag and no frame hook):
 
 ```ts
 import { defineFeature } from "../features/context";
-import { BEAR_ENABLED } from "./bearFlag";
+import { BEAR_ENABLED } from "../flags";
 import { BearGlue } from "./bearGlue";
 
 declare module "../features/context" {
   interface Handles {
-    bear: BearGlue; // what mount() returns is published under the feature id
+    bear: BearGlue; // what mount() returns is published under the feature id, typed by this line
   }
 }
 
 export default defineFeature("bear", BEAR_ENABLED && {
-  after: ["wheels", "police"],
+  after: ["wheels", "brawl", "police"],
   mount(ctx) {
-    const bear = new BearGlue({ npcs: ctx.npcs, drive: ctx.drive, emote: () => ctx.get("wheels").emote });
+    const wheels = ctx.get("wheels");
+    const bear = new BearGlue({ npcs: ctx.npcs, drive: ctx.drive, getState: ctx.state, emote: () => wheels.emote });
     ctx.onFrame("afterNpcs", (f) => bear.update(f.paused ? 0 : f.dt));
     ctx.debug("bear", bear); // window.__levi.bear
     return bear;
   },
 });
 ```
+
+The real files are the best examples: `src/player/bear.feature.ts` (publishes a handle), `src/fx/banks.feature.ts`
+(frame hooks ordered with `after`), `src/player/ice.feature.ts` (prompt override), `src/things/things.feature.ts`
+(a flag that is off, menus) and `src/voice/voice.feature.ts` (a lazily loaded chunk).
 
 - **`ctx` (`AppContext` in `context.ts`)** carries the shared services: renderer, scene, camera, world, HUD,
   controls, avatar, NPCs, camera rig, vehicles, the command queue, `state()`, `push()`, `toast()` and the menus
@@ -40,8 +46,9 @@ export default defineFeature("bear", BEAR_ENABLED && {
   `net.onQuest` after another), and E / Q actions of equal priority, which tie in registration order. A
   feature that is switched off counts as done. A cycle or a name nobody provides stops the game at startup
   with the names involved, and `tests/features-unit.mjs` checks every feature file for it.
-- **Flags.** Pass `FLAG && { … }`. With the flag a constant `false` the whole spec, and the modules only it
-  imports, are left out of the production build, as before. Load a heavy feature lazily inside `mount()` with
+- **Flags.** Import the flag from `src/flags.ts` and pass `FLAG && { … }`. With the flag a constant `false`
+  the whole spec, and the modules only it imports, are left out of the production build. A `VITE_FLAGS`
+  override build (see `src/flags.ts`) turns the feature on with no other change. Load a heavy feature lazily inside `mount()` with
   `import()` and publish it later with `ctx.provide()`.
 
 ## Hooks

@@ -17,8 +17,8 @@
  *
  * Result: without skis of your own, the same stolen pair a rack gives (DriveState.skis + stats.hasSkis; Q puts them on).
  * With your own pair (rental / bought), the stolen one is carried beside it (SimState.skirob.carried, one at a time, the
- * prompts hide while you carry one): crime:fence sells it first, Hold Q (the skis action's quiet put-down) ditches it in
- * the snow, E (skirob:pickup) carries it again. "Take" also works stopped on skis; snatch / threat only on foot. Consequences: poliisi heat through
+ * prompts hide while you carry one): crime:fence sells it first, Hold Q (the skis action's quiet put-down) or its slot
+ * on the equipment wheel (the touch route) ditches it in the snow, E (skirob:pickup) carries it again. "Take" also works stopped on skis; snatch / threat only on foot. Consequences: poliisi heat through
  * the crime "heat" command (+2 per witness, max +6), bystanders panic (npcs.panic), the victim shouts and fights back or
  * flees (npcs.provoke / brawl.scare, fight2 entry points); if they knock you down while you hold their skis they take
  * them back. The victim is drawn without skis from then on; robbed slope skiers walk off on foot (their run-out walk).
@@ -39,10 +39,13 @@ import { actionById, PRIORITY, registerAction, type ContextAction } from "../pla
 import { audio } from "../audio";
 import { skiless } from "./skiless";
 import { SKIROB_ENABLED } from "../flags";
+import type { EquipSlot, Wheels } from "../player/wheels";
 
 export interface SkiRobDeps {
   npcs: NpcSystem;
   getState: () => SimState;
+  /** the equipment wheel / touch HANDS fan: ditching the carried pair has a slot there (touch has no Hold Q) */
+  wheels: Wheels;
 }
 
 type Owner = "ped" | "stander" | "queue" | "skier";
@@ -157,7 +160,7 @@ function canTake(s: SimState, onSkis = false): boolean {
 
 export function initSkiRob(d: SkiRobDeps): void {
   if (!SKIROB_ENABLED) return;
-  const { npcs, getState } = d;
+  const { npcs, getState, wheels } = d;
   const beaten = new WeakMap<Body, number>();
   const grudges: { b: Body; id: number; t: number }[] = [];
   let now = 0;
@@ -451,33 +454,40 @@ export function initSkiRob(d: SkiRobDeps): void {
     if (skisQ) {
       let hold0 = skisQ.hold,
         holdLabel0 = skisQ.holdLabel;
-      const can = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
-      const hold = (s: SimState) => {
-        const m = carriedOf(s);
-        if (!m) return;
-        const p = s.player,
-          fx = -Math.sin(p.yaw),
-          fz = -Math.cos(p.yaw);
-        const c = carryOf(s);
-        c.ground.push({
-          id: c.nextId++,
-          kind: "skis",
-          x: p.x + fx * 1.1,
-          y: p.y,
-          z: p.z + fz * 1.1,
-          yaw: p.yaw + Math.PI / 2,
-          t: s.time,
-          day: day(s),
-          stolen: m,
-        });
-        if (c.ground.length > 40) c.ground.shift();
-        setCarried(s, null);
-        toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
-      };
-      Object.defineProperty(skisQ, "hold", { configurable: true, get: () => (can(getState()) ? hold : hold0), set: (v) => (hold0 = v) });
-      Object.defineProperty(skisQ, "holdLabel", { configurable: true, get: () => (can(getState()) ? () => "" : holdLabel0), set: (v) => (holdLabel0 = v) });
+      const hold = (s: SimState) => void ditch(s);
+      Object.defineProperty(skisQ, "hold", { configurable: true, get: () => (canDitch(getState()) ? hold : hold0), set: (v) => (hold0 = v) });
+      Object.defineProperty(skisQ, "holdLabel", {
+        configurable: true,
+        get: () => (canDitch(getState()) ? () => "" : holdLabel0),
+        set: (v) => (holdLabel0 = v),
+      });
     }
   };
+
+  const canDitch = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
+  /** the carried pair goes in the snow in front of you, where E picks it up again */
+  const ditch = (s: SimState): void => {
+    const m = carriedOf(s);
+    if (!m || !canDitch(s)) return;
+    const p = s.player,
+      fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    const c = carryOf(s);
+    c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
+    if (c.ground.length > 40) c.ground.shift();
+    setCarried(s, null);
+    toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
+  };
+  // the same on the equipment wheel, the only way to do it on touch; shown only while you carry a pair
+  const NO_SLOTS: EquipSlot[] = [];
+  const ditchNow = () => ditch(getState());
+  wheels.equipExtras.push((s) => {
+    const m = carriedOf(s);
+    if (!m) return NO_SLOTS;
+    const ok = canDitch(s);
+    // "skis in the snow" in the label: the touch fan picks its icon from the words (the put-down arrow)
+    return [{ icon: "⛷️", label: "Stolen skis in the snow", sub: ok ? `ditch the ${m.label}` : "not here", group: "skis", disabled: !ok, run: ditchNow }];
+  });
 
   /** a stolen pair lying in the snow while you have your own: E carries it (sim pick-up only takes skis with none) */
   const groundPair = (s: SimState) => {

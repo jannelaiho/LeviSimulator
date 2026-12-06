@@ -10,8 +10,9 @@
 //     picks; Space in a swapped wheel is no jump; on skis (no emotes) Y leaves the equipment wheel as it is
 //   - E picks only a highlight made with the arrows: a mouse-made one is left alone (Enter still picks it)
 //   - after closing, the arrows walk again
+// With ONEWHEEL_ENABLED on, Y and I open the tabbed wheel instead (tabwheel.mjs) and this test skips.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot, skip } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -19,6 +20,8 @@ try {
   const P = watchErrors(await ctx.newPage());
   await P.routeWebSocket(/.*/, (ws) => ws.close());
   await boot(P, { query: "&lowgfx=1" });
+  if ((await P.evaluate(() => window.__levi.wheels.variant)) === "tabs")
+    await skip(browser, "ONEWHEEL_ENABLED is on: Y and I open the tabbed wheel (tabwheel.mjs)");
   await P.evaluate(() => window.__levi.commands.push({ type: "carry", cmd: { a: "drop", put: true } }));
   check(!!(await until(P, () => !!window.__levi.state.carry)), "hands state ready");
   // a full set: a beer in hand, a pack of smokes, own skis, walking on snow

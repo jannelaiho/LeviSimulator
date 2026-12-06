@@ -99,6 +99,8 @@ export class BrawlGlue {
   gunDrawn: () => boolean = () => false;
   /** (deerhit) no punches / kicks / shoves right now (riding a reindeer: main.ts) */
   busy: () => boolean = () => false;
+  /** (fighthint) performance.now() s of the last melee engagement: a swing thrown, a blow taken from a person (main.ts: controls hint) */
+  fightAt = -1e9; // (fighthint)
   /** (fight2) the camera rig (a small kick when you're hit) */
   rig: { yaw: number; pitch: number } | null = null;
   /** (fight2) held keys: seconds held (-1 = not held / already fired) */
@@ -135,6 +137,7 @@ export class BrawlGlue {
     };
     net.onHitByPlayer = (kind, nick, ax, az, weapon, attacker) => {
       if (kind !== "shot" && kind !== "throw" && !(weapon && kind !== "shove")) {
+        this.fightAt = performance.now() / 1000; // (fighthint) fists / feet from another player
         // (fight2) fists / feet: line the impact up with the wind-up we saw, then apply it (frame())
         // (the blow is relayed at once, the wind-up rides in their ~10 Hz state: it often shows up after the blow)
         const now = Date.now();
@@ -231,6 +234,7 @@ export class BrawlGlue {
     private getState: () => SimState,
   ) {
     npcs.onPlayerHit = (h) => {
+      if (h.by === "person" || h.by === "bouncer" || h.by === "patrol") this.fightAt = performance.now() / 1000; // (fighthint)
       commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text, zone: h.zone, side: h.side, move: h.move, breaksGuard: h.breaksGuard } });
       // (fight2) effects follow what the sim will decide (guard / dodge, src/sim/brawl.ts getHit)
       const s = this.getState(), b = s.brawl, p = s.player;
@@ -445,6 +449,7 @@ export class BrawlGlue {
       this.soft = plain && !remoteWarned && !!this.indoor.softOk?.(s, rid >= 0);
       if (this.soft) kind = "shove";
       if (!kick && this.hooks?.swing(kind)) return;
+      this.fightAt = performance.now() / 1000; // (fighthint)
       this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: this.stepIn(s, kind, move) } });
       return;
     }
@@ -452,6 +457,7 @@ export class BrawlGlue {
     const t = this.target(p, move === "stomp");
     if (t && (move !== "stomp" || t.down)) p.yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z));
     if (!kick && this.hooks?.swing(kind)) return;
+    this.fightAt = performance.now() / 1000; // (fighthint)
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: t ? this.closeGap(t.d, kind, move) : 0 } });
   }
 

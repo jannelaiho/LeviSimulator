@@ -440,6 +440,11 @@ async function main(): Promise<void> {
   const promptFade = new PromptFade(); // (prompt2)
   let promptAll = "";
   let stillSince = 0; // (prompt2) when the player last moved (ambient prompts wait for a stop)
+  // (fighthint) desktop: the melee keys on the prompt line for a few seconds when a fight starts (at most once per fight,
+  // not more often than FIGHT_HINT_GAP); a fight = a swing thrown / a blow from a person, NPCs angry at you, a bar fight
+  const FIGHT_HINT_S = 4, FIGHT_HINT_GAP = 75, FIGHT_OVER_S = 10; // (fighthint)
+  const FIGHT_HINT = "<b>F</b>: Punch · <b>V</b>: Kick · <b>G</b>: Shove · <b>Hold G</b>: Guard"; // (fighthint)
+  let fightSeen = -1e9, fightHintAt = -1e9; // (fighthint) last moment of fighting, when the hint last began
   if (import.meta.env.DEV || location.search.includes("debug")) {
     // (prompt2) tests: the full line (faded parts included) and the competing-target costs
     const w = window as unknown as Record<string, unknown>;
@@ -934,11 +939,19 @@ async function main(): Promise<void> {
     const eId = focusE()?.id ?? "E";
     const now = performance.now() / 1000;
     if (Math.hypot(p.vx, p.vz) > 0.3 || p.mode !== "walk") stillSince = now;
+    // (fighthint) a new fight (none for FIGHT_OVER_S before): show the fight keys once, unless riding / driving / in a menu
+    const fightOk = (p.mode === "walk" || p.mode === "ski" || (p.mode === "inside" && brawl.indoorOk)) && !brawl.busy() && !drive.driving(state) && !menu.isOpen && !phone.isOpen && !help.isOpen && !map.isOpen; // (fighthint)
+    if (brawl.fightAt > now - 1 || npcs.angryCount > 0 || interiors.fight.fighting) { // (fighthint)
+      if (now - fightSeen > FIGHT_OVER_S && now - fightHintAt > FIGHT_HINT_GAP && fightOk) fightHintAt = now;
+      fightSeen = now;
+    }
+    const fightHint = fightOk && now - fightHintAt < FIGHT_HINT_S ? FIGHT_HINT : ""; // (fighthint)
     return promptFade.compose([
       { id: eId, html: parts[0], standing: isStandingE(eId, parts[0]) || isAmbientE(eId), ambient: isAmbientE(eId) },
       { id: "Q:" + (currentAction("Q", state)?.id ?? ""), html: parts[1], standing: true },
       { id: "info", html: parts[2], standing: /^riding with/.test(parts[2]) },
       { id: "lift:ff", html: parts[3] ?? "", standing: true },
+      { id: "fight", html: fightHint, standing: false }, // (fighthint)
     ], now, now - stillSince);
   };
 

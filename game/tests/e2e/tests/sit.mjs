@@ -135,12 +135,18 @@ const npcSlots = (P) =>
       .filter((q) => q.phase === 2)
       .map((q) => q.slot),
   );
-const bench2 = await A.evaluate(() => {
-  const p = window.__levi.state.player;
-  const l = window.__seats.seatsNear(p.x, p.z, 400).filter((s) => /^b\d/.test(s.key) && window.__seats.slotsOf(s) === 2);
-  l.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-  return l[0] ? { ...l[0] } : null;
-});
+// B is still standing in front of the first bench: within 2.6 m (social/give.ts GIVE_RANGE) B would rightly be A's E
+// ("Give something to B"), so the NPC bench is one with nobody else in front of it
+const bench2 = await A.evaluate(
+  (other) => {
+    const p = window.__levi.state.player;
+    const clear = (s) => Math.hypot(s.x - other.x, s.z - other.z) > 6;
+    const l = window.__seats.seatsNear(p.x, p.z, 400).filter((s) => /^b\d/.test(s.key) && window.__seats.slotsOf(s) === 2 && clear(s));
+    l.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    return l[0] ? { ...l[0] } : null;
+  },
+  await B.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z })),
+);
 if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const fx = -Math.sin(bench2.yaw),
     fz = -Math.cos(bench2.yaw);
@@ -154,7 +160,7 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   await A.waitForTimeout(600);
   const f = await A.evaluate(() => window.__sit.find(window.__levi.state)?.key ?? null);
   check(f === `${bench2.key}:1`, `"Sit down" offers the free half, not the NPC's (${f})`);
-  check(/Sit down/.test(await prompt(A)), `at the free half "Sit down" is the E action (${JSON.stringify(await prompt(A))})`);
+  check(/^E: Sit down/.test(await prompt(A)), `at the free half "Sit down" is the E action (${JSON.stringify(await prompt(A))})`);
   check(!(await npcSlots(B)).includes(k0), "B does not have A's NPC (pedestrians are per client)");
   await A.keyboard.press("KeyE");
   check((await until(A, () => window.__levi.state.player.bench?.key, null, 4000)) === `${bench2.key}:1`, "A sits down next to the NPC");

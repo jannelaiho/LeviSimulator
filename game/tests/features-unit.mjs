@@ -166,6 +166,20 @@ for (const f of files) {
   for (const m of src.matchAll(/after: \[([^\]]*)\]/g)) for (const a of m[1].matchAll(/"(\w+)"/g)) afters.push([path.relative(ROOT, f), a[1]]);
 }
 for (const id of ids.keys()) ok(!published.has(id), `main.ts does not also publish feature id "${id}"`);
+// ctx.get() at mount time only works for names in the feature's own `after` (the one before `mount(`, not a
+// hook's). Code after the first `.then(` runs later, once a lazily loaded chunk arrives, so it is not counted.
+const unlisted = [];
+for (const f of files) {
+  const src = fs.readFileSync(f, "utf8");
+  const mountAt = src.indexOf("mount(");
+  if (mountAt < 0) continue;
+  const spec = /after: \[([^\]]*)\]/.exec(src.slice(0, mountAt));
+  const listed = new Set(spec ? [...spec[1].matchAll(/"(\w+)"/g)].map((m) => m[1]) : []);
+  const thenAt = src.indexOf(".then(", mountAt);
+  const body = src.slice(mountAt, thenAt < 0 ? src.length : thenAt);
+  for (const m of body.matchAll(/ctx\.get\("(\w+)"\)/g)) if (!listed.has(m[1])) unlisted.push(`${path.relative(ROOT, f)} → ${m[1]}`);
+}
+ok(unlisted.length === 0, `every ctx.get() at mount time names something in the feature's \`after\`${unlisted.length ? ": " + unlisted.join(", ") : ""}`);
 const unknown = afters.filter(([, a]) => !ids.has(a) && !published.has(a));
 ok(unknown.length === 0, `every \`after\` in ${files.length} feature files names a feature or a published system${unknown.length ? ": " + unknown.map(([f, a]) => `${f} → ${a}`).join(", ") : ""}`);
 

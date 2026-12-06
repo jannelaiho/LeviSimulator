@@ -1,0 +1,82 @@
+// Node unit checks for the e2e impact map (tests/e2e/covers.json) and the picker that reads it (tests/e2e/affected.mjs):
+// every e2e script has an entry and every entry a script and a job in run.sh, every mapped path exists, every flag
+// named exists in src/flags.ts, and a few changes pick the tests they should. Keeps the map from rotting silently.
+//   node tests/covers-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+import fs from "node:fs";
+import path from "node:path";
+import { affected, loadMap } from "./e2e/affected.mjs";
+
+const game = new URL("..", import.meta.url).pathname;
+const repo = path.join(game, "..");
+const map = loadMap();
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+// ---- the map against the files
+const scripts = fs.readdirSync(path.join(game, "tests/e2e/tests")).filter((f) => f.endsWith(".mjs"));
+const entries = Object.entries(map.tests);
+const mapped = entries.map(([, t]) => t.script);
+const noEntry = scripts.filter((s) => !mapped.includes(s));
+ok(noEntry.length === 0, `every e2e script has an entry in covers.json (missing: ${noEntry.join(" ") || "none"})`);
+const twice = mapped.filter((s, i) => mapped.indexOf(s) !== i);
+ok(twice.length === 0, `no script is mapped twice (${twice.join(" ") || "none"})`);
+const noScript = entries.filter(([, t]) => !scripts.includes(t.script)).map(([n]) => n);
+ok(noScript.length === 0, `every entry names a script that exists (wrong: ${noScript.join(" ") || "none"})`);
+
+// job names are what ONLY= selects: they must be run.sh's
+const runSh = fs.readFileSync(path.join(game, "tests/e2e/run.sh"), "utf8");
+const jobs = new Map([...runSh.matchAll(/^([a-z0-9-]+)\s+(?:low|full)\s+(\S+\.mjs)$/gm)].map((m) => [m[1], m[2]]));
+const wrongJob = entries.filter(([n, t]) => jobs.get(n) !== t.script).map(([n]) => n);
+ok(wrongJob.length === 0, `every entry is a run.sh job with the same script (wrong: ${wrongJob.join(" ") || "none"})`);
+const noMap = [...jobs.keys()].filter((n) => !map.tests[n]);
+ok(noMap.length === 0, `every run.sh job has an entry (missing: ${noMap.join(" ") || "none"})`);
+
+const paths = [...map.full, ...map.shared, ...entries.flatMap(([, t]) => t.covers)];
+const gone = [...new Set(paths)].filter((p) => !fs.existsSync(path.join(repo, p)) || (p.endsWith("/") && !fs.statSync(path.join(repo, p)).isDirectory()));
+ok(gone.length === 0, `every mapped path exists (gone: ${gone.join(" ") || "none"})`);
+const named = [...map.smoke, ...Object.values(map.flags).flat()];
+const unknown = named.filter((n) => !map.tests[n]);
+ok(unknown.length === 0, `the smoke set and the flag lists name known tests (unknown: ${unknown.join(" ") || "none"})`);
+const flagsTs = fs.readFileSync(path.join(game, "src/flags.ts"), "utf8");
+const noFlag = Object.keys(map.flags).filter((f) => !flagsTs.includes(`export const ${f.toUpperCase()}_ENABLED`));
+ok(noFlag.length === 0, `every flag in the map is in src/flags.ts (unknown: ${noFlag.join(" ") || "none"})`);
+
+// ---- picking
+const pick = (files, opt) => affected(files, map, opt);
+const names = (r) => [...r.tests.keys()].sort().join(" ");
+const smoke = [...map.smoke].sort().join(" ");
+
+let r = pick(["game/src/sledhill/physics.ts"]);
+ok(
+  r.full.length === 0 && ["sledhill-run", "sledhill-tube", "sledhill-flow", ...map.smoke].every((n) => r.tests.has(n)),
+  `a sled hill file picks the sled hill tests and the smoke set (${names(r)})`,
+);
+ok(!r.tests.has("pvp"), "and not unrelated tests");
+r = pick(["game/src/main.ts", "game/worker/room.ts"]);
+ok(r.full.length === 0 && names(r) === smoke, `shared files pick the smoke set only (${names(r)})`);
+r = pick(["game/tests/e2e/lib.mjs"]);
+ok(r.full.length === 1, "the e2e harness means the full suite");
+r = pick(["game/src/sim/index.ts"]);
+ok(r.full.length === 1, "the sim step means the full suite");
+r = pick(["tools/build_world.py"]);
+ok(r.full.length === 1, "the world pipeline means the full suite");
+r = pick(["README.md", "game/tests/e2e/README.md", ".claude/skills/e2e/SKILL.md", ".github/workflows/ci.yml", "game/tests/jump-unit.mjs"]);
+ok(r.full.length === 0 && r.tests.size === 0 && r.unmapped.length === 0, "documents, rules, CI and unit tests need no e2e test");
+r = pick(["game/tests/e2e/tests/conga-music.mjs"]);
+ok(r.tests.has("music"), "a changed test script picks its job (conga-music.mjs is music)");
+r = pick(["game/tests/e2e/helpers/ride.mjs"], { scripts: { "ride-basic": 'import { x } from "../helpers/ride.mjs";', sanity: "" } });
+ok(r.tests.has("ride-basic") && !r.tests.has("pvp"), "a changed helper picks the tests that import it");
+r = pick(["game/src/flags.ts"], { flags: ["join"] });
+ok(
+  ["bus-line", "bus-torch", ...map.smoke].every((n) => r.tests.has(n)) && r.full.length === 0,
+  `turning on a flag picks that feature's tests, not the full suite (${names(r)})`,
+);
+r = pick(["game/src/somewhere/new.ts"]);
+ok(r.unmapped.length === 1 && names(r) === smoke, "a file the map does not know is reported, with the smoke set");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

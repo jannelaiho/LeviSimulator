@@ -169,6 +169,18 @@ try {
     await page.mouse.click(stage.x + p.x, stage.y + p.y);
     return !!(await until(page, (n) => window.__levi.maps.big.debugState().picked === n, name));
   };
+  // the open map pauses the sim: in the air when it opens, the card says "land first" until it closes
+  const standing = await until(page, () => {
+    const p = window.__levi.state.player;
+    return p.grounded && !p.trick && !p.liftDrop;
+  });
+  check(
+    !!standing,
+    `standing on the ground before the map opens (${await page.evaluate(() => {
+      const p = window.__levi.state.player;
+      return `${p.mode}, grounded ${p.grounded}, y ${p.y.toFixed(2)} over ${window.__levi.world.heightAt(p.x, p.z).toFixed(2)}, vy ${p.vy.toFixed(2)}`;
+    })})`,
+  );
   await page.keyboard.press("KeyM");
   check(await until(page, () => window.__levi.maps.big.debugState().open), "M opens the big map again");
   await page.keyboard.press("KeyC");

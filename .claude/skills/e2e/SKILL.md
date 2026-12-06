@@ -19,7 +19,7 @@ All commands run from `game/` in the checkout or worktree of the branch under te
 - **Full suite** only for a large change (a release that turns on flagged features, a protocol change, a
   change to shared code such as `main.ts`, the sim tick or ground height) or when asked.
 
-A test whose feature flag is off prints `SKIP` and passes; that is not coverage. Say so in the report. To
+A test whose feature flag is off prints `SKIP` and is counted as skipped, not passed; that is not coverage. Say so in the report. To
 cover a held-back feature, build with its flag switched on: `VITE_FLAGS=<name> npm run build` (names and
 defaults in `src/flags.ts`; see "Held-back features" in `tests/e2e/README.md`). Never edit `src/flags.ts` for a test.
 The local Worker keeps the defaults, so the server half of `join`, `achievements`, `daily` (accepted leaderboards)
@@ -51,7 +51,7 @@ ONLY="sanity|ios|touch|feed|social|police" npm run test:e2e -- http://127.0.0.1:
   `sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:8787 3`. One-off look scripts go through it too.
 - The last argument is the number of parallel browsers. Use 2 or 3 on a shared or busy machine. More is not
   faster once the machine is loaded, and load is the main cause of false failures.
-- The run ends with `SUITE OK` or `SUITE FAILED: …`. Per-test logs are in `tests/e2e/out/<test>.log`,
+- The run ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` or `SUITE FAILED: tests: …`. Per-test logs are in `tests/e2e/out/<test>.log`,
   screenshots in `tests/e2e/out/shots/`.
 - On macOS the browsers render on the GPU. Elsewhere they render in software, several times slower: raise
   `E2E_SLOW` rather than editing timeouts.

@@ -16,7 +16,7 @@ not use them, and do not use `gh pr merge`. Merge by fast-forward so the commits
 ```sh
 git fetch origin
 git rebase origin/main                       # on the pull request's branch, in its worktree
-# type-check again if the rebase changed anything
+# type-check again if the rebase changed anything; e2e only if it brought in the same area
 git push --force-with-lease origin <branch>
 gh pr checks <number> --watch                # wait for CI on the rebased commit
 git log --format='%ae %ce %s' origin/main..HEAD    # every line: the contributor's own address, no AI attribution
@@ -25,7 +25,9 @@ git push origin --delete <branch>
 git worktree remove <path> && git branch -D <branch>
 ```
 
-- CI must be green on the exact commit you push to `main`.
+- CI must be green on the exact commit you push to `main`. A pull request made only of documents and agent
+  rules (`*.md`, `.claude/`, `docs/`) starts no CI run: `gh pr checks` reports no checks, and that is expected.
+  Check that the diff really is only such files, then merge it without waiting.
 - A pull request that changes code needs an independent review (a pull request review whose summary says
   **no blocking findings**) for the commit being merged (the `review` skill). A rebase that changed nothing but the base does not need a new
   one; any other change after the review does. You do not review your own change.
@@ -38,8 +40,12 @@ git worktree remove <path> && git branch -D <branch>
 
 1. `main` contains what is meant to ship and nothing unfinished that is not behind a flag. List the commits
    since the last release: `git log --oneline $(gh release view --json tagName -q .tagName)..origin/main`.
-2. The checks in `CLAUDE.md` have been run on that commit: type-checks, build, unit tests, the e2e tests for
-   what changed and the smoke set (the `e2e` skill). A release that turns on flagged features gets the full suite.
+2. The checks in `CLAUDE.md` have been run on that commit, once: CI is green on it (check, type-checks,
+   build, unit tests), and the e2e tests that `npm run test:affected -- <last release tag>` picks have passed
+   (the `e2e` skill). It picks the affected tests since the last release plus the smoke set; turning on a
+   flag adds that feature's tests, not the full suite. Run the full suite instead when it prints `FULL`, or
+   when this is the first release of the day; never more than once a day otherwise. A test that failed in the
+   pool and passed alone is flaky: tell the person, with its output, and do not run it again.
 3. Write the notes to a file. One line per player-visible change, in plain language, no file names, under
    these headings in this order, leaving out any that are empty:
 

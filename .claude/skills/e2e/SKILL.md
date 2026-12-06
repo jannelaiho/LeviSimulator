@@ -1,23 +1,37 @@
 ---
 name: e2e
-description: Run the game's end-to-end browser tests for a change (the tests covering what was touched plus the smoke set), or diagnose a failing one. Use before opening a pull request, when asked to test a branch, or when an e2e test fails.
+description: Run the game's end-to-end browser tests for a change (the affected tests plus the smoke set, picked by npm run test:affected), or diagnose a failing one. Use before opening a pull request, for a release candidate, when asked to test a branch, or when an e2e test fails.
 ---
 
 # Running the end-to-end tests
 
 The tests are Playwright scripts that play the built game against a local Worker. They are heavy: each one is
-a browser running a WebGL game. Run the few that matter, once.
+a browser running a WebGL game. Run the few that matter, once per stage.
 
 All commands run from `game/` in the checkout or worktree of the branch under test.
 
 ## 1. Decide what to run
 
-- **Touched-area tests.** Search for the feature in `tests/e2e/tests/` and in the table in
-  `tests/e2e/README.md`, which says what each test checks. Tags in code comments such as `(ride)` or `(sled)`
-  match the test descriptions.
-- **Smoke set, always:** `sanity`, `ios`, `touch`, `feed`, `social`.
-- **Full suite** only for a large change (a release that turns on flagged features, a protocol change, a
-  change to shared code such as `main.ts`, the sim tick or ground height) or when asked.
+```sh
+npm run test:affected                # a branch: against origin/main
+npm run test:affected -- <last tag>  # a release candidate: gh release view --json tagName -q .tagName
+```
+
+It lists each test with the files that chose it and ends with `ONLY="…"` (the affected tests plus the smoke
+set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
+
+- **Before a pull request (T1):** its `ONLY=` value, once.
+- **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
+  after the deploy (the `release` skill).
+- **Full suite (T3):** when it prints `FULL` (the harness, the sim step or the world pipeline changed), and at
+  most once a day otherwise: with the first release of the day. Shared files such as `main.ts` or
+  `net/protocol.ts` get the smoke set, and turning on a flag gets that feature's tests; neither needs the full
+  suite.
+- **After a rebase:** run again only if the rebase brought in changes to the same area.
+- **Reviewers** do not run e2e tests.
+
+If it lists a file as "not in covers.json", add the file to the entry of the test that covers it in
+`tests/e2e/covers.json` (or leave it with the smoke set when no test covers it) and say so in the report.
 
 A test whose feature flag is off prints `SKIP` and is counted as skipped, not passed; that is not coverage. Say so in the report. To
 cover a held-back feature, build with its flag switched on: `VITE_FLAGS=<name> npm run build` (names and
@@ -43,10 +57,10 @@ npx wrangler dev --port 8787 --ip 127.0.0.1 --persist-to /tmp/levi-e2e-state &
 
 ```sh
 node tests/headers.mjs http://127.0.0.1:8787                                 # no browser, seconds
-ONLY="sanity|ios|touch|feed|social|police" npm run test:e2e -- http://127.0.0.1:8787 3
+ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:8787 3
 ```
 
-- `ONLY` is a regular expression over test names; add the touched-area tests to the smoke set.
+- `ONLY` is a regular expression over test names; leave it out for the full suite.
 - On a machine shared with other agents, run it through the gate so the whole run takes one slot:
   `sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:8787 3`. One-off look scripts go through it too.
 - The last argument is the number of parallel browsers. Use 2 or 3 on a shared or busy machine. More is not
@@ -60,11 +74,12 @@ ONLY="sanity|ios|touch|feed|social|police" npm run test:e2e -- http://127.0.0.1:
 
 1. Read its log; every check is a `PASS` or `FAIL` line, and the first `FAIL` is usually the cause of the rest.
 2. Look at its screenshots.
-3. Run it once more **alone**: `ONLY=<name> npm run test:e2e -- <base> 1`.
+3. Run it once more **alone**: `ONLY=<name> npm run test:e2e -- <base> 1`. That is the only rerun.
    - Fails alone: it is real. Either your change broke it, or your change intentionally altered what it
-     asserts. Fix the code, or update the test in the same pull request and say why.
-   - Passes alone: record it as a load failure, name it in the report, and do not retry further. Do not add
-     sleeps, retries or wider timeouts to make it pass.
+     asserts. Fix the code, or update the test in the same pull request and say why. Only now may you run it
+     three times, to tell a steady failure from an intermittent one.
+   - Passes alone: it is flaky. Report it as flaky with the failing output; it gets fixed in its own pull
+     request. Do not run it again to prove it, and do not add sleeps, retries or wider timeouts to make it pass.
 4. To find out whether a failure is yours, run the same test against a build of `main` in a worktree.
 
 Never delete or weaken a check to get a green run.
@@ -73,5 +88,5 @@ Never delete or weaken a check to get a green run.
 
 - Stop the `wrangler dev` you started (by its process id, never `pkill`), and make sure no headless browser is
   left running.
-- Report: which tests ran and why those, the pass and fail counts, each failure with its cause, which tests
-  skipped, and what the run did not cover.
+- Report: which tests ran and why those (the `test:affected` output), the pass and fail counts, each failure
+  with its cause, each flaky test with its output, which tests skipped, and what the run did not cover.

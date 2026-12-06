@@ -111,15 +111,32 @@ npm run check                # formatting and lint, as CI runs it
 npx tsc --noEmit -p .        # the client
 npx tsc -p worker --noEmit   # the Worker
 npm run build
-npm run test:unit            # every tests/*-unit.mjs, no browser
+npm run test:unit            # every tests/*-unit.mjs at once, no browser
 ```
 
 Then the end-to-end tests, which play the built game in a browser against a local server. The `e2e` skill has
 the procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has every setting and the list of tests.
 
-- **The tests that cover what you touched.** Find them by searching `tests/e2e/tests` for the feature.
-- **The smoke set:** `ONLY="sanity|ios|touch|feed|social" npm run test:e2e -- http://127.0.0.1:8787`
-- **The full suite** only for a large change or when asked.
+Testing comes in four tiers. Each stage runs its tier once:
+
+| Tier | What | When |
+|---|---|---|
+| T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on pull requests and `main`, except changes made only of documents and agent rules |
+| T1 | the affected e2e tests plus the smoke set | once, before you open the pull request |
+| T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
+| T3 | the full e2e suite | at most once a day (the first release of the day), or when the e2e harness, the sim step or the world pipeline changed |
+
+- **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
+  a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
+  or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
+- **The smoke set** is `sanity|ios|touch|feed|social`. Shared files (`main.ts`, `net/index.ts`,
+  `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set only.
+- **Turning on a flag** runs that feature's tests, not the full suite.
+- **One run per stage.** Do not run tests again to show they are stable. A test that fails in the pool is run
+  once more alone. Failed in the pool and passed alone: report it as flaky with the output; it gets fixed, it
+  is not proven again. Run a test three times only when it failed alone.
+- **After a rebase,** run the e2e tests again only if the rebase brought in changes to the same area.
+  Reviewers read the code and do not run e2e tests. CI on the pushed commit is the gate for merging.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
 a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
@@ -159,8 +176,8 @@ The pull request template (`.github/pull_request_template.md`) has these heading
 ## Releases (for reference; a person runs them)
 
 `main` is released by publishing a GitHub Release tagged `vYYYY.MM.DD.N`, which triggers the deploy workflow.
-CI on pull requests and `main` type-checks and builds, and never deploys. Release notes are grouped as
-Features, Fixes, Technical improvements and Known issues.
+CI on pull requests and `main` checks formatting and lint, type-checks, builds and runs the unit tests, and never
+deploys. Release notes are grouped as Features, Fixes, Technical improvements and Known issues.
 
 ## Skills
 

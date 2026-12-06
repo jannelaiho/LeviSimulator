@@ -36,8 +36,10 @@ git fetch origin && git diff origin/main...<headRefOid>      # in a worktree of 
    - no new HUD panels, toasts or Help rows, and a touch route exists for anything reachable by key.
 3. **Tests.** Does a test cover the new behaviour? Were tests weakened, deleted or given retries and sleeps
    to pass? Do the tests the summary lists exist, and would they fail without the change?
-4. **Run what is cheap:** both type-checks and `npm run test:unit` on that commit. Run an e2e test (the `e2e`
-   skill) only when you doubt a specific claim and that test would settle it.
+4. **Read, do not rerun.** CI on the pushed commit has run the check, both type-checks, the build and the unit
+   tests; look at its result (`gh pr checks <number>`) instead of running them again. Do not run e2e tests: the
+   author's run is in the summary. Check that it ran what `npm run test:affected` picks for the change, and
+   call it a finding when it did not, or when a flaky test is reported without its output.
 5. **The summary.** Is "Not verified" honest and complete given what you now know? Are screenshots present
    for visible changes? Do the release-note lines match what the change does?
 

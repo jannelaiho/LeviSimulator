@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit",
     "test:unit": "for t in tests/*-unit.mjs; do node \"$t\" || exit 1; done",
     "test:e2e": "sh tests/e2e/run.sh",
+    "test:affected": "sh tests/e2e/affected.sh",
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check": "biome ci ."

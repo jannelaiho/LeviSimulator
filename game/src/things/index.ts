@@ -529,7 +529,7 @@ export class ThingsGlue {
             w: "shovel",
             key: `things:shovel:${q.id}`,
             respawn: 240,
-            text: 'You "borrow" a snow shovel. Driveways pay €14 a go, they say. LMB: swing it.',
+            text: 'You "borrow" a snow shovel. Driveways pay €14 a go, they say.',
           },
         });
         owner(s, c, "borrowing a neighbour's shovel", 0.25);

@@ -1,0 +1,279 @@
+// Node unit checks for the polttarit group's round of the village bars (src/events/barWalk.ts): the group keeps to
+// the roads and out of buildings, the whole file and not only the groom in front. First a made-up street that
+// squeezes between two buildings (a member offset to the side would touch a wall), then the real round, built from
+// public/world as the game builds it at load, walked through in steps of 0.05 game minutes.
+//   node tests/barwalk-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
+// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+
+const ctx2d = () =>
+  new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+        return () => {};
+      },
+      set(t, k, v) {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+const noop = () => {};
+globalThis.document = {
+  createElement: (n) =>
+    n === "canvas"
+      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+      : { style: {}, appendChild: noop, addEventListener: noop },
+  querySelector: () => null,
+  body: { appendChild: noop },
+  addEventListener: noop,
+};
+globalThis.window = globalThis;
+globalThis.addEventListener = noop;
+globalThis.removeEventListener = noop;
+globalThis.requestAnimationFrame = () => 0;
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.screen = { width: 1920, height: 1080 };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.Image = class {};
+
+const out = await build({
+  stdin: {
+    contents: `
+export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
+export { WorldQueries } from "./src/world/queries.ts";
+export { GlowMap } from "./src/world/lights.ts";
+export { Town } from "./src/world/town.ts";
+export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
+export { Yards } from "./src/world/yards.ts";
+export { RoadSurface } from "./src/world/roads.ts";
+export { SlopeJumps } from "./src/world/slopeJumps.ts";
+export { Props } from "./src/world/props.ts";
+export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
+export { KeepClear } from "./src/world/keepClear.ts";
+export { buildPlaces } from "./src/events/places.ts";
+export { barWalk, barMember, BAR_GROUP } from "./src/events/barWalk.ts";
+export { livePos, polttaritAt } from "./src/events/rules.ts";
+export { dayPlan } from "./src/events/schedule.ts";
+export { Walls } from "./src/npc/walls.ts";
+export { XC_ENABLED } from "./src/flags.ts";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+  define: { "import.meta.env": '{"DEV":false}' },
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+/** A body's radius as the NPCs collide (src/events/actors.ts pushes actors out at 0.3 m). */
+const BODY = 0.3;
+const STEP = 0.05;
+
+/**
+ * Walk the whole round once in STEP-minute steps. Returns the member samples that touch a footprint, the largest
+ * step a member makes (metres per game minute) and the number of samples.
+ */
+function walkRound(B, walls, at) {
+  const o = [0, 0, 0, 0, 0, 0];
+  const px = new Float64Array(M.BAR_GROUP),
+    pz = new Float64Array(M.BAR_GROUP);
+  const inWall = [];
+  let fastest = 0,
+    n = 0;
+  for (let t = 0; t <= B.cycle + STEP; t += STEP)
+    for (let i = 0; i < M.BAR_GROUP; i++) {
+      at(t, i, o);
+      n++;
+      if (walls.blocked(o[0], o[1], BODY) >= 0) inWall.push({ t, i, x: o[0], z: o[1] });
+      if (t > 0) fastest = Math.max(fastest, Math.hypot(o[0] - px[i], o[1] - pz[i]) / STEP);
+      px[i] = o[0];
+      pz[i] = o[1];
+    }
+  return { inWall, fastest, n };
+}
+const where = (l) =>
+  l
+    .slice(0, 4)
+    .map((s) => `member ${s.i} at ${s.x.toFixed(1)},${s.z.toFixed(1)} (${s.t.toFixed(2)} min)`)
+    .join("; ");
+
+// ---- a street squeezed between two buildings
+{
+  // a street along x at z = 0; a building on each side whose walls stand 0.8 m from the middle of the street, so a
+  // member 0.6 m to the side of the middle would be inside the wall's reach; bars at either end, off the street
+  const box = (x0, z0, x1, z1) => ({
+    points: [
+      [x0, z0],
+      [x1, z0],
+      [x1, z1],
+      [x0, z1],
+    ],
+  });
+  const world = {
+    features: {
+      buildings: [box(20, 0.8, 60, 12), box(20, -12, 60, -0.8), box(-10, 8, 0, 20), box(80, 8, 90, 20)],
+      roads: [
+        {
+          id: "r",
+          kind: "street",
+          width: 3,
+          points: [
+            [-20, 0],
+            [0, 0],
+            [20, 0],
+            [40, 0],
+            [60, 0],
+            [80, 0],
+            [100, 0],
+          ],
+        },
+      ],
+    },
+  };
+  const B = M.barWalk(world, [
+    [-5, 5],
+    [85, 5],
+  ]);
+  const walls = new M.Walls(world);
+  ok(
+    B.stops.every((s) => walls.blocked(s[0], s[1], 2) < 0),
+    `each stop is clear of the buildings (${B.stops.map((s) => s.map((v) => v.toFixed(1)).join(",")).join(" ")})`,
+  );
+  ok(
+    B.legs.every((l) => l.pts.some((p) => Math.abs(p[1]) < 0.01 && p[0] > 20 && p[0] < 60)),
+    "the way runs down the street between the buildings",
+  );
+  ok(
+    B.left[0].some((v) => v === 0) && B.right[0].some((v) => v === 0) && B.left[0].some((v) => v === 1),
+    "the file closes up to walk single file between the buildings and spreads out again",
+  );
+  const r = walkRound(B, walls, (t, i, o) => M.barMember(B, 0, t, i, o));
+  ok(
+    r.inWall.length === 0,
+    `no member touches a wall on the narrow street (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
+  );
+  ok(r.fastest < 5, `nobody jumps: fastest ${r.fastest.toFixed(2)} m per game minute`);
+}
+
+// ---- the real round
+{
+  const W = ROOT + "public/world/";
+  const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+  const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+  const hb = readFileSync(W + meta.heightFile);
+  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+  const terrain = M.buildTerrain(hf, { image: {} }, 2);
+  const q = new M.WorldQueries(f, meta.size / 2);
+  q.groundAt = (x, z) => hf.heightAt(x, z);
+  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+  const glow = new M.GlowMap(meta.size / 2, 8);
+  const lights = [];
+  const info = console.info;
+  console.info = noop;
+  // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
+  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+  if (xc)
+    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  const keepClear = new M.KeepClear();
+  keepClear.doors(town.doors, f.venues);
+  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards();
+  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
+  const world = {
+    meta,
+    features: f,
+    stats: { square: props.square },
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
+    normalAt: (x, z, o) => hf.normalAt(x, z, o),
+    pisteAt: (x, z) => q.pisteAt(x, z),
+    isOnRoad: (x, z) => q.isOnRoad(x, z),
+    collide: (p, r, fy) => {
+      let hit = q.collide(p, r, fy);
+      if (r <= 3 && M.collideDyn(p, r, fy)) {
+        q.collide(p, r, fy);
+        hit = true;
+      }
+      return hit;
+    },
+    placement: {
+      occHit: (x, z, r) => props.occ.hit(x, z, r),
+      obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
+      nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
+      roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
+      addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
+    },
+    keepClear,
+  };
+  const places = M.buildPlaces(world);
+  console.info = info;
+  const B = places.barWalk;
+  const walls = new M.Walls(world);
+  ok(B.stops.length === places.barRoute.length && B.stops.length >= 4, `a stop at each bar on the round (${B.stops.length})`);
+  ok(
+    B.legs.every((l) => l.pts.length > 3),
+    `every leg goes by road (${B.legs.map((l) => `${l.total.toFixed(0)} m`).join(", ")})`,
+  );
+  ok(
+    B.stops.every((s, i) => Math.hypot(s[0] - places.barRoute[i][0], s[1] - places.barRoute[i][1]) < 12),
+    "each stop is near its bar's door",
+  );
+  const r = walkRound(B, walls, (t, i, o) => M.barMember(B, 0, t, i, o));
+  ok(
+    r.inWall.length === 0,
+    `no member of the group inside a building over the whole round (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
+  );
+  ok(r.fastest < 5, `nobody jumps: fastest ${r.fastest.toFixed(2)} m per game minute`);
+
+  // the happenings themselves, as the game places them: the groom is where livePos says the group is
+  const o = [0, 0, 0, 0, 0, 0],
+    p = [0, 0, 0, 0];
+  let events = 0,
+    off = 0,
+    hits = 0;
+  for (let day = 1; day <= 14; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind !== "polttarit") continue;
+      events++;
+      for (let t = h.start; t < h.end; t += 0.5) {
+        M.livePos(places, h, t, p);
+        M.polttaritAt(places, h, t, 0, o);
+        if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) off++;
+        for (let i = 0; i < M.BAR_GROUP; i++) {
+          M.polttaritAt(places, h, t, i, o);
+          if (walls.blocked(o[0], o[1], BODY) >= 0) hits++;
+        }
+      }
+    }
+  ok(events > 0 && off === 0, `the group's live position is the groom's (${events} evenings)`);
+  ok(hits === 0, `no member inside a building on any evening of two weeks${hits ? ` (${hits})` : ""}`);
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

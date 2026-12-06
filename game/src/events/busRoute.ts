@@ -11,7 +11,7 @@
  */
 import type { Pt, RoadData, RoadKind } from "../types";
 
-interface Graph {
+export interface Graph {
   x: number[];
   z: number[];
   /** per node: [neighbour, length, road width, …] */
@@ -28,7 +28,7 @@ const keyOf = (x: number, z: number) => `${Math.round(x * 2)},${Math.round(z * 2
  * anticlockwise on the map (right-hand traffic); `clockwise` turns that round, for a route that is traced
  * backwards from its end.
  */
-function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number, radius: number, oneWayLoops: boolean, clockwise = false): Graph {
+export function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number, radius: number, oneWayLoops: boolean, clockwise = false): Graph {
   const g: Graph = { x: [], z: [], adj: [], seg: [] };
   const ids = new Map<string, number>();
   const node = (x: number, z: number) => {
@@ -86,7 +86,7 @@ function nearestNode(g: Graph, x: number, z: number, max = 60): number {
 }
 
 /** Add a node at the point of the network nearest (x, z) (within `max` m), linked both ways to its segment's ends. -1 = none. */
-function attach(g: Graph, x: number, z: number, max = 45): number {
+export function attach(g: Graph, x: number, z: number, max = 45): number {
   let bd = max,
     ba = -1,
     bb = -1,
@@ -130,7 +130,7 @@ function attach(g: Graph, x: number, z: number, max = 45): number {
 }
 
 /** Dijkstra from `from`; `skip` nodes are not entered. Returns dist + prev (+ the width of the edge into each node). */
-function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Array; prev: Int32Array; wid: Float32Array } {
+export function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Array; prev: Int32Array; wid: Float32Array } {
   const n = g.x.length;
   const dist = new Float64Array(n).fill(Infinity);
   const prev = new Int32Array(n).fill(-1);
@@ -163,7 +163,7 @@ function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Ar
   return { dist, prev, wid };
 }
 
-function trace(g: Graph, r: { prev: Int32Array; wid: Float32Array }, to: number): { pts: Pt[]; wid: number[] } {
+export function trace(g: Graph, r: { prev: Int32Array; wid: Float32Array }, to: number): { pts: Pt[]; wid: number[] } {
   const pts: Pt[] = [],
     wid: number[] = [];
   for (let u = to, guard = 0; u >= 0 && guard < 5000; u = r.prev[u], guard++) {

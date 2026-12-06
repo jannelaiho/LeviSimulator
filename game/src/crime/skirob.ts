@@ -28,7 +28,7 @@ import type { NpcSystem } from "../npc";
 import type { Body, Ctx } from "../npc/common";
 import type { Look } from "../npc/rig";
 import { ROLE_LABEL } from "../npc/talk";
-import type { Command, SimState } from "../sim";
+import type { Command, SimState, Toast } from "../sim";
 import { toast } from "../sim/state";
 import { driveOf, skiLabel } from "../sim/vehicle";
 import { carryOf, REACH } from "../sim/carry";
@@ -40,6 +40,7 @@ import { audio } from "../audio";
 import { skiless } from "./skiless";
 import { addHoldVariant } from "./holdVariant";
 import { SKIROB_ENABLED } from "../flags";
+import { TOUCH } from "../ui/device";
 import type { EquipSlot, Wheels } from "../player/wheels";
 
 export interface SkiRobDeps {
@@ -47,6 +48,8 @@ export interface SkiRobDeps {
   getState: () => SimState;
   /** the equipment wheel / touch HANDS fan: ditching the carried pair has a slot there (touch has no Hold Q) */
   wheels: Wheels;
+  /** a HUD line with key caps (hud.toast) */
+  notice: (t: Toast) => void;
 }
 
 type Owner = "ped" | "stander" | "queue" | "skier";
@@ -162,7 +165,7 @@ function canTake(s: SimState, onSkis = false): boolean {
 
 export function initSkiRob(d: SkiRobDeps): void {
   if (!SKIROB_ENABLED) return;
-  const { npcs, getState, wheels } = d;
+  const { npcs, getState, wheels, notice } = d;
   const beaten = new WeakMap<Body, number>();
   const grudges: { b: Body; id: number; t: number }[] = [];
   let now = 0;
@@ -186,6 +189,7 @@ export function initSkiRob(d: SkiRobDeps): void {
     grudges.push({ b, id, t: now });
     api.victim = b;
     audio.play("steal", null, { gain: 0.7 });
+    if (carriedOf(s) && !hinted) hintDue = true;
     return m;
   };
 
@@ -217,9 +221,18 @@ export function initSkiRob(d: SkiRobDeps): void {
     }
   };
 
-  /** what to do with the pair now (after takeFrom) */
-  const hint = (s: SimState): string =>
-    carriedOf(s) ? "You carry them beside your own pair: the guy behind the shop buys skis, Hold Q ditches them." : "Q to put them on.";
+  // The first carried pair of the session gets a lesser line after the robbery's own toast: what to do with it.
+  // The worn pair needs none (the prompt line offers Q). Touch has no Hold Q: there it is the HANDS fan slot.
+  let hinted = false,
+    hintDue = false;
+  const CARRY_HINT: Toast = TOUCH
+    ? { text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or drop it from HANDS.", kind: "info", after: true }
+    : {
+        text: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold Q to drop it.",
+        html: "A stolen pair rides along beside yours: the guy behind the shop buys skis, or hold <kbd>Q</kbd> to drop it.",
+        kind: "info",
+        after: true,
+      };
 
   const giveBack = (b: Body) => {
     const q = b as B;
@@ -289,10 +302,10 @@ export function initSkiRob(d: SkiRobDeps): void {
     toast(
       s,
       kid
-        ? `You take a child's ${m.label}. They have a cartoon reindeer on them. Somewhere a ski school files a report, in triplicate. ${hint(s)}`
+        ? `You take a child's ${m.label}, cartoon reindeer and all. A ski school files a report, in triplicate.`
         : fallen
-          ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not). ${hint(s)}`
-          : `You pull the ${m.label} off the dazed ${label}. ${hint(s)}`,
+          ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not).`
+          : `You pull the ${m.label} off the dazed ${label}.`,
       kid ? "bad" : "drunk",
     );
     api.stats.took++;
@@ -311,7 +324,7 @@ export function initSkiRob(d: SkiRobDeps): void {
       const h = 12 + witnesses(b);
       npcs.provoke(b, pick(SNATCHED), 0.5);
       heat(c, h, `snatching a ${label}'s ${gear(b)}`);
-      toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it. ${hint(s)} RUN!`, "bad");
+      toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it.`, "bad");
       api.stats.snatched++;
       api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
       return;
@@ -339,8 +352,8 @@ export function initSkiRob(d: SkiRobDeps): void {
       toast(
         s,
         w
-          ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away. ${hint(s)}`
-          : `The ${label} remembers the last round and hands over the ${m.label} without a word. ${hint(s)}`,
+          ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away.`
+          : `The ${label} remembers the last round and hands over the ${m.label} without a word.`,
         "bad",
       );
       api.stats.threatened++;
@@ -504,6 +517,12 @@ export function initSkiRob(d: SkiRobDeps): void {
   npcs.extras.push((c: Ctx) => {
     now = c.time;
     if (!decorated) decorateAll(); // after the social menu decorated talk (src/social/npcs.ts)
+    // the robbery's own toast has reached the HUD (the sim's events are drained every frame): the hint queues behind it
+    if (hintDue && !getState().events.length) {
+      hintDue = false;
+      hinted = true;
+      notice(CARRY_HINT);
+    }
     for (const b of npcs.bodies) if (b.fight?.mode === "down") beaten.set(b, now);
     if (!grudges.length) return;
     const s = getState();

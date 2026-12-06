@@ -7,7 +7,7 @@
  *  - to the sim's climbing (World.climbShapes): the flights as ramps, landings and the roof walkway as tops (CK.stair),
  *    a ladder as a CK.ladder shape.
  */
-import { CK, type ClimbShape, type TopGrid } from "../sim/climbShape";
+import { CK, type ClimbShape, STAIR_ID, type TopGrid } from "../sim/climbShape";
 import { LADDER, type LadderPlan, type RoofAccess, STAIR, type StairPlan, toWorld, towerLength } from "./plan";
 
 /** a walker's body above the feet: below this is stepped over, above it is over the head (m) */
@@ -87,7 +87,7 @@ export class RoofSolids {
       if (Math.abs(sh.x - x) > ext || Math.abs(sh.z - z) > ext) continue;
       const o = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
       n++;
-      o.id = -1;
+      o.id = sh.id;
       o.x = sh.x;
       o.z = sh.z;
       o.c = sh.c;
@@ -159,7 +159,7 @@ export class RoofSolids {
   private ladder(l: LadderPlan): void {
     // the ladder: local z along the wall's outward normal
     const [x, z] = toWorld(l, 0, l.off);
-    this.put({ id: -1, x, z, c: l.nz, s: l.nx, hw: 0.4, hd: 0.06, circle: false, base: l.foot, h: l.step - l.foot, ck: CK.ladder, slick: 0, grid: null });
+    this.put({ id: STAIR_ID, x, z, c: l.nz, s: l.nx, hw: 0.4, hd: 0.06, circle: false, base: l.foot, h: l.step - l.foot, ck: CK.ladder, slick: 0, grid: null });
     // the walkway: flat from the ladder to the eave's edge, then up the roof to the ridge; a plain ladder's stays
     // flat a little way in over the edge
     const out = l.off + 0.1;
@@ -177,7 +177,7 @@ export class RoofSolids {
   private walkway(l: LadderPlan, dc: number, hn: number, yIn: number, yOut: number, base: number): void {
     const [x, z] = toWorld(l, 0, dc);
     const grid: TopGrid = { nx: 2, nz: 2, gx: 0.35, gz: hn, h: new Float32Array([yIn - base, yIn - base, yOut - base, yOut - base]) };
-    this.put({ id: -1, x, z, c: l.nz, s: l.nx, hw: 0.35, hd: hn, circle: false, base, h: Math.max(yIn, yOut) - base, ck: CK.stair, slick: 0, grid });
+    this.put({ id: STAIR_ID, x, z, c: l.nz, s: l.nx, hw: 0.35, hd: hn, circle: false, base, h: Math.max(yIn, yOut) - base, ck: CK.stair, slick: 0, grid });
   }
 
   /** a top centred at (s, d), half sizes hs along u and hn along n: flat at y, or following grid (heights above the foot) */
@@ -185,7 +185,7 @@ export class RoofSolids {
     const [x, z] = toWorld(a, s, d);
     const h = grid ? Math.max(...grid.h) : y - a.foot;
     // local z along the wall (u): c = cos yaw = uz, s = sin yaw = ux
-    this.put({ id: -1, x, z, c: a.uz, s: a.ux, hw: hn, hd: hs, circle: false, base: a.foot, h, ck, slick: 0, grid: grid ?? null });
+    this.put({ id: STAIR_ID, x, z, c: a.uz, s: a.ux, hw: hn, hd: hs, circle: false, base: a.foot, h, ck, slick: 0, grid: grid ?? null });
   }
 
   private put(sh: ClimbShape): void {

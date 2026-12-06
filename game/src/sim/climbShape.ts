@@ -29,6 +29,10 @@ export const CK = {
   ladder: 9,
 } as const;
 
+/** The id of every roof stair and ladder shape: static like -1, but a step between one and a roof or another top
+ *  counts as a new perch (it decides whether you are up on a roof). */
+export const STAIR_ID = -2;
+
 /** (climb) a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones
  *  register it with setThinSolids(owner, [x, z, SNOWMAN.r, 0, 0, …], [groundY, SNOWMAN.h, …]) (src/world/thinSolids.ts). */
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;
@@ -59,7 +63,7 @@ export function gridTop(g: TopGrid, lx: number, lz: number): number {
 }
 
 export interface ClimbShape {
-  /** -1 = static; otherwise a vehicle id (sim DriveState) or an extra id (>= 1e6): you ride along when it moves */
+  /** -1 = static (STAIR_ID: a roof stair or ladder, static too); otherwise a vehicle id (sim DriveState) or an extra id (>= 1e6): you ride along when it moves */
   id: number;
   x: number;
   z: number;

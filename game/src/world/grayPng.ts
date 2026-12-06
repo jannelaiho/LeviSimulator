@@ -35,8 +35,10 @@ export async function decodeGrayPng(bytes: Uint8Array): Promise<GrayImage> {
     height = 0;
   const idat: Uint8Array[] = [];
   let total = 0;
+  let end = false;
   for (let o = 8; o + 8 <= bytes.length; ) {
     const n = dv.getUint32(o);
+    if (o + 12 + n > bytes.length) throw new Error("PNG is cut short");
     const type = String.fromCharCode(bytes[o + 4], bytes[o + 5], bytes[o + 6], bytes[o + 7]);
     const body = bytes.subarray(o + 8, o + 8 + n);
     if (type === "IHDR") {
@@ -50,10 +52,14 @@ export async function decodeGrayPng(bytes: Uint8Array): Promise<GrayImage> {
     } else if (type === "IDAT") {
       idat.push(body);
       total += n;
-    } else if (type === "IEND") break;
+    } else if (type === "IEND") {
+      end = true;
+      break;
+    }
     o += 12 + n;
   }
   if (!width || !height) throw new Error("PNG has no header");
+  if (!end) throw new Error("PNG has no end");
   const z = new Uint8Array(total);
   for (let i = 0, o = 0; i < idat.length; o += idat[i].length, i++) z.set(idat[i], o);
   const raw = await inflate(z);
@@ -74,4 +80,18 @@ export async function decodeGrayPng(bytes: Uint8Array): Promise<GrayImage> {
     }
   }
   return { width, height, px };
+}
+
+/** Can this browser decode the PNG itself? DecompressionStream is missing before Safari 16.4 and Firefox 113. */
+export function canDecodeGrayPng(): boolean {
+  return typeof DecompressionStream === "function";
+}
+
+/**
+ * The mask's pixels: decoded from its bytes where the browser can (the same on every client), else read back from
+ * the already loaded image through a canvas (`canvas`), as before, so an older browser still loads the world. A
+ * broken file still throws in a browser that can decode it.
+ */
+export async function readGrayPng(bytes: Uint8Array, canvas: () => GrayImage): Promise<GrayImage> {
+  return canDecodeGrayPng() ? decodeGrayPng(bytes) : canvas();
 }

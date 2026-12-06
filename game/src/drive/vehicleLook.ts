@@ -111,6 +111,32 @@ export interface VShape {
   seatY?: number;
   /** (remotecar) see-through cabins only: local z (+ = rear) of the front / rear seat backs (hollowCabin seatZ / rearZ) */
   seatZ?: readonly [number, number];
+  /** car-like kinds: the side profile the body was extruded from, for things that must follow the body */
+  body?: BodyProfile;
+}
+/** Side profile of a car-like body, (z, y) pairs with front = -z, as carLike() extruded it. */
+export interface BodyProfile {
+  L: number;
+  W: number;
+  /** lower body outline, front-bottom over the bonnet and boot to rear-bottom */
+  top: readonly (readonly [number, number])[];
+  cabin: readonly (readonly [number, number])[];
+  cabinW: number;
+  /** cabin sides lean in between heights [0] and [1] by the share [2] */
+  tumble: readonly [number, number, number];
+  /** plan-view rounding of the corners (finish() opt.plan) */
+  plan: number;
+  /** mirror stalk (z, y) */
+  mirror: readonly [number, number];
+  /** windscreen base and top (z, y) */
+  screen: readonly [readonly [number, number], readonly [number, number]];
+  bumperY: number;
+  /** rear plate (y, z) */
+  plateR: readonly [number, number];
+  /** roof flat (z0, z1, y) */
+  roof: readonly [number, number, number];
+  /** a ski box on the roof: centre (x, z), length, width, top */
+  roofBox?: { x: number; z: number; len: number; w: number; top: number };
 }
 
 type P2 = [number, number];
@@ -1898,7 +1924,26 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
     const rx = -Math.atan2(dy, dz);
     const sw = s.cabinW * (1 - s.tumble[2] * 0.5) - 0.16;
     const van = kind === "van" || kind === "police";
+    const plan = van ? 0.06 : 0.1;
     out = {
+      body: {
+        L: s.L,
+        W: s.W,
+        top: s.top,
+        cabin: s.cabin,
+        cabinW: s.cabinW,
+        tumble: s.tumble,
+        plan,
+        mirror: s.mirror,
+        screen: s.screen,
+        bumperY: s.bumperY,
+        plateR: s.plateR,
+        roof: s.roof,
+        roofBox:
+          kind === "car" && Math.floor(v / N_CAR_STYLES) % 3 === 2 && v % N_CAR_STYLES !== 7
+            ? { x: v % 4 === 0 ? 0 : 0.25, z: (s.roof[0] + s.roof[1]) / 2 + 0.05, len: 1.95, w: 0.7, top: s.roof[2] + 0.43 }
+            : undefined,
+      },
       parts,
       L: s.L,
       W: s.W,

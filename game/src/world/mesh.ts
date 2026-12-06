@@ -7,6 +7,8 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 export interface Part {
   geo: THREE.BufferGeometry;
   color: THREE.Color;
+  /** multiply the flat colour by the geometry's own colour attribute (a shaded gradient baked in) */
+  vertexColors?: boolean;
 }
 
 /** Prototype = pre-merged parts with position/normal/color(/uv) and an index. */
@@ -27,12 +29,14 @@ export class Proto {
       if (!g.getAttribute("normal")) g.computeVertexNormals();
       const pa = g.getAttribute("position"),
         na = g.getAttribute("normal"),
-        ua = g.getAttribute("uv");
+        ua = g.getAttribute("uv"),
+        ca = p.vertexColors ? g.getAttribute("color") : undefined;
       const base = pos.length / 3;
       for (let i = 0; i < pa.count; i++) {
         pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
         nor.push(na.getX(i), na.getY(i), na.getZ(i));
-        col.push(p.color.r, p.color.g, p.color.b);
+        if (ca) col.push(p.color.r * ca.getX(i), p.color.g * ca.getY(i), p.color.b * ca.getZ(i));
+        else col.push(p.color.r, p.color.g, p.color.b);
         if (keepUv) uv.push(ua ? ua.getX(i) : 0, ua ? ua.getY(i) : 0);
       }
       if (g.index) for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));

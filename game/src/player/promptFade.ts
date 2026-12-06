@@ -32,8 +32,6 @@ const STANDING_E = new Set([
   "conga:stop:in",
   "crime:buskStop",
   "pee:busy",
-  // the bladder is half full: on offer everywhere outdoors, so say it and step aside ("pee:urgent" stays)
-  "pee",
   "sit:stand",
   "tours:husky",
   "shotski:leave",

@@ -18,7 +18,7 @@
  * net.onQuest), call update() each frame.
  */
 import * as THREE from "three";
-import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_SHOW, PEE_URGENT, tempC, type SimState } from "../sim";
+import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_URGENT, tempC, type SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
@@ -31,6 +31,7 @@ import { registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import type { InteriorSystem } from "../interiors";
 import { emoteFromBits, emoteToBits, PEE_EMOTE, peeDancePose } from "./emotes";
+import { PeeOffer, peeOfferLabel, peeUrgentLabel } from "./peeOffer";
 
 export interface PeeOptions {
   scene: THREE.Scene;
@@ -201,6 +202,9 @@ export class PeeGlue {
   private nextIcicle = 0;
   private burstT = 8;
   private witnessAct: PeeAct | null = null;
+  /** the early "Pee" on the prompt line: now and then, quiet in between */
+  private offer = new PeeOffer();
+  private clock = 0;
   private v3 = new THREE.Vector3();
 
   constructor(private o: PeeOptions) {
@@ -256,19 +260,18 @@ export class PeeGlue {
     this.group.add(this.dots);
 
     // E: "Pee" (on foot outdoors, once it's getting urgent-ish). Two entries: below the snowball scoop (120)
-    // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins. On desktop the
-    // first one fades like a standing control (src/player/promptFade.ts): it is on offer everywhere outdoors.
-    const urgent = (s: SimState) => bladderOf(s) >= PEE_URGENT;
+    // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins. The first one is
+    // on offer everywhere outdoors, so it shows now and then and is quiet in between (src/player/peeOffer.ts).
     registerAction({
       id: "pee",
       priority: 110,
-      label: (s) => (bladderOf(s) >= PEE_SHOW && !urgent(s) && canPee(s) ? "Pee" : null),
+      label: (s) => peeOfferLabel(s, this.offer.shown),
       run: (s, c) => void c.push({ type: "pee", ...this.witnesses(s) }),
     });
     registerAction({
       id: "pee:urgent",
       priority: 130,
-      label: (s) => (urgent(s) && canPee(s) ? "Pee" : null),
+      label: peeUrgentLabel,
       run: (s, c) => void c.push({ type: "pee", ...this.witnesses(s) }),
     });
 
@@ -369,6 +372,8 @@ export class PeeGlue {
 
   update(dt: number, s: SimState): void {
     if (!(dt > 0)) return;
+    this.clock += dt;
+    this.offer.update(s, this.clock);
     // local
     const p = s.player;
     const act = !s.interior && p.mode === "walk" ? (p.pee ?? null) : null;

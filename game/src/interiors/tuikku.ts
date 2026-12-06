@@ -187,6 +187,7 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.prop("backShelf", -W / 2 + 0.25, (cz0 + cz1) / 2, { w: cz1 - cz0 - 0.4, h: 0.9, yaw: FACE.west });
   l.prop("tkMenuBoard", -W / 2 + 0.07, (cz0 + cz1) / 2, { y: 2.05, yaw: FACE.west, w: 2.8, h: 1.25 });
   l.point("counter", cx + 1.0, (cz0 + cz1) / 2, (cz1 - cz0) / 2, "Self-service: munkki, soup, burgers, coffee");
+  l.light(cx + 0.6, 2.6, (cz0 + cz1) / 2, "#ffc890", 3.5, 8);
   l.spot(-W / 2 + 0.85, cz0 + 1.6, -H_PI, "staff", 0, "cook", { outfit: "staff" });
   l.spot(-W / 2 + 0.85, cz0 + 3.9, -H_PI, "staff", 0.3, "cashier", { outfit: "staff" });
   for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski" });
@@ -311,6 +312,8 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
 type PropFn = (c: Ctx, p: Prop) => void;
 const DARK = "#2a1a10",
   OAK = "#7a5634";
+/** the glare streaks are added to the view behind them: a dim colour keeps them a hint, not white bars */
+const GLARE = "#28323e";
 
 function menuBoardTexture(): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -377,7 +380,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
       set();
     });
   },
-  /** glass wall: slim timber mullions every ~1.2 m, a deep sill, the head beam; faint reflections on the glass */
+  /** glass wall: slim timber mullions every ~1.2 m, a deep sill, the head beam; faint glare streaks on the glass */
   tkGlassWall(c, p) {
     const b = c.b;
     const w = p.w ?? 4,
@@ -391,7 +394,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     b.box(0, y + h * 0.82, -0.01, w, 0.04, 0.05, DARK); // transom
     for (let k = 0; k < n; k++) {
       const x = -w / 2 + ((k + 0.5) * w) / n;
-      b.box(x - 0.15, y + 0.3, 0.0, 0.05, h * 0.5, 0.005, "#9fb8d8", "additive", 0, 0, 0.5);
+      b.box(x - 0.15, y + 0.3, 0.0, 0.05, h * 0.5, 0.005, GLARE, "additive", 0, 0, 0.5);
     }
     b.pop();
   },

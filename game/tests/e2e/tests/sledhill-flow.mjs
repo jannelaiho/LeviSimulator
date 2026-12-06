@@ -1,9 +1,9 @@
-// (sled) sledhill, part 4 of 5: the hill's NPCs flow for 90 game minutes (1 real s = 1 game minute, the NPCs run on
-// real time: this part is ~100 s and the longest job of the suite): runs, through the trap, no jam in the run-out,
-// loose sleds picked up.
+// (sled) sledhill, part 4 of 5: the hill's NPCs flow for 90 game minutes (1 sim s = 1 game minute), watched at the
+// debug time scale 4 (__levi.timeScale: whole extra frames, the NPCs take the same steps as at real time): runs, through
+// the trap, no jam in the run-out, loose sleds picked up.
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
 // shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
-import { check, finish, until, shot, sleep } from "../lib.mjs";
+import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
 const { browser, page, ev, tp } = await openSled({ empty: false });
@@ -25,20 +25,31 @@ await tp(700, 700); // away and back: the camera cut fills the hill (as on arriv
 await until(page, () => !window.__levi.sled.npc.list.some((s) => s.on) || null, null, 8000); // from the hill (it empties beyond 650 m)
 await sleep(500);
 await tp(112, -14);
-const n0 = await ev(() => ({ ...window.__levi.sled.npc.stats, at: window.__levi.state.time % 1440, t: performance.now() }));
+// t is sim time (ms of sim steps), not wall time: the watch runs at four times real time
+await ev(() => window.__levi.timeScale(4));
+const n0 = await ev(() => ({
+  ...window.__levi.sled.npc.stats,
+  at: window.__levi.state.time % 1440,
+  t: window.__levi.simClock.ticks * window.__levi.simClock.dt * 1000,
+}));
 let maxJam = 0,
   maxLoose = 0;
 for (let i = 0; i < 18; i++) {
-  await sleep(5000);
+  await simWait(page, 5);
   const st = await ev(() => ({ jam: window.__levi.sled.npc.stats.jamT, loose: window.__levi.sled.npc.loose.length }));
   maxJam = Math.max(maxJam, st.jam);
   maxLoose = Math.max(maxLoose, st.loose);
 }
-const n1 = await ev(() => ({ ...window.__levi.sled.npc.stats, at: window.__levi.state.time % 1440, t: performance.now() }));
+const n1 = await ev(() => ({
+  ...window.__levi.sled.npc.stats,
+  at: window.__levi.state.time % 1440,
+  t: window.__levi.simClock.ticks * window.__levi.simClock.dt * 1000,
+}));
+await ev(() => window.__levi.timeScale(1));
 console.log(
   "npc flow",
   JSON.stringify(await ev(() => window.__levi.sled.debug().npc)),
-  `maxN ${maxN}, game ${(n0.at / 60).toFixed(2)}h -> ${(n1.at / 60).toFixed(2)}h over ${((n1.t - n0.t) / 1000).toFixed(0)} real s`,
+  `maxN ${maxN}, game ${(n0.at / 60).toFixed(2)}h -> ${(n1.at / 60).toFixed(2)}h over ${((n1.t - n0.t) / 1000).toFixed(0)} sim s`,
 );
 check(
   n1.trap - n0.trap >= 5 && n1.t - n0.t >= 90000 && n0.at >= 600 && n1.at <= 900,

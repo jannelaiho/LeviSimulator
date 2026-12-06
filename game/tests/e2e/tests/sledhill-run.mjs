@@ -6,7 +6,7 @@
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
-const { browser, page, ev, sd, tp, pushOff, rideOut, upright } = await openSled();
+const { browser, page, ev, sd, tp, pushOff, rideOut, upright, fast } = await openSled();
 const prompt = () => ev(() => document.body.innerText);
 void prompt;
 
@@ -34,6 +34,7 @@ await sleep(800);
 d = await sd();
 check(d.riding && d.speed < 0.1, `E sits down at the gate, heels in (speed ${d.speed.toFixed(2)})`);
 await pushOff();
+await fast(4);
 await until(page, () => window.__levi.sled.debug().s > 40, null, 15000);
 await shot(page, "toboggan_run");
 await rideOut();

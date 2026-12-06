@@ -3,20 +3,20 @@
 // piste: the patrol warns, then fines.
 // (The parts of the old tests/sledhill.mjs: sledhill-run, sledhill-tube, sledhill-kids, sledhill-flow, sledhill-mp;
 // shared setup in helpers/sledhill.mjs. Without SLEDHILL_ENABLED every part is skipped.)
-import { check, finish, until, shot, sleep } from "../lib.mjs";
+import { check, finish, until, shot, sleep, simWait } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openSled } from "../helpers/sledhill.mjs";
-const { browser, page, ev, sd, pushOff, rideOut, emptyHill } = await openSled();
+const { browser, page, ev, sd, pushOff, rideOut, emptyHill, fast } = await openSled();
 let d;
 
 // ---- snow tube: spins (Space), on the wire with its spin
 await ev(() => window.__levi.sled.start(1, 0));
 await pushOff();
-await sleep(1200);
+await simWait(page, 1.2);
 await page.keyboard.down("Space");
-await sleep(250);
+await simWait(page, 0.25);
 await page.keyboard.up("Space");
-await sleep(100);
+await simWait(page, 0.1);
 const spin = await ev(() => {
   const r = window.__levi.sled.ride;
   return { rate: r?.sled.spinRate ?? 0, wire: window.__leviNet.sledBits?.() ?? 0 };
@@ -51,7 +51,9 @@ d = await sd();
 check(d.spills > sp0 && !d.riding, `spill counted (${d.lastSpill})`);
 check((await ev(() => window.__levi.sled.npc.loose.length)) > loose0, "the empty sled is left loose (it slides on by itself)");
 await shot(page, "spill");
+await fast(4);
 check(await until(page, () => window.__levi.state.player.mode === "walk", null, 15000), "you get up after the spill");
+await fast(1);
 
 // ---- pile-up: a sledder standing in the lane
 await emptyHill(true);
@@ -72,11 +74,15 @@ const victim = await ev(() => {
 });
 check(victim, "a sledder sits in the family lane");
 await pushOff();
+await fast(4);
 const piled = await until(page, () => window.__levi.state.player.mode === "crashed" || !window.__levi.sled.riding, null, 15000);
+await fast(1);
 const vic = await ev(() => ({ down: !!window.__victim.fight, mode: window.__levi.state.player.mode }));
 check(piled && vic.down && vic.mode === "crashed", `pile-up: the sitter is knocked over (${vic.down}) and so are you (${vic.mode})`);
 await shot(page, "pileup");
+await fast(4);
 await until(page, () => window.__levi.state.player.mode === "walk", null, 15000);
+await fast(1);
 
 // ---- a sled on a ski piste: skiers object, the patrol warns, then fines
 const piste = await ev(() => {
@@ -113,7 +119,9 @@ if (piste) {
     ),
   );
   await pushOff();
+  await fast(4);
   const warned = await until(page, () => window.__levi.sled.stats.warns > 0, null, 15000);
+  await fast(1);
   check(warned, `on a piste: the ski patrol warns you (speed ${(await sd()).speed.toFixed(1)} m/s)`);
   const money = await ev(() => window.__levi.state.stats.money);
   await ev(() => {

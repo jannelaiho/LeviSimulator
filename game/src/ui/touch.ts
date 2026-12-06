@@ -528,7 +528,8 @@ export class TouchControls {
   private placeMinimap(): void {
     const mm = document.querySelector<HTMLElement>(".minimap");
     const tl = document.querySelector<HTMLElement>(".hud-tl");
-    if (!mm || !tl) return;
+    // the reworked minimap places itself (src/maps/miniMap.ts)
+    if (!mm || !tl || mm.classList.contains("mm2")) return;
     const zoom = 0.5; // html.phone .minimap{zoom}
     const ui = tl.parentElement!.getBoundingClientRect();
     const top = `${Math.round((tl.getBoundingClientRect().bottom - ui.top + 6) / zoom)}px`;

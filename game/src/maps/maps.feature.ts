@@ -2,7 +2,7 @@
  * Wires the reworked maps (built in main.ts in place of the old ones) to the rest of the game: the target the
  * arrow follows, the map waypoint (the "Show on map" slot of src/events, cleared on arrival), other players,
  * ATMs, the teleport hotspots (src/maps/hotspots.ts, refused and recharged by src/sim/hop.ts), a teleport to
- * anywhere in debug builds, and the day and night palettes, and the debug handle
+ * anywhere in debug builds, the day and night palettes, the phone minimap's tap, and the debug handle
  * window.__levi.maps. With the flag off, none of it is built.
  */
 import { defineFeature } from "../features/context";
@@ -113,6 +113,9 @@ export default defineFeature(
         ctx.push({ type: "hop", x: h.x, z: h.z, yaw: h.yaw });
         ctx.ui.toggleMap(false);
         ctx.rig.snap();
+      };
+      mini.onTap = () => {
+        if (ctx.active() && !ctx.ui.overlayOpen()) ctx.ui.toggleMap(true);
       };
 
       // the palette follows the sky; never under an open big map, and the minimap cross-fades

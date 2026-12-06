@@ -10,7 +10,7 @@ import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
 import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
-import { TUIKKU_ENABLED } from "../flags";
+import { ROOFSTAIRS_ENABLED, TUIKKU_ENABLED } from "../flags";
 import { tuikkuSink } from "./tuikku"; // (tuikku)
 import * as LK from "./looks"; // (looks)
 
@@ -357,6 +357,8 @@ export class Town {
   lampMeshes: { poles: THREE.InstancedMesh; heads: THREE.InstancedMesh; halo: THREE.Points | null; yaw: number[] } | null = null;
   /** Street lamp positions (x, z) so props can keep clear. */
   readonly lamps: number[] = [];
+  /** Each building's drawn roof (eave lines, ridge), by building id: roof stairs and ladders meet it (src/roofstairs). */
+  readonly roofInfo = new Map<string, RoofInfo>();
   private details: DetailChunk[] = [];
   private signs: THREE.Object3D[] = [];
   // (looks) pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
@@ -736,6 +738,7 @@ export class Town {
       },
     });
     const infos: RoofInfo[] = [info];
+    if (ROOFSTAIRS_ENABLED && !this.sinking) this.roofInfo.set(bd.id, info);
 
     const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
     const cz = pts.reduce((s, p) => s + p[1], 0) / pts.length;

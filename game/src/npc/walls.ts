@@ -74,6 +74,50 @@ export class Walls {
     }
   }
 
+  /**
+   * A footprint that is not a building (roof stairs, src/roofstairs), added after load; blocked() then returns an
+   * index past the buildings for it. Load time only: it copies the per-footprint arrays.
+   */
+  addFootprint(points: readonly (readonly [number, number])[]): void {
+    const i = this.pts.length;
+    const grow = (a: Float64Array): Float64Array => {
+      const b = new Float64Array(i + 1);
+      b.set(a);
+      return b;
+    };
+    this.x0 = grow(this.x0);
+    this.z0 = grow(this.z0);
+    this.x1 = grow(this.x1);
+    this.z1 = grow(this.z1);
+    const f = new Float64Array(points.length * 2);
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (let k = 0; k < points.length; k++) {
+      const x = points[k][0],
+        z = points[k][1];
+      f[k * 2] = x;
+      f[k * 2 + 1] = z;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    this.pts.push(f);
+    this.x0[i] = x0;
+    this.z0[i] = z0;
+    this.x1[i] = x1;
+    this.z1[i] = z1;
+    for (let ix = Math.floor((x0 - MAXR) / CELL); ix <= Math.floor((x1 + MAXR) / CELL); ix++)
+      for (let iz = Math.floor((z0 - MAXR) / CELL); iz <= Math.floor((z1 + MAXR) / CELL); iz++) {
+        const k = key(ix, iz);
+        const l = this.cells.get(k);
+        if (l) l.push(i);
+        else this.cells.set(k, [i]);
+      }
+  }
+
   /** Building index whose footprint the circle overlaps (-1 = none). */
   blocked(x: number, z: number, r = 0.4): number {
     if (WALLS_DEBUG.off) return -1;

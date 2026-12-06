@@ -56,7 +56,7 @@ export interface MarkSources {
   };
   interiors: InteriorSystem;
   /** the systems other features own; each may be missing (flag off, not built yet) */
-  sources(): Omit<PointSources, "venues" | "lifts" | "fires">;
+  sources(): Omit<PointSources, "venues" | "fires">;
   minigames(): { molkky: { active: boolean }; ice: { active: boolean } } | null;
   /** x, z pairs of the quest marks showing now; returns how many */
   questMarks(out: Float32Array): number;
@@ -142,11 +142,14 @@ export class Marks {
     const src = this.o.sources();
     const fires: { id: string; x: number; z: number }[] = [];
     for (const h of heatSources()) if (FIRE_KINDS.has(h.kind)) fires.push(h);
-    const sig = `${src.machines?.length}:${src.boards?.length}:${src.huts?.length}:${!!src.toursDesk}:${src.games?.length}:${!!src.stand}:${fires.length}`;
+    // rooms add their counters to the spots as they are built: only the outdoor ones make points
+    let outdoor = 0;
+    for (const sp of src.spots ?? []) if (!sp.room) outdoor++;
+    const sig = `${outdoor}:${src.boards?.length}:${src.games?.length}:${fires.length}`;
     if (sig === this.builtFrom) return;
     this.builtFrom = sig;
     const f = this.o.world.features;
-    const pts = interactionPoints({ ...src, venues: f.venues, lifts: f.lifts, fires });
+    const pts = interactionPoints({ ...src, venues: f.venues, fires });
     const n = pts.length;
     this.ys = new Float32Array(n);
     this.use = new Uint8Array(n);

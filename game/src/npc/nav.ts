@@ -144,6 +144,7 @@ export class GridNav {
           if (this.isBlocked(nx, nz)) continue;
           if (dx && dz && (this.isBlocked(ix + dx, iz) || this.isBlocked(ix, iz + dz))) continue;
           const nk = key(nx, nz);
+          // biome-ignore lint/suspicious/noApproximativeNumericConstant: the grid diagonal cost; Math.SQRT2 would shift path costs and tie-breaks
           const ng = gc + (dx && dz ? 1.414 : 1);
           const old = g.get(nk);
           if (old !== undefined && old <= ng) continue;

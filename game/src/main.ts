@@ -698,6 +698,8 @@ async function main(): Promise<void> {
       })
     : null;
   if (ride) crime.guns.busy = () => ride.riding; // (shoot) no aiming / firing a gun from the saddle
+  if (ride) brawl.busy = () => ride.riding; // (deerhit) no punches / kicks / shoves from the saddle
+  impacts.ride = ride; // (deerhit) the ridden reindeer knocks people over (src/drive/impacts.ts ridePeople)
   // (sled) the sled hill east of Lastenmaa (src/sledhill). After ride: chains avatar.emote; sets net.sledBits, the stepSki hook
   const sledHill = SLEDHILL_ENABLED
     ? new SledHill({

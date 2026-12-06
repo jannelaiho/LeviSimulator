@@ -61,7 +61,7 @@ import { OUT as WALL, wallsOf } from "../npc/walls";
 import { mountFromWire, mountToWire } from "../net/protocol";
 import { remoteMount } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "./actions";
-import { advanceGait, astridePose, DeerFigure, newGait, saddleH, type DeerGait } from "./reindeerRidePose";
+import { advanceGait, astridePose, DeerFigure, jumpHeight, jumpTime, newGait, saddleH, type DeerGait } from "./reindeerRidePose"; // (deerhit) jumpHeight / jumpTime
 import { TOUCH } from "../ui/device";
 import { audio } from "../audio";
 
@@ -145,6 +145,10 @@ interface Ride {
   /** jumping (s into the jump), -1 = not; from where to where */
   hop: number;
   hopLen: number;
+  /** (deerhit) what the hop is (its own fence / bank hop, or the rider's jump), its top height (m), landing recovery (s) */
+  hopKind: "fence" | "bank" | "jump";
+  hopH: number;
+  landT: number;
   /** paddock reindeer: out of the paddock (Antti has charged you), shouts given, seconds pulling for home */
   out: boolean;
   outFar: boolean;
@@ -197,7 +201,7 @@ export class ReindeerRide {
   ride: Ride | null = null;
   /** thrown off: flying (after step(): the sim's fall waits until we land) */
   private air: { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number } | null = null;
-  private inp = { fwd: 0, turn: 0, gallop: false };
+  private inp = { fwd: 0, turn: 0, gallop: false, jump: false }; // (deerhit) jump: Space / JUMP pressed (one pulse)
   private remotes = new Map<number, Remote>();
   private told = false;
   private camK = 0;
@@ -211,7 +215,7 @@ export class ReindeerRide {
   /** touch: a gait held without the stick (0 stand … 3 gallop), null = the stick decides */
   touchGait: number | null = null;
   /** counters for tests */
-  readonly stats = { mounts: 0, bolts: 0, rodeos: 0, bucks: 0, throws: 0, slams: 0, rides: 0, lastDist: 0, stops: 0, swerves: 0, hops: 0, escapes: 0, ends: {} as Record<string, number> };
+  readonly stats = { mounts: 0, bolts: 0, rodeos: 0, bucks: 0, throws: 0, slams: 0, rides: 0, lastDist: 0, stops: 0, swerves: 0, hops: 0, jumps: 0, badLandings: 0, hits: 0, escapes: 0, ends: {} as Record<string, number> };
 
   constructor(private o: RideOptions) {
     this.registerActions();
@@ -419,7 +423,8 @@ export class ReindeerRide {
     this.ride = {
       ref: m.ref, kind: m.kind, name: m.name, ds: m.scale, tint: m.tint, herded: tame, x: m.x, z: m.z, yaw: m.yaw, v: 0, yawRate: 0,
       stam: 1, temper: rodeo ? 0.6 : tame ? 0 : 0.15, buckT: 0, buckAt: rodeo ? 0.5 + Math.random() * 1.2 : -1, rodeo,
-      t: 0, dist: 0, idle: 0, nopeT: 0, gait: newGait(), fig, heat: false, hop: -1, hopLen: 0.55,
+      t: 0, dist: 0, idle: 0, nopeT: 0, gait: newGait(), fig, heat: false, hop: -1, hopLen: 0.55, hopKind: "fence", hopH: 0.5, landT: 0, // (deerhit)
+     
       out: false, outFar: false, homeT: 0, px: m.x, pz: m.z, prints: 0,
     };
     this.touchGait = null;
@@ -550,6 +555,7 @@ export class ReindeerRide {
     this.inp.fwd = input.forward;
     this.inp.turn = clamp(input.right * (TOUCH ? 1.4 : 1), -1, 1);
     this.inp.gallop = input.run || (TOUCH && input.forward > 0.85);
+    if (input.jump) this.inp.jump = true; // (deerhit) Space / JUMP: the reindeer jumps (tick())
     input.forward = 0;
     input.right = 0;
     input.run = false;
@@ -570,6 +576,12 @@ export class ReindeerRide {
     const inp = this.inp;
     r.t += dt;
     r.nopeT -= dt;
+    r.landT = Math.max(0, r.landT - dt); // (deerhit)
+    if (inp.jump) {
+      // (deerhit) the rider asks for a jump: a hop at a walk, a real leap at a trot / gallop (not mid-buck, not backing up)
+      inp.jump = false;
+      if (r.hop < 0 && r.buckT <= 0 && r.landT <= 0 && r.v > -0.1 && r.stam > 0.04) this.startHop(r, "jump");
+    }
     const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
     const h0 = w.heightAt(r.x, r.z);
     const dir = r.v < -0.1 ? -1 : 1;
@@ -618,7 +630,7 @@ export class ReindeerRide {
       if (dBlock < look) {
         if (this.canJumpFence(r, dBlock, rad) && inp.fwd > 0.15) {
           if (dBlock < 0.9 + r.v * 0.2) this.startHop(r, "fence");
-        } else {
+        } else if (!(inp.fwd > 0.15 && dBlock > r.v * 0.5 + 1 && this.lowAhead(r, dBlock, rad))) { // (deerhit) a low thing ahead: it keeps going (the rider may jump it), braking only close in
           // the rider's side first, then the other; at the gallop (forced) it only swerves a little
           const side = inp.turn > 0.1 ? -1 : inp.turn < -0.1 ? 1 : this.freerSide(r, rad);
           const offs = gallop ? [0.3, 0.55] : [0.35, 0.7, 1.1, 1.5];
@@ -660,7 +672,7 @@ export class ReindeerRide {
     // ---- speed
     const dv = want - r.v;
     const acc = dv > 0 ? (r.v < TROT_V ? 2.6 : 2.0) : inp.fwd < -0.15 ? 6 : avoidRate === 0 && want < r.v - 2 && this.smart ? 8 : 3.2;
-    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt);
+    if (r.hop < 0) r.v += clamp(dv, -acc * dt, acc * dt * (r.landT > 0 ? 0.3 : 1)); // (deerhit) landing: gathers itself before speeding up
     // ---- turning: lags behind the reins, slower the faster it goes; a mind of its own (and a drunk rider's hands)
     const sp = Math.abs(r.v);
     const maxRate = sp < 0.5 ? 1.3 : sp < 2.5 ? 1.7 : sp < 6 ? 1.35 : 0.85;
@@ -674,10 +686,12 @@ export class ReindeerRide {
     if (r.hop >= 0) {
       r.hop += dt;
       const mfx = -Math.sin(r.yaw), mfz = -Math.cos(r.yaw);
+      const ox = r.x, oz = r.z; // (deerhit)
       r.x += mfx * r.v * dt;
       r.z += mfz * r.v * dt;
+      if (r.hopKind === "jump" && this.jumpTick(s, r, ox, oz)) return; // (deerhit) the rider's jump: clears what is lower than its hooves
       POS.set(r.x, 0, r.z);
-      if (r.hop > 0.6 * r.hopLen && w.collide(POS, 0.45 * r.ds)) {
+      if (r.hopKind !== "jump" && r.hop > 0.6 * r.hopLen && w.collide(POS, 0.45 * r.ds)) {
         // came down on something: a stumble, not a slam
         r.x = POS.x;
         r.z = POS.z;
@@ -687,8 +701,10 @@ export class ReindeerRide {
       if (r.hop >= r.hopLen) {
         r.hop = -1;
         POS.set(r.x, 0, r.z);
-        if (w.collide(POS, 0.55 * r.ds)) (r.x = POS.x), (r.z = POS.z);
+        const onIt = w.collide(POS, 0.55 * r.ds); // (deerhit)
+        if (onIt) (r.x = POS.x), (r.z = POS.z);
         audio.play("thump", { x: r.x, y: h0, z: r.z }, { gain: 0.35, pitch: 1.3 });
+        if (r.hopKind === "jump") this.jumpLand(s, r, onIt); // (deerhit)
       }
     } else if (Math.abs(r.v) > 0.01) {
       const mfx = -Math.sin(r.yaw), mfz = -Math.cos(r.yaw);
@@ -762,6 +778,8 @@ export class ReindeerRide {
     }
     advanceGait(r.gait, r.v, r.buckT > 0, r.idle > 4 && sp < 0.1, inp.turn, dt);
     r.gait.hop = r.hop >= 0 ? r.hop / r.hopLen : -1;
+    r.gait.hopH = r.hop >= 0 ? r.hopH : 0.5; // (deerhit)
+    r.gait.land = r.landT > 0 ? r.landT / 0.4 : 0; // (deerhit)
     this.pin(s);
   }
 
@@ -805,7 +823,7 @@ export class ReindeerRide {
     const bust = wantedOf(s).bust;
     // (freeze) right after mounting, the step's push-out (the herd standing around it, a fence, a trunk) can shove the
     // rider over 0.5 m before the first pin: that is not "put somewhere else", tick() pins the rider back
-    const pushed = r.t < 0.5 && moved <= 1.5; // a push-out is body-sized; a deliberate put (a minigame spot) is metres
+    const pushed = (r.t < 0.5 || r.hop >= 0) && moved <= 1.5; // a push-out is body-sized; a deliberate put (a minigame spot) is metres; (deerhit) mid-jump over a fence the on-foot collider pushes the pinned rider too
     const put = moved > 0.5 && !pushed;
     if (bust || this.o.busy() || p.pee || p.bench || put) {
       const text = bust ? "An officer helps you down off the reindeer. Firmly." : p.pee ? "You get off. Even you won't do that from the saddle." : put ? "" : "You hop off the reindeer.";
@@ -850,6 +868,22 @@ export class ReindeerRide {
     return look;
   }
 
+  /** (deerhit) the thing dBlock ahead is low enough for a jump at this speed (or a trot's): no wall, trunk or building */
+  private lowAhead(r: Ride, dBlock: number, rad: number): boolean {
+    const w = this.o.world;
+    const fx = -Math.sin(r.yaw), fz = -Math.cos(r.yaw);
+    const px = r.x + fx * (dBlock + 0.2), pz = r.z + fz * (dBlock + 0.2);
+    if (wallsOf(w).pushOut(px, pz, rad)) return false;
+    tqx = px;
+    tqz = pz;
+    tqr = rad;
+    tqHit = false;
+    forestRegistry.current?.eachTrunk(px, pz, rad + 0.3, trunkCb);
+    if (tqHit) return false;
+    V.set(px, 0, pz);
+    return !w.collide(V, rad, w.heightAt(px, pz) + jumpHeight(Math.max(r.v, TROT_V)) * r.ds);
+  }
+
   /** with nothing asked of the reins: the side with more room */
   private freerSide(r: Ride, rad: number): number {
     const l = this.clearAhead(r.x, r.z, r.yaw + 0.7, 6, rad), rt = this.clearAhead(r.x, r.z, r.yaw - 0.7, 6, rad);
@@ -871,12 +905,117 @@ export class ReindeerRide {
     return !this.o.world.collide(POS, rad);
   }
 
-  private startHop(r: Ride, what: "fence" | "bank"): void {
+  private startHop(r: Ride, what: "fence" | "bank" | "jump"): void {
     r.hop = 0;
+    r.hopKind = what; // (deerhit)
+    r.hopH = 0.5;
     // long enough to carry it from here to clear of the fence / over the bank at its speed
     r.hopLen = clamp((what === "fence" ? 2.6 + 0.9 + 0.2 * r.v : 2.4) / Math.max(3, r.v), 0.35, 0.8);
+    if (what === "jump") {
+      // (deerhit) the rider's jump: height and time from its speed (walk ~0.35 m, gallop ~1.15 m and ~9 m long)
+      r.hopH = jumpHeight(r.v);
+      r.hopLen = jumpTime(r.hopH);
+      r.stam = Math.max(0, r.stam - (r.v > 7 ? 0.04 : 0.01));
+      this.stats.jumps++;
+    }
     this.stats.hops++;
     audio.play("thump", { x: r.x, y: this.o.world.heightAt(r.x, r.z), z: r.z }, { gain: 0.25, pitch: 1.5 });
+  }
+
+  /**
+   * (deerhit) One step of the rider's jump. Only what is lower than its hooves right now is cleared (world.collide's
+   * feetY, as the climb / vault system stands on things): fences, benches, snow walls at the top of a gallop leap. A
+   * wall, a trunk or a building is not: a mid-air smack. Something it could never have cleared at speed = the slam
+   * (thrown, as galloping into it); a clipped low thing = a stumble that may spook it. True = the rider is off.
+   */
+  private jumpTick(s: SimState, r: Ride, ox: number, oz: number): boolean {
+    const w = this.o.world;
+    const u = Math.min(1, r.hop / r.hopLen);
+    const gy = w.heightAt(r.x, r.z);
+    const rad = 0.45 * r.ds;
+    POS.set(r.x, 0, r.z);
+    let hit = w.collide(POS, rad, gy + r.hopH * r.ds * Math.sin(Math.PI * u));
+    let tall = false;
+    if (hit) {
+      V.set(r.x, 0, r.z);
+      tall = w.collide(V, rad, gy + r.hopH * r.ds + 0.1); // too high even for the top of this jump
+      r.x = POS.x;
+      r.z = POS.z;
+    }
+    if (wallsOf(w).pushOut(r.x, r.z, rad)) {
+      hit = tall = true;
+      r.x = WALL.x;
+      r.z = WALL.z;
+    }
+    tqx = r.x;
+    tqz = r.z;
+    tqr = rad;
+    tqHit = false;
+    forestRegistry.current?.eachTrunk(r.x, r.z, rad + 0.3, trunkCb);
+    if (tqHit) {
+      hit = tall = true;
+      r.x = ox;
+      r.z = oz;
+    }
+    if (!hit) return false;
+    const sp = r.v;
+    r.hop = -1;
+    r.landT = 0.6;
+    r.v *= 0.3;
+    this.stats.badLandings++;
+    if (tall && sp > 5.5) {
+      this.stats.slams++;
+      if (this.dryRun) {
+        r.v = 0;
+        return false;
+      }
+      const mfx = -Math.sin(r.yaw), mfz = -Math.cos(r.yaw);
+      this.o.toast(pick(SLAM), "bad");
+      audio.play("thump", { x: r.x, y: gy + 1, z: r.z }, { gain: 0.8, pitch: 0.8 });
+      this.throwOff(s, mfx * sp * 0.8, mfz * sp * 0.8, 2.6, 3, "slam");
+      return true;
+    }
+    audio.play("thump", { x: r.x, y: gy + 0.5, z: r.z }, { gain: 0.6, pitch: 0.9 });
+    this.badLanding(r);
+    return false;
+  }
+
+  /** (deerhit) down from the rider's jump: a short recovery; a steep slope or landing on something may spook it */
+  private jumpLand(s: SimState, r: Ride, onIt: boolean): void {
+    const w = this.o.world;
+    r.landT = 0.4;
+    r.v *= 0.88;
+    const gx = (w.heightAt(r.x + 1, r.z) - w.heightAt(r.x - 1, r.z)) / 2, gz = (w.heightAt(r.x, r.z + 1) - w.heightAt(r.x, r.z - 1)) / 2;
+    if (!onIt && Math.hypot(gx, gz) < 0.5) return;
+    this.stats.badLandings++;
+    r.v *= 0.5;
+    r.landT = 0.7;
+    this.badLanding(r);
+    void s;
+  }
+
+  private badLanding(r: Ride): void {
+    r.temper = Math.min(1, r.temper + 0.35);
+    this.say(pick(["*stumbles*", "*snort*", "*wobbly landing*"]), r.x, r.z, 2.2 * r.ds);
+    if (!this.calm && r.buckT <= 0 && Math.random() < 0.4) this.startBuck(r); // the buck: hang on or be thrown (tick())
+  }
+
+  /** (deerhit) src/drive/impacts.ts: the ridden reindeer as a body that hits people (null = not riding); air = height of the jump now */
+  rideBody(): { x: number; z: number; yaw: number; v: number; ds: number; air: number } | null {
+    const r = this.ride;
+    if (!r || this.o.getState().player.mode !== "walk") return null;
+    const air = r.hop >= 0 ? r.hopH * r.ds * Math.sin(Math.PI * Math.min(1, r.hop / r.hopLen)) : 0;
+    return { x: r.x, z: r.z, yaw: r.yaw, v: r.v, ds: r.ds, air };
+  }
+
+  /** (deerhit) it ran into somebody (0 walk, 1 trot, 2 gallop): loses speed; at the gallop it may spook (the buck rules) */
+  struck(tier: 0 | 1 | 2): void {
+    const r = this.ride;
+    if (!r) return;
+    this.stats.hits++;
+    r.v *= tier === 2 ? 0.7 : tier === 1 ? 0.65 : 0.5;
+    if (tier > 0) r.temper = Math.min(1, r.temper + (tier === 2 ? 0.3 : 0.1));
+    if (tier === 2 && r.buckT <= 0 && r.buckAt <= 0 && !this.calm && Math.random() < 0.25) this.startBuck(r);
   }
 
   /**
@@ -1052,7 +1191,8 @@ export class ReindeerRide {
     m.px = s.x;
     m.pz = s.z;
     advanceGait(m.gait, s.speed * m.dir, code.buck, code.graze, s.steer, dt);
-    m.gait.hop = code.hop ? Math.min(0.95, (m.gait.hop < 0 ? 0 : m.gait.hop) + dt / 0.55) : -1;
+    m.gait.hopH = jumpHeight(s.speed); // (deerhit) height / time from its speed, as the rider's jump (no new wire bits)
+    m.gait.hop = code.hop ? Math.min(0.95, (m.gait.hop < 0 ? 0 : m.gait.hop) + dt / Math.max(0.35, jumpTime(m.gait.hopH))) : -1;
     const fx = -Math.sin(s.yaw), fz = -Math.cos(s.yaw);
     const w = this.o.world;
     const slope = Math.atan2(w.heightAt(s.x + fx, s.z + fz) - w.heightAt(s.x - fx, s.z - fz), 2);

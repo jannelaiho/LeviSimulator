@@ -3,27 +3,29 @@
  * main.ts calls registerBuiltinActions() once; everything here only wraps existing systems.
  *
  *   E: walkable interiors · get out of a vehicle · pick up · vehicles / skis / hop in (hold: brush / dig) ·
- *      join a happening · talk · venue doors · lifts
+ *      join a happening · talk · venue doors · lifts · lift ticket booths
  *   Q: at the wheel: horn (hold: max wipers) · drink / cigarette in hand (hold: put it down) ·
  *      skis on / off, butt-slide, get up (hold, empty hands: light a cigarette, else put the skis down)
  */
 import { buttSlope } from "../sim/commands"; // (sweepfix) Q = butt-slide on a slope without skis
 import { liftClosedReason, liftGateNote } from "../weather/runtime"; // (wx) upper lifts close in a blizzard
 import { reachable, groundLabel, drinkName, type Command, type SimState } from "../sim";
-import type { World } from "../types";
+import type { LiftData, World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { DriveSystem } from "../drive";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
-import { registerAction, PRIORITY, aimAt } from "./actions";
+import { registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
+import { interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules"; // (prompt2)
 import { stashCommand, stashLabel } from "./skiStash"; // (skistash) Hold Q: stash the skis in a rack / the snow
-import { DOOR_REACH, LIFT_REACH } from "./reach";
+import { DOOR_REACH } from "./reach";
 
 export interface BuiltinDeps {
-  world: World;
+  /** placement: where buildings stand, so a lift's entrance is not inside one */
+  world: World & { placement?: { nearBuilding(x: number, z: number, margin: number): boolean } };
   npcs: NpcSystem;
   drive: DriveSystem;
   events: EventSystem;
@@ -146,30 +148,58 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     },
   });
 
+  // a lift is boarded at its station's entrance, from the queue in front of it; tickets at the booth's window
+  const liftById = new Map<string, LiftData>();
+  const building = world.placement?.nearBuilding;
+  for (const l of world.features.lifts) {
+    liftById.set(l.id, l);
+    if (l.points.length >= 2) interactionSpots.add(liftEntrySpot(l, building && ((x, z) => building(x, z, 0.3))));
+  }
+  const liftSpots = interactionSpots.of("lift");
+  const boothSpots = interactionSpots.of("booth");
+  const liftReach = new SpotReach(() => liftSpots);
+  const boothReach = new SpotReach(() => boothSpots);
+  const liftEntry = (s: SimState): InteractionSpot | null => (onFoot(s) ? liftReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw()) : null);
+  const liftHere = (s: SimState): LiftData | null => {
+    const sp = liftEntry(s);
+    return sp ? (liftById.get(sp.ref) ?? null) : null;
+  };
+  const boothHere = (s: SimState): InteractionSpot | null =>
+    s.player.mode === "walk" ? boothReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw()) : null;
   registerAction({
     id: "lift",
     priority: PRIORITY.lift,
-    focus: "static", // (interact)
+    focus: "static",
     label: (s) => {
-      const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, LIFT_REACH) : null;
-      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null; // (wx) closing countdown / closed
+      const lift = liftHere(s);
+      return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null;
     },
-    at: (s) => {
-      // (touch3) world tag at the lift's bottom station
-      const lift = world.liftNear(s.player.x, s.player.z, LIFT_REACH);
-      return lift ? { x: lift.points[0][0], z: lift.points[0][1] } : null;
-    },
+    // the touch tag and the competing-targets rule: the station's entrance
+    at: (s) => liftEntry(s),
     run: (s, c) => {
-      const lift = world.liftNear(s.player.x, s.player.z, LIFT_REACH);
+      const lift = liftHere(s);
       if (!lift) return false;
       if (events.liftHold(s)) return;
-      const closed = liftClosedReason(lift); // (wx) blizzard on the upper fell / early season: a clear reason at the gate
+      // a blizzard on the upper fell or the early season: a clear reason at the gate
+      const closed = liftClosedReason(lift);
       if (closed) {
         s.events.push({ text: `⛔ ${closed}`, kind: "bad" });
         return;
       }
       if (!s.stats.hasLiftPass) d.openBooth(lift.name);
       else c.push({ type: "rideLift", liftId: lift.id });
+    },
+  });
+  registerAction({
+    id: "lift:booth",
+    priority: PRIORITY.door + 10,
+    focus: "static",
+    label: (s) => (boothHere(s) ? "Lift tickets · ticket booth" : null),
+    at: (s) => boothHere(s),
+    run: (s) => {
+      const sp = boothHere(s);
+      if (!sp) return false;
+      d.openBooth(sp.name);
     },
   });
 

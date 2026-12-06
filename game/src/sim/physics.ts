@@ -128,8 +128,7 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
     const cy = inp.camYaw + drift;
     const dx = -Math.sin(cy) * f + Math.cos(cy) * r;
     const dz = -Math.cos(cy) * f - Math.sin(cy) * r;
-    // crouched to jump: walking pace, no sprint
-    let speed = inp.run && !inp.aim && !p.jumpCharge ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish ((shoot) no sprint while aiming)
+    let speed = inp.run && !inp.aim ? 7.8 : 3.0; // (runfast) was 6.5: running felt sluggish ((shoot) no sprint while aiming)
     if (inp.aim) speed *= 0.45; // (shoot) careful steps with a gun shouldered
     if (inp.speedMul !== undefined) speed *= Math.max(0, Math.min(1.2, inp.speedMul)); // (conga) the line sets the pace
     if (st.energy < 15) speed *= 0.6;

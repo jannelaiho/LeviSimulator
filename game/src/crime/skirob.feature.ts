@@ -11,7 +11,7 @@ export default defineFeature(
   SKIROB_ENABLED && {
     after: ["crime", "wheels"],
     mount(ctx) {
-      initSkiRob({ npcs: ctx.npcs, getState: ctx.state, wheels: ctx.get("wheels") });
+      initSkiRob({ npcs: ctx.npcs, getState: ctx.state, wheels: ctx.get("wheels"), notice: (t) => ctx.hud.toast(t) });
     },
   },
 );

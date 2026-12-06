@@ -4,9 +4,8 @@
 //   - B walks up to each and presses E: B owns the rifle (with its rounds) and the beer; A sees them gone
 //   - A drops a shovel; A and B both press E on it at the same moment: the room gives it to exactly one of them and
 //     it is gone for both
-// Needs a build with DROPS_ENABLED (VITE_FLAGS=drops); skips otherwise.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -16,7 +15,7 @@ try {
     return boot(page, { query: "&lowgfx=1", online: true });
   }
   const [A, B] = await Promise.all([player(), player()]);
-  if (!(await A.evaluate(() => !!window.__levi.drops))) await skipFlagOff(browser, "drops");
+  if (!check(await A.evaluate(() => !!window.__levi.drops), "dropping things is on in this build")) throw new Error("no drops handle");
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other in the room");
   check(

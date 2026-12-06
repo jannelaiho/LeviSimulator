@@ -1,14 +1,15 @@
 /**
  * Emote wheel + equipment wheel (src/ui/radialWheel.ts), and the local emote state.
  *
- *   hold Y (or Tab)      emote wheel: mouse / WASD / 1–9, 0 to pick, release the key (or click) to play
+ *   hold Y (or Tab)      emote wheel: mouse / arrows or WASD (one slot per press) / 1–9, 0 to pick, release the key
+ *                        (or click, Enter, E) to play
  *   hold I (Shift+Tab)  equipment wheel: drink, smoke, weapon, hands free, phone, butt-slide, skis
  *   1–8 (wheel closed)  use that equipment slot directly (same order, clockwise from the top)
  *
  * (wheelkeys) Every slot's label is its key (1–9, then 0). A wheel with more than ten entries (the equipment wheel once
  * the pockets fill up) shows a ring of groups first (src/ui/wheelKeys.ts layoutWheel): pick a group (key / click /
- * release on it), then the entry (key / click / release / I again). Esc, Backspace or a click on the hub = back. The
- * group remembers what you last used from it; with nothing highlighted, Enter or I again repeats that.
+ * release on it / Enter), then the entry (key / click / release / I again / Enter). Esc, Backspace or a click on the
+ * hub = back. The group remembers what you last used from it; with nothing highlighted, Enter or I again repeats that.
  *
  * Emotes are cosmetic (no sim state): a pose overlay on the avatar (outdoors: Avatar.emote, indoors:
  * InteriorSystem.playerOverlay), a speech bubble, and bits in the wire state so other players see them
@@ -142,6 +143,18 @@ export class Wheels {
     return !!this.open;
   }
 
+  /** For tests (window.__levi.wheels): the ring on screen and its highlight. */
+  get info(): { open: "emote" | "equip" | null; group: string | null; labels: string[]; off: boolean[]; sel: number } {
+    const op = this.open;
+    return {
+      open: op ? op.w : null,
+      group: op ? op.grp : null,
+      labels: op ? this.shown.map((s) => s.label) : [],
+      off: op ? this.shown.map((s) => !!s.disabled) : [],
+      sel: this.wheel()?.selected ?? -1,
+    };
+  }
+
   /** The emote currently playing (0 = none). */
   get emote(): number {
     return this.cur?.id ?? 0;
@@ -167,12 +180,13 @@ export class Wheels {
       else if (code === "Escape") this.close(false);
       else if (w.digit(code) >= 0)
         this.close(true); // (wheelkeys) a group drills in (stays open), an entry is used
-      else if ((code === "Enter" || code === "NumpadEnter" || (code === op.key && !op.held && !e.repeat)) && op.grp) {
-        // (wheelkeys) I again / Enter
-        op.held = code === op.key;
+      else if (code === "Enter" || code === "NumpadEnter" || code === "KeyE" || (code === op.key && !op.held && !e.repeat && op.grp)) {
+        // Enter / E picks the highlight on any ring (a group opens); inside a group I again does too, and with nothing
+        // highlighted there they repeat what was last used from it
+        if (op.grp) op.held = code === op.key;
         if (w.selected >= 0) this.close(true);
-        else if (!this.repeatLast()) this.close(false);
-      } else w.dirKey(code, true);
+        else if (op.grp && !this.repeatLast()) this.close(false);
+      } else w.stepKey(code);
       return true; // the wheel eats every key while open (number keys never leak)
     }
     const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
@@ -192,7 +206,7 @@ export class Wheels {
       op.held = false;
       if (op.grp && w.selected < 0) return; // (wheelkeys) inside a group nothing highlighted: stays open for a key / click
       this.close(true);
-    } else w.dirKey(code, false);
+    }
   }
 
   /** Feed the frame's mouse deltas: while a wheel is open they steer it and the camera stays still. */

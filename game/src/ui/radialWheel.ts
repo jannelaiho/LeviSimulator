@@ -3,9 +3,9 @@
  *
  * The pointer is locked while playing, so selection works from raw mouse deltas (move()), not the cursor:
  * the deltas push a virtual stick around the centre and the slot under the stick's angle lights up.
- * Also: WASD / arrows (dirKey), digits 1..n (key → "commit"), or a click on a slot when the pointer is free.
- * A wheel built with `hover` (the choice wheel) follows a free cursor or a finger instead: the whole sector under
- * it lights up, and a press and release on the same sector chooses it.
+ * Also: arrows / WASD step round the ring one slot at a time (stepKey), digits 1..n (key → "commit"), or a click on
+ * a slot when the pointer is free. A wheel built with `hover` (the choice wheel) follows a free cursor or a finger
+ * instead: the whole sector under it lights up, and a press and release on the same sector chooses it.
  *
  *   const w = new RadialWheel(hud.root, "Emotes", "Y");
  *   w.open(slots);  w.move(dx, dy);  const i = w.close();   // -1 = nothing chosen
@@ -15,7 +15,7 @@
  */
 
 import { stripEmoji } from "./theme";
-import { keyIndex, slotKey } from "./wheelKeys";
+import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
 
 export interface WheelSlot {
   /** emoji / short symbol */
@@ -81,16 +81,6 @@ const STICK = 110;
 const DEAD = 24;
 /** width of a spoke between two sectors, degrees */
 const SPOKE_DEG = 0.7;
-const DIRS: Record<string, [number, number]> = {
-  KeyW: [0, -1],
-  ArrowUp: [0, -1],
-  KeyS: [0, 1],
-  ArrowDown: [0, 1],
-  KeyA: [-1, 0],
-  ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
-  ArrowRight: [1, 0],
-};
 /** pointAt(): the point is on the hub, or off the wheel */
 export const AT_HUB = -2;
 export const AT_OUTSIDE = -3;
@@ -111,10 +101,11 @@ export class RadialWheel {
   private sel = -1;
   private vx = 0;
   private vy = 0;
-  private dirs = new Set<string>();
   private g: WheelGeometry = DEFAULT_GEOMETRY;
   /** the slot a press started on (hover wheels choose on a release over the same slot) */
   private pressed = AT_OUTSIDE;
+  /** which slots are disabled, kept with the slots for stepping */
+  private off: boolean[] = [];
   /** a slot was clicked with a free pointer */
   onClick: ((i: number) => void) | null = null;
   /** the hub was clicked with a free pointer (grouped wheels: back) */
@@ -175,7 +166,6 @@ export class RadialWheel {
     this.isOpen = true;
     this.sel = -1;
     this.vx = this.vy = 0;
-    this.dirs.clear();
     this.pressed = AT_OUTSIDE;
     this.setSlots(slots);
     this.el.classList.add("show");
@@ -205,6 +195,8 @@ export class RadialWheel {
     const n = slots.length;
     const g = this.g;
     this.ringEl.style.background = `${this.spokes(n)}, var(--plate)`;
+    this.off.length = n;
+    for (let i = 0; i < n; i++) this.off[i] = !!slots[i].disabled;
     this.slotsEl.innerHTML = slots
       .map((s, i) => {
         const a = (i / n) * Math.PI * 2;
@@ -230,24 +222,16 @@ export class RadialWheel {
     this.pickFromStick();
   }
 
-  /** WASD / arrows held: point the stick that way. Returns true if the code is a direction key. */
-  dirKey(code: string, down: boolean): boolean {
-    if (!DIRS[code]) return false;
-    if (down) this.dirs.add(code);
-    else this.dirs.delete(code);
-    if (!down) return true;
-    let x = 0,
-      y = 0;
-    for (const c of this.dirs) {
-      x += DIRS[c][0];
-      y += DIRS[c][1];
-    }
-    if (x || y) {
-      const l = Math.hypot(x, y);
-      this.vx = (x / l) * STICK;
-      this.vy = (y / l) * STICK;
-      this.pickFromStick();
-    }
+  /**
+   * Arrows / WASD: move the highlight to the next enabled slot round the ring. Pointing the stick at the key's
+   * direction instead reached only the slots that happened to sit at those four (or eight) angles.
+   * Returns true if the code is a step key.
+   */
+  stepKey(code: string): boolean {
+    const d = stepDir(code);
+    if (!d) return false;
+    const i = stepSlot(this.off, this.sel, d);
+    if (i >= 0) this.select(i);
     return true;
   }
 
@@ -288,7 +272,6 @@ export class RadialWheel {
     const i = this.sel;
     this.isOpen = false;
     this.el.classList.remove("show");
-    this.dirs.clear();
     this.pressed = AT_OUTSIDE;
     return i >= 0 && !this.slots[i]?.disabled ? i : -1;
   }

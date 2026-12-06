@@ -4,7 +4,10 @@
  * tests/choicewheel-unit.mjs runs it in Node.
  */
 import { stripEmoji } from "./theme";
-import { FLAT_MAX, layoutWheel, type WheelGroup, type WheelNode } from "./wheelKeys";
+import { FLAT_MAX, layoutWheel, stepDir, type WheelGroup, type WheelNode } from "./wheelKeys";
+
+/** one stepping rule for every wheel (src/ui/wheelKeys.ts) */
+export { stepSlot } from "./wheelKeys";
 
 /** characters a wheel label may have: two lines of the slot's condensed capitals */
 export const LABEL_MAX = 22;
@@ -76,17 +79,10 @@ export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighte
     const i = (Number(d[1]) + 9) % 10;
     return i < o.slots ? { a: "pick", i } : { a: "none" };
   }
+  // the same steps as the emote and equipment wheels
+  const step = stepDir(code);
+  if (step) return { a: "step", d: step };
   switch (code) {
-    case "KeyS":
-    case "KeyD":
-    case "ArrowDown":
-    case "ArrowRight":
-      return { a: "step", d: 1 };
-    case "KeyW":
-    case "KeyA":
-    case "ArrowUp":
-    case "ArrowLeft":
-      return { a: "step", d: -1 };
     case "Enter":
     case "NumpadEnter":
       return o.highlighted ? { a: "commit" } : { a: "none" };
@@ -99,16 +95,4 @@ export function choiceKey(code: string, o: { highlighted: boolean; keyHighlighte
       return o.canBack ? { a: "back" } : { a: "none" };
   }
   return { a: "none" };
-}
-
-/** The next enabled slot from `from` in direction d (from -1 = nothing highlighted yet), or -1 if none is enabled. */
-export function stepSlot(disabled: readonly boolean[], from: number, d: 1 | -1): number {
-  const n = disabled.length;
-  if (!n) return -1;
-  let i = from < 0 ? (d > 0 ? -1 : n) : from;
-  for (let k = 0; k < n; k++) {
-    i = (i + d + n) % n;
-    if (!disabled[i]) return i;
-  }
-  return -1;
 }

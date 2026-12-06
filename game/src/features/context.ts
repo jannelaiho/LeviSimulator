@@ -4,7 +4,8 @@
  * Only types and defineFeature(): importing this costs a feature nothing at run time.
  */
 import type * as THREE from "three";
-import type { World, PisteData } from "../types";
+import type { PisteData } from "../types";
+import type { loadWorld } from "../world";
 import type { Command, SimInput, SimState, SimWorld, ToastKind } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { Hud } from "../ui/hud";
@@ -131,6 +132,9 @@ export interface UiServices {
   toggleMap(on: boolean): void;
 }
 
+/** The loaded world: map data, ground height, chunks and the drawn ground. */
+export type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
+
 /** The shared services every feature gets, plus the hooks it can register. */
 export interface AppContext {
   readonly app: HTMLElement;
@@ -138,7 +142,7 @@ export interface AppContext {
   readonly scene: THREE.Scene;
   readonly camera: THREE.PerspectiveCamera;
   readonly gfx: Graphics;
-  readonly world: World;
+  readonly world: GameWorld;
   readonly simWorld: SimWorld;
   readonly hud: Hud;
   readonly controls: Controls;

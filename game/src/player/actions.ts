@@ -75,6 +75,11 @@ export interface ContextAction {
    * roll a snowman), so neither is lost while it lasts.
    */
   ambient?: boolean;
+  /**
+   * An action on the open snow itself (scoop or roll a snowball), not about a target: it never hides a thing lying at
+   * the player's feet that ranks above it, which takes E instead.
+   */
+  ground?: boolean;
   /** (touch3) where the target stands (world / room coords, y = ground or floor if known): touch world tags (src/ui/touch.ts) */
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
   // (prompt2) r: the target's own radius (a car's half-width…): the competing-targets rule measures to its edge
@@ -167,8 +172,13 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   if (key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) {
     const real = out.filter((e) => !e.a.minor);
     const alt = out.find((e) => e.a.minor && !e.a.ambient && e.label && !e.a.raw);
-    if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
     ambientAlt = out.find((e) => e.a.ambient && e.label && !e.a.raw) ?? null;
+    // only the snow underfoot competes: the thing lying on it is what E is about
+    if (alt && real.every((e) => e.a.ground || !e.label) && alt.a.priority > real[0].a.priority) {
+      real.unshift(alt);
+      return real;
+    }
+    if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
     return real;
   }
   if (key === "E" && out.length > 1 && out[0].a.ambient && !out[0].a.hold) {

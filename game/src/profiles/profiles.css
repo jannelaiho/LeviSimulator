@@ -633,3 +633,23 @@
   font-size: 12px;
   line-height: 1.45;
 }
+/* the title's intro entry: a quiet link like "or import a code", with its key; a phone has no keyboard */
+.pf-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 2px;
+}
+.pf-intro {
+  padding: 10px 4px;
+}
+.pf-intro kbd {
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 2px 5px 0;
+  font-size: 10px;
+}
+.touch .pf-intro kbd {
+  display: none;
+}

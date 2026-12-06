@@ -39,6 +39,8 @@ export interface PlayIntroOptions {
   clock?: () => number;
   /** Debug: no sound. */
   mute?: boolean;
+  /** Watched again from the title: the seen flag stays as it was, so nothing in storage changes. */
+  replay?: boolean;
 }
 
 export const INTRO_SEEN_KEY = "introSeen";
@@ -179,10 +181,12 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       renderer.toneMappingExposure = savedExposure;
       world.setTimeOfDay(11);
       W.__introT = undefined;
-      try {
-        localStorage.setItem(INTRO_SEEN_KEY, "1");
-      } catch {
-        /* storage unavailable */
+      if (!opts.replay) {
+        try {
+          localStorage.setItem(INTRO_SEEN_KEY, "1");
+        } catch {
+          /* storage unavailable */
+        }
       }
       const a = audio;
       audio = null;

@@ -1,6 +1,7 @@
 // Node unit checks for the ski bus coaches (src/bus/line.ts) through slow frames and stalls: they move by the
 // shared clock, so after a 2 s or a 30 s gap every coach is where the timetable has it; a player standing in the
-// lane is not jumped through; a rider who wanted off at a stop passed in the gap gets off there.
+// lane is not jumped through; a rider who wanted off at a stop passed in the gap gets off there. And riders sit
+// on seats of their own, the same seats on every client.
 //   node tests/busline-stall-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // Bundled in memory with esbuild; the modules that need the browser game around them are stubbed.
 import { build } from "esbuild";
@@ -14,7 +15,7 @@ const STUB = {
 };
 const out = await build({
   stdin: {
-    contents: `export * from "./src/bus/line.ts"; export { timetable, pathAt } from "./src/bus/route.ts";`,
+    contents: `export * from "./src/bus/line.ts"; export { timetable, pathAt } from "./src/bus/route.ts"; export { JOIN_TAG, JK } from "./src/bus/wire.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -35,7 +36,7 @@ const out = await build({
   ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { BusLine, timetable, pathAt } = M;
+const { BusLine, timetable, pathAt, JOIN_TAG, JK } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -156,6 +157,37 @@ if (found) {
   ok(bus.ride === null, "the rider is off the coach after a long gap");
   const d = Math.hypot(s.player.x - firstAfter.wx, s.player.z - firstAfter.wz);
   ok(d < 1, `at the first stop the coach passed (${firstAfter.name}, ${d.toFixed(1)} m from where people wait)`);
+}
+
+// seats: three players whose ids point at the same seat (1, 15 and 29 of 14 seats), each seen from each client
+{
+  const c0 = bus.coaches[0];
+  const ids = [1, 15, 29];
+  const seats = {};
+  for (const me of ids) {
+    const map = new Map();
+    for (const id of ids) if (id !== me) map.set(id, { id, cur: { x: c0.x + 1, z: c0.z, vcol: JOIN_TAG | JK.bus } });
+    const view = new BusLine({
+      world,
+      npcs: { ...npcs, traffic: { ...npcs.traffic, props: [] } },
+      net: { selfId: me, client: { isOnline: false }, remotes: { map } },
+      getState: () => s,
+      toast() {},
+      tour: null,
+    });
+    view.clock = () => T;
+    view.update(1 / 60, s);
+    const vc = view.coaches[0];
+    for (const r of map.values()) r.cur = { x: vc.x + 1, z: vc.z, vcol: JOIN_TAG | JK.bus };
+    view.ride = { ci: 0, seat: 0, want: false, slept: false, lastDoor: -1, bx: 0, bz: 0, t: 0 };
+    seats[me] = ids.map((id) => view.seatOf(id, vc)).join();
+  }
+  const all = Object.values(seats);
+  ok(new Set(all[0].split(",")).size === 3, `three riders, three seats (${all[0]})`);
+  ok(
+    all.every((v) => v === all[0]),
+    `every client seats them alike (${all.join(" | ")})`,
+  );
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

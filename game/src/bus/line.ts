@@ -129,6 +129,7 @@ function seatLocal(i: number, coach: boolean, out: number[]): number[] {
   return out;
 }
 const _seat = [0, 0];
+const byId = (a: number, b: number) => a - b;
 const SEATS = 14;
 /** a remote passenger this close to one of our coaches (m) is drawn on its seat: a late sender trails the coach */
 const SEAT_SNAP = 25;
@@ -178,7 +179,7 @@ export class BusLine {
       if (d < bd) (bd = d), (best = c);
     }
     if (!best) return;
-    seatLocal(id % SEATS, false, _seat);
+    seatLocal(this.seatOf(id, best), false, _seat);
     const a = _seat[0],
       b = _seat[1],
       yaw = best.yaw;
@@ -190,6 +191,34 @@ export class BusLine {
     s.z = best.z + fz * a + rz * b;
     s.yaw = yaw;
   }
+
+  /**
+   * The seat of rider `id` on coach c. Every player riding it (the other players near it, and us when we ride it)
+   * takes the seat their id points at, in id order, or the next free one after it: every client sees the same
+   * riders and so seats them alike, and nobody is drawn in someone's lap.
+   */
+  private seatOf(id: number, c: Coach): number {
+    const ids = this._ids;
+    ids.length = 0;
+    ids.push(id);
+    const self = this.o.net?.selfId ?? 0;
+    if (self !== id && this.ride && this.coaches[this.ride.ci] === c) ids.push(self);
+    for (const r of this.o.net?.remotes.map.values() ?? []) {
+      const q = r.cur;
+      if (r.id === id || !q || (q.vcol & JOIN_TAG_MASK) !== JOIN_TAG || (q.vcol & 15) !== JK.bus) continue;
+      if (Math.hypot(q.x - c.x, q.z - c.z) < SEAT_SNAP) ids.push(r.id);
+    }
+    ids.sort(byId);
+    let used = 0;
+    for (const k of ids) {
+      let seat = k % SEATS;
+      for (let n = 0; n < SEATS && used & (1 << seat); n++) seat = (seat + 1) % SEATS;
+      used |= 1 << seat;
+      if (k === id) return seat;
+    }
+    return id % SEATS;
+  }
+  private readonly _ids: number[] = [];
 
   // ------------------------------------------------------------------ line
   private build(): void {
@@ -623,6 +652,8 @@ export class BusLine {
     } else {
       const c = this.coaches[r.ci];
       ({ x: cx, y: cy, z: cz, yaw } = c);
+      // another rider who boarded can move us along by a seat: the same on every client
+      r.seat = this.seatOf(this.o.net?.selfId ?? 0, c);
       // the coach went past the stop we wanted while a gap was skipped: we got off there, as the timetable has it
       if (c.skipped >= 0) {
         const st = this.route!.stops[c.skipped];
@@ -695,10 +726,15 @@ export class BusLine {
     const t = ci < 0 ? this.tourCoach() : null;
     if (ci >= 0 ? this.coaches[ci].door < 0 : !t) return void this.o.toast("The doors close in your face. Next one.", "info");
     const c = ci >= 0 ? this.coaches[ci] : t!;
-    if (ci >= 0) this.coaches[ci].skipped = -1;
-    const taken = this.takenSeats(c.x, c.z);
-    let seat = Math.floor(Math.random() * SEATS);
-    for (let k = 0; k < SEATS && taken.has(seat); k++) seat = (seat + 1) % SEATS;
+    let seat: number;
+    if (ci >= 0) {
+      this.coaches[ci].skipped = -1;
+      seat = this.seatOf(this.o.net?.selfId ?? 0, this.coaches[ci]);
+    } else {
+      const taken = this.takenSeats(c.x, c.z);
+      seat = Math.floor(Math.random() * SEATS);
+      for (let k = 0; k < SEATS && taken.has(seat); k++) seat = (seat + 1) % SEATS;
+    }
     this.ride = { ci, seat, want: false, slept: false, lastDoor: ci >= 0 ? this.coaches[ci].door : -1, bx: c.x, bz: c.z, t: 0 };
     this.stats.boarded++;
     if (ci < 0) {

@@ -782,7 +782,12 @@ async function main(): Promise<void> {
   });
   phone.together = (el) => social.fillPhone(el); // (social)
   // (notif) phone notifications (src/ui/notif.ts): banner + badges + the list on the phone's home screen
-  const notifier = new Notifier({ hudRoot: hud.root, open: (app, item) => phone.openAt(app, item), phoneOpen: () => phone.isOpen });
+  const notifier = new Notifier({
+    hudRoot: hud.root,
+    open: (app, item) => phone.openAt(app, item),
+    phoneOpen: () => phone.isOpen,
+    covered: () => overlayOpen() || wheels.isOpen,
+  });
   phone.homeExtra = (scr) => notifier.fillHome(scr); // (notif)
   phone.notifKey = () => notifier.openKey(); // (notif)
   phone.onShow = (app) => notifier.seen(app); // (notif)

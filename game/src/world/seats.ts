@@ -118,8 +118,9 @@ export function slotAt(s: SeatSpot, i: number, out: { x: number; z: number } = {
 
 /** Height of the seat's surface above `ground`, the ground height (World.heightAt) under a slot's hip point. */
 export const slotHeight = (s: SeatSpot, ground: number): number => (s.flat ? s.y + s.h - ground : s.h);
-/** Can somebody sit at this height above the ground (feet on the ground, not crouching on a kerb)? */
-export const sittable = (h: number): boolean => h >= SEAT_H_MIN && h <= SEAT_H_MAX;
+/** Can somebody sit at this height above the ground (feet on the ground, not crouching on a kerb)? A seat at a limit
+ * counts: its height comes out of a subtraction, a hair over or under. */
+export const sittable = (h: number): boolean => h >= SEAT_H_MIN - 1e-6 && h <= SEAT_H_MAX + 1e-6;
 
 const tmp: SeatSpot[] = [];
 const _slot = { x: 0, z: 0 };

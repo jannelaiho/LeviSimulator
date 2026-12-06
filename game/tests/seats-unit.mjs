@@ -270,6 +270,16 @@ for (const [k, e] of [...families].sort()) {
   ok(e.inBody === 0 && e.decor === 0, `${k}: nothing stands where its sitters sit${e.inBody + e.decor ? ` (${e.inBody + e.decor}: ${e.ex.join("; ")})` : ""}`);
 }
 const tori = families.get("tori");
+ok(
+  M.sittable(M.SEAT_H_MIN) && M.sittable(M.SEAT_H_MAX) && M.sittable(M.SEAT_H_MAX + 1e-9) && !M.sittable(M.SEAT_H_MAX + 0.01),
+  "a seat exactly at the lowest or the highest height is offered",
+);
+const kota = seats.filter((s) => s.key.startsWith("xc:kota:"));
+const kotaMiddle = kota.filter((s) => {
+  const p = M.slotAt(s, 1);
+  return M.slotsOf(s) === 3 && M.sittable(M.slotHeight(s, heightAt(p.x, p.z)));
+});
+ok(kota.length === 2 && kotaMiddle.length === 2, `both fire logs by the kota offer their middle place (${kotaMiddle.length} of ${kota.length})`);
 ok(!!tori && tori.taken >= tori.slots * 0.5, `the hotel square's planters keep at least half their rim as seats (${tori?.taken} of ${tori?.slots})`);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

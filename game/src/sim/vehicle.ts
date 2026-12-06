@@ -13,7 +13,6 @@ import { CLIMB_ENABLED } from "../flags";
 import { wx } from "../weather/state"; // (wx) blizzard snow / cold frost on cars, cold starts
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
 import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
-import { sleep } from "./stats";
 import { crash } from "./physics";
 import type { DriveCommand, DriveState, PoliceState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";

@@ -37,7 +37,6 @@ import { RIDE_ENABLED } from "../flags";
 import { SNOWBALL_ENABLED } from "../flags";
 import { PITY } from "../cards/odds";
 import { AchEngine, type Env } from "../achievements/engine";
-import { DAILY_ENABLED } from "../flags";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";

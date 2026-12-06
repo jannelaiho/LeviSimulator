@@ -17,7 +17,7 @@
  */
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { CK, onShape, rayShape, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
-import { clamp, rand } from "./state";
+import { rand } from "./state";
 import { brawlState } from "./brawl";
 import { crash } from "./physics";
 import { bankAt, bankSupport } from "./snowBank";

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import "./ui/style.css";
 import { loadWorld } from "./world";
-import type { PisteData, World } from "./types";
+import type { PisteData } from "./types";
 import {
   deserialize,
   hourOfDay,
@@ -28,7 +28,7 @@ import { PoliceGlue } from "./player/police";
 // (perf) the intro cinematic is code-split: fetched in the background once the title shows (see introMod below)
 import { CameraRig } from "./player/cameraRig";
 import { ScreenEffects } from "./player/effects";
-import { Hud, escapeHtml } from "./ui/hud";
+import { Hud } from "./ui/hud";
 import { VenueMenu } from "./ui/menu";
 import { TrailMap } from "./ui/map";
 import { Minimap } from "./ui/minimap";
@@ -68,7 +68,7 @@ import { installSocialExtras } from "./social/extras"; // (social) NPC invites /
 import type { Look } from "./npc/rig";
 import { coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
-import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
+import { weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { flagSimGroup, updateFlagSims } from "./render/flagSim"; // (flagfix) near flags as simulated cloth
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth"; // (deepski) skiSinkAt // (tracks) boots sink into deep powder
 import { HuntGlue } from "./player/hunting"; // (hunt) hunting: licences, legality, meat, joining the hunters

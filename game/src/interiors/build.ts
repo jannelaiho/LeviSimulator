@@ -13,7 +13,6 @@ import { CLUB_COPY, type ClubConcept } from "../sim/clubs"; // (clubs)
 import { CLUB_PROPS } from "./clubProps"; // (clubs) disco floor, mirror-ball specks, strobes, haze, gondola, ice bar...
 import { TUIKKU_PROPS } from "./tuikku"; // (tuikku) panorama view, glass walls, rafters, food line
 import { MEET_PROPS } from "./meetroom"; // (meetroom) table + speakerphone, wall screen, whiteboard, flip chart, coffee corner
-import type { VenueKind } from "../types";
 
 export interface AnimCtx {
   t: number;

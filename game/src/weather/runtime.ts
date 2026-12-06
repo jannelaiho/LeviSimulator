@@ -21,7 +21,7 @@
  */
 import { WEATHER_EVENTS_ENABLED } from "../flags";
 import { baseTemp, eventAt, eventOfDay, fmtTemp, forcedEvent, forecastLine, WARN_LEAD, type WxEvent, type WxKind } from "./events";
-import { season, seasonFrame } from "../season";
+import { seasonFrame } from "../season";
 import { worldMinutes } from "../net/worldClock";
 import type { SimState } from "../sim/types";
 import type { LiftData } from "../types";

@@ -11,7 +11,7 @@ import { GUNS, WEAPONS, isGun, isWeaponId, type GunId, type WeaponId } from "../
 import { confiscateGuns, loadedRounds } from "./guns"; // (shoot) loadedRounds
 import { applyBrawlCommand, brawlState } from "./brawl";
 import { carryOf, noteHand } from "./carry";
-import { clamp, pick, rand, toast } from "./state";
+import { pick, rand, toast } from "./state";
 import type { SimState, SimWorld, ToastKind } from "./types";
 import { addHeat, clearWanted, escalate, wantedOf, wantedStars } from "./wanted";
 import { bribeOutcome } from "../social/bribe"; // (social) "a voluntary administrative fee"

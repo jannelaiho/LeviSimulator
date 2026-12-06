@@ -24,7 +24,7 @@
  * joinView.ts), i.e. inside the coach their own copy of the timetable has at the same spot.
  */
 import * as THREE from "three";
-import type { Command, SimInput, SimState } from "../sim";
+import type { SimInput, SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { PropVehicle } from "../npc/vehicles";

@@ -315,7 +315,9 @@ export class Sky {
         this.twilight = Math.max(this.twilight, S);
       }
     }
-    this.starMat.uniforms.uAlpha.value = (1 - 0.95 * Math.max(t, S)) * (1 - cl) * (1 - cl); // (wx) S
+    // (audit) early-December noon at 67.8° N: the sun is only ~0.3° below the horizon (civil twilight ~9-15 h), a bright
+    // pastel sky with no stars. Stars fade out fully before the noon peak (was 1 - 0.95 t: ~5 % left, still visible).
+    this.starMat.uniforms.uAlpha.value = (1 - THREE.MathUtils.smoothstep(Math.max(t, S), 0.3, 0.85)) * (1 - cl) * (1 - cl); // (wx) S
     this.auroraBase = (1 - Math.max(t, S)) * (1 - Math.max(t, S)); // (wx) S
     // a bright aurora tints the snow faintly green
     this.hemi.color.lerp(_aur, 0.18 * this.auroraVis());

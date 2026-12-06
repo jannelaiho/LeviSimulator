@@ -185,13 +185,17 @@ try {
     let best = null;
     for (const h of window.__leviThings.heat.filter((q) => q.kind === "basket"))
       for (const s of window.__seats.seatsNear(h.x, h.z, 6))
-        for (const d of [0.6, 0.8, 1, 1.2]) {
-          // in front of the seat (a sitter faces yaw, forward = (-sin yaw, -cos yaw)), turned round to face it
-          const x = s.x - Math.sin(s.yaw) * d,
-            z = s.z - Math.cos(s.yaw) * d,
-            f = Math.hypot(x - h.x, z - h.z);
-          if (f > 2.5 && f < 3.1 && (!best || d < best.d)) best = { x, z, yaw: s.yaw + Math.PI, d, fire: +f.toFixed(2), seat: s.key };
-        }
+        for (let i = 0; i < window.__seats.slotsOf(s); i++)
+          for (const d of [0.6, 0.8, 1, 1.2]) {
+            // in front of a slot (a sitter faces yaw, forward = (-sin yaw, -cos yaw)), turned round to face it
+            const hip = window.__seats.slotAt(s, i),
+              x = hip.x - Math.sin(s.yaw) * d,
+              z = hip.z - Math.cos(s.yaw) * d,
+              f = Math.hypot(x - h.x, z - h.z);
+            // nearest 2.8 m: well past the 2.4 m the reach check needs (2 m from a 0.4 m rim), well inside the 3.2 m throw
+            if (f > 2.5 && f < 3.1 && (!best || Math.abs(f - 2.8) < Math.abs(best.fire - 2.8)))
+              best = { x, z, yaw: s.yaw + Math.PI, d, fire: +f.toFixed(2), seat: `${s.key}:${i}` };
+          }
     return best;
   });
   check(!!spot, `a bench with a fire basket 2.5-3.1 m from the spot in front of it (${JSON.stringify(spot)})`);

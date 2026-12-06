@@ -446,6 +446,7 @@ export class SeasonWx {
       id: "season:rocket-light",
       priority: PRIORITY.event - 15, // minor: E only when no real target wants it; above the happenings' sparkler (also minor)
       minor: true,
+      ambient: true,
       label: (s) => {
         const n = (s as RocketState).seasonRockets ?? 0;
         if (!SEASON_ENABLED || n <= 0 || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;

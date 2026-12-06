@@ -3,7 +3,7 @@
 // (touch3) then the per-mode layouts with real (CDP) touches: the on-foot thumb arc, driving with the GAS / BRAKE pedals
 // while the stick steers, the reindeer layout (GALLOP), a minigame pad (karaoke lanes + Flee needs a hold).
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, exception, finish, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep, simWait } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
@@ -93,7 +93,7 @@ try {
     const count = () => page.evaluate(() => window.__tj.n);
     await takeoffs();
     await touch("touchStart", [{ ...jb, id: 4 }]);
-    await sleep(1200);
+    await simWait(page, 1.2);
     const held = await count();
     const charging = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
     await touch("touchEnd", []);
@@ -139,16 +139,19 @@ try {
     });
   const gas = await center(".x3.gas"),
     brk = await center(".x3.brk");
+  // the pedals are held in sim seconds at the debug time scale 4 (__levi.timeScale: the car takes the same steps)
+  await page.evaluate(() => window.__levi.timeScale(4));
   await touch("touchStart", [{ ...gas, id: 1 }]);
-  await sleep(2500);
+  await simWait(page, 2.5);
   const v1 = await vs();
   await touch("touchEnd", []);
   await touch("touchStart", [{ ...brk, id: 2 }]);
-  await sleep(4500);
+  await simWait(page, 4.5);
   const v2 = await vs();
   await touch("touchEnd", []);
   check(v1 > 1.5 && v2 < 0, `GAS drives (${v1.toFixed(1)} m/s), holding BRAKE stops then reverses (${v2.toFixed(1)} m/s)`);
-  await sleep(1500);
+  await simWait(page, 1.5);
+  await page.evaluate(() => window.__levi.timeScale(1));
   await page.evaluate(() => {
     const L = window.__levi;
     const d = L.state.drive;
@@ -176,7 +179,13 @@ try {
       window.__deer = d;
       if (d) L.commands.push({ type: "teleport", x: d.x + 1.5, z: d.z + 1.5 });
     });
-    await sleep(2000);
+    // arrived beside it, then a moment for the world around to stream in
+    await until(page, () => {
+      const p = window.__levi.state.player,
+        d = window.__deer;
+      return !d || Math.hypot(p.x - d.x, p.z - d.z) < 4;
+    });
+    await simWait(page, 0.5);
     await page.evaluate(() => {
       const L = window.__levi,
         d = window.__deer;
@@ -213,7 +222,16 @@ try {
     return v.id;
   });
   if (kv) {
-    await sleep(1500);
+    await until(
+      page,
+      (id) => {
+        const v = window.__levi.world.features.venues.find((q) => q.id === id),
+          p = window.__levi.state.player;
+        return Math.hypot(p.x - v.door[0], p.z - v.door[1]) < 3;
+      },
+      kv,
+    );
+    await simWait(page, 0.3);
     await page.evaluate((id) => window.__levi.interiors.requestEnter(id), kv);
     await until(page, () => !!window.__levi.state.interior, null, 8000);
     await sleep(500);

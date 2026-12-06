@@ -41,7 +41,7 @@ const stubModels = {
   setup(b) {
     b.onResolve({ filter: /^\.\/models$/ }, (a) => (a.importer.endsWith("glue.ts") ? { path: "models", namespace: "stub" } : undefined));
     b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
-      contents: `import { Group } from "three"; export const dropModel = () => new Group();`,
+      contents: `import { Group } from "three"; export const dropModel = (_t, patch = true) => Object.assign(new Group(), { userData: { patch } });`,
       resolveDir: new URL("..", import.meta.url).pathname,
     }));
   },
@@ -634,6 +634,35 @@ const out1 = (s, what) => {
   G.onWire(["M", M.OP_GONE, 61, 3]);
   ok(!G.items.some((q) => q.id === 61), "picked up by someone else: it goes with them");
   G.dispose();
+
+  // low graphics: no pressed patch, and only the nearest few drawn
+  const L = new GL.DropGlue({
+    scene: new GL.Scene(),
+    camera,
+    world: { heightAt: () => 0, normalAt: (_x, _z, o) => o.set(0, 1, 0) },
+    net,
+    commands,
+    getState: () => s,
+    save: () => {},
+    low: () => true,
+  });
+  s.player.x = 0;
+  s.player.z = 0;
+  for (let k = 0; k < 14; k++) L.onWire(["M", 0, 0, 200 + k, 2, M.CODE_CIGS, k * 200, 0, -k * 150, 0, 5, 0, 0]);
+  L.onWire(["M", 0, 0, 299, 2, M.CODE_CIGS, 0, 0, -5000, 0, 5, 0, 0]);
+  L.update(0.3);
+  const drawn = L.items.filter((q) => q.obj);
+  const far = Math.max(...drawn.map((q) => Math.hypot(q.x, q.z)));
+  ok(
+    drawn.length === 8 && L.items.filter((q) => !q.obj).every((q) => Math.hypot(q.x, q.z) >= far),
+    `low graphics: the 8 nearest of 15 drawn (${drawn.length})`,
+  );
+  ok(
+    drawn.every((q) => q.obj.userData.patch === false),
+    "low graphics: no snow patch under them",
+  );
+  ok(!L.items.find((q) => q.id === 299).obj, "low graphics: nothing past 35 m");
+  L.dispose();
 }
 
 // ---------------------------------------------------------------- the pick-up and Hold E

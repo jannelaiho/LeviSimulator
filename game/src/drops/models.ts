@@ -104,9 +104,9 @@ const _size = new THREE.Vector3();
 
 /**
  * A new object for the thing at the origin, facing +z before its yaw: lying on the snow with a pressed patch
- * under it. Skis lie flat; the rest at a modest scale-up.
+ * under it (withPatch; low graphics goes without). Skis lie flat; the rest at a modest scale-up.
  */
-export function dropModel(t: DropThing): THREE.Object3D {
+export function dropModel(t: DropThing, withPatch = true): THREE.Object3D {
   const cat = Math.floor(t.code / 100) * 100;
   // drinks show how full they are and skis their kind: both are built from shared, cached geometry already
   let inner: THREE.Object3D;
@@ -116,6 +116,11 @@ export function dropModel(t: DropThing): THREE.Object3D {
     inner = template(cat === CODE_CIGS ? CODE_CIGS : t.code).clone();
     inner.scale.setScalar(SCALE);
   }
+  const g = new THREE.Group();
+  if (!withPatch) {
+    g.add(inner);
+    return g;
+  }
   const key = t.code * 16 + (cat === CODE_SKIS ? t.b : 0);
   let fp = footprints.get(key);
   if (!fp) {
@@ -124,7 +129,6 @@ export function dropModel(t: DropThing): THREE.Object3D {
     fp = [Math.max(0.12, _size.x * 1.25 + 0.1), Math.max(0.12, _size.z * 1.25 + 0.1)];
     footprints.set(key, fp);
   }
-  const g = new THREE.Group();
   const p = patch();
   p.scale.set(fp[0], 1, fp[1]);
   p.position.y = 0.012;

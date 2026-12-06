@@ -25,6 +25,8 @@ import {
   micChipText,
   micChipToggles,
   talkPill,
+  meetMuteOnEntry,
+  openMuteOnLeave,
   VOICE_MAX_PEERS,
   VOICE_MEET_PEERS,
   voicePeerLimit,
@@ -356,6 +358,15 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   ok(talkPill(false, "open", true, false) === "mute" && talkPill(false, "open", true, true) === "unmute", "touch Talk with open mic: Mute / Unmute");
   ok(talkPill(false, "open", false, false) === "talk", "touch Talk with open mic before the microphone is open: Talk (asks for it)");
   ok(talkPill(true, "open", true, true) === "talk" && talkPill(false, "ptt", true, true) === "talk", "meeting room and push-to-talk: Talk");
+}
+
+{
+  // one mute through the meeting room's door with open mic; push-to-talk has none to carry
+  ok(meetMuteOnEntry("open", true), "open mic muted outside: the room mic starts muted (nothing leaves)");
+  ok(!meetMuteOnEntry("open", false), "open mic live outside: the room mic starts live");
+  ok(!meetMuteOnEntry("ptt", true) && !meetMuteOnEntry("listen", true), "push-to-talk: the room mic starts live as before, a stale open-mic mute is ignored");
+  ok(openMuteOnLeave("open", true, false) && !openMuteOnLeave("open", false, true), "open mic: muted or unmuted in the room, the same outside");
+  ok(openMuteOnLeave("ptt", false, true) && !openMuteOnLeave("ptt", true, false), "push-to-talk: leaving the room leaves the open-mic mute alone");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

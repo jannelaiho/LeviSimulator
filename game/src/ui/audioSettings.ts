@@ -138,6 +138,14 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     el.addEventListener("click", (e) => e.stopPropagation());
     el.addEventListener("keydown", (e) => e.stopPropagation());
   }
+  // A control changed with the mouse gives the keyboard back, or W A S D and H would stop at the panel while it
+  // stays open. One changed from the keyboard keeps focus so the arrow keys go on adjusting it (Esc then leaves).
+  let byPointer = false;
+  panel.addEventListener("pointerdown", () => (byPointer = true), true);
+  panel.addEventListener("keydown", () => (byPointer = false), true);
+  panel.addEventListener("change", (e) => {
+    if (byPointer && e.target instanceof HTMLElement) e.target.blur();
+  });
   btn.addEventListener("click", () => {
     audio.start();
     panel.classList.toggle("show");

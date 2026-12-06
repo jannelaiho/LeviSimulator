@@ -118,6 +118,21 @@ load. A plain `npm run build` ignores both.
 everyone who has waited longer, so a suite is not starved by look scripts. The gate logs how long the command waited. Use it for every script that
 opens a browser when more than one person or agent tests on the same machine.
 
+## Looking at the game
+
+`tests/e2e/look.mjs` opens one browser, enters the game and visits one or more places, taking a screenshot and
+frame measurements at each. It is not a test: it prints one line of JSON per stop and exits 1 on page errors.
+Run it through the gate, against a frozen build and your own server (the `look` skill has the details):
+
+```sh
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8787 /tmp/look --at square --shot square --perf 5
+```
+
+Options: `--at <place|x,z>[@yaw=,dist=,pitch=]` (repeat for several stops; places are `square`, `hotel`,
+`frontslope`, `summit`, `mainroad`, `liftbottom`), `--yaw`, `--dist`, `--pitch`, `--time HH:MM`,
+`--weather clear|snow|overcast`, `--low`, `--phone`, `--flags=a,b` (only on a dev server; a frozen build needs
+`VITE_FLAGS`), `--shot <name>`, `--perf <seconds>` and `--settle <frames>`.
+
 ## Run one test
 
 ```sh

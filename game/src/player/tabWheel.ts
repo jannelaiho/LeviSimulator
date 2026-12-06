@@ -24,6 +24,7 @@ import {
   otherTab,
   stackGear,
   tabFor,
+  tapKeepsOpen,
   tabKey,
   type GearFamily,
   type Stack,
@@ -258,7 +259,7 @@ export class TabWheel {
     op.held = false;
     const sel = this.w.selected;
     if (sel >= 0) this.commit(sel);
-    else if (performance.now() - this.pressAt > TAP_MS) this.close();
+    else if (performance.now() - this.pressAt > TAP_MS || !tapKeepsOpen(this.host.getState().player)) this.close();
   }
 
   move(dx: number, dy: number): void {

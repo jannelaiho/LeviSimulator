@@ -10,32 +10,11 @@ merge or one release. If anything below fails, stop and report: do not improvise
 
 ## Merging a pull request
 
-The squash and merge buttons rewrite the commit's author and committer with the account's primary email. Do
-not use them, and do not use `gh pr merge`. Merge by fast-forward so the commits land exactly as written.
+Merging is the `integrate` skill: it rebases the reviewed branches together, runs the batch checks once and
+fast-forwards `main`. Follow it.
 
-```sh
-git fetch origin
-git rebase origin/main                       # on the pull request's branch, in its worktree
-# type-check again if the rebase changed anything; no e2e here, the batch run below covers it
-git push --force-with-lease origin <branch>
-gh pr checks <number> --watch                # wait for CI on the rebased commit
-git log --format='%ae %ce %s' origin/main..HEAD    # every line: the contributor's own address, no AI attribution
-git push origin <branch>:main                # fast-forward; GitHub marks the pull request merged
-git push origin --delete <branch>
-git worktree remove <path> && git branch -D <branch>
-```
-
-- CI must be green on the exact commit you push to `main`. A pull request made only of documents and agent
-  rules (`*.md`, `.claude/`, `docs/`) starts no CI run: `gh pr checks` reports no checks, and that is expected.
-  Check that the diff really is only such files, then merge it without waiting.
-- A pull request that changes code needs an independent review (a pull request review whose summary says
-  **no blocking findings**) for the commit being merged (the `review` skill). A rebase that changed nothing but the base does not need a new
-  one; any other change after the review does. You do not review your own change.
-- If the push is rejected, `main` moved: rebase again and wait for CI again. Never force-push `main`.
-- Batches: merge reviewed branches (one, or two or three stacked together on `main`'s tip) together. Rebase them
-  together, then run `npm run test:affected` and its `ONLY=` value (the affected tests plus the smoke set) once
-  on the combined head, before the fast-forward (the `e2e` skill). If the batch run fails, rerun the failing test
-  alone on each branch's own head to find the branch; that branch leaves the batch.
+- The squash and merge buttons rewrite the commit's author and committer with the account's primary email. Do
+  not use them, and do not use `gh pr merge`. Branches land by fast-forward so the commits are exactly as written.
 - Merging does not deploy. Only publishing a release does.
 
 ## Publishing a release

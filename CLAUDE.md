@@ -204,3 +204,4 @@ Procedures that are too long for this file live in `.claude/skills/` and load wh
 | `e2e` | Running end-to-end tests for a change, or working out why one failed |
 | `review` | Asked to review a pull request or branch you did not write |
 | `release` | Asked to merge a pull request or publish a release |
+| `integrate` | Asked to merge one or more reviewed pull requests |

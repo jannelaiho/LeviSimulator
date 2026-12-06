@@ -49,6 +49,8 @@ export interface ExtraSolids {
   collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean;
   /** Append the climbable shapes near (x, z) to out from index n; returns the new count. */
   climbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number): number;
+  /** Is a circle on them, or on the ground kept free to reach them? Things placed after load ask it. */
+  near(x: number, z: number, r: number): boolean;
 }
 
 async function fetchJson<T>(name: string): Promise<T> {
@@ -214,6 +216,10 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const extras: ExtraSolids[] = [];
 
   // nearest-first lookups
+  const extrasNear = (x: number, z: number, r: number): boolean => {
+    for (let i = 0; i < extras.length; i++) if (extras[i].near(x, z, r)) return true;
+    return false;
+  };
   const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
     let best: VenueData | null = null,
       bd = maxDist * maxDist;
@@ -329,8 +335,8 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     xcTracks: xcTracks ?? undefined, // (xc) debug
     placement: {
       // (skis)
-      occHit: (x, z, r) => props.occ.hit(x, z, r),
-      obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r),
+      occHit: (x, z, r) => props.occ.hit(x, z, r) || extrasNear(x, z, r),
+      obstacleNear: (x, z, r) => queries.obstacleNear(x, z, r) || extrasNear(x, z, r),
       nearBuilding: (x, z, m) => queries.nearBuilding(x, z, m),
       roadEdge: (x, z) => queries.nearestRoad(x, z)?.edge ?? Infinity,
       addBox: (x, z, hw, hd, yaw, h, ck) => queries.addBox(x, z, hw, hd, yaw, h, ck), // (climb) h / ck

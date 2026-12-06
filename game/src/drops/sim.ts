@@ -17,7 +17,7 @@ import { loadedRounds } from "../sim/guns";
 import { ITEMS } from "../sim/items";
 import { carriedOf, setCarried } from "../sim/stolenSkis";
 import type { ItemId, SimState } from "../sim/types";
-import { driveOf, skiLabel } from "../sim/vehicle";
+import { STOLEN_MODELS, driveOf, stolenModel } from "../sim/vehicle";
 import {
   CIGS_MAX,
   CODE_CIGS,
@@ -26,9 +26,15 @@ import {
   CODE_POCKET,
   CODE_SKIS,
   CODE_WEAPON,
+  DROP_CIGS,
   DROP_DRINKS,
+  DROP_SIPS,
+  GUN_MAG,
+  GUN_ROUNDS,
   NO_WEAPON,
-  ROUNDS_MAX,
+  POCKET_USES,
+  WALLET_INDEX,
+  WEAPON_DUR,
   dataOk,
   dropCodeOk,
 } from "./proto";
@@ -85,6 +91,11 @@ function say(s: SimState, text: string): void {
 
 const clampInt = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, Math.round(v) || 0));
 
+/** What sort of thing it is, for anything that marks or sorts things on the ground. */
+export type DropKind = "weapon" | "gun" | "drink" | "cigs" | "pocket" | "skis";
+const KINDS: readonly DropKind[] = ["weapon", "gun", "drink", "cigs", "pocket", "skis"];
+export const dropKind = (code: number): DropKind => KINDS[Math.max(0, Math.min(5, Math.floor(code / 100) - 1))];
+
 // ---------------------------------------------------------------- names
 
 /** "a ski pole", "the rifle", "your beer"-free wording for prompts: what the thing is, with an article. */
@@ -108,7 +119,7 @@ export function thingName(t: DropThing): string {
       return id ? POCKET[id].a : "something";
     }
     case CODE_SKIS:
-      return `the ${skiLabel(t.a, t.b === 1).label}`;
+      return `the ${(STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0]).label}`;
   }
   return "something";
 }
@@ -143,53 +154,66 @@ export function dropSource(s: SimState, what: DropWhat): { thing: DropThing } | 
     if (!h || h.sips <= 0) return null;
     const i = DROP_DRINKS.indexOf(h.item);
     if (i < 0) return null;
-    const total = clampInt(h.total, 1, 20);
+    const total = clampInt(h.total, 1, DROP_SIPS[i]);
     return at({ code: CODE_DRINK + i, a: clampInt(h.sips, 1, total), b: total });
   }
   if (what === "cigs") {
     const n = c?.cigs ?? 0;
-    return n > 0 ? at({ code: CODE_CIGS, a: Math.min(n, CIGS_MAX), b: 0 }) : null;
+    return n > 0 ? at({ code: CODE_CIGS, a: Math.min(n, DROP_CIGS), b: 0 }) : null;
   }
   if (what === "weapon") {
     const wp = cr?.weapon;
     if (!wp || isGun(wp.id)) return null;
     const i = weaponIndex(wp.id);
     if (NO_WEAPON.includes(i)) return { why: wp.id === "snowball" ? "It would just be snow again." : "Not that one." };
-    return at({ code: CODE_WEAPON + i, a: clampInt(wp.dur, 1, 99), b: 0 });
+    return at({ code: CODE_WEAPON + i, a: clampInt(wp.dur, 1, WEAPON_DUR[i]), b: 0 });
   }
   if (what.startsWith("gun:")) {
     const id = what.slice(4) as GunId;
     const rounds = cr?.guns?.[id];
     if (!isGun(id) || rounds === undefined) return null;
-    return at({ code: CODE_GUN + GUN_IDS.indexOf(id), a: clampInt(rounds, 0, ROUNDS_MAX), b: clampInt(loadedRounds(s, id), 0, 30) });
+    const g = GUN_IDS.indexOf(id);
+    const n = clampInt(rounds, 0, GUN_ROUNDS[g]);
+    return at({ code: CODE_GUN + g, a: n, b: clampInt(loadedRounds(s, id), 0, Math.min(GUN_MAG[g], n)) });
   }
   if (what.startsWith("pocket:")) {
     const it = s.loot?.pocket[Number(what.slice(7))];
     if (!it) return null;
-    return at({ code: CODE_POCKET + POCKET_IDS.indexOf(it.id), a: clampInt(it.n, 0, 9), b: clampInt(it.owner ?? 0, 0, 15) });
+    const i = POCKET_IDS.indexOf(it.id);
+    return at({
+      code: CODE_POCKET + i,
+      a: clampInt(it.n, 0, POCKET_USES[i]),
+      b: i === WALLET_INDEX ? clampInt(it.owner ?? 0, 0, WALLET_OWNERS.length - 1) : 0,
+    });
   }
   if (what === "skis") {
     const m = s.drive?.skis;
     if (!m || !s.stats.hasSkis) return null;
     const ch = s.drive?.chaser;
     if (ch && ch.itemId === m.itemId) return { why: "The owner is right on your heels. Dropping them won't make you innocent." };
-    return at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: m.kind === "board" ? 1 : 0 });
+    return at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: stolenModel(m.label, m.kind) });
   }
   if (what === "carried") {
     const m = carriedOf(s);
-    return m ? at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: m.kind === "board" ? 1 : 0 }) : null;
+    return m ? at({ code: CODE_SKIS, a: clampInt(m.itemId, 0, 1_000_000), b: stolenModel(m.label, m.kind) }) : null;
   }
   if (what === "skis:own") return s.stats.hasSkis ? { why: "Your own skis stay with you. They're on the rental contract." } : null;
   if (what === "money") return { why: "Cash stays in your wallet. Hand it over in person instead." };
   return null;
 }
 
+/** rounds a dropped gun cannot take along (past GUN_ROUNDS): they are gone */
+function spiltRounds(s: SimState, what: DropWhat, t: DropThing): number {
+  if (!what.startsWith("gun:")) return 0;
+  return Math.max(0, (s.crime?.guns?.[what.slice(4) as GunId] ?? 0) - t.a);
+}
+
 /** Take the entry out of the inventory (after dropSource said yes). */
-function takeOut(s: SimState, what: DropWhat): void {
+function takeOut(s: SimState, what: DropWhat, t: DropThing): void {
   if (what === "drink") carryOf(s).hand = null;
   else if (what === "cigs") {
     const c = carryOf(s);
-    c.cigs = Math.max(0, c.cigs - CIGS_MAX);
+    c.cigs = Math.max(0, c.cigs - t.a);
   } else if (what === "weapon") crimeOf(s).weapon = null;
   else if (what.startsWith("gun:")) {
     const id = what.slice(4) as GunId;
@@ -291,7 +315,7 @@ function putIn(s: SimState, t: DropThing): void {
       return;
     }
     case CODE_SKIS: {
-      const m = skiLabel(t.a, t.b === 1);
+      const m = STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0];
       const stolen = { itemId: t.a, label: m.label, kind: m.kind };
       if (!s.stats.hasSkis) {
         driveOf(s).skis = stolen;
@@ -320,9 +344,10 @@ export function applyDropCommand(s: SimState, cmd: DropCommand): void {
     const src = typeof cmd.what === "string" ? dropSource(s, cmd.what) : null;
     if (!src) return;
     if ("why" in src) return say(s, src.why);
-    takeOut(s, cmd.what);
+    const spilt = spiltRounds(s, cmd.what, src.thing);
+    takeOut(s, cmd.what, src.thing);
     outbox(s, src.thing, DROP_AHEAD, false);
-    say(s, `You put ${thingName(src.thing)} down in the snow.`);
+    say(s, `You put ${thingName(src.thing)} down in the snow.${spilt > 0 ? ` The ${spilt} spare rounds that don't fit with it are no use to you now.` : ""}`);
     return;
   }
   const t = cmd.thing;

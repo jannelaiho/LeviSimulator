@@ -332,6 +332,8 @@ export interface Welcome {
   fx?: number;
   /** things lying about for anyone to pick up (src/drops/proto.ts); only to clients with FX_DROPS, old servers omit it */
   drops?: import("../drops/proto").WireDrop[];
+  /** nonces of this page's recent drops the room took (src/drops/proto.ts); only to clients with FX_DROPS */
+  dn?: number[];
   /** this connection's Frostagram feed token (src/net/feedProto.ts readFeedToken); only to this player; old servers omit it */
   ft?: string;
 }

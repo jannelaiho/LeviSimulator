@@ -17,7 +17,20 @@ import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
-import { DROP_BURST, DROP_RANGE_CM, DROP_RATE, DropTable, GRAB_BURST, GRAB_RATE, OP_DROP, OP_GONE, OP_GRAB, OP_REFUSED, validDrop } from "../src/drops/proto";
+import {
+  DROP_BURST,
+  DROP_RANGE_CM,
+  DROP_RATE,
+  type DropSnap,
+  DropTable,
+  GRAB_BURST,
+  GRAB_RATE,
+  OP_DROP,
+  OP_GONE,
+  OP_GRAB,
+  OP_REFUSED,
+  validDrop,
+} from "../src/drops/proto";
 import { StatsPend, statsAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats"; // (stats)
 import {
   BATCH_MS,
@@ -123,7 +136,7 @@ interface Attachment {
   /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
   sp?: StatsSnap;
   /** the things lying about in the room (DropTable.snapshot), stashed on one socket so they survive hibernation */
-  dp?: number[];
+  dp?: DropSnap;
 }
 
 /** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
@@ -235,13 +248,17 @@ export class Room extends DurableObject<Env> {
     this.st.onChange = () => this.stStash();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
     // Rebuild the roster after waking from hibernation.
-    for (const ws of ctx.getWebSockets()) {
+    const socks = ctx.getWebSockets();
+    const atts: (Attachment | null)[] = [];
+    for (const ws of socks) {
       const a = ws.deserializeAttachment() as Attachment | null;
+      atts.push(a);
       if (a) this.conns.set(ws, newConn(a));
       if (a?.room) this.roomName = a.room; // (stats)
       if (a?.sp && !this.stHolder) this.st.restore(a.sp), (this.stHolder = ws); // (stats)
-      if (a?.dp && !this.dpHolder) this.drops.restore(a.dp), (this.dpHolder = ws);
     }
+    const dh = this.drops.wake(atts);
+    if (dh >= 0) this.dpHolder = socks[dh];
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
       // (netsync) parked cars knocked about in this room (forget after a day)
@@ -708,8 +725,9 @@ export class Room extends DurableObject<Env> {
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
           ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out };
           this.conns.delete(w2);
+          if (w2 === this.dpHolder) this.dpHolder = null; // the table is stashed again on a live socket below
           try {
-            w2.serializeAttachment({ ...o.a, id: 0 }); // its late close event must not announce a "leave"
+            w2.serializeAttachment({ ...o.a, id: 0, dp: undefined }); // its late close event must not announce a "leave"
             w2.close(4003, "Replaced by a new connection");
           } catch {
             /* already gone */
@@ -744,9 +762,11 @@ export class Room extends DurableObject<Env> {
       const gone = this.drops.sweep(Date.now());
       if (gone.length) this.dropsChanged(gone);
       if (this.drops.items.length) welcome.drops = this.drops.list(Date.now());
+      welcome.dn = c.a.tok ? this.drops.accepted(c.a.tok) : [];
     }
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
+    if (!this.dpHolder && this.drops.items.length) this.dropsStash(); // a replaced socket held the table
     this.broadcast(["j", id, c.a.nick, look], ws);
     this.statsTick(); // (stats)
     this.reap(ws); // (reloadclone) after the welcome: a silent ghost the newcomer was just told about gets its "l" now
@@ -772,7 +792,7 @@ export class Room extends DurableObject<Env> {
       this.st.f("reaped"); // (stats)
       this.leave(w);
       try {
-        w.serializeAttachment({ ...o.a, id: 0 });
+        w.serializeAttachment({ ...o.a, id: 0, dp: undefined });
         w.close(4004, "No sign of life");
       } catch {
         /* already gone */
@@ -820,7 +840,7 @@ export class Room extends DurableObject<Env> {
       if (!d) return this.strike(ws, c, 2);
       if (c.dropTok < 1 || !onFoot || Math.hypot(a[0] - d.x, a[2] - d.z) > DROP_RANGE_CM) return this.send(ws, ["M", OP_REFUSED, d.nonce]);
       c.dropTok -= 1;
-      const { item, removed } = this.drops.add(c.a.id, d, now);
+      const { item, removed } = this.drops.add(c.a.id, d, now, c.a.tok);
       for (const id of removed) this.dropCast(["M", OP_GONE, id, 0]);
       for (const [w2, o] of this.conns) if (o.a.id && o.a.fx! & FX_DROPS) this.send(w2, ["M", OP_DROP, w2 === ws ? d.nonce : 0, ...item]);
       this.dropsStash();

@@ -7,7 +7,10 @@
  *    trip is saved straight after, so reloading cannot bring the thing back into the inventory as a copy.
  *  - Picking up: E (a minor pick-up: it never takes E from a door, a car or a person). Online the room decides who
  *    gets it; only the winner's sim adds it. A thing that no longer fits stays at the winner's feet.
- *  - Lifetime: past DROP_LIFE_MS a thing is cleared away once nobody here can see it; the room forgets it later.
+ *  - A drop on its way when the line goes waits until the next welcome: the room lists the drops it took from this
+ *    page (Welcome.dn); one it never got comes back into the inventory, one it got is the room's.
+ *  - Lifetime: past DROP_LIFE_MS a thing is cleared away once nobody here can see it (unseen()); the room forgets it
+ *    later. A thing the room clears away (its cap, its time) is likewise only taken off the screen out of sight.
  * It deliberately has no HUD of its own: every line goes on the prompt line.
  */
 import * as THREE from "three";
@@ -18,7 +21,8 @@ import type { Net } from "../net";
 import { PRIORITY, registerAction } from "../player/actions";
 import type { WheelDrop } from "../player/wheels";
 import { CODE_SKIS, DROP_LIFE_MS, DROP_TAG, OP_DROP, OP_GONE, OP_GRAB, OP_REFUSED, validWireDrop } from "./proto";
-import { canTake, dropSource, dropsOf, thingName, type DropThing } from "./sim";
+import { canTake, dropKind, dropSource, dropsOf, thingName, type DropKind, type DropThing } from "./sim";
+import { unseen } from "../npc/sight";
 import { dropModel } from "./models";
 
 export interface DropOptions {
@@ -61,14 +65,14 @@ interface Ground {
   obj: THREE.Object3D | null;
   /** performance.now() of our grab still waiting for the room (0 = none) */
   grabT: number;
+  /** the room cleared it away: not there any more, drawn until out of sight */
+  gone: boolean;
 }
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _n = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
-const _frustum = new THREE.Frustum();
-const _sphere = new THREE.Sphere();
 
 export class DropGlue {
   private group = new THREE.Group();
@@ -77,7 +81,11 @@ export class DropGlue {
   private localId = -1;
   private nonce = 1 + Math.floor(Math.random() * 1e6);
   /** our drops sent to the room, by nonce, until it answers */
-  private pending = new Map<number, DropThing>();
+  private pending = new Map<number, { thing: DropThing }>();
+  /** drops on their way when the line went, until the next welcome says whether the room took them */
+  private limbo = new Map<number, { thing: DropThing }>();
+  /** the camera as unseen() wants it, refreshed every scan */
+  private view = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private scanT = 0;
   private wasOnline = false;
   private lastState: SimState | null = null;
@@ -143,7 +151,7 @@ export class DropGlue {
     let best: Ground | null = null,
       bd = REACH;
     for (const g of this.items) {
-      if (g.grabT || Math.abs(g.y - p.y) > REACH_Y) continue;
+      if (g.grabT || g.gone || Math.abs(g.y - p.y) > REACH_Y) continue;
       const d = Math.hypot(g.x - p.x, g.z - p.z);
       if (d < bd) (bd = d), (best = g);
     }
@@ -162,9 +170,9 @@ export class DropGlue {
       return true;
     }
     if (!this.online()) return false;
+    if (!this.o.net.client.send([DROP_TAG, OP_GRAB, g.id])) return false;
     g.grabT = performance.now();
     this.stats.asked++;
-    this.o.net.client.send([DROP_TAG, OP_GRAB, g.id]);
     return true;
   }
 
@@ -186,41 +194,60 @@ export class DropGlue {
       const i = this.items.findIndex((q) => q.id === id);
       if (i < 0) return;
       const g = this.items[i];
-      const mine = taker === this.o.net.selfId && g.grabT > 0;
-      this.remove(g);
-      if (mine) {
+      if (taker && taker === this.o.net.selfId) {
+        // the room gave it to us: take it even when our wait for the answer has run out
+        this.remove(g);
         this.stats.grabbed++;
         this.o.commands.push({ type: "drops", cmd: { a: "in", thing: g.thing } });
-      } else if (g.grabT) this.say(taker ? "Someone was quicker." : "It's gone.");
+        return;
+      }
+      if (g.grabT) this.say(taker ? "Someone was quicker." : "It's gone.");
+      // someone picked it up: it goes with them. Cleared away (the room's cap or its time): out of sight only
+      if (taker) this.remove(g);
+      else this.fade(g);
     } else if (op === OP_REFUSED) {
       // our drop never reached the ground: it comes back to us (or stays at our feet if it no longer fits)
       const t = typeof m[2] === "number" ? this.pending.get(m[2]) : undefined;
       if (!t) return;
       this.pending.delete(m[2] as number);
       this.stats.refused++;
-      this.o.commands.push({ type: "drops", cmd: { a: "in", thing: t, back: true } });
+      this.giveBack(t.thing);
     }
   }
 
-  /** joined a room: what lies about there (a room without FX_DROPS has nothing for us) */
+  /** joined a room: what lies about there (a room without FX_DROPS has nothing for us), and our drops in limbo */
   onWelcome(w: Welcome): void {
     this.clearRoom();
-    if (!((w.fx ?? 0) & FX_DROPS)) return;
-    for (const v of w.drops ?? []) {
-      const d = Array.isArray(v) ? validWireDrop(v) : null;
-      if (d) this.add(d[0], { code: d[2], a: d[7], b: d[8] }, d[3] / 100, d[5] / 100, (d[6] / 4096) * Math.PI * 2, d[9]);
-    }
+    const fx = (w.fx ?? 0) & FX_DROPS;
+    if (fx)
+      for (const v of w.drops ?? []) {
+        const d = Array.isArray(v) ? validWireDrop(v) : null;
+        if (d) this.add(d[0], { code: d[2], a: d[7], b: d[8] }, d[3] / 100, d[5] / 100, (d[6] / 4096) * Math.PI * 2, d[9]);
+      }
+    // drops sent just before the line went: the room says which arrived (those are its own now, wherever they went
+    // since); the others never left this page and come back. Without that answer they stay lost, never copied.
+    for (const [n, t] of this.pending) this.limbo.set(n, t);
+    this.pending.clear();
+    const dn = fx && Array.isArray(w.dn) ? w.dn : null;
+    if (dn) for (const [n, t] of this.limbo) if (!dn.includes(n)) this.giveBack(t.thing);
+    if (this.limbo.size && !dn) this.stats.lost += this.limbo.size;
+    this.limbo.clear();
   }
 
-  /** forget the room's things (left it / offline); our own local ones stay */
+  /** a drop of ours that never reached the room: back into the inventory (or at our feet if it no longer fits) */
+  private giveBack(t: DropThing): void {
+    this.o.commands.push({ type: "drops", cmd: { a: "in", thing: t, back: true } });
+  }
+
+  /** forget the room's things (left it / offline); our own local ones stay. A drop on its way waits in limbo. */
   private clearRoom(): void {
     for (let i = this.items.length - 1; i >= 0; i--) if (this.items[i].id > 0) this.remove(this.items[i]);
-    // a drop on its way when the line went: the room has it (it answers a refusal at once), so nothing comes back
+    for (const [n, t] of this.pending) this.limbo.set(n, t);
     this.pending.clear();
   }
 
   private add(id: number, thing: DropThing, x: number, z: number, yaw: number, ageMs: number): Ground {
-    const g: Ground = { id, thing, x, y: this.o.world.heightAt(x, z), z, yaw, born: performance.now() - ageMs, obj: null, grabT: 0 };
+    const g: Ground = { id, thing, x, y: this.o.world.heightAt(x, z), z, yaw, born: performance.now() - ageMs, obj: null, grabT: 0, gone: false };
     this.items.push(g);
     this.scanT = 0;
     return g;
@@ -231,6 +258,14 @@ export class DropGlue {
     if (i >= 0) this.items.splice(i, 1);
     if (g.obj) this.group.remove(g.obj);
     g.obj = null;
+  }
+
+  /** no longer there to pick up; the picture stays until nobody here can see it */
+  private fade(g: Ground): void {
+    g.gone = true;
+    g.grabT = 0;
+    if (!g.obj) this.remove(g);
+    else this.scanT = 0;
   }
 
   // ------------------------------------------------------------------ per frame
@@ -270,10 +305,12 @@ export class DropGlue {
       if (online && !t.local) {
         const n = this.nonce++;
         if (this.nonce > 0x7fffffff) this.nonce = 1;
-        this.pending.set(n, thing);
         const y = this.o.world.heightAt(t.x, t.z);
         const yaw = Math.round(((((t.yaw / (Math.PI * 2)) % 1) + 1) % 1) * 4096) & 4095;
-        this.o.net.client.send([DROP_TAG, OP_DROP, n, t.code, Math.round(t.x * 100), Math.round(y * 100), Math.round(t.z * 100), yaw, t.a, t.b]);
+        const sent = this.o.net.client.send([DROP_TAG, OP_DROP, n, t.code, Math.round(t.x * 100), Math.round(y * 100), Math.round(t.z * 100), yaw, t.a, t.b]);
+        // never sent (the line just went): it stays with us; sent: it is the room's to answer for
+        if (sent) this.pending.set(n, { thing });
+        else this.giveBack(thing);
       } else this.add(this.localId--, thing, t.x, t.z, t.yaw, 0);
     }
     out.length = 0;
@@ -284,20 +321,20 @@ export class DropGlue {
   private scan(s: SimState, now: number): void {
     const p = s.player;
     const cam = this.o.camera;
+    cam.updateMatrixWorld();
     _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    _frustum.setFromProjectionMatrix(_m);
+    this.view.frustum.setFromProjectionMatrix(_m);
+    cam.getWorldPosition(this.view.cam);
     for (let i = this.items.length - 1; i >= 0; i--) {
       const g = this.items[i];
       const d = Math.hypot(g.x - p.x, g.z - p.z);
-      if (now - g.born > DROP_LIFE_MS && !g.grabT) {
-        _sphere.center.set(g.x, g.y + 0.3, g.z);
-        _sphere.radius = 1;
-        if (d > GONE_FAR || s.interior || !_frustum.intersectsSphere(_sphere)) {
-          this.remove(g);
-          this.stats.lost++;
-          continue;
-        }
+      const old = now - g.born > DROP_LIFE_MS && !g.grabT;
+      if ((g.gone || old) && (s.interior || !g.obj || unseen(this.view, g.x, g.y, g.z, GONE_FAR))) {
+        this.remove(g);
+        if (old && !g.gone) this.stats.lost++;
+        continue;
       }
+      if (g.gone) continue;
       const want = d < VIEW_R && !s.interior;
       if (want && !g.obj) g.obj = this.place(g);
       else if (!want && g.obj) {
@@ -312,18 +349,24 @@ export class DropGlue {
   private place(g: Ground): THREE.Object3D {
     const o = dropModel(g.thing);
     o.position.set(g.x, g.y, g.z);
-    if (Math.floor(g.thing.code / 100) * 100 === CODE_SKIS) {
-      // skis lie flat along the slope
-      this.o.world.normalAt(g.x, g.z, _n);
-      o.quaternion.setFromUnitVectors(_up, _n).multiply(_q.setFromAxisAngle(_up, g.yaw));
-      o.position.y += 0.04;
-    } else o.rotation.y = g.yaw;
+    // lie along the slope (skis, a rifle on a hillside): the ground's normal, then the yaw about it
+    this.o.world.normalAt(g.x, g.z, _n);
+    o.quaternion.setFromUnitVectors(_up, _n).multiply(_q.setFromAxisAngle(_up, g.yaw));
+    if (Math.floor(g.thing.code / 100) * 100 === CODE_SKIS) o.position.y += 0.04;
     this.group.add(o);
     return o;
   }
 
+  /**
+   * Every thing lying about that can be picked up, without allocating: world position and its kind. For features
+   * that mark interactable things (a world-space mark over each, say); call it at most once a frame.
+   */
+  forEachDrop(fn: (x: number, y: number, z: number, kind: DropKind) => void): void {
+    for (const g of this.items) if (!g.gone && !g.grabT) fn(g.x, g.y, g.z, dropKind(g.thing.code));
+  }
+
   /** For tests (window.__levi.drops): what lies about, nearest first. */
-  debug(): { id: number; code: number; a: number; b: number; name: string; x: number; y: number; z: number; drawn: boolean; local: boolean }[] {
+  debug(): { id: number; code: number; a: number; b: number; name: string; x: number; y: number; z: number; drawn: boolean; local: boolean; gone: boolean }[] {
     const p = this.o.getState().player;
     return this.items
       .map((g) => ({
@@ -337,7 +380,9 @@ export class DropGlue {
         z: +g.z.toFixed(2),
         drawn: !!g.obj,
         local: g.id < 0,
+        gone: g.gone,
       }))
+      .filter((q) => !q.gone)
       .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   }
 

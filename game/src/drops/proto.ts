@@ -14,6 +14,8 @@
  *   ["M", 1, id, taker]                          item id is gone: taker = the player who got it, 0 = cleared away
  *   ["M", 2, nonce]                              (to the dropper only) your drop was refused: keep it
  *   Welcome.drops                                the items lying about when you join
+ *   Welcome.dn                                   nonces of your page's recent drops the room took (a drop on its way
+ *                                                when the line went: there = the room has it, missing = it never came)
  */
 
 /** [id, dropper, code, x, y, z, yaw, a, b, ageMs] */
@@ -54,7 +56,7 @@ export const CODE_DRINK = 300;
 export const CODE_CIGS = 400;
 /** a pocket thing: 500 + index in POCKET_IDS (src/loot/defs.ts) */
 export const CODE_POCKET = 500;
-/** a stolen pair of skis (a = its item id, b = 1 for a snowboard) */
+/** a stolen pair of skis (a = its item id, b = its model: index in src/sim/vehicle.ts STOLEN_MODELS) */
 export const CODE_SKIS = 600;
 
 /** how many entries WEAPON_IDS has (tests/drops-unit.mjs checks it against src/combat/weapons.ts) */
@@ -88,9 +90,26 @@ export const DROP_DRINKS: readonly string[] = [
   "patteri",
   "whitewine",
 ];
-/** most cigarettes in a dropped pack, rounds with a dropped gun */
+/** stolen ski and board models (src/sim/vehicle.ts STOLEN_MODELS; tests/drops-unit.mjs checks) */
+export const SKI_MODEL_N = 10;
+
+// The room cannot see inventories, so a modified client could put anything from the fixed list down. These caps
+// keep what it can mint to what the game itself hands out (tests/drops-unit.mjs checks them against the game data).
+/** most wear left on each weapon (by wire index): a new one's durability (src/combat/weapons.ts) */
+export const WEAPON_DUR: readonly number[] = [0, 8, 6, 10, 1, 12, 99, 4, 1, 3, 5, 0, 0, 0, 0, 9, 20, 10, 6, 15, 8, 1, 1, 15, 0];
+/** most rounds that travel with a dropped gun (three boxes) and its magazine, by GUN_IDS index */
+export const GUN_ROUNDS: readonly number[] = [30, 30, 9, 45];
+export const GUN_MAG: readonly number[] = [5, 5, 0, 8];
+/** sips in a full drink, by DROP_DRINKS index (src/sim/carry.ts SIPS) */
+export const DROP_SIPS: readonly number[] = [5, 4, 4, 4, 3, 5, 4, 4, 4, 4, 6, 8, 5, 5, 4, 4, 4, 4, 4, 4, 3, 4];
+/** uses left in a pocket thing (at least 1 for a tool), by POCKET_IDS index; wallet owners */
+export const POCKET_USES: readonly number[] = [2, 1, 1, 1, 1, 3, 1, 1, 2, 1];
+export const WALLET_INDEX = 6;
+export const WALLET_OWNER_N = 6;
+/** most cigarettes in one dropped pack (two packs' worth); the rest stay in the dropper's pocket */
+export const DROP_CIGS = 20;
+/** most cigarettes a player picks up into (src/drops/sim.ts canTake) */
 export const CIGS_MAX = 60;
-export const ROUNDS_MAX = 400;
 
 const int = (v: unknown, lo: number, hi: number): v is number => typeof v === "number" && Number.isInteger(v) && v >= lo && v <= hi;
 
@@ -115,23 +134,63 @@ export function dropCodeOk(code: unknown): code is number {
   return false;
 }
 
-/** The two data numbers make sense for the code: durability, rounds / loaded, sips / size, cigarettes, uses / wallet owner, skis id / board. */
+/** The two data numbers make sense for the code and stay within what the game hands out (the caps above). */
 export function dataOk(code: number, a: unknown, b: unknown): boolean {
-  switch (Math.floor(code / 100) * 100) {
+  const cat = Math.floor(code / 100) * 100,
+    i = code - cat;
+  switch (cat) {
     case CODE_WEAPON:
-      return int(a, 1, 99) && b === 0;
+      return int(a, 1, WEAPON_DUR[i] ?? 0) && b === 0;
     case CODE_GUN:
-      return int(a, 0, ROUNDS_MAX) && int(b, 0, 30);
+      return int(a, 0, GUN_ROUNDS[i] ?? 0) && int(b, 0, Math.min(GUN_MAG[i] ?? 0, a as number));
     case CODE_DRINK:
-      return int(b, 1, 20) && int(a, 1, b as number);
+      return int(b, 1, DROP_SIPS[i] ?? 0) && int(a, 1, b as number);
     case CODE_CIGS:
-      return int(a, 1, CIGS_MAX) && b === 0;
+      return int(a, 1, DROP_CIGS) && b === 0;
     case CODE_POCKET:
-      return int(a, 0, 9) && int(b, 0, 15);
+      return int(a, 0, POCKET_USES[i] ?? 0) && (i === WALLET_INDEX ? int(b, 0, WALLET_OWNER_N - 1) : b === 0);
     case CODE_SKIS:
-      return int(a, 0, 1_000_000) && int(b, 0, 1);
+      return int(a, 0, 1_000_000) && int(b, 0, SKI_MODEL_N - 1);
   }
   return false;
+}
+
+/**
+ * The room's clamp: whole numbers past a cap come down to it (an honest client never sends more; a modified one
+ * gets no more than the game would give). Null when they are not numbers that make sense for the code at all.
+ */
+export function clampData(code: number, a: unknown, b: unknown): [number, number] | null {
+  if (!dropCodeOk(code) || !int(a, -1e9, 1e9) || !int(b, -1e9, 1e9)) return null;
+  const cat = Math.floor(code / 100) * 100,
+    i = code - cat;
+  const c = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  let x = a,
+    y = b;
+  switch (cat) {
+    case CODE_WEAPON:
+      (x = c(a, 1, WEAPON_DUR[i])), (y = 0);
+      break;
+    case CODE_GUN:
+      x = c(a, 0, GUN_ROUNDS[i]);
+      y = c(b, 0, Math.min(GUN_MAG[i], x));
+      break;
+    case CODE_DRINK:
+      y = c(b, 1, DROP_SIPS[i]);
+      x = c(a, 1, y);
+      break;
+    case CODE_CIGS:
+      (x = c(a, 1, DROP_CIGS)), (y = 0);
+      break;
+    case CODE_POCKET:
+      x = c(a, 0, POCKET_USES[i]);
+      y = i === WALLET_INDEX ? c(b, 0, WALLET_OWNER_N - 1) : 0;
+      break;
+    case CODE_SKIS:
+      x = c(a, 0, 1_000_000);
+      y = c(b, 0, SKI_MODEL_N - 1);
+      break;
+  }
+  return dataOk(code, x, y) ? [x, y] : null;
 }
 
 export interface DropIn {
@@ -149,9 +208,11 @@ export interface DropIn {
 export function validDrop(m: readonly unknown[]): DropIn | null {
   if (m.length !== 10 || m[1] !== OP_DROP) return null;
   const [, , nonce, code, x, y, z, yaw, a, b] = m;
-  if (!int(nonce, 1, 0x7fffffff) || !dropCodeOk(code) || !dataOk(code, a, b)) return null;
+  if (!int(nonce, 1, 0x7fffffff) || !dropCodeOk(code)) return null;
+  const ab = clampData(code, a, b);
+  if (!ab) return null;
   if (!int(x, -1e7, 1e7) || !int(y, -1e5, 1e6) || !int(z, -1e7, 1e7) || !int(yaw, 0, 4095)) return null;
-  return { nonce, code, x, y, z, yaw, a: a as number, b: b as number };
+  return { nonce, code, x, y, z, yaw, a: ab[0], b: ab[1] };
 }
 
 /** Validate a WireDrop as a client receives it (Welcome.drops, ["M", 0, nonce, ...]). Null if malformed. */
@@ -164,6 +225,13 @@ export function validWireDrop(v: readonly unknown[], from = 0): WireDrop | null 
 }
 
 // ---------------------------------------------------------------- the room's table (worker/room.ts)
+
+/** recent accepted drops the room remembers (for reconnecting droppers) */
+const ACC_N = 64;
+export interface DropSnap {
+  v: number[];
+  k: [string, number][];
+}
 
 interface Stored {
   id: number;
@@ -188,9 +256,17 @@ export type GrabResult = { ok: true; item: WireDrop } | { ok: false; why: "gone"
 export class DropTable {
   items: Stored[] = [];
   nextId = 1;
+  /** bumped on every change: of several stashed copies (a socket that died with an old one), the newest wins */
+  ver = 0;
+  /** [page token, nonce] of recent drops the room took, newest last: a reconnecting dropper learns which arrived */
+  acc: [string, number][] = [];
 
   /** Put a validated drop down. Returns the item and the ids cleared away to make room (oldest first). */
-  add(by: number, d: DropIn, now: number): { item: WireDrop; removed: number[] } {
+  add(by: number, d: DropIn, now: number, tok?: string): { item: WireDrop; removed: number[] } {
+    if (tok) {
+      this.acc.push([tok, d.nonce]);
+      if (this.acc.length > ACC_N) this.acc.shift();
+    }
     const removed = this.sweep(now);
     let mine = 0;
     for (const q of this.items) if (q.by === by) mine++;
@@ -204,6 +280,7 @@ export class DropTable {
     const s: Stored = { id: this.nextId++, by, code: d.code, x: d.x, y: d.y, z: d.z, yaw: d.yaw, a: d.a, b: d.b, t: now };
     if (this.nextId > 1e9) this.nextId = 1;
     this.items.push(s);
+    this.ver++;
     return { item: wire(s, now), removed };
   }
 
@@ -214,6 +291,7 @@ export class DropTable {
     const q = this.items[i];
     if (Math.hypot(q.x - x, q.z - z) > GRAB_RANGE_CM) return { ok: false, why: "far" };
     this.items.splice(i, 1);
+    this.ver++;
     return { ok: true, item: wire(q, now) };
   }
 
@@ -225,6 +303,7 @@ export class DropTable {
         out.push(this.items[i].id);
         this.items.splice(i, 1);
       }
+    if (out.length) this.ver++;
     return out;
   }
 
@@ -233,21 +312,51 @@ export class DropTable {
   }
 
   /** Plain numbers for a hibernating room to keep in a socket attachment ([nextId, ...each item's 10 fields]). */
-  snapshot(): number[] {
-    const out = [this.nextId];
-    for (const q of this.items) out.push(q.id, q.by, q.code, q.x, q.y, q.z, q.yaw, q.a, q.b, q.t);
+  /** The nonces of drops the room took from this page token (Welcome.dn). */
+  accepted(tok: string): number[] {
+    const out: number[] = [];
+    for (const [t, n] of this.acc) if (t === tok) out.push(n);
     return out;
   }
 
-  restore(v: unknown): void {
-    if (!Array.isArray(v) || !int(v[0], 1, 1e9)) return;
-    this.nextId = v[0];
+  /** For a hibernating room's socket attachment: [ver, nextId, ...each item's 10 fields] and the recent drop nonces. */
+  snapshot(): DropSnap {
+    const v = [this.ver, this.nextId];
+    for (const q of this.items) v.push(q.id, q.by, q.code, q.x, q.y, q.z, q.yaw, q.a, q.b, q.t);
+    return { v, k: this.acc.slice() };
+  }
+
+  restore(snap: unknown): void {
+    const v = (snap as DropSnap | null)?.v;
+    if (!Array.isArray(v) || !int(v[0], 0, 2 ** 31) || !int(v[1], 1, 1e9)) return;
+    this.ver = v[0];
+    this.nextId = v[1];
     this.items = [];
-    for (let i = 1; i + 10 <= v.length && this.items.length < DROP_CAP; i += 10) {
+    for (let i = 2; i + 10 <= v.length && this.items.length < DROP_CAP; i += 10) {
       const [id, by, code, x, y, z, yaw, a, b, t] = v.slice(i, i + 10) as number[];
       if (!int(id, 1, 1e9) || !dropCodeOk(code) || !dataOk(code, a, b) || typeof t !== "number") continue;
       this.items.push({ id, by, code, x, y, z, yaw, a, b, t });
     }
+    const k = (snap as DropSnap).k;
+    this.acc = Array.isArray(k) ? k.filter((e) => Array.isArray(e) && typeof e[0] === "string" && int(e[1], 1, 0x7fffffff)).slice(-ACC_N) : [];
+  }
+
+  /**
+   * A room waking from hibernation: restore the newest stashed copy among the live (joined) sockets' attachments.
+   * A replaced or reaped socket (id 0) may still be listed with an old copy; it never counts. Returns the index of the
+   * attachment restored from (the holder), or -1.
+   */
+  wake(atts: readonly ({ id?: number; dp?: unknown } | null | undefined)[]): number {
+    let best = -1,
+      bv = -1;
+    for (let i = 0; i < atts.length; i++) {
+      const a = atts[i];
+      const v = (a?.dp as DropSnap | undefined)?.v;
+      if (!a || !((a.id ?? 0) > 0) || !Array.isArray(v) || !int(v[0], 0, 2 ** 31)) continue;
+      if (v[0] > bv) (bv = v[0]), (best = i);
+    }
+    if (best >= 0) this.restore(atts[best]!.dp);
+    return best;
   }
 }
 

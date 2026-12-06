@@ -10,7 +10,7 @@ import { POCKET_IDS } from "../loot/defs";
 import { pocketModel } from "../loot/models";
 import { drinkModel, skiModel } from "../player/propModels";
 import { weaponModel } from "../player/weaponView";
-import { skiLabel } from "../sim/vehicle";
+import { STOLEN_MODELS } from "../sim/vehicle";
 import { CODE_CIGS, CODE_DRINK, CODE_GUN, CODE_POCKET, CODE_SKIS, CODE_WEAPON, DROP_DRINKS } from "./proto";
 import type { DropThing } from "./sim";
 
@@ -67,7 +67,7 @@ export function dropModel(t: DropThing): THREE.Object3D {
   const cat = Math.floor(t.code / 100) * 100;
   // drinks show how full they are and skis their kind: both are built from shared, cached geometry already
   if (cat === CODE_DRINK) return drinkModel(DROP_DRINKS[t.code - cat] ?? "beer", t.a, t.b);
-  if (cat === CODE_SKIS) return skiModel(skiLabel(t.a, t.b === 1).kind);
+  if (cat === CODE_SKIS) return skiModel((STOLEN_MODELS[t.b] ?? STOLEN_MODELS[0]).kind);
   if (cat === CODE_CIGS) return template(CODE_CIGS).clone();
   return template(t.code).clone();
 }

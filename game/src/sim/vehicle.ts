@@ -2356,6 +2356,15 @@ export function skiLabel(itemId: number, board: boolean): StolenLabel {
   return SKI_MODELS[(itemId * 7 + 3) % SKI_MODELS.length];
 }
 type StolenLabel = { label: string; kind: "race" | "kids" | "normal" | "board" };
+/** every stolen pair's make, skis then boards: a pair lying in the snow travels as an index here (src/drops) */
+export const STOLEN_MODELS: readonly StolenLabel[] = [...SKI_MODELS, ...BOARD_MODELS.map((label) => ({ label, kind: "board" as const }))];
+/** The index of a stolen pair's make (by its label, else the first of its kind). */
+export function stolenModel(label: string, kind: string): number {
+  const i = STOLEN_MODELS.findIndex((m) => m.label === label);
+  if (i >= 0) return i;
+  const k = STOLEN_MODELS.findIndex((m) => m.kind === kind);
+  return k >= 0 ? k : 0;
+}
 
 const OWNER_SHOUTS = [
   "HEI! NE ON MUN SUKSET!",

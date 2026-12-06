@@ -342,12 +342,17 @@ try {
         const b = d.box;
         const out = [];
         const over = (r) => r.width > 0 && r.left < b.x + b.w && r.right > b.x && r.top < b.y + b.h && r.bottom > b.y;
-        for (const e of document.querySelectorAll(".tc .b, .hud-tl, .hud-tr, .tc-ph, .toasts"))
-          if (getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden" && over(e.getBoundingClientRect())) out.push(e.className);
+        for (const e of document.querySelectorAll(".tc .b, .hud-tl, .hud-tr, .tc-ph, .toasts")) {
+          const r = e.getBoundingClientRect();
+          if (getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden" && over(r))
+            out.push(`${e.className} at ${Math.round(r.left)}–${Math.round(r.right)} px, the minimap from ${Math.round(b.x)} px`);
+        }
         return out;
       });
-    // it places itself on the next frame after showing: wait for that, then report what is in the way, if anything
+    // it places itself on the next frame after showing, and again a frame after a mode button comes or goes (RADIO
+    // in a car): give it a moment to settle, then report what is in the way, if anything
     await until(ph, () => window.__levi.maps.mini.debugState().box.x > 20);
+    for (let i = 0; i < 20 && (await clashes()).length; i++) await ph.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
     const clash = await clashes();
     check(clash.length === 0, `phone: it is clear of the touch buttons and the money plate (${clash.join(", ") || "nothing in the way"})`);
     const safe = await ph.evaluate(() => {

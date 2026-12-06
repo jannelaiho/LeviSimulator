@@ -424,6 +424,7 @@ async function main(): Promise<void> {
   });
   throws.connectNet(net);
   crime.guns.attach(rig, camera); // (guns) aiming camera, recoil, crosshair (src/player/guns.ts)
+  crime.guns.keysTaken = () => wheels.isOpen;
   drive.connectNet(net, commands);
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);

@@ -219,6 +219,8 @@ export class GunGlue {
   last: { gun: GunId; hits: string[]; heat: string; place?: string; danger?: string } | null = null;
   /** (hunt) set by src/player/hunting.ts */
   hunt: HuntHook | null = null;
+  /** true while something else owns the keys (an open wheel, where G drops the highlighted thing): G does not aim */
+  keysTaken: (() => boolean) | null = null;
 
   constructor(private o: GunOptions) {
     this.group.name = "guns";
@@ -265,7 +267,7 @@ export class GunGlue {
     );
     window.addEventListener("keydown", (e) => {
       if (e.code === "ShiftLeft" || e.code === "ShiftRight") this.shiftHeld = true; // (shoot) hold your breath
-      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
+      if (e.code === "KeyG" && !e.repeat && keysOk() && this.drawn() && !this.keysTaken?.()) this.aimHeld = prefs.aimToggle && !TOUCH ? !this.aimHeld : true;
       if (e.code === "KeyF" && !e.repeat && keysOk() && this.drawn()) this.triggerHeld = true;
     });
     window.addEventListener("keyup", (e) => {

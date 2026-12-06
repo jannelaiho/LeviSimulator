@@ -15,7 +15,7 @@ import type { NpcSystem } from "../npc";
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
 import { F, mountFromWire } from "../net/protocol"; // (ride) mountFromWire
-import { rideNow } from "../player/rideFlag"; // (ride)
+import { rideNow } from "../player/rideNow";
 import { HEIGHT_GLSL, type TerrainUniforms, type Heightfield } from "../world/terrain";
 import { VEHICLE_SPECS, vehicleSink } from "../sim/vehicle";
 import type { VehicleKind } from "../sim/driveTypes";

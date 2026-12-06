@@ -267,6 +267,12 @@ function targetCost(e: Avail, s: SimState): { c: number; d: number; x: number; z
   return { c, d, x: p.x, z: p.z, faced };
 }
 
+/** a door you face or stand right at (a plain loop: arbitrate runs every frame) */
+function doorAhead(cand: { e: Avail; d: number; faced: boolean }[]): boolean {
+  for (const q of cand) if (q.e.a.id === "door" && (q.faced || q.d < DOOR_TOUCH)) return true;
+  return false;
+}
+
 function arbitrate(list: Avail[], s: SimState): Avail[] {
   rival = null;
   const slots: number[] = [];
@@ -283,6 +289,11 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   // (freeze) a reindeer you can ride: riding it beats talking to it (social's talk picks the faced one of the herd, the
   // ride the nearest, so either could be cheaper; talk stays the Hold E rival)
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  // Someone asking you for a cigarette waits for your answer, so E answers them: a parked car or a passer-by you faced
+  // took E and the asker gave up. A door you face or walk into still wins (they ask near bar doors, and E there should
+  // take you in); giving is then the Hold E rival.
+  const atDoor = doorAhead(cand);
+  for (const q of cand) if (q.e.a.id === "bum:give") q.c = atDoor ? q.c + 1e3 : -1;
   cand.sort((a, b) => a.c - b.c);
   const out = list.slice();
   slots.forEach((i, k) => (out[i] = cand[k].e));

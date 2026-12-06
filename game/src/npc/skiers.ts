@@ -1318,6 +1318,9 @@ export class Skiers {
         s.onTalk = () => {
           s.talkT = 5;
         };
+        s.holdTalk = (t) => {
+          s.talkT = Math.max(s.talkT, t);
+        };
       }
       if (sk.v < 1.5 || sk.fallT > 0 || sk.patrol || sk.fight) c.bodies.push(sk);
       const lod = lodFor(c, sk.x, sk.y, sk.z, 760);

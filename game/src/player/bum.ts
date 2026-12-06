@@ -166,7 +166,8 @@ export class Bum {
     if (!c?.smoke || c.cigs <= 0 || s.interior || p.mode !== "walk" || (!force && !this.atBar(p.x, p.z, 20))) return false;
     let best: Body | null = null, bd = 4;
     for (const b of this.o.npcs.bodies) {
-      if (!b.role || !ASKABLE.has(b.role) || NEVER_SMOKE.has(b.role) || b.kind === "kid" || b.fight) continue;
+      // only someone who can stop and wait for the answer
+      if (!b.role || !ASKABLE.has(b.role) || NEVER_SMOKE.has(b.role) || b.kind === "kid" || b.fight || !b.holdTalk) continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;
@@ -188,6 +189,13 @@ export class Bum {
       this.seenSeq = b.seq;
     }
     if (paused) return;
+    // The asker waits for your answer, stopped and facing you: onTalk stops them for about 5 s and the ask lasts 9 s,
+    // and they walked off out of reach while you read the prompt. Once you walk away or go in, they go on.
+    if (this.asker) {
+      const w = this.asking(s);
+      if (w) w.holdTalk?.(1);
+      else this.asker = null;
+    }
     this.askCd -= dt;
     if (this.askCd <= 0) {
       this.askCd = 5;

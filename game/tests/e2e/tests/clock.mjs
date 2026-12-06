@@ -160,13 +160,21 @@ const dd = await A.evaluate(async (slack) => {
   const s = window.__levi.state,
     c = window.__leviClock;
   const day = () => Math.floor(s.time / 1440) + 1;
-  const d0 = day();
-  const tod = s.time % 1440;
   const lead = Math.max(2, Math.round(2 * slack)); // real seconds (= world minutes) before midnight
-  c.debugOffsetMs += ((1440 - lead - tod + 1440) % 1440) * 1000; // world → 23:58 or earlier
+  // world minutes forward to 23:58 (or earlier); online the clock reads a jump of more than 23 h forward as a small
+  // step back (src/net/worldClock.ts, MAX_BACK): from just after midnight the jump went back to the day before, and
+  // the day counter fell to 0. Half a day forward first, and the rest from there.
+  const ahead = () => (((1440 - lead - (s.time % 1440)) % 1440) + 1440) % 1440;
+  const hop = ahead() > 1440 - 120;
+  if (hop) {
+    c.debugOffsetMs += 720 * 1000;
+    await window.__w(() => ahead() <= 1440 - 120, 5000);
+  }
+  const d0 = day();
+  c.debugOffsetMs += ahead() * 1000; // world → 23:58 or earlier
   const d1 = await window.__w(() => (s.time % 1440 >= 1440 - lead - 3 ? day() : 0), 5000); // the jump arrived, still before midnight
   const d2 = await window.__w(() => (day() > d1 && s.lastDay === day() ? day() : 0), 10000 + (lead * 1000) / slack);
-  return { d0, d1, d2, lead, lastDay: s.lastDay, hud: document.querySelector(".hud-clock")?.textContent };
+  return { d0, d1, d2, lead, hop, lastDay: s.lastDay, hud: document.querySelector(".hud-clock")?.textContent };
 }, SLACK);
 console.log("day", dd);
 check(dd.d1 > 0 && dd.d2 === dd.d1 + 1 && dd.lastDay === dd.d2, `day counter advanced when the world passed midnight (${dd.d0} → ${dd.d1} → ${dd.d2})`);

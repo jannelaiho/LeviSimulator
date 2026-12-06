@@ -1,0 +1,102 @@
+/**
+ * Vite plugin that lets a developer turn feature flags on or off without editing src/flags.ts.
+ * A plain production build (`npm run build` with no VITE_FLAGS) passes src/flags.ts through untouched, so
+ * players cannot switch anything on and a flag that is off still removes its code from the bundle.
+ *
+ *   VITE_FLAGS=things,-voice npx vite build --outDir <dir>   build time: the literals in src/flags.ts are replaced,
+ *                                                            so the override build is tree-shaken like any other
+ *   VITE_FLAGS=things npm run dev                            the same, as the dev server's starting values
+ *   http://localhost:5173/?flags=things,-voice               dev server only, read at page load
+ *
+ * A name is the constant without `_ENABLED`, in lower case; `-name` turns a flag off, `name` or `+name` on.
+ * Overrides reach the client only: the Worker bundles src/flags.ts itself and always runs the defaults.
+ */
+import path from "node:path";
+import type { Plugin } from "vite";
+
+const FLAG_LINE = /^export const ([A-Z][A-Z0-9_]*)_ENABLED: boolean = (true|false);/gm;
+
+/**
+ * Parses "a,-b,+c" into { a: true, b: false, c: true }. Runs in Node for VITE_FLAGS and, as its source text,
+ * in the browser for ?flags=, so it must stay self-contained.
+ */
+function parseFlagList(list: string, known: string[]): { set: Record<string, boolean>; unknown: string[] } {
+  const set: Record<string, boolean> = {};
+  const unknown: string[] = [];
+  for (const raw of list.split(",")) {
+    let item = raw.trim().toLowerCase();
+    if (!item) continue;
+    const on = !item.startsWith("-");
+    if (item.startsWith("-") || item.startsWith("+")) item = item.slice(1);
+    item = item.replace(/-/g, "_");
+    if (known.includes(item)) set[item] = on;
+    else unknown.push(item);
+  }
+  return { set, unknown };
+}
+
+function readFlags(code: string): Map<string, boolean> {
+  const flags = new Map<string, boolean>();
+  for (const m of code.matchAll(FLAG_LINE)) flags.set(m[1].toLowerCase(), m[2] === "true");
+  // A flag written in another form would silently escape the override, so refuse to build instead.
+  const exports = code.match(/^export /gm)?.length ?? 0;
+  if (exports !== flags.size) {
+    throw new Error(`src/flags.ts: every export must read "export const NAME_ENABLED: boolean = true|false;" (${exports} exports, ${flags.size} in that form)`);
+  }
+  return flags;
+}
+
+export function flagsOverride(): Plugin {
+  let flagsFile = "";
+  let serve = false;
+  let log: (msg: string) => void = () => {};
+  const envList = process.env.VITE_FLAGS ?? "";
+  return {
+    name: "levi-flags-override",
+    enforce: "pre",
+    configResolved(config) {
+      flagsFile = path.resolve(config.root, "src/flags.ts");
+      serve = config.command === "serve";
+      log = (msg) => config.logger.info(msg);
+    },
+    transform(code, id) {
+      if (id.split("?")[0] !== flagsFile) return null;
+      if (!serve && !envList) return null;
+      const flags = readFlags(code);
+      const known = [...flags.keys()];
+      const fromEnv = parseFlagList(envList, known);
+      if (fromEnv.unknown.length) {
+        throw new Error(`VITE_FLAGS: unknown flag ${fromEnv.unknown.join(", ")}; known: ${known.join(", ")}`);
+      }
+      if (envList) log(`VITE_FLAGS overrides: ${Object.entries(fromEnv.set).map(([n, on]) => (on ? n : `-${n}`)).join(", ")}`);
+      const value = (name: string, def: string) => String(fromEnv.set[name.toLowerCase()] ?? def === "true");
+      if (!serve) {
+        let out = code.replace(FLAG_LINE, (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = ${value(name, def)};`);
+        // An override build must never be mistaken for a release build, so it says so in the console.
+        out += `\nconsole.info(${JSON.stringify(`[flags] built with VITE_FLAGS=${envList}`)});\n`;
+        return { code: out, map: null };
+      }
+      // Dev server: each flag reads ?flags= at page load. The helper is appended as hoisted declarations so the
+      // file's line numbers stay as written.
+      let out = code.replace(
+        FLAG_LINE,
+        (_line, name: string, def: string) => `export const ${name}_ENABLED: boolean = __flagOverride(${JSON.stringify(name.toLowerCase())}, ${value(name, def)});`,
+      );
+      out += `
+var __flagUrl;
+function __flagOverride(name, def) {
+  if (!import.meta.env.DEV || typeof location === "undefined") return def;
+  if (!__flagUrl) {
+    __flagUrl = __parseFlagList(new URLSearchParams(location.search).get("flags") ?? "", ${JSON.stringify(known)});
+    if (__flagUrl.unknown.length) console.warn("[flags] unknown in ?flags=:", __flagUrl.unknown.join(", "));
+  }
+  return name in __flagUrl.set ? __flagUrl.set[name] : def;
+}
+function __parseFlagList(list, known) {
+  return (${parseFlagList.toString()})(list, known);
+}
+`;
+      return { code: out, map: null };
+    },
+  };
+}

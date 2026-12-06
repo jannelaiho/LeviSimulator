@@ -3,6 +3,7 @@ import { cleanRoom, DEFAULT_ROOM, PROTO, validParked, type Welcome, type WireLoo
 import { validInvite, type WireInvite } from "./protocol"; // (social)
 import { validLook } from "./protocol"; // (profiles)
 import { validThrown } from "./protocol"; // (throw)
+import { FX_LOOT, weaponFull } from "./protocol"; // (loot)
 import { LOW_END, PHONE, TOUCH } from "../ui/device"; // (stats)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
@@ -169,7 +170,7 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo()])); // (stats) helloInfo
+      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX_LOOT])); // (stats) helloInfo (loot) capability bits
       this.lastRx = performance.now();
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
@@ -259,7 +260,7 @@ export class NetClient {
         break;
       }
       case "X":
-        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? m[6] : 0);
+        if (typeof m[1] === "number" && typeof m[2] === "number" && typeof m[3] === "number") h.hit(m[1], m[2], m[3], Number(m[4]) / 100, Number(m[5]) / 100, typeof m[6] === "number" ? weaponFull(m[6], m[7]) : 0); // (loot) a found weapon's own index when the 8th element agrees
         break;
       case "Q":
         if (typeof m[1] === "number" && typeof m[3] === "string" && typeof m[4] === "string" && Array.isArray(m[5])) h.quest?.(m[1], String(m[2]), m[3], m[4], m[5]);

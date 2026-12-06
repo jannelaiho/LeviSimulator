@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { WEAPONS, type WeaponId } from "../combat/weapons";
+import { lootWeaponModel } from "../loot/models"; // (loot)
 import { HIP_H, type Look, type Pose } from "../npc/rig";
 import type { Avatar } from "./avatar";
 import type { World } from "../types";
@@ -186,6 +187,8 @@ export function weaponModel(id: WeaponId): WeaponModel {
       g.add(plate, mesh(new THREE.BoxGeometry(0.3, 0.06, 0.005), "#fff", 0, 1.55, -0.012));
       return { obj: g, grip: new THREE.Vector3(0, 0.12, 0), axis: Y, rest: "lean" };
     }
+    default:
+      return lootWeaponModel(id); // (loot) found weapons (src/loot/models.ts)
   }
 }
 

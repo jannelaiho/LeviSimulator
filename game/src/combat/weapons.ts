@@ -5,8 +5,12 @@
  * 0 = bare fists). No three.js, no DOM.
  */
 
+import { LOOT_WEAPON_IDS, LOOT_WEAPONS, LOOT_WIRE, isLootWeapon } from "../loot/defs"; // (loot)
+
 // guns (src/player/guns.ts) go last: wire indices 11..13 (THROW_BASE moves to 14, so mid-throw codes stay in 4 bits)
-export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign", "rifle", "shotgun", "flaregun", "pistol"] as const;
+export const WEAPON_IDS = ["pole", "ski", "shovel", "bottle", "fish", "chicken", "baguette", "snowball", "chair", "sign", "rifle", "shotgun", "flaregun", "pistol", ...LOOT_WEAPON_IDS] as const; // (loot) found weapons after the guns: never on the wire themselves (LOOT_WIRE)
+/** (loot) wire indices 1..WIRE_WEAPONS (up to the pistol): the 4-bit flags field and the server's WEAPON_MAX */
+const WIRE_WEAPONS = 14;
 export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export interface WeaponDef {
@@ -100,6 +104,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
     name: "Pistol", a: "a black 9 mm pistol", dmg: 1.2, reach: 1.6, speed: 1, push: 1.4, dur: 999, strength: 2, throwable: false,
     hit: ["*pistol whip*"], snd: "clunk", pitch: 1.1, heat: 20, blood: 1,
   },
+  ...LOOT_WEAPONS, // (loot) hockey stick, frying pan, frozen pike, firewood, cone, ice auger, tin mug, ice chunk, slingshot (+ its pebbles)
 };
 
 // ---------------------------------------------------------------- guns
@@ -261,7 +266,11 @@ export function gunPose(p: GunPose, id: GunId, aim: number, pitch = 0): void {
   p.headPitch = L(p.headPitch, -pc - lean + (g.low ? 0.12 : 0.04));
 }
 
+// (loot) a found weapon goes on the wire as its look-alike (src/loot/defs.ts LOOT_WIRE); decoding stops at the pistol
+// (loot) weaponIndex / weaponAt use the full index (found weapons 15..24); src/net turns it into the wire-safe
+// look-alike + extension (protocol.ts weaponWire / weaponFull). weaponWireIndex = the look-alike itself.
 export const weaponIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(id) + 1 : 0);
+export const weaponWireIndex = (id: WeaponId | null | undefined): number => (id ? WEAPON_IDS.indexOf(isLootWeapon(id) ? LOOT_WIRE[id] : id) + 1 : 0);
 export const weaponAt = (i: number): WeaponId | null => (Number.isInteger(i) && i >= 1 && i <= WEAPON_IDS.length ? WEAPON_IDS[i - 1] : null);
 export const isWeaponId = (v: unknown): v is WeaponId => typeof v === "string" && (WEAPON_IDS as readonly string[]).includes(v);
 
@@ -301,12 +310,19 @@ export function pvpStrength(kind: "punch" | "haymaker" | "shove" | "throw" | "sh
 export const WEAPON_SHIFT = 16;
 export const WEAPON_BITS = 0xf << WEAPON_SHIFT;
 export const THROW_BIT = 1 << 24;
+/** (loot) a found weapon also sets bits 25..28 (its number after the pistol); bits 16..19 keep the look-alike for older clients */
+const LOOT_EXT_SHIFT = 25;
 export function weaponToBits(id: WeaponId | null, throwing: boolean): number {
   if (!id) return 0;
-  return ((weaponIndex(id) & 15) << WEAPON_SHIFT) | (throwing && WEAPONS[id].throwable ? THROW_BIT : 0);
+  const ext = isLootWeapon(id) ? (WEAPON_IDS.indexOf(id) + 1 - WIRE_WEAPONS) << LOOT_EXT_SHIFT : 0; // (loot)
+  return ((weaponWireIndex(id) & 15) << WEAPON_SHIFT) | ext | (throwing && WEAPONS[id].throwable ? THROW_BIT : 0);
 }
 export function weaponFromBits(flags: number): { id: WeaponId | null; throwing: boolean } {
-  const id = weaponAt((flags & WEAPON_BITS) >>> WEAPON_SHIFT);
+  const base = weaponAt((flags & WEAPON_BITS) >>> WEAPON_SHIFT);
+  // (loot) the found weapon itself when the extension is set and agrees with the look-alike (else the look-alike)
+  const ext = (flags >>> LOOT_EXT_SHIFT) & 15;
+  const full = ext ? weaponAt(WIRE_WEAPONS + ext) : null;
+  const id = full && isLootWeapon(full) && LOOT_WIRE[full] === base ? full : base && base !== WEAPON_IDS[WIRE_WEAPONS] ? base : null;
   return { id, throwing: !!id && (flags & THROW_BIT) !== 0 && WEAPONS[id].throwable };
 }
 

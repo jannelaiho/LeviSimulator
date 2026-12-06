@@ -126,6 +126,8 @@ import { CLIMB_ENABLED } from "./player/climbFlag"; // (climb) feature flag
 import { climbBusy } from "./sim/climb"; // (climb)
 import { ThingsGlue } from "./things"; // (things)
 import { THINGS_ENABLED } from "./things/flag"; // (things) feature flag
+import { LOOT_ENABLED } from "./loot/flag"; // (loot) feature flag
+import { LootGlue } from "./loot"; // (loot)
 
 const SAVE_KEY = "levisim.save.v1";
 
@@ -657,6 +659,10 @@ async function main(): Promise<void> {
     : null;
   if (cards) phone.cardsApp = cards.phoneApp(); // (cards) after Safaris, before Kunniataulu
   if (cards) phone.onOpenKey = () => cards.takeOffer(); // (fix3) O while the pack offer shows: straight into it
+  // (loot) things to find around the world: weapons, throwables, pocket things; shared per room + world day (src/loot)
+  const loot = LOOT_ENABLED
+    ? new LootGlue({ scene, world, npcs, avatar, crime, rig, net, wheels, commands, getState: () => state, toast: (text) => hud.toast({ text, kind: "info" }), dayShift: () => worldClock.dayShift, givePack: cards ? (reason) => cards.give(reason) : null })
+    : null;
   initNpcSitSync({ npcs, net, getState: () => state }); // (npcsit2) who sits on the seats: the shared schedule (src/player/npcSitSync.ts). After the quests: chains net.onQuest
   // (snowball) scoop / throw snowballs anywhere on snow + the Lumisota snowball fight (src/snowball). After crime / throws: chains their hooks
   const snowball = SNOWBALL_ENABLED
@@ -1077,6 +1083,7 @@ async function main(): Promise<void> {
     applyTrickRotation(avatar.root, p);
     carry.update(state, dt, clock);
     crime.update(dt, paused);
+    loot?.update(dt, paused); // (loot) after crime (guns set the camera aim; binoculars override it), before the camera
     bum.update(dt, state, paused); // (bum)
     hunt.update(); // (hunt) licence plate, trophy selfies
     throws.update(dt, paused); // (throw)
@@ -1197,7 +1204,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill }; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__levi = { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, ice, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot }; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)
 }
 

@@ -7,7 +7,7 @@
  * "ping" is answered with "pong" by the Durable Object's auto-response (does not wake it up).
  *
  * Client -> server
- *   ["h", PROTO, nick, look, session?, info?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts)
+ *   ["h", PROTO, nick, look, session?, info?, fx?] hello (must be first); (stats) info = [touch, phone, gfx, build] (worker/stats.ts); (loot) fx = capability bits (FX_LOOT)
  *   ["s", ...WireState]                      local player state (<= 15/s, client sends ~10/s while moving)
  *   ["c", text]                              chat line (<= 1/s, burst 3)
  *   ["n", nick]                              rename
@@ -113,7 +113,50 @@ export const EMOTE_SHIFT = 20;
 export const EMOTE_MASK = 0xf << EMOTE_SHIFT;
 export const EMOTE_MAX = 14; // (tours) 13 = driving a dog sled, 14 = passenger in a sleigh / on a cargo sled (src/tours/pose.ts; old servers strip them: plain standing pose); 9 = (pee) wire-only, src/player/emotes.ts PEE_EMOTE; 10 = (police) cuffed, CUFF_EMOTE (old servers strip it: no pose, harmless); (conga) 11 = in a conga line, 12 = leading one (CONGA_EMOTE / CONGA_HEAD_EMOTE)
 /** Highest valid WireState.flags value. */
-export const FLAGS_MAX = 0x1ffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT)
+export const FLAGS_MAX = 0x3fffffff; // bit 24: mid-throw (src/combat/weapons.ts THROW_BIT); (loot) bits 25..28 found weapon, bit 29 headlamp
+
+// ---------------------------------------------------------------- (loot) found weapons + headlamp on the wire
+
+/**
+ * (loot) Capability bits: the client lists them in its hello (["h", …, info, fx]), the server in Welcome.fx. A client
+ * uses the extended fields below only when the server announced FX_LOOT (an older server clamps flags to 0x1ffffff,
+ * which would turn every bit on). An older client ignores them: it never reads flags bits 25+, the 8th element of "X",
+ * and the server sends it the look-alike code in "T".
+ *
+ *   flags bits 16..19  held weapon, wire index 1..WEAPON_MAX: a found weapon sends its look-alike (LOOT_ALIAS) here
+ *   flags bits 25..28  (loot) the found weapon itself: 1..LOOT_N = full weapon index WEAPON_MAX + n; only valid with
+ *                      its look-alike in bits 16..19 (lootFlagsSafe clears anything else)
+ *   flags bit 29       (loot) headlamp on
+ *   ["x", target, kind, weapon, full?]   a swing / throw with a found weapon: weapon = look-alike, full = its full
+ *                      index (WEAPON_MAX < full <= WEAPON_FULL_MAX); relayed as ["X", …, weapon, full]
+ *   ["t", item, …]     item = full index for a found thing (codes WEAPON_MAX+1..WEAPON_FULL_MAX, under 30 = glass);
+ *                      the server sends the look-alike code to clients without FX_LOOT
+ */
+export const FX_LOOT = 1;
+export const LOOT_EXT_SHIFT = 25;
+export const LOOT_EXT_MASK = 0xf << LOOT_EXT_SHIFT;
+export const LAMP_BIT = 1 << 29;
+/** found weapons after the pistol (src/loot/defs.ts LOOT_WEAPON_IDS order) */
+export const LOOT_N = 10;
+export const WEAPON_FULL_MAX = 14 + LOOT_N;
+/**
+ * Look-alike wire index per found weapon (src/loot/defs.ts LOOT_WIRE; tests/lootWire check they agree): hockey -> pole,
+ * pan -> shovel, pike -> fish, log -> bottle, cone -> baguette, auger -> chair, mug / ice / pebble -> snowball, slingshot
+ * -> baguette.
+ */
+export const LOOT_ALIAS: readonly number[] = [1, 3, 5, 4, 7, 9, 8, 8, 7, 8];
+/** Wire-safe index for a full weapon index (found weapons -> their look-alike; 0 if unknown). */
+export const weaponWire = (full: number): number => (full >= 0 && full <= WEAPON_MAX ? full : (LOOT_ALIAS[full - WEAPON_MAX - 1] ?? 0));
+/** The full index a ["X"] / ["T"] carries, given the old field and the optional extension (falls back to the old one). */
+export const weaponFull = (wire: number, ext: unknown): number =>
+  typeof ext === "number" && Number.isInteger(ext) && ext > WEAPON_MAX && ext <= WEAPON_FULL_MAX && weaponWire(ext) === wire ? ext : wire;
+/** (loot) flags sanity: a found weapon only on top of its own look-alike (else the extension is dropped). */
+export function lootFlagsSafe(f: number): number {
+  const ext = (f & LOOT_EXT_MASK) >>> LOOT_EXT_SHIFT;
+  if (!ext) return f;
+  const base = (f >>> 16) & 0xf;
+  return ext <= LOOT_N && LOOT_ALIAS[ext - 1] === base ? f : f & ~LOOT_EXT_MASK;
+}
 
 export const SWING_KINDS = ["punch", "haymaker", "shove"] as const;
 /** Max attacker-target distance (cm) the server accepts for a hit, generous for lag. */
@@ -260,6 +303,8 @@ export interface Welcome {
   parked?: WireParked[];
   /** (clock) server Date.now() when sent: seeds the client's server-clock estimate so the shared world clock (src/net/worldClock.ts) is right from the first frame. Optional: old servers omit it */
   t?: number;
+  /** (loot) server capability bits (FX_LOOT); old servers omit it */
+  fx?: number;
 }
 
 // ---------------------------------------------------------------- (netsync) parked cars knocked about
@@ -385,7 +430,7 @@ export function validState(a: unknown[], from = 0): WireState | null {
     clampInt(a[from + 4], 0, MODES.length - 1),
     clampInt(a[from + 5], 0, 30000),
     clampInt(a[from + 6], 0, 100),
-    emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX)),
+    lootFlagsSafe(emoteSafe(clampInt(a[from + 7], 0, FLAGS_MAX))), // (loot)
     clampInt(a[from + 8], -100, 100),
     clampInt(a[from + 9], 0, VEHICLES.length),
     xcSafe(clampInt(a[from + 4], 0, MODES.length - 1), clampInt(a[from + 9], 0, VEHICLES.length), clampInt(a[from + 10], 0, 0xffffff)), // (xc) XC code in ski mode

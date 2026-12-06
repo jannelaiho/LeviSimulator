@@ -28,6 +28,9 @@ import {
   HIT_THROW,
   THROW_RANGE_CM,
   WEAPON_MAX,
+  FX_LOOT, // (loot)
+  weaponFull, // (loot)
+  weaponWire, // (loot)
   GUN_MIN, // (guns)
   HIT_SHOT,
   SHOT_RANGE_CM,
@@ -102,6 +105,8 @@ interface Attachment {
   tok?: string;
   /** (voice) 1 = voice chat on (worker/voice.ts): only then is the player connectable */
   v?: 1;
+  /** (loot) the client's capability bits from its hello (FX_LOOT: understands found-weapon codes in "T") */
+  fx?: number;
   /** (stats) when this page session joined (ms), for the anonymous session-length buckets */
   jt?: number;
   /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
@@ -317,6 +322,7 @@ export class Room extends DurableObject<Env> {
         // improvised weapon index (swings / throws); fists = 0
         const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
         if (kind === HIT_THROW && weapon === 0) return this.strike(ws, c, 1);
+        const full = kind === HIT_CAR || kind === HIT_SKI ? weapon : weaponFull(weapon, m[4]); // (loot) a found weapon's own index (else the look-alike)
         this.st.f("hit"); // (stats) hit claims (relayed or not)
         if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1); // (guns) a shot needs a gun
         let target: Conn | null = null;
@@ -327,7 +333,7 @@ export class Room extends DurableObject<Env> {
         if (target && a && t && (a[11] || t[11])) {
           if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
           if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return; // (throw) a chair across the bar
-          if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+          if (weapon > 0 && kind !== 2) this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
           else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
           return;
         }
@@ -343,7 +349,7 @@ export class Room extends DurableObject<Env> {
         if (!BRAWL_MODES.has(a[4])) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
         if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
-        else if (weapon > 0 && kind !== 2) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], weapon]);
+        else if (weapon > 0 && kind !== 2) this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
         else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
         return;
       }
@@ -371,7 +377,8 @@ export class Room extends DurableObject<Env> {
         if (Math.hypot(a[0] - tv[1], a[2] - tv[3]) > THROWN_RANGE_CM) return;
         c.throwT = now;
         this.st.f("throw"); // (stats)
-        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["T", c.a.id, ...tv]);
+        const old = tv[0] <= WEAPON_MAX || tv[0] >= 30 ? null : ["T", c.a.id, weaponWire(tv[0]) || 8, ...tv.slice(1)]; // (loot) a found thing: its look-alike for clients without FX_LOOT
+        for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, old && !(o.a.fx! & FX_LOOT) ? old : ["T", c.a.id, ...tv]);
         return;
       }
       case "r": {
@@ -621,6 +628,7 @@ export class Room extends DurableObject<Env> {
     c.a.jt = ghost?.jt ?? Date.now(); // (stats) a replaced ghost keeps its session start
     this.st.join(m[5], tok, !!ghost); // (stats) m[5] = [touch, phone, gfx, build] (src/net/client.ts)
     c.a.look = look;
+    c.a.fx = typeof m[6] === "number" && Number.isInteger(m[6]) ? m[6] & FX_LOOT : 0; // (loot)
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
     if (ghost && id === ghost.id) {
       // keep the last known state so others don't see the player blink out while the new socket warms up
@@ -631,7 +639,7 @@ export class Room extends DurableObject<Env> {
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // (chatfade) old lines are not replayed; write only if something expired
-    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now() }; // (clock) t = server clock for the shared world time
+    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: FX_LOOT }; // (loot) fx // (clock) t = server clock for the shared world time
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);

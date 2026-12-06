@@ -29,6 +29,7 @@ import { DAILY_ENABLED } from "../daily/flag";
 import { SCORES_ENABLED } from "../scores/flag";
 import { RADIO_ENABLED } from "../radio/flag";
 import { JOIN_ENABLED } from "../events/joinFlag";
+import { LOOT_ENABLED } from "../loot/flag"; // (loot)
 
 export type GroupId = "slopes" | "wild" | "village" | "night" | "players" | "mischief";
 export const GROUPS: { id: GroupId; name: string; line: string }[] = [
@@ -229,6 +230,13 @@ export const ENTRIES: GuideEntry[] = [
     price: "Free until it isn't", how: "E at a vehicle · W/S throttle · A/D steer · Q horn",
     at: (c) => { const v = c.world.features.spawns.find((q) => q.id === "village"); return v ? { x: v.x, z: v.z } : null; },
     done: (c) => c.ach("drive") || c.ach("snowmobile") || c.ach("kicksled"),
+  },
+  { // (loot) findable items (src/loot)
+    id: "loot", group: "wild", icon: "🔦", name: "Finders keepers",
+    pitch: "Frozen pike, hockey sticks, headlamps, lost wallets. Lying around. Whoever finds it first keeps it.",
+    where: "Fire sites, woodpiles, behind bars, lift huts, lakes, roofs.", when: "New finds every day", price: "Free",
+    how: "Look for a sparkle · E pick up · Q put down", on: LOOT_ENABLED,
+    done: (c) => (c.s.loot?.taken.length ?? 0) > 0 || (c.s.loot?.pocket.length ?? 0) > 0,
   },
   // ---------------------------------------------------------------- in the village
   {

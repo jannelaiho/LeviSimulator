@@ -1,7 +1,7 @@
 /**
  * The phone (O, or the 📱 slot of the equipment wheel). A "Nokkia" with four apps:
  *
- *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi", same flow as C)
+ *   1 Ruber        taxi to your location → ride to a chosen place / venue / friend (sim "callTaxi"); cancel while it comes / waits (taxiphone: the only way to call one, C is gone)
  *   2 WhatsSnow    online friends with distance + direction, chat (the normal net chat), "meet me here" ping
  *   3 Frostagram   (frosta) opens on the shared feed when online (Camera tab / C = selfie), straight into the camera offline;
  *                  selfie mode: the camera swings round in front of you, emotes 1–8, Space = snap a PNG postcard
@@ -122,6 +122,8 @@ html.touch .ph-home+.ph-foot{display:none} /* (achv) the key hints mean nothing 
 `;
 
 /** (phoneicons) app -> icon id (src/player/phoneIcons.ts) for the header */
+/** (taxiphone) Ruber: cancel a taxi that is coming / waiting */
+const TAXI_CANCEL = `<button class="ph-btn alt ph-taxi-x" style="margin-top:5px">Cancel the taxi</button>`;
 const HEAD_ICON: Partial<Record<App, string>> = { taxi: "taxi", friends: "friends", feed: "selfie", extra: "profile", ski: "ski", tours: "tours", cards: "cards", achv: "achv", scores: "scores", guide: "guide" }; // (guide)
 
 /** Parody photo filters for Frostagram (CSS canvas filters + a tint). */
@@ -560,9 +562,9 @@ export class Phone {
     const status = !t || t.phase === "leaving"
       ? `<div class="ph-card">📍 Pick-up: <b>right where you stand</b>.<br>Choose a drop-off below. You have <b>€${Math.round(s.stats.money)}</b>.</div>`
       : t.phase === "coming"
-        ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>`
+        ? `<div class="ph-card hi">🚕 Driver on the way to you · <b>${Math.round(Math.hypot(t.x - p.x, t.z - p.z))} m</b><br>Destination: ${esc(t.dest.name)} · €${t.fee}</div>${TAXI_CANCEL}` // (taxiphone) cancel
         : t.phase === "waiting"
-          ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>`
+          ? `<div class="ph-card hi">🚕 <b>Your taxi is here!</b> Walk up and press <b>E</b>.<br>${esc(t.dest.name)} · €${t.fee} · leaves in ${Math.max(0, Math.ceil(45 - t.t))} s</div>${TAXI_CANCEL}` // (taxiphone) cancel
           : `<div class="ph-card hi">🚕 Riding to <b>${esc(t.dest.name)}</b>. Rate your driver: ★★★★★ (mandatory)</div>`;
     if (!full) {
       const st = this.scr.querySelector(".ph-status");
@@ -578,7 +580,14 @@ export class Phone {
       : tv
         ? `<button class="ph-row ph-tow"><span>🛻</span><span class="n">Hinaus: tow &amp; fix the ${esc(tv.name)}${tv.flip ? " (on its roof)" : ""}</span><span class="m">€${towFee(tv)}</span></button>`
         : "";
+    // (taxiphone) cancel button lives in the status block (re-rendered every refresh): one delegated listener
+    const statusClick = (e: Event) => {
+      if (!(e.target as HTMLElement).closest?.(".ph-taxi-x")) return;
+      this.o.commands.push({ type: "drive", cmd: { a: "cancelTaxi" } });
+      window.setTimeout(() => this.app === "taxi" && this.renderTaxi(true), 200);
+    };
     body.innerHTML = `${tow}<div class="ph-status">${status}</div><div class="ph-in"><input type="text" placeholder="Where to? (type to filter)" maxlength="30"></div><div class="ph-list" style="display:flex;flex-direction:column;gap:5px"></div>`;
+    body.querySelector(".ph-status")!.addEventListener("click", statusClick); // (taxiphone)
     const input = body.querySelector("input")!;
     input.value = this.taxiFilter;
     this.guardInput(input, () => {

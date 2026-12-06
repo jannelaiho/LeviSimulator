@@ -478,11 +478,11 @@ async function main(): Promise<void> {
       controls.lock();
     }
   };
-  // map side panel = the phone: taxi (old C), meet-up ping (old L), arrow target (old Shift+J)
+  // map side panel = the phone: taxi (opens phone → Ruber), meet-up ping (old L), arrow target (old Shift+J) // (taxiphone)
   map.onAction = (a) => {
     if (a === "taxi") {
       toggleMap(false);
-      if (!drive.openTaxi(state)) hud.toast({ text: "Hail the taxi on foot. (Get out of the vehicle first.)", kind: "info" });
+      phone.openApp("taxi"); // (taxiphone) the taxi lives on the phone (Ruber); was: drive.openTaxi picker
     } else {
       events.onKey(a === "ping" ? "KeyL" : "KeyJ", { shiftKey: a === "arrow" } as KeyboardEvent, state, commands);
       for (const t of state.events) hud.toast(t); // the sim is paused while the map is open
@@ -877,7 +877,7 @@ async function main(): Promise<void> {
     }
     if (state.interior) return;
     if (audio.radio?.onKey(code, state)) return; // (radio) K in a car / taxi: radio low / loud / off
-    if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, C taxi, B brush)
+    if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, B brush) // (taxiphone) C taxi removed
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)

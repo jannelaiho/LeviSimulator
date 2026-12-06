@@ -235,6 +235,8 @@ export type DriveCommand =
   | { a: "exit" }
   | { a: "callTaxi"; name: string; x: number; z: number }
   | { a: "boardTaxi" }
+  /** (taxiphone) phone → Ruber: cancel a taxi that is still coming / waiting (nothing paid yet) */
+  | { a: "cancelTaxi" }
   /** a new player arrives by taxi next to the others (src/net); free */
   | { a: "arriveTaxi"; name: string; x: number; z: number }
   /** hop in as a passenger next to another player (src/net) */

@@ -9,7 +9,7 @@ import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
 import { HAND_RING } from "../sim/carry";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, canPlay, newAct, roomBusy, vesselOf, type Act, type GateIn } from "./timing";
+import { ActQueue, canPlay, newAct, roomBusy, roomSide, vesselOf, type Act, type GateIn } from "./timing";
 import { VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
 import type { HandCue } from "./cue";
@@ -99,7 +99,10 @@ export class LocalHands {
     if (!a) return;
     FRAME.yaw = yaw;
     FRAME.turn = turn;
+    const side = a.side;
+    a.side = roomSide(this.d.roomAnim(), side);
     handPose(t, a, FRAME);
+    a.side = side;
   }
 
   // ------------------------------------------------------------------ starting actions

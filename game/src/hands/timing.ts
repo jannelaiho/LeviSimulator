@@ -85,10 +85,15 @@ export function drinkTilt(v: Vessel, out: DrinkTilt): DrinkTilt {
 
 /**
  * Does an indoor whole-body animation (src/interiors/index.ts playerAnim, "" = none) own the arms? Löyly is thrown
- * with one hand, so the other can still hold a drink.
+ * with the right arm (src/interiors/life.ts), so the left one can still drink or eat: see roomSide().
  */
 export function roomBusy(anim: string): boolean {
   return anim !== "" && anim !== "loyly";
+}
+
+/** The hand an action uses during room animation `anim`: the left one while the right throws löyly, else `side`. */
+export function roomSide(anim: string, side: number): number {
+  return anim === "loyly" ? -1 : side;
 }
 
 const SHOTS = new Set(["jager", "kossu", "salmari", "fisu", "jaloviina", "metri", "pontikka", "porsasshot", "tuolihissi", "jaalasi", "lakka", "sake", "shot"]);

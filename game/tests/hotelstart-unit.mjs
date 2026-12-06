@@ -45,8 +45,8 @@ ok(hotelStartBlock(saved((s) => (driveOf(s).police = { phase: "chase" }))) === "
 ok(hotelStartBlock(saved((s) => (s.player.mode = "drive"))) === "vehicle", "driving: refused");
 ok(hotelStartBlock(saved((s) => (s.player.mode = "lift"))) === "vehicle", "on a lift: refused");
 ok(hotelStartBlock(saved((s) => (driveOf(s).ride = { host: 3 }))) === "vehicle", "a passenger in someone's car: refused");
-ok(hotelStartBlock(saved((s) => setCarried(s, { itemId: 5, label: "Fischer pair" }))) === "stolen", "carrying a stolen pair: refused");
-ok(hotelStartBlock(saved((s) => (driveOf(s).skis = { itemId: 6, label: "Atomic pair" }))) === "stolen", "wearing a stolen pair: refused");
+ok(hotelStartBlock(saved((s) => setCarried(s, { itemId: 5, label: "Fizzer pair" }))) === "stolen", "carrying a stolen pair: refused");
+ok(hotelStartBlock(saved((s) => (driveOf(s).skis = { itemId: 6, label: "Atomik pair" }))) === "stolen", "wearing a stolen pair: refused");
 ok(hotelStartBlock(saved((s) => (s.ice = { swim: { t: 4 }, rescue: null }))) === "ice", "swimming in an ice hole: refused");
 ok(hotelStartBlock(saved((s) => (s.ice = { swim: null, rescue: { applied: false } }))) === "ice", "being rescued from the ice: refused");
 const coat = (at, inside) => (s) => {

@@ -146,6 +146,8 @@ export class Balls {
   private vans: { x: number; z: number }[] = [];
   /** test counters */
   readonly stats = { thrown: 0, remote: 0, npc: 0, hits: {} as Record<string, number>, late: 0 };
+  /** Debug / tests: called after every simulation step of every ball. */
+  onStep: ((b: Ball) => void) | null = null;
   /** called for every impact (the ball is done after it) */
   onHit: ((b: Ball, h: BallHit) => void) | null = null;
 
@@ -203,6 +205,7 @@ export class Balls {
       while (b.steps < want && !b.done) {
         stepBall(b, b.spec.k, b.wx, b.wz);
         b.steps++;
+        this.onStep?.(b);
         const h = this.collide(b, s);
         if (h) {
           b.done = true;

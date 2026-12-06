@@ -5,7 +5,8 @@
  */
 import * as THREE from "three";
 import { defineFeature } from "../features/context";
-import { interactionSpots, spotStand, type InteractionSpot, type SpotKind } from "./spots";
+import { interactionSpots, outdoorCounter, scratchSpot, spotStand, type InteractionSpot, type SpotKind } from "./spots";
+import { takenSpots } from "./takenSpots";
 
 const COLOURS: Record<SpotKind, string> = {
   lift: "#20c060",
@@ -25,6 +26,10 @@ export interface SpotsDebug {
   get(id: string): InteractionSpot | null;
   /** where to stand to use a spot, `d` m out from its face */
   stand(id: string, d?: number): { x: number; z: number; yaw: number } | null;
+  /** the customer side of an outdoor bar counter whose bartender's post is (x, z), facing yaw (src/player/shotski.ts) */
+  outdoorBar(x: number, z: number, yaw: number): InteractionSpot;
+  /** the ground kept by things placed by rule (decorations, kiosks, huts), flat [x, z, r, …] */
+  taken(): readonly number[];
   /** outline the outdoor zones on the ground (and a post at each face's middle), or take them away */
   show(on: boolean): void;
 }
@@ -40,6 +45,8 @@ export default defineFeature("spots", {
         const sp = interactionSpots.get(id);
         return sp ? spotStand(sp, d) : null;
       },
+      outdoorBar: (x, z, yaw) => outdoorCounter(scratchSpot("counter"), x, z, yaw),
+      taken: () => takenSpots(),
       show(on) {
         if (drawn) {
           ctx.scene.remove(drawn);

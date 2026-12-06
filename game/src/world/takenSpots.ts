@@ -23,6 +23,11 @@ export function spotTaken(x: number, z: number, r: number): boolean {
   return false;
 }
 
+/** Every taken circle, flat [x, z, r, …] (the debug handle, src/world/spots.feature.ts). */
+export function takenSpots(): readonly number[] {
+  return spots;
+}
+
 /** Forget every spot (a test building a second world). */
 export function clearTakenSpots(): void {
   spots.length = 0;

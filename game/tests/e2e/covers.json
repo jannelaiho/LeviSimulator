@@ -381,6 +381,20 @@
       "script": "celeb-arrive.mjs",
       "covers": ["game/src/events/", "game/src/npc/walls.ts"]
     },
+    "spots": {
+      "script": "spots.mjs",
+      "covers": [
+        "game/src/world/spots.ts",
+        "game/src/world/spots.feature.ts",
+        "game/src/world/takenSpots.ts",
+        "game/src/sim/commands.ts",
+        "game/src/player/builtinActions.ts",
+        "game/src/guide/index.ts",
+        "game/src/tours/index.ts",
+        "game/src/season/mount.ts",
+        "game/src/minigames/iceFishing.ts"
+      ]
+    },
     "things": {
       "script": "things.mjs",
       "covers": [

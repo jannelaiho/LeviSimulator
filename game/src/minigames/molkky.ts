@@ -38,6 +38,7 @@ import {
   STICK_STOP,
   stickStep,
 } from "./molkkyPitch";
+import { COURT_REACH } from "../player/reach";
 
 /** formation rows, front (nearest the thrower) to back */
 const ROWS = [
@@ -350,7 +351,7 @@ export class Molkky implements Minigame {
     const st = this.site;
     const p = s.player;
     const sg = this.signAt; // (solid2) the sign says "E to play": reading it counts as being at the court
-    return !!st && !s.interior && p.mode === "walk" && (Math.hypot(st.x - p.x, st.z - p.z) < 4.5 || (!!sg && Math.hypot(sg.x - p.x, sg.z - p.z) < 2.2));
+    return !!st && !s.interior && p.mode === "walk" && (Math.hypot(st.x - p.x, st.z - p.z) < COURT_REACH || (!!sg && Math.hypot(sg.x - p.x, sg.z - p.z) < 2.2));
   }
 
   /** (solid2) where the scoreboard sign stands */

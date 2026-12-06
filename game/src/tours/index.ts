@@ -70,6 +70,7 @@ import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./models";
 import { ToursView } from "./view";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
+import { DESK_FRONT, DESK_REACH } from "../player/reach";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -521,7 +522,7 @@ export class ToursGlue {
       priority: PRIORITY.door + 20,
       focus: "static",
       label: (s) =>
-        this.desk && this.near(s, this.desk.x - Math.sin(this.desk.yaw) * 1.6, this.desk.z - Math.cos(this.desk.yaw) * 1.6, 2.6)
+        this.desk && this.near(s, this.desk.x - Math.sin(this.desk.yaw) * DESK_FRONT, this.desk.z - Math.cos(this.desk.yaw) * DESK_FRONT, DESK_REACH)
           ? `${COMPANY_SHORT}: book a tour`
           : null,
       run: (s) => this.deskMenu(s),

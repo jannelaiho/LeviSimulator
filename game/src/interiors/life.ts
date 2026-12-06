@@ -12,6 +12,7 @@ import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } 
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt"; // (coat)
 import { Rng } from "../npc/rng";
+import { quality } from "../render/quality";
 import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
 import { FEAT } from "../npc/rig"; // (clubs) club outfits
@@ -626,6 +627,7 @@ export class InteriorLife {
         if (n.spot.role === "DJ") return djOn;
         if (n.spot.role === "singer") return o >= n.spot.p && (h >= 20 || h < 3);
         if (BAND_ROLES.has(n.spot.role)) return gigOn(h); // live band at the arena
+        if (n.spot.lowOff && n.spot.seat === undefined && quality.tier === "low") return false;
         return n.spot.p <= 0 || o >= n.spot.p;
       })
       .filter((n) => !this.evicted.has(n)); // (saunaseat) made room for a player: gone until the next visit

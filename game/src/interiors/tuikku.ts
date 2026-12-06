@@ -190,7 +190,7 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.light(cx + 0.6, 2.6, (cz0 + cz1) / 2, "#ffc890", 3.5, 8);
   l.spot(-W / 2 + 0.85, cz0 + 1.6, -H_PI, "staff", 0, "cook", { outfit: "staff" });
   l.spot(-W / 2 + 0.85, cz0 + 3.9, -H_PI, "staff", 0.3, "cashier", { outfit: "staff" });
-  for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski" });
+  for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski", lowOff: k >= 2 });
 
   // ---- après-ski bar along the east wall (south half), the DJ corner by it
   const bx = W / 2 - 2.0,
@@ -217,11 +217,13 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "after-ski DJ", { outfit: "street" });
   l.point("dj", dj, D / 2 - 2.4, 1.0, "Request a song");
   l.point("dance", dj, D / 2 - 3.6, 1.6, "Dance in ski boots");
-  // the dance floor fills only when the place is packed (after-ski); at lunch the tables have the room
+  // the dance floor fills only when the place is packed (after-ski); at lunch the tables have the room. Low graphics
+  // keeps the first four dancers and the head of each queue: the room is drawn as one batch of characters
   for (let k = 0; k < 8; k++)
     l.spot(dj - 1.6 + (k % 4) * 1.05, D / 2 - 3.2 - Math.floor(k / 4) * 1.1, PI + r.range(-0.4, 0.4), "dance", 0.8 + k * 0.025, "après-skier", {
       outfit: "ski",
       dance: k % 3 ? 0 : 5,
+      lowOff: k >= 4,
     });
   l.prop("speaker", dj - 1.8, D / 2 - 0.4, { yaw: 0 });
   l.prop("speaker", dj + 1.8, D / 2 - 0.4, { yaw: 0 });
@@ -259,7 +261,7 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.solid(BX - 1.0, z0 + 1.4, 7.2, 1.1);
   l.point("counter", BX - 1.0, z0 + 2.4, 3.4, "Fell buffet: salads, soup, hot dishes, pizza");
   l.spot(BX - 3.5, z0 + 0.45, PI, "staff", 0.2, "cook", { outfit: "staff" });
-  for (let k = 0; k < 3; k++) l.spot(BX - 3.6 + k * 1.3, z0 + 2.3, 0, "queue", 0.2 + k * 0.25, "hungry skier", { outfit: "ski" });
+  for (let k = 0; k < 3; k++) l.spot(BX - 3.6 + k * 1.3, z0 + 2.3, 0, "queue", 0.2 + k * 0.25, "hungry skier", { outfit: "ski", lowOff: k >= 1 });
   // long tables with benches
   for (const [x, z] of [
     [BX - 4.2, BZ + 0.6],

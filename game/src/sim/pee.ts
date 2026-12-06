@@ -2,7 +2,8 @@
  * Bladder + going for a pee. Plain TS over SimState, deterministic (rand(s) only).
  *
  * Stats.bladder 0..100 (absent on old saves = 0): +15 per alcoholic drink (detected from s.record.drinks)
- * and a slow rise over time. At HINT a one-time hint; at 100, outdoors on foot, you go where you stand.
+ * and a slow rise over time. The "Pee" action from PEE_SHOW, a one-time hint at PEE_URGENT; at 100, outdoors on foot,
+ * you go where you stand.
  * Command { type: "pee" }: outdoors, walking, standing still-ish -> PlayerState.pee (render hint: pose,
  * steam, yellow snow in src/player/pee.ts) for a few seconds (longer the fuller you are), emptying the
  * bladder as it goes. Witnesses / the poliisi are render-side, so the command carries them (seen = people
@@ -25,9 +26,10 @@ import { addHeat } from "./wanted";
 import type { SimInput, SimState } from "./types";
 
 export const PEE_DUR = 5;
-/** the "Pee" action shows from here */
-export const PEE_SHOW = 35;
-const HINT = 70;
+/** the "Pee" action shows from here: half full, so it is not on the prompt line for most of the day */
+export const PEE_SHOW = 50;
+/** the one-time hint, and the "Pee" action outranks the snowball scoop and stays on the prompt line */
+export const PEE_URGENT = 70;
 const PER_DRINK = 15;
 /** (pee) from here the walk wobbles and you do the pee dance standing still */
 export const PEE_BURST = 88;
@@ -339,7 +341,7 @@ export function stepPee(s: SimState, inp: SimInput, dt: number): boolean {
   st.bladder = bl;
   if (bl < 50) ps.hinted = false;
 
-  if (!p.pee && !ps.hinted && bl >= HINT && !s.blackout && ps.queue == null) {
+  if (!p.pee && !ps.hinted && bl >= PEE_URGENT && !s.blackout && ps.queue == null) {
     const n = s.events.length;
     quip(s, "You need to pee. E somewhere discreet, or a WC.", "info", 20);
     if (s.events.length > n) ps.hinted = true;

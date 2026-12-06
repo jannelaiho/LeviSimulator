@@ -18,7 +18,7 @@
  * net.onQuest), call update() each frame.
  */
 import * as THREE from "three";
-import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_SHOW, tempC, type SimState } from "../sim";
+import { bladderOf, canPee, PEE_BURST, PEE_DUR, PEE_SHOW, PEE_URGENT, tempC, type SimState } from "../sim";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Body } from "../npc/common";
@@ -50,8 +50,6 @@ export interface PeeOptions {
   toast?: (text: string) => void;
 }
 
-/** above this the action outranks the snowball scoop (src/player/crime.ts, 120) */
-const PEE_URGENT = 70;
 const SEEN_R = 10;
 const POLICE_R = 16;
 const MAX_PATCHES = 24;
@@ -258,7 +256,8 @@ export class PeeGlue {
     this.group.add(this.dots);
 
     // E: "Pee" (on foot outdoors, once it's getting urgent-ish). Two entries: below the snowball scoop (120)
-    // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins.
+    // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins. On desktop the
+    // first one fades like a standing control (src/player/promptFade.ts): it is on offer everywhere outdoors.
     const urgent = (s: SimState) => bladderOf(s) >= PEE_URGENT;
     registerAction({
       id: "pee",

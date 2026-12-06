@@ -47,12 +47,25 @@ try {
       const i = offered.indexOf(tag);
       console.log(label, "tag row offers", offered);
       check(i >= 0 && offered.length >= 2, `${label}: the tag row offers the room-mates (${offered.join(", ")})`);
-      // the caption has the keys on a desktop; the number keys tag once it is left
-      await P.evaluate(() => document.activeElement?.blur());
+      // the caption has the keys on a desktop: the row shows Tab, which leaves it for the chips and their number keys
+      const shown = () =>
+        P.evaluate(() => [...document.querySelectorAll(".fg-tagrow kbd")].filter((k) => getComputedStyle(k).display !== "none").map((k) => k.textContent));
+      const before = await shown();
+      await P.keyboard.press("Tab");
+      const after = await shown();
+      console.log(label, "keys shown in the caption", before, "after Tab", after);
+      check(
+        before.join() === "Tab" && after.join() === offered.map((_, k) => String(k + 1)).join(),
+        `${label}: the caption shows Tab, Tab leaves it and the chips show their number keys`,
+      );
       await P.keyboard.press(`Digit${i + 1}`);
       const on = await until(P, (t) => document.querySelector(`.fg-tagrow button[data-tag="${t}"]`)?.classList.contains("on"), tag, 5000);
       await shot(P, `${label}_tag_picker`);
-      check(!!on && (await P.evaluate(() => window.__levi.feedTags.picked.join())) === tag, `${label}: key ${i + 1} tags ${tag}`);
+      const typed = await P.evaluate(() => document.querySelector(".fg-sheet input").value);
+      check(
+        !!on && (await P.evaluate(() => window.__levi.feedTags.picked.join())) === tag && typed === "",
+        `${label}: key ${i + 1} tags ${tag}, the caption stays empty`,
+      );
     }
     await P.keyboard.press("Enter");
     const ok = await until(P, (n) => window.__levi.phone.feed.st.mine.length > n, before, 20000);

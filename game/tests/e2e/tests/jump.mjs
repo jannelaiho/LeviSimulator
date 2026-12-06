@@ -2,12 +2,16 @@
 // A tap is the plain hop; a long hold reaches the cap and stays there; holding never jumps by itself, not even
 // through a landing; a blur while held drops it. Apexes are measured from the sim's state every frame.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, sleep, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, finish, shot, simWait, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
 const page = watchErrors(await ctx.newPage());
 await boot(page);
+// the holds are timed in sim seconds and played at the debug time scale 4 (__levi.timeScale: whole extra frames, the
+// sim takes the same steps), so a 3 s hold is still 180 steps
+await page.evaluate(() => window.__levi.timeScale(4));
+const wait = (ms) => simWait(page, ms / 1000);
 
 // heights from src/sim/jumpCharge.ts and the take-off speeds in src/sim/physics.ts, measured as the sim steps them
 const TAP_WALK = 0.528;
@@ -57,26 +61,34 @@ const settle = async () => {
     { ...spot, mode },
     8000,
   );
-  await sleep(300);
+  await wait(300);
 };
-// every take-off (ms after rec started) and the highest feet above the ground in each jump
+// every take-off (sim ms after rec started) and the highest feet above the ground in each jump, read every sim step
 const rec = () =>
   page.evaluate(() => {
     const L = window.__levi;
-    const r = (window.__jrec = { jumps: [], t0: performance.now(), stop: false, crouch: 0 });
+    const C = L.simClock;
+    if (window.__jrec) C.probes.splice(C.probes.indexOf(window.__jrec.f), 1);
+    const r = (window.__jrec = { jumps: [], t0: C.ticks, crouch: 0, f: null });
     let was = L.state.player.grounded;
-    const f = () => {
+    r.f = () => {
       const p = L.state.player;
       const up = p.y - L.world.heightAt(p.x, p.z);
-      if (was && !p.grounded) r.jumps.push({ t: Math.round(performance.now() - r.t0), apex: 0 });
+      if (was && !p.grounded) r.jumps.push({ t: Math.round((C.ticks - r.t0) * C.dt * 1000), apex: 0 });
       if (!p.grounded && r.jumps.length) r.jumps[r.jumps.length - 1].apex = Math.max(r.jumps[r.jumps.length - 1].apex, up);
       if (p.jumpCharge) r.crouch = Math.max(r.crouch, p.jumpCharge.t);
       was = p.grounded;
-      if (!r.stop) requestAnimationFrame(f);
     };
-    f();
+    C.probes.push(r.f);
   });
-const stopRec = () => page.evaluate(() => ((window.__jrec.stop = true), window.__jrec));
+const stopRec = () =>
+  page.evaluate(() => {
+    const r = window.__jrec;
+    const P = window.__levi.simClock.probes;
+    if (P.includes(r.f)) P.splice(P.indexOf(r.f), 1);
+    window.__jrec = null;
+    return { jumps: r.jumps, crouch: r.crouch };
+  });
 const landed = () => until(page, () => window.__levi.state.player.grounded, null, 5000);
 const fmt = (r) => `[${r.jumps.map((j) => `${j.t} ms ${j.apex.toFixed(3)} m`).join(", ")}]`;
 
@@ -86,18 +98,18 @@ async function hold(ms) {
   await rec();
   if (ms) {
     await page.keyboard.down("Space");
-    await sleep(ms);
+    await wait(ms);
     const during = (await page.evaluate(() => window.__jrec.jumps.length)) | 0;
     await page.keyboard.up("Space");
-    await sleep(200);
+    await wait(200);
     await landed();
-    await sleep(400);
+    await wait(400);
     return { ...(await stopRec()), during };
   }
   await page.keyboard.press("Space");
-  await sleep(200);
+  await wait(200);
   await landed();
-  await sleep(400);
+  await wait(400);
   return { ...(await stopRec()), during: 0 };
 }
 
@@ -126,7 +138,7 @@ async function heights(where, tap, cap) {
 await settle();
 await rec();
 await page.keyboard.down("Space");
-await sleep(2000);
+await wait(2000);
 let r = await stopRec();
 check(r.jumps.length === 0, `on foot: Space held for 2 s does not jump (jumps ${r.jumps.length})`);
 check(r.crouch > 0.85, `on foot: the hold charges in the sim (${r.crouch.toFixed(2)} s, capped at 0.9)`);
@@ -149,10 +161,10 @@ await page.keyboard.down("Space");
 await page.evaluate(() => {
   for (let i = 0; i < 10; i++) window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " ", repeat: true }));
 });
-await sleep(600);
+await wait(600);
 const dur = (await page.evaluate(() => window.__jrec.jumps.length)) | 0;
 await page.keyboard.up("Space");
-await sleep(200);
+await wait(200);
 await landed();
 r = await stopRec();
 check(dur === 0 && r.jumps.length === 1, `key repeat while held: no jump during the hold, one on letting go (${dur}, ${r.jumps.length})`);
@@ -164,10 +176,10 @@ await page.keyboard.press("Space");
 await until(page, () => !window.__levi.state.player.grounded, null, 3000);
 await page.keyboard.down("Space");
 await landed();
-await sleep(1500);
+await wait(1500);
 const through = (await page.evaluate(() => window.__jrec.jumps.length)) | 0;
 await page.keyboard.up("Space");
-await sleep(300);
+await wait(300);
 await landed();
 r = await stopRec();
 console.log(`held through a landing: ${fmt(r)}`);
@@ -177,12 +189,12 @@ check(through === 1, `Space pressed in the air and held through the landing: no 
 await settle();
 await rec();
 await page.keyboard.down("Space");
-await sleep(800);
+await wait(800);
 await page.evaluate(() => window.dispatchEvent(new Event("blur")));
-await sleep(200);
+await wait(200);
 const blurCharge = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
 await page.keyboard.up("Space");
-await sleep(800);
+await wait(800);
 r = await stopRec();
 check(!blurCharge && r.jumps.length === 0, `a blur while Space is held drops the jump (charging ${blurCharge}, jumps ${r.jumps.length})`);
 
@@ -190,13 +202,13 @@ check(!blurCharge && r.jumps.length === 0, `a blur while Space is held drops the
 await settle();
 await rec();
 await page.keyboard.down("Space");
-await sleep(500);
+await wait(500);
 await page.keyboard.press("KeyH");
 await until(page, () => !!document.querySelector(".overlay.help.show"), null, 3000);
 await page.keyboard.up("Space");
 await page.keyboard.press("KeyH");
 await until(page, () => !document.querySelector(".overlay.help.show"), null, 3000);
-await sleep(600);
+await wait(600);
 r = await stopRec();
 check(r.jumps.length === 0, `Help opened while Space is held: no jump (${r.jumps.length})`);
 
@@ -211,7 +223,7 @@ if (check(!!(await until(page, () => window.__levi.state.player.mode === "ski", 
   mode = "ski";
   await settle();
   await page.keyboard.down("Space");
-  await sleep(1000);
+  await wait(1000);
   const tuck = await page.evaluate(() => !!window.__levi.state.player.jumpCharge && window.__levi.state.player.grounded);
   check(tuck, "on skis: Space held charges, still on the ground");
   await shot(page, "ski-crouch");

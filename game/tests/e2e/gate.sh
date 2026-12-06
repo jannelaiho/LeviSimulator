@@ -39,7 +39,8 @@ held=""
 Q=$L/queue
 mkdir -p "$Q" || exit 1
 me=$Q/$(date +%s)-$$
-echo "$need" > "$me"
+# written aside and moved into place, so another gate never reads an entry before its count is in it
+echo "$need" > "$Q/.$$.tmp" && mv "$Q/.$$.tmp" "$me" || exit 1
 release() {
   for i in $held; do rm -rf "$L/slot$i"; done
   held=""
@@ -58,7 +59,11 @@ ahead() {
     [ -f "$f" ] || continue
     [ "$f" = "$me" ] && break
     p=${f##*-}
-    if alive "$p"; then sum=$((sum + $(cat "$f" 2>/dev/null || echo 0))); else rm -f "$f"; fi
+    if alive "$p"; then
+      n=$(cat "$f" 2>/dev/null)
+      case $n in '' | *[!0-9]*) n=0 ;; esac
+      sum=$((sum + ${n:-0}))
+    else rm -f "$f"; fi
   done
   echo "$sum"
 }

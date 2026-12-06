@@ -64,8 +64,6 @@ export const DAILY_ENABLED: boolean = true;
 export const CARDS_ENABLED: boolean = true;
 /** Leaderboards: personal bests, the Kunniataulu phone app, /api/scores submissions, "#1 taken" chat lines. */
 export const SCORES_ENABLED: boolean = true;
-/** NPC invites, giving and asking the way, player-to-player giving, bribing the poliisi (src/social). */
-export const SOCIAL_ENABLED: boolean = true;
 /** Snowballs anywhere (scoop, throw, splats, reactions) and the Lumisota snowball fight. */
 export const SNOWBALL_ENABLED: boolean = true;
 /** The sled hill (src/sledhill): toboggans, snow tubes, NPC sledders, the speed trap. */

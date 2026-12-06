@@ -4,7 +4,6 @@
  * Debug / tests: window.__leviSocial = { npc, players } with ?debug.
  */
 import type { SimState } from "../sim";
-import { SOCIAL_ENABLED } from "../flags";
 import { NpcSocial, type NpcSocialDeps } from "./npcs";
 import { PlayerGive, type PlayerGiveDeps } from "./players";
 
@@ -24,6 +23,6 @@ export class SocialExtras {
   }
 }
 
-export function installSocialExtras(d: SocialExtrasDeps): SocialExtras | null {
-  return SOCIAL_ENABLED ? new SocialExtras(d) : null;
+export function installSocialExtras(d: SocialExtrasDeps): SocialExtras {
+  return new SocialExtras(d);
 }

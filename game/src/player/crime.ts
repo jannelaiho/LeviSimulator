@@ -11,7 +11,6 @@
  * E / Q go through the context-action registry (src/player/actions.ts): rob / pick up / pickpocket / busk /
  * fence / scoop a snowball on E, put the weapon down on Q. main.ts calls extendMenu / onPick (menus) and update.
  */
-import { SOCIAL_ENABLED } from "../flags";
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe"; // (social)
 import * as THREE from "three";
 import {
@@ -1085,7 +1084,7 @@ export class CrimeGlue implements StrikeHooks {
       { id: "pt:apologise", label: "Apologise", full: 'Apologise ("Anteeksi!")' },
       { id: "pt:pulla", label: "Offer a pulla", full: "Offer them a pulla", sub: "€3", price: 3, disabled: s.stats.money < 3 },
       { id: "pt:argue", label: "Argue" },
-      ...(SOCIAL_ENABLED && s.stats.money >= 10 ? [{ id: "pt:bribe", label: "A voluntary fee…", full: 'Offer a "voluntary administrative fee"…' }] : []),
+      ...(s.stats.money >= 10 ? [{ id: "pt:bribe", label: "A voluntary fee…", full: 'Offer a "voluntary administrative fee"…' }] : []),
       { id: "pt:run", label: "Run!" },
     ];
     this.o.hooks.choice.open({

@@ -293,7 +293,10 @@ try {
     check(opened, `"Read the …" prompt at the board (${JSON.stringify(await prompt())})`);
     if (opened) {
       await A.keyboard.press("KeyE");
-      const isOpen = board.kind === "notice" ? () => window.__leviThings.boardOpen : () => !!document.querySelector(".overlay.show .card.map");
+      const isOpen =
+        board.kind === "notice"
+          ? () => window.__leviThings.boardOpen
+          : () => (window.__levi.maps ? window.__levi.maps.big.debugState().open : !!document.querySelector(".overlay.show .card.map"));
       check(!!(await until(A, isOpen, null, 3000)), `E opens the ${board.kind === "notice" ? "notice" : "map"}`);
       await shot(A, "board_open");
       await A.waitForTimeout(300);

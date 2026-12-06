@@ -763,11 +763,12 @@ export class Room extends DurableObject<Env> {
       const gone = this.drops.sweep(Date.now());
       if (gone.length) this.dropsChanged(gone);
       if (this.drops.items.length) welcome.drops = this.drops.list(Date.now());
-      welcome.dn = c.a.tok ? this.drops.accepted(c.a.tok) : [];
+      const dv = this.drops.vouch(c.a.tok);
+      if (dv) welcome.dv = dv;
     }
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
-    if (!this.dpHolder && this.drops.items.length) this.dropsStash(); // a replaced socket held the table
+    if (!this.dpHolder && !this.drops.empty) this.dropsStash(); // a replaced socket held the table
     this.broadcast(["j", id, c.a.nick, look], ws);
     this.statsTick(); // (stats)
     this.reap(ws); // (reloadclone) after the welcome: a silent ghost the newcomer was just told about gets its "l" now
@@ -832,6 +833,8 @@ export class Room extends DurableObject<Env> {
    */
   private dropMessage(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
     if (!(c.a.fx! & FX_DROPS)) return this.strike(ws, c, 1);
+    // a replaced or reaped socket: a late message on it must not count (the room vouches for what it handled)
+    if (!(c.a.id > 0)) return;
     const a = c.a.s;
     const onFoot = !!a && !a[11] && (a[4] === MODES.indexOf("walk") || a[4] === MODES.indexOf("ski"));
     if (m[1] === OP_DROP) {
@@ -839,7 +842,11 @@ export class Room extends DurableObject<Env> {
       c.dropT = now;
       const d = validDrop(m);
       if (!d) return this.strike(ws, c, 2);
-      if (c.dropTok < 1 || !onFoot || Math.hypot(a[0] - d.x, a[2] - d.z) > DROP_RANGE_CM) return this.send(ws, ["M", OP_REFUSED, d.nonce]);
+      if (c.dropTok < 1 || !onFoot || Math.hypot(a[0] - d.x, a[2] - d.z) > DROP_RANGE_CM) {
+        this.drops.note(c.a.tok, d.nonce, false);
+        this.dropsStash();
+        return this.send(ws, ["M", OP_REFUSED, d.nonce]);
+      }
       c.dropTok -= 1;
       const { item, removed } = this.drops.add(c.a.id, d, now, c.a.tok);
       for (const id of removed) this.dropCast(["M", OP_GONE, id, 0]);
@@ -903,7 +910,7 @@ export class Room extends DurableObject<Env> {
       this.dpHolder = h;
       const c = h && this.conns.get(h);
       if (!h || !c) return;
-      if (this.drops.items.length) c.a.dp = this.drops.snapshot();
+      if (!this.drops.empty) c.a.dp = this.drops.snapshot();
       else delete c.a.dp;
       h.serializeAttachment(c.a);
     } catch {

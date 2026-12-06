@@ -356,12 +356,15 @@ const out1 = (s, what) => {
   ok(h3 === 1 && W3.items.length === 0, "a replaced or reaped socket (id 0) never counts, even with a higher version");
   const W4 = new M.DropTable();
   ok(W4.wake([{ id: 0, dp: stale }, null]) === -1 && W4.items.length === 0, "only dead copies: an empty table");
-  ok(JSON.stringify(W.accepted("tokA")) === "[1]" && W.accepted("tokB").length === 0, "the drops a page token made survive the wake-up");
+  ok(JSON.stringify(W.vouch("tokA")) === "[1,1,1]" && W.vouch("tokB") === null, "what the room vouches for about a page token survives the wake-up");
   const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
   ok(
     (room.match(/serializeAttachment\(\{ \.\.\.o\.a, id: 0, dp: undefined \}\)/g) ?? []).length === 2,
     "the ghost and the reaped socket are saved without the table",
   );
+  ok(/\["M", OP_NOGRAB, id\]/.test(room), "a grab from too far away (or not on foot) gets an answer");
+  ok(/if \(!\(c\.a\.id > 0\)\) return;/.test(room), "a late message on a replaced socket is not handled (the room vouches for what it handled)");
+  ok(/!this\.drops\.empty\) c\.a\.dp = this\.drops\.snapshot\(\)/.test(room), "the drop records are stashed even with nothing on the ground");
   ok(/this\.drops\.wake\(atts\)/.test(room) && !/a\?\.dp && !this\.dpHolder/.test(room), "the room restores through wake()");
 }
 
@@ -427,27 +430,142 @@ const out1 = (s, what) => {
   tick();
   ok(s.carry.cigs === 0, "the line goes: it waits (the room may have it)");
   net.client.isOnline = true;
-  G.onWelcome({ fx: M.FX_DROPS, dn: [] });
-  run();
-  ok(s.carry.cigs === 12, "back in the room, which never got it: it comes back to the dropper");
-  M.applyDropCommand(s, { a: "out", what: "cigs" });
-  tick();
-  const n2 = sent.at(-1)[2];
-  net.client.isOnline = false;
-  tick();
-  net.client.isOnline = true;
-  G.onWelcome({ fx: M.FX_DROPS, dn: [n2], drops: [[50, 7, M.CODE_CIGS, 0, 0, 0, 0, 12, 0, 1000]] });
-  run();
-  ok(s.carry.cigs === 0 && G.items.some((q) => q.id === 50), "the room got it: it lies in the room, not back in the pocket (no copy)");
-  s.carry.cigs = 12;
-  M.applyDropCommand(s, { a: "out", what: "cigs" });
-  tick();
-  net.client.isOnline = false;
-  tick();
-  net.client.isOnline = true;
   G.onWelcome({ fx: M.FX_DROPS });
   run();
-  ok(s.carry.cigs === 0, "a room that cannot say: never given back (lost rather than copied)");
+
+  // Back in a room after the line went with a drop on its way. Whatever happened, at most one copy exists: the
+  // dropper's (given back), the room's (lying there) or a picker's. Given back only when the room vouches it never
+  // took it; anything it cannot vouch for is lost.
+  const TOK = "tok12345";
+  const limbo = (label, room, want) => {
+    s.carry.cigs = 12;
+    commands.length = 0;
+    M.applyDropCommand(s, { a: "out", what: "cigs" });
+    tick();
+    const m = sent.at(-1);
+    net.client.isOnline = false;
+    tick();
+    net.client.isOnline = true;
+    const r = room(M.validDrop(m));
+    G.onWelcome({ fx: M.FX_DROPS, ...(r.dv ? { dv: r.dv } : {}) });
+    run();
+    const back = s.carry.cigs === 12 ? 1 : 0;
+    ok(back + r.elsewhere <= 1 && back === (want === "back" ? 1 : 0), `${label}: ${back ? "given back" : "not given back"}, ${r.elsewhere} elsewhere`);
+  };
+  const roomWith = () => {
+    const T = new M.DropTable();
+    T.note(TOK, 1, true); // this page dropped something here before: the room's record of it starts there
+    return T;
+  };
+  limbo(
+    "the room took it",
+    (d) => {
+      const T = roomWith();
+      T.add(1, d, 0, TOK);
+      return { dv: T.vouch(TOK), elsewhere: T.items.length };
+    },
+    "kept",
+  );
+  limbo(
+    "it never reached the room",
+    () => {
+      const T = roomWith();
+      return { dv: T.vouch(TOK), elsewhere: 0 };
+    },
+    "back",
+  );
+  limbo(
+    "the room refused it (the answer was lost)",
+    (d) => {
+      const T = roomWith();
+      T.note(TOK, d.nonce, false);
+      return { dv: T.vouch(TOK), elsewhere: 0 };
+    },
+    "back",
+  );
+  limbo(
+    "taken, picked up by someone, then the room slept with an empty table",
+    (d) => {
+      const T = roomWith();
+      const it = T.add(1, d, 0, TOK).item;
+      T.grab(it[0], 0, 0, 10);
+      const W = new M.DropTable();
+      W.wake([{ id: 3, dp: T.snapshot() }]);
+      return { dv: W.vouch(TOK), elsewhere: 1 };
+    },
+    "kept",
+  );
+  limbo(
+    "taken, picked up, and the room lost its memory",
+    (d) => {
+      const T = roomWith();
+      const it = T.add(1, d, 0, TOK).item;
+      T.grab(it[0], 0, 0, 10);
+      const W = new M.DropTable();
+      return { dv: W.vouch(TOK), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "taken, then many more drops from the page pushed it out of the record",
+    (d) => {
+      const T = roomWith();
+      T.add(1, d, 0, TOK);
+      for (let k = 1; k <= 12; k++) T.note(TOK, d.nonce + k, true);
+      return { dv: T.vouch(TOK), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "taken by one room, back in another",
+    (d) => {
+      const T = roomWith();
+      T.add(1, d, 0, TOK);
+      return { dv: new M.DropTable().vouch(TOK), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "taken, back with a new page token (after a 4003)",
+    (d) => {
+      const T = roomWith();
+      T.add(1, d, 0, TOK);
+      return { dv: T.vouch("tokNEW99"), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo(
+    "taken from a page with no token",
+    (d) => {
+      const T = new M.DropTable();
+      T.add(1, d, 0, undefined);
+      return { dv: T.vouch(undefined), elsewhere: 1 };
+    },
+    "lost",
+  );
+  limbo("a garbled answer", () => ({ dv: ["x", 1], elsewhere: 0 }), "lost");
+  limbo(
+    "a nonce older than the room's record",
+    (d) => {
+      const T = new M.DropTable();
+      T.note(TOK, d.nonce + 5, true);
+      return { dv: T.vouch(TOK), elsewhere: 0 };
+    },
+    "lost",
+  );
+
+  // a grab the room will not hand over from there: answered, and the thing is there to try again
+  G.onWire(wire(70));
+  const g70 = G.items.find((q) => q.id === 70);
+  s.carry.cigs = 0;
+  G.grab(s, g70);
+  ok(g70.grabT > 0, "asked for it");
+  G.onWire(["M", M.OP_NOGRAB, 70]);
+  ok(
+    g70.grabT === 0 && G.debug().some((q) => q.id === 70) && /closer|Step/.test(G.prompt() ?? ""),
+    `not from there: it stays, and the line says so ("${G.prompt()}")`,
+  );
+  G.onWire(["M", M.OP_GONE, 70, 3]);
 
   // (4) cleared away by the room: off the screen only out of sight
   commands.length = 0;

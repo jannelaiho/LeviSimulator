@@ -246,7 +246,9 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   stats.ms = Math.round(performance.now() - t0);
   stats.res = RES;
   // debug handle for screenshots and tests: where the interesting bits are
-  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
+  // node unit tests build the world without Vite (no import.meta.env) and without a location
+  const debug = import.meta.env?.DEV || (typeof location !== "undefined" && location.search.includes("debug"));
+  if (typeof window !== "undefined" && debug)
     (globalThis as { __leviStreets?: unknown }).__leviStreets = {
       stats,
       uniforms: streetUniforms,

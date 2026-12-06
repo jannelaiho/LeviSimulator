@@ -64,7 +64,7 @@ export function mergeAgg(dst: Agg, src: Partial<Agg> | null | undefined): Agg {
   for (const k of ["dev", "gfx", "ver", "f"] as const) {
     const s = src[k];
     if (!s || typeof s !== "object") continue;
-    for (const [key, v] of Object.entries(s)) if (/^[\w:.\-]{1,40}$/.test(key) && num(v)) bump(dst[k], key, num(v), MAP_CAP[k]);
+    for (const [key, v] of Object.entries(s)) if (/^[\w:.-]{1,40}$/.test(key) && num(v)) bump(dst[k], key, num(v), MAP_CAP[k]);
   }
   return dst;
 }

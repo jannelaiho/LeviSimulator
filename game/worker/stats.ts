@@ -58,7 +58,7 @@ export function helloInfo(v: unknown): { dev: string; gfx: string; ver: string }
   if (!Array.isArray(v)) return { dev: "unknown", gfx: "unknown", ver: "unknown" };
   const dev = v[1] === 1 ? "phone" : v[0] === 1 ? "tablet" : v[0] === 0 ? "desktop" : "unknown";
   const gfx = v[2] === 0 ? "low" : v[2] === 1 ? "medium" : v[2] === 2 ? "high" : "unknown";
-  const ver = typeof v[3] === "string" && /^[\w.\-]{1,16}$/.test(v[3]) ? v[3] : "unknown";
+  const ver = typeof v[3] === "string" && /^[\w.-]{1,16}$/.test(v[3]) ? v[3] : "unknown";
   return { dev, gfx, ver };
 }
 

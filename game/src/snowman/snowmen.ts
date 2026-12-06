@@ -109,6 +109,8 @@ export class Snowmen {
     registerAction({
       id: "snowman:roll",
       priority: 125, // just above the snowball scoop (120): its tap falls through to it; far below doors / people
+      // the snow itself, not a target: a thing dropped on it keeps E
+      ground: true,
       label: (s) => {
         if (!this.canBuild(s) || this.rolling) return this.rolling ? "" : null;
         const sc = actionById("crime:snowball");

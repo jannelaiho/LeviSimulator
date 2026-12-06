@@ -132,7 +132,8 @@ try {
   await page.keyboard.press("ArrowLeft");
   check(await page.evaluate(() => document.activeElement?.dataset.k === "master"), "a slider moved with the arrow keys keeps the focus");
 
-  // ---- a click outside closes it, a click inside does not
+  // ---- a click outside closes it, a click inside does not. The mic chip (.vc-chip), which also leaves the panel
+  // open, is not clicked here: it shows only while a microphone is open, and this test opens none
   await page.click(".snd-panel h4");
   check(await open(), "a click inside the panel leaves it open");
   await page.mouse.click(640, 200);

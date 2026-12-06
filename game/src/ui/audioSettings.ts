@@ -173,7 +173,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
       "mousedown",
       (e) => {
         const t = e.target as Node;
-        if (shown() && !panel.contains(t) && !btn.contains(t)) panel.classList.remove("show");
+        // the mic chip beside the speaker button belongs to the sound controls: using it leaves the panel open
+        const own = t instanceof Element && !!t.closest(".snd-btn, .vc-chip");
+        if (shown() && !panel.contains(t) && !own) panel.classList.remove("show");
       },
       true,
     );

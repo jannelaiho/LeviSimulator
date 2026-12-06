@@ -159,6 +159,7 @@ export class Nature {
 
     const summit = this.findSummit();
     this.placeCairn(summit);
+    this.placeMasts(); // (looks) audit A4
     this.placeFellRocks(summit);
     this.placeSnowFences(summit);
     this.placeDrifts(summit);
@@ -246,6 +247,65 @@ export class Nature {
     addThinPole(x + 2.2, z, 0.06, undefined, true); // (solid2) the summit sign post
     this.placed.push(x, z, 4);
     this.count("cairn");
+  }
+
+  // ---- (looks) summit masts (audit A4, OSM positions): a 30 m green guyed lattice mast with a dark log hut by the
+  // peak, a 62 m one nearby; small red lights on top (lit at night by the light material, always on)
+  private placeMasts(): void {
+    const red: number[] = [];
+    for (const [mx, mz, H, hut] of [[601.3, 652.3, 30, true], [724.1, 277.2, 62, false]] as const) {
+      let x = mx, z = mz;
+      for (let k = 0; k < 40 && (this.q.pisteAt(x, z) || this.q.nearBuilding(x, z, 3)); k++) { x = mx + Math.cos(k * 2.4) * (2 + k); z = mz + Math.sin(k * 2.4) * (2 + k); }
+      const g = this.y(x, z);
+      const green = C("#3d6b4a"), parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
+      const w0 = H > 40 ? 1.9 : 1.2, w1 = H > 40 ? 1.0 : 0.9;
+      const leg = (k: number, f: number) => { const a = (k / 3) * Math.PI * 2, w = w0 + (w1 - w0) * f; return new THREE.Vector3(Math.cos(a) * w * 0.58, f * H, Math.sin(a) * w * 0.58); };
+      for (let k = 0; k < 3; k++) parts.push({ geo: rod(leg(k, 0), leg(k, 1), 0.06, 3), color: green });
+      const step = H > 40 ? 2.4 : 1.8;
+      for (let y = step; y < H; y += step) {
+        const f0 = (y - step) / H, f1 = y / H;
+        for (let k = 0; k < 3; k++) {
+          parts.push({ geo: rod(leg(k, f1), leg((k + 1) % 3, f1), 0.025, 3), color: green });
+          parts.push({ geo: rod(leg(k, f0), leg((k + 1) % 3, f1), 0.02, 3), color: green });
+        }
+      }
+      // antennas and dishes near the top
+      for (let k = 0; k < 3; k++) {
+        const p = leg(k, 0.93);
+        parts.push({ geo: box(0.3, 2.2, 0.12, p.x * 1.6, H - 3, p.z * 1.6), color: C("#d9dcdf") });
+      }
+      parts.push({ geo: cyl(0.45, 0.45, 0.2, 10, 0, H * 0.62, w0 * 0.5).rotateX(Math.PI / 2), color: C("#d9dcdf") });
+      parts.push({ geo: box(0.05, 4, 0.05, 0, H + 2, 0), color: C("#9aa0a6") });
+      // guy wires: three directions, two heights
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + 0.5, R = H * 0.55;
+        const ax = Math.cos(a) * R, az = Math.sin(a) * R, ay = this.y(x + ax, z + az) - g;
+        for (const f of [0.45, 0.85]) parts.push({ geo: rod(new THREE.Vector3(ax, ay, az), leg(k, f), 0.015, 3), color: C("#6b7075") });
+        parts.push({ geo: box(0.5, 0.4, 0.5, ax, ay + 0.1, az), color: C("#8a8d90") });
+      }
+      if (hut) {
+        parts.push({ geo: box(3.2, 2.4, 3.0, 3.6, 1.2, 0.5), color: C("#3b2c22") });
+        parts.push({ geo: new THREE.ConeGeometry(2.6, 1.3, 4).rotateY(Math.PI / 4).translate(3.6, 3.05, 0.5), color: C("#2e3136") });
+        parts.push({ geo: new THREE.ConeGeometry(2.3, 1.0, 4).rotateY(Math.PI / 4).translate(3.6, 3.2, 0.5), color: SNOW });
+        parts.push({ geo: box(0.9, 1.9, 0.05, 3.6, 0.95, 2.02), color: C("#5a4a3c") });
+        this.q.addBox(x + 3.6, z + 0.5, 1.6, 1.5, 0, 2.4);
+      }
+      this.far.at(x, z).add(new Proto(parts), place(x, g, z, 0, 1, 1, 1, this.m));
+      this.q.addCircle(x, z, w0 * 0.6);
+      this.placed.push(x, z, H * 0.6);
+      red.push(x, g + H + 0.2, z, x, g + H * 0.5, z);
+      this.count("masts");
+    }
+    const geo = new THREE.BufferGeometry();
+    const pos: number[] = [];
+    for (let i = 0; i < red.length; i += 3) {
+      const b = new THREE.BoxGeometry(0.35, 0.35, 0.35).translate(red[i], red[i + 1], red[i + 2]).toNonIndexed();
+      pos.push(...(b.getAttribute("position").array as Float32Array));
+    }
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    const lights = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }));
+    lights.name = "mast-lights";
+    this.group.add(lights);
   }
 
   // ---- boulders and outcrops on the open fell top

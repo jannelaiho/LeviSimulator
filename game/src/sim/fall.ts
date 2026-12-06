@@ -8,11 +8,14 @@
  * once it is up), so remote players can pose the fall from the wire state alone.
  */
 import { clamp, rand } from "./state";
-import { onStairs } from "./climbShape";
+import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank"; // (banks)
 
 const G = 9.81;
+/** a step down the stairs a sliding body follows in one tick (m), as the climb's step */
+const STAIR_STEP = 0.45;
+const STAIRS: ClimbShape[] = [];
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
@@ -84,6 +87,7 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   if (!Number.isFinite(vx + vz)) vx = vz = v = 0;
   const bx = p.x,
     bz = p.z;
+  const stairsY = onStairs(p) ? p.y : Number.NEGATIVE_INFINITY;
   p.x += vx * dt;
   p.z += vz * dt;
   POS.x = p.x;
@@ -111,8 +115,23 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   p.vz = vz;
   p.vy = 0;
   p.y = w.heightAt(p.x, p.z) + bankSupport(bankAt(w, p.x, p.z)); // (banks) lying in a snowbank, not under it
+  // down on a roof stair: the treads or the landing are the floor, a step lower at most as you slide down the flight
+  if (stairsY > p.y) p.y = Math.max(p.y, stairFloor(w, p.x, p.z, stairsY + STAIR_STEP));
   p.grounded = true;
   return v;
+}
+
+/** the stair treads, landings and walkways under (x, z) no higher than maxY: the highest of them, or -Infinity */
+function stairFloor(w: SimWorld, x: number, z: number, maxY: number): number {
+  const n = w.climbShapes ? w.climbShapes(x, z, 0.5, STAIRS) : 0;
+  let y = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < n; i++) {
+    const sh = STAIRS[i];
+    if (sh.id !== STAIR_ID || sh.ck !== CK.stair) continue;
+    const t = surfaceAt(sh, x, z, 0.12);
+    if (t <= maxY && t > y) y = t;
+  }
+  return y;
 }
 
 function startFall(s: SimState): FallState {

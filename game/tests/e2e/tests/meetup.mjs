@@ -1,8 +1,10 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
 //  - B invites A, A says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
 //    while, also after reloading, and B's "meet me here" ping puts no taxi / beam line on A's screen;
-//  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam, B (key B) beams next to A for €60;
-//  - A's "meet me here" ping gives B a taxi / beam line, U books the taxi; a taxi booked from the phone follows A
+//  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam; the first B asks, the second B
+//    beams B next to A for €60;
+//  - A's "meet me here" ping gives B a taxi / beam line; at a parked car B stays the car's key (no beam, no charge);
+//    U books the taxi; a taxi booked from the phone follows A
 //    when A moves, B gets in (E) and is dropped next to A;
 //  - A leaves the room while B's next taxi is coming: it drives off, nothing paid.
 // SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
@@ -159,6 +161,13 @@ try {
   check(!!(await until(A, () => window.__toasts.some((t) => /on the way/.test(t)), null, 10000)), "A hears B is on the way");
   await shot(B, "meet-line");
   const m0 = (await pos(B)).money;
+  const here = await pos(B);
+  // the beam is paid at once: the first B only asks
+  await key(B, "KeyB");
+  const ask = await lineIs(B, "meet", "B again");
+  check(!!ask && /Bbeam €60Kno$/.test(ask), `first B: the line asks before paying: "${ask}"`);
+  check(d2(await pos(B), here) < 1 && (await pos(B)).money === m0, "nothing paid, nobody moved yet");
+  await shot(B, "beam-ask");
   await key(B, "KeyB");
   const beamed = await untilNode(
     async () => {
@@ -179,6 +188,32 @@ try {
   check(await remoteNear(A, idB, FAR, 30), "B is back across the village");
   await A.evaluate(() => window.__leviNet.sendPing(-1433.3, -1826.6, "the hotel"));
   check(!!(await lineIs(B, "meet", "meet me at")), "A's ping: B gets a taxi / beam line");
+  // B is busy at a parked car when the line turns up: B (and twice) stays the car's key, no beam, no €60
+  const car = await B.evaluate(() => {
+    const L = window.__levi,
+      p = L.state.player;
+    const cars = L.drive.takeables().filter((t) => t.kind === "car");
+    cars.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    const c = cars[0];
+    if (!c) return null;
+    L.commands.push({ type: "teleport", x: c.x + 2.2, z: c.z, yaw: Math.PI / 2 });
+    return { x: c.x + 2.2, z: c.z };
+  });
+  check(!!car && !!(await until(B, () => window.__levi.drive.usesB(window.__levi.state), null, 5000)), "B stands at a parked car, where B is the car's key");
+  const m3 = (await pos(B)).money;
+  await key(B, "KeyB");
+  await key(B, "KeyB");
+  check(
+    !!(await until(B, () => window.__levi.social.state.kind === "meet" && !/B again/.test(window.__levi.social.state.line ?? ""), null, 3000)),
+    "the line ignores B there",
+  );
+  const atCar = await pos(B);
+  check(
+    car && d2(atCar, car) < 3 && atCar.money === m3,
+    `no beam, nothing paid (${car && d2(atCar, car).toFixed(1)} m from the car, €${m3} -> €${atCar.money})`,
+  );
+  await place(B, FAR);
+  await until(B, (f) => Math.hypot(window.__levi.state.player.x - f.x, window.__levi.state.player.z - f.z) < 2, FAR, 5000);
   await key(B, "KeyU");
   const booked = await until(
     B,

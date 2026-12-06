@@ -166,12 +166,16 @@ export class Meetup {
     return { label: label ?? r?.nick ?? "them", follow: id, who: [id], x: r?.cur?.x ?? 0, z: r?.cur?.z ?? 0, interior: r?.cur?.interior ?? "" };
   }
 
+  /** The person, not the prompt's label ("Aino", not "Aino: Sauna at Hullu Poro"). */
+  nickOf(dest: MeetDest): string {
+    return this.o.net.remotes.map.get(dest.follow || dest.who[0])?.nick ?? dest.label;
+  }
+
   /** Confirm: order the taxi / beam now (the destination is resolved now). False + a toast with the reason. */
   go(kind: "taxi" | "beam", dest: MeetDest): boolean {
     const s = this.o.getState();
     const m = this.plan(dest, s);
-    // the person, not the prompt's label ("Aino", not "Aino: Sauna at Hullu Poro")
-    const nick = this.o.net.remotes.map.get(dest.follow || dest.who[0])?.nick ?? dest.label;
+    const nick = this.nickOf(dest);
     if (kind === "taxi") {
       if (!m.taxi) return (this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false);
       const name = m.taxi.note ? `the road nearest ${nick}` : nick;

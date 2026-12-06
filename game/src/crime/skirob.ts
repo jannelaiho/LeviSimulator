@@ -37,7 +37,7 @@ import type { StolenSkis } from "../sim/driveTypes";
 import { isGun, WEAPONS, type WeaponId } from "../combat/weapons";
 import { actionById, PRIORITY, registerAction, type ContextAction } from "../player/actions";
 import { audio } from "../audio";
-import { skiless } from "./skirobFlag";
+import { skiless } from "./skiless";
 import { SKIROB_ENABLED } from "../flags";
 
 export interface SkiRobDeps {

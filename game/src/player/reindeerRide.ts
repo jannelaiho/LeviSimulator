@@ -55,7 +55,7 @@ import { HERDER } from "../tours/defs";
 import { wantedOf } from "../sim/wanted";
 import { forestRegistry } from "../world/trees";
 import { reportScore } from "../scores/report";
-import { rideNow } from "./rideFlag";
+import { rideNow } from "./rideNow";
 import { animalMove, NAV } from "../npc/animalNav";
 import { OUT as WALL, wallsOf } from "../npc/walls";
 import { mountFromWire, mountToWire } from "../net/protocol";

@@ -23,7 +23,8 @@ import { bandNow, gigOn } from "../interiors/band";
 import type { InteriorKind } from "../interiors/layout";
 import { hasSfx, playRecipe, SFX_NAMES, type SfxOpts } from "./sfx";
 import { CongaMusic, type CongaLine } from "./congaMusic"; // (congamusic)
-import { rideNow } from "../player/rideFlag"; // (ride) no panting while the reindeer runs
+// The reindeer does the running, so the rider does not pant.
+import { rideNow } from "../player/rideNow";
 
 export type { AudioSettings } from "./engine";
 export type { SfxOpts } from "./sfx";

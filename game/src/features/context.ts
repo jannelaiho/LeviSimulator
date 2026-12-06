@@ -130,7 +130,7 @@ export interface UiServices {
   openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
   closeMenu(): void;
   menuOpen(): boolean;
-  /** a menu or choice wheel, the big map, Help, the phone, the taxi picker or a board covers the game */
+  /** a menu or choice wheel, the big map, Help, the phone or a board covers the game */
   overlayOpen(): boolean;
   /** conversations, counters, machines: the choice wheel (src/ui/choiceWheel.ts) */
   readonly choice: ChoiceWheel;

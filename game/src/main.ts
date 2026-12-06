@@ -193,8 +193,7 @@ async function main(): Promise<void> {
   let venueWheel = false;
   const prev = { x: 0, y: 0, z: 0 };
   /** something covers the game: touch buttons and the mic chip step aside */
-  const overlayOpen = (): boolean =>
-    menuUp() || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || drive.pickerOpen || !!host.maybe("things")?.boardOpen;
+  const overlayOpen = (): boolean => menuUp() || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || !!host.maybe("things")?.boardOpen;
   // Features (src/**/*.feature.ts) mount as soon as what they list in `after` is published below.
   const host = new FeatureHost(FEATURES, {
     app,
@@ -651,7 +650,6 @@ async function main(): Promise<void> {
     toggleMap,
     toast: (text) => hud.toast({ text, kind: "info" }),
     openPhone: () => phone.open(),
-    digitsBusy: () => drive.pickerOpen, // number keys = equipment hotkeys unless the taxi picker is up
   });
   host.provide("wheels", wheels);
   // the police wrap the emote hooks pee wrapped
@@ -1184,7 +1182,7 @@ async function main(): Promise<void> {
     }
     if (state.interior) return;
     if (audio.radio?.onKey(code, state)) return; // (radio) K in a car / taxi: radio low / loud / off
-    if (drive.onKey(code, state, commands)) return; // taxi picker digits + old aliases (V hood cam, R horn, B brush) // (taxiphone) C taxi removed
+    if (drive.onKey(code, state, commands)) return; // old aliases at the wheel (V hood cam, R horn, B brush)
     if (code === "Space" && p.mode === "lift") commands.push({ type: "fastForward", on: true });
     if (code === "KeyF") {
       // old alias: F = fast-forward on the lift, punch otherwise (Shift: haymaker)
@@ -1512,7 +1510,7 @@ async function main(): Promise<void> {
         }
       }
     }
-    markerCtx.hide = menuUp() || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
+    markerCtx.hide = menuUp() || phone.isOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
     guide?.update(dt, playing, paused || menuUp() || phone.isOpen); // (guide) waypoint arrival + the odd suggestion
     events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);

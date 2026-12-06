@@ -723,6 +723,7 @@ async function main(): Promise<void> {
       return out;
     },
     busy: () => !!minigames.current,
+    keyBusy: (code) => (code === "KeyB" && drive.usesB(state)) || (code === "KeyK" && radioAvailable(state)),
     closePhone: () => phone.close(),
     // (social) a shot ski round you're in: drops "join our shot ski" invites once joined, withdraws yours once full / started
     activity: (s) => {

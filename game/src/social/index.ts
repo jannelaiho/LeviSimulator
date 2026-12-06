@@ -102,6 +102,11 @@ export interface SocialOptions {
   spots?: () => { act: string; x: number; z: number; r: number; label: string; title: string }[];
   /** a minigame has the keyboard (don't nag) */
   busy?: () => boolean;
+  /**
+   * Another part of the game uses this key here right now (B brushes the car you stand at, K is the car radio): the
+   * line then leaves the key alone, because a line can appear at any moment, unasked, while the player is using it.
+   */
+  keyBusy?: (code: string) => boolean;
   /** close the phone (after "Go") */
   closePhone?: () => void;
   /**
@@ -127,6 +132,8 @@ interface Line {
   offer?: { act: string; x: number; z: number; interior: string; label: string; need: number };
   meet?: MeetDest; // (meetup)
   keys?: string; // (meetup) keycaps override
+  /** a paid beam asked for once: a second B before this time (s) confirms it */
+  beamAsk?: number;
 }
 
 interface Target {
@@ -173,6 +180,9 @@ html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px
 .ph-tg.mt{padding:0 4px 5px} /* (meetup) taxi / beam row under a Together row */
 html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb buttons (the line is zoomed to .66 on phones) */
 `;
+
+/** a first B on a meet line asks; a second B within this many seconds beams (and pays) */
+const BEAM_ASK_S = 5;
 
 /** Tunable timings (seconds). Tests shorten them via social.tune(). */
 const T = {
@@ -390,7 +400,8 @@ export class SocialSystem {
   /** U = go / accept / invite, K = skip / decline (Shift+K on an invite: mute that player for 10 min). */
   onKey(code: string, e: KeyboardEvent, blocked: boolean): boolean {
     const l = this.line;
-    if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false; // (meetup) B = beam
+    if (!l || blocked || (code !== "KeyU" && code !== "KeyK" && !(code === "KeyB" && l.kind === "meet"))) return false;
+    if (this.o.keyBusy?.(code)) return false;
     if (e.repeat) return true;
     const s = this.o.getState();
     if (l.kind === "meet" && code !== "KeyK") return (this.meetGo(l, code === "KeyB" ? "beam" : "taxi"), true); // (meetup)
@@ -484,8 +495,20 @@ export class SocialSystem {
 
   /** (meetup) U / B on a meet line (or a phone button). */
   private meetGo(l: Line, kind: "taxi" | "beam"): void {
-    if (!this.meetup || !l.meet) return;
-    if (!this.meetup.go(kind, l.meet)) return;
+    const m = this.meetup;
+    if (!m || !l.meet) return;
+    // the beam is paid at once and cannot be undone: the first B only asks, a second B within BEAM_ASK_S pays
+    if (kind === "beam" && !((l.beamAsk ?? 0) > now())) {
+      const plan = m.plan(l.meet, this.o.getState());
+      if (!plan.beam) return void m.go("beam", l.meet);
+      l.beamAsk = now() + BEAM_ASK_S;
+      l.until = Math.max(l.until, l.beamAsk);
+      l.html = `Beam next to ${escapeHtml(m.nickOf(l.meet))} for €${BEAM_FEE}?<em> · B again to go</em>`;
+      l.keys = `<span class="k"><b>B</b>beam €${BEAM_FEE}</span><span class="k"><b>K</b>no</span>`;
+      this.paintT = 0;
+      return;
+    }
+    if (!m.go(kind, l.meet)) return;
     if (kind === "beam") this.target = null; // already there: no "you made it" on top
     this.hide(T.goGap);
   }

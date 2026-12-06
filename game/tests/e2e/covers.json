@@ -60,7 +60,8 @@
     "climb": ["climb", "climb2-hop", "climb2-car", "climb2-top"],
     "roofstairs": ["roofstairs"],
     "weather_events": ["wxseason", "clock2"],
-    "season": ["wxseason"]
+    "season": ["wxseason"],
+    "onewheel": ["tabwheel", "wheels"]
   },
   "tests": {
     "sledhill-run": {
@@ -389,12 +390,30 @@
       "covers": [
         "game/src/ui/radialWheel.ts",
         "game/src/ui/wheelKeys.ts",
+        "game/src/ui/wheelArc.ts",
         "game/src/player/wheels.ts",
         "game/src/player/emotes.ts",
         "game/src/player/phone.ts",
         "game/src/player/phoneIcons.ts",
         "game/src/player/actions.ts",
         "game/src/player/builtinActions.ts"
+      ]
+    },
+    "tabwheel": {
+      "script": "tabwheel.mjs",
+      "covers": [
+        "game/src/ui/radialWheel.ts",
+        "game/src/ui/wheelKeys.ts",
+        "game/src/ui/wheelArc.ts",
+        "game/src/ui/tabWheelLayout.ts",
+        "game/src/ui/touch.ts",
+        "game/src/player/wheels.ts",
+        "game/src/player/wheelParts.ts",
+        "game/src/player/tabWheel.ts",
+        "game/src/player/emotes.ts",
+        "game/src/player/guns.ts",
+        "game/src/player/actions.ts",
+        "game/src/loot/index.ts"
       ]
     }
   }

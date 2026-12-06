@@ -33,6 +33,7 @@ import { HillView, SledPool, TOBOGGAN_COLORS, TUBE_COLORS, groundTilt, hillSolid
 import { riderPose, towPose } from "./pose";
 import { SledNpcs, hillLife, hillLit, type LooseSled, type Sledder } from "./npc";
 import { sledFromWire, sledToWire } from "./wire";
+import { BUMP_MAX, bumpPush, SLED_QID } from "./proto";
 import { sledSim } from "./simHook";
 
 export interface SledOptions {
@@ -121,6 +122,8 @@ const EV = newEvents();
 const NEAR: Sledder[] = [];
 const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+/** a bump with the same player within this many seconds is the same bump (both clients can see it) */
+const BUMP_SAME_S = 0.6;
 const colorOf = (kind: SledKind, i: number): THREE.Color => (kind === TUBE ? TUBE_COLORS[i % TUBE_COLORS.length] : TOBOGGAN_COLORS[i % TOBOGGAN_COLORS.length]);
 
 export class SledHill {
@@ -132,13 +135,17 @@ export class SledHill {
   private race: Race | null = null;
   private remotes = new Map<number, RemoteSled>();
   private time = 0;
+  /** player id -> this.time of the last bounce with their sled (ours or reported by them) */
+  private bumpT = new Map<number, number>();
+  /** a bump another player's client reported: applied in the next step */
+  private bumpIn: { dvx: number; dvz: number } | null = null;
   private patrolWarned = -999;
   private pisteT = 0;
   private skierT = 0;
   private lastSpeedShown = -99;
   private sayT = 0;
   /** counters for tests */
-  readonly stats = { takes: 0, rides: 0, spills: 0, pileups: 0, lastKmh: 0, lastDist: 0, bestKmh: 0, bestDist: 0, fines: 0, warns: 0, remoteBounces: 0, npcHits: 0, races: 0, raceResult: "", passengers: 0, behindRides: 0, lastSpill: "" };
+  readonly stats = { takes: 0, rides: 0, spills: 0, pileups: 0, lastKmh: 0, lastDist: 0, bestKmh: 0, bestDist: 0, fines: 0, warns: 0, remoteBounces: 0, bumpsHeard: 0, bumpsIn: 0, npcHits: 0, races: 0, raceResult: "", passengers: 0, behindRides: 0, lastSpill: "" };
 
   constructor(private o: SledOptions) {
     this.hill = new HillView(o.world);
@@ -170,6 +177,28 @@ export class SledHill {
       return em;
     };
     remoteSled.pose = (id, smp, mode, down, tp, y, time, dt) => this.remotePose(id, smp, mode, down, tp, y, time, dt);
+    // sled bumps reported by the player who bounced off us (see remoteContacts)
+    const prevQ = o.net.onQuest;
+    o.net.onQuest = (id, nick, op, qid, data) => {
+      if (qid === SLED_QID) {
+        if (op === "mark") this.bumpFrom(id, data);
+      } else prevQ?.(id, nick, op, qid, data);
+    };
+  }
+
+  /** player `from` bounced off our sled on their screen: we take the other half of it, unless we felt it already */
+  private bumpFrom(from: number, data: unknown[]): void {
+    const r = this.ride;
+    if (data[0] !== this.o.net.selfId || !r || r.behind != null) return;
+    // an old server relays this unchecked: only a sled we can see riding right next to ours can push us
+    const rp = this.o.net.remotes.map.get(from);
+    const push = bumpPush(rp?.visible ? rp.cur : null, r.sled.x, r.sled.z, r.sled.kind, data[1], data[2]);
+    if (!push) return;
+    this.stats.bumpsHeard++;
+    const last = this.bumpT.get(from);
+    this.bumpT.set(from, this.time);
+    if (last !== undefined && this.time - last < BUMP_SAME_S) return;
+    this.bumpIn = push;
   }
 
   get riding(): boolean {
@@ -393,6 +422,8 @@ export class SledHill {
   }
 
   private newRide(sl: Sled, color: number): Ride {
+    // a bump that came in as the last ride ended (a spill, Q, a teleport) belongs to that ride
+    this.bumpIn = null;
     return { sled: sl, ctl: newCtl(), color, fromTop: false, trapped: false, kmh: 0, t: 0, moved: false, still: 0, jumpWas: false, passenger: null, behind: null, behindT: 0, hold: false, jumpHold: false, piste: 0 };
   }
 
@@ -814,6 +845,18 @@ export class SledHill {
   private remoteContacts(s: SimState, r: Ride): void {
     const p = s.player;
     const b = r.sled;
+    // Each client bounces its own sled from where it sees the other one, and the other player's position comes 10
+    // times a second, after their bounce: the one sitting still often never saw the contact. So the player who bounces
+    // also tells the other one (src/sledhill/proto.ts), who takes it here.
+    const bi = this.bumpIn;
+    if (bi) {
+      this.bumpIn = null;
+      p.vx += bi.dvx;
+      p.vz += bi.dvz;
+      this.stats.remoteBounces++;
+      this.stats.bumpsIn++;
+      audio.play("thump", p, { gain: clamp(Math.hypot(bi.dvx, bi.dvz) / 6, 0.2, 0.9) });
+    }
     for (const [id, rp] of this.o.net.remotes.map) {
       const c = rp.cur;
       if (!rp.visible || !c || c.mode !== "ski" || c.interior) continue;
@@ -833,6 +876,7 @@ export class SledHill {
       b.z = p.z;
       b.vx = p.vx;
       b.vz = p.vz;
+      const ovx = o.vx, ovz = o.vz;
       const v = bounceSleds(b, 1, o, 1);
       p.x = b.x;
       p.z = b.z;
@@ -841,6 +885,13 @@ export class SledHill {
       if (v > 0.5) {
         this.stats.remoteBounces++;
         audio.play("thump", p, { gain: clamp(v / 6, 0.2, 0.9) });
+        // their half of the bounce, once per bump (they skip it when they felt it themselves)
+        const last = this.bumpT.get(id);
+        if (last === undefined || this.time - last >= BUMP_SAME_S) {
+          const jx = o.vx - ovx, jz = o.vz - ovz, k = Math.min(1, BUMP_MAX / Math.max(1e-6, Math.hypot(jx, jz)));
+          this.o.net.sendQuest("mark", SLED_QID, [id, Math.round(jx * k * 100), Math.round(jz * k * 100)]);
+        }
+        this.bumpT.set(id, this.time);
       }
       if (v > 7.5 && b.kind === TUBE && Math.random() < 0.5) {
         this.stats.pileups++;

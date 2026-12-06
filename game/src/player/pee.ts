@@ -27,7 +27,7 @@ import type { PeeAct, PeeCommand } from "../sim/pee";
 import type { Command } from "../sim/types";
 import { PEE_PTS_PER_STR, PEE_QID, peeDecode, peeEncode } from "../net/protocol";
 import { propsRegistry } from "../world/props";
-import { registerAction } from "./actions";
+import { focusEId, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import type { InteriorSystem } from "../interiors";
 import { emoteFromBits, emoteToBits, PEE_EMOTE, peeDancePose } from "./emotes";
@@ -261,7 +261,7 @@ export class PeeGlue {
 
     // E: "Pee" (on foot outdoors, once it's getting urgent-ish). Two entries: below the snowball scoop (120)
     // while it can wait, above it once it can't; everything else (doors, NPCs, vehicles, lifts) wins. The first one is
-    // on offer everywhere outdoors, so it shows now and then and is quiet in between (src/player/peeOffer.ts).
+    // offered now and then and off E in between (src/player/peeOffer.ts): it would be on offer everywhere outdoors.
     registerAction({
       id: "pee",
       priority: 110,
@@ -373,7 +373,7 @@ export class PeeGlue {
   update(dt: number, s: SimState): void {
     if (!(dt > 0)) return;
     this.clock += dt;
-    this.offer.update(s, this.clock);
+    this.offer.update(s, this.clock, focusEId() === "pee");
     // local
     const p = s.player;
     const act = !s.interior && p.mode === "walk" ? (p.pee ?? null) : null;

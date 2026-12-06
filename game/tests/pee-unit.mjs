@@ -1,13 +1,18 @@
 // Node unit checks for how often the game talks about the bladder (src/sim/pee.ts, src/player/peeOffer.ts): the labels
-// of the two "Pee" E actions, when they first show, the one hint per fill, the accident, and the early offer showing
-// now and then with a rest in between.
+// of the two "Pee" E actions, when they first show, the one hint per fill, the accident, and the early offer: on E now
+// and then (counted only while it is the E prompt on screen, given up after a while), off E in between.
 //   node tests/pee-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export * from "./src/sim/pee.ts";`, `export { newState } from "./src/sim/state.ts";`, `export * from "./src/player/peeOffer.ts";`].join("\n"),
+    contents: [
+      `export * from "./src/sim/pee.ts";`,
+      `export { newState } from "./src/sim/state.ts";`,
+      `export * from "./src/player/peeOffer.ts";`,
+      `export { registerAction, available } from "./src/player/actions.ts";`,
+    ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -18,7 +23,8 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { stepPee, newState, PEE_URGENT, peeOfferLabel, peeUrgentLabel, PeeOffer, OFFER_SHOW_S, OFFER_REST_S, AWAY_S } = M;
+const { stepPee, newState, PEE_URGENT, peeOfferLabel, peeUrgentLabel, PeeOffer, OFFER_SHOW_S, OFFER_WAIT_S, OFFER_REST_S, AWAY_S, registerAction, available } =
+  M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -54,9 +60,9 @@ function fill(every = 0) {
   const s = newState(0, 0, 1);
   const at = (b) => ((s.stats.bladder = b), JSON.stringify([peeOfferLabel(s, true), peeOfferLabel(s, false), peeUrgentLabel(s)]));
   ok(at(49.9) === "[null,null,null]", `just under half full: no "Pee" at all (${at(49.9)})`);
-  ok(at(50) === '["Pee","",null]', `half full: the early "Pee", "" (silent, E still works) while it rests (${at(50)})`);
-  ok(at(60) === '["Pee","",null]', `60: the same (${at(60)})`);
-  ok(at(69.9) === '["Pee","",null]', `just under 70: still the early one (${at(69.9)})`);
+  ok(at(50) === '["Pee",null,null]', `half full: the early "Pee" while offered, not on E at all while it rests (${at(50)})`);
+  ok(at(60) === '["Pee",null,null]', `60: the same (${at(60)})`);
+  ok(at(69.9) === '["Pee",null,null]', `just under 70: still the early one (${at(69.9)})`);
   ok(at(70) === '[null,null,"Pee"]' && at(95) === '[null,null,"Pee"]', `70 and up: only the urgent one, always labelled (${at(70)})`);
   s.stats.bladder = 60;
   s.interior = { id: "test" };
@@ -91,19 +97,24 @@ ok(night.hints === 1 && night.accident > 0 && night.accident < 320, `a drink a m
   ok(s.pee.hinted === false, "after a pee it re-arms for the next fill");
 }
 
-// ---- the early offer: shown now and then, quiet in between, whatever else holds the prompt line
+// ---- the early offer: on E now and then, off E in between, whatever else holds the prompt line
 {
   const s = newState(0, 0, 1);
   s.stats.bladder = 60;
   const o = new PeeOffer();
+  // the same registration as src/player/pee.ts, and a lower E action (like the shovelling hint) to see past it
+  registerAction({ id: "pee", priority: 110, label: (st) => peeOfferLabel(st, o.shown), run: () => {} });
+  registerAction({ id: "low", priority: 40, label: () => "Admire the view", run: () => {} });
+  const topE = () => available("E", s)[0]?.a.id ?? null;
   let now = 0;
-  /** steps 0.1 s at a time; returns [seconds shown, times it appeared] */
-  const walk = (secs) => {
+  /** steps 0.1 s at a time with pee focused when it is the top E action, unless `held` (another target holds E);
+   *  returns [seconds on E, times it came onto E] */
+  const walk = (secs, held = false) => {
     let on = 0,
       n = 0,
       was = false;
-    for (const end = now + secs; now < end; now += 0.1) {
-      o.update(s, now);
+    for (const end = now + secs - 1e-9; now < end; now += 0.1) {
+      o.update(s, now, !held && topE() === "pee");
       if (o.shown) on += 0.1;
       if (o.shown && !was) n++;
       was = o.shown;
@@ -115,28 +126,39 @@ ok(night.hints === 1 && night.accident > 0 && night.accident < 320, `a drink a m
     n10 === Math.ceil(600 / (OFFER_SHOW_S + OFFER_REST_S)) && Math.abs(on10 - n10 * OFFER_SHOW_S) < 0.3,
     `ten minutes walking about at 60: offered ${n10} times, ${on10} s in all (${OFFER_SHOW_S} s every ${OFFER_SHOW_S + OFFER_REST_S} s)`,
   );
-  const quiet = () => {
-    o.update(s, now);
-    return o.shown;
-  };
   walk(20);
+  ok(!o.shown && topE() === "low", "resting at 60: pee is not on E at all, the lower prompt shows and E does that");
+  const offered = () => (o.update(s, now, false), o.shown);
   s.player.mode = "crashed";
   walk(AWAY_S / 2);
   s.player.mode = "walk";
-  ok(!quiet(), "a tumble is no change of situation: it stays quiet");
+  ok(!offered(), "a tumble is no change of situation: it stays off E");
   s.interior = { id: "test" };
   walk(AWAY_S + 1);
   s.interior = null;
-  ok(quiet(), "out of a building: offered again at once");
-  walk(OFFER_SHOW_S + 1);
+  ok(offered() && topE() === "pee", "out of a building: on E again at once");
+  walk(20, true);
+  ok(o.shown, "a door or a person holding E for 20 s: the offer waits, unseen time does not count");
+  walk(OFFER_SHOW_S - 0.5);
+  ok(o.shown, "then it still gets its seconds on screen");
+  walk(1);
+  ok(!o.shown, "and rests after them");
   s.player.mode = "ski";
   walk(60);
   s.player.mode = "walk";
-  ok(quiet(), "off the skis: offered again at once");
-  walk(OFFER_SHOW_S + 1);
-  ok(!quiet(), "and quiet again after that");
+  ok(offered(), "off the skis: on E again at once");
+  walk(OFFER_WAIT_S - 1, true);
+  ok(o.shown, `behind another target it waits up to ${OFFER_WAIT_S} s`);
+  walk(1.1, true);
+  ok(!o.shown && topE() === "low", "then gives up and rests, off E");
+  walk(OFFER_REST_S - 5);
+  ok(!o.shown, "and stays off E through the rest");
   s.stats.bladder = PEE_URGENT;
   ok(peeUrgentLabel(s) === "Pee" && peeOfferLabel(s, o.shown) === null, "turning urgent shows the urgent one at once, rest or not");
+  s.stats.bladder = 0;
+  o.update(s, now, false);
+  s.stats.bladder = 55;
+  ok(offered(), "after a pee the next fill gets a fresh offer");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

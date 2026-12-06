@@ -153,7 +153,7 @@ function freeSpot(w: SimWorld, x: number, z: number, r: number, minD = 0, maxD =
   return null;
 }
 
-/** A couple of vehicles that are not parked props: a pickup in Sirkka, another at the gondola, a groomer at the Front Slope. */
+/** A couple of vehicles that are not parked props: a pickup in Sirkka, another at the gondola, a groomer at South Point. */
 function seed(s: SimState, w: SimWorld): void {
   const d = driveOf(s);
   d.seeded = true;
@@ -170,7 +170,7 @@ function seed(s: SimState, w: SimWorld): void {
   };
   put("village", "pickup", "#9e2020", 14);
   put("lift23480535", "pickup", "#ececec", 20);
-  put("frontslope", "snowcat", "#d22020", 30);
+  put("lift378960321", "snowcat", "#d22020", 30); // (audit) the groomers work out of the South Slopes service point (was "frontslope", on the Zero Point square)
 }
 
 // ---------------------------------------------------------------- commands

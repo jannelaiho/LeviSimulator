@@ -51,6 +51,9 @@ Useful scripts:
 | `npm run typecheck` | Type-check the game |
 | `npx tsc -p worker` | Type-check the Worker |
 | `npm run build` | Type-check and build into `dist/` |
+| `npm run format` | Format the code with Biome |
+| `npm run lint` | Lint the code with Biome |
+| `npm run check` | Check formatting and lint without changing files (what CI runs) |
 
 Add `?debug` to the URL to expose the game state on `window.__levi` for poking around in the browser console.
 

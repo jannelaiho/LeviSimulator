@@ -19,12 +19,17 @@ Open an issue with:
 5. Before opening the pull request, run:
    ```sh
    cd game
+   npm run format      # Biome: formats the code in place
+   npm run check       # Biome: formatting and lint, as CI runs it
    npm run typecheck
    npx tsc -p worker
    npm run build
    npm run test:unit
    ```
 6. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
+
+The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.
 
 ## Ground rules for content
 

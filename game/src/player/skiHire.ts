@@ -41,6 +41,7 @@ import { idlePose, walkPose, skisOnShoulder } from "../npc/anim";
 import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS, skiCourier } from "../ui/skiPois";
+import { takeSpot } from "../world/takenSpots";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -257,6 +258,8 @@ interface RemoteCourier {
 }
 
 const POS = new THREE.Vector3();
+/** Ground round a hut left free of doors' and counters' zones, and of what is placed after it (m). */
+const HUT_CLEAR_M = 4;
 const HIT: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 const now = () => performance.now();
 
@@ -300,7 +303,7 @@ export function placeHuts(w: GameWorld): Hut[] {
       if (P.obstacleNear(x, z, 4.4)) return false;
     }
     if (w.isOnRoad(x, z)) return false;
-    if (w.keepClear.hit(x, z, 4)) return false;
+    if (w.keepClear.hit(x, z, HUT_CLEAR_M)) return false;
     POS.set(x, 0, z);
     if (w.collide(POS, 4)) return false;
     for (const l of lifts) {
@@ -431,6 +434,8 @@ export class SkiHire {
     o.scene.add(this.group);
     this.riderLook = this.courierLook(1);
     this.huts.push(...placeHuts(o.world));
+    // what is placed after the huts keeps the room they keep round themselves
+    for (const h of this.huts) takeSpot(h.x, h.z, HUT_CLEAR_M);
     this.buildHuts();
     for (let i = 0; i < this.huts.length; i++) {
       const l = makeLook(new Rng(900 + i * 17), "ski");

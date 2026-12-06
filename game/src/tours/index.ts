@@ -17,6 +17,7 @@
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay } from "../sim";
+import { takeSpot } from "../world/takenSpots";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import type { VehicleState } from "../sim/driveTypes";
@@ -173,6 +174,8 @@ export type TourAct = HuskyAct | SafariAct | SleighAct | AuroraAct;
 const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const V = new THREE.Vector3();
+/** Room the booking kiosk keeps from other solids (m). */
+const DESK_CLEAR_M = 3.2;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 /** the short name of a trip memory for a toast (the phone app shows the whole line) */
@@ -208,6 +211,8 @@ export class ToursGlue {
     const w = o.world;
     this.sites = tourSites(w.features);
     this.desk = this.placeDesk();
+    // what is placed after the kiosk keeps the room it was given
+    if (this.desk) takeSpot(this.desk.x, this.desk.z, DESK_CLEAR_M);
     const pd = this.sites.reindeer.paddock;
     for (let i = 0; i < HERD.length; i++) {
       const a = (i / HERD.length) * Math.PI * 2 + 0.6;
@@ -291,7 +296,7 @@ export class ToursGlue {
         const a = (k / 28) * Math.PI * 2 + r * 0.13;
         const x = sx + Math.cos(a) * r,
           z = sz + Math.sin(a) * r;
-        if (pl && (pl.nearBuilding(x, z, 4.5) || pl.roadEdge(x, z) < 3.5 || pl.occHit(x, z, 3.4) || pl.obstacleNear(x, z, 3.2))) continue;
+        if (pl && (pl.nearBuilding(x, z, 4.5) || pl.roadEdge(x, z) < 3.5 || pl.occHit(x, z, 3.4) || pl.obstacleNear(x, z, DESK_CLEAR_M))) continue;
         if (w.isOnRoad(x, z) || w.pisteAt(x, z)) continue;
         V.set(x, 0, z);
         if (w.collide(V, 2.6)) continue;

@@ -23,7 +23,7 @@ import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./
 import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
 import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
 import { pitchGround } from "./molkkyGround";
-import { findPitch, inField, LINE_DIST, onPitch, type PitchGround, reservePitch, restSpot, signSpot, slideDistance } from "./molkkyPitch";
+import { findPitch, inField, LINE_DIST, onPitch, type PitchGround, restSpot, signSpot, slideDistance } from "./molkkyPitch";
 
 /** formation rows, front (nearest the thrower) to back */
 const ROWS = [
@@ -70,6 +70,9 @@ interface Pin {
   rest: number;
   g: THREE.Group;
 }
+
+/** throwing line centre (y: the ground there) + direction towards the pins */
+type Site = { x: number; z: number; y: number; dx: number; dz: number };
 
 interface Player {
   name: string;
@@ -137,8 +140,8 @@ const STICK_MAT = new THREE.MeshLambertMaterial({ color: 0xd8b878 });
 
 export class Molkky implements Minigame {
   phase: Phase = "idle";
-  /** throwing line centre + direction towards the pins */
-  readonly site: { x: number; z: number; y: number; dx: number; dz: number } | null;
+  /** the pitch, once placed (undefined: not yet) */
+  private siteAt: Site | null | undefined;
   private group = new THREE.Group();
   private pins: Pin[] = [];
   private stick: THREE.Mesh;
@@ -189,10 +192,21 @@ export class Molkky implements Minigame {
     this.arcDots.visible = this.ring.visible = false;
     this.group.add(this.arcDots, this.ring);
     this.ui = mgPanel(c.hudRoot, "Mölkky", 320, 96);
-    this.site = this.findSite();
     this.live = pitchGround(c.world, true);
-    if (this.site) this.build();
     this.registerActions();
+  }
+
+  /**
+   * Throwing line centre + direction towards the pins. Placed on first use (the first frame), after everything else
+   * placed by rule at load (rental huts, the season's decorations, the tours kiosk): the pitch keeps off what they
+   * took, and none of them ever has to make room for it.
+   */
+  get site(): Site | null {
+    if (this.siteAt === undefined) {
+      this.siteAt = this.findSite();
+      if (this.siteAt) this.build();
+    }
+    return this.siteAt;
   }
 
   get active(): boolean {
@@ -206,21 +220,19 @@ export class Molkky implements Minigame {
   // ------------------------------------------------------------------ placement
   /**
    * A clear, flat pitch 24-80 m from the village square (molkkyPitch.ts findPitch): off roads, pistes, lakes,
-   * doors and event spots, with nothing standing in it. Then the pitch is kept clear of what is placed later
-   * (the season's spruces, stalls and deckchairs ask world.keepClear).
+   * doors, event spots and ground other placers took, with nothing standing in it.
    */
-  private findSite(): Molkky["site"] {
+  private findSite(): Site | null {
     const w = this.c.world;
     const v = w.features.spawns.find((q) => q.id === "village") ?? { x: 0, z: 0 };
     const sq = w.stats?.square ?? [v.x, v.z];
     const f = findPitch(pitchGround(w, false), sq[0], sq[1]);
     if (!f) return null;
-    if (w.keepClear) reservePitch(w.keepClear, f);
     return { x: f.x, z: f.z, y: w.heightAt(f.x, f.z), dx: f.dx, dz: f.dz };
   }
 
   private build(): void {
-    const s = this.site!;
+    const s = this.siteAt!;
     const w = this.c.world;
     // throwing line: a row of short birch logs pressed into the snow
     const lineMat = new THREE.MeshLambertMaterial({ color: 0xcfc6b4 });

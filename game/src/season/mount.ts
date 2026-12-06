@@ -20,6 +20,7 @@ import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import type { KeepClear } from "../world/keepClear";
+import { takeSpot } from "../world/takenSpots";
 import { Actors, type Actor } from "../events/actors";
 import type { Places } from "../events/places";
 import { setLookTweak, type Outfit } from "../npc/look";
@@ -73,6 +74,11 @@ const STALL_HALF_W = 1.6;
 /** Fireworks stand: the same for its front. */
 const STAND_FRONT_M = 0.9;
 const STAND_HALF_W = 1.4;
+/** Ground each decoration stands on (m): a market stall, a decorated spruce, a deckchair, the fireworks stand. */
+const STALL_R = 1.7;
+const SPRUCE_R = 1.3;
+const CHAIR_R = 0.6;
+const STAND_R = 1.4;
 
 const _free = new THREE.Vector3();
 /** Off the roads, out of solids, and clear of doors and counters (load time only). */
@@ -220,6 +226,11 @@ export class SeasonWx {
 
     // ---- places for decorations (free ground, off the roads, clear of doors and counters)
     const spots = seasonSpots(W, P);
+    // what is placed after the decorations (the mölkky pitch) keeps off them
+    for (const [x, z] of spots.stalls) takeSpot(x, z, STALL_R);
+    for (const [x, z] of spots.trees) takeSpot(x, z, SPRUCE_R);
+    for (const [x, z] of spots.chairs) takeSpot(x, z, CHAIR_R);
+    takeSpot(spots.stand[0], spots.stand[1], STAND_R);
     this.stallSpots = spots.stalls;
     this.treeSpots = spots.trees;
     this.chairSpots = spots.chairs;

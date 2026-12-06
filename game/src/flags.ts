@@ -28,7 +28,7 @@ export const TUIKKU_ENABLED: boolean = false;
 /** Things that do something: warmth from fires, usable yard props, readable trail maps and boards, the Rahaa ATM and vending machines (src/things). */
 export const THINGS_ENABLED: boolean = true;
 /** Board the buses (src/bus) and join the happenings (src/events/join.ts). */
-export const JOIN_ENABLED: boolean = false;
+export const JOIN_ENABLED: boolean = true;
 /** Taking skis from NPCs (src/crime/skirob.ts). */
 export const SKIROB_ENABLED: boolean = true;
 /** "Get there": prompts that suggest going to another player offer a taxi there or a paid beam. Off = the old prompts. */

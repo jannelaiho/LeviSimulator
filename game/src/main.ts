@@ -113,10 +113,6 @@ import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
 import { JOIN_ENABLED } from "./flags";
 import { initNpcSitSync } from "./player/npcSitSync"; // (npcsit2)
-import { wxBindWorld } from "./weather/runtime"; // (wx)
-import { mountSeasonWx } from "./season/mount"; // (season) (wx)
-import { TUIKKU_ENABLED } from "./flags";
-import { mountTuikkuLife } from "./tuikku/life"; // (tuikku)
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy } from "./sim/climb"; // (climb)
 import { ThingsGlue } from "./things"; // (things)
@@ -405,10 +401,6 @@ async function main(): Promise<void> {
   onPrefs(applyFov);
   const events = new EventSystem({ scene, world, npcs, hudRoot: hud.root, net }); // live happenings (src/events)
   host.provide("events", events);
-  if (RADIO_ENABLED) void import("./radio").then((m) => m.installRadio({ toast: (t) => hud.toast({ text: t, kind: "info" }), net: net as never, events: events as never, npcs: npcs as never, jacket: () => (avatar as unknown as { look?: Look }).look?.jacket?.getHex() ?? null })).catch((e) => console.warn("[radio] failed to load", e)); // (radio) Radio Poronkusema (src/radio)
-  wxBindWorld(world.features.lifts, world.heightAt); // (wx) lift tops for the blizzard closures
-  const seasonWx = mountSeasonWx({ scene, world, places: events.rules.P, extras: npcs.extras as unknown as ((c: unknown) => void)[], achieve: (s, k) => events.rules.achieve(s, k), replan: () => (events.rules as unknown as { plans: Map<number, unknown> }).plans.clear() }); // (season) (wx) decorations, New Year fireworks, weather fx
-  const tuikkuLife = TUIKKU_ENABLED ? mountTuikkuLife({ world, extras: npcs.extras as unknown as ((c: unknown) => void)[] }) : null; // (tuikku) skiers, deck and terrace people at the panorama restaurant
   // quest givers, tracker, co-op quests (src/quests); E at a giver is a context action registered there
   const quests = new QuestSystem({
     scene, world, npcs, events, net, hudRoot: hud.root,
@@ -758,7 +750,7 @@ async function main(): Promise<void> {
     ? mountJoin({
         scene, world, npcs, net, avatar, getState: () => state, camera,
         toast: (text, kind = "info") => hud.toast({ text, kind }),
-        rules: events.rules, tour: events.tour, lastShot: () => phone.lastShot, seasonStars: () => seasonWx.stats.stars,
+        rules: events.rules, tour: events.tour, lastShot: () => phone.lastShot, seasonStars: () => host.get("season").stats.stars,
       })
     : null;
   // (meetup) taxi / beam to the player a suggestion / invite / ping / the phone points at (src/social/meetup.ts). After join: reads its bus
@@ -822,7 +814,7 @@ async function main(): Promise<void> {
         molkky: () => minigames.molkky.site,
         fightSpot: () => snowball?.fight.spots[0] ?? null,
         fireworks: () => {
-          const sp = (seasonWx as unknown as { standPos?: [number, number] }).standPos;
+          const sp = (host.get("season") as unknown as { standPos?: [number, number] }).standPos;
           return sp && (sp[0] || sp[1]) ? { x: sp[0], z: sp[1] } : null;
         },
         meet: () => { // (guide) Kokoustila Poro's street door
@@ -1170,8 +1162,6 @@ async function main(): Promise<void> {
     world.setTimeOfDay(skyHour);
     world.update(dt, camera);
     updateFlagSims(dt, camera, !state.interior); // (flagfix) after the world picked its chunks; render/flagSim.ts
-    seasonWx.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height, paused || !playing); // (season) (wx) after the sky set its light (firework flashes add to it)
-    tuikkuLife?.update(dt, state); // (tuikku)
     host.frame("sky", frameInfo);
     police.frame(playing && !map.isOpen && !help.isOpen);
     spawnSel.update(dt); // (spawnsel) before the arrival taxi: a "near players" start replaces it

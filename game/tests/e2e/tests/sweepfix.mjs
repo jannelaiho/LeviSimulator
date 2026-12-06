@@ -2,6 +2,7 @@
 //   - a venue menu with more than 9 entries: arrows / Enter reach item 12+ (the shop: cigarettes)
 //   - every failed light-up says so; Q without skis: "Butt-slide" on a slope, nothing on a street
 //   - slalom: Hold E gives up the run
+//   - reindeer derby: a steady camera driving out of the start at a low frame rate
 //   - thrown out by the bouncer: the door stays shut
 //   - coat check: the second E at the exit leaves
 //   - hotel bed: E stands you up
@@ -278,6 +279,117 @@ try {
       const s = window.__levi.state;
       s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60;
       if (s.player.mode === "ski") window.__levi.commands.push({ type: "toggleSkis" });
+    });
+    await P.waitForTimeout(400);
+  }
+
+  // ---------------------------------------------------------------- 4b. reindeer derby: a steady camera
+  // Driving out of the start at ~15 frames a second (several sim steps a frame), past the start banner's pole: the
+  // driver is drawn at the sled's height on every frame (DERBY_SINK m; was up to 0.5 m low on frames with two or more
+  // steps, and the camera bobbed with it), the camera's pitch changes by at most DERBY_PITCH degrees a frame on the
+  // flat course and its direction by at most DERBY_TURN degrees a second (it slammed into the driver's back, ~50
+  // degrees in one frame, as its boom swept past the pole).
+  const DERBY_SINK = 0.02;
+  const DERBY_PITCH = 1;
+  const DERBY_TURN = 200;
+  const dy = await P.evaluate(() => {
+    const L = window.__levi,
+      r = L.events.rules,
+      s = L.state;
+    const h = r.plan(Math.floor(s.time / 1440) + 1).find((h) => h.kind === "derby");
+    if (!h) return null;
+    const D = r.P.derby;
+    // the herder stands a quarter of the way from the tent to the start line
+    const hx = D.tent[0] + (D.start[0] - D.tent[0]) * 0.25,
+      hz = D.tent[1] + (D.start[1] - D.tent[1]) * 0.25;
+    return { start: h.start, x: hx, z: hz, lake: D.lake };
+  });
+  if (check(!!dy, "a reindeer derby on the plan today")) {
+    await P.evaluate((t) => {
+      window.__levi.state.time = t + 10;
+    }, dy.start);
+    await tp(dy.x + 2, dy.z + 2, Math.atan2(2, 2));
+    await until(P, () => /reindeer heat/i.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 4000);
+    await P.keyboard.press("KeyE");
+    const signed = await until(P, () => !!window.__levi.events.rules.sledStatus(window.__levi.state), null, 3000);
+    if (check(!!signed, "signed up for a derby heat at the herders' tent")) {
+      // heats run on the wall clock: bring this one forward to start in a second
+      await P.evaluate(() => {
+        const L = window.__levi,
+          R = L.events.rules;
+        const off = Math.max(0, R.sledStatus(L.state).wait - 1);
+        R.clock = () => Date.now() / 1000 + off;
+      });
+      await until(P, () => (window.__levi.events.rules.sledStatus(window.__levi.state)?.wait ?? 1) <= 0, null, 4000);
+      const cdp = await ctx.newCDPSession(P);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+      await P.evaluate(() => {
+        const L = window.__levi,
+          d = new L.camera.position.constructor();
+        const rec = (window.__derbyCam = { on: true, pitch: 0, turn: 0, frames: 0, at: 0, sink: 0 });
+        let last = null,
+          lastT = 0;
+        const f = (ts) => {
+          if (!rec.on) return;
+          L.camera.getWorldDirection(d);
+          const sink = Math.abs(L.avatar.root.position.y - L.state.player.y);
+          if (sink > rec.sink) rec.sink = sink;
+          if (last) {
+            const pitch = (Math.abs(Math.asin(d.y) - Math.asin(last.y)) * 180) / Math.PI;
+            const turn = (Math.acos(Math.min(1, d.dot(last))) * 180) / Math.PI / ((ts - lastT) / 1000);
+            if (pitch > rec.pitch) rec.pitch = pitch;
+            if (turn > rec.turn) {
+              rec.turn = turn;
+              rec.at = rec.frames;
+            }
+            rec.frames++;
+          } else last = d.clone();
+          last.copy(d);
+          lastT = ts;
+          requestAnimationFrame(f);
+        };
+        requestAnimationFrame(f);
+      });
+      // drive like a player: W, and steer at the first marker with A / D
+      const steer = { KeyA: false, KeyD: false };
+      await P.keyboard.down("KeyW");
+      const t0 = Date.now();
+      while (Date.now() - t0 < 5000) {
+        const d = await P.evaluate(() => {
+          const R = window.__levi.events.rules,
+            r = R.sledStatus(window.__levi.state);
+          if (!r) return 0;
+          const c = R.derbyCp(r.next);
+          const a = Math.atan2(-(c[0] - r.x), -(c[1] - r.z)) - r.yaw;
+          return Math.atan2(Math.sin(a), Math.cos(a));
+        });
+        for (const [k, on] of [
+          ["KeyD", d < -0.06],
+          ["KeyA", d > 0.06],
+        ]) {
+          if (on !== steer[k]) await (on ? P.keyboard.down(k) : P.keyboard.up(k));
+          steer[k] = on;
+        }
+        await P.waitForTimeout(50);
+      }
+      for (const k of ["KeyW", "KeyA", "KeyD"]) await P.keyboard.up(k);
+      const cam = await P.evaluate(() => {
+        const c = window.__derbyCam;
+        c.on = false;
+        return { pitch: +c.pitch.toFixed(2), turn: Math.round(c.turn), frames: c.frames, at: c.at, sink: +c.sink.toFixed(3) };
+      });
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+      check(cam.frames > 30, `derby: ${cam.frames} frames recorded while driving out of the start`);
+      check(cam.sink <= DERBY_SINK, `derby: the driver is drawn at the sled's height (worst ${cam.sink} m off, at most ${DERBY_SINK})`);
+      check(cam.pitch <= DERBY_PITCH, `derby: camera pitch changes at most ${DERBY_PITCH}° a frame (worst ${cam.pitch}°)`);
+      check(cam.turn <= DERBY_TURN, `derby: camera turns at most ${DERBY_TURN}°/s (worst ${cam.turn}°/s, frame ${cam.at})`);
+    }
+    // walk away from the sled: you let go of the reins
+    await tp(dy.x + 30, dy.z + 30, 0);
+    await until(P, () => !window.__levi.events.rules.sledStatus(window.__levi.state), null, 3000);
+    await P.evaluate(() => {
+      const s = window.__levi.state;
+      s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60;
     });
     await P.waitForTimeout(400);
   }

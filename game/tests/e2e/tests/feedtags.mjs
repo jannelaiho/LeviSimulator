@@ -3,19 +3,31 @@
 //    post, B's plain line waits while the phone is open;
 //  - A posts tagging B from the tag row (Tab, then a number key): C gets the plain line and O opens the post; B closes the
 //    phone and the line naming A comes first, the waiting plain line is dropped, O opens the post with B's tag on it;
-//  - A posts again at once (the server allows it after 30 s): marked quiet, nobody gets a line;
+//  - A posts again at once (under a new feed key: one key may post once in 30 s): the same nick is marked quiet, nobody
+//    gets a line;
 //  - a row inserted without naming the tag column (the debug fill; needs FEED_DEBUG=1 on the dev worker, else a
 //    "NOT CHECKED" line) loads with no tag line. A database from before the column: tests/feedtags-unit.mjs.
-// The feed is one store for all rooms and allows one post per 10 s per IP, so this job runs alone after the pool.
+// The feed is one store for all rooms; its per-network limits (one post per 10 s per IP, banner and tag counts per IP)
+// would make this test and feed refuse or silence each other locally, where every player has one address: run the
+// worker with --var FEED_DEBUG:1, which lifts them (worker/feedLimits.ts).
 // SKIP unless the build has `frostatag` on (VITE_FLAGS=frostatag).
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, realErrors, boot, skipFlagOff, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, realErrors, boot, skip, skipFlagOff, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
   const [A, B, C] = await Promise.all([player(), player(), player()]);
   await Promise.all([A, B, C].map((p) => boot(p, { query: "&lowgfx=1", online: true })));
   if (!(await A.evaluate(() => !!window.__levi.feedTags))) await skipFlagOff(browser, "frostatag");
+  // the debug fill answers only on a worker started with FEED_DEBUG=1, the one that lifts the per-network limits
+  const testWorker = await A.evaluate(
+    async () => (await fetch("/api/feed/debug/fill?n=0", { method: "POST", headers: { "x-feed-key": window.__levi.phone.feed.st.key } })).status,
+  );
+  if (testWorker !== 200)
+    await skip(
+      browser,
+      `the feed's per-network limits are on (the debug fill answered ${testWorker}): three players posting from one address need the worker started with --var FEED_DEBUG:1`,
+    );
   check(
     !!(await untilNode(async () => {
       const n = await Promise.all([A, B, C].map((p) => p.evaluate(() => window.__leviNet.remotes.map.size)));
@@ -99,8 +111,6 @@ try {
   await B.evaluate(() => window.__levi.phone.open("home"));
   const bLines0 = (await banners(B)).length;
   const c1 = await post(C, null, "C1");
-  // the server stamped C's post before its reply came back: the per-IP gap counts from here at the latest
-  const t1 = Date.now();
   check(!!(await posted(A, 1)) && !!(await posted(B, 1)), "the post reached A and B");
   check((await decided(A))[0] === "none", `A muted C: no line for C's post (${await decided(A)})`);
   check((await decided(B))[0] === "post", "B: a plain line for C's post");
@@ -111,10 +121,9 @@ try {
   await sleep(3000); // a banner gathers for 1.5 s: past that, an open phone is what holds it
   check((await banners(B)).length === bLines0 && (await appOf(B)) === "home", "B: the line waits while the phone is open");
 
-  // ---- A tags B (at least 10 s after C's post: the per-IP limit)
-  await sleep(Math.max(0, 11000 - (Date.now() - t1)));
+  // ---- A tags B
   const a1 = await post(A, nB, "A1");
-  const tA1 = Date.now();
+  const keyA1 = await A.evaluate(() => window.__levi.phone.feed.st.key);
   const cLine = await until(C, (n) => window.__leviNotif.log.some((t) => t === `${n} posted a photo`), nA, 15000);
   console.log("C banners", await banners(C));
   check(!!cLine, `C (not tagged): the plain line "${nA} posted a photo"`);
@@ -148,8 +157,11 @@ try {
   check(!(await B.evaluate((id) => !!document.querySelector(`.fg-post[data-id="${id}"] .fg-tags`), c1)), "an untagged post shows no tag line");
   await shot(B, "B_post_with_tag");
 
-  // ---- A posts again right away: listed, but nobody's banner
-  await sleep(Math.max(0, 31000 - (Date.now() - tA1)));
+  // ---- A posts again right away: listed, but nobody's banner. One key may post once in 30 s, so A posts under a new
+  // key, as a player who clears the browser's storage would: the same nick a moment ago is what keeps it quiet.
+  await A.evaluate(() => {
+    window.__levi.phone.feed.st.key = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  });
   await B.evaluate(() => window.__levi.phone.close());
   const cLines = (await banners(C)).length;
   const [cDec, bDec] = [(await decided(C)).length, (await decided(B)).length];
@@ -185,14 +197,17 @@ try {
     check(errs.length === 0, `${n} console errors: ${JSON.stringify(errs.slice(0, 4))}`);
   }
   // keep the shared feed from growing run after run
-  for (const [P, id] of [
-    [C, c1],
-    [A, a1],
-    [A, a2],
+  for (const [P, id, key] of [
+    [C, c1, null],
+    [A, a1, keyA1],
+    [A, a2, null],
   ])
-    await P.evaluate(async (id) => {
-      await fetch(`/api/feed/${id}`, { method: "DELETE", headers: { "x-feed-key": window.__levi.phone.feed.st.key } });
-    }, id);
+    await P.evaluate(
+      async ({ id, key }) => {
+        await fetch(`/api/feed/${id}`, { method: "DELETE", headers: { "x-feed-key": key ?? window.__levi.phone.feed.st.key } });
+      },
+      { id, key },
+    );
 } catch (e) {
   await exception(e);
 } finally {

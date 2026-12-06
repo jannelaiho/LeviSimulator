@@ -43,7 +43,7 @@ WORKERS=${2:-${E2E_WORKERS:-3}}
 export E2E_BASE E2E_OUT
 mkdir -p "$E2E_OUT/shots"
 rm -f "${E2E_OUT:?}/times.txt" "${E2E_OUT:?}/summary.md"
-JOBS=$E2E_OUT/jobs.txt; SERIAL=$E2E_OUT/jobs-serial.txt; ALL=$E2E_OUT/jobs-all.txt
+JOBS=$E2E_OUT/jobs.txt; ALL=$E2E_OUT/jobs-all.txt
 # name | gfx (low = logic test: lowgfx + 20 fps redraw; full = visual test) | script in tests/      longest first
 # (order: the measured times of the 2026-12-06 runs; longest first, so the pool ends evenly)
 # (split tests: <test>-<part>; ONLY="<test>" selects all its parts, ONLY="<test>-<part>" one of them)
@@ -52,6 +52,7 @@ sledhill-flow  low  sledhill-flow.mjs
 sledhill-run   low  sledhill-run.mjs
 sledhill-tube  low  sledhill-tube.mjs
 sledhill-kids  low  sledhill-kids.mjs
+feedtags       low  feedtags.mjs
 sit            low  sit.mjs
 ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
@@ -97,19 +98,11 @@ things         low  things.mjs
 skirob         low  skirob.mjs
 wheels         low  wheels.mjs
 JOBS
-# serial jobs: one at a time AFTER the pool, with nothing else running. music used to be one: under load
-# B's conga join failed and every check after it. The causes were an après-ski crowd member beating "Join the conga"
-# for E and A's line ending by itself after 12 s standing still before B got there (both fixed), not the load itself.
-# feedtags posts to the one global Frostagram feed, which allows one post per 10 s per IP: it must not overlap feed.
-grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$SERIAL" <<'SERIAL'
-feedtags       low  feedtags.mjs
-SERIAL
-cat "$JOBS" "$SERIAL" > "$ALL"
+cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
-echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers ($(wc -l < "$SERIAL" | tr -d ' ') of them alone after the pool), output in $E2E_OUT"
+echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers, output in $E2E_OUT"
 T0=$(date +%s)
 xargs -P "$WORKERS" -L 1 sh "$HERE/run.sh" --one < "$JOBS"
-[ -s "$SERIAL" ] && xargs -P 1 -L 1 sh "$HERE/run.sh" --one < "$SERIAL"
 # a test that failed in the pool runs once more, alone: passing then is load, not a bug in the change ("flaky")
 AGAIN=$E2E_OUT/jobs-again.txt
 : > "$AGAIN"

@@ -10,7 +10,7 @@ import { build } from "esbuild";
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts"; export { stopShown } from "./src/bus/stopNames.ts";`,
+    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts"; export { stopShown } from "./src/bus/stopNames.ts"; export * from "./src/maps/hotspots.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -38,6 +38,10 @@ const {
   pickBand,
   buildMapData,
   stopShown,
+  waitText,
+  hotspotsOf,
+  hotspotNear,
+  HOTSPOT_NEAR,
 } = M;
 
 let bad = 0;
@@ -185,6 +189,43 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
     "every shape has points and a box",
   );
   ok(d.stations.length === f.lifts.length * 4, "two stations per lift");
+}
+
+// ---- the recharge as m:ss
+ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:01" && waitText(-3) === "0:00", "a wait reads as m:ss, rounded up");
+
+// ---- teleport hotspots from the real world data
+{
+  const f = JSON.parse(fs.readFileSync(root + "public/world/features.json", "utf8"));
+  const kept = [];
+  const settle = (x, z) => (kept.push([x, z]), [x + 1, z]);
+  const club = f.venues.find((v) => /Hissi Apr/.test(v.name));
+  const list = hotspotsOf(f, { x: -1440, z: -1780 }, { x: 100, z: 200 }, { x: club.door[0], z: club.door[1], name: club.name }, settle);
+  const ids = list.map((h) => h.id);
+  ok(list.length >= 6 && list.length <= 10, `a short list: ${list.length} hotspots (${ids.join(", ")})`);
+  ok(
+    JSON.stringify(ids) === JSON.stringify(["hotel", "front", "summit", "gondola", "south", "west", "east", "square", "xc", "apres"]),
+    "the hotel, the front slope, the summit, the main lift bases, the square, the XC start and the après club, in that order",
+  );
+  ok(new Set(ids).size === ids.length && list.every((h) => h.name && h.what), "ids are unique and every hotspot has a name and a line for the card");
+  const half = 2700;
+  ok(
+    list.every((h) => Math.abs(h.x) < half && Math.abs(h.z) < half),
+    "every hotspot is inside the world",
+  );
+  const sp = (id) => f.spawns.find((s) => s.id === id);
+  ok(list[0].x === sp("village").x && list[2].x === sp("summit").x && list[2].z === sp("summit").z, "spawn hotspots stand on the spawn points");
+  ok(
+    kept.length === 3 && list.find((h) => h.id === "apres").name === club.name,
+    "the other three are put on free ground by the caller, the club under its in-game name",
+  );
+  ok(!/[A-Z][a-z]+ Poro\b|Zero Point|Levitunturi Hotel/.test(list.map((h) => h.name).join("|")), "no real business name among the hotspots");
+  const none = hotspotsOf(f, null, null, null, settle);
+  ok(none.length === 7, "with no square, XC start or club, the spawn hotspots remain");
+  const dropped = hotspotsOf(f, { x: 0, z: 0 }, { x: 0, z: 0 }, null, () => null);
+  ok(dropped.length === 7, "a hotspot with no free ground is left out rather than put somewhere solid");
+  ok(hotspotNear(list, list[1].x + 5, list[1].z - 5)?.id === "front", "a tapped place beside a hotspot offers its teleport");
+  ok(hotspotNear(list, list[2].x + HOTSPOT_NEAR + 1, list[2].z) === null, `further than ${HOTSPOT_NEAR} m: no teleport`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

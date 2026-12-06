@@ -1050,6 +1050,14 @@ async function main(): Promise<void> {
     social.meetup = meetup;
     phone.meetupTaxi = (id, nick) => meetup.taxiTo(id, nick);
   }
+  // the big map's hotspot teleport: what the sim cannot see (src/maps/bigMap.ts)
+  if (bigMap)
+    bigMap.hopBusy = () =>
+      minigames.current || state.shotski?.run || conga.active || snowball?.fight.joined
+        ? "finish the game first"
+        : ride?.riding || tours?.riding || sledHill?.riding || join?.bus.riding
+          ? "hop off first"
+          : null;
   // (knock) knock props over on foot + build snowmen (src/props/footKnock.ts, src/snowman). After snowball / ride / quests: chains net.onQuest, avatar.toss, snowball.balls.onHit
   const footKnock = KNOCK_ENABLED ? new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride }) : null;
   brawl.knock = footKnock; // (freeze) fight2 -> knock: fists / feet that meet no body knock props

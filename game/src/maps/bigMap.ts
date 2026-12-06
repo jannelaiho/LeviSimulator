@@ -1,7 +1,8 @@
 /**
  * The big map (M): the whole stage is a north-up map you drag, pinch, scroll and key around, with names that come
  * in as you zoom, a button and key to centre on yourself, and a card for a tapped place that can set it as your
- * waypoint (the "Show on map" waypoint of src/events: beacon, map pin and edge arrow). The side panel keeps the
+ * waypoint (the "Show on map" waypoint of src/events: beacon, map pin and edge arrow). A few hotspots, drawn as
+ * diamonds, also offer a teleport (src/maps/hotspots.ts, src/sim/hop.ts); the card says why when it is refused. The side panel keeps the
  * taxi, the meet-up ping, the arrow target and "Today in Levi". It keeps TrailMap's interface, so main.ts uses
  * either. The static base comes from the shared tiles; only the moving layer is redrawn while it is open.
  */
@@ -18,6 +19,7 @@ import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 import type { MapTarget } from "./miniMap";
+import { type Hotspot, hotspotNear } from "./hotspots";
 
 /** metres per CSS pixel when the map first opens (about a kilometre across a laptop screen) */
 const OPEN_MPP = 0.9;
@@ -65,12 +67,16 @@ html.touch .map2 .map2-ctl button,html.touch .map2-keybtn{min-width:48px;height:
 .map2-hint{position:absolute;right:10px;bottom:10px;background:var(--plate);color:var(--paper);font:600 12px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;padding:5px 8px 3px;pointer-events:none}
 .map2-hint kbd{display:inline-block;min-width:12px;padding:2px 4px 0;margin:0 2px;background:var(--paper);color:var(--ink);font:700 12px/1 var(--f-display);text-align:center;border-radius:2px}
 html.touch .map2-hint{display:none}
-.map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}
+.map2-card{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;display:none;align-items:center;gap:10px;background:var(--plate-solid);color:var(--paper);padding:10px 12px;border-left:5px solid var(--sign);max-width:calc(100% - 24px);box-sizing:border-box}
 .map2-card.show{display:flex}
 .map2-card canvas{width:28px;height:28px;flex:none}
 .map2-card .tx{display:flex;flex-direction:column;gap:3px;min-width:0}
 .map2-card b{font:700 18px/1.05 var(--f-display);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.map2-card small{font:500 13px/1.2 var(--f-body);color:var(--muted);white-space:nowrap}
+.map2-card small{font:500 13px/1.2 var(--f-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.map2-card small.hop{color:#b9adff}
+.map2-card small.hop.no{color:var(--sign)}
+.map2-card small.hop:empty{display:none}
+.map2-card button:disabled{opacity:.45;cursor:default}
 .map2-card button{flex:none;min-height:40px}
 .map2-card .x{background:none;border:0;color:var(--paper);font:700 22px/1 var(--f-display);min-width:40px;cursor:pointer}
 html.touch .map2-card button{min-height:44px}
@@ -89,6 +95,8 @@ interface Picked {
   what: string;
   x: number;
   z: number;
+  /** the teleport hotspot at or beside it */
+  hop: Hotspot | null;
 }
 
 interface GuidePoi {
@@ -116,6 +124,14 @@ export class BigMap {
   target: () => MapTarget | null = () => null;
   /** more places with an icon, such as ATMs */
   extraPlaces: () => readonly Place[] = () => [];
+  /** the teleport hotspots (maps.feature.ts) */
+  hotspots: readonly Hotspot[] = [];
+  /** why a teleport is refused now (null = it may go) */
+  hopWhy: () => string | null = () => null;
+  /** what the rest of the game says stops a teleport now (a minigame, a ride): set in main.ts */
+  hopBusy: () => string | null = () => null;
+  /** the card's Teleport on a hotspot, when not refused */
+  onHop: (h: Hotspot) => void = () => {};
 
   private overlay: HTMLDivElement;
   private stage: HTMLDivElement;
@@ -127,6 +143,9 @@ export class BigMap {
   private cardIcon: CanvasRenderingContext2D;
   private cardName: HTMLElement;
   private cardWhat: HTMLElement;
+  private cardHop: HTMLElement;
+  private hopText = "";
+  private hopAt = 0;
   private wpBtn: HTMLButtonElement;
   private tpBtn: HTMLButtonElement;
   private scaleEl: HTMLDivElement;
@@ -250,7 +269,9 @@ export class BigMap {
     tx.className = "tx";
     this.cardName = document.createElement("b");
     this.cardWhat = document.createElement("small");
-    tx.append(this.cardName, this.cardWhat);
+    this.cardHop = document.createElement("small");
+    this.cardHop.className = "hop";
+    tx.append(this.cardName, this.cardWhat, this.cardHop);
     this.wpBtn = document.createElement("button");
     this.wpBtn.className = "map-btn";
     this.wpBtn.dataset.a = "waypoint";
@@ -261,10 +282,14 @@ export class BigMap {
     this.tpBtn = document.createElement("button");
     this.tpBtn.className = "map-btn";
     this.tpBtn.textContent = "Teleport";
+    this.tpBtn.dataset.a = "teleport";
     this.tpBtn.addEventListener("click", (e) => {
       e.stopPropagation();
       const p = this.picked;
-      if (p) this.onTeleport(p.x, p.z, p.name);
+      if (!p) return;
+      if (p.hop) {
+        if (!this.hopWhy()) this.onHop(p.hop);
+      } else if (this.debugTeleport) this.onTeleport(p.x, p.z, p.name);
     });
     const x = document.createElement("button");
     x.className = "x";
@@ -365,9 +390,37 @@ export class BigMap {
     this.dirty = true;
   }
 
-  debugState(): { open: boolean; cx: number; cz: number; mpp: number; w: number; h: number; picked: string | null; hits: number; tiles: number } {
+  debugState(): {
+    open: boolean;
+    cx: number;
+    cz: number;
+    mpp: number;
+    w: number;
+    h: number;
+    picked: string | null;
+    hits: number;
+    tiles: number;
+    hop: string | null;
+    teleport: "none" | "on" | "off";
+    hopText: string;
+  } {
     const v = this.view;
-    return { open: this.isOpen, cx: v.cx, cz: v.cz, mpp: v.mpp, w: v.w, h: v.h, picked: this.picked?.name ?? null, hits: this.hits, tiles: this.tiles.held };
+    const p = this.picked;
+    const tp = !p || this.tpBtn.style.display === "none" ? "none" : this.tpBtn.disabled ? "off" : "on";
+    return {
+      open: this.isOpen,
+      cx: v.cx,
+      cz: v.cz,
+      mpp: v.mpp,
+      w: v.w,
+      h: v.h,
+      picked: p?.name ?? null,
+      hits: this.hits,
+      tiles: this.tiles.held,
+      hop: p?.hop?.id ?? null,
+      teleport: tp,
+      hopText: this.cardHop.textContent ?? "",
+    };
   }
 
   /** Pick the place nearest a stage point (CSS px), as a tap would; returns its name. */
@@ -440,6 +493,8 @@ export class BigMap {
     const data = this.tiles.data;
     const r = (v.mpp <= 0.6 ? 8 : 7) * pr;
     if (data.home) this.placeIcon(data.home.kind, data.home.x, data.home.z, data.home.name, data.home.what, r * 1.15);
+    // the teleport spots at every zoom, so they can be found from the overview
+    for (const h of this.hotspots) this.placeIcon("hop", h.x, h.z, h.name, h.what, r);
     if (v.mpp <= ICON_MPP) {
       for (const p of data.places) if (p.kind !== "bus" && p.kind !== "taxi") this.placeIcon(p.kind, p.x, p.z, p.name, p.what, r);
       for (const p of SKI_POIS) this.placeIcon("rental", p.x, p.z, p.name, "Skis and lift passes", r);
@@ -455,7 +510,7 @@ export class BigMap {
       c.textBaseline = "middle";
       for (let i = 0; i < iconHits; i++) {
         const kind = this.hitKind[i];
-        if (kind !== "home" && v.mpp > NAME_MPP) continue;
+        if (kind !== "home" && kind !== "hop" && v.mpp > NAME_MPP) continue;
         const name = this.hitName[i];
         const w = c.measureText(name).width / pr;
         const x = this.hitX[i],
@@ -546,6 +601,8 @@ export class BigMap {
       c.lineWidth = 3 * pr;
       c.strokeStyle = PAL.ink;
       c.stroke();
+      // the refusal can change while the card is up (the recharge counts down): a look twice a second
+      if (p.hop && this.dynAt - this.hopAt > 500) this.syncHop();
     }
     drawMe(c, screenX(v, this.px) * pr, screenY(v, this.pz) * pr, this.pyaw, 11 * pr);
   }
@@ -624,7 +681,10 @@ export class BigMap {
         best = i;
       }
     }
-    this.pick(best < 0 ? null : { kind: this.hitKind[best], name: this.hitName[best], what: this.hitWhat[best], x: this.hitWX[best], z: this.hitWZ[best] });
+    if (best < 0) return this.pick(null);
+    const x = this.hitWX[best],
+      z = this.hitWZ[best];
+    this.pick({ kind: this.hitKind[best], name: this.hitName[best], what: this.hitWhat[best], x, z, hop: hotspotNear(this.hotspots, x, z) });
   }
 
   private pick(p: Picked | null): void {
@@ -637,10 +697,27 @@ export class BigMap {
       const s = this.cardIcon.canvas.width;
       this.cardIcon.clearRect(0, 0, s, s);
       drawPlaceIcon(this.cardIcon, p.kind, s / 2, s / 2, s * 0.36);
-      this.tpBtn.style.display = this.debugTeleport ? "" : "none";
+      this.tpBtn.style.display = p.hop || this.debugTeleport ? "" : "none";
+      this.tpBtn.disabled = false;
+      this.hopText = "";
+      this.cardHop.textContent = "";
+      this.cardHop.classList.remove("no");
+      if (p.hop) this.syncHop();
       this.syncWaypoint();
     }
     if (this.isOpen) this.drawDyn();
+  }
+
+  /** the card's teleport line: what it costs, or why it is refused now (the DOM is touched only when it changes) */
+  private syncHop(): void {
+    this.hopAt = this.dynAt;
+    const why = this.hopWhy();
+    const text = why ? `Teleport: ${why}` : "Teleport spot · free, then it recharges";
+    if (text === this.hopText) return;
+    this.hopText = text;
+    this.cardHop.textContent = text;
+    this.cardHop.classList.toggle("no", !!why);
+    this.tpBtn.disabled = !!why;
   }
 
   private isWaypoint(p: Picked): boolean {
@@ -785,7 +862,7 @@ export class BigMap {
     latu.className = "sw";
     latu.style.background = `repeating-linear-gradient(90deg,${PAL.latu} 0 4px,transparent 4px 7px)`;
     row(latu, "Ski track");
-    for (const k of ["home", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "bus", "activity"] as const) {
+    for (const k of ["home", "hop", "bar", "food", "shop", "rental", "hotel", "sauna", "atm", "bus", "activity"] as const) {
       const cv = document.createElement("canvas");
       cv.width = cv.height = Math.round(18 * this.pr);
       drawPlaceIcon(cv.getContext("2d")!, k, cv.width / 2, cv.height / 2, cv.width * (k === "home" ? 0.32 : 0.4));

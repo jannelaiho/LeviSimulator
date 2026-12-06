@@ -52,6 +52,7 @@ export const PLACE_COLOR: Record<PlaceKind, string> = {
   taxi: "#ffd21a",
   atm: "#2b2f36",
   activity: "#c2185b",
+  hop: "#5b3df5",
 };
 
 /** Names for the legend and the info card. */
@@ -67,6 +68,7 @@ export const PLACE_NAME: Record<PlaceKind, string> = {
   taxi: "Taxi",
   atm: "ATM",
   activity: "Things to do",
+  hop: "Teleport spot",
 };
 
 /** Colours of tracked targets, as the edge arrow on screen already uses them (src/events/ui.ts). */
@@ -330,7 +332,15 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
   }
   c.beginPath();
   if (kind === "taxi" || kind === "bus") c.rect(x - r * 0.95, y - r * 0.95, r * 1.9, r * 1.9);
-  else c.arc(x, y, r, 0, TAU);
+  else if (kind === "hop") {
+    // a diamond: no other icon has its shape, so the few teleport spots are easy to find
+    const d = r * 1.3;
+    c.moveTo(x, y - d);
+    c.lineTo(x + d, y);
+    c.lineTo(x, y + d);
+    c.lineTo(x - d, y);
+    c.closePath();
+  } else c.arc(x, y, r, 0, TAU);
   c.fillStyle = PLACE_COLOR[kind];
   c.fill();
   c.lineWidth = selected ? lw * 2 : lw;
@@ -442,6 +452,14 @@ export function drawPlaceIcon(c: CanvasRenderingContext2D, kind: PlaceKind, x: n
       c.textBaseline = "middle";
       c.fillStyle = "#ffd21a";
       c.fillText("€", x, y + r * 0.1);
+      break;
+    case "hop":
+      // a ring and its centre: somewhere you can pop up
+      c.arc(x, y, g * 0.75, 0, TAU);
+      c.stroke();
+      c.beginPath();
+      c.arc(x, y, g * 0.25, 0, TAU);
+      c.fill();
       break;
     case "activity": {
       // a four-point star: something to do here

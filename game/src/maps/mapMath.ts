@@ -160,3 +160,9 @@ export function pickBand(bands: readonly number[], devMpp: number): number {
 
 /** Tile index range covering [a, b) metres with tiles of `span` metres starting at `origin`. */
 export const tileFrom = (a: number, origin: number, span: number): number => Math.floor((a - origin) / span);
+
+/** A short wait as m:ss, rounded up (seconds, for the teleport's recharge on the map card). */
+export function waitText(sec: number): string {
+  const t = Math.max(0, Math.ceil(sec));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}

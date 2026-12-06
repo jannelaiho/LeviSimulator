@@ -95,7 +95,9 @@ html.phone .rwheel.choice.show{transform:none}
 html.touch.choice-open .ui .hud-prompt{bottom:6px!important;max-width:calc(100vw - 120px)}
 html.phone.choice-open .ui .hud-prompt{zoom:.8}
 html.tc-dup.choice-open .ui .hud-prompt{visibility:visible}
-html.choice-open .nt-ban,html.choice-open .ui .toasts{visibility:hidden}
+html.choice-open .nt-ban{visibility:hidden}
+html.touch.choice-open .ui .toasts{top:auto;right:auto;left:50%;bottom:6px;transform:translateX(-50%);width:calc(100vw - 120px);align-items:center}
+html.touch.choice-open .ui:has(.toasts .toast:not(.out)) .hud-prompt{visibility:hidden}
 html.choice-open:not(.touch) .ui .hud-prompt{top:var(--choice-below,auto)!important;bottom:auto!important}
 html.touch.choice-open .ui .hud-tl{visibility:hidden}
 `;
@@ -106,8 +108,6 @@ const HUB = 0.5;
 const DESKTOP_MAX = 480;
 const PROMPT_ROOM = 190;
 const TOP_ROOM = 16;
-/** how long after a pick a line counts as its answer */
-const PICK_ANSWER_MS = 1500;
 /** desktop: between the wheel's lower edge and the speaker's line */
 const PROMPT_GAP = 12;
 /** a wheel of two or three choices lights its slot, not half the screen */
@@ -132,9 +132,6 @@ export class ChoiceWheel {
   /** a counter was used: rebuild it on the next tick, after the sim has run the command */
   private dirty = false;
   private money = Number.NaN;
-  /** when the last pick was made (performance.now) and how many there have been */
-  private pickedAt = -1e9;
-  private picks = 0;
   private geo: WheelGeometry = { w: DESKTOP_MAX, h: DESKTOP_MAX, hubW: DESKTOP_MAX * HUB, hubH: DESKTOP_MAX * HUB, rx: 180, ry: 180 };
 
   constructor(
@@ -160,11 +157,6 @@ export class ChoiceWheel {
   /** The open wheel's key (ChoiceSpec.key, else its title; "" = none). */
   get openKey(): string {
     return this.spec ? (this.spec.key ?? this.spec.title) : "";
-  }
-
-  /** The open wheel's latest pick, while its answer may still be coming (the sim runs a command on its next tick); 0 = none. */
-  get recentPick(): number {
-    return this.spec && performance.now() - this.pickedAt < PICK_ANSWER_MS ? this.picks : 0;
   }
 
   /** The open wheel's title ("" = none). */
@@ -375,8 +367,6 @@ export class ChoiceWheel {
     }
     const c = s.choices[r.choice];
     if (!c || c.disabled) return;
-    this.pickedAt = performance.now();
-    this.picks++;
     s.onPick(c);
     // the pick may have opened another wheel (that one stays); otherwise a counter stays, anything else closes
     if (this.spec !== s) return;

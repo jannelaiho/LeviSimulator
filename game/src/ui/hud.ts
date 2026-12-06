@@ -183,8 +183,10 @@ export class Hud {
   /** (fix3) the toast slot steps over the social line, and narrows while chat lines sit at the bottom left */
   private placeToasts(): void {
     const now = performance.now();
-    if (now - this.placeT < 200) return;
+    const wheel = choiceUp();
+    if (now - this.placeT < 200 && wheel === this.placedWheel) return;
     this.placeT = now;
+    this.placedWheel = wheel;
     const touch = document.documentElement.classList.contains("touch");
     if (!touch) {
       // bottom up: subtitles keep the base; the prompt keeps its slot (84 px) unless wrapped subtitles reach it; the
@@ -200,8 +202,12 @@ export class Hud {
       if (this.prompt.style.display === "block") tb = Math.max(tb, Math.round(gapTo(this.prompt) + 6));
       const so = document.querySelector<HTMLElement>(".so-line");
       if (vis(so)) tb = Math.max(tb, Math.round(gapTo(so!) + 6));
-      const tbs = tb === 128 ? "" : `${tb}px`;
+      // a choice wheel is open: the speaker's line hangs below the wheel (choiceWheel.ts), and the toast below that
+      const below = this.prompt.style.display === "block" ? this.prompt.getBoundingClientRect().bottom : 0;
+      const tts = wheel ? `${Math.round(below + 6)}px` : "";
+      const tbs = wheel ? "auto" : tb === 128 ? "" : `${tb}px`;
       if (this.toasts.style.bottom !== tbs) this.toasts.style.bottom = tbs;
+      if (this.toasts.style.top !== tts) this.toasts.style.top = tts;
     }
     let w = "";
     const chat = document.querySelector<HTMLElement>(".net-chat");
@@ -230,30 +236,22 @@ export class Hud {
     const pmw =
       !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
     if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
-    if (choiceUp()) this.holdCur();
-    // the pump for lines held while the phone or a choice wheel was open (the fade timer in hideCur pumps the rest)
-    else if (!this.cur && this.queue.length && !(ph && this.queue[0].after)) this.show(this.queue.shift()!);
+    // a lesser line on screen when a choice wheel opens waits for it to close
+    if (wheel && this.cur?.t.after) this.holdCur();
+    // the pump for lesser lines held while the phone or a choice wheel was open (the fade timer in hideCur pumps the rest)
+    if (!this.cur && this.queue.length && !(this.queue[0].after && lesserWait())) this.show(this.queue.shift()!);
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
   }
   private chatOpen = false;
-  /** set by main.ts: a line that arrives while a choice wheel is open; true = it was said on the wheel's line */
-  onWheel: ((t: Toast) => boolean) | null = null;
+  private placedWheel = false;
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 
   toast(t: Toast): void {
-    // a choice wheel is open: the answer to a pick goes on the wheel's own line, and is not shown again afterwards
-    if (choiceUp() && this.onWheel?.(t)) return;
     const text = stripEmoji(t.text);
     if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
-    if (t.after && !this.cur && document.querySelector(".ph.show")) return void this.queue.push(t); // the phone is open: a lesser line (the pack how-to) waits until it closes
-    if (choiceUp()) {
-      // only the speaker's line shows; every other line (a standing tip, a notice) waits until the wheel closes
-      this.holdCur();
-      const i = t.after ? -1 : this.queue.findIndex((q) => q.after);
-      this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
-      return;
-    }
+    // the phone or a choice wheel is open: a lesser line (a standing tip, the pack how-to) waits until it closes
+    if (t.after && !this.cur && lesserWait()) return void this.queue.push(t);
     if (this.cur && t.kind === "bad" && !t.after) {
       this.hideCur(0);
       return this.show(t);
@@ -301,7 +299,7 @@ export class Hud {
     this.hideCur(life);
   }
 
-  /** the toast on screen goes back to the head of the line, to be read in full once the choice wheel closes */
+  /** the lesser line on screen goes back to the head of the line, to be read in full once the choice wheel closes */
   private holdCur(): void {
     const c = this.cur;
     if (!c) return;
@@ -323,13 +321,15 @@ export class Hud {
       if (this.cur === c) this.cur = null;
       window.setTimeout(() => c.e.remove(), 450);
       window.setTimeout(() => {
-        if (!this.cur && this.queue.length && !choiceUp() && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!);
+        if (!this.cur && this.queue.length && !(this.queue[0].after && lesserWait())) this.show(this.queue.shift()!);
       }, 200); // the next one after the fade
     }, ms);
   }
 }
 
 const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
+/** the phone or a choice wheel covers the middle of the screen: lesser lines wait */
+const lesserWait = (): boolean => choiceUp() || !!document.querySelector(".ph.show");
 
 /** Key names get a keycap; any other <b> (e.g. "POLIISI!") is just bold. */
 const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;

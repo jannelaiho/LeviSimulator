@@ -58,9 +58,21 @@ export function skiHireMenu(s: SimState, opts: { xc?: boolean; pass?: boolean } 
   const out: MenuEntry[] = [];
   const stash = stashOf(s); // (skistash) a stashed own pair: the counter fetches it instead of a re-issue
   if (stash && !stash.stolen && !st.hasSkis)
-    out.push({ kind: "action", id: "skihire:stash", label: `Fetch ${stashName(stash)} from where you left them`, price: STASH_FETCH_FEE });
+    out.push({
+      kind: "action",
+      id: "skihire:stash",
+      label: `Fetch ${stashName(stash)} from where you left them`,
+      short: "Fetch your skis",
+      price: STASH_FETCH_FEE,
+    });
   else if (st.skiRental && !st.hasSkis)
-    out.push({ kind: "action", id: "skihire:reissue", label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`, price: REISSUE_FEE });
+    out.push({
+      kind: "action",
+      id: "skihire:reissue",
+      label: `Lost your rental ${SKI_LABEL[st.skiRental]}? Fresh pair on your contract`,
+      short: "Fresh rental pair",
+      price: REISSUE_FEE,
+    });
   const it = (id: keyof typeof ITEMS): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
   out.push(it("rental"));
   if (opts.pass !== false) out.push(it("liftpass"));

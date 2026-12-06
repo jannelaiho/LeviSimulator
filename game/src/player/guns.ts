@@ -1278,15 +1278,30 @@ export class GunGlue {
   // ------------------------------------------------------------------ the Erä-Pöllö hunting counter (Ski Rental)
 
   /** Extra entries for the rental counter menu. */
-  menuEntries(s: SimState, ids: GunId[] = ["pistol", "rifle", "shotgun", "flaregun"], seller = "Erä-Pöllö"): MenuEntry[] {
+  menuEntries(s: SimState, ids: GunId[] = ["pistol", "rifle", "shotgun", "flaregun"], seller = "Erä-Pöllö", group = "hunt"): MenuEntry[] {
     const out: MenuEntry[] = [];
     const g = s.crime?.guns ?? {};
     for (const id of ids) {
       const def = GUNS[id],
         w = WEAPONS[id];
       if (g[id] === undefined)
-        out.push({ kind: "action", id: `crime:gun:buy:${id}`, label: `${seller}: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`, price: def.price });
-      else out.push({ kind: "action", id: `crime:gun:ammo:${id}`, label: `${seller}: ${def.ammoName} ×${def.box} (you have ${g[id]})`, price: def.boxPrice });
+        out.push({
+          kind: "action",
+          id: `crime:gun:buy:${id}`,
+          label: `${seller}: ${w.name.toLowerCase()} + ${def.box} ${def.ammoName}`,
+          short: w.name,
+          group,
+          price: def.price,
+        });
+      else
+        out.push({
+          kind: "action",
+          id: `crime:gun:ammo:${id}`,
+          label: `${seller}: ${def.ammoName} ×${def.box} (you have ${g[id]})`,
+          short: `${def.ammoName.charAt(0).toUpperCase()}${def.ammoName.slice(1)} ×${def.box}`,
+          group,
+          price: def.boxPrice,
+        });
     }
     return out;
   }

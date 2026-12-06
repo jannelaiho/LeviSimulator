@@ -352,7 +352,7 @@ export class Cards {
   /** venue / counter menus: the village shop sells packs */
   extendMenu(sub: string, entries: MenuEntry[]): MenuEntry[] {
     if (sub !== "shop" && sub !== "checkout") return entries; // the shop door menu, or the walk-in shop's checkout
-    return [...entries, { kind: "action", id: "cards:buy", label: "Bufo card pack (3 cards)", price: PACK_PRICE }];
+    return [...entries, { kind: "action", id: "cards:buy", label: "Bufo card pack (3 cards)", short: "Bufo card pack", price: PACK_PRICE }];
   }
 
   onPick(e: MenuEntry): boolean {

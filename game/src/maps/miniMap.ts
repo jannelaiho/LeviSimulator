@@ -267,14 +267,17 @@ export class MiniMap {
     addEventListener("resize", dirty);
     addEventListener("orientationchange", dirty);
     new ResizeObserver(dirty).observe(tl);
-    // the touch mode (data-m) and the mode buttons coming and going (talk, radio): not every button press
+    // the touch mode (data-m), the layout switching on and the mode buttons coming and going (talk, radio): not
+    // every button press
     new MutationObserver((list) => {
       for (const m of list)
-        if (m.attributeName === "data-m" || (m.target as Element).classList?.contains("x3")) {
+        if (m.attributeName === "data-m" || m.target === tc || (m.target as Element).classList?.contains("x3")) {
           this.placeDirty = true;
           return;
         }
     }).observe(tc, { attributes: true, subtree: true, attributeFilter: ["data-m", "class"] });
+    // html.tc-cov hides the mode buttons while the phone, a menu or the pack is up, and brings them back after
+    new MutationObserver(dirty).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
   }
 
   /** Where the local player is outdoors: the car they drive, the door of where they are inside, else on foot. */

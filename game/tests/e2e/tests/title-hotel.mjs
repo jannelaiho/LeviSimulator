@@ -105,9 +105,24 @@ try {
       for (const [id, r] of window.__leviNet.remotes.map) if (!old.has(id) && r.nick === nick && r.cur) window.__seenA.push([r.cur.x, r.cur.z]);
     }, 100);
   }, nickA);
+  // the camera on every frame once the title is gone: it must start at the hotel, not swoop in from the save
+  await A.evaluate(() => {
+    window.__camLog = [];
+    const tick = () => {
+      if (!document.querySelector(".title.show")) {
+        const c = window.__levi.camera.position;
+        window.__camLog.push([c.x, c.z]);
+      }
+      if (window.__camLog.length < 60) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
   await A.keyboard.press("KeyK");
   check(!!(await until(A, hudLive, null, 30000)), "K starts the trip");
   check(!!(await until(A, atHotel, HOTEL, 10000)), "A stands at the hotel's door");
+  const cams = (await until(A, () => (window.__camLog.length >= 60 ? window.__camLog : null), null, 15000)) ?? [];
+  const far = Math.max(...cams.map(([x, z]) => Math.hypot(x - HOTEL.x, z - HOTEL.z)));
+  check(cams.length >= 60 && far < 25, `the camera starts at the hotel, no swoop from the save (farthest of ${cams.length} frames: ${far.toFixed(1)} m)`);
   await shot(A, "2_at_hotel");
   const now = await A.evaluate(() => ({
     money: window.__levi.state.stats.money,

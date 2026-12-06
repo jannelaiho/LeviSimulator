@@ -149,8 +149,7 @@ if (farm && farm.n) {
 
 // ---- the forest herder's herd
 const fh = await ev(() => {
-  const L = window.__levi,
-    p = L.state.player;
+  const L = window.__levi;
   return L.npcs.forestScene?.("herder") ?? false;
 });
 if (fh) {

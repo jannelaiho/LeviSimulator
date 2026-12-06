@@ -2075,12 +2075,6 @@ function impound(s: SimState, v: VehicleState, w: SimWorld): void {
   v.vx = v.vz = v.speed = 0;
 }
 
-function removeVehicle(s: SimState, v: VehicleState, w: SimWorld): void {
-  const d = driveOf(s);
-  if (d.current === v.id) exitVehicle(s, v, w);
-  d.vehicles = d.vehicles.filter((q) => q !== v);
-}
-
 // ---------------------------------------------------------------- taxi
 
 export function taxiFee(s: SimState, fromX: number, fromZ: number, x: number, z: number): number {

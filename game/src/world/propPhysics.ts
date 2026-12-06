@@ -98,7 +98,6 @@ interface Flying {
 const CELL = 16;
 const G = 9.81;
 const SUB = 1 / 120;
-const UP = new THREE.Vector3(0, 1, 0);
 const Q = new THREE.Quaternion();
 const QI = new THREE.Quaternion();
 const N = new THREE.Vector3();

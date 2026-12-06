@@ -1891,8 +1891,7 @@ function buildVehicleShape(kind: ShapeKind, v: number): VShape {
   if (kind === "car" || kind === "taxi" || kind === "van" || kind === "police" || kind === "pickup") {
     const { b, s } = carShape(kind, v);
     const parts = finish(b, { L: s.L, W: s.W, plan: kind === "van" || kind === "police" ? 0.06 : 0.1, tumble: s.tumble, dirtTop: s.yb + 0.5, dirtBot: s.yb });
-    const fz = Math.min(...s.top.map((p) => p[0])),
-      rz = Math.max(...s.top.map((p) => p[0]));
+    const fz = Math.min(...s.top.map((p) => p[0]));
     const [A, Bp] = s.screen;
     const dz = Bp[0] - A[0],
       dy = Bp[1] - A[1];

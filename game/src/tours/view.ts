@@ -55,8 +55,7 @@ const Q = new THREE.Quaternion(),
   SC = new THREE.Vector3(),
   TR = new THREE.Vector3();
 const COL = new THREE.Color();
-const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },
-  P2: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
+const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
 const H: PathHit = { s: 0, d: 0, u: 0 };
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 

@@ -1307,7 +1307,7 @@ export class Town {
 
   /** Small chapel: a big glazed gable towards the fell ((looks) the ridge belfry is no longer drawn). */
   private chapel(info: RoofInfo, wall: THREE.Color, roofC: THREE.Color, D: MeshBuilder, G: MeshBuilder, glow: GlowMap, m: THREE.Matrix4): void {
-    const [x0, y0, z0, x1, , z1] = info.ridge!;
+    const [x0, , z0, x1, , z1] = info.ridge!;
     const L = Math.hypot(x1 - x0, z1 - z0) || 1;
     const dx = (x1 - x0) / L,
       dz = (z1 - z0) / L;

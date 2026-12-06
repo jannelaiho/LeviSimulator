@@ -493,7 +493,6 @@ class Dresser {
   }
 
   private dress(a: Area): void {
-    const k = this.k;
     const theme = this.theme(a);
     this.r = rng(Math.abs(Math.round(a.cx * 7.31 + a.cz * 3.17)) + 17);
     const r = this.r;

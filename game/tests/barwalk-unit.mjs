@@ -1,5 +1,5 @@
-// Node unit checks for the polttarit group's round of the village bars (src/events/barWalk.ts): the group keeps to
-// the roads and out of buildings, the whole file and not only the groom in front. First a made-up street that
+// Node unit checks for the groups doing the round of the village bars (src/events/barWalk.ts: the polttarit, and the
+// celebrity with the fans): each keeps to the roads and out of buildings, the whole group and not only its leader. First a made-up street that
 // squeezes between two buildings (a member offset to the side would touch a wall), then the real round, built from
 // public/world as the game builds it at load, walked through in steps of 0.05 game minutes.
 //   node tests/barwalk-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
@@ -63,8 +63,8 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
-export { barWalk, barMember, BAR_GROUP } from "./src/events/barWalk.ts";
-export { livePos, polttaritAt } from "./src/events/rules.ts";
+export { barWalk, barMember, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
+export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
 export { XC_ENABLED } from "./src/flags.ts";
@@ -90,21 +90,29 @@ const ok = (c, m) => {
 /** A body's radius as the NPCs collide (src/events/actors.ts pushes actors out at 0.3 m). */
 const BODY = 0.3;
 const STEP = 0.05;
+/** metres per game minute: a jog is about 3; a member easing out of the ring into the file may hurry a little */
+const FASTEST = 6;
+
+const GROUPS = [
+  ["the polttarit", "STAG"],
+  ["the celebrity and the fans", "ENTOURAGE"],
+];
 
 /**
- * Walk the whole round once in STEP-minute steps. Returns the member samples that touch a footprint, the largest
+ * Walk troupe T's whole round once in STEP-minute steps. Returns the member samples that touch a footprint, the largest
  * step a member makes (metres per game minute) and the number of samples.
  */
-function walkRound(B, walls, at) {
+function walkRound(B, T, walls) {
   const o = [0, 0, 0, 0, 0, 0];
-  const px = new Float64Array(M.BAR_GROUP),
-    pz = new Float64Array(M.BAR_GROUP);
+  const px = new Float64Array(T.n),
+    pz = new Float64Array(T.n);
   const inWall = [];
   let fastest = 0,
     n = 0;
-  for (let t = 0; t <= B.cycle + STEP; t += STEP)
-    for (let i = 0; i < M.BAR_GROUP; i++) {
-      at(t, i, o);
+  const cycle = M.roundTime(B, T);
+  for (let t = 0; t <= cycle + STEP; t += STEP)
+    for (let i = 0; i < T.n; i++) {
+      M.barMember(B, T, 0, t, i, o);
       n++;
       if (walls.blocked(o[0], o[1], BODY) >= 0) inWall.push({ t, i, x: o[0], z: o[1] });
       if (t > 0) fastest = Math.max(fastest, Math.hypot(o[0] - px[i], o[1] - pz[i]) / STEP);
@@ -192,12 +200,14 @@ const where = (l) =>
     B.left[0].some((v) => v === 0) && B.right[0].some((v) => v === 0) && B.left[0].some((v) => v === 1),
     "the file closes up to walk single file between the buildings and spreads out again",
   );
-  const r = walkRound(B, walls, (t, i, o) => M.barMember(B, 0, t, i, o));
-  ok(
-    r.inWall.length === 0,
-    `no member touches a wall on the narrow street (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
-  );
-  ok(r.fastest < 5, `nobody jumps: fastest ${r.fastest.toFixed(2)} m per game minute`);
+  for (const [name, key] of GROUPS) {
+    const r = walkRound(B, M[key], walls);
+    ok(
+      r.inWall.length === 0,
+      `${name}: nobody touches a wall on the narrow street (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
+    );
+    ok(r.fastest < FASTEST, `${name}: nobody jumps, fastest ${r.fastest.toFixed(2)} m per game minute`);
+  }
 }
 
 // ---- the real round
@@ -272,12 +282,14 @@ const where = (l) =>
     room.every((d) => d >= STOP_ROOM),
     `each stop has ${STOP_ROOM} m clear of the buildings all round (nearest wall ${Math.min(...room).toFixed(2)} m)`,
   );
-  const r = walkRound(B, walls, (t, i, o) => M.barMember(B, 0, t, i, o));
-  ok(
-    r.inWall.length === 0,
-    `no member of the group inside a building over the whole round (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
-  );
-  ok(r.fastest < 5, `nobody jumps: fastest ${r.fastest.toFixed(2)} m per game minute`);
+  for (const [name, key] of GROUPS) {
+    const r = walkRound(B, M[key], walls);
+    ok(
+      r.inWall.length === 0,
+      `${name}: nobody inside a building over the whole round (${r.n} samples)${r.inWall.length ? `: ${r.inWall.length}, ${where(r.inWall)}` : ""}`,
+    );
+    ok(r.fastest < FASTEST, `${name}: nobody jumps, fastest ${r.fastest.toFixed(2)} m per game minute`);
+  }
 
   // the happenings themselves, as the game places them: the groom is where livePos says the group is
   const o = [0, 0, 0, 0, 0, 0],
@@ -293,7 +305,7 @@ const where = (l) =>
         M.livePos(places, h, t, p);
         M.polttaritAt(places, h, t, 0, o);
         if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) off++;
-        for (let i = 0; i < M.BAR_GROUP; i++) {
+        for (let i = 0; i < M.STAG.n; i++) {
           M.polttaritAt(places, h, t, i, o);
           if (walls.blocked(o[0], o[1], BODY) >= 0) hits++;
         }
@@ -301,6 +313,27 @@ const where = (l) =>
     }
   ok(events > 0 && off === 0, `the group's live position is the groom's (${events} evenings)`);
   ok(hits === 0, `no member inside a building on any evening of two weeks${hits ? ` (${hits})` : ""}`);
+
+  // every celebrity sighting of two months (one a day), as the game places it: the live position is the celebrity's
+  let seen = 0,
+    starOff = 0,
+    fanHits = 0;
+  for (let day = 1; day <= 60; day++)
+    for (const h of M.dayPlan(day, places)) {
+      if (h.kind !== "celeb") continue;
+      seen++;
+      for (let t = h.start; t < h.end; t += 0.25) {
+        M.livePos(places, h, t, p);
+        M.entourageAt(places, h, t, 0, o);
+        if (Math.hypot(p[0] - o[0], p[1] - o[1]) > 1e-9) starOff++;
+        for (let i = 0; i < M.ENTOURAGE.n; i++) {
+          M.entourageAt(places, h, t, i, o);
+          if (walls.blocked(o[0], o[1], BODY) >= 0) fanHits++;
+        }
+      }
+    }
+  ok(seen > 0 && starOff === 0, `a sighting's live position is the celebrity's (${seen} sightings)`);
+  ok(fanHits === 0, `nobody of the entourage inside a building on any sighting of two months${fanHits ? ` (${fanHits})` : ""}`);
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

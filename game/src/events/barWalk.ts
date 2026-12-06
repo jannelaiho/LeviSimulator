@@ -1,9 +1,11 @@
 /**
- * The polttarit group's round of the village bars: where it stands at each bar and the way between them along the
- * walkable roads, so the whole group (not just the groom in front) stays out of buildings.
+ * Groups doing the round of the village bars (the polttarit, the celebrity and the fans): where they stand at each
+ * bar and the way between them along the walkable roads, so the whole group (not just the one in front) stays out of
+ * buildings.
  *
  *   barWalk()     resolved once from the world: a clear spot near each bar door and a road path for each leg
- *   barMember()   where member i of the group is at a game time (0 = the groom, who leads)
+ *   Troupe        a group's make-up: its members' places in the file and in the ring, and its pace (STAG, ENTOURAGE)
+ *   barMember()   where member i of a group is at a game time (0 = the leader)
  *
  * Pure functions of the world data, the happening and the clock: every client places the group in the same spot.
  */
@@ -12,26 +14,79 @@ import type { Pt, World } from "../types";
 import { attach, dijkstra, roadGraph, trace } from "./busRoute";
 import { Path } from "./path";
 
-/** members, the groom first */
-export const BAR_GROUP = 7;
-/** minutes standing at each bar */
-const DWELL = 22;
-/** walking pace, metres per game minute (a game minute is a real second): a brisk walk, just short of a jog */
-const PACE = 2.4;
-/** members walk in a file this far apart, alternating this far either side of the way */
-const GAP = 1.3;
+/** members walk alternating this far either side of the way */
 const LAT = 0.6;
-/** radius of the ring the group stands in at a bar */
-const RING = 1.8;
 /** metres over which a member walks from the ring into the file (and back at the next bar) */
 const EASE = 3;
 /** a body's radius, with a little to spare */
 const BODY = 0.45;
-/** clear radius around a stop: the ring or the file easing out of it, plus a body */
+/** clear radius around a stop: the ring or the file easing out of it, plus a body. A troupe's ring fits inside. */
 const STOP_CLEAR = EASE + LAT + BODY;
 /** clear half-width from a stop to its road: the file's side offset plus a body */
 const WAY_CLEAR = LAT + BODY;
-const TAIL = (BAR_GROUP - 1) * GAP;
+
+/** A group's make-up and pace. Per member (0 = the leader): */
+export interface Troupe {
+  n: number;
+  /** minutes standing at each bar */
+  dwell: number;
+  /** walking pace, metres per game minute (a game minute is a real second) */
+  pace: number;
+  /** metres behind the leader in the file */
+  back: Float64Array;
+  /** which side of the way in the file: -1, 0 (on it) or 1 */
+  side: Int8Array;
+  /** place in the ring the group stands in at a bar: angle and radius round the stop */
+  ang: Float64Array;
+  ring: Float64Array;
+  /** the last member's distance behind the leader */
+  tail: number;
+}
+
+function troupe(
+  n: number,
+  dwell: number,
+  pace: number,
+  back: (i: number) => number,
+  side: (i: number) => number,
+  ang: (i: number) => number,
+  ring: (i: number) => number,
+): Troupe {
+  const t: Troupe = { n, dwell, pace, back: new Float64Array(n), side: new Int8Array(n), ang: new Float64Array(n), ring: new Float64Array(n), tail: 0 };
+  for (let i = 0; i < n; i++) {
+    t.back[i] = back(i);
+    t.side[i] = side(i);
+    t.ang[i] = ang(i);
+    t.ring[i] = Math.min(ring(i), STOP_CLEAR - BODY);
+    t.tail = Math.max(t.tail, t.back[i]);
+  }
+  return t;
+}
+
+/** The polttarit: the groom in front, six friends in a file 1.3 m apart; at a bar they stand round him. 22 minutes at
+ * each bar, a brisk walk (2.4 m/s, just short of a jog) between them. */
+export const STAG = troupe(
+  7,
+  22,
+  2.4,
+  (i) => i * 1.3,
+  (i) => (i === 0 ? 0 : i % 2 ? 1 : -1),
+  (i) => (i / 7) * Math.PI * 2,
+  (i) => (i === 0 ? 0 : 1.8),
+);
+
+/** The celebrity and twelve fans: at a bar the fans crowd round in three rings; walking, they follow in pairs. A
+ * sighting (54 minutes) is spent holding court at one bar, then heading off along the road towards the next one at
+ * the polttarit's pace. */
+export const ENTOURAGE = troupe(
+  13,
+  24,
+  2.4,
+  (i) => (i === 0 ? 0 : 1.6 + Math.floor((i - 1) / 2) * 1.1),
+  (i) => (i === 0 ? 0 : (i - 1) % 2 ? 1 : -1),
+  (i) => (i === 0 ? 0 : ((i - 1) / 12) * Math.PI * 2 + 0.3),
+  (i) => (i === 0 ? 0 : 2 + ((i - 1) % 3) * 0.8),
+);
 
 export interface BarWalk {
   /** where the group stands at each bar, in route order */
@@ -41,10 +96,6 @@ export interface BarWalk {
   /** room for the file's side offsets along each leg, left and right (see roomOf) */
   left: Float32Array[];
   right: Float32Array[];
-  /** minutes from arriving at stop i to arriving at the next one */
-  legT: number[];
-  /** minutes for the whole round */
-  cycle: number;
 }
 
 /** Circle of radius r swept from a to b clear of every footprint? */
@@ -100,8 +151,6 @@ export function barWalk(w: World, route: Pt[]): BarWalk {
   const legs: Path[] = [];
   const left: Float32Array[] = [];
   const right: Float32Array[] = [];
-  const legT: number[] = [];
-  let cycle = 0;
   for (let i = 0; i < stops.length; i++) {
     const j = (i + 1) % stops.length;
     const pts: Pt[] = [stops[i]];
@@ -134,11 +183,18 @@ export function barWalk(w: World, route: Pt[]): BarWalk {
     const [l, r] = roomOf(walls, leg);
     left.push(l);
     right.push(r);
-    const t = DWELL + (leg.total + TAIL) / PACE;
-    legT.push(t);
-    cycle += t;
   }
-  return { stops, legs, left, right, legT, cycle: cycle || 1 };
+  return { stops, legs, left, right };
+}
+
+/** Minutes a troupe spends on leg i: standing at its start until the last member has walked to its end. */
+const legTime = (B: BarWalk, T: Troupe, i: number) => T.dwell + (B.legs[i].total + T.tail) / T.pace;
+
+/** Minutes for a troupe's whole round. */
+export function roundTime(B: BarWalk, T: Troupe): number {
+  let t = 0;
+  for (let i = 0; i < B.legs.length; i++) t += legTime(B, T, i);
+  return t || 1;
 }
 
 const tmp = [0, 0, 0, 0];
@@ -188,16 +244,16 @@ function roomOf(walls: Walls, path: Path): [Float32Array, Float32Array] {
   return room;
 }
 
-/** Member i's place in the file at distance s along leg `leg`: writes [x, z, dirX, dirZ] to out. */
-function fileAt(B: BarWalk, leg: number, s: number, i: number, out: number[]): number[] {
+/** A member on `side` of the way at distance s along leg `leg`: writes [x, z, dirX, dirZ] to out. */
+function fileAt(B: BarWalk, leg: number, s: number, side: number, out: number[]): number[] {
   const w = wayAt(B.legs[leg], s);
   let lat = 0;
-  if (i > 0) {
-    const room = i % 2 ? B.right[leg] : B.left[leg];
+  if (side !== 0) {
+    const room = side > 0 ? B.right[leg] : B.left[leg];
     const f = Math.max(0, Math.min(room.length - 1, s));
     const k = Math.floor(f);
     const r = k + 1 < room.length ? room[k] + (room[k + 1] - room[k]) * (f - k) : room[k];
-    lat = (i % 2 ? LAT : -LAT) * r;
+    lat = side * LAT * r;
   }
   out[0] = w[0] - w[3] * lat;
   out[1] = w[1] + w[2] * lat;
@@ -209,26 +265,29 @@ function fileAt(B: BarWalk, leg: number, s: number, i: number, out: number[]): n
 const fa = [0, 0, 0, 0];
 
 /**
- * Member i of the group at `t` minutes into its round, starting at stop `first`. Writes [x, z, dirX, dirZ, ringX,
+ * Member i of troupe T at `t` minutes into its round, starting at stop `first`. Writes [x, z, dirX, dirZ, ringX,
  * ringZ]: dir is (0, 0) while the member stands in the ring round (ringX, ringZ), else the way it walks. Members
  * leave the ring in a straight line to their place in the file, walk the leg in file and fan out into the ring at
  * the next bar the same way.
  */
-export function barMember(B: BarWalk, first: number, t: number, i: number, out: number[]): number[] {
+export function barMember(B: BarWalk, T: Troupe, first: number, t: number, i: number, out: number[]): number[] {
   const n = B.stops.length;
-  let u = t % B.cycle;
-  if (u < 0) u += B.cycle;
+  const cycle = roundTime(B, T);
+  let u = t % cycle;
+  if (u < 0) u += cycle;
   let leg = first % n;
-  for (let k = 0; k < n && u >= B.legT[leg]; k++) {
-    u -= B.legT[leg];
+  for (let k = 0; k < n; k++) {
+    const lt = legTime(B, T, leg);
+    if (u < lt) break;
+    u -= lt;
     leg = (leg + 1) % n;
   }
   const a = B.stops[leg],
     b = B.stops[(leg + 1) % n];
   const L = B.legs[leg].total;
-  const s = (u - DWELL) * PACE - i * GAP;
-  const ang = (i / BAR_GROUP) * Math.PI * 2;
-  const rr = i === 0 ? 0 : RING;
+  const s = (u - T.dwell) * T.pace - T.back[i];
+  const ang = T.ang[i];
+  const rr = T.ring[i];
   const end = s >= L;
   const ring = end || (s > 0 && s > L - s) ? b : a;
   out[4] = ring[0];
@@ -242,10 +301,10 @@ export function barMember(B: BarWalk, first: number, t: number, i: number, out: 
     return out;
   }
   const ease = Math.min(EASE, L / 2);
-  if (s >= ease && s <= L - ease) return fileAt(B, leg, s, i, out);
+  if (s >= ease && s <= L - ease) return fileAt(B, leg, s, T.side[i], out);
   // between the ring and the file: a straight line from the ring spot to the file place `ease` metres along, or back
   const out0 = s < ease;
-  fileAt(B, leg, out0 ? ease : L - ease, i, fa);
+  fileAt(B, leg, out0 ? ease : L - ease, T.side[i], fa);
   const k = out0 ? s / ease : (L - s) / ease;
   out[0] = rx + (fa[0] - rx) * k;
   out[1] = rz + (fa[1] - rz) * k;

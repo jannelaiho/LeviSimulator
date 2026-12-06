@@ -31,8 +31,8 @@ export interface Places {
   sauna: VenueData | null;
   /** bar doors in a walkable chain (polttarit / celebrity routes) */
   barRoute: Pt[];
-  /** the polttarit round of those bars along the roads (built on first use: the Mölkky court's site search builds
-   * Places too, and needs none of it) */
+  /** the round of those bars along the roads that the polttarit and a celebrity walk (built on first use: the Mölkky
+   * court's site search builds Places too, and needs none of it) */
   readonly barWalk: BarWalk;
   /** tour bus: the whole drive (way in, stop at path distance `stop`, way out); wid = road width per path point (busfix) */
   bus: { path: Path; stop: number; wid: number[] };

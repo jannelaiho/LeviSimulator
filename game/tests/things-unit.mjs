@@ -76,5 +76,21 @@ const n0 = s.things.mailN;
 applyThingsCommand(s, { a: "mail", cards: false, tag: 9 });
 ok(s.things.mailN === n0 + 1 && s.things.res.tag === 9 && s.things.res.pack === false, "a mailbox peek reports its tag (no pack without cards)");
 
+// a snack stuck in a machine that is not placed any more: the price comes back, once, and only for that machine
+{
+  const g = newState(0, 0, 7);
+  g.stats.money = 10;
+  g.things = undefined;
+  applyThingsCommand(g, { a: "unjam", machine: "vend:1:1" });
+  ok(g.stats.money === 10, "no jam: handing one back changes nothing");
+  g.things.jam = { id: "vend:5:5", item: "water", price: 3 };
+  applyThingsCommand(g, { a: "unjam", machine: "vend:1:1" });
+  ok(g.things.jam?.id === "vend:5:5" && g.stats.money === 10, "another machine's jam stays");
+  applyThingsCommand(g, { a: "unjam", machine: "vend:5:5" });
+  ok(g.things.jam === null && g.stats.money === 13, "the gone machine's jam is cleared and its price given back");
+  applyThingsCommand(g, { a: "unjam", machine: "vend:5:5" });
+  ok(g.stats.money === 13, "and only once");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

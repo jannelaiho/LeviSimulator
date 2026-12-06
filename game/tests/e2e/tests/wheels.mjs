@@ -8,6 +8,7 @@
 //   - swapping in place: Y in the equipment wheel opens the emotes, I in the emotes the equipment, Tab either way;
 //     nothing highlighted after a swap, letting go of the first key picks nothing, letting go of the key that swapped
 //     picks; Space in a swapped wheel is no jump; on skis (no emotes) Y leaves the equipment wheel as it is
+//   - E picks only a highlight made with the arrows: a mouse-made one is left alone (Enter still picks it)
 //   - after closing, the arrows walk again
 import { chromium } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, watchErrors, checkNoErrors, boot } from "../lib.mjs";
@@ -42,6 +43,12 @@ try {
     for (let k = 0; k <= n; k++) seen.push(await press(code));
     return seen;
   };
+  /** press `code` until slot i is highlighted, at most once round the ring */
+  const stepTo = async (i, code) => {
+    const n = (await info()).labels.length;
+    for (let k = 0; k <= n && (await info()).sel !== i; k++) await press(code);
+    if ((await info()).sel !== i) throw new Error(`${code} never reached slot ${i}`);
+  };
   const usable = (w) => w.labels.map((_, i) => i).filter((i) => !w.off[i]);
   const covers = (seen, w) => {
     const want = usable(w);
@@ -72,7 +79,7 @@ try {
   check(Math.hypot(at1[0] - at0[0], at1[1] - at0[1]) < 0.05, "the player stays put while the arrows drive the wheel");
   // the phone: slot 5, at an angle no arrow pointed at before
   const phone = flat.labels.indexOf("Phone");
-  while ((await info()).sel !== phone) await press("ArrowRight");
+  await stepTo(phone, "ArrowRight");
   await P.keyboard.press("Enter");
   check(!!(await until(P, () => window.__levi.phone.isOpen)), "arrows to Phone + Enter opens the phone");
   await P.keyboard.up("KeyI");
@@ -100,7 +107,7 @@ try {
       entries.add(top.labels[g]);
       continue;
     }
-    while ((await info()).sel !== g) await press("ArrowRight");
+    await stepTo(g, "ArrowRight");
     await P.keyboard.press("Enter");
     const w = await info();
     check(!!w.group, `Enter opens "${top.labels[g]}"`);
@@ -116,13 +123,13 @@ try {
   );
   // the thermos, with arrows and Enter only
   const food = (await info()).labels.indexOf("Food & drink");
-  while ((await info()).sel !== food) await press("ArrowRight");
+  await stepTo(food, "ArrowRight");
   await P.keyboard.press("Enter");
   check((await info()).group === "food", "Enter opens Food & drink");
   await P.keyboard.up("KeyI");
   check((await info()).open === "equip", "letting go of I inside a group keeps the wheel open");
   const thermos = (await info()).labels.indexOf("Thermos");
-  while ((await info()).sel !== thermos) await press("ArrowLeft");
+  await stepTo(thermos, "ArrowLeft");
   await P.keyboard.press("Enter");
   check((await info()).open === null, "Enter on the thermos closes the wheel");
   check(!!(await until(P, () => window.__levi.state.loot.pocket.find((q) => q.id === "thermos")?.n !== 2, null, 5000)), "a cup from the thermos");
@@ -136,6 +143,36 @@ try {
   await P.keyboard.press("Escape");
   await P.keyboard.up("KeyY");
   check((await info()).open === null, "Esc closes the emote wheel");
+
+  // ---- E and a highlight made with the mouse (the frame's mouse deltas, as main.ts feeds them while a wheel is open)
+  // empty pockets: a flat ring again
+  await P.evaluate(() => {
+    window.__levi.state.loot.pocket.length = 0;
+  });
+  await kit();
+  await P.keyboard.down("KeyI");
+  await until(P, () => window.__levi.wheels.info.open === "equip");
+  await P.evaluate(() => window.__levi.wheels.filterMouse({ dx: 0, dy: -120 }));
+  const mouseSel = (await info()).sel;
+  check((await info()).labels[mouseSel] === "Sip beer", "the mouse pushed up highlights Sip beer");
+  const sips0 = await P.evaluate(() => window.__levi.state.carry.hand?.sips);
+  await P.keyboard.press("KeyE");
+  check((await info()).open === "equip" && (await info()).sel === mouseSel, "E leaves a mouse-made highlight alone: the wheel stays open");
+  check((await P.evaluate(() => window.__levi.state.carry.hand?.sips)) === sips0, "no sip taken by E");
+  const ph = (await info()).labels.indexOf("Phone");
+  await stepTo(ph, "ArrowRight");
+  await P.keyboard.press("KeyE");
+  check(!!(await until(P, () => window.__levi.phone.isOpen)), "arrows to Phone + E opens the phone");
+  await P.keyboard.up("KeyI");
+  await P.keyboard.press("Escape");
+  check(!!(await until(P, () => !window.__levi.phone.isOpen)), "Esc closes the phone");
+  await P.keyboard.down("KeyI");
+  await until(P, () => window.__levi.wheels.info.open === "equip");
+  await P.evaluate(() => window.__levi.wheels.filterMouse({ dx: 0, dy: -120 }));
+  await P.keyboard.press("Enter");
+  check((await info()).open === null, "Enter picks a mouse-made highlight");
+  check(!!(await until(P, (s) => (window.__levi.state.carry.hand?.sips ?? 0) < s, sips0, 5000)), "a sip of beer");
+  await P.keyboard.up("KeyI");
 
   // ---- swap in place
   const open = (w) => until(P, (x) => window.__levi.wheels.info.open === x, w, 3000);

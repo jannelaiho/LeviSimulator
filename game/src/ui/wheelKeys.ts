@@ -68,6 +68,16 @@ export function stepSlot(disabled: readonly boolean[], from: number, d: 1 | -1):
   return -1;
 }
 
+/**
+ * Enter / E on an open wheel: whether the key chooses the highlighted slot. Enter takes any highlight; E only one
+ * made with the arrows / WASD, because a locked mouse highlights a slot at the slightest movement and E is pressed
+ * out of habit (to interact, or to leave a counter).
+ */
+export function confirmsHighlight(code: string, o: { highlighted: boolean; keyHighlighted: boolean }): boolean {
+  if (code === "Enter" || code === "NumpadEnter") return o.highlighted;
+  return code === "KeyE" && o.keyHighlighted;
+}
+
 /** "1–4", "1–9 · 0" … for hint lines. */
 export function keysHint(n: number): string {
   return n <= 0 ? "" : n === 1 ? "1" : n <= 9 ? `1–${n}` : "1–9 · 0";

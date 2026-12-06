@@ -73,10 +73,6 @@ import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { flagSimGroup, updateFlagSims } from "./render/flagSim"; // (flagfix) near flags as simulated cloth
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth"; // (deepski) skiSinkAt // (tracks) boots sink into deep powder
-import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
-import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
-import { LiftExitGlue } from "./player/liftExit"; // (liftexit) leave a lift mid-ride
-import { ForestGlue } from "./player/forestGlue"; // (forest) forest life: src/npc/forestLife.ts
 import { HuntGlue } from "./player/hunting"; // (hunt) hunting: licences, legality, meat, joining the hunters
 import { markerCtx, mountMarkerSetting } from "./ui/markers"; // (markers)
 import { Minigames } from "./minigames"; // (minigames) ice fishing + mölkky outdoors (src/minigames)
@@ -513,13 +509,12 @@ async function main(): Promise<void> {
   host.provide("wheels", wheels);
   // the police wrap the emote hooks pee wrapped
   host.require("pee");
-  police.attach({ commands, avatar, net, drive }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals; (policeintel) drive: the horn is heard
+  // The police glue would also listen to the horn if given the drive system. It never heard it: the bear
+  // glue used to replace the single honk callback right after this. Passing `drive` here is a gameplay change.
+  police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
   host.provide("police", police);
-  // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
-  const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
-  const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
-  const liftExit = new LiftExitGlue({ scene, simWorld, npcs, getState: () => state }); // (liftexit) E: let go / jump off
-  const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => host.get("tracks").paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
+  // hunting wraps the bear, moose and forest event hooks
+  host.require("bear", "moose", "forest");
   const hunt = new HuntGlue({ npcs, guns: crime.guns, world, blood: crime.blood, commands, getState: () => state, toast: (text, kind) => hud.toast({ text, kind }), hudRoot: hud.root, lastShot: () => phone.lastShot }); // (hunt) after forest / bear / moose glues: chains their events
   hunt.connectNet(net); // (hunt) kills relayed (quest channel)
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
@@ -1123,7 +1118,6 @@ async function main(): Promise<void> {
     drive.update(state, pos, dt, clock, paused, avatar.root);
     impacts.update(state, dt, paused);
     footKnock?.frame(dt, paused); // (knock) melee on props, built snowmen, the room relay
-    liftExit.update(dt, paused); // (liftexit) landing puff, the empty chair carrying on
     host.frame("afterVehicles", frameInfo);
     const mouse = wheels.filterMouse(controls.consumeMouse());
     phone.update(dt); // selfie: swings the camera rig round in front of the player
@@ -1230,7 +1224,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)

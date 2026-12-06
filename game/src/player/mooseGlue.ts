@@ -48,12 +48,7 @@ export class MooseGlue {
     const herd = o.npcs.moose;
     herd.sense = () => this.sense();
     herd.onEvent = (e, m) => this.event(e, m);
-    // chain the horn (src/player/bearGlue.ts set it first)
-    const prev = o.drive.onHonk;
-    o.drive.onHonk = (v) => {
-      prev?.(v);
-      herd.noise(v.x, v.z, v.kind === "kicksled" ? 20 : 80);
-    };
+    o.drive.honkListeners.push((v) => herd.noise(v.x, v.z, v.kind === "kicksled" ? 20 : 80));
   }
 
   private readonly sensed: MooseSense = { vx: 0, vz: 0, vehicle: null, down: false };

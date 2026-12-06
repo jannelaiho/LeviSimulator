@@ -41,7 +41,7 @@ export class BearGlue {
     const bears = o.npcs.bears;
     bears.sense = () => this.sense();
     bears.onEvent = (e, b) => this.event(e, b);
-    o.drive.onHonk = (v) => bears.noise(v.x, v.z, v.kind === "kicksled" ? 25 : 90);
+    o.drive.honkListeners.push((v) => bears.noise(v.x, v.z, v.kind === "kicksled" ? 25 : 90));
   }
 
   private sense(): BearSense {

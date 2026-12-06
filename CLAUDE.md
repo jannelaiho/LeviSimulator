@@ -131,7 +131,7 @@ Testing comes in four tiers. Each stage runs its tier once:
   or `NONE`. The map is `tests/e2e/covers.json`; a file it does not know gets the smoke set, so add it there.
 - **The smoke set** is `sanity|ios|touch|feed|social`. Shared files (`main.ts`, `net/index.ts`,
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
-  fixed tests: `flow` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
+  fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it

@@ -28,7 +28,7 @@ ends with one of:
 The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
 in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
 `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the few tests listed for each (`flow`
-for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
+and `timescale` for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
 tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
 only adds or removes job lines gets the jobs it adds; any other change to it means the full suite. A file the map does not
 know is listed with the smoke set: add it to the test that covers it. `node tests/covers-unit.mjs` (part of
@@ -143,7 +143,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `sledhill-run` | `sledhill-run.mjs` | (sled) Sled hill, offline: a toboggan from the rack (on the wire), sit at the gate, push off, speed trap, run-out, stand up with the sled; heels in is slower |
 | `sledhill-tube` | `sledhill-tube.mjs` | (sled) A snow tube spins (on the wire), a fence spill (the empty sled slides on), a pile-up with a sitter in the lane, sledding on a ski piste: warned, then fined |
 | `sledhill-kids` | `sledhill-kids.mjs` | (sled) A kid along on the back, a race against a kid; around the hill NPC skiers, traffic and lift riders still run |
-| `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 real s (= 90 game minutes, 11:00-12:30): at least 5 through the speed trap, no jam in the run-out, loose sleds picked up. The NPCs run on real time: the longest job (~100 s) |
+| `sledhill-flow` | `sledhill-flow.mjs` | (sled) The hill's NPCs over 90 sim s (= 90 game minutes, 11:00-12:30), played at time scale 4: at least 5 through the speed trap, no jam in the run-out, loose sleds picked up |
 | `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
@@ -152,6 +152,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
 | `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |
 | `jump` | `jump.mjs` | The charged jump, on foot and on skis: holding Space never jumps (2 s, 3 s, key repeat, through a landing), letting go jumps once; a tap is the plain hop, a 1 s and a 3 s hold reach the same cap; a blur or Help opened while held drops it |
+| `timescale` | `timescale.mjs` | The debug time scale, offline: k = 1 keeps real time and k = 4 runs about four times as fast; a fall played tick by tick ends identically at both, a paddock reindeer walking home on frame time ends within 0.3 m, and back at k = 1 the sim keeps real time again |
 | `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
 | `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
 | `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride, thrown off when it swings round), a bonnet slide, a snowy pitched roof drunk |
@@ -236,6 +237,11 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
   runs on every step (take it off again when done), for recording something that lasts only a few steps.
   `untilSim(page, fn, arg, seconds)` is `until()` with its limit in sim seconds, for what the game does in its own time
   (a taxi driving up, a ride).
+- A long stretch of sim time can run faster: `window.__levi.timeScale(4)` runs four frames of the same length for
+  every drawn one, so the sim takes exactly the steps it takes at real time (`timescale.mjs` checks this). The extra
+  frames do not send the player's state to the room. Time such a stretch with `simWait`, and set the scale back to 1
+  for anything read on drawn frames or in wall time: the prompt line, a sampler on `requestAnimationFrame`, the
+  shared world clock, network round trips.
 - The page exposes debug handles with `?debug`: `window.__levi` (state, commands, world, npcs, …),
   `window.__leviNet`, `window.__leviClock`, `window.__leviAudio`.
 - Online, `state.time` follows the shared world clock (one game day per 24 real minutes). Use `worldTo()` to

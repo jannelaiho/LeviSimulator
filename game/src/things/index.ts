@@ -13,7 +13,7 @@
  * Everything registers through the public action API (src/player/actions.ts registerAction). Multiplayer:
  * placements are deterministic; fed fires / lit grills / jams / the ATM account are local to each player.
  */
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";

@@ -9,8 +9,8 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
 import { VILLAGE } from "./town";
-import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
-import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
+import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
+import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
 import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns"; // (audit)
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";

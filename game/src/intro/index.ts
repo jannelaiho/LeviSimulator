@@ -4,7 +4,7 @@
 // Skip: Space / Esc / Enter or any tap / click, at any moment.
 // (intro3) Faster and louder: ~43 s cut on a 145 bpm beat grid (src/intro/score.ts), in by plane, then drinking,
 // shooting and fighting (src/intro/mayhem.ts); shots can carry screen effects (drunk blur, black-out, a flash).
-import * as THREE from "three";
+import type * as THREE from "three";
 import type { World } from "../types";
 import { weather } from "../render/weather";
 import { capFog, distanceCull, restoreCull } from "../render/budget";

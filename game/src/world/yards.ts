@@ -9,7 +9,7 @@ import type { BuildingData, BuildingKind, Pt, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
-import { GlowMap, type GlowUniforms, applyGlow } from "./lights";
+import { type GlowMap, type GlowUniforms, applyGlow } from "./lights";
 import { C, Chunked, PAINT, Proto, deform, place, rod, sphere, type Part } from "./mesh";
 import { rng, signedArea } from "./util";
 import { addThinPole } from "./thinSolids"; // (solid2)

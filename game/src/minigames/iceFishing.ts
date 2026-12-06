@@ -17,7 +17,7 @@ import { iceField, lakeAt, shoreDist, thicknessAt, type LakeInfo } from "../sim/
 import { FISH, GEAR_PRICE, coolerValue, minigamesOf, type FishSpecies } from "../sim/minigames";
 import type { SimState } from "../sim";
 import { PRIORITY, registerAction } from "../player/actions";
-import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { type CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
 import { idlePose, seatedPose } from "../npc/anim";
 import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";

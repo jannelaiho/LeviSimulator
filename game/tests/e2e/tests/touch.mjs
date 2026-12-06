@@ -74,6 +74,44 @@ try {
   check((await layoutOk("on foot")) === "foot", "on-foot layout");
   check(!!(await center(".tc-e, .tc-h")), "USE / HANDS in the thumb arc");
 
+  // JUMP charges while the finger is down and jumps when it lifts; a finger slid off the button lets go without a jump
+  const jb = await center(".tc-jump");
+  if (check(!!jb, "JUMP on screen")) {
+    const takeoffs = () =>
+      page.evaluate(() => {
+        const L = window.__levi;
+        const r = (window.__tj = { n: 0, stop: false });
+        let was = L.state.player.grounded;
+        const f = () => {
+          const g = L.state.player.grounded;
+          if (was && !g) r.n++;
+          was = g;
+          if (!r.stop) requestAnimationFrame(f);
+        };
+        f();
+      });
+    const count = () => page.evaluate(() => window.__tj.n);
+    await takeoffs();
+    await touch("touchStart", [{ ...jb, id: 4 }]);
+    await sleep(1200);
+    const held = await count();
+    const charging = await page.evaluate(() => !!window.__levi.state.player.jumpCharge);
+    await touch("touchEnd", []);
+    await until(page, () => !window.__levi.state.player.grounded, null, 3000);
+    await until(page, () => window.__levi.state.player.grounded, null, 5000);
+    check(held === 0 && charging && (await count()) === 1, `JUMP held 1.2 s: no jump while held (${held}), charging, one jump on lifting the finger`);
+    await sleep(500);
+    await takeoffs();
+    await touch("touchStart", [{ ...jb, id: 5 }]);
+    await sleep(600);
+    await touch("touchMove", [{ x: jb.x - 160, y: jb.y - 120, id: 5 }]);
+    await sleep(100);
+    await touch("touchEnd", []);
+    await sleep(1000);
+    check((await count()) === 0, "a finger slid off JUMP lets go without jumping");
+    await page.evaluate(() => (window.__tj.stop = true));
+  }
+
   // driving: GAS pedal (no stick needed), the stick only steers, BRAKE slows then reverses
   await page.evaluate(() => {
     const L = window.__levi;

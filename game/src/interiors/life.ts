@@ -7,6 +7,7 @@ import { wx } from "../weather/state"; // (wx) (season)
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
 import { clearHeld } from "../hands/pose";
+import { roomBusy } from "../hands/timing";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt"; // (coat)
@@ -1007,7 +1008,7 @@ export class InteriorLife {
     if (this.pHold && seatY === null && !anim) this.pHold(p);
     if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
     clearHeld(p);
-    if (this.pHand && (!anim || anim === "loyly")) this.pHand(p, ryaw, seatY === null && speed <= 0.25);
+    if (this.pHand && !roomBusy(anim)) this.pHand(p, ryaw, seatY === null && speed <= 0.25);
     if (this.pGame) {
       // (bargames)
       const d = this.gd;

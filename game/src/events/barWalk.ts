@@ -96,6 +96,8 @@ export interface BarWalk {
   /** room for the file's side offsets along each leg, left and right (see roomOf) */
   left: Float32Array[];
   right: Float32Array[];
+  /** per stop, the bar's door when a crowd can come out of it straight to the stop (else null) */
+  doors: (Pt | null)[];
 }
 
 /** Circle of radius r swept from a to b clear of every footprint? */
@@ -111,7 +113,7 @@ function clearWay(walls: Walls, a: Pt, b: Pt, r: number): boolean {
  * door with a clear straight way to the road network; each leg runs from stop to road, along the walkable roads
  * (shortest way) and off the road to the next stop.
  */
-export function barWalk(w: World, route: Pt[]): BarWalk {
+export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWalk {
   const walls = wallsOf(w);
   const roads = w.features.roads ?? [];
   let cx = 0,
@@ -184,7 +186,45 @@ export function barWalk(w: World, route: Pt[]): BarWalk {
     left.push(l);
     right.push(r);
   }
-  return { stops, legs, left, right };
+  // a door counts if the way out of it to the stop is clear (past the first half metre, which is the doorway)
+  const exits = stops.map((st, i) => {
+    const d = doors[i];
+    if (!d) return null;
+    const L = Math.hypot(st[0] - d[0], st[1] - d[1]);
+    if (L < 1 || L > 15) return null;
+    const out: Pt = [d[0] + ((st[0] - d[0]) / L) * 0.5, d[1] + ((st[1] - d[1]) / L) * 0.5];
+    return clearWay(walls, out, st, BODY) ? d : null;
+  });
+  return { stops, legs, left, right, doors: exits };
+}
+
+/**
+ * Member i of troupe T coming out of stop k's door to its place in the ring, `d` metres along the way (door to the
+ * stop, then out to its ring spot). Writes [x, z, dirX, dirZ]; returns false once it is in its place.
+ */
+export function barExit(B: BarWalk, T: Troupe, k: number, i: number, d: number, out: number[]): boolean {
+  const door = B.doors[k]!,
+    st = B.stops[k];
+  const L1 = Math.hypot(st[0] - door[0], st[1] - door[1]);
+  const rr = T.ring[i];
+  const rx = st[0] + Math.cos(T.ang[i]) * rr,
+    rz = st[1] + Math.sin(T.ang[i]) * rr;
+  if (d >= L1 + rr) {
+    out[0] = rx;
+    out[1] = rz;
+    out[2] = out[3] = 0;
+    return false;
+  }
+  const a = d < L1 ? door : st,
+    b0 = d < L1 ? st[0] : rx,
+    b1 = d < L1 ? st[1] : rz;
+  const L = d < L1 ? L1 : rr;
+  const f = Math.max(0, d < L1 ? d : d - L1) / (L || 1);
+  out[0] = a[0] + (b0 - a[0]) * f;
+  out[1] = a[1] + (b1 - a[1]) * f;
+  out[2] = (b0 - a[0]) / (L || 1);
+  out[3] = (b1 - a[1]) / (L || 1);
+  return true;
 }
 
 /** Minutes a troupe spends on leg i: standing at its start until the last member has walked to its end. */

@@ -94,6 +94,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const a = onFoot(s) ? events.rules.action(s) : null;
       if (!a || !MOVING.has(a.h.kind)) return null;
       const q = livePos(events.rules.P, a.h, s.time);
+      if (a.h.kind === "celeb") events.rules.starAt(a.h, q); // where this client draws the celebrity
       return { x: q[0], z: q[1], r: 1 };
     },
   });

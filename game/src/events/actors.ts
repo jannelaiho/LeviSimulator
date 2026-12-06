@@ -29,8 +29,6 @@ export interface Actor extends Body {
   soft?: boolean;
   /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
   leaving?: number;
-  /** not drawn until its spot has been out of view once (a newcomer who must not pop up in sight) */
-  hidden?: boolean;
   /** last drawn position and the smoothed ground speed measured from it (drives the walk cycle) */
   lx?: number;
   lz?: number;
@@ -45,17 +43,13 @@ export class Actors {
   ghost = false;
   private stub: Actor | null = null;
 
-  /**
-   * Get (or create) the actor for key. `make` decides the outfit on first use. `hidden`: a new actor is not drawn
-   * until its spot is out of view once, so it never pops up in sight.
-   */
-  get(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void, hidden = false): Actor {
+  /** Get (or create) the actor for key. `make` decides the outfit on first use. */
+  get(key: string, outfit: Outfit, role: Role, tweak?: (l: Look, r: Rng) => void): Actor {
     let a = this.map.get(key);
     // wind-down of an ended happening (EventSystem linger): hand out a throwaway, nobody gets placed
     if (this.ghost) return a ?? (this.stub ??= this.make("stub", "street", "tourist"));
     if (!a) {
       a = this.make(key, outfit, role, tweak);
-      if (hidden) a.hidden = true;
       this.map.set(key, a);
     }
     a.live = true;
@@ -109,6 +103,12 @@ export class Actors {
     if (a && !a.fight) this.map.delete(key);
   }
 
+  /** Was the actor for key placed in the latest frame (not new, not walking off)? Ask before get() this frame. */
+  placed(key: string): boolean {
+    const a = this.map.get(key);
+    return !!a && a.leaving === undefined;
+  }
+
   /** Start of frame: mark everything stale. */
   begin(): void {
     for (const a of this.map.values()) a.live = false;
@@ -146,10 +146,6 @@ export class Actors {
         }
         a.y = c.world.heightAt(a.x, a.z);
       } else if (!a.live && !a.fight) continue;
-      if (a.hidden) {
-        if (!unseen(c, a.x, a.y, a.z)) continue;
-        a.hidden = false;
-      }
       // (navcol) scripted spots / routes (spectator rings, polttarit, celebrity entourage) can clip a facade: push out.
       // Kinematic placement each frame, so this is visual only (positions stay deterministic for multiplayer).
       if (!a.fight && a.act !== "ski" && wallsOf(c.world).pushOut(a.x, a.z, 0.3)) {

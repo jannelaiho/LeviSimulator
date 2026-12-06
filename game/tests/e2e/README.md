@@ -128,6 +128,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
+| `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
 | `pvp` | `pvp.mjs` | Player hits player: hit lands, knock-down seen by the other client |
 | `touch` | `touch.mjs` | Chromium + iPhone 13 profile: touch layout and buttons |
 | `sit` | `sit.mjs` | Sitting on a bench (seen by the other client, two sitters per bench) and a terrace chair (Hold E picks it up); the mölkky sign post blocks a walker |

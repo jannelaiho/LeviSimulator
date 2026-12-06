@@ -166,9 +166,14 @@ export function buildPlaces(w: World): Places {
     }
 
   // ---- bars in a walkable chain from the square
+  const doorOf = new Map<Pt, Pt>();
   const bars = f.venues
     .filter((v) => (v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - sq[0], v.door[1] - sq[1]) < 450)
-    .map((v) => outside(v, 3));
+    .map((v) => {
+      const p = outside(v, 3);
+      doorOf.set(p, v.door);
+      return p;
+    });
   const route: Pt[] = [];
   if (bars.length) {
     let cur = bars.reduce((b, p) => (Math.hypot(p[0] - sq[0], p[1] - sq[1]) < Math.hypot(b[0] - sq[0], b[1] - sq[1]) ? p : b));
@@ -368,7 +373,11 @@ export function buildPlaces(w: World): Places {
     sauna: f.venues.find((v) => v.kind === "sauna") ?? null,
     barRoute: route.length ? route : [sq],
     get barWalk() {
-      walk ??= barWalk(w, walkRoute);
+      walk ??= barWalk(
+        w,
+        walkRoute,
+        walkRoute.map((p) => doorOf.get(p) ?? null),
+      );
       return walk;
     },
     bus: { path: bus, stop, wid: drive.wid },

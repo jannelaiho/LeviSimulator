@@ -84,6 +84,7 @@ voice          low  voice.mjs
 bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
 clock2         low  clock-happenings.mjs
+celeb          low  celeb-arrive.mjs
 things         low  things.mjs
 skirob         low  skirob.mjs
 JOBS

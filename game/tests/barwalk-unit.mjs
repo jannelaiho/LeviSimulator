@@ -63,7 +63,7 @@ export { Props } from "./src/world/props.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
-export { barWalk, barMember, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
+export { barWalk, barMember, barExit, roundTime, STAG, ENTOURAGE } from "./src/events/barWalk.ts";
 export { livePos, polttaritAt, entourageAt } from "./src/events/rules.ts";
 export { dayPlan } from "./src/events/schedule.ts";
 export { Walls } from "./src/npc/walls.ts";
@@ -290,6 +290,26 @@ const where = (l) =>
     );
     ok(r.fastest < FASTEST, `${name}: nobody jumps, fastest ${r.fastest.toFixed(2)} m per game minute`);
   }
+
+  // a crowd that cannot walk in out of sight comes out of the bar's door (EventSystem.celeb): door to stop to ring
+  const o4 = [0, 0, 0, 0],
+    o6 = [0, 0, 0, 0, 0, 0];
+  const exits = B.doors.filter((d) => d).length;
+  let exitHits = 0,
+    exitLong = 0;
+  for (let k = 0; k < B.stops.length; k++) {
+    if (!B.doors[k]) continue;
+    for (let i = 0; i < M.ENTOURAGE.n; i++) {
+      let d = 0.5; // the doorway itself is in the wall
+      for (; M.barExit(B, M.ENTOURAGE, k, i, d, o4); d += 0.1) if (walls.blocked(o4[0], o4[1], BODY) >= 0) exitHits++;
+      // and it ends in its ring place, where the shared clock stands it
+      M.barMember(B, M.ENTOURAGE, k, 0.5, i, o6);
+      if (Math.hypot(o4[0] - o6[0], o4[1] - o6[1]) > 1e-9) exitLong++;
+    }
+  }
+  ok(exits >= B.stops.length / 2, `most bars have a door the crowd can come out of (${exits} of ${B.stops.length})`);
+  ok(exitHits === 0, `coming out of a bar, nobody walks through a wall${exitHits ? ` (${exitHits})` : ""}`);
+  ok(exitLong === 0, `coming out of a bar, each one ends in its ring place${exitLong ? ` (${exitLong} off)` : ""}`);
 
   // the happenings themselves, as the game places them: the groom is where livePos says the group is
   const o = [0, 0, 0, 0, 0, 0],

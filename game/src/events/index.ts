@@ -27,7 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { ENTOURAGE, STAG } from "./barWalk";
+import { barExit, ENTOURAGE, STAG } from "./barWalk";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -50,6 +50,10 @@ import {
   RAMP_L,
   Rules,
   SCULPTURES,
+  STAR_AWAY,
+  STAR_COMING,
+  STAR_FAR,
+  STAR_HERE,
   torchS,
 } from "./rules";
 import { auroraForecast, bigairField, celebOf, karaokeField, mmToClock, raceOrder, REINDEER, seedDay, seedT, SONGS, type Happening } from "./schedule"; // (clock) seedDay / seedT
@@ -92,10 +96,19 @@ interface Ping {
 }
 
 const NEAR = 600;
+/** metres back along its road a celebrity's crowd may start walking in from (EventSystem.entrance) */
+const ENTER_MAX = 40;
+/** minutes of lag behind the shared clock a crowd counts as in place with */
+const LAG_HERE = 0.25;
+/** a crowd coming out of a bar: metres between one and the next, and minutes until the last is in its place */
+const EXIT_GAP = 0.9;
+const EXIT_T = 13;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
+const o2 = [0, 0, 0, 0];
+const o2b = [0, 0, 0, 0];
 /** the celebrity: gold jacket, black trousers, white hat */
 const starLook = (l: Look) => {
   l.jacket = C("#d4af37");
@@ -162,6 +175,18 @@ export class EventSystem {
   private lastState: SimState | null = null;
   private at: { x: number; z: number } | null = null;
   private hidden = false;
+  /** frames drawn (stamps what was drawn in the latest one) */
+  private frame = 0;
+  private dt = 0;
+  private frustum = new THREE.Frustum();
+  private pv = new THREE.Matrix4();
+  private sph = new THREE.Sphere();
+  /**
+   * The celebrity sighting this client draws: its crowd's lag behind the shared clock (minutes: walking in from out
+   * of sight, then caught up), where the celebrity is drawn and in which frame.
+   */
+  private star = { id: "", lag: 0, x: 0, z: 0, frame: -1, door: -1, t0: 0 };
+  private entryBest = 0;
   /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
   /** (social) "do it together" waypoint (src/social): cyan beacon + map marker + preferred arrow target; null = none. */
@@ -193,6 +218,7 @@ export class EventSystem {
     this.P = this.places = buildPlaces(o.world);
     void this.P.barWalk; // the bar round is built on first use: build it now, at load, not in the first frame that needs it
     this.rules = new Rules(this.P);
+    this.rules.starAt = (h, out) => this.starAt(h, out);
     this.storm = new Storm(o.scene);
     const g = new THREE.Group();
     g.name = "events";
@@ -448,6 +474,10 @@ export class EventSystem {
     const w = this.o.world;
     camera.getWorldPosition(this.camPos);
     const cam = this.camPos;
+    this.frame++;
+    this.dt = paused ? 0 : Math.min(dt, 0.1);
+    camera.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const hod = (((now % 1440) + 1440) % 1440) / 60;
     this.night = 1 - smooth(1 - (Math.abs(hod - 12) - 1.8) / 2.6);
     const vh = innerHeight * Math.min(devicePixelRatio, 1.5);
@@ -500,10 +530,13 @@ export class EventSystem {
       const live = now >= h.start && now < h.end;
       const soon = !live && now < h.start && now >= h.start - 60 && !h.surprise;
       const pos = livePos(this.P, h, now, o4);
-      const px = pos[0],
-        pz = pos[1];
+      // a celebrity's marker, beacon and arrow go where this client draws it (none over an empty bar)
+      const star = h.kind === "celeb" && live ? this.starAt(h, o2) : STAR_FAR;
+      const drawnStar = star === STAR_COMING || star === STAR_HERE;
+      const px = drawnStar ? o2[0] : pos[0],
+        pz = drawnStar ? o2[1] : pos[1];
       // markers + beacons + arrow targets
-      if ((live || soon) && h.kind !== "storm" && h.kind !== "aurora") {
+      if ((live || soon) && h.kind !== "storm" && h.kind !== "aurora" && star !== STAR_AWAY) {
         eventMarkers.push({ x: px, z: pz, icon: h.icon, label: `${live ? "" : mmToClock(h.start) + " "}${h.title}`, active: live, kind: "event" });
         const gy = w.heightAt(px, pz);
         this.beacons.add(px, gy, pz, h.icon, "event", cam, live);
@@ -792,7 +825,7 @@ export class EventSystem {
         if (d < NEAR) return (this.polttarit(h, now, pos), true);
         break;
       case "celeb":
-        if (d < NEAR) return (this.celeb(h, now, pos), true);
+        if (d < NEAR) return (this.celeb(h, now), true);
         break;
       case "santa":
         if (d < NEAR) return (this.santa(h, px, pz, now), true);
@@ -1320,19 +1353,125 @@ export class EventSystem {
     );
   }
 
-  private celeb(h: Happening, now: number, pos: number[]): void {
-    const [x, z] = pos;
-    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts);
-    // a sighting is a surprise, so nobody pops up in view: each one shows once its spot has been out of sight
+  /** Rules.starAt: whether and where this client draws sighting h's celebrity (STAR_*, position in out). */
+  private starAt(h: Happening, out: number[]): number {
+    const S = this.star;
+    // drawn in the latest frame (the markers ask before this frame's crowd is placed)
+    if (S.id === h.id && S.frame >= this.frame - 1) {
+      out[0] = S.x;
+      out[1] = S.z;
+      return S.door >= 0 || S.lag > LAG_HERE ? STAR_COMING : STAR_HERE;
+    }
+    livePos(this.P, h, this.lastState?.time ?? h.start, o2b);
+    return Math.hypot(o2b[0] - this.camPos.x, o2b[1] - this.camPos.z) < NEAR ? STAR_AWAY : STAR_FAR;
+  }
+
+  /** Out of view: beyond drawing range, or outside the camera's frustum. */
+  private unseen(x: number, z: number): boolean {
+    const y = this.y(x, z);
+    const c = this.camPos;
+    if ((x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2 > 380 * 380) return true;
+    this.sph.center.set(x, y + 1, z);
+    this.sph.radius = 1.5;
+    return !this.frustum.intersectsSphere(this.sph);
+  }
+
+  /**
+   * A crowd turning up for this client (the sighting starts near it, or it comes near one): how far behind the shared
+   * clock to start it so that every member starts out of view, on the road the group comes in by, and walks in. The
+   * shortest such lag, up to ENTER_MAX metres back; if every one is in view (the road in is in view all the way), the
+   * lag whose nearest member is farthest from the camera.
+   */
+  private entrance(h: Happening, now: number): number {
+    let best = 0,
+      bestD = -1;
+    for (let m = 0; m <= ENTER_MAX; m += 5) {
+      const lag = m / ENTOURAGE.pace;
+      let all = true,
+        nearest = Infinity;
+      for (let i = 0; i < ENTOURAGE.n; i++) {
+        entourageAt(this.P, h, now, i, o6, lag);
+        if (!this.unseen(o6[0], o6[1])) all = false;
+        nearest = Math.min(nearest, Math.hypot(o6[0] - this.camPos.x, o6[1] - this.camPos.z));
+      }
+      if (all) return lag;
+      if (nearest > bestD) {
+        bestD = nearest;
+        best = lag;
+      }
+    }
+    this.entryBest = best;
+    return -1;
+  }
+
+  /**
+   * The stop whose bar the crowd can come out of instead (-1 = none): the group stands there now and still will once
+   * the last of them is out, and the bar's door has a clear way to the stop.
+   */
+  private exitStop(h: Happening, now: number): number {
+    const B = this.P.barWalk;
+    let k = -1;
+    for (let w = 0; w < 2; w++) {
+      const t = w ? now + EXIT_T : now;
+      entourageAt(this.P, h, t, 0, o6);
+      if (o6[2] !== 0 || o6[3] !== 0) return -1;
+      entourageAt(this.P, h, t, ENTOURAGE.n - 1, o6);
+      if (o6[2] !== 0 || o6[3] !== 0) return -1;
+      let at = -1;
+      for (let j = 0; j < B.stops.length; j++) if (B.stops[j][0] === o6[4] && B.stops[j][1] === o6[5]) at = j;
+      if (at < 0 || (k >= 0 && at !== k)) return -1;
+      k = at;
+    }
+    return B.doors[k] ? k : -1;
+  }
+
+  private celeb(h: Happening, now: number): void {
+    const S = this.star;
+    // a crowd this client did not draw in the latest frame turns up out of sight and walks in, or else comes out of
+    // the bar's door; only if neither can be, it starts as far from the camera as it can
+    if (S.id !== h.id || S.frame < this.frame - 1 || !this.actors.placed(`${h.id}:star`)) {
+      S.id = h.id;
+      S.door = -1;
+      S.lag = this.entrance(h, now);
+      if (S.lag < 0) {
+        S.door = this.exitStop(h, now);
+        S.t0 = now;
+        S.lag = S.door >= 0 ? 0 : this.entryBest;
+      }
+    } else if (S.lag > 0) {
+      // catch up with the shared clock: quickly while everyone stands (it does not show), a brisk 25 % while walking
+      entourageAt(this.P, h, now, 0, o6, S.lag);
+      let still = o6[2] === 0 && o6[3] === 0;
+      entourageAt(this.P, h, now, ENTOURAGE.n - 1, o6, S.lag);
+      still &&= o6[2] === 0 && o6[3] === 0;
+      S.lag = Math.max(0, S.lag - this.dt * (still ? 3 : 0.25));
+    }
+    let coming = false;
+    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts)
     for (let i = 0; i < ENTOURAGE.n; i++) {
       const star = i === 0;
       const k = i - 1;
+      let m = o6;
+      if (S.door >= 0) {
+        // out of the door one after another, to the stop, then out to their places in the ring
+        const d = (now - S.t0) * ENTOURAGE.pace - i * EXIT_GAP;
+        if (d < 0) {
+          coming = true;
+          continue; // still inside
+        }
+        if (barExit(this.P.barWalk, ENTOURAGE, S.door, i, d, o6)) coming = true;
+        else entourageAt(this.P, h, now, i, o6);
+      } else m = entourageAt(this.P, h, now, i, o6, S.lag);
       const a = star
-        ? this.actors.get(`${h.id}:star`, "ski", "skier", starLook, true)
-        : this.actors.get(`${h.id}:f${k}`, k % 3 ? "street" : "kid", k % 3 ? "tourist" : "kid", undefined, true);
-      const m = entourageAt(this.P, h, now, i, o6);
+        ? this.actors.get(`${h.id}:star`, "ski", "skier", starLook)
+        : this.actors.get(`${h.id}:f${k}`, k % 3 ? "street" : "kid", k % 3 ? "tourist" : "kid");
       const px = m[0],
         pz = m[1];
+      if (star) {
+        S.x = px;
+        S.z = pz;
+        S.frame = this.frame;
+      }
       if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.2);
       else if (star) this.actors.set(a, px, this.y(px, pz), pz, this.time * 0.3, "wave", 1.2);
       else {
@@ -1341,6 +1480,9 @@ export class EventSystem {
         if (Math.sin(this.time * 3.1 + k * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
       }
     }
+    if (S.door >= 0 && !coming) S.door = -1; // all out and in their places: on the shared clock from here
+    const x = S.x,
+      z = S.z;
     const ce = celebOf(seedDay(h)); // (clock)
     this.chant(
       h.id,

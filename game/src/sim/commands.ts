@@ -1,6 +1,7 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim"; // (loot)
-import { LOOT_ENABLED } from "../flags";
+import { LOOT_ENABLED, THINGS_ENABLED } from "../flags";
+import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state"; // (wx) braver avanto at −30
 import { applyClimbCommand } from "./climb"; // (climb)
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
@@ -211,6 +212,13 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
     case "loot": // (loot) src/loot/sim.ts
       if (LOOT_ENABLED) applyLootCommand(s, cmd.cmd, w);
       break;
+
+    case "things": {
+      if (!THINGS_ENABLED) break;
+      const got = applyThingsCommand(s, cmd.cmd);
+      if (got) buy(s, got, w);
+      break;
+    }
 
     case "pee": // (pee) sim/pee.ts
       applyPeeCommand(s, cmd);

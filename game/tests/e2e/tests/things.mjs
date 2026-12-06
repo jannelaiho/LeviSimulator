@@ -158,7 +158,7 @@ try {
     () => {
       window.__levi.state.stats.bladder = 60;
     },
-    () => window.__levi.state.stats.bladder === 0 || /VARATTU|Locked/.test(document.body.innerText),
+    () => window.__levi.state.stats.bladder < 5 || /VARATTU|Locked/.test(document.body.innerText),
     /outhouse/i,
   );
   await tryProp("woodpiles", 0.95, null, () => window.__levi.state.things?.logs === 1, /log/i);

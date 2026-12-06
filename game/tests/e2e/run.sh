@@ -49,6 +49,7 @@ sledhill-kids  low  sledhill-kids.mjs
 sit            low  sit.mjs
 ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
+choicewheel    low  choicewheel.mjs
 bus-line       low  bus-line.mjs
 social         low  social.mjs
 meetup         low  meetup.mjs

@@ -516,19 +516,7 @@ async function main(): Promise<void> {
     hudRoot: hud.root,
     mokkiDoor: () => interiors.interiorWorld("mokki")?.door ?? null,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    dialog: {
-      open: (title, sub, entries, line, onPick) => {
-        menuKind = null;
-        state.venueLine = line;
-        menu.open(title, sub, entries, onPick);
-        controls.unlock();
-        controls.enabled = false;
-      },
-      close: () => closeMenu(),
-      get isOpen() {
-        return menu.isOpen;
-      },
-    },
+    choice,
   });
 
   host.provide("quests", quests);

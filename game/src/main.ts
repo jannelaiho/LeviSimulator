@@ -1311,12 +1311,23 @@ async function main(): Promise<void> {
   const pos = new THREE.Vector3();
   const frameInfo: FrameInfo = { dt: 0, playing: false, paused: true, active: false, clock: 0, bg: false, state, pos };
   const tickInfo: TickInfo = { dt: TICK, state, input };
+  // Debug time scale (__levi.timeScale, tests only): each drawn frame first runs k − 1 sim-only frames of its own
+  // length, so the game runs k times as fast with exactly the steps it takes at real time. virtMs is how far the
+  // game's clock has run ahead of the wall clock; `last` and every `now` the loop sees are on the game's clock.
+  let timeScale = 1;
+  let virtMs = 0;
 
   // (bgtick) bg = a sim-only frame from the background ticker while the tab is hidden (no rendering)
-  const frame = (now: number, bg = false) => {
+  const frame = (now: number, bg = false, scaled = false) => {
     if (!bg) {
       requestAnimationFrame(frame);
       if (document.hidden) return; // (bgtick) the background ticker drives the game while hidden
+      if (timeScale > 1 && !introPlaying) {
+        const d = now + virtMs - last;
+        for (let i = 1; i < timeScale; i++) frame(last + d, true, true);
+        virtMs += (timeScale - 1) * d;
+      }
+      now += virtMs;
     }
     if (introPlaying) {
       last = now;
@@ -1546,7 +1557,8 @@ async function main(): Promise<void> {
     host.frame("afterNpcs", frameInfo);
     skiHire.update(paused || !playing ? 0 : dt); // (skis) courier + hut glow (after npcs: its spawn test uses this frame's frustum)
     host.frame("beforeNet", frameInfo);
-    net.update(dt, state, camera, clock);
+    // the time scale's extra frames send nothing: the room allows so many states a second of wall time
+    if (!scaled) net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
     host.frame("afterRemotes", frameInfo);
     conga.update(paused ? 0 : dt, state); // (conga) before the interior figures are posed
@@ -1580,7 +1592,7 @@ async function main(): Promise<void> {
   // Initial camera so the title screen shows the village
   state.player.y = world.heightAt(spawn.x, spawn.z);
   requestAnimationFrame(frame);
-  startBackgroundTicker(() => frame(performance.now(), true)); // (bgtick) keep the world going in a hidden tab
+  startBackgroundTicker(() => frame(performance.now() + virtMs, true)); // (bgtick) keep the world going in a hidden tab
 
   // Dev handle for testing from the console
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
@@ -1621,6 +1633,11 @@ async function main(): Promise<void> {
           loot,
           skiHire,
           choice,
+          /** tests: run the game k (1-16) times as fast, by whole extra frames of the same length (see virtMs) */
+          timeScale(k: number) {
+            timeScale = Math.max(1, Math.min(16, Math.round(k) || 1));
+            return timeScale;
+          },
         } as Record<string, unknown>)
       : null;
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;

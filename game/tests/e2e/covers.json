@@ -16,7 +16,7 @@
     "game/vite.config.ts"
   ],
   "shared": {
-    "game/src/main.ts": ["flow"],
+    "game/src/main.ts": ["flow", "timescale"],
     "game/src/net/index.ts": ["pvp", "sledhill-mp"],
     "game/src/net/protocol.ts": ["pvp", "sledhill-mp"],
     "game/src/sim/types.ts": [],
@@ -108,6 +108,10 @@
         "game/src/npc/reindeer.ts",
         "game/src/npc/riders.ts"
       ]
+    },
+    "timescale": {
+      "script": "timescale.mjs",
+      "covers": []
     },
     "ride-smart": {
       "script": "ride-smart.mjs",

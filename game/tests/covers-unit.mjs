@@ -60,7 +60,7 @@ ok(!r.tests.has("pvp"), "and not unrelated tests");
 r = pick(["game/src/sim/types.ts", "game/src/ui/screens.ts"]);
 ok(r.full.length === 0 && names(r) === smoke, `shared files with no additions pick the smoke set only (${names(r)})`);
 r = pick(["game/src/main.ts"]);
-ok(r.full.length === 0 && names(r) === [...map.smoke, "flow"].sort().join(" "), `main.ts picks the smoke set and flow (${names(r)})`);
+ok(r.full.length === 0 && names(r) === [...map.smoke, "flow", "timescale"].sort().join(" "), `main.ts picks the smoke set, flow and timescale (${names(r)})`);
 r = pick(["game/worker/room.ts"]);
 ok(
   r.full.length === 0 && ["pvp", "sledhill-mp", ...map.smoke].every((n) => r.tests.has(n)) && r.tests.size <= map.smoke.length + 3,

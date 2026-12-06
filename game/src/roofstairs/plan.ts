@@ -28,6 +28,8 @@ export const STAIR = {
   clear: 0.25,
   /** handrail height above the treads */
   rail: 1.05,
+  /** the most flights a tower has: a taller building gets a wall ladder instead */
+  maxFlights: 4,
 } as const;
 
 /** Wall ladder sizes (m). */
@@ -339,6 +341,7 @@ function fitStairs(
       const h = top - foot;
       if (h < 2 || h > 25) return null;
       const st = stairSteps(h);
+      if (st.flights > STAIR.maxFlights) return null;
       const TL = 2 * D + st.run;
       if (s0 + TL > e.len - 0.5) break;
       // the top landing (and its bridge) under the drawn eave
@@ -540,9 +543,10 @@ function balconyWall(b: BuildingData, len: number, longest: number): boolean {
 }
 
 /**
- * Every building that gets a way up: stairs on the larger and flat-roofed ones, a ladder and roof walkway on small
- * pitched ones, and a plain wall ladder where neither fits. Ladders keep off the windows (windows: Town.windows).
- * The player's hotel (the venue named "… (your hotel)") always gets a way up when any wall has room.
+ * Every building that gets a way up: stairs (up to four flights) on the larger and flat-roofed ones, a ladder and
+ * roof walkway on small pitched ones, and a plain wall ladder where neither fits (taller buildings, tight walls).
+ * Ladders keep off the windows (windows: Town.windows). The player's hotel (the venue named "… (your hotel)")
+ * always gets a way up when any wall has room.
  */
 export function planRoofAccess(
   buildings: readonly BuildingData[],

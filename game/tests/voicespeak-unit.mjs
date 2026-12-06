@@ -275,5 +275,21 @@ const VOICE = 0.05;
   }
 }
 
+{
+  // one long frame (a hitch) at 60 fps does not stretch the gap: two 16 ms clicks 112 ms apart stay apart
+  const times = [0, 16, 96, 112];
+  for (let t = 128; t < 1200; t += 16) times.push(t);
+  const level = (t) => (t === 0 || t === 112 ? 0.4 : 0);
+  const mark = newSpeakState();
+  const gate = newOnsetState();
+  let markOn = false,
+    gateOn = false;
+  for (const t of times) {
+    markOn ||= speakStep(mark, level(t), t);
+    gateOn ||= openMicStep(gate, level(t), 0.02, false, t);
+  }
+  ok(!markOn && !gateOn, "60 fps with one 80 ms frame between two clicks 112 ms apart: neither the mark nor the send gate opens");
+}
+
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

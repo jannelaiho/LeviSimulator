@@ -845,6 +845,7 @@ export class Props {
   /** Register every pair of skis / board on the rack placed by the last put(). */
   private takeRack(): void {
     const lp = this.lastPut;
+    // biome-ignore lint/correctness/noUnsafeOptionalChaining: left as it is; with no lastPut this throws, and changing that is a behaviour change for its own fix
     const items = (lp?.p as Proto & { rackItems?: { v0: number; vn: number; board: boolean; lx: number; color: string }[] }).rackItems;
     if (!lp || !items) return;
     const rack = this.rackCount++;

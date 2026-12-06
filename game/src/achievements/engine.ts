@@ -140,7 +140,8 @@ interface Stamp {
   night?: { g: number; bars: string[] };
 }
 type SS = SimState & { achv?: Stamp };
-type Any = Record<string, unknown> & { [k: string]: any }; // eslint-disable-line @typescript-eslint/no-explicit-any
+// biome-ignore lint/suspicious/noExplicitAny: a loose view of state objects whose metric fields are looked up by name
+type Any = Record<string, unknown> & { [k: string]: any };
 
 const BY_METRIC = new Map<string, AchDef[]>();
 for (const d of ACHIEVEMENTS) {

@@ -22,8 +22,10 @@ export const BUMP_MAX = 12;
 export const BUMP_RANGE_CM = 500;
 /** server: at most one bump from a sender this often (ms) */
 export const BUMP_GAP_MS = 250;
-/** receiver: on top of the two radii, how far apart the sender's drawn sled may be (m); it is drawn a little late */
+/** receiver: on top of the two radii, how far apart the sender's drawn sled may be (m) */
 export const BUMP_LAG_M = 2.5;
+/** receiver: the most added for a fast sender drawn late (m): 12 m/s at half a second */
+export const BUMP_LEAD_MAX_M = 6;
 
 const SKI = MODES.indexOf("ski");
 const int = (d: QuestData, i: number, lo: number, hi: number) => typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
@@ -48,9 +50,13 @@ export function validSledBump(op: string, d: QuestData, sender: number, s: WireS
 /**
  * Receiver check: the push (metres per second) to take from a bump the sender reported, or null when their sled as we
  * see it is not riding right next to ours. The push is clamped to BUMP_MAX.
+ *
+ * The sender is drawn `delayMs` behind (the render delay, 110 to 700 ms), so a fast one is shown that much further back
+ * along its track than where it hit us: the range grows by its speed times that delay, up to BUMP_LEAD_MAX_M.
  */
 export function bumpPush(
-  from: { mode: string; flags: number; vcol: number; interior: string; x: number; z: number } | null,
+  from: { mode: string; flags: number; vcol: number; interior: string; x: number; z: number; speed: number } | null,
+  delayMs: number,
   px: number,
   pz: number,
   myKind: 0 | 1,
@@ -60,7 +66,8 @@ export function bumpPush(
   if (!from || typeof dvxCm !== "number" || typeof dvzCm !== "number" || !Number.isFinite(dvxCm) || !Number.isFinite(dvzCm)) return null;
   if (!onSled(from.mode, from.flags, from.vcol, from.interior)) return null;
   const w = sledFromWire(from.vcol)!;
-  if (Math.hypot(from.x - px, from.z - pz) > SLED_R[myKind] + SLED_R[w.kind] + BUMP_LAG_M) return null;
+  const lead = Math.min(BUMP_LEAD_MAX_M, (Math.abs(from.speed) * Math.max(0, delayMs)) / 1000) || 0;
+  if (Math.hypot(from.x - px, from.z - pz) > SLED_R[myKind] + SLED_R[w.kind] + BUMP_LAG_M + lead) return null;
   const dvx = dvxCm / 100, dvz = dvzCm / 100, v = Math.hypot(dvx, dvz);
   const k = v > BUMP_MAX ? BUMP_MAX / v : 1;
   return { dvx: dvx * k, dvz: dvz * k };

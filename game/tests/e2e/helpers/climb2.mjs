@@ -15,23 +15,34 @@ export async function openClimb() {
       },
       { x, z, yaw },
     );
+  // the recorder runs on every sim step (window.__levi.simClock.probes), not on drawn frames: a busy machine draws a
+  // frame every few steps, and something that lasts only a few steps would fall between two frames
   const rec = () =>
     A.evaluate(() => {
-      const r = (window.__crec = { kinds: [], fail: false, maxUp: 0, crashed: false, stop: false, air: false, thrown: false });
-      const f = () => {
-        const p = window.__levi.state.player;
+      const r = (window.__crec = { kinds: [], fail: false, maxUp: 0, crashed: false, air: false, thrown: false, settled: 0 });
+      const w = window.__levi.world;
+      window.__crecProbe = (s) => {
+        const p = s.player;
         const k = p.clm ? p.clm.k : -1;
         if (k >= 0 && r.kinds[r.kinds.length - 1] !== k) r.kinds.push(k);
         if (p.clm?.fail) r.fail = true;
-        r.maxUp = Math.max(r.maxUp, p.y - window.__levi.world.heightAt(p.x, p.z));
+        r.maxUp = Math.max(r.maxUp, p.y - w.heightAt(p.x, p.z));
         if (p.mode === "crashed") r.crashed = true;
         if (p.perch && p.perch.air !== undefined) r.air = true;
         if (p.perch?.thrown) r.thrown = true;
-        if (!r.stop) requestAnimationFrame(f);
+        // steps in a row on the feet after being thrown off: landed without going down
+        const onFeet = r.thrown && p.mode !== "crashed" && p.grounded && !(p.perch && p.perch.air !== undefined);
+        r.settled = onFeet ? r.settled + 1 : 0;
       };
-      f();
+      window.__levi.simClock.probes.push(window.__crecProbe);
     });
-  const stopRec = () => A.evaluate(() => ((window.__crec.stop = true), window.__crec));
+  const stopRec = () =>
+    A.evaluate(() => {
+      const P = window.__levi.simClock.probes,
+        i = P.indexOf(window.__crecProbe);
+      if (i >= 0) P.splice(i, 1);
+      return window.__crec;
+    });
   const pstate = () =>
     A.evaluate(() => {
       const p = window.__levi.state.player;
@@ -83,9 +94,12 @@ export async function openClimb() {
   return { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn };
 }
 
-/** An open straight stretch (20 m along +x free for a car-sized body) near the player (the spawn). */
-export async function findLane(A) {
-  const lane = await A.evaluate(() => {
+/**
+ * An open straight stretch (20 m along +x free for a car-sized body) near the player (the spawn). `clear`: also
+ * nothing to climb (parked cars, benches, roofs) within about that many metres of it, for a rider thrown off a top.
+ */
+export async function findLane(A, clear = 0) {
+  const lane = await A.evaluate((clear) => {
     const p = window.__levi.state.player,
       w = window.__levi.world;
     for (let r = 0; r < 300; r += 12)
@@ -99,10 +113,12 @@ export async function findLane(A) {
           const g = w.heightAt(x0 + t, z0);
           if (Math.abs(g - w.heightAt(x0, z0)) > 1.5) ok = false;
         }
+        for (let t = -3; t <= 26 + clear && ok && clear > 0; t += 3)
+          for (let dz = -clear; dz <= clear && ok; dz += 3) if (window.__climb.shapes(x0 + t, z0 + dz, 3).length) ok = false;
         if (ok) return { x: x0, z: z0 };
       }
     return null;
-  });
+  }, clear);
   console.log("lane", lane);
   return lane;
 }

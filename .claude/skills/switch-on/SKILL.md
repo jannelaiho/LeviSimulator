@@ -1,0 +1,80 @@
+---
+name: switch-on
+description: Prepare a feature that sits behind an off flag to ship, and end its branch with the commit that flips the flag. Use when a finished feature behind an `…_ENABLED` flag in game/src/flags.ts is to be turned on.
+---
+
+# Turning a flagged feature on
+
+A finished feature ships switched on. This is the checklist for the branch that does it. The flip is the last
+commit and changes only `game/src/flags.ts`. If something concrete makes the feature unfit, stop before the
+flip and say what is missing.
+
+All commands run from `game/` in a worktree of the branch.
+
+## 1. Build with the flag on, for your build only
+
+```sh
+VITE_FLAGS=<name> npx vite build --outDir <your own directory>      # <name>: the constant without _ENABLED, lower case
+```
+
+On the dev server, `?flags=<name>` does the same. Do not edit `src/flags.ts` until the last commit. The local
+Worker keeps the defaults, so the server half of `join`, `achievements`, `daily` and `voice` is not covered by
+an override build; say so when it matters.
+
+## 2. Play it end to end
+
+On desktop and on a touch profile (`--phone` in the `look` skill, or the iPhone profile the touch tests use).
+Features rot while unused: fix what broke (a renamed handle, a moved key, a changed layout) in commits before
+the flip.
+
+## 3. Check it against what merged since it was written
+
+Read the diff of `main` since the feature's branch started and check each of these that applies:
+
+- seats and the sitting rules;
+- taken ground and the order things are placed in;
+- the tabbed wheel and the choice wheel (one key per slot, a touch route for each);
+- interaction zones and marks;
+- the maps (minimap and big map);
+- characters appear and disappear only out of sight (`unseen()`);
+- ids are stable: appended, never renumbered;
+- old and new clients in one room, when layouts or ids change;
+- the wire protocol is untouched, or changed only by capability bits and optional trailing fields.
+
+## 4. Measure the cost, flag off and on
+
+On normal and low graphics, at the same camera places, with the `look` skill's `--perf`: triangles, draw calls,
+texture count and memory, the median and p90 frame time, and the worst frame on entry. Give low graphics a real
+reduction wherever the feature costs there.
+
+A feature that only changes rendering also proves it touches nothing else: the diff of `game/src/sim`,
+`game/src/net` and `game/worker` is empty, and `heightAt` returns identical heights flag off and on.
+
+## 5. Tests
+
+- The feature's own unit and e2e tests no longer skip (`SKIP … _ENABLED is off` is not coverage).
+- `tests/e2e/covers.json` has the feature's entry and its `flags` mapping, which lists the feature's tests and
+  the tests of what it could disturb.
+- A test that used this flag as its "off" example gets another flag.
+- Run the feature's own e2e tests once, built with the flag on. The affected tests and the smoke set run once
+  per batch at merge (the `integrate` skill), not here.
+
+## 6. Screenshots
+
+Before and after, flag off and on, on normal graphics and on low graphics, from the same camera places (the
+`look` skill). Put them on `pr-assets` with `sh tools/pr-assets.sh <branch> <files…>`.
+
+## 7. The flip
+
+Last commit, `feat: turn on <the feature>`, changing only `game/src/flags.ts`. Check:
+
+```sh
+git diff --stat HEAD~1       # one file
+```
+
+## 8. The pull request says
+
+- What it costs: the numbers from step 4, off and on, normal and low.
+- **What you did not verify:** devices not tried, multiplayer cases, the server half of a flag.
+- Release-note lines under **Features**, **Fixes**, **Technical improvements** or **Known issues**.
+- If the flag stays off: what concretely is missing.

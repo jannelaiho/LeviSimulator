@@ -79,6 +79,7 @@ export { RoofSolids } from "./src/roofstairs/solids.ts";
 export { RoofStairsView, RANGE, RANGE_LOW } from "./src/roofstairs/view.ts";
 export { surfaceAt, STAIR_ID, onStairs } from "./src/sim/climbShape.ts";
 export { climbStep, climbGround, CA } from "./src/sim/climb.ts";
+export { slideBody } from "./src/sim/fall.ts";
 export { newState } from "./src/sim/state.ts";
 `,
     resolveDir: ROOT,
@@ -461,6 +462,59 @@ ok(
   const yc = c.player.y;
   run(c, 0.05, (t) => ({ ...idle(), jump: t < 0.02 }));
   ok(yc > 1.6 && c.player.clm?.k === CA.ladder, `but not high up it (${yc.toFixed(1)} m): no letting go into a fall`);
+}
+
+// ---- knocked down on a roof stair: the body lies on the treads, not on the ground under the tower
+{
+  const { slideBody, newState, STAIR_ID } = M;
+  // a flight rising along -x: 2.5 m at x = -1, 1 m at x = 1 (a ramp grid over local x)
+  const flight = {
+    id: STAIR_ID,
+    x: 0,
+    z: 0,
+    c: 1,
+    s: 0,
+    hw: 1,
+    hd: 0.6,
+    circle: false,
+    base: 0,
+    h: 2.5,
+    ck: 8,
+    slick: 0,
+    grid: { nx: 2, nz: 2, gx: 1, gz: 0.6, h: new Float32Array([2.5, 1, 2.5, 1]) },
+  };
+  const same = { ...flight, id: -1, ck: 0 };
+  const world = (sh) => ({
+    heightAt: () => 0,
+    normalAt: (_x, _z, o) => Object.assign(o, { x: 0, y: 1, z: 0 }),
+    pisteAt: () => null,
+    isOnRoad: () => false,
+    collide: () => false,
+    climbShapes(_x, _z, _r, o) {
+      o[0] = { ...sh };
+      return 1;
+    },
+  });
+  const down = (sh, perchId) => {
+    const s = newState(0, 0, 1);
+    Object.assign(s.player, { mode: "walk", x: 0, z: 0, y: 1.75, vx: 1.5, vz: 0, grounded: true });
+    s.player.perch = { id: perchId, x: 0, z: 0, yaw: 0, vx: 0, vz: 0, car: false, roof: false, cop: false, slick: 0 };
+    const w = world(sh);
+    const ys = [];
+    for (let i = 0; i < 30; i++) {
+      slideBody(s, w, 1 / 60, 0.6, false);
+      ys.push(s.player.y);
+    }
+    return { p: s.player, ys };
+  };
+  const a = down(flight, STAIR_ID);
+  const top = (x) => 1.75 - 0.75 * x;
+  ok(
+    a.ys.every((y) => y > 0.9) && Math.abs(a.p.y - top(a.p.x)) < 0.05 && a.p.x > 0.1,
+    `knocked down on a flight: slides down it on the treads (${a.ys[0].toFixed(2)} → ${a.p.y.toFixed(2)} m at x ${a.p.x.toFixed(2)}), not to the ground`,
+  );
+  const b = down(same, -1);
+  ok(b.p.y === 0, "on any other top a knockdown lands on the ground under it, as before the stairs");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

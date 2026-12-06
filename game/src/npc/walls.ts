@@ -87,6 +87,25 @@ export class Walls {
     return -1;
   }
 
+  /**
+   * blocked() for any radius: blocked() only looks in the cell of (x, z), where a building is filed only if it is
+   * within MAXR, so a wider circle can miss a wall in the next cell. This looks in every cell the circle covers.
+   */
+  blockedWide(x: number, z: number, r: number): number {
+    if (WALLS_DEBUG.off) return -1;
+    for (let ix = Math.floor((x - r) / CELL); ix <= Math.floor((x + r) / CELL); ix++)
+      for (let iz = Math.floor((z - r) / CELL); iz <= Math.floor((z + r) / CELL); iz++) {
+        const l = this.cells.get(key(ix, iz));
+        if (!l) continue;
+        for (let j = 0; j < l.length; j++) {
+          const i = l[j];
+          if (x < this.x0[i] - r || x > this.x1[i] + r || z < this.z0[i] - r || z > this.z1[i] + r) continue;
+          if (this.one(i, x, z, r, false)) return i;
+        }
+      }
+    return -1;
+  }
+
   /** Push the circle out of every footprint (a few passes for concave corners). True if it moved; result in OUT. */
   pushOut(x: number, z: number, r: number): boolean {
     OUT.x = x;

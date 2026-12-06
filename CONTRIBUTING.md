@@ -15,7 +15,8 @@ Open an issue with:
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).
 3. Keep the change focused: one fix or feature per pull request.
-4. Before opening the pull request, run:
+4. Follow the [coding conventions](CONVENTIONS.md).
+5. Before opening the pull request, run:
    ```sh
    cd game
    npm run typecheck
@@ -23,7 +24,7 @@ Open an issue with:
    npm run build
    npm run test:unit
    ```
-5. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
+6. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
 
 ## Ground rules for content
 

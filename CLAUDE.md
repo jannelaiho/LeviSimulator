@@ -80,6 +80,13 @@ Things to know before changing code:
    so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
    pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
 
+## Coding conventions
+
+[CONVENTIONS.md](CONVENTIONS.md) says how code here is written: where things go, TypeScript, performance,
+the wire protocol, comments, naming, errors and tests. Read it before writing code. Two points agents get
+wrong most often: comments explain why and carry **no feature tags** such as `(loot)`; and nothing is
+allocated in code that runs every frame.
+
 ## The game's house rules
 
 - **Minimal HUD.** No new panels, toasts, chat clutter or Help rows without the owner's say-so. Reuse the

@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay } from "../sim";
-import { takeSpot } from "../world/takenSpots";
+import { spotTaken, takeSpot } from "../world/takenSpots";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { shortLabel } from "../ui/choiceLayout";
 import type { VehicleState } from "../sim/driveTypes";
@@ -177,6 +177,8 @@ const H: PathHit = { s: 0, d: 0, u: 0 };
 const V = new THREE.Vector3();
 /** Room the booking kiosk keeps from other solids (m). */
 const DESK_CLEAR_M = 3.2;
+/** The kiosk's own footprint, as a circle round its 2.8 x 2.2 m body (m). */
+const DESK_BODY_M = 1.8;
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 /** the short name of a trip memory for a toast (the phone app shows the whole line) */
@@ -322,6 +324,8 @@ export class ToursGlue {
           z = sz + Math.sin(a) * r;
         if (pl && (pl.nearBuilding(x, z, 4.5) || pl.roadEdge(x, z) < 3.5 || pl.occHit(x, z, 3.4) || pl.obstacleNear(x, z, DESK_CLEAR_M))) continue;
         if (w.isOnRoad(x, z) || w.pisteAt(x, z)) continue;
+        // not on the season's decorations or the huts, nor in front of a door or a counter (the fireworks stand's)
+        if (spotTaken(x, z, DESK_BODY_M) || w.keepClear.hit(x, z, DESK_BODY_M)) continue;
         V.set(x, 0, z);
         if (w.collide(V, 2.6)) continue;
         const h = w.heightAt(x, z);

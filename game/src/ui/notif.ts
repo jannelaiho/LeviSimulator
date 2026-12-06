@@ -80,7 +80,7 @@ const CSS = `
 .nt-ban .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nt-ban .tx small{font:700 11px/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:3px}
 .nt-ban kbd{font:700 11px/1 var(--f-body);padding:1px 4px;border:1.5px solid currentColor;border-radius:3px}
-html.touch .nt-ban{position:fixed;top:8px;left:50%;margin:0;transform:translate(-50%,-12px);z-index:70}
+html.touch .nt-ban{position:fixed;top:8px;left:50%;margin:0;transform:translate(-50%,-12px);z-index:71}
 html.touch .nt-ban.show{transform:translate(-50%,0)}
 .nt-chip{display:flex;width:max-content;margin-top:6px;padding:4px 7px 3px;background:var(--plate-solid);color:var(--paper);font:700 12px/1 var(--f-display);
   letter-spacing:.04em;text-transform:uppercase;align-items:center;gap:5px;pointer-events:none}
@@ -305,8 +305,9 @@ export class Notifier {
     const touch = document.documentElement.classList.contains("touch");
     this.ban.innerHTML = `${iconHtml(it.icon ?? APP_ICON[it.app] ?? "selfie", "ic")}<span class="tx"><b></b><small>${touch ? "Tap to open" : "Phone <kbd>O</kbd> to see it"}</small></span>`;
     this.ban.querySelector("b")!.textContent = it.text;
+    // on touch it sits over the touch controls' top row (the menu button): any tap on it must open it
     const tl = this.o.hudRoot.querySelector(".hud-tl");
-    (tl ?? this.o.hudRoot).append(this.ban);
+    (touch ? document.body : (tl ?? this.o.hudRoot)).append(this.ban);
     requestAnimationFrame(() => this.ban.classList.add("show"));
     this.shown = { it, until: now + BANNER_MS };
     this.log.push(it.text);

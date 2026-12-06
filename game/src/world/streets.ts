@@ -302,10 +302,14 @@ if (uStreetBox.w > 0.5 && kind != 4) {
   float melt = uStreetWx.x, fresh = uStreetWx.y, iceA = uStreetWx.z, wetA = uStreetWx.w;
   float tr = sw.a > 0.03 ? sw.a : (kind == 0 ? 0.5 : kind == 1 ? 0.28 : 0.14);
   float glw = texture2D(uGlowMap, (wp + uHalf) / (2.0 * uHalf)).r;
+  // the village (VILLAGE_X / VILLAGE_Z in streetWear.ts): sanded pavements and manholes stop at its edge
+  float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(-1450.0, -1800.0)));
   // long stretches differ: slow noise along the road and across the map
   float lf = nz(vec2(v / 97.0, hw * 0.13 + float(kind) * 0.29)) * 0.6 + nz(wp / 61.0) * 0.4;
   float zone = smoothstep(0.2, 0.32, sw.g);
-  float W = clamp(tr * 0.7 + sw.r * 0.5 + zone * 0.35 + melt * 0.55 + (lf - 0.5) * 0.55 - fresh * 0.7, 0.0, 1.3);
+  // the same field without the crisp edge, broken up: wear round a crossing has no straight sides, only the paint does
+  float zoneS = sw.g * sw.g * (0.55 + 0.45 * nz(wp / 1.9));
+  float W = clamp(tr * 0.7 + sw.r * 0.5 + zoneS * 0.35 + melt * 0.55 + (lf - 0.5) * 0.55 - fresh * 0.7, 0.0, 1.3);
   float fwp = length(fwidth(wp));
   float near = 1.0 - smoothstep(0.03, 0.08, fwp);
   // damp dark-grey asphalt with frost and grit specks: worn-through, not black
@@ -327,7 +331,9 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     col *= vec3(1.02, 0.99, 0.95);
     // patchiness along the road: tracks come and go, bare bits in blotches, not stripes
     float ptc = smoothstep(0.4, 0.64, nz(vec2(ax * 0.08 + 3.0, v / 90.0)) * 0.5 + nz(wp / 31.0) * 0.3 + nz(wp / 7.0) * 0.2);
-    col = mix(col, vec3(0.42, 0.39, 0.35) * (0.9 + 0.2 * n3), trk * (0.2 + 0.4 * min(W, 1.0)) * (0.4 + 0.6 * ptc) * (1.0 - fresh * 0.6));
+    // High already draws slush in these ruts (roads.ts, uHiDetail): darken them less there, not twice
+    float trkK = 1.0 - 0.5 * uHiDetail;
+    col = mix(col, vec3(0.42, 0.39, 0.35) * (0.9 + 0.2 * n3), trk * trkK * (0.2 + 0.4 * min(W, 1.0)) * (0.4 + 0.6 * ptc) * (1.0 - fresh * 0.6));
     // dirty centre ridge between the lanes
     float cr = 0.0;
     if (kind <= 1) {
@@ -335,12 +341,13 @@ if (uStreetBox.w > 0.5 && kind != 4) {
       vec3 ridge = mix(vec3(0.6, 0.58, 0.55), slushC, 0.35 + 0.5 * melt) * (0.9 + 0.2 * nz(wp / 0.31));
       col = mix(col, ridge, cr * 0.75 * (1.0 - fresh));
     }
-    // worn through to asphalt: tracks first, then patches; bus bays / junctions / crossings / spring melt widen it
-    float bf = trk * (0.22 + 0.28 * min(W, 1.0)) + W * 0.15 + (sw.r + zone) * 0.38 + melt * 0.35 + ptc * 0.5;
+    // worn through to asphalt only in the busiest tyre tracks; junctions, braking zones, crossings, bus bays and
+    // the spring melt widen it. A midwinter street stays packed snow: no bare bands across the road
+    float bf = trk * (0.3 + 0.3 * min(W, 1.0)) * (0.5 + 0.5 * ptc) + W * 0.08 + (sw.r + zoneS) * 0.42 + melt * 0.45 + ptc * 0.1;
     // ragged outline: the detail noise breaks the edge up at two scales
     bf += (nz(wp / 0.6) - 0.5) * 0.2 + (nz(wp / 1.7) - 0.5) * 0.14;
     // a few irregular bare areas (~2 m) at junctions, braking zones, crossings and bus bays; none on back lanes
-    bf += (sw.r + zone) * 0.7 * smoothstep(0.42, 0.6, nz(wp / 17.0 + 1.3));
+    bf += (sw.r + zoneS) * 0.35 * smoothstep(0.45, 0.62, nz(wp / 17.0 + 1.3));
     bf -= max(0.0, 0.55 - tr) * 0.5;
     bf *= 1.0 - cr * 0.8;
     bf -= smoothstep(0.62, 0.86, abs(u)) * 0.5;
@@ -352,12 +359,12 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     float es = smoothstep(0.62, 0.74, eu) * (1.0 - smoothstep(0.8, 0.88, eu)) * (0.2 + 0.4 * melt + 0.25 * min(W, 1.0)) * (1.0 - fresh);
     col = mix(col, slushC, es);
     // glazed ice between the tracks
-    float iceM = smoothstep(0.6, 0.68, nz(wp / 6.0 + 0.37) * 0.7 + n3 * 0.3 + (iceA - 0.25) * 0.2 - melt * 0.15) * (1.0 - trk * 0.5) * (1.0 - smoothstep(0.55, 0.8, abs(u)));
+    float iceM = smoothstep(0.6, 0.68, nz(wp / 6.0) * 0.7 + n3 * 0.3 + (iceA - 0.25) * 0.2 - melt * 0.15) * (1.0 - trk * 0.5) * (1.0 - smoothstep(0.55, 0.8, abs(u)));
     col = mix(col, vec3(0.4, 0.46, 0.53) * (0.95 + 0.1 * n1), iceM * (0.25 + 0.35 * iceA));
     stIce = iceM * (0.5 + 0.5 * iceA);
-    // manhole covers, melted clear in a ring (main roads / streets)
+    // manhole covers, melted clear in a ring (main roads / streets in the village; none on the fell roads)
     float mh = 0.0, mhR = 0.0;
-    if (kind <= 1) {
+    if (kind <= 1 && inV > 0.5) {
       float cell = floor(v / 43.0);
       float h1 = hsh(vec2(cell * 1.7 + float(kind) * 13.0, hw * 3.1));
       if (h1 < 0.5) {
@@ -376,7 +383,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
       float bar = smoothstep(0.25 - aa, 0.25 + aa, abs(fract(ax / 1.0) - 0.5));
       float worn = smoothstep(0.35, 0.6, nz(wp / 1.7)) * (0.3 + 0.7 * max(bare, trk * 0.6));
       float zp = zm * bar * worn * (1.0 - fresh * 0.8);
-      bare = max(bare, zm * 0.35 * smoothstep(0.55, 0.7, nz(wp / 2.2)));
+      bare = max(bare, zoneS * 0.35 * smoothstep(0.55, 0.7, nz(wp / 2.2)));
       col = mix(col, vec3(0.8, 0.8, 0.76), zp * 0.55);
       stBare = zp * 0.3;
     }
@@ -386,7 +393,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     col = mix(col, vec3(0.1, 0.095, 0.09), step(0.001, mh) * min(1.0, mh * 1.2));
     stBare = max(stBare, bare);
     gro *= 1.0 - bare;
-    gritA = max(sw.r * 0.55, zone * 0.8) * (1.0 - bare * 0.6);
+    gritA = max(sw.r * 0.55, zoneS * 0.8) * (1.0 - bare * 0.6);
     // fresh snow over everything, faint tracks remain
     col = mix(col, vec3(0.8, 0.82, 0.86) * (0.95 + 0.1 * n3), fresh * (1.0 - 0.45 * trk) * 0.9);
   } else if (kind == 5) {
@@ -402,7 +409,6 @@ if (uStreetBox.w > 0.5 && kind != 4) {
   } else if (kind == 3) {
     // pavements / footpaths in the village: sanded, a bit trodden through in places
     // trodden, packed, a little grey; busier (darker, more grit) near venue doors, bus bays and junctions
-    float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(-1450.0, -1800.0)));
     float busy = clamp(0.35 + sw.b * 0.8 + sw.r * 0.5 + zone * 0.4, 0.0, 1.0) * inV;
     float mid = 1.0 - smoothstep(0.35, 0.8, abs(u) + (nf - 0.5) * 0.2);
     col = mix(col, vec3(0.5, 0.5, 0.52) * (0.92 + 0.16 * n3), (0.35 + 0.35 * busy) * mid * inV * (1.0 - fresh * 0.8));

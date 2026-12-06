@@ -56,3 +56,18 @@ export function toggleTag(picked: string[], nick: string): boolean {
   picked.push(nick);
   return true;
 }
+
+/**
+ * The chip Tab (dir 1) or Shift+Tab (dir -1) moves to from chip `from`, skipping disabled ones (a disabled button
+ * cannot take focus); -1 = the caption, when no enabled chip is left that way.
+ */
+export function chipStep(enabled: readonly boolean[], from: number, dir: 1 | -1): number {
+  for (let i = from + dir; i >= 0 && i < enabled.length; i += dir) if (enabled[i]) return i;
+  return -1;
+}
+
+/** Where focus goes when chip `at` has just been disabled: the next enabled chip, else the previous one, else the caption (-1). */
+export function chipRefuge(enabled: readonly boolean[], at: number): number {
+  const next = chipStep(enabled, at, 1);
+  return next >= 0 ? next : chipStep(enabled, at, -1);
+}

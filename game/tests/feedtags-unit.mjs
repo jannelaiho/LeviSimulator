@@ -20,7 +20,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { cleanTags, tagsToColumn, tagsFromColumn, postPush, readPostPush, FEED_TAG_MAX, postNotice, tagCandidates, toggleTag, TAG_PICK_MAX } = M;
-const { readFeedToken, rosterFor } = M;
+const { readFeedToken, rosterFor, chipStep, chipRefuge } = M;
 const { migrateFeed, LIST_SQL, postFromRow } = M;
 const { enqueue, pickBanner, takeBanner, postQuiet, tagTells, FEED_NOTIFY_GAP_MS, FEED_TAG_GAP_MS } = M;
 
@@ -199,6 +199,20 @@ ok(tagCandidates(crowd, 0, 0, "Me").length === TAG_PICK_MAX && TAG_PICK_MAX === 
   ok(toggleTag(picked, "A") && toggleTag(picked, "B") && toggleTag(picked, "C") && same(picked, ["A", "B", "C"]), "three tags pick");
   ok(!toggleTag(picked, "D") && same(picked, ["A", "B", "C"]), "a fourth is refused");
   ok(toggleTag(picked, "B") && same(picked, ["A", "C"]), "picking again unpicks");
+}
+
+// ---- Tab among the tag chips: disabled chips (three already picked) cannot take focus; -1 = the caption
+{
+  // six chips, 2, 3 and 5 picked: the rest are disabled
+  const en = [false, true, true, false, true, false];
+  ok(chipStep(en, 1, 1) === 2 && chipStep(en, 2, 1) === 4, "Tab skips a disabled chip to the next picked one");
+  ok(chipStep(en, 4, 1) === -1, "Tab past the last enabled chip goes to the caption, not a disabled chip");
+  ok(chipStep(en, 4, -1) === 2 && chipStep(en, 1, -1) === -1, "Shift+Tab skips back, and from the first enabled chip reaches the caption");
+  ok(chipStep([true, true], 0, 1) === 1 && chipStep([true, true], 1, 1) === -1, "with nothing disabled: chip to chip, then the caption");
+  // focus on chip 1, then 2, 3 and 4 picked: chip 1 is disabled under the focus
+  ok(chipRefuge([false, true, true, true, false, false], 0) === 1, "a focused chip disabled by a number key hands focus to the next enabled chip");
+  ok(chipRefuge([true, true, true, false, false, false], 5) === 2, "... or the previous one when none follows");
+  ok(chipRefuge([false, false], 0) === -1, "... or the caption when no chip can take it");
 }
 
 // ---- the banner queue

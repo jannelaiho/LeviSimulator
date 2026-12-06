@@ -12,7 +12,7 @@ import type { InteriorSystem } from "../interiors";
 import type { PointKind } from "../interiors/layout";
 import { markerCtx, markerMode } from "../ui/markers";
 import { interactionPoints, type InteractionPoint, type PointSources } from "./points";
-import { MARKS, selectMarks, tooFast, type MarkPick, type MarkView as SelView } from "./select";
+import { MARKS, riding, selectMarks, tooFast, type MarkPick, type MarkView as SelView } from "./select";
 import { MarkView, cellOf } from "./view";
 
 /** metres above the ground (outdoors) or the floor (indoors) the mark floats: just over a head */
@@ -62,8 +62,10 @@ export interface MarkSources {
   questMarks(out: Float32Array): number;
   /** a menu, the phone, a wheel or a board covers the game */
   covered(): boolean;
-  /** on a reindeer, a tour sled or a sled hill sled */
+  /** on a ridden reindeer or a sled hill sled */
   carried(): boolean;
+  /** on a husky, reindeer or aurora sled tour */
+  onTour(): boolean;
 }
 
 interface Slot {
@@ -203,7 +205,7 @@ export class Marks {
     if (markerCtx.hide || this.o.covered()) return "menu";
     if (s.blackout) return "blackout";
     const p = s.player;
-    if (p.mode === "lift" || p.mode === "crashed") return "riding";
+    if (riding(p.mode, this.o.onTour())) return "riding";
     if (tooFast(p.mode, p.speed, this.o.carried())) return "fast";
     return "";
   }

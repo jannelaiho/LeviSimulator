@@ -44,7 +44,8 @@ export default defineFeature(
           minigames: () => ctx.maybe("minigames") ?? null,
           questMarks: (out) => quests.shownMarks(out),
           covered: () => ctx.ui.overlayOpen() || wheels.isOpen,
-          carried: () => !!(ctx.maybe("ride")?.riding || ctx.maybe("tours")?.riding || ctx.maybe("sledHill")?.riding),
+          carried: () => !!(ctx.maybe("ride")?.riding || ctx.maybe("sledHill")?.riding),
+          onTour: () => !!ctx.maybe("tours")?.riding,
         },
         ctx.scene,
       );

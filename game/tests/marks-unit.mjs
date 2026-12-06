@@ -1,7 +1,7 @@
 // Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
 // range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
 // out where each thing's own E prompt starts (src/player/reach.ts), one mark where a quest giver already shows its
-// own, marks at the counter, not the hut, and hidden by speed only when carried, on skis or driving.
+// own, marks at the counter, not the hut, hidden for a whole tour, and by speed only when carried, on skis or driving.
 //   node tests/marks-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { build } from "esbuild";
 
@@ -18,7 +18,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { selectMarks, markStrength, tooFast, MARKS, interactionPoints, liftGate, R } = M;
+const { selectMarks, markStrength, tooFast, riding, MARKS, interactionPoints, liftGate, R } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -219,6 +219,13 @@ ok(!tooFast("walk", 7.8, false) && !tooFast("walk", 12, false), "on foot no spee
 ok(tooFast("walk", 7.8, true) && !tooFast("walk", 4, true), "carried (a reindeer, a tour sled, a sled) above 5.5 m/s hides them, a slow ride does not");
 ok(tooFast("ski", 6, false) && !tooFast("ski", 5, false) && tooFast("ski", -6, false), "on skis above 5.5 m/s hides them, either way along");
 ok(tooFast("drive", 3.5, false) && !tooFast("drive", 2, false), "at the wheel above 3 m/s hides them");
+
+// ---- a tour pins the player with no speed: hidden for the whole ride, not by speed
+ok(riding("walk", true) && !tooFast("walk", 0, false), "on a tour the marks hide though the pinned player reports no speed");
+ok(
+  riding("lift", false) && riding("crashed", false) && !riding("walk", false) && !riding("ski", false),
+  "a lift and a crash hide them; walking and skiing alone do not",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

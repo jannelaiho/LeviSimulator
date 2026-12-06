@@ -45,7 +45,6 @@ import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mous
 import { InteriorSystem } from "./interiors";
 import { CarryView } from "./player/carry";
 import { CrimeGlue } from "./player/crime";
-import { initSkiRob } from "./crime/skirob"; // (skirob) taking skis from NPCs (flag inside: SKIROB_ENABLED)
 import { ThrowGlue } from "./player/throwables"; // (throw) R: throw what you carry
 import { ActionKeys, promptFor, setViewYaw, touchTagsE, preferE } from "./player/actions"; // (interact) setViewYaw (touch3) touchTagsE / preferE
 import { focusE, current as currentAction, debugTargets } from "./player/actions"; // (prompt2)
@@ -113,13 +112,11 @@ import { SledHill } from "./sledhill"; // (sled) the sled hill: toboggans, snow 
 import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
 import { JOIN_ENABLED } from "./flags";
-import { initSitting } from "./player/sit"; // (sit)
 import { initNpcSitSync } from "./player/npcSitSync"; // (npcsit2)
 import { wxBindWorld } from "./weather/runtime"; // (wx)
 import { mountSeasonWx } from "./season/mount"; // (season) (wx)
 import { TUIKKU_ENABLED } from "./flags";
 import { mountTuikkuLife } from "./tuikku/life"; // (tuikku)
-import { ClimbGlue } from "./player/climb"; // (climb)
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy } from "./sim/climb"; // (climb)
 import { ThingsGlue } from "./things"; // (things)
@@ -364,9 +361,6 @@ async function main(): Promise<void> {
   crime.connectNet(net);
   crime.connectInteriors(interiors); // held weapons drawn indoors too
   host.provide("crime", crime);
-  initSkiRob({ npcs, getState: () => state }); // (skirob) no-op when SKIROB_ENABLED is false
-  initSitting({ world, getState: () => state, remotes: () => net.remotes.map.values() }); // (sit) benches / chairs outdoors (src/player/sit.ts)
-  const climbGlue = CLIMB_ENABLED ? new ClimbGlue({ world, npcs, getState: () => state, push: (c) => commands.push(c) }) : null; // (climb) tour bus / poliisi vans to climb, heat (src/player/climb.ts)
   // (throw) hold R to wind up, release to throw whatever you carry (src/player/throwables.ts)
   const throws = new ThrowGlue({ scene, world, npcs, avatar, interiors, crime, rig, commands, getState: () => state, toast: (text, kind = "info") => hud.toast({ text, kind }) });
   throws.connectNet(net);
@@ -1057,7 +1051,6 @@ async function main(): Promise<void> {
         ride?.steer(state, input); // (ride) on a reindeer the keys ask the reindeer
         join?.steer(input); // (join) on the bus / lying in the snow: no walking
         if (brushHeld()) input.brush = true;
-        climbGlue?.update(TICK); // (climb) bus / van tops for this step, an officer watching
         host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
         tours?.tick(state, TICK); // (tours) the active tour; pins the player to the sled

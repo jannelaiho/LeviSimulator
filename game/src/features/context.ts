@@ -155,6 +155,7 @@ export interface AppContext {
   readonly ui: UiServices;
   /** dev build or ?debug in the address: debug handles are published */
   readonly debugOn: boolean;
+  // state, push and toast are plain functions: pass them on without binding.
   /** the current sim state (replaced when a trip starts or loads, so never keep the object) */
   state(): SimState;
   push(c: Command): void;

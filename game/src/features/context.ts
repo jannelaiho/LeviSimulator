@@ -34,6 +34,8 @@ import type { Cards } from "../cards";
 import type { FootKnock } from "../props/footKnock";
 import type { Minigames } from "../minigames";
 import type { ToursGlue } from "../tours";
+import type { ReindeerRide } from "../player/reindeerRide";
+import type { SledHill } from "../sledhill";
 
 /**
  * Systems published by name. main.ts publishes the ones it still builds itself; a feature that returns a value
@@ -63,6 +65,8 @@ export interface Handles {
   footKnock: FootKnock | null;
   minigames: Minigames;
   tours: ToursGlue | null;
+  ride: ReindeerRide | null;
+  sledHill: SledHill | null;
 }
 
 /**

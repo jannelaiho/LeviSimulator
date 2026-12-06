@@ -62,6 +62,21 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
+/** carried (skis, a sled, a reindeer, a tour sled) faster than this, m/s, the marks would be noise */
+const FAST = 5.5;
+/** at the wheel faster than this, m/s, nothing outside is usable */
+const FAST_CAR = 3;
+
+/**
+ * Whether the player moves too fast for marks. On foot never, a sprint included: the player chose to run past.
+ * `carried` is a ride that keeps mode "walk" and sets the speed (a reindeer, a tour sled, a sled hill sled).
+ */
+export function tooFast(mode: string, speed: number, carried: boolean): boolean {
+  const v = Math.abs(speed);
+  if (mode === "drive") return v > FAST_CAR;
+  return (carried || mode === "ski") && v > FAST;
+}
+
 /**
  * Strength by distance: 0 within E reach (`fromReach` = metres from where the action measures, less its reach,
  * so 0 or below is in reach), 1 from `fadeIn` beyond it, back to 0 at `far` metres from the mark.

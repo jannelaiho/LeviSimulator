@@ -920,14 +920,7 @@ async function main(): Promise<void> {
         toast: (text, kind = "info") => hud.toast({ text, kind }),
         lastShot: () => phone.lastShot,
         closePhone: () => phone.close(),
-        openMenu: (title, sub, entries, line, onPick) => {
-          menuKind = null;
-          state.venueLine = line;
-          menu.open(title, sub, entries, onPick);
-          controls.unlock();
-          controls.enabled = false;
-        },
-        closeMenu: () => closeMenu(),
+        choice,
       })
     : null;
   if (tours) phone.toursApp = tours.phoneApp(); // (tours) Safaris app, before Kunniataulu

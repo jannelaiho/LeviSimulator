@@ -160,7 +160,12 @@ fl=""
 [ -n "$flaky" ] && fl="; flaky:$flaky"
 { echo; echo "$tests; $counts, total ${TOTAL} s, $WORKERS workers."; } >> "$SUM"
 if [ -n "$flaky" ]; then
-  { echo; echo "First (failed) run of the flaky tests:"; echo '```'; for n in $flaky; do grep -H -E "${V}FAIL " "$E2E_OUT/$n.try1.log" 2>/dev/null | sed "s|^$E2E_OUT/||" | cut -c1-320; done; echo '```'; } >> "$SUM"
+  # its FAIL lines; a first run that crashed or gave no verdict has none, so the end of its log instead
+  { echo; echo "First (failed) run of the flaky tests:"; echo '```'; for n in $flaky; do
+    t1=$E2E_OUT/$n.try1.log
+    if grep -q -E "${V}FAIL " "$t1" 2>/dev/null; then grep -H -E "${V}FAIL " "$t1" | sed "s|^$E2E_OUT/||" | cut -c1-320
+    else echo "$n.try1.log (no FAIL line; last lines):"; tail -n 12 "$t1" 2>/dev/null | cut -c1-300; fi
+  done; echo '```'; } >> "$SUM"
 fi
 if [ -n "$bad$crashed$mute$skipfail" ]; then
   fails=$(cd "$E2E_OUT" && { grep -H -E "${V}FAIL " $logs; for n in $skipfail; do grep -H -E "${V}FAIL " "$n.try1.log"; done; } 2>/dev/null | cut -c1-320)

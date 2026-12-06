@@ -149,6 +149,7 @@ try {
     check(!!(await until(P, () => window.__levi.choice.openKey === "soc:way", null, 2000)), "Ask the way opens its wheel");
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc from Ask the way with nobody in front of you closes the wheel");
+
     // ---- a venue without a walk-in interior (an old save): a bartending shift takes the counter's place and hands it back
     const barId = await P.evaluate(() => window.__levi.state.interior.id);
     await P.evaluate(() => window.__levi.interiors.exit());
@@ -213,7 +214,8 @@ try {
       4000,
     );
     check(!!main, `touch: the E button opens Pirjo's wheel (${e ? "button" : "key event"})`);
-    const hidden = await P.evaluate(() => [...document.querySelectorAll(".tc-e, .tc-jump")].every((b) => b.getBoundingClientRect().width === 0));
+    // they hide on the next touch update, a frame or two after the wheel opens
+    const hidden = await until(P, () => [...document.querySelectorAll(".tc-e, .tc-jump")].every((b) => b.getBoundingClientRect().width === 0), null, 2000);
     check(hidden, "touch: the touch buttons step aside");
     const i = main ? main.ids.indexOf("ask:black_run") : 0;
     await tap(i);

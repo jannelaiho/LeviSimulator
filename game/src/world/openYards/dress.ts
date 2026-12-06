@@ -321,6 +321,9 @@ class Dresser {
   private hits: number[] = [];
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
+  /** how far levelled() lowered the prop put last (m, 0 or less), and where that prop stands and reaches */
+  private lastSink = 0;
+  private lastPut = [0, 0, -1];
   private recent = new Map<string, number[]>();
   /** each prototype's horizontal reach from its origin (m) */
   private reach = new Map<Proto, number>();
@@ -467,7 +470,12 @@ class Dresser {
       },
       put: (p, x, z, yaw, o = {}) => {
         openYardStats.items.push(x, z, this.reachOf(p) * (o.s ?? 1));
-        k.put(p, x, z, yaw, o.dy !== undefined || o.layer === "bank" || knock ? o : { ...o, dy: this.sink(p, x, z, o.s ?? 1) });
+        const own = o.dy !== undefined || o.layer === "bank" || knock;
+        this.lastSink = own ? 0 : this.sink(p, x, z, o.s ?? 1);
+        this.lastPut[0] = x;
+        this.lastPut[1] = z;
+        this.lastPut[2] = this.reachOf(p) * (o.s ?? 1);
+        k.put(p, x, z, yaw, own ? o : { ...o, dy: this.lastSink });
       },
     };
   }
@@ -718,12 +726,17 @@ class Dresser {
       s = Math.sin(yaw);
     return [x + lx * c + lz * s, z - lx * s + lz * c];
   }
+  /** The prop put last was lowered this far (levelled()) and a solid at (x, z) is its: the solid's top comes down too. */
+  private sunkTop(x: number, z: number): number {
+    const [px, pz, r] = this.lastPut;
+    return Math.hypot(x - px, z - pz) <= r ? this.lastSink : 0;
+  }
   private box(x: number, z: number, hw: number, hd: number, yaw: number, h: number): void {
-    this.k.q.addBox(x, z, hw, hd, yaw, h);
+    this.k.q.addBox(x, z, hw, hd, yaw, h + this.sunkTop(x, z));
     this.hits.push(x, z, Math.hypot(hw, hd));
   }
   private circle(x: number, z: number, r: number, h: number): void {
-    this.k.q.addCircle(x, z, r, h);
+    this.k.q.addCircle(x, z, r, h + this.sunkTop(x, z));
     this.hits.push(x, z, r);
   }
   /** Ground a vignette took. Placers that run after load (the mölkky pitch) do not see the occupancy, so it is
@@ -1255,9 +1268,10 @@ class Dresser {
         if (this.kiosks.length >= 16) return false;
         const id = (this.kiosks.length / 2) % KIOSK_SIGNS.length;
         k.put(N.kioskProto(id + 11), x, z, yaw);
+        const sunk = this.lastSink; // the sign hangs on the kiosk, lowered with it
         this.box(x, z, 1.25, 1.05, yaw, 2.7);
         const [sx, sz] = this.at(x, z, yaw, 0, 1.06);
-        k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + 2.3, yaw);
+        k.sign("kiosk" + id, 1.9, 0.4, sx, sz, this.y(x, z) + sunk + 2.3, yaw);
         k.glow.add(...this.at(x, z, yaw, 0, 1.6), 3, 0.12);
         this.kiosks.push(x, z);
         this.mark(x, z, NEED.kiosk - 0.2);

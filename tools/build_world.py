@@ -503,6 +503,8 @@ def main():
     feats = {"lifts": lifts, "pistes": pistes, "buildings": buildings, "roads": roads, "venues": venues, "spawns": spawns}
     from build_lakes import lakes_from_osm  # frozen lakes (uses the height.bin written above)
     feats["lakes"] = lakes_from_osm(nodes, ways)
+    from augment_features import augment  # (audit) piste ref/lit, street names, lift refs, bus stops (keyed by id)
+    feats = augment(feats)
     (OUT / "features.json").write_text(json.dumps(feats, ensure_ascii=False, separators=(",", ":")))
     meta = {"size": SIZE, "heightGrid": GRID, "heightMin": round(hmin, 2), "heightMax": round(hmax, 2),
             "heightFile": "height.bin", "terrainTexture": "terrain.jpg", "forestMask": "forest.png",

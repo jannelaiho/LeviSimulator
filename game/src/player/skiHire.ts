@@ -71,6 +71,9 @@ export interface Hut {
 const QID = "skibuddy";
 const BRAND = "#13a3c9";
 const HUT_R = 5.2; // E reach from the hut centre
+/** metres from the hut centre to the counter's edge, and half the counter's width (hutGeometry) */
+const HUT_COUNTER_M = 1.5;
+const HUT_COUNTER_HALF = 2.2;
 const PHASES = ["prep", "drive", "wait", "hand", "leave"] as const;
 type Phase = (typeof PHASES)[number];
 
@@ -256,6 +259,158 @@ const POS = new THREE.Vector3();
 const HIT: XcHit = { trail: 0, seg: 0, u: 0, s: 0, tx: 0, tz: 0, hw: 0, uc: 0, wide: false, lit: false, lane: 0, curv: 0 };
 const now = () => performance.now();
 
+/**
+ * Where the rental huts stand: one at every main lift base and one at the cross-country start, on flat free ground
+ * clear of buildings, roads, lifts, tracks, props and doors. Makes each hut solid and keeps its counter's queue
+ * clear for what is placed later (world.keepClear). Deterministic: every player gets the same huts.
+ */
+export function placeHuts(w: GameWorld): Hut[] {
+  const huts: Hut[] = [];
+  const f = w.features;
+  const P = w.placement;
+  const half = w.meta.size / 2 - 80;
+  const lifts = f.lifts.filter((l) => l.points.length >= 2);
+  const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park" || p.type === "sled") && p.points.length >= 2);
+  const net = XC_ENABLED ? xcNet(f) : null;
+  const segD = (x: number, z: number, a: Pt, b: Pt): number => {
+    const ux = b[0] - a[0],
+      uz = b[1] - a[1];
+    const L = ux * ux + uz * uz || 1;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
+    return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t);
+  };
+  const inPoly = (x: number, z: number, pts: Pt[]): boolean => {
+    let c = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, zi] = pts[i],
+        [xj, zj] = pts[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  const used: Hut[] = [];
+  /** hard rules: never on buildings, roads, lift lines / stations, XC tracks, props or trees; never steep */
+  const hard = (x: number, z: number): boolean => {
+    if (Math.abs(x) > half || Math.abs(z) > half) return false;
+    if (P) {
+      if (P.nearBuilding(x, z, 6)) return false;
+      if (P.roadEdge(x, z) < 7) return false;
+      if (P.occHit(x, z, 4.6)) return false;
+      if (P.obstacleNear(x, z, 4.4)) return false;
+    }
+    if (w.isOnRoad(x, z)) return false;
+    if (w.keepClear.hit(x, z, 4)) return false;
+    POS.set(x, 0, z);
+    if (w.collide(POS, 4)) return false;
+    for (const l of lifts) {
+      for (let i = 1; i < l.points.length; i++) if (segD(x, z, l.points[i - 1], l.points[i]) < 10) return false;
+      for (const q of [l.points[0], l.points[l.points.length - 1]]) if (Math.hypot(x - q[0], z - q[1]) < 20) return false;
+    }
+    if (net && net.at(x, z, HIT, 5)) return false;
+    for (const u of used) if (Math.hypot(u.x - x, u.z - z) < 60) return false;
+    const h = (a: number, b: number) => w.heightAt(a, b);
+    const sx = Math.abs(h(x + 3.5, z) - h(x - 3.5, z)),
+      sz = Math.abs(h(x, z + 3.5) - h(x, z - 3.5));
+    if (Math.max(sx, sz) > 1.9) return false; // < ~15° across the hut
+    return true;
+  };
+  /** soft cost: on / near a piste, far from the lift bottom, slope */
+  const cost = (x: number, z: number, bx: number, bz: number, want: number): number => {
+    let c = Math.abs(Math.hypot(x - bx, z - bz) - want) * 1.2;
+    let pd = Infinity;
+    for (const p of downhill) {
+      if (p.area) {
+        if (p.points.length >= 3 && inPoly(x, z, p.points)) c += 70;
+        continue;
+      }
+      for (let i = 1; i < p.points.length; i++) pd = Math.min(pd, segD(x, z, p.points[i - 1], p.points[i]));
+    }
+    if (pd < 24) c += (24 - pd) * 6;
+    if (w.pisteAt(x, z)) c += 25;
+    const h = (a: number, b: number) => w.heightAt(a, b);
+    c += (Math.abs(h(x + 3, z) - h(x - 3, z)) + Math.abs(h(x, z + 3) - h(x, z - 3))) * 6;
+    return c;
+  };
+  const place = (bx: number, bz: number, name: string, xc: boolean, rings: number[], want: number, face?: Pt): void => {
+    let best: { x: number; z: number; c: number } | null = null;
+    for (const r of rings)
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2;
+        const x = bx + Math.cos(a) * r,
+          z = bz + Math.sin(a) * r;
+        if (!hard(x, z)) continue;
+        const c = cost(x, z, bx, bz, want);
+        if (!best || c < best.c) best = { x, z, c };
+      }
+    if (!best) {
+      console.info("[skis] no spot for", name);
+      return;
+    }
+    const fx = face ? face[0] : bx,
+      fz = face ? face[1] : bz;
+    const yaw = Math.atan2(fx - best.x, fz - best.z);
+    // sit on the lowest corner so nothing floats (the body reaches 1.3 m under the floor)
+    let y = Infinity;
+    for (const [cx, cz] of [
+      [-3, -1.2],
+      [3, -1.2],
+      [-3, 1.2],
+      [3, 1.2],
+    ]) {
+      const wx = best.x + Math.cos(yaw) * cx + Math.sin(yaw) * cz,
+        wz = best.z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
+      y = Math.min(y, w.heightAt(wx, wz));
+    }
+    const hut: Hut = { x: best.x, z: best.z, yaw, y, name, xc };
+    used.push(hut);
+    huts.push(hut);
+  };
+
+  // lift bases: clusters of chairlift / gondola bottom stations within 160 m
+  type Base = { x: number; z: number; names: string[]; gondola: boolean };
+  const bases: Base[] = [];
+  for (const l of lifts) {
+    if (l.type !== "gondola" && l.type !== "chair_lift") continue;
+    const [x, z] = l.points[0];
+    const b = bases.find((q) => Math.hypot(q.x - x, q.z - z) < 160);
+    if (b) {
+      b.names.push(l.name);
+      if (l.type === "gondola") b.gondola = true;
+    } else bases.push({ x, z, names: [l.name], gondola: l.type === "gondola" });
+  }
+  const front = f.spawns.find((s) => s.id === "frontslope");
+  for (const b of bases) {
+    const isFront = !!front && Math.hypot(front.x - b.x, front.z - b.z) < 160;
+    const label = isFront
+      ? "Front Slope"
+      : b.names.some((n) => /south|sunny/i.test(n))
+        ? "Levi South"
+        : b.names.some((n) => /west/i.test(n))
+          ? "Levi West"
+          : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
+    place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
+  }
+  // the cross-country start: next to the course start / kota
+  if (net) {
+    const st = net.course?.start ?? net.kota ?? net.boards[0] ?? null;
+    if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);
+  }
+  // solid: the player and the sim walk round it
+  for (const h of huts) {
+    P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
+    const rx = h.x + Math.cos(h.yaw) * 3.6,
+      rz = h.z - Math.sin(h.yaw) * 3.6;
+    P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
+    // the queue at the counter: decorations placed after this (src/season) leave it empty
+    w.keepClear.counter(h.x, h.z, h.yaw, HUT_COUNTER_M, HUT_COUNTER_HALF);
+  }
+  console.info(
+    "[skis] huts",
+    huts.map((h) => `${h.name} @ ${h.x.toFixed(0)},${h.z.toFixed(0)}`),
+  );
+  return huts;
+}
+
 export class SkiHire {
   readonly huts: Hut[] = [];
   private group = new THREE.Group();
@@ -274,7 +429,7 @@ export class SkiHire {
     this.group.name = "ski-huts";
     o.scene.add(this.group);
     this.riderLook = this.courierLook(1);
-    this.placeHuts();
+    this.huts.push(...placeHuts(o.world));
     this.buildHuts();
     for (let i = 0; i < this.huts.length; i++) {
       const l = makeLook(new Rng(900 + i * 17), "ski");
@@ -299,151 +454,6 @@ export class SkiHire {
     l.jacket.set(BRAND);
     l.hatType = 1;
     return l;
-  }
-
-  // ================================================================ huts: placement
-
-  private placeHuts(): void {
-    const w = this.o.world;
-    const f = w.features;
-    const P = w.placement;
-    const half = w.meta.size / 2 - 80;
-    const lifts = f.lifts.filter((l) => l.points.length >= 2);
-    const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park" || p.type === "sled") && p.points.length >= 2);
-    const net = XC_ENABLED ? xcNet(f) : null;
-    const segD = (x: number, z: number, a: Pt, b: Pt): number => {
-      const ux = b[0] - a[0],
-        uz = b[1] - a[1];
-      const L = ux * ux + uz * uz || 1;
-      const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
-      return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t);
-    };
-    const inPoly = (x: number, z: number, pts: Pt[]): boolean => {
-      let c = false;
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, zi] = pts[i],
-          [xj, zj] = pts[j];
-        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
-      }
-      return c;
-    };
-    const used: Hut[] = [];
-    /** hard rules: never on buildings, roads, lift lines / stations, XC tracks, props or trees; never steep */
-    const hard = (x: number, z: number): boolean => {
-      if (Math.abs(x) > half || Math.abs(z) > half) return false;
-      if (P) {
-        if (P.nearBuilding(x, z, 6)) return false;
-        if (P.roadEdge(x, z) < 7) return false;
-        if (P.occHit(x, z, 4.6)) return false;
-        if (P.obstacleNear(x, z, 4.4)) return false;
-      }
-      if (w.isOnRoad(x, z)) return false;
-      POS.set(x, 0, z);
-      if (w.collide(POS, 4)) return false;
-      for (const l of lifts) {
-        for (let i = 1; i < l.points.length; i++) if (segD(x, z, l.points[i - 1], l.points[i]) < 10) return false;
-        for (const q of [l.points[0], l.points[l.points.length - 1]]) if (Math.hypot(x - q[0], z - q[1]) < 20) return false;
-      }
-      if (net && net.at(x, z, HIT, 5)) return false;
-      for (const u of used) if (Math.hypot(u.x - x, u.z - z) < 60) return false;
-      const h = (a: number, b: number) => w.heightAt(a, b);
-      const sx = Math.abs(h(x + 3.5, z) - h(x - 3.5, z)),
-        sz = Math.abs(h(x, z + 3.5) - h(x, z - 3.5));
-      if (Math.max(sx, sz) > 1.9) return false; // < ~15° across the hut
-      return true;
-    };
-    /** soft cost: on / near a piste, far from the lift bottom, slope */
-    const cost = (x: number, z: number, bx: number, bz: number, want: number): number => {
-      let c = Math.abs(Math.hypot(x - bx, z - bz) - want) * 1.2;
-      let pd = Infinity;
-      for (const p of downhill) {
-        if (p.area) {
-          if (p.points.length >= 3 && inPoly(x, z, p.points)) c += 70;
-          continue;
-        }
-        for (let i = 1; i < p.points.length; i++) pd = Math.min(pd, segD(x, z, p.points[i - 1], p.points[i]));
-      }
-      if (pd < 24) c += (24 - pd) * 6;
-      if (w.pisteAt(x, z)) c += 25;
-      const h = (a: number, b: number) => w.heightAt(a, b);
-      c += (Math.abs(h(x + 3, z) - h(x - 3, z)) + Math.abs(h(x, z + 3) - h(x, z - 3))) * 6;
-      return c;
-    };
-    const place = (bx: number, bz: number, name: string, xc: boolean, rings: number[], want: number, face?: Pt): void => {
-      let best: { x: number; z: number; c: number } | null = null;
-      for (const r of rings)
-        for (let k = 0; k < 32; k++) {
-          const a = (k / 32) * Math.PI * 2;
-          const x = bx + Math.cos(a) * r,
-            z = bz + Math.sin(a) * r;
-          if (!hard(x, z)) continue;
-          const c = cost(x, z, bx, bz, want);
-          if (!best || c < best.c) best = { x, z, c };
-        }
-      if (!best) {
-        console.info("[skis] no spot for", name);
-        return;
-      }
-      const fx = face ? face[0] : bx,
-        fz = face ? face[1] : bz;
-      const yaw = Math.atan2(fx - best.x, fz - best.z);
-      // sit on the lowest corner so nothing floats (the body reaches 1.3 m under the floor)
-      let y = Infinity;
-      for (const [cx, cz] of [
-        [-3, -1.2],
-        [3, -1.2],
-        [-3, 1.2],
-        [3, 1.2],
-      ]) {
-        const wx = best.x + Math.cos(yaw) * cx + Math.sin(yaw) * cz,
-          wz = best.z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
-        y = Math.min(y, w.heightAt(wx, wz));
-      }
-      const hut: Hut = { x: best.x, z: best.z, yaw, y, name, xc };
-      used.push(hut);
-      this.huts.push(hut);
-    };
-
-    // lift bases: clusters of chairlift / gondola bottom stations within 160 m
-    type Base = { x: number; z: number; names: string[]; gondola: boolean };
-    const bases: Base[] = [];
-    for (const l of lifts) {
-      if (l.type !== "gondola" && l.type !== "chair_lift") continue;
-      const [x, z] = l.points[0];
-      const b = bases.find((q) => Math.hypot(q.x - x, q.z - z) < 160);
-      if (b) {
-        b.names.push(l.name);
-        if (l.type === "gondola") b.gondola = true;
-      } else bases.push({ x, z, names: [l.name], gondola: l.type === "gondola" });
-    }
-    const front = f.spawns.find((s) => s.id === "frontslope");
-    for (const b of bases) {
-      const isFront = !!front && Math.hypot(front.x - b.x, front.z - b.z) < 160;
-      const label = isFront
-        ? "Front Slope"
-        : b.names.some((n) => /south|sunny/i.test(n))
-          ? "Levi South"
-          : b.names.some((n) => /west/i.test(n))
-            ? "Levi West"
-            : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
-      place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
-    }
-    // the cross-country start: next to the course start / kota
-    if (net) {
-      const st = net.course?.start ?? net.kota ?? net.boards[0] ?? null;
-      if (st) place(st.x, st.z, "SkiBuddy hut · XC start (latu)", true, [16, 22, 28, 36, 46, 58, 72], 24, [st.x, st.z]);
-    }
-    // solid: the player and the sim walk round it
-    for (const h of this.huts) {
-      P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
-      const rx = h.x + Math.cos(h.yaw) * 3.6,
-        rz = h.z - Math.sin(h.yaw) * 3.6;
-      P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
-    }
-    console.info(
-      "[skis] huts",
-      this.huts.map((h) => `${h.name} @ ${h.x.toFixed(0)},${h.z.toFixed(0)}`),
-    );
   }
 
   private buildHuts(): void {

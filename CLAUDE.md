@@ -90,7 +90,7 @@ Run from `game/`:
 npx tsc --noEmit -p .        # the client
 npx tsc -p worker --noEmit   # the Worker
 npm run build
-for t in tests/*-unit.mjs; do node "$t" || exit 1; done
+npm run test:unit            # every tests/*-unit.mjs, no browser
 ```
 
 Then the end-to-end tests, which play the built game in a browser against a local server. The `e2e` skill has
@@ -110,6 +110,8 @@ looks, run one browser per script and at most a few scripts at a time, and alway
 Prove logic with a unit test where that shows the same thing.
 
 ## What a pull request must say
+
+The pull request template (`.github/pull_request_template.md`) has these headings; fill in every one.
 
 - What changed, in plain language a player would understand.
 - What you ran: the checks above, which e2e tests, and their results.

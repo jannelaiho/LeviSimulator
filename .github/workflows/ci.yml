@@ -1,6 +1,6 @@
 name: CI
 
-# Type-checks and builds the game and the Worker. Never deploys.
+# Type-checks and builds the game and the Worker and runs the unit tests. Never deploys.
 # Second job: a Dependabot pull request with only patch / minor updates is squash-merged once the build has passed
 # on it. Majors and three.js are labelled and left for a person. (The end-to-end suite, game/tests/e2e, runs by hand
 # on a developer machine before a release: it needs a GPU to run at real speed.)
@@ -34,6 +34,8 @@ jobs:
         run: npx tsc -p worker
       - name: Type-check and build the game
         run: npm run build
+      - name: Unit tests
+        run: npm run test:unit
 
   # Merges Dependabot's own patch / minor pull requests after the build above passed on the same commit.
   # Safe on the pull_request event: this job never checks out or runs repository code, it only reads the pull

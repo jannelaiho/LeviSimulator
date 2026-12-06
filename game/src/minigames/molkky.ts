@@ -23,7 +23,19 @@ import { clamp, gauss, mgPanel, pickR, TAU, type MgCtx, type Minigame } from "./
 import { aimMul } from "../sim/progress"; // (profiles) Mölkky skill
 import { addThinPole } from "../world/thinSolids"; // (solid2) sign post + fire basket block a walker
 import { pitchGround } from "./molkkyGround";
-import { findPitch, inField, LINE_DIST, onPitch, type PitchGround, restSpot, signSpot, slideDistance } from "./molkkyPitch";
+import {
+  findPitch,
+  inField,
+  LINE_DIST,
+  type PitchGround,
+  restSpot,
+  signSpot,
+  slideDistance,
+  STICK_BOUNCE,
+  STICK_SETTLE,
+  STICK_STOP,
+  stickStep,
+} from "./molkkyPitch";
 
 /** formation rows, front (nearest the thrower) to back */
 const ROWS = [
@@ -41,7 +53,7 @@ const PIN_CLEAR_R = 0.1;
 const STICK_R = 0.06;
 const STICK_LOW_M = 1.6;
 /** What is left of the mölkky's speed when it glances back off something solid in the air. */
-const STICK_BOUNCE = 0.25;
+const STICK_BOUNCE_KEEP = 0.25;
 const STICK_L = 0.24;
 const G = 9.81;
 const DRAG = 0.01;
@@ -595,12 +607,23 @@ export class Molkky implements Minigame {
         v.y -= G * H;
       }
       const nx = p.x + v.x * H,
-        nz = p.z + v.z * H;
-      if ((v.x !== 0 || v.z !== 0) && this.stickStopped(p.x, p.z, nx, nz, p.y - w.heightAt(nx, nz))) {
-        // in the air it glances back off; on the snow it stops against it
-        const k = this.landed ? 0 : -STICK_BOUNCE;
-        v.x *= k;
-        v.z *= k;
+        nz = p.z + v.z * H,
+        ny = p.y + v.y * H;
+      const st = this.site!;
+      const what = stickStep(st, p.x, p.z, p.y - w.heightAt(p.x, p.z), nx, nz, ny - w.heightAt(nx, nz), this.landed, STICK_LOW_M, this.stickFree);
+      if (what === STICK_SETTLE) {
+        if (restSpot(nx, nz, this.stickFree, REST)) {
+          p.x = REST.x;
+          p.z = REST.z;
+        }
+        p.y = w.heightAt(p.x, p.z);
+        v.set(0, 0, 0);
+      } else if (what === STICK_BOUNCE) {
+        v.x *= -STICK_BOUNCE_KEEP;
+        v.z *= -STICK_BOUNCE_KEEP;
+      } else if (what === STICK_STOP) {
+        v.x = 0;
+        v.z = 0;
       } else {
         p.x = nx;
         p.z = nz;
@@ -642,15 +665,8 @@ export class Molkky implements Minigame {
     this.stick.rotation.x = this.landed ? 0 : this.spin;
   }
 
-  /**
-   * Does the mölkky moving from (px, pz) to (nx, nz), `above` m over the ground, run into something? Low enough it
-   * meets anything solid; sliding on the snow, the pitch's edge stops it too, so it never ends up out of reach.
-   */
-  private stickStopped(px: number, pz: number, nx: number, nz: number, above: number): boolean {
-    if (above < STICK_LOW_M && !this.live.free(nx, nz, STICK_R)) return true;
-    const st = this.site!;
-    return this.landed && onPitch(st, px, pz) && !onPitch(st, nx, nz);
-  }
+  /** the mölkky fits here */
+  private readonly stickFree = (x: number, z: number): boolean => this.live.free(x, z, STICK_R);
 
   /** a knocked pin may slide on to here: still in the field */
   private readonly pinInField = (x: number, z: number): boolean => inField(this.site!, x, z);

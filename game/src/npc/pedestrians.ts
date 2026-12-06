@@ -1506,6 +1506,17 @@ export class Pedestrians {
     p.active = true;
     return p;
   }
+  /** debug / tests: the nearest plain walker to (x, z), for a test to walk into somebody */
+  nearestWalker(x: number, z: number): Ped | null {
+    let best: Ped | null = null,
+      bd = Number.POSITIVE_INFINITY;
+    for (const p of this.peds) {
+      if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d < bd) (bd = d), (best = p);
+    }
+    return best;
+  }
   /** debug / tests: a walker (the farthest from the player) is put straight onto a slot of `seat` */
   plantSitter(seat: Parameters<Sitters["plant"]>[2], i = -1, act?: Parameters<Sitters["plant"]>[4], dur?: number): string | null {
     const c = this.lastCtx;

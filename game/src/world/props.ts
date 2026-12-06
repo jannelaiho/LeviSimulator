@@ -10,7 +10,8 @@ import type { DoorInfo, Town } from "./town";
 import { VILLAGE } from "./town";
 import { GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
 import { C, Chunked, MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
-import { STREET_NAMES, buildSignAtlas, type SignAtlas } from "./signs";
+import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs";
+import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns"; // (audit)
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
@@ -583,7 +584,7 @@ export class Props {
     this.signB = new Chunked(NEAR_CHUNK, half, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.flameB = new Chunked(CHUNK, half, false, true);
-    this.atlas = buildSignAtlas();
+    this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE)); // (audit) + real street / direction / piste / lift labels
     this.mapB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
     this.pinB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
     this.smView = slopeMapView(hf, f); // (slopemap)
@@ -598,6 +599,7 @@ export class Props {
     this.square = this.placeSquare();
     this.placeBusStops();
     this.placeLiftBases();
+    this.placeLeviBlackBanner(); // (audit)
     this.placeVenueDressing();
     this.placeParking();
     this.placeSnowbanks();
@@ -914,6 +916,98 @@ export class Props {
     this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c; void s;
   }
+  /** (audit) A direction finger board on a post: the label quad turned so its right end (with a pointed tip in the board
+   * colour) points at the target (tx, tz). Text reads left to right from the side the arrow points to the right. */
+  private fingerBoard(label: string, brown: boolean, x: number, z: number, y: number, tx: number, tz: number): void {
+    const l = Math.hypot(tx - x, tz - z) || 1;
+    const ux = (tx - x) / l, uz = (tz - z) / l;
+    const yaw = Math.atan2(-uz, ux); // local +x -> (cos yaw, -sin yaw) = towards the target
+    const w = 1.7, h = 0.35, ox = w / 2 + 0.05; // board centred off the post, towards the target
+    const cx = x + ux * ox, cz = z + uz * ox;
+    this.signQuad(labelKey.dir(label), w, h, cx, cz, y, yaw);
+    const col = C(brown ? "#6b3a1e" : "#1a4ea8");
+    const tip = h / Math.SQRT2;
+    this.solid.at(cx, cz).add(new Proto([{ geo: new THREE.BoxGeometry(tip, tip, 0.06).rotateZ(Math.PI / 4).scale(0.6, 1, 1).translate(w / 2, 0, 0), color: col }]), place(cx, y, cz, yaw, 1, 1, 1, this.m));
+  }
+
+  // ---------------------------------------------------------------- (audit) real ski-bus stops and taxi stands (OSM)
+  private placeRealBusStops(): void {
+    const kinds = new Set(["main", "street", "service"]);
+    for (const st of this.f.busStops ?? []) {
+      if (/^Hissitie [IL]$/.test(st.name)) continue; // OSM: "virtual stops, not marked on the ground"
+      // nearest road segment: direction and the side the stop node is on
+      let best: { d: number; x: number; z: number; dx: number; dz: number; w: number; side: number } | null = null;
+      for (const road of this.f.roads) {
+        if (!kinds.has(road.kind)) continue;
+        for (let i = 0; i + 1 < road.points.length; i++) {
+          const [ax, az] = road.points[i], [bx, bz] = road.points[i + 1];
+          const L = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / L, dz = (bz - az) / L;
+          const t = Math.max(0, Math.min(L, (st.x - ax) * dx + (st.z - az) * dz));
+          const cx = ax + dx * t, cz = az + dz * t, d = Math.hypot(st.x - cx, st.z - cz);
+          if (!best || d < best.d) best = { d, x: cx, z: cz, dx, dz, w: road.width, side: (st.x - cx) * -dz + (st.z - cz) * dx >= 0 ? 1 : -1 };
+        }
+      }
+      if (!best || best.d > 30) continue;
+      const { dx, dz, w } = best;
+      const nx = -dz * best.side, nz = dx * best.side;
+      const yaw = Math.atan2(-nx, -nz); // open side / sign face towards the road
+      let placedShelter = false;
+      if (st.shelter) {
+        for (const slide of [0, 4, -4, 8, -8]) {
+          const x = best.x + dx * slide, z = best.z + dz * slide;
+          const sx = x + nx * (w / 2 + 3.2), sz = z + nz * (w / 2 + 3.2);
+          if (!this.free(sx, sz, 2.2, 0.6, true)) continue;
+          this.busShelterAt(sx, sz, yaw);
+          this.occ.add(x + nx * (w / 2 + 1), z + nz * (w / 2 + 1), 4.0);
+          placedShelter = true;
+          break;
+        }
+      }
+      // the stop sign on a pole by the kerb
+      const px = best.x + nx * (w / 2 + 1.0) + dx * 2.6, pz = best.z + nz * (w / 2 + 1.0) + dz * 2.6;
+      if (!placedShelter && !this.free(px, pz, 0.4, 0.2, true)) continue;
+      this.kBegin(px, pz);
+      this.put(P.pole(2.9), px, pz, 0);
+      this.signQuad("bus", 0.55, 0.55, px, pz, this.y(px, pz) + 2.6, yaw);
+      this.kEnd("sign", 0.25);
+      this.occ.add(px, pz, 0.6);
+      this.count("busStops");
+    }
+    for (const tx of this.f.taxiStands ?? []) {
+      for (const [ox, oz] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2], [3, 3], [-3, -3]]) {
+        const x = tx.x + ox, z = tx.z + oz;
+        if (!this.free(x, z, 0.4, 0.3, true)) continue;
+        const rd = this.q.nearestRoad(x, z);
+        const yaw = rd ? Math.atan2(rd.dz, -rd.dx) + Math.PI / 2 : 0;
+        this.kBegin(x, z);
+        this.put(P.pole(2.9), x, z, 0);
+        this.signQuad(labelKey.taxi, 0.6, 0.6, x, z, this.y(x, z) + 2.55, yaw);
+        this.kEnd("sign", 0.25);
+        this.occ.add(x, z, 0.6);
+        this.count("taxiSigns");
+        break;
+      }
+    }
+  }
+
+  /** A glass bus shelter at (sx, sz), open side facing yaw (shared by the procedural and the real stops). */
+  private busShelterAt(sx: number, sz: number, yaw: number): void {
+    this.put(P.busShelter, sx, sz, yaw, { builder: this.far });
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const box2 = (lx: number, lz: number, hw: number, hd: number, h?: number) => this.q.addBox(sx + lx * c + lz * s, sz - lx * s + lz * c, hw, hd, yaw, h);
+    box2(0, -0.7, 1.64, 0.06, 2.45);
+    box2(-1.6, -0.05, 0.06, 0.7, 2.45);
+    box2(1.64, -0.05, 0.06, 0.6, 2.45);
+    box2(0, -0.42, 1.2, 0.21, 0.5);
+    this.q.addTop(sx, sz, 1.8, 0.9, yaw, 2.55, 5);
+    for (const lx of [-1.6, 1.6]) addThinPole(sx + lx * c + 0.7 * s, sz - lx * s + 0.7 * c, 0.05, undefined, true);
+    addSeat(`bus:${Math.round(sx)}:${Math.round(sz)}`, sx - 0.47 * s, sz - 0.47 * c, this.y(sx, sz), yaw + Math.PI, 0.49, 2.4); // (sit) the ski-bus line stops at "bus:" seats
+    this.glowB.at(sx, sz).add(new Proto([{ geo: box(0.05, 1.5, 1.1, 1.64, 1.2, -0.05), color: C("#d9e6f0") }]), place(sx, this.y(sx, sz), sz, yaw, 1, 1, 1, this.m));
+    this.glow.add(sx, sz, 5, 0.35);
+    this.occ.add(sx, sz, 2.6);
+    this.avoid.push(sx, sz, 4);
+  }
+
   /** (slopemap) Slope map face (3.0 x 2.1 m, front faces +z of the prop frame) + this board's own "you are here" pin. */
   private slopeMapBoard(x: number, z: number, y: number, yaw: number, wx: number, wz: number): void {
     const w = 3.0, h = 2.1, vb = 1 - SM_BOARD_H / SM_H;
@@ -1122,6 +1216,7 @@ export class Props {
 
   // ---------------------------------------------------------------- bus stops on the main road
   private placeBusStops(): void {
+    if (this.f.busStops?.length) { this.placeRealBusStops(); return; } // (audit) real stops from OSM; old data: the procedural ones
     const r = rng(11);
     let n = 0;
     this.f.roads.forEach((road) => {
@@ -1219,7 +1314,33 @@ export class Props {
         this.occ.add(mx, mz, 2.2);
         this.count("trailMaps");
       }
+      // (audit) the OSM numbers of the runs this lift serves (its top station), in their colours; the lift's official ref
+      const served = servedPistes(lift, this.f.pistes);
+      served.forEach(({ p }, k) => {
+        const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5), pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
+        if (!this.free(px, pz, 0.4, 0.3, true)) return;
+        this.kBegin(px, pz);
+        this.put(P.pole(2.4), px, pz, 0);
+        this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.55, 0.55, px, pz, this.y(px, pz) + 2.15, yawDown);
+        this.kEnd("sign", 0.25);
+        this.occ.add(px, pz, 0.5);
+        this.count("pisteSigns");
+      });
+      const lt = liftText(lift);
+      if (lt) {
+        const px = bx - dx * (q0 + depth + 3) - sx * (halfW + 4), pz = bz - dz * (q0 + depth + 3) - sz * (halfW + 4);
+        if (this.free(px, pz, 0.5, 0.4, true)) {
+          this.kBegin(px, pz);
+          this.put(P.pole(2.9), px, pz, 0);
+          this.signQuad(labelKey.lift(lt), 1.7, 0.35, px, pz, this.y(px, pz) + 2.6, yawDown);
+          this.kEnd("sign", 0.25);
+          this.occ.add(px, pz, 0.6);
+          this.count("liftSigns");
+        }
+      }
+      if (served.length) this.placeTopPisteSigns(lift, served);
       for (const [k, col] of (["green", "blue", "red"] as const).entries()) {
+        if (served.length) break; // (audit) real numbers above; generic ones only for lifts without OSM refs
         if (!big && k > 0) break;
         const px = bx - dx * (q0 + 2 + k * 3) - sx * (halfW + 2.5), pz = bz - dz * (q0 + 2 + k * 3) - sz * (halfW + 2.5);
         if (!this.free(px, pz, 0.4, 0.3, true)) continue;
@@ -1280,6 +1401,59 @@ export class Props {
       // --- slow-zone banners where pistes arrive at this base
       if (big) this.placeSlowBanners(lift);
     }
+  }
+
+  /** (audit) Piste number signs where the served runs leave the lift's top station, ~18 m down each run, to its side. */
+  private placeTopPisteSigns(lift: LiftData, served: { p: PisteData; end: [number, number] }[]): void {
+    for (const { p, end } of served) {
+      const pts = Math.hypot(p.points[0][0] - end[0], p.points[0][1] - end[1]) < 1 ? p.points : p.points.slice().reverse();
+      let done = false;
+      walkPolyline(pts, 1000, 18, (x, z, dx, dz) => {
+        if (done) return;
+        done = true;
+        for (const side of [1, -1]) {
+          const px = x - dz * side * 9, pz = z + dx * side * 9;
+          if (!this.free(px, pz, 0.4, 0.3, true)) continue;
+          const yaw = Math.atan2(-dx, -dz); // facing skiers coming from the lift (uphill)
+          this.kBegin(px, pz);
+          this.put(P.pole(2.4), px, pz, 0);
+          this.signQuad(labelKey.piste(pisteRef(p), pisteColor(p)), 0.6, 0.6, px, pz, this.y(px, pz) + 2.15, yaw);
+          this.kEnd("sign", 0.25);
+          this.occ.add(px, pz, 0.5);
+          this.count("pisteSigns");
+          break;
+        }
+      });
+    }
+    void lift;
+  }
+
+  /** (audit) Start banner over the top of G.2 Levi Black (the World Cup slalom slope); parody wording, no logos. */
+  private placeLeviBlackBanner(): void {
+    const g2 = this.f.pistes.filter((p) => p.ref === "G.2" && !p.area && p.points.length >= 2);
+    let top: { x: number; z: number; y: number; p: PisteData; first: boolean } | null = null;
+    for (const p of g2) for (const [i, pt] of [[0, p.points[0]], [1, p.points[p.points.length - 1]]] as const) {
+      const y = this.y(pt[0], pt[1]);
+      if (!top || y > top.y) top = { x: pt[0], z: pt[1], y, p, first: i === 0 };
+    }
+    if (!top) return;
+    const pts = top.first ? top.p.points : top.p.points.slice().reverse();
+    let done = false;
+    walkPolyline(pts, 1000, 25, (x, z, dx, dz) => {
+      if (done) return;
+      done = true;
+      const yaw = Math.atan2(dx, dz); // faces down the slope (towards the cameras); double-sided
+      const hw = 5.2, c = Math.cos(yaw), s = Math.sin(yaw);
+      const gy = this.y(x, z);
+      for (const k of [-hw, hw]) {
+        const px = x + c * k, pz = z - s * k;
+        this.put(P.pole(4.2, 0.07, C("#222")), px, pz, 0);
+        thinPoles.push(px, pz, 0.08);
+      }
+      this.signQuad(labelKey.banner, 2 * hw - 0.2, 1.6, x, z, gy + 3.4, yaw);
+      this.occ.add(x, z, hw + 1);
+      this.count("startBanners");
+    });
   }
 
   private placeSlowBanners(lift: LiftData): void {
@@ -1714,14 +1888,22 @@ export class Props {
       const dx = (x1 - x0) / l, dz = (z1 - z0) / l;
       const off = road.width / 2 + 1.3;
       const px = x0 + dx * 6 - dz * off, pz = z0 + dz * 6 + dx * off;
+      if (road.kind === "street" && this.f.busStops && !road.name) return; // (audit) unnamed way: no name post
       if (!this.free(px, pz, 0.4, 0.4)) return;
       const yaw = Math.atan2(dz, -dx) + Math.PI / 2; // board parallel to the road
       const gy = this.y(px, pz);
       this.kBegin(px, pz);
       this.put(P.pole(3.0, 0.045), px, pz, 0);
       if (road.kind === "street") {
-        this.signQuad("street" + (ri % STREET_NAMES.length), 1.5, 0.31, px, pz, gy + 2.75, yaw);
+        // (audit) the street's real OSM name (old data without names: the generic list)
+        if (this.f.busStops) { if (road.name) this.signQuad(labelKey.street(road.name), 1.5, 0.31, px, pz, gy + 2.75, yaw); }
+        else this.signQuad("street" + (ri % STREET_NAMES.length), 1.5, 0.31, px, pz, gy + 2.75, yaw);
         this.count("streetSigns");
+      } else if (this.f.busStops) {
+        // (audit) finger boards pointing at real targets, straight-line distances (src/world/realSigns.ts)
+        void dirN;
+        dirBoards(x0, z0, ri).forEach((bd, j) => this.fingerBoard(bd.label, bd.brown, px, pz, gy + 2.75 - j * 0.45, bd.tx, bd.tz));
+        this.count("directionSigns");
       } else {
         const k = dirN++ % 6;
         this.signQuad("dir" + k, 1.7, 0.35, px, pz, gy + 2.75, yaw + 0.25);

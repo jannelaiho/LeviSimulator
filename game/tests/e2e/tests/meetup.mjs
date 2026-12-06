@@ -1,5 +1,5 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
-//  - B invites A, A says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
+//  - B invites A, A (at the wheel, where K is also the radio) says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
 //    while, also after reloading, and B's "meet me here" ping puts no taxi / beam line on A's screen;
 //  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam; the first B asks, the second B
 //    beams B next to A for €60;
@@ -104,7 +104,17 @@ try {
   check(await remoteNear(B, idA, HOTEL, 30), "B sees A at the hotel");
   check(await remoteNear(A, idB, FAR, 30), "A sees B across the village");
 
-  // ---- B invites A, A declines
+  // ---- B invites A while A sits at the wheel, where K is also the car radio: A declines
+  await A.evaluate(() => {
+    const L = window.__levi,
+      p = L.state.player;
+    L.commands.push({ type: "drive", cmd: { a: "enterNpc", kind: "car", x: p.x + 3, z: p.z, yaw: p.yaw, color: "#2e8cc0" } });
+  });
+  check(
+    !!(await until(A, () => window.__levi.state.player.mode === "drive" && window.__leviRadio.inCab(window.__levi.state), null, 10000)),
+    "A sits in a car with a radio",
+  );
+  const vol0 = await A.evaluate(() => window.__leviRadio.pref.vol);
   await B.evaluate((to) => {
     const p = window.__levi.state.player;
     window.__levi.social.offer("meet", p.x, p.z, "", { label: "Meet on the street", to });
@@ -115,6 +125,10 @@ try {
   await key(A, "KeyK");
   await A.keyboard.up("ShiftLeft");
   check(!!(await until(B, () => window.__toasts.some((t) => /can't right now/.test(t)), null, 10000)), "A's Shift+K: B hears 'can't right now'");
+  const vol1 = await A.evaluate(() => window.__leviRadio.pref.vol);
+  check(vol1 === vol0, `the invite took K, the radio did not (volume ${vol0} -> ${vol1})`);
+  await A.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
+  check(!!(await until(A, () => window.__levi.state.player.mode !== "drive", null, 8000)), "A gets out of the car");
   // a muted player's "meet me here" ping reaches the chat but puts no taxi / beam line on A's screen
   await B.evaluate(() => {
     const p = window.__levi.state.player;

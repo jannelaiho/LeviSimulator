@@ -728,6 +728,7 @@ export class Props {
   private flameTime = { value: 0 };
   private chunks: PropChunk[] = [];
   private xmas: THREE.Points | null = null;
+  private xmasMat: THREE.PointsMaterial | null = null;
 
   private solid: Chunked; // small props: hidden beyond NEAR_RANGE
   private far: Chunked; // big props: hidden beyond FAR_RANGE
@@ -737,6 +738,10 @@ export class Props {
   private flameB: Chunked;
   /** the open-area dressing's snow and props on low graphics (null: they go in with the other props) */
   private yardB: Chunked | null;
+  /** on low graphics, the dressing's kiosk signs, glow and bulb strings, drawn as near as its props */
+  private yardSignB: Chunked | null;
+  private yardGlowB: Chunked | null;
+  private yardBulbs: Map<number, { pos: number[]; col: number[] }> | null;
   private flagB: Chunked; // (flags) station flag cloth: textured, aExtra = pole base + yaw for the flutter shader
   private flagMat!: THREE.MeshLambertMaterial;
   /** Occupied circles (also used by yards.ts so yard dressing keeps clear of props). */
@@ -772,6 +777,9 @@ export class Props {
     this.signB = new Chunked(NEAR_CHUNK, half, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
     this.yardB = YARDS_ENABLED && BUDGET.on ? new Chunked(YARD_CHUNK, half) : null;
+    this.yardSignB = this.yardB ? new Chunked(YARD_CHUNK, half, true) : null;
+    this.yardGlowB = this.yardB ? new Chunked(YARD_CHUNK, half) : null;
+    this.yardBulbs = this.yardB ? new Map() : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE)); // (audit) + real street / direction / piste / lift labels
     this.mapB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
@@ -821,6 +829,7 @@ export class Props {
   /** (yards) the placement internals src/world/openYards/dress.ts needs (called before build()) */
   private yardKit(dressing = false): YardKit {
     const yardB = dressing ? this.yardB : null;
+    const yardGlow = dressing ? this.yardGlowB : null;
     return {
       hf: this.hf,
       f: this.f,
@@ -840,9 +849,10 @@ export class Props {
           s: o.s,
           dy: o.dy,
           // banks stay in "snowbanks": the bank field (snowBanks.ts) the sim walks on is read from those meshes
-          builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? this.glowB : (yardB ?? undefined),
+          builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? (yardGlow ?? this.glowB) : (yardB ?? undefined),
         }),
-      sign: (name, w, h, x, z, y, yaw) => this.signQuad(name, w, h, x, z, y, yaw, false), // (yards) kiosk signs
+      sign: (name, w, h, x, z, y, yaw) =>
+        this.signQuad(name, w, h, x, z, y, yaw, false, dressing && this.yardSignB && this.yardB ? { sign: this.yardSignB, solid: this.yardB } : undefined),
       kBegin: (x, z) => this.kBegin(x, z),
       kEnd: (kind, r, yaw, hw) => this.kEnd(kind, r, yaw, hw),
       takeable: (kind, obs) => {
@@ -850,7 +860,7 @@ export class Props {
       },
       takeRack: () => this.takeRack(),
       fire: (x, z, seed) => this.fire(x, z, "basket", seed, false),
-      lights: (a, b, warm) => this.xmasString(a, b, 0.38, warm ? WARM : MULTI, 0.22),
+      lights: (a, b, warm) => this.xmasString(a, b, 0.38, warm ? WARM : MULTI, 0.22, dressing),
       count: (name, n) => this.count(name, n),
       P: {
         bench: P.benchSnow,
@@ -1182,17 +1192,27 @@ export class Props {
     b.add(p, place(x, this.y(x, z) + (opts.dy ?? 0), z, yaw, s, s, s, this.m), null, opts.paint ?? null, opts.extra);
   }
   /** Double-sided textured sign quad (front faces +z of the prop frame). */
-  private signQuad(name: string, w: number, h: number, x: number, z: number, y: number, yaw: number, doubleSided = true): void {
+  private signQuad(
+    name: string,
+    w: number,
+    h: number,
+    x: number,
+    z: number,
+    y: number,
+    yaw: number,
+    doubleSided = true,
+    into?: { sign: Chunked; solid: Chunked },
+  ): void {
     const rect = this.atlas.rect[name];
     if (!rect) return;
-    const b = this.signB.at(x, z);
+    const b = (into?.sign ?? this.signB).at(x, z);
     const c = Math.cos(yaw),
       s = Math.sin(yaw);
     // front, nudged forward
     b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
     if (doubleSided) b.add(new Proto([{ geo: atlasQuad(w, h, rect, 0, 0, 0.035, Math.PI), color: C("#ffffff") }], true), place(x, y, z, yaw, 1, 1, 1, this.m));
     // thin backing board
-    this.solid.at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
+    (into?.solid ?? this.solid).at(x, z).add(new Proto([{ geo: box(w + 0.06, h + 0.06, 0.05), color: C("#2a2e33") }]), place(x, y, z, yaw, 1, 1, 1, this.m));
     void c;
     void s;
   }
@@ -1376,14 +1396,24 @@ export class Props {
     this.occ.add(x, z, kind === "basket" ? 0.8 : 0.4);
     this.count(kind === "basket" ? "fireBaskets" : kind === "candle" ? "logCandles" : "torches");
   }
-  private xmasString(a: THREE.Vector3, b: THREE.Vector3, spacing: number, palette: THREE.Color[], sag = 0.12): void {
+  /** yard: an open-area dressing string, which on low graphics goes in the near yard chunks with its posts */
+  private xmasString(a: THREE.Vector3, b: THREE.Vector3, spacing: number, palette: THREE.Color[], sag = 0.12, yard = false): void {
+    let pos = this.xmasPos,
+      col = this.xmasCol;
+    if (yard && this.yardBulbs && this.yardB) {
+      const k = this.yardB.key((a.x + b.x) / 2, (a.z + b.z) / 2);
+      let l = this.yardBulbs.get(k);
+      if (!l) this.yardBulbs.set(k, (l = { pos: [], col: [] }));
+      pos = l.pos;
+      col = l.col;
+    }
     const len = a.distanceTo(b);
     const n = Math.max(2, Math.floor(len / spacing));
     for (let i = 0; i <= n; i++) {
       const t = i / n;
       const c = palette[i % palette.length];
-      this.xmasPos.push(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * Math.abs(Math.sin(t * len * 0.9)), a.z + (b.z - a.z) * t);
-      this.xmasCol.push(c.r, c.g, c.b);
+      pos.push(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t - sag * Math.abs(Math.sin(t * len * 0.9)), a.z + (b.z - a.z) * t);
+      col.push(c.r, c.g, c.b);
     }
   }
   private decoratedSpruce(x: number, z: number, h: number, seed: number): void {
@@ -2722,6 +2752,8 @@ export class Props {
     add(this.far, solidMat, "props-far");
     add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
     if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_SHOW_LOW);
+    if (this.yardSignB) add(this.yardSignB, signMat, "prop-signs", 0, YARD_SHOW_LOW);
+    if (this.yardGlowB) add(this.yardGlowB, glowMat, "prop-lights", 0, YARD_SHOW_LOW);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
     add(this.mapB, this.mapMat, "slope-maps", 0, NEAR_RANGE); // (slopemap)
     add(this.pinB, this.pinMat, "slope-map-pins", 0, NEAR_RANGE); // (slopemap)
@@ -2731,12 +2763,8 @@ export class Props {
     add(this.flameB, flameMat, "flames", 5);
     this.chunks = [...chunks.values()];
 
-    // Christmas bulbs: one Points object
-    if (this.xmasPos.length) {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(this.xmasPos, 3));
-      g.setAttribute("color", new THREE.Float32BufferAttribute(this.xmasCol, 3));
-      g.computeBoundingSphere();
+    // Christmas bulbs: one Points object, and on low graphics one per yard chunk for the dressing's strings
+    if (this.xmasPos.length || this.yardBulbs?.size) {
       const m = new THREE.PointsMaterial({
         size: 0.42,
         map: haloTexture(),
@@ -2751,10 +2779,24 @@ export class Props {
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
       };
-      this.xmas = new THREE.Points(g, m);
-      this.xmas.name = "christmas-lights";
-      this.xmas.renderOrder = 11;
-      this.group.add(this.xmas);
+      this.xmasMat = m;
+      const points = (pos: number[], col: number[]): THREE.Points => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+        g.computeBoundingSphere();
+        const o = new THREE.Points(g, m);
+        o.name = "christmas-lights";
+        o.renderOrder = 11;
+        this.group.add(o);
+        return o;
+      };
+      if (this.xmasPos.length) this.xmas = points(this.xmasPos, this.xmasCol);
+      if (this.yardBulbs && this.yardB)
+        for (const [k, l] of this.yardBulbs) {
+          const [cx, cz] = this.yardB.centre(k);
+          this.chunks.push({ meshes: [points(l.pos, l.col)], cx, cz, range: YARD_SHOW_LOW });
+        }
     }
   }
 
@@ -2763,7 +2805,7 @@ export class Props {
     this.flagMat.emissiveIntensity = this.signMat.emissiveIntensity;
     this.mapMat.emissiveIntensity = this.pinMat.emissiveIntensity = 0.22 + 0.45 * n; // (slopemap) a touch brighter: it is read up close
     this.solidMat.color.setScalar(1 + 0.25 * n);
-    if (this.xmas) (this.xmas.material as THREE.PointsMaterial).opacity = 0.55 + 0.45 * n;
+    if (this.xmasMat) this.xmasMat.opacity = 0.55 + 0.45 * n;
   }
 
   update(dt: number, camera: THREE.Camera): void {

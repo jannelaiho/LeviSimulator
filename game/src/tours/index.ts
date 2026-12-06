@@ -17,7 +17,8 @@
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";
 import { hourOfDay } from "../sim";
-import type { MenuEntry } from "../sim/items";
+import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
+import { shortLabel } from "../ui/choiceLayout";
 import type { VehicleState } from "../sim/driveTypes";
 import { driveOf } from "../sim/vehicle";
 import { crash } from "../sim/physics";
@@ -35,7 +36,6 @@ import { TOUCH } from "../ui/device";
 import {
   AURORA_GUIDE,
   AURORA_LINES,
-  AURORA_SLED_EXTRA,
   COMPANY,
   COMPANY_SHORT,
   COMPANY_SLOGAN,
@@ -86,8 +86,7 @@ export interface ToursOptions {
   /** the last photo taken with the phone camera (data URL) */
   lastShot: () => string | null;
   closePhone: () => void;
-  openMenu: (title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void) => void;
-  closeMenu: () => void;
+  choice: ChoiceWheel;
 }
 
 export const TOUR_SLED_NAME = "Overpromise rental snowmobile";
@@ -328,71 +327,76 @@ export class ToursGlue {
     return { x: t.aurora.start.x, z: t.aurora.start.z };
   }
 
-  private deskMenu(s: SimState): void {
+  private deskMenu(s: SimState, say?: string): void {
     const t = toursOf(s);
-    const entries: MenuEntry[] = [];
+    const choices: Choice[] = [];
+    const money = s.stats.money;
     for (const id of TOUR_IDS) {
       const d = TOURS[id];
       const open = isOpen(s, id);
       const held = t.booked?.id === id;
-      const tag = held ? "BOOKED" : open ? hoursText(d) : `closed, runs ${hoursText(d)}`;
+      const when = open ? hoursText(d) : `closed, runs ${hoursText(d)}`;
+      const tour = (cid: string, label: string, full: string, sled: boolean, booked: boolean) => {
+        const price = priceOf(id, sled);
+        choices.push({ id: cid, label, full, sub: booked ? "booked" : `€${price} · ${when}`, price, disabled: !booked && money < price });
+      };
       if (id === "aurora") {
-        const other = open ? hoursText(d) : `closed, runs ${hoursText(d)}`;
-        entries.push({ kind: "action", id: "tour:aurora", label: `${d.name} by minibus · ${held && t.booked?.sled ? other : tag}`, price: d.price });
-        entries.push({
-          kind: "action",
-          id: "tour:aurora:sled",
-          label: `${d.name} by snowmobile sled · ${held && !t.booked?.sled ? other : tag}`,
-          price: d.price + AURORA_SLED_EXTRA,
-        });
-      } else entries.push({ kind: "action", id: `tour:${id}`, label: `${d.name} · ${tag}`, price: d.price });
+        tour("tour:aurora", "Aurora by minibus", `${d.name} by minibus`, false, held && !t.booked?.sled);
+        tour("tour:aurora:sled", "Aurora by sled", `${d.name} by snowmobile sled`, true, held && !!t.booked?.sled);
+      } else tour(`tour:${id}`, shortLabel(d.name), d.name, false, held);
     }
     if (t.booked) {
-      entries.push({
-        kind: "action",
+      const bus = t.booked.id === "aurora" && !t.booked.sled;
+      choices.push({
         id: "tour:shuttle",
-        label: t.booked.id === "aurora" && !t.booked.sled ? "Minibus to the lake shore now (included)" : "Shuttle to the safari base (included)",
+        label: bus ? "Minibus now" : "Shuttle now",
+        full: bus ? "Minibus to the lake shore now" : "Shuttle to the safari base",
+        sub: "included",
       });
-      entries.push({
-        kind: "action",
+      choices.push({
         id: "tour:refund",
-        label: `Cancel the ${TOURS[t.booked.id].name.toLowerCase()} (refund €${Math.floor(t.booked.paid * 0.8)})`,
+        label: "Cancel it",
+        full: `Cancel the ${TOURS[t.booked.id].name.toLowerCase()}`,
+        sub: `refund €${Math.floor(t.booked.paid * 0.8)}`,
       });
     }
     const line = t.booked
       ? `"You hold a ticket for the ${TOURS[t.booked.id].name.toLowerCase()}. The shuttle is included. So is the weather."`
       : `"Welcome to ${COMPANY}. ${COMPANY_SLOGAN.replace(/"/g, "")}"`;
-    this.o.openMenu(COMPANY, "tours desk", entries, line, (e) => this.deskPick(e));
+    this.o.choice.open({
+      title: COMPANY,
+      key: "tours:desk",
+      idle: "Tours desk",
+      line: say ?? line,
+      choices,
+      wallet: true,
+      onPick: (c) => this.deskPick(c.id),
+    });
   }
 
-  private deskPick(e: MenuEntry): void {
+  private deskPick(cid: string): void {
     const s = this.o.getState();
-    if (e.id === "tour:shuttle") {
-      this.o.closeMenu();
+    if (cid === "tour:shuttle") {
       this.shuttleToTour(s);
       return;
     }
-    if (e.id === "tour:refund") {
+    if (cid === "tour:refund") {
       const t = toursOf(s);
       if (t.booked) {
         s.stats.money += Math.floor(t.booked.paid * 0.8);
         s.venueLine = `"Refunded, minus the handling fee. We handled it very carefully."`;
         t.booked = null;
       }
-      this.o.closeMenu();
       return;
     }
-    const m = /^tour:(husky|safari|reindeer|aurora)(:sled)?$/.exec(e.id);
+    const m = /^tour:(husky|safari|reindeer|aurora)(:sled)?$/.exec(cid);
     if (!m) return;
     const id = m[1] as TourId,
       sled = !!m[2];
     const why = bookBlock(s, id, sled);
-    if (why) {
-      s.venueLine = `"${why}"`;
-      return;
-    }
+    // the desk answers on the prompt line and stays open
+    if (why) return this.deskMenu(s, `"${why}"`);
     this.buy(s, id, sled);
-    this.o.closeMenu();
   }
 
   /** Pay for a tour (kiosk, phone, or on the spot). One toast. */

@@ -15,13 +15,15 @@
 //     B  wet / melted: heated venue doors, bus bays
 //     A  traffic of the road there (0 = no data -> default by road class)
 //
-// Weather / season (weather/state.ts `wx`) modulate it through uStreetWx: spring / vappu = more bare asphalt,
-// puddles and brown slush; blizzard / fresh powder = whiter with faint tracks; cold = more ice.
+// Weather / season (weather/state.ts `wx`) and falling snow (render/weather.ts) modulate it through uStreetWx:
+// spring / vappu = more bare asphalt, puddles and brown slush; blizzard / fresh powder / heavy snowfall = whiter
+// with faint tracks; cold = more ice.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { quality } from "../render/quality";
+import { weather } from "../render/weather";
 import { wx } from "../weather/state";
 import { STREETS_ENABLED } from "../flags";
 import {
@@ -268,7 +270,7 @@ function roadBeside(q: WorldQueries, x: number, z: number, kinds: Set<string>): 
 
 const _target = new THREE.Vector4();
 const _wx: [number, number, number, number] = [0, 0, 0, 0];
-const _in: StreetWeatherIn = { season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12 };
+const _in: StreetWeatherIn = { season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12, snowfall: 0 };
 /** Seconds for the street look to follow a weather change about halfway. */
 const WX_EASE_S = 2;
 
@@ -290,6 +292,7 @@ export function updateStreets(dt = 1 / 60): void {
   _in.kind = wx.kind;
   _in.k = wx.k || 0;
   _in.tempC = wx.tempC;
+  _in.snowfall = weather.snow;
   streetWeather(_in, _wx);
   _target.set(_wx[0], _wx[1], _wx[2], _wx[3]);
   const k = snapped ? Math.min(1, dt / WX_EASE_S) : 1;

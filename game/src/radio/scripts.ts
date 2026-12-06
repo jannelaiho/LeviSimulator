@@ -309,7 +309,6 @@ function special(it: Item, r: R, w: RadioWorld): string[] {
         ];
       return ["Today's results.", ...rs.map((x) => `${x.what}: ${x.value}${x.who ? `, by ${x.who}` : ""}.`), "Congratulations. Now have a sit-down."];
     }
-    case "traffic":
     default:
       return ["Traffic and travel.", trafficLine(r, w), policeLine(r, w)];
   }
@@ -341,7 +340,6 @@ function adLines(it: Item, r: R, w: RadioWorld): Line[] {
     case "kiosk":
       texts.push("The kiosk: sausages, batteries, emergency mittens.", "Open while you still have money.");
       break;
-    case "sauna":
     default:
       texts.push("Sauna this evening? Of course you are.", "Löyly, vihta, a swim in the avanto. Your heart will thank you, after it restarts.");
       break;

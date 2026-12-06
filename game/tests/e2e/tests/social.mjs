@@ -121,10 +121,11 @@ try {
     await A.keyboard.down("KeyE");
     await A.waitForTimeout(700);
     await A.keyboard.up("KeyE");
-    const menu = await until(A, () => [...document.querySelectorAll(".venue-menu .menu-item")].some((e) => /See you later/.test(e.textContent)), null, 4000);
-    check(!!menu, 'Hold E on the companion opens the menu ("See you later" listed)');
+    const menu = await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.labels.some((l) => /See you later/.test(l)), null, 4000);
+    check(!!menu, 'Hold E on the companion opens the choice wheel ("See you later" on it)');
     await shot(A, "npc-menu");
     await A.keyboard.press("Escape");
+    check(!!(await until(A, () => !window.__levi.choice.info.open, null, 2000)), "Esc closes it");
     // give a drink to the companion
     const give = await A.evaluate(() => {
       const L = window.__levi,

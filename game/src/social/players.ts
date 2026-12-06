@@ -9,7 +9,8 @@
  */
 import type { Command, SimState } from "../sim";
 import type { Net } from "../net";
-import type { MenuEntry } from "../sim/items";
+import type { ChoiceWheel } from "../ui/choiceWheel";
+import { shortLabel } from "../ui/choiceLayout";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { escapeHtml } from "../ui/hud";
 import { GiveNet, GIVE_RANGE, describe, giveables, type GiveItem } from "./give";
@@ -18,9 +19,9 @@ export interface PlayerGiveDeps {
   net: Net;
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  openMenu: (title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void) => void;
-  closeMenu: () => void;
   commands: Command[];
+  /** the choice wheel (src/ui/choiceWheel.ts) */
+  choice: ChoiceWheel;
 }
 
 interface Near {
@@ -115,12 +116,19 @@ export class PlayerGive {
     }
     this.menuItems = giveables(s);
     this.menuTo = n;
-    const entries: MenuEntry[] = this.menuItems.map((it, i) => ({ kind: "action", id: `sgive:${i}`, label: `Give ${describe(it)}` }));
-    this.d.openMenu(`Give to ${n.nick}`, "they take it with E", entries, `${n.nick} is right here.`, (e) => {
-      const it = this.menuItems[Number(e.id.slice(6))];
-      const to = this.menuTo;
-      this.d.closeMenu();
-      if (it && to) this.give.offer(to.id, to.nick, it);
+    const choices = this.menuItems.map((it, i) => {
+      const what = describe(it).replace(/^the /, "");
+      return { id: `sgive:${i}`, label: shortLabel(what.charAt(0).toUpperCase() + what.slice(1)), full: `Give ${describe(it)}` };
+    });
+    this.d.choice.open({
+      title: `Give to ${n.nick}`,
+      line: `${n.nick} is right here. They take it with E.`,
+      choices,
+      onPick: (e) => {
+        const it = this.menuItems[Number(e.id.slice(6))];
+        const to = this.menuTo;
+        if (it && to) this.give.offer(to.id, to.nick, it);
+      },
     });
     return true;
   }

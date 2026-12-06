@@ -79,7 +79,7 @@ Things to know before changing code:
    tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
-   verdict on the pull request. Blocking findings are fixed and the fix is reviewed again. Pull requests that
+   review on the pull request: findings on the lines they concern, and a short verdict. Blocking findings are fixed and the fix is reviewed again. Pull requests that
    change only documentation or agent rules are exempt.
 7. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
    so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the

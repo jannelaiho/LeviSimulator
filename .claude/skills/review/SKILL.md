@@ -43,25 +43,74 @@ git fetch origin && git diff origin/main...<headRefOid>      # in a worktree of 
 
 ## The verdict
 
-Post one comment on the pull request (`gh pr comment <number> --body-file …`) in this form:
+Post **one pull request review** with the findings attached to the lines they are about, and a short summary.
+Not a plain comment, and not several reviews.
+
+### Findings go on the code
+
+Each finding is an inline comment on the line (or range) where the problem is, on the changed side of the diff:
+
+- Start with **Blocking:** or **Non-blocking:**.
+- Then, in two to four sentences: what is wrong, the input or situation that triggers it, and what happens. Add
+  a suggested fix only if it is short.
+- One finding per comment. Do not repeat it in the summary.
+
+A finding that has no line (a missing server check, a missing test, a claim in the description that the diff
+does not support) goes in the summary instead, as one bullet. If the line you need is not part of the diff,
+comment on the nearest changed line and name the real location.
+
+### The summary is short
 
 ```markdown
 ## Independent review of <short commit hash>
 
 **Verdict: blocking findings | no blocking findings**
+<N> blocking, <M> non-blocking, inline.
 
-### Blocking
-1. `path/file.ts:123`: what is wrong, the input or situation that triggers it, and what happens.
+**Not tied to a line**
+- …            (leave the heading out if there are none)
 
-### Non-blocking
-- …
-
-### Checked
-What you read and ran, and what you did not look at.
+**Checked:** <one or two sentences: what you read and what you ran>
+**Not checked:** <one sentence: what you did not look at or run>
 ```
 
+Keep the whole summary under about 15 lines. Do not list what you verified item by item; the reader wants
+the verdict, the findings and the limits of the review.
+
+### What counts
+
 - **Blocking** means a bug a player or another developer would hit, a broken rule from `CLAUDE.md`, a test
-  that does not test what it claims, or a summary that misstates what was verified. Everything else is
+  that does not test what it claims, or a description that misstates what was verified. Everything else is
   non-blocking.
-- Give each finding a concrete trigger. "Might be fragile" is not a finding; leave it out or find the case.
-- If you found nothing blocking, say what you checked so the absence means something. Do not pad the list.
+- **Report at most five non-blocking findings,** the ones most worth fixing. Leave out style, naming, long
+  lines, commit-message quibbles and anything a formatter or linter would catch.
+- Give each finding a concrete trigger. "Might be fragile" is not a finding; find the case or leave it out.
+- If you found nothing, say so in one line. Do not pad.
+
+### How to post it
+
+Write the review as JSON and send it in one call. `line` is the line number in the file at the head commit;
+`side` is `RIGHT`. For a range add `start_line` and `start_side`.
+
+```sh
+cat > review.json <<'JSON'
+{
+  "commit_id": "<full head commit hash>",
+  "event": "COMMENT",
+  "body": "## Independent review of abc1234\n\n**Verdict: …**\n…",
+  "comments": [
+    { "path": "game/src/sledhill/index.ts", "line": 190, "side": "RIGHT",
+      "body": "**Blocking:** …" }
+  ]
+}
+JSON
+gh api repos/{owner}/{repo}/pulls/<number>/reviews --input review.json
+```
+
+- The event is always `COMMENT`. The verdict line in the body is what counts; do not use approve or request
+  changes, which GitHub refuses on your own account's pull request.
+- If the call is rejected because a line is not in the diff, move that finding to the nearest changed line or
+  to the summary and send the whole review again. Never post half a review.
+- No signature and no AI attribution in any comment.
+
+Return the summary and the list of findings (path, line, text) as your final message as well.

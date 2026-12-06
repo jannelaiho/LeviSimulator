@@ -45,7 +45,7 @@ ok(same(parseFlagList("", known), { set: {}, unknown: [] }), "an empty list chan
 ok(same(parseFlagList("things,nope,-gone", known).unknown, ["nope", "gone"]), "unknown names are reported");
 
 const flags = readFlags(source);
-ok(flags.size >= 20 && flags.get("skirob") === false && flags.get("voice") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
+ok(flags.size >= 20 && flags.get("tuikku") === false && flags.get("voice") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
 
 ok(transformFlags(source, false, "") === null, "a plain build (no VITE_FLAGS) leaves src/flags.ts untouched");
 ok(
@@ -53,9 +53,9 @@ ok(
   "an unknown name in VITE_FLAGS fails the build",
 );
 
-const built = transformFlags(source, false, "skirob,-voice");
+const built = transformFlags(source, false, "tuikku,-voice");
 ok(
-  /^export const SKIROB_ENABLED: boolean = true;$/m.test(built) && /^export const VOICE_ENABLED: boolean = false;$/m.test(built),
+  /^export const TUIKKU_ENABLED: boolean = true;$/m.test(built) && /^export const VOICE_ENABLED: boolean = false;$/m.test(built),
   "VITE_FLAGS swaps the literals",
 );
 ok(
@@ -63,7 +63,7 @@ ok(
   "flags not named keep their defaults",
 );
 ok(!/location|__flagOverride/.test(built), "an override build does not read the address");
-ok(built.includes("[flags] built with VITE_FLAGS=skirob,-voice"), "an override build says so in the console");
+ok(built.includes("[flags] built with VITE_FLAGS=tuikku,-voice"), "an override build says so in the console");
 
 const malformed = [
   source + "\nexport const FOO_ENABLED = true;\n",
@@ -88,12 +88,12 @@ const run = async (search) => {
   return import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 };
 let m = await run("");
-ok(m.YARDS_ENABLED === true && m.SKIROB_ENABLED === false && m.VOICE_ENABLED === true, "dev server: VITE_FLAGS sets the starting values");
+ok(m.YARDS_ENABLED === true && m.TUIKKU_ENABLED === false && m.VOICE_ENABLED === true, "dev server: VITE_FLAGS sets the starting values");
 const warn = console.warn;
 console.warn = () => {};
-m = await run("?debug&flags=skirob,-voice,-yards,nope");
+m = await run("?debug&flags=tuikku,-voice,-yards,nope");
 console.warn = warn;
-ok(m.YARDS_ENABLED === false && m.SKIROB_ENABLED === true && m.VOICE_ENABLED === false, "dev server: ?flags= overrides on top");
+ok(m.YARDS_ENABLED === false && m.TUIKKU_ENABLED === true && m.VOICE_ENABLED === false, "dev server: ?flags= overrides on top");
 delete globalThis.location;
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -183,6 +183,8 @@ export class CongaGlue {
   /** leading: player members in order */
   private roster: number[] = [];
   private rosterT = 0;
+  /** Debug / tests: a line led by this player does not end by itself for standing still (STILL_END). */
+  holdStill = false;
   /** NPC line: its head (opaque pedestrians object) and my distance behind it */
   private npcLeader: unknown = null;
   private myD = 0;
@@ -495,7 +497,7 @@ export class CongaGlue {
       trailPush(this.mine, p.x, p.y, p.z, room);
       const sp = Math.hypot(s.player.vx, s.player.vz);
       this.stillT = sp < 0.25 ? this.stillT + dt : 0;
-      if (this.stillT > STILL_END) {
+      if (this.stillT > STILL_END && !this.holdStill) {
         this.stop("still");
         return;
       }

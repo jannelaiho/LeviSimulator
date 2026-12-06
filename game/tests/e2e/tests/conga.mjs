@@ -35,6 +35,11 @@ await B.evaluate(({ x, z, yaw }) => { window.__levi.commands.push({ type: "telep
 const near = ({ x, z }) => { const r = [...window.__leviNet.remotes.map.values()][0]; return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.5; };
 const placed = await Promise.all([until(A, near, bSpot, 15000), until(B, near, spot, 15000)]);
 check(placed[0] && placed[1], "A at the bar door, B 2.2 m behind (each sees the other there)");
+// A line ends by itself after 12 s standing still (STILL_END in src/player/conga.ts). A stands still until B has
+// joined, and on a busy machine the steps before the join took longer than that, so the line had ended before B
+// pressed E. The debug switch holds it until B is in the line; walking is tested after the join.
+const keepLine = (on) => A.evaluate((on) => { window.__levi.conga.holdStill = on; }, on);
+await keepLine(true);
 await A.evaluate(() => window.__levi.conga["start"](window.__levi.state));
 const started = await until(A, () => window.__levi.conga.info.mode === 1, null, 5000);
 const bSees = await until(B, (id) => window.__levi.conga.info.heads.includes(id), ids.A, 10000);
@@ -52,6 +57,7 @@ const inRoster = await until(A, (id) => window.__levi.conga.info.roster.includes
 console.log("A after join", await info(A));
 console.log("B after join", await info(B));
 check(!!joined && !!inRoster, "B joined: B follows (mode 3), A's roster has B");
+await keepLine(false);
 // A leads: walk forward with small turns; B is steered along behind
 const pos = (P) => P.evaluate(() => { const p = window.__levi.state.player; return [p.x, p.z]; });
 const [a0, b0] = await Promise.all([pos(A), pos(B)]);

@@ -411,6 +411,8 @@ export class BigMap {
     hop: string | null;
     teleport: "none" | "on" | "off";
     hopText: string;
+    /** the base is drawn for the current view, every tile sharp */
+    settled: boolean;
   } {
     const v = this.view;
     const p = this.picked;
@@ -429,6 +431,7 @@ export class BigMap {
       hop: p?.hop?.id ?? null,
       teleport: tp,
       hopText: this.cardHop.textContent ?? "",
+      settled: !this.dirty,
     };
   }
 

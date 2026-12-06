@@ -106,7 +106,7 @@ try {
   check(Math.hypot(v.cx - me.x, v.cz - me.z) < 1, "C centres on you too");
 
   // ---- pick the farthest place on screen and make it the waypoint
-  await page.waitForTimeout(150);
+  await until(page, () => window.__levi.maps.big.debugState().settled && window.__levi.maps.big.debugState().hits > 0);
   const far = await page.evaluate((me) => {
     const ps = window.__levi.maps.big.placesOnScreen().filter((p) => p.x > 40 && p.y > 40 && p.x < window.innerWidth - 420 && p.y < 560);
     ps.sort((a, b) => Math.hypot(b.wx - me.x, b.wz - me.z) - Math.hypot(a.wx - me.x, a.wz - me.z));
@@ -155,11 +155,16 @@ try {
   // ---- teleport hotspots
   const hs = await page.evaluate(() => window.__levi.maps.hotspots.map((h) => ({ id: h.id, name: h.name, x: h.x, z: h.z })));
   check(hs.length >= 6 && hs.length <= 10, `a short list of hotspots (${hs.map((h) => h.id).join(", ")})`);
+  const lands = await page.evaluate(() => window.__levi.maps.landings());
+  const stuck = lands.filter((l) => !l.free || l.car < 3.2);
+  check(
+    stuck.length === 0,
+    `every hotspot lands on free ground, clear of buildings, poles, huts, decorations and cars (${stuck.map((l) => l.id).join(", ") || "all clear"})`,
+  );
   const front = hs.find((h) => h.id === "front");
   const square = hs.find((h) => h.id === "square");
   const pickOn = async (name) => {
-    await page.waitForTimeout(150);
-    const p = await page.evaluate((n) => window.__levi.maps.big.placeOnScreen(n), name);
+    const p = await until(page, (n) => window.__levi.maps.big.debugState().settled && window.__levi.maps.big.placeOnScreen(n), name);
     if (!p) return false;
     await page.mouse.click(stage.x + p.x, stage.y + p.y);
     return !!(await until(page, (n) => window.__levi.maps.big.debugState().picked === n, name));
@@ -177,6 +182,11 @@ try {
     await until(page, (f) => Math.hypot(window.__levi.state.player.x - f.x, window.__levi.state.player.z - f.z) < 2, front),
     "and puts you at the hotspot (through the sim's command queue)",
   );
+  const stand = await page.evaluate(() => {
+    const p = window.__levi.state.player;
+    return { dy: p.y - window.__levi.world.heightAt(p.x, p.z), grounded: p.grounded };
+  });
+  check(Math.abs(stand.dy) < 0.3 && stand.grounded, `on the ground (${stand.dy.toFixed(2)} m from it)`);
   check((await page.evaluate(() => window.__levi.state.cooldown.hop)) !== undefined, "the recharge starts");
   await page.keyboard.press("KeyM");
   await until(page, () => window.__levi.maps.big.debugState().open);
@@ -208,17 +218,23 @@ try {
   // ---- night: both maps go dark, never while the big map is open
   check(!(await page.evaluate(view)).night, "by day the big map is pale");
   await setHour(page, 22);
-  await page.waitForTimeout(800);
+  // the hour has moved and a few frames have run with the map open
+  await until(page, () => Math.floor((window.__levi.state.time % 1440) / 60) === 22);
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(r)))));
   check(!(await page.evaluate(view)).night, "the palette does not switch under the open big map");
   await page.keyboard.press("KeyM");
   check(await until(page, () => window.__levi.maps.mini.debugState().night), "at 22:00, with the map closed, the minimap switches to night");
-  await page.waitForTimeout(2000);
+  check(await until(page, () => !window.__levi.maps.mini.debugState().fading), "the old picture fades out");
   const mm = await page.evaluate(() => window.__levi.maps.mini.debugState().box);
   await page.screenshot({ path: `${OUT}/shots/maps_night-minimap.png`, clip: { x: mm.x - 6, y: mm.y - 6, width: mm.w + 12, height: mm.h + 12 } });
   await page.keyboard.press("KeyM");
-  await until(page, () => window.__levi.maps.big.debugState().open);
-  await page.waitForTimeout(1200);
-  check((await page.evaluate(view)).night, "and the big map opens dark");
+  check(
+    await until(
+      page,
+      () => window.__levi.maps.big.debugState().open && window.__levi.maps.big.debugState().night && window.__levi.maps.big.debugState().settled,
+    ),
+    "and the big map opens dark",
+  );
   await shot(page, "night");
   await page.keyboard.press("KeyM");
   await setHour(page, 12);
@@ -318,7 +334,8 @@ try {
           if (getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden" && over(e.getBoundingClientRect())) out.push(e.className);
         return out;
       });
-    await ph.waitForTimeout(400);
+    // it places itself on the next frame after showing: wait for that, then report what is in the way, if anything
+    await until(ph, () => window.__levi.maps.mini.debugState().box.x > 20);
     const clash = await clashes();
     check(clash.length === 0, `phone: it is clear of the touch buttons and the money plate (${clash.join(", ") || "nothing in the way"})`);
     const safe = await ph.evaluate(() => {

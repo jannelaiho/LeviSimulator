@@ -529,6 +529,8 @@ export class MiniMap {
     /** CSS px on screen */
     box: { x: number; y: number; w: number; h: number };
     night: boolean;
+    /** the old palette's picture is still fading out */
+    fading: boolean;
     draws: number;
     tiles: number;
     arrow: { target: boolean; inside: boolean; angle: number; text: string };
@@ -540,6 +542,7 @@ export class MiniMap {
       visible: !this.root.classList.contains("hid") && getComputedStyle(this.root).visibility !== "hidden" && this.root.getBoundingClientRect().width > 0,
       box: (({ x, y, width, height }) => ({ x, y, w: width, h: height }))(this.root.getBoundingClientRect()),
       night: this.tiles.night,
+      fading: Number.parseFloat(getComputedStyle(this.fade).opacity) > 0.01,
       draws: this.draws,
       tiles: this.tiles.held,
       arrow: { target: this.hasTarget, inside: this.targetEdge.inside, angle: this.targetEdge.angle, text: this.distText },

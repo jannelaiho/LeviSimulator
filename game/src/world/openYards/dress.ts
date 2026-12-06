@@ -33,6 +33,7 @@ import { CELL, CircleSet, areasOf, buildGrids, cellXZ, markEmpty, type Area, typ
 import * as N from "./protos";
 import { reservedSpots } from "./arenas";
 import { KIOSK_SIGNS } from "../signs";
+import { takeSpot } from "../takenSpots";
 
 export interface YardKit {
   hf: { heightAt(x: number, z: number): number; half: number };
@@ -666,10 +667,13 @@ class Dresser {
     this.k.q.addCircle(x, z, r, h);
     this.hits.push(x, z, r);
   }
+  /** Ground a vignette took. Placers that run after load (the mölkky pitch) do not see the occupancy, so it is
+   * reported to them too: most of what it covers (sleds, banks, heaps) is not solid. */
   private mark(x: number, z: number, r: number): void {
     this.k.occ.add(x, z, r);
     this.k.avoid.push(x, z, r + 1);
     this.hits.push(x, z, r);
+    takeSpot(x, z, r);
   }
   private seat(name: string, x: number, z: number, yaw: number, h: number, w: number): void {
     // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
@@ -1783,6 +1787,7 @@ class Dresser {
       run++;
       k.parkingBays.push({ x: c.x, z: c.z, dx: c.dx, dz: c.dz, nx: c.nx, nz: c.nz });
       this.addPad(c);
+      takeSpot(c.x, c.z, Math.hypot(PAD_HW, PAD_HL));
       parked.push([c.x, c.z]);
       if (run % 2 === 0) {
         const px = c.x + c.nx * 2.75 + c.dx * 1.35,

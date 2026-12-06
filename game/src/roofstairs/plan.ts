@@ -54,6 +54,9 @@ const LADDER_GROUND_STEP = 0.5;
 /** a door (venue entrances, home doors) at least this far from a stair tower (m) */
 const DOOR_CLEAR = 3;
 const LADDER_DOOR_CLEAR = 1.5;
+/** a ladder's spots along a wall are tried this far apart (m), and stay this far to the side of a window (m) */
+const LADDER_STEP = 0.5;
+const WINDOW_CLEAR = 0.2;
 /** the tallest climb for a ladder with a roof ladder above it, and for a plain one (m) */
 const LADDER_RIDGE_MAX = 9;
 const LADDER_PLAIN_MAX = 20;
@@ -422,7 +425,16 @@ function fitsGround(
 }
 
 /** Try a wall ladder and a roof walkway on one edge; null when nothing fits. */
-function fitLadder(b: BuildingData, bi: number, e: Edge, roof: RoofLines | undefined, pitchDeg: number, pr: PlanProbes, nb: Neighbours): LadderPlan | null {
+function fitLadder(
+  b: BuildingData,
+  bi: number,
+  e: Edge,
+  roof: RoofLines | undefined,
+  pitchDeg: number,
+  pr: PlanProbes,
+  nb: Neighbours,
+  wins: readonly number[] | undefined,
+): LadderPlan | null {
   if (!roof?.ridge) return null;
   const eave = eaveOf(e, roof);
   if (!eave || eave.off < 0.1) return null;
@@ -444,7 +456,7 @@ function fitLadder(b: BuildingData, bi: number, e: Edge, roof: RoofLines | undef
   const eaveY = eave.y + 0.2;
   const slope = (r[1] - eaveY) / (ridge + eave.off);
   if (slope <= 0.05 || slope > 1.05 || Math.abs(slope - Math.tan((pitchDeg * Math.PI) / 180)) > 0.2) return null;
-  return ladderAt(b, bi, e, eave.off, eaveY + T, lo, hi, LADDER_RIDGE_MAX, pr, nb, ridge, r[1] + T);
+  return ladderAt(b, bi, e, eave.off, eaveY + T, lo, hi, LADDER_RIDGE_MAX, pr, nb, wins, ridge, r[1] + T);
 }
 
 /**
@@ -461,14 +473,15 @@ function fitPlainLadder(
   pitchDeg: number,
   pr: PlanProbes,
   nb: Neighbours,
+  wins: readonly number[] | undefined,
 ): LadderPlan | null {
   const eave = roof ? eaveOf(e, roof) : null;
   if (!eave && !flat) return null;
   const step = eave ? eave.y + 0.2 + roofSnow(pitchDeg) : top;
-  return ladderAt(b, bi, e, eave?.off ?? 0, step, (eave?.s0 ?? 0) + 0.5, (eave?.s1 ?? e.len) - 0.5, LADDER_PLAIN_MAX, pr, nb, 0, step);
+  return ladderAt(b, bi, e, eave?.off ?? 0, step, (eave?.s0 ?? 0) + 0.5, (eave?.s1 ?? e.len) - 0.5, LADDER_PLAIN_MAX, pr, nb, wins, 0, step);
 }
 
-/** The first spot along a wall, from the middle of lo..hi outwards, with room for a ladder. */
+/** The first spot along a wall, from the middle of lo..hi outwards, with room for a ladder and no window behind it. */
 function ladderAt(
   b: BuildingData,
   bi: number,
@@ -480,6 +493,7 @@ function ladderAt(
   maxClimb: number,
   pr: PlanProbes,
   nb: Neighbours,
+  wins: readonly number[] | undefined,
   ridge: number,
   ridgeY: number,
 ): LadderPlan | null {
@@ -487,17 +501,37 @@ function ladderAt(
   const off = eaveOff + LADDER.clear;
   const f = { ox: e.ax, oz: e.az, ux: e.ux, uz: e.uz, nx: e.nx, nz: e.nz };
   const mid = (lo + hi) / 2;
-  for (let k = 0; k < 13; k++) {
-    const s = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.75;
+  const n = 2 * Math.ceil((hi - lo) / 2 / LADDER_STEP) + 1;
+  for (let k = 0; k < n; k++) {
+    const s = mid + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * LADDER_STEP;
     if (s < lo || s > hi) continue;
     const [fx, fz] = toWorld(f, s, off + 0.45);
     const foot = pr.ground(fx, fz);
     if (step - foot < 1.8 || step - foot > maxClimb) continue;
+    if (wins && overWindow(f, s, foot, step, wins)) continue;
     if (!fitsGround(f, s - 0.7, s + 0.7, 0.3, off + 1.3, -Infinity, 0, 0, foot, b, bi, pr, nb, LADDER_GROUND_STEP, LADDER_DOOR_CLEAR)) continue;
     const [ox, oz] = toWorld(f, s, 0);
     return { kind: "ladder", building: b.id, ox, oz, ux: e.ux, uz: e.uz, nx: e.nx, nz: e.nz, off, eave: eaveOff, foot, step, ridge, ridgeY };
   }
   return null;
+}
+
+/** Would a ladder at s along the wall, from foot to step, run over one of its windows (x0, z0, x1, z1, y0, y1 each)? */
+export function overWindow(e: Frame, s: number, foot: number, step: number, wins: readonly number[]): boolean {
+  const ax = e.ox,
+    az = e.oz;
+  const half = LADDER.half + WINDOW_CLEAR;
+  for (let i = 0; i < wins.length; i += 6) {
+    const d0 = (wins[i] - ax) * e.nx + (wins[i + 1] - az) * e.nz,
+      d1 = (wins[i + 2] - ax) * e.nx + (wins[i + 3] - az) * e.nz;
+    if (Math.abs(d0) > 0.3 || Math.abs(d1) > 0.3) continue; // another wall's
+    const sa = (wins[i] - ax) * e.ux + (wins[i + 1] - az) * e.uz,
+      sb = (wins[i + 2] - ax) * e.ux + (wins[i + 3] - az) * e.uz;
+    if (s + half <= Math.min(sa, sb) || s - half >= Math.max(sa, sb)) continue;
+    if (wins[i + 5] <= foot || wins[i + 4] >= step) continue;
+    return true;
+  }
+  return false;
 }
 
 /** Is a wall one the town hangs balconies on (src/world/town.ts: apartments and hotels, the long walls)? */
@@ -507,14 +541,15 @@ function balconyWall(b: BuildingData, len: number, longest: number): boolean {
 
 /**
  * Every building that gets a way up: stairs on the larger and flat-roofed ones, a ladder and roof walkway on small
- * pitched ones, and a plain wall ladder where neither fits. The player's hotel (the venue named "… (your hotel)") always
- * gets a way up when any wall has room.
+ * pitched ones, and a plain wall ladder where neither fits. Ladders keep off the windows (windows: Town.windows).
+ * The player's hotel (the venue named "… (your hotel)") always gets a way up when any wall has room.
  */
 export function planRoofAccess(
   buildings: readonly BuildingData[],
   venues: readonly VenueData[],
   roofs: ReadonlyMap<string, RoofLines>,
   pr: PlanProbes,
+  windows: ReadonlyMap<string, readonly number[]> = new Map(),
 ): PlanResult {
   const nb = new Neighbours(buildings);
   const hotelVenue = venues.find((v) => /\(your hotel\)/i.test(v.name));
@@ -561,13 +596,14 @@ export function planRoofAccess(
       .map((e) => ({ e, score: -pr.roadEdge(e.ax + e.ux * e.len * 0.5 + e.nx * 3, e.az + e.uz * e.len * 0.5 + e.nz * 3) }))
       .sort((a, c) => a.score - c.score || a.e.i - c.e.i);
     const pitch = roofPitch(b, area);
+    const wins = windows.get(b.id);
     let got: RoofAccess | null = null;
     for (const { e } of order) {
-      got = stairs ? fitStairs(b, bi, e, roof, flat, top, pr, nb) : fitLadder(b, bi, e, roof, pitch, pr, nb);
+      got = stairs ? fitStairs(b, bi, e, roof, flat, top, pr, nb) : fitLadder(b, bi, e, roof, pitch, pr, nb, wins);
       if (got) break;
     }
     // no wall with room for that: a plain ladder flat on the wall
-    for (let i = 0; !got && i < order.length; i++) got = fitPlainLadder(b, bi, order[i].e, roof, flat, top, pitch, pr, nb);
+    for (let i = 0; !got && i < order.length; i++) got = fitPlainLadder(b, bi, order[i].e, roof, flat, top, pitch, pr, nb, wins);
     if (got) list.push(got);
     else skipped.push(b.id);
   });

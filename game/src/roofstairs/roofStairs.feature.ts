@@ -35,7 +35,7 @@ export default defineFeature(
   ROOFSTAIRS_ENABLED && {
     mount(ctx) {
       const w = ctx.world;
-      const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w));
+      const plan = planRoofAccess(w.features.buildings, w.features.venues, w.roofs, worldProbes(w), w.windows);
       const solids = new RoofSolids(plan.list);
       w.addSolids(solids);
       // NPC walkers steer round building footprints only (src/npc/walls.ts): the towers and ladders join them

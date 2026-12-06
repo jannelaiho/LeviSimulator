@@ -18,7 +18,7 @@ const out = await build({
       `export { WEAPON_IDS, GUN_IDS, GUNS, WEAPONS, weaponAt } from "./src/combat/weapons.ts";`,
       `export { STOLEN_MODELS } from "./src/sim/vehicle.ts";`,
       `export { SIPS } from "./src/sim/carry.ts";`,
-      `export { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS } from "./src/loot/defs.ts";`,
+      `export { POCKET, POCKET_IDS, POCKET_MAX } from "./src/loot/defs.ts";`,
       `export { confiscateStolenSkis, carriedOf } from "./src/sim/stolenSkis.ts";`,
       `export { addHeat, wantedStars } from "./src/sim/wanted.ts";`,
       `export { FX_LOOT, FX_DROPS, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
@@ -287,17 +287,31 @@ const out1 = (s, what) => {
     "a drink holds at most its full glass of sips",
   );
   ok(
-    M.POCKET_IDS.every((p, i) => M.POCKET_USES[i] === Math.max(1, M.POCKET[p].uses)) &&
-      M.POCKET_IDS[M.WALLET_INDEX] === "wallet" &&
-      M.WALLET_OWNER_N === M.WALLET_OWNERS.length,
-    "pocket things carry at most their uses; a wallet one of its owners",
+    M.POCKET_IDS.every((p, i) => M.POCKET_USES[i] === Math.max(1, M.POCKET[p].uses)) && M.POCKET_IDS[M.WALLET_INDEX] === "wallet",
+    "pocket things carry at most their uses",
   );
+  // a wallet never lies about: a modified client could mint one a second for a partner (money by the back door)
+  ok(!M.dropCodeOk(M.CODE_POCKET + M.WALLET_INDEX), "a wallet is not on the list of things that can lie about");
+  ok(!M.validDrop(["m", 0, 9, M.CODE_POCKET + M.WALLET_INDEX, 0, 0, 0, 0, 1, 3]), "the room refuses a dropped wallet");
+  {
+    const w = fresh();
+    w.loot = {
+      key: "",
+      taken: [],
+      pocket: [
+        { id: "wallet", n: 1, owner: 2 },
+        { id: "pulla", n: 1 },
+      ],
+    };
+    ok(M.dropSource(w, "pocket:0") === null && "thing" in M.dropSource(w, "pocket:1"), "the wheel offers no drop for a wallet (the pulla, yes)");
+    ok(M.canTake(w, { code: M.CODE_POCKET + M.WALLET_INDEX, a: 1, b: 0 }) !== null, "…and nobody picks one up");
+  }
   const g = M.validDrop(["m", 0, 9, M.CODE_GUN, 0, 0, 0, 0, 400, 30]);
   ok(g?.a === 30 && g.b === 5, `a minted rifle with 400 rounds lands with 30, 5 loaded (${g?.a}, ${g?.b})`);
   const c = M.validDrop(["m", 0, 9, M.CODE_CIGS, 0, 0, 0, 0, 60, 0]);
   ok(c?.a === M.DROP_CIGS, `a pack of 60 lands with ${M.DROP_CIGS}`);
   const p = M.validDrop(["m", 0, 9, M.CODE_POCKET + 1, 0, 0, 0, 0, 9, 3]);
-  ok(p?.a === 1 && p.b === 0, "a sausage with 9 bites and a wallet owner lands as one sausage");
+  ok(p?.a === 1 && p.b === 0, "a sausage with 9 bites and a stray number lands as one sausage");
   ok(M.validDrop(["m", 0, 9, M.CODE_SKIS, 0, 0, 0, 0, 5, 40])?.b === M.SKI_MODEL_N - 1, "a ski make off the list comes down to the list");
   // the honest client already sends within the caps, and keeps what does not go
   const s = fresh();

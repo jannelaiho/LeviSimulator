@@ -104,8 +104,8 @@ export const GUN_MAG: readonly number[] = [5, 5, 0, 8];
 export const DROP_SIPS: readonly number[] = [5, 4, 4, 4, 3, 5, 4, 4, 4, 4, 6, 8, 5, 5, 4, 4, 4, 4, 4, 4, 3, 4];
 /** uses left in a pocket thing (at least 1 for a tool), by POCKET_IDS index; wallet owners */
 export const POCKET_USES: readonly number[] = [2, 1, 1, 1, 1, 3, 1, 1, 2, 1];
+/** the wallet's POCKET_IDS index: it never lies about (dropCodeOk) */
 export const WALLET_INDEX = 6;
-export const WALLET_OWNER_N = 6;
 /** most cigarettes in one dropped pack (two packs' worth); the rest stay in the dropper's pocket */
 export const DROP_CIGS = 20;
 /** most cigarettes a player picks up into (src/drops/sim.ts canTake) */
@@ -129,7 +129,8 @@ export function dropCodeOk(code: unknown): code is number {
     case CODE_SKIS:
       return i === 0;
     case CODE_POCKET:
-      return i < POCKET_N;
+      // never a wallet: its cash would make the ground a way to hand out money (a modified client could mint them)
+      return i < POCKET_N && i !== WALLET_INDEX;
   }
   return false;
 }
@@ -148,7 +149,7 @@ export function dataOk(code: number, a: unknown, b: unknown): boolean {
     case CODE_CIGS:
       return int(a, 1, DROP_CIGS) && b === 0;
     case CODE_POCKET:
-      return int(a, 0, POCKET_USES[i] ?? 0) && (i === WALLET_INDEX ? int(b, 0, WALLET_OWNER_N - 1) : b === 0);
+      return int(a, 0, POCKET_USES[i] ?? 0) && b === 0;
     case CODE_SKIS:
       return int(a, 0, 1_000_000) && int(b, 0, SKI_MODEL_N - 1);
   }
@@ -183,7 +184,7 @@ export function clampData(code: number, a: unknown, b: unknown): [number, number
       break;
     case CODE_POCKET:
       x = c(a, 0, POCKET_USES[i]);
-      y = i === WALLET_INDEX ? c(b, 0, WALLET_OWNER_N - 1) : 0;
+      y = 0;
       break;
     case CODE_SKIS:
       x = c(a, 0, 1_000_000);

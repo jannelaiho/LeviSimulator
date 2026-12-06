@@ -54,9 +54,12 @@ export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
 export { WorldQueries } from "./src/world/queries.ts";
 export { GlowMap } from "./src/world/lights.ts";
 export { Town } from "./src/world/town.ts";
-export { XcTracks } from "./src/world/xcTracks.ts";
+export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
+export { Yards } from "./src/world/yards.ts";
+export { RoadSurface } from "./src/world/roads.ts";
+export { SlopeJumps } from "./src/world/slopeJumps.ts";
 export { Props } from "./src/world/props.ts";
-export { setSolidSink } from "./src/world/thinSolids.ts";
+export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
 export { placeHuts } from "./src/player/skiHire.ts";
@@ -75,6 +78,20 @@ export { XC_ENABLED, YARDS_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { KeepClear } = M;
+
+/** Takeables and knockables as main placed them: count and an FNV-1a hash of id:kind:colour:rack / id:kind. */
+const TAKEABLES = 1984;
+const TAKEABLE_FP = "bfd8c4e3";
+const KNOCKABLES = 3766;
+const KNOCKABLE_FP = "f00a450e";
+const fnv = (str) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+};
 
 let bad = 0;
 const ok = (c, m) => {
@@ -121,26 +138,38 @@ const ok = (c, m) => {
   const lights = [];
   const info = console.info;
   console.info = noop;
+  // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  if (M.XC_ENABLED) {
-    const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
+  const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+  if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
-  }
   const keepClear = new KeepClear();
   keepClear.doors(town.doors, f.venues);
   const doorZones = keepClear.count;
   const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
-  if (M.YARDS_ENABLED) props.finishOpenYards();
+  new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+  props.finishOpenYards();
+  const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+  if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+  const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
   const world = {
     meta,
     features: f,
     stats: { square: props.square },
-    heightAt: (x, z) => hf.heightAt(x, z),
+    heightAt: (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z),
     normalAt: (x, z, o) => hf.normalAt(x, z, o),
     pisteAt: (x, z) => q.pisteAt(x, z),
     isOnRoad: (x, z) => q.isOnRoad(x, z),
-    collide: (p, r, fy) => q.collide(p, r, fy),
+    collide: (p, r, fy) => {
+      let hit = q.collide(p, r, fy);
+      if (r <= 3 && M.collideDyn(p, r, fy)) {
+        q.collide(p, r, fy);
+        hit = true;
+      }
+      return hit;
+    },
     placement: {
       occHit: (x, z, r) => props.occ.hit(x, z, r),
       obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
@@ -165,11 +194,19 @@ const ok = (c, m) => {
   const atDoor = cars.filter((t) => doors.hitBox(t.x, t.z, t.yaw, 1.0, 2.45));
   ok(cars.length > 500, `parked cars are placed (${cars.length})`);
   ok(atDoor.length === 0, `no parked car in front of a door${atDoor.length ? `: ids ${atDoor.map((t) => t.id).join(", ")}` : ""}`);
+  // Ids are stable: saves and other players name takeables and knockables by id. These fingerprints are of the
+  // placement on main before cars were moved off doors; moving a car must leave every id, kind and colour as it was.
+  // A deliberate change to what the props place changes them: update them in that pull request and say so.
   const tk = props.takeables();
+  const kn = props.knockables();
+  const takeFp = fnv(tk.map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`).join("|"));
+  const knockFp = fnv(kn.map((k) => `${k.id}:${k.kind}`).join("|"));
   ok(
     tk.every((t, i) => t && t.id === i),
-    `takeable ids run 0..${tk.length - 1} with no gap (a car moved from a door keeps its id)`,
+    `takeable ids run 0..${tk.length - 1} with no gap`,
   );
+  ok(tk.length === TAKEABLES && takeFp === TAKEABLE_FP, `takeable ids, kinds and colours as before (${tk.length} ${takeFp}, want ${TAKEABLES} ${TAKEABLE_FP})`);
+  ok(kn.length === KNOCKABLES && knockFp === KNOCKABLE_FP, `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`);
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 
   // the season: every spruce, deckchair, stall and the stand off doors, counters (huts, booths, stalls) and each other's fronts

@@ -28,7 +28,7 @@ import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
 import type { EventSystem } from "../events";
 import type { Pose } from "../npc/rig";
-import { registerAction, PRIORITY } from "../player/actions";
+import { registerAction, PRIORITY, currentViewYaw } from "../player/actions";
 import { emoteToBits } from "../player/emotes";
 import { reportScore } from "../scores/report";
 import { weather } from "../render/weather";
@@ -70,7 +70,7 @@ import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./models";
 import { ToursView } from "./view";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
-import { DESK_FRONT, DESK_REACH } from "../player/reach";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -214,6 +214,29 @@ export class ToursGlue {
     this.desk = this.placeDesk();
     // what is placed after the kiosk keeps the room it was given
     if (this.desk) takeSpot(this.desk.x, this.desk.z, DESK_CLEAR_M);
+    if (this.desk) {
+      // the kiosk's hatch faces its local -z; its front wall is 1 m from the centre, 2.6 m wide
+      const fx = -Math.sin(this.desk.yaw),
+        fz = -Math.cos(this.desk.yaw);
+      this.deskSpots.push(
+        interactionSpots.add(
+          makeSpot({
+            kind: "kiosk",
+            ref: "tours",
+            name: COMPANY_SHORT,
+            room: "",
+            x: this.desk.x + fx * 1.0,
+            z: this.desk.z + fz * 1.0,
+            nx: fx,
+            nz: fz,
+            half: 1.3,
+            depth: COUNTER_REACH_M,
+            back: COUNTER_LEAN_M,
+            aim: 0,
+          }),
+        ),
+      );
+    }
     const pd = this.sites.reindeer.paddock;
     for (let i = 0; i < HERD.length; i++) {
       const a = (i / HERD.length) * Math.PI * 2 + 0.6;
@@ -481,6 +504,14 @@ export class ToursGlue {
 
   // ================================================================ context actions
 
+  private deskSpots: InteractionSpot[] = [];
+  private deskReach = new SpotReach(() => this.deskSpots);
+  /** at the kiosk's hatch, in front of it */
+  private atDesk(s: SimState): boolean {
+    const p = s.player;
+    return !s.interior && p.mode === "walk" && !!this.deskReach.pick(p.x, p.z, p.yaw, currentViewYaw());
+  }
+
   private near(s: SimState, x: number, z: number, r: number): boolean {
     const p = s.player;
     return !s.interior && p.mode === "walk" && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r;
@@ -521,10 +552,8 @@ export class ToursGlue {
       id: "tours:desk",
       priority: PRIORITY.door + 20,
       focus: "static",
-      label: (s) =>
-        this.desk && this.near(s, this.desk.x - Math.sin(this.desk.yaw) * DESK_FRONT, this.desk.z - Math.cos(this.desk.yaw) * DESK_FRONT, DESK_REACH)
-          ? `${COMPANY_SHORT}: book a tour`
-          : null,
+      label: (s) => (this.atDesk(s) ? `${COMPANY_SHORT}: book a tour` : null),
+      at: (s) => (this.atDesk(s) ? this.deskSpots[0] : null),
       run: (s) => this.deskMenu(s),
     });
     // ---- starts (and tickets on the spot)

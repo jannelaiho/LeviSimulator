@@ -65,7 +65,8 @@
     "onewheel": ["tabwheel", "wheels"],
     "maprework": ["maps"],
     "drops": ["drops"],
-    "tuikku": ["tuikku", "choicewheel", "shotski", "sit"]
+    "tuikku": ["tuikku", "choicewheel", "shotski", "sit"],
+    "streets": ["streets", "flow", "wxseason", "sweepfix", "bus-line", "climb2-car", "sit"]
   },
   "tests": {
     "sledhill-run": {
@@ -350,6 +351,10 @@
     "wxseason": {
       "script": "weather-season.mjs",
       "covers": ["game/src/weather/", "game/src/season/"]
+    },
+    "streets": {
+      "script": "streets.mjs",
+      "covers": ["game/src/world/streets.ts", "game/src/world/streetWear.ts", "game/src/world/roads.ts", "game/src/world/roadDeck.ts"]
     },
     "voice": {
       "script": "voice.mjs",

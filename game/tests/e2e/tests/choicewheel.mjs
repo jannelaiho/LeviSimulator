@@ -306,6 +306,47 @@ try {
       await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "touch: × leaves the counter");
     }
+
+    // ---- a bartending shift: the next order stays readable while the tip for the last one shows
+    let counter = null;
+    for (let k = 0; k < 8 && !counter; k++) {
+      await P.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", bubbles: true })));
+      await P.evaluate(() => document.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE", bubbles: true })));
+      counter = await until(P, () => window.__levi.choice.info.ids.includes("crime:shift") && window.__levi.choice.info, null, 1000);
+    }
+    await tap(counter ? counter.ids.indexOf("crime:shift") : 0);
+    check(!!(await until(P, () => window.__levi.choice.openKey === "crime:shift", null, 2000)), "touch: a bartending shift starts");
+    const order = await P.evaluate(() => window.__levi.choice.info.labels.indexOf(window.__levi.crime.shift.order.n));
+    const line0 = await prompt(P);
+    await tap(order);
+    const both = await until(
+      P,
+      (line0) => {
+        const t = [...document.querySelectorAll(".toasts .toast:not(.out)")].find((e) => /tip/.test(e.textContent));
+        const pr = document.querySelector(".hud-prompt");
+        const w = document.querySelector(".rwheel.choice")?.getBoundingClientRect();
+        if (!t || !pr || !w || pr.innerText === line0) return null;
+        const a = t.getBoundingClientRect(),
+          b = pr.getBoundingClientRect();
+        const apart = (r, q) => r.bottom <= q.top || q.bottom <= r.top || r.right <= q.left || q.right <= r.left;
+        return {
+          tip: t.textContent,
+          order: pr.innerText,
+          seen: getComputedStyle(pr).visibility === "visible" && getComputedStyle(t).visibility === "visible" && b.height > 0,
+          clear: apart(a, b) && apart(a, w) && apart(b, w),
+        };
+      },
+      line0,
+      12000, // behind the kossus' own lines
+    );
+    check(!!both?.seen && both.clear, `touch: the next order and the tip both show, apart and off the wheel (${JSON.stringify(both)})`);
+    await shot(P, "shift-tip-touch");
+    if (x) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x.x, y: x.y, radiusX: 8, radiusY: 8, force: 1 }] });
+      await sleep(80);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      check(!!(await until(P, () => !window.__levi.choice.info.open && !window.__levi.crime.shift, null, 2000)), "touch: × walks out of the shift");
+    }
     checkNoErrors("choicewheel touch", P);
     await ctx.close();
   }

@@ -75,6 +75,7 @@ shotski        full shotski.mjs
 flow           full flow.mjs
 wxseason       low  weather-season.mjs
 conga          low  conga.mjs
+music          low  conga-music.mjs
 voice          low  voice.mjs
 bus-torch      low  bus-torch.mjs
 ios            full ios.mjs
@@ -82,11 +83,10 @@ clock2         low  clock-happenings.mjs
 things         low  things.mjs
 skirob         low  skirob.mjs
 JOBS
-# serial jobs: one at a time AFTER the pool, with nothing else running. music (two clients, conga join + beat timing
-# on the audio clock) passes alone in ~26 s; with police + flow beside it B's conga join failed twice (and every
-# check after it, ~200 s of timeouts): see the "join diag" line its log prints when that happens.
+# serial jobs: one at a time AFTER the pool, with nothing else running (none today). music used to be one: under load
+# B's conga join failed and every check after it. The causes were an après-ski crowd member beating "Join the conga"
+# for E and A's line ending by itself after 12 s standing still before B got there (both fixed), not the load itself.
 grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$SERIAL" <<'SERIAL'
-music          low  conga-music.mjs
 SERIAL
 cat "$JOBS" "$SERIAL" > "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi

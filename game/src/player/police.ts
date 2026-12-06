@@ -70,17 +70,10 @@ export class PoliceGlue {
    * (police) Hook up the rest once main.ts has them: commands (drop the departing drive van / tow impounded cars
    * once out of sight), the avatar (cuffed pose while being booked) and the wire (other players see the cuffs).
    */
-  attach(o: { commands: Command[]; avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null }; net: { emoteBits?: () => number }; drive?: { onHonk: ((v: VehicleState) => void) | null } }): void {
+  attach(o: { commands: Command[]; avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null }; net: { emoteBits?: () => number }; drive?: { honkListeners: ((v: VehicleState) => void)[] } }): void {
     this.commands = o.commands;
-    // (policeintel) the horn gives you away (chained after bear / moose / forest)
-    if (o.drive) {
-      const dr = o.drive;
-      const prevHonk = dr.onHonk;
-      dr.onHonk = (v) => {
-        prevHonk?.(v);
-        policeNoise(this.getState(), v.x, v.z, 25);
-      };
-    }
+    // the horn gives you away
+    if (o.drive) o.drive.honkListeners.push((v) => policeNoise(this.getState(), v.x, v.z, 25));
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => (this.cuffT0 !== null && mode === "walk" ? cuffPose(t, performance.now() / 1000 - this.cuffT0) : prevEm?.(t, mode, time) ?? null);
     const prevBits = o.net.emoteBits;

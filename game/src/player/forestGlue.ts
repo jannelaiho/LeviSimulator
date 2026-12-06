@@ -70,12 +70,7 @@ export class ForestGlue {
     f.onEvent = (e) => this.event(e);
     if (o.print) f.onPrint = o.print;
     f.onWolverine = (x, z) => o.npcs.moose.noise(x, z, 35);
-    // chain the horn (bear / moose glue set it first)
-    const prev = o.drive.onHonk;
-    o.drive.onHonk = (v) => {
-      prev?.(v);
-      f.noise(v.x, v.z, v.kind === "kicksled" ? 25 : 80);
-    };
+    o.drive.honkListeners.push((v) => f.noise(v.x, v.z, v.kind === "kicksled" ? 25 : 80));
   }
 
   private sense() {

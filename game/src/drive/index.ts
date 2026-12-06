@@ -623,11 +623,11 @@ export class DriveSystem {
     this.evictRider(c, true);
   }
 
-  /** (bear) the player honked (src/player/bearGlue.ts: loud noises scare bears off) */
-  onHonk: ((v: VehicleState) => void) | null = null;
+  /** Called when the player honks, in the order added: animals and the police hear the horn. */
+  readonly honkListeners: ((v: VehicleState) => void)[] = [];
 
   private honk(v: VehicleState): void {
-    this.onHonk?.(v); // (bear)
+    for (const l of this.honkListeners) l(v);
     horn(v.kind === "snowmobile" || v.kind === "kicksled" || v.kind === "snowcat" ? v.kind : "car");
     const y = v.y + (v.kind === "snowcat" ? 4 : 2.2);
     this.d.npcs.say(v.kind === "kicksled" ? "*ring ring*" : v.kind === "snowcat" ? "BWAAAAMP" : "TÖÖÖT!", v.x, y, v.z);

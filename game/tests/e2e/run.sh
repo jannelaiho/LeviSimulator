@@ -51,6 +51,7 @@ ride-smart     low  ride-smart.mjs
 sweepfix       low  sweepfix.mjs
 bus-line       low  bus-line.mjs
 social         low  social.mjs
+meetup         low  meetup.mjs
 radio          low  radio.mjs
 climb2-top     low  climb2-top.mjs
 ride-ends      low  ride-ends.mjs

@@ -78,8 +78,8 @@ export interface ShotSkiOptions {
   /** (round 4) the camera rig: a side view of the row during the countdown, restored afterwards */
   rig?: { yaw: number; pitch: number; dist: number; autoFollow: boolean };
   hooks: {
-    openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
-    closeMenu(): void;
+    /** a counter on the choice wheel (main.ts openCounter: picks go through pickEntry, so onPick below sees ours) */
+    openCounter(title: string, idle: string, line: string, rows: () => MenuEntry[], keep: () => boolean): void;
   };
 }
 
@@ -265,7 +265,7 @@ export class ShotSkiGlue {
         const b = this.counterNear(s);
         if (!b) return false;
         b.onTalk?.(s.player.x, s.player.z);
-        this.openOutdoorMenu(s);
+        this.openOutdoorMenu();
       },
     });
     // E: join a remote player's ski with a free slot
@@ -367,9 +367,8 @@ export class ShotSkiGlue {
   /** Menu pick: true if it was the shot ski. */
   onPick(e: MenuEntry): boolean {
     if (e.id !== "shotski") return false;
-    const s = this.o.getState();
-    this.o.hooks.closeMenu();
-    this.order(s);
+    // the counter's wheel closes after this row by itself (src/ui/counterChoices.ts)
+    this.order(this.o.getState());
     return true;
   }
 
@@ -389,16 +388,20 @@ export class ShotSkiGlue {
     return { kind: "action", id: "shotski", label: `Shot ski: ${n} glasses on an old downhill ski (€${g} a glass)`, short: "Shot ski", price: g * n };
   }
 
-  private openOutdoorMenu(s: SimState): void {
-    // the bar menu's drinks (same order as indoors; no happy-hour labels: the outdoor till charges list price) + the ski last
-    const items = (
-      ["beer", "lonkero", "cider", "kossu", "salmari", "fisu", "jager", "vissy", "teraglogi", "minttu", "kuohari", "metri", "water"] as ItemId[]
-    ).map((id): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price }));
-    items.push(this.entry(s));
-    this.o.hooks.openMenu("Après-ski bar", "outdoor bar", items, 'The bartender blows on her fingers. "Quick, before the beer freezes."', (e) => {
-      if (this.onPick(e)) return;
-      if (e.kind === "item") this.o.commands.push({ type: "buy", item: e.id as ItemId });
-    });
+  private openOutdoorMenu(): void {
+    // the bar menu's drinks (same order as indoors; the outdoor till charges list price) + the ski last
+    const ids: ItemId[] = ["beer", "lonkero", "cider", "kossu", "salmari", "fisu", "jager", "vissy", "teraglogi", "minttu", "kuohari", "metri", "water"];
+    this.o.hooks.openCounter(
+      "Après-ski bar",
+      "Outdoor bar",
+      'The bartender blows on her fingers. "Quick, before the beer freezes."',
+      () => {
+        const rows = ids.map((id): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price }));
+        rows.push(this.entry(this.o.getState()));
+        return rows;
+      },
+      () => !!this.counterNear(this.o.getState()),
+    );
   }
 
   /** Row placement for an order: facing the counter, the buyer near the middle. */

@@ -189,6 +189,8 @@ async function main(): Promise<void> {
   let playing = false;
   let introPlaying = false;
   let menuKind: "venue" | "booth" | "counter" | null = null;
+  /** the counter wheel of a venue without an interior is up */
+  let venueWheel = false;
   const prev = { x: 0, y: 0, z: 0 };
   /** something covers the game: touch buttons and the mic chip step aside */
   const overlayOpen = (): boolean =>
@@ -335,11 +337,10 @@ async function main(): Promise<void> {
       push: (c) => commands.push(c),
       toast: (text, kind = "info") => hud.toast({ text, kind }),
       openMenu: (title, sub, entries, line) => {
-        menuKind = "counter";
-        state.venueLine = line;
-        menu.open(title, sub, cardsMenu(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, entries)))), pickEntry); // (cards) shop packs (shotski) ski last (hunt) licences / selling game
-        controls.unlock();
-        controls.enabled = false;
+        const room = state.interior?.id;
+        openCounter(title, sub.charAt(0).toUpperCase() + sub.slice(1), line, () => counterRows(sub, entries), {
+          keep: () => state.player.mode === "inside" && state.interior?.id === room,
+        });
       },
     },
   });
@@ -542,7 +543,7 @@ async function main(): Promise<void> {
     idle: string,
     line: string | undefined,
     rows: () => MenuEntry[],
-    o: { keep?: () => boolean; onLeave?: () => void } = {},
+    o: { keep?: () => boolean; onLeave?: () => void; leaves?: boolean } = {},
   ) => {
     const build = () => counterChoices(rows(), state.stats.money, (id) => priceOf(state, id, simWorld));
     choice.open<CounterChoice>({
@@ -556,11 +557,13 @@ async function main(): Promise<void> {
       wallet: true,
       rebuild: build,
       keep: o.keep,
-      leaves: (c) => leavesCounter(c.entry),
+      leaves: (c) => o.leaves !== false && leavesCounter(c.entry),
       onPick: (c) => pickEntry(c.entry),
       onLeave: o.onLeave,
     });
   };
+  /** a counter's own rows plus what the other systems sell or offer there (shop packs, jobs, guns, permits, the shot ski) */
+  const counterRows = (sub: string, rows: MenuEntry[]) => cardsMenu(sub, shotski.extendMenu(sub, hunt.extendMenu(sub, crime.extendMenu(sub, rows))));
   const openBooth = (liftName: string) => {
     const at = { x: state.player.x, z: state.player.z };
     openCounter(
@@ -696,14 +699,7 @@ async function main(): Promise<void> {
     hudRoot: hud.root,
     rig, // (shotski) rig: side view of the row during the round
     hooks: {
-      openMenu: (title, sub, entries, line, onPick) => {
-        if (!menu.isOpen) menuKind = null;
-        state.venueLine = line;
-        menu.open(title, sub, entries, onPick);
-        controls.unlock();
-        controls.enabled = false;
-      },
-      closeMenu: () => closeMenu(),
+      openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
     },
   });
   host.provide("shotski", shotski);
@@ -1372,35 +1368,30 @@ async function main(): Promise<void> {
       for (const t of state.events) hud.toast(t);
       state.events.length = 0;
 
-      // venue menu follows sim state
-      if (p.mode === "inside" && !state.interior && menuKind !== "venue" && !commands.some((c) => c.type === "leave")) {
+      // a venue without a walk-in interior (an old save inside one): its counter is the whole visit, and leaving
+      // the wheel leaves the venue
+      if (p.mode === "inside" && !state.interior && !venueWheel && !commands.some((c) => c.type === "leave")) {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
-          menuKind = "venue";
-          menu.open(
-            v.name,
-            v.kind,
-            cardsMenu(
+          venueWheel = true;
+          const rows = () =>
+            counterRows(
               v.kind,
-              hunt.extendMenu(
-                v.kind,
-                crime.extendMenu(
-                  v.kind,
-                  venueMenu(v.kind, hourOfDay(state)).map((e) =>
-                    state.clockShared && e.kind === "action" && e.id === "sleep" ? { ...e, label: "Power nap (online: the world never sleeps)" } : e,
-                  ),
-                ),
+              venueMenu(v.kind, hourOfDay(state)).map((e) =>
+                state.clockShared && e.kind === "action" && e.id === "sleep"
+                  ? { ...e, label: "Power nap (online: the world never sleeps)", short: "Power nap" }
+                  : e,
               ),
-            ),
-            pickEntry,
-          ); // (clock) (hunt) (cards)
-          controls.unlock();
-          controls.enabled = false;
+            );
+          openCounter(v.name, v.kind.charAt(0).toUpperCase() + v.kind.slice(1), undefined, rows, {
+            keep: () => state.player.mode === "inside" && !state.interior,
+            onLeave: () => {
+              venueWheel = false;
+              if (state.player.mode === "inside" && !state.interior) commands.push({ type: "leave" });
+            },
+            leaves: false,
+          });
         }
-      } else if ((menuKind === "venue" || menuKind === "counter") && p.mode !== "inside") {
-        menu.close();
-        menuKind = null;
-        controls.enabled = true;
       }
       if (menu.isOpen) menu.setLine(state.venueLine, state.stats.money);
       if (wasInside && p.mode !== "inside") save(); // autosave on venue exit

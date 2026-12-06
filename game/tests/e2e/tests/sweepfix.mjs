@@ -1,5 +1,5 @@
 // (sweepfix)(bum) Small fixes from the interaction sweep, one player, offline:
-//   - a venue menu with more than 9 entries: arrows / Enter reach item 12+ (the shop: cigarettes)
+//   - a long counter (the shop) on the choice wheel: groups first, arrows / Enter reach the cigarettes in theirs
 //   - every failed light-up says so; Q without skis: "Butt-slide" on a slope, nothing on a street
 //   - slalom: Hold E gives up the run
 //   - reindeer derby: a steady camera driving out of the start at a low frame rate
@@ -112,38 +112,46 @@ try {
   if (check(!!shop && (await enter(shop)), `entered the shop (${shop?.name})`)) {
     await goPoint("counter");
     await P.keyboard.press("KeyE");
-    const n = await until(P, () => document.querySelector(".venue-menu.show") && document.querySelectorAll(".venue-menu .menu-item").length, null, 4000);
-    const labels = await P.evaluate(() => [...document.querySelectorAll(".venue-menu .menu-item")].map((b) => b.textContent));
-    const ci = labels.findIndex((l) => /Pohjant/.test(l));
-    check(n > 9 && ci >= 9, `shop menu has ${n} entries, cigarettes at #${ci + 1}`);
-    if (ci >= 9) {
-      for (let i = 0; i <= ci; i++) await P.keyboard.press("ArrowDown");
-      await P.waitForTimeout(200);
-      const sel = await P.evaluate(() => {
-        const e = document.querySelector(".venue-menu .menu-item.sel");
-        if (!e) return null;
-        const r = e.getBoundingClientRect(),
-          l = e.parentElement.getBoundingClientRect();
-        return { t: e.textContent, inView: r.top >= l.top - 1 && r.bottom <= l.bottom + 1 };
-      });
-      check(/Pohjant/.test(sel?.t ?? "") && sel.inView, `arrows highlight item #${ci + 1} and scroll it into view (${JSON.stringify(sel)})`);
+    // the shop's counter is long: a ring of groups first, every slot on a number key
+    const top = await until(P, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.length > 0 && window.__levi.choice.info, null, 4000);
+    const gi = top ? top.ids.indexOf("group:shop") : -1;
+    check(
+      !!top && gi >= 0 && top.labels.length <= 10,
+      `shop wheel: ${top?.labels.length} slots on the first ring, cigarettes under "${top?.labels[gi]}" at #${gi + 1}`,
+    );
+    if (gi >= 0) {
+      const C = () => P.evaluate(() => window.__levi.choice.info);
+      const stepTo = async (i) => {
+        for (let k = 0; k < 12 && (await C()).sel !== i; k++) await P.keyboard.press("ArrowDown");
+        return (await C()).sel === i;
+      };
+      check(await stepTo(gi), `arrows highlight the group (#${gi + 1})`);
+      await P.keyboard.press("Enter");
+      const inside = await until(P, () => window.__levi.choice.info.group === "shop" && window.__levi.choice.info, null, 2000);
+      const ci = inside ? inside.ids.indexOf("smokes") : -1;
+      check(ci >= 0, `Enter opens the group: ${JSON.stringify(inside?.labels)}`);
+      check(await stepTo(ci), `arrows highlight the cigarettes (#${ci + 1})`);
       await shot(P, "menu_keyboard");
       const cigs0 = (await S()).carry?.cigs ?? 0;
       await P.keyboard.press("Enter");
       check(!!(await until(P, (c) => (window.__levi.state.carry?.cigs ?? 0) > c, cigs0, 3000)), "Enter buys the highlighted item (cigarettes)");
-      // W / S move it too, E picks it (the menu stays open for another purchase)
+      // W / S move it too, E picks it (the counter stays open, in the same group, for another purchase)
       await P.keyboard.press("KeyW");
       await P.keyboard.press("KeyS");
       const m0 = (await S()).stats.money;
       await P.keyboard.press("KeyE");
       check(
-        !!(await until(P, (m) => window.__levi.state.stats.money < m, m0, 3000)) && (await P.evaluate(() => !!document.querySelector(".venue-menu.show"))),
-        "W/S + E picks the highlight, the menu stays open",
+        !!(await until(P, (m) => window.__levi.state.stats.money < m, m0, 3000)) &&
+          !!(await until(P, () => window.__levi.choice.info.open && window.__levi.choice.info.group === "shop", null, 1000)),
+        "W/S + E picks the highlight, the wheel stays open in the group",
       );
       await P.keyboard.press("Escape");
-      check(!!(await until(P, () => !document.querySelector(".venue-menu.show"), null, 2000)), "Esc leaves the menu");
+      check(!!(await until(P, () => window.__levi.choice.info.open && window.__levi.choice.info.group === null, null, 2000)), "Esc goes back to the groups");
+      await P.keyboard.press("Escape");
+      check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc again leaves the counter");
       await P.keyboard.press("Digit2");
-      check(!(await P.evaluate(() => !!document.querySelector(".venue-menu.show"))), "number keys do nothing with no menu open");
+      await P.waitForTimeout(300);
+      check(!(await P.evaluate(() => window.__levi.choice.info.open)), "number keys do nothing with no wheel open");
     }
   }
   await leave();

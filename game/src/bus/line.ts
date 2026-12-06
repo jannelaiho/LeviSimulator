@@ -354,6 +354,8 @@ export class BusLine {
           if (c.hold > 0) {
             c.hold -= dt;
             c.v = 0;
+            // done: just past the stop, so the next one is ahead (standing on it, it arrived there again and again)
+            if (c.hold <= 0) c.s += 0.4;
           } else {
             const ns = this.nextStop(c.s);
             const toStop = ns.at - c.s;

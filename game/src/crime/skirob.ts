@@ -38,6 +38,7 @@ import { isGun, WEAPONS, type WeaponId } from "../combat/weapons";
 import { actionById, PRIORITY, registerAction, type ContextAction } from "../player/actions";
 import { audio } from "../audio";
 import { skiless } from "./skiless";
+import { carriedOf, setCarried } from "../sim/stolenSkis";
 import { addHoldVariant } from "./holdVariant";
 import { SKIROB_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
@@ -146,10 +147,6 @@ const isBoard = (b: Body): boolean => !!(b as B).board;
 const gear = (b: Body): string => (isBoard(b) ? "board" : "skis");
 const nameOf = (b: Body): string => (b.role ? ROLE_LABEL[b.role] : "skier");
 
-/** (skirob) the extra stolen pair carried next to your own skis (optional SimState field: old saves lack it) */
-type WithCarried = SimState & { skirob?: { carried: StolenSkis | null } };
-export const carriedOf = (s: SimState): StolenSkis | null => (s as WithCarried).skirob?.carried ?? null;
-const setCarried = (s: SimState, m: StolenSkis | null): void => void (((s as WithCarried).skirob ??= { carried: null }).carried = m);
 /** stopped on skis (a fallen skier's pair can be taken without stepping out of your bindings) */
 const stoppedOnSkis = (s: SimState): boolean => s.player.mode === "ski" && !s.player.butt && s.player.speed < 0.5;
 

@@ -36,6 +36,9 @@ import { COUNTER_GROUPS, COUNTER_REST, counterChoices, leavesCounter, type Count
 import { priceOf } from "./sim/party";
 import { TrailMap } from "./ui/map";
 import { Minimap } from "./ui/minimap";
+import { BigMap } from "./maps/bigMap";
+import { MiniMap } from "./maps/miniMap";
+import { MAPREWORK_ENABLED } from "./flags";
 import { EventSystem } from "./events";
 import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
@@ -166,7 +169,9 @@ async function main(): Promise<void> {
       controls.lock();
     },
   });
-  const map = new TrailMap(hud.root, f, world.meta);
+  // the reworked maps keep the old ones' interface (src/maps); maps.feature.ts wires the rest
+  const bigMap = MAPREWORK_ENABLED ? new BigMap(hud.root, world) : null;
+  const map = bigMap ?? new TrailMap(hud.root, f, world.meta);
   const help = new HelpScreen(hud.root);
   mountAudioSettings();
   mountQualitySetting();
@@ -422,7 +427,10 @@ async function main(): Promise<void> {
   drive.connectNet(net, commands);
   impacts.connectNet(net);
   net.chatHook = (id, nick, text, self) => interiors.chatBubble(id, nick, text, self);
-  const minimap = new Minimap(hud.root, world, map.layer, net, (id) => interiors.interiorWorld(id)?.door ?? null);
+  const doorOf = (id: string) => interiors.interiorWorld(id)?.door ?? null;
+  const miniMap = MAPREWORK_ENABLED ? new MiniMap(hud.root, world, net, doorOf) : null;
+  const minimap = miniMap ?? new Minimap(hud.root, world, (map as TrailMap).layer, net, doorOf);
+  host.provide("maps", bigMap && miniMap ? { big: bigMap, mini: miniMap } : null);
   // (spawnsel) title radios + the "near players" start (src/social/spawnNear.ts)
   const spawnSel = new SpawnNear({
     world,

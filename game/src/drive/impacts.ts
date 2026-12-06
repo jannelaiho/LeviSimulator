@@ -863,7 +863,7 @@ export class Impacts {
     const r = sp.wid / 2;
     const half = Math.max(0, sp.len / 2 - r);
     const dir = v.speed >= 0 ? 1 : -1;
-    const out = [-half, 0, half].map((o) => [v.x + fx * o, v.z + fz * o]).flat();
+    const out = [-half, 0, half].flatMap((o) => [v.x + fx * o, v.z + fz * o]);
     out.push(v.x + fx * dir * (half + look), v.z + fz * dir * (half + look));
     return out;
   }

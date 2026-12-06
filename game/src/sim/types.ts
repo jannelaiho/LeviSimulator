@@ -198,6 +198,8 @@ export interface SimState {
   brawl?: import("./brawl").BrawlState;
   /** Hands: held drink / cigarette, smokes, things put down outdoors (sim/carry.ts; old saves lack it) */
   carry?: import("./carry").CarryState;
+  /** (loot) found things: today's taken spots, your pockets, the headlamp (src/loot/sim.ts; old saves lack it) */
+  loot?: import("../loot/sim").LootState;
   /** Lake ice: cracking, holes, swimming, wrecks (sim/ice.ts; old saves lack it) */
   ice?: import("./ice").IceState;
   /** Party tracker: drinks today, regulars, achievements, drinking contests (sim/party.ts; old saves lack it) */
@@ -298,6 +300,8 @@ export type Command =
   | { type: "carry"; cmd: import("./carry").CarryCommand }
   /** Weapons, robbery, jobs, chats with the poliisi (sim/crime.ts) */
   | { type: "crime"; cmd: import("./crime").CrimeCommand }
+  /** (loot) found things: pockets, taken spots (src/loot/sim.ts) */
+  | { type: "loot"; cmd: import("../loot/sim").LootCommand }
   /** Interior only: move within the interior (e.g. hotel lift lobby -> room). */
   | { type: "interiorWarp"; x: number; z: number; yaw: number }
   /** Interior only: sit on seat index (-1 = stand up). */

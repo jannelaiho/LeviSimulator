@@ -45,6 +45,7 @@ import { escapeHtml } from "../ui/hud";
 import { PRIORITY, registerAction } from "./actions";
 import { GunGlue } from "./guns"; // (guns)
 import { isGun } from "../combat/weapons";
+import { isLootWeapon } from "../loot/defs"; // (loot)
 
 export interface CrimeHooks {
   openMenu(title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void): void;
@@ -156,6 +157,8 @@ export class CrimeGlue implements StrikeHooks {
   ghostSnowballs = true;
   /** (snowball) true: src/snowball draws the snowball aim preview (with wind), not this.arc */
   snowballArc = false;
+  /** (loot) src/loot: a swing with a found ranged thing (the slingshot) is handled there (true = handled) */
+  lootSwing: ((kind: SwingKind) => boolean) | null = null;
 
   constructor(private o: CrimeOptions) {
     this.blood = new BloodFx(o.scene, o.world);
@@ -332,6 +335,7 @@ export class CrimeGlue implements StrikeHooks {
       if (!s.crime?.weapon && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) this.cmd({ a: "take", w: "bottle", fromHand: true });
       return false;
     }
+    if (this.lootSwing?.(kind)) return true; // (loot) a found slingshot fires a pebble (src/loot)
     if (this.guns.swing(kind)) return true; // (guns) LMB / F fires, RMB / G aims
     let w = s.crime?.weapon?.id ?? null;
     if (!w && kind !== "shove" && s.carry?.hand && s.carry.hand.sips <= 0) {
@@ -448,6 +452,7 @@ export class CrimeGlue implements StrikeHooks {
         this.blood.bleed(this.follow(b), 14);
         this.cmd({ a: "heat", amount: def.heat, reason: "throwing bottles at people" });
       } else if (this.rng.chance(0.5)) this.o.npcs.say(this.rng.pick(["Hey!", "Lumisota! (Snowball fight!)", "Not in the face!", "Perkele!"]), b.x, b.y + b.h + 0.3, b.z);
+      if (isLootWeapon(h.w) && def.heat > 0) this.cmd({ a: "heat", amount: def.heat, reason: `throwing ${def.a} at people` }); // (loot) found throwables / pebbles
       return true;
     }
     if (this.net) {

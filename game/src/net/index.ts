@@ -22,6 +22,10 @@ import { ChatUi } from "./chat";
 import { NetClient, type NetStatus } from "./client";
 import { loadIdentity, randomLook, randomNick, saveIdentity, toLook, type Identity } from "./identity";
 import { HIT_SHOT, HIT_THROW, validParked, type WireParked } from "./protocol";
+import { FX_LOOT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./protocol"; // (loot)
+
+/** (loot) a weapon index for an "x" message: the wire-safe look-alike, plus the found weapon's own index after it */
+const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol"; // (social)
 import { xcToWire } from "./protocol"; // (xc)
 import { XC_ENABLED } from "../sim/xcTrack"; // (xc) feature flag
@@ -87,6 +91,10 @@ export class Net {
   emoteBits?: () => number;
   /** held improvised weapon bits (src/player/crime.ts, combat/weapons.ts weaponToBits) */
   weaponBits?: () => number;
+  /** (loot) headlamp bit (LAMP_BIT) for the state flags */
+  lampBits?: () => number;
+  /** (loot) capability bits of the server we're connected to (Welcome.fx; 0 = an older server) */
+  serverFx = 0;
   /** (crash) car damage / rollover bits while driving (src/drive/crash.ts; F.carDmgA/B, F.carFlip) */
   crashBits?: () => number;
   /** (ride) riding a reindeer: WireState.vcol code in mode "walk" (protocol.ts mountToWire; src/player/reindeerRide.ts), 0 = not riding */
@@ -136,6 +144,7 @@ export class Net {
       {
         welcome: (w) => {
           this.selfId = w.id;
+          this.serverFx = typeof w.fx === "number" ? w.fx : 0; // (loot) what this server understands
           this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t); // (clock) seed the server clock (shared world time)
           for (const p of w.players) {
@@ -356,14 +365,14 @@ export class Net {
       }
     }
     if (!best) return null;
-    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), weapon] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]); // (loot) xw
     return best;
   }
 
   /** (fight2) Our swept limb touched remote player `id` (src/player/brawl.ts decided): tell the server (it checks range). */
   strikeId(id: number, kind: (typeof SWING_KINDS)[number], weapon = 0): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), weapon] : ["x", id, SWING_KINDS.indexOf(kind)]);
+    return this.client.send(weapon && kind !== "shove" ? ["x", id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", id, SWING_KINDS.indexOf(kind)]); // (loot) xw
   }
 
   /**
@@ -390,7 +399,7 @@ export class Net {
       }
     }
     if (!best) return null;
-    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), weapon] : ["x", best.id, SWING_KINDS.indexOf(kind)]);
+    this.client.send(weapon && kind !== "shove" ? ["x", best.id, SWING_KINDS.indexOf(kind), ...xw(weapon)] : ["x", best.id, SWING_KINDS.indexOf(kind)]); // (loot) xw
     return best;
   }
 
@@ -406,7 +415,7 @@ export class Net {
   /** Our shot hit remote player `id` (the server checks range; the victim is knocked down). */
   shotHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(["x", id, HIT_SHOT, weapon]);
+    return this.client.send(["x", id, HIT_SHOT, ...xw(weapon)]); // (loot) xw
   }
 
   /** (throw) another player threw something (src/player/throwables.ts flies a copy of it). */
@@ -416,13 +425,14 @@ export class Net {
     if (!this.client.isOnline) return false;
     const cm = (v: number) => Math.round(v * 100);
     const sp = (v: number) => Math.max(-3000, Math.min(3000, Math.round(v * 100)));
+    if (item > WEAPON_MAX && item < 30 && !(this.serverFx & FX_LOOT)) item = weaponWire(item) || 8; // (loot) an older server: the look-alike
     return this.client.send(["t", item, cm(x), cm(y), cm(z), sp(vx), sp(vy), sp(vz)]);
   }
 
   /** A thrown snowball / bottle (weapon index) hit remote player `id`. */
   throwHit(id: number, weapon: number): boolean {
     if (!this.client.isOnline) return false;
-    return this.client.send(["x", id, HIT_THROW, weapon]);
+    return this.client.send(["x", id, HIT_THROW, ...xw(weapon)]); // (loot) xw
   }
 
   /** Rob a knocked-down remote player (the server checks they're down and close; they answer with euros). */
@@ -660,6 +670,8 @@ export class Net {
     flags |= this.emoteBits?.() ?? 0;
     if (veh && !interior) flags |= this.crashBits?.() ?? 0; // (crash) dents / rollover of our car
     flags |= this.weaponBits?.() ?? 0; // held weapon, indoors too (src/interiors draws it in the hand)
+    flags |= this.lampBits?.() ?? 0; // (loot) headlamp on
+    if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT); // (loot) an older server would clamp them into garbage
     // (xc) on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
     if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc) vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
     if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol; // (ride) on a reindeer (free in walk mode)

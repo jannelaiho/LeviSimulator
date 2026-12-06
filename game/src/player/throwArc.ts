@@ -6,10 +6,11 @@
 import * as THREE from "three";
 import type { WeaponId } from "../combat/weapons";
 import type { World } from "../types";
+import { LOOT_THROW_DRAG, LOOT_THROW_SPEED } from "../loot/defs"; // (loot)
 
 export const PROJ_G = 9.81;
-export const THROW_DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009 };
-export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : 14);
+export const THROW_DRAG: Partial<Record<WeaponId, number>> = { snowball: 0.012, bottle: 0.009, ...LOOT_THROW_DRAG }; // (loot)
+export const throwSpeed = (w: WeaponId): number => (w === "snowball" ? 17 : (LOOT_THROW_SPEED as Partial<Record<WeaponId, number>>)[w] ?? 14); // (loot) pebbles fly fast
 
 /** Launch velocity for a throw of `w` from `from` facing `yaw`, aimed at `target` (aim assist) if any. */
 export function throwVelocity(w: WeaponId, from: THREE.Vector3, yaw: number, target: THREE.Vector3 | null, out: THREE.Vector3): THREE.Vector3 {

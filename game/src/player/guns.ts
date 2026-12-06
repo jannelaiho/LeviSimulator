@@ -1012,6 +1012,11 @@ export class GunGlue {
 
   // ------------------------------------------------------------------ flares
 
+  /** (loot) where flares burn right now (src/loot lights the snow around them) */
+  flarePoints(): THREE.Vector3[] {
+    return this.flares.map((f) => f.p);
+  }
+
   private launchFlare(from: THREE.Vector3, dir: THREE.Vector3, ghost: boolean): void {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow(), color: "#ff4a2a", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
     sprite.scale.setScalar(1.6);

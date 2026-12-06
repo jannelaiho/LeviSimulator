@@ -61,7 +61,7 @@ export interface WheelsOptions {
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
-interface EquipSlot extends WheelSlot {
+export interface EquipSlot extends WheelSlot { // (loot) exported for equipExtras
   run?: () => void;
   /** (wheelkeys) which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
   group?: string;
@@ -86,6 +86,8 @@ export class Wheels {
   /** (conga) extra emote-wheel entries after the emotes (src/player/conga.ts: start / stop a conga); slot() is called on open */
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
   private equipW: RadialWheel;
+  /** (loot) extra equipment-wheel slots after the fixed ones (src/loot: the things in your pockets); called on open / refresh */
+  readonly equipExtras: ((s: SimState) => EquipSlot[])[] = [];
   /** which wheel is open and the key that opened it (release = choose)
    *  (wheelkeys) nodes = the group ring (null = flat), grp = the group shown (null = the top ring), held = the key is still down */
   private open: { w: "emote" | "equip"; key: string; nodes: WheelNode[] | null; grp: string | null; held: boolean } | null = null;
@@ -608,6 +610,7 @@ export class Wheels {
 
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped
+    for (const x of this.equipExtras) all.push(...x(s)); // (loot) pocket things after the fixed slots (wheel / fan only)
     return all;
   }
 }

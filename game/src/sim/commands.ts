@@ -1,4 +1,6 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
+import { applyLootCommand } from "../loot/sim"; // (loot)
+import { LOOT_ENABLED } from "../loot/flag"; // (loot)
 import { wx } from "../weather/state"; // (wx) braver avanto at −30
 import { applyClimbCommand } from "./climb"; // (climb)
 import { DANCE_LINES, ITEMS, KARAOKE_DRUNK, KARAOKE_SOBER, KARAOKE_TIPSY, SAUNA_LINES, VENUE_GREETING } from "./items";
@@ -195,6 +197,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
 
     case "crime":
       applyCrimeCommand(s, cmd.cmd, w);
+      break;
+
+    case "loot": // (loot) src/loot/sim.ts
+      if (LOOT_ENABLED) applyLootCommand(s, cmd.cmd, w);
       break;
 
     case "pee": // (pee) sim/pee.ts

@@ -6,6 +6,7 @@ import { defineFeature } from "../features/context";
 import { DROPS_ENABLED } from "../flags";
 import { dropsHook } from "../net/client";
 import { DropGlue } from "./glue";
+import { quality } from "../render/quality";
 
 declare module "../features/context" {
   interface Handles {
@@ -31,6 +32,7 @@ export default defineFeature(
         save: () => {
           if (ctx.playing()) profiles.save(ctx.state());
         },
+        low: () => quality.tier === "low",
       });
       wheels.drop = drops.wheel;
       dropsHook.on = (m) => drops.onWire(m);

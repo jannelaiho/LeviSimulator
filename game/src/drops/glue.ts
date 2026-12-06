@@ -35,10 +35,15 @@ export interface DropOptions {
   getState: () => SimState;
   /** save the trip now (after a drop or a pick-up) */
   save: () => void;
+  /** the low graphics tier: no snow patch, a shorter range and a few things drawn at most */
+  low?: () => boolean;
 }
 
 /** draw things within this range (m) */
 const VIEW_R = 70;
+/** on low graphics: the range (m) and the most things drawn at once (the nearest) */
+const VIEW_R_LOW = 35;
+const MAX_DRAWN_LOW = 8;
 /** pick-up reach (m) and height window (m) */
 const REACH = 1.8;
 const REACH_Y = 1.7;
@@ -106,6 +111,8 @@ export class DropGlue {
   /** the camera as unseen() wants it, refreshed every scan */
   private view = { cam: new THREE.Vector3(), frustum: new THREE.Frustum() };
   private scanT = 0;
+  /** the nearest distances, for nearCut */
+  private near = new Float64Array(MAX_DRAWN_LOW);
   private wasOnline = false;
   private lastState: SimState | null = null;
   private saySeq = -1;
@@ -358,6 +365,8 @@ export class DropGlue {
 
   private scan(s: SimState, now: number): void {
     const p = s.player;
+    const low = !!this.o.low?.();
+    const r = low ? this.nearCut(p.x, p.z) : VIEW_R;
     const cam = this.o.camera;
     cam.updateMatrixWorld();
     _m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
@@ -373,8 +382,8 @@ export class DropGlue {
         continue;
       }
       if (g.gone) continue;
-      const want = d < VIEW_R && !s.interior;
-      if (want && !g.obj) g.obj = this.place(g);
+      const want = d < r && !s.interior;
+      if (want && !g.obj) g.obj = this.place(g, low);
       else if (!want && g.obj) {
         this.group.remove(g.obj);
         g.obj = null;
@@ -383,9 +392,24 @@ export class DropGlue {
     }
   }
 
+  /** low graphics: the draw range that keeps it to the nearest MAX_DRAWN_LOW things within VIEW_R_LOW */
+  private nearCut(px: number, pz: number): number {
+    const near = this.near;
+    let n = 0;
+    for (const g of this.items) {
+      if (g.gone) continue;
+      const d = Math.hypot(g.x - px, g.z - pz);
+      if (d >= VIEW_R_LOW || (n === MAX_DRAWN_LOW && d >= near[n - 1])) continue;
+      let i = n < MAX_DRAWN_LOW ? n++ : n - 1;
+      while (i > 0 && near[i - 1] > d) near[i] = near[--i];
+      near[i] = d;
+    }
+    return n < MAX_DRAWN_LOW ? VIEW_R_LOW : near[n - 1] + 1e-6;
+  }
+
   /** the thing's object, standing on the ground (World.heightAt already includes a road's surface) */
-  private place(g: Ground): THREE.Object3D {
-    const o = dropModel(g.thing);
+  private place(g: Ground, low: boolean): THREE.Object3D {
+    const o = dropModel(g.thing, !low);
     o.position.set(g.x, g.y, g.z);
     // lie along the slope (skis, a rifle on a hillside): the ground's normal, then the yaw about it
     this.o.world.normalAt(g.x, g.z, _n);

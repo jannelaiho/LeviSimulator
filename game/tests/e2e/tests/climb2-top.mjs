@@ -1,6 +1,6 @@
 // (climb) climb2, part 3 of 3: a tour-bus-sized top through the extras path (ride it, the bus swinging round
 // throws you off), a bonnet slide across a parked car, and a snowy pitched roof (sober you creep, drunk you go off).
-import { check, finish, until } from "../lib.mjs";
+import { check, finish, until, untilSim } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
 
@@ -36,17 +36,17 @@ if (lane) {
   }); // one frame
   console.log(`bus: perch ${mid.perch} up ${mid.up.toFixed(2)} off-centre ${Math.hypot(mid.x - b1.x, mid.z - b1.z).toFixed(2)}`);
   check(mid.perch && mid.up > 2.8 && Math.hypot(mid.x - b1.x, mid.z - b1.z) < 1.5, "riding on the bus top");
-  // wait for the landing on the game state, not a fixed 3 s: on a busy machine the sim ran slower than the
-  // clock and the 3 s ended with the player still in the air ("crashed false, up 0.78"). The recorder runs on every
+  // wait for the landing on the game state, for up to 6 s of sim time: on a busy machine the sim ran slower than the
+  // clock and a wall-clock wait ended with the player still in the air ("crashed false, up 0.78"). The recorder runs on every
   // sim step, so it sees the crash start; a landing on the feet counts only once it has lasted half a second.
-  await until(
+  await untilSim(
     A,
     () => {
       const r = window.__crec;
       return r.thrown && (r.crashed || r.settled >= 30);
     },
     null,
-    3000,
+    6,
   );
   const r = await stopRec();
   const q = await pstate();

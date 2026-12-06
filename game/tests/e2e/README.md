@@ -206,7 +206,8 @@ E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 npm run
 A test that fails in the pool is run once more, alone, on a fresh room, after the pool has finished (`E2E_RETRY=0`
 turns this off). If the second run passes, the test is listed as `flaky: <names>` at the end of the summary line, and the
 summary shows the checks that failed the first time (its first log is kept as `<test>.try1.log`). A flaky test counts
-as passed and does not fail the run; a test that fails alone too is a real failure. A test that shows up as flaky more
+as passed and does not fail the run; a test that fails alone too is a real failure, and so is one that failed in the
+pool and skipped when run alone. A test that shows up as flaky more
 than once is a bug in the test or the game: fix it, do not raise the retry count.
 
 ## How it works

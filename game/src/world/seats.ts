@@ -5,6 +5,9 @@
  *
  * A seat: (x, z) = middle of the sitting line at hip depth, y = ground, yaw = the way a sitter faces
  * (forward = (-sin yaw, -cos yaw)), h = seat height above the ground, w = usable width (one sitter per ~0.6 m).
+ * A flat seat (a bench or a planter rim drawn level on sloping ground) has its surface at y + h, y being the height
+ * its mesh stands on: the height above the ground then differs from slot to slot (slotHeight), and a slot whose
+ * surface is too low or too high above the ground there is no seat.
  * Layouts are the same for everyone, so a remote player's seat height is looked up here too (src/net/remotes.ts).
  */
 import { propsRegistry } from "./props";
@@ -19,10 +22,15 @@ export interface SeatSpot {
   w: number;
   /** knockable id (street benches): no seat while it is knocked down */
   kid?: number;
+  /** the surface is level at y + h: the height above the ground is measured per slot */
+  flat?: boolean;
 }
 
 /** room per sitter along a bench (m) */
 export const SEAT_ROOM = 0.6;
+/** seat heights above the ground somebody can sit at with their feet on the ground (m) */
+export const SEAT_H_MIN = 0.3;
+export const SEAT_H_MAX = 0.66;
 /** benches in the props' knockables: sitting line 0.05 m behind the middle of the slats, seat top ~0.48 m, 1.5 m between the armrests */
 const BENCH = { back: 0.05, h: 0.48, w: 1.5 };
 
@@ -47,7 +55,17 @@ function benches(): void {
     // bench front = its local +z; a sitter faces that way (yaw + π), hips a little behind the middle
     const fx = Math.sin(k.yaw),
       fz = Math.cos(k.yaw);
-    insert({ key: `b${k.id}`, x: k.x - fx * BENCH.back, z: k.z - fz * BENCH.back, y: k.y, yaw: k.yaw + Math.PI, h: BENCH.h, w: BENCH.w, kid: k.id });
+    insert({
+      key: `b${k.id}`,
+      x: k.x - fx * BENCH.back,
+      z: k.z - fz * BENCH.back,
+      y: k.y,
+      yaw: k.yaw + Math.PI,
+      h: BENCH.h,
+      w: BENCH.w,
+      kid: k.id,
+      flat: true,
+    });
   }
 }
 
@@ -55,9 +73,9 @@ function benches(): void {
  * Register a seat. (x, z) is the middle of the seat surface, `yaw` the way a sitter faces, h the seat height,
  * w its usable width. key must be stable across clients (made from the placement).
  */
-export function addSeat(key: string, x: number, z: number, y: number, yaw: number, h: number, w: number): void {
+export function addSeat(key: string, x: number, z: number, y: number, yaw: number, h: number, w: number, flat = false): void {
   if (!Number.isFinite(x + z + y + yaw + h + w)) return;
-  const s: SeatSpot = { key, x, z, y, yaw, h, w };
+  const s: SeatSpot = { key, x, z, y, yaw, h, w, flat };
   list.push(s);
   insert(s);
 }
@@ -88,26 +106,34 @@ export function seatsNear(x: number, z: number, r: number, out: SeatSpot[] = [])
 /** How many sit side by side. */
 export const slotsOf = (s: SeatSpot): number => Math.max(1, Math.floor(s.w / SEAT_ROOM + 1e-6));
 
-/** Hip position of slot i. */
-export function slotAt(s: SeatSpot, i: number): { x: number; z: number } {
+/** Hip position of slot i (into `out` when given). */
+export function slotAt(s: SeatSpot, i: number, out: { x: number; z: number } = { x: 0, z: 0 }): { x: number; z: number } {
   const n = slotsOf(s);
   const o = (i - (n - 1) / 2) * (s.w / n);
   // right of a sitter facing yaw = (cos yaw, -sin yaw)
-  return { x: s.x + Math.cos(s.yaw) * o, z: s.z - Math.sin(s.yaw) * o };
+  out.x = s.x + Math.cos(s.yaw) * o;
+  out.z = s.z - Math.sin(s.yaw) * o;
+  return out;
 }
 
+/** Height of the seat's surface above `ground`, the ground height (World.heightAt) under a slot's hip point. */
+export const slotHeight = (s: SeatSpot, ground: number): number => (s.flat ? s.y + s.h - ground : s.h);
+/** Can somebody sit at this height above the ground (feet on the ground, not crouching on a kerb)? */
+export const sittable = (h: number): boolean => h >= SEAT_H_MIN && h <= SEAT_H_MAX;
+
 const tmp: SeatSpot[] = [];
-/** Seat height for somebody sitting at (x, z) (remote players), or the usual bench height. */
-export function seatHeightAt(x: number, z: number): number {
+const _slot = { x: 0, z: 0 };
+/** Seat height for somebody sitting at (x, z) on ground height y (remote players), or the usual bench height. */
+export function seatHeightAt(x: number, z: number, y: number): number {
   let best = 0.48,
     bd = 0.5;
   for (const s of seatsNear(x, z, 0.5, tmp))
     for (let i = 0, n = slotsOf(s); i < n; i++) {
-      const p = slotAt(s, i);
+      const p = slotAt(s, i, _slot);
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < bd) {
         bd = d;
-        best = s.h;
+        best = slotHeight(s, y);
       }
     }
   return best;
@@ -115,7 +141,7 @@ export function seatHeightAt(x: number, z: number): number {
 
 /** debug / tests */
 export const SEATS_DEBUG = { list, count: () => list.length };
-(globalThis as { __seats?: unknown }).__seats = { list, seatsNear, slotsOf, slotAt };
+(globalThis as { __seats?: unknown }).__seats = { list, seatsNear, slotsOf, slotAt, slotHeight, sittable };
 
 // ---------------------------------------------------------------- (npcsit) who sits where: NPCs and players share the slots
 /**

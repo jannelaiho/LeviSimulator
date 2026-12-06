@@ -54,11 +54,17 @@ function ringPrism(poly: Pt[], kOut: number, kIn: number, h0: number, h1: number
   return g;
 }
 
+/** The planter's timber rim (its bench edge): outer edge as a scale of the footprint, thickness (m), and how far in
+ * from the outer edge a sitter's hips are (m) so the thighs rest on it and the knees clear it. */
+const RIM_OUT = 1.06;
+const RIM_T = 0.07;
+const RIM_HIP_IN = 0.2;
+
 /** Terraced angular planter: slate walls with thin brick courses, broad timber cap (bench edge), snow mounds. */
-function planterProto(poly: Pt[], h: number, upper: boolean): Proto {
+function planterProto(poly: Pt[], h: number, upper: boolean, skirt: number): Proto {
   const parts: Part[] = [
-    { geo: prism(poly, -0.3, h), color: SLATE },
-    { geo: ringPrism(poly, 1.06, 0.86, h, h + 0.07), color: TIMBER },
+    { geo: prism(poly, -skirt, h), color: SLATE },
+    { geo: ringPrism(poly, RIM_OUT, 0.86, h, h + RIM_T), color: TIMBER },
     { geo: prism(scalePoly(poly, 0.84), h, h + 0.32, 0.12), color: SNOW },
   ];
   for (let y = 0.12; y < h - 0.05; y += 0.16) parts.push({ geo: ringPrism(poly, 1.004, 0.95, y, y + 0.025), color: SLATE2 });
@@ -248,14 +254,17 @@ function tori(k: YardKit, x: LooksExtra): void {
       p.push([Math.cos(a) * rr, Math.sin(a) * rr]);
     }
     const h = 0.48;
-    const g = Math.min(...p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az)));
-    const dy = g - k.hf.heightAt(px, pz);
+    // level on sloping paving: standing on the corners' mean height, the slate reaching below the lowest corner
+    const gs = p.map(([ax, az]) => k.hf.heightAt(px + ax, pz + az));
+    const base = gs.reduce((a, b) => a + b, 0) / gs.length;
+    const dy = base - k.hf.heightAt(px, pz);
     const upper = i === 0;
-    k.put(planterProto(p, h, upper), px, pz, 0, { dy, layer: "far" });
+    k.put(planterProto(p, h, upper, base - Math.min(...gs) + 0.3), px, pz, 0, { dy, layer: "far" });
     k.q.addCircle(px, pz, rad * 0.82, h + (upper ? 0.6 : 0.07));
     k.occ.add(px, pz, rad);
     k.avoid.push(px, pz, rad + 1);
-    // timber bench edges: one seat per long outer edge
+    // timber bench edges: one seat per long outer edge, the hips on the timber just in from its outer edge; the rim
+    // is level, so where the paving rises or falls under it the seat height differs along it (src/world/seats.ts)
     for (let j = 0; j < n; j++) {
       const [ax, az] = p[j],
         [bx, bz] = p[(j + 1) % n];
@@ -267,9 +276,9 @@ function tori(k: YardKit, x: LooksExtra): void {
         nx = -nx;
         nz = -nz;
       }
-      const sx = px + ((ax + bx) / 2) * 1.06 + nx * 0.28,
-        sz = pz + ((az + bz) / 2) * 1.06 + nz * 0.28;
-      addSeat(`tori:${i}:${j}`, sx, sz, k.hf.heightAt(sx, sz), Math.atan2(-nx, -nz), h + 0.07, Math.min(2.4, len * 0.7));
+      const sx = px + ((ax + bx) / 2) * RIM_OUT - nx * RIM_HIP_IN,
+        sz = pz + ((az + bz) / 2) * RIM_OUT - nz * RIM_HIP_IN;
+      addSeat(`tori:${i}:${j}`, sx, sz, base, Math.atan2(-nx, -nz), h + RIM_T, Math.min(2.4, len * 0.7), true);
     }
     if (upper && !statue) {
       statue = true;

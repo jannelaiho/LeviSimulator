@@ -39,17 +39,17 @@ import type { Ped } from "./pedestrians";
 import type { RoadNet } from "./roads";
 import type { TrafficCar } from "./vehicles";
 import type { Pose } from "./rig";
-import { newPose } from "./rig";
+import { HIP_H, newPose, SHIN, THIGH } from "./rig";
 import { idlePose } from "./anim";
 import { angDiff, clamp, hash01, type Rng } from "./rng";
 import { slideMove, type Walls } from "./walls";
 import { roleName } from "./talk";
-import { claimSlot, releaseSlot, seatsNear, seatUse, slotAt, slotClaim, slotKeyOf, slotsOf, type SeatSpot } from "../world/seats";
+import { claimSlot, releaseSlot, seatsNear, seatUse, sittable, slotAt, slotClaim, slotHeight, slotKeyOf, slotsOf, type SeatSpot } from "../world/seats";
 import { propsRegistry } from "../world/props";
 import { collideThin } from "../world/thinSolids";
 import { standSpot } from "../sim/sit";
 import { crimeSpots } from "../player/crimeSpots";
-import { benchPose } from "../player/sit";
+import { benchLegs, benchPose } from "../player/sit";
 import { weather } from "../render/weather";
 import { quality } from "../render/quality";
 
@@ -157,7 +157,8 @@ interface Cand {
   x: number[];
   z: number[];
   yaw: number;
-  h: number;
+  /** each picked slot's seat height above the ground there */
+  h: number[];
   y: number;
   kind: SeatKind;
   kid: number;
@@ -183,6 +184,7 @@ export class Sitters {
   private plN = 0;
   private plT = -1;
   private sitPose = newPose();
+  private legsPose = newPose();
   private lifts: [number, number][] | null = null;
   private sw: Pick<import("../sim/types").SimWorld, "collide" | "collideThin" | "heightAt">;
   // ---- (npcsit2) the shared schedule (src/npc/sitSchedule.ts)
@@ -293,7 +295,7 @@ export class Sitters {
     let best: Cand | null = null,
       sum = 0;
     const R = force ? 25 : 12;
-    const look = (key: string, kind: SeatKind, xs: number[], zs: number[], slots: string[], yaw: number, h: number, y: number, kid: number) => {
+    const look = (key: string, kind: SeatKind, xs: number[], zs: number[], slots: string[], yaw: number, hs: number[], y: number, kid: number) => {
       const a = 1;
       const mx = xs.reduce((q, v) => q + v, 0) / xs.length,
         mz = zs.reduce((q, v) => q + v, 0) / zs.length;
@@ -303,7 +305,7 @@ export class Sitters {
       if (d > R || (!force && dx * fx + dz * fz < -2)) return;
       // free slots: a pair needs two side by side
       let pick: number[] | null = null;
-      const free = xs.map((x, i) => this.slotFree(c, slots[i], x, zs[i], null));
+      const free = xs.map((x, i) => sittable(hs[i]) && this.slotFree(c, slots[i], x, zs[i], null));
       if (need === 1) {
         const f: number[] = [];
         free.forEach((ok, i) => ok && f.push(i));
@@ -314,20 +316,33 @@ export class Sitters {
       const w = a * (1.2 - d / R);
       sum += w;
       if (this.rng.next() * sum < w)
-        best = { key, slots: pick.map((i) => slots[i]), x: pick.map((i) => xs[i]), z: pick.map((i) => zs[i]), yaw, h, y, kind, kid, w: a };
+        best = {
+          key,
+          slots: pick.map((i) => slots[i]),
+          x: pick.map((i) => xs[i]),
+          z: pick.map((i) => zs[i]),
+          yaw,
+          h: pick.map((i) => hs[i]),
+          y,
+          kind,
+          kid,
+          w: a,
+        };
     };
     for (const st of seatsNear(p.x, p.z, R, this.near)) {
       const n = slotsOf(st);
       const xs: number[] = [],
         zs: number[] = [],
+        hs: number[] = [],
         ks: string[] = [];
       for (let i = 0; i < n; i++) {
         const q = slotAt(st, i);
         xs.push(q.x);
         zs.push(q.z);
+        hs.push(slotHeight(st, this.world.heightAt(q.x, q.z)));
         ks.push(slotKeyOf(st, i));
       }
-      look(st.key, kindOf(st.key), xs, zs, ks, st.yaw, st.h, st.y, st.kid ?? -1);
+      look(st.key, kindOf(st.key), xs, zs, ks, st.yaw, hs, st.y, st.kid ?? -1);
     }
     this.chairs ??= crimeSpots(this.world)
       .weapons.filter((w) => w.w === "chair")
@@ -335,7 +350,7 @@ export class Sitters {
     if (!partner)
       for (const ch of this.chairs) {
         if (Math.abs(ch.x - p.x) > R || Math.abs(ch.z - p.z) > R || seatUse.gone?.(ch.key)) continue;
-        look(ch.key, "chair", [ch.x], [ch.z], [ch.key], ch.yaw, 0.47, this.world.heightAt(ch.x, ch.z), -1);
+        look(ch.key, "chair", [ch.x], [ch.z], [ch.key], ch.yaw, [0.47], this.world.heightAt(ch.x, ch.z), -1);
       }
     const b = best as Cand | null;
     if (!b) return false;
@@ -373,7 +388,7 @@ export class Sitters {
       hz,
       hy: this.world.heightAt(hx, hz),
       yaw: b.yaw,
-      h: b.h,
+      h: b.h[i],
       ax,
       az,
       phase: 0,
@@ -1016,9 +1031,14 @@ export class Sitters {
       hx = q.x;
       hz = q.z;
       yaw = seat.yaw;
-      h = seat.h;
+      h = slotHeight(seat, this.world.heightAt(hx, hz));
       kid = seat.kid ?? -1;
       slot = slotKeyOf(seat, v.slot);
+      // no seat there (a planter rim sunk into the slope): nobody comes for this one
+      if (!sittable(h)) {
+        this.done(v);
+        return false;
+      }
     } else if (ch) {
       if (seatUse.gone?.(ch.key)) return false; // picked up by a player here: try again when it is back
       hx = ch.x;
@@ -1210,7 +1230,7 @@ export class Sitters {
       p.stUp = null;
       return 0;
     }
-    benchPose(this.sitPose, c.time, p.seed, u.h);
+    benchPose(this.sitPose, c.time, p.seed, u.h, p.look.scale);
     // out = brawl pose; mix towards the seated one
     const keep = newPoseCache;
     Object.assign(keep, out);
@@ -1223,11 +1243,9 @@ export class Sitters {
     // (npcsit2) a scheduled sitter moves on the shared clock (since its start): the same sip / glance / laugh on every screen
     const t = st.visit && Number.isFinite(this.nowW) ? this.nowW - st.visit.start : c.time,
       s = p.seed;
-    benchPose(o, t, s, st.h);
-    // the seated pose's knees swing on a sine: hold them instead, changing now and then
-    const hk = clamp((st.h - 0.48) / 0.12, 0, 1);
-    o.kneeL = 1.22 + 0.16 * hold(t, s, 9, 1) - 0.3 * hk;
-    o.kneeR = 1.22 + 0.16 * hold(t, s, 11, 2) - 0.3 * hk;
+    benchPose(o, t, s, st.h, p.look.scale);
+    // the seated pose's feet swing on a sine: hold them instead, moving now and then
+    benchLegs(o, st.h, p.look.scale, 0.5 + 0.5 * hold(t, s, 9, 1), 0.5 + 0.5 * hold(t, s, 11, 2));
     o.headYaw = 0.55 * hold(t, s, 5.5, 4);
     o.headPitch = 0.08 + 0.06 * hold(t, s, 8, 5);
     if (lod >= 1 || quality.tier === "low") {
@@ -1400,6 +1418,28 @@ export class Sitters {
 
   // ------------------------------------------------------------------ debug / tests (window.__npcsit)
 
+  /**
+   * Debug: where each seated sitter is drawn, from its seated pose now: the ground under its hips, the seat height it
+   * sits at, its size, its hip joint and the lower of its boot soles (world heights; the legs' small outward splay ignored).
+   */
+  seatedLegs(): { slot: string; x: number; z: number; ground: number; h: number; scale: number; hipY: number; soleY: number }[] {
+    const c = this.lastC;
+    const out: { slot: string; x: number; z: number; ground: number; h: number; scale: number; hipY: number; soleY: number }[] = [];
+    if (!c) return out;
+    const o = this.legsPose;
+    for (const p of this.list) {
+      const st = p.st;
+      if (!st || st.phase !== 2) continue;
+      this.seatedPose(p, st, o, c, 0);
+      const sc = p.look.scale;
+      const hip = HIP_H - o.crouch;
+      const ankle = (a: number, k: number) => hip - THIGH * Math.cos(a) - SHIN * Math.cos(a - k);
+      const sole = Math.min(ankle(o.hipL, o.kneeL), ankle(o.hipR, o.kneeR)) - (HIP_H - THIGH - SHIN);
+      out.push({ slot: st.slot, x: p.x, z: p.z, ground: this.world.heightAt(p.x, p.z), h: st.h, scale: sc, hipY: p.y + hip * sc, soleY: p.y + sole * sc });
+    }
+    return out;
+  }
+
   /** Debug: up to n peds near the player go and sit on seats near them (ignores hour / weather / appetite). */
   goNear(c: Ctx, peds: Ped[], n: number, r = 40): number {
     let k = 0;
@@ -1426,7 +1466,9 @@ export class Sitters {
       if (i >= 0 && k !== i) continue;
       const q = isSeat ? slotAt(seat as SeatSpot, k) : { x: seat.x, z: seat.z };
       const key = isSeat ? slotKeyOf(seat as SeatSpot, k) : seat.key;
-      if (!this.slotFree(c, key, q.x, q.z, null)) continue;
+      const hy = this.world.heightAt(q.x, q.z);
+      const seatH = isSeat ? slotHeight(seat as SeatSpot, hy) : (seat.h ?? 0.47);
+      if (!sittable(seatH) || !this.slotFree(c, key, q.x, q.z, null)) continue;
       if (p.st) this.forget(p);
       if (p.friends) {
         const j = p.friends.indexOf(p);
@@ -1436,7 +1478,6 @@ export class Sitters {
       p.leader = null;
       claimSlot(key, p, true);
       standSpot(q.x, q.z, seat.yaw, this.sw, V);
-      const hy = this.world.heightAt(q.x, q.z);
       p.st = {
         slot: key,
         seat: seat.key,
@@ -1446,7 +1487,7 @@ export class Sitters {
         hz: q.z,
         hy,
         yaw: seat.yaw,
-        h: (seat as SeatSpot).h ?? 0.47,
+        h: seatH,
         ax: V.x,
         az: V.z,
         phase: 2,

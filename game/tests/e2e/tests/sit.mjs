@@ -158,6 +158,44 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   const k0 = await plantOn(A, bench2, 0);
   check(k0 === `${bench2.key}:0` && (await A.evaluate((k) => window.__seats.npcSeated(k), k0)), `an NPC sits on ${k0} (hard claim in seats.ts)`);
   await A.waitForTimeout(600);
+  // drawn on the bench: hips over the slats at the seat's height, boots on the snow and not in it
+  const legs = await A.evaluate(
+    ({ k0, kid }) => {
+      const l = window.__npcsit.seatedLegs().find((q) => q.slot === k0);
+      const P = window.__levi.impacts.props;
+      P.build?.();
+      const b = P.list?.[kid] ?? null;
+      return l && b ? { ...l, bx: b.x, bz: b.z, by: b.y, yaw: b.yaw } : (l ?? null);
+    },
+    { k0, kid: bench2.kid },
+  );
+  if (check(!!legs, `the NPC's seated legs are reported (${k0})`)) {
+    if (legs.bx !== undefined) {
+      const rx = legs.x - legs.bx,
+        rz = legs.z - legs.bz;
+      // bench frame: local +x along the slats, local +z its front
+      const along = rx * Math.cos(legs.yaw) - rz * Math.sin(legs.yaw),
+        across = rx * Math.sin(legs.yaw) + rz * Math.cos(legs.yaw);
+      check(
+        Math.abs(along) < 0.86 && Math.abs(across) < 0.25,
+        `the NPC's hips are over the bench (${along.toFixed(2)} m along, ${across.toFixed(2)} m across)`,
+      );
+      check(
+        Math.abs(legs.ground + legs.h - (legs.by + 0.48)) < 0.03,
+        `it sits at the slats' height (${(legs.ground + legs.h - legs.by).toFixed(2)} m above the bench's base)`,
+      );
+    }
+    check(
+      Math.abs(legs.hipY - (legs.ground + legs.h + 0.1)) < 0.02,
+      `its hips are on the seat (${(legs.hipY - legs.ground).toFixed(2)} m up, seat ${legs.h.toFixed(2)} m)`,
+    );
+    // a child's feet may dangle; nobody's go into the ground
+    const reach = legs.scale >= 0.85 ? 0.08 : 0.5;
+    check(
+      legs.soleY > legs.ground - 0.01 && legs.soleY < legs.ground + reach,
+      `its feet rest on the ground (soles ${(legs.soleY - legs.ground).toFixed(3)} m above it, size ${legs.scale.toFixed(2)})`,
+    );
+  }
   const f = await A.evaluate(() => window.__sit.find(window.__levi.state)?.key ?? null);
   check(f === `${bench2.key}:1`, `"Sit down" offers the free half, not the NPC's (${f})`);
   check(/^E: Sit down/.test(await prompt(A)), `at the free half "Sit down" is the E action (${JSON.stringify(await prompt(A))})`);
@@ -211,6 +249,52 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     const held = await A.evaluate((k) => window.__seats.claims.has(k), kb);
     check(!!tipped && !held, `a knocked-over bench tips its sitter off (slot freed; sitter ${kb}, tipped ${!!tipped}, slot held ${held})`);
   } else console.log("(no knock handle: tipping not checked)");
+}
+
+// --- the hotel square's planters: a sitter sits on the timber rim with its feet on the paving; where the rim is sunk
+// into the sloping square (or stands too high above it) there is no seat and E offers none
+{
+  await A.evaluate(() => window.__npcsit.clear());
+  const rim = await A.evaluate(() => {
+    const W = window.__levi.world,
+      S = window.__seats;
+    const home = W.features.spawns.find((s) => s.id === "village");
+    const ok = [],
+      no = [];
+    for (const s of S.seatsNear(home.x, home.z, 60).filter((s) => s.key.startsWith("tori:")))
+      for (let i = 0; i < S.slotsOf(s); i++) {
+        const q = S.slotAt(s, i);
+        (S.sittable(S.slotHeight(s, W.heightAt(q.x, q.z))) ? ok : no).push({ seat: { ...s }, i, x: q.x, z: q.z });
+      }
+    return { ok, no };
+  });
+  check(rim.ok.length > 0, `the planters' rims are seats (${rim.ok.length} slots, ${rim.no.length} sunk or too high)`);
+  if (rim.ok.length) {
+    const r = rim.ok[0];
+    const fx = -Math.sin(r.seat.yaw),
+      fz = -Math.cos(r.seat.yaw);
+    await tp(A, r.x + fx * 4, r.z + fz * 4, r.seat.yaw + Math.PI);
+    await A.waitForTimeout(600);
+    const k = await plantOn(A, r.seat, r.i, "rest");
+    await A.waitForTimeout(600);
+    const l = await A.evaluate((k) => window.__npcsit.seatedLegs().find((q) => q.slot === k) ?? null, k);
+    if (check(!!l, `an NPC sits on the planter rim (${k})`)) {
+      check(Math.abs(l.hipY - (l.ground + l.h + 0.1)) < 0.02, `its hips are on the rim (${l.h.toFixed(2)} m up)`);
+      check(l.soleY > l.ground - 0.01, `its feet are not below the paving (soles ${(l.soleY - l.ground).toFixed(3)} m above it)`);
+    }
+    await shot(A, "planter_sitter");
+  }
+  if (rim.no.length) {
+    const r = rim.no[0];
+    const fx = -Math.sin(r.seat.yaw),
+      fz = -Math.cos(r.seat.yaw);
+    await tp(A, r.x + fx * 0.7, r.z + fz * 0.7, r.seat.yaw + Math.PI);
+    await A.waitForTimeout(800);
+    const f = await A.evaluate(() => window.__sit.find(window.__levi.state, true)?.key ?? null);
+    check(f !== `${r.seat.key}:${r.i}`, `a sunk part of the rim is no seat (offered ${f})`);
+    check((await plantOn(A, r.seat, r.i)) === null, "and no NPC is put there");
+  }
+  await A.evaluate(() => window.__npcsit.clear());
 }
 
 // --- (npcsit2) the shared seat schedule: on both clients the same person sits on the same slot doing the same thing

@@ -1,0 +1,268 @@
+// Node unit checks for the outdoor seats (src/world/seats.ts) and the seated pose (src/player/sit.ts benchLegs): the
+// legs reach the ground from any seat height a seat offers without going through it, and over the whole world as the
+// game builds it at load (town, props, yards, the hotel square's planters, the season's decorations) every slot a
+// sitter can take has a seat surface right under the hips at the height it claims, nothing standing in the sitter's
+// body and no Christmas tree, market stall or deckchair on it.
+//   node tests/seats-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// Bundled in memory with esbuild like tests/keepclear-unit.mjs; a do-nothing canvas stands in while the world builds.
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+
+const ctx2d = () =>
+  new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+        return () => {};
+      },
+      set(t, k, v) {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+const noop = () => {};
+globalThis.document = {
+  createElement: (n) =>
+    n === "canvas"
+      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+      : { style: {}, appendChild: noop, addEventListener: noop },
+  querySelector: () => null,
+  body: { appendChild: noop },
+  addEventListener: noop,
+};
+globalThis.window = globalThis;
+globalThis.addEventListener = noop;
+globalThis.removeEventListener = noop;
+globalThis.requestAnimationFrame = () => 0;
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.screen = { width: 1920, height: 1080 };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.Image = class {};
+
+const out = await build({
+  stdin: {
+    contents: `
+export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
+export { WorldQueries } from "./src/world/queries.ts";
+export { GlowMap } from "./src/world/lights.ts";
+export { Town } from "./src/world/town.ts";
+export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
+export { Yards } from "./src/world/yards.ts";
+export { RoadSurface } from "./src/world/roads.ts";
+export { SlopeJumps } from "./src/world/slopeJumps.ts";
+export { Props } from "./src/world/props.ts";
+export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
+export { KeepClear } from "./src/world/keepClear.ts";
+export { buildPlaces } from "./src/events/places.ts";
+export { placeHuts } from "./src/player/skiHire.ts";
+export { seasonSpots } from "./src/season/mount.ts";
+export { XC_ENABLED } from "./src/flags.ts";
+export { seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
+export { benchLegs } from "./src/player/sit.ts";
+export { newPose, HIP_H, THIGH, SHIN } from "./src/npc/rig.ts";
+export * as THREE from "three";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { THREE } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+// ---- the seated legs: hips on the seat, feet on the ground and never below it
+{
+  // a standing rig's straight legs end at the ankle this high: the boot's sole is on the ground then
+  const ankle0 = M.HIP_H - M.THIGH - M.SHIN;
+  const p = M.newPose();
+  let hipOff = 0,
+    below = 0,
+    floating = 0,
+    lift = 0;
+  const worst = { below: "", floating: "" };
+  for (let h = M.SEAT_H_MIN; h <= M.SEAT_H_MAX + 1e-9; h += 0.025)
+    for (const scale of [0.55, 0.7, 0.88, 1, 1.1])
+      for (const sway of [0, 0.5, 1]) {
+        M.benchLegs(p, h, scale, sway, 1 - sway);
+        const hip = (M.HIP_H - p.crouch) * scale;
+        hipOff = Math.max(hipOff, Math.abs(hip - (h + 0.1)));
+        for (const [a, k, sw] of [
+          [p.hipL, p.kneeL, sway],
+          [p.hipR, p.kneeR, 1 - sway],
+        ]) {
+          const ankle = hip - (M.THIGH * Math.cos(a) + M.SHIN * Math.cos(a - k)) * scale;
+          const over = ankle - ankle0 * scale;
+          if (over < -1e-6) {
+            below++;
+            worst.below = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
+          }
+          // a grown-up's resting foot is on the ground; moving it forward lifts it only a little
+          if (scale >= 0.88 && sw === 0 && over > 0.01) {
+            floating++;
+            worst.floating = `h ${h.toFixed(2)} scale ${scale} ${over.toFixed(3)} m`;
+          }
+          if (scale >= 0.88) lift = Math.max(lift, over);
+          if (k > a + 1e-9 || a < 0.45) below++;
+        }
+      }
+  ok(hipOff < 1e-6, `the hips are on the seat for every height and size (worst ${hipOff.toExponential(1)} m)`);
+  ok(below === 0, `no foot below the ground, no knee bent backwards${worst.below ? `: ${worst.below}` : ""}`);
+  ok(floating === 0, `a grown-up's resting foot is on the ground at every seat height${worst.floating ? `: ${worst.floating}` : ""}`);
+  ok(lift < 0.07, `a foot moved forward stays near the ground (up to ${lift.toFixed(3)} m)`);
+  M.benchLegs(p, 0.48, 0.6, 0, 0);
+  ok(p.hipL >= 0.45 && p.kneeL <= p.hipL, "a child on a bench sits with its thighs on it and its feet dangling");
+}
+
+// ---- the world as the game builds it: every slot a sitter can take is on its seat
+const W = ROOT + "public/world/";
+const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+const hb = readFileSync(W + meta.heightFile);
+const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+const terrain = M.buildTerrain(hf, { image: {} }, 2);
+const q = new M.WorldQueries(f, meta.size / 2);
+q.groundAt = (x, z) => hf.heightAt(x, z);
+M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+const glow = new M.GlowMap(meta.size / 2, 8);
+const lights = [];
+const info = console.info;
+console.info = noop;
+// the same steps, in the same order, as loadWorld (src/world/index.ts) and main.ts
+const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
+if (xc)
+  for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+    l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+const keepClear = new M.KeepClear();
+keepClear.doors(town.doors, f.venues);
+const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+const yards = new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+props.finishOpenYards();
+const roads = new M.RoadSurface(hf, f, q, town.doors, props.parkingBays, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+if (xc) for (const t of xc.net.trails) for (let i = 1; i < t.xs.length; i++) roads.deck.segment(t.xs[i - 1], t.zs[i - 1], t.xs[i], t.zs[i], t.hw, M.XC_LIFT);
+const jumps = new M.SlopeJumps(hf, f, (x, z, r) => q.obstacleNear(x, z, r));
+const heightAt = (x, z) => hf.heightAt(x, z) + jumps.bump(x, z) + roads.deck.at(x, z);
+const world = {
+  meta,
+  features: f,
+  stats: { square: props.square },
+  heightAt,
+  normalAt: (x, z, o) => hf.normalAt(x, z, o),
+  pisteAt: (x, z) => q.pisteAt(x, z),
+  isOnRoad: (x, z) => q.isOnRoad(x, z),
+  collide: (p, r, fy) => {
+    let hit = q.collide(p, r, fy);
+    if (r <= 3 && M.collideDyn(p, r, fy)) {
+      q.collide(p, r, fy);
+      hit = true;
+    }
+    return hit;
+  },
+  placement: {
+    occHit: (x, z, r) => props.occ.hit(x, z, r),
+    obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
+    nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
+    roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
+    addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
+  },
+  keepClear,
+};
+const places = M.buildPlaces(world);
+M.placeHuts(world);
+const season = M.seasonSpots(world, places);
+console.info = info;
+
+// what is drawn: the props' and the yards' meshes, cast against straight down
+const meshes = [];
+const scene = new THREE.Group();
+for (const g of [props.group, yards.group, xc?.group]) if (g) scene.add(g);
+scene.updateMatrixWorld(true);
+scene.traverse((o) => {
+  if (o.isMesh) meshes.push(o);
+});
+const rc = new THREE.Raycaster();
+const down = new THREE.Vector3(0, -1, 0);
+const from = new THREE.Vector3();
+/** the highest surface under (x, z) between y0 and y1, or null */
+const topBetween = (x, z, y1, y0) => {
+  from.set(x, y1, z);
+  rc.set(from, down);
+  rc.far = y1 - y0;
+  const h = rc.intersectObjects(meshes, false);
+  return h.length ? h[0].point.y : null;
+};
+
+/** metres the drawn surface may lie below / above the seat height a sitter is posed at: the slats under a snow or
+ * fur cushion that the sitter sinks into */
+const SURFACE_BELOW = 0.04;
+const SURFACE_ABOVE = 0.09;
+const seats = [...M.seatsNear(0, 0, 1e5)];
+const fam = (key) => (/^b\d/.test(key) ? "street bench" : key.split(":")[0] === "y" ? `yard ${key.split(":")[1]}` : key.split(":")[0]);
+const families = new Map();
+const tally = (key, what, msg) => {
+  const k = fam(key);
+  const e = families.get(k) ?? { slots: 0, taken: 0, offSeat: 0, inBody: 0, decor: 0, ex: [] };
+  families.set(k, e);
+  if (!what) return e;
+  e[what]++;
+  if (e.ex.length < 3) e.ex.push(msg);
+  return e;
+};
+const decor = [
+  ["Christmas tree", season.trees, 1.5],
+  ["market stall", season.stalls, 1.8],
+  ["deckchair", season.chairs, 0.9],
+  ["fireworks stand", [season.stand], 1.8],
+];
+let slots = 0,
+  taken = 0;
+for (const s of seats)
+  for (let i = 0, n = M.slotsOf(s); i < n; i++) {
+    const p = M.slotAt(s, i);
+    const g = heightAt(p.x, p.z);
+    const h = M.slotHeight(s, g);
+    const e = tally(s.key);
+    e.slots++;
+    slots++;
+    if (!M.sittable(h)) continue;
+    e.taken++;
+    taken++;
+    const key = `${s.key}:${i}`;
+    const top = topBetween(p.x, p.z, g + h + 0.15, g + 0.05);
+    if (top === null || top < g + h - SURFACE_BELOW || top > g + h + SURFACE_ABOVE)
+      tally(s.key, "offSeat", `${key} seat ${h.toFixed(2)} m, surface ${top === null ? "none" : (top - g).toFixed(2)} m`);
+    const body = topBetween(p.x, p.z, g + h + 1.1, g + h + 0.16);
+    if (body !== null) tally(s.key, "inBody", `${key} something ${(body - g - h).toFixed(2)} m above the seat`);
+    for (const [what, list, r] of decor)
+      for (const d of list)
+        if (Math.hypot(d[0] - p.x, d[1] - p.z) < r + 0.3) tally(s.key, "decor", `${key} ${what} ${Math.hypot(d[0] - p.x, d[1] - p.z).toFixed(2)} m away`);
+  }
+ok(seats.length > 300 && taken > 600, `seats placed (${seats.length} seats, ${taken} of ${slots} slots sittable)`);
+for (const [k, e] of [...families].sort()) {
+  ok(e.offSeat === 0, `${k}: every one of ${e.taken} slots is on its seat${e.offSeat ? ` (${e.offSeat} off: ${e.ex.join("; ")})` : ""}`);
+  ok(e.inBody === 0 && e.decor === 0, `${k}: nothing stands where its sitters sit${e.inBody + e.decor ? ` (${e.inBody + e.decor}: ${e.ex.join("; ")})` : ""}`);
+}
+const tori = families.get("tori");
+ok(!!tori && tori.taken >= tori.slots * 0.5, `the hotel square's planters keep at least half their rim as seats (${tori?.taken} of ${tori?.slots})`);
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

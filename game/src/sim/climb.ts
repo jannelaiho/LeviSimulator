@@ -16,7 +16,7 @@
  * render-side push-outs (NPC bodies, vans, cars) are skipped while you are up on something (climbBusy).
  */
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
-import { CK, onShape, rayShape, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
+import { CK, onShape, rayShape, STAIR_ID, slopeAt, surfaceAt, type ClimbShape } from "./climbShape";
 import { rand } from "./state";
 import { brawlState } from "./brawl";
 import { crash } from "./physics";
@@ -485,7 +485,7 @@ function setPerch(s: SimState, w: SimWorld): void {
     return;
   }
   const sh = t.sh;
-  if (p.perch && p.perch.id === sh.id && p.perch.air === undefined && p.perch.roof === roofish(sh)) return;
+  if (p.perch && p.perch.id === sh.id && p.perch.air === undefined) return;
   const yaw = Math.atan2(sh.s, sh.c);
   p.perch = {
     id: sh.id,
@@ -495,16 +495,11 @@ function setPerch(s: SimState, w: SimWorld): void {
     vx: 0,
     vz: 0,
     car: sh.ck >= CK.car && sh.ck <= CK.snow,
-    roof: roofish(sh),
+    roof: sh.ck === CK.building || (sh.h > 1.9 && sh.id !== STAIR_ID),
     cop: !!sh.cop,
     slick: sh.slick ?? 0,
     seen: p.perch?.seen,
   };
-}
-
-/** standing on it counts as being up on a roof (an officer minds): buildings and high tops, not stairs */
-function roofish(sh: ClimbShape): boolean {
-  return sh.ck === CK.building || (sh.h > 1.9 && sh.ck !== CK.stair);
 }
 
 function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
@@ -751,7 +746,7 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
       }
     }
     if (p.grounded) {
-      if (!p.perch || p.perch.id !== t.sh.id || p.perch.air !== undefined || p.perch.roof !== roofish(t.sh)) setPerch(s, w);
+      if (!p.perch || p.perch.id !== t.sh.id || p.perch.air !== undefined) setPerch(s, w);
       // pitched snowy roof: your feet creep downhill; drunk, they go
       const sl = slopeAt(t.sh, p.x, p.z);
       const slick = t.sh.slick ?? 0;

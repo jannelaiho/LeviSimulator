@@ -198,7 +198,6 @@ async function main(): Promise<void> {
   let playing = false;
   let introPlaying = false;
   /** the counter wheel of a venue without an interior is up */
-  let venueWheel = false;
   const prev = { x: 0, y: 0, z: 0 };
   /** something covers the game: touch buttons and the mic chip step aside */
   const overlayOpen = (): boolean => choice.isOpen || map.isOpen || help.isOpen || !!host.maybe("phone")?.isOpen || !!host.maybe("things")?.boardOpen;
@@ -1350,11 +1349,10 @@ async function main(): Promise<void> {
       state.events.length = 0;
 
       // a venue without a walk-in interior (an old save inside one): its counter is the whole visit, and leaving
-      // the wheel leaves the venue
-      if (p.mode === "inside" && !state.interior && !venueWheel && !commands.some((c) => c.type === "leave")) {
+      // the wheel leaves the venue. A wheel that took its place (a bartending shift) hands back to it when it closes.
+      if (p.mode === "inside" && !state.interior && !choice.isOpen && !commands.some((c) => c.type === "leave")) {
         const v = f.venues.find((q) => q.id === p.venueId);
         if (v) {
-          venueWheel = true;
           const rows = () =>
             counterRows(
               v.kind,
@@ -1367,7 +1365,6 @@ async function main(): Promise<void> {
           openCounter(v.name, v.kind.charAt(0).toUpperCase() + v.kind.slice(1), undefined, rows, {
             keep: () => state.player.mode === "inside" && !state.interior,
             onLeave: () => {
-              venueWheel = false;
               if (state.player.mode === "inside" && !state.interior) commands.push({ type: "leave" });
             },
             leaves: false,

@@ -3,7 +3,7 @@
  * solid that the point stands in front of. A point gets a spot (src/world/spots.ts) only when such a side is found;
  * the others keep their circle. Pure: layout.ts runs it on every room it builds.
  */
-import { COUNTER_LEAN_M, COUNTER_REACH_M, makeSpot, inSpot, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, makeSpot, inSpot, type InteractionSpot, ANY_FACING } from "../world/spots";
 import type { InteriorLayout, Point, PointKind, Rect } from "./layout";
 
 /** Serving counters: the customer is served anywhere along them, within arm's reach. */
@@ -57,7 +57,7 @@ export function pointSpot(lay: Pick<InteriorLayout, "id" | "solids">, p: Point, 
     half: whole ? span + END_M : p.r,
     depth: counter ? COUNTER_REACH_M : Math.min(MACHINE_REACH_M, ahead + p.r),
     back: COUNTER_LEAN_M,
-    aim: 0,
+    aim: ANY_FACING,
   });
 }
 

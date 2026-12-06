@@ -36,7 +36,7 @@ import { toursOf } from "../tours/state";
 import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
 import { SEASON_ENABLED } from "../flags";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { WEATHER_EVENTS_ENABLED } from "../flags";
 
 export interface SeasonDeps {
@@ -255,7 +255,7 @@ export class SeasonWx {
             half: STAND_SERVE_HALF,
             depth: COUNTER_REACH_M,
             back: COUNTER_LEAN_M,
-            aim: 0,
+            aim: ANY_FACING,
           }),
         ),
       );

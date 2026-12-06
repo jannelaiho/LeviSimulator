@@ -85,7 +85,7 @@ const ok = (c, m) => {
 
 // ---- the zone maths: a counter at the origin facing +z, 2 m wide
 {
-  const sp = M.makeSpot({ kind: "counter", ref: "t", name: "t", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 1, depth: 1.7, back: 0.35, aim: 0 });
+  const sp = M.makeSpot({ kind: "counter", ref: "t", name: "t", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 1, depth: 1.7, back: 0.35, aim: M.ANY_FACING });
   ok(Math.abs(sp.yaw - 0) < 1e-9 && sp.id === "counter:t", "a spot facing +z is used by someone facing -z (yaw 0)");
   ok(M.inSpot(sp, 0, 0.8) && M.inSpot(sp, 0.9, 1.5) && M.inSpot(sp, 0, -0.3), "in front of the counter, along it and leaning over it: yes");
   ok(!M.inSpot(sp, 1.6, 0.5) && !M.inSpot(sp, -1.6, 0.5), "beside the counter: no");
@@ -122,6 +122,19 @@ const ok = (c, m) => {
   ok(r(0, st.halfL + 8, Math.PI, 0), "facing away but looking at the station with the camera: yes");
   ok(r(0, st.halfL + 0.5, Math.PI), "right at the gate: whichever way you face");
   ok(M.spotOffers(sp, 0, st.halfL + 8, Math.PI, null, true), "the shown lift stays while you turn round in the queue");
+  ok(r(0, st.halfL + 8, Math.PI / 2) && r(0, st.halfL + 8, -Math.PI / 2), "stopped side-on in the queue (a hockey stop): yes");
+  ok(M.spotOffers(sp, 0, st.halfL + 8, Math.PI, null, false, true), "sliding into the queue backwards (moving): yes, no facing asked");
+  // a skier slides in backwards, then stops with their back to the station: the prompt came on the way in and stays
+  const reach = new M.SpotReach(() => [sp]);
+  ok(
+    reach.pick(0, st.halfL + st.depth - 1, Math.PI, null, true) === sp && reach.pick(0, st.halfL + 6, Math.PI, null, false) === sp,
+    "arrived backwards and stopped facing away: the lift stays offered",
+  );
+  const fresh = new M.SpotReach(() => [sp]);
+  ok(
+    fresh.pick(0, st.halfL + 6, Math.PI, null, false) === null,
+    "walked in backwards slowly and standing with the back to it: not until you turn (or step to the gate)",
+  );
   // a building over the face pushes the entrance out; one across the queue ends the queue there
   const moved = M.liftEntrySpot(lift, (x, z) => z > st.halfL - 1 && z < st.halfL + 2 && Math.abs(x) < 5);
   ok(moved.z > st.halfL + 1 && moved.z <= st.halfL + 2 && moved.depth === sp.depth, "a building at the station's face: the entrance moves out to its edge");
@@ -134,8 +147,8 @@ const ok = (c, m) => {
 
 // ---- hysteresis: the shown spot keeps a margin, a new one must be fully inside
 {
-  const a = M.makeSpot({ kind: "machine", ref: "a", name: "a", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: 0 });
-  const b = M.makeSpot({ kind: "machine", ref: "b", name: "b", room: "", x: 3, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: 0 });
+  const a = M.makeSpot({ kind: "machine", ref: "a", name: "a", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: M.ANY_FACING });
+  const b = M.makeSpot({ kind: "machine", ref: "b", name: "b", room: "", x: 3, z: 0, nx: 0, nz: 1, half: 0.6, depth: 1.4, back: 0.3, aim: M.ANY_FACING });
   const reach = new M.SpotReach(() => [a, b]);
   ok(reach.pick(0, 1.6, 0) === null, "just outside the zone: nothing");
   ok(reach.pick(0, 1.3, 0) === a, "step in: the machine");

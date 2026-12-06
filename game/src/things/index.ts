@@ -20,7 +20,7 @@ import type { MenuEntry } from "../sim/items";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { counterChoices } from "../ui/counterChoices";
 import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actions";
-import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { spawnTaken } from "../sim/crime";
 import type { loadWorld } from "../world";
 import { registerHeat, heatNear, burningAt, heatSources, type HeatSource } from "../world/heat";
@@ -261,7 +261,7 @@ export class ThingsGlue {
           half: hw + MACHINE_SIDE_M,
           depth: MACHINE_REACH_M,
           back: COUNTER_LEAN_M,
-          aim: 0,
+          aim: ANY_FACING,
         }),
       );
       (m.kind === "atm" ? this.atmSpots : this.vendSpots).push(sp);
@@ -383,7 +383,7 @@ export class ThingsGlue {
         half: half + MACHINE_SIDE_M,
         depth: BOARD_REACH,
         back: COUNTER_LEAN_M,
-        aim: 0,
+        aim: ANY_FACING,
       }),
     );
     this.boardSpots.push(sp);

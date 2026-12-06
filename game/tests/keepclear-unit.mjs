@@ -108,6 +108,12 @@ const TAKEABLES = 1984;
 const TAKEABLE_FP = "bfd8c4e3";
 const KNOCKABLES = 3766;
 const KNOCKABLE_FP = "f00a450e";
+/** The open-area dressing's own, after those: count and the same hash of its ids. Saves and the room's parked-car
+ * memory name them too, so a change to the dressing that renumbers them must update these and say so. */
+const YARD_TAKEABLES = 2645;
+const YARD_TAKEABLE_FP = "8a5fe0ae";
+const YARD_KNOCKABLES = 1150;
+const YARD_KNOCKABLE_FP = "d52c0c7f";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -302,6 +308,26 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   ok(
     sameCount(kn.length, KNOCKABLES) && knockFp === KNOCKABLE_FP,
     `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`,
+  );
+  const yardTakeFp = fnv(
+    tk
+      .slice(TAKEABLES)
+      .map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`)
+      .join("|"),
+  );
+  const yardKnockFp = fnv(
+    kn
+      .slice(KNOCKABLES)
+      .map((k) => `${k.id}:${k.kind}`)
+      .join("|"),
+  );
+  ok(
+    tk.length - TAKEABLES === YARD_TAKEABLES && yardTakeFp === YARD_TAKEABLE_FP,
+    `the open-area dressing's takeable ids, kinds and colours as before (${tk.length - TAKEABLES} ${yardTakeFp}, want ${YARD_TAKEABLES} ${YARD_TAKEABLE_FP})`,
+  );
+  ok(
+    kn.length - KNOCKABLES === YARD_KNOCKABLES && yardKnockFp === YARD_KNOCKABLE_FP,
+    `the open-area dressing's knockable ids and kinds as before (${kn.length - KNOCKABLES} ${yardKnockFp}, want ${YARD_KNOCKABLES} ${YARD_KNOCKABLE_FP})`,
   );
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 

@@ -129,7 +129,25 @@ export class SeasonWx {
       }
     };
     const [sx, sz] = P.square;
-    ring(sx, sz, 11, 24, 80, 1.8, 1, this.stallSpots, 6);
+    // (looks) Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
+    // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
+    {
+      const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre
+      let nx = sx - zp[0], nz = sz - zp[1];
+      const nl = Math.hypot(nx, nz) || 1;
+      nx /= nl; nz /= nl;
+      const dx = -nz, dz = nx;
+      for (const off of [9, 12, 15]) {
+        for (let i = 0; i < 16 && this.stallSpots.length < 12; i++) {
+          const t = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3.3;
+          const x = sx + dx * t + nx * off, z = sz + dz * t + nz * off;
+          if (!free(x, z, 1.7) || this.stallSpots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
+          this.stallSpots.push([x, z, Math.atan2(-nx, -nz)]);
+        }
+        if (this.stallSpots.length >= 8) break;
+      }
+    }
+    if (this.stallSpots.length < 4) ring(sx, sz, 11, 24, 80, 1.8, 1, this.stallSpots, 6);
     for (const d of P.barRoute) ring(d[0], d[1], 3.5, 7, 12, 1.3, 2 + Math.round(d[0]), this.treeSpots, 18);
     ring(sx, sz, 8, 30, 60, 1.3, 3, this.treeSpots, 26);
     for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), this.chairSpots, 24);
@@ -178,19 +196,36 @@ export class SeasonWx {
     this.treeLights.visible = false;
     this.treeLights.name = "season-tree-lights";
 
-    // ---- market stalls: a counter box + a striped pitched roof
-    const counter = new THREE.BoxGeometry(2.6, 1.1, 1.4);
-    counter.translate(0, 0.55, 0);
-    const roof = new THREE.CylinderGeometry(0.01, 1.9, 0.9, 4, 1);
-    roof.rotateY(Math.PI / 4);
-    roof.scale(1, 1, 0.75);
-    roof.translate(0, 2.55, 0);
-    this.stallBase = new THREE.InstancedMesh(counter, new THREE.MeshLambertMaterial({ color: "#6b4a2e" }), Math.max(1, this.stallSpots.length));
-    this.stallRoof = new THREE.InstancedMesh(roof, new THREE.MeshLambertMaterial({ color: "#b8262e", emissive: "#3a0a0a" }), Math.max(1, this.stallSpots.length));
+    // ---- market huts (looks): dark-red / dark-green board huts with a serving hatch, snowy gable roof, lit eaves
+    const counter = mergeGeos([
+      new THREE.BoxGeometry(2.6, 2.1, 2.0).translate(0, 1.05, -0.2),
+      new THREE.BoxGeometry(2.0, 0.1, 0.5).translate(0, 1.0, 0.95),
+      new THREE.BoxGeometry(2.7, 0.22, 2.1).translate(0, 0.11, -0.2),
+    ]);
+    const roofShape = new THREE.Shape([new THREE.Vector2(-1.65, 0), new THREE.Vector2(1.65, 0), new THREE.Vector2(0, 1.0)]);
+    const roof = new THREE.ExtrudeGeometry(roofShape, { depth: 2.7, bevelEnabled: false });
+    roof.translate(0, 2.08, -1.55);
+    const hatch = new THREE.BoxGeometry(1.8, 0.85, 0.05).translate(0, 1.55, 0.81);
+    const eave = new THREE.BoxGeometry(3.2, 0.06, 0.06).translate(0, 2.05, 1.18);
+    this.stallBase = new THREE.InstancedMesh(counter, new THREE.MeshLambertMaterial({ color: "#ffffff" }), Math.max(1, this.stallSpots.length));
+    this.stallRoof = new THREE.InstancedMesh(mergeGeos([roof, hatch, eave]), new THREE.MeshLambertMaterial({ vertexColors: true }), Math.max(1, this.stallSpots.length));
+    {
+      const g = this.stallRoof.geometry as THREE.BufferGeometry;
+      const n = g.getAttribute("position").count, col = new Float32Array(n * 3);
+      const nRoof = roof.toNonIndexed().getAttribute("position").count, nHatch = hatch.toNonIndexed().getAttribute("position").count;
+      for (let i = 0; i < n; i++) {
+        const c = i < nRoof ? [0.93, 0.95, 0.98] : i < nRoof + nHatch ? [1.0, 0.75, 0.42] : [1.0, 0.85, 0.5];
+        col.set(c, i * 3);
+      }
+      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      (this.stallRoof.material as THREE.MeshLambertMaterial).emissive.set("#3a2410");
+    }
+    const hutC = [C("#6a1e1b"), C("#24402b")];
     this.stallSpots.forEach(([x, z, yaw], i) => {
       tm.makeRotationY(yaw).setPosition(x, W.heightAt(x, z), z);
       this.stallBase.setMatrixAt(i, tm);
       this.stallRoof.setMatrixAt(i, tm);
+      this.stallBase.setColorAt(i, hutC[i % 2]);
     });
     this.stallBase.count = this.stallRoof.count = this.stallSpots.length;
     this.stallBase.visible = this.stallRoof.visible = false;

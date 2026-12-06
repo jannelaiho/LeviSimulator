@@ -258,6 +258,7 @@ export class TouchModes {
   game = "";
   private radioBtn!: HTMLDivElement;
   private talkBtn: HTMLDivElement | null = null; // (touch4)
+  private talkLabel = "talk";
 
   constructor(private h: ModeHooks) {
     if (!document.getElementById("touch3-css")) {
@@ -451,6 +452,12 @@ export class TouchModes {
       const on = !covered && m !== "game" && !!voiceApi.available?.(); // (touch4) the game pads use the top-left corner
       if (!on) (this.talkBtn as HTMLDivElement & { reset?: () => void }).reset?.();
       vis(this.talkBtn, on);
+      // with open mic the button mutes and unmutes instead of holding to talk
+      const lb = on ? (voiceApi.talkPill?.() ?? "talk") : this.talkLabel;
+      if (lb !== this.talkLabel) {
+        this.talkLabel = lb;
+        this.talkBtn.innerHTML = lb === "mute" ? "Mute<small>tap</small>" : lb === "unmute" ? "Unmute<small>tap</small>" : "Talk<small>hold</small>";
+      }
     }
     if (m === "game" && !covered) this.padUpdate(g);
     else if (!this.gp.classList.contains("hide")) {

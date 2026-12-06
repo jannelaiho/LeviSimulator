@@ -21,6 +21,10 @@ import {
   VOICE_DROP_M,
   VOICE_RESERVE_BYTES,
   meetMicLive,
+  micChip,
+  micChipText,
+  micChipToggles,
+  talkPill,
   VOICE_MAX_PEERS,
   VOICE_MEET_PEERS,
   voicePeerLimit,
@@ -314,6 +318,44 @@ ok(!meetMicLive(true, true, false, false), "no microphone (refused): not sending
   const N = Math.ceil(((24 * 60) / 17) * 10);
   for (let i = 0; i < N; i++) if (reserveBudget(e, T, VOICE_RESERVE_BYTES, 700, 25)) n++;
   ok(n === N, `estimate only: 10 players' day of credentials all granted (${n})`);
+}
+
+{
+  // the mic chip: micChip(canTalk, roomMic, mode, openMuted, on), its words on desktop and touch, and what a click does
+  const c = (...a) => micChip(...a);
+  ok(c(true, false, "open", false, true) === "open-live", "open mic, sending: live");
+  ok(c(true, false, "open", false, false) === "open-quiet", "open mic, quiet: open");
+  ok(c(true, false, "open", true, false) === "open-muted" && c(true, false, "open", true, true) === "open-muted", "open mic, muted: muted whatever else");
+  ok(c(true, false, "ptt", true, true) === "live" && c(true, false, "ptt", true, false) === "idle", "push-to-talk ignores the open-mic mute");
+  ok(c(false, false, "listen", true, false) === "listen" && c(false, true, "listen", false, true) === "listen", "listen only: listening");
+  ok(c(true, true, "open", true, true) === "room-live" && c(true, true, "open", false, false) === "room-muted", "the meeting room's open mic comes first");
+  ok(
+    micChipText("open-live", false) === "Mic live · T mutes" &&
+      micChipText("open-quiet", false) === "Mic open · T mutes" &&
+      micChipText("open-muted", false) === "Mic muted · T",
+    "desktop words for the open mic",
+  );
+  ok(
+    micChipText("open-live", true) === "Mic live · tap mutes" &&
+      micChipText("open-quiet", true) === "Mic open · tap mutes" &&
+      micChipText("open-muted", true) === "Mic muted · tap",
+    "touch words for the open mic",
+  );
+  ok(
+    micChipText("room-live", false) === "Room mic live · T mutes" && micChipText("room-muted", true) === "Room mic muted · Talk",
+    "the meeting room's words are unchanged",
+  );
+  ok(
+    micChipText("idle", false) === "Mic · hold T" && micChipText("idle", true) === "Mic" && micChipText("live", true) === "Mic live",
+    "push-to-talk words are unchanged",
+  );
+  ok(
+    ["open-live", "open-quiet", "open-muted"].every(micChipToggles) && !["listen", "room-live", "room-muted", "live", "idle"].some(micChipToggles),
+    "only the player's own open mic chip takes a click",
+  );
+  ok(talkPill(false, "open", true, false) === "mute" && talkPill(false, "open", true, true) === "unmute", "touch Talk with open mic: Mute / Unmute");
+  ok(talkPill(false, "open", false, false) === "talk", "touch Talk with open mic before the microphone is open: Talk (asks for it)");
+  ok(talkPill(true, "open", true, true) === "talk" && talkPill(false, "ptt", true, true) === "talk", "meeting room and push-to-talk: Talk");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

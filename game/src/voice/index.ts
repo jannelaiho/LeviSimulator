@@ -34,6 +34,7 @@ import {
   VOICE_MEET_ROOM,
   meetMicLive,
   voicePeerLimit,
+  talkPill,
   type VoiceCand,
 } from "./proto";
 import { mountVoiceUi, type VoiceUi } from "./ui";
@@ -60,6 +61,8 @@ export interface VoiceOptions {
   profileId: () => string;
   /** (call) the in-game phone (created after voice is installed: a getter) */
   phone?: () => PhoneLike | null;
+  /** a menu or the phone covers the game: the mic chip stops taking clicks */
+  covered?: () => boolean;
 }
 
 interface Settings {
@@ -169,6 +172,8 @@ export class VoiceSystem {
   private touchTalk = false;
   /** (meetroom) open mic muted with T / TALK while in the meeting room (this visit) */
   meetMuted = false;
+  /** the player muted their own open mic with T, Talk or the chip (this session; push-to-talk ignores it) */
+  openMuted = false;
   private wasInMeet = false;
   /** (meetroom) when the local microphone last had voice in it (for talking(selfId)) */
   private selfVoiceT = 0;
@@ -180,6 +185,8 @@ export class VoiceSystem {
   readonly icons: TalkIcons;
   /** test levels standing in for received audio, by player id (debug handle only) */
   private fakeLevels = new Map<number, number>();
+  /** a test level standing in for our own microphone (debug handle only) */
+  private fakeMicLevel: number | null = null;
   private tickT = 0;
   /** every SDP this client sent / received (debug + e2e privacy check) */
   readonly wireLog: { dir: "out" | "in"; kind: string; sdp: string }[] = [];
@@ -236,8 +243,30 @@ export class VoiceSystem {
       if (on) this.meetMuted = !this.meetMuted; // (meetroom) the TALK pill toggles mute in the room
       return;
     }
+    if (this.settings.mode === "open") {
+      // open mic: a tap mutes and unmutes; before the microphone is open it asks for it, and never holds it open
+      this.touchTalk = false;
+      if (on) this.openMicPress();
+      return;
+    }
     this.touchTalk = on;
     if (on) this.tryTalk();
+  }
+  /** T, Talk or the chip with open mic: mute or unmute once the microphone is open, otherwise ask for it */
+  private openMicPress(): void {
+    if (this.mic) this.openMuted = !this.openMuted;
+    else this.tryTalk();
+  }
+  /** a click or tap on the mic chip: mutes and unmutes the open mic, never opens the microphone */
+  toggleOpenMute(): void {
+    if (this.settings.on && this.settings.mode === "open" && this.mic && !this.meetOpenHere) this.openMuted = !this.openMuted;
+  }
+  /** what the touch Talk button does now */
+  get talkPill(): "talk" | "mute" | "unmute" {
+    return talkPill(this.meetOpenHere, this.settings.mode, !!this.mic, this.openMuted);
+  }
+  get covered(): boolean {
+    return this.o.covered?.() ?? false;
   }
   /** I have a microphone open and may send (a "talker") */
   get isTalker(): boolean {
@@ -302,6 +331,11 @@ export class VoiceSystem {
   simulateLevel(id: number, rms: number | null): void {
     if (rms === null) this.fakeLevels.delete(id);
     else this.fakeLevels.set(id, rms);
+  }
+
+  /** Tests only: pretend our own open microphone hears this level (RMS 0..1), or null to go back to the real one. */
+  simulateMicLevel(rms: number | null): void {
+    this.fakeMicLevel = rms;
   }
 
   // (call) ---------------------------------------------------------
@@ -495,6 +529,10 @@ export class VoiceSystem {
           if (!e.repeat) this.meetMuted = !this.meetMuted; // (meetroom) T toggles mute while the room open mic is on
           return;
         }
+        if (act === "talk" && this.settings.mode === "open") {
+          if (!e.repeat && this.o.active()) this.openMicPress(); // open mic: T mutes, it is not push-to-talk
+          return;
+        }
         if (act === "talk" && this.o.active()) {
           this.ptt = true;
           if (!e.repeat) this.tryTalk(); // (voice2) the first press asks for the microphone
@@ -546,19 +584,24 @@ export class VoiceSystem {
       this.micAn.getFloatTimeDomainData(this.micBuf);
       for (const v of this.micBuf) rmsSelf += v * v;
       rmsSelf = Math.sqrt(rmsSelf / this.micBuf.length);
+      if (this.fakeMicLevel !== null) rmsSelf = this.fakeMicLevel;
       if (rmsSelf > this.settings.gate) this.selfVoiceT = now;
     }
     if (meetMicLive(inMeet, true, this.meetMuted, !!this.mic))
       talk = true; // (meetroom) open mic in the room
     else if (this.mic && this.settings.mode !== "listen") {
       if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
-      else if (this.micAn && this.micBuf) talk = openMicStep(this.gate, rmsSelf, this.settings.gate, this.ptt || this.touchTalk, now);
-      else talk = true; // no level to gate on: the open mic stays open
+      else {
+        // the gate keeps following the level while muted, so unmuting mid-sentence does not wait for a new attack
+        const voiced = this.micAn && this.micBuf ? openMicStep(this.gate, rmsSelf, this.settings.gate, this.ptt || this.touchTalk, now) : true;
+        talk = voiced && !this.openMuted;
+      }
     }
     this.talkingNow = talk;
     // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking
     const cp = this.calls.livePeer;
-    const callSend = !!cp && !!this.mic && this.settings.mode !== "listen" && !this.calls.muted;
+    const ownMute = this.openMuted && this.settings.mode === "open" && !inMeet;
+    const callSend = !!cp && !!this.mic && this.settings.mode !== "listen" && !this.calls.muted && !ownMute;
     for (const p of this.peers.values()) {
       const want = !!this.mic && (talk || (callSend && p.id === cp));
       if (want === p.sending || !p.tx || p.closed) continue;
@@ -1035,6 +1078,7 @@ export function installVoice(o: VoiceOptions): VoiceSystem {
   const v = new VoiceSystem(o);
   voiceApi.setTalking = (on) => v.setTalking(on);
   voiceApi.available = () => v.available() && v.canTalk;
+  voiceApi.talkPill = () => v.talkPill;
   voiceApi.roomOpenMic = { get: () => v.settings.meetOpen, set: (on) => v.setMeetOpen(on) }; // (meetroom)
   voiceApi.talking = (id) => v.talking(id);
   voiceApi.speaking = () => v.speaking();

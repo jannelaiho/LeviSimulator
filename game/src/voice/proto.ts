@@ -54,6 +54,51 @@ export const VOICE_MEET_PEERS = 11;
 export function meetMicLive(inMeet: boolean, optOn: boolean, muted: boolean, hasMic: boolean): boolean {
   return inMeet && optOn && !muted && hasMic;
 }
+
+/** What the mic chip shows: the room open mic first, then the player's own open mic (T mutes it), then push-to-talk. */
+export type MicChip = "listen" | "room-live" | "room-muted" | "open-live" | "open-quiet" | "open-muted" | "live" | "idle";
+export function micChip(canTalk: boolean, roomMic: boolean, mode: string, openMuted: boolean, on: boolean): MicChip {
+  if (!canTalk) return "listen";
+  if (roomMic) return on ? "room-live" : "room-muted";
+  if (mode === "open") return openMuted ? "open-muted" : on ? "open-live" : "open-quiet";
+  return on ? "live" : "idle";
+}
+// constant strings: the chip is decided every frame and must not build a new one each time
+const CHIP_DESK: Record<MicChip, string> = {
+  listen: "Listening",
+  "room-live": "Room mic live · T mutes",
+  "room-muted": "Room mic muted · T",
+  "open-live": "Mic live · T mutes",
+  "open-quiet": "Mic open · T mutes",
+  "open-muted": "Mic muted · T",
+  live: "Mic live",
+  idle: "Mic · hold T",
+};
+const CHIP_TOUCH: Record<MicChip, string> = {
+  listen: "Listening",
+  "room-live": "Room mic live · Talk mutes",
+  "room-muted": "Room mic muted · Talk",
+  "open-live": "Mic live · tap mutes",
+  "open-quiet": "Mic open · tap mutes",
+  "open-muted": "Mic muted · tap",
+  live: "Mic live",
+  idle: "Mic",
+};
+export function micChipText(c: MicChip, touch: boolean): string {
+  return (touch ? CHIP_TOUCH : CHIP_DESK)[c];
+}
+/** a click or tap on the chip mutes and unmutes the player's own open mic (the room mic keeps T / Talk) */
+export function micChipToggles(c: MicChip): boolean {
+  return c === "open-live" || c === "open-quiet" || c === "open-muted";
+}
+/**
+ * What the touch Talk button does: hold to talk, or, with the player's own open mic already open, a tap mutes and
+ * unmutes. Before the microphone is open a press asks for it, as on push-to-talk.
+ */
+export function talkPill(roomMic: boolean, mode: string, hasMic: boolean, openMuted: boolean): "talk" | "mute" | "unmute" {
+  if (roomMic || mode !== "open" || !hasMic) return "talk";
+  return openMuted ? "unmute" : "mute";
+}
 /** (meetroom) how many voice connections a player keeps, by the interior they are in */
 export function voicePeerLimit(interior?: string | null): number {
   return interior === VOICE_MEET_ROOM ? VOICE_MEET_PEERS : VOICE_MAX_PEERS;

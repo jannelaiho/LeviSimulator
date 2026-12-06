@@ -10,6 +10,8 @@ import { VOICE_ENABLED } from "../flags";
 export const voiceApi: {
   setTalking?: (on: boolean) => void;
   available?: () => boolean;
+  /** what the talk button does now: hold to talk, or (open mic) tap to mute / unmute */
+  talkPill?: () => "talk" | "mute" | "unmute";
   /** (meetroom) open mic in the meeting room: the player's saved choice (set(true) asks for the microphone) */
   roomOpenMic?: { get(): boolean; set(on: boolean): void };
   /** (meetroom) is this player (remote id, or the local player's own net id) talking right now (~300 ms)? */

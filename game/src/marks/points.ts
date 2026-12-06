@@ -4,6 +4,21 @@
  * data other systems already hold; it decides nothing about whether the thing can be used right now (that stays
  * with each E action in src/player/actions.ts and with the marks glue).
  */
+import {
+  BOARD_REACH,
+  COURT_REACH,
+  DESK_FRONT,
+  DESK_REACH,
+  DOOR_REACH,
+  FIRE_REACH,
+  HUT_COUNTER_FRONT,
+  HUT_R,
+  ICE_HUT_REACH,
+  LIFT_REACH,
+  MACHINE_FRONT,
+  MACHINE_REACH,
+  STAND_REACH,
+} from "../player/reach";
 import type { LiftData, VenueData } from "../types";
 
 /**
@@ -21,6 +36,10 @@ export interface InteractionPoint {
   z: number;
   /** the yaw the player has while facing it (forward is (−sin yaw, −cos yaw)) */
   yaw: number;
+  /** where its E action measures from, and how far E reaches from there (src/player/reach.ts) */
+  ax: number;
+  az: number;
+  reach: number;
 }
 
 /** what the points are made from: every source is optional (its feature may be off) */
@@ -35,7 +54,7 @@ export interface PointSources {
   /** the tours booking kiosk; the hatch is served from (−sin yaw, −cos yaw) */
   toursDesk?: { x: number; z: number; yaw: number } | null;
   /** the mölkky court and the ice-fishing hut */
-  games?: readonly { id: string; x: number; z: number }[];
+  games?: readonly { id: "game:molkky" | "game:ice"; x: number; z: number }[];
   /** the fireworks stand */
   stand?: readonly [number, number] | null;
   /** fires a log can go on (src/world/heat.ts) */
@@ -45,19 +64,15 @@ export interface PointSources {
 /** the yaw a player at (x, z) has when facing (tx, tz) */
 export const yawToward = (x: number, z: number, tx: number, tz: number): number => Math.atan2(x - tx, z - tz);
 
-/** metres from a machine's centre to where you stand at its front */
-const MACHINE_FRONT = 0.8;
 /** metres from a rental hut's centre to the customer side of its counter (HUT_COUNTER_M 1.5, past the awning) */
 const HUT_FRONT = 2.6;
-/** metres from the tours kiosk to its customer side (its E action measures from 1.6 m) */
-const DESK_FRONT = 1.6;
 
 /**
  * The gate at the head of a lift's queue maze, where the pass is checked: the same geometry as the maze
  * (src/world/props.ts placeLiftBases), a metre in front of the station. The player faces up the lift.
  */
-export function liftGate(lift: LiftData, out: InteractionPoint): InteractionPoint | null {
-  if (lift.points.length < 2) return null;
+export function liftGate(lift: LiftData, out: { x: number; z: number; yaw: number }): boolean {
+  if (lift.points.length < 2) return false;
   const [bx, bz] = lift.points[0];
   const [cx, cz] = lift.points[1];
   const l = Math.hypot(cx - bx, cz - bz) || 1;
@@ -69,7 +84,7 @@ export function liftGate(lift: LiftData, out: InteractionPoint): InteractionPoin
   out.x = bx - dx * back;
   out.z = bz - dz * back;
   out.yaw = Math.atan2(-dx, -dz);
-  return out;
+  return true;
 }
 
 /**
@@ -78,20 +93,33 @@ export function liftGate(lift: LiftData, out: InteractionPoint): InteractionPoin
  */
 export function interactionPoints(src: PointSources): InteractionPoint[] {
   const out: InteractionPoint[] = [];
-  const front = (id: string, kind: InteractionKind, x: number, z: number, yaw: number, d: number) =>
-    out.push({ id, kind, x: x + Math.sin(yaw) * d, z: z + Math.cos(yaw) * d, yaw });
-  for (const m of src.machines ?? []) front(`things:${m.id}`, m.kind === "atm" ? "cash" : "buy", m.x, m.z, m.yaw, MACHINE_FRONT);
-  for (const h of src.huts ?? []) front(`skis:${h.name}:${Math.round(h.x)}`, "buy", h.x, h.z, h.yaw, HUT_FRONT);
-  const d = src.toursDesk;
-  if (d) front("tours:desk", "buy", d.x, d.z, d.yaw + Math.PI, DESK_FRONT);
-  if (src.stand) out.push({ id: "season:stand", kind: "buy", x: src.stand[0], z: src.stand[1], yaw: 0 });
-  for (const g of src.games ?? []) out.push({ id: g.id, kind: "game", x: g.x, z: g.z, yaw: 0 });
-  for (const b of src.boards ?? []) out.push({ id: `board:${Math.round(b.x)}:${Math.round(b.z)}`, kind: "info", x: b.x, z: b.z, yaw: 0 });
-  for (const lift of src.lifts ?? []) {
-    const p: InteractionPoint = { id: `lift:${lift.id}`, kind: "lift", x: 0, z: 0, yaw: 0 };
-    if (liftGate(lift, p)) out.push(p);
+  /** a point at (x, z), its reach measured from there */
+  const at = (id: string, kind: InteractionKind, x: number, z: number, yaw: number, reach: number) => out.push({ id, kind, x, z, yaw, ax: x, az: z, reach });
+  for (const m of src.machines ?? []) {
+    const x = m.x + Math.sin(m.yaw) * MACHINE_FRONT,
+      z = m.z + Math.cos(m.yaw) * MACHINE_FRONT;
+    at(`things:${m.id}`, m.kind === "atm" ? "cash" : "buy", x, z, m.yaw, MACHINE_REACH);
   }
-  for (const f of src.fires ?? []) out.push({ id: `fire:${f.id}`, kind: "fire", x: f.x, z: f.z, yaw: 0 });
-  for (const v of src.venues ?? []) out.push({ id: `door:${v.id}`, kind: "door", x: v.door[0], z: v.door[1], yaw: yawToward(v.door[0], v.door[1], v.x, v.z) });
+  for (const h of src.huts ?? []) {
+    // E reaches HUT_R from the counter or from the hut's edge: both lie within HUT_R + HUT_COUNTER_FRONT of the centre
+    const x = h.x + Math.sin(h.yaw) * HUT_FRONT,
+      z = h.z + Math.cos(h.yaw) * HUT_FRONT;
+    out.push({ id: `skis:${h.name}:${Math.round(h.x)}`, kind: "buy", x, z, yaw: h.yaw, ax: h.x, az: h.z, reach: HUT_R + HUT_COUNTER_FRONT });
+  }
+  const d = src.toursDesk;
+  if (d) at("tours:desk", "buy", d.x - Math.sin(d.yaw) * DESK_FRONT, d.z - Math.cos(d.yaw) * DESK_FRONT, d.yaw + Math.PI, DESK_REACH);
+  if (src.stand) at("season:stand", "buy", src.stand[0], src.stand[1], 0, STAND_REACH);
+  for (const g of src.games ?? []) at(g.id, "game", g.x, g.z, 0, g.id === "game:molkky" ? COURT_REACH : ICE_HUT_REACH);
+  for (const b of src.boards ?? []) at(`board:${Math.round(b.x)}:${Math.round(b.z)}`, "info", b.x, b.z, 0, BOARD_REACH);
+  for (const lift of src.lifts ?? []) {
+    // the mark stands at the gate; E already works within LIFT_REACH of the station behind it
+    const p: InteractionPoint = { id: `lift:${lift.id}`, kind: "lift", x: 0, z: 0, yaw: 0, ax: 0, az: 0, reach: LIFT_REACH };
+    if (!liftGate(lift, p)) continue;
+    p.ax = lift.points[0][0];
+    p.az = lift.points[0][1];
+    out.push(p);
+  }
+  for (const f of src.fires ?? []) at(`fire:${f.id}`, "fire", f.x, f.z, 0, FIRE_REACH);
+  for (const v of src.venues ?? []) at(`door:${v.id}`, "door", v.door[0], v.door[1], yawToward(v.door[0], v.door[1], v.x, v.z), DOOR_REACH);
   return out;
 }

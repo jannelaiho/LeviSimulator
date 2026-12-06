@@ -15,10 +15,8 @@ export const MARKS = {
   doorFar: 16,
   /** fully faded in this far inside `far` */
   fadeFar: 6,
-  /** gone at this distance: the E prompt reaches about here */
-  reach: 2.4,
-  /** full strength from here outwards */
-  full: 5.5,
+  /** full strength this far beyond the point's own E reach (gone at the reach, where the prompt takes over) */
+  fadeIn: 3,
   /** cos of the half-angle of the view cone (≈ 65°); outside it a point is out of view */
   coneCos: 0.42,
   /** strength of a point that can be used but is no help right now */
@@ -34,6 +32,10 @@ export interface SelectablePoint {
   x: number;
   z: number;
   kind: InteractionKind;
+  /** where its E action measures from, and its reach (m) */
+  ax: number;
+  az: number;
+  reach: number;
 }
 
 /** Where the player is and where the camera looks (horizontal, unit length). */
@@ -60,9 +62,12 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Strength by distance from the player: 0 inside reach, 1 at mid range, 0 at `far`. */
-export function markStrength(d: number, far: number = MARKS.far): number {
-  return smooth(MARKS.reach, MARKS.full, d) * (1 - smooth(far - MARKS.fadeFar, far, d));
+/**
+ * Strength by distance: 0 within E reach (`fromReach` = metres from where the action measures, less its reach,
+ * so 0 or below is in reach), 1 from `fadeIn` beyond it, back to 0 at `far` metres from the mark.
+ */
+export function markStrength(d: number, fromReach: number, far: number = MARKS.far): number {
+  return smooth(0, MARKS.fadeIn, fromReach) * (1 - smooth(far - MARKS.fadeFar, far, d));
 }
 
 const _score = new Float64Array(MARKS.max);
@@ -89,7 +94,7 @@ export function selectMarks(
       dz = p.z - v.pz;
     if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
     const d = Math.hypot(dx, dz);
-    const strength = markStrength(d, far);
+    const strength = markStrength(d, Math.hypot(p.ax - v.px, p.az - v.pz) - p.reach, far);
     if (strength < 0.01) continue;
     const ex = p.x - v.cx,
       ez = p.z - v.cz;

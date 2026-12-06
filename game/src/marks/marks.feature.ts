@@ -37,7 +37,7 @@ export default defineFeature(
               boards: things?.boards,
               huts: skiHire.huts,
               toursDesk: tours?.desk ?? null,
-              games: [...(molkky ? [{ id: "game:molkky", ...molkky }] : []), ...(ice ? [{ id: "game:ice", ...ice }] : [])],
+              games: [...(molkky ? [{ id: "game:molkky" as const, ...molkky }] : []), ...(ice ? [{ id: "game:ice" as const, ...ice }] : [])],
               stand: season?.standAt ?? null,
             };
           },

@@ -1,12 +1,13 @@
 // Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
 // range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
-// out inside reach, one mark where a quest giver already shows its own, and marks at the counter, not the hut.
+// out where each thing's own E prompt starts (src/player/reach.ts), one mark where a quest giver already shows its
+// own, and marks at the counter, not the hut.
 //   node tests/marks-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export * from "./src/marks/select.ts";`, `export * from "./src/marks/points.ts";`].join("\n"),
+    contents: [`export * from "./src/marks/select.ts";`, `export * from "./src/marks/points.ts";`, `export * as R from "./src/player/reach.ts";`].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -17,7 +18,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { selectMarks, markStrength, MARKS, interactionPoints, liftGate } = M;
+const { selectMarks, markStrength, MARKS, interactionPoints, liftGate, R } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -34,7 +35,7 @@ const run = (pts, levelOf = () => 1, quest = new Float32Array(0), qn = 0) => {
   const n = selectMarks(pts, view, levelOf, quest, qn, o);
   return o.slice(0, n);
 };
-const P = (x, z, kind = "buy") => ({ x, z, kind });
+const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reach });
 
 // ---- range
 {
@@ -83,10 +84,10 @@ const P = (x, z, kind = "buy") => ({ x, z, kind });
 
 // ---- fades in reach (the prompt takes over), strongest at mid range
 {
-  ok(markStrength(MARKS.reach - 0.1) === 0 && markStrength(1) === 0, "no mark inside reach");
-  ok(markStrength(3.5) > 0 && markStrength(3.5) < markStrength(8), "fading out as you walk up to it");
-  ok(markStrength(12) === 1, "full strength at mid range");
-  ok(markStrength(MARKS.far - 2) < 1 && markStrength(MARKS.far + 0.1) === 0, "fading in at the edge of the range");
+  ok(markStrength(5, -0.1) === 0 && markStrength(5, 0) === 0, "no mark inside reach");
+  ok(markStrength(5, 1) > 0 && markStrength(5, 1) < markStrength(8, 4), "fading out as you walk up to it");
+  ok(markStrength(12, 9) === 1, "full strength at mid range");
+  ok(markStrength(MARKS.far - 2, 20) < 1 && markStrength(MARKS.far + 0.1, 20) === 0, "fading in at the edge of the range");
   const r = run([P(0, -1.5), P(0, -12)]);
   ok(r.length === 1 && r[0].i === 1, "a point within reach is not marked");
   const g = run([P(0, -5), P(0, -15)]);
@@ -138,7 +139,79 @@ const P = (x, z, kind = "buy") => ({ x, z, kind });
   ok(d && near(d.x, 0) && near(d.z, 5) && near(-Math.cos(d.yaw), 1), "a door mark is at the door, facing in");
   const t = pts.find((p) => p.id === "tours:desk");
   ok(t && near(t.z, -1.6), `the tours mark is where its E action measures from (${t?.z.toFixed(2)})`);
-  ok(liftGate({ ...lift, points: [[0, 0]] }, { id: "", kind: "lift", x: 0, z: 0, yaw: 0 }) === null, "a lift without a line has no gate");
+  ok(!liftGate({ ...lift, points: [[0, 0]] }, { x: 0, z: 0, yaw: 0 }), "a lift without a line has no gate");
+}
+
+// ---- every kind: no mark anywhere its own E prompt shows (the conditions of each E action, with its own reach)
+{
+  const fr = (x, z, yaw, d) => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
+  const lift = {
+    id: "L2",
+    name: "Chair",
+    type: "chair_lift",
+    points: [
+      [300, 0],
+      [300, -200],
+    ],
+  };
+  const src = {
+    machines: [
+      { id: "atm:0:0", kind: "atm", x: 0, z: 0, yaw: 0.4 },
+      { id: "vend:0:0", kind: "vend", x: 40, z: 0, yaw: 2 },
+    ],
+    huts: [{ x: 80, z: 0, yaw: 1, name: "Hut" }],
+    toursDesk: { x: 120, z: 0, yaw: -0.7 },
+    stand: [160, 0],
+    games: [
+      { id: "game:molkky", x: 200, z: 0 },
+      { id: "game:ice", x: 240, z: 0 },
+    ],
+    boards: [{ kind: "notice", x: 280, z: 0, name: "Board" }],
+    lifts: [lift],
+    fires: [{ id: "f1", x: 360, z: 0 }],
+    venues: [{ id: "v9", name: "Bar", kind: "bar", x: 400, z: 8, door: [400, 0] }],
+  };
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // where each E action offers its prompt (mirrors its own check, with the constant it imports)
+  const prompt = {
+    "things:atm:0:0": (q) => d(q, fr(0, 0, 0.4, R.MACHINE_FRONT)) < R.MACHINE_REACH,
+    "things:vend:0:0": (q) => d(q, fr(40, 0, 2, R.MACHINE_FRONT)) < R.MACHINE_REACH,
+    "skis:Hut:80": (q) => Math.min(d(q, fr(80, 0, 1, R.HUT_COUNTER_FRONT)), d(q, [80, 0]) - 1.5) < R.HUT_R,
+    "tours:desk": (q) => d(q, fr(120, 0, -0.7, -R.DESK_FRONT)) < R.DESK_REACH,
+    "season:stand": (q) => d(q, [160, 0]) < R.STAND_REACH,
+    "game:molkky": (q) => d(q, [200, 0]) < R.COURT_REACH,
+    "game:ice": (q) => d(q, [240, 0]) < R.ICE_HUT_REACH,
+    "board:280:0": (q) => d(q, [280, 0]) < R.BOARD_REACH,
+    "lift:L2": (q) => d(q, [300, 0]) < R.LIFT_REACH,
+    "fire:f1": (q) => d(q, [360, 0]) < R.FIRE_REACH,
+    "door:v9": (q) => d(q, [400, 0]) < R.DOOR_REACH,
+  };
+  const pts = interactionPoints(src);
+  ok(
+    Object.keys(prompt).every((id) => pts.some((p) => p.id === id)),
+    `a point for every kind (${pts.map((p) => p.id).join(", ")})`,
+  );
+  for (const p of pts) {
+    const inReach = prompt[p.id];
+    if (!inReach) continue;
+    let overlap = 0,
+      shown = 0,
+      prompted = 0;
+    for (let x = -25; x <= 25; x += 0.25)
+      for (let z = -25; z <= 25; z += 0.25) {
+        const q = [p.ax + x, p.az + z];
+        const s = markStrength(d(q, [p.x, p.z]), d(q, [p.ax, p.az]) - p.reach, p.kind === "door" ? MARKS.doorFar : MARKS.far);
+        if (inReach(q)) {
+          prompted++;
+          if (s > 0) overlap++;
+        } else if (s > 0) shown++;
+      }
+    ok(prompted > 0 && overlap === 0 && shown > 0, `${p.kind} ${p.id}: no mark where its prompt shows (${overlap} of ${prompted} spots), a mark further out`);
+  }
+  const lp = pts.find((p) => p.id === "lift:L2");
+  const g = { x: 0, z: 0, yaw: 0 };
+  liftGate(lift, g);
+  ok(lp.reach === R.LIFT_REACH && d([g.x, g.z], [300, 0]) < R.LIFT_REACH, "the lift's mark is gone before you reach its gate: E works from 15 m");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

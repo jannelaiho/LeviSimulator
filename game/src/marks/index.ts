@@ -183,7 +183,7 @@ export class Marks {
     const iw = id ? this.o.interiors.interiorWorld(id) : null;
     if (!lay || !iw) return;
     lay.points.forEach((p, k) => {
-      if (SERVED.has(p.kind)) this.roomPts.push({ id: `room:${id}:${k}`, kind: "buy", x: p.x, z: p.z, yaw: 0 });
+      if (SERVED.has(p.kind)) this.roomPts.push({ id: `room:${id}:${k}`, kind: "buy", x: p.x, z: p.z, yaw: 0, ax: p.x, az: p.z, reach: p.r });
     });
     this.roomYs = new Float32Array(this.roomPts.length);
     this.roomPts.forEach((p, i) => (this.roomYs[i] = iw.floorAt(p.x, p.z) + HEIGHT_IN));

@@ -3,6 +3,7 @@
  * Deterministic: the same world gives the same places on every client.
  */
 import * as THREE from "three";
+import { apresVenue, VILLAGE_SQUARE } from "../sim/hopSpots";
 import type { Pt, VenueData, World } from "../types";
 import { iceField, pointInPoly, shoreDist, thicknessAt } from "../sim/iceField";
 import { busDrive } from "./busRoute"; // (busfix)
@@ -101,7 +102,7 @@ function nearPiste(w: World, id: string, x: number, z: number, minLen: number): 
 
 export function buildPlaces(w: World): Places {
   const f = w.features;
-  const sq = ((w as unknown as { stats?: { square?: Pt } }).stats?.square ?? [-1440, -1780]) as Pt;
+  const sq = ((w as unknown as { stats?: { square?: Pt } }).stats?.square ?? [VILLAGE_SQUARE[0], VILLAGE_SQUARE[1]]) as Pt;
   const village = f.spawns.find((s) => s.id === "village") ?? { x: sq[0], z: sq[1] };
   const front = f.spawns.find((s) => s.id === "frontslope") ?? { x: -1415, z: -1593 };
   const venue = (re: RegExp, kind?: string) => f.venues.find((v) => re.test(v.name) && (!kind || v.kind === kind)) ?? null;
@@ -368,7 +369,7 @@ export function buildPlaces(w: World): Places {
     torch: { path: torchPath, name: tp.name || "Front Slope", base: tb },
     slalom: { path: sPath, name: sp.name || "Front Slope", start: sp.pts[0], finish: sFin, office, gates },
     field,
-    foam: venue(/Hissi Apr/i) ?? f.venues.find((v) => v.kind === "club") ?? null,
+    foam: apresVenue(f),
     arena: venue(/Areena/i) ?? null,
     sauna: f.venues.find((v) => v.kind === "sauna") ?? null,
     barRoute: route.length ? route : [sq],

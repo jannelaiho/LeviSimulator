@@ -1,17 +1,15 @@
 /**
  * Wires the reworked maps (built in main.ts in place of the old ones) to the rest of the game: the target the
  * arrow follows, the map waypoint (the "Show on map" slot of src/events, cleared on arrival), other players,
- * ATMs, the teleport hotspots (src/maps/hotspots.ts, refused and recharged by src/sim/hop.ts), a teleport to
+ * ATMs, the teleport hotspots (src/sim/hopSpots.ts, refused and recharged by src/sim/hop.ts), a teleport to
  * anywhere in debug builds, the day and night palettes, the phone minimap's tap, and the debug handle
  * window.__levi.maps. With the flag off, none of it is built.
  */
 import { defineFeature } from "../features/context";
-import { MAPREWORK_ENABLED, XC_ENABLED } from "../flags";
+import { MAPREWORK_ENABLED } from "../flags";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
-import { xcNet } from "../sim/xcTrack";
-import { freeSpotNear } from "../social/freeSpot";
-import { hotspotsOf } from "./hotspots";
+import { hopSpots } from "../sim/hopSpots";
 import { mapNight, waitText } from "./mapMath";
 import { mapTiles } from "./tiles";
 import type { BigMap } from "./bigMap";
@@ -28,8 +26,6 @@ declare module "../features/context" {
 
 /** metres from a waypoint that count as there (as the Visit Sirkka waypoint) */
 const ARRIVE_M = 14;
-/** rings (m) searched for free ground round a hotspot that is not a spawn point */
-const SETTLE_RINGS = [0, 3, 6, 10, 15, 22];
 const NO_PLACES: readonly Place[] = [];
 
 export default defineFeature(
@@ -88,18 +84,8 @@ export default defineFeature(
         }
       });
 
-      // teleport hotspots: a short fixed list; the sim refuses and recharges (src/sim/hop.ts)
-      const f = ctx.world.features;
-      const sq = events.places.square;
-      const xc = XC_ENABLED ? (xcNet(f).course?.start ?? xcNet(f).kota) : null;
-      const foam = events.places.foam;
-      big.hotspots = hotspotsOf(
-        f,
-        { x: sq[0], z: sq[1] },
-        xc ? { x: xc.x, z: xc.z } : null,
-        foam ? { x: foam.door[0], z: foam.door[1], name: foam.name } : null,
-        (x, z) => freeSpotNear(ctx.world, x, z, SETTLE_RINGS),
-      );
+      // teleport hotspots: the sim's short fixed list; the sim refuses, recharges and finds the landing (src/sim/hop.ts)
+      big.hotspots = () => hopSpots(ctx.simWorld);
       big.hopWhy = () => {
         const busy = big.hopBusy();
         if (busy) return busy;
@@ -110,7 +96,7 @@ export default defineFeature(
         return b === "cooldown" ? `recharging, ready in ${waitText(hopWait(s))}` : HOP_BLOCK_TEXT[b];
       };
       big.onHop = (h) => {
-        ctx.push({ type: "hop", x: h.x, z: h.z, yaw: h.yaw });
+        ctx.push({ type: "hop", id: h.id });
         ctx.ui.toggleMap(false);
         ctx.rig.snap();
       };
@@ -128,7 +114,13 @@ export default defineFeature(
         tiles.setNight(night);
       });
 
-      ctx.debug("maps", { big, mini, hotspots: big.hotspots });
+      ctx.debug("maps", {
+        big,
+        mini,
+        get hotspots() {
+          return big.hotspots();
+        },
+      });
     },
   },
 );

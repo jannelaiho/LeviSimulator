@@ -345,8 +345,8 @@ export type Command =
   | { type: "liftExit" }
   | { type: "act"; action: ActionId }
   | { type: "teleport"; x: number; z: number; yaw?: number }
-  /** the big map's teleport to a hotspot: refused or recharging per sim/hop.ts, else a teleport */
-  | { type: "hop"; x: number; z: number; yaw?: number }
+  /** the big map's teleport to a hotspot (by id, sim/hopSpots.ts): refused or recharging per sim/hop.ts */
+  | { type: "hop"; id: string }
   /** Vehicles / taxi / stolen skis (sim/vehicle.ts) */
   | { type: "drive"; cmd: import("./driveTypes").DriveCommand }
   /** Punches, getting hit, police (sim/brawl.ts) */

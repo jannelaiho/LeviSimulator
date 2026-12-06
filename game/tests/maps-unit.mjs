@@ -10,7 +10,7 @@ import { build } from "esbuild";
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts"; export { stopShown } from "./src/bus/stopNames.ts"; export * from "./src/maps/hotspots.ts";`,
+    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts"; export { stopShown } from "./src/bus/stopNames.ts"; export { hotspotsOf, hotspotNear, HOTSPOT_NEAR, settleOn, landingAt, apresVenue } from "./src/sim/hopSpots.ts"; export { takeSpot, clearTakenSpots } from "./src/world/takenSpots.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -43,6 +43,11 @@ const {
   hotspotsOf,
   hotspotNear,
   HOTSPOT_NEAR,
+  settleOn,
+  landingAt,
+  apresVenue,
+  takeSpot,
+  clearTakenSpots,
 } = M;
 
 let bad = 0;
@@ -221,16 +226,57 @@ ok(waitText(120) === "2:00" && waitText(61) === "1:01" && waitText(0.2) === "0:0
     "every hotspot is inside the world",
   );
   const sp = (id) => f.spawns.find((s) => s.id === id);
-  ok(list[0].x === sp("village").x && list[2].x === sp("summit").x && list[2].z === sp("summit").z, "spawn hotspots stand on the spawn points");
+  ok(list[0].x === sp("village").x + 1 && list[2].z === sp("summit").z, "spawn hotspots start from the spawn points");
   ok(
-    kept.length === 3 && list.find((h) => h.id === "apres").name === club.name,
-    "the other three are put on free ground by the caller, the club under its in-game name",
+    kept.length === 10 && list.find((h) => h.id === "apres").name === club.name,
+    "every one is put on free ground by the caller, the club under its in-game name",
   );
   ok(!/[A-Z][a-z]+ Poro\b|Zero Point|Levitunturi Hotel/.test(list.map((h) => h.name).join("|")), "no real business name among the hotspots");
   const none = hotspotsOf(f, null, null, null, settle);
   ok(none.length === 7, "with no square, XC start or club, the spawn hotspots remain");
   const dropped = hotspotsOf(f, { x: 0, z: 0 }, { x: 0, z: 0 }, null, () => null);
-  ok(dropped.length === 7, "a hotspot with no free ground is left out rather than put somewhere solid");
+  ok(dropped.length === 0, "a hotspot with no free ground is left out rather than put somewhere solid");
+  ok(apresVenue(f)?.name === club.name, "the après venue is the foam-party club, as the happenings use it");
+
+  // free ground: a fake world with one building (x 0..10, z 0..10), a pole at (20, 0), a hut taken at (30, 0), a piste east of 40
+  const W = {
+    heightAt: () => 5,
+    pisteAt: (x) => (x > 40 ? { id: "p" } : null),
+    collide(p, r) {
+      if (p.x > -r && p.x < 10 + r && p.z > -r && p.z < 10 + r) {
+        p.x = -r - 0.01;
+        return true;
+      }
+      return false;
+    },
+    collideThin(p, r) {
+      if (Math.hypot(p.x - 20, p.z) < r + 0.2) {
+        p.x += 1;
+        return true;
+      }
+      return false;
+    },
+  };
+  clearTakenSpots();
+  takeSpot(30, 0, 2.5);
+  const inside = settleOn(W, 5, 5);
+  ok(
+    !!inside && !(inside[0] > -0.6 && inside[0] < 10.6 && inside[1] > -0.6 && inside[1] < 10.6),
+    `a spot inside a building moves out of it (${inside?.map((v) => v.toFixed(1))})`,
+  );
+  const pole = settleOn(W, 20, 0);
+  ok(!!pole && Math.hypot(pole[0] - 20, pole[1]) >= 0.8, "off a pole");
+  const hut = settleOn(W, 30, 0);
+  ok(!!hut && Math.hypot(hut[0] - 30, hut[1]) >= 3, "off ground a hut or a decoration took");
+  const off = settleOn(W, 41, 0);
+  ok(!!off && !W.pisteAt(off[0], off[1]), "off the piste when there is room beside it");
+  ok(settleOn({ ...W, collide: (p) => ((p.x += 1), true) }, 100, 100) === null, "nowhere free: no spot");
+  clearTakenSpots();
+  const land = [0, 0];
+  const h = { id: "t", name: "T", what: "", x: -20, z: -20 };
+  ok(landingAt(W, h, [{ x: 500, z: 500 }], land)[0] === -20, "no car there: you land on the spot");
+  landingAt(W, h, [{ x: -20.5, z: -20 }], land);
+  ok(Math.hypot(land[0] + 20.5, land[1] + 20) >= 3.2, `a car parked on it: you land beside it (${land.map((v) => v.toFixed(1))})`);
   ok(hotspotNear(list, list[1].x + 5, list[1].z - 5)?.id === "front", "a tapped place beside a hotspot offers its teleport");
   ok(hotspotNear(list, list[2].x + HOTSPOT_NEAR + 1, list[2].z) === null, `further than ${HOTSPOT_NEAR} m: no teleport`);
 }

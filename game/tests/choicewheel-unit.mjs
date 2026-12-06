@@ -10,6 +10,7 @@ const out = await build({
       `export * from "./src/ui/choiceLayout.ts";`,
       `export { FLAT_MAX, RING_MAX, slotKey } from "./src/ui/wheelKeys.ts";`,
       `export * from "./src/ui/counterChoices.ts";`,
+      `export { joinAt, backAt, nextAt } from "./src/ui/toastQueue.ts";`,
       `export { ITEMS, venueMenu, styleMenu } from "./src/sim/items.ts";`,
     ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
@@ -23,6 +24,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { shortLabel, layoutChoices, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
+const { joinAt, backAt, nextAt } = M;
 const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
 let bad = 0;
@@ -205,6 +207,26 @@ ok(stepSlot([false, false, false], -1, 1) === 0 && stepSlot([false, false, false
 ok(stepSlot([false, true, false], 0, 1) === 2, "steps over a disabled slot");
 ok(stepSlot([false, false, false], 2, 1) === 0, "wraps round");
 ok(stepSlot([true, true], -1, 1) === -1, "nothing enabled: nothing");
+
+// ---------------------------------------------------------------- the toast line while a wheel is open
+{
+  const q = [];
+  const join = (t) => q.splice(joinAt(q, t), 0, t);
+  join({ id: "tip2", after: true });
+  join({ id: "served" }); // an ordinary line goes ahead of the waiting tip
+  ok(q.map((t) => t.id).join() === "served,tip2", "an ordinary line joins ahead of a waiting tip");
+  // a tip on screen when a wheel opens goes back ahead of the other tips, behind the ordinary line
+  q.splice(backAt(q), 0, { id: "tip1", after: true });
+  ok(q.map((t) => t.id).join() === "served,tip1,tip2", `the tip on screen goes back behind the ordinary line (${q.map((t) => t.id)})`);
+  ok(nextAt(q, true) === 0, "with the wheel open the ordinary line shows next");
+  q.splice(0, 1);
+  ok(nextAt(q, true) === -1, "with the wheel open the tips wait");
+  join({ id: "tip3", after: true });
+  join({ id: "next order" });
+  ok(nextAt(q, true) === 0 && q[0].id === "next order", "a later ordinary line still passes the held tips");
+  q.splice(0, 1);
+  ok(nextAt(q, false) === 0 && q.map((t) => t.id).join() === "tip1,tip2,tip3", "once it closes the tips show in their order");
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

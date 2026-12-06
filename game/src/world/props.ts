@@ -8,6 +8,7 @@ import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo, Town } from "./town";
+import type { KeepClear } from "./keepClear";
 import { VILLAGE } from "./town";
 import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloTexture } from "./lights";
 import { C, Chunked, type MeshBuilder, PAINT, Proto, atlasQuad, box, cyl, deform, place, placeTilted, rod, sphere, type Part } from "./mesh";
@@ -714,6 +715,7 @@ export class Props {
     private glow: GlowMap,
     private lights: LightSource[],
     glowU: GlowUniforms,
+    private keep: KeepClear,
   ) {
     this.group.name = "props";
     const half = hf.half;
@@ -1704,6 +1706,7 @@ export class Props {
           this.glowB.at(px, pz).add(new Proto([{ geo: box(1.6, 0.8, 0.05, 0, 1.55, 1.12), color: C("#ffcf88") }]), place(px, py, pz, yawDown, 1, 1, 1, this.m));
           this.signQuad("tickets", 2.2, 0.55, px + Math.sin(yawDown) * 1.12, pz + Math.cos(yawDown) * 1.12, py + 2.15, yawDown, false);
           this.q.addBox(px, pz, 1.35, 1.15, yawDown, 2.7); // (climb) ticket booth roof
+          this.keep.counter(px, pz, yawDown, 1.15, 1.6);
           this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);
           this.lights.push({
             x: px + Math.sin(yawDown) * 2,

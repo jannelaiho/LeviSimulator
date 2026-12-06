@@ -12,7 +12,8 @@ declare module "../features/context" {
 }
 
 export default defineFeature("season", {
-  after: ["events"],
+  // after the rental huts: the decorations keep their counters clear
+  after: ["events", "skiHire"],
   mount(ctx) {
     const events = ctx.get("events");
     const season = mountSeasonWx({

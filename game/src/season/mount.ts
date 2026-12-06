@@ -19,6 +19,7 @@ import * as THREE from "three";
 import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
+import type { KeepClear } from "../world/keepClear";
 import { Actors, type Actor } from "../events/actors";
 import type { Places } from "../events/places";
 import { setLookTweak, type Outfit } from "../npc/look";
@@ -38,7 +39,8 @@ import { WEATHER_EVENTS_ENABLED } from "../flags";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
-  world: World;
+  /** with the ground to keep clear (world/keepClear.ts), rental huts included */
+  world: World & { keepClear: KeepClear };
   /** events.rules.P (square, torch run, bar route…) */
   places: Places;
   /** NpcSystem.extras: our actors are drawn through the shared character batch */
@@ -57,6 +59,85 @@ const RED = C("#c8141c"),
 const hh = (now: number) => (((now % 1440) + 1440) % 1440) / 60;
 
 type RocketState = SimState & { seasonRockets?: number; seasonGifts?: string[] };
+
+/** Where the season's things stand: [x, z, yaw] each; the stalls and the stand face +z (sin yaw, cos yaw). */
+export interface SeasonSpots {
+  stalls: [number, number, number][];
+  trees: [number, number, number][];
+  chairs: [number, number, number][];
+  stand: [number, number, number];
+}
+/** Christmas market stall: metres from its centre to the hatch, half the hatch's width (mount.ts stall geometry). */
+const STALL_FRONT_M = 1.0;
+const STALL_HALF_W = 1.6;
+/** Fireworks stand: the same for its front. */
+const STAND_FRONT_M = 0.9;
+const STAND_HALF_W = 1.4;
+
+const _free = new THREE.Vector3();
+/** Off the roads, out of solids, and clear of doors and counters (load time only). */
+function freeGround(W: World & { keepClear: KeepClear }, x: number, z: number, r: number): boolean {
+  _free.set(x, 0, z);
+  return !W.collide(_free, r) && !W.isOnRoad(x, z) && !W.keepClear.hit(x, z, r);
+}
+
+/**
+ * Free ground for the market stalls, the decorated spruces, the deckchairs and the fireworks stand: off the
+ * roads, out of solids, and out of world.keepClear (doors, the way out of them, counters), which the stalls and
+ * the stand then add their own fronts to so the spruces leave those empty too. Deterministic: every player gets
+ * the same spots. Needs the rental huts placed (src/player/skiHire.ts adds their counters).
+ */
+export function seasonSpots(W: World & { keepClear: KeepClear }, P: Places): SeasonSpots {
+  const keep = W.keepClear;
+  const free = (x: number, z: number, r: number) => freeGround(W, x, z, r);
+  const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
+    for (let i = 0; i < n && out.length < max; i++) {
+      const a = hash01(i, salt, 7) * Math.PI * 2,
+        r = r0 + (r1 - r0) * hash01(i, salt, 8);
+      const x = cx + Math.cos(a) * r,
+        z = cz + Math.sin(a) * r;
+      if (!free(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
+      out.push([x, z, Math.atan2(cx - x, cz - z) + Math.PI]);
+    }
+  };
+  const stalls: [number, number, number][] = [],
+    trees: [number, number, number][] = [],
+    chairs: [number, number, number][] = [];
+  const [sx, sz] = P.square;
+  // (looks) Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
+  // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
+  {
+    const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre
+    let nx = sx - zp[0],
+      nz = sz - zp[1];
+    const nl = Math.hypot(nx, nz) || 1;
+    nx /= nl;
+    nz /= nl;
+    const dx = -nz,
+      dz = nx;
+    for (const off of [9, 12, 15]) {
+      for (let i = 0; i < 16 && stalls.length < 12; i++) {
+        const t = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3.3;
+        const x = sx + dx * t + nx * off,
+          z = sz + dz * t + nz * off;
+        if (!free(x, z, 1.7) || stalls.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
+        stalls.push([x, z, Math.atan2(-nx, -nz)]);
+      }
+      if (stalls.length >= 8) break;
+    }
+  }
+  if (stalls.length < 4) ring(sx, sz, 11, 24, 80, 1.8, 1, stalls, 6);
+  const sp: [number, number, number][] = [];
+  ring(sx, sz, 16, 34, 60, 2, 4, sp, 1);
+  const stand: [number, number, number] = sp[0] ? [sp[0][0], sp[0][1], Math.atan2(sx - sp[0][0], sz - sp[0][1])] : [sx + 18, sz, -Math.PI / 2];
+  // the stalls' and the stand's customers stand in front of them
+  for (const [x, z, yaw] of stalls) keep.counter(x, z, yaw, STALL_FRONT_M, STALL_HALF_W);
+  keep.counter(stand[0], stand[1], stand[2], STAND_FRONT_M, STAND_HALF_W);
+  for (const d of P.barRoute) ring(d[0], d[1], 3.5, 7, 12, 1.3, 2 + Math.round(d[0]), trees, 18);
+  ring(sx, sz, 8, 30, 60, 1.3, 3, trees, 26);
+  for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), chairs, 24);
+  return { stalls, trees, chairs, stand };
+}
 
 export class SeasonWx {
   private fw: FireworksShow;
@@ -137,49 +218,13 @@ export class SeasonWx {
       village: [P.square[0], P.square[1], 320],
     };
 
-    // ---- places for decorations (free ground, off the roads)
-    const v = new THREE.Vector3();
-    const free = (x: number, z: number, r: number) => (v.set(x, 0, z), !W.collide(v, r) && !W.isOnRoad(x, z));
-    const ring = (cx: number, cz: number, r0: number, r1: number, n: number, rad: number, salt: number, out: [number, number, number][], max: number) => {
-      for (let i = 0; i < n && out.length < max; i++) {
-        const a = hash01(i, salt, 7) * Math.PI * 2,
-          r = r0 + (r1 - r0) * hash01(i, salt, 8);
-        const x = cx + Math.cos(a) * r,
-          z = cz + Math.sin(a) * r;
-        if (!free(x, z, rad) || out.some((p) => Math.hypot(p[0] - x, p[1] - z) < rad * 2.6)) continue;
-        out.push([x, z, Math.atan2(cx - x, cz - z) + Math.PI]);
-      }
-    };
+    // ---- places for decorations (free ground, off the roads, clear of doors and counters)
+    const spots = seasonSpots(W, P);
+    this.stallSpots = spots.stalls;
+    this.treeSpots = spots.trees;
+    this.chairSpots = spots.chairs;
+    this.standPos = [spots.stand[0], spots.stand[1]];
     const [sx, sz] = P.square;
-    // (looks) Christmas market (audit A5): a row of 8-12 wooden huts on the square in front of Zero Point (the square is
-    // anchored there, props.ts placeSquare), fronts towards the tree; the old ring is the fallback
-    {
-      const zp: [number, number] = [-1381, -1652]; // Zero Point (OSM 385245599) centre
-      let nx = sx - zp[0],
-        nz = sz - zp[1];
-      const nl = Math.hypot(nx, nz) || 1;
-      nx /= nl;
-      nz /= nl;
-      const dx = -nz,
-        dz = nx;
-      for (const off of [9, 12, 15]) {
-        for (let i = 0; i < 16 && this.stallSpots.length < 12; i++) {
-          const t = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 3.3;
-          const x = sx + dx * t + nx * off,
-            z = sz + dz * t + nz * off;
-          if (!free(x, z, 1.7) || this.stallSpots.some((p) => Math.hypot(p[0] - x, p[1] - z) < 3.1)) continue;
-          this.stallSpots.push([x, z, Math.atan2(-nx, -nz)]);
-        }
-        if (this.stallSpots.length >= 8) break;
-      }
-    }
-    if (this.stallSpots.length < 4) ring(sx, sz, 11, 24, 80, 1.8, 1, this.stallSpots, 6);
-    for (const d of P.barRoute) ring(d[0], d[1], 3.5, 7, 12, 1.3, 2 + Math.round(d[0]), this.treeSpots, 18);
-    ring(sx, sz, 8, 30, 60, 1.3, 3, this.treeSpots, 26);
-    for (const d of P.barRoute) ring(d[0], d[1], 3, 8, 14, 0.9, 40 + Math.round(d[1]), this.chairSpots, 24);
-    const sp: [number, number, number][] = [];
-    ring(sx, sz, 16, 34, 60, 2, 4, sp, 1);
-    this.standPos = sp[0] ? [sp[0][0], sp[0][1]] : [sx + 18, sz];
 
     // ---- decorated spruces: three stacked cones, lights as twinkling points
     const tg = new THREE.ConeGeometry(1.5, 2.6, 8);
@@ -336,8 +381,8 @@ export class SeasonWx {
         uz = (bz - az) / d;
       let px = ax - ux * 6 - uz * 7,
         pz = az - uz * 6 + ux * 7;
-      if (!free(px, pz, 1)) (px = ax - ux * 6 + uz * 7), (pz = az - uz * 6 - ux * 7);
-      if (!free(px, pz, 1)) continue;
+      if (!freeGround(W, px, pz, 1)) (px = ax - ux * 6 + uz * 7), (pz = az - uz * 6 - ux * 7);
+      if (!freeGround(W, px, pz, 1)) continue;
       const cv = document.createElement("canvas");
       cv.width = 512;
       cv.height = 320;

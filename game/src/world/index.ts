@@ -24,6 +24,7 @@ import { tourLights } from "../tours/lights"; // (tours) lanterns at the safari 
 import { SLEDHILL_ENABLED } from "../flags";
 import { sledClear, sledLights, toWorld as sledAt, FIRE as SLED_FIRE } from "../sledhill/site"; // (sled) the sled hill keeps clear of trees, floodlights + fire
 import { WorldQueries } from "./queries";
+import { KeepClear } from "./keepClear";
 import { GlowMap, LightPool, type LightSource } from "./lights";
 import { Props, type PropStats } from "./props";
 import { Yards } from "./yards";
@@ -78,6 +79,8 @@ export interface WorldInternals {
     roadEdge(x: number, z: number): number;
     addBox(x: number, z: number, hw: number, hd: number, yaw: number, h?: number, ck?: number): void; // (climb) h / ck: climbable top
   };
+  /** Ground that things placed by rule leave empty: doors and the way out of them, the queue at counters */
+  keepClear: KeepClear;
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
     hf: Heightfield;
@@ -144,7 +147,9 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     for (let i = 0, l = xcTracks.solids; i + 4 < l.length; i += 5)
       l[i + 3] > 0 ? queries.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : queries.addCircle(l[i], l[i + 1], l[i + 2]); // (solid2) kota, fire, log benches, map boards
   if (YARDS_ENABLED) setOpenYardForest(forestImg, half); // (yards) the open-area dressing skips woodland
-  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms);
+  const keepClear = new KeepClear();
+  keepClear.doors(town.doors, features.venues);
+  const props = new Props(hf, features, queries, town, glow, lightSources, terrain.uniforms, keepClear);
   terrain.uniforms.uHiSquare.value.set(props.square[0], props.square[1], 26); // (hdport) trodden plaza on High
   const yards = new Yards(hf, features, queries, town, props.occ, props.avoid, glow, terrain.uniforms);
   props.finishOpenYards(); // (yards) open-area dressing after the building yards, then the props' meshes
@@ -293,6 +298,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // (roadfeet) above heightAt, which has the road deck in it
     },
     climbShapes: (x, z, r, out) => dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b)), // (climb) + event props
+    keepClear,
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug
     placement: {

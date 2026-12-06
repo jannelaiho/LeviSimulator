@@ -23,6 +23,7 @@ import {
   isSwipe,
   otherTab,
   stackGear,
+  SWIPE_PX,
   tabFor,
   tapKeepsOpen,
   tabKey,
@@ -506,9 +507,12 @@ export class TabWheel {
     if (!this.op || !p) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;
-    // sideways across a stack: its next thing; across the middle: the other tab (instead of closing)
-    const swipe = isSwipe(dx, dy) && ((p.i >= 0 && this.stacked(p.i)) || p.i === AT_HUB);
-    if (!p.swallowed && !swipe) return;
+    // sideways across a stack: its next thing; across the middle: the other tab (instead of closing). A finger that
+    // moved off a stack at a slant is no swipe, but it never uses the slot either
+    const onStack = p.i >= 0 && this.stacked(p.i);
+    const swipe = isSwipe(dx, dy) && (onStack || p.i === AT_HUB);
+    const slanted = onStack && !swipe && Math.hypot(dx, dy) > SWIPE_PX;
+    if (!p.swallowed && !swipe && !slanted) return;
     e.preventDefault();
     e.stopPropagation();
     if (swipe && p.i === AT_HUB) this.toggleTab();

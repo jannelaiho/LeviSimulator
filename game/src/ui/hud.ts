@@ -237,14 +237,18 @@ export class Hud {
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
   }
   private chatOpen = false;
+  /** set by main.ts: a line that arrives while a choice wheel is open; true = it was said on the wheel's line */
+  onWheel: ((t: Toast) => boolean) | null = null;
   private cur: { e: HTMLDivElement; t: Toast; at: number; outT: number } | null = null;
 
   toast(t: Toast): void {
+    // a choice wheel is open: the answer to a pick goes on the wheel's own line, and is not shown again afterwards
+    if (choiceUp() && this.onWheel?.(t)) return;
     const text = stripEmoji(t.text);
     if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && document.querySelector(".ph.show")) return void this.queue.push(t); // the phone is open: a lesser line (the pack how-to) waits until it closes
     if (choiceUp()) {
-      // a choice wheel is open: only the speaker's line shows; every other line waits until it closes
+      // only the speaker's line shows; every other line (a standing tip, a notice) waits until the wheel closes
       this.holdCur();
       const i = t.after ? -1 : this.queue.findIndex((q) => q.after);
       this.queue.splice(i < 0 ? this.queue.length : i, 0, t);

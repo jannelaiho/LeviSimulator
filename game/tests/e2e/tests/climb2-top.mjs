@@ -4,7 +4,9 @@ import { check, finish, untilSim } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
 
-const { browser, A, tp, rec, stopRec, pstate, setTick, putOn } = await openClimb();
+const { browser, A, tp, rec, stopRec, pstate, setTick, putOn, wait, fast } = await openClimb();
+// every wait below is in sim seconds and played at time scale 4 (the sim takes the same steps, only faster)
+await fast(4);
 // nothing to land on around the lane: thrown onto a parked car beside it (1.3 m up) you land on your feet
 const lane = await findLane(A, 9);
 
@@ -18,7 +20,7 @@ if (lane) {
     b.yaw += b.turn * dt; b.x += -Math.sin(b.yaw) * b.v * dt; b.z += -Math.cos(b.yaw) * b.v * dt;
     const e = (X.list[X.n] ??= {}); X.n++;
     Object.assign(e, { id: 777777, x: b.x, z: b.z, c: Math.cos(b.yaw), s: Math.sin(b.yaw), hw: 1.25, hd: 5.5, circle: false, base: b.g, h: 3.25, ck: 4, slick: 0.1, cop: false });`);
-  await A.waitForTimeout(200);
+  await wait(0.2);
   const id = await putOn(lane.x, lane.z + 0.5, (await A.evaluate(() => window.__bus.g)) + 3.25);
   check(id === 777777, `on the bus top (${id})`);
   await A.evaluate(() => {
@@ -26,7 +28,7 @@ if (lane) {
     window.__bus.t = 0;
   });
   await rec();
-  await A.waitForTimeout(2500);
+  await wait(2.5);
   const { mid, b1 } = await A.evaluate(() => {
     const p = window.__levi.state.player;
     return {
@@ -54,7 +56,7 @@ if (lane) {
   console.log(`bus turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)} ${q.mode} perch ${q.pid}`);
   check(r.thrown && down, `the bus swinging round throws you off; from 3 m you go down (thrown ${r.thrown}, crashed ${down})`);
   await setTick(null);
-  await A.waitForTimeout(6000);
+  await wait(6);
 } else check(false, "an open lane near the spawn for the bus top (lane search)"); // the old script skipped the bus case silently here
 
 // ---- 1. bonnet slide: run at a parked car's side at the bonnet, Shift + W
@@ -92,14 +94,14 @@ const pcar = await A.evaluate(() => {
 let slid = false;
 for (const c of pcar) {
   await tp(c.x + c.nx * (c.hw + 5.5), c.z + c.nz * (c.hw + 5.5), Math.atan2(c.nx, c.nz));
-  await A.waitForTimeout(800);
+  await wait(0.8);
   await rec();
   await A.keyboard.down("ShiftLeft");
   await A.keyboard.down("KeyW");
-  await A.waitForTimeout(1300);
+  await wait(1.3);
   await A.keyboard.up("KeyW");
   await A.keyboard.up("ShiftLeft");
-  await A.waitForTimeout(800);
+  await wait(0.8);
   const r = await stopRec();
   const p = await pstate();
   const side = (p.x - c.x) * c.nx + (p.z - c.z) * c.nz;
@@ -164,22 +166,22 @@ if (check(!!roof, "a low snowy pitched roof to stand on")) {
     }, intox);
     await rec();
     const t0 = await pstate();
-    const ms0 = Date.now();
+    const tk0 = await A.evaluate(() => window.__levi.simClock.ticks);
     for (let i = 0; i < maxMs / 500; i++) {
       await A.evaluate((v) => {
         window.__levi.state.stats.intox = v;
       }, intox);
-      await A.waitForTimeout(500);
+      await wait(0.5);
       if (untilOff && !(await pstate()).perch) break;
     }
-    const secs = (Date.now() - ms0) / 1000;
+    const secs = await A.evaluate((tk0) => (window.__levi.simClock.ticks - tk0) * window.__levi.simClock.dt, tk0);
     const r = await stopRec();
     const t1 = await pstate();
     const out = -((t1.x - t0.x) * roof.nx + (t1.z - t0.z) * roof.nz);
     return { id, out, secs, off: !t1.perch, crashed: r.crashed, up: t1.up };
   };
   const sober = await runRoof(0, 4000, false);
-  await A.waitForTimeout(5000);
+  await wait(5);
   const drunk = await runRoof(80, 16000, true); // under the blackout (85)
   console.log(`roof (eave ${roof.eave.toFixed(1)} m): sober ${JSON.stringify(sober)} drunk ${JSON.stringify(drunk)}`);
   check(sober.id !== null && drunk.id !== null, "stood on the pitched roof");

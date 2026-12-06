@@ -1,7 +1,7 @@
 // (climb) Shared setup of the climb2-* parts (was one script, tests/climb2.mjs): one player, the recorder of climb
 // acts / perch / throws, teleport + "stand on top of" helpers, and the searches for the open lane and the bench.
 import { chromium } from "playwright";
-import { GPU_ARGS, until, watchErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, simWait, until, watchErrors, boot } from "../lib.mjs";
 
 export async function openClimb() {
   const browser = await chromium.launch({ args: GPU_ARGS });
@@ -91,7 +91,10 @@ export async function openClimb() {
       3000,
     ).catch(() => null);
   };
-  return { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn };
+  // waits in sim seconds, and the debug time scale (__levi.timeScale: k whole frames of the same length a drawn frame)
+  const wait = (s) => simWait(A, s);
+  const fast = (k) => A.evaluate((k) => window.__levi.timeScale(k), k);
+  return { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn, wait, fast };
 }
 
 /**

@@ -133,6 +133,7 @@ export class EventJoin {
       id: "join:sparkler",
       priority: PRIORITY.event - 20,
       minor: true,
+      ambient: true,
       label: (s) => {
         if (this.time < this.sparkUntil || this.torch?.lit || !this.outdoorsOnFoot(s) || !this.fireworksOn(s)) return null;
         const sq = this.o.rules.P.square;
@@ -155,6 +156,7 @@ export class EventJoin {
       id: "join:aurora-lie",
       priority: PRIORITY.event - 30,
       minor: true,
+      ambient: true,
       label: (s) => {
         if (this.lie || !this.outdoorsOnFoot(s, false) || !this.auroraOn(s)) return null;
         return "Lie down in the snow and watch the sky";

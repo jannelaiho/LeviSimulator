@@ -68,6 +68,13 @@ export interface ContextAction {
    * would have ranked first then becomes the hold variant of the real target (Hold E), unless that has its own.
    */
   minor?: boolean;
+  /**
+   * A minor action about nothing in front of the player (lie down under the northern lights). Beside a real target it
+   * gets Hold E only after everything about that place: the target's own hold, a pick-up and the competing target
+   * next to it. When it takes E itself, Hold E stays with the hold of the action it outranked (pack a big snowball,
+   * roll a snowman), so neither is lost while it lasts.
+   */
+  ambient?: boolean;
   /** (touch3) where the target stands (world / room coords, y = ground or floor if known): touch world tags (src/ui/touch.ts) */
   at?(s: SimState): { x: number; y?: number; z: number; r?: number } | null;
   // (prompt2) r: the target's own radius (a car's half-width…): the competing-targets rule measures to its edge
@@ -152,22 +159,55 @@ export function available(key: ActionKey, s: SimState): { a: ContextAction; labe
   // (touch2) touch: a minor pick-up never hides a real target (doors, vehicles, lifts, people)
   // (fix3) desktop too (E at the hotel door offered the snow shovel lying there); a minor that outranked the best
   // real target is kept aside as the Hold E variant (see holdAlt)
-  if (key === "E") minorAlt = null;
+  if (key === "E") {
+    minorAlt = null;
+    ambientAlt = null;
+    heldUnder = null;
+  }
   if (key === "E" && out.some((e) => e.a.minor) && out.some((e) => !e.a.minor && e.label)) {
     const real = out.filter((e) => !e.a.minor);
-    const alt = out.find((e) => e.a.minor && e.label && !e.a.raw);
+    const alt = out.find((e) => e.a.minor && !e.a.ambient && e.label && !e.a.raw);
     if (alt && alt.a.priority > real[0].a.priority) minorAlt = alt;
+    ambientAlt = out.find((e) => e.a.ambient && e.label && !e.a.raw) ?? null;
     return real;
+  }
+  if (key === "E" && out.length > 1 && out[0].a.ambient && !out[0].a.hold) {
+    for (let i = 1; i < out.length; i++) {
+      const b = out[i].a;
+      if (b.hold && b.holdLabel && b.holdLabel(s)) {
+        heldUnder = b;
+        break;
+      }
+    }
   }
   return out;
 }
 /** (fix3) the pick-up the last available("E") set aside (it ranked above the real target). */
 let minorAlt: { a: ContextAction; label: string } | null = null;
-/** (fix3) Hold E on `a`: its own hold variant first, else the set-aside pick-up. */
-function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string } | null {
+/** the ambient action the last available("E") set aside: Hold E only when nothing more specific wants it */
+let ambientAlt: { a: ContextAction; label: string } | null = null;
+/** an ambient action took E: the hold of the first action below it that has one keeps Hold E */
+let heldUnder: ContextAction | null = null;
+/** what holdAlt returns for heldUnder (reused: the prompt asks every frame) */
+const NO_ACTION: ContextAction = { id: "", priority: 0, label: () => null, run: () => false };
+const underAlt: { a: ContextAction; label: string; hold?: boolean } = { a: NO_ACTION, label: "", hold: true };
+/**
+ * (fix3) Hold E on `a`: its own hold variant first, then the set-aside pick-up, the competing target next to it and
+ * last the set-aside ambient action. `hold`: run the alternative's hold (and its release), not its tap.
+ */
+function holdAlt(a: ContextAction, s: SimState): { a: ContextAction; label: string; hold?: boolean } | null {
   if (a.hold && a.holdLabel && a.holdLabel(s)) return null;
+  if (heldUnder && heldUnder !== a && a.ambient) {
+    const l = heldUnder.holdLabel ? heldUnder.holdLabel(s) : null;
+    if (l) {
+      underAlt.a = heldUnder;
+      underAlt.label = l;
+      return underAlt;
+    }
+  }
   if (minorAlt && minorAlt.a !== a) return minorAlt;
-  return rival && rival.for === a ? rival.alt : null; // (prompt2) the competing target next to it
+  if (rival && rival.for === a) return rival.alt; // (prompt2) the competing target next to it
+  return ambientAlt && ambientAlt.a !== a ? ambientAlt : null;
 }
 
 /** (touch2) a registered action by id (the touch HANDS fan offers some E / Q actions as slots). */
@@ -430,13 +470,13 @@ export function current(key: ActionKey, s: SimState): ContextAction | null {
 }
 
 /** HUD text for one key ("" = nothing to show). */
-export function promptFor(key: ActionKey, s: SimState): string {
-  const top = pick(key, s); // (interact) the stable pick, not just available()[0]
+export function promptFor(key: ActionKey, s: SimState, now = performance.now() / 1000): string {
+  const top = pick(key, s, now); // (interact) the stable pick, not just available()[0]
   if (!top || (key === "E" && lastPick?.hidden)) {
     if (key === "E") shownE = null;
     return "";
   }
-  if (key === "E") shownE = { a: top.a, t: performance.now() / 1000 }; // (interact) what the HUD / touch button shows
+  if (key === "E") shownE = { a: top.a, t: now }; // (interact) what the HUD / touch button shows
   const { a, label } = top;
   const parts: string[] = [];
   if (label) parts.push(a.raw ? label : `<b>${key}</b>: ${label}`);
@@ -456,7 +496,7 @@ export function promptFor(key: ActionKey, s: SimState): string {
 export class ActionKeys {
   // alt: the pick-up a hold runs. hold: the variant offered at the press; an action may only offer it while its
   // target is in reach (a getter), and a target that walks off during the hold must not leave hold() undefined
-  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; hold?: ContextAction["hold"] } | null = null;
+  private pending: { key: ActionKey; a: ContextAction; t0: number; alt?: ContextAction; altHold?: boolean; hold?: ContextAction["hold"] } | null = null;
   private held: { key: ActionKey; a: ContextAction } | null = null;
 
   constructor(private commands: Command[]) {}
@@ -490,7 +530,8 @@ export class ActionKeys {
     }
     const alt = key === "E" ? holdAlt(a, s) : null; // (fix3) tap = the real target, hold = the pick-up beside it
     if (alt) {
-      this.pending = { key, a, t0: now, alt: alt.a };
+      if (alt.hold) alt.a.pressed?.(s);
+      this.pending = { key, a, t0: now, alt: alt.a, altHold: !!alt.hold };
       return true;
     }
     return this.runFrom(list, s);
@@ -518,6 +559,11 @@ export class ActionKeys {
     const p = this.pending;
     if (p && now - p.t0 >= HOLD_S) {
       this.pending = null;
+      if (p.alt && p.altHold && p.alt.hold) {
+        // the hold of the action an ambient one outranked: held until the key goes up, like its own
+        this.held = { key: p.key, a: p.alt };
+        return void p.alt.hold.call(p.alt, s, this.commands);
+      }
       if (p.alt) return void p.alt.run(s, this.commands); // (fix3) a one-off (the pick-up), nothing to release
       this.held = { key: p.key, a: p.a };
       p.hold!.call(p.a, s, this.commands);

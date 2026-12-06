@@ -1,9 +1,9 @@
 // (skirob) Taking skis from people while owning a pair of rental skis: Hold E on the pickpocket prompt snatches a
 // pedestrian's skis (carried beside your own pair, the victim is drawn without them, heat goes up); the fence buys the
 // carried pair; a slope skier knocked over (npcs.launch, the collision path) offers "Take the skier's skis" on E; Hold Q
-// ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on. Skipped when SKIROB_ENABLED is off.
+// ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -11,7 +11,7 @@ try {
   const page = watchErrors(await ctx.newPage());
   await boot(page);
   const A = page;
-  if (!(await A.evaluate(() => !!window.__leviSkirob))) await skipFlagOff(browser, "skirob");
+  check(await A.evaluate(() => !!window.__leviSkirob), "ski robbery is mounted (window.__leviSkirob)");
   await worldTo(A, 11 * 60); // daytime: skiers carry skis through the village, the slopes are busy
   // own rental skis (most players, most of the time)
   await A.evaluate(() => {

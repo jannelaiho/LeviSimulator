@@ -8,7 +8,7 @@
  *                 placed, so nobody sees us appear at the hotel and jump. Nobody there = start where you left off
  *                 (one toast). One player = next to them. Several = a short list on the plate: Anyone (the biggest
  *                 group) + names; 1-9 / arrows + Enter / tap; Esc = where you left off.
- *   Placement     freeSpotNear (the meetup beam's search, src/social/meetup.ts): outdoors, not in a building, level
+ *   Placement     freeSpotNear (src/social/freeSpot.ts, shared with the meet-up beam): outdoors, not in a building, level
  *                 with them, 4-8 m away and in front of them if possible, not on a drivable road / path, a lake or
  *                 within 8 m of a piste centreline. Inside / on a lift / in a vehicle / riding: their building's door
  *                 or the nearest safe spot within 30 m of where they are. The other player gets nothing (no popup).
@@ -23,7 +23,7 @@ import type { InteriorSystem } from "../interiors";
 import type { Controls } from "../player/controls";
 import { prefs, setPrefs } from "../ui/prefs";
 import { lakeAt } from "../sim/iceField";
-import { freeSpotNear } from "./meetup";
+import { freeSpotNear } from "./freeSpot";
 
 /** a cluster for "Anyone": players within this of each other (m), as the arrival taxi counts them */
 const CLUSTER = 60;

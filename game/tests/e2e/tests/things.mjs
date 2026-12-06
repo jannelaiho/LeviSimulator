@@ -162,11 +162,11 @@ try {
     /outhouse/i,
   );
   await tryProp("woodpiles", 0.95, null, () => window.__levi.state.things?.logs === 1, /log/i);
-  // the log onto the fire basket: it burns bigger (fed)
-  await tp(fire.x + 1.6, fire.z, -Math.PI / 2);
-  await A.waitForTimeout(700);
+  // the log onto the fire basket: it burns bigger (fed). Face the fire, as a player would: baskets flank bar doors,
+  // and facing the door from beside the basket rightly offers "Enter" on E and the fire only on Hold E.
+  await standAt(fire.x, fire.z, Math.PI / 2, 1.6);
   const fp = await prompt();
-  if (check(/log on the fire/i.test(fp), `prompt at the fire with a log (${JSON.stringify(fp)})`)) {
+  if (check(/^E: Throw the log on the fire/i.test(fp), `E at the fire with a log throws it on (${JSON.stringify(fp)})`)) {
     await A.keyboard.press("KeyE");
     check(
       !!(await until(A, (id) => (window.__levi.state.things?.fed?.[id] ?? 0) > window.__levi.state.time, fire.id, 3000)),

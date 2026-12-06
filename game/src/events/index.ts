@@ -1322,13 +1322,14 @@ export class EventSystem {
 
   private celeb(h: Happening, now: number, pos: number[]): void {
     const [x, z] = pos;
-    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts)
+    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts);
+    // a sighting is a surprise, so nobody pops up in view: each one shows once its spot has been out of sight
     for (let i = 0; i < ENTOURAGE.n; i++) {
       const star = i === 0;
       const k = i - 1;
       const a = star
-        ? this.actors.get(`${h.id}:star`, "ski", "skier", starLook)
-        : this.actors.get(`${h.id}:f${k}`, k % 3 ? "street" : "kid", k % 3 ? "tourist" : "kid");
+        ? this.actors.get(`${h.id}:star`, "ski", "skier", starLook, true)
+        : this.actors.get(`${h.id}:f${k}`, k % 3 ? "street" : "kid", k % 3 ? "tourist" : "kid", undefined, true);
       const m = entourageAt(this.P, h, now, i, o6);
       const px = m[0],
         pz = m[1];

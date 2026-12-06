@@ -407,7 +407,7 @@ export class XcTracks {
         for (const e of [-0.6, 0.6]) wood.add(cyl(0.14, 0.14, 0.3, 7, "#5a3d25"), place(bx + fx * e, by + 0.15, bz + fz * e, 0));
         this.solids.push(bx, bz, 0.9, 0.17, door + Math.PI / 2); // (solid2) the log
         // (sit) sitters face the fire: yaw whose forward (-sin, -cos) points from the log to the fire
-        addSeat(`xc:kota:${sgn}`, bx, bz, by, Math.atan2(bx - firX, bz - firZ), 0.58, 1.8);
+        addSeat(`xc:kota:${sgn}`, bx, bz, by, Math.atan2(bx - firX, bz - firZ), 0.58, 1.8, true);
       }
       // flames: two crossed quads (flicker in update)
       const fg = new THREE.PlaneGeometry(0.7, 0.95).translate(0, 0.47, 0);

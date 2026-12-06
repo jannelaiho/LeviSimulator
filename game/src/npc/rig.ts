@@ -61,8 +61,8 @@ const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.
 
 // Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
-const THIGH = 0.42;
-const SHIN = 0.42;
+export const THIGH = 0.42;
+export const SHIN = 0.42;
 const UARM = 0.29;
 const FARM = 0.27;
 const SHOULDER_X = 0.2;

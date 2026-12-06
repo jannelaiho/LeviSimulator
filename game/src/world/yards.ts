@@ -721,7 +721,7 @@ function yardSeats(name: string, x: number, z: number, y: number, yaw: number): 
   const c = Math.cos(yaw),
     s = Math.sin(yaw);
   const at = (k: string, lx: number, lz: number, face: number, h: number, w: number) =>
-    addSeat(`y:${name}:${Math.round(x * 10)}:${Math.round(z * 10)}:${k}`, x + lx * c + lz * s, z - lx * s + lz * c, y, face, h, w);
+    addSeat(`y:${name}:${Math.round(x * 10)}:${Math.round(z * 10)}:${k}`, x + lx * c + lz * s, z - lx * s + lz * c, y, face, h, w, true);
   if (name === "hideBenches")
     at("0", 0, -0.05, yaw + Math.PI, 0.5, 1.6); // front = local +z (away from the wall)
   else if (name === "picnicTables") {

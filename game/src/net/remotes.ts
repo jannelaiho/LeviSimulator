@@ -713,7 +713,8 @@ export class RemotePlayer {
       }
     } else idlePose(tp, time, 5, this.seed);
     if (mode === "walk" && flags & F.seated) {
-      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z)); // (sit) sitting on a bench / chair (src/player/sit.ts)
+      // sitting on a bench or a chair (src/player/sit.ts): the seat's height above the ground they are drawn on
+      benchPose(tp, time, this.seed, seatHeightAt(s.x, s.z, y), this.look.scale);
       rate = 9;
     }
     if (flags & F.cup && (mode === "walk" || mode === "ski" || mode === "lift")) {

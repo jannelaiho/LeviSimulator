@@ -15,11 +15,11 @@ import type { SimState } from "../sim";
 import { spawnTaken } from "../sim";
 import type { World } from "../types";
 import { available, PRIORITY, registerAction } from "./actions";
-import { seatsNear, slotAt, slotsOf, type SeatSpot } from "../world/seats";
+import { seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
 import { npcSeated, seatUse } from "../world/seats"; // (npcsit) slots NPCs sit on
 import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
-import { HIP_H, type Pose } from "../npc/rig";
+import { HIP_H, SHIN, THIGH, type Pose } from "../npc/rig";
 import { seatedPose } from "../npc/anim";
 
 /** reach from the player to a seat's hip point (m) */
@@ -50,17 +50,42 @@ interface Cand {
   chair: boolean;
 }
 
-/** Seated pose for a seat h metres high (same as the indoor seats, src/interiors/life.ts sitPose). */
-export function benchPose(p: Pose, t: number, seed: number, h: number): Pose {
-  seatedPose(p, t, seed, false);
-  p.crouch = HIP_H - h - 0.1;
+/** hip joint above the seat surface (m, at scale 1) */
+const HIP_ON_SEAT = 0.1;
+/** ankle above the sole of the boot (m, at scale 1): a standing rig's straight legs end here */
+const ANKLE_H = HIP_H - THIGH - SHIN;
+/** thighs on the seat: hip angle from hanging straight down (rad) */
+const SEAT_HIP = 1.45;
+/** the thighs slope down no further than this on a high seat; past it the feet dangle (rad) */
+const PERCH_HIP = 0.5;
+/** how far forward the feet move at most when a sitter shifts them (rad of shin) */
+const FEET_SWAY = 0.14;
+
+/**
+ * Hips at the seat surface and the feet on the ground for a seat h metres above it, drawn at `scale`: the shins
+ * angle forward on a low seat, the thighs slope down on a high one (a child on a bench lets its feet dangle).
+ * sway 0..1 per leg moves that foot forward, which only lifts it, so a foot never goes below the ground.
+ */
+export function benchLegs(p: Pose, h: number, scale: number, swayL: number, swayR: number): Pose {
+  const hip = (h + HIP_ON_SEAT) / scale;
+  p.crouch = HIP_H - hip;
+  const drop = hip - ANKLE_H;
+  let thigh = SEAT_HIP,
+    shin = 0;
+  const shinDrop = drop - THIGH * Math.cos(SEAT_HIP);
+  if (shinDrop >= SHIN) thigh = Math.max(PERCH_HIP, Math.acos(Math.min(1, (drop - SHIN) / THIGH)));
+  else shin = Math.acos(Math.max(0.2, shinDrop / SHIN));
+  p.hipL = p.hipR = thigh;
+  p.kneeL = thigh - shin - FEET_SWAY * Math.min(1, Math.max(0, swayL));
+  p.kneeR = thigh - shin - FEET_SWAY * Math.min(1, Math.max(0, swayR));
   p.footPitch = 0;
-  // a higher seat (log, snowy picnic bench): straighter knees so the feet still reach the snow
-  const k = Math.max(0, Math.min(1, (h - 0.48) / 0.12));
-  p.kneeL -= 0.3 * k;
-  p.kneeR -= 0.3 * k;
-  p.hipL = p.hipR = 1.45 - 0.1 * k;
   return p;
+}
+
+/** Seated pose for a seat h metres high (same as the indoor seats, src/interiors/life.ts sitPose), drawn at `scale`. */
+export function benchPose(p: Pose, t: number, seed: number, h: number, scale = 1): Pose {
+  seatedPose(p, t, seed, false);
+  return benchLegs(p, h, scale, 0.5 + 0.5 * Math.sin(t * 0.9 + seed), 0.5 + 0.5 * Math.sin(t * 0.9 + seed + 1.3));
 }
 
 let opts: SitOpts | null = null;
@@ -115,9 +140,12 @@ function find(s: SimState, force = false): Cand | null {
       const q = slotAt(st, i);
       const d = Math.hypot(q.x - p.x, q.z - p.z);
       if (d >= bd || !free(q.x, q.z) || npcSeated(`${st.key}:${i}`)) continue; // (npcsit) an NPC sits there
-      if (Math.abs(opts.world.heightAt(q.x, q.z) - p.y) > 0.8) continue;
+      const g = opts.world.heightAt(q.x, q.z);
+      if (Math.abs(g - p.y) > 0.8) continue;
+      const h = slotHeight(st, g);
+      if (!sittable(h)) continue;
       bd = d;
-      best = { key: `${st.key}:${i}`, x: q.x, z: q.z, yaw: st.yaw, h: st.h, chair: false };
+      best = { key: `${st.key}:${i}`, x: q.x, z: q.z, yaw: st.yaw, h, chair: false };
     }
   }
   chairs ??= crimeSpots(opts.world).weapons.filter((w) => w.w === "chair");

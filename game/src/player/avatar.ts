@@ -366,7 +366,8 @@ export class Avatar {
       idlePose(t, time, 5, 0);
     }
     if (mode === "walk" && p.bench) {
-      benchPose(t, time, 0.3, p.bench.h); // (sit) on a bench / chair outdoors (src/player/sit.ts)
+      // on a bench or a chair outdoors (src/player/sit.ts)
+      benchPose(t, time, 0.3, p.bench.h, this.look.scale);
       rate = 9;
     }
     if (mode === "walk" && p.clm) rate = climbPoseLocal(t, p.clm, p.y, time, drunk); // (climb) vault / hang / pull-up (src/player/climbPose.ts)

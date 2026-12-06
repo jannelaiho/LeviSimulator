@@ -1,15 +1,16 @@
 /**
- * (tuikku) The view out of Tuikkuu's panorama windows, painted from the game's own world: the heightfield is
+ * The view out of Tuikkuu's panorama windows, painted from the game's own world: the heightfield is
  * ray-marched from the restaurant's upper floor in every compass direction (snow, the forest from the forest mask,
  * distance haze, the lit pistes, the village's windows and street lamps at night), then the real far fells beyond
  * the map edge are added on the horizon where they are: the Pallas fells to the north-west (~45 km), Ounas behind
  * them, Ylläs and Aakenus to the south-west. Their height above the far horizon is exaggerated ×3 so they read
  * in a window (the real ones are a thin line, ~0.3° high).
  *
- * Two canvases (day = the game's blue polar-noon twilight, night = stars, a faint aurora, the lit village) on one
- * cylinder around the room; a patched MeshBasicMaterial blends them by the hour and greys the distance out in
- * overcast / a blizzard (alpha = how far away a pixel is). Painted once, in idle slices after the world loads
- * (finished on the spot if someone walks in first).
+ * Two canvases (day = the game's blue polar-noon twilight, night = stars, the lit village) on one cylinder around
+ * the room; a patched MeshBasicMaterial blends them by the hour, greys the distance out in overcast / a blizzard
+ * (day alpha = how far away a pixel is) and lights the aurora curtain painted in the night alpha as strongly as the
+ * sky outside has it. Painted once, in idle slices after the world loads (finished on the spot if someone walks in
+ * first); half the size on low graphics.
  */
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
@@ -201,18 +202,17 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
       g = g * (1 - up) + 0.33 * up;
       b = b * (1 - up) + 0.62 * up;
       put(dd, i, r * 255, g * 255, b * 255, 255);
-      // night: navy, stars, a faint aurora curtain in the north
+      // night: navy and stars; the aurora curtain in the north goes in the alpha (1 = none), lit by the shader
       const h = Math.exp(-Math.max(0, el) * 5);
       let nr = 0.02 + 0.07 * h,
         ng = 0.04 + 0.1 * h,
         nb = 0.11 + 0.18 * h;
       const north = Math.cos(((bearing - 345) * Math.PI) / 180);
-      if (north > 0.1 && el > 0.05 && el < 0.55) {
+      let band = 0;
+      // low over the northern horizon, so it shows in the windows (their tops are ~11° above the eye)
+      if (north > 0.1 && el > 0.02 && el < 0.4) {
         const wave = Math.sin(bearing * 0.09 + Math.sin(bearing * 0.031) * 3);
-        const band = Math.exp(-(((el - 0.22 - wave * 0.05) / 0.07) ** 2)) * (north - 0.1) * 0.55;
-        nr += band * 0.08;
-        ng += band * 0.55;
-        nb += band * 0.3;
+        band = (Math.exp(-(((el - 0.12 - wave * 0.035) / 0.06) ** 2)) * (north - 0.1)) / 0.9;
       }
       if (el > 0.02 && hash(c, row) > 0.9965) {
         const k = 0.5 + hash(row, c) * 0.5;
@@ -220,7 +220,7 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
         ng += k;
         nb += k * 1.05;
       }
-      put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255);
+      put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255 - band * AURORA_A);
     }
 
     // far fells (behind everything on the map): exaggerated above the far horizon
@@ -325,7 +325,7 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
       for (let row = Math.max(0, s.row0); row < Math.min(H, s.row1); row++) {
         const i = (row * W + c) * 4;
         put(dd, i, s.r * 255, s.g * 255, s.b * 255, (0.4 + 0.6 * s.a) * 255);
-        put(nd, i, s.nr * 255, s.ng * 255, s.nb * 255, (0.4 + 0.6 * s.a) * 255);
+        put(nd, i, s.nr * 255, s.ng * 255, s.nb * 255, 255);
       }
       if (s.light > 0 && s.row0 > 1 && s.row0 < H - 2) {
         // a warm cluster of lit windows / a lamp, a little above the ground point
@@ -344,7 +344,7 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
     for (let row = Math.max(0, order.length ? order[0].row1 : ybuf); row < H; row++) {
       const i = (row * W + c) * 4;
       put(dd, i, 0.8 * 255, 0.81 * 255, 0.93 * 255, 102);
-      put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 102);
+      put(nd, i, 0.22 * 255, 0.26 * 255, 0.36 * 255, 255);
     }
   };
   // soften the hard sample edges a touch: the far land rows are only a few pixels tall
@@ -362,8 +362,13 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
   return { c: 0, col, finish: () => ({ day: mk(day), night: mk(night) }) };
 }
 
+/** how far the aurora lowers the night alpha at the curtain's brightest (of 255): the shader reads it back */
+const AURORA_A = 128;
+
 export interface PanoUniforms {
   uNightMap: { value: THREE.Texture | null };
+  /** the aurora outside (render/weather.ts weather.aurora, 0..1) */
+  uAurora: { value: number };
   uN: { value: number };
   uSun: { value: number };
   uCloud: { value: number };
@@ -374,18 +379,26 @@ export interface PanoUniforms {
 export function panoramaMaterial(): { mat: THREE.MeshBasicMaterial; u: PanoUniforms } | null {
   const tex = tuikkuPanorama();
   if (!tex) return null;
-  const u: PanoUniforms = { uNightMap: { value: tex.night }, uN: { value: 1 }, uSun: { value: 0 }, uCloud: { value: 0 }, uWhite: { value: 0 } };
+  const u: PanoUniforms = {
+    uNightMap: { value: tex.night },
+    uAurora: { value: 0 },
+    uN: { value: 1 },
+    uSun: { value: 0 },
+    uCloud: { value: 0 },
+    uWhite: { value: 0 },
+  };
   const mat = new THREE.MeshBasicMaterial({ map: tex.day, side: THREE.BackSide, fog: false, toneMapped: false, depthWrite: false });
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform sampler2D uNightMap;\nuniform float uN, uSun, uCloud, uWhite;")
+      .replace("#include <common>", "#include <common>\nuniform sampler2D uNightMap;\nuniform float uN, uSun, uCloud, uWhite, uAurora;")
       .replace(
         "#include <map_fragment>",
         `vec4 dT = texture2D( map, vMapUv );
         vec4 nT = texture2D( uNightMap, vMapUv );
         float far = clamp( ( dT.a - 0.4 ) / 0.6, 0.0, 1.0 );
         vec3 c = mix( dT.rgb, nT.rgb, uN );
+        c += vec3( 0.1, 0.75, 0.42 ) * clamp( ( 1.0 - nT.a ) * ${(255 / AURORA_A).toFixed(3)}, 0.0, 1.0 ) * uAurora * uN;
         c = mix( c, c * vec3( 1.16, 1.18, 1.1 ) + vec3( 0.03, 0.03, 0.02 ), uSun * ( 1.0 - uN ) );
         vec3 grey = mix( vec3( 0.62, 0.66, 0.72 ), vec3( 0.05, 0.06, 0.09 ), uN );
         c = mix( c, grey, uCloud * far * 0.85 );

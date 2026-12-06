@@ -70,6 +70,9 @@ const BEAR_PANIC = ["KARHU!", "Bear! BEAR!", "Is that… a bear?"];
 /** (moose) what bystanders shout when a moose gets cross */
 const MOOSE_PANIC = ["HIRVI!", "Moose! Back off!", "Don't poke the moose!"];
 
+/** pushPlayer with the NPCs' bodies left out */
+const NO_BODIES: readonly Body[] = [];
+
 export class NpcSystem {
   readonly root = new THREE.Group();
   readonly bubbles: Bubbles;
@@ -559,13 +562,15 @@ export class NpcSystem {
   }
 
   /**
-   * Gently push the player out of NPCs (walking/skiing only). Mutates p.x/p.z.
-   * collide() keeps the result out of buildings. Returns true if pushed.
+   * Gently push the player out of NPCs (walking/skiing only) and out of the police vans' and traffic snowmobiles'
+   * boxes. Mutates p.x/p.z. collide() keeps the result out of buildings. Returns true if pushed. bodies = false
+   * leaves the NPCs' bodies out (a seated player is not shoved off the seat by a passer-by; a vehicle still moves them).
    */
   pushPlayer(
     p: { x: number; z: number; mode: string; vx?: number; vz?: number },
     dt: number,
     collide?: (x: number, z: number) => { x: number; z: number },
+    bodies = true,
   ): boolean {
     if (!this.enabled || (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "crashed")) return false;
     const R = 0.4;
@@ -573,7 +578,7 @@ export class NpcSystem {
     if (!Number.isFinite(p.x + p.z)) return false;
     const x0 = p.x,
       z0 = p.z;
-    for (const b of this.ctx.bodies) {
+    for (const b of bodies ? this.ctx.bodies : NO_BODIES) {
       if (b.fight?.mode === "down") continue;
       if (!Number.isFinite(b.x + b.z + b.r)) continue; // a broken body must never poison the player
       let dx = p.x - b.x,

@@ -140,6 +140,8 @@ export class BusLine {
     }
     const sh = new Map<string, { x: number; z: number }>();
     for (const st of seatsNear(-1650, -1900, 1300)) if (st.key.startsWith("bus:")) sh.set(st.key, { x: st.x, z: st.z });
+    // (audit) the real stops from OSM (most have no shelter, so no "bus:" seat); virtual Hissitie stops excluded
+    for (const b of this.o.world.features.busStops ?? []) if (!/^Hissitie [IL]$/.test(b.name) && Math.hypot(b.x + 1650, b.z + 1900) < 1300) sh.set(b.id, { x: b.x, z: b.z });
     try {
       this.route = buildLine(this.o.world.features.roads, [...sh.values()]);
     } catch (e) {

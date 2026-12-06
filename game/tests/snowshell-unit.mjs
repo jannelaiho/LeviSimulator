@@ -101,5 +101,14 @@ for (let v = 0; v < 24; v++) {
 }
 console.log(`INFO widest snow ${maxHw.toFixed(2)} m half, longest ${maxHd.toFixed(2)} m half`);
 
+let drawnReach = 0;
+for (const [kind, variant] of kinds)
+  for (let look = 0; look < SNOW_LOOKS; look++)
+    for (const low of [false, true]) {
+      const pos = snowShell(kind, variant, look, low).geo.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) drawnReach = Math.max(drawnReach, Math.abs(pos.getZ(i)));
+    }
+check(drawnReach <= 2.45 + 1e-6, `the drawn snow stays within 2.45 m of the bay's centre, front and back (${drawnReach.toFixed(2)} m)`);
+
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

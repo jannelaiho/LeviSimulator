@@ -36,6 +36,9 @@ const MIN_COVER = 0.1;
 const CAP_BOX = 0.12;
 /** how far the sides carry on past the bumpers before the end bank (m) */
 const END_MARGIN = 0.1;
+/** the snow never reaches further than this from the car's origin, front or back (m): a parking bay's length, as
+ *  the door and road checks for a parked car assume (world/props.ts carFoot) */
+const REACH = 2.45;
 /** sampling step of the profile along the car (m) */
 const STEP = 0.04;
 /** snow colour at the foot (shaded, like the ground snow beside it) and on the cap, as multipliers of the snow colour */
@@ -216,8 +219,9 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
     i1 = n - 1;
   while (i0 < n - 1 && top[i0] < 0.03) i0++;
   while (i1 > 0 && top[i1] < 0.03) i1--;
-  const za = g0 + Math.max(0, i0 - 1) * STEP,
-    zb = g0 + Math.min(n - 1, i1 + 1) * STEP;
+  // the end banks are cut short where they would reach out of the parking bay
+  const za = Math.max(-REACH, g0 + Math.max(0, i0 - 1) * STEP),
+    zb = Math.min(REACH, g0 + Math.min(n - 1, i1 + 1) * STEP);
   // a ski box makes a hump of its own in the cap, over its width only
   const rb = b.roofBox;
   const humpAt = (z: number, S: number): number =>
@@ -424,7 +428,7 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
         hints.push({ geo: new THREE.BoxGeometry(0.04, 0.07, 0.004).translate(read * (-0.1 + i * 0.06), py, pz + face * 0.008), role: "plateText" });
     }
   }
-  return { geo, hints, top: maxY, hw: b.W / 2 + 0.06, hd: halfLen + 0.12 };
+  return { geo, hints, top: maxY, hw: b.W / 2 + 0.06, hd: Math.min(halfLen + 0.12, REACH - Math.abs(zMid)) };
 }
 
 /** A fixed pseudo-random value in -1..1 for one vertex of one look. */

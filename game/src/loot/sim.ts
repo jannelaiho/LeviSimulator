@@ -84,7 +84,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
       if (!isPocketId(cmd.id) || L.pocket.length >= POCKET_MAX) return;
       const def = POCKET[cmd.id];
       L.pocket.push({ id: cmd.id, n: def.uses, ...(cmd.id === "wallet" ? { owner: Math.max(0, Math.min(WALLET_OWNERS.length - 1, cmd.owner ?? 0)) } : {}) });
-      toast(s, `${def.found} (Equipment wheel, hold I.)`, "good");
+      toast(s, `${def.found} (Hold I to use it.)`, "good");
       return;
     }
     case "remove":
@@ -110,7 +110,7 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
         s,
         had
           ? "A spare flare, still sealed. +1 flare."
-          : "An orange flare pistol with one flare, left in a rescue box. Draw it from the equipment wheel (hold I). One shot: make it count.",
+          : "An orange flare pistol with one flare, left in a rescue box. Hold I to draw it. One shot: make it count.",
         "good",
       );
       return;

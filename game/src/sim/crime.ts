@@ -403,8 +403,8 @@ function gunCommand(s: SimState, op: "buy" | "ammo" | "draw" | "holster" | "load
       toast(
         s,
         !c.licence
-          ? `"Metsästyskortti?" (Hunting licence?) You show your lift pass. He studies it for a long time, shrugs, and rings up ${wd.a} with ${def.box} ${def.ammoName}. Draw it from the equipment wheel (hold I).`
-          : `${wd.name} and ${def.box} ${def.ammoName}. He doesn't ask this time. Equipment wheel (hold I) to draw it.`,
+          ? `"Metsästyskortti?" (Hunting licence?) You show your lift pass. He studies it for a long time, shrugs, and rings up ${wd.a} with ${def.box} ${def.ammoName}. Hold I to draw it.`
+          : `${wd.name} and ${def.box} ${def.ammoName}. He doesn't ask this time. Hold I to draw it.`,
         "good",
       );
       c.licence = true;

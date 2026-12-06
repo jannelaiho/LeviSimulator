@@ -1,17 +1,17 @@
 /**
- * How the maps look: one palette (a pale snow map in a dark frame, which reads on a bright day and at night),
- * the base painter that the tile cache calls, and the small drawn icons and markers. Everything is drawn in
- * code; no images, no brand marks.
+ * How the maps look: a pale piste-map palette by day and a dark one at night (setMapNight), the base painter that
+ * the tile cache calls, and the small drawn icons and markers. Everything is drawn in code; no images, no brand marks.
  */
 import { DIFFICULTY_COLOR, type Difficulty } from "../types";
 import type { MapData, PlaceKind, Shape } from "./mapData";
 
-export const PAL = {
+const DAY = {
   snow: "#eef2f5",
   /** beyond the edge of the mapped area */
   void: "#cfd6dd",
-  forest: [118, 152, 118] as const,
-  shade: "#24344a",
+  forest: [118, 152, 118] as readonly number[],
+  /** the hill shading's colour */
+  shade: [0x24, 0x34, 0x4a] as readonly number[],
   lake: "#b4d0e6",
   lakeEdge: "#7fa6c4",
   road: "#ffffff",
@@ -25,9 +25,16 @@ export const PAL = {
   home: "#ffd34d",
   homeEdge: "#8a6a00",
   lift: "#1b2027",
+  station: "#1b2027",
+  stationEdge: "#ffffff",
   latu: "#2f6fb8",
   latuLit: "#1a8fd6",
+  /** a run's edge, so a black run shows on dark ground ("" = none) */
+  pisteCase: "",
+  /** outlines of icons and markers */
   ink: "#1b2027",
+  /** names and other text on the map */
+  text: "#1b2027",
   halo: "rgba(255,255,255,0.92)",
   street: "#3a4350",
   liftText: "#1b2027",
@@ -36,6 +43,50 @@ export const PAL = {
   me: "#ff5a1f",
   frame: "#11161c",
 };
+
+/** night: dark ground, pale roads, runs with a light edge, light names on a dark halo */
+const NIGHT: typeof DAY = {
+  snow: "#1c232d",
+  void: "#0f1318",
+  forest: [70, 112, 80],
+  shade: [0, 0, 0],
+  lake: "#24405a",
+  lakeEdge: "#4d7699",
+  road: "#cfd6de",
+  roadCase: "#0b0f14",
+  mainCase: "#05070a",
+  path: "#8d98a4",
+  building: "#3a424d",
+  buildingEdge: "#5c6672",
+  venue: "#6e5a3c",
+  venueEdge: "#b39466",
+  home: "#e0b53a",
+  homeEdge: "#fff1b8",
+  lift: "#e9edf2",
+  station: "#e9edf2",
+  stationEdge: "#0b0f14",
+  latu: "#5aa2f0",
+  latuLit: "#8fd0ff",
+  pisteCase: "#dfe6ee",
+  ink: "#1b2027",
+  text: "#eef2f5",
+  halo: "rgba(15,19,24,0.9)",
+  street: "#dde3ea",
+  liftText: "#f1f4f7",
+  lakeText: "#9cc4e6",
+  area: "#c9d1db",
+  me: "#ff5a1f",
+  frame: "#11161c",
+};
+
+/** the palette in use: read at draw time, so a switch shows in everything drawn after it */
+export const PAL = { ...DAY, night: false };
+
+/** Switch the palette. Tiles drawn before keep the old one: the tile cache drops them (MapTiles.setNight). */
+export function setMapNight(night: boolean): void {
+  Object.assign(PAL, night ? NIGHT : DAY);
+  PAL.night = night;
+}
 
 export const FONT = '"DIN Condensed", "DIN Alternate", "Bahnschrift Condensed", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif';
 
@@ -96,6 +147,7 @@ export function makeRelief(heightAt: (x: number, z: number) => number, size: num
   const half = size / 2;
   const h = new Float32Array((N + 1) * (N + 1));
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) h[j * (N + 1) + i] = heightAt(i * step - half, j * step - half);
+  const [sr, sg, sb] = PAL.shade;
   // light from the north-west, as map readers expect; only the shaded side darkens, so the snow stays white
   const lx = -0.6,
     lz = -0.6,
@@ -110,9 +162,9 @@ export function makeRelief(heightAt: (x: number, z: number) => number, size: num
       const lit = (-gx * lx - gz * lz + ly) / len;
       const k = Math.max(0, Math.min(0.42, (0.62 - lit) * 0.9));
       const o = (j * N + i) * 4;
-      d[o] = 0x24;
-      d[o + 1] = 0x34;
-      d[o + 2] = 0x4a;
+      d[o] = sr;
+      d[o + 1] = sg;
+      d[o + 2] = sb;
       d[o + 3] = Math.round(k * 255);
     }
   c.putImageData(img, 0, 0);
@@ -213,6 +265,15 @@ export function paintTile(
     c.globalAlpha = 1;
   }
   const bandW = Math.max(3.4 * pr, (PISTE_W * 2) / mpp);
+  if (PAL.pisteCase) {
+    c.strokeStyle = PAL.pisteCase;
+    c.lineWidth = bandW + 2 * pr;
+    for (const s of shapes) {
+      if (s.kind !== "piste" || !vis(s)) continue;
+      trace(c, s, x0, z0, k);
+      c.stroke();
+    }
+  }
   for (const s of shapes) {
     if (s.kind !== "piste" || !vis(s)) continue;
     trace(c, s, x0, z0, k);
@@ -287,8 +348,8 @@ export function paintTile(
   }
   const st = data.stations;
   const r = (mpp <= 2 ? 3 : 2.2) * pr;
-  c.fillStyle = PAL.lift;
-  c.strokeStyle = "#fff";
+  c.fillStyle = PAL.station;
+  c.strokeStyle = PAL.stationEdge;
   c.lineWidth = pr;
   for (let i = 0; i < st.length; i += 2) {
     const x = (st[i] - x0) * k,

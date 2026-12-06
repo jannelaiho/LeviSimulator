@@ -10,7 +10,9 @@ import { FONT, PAL, haloText, pisteBadge } from "./mapPaint";
 /** CSS px font size per label kind */
 const SIZE: Record<LabelKind, number> = { street: 12, piste: 11, lift: 12, lake: 12, area: 20 };
 const WEIGHT: Record<LabelKind, string> = { street: "600", piste: "700", lift: "700", lake: "italic 600", area: "700" };
-const COLOR: Record<LabelKind, string> = { street: PAL.street, piste: "#fff", lift: PAL.liftText, lake: PAL.lakeText, area: PAL.area };
+/** read at draw time: the palette changes at dusk and dawn */
+const colorOf = (k: LabelKind): string =>
+  k === "street" ? PAL.street : k === "piste" ? "#fff" : k === "lift" ? PAL.liftText : k === "lake" ? PAL.lakeText : PAL.area;
 
 /** font strings by kind for one pixel ratio, built once */
 export class LabelFonts {
@@ -65,9 +67,9 @@ export function drawLabels(c: CanvasRenderingContext2D, data: MapData, v: MapVie
       c.save();
       c.translate(sx * pr, sy * pr);
       c.rotate(l.angle);
-      haloText(c, l.text, 0, 0, COLOR[l.kind], 3 * pr);
+      haloText(c, l.text, 0, 0, colorOf(l.kind), 3 * pr);
       c.restore();
-    } else haloText(c, l.text, sx * pr, sy * pr, COLOR[l.kind], (l.kind === "area" ? 4 : 3) * pr);
+    } else haloText(c, l.text, sx * pr, sy * pr, colorOf(l.kind), (l.kind === "area" ? 4 : 3) * pr);
   }
   return n;
 }

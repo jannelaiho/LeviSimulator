@@ -341,6 +341,7 @@ export class BigMap {
     this.isOpen = true;
     this.overlay.classList.add("show");
     this.overlay.classList.remove("side");
+    this.stage.style.background = PAL.snow;
     this.resize();
     this.px = px;
     this.pz = pz;
@@ -400,6 +401,7 @@ export class BigMap {
     picked: string | null;
     hits: number;
     tiles: number;
+    night: boolean;
     hop: string | null;
     teleport: "none" | "on" | "off";
     hopText: string;
@@ -417,6 +419,7 @@ export class BigMap {
       picked: p?.name ?? null,
       hits: this.hits,
       tiles: this.tiles.held,
+      night: this.tiles.night,
       hop: p?.hop?.id ?? null,
       teleport: tp,
       hopText: this.cardHop.textContent ?? "",
@@ -518,10 +521,10 @@ export class BigMap {
         const off = r / pr + 3;
         if (boxes.place(x + off, y - 8, x + off + w, y + 8)) {
           c.textAlign = "left";
-          haloText(c, name, (x + off) * pr, y * pr, PAL.ink, 3 * pr);
+          haloText(c, name, (x + off) * pr, y * pr, PAL.text, 3 * pr);
         } else if (boxes.place(x - off - w, y - 8, x - off, y + 8)) {
           c.textAlign = "right";
-          haloText(c, name, (x - off) * pr, y * pr, PAL.ink, 3 * pr);
+          haloText(c, name, (x - off) * pr, y * pr, PAL.text, 3 * pr);
         }
       }
     }
@@ -577,7 +580,7 @@ export class BigMap {
       const sx = x / pr,
         sy = y / pr;
       const w = c.measureText(m.label).width / pr;
-      if (this.dynBoxes.place(sx + 8, sy - 8, sx + 10 + w, sy + 8)) haloText(c, m.label, x + 9 * pr, y, PAL.ink, 3 * pr);
+      if (this.dynBoxes.place(sx + 8, sy - 8, sx + 10 + w, sy + 8)) haloText(c, m.label, x + 9 * pr, y, PAL.text, 3 * pr);
     }
 
     // other players with their names
@@ -599,7 +602,7 @@ export class BigMap {
       c.beginPath();
       c.arc(screenX(v, p.x) * pr, screenY(v, p.z) * pr, 13 * pr, 0, TAU);
       c.lineWidth = 3 * pr;
-      c.strokeStyle = PAL.ink;
+      c.strokeStyle = PAL.text;
       c.stroke();
       // the refusal can change while the card is up (the recharge counts down): a look twice a second
       if (p.hop && this.dynAt - this.hopAt > 500) this.syncHop();
@@ -654,7 +657,7 @@ export class BigMap {
       y = screenY(v, this.spot.z) * pr;
     if (x < -30 || y < -30 || x > this.dyn.width + 30 || y > this.dyn.height + 30) return;
     drawPlayerDot(this.dctx, x, y, jacketCss(rp), 6 * pr, this.spot.inside);
-    haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.ink, 3 * pr);
+    haloText(this.dctx, rp.nick, x, y - 11 * pr, PAL.text, 3 * pr);
   };
 
   private updateScale(): void {

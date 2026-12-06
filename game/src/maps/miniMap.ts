@@ -3,7 +3,8 @@
  * few names, the places you can use nearby, other players, the poliisi as far as the game shows them, you as an
  * arrow, and the tracked target, or an arrow on the rim with its distance when it is off the map.
  * North-up, so it agrees with the big map and its street names stay upright; the arrow shows which way you face.
- * Hidden on phones (Menu → Map), in menus and the phone, and while the big map is open. − / = zoom; a tap zooms on touch.
+ * Hidden on phones (Menu → Map), in menus and the phone, and while the big map is open. − / = zoom; a tap zooms on
+ * touch. At dusk and dawn it cross-fades between the day and night palettes.
  */
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
@@ -40,8 +41,10 @@ const CSS = `
 .minimap.mm2{position:absolute;right:16px;bottom:76px;width:${SIZE}px;height:${SIZE}px;box-sizing:content-box;border:2px solid ${PAL.frame};box-shadow:0 0 0 1px rgba(244,241,232,.5),0 2px 10px rgba(0,0,0,.35);background:${PAL.snow};overflow:hidden;transition:opacity .3s;pointer-events:none}
 .minimap.mm2 canvas{display:block;width:${SIZE}px;height:${SIZE}px}
 .minimap.mm2.dim{opacity:.6}
-.minimap.mm2.night canvas{filter:brightness(.84)}
+.minimap.mm2 canvas.fade{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
+.minimap.mm2 canvas.fade.go{transition:opacity 1.6s ease-in-out}
 html.touch .minimap.mm2{pointer-events:auto}
+.minimap.mm2.hid{display:none!important}
 .mm2-zoom{position:absolute;right:16px;bottom:${76 + SIZE + 10}px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);background:var(--plate);padding:5px 8px 3px;opacity:0;transition:opacity .4s;pointer-events:none}
 .mm2-zoom.show{opacity:1}
 html.phone .mm2-zoom{display:none}
@@ -58,6 +61,8 @@ export class MiniMap {
   private root: HTMLDivElement;
   private zoomTag: HTMLDivElement;
   private ctx: CanvasRenderingContext2D;
+  /** the old picture, fading out over the new one when the palette switches */
+  private fade: HTMLCanvasElement;
   private pr: number;
   private tiles: MapTiles;
   private fonts: LabelFonts;
@@ -110,12 +115,14 @@ export class MiniMap {
     this.scaleText = this.scaleM.map((m) => `${m} m`);
     this.doorOf = venueDoors(world.features.venues, doorOf);
     this.root = document.createElement("div");
-    this.root.className = "minimap mm2";
-    this.root.style.display = "none";
+    this.root.className = "minimap mm2 hid";
     const canvas = document.createElement("canvas");
     canvas.width = canvas.height = Math.round(SIZE * this.pr);
     this.ctx = canvas.getContext("2d")!;
-    this.root.append(canvas);
+    this.fade = document.createElement("canvas");
+    this.fade.className = "fade";
+    this.fade.width = this.fade.height = canvas.width;
+    this.root.append(canvas, this.fade);
     this.zoomTag = document.createElement("div");
     this.zoomTag.className = "mm2-zoom";
     parent.append(this.root, this.zoomTag);
@@ -151,6 +158,22 @@ export class MiniMap {
     return SPANS[this.zoom];
   }
 
+  /** The palette is about to switch: keep the current picture on top and fade it out over the redrawn one. */
+  crossFade(): void {
+    const f = this.fade;
+    const c = f.getContext("2d")!;
+    c.clearRect(0, 0, f.width, f.height);
+    c.drawImage(this.ctx.canvas, 0, 0);
+    f.classList.remove("go");
+    f.style.opacity = "1";
+    // the next frame starts the fade, once the full-opacity copy is on screen
+    requestAnimationFrame(() => {
+      f.classList.add("go");
+      f.style.opacity = "0";
+    });
+    this.t = REDRAW;
+  }
+
   /** The settings-panel toggle. */
   setOn(on: boolean): void {
     this.on = on;
@@ -170,8 +193,7 @@ export class MiniMap {
     if (!this.on) return;
     this.zoom = Math.max(0, Math.min(SPANS.length - 1, z));
     this.t = REDRAW;
-    const span = SPANS[this.zoom];
-    this.zoomTag.textContent = `Minimap ${span} m across`;
+    this.zoomTag.textContent = `Minimap ${this.span} m across`;
     this.zoomTag.classList.add("show");
     this.zoomT = 1.2;
     this.save();
@@ -181,7 +203,7 @@ export class MiniMap {
   update(dt: number, s: SimState, allowed: boolean): void {
     this.allowed = allowed;
     const show = allowed && this.on && !markerCtx.hide;
-    if ((this.root.style.display !== "none") !== show) this.root.style.display = show ? "" : "none";
+    if (this.root.classList.contains("hid") === show) this.root.classList.toggle("hid", !show);
     if (this.zoomT > 0 && (this.zoomT -= dt) <= 0) this.zoomTag.classList.remove("show");
     if (!show) return;
     this.t += dt;
@@ -189,9 +211,6 @@ export class MiniMap {
     this.t = 0;
     this.locate(s);
     this.root.classList.toggle("dim", this.me.inside);
-    // a pale map glares in a dark scene: a touch dimmer between dusk and dawn
-    const hour = (((s.time % 1440) + 1440) % 1440) / 60;
-    this.root.classList.toggle("night", hour < 9 || hour >= 15.5);
     this.draw();
   }
 
@@ -239,6 +258,8 @@ export class MiniMap {
     v.mpp = SPANS[this.zoom] / SIZE;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
+    c.fillStyle = PAL.void;
+    c.fillRect(0, 0, S, S);
     this.tiles.drawView(c, v.cx, v.cz, v.mpp / pr, S, S, 2);
 
     // names, keeping clear of you in the middle
@@ -314,7 +335,7 @@ export class MiniMap {
     const sl = (sm / v.mpp) * pr;
     const sx = 6 * pr,
       sy = S - 6 * pr;
-    c.strokeStyle = PAL.ink;
+    c.strokeStyle = PAL.text;
     c.lineWidth = 2 * pr;
     c.beginPath();
     c.moveTo(sx, sy - 4 * pr);
@@ -324,7 +345,7 @@ export class MiniMap {
     c.stroke();
     c.textAlign = "left";
     c.textBaseline = "bottom";
-    haloText(c, this.scaleText[this.zoom], sx + 3 * pr, sy - 3 * pr, PAL.ink, 3 * pr);
+    haloText(c, this.scaleText[this.zoom], sx + 3 * pr, sy - 3 * pr, PAL.text, 3 * pr);
   }
 
   /** one other player: a dot with the name, or a smaller dot on the rim pointing where they are */
@@ -337,7 +358,7 @@ export class MiniMap {
     const x = (e.x + SIZE / 2) * pr,
       y = (e.y + SIZE / 2) * pr;
     drawPlayerDot(c, x, y, jacketCss(rp), (e.inside ? 4 : 3) * pr, !e.inside || this.spot.inside);
-    if (e.inside) haloText(c, rp.nick, x, y - 7 * pr, PAL.ink, 3 * pr);
+    if (e.inside) haloText(c, rp.nick, x, y - 7 * pr, PAL.text, 3 * pr);
   };
 
   private place(p: Place, r: number): void {
@@ -428,6 +449,11 @@ export class MiniMap {
     span: number;
     on: boolean;
     shown: boolean;
+    /** on screen: shown, and not hidden under a menu, the phone or a wheel */
+    visible: boolean;
+    /** CSS px on screen */
+    box: { x: number; y: number; w: number; h: number };
+    night: boolean;
     draws: number;
     tiles: number;
     arrow: { target: boolean; inside: boolean; angle: number; text: string };
@@ -435,7 +461,10 @@ export class MiniMap {
     return {
       span: this.span,
       on: this.on,
-      shown: this.root.style.display !== "none",
+      shown: !this.root.classList.contains("hid"),
+      visible: !this.root.classList.contains("hid") && getComputedStyle(this.root).visibility !== "hidden" && this.root.getBoundingClientRect().width > 0,
+      box: (({ x, y, width, height }) => ({ x, y, w: width, h: height }))(this.root.getBoundingClientRect()),
+      night: this.tiles.night,
       draws: this.draws,
       tiles: this.tiles.held,
       arrow: { target: this.hasTarget, inside: this.targetEdge.inside, angle: this.targetEdge.angle, text: this.distText },

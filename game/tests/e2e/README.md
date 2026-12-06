@@ -139,6 +139,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `daily` | `daily.mjs` | (daily) Daily challenges, two players: today's three + bonus, the Achievements app list, a pack + money per challenge, the all-three bonus, one room line, reload grants nothing again, the next day's list and streak |
 | `radio` | `radio.mjs` | (radio) Radio Poronkusema for two clients: the same item / song / bar in one car and in a radio venue, K toggles, a crash cuts it, walking away stops it |
 | `wxseason` | `weather-season.mjs` | (wx) (season) Two clients agree on the weather event and the season period: live, fast-forwarded into the next blizzard, and a ?date= override |
+| `wheels` | `wheels.mjs` | Emote and equipment wheels from the keyboard, offline: arrows step one slot per press and reach every usable slot (flat ring, a ring of groups with Enter / Esc between them, the emote wheel), the phone picked with arrows + Enter, the player stays put while a wheel is open and walks again after |
 
 ## Not in CI
 

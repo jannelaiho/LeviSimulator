@@ -87,6 +87,7 @@ clock2         low  clock-happenings.mjs
 celeb          low  celeb-arrive.mjs
 things         low  things.mjs
 skirob         low  skirob.mjs
+wheels         low  wheels.mjs
 JOBS
 # serial jobs: one at a time AFTER the pool, with nothing else running (none today). music used to be one: under load
 # B's conga join failed and every check after it. The causes were an après-ski crowd member beating "Join the conga"

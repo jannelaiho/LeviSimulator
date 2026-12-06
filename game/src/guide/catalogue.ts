@@ -512,7 +512,7 @@ export const ENTRIES: GuideEntry[] = [
     where: "Bars, clubs, the square at night.",
     when: "Afternoons and nights",
     price: "Free",
-    how: "Hold Y: emote wheel → Start a conga · E at a line's tail: join · Space kick",
+    how: "Hold Y: emotes → Start a conga · E at a line's tail: join · Space kick",
     done: (c) => c.ach("conga"),
   },
   {

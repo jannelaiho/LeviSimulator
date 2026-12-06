@@ -1,5 +1,5 @@
 /** Loading screen, title screen and help overlay. */
-import { VOICE_ENABLED } from "../flags";
+import { ONEWHEEL_ENABLED, VOICE_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");
@@ -76,7 +76,10 @@ export class HelpScreen {
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"], // (skistash)
       ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"], // (fight2)
       ["R (hold)", "Throw what you carry · with a gun: reload"], // (shoot)
-      ["Y / I · 1–8", "Hold: emotes · equipment · 1–8: use a slot"],
+      [
+        "Y / I · 1–8",
+        ONEWHEEL_ENABLED ? "Hold: the wheel on Emotes · Gear (Q / right click: other tab) · 1–8: use a slot" : "Hold: emotes · equipment · 1–8: use a slot",
+      ],
       ["O / M", "Phone · map"],
       ["T", "Chat"],
       ["U / K", "Online: join / skip other players · accept / decline an invite"],

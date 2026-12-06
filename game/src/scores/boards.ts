@@ -172,7 +172,7 @@ export const BOARDS: BoardDef[] = [
     best: "max",
     min: 3,
     max: 40,
-    how: "Start a conga (emote wheel), count who follows.",
+    how: "Start a conga (hold Y), count who follows.",
   }, // (lb2) short how
   {
     id: "town.crawl",

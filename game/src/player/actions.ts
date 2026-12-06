@@ -51,6 +51,8 @@ export interface ContextAction {
   holdLabel?(s: SimState): string | null;
   /** the held key went up after hold() fired */
   release?(s: SimState, commands: Command[]): void;
+  /** the key went down on this action, before it is known whether it becomes a tap or a hold: remember what was offered */
+  pressed?(s: SimState): void;
   /** label() already includes key markup */
   raw?: boolean;
   /**
@@ -476,6 +478,7 @@ export class ActionKeys {
     }
     if (!list.length) return false;
     const a = list[0].a;
+    a.pressed?.(s);
     // (freeze) a hold that offers nothing here (holdLabel null) leaves Hold E to the pick-up / rival the prompt shows
     const quietHold = !!a.hold && !!a.holdLabel && !a.holdLabel(s) && key === "E" && !!holdAlt(a, s);
     if (a.hold && !quietHold) {

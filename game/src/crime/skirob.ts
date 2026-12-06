@@ -38,6 +38,7 @@ import { isGun, WEAPONS, type WeaponId } from "../combat/weapons";
 import { actionById, PRIORITY, registerAction, type ContextAction } from "../player/actions";
 import { audio } from "../audio";
 import { skiless } from "./skiless";
+import { addHoldVariant } from "./holdVariant";
 import { SKIROB_ENABLED } from "../flags";
 import type { EquipSlot, Wheels } from "../player/wheels";
 
@@ -114,7 +115,8 @@ export const api = {
   /** fixed roll 0..1 for the snatch / threat chance (null = random) */
   force: null as number | null,
   stats: { took: 0, snatched: 0, snatchFailed: 0, threatened: 0, threatFailed: 0, takenBack: 0 },
-  last: null as null | { how: string; ok: boolean; chance?: number; heat: number; label: string },
+  /** the last attempt; d = metres between you and them when it happened */
+  last: null as null | { how: string; ok: boolean; chance?: number; heat: number; label: string; d: number },
   /** the last person whose skis were taken */
   victim: null as Body | null,
 };
@@ -294,7 +296,7 @@ export function initSkiRob(d: SkiRobDeps): void {
       kid ? "bad" : "drunk",
     );
     api.stats.took++;
-    api.last = { how: "down", ok: true, heat: h, label: m.label };
+    api.last = { how: "down", ok: true, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
   };
 
   const snatch = (s: SimState, b: Body, c: Command[]) => {
@@ -311,7 +313,7 @@ export function initSkiRob(d: SkiRobDeps): void {
       heat(c, h, `snatching a ${label}'s ${gear(b)}`);
       toast(s, `You yank the ${m.label} off the ${label}'s shoulder and leg it. ${hint(s)} RUN!`, "bad");
       api.stats.snatched++;
-      api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label };
+      api.last = { how: "snatch", ok: true, chance, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
       return;
     }
     const h = 8 + witnesses(b);
@@ -319,7 +321,7 @@ export function initSkiRob(d: SkiRobDeps): void {
     heat(c, h, `trying to snatch a ${label}'s ${gear(b)}`);
     toast(s, `The ${label} holds on to their ${gear(b)} like a koala. Tug of war: lost.`, "bad");
     api.stats.snatchFailed++;
-    api.last = { how: "snatch", ok: false, chance, heat: h, label: "" };
+    api.last = { how: "snatch", ok: false, chance, heat: h, label: "", d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
   };
 
   const threaten = (s: SimState, b: Body, c: Command[]) => {
@@ -342,7 +344,7 @@ export function initSkiRob(d: SkiRobDeps): void {
         "bad",
       );
       api.stats.threatened++;
-      api.last = { how: "threat", ok: true, chance, heat: h, label: m.label };
+      api.last = { how: "threat", ok: true, chance, heat: h, label: m.label, d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
       return;
     }
     const h = 8 + witnesses(b);
@@ -350,7 +352,7 @@ export function initSkiRob(d: SkiRobDeps): void {
     heat(c, h, "threatening a skier");
     toast(s, silly ? `The ${label} looks at ${WEAPONS[w!].a}, then at you. "No." Then it gets physical.` : `The ${label} is not impressed. Not at all.`, "bad");
     api.stats.threatFailed++;
-    api.last = { how: "threat", ok: false, chance, heat: h, label: "" };
+    api.last = { how: "threat", ok: false, chance, heat: h, label: "", d: Math.hypot(b.x - s.player.x, b.z - s.player.z) };
   };
 
   // ------------------------------------------------------------------ actions
@@ -375,37 +377,11 @@ export function initSkiRob(d: SkiRobDeps): void {
     },
   });
 
-  /** Hold variants on existing actions, present only while they have a target (getters), else the originals. */
-  const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) => {
-    let hold0 = a.hold,
-      holdLabel0 = a.holdLabel;
-    // the person the hold was offered for (read at the key press), so it lands on them, not on whoever is nearest then
-    let offered: Body | null = null;
-    const stillThere = (s: SimState, b: Body | null): b is Body =>
-      !!b && !b.fight && hasSkis(b) && canTake(s) && Math.hypot(b.x - s.player.x, b.z - s.player.z) < LUNGE_M;
-    const hold = (s: SimState, c: Command[]) => {
-      const b = stillThere(s, offered) ? offered : target(s);
-      offered = null;
-      if (b) act(s, b, c);
-      else if (hold0) hold0.call(a, s, c);
-      else a.run(s, c);
-    };
-    const holdLabel = (s: SimState) => {
-      const b = target(s);
-      return b ? label(b) : holdLabel0 ? holdLabel0.call(a, s) : null;
-    };
-    // setters: a later (re-)decoration by its owner replaces the original underneath, never throws
-    Object.defineProperty(a, "hold", {
-      configurable: true,
-      get: () => {
-        const b = target(getState());
-        if (b) offered = b;
-        return b ? hold : hold0;
-      },
-      set: (v) => (hold0 = v),
-    });
-    Object.defineProperty(a, "holdLabel", { configurable: true, get: () => (target(getState()) ? holdLabel : holdLabel0), set: (v) => (holdLabel0 = v) });
-  };
+  /** Hold variants on existing actions (src/crime/holdVariant.ts): present only while they have someone to rob. */
+  const stillThere = (s: SimState, b: Body): boolean => !b.fight && hasSkis(b) && canTake(s) && Math.hypot(b.x - s.player.x, b.z - s.player.z) < LUNGE_M;
+  const missed = (s: SimState, b: Body): void => toast(s, `Too slow: the ${nameOf(b)} has wandered off with their ${gear(b)}.`, "info");
+  const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) =>
+    addHoldVariant<Body>(a, { target, stillThere, label, act, missed }, getState);
 
   const decorateAll = () => {
     decorated = true;

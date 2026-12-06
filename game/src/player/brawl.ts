@@ -731,7 +731,7 @@ export class BrawlGlue {
     const move = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
     if (!wpn.mod && this.indoor?.targets) {
       // (fight2) fists / feet: the limb sweep over the room's people and players
-      const wid = (it.id ?? "").slice(0, 40).replace(/[^\w:.\-]/g, "_");
+      const wid = (it.id ?? "").slice(0, 40).replace(/[^\w:.-]/g, "_");
       const h = b.strikeMiss ? null : this.sweepNow(s, move, it.x, it.y, it.z, it.yaw, this.indoor.targets, wid);
       const rem = h ? (h.ref as { remote?: number }).remote : undefined;
       if (h && rem !== undefined) return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, true);

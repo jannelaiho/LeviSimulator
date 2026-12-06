@@ -442,7 +442,7 @@ export class Net {
     const fx = -Math.sin(yaw),
       fz = -Math.cos(yaw);
     const range = (reach || (kind === "haymaker" ? 1.5 : kind === "shove" ? 1.2 : 1.3)) + 0.5;
-    const id = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
+    const id = interior.slice(0, 40).replace(/[^\w:.-]/g, "_");
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
     let bd = Infinity;
     for (const [rid, r] of this.remotes.map) {
@@ -542,7 +542,7 @@ export class Net {
   /** (social) invite player `to` (0 = everyone) to `act` at x/z (metres). False when offline. Server rate-limits. */
   sendInvite(to: number, act: string, x: number, z: number, interior: string, label: string, need: number): boolean {
     if (!this.client.isOnline) return false;
-    const it = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
+    const it = interior.slice(0, 40).replace(/[^\w:.-]/g, "_");
     return this.client.send(["v", to, act, Math.round(x * 100), Math.round(z * 100), it, label.slice(0, 40), Math.max(0, Math.min(9, Math.round(need)))]);
   }
   /** (social) an invite we hold was withdrawn by its sender */
@@ -737,7 +737,7 @@ export class Net {
         else flags &= ~(F.tuck | F.plough);
       }
     }
-    const interior = (s.interior?.id ?? "").slice(0, 40).replace(/[^\w:.\-]/g, "_");
+    const interior = (s.interior?.id ?? "").slice(0, 40).replace(/[^\w:.-]/g, "_");
     const it = s.interior;
     if (it && interior) {
       // inside: interior-local position (same layout for everyone), seat + activity flags

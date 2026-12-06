@@ -226,7 +226,7 @@ export function validQuest(op: unknown, qid: unknown, data: unknown): { op: Ques
       if (!Number.isFinite(v)) return null;
       out.push(Math.max(-1e7, Math.min(1e7, Math.round(v))));
     } else if (typeof v === "string") {
-      if (v.length > 32 || !/^[\w:.\-]*$/.test(v)) return null;
+      if (v.length > 32 || !/^[\w:.-]*$/.test(v)) return null;
       out.push(v);
     } else return null;
   }
@@ -353,7 +353,7 @@ export function validParked(a: unknown[], from = 0): WireParked | null {
 
 // ---------------------------------------------------------------- validation helpers (both sides)
 
-const NICK_CHAR = /[\p{L}\p{N}_.\-]/u;
+const NICK_CHAR = /[\p{L}\p{N}_.-]/u;
 const BAD_CHARS = /[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu;
 
 /** Keep only allowed nickname characters and clip to NICK_MAX. May return "" (too short). */
@@ -442,7 +442,7 @@ export function validState(a: unknown[], from = 0): WireState | null {
   if (a.length - from !== STATE_LEN) return null;
   for (let i = 0; i < STATE_LEN - 1; i++) if (typeof a[from + i] !== "number" || !Number.isFinite(a[from + i])) return null;
   const interior = a[from + 11];
-  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.\-]+$/.test(interior))) return null;
+  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.-]+$/.test(interior))) return null;
   return [
     clampInt(a[from], -1e7, 1e7),
     clampInt(a[from + 1], -1e5, 1e6),
@@ -530,7 +530,7 @@ export function validInvite(a: unknown[], from = 1): WireInvite | null {
   const [to, act, x, z, interior, label, need] = a.slice(from);
   if (!isInt(to, 0, 1e6) || typeof act !== "string" || !/^[a-z]{2,12}$/.test(act)) return null;
   if (!isInt(x, -400_000, 400_000) || !isInt(z, -400_000, 400_000) || !isInt(need, 0, 9)) return null;
-  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.\-]+$/.test(interior))) return null;
+  if (typeof interior !== "string" || interior.length > 40 || (interior && !/^[\w:.-]+$/.test(interior))) return null;
   if (typeof label !== "string") return null;
   return { to, act, x, z, interior, label: [...cleanChat(label)].slice(0, INVITE_LABEL_MAX).join(""), need };
 }

@@ -64,6 +64,9 @@ interface Board {
 }
 
 const REACH = 1.5;
+/** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
+const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
+const _fireAt = { x: 0, z: 0, r: 0 };
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
 
@@ -580,13 +583,27 @@ export class ThingsGlue {
       priority: PRIORITY.door - 10,
       focus: "static",
       label: (s) => (walking(s) && s.things?.logs && this.fireNear(s) ? "Throw the log on the fire" : null),
-      at: (s) => this.fireNear(s),
+      at: (s) => this.fireAt(s),
       run: (s) => {
         const h = this.fireNear(s);
         if (!h) return false;
         T.feedFire(s, h);
       },
     });
+  }
+
+  /**
+   * Where the fire you would feed stands, for the E arbitration. A heat source's r is how far its warmth reaches,
+   * not its size: passed on as the target's radius it made every fire within reach count as touching you, so the
+   * fire outranked a bench you were facing.
+   */
+  private fireAt(s: SimState): { x: number; z: number; r: number } | null {
+    const h = this.fireNear(s);
+    if (!h) return null;
+    _fireAt.x = h.x;
+    _fireAt.z = h.z;
+    _fireAt.r = FIRE_SIZE[h.kind] ?? 0.4;
+    return _fireAt;
   }
 
   private fireNear(s: SimState): HeatSource | null {

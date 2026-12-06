@@ -5,7 +5,7 @@
  * Every name goes in through esc() / textContent.
  */
 import catalogue from "./catalogue.json";
-import { FINISHES, oneIn, PITY, RARITIES, RARITY_POINTS, RATE, rollPack, type Pull } from "./odds";
+import { FINISHES, oneIn, PITY, RARITY_POINTS, RATE, rollPack, type Pull } from "./odds";
 import type { CharCards, Copy } from "./store";
 import { doTrade, tradeOptions, type TradeOption } from "./trade";
 import { audio } from "../audio";

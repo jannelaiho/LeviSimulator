@@ -7,7 +7,7 @@
 import { wxCrowd } from "../weather/runtime"; // (wx) (season) crowds follow the weather and the season
 import * as THREE from "three";
 import type { RoadKind, VenueData, World } from "../types";
-import { crashPose, idlePose, drunkOverlay, walkPose, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
+import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
 import type { Brawl } from "./fight";
 import { makeLook, type Outfit } from "./look";

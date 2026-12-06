@@ -15,7 +15,7 @@
  * The sim state here is plain data (Snowman), stepped at the fixed TICK from main.ts.
  */
 import * as THREE from "three";
-import type { Command, SimState } from "../sim";
+import type { SimState } from "../sim";
 import type { World } from "../types";
 import type { Pose } from "../npc/rig";
 import { registerAction, actionById } from "../player/actions";

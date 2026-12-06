@@ -27,8 +27,6 @@ import { tourSites } from "../tours/sites";
 import { curvatureAt, pathAt, type PathPt, type TPath } from "../tours/path";
 import { benchPose, mushPose, reinsPose } from "../tours/pose";
 import * as TM from "../tours/models";
-import { makeLook } from "../npc/look";
-import { Rng } from "../npc/rng";
 import { lakeAt } from "../sim/iceField";
 import type { Cue, MusicSeg } from "./audio";
 import type { ScreenFx } from "./overlay";

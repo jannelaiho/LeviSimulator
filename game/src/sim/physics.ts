@@ -1,8 +1,7 @@
 /** Movement for each player mode. Pure functions over SimState; no three.js. */
 import { brawlState } from "./brawl";
 import { stepFall } from "./fall";
-import { CRASH_LINES } from "./items";
-import { clamp, pick, quip, rand, toast } from "./state";
+import { clamp, rand } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
 import { stepXc } from "./xc"; // (xc) cross-country skis

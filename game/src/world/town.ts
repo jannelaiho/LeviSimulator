@@ -8,7 +8,7 @@ import { type GlowMap, type GlowUniforms, type LightSource, applyGlow, haloPoint
 import { Chunked, type MeshBuilder, Proto, box, cyl, place } from "./mesh";
 import { rng, signedArea, walkPolyline } from "./util";
 import { WallFrame, board, ledge, logEnd, quadN, windowKit } from "./buildingTrim";
-import { ATLAS, Builder, CELL_M, PLAIN_UV, type RoofInfo, SNOW, buildRoof } from "./roofs";
+import { ATLAS, Builder, CELL_M, type RoofInfo, SNOW, buildRoof } from "./roofs";
 import { footprintRange, yardRange } from "./yards";
 import { TUIKKU_ENABLED } from "../flags";
 import { tuikkuSink } from "./tuikku"; // (tuikku)

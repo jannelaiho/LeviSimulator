@@ -27,7 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { eventMarkers, type EvMarker } from "./markers";
+import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
 import {
@@ -45,7 +45,6 @@ import {
   RACE_END,
   RAMP_H,
   RAMP_L,
-  routePos,
   Rules,
   SCULPTURES,
   torchS,

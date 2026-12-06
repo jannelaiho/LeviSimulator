@@ -22,7 +22,7 @@ import { flattened } from "../sim/impacts";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
 import type { Net } from "../net";
-import type { Look, Pose } from "../npc/rig";
+import type { Pose } from "../npc/rig";
 import { remoteSled } from "../net/remotes";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { reportScore } from "../scores/report";

@@ -4,8 +4,10 @@
 //     the middle all switch; a quick tap of I leaves the wheel open, a hold let go with nothing chosen closes it;
 //     plain Tab opens on the tab used last, Y and I on their own tab
 //   - a held Y: the arrows step the wheel, the player stays put and Space is no jump; letting go plays the emote
-//     highlighted; Up walks once it is closed. On skis Y opens nothing and a tap of I closes on release
-//   - stacks: the same digit again, ↑ ↓, the mouse wheel and a click on ‹ › show the next thing in a stack
+//     highlighted; Up walks once it is closed. On skis Y opens nothing and a tap of I closes on release; a wheel a
+//     tap left open closes once something moves the player, and the keys walk again
+//   - stacks: the same digit again, ↑ ↓, the mouse wheel and a click on ‹ › show the next thing in a stack; a drag
+//     from a stack onto another slot chooses that slot
 //   - every Gear slot, every thing in every stack and every emote can be reached with keys alone
 //   - E uses only a highlight made with keys; a free cursor resting on the wheel does not take that highlight away
 //   - a gun drawn from the weapon stack with empty hands, and that stack remembered at the next opening; a shovel in
@@ -144,6 +146,30 @@ try {
   await P.keyboard.up("ArrowUp");
   check(!!walked, "Up walks again once the wheel is closed");
 
+  // a wheel a tap left open while standing closes once something else moves the player (a reindeer, a conga, a
+  // shove: here a push on the velocity, kept up until the wheel's refresh sees it), and the keys walk again
+  await untilSim(P, () => window.__levi.state.player.speed < 0.2, null, 5);
+  check(await tapOpen("KeyI"), "a tap of I standing still leaves the wheel open");
+  await simWait(P, 0.6);
+  check(await isOpen(), "it stays open while the player stands still");
+  await P.evaluate(() => {
+    window.__push = setInterval(() => {
+      const p = window.__levi.state.player;
+      p.vx = 4;
+      p.vz = 0;
+      p.speed = 4;
+    }, 5);
+  });
+  const shut = await untilSim(P, () => !window.__levi.wheels.isOpen, null, 3);
+  await P.evaluate(() => clearInterval(window.__push));
+  check(!!shut, "the open wheel closes once the player is moved");
+  await untilSim(P, () => window.__levi.state.player.speed < 0.2, null, 5);
+  const still = await me();
+  await P.keyboard.down("ArrowUp");
+  const again = await untilSim(P, ([x, z]) => Math.hypot(window.__levi.state.player.x - x, window.__levi.state.player.z - z) > 0.5, still, 5);
+  await P.keyboard.up("ArrowUp");
+  check(!!again, "and the movement keys work again");
+
   // on skis: Y only says emotes can't play, and a tap of I closes on release so the steering stays
   await P.evaluate(() => {
     window.__levi.state.stats.hasSkis = true;
@@ -270,6 +296,21 @@ try {
   await tap("KeyE");
   check(!(await isOpen()), "E uses a highlight made with keys");
   check(!!(await until(P, (n) => (window.__levi.state.carry.hand?.sips ?? 0) < n, sips, 3000)), "a sip taken");
+  await park();
+
+  // a drag from a stack (Food & drink) onto another slot (the phone) chooses that slot
+  await untilSim(P, () => !(window.__levi.state.carry.sipT > 0), null, 5);
+  check(await tapOpen("KeyI"), "the wheel opens again");
+  const s1 = await slotXY(0);
+  const s5b = await slotXY(4);
+  await P.mouse.move(s1.x, s1.y);
+  await P.mouse.down();
+  await P.mouse.move((s1.x + s5b.x) / 2, (s1.y + s5b.y) / 2, { steps: 4 });
+  await P.mouse.move(s5b.x, s5b.y, { steps: 4 });
+  await P.mouse.up();
+  check(await til(() => window.__levi.phone.isOpen && !window.__levi.wheels.isOpen), "a drag from a stack onto the phone slot opens the phone");
+  await P.keyboard.press("Escape");
+  check(await til(() => !window.__levi.phone.isOpen), "the phone closes");
   await park();
 
   // the emotes: every one reachable with the arrows
@@ -449,8 +490,8 @@ try {
   const s3 = await T.evaluate(() => window.__levi.wheels.oneSlotPoint(2));
   await swipe({ x: s3.x - 20, y: s3.y }, 50);
   check(await tat(nextAt), "phone: a swipe across the stack shows the next gun and uses nothing");
-  // a slanted drag off the stack (from its label, above the ‹ ›): no swipe, and no use of the slot either
-  await swipe({ x: s3.x - 10, y: s3.y - 14 }, 40, -30);
+  // a slanted drag that stays on the stack (from its label, above the ‹ ›): no swipe, and no use of the slot either
+  await swipe({ x: s3.x - 10, y: s3.y - 14 }, 22, 20);
   await simWait(T, 0.3);
   const dragged = await tinfo();
   check(

@@ -12,6 +12,7 @@ import { ATLAS, Builder, CELL_M, PLAIN_UV, type RoofInfo, SNOW, buildRoof } from
 import { footprintRange, yardRange } from "./yards";
 import { TUIKKU_ENABLED } from "./tuikkuFlag"; // (tuikku)
 import { tuikkuSink } from "./tuikku"; // (tuikku)
+import * as LK from "./looks"; // (looks)
 
 /** Village centre (Sirkka) used for decoration density. */
 export const VILLAGE: [number, number] = [-1450, -1800];
@@ -331,6 +332,12 @@ export class Town {
   readonly lamps: number[] = [];
   private details: DetailChunk[] = [];
   private signs: THREE.Object3D[] = [];
+  // (looks) pedestrian-core streets, per-building style, the door the draw-parity pass chose, hanging signs, lights
+  private coreStreets: LK.CoreStreets | null = null;
+  private cur: LK.LookStyle | null = null;
+  private lastDoor: [number, number] | null = null;
+  private hanging: LK.SignItem[] = [];
+  private lightsRef: LightSource[] = [];
 
   constructor(hf: Heightfield, f: WorldFeatures, q: WorldQueries, glow: GlowMap, lights: LightSource[], glowU: GlowUniforms) {
     this.group.name = "town";
@@ -356,7 +363,10 @@ export class Town {
       if (best && !venueByBuilding.has(best.id)) venueByBuilding.set(best.id, v);
     }
 
+    this.coreStreets = new LK.CoreStreets(f.roads); // (looks)
+    this.lightsRef = lights; // (looks)
     for (const bd of f.buildings) {
+      if (bd.was && !(TUIKKU_ENABLED && tuikkuSink(bd.id, hf.half))) { this.addRebuilt(bd, hf, q, walls, logs, roofs, det, glo, glow, col, r, P, tex.lit, trim, venueByBuilding.get(bd.id)); continue; } // (looks)
       const tk = TUIKKU_ENABLED ? tuikkuSink(bd.id, hf.half) : null, n0 = this.chimneys.length, f0 = this.venueFronts.length; // (tuikku) drawn by world/tuikku.ts: same random draws, output dropped
       this.addBuilding(bd, hf, q, tk?.walls ?? ((bd.logs ?? bd.kind === "cabin") ? logs : walls), tk?.roofs ?? roofs, tk?.det ?? det, tk?.glo ?? glo, glow, col, r, P, tex.lit, tk ? { ...trim, fine: tk.fine } : trim, venueByBuilding.get(bd.id)); // (tuikku) tk sinks
       if (tk) { this.chimneys.length = n0; this.venueFronts.length = f0; } // (tuikku)
@@ -477,11 +487,44 @@ export class Town {
       signHalo.push(gx + dx * 0.6, gy + 3.0, gz + dz * 0.6);
     }
     this.group.add(haloPoints(signHalo, "#ffb070", 5));
+    // (looks) projecting hanging signs of the pedestrian-core venues, a few per canvas
+    for (let i = 0; i < this.hanging.length; i += 12) {
+      const sm = LK.canvasSigns(this.hanging.slice(i, i + 12), 128);
+      this.group.add(sm);
+      this.signs.push(sm);
+    }
   }
+
+  /**
+   * (looks) A landmark rebuilt by the (looks) pass: first its old shape (`bd.was`) is drawn into throwaway builders with
+   * the town's shared random stream, so every later building, door and prop comes out exactly as before; then the new
+   * shape is drawn with its own stream, keeping the door the first pass chose.
+   */
+  private addRebuilt(
+    bd: BuildingData, hf: Heightfield, q: WorldQueries, walls: Builder, logs: Builder, roofs: Builder, det: Chunked, glo: Chunked,
+    glow: GlowMap, col: THREE.Color, r: () => number, P: ReturnType<typeof protos>, lit: boolean[], trim: TrimCtx, venue?: VenueData,
+  ): void {
+    const old = { ...bd, ...bd.was, landmark: bd.was?.landmark ?? undefined, was: undefined } as BuildingData;
+    const sink = { walls: new Builder(), roofs: new Builder(), det: new Chunked(300, hf.half), glo: new Chunked(600, hf.half), fine: new Chunked(TRIM_CHUNK, hf.half) };
+    const n0 = this.chimneys.length, f0 = this.venueFronts.length, e0 = this.eaves.length, h0 = this.hanging.length, l0 = this.lightsRef.length;
+    this.lastDoor = null;
+    this.sinking = true;
+    this.addBuilding(old, hf, q, sink.walls, sink.roofs, sink.det, sink.glo, glow, col, r, P, lit, { ...trim, fine: sink.fine }, venue, undefined, false);
+    this.sinking = false;
+    const door = this.lastDoor;
+    this.chimneys.length = n0; this.venueFronts.length = f0; this.eaves.length = e0; this.hanging.length = h0; this.lightsRef.length = l0;
+    const d1 = this.doors.length;
+    const own = LK.lookRng(bd.id, 2);
+    this.addBuilding(bd, hf, q, (bd.logs ?? bd.kind === "cabin") ? logs : walls, roofs, det, glo, glow, col, own, P, lit, { ...trim, r: LK.lookRng(bd.id, 3) }, venue, door ?? undefined, true);
+    this.doors.length = d1; // the door is the first pass's (same place: forced)
+  }
+  /** (looks) true while the draw-parity pass runs: no collisions, lights or signs from it */
+  private sinking = false;
 
   private addBuilding(
     bd: BuildingData, hf: Heightfield, q: WorldQueries, walls: Builder, roofs: Builder, det: Chunked, glo: Chunked,
     glow: GlowMap, col: THREE.Color, r: () => number, P: ReturnType<typeof protos>, lit: boolean[], trim: TrimCtx, venue?: VenueData,
+    forceDoor?: [number, number], rebuilt = false, // (looks)
   ): void {
     let pts = bd.points;
     if (pts.length < 3) return;
@@ -496,11 +539,19 @@ export class Town {
     const area = Math.abs(signedArea(pts));
     const height = Math.max(2.4, bd.height || bd.levels * 3 || 3);
     const pal = PALETTE[bd.kind] ?? PALETTE.other;
+    // (looks) style: pedestrian-core walls, Levin tori bands. Never draws from `r` (keeps the shared sequence).
+    const lm = bd.landmark;
+    const coreEdges = this.coreStreets && !lm && bd.kind !== "cabin" && bd.kind !== "industrial" ? this.coreStreets.edges(pts) : [];
+    const coreAll = coreEdges.length > 0 || lm === "iihku";
+    const style: LK.LookStyle = { core: new Set(lm === "iihku" ? pts.map((_, i) => i) : coreEdges), coreAll, levintori: lm === "levintori", r: LK.lookRng(bd.id, 1) };
+    this.cur = style;
     col.set(bd.wallColor ?? pal[Math.floor(r() * pal.length)]);
+    if (coreAll && !lm) col.copy(LK.coreColor(bd.id)); // (looks)
     col.multiplyScalar(0.92 + r() * 0.16);
     const color = col.clone();
     const top = ground + height;
-    addWalls(walls, pts, low - 0.5, top, ground, color); // (sloped ground)
+    const banded = coreAll || lm === "levintori" || lm === "oldpals"; // (looks) walls drawn after the door is known
+    if (!banded) addWalls(walls, pts, low - 0.5, top, ground, color); // (sloped ground)
 
     // ---- roof (roofs.ts): form, pitch and colours from tools/build_buildings.py
     const isLog = bd.logs ?? bd.kind === "cabin";
@@ -513,14 +564,17 @@ export class Town {
       : isLog && trimPick < 0.3 ? new THREE.Color("#ddd6c6")
       : color.clone().multiplyScalar(0.62);
     const bareR = r();
+    if (coreAll || lm === "oldpals") trimCol.copy(LK.LOOK.white); // (looks) white fascias / verges
+    if (lm === "levintori") trimCol.copy(LK.LOOK.fascia);
+    const deep = rebuilt && (lm === "levintori" || lm === "oldpals" || lm === "iihku" || lm === "chapel"); // (looks) deep eaves (rebuilt only)
     const info = buildRoof(roofs, walls, pts, top, {
       shape: bd.roof ?? "gabled",
       pitch,
       roof: roofCol,
       trim: trimCol,
       wall: color.clone().multiplyScalar(isLog ? 0.92 : 0.97),
-      overhang: shed ? 0.3 : isLog ? 0.85 : bd.kind === "house" ? 0.7 : bd.kind === "industrial" ? 0.4 : bd.kind === "commercial" ? 0.5 : 0.6,
-      maxRise: isLog ? 6 : bd.kind === "hotel" ? 6 : bd.kind === "apartments" ? 5.2 : bd.kind === "commercial" ? 4.5 : 5.5,
+      overhang: deep ? (lm === "chapel" ? 1.2 : 1.35) : shed ? 0.3 : isLog ? 0.85 : bd.kind === "house" ? 0.7 : bd.kind === "industrial" ? 0.4 : bd.kind === "commercial" ? 0.5 : 0.6,
+      maxRise: deep && (lm === "chapel" || lm === "oldpals" || lm === "iihku") ? 8 : isLog ? 6 : bd.kind === "hotel" ? 6 : bd.kind === "apartments" ? 5.2 : bd.kind === "commercial" ? 4.5 : 5.5,
       // steep metal roofs shed their snow at the eaves on some houses
       bare: pitch >= 30 && bareR < 0.35 && !shed ? 0.45 + bareR * 2.2 : 0,
       terrace: !!bd.terrace,
@@ -560,7 +614,7 @@ export class Town {
 
     // ---- entrance: venue door or the wall facing the nearest road
     let best = -1, bestScore = Infinity, bestT = 0.5;
-    for (let i = 0; i < pts.length; i++) {
+    if (!forceDoor) for (let i = 0; i < pts.length; i++) { // (looks) forced: the draw-parity pass already chose
       const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 2.6) continue;
@@ -576,6 +630,7 @@ export class Town {
         if (s < bestScore) { bestScore = s; best = i; bestT = 0.3 + r() * 0.4; }
       }
     }
+    if (forceDoor) best = forceDoor[0]; // (looks)
     let doorS = -1, doorEdge = -1, doorY = ground;
     if (best >= 0) {
       const [ax, az] = pts[best], [bx, bz] = pts[(best + 1) % pts.length];
@@ -583,6 +638,8 @@ export class Town {
       // snap the door between window cells (cell boundaries are every 3 m along the wall)
       let s = bestT * len;
       if (!venue && len > 4) s = Math.max(1.3, Math.min(len - 1.3, Math.round(s / CELL_M) * CELL_M));
+      if (forceDoor) s = forceDoor[1]; // (looks)
+      this.lastDoor = [best, s]; // (looks)
       doorS = s; doorEdge = best;
       const ux = (bx - ax) / len, uz = (bz - az) / len;
       const nx = -uz, nz = ux;
@@ -614,6 +671,40 @@ export class Town {
     if (bd.landmark === "glass" || bd.landmark === "station") this.glaze(bd, pts, ground, top, doorEdge, !!venue, D, G, glow, roofCol, glaze);
     if (bd.landmark === "chapel" && info.ridge) this.chapel(info, color, roofCol, D, G, glow, m);
 
+    // ---- (looks) banded / core-street walls (after the door, so accents can sit by it), landmark dressing
+    if (banded) {
+      const split = lm === "oldpals" ? ground + 3.0 : ground + 3.0;
+      const toriAccent = lm === "levintori" && venue?.kind === "hotel";
+      const black = new THREE.Color("#18181a");
+      LK.bandedWalls(walls, pts, low - 0.5, top, ground, split, lm === "levintori" ? 2 * CELL_M : 0, (e, c, lowRow, len) => {
+        if (lm === "levintori") return LK.toriBand(bd.id, color, e, c, lowRow, toriAccent && e === doorEdge && Math.abs((c + 0.5) * 2 * CELL_M - Math.min(doorS, len)) < 3.2);
+        if (lm === "oldpals") return lowRow ? black : color;
+        return lowRow ? LK.LOOK.render : color;
+      });
+    }
+    const lc: LK.LookCtx = {
+      bd, pts, ground, top, info, walls, roofs, D, G, glow, q, heightAt: (x, z) => hf.heightAt(x, z), doorEdge, doorS, doorY, venue,
+      wall: color, roofC: roofCol, r: style.r, balcony: P.balcony, lights: this.lightsRef, core: style.core,
+      addSign: (o) => { this.group.add(o); this.signs.push(o); },
+    };
+    if (this.sinking) { /* draw-parity pass: nothing that registers collisions / signs */ } else if (rebuilt) {
+      if (lm === "zeropoint") LK.zeroPoint(lc);
+      else if (lm === "chapel") LK.chapelTower(lc);
+      else if (lm === "panorama") LK.panorama(lc);
+      else if (lm === "oldpals") LK.oldPals(lc);
+      else if (lm === "iihku") LK.iihku(lc);
+      else if (lm === "levintori") LK.hotelBlade(lc);
+    }
+    if (lm === "myllyn") LK.myllyn(lc);
+    if (coreAll && !lm && !this.sinking) {
+      if (bd.kind !== "apartments" && bd.kind !== "hotel") for (const e of style.core) LK.coreBalconies(lc, e);
+      if (venue && style.core.has(doorEdge) && LK.hashStr(bd.id, 11) % 100 < 40) LK.coreArcade(lc);
+    }
+    if (venue && (coreAll || lm === "oldpals") && lm !== "iihku" && !this.sinking) {
+      const at = LK.hangingBracket(lc);
+      if (at) this.hanging.push(LK.hangingSignItem(venue.name, LK.hashStr(bd.id, 5) % 2 === 0, at));
+    }
+
     this.addFacade(bd, pts, hf, ground, top, color, D, trim, doorEdge, doorS, doorY, !!venue, { info, walls, glaze });
 
     // ---- balconies on apartments and hotels; snow drift along the walls; window light spill
@@ -630,8 +721,10 @@ export class Town {
       const ux = (bx - ax) / len, uz = (bz - az) / len;
       const nx = -uz, nz = ux;
       const yaw = Math.atan2(nx, nz);
-      if ((bd.kind === "apartments" || bd.kind === "hotel") && bd.levels >= 2 && len >= 7 && len >= longest * 0.6) {
-        const rail = r() < 0.5 ? color.clone().multiplyScalar(0.7) : new THREE.Color("#e2ded6");
+      if ((bd.kind === "apartments" || bd.kind === "hotel" || (rebuilt && lm === "levintori")) && bd.levels >= 2 && len >= 7 && len >= longest * 0.6) {
+        let rail = r() < 0.5 ? color.clone().multiplyScalar(0.7) : new THREE.Color("#e2ded6");
+        if (lm === "levintori") rail = LK.LOOK.glassRail; // (looks)
+        else if (coreAll || lm === "hulluporo") rail = lm === "hulluporo" ? new THREE.Color("#9a2a22") : LK.LOOK.white; // (looks)
         const bp = P.balcony(rail);
         for (let k = 0; (k + 1) * CELL_M <= len; k++) {
           if ((k + i) % 2 || (i === doorEdge && Math.abs((k + 0.5) * CELL_M - doorS) < 3)) continue;
@@ -696,6 +789,12 @@ export class Town {
     const cornerC = kind === "house" ? trimC : kind === "apartments" || kind === "hotel" || kind === "commercial" ? (r() < 0.5 ? trimC : color.clone().multiplyScalar(0.78)) : null;
     const belt = (kind === "apartments" || kind === "hotel" || kind === "commercial") && bd.levels >= 2;
     const beltC = r() < 0.5 ? trimC.clone().multiplyScalar(0.95) : color.clone().multiplyScalar(0.72);
+    // (looks) style overrides, after every draw from the trim stream
+    const st = this.cur;
+    if (st?.coreAll || bd.landmark === "oldpals") { trimC.copy(LK.LOOK.white); sillC.copy(LK.LOOK.white).multiplyScalar(0.92); plinthC.copy(LK.LOOK.plinth); }
+    if (st?.levintori) { trimC.set("#2a2c30"); sillC.set("#2a2c30"); plinthC.copy(LK.LOOK.stone); }
+    if (bd.landmark === "hulluporo") beltC.set("#8e2a22");
+    const cornerCL = st?.coreAll || bd.landmark === "oldpals" ? LK.LOOK.white : cornerC;
     const logSide = color.clone().multiplyScalar(1.05);
     const logGrain = color.clone().lerp(new THREE.Color("#c9a06a"), 0.55);
 
@@ -729,11 +828,11 @@ export class Town {
       for (const [s0, s1] of plinthSegs) if (s1 - s0 > 0.2) ledge(D, F, s0, s1, ground - 2.5 - FLOOR_RAISE - 0.4, plinthTop, 0.09, plinthC, false); // (sloped ground) reaches the downhill terrain
 
       // corner boards (L: one board per wall at each convex corner)
-      if (cornerC && len > 1) {
+      if (cornerCL && len > 1) {
         const w = kind === "house" ? 0.2 : 0.32, dep = kind === "house" ? 0.045 : 0.07;
         const yb = plinthTop, yt = top - 0.02;
-        if (convexStart) board(D, F, -dep, w, yb, yt, dep, cornerC);
-        if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerC);
+        if (convexStart) board(D, F, -dep, w, yb, yt, dep, cornerCL);
+        if (convexEnd) board(D, F, len - w, len + dep, yb, yt, dep, cornerCL);
       }
 
       // log-cabin corner notches: alternate courses stick out past the corner
@@ -756,6 +855,23 @@ export class Town {
         }
       }
 
+      // (looks) dark stone shapes in the white rendered ground floor of core-street walls, clear of windows and doors
+      if (st?.core.has(i) && len > 1.5) {
+        const sr = st.r;
+        const rects: number[] = [];
+        for (let k = 0; k * CELL_M < len; k++) {
+          const rc = t.rects[(((u0 + k) % ATLAS) + ATLAS) % ATLAS];
+          for (let j = 0; j < rc.length; j += 4) rects.push(k * CELL_M + rc[j], k * CELL_M + rc[j + 1], ground + rc[j + 2], ground + rc[j + 3]);
+        }
+        const nS = Math.min(60, Math.round(len * 1.6));
+        for (let k = 0; k < nS; k++) {
+          const s = 0.3 + sr() * (len - 0.6), y = plinthTop + 0.15 + sr() * (2.55 - 0.15);
+          let hit = isDoor && Math.abs(s - doorS) < doorW + 0.3 && y < doorY + 2.6;
+          if (store && Math.abs(s - doorS) < 8.6) hit = hit || y < doorY + 2.9;
+          for (let j = 0; j < rects.length && !hit; j += 4) if (s > rects[j] - 0.25 && s < rects[j + 1] + 0.25 && y > rects[j + 2] - 0.25 && y < rects[j + 3] + 0.25) hit = true;
+          if (!hit) LK.speck(Fn, F, s, y, 0.11 + sr() * 0.09, sr);
+        }
+      }
       // windows: the atlas cells this wall shows (same mapping as addWalls)
       if (kind === "industrial") continue;
       for (let k = 0; k * CELL_M < len; k++) {
@@ -869,7 +985,7 @@ export class Town {
     }
   }
 
-  /** Small chapel: belfry with a spire and cross on the ridge, and a big glazed gable towards the fell. */
+  /** Small chapel: a big glazed gable towards the fell ((looks) the ridge belfry is no longer drawn). */
   private chapel(info: RoofInfo, wall: THREE.Color, roofC: THREE.Color, D: MeshBuilder, G: MeshBuilder, glow: GlowMap, m: THREE.Matrix4): void {
     const [x0, y0, z0, x1, , z1] = info.ridge!;
     const L = Math.hypot(x1 - x0, z1 - z0) || 1;
@@ -885,7 +1001,7 @@ export class Town {
       { geo: box(0.09, 1.2, 0.09, 0, 7.6, 0), color: new THREE.Color("#d9cfae") },
       { geo: box(0.6, 0.09, 0.09, 0, 7.85, 0), color: new THREE.Color("#d9cfae") },
     ]);
-    D.add(belfry, place(px, y0 - 1.2, pz, Math.atan2(dx, dz), 1, 1, 1, m));
+    void belfry; void px; void pz; // (looks) the real chapel has no ridge belfry: a free-standing lattice tower (looks.ts chapelTower)
     // glazed gable at the far end of the ridge
     let g = info.gables[0], gd = -Infinity;
     for (const q of info.gables) {

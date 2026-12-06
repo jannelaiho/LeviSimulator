@@ -339,8 +339,12 @@ if (uStreetBox.w > 0.5 && kind != 4) {
   float fwp = length(fwidth(wp));
   float near = 1.0 - smoothstep(0.03, 0.08, fwp);
   // damp dark-grey asphalt with frost and grit specks: worn-through, not black
-  vec3 asph = vec3(0.25, 0.245, 0.24) * (0.85 + 0.3 * nz(wp / 0.23));
-  asph = mix(asph, vec3(0.55, 0.57, 0.61), 0.18 * smoothstep(0.45, 0.7, nz(wp / 0.37)));
+  vec3 asph = vec3(0.25, 0.245, 0.24);
+  // the specks are finer than a Low pixel at most distances: Low keeps the plain grey and skips two texture reads
+  if (uStreetTier > 0.5) {
+    asph *= 0.85 + 0.3 * nz(wp / 0.23);
+    asph = mix(asph, vec3(0.55, 0.57, 0.61), 0.18 * smoothstep(0.45, 0.7, nz(wp / 0.37)));
+  }
   vec3 slushC = vec3(0.4, 0.35, 0.29) * (0.88 + 0.24 * nz(wp / 0.5));
   vec3 gritC = vec3(0.43, 0.31, 0.2);
   float gritA = 0.0;
@@ -371,7 +375,8 @@ if (uStreetBox.w > 0.5 && kind != 4) {
     // the spring melt widen it. A midwinter street stays packed snow: no bare bands across the road
     float bf = trk * (0.3 + 0.3 * min(W, 1.0)) * (0.5 + 0.5 * ptc) + W * 0.08 + (sw.r + zoneS) * 0.42 + melt * 0.45 + ptc * 0.1;
     // ragged outline: the detail noise breaks the edge up at two scales
-    bf += (nz(wp / 0.6) - 0.5) * 0.2 + (nz(wp / 1.7) - 0.5) * 0.14;
+    // nf is the road's own read at this scale; Low leaves out the second, finer break-up
+    bf += (nf - 0.5) * 0.2 + (uStreetTier > 0.5 ? (nz(wp / 1.7) - 0.5) * 0.14 : 0.0);
     // a few irregular bare areas (~2 m) at junctions, braking zones, crossings and bus bays; none on back lanes
     bf += (sw.r + zoneS) * 0.35 * smoothstep(0.45, 0.62, nz(wp / 17.0 + 1.3));
     bf -= max(0.0, 0.55 - tr) * 0.5;

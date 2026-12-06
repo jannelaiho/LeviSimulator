@@ -48,10 +48,15 @@ export const PART = {
   LowLeg: 26,
   LowFull: 27,
   Cig: 28, // (bum2) a smoker's cigarette (src/npc/smoking.ts)
+  Bottle: 29,
+  Shot: 30,
+  Mug: 31,
+  Food: 32,
+  Small: 33,
 } as const;
-const PART_COUNT = 29;
+const PART_COUNT = 34;
 /** Instances per character for each part (limbs come in pairs). Props are rare: fraction of capacity. */
-const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1]; // (bum2) + Cig
+const PER_CHAR = [1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0.3, 0.2, 0.4, 0.1, 0.05, 0.05, 0.1, 0.05, 0.05, 1, 1, 2, 1, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05]; // (bum2) + Cig; hand-held things last
 
 // Body dimensions (metres, at scale 1)
 export const HIP_H = 0.92;
@@ -140,6 +145,12 @@ export interface Pose {
  * newPose() / resetPose() set them to 0; src/npc/smoking.ts writes them.
  */
 export type SmokePose = Pose & { cig?: number; cigPuff?: number };
+/**
+ * Extra pose channels for a thing held in one hand while it is handed over, eaten or drunk (src/hands): held = what
+ * (src/hands/proto.ts VESSEL code, 0 = nothing), heldL = in the left hand, heldTilt = extra tilt of its top towards
+ * the face (rad). Outside Pose for the same reason as SmokePose; newPose() / resetPose() clear them.
+ */
+export type HandPose = Pose & { held?: number; heldL?: boolean; heldTilt?: number };
 
 export function newPose(): Pose {
   const p: Pose = {
@@ -152,7 +163,7 @@ export function newPose(): Pose {
     badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0,
     xc: false, xcSkiL: 0, xcSkiR: 0, // (xc)
   };
-  return Object.assign(p, { cig: 0, cigPuff: 0 }); // (bum2) SmokePose channels, cleared by resetPose too
+  return Object.assign(p, { cig: 0, cigPuff: 0, held: 0, heldL: false, heldTilt: 0 }); // SmokePose / HandPose channels, cleared by resetPose too
 }
 const DEFAULT = newPose();
 export function resetPose(p: Pose): Pose {
@@ -769,6 +780,38 @@ function cupGeo(): THREE.BufferGeometry {
   return merge(glass, foam, can, lid, band);
 }
 
+// ---- things held in a hand while handing them over / eating / drinking (src/hands). Origin at the grip, top up (+y).
+/** glass bottle (tinted per kind by the instance colour) with a plain paper label */
+function bottleGeo(): THREE.BufferGeometry {
+  const body = prep(new THREE.CylinderGeometry(0.03, 0.03, 0.15, 8)).translate(0, 0.0, 0);
+  const shoulder = prep(new THREE.CylinderGeometry(0.012, 0.03, 0.04, 8)).translate(0, 0.095, 0);
+  const neck = prep(new THREE.CylinderGeometry(0.012, 0.012, 0.06, 6)).translate(0, 0.145, 0);
+  const label = fixed(new THREE.CylinderGeometry(0.0305, 0.0305, 0.055, 8, 1, true), 0xe8e0c8).translate(0, -0.005, 0);
+  return merge(body, shoulder, neck, label);
+}
+/** shot glass: the drink (instance colour) in a short clear glass */
+function shotGeo(): THREE.BufferGeometry {
+  const drink = prep(new THREE.CylinderGeometry(0.019, 0.016, 0.035, 8)).translate(0, -0.005, 0);
+  const rim = fixed(new THREE.CylinderGeometry(0.021, 0.02, 0.022, 8, 1, true), 0xdfe8ee, FEAT.GLASS).translate(0, 0.022, 0);
+  const foot = fixed(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 8), 0xdfe8ee).translate(0, -0.027, 0);
+  return merge(drink, rim, foot);
+}
+/** mug / thermos cup (instance colour) with a handle and a dark drink surface */
+function mugGeo(): THREE.BufferGeometry {
+  const cup = prep(new THREE.CylinderGeometry(0.038, 0.034, 0.09, 10)).translate(0, 0, 0);
+  const top = fixed(new THREE.CylinderGeometry(0.033, 0.033, 0.004, 10), 0x3a2418).translate(0, 0.044, 0);
+  const handle = prep(new THREE.TorusGeometry(0.022, 0.007, 4, 8, Math.PI)).rotateZ(-Math.PI / 2).translate(0.038, 0, 0);
+  return merge(cup, top, handle);
+}
+/** something to eat: a soft rounded lump, shaped (bun, sausage, a forkful) by the per-kind scale */
+function foodGeo(): THREE.BufferGeometry {
+  return prep(new THREE.SphereGeometry(0.05, 8, 6));
+}
+/** a small box (pack, note, card, gift, a lump of coal), sized by the per-kind scale */
+function smallGeo(): THREE.BufferGeometry {
+  return prep(new THREE.BoxGeometry(1, 1, 1));
+}
+
 function badgeGeo(): THREE.BufferGeometry {
   return merge(
     prep(roundBox(0.2, 0.06, 0.02)).translate(0, 0.33, 0.142),
@@ -922,6 +965,11 @@ function geometries(): THREE.BufferGeometry[] {
     lowLegGeo(),
     lowFullGeo(),
     cigGeo(), // (bum2)
+    bottleGeo(),
+    shotGeo(),
+    mugGeo(),
+    foodGeo(),
+    smallGeo(),
   ];
   // part default roughness for whatever wasn't set (props: painted / plastic)
   for (const g of GEOS) rough(g, 0.6).computeBoundingSphere();
@@ -1131,6 +1179,37 @@ function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, 
   _t.elements[14] = tz;
   return out.multiplyMatrices(parent, _t);
 }
+
+/** How each held thing (src/hands/proto.ts VESSEL code) is drawn: part, colour, scale of the part. */
+interface HeldLook {
+  part: number;
+  col: THREE.Color;
+  sx: number;
+  sy: number;
+  sz: number;
+}
+const held = (part: number, col: number, sx = 1, sy = 1, sz = 1): HeldLook => ({ part, col: new THREE.Color(col), sx, sy, sz });
+const HELD_CAN = 2;
+/** indexed by the VESSEL wire code (src/hands/proto.ts): append, never reorder */
+const HELD: (HeldLook | undefined)[] = [
+  undefined,
+  held(PART.Cup, 0xffffff), // glass
+  held(PART.Cup, 0xffffff), // can
+  held(PART.Bottle, 0x5a3010), // beer bottle, brown
+  held(PART.Bottle, 0x1f4a2a, 1.25, 1.3, 1.25), // sparkling, big and green
+  held(PART.Shot, 0xd8d4c8), // shot
+  held(PART.Mug, 0xe8e2d6), // mug
+  held(PART.Bottle, 0x9aa3ab, 1.25, 1.05, 1.25), // thermos / flask, brushed steel
+  held(PART.Food, 0xd08a40, 1.5, 0.85, 1.2), // bun / pastry
+  held(PART.Food, 0xb0532e, 2.0, 0.5, 0.5), // makkara
+  held(PART.Food, 0xd9b26a, 0.7, 0.55, 0.7), // a forkful / bite of a meal
+  held(PART.Cig, 0xffffff), // cigarette
+  held(PART.Small, 0xf2f2f0, 0.055, 0.085, 0.022), // cigarette pack
+  held(PART.Small, 0x6f9a6a, 0.075, 0.04, 0.004), // banknote
+  held(PART.Small, 0xb8282c, 0.09, 0.08, 0.09), // wrapped gift
+  held(PART.Small, 0x3d7fd0, 0.086, 0.055, 0.004), // card (lift pass, rental slip)
+  held(PART.Small, 0x1c1c1e, 0.05, 0.045, 0.05), // lump of coal
+];
 
 export class CharacterBatch {
   readonly group = new THREE.Group();
@@ -1404,6 +1483,8 @@ export class CharacterBatch {
           loc(Xm, Em, 0, -FARM - 0.03, -0.04, pose.torsoPitch - pose.shR - elbow, 0, 0, "XYZ");
           this.put(PART.Cup, Xm, WHITE);
         }
+        const hp = pose as HandPose;
+        if (hp.held && !!hp.heldL === L) this.held(hp.held, pose.torsoPitch - (L ? pose.shL : pose.shR) - elbow + (hp.heldTilt ?? 0));
       }
     }
 
@@ -1450,6 +1531,27 @@ export class CharacterBatch {
       this.put(PART.Akja, Xm, look.gear);
     }
     // (pose.counter is drawn by addCounter at a fixed spot: it must not follow the bartender around)
+  }
+
+  /**
+   * A thing in the hand (HandPose.held, src/hands/proto.ts VESSEL), from the forearm frame Em: kept upright like the
+   * cup (pitch = the arm's pitch undone, plus the tilt towards the mouth).
+   */
+  private held(code: number, pitch: number): void {
+    const h = HELD[code];
+    if (!h) return;
+    loc(Xm, Em, 0, -FARM - 0.03, -0.04, pitch, 0, 0, "XYZ");
+    if (h.sx !== 1 || h.sy !== 1 || h.sz !== 1) Xm.scale(_s.set(h.sx, h.sy, h.sz));
+    if (h.part === PART.Cup) {
+      // the cup part carries both a glass and a can: a glass is whichever the look carries (as its usual cup), a
+      // can is always the can
+      const b0 = this.bits;
+      if (code === HELD_CAN) this.bits = (b0 & ~FEAT.GLASS) | FEAT.CAN;
+      this.put(PART.Cup, Xm, WHITE);
+      this.bits = b0;
+      return;
+    }
+    this.put(h.part, Xm, h.col);
   }
 
   /** (xc) A cross-country ski: long and narrow, hinged at the boot toe and kept level with the body frame (the heel

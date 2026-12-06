@@ -1,10 +1,11 @@
 // Frostagram tags and post banners, three players in one room:
 //  - A has muted C (the voice mute list); B has the phone open. C posts: A hears nothing, C nothing about its own
 //    post, B's plain line waits while the phone is open;
-//  - A posts tagging B from the tag row (a number key): C gets the plain line and O opens the post; B closes the
+//  - A posts tagging B from the tag row (Tab, then a number key): C gets the plain line and O opens the post; B closes the
 //    phone and the line naming A comes first, the waiting plain line is dropped, O opens the post with B's tag on it;
 //  - A posts again at once (the server allows it after 30 s): marked quiet, nobody gets a line;
-//  - rows stored without the tag column (the debug fill, with FEED_DEBUG on the dev worker) still load.
+//  - a row inserted without naming the tag column (the debug fill; needs FEED_DEBUG=1 on the dev worker, else a
+//    "NOT CHECKED" line) loads with no tag line. A database from before the column: tests/feedtags-unit.mjs.
 // The feed is one store for all rooms and allows one post per 10 s per IP, so this job runs alone after the pool.
 // SKIP unless the build has `frostatag` on (VITE_FLAGS=frostatag).
 import { chromium } from "playwright";
@@ -142,7 +143,8 @@ try {
   check((await banners(C)).length === cLines, "C: no new line");
   console.log("A2", a2);
 
-  // ---- a row stored without the tag column still loads (needs FEED_DEBUG=1 on the dev worker)
+  // ---- an untagged row written the way the code from before tags wrote it (an INSERT that does not name the tag
+  // column: the debug fill) loads with no tag line. A database from before the column is covered by feedtags-unit.
   const fill = await B.evaluate(async () => {
     const r = await fetch("/api/feed/debug/fill?n=1", { method: "POST", headers: { "x-feed-key": window.__levi.phone.feed.st.key } });
     return r.status;
@@ -155,8 +157,8 @@ try {
       null,
       15000,
     );
-    check(!!old, "a post stored the old way (no tag column value) loads, with no tag line");
-  } else console.log(`old-format row not checked here: the debug fill answered ${fill} (start the worker with --var FEED_DEBUG:1)`);
+    check(!!old, "a row inserted without naming the tag column (the debug fill) loads, with no tag line");
+  } else console.log(`NOT CHECKED: a row inserted without naming the tag column (the debug fill answered ${fill}; start the worker with --var FEED_DEBUG:1)`);
 
   for (const [n, P] of [
     ["A", A],

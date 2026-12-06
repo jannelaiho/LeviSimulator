@@ -38,8 +38,18 @@ import { loadImage } from "./util";
 import { TOUCH } from "../ui/device"; // (mobile)
 import { BUDGET } from "../render/budget"; // (mobile)
 import { collideDyn, dynClimbShapes, setSolidSink } from "./thinSolids"; // (solid2) (climb) dynClimbShapes
+import type { ClimbShape } from "../sim/climbShape";
+import type { RoofInfo } from "./roofs";
 
 const BASE = "/world/";
+
+/** Solids a feature adds once the world has loaded (src/roofstairs): World.collide and World.climbShapes ask them too. */
+export interface ExtraSolids {
+  /** Push pos out, as World.collide (feetY: on foot; minPost > 0: the camera's probe). True if it moved. */
+  collide(pos: { x: number; z: number }, r: number, feetY: number | undefined, minPost: number): boolean;
+  /** Append the climbable shapes near (x, z) to out from index n; returns the new count. */
+  climbShapes(x: number, z: number, r: number, out: ClimbShape[], n: number): number;
+}
 
 async function fetchJson<T>(name: string): Promise<T> {
   const r = await fetch(BASE + name);
@@ -81,6 +91,10 @@ export interface WorldInternals {
   };
   /** Ground that things placed by rule leave empty: doors and the way out of them, the queue at counters */
   keepClear: KeepClear;
+  /** Each building's drawn roof by building id (filled only while ROOFSTAIRS_ENABLED) */
+  roofs: ReadonlyMap<string, RoofInfo>;
+  /** Register solids added after load (see ExtraSolids) */
+  addSolids(solids: ExtraSolids): void;
   /** (tracks) GPU terrain inputs + CPU surface masks, for snow decals and snow depth (src/fx/tracks.ts, src/fx/snowDepth.ts) */
   ground: {
     hf: Heightfield;
@@ -197,6 +211,7 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
   const sky = new Sky(scene);
   if (TOURS_ENABLED) lightSources.push(...tourLights(features, (x, z) => hf.heightAt(x, z))); // (tours)
   const pool = new LightPool(scene, lightSources, 8);
+  const extras: ExtraSolids[] = [];
 
   // nearest-first lookups
   const venueNear = (x: number, z: number, maxDist: number): VenueData | null => {
@@ -290,6 +305,11 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
         queries.collide(pos, radius, feetY); // pushed into a wall: the wall wins
         hit = true;
       }
+      for (let i = 0; i < extras.length && radius <= 3; i++)
+        if (extras[i].collide(pos, radius, feetY, minPost ?? 0)) {
+          queries.collide(pos, radius, feetY);
+          hit = true;
+        }
       return hit;
     },
     snowBankAt: (x, z) => {
@@ -297,8 +317,14 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
       const d = bankField.depthAt(x, z);
       return d > 0 ? Math.max(0, d - roads.deck.at(x, z)) : 0; // (roadfeet) above heightAt, which has the road deck in it
     },
-    climbShapes: (x, z, r, out) => dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b)), // (climb) + event props
+    climbShapes: (x, z, r, out) => {
+      let n = dynClimbShapes(x, z, r, out, queries.climbShapes(x, z, r, out), (a, b) => hf.heightAt(a, b));
+      for (let i = 0; i < extras.length; i++) n = extras[i].climbShapes(x, z, r, out, n);
+      return n;
+    },
     keepClear,
+    roofs: town.roofInfo,
+    addSolids: (solids) => void extras.push(solids),
     snowBanks: bankField, // (banks) debug
     xcTracks: xcTracks ?? undefined, // (xc) debug
     placement: {

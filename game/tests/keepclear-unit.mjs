@@ -1,0 +1,194 @@
+// Node unit checks for the ground kept clear in front of doors and counters (src/world/keepClear.ts): the zone
+// shapes, then the whole world built from public/world as the game builds it at load (town, props, rental huts,
+// the season's decorations), with no parked car in front of a door and no decoration in front of a door or counter.
+//   node tests/keepclear-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency). The world
+// modules draw into canvases while they build; a do-nothing canvas stands in, since only placement is checked.
+import { build } from "esbuild";
+import { readFileSync } from "node:fs";
+
+const ROOT = new URL("..", import.meta.url).pathname;
+
+const ctx2d = () =>
+  new Proxy(
+    {},
+    {
+      get(t, k) {
+        if (k in t) return t[k];
+        if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+        if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+        if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+        return () => {};
+      },
+      set(t, k, v) {
+        t[k] = v;
+        return true;
+      },
+    },
+  );
+const noop = () => {};
+globalThis.document = {
+  createElement: (n) =>
+    n === "canvas"
+      ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+      : { style: {}, appendChild: noop, addEventListener: noop },
+  querySelector: () => null,
+  body: { appendChild: noop },
+  addEventListener: noop,
+};
+globalThis.window = globalThis;
+globalThis.addEventListener = noop;
+globalThis.removeEventListener = noop;
+globalThis.requestAnimationFrame = () => 0;
+Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+globalThis.location = { search: "", href: "http://localhost/" };
+globalThis.screen = { width: 1920, height: 1080 };
+globalThis.localStorage = { getItem: () => null, setItem: noop };
+globalThis.matchMedia = () => ({ matches: false });
+globalThis.Image = class {};
+
+const out = await build({
+  stdin: {
+    contents: `
+export { Heightfield, buildTerrain } from "./src/world/terrain.ts";
+export { WorldQueries } from "./src/world/queries.ts";
+export { GlowMap } from "./src/world/lights.ts";
+export { Town } from "./src/world/town.ts";
+export { XcTracks } from "./src/world/xcTracks.ts";
+export { Props } from "./src/world/props.ts";
+export { setSolidSink } from "./src/world/thinSolids.ts";
+export { KeepClear } from "./src/world/keepClear.ts";
+export { buildPlaces } from "./src/events/places.ts";
+export { placeHuts } from "./src/player/skiHire.ts";
+export { seasonSpots } from "./src/season/mount.ts";
+export { default as seasonFeature } from "./src/season/season.feature.ts";
+export { XC_ENABLED, YARDS_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+`,
+    resolveDir: ROOT,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { KeepClear } = M;
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+// ---- the zones
+{
+  const k = new KeepClear();
+  // a venue door on a wall facing +x
+  k.door({ x: 0, z: 0, nx: 1, nz: 0, venue: { name: "Bar" } });
+  ok(k.hit(1, 0, 0.1), "right in front of a venue door is kept clear");
+  ok(k.hit(5.5, 1.5, 0.1), "the way out of a venue door is kept clear 5.5 m out");
+  ok(!k.hit(5.5, 3, 0.4), "beside the way out is free");
+  ok(!k.hit(-4, 0, 0.5), "behind the wall, past the door circle, is free");
+  ok(k.hit(-0.5, 2.8, 0.1), "along the wall within 3 m of the door is kept clear");
+  // a car parked across the way out, its middle 2.5 m to the side: its body still blocks it
+  ok(k.hitBox(4, 3.2, 0, 1.0, 2.4), "a car whose body crosses the way out hits");
+  ok(!k.hitBox(4, 5.6, 0, 1.0, 2.4), "a car beside the way out does not");
+  const d = new KeepClear();
+  d.door({ x: 0, z: 0, nx: 0, nz: 1 });
+  ok(d.hit(0, 2.5, 0.1) && !d.hit(0, 4.5, 0.1) && !d.hit(2.6, 0, 0.1), "an ordinary door keeps a smaller patch");
+  const c = new KeepClear();
+  // a counter facing +z, 1.5 m ahead of the hut centre, 2.2 m either side
+  c.counter(10, 10, 0, 1.5, 2.2);
+  ok(c.hit(10, 14, 0.5) && c.hit(11.8, 12, 0.1), "the queue in front of a counter is kept clear");
+  ok(!c.hit(10, 18.5, 0.5) && !c.hit(13.5, 13, 0.4), "past the queue and beside it is free");
+  ok(c.count === 1 && d.count === 2 && k.count === 2, "a door is two zones, a counter one");
+}
+
+// ---- the whole world, built as world/index.ts and main.ts build it
+{
+  const W = ROOT + "public/world/";
+  const meta = JSON.parse(readFileSync(W + "meta.json", "utf8"));
+  const f = JSON.parse(readFileSync(W + "features.json", "utf8"));
+  const hb = readFileSync(W + meta.heightFile);
+  const hf = new M.Heightfield(meta, hb.buffer.slice(hb.byteOffset, hb.byteOffset + hb.byteLength));
+  const terrain = M.buildTerrain(hf, { image: {} }, 2);
+  const q = new M.WorldQueries(f, meta.size / 2);
+  q.groundAt = (x, z) => hf.heightAt(x, z);
+  M.setSolidSink((x, z, r) => q.addCircle(x, z, r));
+  const glow = new M.GlowMap(meta.size / 2, 8);
+  const lights = [];
+  const info = console.info;
+  console.info = noop;
+  const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
+  if (M.XC_ENABLED) {
+    const xc = new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex);
+    for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)
+      l[i + 3] > 0 ? q.addBox(l[i], l[i + 1], l[i + 2], l[i + 3], l[i + 4]) : q.addCircle(l[i], l[i + 1], l[i + 2]);
+  }
+  const keepClear = new KeepClear();
+  keepClear.doors(town.doors, f.venues);
+  const doorZones = keepClear.count;
+  const props = new M.Props(hf, f, q, town, glow, lights, terrain.uniforms, keepClear);
+  if (M.YARDS_ENABLED) props.finishOpenYards();
+  const world = {
+    meta,
+    features: f,
+    stats: { square: props.square },
+    heightAt: (x, z) => hf.heightAt(x, z),
+    normalAt: (x, z, o) => hf.normalAt(x, z, o),
+    pisteAt: (x, z) => q.pisteAt(x, z),
+    isOnRoad: (x, z) => q.isOnRoad(x, z),
+    collide: (p, r, fy) => q.collide(p, r, fy),
+    placement: {
+      occHit: (x, z, r) => props.occ.hit(x, z, r),
+      obstacleNear: (x, z, r) => q.obstacleNear(x, z, r),
+      nearBuilding: (x, z, m) => q.nearBuilding(x, z, m),
+      roadEdge: (x, z) => q.nearestRoad(x, z)?.edge ?? Number.POSITIVE_INFINITY,
+      addBox: (x, z, hw, hd, yaw, h, ck) => q.addBox(x, z, hw, hd, yaw, h, ck),
+    },
+    keepClear,
+  };
+  const places = M.buildPlaces(world);
+  const huts = M.placeHuts(world);
+  const season = M.seasonSpots(world, places);
+  console.info = info;
+
+  ok(M.seasonFeature.after.includes("skiHire"), "the season's decorations are placed after the rental huts");
+  ok(town.doors.some((d) => d.venue) && doorZones >= 2 * town.doors.length, `every door keeps its ground clear (${town.doors.length} doors)`);
+
+  // parked cars: the drawn body (about 2 x 4.9 m) clear of every door's zone
+  const doors = new KeepClear();
+  doors.doors(town.doors, f.venues);
+  const cars = props.takeables().filter((t) => t.kind === "car" || t.kind === "van" || t.kind === "pickup" || t.kind === "mound");
+  const atDoor = cars.filter((t) => doors.hitBox(t.x, t.z, t.yaw, 1.0, 2.45));
+  ok(cars.length > 500, `parked cars are placed (${cars.length})`);
+  ok(atDoor.length === 0, `no parked car in front of a door${atDoor.length ? `: ids ${atDoor.map((t) => t.id).join(", ")}` : ""}`);
+  const tk = props.takeables();
+  ok(
+    tk.every((t, i) => t && t.id === i),
+    `takeable ids run 0..${tk.length - 1} with no gap (a car moved from a door keeps its id)`,
+  );
+  ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
+
+  // the season: every spruce, deckchair, stall and the stand off doors, counters (huts, booths, stalls) and each other's fronts
+  ok(huts.length >= 4, `rental huts placed (${huts.length})`);
+  const own = new KeepClear();
+  own.doors(town.doors, f.venues);
+  for (const h of huts) own.counter(h.x, h.z, h.yaw, 1.5, 2.2);
+  const inZone = (list, r, k = keepClear) => list.filter(([x, z]) => k.hit(x, z, r));
+  ok(season.trees.length >= 20, `Christmas trees placed (${season.trees.length})`);
+  ok(inZone(season.trees, 1.5).length === 0, "no Christmas tree in front of a door or a counter");
+  ok(inZone(season.trees, 1.5, own).length === 0, "no Christmas tree at a rental hut's counter");
+  ok(inZone(season.chairs, 0.6).length === 0, "no deckchair in front of a door or a counter");
+  ok(inZone(season.stalls, 1.7, own).length === 0, "no market stall in front of a door or a rental hut");
+  ok(!own.hit(season.stand[0], season.stand[1], 1.4), "the fireworks stand is not in front of a door or a rental hut");
+  ok(
+    huts.every((h) => !doors.hit(h.x, h.z, 3)),
+    "no rental hut in front of a door",
+  );
+}
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

@@ -4,7 +4,6 @@
  * old saves lack it). The poliisi take both back at a booking. Plain sim code: no three.js, no DOM.
  */
 import type { StolenSkis } from "./driveTypes";
-import { toast } from "./state";
 import type { SimState } from "./types";
 
 type WithCarried = SimState & { skirob?: { carried: StolenSkis | null } };
@@ -16,13 +15,16 @@ export function setCarried(s: SimState, m: StolenSkis | null): void {
   ((s as WithCarried).skirob ??= { carried: null }).carried = m;
 }
 
-/** Booked by the poliisi: every stolen pair goes back to its owner (a rack's pair to its rack). True if any did. */
-export function confiscateStolenSkis(s: SimState): boolean {
+/**
+ * Booked by the poliisi: every stolen pair goes back to its owner (a rack's pair to its rack). Returns the sentence
+ * for the booking's toast, or null when there was nothing to take.
+ */
+export function confiscateStolenSkis(s: SimState): string | null {
   const carried = carriedOf(s);
   const d = s.drive;
   const worn = d?.skis ?? null;
   const one = worn ?? carried;
-  if (!one) return false;
+  if (!one) return null;
   if (carried) setCarried(s, null);
   if (d && worn) {
     d.taken = d.taken.filter((q) => q !== worn.itemId);
@@ -32,6 +34,5 @@ export function confiscateStolenSkis(s: SimState): boolean {
     if (s.player.mode === "ski") s.player.mode = "walk";
   }
   const what = carried && worn ? `the ${worn.label} and the ${carried.label}` : `the ${one.label}`;
-  toast(s, `They take ${what} too. "These go back to their owner. Rental skis are not a finders-keepers thing."`, "bad");
-  return true;
+  return `They take ${what} too. "These go back to their owner. Rental skis are not a finders-keepers thing."`;
 }

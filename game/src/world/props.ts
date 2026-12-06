@@ -47,8 +47,11 @@ const BANK_RANGE = 850;
 /** Low graphics: the open-area dressing's props (src/world/openYards; not its snow banks) draw in their own smaller
  * chunks and only this near (m), so they cost little beyond the street you are in. Drawing only: what it places is
  * the same on every tier. */
-const YARD_CHUNK = 100;
-const YARD_RANGE_LOW = 70;
+export const YARD_CHUNK = 60;
+export const YARD_RANGE_LOW = 70;
+/** A chunk shows while the camera is this near its centre (m): YARD_RANGE_LOW plus the chunk's half-diagonal, so
+ * everything within YARD_RANGE_LOW of the camera is drawn wherever the camera stands in a chunk. */
+export const YARD_SHOW_LOW = YARD_RANGE_LOW + YARD_CHUNK * Math.SQRT1_2;
 const SNOW = C("#eef3fa");
 const SNOW2 = C("#dfe7f1");
 const WOOD = C("#5e4230");
@@ -2706,7 +2709,7 @@ export class Props {
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;
         this.group.add(mesh);
-        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : range === YARD_RANGE_LOW ? 3 : 0);
+        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : range === YARD_SHOW_LOW ? 3 : 0);
         let c = chunks.get(key);
         if (!c) {
           const [cx, cz] = set.centre(k);
@@ -2718,7 +2721,7 @@ export class Props {
     add(this.solid, solidMat, "props-near", 0, NEAR_RANGE);
     add(this.far, solidMat, "props-far");
     add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
-    if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_RANGE_LOW);
+    if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_SHOW_LOW);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
     add(this.mapB, this.mapMat, "slope-maps", 0, NEAR_RANGE); // (slopemap)
     add(this.pinB, this.pinMat, "slope-map-pins", 0, NEAR_RANGE); // (slopemap)

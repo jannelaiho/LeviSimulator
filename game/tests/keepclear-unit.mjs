@@ -67,7 +67,8 @@ export { XcTracks, LIFT as XC_LIFT } from "./src/world/xcTracks.ts";
 export { Yards } from "./src/world/yards.ts";
 export { RoadSurface } from "./src/world/roads.ts";
 export { SlopeJumps } from "./src/world/slopeJumps.ts";
-export { Props } from "./src/world/props.ts";
+export { Props, YARD_CHUNK, YARD_RANGE_LOW, YARD_SHOW_LOW } from "./src/world/props.ts";
+export { Chunked } from "./src/world/mesh.ts";
 export { setSolidSink, collideDyn } from "./src/world/thinSolids.ts";
 export { KeepClear } from "./src/world/keepClear.ts";
 export { buildPlaces } from "./src/events/places.ts";
@@ -144,6 +145,30 @@ const ok = (c, m) => {
   ok(c.hit(10, 14, 0.5) && c.hit(11.8, 12, 0.1), "the queue in front of a counter is kept clear");
   ok(!c.hit(10, 18.5, 0.5) && !c.hit(13.5, 13, 0.4), "past the queue and beside it is free");
   ok(c.count === 1 && d.count === 2 && k.count === 2, "a door is two zones, a counter one");
+}
+
+// ---- low graphics: the open-area dressing draws in chunks shown while the camera is within YARD_SHOW_LOW of their
+// centre (props.ts update()). Anything within YARD_RANGE_LOW of the camera must be in a shown chunk, wherever the
+// camera stands in its own chunk (a corner is the worst case).
+{
+  const set = new M.Chunked(M.YARD_CHUNK, 4000);
+  let worst = 0;
+  for (let i = 0; i <= 20; i++)
+    for (let j = 0; j <= 20; j++) {
+      const cx = 1000 + (i / 20) * M.YARD_CHUNK,
+        cz = -500 + (j / 20) * M.YARD_CHUNK;
+      for (let a = 0; a < 64; a++)
+        for (const d of [0, 0.5 * M.YARD_RANGE_LOW, M.YARD_RANGE_LOW - 0.01]) {
+          const x = cx + Math.cos((a / 64) * Math.PI * 2) * d,
+            z = cz + Math.sin((a / 64) * Math.PI * 2) * d;
+          const [kx, kz] = set.centre(set.key(x, z));
+          worst = Math.max(worst, Math.hypot(kx - cx, kz - cz));
+        }
+    }
+  ok(
+    worst < M.YARD_SHOW_LOW,
+    `low graphics: everything within ${M.YARD_RANGE_LOW} m of the camera is in a shown yard chunk (farthest centre ${worst.toFixed(1)} m, shown to ${M.YARD_SHOW_LOW.toFixed(1)} m)`,
+  );
 }
 
 // ---- the forest mask, decoded from its bytes (no canvas): the same pixels as an independent decode with node:zlib

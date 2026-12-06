@@ -1,5 +1,6 @@
 // The choice wheel by key and by touch: a quest giver's pitch goes on the prompt line, the wheel offers Accept or
-// Not now, a blocked Accept is answered on the prompt line, and accepting starts the quest.
+// Not now, a blocked Accept is answered on the prompt line, and accepting starts the quest; a bar's counter is a
+// wheel of groups, a drink bought by key and by touch and the same again, greyed out when the money runs short.
 import { chromium, devices } from "playwright";
 import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, waitTitle, startNew, skipIntro, BASE, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
@@ -17,6 +18,31 @@ const toGiver = async (P, id) => {
   await until(P, (g) => Math.hypot(window.__levi.state.player.x - g.x - 2, window.__levi.state.player.z - g.z - 0.5) < 0.5, g, 10000);
   await sleep(1200); // the E prompt settles on the giver
 };
+/** into a bar with a walk-in interior, standing at its counter */
+const toBar = async (P) => {
+  const v = await P.evaluate(() => {
+    const L = window.__levi;
+    const v = L.world.features.venues.find((q) => q.kind === "bar" && L.interiors.entry(q.id));
+    return v && { id: v.id, door: v.door };
+  });
+  if (!v) return false;
+  await P.evaluate((v) => window.__levi.commands.push({ type: "teleport", x: v.door[0], z: v.door[1] }), v);
+  await until(P, (v) => Math.hypot(window.__levi.state.player.x - v.door[0], window.__levi.state.player.z - v.door[1]) < 4, v, 5000);
+  await P.evaluate((id) => window.__levi.interiors.requestEnter(id), v.id);
+  const inside = await until(P, (id) => window.__levi.state.interior?.id === id && window.__levi.state.player.mode === "inside", v.id, 15000);
+  await P.evaluate(() => {
+    const L = window.__levi;
+    const it = L.state.interior;
+    const pt = L.interiors.layout(it.id).points.find((p) => p.kind === "bar");
+    it.x = pt.x;
+    it.z = pt.z;
+    L.state.stats.money = 100;
+    L.state.time = Math.floor(L.state.time / 1440) * 1440 + 13 * 60; // before happy hour: list prices
+  });
+  return !!inside;
+};
+/** money after the sim has run a purchase (or the same after `ms`) */
+const moneyAfter = (P, m0, ms = 3000) => until(P, (m0) => window.__levi.state.stats.money < m0 && window.__levi.state.stats.money, m0, ms);
 const questOn = (P, id) => P.evaluate((id) => (window.__levi.state.quests?.active ?? []).some((r) => r.id === id), id);
 try {
   // ---------------------------------------------------------------- desktop, by key
@@ -72,6 +98,48 @@ try {
     await until(P, () => window.__levi.choice.info.open, null, 3000);
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "E with nothing highlighted leaves");
+
+    // ---- a long counter: the bar's wheel of groups, a purchase by key and the same again
+    check(await toBar(P), "desktop: in a bar, at the counter");
+    let bar = null;
+    for (let k = 0; k < 8 && !bar; k++) {
+      await P.keyboard.press("KeyE");
+      bar = await until(
+        P,
+        () => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes("group:shot") && window.__levi.choice.info,
+        null,
+        1000,
+      );
+    }
+    check(!!bar && bar.labels.length <= 10, `E opens the bar's wheel of groups: ${JSON.stringify(bar?.labels)}`);
+    check(
+      !!bar && /€\d+/.test(bar.subs[bar.ids.indexOf("group:shot")] ?? ""),
+      `a group's slot says what it costs (${bar?.subs[bar?.ids.indexOf("group:shot")]})`,
+    );
+    await shot(P, "bar-groups");
+    await P.keyboard.press(`Digit${bar.ids.indexOf("group:shot") + 1}`);
+    const shots = await until(P, () => window.__levi.choice.info.group === "shot" && window.__levi.choice.info, null, 2000);
+    const k = shots ? shots.ids.indexOf("kossu") : -1;
+    check(k >= 0, `the number key opens Shots: ${JSON.stringify(shots?.labels)} ${JSON.stringify(shots?.subs)}`);
+    await shot(P, "bar-shots");
+    const price = Number(/€(\d+)/.exec(shots.subs[k])?.[1]);
+    const m0 = await P.evaluate(() => window.__levi.state.stats.money);
+    await P.keyboard.press(`Digit${k + 1}`);
+    const m1 = await moneyAfter(P, m0);
+    check(m1 === m0 - price, `a kossu by key: €${m0} → €${m1} (€${price} on the wheel)`);
+    check((await info(P)).open && (await info(P)).group === "shot", "the wheel stays open in Shots after the purchase");
+    await P.keyboard.press(`Digit${k + 1}`);
+    const m2 = await moneyAfter(P, m1);
+    check(m2 === m1 - price, `the same again: €${m1} → €${m2}`);
+    await P.evaluate((p) => (window.__levi.state.stats.money = p - 1), price);
+    check(!!(await until(P, (k) => window.__levi.choice.info.off[k], k, 2000)), "short of money: the kossu is greyed out");
+    const m3 = await P.evaluate(() => window.__levi.state.stats.money);
+    await P.keyboard.press(`Digit${k + 1}`);
+    await sleep(500);
+    check((await P.evaluate(() => window.__levi.state.stats.money)) === m3, "and choosing it buys nothing");
+    await P.keyboard.press("Escape");
+    await P.keyboard.press("Escape");
+    check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc twice: back to the groups, then away from the counter");
     checkNoErrors("choicewheel desktop", P);
     await ctx.close();
   }
@@ -131,6 +199,50 @@ try {
     await tap(0); // Accept
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "touch: Accept closes the wheel");
     check(await questOn(P, "black_run"), "touch: the quest is accepted");
+
+    // ---- the bar by touch: tap a group, tap a drink twice, tap the hub to go back, × to leave
+    check(await toBar(P), "touch: in a bar, at the counter");
+    let bar = null;
+    for (let k = 0; k < 8 && !bar; k++) {
+      await P.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "KeyE", bubbles: true })));
+      await P.evaluate(() => document.dispatchEvent(new KeyboardEvent("keyup", { code: "KeyE", bubbles: true })));
+      bar = await until(
+        P,
+        () => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes("group:shot") && window.__levi.choice.info,
+        null,
+        1000,
+      );
+    }
+    check(!!bar, "touch: the bar's wheel of groups is open");
+    await tap(bar.ids.indexOf("group:shot"));
+    const shots = await until(P, () => window.__levi.choice.info.group === "shot" && window.__levi.choice.info, null, 2000);
+    const k = shots ? shots.ids.indexOf("kossu") : -1;
+    check(k >= 0, "touch: tapping Shots opens it");
+    await shot(P, "bar-shots-touch");
+    const price = Number(/€(\d+)/.exec(shots.subs[k])?.[1]);
+    const m0 = await P.evaluate(() => window.__levi.state.stats.money);
+    await tap(k);
+    const m1 = await moneyAfter(P, m0);
+    await tap(k);
+    const m2 = await moneyAfter(P, m1 || m0);
+    check(m1 === m0 - price && m2 === m1 - price, `touch: two kossus, one tap each (€${m0} → €${m1} → €${m2})`);
+    await tap(-1);
+    check(
+      !!(await until(P, () => window.__levi.choice.info.open && window.__levi.choice.info.group === null, null, 2000)),
+      "touch: the hub goes back to the groups",
+    );
+    const x = await P.evaluate(() => {
+      const b = document.querySelector(".tc-x");
+      const r = b?.getBoundingClientRect();
+      return r && r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    });
+    check(!!x, "touch: the × is there while the wheel is open");
+    if (x) {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x.x, y: x.y, radiusX: 8, radiusY: 8, force: 1 }] });
+      await sleep(80);
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "touch: × leaves the counter");
+    }
     checkNoErrors("choicewheel touch", P);
     await ctx.close();
   }

@@ -5,6 +5,7 @@
 //    (only `typ relay` candidates, raddr blanked, no address in c=): checked on the raw WebSocket traffic;
 //  - every RTCPeerConnection is created with iceTransportPolicy "relay";
 //  - the speaking mark over a name tag, from a simulated received level: not for a click, no flicker in a pause;
+//  - open mic: T or a click on the chip mutes and unmutes it, and nothing is sent while muted;
 //  - push-to-talk lights the "mic live" chip; with a TURN server the media path connects, B hears A and sees the mark;
 //  - a muted player gets no connection and no audio element; voice off stops the microphone (track "ended")
 //    and the server refuses signalling to that player.
@@ -143,6 +144,62 @@ try {
   }
   const on = await Promise.all([A, B].map((P) => until(P, () => window.__mics.length === 1 && window.__leviVoice.isTalker, null, 10000)));
   check(on[0] && on[1], "first T press: one microphone each (requested only now), both talkers");
+
+  // open mic on A: T and a click on the chip mute and unmute it; muted, nothing is sent; the same microphone throughout.
+  // A simulated level of A's own microphone stands in for speech (the fake device's short beeps barely pass the attack)
+  await A.evaluate(() => window.__leviVoice.setMode("open"));
+  const chipIs = (want) => until(A, (w) => (document.querySelector(".vc-chip.show span")?.textContent === w ? true : null), want, 3000);
+  await A.evaluate(() => window.__leviVoice.simulateMicLevel(0));
+  check(!!(await chipIs("Mic open · T mutes")), "open mic, quiet: the chip says Mic open · T mutes");
+  await A.evaluate(() => window.__leviVoice.simulateMicLevel(0.05));
+  const openSent = await until(A, () => (window.__leviVoice.transmitting && document.querySelector(".vc-chip.live") ? true : null), null, 3000);
+  check(!!openSent && !!(await chipIs("Mic live · T mutes")), "open mic, speaking: sent, the chip says Mic live · T mutes");
+  await A.keyboard.down("KeyT");
+  await A.keyboard.down("KeyT"); // a key repeat must not toggle again
+  await A.keyboard.up("KeyT");
+  const muted = await until(
+    A,
+    () => {
+      const c = document.querySelector(".vc-chip.show.muted");
+      return c?.querySelector("span").textContent === "Mic muted · T" && c.getAttribute("aria-pressed") === "true" && window.__leviVoice.openMuted
+        ? true
+        : null;
+    },
+    null,
+    2000,
+  );
+  check(!!muted, "open mic: T (with a key repeat) mutes it once: the chip says Mic muted · T");
+  const silentMuted = await A.evaluate(async () => {
+    const v = window.__leviVoice;
+    let sent = 0;
+    const end = performance.now() + 1500;
+    while (performance.now() < end) {
+      await new Promise((r) => requestAnimationFrame(r));
+      if (v.transmitting || [...v.peers.values()].some((p) => p.sending) || document.querySelector(".vc-chip.live")) sent++;
+    }
+    return { sent, mics: window.__mics.length, live: window.__mics[0].getTracks().every((t) => t.readyState === "live") };
+  });
+  check(silentMuted.sent === 0, `open mic muted: nothing sent for 1.5 s of speech (${silentMuted.sent} frames)`);
+  check(silentMuted.mics === 1 && silentMuted.live, "open mic muted: the microphone stays open (no new prompt)");
+  await shot(A, "open-mic-muted");
+  const focusBefore = await A.evaluate(() => document.activeElement?.tagName);
+  await A.click(".vc-chip");
+  const unmuted = await until(A, () => (!window.__leviVoice.openMuted && window.__leviVoice.transmitting ? true : null), null, 2000);
+  check(!!unmuted && !!(await chipIs("Mic live · T mutes")), "open mic: a click on the chip unmutes it, and the speech is sent again");
+  const afterClick = await A.evaluate(() => ({ focus: document.activeElement?.tagName, lock: !!document.pointerLockElement }));
+  check(afterClick.focus === focusBefore && !afterClick.lock, `the chip click takes neither focus nor the pointer (${afterClick.focus})`);
+  await A.click(".vc-chip");
+  const clickMuted = await until(A, () => (window.__leviVoice.openMuted && document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
+  check(!!clickMuted, "open mic: a click on the chip mutes it");
+  await A.keyboard.press("KeyT");
+  const tUnmuted = await until(A, () => (!window.__leviVoice.openMuted && !document.querySelector(".vc-chip.muted") ? true : null), null, 2000);
+  check(!!tUnmuted, "open mic: T unmutes it");
+  await A.evaluate(() => {
+    window.__leviVoice.simulateMicLevel(null);
+    return window.__leviVoice.setMode("ptt");
+  });
+  const pttBack = await until(A, () => (document.querySelector(".vc-chip.show span")?.textContent === "Mic · hold T" ? true : null), null, 2000);
+  check(!!pttBack, "back to push-to-talk: the chip says Mic · hold T");
 
   // far: no signalling at all
   await sleep(3000);

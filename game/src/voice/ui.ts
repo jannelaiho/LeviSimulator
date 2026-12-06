@@ -1,11 +1,13 @@
 /**
  * (voice) The voice chat UI: a block in the Sound & settings panel (voice on / off, mode, microphone, nearby voices
  * with mute) and the one HUD element: a small mic chip next to the speaker button, shown while the microphone is
- * open, that glows "LIVE" while it is transmitting. (voice2) No opt-in dialog: everyone listens by default and the
- * browser's own permission prompt appears the first time the player tries to speak.
+ * open, that glows "LIVE" while it is transmitting. With open mic a click or tap on the chip (or T) mutes it.
+ * (voice2) No opt-in dialog: everyone listens by default and the browser's own permission prompt appears the
+ * first time the player tries to speak.
  */
 import type { VoiceMode, VoiceSystem } from "./index";
 import { TOUCH } from "../ui/device"; // (voice2) touch talks with the TALK pill (src/ui/touchModes.ts)
+import { micChip, micChipText, micChipToggles, type MicChip } from "./proto";
 
 export interface VoiceUi {
   refresh(): void;
@@ -28,8 +30,12 @@ const CSS = `
   font:400 13px/1.3 var(--f-body);opacity:0;transition:opacity .25s;pointer-events:none}
 .vc-hint.show{opacity:1}
 .vc-chip i{width:8px;height:8px;border-radius:50%;background:var(--muted,#888)}
+.vc-chip.tog{pointer-events:auto;cursor:pointer;opacity:.75}
 .vc-chip.live{opacity:1}
 .vc-chip.live i{background:#e5383b;box-shadow:0 0 6px #e5383b}
+.vc-chip.muted{opacity:1;background:var(--sign);color:var(--ink)}
+.vc-chip.muted i{background:transparent;border:2px solid var(--ink);width:6px;height:6px}
+html.tc-cov .vc-chip.tog,html.tc-menu-open .vc-chip.tog,.vc-chip.tog.cov{pointer-events:none}
 `;
 
 const STATUS: Record<string, string> = {
@@ -53,6 +59,15 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   chip.className = "vc-chip";
   chip.innerHTML = `<i></i><span>Mic</span>`;
   document.body.append(chip);
+  // a click or tap mutes the open mic; it must not take the keyboard focus or reach the game underneath
+  chip.addEventListener("pointerdown", (e) => (e.preventDefault(), e.stopPropagation()));
+  chip.addEventListener("mousedown", (e) => (e.preventDefault(), e.stopPropagation()));
+  chip.addEventListener("touchstart", (e) => e.stopPropagation(), { passive: true });
+  chip.addEventListener("click", (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (chip.classList.contains("tog") && !chip.classList.contains("cov")) v.toggleOpenMute();
+  });
   const chipText = chip.querySelector("span")!;
 
   const box = document.createElement("div");
@@ -121,7 +136,9 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   document.body.append(hintEl);
   let hinted = false;
   let shown = false,
-    liveNow = false;
+    liveNow = false,
+    covNow = false,
+    kindNow: MicChip | "" = "";
   return {
     hint(text) {
       if (hinted) return; // one line per session is enough
@@ -142,19 +159,22 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         liveNow = on;
         chip.classList.toggle("live", on);
       }
-      const k = TOUCH ? "Talk" : "T";
-      const txt = !v.canTalk
-        ? "Listening"
-        : v.meetOpenHere && v.isTalker
-          ? on
-            ? `Room mic live · ${k} mutes`
-            : `Room mic muted · ${k}` /* (meetroom) */
-          : on
-            ? "Mic live"
-            : v.settings.mode === "ptt" && !TOUCH
-              ? "Mic · hold T"
-              : "Mic";
-      if (chipText.textContent !== txt) chipText.textContent = txt;
+      const cov = v.covered;
+      if (cov !== covNow) chip.classList.toggle("cov", (covNow = cov));
+      const kind = micChip(v.canTalk, v.meetOpenHere && v.isTalker, v.settings.mode, v.openMuted, on);
+      if (kind === kindNow) return;
+      kindNow = kind;
+      chipText.textContent = micChipText(kind, TOUCH);
+      const tog = micChipToggles(kind);
+      chip.classList.toggle("tog", tog);
+      chip.classList.toggle("muted", kind === "open-muted");
+      if (tog) {
+        chip.setAttribute("role", "button");
+        chip.setAttribute("aria-pressed", kind === "open-muted" ? "true" : "false");
+      } else {
+        chip.removeAttribute("role");
+        chip.removeAttribute("aria-pressed");
+      }
     },
   };
 }

@@ -66,7 +66,9 @@ ONLY="things|bus" npm run test:e2e -- http://127.0.0.1:8787
 `VITE_FLAGS` takes flag names (the constant without `_ENABLED`, in lower case), `-name` turns one off, and an
 unknown name fails the build. The build prints `VITE_FLAGS overrides: …` and the game logs
 `[flags] built with VITE_FLAGS=…` in the console. Overrides reach the client only; the local Worker runs the
-defaults. On the dev server (`npm run dev`, never for these tests) `?flags=things,-voice` does the same per page
+defaults. So an override build does not cover the server half of these flags: `join`, `achievements` and `daily`
+(which leaderboards the Worker accepts, `src/scores/boards.ts`; e.g. the torch descent's `event.torch` board) and
+`voice` (whether the Worker relays voice). On the dev server (`npm run dev`, never for these tests) `?flags=things,-voice` does the same per page
 load. A plain `npm run build` ignores both.
 
 ## Sharing a machine

@@ -12,6 +12,7 @@ const out = await build({
       `export * from "./src/hands/timing.ts";`,
       `export * from "./src/hands/proto.ts";`,
       `export { handPose, clearHeld } from "./src/hands/pose.ts";`,
+      `export { startNpcHand, stepNpcHands, npcHandPose, npcHandCount } from "./src/hands/npcActs.ts";`,
       `export { validQuest } from "./src/net/protocol.ts";`,
       `export { ITEMS } from "./src/sim/items.ts";`,
       `export { POCKET } from "./src/loot/defs.ts";`,
@@ -29,6 +30,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { vesselOf, consumeKind, actDur, heldAt, canPlay, roomBusy, roomSide, drinkTilt, newAct, ActQueue, RELEASE_AT, GRIP_AT, GIVE_S, TAKE_S } = M;
+const { startNpcHand, stepNpcHands, npcHandPose, npcHandCount } = M;
 const { VESSEL, ACT, HANDS_QID, validHands, handsToWire, handsFromWire, handPose, validQuest, ITEMS, POCKET, GiveNet, noteHand, HAND_RING } = M;
 
 let bad = 0;
@@ -124,8 +126,9 @@ const shotTip = drinkTilt(VESSEL.shot, tiltOut).tilt;
 ok(drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt, "drink tilt fills the caller's object (no allocation per frame); a shot tips further than a mug");
 
 // ---------------------------------------------------------------- poses
+const base0 = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0, torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0, hipL: 0, hipR: 0, legOutL: 0, legOutR: 0, kneeL: 0, kneeR: 0, footPitch: 0, footL: 0, footR: 0, shL: 0.1, shR: 0.1, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0, poleL: 0, poleR: 0, skiYawL: 0, skiYawR: 0, skis: 0, poles: false, board: false, sled: false, cup: true, badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0, xc: false, xcSkiL: 0, xcSkiR: 0, held: 0, heldL: false, heldTilt: 0 });
 {
-  const base = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0, torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0, hipL: 0, hipR: 0, legOutL: 0, legOutR: 0, kneeL: 0, kneeR: 0, footPitch: 0, footL: 0, footR: 0, shL: 0.1, shR: 0.1, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0, poleL: 0, poleR: 0, skiYawL: 0, skiYawR: 0, skis: 0, poles: false, board: false, sled: false, cup: true, badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0, xc: false, xcSkiL: 0, xcSkiR: 0, held: 0, heldL: false, heldTilt: 0 });
+  const base = base0;
   const F = { yaw: 0, turn: true };
   let finite = true, mouth = 0, tipped = 0;
   for (const [kind, v] of [["give", VESSEL.cash], ["take", VESSEL.pack], ["eat", VESSEL.bun], ["drink", VESSEL.shot], ["drink", VESSEL.mug], ["offer", VESSEL.cig]]) {
@@ -161,6 +164,25 @@ ok(drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt, "drink 
   c.t = 0.6;
   handPose(ly, c, { yaw: 0, turn: false });
   ok(roomSide("", 1) === 1 && roomSide("", -1) === -1 && c.side === -1 && ly.heldL === true && ly.shR === 1.4 && ly.shL > 0.5, "throwing löyly: the sip is in the left hand and the right arm keeps throwing");
+}
+
+// ---------------------------------------------------------------- NPC halves
+{
+  const nA = { yaw: 0 }, nB = { yaw: 1 }, nC = { yaw: 2 };
+  startNpcHand(nA, newAct("take", VESSEL.cig, NaN, true));
+  startNpcHand(nB, newAct("give", VESSEL.cash));
+  startNpcHand(nC, newAct("take", VESSEL.glass));
+  startNpcHand(nB, newAct("take", VESSEL.gift));
+  const before = npcHandCount();
+  stepNpcHands(0.5);
+  nC.fight = {};
+  stepNpcHands(0.6);
+  const posedB = npcHandPose(nB, base0());
+  ok(before === 3 && npcHandCount() === 0 && !posedB, "NPC halves: a restart replaces, each ends on time or when a fight starts");
+  startNpcHand(nA, newAct("give", VESSEL.cash));
+  const q = base0();
+  ok(npcHandPose(nA, q) && q.held === VESSEL.cash && !npcHandPose(nB, base0()), "an NPC mid hand-over is posed with the thing in its hand; others are not");
+  stepNpcHands(5);
 }
 
 // ---------------------------------------------------------------- the sim's hints

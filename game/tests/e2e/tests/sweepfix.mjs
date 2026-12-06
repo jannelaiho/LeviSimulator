@@ -8,7 +8,7 @@
 //   - hotel bed: E stands you up
 //   - (bum) bum a cigarette from a smoker, asking twice is refused, kids / poliisi are never offered, an NPC asks you
 import { chromium } from "playwright";
-import { GPU_ARGS, SLACK, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, SLACK, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, simWait } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -26,6 +26,22 @@ try {
       },
       { x, z, yaw },
     );
+  /** the prompt line once it matches `re` (in-page source of a RegExp), or null */
+  const promptIs = (re, ms = 5000) =>
+    until(
+      P,
+      (re) => {
+        const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " ");
+        return new RegExp(re).test(t) && t;
+      },
+      re,
+      ms,
+    );
+  /** teleported: the player stands at (x, z) and the prompt line has had a moment of sim time to follow */
+  const arrived = async (x, z) => {
+    await until(P, (a) => Math.hypot(window.__levi.state.player.x - a.x, window.__levi.state.player.z - a.z) < 2, { x, z }, 5000);
+    await simWait(P, 0.5);
+  };
   const toasts = [];
   await P.exposeFunction("__sfToast", (t) => toasts.push(t));
   // every sim toast (s.events) as it is pushed
@@ -231,16 +247,15 @@ try {
   });
   if (spots.road) {
     await tp(spots.road.x, spots.road.z);
-    await P.waitForTimeout(700);
+    await arrived(spots.road.x, spots.road.z);
     const q = await prompt();
     await P.keyboard.press("KeyQ");
-    await P.waitForTimeout(500);
+    await simWait(P, 0.5);
     check(!/Butt-slide/.test(q) && (await S()).player.mode === "walk", `street, no skis: no butt-slide prompt, Q does nothing (${JSON.stringify(q)})`);
   }
   if (check(!!spots.slope, "found a piste spot")) {
     await tp(spots.slope.x, spots.slope.z);
-    await P.waitForTimeout(700);
-    const q = await prompt();
+    const q = (await promptIs("Q\\W*: Butt-slide")) || (await prompt());
     check(/Q\W*: Butt-slide/.test(q), `slope, no skis: Q prompt says Butt-slide (${JSON.stringify(q)})`);
     await P.keyboard.press("KeyQ");
     check(!!(await until(P, () => window.__levi.state.player.butt, null, 2000)), "Q there starts the butt-slide");
@@ -268,17 +283,16 @@ try {
       window.__levi.state.time = t + 2;
     }, sl.start);
     await tp(sl.office[0] + 2, sl.office[1] + 2, Math.atan2(2, 2));
-    await P.waitForTimeout(900);
+    await arrived(sl.office[0] + 2, sl.office[1] + 2);
     const pr = await prompt();
     await P.keyboard.press("KeyE");
     const reg = await until(P, () => !!window.__levi.state.happenings?.run, null, 3000);
     if (check(!!reg, `registered for the slalom (${JSON.stringify(pr)})`)) {
-      await P.waitForTimeout(800);
-      const pr2 = await prompt();
+      const pr2 = (await promptIs("[Gg]ive up the run")) || (await prompt());
       check(/give up the run/i.test(pr2), `racing: the prompt offers Hold E: give up (${JSON.stringify(pr2)})`);
       said();
       await P.keyboard.down("KeyE");
-      await P.waitForTimeout(800);
+      await simWait(P, 0.8);
       await P.keyboard.up("KeyE");
       const gone = await until(P, () => !window.__levi.state.happenings?.run, null, 2000);
       check(!!gone && said().some((t) => /DNF/.test(t)), "Hold E: the run ends with a DNF line");
@@ -432,7 +446,7 @@ try {
     if (check(!!handed, `jacket handed in at ${club.name}`)) {
       await goPoint("exit");
       await P.keyboard.press("KeyE");
-      await P.waitForTimeout(1200);
+      await simWait(P, 1.2);
       const st1 = await S();
       check(!!st1.interior && said().some((t) => /still in the narikka/.test(t)), "first E at the exit: warned, still inside");
       await P.keyboard.press("KeyE");
@@ -451,8 +465,8 @@ try {
     await goPoint("bed");
     await P.keyboard.press("KeyE");
     const inBed = await until(P, () => (window.__levi.state.interior?.seat ?? -1) >= 0, null, 4000);
-    await P.waitForTimeout(3000); // the sleep fade
-    const pr = await prompt();
+    // past the sleep fade
+    const pr = (await promptIs("E\\W*\\/\\W*WASD\\W*: Stand up", 8000)) || (await prompt());
     check(!!inBed && /E\W*\/\W*WASD\W*: Stand up/.test(pr), `in bed: the prompt says E / WASD: Stand up (${JSON.stringify(pr)})`);
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => window.__levi.state.interior && window.__levi.state.interior.seat < 0, null, 3000)), "E gets you out of bed");

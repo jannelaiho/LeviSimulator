@@ -898,7 +898,6 @@ class Dresser {
       default:
         return this.vignette2(v, x, z, yaw, theme);
     }
-    return false;
   }
 
   /** Two light posts len apart across (x, z) along yaw, with a bulb string between (false if a post won't fit). */

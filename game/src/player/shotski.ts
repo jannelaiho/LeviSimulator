@@ -1108,7 +1108,6 @@ export class ShotSkiGlue {
   private headOf(v: View, i: number, s: SimState): THREE.Vector3 {
     const sp = slotPos(v.x, v.z, v.yaw, v.slots, i);
     return new THREE.Vector3(sp.x, this.floorY({ x: sp.x, z: sp.z, inside: v.inside }) + 2.05, sp.z);
-    void s;
   }
 
   private bubblesFor(v: View, d: ViewData, s: SimState, inside: string): void {

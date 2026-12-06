@@ -73,6 +73,8 @@ const KICK_WIN = 0.14;
 /** (congamusic) Space within this of the kick = "GREAT" (bonus fun) */
 const KICK_GREAT = 0.05;
 const HEAD_STALE_MS = 6500;
+/** how long a refused join / leave is retried: a join is given up on after 4 s anyway, a head's leave after HEAD_STALE_MS */
+const RESEND_MS = 3000;
 const PARTY_ACTS = new Set(["dance", "drink", "talk", "phone", "stand", "queue"]);
 
 const JOIN_LINES = ["CONGA! Wait for me!", "Oh, we're doing this? We're doing this.", "Hands on shoulders, I know the rules!", "I'm not drunk enough for this. …Yes I am.", "Kippis and conga!", "My physio said no. My hips say yes.", "Left, left, right, KICK!", "Make room, I'm a professional!"];
@@ -189,6 +191,8 @@ export class CongaGlue {
   private hostRun = 0;
   private confirmed = false;
   private pendingT = 0;
+  /** a join / leave the shared quest budget refused: sent again each frame until it goes out or RESEND_MS passes */
+  private resend: { op: "join" | "leave"; data: number[]; until: number } | null = null;
   private heads = new Map<number, Head>();
   /** my own path while leading (indoor followers + the tail point) */
   private mine = newTrail();
@@ -469,6 +473,8 @@ export class CongaGlue {
       if (r.cur) trailPush(h.trail, r.cur.x, r.cur.y, r.cur.z, r.cur.interior);
     }
     this.tuneLines(s); // (congamusic) every line around gets its tune (audio/congaMusic.ts)
+    const rs = this.resend;
+    if (rs && (now > rs.until || net.sendQuest(rs.op, CONGA_QID, rs.data))) this.resend = null;
     if (this.mode === 0) {
       this.showCue(false);
       return;
@@ -501,7 +507,9 @@ export class CongaGlue {
       this.rosterT -= dt;
       if (this.rosterT <= 0 && net.selfId) {
         this.rosterT = 2;
-        net.sendQuest("roster", CONGA_QID, [net.selfId, this.run, ...this.roster]);
+        // The roster is also the line's heartbeat (followers drop a head unseen for HEAD_STALE_MS): when the shared
+        // quest budget says no, try again in a moment instead of in 2 s.
+        if (!net.sendQuest("roster", CONGA_QID, [net.selfId, this.run, ...this.roster])) this.rosterT = 0.25;
       }
       const off = this.roster.length * GAP_P;
       const peds = this.o.npcs.pedestrians;
@@ -645,7 +653,7 @@ export class CongaGlue {
     for (const f of this.inF.values()) f.back = true;
     if (this.roster.length && net.selfId) {
       // players can't follow through the door automatically: they get a toast and can join again inside
-      net.sendQuest("leave", CONGA_QID, [net.selfId, this.run]);
+      this.sendLine("leave", [net.selfId, this.run]);
       this.run = (Math.random() * 1e6) | 0;
     }
     this.roster.length = 0;
@@ -753,16 +761,22 @@ export class CongaGlue {
       this.myD = (c.n + 1) * GAP_P;
       this.confirmed = false;
       this.pendingT = performance.now() + 4000;
-      this.o.net.sendQuest("join", CONGA_QID, [c.host, c.run]);
+      this.sendLine("join", [c.host, c.run]);
       const nick = this.o.net.remotes.map.get(c.host)?.nick ?? "them";
       this.o.toast(`💃 You join ${nick}'s conga line. Hands on shoulders. Space on the kick.`);
     }
   }
 
+  /** A join or leave that must not get lost: when the shared quest budget says no, update() sends it again. A newer one
+   * replaces an older one still waiting (a leave after a join that never went out). */
+  private sendLine(op: "join" | "leave", data: number[]): void {
+    this.resend = this.o.net.sendQuest(op, CONGA_QID, data) ? null : { op, data, until: performance.now() + RESEND_MS };
+  }
+
   /** member: leave the line */
   private leave(msg: string): void {
     if (this.mode < 2) return;
-    if (this.mode === 3 && this.o.net.selfId) this.o.net.sendQuest("leave", CONGA_QID, [this.host, this.hostRun]);
+    if (this.mode === 3 && this.o.net.selfId) this.sendLine("leave", [this.host, this.hostRun]);
     this.o.commands.push({ type: "conga", a: "end", led: false, len: this.maxLen, secs: (performance.now() - this.t0) / 1000 });
     this.mode = 0;
     this.npcLeader = null;
@@ -776,7 +790,7 @@ export class CongaGlue {
     if (this.mode !== 1) return;
     this.mode = 0;
     const net = this.o.net;
-    if (net.selfId) net.sendQuest("leave", CONGA_QID, [net.selfId, this.run]);
+    if (net.selfId) this.sendLine("leave", [net.selfId, this.run]);
     this.roster.length = 0;
     this.o.npcs.pedestrians.leadConga(false);
     // indoor followers walk back to their spots, a few say something

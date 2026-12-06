@@ -331,8 +331,7 @@ function plateTexture(text: string, sub: string): THREE.CanvasTexture {
 const STONE_TINT = "#ffffff";
 const WOOD = "#3a2a1e",
   WOOD_D = "#24180f",
-  WOOD_L = "#6b4e36",
-  DECK = "#7a5c40";
+  WOOD_L = "#6b4e36";
 const ROOF = "#2a2c2f",
   FASCIA = "#1f2023",
   SNOW = "#f2f6fc",

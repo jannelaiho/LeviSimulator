@@ -122,7 +122,7 @@ if (piste) {
     L.state.cooldown.patrol = 0;
     L.state.player.vx += 3;
   });
-  const fined = await until(page, () => window.__levi.sled.stats.fines > 0 || !window.__levi.sled.riding, null, 5000);
+  await until(page, () => window.__levi.sled.stats.fines > 0 || !window.__levi.sled.riding, null, 5000);
   d = await sd();
   check(d.fines > 0 && (await ev(() => window.__levi.state.stats.money)) < money, `then fines you (fines ${d.fines})`);
   await shot(page, "piste");

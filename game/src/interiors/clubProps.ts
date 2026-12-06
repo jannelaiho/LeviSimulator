@@ -677,7 +677,6 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       h = p.h ?? 1.2;
     const x0 = p.x - w / 2,
       x1 = p.x + w / 2,
-      z0 = p.z - d / 2,
       z1 = p.z + d / 2;
     const sx = p.n ?? x1 - 1.9;
     b.box(p.x, 0, p.z, w, h, d, "#18141a");

@@ -110,8 +110,6 @@ import { FeatureHost } from "./features/host";
 import { FEATURES } from "./features/registry";
 import type { FrameInfo, TickInfo } from "./features/context";
 
-const SAVE_KEY = "levisim.save.v1";
-
 async function main(): Promise<void> {
   const app = document.getElementById("app")!;
   const renderer = new THREE.WebGLRenderer({ antialias: true });

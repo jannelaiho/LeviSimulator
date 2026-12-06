@@ -571,7 +571,6 @@ export class ReindeerRide {
   /** E while riding: step off when slow, a jump (= a fall) at speed. */
   private dismount(s: SimState): void {
     const r = this.ride!;
-    const p = s.player;
     if (Math.abs(r.v) > 3 || r.buckT > 0) {
       const lx = -Math.cos(r.yaw),
         lz = Math.sin(r.yaw);
@@ -674,7 +673,6 @@ export class ReindeerRide {
     const r = this.ride;
     if (!r) return;
     if (this.interrupted(s, r)) return;
-    const p = s.player;
     const w = this.o.world;
     const drunk = clamp(s.stats.intox / 100, 0, 1);
     const inp = this.inp;

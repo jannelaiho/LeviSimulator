@@ -1637,7 +1637,6 @@ export class Pedestrians {
         continue;
       }
       if (p.stUp) p.stUp = null; // (npcsit)
-      const spd = p.moving;
       const dr = p.drunk ?? 0;
       // (gait) the cycle follows the ground actually covered (separation / door nudges included: no skating),
       // with a smoothed speed so stopping to talk / starting again blends instead of snapping to idle

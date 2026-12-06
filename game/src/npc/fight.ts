@@ -68,7 +68,6 @@ const G = 9.81;
 /** seconds of a knockdown spent getting up */
 const GET_UP = 1.6;
 const FIN: FallInput = { vx: 0, vz: 0, air: 0, lieYaw: 0, back: true, getUp: -1, roll: true, nx: 0, ny: 1, nz: 0 };
-const BURSTS = ["POW!", "KLONK!", "BONK!", "THWACK!", "PERKELE!", "BIFF!", "SMACK!", "KAPOW!", "TÖMPS!"];
 const MISS = ["whiff…", "swoosh!", "*misses*", "air punch!"];
 const ANGRY = ["Hey! HEY!", "Perkele! Come here!", "You want some, tourist?", "Oi! Not cool!", "Nyt riitti! (That's it!)"];
 const FLEE = ["AAAAH!", "Help! Apua!", "Not the face!", "Poliisi! POLIISI!", "I'm just here for the skiing!"];

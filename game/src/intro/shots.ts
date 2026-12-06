@@ -996,8 +996,6 @@ export class Stage {
       const s0 = sTip - v * tTip;
       pathAt(loop, sB, P);
       const apex = V(P.x, 0, P.z);
-      const ax = P.tx,
-        az = P.tz;
       const ox = P.tz * sgn,
         oz = -P.tx * sgn; // outside of the bend (left of the trail when it bends right)
       const sledAt = (t: number, o: THREE.Vector3): { yaw: number; roll: number; s: number; lean: number } => {
@@ -1500,10 +1498,8 @@ export class Stage {
       });
       cue(T - dur + 0.1, "cheer", 2.2, 0.8);
     }
-    const apresStart = T - 3.6;
 
     // ============================================================ 9. the conga line takes the street
-    const congaStart = T;
     {
       const dur = 3.8,
         n = this.low ? 6 : 9,

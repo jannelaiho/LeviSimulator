@@ -50,13 +50,6 @@ export interface BumDeps {
   npcs: NpcSystem;
 }
 
-const hash = (n: number) => {
-  let h = (n * 2654435761) >>> 0;
-  h ^= h >>> 15;
-  h = Math.imul(h, 2246822519) >>> 0;
-  return (h >>> 8) / 16777216;
-};
-
 export class Bum {
   private ids = new WeakMap<Body, number>();
   private nextId = 1;

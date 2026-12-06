@@ -370,7 +370,6 @@ export class Cloth {
           nz /= n2;
           // centre + its velocity
           const cx = ax + (e1x + e2x) / 3,
-            cy = ay + (e1y + e2y) / 3,
             cz = az + (e1z + e2z) / 3;
           const a3 = ia * 3,
             b3 = ib * 3,

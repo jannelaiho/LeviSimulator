@@ -71,7 +71,7 @@ export class HelpScreen {
     // technique…) is NOT listed here: the on-screen prompt explains it when it applies. Don't add contextual rows.
     const rows: [string, string][] = [
       ["W A S D · Shift", "Move · run"],
-      ["Space", "Jump · handbrake"],
+      ["Space", "Jump (hold: higher) · handbrake"],
       ["E / hold E", "Interact · hold: grab, brush, dig, pick up"], // (sweepfix) what hold E really does
       ["Q / hold Q", "Drink, smoke, skis on / off · hold: put the drink down, stash your skis (rack / snow; E takes them) · I: put skis away / carry"], // (skistash)
       ["F / G / V", "Punch (hold: haymaker) · shove (hold: guard, Space: dodge) · kick · with a gun: G aim, F fire"], // (fight2)

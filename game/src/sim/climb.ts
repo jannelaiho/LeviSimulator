@@ -286,7 +286,6 @@ function start(s: SimState, k: number, dur: number, x1: number, y1: number, z1: 
     ...extra,
   };
   p.jumpWind = undefined;
-  p.jumpBoost = undefined;
   p.yaw = Math.atan2(h.nx, h.nz); // face the thing (forward = -normal)
   p.trip = null;
   s.stats.fun += 0.5;
@@ -316,7 +315,7 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
   }
   const sp = Math.hypot(p.vx, p.vz);
   if (p.grounded) {
-    const jump = inp.jump && !p.jumpWind && !inp.aim;
+    const jump = p.jumpGo !== undefined && !p.jumpWind && !inp.aim;
     const toward = sp > 0.1 ? (p.vx * dx + p.vz * dz) / sp : 0;
     const runVault = inp.run && sp > 4.2 && len > 0.1 && toward > 0.7;
     if (!jump && !runVault) return false;

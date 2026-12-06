@@ -6,13 +6,27 @@ import { TOUCH } from "../ui/device"; // (mobile)
 export class Controls {
   private keys = new Set<string>();
   private jumpPulse = false;
+  /** the Space press now held was given to jumping (armJump); a menu, a blur or cancelJump takes it back */
+  private jumpArmed = false;
+  /** Space came up while armed: the charged jump goes on the next tick */
+  private jumpRelease = false;
   mouseDX = 0;
   mouseDY = 0;
   wheel = 0;
-  /** When false (menus open), movement keys are ignored. */
-  enabled = true;
+  private on = true;
+  /** When false (menus open), movement keys are ignored and a jump being charged is dropped. */
+  get enabled(): boolean {
+    return this.on;
+  }
+  set enabled(v: boolean) {
+    this.on = v;
+    if (!v) this.jumpArmed = false;
+  }
   onPress: (code: string, e: KeyboardEvent) => void = () => {};
   onRelease: (code: string) => void = () => {};
+  /** Something covers the game (menu, phone, wheel, Help, map): letting go of Space then is not a jump. Checked when
+   *  Space comes up, as a menu can open and the key come up before the next frame drops the charge. */
+  jumpBlocked: () => boolean = () => false;
   /** Mouse button pressed while the pointer is locked (0 = left, 2 = right). */
   onMouse: (button: number, e: MouseEvent) => void = () => {};
   /** (mobile) virtual joystick (src/ui/touch.ts): x = right, y = forward, -1..1; null = not touched */
@@ -26,14 +40,22 @@ export class Controls {
       if (e.code === "Space" || e.code === "Tab") e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code);
-      if (e.code === "Space" && this.enabled) this.jumpPulse = true;
+      if (e.code === "Space") {
+        this.jumpArmed = false;
+        if (this.enabled) this.jumpPulse = true;
+      }
       this.onPress(e.code, e);
     });
     window.addEventListener("keyup", (e) => {
       this.keys.delete(e.code);
+      if (e.code === "Space" && this.jumpArmed && this.enabled && !this.jumpBlocked()) this.jumpRelease = true;
+      if (e.code === "Space") this.jumpArmed = false;
       this.onRelease(e.code);
     });
-    window.addEventListener("blur", () => this.keys.clear());
+    window.addEventListener("blur", () => {
+      this.keys.clear();
+      this.jumpArmed = false;
+    });
     document.addEventListener("mousemove", (e) => {
       if (document.pointerLockElement === this.canvas) {
         this.mouseDX += e.movementX;
@@ -79,9 +101,22 @@ export class Controls {
     if (this.locked) document.exitPointerLock?.();
   }
 
-  /** (fight2) Swallow the jump the last Space press queued (Space while guarding = dodge). */
+  /** The Space press now down is for jumping: holding charges, letting go jumps (sim/jumpCharge.ts). Called by the
+   *  key handler once nothing else (menu, phone, wheel, minigame, dodge) took the press. */
+  armJump(): void {
+    this.jumpArmed = this.enabled && this.keys.has("Space");
+  }
+
+  /** Swallow the jump the last Space press queued or is charging (Space while guarding = dodge; a touch slid off JUMP). */
   cancelJump(): void {
     this.jumpPulse = false;
+    this.dropCharge();
+  }
+
+  /** Drop a jump being charged without jumping (a menu, the phone or a wheel came up, the game paused). */
+  dropCharge(): void {
+    this.jumpArmed = false;
+    this.jumpRelease = false;
   }
 
   down(code: string): boolean {
@@ -103,7 +138,11 @@ export class Controls {
     }
     out.jump = this.enabled && this.jumpPulse;
     this.jumpPulse = false;
-    out.jumpHeld = this.enabled && this.down("Space"); // (jumphold)
+    out.jumpHeld = this.enabled && this.down("Space");
+    // a press and its release can both land between two ticks: the press still counts as given to jumping
+    out.jumpCharge = this.jumpArmed || this.jumpRelease;
+    out.jumpRelease = this.jumpRelease;
+    this.jumpRelease = false;
     out.camYaw = camYaw;
     out.handbrake = this.down("Space");
     out.brush = this.down("KeyB");

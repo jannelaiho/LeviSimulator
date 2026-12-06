@@ -573,7 +573,23 @@ export class TouchControls {
     b.addEventListener("touchstart", down, { passive: false });
     b.addEventListener("touchend", up, { passive: false });
     b.addEventListener("touchcancel", up, { passive: false });
+    if (code === "Space" && kind === "hold") b.addEventListener("touchmove", (e) => this.slideOff(b, e), { passive: false });
     return b;
+  }
+
+  /** JUMP jumps when the finger lifts; a finger slid off the button lets go without jumping */
+  private slideOff(b: HTMLDivElement, e: TouchEvent): void {
+    if (b !== this.jumpBtn || !b.classList.contains("dn")) return;
+    const r = b.getBoundingClientRect();
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.target !== b && !b.contains(t.target as Node)) continue;
+      if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom) continue;
+      b.classList.remove("dn");
+      this.o.controls.dropCharge();
+      sendKey("Space", false);
+      return;
+    }
   }
 
   /** (touch3) hold-to-confirm on the USE capsule: the ring fills, then E is tapped once */

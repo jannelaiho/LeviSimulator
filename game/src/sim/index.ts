@@ -1,6 +1,6 @@
 /** Simulation entry point: fixed-timestep step function. No three.js. */
 import { applyCommand } from "./commands";
-import { stepCrashed, stepInside, stepLift, stepSki, stepWalk } from "./physics";
+import { stepCrashed, stepInside, stepJumpCharge, stepLift, stepSki, stepWalk } from "./physics";
 import { stepBlackout, tickStats } from "./stats";
 import { stepDrive, tickDrive } from "./vehicle";
 import { stepBrawl } from "./brawl";
@@ -40,6 +40,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
   const prog = progressBefore(s); // (profiles)
   for (const c of commands) applyCommand(s, c, w);
   const p = s.player;
+  stepJumpCharge(s, input, dt);
   const sub = p.mode === "lift" && p.fastForward ? 5 : 1;
   for (let i = 0; i < sub; i++) {
     const stunned = stepBrawl(s, w, dt); // brawls: swings, knockdowns, heat, putka
@@ -89,6 +90,7 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     if (p.mode !== "walk" && p.mode !== "crashed" && (p.clm || p.perch)) p.clm = p.perch = null; // (climb)
     if (p.mode === "crashed" && p.clm) p.clm = null; // (climb)
   }
+  p.jumpGo = undefined;
   progressAfter(s, prog, commands, dt); // (profiles) skills level with use, small capped bonuses
   if (s.interior && p.mode !== "inside") s.interior = null; // blackouts / teleports drop you outside
   // safety net: a NaN anywhere (bad impulse, divide by zero) would black out the camera for good

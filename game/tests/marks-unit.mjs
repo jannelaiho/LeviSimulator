@@ -1,13 +1,18 @@
 // Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
 // range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
-// out where each thing's own E prompt starts (src/player/reach.ts), one mark where a quest giver already shows its
+// out where each thing's own E prompt starts (src/player/reach.ts, or its zone in src/world/spots.ts), one mark where a quest giver already shows its
 // own, marks at the counter, not the hut, hidden for a whole tour, and by speed only when carried, on skis or driving.
 //   node tests/marks-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export * from "./src/marks/select.ts";`, `export * from "./src/marks/points.ts";`, `export * as R from "./src/player/reach.ts";`].join("\n"),
+    contents: [
+      `export * from "./src/marks/select.ts";`,
+      `export * from "./src/marks/points.ts";`,
+      `export * as R from "./src/player/reach.ts";`,
+      `export * as S from "./src/world/spots.ts";`,
+    ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -18,7 +23,10 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { selectMarks, markStrength, tooFast, riding, MARKS, interactionPoints, liftGate, R } = M;
+const { selectMarks, markStrength, reachGap, tooFast, riding, MARKS, interactionPoints, R, S } = M;
+/** a spot used from in front, facing (nx, nz) from its face at (x, z) */
+const spot = (kind, ref, x, z, yaw, half, depth) =>
+  S.makeSpot({ kind, ref, name: ref, room: "", x, z, nx: Math.sin(yaw), nz: Math.cos(yaw), half, depth, back: S.COUNTER_LEAN_M, aim: S.ANY_FACING });
 
 let bad = 0;
 const ok = (c, m) => {
@@ -112,10 +120,10 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
   );
 }
 
-// ---- places: at the counter, the machine front and the lift gate
+// ---- places: at the counter, the machine front and the lift entrance
 {
-  const hut = { x: 100, z: 50, yaw: Math.PI / 2, name: "SkiBuddy" };
-  const atm = { id: "atm:1:1", kind: "atm", x: 10, z: 10, yaw: 0 };
+  const hut = spot("hut", "0", 101.5, 50, Math.PI / 2, 1.9, S.COUNTER_REACH_M);
+  const atm = spot("machine", "atm:1:1", 10, 10.33, 0, 0.67, 1.4);
   const lift = {
     id: "L1",
     name: "Gondola",
@@ -125,26 +133,34 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
       [0, -100],
     ],
   };
+  const gate = S.liftEntrySpot(lift);
+  const desk = spot("kiosk", "tours", 0, -1, Math.PI, 1.3, S.COUNTER_REACH_M);
+  const room = { ...spot("counter", "bar:1", 0, 0, 0, 2, 1.7), room: "bar" };
+  const booth = spot("booth", "b1", 50, 50, 0, 1.25, 1.7);
   const v = { id: "v1", name: "Bar", kind: "bar", x: 0, z: 10, door: [0, 5] };
-  const pts = interactionPoints({ huts: [hut], machines: [atm], lifts: [lift], venues: [v], toursDesk: { x: 0, z: 0, yaw: 0 } });
+  const pts = interactionPoints({ spots: [hut, atm, gate, desk, room, booth], venues: [v] });
   const h = pts.find((p) => p.id.startsWith("skis:"));
-  ok(h && h.x > hut.x + 2 && near(h.z, hut.z), `the rental mark is at the customer side of the counter (${h?.x.toFixed(1)}, ${h?.z.toFixed(1)})`);
-  ok(h && near(h.yaw, hut.yaw), "standing there you face the counter");
+  ok(
+    h && h.x > 101.5 && near(h.z, 50) && S.inSpot(hut, h.x, h.z),
+    `the rental mark is at the customer side of the counter (${h?.x.toFixed(1)}, ${h?.z.toFixed(1)})`,
+  );
+  ok(h && near(-Math.sin(h.yaw), -1) && near(-Math.cos(h.yaw), 0), "standing there you face the counter");
   const a = pts.find((p) => p.kind === "cash");
-  ok(a && near(a.x, 10) && a.z > 10.5, "the ATM mark is in front of the machine");
+  ok(a && near(a.x, 10) && a.z > 10.5 && S.inSpot(atm, a.x, a.z), "the ATM mark is in front of the machine");
   const g = pts.find((p) => p.kind === "lift");
-  ok(g && near(g.x, 0) && g.z > 10 && g.z < 14, `the lift mark is at the gate in front of the station (${g?.z.toFixed(1)})`);
-  ok(g && near(-Math.sin(g.yaw), 0) && near(-Math.cos(g.yaw), -1), "at the gate you face up the lift");
+  const st = S.liftStation("gondola");
+  ok(g && near(g.x, 0) && g.z > st.halfL && S.inSpot(gate, g.x, g.z), `the lift mark is in the entrance zone in front of the station (${g?.z.toFixed(1)})`);
+  ok(g && near(-Math.sin(g.yaw), 0) && near(-Math.cos(g.yaw), -1), "there you face up the lift");
   const d = pts.find((p) => p.kind === "door");
   ok(d && near(d.x, 0) && near(d.z, 5) && near(-Math.cos(d.yaw), 1), "a door mark is at the door, facing in");
   const t = pts.find((p) => p.id === "tours:desk");
-  ok(t && near(t.z, -1.6), `the tours mark is where its E action measures from (${t?.z.toFixed(2)})`);
-  ok(!liftGate({ ...lift, points: [[0, 0]] }, { x: 0, z: 0, yaw: 0 }), "a lift without a line has no gate");
+  ok(t && t.z < -1 && S.inSpot(desk, t.x, t.z), `the tours mark is in front of the hatch (${t?.z.toFixed(2)})`);
+  ok(!pts.some((p) => p.id.includes("bar:1") || p.id.includes("b1")), "room counters and ticket booths make no outdoor mark here");
 }
 
-// ---- every kind: no mark anywhere its own E prompt shows (the conditions of each E action, with its own reach)
+// ---- every kind: no mark anywhere its own E prompt shows (each E action's zone with the slack a shown prompt
+//      keeps, or its circle with the constant it imports), and a mark further out
 {
-  const fr = (x, z, yaw, d) => [x + Math.sin(yaw) * d, z + Math.cos(yaw) * d];
   const lift = {
     id: "L2",
     name: "Chair",
@@ -154,35 +170,37 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
       [300, -200],
     ],
   };
+  const spots = [
+    spot("machine", "atm:0:0", 0, 0, 0.4, 0.67, 1.4),
+    spot("machine", "vend:0:0", 40, 0, 2, 0.77, 1.4),
+    spot("hut", "0", 80, 0, 1, 1.9, S.COUNTER_REACH_M),
+    spot("kiosk", "tours", 120, 0, -0.7, 1.3, S.COUNTER_REACH_M),
+    spot("stand", "fireworks", 160, 0, 0.3, 1.3, S.COUNTER_REACH_M),
+    spot("shack", "pilkki", 240, 0, -2, 1.2, S.COUNTER_REACH_M),
+    spot("board", "map:260:0", 260, 0, 1.2, 1.75, R.BOARD_REACH),
+    S.liftEntrySpot(lift),
+  ];
   const src = {
-    machines: [
-      { id: "atm:0:0", kind: "atm", x: 0, z: 0, yaw: 0.4 },
-      { id: "vend:0:0", kind: "vend", x: 40, z: 0, yaw: 2 },
-    ],
-    huts: [{ x: 80, z: 0, yaw: 1, name: "Hut" }],
-    toursDesk: { x: 120, z: 0, yaw: -0.7 },
-    stand: [160, 0],
-    games: [
-      { id: "game:molkky", x: 200, z: 0 },
-      { id: "game:ice", x: 240, z: 0 },
-    ],
+    spots,
+    games: [{ id: "game:molkky", x: 200, z: 0 }],
     boards: [{ kind: "notice", x: 280, z: 0, name: "Board" }],
-    lifts: [lift],
     fires: [{ id: "f1", x: 360, z: 0 }],
     venues: [{ id: "v9", name: "Bar", kind: "bar", x: 400, z: 8, door: [400, 0] }],
   };
   const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  // where each E action offers its prompt (mirrors its own check, with the constant it imports)
+  const held = (sp) => (q) => S.inSpot(sp, q[0], q[1], sp.kind === "lift" ? S.LIFT_SLACK : S.SPOT_SLACK);
+  // where each E action offers its prompt (mirrors its own check, with the zone or the constant it uses)
   const prompt = {
-    "things:atm:0:0": (q) => d(q, fr(0, 0, 0.4, R.MACHINE_FRONT)) < R.MACHINE_REACH,
-    "things:vend:0:0": (q) => d(q, fr(40, 0, 2, R.MACHINE_FRONT)) < R.MACHINE_REACH,
-    "skis:Hut:80": (q) => Math.min(d(q, fr(80, 0, 1, R.HUT_COUNTER_FRONT)), d(q, [80, 0]) - 1.5) < R.HUT_R,
-    "tours:desk": (q) => d(q, fr(120, 0, -0.7, -R.DESK_FRONT)) < R.DESK_REACH,
-    "season:stand": (q) => d(q, [160, 0]) < R.STAND_REACH,
+    "things:atm:0:0": held(spots[0]),
+    "things:vend:0:0": held(spots[1]),
+    "skis:0": held(spots[2]),
+    "tours:desk": held(spots[3]),
+    "season:stand": held(spots[4]),
+    "game:ice": held(spots[5]),
+    "board:map:260:0": held(spots[6]),
+    "lift:L2": held(spots[7]),
     "game:molkky": (q) => d(q, [200, 0]) < R.COURT_REACH,
-    "game:ice": (q) => d(q, [240, 0]) < R.ICE_HUT_REACH,
     "board:280:0": (q) => d(q, [280, 0]) < R.BOARD_REACH,
-    "lift:L2": (q) => d(q, [300, 0]) < R.LIFT_REACH,
     "fire:f1": (q) => d(q, [360, 0]) < R.FIRE_REACH,
     "door:v9": (q) => d(q, [400, 0]) < R.DOOR_REACH,
   };
@@ -196,22 +214,28 @@ const P = (x, z, kind = "buy", reach = 2.4) => ({ x, z, kind, ax: x, az: z, reac
     if (!inReach) continue;
     let overlap = 0,
       shown = 0,
-      prompted = 0;
+      prompted = 0,
+      edge = 0;
     for (let x = -25; x <= 25; x += 0.25)
       for (let z = -25; z <= 25; z += 0.25) {
         const q = [p.ax + x, p.az + z];
-        const s = markStrength(d(q, [p.x, p.z]), d(q, [p.ax, p.az]) - p.reach, p.kind === "door" ? MARKS.doorFar : MARKS.far);
+        const s = markStrength(d(q, [p.x, p.z]), reachGap(p, q[0], q[1]), p.kind === "door" ? MARKS.doorFar : MARKS.far);
         if (inReach(q)) {
           prompted++;
           if (s > 0) overlap++;
-        } else if (s > 0) shown++;
+        } else if (s > 0) {
+          shown++;
+          // the fade starts right at the prompt's edge: a point a metre outside it already shows a little
+          if (reachGap(p, q[0], q[1]) <= 1) edge++;
+        }
       }
-    ok(prompted > 0 && overlap === 0 && shown > 0, `${p.kind} ${p.id}: no mark where its prompt shows (${overlap} of ${prompted} spots), a mark further out`);
+    ok(
+      prompted > 0 && overlap === 0 && shown > 0 && edge > 0,
+      `${p.kind} ${p.id}: no mark where its prompt shows (${overlap} of ${prompted} spots), a mark from its edge out`,
+    );
   }
   const lp = pts.find((p) => p.id === "lift:L2");
-  const g = { x: 0, z: 0, yaw: 0 };
-  liftGate(lift, g);
-  ok(lp.reach === R.LIFT_REACH && d([g.x, g.z], [300, 0]) < R.LIFT_REACH, "the lift's mark is gone before you reach its gate: E works from 15 m");
+  ok(lp.zone === spots[7] && S.inSpot(spots[7], lp.x, lp.z), "the lift's mark stands in the entrance zone it is boarded from");
 }
 
 // ---- speed: a sprint on foot keeps the marks; skis, a ride or a car going fast hide them

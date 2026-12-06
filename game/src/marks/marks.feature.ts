@@ -4,6 +4,7 @@
  */
 import { defineFeature } from "../features/context";
 import { MARKS_ENABLED } from "../flags";
+import { interactionSpots } from "../world/spots";
 import { Marks } from "./index";
 
 declare module "../features/context" {
@@ -20,25 +21,18 @@ export default defineFeature(
       const interiors = ctx.get("interiors");
       const quests = ctx.get("quests");
       const wheels = ctx.get("wheels");
-      const skiHire = ctx.get("skiHire");
       const marks = new Marks(
         {
           world: ctx.world,
           interiors,
           sources: () => {
-            const things = ctx.maybe("things");
-            const tours = ctx.maybe("tours");
             const games = ctx.maybe("minigames");
-            const season = ctx.maybe("season");
             const molkky = games?.molkky.spot;
-            const ice = games?.ice.spot;
             return {
-              machines: things?.machines,
-              boards: things?.boards,
-              huts: skiHire.huts,
-              toursDesk: tours?.desk ?? null,
-              games: [...(molkky ? [{ id: "game:molkky" as const, ...molkky }] : []), ...(ice ? [{ id: "game:ice" as const, ...ice }] : [])],
-              stand: season?.standAt ?? null,
+              spots: interactionSpots.all(),
+              // slope maps and trail maps are spots; the yards' notice boards have no front
+              boards: ctx.maybe("things")?.boards.filter((b) => b.kind === "notice"),
+              games: molkky ? [{ id: "game:molkky" as const, ...molkky }] : [],
             };
           },
           minigames: () => ctx.maybe("minigames") ?? null,

@@ -83,6 +83,16 @@ export function spotFacing(sp: InteractionSpot, yaw: number): number {
   return Math.sin(yaw) * sp.nx + Math.cos(yaw) * sp.nz;
 }
 
+/**
+ * How far (x, z) is outside the zone a shown prompt keeps (the spot's slack included), along the farther axis:
+ * 0 or less wherever the prompt can show. The interaction marks fade out by it (src/marks/select.ts).
+ */
+export function spotGap(sp: InteractionSpot, x: number, z: number): number {
+  const a = spotAhead(sp, x, z),
+    c = Math.abs(spotAcross(sp, x, z));
+  return Math.max(-sp.back - a, a - sp.depth, c - sp.half, 0) - (sp.kind === "lift" ? LIFT_SLACK : SPOT_SLACK);
+}
+
 /** Distance from (x, z) to the nearest point of the face. */
 export function spotDistance(sp: InteractionSpot, x: number, z: number): number {
   const a = Math.max(0, spotAhead(sp, x, z));

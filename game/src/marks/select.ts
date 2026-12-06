@@ -3,6 +3,7 @@
  * most in front first, capped, faded out as the player comes within reach (where the E prompt takes over) and
  * dropped where a quest giver already shows its own mark. Pure: no three.js, no DOM, nothing allocated.
  */
+import { spotGap, type InteractionSpot } from "../world/spots";
 import type { InteractionKind } from "./points";
 
 /** Tunables (metres unless said otherwise). */
@@ -36,6 +37,13 @@ export interface SelectablePoint {
   ax: number;
   az: number;
   reach: number;
+  /** used from in front: E is offered in this zone instead of within `reach` of (ax, az) */
+  zone?: InteractionSpot;
+}
+
+/** How far (x, z) is from where the point's E prompt can show: 0 or below is in reach. */
+export function reachGap(p: SelectablePoint, x: number, z: number): number {
+  return p.zone ? spotGap(p.zone, x, z) : Math.hypot(p.ax - x, p.az - z) - p.reach;
 }
 
 /** Where the player is and where the camera looks (horizontal, unit length). */
@@ -117,7 +125,7 @@ export function selectMarks(
       dz = p.z - v.pz;
     if (Math.abs(dx) > far || Math.abs(dz) > far) continue;
     const d = Math.hypot(dx, dz);
-    const strength = markStrength(d, Math.hypot(p.ax - v.px, p.az - v.pz) - p.reach, far);
+    const strength = markStrength(d, reachGap(p, v.px, v.pz), far);
     if (strength < 0.01) continue;
     const ex = p.x - v.cx,
       ez = p.z - v.cz;

@@ -174,8 +174,16 @@ export class Marks {
                       : Use.Always;
       if (p.kind === "lift") this.liftOf[i] = f.lifts.findIndex((l) => `lift:${l.id}` === id);
     });
+    const old = this.pts;
     this.pts = pts;
-    for (const sl of this.slots) sl.i = -1;
+    // a fire or a board streaming in must not make the marks already showing blink: keep those whose point survives
+    if (this.room) return;
+    for (const sl of this.slots) {
+      if (sl.i < 0) continue;
+      const id = old[sl.i].id;
+      sl.i = pts.findIndex((q) => q.id === id);
+      if (sl.i < 0) sl.shown = 0;
+    }
   }
 
   private enterRoom(id: string): void {

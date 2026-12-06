@@ -230,8 +230,9 @@ export class Hud {
     const pmw =
       !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
     if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
-    // the pump for lines held while the phone was open (the fade timer in hideCur pumps the rest)
-    if (!this.cur && this.queue.length && !(ph && this.queue[0].after)) this.show(this.queue.shift()!);
+    if (choiceUp()) this.holdCur();
+    // the pump for lines held while the phone or a choice wheel was open (the fade timer in hideCur pumps the rest)
+    else if (!this.cur && this.queue.length && !(ph && this.queue[0].after)) this.show(this.queue.shift()!);
     const ci = document.querySelector<HTMLElement>(".net-chat-in");
     this.chatOpen = !!ci && ci.offsetParent !== null && getComputedStyle(ci).display !== "none";
   }
@@ -242,6 +243,13 @@ export class Hud {
     const text = stripEmoji(t.text);
     if ((this.cur && this.cur.e.textContent === text) || this.queue.some((q) => stripEmoji(q.text) === text)) return;
     if (t.after && !this.cur && document.querySelector(".ph.show")) return void this.queue.push(t); // the phone is open: a lesser line (the pack how-to) waits until it closes
+    if (choiceUp()) {
+      // a choice wheel is open: only the speaker's line shows; every other line waits until it closes
+      this.holdCur();
+      const i = t.after ? -1 : this.queue.findIndex((q) => q.after);
+      this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
+      return;
+    }
     if (this.cur && t.kind === "bad" && !t.after) {
       this.hideCur(0);
       return this.show(t);
@@ -289,6 +297,15 @@ export class Hud {
     this.hideCur(life);
   }
 
+  /** the toast on screen goes back to the head of the line, to be read in full once the choice wheel closes */
+  private holdCur(): void {
+    const c = this.cur;
+    if (!c) return;
+    this.cur = null;
+    c.e.remove();
+    this.queue.unshift(c.t);
+  }
+
   /** the toast on screen fades out in `ms` (never later than already planned); the next one follows the fade */
   private hideCur(ms: number): void {
     const c = this.cur;
@@ -302,11 +319,13 @@ export class Hud {
       if (this.cur === c) this.cur = null;
       window.setTimeout(() => c.e.remove(), 450);
       window.setTimeout(() => {
-        if (!this.cur && this.queue.length && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!);
+        if (!this.cur && this.queue.length && !choiceUp() && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!);
       }, 200); // the next one after the fade
     }, ms);
   }
 }
+
+const choiceUp = (): boolean => document.documentElement.classList.contains("choice-open");
 
 /** Key names get a keycap; any other <b> (e.g. "POLIISI!") is just bold. */
 const KEY_RE = /^(Hold )?([A-Z0-9]|Space|Shift|Esc|Enter|Tab|Backspace|Click|LMB|RMB|[←→↑↓]|[A-Z] ?\/ ?[A-Z])$/;

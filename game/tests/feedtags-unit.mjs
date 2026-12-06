@@ -19,6 +19,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { cleanTags, tagsToColumn, tagsFromColumn, postPush, readPostPush, FEED_TAG_MAX, postNotice, tagCandidates, toggleTag, TAG_PICK_MAX } = M;
+const { readFeedToken, rosterFor } = M;
 const { enqueue, pickBanner, takeBanner, postQuiet, tagTells, FEED_NOTIFY_GAP_MS, FEED_TAG_GAP_MS } = M;
 
 let bad = 0;
@@ -79,6 +80,24 @@ ok(
   ok(old(pushed) === "Aino posted #41", "an old client reads the new push's first three fields as before");
 }
 
+// ---- the feed token: only the player on the author's connection can tag in the author's name
+{
+  const tok = "abcdefghijklmnopqrstuvwx";
+  const room = [{ nick: "Aino", ft: tok }, { nick: "Kalle", ft: "zzzzzzzzzzzzzzzzzzzzzzzz" }, { nick: "OldClient" }];
+  ok(
+    readFeedToken(tok) === tok && readFeedToken("short") === "" && readFeedToken(undefined) === "" && readFeedToken(tok.toUpperCase()) === "",
+    "a token is 24 lower-case letters or digits",
+  );
+  ok(same(rosterFor(room, tok, "aino"), ["Aino", "Kalle", "OldClient"]), "the author's own token (any case of the nick): the whole room");
+  ok(same(rosterFor(room, tok, "Kalle"), []), "Aino's token in Kalle's name: nothing");
+  ok(same(rosterFor(room, "zzzzzzzzzzzzzzzzzzzzzzzz", "Aino"), []), "Kalle's token in Aino's name: nothing");
+  ok(
+    same(rosterFor(room, "", "OldClient"), []) && same(rosterFor(room, "x", "Aino"), []),
+    "no or a malformed token (an old client, an old Room's welcome): nothing",
+  );
+  ok(same(rosterFor([{ nick: "Aino" }], tok, "Aino"), []), "a connection from before tokens can never be matched");
+}
+
 // ---- the server's limits per author: by key, by nick and by network, so a fresh key per post gets round none
 {
   const now = 10_000_000;
@@ -88,7 +107,10 @@ ok(
   ok(postQuiet([], [ago(60_000)], [], now), "a fresh key, the same nick a minute ago: quiet");
   ok(!postQuiet([], [], [ago(60_000)], now), "one other post from the network: still rings (friends on one wifi)");
   ok(postQuiet([], [], [ago(60_000), ago(30_000)], now), "a fresh key and nick, but the network rang twice: quiet");
-  ok(!postQuiet([ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1), ago(FEED_NOTIFY_GAP_MS + 2)], now), "older than the gap: rings again");
+  ok(
+    !postQuiet([ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1)], [ago(FEED_NOTIFY_GAP_MS + 1), ago(FEED_NOTIFY_GAP_MS + 2)], now),
+    "older than the gap: rings again",
+  );
   ok(tagTells([], [], now), "a first tag tells");
   ok(!tagTells([ago(60_000)], [], now), "the same author (key or nick) told that nick a minute ago: not again");
   ok(tagTells([], [ago(60_000)], now) && !tagTells([], [ago(60_000), ago(30_000)], now), "the network may tell a nick twice, not three times");

@@ -319,6 +319,8 @@ export interface Welcome {
   t?: number;
   /** (loot) server capability bits (FX_LOOT); old servers omit it */
   fx?: number;
+  /** this connection's Frostagram feed token (src/net/feedProto.ts readFeedToken); only to this player; old servers omit it */
+  ft?: string;
 }
 
 // ---------------------------------------------------------------- (netsync) parked cars knocked about

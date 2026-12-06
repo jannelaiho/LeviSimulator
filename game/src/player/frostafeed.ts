@@ -182,7 +182,7 @@ export interface FeedTagging {
   /** the post sheet opened: fill its tag row */
   offer(row: HTMLElement): void;
   /** fields added to the post's body */
-  body(): { tags: string[] } | null;
+  body(): { tags: string[]; ft: string } | null;
   /** a key while the sheet is open and the caption is not focused; true = used */
   key(code: string): boolean;
   /** a new post pushed by the server, not mine; true = handled (notified or deliberately not) */

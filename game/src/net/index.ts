@@ -28,6 +28,7 @@ import { FX_LOOT, LAMP_BIT, LOOT_EXT_MASK, WEAPON_MAX, weaponWire } from "./prot
 const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weapon), weapon] : [weapon]);
 import type { WireInvite } from "./protocol"; // (social)
 import { xcToWire } from "./protocol"; // (xc)
+import { readFeedToken } from "./feedProto";
 import { XC_ENABLED } from "../flags";
 import {
   cleanNick,
@@ -111,6 +112,8 @@ export class Net {
   lampBits?: () => number;
   /** (loot) capability bits of the server we're connected to (Welcome.fx; 0 = an older server) */
   serverFx = 0;
+  /** this connection's Frostagram feed token (Welcome.ft; "" from an older server), sent with tagged posts */
+  feedToken = "";
   /** (crash) car damage / rollover bits while driving (src/drive/crash.ts; F.carDmgA/B, F.carFlip) */
   crashBits?: () => number;
   /** (ride) riding a reindeer: WireState.vcol code in mode "walk" (protocol.ts mountToWire; src/player/reindeerRide.ts), 0 = not riding */
@@ -168,6 +171,7 @@ export class Net {
         welcome: (w) => {
           this.selfId = w.id;
           this.serverFx = typeof w.fx === "number" ? w.fx : 0; // (loot) what this server understands
+          this.feedToken = readFeedToken(w.ft);
           this.remotes.clear();
           if (typeof w.t === "number") this.remotes.clock(w.t); // (clock) seed the server clock (shared world time)
           for (const p of w.players) {

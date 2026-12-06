@@ -15,7 +15,6 @@ import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim"; // (flagfix) carried flag: relative wind / near cloth
 import { pushCigTip } from "./smokeTips"; // (bum2) NPC cigarettes: tip glow + puffs (src/npc/smoking.ts)
 import { skiless } from "../crime/skiless";
-import { SKIROB_ENABLED } from "../flags";
 const _cigTip = new THREE.Vector3(),
   _cigMouth = new THREE.Vector3(); // (bum2)
 
@@ -1788,11 +1787,11 @@ export class CharacterBatch {
   /** Draw one character. lod 0 = full jointed body, 1 = low-poly blocks (mid range), 2 = single far figure. */
   add(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look, lod = 0): void {
     if (this.drawn >= this.capacity) return;
-    if (SKIROB_ENABLED && skiless.has(look)) {
+    if (skiless.has(look)) {
       pose.skis = 0;
       pose.board = false;
       pose.poles = false;
-    } // (skirob)
+    }
     this.drawn++;
     const ground = y; // contact shadow stays on the snow surface
     if (this.sinkAt && pose.hipL + pose.hipR < 2.2) y -= this.sinkAt(x, y, z); // (tracks) boots in the powder

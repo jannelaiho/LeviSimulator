@@ -29,8 +29,6 @@ export const TUIKKU_ENABLED: boolean = true;
 export const THINGS_ENABLED: boolean = true;
 /** Board the buses (src/bus) and join the happenings (src/events/join.ts). */
 export const JOIN_ENABLED: boolean = true;
-/** Taking skis from NPCs (src/crime/skirob.ts). */
-export const SKIROB_ENABLED: boolean = true;
 /** "Get there": prompts that suggest going to another player offer a taxi there or a paid beam. Off = the old prompts. */
 export const MEETUP_ENABLED: boolean = true;
 /** Steel stairs and wall ladders up to the roofs of some buildings (src/roofstairs): walk up, look around, try not to slide off. */

@@ -1,5 +1,5 @@
 /**
- * Taking skis from people (NPCs only, behind SKIROB_ENABLED in src/flags.ts).
+ * Taking skis from people (NPCs only).
  *
  * Who has skis: pedestrians carrying them on the shoulder (Ped.carry), people standing outside a bar / in a door queue
  * with skis (Stander.skis), the lift queue (QueueMember act 0), and slope skiers / boarders (stopped, fallen or knocked
@@ -40,7 +40,6 @@ import { audio } from "../audio";
 import { skiless } from "./skiless";
 import { carriedOf, setCarried } from "../sim/stolenSkis";
 import { addHoldVariant } from "./holdVariant";
-import { SKIROB_ENABLED } from "../flags";
 import { TOUCH } from "../ui/device";
 import type { EquipSlot, Wheels } from "../player/wheels";
 
@@ -161,7 +160,6 @@ function canTake(s: SimState, onSkis = false): boolean {
 }
 
 export function initSkiRob(d: SkiRobDeps): void {
-  if (!SKIROB_ENABLED) return;
   const { npcs, getState, wheels, notice } = d;
   const beaten = new WeakMap<Body, number>();
   const grudges: { b: Body; id: number; t: number }[] = [];

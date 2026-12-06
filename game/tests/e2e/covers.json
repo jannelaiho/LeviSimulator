@@ -46,7 +46,6 @@
     "things": ["things"],
     "marks": ["marks"],
     "join": ["bus-line", "bus-torch"],
-    "skirob": ["skirob"],
     "meetup": ["meetup"],
     "voice": ["voice"],
     "achievements": ["daily"],

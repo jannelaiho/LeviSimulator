@@ -77,11 +77,7 @@ import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { flagSimGroup, updateFlagSims } from "./render/flagSim"; // (flagfix) near flags as simulated cloth
-import { Tracks } from "./fx/tracks"; // (tracks) footprints / ski grooves / tyre tracks in the snow
 import { SinkSmoother, skiSinkAt, snowSinkAt } from "./fx/snowDepth"; // (deepski) skiSinkAt // (tracks) boots sink into deep powder
-import { BankFx } from "./fx/bankFx"; // (banks)
-import { SkiSpray } from "./fx/skiSpray"; // (skifun) edge spray / landing puffs / snow dust at speed
-import { bankSupport } from "./sim/snowBank"; // (banks)
 import { BearGlue } from "./player/bearGlue"; // (bear) brown-bear encounters: src/npc/bear.ts
 import { MooseGlue } from "./player/mooseGlue"; // (moose) moose encounters: src/npc/moose.ts
 import { LiftExitGlue } from "./player/liftExit"; // (liftexit) leave a lift mid-ride
@@ -318,17 +314,6 @@ async function main(): Promise<void> {
   host.provide("net", net);
   host.provide("worldClock", worldClock);
   host.provide("profiles", profiles);
-  // (tracks) dynamic tracks in the snow + NPCs standing in deep powder sink in a little (src/fx)
-  const tracks = new Tracks({ scene, world, npcs, remotes: () => net.remotes.map.values() });
-  const skiSpray = new SkiSpray(scene, (x, z) => world.heightAt(x, z)); // (skifun)
-  const npcBatch = (npcs as unknown as { batch?: { sinkAt: ((x: number, y: number, z: number) => number) | null } }).batch;
-  // (banks) NPCs wade through snowbanks instead of clipping into them: lifted onto the packed bank snow (boots in)
-  if (npcBatch) npcBatch.sinkAt = (x, y, z) => {
-    if (y - world.heightAt(x, z) > 0.3) return 0;
-    const b = bankSupport(world.snowBankAt?.(x, z) ?? 0);
-    return b > 0.02 ? -b : snowSinkAt(x, z);
-  };
-  const bankFx = new BankFx(scene, world); // (banks) snow kicked up in snowbanks
   const playerSink = new SinkSmoother();
 
   // ---- Walkable interiors (src/interiors): E at a door, counters open menus, sim keeps state.interior
@@ -567,7 +552,7 @@ async function main(): Promise<void> {
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk
   const liftExit = new LiftExitGlue({ scene, simWorld, npcs, getState: () => state }); // (liftexit) E: let go / jump off
-  const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => tracks.paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
+  const forest = new ForestGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, toast: (text, kind) => hud.toast({ text, kind }), print: (x, z, fx, fz, s) => host.get("tracks").paw(x, z, fx, fz, s), lastShot: () => phone.lastShot }); // (forest) after moose: chains drive.onHonk
   const hunt = new HuntGlue({ npcs, guns: crime.guns, world, blood: crime.blood, commands, getState: () => state, toast: (text, kind) => hud.toast({ text, kind }), hudRoot: hud.root, lastShot: () => phone.lastShot }); // (hunt) after forest / bear / moose glues: chains their events
   hunt.connectNet(net); // (hunt) kills relayed (quest channel)
   // (minigames) ice fishing at the lake hut + mölkky by the square; E starts, they take over input while active
@@ -760,7 +745,7 @@ async function main(): Promise<void> {
         toast: (text, kind = "info") => hud.toast({ text, kind }),
         busy: () => !!tours?.riding || conga.active || !!state.shotski?.run || !!minigames.current,
         tours, // (ride) the safari farm's paddock herd is rideable too
-        print: (x, z, fx, fz, sz) => tracks.paw(x, z, fx, fz, sz), // (ride) hoof prints
+        print: (x, z, fx, fz, sz) => host.get("tracks").paw(x, z, fx, fz, sz), // (ride) hoof prints
       })
     : null;
   if (ride) crime.guns.busy = () => ride.riding; // (shoot) no aiming / firing a gun from the saddle
@@ -1244,9 +1229,6 @@ async function main(): Promise<void> {
     host.frame("beforeNet", frameInfo);
     net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
-    tracks.update(dt, state, camera, paused || !playing); // (tracks)
-    skiSpray.update(paused || !playing ? 0 : dt, state, camera, renderer.domElement.height); // (skifun)
-    bankFx.update(paused || !playing ? 0 : dt, state, camera, net.remotes.map.values()); // (banks)
     pee.update(paused ? 0 : dt, state); // (pee)
     coat.update(paused ? 0 : dt); // (coat) narikka: jacketless look, wire bit, jackets on the rack, ticket / freezing HUD
     host.frame("afterRemotes", frameInfo);
@@ -1290,7 +1272,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, tracks, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)

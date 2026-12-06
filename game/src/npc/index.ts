@@ -114,6 +114,10 @@ export class NpcSystem {
   enabled = true;
   /** Scripted extra characters (src/events): called each frame inside the batch, after vehicles. */
   readonly extras: ((c: Ctx) => void)[] = [];
+  /** How far a character standing at a point sinks into the snow, in metres (null: not at all). */
+  setSinkAt(fn: ((x: number, y: number, z: number) => number) | null): void {
+    this.batch.sinkAt = fn;
+  }
 
   constructor(scene: THREE.Scene, private world: World, overlayParent: HTMLElement, seed = 1) {
     this.root.name = "npcs";

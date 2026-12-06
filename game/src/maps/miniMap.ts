@@ -3,8 +3,9 @@
  * few names, the places you can use nearby, other players, the poliisi as far as the game shows them, you as an
  * arrow, and the tracked target, or an arrow on the rim with its distance when it is off the map.
  * North-up, so it agrees with the big map and its street names stay upright; the arrow shows which way you face.
- * Hidden on phones (Menu → Map), in menus and the phone, and while the big map is open. − / = zoom; a tap zooms on
- * touch. At dusk and dawn it cross-fades between the day and night palettes.
+ * Phones get a small one in the top row beside the clock that opens the big map when tapped. It steps aside in menus, the phone,
+ * any wheel and while the big map is open. − / = zoom; a tap zooms on a tablet. At dusk and dawn it cross-fades
+ * between the day and night palettes.
  */
 import type { SimState } from "../sim";
 import type { RemotePlayer } from "../net/remotes";
@@ -15,7 +16,7 @@ import { POLICE_BLIPS } from "../npc/police";
 import { BEAR_BLIPS } from "../npc/bear";
 import { MOOSE_BLIPS } from "../npc/moose";
 import { SKI_POIS } from "../ui/skiPois";
-import { LOW_END } from "../ui/device";
+import { LOW_END, PHONE } from "../ui/device";
 import { type EdgeOut, LabelBoxes, type MapView, distanceKey, distanceText, edgeArrow, screenX, screenY } from "./mapMath";
 import type { Place } from "./mapData";
 import { FONT, PAL, TARGET_COLOR, drawMe, drawPlaceIcon, drawPlayerDot, drawTarget, haloText } from "./mapPaint";
@@ -23,17 +24,18 @@ import { drawLabels, LabelFonts } from "./mapLabels";
 import { mapTiles, type MapTiles } from "./tiles";
 import { type DoorOf, type PlayerSpot, type RemotesLike, jacketCss, spotOf, venueDoors } from "./players";
 
-/** CSS px, square */
-const SIZE = 168;
-/** metres across, by zoom step */
+/** CSS px, square: small on a phone, where the 3D view needs the room */
+const SIZE = PHONE ? 88 : 168;
+/** metres across the full-size minimap, by zoom step; the phone's shows the same scale over less ground */
 const SPANS = [160, 320, 640];
+const FULL = 168;
 const DEFAULT_ZOOM = 1;
 /** redraws per second (the base is tiles, so a redraw is a few image copies and the markers) */
 const REDRAW = 1 / (LOW_END ? 8 : 12);
 /** place icons only while metres per pixel is at most this */
 const ICON_MPP = 2.4;
 /** names on the minimap: a couple at most, it is a glance */
-const MAX_LABELS = 3;
+const MAX_LABELS = PHONE ? 1 : 3;
 const STORE = "levisim.minimap2.v1";
 const TAU = Math.PI * 2;
 
@@ -44,7 +46,8 @@ const CSS = `
 .minimap.mm2 canvas.fade{position:absolute;left:0;top:0;opacity:0;pointer-events:none}
 .minimap.mm2 canvas.fade.go{transition:opacity 1.6s ease-in-out}
 html.touch .minimap.mm2{pointer-events:auto}
-.minimap.mm2.hid{display:none!important}
+html.phone .minimap.mm2{display:block!important;zoom:1;left:88px;right:auto;bottom:auto;top:8px;border-width:1.5px}
+.minimap.mm2.hid,html.phone .minimap.mm2.hid{display:none!important}
 .mm2-zoom{position:absolute;right:16px;bottom:${76 + SIZE + 10}px;font:600 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;color:var(--paper);background:var(--plate);padding:5px 8px 3px;opacity:0;transition:opacity .4s;pointer-events:none}
 .mm2-zoom.show{opacity:1}
 html.phone .mm2-zoom{display:none}
@@ -72,6 +75,8 @@ export class MiniMap {
   private zoom = DEFAULT_ZOOM;
   private allowed = false;
   private t = REDRAW;
+  /** phones: seconds until the next look at what is beside it */
+  private placeT = 0;
   private zoomT = 0;
   private me = { x: 0, z: 0, yaw: 0, inside: false };
   private copCar = { on: false, x: 0, z: 0 };
@@ -94,6 +99,8 @@ export class MiniMap {
   extraPlaces: () => readonly Place[] = () => NO_PLACES;
   /** redraws so far (debug handle) */
   draws = 0;
+  /** a tap on a phone: open the big map (maps.feature.ts) */
+  onTap: () => void = () => {};
 
   constructor(
     parent: HTMLElement,
@@ -126,8 +133,8 @@ export class MiniMap {
     this.zoomTag = document.createElement("div");
     this.zoomTag.className = "mm2-zoom";
     parent.append(this.root, this.zoomTag);
-    // touch: a tap steps the zoom like − / =, from close to far and round again
-    this.root.addEventListener("click", () => this.step((this.zoom + 1) % SPANS.length));
+    // a phone: a tap opens the big map; a tablet: a tap steps the zoom like − / =, from close to far and round again
+    this.root.addEventListener("click", () => (PHONE ? this.onTap() : this.step((this.zoom + 1) % SPANS.length)));
 
     try {
       const s = JSON.parse(localStorage.getItem(STORE) ?? "null") as { on?: boolean; zoom?: number } | null;
@@ -155,7 +162,7 @@ export class MiniMap {
 
   /** metres across at the current zoom (debug handle and tests) */
   get span(): number {
-    return SPANS[this.zoom];
+    return Math.round((SPANS[this.zoom] * SIZE) / FULL);
   }
 
   /** The palette is about to switch: keep the current picture on top and fade it out over the redrawn one. */
@@ -205,13 +212,40 @@ export class MiniMap {
     const show = allowed && this.on && !markerCtx.hide;
     if (this.root.classList.contains("hid") === show) this.root.classList.toggle("hid", !show);
     if (this.zoomT > 0 && (this.zoomT -= dt) <= 0) this.zoomTag.classList.remove("show");
-    if (!show) return;
+    if (!show) {
+      this.placeT = 0;
+      return;
+    }
+    if (PHONE && (this.placeT -= dt) <= 0) {
+      this.placeT = 0.25;
+      this.placeOnPhone();
+    }
     this.t += dt;
     if (this.t < REDRAW) return;
     this.t = 0;
     this.locate(s);
     this.root.classList.toggle("dim", this.me.inside);
     this.draw();
+  }
+
+  /**
+   * Phones: in the top row, right of the clock plate and of the buttons under it (talk, radio), whichever reaches
+   * further; the touch buttons, the money plate and the toasts are on the right and the chat starts lower down.
+   */
+  private placeOnPhone(): void {
+    const ui = this.root.parentElement;
+    if (!ui) return;
+    const o = ui.getBoundingClientRect();
+    let right = 0;
+    const tl = ui.querySelector<HTMLElement>(".hud-tl");
+    if (tl?.offsetParent) right = tl.getBoundingClientRect().right - o.left;
+    for (const b of document.querySelectorAll<HTMLElement>(".tc.on .b")) {
+      if (!b.offsetParent) continue;
+      const r = b.getBoundingClientRect();
+      if (r.width > 0 && r.left - o.left < 120 && r.top - o.top < 140 && r.bottom - o.top > 0) right = Math.max(right, r.right - o.left);
+    }
+    const left = `${Math.round(Math.max(16, right + 8))}px`;
+    if (this.root.style.left !== left) this.root.style.left = left;
   }
 
   /** Where the local player is outdoors: the car they drive, the door of where they are inside, else on foot. */
@@ -255,7 +289,7 @@ export class MiniMap {
     const v = this.view;
     v.cx = this.me.x;
     v.cz = this.me.z;
-    v.mpp = SPANS[this.zoom] / SIZE;
+    v.mpp = SPANS[this.zoom] / FULL;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.fillStyle = PAL.void;

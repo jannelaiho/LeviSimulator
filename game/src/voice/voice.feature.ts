@@ -24,7 +24,7 @@ export default defineFeature(
             profileId: () => profiles.playing?.id ?? "",
             // the phone is built after this mounts; calls only look for it once one rings
             phone: () => ctx.maybe("phone") ?? null,
-            covered: () => ctx.ui.menuOpen() || !!ctx.maybe("phone")?.isOpen,
+            covered: () => ctx.ui.overlayOpen(),
           }),
         )
         // Do-not-disturb on the phone turns notification banners into badges

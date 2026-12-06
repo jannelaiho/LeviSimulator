@@ -17,6 +17,7 @@ import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
+import { DROP_BURST, DROP_RANGE_CM, DROP_RATE, DropTable, GRAB_BURST, GRAB_RATE, OP_DROP, OP_GONE, OP_GRAB, OP_REFUSED, validDrop } from "../src/drops/proto";
 import { StatsPend, statsAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats"; // (stats)
 import {
   BATCH_MS,
@@ -32,6 +33,9 @@ import {
   THROW_RANGE_CM,
   WEAPON_MAX,
   FX_LOOT, // (loot)
+  FX_DROPS,
+  helloFx,
+  SERVER_FX,
   weaponFull, // (loot)
   weaponWire, // (loot)
   GUN_MIN, // (guns)
@@ -118,6 +122,8 @@ interface Attachment {
   jt?: number;
   /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
   sp?: StatsSnap;
+  /** the things lying about in the room (DropTable.snapshot), stashed on one socket so they survive hibernation */
+  dp?: number[];
 }
 
 /** In-memory only (rate-limit buckets reset after hibernation, which is fine). */
@@ -160,6 +166,11 @@ interface Conn {
   invBy?: Map<number, number>;
   /** (social) last invite withdrawal (ms) */
   invWdT?: number;
+  /** dropped-thing token buckets: drops and grabs */
+  dropTok?: number;
+  dropT?: number;
+  grabTok?: number;
+  grabT?: number;
   /** (pee) the last state has the pee pose; when the pose last ended (ms) */
   peeOn?: boolean;
   peeT?: number;
@@ -214,6 +225,9 @@ export class Room extends DurableObject<Env> {
   private stHolder: WebSocket | null = null;
   /** (reloadclone) last silent-ghost sweep (ms) */
   private reapT = 0;
+  /** things players dropped for anyone to pick up; memory only, kept over hibernation in one socket's attachment */
+  private drops = new DropTable();
+  private dpHolder: WebSocket | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -226,6 +240,7 @@ export class Room extends DurableObject<Env> {
       if (a) this.conns.set(ws, newConn(a));
       if (a?.room) this.roomName = a.room; // (stats)
       if (a?.sp && !this.stHolder) this.st.restore(a.sp), (this.stHolder = ws); // (stats)
+      if (a?.dp && !this.dpHolder) this.drops.restore(a.dp), (this.dpHolder = ws);
     }
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
@@ -616,6 +631,8 @@ export class Room extends DurableObject<Env> {
         for (const [w2, o] of this.conns) if (o.a.id === iid) this.send(w2, ["Y", c.a.id, c.a.nick, ok]);
         return;
       }
+      case "m":
+        return this.dropMessage(ws, c, m, now);
       case "a": // (voice) on / off · TURN credentials · signalling (worker/voice.ts)
       case "i":
       case "d":
@@ -708,7 +725,7 @@ export class Room extends DurableObject<Env> {
     c.a.jt = ghost?.jt ?? Date.now(); // (stats) a replaced ghost keeps its session start
     this.st.join(m[5], tok, !!ghost); // (stats) m[5] = [touch, phone, gfx, build] (src/net/client.ts)
     c.a.look = look;
-    c.a.fx = typeof m[6] === "number" && Number.isInteger(m[6]) ? m[6] & FX_LOOT : 0; // (loot)
+    c.a.fx = helloFx(m[6]);
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
     c.a.ft = feedToken();
     if (ghost && id === ghost.id) {
@@ -721,8 +738,13 @@ export class Room extends DurableObject<Env> {
     const players: Welcome["players"] = [];
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // (chatfade) old lines are not replayed; write only if something expired
-    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: FX_LOOT }; // (loot) fx // (clock) t = server clock for the shared world time
+    const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: SERVER_FX }; // (loot) fx // (clock) t = server clock for the shared world time
     welcome.ft = c.a.ft;
+    if (c.a.fx & FX_DROPS) {
+      const gone = this.drops.sweep(Date.now());
+      if (gone.length) this.dropsChanged(gone);
+      if (this.drops.items.length) welcome.drops = this.drops.list(Date.now());
+    }
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);
@@ -776,7 +798,95 @@ export class Room extends DurableObject<Env> {
     if (c?.voice || c?.a.v) voiceOff(this.voiceRoom(), null, c, false); // (voice) forget pairs, revoke the TURN credential ("l" tells the others)
     if (c && c.a.id > 0) this.broadcast(["l", c.a.id]);
     if (c && c.a.id > 0) this.st.leave(c.a.jt, c.a.tok); // (stats)
+    if (ws === this.dpHolder) {
+      this.dpHolder = null;
+      this.dropsStash();
+    }
     this.statsTick(true);
+  }
+
+  /**
+   * A dropped thing put down or picked up. The room is the authority: messages are handled one at a time, so the
+   * first grab of an item wins, a later one finds it gone, and a refused drop is handed back to its dropper.
+   */
+  private dropMessage(ws: WebSocket, c: Conn, m: unknown[], now: number): void {
+    if (!(c.a.fx! & FX_DROPS)) return this.strike(ws, c, 1);
+    const a = c.a.s;
+    const onFoot = !!a && !a[11] && (a[4] === MODES.indexOf("walk") || a[4] === MODES.indexOf("ski"));
+    if (m[1] === OP_DROP) {
+      c.dropTok = Math.min(DROP_BURST, (c.dropTok ?? DROP_BURST) + ((now - (c.dropT ?? now)) / 1000) * DROP_RATE);
+      c.dropT = now;
+      const d = validDrop(m);
+      if (!d) return this.strike(ws, c, 2);
+      if (c.dropTok < 1 || !onFoot || Math.hypot(a[0] - d.x, a[2] - d.z) > DROP_RANGE_CM) return this.send(ws, ["M", OP_REFUSED, d.nonce]);
+      c.dropTok -= 1;
+      const { item, removed } = this.drops.add(c.a.id, d, now);
+      for (const id of removed) this.dropCast(["M", OP_GONE, id, 0]);
+      for (const [w2, o] of this.conns) if (o.a.id && o.a.fx! & FX_DROPS) this.send(w2, ["M", OP_DROP, w2 === ws ? d.nonce : 0, ...item]);
+      this.dropsStash();
+      return;
+    }
+    if (m[1] === OP_GRAB) {
+      c.grabTok = Math.min(GRAB_BURST, (c.grabTok ?? GRAB_BURST) + ((now - (c.grabT ?? now)) / 1000) * GRAB_RATE);
+      c.grabT = now;
+      const id = m[2];
+      if (m.length !== 3 || typeof id !== "number" || !Number.isInteger(id)) return this.strike(ws, c, 2);
+      if (c.grabTok < 1) return this.strike(ws, c, 1);
+      c.grabTok -= 1;
+      const gone = this.drops.sweep(now);
+      if (gone.length) this.dropsChanged(gone);
+      // not here (any more): the grabber hears it is gone, so it stops waiting
+      const r = onFoot ? this.drops.grab(id, a[0], a[2], now) : null;
+      if (!r || !r.ok) {
+        if (!r || r.why === "gone") this.send(ws, ["M", OP_GONE, id, 0]);
+        return;
+      }
+      this.dropCast(["M", OP_GONE, id, c.a.id]);
+      this.dropsStash();
+      return;
+    }
+    return this.strike(ws, c, 1);
+  }
+
+  /** Items cleared away: tell the clients and keep the stash current. */
+  private dropsChanged(ids: number[]): void {
+    for (const id of ids) this.dropCast(["M", OP_GONE, id, 0]);
+    this.dropsStash();
+  }
+
+  /** To every joined client that understands dropped things. */
+  private dropCast(m: unknown): void {
+    const s = JSON.stringify(m);
+    for (const [ws, c] of this.conns)
+      if (c.a.id && c.a.fx! & FX_DROPS)
+        try {
+          ws.send(s);
+        } catch {
+          /* closed */
+        }
+  }
+
+  /** Keep the table in one live socket's attachment (survives hibernation; no storage write). */
+  private dropsStash(): void {
+    try {
+      let h: WebSocket | null = this.dpHolder && this.conns.get(this.dpHolder)?.a.id ? this.dpHolder : null;
+      if (!h) for (const [w, o] of this.conns) if (o.a.id > 0) h = w;
+      if (this.dpHolder && this.dpHolder !== h) {
+        const old = this.conns.get(this.dpHolder);
+        if (old) {
+          delete old.a.dp;
+          this.dpHolder.serializeAttachment(old.a);
+        }
+      }
+      this.dpHolder = h;
+      const c = h && this.conns.get(h);
+      if (!h || !c) return;
+      if (this.drops.items.length) c.a.dp = this.drops.snapshot();
+      else delete c.a.dp;
+      h.serializeAttachment(c.a);
+    } catch {
+      /* a closing socket: the next change stashes again */
+    }
   }
 
   /** (stats) keep the pending counters in one live socket's attachment (survives hibernation; no storage write) */

@@ -7,7 +7,9 @@
 #
 # A suite run (the command names run.sh or test:e2e) takes as many slots as it has workers: its last argument when
 # that is a number, else $E2E_WORKERS, else 3. It takes them all at once or waits, so two suites never hold half each.
-# How long the command waited for its slots is logged on stderr.
+# Waiters queue: one goes ahead only when the free slots also cover everyone who has waited longer, so a suite
+# waiting for three slots is not starved by look scripts taking each slot as it frees. How long the command waited
+# for its slots is logged on stderr.
 #
 # E2E_GATE_SLOTS  how many browsers may run at once on the machine (default 5)
 # E2E_GATE_NEED   slots this command takes (default: 1, or the worker count of a suite run); capped at E2E_GATE_SLOTS
@@ -32,35 +34,70 @@ need=${E2E_GATE_NEED:-$need}
 [ "$need" -lt 1 ] && need=1
 [ "$need" -gt "$SLOTS" ] && need=$SLOTS
 
+# slots held, by number (the gate directory may contain spaces); this waiter's place in the queue
 held=""
+Q=$L/queue
+mkdir -p "$Q" || exit 1
+me=$Q/$(date +%s)-$$
+echo "$need" > "$me"
 release() {
-  for d in $held; do rm -rf "$d"; done
+  for i in $held; do rm -rf "$L/slot$i"; done
   held=""
+  rm -f "$me"
 }
 trap release EXIT
 trap 'exit 130' INT TERM
+
+# a lock directory or queue entry whose owner is gone is stale
+alive() { [ -n "$1" ] && kill -0 "$1" 2>/dev/null; }
+
+# the slots that older live waiters need, ahead of this one (queue entries are <start s>-<pid>, oldest first by name)
+ahead() {
+  sum=0
+  for f in "$Q"/*; do
+    [ -f "$f" ] || continue
+    [ "$f" = "$me" ] && break
+    p=${f##*-}
+    if alive "$p"; then sum=$((sum + $(cat "$f" 2>/dev/null || echo 0))); else rm -f "$f"; fi
+  done
+  echo "$sum"
+}
 
 t0=$(date +%s)
 while :; do
   # one pass at a time across the machine: a pass takes every slot it needs or none (stale passes are cleared)
   if mkdir "$L/pass" 2>/dev/null; then
     echo $$ > "$L/pass/pid"
+    free=""
+    nfree=0
     i=1
-    got=0
-    while [ "$i" -le "$SLOTS" ] && [ "$got" -lt "$need" ]; do
+    while [ "$i" -le "$SLOTS" ]; do
       d=$L/slot$i
-      # a slot whose owner is gone is stale: free it
-      if [ -d "$d" ]; then p=$(cat "$d/pid" 2>/dev/null); if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$d"; fi; fi
-      if mkdir "$d" 2>/dev/null; then
-        echo $$ > "$d/pid"
-        held="$held $d"
-        got=$((got + 1))
+      if [ -d "$d" ] && ! alive "$(cat "$d/pid" 2>/dev/null)"; then rm -rf "$d"; fi
+      if [ ! -d "$d" ]; then
+        free="$free $i"
+        nfree=$((nfree + 1))
       fi
       i=$((i + 1))
     done
-    [ "$got" -lt "$need" ] && release
+    got=0
+    if [ $(($(ahead) + need)) -le "$nfree" ]; then
+      for i in $free; do
+        [ "$got" -ge "$need" ] && break
+        if mkdir "$L/slot$i" 2>/dev/null; then
+          echo $$ > "$L/slot$i/pid"
+          held="$held $i"
+          got=$((got + 1))
+        fi
+      done
+    fi
+    if [ "$got" -lt "$need" ]; then
+      for i in $held; do rm -rf "$L/slot$i"; done
+      held=""
+    fi
     rm -rf "$L/pass"
     if [ "$got" -ge "$need" ]; then
+      rm -f "$me"
       echo "gate: waited $(($(date +%s) - t0)) s for $need of $SLOTS browser slots" >&2
       "$@"
       exit $?
@@ -69,10 +106,13 @@ while :; do
     # a pass whose owner is gone, or that never wrote its pid a minute on, is stale
     p=$(cat "$L/pass/pid" 2>/dev/null)
     if [ -n "$p" ]; then
-      kill -0 "$p" 2>/dev/null || rm -rf "$L/pass"
+      alive "$p" || rm -rf "$L/pass"
     elif [ -n "$(find "$L" -maxdepth 1 -name pass -mmin +1 2>/dev/null)" ]; then
       rm -rf "$L/pass"
     fi
+    # someone else's pass: try again soon, or two waiters in step keep missing each other's free moments
+    sleep 1
+    continue
   fi
   sleep 4
 done

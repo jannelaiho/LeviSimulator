@@ -787,25 +787,23 @@ export class Props {
     this.placeSnowCannons();
     this.placeEaveLights();
     this.addLampKnockables();
-    // (yards) with the open-area dressing on, build() waits for finishOpenYards() (world/index.ts, after yards.ts)
+    // after every other prop, so no existing id moves; the open-area dressing comes after it for the same reason
+    placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
+    // with the open-area dressing on, build() waits for finishOpenYards() (world/index.ts, after yards.ts)
     if (YARDS_ENABLED) this.yardGlowU = glowU;
-    else {
-      placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
-      this.build(glowU);
-    } // (looks) after every other prop
+    else this.build(glowU);
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
   }
 
-  private yardGlowU: GlowUniforms | null = null; // (yards)
-  /** (yards) Open-area dressing (src/world/openYards), then build the meshes. Runs after yards.ts, so the building
-   * yards come out exactly as without it; its takeable / knockable ids come after every existing one. */
+  private yardGlowU: GlowUniforms | null = null;
+  /** Open-area dressing (src/world/openYards), then build the meshes. Runs after yards.ts and the street looks, so
+   * those come out exactly as without it, and its takeable / knockable ids come after every existing one. */
   finishOpenYards(): void {
     const g = this.yardGlowU;
     if (!g) return;
     this.yardGlowU = null;
     dressOpenYards(this.yardKit());
-    placeLooks(this.yardKit(), { group: this.group, lights: this.lights }); // (looks) after every other prop: no id moves
     this.build(g);
   }
 

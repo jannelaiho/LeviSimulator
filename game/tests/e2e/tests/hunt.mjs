@@ -139,9 +139,16 @@ const fire = (target, done, max = 6) =>
       };
       const hits = [];
       let shots = 0,
-        found = false;
+        found = false,
+        last = null;
       for (let i = 0; i < max && !ok(); i++) {
-        for (let f = 0; f < 200 && g.cd > 0; f++) await frame(); // the gun cycles
+        // the gun cycles or reloads; an empty magazine is reloaded first, as its trigger would only start the reload
+        for (let f = 0; f < 400; f++) {
+          const st = g.debug();
+          if (st.cd <= 0 && !st.reloading && st.loaded !== 0) break;
+          if (st.loaded === 0 && !st.reloading) g.reloadKey();
+          await frame();
+        }
         window.__pin?.(); // (huntheat) walkers pinned where the case wants them
         await frame();
         await frame();
@@ -185,15 +192,22 @@ const fire = (target, done, max = 6) =>
             if (clear()) break;
           }
         }
+        const before = g.fired;
         if (!g.swing("punch")) {
           hits.push("no gun in hand");
           break;
         }
+        // a trigger pull that fired nothing leaves the previous case's shot in g.last: never read that one
+        if (g.fired === before) {
+          hits.push("did not fire");
+          continue;
+        }
         shots++;
         for (let f = 0; f < 6 && !ok(); f++) await frame();
-        hits.push((g.last?.hits ?? []).join("+") || "nothing");
+        last = g.last;
+        hits.push((last?.hits ?? []).join("+") || "nothing");
       }
-      return { shots, hits, found, ok: ok(), heard: [...heard], place: g.last?.place ?? "?", danger: g.last?.danger ?? "", tag: g.last?.heat ?? "" };
+      return { shots, hits, found, ok: ok(), heard: [...heard], place: last?.place ?? "?", danger: last?.danger ?? "", tag: last?.heat ?? "" };
     },
     { target, done: done.source, max },
   );

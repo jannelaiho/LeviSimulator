@@ -416,7 +416,7 @@ export function outhouseUse(s: SimState, id: string): void {
         ])
       : pick(s, [
           "You sit in the outhouse for a bit. Nothing to do here, but it's out of the wind. Very peaceful. Very cold.",
-          "A moment of quiet in the huussi. Someone has left a 1997 Seura magazine. You read about a royal wedding.",
+          "A moment of quiet in the huussi. Someone has left a gossip magazine from 1997. You read about a royal wedding.",
         ]),
     b > 30 ? "good" : "info",
   );

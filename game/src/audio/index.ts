@@ -15,7 +15,6 @@ import { Bank } from "./bank";
 import { genreName, makeSong, musicStats, SongPlayer, type GenreId, type Song } from "./songs";
 import { bandSong, paletteFor, Playlist, STYLE_GENRE, type Palette } from "./playlist";
 import { venueStyle } from "../sim/venueStyle";
-import { SNOWCAR_ENABLED } from "../flags";
 import { occupancy } from "../interiors/life";
 import { TOUCH } from "../ui/device"; // (bgtick)
 import { bandNow, gigOn } from "../interiors/band";
@@ -1495,9 +1494,8 @@ export class GameAudio {
         // the player's own vehicle
         const kind =
           own.kind === "snowmobile" ? 3 : own.kind === "snowcat" ? 5 : own.kind === "kicksled" ? -2 : own.kind === "van" || own.kind === "police" ? 2 : 0;
-        // (snowcar) wheelspin revs the engine past the road speed; a slide scrubs the tyres
-        if (SNOWCAR_ENABLED) this.driveSlot(slot, own, kind, Math.abs(own.speed) + (own.wspin ?? 0) * 1.3, dt, true, own.drift ?? 0, own.wspin ?? 0);
-        else this.driveSlot(slot, own, kind, Math.abs(own.speed), dt, true);
+        // wheelspin revs the engine past the road speed; a slide scrubs the tyres
+        this.driveSlot(slot, own, kind, Math.abs(own.speed) + (own.wspin ?? 0) * 1.3, dt, true, own.drift ?? 0, own.wspin ?? 0);
         continue;
       }
       const v = want[i];

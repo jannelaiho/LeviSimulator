@@ -8,7 +8,6 @@ import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";
 import { wheelPositions } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar";
-import { SNOWCAR_ENABLED } from "../flags";
 
 const POOL = LOW_END ? 48 : 140;
 const RATE = LOW_END ? 45 : 140; // sprites / s at full intensity
@@ -67,7 +66,7 @@ export class Roost {
    * ice = lake ice (only a dusting).
    */
   emit(v: VehicleState, dt: number, ground: { heightAt(x: number, z: number): number }, road: boolean, ice: boolean): void {
-    if (!SNOWCAR_ENABLED || dt <= 0) return;
+    if (dt <= 0) return;
     const tr = carTraits(v);
     const wspin = v.wspin ?? 0,
       drift = v.drift ?? 0,
@@ -122,7 +121,7 @@ export class Roost {
   }
 
   update(dt: number): void {
-    if (!SNOWCAR_ENABLED || this.live <= 0) return;
+    if (this.live <= 0) return;
     let any = 0;
     for (const p of this.ps) {
       if (!p.s.visible) continue;

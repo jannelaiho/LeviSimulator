@@ -34,7 +34,6 @@ import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost"; // (snowcar) wheel roost / slide spray
 import { carTraits } from "../sim/snowCar";
-import { SNOWCAR_ENABLED } from "../flags";
 import { lakeAt } from "../sim/iceField"; // (snowcar)
 import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
 import { climbBusy } from "../sim/climb"; // (climb)
@@ -1065,8 +1064,8 @@ export class DriveSystem {
     if (m.wheelR > 0)
       for (const wh of m.wheels) {
         const spin = wh.getObjectByName("spin");
-        // (snowcar) the driven wheels (FWD front, RWD rear, AWD all) turn faster than the ground when spinning
-        const ws = SNOWCAR_ENABLED && wspin > 0 && (drv === 2 || (drv === 0) === m.frontWheels.includes(wh)) ? wspin * (speed < -0.3 ? -1 : 1) : 0;
+        // the driven wheels (FWD front, RWD rear, AWD all) turn faster than the ground when spinning
+        const ws = wspin > 0 && (drv === 2 || (drv === 0) === m.frontWheels.includes(wh)) ? wspin * (speed < -0.3 ? -1 : 1) : 0;
         if (spin) spin.rotation.x -= ((speed + ws) / m.wheelR) * dt;
       }
   }
@@ -1216,8 +1215,8 @@ export class DriveSystem {
     const v = currentVehicle(s);
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
-    // (snowcar) the chase camera follows halfway between the body and where the car is actually going, so a slide shows
-    const yaw = v ? v.yaw - (SNOWCAR_ENABLED ? THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : 0) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw);
+    // the chase camera follows halfway between the body and where the car is actually going, so a slide shows
+    const yaw = v ? v.yaw - THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw);
     const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
     if (!this.wasDriving) {

@@ -1,12 +1,13 @@
 /**
- * (tuikku) Life outside Tuikkuu, from the shared world clock (wx.now) so every player sees the same people:
+ * Life outside Tuikkuu, from the shared world clock (wx.now) so every player sees the same people:
  *  - skiers glide in off the piste on the east side, click out at the rack and walk in; others come out, click
  *    in and ski off (opening hours, not in a blizzard);
  *  - a few people at the deck railing looking at the view, with a drink or a phone (opening hours);
  *  - on bluebird / spring days (the season terrace rule, src/season/mount.ts): the deckchairs and the picnic
  *    tables fill up. Sitters take a hard claim on their seat slot (src/world/seats.ts), so you can't sit in a lap.
  * Drawn through the NPC system's character batch (events/actors.ts), so they can be talked to / punched like any
- * scripted actor and cost no extra draw calls.
+ * scripted actor and cost no extra draw calls. Somebody new is only placed where the camera cannot see them (unseen());
+ * those no longer placed walk off and vanish out of sight (Actors.end).
  */
 import type { World } from "../types";
 import type { SimState } from "../sim/types";
@@ -17,6 +18,7 @@ import { wx } from "../weather/state";
 import { quality } from "../render/quality";
 import { SEASON_ENABLED } from "../flags";
 import { claimSlot, releaseSlot } from "../world/seats";
+import { unseen, type Ctx } from "../npc/common";
 import { tuikkuPlan, type TuikkuPlan } from "../world/tuikkuPlan";
 
 export interface TuikkuLife {
@@ -27,12 +29,29 @@ export interface TuikkuLife {
 /** world minutes per skier cycle (the game runs a world minute per real second) */
 const CYCLE = 64;
 
-export function mountTuikkuLife(o: { world: World; extras: ((c: unknown) => void)[] }): TuikkuLife | null {
+interface Sitter {
+  key: string;
+  /** the outdoor seat slot it takes (world/seats.ts), null on the raised deck, which offers players no seats */
+  seat: string | null;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] }): TuikkuLife | null {
   const plan = tuikkuPlan(o.world.features, o.world.heightAt);
   if (!plan) return null;
   const P: TuikkuPlan = plan;
   const actors = new Actors();
-  o.extras.push(actors.draw as (c: unknown) => void);
+  // the NPC system's frame context (camera, frustum): last frame's view decides where somebody new may appear
+  let view: Ctx | null = null;
+  o.extras.push((c) => {
+    view = c;
+    actors.draw(c);
+  });
+  /** may the actor for `key` be placed at (x, y, z) this frame: already there, or appearing out of sight */
+  const may = (key: string, x: number, y: number, z: number): boolean => actors.placed(key) || (view !== null && unseen(view, x, y, z));
   const W = o.world;
   const claims = new Map<string, object>();
   const owner = {};
@@ -50,6 +69,26 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: unknown) => void
     return false;
   };
 
+  const sitters: Sitter[] = [];
+  P.deckChairs.forEach((c, i) => sitters.push({ key: `dc${i}`, seat: null, x: c.x, y: P.deck.top + 0.3, z: c.z, yaw: c.yaw }));
+  P.terraceChairs.forEach((c, i) => sitters.push({ key: `tc${i}`, seat: `tuikku:tc${i}:0`, x: c.x, y: W.heightAt(c.x, c.z) + 0.3, z: c.z, yaw: c.yaw }));
+  P.deckTables.forEach((t, i) => {
+    const px = Math.sin(t.yaw),
+      pz = Math.cos(t.yaw),
+      cx = Math.cos(t.yaw),
+      cz = -Math.sin(t.yaw);
+    for (const sd of [-1, 1])
+      for (const o2 of [-0.5, 0.5])
+        sitters.push({
+          key: `dt${i}${sd}${o2}`,
+          seat: null,
+          x: t.x + px * sd * 0.66 + cx * o2 * 1.2,
+          y: P.deck.top + 0.42,
+          z: t.z + pz * sd * 0.66 + cz * o2 * 1.2,
+          yaw: Math.atan2(px * sd, pz * sd),
+        });
+  });
+
   // the skier path: far out on the piste -> the rack; then rack -> door
   const path = extend(P.skiIn, 110);
   const rack: [number, number] = path[path.length - 1];
@@ -61,14 +100,13 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: unknown) => void
       actors.begin();
       const indoors = !!s.interior || s.player.mode === "inside";
       const near = (s.player.x - P.cx) ** 2 + (s.player.z - P.cz) ** 2 < 420 * 420;
-      if (!indoors && near) place(s);
-      else for (const k of [...claims.keys()]) claim(k, false);
+      if (!indoors && near) place();
+      else for (const k of claims.keys()) claim(k, false);
       actors.end();
     },
   };
 
-  function place(s: SimState): void {
-    void s;
+  function place(): void {
     const now = wx.now;
     const h = (((now % 1440) + 1440) % 1440) / 60;
     const open = h >= 10 && h < 17 && wx.kind !== "blizzard";
@@ -99,68 +137,46 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: unknown) => void
         const slot = Math.floor(now / 37 + k * 0.37);
         if (hash01(slot * 13 + k, 3) < 0.25) continue;
         const z = P.deck.z0 + 1.2 + ((k * 2.1 + hash01(slot, k) * 1.2) % (P.deck.z1 - P.deck.z0 - 2.4));
-        const a = actors.get(
-          `tk:rail:${k}:${slot}`,
-          hash01(slot, k + 9) < 0.7 ? "ski" : "street",
-          "tourist",
-          (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP),
-        );
+        const key = `tk:rail:${k}:${slot}`;
+        if (!may(key, P.deck.x0 + 0.75, P.deck.top, z)) continue;
+        const a = actors.get(key, hash01(slot, k + 9) < 0.7 ? "ski" : "street", "tourist", (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP));
         const act = (["idle", "phone", "point", "idle"] as const)[Math.floor(hash01(slot, k + 4) * 4)];
         actors.set(a, P.deck.x0 + 0.75, P.deck.top, z, Math.atan2(1, -0.25 + hash01(k, slot) * 0.5), act);
       }
     }
 
     // ---- terrace days: deckchairs and picnic tables fill up
-    const sitters: { key: string; seat: string; x: number; y: number; z: number; yaw: number }[] = [];
-    P.deckChairs.forEach((c, i) => sitters.push({ key: `dc${i}`, seat: `tuikku:dc${i}:0`, x: c.x, y: P.deck.top + 0.3, z: c.z, yaw: c.yaw }));
-    P.terraceChairs.forEach((c, i) => sitters.push({ key: `tc${i}`, seat: `tuikku:tc${i}:0`, x: c.x, y: W.heightAt(c.x, c.z) + 0.3, z: c.z, yaw: c.yaw }));
-    P.deckTables.forEach((t, i) => {
-      const px = Math.sin(t.yaw),
-        pz = Math.cos(t.yaw),
-        cx = Math.cos(t.yaw),
-        cz = -Math.sin(t.yaw);
-      for (const sd of [-1, 1])
-        for (const o2 of [-0.5, 0.5])
-          sitters.push({
-            key: `dt${i}${sd}${o2}`,
-            seat: `tuikku:dt${i}${sd > 0 ? "a" : "b"}:${o2 < 0 ? 0 : 2}`,
-            x: t.x + px * sd * 0.66 + cx * o2 * 1.2,
-            y: P.deck.top + 0.42,
-            z: t.z + pz * sd * 0.66 + cz * o2 * 1.2,
-            yaw: Math.atan2(px * sd, pz * sd),
-          });
-    });
     const share = terrace ? (low ? 0.4 : 0.7) : 0;
     const hourSlot = Math.floor(now / 90);
-    sitters.forEach((st, i) => {
-      const want = share > 0 && hash01(i * 17 + hourSlot, 5) < share;
-      if (!want || !claim(st.seat, true)) {
-        claim(st.seat, false);
-        return;
+    for (let i = 0; i < sitters.length; i++) {
+      const st = sitters[i];
+      const key = `tk:sit:${st.key}:${hourSlot}`;
+      const want = share > 0 && hash01(i * 17 + hourSlot, 5) < share && may(key, st.x, st.y, st.z);
+      if (!want || (st.seat && !claim(st.seat, true))) {
+        if (st.seat) claim(st.seat, false);
+        continue;
       }
-      const a = actors.get(
-        `tk:sit:${st.key}:${hourSlot}`,
-        hash01(i, hourSlot) < 0.6 ? "ski" : "street",
-        "tourist",
-        (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP),
-      );
+      const a = actors.get(key, hash01(i, hourSlot) < 0.6 ? "ski" : "street", "tourist", (l) => (l.feat = (l.feat ?? 0) | FEAT.GOGGLES_UP));
       actors.set(a, st.x, st.y, st.z, st.yaw, "sit");
-    });
+    }
   }
 
   function skierIn(key: string, u: number): void {
     // 0..22 glide in, 22..26 click out at the rack, 26..36 walk to the door, then inside
     if (u < 22) {
       const [x, z, yaw] = along(path, u / 22);
+      if (!may(key, x, W.heightAt(x, z), z)) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, yaw, "ski", 6);
     } else if (u < 26) {
+      if (!may(key, rack[0] + 0.8, W.heightAt(rack[0] + 0.8, rack[1]), rack[1])) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, rack[0] + 0.8, W.heightAt(rack[0] + 0.8, rack[1]), rack[1], Math.atan2(1, 0), "idle");
     } else if (u < 36) {
       const k = (u - 26) / 10;
       const x = rack[0] + 0.8 + (door[0] - rack[0] - 0.8) * k,
         z = rack[1] + (door[1] - rack[1]) * k;
+      if (!may(key, x, W.heightAt(x, z), z)) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, Math.atan2(-(door[0] - rack[0]), -(door[1] - rack[1])), "walk", 1.2);
     } else actors.remove(key); // went in through the door
@@ -175,10 +191,12 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: unknown) => void
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, Math.atan2(-(rack[0] - door[0]), -(rack[1] - door[1])), "walk", 1.2);
     } else if (u < 14) {
+      if (!may(key, rack[0] + 0.8, W.heightAt(rack[0] + 0.8, rack[1]), rack[1])) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, rack[0] + 0.8, W.heightAt(rack[0] + 0.8, rack[1]), rack[1], Math.atan2(-1, 0), "idle");
     } else if (u < 40) {
       const [x, z, yaw] = along(path, 1 - (u - 14) / 26);
+      if (!may(key, x, W.heightAt(x, z), z)) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, yaw + Math.PI, "ski", 6);
     }

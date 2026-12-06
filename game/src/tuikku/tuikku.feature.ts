@@ -11,7 +11,7 @@ export default defineFeature(
   TUIKKU_ENABLED && {
     after: ["season"],
     mount(ctx) {
-      const life = mountTuikkuLife({ world: ctx.world, extras: ctx.npcs.extras as unknown as ((c: unknown) => void)[] });
+      const life = mountTuikkuLife({ world: ctx.world, extras: ctx.npcs.extras });
       if (life) ctx.onFrame("sky", (f) => life.update(f.dt, f.state), { after: ["season"] });
     },
   },

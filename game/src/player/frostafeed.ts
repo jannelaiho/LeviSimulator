@@ -9,6 +9,7 @@
  * overlay, render() fills the "feed" phone screen, teardown() when leaving it.
  * Only canvas captures of the game are ever posted (there is no file picker); the server checks JPEG + size.
  */
+import { FROSTATAG_ENABLED } from "../flags";
 import type { Net } from "../net";
 import { FEED_CAPTION_MAX, FEED_KEY_RE, FEED_PAGE, type FeedPost } from "../net/feedProto";
 import { addSettingToggle } from "../ui/audioSettings";
@@ -85,6 +86,8 @@ const CSS = `
 .fg-pill{position:sticky;top:0;z-index:2;align-self:center;display:none;padding:6px 12px 4px;background:#c0202c;color:#fff;font:700 12px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;box-shadow:0 2px 6px #0004}
 .fg-pill.show{display:block}
 .fg-end{font-size:11px;opacity:.6;text-align:center;padding:6px 0 10px}
+.fg-sheet .fg-tagrow:empty{display:none}
+.fg-tags{font-size:12px;margin-top:-2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fg-post.fg-hi{outline:3px solid #c0202c;outline-offset:3px} /* (notif) the post a notification opened */
 .ph-head .fg-tabs button[data-t=cam]{box-shadow:inset 0 0 0 2px currentColor} /* (frosta) the camera, one obvious tap from the feed */
 `;
@@ -174,6 +177,18 @@ export function feedJpeg(gl: HTMLCanvasElement, filterCss: string, tint: string 
   return out;
 }
 
+/** Tagging and post notifications (src/feedtags), set by that feature when it is on. */
+export interface FeedTagging {
+  /** the post sheet opened: fill its tag row */
+  offer(row: HTMLElement): void;
+  /** fields added to the post's body */
+  body(): { tags: string[] } | null;
+  /** a key while the sheet is open and the caption is not focused; true = used */
+  key(code: string): boolean;
+  /** a new post pushed by the server, not mine; true = handled (notified or deliberately not) */
+  post(m: unknown[], viewOpen: boolean): boolean;
+}
+
 export interface PostMeta {
   nick: string;
   col: number;
@@ -210,6 +225,8 @@ export class FrostaFeed {
   private want = 0;
   /** last server reply (tests) */
   lastError = "";
+  tagging: FeedTagging | null = null;
+  private sheetTags: HTMLElement;
 
   constructor(private o: { net: Net; toast: (text: string, kind?: "info" | "good" | "bad") => void; overlay: HTMLElement; onPosted?: () => void }) {
     if (!document.getElementById("feed-css")) {
@@ -223,12 +240,13 @@ export class FrostaFeed {
     this.sheet.innerHTML =
       `<img alt=""><div class="col"><b>Post to Frostagram?</b><span class="note"></span>` +
       `<input type="text" maxlength="${FEED_CAPTION_MAX}" placeholder="Caption (optional)" autocomplete="off" spellcheck="false">` +
-      `<div class="row"><button class="go" data-a="post">Post</button><button data-a="keep">Keep private</button></div><span class="st"></span></div>`;
+      `<div class="fg-tagrow"></div><div class="row"><button class="go" data-a="post">Post</button><button data-a="keep">Keep private</button></div><span class="st"></span></div>`;
     this.sheetImg = this.sheet.querySelector("img")!;
     this.sheetIn = this.sheet.querySelector("input")!;
     this.sheetNote = this.sheet.querySelector(".note")!;
     this.sheetSt = this.sheet.querySelector(".st")!;
     this.sheetGo = this.sheet.querySelector("[data-a=post]")!;
+    this.sheetTags = this.sheet.querySelector(".fg-tagrow")!;
     this.sheet.addEventListener("mousedown", (e) => e.stopPropagation());
     this.sheet.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest("button");
@@ -262,6 +280,16 @@ export class FrostaFeed {
     return this.st.prompt;
   }
 
+  /** one of the posts made from this browser */
+  isMine(id: number): boolean {
+    return this.st.mine.includes(id);
+  }
+
+  /** the newest post id the feed has shown here */
+  get seenId(): number {
+    return this.st.seen;
+  }
+
   get sheetOpen(): boolean {
     return this.sheet.classList.contains("show");
   }
@@ -281,6 +309,7 @@ export class FrostaFeed {
     this.sheetSt.classList.remove("bad");
     this.sheetGo.disabled = false;
     this.sheetGo.textContent = "Post";
+    this.tagging?.offer(this.sheetTags);
     this.sheet.classList.add("show");
     if (!TOUCH) setTimeout(() => this.sheetIn.focus(), 0); // no surprise keyboard on phones
     return true;
@@ -288,6 +317,7 @@ export class FrostaFeed {
 
   /** Keys while the sheet is open and the caption isn't focused: Enter = post, Esc = keep private. */
   sheetKey(code: string): void {
+    if (this.tagging?.key(code)) return;
     if (code === "Enter" || code === "NumpadEnter") void this.submit();
     else if (code === "Escape") this.closeSheet(true);
   }
@@ -312,6 +342,7 @@ export class FrostaFeed {
       img: p.jpeg.slice(p.jpeg.indexOf(",") + 1),
       cap: this.sheetIn.value,
       ...p.meta,
+      ...this.tagging?.body(),
     });
     this.posting = false;
     if (this.pending !== p) return; // closed meanwhile
@@ -372,8 +403,10 @@ export class FrostaFeed {
   onPush(m: unknown[]): void {
     if (m[0] === "p" && typeof m[1] === "number") {
       if (this.st.mine.includes(m[1])) return;
-      if (this.view && m[1] > this.newest) this.view.pill.classList.add("show");
-      else if (!this.view && m[1] > this.st.seen && typeof m[2] === "string" && m[2] !== this.o.net.id.nick) {
+      const pill = !!this.view && m[1] > this.newest;
+      if (pill) this.view?.pill.classList.add("show");
+      if (this.tagging?.post(m, !!this.view)) return;
+      if (!this.view && m[1] > this.st.seen && typeof m[2] === "string" && m[2] !== this.o.net.id.nick) {
         // (notif) a post by somebody else: one line (a burst becomes "N new photos")
         notify({ app: "feed", key: "feed.post", text: `${m[2].slice(0, 16)} posted a photo`, many: (n) => `${n} new photos on Frostagram`, item: m[1] });
       }
@@ -563,6 +596,13 @@ export class FrostaFeed {
     const cap = el.querySelector<HTMLElement>(".fg-cap")!;
     if (p.cap) cap.textContent = p.cap;
     else cap.remove();
+    if (FROSTATAG_ENABLED && p.tags?.length) {
+      const tags = document.createElement("div");
+      tags.className = "fg-tags";
+      tags.textContent = `with ${p.tags.join(", ")}`;
+      // under the name, so a post opened from a tag banner shows the tag without scrolling
+      el.querySelector(".fg-ph")!.after(tags);
+    }
     el.querySelector(".fg-meta")!.textContent = [p.place, p.gtime, p.filter !== "Raw" ? p.filter : ""].filter(Boolean).join(" · ");
     const like = el.querySelector<HTMLButtonElement>(".fg-like")!;
     const cnt = like.querySelector("span")!;

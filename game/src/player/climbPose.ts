@@ -9,6 +9,7 @@
  * just standing up on something) | progress 0..63 (bits 3..8) | edge height above the feet in dm (bits 9..15) |
  * up on a top (bit 16) | going wrong (bit 17). Old clients ignore it (they draw a walker at the sent height).
  */
+import { ROOFSTAIRS_ENABLED } from "../flags";
 import type { Pose } from "../npc/rig";
 import type { PlayerState } from "../sim";
 import { CA, type ClimbAct } from "../sim/climb";
@@ -260,7 +261,7 @@ export function remoteClimbPose(
   let r = rem.get(id);
   if (!r || r.k !== w.k) rem.set(id, (r = { k: w.k, u: w.u, ladder: false }));
   // until it is found to be one (the first samples may come before they are on the ladder's line)
-  if (w.k === CA.hang && !r.ladder) r.ladder = hangOnLadder(world, x, y, z);
+  if (ROOFSTAIRS_ENABLED && w.k === CA.hang && !r.ladder) r.ladder = hangOnLadder(world, x, y, z);
   if (r.ladder) return climbPose(t, CA.ladder, 0, w.rel, time, drunk, w.fail, y);
   r.u = Math.min(1, Math.max(r.u + dt / (DUR[w.k] ?? 0.6), w.u));
   return climbPose(t, w.k, r.u, w.rel, time, drunk, w.fail);

@@ -21,7 +21,6 @@ import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
-import { SEATS_DEBUG } from "./seats";
 import { quality } from "../render/quality";
 import { wx } from "../weather/state";
 import { STREETS_ENABLED } from "../flags";
@@ -153,12 +152,13 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     line.forEach(([x, z], k) => (k ? a.lineTo(X(x), Z(z)) : a.moveTo(X(x), Z(z))));
     a.stroke();
   }
-  // bus-stop bays: the seat faces the road; the bay is ~5.5 m in front of it
-  for (const st of SEATS_DEBUG.list) {
-    if (!st.key.startsWith("bus:")) continue;
-    const fx = -Math.sin(st.yaw),
-      fz = -Math.cos(st.yaw);
-    blob(st.x + fx * 5.5, st.z + fz * 5.5, 10, 170, 70);
+  // bus-stop bays: the stretch of road beside each stop, where the coach stops and pulls away. Taken from the
+  // world's bus stops (not the shelter seats, which are not all placed yet when this runs)
+  for (const st of f.busStops ?? []) {
+    if (!inBox(st.x, st.z)) continue;
+    const bay = roadBeside(q, st.x, st.z, roadKinds);
+    if (!bay) continue;
+    blob(bay[0], bay[1], 10, 170, 70);
     stats.busBays++;
   }
   // heated venue doorways: melted, wet
@@ -247,10 +247,23 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
       uniforms: streetUniforms,
       crossings: cross,
       junctions: junc.map((j) => [j.x, j.z]),
-      bus: SEATS_DEBUG.list.filter((st) => st.key.startsWith("bus:")).map((st) => [st.x, st.z, st.yaw]),
+      bus: (f.busStops ?? []).filter((st) => inBox(st.x, st.z)).map((st) => [st.x, st.z]),
       bays: bays.filter((b) => inBox(b.x, b.z)).map((b) => [b.x, b.z]),
     };
   return stats;
+}
+
+/** Nearest point within 12 m of (x, z) that is well inside a road of `kinds`, or null. */
+function roadBeside(q: WorldQueries, x: number, z: number, kinds: Set<string>): [number, number] | null {
+  for (let r = 0; r <= 12; r += 1.5)
+    for (let k = 0; k < (r ? 16 : 1); k++) {
+      const a = (k / 16) * Math.PI * 2,
+        px = x + Math.cos(a) * r,
+        pz = z + Math.sin(a) * r;
+      const hit = q.nearestRoad(px, pz, -1, kinds);
+      if (hit && hit.edge < -1) return [px, pz];
+    }
+  return null;
 }
 
 const _target = new THREE.Vector4();

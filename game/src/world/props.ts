@@ -565,6 +565,27 @@ interface Circle {
   r: number;
 }
 
+/** A parking bay beside a service road: centre, direction along the road, outward normal, place in its run. */
+interface Bay {
+  cx: number;
+  cz: number;
+  dx: number;
+  dz: number;
+  nx: number;
+  nz: number;
+  run: number;
+}
+/** What was dealt to a parking bay, every random draw already made. */
+interface ParkedCar {
+  kind: "car" | "van" | "pickup" | "mound";
+  pc: THREE.Color;
+  yawJitter: number;
+  cable: boolean;
+}
+/** Half width and half length (m) an empty bay must have clear of doors to take a car moved from a door. */
+const SPARE_HW = 1.05;
+const SPARE_HL = 2.7;
+
 /** Very small spatial hash of occupied circles. */
 class Occupancy {
   private cells = new Map<number, Circle[]>();
@@ -823,11 +844,11 @@ export class Props {
 
   // ---------------------------------------------------------------- takeables (parked vehicles, rack skis)
   /** Register the prop placed by the last put() as takeable. hasObstacle: the next q.addBox belongs to it. */
-  private takeable(kind: TakeableKind, hasObstacle: boolean, rack = -1): TakeableRec | null {
+  private takeable(kind: TakeableKind, hasObstacle: boolean, rack = -1, reserved = -1): TakeableRec | null {
     const lp = this.lastPut;
     if (!lp) return null;
     const rec: TakeableRec = {
-      id: this.takeRecs.length,
+      id: reserved >= 0 ? reserved : this.takeRecs.length,
       kind,
       x: lp.x,
       z: lp.z,
@@ -841,7 +862,7 @@ export class Props {
       hidden: false,
       saved: null,
     };
-    this.takeRecs.push(rec);
+    this.takeRecs[rec.id] = rec;
     return rec;
   }
   /** Register every pair of skis / board on the rack placed by the last put(). */
@@ -1991,6 +2012,8 @@ export class Props {
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
     const mound = moundProto();
     const post = heaterPostProto();
+    const moved: { car: ParkedCar; bay: Bay; id: number }[] = [];
+    const spare: Bay[] = [];
     // (vehicles) footprints of the cars parked so far (bays of neighbouring service roads used to overlap):
     // [x, z, yaw]; a van's body is ~1.0 x 2.5 m half size, cars a bit less - one box for all, with a little air
     const parked: number[] = [];
@@ -2069,25 +2092,20 @@ export class Props {
               this.count("heaterPosts");
             }
           }
+          const bay: Bay = { cx, cz, dx, dz, nx, nz, run };
           if (occupied && fits(cx, cz, yaw)) {
             parked.push(cx, cz, yaw);
-            let parkH = 1.6,
-              parkCk = 5,
-              parkX = cx,
-              parkZ = cz; // (climb) a snowed-in mound unless a car is put below; the box follows the drawn car
+            // every random draw happens here, in the same order, wherever the car ends up: the cars after it
+            // keep their looks and every takeable keeps its id
             const paint = C(CAR_COLORS[Math.floor(r() * CAR_COLORS.length)]);
-            if (r() < 0.13) {
-              this.put(mound, cx, cz, yaw + (r() - 0.5) * 0.1, { paint, dy: PAD_DECK }); // (roadfeet) on the drawn pad
-              this.takeable("mound", true);
-              this.count("snowedInCars");
-            } else {
+            let car: ParkedCar;
+            if (r() < 0.13) car = { kind: "mound", pc: paint, yawJitter: (r() - 0.5) * 0.1, cable: false };
+            else {
               // (vehicles) what is parked here: small delivery vans, pickups, and 8 car body styles (rental
               // crossovers by the hotels); the style + extras ride on the paint (paintForVariant), so the drivable
               // car you take from this bay, and every other client, agree
               const kr = r();
               const kind = kr < 0.12 ? "van" : kr < 0.19 ? "pickup" : "car";
-              parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45; // (climb)
-              parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1; // (climb) CK.van / pickup / car
               let pc = paint;
               if (kind === "car") {
                 const hotel = nearHotel(cx, cz);
@@ -2099,45 +2117,96 @@ export class Props {
                 const base = hotel && style === 3 ? RENTAL_COLORS[Math.floor(r() * RENTAL_COLORS.length)] : "#" + paint.getHexString();
                 pc = C(paintForVariant(base, style + N_CAR_STYLES * extra));
               }
-              const proto = carProto(kind, pc);
-              // longer bodies sit a bit further from the road so their tails stay off it
-              const sh = kind === "car" ? vehicleShape("car", carVariant("#" + pc.getHexString())) : vehicleShape(kind, 1);
-              const back = Math.max(0, sh.foot![2] - 2.35);
-              const front = sh.foot![1] - back;
-              const px0 = cx + nx * back,
-                pz0 = cz + nz * back;
-              this.put(proto, px0, pz0, yaw + (r() - 0.5) * 0.12, { paint: pc, dy: PAD_DECK }); // (roadfeet) wheels on the drawn pad
-              parkX = px0; // (climb) the car sits `back` m further from the road than the bay centre
-              parkZ = pz0;
-              this.takeable(kind, true);
-              this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
-              // engine-heater cable to the post
-              if (r() < 0.45) {
-                const gy = this.y(cx, cz);
-                const a = new THREE.Vector3(cx + nx * (front - 0.05), gy + 0.62, cz + nz * (front - 0.05));
-                const b = new THREE.Vector3(
-                  cx + nx * 2.75 + dx * 1.35 * (run % 2 ? 1 : -1),
-                  this.y(cx, cz) + 1.0,
-                  cz + nz * 2.75 + dz * 1.35 * (run % 2 ? 1 : -1),
-                );
-                const m = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
-                m.y -= 0.35;
-                this.solid.at(cx, cz).add(
-                  new Proto([
-                    { geo: rod(a, m, 0.012, 3), color: C("#e07a10") },
-                    { geo: rod(m, b, 0.012, 3), color: C("#e07a10") },
-                  ]),
-                  this.m.identity(),
-                );
-              }
+              const yawJitter = (r() - 0.5) * 0.12;
+              car = { kind, pc, yawJitter, cable: r() < 0.45 };
             }
-            this.q.addBox(parkX, parkZ, 0.95, 2.3, yaw, parkH, parkCk); // (climb) roof / bonnet heights (sim/climbShape.ts)
-            this.avoid.push(cx, cz, 3);
-          }
+            if (this.carBlocksDoor(car, bay)) {
+              // in front of a door: the id is kept, the car goes to a free bay once every bay is known
+              const id = this.takeRecs.length;
+              this.takeRecs.length = id + 1;
+              moved.push({ car, bay, id });
+            } else this.parkCar(car, bay, -1, true, mound);
+          } else if (!this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL)) spare.push(bay);
           this.occ.add(cx, cz, 1.5);
         });
       }
     });
+    // the cars that stood in front of a door: the nearest empty bay where they fit, else where they were
+    const used = new Set<Bay>();
+    for (const m of moved) {
+      let best: Bay | null = null,
+        bd = Infinity;
+      for (const b of spare) {
+        if (used.has(b)) continue;
+        const d = (b.cx - m.bay.cx) ** 2 + (b.cz - m.bay.cz) ** 2;
+        if (d < bd && fits(b.cx, b.cz, Math.atan2(b.nx, b.nz))) {
+          bd = d;
+          best = b;
+        }
+      }
+      if (best) {
+        used.add(best);
+        parked.push(best.cx, best.cz, Math.atan2(best.nx, best.nz));
+      }
+      this.parkCar(m.car, best ?? m.bay, m.id, !best, mound);
+      this.count("carsMovedFromDoors");
+    }
+  }
+
+  /** The drawn car's centre and reach: longer bodies sit a bit further from the road so their tails stay off it. */
+  private carFoot(car: ParkedCar): { back: number; front: number; reach: number; hw: number } {
+    if (car.kind === "mound") return { back: 0, front: 2.35, reach: 2.4, hw: 1.0 };
+    const sh = car.kind === "car" ? vehicleShape("car", carVariant("#" + car.pc.getHexString())) : vehicleShape(car.kind, 1);
+    const [hw, f1, f2] = sh.foot!;
+    const back = Math.max(0, f2 - 2.35);
+    return { back, front: f1 - back, reach: Math.max(f1, f2), hw };
+  }
+
+  private carBlocksDoor(car: ParkedCar, bay: Bay): boolean {
+    const ft = this.carFoot(car);
+    return this.keep.hitBox(bay.cx + bay.nx * ft.back, bay.cz + bay.nz * ft.back, Math.atan2(bay.nx, bay.nz), ft.hw, ft.reach);
+  }
+
+  /** Put a parked car in a bay. id < 0: a new takeable; else the id reserved for it. cable: run the heater cable. */
+  private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean, mound: Proto): void {
+    const { cx, cz, dx, dz, nx, nz, run } = bay;
+    // nose towards the heater post (away from the road)
+    const yaw = Math.atan2(nx, nz);
+    if (car.kind === "mound") {
+      this.put(mound, cx, cz, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK }); // (roadfeet) on the drawn pad
+      this.takeable("mound", true, -1, id);
+      this.count("snowedInCars");
+      this.q.addBox(cx, cz, 0.95, 2.3, yaw, 1.6, 5); // (climb) a snowed-in mound
+      this.avoid.push(cx, cz, 3);
+      return;
+    }
+    const kind = car.kind;
+    const ft = this.carFoot(car);
+    const px0 = cx + nx * ft.back,
+      pz0 = cz + nz * ft.back;
+    this.put(carProto(kind, car.pc), px0, pz0, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK }); // (roadfeet) wheels on the drawn pad
+    this.takeable(kind, true, -1, id);
+    this.count(kind === "van" ? "vans" : kind === "pickup" ? "pickups" : "cars");
+    // engine-heater cable to the post (only in the bay the car was dealt: a moved car's bay may have no post)
+    if (cable && car.cable) {
+      const gy = this.y(cx, cz);
+      const a = new THREE.Vector3(cx + nx * (ft.front - 0.05), gy + 0.62, cz + nz * (ft.front - 0.05));
+      const b = new THREE.Vector3(cx + nx * 2.75 + dx * 1.35 * (run % 2 ? 1 : -1), gy + 1.0, cz + nz * 2.75 + dz * 1.35 * (run % 2 ? 1 : -1));
+      const m = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+      m.y -= 0.35;
+      this.solid.at(cx, cz).add(
+        new Proto([
+          { geo: rod(a, m, 0.012, 3), color: C("#e07a10") },
+          { geo: rod(m, b, 0.012, 3), color: C("#e07a10") },
+        ]),
+        this.m.identity(),
+      );
+    }
+    // (climb) roof / bonnet heights (sim/climbShape.ts, CK.van / pickup / car); the box follows the drawn car
+    const parkH = kind === "van" ? 2.0 : kind === "pickup" ? 1.85 : 1.45;
+    const parkCk = kind === "van" ? 2 : kind === "pickup" ? 3 : 1;
+    this.q.addBox(px0, pz0, 0.95, 2.3, yaw, parkH, parkCk);
+    this.avoid.push(cx, cz, 3);
   }
 
   // ---------------------------------------------------------------- snowbanks

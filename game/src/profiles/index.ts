@@ -39,6 +39,8 @@ export interface ProfilesOptions {
   net: Net;
   /** start the trip for the active character (main.ts) */
   start: (fresh: boolean) => void;
+  /** play the intro film again and come back to the title (main.ts); without it the title has no intro entry */
+  watchIntro?: () => void;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -220,7 +222,10 @@ export class Profiles {
       ? `<div class="pf-note">Your earlier trip is now the character “${esc(list[0]?.name ?? "")}”. Nothing was lost.</div>`
       : "";
     this.box.classList.toggle("pf-empty", !list.length);
-    this.box.innerHTML = `${list.length ? `<div class="pf-row">${cards}${add}</div>` : first}<div class="pf-acts">${acts}<span class="pf-online"></span></div>${migrated}`;
+    const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
+    // beside the cards, where a phone in landscape still has room (the row under Play is cut off there)
+    const row = list.length ? `<div class="pf-row">${cards}${add}${intro ? `<div class="pf-side">${intro}</div>` : ""}</div>` : first;
+    this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro}</div>${migrated}`;
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // (titleui) keep Net's checkbox + listeners
 
     this.box.querySelectorAll<HTMLButtonElement>("[data-c]").forEach((b) => {
@@ -238,6 +243,7 @@ export class Profiles {
     };
     on("new", () => void this.newCharacter());
     on("play", () => this.play());
+    on("intro", () => this.watchIntro());
     on("menu", () => this.toggleMenu());
     on("no", () => {
       this.confirm = "";
@@ -349,6 +355,14 @@ export class Profiles {
     this.o.start(!this.store.readSave(act.id));
   }
 
+  private watchIntro(): void {
+    if (!this.o.watchIntro) return;
+    this.menuOpen = false;
+    this.confirm = "";
+    this.render();
+    this.o.watchIntro();
+  }
+
   private select(id: string, focus = false): void {
     this.menuOpen = false;
     this.confirm = "";
@@ -399,6 +413,12 @@ export class Profiles {
           const i = list.findIndex((c) => c.id === this.store.active?.id);
           const n = (i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
           this.select(list[n].id, true);
+          return;
+        }
+        if (e.code === "KeyI" && !e.repeat && !this.menuOpen && !this.renaming && this.o.watchIntro) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.watchIntro();
           return;
         }
         if (e.key === "Enter" && !inBox && !this.menuOpen && !this.renaming) {

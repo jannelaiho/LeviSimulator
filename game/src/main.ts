@@ -300,12 +300,35 @@ async function main(): Promise<void> {
     const gh = guideFirst?.(); // (guide) first trip only (localStorage)
     if (gh) hud.toast({ text: gh, kind: "info", after: true });
   };
+  // The title's "Watch the intro": the film a new trip opens with, then back to the title. No trip starts, so the
+  // save, the sim state, the world clock and the connection are left alone.
+  const replayIntro = async (): Promise<void> => {
+    if (playing || introPlaying) return;
+    introPlaying = true;
+    const intro = await introMod;
+    if (intro) {
+      title.hide();
+      hud.root.style.display = "none";
+      await intro.playIntro({ renderer, scene, world, container: document.body, gfx, hide: [avatar.root, npcs.root], replay: true });
+      hud.root.style.display = "";
+      title.show();
+    }
+    introPlaying = false;
+    last = performance.now();
+  };
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
   initPwa(title.slot.parentElement); // (pwa)
 
   const net = new Net({ scene, world, hudRoot: hud.root, bubbles: npcs.bubbles, controls, toast: (t) => hud.toast(t), titleSlot: title.slot, avatar });
   const worldClock = new WorldClock(); // (clock)
-  const profiles = new Profiles({ titleSlot: title.slot, hudRoot: hud.root, avatar, net, start: (fresh) => void startTrip(fresh) }); // (profiles)
+  const profiles = new Profiles({
+    titleSlot: title.slot,
+    hudRoot: hud.root,
+    avatar,
+    net,
+    start: (fresh) => void startTrip(fresh),
+    watchIntro: () => void replayIntro(),
+  });
   host.provide("net", net);
   host.provide("worldClock", worldClock);
   host.provide("profiles", profiles);

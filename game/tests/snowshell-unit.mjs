@@ -162,14 +162,92 @@ check(
   `standing heights within 0.15 m of the drawn snow away from the box's edges (${close} of ${samples}, worst ${worstIn.toFixed(2)} m)`,
 );
 check(bonnetToRoof > 0, `from bonnet or boot to roof the snow rises less than a step per 20 cm (margin ${bonnetToRoof.toFixed(2)} m)`);
-let drawnReach = 0;
-for (const [kind, variant] of kinds)
+// the end banks: within the bay, down to the ground by its end, and how steep their faces get
+const REACH = 2.45;
+/**
+ * Styles whose bumpers end within 0.25 m of the bay's end (1.6 to 25 cm of room for a bank up to 1.9 m high): their
+ * faces are steep, though never much steeper than one even slope down that room. Every other style (the short hatch,
+ * car 0, with 0.43 m) keeps its faces under FACE_MAX.
+ */
+const SHORT_ROOM = new Set(["car 1", "car 2", "car 3", "car 4", "car 5", "car 6", "car 7", "taxi 1", "van 1", "pickup 1"]);
+const FACE_MAX = 4; // rise per run: 76 degrees
+const EVEN_MAX = 1.6;
+let outOfBay = [],
+  faceSteep = [],
+  longSeen = new Set(),
+  floating = [],
+  buried = [],
+  details = 0;
+const worstFace = {};
+let worstRatio = 0;
+for (const [kind, variant] of kinds) {
+  const body = vehicleShape(kind, variant).body;
+  const zs = body.top.map((p) => p[0]);
+  const zf = Math.min(...zs),
+    zr = Math.max(...zs);
+  const name = `${kind} ${variant}`;
+  const reachF = Math.max(REACH, -zf + 0.05),
+    reachR = Math.max(REACH, zr + 0.05);
   for (let look = 0; look < SNOW_LOOKS; look++)
     for (const low of [false, true]) {
-      const pos = snowShell(kind, variant, look, low).geo.getAttribute("position");
-      for (let i = 0; i < pos.count; i++) drawnReach = Math.max(drawnReach, Math.abs(pos.getZ(i)));
+      const sh = snowShell(kind, variant, look, low);
+      const pos = sh.geo.getAttribute("position");
+      for (let i = 0; i < pos.count; i++) {
+        const z = pos.getZ(i);
+        if (z > reachR + 1e-6 || z < -reachF - 1e-6) outOfBay.push(`${name}/${look}${low ? "L" : ""} ${z.toFixed(3)}`);
+      }
+      if (low) continue;
+      // the end faces, down the middle from the bumper out to where the snow meets the ground: never much steeper than
+      // one even slope from the snow over the bumper to the ground at the end of the bay
+      let steepest = 0,
+        ratio = 0;
+      for (const [z0, dir, reach] of [
+        [zr, 1, reachR],
+        [zf, -1, reachF],
+      ]) {
+        const h0 = drawnAt(sh.geo, 0, z0);
+        const even = h0 / (reach - Math.abs(z0));
+        let prev = h0,
+          face = 0;
+        for (let d = 0.01; d < 1.2; d += 0.01) {
+          const y = drawnAt(sh.geo, 0, z0 + dir * d);
+          if (!(y > 0) || !(prev > 0)) break;
+          face = Math.max(face, (prev - y) / 0.01);
+          prev = y;
+        }
+        steepest = Math.max(steepest, face);
+        ratio = Math.max(ratio, face / even);
+      }
+      worstFace[name] = Math.max(worstFace[name] ?? 0, steepest);
+      worstRatio = Math.max(worstRatio, ratio);
+      if (SHORT_ROOM.has(name)) longSeen.add(name);
+      else if (steepest > FACE_MAX) faceSteep.push(`${name}/${look} ${steepest.toFixed(1)}`);
+      // every bit sticking out comes out of the snow (or sits on it), and some of it shows
+      for (const dt of sh.details) {
+        details++;
+        const [x, y, z] = dt.root;
+        const surf = drawnAt(sh.geo, x, z);
+        const inside = y <= surf + 0.02;
+        const onIt = !dt.onSurface || Math.abs(surf - y) <= 0.02;
+        if (!inside || !onIt) floating.push(`${name}/${look} ${dt.name} root ${y.toFixed(3)} snow ${surf.toFixed(3)}`);
+        const [tx, ty, tz] = dt.tip;
+        if (!(ty > drawnAt(sh.geo, tx, tz) + 0.01)) buried.push(`${name}/${look} ${dt.name}`);
+      }
     }
-check(drawnReach <= 2.45 + 1e-6, `the drawn snow stays within 2.45 m of the bay's centre, front and back (${drawnReach.toFixed(2)} m)`);
+}
+console.log(
+  `INFO worst face / even slope ${worstRatio.toFixed(2)}; steepest end face per style: ${Object.entries(worstFace)
+    .map(([k, v]) => `${k} ${v.toFixed(1)}`)
+    .join(", ")}`,
+);
+check(outOfBay.length === 0, `the drawn snow stays within 2.45 m of the bay's centre, or 5 cm past a longer body's bumper ${outOfBay.slice(0, 3).join(", ")}`);
+check(
+  faceSteep.length === 0,
+  `end faces rise no more than ${FACE_MAX} per run, except the ${longSeen.size} styles with little room listed in this test ${faceSteep.slice(0, 4).join(", ")}`,
+);
+check(worstRatio <= EVEN_MAX, `no end face is more than ${EVEN_MAX} times as steep as an even slope to the end of the bay (${worstRatio.toFixed(2)})`);
+check(details > 1000 && floating.length === 0, `every detail comes out of the snow or sits on it within 2 cm (${details}) ${floating.slice(0, 4).join("; ")}`);
+check(buried.length === 0, `every detail shows above the snow ${buried.slice(0, 4).join("; ")}`);
 
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

@@ -576,6 +576,28 @@ const out1 = (s, what) => {
     "lost",
   );
 
+  // offline, or a room without the drops bit: nothing can be dropped, and nothing becomes a thing the save lost
+  for (const [label, set, unset] of [
+    ["offline", () => (net.client.isOnline = false), () => (net.client.isOnline = true)],
+    ["a server without drops", () => (net.serverFx = 0), () => (net.serverFx = M.FX_DROPS)],
+  ]) {
+    set();
+    tick();
+    s.carry.cigs = 12;
+    commands.length = 0;
+    const before = G.items.length;
+    ok(G.wheel.label(s, "cigs") === "can't drop", `${label}: the wheel says can't drop`);
+    G.wheel.run("cigs");
+    tick();
+    ok(s.carry.cigs === 12 && commands.length === 0 && G.items.length === before && /keep/.test(G.prompt() ?? ""), `${label}: G keeps it ("${G.prompt()}")`);
+    M.applyDropCommand(s, { a: "out", what: "cigs" });
+    tick();
+    ok(s.carry.cigs === 12 && G.items.length === before, `${label}: a drop already on its way out comes straight back, not onto the ground`);
+    unset();
+    tick();
+  }
+  ok(G.wheel.label(s, "cigs") === "drop it", "online again: drop it");
+
   // a grab the room will not hand over from there: answered, and the thing is there to try again
   G.onWire(wire(70));
   const g70 = G.items.find((q) => q.id === 70);

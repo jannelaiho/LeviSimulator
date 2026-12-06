@@ -2,8 +2,8 @@
  * Dropped things on the ground: what this player sees and picks up, and the talk with the room about them.
  *
  *  - Dropping: G on the equipment wheel (a long touch on a fan slot) pushes a "drops" command; the sim moves the
- *    thing into its outbox, and this glue drains the outbox in the same frame: online (the room announced FX_DROPS)
- *    it goes to the room, which puts it down and tells everyone; offline it lies here for this session only. The
+ *    thing into its outbox, and this glue drains the outbox in the same frame to the room (it announced FX_DROPS),
+ *    which puts it down and tells everyone. Offline, or in a room without FX_DROPS, nothing can be dropped. The
  *    trip is saved straight after, so reloading cannot bring the thing back into the inventory as a copy.
  *  - Picking up: E (a minor pick-up: it never takes E from a door, a car or a person). Online the room decides who
  *    gets it; only the winner's sim adds it. A thing that no longer fits stays at the winner's feet.
@@ -141,9 +141,13 @@ export class DropGlue {
   readonly wheel: WheelDrop = {
     label: (s, what) => {
       const src = dropSource(s, what);
-      return !src ? null : "why" in src ? "can't drop" : "drop it";
+      return !src ? null : "why" in src || !this.online() ? "can't drop" : "drop it";
     },
-    run: (what) => void this.o.commands.push({ type: "drops", cmd: { a: "out", what } }),
+    run: (what) => {
+      // only the room can put a thing down for others; offline it would be a thing the save no longer holds
+      if (!this.online()) return this.say("Nobody here to pick it up: you keep it.");
+      this.o.commands.push({ type: "drops", cmd: { a: "out", what } });
+    },
   };
 
   /** the line for the prompt line, while there is one */
@@ -342,6 +346,9 @@ export class DropGlue {
         // never sent (the line just went): it stays with us; sent: it is the room's to answer for
         if (sent) this.pending.set(n, { thing, room: this.room });
         else this.giveBack(thing);
+      } else if (!t.local) {
+        // the line went between G and here: nobody could pick it up, and the save no longer holds it, so it stays
+        this.giveBack(thing);
       } else this.add(this.localId--, thing, t.x, t.z, t.yaw, 0);
     }
     out.length = 0;

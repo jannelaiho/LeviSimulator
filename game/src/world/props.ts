@@ -2780,15 +2780,20 @@ export class Props {
         sh.vertexShader = sh.vertexShader.replace("#include <fog_vertex>", "gl_PointSize = max(gl_PointSize, 1.6);\n#include <fog_vertex>");
       };
       this.xmasMat = m;
+      // one parent for every bulb object: the season (season/mount.ts) switches "christmas-lights" off out of
+      // season, which then holds for the yard chunks too while their own visibility follows the camera
+      const bulbs = new THREE.Group();
+      bulbs.name = "christmas-lights";
+      this.group.add(bulbs);
       const points = (pos: number[], col: number[]): THREE.Points => {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
         g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
         g.computeBoundingSphere();
         const o = new THREE.Points(g, m);
-        o.name = "christmas-lights";
+        o.name = "christmas-bulbs";
         o.renderOrder = 11;
-        this.group.add(o);
+        bulbs.add(o);
         return o;
       };
       if (this.xmasPos.length) this.xmas = points(this.xmasPos, this.xmasCol);

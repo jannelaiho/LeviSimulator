@@ -258,6 +258,8 @@ export interface TouchWheels {
   touchOne?(page: FanPage): boolean;
   touchSlide?(x: number, y: number): void;
   touchLift?(x: number, y: number): boolean;
+  /** a long touch on a fan slot with a second action (WheelSlot.alt: drop it); true = done */
+  touchDrop?(which: "equip" | "emote", i: number): boolean;
 }
 type FanPage = "equip" | "emote";
 
@@ -809,7 +811,7 @@ export class TouchControls {
       : sl
         ? sl.disabled
           ? fix(sl.sub || "not now")
-          : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}`
+          : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}${sl.alt && f.tap ? ` · hold: ${sl.alt.text}` : ""}`
         : f.tap
           ? "tap one · tap outside to close"
           : "slide onto one · lift here to keep it open";
@@ -841,6 +843,8 @@ export class TouchControls {
 
   /** tap mode: a touch on a slot picks it (on release), anywhere else closes the fan */
   private fanTouch = -1;
+  /** tap mode: a touch held on a slot with a second action (drop it) runs that instead of the slot */
+  private altTimer = 0;
   private onFanTap = (e: TouchEvent): void => {
     e.preventDefault();
     e.stopPropagation();
@@ -850,11 +854,21 @@ export class TouchControls {
     this.selectAt(t.clientX, t.clientY);
     if (f.sel < 0) return this.closeFan();
     this.fanTouch = f.sel;
+    clearTimeout(this.altTimer);
+    const i = f.sel;
+    if (f.slots[i]?.alt && !f.pos[i]?.tab)
+      this.altTimer = window.setTimeout(() => {
+        if (this.fan !== f || this.fanTouch !== i || f.sel !== i) return;
+        this.fanTouch = -1;
+        this.closeFan();
+        this.o.wheels?.touchDrop?.(f.page, i);
+      }, ALT_HOLD_MS);
   };
   private onFanTapEnd = (e: TouchEvent): void => {
     e.preventDefault();
     e.stopPropagation();
     const f = this.fan;
+    clearTimeout(this.altTimer);
     if (!f || !f.tap || this.fanTouch < 0) return;
     const t = e.changedTouches[0];
     this.selectAt(t.clientX, t.clientY);
@@ -1173,6 +1187,8 @@ function show(el: HTMLElement, on: boolean): void {
 
 /** hold this long on HANDS / emote before the fan opens (sliding off the button opens it at once) */
 const HOLD_MS = 260;
+/** hold a slot of an open fan this long for its second action (drop it) */
+const ALT_HOLD_MS = 600;
 
 /** "<b>E</b>: Enter Hotel · <b>Hold E</b>: knock" → { label: "Enter Hotel", hold: "knock" } (raw labels as they are) */
 function parsePrompt(html: string): { label: string; hold: string } {

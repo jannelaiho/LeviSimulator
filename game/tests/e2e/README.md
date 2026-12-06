@@ -4,7 +4,37 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand before a release, on a machine with a GPU. It does not run in GitHub Actions (see "Not in CI" below).
+It runs by hand on a machine with a GPU, before a pull request and before a release. It does not run in GitHub
+Actions (see "Not in CI" below).
+
+## Which tests to run
+
+Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you open a pull request"):
+
+- **Before a pull request:** the affected tests plus the smoke set.
+- **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
+- **The full suite:** at most once a day, with the first release of the day, or when the harness (`run.sh`,
+  `gate.sh`, `lib.mjs`, `preload.mjs`), the sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world
+  pipeline (`tools/`, `public/world/`, the world loader) changed. Turning on a flag runs that feature's tests.
+
+`npm run test:affected [base]` picks them. It compares `<base>...HEAD` (default `origin/main`; give the last
+release tag for a release) plus anything not yet committed, prints each test with the files that chose it, and
+ends with one of:
+
+- `ONLY="…"`: run those, e.g. `ONLY="sledhill-run|sanity|ios|touch|feed|social" npm run test:e2e -- <base> 3`;
+- `FULL`: run the whole suite;
+- `NONE`: nothing for this suite (documents, rules, CI, unit tests).
+
+The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
+in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
+`ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set only, a flag turned on in `src/flags.ts` gets
+the tests listed for it, and a changed test script or helper gets the tests that use it. A file the map does not
+know is listed with the smoke set: add it to the test that covers it. `node tests/covers-unit.mjs` (part of
+`npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
+
+One run per stage: a test that fails in the pool is run once more alone (`ONLY=<name> … 1`). Failed in the
+pool and passed alone means flaky: report it with the output and fix it; do not run it again to prove it.
+Run a test three times only when it failed alone.
 
 ## Setup (once)
 
@@ -148,8 +178,8 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 
 The suite used to run in GitHub Actions and was taken out: a standard runner has no GPU, so Chromium draws WebGL
 with SwiftShader at a few frames a second, the simulation falls behind real time, and the tests time out (the
-profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s). CI (`ci.yml`) type-checks
-and builds; this suite stays a local check before a release.
+profile screen's click and the intro alone took minutes; WebKit drew 3 frames in 5 s). CI (`ci.yml`) checks formatting
+and lint, type-checks, builds and runs the unit tests; this suite stays a local check.
 
 The software-rendering settings are still here for a machine without a GPU (slow, but it works):
 
@@ -196,7 +226,7 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
   get a time of day; writing `state.time` only works offline.
 - The Frostagram feed is one store for all rooms and a dev server keeps it between runs. It allows one post
   per 30 s per player and one per 10 s per IP address, so keep it to one posting test per suite.
-- End with `await finish(browser)` and add the test to the job list in `run.sh`.
+- End with `await finish(browser)`, add the test to the job list in `run.sh` and give it an entry in `covers.json`.
 - Let exceptions through. `lib.mjs` turns an uncaught throw or an unhandled rejection into a `FAIL exception:` line
   with the stack, screenshots the pages still open, closes the browser and exits 1. A test that wraps its body in a
   top-level `try` hands the exception over with `catch (e) { await exception(e); }`; a bare `try { … } finally {

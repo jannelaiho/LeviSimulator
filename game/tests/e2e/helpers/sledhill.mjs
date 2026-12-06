@@ -1,7 +1,7 @@
 // (sled) Shared setup of the sledhill-* parts (was one script, tests/sledhill.mjs): one player offline on the sled
 // hill (SKIP without SLEDHILL_ENABLED), the hill frame, ride helpers; and the online pair for sledhill-mp.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, skip, until, watchErrors, boot, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot, sleep } from "../lib.mjs";
 
 // hill frame (src/sledhill/site.ts): s down the hill from the top centre, u across (+ east)
 const HILL = () => {
@@ -21,7 +21,7 @@ export async function openSled({ empty = true } = {}) {
   await page.routeWebSocket(/.*/, (ws) => ws.close()); // offline
   await boot(page);
   const ev = (fn, a) => page.evaluate(fn, a);
-  if (!(await ev(() => !!window.__levi.sled))) await skip(browser, "SLEDHILL_ENABLED is off");
+  if (!(await ev(() => !!window.__levi.sled))) await skipFlagOff(browser, "sledhill");
   await ev(HILL);
   const sd = () => ev(() => { const L = window.__levi, p = L.state.player; return { mode: p.mode, speed: p.speed, ...L.sled.debug() }; });
   const tp = (s, u) => ev(([s, u]) => { const p = window.__hill(s, u); window.__levi.commands.push({ type: "teleport", x: p.x, z: p.z }); }, [s, u]);
@@ -45,7 +45,7 @@ export async function openSledPair() {
     return p;
   }
   const [A, B] = await Promise.all([player(), player()]);
-  if (!(await A.evaluate(() => !!window.__levi.sled))) await skip(browser, "SLEDHILL_ENABLED is off");
+  if (!(await A.evaluate(() => !!window.__levi.sled))) await skipFlagOff(browser, "sledhill");
   return { browser, A, B };
 }
 void check;

@@ -10,7 +10,7 @@
 // Media needs a TURN relay: the dev worker hands one out only when VOICE_DEV_TURN is set (a throwaway local TURN).
 // Without it the server answers "unavailable": the test checks that path and SKIPs the rest.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skip, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
+import { GPU_ARGS, check, finish, skip, skipFlagOff, until, sleep, watchErrors, checkNoErrors, boot, shot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: [...GPU_ARGS, "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
 const room = process.env.E2E_ROOM ? "" : `&room=voice-${Date.now() % 1e6}`;
@@ -79,7 +79,7 @@ try {
   // the lazy chunk is requested while the game boots, long before the HUD is up: when it is still missing a few
   // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/flags.ts)
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice, null, 2000)));
-  if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e)))) await skip(browser, "VOICE_ENABLED is off (no voice module in this build)");
+  if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e)))) await skipFlagOff(browser, "voice", " (no voice module loaded)");
   check(loaded[0] && loaded[1], "voice module loaded (lazy chunk)");
   const ids = { a: await A.evaluate(() => window.__leviNet.selfId), b: await B.evaluate(() => window.__leviNet.selfId) };
 

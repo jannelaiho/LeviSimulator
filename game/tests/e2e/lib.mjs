@@ -61,6 +61,13 @@ export async function skip(browser, reason) {
   process.exit(0);
 }
 
+/**
+ * The feature under test is switched off in this build (src/flags.ts). Tests detect that from the page, so a
+ * held-back feature's test runs against a build made with `VITE_FLAGS=<name> npx vite build`.
+ */
+export const skipFlagOff = (browser, name, why = "") =>
+  skip(browser, `${name.toUpperCase()}_ENABLED is off in this build${why}; to run it, build with VITE_FLAGS=${name}`);
+
 /** Frames per second the page draws right now (measured over `ms`). */
 export const frameRate = (page, ms = 3000) =>
   page.evaluate((ms) => new Promise((res) => {

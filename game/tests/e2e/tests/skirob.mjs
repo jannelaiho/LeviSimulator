@@ -3,7 +3,7 @@
 // carried pair; a slope skier knocked over (npcs.launch, the collision path) offers "Take the skier's skis" on E; Hold Q
 // ditches the carried pair in the snow, E picks it up again; Q still puts your own skis on. Skipped when SKIROB_ENABLED is off.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skip, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
+import { GPU_ARGS, check, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot, worldTo } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -11,7 +11,7 @@ try {
   const page = watchErrors(await ctx.newPage());
   await boot(page);
   const A = page;
-  if (!(await A.evaluate(() => !!window.__leviSkirob))) await skip(browser, "SKIROB_ENABLED is off");
+  if (!(await A.evaluate(() => !!window.__leviSkirob))) await skipFlagOff(browser, "skirob");
   await worldTo(A, 11 * 60); // daytime: skiers carry skis through the village, the slopes are busy
   // own rental skis (most players, most of the time)
   await A.evaluate(() => { const s = window.__levi.state; s.stats.hasSkis = true; if (s.drive) s.drive.skis = null; window.__leviSkirob.api.force = 0; });

@@ -13,8 +13,10 @@ import {
   SPEAK_ARC_STEP_MS,
   SPEAK_GAP_MS,
   SEND_HOLD_MS,
+  SPEAK_GAP_MAX_MS,
   newOnsetState,
   openMicStep,
+  onsetGap,
 } from "../src/voice/speaking.ts";
 
 let bad = 0;
@@ -231,6 +233,45 @@ const VOICE = 0.05;
     const s = newOnsetState();
     ok(openMicStep(s, 0, GATE, true, 0), "send gate: held talk opens it on the first frame, in silence");
     ok(!openMicStep(s, 0, GATE, false, 16), "send gate: let go in silence, it closes at once");
+  }
+}
+
+{
+  // low frame rates: a single quiet reading inside the attack does not restart it, for the mark and the send gate
+  ok(
+    onsetGap(1000 / 60) === SPEAK_GAP_MS && onsetGap(1000 / 15) === 100 && onsetGap(500) === SPEAK_GAP_MAX_MS,
+    "the gap: 40 ms at 60 fps, 1.5 frames at 15 fps, capped",
+  );
+  const detectors = [
+    ["speaking mark", () => newSpeakState(), (st, lvl, t) => speakStep(st, lvl, t)],
+    ["send gate", () => newOnsetState(), (st, lvl, t) => openMicStep(st, lvl, 0.02, false, t)],
+  ];
+  for (const [name, mk, step] of detectors) {
+    for (const fps of [15, 20]) {
+      const dt = 1000 / fps;
+      const frames = (lvlOf, n) => {
+        const st = mk();
+        const on = [];
+        for (let i = 0; i < n; i++) on.push(step(st, lvlOf(i), i * dt));
+        return on;
+      };
+      // speech whose second reading caught a dip between syllables, then every fourth reading quiet
+      const dip = frames((i) => (i === 1 || i % 4 === 3 ? 0 : 0.05), Math.ceil(1500 / dt));
+      const first = dip.indexOf(true);
+      let flips = 0;
+      for (let i = first + 1; i < dip.length; i++) if (dip[i] !== dip[i - 1]) flips++;
+      ok(
+        first >= 0 && first * dt <= SPEAK_ATTACK_MS + 2 * dt + 1 && flips === 0,
+        `${name} at ${fps} fps: speech with a quiet reading opens at ${(first * dt).toFixed(0)} ms and stays open`,
+      );
+      const cont = frames(() => 0.05, 20).indexOf(true);
+      ok(
+        cont >= 0 && cont * dt >= SPEAK_ATTACK_MS && cont * dt <= SPEAK_ATTACK_MS + dt,
+        `${name} at ${fps} fps: continuous speech opens at ${(cont * dt).toFixed(0)} ms`,
+      );
+      ok(!frames((i) => (i === 0 ? 0.4 : 0), 40).includes(true), `${name} at ${fps} fps: a one-reading click does not open it`);
+      ok(!frames((i) => (i === 0 || i === 3 ? 0.4 : 0), 40).includes(true), `${name} at ${fps} fps: two clicks three readings apart do not open it`);
+    }
   }
 }
 

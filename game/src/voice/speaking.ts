@@ -1,8 +1,8 @@
 /**
  * Whether a remote player is speaking, judged on each listener from the level of the audio it already receives,
- * and how many sound arcs the mark over their name shows. Pure and allocation-free so a unit test can drive it
- * with made-up levels and times. It does not read audio itself and knows nothing about who is heard: the caller
- * passes 0 for a player it does not hear.
+ * and how many sound arcs the mark over their name shows; and, with the same onset rule, when the open microphone
+ * sends. Pure and allocation-free so a unit test can drive it with made-up levels and times. It does not read audio
+ * itself and knows nothing about who is heard: the caller passes 0 for a player it does not hear.
  */
 
 /** RMS (0..1) of the received audio above which a reading counts as voice; the sender's gate already cut the hiss */
@@ -21,12 +21,43 @@ export const SPEAK_ARC_STEP_MS = 120;
 /** the level envelope falls back with this time constant (ms) after a peak */
 const ENVELOPE_FALL_MS = 200;
 
-export interface SpeakState {
+/** the open microphone keeps sending this long (ms) after the last voiced reading, so words are not cut apart */
+export const SEND_HOLD_MS = 450;
+
+/** A run of voice that needs SPEAK_ATTACK_MS of sound before it counts, then holds between words. */
+export interface OnsetState {
   /** when the current run of voice started (ms), -1 before any */
   since: number;
   /** the last voiced reading (ms) */
   last: number;
   on: boolean;
+}
+
+export function newOnsetState(): OnsetState {
+  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false };
+}
+
+/** Feed one reading (voiced or not at `now` ms); returns whether the run counts as voice, held for `holdMs`. */
+export function onsetStep(s: OnsetState, voiced: boolean, now: number, holdMs: number): boolean {
+  if (voiced) {
+    // a pause longer than the hold ends the run: the next voice starts a new one, with its own attack
+    if (s.since < 0 || now - s.last >= holdMs) s.since = now;
+    s.last = now;
+  } else if (!s.on && s.since >= 0 && now - s.last > SPEAK_GAP_MS) s.since = -1;
+  s.on = s.since >= 0 && now - s.last < holdMs && s.last - s.since >= SPEAK_ATTACK_MS;
+  return s.on;
+}
+
+/**
+ * Whether the open microphone sends this frame. A key click or a knock picked up by the microphone is too short
+ * to pass the attack, so it neither shows the mic as live nor reaches other players. Held talk (T, the TALK pill)
+ * sends at once.
+ */
+export function openMicStep(s: OnsetState, level: number, gate: number, held: boolean, now: number): boolean {
+  return onsetStep(s, level > gate, now, SEND_HOLD_MS) || held;
+}
+
+export interface SpeakState extends OnsetState {
   /** the previous reading (ms), -1 before any */
   t: number;
   /** level envelope: jumps to a peak, falls back slowly */
@@ -43,12 +74,7 @@ export function newSpeakState(): SpeakState {
 
 /** Feed one reading (level RMS 0..1 at `now` ms); returns whether the player counts as speaking. */
 export function speakStep(s: SpeakState, level: number, now: number): boolean {
-  if (level > SPEAK_LEVEL) {
-    // a pause longer than the hold ends the run: the next voice starts a new one, with its own attack
-    if (s.since < 0 || now - s.last >= SPEAK_HOLD_MS) s.since = now;
-    s.last = now;
-  } else if (!s.on && s.since >= 0 && now - s.last > SPEAK_GAP_MS) s.since = -1;
-  s.on = s.since >= 0 && now - s.last < SPEAK_HOLD_MS && s.last - s.since >= SPEAK_ATTACK_MS;
+  onsetStep(s, level > SPEAK_LEVEL, now, SPEAK_HOLD_MS);
   const dt = s.t < 0 ? 0 : Math.max(0, now - s.t);
   s.t = now;
   s.env = level > s.env ? level : s.env * Math.exp(-dt / ENVELOPE_FALL_MS);

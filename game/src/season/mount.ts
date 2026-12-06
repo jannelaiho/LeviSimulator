@@ -37,6 +37,7 @@ import { isRealNewYear, onSeasonChange, season, seasonWallMs } from "./index";
 import { FireworksShow, midnightShow, type Launch, type ShowSites } from "./fireworks";
 import { SEASON_ENABLED } from "../flags";
 import { WEATHER_EVENTS_ENABLED } from "../flags";
+import { STAND_REACH } from "../player/reach";
 
 export interface SeasonDeps {
   scene: THREE.Scene;
@@ -512,7 +513,7 @@ export class SeasonWx {
   private nearStand(s: SimState): boolean {
     if (s.interior) return false;
     const d = Math.hypot(s.player.x - this.standPos[0], s.player.z - this.standPos[1]);
-    return d < 3.2 && (d < 1.6 || aimAt(s.player.x, s.player.z, s.player.yaw, this.standPos[0], this.standPos[1]) > 0.5);
+    return d < STAND_REACH && (d < 1.6 || aimAt(s.player.x, s.player.z, s.player.yaw, this.standPos[0], this.standPos[1]) > 0.5);
   }
   /** right at a tonttu (≤ 1.8 m) and facing it, gift not yet taken today */
   private elfReach(s: SimState): boolean {

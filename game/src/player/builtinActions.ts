@@ -20,6 +20,7 @@ import { registerAction, PRIORITY, aimAt } from "./actions";
 import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules"; // (prompt2)
 import { stashCommand, stashLabel } from "./skiStash"; // (skistash) Hold Q: stash the skis in a rack / the snow
+import { DOOR_REACH, LIFT_REACH } from "./reach";
 
 export interface BuiltinDeps {
   world: World;
@@ -129,16 +130,16 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     priority: PRIORITY.door,
     focus: "static", // (interact)
     label: (s) => {
-      const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, 4) : null;
+      const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, DOOR_REACH) : null;
       return v ? `Enter ${escapeHtml(v.name)}` : null;
     },
     at: (s) => {
       // (touch3) world tag over the door
-      const v = interiors.doorNear(s.player.x, s.player.z, 4);
+      const v = interiors.doorNear(s.player.x, s.player.z, DOOR_REACH);
       return v?.door ? { x: v.door[0], z: v.door[1] } : null;
     },
     run: (s, c) => {
-      const v = interiors.doorNear(s.player.x, s.player.z, 4);
+      const v = interiors.doorNear(s.player.x, s.player.z, DOOR_REACH);
       if (!v) return false;
       if (s.player.mode === "ski") c.push({ type: "toggleSkis" });
       interiors.requestEnter(v.id);
@@ -150,16 +151,16 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     priority: PRIORITY.lift,
     focus: "static", // (interact)
     label: (s) => {
-      const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, 15) : null;
+      const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, LIFT_REACH) : null;
       return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null; // (wx) closing countdown / closed
     },
     at: (s) => {
       // (touch3) world tag at the lift's bottom station
-      const lift = world.liftNear(s.player.x, s.player.z, 15);
+      const lift = world.liftNear(s.player.x, s.player.z, LIFT_REACH);
       return lift ? { x: lift.points[0][0], z: lift.points[0][1] } : null;
     },
     run: (s, c) => {
-      const lift = world.liftNear(s.player.x, s.player.z, 15);
+      const lift = world.liftNear(s.player.x, s.player.z, LIFT_REACH);
       if (!lift) return false;
       if (events.liftHold(s)) return;
       const closed = liftClosedReason(lift); // (wx) blizzard on the upper fell / early season: a clear reason at the gate

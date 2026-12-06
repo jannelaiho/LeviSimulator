@@ -42,6 +42,7 @@ import { sledRidePose, SLED_ANCHOR } from "./ridePose";
 import { makeVehicleModel, setModelLights, disposeModel, type VehicleModel } from "../drive/models";
 import { SKI_POIS, skiCourier } from "../ui/skiPois";
 import { takeSpot } from "../world/takenSpots";
+import { HUT_COUNTER_FRONT, HUT_R } from "./reach";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -72,7 +73,6 @@ export interface Hut {
 
 const QID = "skibuddy";
 const BRAND = "#13a3c9";
-const HUT_R = 5.2; // E reach from the hut centre
 /** metres from the hut centre to the counter's edge, and half the counter's width (hutGeometry) */
 const HUT_COUNTER_M = 1.5;
 const HUT_COUNTER_HALF = 2.2;
@@ -503,8 +503,8 @@ export class SkiHire {
     let bd = r;
     for (const h of this.huts) {
       // measured from the counter, 1.8 m in front of the centre
-      const cx = h.x + Math.sin(h.yaw) * 1.8,
-        cz = h.z + Math.cos(h.yaw) * 1.8;
+      const cx = h.x + Math.sin(h.yaw) * HUT_COUNTER_FRONT,
+        cz = h.z + Math.cos(h.yaw) * HUT_COUNTER_FRONT;
       const d = Math.min(Math.hypot(cx - x, cz - z), Math.hypot(h.x - x, h.z - z) - 1.5);
       if (d < bd) {
         bd = d;

@@ -38,6 +38,7 @@ import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
 import { FedFlame } from "./fedFlame";
 import * as T from "./sim";
+import { BOARD_REACH, FIRE_REACH, MACHINE_FRONT, MACHINE_REACH } from "../player/reach";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -64,7 +65,6 @@ interface Board {
   name: string;
 }
 
-const REACH = 1.5;
 /** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
@@ -243,11 +243,11 @@ export class ThingsGlue {
   private machineNear(s: SimState, kind: MachineSpot["kind"]): MachineSpot | null {
     const p = s.player;
     let best: MachineSpot | null = null,
-      bd = REACH;
+      bd = MACHINE_REACH;
     for (const m of this.machines) {
       if (m.kind !== kind) continue;
-      const fx = m.x + Math.sin(m.yaw) * 0.85,
-        fz = m.z + Math.cos(m.yaw) * 0.85; // standing in front
+      const fx = m.x + Math.sin(m.yaw) * MACHINE_FRONT,
+        fz = m.z + Math.cos(m.yaw) * MACHINE_FRONT;
       const d = Math.hypot(fx - p.x, fz - p.z);
       if (d < bd) {
         bd = d;
@@ -343,7 +343,7 @@ export class ThingsGlue {
   private boardNear(s: SimState): Board | null {
     const p = s.player;
     let best: Board | null = null,
-      bd = 2.6;
+      bd = BOARD_REACH;
     for (const b of this.boards) {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
@@ -634,7 +634,7 @@ export class ThingsGlue {
 
   private fireNear(s: SimState): HeatSource | null {
     const p = s.player;
-    const h = heatNear(p.x, p.z, 3.2, FIRE_KINDS);
+    const h = heatNear(p.x, p.z, FIRE_REACH, FIRE_KINDS);
     return h;
   }
 

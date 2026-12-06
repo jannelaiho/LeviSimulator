@@ -24,6 +24,7 @@ import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
 import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
 import { setThinSolids } from "../world/thinSolids"; // (solid2) the hut blocks a walker
+import { ICE_HUT_REACH } from "../player/reach";
 
 const HOLE_LIFE = 900; // s
 const MAX_HOLES = 14;
@@ -391,7 +392,7 @@ export class IceFishing implements Minigame {
       focus: "static", // (interact) walking NPCs don't steal this prompt (src/player/actions.ts)
       label: (s) => {
         if (!this.hut || this.active || s.player.mode !== "walk") return null;
-        if (Math.hypot(this.hut.x - s.player.x, this.hut.z - s.player.z) > 3.6) return null;
+        if (Math.hypot(this.hut.x - s.player.x, this.hut.z - s.player.z) > ICE_HUT_REACH) return null;
         const m = minigamesOf(s);
         if (!m.pilkki || !m.auger) return `Rent a pilkki rod + ice auger (€${GEAR_PRICE})`;
         if (m.cooler.length) return `Sell your catch to Pilkki-Pekka (€${coolerValue(m, "hut")})`;

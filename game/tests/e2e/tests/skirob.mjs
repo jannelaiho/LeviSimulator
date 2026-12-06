@@ -40,42 +40,64 @@ try {
   // ---- 1. a pedestrian carrying skis: sneak up behind, Hold E
   const venues = await A.evaluate(() => window.__levi.world.features.venues.map((v) => ({ x: v.door[0], z: v.door[1], name: v.name })));
   let ped = null;
-  for (const v of venues.slice(0, 12)) {
+  for (const v of venues) {
     await tp(v.x + 3, v.z + 3, 0);
     await A.waitForTimeout(3500);
-    // found and frozen in the same evaluate: a walking carrier has moved on by the next one. Frozen for the
-    // approach (a walking target is a timing test, not a feature test); someone in a group follows their leader's
-    // trail at the leader's pace, so the leader stops too
-    // the pickpocket prompt takes the nearest back in reach, so nobody else may stand within reach of the spot behind
+    // Found and frozen in the same evaluate: a walking carrier has moved on by the next one. A walking target is a
+    // timing test, not a feature test, so the carrier and everyone within 10 m stop (and the leaders they follow:
+    // a group walks its leader's trail at the leader's pace), else a group walks into the spot behind them. The
+    // pickpocket prompt takes the nearest back in reach: nobody else may stand at that spot once they are frozen.
     ped = await A.evaluate(() => {
       const bodies = window.__levi.npcs.bodies;
-      const behind = (b) => ({ x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1 });
-      const alone = (b) => {
-        const p = behind(b);
-        return !bodies.some((q) => q !== b && q.role && Math.hypot(q.x - p.x, q.z - p.z) < 2.6);
-      };
-      const c = window.__leviSkirob.carriers(60).find((q) => {
-        const b = q.owner === "ped" && !q.fight && bodies.find((o) => o.x === q.x && o.z === q.z);
-        return !!b && alone(b);
-      });
-      const b = c && bodies.find((q) => q.x === c.x && q.z === c.z);
-      if (!b) return null;
-      for (const q of b.leader ? [b, b.leader] : [b]) {
+      const frozen = [];
+      const freeze = (q) => {
+        if (!q || typeof q.speed !== "number" || frozen.includes(q)) return;
         q._sp = q.speed;
         q.speed = 0.01;
+        frozen.push(q);
+      };
+      const thaw = () => {
+        for (const q of frozen) q.speed = q._sp;
+        frozen.length = 0;
+      };
+      for (const c of window.__leviSkirob.carriers(60)) {
+        const b = c.owner === "ped" && !c.fight && bodies.find((o) => o.x === c.x && o.z === c.z);
+        if (!b) continue;
+        for (const q of bodies) if (q === b || Math.hypot(q.x - b.x, q.z - b.z) < 10) freeze(q);
+        for (const q of frozen.slice()) freeze(q.leader);
+        const bx = b.x + Math.sin(b.yaw) * 1.1,
+          bz = b.z + Math.cos(b.yaw) * 1.1;
+        if (bodies.some((q) => q !== b && q.role && Math.hypot(q.x - bx, q.z - bz) < 1.5)) {
+          thaw();
+          continue;
+        }
+        window.__skirobB = b;
+        window.__skirobFrozen = frozen;
+        return { ...c, frozen: frozen.length, behind: { x: bx, z: bz, yaw: b.yaw } };
       }
-      window.__skirobB = b;
-      return { ...c, behind: { x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1, yaw: b.yaw } };
+      return null;
     });
     if (ped) break;
   }
   check(!!ped, `found a pedestrian carrying skis (${JSON.stringify(ped)})`);
   if (ped) {
     const placed = ped.behind;
-    await tp(placed.x, placed.z, placed.yaw);
-    await A.evaluate((y) => {
-      window.__levi.state.player.yaw = y;
-    }, placed.yaw);
+    // stand right behind them; their own frame may still turn them a little as they stop, so the spot follows that
+    const behind = () =>
+      A.evaluate(() => {
+        const b = window.__skirobB,
+          L = window.__levi;
+        const a = { x: b.x + Math.sin(b.yaw) * 1.1, z: b.z + Math.cos(b.yaw) * 1.1, yaw: b.yaw };
+        L.commands.push({ type: "teleport", ...a });
+        L.rig.yaw = a.yaw;
+        L.state.player.yaw = a.yaw;
+        return a;
+      });
+    Object.assign(placed, await behind());
+    for (let i = 0; i < 8 && !/Snatch the skis/.test(await prompt()); i++) {
+      await A.waitForTimeout(500);
+      Object.assign(placed, await behind());
+    }
     const p1 = await until(A, () => /Snatch the skis/.test(document.querySelector(".hud-prompt")?.innerText ?? ""), null, 8000);
     const pr = await prompt();
     console.log("prompt behind the carrier (owning rental skis):", JSON.stringify(pr));
@@ -98,8 +120,7 @@ try {
       `the snatch lands on the carrier it was offered for, out of the prompt's reach by then (${hit.d?.toFixed(2)} m)`,
     );
     await A.evaluate(() => {
-      const b = window.__skirobB;
-      for (const q of b.leader ? [b, b.leader] : [b]) q.speed = q._sp;
+      for (const q of window.__skirobFrozen) q.speed = q._sp;
     });
     const r = await A.evaluate(() => {
       const v = window.__leviSkirob.api.victim;

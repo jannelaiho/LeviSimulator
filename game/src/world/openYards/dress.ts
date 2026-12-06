@@ -677,10 +677,12 @@ class Dresser {
     this.hits.push(x, z, r);
     takeSpot(x, z, r);
   }
-  private seat(name: string, x: number, z: number, yaw: number, h: number, w: number): void {
+  /** A seat h above the ground the prop's mesh stands on at (px, pz): the seat is level, so on sloping or paved
+   * ground its height above the ground differs from place to place (seats.ts slotHeight). */
+  private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, px = x, pz = z): void {
     // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
     const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : "y:hideBenches";
-    addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, this.y(x, z), yaw, h, w);
+    addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, this.y(px, pz), yaw, h, w, true);
   }
   private count(name: string, n = 1): void {
     this.k.count("yard:" + name, n);
@@ -762,7 +764,7 @@ class Dresser {
           }
         for (const px of [-0.6, 0.6]) {
           const [qx, qz] = this.at(sx, sz, yaw, px, 0);
-          this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46);
+          this.seat("swing", qx, qz, yaw + Math.PI, 0.5, 0.46, sx, sz);
         }
         const slidePaint = C(["#e83a3a", "#f2c200", "#1f8fd1", "#2bb673"][Math.floor(r() * 4)]);
         k.put(N.slideProto(slidePaint), lx, lz, yaw + Math.PI / 2);
@@ -803,7 +805,7 @@ class Dresser {
           [-0.66, Math.PI],
         ] as const) {
           const [sx, sz] = this.at(x, z, yaw, 0, lz);
-          this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8);
+          this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, x, z);
         }
         this.mark(x, z, NEED.picnic);
         this.count("picnicTables");
@@ -1234,7 +1236,7 @@ class Dresser {
             [-0.66, Math.PI],
           ] as const) {
             const [sx, sz] = this.at(tx, tz, yaw, 0, lz);
-            this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8);
+            this.seat("picnic", sx, sz, yaw + f, 0.55, 1.8, tx, tz);
           }
         }
         const [ix, iz] = this.at(x, z, yaw, 0, 1.8);

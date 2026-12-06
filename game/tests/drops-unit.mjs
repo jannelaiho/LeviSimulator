@@ -15,9 +15,10 @@ const out = await build({
       `export * from "./src/drops/proto.ts";`,
       `export { applyDropCommand, canTake, dropSource, dropsOf, thingName } from "./src/drops/sim.ts";`,
       `export { newState, serialize, deserialize } from "./src/sim/state.ts";`,
-      `export { WEAPON_IDS, GUN_IDS } from "./src/combat/weapons.ts";`,
+      `export { WEAPON_IDS, GUN_IDS, GUNS, WEAPONS, weaponAt } from "./src/combat/weapons.ts";`,
+      `export { STOLEN_MODELS } from "./src/sim/vehicle.ts";`,
       `export { SIPS } from "./src/sim/carry.ts";`,
-      `export { POCKET_IDS, POCKET_MAX } from "./src/loot/defs.ts";`,
+      `export { POCKET, POCKET_IDS, POCKET_MAX, WALLET_OWNERS } from "./src/loot/defs.ts";`,
       `export { confiscateStolenSkis, carriedOf } from "./src/sim/stolenSkis.ts";`,
       `export { addHeat, wantedStars } from "./src/sim/wanted.ts";`,
       `export { FX_LOOT, FX_DROPS, SERVER_FX, helloFx } from "./src/net/protocol.ts";`,
@@ -33,6 +34,32 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+// the glue in a bundle of its own, with a plain stand-in for its models (the real ones pull in the avatar and NPC
+// graph, whose module cycles only settle in the game's own import order)
+const stubModels = {
+  name: "stub-models",
+  setup(b) {
+    b.onResolve({ filter: /^\.\/models$/ }, (a) => (a.importer.endsWith("glue.ts") ? { path: "models", namespace: "stub" } : undefined));
+    b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({
+      contents: `import { Group } from "three"; export const dropModel = () => new Group();`,
+      resolveDir: new URL("..", import.meta.url).pathname,
+    }));
+  },
+};
+const glueOut = await build({
+  plugins: [stubModels],
+  stdin: {
+    contents: [`export { DropGlue } from "./src/drops/glue.ts";`, `export { PerspectiveCamera, Scene } from "three";`].join("\n"),
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "node",
+  write: false,
+  logLevel: "silent",
+});
+const GL = await import("data:text/javascript;base64," + Buffer.from(glueOut.outputFiles[0].text).toString("base64"));
 
 let bad = 0;
 const ok = (c, m) => {
@@ -158,6 +185,24 @@ const out1 = (s, what) => {
   d.stats.hasSkis = true;
   d.drive = { skis: { itemId: 9, label: "y", kind: "race" }, taken: [9], chaser: { x: 0, z: 0, t: 0, itemId: 9, shout: "" } };
   ok("why" in M.dropSource(d, "skis"), "with the owner chasing you, the pair cannot be dropped");
+  ok(M.STOLEN_MODELS.length === M.SKI_MODEL_N, `SKI_MODEL_N = the stolen makes (${M.STOLEN_MODELS.length})`);
+  // a robbed pair's make is picked at random (src/crime/skirob.ts), not from its id: it must travel with it
+  for (const [label, kind] of [
+    ["Little Lumi kid's skis, 90 cm", "kids"],
+    ["Atomik Redsterr GS race skis", "race"],
+    ["Nitroo banana snowboard", "board"],
+  ]) {
+    const e = fresh(),
+      f = fresh();
+    e.stats.hasSkis = true;
+    e.drive = { skis: { itemId: 900003, label, kind }, taken: [], chaser: null };
+    const t = out1(e, "skis");
+    M.applyDropCommand(f, { a: "in", thing: { code: t.code, a: t.a, b: t.b } });
+    ok(
+      f.drive.skis?.kind === kind && f.drive.skis.label === label && f.drive.skis.itemId === 900003,
+      `robbed ${kind} skis stay ${kind} for the picker (${f.drive.skis?.label})`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------- the room's table
@@ -192,7 +237,7 @@ const out1 = (s, what) => {
   const T6 = new M.DropTable();
   T6.restore(T5.snapshot());
   ok(JSON.stringify(T6.list(100)) === JSON.stringify(T5.list(100)) && T6.nextId === T5.nextId, "the table survives hibernation (snapshot / restore)");
-  T6.restore([1, 1, 1, 9999, 0, 0, 0, 0, 1, 0, 0]);
+  T6.restore({ v: [1, 1, 1, 1, 9999, 0, 0, 0, 0, 1, 0, 0], k: [] });
   ok(T6.items.length === 0, "a restored item with a code off the list is dropped");
 }
 
@@ -201,8 +246,10 @@ const out1 = (s, what) => {
   const m = ["m", 0, 5, M.CODE_GUN, 100, 0, -200, 4000, 12, 4];
   ok(!!M.validDrop(m), "a well-formed drop passes");
   ok(!M.validDrop(["m", 0, 5, M.CODE_GUN + 7, 100, 0, -200, 4000, 12, 4]), "an unknown gun is refused");
-  ok(!M.validDrop(["m", 0, 5, M.CODE_WEAPON + 3, 100, 0, -200, 4000, 0, 0]), "a weapon worn to nothing is refused");
-  ok(!M.validDrop(["m", 0, 5, M.CODE_DRINK, 100, 0, -200, 4000, 6, 4]), "more sips than the glass holds is refused");
+  ok(M.validDrop(["m", 0, 5, M.CODE_WEAPON + 3, 100, 0, -200, 4000, 0, 0])?.a === 1, "a weapon's wear comes up to 1 (the room clamps, not trusts)");
+  const dr = M.validDrop(["m", 0, 5, M.CODE_DRINK, 100, 0, -200, 4000, 6, 4]);
+  ok(dr?.a === 4 && dr.b === 4, "more sips than the glass holds come down to the glass");
+  ok(!M.validDrop(["m", 0, 5, M.CODE_DRINK, 100, 0, -200, 4000, "6", 4]), "a sip count that is no number is refused");
   ok(!M.validDrop(["m", 0, 5, M.CODE_CIGS, 100.5, 0, -200, 4000, 3, 0]), "a fractional position is refused");
   ok(!M.validDrop(["m", 0, 0, M.CODE_CIGS, 100, 0, -200, 4000, 3, 0]), "no nonce is refused");
   ok(!M.validDrop([...m, 1]), "an extra field is refused");
@@ -218,12 +265,199 @@ const out1 = (s, what) => {
     olderServer = {};
   ok(!((oldServer.fx ?? 0) & M.FX_DROPS) && !((olderServer.fx ?? 0) & M.FX_DROPS), "a new client with an old server sends nothing (drops stay local)");
   const glue = readFileSync(new URL("../src/drops/glue.ts", import.meta.url), "utf8");
-  ok(/serverFx & FX_DROPS/.test(glue) && /onWelcome[\s\S]*FX_DROPS\)\) return/.test(glue), "the glue checks the server's bit before it sends");
+  ok(/serverFx & FX_DROPS/.test(glue) && /const fx = \(w\.fx \?\? 0\) & FX_DROPS;\s*if \(fx\)/.test(glue), "the glue checks the server's bit before it sends");
   const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
   ok(
     /if \(!\(c\.a\.fx! & FX_DROPS\)\) return this\.strike/.test(room) && /o\.a\.fx! & FX_DROPS/.test(room),
     "the room only takes and sends drops with the bit",
   );
+}
+
+// ---------------------------------------------------------------- caps on what the room takes
+{
+  const off = [];
+  for (let i = 1; i <= M.WEAPON_N; i++) if (!M.NO_WEAPON.includes(i) && M.WEAPON_DUR[i] !== M.WEAPONS[M.weaponAt(i)].dur) off.push(M.weaponAt(i));
+  ok(off.length === 0, `WEAPON_DUR = each weapon's durability when new${off.length ? ` (not: ${off})` : ""}`);
+  ok(
+    M.GUN_IDS.every((g, i) => M.GUN_ROUNDS[i] === 3 * M.GUNS[g].box && M.GUN_MAG[i] === M.GUNS[g].mag),
+    `a gun carries at most three boxes (${M.GUN_ROUNDS}) and a full magazine (${M.GUN_MAG})`,
+  );
+  ok(
+    M.DROP_DRINKS.every((d, i) => M.DROP_SIPS[i] === M.SIPS[d]),
+    "a drink holds at most its full glass of sips",
+  );
+  ok(
+    M.POCKET_IDS.every((p, i) => M.POCKET_USES[i] === Math.max(1, M.POCKET[p].uses)) &&
+      M.POCKET_IDS[M.WALLET_INDEX] === "wallet" &&
+      M.WALLET_OWNER_N === M.WALLET_OWNERS.length,
+    "pocket things carry at most their uses; a wallet one of its owners",
+  );
+  const g = M.validDrop(["m", 0, 9, M.CODE_GUN, 0, 0, 0, 0, 400, 30]);
+  ok(g?.a === 30 && g.b === 5, `a minted rifle with 400 rounds lands with 30, 5 loaded (${g?.a}, ${g?.b})`);
+  const c = M.validDrop(["m", 0, 9, M.CODE_CIGS, 0, 0, 0, 0, 60, 0]);
+  ok(c?.a === M.DROP_CIGS, `a pack of 60 lands with ${M.DROP_CIGS}`);
+  const p = M.validDrop(["m", 0, 9, M.CODE_POCKET + 1, 0, 0, 0, 0, 9, 3]);
+  ok(p?.a === 1 && p.b === 0, "a sausage with 9 bites and a wallet owner lands as one sausage");
+  ok(M.validDrop(["m", 0, 9, M.CODE_SKIS, 0, 0, 0, 0, 5, 40])?.b === M.SKI_MODEL_N - 1, "a ski make off the list comes down to the list");
+  // the honest client already sends within the caps, and keeps what does not go
+  const s = fresh();
+  s.crime = { weapon: null, ground: [], nextId: 1, guns: { rifle: 50 }, loaded: { rifle: 5 } };
+  s.carry = { hand: null, cigs: 35, ground: [], nextId: 1 };
+  const o = out1(s, "gun:rifle");
+  ok(
+    o.a === 30 && s.crime.guns.rifle === undefined && /20 spare rounds/.test(M.dropsOf(s).say),
+    `a rifle with 50 rounds goes down with 30 and says so ("${M.dropsOf(s).say}")`,
+  );
+  const k = out1(s, "cigs");
+  ok(k.a === M.DROP_CIGS && s.carry.cigs === 35 - M.DROP_CIGS, `35 cigarettes: a pack of ${k.a} goes down, ${s.carry.cigs} stay in the pocket`);
+  ok(M.dataOk(o.code, o.a, o.b) && M.dataOk(k.code, k.a, k.b), "what the game sends passes the room's check unchanged");
+}
+
+// ---------------------------------------------------------------- waking up: the newest copy, live sockets only
+{
+  const d = (nonce) => ({ nonce, code: M.CODE_WEAPON + 3, x: 0, y: 0, z: 0, yaw: 0, a: 5, b: 0 });
+  const T = new M.DropTable();
+  const it = T.add(1, d(1), 10, "tokA").item;
+  const stale = T.snapshot();
+  T.grab(it[0], 0, 0, 20);
+  const fresh2 = T.snapshot();
+  ok(fresh2.v[0] > stale.v[0], `every change bumps the version (${stale.v[0]} -> ${fresh2.v[0]})`);
+  const W = new M.DropTable();
+  const h = W.wake([
+    { id: 2, dp: stale },
+    { id: 3, dp: fresh2 },
+  ]);
+  ok(h === 1 && W.items.length === 0, "two live copies: the newer wins (the picked-up item does not come back)");
+  const W2 = new M.DropTable();
+  W2.wake([
+    { id: 3, dp: fresh2 },
+    { id: 2, dp: stale },
+  ]);
+  ok(W2.items.length === 0, "…whatever order the sockets are listed in");
+  const W3 = new M.DropTable();
+  const h3 = W3.wake([
+    { id: 0, dp: { v: [99, 5, ...stale.v.slice(2)], k: [] } },
+    { id: 2, dp: fresh2 },
+  ]);
+  ok(h3 === 1 && W3.items.length === 0, "a replaced or reaped socket (id 0) never counts, even with a higher version");
+  const W4 = new M.DropTable();
+  ok(W4.wake([{ id: 0, dp: stale }, null]) === -1 && W4.items.length === 0, "only dead copies: an empty table");
+  ok(JSON.stringify(W.accepted("tokA")) === "[1]" && W.accepted("tokB").length === 0, "the drops a page token made survive the wake-up");
+  const room = readFileSync(new URL("../worker/room.ts", import.meta.url), "utf8");
+  ok(
+    (room.match(/serializeAttachment\(\{ \.\.\.o\.a, id: 0, dp: undefined \}\)/g) ?? []).length === 2,
+    "the ghost and the reaped socket are saved without the table",
+  );
+  ok(/this\.drops\.wake\(atts\)/.test(room) && !/a\?\.dp && !this\.dpHolder/.test(room), "the room restores through wake()");
+}
+
+// ---------------------------------------------------------------- the glue: late answers, lost lines, fading
+{
+  const sent = [];
+  let sendOk = true;
+  const net = {
+    client: { isOnline: true, send: (m) => (sendOk ? (sent.push(m), true) : false) },
+    serverFx: M.FX_DROPS,
+    selfId: 7,
+  };
+  const camera = new GL.PerspectiveCamera(60, 16 / 9, 0.1, 500);
+  camera.position.set(0, 1.6, 4);
+  camera.lookAt(0, 0, 0);
+  const commands = [];
+  let saves = 0;
+  const s = fresh();
+  s.carry = { hand: null, cigs: 12, ground: [], nextId: 1 };
+  const G = new GL.DropGlue({
+    scene: new GL.Scene(),
+    camera,
+    world: { heightAt: () => 0, normalAt: (_x, _z, o) => o.set(0, 1, 0) },
+    net,
+    commands,
+    getState: () => s,
+    save: () => saves++,
+  });
+  const run = () => {
+    for (const c of commands.splice(0)) if (c.type === "drops") M.applyDropCommand(s, c.cmd);
+  };
+  const tick = () => {
+    G.update(0.3);
+    run();
+  };
+  tick();
+  const wire = (id, code = M.CODE_CIGS, a = 5) => ["M", 0, 0, id, 2, code, 0, 0, 0, 0, a, 0, 0];
+
+  // (2) the room's answer after our wait ran out
+  G.onWire(wire(41));
+  const g41 = G.items.find((q) => q.id === 41);
+  s.carry.cigs = 0;
+  ok(G.grab(s, g41) === true && sent.at(-1)?.[1] === M.OP_GRAB, "E on it asks the room");
+  g41.grabT = performance.now() - 6000;
+  tick();
+  ok(g41.grabT === 0, "no answer for 5 s: the wait is given up");
+  G.onWire(["M", M.OP_GONE, 41, 7]);
+  run();
+  ok(s.carry.cigs === 5 && !G.items.includes(g41), "the room's late answer still hands it over (it does not vanish for everyone)");
+
+  // (3) the line goes while a drop is on its way
+  s.carry.cigs = 12;
+  M.applyDropCommand(s, { a: "out", what: "cigs" });
+  sendOk = false;
+  tick();
+  ok(s.carry.cigs === 12 && saves >= 1, "a drop that could not be sent comes straight back");
+  sendOk = true;
+  M.applyDropCommand(s, { a: "out", what: "cigs" });
+  tick();
+  ok(sent.at(-1)[1] === M.OP_DROP && s.carry.cigs === 0, "a sent drop has left the inventory");
+  ok(M.deserialize(M.serialize(s)).carry.cigs === 0, "…and the save made then has it out (a reload cannot copy it)");
+  net.client.isOnline = false;
+  tick();
+  ok(s.carry.cigs === 0, "the line goes: it waits (the room may have it)");
+  net.client.isOnline = true;
+  G.onWelcome({ fx: M.FX_DROPS, dn: [] });
+  run();
+  ok(s.carry.cigs === 12, "back in the room, which never got it: it comes back to the dropper");
+  M.applyDropCommand(s, { a: "out", what: "cigs" });
+  tick();
+  const n2 = sent.at(-1)[2];
+  net.client.isOnline = false;
+  tick();
+  net.client.isOnline = true;
+  G.onWelcome({ fx: M.FX_DROPS, dn: [n2], drops: [[50, 7, M.CODE_CIGS, 0, 0, 0, 0, 12, 0, 1000]] });
+  run();
+  ok(s.carry.cigs === 0 && G.items.some((q) => q.id === 50), "the room got it: it lies in the room, not back in the pocket (no copy)");
+  s.carry.cigs = 12;
+  M.applyDropCommand(s, { a: "out", what: "cigs" });
+  tick();
+  net.client.isOnline = false;
+  tick();
+  net.client.isOnline = true;
+  G.onWelcome({ fx: M.FX_DROPS });
+  run();
+  ok(s.carry.cigs === 0, "a room that cannot say: never given back (lost rather than copied)");
+
+  // (4) cleared away by the room: off the screen only out of sight
+  commands.length = 0;
+  G.onWire(wire(60));
+  tick();
+  const g60 = G.items.find((q) => q.id === 60);
+  ok(!!g60?.obj, "a thing in front of the camera is drawn");
+  G.onWire(["M", M.OP_GONE, 60, 0]);
+  tick();
+  ok(G.items.includes(g60) && !!g60.obj && !G.debug().some((q) => q.id === 60), "cleared away in plain view: still drawn, no longer there to pick up");
+  let listed = 0;
+  G.forEachDrop(() => listed++);
+  ok(listed === G.items.filter((q) => !q.gone).length, "forEachDrop lists only what can be picked up");
+  camera.position.set(0, 1.6, 400);
+  camera.lookAt(0, 0, 800);
+  tick();
+  ok(!G.items.includes(g60), "…and gone once the camera looks away");
+  camera.position.set(0, 1.6, 4);
+  camera.lookAt(0, 0, 0);
+  G.onWire(wire(61));
+  tick();
+  G.onWire(["M", M.OP_GONE, 61, 3]);
+  ok(!G.items.some((q) => q.id === 61), "picked up by someone else: it goes with them");
+  G.dispose();
 }
 
 // ---------------------------------------------------------------- the pick-up and Hold E

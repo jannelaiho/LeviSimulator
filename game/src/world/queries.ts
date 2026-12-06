@@ -428,7 +428,7 @@ export class WorldQueries {
       const cz = Math.max(-o.hd, Math.min(o.hd, lz));
       let ox = lx - cx,
         oz = lz - cz;
-      let d = Math.hypot(ox, oz);
+      const d = Math.hypot(ox, oz);
       let nx: number, nz: number;
       if (d > 1e-6) {
         if (d >= radius) continue;

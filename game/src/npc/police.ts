@@ -1261,7 +1261,7 @@ export class PoliceForce {
     }
     // around buildings: steer for the next A* waypoint when the straight line is blocked (src/npc/nav.ts)
     const [sx, sz] = this.steer(of, dt);
-    let mx = sx - of.x,
+    const mx = sx - of.x,
       mz = sz - of.z;
     const ml = Math.hypot(mx, mz);
     const x0 = of.x,

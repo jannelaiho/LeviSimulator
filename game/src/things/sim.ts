@@ -304,7 +304,7 @@ export const VEND: VendItem[] = [
 
 export function vendMenu(s: SimState, machine: string): MenuEntry[] {
   const t = thingsOf(s);
-  if (t.jam?.id === machine) return [{ kind: "action", id: "vend:stuck", label: "Your snack is stuck. Use E: Thump it" }];
+  if (t.jam?.id === machine) return [{ kind: "action", id: "vend:stuck", label: "Your snack is stuck. Thump the machine" }];
   return VEND.map((v) => ({ kind: "action" as const, id: v.id, label: v.label, price: v.price }));
 }
 
@@ -323,7 +323,7 @@ export function vendPick(s: SimState, machine: string, id: string): string | nul
   if (rand(s) < 0.1) {
     st.money -= v.price;
     t.jam = { id: machine, item: v.item ?? "warmers", price: v.price };
-    toast(s, `The spiral turns… and stops. Your ${v.label.split(" (")[0].toLowerCase()} hangs there, tilted, mocking you. (E: Thump it)`, "bad");
+    toast(s, `The spiral turns… and stops. Your ${v.label.split(" (")[0].toLowerCase()} hangs there, tilted, mocking you. It needs a thump.`, "bad");
     return null;
   }
   if (!v.item) {
@@ -426,7 +426,7 @@ export function takeLog(s: SimState): boolean {
   const t = thingsOf(s);
   if (t.logs >= 1) return (void toast(s, "One log at a time. Your arms are not a forklift."), false);
   t.logs = 1;
-  toast(s, "You take a birch log from the pile. It's heavier than it looks. (E at a fire: throw it on.)", "good");
+  toast(s, "You take a birch log from the pile. It's heavier than it looks. Any fire will take it.", "good");
   return true;
 }
 

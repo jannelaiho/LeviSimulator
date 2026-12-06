@@ -98,6 +98,8 @@ export interface BarWalk {
   right: Float32Array[];
   /** per stop, the bar's door when a crowd can come out of it straight to the stop (else null) */
   doors: (Pt | null)[];
+  /** the walls the round was checked against */
+  walls: Walls;
 }
 
 /** Circle of radius r swept from a to b clear of every footprint? */
@@ -195,36 +197,129 @@ export function barWalk(w: World, route: Pt[], doors: (Pt | null)[] = []): BarWa
     const out: Pt = [d[0] + ((st[0] - d[0]) / L) * 0.5, d[1] + ((st[1] - d[1]) / L) * 0.5];
     return clearWay(walls, out, st, BODY) ? d : null;
   });
-  return { stops, legs, left, right, doors: exits };
+  return { stops, legs, left, right, doors: exits, walls };
+}
+
+/** A troupe coming out of a bar's door: the order they come out in and each one's way to its place in the ring. */
+interface ExitPlan {
+  /** per member: metres the first one out has walked when this one steps out */
+  lead: Float32Array;
+  /** per member: door to ring spot */
+  way: Path[];
+  /** minutes until the last one is in its place */
+  time: number;
+}
+/** metres between one and the next coming out of a door */
+const EXIT_GAP = 0.9;
+/** how far a member on its way keeps from a spot someone already stands on (about a body's width) */
+const SPOT_CLEAR = 0.9;
+const plans = new WeakMap<BarWalk, Map<Troupe, (ExitPlan | null)[]>>();
+
+/**
+ * Plan troupe T coming out of stop k's door. The leader comes out first and goes to the stop; then the members
+ * whose spots are farthest from the door, so nobody needs to pass a spot already taken. Each one goes straight to its
+ * spot if it can, else round the outside of the ring (by one point beside its spot, or two), keeping SPOT_CLEAR from
+ * every spot already taken and clear of walls. One steps out only once it will be in place after everyone before it,
+ * so nobody still on the way passes a spot someone already stands on. null if some member has no such way.
+ */
+function planExit(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
+  const door = B.doors[k];
+  if (!door) return null;
+  const st = B.stops[k];
+  const walls = B.walls;
+  const sx = (i: number) => st[0] + Math.cos(T.ang[i]) * T.ring[i],
+    sz = (i: number) => st[1] + Math.sin(T.ang[i]) * T.ring[i];
+  const order = [...Array(T.n).keys()].sort((i, j) =>
+    i === 0 ? -1 : j === 0 ? 1 : Math.hypot(sx(j) - door[0], sz(j) - door[1]) - Math.hypot(sx(i) - door[0], sz(i) - door[1]),
+  );
+  const lead = new Float32Array(T.n);
+  let maxR = 0;
+  for (let i = 0; i < T.n; i++) maxR = Math.max(maxR, T.ring[i]);
+  const taken: Pt[] = [];
+  const way: Path[] = new Array(T.n);
+  // the way is clear: of walls past the doorway, and of every spot already taken
+  const ok = (pts: Pt[]): boolean => {
+    for (let s = 0; s + 1 < pts.length; s++) {
+      const a = pts[s],
+        b = pts[s + 1];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const n = Math.max(1, Math.ceil(L / 0.1));
+      for (let j = 0; j <= n; j++) {
+        const x = a[0] + ((b[0] - a[0]) * j) / n,
+          z = a[1] + ((b[1] - a[1]) * j) / n;
+        // the doorway itself is in the wall: walls count from half a metre out
+        if (Math.hypot(x - door[0], z - door[1]) > 0.5 && walls.blocked(x, z, BODY) >= 0) return false;
+        for (const q of taken) if (Math.hypot(x - q[0], z - q[1]) < SPOT_CLEAR) return false;
+      }
+    }
+    return true;
+  };
+  const len = (pts: Pt[]) => {
+    let l = 0;
+    for (let s = 1; s < pts.length; s++) l += Math.hypot(pts[s][0] - pts[s - 1][0], pts[s][1] - pts[s - 1][1]);
+    return l;
+  };
+  // metres walked by the first one out when the last so far is in its place
+  let done = 0;
+  for (let r = 0; r < order.length; r++) {
+    const i = order[r];
+    const spot: Pt = [sx(i), sz(i)];
+    let best: Pt[] | null = null;
+    const consider = (pts: Pt[]) => {
+      if ((!best || len(pts) < len(best)) && ok(pts)) best = pts;
+    };
+    consider([door, spot]);
+    if (!best) {
+      // round the outside of the ring: a point just outside it beside the spot, reached straight or by one more point
+      const R = maxR + SPOT_CLEAR + 0.1;
+      const side: Pt = [st[0] + Math.cos(T.ang[i]) * R, st[1] + Math.sin(T.ang[i]) * R];
+      for (const r of [R, R + 0.8])
+        for (let a = 0; a < 24; a++) {
+          const w: Pt = [st[0] + Math.cos((a / 24) * Math.PI * 2) * r, st[1] + Math.sin((a / 24) * Math.PI * 2) * r];
+          consider([door, w, spot]);
+          consider([door, w, side, spot]);
+        }
+    }
+    if (!best) return null;
+    way[i] = new Path(best);
+    taken.push(spot);
+    // out after the one before, and in place after everyone before it: then nobody walking passes a spot taken
+    lead[i] = Math.max(r ? lead[order[r - 1]] + EXIT_GAP : 0, done + 0.1 - way[i].total);
+    done = lead[i] + way[i].total;
+  }
+  return { lead, way, time: done / T.pace };
+}
+
+function exitPlan(B: BarWalk, T: Troupe, k: number): ExitPlan | null {
+  let m = plans.get(B);
+  if (!m) plans.set(B, (m = new Map()));
+  let l = m.get(T);
+  if (!l) m.set(T, (l = []));
+  if (l[k] === undefined) l[k] = planExit(B, T, k);
+  return l[k];
+}
+
+/** Minutes troupe T needs to come out of stop k's door into its ring; -1 if it cannot (no door, or no clear way). */
+export function exitTime(B: BarWalk, T: Troupe, k: number): number {
+  return exitPlan(B, T, k)?.time ?? -1;
 }
 
 /**
- * Member i of troupe T coming out of stop k's door to its place in the ring, `d` metres along the way (door to the
- * stop, then out to its ring spot). Writes [x, z, dirX, dirZ]; returns false once it is in its place.
+ * Member i of troupe T coming out of stop k's door, `t` minutes after the first one stepped out (see planExit).
+ * Writes [x, z, dirX, dirZ]; returns 0 while still inside, 1 on its way, 2 once in its place in the ring.
  */
-export function barExit(B: BarWalk, T: Troupe, k: number, i: number, d: number, out: number[]): boolean {
-  const door = B.doors[k]!,
-    st = B.stops[k];
-  const L1 = Math.hypot(st[0] - door[0], st[1] - door[1]);
-  const rr = T.ring[i];
-  const rx = st[0] + Math.cos(T.ang[i]) * rr,
-    rz = st[1] + Math.sin(T.ang[i]) * rr;
-  if (d >= L1 + rr) {
-    out[0] = rx;
-    out[1] = rz;
+export function barExit(B: BarWalk, T: Troupe, k: number, i: number, t: number, out: number[]): number {
+  const plan = exitPlan(B, T, k);
+  if (!plan) return 2;
+  const d = t * T.pace - plan.lead[i];
+  if (d < 0) return 0;
+  const way = plan.way[i];
+  way.at(d, out);
+  if (d >= way.total) {
     out[2] = out[3] = 0;
-    return false;
+    return 2;
   }
-  const a = d < L1 ? door : st,
-    b0 = d < L1 ? st[0] : rx,
-    b1 = d < L1 ? st[1] : rz;
-  const L = d < L1 ? L1 : rr;
-  const f = Math.max(0, d < L1 ? d : d - L1) / (L || 1);
-  out[0] = a[0] + (b0 - a[0]) * f;
-  out[1] = a[1] + (b1 - a[1]) * f;
-  out[2] = (b0 - a[0]) / (L || 1);
-  out[3] = (b1 - a[1]) / (L || 1);
-  return true;
+  return 1;
 }
 
 /** Minutes a troupe spends on leg i: standing at its start until the last member has walked to its end. */

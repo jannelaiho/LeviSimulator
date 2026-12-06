@@ -27,7 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { barExit, ENTOURAGE, STAG } from "./barWalk";
+import { barExit, ENTOURAGE, exitTime, STAG } from "./barWalk";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -101,8 +101,6 @@ const ENTER_MAX = 40;
 /** minutes of lag behind the shared clock a crowd counts as in place with */
 const LAG_HERE = 0.25;
 /** a crowd coming out of a bar: metres between one and the next, and minutes until the last is in its place */
-const EXIT_GAP = 0.9;
-const EXIT_T = 13;
 const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
@@ -1411,8 +1409,9 @@ export class EventSystem {
   private exitStop(h: Happening, now: number): number {
     const B = this.P.barWalk;
     let k = -1;
+    let T = 0;
     for (let w = 0; w < 2; w++) {
-      const t = w ? now + EXIT_T : now;
+      const t = now + T;
       entourageAt(this.P, h, t, 0, o6);
       if (o6[2] !== 0 || o6[3] !== 0) return -1;
       entourageAt(this.P, h, t, ENTOURAGE.n - 1, o6);
@@ -1421,8 +1420,10 @@ export class EventSystem {
       for (let j = 0; j < B.stops.length; j++) if (B.stops[j][0] === o6[4] && B.stops[j][1] === o6[5]) at = j;
       if (at < 0 || (k >= 0 && at !== k)) return -1;
       k = at;
+      T = exitTime(B, ENTOURAGE, k);
+      if (T < 0) return -1;
     }
-    return B.doors[k] ? k : -1;
+    return k;
   }
 
   private celeb(h: Happening, now: number): void {
@@ -1453,13 +1454,13 @@ export class EventSystem {
       const k = i - 1;
       let m = o6;
       if (S.door >= 0) {
-        // out of the door one after another, to the stop, then out to their places in the ring
-        const d = (now - S.t0) * ENTOURAGE.pace - i * EXIT_GAP;
-        if (d < 0) {
+        // out of the door one after another, each on its own way round the others to its place in the ring
+        const r = barExit(this.P.barWalk, ENTOURAGE, S.door, i, now - S.t0, o6);
+        if (r === 0) {
           coming = true;
           continue; // still inside
         }
-        if (barExit(this.P.barWalk, ENTOURAGE, S.door, i, d, o6)) coming = true;
+        if (r === 1) coming = true;
         else entourageAt(this.P, h, now, i, o6);
       } else m = entourageAt(this.P, h, now, i, o6, S.lag);
       const a = star

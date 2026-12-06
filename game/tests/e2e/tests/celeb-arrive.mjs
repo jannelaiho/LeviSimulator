@@ -108,7 +108,8 @@ try {
           offered ??= { k, time: r.time, star: r.star, lag: r.lag };
         }
         if (r.star && r.marker && Math.hypot(r.marker.x - r.star.x, r.marker.z - r.star.z) > 3) markerOff++;
-        if (offered && k > offered.k + 10) break;
+        // and on until the last fan is out of the door: they step out one after another for several minutes
+        if (offered && k > offered.k + 10 && seen.size === 13) break;
         if (r.time >= plan.end - 1) break;
         // walk at 3 m/s towards the drawn celebrity (the bar until there is one)
         const tx = r.star ? r.star.x : plan.x,

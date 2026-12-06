@@ -34,6 +34,10 @@ Things to know before changing code:
 - **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
 - **Debug handles** for tests live on `window.__levi` (state, commands, world, npcs and most systems),
   `window.__leviNet` and `window.__leviQuests`. They exist in dev builds and with `?debug` in the address.
+- **Features register themselves.** A new feature is a `*.feature.ts` file in its own folder, found
+  automatically ([game/src/features/README.md](game/src/features/README.md)). It gets the shared services
+  through `AppContext`, lists what it must come after, and hooks into the frame, the prompt line and the debug
+  handle. Do not add construction or per-frame calls for a new feature to `main.ts`.
 - **Shared files.** `game/src/main.ts`, `net/index.ts`, `ui/screens.ts` and `sim/types.ts` are touched by most
   features. Keep edits there small and additive, and rebase often; never reformat or reorder them.
 

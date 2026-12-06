@@ -149,6 +149,29 @@ try {
     check(!!(await until(P, () => window.__levi.choice.openKey === "soc:way", null, 2000)), "Ask the way opens its wheel");
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc from Ask the way with nobody in front of you closes the wheel");
+    // ---- a venue without a walk-in interior (an old save): a bartending shift takes the counter's place and hands it back
+    const barId = await P.evaluate(() => window.__levi.state.interior.id);
+    await P.evaluate(() => window.__levi.interiors.exit());
+    await until(P, () => !window.__levi.state.interior && window.__levi.state.player.mode !== "inside", null, 10000);
+    await P.evaluate((id) => {
+      const L = window.__levi;
+      L.state.player.mode = "inside";
+      L.state.player.venueId = id;
+    }, barId);
+    const counter = await until(P, () => window.__levi.choice.info.ids.includes("crime:shift") && window.__levi.choice.info, null, 3000);
+    check(!!counter, `an old save inside a bar opens its counter: ${JSON.stringify(counter?.labels)}`);
+    await P.keyboard.press(`Digit${(counter?.ids.indexOf("crime:shift") ?? 0) + 1}`);
+    check(!!(await until(P, () => window.__levi.choice.openKey === "crime:shift", null, 2000)), "the bartending shift takes the counter's place");
+    await P.keyboard.press("KeyE");
+    check(
+      !!(await until(P, () => window.__levi.choice.info.ids.includes("crime:shift") && window.__levi.state.player.mode === "inside", null, 3000)),
+      "walking out of the shift hands back to the counter",
+    );
+    await P.keyboard.press("KeyE");
+    check(
+      !!(await until(P, () => window.__levi.state.player.mode !== "inside" && !window.__levi.choice.isOpen, null, 5000)),
+      "E at the counter leaves the venue",
+    );
     checkNoErrors("choicewheel desktop", P);
     await ctx.close();
   }

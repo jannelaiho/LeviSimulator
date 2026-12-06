@@ -75,22 +75,27 @@ try {
   await standAt(atm.x, atm.z, atm.yaw, 0.9);
   check(/Rahaa/.test(await prompt()), `prompt at the ATM (${JSON.stringify(await prompt())})`);
   await A.keyboard.press("KeyE");
-  const menuUp = await until(A, () => !!document.querySelector(".venue-menu.show"), null, 4000);
-  check(!!menuUp, "E opens the ATM menu");
+  const menuUp = await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.includes("atm:balance"), null, 4000);
+  check(!!menuUp, "E opens the ATM wheel");
   await shot(A, "atm_menu");
   const m0 = await A.evaluate(() => window.__levi.state.stats.money);
-  const clickItem = (re) =>
-    A.evaluate((src) => {
-      const b = [...document.querySelectorAll(".venue-menu.show .menu-item")].find((q) => new RegExp(src).test(q.textContent));
-      b?.click();
-      return b?.textContent ?? null;
-    }, re);
-  const wd = await clickItem("Withdraw €");
+  // choose a slot by its number key
+  const pickSlot = async (re) => {
+    const i = await A.evaluate((src) => window.__levi.choice.info.labels.findIndex((l) => new RegExp(src).test(l)), re);
+    if (i < 0) return null;
+    await A.keyboard.press(i === 9 ? "Digit0" : `Digit${i + 1}`);
+    return (await A.evaluate(() => window.__levi.choice.info.labels))[i] ?? "";
+  };
+  const wd = await pickSlot("Withdraw €");
   await A.waitForTimeout(300);
   const m1 = await A.evaluate(() => window.__levi.state.stats.money);
   check(!!wd && Math.round(m1 - m0) === 198, `withdraw €200 (−€2 fee): money ${m0} → ${m1}`);
-  const again = await A.evaluate(() => [...document.querySelectorAll(".venue-menu.show .menu-item")].map((q) => q.textContent).join(" | "));
-  check(/limit is used up/.test(again), `a second withdrawal the same day is refused (${again})`);
+  const again = await A.evaluate(() => {
+    const c = window.__levi.choice.info;
+    const i = c.ids.indexOf("atm:limit");
+    return c.open && i >= 0 && c.off[i] ? `${c.labels[i]} (${c.subs[i]})` : JSON.stringify(c);
+  });
+  check(/limit used up/.test(again), `the wheel stays open and a second withdrawal the same day is greyed out (${again})`);
   await A.keyboard.press("Escape");
   await A.waitForTimeout(300);
 
@@ -101,10 +106,10 @@ try {
   const vp = await prompt();
   check(/Vending|Thump/.test(vp), `prompt at the vending machine (${JSON.stringify(vp)})`);
   await A.keyboard.press("KeyE");
-  await until(A, () => !!document.querySelector(".venue-menu.show"), null, 4000);
+  await until(A, () => window.__levi.choice.info.open && window.__levi.choice.info.ids.length > 0, null, 4000);
   await shot(A, "vending_menu");
   const v0 = await A.evaluate(() => window.__levi.state.stats.money);
-  await clickItem("Hand warmers");
+  await pickSlot("Hand warmers");
   await A.waitForTimeout(400);
   let vs = await A.evaluate(() => ({
     money: window.__levi.state.stats.money,
@@ -125,7 +130,7 @@ try {
     check(!vs.jam, "a jammed machine gives up after a few thumps");
   }
   check(Math.round(v0 - vs.money) === 3 && vs.warmers > 0, `hand warmers bought for €3 (money ${v0} → ${vs.money}, warmers ${vs.warmers})`);
-  if (await A.evaluate(() => !!document.querySelector(".venue-menu.show"))) await A.keyboard.press("Escape");
+  if (await A.evaluate(() => window.__levi.choice.info.open)) await A.keyboard.press("Escape");
 
   // ---- yard props
   const nearest = (name) =>

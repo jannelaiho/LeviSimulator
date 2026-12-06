@@ -8,7 +8,7 @@
  *  2. Yard props: mailbox, outhouse, woodpile (a log for a fire), grill, shovel pile, leaning skis, kota.
  *  3. Trail maps open the trail map view (M) with "you are here"; info boards open a notice overlay (board.ts).
  *  4. The Rahaa ATM and Automaatti vending machines: placed deterministically (village square, hotel fronts, lift
- *     bases, a bus stop), solid, lit faces at night, menus through the shared menu (main.ts openMenu).
+ *     bases, a bus stop), solid, lit faces at night, on the choice wheel (src/ui/choiceWheel.ts).
  *
  * Everything registers through the public action API (src/player/actions.ts registerAction). Multiplayer:
  * placements are deterministic; fed fires / lit grills / jams / the ATM account are local to each player.
@@ -17,6 +17,8 @@ import type * as THREE from "three";
 import type { Command, SimState } from "../sim";
 import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
+import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
+import { counterChoices } from "../ui/counterChoices";
 import { registerAction, PRIORITY, aimAt } from "../player/actions";
 import { spawnTaken } from "../sim/crime";
 import type { loadWorld } from "../world";
@@ -46,9 +48,7 @@ export interface ThingsOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad" | "drunk") => void;
-  openMenu: (title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void) => void;
-  closeMenu: () => void;
-  menuOpen: () => boolean;
+  choice: ChoiceWheel;
   /** the trail map view (M) */
   openMap: () => void;
   /** today's happenings (src/events rules.around) */
@@ -283,22 +283,26 @@ export class ThingsGlue {
   }
 
   private openAtm(m: MachineSpot): void {
-    const s = this.o.getState();
     const show = () => {
+      const s = this.o.getState();
       const a = T.thingsView(s).atm;
       this.menuAt = m;
-      this.o.openMenu(
-        m.name,
-        "Rahaa · holiday account",
-        T.atmMenu(s),
-        `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
-        (e) => {
+      this.o.choice.open({
+        title: m.name,
+        key: `machine:${m.id}`,
+        idle: "Holiday account",
+        line: `Account €${Math.round(a.bank)}${a.debt ? ` · owed €${a.debt}` : ""}. "Lapland's friendliest machine." (Machine's own words.)`,
+        choices: T.atmMenu(s).map(atmChoice),
+        wallet: true,
+        stay: true,
+        onPick: (c) => {
           const tag = this.nextTag(this.o.getState());
-          this.o.commands.push({ type: "things", cmd: { a: "atm", id: e.id, tag } });
-          // update() shows the menu again with the new balance once the sim has run it
+          this.o.commands.push({ type: "things", cmd: { a: "atm", id: c.id, tag } });
+          // update() refreshes the wheel with the new balance once the sim has run it
           this.atmWait = { tag, show };
         },
-      );
+        onLeave: () => (this.menuAt = null),
+      });
     };
     show();
   }
@@ -306,17 +310,26 @@ export class ThingsGlue {
   private openVend(m: MachineSpot): void {
     const s = this.o.getState();
     this.menuAt = m;
-    this.o.openMenu(m.name, "snacks · drinks · hand warmers", T.vendMenu(s, m.id), "A humming red box. Prices displayed proudly.", (e) => {
-      this.o.commands.push({ type: "things", cmd: { a: "vend", machine: m.id, id: e.id } });
-      this.close();
+    this.o.choice.open({
+      title: m.name,
+      key: `machine:${m.id}`,
+      idle: "Snacks · drinks · warmers",
+      line: "A humming red box. Prices displayed proudly.",
+      choices: counterChoices(T.vendMenu(s, m.id), s.stats.money, () => 0),
+      wallet: true,
+      onPick: (c) => {
+        this.menuAt = null;
+        this.o.commands.push({ type: "things", cmd: { a: "vend", machine: m.id, id: c.id } });
+      },
+      onLeave: () => (this.menuAt = null),
     });
   }
 
   private close(): void {
-    if (this.menuAt) {
-      this.menuAt = null;
-      if (this.o.menuOpen()) this.o.closeMenu();
-    }
+    const m = this.menuAt;
+    if (!m) return;
+    this.menuAt = null;
+    if (this.o.choice.openKey === `machine:${m.id}`) this.o.choice.close();
   }
 
   // ================================================================ boards
@@ -654,7 +667,7 @@ export class ThingsGlue {
     // walked away from the machine: close its menu
     if (this.menuAt) {
       const p = s.player;
-      if (!this.o.menuOpen()) this.menuAt = null;
+      if (this.o.choice.openKey !== `machine:${this.menuAt.id}`) this.menuAt = null;
       else if (!playing || Math.hypot(this.menuAt.x - p.x, this.menuAt.z - p.z) > 3.5 || s.interior) this.close();
     }
     if (this.overlay.isOpen) {
@@ -683,4 +696,22 @@ function skiId(q: PlacedProp): number {
   let h = 2166136261;
   for (let i = 0; i < q.id.length; i++) h = Math.imul(h ^ q.id.charCodeAt(i), 16777619);
   return 700000 + ((h >>> 0) % 100000);
+}
+
+/** an ATM row on the wheel: a short label, the small print as its second line */
+function atmChoice(e: MenuEntry): Choice {
+  const aside = /\(([^)]*)\)/.exec(e.label)?.[1];
+  switch (e.id) {
+    case "atm:withdraw":
+      return { id: e.id, label: e.label.replace(/\s*\(.*$/, ""), full: e.label, sub: aside };
+    case "atm:limit":
+      return { id: e.id, label: "Withdraw", full: e.label, sub: "limit used up", disabled: true };
+    case "atm:parents":
+      return { id: e.id, label: "Ask the parents", full: e.label, sub: aside };
+    case "atm:overdraft":
+      return { id: e.id, label: "Emergency overdraft", full: e.label, sub: e.label.split(": ")[1] };
+    case "atm:eaten":
+      return { id: e.id, label: "Stare at your card", full: e.label };
+  }
+  return { id: e.id, label: e.label, full: e.label };
 }

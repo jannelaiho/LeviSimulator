@@ -44,7 +44,8 @@ function jumpMode(s: SimState, inp: SimInput): "walk" | "ski" | null {
   if (s.blackout || s.interior || p.fall || p.bench || p.clm || p.pee || p.liftDrop) return null;
   if ((s.brawl?.downT ?? 0) > 0 || inp.speedMul !== undefined) return null;
   if (p.mode === "walk") return "walk";
-  if (p.mode === "ski" && !p.butt && !(XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis)) return "ski";
+  // on a sled Space lies back / spins; a butt slide without one still hops (XC skis on the butt slide like downhill)
+  if (p.mode === "ski" && !(p.butt && sledSim.riding) && !(XC_ENABLED && s.stats.xcSkis && s.stats.hasSkis && !p.butt)) return "ski";
   return null;
 }
 

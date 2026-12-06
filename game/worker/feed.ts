@@ -17,7 +17,9 @@
  *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1)
  * Every request carries X-Feed-Key (random per browser); only SHA-256(key) is stored ("who").
  * A new post is pushed as ["p", id, nick, tags, quiet]: tags only to the author's room (a nick is unique within a room,
- * not across rooms), quiet when the author posted a moment ago, so a burst of posts rings one banner at most.
+ * not across rooms), quiet when the author posted a moment ago, so a burst of posts rings one banner at most. "The
+ * author" for these two limits is the key, the lower-case nick and the network (IP) alike: a fresh key per post must
+ * not ring a banner each time.
  */
 import { DurableObject } from "cloudflare:workers";
 import { cleanRoom } from "../src/net/protocol";
@@ -42,6 +44,8 @@ import {
   FEED_TAG_GAP_MS,
   type FeedPost,
   postPush,
+  postQuiet,
+  tagTells,
   tagsFromColumn,
   tagsToColumn,
 } from "../src/net/feedProto";
@@ -102,6 +106,8 @@ type Row = Record<string, SqlStorageValue>;
 export class Feed extends DurableObject<Env> {
   private sql: SqlStorage;
   private ipLog = new Map<string, number[]>();
+  /** per IP + lower-case tagged nick (memory only, like ipLog): when tags from that network told them */
+  private ipTags = new Map<string, number[]>();
   private act = new Map<string, { tok: number; t: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -127,8 +133,10 @@ export class Feed extends DurableObject<Env> {
         .some((c) => c.name === "tags")
     )
       this.sql.exec(`ALTER TABLE posts ADD COLUMN tags TEXT NOT NULL DEFAULT ''`);
-    // who was told they were tagged by whom (lower-case nick), for FEED_TAG_GAP_MS
+    // who (a key hash, or "n:" + the author's lower-case nick) told whom (lower-case nick) they were tagged, for FEED_TAG_GAP_MS
     this.sql.exec(`CREATE TABLE IF NOT EXISTS tagnotes(who TEXT NOT NULL, nick TEXT NOT NULL, ts INTEGER NOT NULL)`);
+    // when each author nick ("n:" + lower case) last posted, for FEED_NOTIFY_GAP_MS whatever key they use
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS notelog(src TEXT NOT NULL, ts INTEGER NOT NULL)`);
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -258,9 +266,6 @@ export class Feed extends DurableObject<Env> {
     const ipl = (this.ipLog.get(ip) ?? []).filter((t) => now - t < HOUR);
     if ((ipl.length && now - ipl[ipl.length - 1] < IP_MIN_GAP_MS) || ipl.length >= IP_PER_HOUR)
       return err(429, "Lots of posts from your network. Try again in a bit.");
-    // a post soon after the author's previous one is still listed, but rings no banner
-    const quiet = mine.length > 0 && now - mine[0] < FEED_NOTIFY_GAP_MS;
-
     let body: Record<string, unknown>;
     try {
       const text = await req.text();
@@ -281,6 +286,14 @@ export class Feed extends DurableObject<Env> {
     const filter = cleanFilter(body.filter);
     const place = cleanShort(body.place, FEED_PLACE_MAX) || "Levi";
     const gtime = cleanShort(body.gtime, FEED_GTIME_MAX);
+    const byNick = `n:${nick.toLowerCase()}`;
+    this.sql.exec(`DELETE FROM notelog WHERE ts < ?`, now - FEED_NOTIFY_GAP_MS);
+    const nickTs = this.sql
+      .exec<Row>(`SELECT ts FROM notelog WHERE src = ?`, byNick)
+      .toArray()
+      .map((r) => Number(r.ts));
+    // a post soon after the author's previous one (by key, nick or network) is still listed, but rings no banner
+    const quiet = postQuiet(mine, nickTs, ipl, now);
     const asked = cleanTags(body.tags, nick);
     const tags = asked.length && room ? await this.inRoom(room, nick, asked) : [];
     // the room lookup let other requests in: this key may have posted meanwhile
@@ -303,11 +316,12 @@ export class Feed extends DurableObject<Env> {
     );
     const id = Number(this.sql.exec<Row>(`SELECT last_insert_rowid() AS id`).one().id);
     this.sql.exec(`INSERT INTO ratelog(who, ts) VALUES(?, ?)`, who, now);
+    this.sql.exec(`INSERT INTO notelog(src, ts) VALUES(?, ?)`, byNick, now);
     ipl.push(now);
     this.ipLog.set(ip, ipl);
     if (this.ipLog.size > 2000) for (const [k, v] of this.ipLog) if (!v.length || now - v[v.length - 1] > HOUR) this.ipLog.delete(k);
     this.rotate();
-    const told = this.toldNow(who, tags, now);
+    const told = this.toldNow([who, byNick], ip, tags, now);
     this.push(postPush(id, nick, [], quiet), now, room ? { room, m: postPush(id, nick, told, quiet) } : undefined);
     const post: FeedPost = { id, ts: now, nick, col, cap, filter, place, gtime, likes: 0, liked: false, mine: true, ...(tags.length ? { tags } : {}) };
     return json({ post }, 201);
@@ -338,15 +352,26 @@ export class Feed extends DurableObject<Env> {
     return out;
   }
 
-  /** The tags to tell now: each nick at most once per FEED_TAG_GAP_MS from one author (the tag still shows on the post). */
-  private toldNow(who: string, tags: string[], now: number): string[] {
+  /**
+   * The tags to tell now: each nick at most once per FEED_TAG_GAP_MS from one author, where the author is any of
+   * `sources` (the key, the nick) or the network `ip` (the tag still shows on the post).
+   */
+  private toldNow(sources: string[], ip: string, tags: string[], now: number): string[] {
     if (!tags.length) return tags;
     this.sql.exec(`DELETE FROM tagnotes WHERE ts < ?`, now - FEED_TAG_GAP_MS);
+    if (this.ipTags.size > 5000) for (const [k, ts] of this.ipTags) if (!ts.some((t) => now - t < FEED_TAG_GAP_MS)) this.ipTags.delete(k);
     const out: string[] = [];
     for (const t of tags) {
       const n = t.toLowerCase();
-      if (this.sql.exec<Row>(`SELECT 1 FROM tagnotes WHERE who = ? AND nick = ? LIMIT 1`, who, n).toArray().length) continue;
-      this.sql.exec(`INSERT INTO tagnotes(who, nick, ts) VALUES(?, ?, ?)`, who, n, now);
+      const byIp = `${ip}|${n}`;
+      const fromNet = (this.ipTags.get(byIp) ?? []).filter((x) => now - x < FEED_TAG_GAP_MS);
+      const fromAuthor: number[] = [];
+      for (const src of sources)
+        for (const r of this.sql.exec<Row>(`SELECT ts FROM tagnotes WHERE who = ? AND nick = ?`, src, n)) fromAuthor.push(Number(r.ts));
+      if (!tagTells(fromAuthor, fromNet, now)) continue;
+      for (const src of sources) this.sql.exec(`INSERT INTO tagnotes(who, nick, ts) VALUES(?, ?, ?)`, src, n, now);
+      fromNet.push(now);
+      this.ipTags.set(byIp, fromNet);
       out.push(t);
     }
     return out;

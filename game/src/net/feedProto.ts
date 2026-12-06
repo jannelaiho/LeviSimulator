@@ -74,6 +74,26 @@ export const FEED_TAG_MAX = 3;
 export const FEED_NOTIFY_GAP_MS = 3 * 60_000;
 /** an author tags the same nick with a notification at most once this often (ms); the tag still shows on the post */
 export const FEED_TAG_GAP_MS = 10 * 60_000;
+/**
+ * One network (IP) rings at most this many banners per FEED_NOTIFY_GAP_MS, and tells one nick at most this many times
+ * per FEED_TAG_GAP_MS, whatever keys and nicks it posts under. Not 1: friends on one hotel wifi each get their own.
+ */
+export const FEED_NOTIFY_PER_NET = 2;
+
+/**
+ * A new post rings no banner when its author posted within FEED_NOTIFY_GAP_MS under this key or this nick, or their
+ * network already rang FEED_NOTIFY_PER_NET in that time. Times in ms; the post itself is not in the lists.
+ */
+export function postQuiet(byKey: readonly number[], byNick: readonly number[], byNet: readonly number[], now: number): boolean {
+  const recent = (ts: readonly number[]) => ts.filter((t) => now - t < FEED_NOTIFY_GAP_MS).length;
+  return recent(byKey) > 0 || recent(byNick) > 0 || recent(byNet) >= FEED_NOTIFY_PER_NET;
+}
+
+/** A tag tells its nick unless one of the author's keys / nicks did within FEED_TAG_GAP_MS, or the network did FEED_NOTIFY_PER_NET times. */
+export function tagTells(byAuthor: readonly number[], byNet: readonly number[], now: number): boolean {
+  const recent = (ts: readonly number[]) => ts.filter((t) => now - t < FEED_TAG_GAP_MS).length;
+  return recent(byAuthor) === 0 && recent(byNet) < FEED_NOTIFY_PER_NET;
+}
 
 /**
  * The tags a post asks for: each a valid nick, case-insensitively unique, never the author, at most FEED_TAG_MAX.

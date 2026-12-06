@@ -33,6 +33,14 @@ export const CK = {
  *  counts as a new perch (it decides whether you are up on a roof). */
 export const STAIR_ID = -2;
 
+/**
+ * Up on a roof stair or its walkway. World.collide without a feet height treats a stair tower as solid from the
+ * ground up, so body moves there (a lunge, a fall) pass the feet height.
+ */
+export function onStairs(p: { perch?: { id: number } | null }): boolean {
+  return p.perch?.id === STAIR_ID;
+}
+
 /** (climb) a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones
  *  register it with setThinSolids(owner, [x, z, SNOWMAN.r, 0, 0, …], [groundY, SNOWMAN.h, …]) (src/world/thinSolids.ts). */
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;

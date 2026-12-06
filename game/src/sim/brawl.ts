@@ -8,6 +8,7 @@ import { isGun } from "../combat/weapons"; // (police)
 import { stepWalk } from "./physics"; // (police) the escort walk
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
+import { onStairs } from "./climbShape";
 import { confiscateStolenSkis } from "./stolenSkis";
 import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
@@ -573,7 +574,7 @@ function stepAlong(s: SimState, w: SimWorld, dx: number, dz: number, dist: numbe
     return;
   }
   const pos = { x: p.x + dx * dist, y: p.y, z: p.z + dz * dist };
-  w.collide(pos, 0.4);
+  w.collide(pos, 0.4, onStairs(p) ? p.y : undefined);
   if (!Number.isFinite(pos.x + pos.z)) return;
   p.x = pos.x;
   p.z = pos.z;

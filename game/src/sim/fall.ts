@@ -8,6 +8,7 @@
  * once it is up), so remote players can pose the fall from the wire state alone.
  */
 import { clamp, rand } from "./state";
+import { onStairs } from "./climbShape";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank"; // (banks)
 
@@ -88,7 +89,7 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   POS.x = p.x;
   POS.y = p.y;
   POS.z = p.z;
-  if (w.collide(POS, 0.4)) {
+  if (w.collide(POS, 0.4, onStairs(p) ? p.y : undefined)) {
     p.x = POS.x;
     p.z = POS.z;
     // slid into a wall: lose the speed going into it (a little bounce)

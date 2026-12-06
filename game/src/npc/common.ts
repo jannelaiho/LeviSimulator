@@ -137,17 +137,7 @@ export function lodFor(c: Ctx, x: number, y: number, z: number, far = 380): numb
 }
 
 const sph2 = new THREE.Sphere();
-/**
- * True when the camera can't see this spot: beyond draw distance or off-screen. NPCs are only
- * spawned / culled where this is true, so nobody pops in or out in plain view.
- */
-export function unseen(c: Ctx, x: number, y: number, z: number, far = 380): boolean {
-  const d2 = (x - c.cam.x) ** 2 + (y - c.cam.y) ** 2 + (z - c.cam.z) ** 2;
-  if (d2 > far * far) return true;
-  sph2.center.set(x, y + 1, z);
-  sph2.radius = 4;
-  return !c.frustum.intersectsSphere(sph2);
-}
+export { unseen } from "./sight";
 
 /** (popin) seconds of camera travel spawnHidden looks ahead (a car at 80 km/h covers ~90 m) */
 export const SPAWN_LOOKAHEAD = 4;

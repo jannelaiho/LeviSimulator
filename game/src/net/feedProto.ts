@@ -1,5 +1,5 @@
 /**
- * (feed) Frostagram feed: limits + text cleaning shared by the client (src/player/frostafeed.ts) and the
+ * Frostagram feed: limits, text cleaning and the post push shared by the client (src/player/frostafeed.ts) and the
  * worker (worker/feed.ts). Kept out of protocol.ts so the game socket protocol stays untouched.
  */
 import { cleanChat, cleanNick } from "./protocol";
@@ -57,7 +57,67 @@ export interface FeedPost {
   liked: boolean;
   /** posted by the requesting key (can delete) */
   mine: boolean;
+  /** nicks the author tagged; absent on untagged posts and from servers older than tags */
+  tags?: string[];
 }
 
-/** Socket push (room -> client): ["F", "p", id, nick] new post · ["F", "l", postId, likerNick, likes] a like. */
-export type FeedPush = ["p", number, string] | ["l", number, string, number];
+/**
+ * Socket push (room -> client): ["F", "p", id, nick, tags?, quiet?] new post · ["F", "l", postId, likerNick, likes] a like.
+ * tags (the nicks to tell they were tagged) and quiet (1 = no banner for this post) are trailing fields: servers from
+ * before tags send ["p", id, nick], and clients from before tags read only the first three.
+ */
+export type FeedPush = ["p", number, string] | ["p", number, string, string[], 0 | 1] | ["l", number, string, number];
+
+/** tagged players per post */
+export const FEED_TAG_MAX = 3;
+/** an author's post this soon after their previous one rings no banner for anybody (ms) */
+export const FEED_NOTIFY_GAP_MS = 3 * 60_000;
+/** an author tags the same nick with a notification at most once this often (ms); the tag still shows on the post */
+export const FEED_TAG_GAP_MS = 10 * 60_000;
+
+/**
+ * The tags a post asks for: each a valid nick, case-insensitively unique, never the author, at most FEED_TAG_MAX.
+ * Anything that is not a list of strings is no tags.
+ */
+export function cleanTags(raw: unknown, author: string): string[] {
+  if (!Array.isArray(raw)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>([author.toLowerCase()]);
+  for (const t of raw.slice(0, FEED_TAG_MAX * 2)) {
+    const n = cleanNick(t);
+    if (!n || seen.has(n.toLowerCase())) continue;
+    seen.add(n.toLowerCase());
+    out.push(n);
+    if (out.length >= FEED_TAG_MAX) break;
+  }
+  return out;
+}
+
+/** Tags in the posts table: one text column, nicks separated by spaces (a nick never holds one). "" = none, as in old rows. */
+export function tagsToColumn(tags: readonly string[]): string {
+  return tags.join(" ");
+}
+export function tagsFromColumn(col: unknown): string[] {
+  return typeof col === "string" && col ? col.split(" ").filter((t) => cleanNick(t) === t) : [];
+}
+
+/** A new-post push as the client reads it, from any server version. */
+export interface PostPush {
+  id: number;
+  nick: string;
+  /** nicks to tell they were tagged (only in the author's room); [] from an older server */
+  tags: string[];
+  /** the server asks for no banner (the author posted a moment ago) */
+  quiet: boolean;
+}
+
+export function postPush(id: number, nick: string, tags: readonly string[], quiet: boolean): FeedPush {
+  return ["p", id, nick, [...tags], quiet ? 1 : 0];
+}
+
+/** Read ["p", id, nick, tags?, quiet?]; null when it is not a well-formed new-post push. */
+export function readPostPush(m: unknown[]): PostPush | null {
+  if (m[0] !== "p" || typeof m[1] !== "number" || !Number.isInteger(m[1]) || m[1] <= 0 || typeof m[2] !== "string") return null;
+  const tags = Array.isArray(m[3]) ? m[3].filter((t): t is string => typeof t === "string" && cleanNick(t) === t).slice(0, FEED_TAG_MAX) : [];
+  return { id: m[1], nick: m[2], tags, quiet: m[4] === 1 };
+}

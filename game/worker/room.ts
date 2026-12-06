@@ -247,6 +247,12 @@ export class Room extends DurableObject<Env> {
             }
       return new Response(null, { status: 204 });
     }
+    // The nicks in this room now, for the Feed DO to check a post's tags (DO-to-DO only, like /feed-notify)
+    if (req.method === "GET" && new URL(req.url).pathname === "/feed-roster") {
+      const nicks: string[] = [];
+      for (const c of this.conns.values()) if (c.a.id) nicks.push(c.a.nick);
+      return new Response(JSON.stringify(nicks), { headers: { "content-type": "application/json" } });
+    }
     // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
     if (req.method === "POST" && new URL(req.url).pathname === "/voice-budget") return budgetFetch(this.ctx.storage, this.env as unknown as VoiceEnv, req);
     // (stats) the "~stats" ledger instance and the voice ledger read (DO-to-DO only, like the two above)

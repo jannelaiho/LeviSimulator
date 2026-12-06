@@ -42,6 +42,7 @@ import { actionById } from "./actions"; // (touch2) the snowball slot
 import { confirmsHighlight, keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys";
 import { ONEWHEEL_ENABLED } from "../flags";
 import { TabWheel } from "./tabWheel";
+import { DROP_KEY } from "./wheelParts";
 import { openTab } from "../ui/tabWheelLayout";
 
 export interface WheelsOptions {
@@ -83,9 +84,6 @@ export interface WheelDrop {
   label(s: SimState, what: string): string | null;
   run(what: string): void;
 }
-
-/** the key that drops the highlighted thing while the equipment wheel is open */
-export const DROP_KEY = "KeyG";
 
 // (wheelkeys) groups of a wheel with more than ten entries (src/ui/wheelKeys.ts); the last is where the rest go
 const EQUIP_GROUPS: WheelGroup[] = [
@@ -158,7 +156,9 @@ export class Wheels {
         setInput: (on) => {
           o.controls.enabled = on;
         },
-        guns: (s) => this.gunEntries(s),
+        guns: (s) => this.markDrops(s, this.gunEntries(s)),
+        canDrop: (what) => !!this.drop?.label(o.getState(), what),
+        drop: (what) => this.drop?.run(what),
       });
     }
 
@@ -733,20 +733,23 @@ export class Wheels {
     const wp = s.crime?.weapon ?? null;
     const drawn = wp && isGun(wp.id);
     return guns.map((id): EquipSlot => {
+      const what = `gun:${id}`;
       const name = WEAPONS[id].name.toLowerCase();
       const rounds = `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
       if (wp?.id === id)
         return {
           icon: "🎯",
           id: `gun:${id}`,
+          what,
           label: `Sling the ${name}`,
           sub: rounds,
           run: () => void o.commands.push({ type: "crime", cmd: { a: "gun", op: "holster", w: id } }),
         };
-      if (!free) return { icon: "🎯", id: `gun:${id}`, label: WEAPONS[id].name, sub: inside ? "not indoors" : "not now", disabled: true };
+      if (!free) return { icon: "🎯", id: `gun:${id}`, what, label: WEAPONS[id].name, sub: inside ? "not indoors" : "not now", disabled: true };
       return {
         icon: "🎯",
         id: `gun:${id}`,
+        what,
         label: `${drawn ? "Swap to" : "Draw"} the ${name}`,
         sub: `${rounds} · RMB aim`,
         run: () => void o.commands.push({ type: "crime", cmd: { a: "gun", op: "draw", w: id } }),
@@ -890,6 +893,11 @@ export class Wheels {
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped
     for (const x of this.equipExtras) all.push(...x(s)); // (loot) pocket things after the fixed slots (wheel / fan only)
+    return this.markDrops(s, all);
+  }
+
+  /** The drop hint (G, or a long touch) on each entry whose thing can be dropped. */
+  private markDrops(s: SimState, all: EquipSlot[]): EquipSlot[] {
     const drop = this.drop;
     if (drop)
       for (const x of all) {

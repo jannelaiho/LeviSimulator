@@ -1,7 +1,7 @@
 /**
  * The wheel: one wheel with two tabs, Gear and Emotes, and similar gear stacked in one slot (ONEWHEEL_ENABLED; with it
  * off, src/player/wheels.ts keeps the two old wheels for one more release). It only shows and chooses; what a slot does
- * is the slot's own run(), built by wheels.ts. It does not drop things.
+ * is the slot's own run(), built by wheels.ts; dropping a thing goes back to wheels.ts too (host.drop).
  *
  *   hold I / Y / Shift+Tab / Tab  open on Gear / Emotes / Gear / the tab used last
  *   Y, I, Tab, Q, RMB (open)      Y Emotes, I Gear; Tab, Q, a right click and a second tap of the opening key switch tabs
@@ -9,8 +9,10 @@
  *   ← → A D                       step round the tab;  ↑ ↓ W S on a stack: its previous / next thing (elsewhere a step)
  *   mouse wheel                   the next / previous thing in the highlighted stack
  *   release the key, click, Enter (E after keys)   use what is shown; a quick tap of the key leaves it open
+ *   G                             drop the highlighted thing (the one a stack shows)
  *   touch                         tap a tab or swipe across the middle; tap ‹ › on a stack or swipe across it; tap or
- *                                 slide onto a slot to use it; the middle or × closes
+ *                                 slide onto a slot to use it; press and hold a slot of the open wheel to drop its thing
+ *                                 (a slide from HANDS never drops: lifting there always uses the slot); the middle or × closes
  */
 import type { SimState } from "../sim";
 import { isGun } from "../combat/weapons";
@@ -25,6 +27,7 @@ import {
   movedOffTap,
   stackGear,
   swallowsDrag,
+  SWIPE_PX,
   tabFor,
   tapKeepsOpen,
   tabKey,
@@ -36,7 +39,7 @@ import {
 import { keysHint, stepSlot } from "../ui/wheelKeys";
 import { ICON, slotIcon } from "../ui/touch";
 import { EMOTES } from "./emotes";
-import { emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
+import { DROP_KEY, emoteIcon, HELD_LABEL, placeWheel, pocketIcon, ringLabel, wheelCss, wheelGeometry, type TabWheelHost, type WheelEntry } from "./wheelParts";
 
 /** the hub's share of the wheel: it carries the tabs */
 const HUB = 0.52;
@@ -48,6 +51,8 @@ const REFRESH_S = 0.25;
 const HIGHLIGHT_MAX_DEG = 60;
 /** a key let go this soon after it was pressed, ms, with nothing highlighted, leaves the wheel open (a tap, not a hold) */
 const TAP_MS = 250;
+/** touch: a slot of the open wheel pressed and held this long drops its thing, ms (the old fan's ALT_HOLD_MS) */
+const DROP_HOLD_MS = 600;
 
 // touch: the HUD is zoomed to about 0.8, so the 60 px tabs and the ‹ › with their 8 px of extra reach are 44 px or
 // more on screen, the least a finger can hit reliably; the hub's text moves down out of the taller tabs' way
@@ -99,6 +104,8 @@ export class TabWheel {
   private refreshT = 0;
   /** a press on the wheel: where, and on which slot or the hub (for a swipe); swallowed = a tab or ‹ › took it */
   private press: { x: number; y: number; i: number; swallowed: boolean } | null = null;
+  /** a finger pressed on gear slot i of the open wheel (-1 = none) since t, at x, y: held long enough, it drops the thing */
+  private rest = { i: -1, t: 0, x: 0, y: 0 };
 
   constructor(private host: TabWheelHost) {
     wheelCss();
@@ -129,6 +136,14 @@ export class TabWheel {
     // before the wheel's own press handling: the tabs, the ‹ › of a stack, a swipe across a stack
     el.addEventListener("pointerdown", (e) => this.pointerDown(e), true);
     el.addEventListener("pointerup", (e) => this.pointerUp(e), true);
+    el.addEventListener(
+      "pointermove",
+      (e) => {
+        const r = this.rest;
+        if (r.i >= 0 && Math.hypot(e.clientX - r.x, e.clientY - r.y) > SWIPE_PX) r.i = -1;
+      },
+      true,
+    );
     // the mouse wheel steps through the highlighted stack, and never zooms the camera behind the open wheel
     addEventListener(
       "wheel",
@@ -220,6 +235,10 @@ export class TabWheel {
       this.close();
       return true;
     }
+    if (code === DROP_KEY) {
+      if (!repeat && w.selected >= 0) this.dropAt(w.selected);
+      return true;
+    }
     const to = tabFor(code, { tab: op.focus, openKey: op.key, held: op.held, repeat });
     if (to) {
       // Q only switches; Y, I and Tab also become the key whose release chooses
@@ -282,6 +301,13 @@ export class TabWheel {
 
   update(dt: number): void {
     if (!this.op) return;
+    const r = this.rest;
+    if (r.i >= 0 && performance.now() - r.t >= DROP_HOLD_MS) {
+      const i = r.i;
+      r.i = -1;
+      this.dropAt(i);
+      if (!this.op) return;
+    }
     this.refreshT -= dt;
     if (this.refreshT > 0) return;
     this.refreshT = REFRESH_S;
@@ -300,6 +326,7 @@ export class TabWheel {
   }
 
   lift(x: number, y: number): boolean {
+    this.rest.i = -1;
     if (!this.op) return false;
     const i = this.w.pointAt(x, y);
     if (i < 0 || this.off[i]) return false;
@@ -311,6 +338,7 @@ export class TabWheel {
     if (!this.op) return;
     this.op = null;
     this.press = null;
+    this.rest.i = -1;
     this.w.close();
     document.documentElement.classList.remove("wheel-open");
     this.host.setInput(true);
@@ -346,6 +374,23 @@ export class TabWheel {
     if (st) this.last.set(st.fam, this.members[st.members[st.at]].key);
     this.close();
     e.run?.();
+  }
+
+  /** Drop the thing gear slot i shows (a stack: the member shown), if it can go: the wheel closes first. */
+  private dropAt(i: number): void {
+    const what = this.op?.focus === "gear" ? this.slotEntry[i]?.what : undefined;
+    if (!what || !this.host.canDrop(what)) return;
+    this.close();
+    this.host.drop(what);
+  }
+
+  /** A finger pressed slot i of the open wheel (-1 = none there): the hold starts over. */
+  private restOn(i: number, x: number, y: number): void {
+    const r = this.rest;
+    r.i = i >= 0 && this.op?.focus === "gear" && this.slotEntry[i]?.what ? i : -1;
+    r.t = performance.now();
+    r.x = x;
+    r.y = y;
   }
 
   /** Show the next (d = 1) or previous thing of the stack in slot i; the highlight stays on it. */
@@ -438,6 +483,7 @@ export class TabWheel {
 
   private slotsShown(): WheelSlot[] {
     const gear = this.op?.focus !== "emotes";
+    const touch = document.documentElement.classList.contains("touch");
     return this.slotEntry.map((e, i) => {
       const st = gear ? this.stacks[i] : null;
       if (!e) return { icon: "", label: st ? FAMILY_NAME[st.fam] : "", disabled: true };
@@ -450,6 +496,8 @@ export class TabWheel {
         disabled: e.disabled,
         held: e.held,
         stack: n > 1 && st ? { at: st.at + 1, of: n } : undefined,
+        // the hub's second line for the highlighted thing: G, or on a phone pressing and holding it on the open wheel
+        alt: gear && e.alt ? (touch ? { key: "Press & hold", text: e.alt.text } : e.alt) : undefined,
       };
     });
   }
@@ -500,11 +548,13 @@ export class TabWheel {
       return;
     }
     this.press = { x: e.clientX, y: e.clientY, i: this.w.pointAt(e.clientX, e.clientY), swallowed: false };
+    if (e.pointerType !== "mouse") this.restOn(this.press.i, e.clientX, e.clientY);
   }
 
   private pointerUp(e: PointerEvent): void {
     const p = this.press;
     this.press = null;
+    this.rest.i = -1;
     if (!this.op || !p) return;
     const dx = e.clientX - p.x,
       dy = e.clientY - p.y;

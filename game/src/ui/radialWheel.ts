@@ -15,6 +15,7 @@
  */
 
 import { stripEmoji } from "./theme";
+import { arcEdges, slotAtEdges } from "./wheelArc";
 import { keyIndex, slotKey, stepDir, stepSlot } from "./wheelKeys";
 
 export interface WheelSlot {
@@ -26,6 +27,12 @@ export interface WheelSlot {
   /** the full text, shown in the hub while the slot is highlighted (the label is a short form) */
   full?: string;
   disabled?: boolean;
+  /** the key cap shown on it, in place of the one its position gives ("" = none) */
+  key?: string;
+  /** in hand, worn or playing right now: marked on the ring */
+  held?: boolean;
+  /** one of several things sharing the slot: which (1-based) of how many, drawn as "‹ 2/3 ›" */
+  stack?: { at: number; of: number };
 }
 
 /** Size of a wheel in CSS pixels: the box, the hub (the middle plate) and the radii the slots sit on. */
@@ -47,6 +54,12 @@ export interface WheelOptions {
   hover?: boolean;
   /** the highlight never spans more than this many degrees (centred on the slot) */
   maxArcDeg?: number;
+  /** every slot gets the same length of the ring, not the same angle (a wide ellipse with many slots) */
+  evenArc?: boolean;
+  /** no stick dot: the highlight is only repainted when it moves to another slot */
+  noStick?: boolean;
+  /** a highlight made with the keys stays until the cursor really moves (a resting cursor, or one off the slots, leaves it) */
+  keepKeyed?: boolean;
 }
 
 const CSS = `
@@ -78,6 +91,8 @@ const CSS = `
 /** the emote / equipment wheels: a 400 px circle */
 const DEFAULT_GEOMETRY: WheelGeometry = { w: 400, h: 400, hubW: 218, hubH: 218, rx: 136, ry: 136 };
 const STICK = 110;
+/** keepKeyed: how far the cursor must move, px, before it takes over a highlight made with the keys */
+const KEY_KEEP_PX = 6;
 const DEAD = 24;
 /** width of a spoke between two sectors, degrees */
 const SPOKE_DEG = 0.7;
@@ -108,6 +123,14 @@ export class RadialWheel {
   private off: boolean[] = [];
   /** the highlight was made with the arrows / WASD (not the mouse): E may choose it */
   private keyed = false;
+  /** evenArc: the parametric angle of the edge before each slot, and one past the last (oneWheelLayout arcEdges) */
+  private edges: number[] | null = null;
+  /** the mouse's last position on the wheel (NaN = not seen) */
+  private mx = Number.NaN;
+  private my = Number.NaN;
+  /** keepKeyed: where the mouse was when a key made the highlight */
+  private kx = Number.NaN;
+  private ky = Number.NaN;
   /** a slot was clicked with a free pointer */
   onClick: ((i: number) => void) | null = null;
   /** the hub was clicked with a free pointer (grouped wheels: back) */
@@ -196,15 +219,17 @@ export class RadialWheel {
     this.slots = slots;
     const n = slots.length;
     const g = this.g;
+    this.edges = this.opts.evenArc && n ? arcEdges(n, g.rx, g.ry) : null;
     this.ringEl.style.background = `${this.spokes(n)}, var(--plate)`;
     this.off.length = n;
     for (let i = 0; i < n; i++) this.off[i] = !!slots[i].disabled;
     this.slotsEl.innerHTML = slots
       .map((s, i) => {
-        const a = (i / n) * Math.PI * 2;
+        const a = this.centreAngle(i, n);
         const x = g.w / 2 + Math.sin(a) * g.rx,
           y = g.h / 2 - Math.cos(a) * g.ry;
-        return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${slotKey(i) ? `<span class="n">${slotKey(i)}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
+        const key = s.key ?? slotKey(i);
+        return `<div class="slot${s.disabled ? " off" : ""}${s.held ? " held" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${key ? `<span class="n">${key}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}${s.stack ? `<span class="mk"><b class="cy" data-d="-1">‹</b>${s.stack.at}/${s.stack.of}<b class="cy" data-d="1">›</b></span>` : ""}</div>`;
       })
       .join("");
     if (this.sel >= 0 && (this.sel >= n || slots[this.sel]?.disabled)) this.sel = -1;
@@ -236,6 +261,8 @@ export class RadialWheel {
     if (i >= 0) {
       this.select(i);
       this.keyed = true;
+      this.kx = this.mx;
+      this.ky = this.my;
     }
     return true;
   }
@@ -253,14 +280,32 @@ export class RadialWheel {
     return i;
   }
 
-  /** Highlight slot i (-1 = none); a disabled slot can't be highlighted. */
-  highlight(i: number): void {
+  /** Highlight slot i (-1 = none); a disabled slot can't be highlighted. byKey: made with the arrows / WASD (E may choose it). */
+  highlight(i: number, byKey = false): void {
     if (i >= 0 && (i >= this.slots.length || this.slots[i].disabled)) return;
     if (i < 0) {
       this.sel = -1;
       this.vx = this.vy = 0;
       this.paint();
-    } else this.select(i);
+    } else {
+      this.select(i);
+      this.keyed = byKey;
+      if (byKey) {
+        this.kx = this.mx;
+        this.ky = this.my;
+      }
+    }
+  }
+
+  /** Screen angle in degrees (0 = up, clockwise) of the edge before slot k of the slots shown (k = n: after the last). */
+  edgeAngleDeg(k: number): number {
+    return this.edgeDeg(k, this.slots.length || 1);
+  }
+
+  /** Parametric angle (radians, 0 = up, clockwise) of the middle of slot i of n. */
+  centreAngle(i: number, n: number): number {
+    const e = this.edges;
+    return e ? (e[i] + e[i + 1]) / 2 : (i / n) * Math.PI * 2;
   }
 
   /** A grouped wheel moves between rings: new title / hint, nothing highlighted, the stick centred. */
@@ -301,22 +346,27 @@ export class RadialWheel {
 
   private listenPointer(): void {
     const el = this.el;
-    let mx = Number.NaN,
-      my = Number.NaN;
     el.addEventListener("pointermove", (e) => {
       if (!this.isOpen) return;
       // a mouse hovers; a finger highlights only while it is down on the wheel
       if (e.pointerType !== "mouse" && this.pressed === AT_OUTSIDE) return;
       // the browser repeats the last mouse position when the slots are redrawn: that is no hover, and must not
       // take away a highlight made with the keys
-      if (e.pointerType === "mouse" && ((e.clientX === mx && e.clientY === my) || NO_HOVER.matches)) return;
-      mx = e.clientX;
-      my = e.clientY;
+      if (e.pointerType === "mouse" && ((e.clientX === this.mx && e.clientY === this.my) || NO_HOVER.matches)) return;
+      if (e.pointerType === "mouse") {
+        this.mx = e.clientX;
+        this.my = e.clientY;
+      }
       const i = this.pointAt(e.clientX, e.clientY);
+      if (this.opts.keepKeyed && this.keyed && this.sel >= 0 && e.pointerType === "mouse") {
+        // a cursor resting where it was when the key was pressed, or nudged a little, leaves the highlight alone:
+        // only a real move onto a slot takes it over
+        if (Math.hypot(e.clientX - this.kx, e.clientY - this.ky) < KEY_KEEP_PX || i < 0) return;
+      }
       this.highlight(i >= 0 ? i : -1);
     });
     el.addEventListener("pointerleave", (e) => {
-      if (e.pointerType === "mouse" && this.isOpen) this.highlight(-1);
+      if (e.pointerType === "mouse" && this.isOpen && !(this.opts.keepKeyed && this.keyed)) this.highlight(-1);
     });
     el.addEventListener("pointerdown", (e) => {
       if (!this.isOpen) return;
@@ -347,7 +397,7 @@ export class RadialWheel {
   private select(i: number): void {
     this.keyed = false;
     const n = this.slots.length || 1;
-    const a = (i / n) * Math.PI * 2;
+    const a = this.centreAngle(i, n);
     this.vx = Math.sin(a) * STICK;
     this.vy = -Math.cos(a) * STICK;
     this.sel = i;
@@ -357,8 +407,8 @@ export class RadialWheel {
   /** The slot at a parametric angle (0 = up, clockwise; the ellipse's own angle, not the screen's). */
   private slotAtAngle(a: number): number {
     const n = this.slots.length;
-    const i = ((Math.round(a / ((Math.PI * 2) / n)) % n) + n) % n;
-    return this.slots[i].disabled ? -1 : i;
+    const i = this.edges ? slotAtEdges(this.edges, a) : ((Math.round(a / ((Math.PI * 2) / n)) % n) + n) % n;
+    return this.slots[i]?.disabled ? -1 : i;
   }
 
   private pickFromStick(): void {
@@ -367,19 +417,21 @@ export class RadialWheel {
     if (Math.hypot(this.vx, this.vy) < DEAD) this.sel = -1;
     else this.sel = this.slotAtAngle(Math.atan2(this.vx / this.g.rx, -this.vy / this.g.ry));
     if (this.sel !== was) this.keyed = false;
+    // without a stick dot nothing changes on screen until the highlight moves (no repaint per mouse frame)
+    else if (this.opts.noStick) return;
     this.paint();
   }
 
   /** Screen angle in degrees (0 = up, clockwise) of the edge before slot k: on an ellipse the sectors are not equal on screen. */
   private edgeDeg(k: number, n: number): number {
-    const a = ((k - 0.5) / n) * Math.PI * 2;
+    const a = this.edges ? this.edges[k] : ((k - 0.5) / n) * Math.PI * 2;
     return (Math.atan2(Math.sin(a) * this.g.rx, Math.cos(a) * this.g.ry) * 180) / Math.PI;
   }
 
   /** Hairline spokes between the sectors. */
   private spokes(n: number): string {
     const line = "rgba(244,241,232,.2)";
-    if (this.g.rx === this.g.ry) {
+    if (this.g.rx === this.g.ry && !this.edges) {
       const w = 360 / (n || 1);
       return `repeating-conic-gradient(from ${-w / 2}deg, ${line} 0deg ${SPOKE_DEG}deg, transparent ${SPOKE_DEG}deg ${w}deg)`;
     }

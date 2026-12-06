@@ -1,0 +1,159 @@
+// Node unit checks for src/ui/tabWheelLayout.ts and src/ui/wheelArc.ts: the stacks of the tabbed wheel, every stacked
+// thing reached by keys alone, the routes between the tabs, and the even spacing round a wide ellipse.
+//   node tests/tabwheel-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/ui/wheelArc.ts";\nexport * from "./src/ui/tabWheelLayout.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const { arcEdges, slotAtEdges, GEAR_FAMILIES, stackGear, cycleAt, extraMember, fixedMember, tabKey, openTab, tabFor, isSwipe } = await import(
+  "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
+);
+
+let bad = 0;
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+
+// even spacing: on a circle the same as equal angles; on a wide ellipse every slot gets about the same length of curve
+const circle = arcEdges(8, 100, 100);
+ok(
+  circle.every((e, k) => Math.abs(e - ((k - 0.5) / 8) * Math.PI * 2) < 0.01),
+  "circle: the edges are equal angles, slot 0 centred at the top",
+);
+const rx = 230,
+  ry = 115,
+  n = 21;
+const edges = arcEdges(n, rx, ry);
+const len = (a, b) => {
+  let s = 0;
+  for (let k = 0; k < 200; k++) {
+    const t = a + ((b - a) * (k + 0.5)) / 200;
+    s += Math.hypot(rx * Math.cos(t), ry * Math.sin(t)) * ((b - a) / 200);
+  }
+  return s;
+};
+const lens = [];
+for (let k = 0; k < n; k++) lens.push(len(edges[k], edges[k + 1]));
+ok(
+  Math.max(...lens) / Math.min(...lens) < 1.02,
+  `wide ellipse: slots within 2% of each other (${Math.round(Math.min(...lens))}–${Math.round(Math.max(...lens))} px)`,
+);
+ok(Math.abs(edges[n] - edges[0] - Math.PI * 2) < 1e-6, "the last edge is the first plus a full turn");
+let back = true;
+for (let k = 0; k < n; k++) {
+  const mid = (edges[k] + edges[k + 1]) / 2;
+  if (slotAtEdges(edges, mid) !== k || slotAtEdges(edges, mid + Math.PI * 2) !== k || slotAtEdges(edges, mid - Math.PI * 2) !== k) back = false;
+}
+ok(back, "the middle of each slot (any turn) maps back to that slot");
+ok(slotAtEdges(edges, 0) === 0, "straight up is slot 0");
+
+// ---------------------------------------------------------------- the tabbed wheel: stacks
+// a full inventory: the 9 fixed slots (no weapon: two guns instead), two pockets, a stolen pair, two guns
+const fx = (i, disabled = false) => ({ ...fixedMember(i), disabled });
+const ex = (label, group, disabled = false) => ({ ...extraMember(label, group), rank: 1, disabled });
+const fullMembers = [
+  fx(0), // sip beer
+  fx(1), // light up
+  fx(3), // hands free
+  fx(4), // phone
+  fx(5), // butt-slide
+  fx(6, true), // skis in the snow: not here
+  fx(7), // skis on
+  fx(8), // put skis away
+  ex("Thermos", "food"),
+  ex("Light a firecracker"),
+  ex("Stolen skis in the snow", "skis"),
+  { fam: "weapon", key: "gun:rifle", rank: 0 },
+  { fam: "weapon", key: "gun:flaregun", rank: 0 },
+];
+const st = stackGear(fullMembers, new Map());
+ok(
+  st.length === 7 && st.map((x) => x.fam).join() === GEAR_FAMILIES.slice(0, 7).join(),
+  `full: seven stacks, no pockets stack (${st.map((x) => x.fam).join(" ")})`,
+);
+ok(st.length <= 10, "full: the Gear tab fits keys 1–9, 0 (never a ring of groups)");
+const fam = (f) => st.find((x) => x.fam === f);
+ok(fam("drink").members.length === 2, "drink + thermos share a slot");
+ok(fam("weapon").members.length === 3, "two guns and the firecracker share a slot");
+ok(
+  fam("skis").members.length === 3 && !fam("skis").members.some((m) => fullMembers[m].key === "f6"),
+  "skis: on, away and the stolen pair; the greyed 'in the snow' is left out",
+);
+ok(fullMembers[fam("skis").members[0]].key === "f7", "skis: 'on / off' first");
+ok(extraMember("Headlamp on").key === extraMember("Headlamp off").key, "a relabelled pocket thing keeps its key");
+// an empty family: a placeholder greyed (the keys of the others stay); the pockets collapse
+const bare = stackGear([fx(0, true), fx(1, true), fx(2, true), fx(3, true), fx(4), fx(5), fx(6, true), fx(7, true), fx(8, true)], new Map());
+ok(bare.length === 7 && bare[2].members.length === 1 && bare[2].members[0] === 2, "nothing usable: one greyed placeholder ('No weapon'), slot 3 stays slot 3");
+const withPocket = stackGear([...fullMembers, ex("Binoculars")], new Map());
+ok(withPocket.length === 8 && withPocket[7].fam === "pockets", "a pocket tool: the Pockets stack appears last (key 8)");
+// remembering
+const remembered = stackGear(fullMembers, new Map([["weapon", "gun:flaregun"]]));
+ok(fullMembers[remembered[2].members[remembered[2].at]].key === "gun:flaregun", "the thing chosen last is the one shown");
+const gone = stackGear(fullMembers, new Map([["weapon", "gun:pistol"]]));
+ok(gone[2].at === 0, "the thing chosen last is gone: the first is shown");
+ok(cycleAt(fam("weapon"), 1) === 1 && cycleAt(fam("weapon"), -1) === 2 && cycleAt({ ...fam("weapon"), at: 2 }, 1) === 0, "cycling wraps both ways");
+
+// keys alone reach every thing in every stack: the slot's digit, then the digit again (or Down) until it shows
+const slots = st.length;
+const stacked = (i) => st[i].members.length > 1;
+const opts = (sel, keyed = true) => ({ slots, sel, stacked, off: () => false, keyHighlighted: keyed });
+let reachAll = true;
+for (let i = 0; i < slots; i++) {
+  const code = `Digit${i + 1}`;
+  const a = tabKey(code, opts(-1));
+  if (!stacked(i)) {
+    if (a.a !== "pick" || a.i !== i) reachAll = false;
+    continue;
+  }
+  if (a.a !== "highlight" || a.i !== i) reachAll = false;
+  // shown: at, at+1, … by the same digit
+  const seen = new Set([0]);
+  let at = 0;
+  for (let k = 0; k < st[i].members.length; k++) {
+    const c = tabKey(code, opts(i));
+    if (c.a !== "cycle") reachAll = false;
+    at = cycleAt({ ...st[i], at }, c.d);
+    seen.add(at);
+  }
+  if (seen.size !== st[i].members.length) reachAll = false;
+  if (tabKey("KeyE", opts(i)).a !== "commit" || tabKey("Enter", opts(i)).a !== "commit") reachAll = false;
+}
+ok(reachAll, "every thing in every stack is reached by its digit (and the digit again), then E or Enter uses it");
+ok(tabKey("ArrowDown", opts(2)).a === "cycle" && tabKey("KeyW", opts(2)).d === -1, "Down / W on a stack: next / previous thing in it");
+ok(tabKey("ArrowDown", opts(3)).a === "step", "Down on a plain slot: a step, as on the two wheels");
+ok(tabKey("ArrowRight", opts(2)).a === "step" && tabKey("KeyA", opts(2)).d === -1, "Right / A always step to the next slot");
+ok(tabKey("KeyE", opts(2, false)).a === "none" && tabKey("Enter", opts(2, false)).a === "commit", "E only after keys, Enter on any highlight");
+ok(tabKey("Digit9", opts(-1)).a === "none", "a digit past the last slot does nothing");
+ok(tabKey("Digit3", { ...opts(-1), off: (i) => i === 2 }).a === "none", "a greyed slot's digit does nothing");
+
+// ---------------------------------------------------------------- the routes between the tabs
+ok(openTab("KeyY", false, "gear") === "emotes" && openTab("KeyI", false, "emotes") === "gear", "Y opens Emotes, I opens Gear, whatever was used last");
+ok(openTab("Tab", true, "emotes") === "gear", "Shift+Tab opens Gear");
+ok(openTab("Tab", false, "emotes") === "emotes" && openTab("Tab", false, "gear") === "gear", "plain Tab opens the tab used last");
+ok(openTab("KeyQ", false, "gear") === null, "Q does not open the wheel");
+ok(openTab("Tab", false, null) === null && openTab("KeyY", false, null) === "emotes", "plain Tab leaves the tab to the wheel's memory; Y still names one");
+const held = { tab: "gear", openKey: "KeyI", held: true, repeat: false };
+ok(tabFor("KeyQ", held) === "emotes" && tabFor("KeyQ", { ...held, tab: "emotes" }) === "gear", "Q toggles the tab");
+ok(tabFor("KeyY", held) === "emotes" && tabFor("KeyI", { ...held, tab: "emotes", openKey: "KeyY" }) === "gear", "Y shows Emotes, I shows Gear");
+ok(tabFor("Tab", held) === "emotes", "Tab toggles");
+ok(tabFor("KeyI", held) === null, "the opening key still held: nothing");
+ok(tabFor("KeyI", { ...held, held: false }) === "emotes", "a second tap of the opening key toggles");
+ok(tabFor("KeyI", { ...held, held: false, repeat: true }) === null && tabFor("KeyQ", { ...held, repeat: true }) === null, "auto-repeat changes nothing");
+ok(tabFor("KeyE", held) === null && tabFor("Digit1", held) === null, "other keys leave the tab alone");
+ok(isSwipe(40, 5) && isSwipe(-40, 10), "a sideways move is a swipe, either way");
+ok(!isSwipe(12, 0) && !isSwipe(40, 35), "a short or slanting move is not");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

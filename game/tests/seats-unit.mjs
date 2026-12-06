@@ -6,6 +6,7 @@
 // body and no Christmas tree, market stall or deckchair on it.
 //   node tests/seats-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // Bundled in memory with esbuild like tests/keepclear-unit.mjs; a do-nothing canvas stands in while the world builds.
+// The open-area dressing (src/world/openYards) is built whatever YARDS_ENABLED says, so its seats are checked too.
 import { build } from "esbuild";
 import { readFileSync } from "node:fs";
 
@@ -81,6 +82,17 @@ export * as THREE from "three";
   platform: "node",
   write: false,
   logLevel: "silent",
+  plugins: [
+    {
+      name: "yards-on",
+      setup(b) {
+        b.onLoad({ filter: /src[\\/]flags\.ts$/ }, (a) => ({
+          contents: readFileSync(a.path, "utf8").replace(/YARDS_ENABLED: boolean = false/, "YARDS_ENABLED: boolean = true"),
+          loader: "ts",
+        }));
+      },
+    },
+  ],
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { THREE } = M;
@@ -227,7 +239,8 @@ const topBetween = (x, z, y1, y0) => {
 const SURFACE_BELOW = 0.04;
 const SURFACE_ABOVE = 0.09;
 const seats = [...M.seatsNear(0, 0, 1e5)];
-const fam = (key) => (/^b\d/.test(key) ? "street bench" : key.split(":")[0] === "y" ? `yard ${key.split(":")[1]}` : key.split(":")[0]);
+const fam = (key) =>
+  /^b\d/.test(key) ? "street bench" : key.split(":")[0] === "y" ? `${key.includes(":oy") ? "open yard" : "yard"} ${key.split(":")[1]}` : key.split(":")[0];
 const families = new Map();
 const tally = (key, what, msg) => {
   const k = fam(key);
@@ -272,6 +285,8 @@ for (const [k, e] of [...families].sort()) {
   ok(e.offSeat === 0, `${k}: every one of ${e.taken} slots is on its seat${e.offSeat ? ` (${e.offSeat} off: ${e.ex.join("; ")})` : ""}`);
   ok(e.inBody === 0 && e.decor === 0, `${k}: nothing stands where its sitters sit${e.inBody + e.decor ? ` (${e.inBody + e.decor}: ${e.ex.join("; ")})` : ""}`);
 }
+const openYard = [...families].filter(([k]) => k.startsWith("open yard")).reduce((n, [, e]) => n + e.taken, 0);
+ok(openYard > 500, `the open-area dressing offers its fire stools, picnic tables and swings as seats (${openYard} slots)`);
 const tori = families.get("tori");
 ok(
   M.sittable(M.SEAT_H_MIN) && M.sittable(M.SEAT_H_MAX) && M.sittable(M.SEAT_H_MAX + 1e-9) && !M.sittable(M.SEAT_H_MAX + 0.01),

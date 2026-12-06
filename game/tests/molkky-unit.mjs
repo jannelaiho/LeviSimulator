@@ -251,6 +251,73 @@ const rng = (seed) => () => {
   ok(settled > 0 && inside === 0, `no lob over the spruce comes to rest inside its skirt (${inside} of 41; ${settled} came down into it)`);
 }
 
+// ---- a mölkky lobbed deep into a big roof goes back to where it was last free
+{
+  const f = { x: 0, z: 0, dx: 0, dz: 1 };
+  const LOW = 0.8;
+  // a roof 40 m wide, 20 m deep: the middle is far further in than restSpot searches (3 m)
+  const roof = { x0: -20, x1: 20, z0: 4, z1: 24 };
+  const inRoof = (x, z) => x > roof.x0 - 0.06 && x < roof.x1 + 0.06 && z > roof.z0 - 0.06 && z < roof.z1 + 0.06;
+  const free = (x, z) => !inRoof(x, z);
+  let x = 0,
+    z = 0,
+    y = 0.55,
+    lastX = 0,
+    lastZ = 0,
+    vx = 0,
+    vz = 7,
+    vy = 4,
+    landed = false,
+    resting = false,
+    settles = 0,
+    searches = 0;
+  const out = { x: 0, z: 0 };
+  // as molkky.ts steps it: the search is counted by wrapping the ok test it is given
+  const counted = (px, pz) => (searches++, free(px, pz));
+  let searchRuns = 0;
+  for (let t = 0; t < 4; t += 1 / 120) {
+    if (!landed) vy -= 9.81 / 120;
+    const nx = x + vx / 120,
+      nz = z + vz / 120,
+      ny = y + vy / 120;
+    // the roof deck is 4 m up: the stick is "over the ground" only by its own height here, as over a roof it comes down into it
+    const what = resting ? P.STICK_STOP : P.stickStep(f, x, z, y, nx, nz, ny, landed, LOW, free);
+    if (what === P.STICK_SETTLE) {
+      settles++;
+      const before = searches;
+      P.settleSpot(nx, nz, lastX, lastZ, counted, out);
+      if (searches > before) searchRuns++;
+      x = out.x;
+      z = out.z;
+      y = 0;
+      vx = vy = vz = 0;
+      resting = true;
+    } else if (what === P.STICK_BOUNCE) (vx *= -0.25), (vz *= -0.25);
+    else if (what === P.STICK_STOP) vx = vz = 0;
+    else {
+      x = nx;
+      z = nz;
+      if (free(nx, nz)) (lastX = nx), (lastZ = nz);
+    }
+    y += vy / 120;
+    if (y <= 0) {
+      y = 0;
+      vy = 0;
+      landed = true;
+    }
+  }
+  ok(inRoof(10, 14) && !inRoof(lastX, lastZ), "the stick's last free point is outside the roof");
+  ok(settles === 1, `it settles once (${settles})`);
+  ok(searchRuns === 1, `the search runs once per settle (${searchRuns})`);
+  ok(!inRoof(x, z) && y === 0, `it ends outside the roof, on the ground (${x.toFixed(2)}, ${z.toFixed(2)})`);
+  // straight at the fallback: five metres inside, no free spot within reach, the last free point is used
+  const o2 = { x: 99, z: 99 };
+  P.settleSpot(0, 9, 0, 3.9, free, o2);
+  ok(o2.x === 0 && o2.z === 3.9, "five metres inside a roof it goes back to the last free point");
+  P.settleSpot(0, 4.5, 0, 3.9, free, o2);
+  ok(inRoof(0, 4.5) && !inRoof(o2.x, o2.z) && Math.hypot(o2.x, o2.z - 4.5) <= 3, "near an edge it still takes the nearest free spot");
+}
+
 // ---- pins stood up at the same spot keep a pin's width between them
 {
   const f = { x: 0, z: 0, dx: 0, dz: 1 };

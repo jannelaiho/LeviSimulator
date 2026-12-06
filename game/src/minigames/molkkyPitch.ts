@@ -116,6 +116,23 @@ export function restSpot(x: number, z: number, ok: (x: number, z: number) => boo
   return false;
 }
 
+/**
+ * Where a mölkky that came down into something at (x, z) rests: the nearest free spot, else (the middle of a big roof,
+ * further in than restSpot looks) the last point it was free at, so it never stays inside. Writes out.x / out.z.
+ */
+export function settleSpot(
+  x: number,
+  z: number,
+  lastFreeX: number,
+  lastFreeZ: number,
+  ok: (x: number, z: number) => boolean,
+  out: { x: number; z: number },
+): void {
+  if (restSpot(x, z, ok, out)) return;
+  out.x = lastFreeX;
+  out.z = lastFreeZ;
+}
+
 /** Is the whole pitch clear for a throwing line at (x, z) facing (dx, dz)? Cheap tests over all of it first. */
 export function pitchClear(g: PitchGround, f: PitchFrame): boolean {
   const rx = -f.dz,

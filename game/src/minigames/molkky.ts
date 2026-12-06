@@ -30,6 +30,7 @@ import {
   LINE_DIST,
   type PitchGround,
   restSpot,
+  settleSpot,
   signSpot,
   slideDistance,
   STICK_BOUNCE,
@@ -165,6 +166,10 @@ export class Molkky implements Minigame {
   private spin = 0;
   private landed = false;
   private settleT = 0;
+  // the last point the stick was free at, and whether it has been put down for good (so the search runs once)
+  private lastFreeX = 0;
+  private lastFreeZ = 0;
+  private resting = false;
   private locals: Local[] = [];
   private players: Player[] = [];
   private turn = 0;
@@ -559,6 +564,9 @@ export class Molkky implements Minigame {
     this.spin = 0;
     this.landed = false;
     this.settleT = 0;
+    this.lastFreeX = from.x;
+    this.lastFreeZ = from.z;
+    this.resting = false;
     this.hitThisThrow = [];
     this.phase = "fly";
     this.arcDots.visible = this.ring.visible = false;
@@ -613,14 +621,16 @@ export class Molkky implements Minigame {
         nz = p.z + v.z * H,
         ny = p.y + v.y * H;
       const st = this.site!;
-      const what = stickStep(st, p.x, p.z, p.y - w.heightAt(p.x, p.z), nx, nz, ny - w.heightAt(nx, nz), this.landed, STICK_LOW_M, this.stickFree);
+      const what = this.resting
+        ? STICK_STOP
+        : stickStep(st, p.x, p.z, p.y - w.heightAt(p.x, p.z), nx, nz, ny - w.heightAt(nx, nz), this.landed, STICK_LOW_M, this.stickFree);
       if (what === STICK_SETTLE) {
-        if (restSpot(nx, nz, this.stickFree, REST)) {
-          p.x = REST.x;
-          p.z = REST.z;
-        }
+        settleSpot(nx, nz, this.lastFreeX, this.lastFreeZ, this.stickFree, REST);
+        p.x = REST.x;
+        p.z = REST.z;
         p.y = w.heightAt(p.x, p.z);
         v.set(0, 0, 0);
+        this.resting = true;
       } else if (what === STICK_BOUNCE) {
         v.x *= -STICK_BOUNCE_KEEP;
         v.z *= -STICK_BOUNCE_KEEP;
@@ -630,6 +640,10 @@ export class Molkky implements Minigame {
       } else {
         p.x = nx;
         p.z = nz;
+        if (this.stickFree(nx, nz)) {
+          this.lastFreeX = nx;
+          this.lastFreeZ = nz;
+        }
       }
       p.y += v.y * H;
       const g = w.heightAt(p.x, p.z);

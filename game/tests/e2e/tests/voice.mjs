@@ -4,7 +4,8 @@
 //  - once they are close, an offer / answer crosses the wire and EVERY SDP sent or received is relay-only
 //    (only `typ relay` candidates, raddr blanked, no address in c=): checked on the raw WebSocket traffic;
 //  - every RTCPeerConnection is created with iceTransportPolicy "relay";
-//  - push-to-talk lights the "mic live" chip; with a TURN server the media path connects and B hears A;
+//  - the speaking mark over a name tag, from a simulated received level: not for a click, no flicker in a pause;
+//  - push-to-talk lights the "mic live" chip; with a TURN server the media path connects, B hears A and sees the mark;
 //  - a muted player gets no connection and no audio element; voice off stops the microphone (track "ended")
 //    and the server refuses signalling to that player.
 // Media needs a TURN relay: the dev worker hands one out only when VOICE_DEV_TURN is set (a throwaway local TURN).
@@ -140,6 +141,52 @@ try {
 
   // near: B walks up to 8 m
   await B.evaluate(({ x, z }) => window.__levi.commands.push({ type: "teleport", x: x + 8, z }), sp);
+
+  // the speaking mark over A's name tag on B's screen, driven by a simulated received level (no relay needed):
+  // a click does not show it, speech with a short pause shows it once, and it goes after A stops
+  const mark = await B.evaluate(async (a) => {
+    const v = window.__leviVoice;
+    const frame = () => new Promise((r) => requestAnimationFrame(r));
+    const wait = async (ms, seen) => {
+      const end = performance.now() + ms;
+      while (performance.now() < end) {
+        await frame();
+        seen.push(v.icons.state(a));
+      }
+    };
+    const click = [];
+    v.simulateLevel(a, 0.3);
+    await new Promise((r) => setTimeout(r, 30));
+    v.simulateLevel(a, 0);
+    await wait(600, click);
+    const talk = [];
+    v.simulateLevel(a, 0.05);
+    await wait(700, talk);
+    v.simulateLevel(a, 0);
+    await wait(200, talk);
+    v.simulateLevel(a, 0.05);
+    await wait(700, talk);
+    v.simulateLevel(a, 0);
+    const after = [];
+    await wait(2000, after);
+    v.simulateLevel(a, null);
+    const first = talk.findIndex((s) => s.speaking);
+    let flips = 0;
+    for (let i = first + 1; i < talk.length; i++) if (talk[i].speaking !== talk[i - 1].speaking) flips++;
+    return {
+      click: click.some((s) => s.speaking || s.shown),
+      shown: talk.some((s) => s.shown && s.onTag && s.opacity > 0.9),
+      // the disc's height on screen as a share of the window: at least the 5 % floor
+      size: Math.max(...talk.map((s) => s.px)) / innerHeight,
+      flips,
+      gone: !after.at(-1).shown && !after.at(-1).speaking,
+    };
+  }, ids.a);
+  check(!mark.click, "speaking mark: a 30 ms click does not show it");
+  check(mark.shown && mark.flips === 0, `speaking mark: shows on A's name tag and holds through a 200 ms pause (${mark.flips} flickers)`);
+  check(mark.gone, "speaking mark: gone after A stops");
+  check(mark.size >= 0.049, `speaking mark: large enough to notice (${(mark.size * 100).toFixed(1)} % of the window height)`);
+  await shot(B, "speaking-mark-gone");
   // credentials (only requested once there is someone to connect to)
   const cred = await until(A, () => window.__vlog.find((e) => e.dir === "in" && e.m[0] === "I")?.m ?? null, null, 15000);
   check(!!cred, `the server answers the credential request (${JSON.stringify(cred)?.slice(0, 120)})`);
@@ -205,9 +252,13 @@ try {
     8000,
   );
   check(!!heard, "B hears A's (fake) microphone while A holds push-to-talk");
+  const marked = await until(B, (a) => window.__leviVoice.icons.state(a).shown, ids.a, 3000);
+  check(!!marked, "B sees the speaking mark over A's name tag while A's voice reaches B");
   await A.keyboard.up("KeyT");
   const quiet = await until(A, () => !window.__leviVoice.transmitting && !document.querySelector(".vc-chip.live"), null, 3000);
   check(!!quiet, "released: chip back to idle");
+  const unmarked = await until(B, (a) => !window.__leviVoice.icons.state(a).shown, ids.a, 3000);
+  check(!!unmarked, "released: the speaking mark over A goes");
 
   // privacy: every SDP that crossed the wire, both directions, both players
   const all = [...(await sigs(A)), ...(await sigs(B))].filter((s) => s.kind === "o" || s.kind === "a");

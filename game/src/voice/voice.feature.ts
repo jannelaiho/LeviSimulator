@@ -20,7 +20,7 @@ export default defineFeature(
             active: ctx.active,
             doorOf: (id) => interiors.interiorWorld(id)?.door ?? null,
             camera: ctx.camera,
-            hudRoot: ctx.hud.root,
+            interiorTag: (id) => interiors.remoteTag(id),
             profileId: () => profiles.playing?.id ?? "",
             // the phone is built after this mounts; calls only look for it once one rings
             phone: () => ctx.maybe("phone") ?? null,

@@ -421,6 +421,11 @@ export class RemotePlayer {
     this.tag.redraw(n);
   }
 
+  /** the name tag over their head (other marks ride on it, so they move, scale and hide with it) */
+  get tagSprite(): THREE.Sprite {
+    return this.tag.sprite;
+  }
+
   /** (mpsync) current render delay (ms behind the server clock); running mean / mean deviation of the per-sample need */
   delay = INTERP_MS;
   private needM = -1;

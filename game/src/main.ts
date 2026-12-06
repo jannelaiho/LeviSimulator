@@ -103,7 +103,6 @@ import { mountJoin } from "./events/join"; // (join) board the buses, join the h
 import { JOIN_ENABLED } from "./flags";
 import { CLIMB_ENABLED } from "./flags";
 import { climbBusy } from "./sim/climb"; // (climb)
-import { ThingsGlue } from "./things"; // (things)
 import { THINGS_ENABLED } from "./flags";
 import { LOOT_ENABLED } from "./flags";
 import { LootGlue } from "./loot"; // (loot)
@@ -734,25 +733,6 @@ async function main(): Promise<void> {
   const footKnock = KNOCK_ENABLED ? new FootKnock({ scene, world, npcs, getState: () => state, commands, net, avatar, snowball, ride }) : null;
   brawl.knock = footKnock; // (freeze) fight2 -> knock: fists / feet that meet no body knock props
   host.provide("footKnock", footKnock);
-  // (things) fires warm you, yard props you can use, readable boards, Nosto ATMs + vending machines (src/things)
-  const things = THINGS_ENABLED
-    ? new ThingsGlue({
-        scene, world, hudRoot: hud.root, commands, getState: () => state,
-        toast: (text, kind = "info") => hud.toast({ text, kind }),
-        openMenu: (title, sub, entries, line, onPick) => {
-          menuKind = null;
-          state.venueLine = line;
-          menu.open(title, sub, entries, onPick);
-          controls.unlock();
-          controls.enabled = false;
-        },
-        closeMenu: () => closeMenu(),
-        menuOpen: () => menu.isOpen,
-        openMap: () => toggleMap(true),
-        happenings: (now) => events.rules.around(now),
-        givePack: cards ? (reason) => cards.give(reason) : undefined,
-      })
-    : null;
   // (achv) achievements: reads the state, commands, score reports and toasts; rewards wait in the phone app (src/achievements)
   let achv: import("./achievements").Achievements | null = null;
   if (ACHIEVEMENTS_ENABLED)
@@ -1093,7 +1073,6 @@ async function main(): Promise<void> {
     tours?.pose(avatar.root, pos); // (tours) on the runners / the bench, not sunk into the snow
     ride?.frame(avatar.root, pos, p.yaw, paused ? 0 : dt, clock); // (ride) the reindeer under the rider
     sledHill?.frame(avatar.root, pos, paused ? 0 : dt); // (sled) the sled under you / on its rope; hill lights, carpet
-    things?.update(paused ? 0 : dt, state, playing && !paused); // (things) machine glow, forest laavu heat, menus / boards you walked away from
     host.frame("beforeAvatar", frameInfo);
     avatar.skisAway = skisAway(state); // (skistash) put-away skis: not on the shoulder
     avatar.update(p, state.stats, dt, pitch, clock);
@@ -1208,7 +1187,6 @@ async function main(): Promise<void> {
   startBackgroundTicker(() => frame(performance.now(), true)); // (bgtick) keep the world going in a hidden tab
 
   // Dev handle for testing from the console
-  if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThings = things; // (things) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviThrow = throws; // (throw) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSkis = skiHire; // (skis) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests

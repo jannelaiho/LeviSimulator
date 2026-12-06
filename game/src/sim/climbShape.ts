@@ -23,6 +23,10 @@ export const CK = {
   building: 6,
   /** solid but not climbable (no height known, or hot / thin / too awkward): your hands only slap it */
   wall: 7,
+  /** stair treads, landings and roof walkways (src/roofstairs): walked up as a ramp, not a roof */
+  stair: 8,
+  /** a wall ladder (src/roofstairs): Space climbs it, stepping off the roof beside it climbs down */
+  ladder: 9,
 } as const;
 
 /** (climb) a snowman (src/world/props.ts, yards, and snowmen built at runtime): circle radius, top height, kind. Runtime ones

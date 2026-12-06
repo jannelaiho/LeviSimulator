@@ -27,7 +27,7 @@ import { VEHICLE_SPECS } from "./vehicle";
 import type { DriveState } from "./driveTypes";
 
 /** act kinds */
-export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6 } as const;
+export const CA = { vault: 0, onto: 1, hang: 2, pull: 3, slap: 4, leap: 5, slip: 6, ladder: 7 } as const;
 
 export interface ClimbAct {
   k: number;
@@ -94,6 +94,12 @@ const REACH = 2.25; // fingertips above the feet, arms up
 const HANG = 2.05; // feet below the edge when hanging
 const LEAP_MAX = 2.7; // a standing jump-and-grab
 const G = 9.81;
+/** how far from a ladder's rails the body is while on it (m) */
+const LADDER_STAND = 0.38;
+/** climbing speed on a ladder (m/s); down is a little quicker */
+const LADDER_SPEED = 0.9;
+/** horizontal speed cap on stair treads and landings (m/s): a brisk run up, not a sprint */
+const STAIR_PACE = 3.6;
 
 const SH: ClimbShape[] = [];
 let shN = 0;
@@ -194,6 +200,7 @@ function probe(s: SimState, w: SimWorld, dx: number, dz: number, maxD: number): 
   let best: Hit | null = null;
   for (let i = 0; i < n; i++) {
     const sh = SH[i];
+    if (sh.ck === CK.stair) continue; // walked up, not climbed
     if (onShape(sh, p.x, p.z, 0)) continue; // standing on / in it
     if (!rayShape(sh, p.x, p.z, dx, dz, R4) || R4[0] > maxD) continue;
     if (best && R4[0] >= best.d) continue;
@@ -245,7 +252,7 @@ function topUnder(x: number, z: number, maxY: number): { y: number; sh: ClimbSha
   let y = -Infinity,
     best: ClimbShape | null = null;
   for (let i = 0; i < shN; i++) {
-    if (SH[i].ck === CK.wall) continue;
+    if (SH[i].ck === CK.wall || SH[i].ck === CK.ladder) continue;
     const t = surfaceAt(SH[i], x, z, 0.12);
     if (t > y && t <= maxY) {
       y = t;
@@ -291,6 +298,58 @@ function start(s: SimState, k: number, dur: number, x1: number, y1: number, z1: 
   s.stats.fun += 0.5;
 }
 
+/**
+ * Onto a ladder (sh: CK.ladder, its local z axis the wall's outward normal, base + h the roof edge you step off at):
+ * up from the foot, or down from the roof edge beside it.
+ */
+function ladderStart(s: SimState, w: SimWorld, sh: ClimbShape, up: boolean): void {
+  const p = s.player;
+  const nx = sh.s,
+    nz = sh.c;
+  const fx = sh.x + nx * LADDER_STAND,
+    fz = sh.z + nz * LADDER_STAND;
+  const top = sh.base + sh.h;
+  const y1 = up ? Math.max(p.y, top - 0.9) : w.heightAt(fx, fz);
+  const dur = 0.35 + Math.abs(y1 - p.y) / (up ? LADDER_SPEED : LADDER_SPEED * 1.25);
+  const drunk = s.stats.intox / 100;
+  p.clm = {
+    k: CA.ladder,
+    t: 0,
+    dur: dur * (1 + 0.8 * Math.max(0, drunk - 0.2)),
+    x0: p.x,
+    y0: p.y,
+    z0: p.z,
+    x1: fx,
+    y1,
+    z1: fz,
+    ey: top,
+    fx,
+    fz,
+    nx,
+    nz,
+    id: sh.id,
+  };
+  p.jumpWind = undefined;
+  p.yaw = Math.atan2(nx, nz); // face the wall
+  p.trip = null;
+  p.vx = p.vz = 0;
+  if (!up) p.perch = null;
+  s.stats.fun += 0.5;
+}
+
+/** Walked off a roof edge right beside a ladder's top: climb down it instead of falling. */
+function ladderBelow(s: SimState, w: SimWorld): boolean {
+  const p = s.player;
+  for (let i = 0; i < shN; i++) {
+    const sh = SH[i];
+    if (sh.ck !== CK.ladder || Math.abs(sh.base + sh.h - p.y) > 0.9) continue;
+    if ((sh.x - p.x) ** 2 + (sh.z - p.z) ** 2 > 1.3 * 1.3) continue;
+    ladderStart(s, w, sh, false);
+    return true;
+  }
+  return false;
+}
+
 /** Called first thing in stepWalk: runs an act in progress or starts one. True = this tick is handled. */
 export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): boolean {
   const p = s.player;
@@ -322,6 +381,11 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     const h = probe(s, w, dx, dz, jump ? 0.95 : 0.45 + sp * 0.09);
     if (!h) return false;
     if (-(h.nx * dx + h.nz * dz) < 0.7) return false; // only when heading into it (within ~45°): beside a bench Space is a hop
+    if (h.sh?.ck === CK.ladder) {
+      if (!jump || !handsFree(s)) return false;
+      ladderStart(s, w, h.sh, true);
+      return true;
+    }
     const rel = h.top - p.y;
     if (rel <= VAULT_MAX) {
       // over it (thin, free behind) or onto it; only with the keys pointing into it (standing still, Space is a hop)
@@ -364,6 +428,11 @@ export function climbStep(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
     mvz = sp > 0.5 ? p.vz / sp : dz;
   const h = probe(s, w, mvx, mvz, 0.85) ?? probe(s, w, dx, dz, 0.85);
   if (!h) return false;
+  if (h.sh?.ck === CK.ladder) {
+    // jumped at a ladder: hands on a rung
+    ladderStart(s, w, h.sh, true);
+    return true;
+  }
   const rel = h.top - p.y;
   if (rel <= VAULT_MAX * 0.8 && p.vy <= 0 && sp > 0.5 && -(h.nx * mvx + h.nz * mvz) > 0.7) {
     // knee height on the way down: a scramble onto it
@@ -416,7 +485,7 @@ function setPerch(s: SimState, w: SimWorld): void {
     return;
   }
   const sh = t.sh;
-  if (p.perch && p.perch.id === sh.id && p.perch.air === undefined) return;
+  if (p.perch && p.perch.id === sh.id && p.perch.air === undefined && p.perch.roof === roofish(sh)) return;
   const yaw = Math.atan2(sh.s, sh.c);
   p.perch = {
     id: sh.id,
@@ -426,11 +495,16 @@ function setPerch(s: SimState, w: SimWorld): void {
     vx: 0,
     vz: 0,
     car: sh.ck >= CK.car && sh.ck <= CK.snow,
-    roof: sh.ck === CK.building || sh.h > 1.9,
+    roof: roofish(sh),
     cop: !!sh.cop,
     slick: sh.slick ?? 0,
     seen: p.perch?.seen,
   };
+}
+
+/** standing on it counts as being up on a roof (an officer minds): buildings and high tops, not stairs */
+function roofish(sh: ClimbShape): boolean {
+  return sh.ck === CK.building || (sh.h > 1.9 && sh.ck !== CK.stair);
 }
 
 function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
@@ -594,6 +668,47 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       }
       return;
     }
+    case CA.ladder: {
+      // onto the ladder's line in the first moments, then rung by rung
+      const k = ease(Math.min(1, u * 4));
+      p.x = a.x0 + (a.x1 - a.x0) * k;
+      p.z = a.z0 + (a.z1 - a.z0) * k;
+      p.y = a.y0 + (a.y1 - a.y0) * u;
+      if (u < 1) return;
+      if (a.y1 < a.y0 - 0.01 || a.y1 < a.ey - 1.2) {
+        // down at the foot
+        p.y = a.y1;
+        p.grounded = true;
+        p.vx = a.nx * 0.6;
+        p.vz = a.nz * 0.6;
+        p.perch = null;
+        end(s);
+        return;
+      }
+      // at the top: over the edge onto the roof (its walkway) behind the ladder
+      const tx = a.x1 - a.nx * (LADDER_STAND + 0.75),
+        tz = a.z1 - a.nz * (LADDER_STAND + 0.75);
+      gather(s, w, tx, tz, 0.5);
+      const on = topUnder(tx, tz, a.ey + 0.8);
+      p.clm = {
+        k: CA.onto,
+        t: 0,
+        dur: 0.8 * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)),
+        x0: p.x,
+        y0: p.y,
+        z0: p.z,
+        x1: tx,
+        y1: on.sh ? on.y : a.ey,
+        z1: tz,
+        ey: a.ey,
+        nx: a.nx,
+        nz: a.nz,
+        fx: a.x1 - a.nx * 0.3,
+        fz: a.z1 - a.nz * 0.3,
+        id: a.id,
+      };
+      return;
+    }
     case CA.slip: {
       const k = ease(u);
       p.x = a.x0 + (a.x1 - a.x0) * k;
@@ -625,9 +740,18 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   const t = topUnder(p.x, p.z, p.y + STEP + 0.02);
   if (t.sh && t.y > ground + 0.02) {
     let y = t.y;
-    if (p.grounded && y > p.y + 0.02) y = Math.min(y, p.y + 3.2 * dt); // step up, not a pop
+    const stair = t.sh.ck === CK.stair;
+    // step up, not a pop; a stair's ramp is followed as it is
+    if (p.grounded && y > p.y + 0.02 && !stair) y = Math.min(y, p.y + 3.2 * dt);
+    if (p.grounded && stair) {
+      const sp = Math.hypot(p.vx, p.vz);
+      if (sp > STAIR_PACE) {
+        p.vx *= STAIR_PACE / sp;
+        p.vz *= STAIR_PACE / sp;
+      }
+    }
     if (p.grounded) {
-      if (!p.perch || p.perch.id !== t.sh.id || p.perch.air !== undefined) setPerch(s, w);
+      if (!p.perch || p.perch.id !== t.sh.id || p.perch.air !== undefined || p.perch.roof !== roofish(t.sh)) setPerch(s, w);
       // pitched snowy roof: your feet creep downhill; drunk, they go
       const sl = slopeAt(t.sh, p.x, p.z);
       const slick = t.sh.slick ?? 0;
@@ -653,6 +777,7 @@ export function climbGround(s: SimState, w: SimWorld, ground: number, dt: number
   // nothing under the feet but the ground: off the edge (walked / jumped)?
   if (p.perch && p.perch.air === undefined) {
     if (!p.grounded) p.perch.air = p.y;
+    else if (p.y - ground > 0.35 && ladderBelow(s, w)) return p.y;
     else if (p.y - ground > 0.35) {
       p.grounded = false;
       p.vy = 0;

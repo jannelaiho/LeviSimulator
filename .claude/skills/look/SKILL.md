@@ -1,0 +1,58 @@
+---
+name: look
+description: Take screenshots and frame measurements of the game at chosen places, on normal or low graphics, desktop or phone, with game/tests/e2e/look.mjs. Use to judge how a change looks, to compare flag off and on, or to measure its cost.
+---
+
+# Looking at the game
+
+`game/tests/e2e/look.mjs` opens one browser, enters the game and visits the places you name, saving a PNG and
+measuring frames at each. Use it instead of writing another ad-hoc look script.
+
+## Rules
+
+- **Run it through the gate**, always: `sh tests/e2e/gate.sh node tests/e2e/look.mjs …`. It takes one browser slot.
+- **One browser per script.** Several places are several `--at` stops of one run, not several runs.
+- **A frozen build**, never a hot-reloading dev server and never another checkout's `dist`:
+  `npx vite build --outDir <dir>`, and your own `npx wrangler dev --port <free port> --ip 127.0.0.1 --persist-to <fresh dir> --var FEED_DEBUG:1`
+  in the worktree whose `dist` you built (the e2e skill). Stop it by its process id afterwards.
+- It closes its browser itself. Check that none of yours is left.
+
+## Use
+
+```sh
+cd game
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --at square --shot square
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --low --at square --at mainroad --shot low --perf 5
+sh tests/e2e/gate.sh node tests/e2e/look.mjs http://127.0.0.1:8895 /tmp/look --phone --at liftbottom@yaw=1.2,dist=10 --time 22:00 --weather snow --shot phone
+```
+
+## Options
+
+| Option | Meaning |
+|---|---|
+| `--at <place or x,z>` | A stop; repeat for more. `square`, `hotel`, `frontslope`, `summit`, `mainroad`, `liftbottom`, or `x,z` in game metres. `@yaw=…,dist=…,pitch=…` after it sets that stop's camera. Default: `square` |
+| `--yaw`, `--dist`, `--pitch` | Camera for every stop. The yaw is the player's: forward is `(-sin yaw, -cos yaw)`, and the camera sits behind. Default yaw 0 |
+| `--time HH:MM` | World time of day |
+| `--weather clear\|snow\|overcast` | Forces snow and cloud |
+| `--low` | Low graphics (`&lowgfx=1`) |
+| `--phone` | A touch device profile (844x390, touch, the intro skipped by a synthetic key) |
+| `--flags=a,b` | Adds `?flags=`. It works on a dev server only; a frozen build needs `VITE_FLAGS=a npx vite build` |
+| `--shot <name>` | Saves `<out dir>/<name>.png`, or `<name>-<stop>.png` with several stops |
+| `--perf <seconds>` | Measures drawn frames at each stop |
+| `--settle <frames>` | Drawn frames to wait after the camera is placed (default 30) |
+
+## Output
+
+One line of JSON per stop: `stop`, `x`, `z`, `low`, `phone`, `cam` (the camera's real distance from the player
+in metres), `rig` (the distance asked for), `shot` (the path) and, with `--perf`, `frames`, `medianMs`, `p90Ms`,
+`worstMs`, `calls` and `triangles` (medians per frame), `textures` and `geometries` (the renderer's counts).
+A last line `{"errors": …}` or `{"error": …}` and exit code 1 mean page errors or a failed step.
+
+## Reading it
+
+- **Look at every PNG you take.** A `cam` far below `rig` means a wall pulled the camera in to the player's head:
+  move the stop (`x,z`) or turn it (`@yaw=`).
+- Compare like with like: same places, same time, same weather, same graphics tier, on builds made the same way.
+  The numbers move with machine load; frame time is a guide, draw calls and triangles are exact.
+- For a feature, compare a build with its flag off against one with it on (`VITE_FLAGS=<name>`), on normal and
+  with `--low`, and put the pictures on `pr-assets` (the `integrate` skill).

@@ -11,6 +11,7 @@
  */
 import { pruneChat } from "./chatKeep"; // (chatfade)
 import { DurableObject } from "cloudflare:workers";
+import { rosterFor } from "../src/net/feedProto";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
 import { MOVE_MIN_CM, SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { HANDS_QID, validHands } from "../src/hands/proto";
@@ -111,6 +112,8 @@ interface Attachment {
   v?: 1;
   /** (loot) the client's capability bits from its hello (FX_LOOT: understands found-weapon codes in "T") */
   fx?: number;
+  /** this connection's feed token (Welcome.ft): proves a tagged Frostagram post comes from this player */
+  ft?: string;
   /** (stats) when this page session joined (ms), for the anonymous session-length buckets */
   jt?: number;
   /** (stats) the room's pending stats counters, stashed on one socket so they survive hibernation */
@@ -247,10 +250,13 @@ export class Room extends DurableObject<Env> {
             }
       return new Response(null, { status: 204 });
     }
-    // The nicks in this room now, for the Feed DO to check a post's tags (DO-to-DO only, like /feed-notify)
+    // The nicks in this room now, for the Feed DO to check a post's tags (DO-to-DO only, like /feed-notify); none
+    // unless the post's feed token belongs to the connection playing its author
     if (req.method === "GET" && new URL(req.url).pathname === "/feed-roster") {
-      const nicks: string[] = [];
-      for (const c of this.conns.values()) if (c.a.id) nicks.push(c.a.nick);
+      const q = new URL(req.url).searchParams;
+      const players: { nick: string; ft?: string }[] = [];
+      for (const c of this.conns.values()) if (c.a.id) players.push({ nick: c.a.nick, ft: c.a.ft });
+      const nicks = rosterFor(players, q.get("tok") ?? "", q.get("nick") ?? "");
       return new Response(JSON.stringify(nicks), { headers: { "content-type": "application/json" } });
     }
     // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
@@ -704,6 +710,7 @@ export class Room extends DurableObject<Env> {
     c.a.look = look;
     c.a.fx = typeof m[6] === "number" && Number.isInteger(m[6]) ? m[6] & FX_LOOT : 0; // (loot)
     c.a.nick = this.uniqueNick(cleanNick(m[2]) || `Guest${100 + Math.floor(Math.random() * 900)}`, ws);
+    c.a.ft = feedToken();
     if (ghost && id === ghost.id) {
       // keep the last known state so others don't see the player blink out while the new socket warms up
       c.a.s = ghost.s;
@@ -715,6 +722,7 @@ export class Room extends DurableObject<Env> {
     for (const [w, o] of this.conns) if (w !== ws && o.a.id > 0 && o.a.look) players.push({ id: o.a.id, nick: o.a.nick, look: o.a.look, s: o.a.s });
     if (pruneChat(this.history, Date.now())) void this.ctx.storage.put("chat", this.history); // (chatfade) old lines are not replayed; write only if something expired
     const welcome: Welcome = { id, nick: c.a.nick, room: c.a.room, cap: ROOM_CAP, players, chat: this.history, t: Date.now(), fx: FX_LOOT }; // (loot) fx // (clock) t = server clock for the shared world time
+    welcome.ft = c.a.ft;
     if (this.parked.size) welcome.parked = [...this.parked.values()].map((e) => e.slice(1) as WireParked); // (netsync)
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);
@@ -866,4 +874,9 @@ export class Room extends DurableObject<Env> {
       }
     }
   }
+}
+
+/** A fresh Frostagram feed token (FEED_TOKEN_RE): 24 base-36 characters. */
+function feedToken(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)), (b) => (b % 36).toString(36)).join("");
 }

@@ -93,8 +93,8 @@ export class FeedTags implements FeedTagging {
     return !!nick;
   }
 
-  body(): { tags: string[] } | null {
-    return this.picked.length ? { tags: [...this.picked] } : null;
+  body(): { tags: string[]; ft: string } | null {
+    return this.picked.length ? { tags: [...this.picked], ft: this.o.net.feedToken } : null;
   }
 
   toggle(nick: string): void {

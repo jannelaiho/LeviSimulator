@@ -9,8 +9,9 @@
  * Routes (worker/index.ts forwards /api/feed*):
  *   GET    /api/feed?before=<id>&n=<≤20>   newest first, JSON { posts: FeedPost[], more }
  *   GET    /api/feed/<id>.jpg              the JPEG, Cache-Control public 1 day
- *   POST   /api/feed?room=<room>           JSON { img: base64 JPEG, cap, nick, col, filter, place, gtime, tags? } -> { post }
- *                                         tags: nicks of players in the author's room right now (checked with that Room DO)
+ *   POST   /api/feed?room=<room>           JSON { img: base64 JPEG, cap, nick, col, filter, place, gtime, tags?, ft? } -> { post }
+ *                                         tags: nicks of players in the author's room right now, ft: the author's feed token
+ *                                         (Welcome.ft); both checked with that Room DO
  *   POST   /api/feed/<id>/like?room=       toggle my like -> { liked, likes }
  *   POST   /api/feed/<id>/flag             JSON { kind: "hide" | "report" } -> { ok, hidden }
  *   DELETE /api/feed/<id>                  my own post
@@ -45,6 +46,7 @@ import {
   type FeedPost,
   postPush,
   postQuiet,
+  readFeedToken,
   tagTells,
   tagsFromColumn,
   tagsToColumn,
@@ -295,7 +297,8 @@ export class Feed extends DurableObject<Env> {
     // a post soon after the author's previous one (by key, nick or network) is still listed, but rings no banner
     const quiet = postQuiet(mine, nickTs, ipl, now);
     const asked = cleanTags(body.tags, nick);
-    const tags = asked.length && room ? await this.inRoom(room, nick, asked) : [];
+    const ft = readFeedToken(body.ft);
+    const tags = asked.length && room && ft ? await this.inRoom(room, nick, ft, asked) : [];
     // the room lookup let other requests in: this key may have posted meanwhile
     const again = this.sql.exec<Row>(`SELECT MAX(ts) AS t FROM ratelog WHERE who = ?`, who).one().t;
     if (asked.length && again !== null && Date.now() - Number(again) < FEED_MIN_GAP_MS) return err(429, "One post at a time.");
@@ -328,13 +331,15 @@ export class Feed extends DurableObject<Env> {
   }
 
   /**
-   * The asked tags that are players in the author's room now, spelled as the room has them. None when the author is
-   * not in that room under this nick, or the room cannot say (an older Room without /feed-roster answers 426).
+   * The asked tags that are players in the author's room now, spelled as the room has them. None unless `ft` is the
+   * feed token of the room's connection playing `author` (the Room answers [] otherwise), or when the room cannot say
+   * (an older Room without /feed-roster answers 426).
    */
-  private async inRoom(room: string, author: string, asked: string[]): Promise<string[]> {
+  private async inRoom(room: string, author: string, ft: string, asked: string[]): Promise<string[]> {
     let roster: unknown;
     try {
-      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch("https://room/feed-roster");
+      const q = new URLSearchParams({ tok: ft, nick: author });
+      const res = await this.env.ROOMS.get(this.env.ROOMS.idFromName(room)).fetch(`https://room/feed-roster?${q}`);
       if (!res.ok) return [];
       roster = await res.json();
     } catch {

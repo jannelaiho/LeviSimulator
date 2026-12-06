@@ -121,6 +121,28 @@ export function tagsFromColumn(col: unknown): string[] {
   return typeof col === "string" && col ? col.split(" ").filter((t) => cleanNick(t) === t) : [];
 }
 
+/**
+ * The feed token: a random string the Room hands each connection in its welcome (Welcome.ft) and the client sends
+ * with a tagged post. The Feed DO asks the author's Room for its roster with it, so only the player on that
+ * connection can tag in that player's name. Old servers send none (then the client sends none and tags are dropped);
+ * old clients ignore it (they never tag).
+ */
+export const FEED_TOKEN_RE = /^[a-z0-9]{24}$/;
+
+/** A token from the welcome or a post body; "" when missing or malformed. */
+export function readFeedToken(raw: unknown): string {
+  return typeof raw === "string" && FEED_TOKEN_RE.test(raw) ? raw : "";
+}
+
+/**
+ * The Room's answer to the Feed DO: every nick in the room when `tok` is the token of the connection playing
+ * `author` (case-insensitive), else none.
+ */
+export function rosterFor(players: readonly { nick: string; ft?: string }[], tok: string, author: string): string[] {
+  if (!readFeedToken(tok) || !players.some((p) => p.ft === tok && p.nick.toLowerCase() === author.toLowerCase())) return [];
+  return players.map((p) => p.nick);
+}
+
 /** A new-post push as the client reads it, from any server version. */
 export interface PostPush {
   id: number;

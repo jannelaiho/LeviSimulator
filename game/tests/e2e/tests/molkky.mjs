@@ -2,7 +2,8 @@
 // ground they scatter over) has nothing in it: no tree, building, prop, pole, sign or snow bank, checked against
 // the drawn trees and the world's solids; the scoreboard sign stands outside it. Then a game: throws at the
 // farthest pin and wild full-power throws off to the side, with the locals throwing in between. Whenever a throw
-// has settled, every pin stands on the ground in the field and inside nothing, and the mölkky lies inside nothing.
+// has settled, every pin stands on the ground in the field, inside nothing and apart from the others, and the mölkky
+// lies inside nothing.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
@@ -120,6 +121,10 @@ try {
           if (a < 1 || a > 9 || Math.abs(l) > 3.2) T.bad.push(`pin ${p.n} off the field (${a.toFixed(2)}, ${l.toFixed(2)})`);
           if (Math.abs(p.y - L.world.heightAt(p.x, p.z)) > 0.01) T.bad.push(`pin ${p.n} not on the ground`);
         }
+        const ps = m.debugPins();
+        for (let i = 0; i < ps.length; i++)
+          for (let j = i + 1; j < ps.length; j++)
+            if (Math.hypot(ps[i].x - ps[j].x, ps[i].z - ps[j].z) < 0.08) T.bad.push(`pins ${ps[i].n} and ${ps[j].n} inside each other`);
         const s = m.debugStick();
         const what = T.inside(s.x, s.z, 0.03);
         if (what) T.bad.push(`the mölkky inside ${what} (${T.along(s.x, s.z).toFixed(2)}, ${T.across(s.x, s.z).toFixed(2)})`);
@@ -169,7 +174,7 @@ try {
   console.log(`pins reached ${r.maxAlong.toFixed(2)} m from the line, ${r.maxAcross.toFixed(2)} m off the middle`);
   check(
     r.bad.length === 0,
-    `every pin stands on the ground in the field, inside nothing, and the mölkky lies inside nothing (${r.bad.length}${r.bad.length ? `: ${[...new Set(r.bad)].slice(0, 5).join("; ")}` : ""})`,
+    `every pin stands on the ground in the field, inside nothing and apart from the others, and the mölkky lies inside nothing (${r.bad.length}${r.bad.length ? `: ${[...new Set(r.bad)].slice(0, 5).join("; ")}` : ""})`,
   );
   await page.keyboard.press("Escape");
   check(!!(await until(page, () => window.__levi.minigames.molkky.phase === "idle", null, 5000)), "Esc leaves the game");

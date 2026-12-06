@@ -4,6 +4,7 @@
 //   node tests/hands-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
+import { readFileSync } from "node:fs";
 
 const out = await build({
   stdin: {
@@ -112,6 +113,9 @@ ok(canPlay(G({ mode: "ski", speed: 0.5 })) && !canPlay(G({ mode: "ski", speed: 8
 ok(!canPlay(G({ speed: 7 })) && !canPlay(G({ grounded: false })), "running or in the air: no");
 ok(!canPlay(G({ mode: "drive" })) && !canPlay(G({ mode: "ride" })) && !canPlay(G({ mode: "crashed" })), "driving, riding, crashed: no");
 ok(!canPlay(G({ fighting: true })) && !canPlay(G({ down: true })) && !canPlay(G({ busy: true })), "fighting, knocked down, climbing / riding a reindeer: no");
+const lugeSrc = readFileSync(new URL("../src/interiors/clubFx.ts", import.meta.url), "utf8");
+const luge = lugeSrc.slice(lugeSrc.indexOf('case "luge"'), lugeSrc.indexOf("return true", lugeSrc.indexOf('case "luge"')));
+ok(consumeKind("jaalasi") === "drink" && luge.includes('item: "jaalasi"') && !/startAnim\(/.test(luge), "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation");
 
 // ---------------------------------------------------------------- poses
 {

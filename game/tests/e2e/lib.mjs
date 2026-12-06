@@ -188,14 +188,19 @@ const stalled = async (page, t0, seconds) => {
  * until() with its limit in sim time: poll `fn(arg)` in the page until it returns something truthy (that value), or
  * null once the sim has run `seconds` without it. For what the game does in its own time (a taxi driving up, a ride),
  * so a slow machine is given the same game time as a quick one. The wall-clock limit is only a backstop: hitting it
- * means the sim stalled, which throws.
+ * means the sim stalled, which throws; so does a condition that throws in the page (a test bug, named as one).
  */
 export const untilSim = async (page, fn, arg, seconds) => {
   const t0 = await page.evaluate(() => window.__levi.simClock.ticks);
   const r = await until(
     page,
     ({ src, arg, t0, n }) => {
-      const v = new Function(`return (${src})`)()(arg);
+      let v;
+      try {
+        v = new Function(`return (${src})`)()(arg);
+      } catch (e) {
+        return { err: String(e?.stack ?? e) };
+      }
       if (v) return { v };
       return (window.__levi.simClock.ticks - t0) * window.__levi.simClock.dt > n ? { v: null } : false;
     },
@@ -203,6 +208,7 @@ export const untilSim = async (page, fn, arg, seconds) => {
     5000 + seconds * 2000,
   );
   if (!r) throw new Error(await stalled(page, t0, seconds));
+  if (r.err) throw new Error(`untilSim: the condition threw in the page: ${r.err}`);
   return r.v;
 };
 /** Poll a node-side async predicate (for conditions that span two pages). */

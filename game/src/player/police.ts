@@ -5,12 +5,15 @@
  */
 import type { SimState } from "../sim";
 import { toast } from "../sim/state";
-import { escalate, pursuitActive, seen, wantedOf, wantedStars } from "../sim/wanted";
+import { escalate, intelOf, policeNoise, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "../sim/wanted";
+import { SEARCH_R, WITNESS_DELAY, WITNESS_ERR, report, searchPoints } from "../sim/policeIntel"; // (policeintel)
+import { rand } from "../sim/state"; // (policeintel)
 import type { NpcSystem } from "../npc";
 import type { PoliceOrders } from "../npc/police";
 import type { World } from "../types";
 import { WantedHud } from "../ui/wanted";
 import type { Command } from "../sim/types";
+import type { VehicleState } from "../sim/driveTypes"; // (policeintel)
 import type { Pose } from "../npc/rig";
 import { CUFF_EMOTE, cuffPose, emoteToBits } from "./emotes";
 
@@ -31,6 +34,20 @@ export class PoliceGlue {
       if (s.brawl?.putka || s.blackout) return;
       toast(s, "A poliisi grabs your arm: \"KIINNI!\" Wriggle free — sprint or shove — or you're booked.", "bad");
     };
+    // (policeintel) a bystander phoned it in (src/npc/police.ts witness): a rough position, a few seconds later
+    npcs.police.onWitness = (x, z) => {
+      const s = this.getState();
+      if (!pursuitActive(s)) return;
+      const err = WITNESS_ERR[0] + rand(s) * (WITNESS_ERR[1] - WITNESS_ERR[0]);
+      report(intelOf(wantedOf(s)), "witness", x, z, err, rand(s) * Math.PI * 2, WITNESS_DELAY[0] + rand(s) * (WITNESS_DELAY[1] - WITNESS_DELAY[0]));
+    };
+    // (policeintel) commotion (gunshots, crimes making people scatter, firecrackers…) is heard: a rough position
+    const panic = npcs.panic.bind(npcs);
+    npcs.panic = (x, z, radius, lines, except) => {
+      const n = panic(x, z, radius, lines, except);
+      if (radius >= 14) policeNoise(this.getState(), x, z, Math.min(30, radius * 0.6));
+      return n;
+    };
     npcs.police.onAssault = () => {
       const s = this.getState();
       if (s.brawl?.putka || s.blackout) return;
@@ -42,13 +59,28 @@ export class PoliceGlue {
   /** (police) cuffed since (performance.now() s), for the pose; null = not cuffed */
   private cuffT0: number | null = null;
   private goneCd = 0;
+  /** (policeintel) search plan for the on-foot force (reused buffers) and the LKP generation it was made for */
+  private pts: number[] = [];
+  private cand: number[] = [];
+  private scr: number[] = [];
+  private ptsGen = -1;
+  private ptsPhase = "";
 
   /**
    * (police) Hook up the rest once main.ts has them: commands (drop the departing drive van / tow impounded cars
    * once out of sight), the avatar (cuffed pose while being booked) and the wire (other players see the cuffs).
    */
-  attach(o: { commands: Command[]; avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null }; net: { emoteBits?: () => number } }): void {
+  attach(o: { commands: Command[]; avatar: { emote: ((t: Pose, mode: string, time: number) => number | null) | null }; net: { emoteBits?: () => number }; drive?: { onHonk: ((v: VehicleState) => void) | null } }): void {
     this.commands = o.commands;
+    // (policeintel) the horn gives you away (chained after bear / moose / forest)
+    if (o.drive) {
+      const dr = o.drive;
+      const prevHonk = dr.onHonk;
+      dr.onHonk = (v) => {
+        prevHonk?.(v);
+        policeNoise(this.getState(), v.x, v.z, 25);
+      };
+    }
     const prevEm = o.avatar.emote;
     o.avatar.emote = (t, mode, time) => (this.cuffT0 !== null && mode === "walk" ? cuffPose(t, performance.now() / 1000 - this.cuffT0) : prevEm?.(t, mode, time) ?? null);
     const prevBits = o.net.emoteBits;
@@ -71,17 +103,35 @@ export class PoliceGlue {
     // (police) the drive-pursuit van is handling it (a stop in progress, or right there after you got out):
     // the on-foot force stands down instead of sending a second van
     const dpo = s.drive?.police ?? null;
-    o.driving = p.mode === "drive" || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    // (policeintel) at the wheel only counts once they know it (the drive van is on you, or they can see the car);
+    // drive off unseen and the officers keep searching where they last had you
+    o.driving = (p.mode === "drive" && (!!dpo || policeSee(s))) || (!!dpo && (dpo.phase === "stop" || (dpo.phase === "chase" && Math.hypot(dpo.x - p.x, dpo.z - p.z) < 35)));
+    o.seeing = policeSee(s);
+    o.seeR = q?.seeR;
+    const it = q ? intelOf(q) : null;
+    o.gen = it ? it.gen : 0;
+    if (it && (it.gen !== this.ptsGen || o.phase !== this.ptsPhase)) {
+      // (policeintel) where to look: nearby venue doors (sub = venue index, for "Check the bar!") and parked cars
+      this.ptsGen = it.gen;
+      this.ptsPhase = o.phase;
+      const c = this.cand;
+      c.length = 0;
+      const vs = this.world.features.venues;
+      for (let i = 0; i < vs.length; i++) {
+        const v = vs[i];
+        // (the door they saw you take is added by searchPoints itself, as "seen going in")
+        if (v.id !== it.door?.id && Math.abs(v.door[0] - it.x) < SEARCH_R && Math.abs(v.door[1] - it.z) < SEARCH_R) c.push(v.door[0], v.door[1], 2, i);
+      }
+      for (const v of s.drive?.vehicles ?? []) if (v.id !== s.drive?.current && Math.abs(v.x - it.x) < SEARCH_R && Math.abs(v.z - it.z) < SEARCH_R) c.push(v.x, v.z, 3, 0);
+      searchPoints(it, c, 8, 3, this.pts, this.scr);
+      o.pts = this.pts;
+    }
     o.playerDown = (s.brawl?.downT ?? 0) > 0 || p.mode === "crashed";
     o.drunk = s.stats.intox / 100;
     o.talk = !!q?.talk && !o.driving;
     o.door = null;
-    if (p.mode === "inside") {
-      const id = p.venueId ?? s.interior?.id.split(":")[0] ?? null;
-      const v = id ? this.world.features.venues.find((x) => x.id === id) : null;
-      if (v) o.door = { x: v.door[0], z: v.door[1] };
-      else o.door = { x: q?.lx ?? p.x, z: q?.lz ?? p.z };
-    }
+    // (policeintel) they stake out a door only if they saw you go in through it (sim/policeIntel.ts enteredDoor)
+    if (p.mode === "inside" && it?.door) o.door = { x: it.door.x, z: it.door.z };
     o.handoff = null;
     if (q && q.handoff) {
       o.handoff = q.handoff;

@@ -17,7 +17,7 @@ import { clamp, pick, rand, toast } from "./state";
 import { bankAt, vehicleBankRide } from "./snowBank"; // (banks)
 import { crash } from "./physics";
 import { collideVehicle, driveOf, exitVehicle, VEHICLE_SPECS } from "./vehicle";
-import { addHeat as wantedHeat } from "./wanted";
+import { addHeat as wantedHeat, policeNoise } from "./wanted"; // (policeintel) policeNoise
 import type { FlipState, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 
@@ -120,6 +120,7 @@ export function crashHit(s: SimState, v: VehicleState, speed: number, nx: number
   let glass = false;
   if (!v.cracked && VEHICLE_SPECS[v.kind].enclosed && ((zone === 0 && speed > 11) || v.damage >= 60)) v.cracked = glass = true;
   emit({ vid: v.id, kind: "hit", x: v.x, y: v.y, z: v.z, nx, nz, speed, zone, bumperOff, airbag, glass });
+  if (speed > 6 && driveOf(s).current === v.id) policeNoise(s, v.x, v.z, 25); // (policeintel) a crunch the whole street hears
 
   // rollovers: a hard side hit, or a very hard frontal one at an angle
   if (v.flip || v.air) return;

@@ -18,7 +18,8 @@ import { crash } from "./physics";
 import type { DriveCommand, DriveState, PoliceState, VehicleKind, VehicleState } from "./driveTypes";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { POLICE_HEAT } from "./brawl";
-import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
+import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, policeSee, pursuitActive, seen, wantedOf, wantedStars } from "./wanted";
+import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, searchPoints } from "./policeIntel"; // (policeintel)
 import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
 import { CAR_IN, carTraits, onLakeIce, SNOWCAR_ENABLED, stepSnowCar } from "./snowCar"; // (snowcar) tyre-grip model for wheeled vehicles
@@ -121,6 +122,18 @@ function addHeat(s: SimState, n: number, reason = "theft"): void {
 
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
+// (policeintel) the drive van's line-of-sight probe (no per-call closures) and its search plan buffers
+let LOS_W: SimWorld | null = null;
+const LOS_P: Vec3 = { x: 0, y: 0, z: 0 };
+const losBlocked = (x: number, z: number): boolean => {
+  LOS_P.x = x;
+  LOS_P.y = 0;
+  LOS_P.z = z;
+  return !!LOS_W && LOS_W.collide(LOS_P, 0.2);
+};
+const SP_OUT: number[] = [], SP_CAND: number[] = [], SP_SCR: number[] = [];
+/** (policeintel) trail points (0.25 s each) the van still follows past the last sighting: it saw which way you turned */
+const TRAIL_PEEK = 8;
 
 function makeVehicle(s: SimState, kind: VehicleKind, x: number, z: number, yaw: number, color: string, w: SimWorld, propId = -1, name?: string): VehicleState {
   const d = driveOf(s);
@@ -1053,6 +1066,7 @@ export function tickDrive(s: SimState, inp: SimInput, w: SimWorld, dt: number): 
       if (d.trail.length > 400) {
         d.trail.splice(0, 2);
         if (d.police) d.police.idx = Math.max(0, d.police.idx - 1);
+        if (d.police && d.police.seenN) d.police.seenN = Math.max(0, d.police.seenN - 1); // (policeintel)
       }
     }
     maybeSpawnPolice(s, v, dt);
@@ -1179,7 +1193,8 @@ function maybeSpawnPolice(s: SimState, v: VehicleState, dt: number): void {
   const intox = s.stats.intox;
   // wanted (sim/wanted.ts): a pursuit is on, so a poliisi car comes after the vehicle right away
   if (pursuitActive(s) && wantedStars(s) >= 2) {
-    d.police = { phase: "chase", x: d.trail[idx * 2], z: d.trail[idx * 2 + 1], yaw: v.yaw, speed: Math.abs(v.speed), idx: idx + 1, t: 0, nearT: 0, stopT: 0, warned: true, pursuit: true };
+    if (!policeSee(s)) return; // (policeintel) nobody saw you get in / drive off: no blue lights in the mirror (yet)
+    d.police = { phase: "chase", x: d.trail[idx * 2], z: d.trail[idx * 2 + 1], yaw: v.yaw, speed: Math.abs(v.speed), idx: idx + 1, t: 0, nearT: 0, stopT: 0, warned: true, pursuit: true, seenN: d.trail.length / 2 }; // (policeintel) seenN
     toast(s, `Blue lights in your mirror. The poliisi are on your tail. Lose them (off-road on a snowmobile works wonders) or stop (S) and give up.`, "bad");
     return;
   }
@@ -1210,6 +1225,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       c.t = 0;
       c.pursuit = true;
       c.seq = null;
+      c.seenN = c.idx; // (policeintel) knows nothing new yet: its own eyes / the LKP decide
       return;
     }
     // (police) someone on foot in front of the van: wait (a toot), then edge round them
@@ -1263,11 +1279,22 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     d.policeCd = 40;
     return;
   }
-  if (wanted && dist < 140 && p.mode !== "inside") seen(s, p.x, p.z);
-  const searching = wanted && wantedOf(s).phase === "search";
+  // (policeintel) it knows where you are only while it can see you (4 Hz: view range, cone, buildings in the way);
+  // out of sight it follows your tyre tracks only a little past where it last saw you, then searches round the LKP
+  c.losT = (c.losT ?? 0) - dt;
+  if (wanted && c.losT <= 0) {
+    c.losT = 0.25;
+    LOS_W = w;
+    if (p.mode !== "inside" && p.mode !== "lift" && canSeeFrom(c.x, c.z, c.yaw, CONE_VAN, p.x, p.z, wantedOf(s).seeR ?? VIEW_BASE, losBlocked)) {
+      seen(s, p.x, p.z);
+      c.seenN = d.trail.length / 2;
+    }
+  }
+  const sees = !wanted || policeSee(s);
+  const searching = wanted && (wantedOf(s).phase === "search" || !sees); // (policeintel)
   // follow the trail (or head straight for the player when close / out of trail)
   let tx = p.x, tz = p.z;
-  const n = d.trail.length / 2;
+  const n = sees ? d.trail.length / 2 : Math.min(d.trail.length / 2, (c.seenN ?? 0) + TRAIL_PEEK); // (policeintel)
   // (policefix) a trail point counts as reached within a speed-scaled radius, or once it is behind the van (was: only
   // within 3 m, and the van turns at a limited rate since the crash physics: a point missed by a few metres, e.g. after
   // steering round something or cutting a corner, was circled for ever while the player sat waiting, or the van drove
@@ -1291,14 +1318,30 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   }
   // (policefix) the player is close, or much nearer straight ahead than along the trail (turned back towards the van,
   // looped round): drop the old trail and go straight for them (was: only within 14 m, so a head-on van drove past)
-  if (c.idx < n && dist > 14) {
+  if (sees && c.idx < n && dist > 14) { // (policeintel) only straight for you when it can see you
     let rem = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
     for (let j = c.idx + 1; j < n && rem < 1e4; j++) rem += Math.hypot(d.trail[j * 2] - d.trail[j * 2 - 2], d.trail[j * 2 + 1] - d.trail[j * 2 - 1]);
     if (dist < 25 || rem > dist * 1.5 + 30) c.idx = n;
   }
-  if (c.idx < n && dist > 14) {
+  if (c.idx < n && (dist > 14 || !sees)) {
     tx = d.trail[c.idx * 2];
     tz = d.trail[c.idx * 2 + 1];
+  } else if (!sees) {
+    // (policeintel) end of what it knows: cruise the search spots round the LKP, slowly, lights on
+    const it = intelOf(wantedOf(s));
+    if (c.sgen !== it.gen || SP_OUT.length === 0) {
+      c.sgen = it.gen;
+      c.si = 0;
+      SP_CAND.length = 0;
+      for (const v of w.features.venues) if (Math.abs(v.door[0] - it.x) < SEARCH_R && Math.abs(v.door[1] - it.z) < SEARCH_R) SP_CAND.push(v.door[0], v.door[1], 2, 0);
+      for (const q of d.vehicles) if (q.id !== d.current && Math.abs(q.x - it.x) < SEARCH_R && Math.abs(q.z - it.z) < SEARCH_R) SP_CAND.push(q.x, q.z, 3, 0);
+      searchPoints(it, SP_CAND, 6, 7, SP_OUT, SP_SCR);
+    }
+    const np = SP_OUT.length / 4;
+    let si = (c.si ?? 0) % np;
+    if (Math.hypot(SP_OUT[si * 4] - c.x, SP_OUT[si * 4 + 1] - c.z) < 9) si = c.si = (si + 1) % np;
+    tx = SP_OUT[si * 4];
+    tz = SP_OUT[si * 4 + 1];
   }
   const pv = currentVehicle(s);
   const playerSpeed = pv ? Math.abs(pv.speed) : p.speed;
@@ -1308,7 +1351,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   else if (dist < 11) want = Math.min(want, Math.max(0, playerSpeed - 0.5 - (9 - dist)));
   // never faster than it can brake (~6 of its 8 m/s²) to a stop ~7.5 m behind you: tails you, doesn't ram you
   if (dist < 60) want = Math.min(want, playerSpeed + Math.sqrt(2 * 6 * Math.max(0, dist - 7.5)));
-  if (searching) want = Math.min(want, 9);
+  if (searching) want = Math.min(want, c.idx < n ? 12 : 7); // (policeintel) tracking / cruising the search
   // a poliisi van in deep snow (off the road, off the pistes) is a very slow poliisi van
   const onRoad = w.isOnRoad(c.x, c.z);
   c.offD = onRoad ? 0 : (c.offD ?? 0) + c.speed * dt;
@@ -1356,7 +1399,7 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       if (c.stopT > (dist < 12 ? 1.6 : 2.5)) return beginStop(s, pv); // (police) an officer gets out and walks up
     } else c.stopT = Math.max(0, c.stopT - dt);
     // told to stop and still flooring it: ran from the poliisi
-    if (c.warned && playerSpeed > 6 && dist < 90) {
+    if (c.warned && playerSpeed > 6 && dist < 90 && sees) { // (policeintel) only running if they see you run
       c.fleeT = (c.fleeT ?? 0) + dt;
       if (c.fleeT > 7 && wantedStars(s) < 3) escalate(s, "Ran from the poliisi", "★★★ You ignore the poliisi and floor it. Now it's a proper pursuit. Lose them!");
     }
@@ -1366,13 +1409,13 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
     // (police) got out and stands still near the van (wanted or told to stop): an officer walks up on foot
     // and it's settled right there (was: nothing, or a ★★★ "you ran" even when you didn't)
     const still = p.speed < 1.5 && (p.mode === "walk" || p.mode === "ski") && !s.blackout && !s.brawl?.putka;
-    c.footT = still && dist < 35 && (wanted || c.warned) ? (c.footT ?? 0) + dt : 0;
+    c.footT = still && dist < 35 && (wanted ? sees : c.warned) ? (c.footT ?? 0) + dt : 0; // (policeintel) wanted: only if it sees you
     if (c.footT > 1.2) {
       c.footT = 0;
       return beginStop(s, null);
     }
     // on foot and moving off: wanted / drunk / hot -> they jump out and chase you on foot (src/npc/police.ts)
-    if (dist < 150 && c.t > 1 && wanted && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) {
+    if (dist < 150 && c.t > 1 && wanted && sees && p.mode !== "inside" && !s.blackout && !s.brawl?.putka && (!still || dist >= 35)) { // (policeintel) sees
       fledOnFoot(s, c.x, c.z, c.yaw);
       d.police = null;
       d.policeCd = 60;

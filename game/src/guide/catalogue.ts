@@ -27,7 +27,6 @@ import { CARDS_ENABLED } from "../flags";
 import { ACHIEVEMENTS_ENABLED } from "../flags";
 import { DAILY_ENABLED } from "../flags";
 import { SCORES_ENABLED } from "../flags";
-import { RADIO_ENABLED } from "../flags";
 import { JOIN_ENABLED } from "../flags";
 import { LOOT_ENABLED } from "../flags";
 
@@ -443,7 +442,6 @@ export const ENTRIES: GuideEntry[] = [
     when: "Always",
     price: "Free",
     how: "K: volume",
-    on: RADIO_ENABLED,
   },
   // ---------------------------------------------------------------- nightlife
   {

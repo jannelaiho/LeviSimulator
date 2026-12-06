@@ -54,8 +54,6 @@ export const VOICE_ENABLED: boolean = true;
 export const LOOT_ENABLED: boolean = true;
 /** "Visit Sirkka": the things-to-do phone app, map icons, brochure racks and suggestions (src/guide). */
 export const GUIDE_ENABLED: boolean = true;
-/** Radio Poronkusema, the parody local station in cars, bars, cafés and lift huts (src/radio, lazy chunk). */
-export const RADIO_ENABLED: boolean = true;
 /** Achievements: tracker, toasts, the Achievements phone app, claimable rewards, the points leaderboard (lazy chunk). */
 export const ACHIEVEMENTS_ENABLED: boolean = true;
 /** Daily challenges in the Achievements app: goals, rewards, streak, the daily.streak board. Needs ACHIEVEMENTS_ENABLED. */

@@ -92,7 +92,7 @@ conga clock (`player/emotes.ts` `congaClock`, the server clock online), position
 lines audible, fading in / out; indoors it ducks the venue music. `player/conga.ts` feeds `audio.congaLines()`;
 debug `__leviAudio.congaInfo`.
 
-**Radio Poronkusema 87.6** (`src/radio`, flag `RADIO_ENABLED` in `src/flags.ts`): one parody station whose programme is a
+**Radio Poronkusema 87.6** (`src/radio`): one parody station whose programme is a
 pure function of the shared clock (`congaClock`, the server clock online) and the real date (Christmas songs in
 December): 15-minute blocks of ident + news, then songs (a 20-record library over 9 genres incl. the radio-only
 `ambient`, `joulu`, `iskelma`, sung by a formant singer through `SongPlayer.melHook`) between presenter links,

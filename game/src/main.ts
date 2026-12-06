@@ -45,7 +45,6 @@ import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { WorldClock } from "./net/worldClock"; // (clock) shared world time online
 import { audio } from "./audio";
-import { RADIO_ENABLED } from "./flags";
 import { radioAvailable } from "./radio/api"; // (touch3)
 import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
@@ -861,7 +860,7 @@ async function main(): Promise<void> {
           conga: conga.active,
           seated: !!state.player.bench || (state.interior?.seat ?? -1) >= 0,
           pack: !!cards?.overlayOpen,
-          radio: RADIO_ENABLED && radioAvailable(state), // (touch3) RADIO button in the drive layout
+          radio: radioAvailable(state), // RADIO button in the drive layout
         }),
         guns: crime.guns, // (touch3) gun mode: setAim / fireOnce / setBreath / swapShoulder / ammo / scope
         tags: (n) => (state.interior ? interiors.touchTargets(state, n).map((t) => ({ ...t, id: "interior" })) : touchTagsE(state, n)), // (touch3) world tags

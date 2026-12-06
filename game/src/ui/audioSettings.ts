@@ -20,7 +20,9 @@ html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:cal
 .snd-panel label{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:6px 0}
 .snd-panel input[type=range]{width:120px;accent-color:var(--sign)}
 .snd-panel input[type=checkbox]{accent-color:var(--sign)}
-.snd-panel select{background:var(--ink)!important;border-radius:0!important;border:1px solid var(--rule)!important}
+/* without a colour the browser's black select text sits on the ink background; color-scheme darkens the native list too */
+.snd-panel select{background:var(--ink)!important;color:var(--paper);color-scheme:dark;border-radius:0!important;border:1px solid var(--rule)!important}
+.snd-panel option{background:var(--ink);color:var(--paper)}
 .snd-panel .hint{margin-top:8px;color:var(--muted);font-size:12px}
 .snd-flash{position:fixed;left:58px;bottom:168px;z-index:60;color:var(--paper);font:600 13px/1 var(--f-display);letter-spacing:.08em;text-transform:uppercase;background:var(--plate);
   padding:6px 9px 4px;opacity:0;transition:opacity .25s;pointer-events:none}

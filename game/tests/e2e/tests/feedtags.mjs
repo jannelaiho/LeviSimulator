@@ -59,6 +59,22 @@ try {
         before.join() === "Tab" && after.join() === offered.map((_, k) => String(k + 1)).join(),
         `${label}: the caption shows Tab, Tab leaves it and the chips show their number keys`,
       );
+      // Tab walks the chips and Shift+Tab walks back to the caption, then Tab returns to the first chip
+      const focusName = () =>
+        P.evaluate(() => {
+          const e = document.activeElement;
+          return e?.tagName === "INPUT" ? "caption" : (e?.dataset?.tag ?? e?.tagName ?? "");
+        });
+      const walk = [await focusName()];
+      for (const key of [...offered.slice(1).map(() => "Tab"), ...offered.map(() => "Shift+Tab"), "Tab"]) {
+        await P.keyboard.press(key);
+        walk.push(await focusName());
+      }
+      console.log(label, "focus walk", walk);
+      check(
+        walk.join() === [...offered, ...[...offered].reverse().slice(1), "caption", offered[0]].join(),
+        `${label}: Tab goes chip to chip, Shift+Tab back to the caption`,
+      );
       await P.keyboard.press(`Digit${i + 1}`);
       const on = await until(P, (t) => document.querySelector(`.fg-tagrow button[data-tag="${t}"]`)?.classList.contains("on"), tag, 5000);
       await shot(P, `${label}_tag_picker`);

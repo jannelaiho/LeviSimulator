@@ -78,8 +78,17 @@ export class FeedTags implements FeedTagging {
       b.title = `Tag ${nick}`;
       b.onclick = () => this.toggle(nick);
       // Space on a focused chip tags it. Enter posts, as everywhere on the sheet: the button must not also click.
+      // Tab / Shift+Tab go chip to chip and back to the caption (the game cancels Tab on the window).
       b.onkeydown = (e) => {
         if (e.code === "Enter" || e.code === "NumpadEnter") return void e.preventDefault();
+        if (e.code === "Tab") {
+          e.preventDefault();
+          e.stopPropagation();
+          const chips = row.querySelectorAll<HTMLButtonElement>("button[data-tag]");
+          const next = chips[i + (e.shiftKey ? -1 : 1)];
+          (next ?? row.closest(".fg-sheet")?.querySelector<HTMLInputElement>("input"))?.focus();
+          return;
+        }
         if (e.code !== "Space") return;
         e.preventDefault();
         e.stopPropagation();

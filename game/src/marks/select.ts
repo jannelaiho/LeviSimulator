@@ -62,14 +62,22 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** carried (skis, a sled, a reindeer, a tour sled) faster than this, m/s, the marks would be noise */
+/**
+ * Whether the player is being carried along a set path, where nothing can be used: a chairlift, a crash, or a
+ * tour (husky, reindeer or aurora sled), which pins the player and reports no speed of its own.
+ */
+export function riding(mode: string, onTour: boolean): boolean {
+  return onTour || mode === "lift" || mode === "crashed";
+}
+
+/** carried (skis, a sled, a reindeer) faster than this, m/s, the marks would be noise */
 const FAST = 5.5;
 /** at the wheel faster than this, m/s, nothing outside is usable */
 const FAST_CAR = 3;
 
 /**
  * Whether the player moves too fast for marks. On foot never, a sprint included: the player chose to run past.
- * `carried` is a ride that keeps mode "walk" and sets the speed (a reindeer, a tour sled, a sled hill sled).
+ * `carried` is a ride that keeps mode "walk" and sets the speed (a ridden reindeer, a sled hill sled).
  */
 export function tooFast(mode: string, speed: number, carried: boolean): boolean {
   const v = Math.abs(speed);

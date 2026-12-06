@@ -209,8 +209,17 @@ ok(!!venue && venue.id === "v22" && venue.kind === "restaurant", `the venue keep
     keepClear.doors(town.doors, f.venues);
     const props = new M.Props(hf, f, q, town, glow, [], terrain.uniforms, keepClear);
     new M.Yards(hf, f, q, town, props.occ, props.avoid, glow, terrain.uniforms);
+    // the open-area dressing adds its own knockables after these and keeps off the site; it ships on clients that
+    // already build the site, so only the ones placed before it must agree
+    const streetProps = props.knockRecs.length;
     props.finishOpenYards();
-    return { site, list: props.knockables().map((k) => `${k.id}:${k.kind}:${k.x.toFixed(2)}:${k.z.toFixed(2)}`) };
+    return {
+      site,
+      list: props
+        .knockables()
+        .slice(0, streetProps)
+        .map((k) => `${k.id}:${k.kind}:${k.x.toFixed(2)}:${k.z.toFixed(2)}`),
+    };
   };
   const off = propsOf(false);
   const on = propsOf(true);

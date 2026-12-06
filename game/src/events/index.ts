@@ -27,7 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { barExit, ENTOURAGE, exitTime, STAG } from "./barWalk";
+import { barExit, ENTOURAGE, exitTime, planExits, STAG } from "./barWalk";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -214,7 +214,9 @@ export class EventSystem {
 
   constructor(private o: EventOptions) {
     this.P = this.places = buildPlaces(o.world);
-    void this.P.barWalk; // the bar round is built on first use: build it now, at load, not in the first frame that needs it
+    // the bar round is built on first use, and the ways out of its bars are slow to plan: both now, at load, not in
+    // the frame where a crowd first comes out
+    planExits(this.P.barWalk, ENTOURAGE);
     this.rules = new Rules(this.P);
     this.rules.starAt = (h, out) => this.starAt(h, out);
     this.storm = new Storm(o.scene);

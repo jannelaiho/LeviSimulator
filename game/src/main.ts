@@ -51,7 +51,6 @@ import { focusE, current as currentAction, debugTargets } from "./player/actions
 import { PromptFade, isStandingE, isAmbientE } from "./player/promptFade"; // (prompt2) standing controls fade on desktop
 import { buttSlide, registerBuiltinActions } from "./player/builtinActions";
 import { Wheels } from "./player/wheels";
-import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
 import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
 import { XC_ENABLED } from "./flags";
@@ -69,7 +68,7 @@ import { MEETUP_ENABLED } from "./flags";
 import { SpawnNear } from "./social/spawnNear"; // (spawnsel) start where you left off / near players
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
 import type { Look } from "./npc/rig";
-import { CoatGlue, coatLook } from "./player/coatCheck"; // (coat)
+import { coatLook } from "./player/coatCheck"; // (coat)
 import { Graphics, mountQualitySetting } from "./render";
 import { weather, weatherFrame } from "./render/weather"; // snow / clouds / aurora from the server clock
 import { flagSimGroup, updateFlagSims } from "./render/flagSim"; // (flagfix) near flags as simulated cloth
@@ -512,10 +511,8 @@ async function main(): Promise<void> {
     digitsBusy: () => drive.pickerOpen, // number keys = equipment hotkeys unless the taxi picker is up
   });
   host.provide("wheels", wheels);
-  // (pee) E "Pee" + steam / yellow snow / wire pose: src/player/pee.ts (after wheels: chains net.emoteBits)
-  const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state, avatar, interiors, push: (c) => commands.push(c), wheels, toast: (text) => hud.toast({ text, kind: "info" }) }); // (pee) avatar: pee dance; push: contest / lamp post; (pee wheel) Y wheel entry
-  // (coat) narikka: hand in / collect the jacket at a club's coat check (src/player/coatCheck.ts, sim/coat.ts)
-  const coat = new CoatGlue({ interiors, net, hudRoot: hud.root, getState: () => state, push: (c) => commands.push(c), avatarLook: () => (avatar as unknown as { look?: Look }).look });
+  // the police wrap the emote hooks pee wrapped
+  host.require("pee");
   police.attach({ commands, avatar, net, drive }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals; (policeintel) drive: the horn is heard
   host.provide("police", police);
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
@@ -1194,8 +1191,6 @@ async function main(): Promise<void> {
     host.frame("beforeNet", frameInfo);
     net.update(dt, state, camera, clock);
     join?.frame(paused ? 0 : dt, pos, p.yaw, avatar); // (join) torches / sparklers in hands (after the remote players were posed)
-    pee.update(paused ? 0 : dt, state); // (pee)
-    coat.update(paused ? 0 : dt); // (coat) narikka: jacketless look, wire bit, jackets on the rack, ticket / freezing HUD
     host.frame("afterRemotes", frameInfo);
     conga.update(paused ? 0 : dt, state); // (conga) before the interior figures are posed
     if (!state.interior) world.venueWindows.update(camera, hourOfDay(state), net.remotes.map.values(), (id) => interiors.layout(id));
@@ -1235,7 +1230,7 @@ async function main(): Promise<void> {
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviSnow = snowball; // (snowball) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviKnock = footKnock; // (knock) debug / tests
   if (import.meta.env.DEV || location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviClock = worldClock; // (clock) debug: __leviClock.debugOffsetMs fast-forwards the world
-  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, pee, coat, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
+  const levi = import.meta.env.DEV || location.search.includes("debug") ? { get state() { return state; }, commands, world, npcs, renderer, avatar, rig, camera, scene, drive, interiors, carry, impacts, events, crime, wheels, phone, bear, moose, forest, hunt, minigames, social, shotski, conga, xc, tours, ride, sled: sledHill, loot } as Record<string, unknown> : null; // (sled) (ride) (tours) (xc) (minigames) (shotski) (conga) // (moose)
   if (levi) (window as unknown as Record<string, unknown>).__levi = levi;
   host.finish(levi);
   // (hd) photoreal village-square slice: code-split, only fetched with ?hd (src/hd/README.md)

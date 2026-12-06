@@ -266,9 +266,11 @@ export class TabWheel {
     this.w.move(dx, dy);
   }
 
+  /** A click with a locked pointer: use the highlight, or close with nothing highlighted. */
   click(): void {
     const sel = this.w.selected;
     if (sel >= 0) this.commit(sel);
+    else this.close();
   }
 
   /** A right click: the other tab. */

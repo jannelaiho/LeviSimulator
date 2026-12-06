@@ -119,12 +119,7 @@ export class NpcSystem {
     this.batch.sinkAt = fn;
   }
 
-  constructor(
-    scene: THREE.Scene,
-    private world: World,
-    overlayParent: HTMLElement,
-    seed = 1,
-  ) {
+  constructor(scene: THREE.Scene, world: World, overlayParent: HTMLElement, seed = 1) {
     this.root.name = "npcs";
     this.puffs = new SnowPuffs(scene, (x, z) => world.heightAt(x, z));
     this.peds = new Pedestrians(world, seed * 101);

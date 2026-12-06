@@ -147,7 +147,6 @@ export class BarFight implements IndoorBrawl {
   private time = 0;
   private dt = 0;
   private s: SimState | null = null;
-  private yelled = false;
   private pFall: FallAnim | null = null;
   private pPrevDown = 0;
   private flying: Flying[] = [];
@@ -248,7 +247,6 @@ export class BarFight implements IndoorBrawl {
     this.guilty = ""; // (barfix)
     this.warned.clear(); // (barfix)
     this.lastHurt = -99;
-    this.yelled = false;
     this.pFall = null;
     this.grabbed.clear();
     for (const f of this.flying) f.mesh.removeFromParent();
@@ -528,7 +526,6 @@ export class BarFight implements IndoorBrawl {
     this.fightT = 0;
     this.quietT = 0;
     this.guilty = ""; // (barfix) set by the caller when it was the player's doing
-    this.yelled = false;
     const it = this.s?.interior;
     if (!it) return;
     let cheerer: IBody | null = null;

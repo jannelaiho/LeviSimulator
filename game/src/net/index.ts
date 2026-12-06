@@ -101,7 +101,6 @@ export class Net {
   private everOnline = false;
   private offlineToasted = false;
   private hudT = 0;
-  private bubblePos = new THREE.Vector3();
   /** Extra F.* bits while inside an interior (dance / sing / ...), provided by src/interiors. */
   interiorFlags?: () => number;
   /** Emote bits for WireState.flags (src/player/wheels.ts), indoors and out. */

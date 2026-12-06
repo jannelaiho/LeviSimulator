@@ -203,7 +203,6 @@ export class QuestSystem {
   private camPos = new THREE.Vector3();
   private hudT = 0;
   private time = 0;
-  private dlgGiver: GiverId | null = null;
   // per-frame observation baselines
   private last = {
     x: 0,
@@ -683,7 +682,6 @@ export class QuestSystem {
     entries.push({ kind: "action", id: "bye", label: "Bye!" });
     const hello = gv.hello[Math.floor(Math.random() * gv.hello.length)];
     const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
-    this.dlgGiver = id;
     this.o.dialog.open(gv.label, offers ? "quests · pick one to hear more" : "nothing new right now", entries, `${gv.name}: ${offers ? hello : gv.idle}`, (e) =>
       this.pick(e),
     );

@@ -208,7 +208,7 @@ export class HillView {
   private floodHead: THREE.MeshBasicMaterial;
   private time = 0;
 
-  constructor(private world: World) {
+  constructor(world: World) {
     this.group.name = "sledhill";
     const h = (x: number, z: number) => world.heightAt(x, z);
     const at = (s: number, u: number) => {

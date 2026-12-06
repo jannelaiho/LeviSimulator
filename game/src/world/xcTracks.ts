@@ -63,7 +63,7 @@ export class XcTracks {
   readonly solids: number[] = [];
 
   constructor(
-    private hf: Heightfield,
+    hf: Heightfield,
     f: WorldFeatures,
     glow: GlowMap,
     lights: LightSource[],

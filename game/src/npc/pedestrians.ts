@@ -1084,7 +1084,6 @@ export class Pedestrians {
   /** (conga) someone joined / dropped out of the player's line (speech lines live in the glue) */
   onConga: ((ev: "join" | "leave", b: Body, why: "joined" | "far" | "stop") => void) | null = null;
   private pcTail = { x: 0, z: 0, d: 0, leader: null as unknown };
-  private pcTmp = [0, 0, 0];
 
   /** (conga) start / stop the player's own conga line (stop: everybody drops out and wanders off). */
   leadConga(on: boolean): void {
@@ -1455,13 +1454,6 @@ export class Pedestrians {
   }
 
   // ------------------------------------------------------------ (npcsit) sitting
-  /** the one friend walking with p (a pair), null when alone; undefined-ish groups (3+) never sit: returns p itself */
-  private pairOf(p: Ped): Ped | null {
-    const f = p.friends;
-    if (!f) return null;
-    if (f.length !== 2) return p; // consider() rejects a partner that does not follow p
-    return (f[0] === p ? f[1] : f[0]) as Ped;
-  }
   /** debug / tests (window.__levi.npcs.pedestrians): n walkers near the player go and sit */
   sitNear(n: number, r = 40): number {
     return this.lastCtx ? this.sit.goNear(this.lastCtx, this.peds, n, r) : 0;

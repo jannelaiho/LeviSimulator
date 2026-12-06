@@ -503,7 +503,7 @@ export class SocialSystem {
 
   private receive(id: number, nick: string, inv: WireInvite): void {
     if ((this.muted.get(id) ?? 0) > now()) return;
-    this.meetup?.invitedBy(id); // (meetup)
+    this.meetup?.invitedBy(nick);
     this.invites = this.invites.filter((q) => q.from !== id);
     this.invites.push({
       from: id,
@@ -527,7 +527,8 @@ export class SocialSystem {
     const label = this.pendingAnswers.get(id);
     if (label === undefined) return;
     this.pendingAnswers.delete(id);
-    if (!ok) this.meetup?.notNow(id); // (meetup) "can't right now": no taxi / beam to them for a while
+    // "can't right now": no taxi / beam to them for a while
+    if (!ok) this.meetup?.notNow(nick);
     this.o.toast(ok ? `${nick} is on the way: ${label}.` : `${nick} can't right now.`, ok ? "good" : "info");
   }
 

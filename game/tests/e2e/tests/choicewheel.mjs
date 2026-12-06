@@ -140,6 +140,15 @@ try {
     await P.keyboard.press("Escape");
     await P.keyboard.press("Escape");
     check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc twice: back to the groups, then away from the counter");
+
+    // ---- going back from Ask the way when there is nobody to go back to (indoors nobody is in front of you)
+    await P.evaluate(() => {
+      const p = window.__levi.state.player;
+      window.__leviSocial.npc.pick("soc:way", { x: p.x + 1, z: p.z, role: "tourist" });
+    });
+    check(!!(await until(P, () => window.__levi.choice.openKey === "soc:way", null, 2000)), "Ask the way opens its wheel");
+    await P.keyboard.press("Escape");
+    check(!!(await until(P, () => !window.__levi.choice.info.open, null, 2000)), "Esc from Ask the way with nobody in front of you closes the wheel");
     checkNoErrors("choicewheel desktop", P);
     await ctx.close();
   }

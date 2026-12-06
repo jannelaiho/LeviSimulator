@@ -422,7 +422,9 @@ try {
     await P.evaluate(() => window.__levi.commands.push({ type: "brawl", cmd: { a: "eject" } }));
     const out = await until(P, () => !window.__levi.state.interior && window.__levi.state.player.mode === "walk", null, 15000);
     check(!!out && said().some((t) => /Thrown out/.test(t)), "the bouncer throws you out");
-    await P.waitForTimeout(3500); // back on your feet
+    // back on your feet: thrown face first into the snow, down for a few seconds (state.brawl.downT)
+    check(!!(await until(P, () => !(window.__levi.state.brawl?.downT > 0), null, 8000)), "back on your feet after being thrown out");
+    await simWait(P, 0.3);
     const again = await enter(bar, /You again\? Ei/);
     check(!again && said().some((t) => /You again\? Ei/.test(t)), "walking straight back in: refused at the door");
     await P.evaluate((id) => {

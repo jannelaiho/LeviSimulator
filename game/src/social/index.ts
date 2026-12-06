@@ -493,6 +493,8 @@ export class SocialSystem {
   /** (meetup) Someone's "meet me here" ping: offer the ride / beam to the spot (only over a plain suggestion). */
   private meetPing(id: number, nick: string, x: number, z: number, label: string): void {
     if (!this.meetup || id === this.o.net.selfId || !this.others || this.blocked || (this.line && this.line.kind !== "sugg")) return;
+    // muted with Shift+K: their pings offer no trip either, as their invites show no line
+    if ((this.muted.get(id) ?? 0) > now()) return;
     const p = this.o.getState().player;
     this.showMeet({ label: nick, follow: 0, who: [id], x, z, interior: "" }, `${nick}: meet me at ${label}, ${km(Math.hypot(x - p.x, z - p.z))}`, "no");
   }

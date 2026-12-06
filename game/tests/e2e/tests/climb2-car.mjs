@@ -5,7 +5,7 @@ import { check, finish, shot } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";
 import { openClimb, findLane } from "../helpers/climb2.mjs";
 
-const { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn } = await openClimb();
+const { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn, wait, fast } = await openClimb();
 const lane = await findLane(A);
 
 // ---- 1/3/5. a sim car (state.drive.vehicles) moved by script along the lane
@@ -35,7 +35,7 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
     q.z = L.z;
     q.yaw = -Math.PI / 2;
   }, lane);
-  await A.waitForTimeout(900);
+  await wait(0.9);
   const pr0 = await prompt();
   const top = await A.evaluate(() => {
     const q = window.__carQ;
@@ -43,11 +43,14 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   });
   const id = await putOn(lane.x, lane.z, top);
   check(id === car.id, `put on the car roof: perched on it (${id})`);
-  await A.waitForTimeout(700);
+  await wait(0.7);
   const pr1 = await prompt();
   console.log(`prompt beside ${JSON.stringify(pr0)} / on the roof ${JSON.stringify(pr1)}`);
   check(!/steal|drive|get in|break in/i.test(pr1), `on its roof E offers no steal / drive (${JSON.stringify(pr1)}; beside: ${JSON.stringify(pr0)})`);
   await shot(A, "ride_roof");
+  // the rides are scripted on the sim step and timed in sim seconds: played at time scale 4 (the prompts above are read
+  // at real time, as the prompt line settles over drawn frames)
+  await fast(4);
 
   // ride: accelerate 0 -> 5 m/s over 2 s, cruise; the player goes along
   await A.evaluate(() => {
@@ -60,7 +63,7 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   const s0 = await pstate();
   const c0 = await A.evaluate(() => ({ x: window.__carQ.x, z: window.__carQ.z }));
   await rec();
-  await A.waitForTimeout(3000);
+  await wait(3);
   const s1 = await pstate();
   const c1 = await A.evaluate(() => ({ x: window.__carQ.x, z: window.__carQ.z }));
   const moved = Math.hypot(c1.x - c0.x, c1.z - c0.z),
@@ -74,13 +77,13 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await A.evaluate(() => {
     window.__ride.brake = true;
   });
-  await A.waitForTimeout(2500);
+  await wait(2.5);
   let r = await stopRec();
   let q = await pstate();
   console.log(`brake: thrown ${r.thrown} air ${r.air} crashed ${r.crashed} now up ${q.up.toFixed(2)} ${q.mode}`);
   check(r.thrown && q.up < 0.4 && !q.perch, `hard braking throws you off (thrown ${r.thrown}, crashed ${r.crashed}, up ${q.up.toFixed(2)})`);
   await setTick(null);
-  await A.waitForTimeout(4000);
+  await wait(4);
 
   // hard turn at speed
   await A.evaluate((L) => {
@@ -96,13 +99,13 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
     q.yaw += R.turn * dt; q.x += -Math.sin(q.yaw) * R.v * dt; q.z += -Math.cos(q.yaw) * R.v * dt;
     q.y = window.__levi.world.heightAt(q.x, q.z);`);
   await rec();
-  await A.waitForTimeout(4000);
+  await wait(4);
   r = await stopRec();
   await setTick(null);
   q = await pstate();
   console.log(`turn: thrown ${r.thrown} crashed ${r.crashed} up ${q.up.toFixed(2)}`);
   check(r.thrown && !q.perch, `a hard turn at speed throws you off (thrown ${r.thrown})`);
-  await A.waitForTimeout(4000);
+  await wait(4);
 
   // 5. knocked down on the (parked) roof: lie there; shoved off it: a fall from the top
   await A.evaluate((L) => {
@@ -119,13 +122,15 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
     p.fall = null;
     p.vx = p.vz = 0;
   });
-  await A.waitForTimeout(900);
+  await wait(0.9);
   q = await pstate();
   console.log(`down on the roof: ${q.mode} up ${q.up.toFixed(2)}`);
   check(q.mode === "crashed" && q.up > 1.2, `knocked down on the roof you lie up there (up ${q.up.toFixed(2)}), no snap to the ground`);
-  await A.waitForTimeout(6000);
+  await wait(6);
   q = await pstate();
   check(q.mode === "walk" && q.up > 1.2 && q.perch, `gets up on the roof (${q.mode}, up ${q.up.toFixed(2)})`);
+  // the fall is sampled every 60 ms of wall time below: real time again
+  await fast(1);
   await rec();
   await A.evaluate(() => {
     const p = window.__levi.state.player;
@@ -140,7 +145,7 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
     ys.push((await pstate()).up.toFixed(2));
     await A.waitForTimeout(60);
   }
-  await A.waitForTimeout(800);
+  await wait(0.8);
   r = await stopRec();
   q = await pstate();
   console.log(`shoved off: up over time ${ys} now ${q.mode} up ${q.up.toFixed(2)}`);

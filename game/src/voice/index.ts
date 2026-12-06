@@ -39,7 +39,7 @@ import {
 import { mountVoiceUi, type VoiceUi } from "./ui";
 import { voiceApi } from "./flag";
 import { CallManager, type PhoneLike } from "./calls"; // (call)
-import { SPEAK_LEVEL } from "./speaking";
+import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
 
 export type VoiceMode = "ptt" | "open" | "listen";
@@ -155,7 +155,7 @@ export class VoiceSystem {
   private micAn: AnalyserNode | null = null;
   private micSrc: MediaStreamAudioSourceNode | null = null;
   private micBuf: Float32Array<ArrayBuffer> | null = null;
-  private gateOpen = 0;
+  private readonly gate = newOnsetState();
   private ptt = false;
   /** (voice2) players who have a microphone open (only pairs with at least one talker connect) */
   readonly talkers = new Set<number>();
@@ -552,11 +552,8 @@ export class VoiceSystem {
       talk = true; // (meetroom) open mic in the room
     else if (this.mic && this.settings.mode !== "listen") {
       if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
-      else {
-        const rms = this.micAn && this.micBuf ? rmsSelf : 1; // (meetroom) measured once above
-        if (rms > this.settings.gate) this.gateOpen = now;
-        talk = now - this.gateOpen < 450 || this.ptt || this.touchTalk;
-      }
+      else if (this.micAn && this.micBuf) talk = openMicStep(this.gate, rmsSelf, this.settings.gate, this.ptt || this.touchTalk, now);
+      else talk = true; // no level to gate on: the open mic stays open
     }
     this.talkingNow = talk;
     // (call) per connection: a live call partner hears the open mic (unless muted on the call); others only while talking

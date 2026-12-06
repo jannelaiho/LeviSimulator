@@ -1,5 +1,6 @@
 // Node unit checks for src/voice/speaking.ts (no browser): when a heard voice counts as speaking, so the mark
-// over a player's name tag shows for speech, holds between words and does not flash for a click.
+// over a player's name tag shows for speech, holds between words and does not flash for a click; and when the
+// open microphone sends, so a key click picked up by the microphone neither shows "Mic live" nor reaches anyone.
 //   node tests/voicespeak-unit.mjs        Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
   newSpeakState,
@@ -11,6 +12,9 @@ import {
   SPEAK_ARC3_LEVEL,
   SPEAK_ARC_STEP_MS,
   SPEAK_GAP_MS,
+  SEND_HOLD_MS,
+  newOnsetState,
+  openMicStep,
 } from "../src/voice/speaking.ts";
 
 let bad = 0;
@@ -181,6 +185,53 @@ const VOICE = 0.05;
   // once on, a pause longer than the gap but shorter than the hold keeps it on
   const rp = run(newSpeakState(), (t) => (t < 300 || (t >= 500 && t < 800) ? VOICE : 0), 0, 800);
   ok(rp.flips === 1, "once speaking, a 200 ms pause does not restart the attack");
+}
+
+{
+  // the open-mic send gate, at the default threshold
+  const GATE = 0.02;
+  /** frames from t0 to t1 at `step` ms; returns the times the gate was open */
+  const gateRun = (s, levelAt, t0, t1, step) => {
+    const open = [];
+    for (let t = t0; t < t1; t += step) if (openMicStep(s, levelAt(t), GATE, false, t)) open.push(t);
+    return open;
+  };
+  const clicks = (starts, len) => (t) => (starts.some((a) => t >= a && t < a + len) ? 0.4 : 0);
+  for (const step of [8, 1000 / 60]) {
+    const f = step.toFixed(1);
+    ok(gateRun(newOnsetState(), clicks([0], 16), 0, 1500, step).length === 0, `send gate: one 16 ms key click does not open it (${f} ms frames)`);
+    ok(gateRun(newOnsetState(), clicks([0, 80], 16), 0, 1500, step).length === 0, `send gate: two clicks 80 ms apart do not open it (${f} ms frames)`);
+  }
+  for (const step of [1000 / 60, 1000 / 15]) {
+    const open = gateRun(newOnsetState(), () => 0.05, 0, 600, step);
+    // the first frame at which the voice has run for the attack: 66.7 ms at both 60 and 15 fps
+    ok(
+      open.length > 0 && open[0] >= SPEAK_ATTACK_MS && open[0] <= SPEAK_ATTACK_MS + 7,
+      `send gate: continuous speech opens at ${open[0]?.toFixed(1)} ms (${step.toFixed(1)} ms frames)`,
+    );
+  }
+  {
+    const step = 1000 / 60;
+    const lvl = (t) => (t < 400 || (t >= 700 && t < 1000) ? 0.05 : 0);
+    const s = newOnsetState();
+    const open = gateRun(s, lvl, 0, 1000, step);
+    const unbroken = open.every((t, i) => i === 0 || t - open[i - 1] < step + 0.5);
+    ok(
+      open.length > 0 && unbroken && open.some((t) => t > 400 && t < 700),
+      `send gate: stays open through a 300 ms pause (open from ${open[0]?.toFixed(0)} ms, unbroken)`,
+    );
+    const after = gateRun(s, () => 0, 1000, 1000 + SEND_HOLD_MS + 50, step);
+    const last = after.at(-1) ?? 0;
+    ok(
+      last - 1000 >= SEND_HOLD_MS - 20 && last - 1000 < SEND_HOLD_MS,
+      `send gate: closes ${SEND_HOLD_MS} ms after the last word (last open ${(last - 1000).toFixed(0)} ms after)`,
+    );
+  }
+  {
+    const s = newOnsetState();
+    ok(openMicStep(s, 0, GATE, true, 0), "send gate: held talk opens it on the first frame, in silence");
+    ok(!openMicStep(s, 0, GATE, false, 16), "send gate: let go in silence, it closes at once");
+  }
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

@@ -23,7 +23,7 @@ import type { EventSystem } from "../events";
 import { Actors, type Actor } from "../events/actors";
 import { eventMarkers } from "../events/markers";
 import { doorFront } from "../events/places";
-import { livePos } from "../events/rules";
+import { livePos, STAR_AWAY } from "../events/rules";
 import { audio } from "../audio";
 import { PRIORITY, registerAction } from "../player/actions";
 import { Coop, type CoopNet } from "./coop";
@@ -529,7 +529,9 @@ export class QuestSystem {
     c.celebPos = null;
     if (h && s.time >= h.start && s.time < h.end) {
       const pos = livePos(this.o.events.places, h, s.time);
-      c.celebPos = { x: pos[0], z: pos[1] };
+      // where this client draws the celebrity; none while its crowd is not drawn yet
+      const at = this.o.events.rules.starAt(h, pos);
+      if (at !== STAR_AWAY) c.celebPos = { x: pos[0], z: pos[1] };
     }
     Object.assign(L, { x: p.x, z: p.z, mode: p.mode, today, pday, plunge, contest, money: s.stats.money, selfies, blackout: !!s.blackout });
 

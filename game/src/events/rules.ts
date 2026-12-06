@@ -192,6 +192,7 @@ const outdoors = (s: SimState) => !s.interior && s.player.mode !== "inside" && !
 const dayOfTime = (t: number) => Math.floor(t / 1440) + 1;
 
 const o4 = [0, 0, 0, 0];
+const o4b = [0, 0, 0, 0];
 
 /** Torch descent: lead skier distance along the path. */
 export const torchS = (P: Places, h: Happening, now: number) => clamp((now - h.start) / ((h.end - h.start) * 0.75), 0, 1) * P.torch.path.total;
@@ -204,11 +205,21 @@ export const RACE_BETS = 20,
 export function polttaritAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
   return barMember(P.barWalk, STAG, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
 }
-/** Member i of a celebrity sighting (0 = the celebrity, then the fans), as polttaritAt. Starts at the bar the
- * straight-line round started at. */
-export function entourageAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
-  return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
+/**
+ * Member i of a celebrity sighting (0 = the celebrity, then the fans), as polttaritAt. Starts at the bar the
+ * straight-line round started at. `lag`: minutes behind the shared clock (a client's crowd walking in from out of
+ * sight, EventSystem.celeb); a lag at the start puts them on the road into the first bar.
+ */
+export function entourageAt(P: Places, h: Happening, now: number, i: number, out: number[], lag = 0): number[] {
+  return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start) - lag, i, out);
 }
+
+/** Where this client draws a celebrity: STAR_FAR = not drawn, too far away to be; STAR_AWAY = near but not drawn
+ * (yet); STAR_COMING = drawn, still walking in or catching up with the shared clock; STAR_HERE = drawn in place. */
+export const STAR_FAR = -1,
+  STAR_AWAY = 0,
+  STAR_COMING = 1,
+  STAR_HERE = 2;
 const o6 = [0, 0, 0, 0, 0, 0];
 
 /** Live position of a happening (moving ones follow their route). */
@@ -242,7 +253,19 @@ export class Rules {
   /** wall clock in seconds (derby heats are synced on it, like the arena band's setlist) */
   clock: () => number = () => Date.now() / 1000;
 
+  /**
+   * Set by EventSystem: whether and where (out[0], out[1]) this client draws sighting h's celebrity (STAR_*). The
+   * selfie is offered only at a drawn celebrity, and the sighting's toast waits until it is in place. Without a
+   * renderer it is where the shared clock puts it.
+   */
+  starAt: (h: Happening, out: number[]) => number = () => STAR_FAR;
+
   constructor(readonly P: Places) {}
+
+  /** livePos for this round's places (debug handle and tests: __levi.events.rules.at(h, t)). */
+  at(h: Happening, now: number): number[] {
+    return livePos(this.P, h, now, [0, 0, 0, 0]);
+  }
 
   /**
    * (clock) Online: world day − trip day (set every frame by main.ts from WorldClock.dayShift; 0 offline). The plan
@@ -340,7 +363,7 @@ export class Rules {
         this.toast(s, `📣 ${mmToClock(h.start)} ${h.title}${h.title.includes(h.place.replace(/^(at|on|in) /, "")) ? "" : " " + h.place} — ${h.blurb}`);
       if (now < h.start || now >= h.end + 3) continue;
       const live = now < h.end;
-      if (live && this.once(hs, h.id + ":s") && !jump) this.startToast(s, h);
+      if (live && (h.kind !== "celeb" || this.starShown(h)) && this.once(hs, h.id + ":s") && !jump) this.startToast(s, h);
       const pos = livePos(this.P, h, now, o4);
       const close = (r: number) => out && near(s, pos[0], pos[1], r);
       const prog = (now - h.start) / (h.end - h.start);
@@ -430,6 +453,12 @@ export class Rules {
       const d = dayOfTime(now) + this.shift; // (clock) ids carry the (world) plan day
       hs.done = hs.done.filter((k) => Number(k.split(":")[0]) >= d - 1);
     }
+  }
+
+  /** A sighting's toast ("a crowd is forming") waits until this client shows the crowd in place, or cannot see it. */
+  private starShown(h: Happening): boolean {
+    const c = this.starAt(h, o4b);
+    return c === STAR_FAR || c === STAR_HERE;
   }
 
   private startToast(s: S, h: Happening): void {
@@ -1029,9 +1058,14 @@ export class Rules {
           if (near(s, pos[0], pos[1], 7) && (!hs.dares || hs.dares.id !== h.id || (hs.dares.cd <= 0 && hs.dares.n < 4)))
             return { label: "Take the polttarit dare", h };
           break;
-        case "celeb":
-          if (near(s, pos[0], pos[1], 6) && !hs.done.includes(h.id + ":selfie")) return { label: `Selfie with ${celebOf(seedDay(h)).name}`, h };
+        case "celeb": {
+          // only at the celebrity this client draws (never at an empty bar while the crowd is still walking in)
+          const c = this.starAt(h, o4b);
+          if (c === STAR_AWAY) break;
+          const q = c === STAR_FAR ? pos : o4b;
+          if (near(s, q[0], q[1], 6) && !hs.done.includes(h.id + ":selfie")) return { label: `Selfie with ${celebOf(seedDay(h)).name}`, h };
           break;
+        }
       }
     }
     return null;

@@ -17,7 +17,7 @@ export const HOTEL_BLOCK_TEXT: Record<HotelBlock, string> = {
   busy: "not right now",
 };
 
-/** null = the trip may start at the hotel. */
+/** null = the trip may start at the hotel. A blackout needs no check: a loaded save never has one. */
 export function hotelStartBlock(s: SimState): HotelBlock | null {
   const d = s.drive;
   const w = (s as SimState & { wanted?: unknown }).wanted ? wantedOf(s) : null;
@@ -25,6 +25,6 @@ export function hotelStartBlock(s: SimState): HotelBlock | null {
   const mode = s.player.mode;
   if (mode === "drive" || mode === "lift" || (d && (d.current >= 0 || d.ride))) return "vehicle";
   if (d?.skis || carriedOf(s)) return "stolen";
-  if (mode === "crashed" || s.brawl?.putka || s.shotski?.run || s.blackout) return "busy";
+  if (mode === "crashed" || s.brawl?.putka || s.shotski?.run) return "busy";
   return null;
 }

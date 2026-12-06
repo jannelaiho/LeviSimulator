@@ -913,7 +913,7 @@ export class QuestSystem {
       const show = !!mark && !indoors && !hidden && !markerCtx.hide && dc < 300 && ga > 0.01;
       g.sprite.visible = show;
       g.sprite.material.opacity = ga;
-      g.sprite.material.depthTest = mkm === "all" ? false : true;
+      g.sprite.material.depthTest = mkm !== "all";
       if (show) {
         if (g.mark !== mark) {
           g.mark = mark;

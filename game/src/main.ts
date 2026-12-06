@@ -284,7 +284,11 @@ async function main(): Promise<void> {
     }
     // the title's hotel entry: a saved trip goes on from the hotel's door, where a new one starts
     hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
-    if (hotelStart) commands.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: spawnYaw() });
+    if (hotelStart) {
+      commands.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: spawnYaw() });
+      // a full tick owed: the next frame steps the sim (and lands the move) before the camera first follows the player
+      acc = TICK;
+    }
     rig.yaw = hotelStart ? spawnYaw() : state.player.yaw;
     rig.snap();
     title.hide();

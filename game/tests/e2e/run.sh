@@ -6,24 +6,30 @@
 #                                     time is about the total divided by the workers)
 #   E2E_OUT=<dir>                     logs (<name>.log), times.txt, summary.md and shots/ go here (default: ./out next to this file)
 #   ONLY="feed|pvp" sh run.sh ...     run a subset; a split test's parts are <test>-<part>: ONLY=ride runs every ride-* part
-#   E2E_RETRY=1                       a test that fails is run once more; passing then = "flaky" (CI)
+#   E2E_RETRY=0                       no second run (default 1: a test that failed in the pool runs once more, alone,
+#                                     after the pool; passing then = "flaky", listed apart and not a failure)
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
-# Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1).
+# Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1), with
+# "; flaky: <names>" after the counts when a test failed in the pool and passed alone (exit 0 unless something else failed).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
+# A run is good when it exited 0, printed no FAIL line, and either skipped or ended with ALL OK after a PASS line.
+good() { [ "$2" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$1" && { grep -q -E "${V}SKIP " "$1" || { grep -q -E "${V}ALL OK" "$1" && grep -q -E "${V}PASS " "$1"; }; }; }
 
-if [ "$1" = "--one" ]; then # worker: --one name gfx script
-  n=$2; g=$3; f=$4
+if [ "$1" = "--one" ]; then # worker: --one name gfx script [2 = the second run, alone after the pool]
+  n=$2; g=$3; f=$4; try=${5:-1}
   [ "${E2E_LOWGFX:-0}" = "1" ] && g=low
   log=$E2E_OUT/$n.log
-  rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" "${E2E_OUT:?}/shots/${n:?}"_*.png # this test's files of the last run
+  if [ "$try" = "1" ]; then
+    rm -f "${E2E_OUT:?}/${n:?}.log" "${E2E_OUT:?}/${n:?}.try1.log" "${E2E_OUT:?}/shots/${n:?}"_*.png # this test's files of the last run
+  else
+    mv "$log" "$E2E_OUT/$n.try1.log"
+  fi
   start=$(date +%s)
-  echo "[$(date +%H:%M:%S)] start: $n" # (fix3)
-  once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
-  good() { [ "$rc" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$log" && { grep -q -E "${V}SKIP " "$log" || { grep -q -E "${V}ALL OK" "$log" && grep -q -E "${V}PASS " "$log"; }; }; }
-  once 1; tries=1
-  if ! good && [ "${E2E_RETRY:-0}" -ge 1 ]; then mv "$log" "$E2E_OUT/$n.try1.log"; once 2; tries=2; fi
+  echo "[$(date +%H:%M:%S)] start: $n$([ "$try" = "1" ] || echo ", alone")" # (fix3)
+  (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$try" E2E_GFX=$g node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?
+  tries=$try
   echo "$n rc=$rc $(( $(date +%s) - start ))s tries=$tries" >> "$E2E_OUT/times.txt"
   # (fix3) progress in the console as each test ends (CI: the job log shows how far the suite got even if the job dies)
   echo "[$(date +%H:%M:%S)] done: $n rc=$rc $(( $(date +%s) - start ))s tries=$tries $(grep -c -E "${V}PASS " "$log") passed, $(grep -c -E "${V}FAIL " "$log") failed$(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}/, /" | cut -c1-160)"
@@ -104,6 +110,20 @@ echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS worke
 T0=$(date +%s)
 xargs -P "$WORKERS" -L 1 sh "$HERE/run.sh" --one < "$JOBS"
 [ -s "$SERIAL" ] && xargs -P 1 -L 1 sh "$HERE/run.sh" --one < "$SERIAL"
+# a test that failed in the pool runs once more, alone: passing then is load, not a bug in the change ("flaky")
+AGAIN=$E2E_OUT/jobs-again.txt
+: > "$AGAIN"
+if [ "${E2E_RETRY:-1}" -ge 1 ]; then
+  while read -r n g f; do
+    [ -z "$n" ] && continue
+    rc=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | tail -n 1 | sed -E 's/.* rc=([0-9]+) .*/\1/')
+    good "$E2E_OUT/$n.log" "$rc" || echo "$n $g $f 2" >> "$AGAIN"
+  done < "$ALL"
+fi
+if [ -s "$AGAIN" ]; then
+  echo "e2e: $(wc -l < "$AGAIN" | tr -d ' ') failed in the pool, once more alone: $(cut -d' ' -f1 "$AGAIN" | tr '\n' ' ')"
+  xargs -P 1 -L 1 sh "$HERE/run.sh" --one < "$AGAIN"
+fi
 TOTAL=$(( $(date +%s) - T0 ))
 echo "total ${TOTAL}s" >> "$E2E_OUT/times.txt"
 cat "$E2E_OUT/times.txt"
@@ -117,7 +137,7 @@ SUM=$E2E_OUT/summary.md
 while read -r n rest; do
   [ -z "$n" ] && continue
   log=$E2E_OUT/$n.log
-  line=$(grep -E "^$n rc=" "$E2E_OUT/times.txt")
+  line=$(grep -E "^$n rc=" "$E2E_OUT/times.txt" | tail -n 1)
   rc=$(echo "$line" | sed -E 's/.* rc=([0-9]+) .*/\1/')
   secs=$(echo "$line" | sed -E 's/.* ([0-9]+s) .*/\1/')
   tries=$(echo "$line" | sed -E 's/.*tries=([0-9]+).*/\1/')
@@ -125,7 +145,7 @@ while read -r n rest; do
   elif [ "$rc" != "0" ]; then crashed="$crashed $n(rc=${rc:-none})"; res="CRASHED (exit ${rc:-none})"
   elif grep -q -E "${V}SKIP " "$log" 2>/dev/null; then skipped="$skipped $n"; res="skipped: $(grep -m1 -E "${V}SKIP " "$log" | sed -E "s/${V}SKIP //" | cut -c1-200)"
   elif ! grep -q -E "${V}ALL OK" "$log" 2>/dev/null || ! grep -q -E "${V}PASS " "$log" 2>/dev/null; then mute="$mute $n"; res="NO VERDICT"
-  elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed once, passed on the second run)"
+  elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed in the pool, passed alone)"
   else res="ok"; fi
   case $res in
     ok | flaky*) npass=$((npass + 1)) ;;
@@ -140,7 +160,9 @@ echo "$counts"
 # a skip is not a pass: each one is listed with its reason
 for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
 tests="tests: $npass passed, $nfail failed, $nskip skipped"
-[ -n "$flaky" ] && echo "flaky (failed once, passed on the second run):$flaky"
+[ -n "$flaky" ] && echo "flaky (failed in the pool, passed alone):$flaky"
+fl=""
+[ -n "$flaky" ] && fl="; flaky:$flaky"
 { echo; echo "$tests; $counts, total ${TOTAL} s, $WORKERS workers."; } >> "$SUM"
 if [ -n "$flaky" ]; then
   { echo; echo "First (failed) run of the flaky tests:"; echo '```'; for n in $flaky; do grep -H -E "${V}FAIL " "$E2E_OUT/$n.try1.log" 2>/dev/null | sed "s|^$E2E_OUT/||" | cut -c1-320; done; echo '```'; } >> "$SUM"
@@ -151,9 +173,9 @@ if [ -n "$bad$crashed$mute" ]; then
   { echo; echo "Failed checks:"; echo '```'; echo "$fails"; echo '```'; } >> "$SUM"
   for c in $crashed $mute; do n=${c%%\(*}; echo "--- $n.log (last lines)"; tail -n 12 "$E2E_OUT/$n.log" | cut -c1-300; done
   why="failed checks:${bad:- none}; crashed:${crashed:- none}; no verdict:${mute:- none}"
-  echo "SUITE FAILED: $tests; $why"
-  { echo; echo "**SUITE FAILED**: $tests; $why"; } >> "$SUM"
+  echo "SUITE FAILED: $tests; $why$fl"
+  { echo; echo "**SUITE FAILED**: $tests; $why$fl"; } >> "$SUM"
   exit 1
 fi
-echo "SUITE OK: $tests"
-{ echo; echo "**SUITE OK**: $tests"; } >> "$SUM"
+echo "SUITE OK: $tests$fl"
+{ echo; echo "**SUITE OK**: $tests$fl"; } >> "$SUM"

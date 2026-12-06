@@ -60,7 +60,8 @@ npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 
 `sh tests/e2e/run.sh [BASE] [WORKERS]` is the same thing. It lists the failed checks and each skipped test with
 its reason, and ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` (exit 0) or
-`SUITE FAILED: tests: <n> passed, <n> failed, <n> skipped; …` (exit 1).
+`SUITE FAILED: tests: <n> passed, <n> failed, <n> skipped; …` (exit 1). Tests that failed in the pool and passed when
+run again alone follow as `; flaky: <names>`; they count as passed and do not fail the run (see "Flaky tests").
 
 | Setting | Argument | Environment | Default |
 | --- | --- | --- | --- |
@@ -75,7 +76,7 @@ its reason, and ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` (
 | WebGL on the GPU or in software | | `E2E_RENDER` | `gpu` on macOS, `software` elsewhere |
 | Low graphics for every test | | `E2E_LOWGFX=1` | off (only the logic tests) |
 | No audio device (null sink) | | `E2E_AUDIO=null` | off |
-| Run a failed test once more | | `E2E_RETRY=1` | off |
+| Run a test that failed in the pool once more, alone, after the pool | | `E2E_RETRY` | `1` (`0`: no second run) |
 | Start the shared world at this minute of the day (clock2 only; e.g. `20` = just after midnight) | | `E2E_WORLD_AT` | real world time |
 
 Output: `<out>/<test>.log` per test, `<out>/summary.md` (the table CI shows), `<out>/times.txt` (exit code and seconds per test, total), and
@@ -196,14 +197,16 @@ A test that cannot mean anything on the machine prints `SKIP <reason>` and stops
 its reason and counted as skipped in the summary; it is never counted as a pass.
 
 ```sh
-E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 E2E_RETRY=1 npm run test:e2e -- http://127.0.0.1:8787
+E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 npm run test:e2e -- http://127.0.0.1:8787
 ```
 
 ### Flaky tests
 
-With `E2E_RETRY=1` a test that fails is run once more, on a fresh room. If the second run passes, the summary marks
-the test "flaky", with the checks that failed the first time (its first log is kept as `<test>.try1.log`). A test
-that shows up as flaky more than once is a bug in the test or the game: fix it, do not raise the retry count.
+A test that fails in the pool is run once more, alone, on a fresh room, after the pool has finished (`E2E_RETRY=0`
+turns this off). If the second run passes, the test is listed as `flaky: <names>` at the end of the summary line, and the
+summary shows the checks that failed the first time (its first log is kept as `<test>.try1.log`). A flaky test counts
+as passed and does not fail the run; a test that fails alone too is a real failure. A test that shows up as flaky more
+than once is a bug in the test or the game: fix it, do not raise the retry count.
 
 ## How it works
 
@@ -211,7 +214,7 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
   (`SERIAL` in run.sh: tests that must not overlap others: `feedtags`, which posts to the shared feed) one at a time, then gives the
   verdict: a test passed only if it exited 0, printed no line starting with `FAIL`, at least one `PASS` line, and
   ended with `ALL OK`. One that exited 0 after `SKIP <reason>` is skipped; anything else (a non-zero exit, or exit 0
-  with no verdict) failed.
+  with no verdict) failed in the pool and runs once more alone; its verdict is that second run's.
 - `preload.mjs` is loaded into every test with `node --import`. It gives each test its own multiplayer room
   (`&room=`), makes `page.goto` wait for the response instead of the load event, stamps log lines with the
   elapsed seconds, and stops a test that hangs. Tests marked `low` in the job list (logic tests) also get

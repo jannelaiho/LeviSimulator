@@ -9,7 +9,7 @@ import type { Body } from "../npc/common";
 import type { Pose } from "../npc/rig";
 import { HAND_RING } from "../sim/carry";
 import { handPose, type HandFrame } from "./pose";
-import { ActQueue, canPlay, newAct, vesselOf, type Act, type GateIn } from "./timing";
+import { ActQueue, canPlay, newAct, roomBusy, vesselOf, type Act, type GateIn } from "./timing";
 import { VESSEL, handsToWire, type Vessel } from "./proto";
 import { startNpcHand } from "./npcActs";
 import type { HandCue } from "./cue";
@@ -78,7 +78,7 @@ export class LocalHands {
     g.grounded = p.grounded || p.mode !== "walk";
     g.fighting = f.swing;
     g.down = f.down || !!p.liftDrop;
-    g.busy = this.armsBusy || (p.mode === "inside" && !!this.d.roomAnim());
+    g.busy = this.armsBusy || (p.mode === "inside" && roomBusy(this.d.roomAnim()));
     const next = this.q.step(dt, canPlay(g));
     if (next) this.announce(next);
   }

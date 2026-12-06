@@ -217,8 +217,9 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "after-ski DJ", { outfit: "street" });
   l.point("dj", dj, D / 2 - 2.4, 1.0, "Request a song");
   l.point("dance", dj, D / 2 - 3.6, 1.6, "Dance in ski boots");
+  // the dance floor fills only when the place is packed (after-ski); at lunch the tables have the room
   for (let k = 0; k < 8; k++)
-    l.spot(dj - 1.6 + (k % 4) * 1.05, D / 2 - 3.2 - Math.floor(k / 4) * 1.1, PI + r.range(-0.4, 0.4), "dance", 0.3 + k * 0.08, "après-skier", {
+    l.spot(dj - 1.6 + (k % 4) * 1.05, D / 2 - 3.2 - Math.floor(k / 4) * 1.1, PI + r.range(-0.4, 0.4), "dance", 0.8 + k * 0.025, "après-skier", {
       outfit: "ski",
       dance: k % 3 ? 0 : 5,
     });

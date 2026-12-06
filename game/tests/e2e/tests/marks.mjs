@@ -1,6 +1,7 @@
-// (marks) Interaction marks by the village square: walking up to the Rahaa ATM and the tours kiosk shows a quiet
-// mark over each, the mark fades out once the E prompt is in reach, never more than a handful show, and all of
-// them vanish while the phone is open and come back when it closes. Needs a build with VITE_FLAGS=marks.
+// Interaction marks by the village square: walking up to the Rahaa ATM, the tours kiosk and the SkiBuddy hut shows a
+// quiet mark over each, the mark is gone wherever that thing's E prompt shows (at arm's length for the ATM, from
+// over 5 m for the hut), never more than a handful show, and all of them vanish while the phone is open and come
+// back when it closes. Needs a build with VITE_FLAGS=marks.
 import { chromium } from "playwright";
 import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
 
@@ -20,7 +21,7 @@ try {
       (m) => {
         const L = window.__levi;
         const [sx, sz] = L.events.rules.P.square;
-        const pts = L.marks.points().filter((p) => p.kind === m || p.id === m);
+        const pts = L.marks.points().filter((p) => p.kind === m || p.id.startsWith(m));
         pts.sort((a, b) => Math.hypot(a.x - sx, a.z - sz) - Math.hypot(b.x - sx, b.z - sz));
         return pts[0] ?? null;
       },
@@ -89,6 +90,33 @@ try {
     10000,
   );
   check(!!handed, "within reach of the ATM the prompt shows and its mark has faded out");
+
+  // ---- a far-reach thing: the SkiBuddy hut's prompt shows from over 5 m off its counter, and its mark is gone there
+  const hut = await pointNear("skis:");
+  check(!!hut, `a SkiBuddy hut by the square (${hut?.id})`);
+  /** stand d m out from the hut's centre along its counter's facing, facing the hut */
+  const offHut = (d) =>
+    page.evaluate(
+      ({ p, d }) => {
+        const L = window.__levi;
+        L.commands.push({ type: "teleport", x: p.ax + Math.sin(p.yaw) * d, z: p.az + Math.cos(p.yaw) * d, yaw: p.yaw });
+        L.rig.yaw = p.yaw;
+      },
+      { p: hut, d },
+    );
+  await offHut(15);
+  const hutMark = await markOf(hut.id);
+  check(!!hutMark, `a mark over the hut counter from 15 m (${JSON.stringify(hutMark)})`);
+  // 1.8 m (the counter) + 5 m: inside its 5.2 m reach, far outside the ATM's
+  await offHut(6.8);
+  const hutHanded = await until(
+    page,
+    (id) => /SkiBuddy/.test(document.querySelector(".hud-prompt")?.innerText ?? "") && !window.__levi.marks.list().some((q) => q.id === id),
+    hut.id,
+    10000,
+  );
+  check(!!hutHanded, "5 m from the hut's counter its prompt shows and its mark has faded out");
+  await shot(page, "hut");
   checkNoErrors("marks", page);
 } catch (e) {
   await exception(e);

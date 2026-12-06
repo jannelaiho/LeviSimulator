@@ -419,7 +419,7 @@
     },
     "marks": {
       "script": "marks.mjs",
-      "covers": ["game/src/marks/", "game/src/quests/index.ts"]
+      "covers": ["game/src/marks/", "game/src/quests/index.ts", "game/src/player/reach.ts"]
     }
   }
 }

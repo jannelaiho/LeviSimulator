@@ -104,8 +104,35 @@ try {
   await page.mouse.click(640, 360);
   check(!!(await until(page, () => !document.querySelector(".overlay.help.show"), null, 3000)), "a click closes Help");
 
-  // ---- a click outside closes it, a click inside does not
+  // ---- with the panel open: a slider moved, a box ticked and a choice picked with the mouse give the keys back
   await page.click(".snd-btn");
+  const slider = await page.$(".snd-panel [data-k=master]").then((h) => h.boundingBox());
+  await page.mouse.move(slider.x + slider.width / 2, slider.y + slider.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(slider.x + slider.width / 2 - 20, slider.y + slider.height / 2, { steps: 4 });
+  await page.mouse.up();
+  check(!(await focusInPanel()), "a slider dragged with the mouse lets go of the focus");
+  // Mute twice: ticked and back, so the test leaves the sound as it found it
+  await page.click(".snd-panel [data-k=muted]");
+  await page.click(".snd-panel [data-k=muted]");
+  check(!(await focusInPanel()), "a box ticked with the mouse lets go of the focus");
+  const select = ".snd-panel .extra label:not(.gfx-q) > select";
+  await page.click(select);
+  const other = await page.$eval(select, (s) => [...s.options].find((o) => !o.selected).value);
+  await page.selectOption(select, other);
+  check(!(await focusInPanel()), "a choice picked with the mouse lets go of the focus");
+  const from = await page.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z }));
+  await page.keyboard.down("KeyW");
+  const walked = await until(page, (f) => Math.hypot(window.__levi.state.player.x - f.x, window.__levi.state.player.z - f.z) > 0.5, from, 5000);
+  await page.keyboard.up("KeyW");
+  check(!!walked && (await open()), "W walks with the panel still open after using its controls");
+  // a slider moved with the arrow keys keeps the focus, so the next arrow press goes on adjusting it
+  await page.focus(".snd-panel [data-k=master]");
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("ArrowLeft");
+  check(await page.evaluate(() => document.activeElement?.dataset.k === "master"), "a slider moved with the arrow keys keeps the focus");
+
+  // ---- a click outside closes it, a click inside does not
   await page.click(".snd-panel h4");
   check(await open(), "a click inside the panel leaves it open");
   await page.mouse.click(640, 200);

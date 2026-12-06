@@ -9,7 +9,7 @@
 // the ribbons, world-space noise (the terrain detail texture) and a small "street wear" map built here once at
 // load from world data only (features, doors, bus stops), the same on every client. The maths is in streetWear.ts.
 //
-//   wear map RGBA (1024², 1.56 m/texel over the village):
+//   wear map RGBA (1024², 1.56 m/texel over the village; 512² on Low):
 //     R  extra wear: junctions, braking zones before them, bus-stop bays
 //     G  zebra crossing field (nested rectangles -> thresholded in the shader for crisp-ish edges)
 //     B  wet / melted: heated venue doors, bus bays
@@ -23,6 +23,7 @@ import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { quality } from "../render/quality";
+import { LOW_END } from "../ui/device";
 import { weather } from "../render/weather";
 import { wx } from "../weather/state";
 import { STREETS_ENABLED } from "../flags";
@@ -30,6 +31,7 @@ import {
   VILLAGE_X,
   VILLAGE_Z,
   WEAR_RES,
+  WEAR_RES_LOW,
   WEAR_SIZE,
   WEAR_X0,
   WEAR_Z0,
@@ -71,7 +73,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   const t0 = performance.now();
   const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
   if (!STREETS_ENABLED || typeof document === "undefined") return stats;
-  const RES = WEAR_RES;
+  // Low graphics gets a quarter of the texture memory; the tier is read once, at load
+  const RES = quality.tier === "low" || LOW_END ? WEAR_RES_LOW : WEAR_RES;
   const s = RES / WEAR_SIZE;
   const X = (x: number) => (x - WEAR_X0) * s,
     Z = (z: number) => (z - WEAR_Z0) * s;

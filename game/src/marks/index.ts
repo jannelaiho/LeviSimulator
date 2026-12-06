@@ -29,8 +29,11 @@ const REBUILD_S = 2;
 const LIFTS_S = 2;
 /** fade rate (1/s) */
 const FADE = 7;
-/** faster than this (m/s) the marks would be noise */
-const FAST_FOOT = 4;
+/**
+ * Faster than this (m/s) the marks would be noise, whatever carries you: skis, a reindeer or a tour sled (those
+ * keep mode "walk" and set the speed), or a sprint (7.8 m/s). A walk is 3 m/s. At the wheel nothing is usable.
+ */
+const FAST = 5.5;
 const FAST_CAR = 3;
 /** with this much cash an ATM is no help (drawn dimmer) */
 const CASH_ENOUGH = 60;
@@ -197,8 +200,7 @@ export class Marks {
     if (s.blackout) return "blackout";
     const p = s.player;
     if (p.mode === "lift" || p.mode === "crashed") return "riding";
-    if (p.mode === "drive" && Math.abs(p.speed) > FAST_CAR) return "fast";
-    if (p.mode === "ski" && p.speed > FAST_FOOT) return "fast";
+    if (Math.abs(p.speed) > (p.mode === "drive" ? FAST_CAR : FAST)) return "fast";
     return "";
   }
 

@@ -1,12 +1,13 @@
-// (streets) Worn winter street surfaces: packed, polished grey-brown snow with darker wheel tracks that wear
-// through to dark asphalt (more on the busy main road, at junctions, in braking zones, at crossings and bus bays),
-// a dirty centre ridge, brown slush at the edges, glazed ice, sand grit ("hiekoitus") on pavements and crossings,
-// faint zebra paint where worn, curving tyre tracks into parking bays, wet dark patches under lamps and by heated
-// venue doors, and manhole covers in a melted ring. Lamp / sky sheen on wet + icy patches (Medium / High only).
+// Worn winter street surfaces: packed, polished grey-brown snow with darker wheel tracks that wear through to
+// damp asphalt in patches (more on the busy main road, at junctions, in braking zones, at crossings and bus bays),
+// a dirty centre ridge, brown slush at the edges, sand grit ("hiekoitus") on pavements and crossings, faint zebra
+// paint where worn, tyre tracks into parking bays, wet patches under lamps and by heated venue doors, manhole covers
+// in a melted ring, and a lamp / sky sheen on wet and icy patches (Medium / High only).
 //
-// One extra layer on the existing road ribbon material (world/roads.ts): no new meshes, draw calls or passes.
-// Inputs: road-space u / v of the ribbons, world-space noise (the terrain detail texture) and a small "street
-// wear" map built here once at load from world data only (features, doors, bus stops): the same on every client.
+// One extra layer on the existing road ribbon material (world/roads.ts): no meshes, draw calls or passes of its
+// own, and it never changes a height (World.heightAt reads the road deck, not this). Inputs: road-space u / v of
+// the ribbons, world-space noise (the terrain detail texture) and a small "street wear" map built here once at
+// load from world data only (features, doors, bus stops), the same on every client. The maths is in streetWear.ts.
 //
 //   wear map RGBA (1024², 1.56 m/texel over the village):
 //     R  extra wear: junctions, braking zones before them, bus-stop bays
@@ -14,8 +15,8 @@
 //     B  wet / melted: heated venue doors, bus bays
 //     A  traffic of the road there (0 = no data -> default by road class)
 //
-// Weather / season (weather/state.ts `wx`, a leaf module) modulates it through uStreetWx: spring / vappu = more
-// bare asphalt, puddles and brown slush; blizzard / fresh powder = whiter with faint tracks; cold = more ice.
+// Weather / season (weather/state.ts `wx`) modulate it through uStreetWx: spring / vappu = more bare asphalt,
+// puddles and brown slush; blizzard / fresh powder = whiter with faint tracks; cold = more ice.
 import * as THREE from "three";
 import type { WorldFeatures } from "../types";
 import type { WorldQueries } from "./queries";
@@ -24,17 +25,24 @@ import { SEATS_DEBUG } from "./seats";
 import { quality } from "../render/quality";
 import { wx } from "../weather/state";
 import { STREETS_ENABLED } from "../flags";
-
-const RES = 1024;
-const SIZE = 1600;
-const X0 = -1500 - SIZE / 2,
-  Z0 = -1900 - SIZE / 2;
-const VILLAGE = { x: -1450, z: -1800 };
+import {
+  VILLAGE_X,
+  VILLAGE_Z,
+  WEAR_RES,
+  WEAR_SIZE,
+  WEAR_X0,
+  WEAR_Z0,
+  brakingLine,
+  inWearBox,
+  roadTraffic,
+  streetWeather,
+  type StreetWeatherIn,
+} from "./streetWear";
 
 export const streetUniforms = {
   uStreetWear: { value: null as THREE.Texture | null },
   /** x0, z0, 1 / size, on */
-  uStreetBox: { value: new THREE.Vector4(X0, Z0, 1 / SIZE, 0) },
+  uStreetBox: { value: new THREE.Vector4(WEAR_X0, WEAR_Z0, 1 / WEAR_SIZE, 0) },
   /** melt (bare + slush), fresh snow, ice, wet */
   uStreetWx: { value: new THREE.Vector4(0, 0, 0.25, 0) },
   /** 0 low (colour only), 1 medium, 2 high */
@@ -46,17 +54,9 @@ let forced: string | null = null;
 let forceChecked = false;
 let snapped = false;
 
-const hashStr = (s: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 10007) / 10007;
-};
-const sstep = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
 export interface StreetStats {
+  /** wear map texels per side */
+  res: number;
   junctions: number;
   crossings: number;
   busBays: number;
@@ -68,12 +68,13 @@ export interface StreetStats {
 /** Build the wear map (once, at load). Deterministic from world data. */
 export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
   const t0 = performance.now();
-  const stats: StreetStats = { junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
+  const stats: StreetStats = { res: 0, junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
   if (!STREETS_ENABLED || typeof document === "undefined") return stats;
-  const s = RES / SIZE;
-  const X = (x: number) => (x - X0) * s,
-    Z = (z: number) => (z - Z0) * s;
-  const inBox = (x: number, z: number, m = 0) => x > X0 - m && x < X0 + SIZE + m && z > Z0 - m && z < Z0 + SIZE + m;
+  const RES = WEAR_RES;
+  const s = RES / WEAR_SIZE;
+  const X = (x: number) => (x - WEAR_X0) * s,
+    Z = (z: number) => (z - WEAR_Z0) * s;
+  const inBox = inWearBox;
   const mk = () => {
     const c = document.createElement("canvas");
     c.width = c.height = RES;
@@ -113,9 +114,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     if (!isRoad(r.kind) || r.points.length < 2) return;
     if (!r.points.some(([x, z]) => inBox(x, z, 20))) return;
     let d = 1e9;
-    for (const [x, z] of r.points) d = Math.min(d, Math.hypot(x - VILLAGE.x, z - VILLAGE.z));
-    const base = r.kind === "main" ? 0.8 : r.kind === "street" ? 0.48 : 0.2;
-    const tr = Math.min(1, Math.max(0.06, base * (1 - 0.45 * sstep(250, 900, d)) + 0.04 * Math.min(deg[i], 5) + (hashStr(r.id) - 0.5) * 0.14));
+    for (const [x, z] of r.points) d = Math.min(d, Math.hypot(x - VILLAGE_X, z - VILLAGE_Z));
+    const tr = roadTraffic(r.kind, d, deg[i], r.id);
     const v = Math.round(255 * tr);
     t.strokeStyle = `rgb(${v},${v},${v})`;
     t.lineWidth = Math.max(1, (r.width + 3) * s);
@@ -139,27 +139,12 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   };
   for (const j of junc) {
     blob(j.x, j.z, j.w + 7, 190, 0);
-    // braking zone: 28 m back along the road from the junction
-    const pts = f.roads[j.owner].points;
-    const seq = j.end ? [...pts].reverse() : pts;
-    let left = 28,
-      px = seq[0][0],
-      pz = seq[0][1];
-    const line: [number, number][] = [[px, pz]];
-    for (let k = 1; k < seq.length && left > 0; k++) {
-      const [qx, qz] = seq[k];
-      const l = Math.hypot(qx - px, qz - pz);
-      const u = Math.min(1, left / Math.max(l, 1e-6));
-      px = px + (qx - px) * u;
-      pz = pz + (qz - pz) * u;
-      line.push([px, pz]);
-      left -= l * u;
-      px = qx;
-      pz = qz;
-      if (u < 1) break;
-    }
+    // braking zone: back along the road from the junction
+    const seq = f.roads[j.owner].points;
+    const line = brakingLine(seq, j.end);
+    const p0 = line[0];
     const [ex, ez] = line[line.length - 1];
-    const g = a.createLinearGradient(X(seq[0][0]), Z(seq[0][1]), X(ex), Z(ez));
+    const g = a.createLinearGradient(X(p0[0]), Z(p0[1]), X(ex), Z(ez));
     g.addColorStop(0, "rgb(120,0,0)");
     g.addColorStop(1, "rgb(0,0,0)");
     a.strokeStyle = g;
@@ -254,9 +239,10 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   streetUniforms.uStreetWear.value = tex;
   streetUniforms.uStreetBox.value.w = 1;
   stats.ms = Math.round(performance.now() - t0);
-  // debug handle (screenshots / tests): where the interesting bits are
-  if (typeof window !== "undefined")
-    (window as unknown as Record<string, unknown>).__leviStreets = {
+  stats.res = RES;
+  // debug handle for screenshots and tests: where the interesting bits are
+  if (typeof window !== "undefined" && (import.meta.env.DEV || location.search.includes("debug")))
+    (globalThis as { __leviStreets?: unknown }).__leviStreets = {
       stats,
       uniforms: streetUniforms,
       crossings: cross,
@@ -267,7 +253,12 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   return stats;
 }
 
-const target = new THREE.Vector4();
+const _target = new THREE.Vector4();
+const _wx: [number, number, number, number] = [0, 0, 0, 0];
+const _in: StreetWeatherIn = { season: "advent", forced: false, slush: 0, ice: 0, powder: 0, kind: null, k: 0, tempC: -12 };
+/** Seconds for the street look to follow a weather change about halfway. */
+const WX_EASE_S = 2;
+
 /** Per frame: weather / season -> uStreetWx (eased), quality tier -> uStreetTier. */
 export function updateStreets(dt = 1 / 60): void {
   if (!STREETS_ENABLED) return;
@@ -278,38 +269,24 @@ export function updateStreets(dt = 1 / 60): void {
   if (forced === "off") streetUniforms.uStreetBox.value.w = 0;
   if (forced === "debug" && streetUniforms.uStreetWear.value) streetUniforms.uStreetBox.value.w = 2;
   streetUniforms.uStreetTier.value = quality.tier === "low" ? 0 : quality.tier === "medium" ? 1 : 2;
-  streetWxTarget(target);
-  const k = snapped ? Math.min(1, dt * 0.5) : 1;
+  _in.season = forced ?? wx.season?.id ?? "advent";
+  _in.forced = forced !== null;
+  _in.slush = wx.slush || 0;
+  _in.ice = wx.ice || 0;
+  _in.powder = wx.powder || 0;
+  _in.kind = wx.kind;
+  _in.k = wx.k || 0;
+  _in.tempC = wx.tempC;
+  streetWeather(_in, _wx);
+  _target.set(_wx[0], _wx[1], _wx[2], _wx[3]);
+  const k = snapped ? Math.min(1, dt / WX_EASE_S) : 1;
   snapped = true;
-  streetUniforms.uStreetWx.value.lerp(target, k);
-}
-
-/** melt, fresh, ice, wet from the live weather (safe defaults: midwinter). */
-export function streetWxTarget(out: THREE.Vector4): THREE.Vector4 {
-  let melt = 0,
-    fresh = 0,
-    ice = 0.25;
-  const id = forced ?? wx.season?.id ?? "advent";
-  if (id === "spring") melt = 0.45;
-  else if (id === "vappu") melt = 0.8;
-  else if (id === "early") melt = 0.2;
-  if (!forced) {
-    melt += (wx.slush || 0) * 0.4;
-    ice += (wx.ice || 0) * 0.5;
-    fresh = Math.max(fresh, (wx.powder || 0) * 0.8);
-    if (wx.kind === "blizzard") fresh = Math.max(fresh, (wx.k || 0) * 0.9);
-    if (wx.kind === "cold") ice += (wx.k || 0) * 0.5;
-    if (wx.tempC < -25) ice += 0.15;
-  } else if (forced === "powder") fresh = 0.85;
-  else if (forced === "cold") ice = 0.9;
-  melt = Math.min(1, melt) * (1 - fresh);
-  return out.set(melt, Math.min(1, fresh), Math.min(1, ice), Math.min(1, melt * 0.9 + (wx.slush || 0) * 0.2));
+  streetUniforms.uStreetWx.value.lerp(_target, k);
 }
 
 // ------------------------------------------------------------------ GLSL
 
 const COMMON = `
-// (streets)
 uniform sampler2D uStreetWear;
 uniform vec4 uStreetBox, uStreetWx;
 uniform float uStreetTier;
@@ -317,7 +294,7 @@ uniform float uStreetTier;
 
 /** Runs after ROAD_F (which leaves col / u / v / ax / hw / kind / wp / n1 / n3 / nf / gro in scope). */
 const FRAG = `
-// (streets) worn winter street layer
+// worn winter street layer
 float stWet = 0.0, stIce = 0.0, stBare = 0.0;
 if (uStreetBox.w > 0.5 && kind != 4) {
   vec2 suv = (wp - uStreetBox.xy) * uStreetBox.z;
@@ -453,7 +430,7 @@ if (uStreetBox.w > 0.5 && kind != 4) {
 
 /** Emissive add-on: a little lamp / sky sheen on wet and icy patches (Medium / High). */
 const EMIS = `
-// (streets) sheen
+// worn street sheen
 if (uStreetTier > 0.5 && uStreetBox.w > 0.5) {
   float sh = clamp(stWet + stIce * 0.7 + stBare * 0.35 * uStreetWx.w, 0.0, 1.0);
   if (sh > 0.0) {

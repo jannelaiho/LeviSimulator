@@ -370,6 +370,7 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
       pm.u.uN.value = 1 - day;
       pm.u.uSun.value = wx.daylight;
       pm.u.uCloud.value = weather.cloud;
+      pm.u.uAurora.value = weather.aurora;
       pm.u.uWhite.value = wx.kind === "blizzard" ? wx.k * 0.85 : Math.min(0.5, weather.snow * 0.5);
     };
     set();

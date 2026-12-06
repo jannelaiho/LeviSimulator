@@ -1,13 +1,13 @@
 // Meet-up, two players: a taxi or a paid beam to the player a prompt points at.
 //  - B invites A, A says no and mutes B (Shift+K): B hears "can't right now" and cannot taxi / beam to A for a
-//    while, and B's "meet me here" ping puts no taxi / beam line on A's screen;
+//    while, also after reloading, and B's "meet me here" ping puts no taxi / beam line on A's screen;
 //  - A invites B (that lifts it), B accepts (U): the prompt line offers taxi and beam, B (key B) beams next to A for €60;
 //  - A's "meet me here" ping gives B a taxi / beam line, U books the taxi; a taxi booked from the phone follows A
 //    when A moves, B gets in (E) and is dropped next to A;
 //  - A leaves the room while B's next taxi is coming: it drives off, nothing paid.
 // SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, skipFlagOff, sleep } from "../lib.mjs";
+import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, skipFlagOff, skipIntro, sleep, SLACK } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
@@ -21,8 +21,8 @@ try {
     )),
     "A and B see each other",
   );
-  for (const P of [A, B])
-    await P.evaluate(() => {
+  const prep = (P) =>
+    P.evaluate(() => {
       // no arrival taxi and no suggestions of its own mid-test; money for the fares; every toast kept for the checks
       window.__leviNet.arrivePending = 0;
       window.__levi.state.stats.money = 1000;
@@ -32,8 +32,9 @@ try {
         for (const t of document.querySelectorAll(".toast")) if (!t.dataset.seen) (t.dataset.seen = "1"), window.__toasts.push(t.textContent);
       }).observe(document.body, { childList: true, subtree: true });
     });
+  for (const P of [A, B]) await prep(P);
   const idA = await A.evaluate(() => window.__leviNet.selfId);
-  const idB = await B.evaluate(() => window.__leviNet.selfId);
+  let idB = await B.evaluate(() => window.__leviNet.selfId);
   const d2 = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const key = async (P, code) => {
     await P.keyboard.down(code);
@@ -128,6 +129,26 @@ try {
     return `${m.taxiWhy} / ${m.beamWhy}`;
   }, idA);
   check(notNow === "they said not now / they said not now", `B cannot taxi or beam to A now: ${notNow}`);
+  // B reloads (same character): the block holds
+  await B.reload();
+  await B.waitForSelector(".title.show", { timeout: 45000 * SLACK });
+  await B.click(".pf-acts [data-k=play]");
+  check(await skipIntro(B), "B is back in after a reload");
+  await B.waitForFunction(() => window.__leviNet?.client.status === "online" && window.__leviNet.remotes.map.size > 0, null, { timeout: 30000 * SLACK });
+  await prep(B);
+  idB = await B.evaluate(() => window.__leviNet.selfId);
+  await place(B, FAR);
+  check(await remoteNear(A, idB, FAR, 30), "A sees B back across the village");
+  const still = await until(
+    B,
+    (id) => {
+      const M = window.__levi.social.meetup;
+      return window.__leviNet.remotes.map.get(id)?.cur && M.plan(M.playerDest(id), window.__levi.state).taxiWhy;
+    },
+    idA,
+    10000,
+  );
+  check(still === "they said not now", `after B's reload B still cannot taxi or beam to A: ${still}`);
 
   // ---- A invites B (lifts the block), B accepts and beams over
   await A.evaluate((to) => window.__levi.social.offer("meet", -1433.3, -1826.6, "", { label: "Meet at the hotel", to }), idB);

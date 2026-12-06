@@ -13,7 +13,7 @@
  *
  * Privacy: no picker of its own. Only destinations handed in by an existing prompt, only players in the room
  * (solo / offline players are never reachable), and a player who answered your invite with "can't right now"
- * (K) is off limits for NOT_NOW_S unless they invite you themselves.
+ * (K) is off limits for NOT_NOW_S, across reloads on either side, unless they invite you themselves.
  * Remotes see what they already see for a taxi (you get in, then appear at the drop) or a position jump.
  * Nothing new goes over the wire. The booked trip lives only in this page: after a reload the taxi is a plain one.
  */
@@ -77,7 +77,12 @@ const now = () => performance.now() / 1000;
 const km = (d: number) => (d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1)} km`);
 
 export class Meetup {
-  private notNowT = new Map<number, number>();
+  /**
+   * "Can't right now" until (wall-clock ms), by lower-case nick: the server hands a freed connection id to the next
+   * player to join, while nicks are unique in a room and kept across a reload (as voice mutes, src/voice). Kept in
+   * storage so a reload of this page does not lift it either. Changing nick lifts it.
+   */
+  private notNowT = loadNotNow();
   private segs: number[] | null = null;
   private ride: { dest: MeetDest; name: string; nick: string; obj: TaxiState | null; t0: number } | null = null;
   private followT = 0;
@@ -87,13 +92,14 @@ export class Meetup {
   constructor(private o: MeetupOptions) {}
 
   /** They said "can't right now" to my invite. */
-  notNow(id: number): void {
-    this.notNowT.set(id, now() + NOT_NOW_S);
+  notNow(nick: string): void {
+    this.notNowT.set(nick.toLowerCase(), Date.now() + NOT_NOW_S * 1000);
+    saveNotNow(this.notNowT);
   }
 
   /** They invited me: travel to them is fine again. */
-  invitedBy(id: number): void {
-    this.notNowT.delete(id);
+  invitedBy(nick: string): void {
+    if (this.notNowT.delete(nick.toLowerCase())) saveNotNow(this.notNowT);
   }
 
   /** Both options for a destination (reasons when not). */
@@ -220,8 +226,11 @@ export class Meetup {
   // ------------------------------------------------------------------ internals
 
   private offLimits(d: MeetDest): string {
-    const t = now();
-    for (const id of d.follow ? [d.follow, ...d.who] : d.who) if ((this.notNowT.get(id) ?? 0) > t) return "they said not now";
+    const t = Date.now();
+    for (const id of d.follow ? [d.follow, ...d.who] : d.who) {
+      const nick = this.o.net.remotes.map.get(id)?.nick;
+      if (nick && (this.notNowT.get(nick.toLowerCase()) ?? 0) > t) return "they said not now";
+    }
     return "";
   }
 
@@ -297,5 +306,32 @@ export class Meetup {
       if (d < best.d) (best.x = px), (best.z = pz), (best.d = d);
     }
     return best.d < Infinity ? best : null;
+  }
+}
+
+const NOT_NOW_KEY = "levisim.meetNotNow";
+
+/** The stored "can't right now" blocks that have not run out (storage blocked or garbled = none). */
+function loadNotNow(): Map<string, number> {
+  const out = new Map<string, number>();
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(NOT_NOW_KEY) ?? "{}");
+    const t = Date.now();
+    if (raw && typeof raw === "object")
+      for (const [k, v] of Object.entries(raw)) if (typeof v === "number" && v > t && v - t <= NOT_NOW_S * 1000) out.set(k, v);
+  } catch {
+    // private mode / a garbled value: start with no blocks
+  }
+  return out;
+}
+
+function saveNotNow(m: Map<string, number>): void {
+  const t = Date.now();
+  const keep: Record<string, number> = {};
+  for (const [k, v] of m) if (v > t) keep[k] = v;
+  try {
+    localStorage.setItem(NOT_NOW_KEY, JSON.stringify(keep));
+  } catch {
+    // private mode: the block lasts as long as this page
   }
 }

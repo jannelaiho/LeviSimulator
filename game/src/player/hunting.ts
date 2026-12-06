@@ -35,7 +35,7 @@ import { HUNT_QID } from "../net/protocol";
 import { audio } from "../audio";
 import { fmtKg, GAME_KG, type WeightKind } from "../npc/gameWeight"; // (scores) every animal has a weight
 import { reportScore } from "../scores/report"; // (scores) legal kills go to the leaderboards
-import { SCORES_ENABLED } from "../scores/flag";
+import { SCORES_ENABLED } from "../flags";
 
 /** game species (legal with a licence) and protected ones (heat on a kill, by severity) */
 const GAME = new Set<AnimalKind>(["hare", "ptarmigan", "capercaillie", "fox"]);

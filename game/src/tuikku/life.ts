@@ -15,7 +15,7 @@ import { FEAT } from "../npc/rig";
 import { hash01 } from "../npc/rng";
 import { wx } from "../weather/state";
 import { quality } from "../render/quality";
-import { SEASON_ENABLED } from "../season/flag";
+import { SEASON_ENABLED } from "../flags";
 import { claimSlot, releaseSlot } from "../world/seats";
 import { tuikkuPlan, type TuikkuPlan } from "../world/tuikkuPlan";
 

@@ -39,7 +39,7 @@
  * Touch (src/ui/touch.ts can use it): `mounted`, `setGait(0..3 | null)` (stand / walk / trot / gallop held without
  * the stick; null = the stick decides), `gaitState()`.
  *
- * Behind RIDE_ENABLED (src/player/rideFlag.ts) at the call sites in main.ts.
+ * Behind RIDE_ENABLED (src/flags.ts) at the call sites in main.ts.
  */
 import * as THREE from "three";
 import type { Command, SimInput, SimState } from "../sim";

@@ -28,16 +28,16 @@ import { onScore, reportScore } from "../scores/report";
 import { QUESTS } from "../quests/defs";
 import { weather } from "../render/weather";
 import { audio } from "../audio";
-import { TOURS_ENABLED } from "../sim/toursFlag";
-import { CARDS_ENABLED } from "../cards/flag";
-import { SCORES_ENABLED } from "../scores/flag";
-import { XC_ENABLED } from "../sim/xcTrack";
+import { TOURS_ENABLED } from "../flags";
+import { CARDS_ENABLED } from "../flags";
+import { SCORES_ENABLED } from "../flags";
+import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
-import { RIDE_ENABLED } from "../player/rideFlag";
-import { SNOWBALL_ENABLED } from "../snowball/flag";
+import { RIDE_ENABLED } from "../flags";
+import { SNOWBALL_ENABLED } from "../flags";
 import { PITY } from "../cards/odds";
 import { AchEngine, type Env } from "../achievements/engine";
-import { DAILY_ENABLED } from "./flag";
+import { DAILY_ENABLED } from "../flags";
 import { dayOf, fmtLeft, msToReset } from "./clock";
 import { DailyGen } from "./gen";
 import { DailyBook, cleanData, PITY_TEXT, type DailyData, type DailyEvent, type DailyOwed } from "./book";
@@ -46,7 +46,6 @@ import { DailyUi } from "./ui";
 import { onFeedStat } from "../player/frostafeed"; // (frosta) Frostagram posts / likes
 import { cashDue, cashFor, cashLine, cleanCash, DAILY_CASH_MAX, DAILY_CASH_STEP, type CashRec } from "./cash"; // (dailycash)
 
-export { DAILY_ENABLED };
 
 const KEY = "levisim.daily.v1";
 const POLL = 0.25;

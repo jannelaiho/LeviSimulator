@@ -11,7 +11,7 @@
  *   registerHeat({ id: "basket:123:456", kind: "basket", x, z, r: 3.5, power: 1 });
  */
 
-import { THINGS_ENABLED } from "../things/flag";
+import { THINGS_ENABLED } from "../flags";
 
 export type HeatKind = "basket" | "firepit" | "kota" | "laavu" | "grill" | "tub" | "heater";
 

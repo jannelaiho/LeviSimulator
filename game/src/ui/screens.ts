@@ -1,5 +1,5 @@
 /** Loading screen, title screen and help overlay. */
-import { VOICE_ENABLED } from "../voice/flag"; // (voice) T = hold to talk, chat on Enter
+import { VOICE_ENABLED } from "../flags";
 
 function overlay(parent: HTMLElement, cls: string, html: string): HTMLDivElement {
   const o = document.createElement("div");

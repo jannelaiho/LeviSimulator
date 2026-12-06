@@ -33,11 +33,12 @@ import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, 
 import { applyDamageLook } from "./crash";
 import { applySink } from "./sink";
 import { Roost } from "../fx/roost"; // (snowcar) wheel roost / slide spray
-import { carTraits, SNOWCAR_ENABLED } from "../sim/snowCar"; // (snowcar)
+import { carTraits } from "../sim/snowCar";
+import { SNOWCAR_ENABLED } from "../flags";
 import { lakeAt } from "../sim/iceField"; // (snowcar)
 import { SLED_ANCHOR } from "../player/ridePose"; // (sled)
 import { climbBusy } from "../sim/climb"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 
 export interface DriveDeps {
   scene: THREE.Scene;

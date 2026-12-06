@@ -7,7 +7,8 @@ import * as THREE from "three";
 import { LOW_END } from "../ui/device";
 import type { VehicleState } from "../sim/driveTypes";
 import { wheelPositions } from "../sim/vehicle";
-import { carTraits, SNOWCAR_ENABLED } from "../sim/snowCar";
+import { carTraits } from "../sim/snowCar";
+import { SNOWCAR_ENABLED } from "../flags";
 
 const POOL = LOW_END ? 48 : 140;
 const RATE = LOW_END ? 45 : 140; // sprites / s at full intensity

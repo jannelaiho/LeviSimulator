@@ -8,10 +8,10 @@
  *
  * Features behind a flag only get their achievements when the flag is on (`on`), so nothing unreachable is listed.
  */
-import { TOURS_ENABLED } from "../sim/toursFlag";
-import { CARDS_ENABLED } from "../cards/flag";
-import { SCORES_ENABLED } from "../scores/flag";
-import { XC_ENABLED } from "../sim/xcTrack";
+import { TOURS_ENABLED } from "../flags";
+import { CARDS_ENABLED } from "../flags";
+import { SCORES_ENABLED } from "../flags";
+import { XC_ENABLED } from "../flags";
 import { FOREST_LIFE } from "../npc/forestLife";
 
 export type Group =

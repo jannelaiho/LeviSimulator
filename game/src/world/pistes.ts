@@ -1,5 +1,5 @@
 // Piste extras: coloured marker poles and evening-skiing floodlights.
-import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
+import { SKIFUN_ENABLED } from "../flags";
 import * as THREE from "three";
 import { DIFFICULTY_COLOR, type WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";

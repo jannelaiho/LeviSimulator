@@ -38,7 +38,7 @@ import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
 import { Net } from "./net";
 import { WorldClock } from "./net/worldClock"; // (clock) shared world time online
 import { audio } from "./audio";
-import { RADIO_ENABLED } from "./radio/flag"; // (radio)
+import { RADIO_ENABLED } from "./flags";
 import { radioAvailable } from "./radio/api"; // (touch3)
 import { addSettingSlider, addSettingToggle, mountAudioSettings } from "./ui/audioSettings";
 import { onPrefs, prefs, setPrefs } from "./ui/prefs"; // (settings) invert mouse, sensitivity, FOV
@@ -59,7 +59,7 @@ import { Wheels } from "./player/wheels";
 import { PeeGlue } from "./player/pee"; // (pee)
 import { CongaGlue } from "./player/conga"; // (conga)
 import { XcGlue } from "./player/xc"; // (xc) cross-country skiing: HUD, course, kota, NPC XC skiers
-import { XC_ENABLED } from "./sim/xcTrack"; // (xc) feature flag
+import { XC_ENABLED } from "./flags";
 import { startBackgroundTicker } from "./ui/bgTicker"; // (bgtick)
 import { Phone } from "./player/phone";
 import { Notifier } from "./ui/notif"; // (notif) phone notifications // phone apps: taxi · friends/chat/ping · selfie (O)
@@ -70,7 +70,7 @@ import { skisAway } from "./sim/skiStash"; // (skistash)
 import { SocialSystem } from "./social"; // (social) "do it together" suggestions + invites
 import { Meetup } from "./social/meetup"; // (meetup) taxi / beam to the player a prompt points at
 import { MEET_ID, Standup } from "./interiors/meetroom"; // (meetroom) Kokoustila Poro + its synced stand-up screen
-import { MEETUP_ENABLED } from "./social/meetupFlag"; // (meetup)
+import { MEETUP_ENABLED } from "./flags";
 import { SpawnNear } from "./social/spawnNear"; // (spawnsel) start where you left off / near players
 import { installSocialExtras } from "./social/extras"; // (social) NPC invites / give / ask the way, give to players
 import type { Look } from "./npc/rig";
@@ -97,36 +97,39 @@ import { TouchControls } from "./ui/touch"; // (mobile) joystick, look drag, but
 import { initPwa } from "./ui/pwa"; // (pwa) full screen entries, iPhone home-screen hint, standalone reload
 import { capFog, distanceCull, restoreCull } from "./render/budget"; // (mobile) phone render budget
 import { watchContextLoss } from "./render/contextLoss"; // (mobile) WebGL context lost: save, note, reload
-import { SnowballGlue, SNOWBALL_ENABLED } from "./snowball"; // (snowball) snowballs + the Lumisota snowball fight
+import { SnowballGlue } from "./snowball";
+import { SNOWBALL_ENABLED } from "./flags";
 import { FootKnock } from "./props/footKnock"; // (knock)
-import { KNOCK_ENABLED } from "./props/knockFlag"; // (knock)
-import { Cards, CARDS_ENABLED } from "./cards"; // (cards) bufo cards: packs, the Bufo Album phone app, pack opening (src/cards)
-import { Scores, SCORES_ENABLED } from "./scores"; // (scores) leaderboards: personal bests, global tables, the Kunniataulu phone app
-import { VOICE_ENABLED } from "./voice/flag"; // (voice) proximity voice chat (lazy chunk, opt-in in Sound & settings)
-import { ACHIEVEMENTS_ENABLED } from "./achievements/flag"; // (achv) achievements: tracker, rewards to claim, the Achievements phone app (lazy chunk, only when on)
-import { DAILY_ENABLED } from "./daily/flag"; // (daily) daily challenges: the Today section of the Achievements app (lazy chunk, only when on)
+import { KNOCK_ENABLED } from "./flags";
+import { Cards } from "./cards";
+import { CARDS_ENABLED } from "./flags";
+import { Scores } from "./scores";
+import { SCORES_ENABLED } from "./flags";
+import { VOICE_ENABLED } from "./flags";
+import { ACHIEVEMENTS_ENABLED } from "./flags";
+import { DAILY_ENABLED } from "./flags";
 import { ToursGlue } from "./tours"; // (tours) husky safari, snowmobile safari, reindeer sleigh, aurora hunt
-import { TOURS_ENABLED } from "./sim/toursFlag"; // (tours) feature flag
-import { GUIDE_ENABLED } from "./guide/flag"; // (guide) Visit Sirkka
+import { TOURS_ENABLED } from "./flags";
+import { GUIDE_ENABLED } from "./flags";
 import { Guide } from "./guide"; // (guide)
 import { ReindeerRide } from "./player/reindeerRide"; // (ride) riding reindeer
-import { RIDE_ENABLED } from "./player/rideFlag"; // (ride) feature flag
+import { RIDE_ENABLED } from "./flags";
 import { SledHill } from "./sledhill"; // (sled) the sled hill: toboggans, snow tubes, kids
-import { SLEDHILL_ENABLED } from "./sledhill/flag"; // (sled) feature flag
+import { SLEDHILL_ENABLED } from "./flags";
 import { mountJoin } from "./events/join"; // (join) board the buses, join the happenings
-import { JOIN_ENABLED } from "./events/joinFlag"; // (join) feature flag
+import { JOIN_ENABLED } from "./flags";
 import { initSitting } from "./player/sit"; // (sit)
 import { initNpcSitSync } from "./player/npcSitSync"; // (npcsit2)
 import { wxBindWorld } from "./weather/runtime"; // (wx)
 import { mountSeasonWx } from "./season/mount"; // (season) (wx)
-import { TUIKKU_ENABLED } from "./world/tuikkuFlag"; // (tuikku)
+import { TUIKKU_ENABLED } from "./flags";
 import { mountTuikkuLife } from "./tuikku/life"; // (tuikku)
 import { ClimbGlue } from "./player/climb"; // (climb)
-import { CLIMB_ENABLED } from "./player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "./flags";
 import { climbBusy } from "./sim/climb"; // (climb)
 import { ThingsGlue } from "./things"; // (things)
-import { THINGS_ENABLED } from "./things/flag"; // (things) feature flag
-import { LOOT_ENABLED } from "./loot/flag"; // (loot) feature flag
+import { THINGS_ENABLED } from "./flags";
+import { LOOT_ENABLED } from "./flags";
 import { LootGlue } from "./loot"; // (loot)
 
 const SAVE_KEY = "levisim.save.v1";

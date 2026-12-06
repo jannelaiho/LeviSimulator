@@ -11,9 +11,6 @@
 import { Obstacles, routeTrail } from "./xcRoute"; // (xc) trail routing around the village
 import type { Pt, WorldFeatures } from "../types";
 
-/** (xc) feature flag: cross-country skiing (rental items, tracks, XC movement, NPCs, wire bits). ON (set false to hide it all). */
-export const XC_ENABLED: boolean = true || (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_XC === "1"; // test builds: VITE_XC=1 npx vite build
-
 /** half width of a wide (classic + skate) / narrow (classic only) trail, m */
 export const HW_WIDE = 3.4;
 export const HW_NARROW = 1.25;

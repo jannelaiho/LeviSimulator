@@ -8,7 +8,7 @@
  */
 import type { Pose } from "../npc/rig";
 import { EMOTE_MASK, EMOTE_SHIFT } from "../net/protocol";
-import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours)
+import { TOURS_ENABLED } from "../flags";
 import { TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE, tourEmotePose } from "../tours/pose"; // (tours) wire-only ids 13 / 14: on a dog sled, a passenger on a tour
 
 export interface EmoteDef {

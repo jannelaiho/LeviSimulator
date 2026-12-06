@@ -1,7 +1,7 @@
 // (ride) ride, part 1 of 4: riding a reindeer offline. E on a reindeer mounts it (the dice forced), it walks on /
 // trots / gallops at sane speeds (below a snowmobile), turns slowly, the E prompt is "get off", the wire carries the
 // mount code in vcol (walk mode), a buck that you lose throws you through the air into the normal fall and the
-// reindeer goes back to its herd. Without RIDE_ENABLED (src/player/rideFlag.ts) every part is skipped.
+// reindeer goes back to its herd. Without RIDE_ENABLED (src/flags.ts) every part is skipped.
 // (The parts of the old tests/ride.mjs: ride-basic, ride-smart, ride-ends, ride-herds; setup in helpers/ride.mjs.)
 import { check, finish, until, shot, sleep } from "../lib.mjs";
 import { errorsOk } from "../helpers/part.mjs";

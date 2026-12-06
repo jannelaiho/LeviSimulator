@@ -22,10 +22,11 @@ import { SM_BOARD_H, SM_H, SM_PIN, SM_W, drawSlopeMapSliced, slopeMapTexture, sl
 import { LOW_END } from "../ui/device"; // (slopemap)
 import { addThinPole, thinPoles } from "./thinSolids"; // (solid) poles a walker bumps into; (solid2) addThinPole
 import { addSeat } from "./seats"; // (sit)
-import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { YARDS_ENABLED } from "../flags";
 import { dressOpenYards, type YardKit } from "./openYards/dress"; // (yards) open-area dressing
 import { registerHeat } from "./heat"; // (things) fire baskets warm you
-import { XC_ENABLED, xcNet } from "../sim/xcTrack"; // (slopemap) lit XC trails on the board
+import { xcNet } from "../sim/xcTrack";
+import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape"; // (climb)
 /** (roadfeet) parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
 const PAD_DECK = 0.075;

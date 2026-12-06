@@ -1,5 +1,5 @@
 /** Heads-up display: clock, stats, speed, piste, prompt, toast feed. */
-import { SKIFUN_ENABLED } from "../sim/skifunFlag"; // (skifun)
+import { SKIFUN_ENABLED } from "../flags";
 import { clockString, type SimState, type Toast } from "../sim";
 import { DIFFICULTY_COLOR, type PisteData } from "../types";
 import { stripEmoji } from "./theme";

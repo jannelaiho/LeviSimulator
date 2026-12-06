@@ -12,7 +12,7 @@
 import { ITEMS } from "./items";
 import { toast } from "./state";
 import type { SimState, SimWorld } from "./types";
-import { XC_ENABLED } from "./xcTrack";
+import { XC_ENABLED } from "../flags";
 import type { MenuEntry } from "./items";
 import { applySkiStashCommand, stashOf, stashName, STASH_FETCH_FEE, type SkiStashCommand } from "./skiStash"; // (skistash)
 

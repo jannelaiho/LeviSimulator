@@ -50,7 +50,6 @@ import { BREAK_S, Fight, GATHER_S, RESULT_S, ROUNDS, ROUND_S, SIDE, TEAM_COL, TE
 import { FIGHT_QID, SNOW_QID, modT, unwrapT } from "./proto";
 import { WEAPONS } from "../combat/weapons";
 
-export { SNOWBALL_ENABLED } from "./flag";
 
 export interface SnowballOptions {
   scene: THREE.Scene;

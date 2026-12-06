@@ -16,7 +16,7 @@
  *           frame: impacts.update(state, dt, paused)   (after drive.update)
  */
 import { climbBusy } from "../sim/climb"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";

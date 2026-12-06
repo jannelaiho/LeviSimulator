@@ -6,8 +6,7 @@
 import * as THREE from "three";
 import type { SimState } from "../sim";
 import { LOW_END } from "../ui/device";
-import { SKIFUN_ENABLED } from "../sim/skifunFlag";
-export { SKIFUN_ENABLED }; // (skifun) the one flag lives in src/sim/skifunFlag.ts
+import { SKIFUN_ENABLED } from "../flags";
 
 const SPRAY = LOW_END ? 160 : 640;
 const DUST = LOW_END ? 30 : 110;

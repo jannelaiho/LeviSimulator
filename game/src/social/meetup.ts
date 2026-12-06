@@ -1,7 +1,7 @@
 /**
  * (meetup) "Get there": a taxi or a paid beam to another player, offered only where a prompt already points at
  * them (social suggestions / invites / "meet me here" pings / the phone's Together list / Ruber's Friends).
- * Flag: MEETUP_ENABLED (src/social/meetupFlag.ts).
+ * Flag: MEETUP_ENABLED (src/flags.ts).
  *
  *   taxi   the normal phone taxi (sim "callTaxi": normal fare by distance, the car comes, E to board, the short
  *          fade ride). The drop is the nearest drivable road point to the player (indoors: to their venue's door);

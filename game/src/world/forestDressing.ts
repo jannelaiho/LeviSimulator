@@ -15,12 +15,12 @@ import type { Heightfield } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { Forest } from "./trees";
 import { BUDGET } from "../render/budget";
-import { TOURS_ENABLED } from "../sim/toursFlag"; // (tours)
+import { TOURS_ENABLED } from "../flags";
 import { tourKeepClear } from "../tours/sites"; // (tours) no logs / saplings / huts on the tour trails
-import { SLEDHILL_ENABLED } from "../sledhill/flag"; // (sled)
+import { SLEDHILL_ENABLED } from "../flags";
 import { onSite as sledOnSite } from "../sledhill/site"; // (sled)
 import { addThinPole } from "./thinSolids"; // (solid2)
-import { YARDS_ENABLED } from "./yardsFlag"; // (yards)
+import { YARDS_ENABLED } from "../flags";
 import { openYardHit } from "./openYards/dress"; // (yards) no saplings / shrubs through the open-area dressing
 
 export const FOREST_DRESSING = true;

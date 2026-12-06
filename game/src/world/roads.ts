@@ -11,7 +11,7 @@ import { HEIGHT_GLSL, type Heightfield, type TerrainUniforms } from "./terrain";
 import type { WorldQueries } from "./queries";
 import type { DoorInfo } from "./town";
 import { STREET_GLSL, buildStreetWear, streetUniforms, updateStreets, type StreetStats } from "./streets"; // (streets)
-import { STREETS_ENABLED } from "./streetsFlag"; // (streets)
+import { STREETS_ENABLED } from "../flags";
 import { RoadDeck } from "./roadDeck"; // (roadfeet)
 
 const KIND: Record<RoadKind, number> = { main: 0, street: 1, service: 2, path: 3, track: 4 };

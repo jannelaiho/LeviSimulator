@@ -6,12 +6,12 @@ import { clamp, pick, quip, rand, toast } from "./state";
 import { trickAir, trickLand } from "./tricks";
 import { bankSki, bankTrip, bankWalk, wadeMul } from "./snowBank"; // (banks)
 import { stepXc } from "./xc"; // (xc) cross-country skis
-import { XC_ENABLED } from "./xcTrack"; // (xc) feature flag
-import { SKIFUN_ENABLED } from "./skifunFlag"; // (skifun) feature flag
+import { XC_ENABLED } from "../flags";
+import { SKIFUN_ENABLED } from "../flags";
 import type { SimInput, SimState, SimWorld, Vec3 } from "./types";
 import { wx } from "../weather/state"; // (wx) piste snow conditions
 import { climbCrashed, climbGround, climbLand, climbStep } from "./climb"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 import { sledSim } from "../sledhill/simHook"; // (sled) on a toboggan / snow tube the sled hill moves you
 
 /** Walk-cycle phase for moving `dist` m at `speed` m/s: same cadence as src/npc/anim.ts stridePhase (kept here so

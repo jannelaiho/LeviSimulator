@@ -4,7 +4,7 @@
  * Debug / tests: window.__leviSocial = { npc, players } with ?debug.
  */
 import type { SimState } from "../sim";
-import { SOCIAL_ENABLED } from "./flag";
+import { SOCIAL_ENABLED } from "../flags";
 import { NpcSocial, type NpcSocialDeps } from "./npcs";
 import { PlayerGive, type PlayerGiveDeps } from "./players";
 

@@ -18,7 +18,8 @@
 import * as THREE from "three";
 import type { TouchCtx } from "./touch";
 import { toggleRadio } from "../radio/api";
-import { VOICE_ENABLED, voiceApi } from "../voice/flag"; // (touch4) hold-to-talk
+import { voiceApi } from "../voice/flag";
+import { VOICE_ENABLED } from "../flags";
 
 export type TMode = "foot" | "ski" | "seated" | "lift" | "drive" | "gun" | "mount" | "husky" | "sleigh" | "derby" | "conga" | "shotski" | "crashed" | "game";
 

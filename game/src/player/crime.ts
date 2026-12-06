@@ -11,7 +11,7 @@
  * E / Q go through the context-action registry (src/player/actions.ts): rob / pick up / pickpocket / busk /
  * fence / scoop a snowball on E, put the weapon down on Q. main.ts calls extendMenu / onPick (menus) and update.
  */
-import { SOCIAL_ENABLED } from "../social/flag"; // (social)
+import { SOCIAL_ENABLED } from "../flags";
 import { bribeAmounts, nearestOfficerSeed } from "../social/bribe"; // (social)
 import * as THREE from "three";
 import { THROW_RELEASE, THROW_TOTAL, WEAPONS, attackMod, carryPose, weaponAt, weaponFromBits, weaponIndex, weaponToBits, type AttackMod, type WeaponId } from "../combat/weapons";

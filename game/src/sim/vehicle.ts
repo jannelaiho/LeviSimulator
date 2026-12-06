@@ -9,7 +9,7 @@
  * your trail (stuck in deep snow off the roads), you bail out -> officers chase on foot (src/npc/police.ts).
  */
 import { aboveVehicle } from "./climb"; // (climb)
-import { CLIMB_ENABLED } from "../player/climbFlag"; // (climb) feature flag
+import { CLIMB_ENABLED } from "../flags";
 import { wx } from "../weather/state"; // (wx) blizzard snow / cold frost on cars, cold starts
 import { clamp, day, hourOfDay, pick, rand, toast, skipTime } from "./state"; // (clock) skipTime
 import { bankAt, vehicleBankDrag } from "./snowBank"; // (banks)
@@ -22,7 +22,8 @@ import { addHeat as wantedHeat, clearWanted, escalate, fledOnFoot, intelOf, poli
 import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, searchPoints } from "./policeIntel"; // (policeintel)
 import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
-import { CAR_IN, carTraits, onLakeIce, SNOWCAR_ENABLED, stepSnowCar } from "./snowCar"; // (snowcar) tyre-grip model for wheeled vehicles
+import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
+import { SNOWCAR_ENABLED } from "../flags";
 
 /** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
 const BRAKE_MUL = 2.2;

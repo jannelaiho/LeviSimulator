@@ -14,7 +14,8 @@ import { box as roundBox } from "../world/mesh";
 import { FLAG_GLSL, flagUniforms, updateFlagUniforms } from "../render/flagCloth";
 import { carriedFlag, CARRIED_PHASE } from "../render/flagSim"; // (flagfix) carried flag: relative wind / near cloth
 import { pushCigTip } from "./smokeTips"; // (bum2) NPC cigarettes: tip glow + puffs (src/npc/smoking.ts)
-import { SKIROB_ENABLED, skiless } from "../crime/skirobFlag"; // (skirob) robbed NPCs are drawn without skis
+import { skiless } from "../crime/skirobFlag";
+import { SKIROB_ENABLED } from "../flags";
 const _cigTip = new THREE.Vector3(), _cigMouth = new THREE.Vector3(); // (bum2)
 
 export const PART = {

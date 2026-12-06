@@ -23,7 +23,7 @@ import type { DoorInfo } from "./town";
 import { SEATS_DEBUG } from "./seats";
 import { quality } from "../render/quality";
 import { wx } from "../weather/state";
-import { STREETS_ENABLED } from "./streetsFlag";
+import { STREETS_ENABLED } from "../flags";
 
 const RES = 1024;
 const SIZE = 1600;

@@ -33,12 +33,10 @@ import { audio } from "../audio";
 import { PackNudge } from "./nudge"; // (fix3)
 import { onScore, reportScore } from "../scores/report";
 import { boardOf } from "../scores/boards";
-import { CARDS_ENABLED } from "./flag";
 import { CardStore, type CharCards } from "./store";
 import type { PhoneScoresApp } from "../scores/app";
 import type { Album } from "./album";
 
-export { CARDS_ENABLED };
 
 export const MAX_PACKS = 15;
 const COOLDOWN_MS = 3 * 60_000;

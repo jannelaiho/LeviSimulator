@@ -77,7 +77,7 @@ try {
   const seen = await Promise.all([A, B].map((P) => until(P, () => window.__leviNet.remotes.map.size >= 1, null, 20000)));
   check(seen[0] && seen[1], "A and B see each other in the room");
   // the lazy chunk is requested while the game boots, long before the HUD is up: when it is still missing a few
-  // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/voice/flag.ts)
+  // seconds later and did not fail to load, this build has VOICE_ENABLED off (src/flags.ts)
   const loaded = await Promise.all([A, B].map((P) => until(P, () => !!window.__leviVoice, null, 2000)));
   if (!loaded[0] && !loaded[1] && ![A, B].some((P) => P.errors.some((e) => /\[voice\] failed to load/.test(e)))) await skip(browser, "VOICE_ENABLED is off (no voice module in this build)");
   check(loaded[0] && loaded[1], "voice module loaded (lazy chunk)");

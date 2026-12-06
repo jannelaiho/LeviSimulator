@@ -101,6 +101,10 @@ export function boostOf(s: SimState, h: HeatSource): number {
   return 0;
 }
 
+/** the state boostNow reads: set just before each heatAt call, so the tick passes no new closure */
+let boostState: SimState | null = null;
+const boostNow = (h: HeatSource): number => (boostState ? boostOf(boostState, h) : 0);
+
 const SINGE = [
   "Your mitten starts smoking. You wave it about. It smokes more. Lesson learned. Probably.",
   "A smell of burnt wool. That's your mitten. Step back, firestarter.",
@@ -133,7 +137,8 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     T.close = 0;
     return;
   }
-  const hit = heatAt(p.x, p.z, hourOfDay(s), (h) => boostOf(s, h));
+  boostState = s;
+  const hit = heatAt(p.x, p.z, hourOfDay(s), boostNow);
   const near = hit.near,
     dist = hit.dist;
   const heat = hit.heat + (T.warmers > 0 ? 0.35 : 0);

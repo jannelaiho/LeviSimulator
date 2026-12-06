@@ -22,6 +22,8 @@ import {
   type VPart,
   type VShape,
 } from "./vehicleLook";
+import { snowLook, snowShell } from "./snowShell";
+import { BUDGET } from "../render/budget";
 
 const MAT = {
   dark: new THREE.MeshLambertMaterial({ color: 0x1c2026 }),
@@ -290,7 +292,7 @@ function kicksled(m: VehicleModel): void {
   m.wheelR = 0;
 }
 
-export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel {
+export function makeVehicleModel(kind: VehicleKind, color: string, propId = -1): VehicleModel {
   const root = new THREE.Group();
   const body = new THREE.Group();
   root.add(body);
@@ -325,11 +327,15 @@ export function makeVehicleModel(kind: VehicleKind, color: string): VehicleModel
     }
   });
   if (kind === "car" || kind === "van" || kind === "pickup" || kind === "taxi") {
-    const bury = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2), MAT.snow);
-    bury.scale.set(1.35, 1.75, 2.9);
-    bury.visible = false;
-    body.add(bury);
-    m.bury = bury;
+    // the same snow as the parked snowed-in car this one may have been dug out of; the car itself shows through
+    const shell = snowShell(kind, carVariant(color), snowLook(color, propId), BUDGET.on);
+    if (shell) {
+      shell.geo.userData.shared = true;
+      const bury = new THREE.Mesh(shell.geo, MAT.snow);
+      bury.visible = false;
+      body.add(bury);
+      m.bury = bury;
+    }
   }
   if (kind !== "kicksled") {
     const beamMat = new THREE.MeshBasicMaterial({
@@ -414,19 +420,22 @@ export class Runner {
 
 /** Show snow cover on a model: roof/body snow 0..1, windscreen 0..1, buried mound. */
 export function setModelSnow(m: VehicleModel, snow: number, screen: number, buried: boolean): void {
+  // a buried car's own roof and bonnet snow is inside the drift and would only poke through it
+  const under = buried && !!m.bury;
   for (const p of m.snowParts) {
     const b = p.userData.base as THREE.Vector3;
-    p.visible = snow > 0.03;
+    p.visible = snow > 0.03 && !under;
     p.scale.set(b.x * (0.55 + 0.45 * snow), b.y * (0.2 + 1.8 * snow), b.z * (0.55 + 0.45 * snow));
   }
   if (m.screenSnow) {
-    m.screenSnow.visible = screen > 0.03;
+    m.screenSnow.visible = screen > 0.03 && !under;
     m.screenSnow.scale.set(0.4 + 0.6 * screen, 1, 1);
   }
   if (m.bury) {
     m.bury.visible = buried;
-    const k = 0.6 + 0.4 * snow;
-    m.bury.scale.set(1.6 * k, 2.15 * k, 3.3 * k);
+    // digging brings the cap down until the roof shows; the car is dug out at snow 0.35 (sim/vehicle.ts)
+    const dug = Math.min(1, Math.max(0, (1 - snow) / 0.65));
+    m.bury.scale.set(1 - 0.03 * dug, 1 - 0.2 * dug, 1 - 0.03 * dug);
   }
 }
 

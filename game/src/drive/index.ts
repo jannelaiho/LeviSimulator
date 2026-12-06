@@ -746,7 +746,7 @@ export class DriveSystem {
       live.add(v.id);
       let m = this.models.get(v.id);
       if (!m) {
-        m = makeVehicleModel(v.kind, v.color);
+        m = makeVehicleModel(v.kind, v.color, v.propId);
         this.models.set(v.id, m);
         this.group.add(m.root);
       }

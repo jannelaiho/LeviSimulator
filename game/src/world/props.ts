@@ -16,6 +16,7 @@ import { STREET_NAMES, buildSignAtlas, labelKey, type SignAtlas } from "./signs"
 import { dirBoards, liftText, pisteColor, pisteRef, realSignLabels, servedPistes } from "./realSigns"; // (audit)
 import { distSqToSegment, polylineLength, rng, walkPolyline } from "./util";
 import { carVariant, N_CAR_STYLES, N_CAR_VARIANTS, paintForVariant, placedWheelParts, ROLE_HEX, vehicleShape, type ShapeKind } from "../drive/vehicleLook"; // (vehicles)
+import { snowLook, snowShell } from "../drive/snowShell";
 import { applyFlagCloth, clothQuad, flagDepthMaterial, hookFlagMesh } from "../render/flagCloth";
 import { registerPoleFlag, setFlagSimMaterial } from "../render/flagSim"; // (flagfix) near flags as simulated cloth
 import { BUDGET } from "../render/budget"; // (mobile)
@@ -102,20 +103,25 @@ function carProto(kind: "car" | "van" | "pickup", paint?: THREE.Color): Proto {
   return p;
 }
 
-function moundProto(): Proto {
-  const r = rng(77);
-  return new Proto([
-    {
-      geo: deform(sphere(1, 8, 5), (v) => v.set(v.x * 1.05 + (r() - 0.5) * 0.06, Math.max(v.y, -0.3) * 0.85 + 0.05 * Math.sin(v.z * 4), v.z * 2.45)).translate(
-        0,
-        0.55,
-        0,
-      ),
-      color: SNOW,
-    },
-    { geo: box(1.82, 0.22, 3.4, 0, 0.18, 0), color: PAINT },
-    { geo: box(0.25, 0.1, 0.06, -0.95, 0.95, 1.0), color: C("#202020") }, // a mirror sticking out
-  ]);
+/**
+ * A car parked all winter: the snow follows the car's body (drive/snowShell.ts), with a few bits of the car
+ * showing. The car under it is the one a player digs out: its body style follows the paint, its snow the prop id,
+ * as on the car's own model (drive/models.ts).
+ */
+const snowedInProtos = new Map<string, { proto: Proto; top: number; hw: number; hd: number }>();
+function snowedInProto(hex: string, id: number): { proto: Proto; top: number; hw: number; hd: number } {
+  const variant = carVariant(hex) % N_CAR_VARIANTS;
+  const look = snowLook(hex, id);
+  const key = `${variant}:${look}`;
+  const hit = snowedInProtos.get(key);
+  if (hit) return hit;
+  const shell = snowShell("car", variant, look, BUDGET.on)!;
+  const parts: Part[] = [{ geo: shell.geo.clone().rotateY(Math.PI), color: SNOW, vertexColors: true }];
+  for (const h of shell.hints)
+    parts.push({ geo: h.geo.clone().rotateY(Math.PI), color: h.role === "paint" ? PAINT : h.role === "snow" ? SNOW : new THREE.Color(ROLE_HEX[h.role]) });
+  const out = { proto: new Proto(parts), top: shell.top, hw: shell.hw, hd: shell.hd };
+  snowedInProtos.set(key, out);
+  return out;
 }
 
 function heaterPostProto(): Proto {
@@ -2010,7 +2016,6 @@ export class Props {
     }
     const nearHotel = (x: number, z: number) => hotels.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 70 * 70);
     const nearHub = (x: number, z: number) => hubs.some(([hx, hz]) => (hx - x) ** 2 + (hz - z) ** 2 < 75 * 75);
-    const mound = moundProto();
     const post = heaterPostProto();
     const moved: { car: ParkedCar; bay: Bay; id: number }[] = [];
     const spare: Bay[] = [];
@@ -2125,7 +2130,7 @@ export class Props {
               const id = this.takeRecs.length;
               this.takeRecs.length = id + 1;
               moved.push({ car, bay, id });
-            } else this.parkCar(car, bay, -1, true, mound);
+            } else this.parkCar(car, bay, -1, true);
           } else if (!this.keep.hitBox(cx, cz, yaw, SPARE_HW, SPARE_HL)) spare.push(bay);
           this.occ.add(cx, cz, 1.5);
         });
@@ -2148,7 +2153,7 @@ export class Props {
         used.add(best);
         parked.push(best.cx, best.cz, Math.atan2(best.nx, best.nz));
       }
-      this.parkCar(m.car, best ?? m.bay, m.id, !best, mound);
+      this.parkCar(m.car, best ?? m.bay, m.id, !best);
       this.count("carsMovedFromDoors");
     }
   }
@@ -2168,15 +2173,18 @@ export class Props {
   }
 
   /** Put a parked car in a bay. id < 0: a new takeable; else the id reserved for it. cable: run the heater cable. */
-  private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean, mound: Proto): void {
+  private parkCar(car: ParkedCar, bay: Bay, id: number, cable: boolean): void {
     const { cx, cz, dx, dz, nx, nz, run } = bay;
     // nose towards the heater post (away from the road)
     const yaw = Math.atan2(nx, nz);
     if (car.kind === "mound") {
-      this.put(mound, cx, cz, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK }); // (roadfeet) on the drawn pad
+      const buried = snowedInProto("#" + car.pc.getHexString(), id >= 0 ? id : this.takeRecs.length);
+      // on the drawn pad, like the parked cars
+      this.put(buried.proto, cx, cz, yaw + car.yawJitter, { paint: car.pc, dy: PAD_DECK });
       this.takeable("mound", true, -1, id);
       this.count("snowedInCars");
-      this.q.addBox(cx, cz, 0.95, 2.3, yaw, 1.6, 5); // (climb) a snowed-in mound
+      // the box follows the drawn snow: roof and bonnet heights (sim/climbShape.ts), snow underfoot
+      this.q.addBox(cx, cz, buried.hw, buried.hd, yaw, buried.top, 5);
       this.avoid.push(cx, cz, 3);
       return;
     }

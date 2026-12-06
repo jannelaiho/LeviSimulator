@@ -178,10 +178,24 @@ try {
       `facing the door with a log: E enters, Hold E is the log (${JSON.stringify(dp)})`,
     );
   }
-  // the fire's reach is measured from its rim: 2.9 m from the basket, facing a bench with the fire behind, E sits
-  // down. Counting the fire's whole warmth radius as its size made it the nearest target here, and it took E.
-  const benchA = 5.498;
-  await tp(fire.x + Math.sin(benchA) * 2.9, fire.z + Math.cos(benchA) * 2.9, 0);
+  // the fire's reach is measured from its rim: standing in front of a bench and facing it, with a basket 2.5-3.1 m
+  // away (inside the 3.2 m a log can be thrown from), E sits down. Counting the fire's whole warmth radius as its size
+  // made it the nearest target here, and it took E. The bench and the spot come from the seat list, not fixed numbers.
+  const spot = await A.evaluate(() => {
+    let best = null;
+    for (const h of window.__leviThings.heat.filter((q) => q.kind === "basket"))
+      for (const s of window.__seats.seatsNear(h.x, h.z, 6))
+        for (const d of [0.6, 0.8, 1, 1.2]) {
+          // in front of the seat (a sitter faces yaw, forward = (-sin yaw, -cos yaw)), turned round to face it
+          const x = s.x - Math.sin(s.yaw) * d,
+            z = s.z - Math.cos(s.yaw) * d,
+            f = Math.hypot(x - h.x, z - h.z);
+          if (f > 2.5 && f < 3.1 && (!best || d < best.d)) best = { x, z, yaw: s.yaw + Math.PI, d, fire: +f.toFixed(2), seat: s.key };
+        }
+    return best;
+  });
+  check(!!spot, `a bench with a fire basket 2.5-3.1 m from the spot in front of it (${JSON.stringify(spot)})`);
+  if (spot) await tp(spot.x, spot.z, spot.yaw);
   await A.waitForTimeout(700);
   const bp = await prompt();
   const feedT = await A.evaluate(() => window.__leviTargets().find((q) => q.id === "things:feed") ?? null);

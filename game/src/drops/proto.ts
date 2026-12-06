@@ -26,6 +26,7 @@ export const OP_DROP = 0;
 export const OP_GRAB = 1;
 export const OP_GONE = 1;
 export const OP_REFUSED = 2;
+export const OP_NOGRAB = 3;
 
 /** items a room keeps at most; past this the oldest goes (out of sight on the clients when they can) */
 export const DROP_CAP = 24;

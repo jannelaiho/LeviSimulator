@@ -28,6 +28,7 @@ import {
   OP_DROP,
   OP_GONE,
   OP_GRAB,
+  OP_NOGRAB,
   OP_REFUSED,
   validDrop,
 } from "../src/drops/proto";
@@ -858,7 +859,8 @@ export class Room extends DurableObject<Env> {
       // not here (any more): the grabber hears it is gone, so it stops waiting
       const r = onFoot ? this.drops.grab(id, a[0], a[2], now) : null;
       if (!r || !r.ok) {
-        if (!r || r.why === "gone") this.send(ws, ["M", OP_GONE, id, 0]);
+        // gone: it stops waiting and forgets it; not from there (too far, not on foot): it stays, try again
+        this.send(ws, r && r.why === "gone" ? ["M", OP_GONE, id, 0] : ["M", OP_NOGRAB, id]);
         return;
       }
       this.dropCast(["M", OP_GONE, id, c.a.id]);

@@ -220,12 +220,16 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
   elapsed seconds, and stops a test that hangs. Tests marked `low` in the job list (logic tests) also get
   `&lowgfx=1` and redraw at 20 fps, which keeps many browsers on one GPU usable; `full` tests render normally.
 - `lib.mjs` has the shared steps: `boot()` (title, character, skip the intro), `until()` (poll a condition in
-  the page), `worldTo()` (move the world clock), `check()`, `shot()`, `finish()`.
+  the page), `simWait()` (wait on sim time), `worldTo()` (move the world clock), `check()`, `shot()`, `finish()`.
 
 ## Writing a test
 
 - Wait for conditions, not for time: `await until(page, () => window.__levi.state.…)`. Fixed sleeps make the
   suite slow on a quiet machine and flaky on a busy one. `until()` never throws; turn its result into a `check()`.
+- When something has to happen for a while (a key held, the world left to run), wait on sim time, not wall time:
+  `await simWait(page, 1.5)` returns once the game's simulation has run 1.5 s, however slowly the machine draws.
+  `window.__levi.simClock.ticks` counts the fixed sim steps; a function pushed onto `window.__levi.simClock.probes`
+  runs on every step (take it off again when done), for recording something that lasts only a few steps.
 - The page exposes debug handles with `?debug`: `window.__levi` (state, commands, world, npcs, …),
   `window.__leviNet`, `window.__leviClock`, `window.__leviAudio`.
 - Online, `state.time` follows the shared world clock (one game day per 24 real minutes). Use `worldTo()` to

@@ -16,7 +16,7 @@ const out = await build({
   write: false,
   logLevel: "silent",
 });
-const { arcEdges, slotAtEdges, GEAR_FAMILIES, stackGear, cycleAt, extraMember, fixedMember, tabKey, openTab, tabFor, isSwipe } = await import(
+const { arcEdges, slotAtEdges, GEAR_FAMILIES, stackGear, cycleAt, extraMember, fixedMember, tabKey, openTab, tabFor, isSwipe, tapKeepsOpen } = await import(
   "data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64")
 );
 
@@ -154,6 +154,12 @@ ok(tabFor("KeyI", { ...held, held: false, repeat: true }) === null && tabFor("Ke
 ok(tabFor("KeyE", held) === null && tabFor("Digit1", held) === null, "other keys leave the tab alone");
 ok(isSwipe(40, 5) && isSwipe(-40, 10), "a sideways move is a swipe, either way");
 ok(!isSwipe(12, 0) && !isSwipe(40, 35), "a short or slanting move is not");
+ok(tapKeepsOpen({ mode: "walk", speed: 0 }) && tapKeepsOpen({ mode: "inside", speed: 0.2 }), "a tap leaves the wheel open standing still on foot");
+ok(!tapKeepsOpen({ mode: "walk", speed: 1.4 }) && !tapKeepsOpen({ mode: "walk", speed: -1 }), "walking along, a tap closes it on release");
+ok(
+  ["ski", "lift", "drive", "crashed"].every((mode) => !tapKeepsOpen({ mode, speed: 0 })),
+  "on skis, a lift, in a car or down, a tap closes it on release (the steering stays)",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

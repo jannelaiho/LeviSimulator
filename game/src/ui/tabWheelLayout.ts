@@ -19,6 +19,17 @@ export function isSwipe(dx: number, dy: number): boolean {
   return Math.abs(dx) > SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5;
 }
 
+/** below this speed, m/s, someone on foot is standing still */
+const STILL_MPS = 0.5;
+
+/**
+ * Whether a quick tap of the opening key may leave the wheel open: only standing still on foot. The open wheel
+ * takes the movement keys, so skiing, riding a lift, driving or walking along it closes on release as a hold does.
+ */
+export function tapKeepsOpen(p: { mode: string; speed: number }): boolean {
+  return (p.mode === "walk" || p.mode === "inside") && Math.abs(p.speed) < STILL_MPS;
+}
+
 /** The tab a key opens the closed wheel on: Y Emotes, I and Shift+Tab Gear, plain Tab the tab used last. null = no wheel key. */
 export function openTab(code: string, shift: boolean, last: WheelTab | null): WheelTab | null {
   if (code === "KeyY") return "emotes";

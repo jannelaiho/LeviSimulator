@@ -621,11 +621,11 @@ export class QuestSystem {
   /** E prompt label (context action), null = nothing quest-related here. */
   label(s: SimState): string | null {
     const t = this.coop.passTarget(s);
-    if (t) return `Pass the baton to ${escape(t.nick)} 🏃`;
+    if (t) return `Pass the baton to ${escapeText(t.nick)} 🏃`;
     const g = this.nearGiver(s);
     if (!g) return null;
     const gv = GIVERS[g.id];
-    return `Talk to ${escape(gv.label)}${this.turnInReady(s, g.id) ? " · hand in quest" : ""}`;
+    return `Talk to ${escapeText(gv.label)}${this.turnInReady(s, g.id) ? " · hand in quest" : ""}`;
   }
 
   /** E at a giver / relay hand-off. */
@@ -1010,6 +1010,6 @@ export class QuestSystem {
   }
 }
 
-function escape(s: string): string {
+function escapeText(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }

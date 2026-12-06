@@ -7,7 +7,7 @@
 //   - hotel bed: E stands you up
 //   - (bum) bum a cigarette from a smoker, asking twice is refused, kids / poliisi are never offered, an NPC asks you
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, SLACK, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -26,7 +26,8 @@ try {
       const ev = window.__levi.state.events;
       if (ev.__sf) return;
       const push = ev.push.bind(ev);
-      ev.push = (...a) => { for (const e of a) window.__sfToast(e.text); return push(...a); };
+      // plus an in-page copy, counted without the binding round trip
+      ev.push = (...a) => { for (const e of a) { window.__sfToast(e.text); (window.__sfLines ??= []).push(e.text); } return push(...a); };
       ev.__sf = true;
     };
     hook();
@@ -103,30 +104,37 @@ try {
   // ---------------------------------------------------------------- 2. lighting up: every miss says so
   await tp(-1456, -1722, 0);
   await P.waitForTimeout(800);
-  const light = await P.evaluate(async () => {
+  const light = await P.evaluate(async (slack) => {
     const L = window.__levi, s = L.state;
     s.stats.intox = 70; // drunk: plenty of misses (not so drunk that a blackout swallows the commands)
-    let tries = 0, miss = 0, silent = 0;
+    // one light-up at a time: wait for the sim to take the command (lightSeq moves) instead of a fixed 300 ms,
+    // which under load let the next try's reset (smoke = null) land before the last command ran and miscounted; each
+    // miss is matched with the line pushed in the same tick
+    const FAIL_LINE = /Click|lighter|wind|filter|fish it out|upside down/i;
+    let tries = 0, miss = 0, lines = 0, stuck = 0;
     for (let i = 0; i < 16; i++) {
       if (s.blackout || s.player.mode !== "walk") break;
       s.carry.smoke = null;
       s.carry.hand = null;
       s.carry.cigs = 5;
       const seq = s.carry.lightSeq;
-      const before = window.__sfCount ?? 0;
+      const n0 = (window.__sfLines ??= []).length;
       L.commands.push({ type: "carry", cmd: { a: "use", smoke: true } });
-      await new Promise((r) => setTimeout(r, 300));
-      if (s.carry.lightSeq === seq) continue;
+      const t0 = performance.now();
+      while (s.carry.lightSeq === seq && performance.now() - t0 < 2000 * slack) await new Promise((r) => setTimeout(r, 20));
+      if (s.carry.lightSeq === seq) { stuck++; continue; }
       tries++;
-      if (!s.carry.smoke) { miss++; window.__sfMiss = (window.__sfMiss ?? 0) + 1; }
-      void before;
+      if (!s.carry.smoke) {
+        miss++;
+        if (window.__sfLines.slice(n0).some((t) => FAIL_LINE.test(t))) lines++;
+      }
     }
     s.stats.intox = 0;
     s.carry.smoke = null;
-    return { tries, miss, mode: s.player.mode, blackout: !!s.blackout };
-  });
-  const lightLines = said().filter((t) => /Click|lighter|wind|filter|fish it out|upside down/i.test(t));
-  check(light.tries >= 8 && light.miss >= 1 && lightLines.length >= light.miss, `every failed light-up gives a line (${light.miss} misses / ${light.tries} tries, ${lightLines.length} lines; ${JSON.stringify(light)})`);
+    return { tries, miss, lines, stuck, mode: s.player.mode, blackout: !!s.blackout };
+  }, SLACK);
+  said();
+  check(light.tries >= 8 && light.miss >= 1 && light.lines === light.miss, `every failed light-up gives a line (${light.miss} misses / ${light.tries} tries, ${light.lines} with a line; ${JSON.stringify(light)})`);
 
   // ---------------------------------------------------------------- 3. Q without skis: butt-slide only on a slope
   const spots = await P.evaluate(() => {
@@ -261,14 +269,25 @@ try {
   const bad = Object.entries(trait.out).filter(([k, n]) => !/^(local|partier)\/person$/.test(k) && n > 0);
   check(!bad.length && trait.out["local/person"] > 30 && trait.out["partier/person"] > trait.out["local/person"], `smoker trait: excluded types never, adults some (${JSON.stringify(trait.out)})`);
   // walk up to a smoker: the prompt, E, an answer
+  // a smoker (the fixed trait) standing near the bar is made to smoke right now with the debug hook
+  // (__leviSmoke.force): who happens to be mid-cigarette follows a 5-10 min cycle per person, and a smoker found
+  // between two cigarettes (or finishing one while we walk up) left no "Bum a cigarette" prompt
   let got = null;
   for (let tryN = 0; tryN < 6 && !got; tryN++) {
     const sm = await P.evaluate(() => {
       const B = window.__leviBum, L = window.__levi, p = L.state.player;
-      const list = L.npcs.bodies.filter((b) => B.smokingNow(b) && b.role && !b.fight && b.role !== "game") // (bum2) visibly smoking.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
-      const b = list[0];
+      const tried = (window.__sfTried ??= new Set());
+      const list = L.npcs.bodies.filter((b) => B.smoker(b) && b.role && !b.fight && b.role !== "game" && b.onTalk && !tried.has(b)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      // prefer one with nobody else close to the spot in front of them: a bystander nearer to us there takes the
+      // talk target (and so the bum prompt) instead
+      const clear = (b) => { const sx = b.x - Math.sin(b.yaw), sz = b.z - Math.cos(b.yaw); return !L.npcs.bodies.some((o) => o !== b && o.role && Math.hypot(o.x - sx, o.z - sz) < 1.4); };
+      const b = list.find(clear) ?? list[0];
       if (!b) return null;
       window.__sfBody = b;
+      // the next try asks someone else
+      tried.add(b);
+      // cigarette in hand, between drags
+      Object.assign(window.__leviSmoke.force, { b, u: 0, w: 5, flick: false });
       return { x: b.x, z: b.z, yaw: b.yaw, role: b.role };
     });
     if (!sm) {
@@ -280,9 +299,11 @@ try {
     const fx = -Math.sin(sm.yaw), fz = -Math.cos(sm.yaw);
     await tp(sm.x + fx * 1.0, sm.z + fz * 1.0, Math.atan2(fx, fz));
     await P.evaluate(() => { const b = window.__sfBody; b.onTalk?.(window.__levi.state.player.x, window.__levi.state.player.z); });
-    await P.waitForTimeout(500);
-    const pr = await prompt();
-    if (!/Bum a cigarette/.test(pr)) continue;
+    const pr = (await until(P, () => { const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "); return /Bum a cigarette/.test(t) ? t : null; }, null, 3000)) ?? (await prompt());
+    if (!/Bum a cigarette/.test(pr)) {
+      console.log(`  smoker try ${tryN + 1} (${sm.role}): no bum prompt (${JSON.stringify(pr)}; targets ${JSON.stringify(await P.evaluate(() => { const b = window.__sfBody, p = window.__levi.state.player; return { d: +Math.hypot(b.x - p.x, b.z - p.z).toFixed(2), inBodies: window.__levi.npcs.bodies.includes(b), t: window.__leviTargets?.() }; }))})`);
+      continue;
+    }
     const seq0 = await P.evaluate(() => window.__levi.state.carry.bum?.seq ?? 0);
     await P.keyboard.press("KeyE");
     got = await until(P, (q) => { const b = window.__levi.state.carry.bum; return b && b.seq > q ? { ok: b.ok, line: b.line } : null; }, seq0, 3000);
@@ -297,11 +318,12 @@ try {
     const r2 = await until(P, (q) => { const b = window.__levi.state.carry.bum; return b.seq > q ? { ok: b.ok, line: b.line } : null; }, again, 2000);
     check(r2 && !r2.ok, `asking the same person again is refused (${JSON.stringify(r2)})`);
   }
+  await P.evaluate(() => { window.__leviSmoke.force.b = null; });
   // an NPC asks you for one: E gives it
   const asked = await P.evaluate(() => { const L = window.__levi, c = L.state.carry; c.cigs = 3; c.smoke = { drags: 7, burn: 150 }; c.hand = null; return window.__leviBum.npcAsksPlayer(L.state, true); });
   if (check(asked, "an NPC nearby asks you for a cigarette")) {
-    await P.waitForTimeout(400);
-    const pr = await prompt();
+    // poll, not a fixed 400 ms
+    const pr = (await until(P, () => { const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "); return /Give the .* a cigarette/.test(t) ? t : null; }, null, 3000)) ?? (await prompt());
     check(/Give the .* a cigarette/.test(pr), `prompt: ${JSON.stringify(pr)}`);
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => window.__levi.state.carry.cigs === 2, null, 2000)), "E gives one away (3 → 2)");

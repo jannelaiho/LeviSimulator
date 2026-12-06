@@ -4,16 +4,14 @@ name: CI
 # Second job: a Dependabot pull request with only patch / minor updates is squash-merged once the build has passed
 # on it. Majors and three.js are labelled and left for a person. (The end-to-end suite, game/tests/e2e, runs by hand
 # on a developer machine before a release: it needs a GPU to run at real speed.)
-# Runs on pull requests and on pushes to main, never on other branch pushes (pr-assets included). A change made
+# Runs on pull requests only. A pull request is merged by fast-forward, so main receives the exact commit that
+# already passed here, and a run on the push to main would only repeat it. A change made
 # only of documents and agent rules starts no run: no check is required on main (branch protection is not
 # available on this plan), and the release skill merges such a pull request without waiting for one. If a
 # required check is ever added, give these paths a same-named job that passes, or the check stays pending.
 # A newer push to the same branch or pull request cancels the run still going on the older one.
 on:
   pull_request:
-    paths-ignore: ["**/*.md", ".claude/**", "docs/**"]
-  push:
-    branches: [main]
     paths-ignore: ["**/*.md", ".claude/**", "docs/**"]
 
 permissions:

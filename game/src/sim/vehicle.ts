@@ -889,21 +889,13 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
 
   const wrecked = v.damage >= 100;
   let maxV = wrecked ? 4 : sp.maxV;
-  // traction (studded tyres on packed snow / ice)
-  let mu = sp.offroad === "tank" ? 1 : v.kind === "snowmobile" ? 0.55 : onRoad ? 0.36 : onPiste ? 0.26 : 0.18;
-  const carLike = sp.offroad === "stuck" || sp.offroad === "slow";
+  // traction on packed snow / ice
+  const mu = sp.offroad === "tank" ? 1 : v.kind === "snowmobile" ? 0.55 : onRoad ? 0.36 : onPiste ? 0.26 : 0.18;
   let resist = 0.12 + 0.0009 * vl * vl;
-  // bogged down (stuckT): 0..1
-  const bog = Math.min(1, v.stuckT / 3);
-  if (deep && sp.offroad === "stuck") {
-    // ordinary cars plough slowly through moderate snow; deep powder + digging in = crawling
-    maxV = Math.min(maxV, (9 - 5.5 * depth) * (1 - 0.85 * bog));
-    resist += 0.25 + 0.9 * depth + 0.7 * bog;
-    mu *= 1 - 0.3 * depth;
-  } else if (deep && sp.offroad === "slow") {
-    // pickups (high, 4x4, chunky tyres) cope much better; kick sleds just sink
-    maxV = Math.min(maxV, v.kind === "kicksled" ? 2 : (15 - 5 * depth) * (1 - 0.6 * bog));
-    resist += v.kind === "kicksled" ? 1.0 : 0.15 + 0.35 * depth + 0.4 * bog;
+  if (deep && v.kind === "kicksled") {
+    // kick sleds just sink
+    maxV = Math.min(maxV, 2);
+    resist += 1.0;
   } else if (v.kind === "snowmobile" && onRoad) {
     resist += 0.4; // skis on gravelled snow
   }
@@ -930,7 +922,7 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     ci.depth = depth;
     ci.uphill = uphill;
     ci.extraResist = resist - resist0;
-    ci.maxV = wrecked ? 4 : sp.maxV; // (the old deep-snow caps above don't apply)
+    ci.maxV = wrecked ? 4 : sp.maxV;
     ci.handbrake = !!inp.handbrake;
     ci.N.x = N.x;
     ci.N.y = N.y;
@@ -963,42 +955,10 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
   // studded winter tyres + ABS: braking bites much harder than the drive wheels can push
   const maxA = mu * G * (sp.offroad === "tank" ? 1 : v.braking ? 2.2 : 1.25);
   a = clamp(a, -maxA, maxA);
-  const bogs = deep && (sp.offroad === "stuck" || v.kind === "pickup");
-  if (bogs && Math.abs(thr) > 0.1 && !v.braking) {
-    const rev = thr < 0;
-    // only genuinely deep powder or a climb digs you in, and only with the wheels slipping (slow)
-    const load = depth * (v.kind === "pickup" ? 0.45 : 1) + uphill * 2.2 - 0.45;
-    if (load > 0 && Math.abs(vl) < 2) v.stuckT += dt * load * (rev ? 0.35 : 1.2);
-    else v.stuckT = Math.max(0, v.stuckT - dt * (rev ? 0.8 : 0.3)); // reversing back along your own ruts is easy
-    v.stuckT = Math.min(v.stuckT, 3.5);
-    a *= 1 - 0.45 * bog;
-    if (v.stuckT > 2.5 && driveOf(s).msgCd <= 0) {
-      driveOf(s).msgCd = 25;
-      toast(
-        s,
-        pick(s, [
-          "Wheels spinning. You're dug in. Rock it free: W, S, W, S… or reverse out along your tracks.",
-          "The car is beached on a metre of powder. Even the reindeer are laughing.",
-          "Vroom vroom… nothing. Cars don't do deep snow. Snowmobiles do.",
-        ]),
-        "bad",
-      );
-    }
-  } else if (!deep) v.stuckT = Math.max(0, v.stuckT - dt);
-  // rocking: W / S alternation (each push held ~0.3 s+) packs the snow under the wheels and frees the car.
-  // v.rock = signed time the current direction has been held (S while rolling forward counts: that's the rock back)
-  if (deep && Math.abs(thr) > 0.1) {
-    const dir = thr < 0 ? -1 : 1,
-      r = v.rock ?? 0;
-    if (Math.sign(r) !== dir) {
-      if (Math.abs(r) > 0.3 && v.stuckT > 0.1) v.stuckT = Math.max(0, v.stuckT - 0.6);
-      v.rock = dir * dt;
-    } else v.rock = r + dir * dt;
-  }
   if (deep && thr < -0.1 && vl < 0) resist *= 0.6; // reversing in your own ruts
   const handbrake = !!inp.handbrake && v.kind !== "snowcat";
   if (handbrake) {
-    const hb = Math.min(Math.abs(vl) / dt, (carLike ? 2.2 : 3) * (mu / 0.36));
+    const hb = Math.min(Math.abs(vl) / dt, (v.kind === "kicksled" ? 2.2 : 3) * (mu / 0.36));
     a -= Math.sign(vl) * hb;
     v.braking = true;
   }

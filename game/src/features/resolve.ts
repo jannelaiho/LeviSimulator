@@ -10,19 +10,33 @@ export interface OrderNode {
 }
 
 /**
- * Stable topological order: every node comes after the nodes it names that are in the list; nodes with no
- * constraint between them keep their input order. Names that are not in the list are ignored (they order
- * nothing here). Throws on a cycle, naming it.
+ * Stable topological order: every node comes after all the nodes carrying an id it names; nodes with no
+ * constraint between them keep their input order. Several nodes may share an id (one feature's hooks in the
+ * same phase): they keep their input order among themselves. Names that are not in the list, and a node's
+ * own id, are ignored (they order nothing here). Throws on a cycle, naming it.
  */
 export function topoOrder<T extends OrderNode>(nodes: readonly T[]): T[] {
-  const ids = new Set(nodes.map((n) => n.id));
-  const done = new Set<string>();
+  // nodes per id not placed yet: a name is satisfied once its count reaches zero
+  const left = new Map<string, number>();
+  for (const n of nodes) left.set(n.id, (left.get(n.id) ?? 0) + 1);
+  const placed = new Array<boolean>(nodes.length).fill(false);
   const out: T[] = [];
+  const waiting = new Set<string>();
   while (out.length < nodes.length) {
-    const next = nodes.find((n) => !done.has(n.id) && n.after.every((a) => done.has(a) || !ids.has(a)));
-    if (!next) throw new Error(`feature order: ${describeCycle(nodes.filter((n) => !done.has(n.id)))}`);
-    done.add(next.id);
-    out.push(next);
+    let next = -1;
+    waiting.clear();
+    for (let i = 0; i < nodes.length && next < 0; i++) {
+      if (placed[i]) continue;
+      const n = nodes[i];
+      // an earlier node with the same id still waits: this one cannot overtake it
+      if (!waiting.has(n.id) && n.after.every((a) => a === n.id || !left.get(a))) next = i;
+      else waiting.add(n.id);
+    }
+    if (next < 0) throw new Error(`feature order: ${describeCycle(nodes.filter((_, i) => !placed[i]))}`);
+    const n = nodes[next];
+    placed[next] = true;
+    left.set(n.id, (left.get(n.id) ?? 1) - 1);
+    out.push(n);
   }
   return out;
 }

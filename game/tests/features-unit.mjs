@@ -113,6 +113,29 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   throws(() => new FeatureHost([hook("q", [], { after: ["nobody"] })], core()).start(), /unknown feature "nobody"/, "hook after an unknown feature");
 }
 {
+  // one feature, several hooks in one phase: registration order kept, and `after` waits for all of them
+  const ran = [];
+  const host = new FeatureHost([
+    defineFeature("late", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("late"), { after: ["two"] }) }),
+    defineFeature("two", {
+      mount: (ctx) => {
+        ctx.onFrame("sky", () => ran.push("a"));
+        ctx.onFrame("sky", () => ran.push("b"), { after: ["other"] });
+        ctx.onFrame("sky", () => ran.push("c"));
+      },
+    }),
+    defineFeature("other", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("o")) }),
+  ], core());
+  host.start();
+  host.frame("sky", {});
+  ok(ran.join() === "a,o,b,c,late", `two hooks of one feature in one phase: ${ran}`);
+}
+{
+  const tag = (t, id, ...after) => ({ t, id, after });
+  const got = topoOrder([tag(1, "a"), tag(2, "a", "b"), tag(3, "b"), tag(4, "a"), tag(5, "c", "a")]).map((x) => x.t).join();
+  ok(got === "1,3,2,4,5", `topoOrder: nodes sharing an id keep their order; after an id waits for all of its nodes: ${got}`);
+}
+{
   const done = [];
   const host = new FeatureHost([1, 2, 3].map((i) => defineFeature("d" + i, { mount: (ctx) => ctx.onDispose(() => done.push(i)) })), core());
   host.start();

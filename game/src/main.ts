@@ -1375,7 +1375,8 @@ async function main(): Promise<void> {
       if (n > 0) brawl.afterStep();
       if (n > 0) events.tick(state, n * TICK, commands);
       if (n > 0) quests.tick(state, n * TICK);
-      if (n > 0 && !ride?.riding && !join?.busy && !(CLIMB_ENABLED && climbBusy(state)))
+      // seated on a bench or a planter rim: a passer-by's shove would push the sitter out of the seat's own solid
+      if (n > 0 && !ride?.riding && !join?.busy && !(CLIMB_ENABLED && climbBusy(state)) && !p.bench)
         npcs.pushPlayer(p, n * TICK, (x, z) => {
           // (ride) not the rider: the reindeer has its own collisions (a herd it walks through would shove you off it)
           pushProbe.set(x, 0, z);

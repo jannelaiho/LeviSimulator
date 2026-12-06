@@ -1,10 +1,16 @@
 /**
  * Things that do something (src/things): fires that warm you, yard props you can use, readable boards, Nosto
- * ATMs and vending machines.
+ * ATMs and vending machines. Published as "things" so the touch controls can step aside while a notice is open.
  */
 import { defineFeature } from "../features/context";
 import { THINGS_ENABLED } from "../flags";
 import { ThingsGlue } from "./index";
+
+declare module "../features/context" {
+  interface Handles {
+    things: ThingsGlue | null;
+  }
+}
 
 export default defineFeature(
   "things",
@@ -30,6 +36,7 @@ export default defineFeature(
       });
       ctx.onFrame("beforeAvatar", (f) => things.update(f.paused ? 0 : f.dt, f.state, f.playing && !f.paused));
       ctx.debugGlobal("__leviThings", things);
+      return things;
     },
   },
 );

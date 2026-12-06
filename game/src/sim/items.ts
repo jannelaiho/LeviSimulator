@@ -3,9 +3,15 @@ import type { ItemId } from "./types";
 import type { VenueKind } from "../types";
 import { HAPPY_STYLES, type VenueStyle } from "./venueStyle"; // (venues)
 
+/** what kind of thing it is: a long counter groups its rows by this (src/ui/counterChoices.ts) */
+export type ItemCat = "beer" | "shot" | "drink" | "hot" | "food" | "snack" | "soft" | "shop" | "skis";
+
 export interface ItemDef {
   name: string;
+  /** the label on a counter's wheel, when cutting the name down would not read well */
+  short?: string;
   price: number;
+  cat: ItemCat;
   intox?: number;
   warmth?: number;
   energy?: number;
@@ -17,14 +23,18 @@ export interface ItemDef {
 export const ITEMS: Record<ItemId, ItemDef> = {
   beer: {
     name: "Beer (big one)",
+    short: "Beer",
     price: 9,
+    cat: "beer",
     intox: 12,
     fun: 2,
     lines: ["Cold beer at −20 °C. Bold.", "The foam freezes into a tiny moustache.", "Kippis!"],
   },
   lonkero: {
     name: "Lonkero long drink",
+    short: "Lonkero",
     price: 10,
+    cat: "beer",
     intox: 12,
     fun: 2,
     lines: [
@@ -36,6 +46,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   jager: {
     name: "Jägerhirvi shot",
     price: 7,
+    cat: "shot",
     intox: 15,
     fun: 3,
     lines: ["The deer on the bottle winks at you.", "Medicinal. Probably.", "A herbal decision."],
@@ -43,6 +54,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kossu: {
     name: 'Koskenkorpi shot ("kossu")',
     price: 7,
+    cat: "shot",
     intox: 15,
     fun: 3,
     warmth: 5,
@@ -51,6 +63,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   glogi: {
     name: "Hot glögi",
     price: 6,
+    cat: "hot",
     warmth: 30,
     fun: 1,
     lines: ["Warm, spicy, raisins at the bottom. Hygge, but Finnish.", "Your fingers remember they exist.", "Almonds! In a drink! Glorious."],
@@ -58,6 +71,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   salmari: {
     name: "Salmari shot (salty liquorice vodka)",
     price: 7,
+    cat: "shot",
     intox: 14,
     fun: 4,
     lines: [
@@ -69,6 +83,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   fisu: {
     name: "Fisu shot (menthol liquorice fire)",
     price: 7,
+    cat: "shot",
     intox: 13,
     warmth: 8,
     fun: 3,
@@ -80,7 +95,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   jaloviina: {
     name: 'Jalopiina "one star" brandy',
+    short: "Jalopiina",
     price: 8,
+    cat: "drink",
     intox: 16,
     warmth: 6,
     fun: 2,
@@ -89,6 +106,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   vissy: {
     name: "Kossu-vissy (shot + mineral water)",
     price: 9,
+    cat: "shot",
     intox: 12,
     fun: 2,
     lines: ["Kossu and fizzy water: the Finnish cocktail. Recipe complexity: 2.", "Bubbles! Fancy. You raise your pinky.", "Hydrating AND not. Balance."],
@@ -96,6 +114,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   cider: {
     name: "Pear cider (päärynäsiideri)",
     price: 9,
+    cat: "beer",
     intox: 9,
     fun: 2,
     lines: [
@@ -107,6 +126,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   teraglogi: {
     name: "Spiked glögi (terästetty)",
     price: 9,
+    cat: "hot",
     warmth: 26,
     intox: 10,
     fun: 2,
@@ -119,6 +139,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   minttu: {
     name: "Mynttu-kaakao (cocoa + mint liqueur)",
     price: 11,
+    cat: "hot",
     warmth: 30,
     intox: 11,
     fun: 3,
@@ -131,6 +152,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gambina: {
     name: 'Gampiina (the student\'s "port wine")',
     price: 8,
+    cat: "drink",
     intox: 13,
     fun: 3,
     lines: [
@@ -142,6 +164,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kuohari: {
     name: "Bottle of kuohari (sparkling, sprayable)",
     price: 45,
+    cat: "drink",
     intox: 24,
     fun: 8,
     lines: [
@@ -153,6 +176,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   metri: {
     name: "Shot metre (10 shots for the gang)",
     price: 55,
+    cat: "shot",
     intox: 16,
     fun: 18,
     lines: [
@@ -164,6 +188,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pontikka: {
     name: "Teemu's pontikka (do not ask)",
     price: 3,
+    cat: "shot",
     intox: 26,
     warmth: 10,
     fun: 8,
@@ -176,6 +201,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   flask: {
     name: "Taskumatti (hip flask of Jalopiina)",
     price: 24,
+    cat: "shop",
     intox: 40,
     warmth: 16,
     fun: 6,
@@ -188,6 +214,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   stew: {
     name: "Sautéed reindeer, mash & lingonberries", // (venues) poronkäristys
     price: 24,
+    cat: "food",
     energy: 45,
     warmth: 15,
     intox: -5,
@@ -197,7 +224,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   carrot: {
     // (carrot) not eaten: it goes in your pocket for Veikko's snowman (quests/defs.ts "carrot")
     name: "Carrot (one, loose)",
+    short: "Carrot",
     price: 1,
+    cat: "shop",
     lines: [
       "One carrot. The cashier asks if you need a bag. For one carrot.",
       "You pocket a single carrot. It's for art. You don't explain.",
@@ -207,12 +236,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   water: {
     name: "Glass of water",
     price: 2,
+    cat: "soft",
     intox: -6,
     lines: ["Hydration! Your liver sends a thank-you card.", "Water. The responsible choice. Boring, but responsible."],
   },
   coffee: {
     name: "Coffee & korvapuusti",
+    short: "Coffee & bun",
     price: 6,
+    cat: "hot",
     energy: 15,
     warmth: 10,
     intox: -3,
@@ -220,12 +252,16 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   },
   liftpass: {
     name: "Lift pass (day)",
+    short: "Lift pass",
     price: 62,
+    cat: "skis",
     lines: ["Lift pass acquired. It is beeping with potential."],
   },
   smokes: {
     name: "Pohjantähti Lights (10)",
+    short: "Cigarettes",
     price: 9,
+    cat: "shop",
     lines: [
       "The pack has a picture of a sad lung on it. Very motivating.",
       "Lapland prices: each cigarette costs about as much as a reindeer sausage.",
@@ -236,6 +272,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   lohikeitto: {
     name: "Salmon soup (lohikeitto) & rye bread",
     price: 17,
+    cat: "food",
     energy: 30,
     intox: -5,
     fun: 1,
@@ -248,6 +285,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   leipajuusto: {
     name: "Leipäjuusto with cloudberry jam",
     price: 12,
+    cat: "food",
     energy: 12,
     intox: -2,
     fun: 3,
@@ -260,6 +298,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   nieria: {
     name: "Grilled Arctic char, dill potatoes",
     price: 29,
+    cat: "food",
     energy: 40,
     intox: -4,
     fun: 2,
@@ -272,6 +311,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   poropizza: {
     name: "Pororumba pizza (smoked reindeer, chanterelles)",
     price: 15,
+    cat: "food",
     energy: 35,
     intox: -5,
     fun: 2,
@@ -284,6 +324,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   burger: {
     name: "Reindeer burger & fries",
     price: 17,
+    cat: "food",
     energy: 35,
     intox: -5,
     fun: 2,
@@ -296,6 +337,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kebab: {
     name: "Kebab & fries, garlic sauce",
     price: 13,
+    cat: "food",
     energy: 32,
     intox: -6,
     fun: 2,
@@ -308,6 +350,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   makkaraperunat: {
     name: "Makkaraperunat (sausage & fries, mustard)",
     price: 9,
+    cat: "food",
     energy: 24,
     intox: -5,
     fun: 2,
@@ -320,6 +363,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   atomi: {
     name: "Atomi (meat pie, two sausages, everything)",
     price: 7,
+    cat: "food",
     energy: 20,
     intox: -4,
     fun: 3,
@@ -332,6 +376,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   makkara: {
     name: "Grilled sausage with mustard",
     price: 5,
+    cat: "snack",
     energy: 12,
     intox: -2,
     fun: 1,
@@ -344,6 +389,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   korvapuusti: {
     name: "Korvapuusti (cinnamon bun)",
     price: 4,
+    cat: "snack",
     energy: 10,
     fun: 1,
     lines: [
@@ -355,6 +401,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   munkki: {
     name: "Munkki (sugar doughnut)",
     price: 4,
+    cat: "snack",
     energy: 10,
     fun: 1,
     lines: ["Sugar on your nose, sugar on your jacket, sugar on your soul.", "A munkki and coffee. The national breakfast of people who skipped breakfast."],
@@ -362,6 +409,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   mustikkapiirakka: {
     name: "Blueberry pie & vanilla sauce",
     price: 7,
+    cat: "snack",
     energy: 14,
     fun: 2,
     lines: ["Wild Lapland blueberries. Your tongue is now purple. Very fashionable.", "Vanilla sauce, warm pie. You forgive the cold for a whole minute."],
@@ -369,6 +417,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   pannukakku: {
     name: "Oven pancake, strawberry jam & cream",
     price: 10,
+    cat: "snack",
     energy: 22,
     intox: -2,
     fun: 2,
@@ -377,6 +426,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   karjalanpiirakka: {
     name: "Karelian pie with egg butter",
     price: 4,
+    cat: "snack",
     energy: 10,
     intox: -2,
     lines: ["Rye crust, rice porridge, egg butter. Grandma-approved.", "It looks like a little boat. It sinks into your stomach like one."],
@@ -384,6 +434,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kaakao: {
     name: "Hot cocoa & whipped cream",
     price: 5,
+    cat: "hot",
     energy: 8,
     fun: 1,
     lines: ["Cocoa with a cream mountain on top. Your inner child does a slalom.", "Whipped cream moustache acquired. Wear it proudly."],
@@ -391,6 +442,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   patteri: {
     name: "Patteri energy drink (blue, alarming)",
     price: 4,
+    cat: "soft",
     energy: 25,
     lines: [
       "Tastes like a melted ski-wax gummy bear. Your eyes open wider than necessary.",
@@ -402,6 +454,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   ipa: {
     name: "Kaamos IPA (local craft beer)",
     price: 10,
+    cat: "beer",
     intox: 13,
     fun: 3,
     lines: [
@@ -413,6 +466,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   stout: {
     name: "Tunturi Stout (dark as January)",
     price: 10,
+    cat: "beer",
     intox: 14,
     fun: 2,
     lines: [
@@ -424,6 +478,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gt: {
     name: "Napapiiri gin & tonic (lingonberry)",
     price: 13,
+    cat: "drink",
     intox: 13,
     fun: 3,
     lines: [
@@ -435,6 +490,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   revontuli: {
     name: "Revontuli cocktail (it glows, probably)",
     price: 14,
+    cat: "drink",
     intox: 14,
     fun: 5,
     lines: [
@@ -446,6 +502,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   vodkapatteri: {
     name: "Vodka-Patteri (vodka + energy drink)",
     price: 12,
+    cat: "drink",
     intox: 13,
     energy: 12,
     fun: 4,
@@ -454,6 +511,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   wine: {
     name: "Glass of red wine",
     price: 11,
+    cat: "drink",
     intox: 11,
     fun: 2,
     lines: [
@@ -465,6 +523,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   lakka: {
     name: "Lakka (cloudberry liqueur)",
     price: 9,
+    cat: "drink",
     intox: 10,
     fun: 3,
     lines: [
@@ -476,6 +535,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   avec: {
     name: "Kahvi avec (coffee + a cognac)",
     price: 12,
+    cat: "drink",
     intox: 9,
     energy: 10,
     fun: 2,
@@ -489,6 +549,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   kingcrab: {
     name: "King crab legs, garlic butter",
     price: 42,
+    cat: "food",
     energy: 30,
     intox: -5,
     fun: 6,
@@ -501,6 +562,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   muikku: {
     name: "Fried vendace (muikku), mash & dill",
     price: 16,
+    cat: "food",
     energy: 25,
     intox: -4,
     fun: 2,
@@ -513,6 +575,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   loimulohi: {
     name: "Flame-grilled salmon (loimulohi)",
     price: 27,
+    cat: "food",
     energy: 35,
     intox: -4,
     fun: 2,
@@ -521,6 +584,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   whitewine: {
     name: "Glass of white wine",
     price: 11,
+    cat: "drink",
     intox: 11,
     fun: 2,
     lines: ["Crisp, cold, goes with crab. You feel like a seafood sommelier.", "You swirl it like you know what 'minerality' means."],
@@ -528,6 +592,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   ramen: {
     name: "Reindeer ramen",
     price: 19,
+    cat: "food",
     energy: 32,
     intox: -6,
     fun: 3,
@@ -540,6 +605,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   sushi: {
     name: "Arctic sushi (char & salmon)",
     price: 24,
+    cat: "food",
     energy: 22,
     intox: -3,
     fun: 3,
@@ -548,6 +614,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gyoza: {
     name: "Gyoza with lingonberry dip",
     price: 11,
+    cat: "food",
     energy: 15,
     intox: -3,
     fun: 2,
@@ -559,6 +626,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   baobun: {
     name: "Bao buns, pulled reindeer",
     price: 14,
+    cat: "food",
     energy: 18,
     intox: -3,
     fun: 2,
@@ -567,6 +635,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   sake: {
     name: "Warm sake",
     price: 9,
+    cat: "drink",
     intox: 10,
     fun: 3,
     lines: ["Warm rice wine in a tiny cup. Like glögi went on a gap year.", "Kanpai! (Kippis, but further east.)"],
@@ -574,23 +643,29 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   rental: {
     name: "Ski rental (whole trip)", // (skis) was "(day)": rentals no longer expire at midnight
     price: 45,
+    cat: "skis",
     lines: ["Skis, boots, poles. The boots fit like medieval torture devices. Press Q to put skis on."],
   },
   // (xc) cross-country skis (sim/xc.ts): no lift pass needed, the latu is free
   xcclassic: {
     name: "Cross-country skis, classic (whole trip)", // (skis)
+    short: "XC skis, classic",
     price: 29,
+    cat: "skis",
     lines: ["Long skinny skis with grip wax, light boots, poles up to your armpits. Q to put them on, then find the latu (dashed blue on the map)."],
   },
   xcskate: {
     name: "Cross-country skis, skate (whole trip)", // (skis)
+    short: "XC skis, skate",
     price: 32,
+    cat: "skis",
     lines: ["Short stiff skate skis, poles up to your chin. Q to put them on. The skate lane is the wide groomed bit next to the tracks."],
   },
   // ---------------------------------------------------------------- (clubs) club signature drinks (sim/clubs.ts)
   haalarikalja: {
     name: 'Student beer ("haalarikalja", plastic cup)',
     price: 4,
+    cat: "beer",
     intox: 10,
     fun: 2,
     lines: [
@@ -602,6 +677,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   discopink: {
     name: "Disco Pinkki (pink vodka lemonade, 1994 recipe)",
     price: 8,
+    cat: "drink",
     intox: 12,
     fun: 5,
     lines: [
@@ -613,6 +689,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   porsasshot: {
     name: "Hullu Porsas shot (pink, sweet, dangerous)",
     price: 5,
+    cat: "shot",
     intox: 14,
     fun: 4,
     lines: [
@@ -624,6 +701,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   blacktaiga: {
     name: "Black Taiga (black vodka + energy, served in the dark)",
     price: 13,
+    cat: "drink",
     intox: 14,
     energy: 15,
     fun: 4,
@@ -636,6 +714,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   matepakkanen: {
     name: "Mate-Pakkanen (frosty mate soda, no alcohol)",
     price: 5,
+    cat: "soft",
     energy: 30,
     lines: [
       "Yerba mate and frost. You will dance until Tuesday.",
@@ -646,6 +725,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   magnum: {
     name: "Bottle service: Kuohari magnum with sparklers (VIP)",
     price: 120,
+    cat: "drink",
     intox: 22,
     fun: 18,
     lines: [
@@ -657,6 +737,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   tuolihissi: {
     name: "Tuolihissi (hot blueberry shot in a heated cup)",
     price: 8,
+    cat: "shot",
     intox: 11,
     warmth: 18,
     fun: 3,
@@ -669,6 +750,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   jaalasi: {
     name: "Ice-glass kossu (served in a glass made of ice)",
     price: 9,
+    cat: "shot",
     intox: 15,
     fun: 4,
     lines: [
@@ -698,10 +780,16 @@ export interface MenuEntry {
   id: string;
   label: string;
   price?: number;
+  /** the label on a counter's wheel (default: the item's short name, or the label cut down) */
+  short?: string;
+  /** the counter group it sits in (default: the item's category, or the action's usual group) */
+  group?: string;
+  /** a small second line on the wheel when there is no price */
+  note?: string;
 }
 
 const item = (id: ItemId): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price });
-const act = (id: string, label: string): MenuEntry => ({ kind: "action", id, label });
+const act = (id: string, label: string, more: Partial<MenuEntry> = {}): MenuEntry => ({ kind: "action", id, label, ...more });
 
 /** Happy hour: après-ski 15–18 at bars and clubs, drinks 30% off (sim/party.ts applies the same at the till). */
 export function happyHour(kind: VenueKind | "booth" | string | undefined, hour: number | undefined): boolean {
@@ -738,9 +826,9 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
         d("kuohari"),
         d("metri"),
         item("water"),
-        act("kippis", "Round for the house! (€40)"),
-        act("contest", "Drinking contest vs. a local (€20 stake)"),
-        act("roulette", "Shot roulette (€12, one of six is evil)"),
+        act("kippis", "Round for the house! (€40)", { short: "Round for the house", price: 40 }),
+        act("contest", "Drinking contest vs. a local (€20 stake)", { short: "Drinking contest", price: 20 }),
+        act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
         act("dance", "Dance in ski boots"),
         act("karaoke", "Karaoke"),
       ];
@@ -756,8 +844,8 @@ export function venueMenu(kind: VenueKind | "booth", hour?: number): MenuEntry[]
         d("kuohari"),
         d("metri"),
         item("water"),
-        act("kippis", "Round for the house! (€40)"),
-        act("roulette", "Shot roulette (€12, one of six is evil)"),
+        act("kippis", "Round for the house! (€40)", { short: "Round for the house", price: 40 }),
+        act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
         act("dance", "Dance floor"),
         act("karaoke", "Karaoke"),
       ];
@@ -793,9 +881,9 @@ export function styleMenu(style: VenueStyle | string, hour?: number): MenuEntry[
     return e;
   };
   const party = [
-    act("kippis", "Round for the house! (€40)"),
-    act("contest", "Drinking contest vs. a local (€20 stake)"),
-    act("roulette", "Shot roulette (€12, one of six is evil)"),
+    act("kippis", "Round for the house! (€40)", { short: "Round for the house", price: 40 }),
+    act("contest", "Drinking contest vs. a local (€20 stake)", { short: "Drinking contest", price: 20 }),
+    act("roulette", "Shot roulette (€12, one of six is evil)", { short: "Shot roulette", price: 12 }),
   ];
   if (club) return [...clubMenu(club).map((id) => (ITEMS[id].intox ? d(id) : item(id))), party[0], party[2], act("dance", "Dance floor")]; // (clubs)
   switch (style) {

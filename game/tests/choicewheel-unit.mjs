@@ -6,7 +6,12 @@ import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [`export * from "./src/ui/choiceLayout.ts";`, `export { FLAT_MAX, RING_MAX, slotKey } from "./src/ui/wheelKeys.ts";`].join("\n"),
+    contents: [
+      `export * from "./src/ui/choiceLayout.ts";`,
+      `export { FLAT_MAX, RING_MAX, slotKey } from "./src/ui/wheelKeys.ts";`,
+      `export * from "./src/ui/counterChoices.ts";`,
+      `export { ITEMS, venueMenu, styleMenu } from "./src/sim/items.ts";`,
+    ].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -18,6 +23,7 @@ const out = await build({
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 const { shortLabel, layoutChoices, choiceKey, stepSlot, LABEL_MAX, FLAT_MAX, RING_MAX, slotKey } = M;
+const { counterChoices, leavesCounter, COUNTER_GROUPS, COUNTER_REST, ITEMS, venueMenu, styleMenu } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -85,6 +91,99 @@ ok(every.size === crowd.length, "every entry is still on the wheel exactly once"
 ok(
   (capped ?? []).every((_, i) => slotKey(i) !== ""),
   "every top-ring slot has a key",
+);
+
+// ---------------------------------------------------------------- counters
+const known = new Set(COUNTER_GROUPS.map((g) => g.id));
+ok(
+  Object.entries(ITEMS).every(([, d]) => known.has(d.cat)),
+  "every item has a category that is one of the counter groups",
+);
+const longLabels = Object.entries(ITEMS).filter(
+  ([id]) => counterChoices([{ kind: "item", id, label: ITEMS[id].name }], 1e9, () => 1)[0].label.length > LABEL_MAX,
+);
+ok(!longLabels.length, `every item's wheel label fits (${longLabels.map(([id]) => id).join(", ") || "all"})`);
+// the rows other systems add at a counter (src/player/crime.ts, guns.ts, hunting.ts, shotski.ts, src/cards)
+const act = (id, label, more = {}) => ({ kind: "action", id, label, ...more });
+const guns = (group, seller) =>
+  ["pistol", "rifle", "shotgun", "flaregun"].map((g) => act(`crime:gun:buy:${g}`, `${seller}: ${g} + 10 rounds`, { short: g, group, price: 100 }));
+const extras = {
+  bar: [
+    act("crime:shift", "Work a bartending shift (€15 + tips)", { short: "Bartending shift" }),
+    act("shotski", "Shot ski", { short: "Shot ski", price: 30 }),
+    ...guns("local", "A local").slice(0, 3),
+  ],
+  shop: [
+    act("crime:pantti", "Return 3 empties", { short: "Return empties" }),
+    act("crime:till", "Hold up the till with a knife", { short: "Hold up the till" }),
+    ...guns("shelf", "Hunting shelf"),
+    act("cards:buy", "Bufo card pack (3 cards)", { short: "Bufo card pack", price: 5 }),
+  ],
+  rental: [
+    act("hunt:licence", "Hunting card + permit", { short: "Hunting card + permit", price: 60 }),
+    act("hunt:pelt", "Sell pelts", { short: "Sell fox pelts" }),
+    ...guns("hunt", "Erä-Pöllö"),
+  ],
+  restaurant: [act("hunt:sell", "Sell your game meat", { short: "Sell game meat" })],
+};
+const barLike = new Set(["bar", "club", "apres", "pub", "karaoke", "arena", "club:disco", "club:techno", "club:lodge", "club:other"]);
+const counters = [
+  ...["bar", "club", "restaurant", "cafe", "hotel", "shop", "rental", "sauna", "booth"].map((k) => [`kind ${k}`, k, venueMenu(k, 16)]),
+  ...[
+    "apres",
+    "bar",
+    "pub",
+    "karaoke",
+    "club",
+    "arena",
+    "lappish",
+    "restaurant",
+    "seafood",
+    "asian",
+    "fastfood",
+    "cafe",
+    "kiosk",
+    "hotel",
+    "shop",
+    "sauna",
+    "club:disco",
+    "club:techno",
+    "club:lodge",
+    "club:other",
+  ].map((st) => [`style ${st}`, st, styleMenu(st, 16)]),
+];
+let worst = 0;
+for (const [name, kind, rows] of counters) {
+  const more = barLike.has(kind)
+    ? extras.bar
+    : kind === "shop"
+      ? extras.shop
+      : kind === "rental" || kind === "booth"
+        ? extras.rental
+        : /restaurant|lappish|seafood/.test(kind)
+          ? extras.restaurant
+          : [];
+  const ch = counterChoices([...more, ...rows], 50, (id) => ITEMS[id].price);
+  const nodes = layoutChoices(ch, COUNTER_GROUPS, COUNTER_REST);
+  const top = nodes ? nodes.length : ch.length;
+  worst = Math.max(worst, top);
+  const split = (nodes ?? []).some((n) => n.kind === "group" && n.id.includes("#"));
+  const big = (nodes ?? []).some((n) => n.kind === "group" && n.items.length > RING_MAX);
+  const lbl = ch.filter((c) => c.label.length > LABEL_MAX).map((c) => c.label);
+  ok(
+    top <= FLAT_MAX && !split && !big && !lbl.length,
+    `${name}: ${ch.length} rows → ${nodes ? `${top} on the ring (${nodes.map((n) => (n.kind === "group" ? `${n.label} ${n.items.length}` : ch[n.item].label)).join(", ")})` : "flat"}${lbl.length ? ` long: ${lbl}` : ""}`,
+  );
+}
+const one = counterChoices([{ kind: "item", id: "beer", label: "Beer (big one) (happy hour!)", price: 6 }], 5, () => 6)[0];
+ok(
+  one.label === "Beer" && one.sub === "€6 · happy hour" && one.disabled && one.group === "beer",
+  "a row: short label, the till's price, happy hour, greyed out when short of money",
+);
+ok(counterChoices([act("kippis", "Round", { price: 40 })], 40, () => 0)[0].disabled === false, "exactly enough money: not greyed out");
+ok(
+  leavesCounter(act("dance", "Dance")) && !leavesCounter({ kind: "item", id: "beer", label: "" }) && !leavesCounter(act("crime:pantti", "")),
+  "buying keeps the counter open; starting something leaves it",
 );
 
 // ---------------------------------------------------------------- keys

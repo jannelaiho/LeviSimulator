@@ -386,7 +386,7 @@ export class ShotSkiGlue {
   private entry(s: SimState): MenuEntry {
     const n = this.slotsFor(s);
     const g = glassPrice(s, this.o.simWorld);
-    return { kind: "action", id: "shotski", label: `Shot ski: ${n} glasses on an old downhill ski (€${g} a glass)`, price: g * n };
+    return { kind: "action", id: "shotski", label: `Shot ski: ${n} glasses on an old downhill ski (€${g} a glass)`, short: "Shot ski", price: g * n };
   }
 
   private openOutdoorMenu(s: SimState): void {

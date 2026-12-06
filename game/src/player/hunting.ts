@@ -521,15 +521,34 @@ export class HuntGlue {
           kind: "action",
           id: "hunt:licence",
           label: this.d.card ? "Erä-Pöllö: day hunting permit (today)" : "Erä-Pöllö: metsästyskortti (hunting card) + day permit",
+          short: this.d.card ? "Day hunting permit" : "Hunting card + permit",
           price: this.d.card ? PERMIT_PRICE : CARD_PRICE,
         });
       else if (!this.moosePermit)
-        extra.push({ kind: "action", id: "hunt:moose", label: "Erä-Pöllö: moose-hunt permit share (today, with a hunting party)", price: MOOSE_PRICE });
+        extra.push({
+          kind: "action",
+          id: "hunt:moose",
+          label: "Erä-Pöllö: moose-hunt permit share (today, with a hunting party)",
+          short: "Moose permit share",
+          price: MOOSE_PRICE,
+        });
     }
     if (this.d.meat > 0 && this.restaurant(s, sub))
-      extra.push({ kind: "action", id: "hunt:sell", label: `Sell your game meat to the kitchen (${this.d.meat} kg, €${MEAT_EURO}/kg)` });
+      extra.push({
+        kind: "action",
+        id: "hunt:sell",
+        label: `Sell your game meat to the kitchen (${this.d.meat} kg, €${MEAT_EURO}/kg)`,
+        short: "Sell game meat",
+        note: `${this.d.meat} kg`,
+      });
     if (this.d.pelts > 0 && (sub === "rental counter" || sub === "rental"))
-      extra.push({ kind: "action", id: "hunt:pelt", label: `Erä-Pöllö: sell ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""} (€20 each)` });
+      extra.push({
+        kind: "action",
+        id: "hunt:pelt",
+        label: `Erä-Pöllö: sell ${this.d.pelts} fox pelt${this.d.pelts > 1 ? "s" : ""} (€20 each)`,
+        short: "Sell fox pelts",
+        note: `${this.d.pelts} × €20`,
+      });
     return extra.length ? [...extra, ...entries] : entries;
   }
   private restaurant(s: SimState, sub: string): boolean {

@@ -1,6 +1,6 @@
 ---
 name: e2e
-description: Run the game's end-to-end browser tests for a change (the affected tests plus the smoke set, picked by npm run test:affected), or diagnose a failing one. Use before opening a pull request, for a release candidate, when asked to test a branch, or when an e2e test fails.
+description: Run the game's end-to-end browser tests for a change (the feature's own tests while in review; the affected tests plus the smoke set once per batch, picked by npm run test:affected), or diagnose a failing one. Use while a branch is in review, before merging a batch, for a release candidate, when asked to test a branch, or when an e2e test fails.
 ---
 
 # Running the end-to-end tests
@@ -20,14 +20,20 @@ npm run test:affected -- <last tag>  # a release candidate: gh release view --js
 It lists each test with the files that chose it and ends with `ONLY="…"` (the affected tests plus the smoke
 set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly that.
 
-- **Before a pull request (T1):** its `ONLY=` value, once.
+- **While a branch is in review (T1):** the author runs only the e2e test(s) of the feature it changes, once,
+  plus T0 and the unit tests. No smoke set and no wider affected set on each round or after a rebase.
+- **A batch of reviewed branches (T1b):** whoever merges rebases the reviewed branches (one, or two or three
+  stacked together on `main`'s tip) together and runs the `ONLY=` value of `npm run test:affected` once on the
+  combined head, before the fast-forward. If it fails, rerun the failing test alone on each branch's own head to
+  find the branch; that branch leaves the batch.
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
-- **Full suite (T3):** when it prints `FULL` (the harness, the sim step or the world pipeline changed), and at
-  most once a day otherwise: with the first release of the day. None of these needs the full suite: shared
-  files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in `run.sh`
-  gets that job, and turning on a flag gets that feature's tests.
-- **After a rebase:** run again only if the rebase brought in changes to the same area.
+- **Full suite (T3):** only when the owner asks for it; never routinely, not daily and not with the first
+  release of the day. When it prints `FULL` (the harness, the sim step or the world pipeline changed), run the
+  tests whose files changed plus the smoke set, and say in the pull request that the full suite was not run.
+  Shared files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in
+  `run.sh` gets that job, and turning on a flag gets that feature's tests.
+- **After a rebase:** the author does not run e2e tests again; the batch run covers it.
 - **Reviewers** do not run e2e tests.
 
 If it lists a file as "not in covers.json", add the file to the entry of the test that covers it in
@@ -62,7 +68,7 @@ node tests/headers.mjs http://127.0.0.1:8787                                 # n
 ONLY="<the value test:affected printed>" npm run test:e2e -- http://127.0.0.1:8787 3
 ```
 
-- `ONLY` is a regular expression over test names; leave it out for the full suite.
+- `ONLY` is a regular expression over test names; leave it out only when the owner has asked for the full suite.
 - On a machine shared with other agents, run it through the gate, which gives the run one browser slot per worker:
   `sh tests/e2e/gate.sh npm run test:e2e -- http://127.0.0.1:8787 3`. One-off look scripts go through it too and
   take one slot.

@@ -26,7 +26,8 @@ Open an issue with:
    npm run build
    npm run test:unit
    ```
-6. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
+6. While the branch is in review, run only the end-to-end test(s) of the feature it changes (see `game/tests/e2e/README.md`). The affected tests and the smoke set run once per batch of reviewed branches, by whoever merges.
+7. In the pull request, say what changed and how you tested it. Screenshots help for anything visual.
 
 The code was reformatted once by Biome in a single commit, listed in `.git-blame-ignore-revs`. Run
 `git config blame.ignoreRevsFile .git-blame-ignore-revs` once so `git blame` looks past it; GitHub already does.

@@ -16,7 +16,7 @@ not use them, and do not use `gh pr merge`. Merge by fast-forward so the commits
 ```sh
 git fetch origin
 git rebase origin/main                       # on the pull request's branch, in its worktree
-# type-check again if the rebase changed anything; e2e only if it brought in the same area
+# type-check again if the rebase changed anything; no e2e here, the batch run below covers it
 git push --force-with-lease origin <branch>
 gh pr checks <number> --watch                # wait for CI on the rebased commit
 git log --format='%ae %ce %s' origin/main..HEAD    # every line: the contributor's own address, no AI attribution
@@ -32,6 +32,10 @@ git worktree remove <path> && git branch -D <branch>
   **no blocking findings**) for the commit being merged (the `review` skill). A rebase that changed nothing but the base does not need a new
   one; any other change after the review does. You do not review your own change.
 - If the push is rejected, `main` moved: rebase again and wait for CI again. Never force-push `main`.
+- Batches: merge reviewed branches (one, or two or three stacked together on `main`'s tip) together. Rebase them
+  together, then run `npm run test:affected` and its `ONLY=` value (the affected tests plus the smoke set) once
+  on the combined head, before the fast-forward (the `e2e` skill). If the batch run fails, rerun the failing test
+  alone on each branch's own head to find the branch; that branch leaves the batch.
 - Merging does not deploy. Only publishing a release does.
 
 ## Publishing a release
@@ -45,8 +49,10 @@ git worktree remove <path> && git branch -D <branch>
    release commit, in a worktree of it: `npm run check`, both type-checks, `npm run build` and
    `npm run test:unit`. Then run the e2e tests that `npm run test:affected -- <last release tag>` picks (the
    `e2e` skill); they must pass. It picks the affected tests since the last release plus the smoke set; turning on a
-   flag adds that feature's tests, not the full suite. Run the full suite instead when it prints `FULL`, or
-   when this is the first release of the day; never more than once a day otherwise. A test that failed in the
+   flag adds that feature's own tests. A release that turns on flagged features gets those tests, the affected
+   tests since the last tag and the smoke set, not the full suite. The full suite is not run for a release, not
+   daily and not for the first release of the day; it runs only when the owner asks for it. When it prints `FULL`,
+   run the tests whose files changed plus the smoke set. A test that failed in the
    pool and passed when the runner ran it again alone is listed as `flaky:`: tell the person, with its first
    run's output (`<test>.try1.log`), and do not run it again.
 3. Write the notes to a file. One line per player-visible change, in plain language, no file names, under

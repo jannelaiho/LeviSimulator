@@ -69,6 +69,9 @@ Things to know before changing code:
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=things npx vite build`, or `?flags=things` on the dev server) instead of editing the file.
+   A finished feature ships switched on. A feature branch ends with a commit that only flips its own flag, once
+   the branch is reviewed and its tests pass with the flag on. A flag stays off only when something concrete
+   makes the feature unfit to ship, and the pull request says what is missing.
 3. **Commits are atomic:** one feature or fix each, and the tree type-checks at every commit.
 4. **Commit messages** are `type: summary` with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`,
    `build` or `ci`. No scope in brackets, lower-case imperative, and the subject names what it is about, for
@@ -122,9 +125,10 @@ Testing comes in four tiers. Each stage runs its tier once:
 | Tier | What | When |
 |---|---|---|
 | T0 | format, check, both type-checks, build, unit tests | every commit; CI runs the same on every pull request (not on `main`), except one made only of documents and agent rules; a release runs it locally on the release commit |
-| T1 | the affected e2e tests plus the smoke set | once, before you open the pull request |
+| T1 | the feature's own e2e tests | by the author, while the branch is in review |
+| T1b | the affected e2e tests plus the smoke set | once per batch of reviewed branches, on the combined head, before merging |
 | T2 | the affected tests since the last release tag, the smoke set, then the live sanity check | each release |
-| T3 | the full e2e suite | at most once a day (the first release of the day), or when the e2e harness, the sim step or the world pipeline changed |
+| T3 | the full e2e suite | only when the owner asks for it |
 
 - **The affected tests are picked for you:** `npm run test:affected` (or `npm run test:affected -- <tag>` for
   a release) prints the tests with the files that chose them and ends with the `ONLY=` value to run, `FULL`
@@ -133,11 +137,21 @@ Testing comes in four tiers. Each stage runs its tier once:
   `net/protocol.ts`, `sim/types.ts`, `ui/screens.ts`, `worker/room.ts`) get the smoke set plus at most a few
   fixed tests: `flow` and `timescale` for `main.ts`, `pvp` and `sledhill-mp` for the network and the room.
 - **Turning on a flag** runs that feature's tests, not the full suite.
+- **The author runs only the feature's own e2e tests** while the branch is in review, plus T0 and the unit tests.
+  Do not run the smoke set or the wider affected set on every round or after every rebase.
+- **The affected tests and the smoke set run once per batch,** by whoever merges. Reviewed branches (one, or two
+  or three stacked together on `main`'s tip) are rebased together, and `npm run test:affected` plus the smoke set
+  run once on the combined head before the fast-forward. If the batch run fails, rerun the failing test alone on
+  each branch's own head to find the branch; that branch leaves the batch.
+- **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
+  harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
+  `npm run test:affected` answers `FULL`, run the tests whose files changed plus the smoke set, and say in the
+  pull request that the full suite was not run.
 - **One run per stage.** Do not run tests again to show they are stable. The runner runs a test that failed in
   the pool once more alone by itself. Failed in the pool and passed alone (`flaky:` in the summary): report it
   as flaky with its first run's output (`<test>.try1.log`); it gets fixed, it is not proven again. Run a test
   three times only when it failed alone.
-- **After a rebase,** run the e2e tests again only if the rebase brought in changes to the same area.
+- **After a rebase,** the author does not run e2e tests again; the batch run covers it.
   Reviewers read the code and do not run e2e tests. CI on the pushed commit is the gate for merging.
 
 If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for

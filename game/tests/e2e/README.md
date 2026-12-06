@@ -4,25 +4,30 @@ Playwright scripts that play the built game against a running server (Worker + D
 player would: two browsers for the multiplayer tests, WebKit with an iPhone profile for the iOS smoke test.
 Each test prints `PASS …` / `FAIL …` lines and ends with `ALL OK` or `SOME FAILED`; the runner adds them up.
 
-It runs by hand on a machine with a GPU, before a pull request and before a release. It does not run in GitHub
+It runs by hand on a machine with a GPU, while a branch is in review, once per batch before merging, and before a release. It does not run in GitHub
 Actions (see "Not in CI" below).
 
 ## Which tests to run
 
 Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you open a pull request"):
 
-- **Before a pull request:** the affected tests plus the smoke set.
+- **While a branch is in review:** the author runs only the e2e test(s) of the feature it changes.
+- **A batch of reviewed branches:** the affected tests plus the smoke set, once, on the combined head (the
+  branches rebased together), by whoever merges, before the fast-forward. If it fails, rerun the failing test
+  alone on each branch's own head to find the branch; that branch leaves the batch.
 - **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
-- **The full suite:** at most once a day, with the first release of the day, or when the harness (`run.sh` beyond its
-  job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world
-  pipeline (`tools/`, `public/world/`, the world loader) changed. Turning on a flag runs that feature's tests.
+- **The full suite:** only when the owner asks for it. It is not run routinely, not daily and not with the first
+  release of the day. When the harness (`run.sh` beyond its job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the
+  sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world pipeline (`tools/`, `public/world/`, the world
+  loader) changed, `test:affected` prints `FULL`: run the tests whose files changed plus the smoke set, and say in
+  the pull request that the full suite was not run. Turning on a flag runs that feature's tests.
 
 `npm run test:affected [base]` picks them. It compares `<base>...HEAD` (default `origin/main`; give the last
 release tag for a release) plus anything not yet committed, prints each test with the files that chose it, and
 ends with one of:
 
 - `ONLY="…"`: run those, e.g. `ONLY="sledhill-run|sanity|ios|touch|feed|social" npm run test:e2e -- <base> 3`;
-- `FULL`: run the whole suite;
+- `FULL`: the harness, the sim step or the world pipeline changed; do not run the whole suite unless the owner asked, run the tests whose files changed plus the smoke set;
 - `NONE`: nothing for this suite (documents, rules, CI, unit tests).
 
 The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
@@ -30,7 +35,7 @@ in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/pro
 `ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the few tests listed for each (`flow`
 and `timescale` for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
 tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
-only adds or removes job lines gets the jobs it adds; any other change to it means the full suite. A file the map does not
+only adds or removes job lines gets the jobs it adds; any other change to it prints `FULL`. A file the map does not
 know is listed with the smoke set: add it to the test that covers it. `node tests/covers-unit.mjs` (part of
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 

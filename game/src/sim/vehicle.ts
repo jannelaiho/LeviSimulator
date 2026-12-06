@@ -1260,7 +1260,34 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
   // follow the trail (or head straight for the player when close / out of trail)
   let tx = p.x, tz = p.z;
   const n = d.trail.length / 2;
-  while (c.idx < n && Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z) < 3) c.idx++;
+  // (policefix) a trail point counts as reached within a speed-scaled radius, or once it is behind the van (was: only
+  // within 3 m, and the van turns at a limited rate since the crash physics: a point missed by a few metres, e.g. after
+  // steering round something or cutting a corner, was circled for ever while the player sat waiting, or the van drove
+  // straight past them following old trail); a later point nearer than the current one skips ahead
+  const pfx = -Math.sin(c.yaw), pfz = -Math.cos(c.yaw), reach = Math.max(3, Math.abs(c.speed) * 0.35);
+  while (c.idx < n) {
+    const qx = d.trail[c.idx * 2] - c.x, qz = d.trail[c.idx * 2 + 1] - c.z, ql = Math.hypot(qx, qz);
+    if (ql < reach || (ql < 30 && qx * pfx + qz * pfz < 0)) c.idx++;
+    else break;
+  }
+  if (c.idx < n) {
+    let bj = c.idx, bd = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
+    for (let j = c.idx + 1; j < Math.min(n, c.idx + 40); j++) {
+      const dj = Math.hypot(d.trail[j * 2] - c.x, d.trail[j * 2 + 1] - c.z);
+      if (dj < bd) {
+        bd = dj;
+        bj = j;
+      }
+    }
+    c.idx = bj;
+  }
+  // (policefix) the player is close, or much nearer straight ahead than along the trail (turned back towards the van,
+  // looped round): drop the old trail and go straight for them (was: only within 14 m, so a head-on van drove past)
+  if (c.idx < n && dist > 14) {
+    let rem = Math.hypot(d.trail[c.idx * 2] - c.x, d.trail[c.idx * 2 + 1] - c.z);
+    for (let j = c.idx + 1; j < n && rem < 1e4; j++) rem += Math.hypot(d.trail[j * 2] - d.trail[j * 2 - 2], d.trail[j * 2 + 1] - d.trail[j * 2 - 1]);
+    if (dist < 25 || rem > dist * 1.5 + 30) c.idx = n;
+  }
   if (c.idx < n && dist > 14) {
     tx = d.trail[c.idx * 2];
     tz = d.trail[c.idx * 2 + 1];
@@ -1290,9 +1317,16 @@ function stepPolice(s: SimState, w: SimWorld, dt: number): void {
       toast(s, "In your mirror: the poliisi van wallowing in a snowdrift, wheels spinning. An officer gets out and shakes a fist.", "good");
     }
   }
-  c.speed += clamp(want - c.speed, -8 * dt, 5 * dt);
   const dx = tx - c.x, dz = tz - c.z;
   const dl = Math.hypot(dx, dz);
+  // (policefix) slow for a sharp turn (a U-turn back to the player, a tight corner) instead of orbiting the target
+  if (dl > 0.5 && dist > 7.5) {
+    let da = Math.atan2(-dx, -dz) - c.yaw;
+    da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+    if (da > 1.4) want = Math.min(want, 5);
+    else if (da > 0.7) want = Math.min(want, 9);
+  }
+  c.speed += clamp(want - c.speed, -8 * dt, 5 * dt);
   // (crash) a real van: drives along its heading (turning at a sane rate), steers round buildings, slides along walls
   movePolice(s, c, w, dl > 0.5 && dist > 7.5 ? Math.atan2(-dx, -dz) : c.yaw, dt);
   if (dist < 25) {

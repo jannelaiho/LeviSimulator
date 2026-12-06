@@ -198,16 +198,34 @@ const ok = (c, m) => {
   // Ids are stable: saves and other players name takeables and knockables by id. These fingerprints are of the
   // placement on main before cars were moved off doors; moving a car must leave every id, kind and colour as it was.
   // A deliberate change to what the props place changes them: update them in that pull request and say so.
+  // The open-area dressing (YARDS_ENABLED) adds its own after all of these, so those ids are the same with it.
   const tk = props.takeables();
   const kn = props.knockables();
-  const takeFp = fnv(tk.map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`).join("|"));
-  const knockFp = fnv(kn.map((k) => `${k.id}:${k.kind}`).join("|"));
+  const takeFp = fnv(
+    tk
+      .slice(0, TAKEABLES)
+      .map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`)
+      .join("|"),
+  );
+  const knockFp = fnv(
+    kn
+      .slice(0, KNOCKABLES)
+      .map((k) => `${k.id}:${k.kind}`)
+      .join("|"),
+  );
+  const sameCount = (n, want) => (M.YARDS_ENABLED ? n > want : n === want);
   ok(
     tk.every((t, i) => t && t.id === i),
     `takeable ids run 0..${tk.length - 1} with no gap`,
   );
-  ok(tk.length === TAKEABLES && takeFp === TAKEABLE_FP, `takeable ids, kinds and colours as before (${tk.length} ${takeFp}, want ${TAKEABLES} ${TAKEABLE_FP})`);
-  ok(kn.length === KNOCKABLES && knockFp === KNOCKABLE_FP, `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`);
+  ok(
+    sameCount(tk.length, TAKEABLES) && takeFp === TAKEABLE_FP,
+    `takeable ids, kinds and colours as before (${tk.length} ${takeFp}, want ${TAKEABLES} ${TAKEABLE_FP})`,
+  );
+  ok(
+    sameCount(kn.length, KNOCKABLES) && knockFp === KNOCKABLE_FP,
+    `knockable ids and kinds as before (${kn.length} ${knockFp}, want ${KNOCKABLES} ${KNOCKABLE_FP})`,
+  );
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 
   // the season: every spruce, deckchair, stall and the stand off doors, counters (huts, booths, stalls) and each other's fronts

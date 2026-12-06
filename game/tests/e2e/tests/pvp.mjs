@@ -160,7 +160,7 @@ const placeB = async (d) => {
     L.commands.push({ type: "teleport", x, z });
     if (L.state.brawl) L.state.brawl.swing = null;
   }, sp);
-  return until(
+  const seen = await until(
     A,
     ({ x, z, d }) => {
       const r = [...window.__leviNet.remotes.map.values()][0];
@@ -169,6 +169,18 @@ const placeB = async (d) => {
     { ...sp, d },
     15000,
   );
+  // B judges a blow against its own picture of A (src/player/brawl.ts): with A still drawn where it was, every kick
+  // is out of reach on B's screen and whistles past
+  const seenByB = await until(
+    B,
+    ({ x, z }) => {
+      const r = [...window.__leviNet.remotes.map.values()][0];
+      return !!r?.cur && Math.hypot(r.cur.x - x, r.cur.z - z) < 0.3;
+    },
+    sp,
+    15000,
+  );
+  return seen && seenByB;
 };
 const hasFight2 = await A.evaluate(() => !!window.__leviBrawl);
 if (!hasFight2) console.log("(no fight2 build: kick / guard checks skipped)");
@@ -208,7 +220,8 @@ else {
   }
   check(code === 4, `B saw A's low kick on the wire (move code ${code})`);
   const leg = await B.evaluate(() => window.__levi.state.brawl?.react?.zone ?? (window.__levi.state.brawl?.downT > 0 ? "leg?" : null));
-  check(kicked, `A's low kick landed on B (zone ${leg})`);
+  const missed = await B.evaluate(() => window.__leviBrawl?.stats.pvpFar ?? null);
+  check(kicked, `A's low kick landed on B (zone ${leg}; blows out of reach on B's screen ${missed})`);
   // guard
   await until(B, () => !(window.__levi.state.brawl?.downT > 0), null, 15000);
   check(!!(await placeB(0.9)), "B up again, 0.9 m in front, facing A");

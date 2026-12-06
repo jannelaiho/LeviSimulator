@@ -63,7 +63,8 @@
     "weather_events": ["wxseason", "clock2"],
     "season": ["wxseason"],
     "onewheel": ["tabwheel", "wheels"],
-    "maprework": ["maps"]
+    "maprework": ["maps"],
+    "drops": ["drops"]
   },
   "tests": {
     "sledhill-run": {
@@ -386,6 +387,10 @@
     "skirob": {
       "script": "skirob.mjs",
       "covers": ["game/src/crime/", "game/src/sim/stolenSkis.ts", "game/src/sim/crime.ts", "game/src/player/crime.ts", "game/src/player/actions.ts"]
+    },
+    "drops": {
+      "script": "drops.mjs",
+      "covers": ["game/src/drops/", "game/src/player/wheels.ts", "game/src/ui/radialWheel.ts", "game/src/ui/touch.ts"]
     },
     "wheels": {
       "script": "wheels.mjs",

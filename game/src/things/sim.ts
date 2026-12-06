@@ -53,6 +53,7 @@ export type ThingsCommand =
   | { a: "atm"; id: string; tag: number }
   | { a: "vend"; machine: string; id: string }
   | { a: "thump"; machine: string }
+  | { a: "unjam"; machine: string }
   | { a: "mail"; cards: boolean; tag: number }
   | { a: "outhouse"; id: string }
   | { a: "log" }
@@ -157,6 +158,9 @@ export function applyThingsCommand(s: SimState, cmd: ThingsCommand): ItemId | nu
       const got = vendThump(s, cmd.machine);
       return got && got !== "warmers" ? (got as ItemId) : null;
     }
+    case "unjam":
+      vendGone(s, cmd.machine);
+      return null;
     case "mail":
       report(s, cmd.tag, mailPeek(s, cmd.cards).pack);
       return null;
@@ -429,6 +433,18 @@ export function vendPick(s: SimState, machine: string, id: string): string | nul
     return "warmers";
   }
   return v.item;
+}
+
+/**
+ * The machine holding your snack is not in this world any more (a save from before it moved): the price comes back
+ * and the jam is forgotten, so no "thump it" waits at a machine that is not there.
+ */
+export function vendGone(s: SimState, machine: string): void {
+  const t = thingsOf(s);
+  const j = t.jam;
+  if (!j || j.id !== machine) return;
+  t.jam = null;
+  s.stats.money += j.price;
 }
 
 /** A thump: 60 % it drops (returns what to hand out, money already paid), else a line. */

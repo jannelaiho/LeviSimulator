@@ -89,10 +89,14 @@ export class ThingsGlue {
   /** a mailbox peek on its way: hand out the card pack it may find */
   private mailWait = 0;
   private tubsDone = false;
+  /** the machine ids placed in this world, and a jam already handed back (see update) */
+  private readonly machineIds = new Set<string>();
+  private unjamSent: string | null = null;
 
   constructor(private o: ThingsOptions) {
     this.registerWorldHeat();
     this.placeMachines();
+    for (const m of this.machines) this.machineIds.add(m.id);
     this.findBoards();
     this.view = new MachineView(this.machines);
     o.scene.add(this.view.group);
@@ -641,6 +645,12 @@ export class ThingsGlue {
   // ================================================================ per frame
 
   update(dt: number, s: SimState, playing: boolean): void {
+    // a save's snack stuck in a machine that stands somewhere else now (its id is its spot): give the money back
+    const jam = s.things?.jam;
+    if (jam && jam.id !== this.unjamSent && !this.machineIds.has(jam.id)) {
+      this.unjamSent = jam.id;
+      this.o.commands.push({ type: "things", cmd: { a: "unjam", machine: jam.id } });
+    }
     if (!this.tubsDone && openYardStats.list.length) this.registerTubs();
     const h = hourOfDay(s);
     const dark = Math.min(1, Math.max(0, Math.abs(h - 12) / 2.5 - 0.3));

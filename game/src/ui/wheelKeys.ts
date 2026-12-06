@@ -1,5 +1,5 @@
 /**
- * (wheelkeys) One key per visible slot, for the radial wheels, the phone home screen and venue menus.
+ * (wheelkeys) One key per visible slot, for the radial wheels, the choice wheel and the phone home screen.
  *
  *   slotKey(i)        the key label of entry i: "1".."9", then "0" for the 10th; past ten a letter from `letters` (or "")
  *   keyIndex(code)    the inverse for a KeyboardEvent.code: Digit1 → 0 … Digit9 → 8, Digit0 → 9, letters → 10+
@@ -13,9 +13,6 @@
 export const FLAT_MAX = 10;
 /** a ring in a grouped wheel never shows more than this */
 export const RING_MAX = 9;
-
-/** letters for entries past the tenth in lists that eat the keyboard (venue menus): no E (leave), W / S (move), H (help), M, X / Z (carry) */
-export const MENU_LETTERS = "ABCDFGIJKLNOPQRTUVY";
 
 /** The key shown on entry i (0-based). "" = no key (reach it with arrows / the mouse). */
 export function slotKey(i: number, letters = ""): string {

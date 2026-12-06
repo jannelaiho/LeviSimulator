@@ -63,7 +63,6 @@ import { isLootWeapon } from "../loot/defs"; // (loot)
 export interface CrimeHooks {
   /** the police chat and the bartending shift */
   choice: ChoiceWheel;
-  closeMenu(): void;
   /** any menu or wheel is open */
   menuOpen(): boolean;
   toast(text: string, kind?: ToastKind): void;
@@ -990,13 +989,11 @@ export class CrimeGlue implements StrikeHooks {
       this.cmd({ a: "till", venueId: id, name: title });
       for (let i = 0; i < 4; i++) audio.play("beep", null, { gain: 0.6, delay: 0.3 + i * 0.35, pitch: 1.4 });
       audio.play("cash", null, { gain: 0.8 });
-      this.o.hooks.closeMenu();
     } else if (e.id === "crime:shift") {
       if (bannedAt(s, id)) this.o.hooks.toast('The manager remembers your last visit. "You? Behind MY bar? Ei."', "bad");
       else if (spawnTaken(s, `bar:${id}`)) this.o.hooks.toast('"Shift\'s covered, thanks. Come back later."', "info");
       else {
         this.shift = { left: 5, tips: 0, name: title, id, order: BAR_DRINKS[0], t0: 0, good: 0 };
-        if (!this.o.hooks.choice.isOpen) this.o.hooks.closeMenu(); // started from the old counter panel
         this.nextOrder();
       }
     } else if (e.id.startsWith("crime:bt:")) this.serve(Number(e.id.slice(9)));

@@ -64,7 +64,7 @@ const PARTY_ACTS = new Set(["kippis", "contest", "roulette"]);
 export interface InteriorHooks {
   push(cmd: Command): void;
   toast(text: string, kind?: ToastKind): void;
-  openMenu(title: string, sub: string, entries: MenuEntry[], line: string): void;
+  openCounter(title: string, sub: string, entries: MenuEntry[], line: string): void;
   /** called once the camera should snap back outside */
   exited?(): void;
 }
@@ -877,7 +877,7 @@ export class InteriorSystem {
     if (this.meetHook?.use(p, s)) return; // (meetroom) stand-up screen, whiteboard, flip chart, phone, pulla
     if (TUIKKU_ENABLED && (p.kind === "bar" || p.kind === "counter") && isTuikku(lay.name)) {
       const m = tuikkuMenu(p.kind, hourOfDay(s), (n) => Math.floor(this.rnd.next() * n) % n);
-      return H.openMenu(lay.name, m.sub, m.items, m.line);
+      return H.openCounter(lay.name, m.sub, m.items, m.line);
     } // (tuikku) its own food line / bar menus
     switch (p.kind) {
       case "exit":
@@ -887,7 +887,7 @@ export class InteriorSystem {
         const st = lay.style ?? (kind === "club" ? "club" : "apres");
         const copy = lay.concept ? CLUB_COPY[lay.concept] : STYLE_COPY[st]; // (clubs) each club's own bar
         const sub = kind === "hotel" ? "lobby bar" : "at the bar"; // "at the bar" = shot ski / odd jobs / "a local who knows a guy"
-        return H.openMenu(
+        return H.openCounter(
           lay.name,
           sub,
           styleMenu(lay.concept ? "club:" + lay.concept : st, hourOfDay(s)).filter((m) => m.kind === "item" || PARTY_ACTS.has(m.id)),
@@ -896,24 +896,25 @@ export class InteriorSystem {
       }
       case "counter": {
         if (kind === "hotel")
-          return H.openMenu(
+          return H.openCounter(
             lay.name,
             "reception · ski storage",
             [...this.itemsMenu(["coffee", "water", "glogi"]), ...skiHireMenu(s, { xc: true })],
             '"Welcome! Breakfast is 7–10, the sauna is on floor -1. Skis? The ski storage behind me rents them too."',
           ); // (skis) hotel ski storage
         if (kind === "rental")
-          return H.openMenu(
+          return H.openCounter(
             lay.name,
             "rental counter",
             [...skiHireMenu(s).filter((m) => m.kind === "action"), ...venueMenu("rental")],
             '"Boot size?" the teenager asks, without looking up from a phone.',
           ); // (skis) + re-issue of lost rental skis
-        if (kind === "shop") return H.openMenu(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.'); // (venues)
+        if (kind === "shop")
+          return H.openCounter(lay.name, "checkout", styleMenu("shop"), '"Bag? Points card? Salmiakki?" the cashier recites, in one breath.'); // (venues)
         // (venues) restaurant / café / fast food / kiosk menus by style
         const st = lay.style ?? (kind === "cafe" ? "cafe" : "lappish");
         const copy = STYLE_COPY[st];
-        return H.openMenu(
+        return H.openCounter(
           lay.name,
           copy.sub,
           styleMenu(st, hourOfDay(s)).filter((m) => m.kind === "item"),
@@ -923,24 +924,24 @@ export class InteriorSystem {
       case "fridge":
         // (venues) the sauna cooler has sausages too; fast-food / kiosk fridges sell soft drinks first
         if (kind === "sauna")
-          return H.openMenu(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
+          return H.openCounter(lay.name, "beer cooler (honesty box)", styleMenu("sauna"), 'A sign: "SAUNAOLUT & MAKKARA. Pay in the box. Finland trusts you."');
         if (lay.style === "fastfood" || lay.style === "kiosk")
-          return H.openMenu(
+          return H.openCounter(
             lay.name,
             "drinks fridge",
             this.itemsMenu(["patteri", "water", "beer", "lonkero", "cider"]),
             'The fridge hums. A sticker says: "NO ALCOHOL AFTER 21 — (except, apparently, here)".',
           );
-        return H.openMenu(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
+        return H.openCounter(lay.name, "fridges", this.itemsMenu(["beer", "lonkero", "water"]), "The fridge hums the song of its people.");
       case "minibar":
-        return H.openMenu(
+        return H.openCounter(
           lay.name,
           "minibar (hotel prices, sorry)",
           this.itemsMenu(["beer", "lonkero", "jager", "water"]),
           "A tiny fridge. A tiny price list. Enormous prices.",
         );
       case "party":
-        return H.openMenu(
+        return H.openCounter(
           lay.name,
           "party table (chip in for the beer fund)",
           this.itemsMenu(["beer", "lonkero", "kossu", "pontikka", "glogi", "water"]),

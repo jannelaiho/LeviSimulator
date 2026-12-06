@@ -66,7 +66,7 @@ check(/wins|win!|first down|draw|nobody/i.test(d.raceResult), `race result: ${d.
 await until(page, () => !window.__levi.sled.riding, null, 30000);
 
 // the rest of the world still runs: NPC skiers, lift riders, traffic
-let npcs = await ev(() => window.__levi.npcs.stats());
+const npcs = await ev(() => window.__levi.npcs.stats());
 check(npcs.skiers > 0 && npcs.vehicles > 0, `around the hill: NPC skiers ${npcs.skiers}, vehicles ${npcs.vehicles}`);
 await ev(() => {
   const L = window.__levi,

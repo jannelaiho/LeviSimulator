@@ -104,7 +104,7 @@ const bench = (o) =>
     const r = R.ride,
       p = s.player;
     const st0 = { ...R.stats };
-    let start = target();
+    const start = target();
     r.x = p.x = start.x;
     r.z = p.z = start.z;
     r.px = r.x;

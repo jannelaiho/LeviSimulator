@@ -216,7 +216,7 @@ export function stepHusky(r: HuskyRun, inp: HuskyInput, path: TPath, heightAt: (
   const drag = 0.3 + 0.036 * r.v + (off ? 1.9 : 0);
   const hook = r.phase === "off" ? 0.5 : 0; // the snow hook bounces along behind a loose team
   const brakeA = r.brake * (2.7 + 0.28 * r.v);
-  let a = pull - 9.81 * r.grade * 0.9 + help;
+  const a = pull - 9.81 * r.grade * 0.9 + help;
   const resist = drag + brakeA + hook;
   r.v += a * dt;
   r.v = r.v > 0 ? Math.max(0, r.v - resist * dt) : 0; // the dogs hold the sled on a hill: no rolling back

@@ -247,6 +247,8 @@ const RIVAL_NEAR = 4;
 /** the shown pick counts this × as near (no flip-flop between two targets at about the same spot) */
 const KEEP_BONUS = 0.8;
 let rival: { for: ContextAction; alt: Avail } | null = null;
+/** E actions aimed at a person standing about (a conga on offer outranks them, see arbitrate) */
+const PEOPLE = new Set(["talk", "bum", "social:give", "crime:pickpocket"]);
 /** a plain loop: arbitrate runs every frame */
 function hasAction(cand: { e: Avail }[], id: string): boolean {
   for (const q of cand) if (q.e.a.id === id) return true;
@@ -294,6 +296,9 @@ function arbitrate(list: Avail[], s: SimState): Avail[] {
   // (freeze) a reindeer you can ride: riding it beats talking to it (social's talk picks the faced one of the herd, the
   // ride the nearest, so either could be cheaper; talk stays the Hold E rival)
   if (cand.some((q) => q.e.a.id === "ride:mount")) for (const q of cand) if (q.e.a.id === "talk" && /^Talk to the reindeer\b/.test(q.e.label ?? "")) q.c += 1e3;
+  // A conga line on offer: joining it beats talking to, giving to or bumming from the people around it. A crowd member
+  // nearer than the tail took E, so the line could not be joined at all. The nearest of them stays the Hold E rival.
+  if (hasAction(cand, "conga:join")) for (const q of cand) if (PEOPLE.has(q.e.a.id)) q.c += 1e3;
   // "Bum a cigarette" is the more specific ask of the same person as "Talk to" and keeps talk's Hold E menu. Their costs
   // are about equal, so the prompt already showing kept E: walking up before they lit up never offered it.
   if (hasAction(cand, "bum")) for (const q of cand) if (q.e.a.id === "talk") q.c += 1e3;

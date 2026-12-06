@@ -380,7 +380,10 @@ export class NpcSocial {
       idle: "Ask the way",
       onPick: (e) => this.pick(e.id, b),
       // back to what else you could say to them
-      onBack: () => this.openFor(this.d.getState()),
+      // (they may have walked on: then there is nobody to go back to)
+      onBack: () => {
+        if (!this.openFor(this.d.getState())) this.d.choice.close();
+      },
     });
     this.menuFor = b;
   }

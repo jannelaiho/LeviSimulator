@@ -167,8 +167,7 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     const sp = liftEntry(s);
     return sp ? (liftById.get(sp.ref) ?? null) : null;
   };
-  const boothHere = (s: SimState): InteractionSpot | null =>
-    s.player.mode === "walk" ? boothReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw()) : null;
+  const boothHere = (s: SimState): InteractionSpot | null => (onFoot(s) ? boothReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw()) : null);
   registerAction({
     id: "lift",
     priority: PRIORITY.lift,

@@ -5,7 +5,7 @@
  * decide when to play (./timing.ts) and changes no game state.
  */
 import type { HandPose, Pose } from "../npc/rig";
-import { bitesOf, drinkTilt, heldAt, type Act } from "./timing";
+import { bitesOf, drinkTilt, heldAt, type Act, type DrinkTilt } from "./timing";
 import { VESSEL } from "./proto";
 
 interface Arm {
@@ -23,6 +23,7 @@ const READY: Arm = { sh: 0.6, el: 1.75, out: 0.15, tw: 0.35 };
 /** the arm the pose starts from (copied from the base pose every call: no allocation) */
 const _rest: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
 const _a: Arm = { sh: 0, el: 0, out: 0, tw: 0 };
+const _tilt: DrinkTilt = { tilt: 0, head: 0 };
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const smooth = (t: number) => {
@@ -106,7 +107,7 @@ export function handPose(p: Pose, a: Act, f: HandFrame): number {
     }
     case "drink": {
       // raise, tip it up (and the head back with it), lower; a shot is thrown back, a mug just sipped
-      const { tilt: tmax, head: hmax } = drinkTilt(a.style);
+      const { tilt: tmax, head: hmax } = drinkTilt(a.style, _tilt);
       const up = u < 0.3 ? smooth(u / 0.3) : u < 0.72 ? 1 : 1 - smooth((u - 0.72) / 0.28);
       const tip = smooth((u - 0.22) / 0.18) * (1 - smooth((u - 0.62) / 0.16));
       arm = mix(_a, _rest, MOUTH, up);

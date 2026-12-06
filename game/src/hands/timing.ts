@@ -50,23 +50,37 @@ export function actDur(kind: ActKind | "offer", v: Vessel): number {
 export const bitesOf = (v: Vessel): number => BITES[v] ?? 2;
 
 /** How far the drink tilts back at the top of the sip (rad) and how far the head goes back with it. */
-export function drinkTilt(v: Vessel): { tilt: number; head: number } {
+export interface DrinkTilt {
+  tilt: number;
+  head: number;
+}
+
+/** Fills `out` for vessel `v` and returns it (posed every frame: no allocation). */
+export function drinkTilt(v: Vessel, out: DrinkTilt): DrinkTilt {
+  let tilt = 1.0, head = 0.3;
   switch (v) {
     case VESSEL.shot:
-      return { tilt: 1.7, head: 0.55 };
+      tilt = 1.7; head = 0.55;
+      break;
     case VESSEL.mug:
-      return { tilt: 0.55, head: 0.12 };
+      tilt = 0.55; head = 0.12;
+      break;
     case VESSEL.thermos:
-      return { tilt: 0.75, head: 0.2 };
+      tilt = 0.75; head = 0.2;
+      break;
     case VESSEL.bottle:
-      return { tilt: 1.35, head: 0.4 };
+      tilt = 1.35; head = 0.4;
+      break;
     case VESSEL.sparkling:
-      return { tilt: 1.5, head: 0.5 };
+      tilt = 1.5; head = 0.5;
+      break;
     case VESSEL.can:
-      return { tilt: 1.15, head: 0.35 };
-    default:
-      return { tilt: 1.0, head: 0.3 };
+      tilt = 1.15; head = 0.35;
+      break;
   }
+  out.tilt = tilt;
+  out.head = head;
+  return out;
 }
 
 const SHOTS = new Set(["jager", "kossu", "salmari", "fisu", "jaloviina", "metri", "pontikka", "porsasshot", "tuolihissi", "jaalasi", "lakka", "sake", "shot"]);

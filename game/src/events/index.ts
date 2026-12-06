@@ -984,6 +984,8 @@ export class EventSystem {
           l.hatType = 0;
           l.hat = C("#d01818");
         });
+        // in the line and in the half circle at the bottom, where torch bearers arrive at speed: never a body
+        a.soft = true;
         this.actors.set(a, x, y, z, yaw, done ? "wave" : "torch", 7);
       }
       // flame: above the raised right hand

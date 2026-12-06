@@ -25,6 +25,8 @@ export interface Actor extends Body {
   /** for "point": world target direction (yaw) */
   aim: number;
   variant: number;
+  /** never a body: a scripted figure that cannot step aside, on a line players ski along (the torchlight descent) */
+  soft?: boolean;
   /** seconds spent walking off after its happening stopped placing it (removed once unseen) */
   leaving?: number;
   /** last drawn position and the smoothed ground speed measured from it (drives the walk cycle) */
@@ -145,9 +147,9 @@ export class Actors {
         a.z = WALL.z;
         a.y = c.world.heightAt(a.x, a.z);
       }
-      // skiing past on a scripted line (the torchlight descent too) they are not bodies: a player skiing with them is
-      // not knocked down by an instructor who cannot step aside
-      if (a.act !== "ski" && a.act !== "torch" && a.act !== "lie") c.bodies.push(a);
+      // skiing past on a scripted line, or soft, they are not bodies: a player skiing with them is not knocked down
+      // by someone who cannot step aside
+      if (!a.soft && a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;
       if (this.brawl && this.brawl.pose(a, pose, c.time)) {

@@ -78,6 +78,8 @@ export interface SnowballOptions {
 const SCOOP_S = 0.8, PILE_S = 0.45, BIG_S = 1.9;
 /** min time between two throws (s) */
 const THROW_GAP = 0.35;
+/** relay messages waiting for budget at most */
+const QUEUE_MAX = 8;
 
 interface Scoop {
   t: number;
@@ -221,21 +223,46 @@ export class SnowballGlue {
     if (!this.o.net.client.isOnline) return false;
     this.refill();
     if (this.queue.length === 0 && this.tok >= (prio ? 1 : 2.5)) {
-      this.tok -= 1;
-      return this.o.net.sendQuest(op, qid, data);
+      // The shared quest budget (net.sendQuest, every quest-relay user) can say no even when ours has room: a match
+      // message then waits in the queue like any other instead of being lost.
+      if (this.o.net.sendQuest(op, qid, data)) {
+        this.tok -= 1;
+        return true;
+      }
+      if (!prio) return false;
     }
-    if (prio && this.queue.length < 8) this.queue.push({ op, qid, data, until: performance.now() + 2500 });
-    return prio === 1;
+    if (!prio) return false;
+    // Lumisota messages (open / join / leave / marks) are match state: a dropped join left the other
+    // screens without that player in the roster for the whole match, so they wait as long as it takes, and a full
+    // queue makes room for one by dropping the oldest throw or hit report (only worth sending within a moment).
+    const fight = qid === FIGHT_QID;
+    if (this.queue.length >= QUEUE_MAX && fight) {
+      const i = this.queue.findIndex((q) => q.qid !== FIGHT_QID);
+      if (i >= 0) this.queue.splice(i, 1);
+    }
+    if (this.queue.length >= QUEUE_MAX) return false;
+    this.queue.push({ op, qid, data, until: fight ? Infinity : performance.now() + 2500 });
+    return true;
   }
   private flushQueue(): void {
     if (!this.queue.length) return;
+    // what waited through a disconnect is stale (a match message is about a match the room may have moved on from)
+    if (!this.o.net.client.isOnline) {
+      this.queue.length = 0;
+      return;
+    }
     this.refill();
     const t = performance.now();
     while (this.queue.length && this.tok >= 1) {
-      const q = this.queue.shift()!;
-      if (q.until < t) continue;
+      const q = this.queue[0];
+      if (q.until < t) {
+        this.queue.shift();
+        continue;
+      }
+      // the shared budget is out: try again next frame
+      if (!this.o.net.sendQuest(q.op, q.qid, q.data)) break;
+      this.queue.shift();
       this.tok -= 1;
-      this.o.net.sendQuest(q.op, q.qid, q.data);
     }
   }
   /** no budget for a throw right now (online) */

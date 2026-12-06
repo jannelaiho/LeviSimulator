@@ -1,6 +1,6 @@
 /** Wanted HUD: stars + pursuit state (top centre). Reads the sim's wanted state (src/sim/wanted.ts). */
 import type { SimState } from "../sim";
-import { wantedOf, wantedStars } from "../sim/wanted";
+import { policeSee, wantedOf, wantedStars } from "../sim/wanted"; // (policeintel) policeSee
 
 const CSS = `
 .wanted{position:absolute;left:50%;top:16px;transform:translateX(-50%);padding:6px 16px 6px;text-align:center;pointer-events:none;transition:opacity .4s;min-width:150px}
@@ -10,6 +10,7 @@ const CSS = `
 .wanted.chase{animation:wantedflash .9s steps(2) infinite}
 .wanted.chase .state{color:var(--bad)}
 .wanted.search .state{color:var(--muted)}
+.wanted.search .stars{opacity:.55} /* (policeintel) steady + dimmed: searching, not seeing you */
 .wanted.lost .state{color:var(--good)}
 @keyframes wantedflash{0%{box-shadow:inset 0 -3px 0 var(--bad)}50%{box-shadow:inset 0 -3px 0 var(--info)}}
 `;
@@ -45,8 +46,10 @@ export class WantedHud {
     let label = "";
     let cls = "";
     if (phase === "chase") {
-      cls = "chase";
-      label = w!.talk ? "They want a word" : w!.unseen < 3 ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : "Out of sight…";
+      // (policeintel) pulsing only while they actually see you; on their way / lost sight = steady
+      const sees = policeSee(s);
+      cls = sees ? "chase" : "search";
+      label = w!.talk && sees ? "They want a word" : sees ? (s.player.mode === "drive" ? "Pursuit!" : "Chased!") : w!.spotted ? "Out of sight…" : "On their way…";
     } else if (phase === "search") {
       cls = "search";
       label = s.player.mode === "inside" ? "Searching… (they're outside)" : "Searching…";

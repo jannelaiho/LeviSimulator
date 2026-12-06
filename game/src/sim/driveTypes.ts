@@ -133,6 +133,11 @@ export interface PoliceState {
   stuckMsg?: boolean;
   /** seconds of ignoring "stop" at speed */
   fleeT?: number;
+  /** (policeintel) next line-of-sight check (s); trail length (pairs) when it last saw you; search plan generation + spot index */
+  losT?: number;
+  seenN?: number;
+  sgen?: number;
+  si?: number;
   /** (crash) sideways slip velocity after a collision and yaw rate (sim/vehicle.ts) */
   svx?: number;
   svz?: number;

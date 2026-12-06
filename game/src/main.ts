@@ -512,7 +512,7 @@ async function main(): Promise<void> {
   const pee = new PeeGlue({ scene, world, npcs, net, getState: () => state, avatar, interiors, push: (c) => commands.push(c), wheels, toast: (text) => hud.toast({ text, kind: "info" }) }); // (pee) avatar: pee dance; push: contest / lamp post; (pee wheel) Y wheel entry
   // (coat) narikka: hand in / collect the jacket at a club's coat check (src/player/coatCheck.ts, sim/coat.ts)
   const coat = new CoatGlue({ interiors, net, hudRoot: hud.root, getState: () => state, push: (c) => commands.push(c), avatarLook: () => (avatar as unknown as { look?: Look }).look });
-  police.attach({ commands, avatar, net }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals
+  police.attach({ commands, avatar, net, drive }); // (police) cuffed pose + wire bit (after wheels / pee: chains their emote hooks), out-of-sight removals; (policeintel) drive: the horn is heard
   // (bear) rare brown-bear encounters in the forest (src/npc/bear.ts)
   const bear = new BearGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) });
   const moose = new MooseGlue({ npcs, drive, getState: () => state, emote: () => wheels.emote, down: () => brawl.down, toast: (text, kind) => hud.toast({ text, kind }) }); // (moose) after bear: chains drive.onHonk

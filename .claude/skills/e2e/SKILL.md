@@ -19,7 +19,9 @@ All commands run from `game/` in the checkout or worktree of the branch under te
 - **Full suite** only for a large change (a release that turns on flagged features, a protocol change, a
   change to shared code such as `main.ts`, the sim tick or ground height) or when asked.
 
-A test whose feature flag is off prints `SKIP` and passes; that is not coverage. Say so in the report.
+A test whose feature flag is off prints `SKIP` and passes; that is not coverage. Say so in the report. To
+cover a held-back feature, build with its flag switched on: `VITE_FLAGS=<name> npm run build` (names and
+defaults in `src/flags.ts`; see "Held-back features" in `tests/e2e/README.md`). Never edit `src/flags.ts` for a test.
 
 ## 2. Build and start a server
 

@@ -723,6 +723,7 @@ async function main(): Promise<void> {
       openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
     },
   });
+  host.provide("minigames", minigames);
   host.provide("shotski", shotski);
   // (conga) join / start conga lines, player lines over the quest relay (src/player/conga.ts). After police / shotski: chains emoteBits, avatar.emote, onQuest, life hooks
   const conga = new CongaGlue({
@@ -968,6 +969,7 @@ async function main(): Promise<void> {
       })
     : null;
   if (tours) phone.toursApp = tours.phoneApp(); // (tours) Safaris app, before Kunniataulu
+  host.provide("tours", tours);
   // (ride) E on a reindeer: mount it (src/player/reindeerRide.ts). After tours: chains avatar.emote; sets net.mountBits
   const ride = RIDE_ENABLED
     ? new ReindeerRide({

@@ -410,6 +410,18 @@ export class QuestSystem {
     if (location.search.includes("debug")) (window as unknown as Record<string, unknown>).__leviQuests = this;
   }
 
+  /** x, z pairs of the giver marks drawn now into `out`; returns how many (the interaction marks skip these spots) */
+  shownMarks(out: Float32Array): number {
+    let n = 0;
+    for (const g of this.givers) {
+      if (!g.sprite.visible || n * 2 + 1 >= out.length) continue;
+      out[n * 2] = g.rx;
+      out[n * 2 + 1] = g.rz;
+      n++;
+    }
+    return n;
+  }
+
   /** Where a giver stands when not walking with you (tests go there). */
   giverAt(id: GiverId): Pt2 | null {
     return this.givers.some((q) => q.id === id) ? this.giverHome(id) : null;

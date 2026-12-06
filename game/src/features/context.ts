@@ -32,6 +32,8 @@ import type { Phone } from "../player/phone";
 import type { Notifier } from "../ui/notif";
 import type { Cards } from "../cards";
 import type { FootKnock } from "../props/footKnock";
+import type { Minigames } from "../minigames";
+import type { ToursGlue } from "../tours";
 
 /**
  * Systems published by name. main.ts publishes the ones it still builds itself; a feature that returns a value
@@ -59,6 +61,8 @@ export interface Handles {
   notifier: Notifier;
   cards: Cards | null;
   footKnock: FootKnock | null;
+  minigames: Minigames;
+  tours: ToursGlue | null;
 }
 
 /**

@@ -29,6 +29,31 @@ export const CK = {
  *  register it with setThinSolids(owner, [x, z, SNOWMAN.r, 0, 0, …], [groundY, SNOWMAN.h, …]) (src/world/thinSolids.ts). */
 export const SNOWMAN = { r: 0.45, h: 1.6, ck: CK.snow } as const;
 
+/**
+ * Heights of a top that is not flat (a snowed-in car's drift), above the base: nx * nz nodes, row by row along
+ * the local z axis, evenly over local x -gx..gx and z -gz..gz; outside that the nearest edge node's height.
+ */
+export interface TopGrid {
+  nx: number;
+  nz: number;
+  gx: number;
+  gz: number;
+  h: Float32Array;
+}
+
+/** Height of a TopGrid at a local position, bilinear between its nodes. */
+export function gridTop(g: TopGrid, lx: number, lz: number): number {
+  const fx = ((Math.min(g.gx, Math.max(-g.gx, lx)) + g.gx) / (2 * g.gx)) * (g.nx - 1),
+    fz = ((Math.min(g.gz, Math.max(-g.gz, lz)) + g.gz) / (2 * g.gz)) * (g.nz - 1);
+  const i = Math.min(g.nx - 2, Math.floor(fx)),
+    j = Math.min(g.nz - 2, Math.floor(fz));
+  const tx = fx - i,
+    tz = fz - j;
+  const h = g.h,
+    k = j * g.nx + i;
+  return (h[k] * (1 - tx) + h[k + 1] * tx) * (1 - tz) + (h[k + g.nx] * (1 - tx) + h[k + g.nx + 1] * tx) * tz;
+}
+
 export interface ClimbShape {
   /** -1 = static; otherwise a vehicle id (sim DriveState) or an extra id (>= 1e6): you ride along when it moves */
   id: number;
@@ -53,6 +78,8 @@ export interface ClimbShape {
   slick?: number;
   /** a police vehicle (climbing it in view is cheeky) */
   cop?: boolean;
+  /** a top that follows a drawn shape (h is then its highest point) */
+  grid?: TopGrid | null;
 }
 
 /** lowest part of the top above base (where the collision stops once your feet are above it) */
@@ -63,11 +90,12 @@ export function minTop(sh: { h: number; ck: number }): number {
   return sh.h;
 }
 
-/** top height above base at a local position along the length (|lz| / hd = u 0..1); beyond the ends = the end height */
-export function profileTop(h: number, ck: number, hd: number, lz: number): number {
-  return profile({ h, ck, hd } as ClimbShape, Math.min(hd, Math.abs(lz)));
+/** top height above base at a local position (|lz| / hd = u 0..1); beyond the ends and sides = the edge height */
+export function profileTop(h: number, ck: number, hd: number, lz: number, lx = 0, grid: TopGrid | null = null): number {
+  return grid ? gridTop(grid, lx, lz) : profile({ h, ck, hd } as ClimbShape, 0, Math.min(hd, Math.abs(lz)));
 }
-function profile(sh: ClimbShape, lz: number): number {
+function profile(sh: ClimbShape, lx: number, lz: number): number {
+  if (sh.grid) return gridTop(sh.grid, lx, lz);
   const u = sh.hd > 0 ? Math.abs(lz) / sh.hd : 0;
   if (sh.ck === CK.car) return u > 0.55 ? sh.h * 0.66 : sh.h;
   if (sh.ck === CK.van) return u > 0.78 ? Math.min(1.1, sh.h) : sh.h;
@@ -129,7 +157,7 @@ export function surfaceAt(sh: ClimbShape, x: number, z: number, margin = 0.1): n
   }
   if (sh.circle) return sh.base + sh.h;
   localOf(sh, x, z, L);
-  return sh.base + profile(sh, Math.min(sh.hd, Math.abs(L.lz)));
+  return sh.base + profile(sh, L.lx, sh.grid ? L.lz : Math.min(sh.hd, Math.abs(L.lz)));
 }
 
 /** Roof slope (rise per metre) under (x, z): 0 off a pitched roof's slope (the flat top / not a building) */

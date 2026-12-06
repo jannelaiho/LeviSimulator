@@ -2,9 +2,11 @@
  * The snow on a car that has stood parked all winter: a shell that follows the car's own side profile (bonnet,
  * windscreen, roof, boot), with a rounded cap and a lip over the roof edge, drifts banked against the sides and
  * ends, and a few places where the car shows through. Built once per body style and snow look, then shared.
- * It knows nothing about where a car stands; the look comes from the paint (snowLook) so every player agrees.
+ * It knows nothing about where a car stands; the look comes from the prop id or the paint (snowLook), so every
+ * player agrees. snowFoot gives what you can stand on, from the full-detail shell whatever the graphics tier.
  */
 import * as THREE from "three";
+import type { TopGrid } from "../sim/climbShape";
 import { type BodyProfile, N_CAR_VARIANTS, type ShapeKind, type VPart, vehicleShape } from "./vehicleLook";
 
 type P2 = readonly [number, number];
@@ -39,6 +41,13 @@ const END_MARGIN = 0.1;
 /** the snow never reaches further than this from the car's origin, front or back (m): a parking bay's length, as
  *  the door and road checks for a parked car assume (world/props.ts carFoot) */
 const REACH = 2.45;
+/** spacing of the standing-height grid across and along the car (m): the sides drop away fast */
+const FOOT_STEP_X = 0.1;
+const FOOT_STEP_Z = 0.2;
+/** the collision box takes in the snow higher than this (m); lower drifts are walked over like the ground */
+const FOOT_EDGE = 0.6;
+/** the lowest standing height (m): above a step, so the snow is climbed rather than walked up from the ground */
+const FOOT_MIN = 0.5;
 /** sampling step of the profile along the car (m) */
 const STEP = 0.04;
 /** snow colour at the foot (shaded, like the ground snow beside it) and on the cap, as multipliers of the snow colour */
@@ -51,9 +60,18 @@ export interface SnowShell {
   hints: VPart[];
   /** highest point (m above the ground) */
   top: number;
-  /** half width and half length of the body under the snow (m), for a collision box */
+}
+
+/** What a snowed-in car is to walk on and bump into, the same on every graphics tier (shell coordinates). */
+export interface SnowFoot {
+  /** highest point of the drawn snow (m above the ground) */
+  top: number;
+  /** half width and half length of the collision box, and its centre along the car (m) */
   hw: number;
   hd: number;
+  zc: number;
+  /** standing heights over the box, in the frame of the box turned half a turn as the parked props are */
+  grid: TopGrid;
 }
 
 /**
@@ -68,18 +86,100 @@ export function snowLook(color: string, propId = -1): number {
 }
 
 const cache = new Map<string, SnowShell>();
-/** The (cached, shared: clone before changing) snow shell of a car-like kind; null for kinds without a car body. */
-export function snowShell(kind: ShapeKind, variant: number, look: number, low: boolean): SnowShell | null {
+/**
+ * The snow shell of a car-like kind; null for kinds without a car body. keep: cached and shared (clone before
+ * changing), for the few drivable cars that get buried; otherwise built afresh for the caller to use and drop.
+ */
+export function snowShell(kind: ShapeKind, variant: number, look: number, low: boolean, keep = true): SnowShell | null {
   const v = kind === "car" ? variant % N_CAR_VARIANTS : 1;
   const lk = ((look % SNOW_LOOKS) + SNOW_LOOKS) % SNOW_LOOKS;
-  const key = `${kind}${v}:${lk}${low ? "L" : ""}`;
-  const hit = cache.get(key);
+  const hit = cache.get(shellKey(kind, variant, look, low));
   if (hit) return hit;
   const body = vehicleShape(kind, v).body;
   if (!body) return null;
   const out = buildShell(body, lk, low, kind === "car" || kind === "taxi");
-  cache.set(key, out);
+  if (keep) cache.set(shellKey(kind, variant, look, low), out);
   return out;
+}
+const shellKey = (kind: ShapeKind, variant: number, look: number, low: boolean): string =>
+  `${kind}${kind === "car" ? variant % N_CAR_VARIANTS : 1}:${((look % SNOW_LOOKS) + SNOW_LOOKS) % SNOW_LOOKS}${low ? "L" : ""}`;
+
+/** The standing heights and collision box of a snowed-in car, from the full-detail shell on every tier. */
+export function snowFoot(kind: ShapeKind, variant: number, look: number): SnowFoot | null {
+  const sh = snowShell(kind, variant, look, false, false);
+  if (!sh) return null;
+  // the box: wherever the drawn snow stands higher than a step, found on a fine raster first
+  const pos = sh.geo.getAttribute("position");
+  let xm = 0;
+  for (let i = 0; i < pos.count; i++) xm = Math.max(xm, Math.abs(pos.getX(i)));
+  const fine = raster(sh.geo, xm, 0, REACH, 0.05, 0.05);
+  let hw = 0,
+    z0 = Infinity,
+    z1 = -Infinity;
+  for (let j = 0; j < fine.nz; j++)
+    for (let i = 0; i < fine.nx; i++) {
+      if (fine.h[j * fine.nx + i] < FOOT_EDGE) continue;
+      hw = Math.max(hw, Math.abs(-fine.gx + i * 0.05));
+      const z = -fine.gz + j * 0.05;
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+  const zc = (z0 + z1) / 2,
+    hd = (z1 - z0) / 2;
+  const g = raster(sh.geo, hw, zc, hd, FOOT_STEP_X, FOOT_STEP_Z);
+  let top = 0;
+  for (let k = 0; k < g.h.length; k++) {
+    top = Math.max(top, g.h[k]);
+    g.h[k] = Math.max(FOOT_MIN, g.h[k]);
+  }
+  if (cache.get(shellKey(kind, variant, look, false)) !== sh) {
+    sh.geo.dispose();
+    for (const p of sh.hints) p.geo.dispose();
+  }
+  return { top, hw, hd, zc, grid: g };
+}
+
+/**
+ * The highest point of a mesh straight above each node of a grid over shell x -gx..gx and z zc-gz..zc+gz (about
+ * `sx` and `sz` apart), laid out as the parked props are turned: half a turn, so box-local (lx, lz) = (-x, zc - z).
+ */
+function raster(geo: THREE.BufferGeometry, gx: number, zc: number, gz: number, sx: number, sz: number): TopGrid {
+  const nx = Math.max(2, Math.ceil((2 * gx) / sx) + 1),
+    nz = Math.max(2, Math.ceil((2 * gz) / sz) + 1);
+  const dx = (2 * gx) / (nx - 1),
+    dz = (2 * gz) / (nz - 1);
+  const h = new Float32Array(nx * nz);
+  const pos = geo.getAttribute("position");
+  const ix = geo.index!;
+  for (let t = 0; t < ix.count; t += 3) {
+    const a = ix.getX(t),
+      b = ix.getX(t + 1),
+      c = ix.getX(t + 2);
+    const ax = -pos.getX(a),
+      az = zc - pos.getZ(a),
+      bx = -pos.getX(b),
+      bz = zc - pos.getZ(b),
+      cx = -pos.getX(c),
+      cz = zc - pos.getZ(c);
+    const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+    if (Math.abs(den) < 1e-9) continue;
+    const i0 = Math.max(0, Math.ceil((Math.min(ax, bx, cx) + gx) / dx - 1e-6)),
+      i1 = Math.min(nx - 1, Math.floor((Math.max(ax, bx, cx) + gx) / dx + 1e-6)),
+      j0 = Math.max(0, Math.ceil((Math.min(az, bz, cz) + gz) / dz - 1e-6)),
+      j1 = Math.min(nz - 1, Math.floor((Math.max(az, bz, cz) + gz) / dz + 1e-6));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const px = -gx + i * dx,
+          pz = -gz + j * dz;
+        const wa = ((bz - cz) * (px - cx) + (cx - bx) * (pz - cz)) / den,
+          wb = ((cz - az) * (px - cx) + (ax - cx) * (pz - cz)) / den,
+          wc = 1 - wa - wb;
+        if (wa < -1e-6 || wb < -1e-6 || wc < -1e-6) continue;
+        const y = wa * pos.getY(a) + wb * pos.getY(b) + wc * pos.getY(c);
+        if (y > h[j * nx + i]) h[j * nx + i] = y;
+      }
+  }
+  return { nx, nz, gx, gz, h };
 }
 
 function rand(seed: number): () => number {
@@ -428,7 +528,7 @@ function buildShell(b: BodyProfile, look: number, low: boolean, car: boolean): S
         hints.push({ geo: new THREE.BoxGeometry(0.04, 0.07, 0.004).translate(read * (-0.1 + i * 0.06), py, pz + face * 0.008), role: "plateText" });
     }
   }
-  return { geo, hints, top: maxY, hw: b.W / 2 + 0.06, hd: Math.min(halfLen + 0.12, REACH - Math.abs(zMid)) };
+  return { geo, hints, top: maxY };
 }
 
 /** A fixed pseudo-random value in -1..1 for one vertex of one look. */

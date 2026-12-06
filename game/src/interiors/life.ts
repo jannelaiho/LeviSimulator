@@ -12,7 +12,7 @@ import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } 
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt"; // (coat)
 import { Rng } from "../npc/rng";
-import type { Collider, InteriorKind, InteriorLayout, Spot } from "./layout";
+import type { Collider, InteriorKind, InteriorLayout, Rect, Spot } from "./layout";
 import { BAND_ROLES, gigOn } from "./band";
 import { FEAT } from "../npc/rig"; // (clubs) club outfits
 import type { ClubConcept } from "../sim/clubs"; // (clubs)
@@ -495,6 +495,22 @@ const MAX_WALK = 3,
   WALK_V = 1.3,
   WAVE_T = 0.9;
 
+/** rooms closer than this (m) count as touching: a wall between them may have a door or a window in it */
+const ROOM_TOUCH = 0.5;
+/** Each room's group: rooms that touch, directly or through others, share one (InteriorLife.roomGroup). */
+export function roomGroups(rooms: readonly Rect[]): number[] {
+  const g = rooms.map((_, i) => i);
+  const root = (i: number): number => (g[i] === i ? i : (g[i] = root(g[i])));
+  for (let i = 0; i < rooms.length; i++)
+    for (let j = i + 1; j < rooms.length; j++) {
+      const a = rooms[i],
+        b = rooms[j];
+      const gap = Math.max(a.x0 - b.x1, b.x0 - a.x1, a.z0 - b.z1, b.z0 - a.z1);
+      if (gap <= ROOM_TOUCH) g[root(i)] = root(j);
+    }
+  return g.map((_, i) => root(i));
+}
+
 export class InteriorLife {
   readonly batch = new CharacterBatch(72, "interior-npcs");
   readonly playerBatch = new CharacterBatch(1, "interior-player");
@@ -513,6 +529,13 @@ export class InteriorLife {
   /** (crowd) the room's collider (see()): is the straight line to the door clear? null = nobody walks */
   private col: Collider | null = null;
   private readonly colTmp = { x: 0, z: 0 };
+  /**
+   * Rooms that lie apart from each other (a floor downstairs, hotel rooms down the corridor) cannot be seen from
+   * one another: each room's group of touching rooms, and the group the player stands in. People in another group
+   * are not drawn (the panorama restaurant's buffet floor is 20 people nobody upstairs can see).
+   */
+  private roomGroup: number[] = [];
+  private playerGroup = -1;
   private want: Set<Npc> | null = null;
   private churnT = 0;
   private churnWait = 0;
@@ -577,6 +600,8 @@ export class InteriorLife {
       ox: 0,
       oz: 0,
     }));
+    this.roomGroup = roomGroups(lay.rooms);
+    this.playerGroup = -1;
     this.occ = -1;
     this.evicted.clear(); // (saunaseat)
     this.want = null; // (crowd)
@@ -1034,6 +1059,7 @@ export class InteriorLife {
       n.dx = x;
       n.dy = y;
       n.dz = z; // (crowd)
+      if (this.playerGroup >= 0 && this.groupAt(x, z) !== this.playerGroup) continue;
       b.add(x, y, z, yaw, p, n.look, 0);
     }
     b.end();
@@ -1044,6 +1070,17 @@ export class InteriorLife {
       this.active = this.active.filter((n) => !gone.includes(n));
       this.takeSeats();
     }
+  }
+
+  /** the group of the room at (x, z), -1 outside every room (then nobody is hidden) */
+  private groupAt(x: number, z: number): number {
+    const rooms = this.lay?.rooms;
+    if (!rooms) return -1;
+    for (let i = 0; i < rooms.length; i++) {
+      const r = rooms[i];
+      if (x >= r.x0 - 0.05 && x <= r.x1 + 0.05 && z >= r.z0 - 0.05 && z <= r.z1 + 0.05) return this.roomGroup[i];
+    }
+    return -1;
   }
 
   /**
@@ -1065,6 +1102,7 @@ export class InteriorLife {
     at: number,
     hasCup: boolean,
   ): void {
+    this.playerGroup = this.groupAt(x, z);
     const p = this.tmp;
     let ry = y,
       rx = x,

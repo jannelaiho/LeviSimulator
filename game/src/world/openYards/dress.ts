@@ -100,6 +100,8 @@ const LIFT_QUEUE_CLEAR = 4;
 /** a parking bay's drawn pad (roads.ts pad): half width along the road, half length out from it (m) */
 const PAD_HW = 1.36,
   PAD_HL = 2.9;
+/** clear ground kept beyond each end of a parked car's pad, so it can be driven out (m) */
+const PAD_LANE = 6;
 /** a notice board faces a road or path this close (m), else the open yard */
 const BOARD_ROAD_M = 15;
 /** a prop stands on the lowest ground this far out across its reach (its corners, not the tips of its parts) */
@@ -417,7 +419,7 @@ class Dresser {
   }
 
   private addPad(b: { x: number; z: number; dx: number; dz: number }): void {
-    const r = Math.hypot(PAD_HW, PAD_HL);
+    const r = PAD_HL + PAD_LANE;
     for (let j = Math.floor((b.z - r) / 16); j <= Math.floor((b.z + r) / 16); j++)
       for (let i = Math.floor((b.x - r) / 16); i <= Math.floor((b.x + r) / 16); i++) {
         const key = j * 100003 + i;
@@ -426,7 +428,7 @@ class Dresser {
         else this.pads.set(key, [b.x, b.z, b.dx, b.dz]);
       }
   }
-  /** Does a circle of radius r at (x, z) reach onto a parking bay's pad? */
+  /** Does a circle of radius r at (x, z) reach onto a parking bay's pad or the way out at either end of it? */
   private onPad(x: number, z: number, r: number): boolean {
     for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++)
       for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) {
@@ -437,7 +439,7 @@ class Dresser {
             oz = z - l[t + 1];
           const along = Math.abs(ox * l[t + 2] + oz * l[t + 3]),
             out = Math.abs(-ox * l[t + 3] + oz * l[t + 2]);
-          if (along < PAD_HW + r && out < PAD_HL + r) return true;
+          if (along < PAD_HW + r && out < PAD_HL + PAD_LANE + r) return true;
         }
       }
     return false;

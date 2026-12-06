@@ -821,6 +821,7 @@ export class Props {
       parkingBays: this.parkingBays,
       square: this.square,
       keepOut: [],
+      keep: this.keep,
       put: (p, x, z, yaw, o = {}) =>
         this.put(p, x, z, yaw, {
           paint: o.paint,

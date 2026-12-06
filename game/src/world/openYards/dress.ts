@@ -16,6 +16,7 @@ import type { BuildingKind, VenueData, WorldFeatures } from "../../types";
 import type { WorldQueries } from "../queries";
 import type { DoorInfo } from "../town";
 import type { GlowMap } from "../lights";
+import type { KeepClear } from "../keepClear";
 import type { Proto } from "../mesh";
 import type { KnockKind, TakeableKind } from "../props";
 import { C } from "../mesh";
@@ -74,6 +75,8 @@ export interface YardKit {
   cars: { colors: string[]; styleW: number[]; styleWHotel: number[]; rental: string[] };
   /** extra keep-out circles (x, z, r): sled hill, tour sites */
   keepOut: number[];
+  /** door ways and counter queues that stay empty */
+  keep: KeepClear;
 }
 
 /** Village centre (town.ts VILLAGE). */
@@ -88,6 +91,13 @@ const WALL_BAND = 2.5;
 const ROAD_GAP = 2.2;
 /** footpaths (walkers keep inside their edges): this far is enough (m) */
 const PATH_GAP = 1.0;
+/** room kept round a bus stop for the people waiting there (m) */
+const BUS_STOP_CLEAR = 6;
+/** room kept beyond a lift's queue maze (props.ts placeLiftBases: station half length + 1.5 m + maze depth) (m) */
+const LIFT_QUEUE_CLEAR = 4;
+/** a parking bay's drawn pad (roads.ts pad): half width along the road, half length out from it (m) */
+const PAD_HW = 1.36,
+  PAD_HL = 2.9;
 
 type Theme = "square" | "bar" | "hotel" | "carpark" | "apartments" | "cabin" | "verge";
 type Vig =
@@ -293,6 +303,8 @@ class Dresser {
   private centreVenues: [number, number][] = [];
   private kiosks: number[] = [];
   private recent = new Map<string, number[]>();
+  /** parking-bay pads (the ones the props parked and the dressing's own rows) by 16 m cell: [x, z, dx, dz, …] */
+  private pads = new Map<number, number[]>();
 
   constructor(private k: YardKit) {
     const ko: number[] = [...k.keepOut];
@@ -303,6 +315,15 @@ class Dresser {
     ko.push(...rs.circles); // Lumisota arenas, Santa, sculpture plots (they look for open snow after load)
     openYardStats.arenas = rs.arenas.map((a) => [Math.round(a.x * 10) / 10, Math.round(a.z * 10) / 10]);
     for (const v of k.f.venues) ko.push(v.door[0], v.door[1], 10); // bar fronts: queues, smokers, terrace chairs
+    for (const st of k.f.busStops ?? []) ko.push(st.x, st.z, BUS_STOP_CLEAR);
+    for (const l of k.f.lifts) {
+      if (l.points.length < 2) continue;
+      // the queue maze runs downhill from the bottom station; a circle round the station covers it
+      const big = l.type === "gondola" || l.type === "chair_lift";
+      const reach = (l.type === "gondola" ? 11 : big ? 7 : 2) + 1.5 + (big ? 12 : 7);
+      ko.push(l.points[0][0], l.points[0][1], reach + LIFT_QUEUE_CLEAR);
+    }
+    for (const b of k.parkingBays) this.addPad(b);
     this.input = {
       buildings: k.f.buildings,
       roads: k.f.roads,
@@ -380,6 +401,33 @@ class Dresser {
     };
   }
 
+  private addPad(b: { x: number; z: number; dx: number; dz: number }): void {
+    const r = Math.hypot(PAD_HW, PAD_HL);
+    for (let j = Math.floor((b.z - r) / 16); j <= Math.floor((b.z + r) / 16); j++)
+      for (let i = Math.floor((b.x - r) / 16); i <= Math.floor((b.x + r) / 16); i++) {
+        const key = j * 100003 + i;
+        const l = this.pads.get(key);
+        if (l) l.push(b.x, b.z, b.dx, b.dz);
+        else this.pads.set(key, [b.x, b.z, b.dx, b.dz]);
+      }
+  }
+  /** Does a circle of radius r at (x, z) reach onto a parking bay's pad? */
+  private onPad(x: number, z: number, r: number): boolean {
+    for (let j = Math.floor((z - r) / 16); j <= Math.floor((z + r) / 16); j++)
+      for (let i = Math.floor((x - r) / 16); i <= Math.floor((x + r) / 16); i++) {
+        const l = this.pads.get(j * 100003 + i);
+        if (!l) continue;
+        for (let t = 0; t + 3 < l.length; t += 4) {
+          const ox = x - l[t],
+            oz = z - l[t + 1];
+          const along = Math.abs(ox * l[t + 2] + oz * l[t + 3]),
+            out = Math.abs(-ox * l[t + 3] + oz * l[t + 2]);
+          if (along < PAD_HW + r && out < PAD_HL + r) return true;
+        }
+      }
+    return false;
+  }
+
   private ck(x: number, z: number): number {
     return Math.floor(z / 8) * 100003 + Math.floor(x / 8);
   }
@@ -426,8 +474,9 @@ class Dresser {
       }
     }
     if (k.q.pisteAt(x, z)) return false;
+    if (r >= 1) for (let a = 0; a < 4; a++) if (k.q.pisteAt(x + Math.sin(a * 1.571) * r, z + Math.cos(a * 1.571) * r)) return false;
     if (this.onDoorLine(x, z, r)) return false;
-    if (this.ko.hit(x, z, r)) return false;
+    if (this.ko.hit(x, z, r) || k.keep.hit(x, z, r) || this.onPad(x, z, r)) return false;
     // flat enough
     const h = k.hf;
     const sl = Math.max(Math.abs(h.heightAt(x + r, z) - h.heightAt(x - r, z)), Math.abs(h.heightAt(x, z + r) - h.heightAt(x, z - r))) / (2 * r + 0.01);
@@ -1305,8 +1354,9 @@ class Dresser {
   /** a wall-hugging spot (0.4 - 1.1 m off the wall): free, off door lines, off footpaths and roads */
   private wallOk(x: number, z: number, r: number): boolean {
     const k = this.k;
-    if (k.occ.hit(x, z, r) || k.q.obstacleNear(x, z, r) || k.q.nearBuilding(x, z, 0.15)) return false;
+    if (k.occ.hit(x, z, r) || k.q.obstacleNear(x, z, r) || k.q.nearBuilding(x, z, 0.15) || k.q.isOnRoad(x, z)) return false;
     if (this.onDoorLine(x, z, r) || this.ko.hit(x, z, r) || k.q.pisteAt(x, z)) return false;
+    if (k.keep.hit(x, z, r) || this.onPad(x, z, r)) return false;
     let skip = -1;
     for (let i = 0; i < 2; i++) {
       const rd = k.q.nearestRoad(x, z, skip);
@@ -1680,7 +1730,12 @@ class Dresser {
       if (n >= max) break;
       if (parked.some(([px, pz]) => Math.hypot(px - c.x, pz - c.z) < 2.75)) continue;
       // the whole footprint must be in this empty area, off roads, clear of doors and buildings
-      let fit = !k.occ.hit(c.x, c.z, 1.4) && !k.q.obstacleNear(c.x, c.z, 1.3) && !k.q.pisteAt(c.x, c.z) && !this.onDoorLine(c.x, c.z, 1.2, 1.5);
+      let fit =
+        !k.occ.hit(c.x, c.z, 1.4) &&
+        !k.q.obstacleNear(c.x, c.z, 1.3) &&
+        !k.q.pisteAt(c.x, c.z) &&
+        !this.onDoorLine(c.x, c.z, 1.2, 1.5) &&
+        !this.ko.hit(c.x, c.z, 1.4);
       for (const [lx, lz] of [
         [-1.05, -2.3],
         [1.05, -2.3],
@@ -1707,6 +1762,7 @@ class Dresser {
       run++;
       const yaw = Math.atan2(c.nx, c.nz);
       k.parkingBays.push({ x: c.x, z: c.z, dx: c.dx, dz: c.dz, nx: c.nx, nz: c.nz });
+      this.addPad(c);
       parked.push([c.x, c.z]);
       if (run % 2 === 0) {
         const px = c.x + c.nx * 2.75 + c.dx * 1.35,

@@ -77,6 +77,22 @@ comment on the nearest changed line and name the real location.
 Keep the whole summary under about 15 lines. Do not list what you verified item by item; the reader wants
 the verdict, the findings and the limits of the review.
 
+### Mentions of code are links
+
+Whenever a comment or the summary names code that is not the line the comment sits on (another file, the
+function that should have checked something, the place a value comes from), make it a link that opens that
+code, never a bare `path:line`:
+
+```markdown
+[`validSledBump`](https://github.com/<owner>/<repo>/blob/<full head commit hash>/game/src/sledhill/proto.ts#L41-L58)
+```
+
+- Use the full commit hash, not a branch name, so the link still points at the same lines after later pushes.
+  For code on `main` that the pull request does not change, use the hash of `origin/main`.
+- `#L41` for one line, `#L41-L58` for a range. Check the numbers against the file at that commit.
+- The link text is the function or file name in backticks. Get the owner and repository from
+  `gh repo view --json nameWithOwner -q .nameWithOwner`.
+
 ### What counts
 
 - **Blocking** means a bug a player or another developer would hit, a broken rule from `CLAUDE.md`, a test

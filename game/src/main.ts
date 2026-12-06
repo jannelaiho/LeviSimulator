@@ -773,14 +773,7 @@ async function main(): Promise<void> {
     bum: host.get("bum"),
     getState: () => state, // (bum) cigarettes go through sim/bum.ts
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    openMenu: (title, sub, entries, line, onPick) => {
-      if (!menu.isOpen) menuKind = null;
-      state.venueLine = line;
-      menu.open(title, sub, entries, onPick);
-      controls.unlock();
-      controls.enabled = false;
-    },
-    closeMenu: () => closeMenu(),
+    choice,
   });
   // (shotski) a shot ski with free slots and other players around: invite them (social shows "join our shot ski")
   shotski.onOpenSlots = (x, z, interior, free) => {

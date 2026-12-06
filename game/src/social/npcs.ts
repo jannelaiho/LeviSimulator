@@ -21,7 +21,8 @@ import type { Ped, Pedestrians } from "../npc/pedestrians";
 import { roleName, ROLE_LABEL, type Role } from "../npc/talk";
 import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
-import type { MenuEntry } from "../sim/items";
+import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
+import { shortLabel } from "../ui/choiceLayout";
 import { mmToClock } from "../events/schedule";
 import { wxReport } from "../weather/report";
 import { actionById } from "../player/actions";
@@ -69,8 +70,8 @@ export interface NpcSocialDeps {
   events: EventSystem;
   interiors: InteriorSystem;
   getState: () => SimState;
-  openMenu: (title: string, sub: string, entries: MenuEntry[], line: string, onPick: (e: MenuEntry) => void) => void;
-  closeMenu: () => void;
+  /** the choice wheel (src/ui/choiceWheel.ts) */
+  choice: ChoiceWheel;
   commands: Command[];
   /** (bum) src/player/bum.ts: ask this person for a cigarette */
   bum?: { bumFrom(b: Body, s: SimState, commands: Command[]): boolean } | null;
@@ -214,23 +215,29 @@ export class NpcSocial {
     if (!n) return false;
     const b = n.body,
       role = n.role;
-    const entries: MenuEntry[] = [];
+    const entries: Choice[] = [];
     const fol = this.isFollower(b);
-    if (fol) entries.push({ kind: "action", id: "soc:bye", label: '"See you later!" (let them go)' });
+    if (fol) entries.push({ id: "soc:bye", label: '"See you later!"', sub: "let them go" });
     else {
       const lab: Record<InviteKind, string> = { drink: '"Come for a drink?"', slopes: '"Ski together?"', sauna: '"Sauna?"' };
-      for (const k of invitesFor(role, hourOfDay(s))) entries.push({ kind: "action", id: `soc:inv:${k}`, label: lab[k] });
+      for (const k of invitesFor(role, hourOfDay(s))) entries.push({ id: `soc:inv:${k}`, label: lab[k], sub: "invite" });
     }
     const c = s.carry;
-    if (c?.hand && c.hand.sips > 0 && !(role === "kid" && isAlcohol(c.hand.item)))
-      entries.push({ kind: "action", id: "soc:give:drink", label: `Give them your ${drinkName(c.hand.item)}` });
-    if ((c?.cigs ?? 0) > 0 && role !== "kid") entries.push({ kind: "action", id: "soc:give:cig", label: "Offer a cigarette" });
-    else if (role !== "kid" && this.d.bum && !fol) entries.push({ kind: "action", id: "soc:bum", label: "Bum a cigarette" }); // (bum)
-    entries.push({ kind: "action", id: "soc:way", label: "Ask the way…" });
-    entries.push({ kind: "action", id: "soc:chat", label: "Just chat" });
+    if (c?.hand && c.hand.sips > 0 && !(role === "kid" && isAlcohol(c.hand.item))) {
+      const full = `Give them your ${drinkName(c.hand.item)}`;
+      entries.push({ id: "soc:give:drink", label: "Give your drink", full, sub: shortLabel(drinkName(c.hand.item)) });
+    }
+    if ((c?.cigs ?? 0) > 0 && role !== "kid") entries.push({ id: "soc:give:cig", label: "Offer a cigarette" });
+    else if (role !== "kid" && this.d.bum && !fol) entries.push({ id: "soc:bum", label: "Bum a cigarette" }); // (bum)
+    entries.push({ id: "soc:way", label: "Ask the way" });
+    entries.push({ id: "soc:chat", label: "Just chat" });
     this.menuFor = b;
-    const label = cap(ROLE_LABEL[role]);
-    this.d.openMenu(label, "what now?", entries, `The ${ROLE_LABEL[role]} looks at you, waiting.`, (e) => this.pick(e.id));
+    this.d.choice.open({
+      title: cap(ROLE_LABEL[role]),
+      line: `The ${ROLE_LABEL[role]} looks at you, waiting.`,
+      choices: entries,
+      onPick: (e) => this.pick(e.id),
+    });
     return true;
   }
 
@@ -238,9 +245,9 @@ export class NpcSocial {
   pick(id: string, body?: Body): void {
     const s = this.d.getState();
     const b = body ?? this.menuFor;
-    if (!b) return this.d.closeMenu();
+    if (!b) return this.d.choice.close();
     if (id === "soc:way") return this.openWay(s, b);
-    this.d.closeMenu();
+    this.d.choice.close();
     this.menuFor = null;
     const role = (b.role ?? "tourist") as string;
     if (id.startsWith("soc:inv:")) this.invite(s, b, id.slice(8) as InviteKind);
@@ -359,8 +366,22 @@ export class NpcSocial {
   }
   private openWay(s: SimState, b: Body): void {
     const list = this.wayList(s);
-    const entries: MenuEntry[] = list.map((v, i) => ({ kind: "action", id: `soc:way:${i}`, label: `The way to ${v.name}?` }));
-    this.d.openMenu(cap(ROLE_LABEL[(b.role ?? "tourist") as Role]), "ask the way", entries, '"Where do you want to go?"', (e) => this.pick(e.id, b));
+    const entries: Choice[] = list.map((v, i) => ({
+      id: `soc:way:${i}`,
+      label: shortLabel(v.name),
+      full: `The way to ${v.name}?`,
+      sub: v.d < 1000 ? `${Math.round(v.d / 10) * 10} m` : `${(v.d / 1000).toFixed(1)} km`,
+    }));
+    this.d.choice.open({
+      title: cap(ROLE_LABEL[(b.role ?? "tourist") as Role]),
+      key: "soc:way",
+      line: '"Where do you want to go?"',
+      choices: entries,
+      idle: "Ask the way",
+      onPick: (e) => this.pick(e.id, b),
+      // back to what else you could say to them
+      onBack: () => this.openFor(this.d.getState()),
+    });
     this.menuFor = b;
   }
   way(s: SimState, b: Body, i: number): void {

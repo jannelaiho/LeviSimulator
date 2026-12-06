@@ -44,6 +44,11 @@ const NEAR_CHUNK = 150;
 const NEAR_RANGE = 520;
 const FAR_RANGE = 1400;
 const BANK_RANGE = 850;
+/** Low graphics: the open-area dressing's props (src/world/openYards; not its snow banks) draw in their own smaller
+ * chunks and only this near (m), so they cost little beyond the street you are in. Drawing only: what it places is
+ * the same on every tier. */
+const YARD_CHUNK = 100;
+const YARD_RANGE_LOW = 70;
 const SNOW = C("#eef3fa");
 const SNOW2 = C("#dfe7f1");
 const WOOD = C("#5e4230");
@@ -727,6 +732,8 @@ export class Props {
   private glowB: Chunked;
   private signB: Chunked;
   private flameB: Chunked;
+  /** the open-area dressing's snow and props on low graphics (null: they go in with the other props) */
+  private yardB: Chunked | null;
   private flagB: Chunked; // (flags) station flag cloth: textured, aExtra = pole base + yaw for the flutter shader
   private flagMat!: THREE.MeshLambertMaterial;
   /** Occupied circles (also used by yards.ts so yard dressing keeps clear of props). */
@@ -761,6 +768,7 @@ export class Props {
     this.glowB = new Chunked(CHUNK, half);
     this.signB = new Chunked(NEAR_CHUNK, half, true);
     this.flagB = new Chunked(CHUNK, half, true, true);
+    this.yardB = YARDS_ENABLED && BUDGET.on ? new Chunked(YARD_CHUNK, half) : null;
     this.flameB = new Chunked(CHUNK, half, false, true);
     this.atlas = buildSignAtlas(realSignLabels(f, VILLAGE)); // (audit) + real street / direction / piste / lift labels
     this.mapB = new Chunked(NEAR_CHUNK, half, true); // (slopemap)
@@ -803,12 +811,13 @@ export class Props {
     const g = this.yardGlowU;
     if (!g) return;
     this.yardGlowU = null;
-    dressOpenYards(this.yardKit());
+    dressOpenYards(this.yardKit(true));
     this.build(g);
   }
 
   /** (yards) the placement internals src/world/openYards/dress.ts needs (called before build()) */
-  private yardKit(): YardKit {
+  private yardKit(dressing = false): YardKit {
+    const yardB = dressing ? this.yardB : null;
     return {
       hf: this.hf,
       f: this.f,
@@ -827,7 +836,8 @@ export class Props {
           paint: o.paint,
           s: o.s,
           dy: o.dy,
-          builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? this.glowB : undefined,
+          // banks stay in "snowbanks": the bank field (snowBanks.ts) the sim walks on is read from those meshes
+          builder: o.layer === "far" ? this.far : o.layer === "bank" ? this.banks : o.layer === "glow" ? this.glowB : (yardB ?? undefined),
         }),
       sign: (name, w, h, x, z, y, yaw) => this.signQuad(name, w, h, x, z, y, yaw, false), // (yards) kiosk signs
       kBegin: (x, z) => this.kBegin(x, z),
@@ -2696,7 +2706,7 @@ export class Props {
         mesh.matrixAutoUpdate = false;
         mesh.renderOrder = order;
         this.group.add(mesh);
-        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : 0);
+        const key = k * 4 + (range === NEAR_RANGE ? 1 : range === BANK_RANGE ? 2 : range === YARD_RANGE_LOW ? 3 : 0);
         let c = chunks.get(key);
         if (!c) {
           const [cx, cz] = set.centre(k);
@@ -2708,6 +2718,7 @@ export class Props {
     add(this.solid, solidMat, "props-near", 0, NEAR_RANGE);
     add(this.far, solidMat, "props-far");
     add(this.banks, solidMat, "snowbanks", 0, BANK_RANGE);
+    if (this.yardB) add(this.yardB, solidMat, "props-yard", 0, YARD_RANGE_LOW);
     add(this.signB, signMat, "prop-signs", 0, NEAR_RANGE);
     add(this.mapB, this.mapMat, "slope-maps", 0, NEAR_RANGE); // (slopemap)
     add(this.pinB, this.pinMat, "slope-map-pins", 0, NEAR_RANGE); // (slopemap)

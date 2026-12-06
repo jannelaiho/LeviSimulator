@@ -53,7 +53,7 @@ import {
   NICK_MAX,
   PING_LABEL_MAX,
   PING_MIN_MS,
-  PING_RANGE_CM,
+  pingInRange,
   PROTO,
   QUEST_BURST,
   QUEST_RATE,
@@ -103,6 +103,8 @@ interface Attachment {
   s: WireState | null;
   /** server ms when s was received */
   rx: number;
+  /** x / z (cm) of the last state outdoors: inside a building that is its door (where a ping from inside may point) */
+  out?: [number, number];
   /** (mpsync) client page-session token from the hello (never sent to others): a reconnect replaces its own stale socket */
   tok?: string;
   /** (voice) 1 = voice chat on (worker/voice.ts): only then is the player connectable */
@@ -309,6 +311,7 @@ export class Room extends DurableObject<Env> {
         if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
         c.a.s = s;
         c.a.rx = now;
+        if (!s[11]) c.a.out = [s[0], s[2]];
         if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE)
           c.peeOn = true; // (pee) states are only sent on change
         else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
@@ -472,9 +475,8 @@ export class Room extends DurableObject<Env> {
         const x = m[1],
           z = m[2];
         if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
-        const a = c.a.s;
-        // inside an interior the state is in local coordinates: only keep the ping on the map
-        if (!a || Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || (!a[11] && Math.hypot(a[0] - x, a[2] - z) > PING_RANGE_CM)) return;
+        // on the map, and near the sender (inside a building: near its door, where they last stood outdoors)
+        if (Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || !pingInRange(c.a.s, c.a.out, x, z)) return;
         const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
         c.pingT = now;
         this.st.f("ping"); // (stats)
@@ -671,11 +673,11 @@ export class Room extends DurableObject<Env> {
     // (mpsync) reconnect: the same page session may still have a stale socket here (the old connection died without
     // a close reaching us). Drop that ghost quietly and give the player their old id and nick back.
     const tok = typeof m[4] === "string" && /^[a-z0-9]{8,32}$/.test(m[4]) ? m[4] : undefined;
-    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number } | null = null; // (stats) jt
+    let ghost: { id: number; nick: string; s: WireState | null; rx: number; jt?: number; out?: [number, number] } | null = null; // (stats) jt
     if (tok)
       for (const [w2, o] of this.conns)
         if (w2 !== ws && o.a.id > 0 && o.a.tok === tok) {
-          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt };
+          ghost = { id: o.a.id, nick: o.a.nick, s: o.a.s, rx: o.a.rx, jt: o.a.jt, out: o.a.out };
           this.conns.delete(w2);
           try {
             w2.serializeAttachment({ ...o.a, id: 0 }); // its late close event must not announce a "leave"
@@ -699,6 +701,7 @@ export class Room extends DurableObject<Env> {
     if (ghost && id === ghost.id) {
       // keep the last known state so others don't see the player blink out while the new socket warms up
       c.a.s = ghost.s;
+      c.a.out = ghost.out;
       c.a.rx = ghost.rx;
     }
     ws.serializeAttachment(c.a);

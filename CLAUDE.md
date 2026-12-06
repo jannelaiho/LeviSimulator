@@ -1,0 +1,119 @@
+# Levi Simulator: rules for AI agents
+
+These rules apply to every AI coding agent working in this repository, whoever runs it. They are reviewed like
+code: change them with a pull request. People should read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[README](README.md) first; this file adds what an agent needs to be told explicitly.
+
+## The project
+
+A comedic multiplayer browser game set in the real village of Sirkka and the Levi fell in Finnish Lapland.
+
+| Path | What it is |
+|---|---|
+| `game/src` | The client: three.js, TypeScript, built with Vite |
+| `game/worker` | The server: a Cloudflare Worker with Durable Objects (`room.ts` per multiplayer room, `feed.ts`, `scores.ts`, `stats.ts`) |
+| `game/tests` | Unit tests (`*-unit.mjs`), the live header check (`headers.mjs`) and the Playwright suite (`e2e/`) |
+| `game/public/world` | Generated world data. Never edit by hand; change the tool that writes it |
+| `tools` | The Python pipeline that turns open map data into world data |
+| `data/raw` | Downloaded map data. Not in git |
+
+Things to know before changing code:
+
+- **Simulation and rendering are separate.** `game/src/sim` holds plain serialisable state, advanced on a fixed
+  tick through a command queue. Rendering reads it and never writes it.
+- **Coordinates.** `x = E − 409000`, `z = 7521000 − N` (ETRS-TM35FIN metres). Forward for a yaw is
+  `(−sin yaw, −cos yaw)`.
+- **Ground height.** `World.heightAt` includes the drawn road surface. Stand things on it; do not add your own offset.
+- **Controls** are registered in `game/src/player/actions.ts`. Every wheel slot, phone tile and menu entry has
+  exactly one key (`game/src/ui/wheelKeys.ts`).
+- **The wire protocol** is in `game/src/net/protocol.ts` and validated in `game/worker/room.ts`. Old clients
+  stay connected for minutes after a deploy: a protocol change must keep working with the previous client and
+  the previous server. Add capability bits or optional trailing fields; never renumber or reuse.
+- **Ids are stable.** Venue, lift, piste, road and spawn ids in the world data are referenced by saves and by
+  other players. Append; never renumber.
+- **Characters only appear and disappear out of sight** (`unseen()` in `game/src/npc/common.ts`).
+- **Debug handles** for tests live on `window.__levi`, `window.__leviNet` and `window.__leviQuests`.
+
+## Never do these
+
+- **Never merge a pull request, publish a release or deploy.** No `wrangler deploy`, no `gh release create`,
+  no push to `main`. A person does these.
+- **Never read, print, copy or commit secrets.** That means `.env`, `.dev.vars` and the values of the
+  production Worker's secrets. You may refer to a secret by name. Do not call Cloudflare account APIs.
+- **Never call the National Land Survey (NLS) API or run `tools/fetch_nls.py`.** That data was fetched once and
+  is reused from `data/raw`. Rebuilding world data from `data/raw` is fine.
+- **Never use real names for made-up things.** Bars, brands, songs, artists and characters are parodies; no
+  real celebrities, logos or artwork. Real street names, piste numbers and place names are geography and are
+  allowed. A reference photo is for shapes and colours only; copy nothing from it.
+- **Never add an asset that is not CC0 or made for this project.** State its source and licence in the pull request.
+- **Never add a cost.** Hosting, CI and services stay on free plans.
+- **Never record or store voice.** Voice chat is relayed only, and the microphone opens only when the player acts.
+- **Never send a contributor's name, email or other personal details to an outside service.**
+- **Never rewrite published history** (`main`, release tags) and never run broad process kills such as
+  `pkill node`; stop only what you started.
+
+## How work flows
+
+1. **One task, one branch, one pull request.** Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`,
+   `chore/…`. Work in a git worktree when other work is going on in the same checkout. Finished work is
+   committed and pushed; it is never left uncommitted in a working tree.
+2. **Unfinished features go behind a flag** (a `flag.ts` or `…Flag.ts` exporting `…_ENABLED`), off by default.
+   `main` must always be releasable. Do not flip another feature's flag in your branch.
+3. **Commits are atomic:** one feature or fix each, and the tree type-checks at every commit.
+4. **Commit messages** are `type: summary` with `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `chore`,
+   `build` or `ci`. No scope in brackets, lower-case imperative, and the subject names what it is about, for
+   example `fix: keep the camera free when standing on a roof or a car`. No body explaining the reasoning,
+   no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
+   in commits or pull requests.
+5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it.
+
+## The game's house rules
+
+- **Minimal HUD.** No new panels, toasts, chat clutter or Help rows without the owner's say-so. Reuse the
+  existing prompt line; standing prompts show for a few seconds and fade.
+- **Effects are realistic,** not cartoonish. The humour is in what happens, not in the rendering.
+- **Touch is a first-class input.** Anything reachable by key needs a touch route, and touch buttons must
+  step aside when a menu or the phone is open.
+- **Low graphics is a real tier.** Say what a visual change costs there (triangles, draw calls, texture memory).
+
+## Checks before you open a pull request
+
+Run from `game/`:
+
+```sh
+npx tsc --noEmit -p .        # the client
+npx tsc -p worker --noEmit   # the Worker
+npm run build
+for t in tests/*-unit.mjs; do node "$t" || exit 1; done
+```
+
+Then the end-to-end tests, which play the built game in a browser against a local server
+(`npx wrangler dev`; see [game/tests/e2e/README.md](game/tests/e2e/README.md)):
+
+- **The tests that cover what you touched.** Find them by searching `tests/e2e/tests` for the feature.
+- **The smoke set:** `ONLY="sanity|ios|touch|feed|social" npm run test:e2e -- http://127.0.0.1:8787`
+- **The full suite** only for a large change or when asked.
+
+If your change alters behaviour a test asserts, update the test in the same pull request. If a test fails for
+a reason unrelated to your change, say so with the output; do not delete or weaken it, and do not retry it
+until it passes.
+
+Headless browsers are heavy on this game. Launch Chromium with
+`--use-angle=metal --ignore-gpu-blocklist --enable-gpu` on macOS, use `&lowgfx=1` unless you are judging
+looks, run one browser per script and at most a few scripts at a time, and always close what you opened.
+Prove logic with a unit test where that shows the same thing.
+
+## What a pull request must say
+
+- What changed, in plain language a player would understand.
+- What you ran: the checks above, which e2e tests, and their results.
+- A screenshot or short clip for anything visible.
+- **What you did not verify.** Typecheck-only paths, untested devices, multiplayer cases not tried.
+- Release-note lines, one per player-visible change, under the heading they belong to:
+  **Features**, **Fixes**, **Technical improvements**, **Known issues**.
+
+## Releases (for reference; a person runs them)
+
+`main` is released by publishing a GitHub Release tagged `vYYYY.MM.DD.N`, which triggers the deploy workflow.
+CI on pull requests and `main` type-checks and builds, and never deploys. Release notes are grouped as
+Features, Fixes, Technical improvements and Known issues.

@@ -26,7 +26,7 @@ export * from "./types";
 export { newState, serialize, deserialize, clockString, day, hourOfDay, TICK } from "./state";
 export { ITEMS, venueMenu } from "./items";
 export { BLACKOUT_FADE, BLACKOUT_TOTAL } from "./stats";
-export { bladderOf, canPee, PEE_SHOW, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee"; // (pee)
+export { bladderOf, canPee, PEE_SHOW, PEE_URGENT, PEE_DUR, PEE_BURST, peeReach, peeRecord, tempC } from "./pee"; // (pee)
 export { carryOf, reachable, groundLabel, drinkName, SIPS, type CarryState, type GroundItem } from "./carry";
 export { partyOf, sweet, type PartyState } from "./party";
 export { iceOf, SWIM_LIMIT, type IceState } from "./ice";

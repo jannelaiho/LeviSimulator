@@ -52,6 +52,23 @@ To test a specific commit without touching your working tree, build it in a git 
 `wrangler dev` from that worktree's `game/` directory; pass `--persist-to <dir>` to keep the server's state
 (rooms, feed) out of the way.
 
+## Held-back features
+
+Every feature flag and its default is in `src/flags.ts`. A test whose feature is off in the build prints
+`SKIP … _ENABLED is off in this build` (`skipFlagOff()` in `lib.mjs`). To test a held-back feature, switch it
+on for that build only, without editing the source:
+
+```sh
+VITE_FLAGS=things,join npm run build            # or: npx vite build --outDir <dir>
+ONLY="things|bus" npm run test:e2e -- http://127.0.0.1:8787
+```
+
+`VITE_FLAGS` takes flag names (the constant without `_ENABLED`, in lower case), `-name` turns one off, and an
+unknown name fails the build. The build prints `VITE_FLAGS overrides: …` and the game logs
+`[flags] built with VITE_FLAGS=…` in the console. Overrides reach the client only; the local Worker runs the
+defaults. On the dev server (`npm run dev`, never for these tests) `?flags=things,-voice` does the same per page
+load. A plain `npm run build` ignores both.
+
 ## Sharing a machine
 
 `sh tests/e2e/gate.sh <command>` runs a browser script once one of a few machine-wide slots is free
@@ -96,10 +113,10 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `climb2-hop` | `climb2-hop.mjs` | (climb) A bench: Space beside it hops, facing it standing still hops, W + Space vaults; drunk vaults fail sometimes, never stuck |
 | `climb2-car` | `climb2-car.mjs` | (climb) A scripted moving car: no steal prompt on the roof, carried along, thrown off by braking / a hard turn, knocked down on the roof / shoved off it |
 | `climb2-top` | `climb2-top.mjs` | (climb) A bus-sized top (ride, thrown off when it swings round), a bonnet slide, a snowy pitched roof drunk |
-| `bus-line` | `bus-line.mjs` | (join) Ski bus line: the coach stands at a shelter at the timetable time on two clients within a second, A boards with E, rides, gets off at the next stop at the right place, B sees A seated moving with the coach. SKIP without `JOIN_ENABLED` |
-| `bus-torch` | `bus-torch.mjs` | (join) Torchlight descent: A takes a torch at the top, B sees it lit, a fall puts it out. SKIP without `JOIN_ENABLED` |
+| `bus-line` | `bus-line.mjs` | (join) Ski bus line: the coach stands at a shelter at the timetable time on two clients within a second, A boards with E, rides, gets off at the next stop at the right place, B sees A seated moving with the coach. SKIP unless `join` is on (`VITE_FLAGS=join`) |
+| `bus-torch` | `bus-torch.mjs` | (join) Torchlight descent: A takes a torch at the top, B sees it lit, a fall puts it out. SKIP unless `join` is on (`VITE_FLAGS=join`) |
 | `social` | `social.mjs` | (social) NPC invite forced yes / no, the companion follows and leaves, Hold E opens the NPC menu, a drink given to an NPC; two players: a drink moves exactly once (E pressed twice), an ignored €10 offer lapses with nothing moved; bribing the poliisi: refused (fine numbers) and serious offence (arrest) |
-| `voice` | `voice.mjs` | (voice) proximity voice chat, privacy: (voice2) everyone listens by default with no microphone and no dialog, the first T press asks for the mic, no signalling or credentials while far apart, offer / answer when close, every SDP on the wire relay-only (no host / srflx / mDNS, raddr blanked), every RTCPeerConnection relay-only, push-to-talk lights the mic chip and B hears A, a muted player gets no connection / audio element, voice off stops the mic (track "ended") and the server refuses signalling. Needs a TURN relay: with no `VOICE_DEV_TURN` on the dev worker the server answers "unavailable" and the test SKIPs after checking that. A build with `VOICE_ENABLED` off has no voice module: SKIP right after boot. Unit checks without a browser: `node tests/voice-unit.mjs` |
+| `voice` | `voice.mjs` | (voice) proximity voice chat, privacy: (voice2) everyone listens by default with no microphone and no dialog, the first T press asks for the mic, no signalling or credentials while far apart, offer / answer when close, every SDP on the wire relay-only (no host / srflx / mDNS, raddr blanked), every RTCPeerConnection relay-only, push-to-talk lights the mic chip and B hears A, a muted player gets no connection / audio element, voice off stops the mic (track "ended") and the server refuses signalling. Needs a TURN relay: with no `VOICE_DEV_TURN` on the dev worker the server answers "unavailable" and the test SKIPs after checking that. A build with `voice` off (`VITE_FLAGS=-voice`) has no voice module: SKIP right after boot. Unit checks without a browser: `node tests/voice-unit.mjs` |
 | `shotski` | `shotski.mjs` | Shot ski outdoors and at the bar, full graphics |
 | `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |

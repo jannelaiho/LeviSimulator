@@ -2,7 +2,7 @@
 // the thumb stick walks (half a push) and trots (all the way: the rim no longer gallops), the GALLOP button gallops,
 // the stick steers, back = whoa; ReindeerRide.setGait() holds a gait without the stick. Skipped without RIDE_ENABLED.
 import { chromium, devices } from "playwright";
-import { BASE, GPU_ARGS, check, finish, skip, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
+import { BASE, GPU_ARGS, check, finish, skipFlagOff, shot, startNew, waitTitle, skipIntro, watchErrors, checkNoErrors, until, sleep } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 const ctx = await browser.newContext({ ...devices["iPhone 13 landscape"] });
 const page = watchErrors(await ctx.newPage());
@@ -12,7 +12,7 @@ await waitTitle(page);
 await startNew(page);
 check(await skipIntro(page, { synthetic: true }), "character made, intro skipped, HUD up");
 const ev = (fn, a) => page.evaluate(fn, a);
-if (!(await ev(() => !!window.__levi.ride))) await skip(browser, "RIDE_ENABLED is off");
+if (!(await ev(() => !!window.__levi.ride))) await skipFlagOff(browser, "ride");
 await ev(() => { const s = window.__levi.state; s.time = 12 * 60; s.stats.intox = 0; window.__levi.ride.calm = true; });
 check(await until(page, () => window.__levi.npcs.rideDeer.deer.some((d) => d.active && d.scale >= 0.8 && !d.crash), null, 30000), "a grown reindeer is around");
 

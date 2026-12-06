@@ -2,7 +2,7 @@
 // away from any fire), a notice board / slope map opens and closes, the Nosto ATM withdrawal works once per game day,
 // the vending machine sells an item (or jams and a thump frees it), and the mailbox / outhouse / woodpile actions fire.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, skip, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, finish, skipFlagOff, until, shot, watchErrors, checkNoErrors, boot } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
@@ -10,7 +10,7 @@ try {
   const page = watchErrors(await ctx.newPage());
   await boot(page);
   const A = page;
-  if (!(await A.evaluate(() => !!window.__leviThings))) await skip(browser, "THINGS_ENABLED is off"); // (freeze) as skirob / voice
+  if (!(await A.evaluate(() => !!window.__leviThings))) await skipFlagOff(browser, "things")
   const tp = (x, z, yaw) => A.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
   const prompt = () => A.evaluate(() => document.querySelector(".hud-prompt")?.innerText ?? "");
   /** stand d m in front of (x, z) along direction a, facing it */

@@ -1,7 +1,7 @@
 // (ride) Shared setup of the ride-* parts (was one script, tests/ride.mjs): one player offline, SKIP without
 // RIDE_ENABLED, noon / sober / calm reindeer, a grown roadside reindeer around, plus the helpers the parts share.
 import { chromium } from "playwright";
-import { GPU_ARGS, check, skip, until, watchErrors, boot } from "../lib.mjs";
+import { GPU_ARGS, check, skipFlagOff, until, watchErrors, boot } from "../lib.mjs";
 import { need } from "./part.mjs";
 
 /**
@@ -14,7 +14,7 @@ export async function openRide({ counted = false } = {}) {
   await page.routeWebSocket(/.*/, (ws) => ws.close()); // offline
   await boot(page);
   const ev = (fn, a) => page.evaluate(fn, a);
-  if (!(await ev(() => !!window.__levi.ride))) await skip(browser, "RIDE_ENABLED is off");
+  if (!(await ev(() => !!window.__levi.ride))) await skipFlagOff(browser, "ride");
   await ev(() => { const s = window.__levi.state; s.time = 12 * 60; s.stats.intox = 0; window.__levi.ride.calm = true; });
   const grown = await until(page, () => window.__levi.npcs.rideDeer.deer.some((d) => d.active && d.scale >= 0.8 && !d.crash), null, 30000);
   (counted ? check : need)(grown, "a grown reindeer is around");

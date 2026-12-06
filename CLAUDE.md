@@ -66,6 +66,9 @@ Things to know before changing code:
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests.
 5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it.
+6. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
+   so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
+   pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
 
 ## The game's house rules
 
@@ -107,7 +110,9 @@ Prove logic with a unit test where that shows the same thing.
 
 - What changed, in plain language a player would understand.
 - What you ran: the checks above, which e2e tests, and their results.
-- A screenshot or short clip for anything visible.
+- Screenshots for anything visible, embedded in the summary: before and after for a visual change. Commit the
+  images to the `pr-assets` branch under `pr/<branch>/` and link them with
+  `https://github.com/<owner>/<repo>/blob/pr-assets/pr/<branch>/<file>?raw=true`. Never add them to the code branch.
 - **What you did not verify.** Typecheck-only paths, untested devices, multiplayer cases not tried.
 - Release-note lines, one per player-visible change, under the heading they belong to:
   **Features**, **Fixes**, **Technical improvements**, **Known issues**.

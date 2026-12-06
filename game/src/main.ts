@@ -32,6 +32,8 @@ import { Hud, escapeHtml } from "./ui/hud";
 import { stripEmoji } from "./ui/theme";
 import { VenueMenu } from "./ui/menu";
 import { ChoiceWheel } from "./ui/choiceWheel";
+import { COUNTER_GROUPS, COUNTER_REST, counterChoices, leavesCounter, type CounterChoice } from "./ui/counterChoices";
+import { priceOf } from "./sim/party";
 import { TrailMap } from "./ui/map";
 import { Minimap } from "./ui/minimap";
 import { EventSystem } from "./events";
@@ -531,17 +533,43 @@ async function main(): Promise<void> {
     else commands.push({ type: "act", action: e.id as ActionId });
     interiors.onPick(e);
   };
+  /**
+   * A counter on the choice wheel: the rows priced as the till charges them, grouped when the list is long, open
+   * for the next purchase (rows that start something elsewhere close it). `rows` runs again after each purchase.
+   */
+  const openCounter = (
+    title: string,
+    idle: string,
+    line: string | undefined,
+    rows: () => MenuEntry[],
+    o: { keep?: () => boolean; onLeave?: () => void } = {},
+  ) => {
+    const build = () => counterChoices(rows(), state.stats.money, (id) => priceOf(state, id, simWorld));
+    choice.open<CounterChoice>({
+      title,
+      idle,
+      line,
+      choices: build(),
+      groups: COUNTER_GROUPS,
+      rest: COUNTER_REST,
+      stay: true,
+      wallet: true,
+      rebuild: build,
+      keep: o.keep,
+      leaves: (c) => leavesCounter(c.entry),
+      onPick: (c) => pickEntry(c.entry),
+      onLeave: o.onLeave,
+    });
+  };
   const openBooth = (liftName: string) => {
-    menuKind = "booth";
-    state.venueLine = '"Day pass? Rental? Both? Cash is fine, card is finer."';
-    menu.open(
-      `Ticket booth — ${liftName}`,
-      "lift tickets & rental",
-      [...skiHireMenu(state).filter((m) => m.kind === "action"), ...venueMenu("booth")],
-      pickEntry,
-    ); // (skis) + re-issue
-    controls.unlock();
-    controls.enabled = false;
+    const at = { x: state.player.x, z: state.player.z };
+    openCounter(
+      `Ticket booth · ${liftName}`,
+      "Lift tickets & rental",
+      '"Day pass? Rental? Both? Cash is fine, card is finer."',
+      () => [...skiHireMenu(state).filter((m) => m.kind === "action"), ...venueMenu("booth")],
+      { keep: () => Math.hypot(state.player.x - at.x, state.player.z - at.z) < 6 },
+    );
   };
   const closeMenu = () => {
     if (menuKind === "venue") commands.push({ type: "leave" });
@@ -824,13 +852,7 @@ async function main(): Promise<void> {
     commands,
     getState: () => state,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
-    openMenu: (title, sub, entries, line) => {
-      menuKind = null;
-      state.venueLine = line;
-      menu.open(title, sub, entries, pickEntry);
-      controls.unlock();
-      controls.enabled = false;
-    },
+    openCounter: (title, idle, line, rows, keep) => openCounter(title, idle, line, rows, { keep }),
   });
   phone.skiApp = skiHire.phoneApp(); // (skis)
   host.provide("skiHire", skiHire);
@@ -1583,6 +1605,7 @@ async function main(): Promise<void> {
           ride,
           sled: sledHill,
           loot,
+          skiHire,
           choice,
         } as Record<string, unknown>)
       : null;

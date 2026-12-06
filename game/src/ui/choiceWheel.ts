@@ -49,6 +49,8 @@ export interface ChoiceSpec<C extends Choice = Choice> {
   rest?: ChoiceGroup;
   /** a counter: stays open after a choice, on the same ring */
   stay?: boolean;
+  /** with stay: the choices after which it closes all the same (they start something elsewhere) */
+  leaves?(c: C): boolean;
   /** prices are involved: show what is in the wallet in the hub */
   wallet?: boolean;
   /** opening with the key of the wheel already open refreshes it in place (ring and highlight kept). Default: title */
@@ -145,6 +147,11 @@ export class ChoiceWheel {
 
   get isOpen(): boolean {
     return !!this.spec;
+  }
+
+  /** The open wheel's key (ChoiceSpec.key, else its title; "" = none). */
+  get openKey(): string {
+    return this.spec ? (this.spec.key ?? this.spec.title) : "";
   }
 
   /** The open wheel's title ("" = none). */
@@ -358,7 +365,7 @@ export class ChoiceWheel {
     s.onPick(c);
     // the pick may have opened another wheel (that one stays); otherwise a counter stays, anything else closes
     if (this.spec !== s) return;
-    if (s.stay) this.dirty = true;
+    if (s.stay && !s.leaves?.(c)) this.dirty = true;
     else this.end(false);
   }
 

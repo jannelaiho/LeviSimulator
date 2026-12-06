@@ -54,8 +54,9 @@ export interface SkiHireOptions {
   commands: Command[];
   getState: () => SimState;
   toast: (text: string, kind?: "info" | "good" | "bad") => void;
-  /** open a counter menu (main.ts: menu + pickEntry; "skihire:*" actions come back through onPick) */
-  openMenu: (title: string, sub: string, entries: MenuEntry[], line: string) => void;
+  /** open a counter on the choice wheel (main.ts openCounter + pickEntry; "skihire:*" actions come back through onPick).
+   *  rows runs again after each purchase; keep false closes it */
+  openCounter: (title: string, idle: string, line: string, rows: () => MenuEntry[], keep: () => boolean) => void;
 }
 
 export interface Hut {
@@ -531,9 +532,17 @@ export class SkiHire {
   }
 
   openHut(h: Hut): void {
-    const s = this.o.getState();
     const line = CLERK_LINES[this.lastHutLine++ % CLERK_LINES.length];
-    this.o.openMenu(h.name.replace(/^SkiBuddy hut · /, "SkiBuddy · "), "ski hire · lift passes", skiHireMenu(s, { xc: h.xc }), line);
+    this.o.openCounter(
+      h.name.replace(/^SkiBuddy hut · /, "SkiBuddy · "),
+      "Ski hire · lift passes",
+      line,
+      () => skiHireMenu(this.o.getState(), { xc: h.xc }),
+      () => {
+        const p = this.o.getState().player;
+        return Math.hypot(p.x - h.x, p.z - h.z) < 6;
+      },
+    );
   }
 
   /** main.ts pickEntry: our "skihire:*" actions. True = handled. */

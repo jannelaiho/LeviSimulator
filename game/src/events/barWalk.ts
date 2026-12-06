@@ -51,7 +51,7 @@ export interface BarWalk {
 function clearWay(walls: Walls, a: Pt, b: Pt, r: number): boolean {
   const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const n = Math.max(1, Math.ceil(L / 0.5));
-  for (let i = 0; i <= n; i++) if (walls.blocked(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, r) >= 0) return false;
+  for (let i = 0; i <= n; i++) if (walls.blockedWide(a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n, r) >= 0) return false;
   return true;
 }
 
@@ -86,7 +86,7 @@ export function barWalk(w: World, route: Pt[]): BarWalk {
       for (let j = 0; j < k; j++) {
         const a = (j / k) * Math.PI * 2;
         const p: Pt = [d[0] + Math.cos(a) * r, d[1] + Math.sin(a) * r];
-        if (walls.blocked(p[0], p[1], STOP_CLEAR) >= 0) continue;
+        if (walls.blockedWide(p[0], p[1], STOP_CLEAR) >= 0) continue;
         const n = attach(probe, p[0], p[1], 60);
         if (n < 0 || !clearWay(walls, p, [probe.x[n], probe.z[n]], WAY_CLEAR)) continue;
         stop = p;

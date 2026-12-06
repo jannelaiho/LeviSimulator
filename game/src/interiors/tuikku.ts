@@ -235,7 +235,7 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
     BW = 16,
     BD = 12,
     bh = 2.9;
-  l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 2.6, yaw: 0 });
+  l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 3.1, yaw: 0 });
 
   // ---- lighting: the hall
   l.light(0, h - 0.4, -1.0, "#ffc890", 5.5, 16);

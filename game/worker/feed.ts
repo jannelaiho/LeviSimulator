@@ -15,7 +15,8 @@
  *   POST   /api/feed/<id>/like?room=       toggle my like -> { liked, likes }
  *   POST   /api/feed/<id>/flag             JSON { kind: "hide" | "report" } -> { ok, hidden }
  *   DELETE /api/feed/<id>                  my own post
- *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1)
+ *   POST   /api/feed/debug/fill?n=         only with the FEED_DEBUG=1 var (wrangler dev --var FEED_DEBUG:1), which also
+ *                                         lifts the per-network limits for local tests (feedLimits.ts)
  * Every request carries X-Feed-Key (random per browser); only SHA-256(key) is stored ("who").
  * A new post is pushed as ["p", id, nick, tags, quiet]: tags only to the author's room (a nick is unique within a room,
  * not across rooms), quiet when the author posted a moment ago, so a burst of posts rings one banner at most. "The
@@ -24,6 +25,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { LIST_SQL, migrateFeed, postFromRow } from "./feedDb";
+import { feedDebug, netLimits } from "./feedLimits";
 import { cleanRoom } from "../src/net/protocol";
 import {
   cleanCaption,
@@ -53,9 +55,6 @@ import {
 } from "../src/net/feedProto";
 
 const HOUR = 3_600_000;
-/** per IP (memory only, never stored): a bit looser than per key (shared NATs), stops key cycling */
-const IP_MIN_GAP_MS = 10_000;
-const IP_PER_HOUR = 40;
 /** likes / flags per key: burst 10, then 1 per second */
 const ACT_BURST = 10;
 
@@ -116,6 +115,11 @@ export class Feed extends DurableObject<Env> {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     migrateFeed((q, ...a) => this.sql.exec<Row>(q, ...a).toArray());
+  }
+
+  /** The worker's vars beyond the generated Env type: FEED_DEBUG is set only on a local test worker (feedLimits.ts). */
+  private get vars(): { FEED_DEBUG?: unknown } {
+    return this.env as unknown as { FEED_DEBUG?: unknown };
   }
 
   async fetch(req: Request): Promise<Response> {
@@ -203,7 +207,8 @@ export class Feed extends DurableObject<Env> {
   private async post(req: Request, who: string, now: number, room: string): Promise<Response> {
     const len = Number(req.headers.get("content-length") ?? 0);
     if (len > FEED_IMG_MAX * 1.4 + 4096) return err(413, "That photo is too big.");
-    // rate limits: per key (stored), per IP (memory only)
+    // rate limits: per key (stored), per IP (memory only, relaxed on a local test worker)
+    const lim = netLimits(this.vars);
     this.sql.exec(`DELETE FROM ratelog WHERE ts < ?`, now - HOUR);
     const mine = this.sql
       .exec<Row>(`SELECT ts FROM ratelog WHERE who = ? ORDER BY ts DESC`, who)
@@ -213,7 +218,7 @@ export class Feed extends DurableObject<Env> {
     if (mine.length >= FEED_PER_HOUR) return err(429, `That's ${FEED_PER_HOUR} posts this hour. The fell needs a break.`);
     const ip = req.headers.get("cf-connecting-ip") ?? "local";
     const ipl = (this.ipLog.get(ip) ?? []).filter((t) => now - t < HOUR);
-    if ((ipl.length && now - ipl[ipl.length - 1] < IP_MIN_GAP_MS) || ipl.length >= IP_PER_HOUR)
+    if ((ipl.length && now - ipl[ipl.length - 1] < lim.ipMinGapMs) || ipl.length >= lim.ipPerHour)
       return err(429, "Lots of posts from your network. Try again in a bit.");
     let body: Record<string, unknown>;
     try {
@@ -242,7 +247,7 @@ export class Feed extends DurableObject<Env> {
       .toArray()
       .map((r) => Number(r.ts));
     // a post soon after the author's previous one (by key, nick or network) is still listed, but rings no banner
-    const quiet = postQuiet(mine, nickTs, ipl, now);
+    const quiet = postQuiet(mine, nickTs, lim.countNet ? ipl : [], now);
     const asked = cleanTags(body.tags, nick);
     const ft = readFeedToken(body.ft);
     const tags = asked.length && room && ft ? await this.inRoom(room, nick, ft, asked) : [];
@@ -312,6 +317,7 @@ export class Feed extends DurableObject<Env> {
     if (!tags.length) return tags;
     this.sql.exec(`DELETE FROM tagnotes WHERE ts < ?`, now - FEED_TAG_GAP_MS);
     if (this.ipTags.size > 5000) for (const [k, ts] of this.ipTags) if (!ts.some((t) => now - t < FEED_TAG_GAP_MS)) this.ipTags.delete(k);
+    const countNet = netLimits(this.vars).countNet;
     const out: string[] = [];
     for (const t of tags) {
       const n = t.toLowerCase();
@@ -320,7 +326,7 @@ export class Feed extends DurableObject<Env> {
       const fromAuthor: number[] = [];
       for (const src of sources)
         for (const r of this.sql.exec<Row>(`SELECT ts FROM tagnotes WHERE who = ? AND nick = ?`, src, n)) fromAuthor.push(Number(r.ts));
-      if (!tagTells(fromAuthor, fromNet, now)) continue;
+      if (!tagTells(fromAuthor, countNet ? fromNet : [], now)) continue;
       for (const src of sources) this.sql.exec(`INSERT INTO tagnotes(who, nick, ts) VALUES(?, ?, ?)`, src, n, now);
       fromNet.push(now);
       this.ipTags.set(byIp, fromNet);
@@ -373,7 +379,7 @@ export class Feed extends DurableObject<Env> {
 
   /** Test hook (FEED_DEBUG=1 only): n tiny posts from a "Robot" key, bypassing the rate limits, to exercise rotation. */
   private debugFill(n: number, who: string, now: number): Response {
-    if ((this.env as unknown as { FEED_DEBUG?: string }).FEED_DEBUG !== "1") return err(404, "Not found");
+    if (!feedDebug(this.vars)) return err(404, "Not found");
     const img = tinyJpeg();
     for (let i = 0; i < n; i++)
       this.sql.exec(

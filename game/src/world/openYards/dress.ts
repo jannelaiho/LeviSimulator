@@ -100,6 +100,8 @@ const LIFT_QUEUE_CLEAR = 4;
 /** a parking bay's drawn pad (roads.ts pad): half width along the road, half length out from it (m) */
 const PAD_HW = 1.36,
   PAD_HL = 2.9;
+/** a notice board faces a road or path this close (m), else the open yard */
+const BOARD_ROAD_M = 15;
 /** most a parked car's pad may rise from one corner to another (m) */
 const PAD_MAX_DROP = 0.3;
 
@@ -885,8 +887,9 @@ class Dresser {
         return true;
       }
       case "board": {
-        k.put(Q.board, x, z, yaw + Math.PI);
-        this.box(x, z, 0.85, 0.12, yaw, 2.2);
+        const face = this.boardFacing(x, z, yaw);
+        k.put(Q.board, x, z, face);
+        this.box(x, z, 0.85, 0.12, face, 2.2);
         this.mark(x, z, NEED.board);
         this.count("noticeBoards");
         return true;
@@ -954,6 +957,21 @@ class Dresser {
       default:
         return this.vignette2(v, x, z, yaw, theme);
     }
+  }
+
+  /** Which way a notice board's face (its local +z) turns: to the nearest road or path within BOARD_ROAD_M, where
+   * people pass, else the way `open` points (into the open yard). */
+  private boardFacing(x: number, z: number, open: number): number {
+    const k = this.k;
+    const rd = k.q.nearestRoad(x, z);
+    if (!rd || rd.edge > BOARD_ROAD_M) return open;
+    let nx = -rd.dz,
+      nz = rd.dx;
+    if (!k.q.isOnRoad(x + nx * (rd.edge + 0.5), z + nz * (rd.edge + 0.5))) {
+      nx = -nx;
+      nz = -nz;
+    }
+    return Math.atan2(nx, nz);
   }
 
   /** Two light posts len apart across (x, z) along yaw, with a bulb string between (false if a post won't fit). */
@@ -1566,6 +1584,9 @@ class Dresser {
         if (this.vignette(v, px, pz, yaw0, null, "square")) {
           this.remember(v, px, pz);
           openYardStats.vignettes[v] = (openYardStats.vignettes[v] ?? 0) + 1;
+          // src/things reads the boards (and hot tubs) from the list, so a board in the centre fill is readable too
+          if (v === "board")
+            openYardStats.list.push({ id: -1, theme: "square", x: Math.round(px), z: Math.round(pz), area: 0, vig: [v], at: [Math.round(px), Math.round(pz)] });
           return v;
         }
       }

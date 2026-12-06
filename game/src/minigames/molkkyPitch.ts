@@ -191,3 +191,38 @@ export function signSpot(g: PitchGround, f: PitchFrame, out: { x: number; z: num
     }
   }
 }
+
+/** What the mölkky does on its next step (stickStep). */
+export const STICK_MOVE = 0;
+/** It glances back off something it flies into low. */
+export const STICK_BOUNCE = 1;
+/** Sliding on the snow, it stops against something or at the pitch's edge. */
+export const STICK_STOP = 2;
+/** It came down from above into something (a lob over a spruce's skirt or a roof): put it on the nearest free ground. */
+export const STICK_SETTLE = 3;
+
+/**
+ * The mölkky at (px, pz), `abovePrev` m over the ground, about to move to (nx, nz), `aboveNext` m over it. Anything
+ * lower than `low` m over the ground meets it (a tree's skirt, a board, a wall); above that it flies over. `free`
+ * says whether it fits at a point.
+ */
+export function stickStep(
+  f: PitchFrame,
+  px: number,
+  pz: number,
+  abovePrev: number,
+  nx: number,
+  nz: number,
+  aboveNext: number,
+  landed: boolean,
+  low: number,
+  free: (x: number, z: number) => boolean,
+): number {
+  if (aboveNext < low && !free(nx, nz)) {
+    // from above, or already inside it: there is no side it came in by to bounce back to
+    if (abovePrev >= low || !free(px, pz)) return STICK_SETTLE;
+    return landed ? STICK_STOP : STICK_BOUNCE;
+  }
+  if (landed && onPitch(f, px, pz) && !onPitch(f, nx, nz)) return STICK_STOP;
+  return STICK_MOVE;
+}

@@ -195,6 +195,62 @@ const rng = (seed) => () => {
   ok(a.x === b.x && a.z === b.z && Math.abs(Math.hypot(a.x - 3, a.z - 3) - 0.8) < 0.01, "the free spot is the nearest one, the same every time");
 }
 
+// ---- the mölkky lobbed over a spruce's skirt comes down beside it, not in it
+{
+  const f = { x: 0, z: 0, dx: 0, dz: 1 };
+  const LOW = 1.6;
+  const tree = { x: 0, z: 6, r: 1.5 };
+  const free = (x, z) => Math.hypot(x - tree.x, z - tree.z) >= tree.r + 0.06;
+  ok(P.stickStep(f, 0, 4.4, 3, 0, 4.6, 1.2, false, LOW, free) === P.STICK_SETTLE, "coming down into the skirt from above settles it");
+  ok(P.stickStep(f, 0, 4.3, 0.8, 0, 4.5, 0.8, false, LOW, free) === P.STICK_BOUNCE, "flying into it low glances back off");
+  ok(P.stickStep(f, 0, 4.3, 0.03, 0, 4.5, 0.03, true, LOW, free) === P.STICK_STOP, "sliding into it stops");
+  ok(P.stickStep(f, 0, 4.3, 3, 0, 4.5, 2.8, false, LOW, free) === P.STICK_MOVE, "high above it, it flies on");
+  ok(P.stickStep(f, 3.1, 2, 0.03, 3.3, 2, 0.03, true, LOW, () => true) === P.STICK_STOP, "sliding off the pitch's side stops at the edge");
+  // whole lobs, as molkky.ts steps them, launched at every power over the tree: none comes to rest inside it. A lob
+  // tops out about 1.3 m over flat ground, so the skirt here counts as low only under 0.8 m (as over ground that falls
+  // away), which sends most of them over it and down into it
+  const LOB_LOW = 0.8;
+  let inside = 0,
+    settled = 0;
+  const rest = { x: 0, z: 0 };
+  for (let k = 0; k <= 40; k++) {
+    const sp = 4.2 + (9.5 - 4.2) * (k / 40);
+    let x = 0,
+      z = 0,
+      y = 0.55,
+      vx = 0,
+      vz = sp * Math.cos(0.42),
+      vy = sp * Math.sin(0.42),
+      landed = false;
+    for (let t = 0; t < 4; t += 1 / 120) {
+      if (!landed) vy -= 9.81 / 120;
+      const nx = x + vx / 120,
+        nz = z + vz / 120,
+        ny = y + vy / 120;
+      const what = P.stickStep(f, x, z, y, nx, nz, ny, landed, LOB_LOW, free);
+      if (what === P.STICK_SETTLE) {
+        settled++;
+        if (P.restSpot(nx, nz, free, rest)) (x = rest.x), (z = rest.z);
+        y = 0;
+        vx = vy = vz = 0;
+      } else if (what === P.STICK_BOUNCE) (vx *= -0.25), (vz *= -0.25);
+      else if (what === P.STICK_STOP) vx = vz = 0;
+      else (x = nx), (z = nz);
+      y += vy / 120;
+      if (y <= 0) {
+        y = 0;
+        vy = 0;
+        if (!landed) (landed = true), (vx *= 0.45), (vz *= 0.45);
+        const hs = Math.hypot(vx, vz),
+          ns = Math.max(0, hs - 7 / 120);
+        if (hs > 0) (vx *= ns / hs), (vz *= ns / hs);
+      }
+    }
+    if (!free(x, z)) inside++;
+  }
+  ok(settled > 0 && inside === 0, `no lob over the spruce comes to rest inside its skirt (${inside} of 41; ${settled} came down into it)`);
+}
+
 // ---- the pitch search passes over a pitch with something in it
 {
   const flat = { open: () => true, free: () => true, height: () => 0 };

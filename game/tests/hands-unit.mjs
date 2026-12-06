@@ -28,7 +28,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { vesselOf, consumeKind, actDur, heldAt, canPlay, roomBusy, drinkTilt, newAct, ActQueue, RELEASE_AT, GRIP_AT, GIVE_S, TAKE_S } = M;
+const { vesselOf, consumeKind, actDur, heldAt, canPlay, roomBusy, roomSide, drinkTilt, newAct, ActQueue, RELEASE_AT, GRIP_AT, GIVE_S, TAKE_S } = M;
 const { VESSEL, ACT, HANDS_QID, validHands, handsToWire, handsFromWire, handPose, validQuest, ITEMS, POCKET, GiveNet, noteHand, HAND_RING } = M;
 
 let bad = 0;
@@ -153,6 +153,14 @@ ok(drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt, "drink 
   b.t = 0.9;
   handPose(l, b, { yaw: 0, turn: false });
   ok(l.heldL === true && l.shR === 0.1 && l.cup === true, "with a drink in the right hand, the left one eats and the drink stays");
+  // löyly is thrown with the right arm (src/interiors/life.ts): a sip in the sauna goes to the left one and leaves it be
+  const ly = base();
+  ly.shR = 1.4;
+  const c = newAct("drink", VESSEL.bottle);
+  c.side = roomSide("loyly", 1);
+  c.t = 0.6;
+  handPose(ly, c, { yaw: 0, turn: false });
+  ok(roomSide("", 1) === 1 && roomSide("", -1) === -1 && c.side === -1 && ly.heldL === true && ly.shR === 1.4 && ly.shL > 0.5, "throwing löyly: the sip is in the left hand and the right arm keeps throwing");
 }
 
 // ---------------------------------------------------------------- the sim's hints

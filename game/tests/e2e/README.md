@@ -54,7 +54,7 @@ is software rendering, which works but is several times slower: see `GPU_ARGS` i
 ```sh
 cd game
 npm run build                                   # the server serves game/dist
-npx wrangler dev --port 8787 --ip 127.0.0.1     # terminal 1: local Worker + rooms + feed
+npx wrangler dev --port 8787 --ip 127.0.0.1 --var FEED_DEBUG:1   # terminal 1: local Worker + rooms + feed
 npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 ```
 
@@ -162,7 +162,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `shotski` | `shotski.mjs` | Shot ski outdoors and at the bar (the Party group of the bar's wheel), full graphics |
 | `choicewheel` | `choicewheel.mjs` | The choice wheel by key and by touch: a tap of E opens a quest giver, her pitch on the prompt line, Accept / Not now, Esc and the hub go back, a blocked Accept is answered on the prompt line, S + E commits, E with nothing highlighted leaves, the touch buttons step aside; a bar's counter: the wheel of groups (prices on the group slots), a kossu bought by number key and by tap and the same again with the wheel open, greyed out when the money runs short, Esc / the hub back, × leaves |
 | `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
-| `feedtags` | `feedtags.mjs` | Frostagram tags and post banners, three players: a muted author rings nothing, your own post nothing, a line waits while the phone is open; tagging a room-mate (Tab from the caption, then a number key), the tagged player's line names the author and goes before (and drops) the plain line, the others get the plain line, O opens the post with its tag; a second post at once is quiet; a row inserted without naming the tag column (the debug fill, with `--var FEED_DEBUG:1` on the worker; otherwise the log says NOT CHECKED) loads. The migration of a database from before tags: `node tests/feedtags-unit.mjs`. Runs alone after the pool. SKIP unless `frostatag` is on (`VITE_FLAGS=frostatag`). Unit checks: `node tests/feedtags-unit.mjs` |
+| `feedtags` | `feedtags.mjs` | Frostagram tags and post banners, three players: a muted author rings nothing, your own post nothing, a line waits while the phone is open; tagging a room-mate (Tab from the caption, then a number key), the tagged player's line names the author and goes before (and drops) the plain line, the others get the plain line, O opens the post with its tag; a second post at once is quiet; a row inserted without naming the tag column (the debug fill) loads. The migration of a database from before tags: `node tests/feedtags-unit.mjs`. Needs the worker started with `--var FEED_DEBUG:1` (three players posting from one address), else SKIP. SKIP unless `frostatag` is on (`VITE_FLAGS=frostatag`). Unit checks: `node tests/feedtags-unit.mjs` |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
 | `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
@@ -210,8 +210,7 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
 
 ## How it works
 
-- `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then the serial jobs
-  (`SERIAL` in run.sh: tests that must not overlap others: `feedtags`, which posts to the shared feed) one at a time, then gives the
+- `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then gives the
   verdict: a test passed only if it exited 0, printed no line starting with `FAIL`, at least one `PASS` line, and
   ended with `ALL OK`. One that exited 0 after `SKIP <reason>` is skipped; anything else (a non-zero exit, or exit 0
   with no verdict) failed in the pool and runs once more alone; its verdict is that second run's.
@@ -237,7 +236,9 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
 - Online, `state.time` follows the shared world clock (one game day per 24 real minutes). Use `worldTo()` to
   get a time of day; writing `state.time` only works offline.
 - The Frostagram feed is one store for all rooms and a dev server keeps it between runs. It allows one post
-  per 30 s per player and one per 10 s per IP address, so keep it to one posting test per suite.
+  per 30 s per player (feed key) and, in production, one per 10 s per IP address. Every local test player has the same
+  address, so the worker for the suite is started with `--var FEED_DEBUG:1`, which lifts the per-network limits
+  (`worker/feedLimits.ts`); the per-player ones stay.
 - End with `await finish(browser)`, add the test to the job list in `run.sh` and give it an entry in `covers.json`.
 - Let exceptions through. `lib.mjs` turns an uncaught throw or an unhandled rejection into a `FAIL exception:` line
   with the stack, screenshots the pages still open, closes the browser and exits 1. A test that wraps its body in a

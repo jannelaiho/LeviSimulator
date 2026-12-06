@@ -16,6 +16,7 @@ import {
   type SimInput,
   type SimState,
 } from "./sim";
+import { HOTEL_BLOCK_TEXT, hotelStartBlock } from "./sim/hotelStart";
 import type { MenuEntry } from "./sim/items";
 import { makeSimWorld } from "./player/worldAdapter";
 import { Controls } from "./player/controls";
@@ -250,7 +251,9 @@ async function main(): Promise<void> {
   // ---- Title
   // (profiles) the active character's save; with no character yet the creator opens instead
   let guideFirst: (() => string | null) | null = null; // (guide) the one-time "Visit Sirkka" line (set once the guide exists)
-  const startTrip = async (fresh: boolean): Promise<void> => {
+  /** this session's trip was started at the hotel from the title: no arrival taxi to the others */
+  let hotelStart = false;
+  const startTrip = async (fresh: boolean, atHotel = false): Promise<void> => {
     if (playing || introPlaying || !profiles.ensure()) return;
     const saved = profiles.activeSave();
     if (!saved || !deserialize(saved)) fresh = true;
@@ -279,7 +282,10 @@ async function main(): Promise<void> {
       state.player.yaw = meetAt.yaw + Math.PI;
       hud.toast({ text: "Kokoustila Poro is right in front of you: E to go in. Stand-up at the screen.", kind: "good" });
     }
-    rig.yaw = state.player.yaw;
+    // the title's hotel entry: a saved trip goes on from the hotel's door, where a new one starts
+    hotelStart = atHotel && !!loaded && !MEET_START && !hotelStartBlock(state);
+    if (hotelStart) commands.push({ type: "teleport", x: spawn.x, z: spawn.z, yaw: spawnYaw() });
+    rig.yaw = hotelStart ? spawnYaw() : state.player.yaw;
     rig.snap();
     title.hide();
     playing = true;
@@ -288,7 +294,7 @@ async function main(): Promise<void> {
     setTimeout(() => void renderer.compileAsync?.(scene, camera).catch(() => {}), 1500);
     controls.lock();
     net.start(); // online multiplayer (after the intro)
-    spawnSel.begin(); // (spawnsel) "near players": placed behind the loading plate once the room answers
+    if (!hotelStart) spawnSel.begin(); // (spawnsel) "near players": placed behind the loading plate once the room answers
     if (!loaded) {
       hud.toast({ text: "Welcome to Levi. −22 °C, no sun until January.", kind: "info" }); // (uipolish) short toasts
       hud.toast({
@@ -296,7 +302,8 @@ async function main(): Promise<void> {
         kind: "good",
         after: true,
       }); // (skis)
-    } else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
+    } else if (hotelStart) hud.toast({ text: "Trip resumed at your hotel's door. Your liver remembers everything.", kind: "info" });
+    else hud.toast({ text: "Trip resumed. Your liver remembers everything.", kind: "info" });
     const gh = guideFirst?.(); // (guide) first trip only (localStorage)
     if (gh) hud.toast({ text: gh, kind: "info", after: true });
   };
@@ -316,6 +323,7 @@ async function main(): Promise<void> {
     introPlaying = false;
     last = performance.now();
   };
+  const hotelName = f.venues.find((v) => /your hotel/i.test(v.name))?.name.replace(/\s*\(your hotel\)/i, "") ?? "your hotel";
   const title = new TitleScreen(hud.root, true, world.meta.attribution, (fresh) => void startTrip(fresh)); // (profiles) bare click = continue
   initPwa(title.slot.parentElement); // (pwa)
 
@@ -328,6 +336,15 @@ async function main(): Promise<void> {
     net,
     start: (fresh) => void startTrip(fresh),
     watchIntro: () => void replayIntro(),
+    hotel: {
+      name: hotelName,
+      block: (save) => {
+        const st = deserialize(save);
+        const why = st ? hotelStartBlock(st) : null;
+        return why ? HOTEL_BLOCK_TEXT[why] : null;
+      },
+      start: () => void startTrip(false, true),
+    },
   });
   host.provide("net", net);
   host.provide("worldClock", worldClock);
@@ -1471,7 +1488,7 @@ async function main(): Promise<void> {
     // joining a room with people in it: a taxi brings you to them (once, shortly after connecting)
     // (wait until at least one remote's position has arrived; give up after 2 minutes)
     if (net.arrivePending && performance.now() - net.arrivePending > 120_000) net.arrivePending = 0;
-    if (MEET_START) net.arrivePending = 0; // (meetroom) ?meet: stay at the meeting-room door, no arrival taxi
+    if (MEET_START || hotelStart) net.arrivePending = 0; // ?meet or a hotel start: stay at that door, no arrival taxi
     if (net.arrivePending && playing && !paused && state.player.mode === "walk" && !state.interior && [...net.remotes.map.values()].some((r) => r.cur)) {
       net.arrivePending = 0;
       {

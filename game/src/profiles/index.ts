@@ -41,6 +41,8 @@ export interface ProfilesOptions {
   start: (fresh: boolean) => void;
   /** play the intro film again and come back to the title (main.ts); without it the title has no intro entry */
   watchIntro?: () => void;
+  /** start the saved trip at the hotel's door (main.ts); `block` says why that save can't right now, or null */
+  hotel?: { name: string; block: (save: string) => string | null; start: () => void };
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
@@ -224,7 +226,8 @@ export class Profiles {
     this.box.classList.toggle("pf-empty", !list.length);
     const intro = this.o.watchIntro ? `<button class="pf-link pf-intro" data-k="intro">Watch the intro <kbd>I</kbd></button>` : "";
     // beside the cards, where a phone in landscape still has room (the row under Play is cut off there)
-    const row = list.length ? `<div class="pf-row">${cards}${add}${intro ? `<div class="pf-side">${intro}</div>` : ""}</div>` : first;
+    const side = `${this.hotelHtml()}${intro}`;
+    const row = list.length ? `<div class="pf-row">${cards}${add}${side ? `<div class="pf-side">${side}</div>` : ""}</div>` : first;
     this.box.innerHTML = `${row}<div class="pf-acts">${acts}<span class="pf-online"></span>${list.length ? "" : intro}</div>${migrated}`;
     if (this.online) this.box.querySelector(".pf-online")!.append(this.online); // (titleui) keep Net's checkbox + listeners
 
@@ -244,6 +247,7 @@ export class Profiles {
     on("new", () => void this.newCharacter());
     on("play", () => this.play());
     on("intro", () => this.watchIntro());
+    on("hotel", () => this.startAtHotel());
     on("menu", () => this.toggleMenu());
     on("no", () => {
       this.confirm = "";
@@ -355,6 +359,26 @@ export class Profiles {
     this.o.start(!this.store.readSave(act.id));
   }
 
+  /** A new trip starts at the hotel anyway, so the entry is only there for a saved one. */
+  private hotelHtml(): string {
+    const h = this.o.hotel;
+    const save = this.activeSave();
+    if (!h || !save) return "";
+    const why = h.block(save);
+    return why
+      ? `<button class="pf-link pf-hotel" data-k="hotel" disabled>Start at ${esc(h.name)} <small>${esc(why)}</small></button>`
+      : `<button class="pf-link pf-hotel" data-k="hotel">Start at ${esc(h.name)} <kbd>K</kbd></button>`;
+  }
+
+  private startAtHotel(): void {
+    const h = this.o.hotel;
+    const save = this.activeSave();
+    if (!h || !save || h.block(save)) return;
+    this.menuOpen = false;
+    this.confirm = "";
+    h.start();
+  }
+
   private watchIntro(): void {
     if (!this.o.watchIntro) return;
     this.menuOpen = false;
@@ -413,6 +437,12 @@ export class Profiles {
           const i = list.findIndex((c) => c.id === this.store.active?.id);
           const n = (i + (e.key === "ArrowRight" ? 1 : -1) + list.length) % list.length;
           this.select(list[n].id, true);
+          return;
+        }
+        if (e.code === "KeyK" && !e.repeat && !this.menuOpen && !this.renaming && this.o.hotel) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.startAtHotel();
           return;
         }
         if (e.code === "KeyI" && !e.repeat && !this.menuOpen && !this.renaming && this.o.watchIntro) {

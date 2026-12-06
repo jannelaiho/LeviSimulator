@@ -633,7 +633,7 @@
   font-size: 12px;
   line-height: 1.45;
 }
-/* the title's intro entry: a quiet link like "or import a code", with its key; a phone has no keyboard */
+/* the title's intro and hotel entries: quiet links like "or import a code", with their keys; a phone has no keyboard */
 .pf-side {
   display: flex;
   flex-direction: column;
@@ -641,15 +641,29 @@
   align-items: flex-start;
   gap: 2px;
 }
-.pf-intro {
+.pf-intro,
+.pf-hotel {
   padding: 10px 4px;
 }
-.pf-intro kbd {
+.pf-intro kbd,
+.pf-hotel kbd {
   min-width: 18px;
   margin-left: 6px;
   padding: 2px 5px 0;
   font-size: 10px;
 }
-.touch .pf-intro kbd {
+.touch .pf-intro kbd,
+.touch .pf-hotel kbd {
   display: none;
+}
+/* refused (wanted, in a vehicle…): the reason beside it, not clickable */
+.pf-hotel small {
+  margin-left: 6px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.pf-hotel:disabled {
+  cursor: default;
+  opacity: 0.6;
+  text-decoration: none;
 }

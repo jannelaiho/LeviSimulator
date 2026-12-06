@@ -5,7 +5,8 @@
  * Pure maths and a registry other features can read (world marks); no three.js, no DOM.
  */
 
-export type SpotKind = "lift" | "booth" | "hut" | "kiosk" | "stand" | "counter" | "machine" | "board";
+/** hut: a SkiBuddy rental hut; shack: the ice-fishing hut's counter window */
+export type SpotKind = "lift" | "booth" | "hut" | "shack" | "kiosk" | "stand" | "counter" | "machine" | "board";
 
 export interface InteractionSpot {
   /** stable for the life of the page: `<kind>:<the thing's own id>` */

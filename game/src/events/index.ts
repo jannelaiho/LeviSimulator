@@ -148,6 +148,7 @@ export class EventSystem {
   private night = 1;
   private slalomLine: Path;
   private lastState: SimState | null = null;
+  private at: { x: number; z: number } | null = null;
   private hidden = false;
   /** Active quest waypoint (src/quests): beacon + map marker + preferred arrow target. */
   questTarget: { key: string; x: number; z: number; label: string; icon: string } | null = null;
@@ -263,12 +264,17 @@ export class EventSystem {
   }
 
   // ------------------------------------------------------------------ sim hooks
-  tick(s: SimState, dt: number, commands: Command[]): void {
-    const before = s.events.length;
-    this.lastState = s;
+  /** Once per fixed sim step, right after step(): the derby sled you are driving. */
+  step(s: SimState, dt: number): void {
     const k = this.held;
     this.rules.sledIn.f = (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0);
     this.rules.sledIn.r = (k.has("KeyD") || k.has("ArrowRight") ? 1 : 0) - (k.has("KeyA") || k.has("ArrowLeft") ? 1 : 0);
+    this.rules.stepSled(s, dt);
+  }
+
+  tick(s: SimState, dt: number, commands: Command[]): void {
+    const before = s.events.length;
+    this.lastState = s;
     this.rules.tick(s, dt, commands);
     if (this.pendingKara) {
       const { h, res } = this.pendingKara;
@@ -419,9 +425,11 @@ export class EventSystem {
   }
 
   // ------------------------------------------------------------------ render
-  update(dt: number, s: SimState, camera: THREE.Camera, paused: boolean): void {
+  /** at = where the player is drawn this frame (between two sim steps); the derby sled is drawn under it */
+  update(dt: number, s: SimState, camera: THREE.Camera, paused: boolean, at?: { x: number; z: number }): void {
     const t0 = performance.now();
     this.lastState = s;
+    this.at = at ?? null;
     if (!paused) this.time += dt;
     const now = s.time;
     const w = this.o.world;
@@ -1611,9 +1619,12 @@ export class EventSystem {
       const sp = Math.hypot(r.vx, r.vz);
       const fx = -Math.sin(r.yaw),
         fz = -Math.cos(r.yaw);
-      const y = this.y(r.x, r.z);
-      this.props.sleighs.add(r.x + fx * 0.2, y, r.z + fz * 0.2, r.yaw);
-      this.props.reindeer(r.x + fx * 3.0, y, r.z + fz * 3.0, r.yaw, this.time * (4 + sp * 1.1), sp > 0.5 && r.stop <= 0 ? Math.min(1, sp / 4) : 0);
+      // under the drawn player (pinned to the sled every step): the sled's own position only moves once a step
+      const x = this.at ? this.at.x : r.x,
+        z = this.at ? this.at.z : r.z;
+      const y = this.y(x, z);
+      this.props.sleighs.add(x + fx * 0.2, y, z + fz * 0.2, r.yaw);
+      this.props.reindeer(x + fx * 3.0, y, z + fz * 3.0, r.yaw, this.time * (4 + sp * 1.1), sp > 0.5 && r.stop <= 0 ? Math.min(1, sp / 4) : 0);
     }
     if (t > 0 && t < 70)
       this.chant(`${h.id}:fans`, ["PORO! PORO!", "Go left! LEFT!", "Hyvä poro!", "That one's eating the course!"], tx, this.y(tx, tz) + 2.4, tz, 3.5);

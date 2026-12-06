@@ -430,7 +430,6 @@ export class Rules {
     }
     this.tickSlalom(s, dt, commands);
     this.tickAir(s, dt);
-    this.tickSled(s, dt);
     // forget handled keys from more than 2 days ago
     if (hs.done.length > 200) {
       const d = dayOfTime(now) + this.shift; // (clock) ids carry the (world) plan day
@@ -807,7 +806,11 @@ export class Rules {
     return best;
   }
 
-  private tickSled(s: S, dt: number): void {
+  /**
+   * The derby sled and the player pinned to it, once per fixed sim step right after step(): the rendered player is
+   * interpolated between consecutive steps, so the pin must land on every step, not once a frame.
+   */
+  stepSled(s: S, dt: number): void {
     const hs = this.state(s);
     const r = hs.sled;
     if (!r) return;

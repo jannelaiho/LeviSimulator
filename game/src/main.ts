@@ -1323,6 +1323,8 @@ async function main(): Promise<void> {
         host.tick("beforeStep", tickInfo);
         step(state, input, commands.splice(0), simWorld, TICK);
         tours?.tick(state, TICK); // (tours) the active tour; pins the player to the sled
+        // the derby sled; pins the player to it
+        events.step(state, TICK);
         ride?.tick(state, TICK); // (ride) the reindeer moves, the rider is pinned to it / thrown off
         footKnock?.tick(state, TICK); // (knock) running / sliding / galloping into props, snowman rolling
         sledHill?.tick(state, TICK); // (sled) ride end / spills, the carpet, collisions, the speed trap
@@ -1500,7 +1502,7 @@ async function main(): Promise<void> {
     markerCtx.hide = menu.isOpen || phone.isOpen || drive.pickerOpen || !!minigames.current || interiors.bar.busy || events.karaoke.active; // (markers) no quest / event markers in menus, photo mode, games
     tours?.update(paused || !playing ? 0 : dt, state, pos, camera, paused || !playing); // (tours) before events (waypoint) and npcs (guides drawn from this frame's scene)
     guide?.update(dt, playing, paused || menu.isOpen || phone.isOpen); // (guide) waypoint arrival + the odd suggestion
-    events.update(paused ? 0 : dt, state, camera, paused || !playing);
+    events.update(paused ? 0 : dt, state, camera, paused || !playing, pos);
     join?.update(paused || !playing ? 0 : dt, state); // (join) the ski bus line (before npcs draw the traffic)
     quests.update(paused ? 0 : dt, state, camera, paused || !playing);
     shotski.update(paused ? 0 : dt, clock); // (shotski) before the NPC / interior figures are posed

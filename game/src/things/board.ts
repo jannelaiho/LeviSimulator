@@ -2,6 +2,7 @@
  * (things) A readable notice board overlay: short, dry, useful notices (lift info, today's happenings, the weather,
  * the tourist avalanche warning). Closes with E / Esc / a tap or click anywhere on it. No HUD row of its own.
  */
+import { TOUCH } from "../ui/device";
 
 export interface BoardNotice {
   title: string;
@@ -50,7 +51,7 @@ export class BoardOverlay {
       .join("");
     this.el.innerHTML =
       `<div style="font:bold 20px/1.2 system-ui,sans-serif;letter-spacing:.04em;border-bottom:2px solid #6b4a30;padding-bottom:6px;margin-bottom:6px">${esc(n.title)}</div>${rows}` +
-      `<div style="margin-top:10px;font-size:12px;opacity:.7">${esc(n.foot ?? "")} · E / Esc / tap to close</div>`;
+      `<div style="margin-top:10px;font-size:12px;opacity:.7">${esc(n.foot ?? "")} · ${TOUCH ? "Tap to close" : "<kbd>E</kbd> or <kbd>Esc</kbd> to close"}</div>`;
     this.el.style.display = "block";
     this.isOpen = true;
     this.at = performance.now();

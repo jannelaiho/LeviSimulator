@@ -439,8 +439,8 @@ export class ThingsGlue {
           o.openMap();
           o.toast(
             b.kind === "xcmap"
-              ? "Ladut (ski trails): the blue lines. You are the arrow. (M / Esc to close)"
-              : `Slope map: you are the arrow.${SLEDHILL_ENABLED ? " The sled hill is east of Lastenmaa." : ""} (M / Esc to close)`,
+              ? "Ladut (ski trails): the blue lines. You are the arrow."
+              : `Slope map: you are the arrow.${SLEDHILL_ENABLED ? " The sled hill is east of Lastenmaa." : ""}`,
             "info",
           );
         }

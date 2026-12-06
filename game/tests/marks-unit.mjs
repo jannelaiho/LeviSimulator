@@ -1,8 +1,10 @@
 // Node unit checks for the interaction marks' choice (src/marks/select.ts) and their places (src/marks/points.ts):
 // range, the cap, nearest and in front first, nothing for what cannot be used, dimmer for what is no help, fading
 // out where each thing's own E prompt starts (src/player/reach.ts, or its zone in src/world/spots.ts), one mark where a quest giver already shows its
-// own, marks at the counter, not the hut, hidden for a whole tour, and by speed only when carried, on skis or driving.
+// own, marks at the counter, not the hut, none where a room's order prompt shows in any room of the world, hidden
+// for a whole tour, and by speed only when carried, on skis or driving.
 //   node tests/marks-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+import { readFileSync } from "node:fs";
 import { build } from "esbuild";
 
 const out = await build({
@@ -23,7 +25,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { selectMarks, markStrength, reachGap, tooFast, riding, MARKS, interactionPoints, R, S } = M;
+const { selectMarks, markStrength, reachGap, tooFast, riding, MARKS, interactionPoints, roomPoints, R, S } = M;
 /** a spot used from in front, facing (nx, nz) from its face at (x, z) */
 const spot = (kind, ref, x, z, yaw, half, depth) =>
   S.makeSpot({ kind, ref, name: ref, room: "", x, z, nx: Math.sin(yaw), nz: Math.cos(yaw), half, depth, back: S.COUNTER_LEAN_M, aim: S.ANY_FACING });
@@ -250,6 +252,106 @@ ok(
   riding("lift", false) && riding("crashed", false) && !riding("walk", false) && !riding("ski", false),
   "a lift and a crash hide them; walking and skiing alone do not",
 );
+
+// ---- every room of the world (the panorama restaurant's included): no mark at a counter where its prompt
+//      shows, held prompt included; the old circle round the point did show one past it
+{
+  // the room layouts pull in modules that touch the browser as they load (a canvas, audio): just enough of one
+  const noop = () => {};
+  const ctx2d = () =>
+    new Proxy(
+      {},
+      {
+        get(t, k) {
+          if (k in t) return t[k];
+          if (k === "getImageData") return (_x, _y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4), width: w, height: h });
+          if (k === "measureText") return (s) => ({ width: String(s).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 });
+          if (k === "createLinearGradient" || k === "createRadialGradient" || k === "createPattern") return () => ({ addColorStop() {} });
+          return () => {};
+        },
+        set(t, k, v) {
+          t[k] = v;
+          return true;
+        },
+      },
+    );
+  globalThis.document = {
+    createElement: (n) =>
+      n === "canvas"
+        ? { width: 1, height: 1, style: {}, getContext: ctx2d, toDataURL: () => "", addEventListener: noop }
+        : { style: {}, appendChild: noop, addEventListener: noop },
+    querySelector: () => null,
+    body: { appendChild: noop },
+    addEventListener: noop,
+  };
+  globalThis.window = globalThis;
+  globalThis.addEventListener = noop;
+  globalThis.removeEventListener = noop;
+  globalThis.requestAnimationFrame = () => 0;
+  Object.defineProperty(globalThis, "navigator", { value: { userAgent: "node", maxTouchPoints: 0 }, configurable: true });
+  globalThis.location = { search: "", href: "http://localhost/" };
+  globalThis.screen = { width: 1920, height: 1080 };
+  globalThis.localStorage = { getItem: () => null, setItem: noop };
+  globalThis.matchMedia = () => ({ matches: false });
+  globalThis.Image = class {};
+  const L = await import(
+    "data:text/javascript;base64," +
+      Buffer.from(
+        (
+          await build({
+            stdin: {
+              contents: [`export { makeLayout } from "./src/interiors/layout.ts";`, `export { pointReach } from "./src/interiors/counterFaces.ts";`].join("\n"),
+              resolveDir: new URL("..", import.meta.url).pathname,
+              loader: "ts",
+            },
+            bundle: true,
+            format: "esm",
+            platform: "neutral",
+            write: false,
+            logLevel: "silent",
+          })
+        ).outputFiles[0].text,
+      ).toString("base64")
+  );
+  const f = JSON.parse(readFileSync(new URL("../public/world/features.json", import.meta.url), "utf8"));
+  const area = (pts) => {
+    let a = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) a += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    return Math.abs(a / 2);
+  };
+  let counters = 0,
+    zoned = 0,
+    oldBoth = 0,
+    rooms = 0,
+    tuikku = 0;
+  const both = [];
+  for (const v of f.venues) {
+    const b = f.buildings.find((q) => q.venueId === v.id);
+    const lay = L.makeLayout({ id: v.id, kind: v.kind, name: v.name, area: b ? area(b.points) : 0, own: /your hotel/i.test(v.name) });
+    const pts = roomPoints(v.id, lay.points);
+    if (pts.length) rooms++;
+    for (const p of pts) {
+      counters++;
+      const lp = lay.points[Number(p.id.split(":").pop())];
+      if (p.zone) zoned++;
+      if (p.zone && /tuikku/i.test(v.name)) tuikku++;
+      let n = 0;
+      for (let x = -6; x <= 6; x += 0.1)
+        for (let z = -6; z <= 6; z += 0.1) {
+          const qx = p.x + x,
+            qz = p.z + z;
+          if (!L.pointReach(lp, qx, qz, S.SPOT_SLACK)) continue;
+          if (markStrength(Math.hypot(qx - p.x, qz - p.z), reachGap(p, qx, qz)) > 0) n++;
+          if (markStrength(Math.hypot(qx - p.x, qz - p.z), Math.hypot(qx - p.ax, qz - p.az) - p.reach) > 0) oldBoth++;
+        }
+      if (n) both.push(`${v.name}: ${lp.label} (${n})`);
+    }
+  }
+  ok(rooms > 30 && counters > 40 && zoned > 40, `room counters in every room built (${counters} in ${rooms} rooms, ${zoned} with a customer side)`);
+  ok(tuikku > 0, `the panorama restaurant's counters are among them (${tuikku})`);
+  ok(oldBoth > 0, `the old circle showed a mark where the order prompt shows (${oldBoth} grid points)`);
+  ok(both.length === 0, `no room counter shows its mark where its prompt shows${both.length ? `: ${both.slice(0, 6).join("; ")}` : ""}`);
+}
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

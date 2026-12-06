@@ -323,7 +323,14 @@
     },
     "feed": {
       "script": "feed.mjs",
-      "covers": ["game/src/player/frostafeed.ts", "game/src/net/feedProto.ts", "game/worker/feed.ts", "game/worker/feedDb.ts", "game/src/player/phone.ts"]
+      "covers": [
+        "game/src/player/frostafeed.ts",
+        "game/src/net/feedProto.ts",
+        "game/worker/feed.ts",
+        "game/worker/feedDb.ts",
+        "game/worker/feedLimits.ts",
+        "game/src/player/phone.ts"
+      ]
     },
     "feedtags": {
       "script": "feedtags.mjs",
@@ -334,6 +341,7 @@
         "game/src/ui/notifQueue.ts",
         "game/worker/feed.ts",
         "game/worker/feedDb.ts",
+        "game/worker/feedLimits.ts",
         "game/src/player/phone.ts"
       ]
     },

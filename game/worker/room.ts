@@ -475,7 +475,7 @@ export class Room extends DurableObject<Env> {
         const x = m[1],
           z = m[2];
         if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
-        // on the map, and near the sender (inside a building: near its door, where they last stood outdoors)
+        // on the map, and near the sender (inside a building: near its door, where they last stood outdoors, if seen)
         if (Math.abs(x) > 400_000 || Math.abs(z) > 400_000 || !pingInRange(c.a.s, c.a.out, x, z)) return;
         const label = [...cleanChat(m[3])].slice(0, PING_LABEL_MAX).join("") || "here";
         c.pingT = now;

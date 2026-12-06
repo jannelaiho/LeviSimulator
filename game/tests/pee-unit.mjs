@@ -1,16 +1,13 @@
-// Node unit checks for how often the game talks about the bladder (src/sim/pee.ts, src/player/promptFade.ts): when the
-// "Pee" action first shows, the one hint per fill, the accident, and the desktop prompt line fading the early "Pee".
+// Node unit checks for how often the game talks about the bladder (src/sim/pee.ts, src/player/peeOffer.ts): the labels
+// of the two "Pee" E actions, when they first show, the one hint per fill, the accident, and the early offer showing
+// now and then with a rest in between.
 //   node tests/pee-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 // The modules import without extensions, so they are bundled in memory with esbuild (a vite dependency).
 import { build } from "esbuild";
 
 const out = await build({
   stdin: {
-    contents: [
-      `export * from "./src/sim/pee.ts";`,
-      `export { newState } from "./src/sim/state.ts";`,
-      `export { PromptFade, isStandingE, SHOW_S, FIRST_S } from "./src/player/promptFade.ts";`,
-    ].join("\n"),
+    contents: [`export * from "./src/sim/pee.ts";`, `export { newState } from "./src/sim/state.ts";`, `export * from "./src/player/peeOffer.ts";`].join("\n"),
     resolveDir: new URL("..", import.meta.url).pathname,
     loader: "ts",
   },
@@ -21,7 +18,7 @@ const out = await build({
   logLevel: "silent",
 });
 const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
-const { stepPee, newState, PEE_SHOW, PEE_URGENT, PEE_BURST, PromptFade, isStandingE, SHOW_S, FIRST_S } = M;
+const { stepPee, newState, PEE_URGENT, peeOfferLabel, peeUrgentLabel, PeeOffer, OFFER_SHOW_S, OFFER_REST_S, AWAY_S } = M;
 
 let bad = 0;
 const ok = (c, m) => {
@@ -45,17 +42,26 @@ function fill(every = 0) {
     const n = s.events.length;
     stepPee(s, STILL, dt);
     for (let k = n; k < s.events.length; k++) if (HINT_RE.test(s.events[k].text)) at.hints++, at.hint < 0 && (at.hint = t);
-    const b = s.stats.bladder;
-    if (at.show < 0 && b >= PEE_SHOW) at.show = t;
-    if (at.urgent < 0 && b >= PEE_URGENT) at.urgent = t;
+    if (at.show < 0 && peeOfferLabel(s, true) === "Pee") at.show = t;
+    if (at.urgent < 0 && peeUrgentLabel(s) === "Pee") at.urgent = t;
     if (s.player.pee?.auto) at.accident = t;
   }
   return at;
 }
 
-// ---- thresholds
-ok(PEE_SHOW === 50, `the "Pee" action shows from half full (${PEE_SHOW})`);
-ok(PEE_URGENT === 70 && PEE_BURST === 88, "the urgent prompt and hint at 70, bursting at 88: unchanged");
+// ---- the labels of the two registered "Pee" actions (src/player/pee.ts registers exactly these)
+{
+  const s = newState(0, 0, 1);
+  const at = (b) => ((s.stats.bladder = b), JSON.stringify([peeOfferLabel(s, true), peeOfferLabel(s, false), peeUrgentLabel(s)]));
+  ok(at(49.9) === "[null,null,null]", `just under half full: no "Pee" at all (${at(49.9)})`);
+  ok(at(50) === '["Pee","",null]', `half full: the early "Pee", "" (silent, E still works) while it rests (${at(50)})`);
+  ok(at(60) === '["Pee","",null]', `60: the same (${at(60)})`);
+  ok(at(69.9) === '["Pee","",null]', `just under 70: still the early one (${at(69.9)})`);
+  ok(at(70) === '[null,null,"Pee"]' && at(95) === '[null,null,"Pee"]', `70 and up: only the urgent one, always labelled (${at(70)})`);
+  s.stats.bladder = 60;
+  s.interior = { id: "test" };
+  ok(peeOfferLabel(s, true) === null && peeUrgentLabel(s) === null, "indoors neither (the WC is the room's own action)");
+}
 
 // ---- sober, no drinks: 0.08 a second (a game minute a second)
 const sober = fill();
@@ -85,26 +91,52 @@ ok(night.hints === 1 && night.accident > 0 && night.accident < 320, `a drink a m
   ok(s.pee.hinted === false, "after a pee it re-arms for the next fill");
 }
 
-// ---- desktop prompt line: the early "Pee" says itself and steps aside, the urgent one stays
+// ---- the early offer: shown now and then, quiet in between, whatever else holds the prompt line
 {
-  const E = "<b>E</b>: Pee";
-  ok(isStandingE("pee", E), `the early "Pee" fades like a standing control`);
-  ok(!isStandingE("pee:urgent", E), `the urgent "Pee" stays on the prompt line`);
-  const f = new PromptFade();
-  // the line is composed every frame; a part missing for over 1.5 s is a new state when it comes back
-  let now = 100;
-  const shown = (id, from, to) => {
-    let n = 0;
-    for (now = from; now < to; now += 0.1) if (f.compose([{ id, html: E, standing: isStandingE(id, E) }], now) === E) n++;
-    return n / 10;
+  const s = newState(0, 0, 1);
+  s.stats.bladder = 60;
+  const o = new PeeOffer();
+  let now = 0;
+  /** steps 0.1 s at a time; returns [seconds shown, times it appeared] */
+  const walk = (secs) => {
+    let on = 0,
+      n = 0,
+      was = false;
+    for (const end = now + secs; now < end; now += 0.1) {
+      o.update(s, now);
+      if (o.shown) on += 0.1;
+      if (o.shown && !was) n++;
+      was = o.shown;
+    }
+    return [Math.round(on * 10) / 10, n];
   };
-  const first = shown("pee", 100, 160);
-  ok(Math.abs(first - FIRST_S) < 0.15, `a minute on foot with the early "Pee" on offer: shown ${first} s (the first time ${FIRST_S} s), then gone`);
-  f.compose([], 170);
-  const again = shown("pee", 180, 240);
-  ok(Math.abs(again - SHOW_S) < 0.15, `back after a break (skis, a car, a building): ${again} s of the next minute`);
-  const urgent = shown("pee:urgent", 300, 360);
-  ok(Math.abs(urgent - 60) < 0.15, `the urgent one stays the whole minute (${urgent} s)`);
+  const [on10, n10] = walk(600);
+  ok(
+    n10 === Math.ceil(600 / (OFFER_SHOW_S + OFFER_REST_S)) && Math.abs(on10 - n10 * OFFER_SHOW_S) < 0.3,
+    `ten minutes walking about at 60: offered ${n10} times, ${on10} s in all (${OFFER_SHOW_S} s every ${OFFER_SHOW_S + OFFER_REST_S} s)`,
+  );
+  const quiet = () => {
+    o.update(s, now);
+    return o.shown;
+  };
+  walk(20);
+  s.player.mode = "crashed";
+  walk(AWAY_S / 2);
+  s.player.mode = "walk";
+  ok(!quiet(), "a tumble is no change of situation: it stays quiet");
+  s.interior = { id: "test" };
+  walk(AWAY_S + 1);
+  s.interior = null;
+  ok(quiet(), "out of a building: offered again at once");
+  walk(OFFER_SHOW_S + 1);
+  s.player.mode = "ski";
+  walk(60);
+  s.player.mode = "walk";
+  ok(quiet(), "off the skis: offered again at once");
+  walk(OFFER_SHOW_S + 1);
+  ok(!quiet(), "and quiet again after that");
+  s.stats.bladder = PEE_URGENT;
+  ok(peeUrgentLabel(s) === "Pee" && peeOfferLabel(s, o.shown) === null, "turning urgent shows the urgent one at once, rest or not");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

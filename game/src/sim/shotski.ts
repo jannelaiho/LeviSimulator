@@ -144,9 +144,30 @@ export const unpackRes = (n: number, i: number): SkiOutcome => ((n >> (i * 2)) &
 // ------------------------------------------------------------------ lines (glue picks them by a deterministic index)
 
 export const SKI_LINES: Record<1 | 2 | 3, string[]> = {
-  1: ["Kippis!", "Not a drop wasted.", "Smooth as a groomed piste.", "Yksi, kaksi, GULP.", "Like a Finnish national team.", "Perfect sync. The bartender nods."],
-  2: ["Sorry! You're wearing my kossu.", "Too soon! Neighbour marinated.", "I jumped the gun. And the glass.", "Oops. Your jacket is 40% proof now.", "My shot went sideways. Into your ear.", "Early bird gets… your scarf wet."],
-  3: ["Wait, now? …it's in my nose.", "Late! Wore it like aftershave.", "Everyone tipped. I was still on 'yksi'.", "Kossu up the nose. Very medicinal.", "My chin had a great time.", "Salmari down the collar. Brr."],
+  1: [
+    "Kippis!",
+    "Not a drop wasted.",
+    "Smooth as a groomed piste.",
+    "Yksi, kaksi, GULP.",
+    "Like a Finnish national team.",
+    "Perfect sync. The bartender nods.",
+  ],
+  2: [
+    "Sorry! You're wearing my kossu.",
+    "Too soon! Neighbour marinated.",
+    "I jumped the gun. And the glass.",
+    "Oops. Your jacket is 40% proof now.",
+    "My shot went sideways. Into your ear.",
+    "Early bird gets… your scarf wet.",
+  ],
+  3: [
+    "Wait, now? …it's in my nose.",
+    "Late! Wore it like aftershave.",
+    "Everyone tipped. I was still on 'yksi'.",
+    "Kossu up the nose. Very medicinal.",
+    "My chin had a great time.",
+    "Salmari down the collar. Brr.",
+  ],
 };
 
 export const INVITE_LINES = [
@@ -180,7 +201,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
     case "order":
     case "accept": {
       if (S.run || !where(c.inside)) return;
-      const slots = clamp(Math.round(c.a === "order" ? c.slots : S.inv?.slots ?? SKI_MIN), SKI_MIN, SKI_MAX);
+      const slots = clamp(Math.round(c.a === "order" ? c.slots : (S.inv?.slots ?? SKI_MIN)), SKI_MIN, SKI_MAX);
       const me = clamp(Math.round(c.me), 0, slots - 1);
       const sp = slotPos(c.x, c.z, c.yaw, slots, me);
       const h = here();
@@ -189,7 +210,7 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
         if (!S.inv) return;
         S.inv = null;
       } else {
-        if (bannedAt(s, p.venueId)) return say(s, "\"You're the one who was punching people. No ski for you.\"", "bad");
+        if (bannedAt(s, p.venueId)) return say(s, '"You\'re the one who was punching people. No ski for you."', "bad");
         const price = glassPrice(s, w) * slots;
         if (s.stats.money < price) return say(s, `A shot ski is €${price}. Your card says "ei".`, "bad");
         s.stats.money -= price;
@@ -197,8 +218,24 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
       const who = new Array(slots).fill(-1);
       who[me] = -2;
       S.run = {
-        id: ++S.seq, host: 0, buyer: c.a === "order", invited: c.a === "accept", slots, me, who, x: c.x, z: c.z, yaw: c.yaw, inside: c.inside,
-        phase: "gather", t: 0, fillAt: c.mp ? SKI_FILL_MP : 0, wait: c.mp ? MP_WAIT : SOLO_WAIT, res: new Array(slots).fill(0), off: null, away: 0,
+        id: ++S.seq,
+        host: 0,
+        buyer: c.a === "order",
+        invited: c.a === "accept",
+        slots,
+        me,
+        who,
+        x: c.x,
+        z: c.z,
+        yaw: c.yaw,
+        inside: c.inside,
+        phase: "gather",
+        t: 0,
+        fillAt: c.mp ? SKI_FILL_MP : 0,
+        wait: c.mp ? MP_WAIT : SOLO_WAIT,
+        res: new Array(slots).fill(0),
+        off: null,
+        away: 0,
       };
       if (s.interior) s.interior.seat = -1;
       return;
@@ -213,8 +250,24 @@ export function applyShotSkiCommand(s: SimState, c: ShotSkiCommand, w: SimWorld)
       const who = new Array(slots).fill(-1);
       who[me] = -2;
       S.run = {
-        id: c.id, host: c.host, buyer: false, invited: false, slots, me, who, x: c.x, z: c.z, yaw: c.yaw, inside: c.inside,
-        phase: "gather", t: 0, fillAt: Infinity, wait: JOIN_WAIT, res: new Array(slots).fill(0), off: null, away: 0,
+        id: c.id,
+        host: c.host,
+        buyer: false,
+        invited: false,
+        slots,
+        me,
+        who,
+        x: c.x,
+        z: c.z,
+        yaw: c.yaw,
+        inside: c.inside,
+        phase: "gather",
+        t: 0,
+        fillAt: Infinity,
+        wait: JOIN_WAIT,
+        res: new Array(slots).fill(0),
+        off: null,
+        away: 0,
       };
       if (s.interior) s.interior.seat = -1;
       return;

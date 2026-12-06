@@ -89,7 +89,10 @@ export class DartsGame implements BarGame {
   private rnd = Math.random;
   private tmp = new THREE.Vector3();
 
-  constructor(private ctx: BarCtx, private ui: BarUi) {}
+  constructor(
+    private ctx: BarCtx,
+    private ui: BarUi,
+  ) {}
 
   get running(): boolean {
     return this.phase !== "off";
@@ -140,7 +143,8 @@ export class DartsGame implements BarGame {
 
   private start(s: SimState, vs: boolean, bet: number, nm: string, drunk: number): void {
     if (!this.find(s)) return;
-    const b = this.board!, o = this.oche!;
+    const b = this.board!,
+      o = this.oche!;
     const yaw = b.yaw ?? Math.PI;
     this.vyaw = Math.atan2(Math.sin(yaw - Math.PI), Math.cos(yaw - Math.PI));
     this.right.set(Math.cos(this.vyaw), 0, -Math.sin(this.vyaw));
@@ -205,7 +209,10 @@ export class DartsGame implements BarGame {
 
   // ------------------------------------------------------------------ throwing
   private boardPoint(u: number, v: number, out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.C).addScaledVector(this.right, u).add(this.tmp.set(0, v, 0));
+    return out
+      .copy(this.C)
+      .addScaledVector(this.right, u)
+      .add(this.tmp.set(0, v, 0));
   }
 
   private addDart(u: number, v: number, color: string, from: THREE.Vector3): Hit {
@@ -232,7 +239,9 @@ export class DartsGame implements BarGame {
     const sig = (0.0045 + intox * 0.00014 + tired) * aimMul(s, "darts"); // (profiles) steadier with skill
     const u = this.au + this.sway.u + gauss(this.rnd) * sig;
     const v = this.av + this.sway.v + gauss(this.rnd) * sig - 0.002;
-    const from = this.eye(new THREE.Vector3()).addScaledVector(this.right, 0.16).add(this.tmp.set(0, -0.12, 0));
+    const from = this.eye(new THREE.Vector3())
+      .addScaledVector(this.right, 0.16)
+      .add(this.tmp.set(0, -0.12, 0));
     const hit = this.addDart(u, v, "#e8412c", from);
     this.thrown++;
     audio.play("click", null, { bus: "ui", gain: 0.25, pitch: 0.7 });
@@ -290,7 +299,9 @@ export class DartsGame implements BarGame {
     const tg = this.npcTarget(this.npcRem);
     const a = aimPoint(tg.n, tg.mul);
     const sig = this.npcSigma * (tg.mul === 1 ? 0.8 : 1);
-    const from = this.eye(new THREE.Vector3()).addScaledVector(this.right, -0.5).add(this.tmp.set(0, -0.6, 0));
+    const from = this.eye(new THREE.Vector3())
+      .addScaledVector(this.right, -0.5)
+      .add(this.tmp.set(0, -0.6, 0));
     const hit = this.addDart(a.u + gauss(this.rnd) * sig, a.v + gauss(this.rnd) * sig, "#2a6fdb", from);
     window.setTimeout(() => audio.play("knock", null, { bus: "ui", gain: 0.3, pitch: 1.7 }), FLIGHT * 1000);
     this.turnPts.push(hit.label);
@@ -444,7 +455,11 @@ export class DartsGame implements BarGame {
       title = "🎯 Darts practice";
       line = `Total <b>${this.total}</b> · turn ${this.turns + 1} · darts ${dots}${last}`;
     }
-    this.ui.show(title, `${line}<br><span style="color:#ffe9a8">${this.msg}</span>`, "Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit");
+    this.ui.show(
+      title,
+      `${line}<br><span style="color:#ffe9a8">${this.msg}</span>`,
+      "Mouse / WASD aim · <b>Click</b> / <b>F</b> / <b>Space</b> throw · <b>Esc</b> quit",
+    );
   }
 
   // ------------------------------------------------------------------ debug (tests)

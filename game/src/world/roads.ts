@@ -19,19 +19,29 @@ const PARK = 5;
 /** Lift above the terrain (m) by kind: wider roads on top at junctions. */
 const LIFT = [0.12, 0.1, 0.085, 0.05, 0.06, 0.075];
 /** Chunk sizes (m): roads are visible from far, paths only nearby. */
-const ROAD_CHUNK = 900, PATH_CHUNK = 450;
+const ROAD_CHUNK = 900,
+  PATH_CHUNK = 450;
 const PATH_RANGE = 750;
 const ROAD_RANGE = 3200;
 
-export interface ParkingBay { x: number; z: number; dx: number; dz: number; nx: number; nz: number }
+export interface ParkingBay {
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  nx: number;
+  nz: number;
+}
 
 class Buf {
   pos: number[] = [];
   nor: number[] = [];
-  r: number[] = [];   // u across (-1..1), v along (m), kind, half width
-  d: number[] = [];   // direction x, z, lift
+  r: number[] = []; // u across (-1..1), v along (m), kind, half width
+  d: number[] = []; // direction x, z, lift
   idx: number[] = [];
-  get verts(): number { return this.pos.length / 3; }
+  get verts(): number {
+    return this.pos.length / 3;
+  }
 }
 
 const _n = new THREE.Vector3();
@@ -62,21 +72,42 @@ export class RoadSurface {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
       // (looks) the pedestrian core is packed snow from wall to wall: its named lanes are drawn ~8 m wide (drawing only)
-      const wide = k === 3 && (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
+      const wide =
+        k === 3 &&
+        (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") &&
+        Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
       const km = this.ribbon(r.points, k, (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0), i) / 1000;
-      if (k <= 2) this.counts.roadKm += km; else this.counts.pathKm += km;
+      if (k <= 2) this.counts.roadKm += km;
+      else this.counts.pathKm += km;
     });
     // trodden paths from front doors to the nearest road
     for (const d of doors) {
-      let x = d.x, z = d.z, len = 0, ok = false;
+      let x = d.x,
+        z = d.z,
+        len = 0,
+        ok = false;
       for (let s = 1; s <= 30; s++) {
-        x = d.x + d.nx * s; z = d.z + d.nz * s;
+        x = d.x + d.nx * s;
+        z = d.z + d.nz * s;
         const rd = q.nearestRoad(x, z);
-        if (rd && rd.edge < 0.2) { ok = true; len = s; break; }
+        if (rd && rd.edge < 0.2) {
+          ok = true;
+          len = s;
+          break;
+        }
         if (s > 2 && q.nearBuilding(x, z, 0.3)) break;
       }
       if (!ok || len < 2) continue;
-      this.ribbon([[d.x - d.nx * 0.3, d.z - d.nz * 0.3], [x, z]], 3, 0.8, 100000 + this.counts.doorPaths, false);
+      this.ribbon(
+        [
+          [d.x - d.nx * 0.3, d.z - d.nz * 0.3],
+          [x, z],
+        ],
+        3,
+        0.8,
+        100000 + this.counts.doorPaths,
+        false,
+      );
       this.counts.doorPaths++;
     }
     for (const b of bays) this.pad(b);
@@ -91,14 +122,22 @@ export class RoadSurface {
       m.polygonOffsetUnits = -6;
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, {
-          uHeight: { value: heightTex }, uDetail: { value: detailTex },
-          uN: { value: hf.n }, uCell: { value: hf.cell }, uHalf: { value: hf.half },
-          uOff: tu.uOff, uDetailR: tu.uDetailR, uGlowMap: tu.uGlowMap, uGlowStrength: tu.uGlowStrength,
+          uHeight: { value: heightTex },
+          uDetail: { value: detailTex },
+          uN: { value: hf.n },
+          uCell: { value: hf.cell },
+          uHalf: { value: hf.half },
+          uOff: tu.uOff,
+          uDetailR: tu.uDetailR,
+          uGlowMap: tu.uGlowMap,
+          uGlowStrength: tu.uGlowStrength,
           uHiDetail: tu.uHiDetail, // (hdport)
           ...(STREETS_ENABLED ? streetUniforms : {}), // (streets)
         });
         sh.vertexShader = sh.vertexShader
-          .replace("#include <common>", `#include <common>
+          .replace(
+            "#include <common>",
+            `#include <common>
 attribute vec4 aR;
 attribute vec3 aD;
 uniform sampler2D uHeight;
@@ -107,18 +146,27 @@ uniform vec2 uOff;
 varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
-${HEIGHT_GLSL}`)
-          .replace("#include <begin_vertex>", `vec3 transformed = vec3(position);
+${HEIGHT_GLSL}`,
+          )
+          .replace(
+            "#include <begin_vertex>",
+            `vec3 transformed = vec3(position);
 float eD = max(abs(position.x - uOff.x), abs(position.z - uOff.y));
 float hb = hBil(position.xz);
 transformed.y = ((uDetailR > 0.0 && eD < uDetailR - 24.0) ? hb : max(hb, hCoarse(position.xz))) + aD.z;
-vR = aR; vRW = transformed; vDir = aD.xy;`)
-          .replace("#include <project_vertex>", `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+vR = aR; vRW = transformed; vDir = aD.xy;`,
+          )
+          .replace(
+            "#include <project_vertex>",
+            `vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
 float dc = length(mvPosition.xyz);
 mvPosition.xyz *= max(0.0, 1.0 - (0.02 + dc * 0.0004) / max(dc, 0.1));
-gl_Position = projectionMatrix * mvPosition;`);
+gl_Position = projectionMatrix * mvPosition;`,
+          );
         sh.fragmentShader = sh.fragmentShader
-          .replace("#include <common>", `#include <common>
+          .replace(
+            "#include <common>",
+            `#include <common>
 uniform sampler2D uDetail, uGlowMap;
 uniform float uGlowStrength, uHalf;
 uniform float uHiDetail; // (hdport)
@@ -126,20 +174,28 @@ varying vec4 vR;
 varying vec3 vRW;
 varying vec2 vDir;
 float hsh(vec2 p) { p = mod(p, 1024.0); return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}`)
+float nz(vec2 p) { return texture2D(uDetail, p).r; }${STREET_GLSL.common}`,
+          )
           .replace("#include <map_fragment>", ROAD_F + STREET_GLSL.frag) // (streets)
-          .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
-normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro * 0.1);`)
-          .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          .replace(
+            "#include <normal_fragment_maps>",
+            `#include <normal_fragment_maps>
+normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro * 0.1);`,
+          )
+          .replace(
+            "#include <emissivemap_fragment>",
+            `#include <emissivemap_fragment>
 {
   float gl = texture2D(uGlowMap, (vRW.xz + uHalf) / (2.0 * uHalf)).r;
   totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.68, 0.36) * gl * gl * uGlowStrength;
-}${STREET_GLSL.emis}`); // (streets)
+}${STREET_GLSL.emis}`,
+          ); // (streets)
       };
       m.customProgramCacheKey = () => (paths ? "roads-paths" : "roads");
       return m;
     };
-    const roadMat = mk(false), pathMat = mk(true);
+    const roadMat = mk(false),
+      pathMat = mk(true);
     const build = (bufs: Map<number, Buf>, mat: THREE.Material, range: number, order: number, size: number) => {
       const dim = Math.ceil((hf.half * 2) / size);
       for (const [k, b] of bufs) {
@@ -201,14 +257,17 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
 
   /** Half-disc (or full disc) fan: rim at angle φ is p + hw (t cos φ + n sin φ), u = sin φ, v = v0 + hw cos φ * sgn. */
   private fan(b: Buf, x: number, z: number, tx: number, tz: number, hw: number, v0: number, kind: number, lift: number, full: boolean): void {
-    const nx = -tz, nz = tx;
+    const nx = -tz,
+      nz = tx;
     const c = this.vert(b, x, z, lift, 0, v0, kind, hw, tx, tz);
     const segs = full ? 14 : 8;
-    const a0 = full ? -Math.PI : -Math.PI / 2, a1 = Math.PI / 2;
+    const a0 = full ? -Math.PI : -Math.PI / 2,
+      a1 = Math.PI / 2;
     let prev = -1;
     for (let i = 0; i <= segs; i++) {
       const a = a0 + ((a1 - a0) * i) / segs;
-      const ca = Math.cos(a), sa = Math.sin(a);
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
       const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz);
       if (prev >= 0) b.idx.push(c, r, prev);
       prev = r;
@@ -217,7 +276,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       // close the circle: angles π/2..π
       for (let i = 1; i <= 4; i++) {
         const a = Math.PI / 2 + (Math.PI / 2) * (i / 4);
-        const ca = Math.cos(a), sa = Math.sin(a);
+        const ca = Math.cos(a),
+          sa = Math.sin(a);
         const r = this.vert(b, x + hw * (tx * ca + nx * sa), z + hw * (tz * ca + nz * sa), lift, sa, v0 + hw * ca, kind, hw, tx, tz);
         b.idx.push(c, r, prev);
         prev = r;
@@ -229,7 +289,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
   private ribbon(pts: Pt[], kind: number, hw: number, seed: number, caps = true): number {
     const hf = this.hf;
     // 1. resample every ~2 m, always keeping the original vertices
-    const xs: number[] = [], zs: number[] = [], vs: number[] = [], corner: boolean[] = [];
+    const xs: number[] = [],
+      zs: number[] = [],
+      vs: number[] = [],
+      corner: boolean[] = [];
     let total = 0;
     for (let i = 0; i < pts.length; i++) {
       const [x, z] = pts[i];
@@ -239,33 +302,55 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
         if (l < 0.05) continue;
         const n = Math.max(1, Math.round(l / 2));
         for (let s = 1; s < n; s++) {
-          xs.push(px + ((x - px) * s) / n); zs.push(pz + ((z - pz) * s) / n);
-          vs.push(total + (l * s) / n); corner.push(false);
+          xs.push(px + ((x - px) * s) / n);
+          zs.push(pz + ((z - pz) * s) / n);
+          vs.push(total + (l * s) / n);
+          corner.push(false);
         }
         total += l;
       }
-      xs.push(x); zs.push(z); vs.push(total); corner.push(true);
+      xs.push(x);
+      zs.push(z);
+      vs.push(total);
+      corner.push(true);
     }
     const n = xs.length;
     if (n < 2 || total < 0.5) return 0;
     const closed = Math.hypot(xs[0] - xs[n - 1], zs[0] - zs[n - 1]) < 0.5 && n > 3;
     // 2. tangents (mitred at corners)
-    const tx = new Float32Array(n), tz = new Float32Array(n), mit = new Float32Array(n), sharp: boolean[] = [];
+    const tx = new Float32Array(n),
+      tz = new Float32Array(n),
+      mit = new Float32Array(n),
+      sharp: boolean[] = [];
     const dirAt = (i: number): [number, number] => {
-      const j = Math.min(n - 1, i + 1), k = j - 1;
+      const j = Math.min(n - 1, i + 1),
+        k = j - 1;
       const l = Math.hypot(xs[j] - xs[k], zs[j] - zs[k]) || 1;
       return [(xs[j] - xs[k]) / l, (zs[j] - zs[k]) / l];
     };
     for (let i = 0; i < n; i++) {
       let a: [number, number], c: [number, number];
-      if (i === 0) a = c = closed ? (() => { const d0 = dirAt(n - 2), d1 = dirAt(0); return [d0[0] + d1[0], d0[1] + d1[1]] as [number, number]; })() : dirAt(0);
+      if (i === 0)
+        a = c = closed
+          ? (() => {
+              const d0 = dirAt(n - 2),
+                d1 = dirAt(0);
+              return [d0[0] + d1[0], d0[1] + d1[1]] as [number, number];
+            })()
+          : dirAt(0);
       else if (i === n - 1) a = c = closed ? [tx[0], tz[0]] : dirAt(n - 2);
-      else { a = dirAt(i - 1); c = dirAt(i); }
-      let x = a[0] + c[0], z = a[1] + c[1];
+      else {
+        a = dirAt(i - 1);
+        c = dirAt(i);
+      }
+      let x = a[0] + c[0],
+        z = a[1] + c[1];
       const l = Math.hypot(x, z) || 1;
-      x /= l; z /= l;
+      x /= l;
+      z /= l;
       const cosHalf = Math.max(0.5, x * c[0] + z * c[1]);
-      tx[i] = x; tz[i] = z;
+      tx[i] = x;
+      tz[i] = z;
       mit[i] = 1 / cosHalf;
       sharp.push(i > 0 && i < n - 1 && a[0] * c[0] + a[1] * c[1] < 0.8);
     }
@@ -279,11 +364,17 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       for (let j = k + 2; j < n && vs[j] - vs[k] < 30; j++) {
         let ok = true;
         for (let m = k + 1; m < j && ok; m++) {
-          if (corner[m] && Math.abs(tx[m] * tx[k] + tz[m] * tz[k]) < 0.9995) { ok = false; break; }
+          if (corner[m] && Math.abs(tx[m] * tx[k] + tz[m] * tz[k]) < 0.9995) {
+            ok = false;
+            break;
+          }
           const t = (vs[m] - vs[k]) / (vs[j] - vs[k]);
           for (const s of across) {
             const e = H(m, s) - (H(k, s) + (H(j, s) - H(k, s)) * t);
-            if (Math.abs(e) > 0.03) { ok = false; break; }
+            if (Math.abs(e) > 0.03) {
+              ok = false;
+              break;
+            }
           }
         }
         if (!ok) break;
@@ -302,7 +393,8 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
     for (const i of keep) {
       const endD = closed ? 1e9 : Math.min(vs[i], total - vs[i]);
       const lift = lift0 - (endD < 8 ? 0.015 : 0);
-      const nx = -tz[i], nz = tx[i];
+      const nx = -tz[i],
+        nz = tx[i];
       const row = b.verts;
       for (const s of across) {
         const o = hw * mit[i] * s;
@@ -310,7 +402,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       }
       if (prevRow >= 0)
         for (let c = 0; c < cols - 1; c++) {
-          const a = prevRow + c, bb = prevRow + c + 1, d = row + c, e = row + c + 1;
+          const a = prevRow + c,
+            bb = prevRow + c + 1,
+            d = row + c,
+            e = row + c + 1;
           b.idx.push(a, bb, d, bb, e, d);
         }
       prevRow = row;
@@ -321,7 +416,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       this.fan(b, xs[0], zs[0], -tx[0], -tz[0], hw, 0, kind, l0, false);
       // the start cap runs backwards: flip v so it continues the ribbon
       const s0 = b.r.length - 4 * 10;
-      for (let j = s0; j < b.r.length; j += 4) { b.r[j + 1] = -b.r[j + 1]; b.r[j] = -b.r[j]; }
+      for (let j = s0; j < b.r.length; j += 4) {
+        b.r[j + 1] = -b.r[j + 1];
+        b.r[j] = -b.r[j];
+      }
       this.fan(b, xs[n - 1], zs[n - 1], tx[n - 1], tz[n - 1], hw, total, kind, l0, false);
     }
     return total;
@@ -341,7 +439,10 @@ normal = normalize(normal + mat3(viewMatrix) * vec3(perp.x, 0.0, perp.y) * gro *
       }
     for (let r = 0; r < 2; r++)
       for (let c = 0; c < 2; c++) {
-        const a = row + r * 3 + c, bb = a + 1, d = a + 3, e = d + 1;
+        const a = row + r * 3 + c,
+          bb = a + 1,
+          d = a + 3,
+          e = d + 1;
         if (up) b.idx.push(a, bb, d, bb, e, d);
         else b.idx.push(a, d, bb, bb, d, e);
       }

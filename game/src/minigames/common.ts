@@ -53,7 +53,12 @@ const CSS = `
 .mg tr.out td{color:var(--muted);text-decoration:line-through}
 `;
 
-export function mgPanel(parent: HTMLElement, title: string, w: number, h: number): { el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; msg: HTMLElement; help: HTMLElement; extra: HTMLElement; title: HTMLElement } {
+export function mgPanel(
+  parent: HTMLElement,
+  title: string,
+  w: number,
+  h: number,
+): { el: HTMLDivElement; cv: HTMLCanvasElement; g: CanvasRenderingContext2D; msg: HTMLElement; help: HTMLElement; extra: HTMLElement; title: HTMLElement } {
   if (!document.getElementById("mg-css")) {
     const st = document.createElement("style");
     st.id = "mg-css";
@@ -66,7 +71,15 @@ export function mgPanel(parent: HTMLElement, title: string, w: number, h: number
   el.querySelector("h3")!.textContent = stripEmoji(title);
   parent.append(el);
   const cv = el.querySelector("canvas")!;
-  return { el, cv, g: cv.getContext("2d")!, msg: el.querySelector(".msg")!, help: el.querySelector(".help")!, extra: el.querySelector(".extra")!, title: el.querySelector("h3")! };
+  return {
+    el,
+    cv,
+    g: cv.getContext("2d")!,
+    msg: el.querySelector(".msg")!,
+    help: el.querySelector(".help")!,
+    extra: el.querySelector(".extra")!,
+    title: el.querySelector("h3")!,
+  };
 }
 
 export const TAU = Math.PI * 2;

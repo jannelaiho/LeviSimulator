@@ -35,7 +35,8 @@ const LEAD_S = 6;
 const LEAD_MAX = 160;
 const TRAIL_STEP = 0.35;
 
-export interface Ped extends Body { // (npcsit) exported for src/npc/sitters.ts
+export interface Ped extends Body {
+  // (npcsit) exported for src/npc/sitters.ts
   active: boolean;
   /** (npcsit) seat being walked to / sat on (src/npc/sitters.ts), the next look round for one, the jump-up blend */
   st?: SitState | null;
@@ -100,7 +101,10 @@ interface Stander extends Body {
 const tmp = [0, 0, 0, 0];
 const POS = new THREE.Vector3();
 const C = (h: string) => new THREE.Color(h);
-const BLACK = C("#121316"), WHITE_C = C("#f2f2f2"), HIVIS = C("#ff7a00"), FLAGS = [C("#ffd400"), C("#e01e1e"), C("#1e6fe0"), C("#20c060")];
+const BLACK = C("#121316"),
+  WHITE_C = C("#f2f2f2"),
+  HIVIS = C("#ff7a00"),
+  FLAGS = [C("#ffd400"), C("#e01e1e"), C("#1e6fe0"), C("#20c060")];
 
 export class Pedestrians {
   readonly net: RoadNet;
@@ -130,7 +134,10 @@ export class Pedestrians {
   /** (npcsit) walkers sitting on benches / chairs (src/npc/sitters.ts) */
   readonly sit: Sitters;
   private lastCtx: Ctx | null = null;
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.walls = wallsOf(world);
     this.rng = new Rng(seed);
     const f = world.features;
@@ -157,10 +164,45 @@ export class Pedestrians {
 
   private blank(): Ped {
     return {
-      active: false, x: 0, y: 0, z: 0, r: 0.35, h: 1.9, role: "tourist", look: makeLook(this.rng, "street"), seed: 0,
-      mode: 0, cur: { r: 0, i: 0, dir: 1, t: 0 }, edge: 1, inset: 0.5, speed: 1.3, phase: 0, yaw: 0, tx: 0, tz: 0,
-      drunk: 0, carry: false, sled: false, kind: "person", leader: null, offLat: 0, offBack: 0, trailD: 0, trail: null, trailN: 0,
-      doorT: 0, dodge: 0, talkT: 0, lastVenue: -1, moving: 1, conga: false, guide: false, lifeT: 0, pauseT: 0, friends: null, fight: null,
+      active: false,
+      x: 0,
+      y: 0,
+      z: 0,
+      r: 0.35,
+      h: 1.9,
+      role: "tourist",
+      look: makeLook(this.rng, "street"),
+      seed: 0,
+      mode: 0,
+      cur: { r: 0, i: 0, dir: 1, t: 0 },
+      edge: 1,
+      inset: 0.5,
+      speed: 1.3,
+      phase: 0,
+      yaw: 0,
+      tx: 0,
+      tz: 0,
+      drunk: 0,
+      carry: false,
+      sled: false,
+      kind: "person",
+      leader: null,
+      offLat: 0,
+      offBack: 0,
+      trailD: 0,
+      trail: null,
+      trailN: 0,
+      doorT: 0,
+      dodge: 0,
+      talkT: 0,
+      lastVenue: -1,
+      moving: 1,
+      conga: false,
+      guide: false,
+      lifeT: 0,
+      pauseT: 0,
+      friends: null,
+      fight: null,
     };
   }
 
@@ -182,7 +224,9 @@ export class Pedestrians {
 
   private refreshNear(c: Ctx): void {
     // (popin) the ring follows the lead point (== the player on foot)
-    const vx = c.camVX ?? 0, vz = c.camVZ ?? 0, v = Math.hypot(vx, vz);
+    const vx = c.camVX ?? 0,
+      vz = c.camVZ ?? 0,
+      v = Math.hypot(vx, vz);
     const lead = v > 4 ? Math.min(LEAD_MAX, v * LEAD_S) / v : 0;
     this.leadX = c.px + vx * lead;
     this.leadZ = c.pz + vz * lead;
@@ -245,7 +289,8 @@ export class Pedestrians {
     if (this.nearSum <= 0) return false;
     for (let tries = 0; tries < 6; tries++) {
       const x = this.rng.next() * this.nearSum;
-      let lo = 0, hi = this.nearW.length - 1;
+      let lo = 0,
+        hi = this.nearW.length - 1;
       while (lo < hi) {
         const m = (lo + hi) >> 1;
         if (this.nearW[m] < x) lo = m + 1;
@@ -267,10 +312,11 @@ export class Pedestrians {
   }
 
   private free(): Ped | null {
-    for (const q of this.peds) if (!q.active) {
-      if (q.st || q.stUp) this.sit.forget(q); // (npcsit)
-      return q;
-    }
+    for (const q of this.peds)
+      if (!q.active) {
+        if (q.st || q.stUp) this.sit.forget(q); // (npcsit)
+        return q;
+      }
     return null;
   }
 
@@ -389,7 +435,13 @@ export class Pedestrians {
       for (let i = 0; i < vs.length; i++) {
         if (vs[i].kind !== "bar" && vs[i].kind !== "club") continue;
         const d = Math.hypot(vs[i].door[0] - c.px, vs[i].door[1] - c.pz);
-        if (d < bd && d > 15 && this.venueCur[i] && spawnHidden(c, vs[i].door[0], this.world.heightAt(vs[i].door[0], vs[i].door[1]), vs[i].door[1], 380, 0, 8)) { // (popin) the whole train appears unseen
+        if (
+          d < bd &&
+          d > 15 &&
+          this.venueCur[i] &&
+          spawnHidden(c, vs[i].door[0], this.world.heightAt(vs[i].door[0], vs[i].door[1]), vs[i].door[1], 380, 0, 8)
+        ) {
+          // (popin) the whole train appears unseen
           bd = d;
           vi = i;
         }
@@ -448,10 +500,11 @@ export class Pedestrians {
   private deactivate(p: Ped): void {
     p.active = false;
     p.fight = null;
-    for (const q of this.peds) if (q.leader === p) {
-      q.active = false;
-      q.fight = null;
-    }
+    for (const q of this.peds)
+      if (q.leader === p) {
+        q.active = false;
+        q.fight = null;
+      }
   }
 
   update(c: Ctx): void {
@@ -494,13 +547,15 @@ export class Pedestrians {
       const dPl = Math.hypot(p.x - c.px, p.z - c.pz);
       const special = p.conga || p.guide;
       const dKeep = Math.min(dPl, Math.hypot(p.x - this.leadX, p.z - this.leadZ)); // (popin) people ahead of a fast car stay
-      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st && unseen(c, p.x, p.y, p.z))) { // (npcsit2) !p.st: scheduled sitters stay
+      if (dKeep > DESPAWN_R || (!special && active > target + 8 && dPl > 120 && p.leader === null && !p.fight && !p.st && unseen(c, p.x, p.y, p.z))) {
+        // (npcsit2) !p.st: scheduled sitters stay
         this.deactivate(p);
         active = this.activeCount;
         continue;
       }
       if (p.leader || p.fight || p.st) continue; // (npcsit) p.st: moved by src/npc/sitters.ts
-      if (p.soc) { // (social) tagging along with the player: src/social/npcs.ts steers
+      if (p.soc) {
+        // (social) tagging along with the player: src/social/npcs.ts steers
         this.stepSocial(p, c, dt);
         continue;
       }
@@ -518,15 +573,18 @@ export class Pedestrians {
         if (p.pauseT < -25) p.pauseT = 6;
         if (p.pauseT > 0) spd = 0;
       }
-      const toPx = c.px - p.x, toPz = c.pz - p.z;
-      const fwdX = -Math.sin(p.yaw), fwdZ = -Math.cos(p.yaw);
+      const toPx = c.px - p.x,
+        toPz = c.pz - p.z;
+      const fwdX = -Math.sin(p.yaw),
+        fwdZ = -Math.cos(p.yaw);
       const ahead = toPx * fwdX + toPz * fwdZ;
       if (dPl < 3 && ahead > -0.5 && c.pmode === "walk") {
         spd *= clamp(dPl / 3, 0.3, 1);
         p.dodge = clamp(p.dodge + dt * 2.5, 0, 1.4);
       } else p.dodge = Math.max(0, p.dodge - dt * 0.6);
 
-      let mx = 0, mz = 0;
+      let mx = 0,
+        mz = 0;
       // (npcsit2) walkers no longer decide to sit on their own: src/npc/sitters.ts brings in the shared schedule's sitters
       if (p.mode === 0) {
         const ok = this.net.advance(p.cur, spd * dt, this.rng, kindWeight);
@@ -565,7 +623,8 @@ export class Pedestrians {
           }
         }
       } else {
-        const dx = p.tx - p.x, dz = p.tz - p.z;
+        const dx = p.tx - p.x,
+          dz = p.tz - p.z;
         const d = Math.hypot(dx, dz);
         if (d < 0.5) {
           if (p.mode === 1) {
@@ -594,7 +653,8 @@ export class Pedestrians {
       // breadcrumbs for trains
       if (p.trail) {
         const i = p.trailN % TRAIL;
-        const lx = p.trail[i * 2], lz = p.trail[i * 2 + 1];
+        const lx = p.trail[i * 2],
+          lz = p.trail[i * 2 + 1];
         if (Math.hypot(p.x - lx, p.z - lz) >= TRAIL_STEP) {
           p.trailN++;
           const j = p.trailN % TRAIL;
@@ -613,14 +673,17 @@ export class Pedestrians {
         continue;
       }
       p.talkT -= dt;
-      let tx: number, tz: number, fy = L.yaw;
+      let tx: number,
+        tz: number,
+        fy = L.yaw;
       if (p.trailD > 0 && L.trail) {
         const back = Math.min(TRAIL - 2, Math.round(p.trailD / TRAIL_STEP));
         const i = (((L.trailN - back) % TRAIL) + TRAIL) % TRAIL;
         const j = (i + 1) % TRAIL;
         tx = L.trail[i * 2];
         tz = L.trail[i * 2 + 1];
-        const dx = L.trail[j * 2] - tx, dz = L.trail[j * 2 + 1] - tz;
+        const dx = L.trail[j * 2] - tx,
+          dz = L.trail[j * 2 + 1] - tz;
         const dl = Math.hypot(dx, dz);
         if (dl > 1e-3) {
           fy = Math.atan2(-dx, -dz);
@@ -628,16 +691,20 @@ export class Pedestrians {
           tz += (dx / dl) * p.offLat;
         }
       } else {
-        const fx = -Math.sin(L.yaw), fz = -Math.cos(L.yaw);
-        const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
+        const fx = -Math.sin(L.yaw),
+          fz = -Math.cos(L.yaw);
+        const rx = Math.cos(L.yaw),
+          rz = -Math.sin(L.yaw);
         tx = L.x + rx * p.offLat - fx * p.offBack;
         tz = L.z + rz * p.offLat - fz * p.offBack;
       }
       const k = 1 - Math.exp(-(p.conga ? 8 : 4) * dt);
-      let mx = (tx - p.x) * k, mz = (tz - p.z) * k;
+      let mx = (tx - p.x) * k,
+        mz = (tz - p.z) * k;
       if (L === this.pcLead) {
         // (conga) recruits walk up to the tail (no snapping) and never through a wall
-        const m = Math.hypot(mx, mz), cap = 2.8 * dt;
+        const m = Math.hypot(mx, mz),
+          cap = 2.8 * dt;
         if (m > cap) {
           mx *= cap / m;
           mz *= cap / m;
@@ -665,7 +732,8 @@ export class Pedestrians {
     this.ambientT -= dt;
     if (this.ambientT <= 0 && this.onAmbient) {
       this.ambientT = this.rng.range(3, 8);
-      let best: Body | null = null, bd = 18;
+      let best: Body | null = null,
+        bd = 18;
       for (const g of this.groups.values())
         for (const s of g) {
           const d = Math.hypot(s.x - c.px, s.z - c.pz);
@@ -683,10 +751,19 @@ export class Pedestrians {
         }
       }
       if (best && best.role) {
-        if ((best as Ped).conga) c.say(this.rng.pick(["Na na na na na na na NA!", "CONGA!", "Kippis! Hep!", "Left, right, KICK!"]), best.x, best.y + best.h + 0.3, best.z, true);
-        else if ((best as Ped).guide) c.say(this.rng.pick(["…and this is where the reindeer cross!", "Follow the flag, please!", "Next stop: sauna!"]), best.x, best.y + best.h + 0.3, best.z, true);
+        if ((best as Ped).conga)
+          c.say(this.rng.pick(["Na na na na na na na NA!", "CONGA!", "Kippis! Hep!", "Left, right, KICK!"]), best.x, best.y + best.h + 0.3, best.z, true);
+        else if ((best as Ped).guide)
+          c.say(
+            this.rng.pick(["…and this is where the reindeer cross!", "Follow the flag, please!", "Next stop: sauna!"]),
+            best.x,
+            best.y + best.h + 0.3,
+            best.z,
+            true,
+          );
         else if ((best as Stander).sk === "angel") c.say("*swish swish* Look, I'm an angel!", best.x, best.y + 1, best.z, true);
-        else if ((best as Stander).sk === "hug") c.say(this.rng.pick(["You're my best friend, lamp.", "Don't leave me, pole…"]), best.x, best.y + best.h + 0.3, best.z, true);
+        else if ((best as Stander).sk === "hug")
+          c.say(this.rng.pick(["You're my best friend, lamp.", "Don't leave me, pole…"]), best.x, best.y + best.h + 0.3, best.z, true);
         else this.onAmbient(best.x, best.y + best.h, best.z, best.role);
       }
     }
@@ -694,7 +771,8 @@ export class Pedestrians {
 
   private enterChance(v: VenueData, p: Ped, hour: number): number {
     if (p.kind === "kid") return 0.05;
-    const night = isNightlife(hour), apres = isApres(hour);
+    const night = isNightlife(hour),
+      apres = isApres(hour);
     switch (v.kind) {
       case "bar":
       case "club":
@@ -714,7 +792,8 @@ export class Pedestrians {
   // ------------------------------------------------------------ standing groups
   private groupCount(v: VenueData, hour: number, vi: number): number {
     const h = Math.floor(hour);
-    const night = isNightlife(hour), apres = isApres(hour);
+    const night = isNightlife(hour),
+      apres = isApres(hour);
     const r = hash01(vi, h, 7);
     switch (v.kind) {
       case "club":
@@ -746,7 +825,8 @@ export class Pedestrians {
       if (d > 270) continue;
       const n = Math.round(this.groupCount(v, hour, vi) * (0.5 + 0.5 * c.budget));
       for (let g = 0; g < n; g++) want.add(`chat:${vi}:${g}:${h}`);
-      const club = v.kind === "club", bar = v.kind === "bar";
+      const club = v.kind === "club",
+        bar = v.kind === "bar";
       if ((club && (hh >= 21 || hh < 4)) || (bar && (hh >= 22 || hh < 3))) want.add(`bouncer:${vi}:0:${h}`);
       if (club && (hh >= 22 || hh < 3)) want.add(`queue:${vi}:0:${h}`);
       if (bar && hh >= 12 && hh < 20 && hash01(vi, 3) < 0.7) want.add(`bartender:${vi}:0:0`);
@@ -760,7 +840,8 @@ export class Pedestrians {
       // drunks hugging lamp posts near the player
       let n = 0;
       for (let i = 0; i < this.lamps.length && n < 3; i += 2) {
-        const lx = this.lamps[i], lz = this.lamps[i + 1];
+        const lx = this.lamps[i],
+          lz = this.lamps[i + 1];
         if (Math.abs(lx - c.px) > 200 || Math.abs(lz - c.pz) > 200) continue;
         if (hash01(i, h, 13) < 0.06) {
           want.add(`hug:${i}:0:${h}`);
@@ -782,7 +863,8 @@ export class Pedestrians {
         const target = s.talkT > 0 ? Math.atan2(-(c.px - s.x), -(c.pz - s.z)) : s.yaw;
         s.talkYaw += angDiff(s.talkYaw, target) * Math.min(1, c.dt * 5);
         // walk back home after a brawl
-        const dx = s.hx - s.x, dz = s.hz - s.z;
+        const dx = s.hx - s.x,
+          dz = s.hz - s.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.1) {
           const st = Math.min(d, 1.4 * c.dt);
@@ -802,8 +884,11 @@ export class Pedestrians {
   /** (popin) Is the spot of group `key` (venue door + ~16 m of queue, or a lamp post) out of sight? */
   private groupSpotHidden(c: Ctx, key: string): boolean {
     const i = key.indexOf(":");
-    const kind = key.slice(0, i), vi = Number(key.slice(i + 1, key.indexOf(":", i + 1)));
-    let x: number, z: number, r = 16;
+    const kind = key.slice(0, i),
+      vi = Number(key.slice(i + 1, key.indexOf(":", i + 1)));
+    let x: number,
+      z: number,
+      r = 16;
     if (kind === "hug") {
       x = this.lamps[vi];
       z = this.lamps[vi + 1];
@@ -820,8 +905,27 @@ export class Pedestrians {
 
   private stander(r: Rng, x: number, z: number, yaw: number, look: Look, sk: StandKind, role: Role, extra: Partial<Stander> = {}): Stander {
     const s: Stander = {
-      x, y: this.world.heightAt(x, z), z, r: 0.38, h: 1.95 * look.scale, role, look, yaw, talkYaw: yaw, variant: 0,
-      seed: r.next() * 100, drunk: 0, skis: false, talkT: 0, sk, hx: x, hz: z, hyaw: yaw, kind: "person", fight: null, friends: null,
+      x,
+      y: this.world.heightAt(x, z),
+      z,
+      r: 0.38,
+      h: 1.95 * look.scale,
+      role,
+      look,
+      yaw,
+      talkYaw: yaw,
+      variant: 0,
+      seed: r.next() * 100,
+      drunk: 0,
+      skis: false,
+      talkT: 0,
+      sk,
+      hx: x,
+      hz: z,
+      hyaw: yaw,
+      kind: "person",
+      fight: null,
+      friends: null,
       ...extra,
     };
     s.onTalk = () => {
@@ -835,30 +939,37 @@ export class Pedestrians {
 
   private makeGroup(key: string, hour: number): Stander[] {
     const [kind, vis, gs, hs] = key.split(":");
-    const vi = Number(vis), g = Number(gs), h = Number(hs);
+    const vi = Number(vis),
+      g = Number(gs),
+      h = Number(hs);
     const r = new Rng(Math.floor(hash01(vi, g * 31 + kind.length, h) * 1e9));
     const out: Stander[] = [];
     if (kind === "hug") {
-      const lx = this.lamps[vi], lz = this.lamps[vi + 1];
+      const lx = this.lamps[vi],
+        lz = this.lamps[vi + 1];
       const a = r.next() * 6.28;
-      const x = lx + Math.cos(a) * 0.3, z = lz + Math.sin(a) * 0.3;
+      const x = lx + Math.cos(a) * 0.3,
+        z = lz + Math.sin(a) * 0.3;
       const look = makeLook(r, "street");
       out.push(this.stander(r, x, z, Math.atan2(-(lx - x), -(lz - z)), look, "hug", "drunk", { drunk: 1 }));
       return out;
     }
     const v = this.world.features.venues[vi];
-    let ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+    let ox = v.door[0] - v.x,
+      oz = v.door[1] - v.z;
     const ol = Math.hypot(ox, oz) || 1;
     ox /= ol;
     oz /= ol;
-    const tx = -oz, tz = ox;
+    const tx = -oz,
+      tz = ox;
     const outYaw = Math.atan2(-ox, -oz);
     const place = (out: number, side: number, rad = 0.6) => {
       POS.set(v.door[0] + ox * out + tx * side, 0, v.door[1] + oz * out + tz * side);
       for (let k = 0; k < 3; k++) this.world.collide(POS, rad);
       return POS;
     };
-    const night = isNightlife(hour), apres = isApres(hour);
+    const night = isNightlife(hour),
+      apres = isApres(hour);
     switch (kind) {
       case "bouncer": {
         const p = place(1.3, -1.4, 0.4);
@@ -880,10 +991,12 @@ export class Pedestrians {
         look.hatType = 0;
         out.push(this.stander(r, p.x, p.z, outYaw, look, "bartender", "bartender", { variant: 1 }));
         // customers at the counter
-        const fx = -Math.sin(outYaw), fz = -Math.cos(outYaw);
+        const fx = -Math.sin(outYaw),
+          fz = -Math.cos(outYaw);
         for (let i = 0; i < 1 + r.int(3); i++) {
           const lat = (i - 1) * 0.8;
-          const x = p.x + fx * 1.6 + -fz * lat, z = p.z + fz * 1.6 + fx * lat;
+          const x = p.x + fx * 1.6 + -fz * lat,
+            z = p.z + fz * 1.6 + fx * lat;
           const lk = makeLook(r, r.chance(0.6) ? "ski" : "street");
           out.push(this.stander(r, x, z, outYaw + Math.PI, lk, "chat", "partier", { variant: 1, drunk: r.range(0, 0.5) }));
         }
@@ -898,8 +1011,12 @@ export class Pedestrians {
           const p = place(1.8 + (i % 2) * 0.55, 2.2 + i * 0.75, 0.3);
           const look = makeLook(r, r.chance(0.2) ? "local" : "street");
           if (club === "techno" && r.chance(0.85)) look.jacket = look.pants = look.hat = C("#0e0e10"); // (clubs)
-          out.push(this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue",
-            r.chance(0.4) ? "drunk" : "partier", { variant: r.pick([0, 2, 4, 1]), drunk: r.chance(0.5) ? r.range(0.2, 0.8) : 0 }));
+          out.push(
+            this.stander(r, p.x + r.range(-0.1, 0.1), p.z, Math.atan2(tx, tz) + r.range(-0.4, 0.4), look, "queue", r.chance(0.4) ? "drunk" : "partier", {
+              variant: r.pick([0, 2, 4, 1]),
+              drunk: r.chance(0.5) ? r.range(0.2, 0.8) : 0,
+            }),
+          );
         }
         for (const s of out) s.friends = out;
         return out;
@@ -923,22 +1040,28 @@ export class Pedestrians {
     // chatting group
     const side = g === 0 ? r.range(-1.5, 1.5) : (g % 2 ? 1 : -1) * (3 + g * 2.2 + r.range(0, 1.5));
     const centre = place(r.range(2.5, 4) + (g > 2 ? 2.5 : 0), side, 1.6);
-    const cx = centre.x, cz = centre.z;
+    const cx = centre.x,
+      cz = centre.z;
     const party = (v.kind === "bar" || v.kind === "club") && (night || apres);
     const n = v.kind === "rental" ? 2 + r.int(3) : 2 + r.int(party ? 6 : 3);
     const base = r.next() * 6.28;
     for (let i = 0; i < n; i++) {
       const a = base + (i / n) * Math.PI * 2 + r.range(-0.25, 0.25);
       const rad = 0.55 + n * 0.12 + r.range(0, 0.25);
-      const x = cx + Math.cos(a) * rad, z = cz + Math.sin(a) * rad;
+      const x = cx + Math.cos(a) * rad,
+        z = cz + Math.sin(a) * rad;
       const yaw = Math.atan2(-(cx - x), -(cz - z)) + r.range(-0.3, 0.3);
       const drunk = party && r.chance(night ? 0.55 : 0.3) ? r.range(0.3, 1) : 0;
       const ski = v.kind === "rental" || (apres && r.chance(0.6));
       const role: Role = drunk > 0.5 ? "drunk" : party ? "partier" : v.kind === "rental" ? "skier" : r.chance(0.4) ? "local" : "tourist";
       const look = makeLook(r, ski ? "ski" : role === "local" ? "local" : "street");
-      out.push(this.stander(r, x, z, yaw, look, "chat", role, {
-        variant: party ? (r.chance(0.65) ? 1 : 0) : r.pick([0, 0, 2, 3, 4]), drunk, skis: v.kind === "rental" || (ski && r.chance(0.5)),
-      }));
+      out.push(
+        this.stander(r, x, z, yaw, look, "chat", role, {
+          variant: party ? (r.chance(0.65) ? 1 : 0) : r.pick([0, 0, 2, 3, 4]),
+          drunk,
+          skis: v.kind === "rental" || (ski && r.chance(0.5)),
+        }),
+      );
     }
     for (const s of out) s.friends = out;
     return out;
@@ -1014,11 +1137,16 @@ export class Pedestrians {
    * distance behind its head a new member at the tail would take. The returned object is reused.
    */
   congaTail(x: number, z: number, maxD: number): { x: number; z: number; d: number; leader: unknown } | null {
-    let best: Ped | null = null, bd = maxD, bD = 0, bx = 0, bz = 0;
+    let best: Ped | null = null,
+      bd = maxD,
+      bD = 0,
+      bx = 0,
+      bz = 0;
     for (const L of this.peds) {
       if (!L.active || !L.conga || L.leader || !L.trail || L === this.pcLead) continue;
       if (Math.abs(L.x - x) > maxD + 30 || Math.abs(L.z - z) > maxD + 30) continue; // a line is < 30 m long
-      let tail: Ped = L, td = 0;
+      let tail: Ped = L,
+        td = 0;
       for (const q of this.peds) if (q.active && q.leader === L && q.trailD > td) (tail = q), (td = q.trailD);
       const d = Math.hypot(tail.x - x, tail.z - z);
       if (d < bd) (bd = d), (best = L), (bD = td), (bx = tail.x), (bz = tail.z);
@@ -1037,12 +1165,18 @@ export class Pedestrians {
     const L = leader as Ped;
     if (!L || !L.active || !L.trail || !this.peds.includes(L)) return false;
     const f = Math.min(TRAIL - 3, d / TRAIL_STEP);
-    const b = Math.floor(f), u = f - b;
-    const i = (((L.trailN - b) % TRAIL) + TRAIL) % TRAIL, j = (((L.trailN - b - 1) % TRAIL) + TRAIL) % TRAIL;
-    const ax = L.trail[i * 2], az = L.trail[i * 2 + 1], bx = L.trail[j * 2], bz = L.trail[j * 2 + 1];
+    const b = Math.floor(f),
+      u = f - b;
+    const i = (((L.trailN - b) % TRAIL) + TRAIL) % TRAIL,
+      j = (((L.trailN - b - 1) % TRAIL) + TRAIL) % TRAIL;
+    const ax = L.trail[i * 2],
+      az = L.trail[i * 2 + 1],
+      bx = L.trail[j * 2],
+      bz = L.trail[j * 2 + 1];
     out[0] = ax + (bx - ax) * u;
     out[1] = az + (bz - az) * u;
-    const dx = ax - bx, dz = az - bz;
+    const dx = ax - bx,
+      dz = az - bz;
     out[2] = Math.hypot(dx, dz) > 1e-3 ? Math.atan2(-dx, -dz) : L.yaw;
     return true;
   }
@@ -1061,7 +1195,7 @@ export class Pedestrians {
       this.pcLZ = c.pz;
     }
     const mv = Math.hypot(c.px - this.pcLX, c.pz - this.pcLZ);
-    L.moving = dt > 0 ? L.moving + ((mv / dt) - L.moving) * Math.min(1, dt * 6) : L.moving;
+    L.moving = dt > 0 ? L.moving + (mv / dt - L.moving) * Math.min(1, dt * 6) : L.moving;
     this.pcLX = L.x = c.px;
     this.pcLZ = L.z = c.pz;
     L.y = c.py;
@@ -1069,7 +1203,8 @@ export class Pedestrians {
     const tr = L.trail!;
     for (let guard = 0; guard < 8; guard++) {
       const i = L.trailN % TRAIL;
-      const lx = tr[i * 2], lz = tr[i * 2 + 1];
+      const lx = tr[i * 2],
+        lz = tr[i * 2 + 1];
       const d = Math.hypot(L.x - lx, L.z - lz);
       if (d < TRAIL_STEP) break;
       // fast moves: lay evenly spaced crumbs so the distance-by-index stays right
@@ -1100,10 +1235,14 @@ export class Pedestrians {
     this.pcT = this.rng.range(0.9, 1.8);
     const back = Math.min(TRAIL - 3, (this.pcOffset + 0.85 + n * 0.72) / TRAIL_STEP);
     const ti = (((L.trailN - Math.round(back)) % TRAIL) + TRAIL) % TRAIL;
-    const tx = tr[ti * 2], tz = tr[ti * 2 + 1];
+    const tx = tr[ti * 2],
+      tz = tr[ti * 2 + 1];
     const keen = (r: Role | null, drunk: number) =>
-      this.pcMood * (r === "partier" ? 1.5 : r === "drunk" ? 1.7 : r === "local" ? 0.35 : r === "skier" || r === "instructor" ? 0.7 : r === "kid" ? 0 : 1) * (0.45 + drunk);
-    let pick: Ped | Stander | null = null, pw = 0;
+      this.pcMood *
+      (r === "partier" ? 1.5 : r === "drunk" ? 1.7 : r === "local" ? 0.35 : r === "skier" || r === "instructor" ? 0.7 : r === "kid" ? 0 : 1) *
+      (0.45 + drunk);
+    let pick: Ped | Stander | null = null,
+      pw = 0;
     for (const p of this.peds) {
       if (!p.active || p.conga || p.guide || p.fight || p.kind !== "person" || p.mode !== 0 || p.sled) continue;
       if (p.friends && p.friends[0] === p && p.friends.length > 1) continue; // a group's leader keeps its group
@@ -1195,7 +1334,8 @@ export class Pedestrians {
     p.lifeT = 0;
     p.dodge = 0;
     const vs = this.world.features.venues;
-    let door = -1, dd = 22;
+    let door = -1,
+      dd = 22;
     for (let i = 0; i < vs.length; i++) {
       const d = Math.hypot(vs[i].door[0] - p.x, vs[i].door[1] - p.z);
       if (d < dd) (dd = d), (door = i);
@@ -1295,9 +1435,11 @@ export class Pedestrians {
     const t = p.soc!;
     p.talkT -= dt;
     p.lifeT += dt;
-    const dx = t.x - p.x, dz = t.z - p.z;
+    const dx = t.x - p.x,
+      dz = t.z - p.z;
     const d = Math.hypot(dx, dz);
-    let mx = 0, mz = 0;
+    let mx = 0,
+      mz = 0;
     if (d > 0.25 && t.spd > 0) {
       const st = Math.min(d, t.spd * dt);
       mx = (dx / d) * st;
@@ -1376,7 +1518,8 @@ export class Pedestrians {
   plantSitter(seat: Parameters<Sitters["plant"]>[2], i = -1, act?: Parameters<Sitters["plant"]>[4], dur?: number): string | null {
     const c = this.lastCtx;
     if (!c) return null;
-    let best: Ped | null = null, bd = -1;
+    let best: Ped | null = null,
+      bd = -1;
     for (const p of this.peds) {
       if (!p.active || p.st || p.leader || p.conga || p.guide || p.fight || p.kind !== "person") continue;
       if (this.peds.some((q) => q.active && q.leader === p)) continue;
@@ -1410,19 +1553,23 @@ export class Pedestrians {
     for (const p of this.peds) {
       if (!p.active || p.fight) continue;
       if (Math.abs(p.x - c.px) > 90 || Math.abs(p.z - c.pz) > 90) continue;
-      const gx = Math.floor(p.x / cell), gz = Math.floor(p.z / cell);
+      const gx = Math.floor(p.x / cell),
+        gz = Math.floor(p.z / cell);
       for (let ix = gx - 1; ix <= gx + 1; ix++)
         for (let iz = gz - 1; iz <= gz + 1; iz++) {
           const a = grid.get(ix * 65536 + iz);
           if (!a) continue;
           for (const q of a) {
             if (q === p || q.seed < p.seed || (q.seed === p.seed && q.x <= p.x)) continue; // each pair once
-            const dx = q.x - p.x, dz = q.z - p.z;
+            const dx = q.x - p.x,
+              dz = q.z - p.z;
             // conga lines hold on to each other: let them stand a bit closer
             const min = (p.r + q.r) * (p.conga && q.conga ? 0.7 : 0.9);
             const d2 = dx * dx + dz * dz;
             if (d2 >= min * min) continue;
-            let d = Math.sqrt(d2), nx: number, nz: number;
+            let d = Math.sqrt(d2),
+              nx: number,
+              nz: number;
             if (d < 1e-4) {
               // exactly on top of each other: split along a fixed, deterministic axis
               nx = Math.cos(p.seed);

@@ -27,7 +27,8 @@ function rockProto(seed: number, detail: number, flat: number): Proto {
   const r = rng(seed);
   const k = Array.from({ length: 6 }, () => r() * 6.28);
   const g = deform(new THREE.IcosahedronGeometry(1, detail), (v) => {
-    const n = 1 + 0.22 * Math.sin(v.x * 2.7 + k[0]) * Math.sin(v.y * 3.1 + k[1]) + 0.14 * Math.sin(v.z * 4.3 + k[2]) + 0.08 * Math.sin(v.x * 7 + v.z * 5 + k[3]);
+    const n =
+      1 + 0.22 * Math.sin(v.x * 2.7 + k[0]) * Math.sin(v.y * 3.1 + k[1]) + 0.14 * Math.sin(v.z * 4.3 + k[2]) + 0.08 * Math.sin(v.x * 7 + v.z * 5 + k[3]);
     v.multiplyScalar(n);
     v.y *= flat;
     v.y -= 0.25 * flat; // sink a bit
@@ -40,7 +41,9 @@ function rockProto(seed: number, detail: number, flat: number): Proto {
     if (ny > 0.5) c.copy(SNOW).multiplyScalar(0.94 + t * 0.06);
     else if (ny > 0.15) c.copy(RIME).lerp(ROCK2, 0.35 + t * 0.3);
     else c.copy(ROCK).lerp(ROCK2, t * 0.6);
-    p.col[i] = c.r; p.col[i + 1] = c.g; p.col[i + 2] = c.b;
+    p.col[i] = c.r;
+    p.col[i + 1] = c.g;
+    p.col[i + 2] = c.b;
   }
   return p;
 }
@@ -50,7 +53,9 @@ function dwarfBirchProto(seed: number): Proto {
   const parts: Part[] = [];
   const twig = C("#4b3a3a");
   for (let i = 0; i < 7; i++) {
-    const a = r() * 6.28, lean = 0.3 + r() * 0.6, h = 0.5 + r() * 0.8;
+    const a = r() * 6.28,
+      lean = 0.3 + r() * 0.6,
+      h = 0.5 + r() * 0.8;
     const top = new THREE.Vector3(Math.cos(a) * lean * h, h, Math.sin(a) * lean * h);
     parts.push({ geo: rod(new THREE.Vector3(0, -0.1, 0), top, 0.018, 3), color: twig });
     const mid = top.clone().multiplyScalar(0.6);
@@ -64,7 +69,12 @@ function juniperProto(seed: number): Proto {
   const r = rng(seed);
   const ph = [r() * 6, r() * 6];
   return new Proto([
-    { geo: deform(sphere(1, 7, 4), (v) => v.set(v.x * (0.9 + 0.15 * Math.sin(v.z * 5 + ph[0])), Math.max(v.y, -0.2) * 0.45, v.z * (0.8 + 0.15 * Math.sin(v.x * 4 + ph[1])))), color: C("#1c2e22") },
+    {
+      geo: deform(sphere(1, 7, 4), (v) =>
+        v.set(v.x * (0.9 + 0.15 * Math.sin(v.z * 5 + ph[0])), Math.max(v.y, -0.2) * 0.45, v.z * (0.8 + 0.15 * Math.sin(v.x * 4 + ph[1]))),
+      ),
+      color: C("#1c2e22"),
+    },
     { geo: deform(sphere(1, 7, 3), (v) => v.set(v.x * 0.75, Math.max(v.y, 0) * 0.28 + 0.2, v.z * 0.65)).translate(0.1, 0.05, 0), color: SNOW },
   ]);
 }
@@ -90,20 +100,25 @@ function snowFenceProto(): Proto {
   parts.push({ geo: box(2.6, 0.08, 0.06, 0, 1.55, 0.07), color: wood }, { geo: box(2.6, 0.08, 0.06, 0, 0.5, 0.07), color: wood });
   parts.push({ geo: box(2.6, 0.06, 0.14, 0, 1.62, 0.07), color: SNOW });
   // lee-side drift
-  parts.push({ geo: deform(sphere(1, 10, 5), (v) => v.set(v.x * 1.5, Math.max(v.y, -0.1) * 0.75, v.z * 2.6 * (v.z > 0 ? 1 : 0.3))).translate(0, 0, 0.3), color: SNOW });
+  parts.push({
+    geo: deform(sphere(1, 10, 5), (v) => v.set(v.x * 1.5, Math.max(v.y, -0.1) * 0.75, v.z * 2.6 * (v.z > 0 ? 1 : 0.3))).translate(0, 0, 0.3),
+    color: SNOW,
+  });
   return new Proto(parts);
 }
 
 function driftProto(seed: number): Proto {
   const r = rng(seed);
   const k = r() * 6;
-  return new Proto([{
-    geo: deform(sphere(1, 12, 5), (v) => {
-      const lee = v.z > 0 ? 1 : 0.45; // long gentle tail on the lee side, steeper windward face
-      v.set(v.x * (1 + 0.15 * Math.sin(v.z * 3 + k)), Math.max(v.y, -0.15), v.z * lee);
-    }),
-    color: SNOW,
-  }]);
+  return new Proto([
+    {
+      geo: deform(sphere(1, 12, 5), (v) => {
+        const lee = v.z > 0 ? 1 : 0.45; // long gentle tail on the lee side, steeper windward face
+        v.set(v.x * (1 + 0.15 * Math.sin(v.z * 3 + k)), Math.max(v.y, -0.15), v.z * lee);
+      }),
+      color: SNOW,
+    },
+  ]);
 }
 
 /** Summit sign texture: one small canvas. */
@@ -136,7 +151,12 @@ function summitSign(): THREE.Mesh {
   return front;
 }
 
-interface NChunk { mesh: THREE.Mesh; cx: number; cz: number; range: number }
+interface NChunk {
+  mesh: THREE.Mesh;
+  cx: number;
+  cz: number;
+  range: number;
+}
 
 export class Nature {
   readonly group = new THREE.Group();
@@ -149,7 +169,13 @@ export class Nature {
   private liftSegs: number[] = [];
   private placed: number[] = []; // x, z, r of big things
 
-  constructor(private hf: Heightfield, private f: WorldFeatures, private q: WorldQueries, forest: Forest, glowU: GlowUniforms) {
+  constructor(
+    private hf: Heightfield,
+    private f: WorldFeatures,
+    private q: WorldQueries,
+    forest: Forest,
+    glowU: GlowUniforms,
+  ) {
     this.group.name = "nature";
     const t0 = performance.now();
     this.near = new Chunked(CHUNK, hf.half);
@@ -168,7 +194,10 @@ export class Nature {
 
     this.material = new THREE.MeshLambertMaterial({ vertexColors: true });
     applyGlow(this.material, glowU, hf.half, { scale: 1 });
-    for (const [set, range, name] of [[this.near, NEAR, "nature-near"], [this.far, FAR, "nature-far"]] as const)
+    for (const [set, range, name] of [
+      [this.near, NEAR, "nature-near"],
+      [this.far, FAR, "nature-far"],
+    ] as const)
       for (const [k, b] of set.map) {
         if (b.empty) continue;
         const mesh = new THREE.Mesh(b.geometry(), this.material);
@@ -188,7 +217,8 @@ export class Nature {
     return this.hf.heightAt(x, z);
   }
   private nearLift(x: number, z: number, d: number): boolean {
-    const s = this.liftSegs, d2 = d * d;
+    const s = this.liftSegs,
+      d2 = d * d;
     for (let i = 0; i < s.length; i += 4) if (distSqToSegment(x, z, s[i], s[i + 1], s[i + 2], s[i + 3]) < d2) return true;
     return false;
   }
@@ -221,8 +251,10 @@ export class Nature {
   private placeCairn([sx, sz]: [number, number]): void {
     let at: [number, number] | null = null;
     for (let k = 0; k < 60 && !at; k++) {
-      const a = k * 2.4, d = k * 1.5;
-      const x = sx + Math.cos(a) * d, z = sz + Math.sin(a) * d;
+      const a = k * 2.4,
+        d = k * 1.5;
+      const x = sx + Math.cos(a) * d,
+        z = sz + Math.sin(a) * d;
       if (this.clear(x, z, 3, true) && !this.q.pisteAt(x, z)) at = [x, z];
     }
     if (!at) return;
@@ -231,11 +263,26 @@ export class Nature {
     const r = rng(531);
     // stacked stones, narrowing towards the top
     for (let layer = 0; layer < 5; layer++) {
-      const n = 7 - layer, rad = 1.3 - layer * 0.25;
+      const n = 7 - layer,
+        rad = 1.3 - layer * 0.25;
       for (let i = 0; i < n; i++) {
         const a = (i / n) * 6.28 + layer;
         const s = 0.45 - layer * 0.05 + r() * 0.1;
-        this.far.at(x, z).add(rockProto(1000 + layer * 10 + i, 0, 0.75), place(x + Math.cos(a) * rad * (layer < 4 ? 1 : 0), g + 0.15 + layer * 0.42, z + Math.sin(a) * rad * (layer < 4 ? 1 : 0), r() * 6, s, s * 0.9, s, this.m));
+        this.far
+          .at(x, z)
+          .add(
+            rockProto(1000 + layer * 10 + i, 0, 0.75),
+            place(
+              x + Math.cos(a) * rad * (layer < 4 ? 1 : 0),
+              g + 0.15 + layer * 0.42,
+              z + Math.sin(a) * rad * (layer < 4 ? 1 : 0),
+              r() * 6,
+              s,
+              s * 0.9,
+              s,
+              this.m,
+            ),
+          );
       }
     }
     this.far.at(x, z).add(new Proto([{ geo: cyl(0.05, 0.06, 2.6, 6, 0, 1.3, 0), color: C("#5a3a22") }]), place(x + 2.2, g, z, 0, 1, 1, 1, this.m));
@@ -253,17 +300,31 @@ export class Nature {
   // peak, a 62 m one nearby; small red lights on top (lit at night by the light material, always on)
   private placeMasts(): void {
     const red: number[] = [];
-    for (const [mx, mz, H, hut] of [[601.3, 652.3, 30, true], [724.1, 277.2, 62, false]] as const) {
-      let x = mx, z = mz;
-      for (let k = 0; k < 40 && (this.q.pisteAt(x, z) || this.q.nearBuilding(x, z, 3)); k++) { x = mx + Math.cos(k * 2.4) * (2 + k); z = mz + Math.sin(k * 2.4) * (2 + k); }
+    for (const [mx, mz, H, hut] of [
+      [601.3, 652.3, 30, true],
+      [724.1, 277.2, 62, false],
+    ] as const) {
+      let x = mx,
+        z = mz;
+      for (let k = 0; k < 40 && (this.q.pisteAt(x, z) || this.q.nearBuilding(x, z, 3)); k++) {
+        x = mx + Math.cos(k * 2.4) * (2 + k);
+        z = mz + Math.sin(k * 2.4) * (2 + k);
+      }
       const g = this.y(x, z);
-      const green = C("#3d6b4a"), parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
-      const w0 = H > 40 ? 1.9 : 1.2, w1 = H > 40 ? 1.0 : 0.9;
-      const leg = (k: number, f: number) => { const a = (k / 3) * Math.PI * 2, w = w0 + (w1 - w0) * f; return new THREE.Vector3(Math.cos(a) * w * 0.58, f * H, Math.sin(a) * w * 0.58); };
+      const green = C("#3d6b4a"),
+        parts: { geo: THREE.BufferGeometry; color: THREE.Color }[] = [];
+      const w0 = H > 40 ? 1.9 : 1.2,
+        w1 = H > 40 ? 1.0 : 0.9;
+      const leg = (k: number, f: number) => {
+        const a = (k / 3) * Math.PI * 2,
+          w = w0 + (w1 - w0) * f;
+        return new THREE.Vector3(Math.cos(a) * w * 0.58, f * H, Math.sin(a) * w * 0.58);
+      };
       for (let k = 0; k < 3; k++) parts.push({ geo: rod(leg(k, 0), leg(k, 1), 0.06, 3), color: green });
       const step = H > 40 ? 2.4 : 1.8;
       for (let y = step; y < H; y += step) {
-        const f0 = (y - step) / H, f1 = y / H;
+        const f0 = (y - step) / H,
+          f1 = y / H;
         for (let k = 0; k < 3; k++) {
           parts.push({ geo: rod(leg(k, f1), leg((k + 1) % 3, f1), 0.025, 3), color: green });
           parts.push({ geo: rod(leg(k, f0), leg((k + 1) % 3, f1), 0.02, 3), color: green });
@@ -278,8 +339,11 @@ export class Nature {
       parts.push({ geo: box(0.05, 4, 0.05, 0, H + 2, 0), color: C("#9aa0a6") });
       // guy wires: three directions, two heights
       for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2 + 0.5, R = H * 0.55;
-        const ax = Math.cos(a) * R, az = Math.sin(a) * R, ay = this.y(x + ax, z + az) - g;
+        const a = (k / 3) * Math.PI * 2 + 0.5,
+          R = H * 0.55;
+        const ax = Math.cos(a) * R,
+          az = Math.sin(a) * R,
+          ay = this.y(x + ax, z + az) - g;
         for (const f of [0.45, 0.85]) parts.push({ geo: rod(new THREE.Vector3(ax, ay, az), leg(k, f), 0.015, 3), color: C("#6b7075") });
         parts.push({ geo: box(0.5, 0.4, 0.5, ax, ay + 0.1, az), color: C("#8a8d90") });
       }
@@ -315,13 +379,16 @@ export class Nature {
     // outcrops: clusters of big rocks
     let outcrops = 0;
     for (let tries = 0; tries < 900 && outcrops < 26; tries++) {
-      const x = sx + (r() - 0.5) * 2200, z = sz + (r() - 0.5) * 2200;
+      const x = sx + (r() - 0.5) * 2200,
+        z = sz + (r() - 0.5) * 2200;
       const e = this.y(x, z);
       if (e < 478 || !this.clear(x, z, 7)) continue;
       const n = 4 + Math.floor(r() * 5);
       for (let i = 0; i < n; i++) {
-        const a = r() * 6.28, d = r() * 4.5;
-        const px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+        const a = r() * 6.28,
+          d = r() * 4.5;
+        const px = x + Math.cos(a) * d,
+          pz = z + Math.sin(a) * d;
         const s = 1.2 + r() * 1.8;
         this.putTilted(this.far, protos[Math.floor(r() * protos.length)], px, pz, r() * 6.28, s, s * (0.6 + r() * 0.5));
         if (s > 1.5) this.q.addCircle(px, pz, s * 0.75);
@@ -333,14 +400,18 @@ export class Nature {
     // scattered boulders, clustered by low-frequency noise
     let n = 0;
     for (let tries = 0; tries < 14000 && n < 900; tries++) {
-      const x = sx + (r() - 0.5) * 2600, z = sz + (r() - 0.5) * 2600;
+      const x = sx + (r() - 0.5) * 2600,
+        z = sz + (r() - 0.5) * 2600;
       const e = this.y(x, z);
       const p = THREE.MathUtils.smoothstep(e, 455, 512) * (0.45 + 0.55 * Math.sin(x / 41) * Math.sin(z / 33));
       if (r() > p) continue;
       const s = 0.25 + r() * r() * 1.6;
       if (!this.clear(x, z, s)) continue;
       this.putTilted(s > 0.8 ? this.far : this.near, protos[Math.floor(r() * protos.length)], x, z, r() * 6.28, s, s * (0.5 + r() * 0.5));
-      if (s > 0.8) { this.q.addCircle(x, z, s * 0.75); this.placed.push(x, z, s); }
+      if (s > 0.8) {
+        this.q.addCircle(x, z, s * 0.75);
+        this.placed.push(x, z, s);
+      }
       n++;
     }
     this.count("boulders", n);
@@ -351,17 +422,21 @@ export class Nature {
     const r = rng(88);
     const proto = snowFenceProto();
     const yaw = Math.atan2(WIND.x, WIND.y); // fence faces the wind; drift forms on its lee (+z local)
-    const ax = Math.cos(yaw), az = -Math.sin(yaw); // local x axis in world
-    let fences = 0, segs = 0;
+    const ax = Math.cos(yaw),
+      az = -Math.sin(yaw); // local x axis in world
+    let fences = 0,
+      segs = 0;
     for (let tries = 0; tries < 400 && fences < 8; tries++) {
-      const x = sx + (r() - 0.5) * 1400, z = sz + (r() - 0.5) * 1400;
+      const x = sx + (r() - 0.5) * 1400,
+        z = sz + (r() - 0.5) * 1400;
       if (this.y(x, z) < 470) continue;
       const len = 6 + Math.floor(r() * 8);
       let ok = true;
       for (let i = 0; i < len && ok; i++) if (!this.clear(x + ax * (i - len / 2) * 2.6, z + az * (i - len / 2) * 2.6, 2)) ok = false;
       if (!ok) continue;
       for (let i = 0; i < len; i++) {
-        const px = x + ax * (i - len / 2) * 2.6, pz = z + az * (i - len / 2) * 2.6;
+        const px = x + ax * (i - len / 2) * 2.6,
+          pz = z + az * (i - len / 2) * 2.6;
         this.far.at(px, pz).add(proto, place(px, this.y(px, pz) - 0.45, pz, yaw, 1, 1, 1, this.m));
       }
       this.q.addBox(x, z, (len * 2.6) / 2, 0.15, yaw);
@@ -379,7 +454,8 @@ export class Nature {
     const yaw = Math.atan2(WIND.x, WIND.y);
     let n = 0;
     for (let tries = 0; tries < 6000 && n < 320; tries++) {
-      const x = sx + (r() - 0.5) * 2800, z = sz + (r() - 0.5) * 2800;
+      const x = sx + (r() - 0.5) * 2800,
+        z = sz + (r() - 0.5) * 2800;
       const e = this.y(x, z);
       if (e < 420 || r() > THREE.MathUtils.smoothstep(e, 420, 490)) continue;
       const L = 2.5 + r() * 5;
@@ -402,9 +478,11 @@ export class Nature {
     const birch = [dwarfBirchProto(1), dwarfBirchProto(2), dwarfBirchProto(3)];
     const jun = [juniperProto(1), juniperProto(2), juniperProto(3)];
     const half = this.hf.half;
-    let nb = 0, nj = 0;
+    let nb = 0,
+      nj = 0;
     for (let tries = 0; tries < 60000 && nb + nj < 4200; tries++) {
-      const x = (r() - 0.5) * 2 * half * 0.95, z = (r() - 0.5) * 2 * half * 0.95;
+      const x = (r() - 0.5) * 2 * half * 0.95,
+        z = (r() - 0.5) * 2 * half * 0.95;
       const e = this.y(x, z);
       const p = Math.exp(-(((e - 455) / 38) ** 2));
       if (r() > p) continue;
@@ -428,9 +506,11 @@ export class Nature {
     const r = rng(222);
     const stumps = [stumpProto(1), stumpProto(2), stumpProto(3)];
     const half = this.hf.half;
-    let ns = 0, nl = 0;
+    let ns = 0,
+      nl = 0;
     for (let tries = 0; tries < 50000 && ns + nl < 4500; tries++) {
-      const x = (r() - 0.5) * 2 * half * 0.95, z = (r() - 0.5) * 2 * half * 0.95;
+      const x = (r() - 0.5) * 2 * half * 0.95,
+        z = (r() - 0.5) * 2 * half * 0.95;
       if (r() > forest.densityAt(x, z) || forest.isBlocked(x, z)) continue;
       if (this.y(x, z) > 470) continue;
       if (r() < 0.68) {
@@ -438,11 +518,14 @@ export class Nature {
         this.near.at(x, z).add(stumps[Math.floor(r() * 3)], place(x, this.y(x, z), z, r() * 6.28, 0.8 + r() * 0.6, 1, 0.8 + r() * 0.6, this.m));
         ns++;
       } else {
-        const L = 4 + r() * 6, a = r() * 6.28;
-        const bx = x + Math.cos(a) * L, bz = z + Math.sin(a) * L;
+        const L = 4 + r() * 6,
+          a = r() * 6.28;
+        const bx = x + Math.cos(a) * L,
+          bz = z + Math.sin(a) * L;
         if (forest.isBlocked(bx, bz) || this.q.pisteAt(x, z) || this.q.pisteAt(bx, bz)) continue;
         const rad = 0.15 + r() * 0.15;
-        const A = new THREE.Vector3(x, this.y(x, z) + rad * 0.4, z), B = new THREE.Vector3(bx, this.y(bx, bz) + rad * 0.3, bz);
+        const A = new THREE.Vector3(x, this.y(x, z) + rad * 0.4, z),
+          B = new THREE.Vector3(bx, this.y(bx, bz) + rad * 0.3, bz);
         const parts: Part[] = [
           { geo: rod(A, B, rad, 6), color: BARK },
           { geo: rod(A.clone().setY(A.y + rad * 0.75), B.clone().setY(B.y + rad * 0.7), rad * 0.8, 5), color: SNOW },

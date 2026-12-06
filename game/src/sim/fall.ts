@@ -63,7 +63,10 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
   let mu = piste ? 0.28 : road ? 0.5 : 0.5;
   let sink = piste ? 0.04 : road ? 0.15 : 0.75; // ploughing through deep snow, per (m/s)
   sink += 2.5 * bankAt(w, p.x, p.z); // (banks) head first into a snowbank: it stops you
-  if (s.ice?.lakeId) { mu = 0.09; sink = 0.02; } // (fight2) lake ice: a body slides a long way
+  if (s.ice?.lakeId) {
+    mu = 0.09;
+    sink = 0.02;
+  } // (fight2) lake ice: a body slides a long way
   mu += 0.38 * clamp((t - 1.2) / 2, 0, 1); // hands and boots dig in
   if (tumbling) mu += 0.15;
   const ny = Math.max(0.2, N.y);
@@ -78,7 +81,8 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
     v = Math.min(nv, 25);
   }
   if (!Number.isFinite(vx + vz)) vx = vz = v = 0;
-  const bx = p.x, bz = p.z;
+  const bx = p.x,
+    bz = p.z;
   p.x += vx * dt;
   p.z += vz * dt;
   POS.x = p.x;
@@ -88,7 +92,8 @@ export function slideBody(s: SimState, w: SimWorld, dt: number, t: number, tumbl
     p.x = POS.x;
     p.z = POS.z;
     // slid into a wall: lose the speed going into it (a little bounce)
-    const nx = p.x - (bx + vx * dt), nz = p.z - (bz + vz * dt);
+    const nx = p.x - (bx + vx * dt),
+      nz = p.z - (bz + vz * dt);
     const nl = Math.hypot(nx, nz);
     if (nl > 1e-6) {
       const into = -(vx * nx + vz * nz) / nl;
@@ -130,10 +135,17 @@ function startFall(s: SimState): FallState {
   }
   const h = v > 0.3 ? Math.atan2(-p.vx, -p.vz) : p.yaw + (back ? Math.PI : 0);
   return {
-    t: 0, sev, phase: 0, pt: 0,
+    t: 0,
+    sev,
+    phase: 0,
+    pt: 0,
     lie: 0.35 + 1.3 * sev + 0.8 * drunk,
     up: 1.0 + 0.8 * sev + 0.5 * drunk + (st.hasSkis ? 0.25 : 0),
-    back, feet, roll: v > 7.5, h, ct: p.crashT,
+    back,
+    feet,
+    roll: v > 7.5,
+    h,
+    ct: p.crashT,
   };
 }
 
@@ -170,7 +182,8 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
         if (Math.hypot(N.x, N.z) > 0.05) {
           const down = Math.atan2(-N.x, -N.z);
           const cur = lieYaw(f.h, f.back, f.feet);
-          const a = down + Math.PI / 2, b = down - Math.PI / 2;
+          const a = down + Math.PI / 2,
+            b = down - Math.PI / 2;
           const da = Math.abs(Math.atan2(Math.sin(a - cur), Math.cos(a - cur)));
           const db = Math.abs(Math.atan2(Math.sin(b - cur), Math.cos(b - cur)));
           f.h = (da < db ? a : b) - (f.feet === f.back ? 0 : Math.PI);

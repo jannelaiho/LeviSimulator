@@ -163,16 +163,25 @@ export class Notifier {
     this.chip = document.createElement("div");
     this.chip.className = "nt-chip";
     this.chip.style.display = "none";
-    addSettingSelect("Phone notifications", [["on", "On"], ["badges", "Badges only"], ["off", "Off"]], () => this.mode, (v) => {
-      this.mode = v as NotifMode;
-      try {
-        localStorage.setItem(MODE_KEY, this.mode);
-      } catch {
-        /* private mode */
-      }
-      if (this.mode === "off") this.clear();
-      else if (this.mode === "badges") this.queue.clear();
-    });
+    addSettingSelect(
+      "Phone notifications",
+      [
+        ["on", "On"],
+        ["badges", "Badges only"],
+        ["off", "Off"],
+      ],
+      () => this.mode,
+      (v) => {
+        this.mode = v as NotifMode;
+        try {
+          localStorage.setItem(MODE_KEY, this.mode);
+        } catch {
+          /* private mode */
+        }
+        if (this.mode === "off") this.clear();
+        else if (this.mode === "badges") this.queue.clear();
+      },
+    );
   }
 
   /** a new arrival */
@@ -315,7 +324,8 @@ export class Notifier {
     if (p.mode === "crashed") return false;
     const b = s.brawl;
     if (b && (b.heat > 0.5 || b.policeComing || b.downT > 0 || b.swing)) return false;
-    if ([...document.querySelectorAll<HTMLElement>(".mg, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none")) return false;
+    if ([...document.querySelectorAll<HTMLElement>(".mg, .so-line")].some((e) => e.offsetParent !== null && getComputedStyle(e).display !== "none"))
+      return false;
     return true;
   }
 
@@ -329,7 +339,8 @@ export class Notifier {
     if (show) {
       const tl = this.o.hudRoot.querySelector(".hud-tl");
       if (tl && this.chip.parentElement !== tl) tl.append(this.chip);
-      const html = [n > 0 ? `Phone <b>${n > 9 ? "9+" : n}</b>` : "", pk > 0 ? `Packs <b class="pk">${pk}</b>` : ""].filter(Boolean).join(" · ") + ` · <kbd>O</kbd>`;
+      const html =
+        [n > 0 ? `Phone <b>${n > 9 ? "9+" : n}</b>` : "", pk > 0 ? `Packs <b class="pk">${pk}</b>` : ""].filter(Boolean).join(" · ") + ` · <kbd>O</kbd>`;
       if (this.chip.innerHTML !== html) this.chip.innerHTML = html;
       this.chip.classList.toggle("cn-pulse", this.packPulse); // the pack nudge's pulse (its keyframes: src/cards/nudge.ts)
     }

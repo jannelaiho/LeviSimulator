@@ -76,7 +76,16 @@ export const WARMER_PRICE = 3;
 
 export function thingsOf(s: SimState): ThingsState {
   const t = ((s as { things?: ThingsState }).things ??= {
-    warmers: 0, logs: 0, fed: {}, lit: {}, grilled: {}, close: 0, singeCd: 0, warmCd: 0, heat: 0, mailN: 0,
+    warmers: 0,
+    logs: 0,
+    fed: {},
+    lit: {},
+    grilled: {},
+    close: 0,
+    singeCd: 0,
+    warmCd: 0,
+    heat: 0,
+    mailN: 0,
     atm: { bank: ATM.BANK_START, debt: 0, wdDay: 0, parentsDay: 0, odDay: 0, eatenDay: 0 },
     jam: null,
   });
@@ -125,7 +134,8 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
     return;
   }
   const hit = heatAt(p.x, p.z, hourOfDay(s), (h) => boostOf(s, h));
-  const near = hit.near, dist = hit.dist;
+  const near = hit.near,
+    dist = hit.dist;
   const heat = hit.heat + (T.warmers > 0 ? 0.35 : 0);
   T.heat = heat;
   if (heat <= 0.02) {
@@ -172,10 +182,10 @@ export function tickThings(s: SimState, w: SimWorld, dt: number): void {
 // ------------------------------------------------------------------ Nosto ATM
 
 const RECEIPT = [
-  "The receipt adds: \"Have you considered NOT buying the €19 burger?\"",
-  "Printed at the bottom: \"Lapland thanks you for your contribution.\"",
+  'The receipt adds: "Have you considered NOT buying the €19 burger?"',
+  'Printed at the bottom: "Lapland thanks you for your contribution."',
   "The receipt is longer than your ski run. Most of it is fees.",
-  "Small print: \"Glögi is not an investment.\"",
+  'Small print: "Glögi is not an investment."',
 ];
 
 function atmDay(s: SimState): { a: AtmState; d: number } {
@@ -191,8 +201,10 @@ export function atmMenu(s: SimState): MenuEntry[] {
   if (a.wdDay !== d && room > 0) out.push({ kind: "action", id: "atm:withdraw", label: `Withdraw €${room} (daily limit, €${ATM.FEE} fee)` });
   else if (a.wdDay === d) out.push({ kind: "action", id: "atm:limit", label: "Withdraw (today's limit is used up)" });
   out.push({ kind: "action", id: "atm:balance", label: "Balance + receipt" });
-  if (a.parentsDay !== d && s.stats.money + a.bank < ATM.PARENTS_BELOW) out.push({ kind: "action", id: "atm:parents", label: `Ask the parents for a transfer (€${ATM.PARENTS})` });
-  if (a.odDay !== d && s.stats.money < 1) out.push({ kind: "action", id: "atm:overdraft", label: `Emergency overdraft: €${ATM.OD_CASH} now, €${ATM.OD_DEBT} later` });
+  if (a.parentsDay !== d && s.stats.money + a.bank < ATM.PARENTS_BELOW)
+    out.push({ kind: "action", id: "atm:parents", label: `Ask the parents for a transfer (€${ATM.PARENTS})` });
+  if (a.odDay !== d && s.stats.money < 1)
+    out.push({ kind: "action", id: "atm:overdraft", label: `Emergency overdraft: €${ATM.OD_CASH} now, €${ATM.OD_DEBT} later` });
   return out;
 }
 
@@ -208,18 +220,25 @@ function payDebt(a: AtmState): number {
 export function atmPick(s: SimState, id: string, name = "Nosto"): boolean {
   const { a, d } = atmDay(s);
   const st = s.stats;
-  if (id === "atm:eaten") return void toast(s, `${name}: "CARD RETAINED. CONTACT YOUR BANK." It is Saturday night in Lapland. Your bank is asleep. Try again tomorrow.`, "bad"), false;
+  if (id === "atm:eaten")
+    return (
+      void toast(s, `${name}: "CARD RETAINED. CONTACT YOUR BANK." It is Saturday night in Lapland. Your bank is asleep. Try again tomorrow.`, "bad"), false
+    );
   // drunk: the machine may keep the card (back tomorrow)
   if ((id === "atm:withdraw" || id === "atm:parents" || id === "atm:overdraft") && st.intox > ATM.EAT_INTOX && rand(s) < ATM.EAT_P) {
     a.eatenDay = d;
-    toast(s, `You type your PIN three times. Three different PINs. ${name} swallows your card with a satisfied click. It'll spit it back out tomorrow.`, "drunk");
+    toast(
+      s,
+      `You type your PIN three times. Three different PINs. ${name} swallows your card with a satisfied click. It'll spit it back out tomorrow.`,
+      "drunk",
+    );
     return false;
   }
   switch (id) {
     case "atm:withdraw": {
-      if (a.wdDay === d) return void toast(s, "Daily limit reached. The machine suggests 'budgeting'. You don't know that word.", "bad"), true;
+      if (a.wdDay === d) return (void toast(s, "Daily limit reached. The machine suggests 'budgeting'. You don't know that word.", "bad"), true);
       const amt = Math.min(ATM.WITHDRAW, Math.max(0, a.bank));
-      if (amt <= 0) return void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true;
+      if (amt <= 0) return (void toast(s, `${name}: INSUFFICIENT FUNDS. Even the machine looks embarrassed.`, "bad"), true);
       a.bank -= amt;
       a.wdDay = d;
       st.money += amt - ATM.FEE;
@@ -233,16 +252,22 @@ export function atmPick(s: SimState, id: string, name = "Nosto"): boolean {
       toast(s, `RECEIPT · Wallet €${Math.floor(st.money)} · Holiday account €${Math.round(a.bank)}${a.debt ? ` · Owed €${a.debt}` : ""}. ${pick(s, RECEIPT)}`);
       return true;
     case "atm:parents": {
-      if (a.parentsDay === d) return void toast(s, "The parents already sent money today. Mum's text: \"AGAIN??\"", "bad"), true;
-      if (st.money + a.bank >= ATM.PARENTS_BELOW) return void toast(s, "You're not broke enough to call home. Yet.", "info"), true;
+      if (a.parentsDay === d) return (void toast(s, 'The parents already sent money today. Mum\'s text: "AGAIN??"', "bad"), true);
+      if (st.money + a.bank >= ATM.PARENTS_BELOW) return (void toast(s, "You're not broke enough to call home. Yet.", "info"), true);
       a.parentsDay = d;
       a.bank += ATM.PARENTS;
       const paid = payDebt(a);
-      toast(s, pick(s, [
-        `Mum sent €${ATM.PARENTS} and a voice message about wearing a hat. It's 4 minutes long.`,
-        `Dad transferred €${ATM.PARENTS}. Reference: "FOOD NOT SHOTS".`,
-        `€${ATM.PARENTS} from the parents. Reference: "Last time (this week)".`,
-      ]) + (paid ? ` €${paid} went straight to the overdraft.` : "") + " It's in the account: withdraw it.", "good");
+      toast(
+        s,
+        pick(s, [
+          `Mum sent €${ATM.PARENTS} and a voice message about wearing a hat. It's 4 minutes long.`,
+          `Dad transferred €${ATM.PARENTS}. Reference: "FOOD NOT SHOTS".`,
+          `€${ATM.PARENTS} from the parents. Reference: "Last time (this week)".`,
+        ]) +
+          (paid ? ` €${paid} went straight to the overdraft.` : "") +
+          " It's in the account: withdraw it.",
+        "good",
+      );
       if (a.wdDay === d && a.bank > 0) {
         // the transfer is for emergencies: let one more withdrawal through today
         a.wdDay = 0;
@@ -250,7 +275,7 @@ export function atmPick(s: SimState, id: string, name = "Nosto"): boolean {
       return true;
     }
     case "atm:overdraft": {
-      if (a.odDay === d || st.money >= 1) return void toast(s, "Overdraft refused. The machine has seen your type before.", "bad"), true;
+      if (a.odDay === d || st.money >= 1) return (void toast(s, "Overdraft refused. The machine has seen your type before.", "bad"), true);
       a.odDay = d;
       a.debt += ATM.OD_DEBT;
       st.money += ATM.OD_CASH;
@@ -293,7 +318,8 @@ export function vendPick(s: SimState, machine: string, id: string): string | nul
   const st = s.stats;
   const t = thingsOf(s);
   if (t.jam?.id === machine) return null;
-  if (st.money < v.price) return void toast(s, `€${v.price}. You have €${Math.floor(st.money)}. The machine blinks "INSERT COINS" at you, judgementally.`, "bad"), null;
+  if (st.money < v.price)
+    return (void toast(s, `€${v.price}. You have €${Math.floor(st.money)}. The machine blinks "INSERT COINS" at you, judgementally.`, "bad"), null);
   if (rand(s) < 0.1) {
     st.money -= v.price;
     t.jam = { id: machine, item: v.item ?? "warmers", price: v.price };
@@ -325,19 +351,27 @@ export function vendThump(s: SimState, machine: string): string | null {
     toast(s, "THUMP. It drops! The machine hums, defeated.", "good");
     return j.item;
   }
-  toast(s, pick(s, ["THUMP. Nothing. A passer-by gives you a slow, sympathetic nod.", "THUMP. The snack wobbles. Hope is a dangerous thing.", "THUMP. Your foot hurts. The munkki does not care."]), "bad");
+  toast(
+    s,
+    pick(s, [
+      "THUMP. Nothing. A passer-by gives you a slow, sympathetic nod.",
+      "THUMP. The snack wobbles. Hope is a dangerous thing.",
+      "THUMP. Your foot hurts. The munkki does not care.",
+    ]),
+    "bad",
+  );
   return null;
 }
 
 // ------------------------------------------------------------------ yard bits
 
 const JUNK = [
-  "Junk mail: a pizza menu, a gym flyer and a letter for \"The Current Resident\". You are not the current resident.",
+  'Junk mail: a pizza menu, a gym flyer and a letter for "The Current Resident". You are not the current resident.',
   "A seed catalogue. In December. At −25 °C. Optimism is Finland's quiet superpower.",
-  "A postcard from Tenerife: \"Wish you were here. It's +24.\" Cruel.",
+  'A postcard from Tenerife: "Wish you were here. It\'s +24." Cruel.',
   "An electricity bill. You put it back very, very gently.",
   "Empty. Except for a single, frozen ladybird. You close the lid with respect.",
-  "A flyer: \"Lost: one reindeer. Answers to Pertti. Does not answer.\"",
+  'A flyer: "Lost: one reindeer. Answers to Pertti. Does not answer."',
 ];
 
 /** Peek into a mailbox: a line; rarely (once per trip) a card pack (the caller hands it out). */
@@ -346,7 +380,7 @@ export function mailPeek(s: SimState, cards: boolean): { pack: boolean } {
   t.mailN++;
   if (cards && !t.mailPack && t.mailN >= 2 && rand(s) < 0.04) {
     t.mailPack = true;
-    toast(s, "Between the flyers: a card pack addressed to \"Whoever finds this\". That's you!", "good");
+    toast(s, 'Between the flyers: a card pack addressed to "Whoever finds this". That\'s you!', "good");
     return { pack: true };
   }
   toast(s, pick(s, JUNK) + (rand(s) < 0.3 ? " (Reading other people's mail. Classy.)" : ""));
@@ -357,22 +391,40 @@ export function mailPeek(s: SimState, cards: boolean): { pack: boolean } {
 export function outhouseBusy(s: SimState, id: string): boolean {
   let h = Math.floor(s.time / 10) * 2654435761;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-  return ((h >>> 0) % 100) < 20;
+  return (h >>> 0) % 100 < 20;
 }
 
 export function outhouseUse(s: SimState, id: string): void {
-  if (outhouseBusy(s, id)) return void toast(s, pick(s, ["\"VARATTU!\" (Occupied!) says a voice from inside. Then a long, cold sigh.", "Locked. From inside, someone is humming the Finnish national anthem. Slowly."]), "bad");
+  if (outhouseBusy(s, id))
+    return void toast(
+      s,
+      pick(s, [
+        '"VARATTU!" (Occupied!) says a voice from inside. Then a long, cold sigh.',
+        "Locked. From inside, someone is humming the Finnish national anthem. Slowly.",
+      ]),
+      "bad",
+    );
   const st = s.stats;
   const b = st.bladder ?? 0;
   st.bladder = 0;
-  toast(s, b > 30
-    ? pick(s, ["You use the outhouse. The seat is −25 °C. You make a sound you didn't know you could make. Relief, though.", "Huussi. Styrofoam seat, frozen solid. Lapland luxury. Much better."])
-    : pick(s, ["You sit in the outhouse for a bit. Nothing to do here, but it's out of the wind. Very peaceful. Very cold.", "A moment of quiet in the huussi. Someone has left a 1997 Seura magazine. You read about a royal wedding."]), b > 30 ? "good" : "info");
+  toast(
+    s,
+    b > 30
+      ? pick(s, [
+          "You use the outhouse. The seat is −25 °C. You make a sound you didn't know you could make. Relief, though.",
+          "Huussi. Styrofoam seat, frozen solid. Lapland luxury. Much better.",
+        ])
+      : pick(s, [
+          "You sit in the outhouse for a bit. Nothing to do here, but it's out of the wind. Very peaceful. Very cold.",
+          "A moment of quiet in the huussi. Someone has left a 1997 Seura magazine. You read about a royal wedding.",
+        ]),
+    b > 30 ? "good" : "info",
+  );
 }
 
 export function takeLog(s: SimState): boolean {
   const t = thingsOf(s);
-  if (t.logs >= 1) return void toast(s, "One log at a time. Your arms are not a forklift."), false;
+  if (t.logs >= 1) return (void toast(s, "One log at a time. Your arms are not a forklift."), false);
   t.logs = 1;
   toast(s, "You take a birch log from the pile. It's heavier than it looks. (E at a fire: throw it on.)", "good");
   return true;
@@ -383,7 +435,14 @@ export function feedFire(s: SimState, h: HeatSource): void {
   if (!t.logs) return;
   t.logs = 0;
   t.fed[h.id] = s.time + LOG_MIN;
-  toast(s, pick(s, ["You throw the log on. The fire roars up, sparks everywhere. Everyone moves one step back, then two steps closer.", "Log on! The fire crackles its approval. Instant campfire hero."]), "good");
+  toast(
+    s,
+    pick(s, [
+      "You throw the log on. The fire roars up, sparks everywhere. Everyone moves one step back, then two steps closer.",
+      "Log on! The fire crackles its approval. Instant campfire hero.",
+    ]),
+    "good",
+  );
 }
 
 export function lightGrill(s: SimState, h: HeatSource): void {

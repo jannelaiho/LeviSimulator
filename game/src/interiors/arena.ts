@@ -11,14 +11,17 @@ export const STAGE_H = 1.1;
 
 export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
-  const W = 26, D = 20, h = 7.5;
+  const W = 26,
+    D = 20,
+    h = 7.5;
   l.room("Areena", -W / 2, -D / 2, W / 2, D / 2, h, "#1a1618", "#241c24", "#0b090b");
   const doorX = -W / 2 + 4;
   exitDoor(l, doorX, D, 2.0, "#202020");
   l.prop("neon", doorX, D / 2 - 0.07, { y: 3.0, s: "EXIT → SNOW", c: "#36ff7a", w: 1.8, h: 0.4, yaw: 0 });
 
   // --- stage (north wall), solid so nobody climbs up (except crowd-surfers, briefly)
-  const sz0 = -D / 2, sz1 = -D / 2 + 5;
+  const sz0 = -D / 2,
+    sz1 = -D / 2 + 5;
   l.prop("stage", 0, (sz0 + sz1) / 2, { w: 16, d: sz1 - sz0, h: STAGE_H });
   l.solid(0, (sz0 + sz1) / 2, 16, sz1 - sz0);
   l.prop("ledWall", 0, -D / 2 + 0.06, { y: STAGE_H + 0.4, w: 14, h: 4.6 });
@@ -53,7 +56,9 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   }
 
   // --- long bar on the east wall
-  const bx = W / 2 - 2.0, bz0 = -3.5, bz1 = D / 2 - 2.5;
+  const bx = W / 2 - 2.0,
+    bz0 = -3.5,
+    bz1 = D / 2 - 2.5;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.7, h: 1.1, yaw: FACE.west, c: "#2a2026", c2: "#ffd23a" });
   l.solid(bx, (bz0 + bz1) / 2, 0.75, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
@@ -63,11 +68,13 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.point("bar", bx - 0.9, (bz0 + bz1) / 2, (bz1 - bz0) / 2, "Order at the bar");
   l.spot(W / 2 - 1.1, (bz0 + bz1) / 2, FACE.east, "staff", 0, "bartender", { outfit: "staff" });
   l.spot(W / 2 - 1.1, bz0 + 1.5, FACE.east, "staff", 0.4, "bartender", { outfit: "staff" });
-  for (let i = 0; i < 6; i++) l.spot(bx - 0.8, bz0 + 0.8 + i * 1.6, FACE.west, i % 2 ? "drink" : "talk", 0.15 + i * 0.12, "clubber", { outfit: r.chance(0.5) ? "street" : "ski" });
+  for (let i = 0; i < 6; i++)
+    l.spot(bx - 0.8, bz0 + 0.8 + i * 1.6, FACE.west, i % 2 ? "drink" : "talk", 0.15 + i * 0.12, "clubber", { outfit: r.chance(0.5) ? "street" : "ski" });
 
   // --- high tables at the back
   for (let i = 0; i < 4; i++) {
-    const x = -7 + i * 3.6, z = D / 2 - 3.2;
+    const x = -7 + i * 3.6,
+      z = D / 2 - 3.2;
     l.prop("highTable", x, z, {});
     l.solid(x, z, 0.6, 0.6);
     l.spot(x + 0.5, z + 0.2, PI * 0.5 + 0.3, "drink", 0.25 + i * 0.15, "clubber", { outfit: "ski" });
@@ -79,10 +86,17 @@ export function arena(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   l.light(4, 5.5, -5, "#2fd6ff", 14, 22, "disco");
   l.light(0, 5, 2, "#ffb060", 10, 24, "pulse");
   l.light(bx - 1, 3.2, (bz0 + bz1) / 2, "#ffd8a0", 6, 12);
-  return l.build("club", inp.id, inp.name, "A hall the size of a hangar. A stage, a light rig, two hundred people in ski boots and a smell of wet wool and beer.", seed, {
-    hemi: { sky: "#8a6c9a", ground: "#2a1c24", i: 0.95 },
-    background: "#050304",
-    spawn: { x: doorX, z: D / 2 - 2.2, yaw: 0 },
-    music: "arena",
-  });
+  return l.build(
+    "club",
+    inp.id,
+    inp.name,
+    "A hall the size of a hangar. A stage, a light rig, two hundred people in ski boots and a smell of wet wool and beer.",
+    seed,
+    {
+      hemi: { sky: "#8a6c9a", ground: "#2a1c24", i: 0.95 },
+      background: "#050304",
+      spawn: { x: doorX, z: D / 2 - 2.2, yaw: 0 },
+      music: "arena",
+    },
+  );
 }

@@ -49,27 +49,60 @@ export interface Launch {
   rocket?: boolean;
 }
 
-interface Shell { x: number; y: number; z: number; vx: number; vy: number; vz: number; fuse: number; age: number; l: Launch; c1: [number, number, number]; c2: [number, number, number] }
+interface Shell {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  fuse: number;
+  age: number;
+  l: Launch;
+  c1: [number, number, number];
+  c2: [number, number, number];
+}
 
 const MAXS = { high: 9000, medium: 5000, low: 2200 };
 /** Burst log for tests / the report: flash time and the sound delay at the camera. */
-export interface BurstLog { t: number; x: number; y: number; z: number; dist: number; delay: number; kind: BurstKind }
+export interface BurstLog {
+  t: number;
+  x: number;
+  y: number;
+  z: number;
+  dist: number;
+  delay: number;
+  kind: BurstKind;
+}
 
 export class FireworksShow {
   readonly group = new THREE.Group();
   private n: number;
   // star / spark pool (SoA)
-  private px: Float32Array; private py: Float32Array; private pz: Float32Array;
-  private vx: Float32Array; private vy: Float32Array; private vz: Float32Array;
-  private age: Float32Array; private life: Float32Array; private drag: Float32Array;
-  private cr: Float32Array; private cg: Float32Array; private cb: Float32Array;
-  private sz: Float32Array; private fl: Uint8Array; private bright: Float32Array;
+  private px: Float32Array;
+  private py: Float32Array;
+  private pz: Float32Array;
+  private vx: Float32Array;
+  private vy: Float32Array;
+  private vz: Float32Array;
+  private age: Float32Array;
+  private life: Float32Array;
+  private drag: Float32Array;
+  private cr: Float32Array;
+  private cg: Float32Array;
+  private cb: Float32Array;
+  private sz: Float32Array;
+  private fl: Uint8Array;
+  private bright: Float32Array;
   private live = 0;
   private shells: Shell[] = [];
   private pts: THREE.Points;
   private lines: THREE.LineSegments;
-  private pPos: Float32Array; private pCol: Float32Array; private pSize: Float32Array;
-  private lPos: Float32Array; private lCol: Float32Array;
+  private pPos: Float32Array;
+  private pCol: Float32Array;
+  private pSize: Float32Array;
+  private lPos: Float32Array;
+  private lCol: Float32Array;
   private mat: THREE.ShaderMaterial;
   private lights: THREE.PointLight[] = [];
   private lightE: number[] = [];
@@ -80,11 +113,26 @@ export class FireworksShow {
   readonly log: BurstLog[] = [];
   private _c = new THREE.Color();
 
-  constructor(private heightAt: (x: number, z: number) => number, withLights: boolean) {
+  constructor(
+    private heightAt: (x: number, z: number) => number,
+    withLights: boolean,
+  ) {
     const n = (this.n = MAXS[quality.tier]);
     const f = () => new Float32Array(n);
-    this.px = f(); this.py = f(); this.pz = f(); this.vx = f(); this.vy = f(); this.vz = f();
-    this.age = f(); this.life = f(); this.drag = f(); this.cr = f(); this.cg = f(); this.cb = f(); this.sz = f(); this.bright = f();
+    this.px = f();
+    this.py = f();
+    this.pz = f();
+    this.vx = f();
+    this.vy = f();
+    this.vz = f();
+    this.age = f();
+    this.life = f();
+    this.drag = f();
+    this.cr = f();
+    this.cg = f();
+    this.cb = f();
+    this.sz = f();
+    this.bright = f();
     this.fl = new Uint8Array(n);
     this.pPos = new Float32Array(n * 3);
     this.pCol = new Float32Array(n * 3);
@@ -125,7 +173,10 @@ export class FireworksShow {
     const lg = new THREE.BufferGeometry();
     lg.setAttribute("position", new THREE.BufferAttribute(this.lPos, 3).setUsage(THREE.DynamicDrawUsage));
     lg.setAttribute("color", new THREE.BufferAttribute(this.lCol, 3).setUsage(THREE.DynamicDrawUsage));
-    this.lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    this.lines = new THREE.LineSegments(
+      lg,
+      new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }),
+    );
     this.lines.frustumCulled = false;
     this.lines.renderOrder = 30;
     this.group.add(this.lines, this.pts);
@@ -146,14 +197,37 @@ export class FireworksShow {
     return this.live + this.shells.length;
   }
 
-  private spawn(x: number, y: number, z: number, vx: number, vy: number, vz: number, life: number, drag: number, c: [number, number, number], size: number, flags: number, bright = 1): number {
+  private spawn(
+    x: number,
+    y: number,
+    z: number,
+    vx: number,
+    vy: number,
+    vz: number,
+    life: number,
+    drag: number,
+    c: [number, number, number],
+    size: number,
+    flags: number,
+    bright = 1,
+  ): number {
     if (this.live >= this.n) return -1;
     const i = this.live++;
-    this.px[i] = x; this.py[i] = y; this.pz[i] = z;
-    this.vx[i] = vx; this.vy[i] = vy; this.vz[i] = vz;
-    this.age[i] = 0; this.life[i] = life; this.drag[i] = drag;
-    this.cr[i] = c[0]; this.cg[i] = c[1]; this.cb[i] = c[2];
-    this.sz[i] = size; this.fl[i] = flags; this.bright[i] = bright;
+    this.px[i] = x;
+    this.py[i] = y;
+    this.pz[i] = z;
+    this.vx[i] = vx;
+    this.vy[i] = vy;
+    this.vz[i] = vz;
+    this.age[i] = 0;
+    this.life[i] = life;
+    this.drag[i] = drag;
+    this.cr[i] = c[0];
+    this.cg[i] = c[1];
+    this.cb[i] = c[2];
+    this.sz[i] = size;
+    this.fl[i] = flags;
+    this.bright[i] = bright;
     return i;
   }
 
@@ -162,10 +236,23 @@ export class FireworksShow {
     const r = (k: number) => hash01(l.seed, k, 0xf1e);
     const y0 = this.heightAt(l.x, l.z) + 0.5;
     const v0 = l.rocket ? 48 + 10 * r(1) : 84 + 6 * l.size + 6 * r(1);
-    const tilt = (r(2) - 0.5) * 0.12, az = r(3) * Math.PI * 2;
+    const tilt = (r(2) - 0.5) * 0.12,
+      az = r(3) * Math.PI * 2;
     const c1 = COLS[Math.floor(r(4) * COLS.length)];
     const c2 = r(5) < 0.35 ? COLS[Math.floor(r(6) * COLS.length)] : c1;
-    const sh: Shell = { x: l.x, y: y0, z: l.z, vx: Math.sin(tilt) * Math.cos(az) * v0, vy: Math.cos(tilt) * v0, vz: Math.sin(tilt) * Math.sin(az) * v0, fuse: l.rocket ? 2.2 + 0.4 * r(7) : 4.1 + 0.5 * r(7) + 0.15 * l.size, age: 0, l, c1, c2 };
+    const sh: Shell = {
+      x: l.x,
+      y: y0,
+      z: l.z,
+      vx: Math.sin(tilt) * Math.cos(az) * v0,
+      vy: Math.cos(tilt) * v0,
+      vz: Math.sin(tilt) * Math.sin(az) * v0,
+      fuse: l.rocket ? 2.2 + 0.4 * r(7) : 4.1 + 0.5 * r(7) + 0.15 * l.size,
+      age: 0,
+      l,
+      c1,
+      c2,
+    };
     this.shells.push(sh);
     const d = Math.hypot(l.x - cam.x, y0 - cam.y, l.z - cam.z);
     if (late < 0.5 && d < 2500) {
@@ -187,10 +274,26 @@ export class FireworksShow {
     s.vx -= k * v * s.vx * dt;
     s.vy -= (G + k * v * s.vy) * dt;
     s.vz -= k * v * s.vz * dt;
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    s.x += s.vx * dt;
+    s.y += s.vy * dt;
+    s.z += s.vz * dt;
     s.age += dt;
     // the tail: a few dim gold sparks per frame
-    if (this.live < this.n * 0.9 && Math.random() < (quality.tier === "low" ? 0.4 : 1)) this.spawn(s.x, s.y, s.z, s.vx * 0.15 + (Math.random() - 0.5) * 3, s.vy * 0.15, s.vz * 0.15 + (Math.random() - 0.5) * 3, 0.5 + Math.random() * 0.4, 0.4, GOLD, 0.7, 2, 0.6);
+    if (this.live < this.n * 0.9 && Math.random() < (quality.tier === "low" ? 0.4 : 1))
+      this.spawn(
+        s.x,
+        s.y,
+        s.z,
+        s.vx * 0.15 + (Math.random() - 0.5) * 3,
+        s.vy * 0.15,
+        s.vz * 0.15 + (Math.random() - 0.5) * 3,
+        0.5 + Math.random() * 0.4,
+        0.4,
+        GOLD,
+        0.7,
+        2,
+        0.6,
+      );
     if (s.age >= s.fuse || s.vy < 2) {
       this.burst(s, cam, quiet);
       return false;
@@ -205,13 +308,18 @@ export class FireworksShow {
     const r = (k: number) => hash01(l.seed, 20 + k, 0xb0);
     const tierK = quality.tier === "low" ? 0.45 : quality.tier === "medium" ? 0.75 : 1;
     const size = l.rocket ? 0 : l.size;
-    let n = Math.round((l.kind === "palm" ? 9 : l.kind === "crossette" ? 18 : l.kind === "small" ? 40 : l.kind === "willow" ? 85 : l.kind === "ring" ? 72 : 110 + 25 * size) * tierK);
+    let n = Math.round(
+      (l.kind === "palm" ? 9 : l.kind === "crossette" ? 18 : l.kind === "small" ? 40 : l.kind === "willow" ? 85 : l.kind === "ring" ? 72 : 110 + 25 * size) *
+        tierK,
+    );
     if (l.kind === "palm" || l.kind === "crossette") n = Math.max(n, l.kind === "palm" ? 7 : 12);
     const v0 = l.kind === "small" ? 32 : l.kind === "willow" ? 48 : l.kind === "palm" ? 42 : 52 + 8 * size;
     const drag = l.kind === "willow" ? 0.075 : l.kind === "palm" ? 0.02 : 0.032;
     const life = l.kind === "willow" ? 4.2 : l.kind === "palm" ? 2.6 : l.kind === "strobe" ? 2.2 : l.kind === "small" ? 1.3 : 1.9;
     // ring plane normal
-    const nx = r(1) - 0.5, ny = 0.6 + r(2), nz = r(3) - 0.5;
+    const nx = r(1) - 0.5,
+      ny = 0.6 + r(2),
+      nz = r(3) - 0.5;
     const nl = Math.hypot(nx, ny, nz);
     const flags = l.kind === "willow" || l.kind === "palm" ? 1 : l.kind === "chrys" ? 1 : l.kind === "strobe" ? 4 : l.kind === "crossette" ? 8 : 0;
     for (let j = 0; j < n; j++) {
@@ -220,20 +328,47 @@ export class FireworksShow {
       if (l.kind === "ring") {
         const a = (j / n) * Math.PI * 2;
         // two vectors in the plane
-        const ux = 1, uy = 0, uz = 0;
-        let ax = uy * (nz / nl) - uz * (ny / nl), ay = uz * (nx / nl) - ux * (nz / nl), az = ux * (ny / nl) - uy * (nx / nl);
+        const ux = 1,
+          uy = 0,
+          uz = 0;
+        let ax = uy * (nz / nl) - uz * (ny / nl),
+          ay = uz * (nx / nl) - ux * (nz / nl),
+          az = ux * (ny / nl) - uy * (nx / nl);
         const al = Math.hypot(ax, ay, az) || 1;
-        ax /= al; ay /= al; az /= al;
-        const bx = (ny / nl) * az - (nz / nl) * ay, by = (nz / nl) * ax - (nx / nl) * az, bz = (nx / nl) * ay - (ny / nl) * ax;
-        dx = Math.cos(a) * ax + Math.sin(a) * bx; dy = Math.cos(a) * ay + Math.sin(a) * by; dz = Math.cos(a) * az + Math.sin(a) * bz;
+        ax /= al;
+        ay /= al;
+        az /= al;
+        const bx = (ny / nl) * az - (nz / nl) * ay,
+          by = (nz / nl) * ax - (nx / nl) * az,
+          bz = (nx / nl) * ay - (ny / nl) * ax;
+        dx = Math.cos(a) * ax + Math.sin(a) * bx;
+        dy = Math.cos(a) * ay + Math.sin(a) * by;
+        dz = Math.cos(a) * az + Math.sin(a) * bz;
       } else {
-        const y = 1 - (2 * (j + 0.5)) / n, rr = Math.sqrt(1 - y * y), th = j * 2.39996 + r(4) * 6.28;
-        dx = rr * Math.cos(th) + (Math.random() - 0.5) * 0.12; dy = y + (Math.random() - 0.5) * 0.12; dz = rr * Math.sin(th) + (Math.random() - 0.5) * 0.12;
+        const y = 1 - (2 * (j + 0.5)) / n,
+          rr = Math.sqrt(1 - y * y),
+          th = j * 2.39996 + r(4) * 6.28;
+        dx = rr * Math.cos(th) + (Math.random() - 0.5) * 0.12;
+        dy = y + (Math.random() - 0.5) * 0.12;
+        dz = rr * Math.sin(th) + (Math.random() - 0.5) * 0.12;
       }
       const sp = v0 * (0.9 + Math.random() * 0.2);
       const c = j % 2 ? s.c1 : s.c2;
       const col = l.kind === "willow" || l.kind === "palm" ? GOLD : c;
-      this.spawn(s.x, s.y, s.z, s.vx * 0.3 + dx * sp, s.vy * 0.3 + dy * sp, s.vz * 0.3 + dz * sp, life * (0.85 + Math.random() * 0.3), drag, col, l.kind === "palm" ? 3.6 : l.kind === "small" ? 1.8 : 2.5, flags, l.kind === "willow" ? 0.8 : 1.4);
+      this.spawn(
+        s.x,
+        s.y,
+        s.z,
+        s.vx * 0.3 + dx * sp,
+        s.vy * 0.3 + dy * sp,
+        s.vz * 0.3 + dz * sp,
+        life * (0.85 + Math.random() * 0.3),
+        drag,
+        col,
+        l.kind === "palm" ? 3.6 : l.kind === "small" ? 1.8 : 2.5,
+        flags,
+        l.kind === "willow" ? 0.8 : 1.4,
+      );
     }
     // the flash: a big short-lived glow at the burst centre
     this.spawn(s.x, s.y, s.z, 0, 0, 0, 0.22, 0, [1, 0.95, 0.85], 34 + 14 * size, 16, 3);
@@ -255,8 +390,21 @@ export class FireworksShow {
     this.log.push({ t: performance.now(), x: s.x, y: s.y, z: s.z, dist: d, delay, kind: l.kind });
     if (this.log.length > 60) this.log.shift();
     if (!quiet && d < 4000) {
-      audio.play("fwBoom", { x: s.x, y: s.y, z: s.z }, { delay, variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)), gain: l.rocket ? 0.6 : 1.1, ref: l.rocket ? 60 : 180, reverb: 0.7, bus: "amb", pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9) });
-      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5)) audio.play("fwCrackle", { x: s.x, y: s.y - 20, z: s.z }, { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb" });
+      audio.play(
+        "fwBoom",
+        { x: s.x, y: s.y, z: s.z },
+        {
+          delay,
+          variant: l.rocket ? 0 : Math.min(2, size + (l.kind === "willow" ? 0 : 1)),
+          gain: l.rocket ? 0.6 : 1.1,
+          ref: l.rocket ? 60 : 180,
+          reverb: 0.7,
+          bus: "amb",
+          pitch: l.rocket ? 1.4 : 0.9 + 0.2 * r(9),
+        },
+      );
+      if (l.kind === "strobe" || l.kind === "chrys" || (l.kind === "willow" && r(10) < 0.5))
+        audio.play("fwCrackle", { x: s.x, y: s.y - 20, z: s.z }, { delay: delay + 0.9, gain: 0.8, ref: 120, reverb: 0.5, bus: "amb" });
     }
   }
 
@@ -278,12 +426,30 @@ export class FireworksShow {
       if (k > 0) {
         const v = Math.hypot(this.vx[i], this.vy[i], this.vz[i]);
         const f = 1 / (1 + k * v * dt);
-        this.vx[i] *= f; this.vy[i] *= f; this.vz[i] *= f;
+        this.vx[i] *= f;
+        this.vy[i] *= f;
+        this.vz[i] *= f;
         this.vy[i] -= G * dt;
       }
-      this.px[i] += this.vx[i] * dt; this.py[i] += this.vy[i] * dt; this.pz[i] += this.vz[i] * dt;
+      this.px[i] += this.vx[i] * dt;
+      this.py[i] += this.vy[i] * dt;
+      this.pz[i] += this.vz[i] * dt;
       // trailing stars shed glitter
-      if (this.fl[i] & 1 && this.live < this.n * 0.8 && Math.random() < (quality.tier === "high" ? 0.55 : 0.25) * (1 - this.live / this.n)) this.spawn(this.px[i], this.py[i], this.pz[i], (Math.random() - 0.5) * 1.5, -0.5, (Math.random() - 0.5) * 1.5, 0.6 + Math.random() * 0.8, 0.5, GOLD, 0.55, 2, 0.45);
+      if (this.fl[i] & 1 && this.live < this.n * 0.8 && Math.random() < (quality.tier === "high" ? 0.55 : 0.25) * (1 - this.live / this.n))
+        this.spawn(
+          this.px[i],
+          this.py[i],
+          this.pz[i],
+          (Math.random() - 0.5) * 1.5,
+          -0.5,
+          (Math.random() - 0.5) * 1.5,
+          0.6 + Math.random() * 0.8,
+          0.5,
+          GOLD,
+          0.55,
+          2,
+          0.45,
+        );
     }
     void n0;
     this.write(cam, viewportH);
@@ -309,11 +475,21 @@ export class FireworksShow {
   private kill(i: number): void {
     const j = --this.live;
     if (i === j) return;
-    this.px[i] = this.px[j]; this.py[i] = this.py[j]; this.pz[i] = this.pz[j];
-    this.vx[i] = this.vx[j]; this.vy[i] = this.vy[j]; this.vz[i] = this.vz[j];
-    this.age[i] = this.age[j]; this.life[i] = this.life[j]; this.drag[i] = this.drag[j];
-    this.cr[i] = this.cr[j]; this.cg[i] = this.cg[j]; this.cb[i] = this.cb[j];
-    this.sz[i] = this.sz[j]; this.fl[i] = this.fl[j]; this.bright[i] = this.bright[j];
+    this.px[i] = this.px[j];
+    this.py[i] = this.py[j];
+    this.pz[i] = this.pz[j];
+    this.vx[i] = this.vx[j];
+    this.vy[i] = this.vy[j];
+    this.vz[i] = this.vz[j];
+    this.age[i] = this.age[j];
+    this.life[i] = this.life[j];
+    this.drag[i] = this.drag[j];
+    this.cr[i] = this.cr[j];
+    this.cg[i] = this.cg[j];
+    this.cb[i] = this.cb[j];
+    this.sz[i] = this.sz[j];
+    this.fl[i] = this.fl[j];
+    this.bright[i] = this.bright[j];
   }
 
   private write(cam: THREE.Camera, viewportH: number): void {
@@ -330,17 +506,31 @@ export class FireworksShow {
       else if (t > 0.75 && (i & 3) === 0) b *= 0.6 + 0.4 * Math.sin(this.age[i] * 50 + i);
       // a hot white core that cools into the emitter's colour
       const hot = Math.max(0, 1 - this.age[i] * 3);
-      const r = (this.cr[i] + (1 - this.cr[i]) * hot) * b, g = (this.cg[i] + (1 - this.cg[i]) * hot) * b, bl = (this.cb[i] + (1 - this.cb[i]) * hot) * b;
-      this.pPos[i * 3] = this.px[i]; this.pPos[i * 3 + 1] = this.py[i]; this.pPos[i * 3 + 2] = this.pz[i];
-      this.pCol[i * 3] = r * 4.5; this.pCol[i * 3 + 1] = g * 4.5; this.pCol[i * 3 + 2] = bl * 4.5; // HDR: blooms on medium / high
+      const r = (this.cr[i] + (1 - this.cr[i]) * hot) * b,
+        g = (this.cg[i] + (1 - this.cg[i]) * hot) * b,
+        bl = (this.cb[i] + (1 - this.cb[i]) * hot) * b;
+      this.pPos[i * 3] = this.px[i];
+      this.pPos[i * 3 + 1] = this.py[i];
+      this.pPos[i * 3 + 2] = this.pz[i];
+      this.pCol[i * 3] = r * 4.5;
+      this.pCol[i * 3 + 1] = g * 4.5;
+      this.pCol[i * 3 + 2] = bl * 4.5; // HDR: blooms on medium / high
       this.pSize[i] = this.sz[i];
       if (lines && !(this.fl[i] & 16) && !(this.fl[i] & 2)) {
         const st = this.fl[i] & 1 ? 0.16 : 0.07; // shutter: trails look longer
         const o = L * 6;
-        this.lPos[o] = this.px[i]; this.lPos[o + 1] = this.py[i]; this.lPos[o + 2] = this.pz[i];
-        this.lPos[o + 3] = this.px[i] - this.vx[i] * st; this.lPos[o + 4] = this.py[i] - this.vy[i] * st; this.lPos[o + 5] = this.pz[i] - this.vz[i] * st;
-        this.lCol[o] = r * 2.6; this.lCol[o + 1] = g * 2.6; this.lCol[o + 2] = bl * 2.6;
-        this.lCol[o + 3] = 0; this.lCol[o + 4] = 0; this.lCol[o + 5] = 0;
+        this.lPos[o] = this.px[i];
+        this.lPos[o + 1] = this.py[i];
+        this.lPos[o + 2] = this.pz[i];
+        this.lPos[o + 3] = this.px[i] - this.vx[i] * st;
+        this.lPos[o + 4] = this.py[i] - this.vy[i] * st;
+        this.lPos[o + 5] = this.pz[i] - this.vz[i] * st;
+        this.lCol[o] = r * 2.6;
+        this.lCol[o + 1] = g * 2.6;
+        this.lCol[o + 2] = bl * 2.6;
+        this.lCol[o + 3] = 0;
+        this.lCol[o + 4] = 0;
+        this.lCol[o + 5] = 0;
         L++;
       }
     }
@@ -392,7 +582,8 @@ export function midnightShow(day: number, S: ShowSites, big = false): Launch[] {
   for (let j = -150; j < 200; j++) {
     const p = j < -30 ? 0.12 : j < 0 ? 0.22 : j < 40 ? 0.45 : 0.18 * Math.exp(-(j - 40) / 120);
     if (h(j, 1) < p) {
-      const a = h(j, 2) * Math.PI * 2, r = vr * Math.sqrt(h(j, 3));
+      const a = h(j, 2) * Math.PI * 2,
+        r = vr * Math.sqrt(h(j, 3));
       out.push({ t: T0 + j + h(j, 4), x: vx + Math.cos(a) * r, z: vz + Math.sin(a) * r, kind: "small", size: 0, seed: day * 100003 + j + 7000, rocket: true });
     }
   }

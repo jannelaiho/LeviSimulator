@@ -106,7 +106,13 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
       const g = (c.guns ??= {});
       const had = g.flaregun !== undefined;
       g.flaregun = (g.flaregun ?? 0) + 1;
-      toast(s, had ? "A spare flare, still sealed. +1 flare." : "An orange flare pistol with one flare, left in a rescue box. Draw it from the equipment wheel (hold I). One shot: make it count.", "good");
+      toast(
+        s,
+        had
+          ? "A spare flare, still sealed. +1 flare."
+          : "An orange flare pistol with one flare, left in a rescue box. Draw it from the equipment wheel (hold I). One shot: make it count.",
+        "good",
+      );
       return;
     }
     case "unground": {
@@ -130,7 +136,16 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
       L.pocket.splice(cmd.i, 1);
       const o = WALLET_OWNERS[it.owner ?? 0];
       const reward = 10 + Math.floor(s.time % 7) * 2;
-      applyCrimeCommand(s, { a: "gain", amount: reward, text: `${o.name} the ${o.label} nearly cries. "Kiitos! Kiitos!" They press €${reward} finder's fee into your hand. The village hears about it. (Less heat.)`, kind: "good" }, w);
+      applyCrimeCommand(
+        s,
+        {
+          a: "gain",
+          amount: reward,
+          text: `${o.name} the ${o.label} nearly cries. "Kiitos! Kiitos!" They press €${reward} finder's fee into your hand. The village hears about it. (Less heat.)`,
+          kind: "good",
+        },
+        w,
+      );
       addHeat(s, -15);
       st.fun += 2;
       return;
@@ -149,7 +164,11 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 30);
           st.intox = clamp(st.intox - 8, 0, 100);
           noteHand(s, "drink", "thermos");
-          toast(s, `A cup of thermos coffee, black as polar night. Warm all the way down, and the world wobbles a little less.${it.n > 1 ? " One cup left." : " The thermos is empty."}`, "good");
+          toast(
+            s,
+            `A cup of thermos coffee, black as polar night. Warm all the way down, and the world wobbles a little less.${it.n > 1 ? " One cup left." : " The thermos is empty."}`,
+            "good",
+          );
           spend();
           return;
         case "sausage":
@@ -173,14 +192,29 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
           if (s.coat) s.coat.chill = Math.max(0, s.coat.chill - 45);
           const cold = wx.kind === "cold";
           wx.battery = Math.min(100, wx.battery + (cold ? 30 : 10)); // a warmer taped to the phone
-          toast(s, `You crack a hand warmer: one in your mitten, one taped to your phone.${cold ? " In this cold snap the battery perks right up." : ""}${it.n > 1 ? " One left." : ""}`, "good");
+          toast(
+            s,
+            `You crack a hand warmer: one in your mitten, one taped to your phone.${cold ? " In this cold snap the battery perks right up." : ""}${it.n > 1 ? " One left." : ""}`,
+            "good",
+          );
           spend();
           return;
         }
         case "wallet": {
           const amt = 20 + Math.floor((s.time * 7.3) % 41);
           spend();
-          applyCrimeCommand(s, { a: "gain", amount: amt, crime: true, heat: 6, reason: "keeping a lost wallet", text: `You pocket the €${amt} and drop the wallet in a bin. Somewhere, ${WALLET_OWNERS[it.owner ?? 0].name} is retracing their steps.` }, w);
+          applyCrimeCommand(
+            s,
+            {
+              a: "gain",
+              amount: amt,
+              crime: true,
+              heat: 6,
+              reason: "keeping a lost wallet",
+              text: `You pocket the €${amt} and drop the wallet in a bin. Somewhere, ${WALLET_OWNERS[it.owner ?? 0].name} is retracing their steps.`,
+            },
+            w,
+          );
           return;
         }
         case "skipass":
@@ -188,7 +222,17 @@ export function applyLootCommand(s: SimState, cmd: LootCommand, w: SimWorld): vo
           if (!st.hasLiftPass) {
             st.hasLiftPass = true;
             toast(s, "You clip the lost day pass to your jacket. The lifts beep green. The photo is a bearded man called Teuvo. Act natural.", "good");
-          } else applyCrimeCommand(s, { a: "gain", amount: 5, text: "You already have a pass. The ticket office gives you €5 for handing it in. Honesty: rewarded, modestly.", kind: "good" }, w);
+          } else
+            applyCrimeCommand(
+              s,
+              {
+                a: "gain",
+                amount: 5,
+                text: "You already have a pass. The ticket office gives you €5 for handing it in. Honesty: rewarded, modestly.",
+                kind: "good",
+              },
+              w,
+            );
           return;
         default:
           return; // tools (headlamp, binoculars, firecrackers, sled): the glue

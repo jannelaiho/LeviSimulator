@@ -34,7 +34,7 @@ import { JK } from "../bus/wire";
 import { JoinView, type JoinLocal } from "./joinView";
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const o4 = [0, 0, 0, 0];
 
 interface TorchRun {
@@ -73,7 +73,10 @@ export class EventJoin {
   private time = 0;
   readonly stats = { torches: 0, torchOut: 0, torchScore: -1, sparklers: 0, lies: 0, photos: 0, claps: 0, onBeat: 0 };
 
-  constructor(private o: JoinOpts, private bus: BusLine) {
+  constructor(
+    private o: JoinOpts,
+    private bus: BusLine,
+  ) {
     this.actions();
   }
 
@@ -114,7 +117,12 @@ export class EventJoin {
         if (!h) return false;
         this.torch = { id: h.id, lit: true, total: 0, inLine: 0, done: false };
         this.stats.torches++;
-        this.o.toast(s.player.mode === "ski" ? "An instructor lights your torch. \"Stay in the line. Don't set anyone on fire.\"" : "An instructor lights your torch. \"Skis on, stay in the line, don't set anyone on fire.\"", "good");
+        this.o.toast(
+          s.player.mode === "ski"
+            ? 'An instructor lights your torch. "Stay in the line. Don\'t set anyone on fire."'
+            : 'An instructor lights your torch. "Skis on, stay in the line, don\'t set anyone on fire."',
+          "good",
+        );
       },
       at: () => {
         const [x, z] = this.top();
@@ -134,7 +142,13 @@ export class EventJoin {
         this.sparkUntil = this.time + 60;
         this.stats.sparklers++;
         s.stats.fun += 3;
-        this.o.toast(pick(["A kid hands you a sparkler from a box of fifty. You write your name in the air. Badly.", "Sparkler lit. You are seven years old again, but with glögi."]), "good");
+        this.o.toast(
+          pick([
+            "A kid hands you a sparkler from a box of fifty. You write your name in the air. Badly.",
+            "Sparkler lit. You are seven years old again, but with glögi.",
+          ]),
+          "good",
+        );
       },
     });
     registerAction({
@@ -276,8 +290,10 @@ export class EventJoin {
     // ---- storm: sitting it out at the bus stop / on the bus
     const st = this.o.rules.active(s.time, "storm");
     if (st) {
-      if (p.bench?.key.startsWith("bus:") && this.once(st.id + ":shelter")) this.o.toast("You sit out the whiteout in the bus shelter. The glass hums. A timetable flaps past at head height.", "info");
-      if (this.bus.ride && this.once(st.id + ":bus")) this.o.toast("The ski bus crawls through the whiteout. The driver steers by memory and quiet swearing. It's warm in here, at least.", "info");
+      if (p.bench?.key.startsWith("bus:") && this.once(st.id + ":shelter"))
+        this.o.toast("You sit out the whiteout in the bus shelter. The glass hums. A timetable flaps past at head height.", "info");
+      if (this.bus.ride && this.once(st.id + ":bus"))
+        this.o.toast("The ski bus crawls through the whiteout. The driver steers by memory and quiet swearing. It's warm in here, at least.", "info");
     }
   }
 
@@ -303,7 +319,14 @@ export class EventJoin {
       if (L.best === 0) s.stats.fun += 6;
       L.best = score;
     }
-    this.o.toast(score >= 70 ? `Aurora photo: ${score}/100. Lying-down angle. Unbeatable.` : score >= 30 ? `Aurora photo: ${score}/100. Green-ish. Your mum will love it.` : `Aurora photo: ${score}/100. Mostly your own nose. North is that way.`, score >= 30 ? "good" : "info");
+    this.o.toast(
+      score >= 70
+        ? `Aurora photo: ${score}/100. Lying-down angle. Unbeatable.`
+        : score >= 30
+          ? `Aurora photo: ${score}/100. Green-ish. Your mum will love it.`
+          : `Aurora photo: ${score}/100. Mostly your own nose. North is that way.`,
+      score >= 30 ? "good" : "info",
+    );
   }
 
   private finishTorch(s: SimState, h: Happening): void {
@@ -313,7 +336,14 @@ export class EventJoin {
     this.stats.torchScore = pct;
     if (T.total > 20 && pct >= 1) reportScore("event.torch", pct, `${Math.round(T.total)} s on the slope`);
     s.stats.fun += Math.round(pct / 10);
-    this.o.toast(pct >= 80 ? `Torch in hand, ${pct} % in formation. The instructors adopt you. A hot glögi warms your mittens.` : pct >= 40 ? `${pct} % in formation. A wobbly ribbon of fire, but yours. Hot glögi at the bottom.` : `${pct} % in formation. You were less "ribbon of light" and more "loose spark". Have a glögi anyway.`, "good");
+    this.o.toast(
+      pct >= 80
+        ? `Torch in hand, ${pct} % in formation. The instructors adopt you. A hot glögi warms your mittens.`
+        : pct >= 40
+          ? `${pct} % in formation. A wobbly ribbon of fire, but yours. Hot glögi at the bottom.`
+          : `${pct} % in formation. You were less "ribbon of light" and more "loose spark". Have a glögi anyway.`,
+      "good",
+    );
     void h;
   }
 

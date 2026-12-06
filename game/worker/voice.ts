@@ -57,7 +57,8 @@ export interface VoiceEnv {
 }
 
 /** per-connection runtime voice state (in memory; the on/off flag itself lives in the attachment as `v`) */
-export interface VoiceConn extends CallSlot { // (call) CallSlot: the player's phone call state
+export interface VoiceConn extends CallSlot {
+  // (call) CallSlot: the player's phone call state
   /** approved pairs: peer id -> last valid offer / answer (ms) */
   pairs: Map<number, number>;
   sigTok: number;
@@ -70,7 +71,7 @@ export interface VoiceConn extends CallSlot { // (call) CallSlot: the player's p
 
 /** What the room hands us (structural: room.ts's Conn / Attachment fit). */
 export interface VConn {
-  a: { id: number; s: WireState | null; v?: 1; /** (voice2) has a microphone open */ vt?: 1; /** (call) */ nick?: string };
+  a: { id: number; s: WireState | null; v?: 1 /** (voice2) has a microphone open */; vt?: 1 /** (call) */; nick?: string };
   voice?: VoiceConn;
 }
 
@@ -112,11 +113,12 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const v = vc(c);
       v.sigTok = Math.min(SIG_BURST, v.sigTok + ((now - v.sigT) / 1000) * SIG_RATE);
       v.sigT = now;
-      if (v.sigTok < 1) return R.strike(ws, c, 1), true;
+      if (v.sigTok < 1) return (R.strike(ws, c, 1), true);
       v.sigTok -= 1;
       const z = validCall(m, 1);
-      if (!z) return R.strike(ws, c, 2), true;
-      let tw: WebSocket | null = null, t: VConn | null = null;
+      if (!z) return (R.strike(ws, c, 2), true);
+      let tw: WebSocket | null = null,
+        t: VConn | null = null;
       for (const [w2, o] of R.conns) if (o.a.id === z.to && o.a.id) (tw = w2), (t = o);
       const r = callOp(z.op, side(c), t ? side(t) : null, now, z.reason);
       if (r.toA) R.send(ws, r.toA);
@@ -126,10 +128,11 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
     case "a": {
       const v = vc(c);
       const on = m[1] === 1;
-      if (m[1] !== 0 && m[1] !== 1) return R.strike(ws, c, 1), true;
+      if (m[1] !== 0 && m[1] !== 1) return (R.strike(ws, c, 1), true);
       // (voice2) ["a", 1, talker]: talker = 1 while the player has a microphone open (only pairs with a talker connect)
       const talk = on && m[2] === 1 ? 1 : 0;
-      const was = !!c.a.v, wasT = c.a.vt ? 1 : 0;
+      const was = !!c.a.v,
+        wasT = c.a.vt ? 1 : 0;
       if (on && was && wasT !== talk) {
         // only the talker flag changed: tell everyone (and echo to the sender, which retries until it sees it)
         if (now - v.onT < TALK_MIN_MS) return true;
@@ -166,16 +169,17 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
     }
     case "i": {
       const v = vc(c);
-      if (!c.a.v || !c.a.s) return R.send(ws, ["I", 0, "off"]), true; // voice on and actually in the game
-      if (now - v.credT < VOICE_CRED_MIN_MS) return R.send(ws, ["I", 0, "rate"]), true;
+      if (!c.a.v || !c.a.s) return (R.send(ws, ["I", 0, "off"]), true); // voice on and actually in the game
+      if (now - v.credT < VOICE_CRED_MIN_MS) return (R.send(ws, ["I", 0, "rate"]), true);
       const rb = roomMints.get(R.conns) ?? { tok: ROOM_MINT_BURST, t: now };
       rb.tok = Math.min(ROOM_MINT_BURST, rb.tok + (now - rb.t) / ROOM_MINT_EVERY_MS);
       rb.t = now;
       roomMints.set(R.conns, rb);
-      if (rb.tok < 1) return R.send(ws, ["I", 0, "rate"]), true;
+      if (rb.tok < 1) return (R.send(ws, ["I", 0, "rate"]), true);
       rb.tok -= 1;
       v.credT = now;
-      void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => { // (meetroom) the interior sizes the reservation
+      void mint(R.env, String(c.a.s?.[11] ?? "")).then((r) => {
+        // (meetroom) the interior sizes the reservation
         if (!c.a.v) return; // turned off meanwhile
         if (r.ok) {
           v.turnUser = r.user;
@@ -188,12 +192,13 @@ export function voiceMessage(R: VoiceRoom, ws: WebSocket, c: VConn, m: unknown[]
       const v = vc(c);
       v.sigTok = Math.min(SIG_BURST, v.sigTok + ((now - v.sigT) / 1000) * SIG_RATE);
       v.sigT = now;
-      if (v.sigTok < 1) return R.strike(ws, c, 1), true;
+      if (v.sigTok < 1) return (R.strike(ws, c, 1), true);
       v.sigTok -= 1;
       const sg = validSignal(m, 1);
-      if (!sg) return R.strike(ws, c, 2), true;
+      if (!sg) return (R.strike(ws, c, 2), true);
       if (!c.a.v || sg.to === c.a.id) return true;
-      let tw: WebSocket | null = null, t: VConn | null = null;
+      let tw: WebSocket | null = null,
+        t: VConn | null = null;
       for (const [w2, o] of R.conns) if (o.a.id === sg.to) (tw = w2), (t = o);
       if (!tw || !t || !t.a.v) return true; // a player with voice off is not connectable at all
       const approved = now - (v.pairs.get(sg.to) ?? -Infinity) < VOICE_PAIR_KEEP_MS;
@@ -274,7 +279,10 @@ async function mint(env: VoiceEnv, interior = ""): Promise<Mint> {
   // the guard first: reserve the worst case this credential could cost
   try {
     const stub = env.ROOMS.get(env.ROOMS.idFromName(BUDGET_ROOM));
-    const r = await stub.fetch("https://voice/voice-budget", { method: "POST", body: JSON.stringify({ bytes: voiceReserveBytes(interior) }) /* (meetroom) more peers there */ });
+    const r = await stub.fetch("https://voice/voice-budget", {
+      method: "POST",
+      body: JSON.stringify({ bytes: voiceReserveBytes(interior) }) /* (meetroom) more peers there */,
+    });
     const j = r.ok ? ((await r.json()) as { ok?: boolean; why?: string }) : null;
     if (!j?.ok) return { ok: false, why: j?.why === "unavailable" ? "unavailable" : "resting" };
   } catch {
@@ -344,11 +352,21 @@ export async function budgetFetch(storage: DurableObjectStorage, env: VoiceEnv, 
 const queues = new WeakMap<object, Promise<unknown>>();
 function serial<T>(key: object, fn: () => Promise<T>): Promise<T> {
   const p = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
-  queues.set(key, p.catch(() => undefined));
+  queues.set(
+    key,
+    p.catch(() => undefined),
+  );
   return p;
 }
 
-async function reserve(storage: DurableObjectStorage, env: VoiceEnv, bytes: number, now: number, analytics: boolean, real: { month: number; day: number } | null): Promise<Response> {
+async function reserve(
+  storage: DurableObjectStorage,
+  env: VoiceEnv,
+  bytes: number,
+  now: number,
+  analytics: boolean,
+  real: { month: number; day: number } | null,
+): Promise<Response> {
   const st: BudgetState = (await storage.get<BudgetState>("voiceBudget")) ?? { days: {} };
   if (real !== null) (st.real = real.month), (st.realDay = real.day), (st.realT = now);
   // (voice3) usage figure missing or stale: voice keeps running on the estimate ledger (same caps); one warning per fallback

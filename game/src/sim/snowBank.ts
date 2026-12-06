@@ -58,13 +58,15 @@ export function bankWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number, ox
     return 0;
   }
   let h = w.snowBankAt(p.x, p.z);
-  const mx = p.x - ox, mz = p.z - oz;
+  const mx = p.x - ox,
+    mz = p.z - oz;
   const md = Math.hypot(mx, mz);
   if (p.climb) p.climb = Math.max(0, p.climb - dt * 2.5);
   // the face ahead in the direction of travel
   let ahead = 0;
   if (md > 1e-4 && (h > 0.01 || prevB > 0.01 || w.snowBankAt(p.x + (mx / md) * LOOK, p.z + (mz / md) * LOOK) > 0.01)) {
-    const ux = mx / md, uz = mz / md;
+    const ux = mx / md,
+      uz = mz / md;
     // how high the foot must lift to post-hole into the bank ahead (its surface above the feet)
     ahead = w.snowBankAt(p.x + ux * LOOK, p.z + uz * LOOK) - prevB;
     const sp = md / dt;
@@ -136,18 +138,21 @@ export function bankSki(s: SimState, w: SimWorld, dt: number, ox: number, oz: nu
     p.wade = 0;
     return 0;
   }
-  const sN = skiBankSupport(hN), sO = skiBankSupport(hO);
+  const sN = skiBankSupport(hN),
+    sO = skiBankSupport(hO);
   p.wade = clamp(hN / 1.2, 0, 1);
   if (!p.grounded) return sN;
   const md = Math.hypot(nx - ox, nz - oz);
   const v = Math.hypot(p.vx, p.vy, p.vz);
   if (md > 1e-4 && v > 0.1) {
-    const ux = (nx - ox) / md, uz = (nz - oz) / md;
+    const ux = (nx - ox) / md,
+      uz = (nz - oz) / md;
     const ahead = skiBankSupport(w.snowBankAt(nx + ux * LOOK, nz + uz * LOOK)) - sO;
     if (ahead > 0.62 && v > 6.5 && !p.butt) return NaN; // tips dig into a wall of plough snow
     const ds = sN - sO;
     let v2 = v * v;
-    if (ds > 0) v2 -= 2 * 9.81 * ds * 0.6; // climbing costs speed (the skis plane up the packed face, so not all of it)
+    if (ds > 0)
+      v2 -= 2 * 9.81 * ds * 0.6; // climbing costs speed (the skis plane up the packed face, so not all of it)
     else v2 += 2 * 9.81 * -ds * 0.5;
     let nv = Math.sqrt(Math.max(0, v2));
     nv *= Math.exp(-dt * (0.3 + 0.8 * hN)); // ploughing through bank snow

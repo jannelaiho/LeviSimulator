@@ -24,7 +24,10 @@ const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFi
 const { topoOrder, nextReady, diagnose, FeatureHost, defineFeature } = M;
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 const throws = (fn, re, m) => {
   try {
     fn();
@@ -36,9 +39,24 @@ const throws = (fn, re, m) => {
 
 // ---- resolve.ts
 const n = (id, ...after) => ({ id, after });
-ok(topoOrder([n("a"), n("b"), n("c")]).map((x) => x.id).join() === "a,b,c", "no constraints: input order kept");
-ok(topoOrder([n("c", "a"), n("b"), n("a")]).map((x) => x.id).join() === "b,a,c", "after moves a node behind its dependency, others stay");
-ok(topoOrder([n("a", "zzz"), n("b")]).map((x) => x.id).join() === "a,b", "names outside the list are ignored");
+ok(
+  topoOrder([n("a"), n("b"), n("c")])
+    .map((x) => x.id)
+    .join() === "a,b,c",
+  "no constraints: input order kept",
+);
+ok(
+  topoOrder([n("c", "a"), n("b"), n("a")])
+    .map((x) => x.id)
+    .join() === "b,a,c",
+  "after moves a node behind its dependency, others stay",
+);
+ok(
+  topoOrder([n("a", "zzz"), n("b")])
+    .map((x) => x.id)
+    .join() === "a,b",
+  "names outside the list are ignored",
+);
 throws(() => topoOrder([n("a", "b"), n("b", "c"), n("c", "a")]), /cycle a → b → c → a/, "cycle is named");
 ok(nextReady([n("a", "x"), n("b")], new Set(), (id) => id === "x")?.id === "a", "nextReady: first in input order whose deps are settled");
 ok(nextReady([n("a", "x")], new Set(), () => false) === null, "nextReady: nothing ready");
@@ -48,11 +66,13 @@ ok(/cycle/.test(diagnose([n("a", "b"), n("b", "a")], new Set(["a", "b"]))), "dia
 // ---- host.ts
 const core = () => ({ debugOn: false });
 const trace = [];
-const feat = (id, after, extra = {}) =>
-  defineFeature(id, { after, mount: (ctx) => (trace.push(id), extra.mount ? extra.mount(ctx) : undefined) });
+const feat = (id, after, extra = {}) => defineFeature(id, { after, mount: (ctx) => (trace.push(id), extra.mount ? extra.mount(ctx) : undefined) });
 {
   trace.length = 0;
-  const host = new FeatureHost([feat("late", ["wheels"]), feat("early", []), feat("chain", ["late"]), defineFeature("off", false), feat("afterOff", ["off"])], core());
+  const host = new FeatureHost(
+    [feat("late", ["wheels"]), feat("early", []), feat("chain", ["late"]), defineFeature("off", false), feat("afterOff", ["off"])],
+    core(),
+  );
   host.start();
   ok(trace.join() === "early,afterOff", `start mounts what waits for nothing (or for a switched-off feature): ${trace}`);
   host.provide("net", 1);
@@ -66,7 +86,10 @@ const feat = (id, after, extra = {}) =>
   throws(() => host.provide("late", 3), /feature id/, "main.ts cannot publish a feature's id");
 }
 {
-  const host = new FeatureHost([defineFeature("tracks", { mount: () => ({ paw: 1 }) }), defineFeature("forest", { after: ["tracks"], mount: (ctx) => ({ got: ctx.get("tracks").paw }) })], core());
+  const host = new FeatureHost(
+    [defineFeature("tracks", { mount: () => ({ paw: 1 }) }), defineFeature("forest", { after: ["tracks"], mount: (ctx) => ({ got: ctx.get("tracks").paw }) })],
+    core(),
+  );
   host.start();
   ok(host.get("forest").got === 1, "a mount() result is published under the feature id and readable by later features");
   ok(host.maybe("phone") === undefined, "maybe() of an unpublished name is undefined");
@@ -89,13 +112,26 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
   // hooks: in mount order, moved by `after`; a throwing hook is dropped, the others keep running
   const ran = [];
   const hook = (id, after, opts) => defineFeature(id, { after, mount: (ctx) => ctx.onFrame("sky", () => ran.push(id), opts) });
-  const host = new FeatureHost([
-    hook("x", []),
-    hook("y", [], { after: ["z"] }),
-    hook("z", []),
-    defineFeature("boom", { mount: (ctx) => ctx.onFrame("sky", () => { throw new Error("boom"); }) }),
-    defineFeature("p", { mount: (ctx) => { ctx.onPromptOverride((s) => (s.ice ? "ice" : null)); ctx.onTick("beforeStep", (t) => ran.push("tick" + t.dt)); } }),
-  ], core());
+  const host = new FeatureHost(
+    [
+      hook("x", []),
+      hook("y", [], { after: ["z"] }),
+      hook("z", []),
+      defineFeature("boom", {
+        mount: (ctx) =>
+          ctx.onFrame("sky", () => {
+            throw new Error("boom");
+          }),
+      }),
+      defineFeature("p", {
+        mount: (ctx) => {
+          ctx.onPromptOverride((s) => (s.ice ? "ice" : null));
+          ctx.onTick("beforeStep", (t) => ran.push("tick" + t.dt));
+        },
+      }),
+    ],
+    core(),
+  );
   host.start();
   const err = console.error;
   let logged = 0;
@@ -115,29 +151,37 @@ throws(() => new FeatureHost([feat("a", []), feat("a", [])], core()), /defined t
 {
   // one feature, several hooks in one phase: registration order kept, and `after` waits for all of them
   const ran = [];
-  const host = new FeatureHost([
-    defineFeature("late", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("late"), { after: ["two"] }) }),
-    defineFeature("two", {
-      mount: (ctx) => {
-        ctx.onFrame("sky", () => ran.push("a"));
-        ctx.onFrame("sky", () => ran.push("b"), { after: ["other"] });
-        ctx.onFrame("sky", () => ran.push("c"));
-      },
-    }),
-    defineFeature("other", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("o")) }),
-  ], core());
+  const host = new FeatureHost(
+    [
+      defineFeature("late", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("late"), { after: ["two"] }) }),
+      defineFeature("two", {
+        mount: (ctx) => {
+          ctx.onFrame("sky", () => ran.push("a"));
+          ctx.onFrame("sky", () => ran.push("b"), { after: ["other"] });
+          ctx.onFrame("sky", () => ran.push("c"));
+        },
+      }),
+      defineFeature("other", { mount: (ctx) => ctx.onFrame("sky", () => ran.push("o")) }),
+    ],
+    core(),
+  );
   host.start();
   host.frame("sky", {});
   ok(ran.join() === "a,o,b,c,late", `two hooks of one feature in one phase: ${ran}`);
 }
 {
   const tag = (t, id, ...after) => ({ t, id, after });
-  const got = topoOrder([tag(1, "a"), tag(2, "a", "b"), tag(3, "b"), tag(4, "a"), tag(5, "c", "a")]).map((x) => x.t).join();
+  const got = topoOrder([tag(1, "a"), tag(2, "a", "b"), tag(3, "b"), tag(4, "a"), tag(5, "c", "a")])
+    .map((x) => x.t)
+    .join();
   ok(got === "1,3,2,4,5", `topoOrder: nodes sharing an id keep their order; after an id waits for all of its nodes: ${got}`);
 }
 {
   const done = [];
-  const host = new FeatureHost([1, 2, 3].map((i) => defineFeature("d" + i, { mount: (ctx) => ctx.onDispose(() => done.push(i)) })), core());
+  const host = new FeatureHost(
+    [1, 2, 3].map((i) => defineFeature("d" + i, { mount: (ctx) => ctx.onDispose(() => done.push(i)) })),
+    core(),
+  );
   host.start();
   host.dispose();
   ok(done.join() === "3,2,1", "dispose runs newest first");
@@ -181,7 +225,10 @@ for (const f of files) {
 }
 ok(unlisted.length === 0, `every ctx.get() at mount time names something in the feature's \`after\`${unlisted.length ? ": " + unlisted.join(", ") : ""}`);
 const unknown = afters.filter(([, a]) => !ids.has(a) && !published.has(a));
-ok(unknown.length === 0, `every \`after\` in ${files.length} feature files names a feature or a published system${unknown.length ? ": " + unknown.map(([f, a]) => `${f} → ${a}`).join(", ") : ""}`);
+ok(
+  unknown.length === 0,
+  `every \`after\` in ${files.length} feature files names a feature or a published system${unknown.length ? ": " + unknown.map(([f, a]) => `${f} → ${a}`).join(", ") : ""}`,
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

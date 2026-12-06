@@ -61,9 +61,7 @@ export class Hud {
     this.root = el("div", "ui pregame", parent);
     const tl = el("div", "panel hud-tl", this.root);
     this.clock = el("div", "hud-clock", tl);
-    for (const [k, label, color] of [
-      ["intox", "Intoxication", "var(--drunk)"],
-    ] as const) {
+    for (const [k, label, color] of [["intox", "Intoxication", "var(--drunk)"]] as const) {
       const b = el("div", "bar", tl);
       const lab = el("div", "", b, label);
       const tr = el("div", "track", b);
@@ -131,7 +129,10 @@ export class Hud {
     this.fun.style.display = "none"; // (minhud) the drinks counter is not HUD material (the intoxication bar says enough)
     this.items.style.display = "none"; // skis / lift pass badges: you can see your skis
 
-    setText(this.mode, (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) /* (sled) */ + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""));
+    setText(
+      this.mode,
+      (p.butt && p.mode === "ski" ? (sledSim.label ?? "Butt-sliding") : MODE_LABEL[p.mode]) /* (sled) */ + (p.mode === "lift" && p.fastForward ? " ▶▶" : ""),
+    );
     // (skifun) top speed of this run (since you last got off a lift / took the skis off), shown once it's a real run
     if (SKIFUN_ENABLED && p.mode === "ski" && !p.butt) this.runTop = Math.max(this.runTop, p.speed * 3.6);
     else if (p.mode !== "crashed") this.runTop = 0;
@@ -212,7 +213,9 @@ export class Hud {
     // the phone open (right side): the stack centres in the room left of it (touch: the toasts hang left of it)
     const ph = document.querySelector<HTMLElement>(".ph.show");
     const pr = ph ? ph.getBoundingClientRect() : null;
-    let left = "", right = "", pleft = "";
+    let left = "",
+      right = "",
+      pleft = "";
     if (pr && pr.width) {
       if (touch) right = `${Math.round(innerWidth - pr.left + 10)}px`;
       else {
@@ -224,7 +227,8 @@ export class Hud {
     if (this.toasts.style.left !== left) this.toasts.style.left = left;
     if (this.toasts.style.right !== right) this.toasts.style.right = right;
     if (this.prompt.style.left !== pleft) this.prompt.style.left = pleft;
-    const pmw = !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
+    const pmw =
+      !touch && (w || pleft) ? `${Math.round(pleft ? pr!.left - 40 : Math.max(320, innerWidth - 2 * (chat!.getBoundingClientRect().right + 12)))}px` : ""; // beside chat lines / the phone
     if (this.prompt.style.maxWidth !== pmw) this.prompt.style.maxWidth = pmw;
     // the pump for lines held while the phone was open (the fade timer in hideCur pumps the rest)
     if (!this.cur && this.queue.length && !(ph && this.queue[0].after)) this.show(this.queue.shift()!);
@@ -247,7 +251,8 @@ export class Hud {
       const i = this.queue.findIndex((q) => q.after);
       this.queue.splice(i < 0 ? this.queue.length : i, 0, t);
       // others waiting: the one on screen stays only as long as it takes to read
-      const c = this.cur.t, read = c.life ? 4500 : 1800 + c.text.length * 25;
+      const c = this.cur.t,
+        read = c.life ? 4500 : 1800 + c.text.length * 25;
       this.hideCur(Math.max(0, this.cur.at + read - performance.now()));
       return;
     }
@@ -258,11 +263,25 @@ export class Hud {
     const e = el("div", `panel toast ${t.kind}`, this.toasts);
     e.textContent = stripEmoji(t.text);
     if (t.html) e.innerHTML = t.html; // trusted markup (keycaps); the text stays the dedupe key
-    if (t.tap) { // an offer: click / tap it (44 px on touch)
+    if (t.tap) {
+      // an offer: click / tap it (44 px on touch)
       const tap = t.tap;
       e.classList.add("act");
-      e.addEventListener("click", (ev) => { ev.stopPropagation(); this.hideCur(0); tap(); });
-      e.addEventListener("touchend", (ev) => { ev.preventDefault(); ev.stopPropagation(); this.hideCur(0); tap(); }, { passive: false });
+      e.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        this.hideCur(0);
+        tap();
+      });
+      e.addEventListener(
+        "touchend",
+        (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          this.hideCur(0);
+          tap();
+        },
+        { passive: false },
+      );
     }
     e.title = e.textContent ?? ""; // long ones are clamped to two lines (style.css); the full text stays in the DOM
     const life = t.life ?? Math.min(5500, 2500 + t.text.length * 25); // life: a longer one-off (the first card pack)
@@ -282,7 +301,9 @@ export class Hud {
       c.e.classList.add("out");
       if (this.cur === c) this.cur = null;
       window.setTimeout(() => c.e.remove(), 450);
-      window.setTimeout(() => { if (!this.cur && this.queue.length && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!); }, 200); // the next one after the fade
+      window.setTimeout(() => {
+        if (!this.cur && this.queue.length && !(this.queue[0].after && document.querySelector(".ph.show"))) this.show(this.queue.shift()!);
+      }, 200); // the next one after the fade
     }, ms);
   }
 }

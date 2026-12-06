@@ -156,8 +156,10 @@ class Strip {
    * The interaction prompt (centred) counts as an obstacle too, so subtitles never cover it.
    */
   private placeTouch(root: HTMLDivElement): void {
-    const W = innerWidth, H = innerHeight;
-    const MINW = 190, PAD = 10;
+    const W = innerWidth,
+      H = innerHeight;
+    const MINW = 190,
+      PAD = 10;
     const obs: DOMRect[] = [];
     for (const el of document.querySelectorAll<HTMLElement>(".tc.on .b, .tc.on .tc-stick, .hud-bl, .drv-panel, .hud-prompt, .q-tracker, .ev-arrow")) {
       const r = el.getBoundingClientRect();
@@ -170,8 +172,12 @@ class Strip {
     const score = (g: [number, number]): number => g[1] - g[0] - Math.abs((g[0] + g[1]) / 2 - W / 2) * 0.8;
     // lowest bottom offset with a wide enough free gap (between the stick and the buttons, under or over the prompt)
     for (let bottom = 12; bottom <= H * 0.45; bottom += 14) {
-      const lo = H - bottom - band, hi = H - bottom;
-      const cuts = obs.filter((r) => r.bottom > lo && r.top < hi).map((r) => [r.left - PAD, r.right + PAD] as const).sort((p, q) => p[0] - q[0]);
+      const lo = H - bottom - band,
+        hi = H - bottom;
+      const cuts = obs
+        .filter((r) => r.bottom > lo && r.top < hi)
+        .map((r) => [r.left - PAD, r.right + PAD] as const)
+        .sort((p, q) => p[0] - q[0]);
       let best: [number, number] | null = null;
       let x = 8;
       const gaps: [number, number][] = [];

@@ -190,7 +190,8 @@ export class AchApp {
     }
     for (const g of this.groups()) {
       const defs = ACHIEVEMENTS.filter((d) => d.group === g);
-      let n = 0, have = 0;
+      let n = 0,
+        have = 0;
       for (const d of defs) {
         n += d.n.length;
         have += Math.min(d.n.length, c.got[d.id] ?? 0);
@@ -203,12 +204,15 @@ export class AchApp {
     body.querySelectorAll<HTMLButtonElement>("[data-claim]").forEach((b) => (b.onclick = () => this.claim([c.owed[Number(b.dataset.claim)]])));
     const all = body.querySelector<HTMLButtonElement>("[data-all]");
     if (all) all.onclick = () => this.claim([...c.owed]);
-    body.querySelectorAll<HTMLButtonElement>(".ac-g").forEach((b) => (b.onclick = () => {
-      this.scroll = body.scrollTop;
-      this.group = b.dataset.g as Group;
-      this.msg = "";
-      this.draw();
-    }));
+    body.querySelectorAll<HTMLButtonElement>(".ac-g").forEach(
+      (b) =>
+        (b.onclick = () => {
+          this.scroll = body.scrollTop;
+          this.group = b.dataset.g as Group;
+          this.msg = "";
+          this.draw();
+        }),
+    );
     body.scrollTop = this.scroll;
     if (this.focus) {
       body.querySelector<HTMLButtonElement>(`.ac-g[data-g="${this.focus}"]`)?.focus({ preventScroll: true });
@@ -228,12 +232,15 @@ export class AchApp {
     const defs = ACHIEVEMENTS.filter((d) => d.group === g);
     const got = defs.filter((d) => (c.got[d.id] ?? 0) > 0);
     const locked = defs.filter((d) => !(c.got[d.id] ?? 0));
-    const val = (d: AchDef) => (c.s[d.m] ? c.s[d.m].length : c.m[d.m] ?? 0);
+    const val = (d: AchDef) => (c.s[d.m] ? c.s[d.m].length : (c.m[d.m] ?? 0));
     const tiers = (d: AchDef, have: number) =>
-      d.n.length > 1 ? `<span class="tiers">${d.n.map((_, i) => `<em class="${i < have ? "on" : ""}">${TIER_NAMES[i]} ${esc(fmtNeed(d, need(d, i, t)))}</em>`).join("")}</span>` : "";
+      d.n.length > 1
+        ? `<span class="tiers">${d.n.map((_, i) => `<em class="${i < have ? "on" : ""}">${TIER_NAMES[i]} ${esc(fmtNeed(d, need(d, i, t)))}</em>`).join("")}</span>`
+        : "";
     const row = (d: AchDef) => {
       const have = Math.min(d.n.length, c.got[d.id] ?? 0);
-      if (!have && d.hidden) return `<div class="ac-a lock"><span class="m">?</span><span class="t"><b>???</b><span>Hidden achievement. Keep playing, and behaving badly.</span></span></div>`;
+      if (!have && d.hidden)
+        return `<div class="ac-a lock"><span class="m">?</span><span class="t"><b>???</b><span>Hidden achievement. Keep playing, and behaving badly.</span></span></div>`;
       const next = Math.min(have, d.n.length - 1);
       const done = have >= d.n.length;
       const goal = need(d, next, t);

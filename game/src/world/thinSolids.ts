@@ -83,7 +83,8 @@ const dynH = new Map<string, number[]>();
 export function setThinSolids(owner: string, list: number[], heights?: number[]): void {
   if (list.length) dyn.set(owner, list);
   else dyn.delete(owner);
-  if (list.length && heights?.length) dynH.set(owner, heights); // (climb)
+  if (list.length && heights?.length)
+    dynH.set(owner, heights); // (climb)
   else dynH.delete(owner);
 }
 /**
@@ -94,7 +95,10 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
   for (const [owner, l] of dyn) {
     const hs = dynH.get(owner);
     for (let i = 0, k = 0; i + 4 < l.length; i += 5, k += 2) {
-      const ox = l[i], oz = l[i + 1], hw = l[i + 2], hd = l[i + 3];
+      const ox = l[i],
+        oz = l[i + 1],
+        hw = l[i + 2],
+        hd = l[i + 3];
       const ext = (hd > 0 ? Math.hypot(hw, hd) : hw) + r;
       if (Math.abs(ox - x) > ext || Math.abs(oz - z) > ext) continue;
       const h = hs?.[k + 1];
@@ -103,9 +107,22 @@ export function dynClimbShapes(x: number, z: number, r: number, out: ClimbShape[
       const g = hs?.[k];
       const sh = (out[n] ??= { id: -1, x: 0, z: 0, c: 1, s: 0, hw: 0, hd: 0, circle: false, base: 0, h: 0, ck: 0 });
       n++;
-      sh.id = -1; sh.x = ox; sh.z = oz; sh.c = Math.cos(l[i + 4]); sh.s = Math.sin(l[i + 4]); sh.hw = hw; sh.hd = Math.max(0, hd); sh.circle = hd <= 0;
-      sh.base = g !== undefined && Number.isFinite(g) ? g : groundAt(ox, oz); sh.h = climb ? h : 2.5; sh.ck = climb ? CK.plain : CK.wall;
-      sh.poly = null; sh.pitch = 0; sh.rise = 0; sh.slick = 0; sh.cop = false;
+      sh.id = -1;
+      sh.x = ox;
+      sh.z = oz;
+      sh.c = Math.cos(l[i + 4]);
+      sh.s = Math.sin(l[i + 4]);
+      sh.hw = hw;
+      sh.hd = Math.max(0, hd);
+      sh.circle = hd <= 0;
+      sh.base = g !== undefined && Number.isFinite(g) ? g : groundAt(ox, oz);
+      sh.h = climb ? h : 2.5;
+      sh.ck = climb ? CK.plain : CK.wall;
+      sh.poly = null;
+      sh.pitch = 0;
+      sh.rise = 0;
+      sh.slick = 0;
+      sh.cop = false;
     }
   }
   return n;
@@ -114,22 +131,32 @@ function dynPush(): void {
   for (const [owner, l] of dyn) {
     const hs = Number.isFinite(pf) ? dynH.get(owner) : undefined; // (climb)
     for (let i = 0; i + 4 < l.length; i += 5) {
-      const ox = l[i], oz = l[i + 1], hw = l[i + 2], hd = l[i + 3];
-      if (hs) { // (climb) feet above its top: stand / step on it
-        const h = hs[(i / 5) * 2 + 1], g = hs[(i / 5) * 2];
+      const ox = l[i],
+        oz = l[i + 1],
+        hw = l[i + 2],
+        hd = l[i + 3];
+      if (hs) {
+        // (climb) feet above its top: stand / step on it
+        const h = hs[(i / 5) * 2 + 1],
+          g = hs[(i / 5) * 2];
         if (h > 0 && pf >= (Number.isFinite(g) ? g : pf + 99) + h - 0.45) continue;
       }
-      const rx = px - ox, rz = pz - oz;
+      const rx = px - ox,
+        rz = pz - oz;
       if (Math.abs(rx) > hw + hd + 1.5 || Math.abs(rz) > hw + hd + 1.5) continue;
       if (hd <= 0) {
         trunkCb(ox, oz, hw);
         continue;
       }
-      const c = Math.cos(l[i + 4]), s = Math.sin(l[i + 4]);
-      const lx = rx * c - rz * s, lz = rx * s + rz * c;
+      const c = Math.cos(l[i + 4]),
+        s = Math.sin(l[i + 4]);
+      const lx = rx * c - rz * s,
+        lz = rx * s + rz * c;
       if (Math.abs(lx) >= hw + pr || Math.abs(lz) >= hd + pr) continue;
-      const cx = Math.max(-hw, Math.min(hw, lx)), cz = Math.max(-hd, Math.min(hd, lz));
-      let ex = lx - cx, ez = lz - cz;
+      const cx = Math.max(-hw, Math.min(hw, lx)),
+        cz = Math.max(-hd, Math.min(hd, lz));
+      let ex = lx - cx,
+        ez = lz - cz;
       const d = Math.hypot(ex, ez);
       let nx: number, nz: number;
       if (d > 1e-6) {
@@ -152,7 +179,10 @@ function dynPush(): void {
   }
 }
 
-let px = 0, pz = 0, pr = 0, phit = false;
+let px = 0,
+  pz = 0,
+  pr = 0,
+  phit = false;
 let pf = NaN; // (climb) feet height of the walker (NaN = not on foot / unknown)
 
 /** (solid2) Push a circle of radius r out of the switchable solids (setThinSolids). Mutates pos; true if it moved. */
@@ -170,8 +200,10 @@ export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: num
   return true;
 }
 const trunkCb = (tx: number, tz: number, tr: number): void => {
-  const dx = px - tx, dz = pz - tz;
-  const d = Math.hypot(dx, dz), m = tr + pr;
+  const dx = px - tx,
+    dz = pz - tz;
+  const d = Math.hypot(dx, dz),
+    m = tr + pr;
   if (d >= m) return;
   if (d > 1e-4) {
     px = tx + (dx / d) * m;
@@ -192,14 +224,19 @@ export function collideThin(pos: { x: number; z: number }, r: number): boolean {
   pr = Math.min(r, FOOT);
   phit = false;
   const props = propsRegistry.current;
-  const cx0 = Math.floor((px - 1) / CELL), cx1 = Math.floor((px + 1) / CELL), cz0 = Math.floor((pz - 1) / CELL), cz1 = Math.floor((pz + 1) / CELL);
+  const cx0 = Math.floor((px - 1) / CELL),
+    cx1 = Math.floor((px + 1) / CELL),
+    cz0 = Math.floor((pz - 1) / CELL),
+    cz1 = Math.floor((pz + 1) / CELL);
   for (let cz = cz0; cz <= cz1; cz++)
     for (let cx = cx0; cx <= cx1; cx++) {
       const l = cells!.get(key(cx, cz));
       if (!l) continue;
       for (let j = 0; j < l.length; j++) {
         const i = l[j];
-        const dx = px - items[i], dz = pz - items[i + 1], m = items[i + 2] + pr;
+        const dx = px - items[i],
+          dz = pz - items[i + 1],
+          m = items[i + 2] + pr;
         if (dx * dx + dz * dz >= m * m) continue;
         if (items[i + 3] >= 0 && props?.knockedDown(items[i + 3])) continue;
         trunkCb(items[i], items[i + 1], items[i + 2]);

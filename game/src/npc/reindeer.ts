@@ -39,30 +39,62 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
 
 /** body (origin at ground below the body centre), faces -z */
 function bodyGeo(): THREE.BufferGeometry {
-  const BROWN = 0x6b5847, BELLY = 0xd9d0c4, DARK = 0x3a2f27;
-  const torso = prep(new THREE.CapsuleGeometry(0.3, 0.85, 4, 10), BROWN).rotateX(Math.PI / 2).scale(1, 1.1, 1).translate(0, 1.0, 0);
-  const belly = prep(new THREE.CapsuleGeometry(0.24, 0.7, 3, 8), BELLY).rotateX(Math.PI / 2).translate(0, 0.85, 0);
+  const BROWN = 0x6b5847,
+    BELLY = 0xd9d0c4,
+    DARK = 0x3a2f27;
+  const torso = prep(new THREE.CapsuleGeometry(0.3, 0.85, 4, 10), BROWN)
+    .rotateX(Math.PI / 2)
+    .scale(1, 1.1, 1)
+    .translate(0, 1.0, 0);
+  const belly = prep(new THREE.CapsuleGeometry(0.24, 0.7, 3, 8), BELLY)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.85, 0);
   const rump = prep(new THREE.SphereGeometry(0.2, 8, 6), BELLY).translate(0, 1.02, 0.62);
-  const tail = prep(new THREE.ConeGeometry(0.06, 0.14, 5), BELLY).rotateX(-2.4).translate(0, 1.12, 0.74);
-  const chest = prep(new THREE.SphereGeometry(0.3, 8, 6), DARK).scale(0.9, 1.05, 0.8).translate(0, 1.0, -0.48);
+  const tail = prep(new THREE.ConeGeometry(0.06, 0.14, 5), BELLY)
+    .rotateX(-2.4)
+    .translate(0, 1.12, 0.74);
+  const chest = prep(new THREE.SphereGeometry(0.3, 8, 6), DARK)
+    .scale(0.9, 1.05, 0.8)
+    .translate(0, 1.0, -0.48);
   return merge([torso, belly, rump, tail, chest]);
 }
 /** neck + head + antlers; origin = pivot at the shoulders */
 function headGeo(): THREE.BufferGeometry {
-  const MANE = 0xe6ddd0, HEAD = 0x5e4c3e, NOSE = 0x2a221d, ANT = 0x8a7458;
-  const neck = prep(new THREE.CylinderGeometry(0.13, 0.19, 0.6, 8), MANE).rotateX(-0.75).translate(0, 0.2, -0.22);
-  const mane = prep(new THREE.SphereGeometry(0.17, 8, 6), MANE).scale(0.9, 1.2, 1).translate(0, -0.02, -0.18);
-  const head = prep(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), HEAD).rotateX(Math.PI / 2 + 0.35).translate(0, 0.42, -0.55);
+  const MANE = 0xe6ddd0,
+    HEAD = 0x5e4c3e,
+    NOSE = 0x2a221d,
+    ANT = 0x8a7458;
+  const neck = prep(new THREE.CylinderGeometry(0.13, 0.19, 0.6, 8), MANE)
+    .rotateX(-0.75)
+    .translate(0, 0.2, -0.22);
+  const mane = prep(new THREE.SphereGeometry(0.17, 8, 6), MANE)
+    .scale(0.9, 1.2, 1)
+    .translate(0, -0.02, -0.18);
+  const head = prep(new THREE.CapsuleGeometry(0.1, 0.26, 3, 8), HEAD)
+    .rotateX(Math.PI / 2 + 0.35)
+    .translate(0, 0.42, -0.55);
   // muzzle: a furred, greyish snout tapering off the head (a round black ball read as a cartoon nose), a small dark nose pad on its tip
-  const nose = prep(new THREE.SphereGeometry(0.07, 7, 5), 0x6a5a4c).scale(0.95, 0.8, 1.15).translate(0, 0.335, -0.7);
-  const pad = prep(new THREE.SphereGeometry(0.03, 6, 4), NOSE).scale(1.3, 0.8, 0.7).translate(0, 0.33, -0.775);
-  const earL = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD).rotateZ(1.2).translate(-0.12, 0.52, -0.45);
-  const earR = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD).rotateZ(-1.2).translate(0.12, 0.52, -0.45);
+  const nose = prep(new THREE.SphereGeometry(0.07, 7, 5), 0x6a5a4c)
+    .scale(0.95, 0.8, 1.15)
+    .translate(0, 0.335, -0.7);
+  const pad = prep(new THREE.SphereGeometry(0.03, 6, 4), NOSE)
+    .scale(1.3, 0.8, 0.7)
+    .translate(0, 0.33, -0.775);
+  const earL = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD)
+    .rotateZ(1.2)
+    .translate(-0.12, 0.52, -0.45);
+  const earR = prep(new THREE.ConeGeometry(0.04, 0.12, 4), HEAD)
+    .rotateZ(-1.2)
+    .translate(0.12, 0.52, -0.45);
   const parts = [neck, mane, head, nose, pad, earL, earR];
   // antlers: a main beam per side curving back and up, with a few tines
   for (const s of [-1, 1]) {
     const beam = (len: number, rx: number, rz: number, x: number, y: number, z: number, r = 0.022) =>
-      prep(new THREE.CylinderGeometry(r * 0.7, r, len, 5), ANT).translate(0, len / 2, 0).rotateX(rx).rotateZ(rz).translate(x, y, z);
+      prep(new THREE.CylinderGeometry(r * 0.7, r, len, 5), ANT)
+        .translate(0, len / 2, 0)
+        .rotateX(rx)
+        .rotateZ(rz)
+        .translate(x, y, z);
     parts.push(beam(0.45, 0.5, s * -0.5, s * 0.07, 0.5, -0.45));
     parts.push(beam(0.4, -0.3, s * -0.25, s * 0.26, 0.86, -0.25, 0.018));
     parts.push(beam(0.25, -1.0, s * -0.1, s * 0.18, 0.72, -0.35, 0.014));
@@ -190,7 +222,13 @@ const smooth = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-const TINTS = [new THREE.Color(1, 1, 1), new THREE.Color(0.85, 0.85, 0.85), new THREE.Color(1.15, 1.1, 1.05), new THREE.Color(0.7, 0.68, 0.66), new THREE.Color(1.5, 1.5, 1.5)];
+const TINTS = [
+  new THREE.Color(1, 1, 1),
+  new THREE.Color(0.85, 0.85, 0.85),
+  new THREE.Color(1.15, 1.1, 1.05),
+  new THREE.Color(0.7, 0.68, 0.66),
+  new THREE.Color(1.5, 1.5, 1.5),
+];
 const M = new THREE.Matrix4();
 const Mh = new THREE.Matrix4();
 const T = new THREE.Matrix4();
@@ -215,7 +253,10 @@ export class Reindeer {
   private herdZ: number[] = [];
   private blockCooldown = 20;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.group.name = "reindeer";
     this.net = new RoadNet(world.features.roads, ["main", "street", "track", "service"]);
@@ -234,8 +275,30 @@ export class Reindeer {
     this.legs = mk(legGeo(), MAX_DEER * 4);
     for (let i = 0; i < MAX_DEER; i++)
       this.deer.push({
-        active: false, x: 0, y: 0, z: 0, r: 0.8, h: 2.0, role: "reindeer", herd: 0, yaw: 0, v: 0, phase: 0, graze: 0, t: 0,
-        walking: false, tint: TINTS[0], blocker: false, bx: 0, bz: 0, blockT: 0, scale: 1, kind: "deer", fight: null, friends: null, crash: null,
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        r: 0.8,
+        h: 2.0,
+        role: "reindeer",
+        herd: 0,
+        yaw: 0,
+        v: 0,
+        phase: 0,
+        graze: 0,
+        t: 0,
+        walking: false,
+        tint: TINTS[0],
+        blocker: false,
+        bx: 0,
+        bz: 0,
+        blockT: 0,
+        scale: 1,
+        kind: "deer",
+        fight: null,
+        friends: null,
+        crash: null,
       });
   }
 
@@ -251,7 +314,16 @@ export class Reindeer {
   /** counters / last crash trace (tests) */
   readonly crashStats = { hits: 0, tumbles: 0, traffic: 0, last: null as null | { phase: string; x: number; y: number; z: number; up: number; v: number } };
   private herder: { active: boolean; x: number; y: number; z: number; yaw: number; ang: number; cx: number; cz: number; look: Look; color: THREE.Color } = {
-    active: false, x: 0, y: 0, z: 0, yaw: 0, ang: 0, cx: 0, cz: 0, look: makeLook(new Rng(9), "local"), color: new THREE.Color("#c81818"),
+    active: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    ang: 0,
+    cx: 0,
+    cz: 0,
+    look: makeLook(new Rng(9), "local"),
+    color: new THREE.Color("#c81818"),
   };
   private herderPose = newPose();
 
@@ -259,7 +331,8 @@ export class Reindeer {
     const r = this.rng;
     for (let tries = 0; tries < 10; tries++) {
       const a = r.next() * Math.PI * 2;
-      const x = VILLAGE.x + Math.cos(a) * r.range(450, 650), z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
+      const x = VILLAGE.x + Math.cos(a) * r.range(450, 650),
+        z = VILLAGE.z + Math.sin(a) * r.range(450, 650);
       if (Math.hypot(x - c.px, z - c.pz) > 480 || this.world.pisteAt(x, z)) continue;
       if (!c.fill && !spawnHidden(c, x, this.world.heightAt(x, z), z, 500, 60, 10)) continue; // (popin) not in plain view
       const h = this.herder;
@@ -318,14 +391,16 @@ export class Reindeer {
     for (let tries = 0; tries < 12; tries++) {
       if (!this.segs.length) return;
       const s = this.segs[r.int(this.segs.length)];
-      const x0 = this.net.segX[s], z0 = this.net.segZ[s];
+      const x0 = this.net.segX[s],
+        z0 = this.net.segZ[s];
       const dp = Math.hypot(x0 - c.px, z0 - c.pz);
       if (dp < 140 || dp > 420) continue;
       if (Math.hypot(x0 - VILLAGE.x, z0 - VILLAGE.z) < VILLAGE.r) continue;
       if (this.world.pisteAt(x0, z0)) continue;
       const side = r.chance(0.5) ? 1 : -1;
       const ang = r.next() * 6.28;
-      const cx = x0 + Math.cos(ang) * 12 * side, cz = z0 + Math.sin(ang) * 12 * side;
+      const cx = x0 + Math.cos(ang) * 12 * side,
+        cz = z0 + Math.sin(ang) * 12 * side;
       if (!c.fill && !spawnHidden(c, cx, this.world.heightAt(cx, cz), cz, 500, 140, 10)) continue; // (popin) the herd appears out of sight
       this.herdX[herd] = cx;
       this.herdZ[herd] = cz;
@@ -354,8 +429,10 @@ export class Reindeer {
         for (const d of this.deer) if (d.herd === HERDER) d.active = false;
       } else {
         H.ang += dt * 0.025;
-        const tx = H.cx + Math.cos(H.ang) * 40, tz = H.cz + Math.sin(H.ang) * 40;
-        const mx = tx - H.x, mz = tz - H.z;
+        const tx = H.cx + Math.cos(H.ang) * 40,
+          tz = H.cz + Math.sin(H.ang) * 40;
+        const mx = tx - H.x,
+          mz = tz - H.z;
         if (Math.hypot(mx, mz) > 0.01) H.yaw += angDiff(H.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 2);
         H.x += mx * Math.min(1, dt * 0.8);
         H.z += mz * Math.min(1, dt * 0.8);
@@ -390,7 +467,8 @@ export class Reindeer {
         d.blockT = this.rng.range(45, 80);
         // teleport discreetly if far from the target and out of sight
         if (Math.hypot(d.x - d.bx, d.z - d.bz) > 60) {
-          const nx = d.bx + this.rng.range(-25, 25), nz = d.bz + this.rng.range(-25, 25);
+          const nx = d.bx + this.rng.range(-25, 25),
+            nz = d.bz + this.rng.range(-25, 25);
           // (popin) "out of sight" now actually checked, both where it vanishes and where it turns up; else it walks there
           if (unseenR(c, d.x, d.y, d.z, 500, 1) && spawnHidden(c, nx, this.world.heightAt(nx, nz), nz, 500, 40, 1)) {
             d.x = nx;
@@ -428,7 +506,8 @@ export class Reindeer {
         continue;
       }
       d.t -= dt;
-      let tx = this.herdX[d.herd], tz = this.herdZ[d.herd];
+      let tx = this.herdX[d.herd],
+        tz = this.herdZ[d.herd];
       if (d.blocker) {
         tx = d.bx;
         tz = d.bz;
@@ -467,7 +546,8 @@ export class Reindeer {
         d.v = d.spookT > 1.5 ? 6.5 : 3;
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 3);
         d.t = 2;
-      } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) { // (ride) the herder's herd is used to people
+      } else if (pd < (d.herd === HERDER ? 2.2 : 5) && !d.blocker) {
+        // (ride) the herder's herd is used to people
         d.walking = true;
         d.v = 2.2;
         d.yaw += angDiff(d.yaw, Math.atan2(d.x - c.px, d.z - c.pz)) * Math.min(1, dt * 4);
@@ -497,7 +577,6 @@ export class Reindeer {
     }
   }
 
-
   // ---------------------------------------------------------------- crashes (vehicle strikes)
 
   /** Is b one of our reindeer? */
@@ -518,11 +597,34 @@ export class Reindeer {
     this.crashStats.hits++;
     const s = d.scale;
     // the deer's own motion (walking / trotting)
-    const dvx = -Math.sin(d.yaw) * d.v, dvz = -Math.cos(d.yaw) * d.v;
+    const dvx = -Math.sin(d.yaw) * d.v,
+      dvz = -Math.cos(d.yaw) * d.v;
     const cr: DeerCrash = d.crash ?? {
-      phase: "stumble", t: 0, dur: 1, body: null, hit: h, proxy: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, len: 4, wid: 1.8, prof: [] },
-      carT: 0, vx: 0, vz: 0, fromX, fromZ, q: new THREE.Quaternion(), p: new THREE.Vector3(), foldF: 0, foldH: 0, flail: 0, head: 0,
-      q0: new THREE.Quaternion(), h0: 0, yawT: 0, peak: 0, puffT: 0, thudT: 0, bonnet: false, seed: (time * 7.13 + d.phase) % 6.28,
+      phase: "stumble",
+      t: 0,
+      dur: 1,
+      body: null,
+      hit: h,
+      proxy: { x: 0, y: 0, z: 0, yaw: 0, vx: 0, vz: 0, len: 4, wid: 1.8, prof: [] },
+      carT: 0,
+      vx: 0,
+      vz: 0,
+      fromX,
+      fromZ,
+      q: new THREE.Quaternion(),
+      p: new THREE.Vector3(),
+      foldF: 0,
+      foldH: 0,
+      flail: 0,
+      head: 0,
+      q0: new THREE.Quaternion(),
+      h0: 0,
+      yawT: 0,
+      peak: 0,
+      puffT: 0,
+      thudT: 0,
+      bonnet: false,
+      seed: (time * 7.13 + d.phase) % 6.28,
     };
     cr.hit = h;
     cr.fromX = fromX;
@@ -578,7 +680,8 @@ export class Reindeer {
     const d = b as Deer;
     if (!this.deer.includes(d) || !d.active || d.dead) return false;
     const l = Math.hypot(fx, fz) || 1;
-    if (!d.crash || d.crash.phase === "stumble" || d.crash.phase === "limp") this.hit(d, { ux: fx / l, uz: fz / l, rel: 7.5, carMass: 400, hb: 0.9 }, d.x - fx / l, d.z - fz / l, time);
+    if (!d.crash || d.crash.phase === "stumble" || d.crash.phase === "limp")
+      this.hit(d, { ux: fx / l, uz: fz / l, rel: 7.5, carMass: 400, hb: 0.9 }, d.x - fx / l, d.z - fz / l, time);
     else if (d.crash.phase === "rise") {
       d.crash.phase = "stun";
       d.crash.t = 0;
@@ -591,7 +694,8 @@ export class Reindeer {
 
   /** (ride) The standing reindeer nearest (x, z) within r (calves too small to carry anyone are skipped). */
   mountable(x: number, z: number, r: number): MountableDeer | null {
-    let best: Deer | null = null, bd = r * r;
+    let best: Deer | null = null,
+      bd = r * r;
     for (const d of this.deer) {
       if (!d.active || d.dead || d.ridden || d.scale < 0.8) continue;
       if (d.crash && d.crash.phase !== "limp") continue;
@@ -600,7 +704,17 @@ export class Reindeer {
     }
     if (!best) return null;
     const d = best;
-    return { ref: d, x: d.x, z: d.z, yaw: d.yaw, v: d.v, scale: d.scale, tint: Math.max(0, TINTS.indexOf(d.tint)), herded: d.herd === HERDER, spooked: !!d.crash || (d.spookT ?? 0) > 0 };
+    return {
+      ref: d,
+      x: d.x,
+      z: d.z,
+      yaw: d.yaw,
+      v: d.v,
+      scale: d.scale,
+      tint: Math.max(0, TINTS.indexOf(d.tint)),
+      herded: d.herd === HERDER,
+      spooked: !!d.crash || (d.spookT ?? 0) > 0,
+    };
   }
 
   /** (ride) Take it out of the herd (it is drawn under the rider meanwhile). False if it is gone / down. */
@@ -671,27 +785,37 @@ export class Reindeer {
 
   /** NPC traffic hit a deer that stepped out too late. */
   private trafficHit(d: Deer, v: TrafficCar): void {
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const rel = v.v - (-Math.sin(d.yaw) * d.v * fx + -Math.cos(d.yaw) * d.v * fz);
     const [len, wid] = Vehicles.dims(v.type);
     const kind = TRAFFIC_KIND[v.type] ?? "car";
     const prof = kind === "flat" ? [len / 2, 3.0, -len / 2, 3.0] : carProfile(kind, len);
-    const r = this.hit(d, {
-      ux: fx, uz: fz, rel, carMass: TRAFFIC_MASS[v.type] ?? 1400, hb: kind === "flat" ? 0.9 : kind === "snowmobile" ? 0.45 : 0.5,
-      car: (o) => {
-        if (!v.active) return false;
-        o.x = v.x;
-        o.y = v.y;
-        o.z = v.z;
-        o.yaw = v.yaw;
-        o.vx = -Math.sin(v.yaw) * v.v;
-        o.vz = -Math.cos(v.yaw) * v.v;
-        o.len = len;
-        o.wid = wid;
-        o.prof = prof;
-        return true;
+    const r = this.hit(
+      d,
+      {
+        ux: fx,
+        uz: fz,
+        rel,
+        carMass: TRAFFIC_MASS[v.type] ?? 1400,
+        hb: kind === "flat" ? 0.9 : kind === "snowmobile" ? 0.45 : 0.5,
+        car: (o) => {
+          if (!v.active) return false;
+          o.x = v.x;
+          o.y = v.y;
+          o.z = v.z;
+          o.yaw = v.yaw;
+          o.vx = -Math.sin(v.yaw) * v.v;
+          o.vz = -Math.cos(v.yaw) * v.v;
+          o.len = len;
+          o.wid = wid;
+          o.prof = prof;
+          return true;
+        },
       },
-    }, v.x, v.z);
+      v.x,
+      v.z,
+    );
     if (!r) return;
     this.crashStats.traffic++;
     this.onSound?.("thump", d.x, d.y + 0.8, d.z, Math.min(1.1, 0.4 + rel * 0.06), 0.75);
@@ -716,7 +840,8 @@ export class Reindeer {
           cr.vz *= nv / v;
         }
         // it scrambles sideways, off the vehicle's line (legs find grip after ~0.25 s)
-        const ux = cr.hit.ux, uz = cr.hit.uz;
+        const ux = cr.hit.ux,
+          uz = cr.hit.uz;
         const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
         const sg = Math.abs(lat) > 0.05 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
         const vlat = cr.vx * -uz + cr.vz * ux;
@@ -729,14 +854,18 @@ export class Reindeer {
           cr.carT -= dt;
           const o = cr.proxy;
           if (cr.hit.car(o)) {
-            const fx = -Math.sin(o.yaw), fz = -Math.cos(o.yaw);
-            const ddx = d.x - o.x, ddz = d.z - o.z;
-            const a = ddx * fx + ddz * fz, sd = ddx * -fz + ddz * fx;
+            const fx = -Math.sin(o.yaw),
+              fz = -Math.cos(o.yaw);
+            const ddx = d.x - o.x,
+              ddz = d.z - o.z;
+            const a = ddx * fx + ddz * fz,
+              sd = ddx * -fz + ddz * fx;
             const front = o.len / 2 + 0.35 * s;
             if (a > 0 && a < front && Math.abs(sd) < o.wid / 2 + 0.2) {
               d.x += fx * (front - a);
               d.z += fz * (front - a);
-              const cv = o.vx * fx + o.vz * fz, dv = cr.vx * fx + cr.vz * fz;
+              const cv = o.vx * fx + o.vz * fz,
+                dv = cr.vx * fx + cr.vz * fz;
               if (dv < cv) {
                 const k = cv - dv;
                 cr.vx += fx * k;
@@ -841,12 +970,14 @@ export class Reindeer {
       case "rise": {
         // roll onto the belly (legs tucked), front legs up, then the hind legs
         const u = cr.t / cr.dur;
-        const u1 = smooth(0, 0.45, u), u2 = smooth(0.45, 1, u);
+        const u1 = smooth(0, 0.45, u),
+          u2 = smooth(0.45, 1, u);
         Q.setFromEuler(E.set(0.35 * Math.sin(Math.PI * u2), cr.yawT, 0, "YXZ"));
         if (u2 > 0) cr.q.copy(Q);
         else cr.q.copy(cr.q0).slerp(Q, u1);
         const g = w.heightAt(d.x, d.z);
-        const hS = 0.5 * s, hU = COM_H * s;
+        const hS = 0.5 * s,
+          hU = COM_H * s;
         const hh = u2 > 0 ? hS + (hU - hS) * u2 : cr.h0 + (hS - cr.h0) * u1;
         cr.p.set(d.x, g + hh, d.z);
         cr.foldF = 1 - smooth(0.45, 0.75, u);
@@ -864,13 +995,16 @@ export class Reindeer {
       case "limp": {
         // trots off away from the car (and the player), favouring one leg, then calms down
         // off the vehicle's line: sideways and onwards (diagonally off the road), away from the player on foot
-        const ux = cr.hit.ux, uz = cr.hit.uz;
+        const ux = cr.hit.ux,
+          uz = cr.hit.uz;
         const lat = (d.x - cr.fromX) * -uz + (d.z - cr.fromZ) * ux;
         const sg = Math.abs(lat) > 0.3 ? Math.sign(lat) : cr.seed > 3.14 ? 1 : -1;
-        const px = d.x - c.px, pz = d.z - c.pz;
+        const px = d.x - c.px,
+          pz = d.z - c.pz;
         const pd = Math.hypot(px, pz);
         const foot = c.pmode !== "drive" && pd < 12 ? 1 : 0;
-        let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)), tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
+        let tx = -uz * sg + ux * 0.6 + foot * (px / (pd || 1)),
+          tz = ux * sg + uz * 0.6 + foot * (pz / (pd || 1));
         if (Math.hypot(tx, tz) < 1e-3) (tx = -Math.sin(d.yaw)), (tz = -Math.cos(d.yaw));
         d.yaw += angDiff(d.yaw, Math.atan2(-tx, -tz)) * Math.min(1, dt * 2.5);
         const k = cr.t / cr.dur;
@@ -892,7 +1026,14 @@ export class Reindeer {
       }
     }
     const tr = this.crashStats;
-    tr.last = { phase: cr.phase, x: d.x, y: cr.phase === "tumble" || cr.phase === "stun" || cr.phase === "rise" ? cr.p.y : d.y, z: d.z, up: Y.set(0, 1, 0).applyQuaternion(cr.q).y, v: cr.body ? cr.body.vel.length() : d.v };
+    tr.last = {
+      phase: cr.phase,
+      x: d.x,
+      y: cr.phase === "tumble" || cr.phase === "stun" || cr.phase === "rise" ? cr.p.y : d.y,
+      z: d.z,
+      up: Y.set(0, 1, 0).applyQuaternion(cr.q).y,
+      v: cr.body ? cr.body.vel.length() : d.v,
+    };
   }
 
   private startLimp(d: Deer, cr: DeerCrash, dur: number, limp: boolean): void {
@@ -912,10 +1053,13 @@ export class Reindeer {
     if (cr.phase === "stumble") {
       // upright, leaning away from the push, legs scrabbling
       const v = Math.hypot(cr.vx, cr.vz);
-      const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
-      const rx = Math.cos(d.yaw), rz = -Math.sin(d.yaw);
+      const fx = -Math.sin(d.yaw),
+        fz = -Math.cos(d.yaw);
+      const rx = Math.cos(d.yaw),
+        rz = -Math.sin(d.yaw);
       const lean = Math.min(0.3, v * 0.07);
-      const pf = v > 1e-3 ? (cr.vx * fx + cr.vz * fz) / v : 0, pr = v > 1e-3 ? (cr.vx * rx + cr.vz * rz) / v : 0;
+      const pf = v > 1e-3 ? (cr.vx * fx + cr.vz * fz) / v : 0,
+        pr = v > 1e-3 ? (cr.vx * rx + cr.vz * rz) / v : 0;
       // pushed along +right: the top lags behind, i.e. rolls towards -right (rotation about forward)
       Q.setFromEuler(E.set(pf * lean, d.yaw, pr * lean, "YXZ"));
       cr.q.copy(Q);
@@ -925,7 +1069,9 @@ export class Reindeer {
       cr.head = 0.2;
     }
     // model origin = ground below the body centre = COM - R (0, COM_H, 0)
-    V.set(0, -COM_H * s, 0).applyQuaternion(cr.q).add(cr.p);
+    V.set(0, -COM_H * s, 0)
+      .applyQuaternion(cr.q)
+      .add(cr.p);
     S.setScalar(s);
     M.compose(V, cr.q, S);
     this.body.setMatrixAt(n, M);
@@ -982,7 +1128,8 @@ export class Reindeer {
         continue;
       }
       const limp = cr && cr.vz > 0 ? 1 : 0;
-      const fx = -Math.sin(d.yaw), fz = -Math.cos(d.yaw);
+      const fx = -Math.sin(d.yaw),
+        fz = -Math.cos(d.yaw);
       const pitch = Math.atan2(this.world.heightAt(d.x + fx, d.z + fz) - this.world.heightAt(d.x - fx, d.z - fz), 2);
       E.set(clamp(pitch, -0.4, 0.4), d.yaw, 0, "YXZ");
       Q.setFromEuler(E);

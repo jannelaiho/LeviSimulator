@@ -46,7 +46,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     raw: true,
     label: (s) => interiors.prompt(s),
     run: (s) => interiors.interact(s),
-    at: (s) => { // (prompt2) the counter / seat / person the room prompt points at (room coords)
+    at: (s) => {
+      // (prompt2) the counter / seat / person the room prompt points at (room coords)
       const t = interiors.touchTargets(s, 4).find((q) => q.top);
       return t ? { x: t.x, z: t.z } : null;
     },
@@ -86,9 +87,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
   registerAction({
     id: "event",
     priority: PRIORITY.event,
-    label: (s) => (onFoot(s) ? events.rules.action(s)?.label ?? null : null),
+    label: (s) => (onFoot(s) ? (events.rules.action(s)?.label ?? null) : null),
     run: (s, c) => events.rules.act(s, c),
-    at: (s) => { // (prompt2) moving happenings (stag party, celebrity, Santa, torch run): where the group is now
+    at: (s) => {
+      // (prompt2) moving happenings (stag party, celebrity, Santa, torch run): where the group is now
       const a = onFoot(s) ? events.rules.action(s) : null;
       if (!a || !MOVING.has(a.h.kind)) return null;
       const q = livePos(events.rules.P, a.h, s.time);
@@ -114,7 +116,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const n = npcs.talkTarget(p.x, p.z, p.yaw);
       return n ? aimAt(p.x, p.z, p.yaw, n.body.x, n.body.z) : 0;
     },
-    at: (s) => { // (touch3) world tag over the person
+    at: (s) => {
+      // (touch3) world tag over the person
       const n = npcs.talkTarget(s.player.x, s.player.z, s.player.yaw);
       return n ? { x: n.body.x, y: n.body.y, z: n.body.z } : null;
     },
@@ -128,7 +131,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const v = onFoot(s) ? interiors.doorNear(s.player.x, s.player.z, 4) : null;
       return v ? `Enter ${escapeHtml(v.name)}` : null;
     },
-    at: (s) => { // (touch3) world tag over the door
+    at: (s) => {
+      // (touch3) world tag over the door
       const v = interiors.doorNear(s.player.x, s.player.z, 4);
       return v?.door ? { x: v.door[0], z: v.door[1] } : null;
     },
@@ -148,7 +152,8 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
       const lift = onFoot(s) ? world.liftNear(s.player.x, s.player.z, 15) : null;
       return lift ? `Ride ${escapeHtml(lift.name)}${s.stats.hasLiftPass ? "" : " (buy a lift pass)"}${escapeHtml(liftGateNote(lift))}` : null; // (wx) closing countdown / closed
     },
-    at: (s) => { // (touch3) world tag at the lift's bottom station
+    at: (s) => {
+      // (touch3) world tag at the lift's bottom station
       const lift = world.liftNear(s.player.x, s.player.z, 15);
       return lift ? { x: lift.points[0][0], z: lift.points[0][1] } : null;
     },

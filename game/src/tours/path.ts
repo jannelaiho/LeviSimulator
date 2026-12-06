@@ -38,11 +38,16 @@ export function spline(ctrl: Pt[], closed: boolean, step = STEP): Pt[] {
   const P = (i: number): Pt => (closed ? ctrl[((i % n) + n) % n] : ctrl[Math.max(0, Math.min(n - 1, i))]);
   const segs = closed ? n : n - 1;
   for (let i = 0; i < segs; i++) {
-    const p0 = P(i - 1), p1 = P(i), p2 = P(i + 1), p3 = P(i + 2);
+    const p0 = P(i - 1),
+      p1 = P(i),
+      p2 = P(i + 1),
+      p3 = P(i + 2);
     const L = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
     const k = Math.max(2, Math.ceil(L / step));
     for (let j = 0; j < k; j++) {
-      const t = j / k, t2 = t * t, t3 = t2 * t;
+      const t = j / k,
+        t2 = t * t,
+        t3 = t2 * t;
       out.push([
         0.5 * (2 * p1[0] + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
         0.5 * (2 * p1[1] + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
@@ -61,14 +66,16 @@ export function resample(pts: Pt[], closed: boolean, step = STEP): Pt[] {
   const n = Math.max(2, Math.round(total / step));
   const ds = total / n;
   const out: Pt[] = [];
-  let i = 1, acc = 0;
+  let i = 1,
+    acc = 0;
   for (let k = 0; k < (closed ? n : n + 1); k++) {
     const want = k * ds;
     while (i < src.length - 1 && acc + Math.hypot(src[i][0] - src[i - 1][0], src[i][1] - src[i - 1][1]) < want) {
       acc += Math.hypot(src[i][0] - src[i - 1][0], src[i][1] - src[i - 1][1]);
       i++;
     }
-    const a = src[i - 1], b = src[i];
+    const a = src[i - 1],
+      b = src[i];
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     const t = Math.max(0, Math.min(1, (want - acc) / L));
     out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
@@ -78,7 +85,9 @@ export function resample(pts: Pt[], closed: boolean, step = STEP): Pt[] {
 
 export function makePath(pts: Pt[], closed: boolean): TPath {
   const n = pts.length;
-  const xs = new Float32Array(n), zs = new Float32Array(n), cum = new Float32Array(n);
+  const xs = new Float32Array(n),
+    zs = new Float32Array(n),
+    cum = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     xs[i] = pts[i][0];
     zs[i] = pts[i][1];
@@ -103,7 +112,10 @@ export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
   while (i > 0 && p.cum[i] > s) i--;
   while (i < n - 1 && p.cum[i + 1] <= s) i++;
   const j = i + 1 < n ? i + 1 : p.closed ? 0 : i;
-  const ax = p.xs[i], az = p.zs[i], bx = p.xs[j], bz = p.zs[j];
+  const ax = p.xs[i],
+    az = p.zs[i],
+    bx = p.xs[j],
+    bz = p.zs[j];
   const L = Math.hypot(bx - ax, bz - az);
   if (L < 1e-6) {
     const k = Math.max(0, i - 1);
@@ -120,8 +132,12 @@ export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
   // smoothed tangent: blend the neighbouring segment directions so headings don't step at stations
   const h = i > 0 ? i - 1 : p.closed ? n - 1 : i;
   const k = j + 1 < n ? j + 1 : p.closed ? (j + 1) % n : j;
-  const t0x = bx - p.xs[h], t0z = bz - p.zs[h], t1x = p.xs[k] - ax, t1z = p.zs[k] - az;
-  let tx = t0x + (t1x - t0x) * t, tz = t0z + (t1z - t0z) * t;
+  const t0x = bx - p.xs[h],
+    t0z = bz - p.zs[h],
+    t1x = p.xs[k] - ax,
+    t1z = p.zs[k] - az;
+  let tx = t0x + (t1x - t0x) * t,
+    tz = t0z + (t1z - t0z) * t;
   const tl = Math.hypot(tx, tz);
   if (tl < 1e-6) (tx = bx - ax), (tz = bz - az);
   const l = Math.hypot(tx, tz) || 1;
@@ -137,7 +153,8 @@ export function pathAt(p: TPath, s: number, o: PathPt): PathPt {
 export function pathNear(p: TPath, x: number, z: number, o: PathHit, near = -1, win = 40): PathHit {
   const n = p.xs.length;
   const segs = p.closed ? n : n - 1;
-  let i0 = 0, cnt = segs;
+  let i0 = 0,
+    cnt = segs;
   if (near >= 0) {
     const per = p.len / segs;
     const c = Math.floor(wrapS(p, near) / per);
@@ -154,10 +171,14 @@ export function pathNear(p: TPath, x: number, z: number, o: PathHit, near = -1, 
     if (p.closed) i = ((i % segs) + segs) % segs;
     else if (i < 0 || i >= segs) continue;
     const j = (i + 1) % n;
-    const ax = p.xs[i], az = p.zs[i], dx = p.xs[j] - ax, dz = p.zs[j] - az;
+    const ax = p.xs[i],
+      az = p.zs[i],
+      dx = p.xs[j] - ax,
+      dz = p.zs[j] - az;
     const l2 = dx * dx + dz * dz || 1;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
-    const ex = x - ax - dx * t, ez = z - az - dz * t;
+    const ex = x - ax - dx * t,
+      ez = z - az - dz * t;
     const d2 = ex * ex + ez * ez;
     if (d2 < best) {
       best = d2;
@@ -177,4 +198,5 @@ export function curvatureAt(p: TPath, s: number, span = 5): number {
   const cr = A.tx * B.tz - A.tz * B.tx; // sin of the heading change; + = turning right (x east, z south)
   return Math.asin(Math.max(-1, Math.min(1, cr))) / (2 * span);
 }
-const A: PathPt = { x: 0, z: 0, tx: 1, tz: 0 }, B: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
+const A: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },
+  B: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };

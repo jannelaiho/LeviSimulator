@@ -13,7 +13,9 @@ const mat = (c: string, o?: { opacity?: number; basic?: boolean }): THREE.Materi
   const k = c + (o?.opacity ?? "") + (o?.basic ? "b" : "");
   let m = mats.get(k);
   if (!m) {
-    m = o?.basic ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c, transparent: o?.opacity !== undefined, opacity: o?.opacity ?? 1 });
+    m = o?.basic
+      ? new THREE.MeshBasicMaterial({ color: c })
+      : new THREE.MeshLambertMaterial({ color: c, transparent: o?.opacity !== undefined, opacity: o?.opacity ?? 1 });
     mats.set(k, m);
   }
   return m;
@@ -62,7 +64,12 @@ export function lootWeaponModel(id: string): WeaponModel {
     }
     case "log": {
       g.add(mesh(new THREE.CylinderGeometry(0.07, 0.075, 0.52, 9), "#e8e4da", 0, 0.26));
-      for (const [y, h] of [[0.12, 0.03], [0.3, 0.02], [0.41, 0.035]]) g.add(mesh(new THREE.CylinderGeometry(0.073, 0.073, h, 9), "#2b2622", 0, y));
+      for (const [y, h] of [
+        [0.12, 0.03],
+        [0.3, 0.02],
+        [0.41, 0.035],
+      ])
+        g.add(mesh(new THREE.CylinderGeometry(0.073, 0.073, h, 9), "#2b2622", 0, y));
       g.add(mesh(new THREE.CylinderGeometry(0.066, 0.066, 0.006, 9), "#c79a5c", 0, 0.523));
       return { obj: g, grip: new THREE.Vector3(0, 0.05, 0), axis: Y, rest: "flat" };
     }
@@ -234,7 +241,9 @@ function sparkTexture(): THREE.Texture {
 
 /** A small twinkle (additive sprite); the caller sets scale / opacity each frame. */
 export function sparkle(): THREE.Sprite {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: sparkTexture(), color: "#fff6d8", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }));
+  const s = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: sparkTexture(), color: "#fff6d8", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }),
+  );
   s.renderOrder = 4;
   return s;
 }

@@ -48,7 +48,17 @@ export class Minimap {
   private on = true;
   private zoom = DEFAULT_ZOOM;
   /** vector shapes with bounding boxes, for close zooms */
-  private shapes: { kind: "bld" | "road" | "piste" | "lift" | "latu"; pts: Pt[]; w: number; col: string; fill: boolean; x0: number; z0: number; x1: number; z1: number }[] = [];
+  private shapes: {
+    kind: "bld" | "road" | "piste" | "lift" | "latu";
+    pts: Pt[];
+    w: number;
+    col: string;
+    fill: boolean;
+    x0: number;
+    z0: number;
+    x1: number;
+    z1: number;
+  }[] = [];
   private allowed = false;
   private t = 0;
   private zoomT = 0;
@@ -57,7 +67,13 @@ export class Minimap {
   /** the drive-pursuit poliisi car (sim), if any */
   private copCar: { x: number; z: number } | null = null;
 
-  constructor(parent: HTMLElement, private world: World, private layer: HTMLCanvasElement, private net: Net, private doorOf: DoorOf) {
+  constructor(
+    parent: HTMLElement,
+    private world: World,
+    private layer: HTMLCanvasElement,
+    private net: Net,
+    private doorOf: DoorOf,
+  ) {
     if (!document.getElementById("minimap-css")) {
       const st = document.createElement("style");
       st.id = "minimap-css";
@@ -186,10 +202,15 @@ export class Minimap {
     const f = this.world.features;
     const add = (kind: "bld" | "road" | "piste" | "lift" | "latu", pts: Pt[], w: number, col: string, fill: boolean) => {
       if (pts.length < 2) return;
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
       for (const [x, z] of pts) {
-        x0 = Math.min(x0, x); x1 = Math.max(x1, x);
-        z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
       }
       this.shapes.push({ kind, pts, w, col, fill, x0, z0, x1, z1 });
     };
@@ -205,7 +226,8 @@ export class Minimap {
     for (const b of f.buildings) add("bld", b.points, 0, b.venueId ? "#6d7fa6" : "#4a5878", true);
     for (const l of f.lifts) add("lift", l.points, 0, "rgba(255,255,255,0.85)", false);
     // (xc) cross-country tracks: dashed blue (lit sections brighter)
-    for (const t of XC_ENABLED ? xcNet(f).trails : []) { // (xc) feature flag
+    for (const t of XC_ENABLED ? xcNet(f).trails : []) {
+      // (xc) feature flag
       const pts: Pt[] = [];
       for (let i = 0; i < t.xs.length; i += 2) pts.push([t.xs[i], t.zs[i]]);
       pts.push([t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]]);
@@ -218,12 +240,14 @@ export class Minimap {
     const half = span * 0.75;
     const dpr = this.dpr;
     c.lineCap = c.lineJoin = "round";
-    for (const pass of ["piste", "latu", "road", "bld", "lift"] as const) { // (xc) latu
+    for (const pass of ["piste", "latu", "road", "bld", "lift"] as const) {
+      // (xc) latu
       for (const sh of this.shapes) {
         if (sh.kind !== pass || sh.x1 < cx - half || sh.x0 > cx + half || sh.z1 < cz - half || sh.z0 > cz + half) continue;
         c.beginPath();
         for (let i = 0; i < sh.pts.length; i++) {
-          const x = (sh.pts[i][0] - cx) * k + R, y = (sh.pts[i][1] - cz) * k + R;
+          const x = (sh.pts[i][0] - cx) * k + R,
+            y = (sh.pts[i][1] - cz) * k + R;
           if (i) c.lineTo(x, y);
           else c.moveTo(x, y);
         }
@@ -365,7 +389,8 @@ export class Minimap {
     for (const b of POLICE_BLIPS) cop(b.x, b.z, b.car);
     // (forest) laavu / campfire: a small orange tent mark while near (src/npc/forestLife.ts)
     for (const b of FOREST_POIS) {
-      const x = (b.x - cx) * k + R, y = (b.z - cz) * k + R;
+      const x = (b.x - cx) * k + R,
+        y = (b.z - cz) * k + R;
       c.fillStyle = "#e8742a";
       c.strokeStyle = "#fff";
       c.lineWidth = dpr;
@@ -379,7 +404,8 @@ export class Minimap {
     }
     if (this.copCar) cop(this.copCar.x, this.copCar.z, true);
     // (bear) a small brown dot while a bear is close and in view (src/npc/bear.ts)
-    for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) { // (moose) moose: a darker dot
+    for (let i = 0; i < BEAR_BLIPS.length + MOOSE_BLIPS.length; i++) {
+      // (moose) moose: a darker dot
       const b = i < BEAR_BLIPS.length ? BEAR_BLIPS[i] : MOOSE_BLIPS[i - BEAR_BLIPS.length];
       c.fillStyle = i < BEAR_BLIPS.length ? "#6b4a2e" : "#3a2a1c";
       c.strokeStyle = "#fff";

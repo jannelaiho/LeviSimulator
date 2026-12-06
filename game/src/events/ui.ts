@@ -92,7 +92,8 @@ export class EventsUi {
     if (!on) this.arrow.style.display = "none";
   }
 
-  renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null, wday = day): void { // (clock) wday = world day online
+  renderPanel(day: number, now: number, plan: Happening[], forecast: string, extra: string[], targetKey: string | null, wday = day): void {
+    // (clock) wday = world day online
     if (!this.open && !this.mirror) return;
     const rows = plan
       .filter((h) => !h.surprise || now >= h.start)
@@ -122,10 +123,12 @@ export class EventsUi {
     if (this.tag.textContent !== txt) this.tag.textContent = txt;
     this.arrow.className = `ev-arrow ${t.kind}`;
     this.arrow.style.display = "block";
-    const W = innerWidth, H = innerHeight;
+    const W = innerWidth,
+      H = innerHeight;
     const v = this.v.set(t.x, t.y + 6, t.z).project(camera);
     const behind = v.z > 1;
-    let sx = (v.x * 0.5 + 0.5) * W, sy = (-v.y * 0.5 + 0.5) * H;
+    let sx = (v.x * 0.5 + 0.5) * W,
+      sy = (-v.y * 0.5 + 0.5) * H;
     if (behind) {
       sx = W - sx;
       sy = H - sy;
@@ -134,8 +137,10 @@ export class EventsUi {
     const onScreen = !behind && sx > m && sx < W - m && sy > m && sy < H - m;
     let ang = 0;
     if (!onScreen) {
-      const cx = W / 2, cy = H / 2;
-      let dx = sx - cx, dy = sy - cy;
+      const cx = W / 2,
+        cy = H / 2;
+      let dx = sx - cx,
+        dy = sy - cy;
       if (behind && Math.abs(dy) < 1) dy = 1;
       const k = Math.min((W / 2 - m) / Math.max(1e-3, Math.abs(dx)), (H / 2 - m) / Math.max(1e-3, Math.abs(dy)));
       dx *= k;

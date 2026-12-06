@@ -24,9 +24,11 @@ export class PisteExtras {
       if (p.type !== "downhill" || p.area || p.points.length < 2) continue;
       const len = polylineLength(p.points);
       const color = DIFFICULTY_COLOR[p.difficulty];
-      walkPolyline(p.points, SKIFUN_ENABLED ? 24 : 45, 10, (x, z, dx, dz, i) => { // (skifun) was 45 m: denser edge poles stream past at speed
+      walkPolyline(p.points, SKIFUN_ENABLED ? 24 : 45, 10, (x, z, dx, dz, i) => {
+        // (skifun) was 45 m: denser edge poles stream past at speed
         const side = i % 2 ? 13 : -13;
-        const mx = x - dz * side, mz = z + dx * side;
+        const mx = x - dz * side,
+          mz = z + dx * side;
         markers.push({ x: mx, y: hf.heightAt(mx, mz), z: mz, c: color });
       });
       // (audit) floodlights follow OSM lit=yes/no (Levi lights 26 slopes; lifts 5, 7B, 12 are unlit natural-snow runs);
@@ -37,7 +39,8 @@ export class PisteExtras {
       const bright = !!p.ref && BRIGHT_REFS.has(p.ref);
       walkPolyline(p.points, bright ? 50 : 85, bright ? 15 : 30, (x, z, dx, dz, i) => {
         const side = i % 2 ? 19 : -19;
-        const fx = x - dz * side, fz = z + dx * side;
+        const fx = x - dz * side,
+          fz = z + dx * side;
         const y = hf.heightAt(fx, fz);
         // lamp head faces back towards the piste centre
         floods.push({ x: fx, y, z: fz, yaw: Math.atan2(x - fx, z - fz) });
@@ -70,7 +73,8 @@ export class PisteExtras {
       m.makeRotationY(fl.yaw).setPosition(fl.x, fl.y, fl.z);
       poles.setMatrixAt(i, m);
       heads.setMatrixAt(i, m);
-      const hx = fl.x + Math.sin(fl.yaw) * 0.5, hz = fl.z + Math.cos(fl.yaw) * 0.5;
+      const hx = fl.x + Math.sin(fl.yaw) * 0.5,
+        hz = fl.z + Math.cos(fl.yaw) * 0.5;
       halo.push(hx, fl.y + 13, hz);
       lights.push({ x: hx + Math.sin(fl.yaw) * 6, y: fl.y + 11, z: hz + Math.cos(fl.yaw) * 6, color: flColor, intensity: 400, distance: 45 });
     });

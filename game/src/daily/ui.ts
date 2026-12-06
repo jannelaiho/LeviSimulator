@@ -44,7 +44,13 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const TIER: Record<Tier, string> = { easy: "Easy", medium: "Medium", spicy: "Spicy", bonus: "Bonus, with others" };
 
 function rw(r: { packs: number; money: number; pity?: string }): string {
-  return [r.packs ? `${r.packs} card pack${r.packs > 1 ? "s" : ""}` : "", r.pity ? PITY_TEXT[r.pity as keyof typeof PITY_TEXT] : "", r.money ? `€${r.money}` : ""].filter(Boolean).join(" · ");
+  return [
+    r.packs ? `${r.packs} card pack${r.packs > 1 ? "s" : ""}` : "",
+    r.pity ? PITY_TEXT[r.pity as keyof typeof PITY_TEXT] : "",
+    r.money ? `€${r.money}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 export class DailyUi {
@@ -79,7 +85,8 @@ export class DailyUi {
       if (!t) return "";
       const v = Math.min(p.n, b.progress(p));
       const pct = Math.max(0, Math.min(100, (v / p.n) * 100));
-      const prog = p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtN(t, v))} / ${esc(fmtN(t, p.n))}</small>` : "";
+      const prog =
+        p.n > 1 && !done ? `<span class="dl-bar"><i style="width:${pct.toFixed(0)}%"></i></span><small>${esc(fmtN(t, v))} / ${esc(fmtN(t, p.n))}</small>` : "";
       return `<div class="dl-c${done ? " done" : ""}${bonus ? " bonus" : ""}"><span class="m">${done ? "✓" : "☐"}</span><span class="t"><em>${TIER[t.tier]} · ${esc(rw(rewardOf(t.tier, this.h.cards)))}</em><b>${esc(t.name)}</b><span>${esc(descOf(t, p.n))}</span>${prog}</span></div>`;
     };
     c.picks.forEach((p, i) => (html += row(p, c.done[i], false)));

@@ -59,7 +59,15 @@ export function addSettingSelect(label: string, opts: [string, string][], get: (
 }
 
 /** Add a slider row to the settings panel. */
-export function addSettingSlider(label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, fmt: (v: number) => string = String): void {
+export function addSettingSlider(
+  label: string,
+  min: number,
+  max: number,
+  step: number,
+  get: () => number,
+  set: (v: number) => void,
+  fmt: (v: number) => string = String,
+): void {
   const box = document.querySelector(".snd-panel .extra");
   if (!box) return;
   const l = document.createElement("label");

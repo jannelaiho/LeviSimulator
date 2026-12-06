@@ -181,7 +181,19 @@ const INSIDE_MODE = MODES.indexOf("inside"); // (barfight)
 const INDOOR_HIT_RANGE_CM = 400; // (barfight) interior-local, + lag slack
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
-const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, hitTok: HIT_RATE, hitT: Date.now(), strikes: 0, dirty: false, born: Date.now() }); // (reloadclone) born
+const newConn = (a: Attachment): Conn => ({
+  a,
+  stateTok: STATE_RATE,
+  stateT: Date.now(),
+  chatTok: CHAT_BURST,
+  chatT: Date.now(),
+  nickT: 0,
+  hitTok: HIT_RATE,
+  hitT: Date.now(),
+  strikes: 0,
+  dirty: false,
+  born: Date.now(),
+}); // (reloadclone) born
 
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
@@ -208,7 +220,7 @@ export class Room extends DurableObject<Env> {
       const a = ws.deserializeAttachment() as Attachment | null;
       if (a) this.conns.set(ws, newConn(a));
       if (a?.room) this.roomName = a.room; // (stats)
-      if (a?.sp && !this.stHolder) (this.st.restore(a.sp), (this.stHolder = ws)); // (stats)
+      if (a?.sp && !this.stHolder) this.st.restore(a.sp), (this.stHolder = ws); // (stats)
     }
     ctx.blockConcurrencyWhile(async () => {
       this.history = (await ctx.storage.get<[string, string, number][]>("chat")) ?? [];
@@ -223,7 +235,14 @@ export class Room extends DurableObject<Env> {
     // forwards /api/ws upgrades here): relay ["F", ...] to everyone in the room
     if (req.method === "POST" && new URL(req.url).pathname === "/feed-notify") {
       const t = await req.text();
-      if (t.length < 256 && t.startsWith('["F",')) for (const [ws, c] of this.conns) if (c.a.id) try { ws.send(t); } catch { /* closed */ }
+      if (t.length < 256 && t.startsWith('["F",'))
+        for (const [ws, c] of this.conns)
+          if (c.a.id)
+            try {
+              ws.send(t);
+            } catch {
+              /* closed */
+            }
       return new Response(null, { status: 204 });
     }
     // (voice) the TURN byte budget ledger (only in the "~voice-budget" instance; DO-to-DO only, like /feed-notify)
@@ -257,7 +276,8 @@ export class Room extends DurableObject<Env> {
     const c = this.conn(ws);
     if (!c) return;
     if (typeof msg !== "string") return this.strike(ws, c, 5);
-    if (msg.length > MAX_MSG_BYTES && !(VOICE_SERVER_ON && msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) { // (voice) an SDP is 1–4 KB
+    if (msg.length > MAX_MSG_BYTES && !(VOICE_SERVER_ON && msg.length <= VOICE_MSG_MAX && msg.startsWith('["d",'))) {
+      // (voice) an SDP is 1–4 KB
       if (msg.length > MAX_MSG_BYTES * 8) ws.close(1009, "Message too big");
       return this.strike(ws, c, 5);
     }
@@ -289,7 +309,8 @@ export class Room extends DurableObject<Env> {
         if (s0 && Math.hypot(s[0] - s0[0], s[2] - s0[2]) >= MOVE_MIN_CM) (c.moveX = s[0] - s0[0]), (c.moveZ = s[2] - s0[2]);
         c.a.s = s;
         c.a.rx = now;
-        if (((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT) === PEE_EMOTE_WIRE) c.peeOn = true; // (pee) states are only sent on change
+        if ((s[7] & EMOTE_MASK) >>> EMOTE_SHIFT === PEE_EMOTE_WIRE)
+          c.peeOn = true; // (pee) states are only sent on change
         else if (c.peeOn) (c.peeOn = false), (c.peeT = now);
         c.dirty = true;
         this.scheduleFlush();
@@ -334,8 +355,14 @@ export class Room extends DurableObject<Env> {
         c.hitT = now;
         if (c.hitTok < 1) return this.strike(ws, c, 1);
         c.hitTok -= 1;
-        const tid = m[1], kind = m[2];
-        if (typeof tid !== "number" || tid === c.a.id || (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW && kind !== HIT_SHOT)) return this.strike(ws, c, 1);
+        const tid = m[1],
+          kind = m[2];
+        if (
+          typeof tid !== "number" ||
+          tid === c.a.id ||
+          (kind !== 0 && kind !== 1 && kind !== 2 && kind !== HIT_CAR && kind !== HIT_SKI && kind !== HIT_THROW && kind !== HIT_SHOT)
+        )
+          return this.strike(ws, c, 1);
         const kmh = typeof m[3] === "number" && Number.isFinite(m[3]) ? Math.max(0, Math.min(200, Math.round(m[3]))) : 0;
         // improvised weapon index (swings / throws); fists = 0
         const weapon = typeof m[3] === "number" && Number.isInteger(m[3]) && m[3] >= 0 && m[3] <= WEAPON_MAX ? m[3] : 0;
@@ -345,13 +372,15 @@ export class Room extends DurableObject<Env> {
         if (kind === HIT_SHOT && weapon < GUN_MIN) return this.strike(ws, c, 1); // (guns) a shot needs a gun
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
-        const a = c.a.s, t = target?.a.s;
+        const a = c.a.s,
+          t = target?.a.s;
         // (barfight) bar fights: fists / melee swings between two players inside the same interior
         // (interior-local positions; no throws or shots indoors)
         if (target && a && t && (a[11] || t[11])) {
           if ((kind > 2 && kind !== HIT_THROW) || weapon >= GUN_MIN || !a[11] || a[11] !== t[11] || a[4] !== INSIDE_MODE || t[4] !== INSIDE_MODE) return;
           if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_THROW ? INDOOR_THROW_RANGE_CM : INDOOR_HIT_RANGE_CM)) return; // (throw) a chair across the bar
-          if (weapon > 0 && kind !== 2) this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
+          if (weapon > 0 && kind !== 2)
+            this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
           else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
           return;
         }
@@ -367,13 +396,16 @@ export class Room extends DurableObject<Env> {
         if (!BRAWL_MODES.has(a[4])) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > (kind === HIT_SHOT ? SHOT_RANGE_CM : kind === HIT_THROW ? THROW_RANGE_CM : HIT_RANGE_CM)) return;
         if (kind === HIT_SKI) this.broadcast(["X", c.a.id, tid, kind, a[0], a[2], kmh]);
-        else if (weapon > 0 && kind !== 2) this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
+        else if (weapon > 0 && kind !== 2)
+          this.broadcast(full !== weapon ? ["X", c.a.id, tid, kind, a[0], a[2], weapon, full] : ["X", c.a.id, tid, kind, a[0], a[2], weapon]); // (loot) full
         else this.broadcast(["X", c.a.id, tid, kind, a[0], a[2]]);
         return;
       }
       case "b": {
         // (guns) a shot fired: relay to everyone else for the muzzle flash + bang (attacker outdoors on foot / skis)
-        const weapon = m[1], yaw = m[2], pitch = m[3];
+        const weapon = m[1],
+          yaw = m[2],
+          pitch = m[3];
         if (typeof weapon !== "number" || !Number.isInteger(weapon) || weapon < GUN_MIN || weapon > WEAPON_MAX) return this.strike(ws, c, 1);
         if (typeof yaw !== "number" || typeof pitch !== "number" || !Number.isFinite(yaw) || !Number.isFinite(pitch)) return this.strike(ws, c, 1);
         if (now - (c.shotT ?? 0) < SHOT_MIN_MS) return;
@@ -381,7 +413,8 @@ export class Room extends DurableObject<Env> {
         if (!a || a[11] || !BRAWL_MODES.has(a[4])) return;
         c.shotT = now;
         this.st.f("shot"); // (stats)
-        const y = Math.max(-7000, Math.min(7000, Math.round(yaw))), p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
+        const y = Math.max(-7000, Math.min(7000, Math.round(yaw))),
+          p = Math.max(-1600, Math.min(1600, Math.round(pitch)));
         for (const [w2, o] of this.conns) if (o !== c && o.a.id) this.send(w2, ["B", c.a.id, weapon, a[0], a[2], y, p]);
         return;
       }
@@ -406,7 +439,8 @@ export class Room extends DurableObject<Env> {
         if (typeof tid !== "number" || tid === c.a.id) return this.strike(ws, c, 1);
         let target: Conn | null = null;
         for (const o of this.conns.values()) if (o.a.id === tid) target = o;
-        const a = c.a.s, t = target?.a.s;
+        const a = c.a.s,
+          t = target?.a.s;
         if (!target || !a || !t || a[11] || t[11] || !BRAWL_MODES.has(a[4]) || !BRAWL_MODES.has(t[4])) return;
         if (!(t[7] & F.down) && t[4] !== MODES.indexOf("crashed")) return;
         if (Math.hypot(a[0] - t[0], a[2] - t[2]) > ROB_RANGE_CM) return;
@@ -419,7 +453,8 @@ export class Room extends DurableObject<Env> {
       }
       case "g": {
         // the victim's answer: only to the player who is robbing them right now, capped
-        const rid = m[1], amt = m[2];
+        const rid = m[1],
+          amt = m[2];
         const rb = c.robBy;
         if (typeof rid !== "number" || typeof amt !== "number" || !Number.isFinite(amt)) return this.strike(ws, c, 1);
         if (!rb || rb.id !== rid || now - rb.t > ROB_ANSWER_MS) return;
@@ -434,7 +469,8 @@ export class Room extends DurableObject<Env> {
           this.send(ws, ["e", "rate", "One meet-up ping per 20 seconds."]);
           return;
         }
-        const x = m[1], z = m[2];
+        const x = m[1],
+          z = m[2];
         if (typeof x !== "number" || typeof z !== "number" || !Number.isFinite(x) || !Number.isFinite(z)) return this.strike(ws, c, 1);
         const a = c.a.s;
         // inside an interior the state is in local coordinates: only keep the ping on the map
@@ -485,7 +521,8 @@ export class Room extends DurableObject<Env> {
         const a = c.a.s;
         if (!a || a[11] || Math.hypot(a[0] - pk[1], a[2] - pk[2]) > PARK_RANGE_CM) return;
         if (!this.parked.has(pk[0]) && this.parked.size >= PARK_KEEP) {
-          let oldK = -1, oldT = Infinity;
+          let oldK = -1,
+            oldT = Infinity;
           for (const [k, e] of this.parked) if (e[0] < oldT) (oldT = e[0]), (oldK = k);
           this.parked.delete(oldK);
         }
@@ -556,7 +593,8 @@ export class Room extends DurableObject<Env> {
       }
       case "y": {
         // (social) answer to an invite: only to someone who invited us recently, once
-        const iid = m[1], ok = m[2];
+        const iid = m[1],
+          ok = m[2];
         if (typeof iid !== "number" || (ok !== 0 && ok !== 1)) return this.strike(ws, c, 1);
         const t = c.invBy?.get(iid);
         if (t === undefined || now - t > INVITE_TTL_MS) return;
@@ -568,7 +606,8 @@ export class Room extends DurableObject<Env> {
       case "i":
       case "d":
       case "z": // (call) phone calls between two players (worker/voice.ts, src/voice/proto.ts callOp)
-        if (m[0] === "a" && m[1] === 1) this.st.f("voiceOn"); // (stats) asks to switch voice on
+        if (m[0] === "a" && m[1] === 1)
+          this.st.f("voiceOn"); // (stats) asks to switch voice on
         else if (m[0] === "i") this.st.f("voiceCred"); // (stats) TURN credential requests
         voiceMessage(this.voiceRoom(), ws, c, m, now);
         return;
@@ -728,10 +767,16 @@ export class Room extends DurableObject<Env> {
     try {
       let h: WebSocket | null = null;
       if (this.stHolder && this.conns.get(this.stHolder)?.a.id) h = this.stHolder;
-      else for (const [w, o] of this.conns) if (o.a.id > 0) (h = w);
+      else for (const [w, o] of this.conns) if (o.a.id > 0) h = w;
       if (this.stHolder && this.stHolder !== h) {
         const old = this.conns.get(this.stHolder);
-        if (old) try { delete old.a.sp; this.stHolder.serializeAttachment(old.a); } catch { /* closing */ }
+        if (old)
+          try {
+            delete old.a.sp;
+            this.stHolder.serializeAttachment(old.a);
+          } catch {
+            /* closing */
+          }
       }
       this.stHolder = h;
       const c = h && this.conns.get(h);

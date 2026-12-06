@@ -10,7 +10,9 @@ export function startBackgroundTicker(onTick: () => void, ms = 100): () => void 
   let worker: Worker | null = null;
   let url = "";
   try {
-    url = URL.createObjectURL(new Blob([`let t=null;onmessage=(e)=>{clearInterval(t);t=e.data>0?setInterval(()=>postMessage(0),e.data):null;};`], { type: "text/javascript" }));
+    url = URL.createObjectURL(
+      new Blob([`let t=null;onmessage=(e)=>{clearInterval(t);t=e.data>0?setInterval(()=>postMessage(0),e.data):null;};`], { type: "text/javascript" }),
+    );
     worker = new Worker(url);
   } catch {
     if (url) URL.revokeObjectURL(url);

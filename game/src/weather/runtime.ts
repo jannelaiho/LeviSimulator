@@ -47,7 +47,7 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** World game minutes: the shared world clock online, the trip clock offline (= the happenings' clock). */
 export function worldNow(s: SimState, wallMs: number): number {
   if (s.clockShared) {
-    const dbg = (typeof window !== "undefined" ? ((window as unknown as Record<string, { debugOffsetMs?: number }>).__leviClock?.debugOffsetMs ?? 0) : 0);
+    const dbg = typeof window !== "undefined" ? ((window as unknown as Record<string, { debugOffsetMs?: number }>).__leviClock?.debugOffsetMs ?? 0) : 0;
     // s.time is locked to the world's time of day: take its fraction, the world's day
     const w = worldMinutes(wallMs + dbg);
     const k = Math.round((w - s.time) / 1440);
@@ -95,13 +95,25 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     debugMounted = true;
     (window as unknown as Record<string, unknown>).__leviWx = {
       wx,
-      force: (k: WxKind | "powder" | null, lead?: number) => { calm = false; forceWx(k, wx.now, lead); },
-      get calm() { return calm; },
-      set calm(v: boolean) { calm = v; },
-      get forced() { return forcedKind; },
+      force: (k: WxKind | "powder" | null, lead?: number) => {
+        calm = false;
+        forceWx(k, wx.now, lead);
+      },
+      get calm() {
+        return calm;
+      },
+      set calm(v: boolean) {
+        calm = v;
+      },
+      get forced() {
+        return forcedKind;
+      },
       /** the next scheduled event of `kind` from world day `from` (default today): { day, warn, start, end } */
       next: (kind: WxKind, from = Math.floor(wx.now / 1440) + 1) => {
-        for (let d = from; d < from + 400; d++) { const e = eventOfDay(d, wx.season.id); if (e && e.kind === kind) return e; }
+        for (let d = from; d < from + 400; d++) {
+          const e = eventOfDay(d, wx.season.id);
+          if (e && e.kind === kind) return e;
+        }
         return null;
       },
     };
@@ -119,7 +131,7 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   wx.kind = kind;
   wx.k = live ? (live.phase === "powder" ? live.k : live.k) : 0;
   const k = kind && kind !== "powder" ? wx.k : 0;
-  const hour = ((now % 1440) + 1440) % 1440 / 60;
+  const hour = (((now % 1440) + 1440) % 1440) / 60;
 
   // ---- temperature + wind
   let temp = baseTemp(now, sea.id);
@@ -192,7 +204,8 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
   // ---- phone battery: drains outdoors when it's properly cold, recharges indoors
   const outside = !s.interior && s.player.mode !== "inside";
   if (active) {
-    if (outside && temp < -20) wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012); // −30: ≈ 7 real min from 78 % to 0
+    if (outside && temp < -20)
+      wx.battery = Math.max(0, wx.battery - dt * (-temp - 18) * 0.012); // −30: ≈ 7 real min from 78 % to 0
     else if (!outside) wx.battery = Math.min(100, wx.battery + dt * 0.6);
     else if (wx.battery < 5) wx.battery += dt * 0.05;
   }
@@ -205,18 +218,25 @@ export function wxFrame(s: SimState, dt: number, wallMs: number, w: AmbientIn, a
     const key = `${live.ev.day}:${live.ev.start}:${step}`;
     if (step && key !== warnKey) {
       warnKey = key;
-      s.events.push({ text: step === "10" ? "📢 Lift announcement: upper lifts closing in 10 minutes, blizzard incoming. Riders on the lifts will be brought up." : "📢 Blizzard warning: upper lifts close in 30 minutes. The lower lifts keep running for now.", kind: "info" });
+      s.events.push({
+        text:
+          step === "10"
+            ? "📢 Lift announcement: upper lifts closing in 10 minutes, blizzard incoming. Riders on the lifts will be brought up."
+            : "📢 Blizzard warning: upper lifts close in 30 minutes. The lower lifts keep running for now.",
+        kind: "info",
+      });
     }
   }
   if (kind && kind !== "powder" && live && live.phase === "on") {
     const key = `${live.ev.kind}:${live.ev.start}`;
     if (key !== toastKey) {
       toastKey = key;
-      const t = kind === "blizzard"
-        ? "🌨️ BLIZZARD. Upper lifts closed, the wind is horizontal and so is the snow. Bars are filling up."
-        : kind === "cold"
-          ? "🥶 Cold snap: −30 °C. Your nostrils freeze shut on the first breath. Crystal clear: aurora tonight."
-          : "☀️ Bluebird day! Not a cloud, the sun skims the fells. Everyone is out. Sunscreen is a joke until it isn't.";
+      const t =
+        kind === "blizzard"
+          ? "🌨️ BLIZZARD. Upper lifts closed, the wind is horizontal and so is the snow. Bars are filling up."
+          : kind === "cold"
+            ? "🥶 Cold snap: −30 °C. Your nostrils freeze shut on the first breath. Crystal clear: aurora tonight."
+            : "☀️ Bluebird day! Not a cloud, the sun skims the fells. Everyone is out. Sunscreen is a joke until it isn't.";
       s.events.push({ text: t, kind: kind === "blizzard" ? "bad" : "good" });
     }
   }
@@ -235,7 +255,13 @@ export function wxCrowd(what: "ped" | "ski" | "traffic"): number {
 
 // ------------------------------------------------------------------ lifts
 
-interface LiftInfo { top: number; bottom: number; upper: boolean; early: boolean; seg: number[] }
+interface LiftInfo {
+  top: number;
+  bottom: number;
+  upper: boolean;
+  early: boolean;
+  seg: number[];
+}
 const liftInfo = new Map<string, LiftInfo>();
 let liftList: LiftData[] = [];
 let heightAt: ((x: number, z: number) => number) | null = null;
@@ -252,7 +278,8 @@ export function wxBindWorld(lifts: LiftData[], h: (x: number, z: number) => numb
 function info(l: LiftData): LiftInfo {
   let i = liftInfo.get(l.id);
   if (!i) {
-    const a = l.points[0], b = l.points[l.points.length - 1];
+    const a = l.points[0],
+      b = l.points[l.points.length - 1];
     const top = heightAt ? heightAt(b[0], b[1]) : 0;
     const bottom = heightAt ? heightAt(a[0], a[1]) : 0;
     const len = l.points.reduce((acc, p, j) => (j ? acc + Math.hypot(p[0] - l.points[j - 1][0], p[1] - l.points[j - 1][1]) : 0), 0);
@@ -272,7 +299,8 @@ function info(l: LiftData): LiftInfo {
 export function liftClosedReason(l: LiftData): string | null {
   const i = info(l);
   if (wx.upperClosed && i.upper) return `${l.name} is closed: blizzard on the upper fell (wind over 20 m/s at the top). The lower lifts are running.`;
-  if (wx.season.id === "early" && wx.season.snowCover < 0.6 && !i.early) return `${l.name} isn't open yet: early season, not enough snow. The gondola and the main lifts are running.`;
+  if (wx.season.id === "early" && wx.season.snowCover < 0.6 && !i.early)
+    return `${l.name} isn't open yet: early season, not enough snow. The gondola and the main lifts are running.`;
   return null;
 }
 /** Gate label suffix: closing countdown for an upper lift. */
@@ -288,8 +316,13 @@ export function npcLiftClosedAt(x: number, z: number): boolean {
     if (!liftClosedReason(l)) continue;
     const s = info(l).seg;
     for (let j = 2; j < s.length; j += 2) {
-      const ax = s[j - 2], az = s[j - 1], bx = s[j], bz = s[j + 1];
-      const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1;
+      const ax = s[j - 2],
+        az = s[j - 1],
+        bx = s[j],
+        bz = s[j + 1];
+      const dx = bx - ax,
+        dz = bz - az,
+        L = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
       if (Math.hypot(ax + dx * t - x, az + dz * t - z) < 12) return true;
     }
@@ -311,7 +344,18 @@ export function tourWeatherBlock(_id: string): string | null {
 /** One short line for the phone header / home screen. */
 export function wxPhoneLine(): string {
   const t = fmtTemp(wx.tempC);
-  const now = wx.kind === "blizzard" ? "🌨️ Blizzard" : wx.kind === "cold" ? "🥶 Cold snap" : wx.kind === "bluebird" ? "☀️ Bluebird" : wx.kind === "powder" ? "❄️ Fresh powder" : wx.closingIn !== null ? `⚠️ Blizzard in ${wx.closingIn} min` : "";
+  const now =
+    wx.kind === "blizzard"
+      ? "🌨️ Blizzard"
+      : wx.kind === "cold"
+        ? "🥶 Cold snap"
+        : wx.kind === "bluebird"
+          ? "☀️ Bluebird"
+          : wx.kind === "powder"
+            ? "❄️ Fresh powder"
+            : wx.closingIn !== null
+              ? `⚠️ Blizzard in ${wx.closingIn} min`
+              : "";
   return `${now ? now + " · " : ""}${t} · Tomorrow: ${wx.tomorrow}`;
 }
 

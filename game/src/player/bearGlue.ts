@@ -28,16 +28,18 @@ export class BearGlue {
   private said = new Map<Bear, Set<BearEvent>>();
   private toastT = 0;
 
-  constructor(private o: {
-    npcs: NpcSystem;
-    drive: DriveSystem;
-    getState: () => SimState;
-    /** current emote id (src/player/wheels.ts) */
-    emote: () => number;
-    /** the local player is knocked down (src/player/brawl.ts) */
-    down: () => boolean;
-    toast: (text: string, kind: ToastKind) => void;
-  }) {
+  constructor(
+    private o: {
+      npcs: NpcSystem;
+      drive: DriveSystem;
+      getState: () => SimState;
+      /** current emote id (src/player/wheels.ts) */
+      emote: () => number;
+      /** the local player is knocked down (src/player/brawl.ts) */
+      down: () => boolean;
+      toast: (text: string, kind: ToastKind) => void;
+    },
+  ) {
     const bears = o.npcs.bears;
     bears.sense = () => this.sense();
     bears.onEvent = (e, b) => this.event(e, b);

@@ -18,12 +18,15 @@ export type HitWhat = "person" | "kid" | "deer" | "patrol" | "player";
 const RUN_OVER = [
   "Human bowling: STRIKE! Somebody is already dialling 112.",
   "You hit a pedestrian. They bounce surprisingly well. Witnesses are filming.",
-  "Vakuutus! (Insurance!) …does not cover \"I was looking at the northern lights\".",
+  'Vakuutus! (Insurance!) …does not cover "I was looking at the northern lights".',
   "A tourist goes for an unscheduled flight. The poliisi will want a word.",
   "That person is fine. Angry, cold and fine. The poliisi are less fine about it.",
   "Pedestrian launched. Style points: 9.5. Legal points: minus a lot.",
 ];
-const RUN_OVER_KID = ["You bowled over a kid. They think it was AMAZING. Their parents do not.", "A small child goes flying into a snowbank, laughing. A mother does not laugh."];
+const RUN_OVER_KID = [
+  "You bowled over a kid. They think it was AMAZING. Their parents do not.",
+  "A small child goes flying into a snowbank, laughing. A mother does not laugh.",
+];
 const RUN_OVER_DEER = [
   "Poro-kolari! You hit a reindeer. It gets up, looks offended and trots off. Your bonnet does not.",
   "Reindeer vs. car: reindeer wins on points. The herder will send you an invoice.",
@@ -34,7 +37,7 @@ const SKI_INTO_PERSON = [
   "You skied straight into somebody. Yard sale for two!",
   "STRIKE! You took out a fellow skier. Skis, poles and apologies everywhere.",
   "Two skiers, one line, zero brakes. YARD SALE!",
-  "\"Anteeksi!\" (Sorry!) You and a stranger are now one tangled pile of Gore-Tex.",
+  '"Anteeksi!" (Sorry!) You and a stranger are now one tangled pile of Gore-Tex.',
 ];
 const SKI_INTO_DEER = ["You skied into a reindeer. It did not move. You did. A lot.", "Reindeer: 1, You: 0. It looks at you like you owe it money."];
 const SKI_INTO_PROP: Record<string, string> = {
@@ -85,7 +88,15 @@ export function smashProp(s: SimState, kind: string, kmh: number): void {
   d.heat = clamp(d.heat + (kind === "lamp" ? 4 : 1.5), 0, 100);
   if (kmh > 25 && d.msgCd <= 0) {
     d.msgCd = 8;
-    toast(s, kind === "snowman" ? "You drove through a snowman. Its carrot nose is on your windscreen." : kind === "lamp" ? "You knocked over a lamp post. That street is a little darker now." : pick(s, PROP_TOASTS), "info");
+    toast(
+      s,
+      kind === "snowman"
+        ? "You drove through a snowman. Its carrot nose is on your windscreen."
+        : kind === "lamp"
+          ? "You knocked over a lamp post. That street is a little darker now."
+          : pick(s, PROP_TOASTS),
+      "info",
+    );
   }
 }
 
@@ -97,7 +108,7 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
   const p = s.player;
   const b = brawlState(s);
   if (p.mode !== "ski" && p.mode !== "walk") return;
-  const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : SKI_INTO_PROP[into] ?? "YARD SALE!";
+  const line = person ? (into === "deer" ? pick(s, SKI_INTO_DEER) : pick(s, SKI_INTO_PERSON)) : (SKI_INTO_PROP[into] ?? "YARD SALE!");
   if (p.mode === "ski") crash(s, line);
   else {
     // on foot (running into things): bounce off and go down on your back
@@ -159,10 +170,22 @@ export function flattened(s: SimState, w: SimWorld, vx: number, vz: number, text
 
 export type DeerOutcome = "nudge" | "down" | "bonnet" | "thrown" | "kick";
 const DEER_LINES: Record<DeerOutcome, string[]> = {
-  nudge: ["Poro! You nudge a reindeer with the bumper. It glares at you and stomps off.", "Poro! A gentle bump. The reindeer is unhurt and deeply unimpressed."],
-  down: ["Poro! It goes down, gets back up and trots off, offended. Better check the front of the car.", "Poro! You knock a reindeer off its feet. It's fine, just furious. The bumper is less fine."],
-  bonnet: ["Poro! Over the bonnet and into the windscreen. The reindeer limps off, furious. Your insurer will be too.", "Poro! 120 kg of reindeer on the bonnet at speed. It gets up and leaves. The car stays dented."],
-  thrown: ["Poro! The sled stops dead, you don't. Over the handlebars into the snow.", "Poro! Snowmobile meets reindeer. You keep going without the snowmobile."],
+  nudge: [
+    "Poro! You nudge a reindeer with the bumper. It glares at you and stomps off.",
+    "Poro! A gentle bump. The reindeer is unhurt and deeply unimpressed.",
+  ],
+  down: [
+    "Poro! It goes down, gets back up and trots off, offended. Better check the front of the car.",
+    "Poro! You knock a reindeer off its feet. It's fine, just furious. The bumper is less fine.",
+  ],
+  bonnet: [
+    "Poro! Over the bonnet and into the windscreen. The reindeer limps off, furious. Your insurer will be too.",
+    "Poro! 120 kg of reindeer on the bonnet at speed. It gets up and leaves. The car stays dented.",
+  ],
+  thrown: [
+    "Poro! The sled stops dead, you don't. Over the handlebars into the snow.",
+    "Poro! Snowmobile meets reindeer. You keep going without the snowmobile.",
+  ],
   kick: ["Poro! You kick-sled into a reindeer. It barely notices. You notice a lot."],
 };
 

@@ -107,7 +107,10 @@ export function smokeOverlay(b: Body, pose: Pose, c: Ctx, lod: number): boolean 
   if (!s || b.fight || s.u > s.D - 0.6) return false;
   if ((b.x - c.cam.x) ** 2 + (b.z - c.cam.z) ** 2 > 32 * 32 || smokeBudget.used >= smokeBudget.cap) return false;
   smokeBudget.used++;
-  let k = 0, level = 1, puff = 0, flick = 0;
+  let k = 0,
+    level = 1,
+    puff = 0,
+    flick = 0;
   if (s.u < 1.5) {
     // lighting up: hand to the mouth, the tip flares
     k = ss(Math.min(1, s.u / 0.5));
@@ -198,7 +201,15 @@ export class SmokeFx {
     this.group.name = "npc-smoke";
     scene.add(this.group);
     const gt = glowTexture();
-    const gm = new THREE.SpriteMaterial({ map: gt, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false });
+    const gm = new THREE.SpriteMaterial({
+      map: gt,
+      color: 0xffffff,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+      fog: false,
+    });
     for (let i = 0; i < 32; i++) {
       const s = new THREE.Sprite(gm);
       s.visible = false;
@@ -265,9 +276,20 @@ export class SmokeFx {
       const pf = d[o + 7];
       if (pf > 0.15 && Math.random() < dt * 14 * pf) {
         // breathed out forward-ish (mouth minus tip is roughly "in front"), then the wind takes it
-        const fx = d[o + 4] - d[o], fz = d[o + 6] - d[o + 2];
+        const fx = d[o + 4] - d[o],
+          fz = d[o + 6] - d[o + 2];
         const fl = Math.hypot(fx, fz) || 1;
-        this.spawn(d[o + 4], d[o + 5], d[o + 6], 0.08, 0.3, 1.8 + Math.random(), (-fx / fl) * 0.25 + w.dx * drift + (Math.random() - 0.5) * 0.2, 0.08 + Math.random() * 0.1, (-fz / fl) * 0.25 + w.dz * drift + (Math.random() - 0.5) * 0.2);
+        this.spawn(
+          d[o + 4],
+          d[o + 5],
+          d[o + 6],
+          0.08,
+          0.3,
+          1.8 + Math.random(),
+          (-fx / fl) * 0.25 + w.dx * drift + (Math.random() - 0.5) * 0.2,
+          0.08 + Math.random() * 0.1,
+          (-fz / fl) * 0.25 + w.dz * drift + (Math.random() - 0.5) * 0.2,
+        );
       }
     }
     if (paused) return;

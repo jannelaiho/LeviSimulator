@@ -81,7 +81,11 @@ export function mountMarkerSetting(): void {
   l.textContent = "Quest & event markers";
   const sel = document.createElement("select");
   sel.dataset.k = "markers";
-  for (const [v, t] of [["nearby", "Nearby"], ["all", "All"], ["off", "Off"]] as const) {
+  for (const [v, t] of [
+    ["nearby", "Nearby"],
+    ["all", "All"],
+    ["off", "Off"],
+  ] as const) {
     const o = document.createElement("option");
     o.value = v;
     o.textContent = t;

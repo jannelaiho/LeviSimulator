@@ -114,13 +114,33 @@ const LINES: Record<Role, string[]> = {
     "I followed a snowshoe trail. It turned out to be a hare's.",
     "Please. Village. Lights. Glögi. Which way?",
   ],
-  dog: ["*Woof! WOOF! Woof!*", "*sniffs your pockets for makkara*", "*a curly tail wags at you, then the dog remembers it's working*", "The spitz barks at a spruce. There is a bird in it. Probably."],
+  dog: [
+    "*Woof! WOOF! Woof!*",
+    "*sniffs your pockets for makkara*",
+    "*a curly tail wags at you, then the dog remembers it's working*",
+    "The spitz barks at a spruce. There is a bird in it. Probably.",
+  ],
   // (hunt) E on a carcass (src/player/hunting.ts does the taking)
-  game: ["(It is very still. You thank it, quietly, the way the hunters do.)", "(Still warm. The snow is very quiet.)", "(You crouch next to it. The forest waits.)"],
+  game: [
+    "(It is very still. You thank it, quietly, the way the hunters do.)",
+    "(Still warm. The snow is very quiet.)",
+    "(You crouch next to it. The forest waits.)",
+  ],
   // (moose) src/npc/moose.ts onTalk: a calm voice settles it a little
-  moose: ["*chews a birch twig, slowly, at you*", "The moose looks at you the way a Finn looks at small talk.", "*a low huff*", "The moose regards you from a great height and goes back to its willow.", "Hirvi says nothing. It has said nothing for nine thousand years."],
+  moose: [
+    "*chews a birch twig, slowly, at you*",
+    "The moose looks at you the way a Finn looks at small talk.",
+    "*a low huff*",
+    "The moose regards you from a great height and goes back to its willow.",
+    "Hirvi says nothing. It has said nothing for nine thousand years.",
+  ],
   // (bear) talking calmly to a bear is actually the advice (src/npc/bear.ts onTalk)
-  bear: ["*huff*", "The bear listens. It does not reply. Bears don't do small talk.", "*a long, unimpressed sniff*", "The bear blinks slowly. You are being assessed."],
+  bear: [
+    "*huff*",
+    "The bear listens. It does not reply. Bears don't do small talk.",
+    "*a long, unimpressed sniff*",
+    "The bear blinks slowly. You are being assessed.",
+  ],
   reindeer: [],
   patrol: [],
   bouncer: [],
@@ -203,11 +223,7 @@ const LINES: Record<Role, string[]> = {
     "Pulkkamäki! Sledging hill! Come!",
   ],
   driver: ["Taksi? Twenty euros to anywhere. Forty to back here.", "Poro on the road. Again. We wait."],
-  liftop: [
-    "Lift pass, please. Thank you. Kiitos. Next!",
-    "Bar down, please. Yes, it's mandatory. Yes, even for you.",
-    "Skis together, sit down, smile.",
-  ],
+  liftop: ["Lift pass, please. Thank you. Kiitos. Next!", "Bar down, please. Yes, it's mandatory. Yes, even for you.", "Skis together, sit down, smile."],
   partier: [
     "Kippis!",
     "Après-ski! Dancing in ski boots is a sport here.",
@@ -248,7 +264,6 @@ LINES.reindeer = [
 
 /** Short random ambient chatter (no interaction needed). */
 const AMBIENT = ["Moi!", "Kippis!", "Haha!", "Brrr…", "Joo joo.", "Perkele…", "Hei!", "No niin.", "Ihana!", "Kylmä!", "Okei."];
-
 
 // ---------------------------------------------------------------- (content) more chatter
 // Finnish-flavoured humour; parody brands only.
@@ -292,40 +307,40 @@ const MORE: Partial<Record<Role, string[]>> = {
     "Pörriäinen energy drink at the top, regret at the bottom.",
     "Somebody yard-saled at the Fun Park. Poles went further than the person.",
   ],
-  boarder: [
-    "I landed a 540. Sideways. It still counts, bro.",
-    "Bindings? Frozen. Hands? Frozen. Vibe? Immaculate.",
-  ],
+  boarder: ["I landed a 540. Sideways. It still counts, bro.", "Bindings? Frozen. Hands? Frozen. Vibe? Immaculate."],
   kid: [
     "I licked a lamp post once. Now I'm smarter.",
     "My grandpa skis to the shop. Uphill both ways. He says.",
     "Did you see the northern lights? I saw them. They said hi.",
   ],
-  liftop: [
-    "Smile, it's −25 and you're paying for this.",
-    "If you drop a pole, it's the mountain's pole now.",
-  ],
+  liftop: ["Smile, it's −25 and you're paying for this.", "If you drop a pole, it's the mountain's pole now."],
   partier: [
     "Ski boots on the dance floor! It's not dancing, it's clomping with passion!",
     "Hullu Porsas closes at 4. Then we go to Hullu Porsas again in my head.",
     "Next round is on Mikko. Mikko is in the snowbank. Mikko agreed.",
   ],
-  police: [
-    "Snowmobile on the main road? Hmm. Show me your sisu. And your licence.",
-    "Please stop asking if we have reindeer patrol. We don't. Yet.",
-  ],
-  bartender: [
-    "Kaamos Cola or Pörriäinen mixer? Both taste like poor choices. Popular.",
-    "Happy hour 15 to 18. After that, regular hour. Sadder, same price.",
-  ],
+  police: ["Snowmobile on the main road? Hmm. Show me your sisu. And your licence.", "Please stop asking if we have reindeer patrol. We don't. Yet."],
+  bartender: ["Kaamos Cola or Pörriäinen mixer? Both taste like poor choices. Popular.", "Happy hour 15 to 18. After that, regular hour. Sadder, same price."],
 };
 for (const k of Object.keys(MORE) as Role[]) LINES[k].push(...MORE[k]!);
 
 /** (content) late-night / early-morning lines (21:00–04:00): aurora, cold, last kebab. */
 const NIGHT: Partial<Record<Role, string[]>> = {
-  local: ["Look up. No, UP. Revontulet. Don't whistle.", "Grandma said the fox sweeps its tail on the fells and makes the lights. Grandma also said I was a fox.", "Night, −28. Perfect for drying socks outside. They become planks."],
-  tourist: ["Is that green thing the aurora or a hotel sign?", "We stood outside for four hours. We saw a satellite. Ten out of ten.", "My camera says 'battery cold'. Me too, camera."],
-  drunk: ["The sky is GREEN. Is that me or the sky? …Both?", "Last kebab or first breakfast? Philosophy!", "I whistled at the lights. Now they follow me. Help."],
+  local: [
+    "Look up. No, UP. Revontulet. Don't whistle.",
+    "Grandma said the fox sweeps its tail on the fells and makes the lights. Grandma also said I was a fox.",
+    "Night, −28. Perfect for drying socks outside. They become planks.",
+  ],
+  tourist: [
+    "Is that green thing the aurora or a hotel sign?",
+    "We stood outside for four hours. We saw a satellite. Ten out of ten.",
+    "My camera says 'battery cold'. Me too, camera.",
+  ],
+  drunk: [
+    "The sky is GREEN. Is that me or the sky? …Both?",
+    "Last kebab or first breakfast? Philosophy!",
+    "I whistled at the lights. Now they follow me. Help.",
+  ],
   partier: ["The night is young! The night is also 20 hours long here.", "Afterparty at someone's mökki! Which someone? Find out!"],
   skier: ["Night skiing under the floodlights. Like a fridge, but faster.", "Who needs sleep when the sun doesn't come up anyway?"],
   kid: ["I'm not tired. I'm just resting my eyes for the aurora."],
@@ -417,7 +432,9 @@ export class Bubbles {
     const range = opts.range ?? (shout ? 35 : who ? 26 : 18);
     const l = this.listener ?? (this.hasCam ? this.cam : null);
     if (l) {
-      const dx = pos.x - l.x, dy = pos.y - l.y, dz = pos.z - l.z;
+      const dx = pos.x - l.x,
+        dy = pos.y - l.y,
+        dz = pos.z - l.z;
       if (dx * dx + dy * dy * 0.25 + dz * dz > range * range) return;
     }
     const prio = opts.prio ?? (opts.ambient ? 0 : who || !opts.small ? 2 : 1);

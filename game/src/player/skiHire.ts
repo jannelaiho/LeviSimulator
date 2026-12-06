@@ -76,15 +76,15 @@ type Phase = (typeof PHASES)[number];
 
 const CLERK_LINES = [
   "\"Boot size? Don't say 'big'. Everyone says 'big'.\"",
-  "\"Skis, poles, pass. The holy trinity. Card or card?\"",
+  '"Skis, poles, pass. The holy trinity. Card or card?"',
   "\"Rental's for the whole trip. Lose them, we'll give you another pair. We're used to it.\"",
-  "\"You smell like glögi. That's fine. Everyone smells like glögi.\"",
+  '"You smell like glögi. That\'s fine. Everyone smells like glögi."',
 ];
 const COURIER_LINES = [
-  "\"SkiBuddy! Skis, poles, the works. Sign with your mitten.\"",
-  "\"Delivery! Try not to lose these ones, yeah?\"",
-  "\"Here you go. Five stars, or I tell everyone about your boots.\"",
-  "\"Fresh from the hut. Still cold. Everything is still cold.\"",
+  '"SkiBuddy! Skis, poles, the works. Sign with your mitten."',
+  '"Delivery! Try not to lose these ones, yeah?"',
+  '"Here you go. Five stars, or I tell everyone about your boots."',
+  '"Fresh from the hut. Still cold. Everything is still cold."',
 ];
 
 // ---------------------------------------------------------------- geometry helpers
@@ -143,7 +143,11 @@ function signTexture(): THREE.CanvasTexture {
 
 /** The hut in its own frame: counter / window on +z, ski rack on +x. Body extends below 0 so slopes don't show a gap. */
 function hutGeometry(): THREE.BufferGeometry {
-  const T = BRAND, W = "#f4f1e8", D = "#2b3036", WOOD = "#6b4a2e", SNOW = "#eef3fa";
+  const T = BRAND,
+    W = "#f4f1e8",
+    D = "#2b3036",
+    WOOD = "#6b4a2e",
+    SNOW = "#eef3fa";
   const g: THREE.BufferGeometry[] = [];
   g.push(part(6.0, 3.9, 2.44, 0, 0.65, 0, T)); // container body (y -1.3 .. 2.6)
   g.push(part(6.04, 0.28, 2.48, 0, 2.2, 0, W)); // white stripe
@@ -309,7 +313,8 @@ export class SkiHire {
     const downhill = f.pistes.filter((p) => (p.type === "downhill" || p.type === "snow_park" || p.type === "sled") && p.points.length >= 2);
     const net = XC_ENABLED ? xcNet(f) : null;
     const segD = (x: number, z: number, a: Pt, b: Pt): number => {
-      const ux = b[0] - a[0], uz = b[1] - a[1];
+      const ux = b[0] - a[0],
+        uz = b[1] - a[1];
       const L = ux * ux + uz * uz || 1;
       const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
       return Math.hypot(x - a[0] - ux * t, z - a[1] - uz * t);
@@ -317,7 +322,8 @@ export class SkiHire {
     const inPoly = (x: number, z: number, pts: Pt[]): boolean => {
       let c = false;
       for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, zi] = pts[i], [xj, zj] = pts[j];
+        const [xi, zi] = pts[i],
+          [xj, zj] = pts[j];
         if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
       }
       return c;
@@ -342,7 +348,8 @@ export class SkiHire {
       if (net && net.at(x, z, HIT, 5)) return false;
       for (const u of used) if (Math.hypot(u.x - x, u.z - z) < 60) return false;
       const h = (a: number, b: number) => w.heightAt(a, b);
-      const sx = Math.abs(h(x + 3.5, z) - h(x - 3.5, z)), sz = Math.abs(h(x, z + 3.5) - h(x, z - 3.5));
+      const sx = Math.abs(h(x + 3.5, z) - h(x - 3.5, z)),
+        sz = Math.abs(h(x, z + 3.5) - h(x, z - 3.5));
       if (Math.max(sx, sz) > 1.9) return false; // < ~15° across the hut
       return true;
     };
@@ -368,7 +375,8 @@ export class SkiHire {
       for (const r of rings)
         for (let k = 0; k < 32; k++) {
           const a = (k / 32) * Math.PI * 2;
-          const x = bx + Math.cos(a) * r, z = bz + Math.sin(a) * r;
+          const x = bx + Math.cos(a) * r,
+            z = bz + Math.sin(a) * r;
           if (!hard(x, z)) continue;
           const c = cost(x, z, bx, bz, want);
           if (!best || c < best.c) best = { x, z, c };
@@ -377,12 +385,19 @@ export class SkiHire {
         console.info("[skis] no spot for", name);
         return;
       }
-      const fx = face ? face[0] : bx, fz = face ? face[1] : bz;
+      const fx = face ? face[0] : bx,
+        fz = face ? face[1] : bz;
       const yaw = Math.atan2(fx - best.x, fz - best.z);
       // sit on the lowest corner so nothing floats (the body reaches 1.3 m under the floor)
       let y = Infinity;
-      for (const [cx, cz] of [[-3, -1.2], [3, -1.2], [-3, 1.2], [3, 1.2]]) {
-        const wx = best.x + Math.cos(yaw) * cx + Math.sin(yaw) * cz, wz = best.z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
+      for (const [cx, cz] of [
+        [-3, -1.2],
+        [3, -1.2],
+        [-3, 1.2],
+        [3, 1.2],
+      ]) {
+        const wx = best.x + Math.cos(yaw) * cx + Math.sin(yaw) * cz,
+          wz = best.z - Math.sin(yaw) * cx + Math.cos(yaw) * cz;
         y = Math.min(y, w.heightAt(wx, wz));
       }
       const hut: Hut = { x: best.x, z: best.z, yaw, y, name, xc };
@@ -411,7 +426,7 @@ export class SkiHire {
           ? "Levi South"
           : b.names.some((n) => /west/i.test(n))
             ? "Levi West"
-            : b.names.find((n) => /gondol/i.test(n)) ?? b.names[0];
+            : (b.names.find((n) => /gondol/i.test(n)) ?? b.names[0]);
       place(b.x, b.z, `SkiBuddy hut · ${label}`, isFront, [24, 30, 36, 44, 52, 62, 75, 90], 34);
     }
     // the cross-country start: next to the course start / kota
@@ -422,10 +437,14 @@ export class SkiHire {
     // solid: the player and the sim walk round it
     for (const h of this.huts) {
       P?.addBox(h.x, h.z, 3.15, 1.35, h.yaw, 2.6, 4); // (climb) the container hut: a flat roof to climb onto
-      const rx = h.x + Math.cos(h.yaw) * 3.6, rz = h.z - Math.sin(h.yaw) * 3.6;
+      const rx = h.x + Math.cos(h.yaw) * 3.6,
+        rz = h.z - Math.sin(h.yaw) * 3.6;
       P?.addBox(rx, rz, 0.35, 1.0, h.yaw);
     }
-    console.info("[skis] huts", this.huts.map((h) => `${h.name} @ ${h.x.toFixed(0)},${h.z.toFixed(0)}`));
+    console.info(
+      "[skis] huts",
+      this.huts.map((h) => `${h.name} @ ${h.x.toFixed(0)},${h.z.toFixed(0)}`),
+    );
   }
 
   private buildHuts(): void {
@@ -440,7 +459,14 @@ export class SkiHire {
     const signMat = new THREE.MeshBasicMaterial({ map: signTexture() });
     const signGeo = new THREE.PlaneGeometry(4.15, 0.78).translate(0, 3.35, 0.256);
     const sign = new THREE.InstancedMesh(signGeo, signMat, this.huts.length);
-    const signBack = new THREE.InstancedMesh(signGeo.clone().rotateY(Math.PI).translate(0, 0, 0.4 - 0.0), signMat, this.huts.length);
+    const signBack = new THREE.InstancedMesh(
+      signGeo
+        .clone()
+        .rotateY(Math.PI)
+        .translate(0, 0, 0.4 - 0.0),
+      signMat,
+      this.huts.length,
+    );
     this.huts.forEach((h, i) => {
       _m.compose(_v.set(h.x, h.y, h.z), _q.setFromEuler(_e.set(0, h.yaw, 0)), _s);
       inst.setMatrixAt(i, _m);
@@ -462,7 +488,8 @@ export class SkiHire {
     let bd = r;
     for (const h of this.huts) {
       // measured from the counter, 1.8 m in front of the centre
-      const cx = h.x + Math.sin(h.yaw) * 1.8, cz = h.z + Math.cos(h.yaw) * 1.8;
+      const cx = h.x + Math.sin(h.yaw) * 1.8,
+        cz = h.z + Math.cos(h.yaw) * 1.8;
       const d = Math.min(Math.hypot(cx - x, cz - z), Math.hypot(h.x - x, h.z - z) - 1.5);
       if (d < bd) {
         bd = d;
@@ -545,7 +572,8 @@ export class SkiHire {
     if (p.mode === "lift" && p.liftId) {
       const l = w.features.lifts.find((q) => q.id === p.liftId);
       if (l) {
-        const top = l.points[l.points.length - 1], prev = l.points[l.points.length - 2];
+        const top = l.points[l.points.length - 1],
+          prev = l.points[l.points.length - 2];
         const d = Math.hypot(top[0] - prev[0], top[1] - prev[1]) || 1;
         return { x: top[0] + ((top[0] - prev[0]) / d) * 25, z: top[1] + ((top[1] - prev[1]) / d) * 25, direct: false, where: `at the top of ${l.name}` };
       }
@@ -563,10 +591,12 @@ export class SkiHire {
     const f = this.o.world.features;
     let best: { x: number; z: number; d: number; what: string } | null = null;
     const seg = (a: Pt, b: Pt, what: string) => {
-      const ux = b[0] - a[0], uz = b[1] - a[1];
+      const ux = b[0] - a[0],
+        uz = b[1] - a[1];
       const L = ux * ux + uz * uz || 1;
       const t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (z - a[1]) * uz) / L));
-      const px = a[0] + ux * t, pz = a[1] + uz * t;
+      const px = a[0] + ux * t,
+        pz = a[1] + uz * t;
       const d = Math.hypot(x - px, z - pz);
       if (!best || d < best.d) best = { x: px, z: pz, d, what };
     };
@@ -600,14 +630,48 @@ export class SkiHire {
     const fee = this.deliveryFee(s);
     const prep = Math.max(6, Math.min(14, 5 + hut.d / 250));
     this.courier = {
-      phase: "prep", t: 0, total: 0, kind, pass, fee, prep, from: hut.name,
-      x: 0, z: 0, yaw: 0, speed: 0, tx: m.x, tz: m.z, direct: m.direct, where: m.where,
-      spawnT: 0, stuckT: 0, lastX: 0, lastZ: 0, detour: 0, detourT: 0, sendT: 0, retargetT: 0, paid: false, said: false, handT: 0, tryT: 0,
-      riderOn: true, rx: 0, rz: 0, ryaw: 0, rphase: 0, rspeed: 0, shown: false,
+      phase: "prep",
+      t: 0,
+      total: 0,
+      kind,
+      pass,
+      fee,
+      prep,
+      from: hut.name,
+      x: 0,
+      z: 0,
+      yaw: 0,
+      speed: 0,
+      tx: m.x,
+      tz: m.z,
+      direct: m.direct,
+      where: m.where,
+      spawnT: 0,
+      stuckT: 0,
+      lastX: 0,
+      lastZ: 0,
+      detour: 0,
+      detourT: 0,
+      sendT: 0,
+      retargetT: 0,
+      paid: false,
+      said: false,
+      handT: 0,
+      tryT: 0,
+      riderOn: true,
+      rx: 0,
+      rz: 0,
+      ryaw: 0,
+      rphase: 0,
+      rspeed: 0,
+      shown: false,
     };
     this.riderLook = this.courierLook(1 + Math.floor(Math.random() * 1000));
     const q = deliveryQuote(s, kind, pass, fee);
-    this.o.toast(`SkiBuddy: courier leaving ${hut.name.replace(/^Ski hire · /, "the ")} hut. ETA ~${Math.round(prep + 12)} s. €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`, "good");
+    this.o.toast(
+      `SkiBuddy: courier leaving ${hut.name.replace(/^Ski hire · /, "the ")} hut. ETA ~${Math.round(prep + 12)} s. €${q.total} on delivery.${m.direct ? "" : ` Meeting point: ${m.where}.`}`,
+      "good",
+    );
     return true;
   }
 
@@ -676,7 +740,8 @@ export class SkiHire {
     const y = w.heightAt(x, z);
     m.root.position.set(x, y, z);
     m.root.rotation.set(0, yaw, 0);
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     m.body.rotation.x = Math.atan2(w.heightAt(x + fx * 1.3, z + fz * 1.3) - w.heightAt(x - fx * 1.3, z - fz * 1.3), 2.6);
     setModelLights(m, true, dark);
     if (m.beam) {
@@ -723,19 +788,21 @@ export class SkiHire {
     for (const dist of tries)
       for (let k = 0; k < 20; k++) {
         const a = a0 + (k / 20) * Math.PI * 2;
-        const x = c.tx + Math.cos(a) * dist, z = c.tz + Math.sin(a) * dist;
+        const x = c.tx + Math.cos(a) * dist,
+          z = c.tz + Math.sin(a) * dist;
         const half = w.meta.size / 2 - 40;
         if (Math.abs(x) > half || Math.abs(z) > half) continue;
         POS.set(x, 0, z);
         if (w.collide(POS, 1.4)) continue;
         if (!this.hidden(x, z, 50)) continue;
         // how much of the straight run in is clear (trees, buildings)
-        let clear = 0, n = 0;
+        let clear = 0,
+          n = 0;
         for (let d = 4; d < dist - 4; d += 4, n++) {
           POS.set(x + ((c.tx - x) * d) / dist, 0, z + ((c.tz - z) * d) / dist);
           if (!w.collide(POS, 1.1)) clear++;
         }
-        const sc = clear / Math.max(1, n) * 100 + (w.isOnRoad(x, z) || w.pisteAt(x, z) ? 20 : 0) - dist * 0.05;
+        const sc = (clear / Math.max(1, n)) * 100 + (w.isOnRoad(x, z) || w.pisteAt(x, z) ? 20 : 0) - dist * 0.05;
         if (!best || sc > best.sc) best = { x, z, sc };
       }
     if (!best) return false;
@@ -751,7 +818,8 @@ export class SkiHire {
   /** Drive towards (tx, tz) with simple obstacle avoidance; returns the distance left. */
   private drive(c: Courier, tx: number, tz: number, dt: number, stopAt: number): number {
     const w = this.o.world;
-    const dx = tx - c.x, dz = tz - c.z;
+    const dx = tx - c.x,
+      dz = tz - c.z;
     const dist = Math.hypot(dx, dz);
     const want = dist <= stopAt ? 0 : Math.min(13, (dist - stopAt) * 0.9 + 1.5);
     c.speed += Math.max(-8 * dt, Math.min(4 * dt, want - c.speed));
@@ -808,7 +876,8 @@ export class SkiHire {
       const m = this.meetPoint(s);
       c.tx = m.x;
       c.tz = m.z;
-      if (c.direct !== m.direct && c.phase !== "prep") this.o.toast(m.direct ? "SkiBuddy: the courier is coming straight to you." : `SkiBuddy: the courier will wait ${m.where}.`, "info");
+      if (c.direct !== m.direct && c.phase !== "prep")
+        this.o.toast(m.direct ? "SkiBuddy: the courier is coming straight to you." : `SkiBuddy: the courier will wait ${m.where}.`, "info");
       c.direct = m.direct;
       c.where = m.where;
     }
@@ -835,8 +904,10 @@ export class SkiHire {
         // way off course (blocked by forest, river…): hop closer while nobody's looking
         if (c.t > 18 && d > 30 && this.unseenNow(c.x, c.z)) {
           for (let k = 0; k < 12; k++) {
-            const a = (k / 12) * Math.PI * 2, r = 28 + (k % 3) * 6;
-            const x = c.tx + Math.cos(a) * r, z = c.tz + Math.sin(a) * r;
+            const a = (k / 12) * Math.PI * 2,
+              r = 28 + (k % 3) * 6;
+            const x = c.tx + Math.cos(a) * r,
+              z = c.tz + Math.sin(a) * r;
             POS.set(x, 0, z);
             if (this.o.world.collide(POS, 1.4) || !this.hidden(x, z, 18)) continue;
             c.x = x;
@@ -860,7 +931,8 @@ export class SkiHire {
           c.phase = "hand";
           c.t = 0;
           c.riderOn = false;
-          const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+          const rx = Math.cos(c.yaw),
+            rz = -Math.sin(c.yaw);
           c.rx = c.x + rx * 0.9;
           c.rz = c.z + rz * 0.9;
           c.rphase = 0;
@@ -883,7 +955,9 @@ export class SkiHire {
           gx = c.x + Math.cos(c.yaw) * 0.9;
           gz = c.z - Math.sin(c.yaw) * 0.9;
         }
-        const dx = gx - c.rx, dz = gz - c.rz, d = Math.hypot(dx, dz);
+        const dx = gx - c.rx,
+          dz = gz - c.rz,
+          d = Math.hypot(dx, dz);
         c.rspeed = d > 0.15 ? Math.min(1.7, d * 2) : 0;
         if (d > 0.05) {
           c.rx += (dx / d) * Math.min(d, c.rspeed * dt);
@@ -915,7 +989,8 @@ export class SkiHire {
         break;
       }
       case "leave": {
-        const ax = c.x - Math.sin(c.yaw) * 200, az = c.z - Math.cos(c.yaw) * 200;
+        const ax = c.x - Math.sin(c.yaw) * 200,
+          az = c.z - Math.cos(c.yaw) * 200;
         if (c.t < 1.5) c.speed = 0;
         else this.drive(c, ax, az, dt, 0);
         const gone = c.t > 4 && pd > 45 && this.unseenNow(c.x, c.z);
@@ -932,7 +1007,16 @@ export class SkiHire {
       c.sendT -= dt;
       if (c.sendT <= 0) {
         c.sendT = c.phase === "hand" ? 0.5 : 1;
-        this.o.net.sendQuest("prog", QID, [Math.round(c.x * 100), Math.round(c.z * 100), Math.round(c.yaw * 1000), PHASES.indexOf(c.phase), Math.round(c.rx * 100), Math.round(c.rz * 100), c.riderOn ? 1 : 0, Math.round(c.speed * 10)]);
+        this.o.net.sendQuest("prog", QID, [
+          Math.round(c.x * 100),
+          Math.round(c.z * 100),
+          Math.round(c.yaw * 1000),
+          PHASES.indexOf(c.phase),
+          Math.round(c.rx * 100),
+          Math.round(c.rz * 100),
+          c.riderOn ? 1 : 0,
+          Math.round(c.speed * 10),
+        ]);
       }
     }
   }
@@ -945,8 +1029,10 @@ export class SkiHire {
     // hut clerks: standing at the counter's end
     for (let i = 0; i < this.huts.length; i++) {
       const h = this.huts[i];
-      const lx = -1.95, lz = 1.75;
-      const x = h.x + Math.cos(h.yaw) * lx + Math.sin(h.yaw) * lz, z = h.z - Math.sin(h.yaw) * lx + Math.cos(h.yaw) * lz;
+      const lx = -1.95,
+        lz = 1.75;
+      const x = h.x + Math.cos(h.yaw) * lx + Math.sin(h.yaw) * lz,
+        z = h.z - Math.sin(h.yaw) * lx + Math.cos(h.yaw) * lz;
       if ((x - c.px) ** 2 + (z - c.pz) ** 2 > 90 * 90) continue;
       const y = this.o.world.heightAt(x, z);
       const lod = lodFor(c, x, y, z, 120);
@@ -957,7 +1043,8 @@ export class SkiHire {
     }
     // our courier
     const k = this.courier;
-    if (k && k.phase !== "prep" && k.shown) this.drawRider(c, k.x, k.z, k.yaw, k.speed, k.riderOn, k.rx, k.rz, k.ryaw, k.rphase, k.rspeed, this.riderLook, !k.paid);
+    if (k && k.phase !== "prep" && k.shown)
+      this.drawRider(c, k.x, k.z, k.yaw, k.speed, k.riderOn, k.rx, k.rz, k.ryaw, k.rphase, k.rspeed, this.riderLook, !k.paid);
     // other players' couriers
     for (const r of this.remotes.values()) {
       if (!r.shown) continue;
@@ -967,16 +1054,32 @@ export class SkiHire {
     }
   }
 
-  private drawRider(c: Ctx, x: number, z: number, yaw: number, speed: number, on: boolean, rx: number, rz: number, ryaw: number, rphase: number, rspeed: number, look: Look, carrying: boolean): void {
+  private drawRider(
+    c: Ctx,
+    x: number,
+    z: number,
+    yaw: number,
+    speed: number,
+    on: boolean,
+    rx: number,
+    rz: number,
+    ryaw: number,
+    rphase: number,
+    rspeed: number,
+    look: Look,
+    carrying: boolean,
+  ): void {
     const w = this.o.world;
     if (on) {
       const y = w.heightAt(x, z);
       const lod = lodFor(c, x, y, z);
       if (lod < 0) return;
       sledRidePose(this.riderPose, { role: 0, scale: look.scale, bulk: look.bulk, speed, steer: 0, time: c.time, seed: 3 });
-      const ay = SLED_ANCHOR[0][0], az = SLED_ANCHOR[0][1];
+      const ay = SLED_ANCHOR[0][0],
+        az = SLED_ANCHOR[0][1];
       // sled frame: forward = -z; local (0, ay, az) rotated by yaw
-      const px = x + Math.sin(yaw) * az, pz = z + Math.cos(yaw) * az;
+      const px = x + Math.sin(yaw) * az,
+        pz = z + Math.cos(yaw) * az;
       c.batch.add(px, y + ay, pz, yaw, this.riderPose, look, lod);
       return;
     }
@@ -1004,7 +1107,29 @@ export class SkiHire {
     const [x, z, yaw, phase, rx, rz, on, sp] = [n[0] / 100, n[1] / 100, n[2] / 1000, n[3], n[4] / 100, n[5] / 100, n[6] === 1, n[7] / 10];
     let r = this.remotes.get(id);
     if (!r) {
-      r = { x, z, yaw, tx: x, tz: z, tyaw: yaw, rx, rz, trx: rx, trz: rz, riderOn: on, phase, speed: sp, last: now(), done: false, shown: false, said: false, rphase: 0, model: null, look: this.courierLook(id), nick };
+      r = {
+        x,
+        z,
+        yaw,
+        tx: x,
+        tz: z,
+        tyaw: yaw,
+        rx,
+        rz,
+        trx: rx,
+        trz: rz,
+        riderOn: on,
+        phase,
+        speed: sp,
+        last: now(),
+        done: false,
+        shown: false,
+        said: false,
+        rphase: 0,
+        model: null,
+        look: this.courierLook(id),
+        nick,
+      };
       this.remotes.set(id, r);
     }
     r.tx = x;
@@ -1077,7 +1202,9 @@ export class SkiHire {
       render: (body, full) => {
         const s = this.o.getState();
         const c = this.courier;
-        const k = c ? `on:${c.phase === "prep" ? "p" : "d"}` : `off:${s.stats.hasSkis}:${s.stats.hasLiftPass}:${s.stats.skiRental ?? ""}:${Math.round(s.stats.money)}`;
+        const k = c
+          ? `on:${c.phase === "prep" ? "p" : "d"}`
+          : `off:${s.stats.hasSkis}:${s.stats.hasLiftPass}:${s.stats.skiRental ?? ""}:${Math.round(s.stats.money)}`;
         const status = body.querySelector<HTMLElement>(".sb-status");
         if (!full && k === key && status) {
           const html = this.statusHtml(s);
@@ -1096,7 +1223,11 @@ export class SkiHire {
     if (!c) {
       const m = this.meetPoint(s);
       const st = s.stats;
-      const has = st.hasSkis ? `You have <b>${st.xcSkis ? SKI_LABEL[st.xcSkis] : "downhill skis"}</b>${st.hasLiftPass ? " and a <b>lift pass</b>" : ", no lift pass"}.` : st.skiRental ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. A fresh pair is €${REISSUE_FEE}.` : "No skis yet.";
+      const has = st.hasSkis
+        ? `You have <b>${st.xcSkis ? SKI_LABEL[st.xcSkis] : "downhill skis"}</b>${st.hasLiftPass ? " and a <b>lift pass</b>" : ", no lift pass"}.`
+        : st.skiRental
+          ? `Your rental <b>${SKI_LABEL[st.skiRental]}</b> went missing. A fresh pair is €${REISSUE_FEE}.`
+          : "No skis yet.";
       const hut = this.nearestHut(p.x, p.z);
       return `${has}<br>📍 Delivery to: <b>${m.where}</b>.<br>Nearest hut: ${hut.name.replace(/^Ski hire · /, "")} (${hut.d < 1000 ? `${Math.round(hut.d)} m` : `${(hut.d / 1000).toFixed(1)} km`}).`;
     }
@@ -1121,12 +1252,13 @@ export class SkiHire {
     const fee = this.deliveryFee(s);
     let html = `<div class="ph-card hi sb-status">${this.statusHtml(s)}</div>`;
     if (c) {
-      if (c.phase === "prep" || c.phase === "drive" || c.phase === "wait") html += `<button class="ph-row" data-a="cancel"><span>✕</span><span class="n">Cancel the delivery</span><span class="m">free</span></button>`;
+      if (c.phase === "prep" || c.phase === "drive" || c.phase === "wait")
+        html += `<button class="ph-row" data-a="cancel"><span>✕</span><span class="n">Cancel the delivery</span><span class="m">free</span></button>`;
     } else {
       const opts: { kind: SkiKind; pass: boolean; label: string }[] = [
         { kind: "downhill", pass: true, label: st.hasLiftPass ? "Downhill skis" : "Downhill skis + lift pass" },
       ];
-      if (!st.hasLiftPass && (st.hasSkis && !st.xcSkis)) opts[0].label = "Lift pass";
+      if (!st.hasLiftPass && st.hasSkis && !st.xcSkis) opts[0].label = "Lift pass";
       if (!st.hasLiftPass) opts.push({ kind: "downhill", pass: false, label: "Downhill skis only" });
       if (XC_ENABLED) opts.push({ kind: "classic", pass: false, label: "XC skis, classic" }, { kind: "skate", pass: false, label: "XC skis, skate" });
       html += `<div class="ph-sec">Deliver to me · €${fee} delivery</div>`;

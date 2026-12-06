@@ -19,7 +19,18 @@ import type { RadioWorld } from "./scripts";
 /** What main.ts hands over (all optional; the radio degrades gracefully). */
 export interface RadioWiring {
   toast?: (t: string) => void;
-  net?: { remotes?: { map: Map<number, { cur: { mode: string; veh: number; x: number; y: number; z: number; flags: number; interior?: string } | null; look?: { jacket?: { getHex(): number } } }> }; onScores?: (m: unknown[]) => void };
+  net?: {
+    remotes?: {
+      map: Map<
+        number,
+        {
+          cur: { mode: string; veh: number; x: number; y: number; z: number; flags: number; interior?: string } | null;
+          look?: { jacket?: { getHex(): number } };
+        }
+      >;
+    };
+    onScores?: (m: unknown[]) => void;
+  };
   events?: { rules: { plan(day: number): Happening[] }; liftHold?(s: SimState): boolean };
   npcs?: { stats(): { reindeer: number; groomers: number }; deerCrash?: { hits: number } };
   /** the local avatar's jacket colour (0xRRGGBB) */
@@ -27,11 +38,23 @@ export interface RadioWiring {
   onCrash?: () => void;
 }
 
-type WxApi = () => { event: null | { kind: string; name: string; phase: string }; tempC: number; windMs: number; today: string; tomorrow: string; upperLiftsClosed: boolean; closingInMin: number | null; season: { id: string } };
+type WxApi = () => {
+  event: null | { kind: string; name: string; phase: string };
+  tempC: number;
+  windMs: number;
+  today: string;
+  tomorrow: string;
+  upperLiftsClosed: boolean;
+  closingInMin: number | null;
+  season: { id: string };
+};
 let wxReport: WxApi | null = null;
 // optional module: a missing file just means no weather events in the bulletins
 const wxMods = import.meta.glob("../weather/report.ts");
-for (const k in wxMods) void wxMods[k]().then((m) => (wxReport = (m as { wxReport?: WxApi }).wxReport ?? null)).catch(() => undefined);
+for (const k in wxMods)
+  void wxMods[k]()
+    .then((m) => (wxReport = (m as { wxReport?: WxApi }).wxReport ?? null))
+    .catch(() => undefined);
 
 // ------------------------------------------------------------------ logs
 
@@ -52,14 +75,34 @@ let scoreHooked = false;
 let wrapped: ((m: unknown[]) => void) | null = null;
 
 const COLOURS: [number, string][] = [
-  [0xc23a2c, "red"], [0xd8662a, "orange"], [0xff5a1f, "orange"], [0xd9a92e, "yellow"], [0x2e8cc0, "blue"], [0x24509e, "navy"], [0x3a8a58, "green"], [0xa8336a, "pink"],
-  [0x5c3f96, "purple"], [0xe6e4de, "white"], [0x17807c, "teal"], [0x1c1f26, "black"], [0x2b3a52, "dark blue"], [0x8a2a2e, "maroon"], [0x46525e, "grey"], [0x3a4436, "khaki"], [0xb8ae98, "beige"],
+  [0xc23a2c, "red"],
+  [0xd8662a, "orange"],
+  [0xff5a1f, "orange"],
+  [0xd9a92e, "yellow"],
+  [0x2e8cc0, "blue"],
+  [0x24509e, "navy"],
+  [0x3a8a58, "green"],
+  [0xa8336a, "pink"],
+  [0x5c3f96, "purple"],
+  [0xe6e4de, "white"],
+  [0x17807c, "teal"],
+  [0x1c1f26, "black"],
+  [0x2b3a52, "dark blue"],
+  [0x8a2a2e, "maroon"],
+  [0x46525e, "grey"],
+  [0x3a4436, "khaki"],
+  [0xb8ae98, "beige"],
 ];
 export function colourName(hex: number): string {
-  let best = "dark", bd = 1e9;
-  const r = (hex >> 16) & 255, g = (hex >> 8) & 255, b = hex & 255;
+  let best = "dark",
+    bd = 1e9;
+  const r = (hex >> 16) & 255,
+    g = (hex >> 8) & 255,
+    b = hex & 255;
   for (const [c, n] of COLOURS) {
-    const d = ((c >> 16) & 255) - r, e = ((c >> 8) & 255) - g, f = (c & 255) - b;
+    const d = ((c >> 16) & 255) - r,
+      e = ((c >> 8) & 255) - g,
+      f = (c & 255) - b;
     const dd = d * d + e * e + f * f;
     if (dd < bd) (bd = dd), (best = n);
   }
@@ -93,14 +136,24 @@ export function watch(w: RadioWiring, s: SimState): void {
     wrapped = (m: unknown[]) => {
       prev?.(m);
       const b = boardOf(m[1]);
-      if (b && typeof m[3] === "number") push(resultLog, { what: `${b.title} (new number one)`, value: `${b.digits ? (m[3] as number).toFixed(b.digits) : Math.round(m[3] as number)} ${b.unit}`, who: "a visitor" }, 4);
+      if (b && typeof m[3] === "number")
+        push(
+          resultLog,
+          {
+            what: `${b.title} (new number one)`,
+            value: `${b.digits ? (m[3] as number).toFixed(b.digits) : Math.round(m[3] as number)} ${b.unit}`,
+            who: "a visitor",
+          },
+          4,
+        );
     };
     net.onScores = wrapped;
   }
   const cr = s.record?.crashes ?? 0;
   const d = s.drive;
   const v = d && d.current >= 0 ? d.vehicles.find((q) => q.id === d.current) : undefined;
-  if (lastCrashes >= 0 && cr > lastCrashes && s.player.mode === "drive" && v) push(crashLog, { what: `a ${v.name} has hit something near ${place(s)}`, who: tourist(w), t: s.time });
+  if (lastCrashes >= 0 && cr > lastCrashes && s.player.mode === "drive" && v)
+    push(crashLog, { what: `a ${v.name} has hit something near ${place(s)}`, who: tourist(w), t: s.time });
   lastCrashes = cr;
   const flip = !!v?.flip;
   if (flip && !lastFlip) push(crashLog, { what: `a ${v!.name} is on its roof near ${place(s)}`, who: tourist(w), t: s.time });
@@ -131,7 +184,10 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
   } catch {
     plan = [];
   }
-  const events = plan.filter((h) => h.end > now && h.start < now + 6 * 60 && !h.surprise).slice(0, 3).map((h) => ({ title: h.title, place: h.place, at: mmToClock(h.start), kind: h.kind }));
+  const events = plan
+    .filter((h) => h.end > now && h.start < now + 6 * 60 && !h.surprise)
+    .slice(0, 3)
+    .map((h) => ({ title: h.title, place: h.place, at: mmToClock(h.start), kind: h.kind }));
   const lifts = (world?.features.lifts ?? []).map((l) => l.name).filter((n) => n && n.length > 3);
   const bars: RadioWorld["bars"] = [];
   for (const v of world?.features.venues ?? []) {
@@ -156,7 +212,11 @@ export function gatherWorld(w: RadioWiring, s: SimState, world: World | null, ho
       const f = rp.cur?.flags ?? 0;
       if (((f >>> 20) & 15) === 10) {
         const j = rp.look?.jacket?.getHex();
-        crimes.unshift({ what: "a visitor is helping the poliisi with their enquiries", who: j !== undefined ? `a tourist in a${/^[aeiou]/.test(colourName(j)) ? "n" : ""} ${colourName(j)} jacket` : "a tourist", ago: 0 });
+        crimes.unshift({
+          what: "a visitor is helping the poliisi with their enquiries",
+          who: j !== undefined ? `a tourist in a${/^[aeiou]/.test(colourName(j)) ? "n" : ""} ${colourName(j)} jacket` : "a tourist",
+          ago: 0,
+        });
         break;
       }
     }

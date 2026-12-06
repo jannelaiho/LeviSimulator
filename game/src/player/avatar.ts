@@ -9,7 +9,23 @@ import * as THREE from "three";
 import type { BrawlState, PlayerState, Stats } from "../sim";
 import type { WorldFeatures } from "../types";
 import { CharacterBatch, newPose, type HandPose, type Pose } from "../npc/rig";
-import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder, type Gait } from "../npc/anim"; // (gait) Gait driver
+import {
+  buttPose,
+  crashPose,
+  drunkOverlay,
+  gaitAir,
+  gaitReset,
+  gaitTrack,
+  jumpPose,
+  idlePose,
+  locoPose,
+  locoWeight,
+  newGait,
+  seatedPose,
+  skiPose,
+  skisOnShoulder,
+  type Gait,
+} from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc) cross-country poses
 import { playerLook } from "../npc/look";
@@ -22,10 +38,42 @@ import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
 import { climbPoseLocal } from "./climbPose"; // (climb)
 
 const NUM_KEYS = [
-  "rootPitch", "rootRoll", "rootY", "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
-  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "footL", "footR", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "twistL", "twistR", "poleL", "poleR", "skiYawL", "skiYawR", "rootYaw", "rootX", "rootZ",
-  "xcSkiL", "xcSkiR", // (xc)
+  "rootPitch",
+  "rootRoll",
+  "rootY",
+  "crouch",
+  "pelvisYaw",
+  "torsoPitch",
+  "torsoRoll",
+  "torsoYaw",
+  "headPitch",
+  "headYaw",
+  "hipL",
+  "hipR",
+  "legOutL",
+  "legOutR",
+  "kneeL",
+  "kneeR",
+  "footPitch",
+  "footL",
+  "footR",
+  "shL",
+  "shR",
+  "armOutL",
+  "armOutR",
+  "elbowL",
+  "elbowR",
+  "twistL",
+  "twistR",
+  "poleL",
+  "poleR",
+  "skiYawL",
+  "skiYawR",
+  "rootYaw",
+  "rootX",
+  "rootZ",
+  "xcSkiL",
+  "xcSkiR", // (xc)
 ] as const;
 /** body-frame fields the ragdoll drives directly (no smoothing while falling) */
 const ROOT_KEYS = ["rootPitch", "rootRoll", "rootY", "rootYaw", "rootX", "rootZ"] as const;
@@ -65,7 +113,12 @@ function gondolaProp(): THREE.Group {
   const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.5, 0.1), benchMat);
   hanger.position.y = 1.85;
   g.add(floor, roof, win, bench, hanger);
-  for (const [x, z] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) {
+  for (const [x, z] of [
+    [-0.95, -0.95],
+    [0.95, -0.95],
+    [-0.95, 0.95],
+    [0.95, 0.95],
+  ]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.95, 0.08), frame);
     post.position.set(x, 0.08, z);
     g.add(post);
@@ -120,7 +173,20 @@ export class Avatar {
    */
   hands: ((t: Pose, mode: string, yaw: number, busy: boolean) => number | null) | null = null;
   /** hands (src/player/carry.ts): drink in the right hand, cigarette in the left; drag 0..1 raises it to the mouth */
-  hold = { cup: false, smoke: false, drag: 0, weapon: false, busk: 0, throwAt: -1, gun: null as GunId | null, aim: 0, aimPitch: 0, twist: 0, legYaw: 0, pitchAdj: 0 }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
+  hold = {
+    cup: false,
+    smoke: false,
+    drag: 0,
+    weapon: false,
+    busk: 0,
+    throwAt: -1,
+    gun: null as GunId | null,
+    aim: 0,
+    aimPitch: 0,
+    twist: 0,
+    legYaw: 0,
+    pitchAdj: 0,
+  }; // gun/aim/aimPitch: (guns) src/player/guns.ts; twist/legYaw/pitchAdj: (shoot) upper body on the aim, legs on the walk
 
   constructor(features?: WorldFeatures) {
     this.root.name = "player";
@@ -164,7 +230,7 @@ export class Avatar {
     const targetLean = mode === "ski" ? p.steer * Math.min(1, p.speed / 12) * 0.6 : 0;
     this.lean += (targetLean - this.lean) * k;
     this.tuckAmt += ((mode === "ski" && p.tuck ? 1 : 0) - this.tuckAmt) * k;
-    const liftType = mode === "lift" && p.liftId ? this.liftTypes.get(p.liftId) ?? "chair_lift" : "";
+    const liftType = mode === "lift" && p.liftId ? (this.liftTypes.get(p.liftId) ?? "chair_lift") : "";
     // snap the pose only between unrelated modes (lifts, interiors, vehicles); falls and get-ups blend
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
     const snap = mode !== this.prevMode && !(soft(mode) && soft(this.prevMode));
@@ -199,8 +265,10 @@ export class Avatar {
       if (st.hasSkis && !this.skisAway) skisOnShoulder(t); // (skistash) put away: owned, not carried
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
-      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-      const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw);
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
+      const rx = Math.cos(p.yaw),
+        rz = -Math.sin(p.yaw);
       const sf = p.stumbleX * fx + p.stumbleZ * fz;
       const sr = p.stumbleX * rx + p.stumbleZ * rz;
       t.rootPitch += -sf * 0.06;
@@ -211,14 +279,26 @@ export class Avatar {
       t.shL += flail * 0.45;
       t.shR += flail * 0.35;
       if (p.climb) bankClimb(t, p.climb, time); // (banks) clambering up a snowbank
-      if (p.trip) tripStep(t, p, Math.min(1, p.trip.t / p.trip.dur), Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz, Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz);
+      if (p.trip)
+        tripStep(
+          t,
+          p,
+          Math.min(1, p.trip.t / p.trip.dur),
+          Math.cos(p.trip.ang) * fx + Math.sin(p.trip.ang) * fz,
+          Math.cos(p.trip.ang) * rx + Math.sin(p.trip.ang) * rz,
+        );
     } else if (mode === "ski" && p.butt) {
       buttPose(t, p.speed, p.steer, time);
       rate = 12;
     } else if (mode === "ski" && this.xc && st.xcSkis) {
       // (xc) cross-country technique blend (src/npc/xcAnim.ts); the cycle is already smooth: follow it closely
       const x = this.xc;
-      xcPose(t, this.xcAnim, { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired }, dt);
+      xcPose(
+        t,
+        this.xcAnim,
+        { tech: x.tech, phase: x.phase, lean: this.lean * 0.6, slopePitch, speed: p.speed, time, seed: 0.3, sink: x.sink, tired: x.tired },
+        dt,
+      );
       if (p.wobble) {
         t.armOutL += 0.6 * Math.min(1, p.wobble);
         t.armOutR += 0.6 * Math.min(1, p.wobble);

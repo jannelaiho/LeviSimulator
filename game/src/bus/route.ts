@@ -92,11 +92,13 @@ function graph(roads: RoadData[]): G {
   };
   for (const rd of roads) {
     if ((rd.kind !== "main" && rd.kind !== "street") || rd.points.length < 2) continue;
-    const pts = rd.points, n = pts.length;
+    const pts = rd.points,
+      n = pts.length;
     if (!pts.some((p) => Math.abs(p[0] + 1600) < 700 && Math.abs(p[1] + 1950) < 900)) continue;
     // roundabouts one way (anticlockwise on the map: right-hand traffic), as src/events/busRoute.ts
     const loop = n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 0.5;
-    let fwd = true, back = true;
+    let fwd = true,
+      back = true;
     if (loop) {
       let area = 0;
       for (let i = 0; i < n - 1; i++) area += pts[i][0] * pts[i + 1][1] - pts[i + 1][0] * pts[i][1];
@@ -105,7 +107,8 @@ function graph(roads: RoadData[]): G {
     }
     const cost = rd.kind === "street" ? 1.6 : 1; // keep to the main road where there is a choice
     for (let i = 0; i < n - 1; i++) {
-      const a = node(pts[i][0], pts[i][1], rd.width), b = node(pts[i + 1][0], pts[i + 1][1], rd.width);
+      const a = node(pts[i][0], pts[i][1], rd.width),
+        b = node(pts[i + 1][0], pts[i + 1][1], rd.width);
       if (a === b) continue;
       const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       if (fwd) g.adj[a].push(b, len * cost);
@@ -118,10 +121,16 @@ function graph(roads: RoadData[]): G {
 
 /** add a node on the nearest segment to (x, z), linked both ways */
 function attach(g: G, x: number, z: number): number {
-  let bd = 80, ba = -1, bb = -1, bt = 0;
+  let bd = 80,
+    ba = -1,
+    bb = -1,
+    bt = 0;
   for (let i = 0; i < g.seg.length; i += 2) {
-    const a = g.seg[i], b = g.seg[i + 1];
-    const dx = g.x[b] - g.x[a], dz = g.z[b] - g.z[a], l2 = dx * dx + dz * dz;
+    const a = g.seg[i],
+      b = g.seg[i + 1];
+    const dx = g.x[b] - g.x[a],
+      dz = g.z[b] - g.z[a],
+      l2 = dx * dx + dz * dz;
     if (l2 < 1e-6) continue;
     const t = Math.max(0, Math.min(1, ((x - g.x[a]) * dx + (z - g.z[a]) * dz) / l2));
     const d = Math.hypot(g.x[a] + dx * t - x, g.z[a] + dz * t - z);
@@ -129,12 +138,14 @@ function attach(g: G, x: number, z: number): number {
   }
   if (ba < 0) return -1;
   const id = g.x.length;
-  const px = g.x[ba] + (g.x[bb] - g.x[ba]) * bt, pz = g.z[ba] + (g.z[bb] - g.z[ba]) * bt;
+  const px = g.x[ba] + (g.x[bb] - g.x[ba]) * bt,
+    pz = g.z[ba] + (g.z[bb] - g.z[ba]) * bt;
   g.x.push(px);
   g.z.push(pz);
   g.w.push(g.w[ba]);
   g.adj.push([]);
-  const la = Math.hypot(px - g.x[ba], pz - g.z[ba]), lb = Math.hypot(px - g.x[bb], pz - g.z[bb]);
+  const la = Math.hypot(px - g.x[ba], pz - g.z[ba]),
+    lb = Math.hypot(px - g.x[bb], pz - g.z[bb]);
   g.adj[id].push(ba, la, bb, lb);
   g.adj[ba].push(id, la);
   g.adj[bb].push(id, lb);
@@ -143,16 +154,20 @@ function attach(g: G, x: number, z: number): number {
 
 function path(g: G, from: number, to: number): number[] {
   const n = g.x.length;
-  const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), done = new Uint8Array(n);
+  const dist = new Float64Array(n).fill(Infinity),
+    prev = new Int32Array(n).fill(-1),
+    done = new Uint8Array(n);
   dist[from] = 0;
   for (;;) {
-    let u = -1, ud = Infinity;
+    let u = -1,
+      ud = Infinity;
     for (let i = 0; i < n; i++) if (!done[i] && dist[i] < ud) (ud = dist[i]), (u = i);
     if (u < 0 || u === to) break;
     done[u] = 1;
     const a = g.adj[u];
     for (let k = 0; k < a.length; k += 2) {
-      const v = a[k], nd = ud + a[k + 1];
+      const v = a[k],
+        nd = ud + a[k + 1];
       if (nd < dist[v]) (dist[v] = nd), (prev[v] = u);
     }
   }
@@ -165,14 +180,21 @@ function path(g: G, from: number, to: number): number[] {
 function laneOf(c: Pt[], w: number[]): Pt[] {
   const out: Pt[] = [];
   for (let i = 0; i < c.length; i++) {
-    const p = c[i], q0 = c[Math.max(0, i - 1)], q1 = c[Math.min(c.length - 1, i + 1)];
-    let ax = p[0] - q0[0], az = p[1] - q0[1], bx = q1[0] - p[0], bz = q1[1] - p[1];
-    const al = Math.hypot(ax, az), bl = Math.hypot(bx, bz);
+    const p = c[i],
+      q0 = c[Math.max(0, i - 1)],
+      q1 = c[Math.min(c.length - 1, i + 1)];
+    let ax = p[0] - q0[0],
+      az = p[1] - q0[1],
+      bx = q1[0] - p[0],
+      bz = q1[1] - p[1];
+    const al = Math.hypot(ax, az),
+      bl = Math.hypot(bx, bz);
     if (al > 1e-6) (ax /= al), (az /= al);
     if (bl > 1e-6) (bx /= bl), (bz /= bl);
     if (al <= 1e-6) (ax = bx), (az = bz);
     if (bl <= 1e-6) (bx = ax), (bz = az);
-    let nx = -(az + bz), nz = ax + bx;
+    let nx = -(az + bz),
+      nz = ax + bx;
     const nl = Math.hypot(nx, nz);
     if (nl < 0.3) (nx = -az), (nz = ax);
     else (nx /= nl), (nz /= nl);
@@ -186,7 +208,8 @@ function laneOf(c: Pt[], w: number[]): Pt[] {
 /** points of a leg: graph path from a to b, closer than 1 m merged */
 function leg(g: G, a: number, b: number): { c: Pt[]; w: number[] } {
   const ids = path(g, a, b);
-  const c: Pt[] = [], w: number[] = [];
+  const c: Pt[] = [],
+    w: number[] = [];
   for (const u of ids) {
     if (c.length && Math.hypot(g.x[u] - c[c.length - 1][0], g.z[u] - c[c.length - 1][1]) < 1) continue;
     c.push([g.x[u], g.z[u]]);
@@ -200,15 +223,19 @@ function leg(g: G, a: number, b: number): { c: Pt[]; w: number[] } {
  * circle ahead and back into the other lane, ending where the next leg's lane starts.
  */
 function turn(end: Pt, f: Pt, start: Pt): Pt[] {
-  const R = 8.5, L = 9;
-  const rx = -f[1], rz = f[0];
+  const R = 8.5,
+    L = 9;
+  const rx = -f[1],
+    rz = f[0];
   // centre of the road at the end
-  const cx = (end[0] + start[0]) / 2, cz = (end[1] + start[1]) / 2;
+  const cx = (end[0] + start[0]) / 2,
+    cz = (end[1] + start[1]) / 2;
   const out: Pt[] = [];
   const at = (u: number, v: number): Pt => [cx + f[0] * u + rx * v, cz + f[1] * u + rz * v];
   const o = Math.hypot(end[0] - cx, end[1] - cz);
   for (let i = 1; i <= 3; i++) {
-    const k = i / 4, e = k * k * (3 - 2 * k);
+    const k = i / 4,
+      e = k * k * (3 - 2 * k);
     out.push(at(L * k, o + (R - o) * e));
   }
   for (let i = 0; i <= 12; i++) {
@@ -216,7 +243,8 @@ function turn(end: Pt, f: Pt, start: Pt): Pt[] {
     out.push(at(L + Math.sin(a) * R, Math.cos(a) * R));
   }
   for (let i = 3; i >= 1; i--) {
-    const k = i / 4, e = k * k * (3 - 2 * k);
+    const k = i / 4,
+      e = k * k * (3 - 2 * k);
     out.push(at(L * k, -(o + (R - o) * e)));
   }
   return out;
@@ -243,9 +271,11 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
   const lanes = legs.map((l) => laneOf(l.c, l.w));
   const pts: Pt[] = [];
   for (let i = 0; i < 3; i++) {
-    const ln = lanes[i], nx = lanes[(i + 1) % 3];
+    const ln = lanes[i],
+      nx = lanes[(i + 1) % 3];
     for (const p of ln) pts.push(p);
-    const a = ln[ln.length - 2], b = ln[ln.length - 1];
+    const a = ln[ln.length - 2],
+      b = ln[ln.length - 1];
     const fl = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     for (const p of turn(b, [(b[0] - a[0]) / fl, (b[1] - a[1]) / fl], nx[0])) pts.push(p);
   }
@@ -258,10 +288,13 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
   const o4 = [0, 0, 0, 0];
   const stops: BusStop[] = [];
   const nearest = (x: number, z: number, rightOnly: boolean, maxD: number): number => {
-    let best = -1, bd = maxD;
+    let best = -1,
+      bd = maxD;
     for (let s = 0; s < total; s += 1) {
       at(s, o4);
-      const dx = x - o4[0], dz = z - o4[1], d = Math.hypot(dx, dz);
+      const dx = x - o4[0],
+        dz = z - o4[1],
+        d = Math.hypot(dx, dz);
       if (d >= bd) continue;
       if (rightOnly && dx * -o4[3] + dz * o4[2] < 0.5) continue; // right of the heading = (-dz, dx)
       bd = d;
@@ -270,7 +303,8 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
     return best;
   };
   const name = (x: number, z: number) => {
-    let n = "Bus shelter", bd = 30;
+    let n = "Bus shelter",
+      bd = 30;
     for (const q of SHELTER_NAMES) if (Math.hypot(q.x - x, q.z - z) < bd) (bd = Math.hypot(q.x - x, q.z - z)), (n = q.name);
     return n;
   };
@@ -312,7 +346,8 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
   const stopK = new Set(stops.map((q) => Math.round(q.s / DS)));
   const V = lim.slice();
   for (const k of stopK) V[k] = 0;
-  const ACC = 0.9, DEC = 1.3;
+  const ACC = 0.9,
+    DEC = 1.3;
   // two passes round the loop handle the wrap
   for (let pass = 0; pass < 2; pass++) {
     for (let k = 1; k <= n; k++) if (!stopK.has(k)) V[k] = Math.min(V[k], Math.sqrt(V[k - 1] ** 2 + 2 * ACC * DS));
@@ -344,18 +379,22 @@ export function buildLine(roads: RoadData[], shelters: ShelterSpot[], heightAt?:
 export function pathAt(pts: Pt[], cum: number[], s: number, out: number[]): number[] {
   const total = cum[cum.length - 1];
   s = ((s % total) + total) % total;
-  let lo = 0, hi = cum.length - 1;
+  let lo = 0,
+    hi = cum.length - 1;
   while (hi - lo > 1) {
     const m = (lo + hi) >> 1;
     if (cum[m] <= s) lo = m;
     else hi = m;
   }
-  const a = pts[lo], b = pts[hi];
+  const a = pts[lo],
+    b = pts[hi];
   const L = cum[hi] - cum[lo] || 1;
   const u = (s - cum[lo]) / L;
   out[0] = a[0] + (b[0] - a[0]) * u;
   out[1] = a[1] + (b[1] - a[1]) * u;
-  const dx = b[0] - a[0], dz = b[1] - a[1], dl = Math.hypot(dx, dz) || 1;
+  const dx = b[0] - a[0],
+    dz = b[1] - a[1],
+    dl = Math.hypot(dx, dz) || 1;
   out[2] = dx / dl;
   out[3] = dz / dl;
   return out;
@@ -369,7 +408,8 @@ export function timetable(L: BusLineRoute, t: number): { s: number; v: number; s
   t = ((t % L.cycle) + L.cycle) % L.cycle;
   for (let j = 0; j < L.times.length; j++) if (t >= L.times[j][0] && t < L.times[j][1]) return { s: L.stops[j].s, v: 0, stop: j };
   const T = L.T;
-  let lo = 0, hi = T.length - 1;
+  let lo = 0,
+    hi = T.length - 1;
   while (hi - lo > 1) {
     const m = (lo + hi) >> 1;
     if (T[m] <= t) lo = m;

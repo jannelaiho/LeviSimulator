@@ -40,7 +40,19 @@ import { PRIORITY, registerAction } from "./actions";
 import type { Avatar } from "./avatar";
 import type { CameraRig } from "./cameraRig";
 import type { CrimeGlue } from "./crime";
-import { THROW, drinkKind, hitTexts, hitWeapon, placeThrown, throwCode, throwFromCode, thrownModel, thrownName, type ThrowDef, type ThrowKind } from "./throwProps";
+import {
+  THROW,
+  drinkKind,
+  hitTexts,
+  hitWeapon,
+  placeThrown,
+  throwCode,
+  throwFromCode,
+  thrownModel,
+  thrownName,
+  type ThrowDef,
+  type ThrowKind,
+} from "./throwProps";
 
 export interface ThrowOptions {
   scene: THREE.Scene;
@@ -89,11 +101,14 @@ const _v = new THREE.Vector3();
 
 function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimState): Env {
   const cars = () => getState().drive?.vehicles ?? [];
-  const roofH = (k: string): number => (k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45);
+  const roofH = (k: string): number =>
+    k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45;
   /** local (along, across) of (x, z) in car v's frame */
   const local = (v: { x: number; z: number; yaw: number }, x: number, z: number): [number, number] => {
-    const dx = x - v.x, dz = z - v.z;
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const dx = x - v.x,
+      dz = z - v.z;
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     return [dx * fx + dz * fz, dx * -fz + dz * fx];
   };
   return {
@@ -131,7 +146,9 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
         for (const k of pp.near(pos.x, pos.z, r, NEAR)) {
           const top = k.kind === "lamp" ? 5 : k.kind === "sign" || k.kind === "heater" ? 2.4 : 1.1;
           if (pos.y > g + top) continue;
-          const dx = pos.x - k.x, dz = pos.z - k.z, d = Math.hypot(dx, dz) || 1e-3;
+          const dx = pos.x - k.x,
+            dz = pos.z - k.z,
+            d = Math.hypot(dx, dz) || 1e-3;
           const rr = k.r + r;
           if (d >= rr) continue;
           n.set(dx / d, 0, dz / d);
@@ -146,9 +163,11 @@ function outdoorEnv(world: World, parent: THREE.Object3D, getState: () => SimSta
         const sp = VEHICLE_SPECS[v.kind];
         if (!sp || pos.y > v.y + roofH(v.kind) - 0.1) continue;
         const [a, c] = local(v, pos.x, pos.z);
-        const ha = sp.len / 2 + r * 0.5, hc = sp.wid / 2 + r * 0.5;
+        const ha = sp.len / 2 + r * 0.5,
+          hc = sp.wid / 2 + r * 0.5;
         if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
-        const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+        const fx = -Math.sin(v.yaw),
+          fz = -Math.cos(v.yaw);
         // out through the nearest side
         if (ha - Math.abs(a) < hc - Math.abs(c)) {
           const s = Math.sign(a) || 1;
@@ -198,8 +217,11 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
       const fl = col.floorAt(pos.x, pos.z);
       for (const { b, h } of tops) {
         if (pos.y > fl + h) continue;
-        const cx = Math.max(b.x0, Math.min(pos.x, b.x1)), cz = Math.max(b.z0, Math.min(pos.z, b.z1));
-        const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
+        const cx = Math.max(b.x0, Math.min(pos.x, b.x1)),
+          cz = Math.max(b.z0, Math.min(pos.z, b.z1));
+        const dx = pos.x - cx,
+          dz = pos.z - cz,
+          d2 = dx * dx + dz * dz;
         if (d2 >= r * r) continue;
         if (d2 > 1e-10) {
           const d = Math.sqrt(d2);
@@ -207,18 +229,25 @@ function indoorEnv(room: string, lay: InteriorLayout, col: Collider, parent: THR
           pos.x = cx + n.x * r;
           pos.z = cz + n.z * r;
         } else {
-          const l = pos.x - b.x0, rr = b.x1 - pos.x, t = pos.z - b.z0, bt = b.z1 - pos.z, m = Math.min(l, rr, t, bt);
-          if (m === l) (n.set(-1, 0, 0), (pos.x = b.x0 - r));
-          else if (m === rr) (n.set(1, 0, 0), (pos.x = b.x1 + r));
-          else if (m === t) (n.set(0, 0, -1), (pos.z = b.z0 - r));
-          else (n.set(0, 0, 1), (pos.z = b.z1 + r));
+          const l = pos.x - b.x0,
+            rr = b.x1 - pos.x,
+            t = pos.z - b.z0,
+            bt = b.z1 - pos.z,
+            m = Math.min(l, rr, t, bt);
+          if (m === l) n.set(-1, 0, 0), (pos.x = b.x0 - r);
+          else if (m === rr) n.set(1, 0, 0), (pos.x = b.x1 + r);
+          else if (m === t) n.set(0, 0, -1), (pos.z = b.z0 - r);
+          else n.set(0, 0, 1), (pos.z = b.z1 + r);
         }
         return { car: false };
       }
       // walls: stay inside the union of the rooms (shrunk by r)
-      let best = Infinity, bx = pos.x, bz = pos.z;
+      let best = Infinity,
+        bx = pos.x,
+        bz = pos.z;
       for (const w of walk) {
-        const cx = Math.max(w.x0 + r, Math.min(pos.x, w.x1 - r)), cz = Math.max(w.z0 + r, Math.min(pos.z, w.z1 - r));
+        const cx = Math.max(w.x0 + r, Math.min(pos.x, w.x1 - r)),
+          cz = Math.max(w.z0 + r, Math.min(pos.z, w.z1 - r));
         const d = (cx - pos.x) ** 2 + (cz - pos.z) ** 2;
         if (d < best) {
           best = d;
@@ -368,7 +397,10 @@ class Arc {
     this.dots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), this.mat, ARC_DOTS);
     this.dots.frustumCulled = false;
     this.dots.renderOrder = 5;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }));
+    this.ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.2, 0.27, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }),
+    );
     this.ring.renderOrder = 5;
     this.group.add(this.dots, this.ring);
     this.group.visible = false;
@@ -381,10 +413,13 @@ class Arc {
     if (this.group.parent !== env.parent) env.parent.add(this.group);
     this.group.visible = true;
     this.mat.color.setHSL(0.13 - 0.13 * charge, 0.9, 0.75 + 0.2 * (1 - charge)); // white-ish → warm with power
-    const P = A_P.copy(p0), V = A_V.copy(v0);
+    const P = A_P.copy(p0),
+      V = A_V.copy(v0);
     const m = A_M;
-    let n = 0, t = 0;
-    const spacing = 0.055, offset = (time * 0.1) % spacing;
+    let n = 0,
+      t = 0;
+    const spacing = 0.055,
+      offset = (time * 0.1) % spacing;
     let next = offset;
     this.ring.visible = false;
     while (t < 4 && n < ARC_DOTS) {
@@ -410,7 +445,11 @@ class Arc {
     this.dots.instanceMatrix.needsUpdate = true;
   }
 }
-const A_P = new THREE.Vector3(), A_V = new THREE.Vector3(), A_M = new THREE.Matrix4(), A_C = new THREE.Vector3(), A_N = new THREE.Vector3();
+const A_P = new THREE.Vector3(),
+  A_V = new THREE.Vector3(),
+  A_M = new THREE.Matrix4(),
+  A_C = new THREE.Vector3(),
+  A_N = new THREE.Vector3();
 
 // ---------------------------------------------------------------- poses
 
@@ -484,13 +523,26 @@ export function tossPose(p: Pose, big: boolean, wind: number, rel: number): void
 
 // ---------------------------------------------------------------- lines
 
-const HEAVY_LINES = ["A CHAIR?! Who throws a CHAIR?!", "Ow! Perkele!", "Did you just… throw furniture at me?", "That's assault with a chair!", "Okay. OKAY. You're dead."];
+const HEAVY_LINES = [
+  "A CHAIR?! Who throws a CHAIR?!",
+  "Ow! Perkele!",
+  "Did you just… throw furniture at me?",
+  "That's assault with a chair!",
+  "Okay. OKAY. You're dead.",
+];
 const LIGHT_LINES = ["Hey!", "Did you just throw that at me?", "Not cool, tourist!", "Ow! My hat!", "Mitä vittua?!", "Really? REALLY?"];
 
 // ---------------------------------------------------------------- scratch vectors
 
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), V5 = new THREE.Vector3();
-const N1 = new THREE.Vector3(), R1 = new THREE.Vector3(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion();
+const V1 = new THREE.Vector3(),
+  V2 = new THREE.Vector3(),
+  V3 = new THREE.Vector3(),
+  V4 = new THREE.Vector3(),
+  V5 = new THREE.Vector3();
+const N1 = new THREE.Vector3(),
+  R1 = new THREE.Vector3(),
+  Q1 = new THREE.Quaternion(),
+  Q2 = new THREE.Quaternion();
 const P0 = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -529,7 +581,15 @@ export class ThrowGlue {
   private clock = 0;
   private stateRef: SimState | null = null;
   /** debug / tests */
-  readonly stats = { thrown: 0, hits: 0, playerHits: 0, broke: 0, landed: 0, remote: 0, last: null as null | { kind: string; x: number; z: number; dist: number; speed: number } };
+  readonly stats = {
+    thrown: 0,
+    hits: 0,
+    playerHits: 0,
+    broke: 0,
+    landed: 0,
+    remote: 0,
+    last: null as null | { kind: string; x: number; z: number; dist: number; speed: number },
+  };
   private lastFrom = new THREE.Vector3();
   /** turn to where the camera looks while winding up (tests switch it off for side-on screenshots) */
   aimWithCamera = true;
@@ -672,7 +732,8 @@ export class ThrowGlue {
 
   private launchPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
     const m = this.me(s);
-    const fx = -Math.sin(m.yaw), fz = -Math.cos(m.yaw);
+    const fx = -Math.sin(m.yaw),
+      fz = -Math.cos(m.yaw);
     const big = THROW[k].big;
     if (!s.interior && !big) {
       this.o.crime.view.handPos(out, m.yaw);
@@ -682,18 +743,24 @@ export class ThrowGlue {
       out.z += fz * 0.2;
       return out;
     }
-    const rx = -fz, rz = fx; // right
+    const rx = -fz,
+      rz = fx; // right
     const base = s.interior ? m.y : this.o.avatar.root.position.y;
-    const bx = s.interior ? m.x : this.o.avatar.root.position.x, bz = s.interior ? m.z : this.o.avatar.root.position.z;
+    const bx = s.interior ? m.x : this.o.avatar.root.position.x,
+      bz = s.interior ? m.z : this.o.avatar.root.position.z;
     return big ? out.set(bx + fx * 0.45, base + 1.95, bz + fz * 0.45) : out.set(bx + fx * 0.35 + rx * 0.18, base + 1.6, bz + fz * 0.35 + rz * 0.18);
   }
 
   /** nearest person in a narrow cone ahead (aim assist): NPCs + other players (same room inside) */
   private aimTarget(s: SimState, from: THREE.Vector3, yaw: number, range: number): THREE.Vector3 | null {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    let best: THREE.Vector3 | null = null, bd = range;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    let best: THREE.Vector3 | null = null,
+      bd = range;
     const consider = (tx: number, ty: number, tz: number) => {
-      const dx = tx - from.x, dz = tz - from.z, d = Math.hypot(dx, dz);
+      const dx = tx - from.x,
+        dz = tz - from.z,
+        d = Math.hypot(dx, dz);
       if (d < 1 || d > bd || (dx * fx + dz * fz) / d < 0.955) return;
       bd = d;
       best = (best ?? new THREE.Vector3()).set(tx, ty, tz);
@@ -716,9 +783,13 @@ export class ThrowGlue {
 
   /** horizontal distance flown (point mass with drag) before coming down to height ty */
   private reach(from: THREE.Vector3, speed: number, elev: number, k: number, ty: number): number {
-    let x = 0, y = from.y, vx = speed * Math.cos(elev), vy = speed * Math.sin(elev);
+    let x = 0,
+      y = from.y,
+      vx = speed * Math.cos(elev),
+      vy = speed * Math.sin(elev);
     for (let t = 0; t < 4; t += H * 2) {
-      const sp = Math.hypot(vx, vy), f = 1 / (1 + k * sp * H * 2);
+      const sp = Math.hypot(vx, vy),
+        f = 1 / (1 + k * sp * H * 2);
       vx *= f;
       vy = vy * f - G * H * 2;
       x += vx * H * 2;
@@ -734,14 +805,16 @@ export class ThrowGlue {
     const d = THROW[k];
     const speed = lerp(d.vmin, d.vmax, Math.pow(Math.min(1, c), 0.85));
     let elev = d.elev;
-    let fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    let fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     const tgt = this.aimTarget(s, from, yaw, s.interior ? 14 : 28);
     if (tgt) {
       const dist = Math.hypot(tgt.x - from.x, tgt.z - from.z);
       fx = (tgt.x - from.x) / dist;
       fz = (tgt.z - from.z) / dist;
       // bisection on the elevation (low arc) for the range; out of reach: the longest throw (falls short)
-      let lo = -0.35, hi = 0.75;
+      let lo = -0.35,
+        hi = 0.75;
       if (this.reach(from, speed, hi, d.drag, tgt.y) < dist) elev = hi;
       else {
         for (let i = 0; i < 14; i++) {
@@ -786,7 +859,7 @@ export class ThrowGlue {
       return;
     }
     const f = this.spawn(env, k, from, v, false);
-    f.dur = isDrink ? 1 : wp?.dur ?? 1;
+    f.dur = isDrink ? 1 : (wp?.dur ?? 1);
     f.item = isDrink ? hand!.item : null;
     f.total = hand?.total ?? 4;
     this.stats.thrown++;
@@ -818,18 +891,49 @@ export class ThrowGlue {
     const h = model.half;
     const corners: THREE.Vector3[] = [];
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) corners.push(new THREE.Vector3(sx * h.x, sy * h.y, sz * h.z));
-    if (k === "snowball") corners.length = 0, corners.push(new THREE.Vector3(0, -h.y, 0), new THREE.Vector3(0, h.y, 0), new THREE.Vector3(h.x, 0, 0), new THREE.Vector3(-h.x, 0, 0), new THREE.Vector3(0, 0, h.z), new THREE.Vector3(0, 0, -h.z));
+    if (k === "snowball")
+      (corners.length = 0),
+        corners.push(
+          new THREE.Vector3(0, -h.y, 0),
+          new THREE.Vector3(0, h.y, 0),
+          new THREE.Vector3(h.x, 0, 0),
+          new THREE.Vector3(-h.x, 0, 0),
+          new THREE.Vector3(0, 0, h.z),
+          new THREE.Vector3(0, 0, -h.z),
+        );
     // box inertia (half extents); a little lighter than solid so things tumble lively
     const m = def.mass;
-    const Ix = (m / 3) * (h.y * h.y + h.z * h.z) * 0.8, Iy = (m / 3) * (h.x * h.x + h.z * h.z) * 0.8, Iz = (m / 3) * (h.x * h.x + h.y * h.y) * 0.8;
+    const Ix = (m / 3) * (h.y * h.y + h.z * h.z) * 0.8,
+      Iy = (m / 3) * (h.x * h.x + h.z * h.z) * 0.8,
+      Iz = (m / 3) * (h.x * h.x + h.y * h.y) * 0.8;
     // tumble end over end along the throw (top goes forward), plus a little deterministic yaw spin
     const hl = Math.hypot(v.x, v.z) || 1;
     const sp = Math.min(1, v.length() / def.vmax);
     const w = new THREE.Vector3(v.z / hl, 0, -v.x / hl).multiplyScalar(-def.spin * (0.4 + 0.6 * sp));
     w.y = ((throwCode(k) % 3) - 1) * 0.6;
     const f: Flyer = {
-      kind: k, def, env, obj, half: h, corners, invI: new THREE.Vector3(1 / Ix, 1 / Iy, 1 / Iz), v: v.clone(), w, age: 0, phase: "fly",
-      touched: false, calm: 0, restT: 0, sndT: 0, ghost, hit: new Set(), hitP: new Set(), dur: 1, item: null, total: 4, landed: false,
+      kind: k,
+      def,
+      env,
+      obj,
+      half: h,
+      corners,
+      invI: new THREE.Vector3(1 / Ix, 1 / Iy, 1 / Iz),
+      v: v.clone(),
+      w,
+      age: 0,
+      phase: "fly",
+      touched: false,
+      calm: 0,
+      restT: 0,
+      sndT: 0,
+      ghost,
+      hit: new Set(),
+      hitP: new Set(),
+      dur: 1,
+      item: null,
+      total: 4,
+      landed: false,
     };
     this.flyers.push(f);
     return f;
@@ -872,10 +976,11 @@ export class ThrowGlue {
     if (this.hiddenRoom && this.hiddenRoom !== (s.interior?.id ?? null)) this.restoreSeats();
     if (this.inEnv && this.inEnv.room !== s.interior?.id) {
       // flying / lying things in a room you left
-      for (const f of this.flyers) if (f.env === this.inEnv) {
-        f.obj.removeFromParent();
-        f.phase = "gone";
-      }
+      for (const f of this.flyers)
+        if (f.env === this.inEnv) {
+          f.obj.removeFromParent();
+          f.phase = "gone";
+        }
       this.inEnv = null;
     }
     this.windUpdate(s, step);
@@ -954,7 +1059,10 @@ export class ThrowGlue {
 
   private physics(s: SimState, f: Flyer, h: number): void {
     const env = f.env;
-    const p = f.obj.position, q = f.obj.quaternion, v = f.v, w = f.w;
+    const p = f.obj.position,
+      q = f.obj.quaternion,
+      v = f.v,
+      w = f.w;
     const def = f.def;
     const sp = v.length();
     v.multiplyScalar(1 / (1 + def.drag * sp * h));
@@ -998,10 +1106,16 @@ export class ThrowGlue {
       p.y = ceil - 0.15;
     }
     // ground contacts at the corners
-    let depth = 0, n = 0, iv = 0, soft = false, gy = 0;
+    let depth = 0,
+      n = 0,
+      iv = 0,
+      soft = false,
+      gy = 0;
     for (const c of f.corners) {
       R1.copy(c).applyQuaternion(q);
-      const wx = p.x + R1.x, wy = p.y + R1.y, wz = p.z + R1.z;
+      const wx = p.x + R1.x,
+        wy = p.y + R1.y,
+        wz = p.z + R1.z;
       const g = env.floor(wx, wz, P0.y + R1.y + 0.02);
       const d = g - wy;
       if (d <= 0) continue;
@@ -1079,7 +1193,8 @@ export class ThrowGlue {
   /** impact sounds (and a snow puff outdoors) */
   private impact(f: Flyer, iv: number, what: "ground" | "snow" | "wall" | "car" | "body", gy?: number): void {
     const p = f.obj.position;
-    if (what === "snow" && iv > 1.5 && !f.env.indoor) this.puffs.spawn(p.x, p.z, Math.min(0.9, 0.2 + iv * 0.06 + f.def.mass * 0.05), f.v.x * 0.1, f.v.z * 0.1, gy);
+    if (what === "snow" && iv > 1.5 && !f.env.indoor)
+      this.puffs.spawn(p.x, p.z, Math.min(0.9, 0.2 + iv * 0.06 + f.def.mass * 0.05), f.v.x * 0.1, f.v.z * 0.1, gy);
     if (f.sndT > 0 && what !== "body") return;
     f.sndT = 0.07;
     const at = { x: p.x, y: p.y, z: p.z };
@@ -1098,13 +1213,28 @@ export class ThrowGlue {
       if (f.def.snd === "snow" || f.def.mass < 1) return;
     }
     switch (f.def.snd) {
-      case "wood": audio.play("woodKnock", at, { gain: g, pitch: 0.9 + Math.random() * 0.2 }); break;
-      case "metal": audio.play("clunk", at, { gain: g, pitch: 1.1 }); break;
-      case "plastic": audio.play("clack", at, { gain: g, pitch: 0.9 }); break;
-      case "soft": audio.play("thump", at, { gain: g * 0.8, pitch: f.kind === "chicken" ? 2 : 1.3 }); if (f.kind === "chicken") audio.play("beep", at, { gain: 0.25, pitch: 0.55 }); break;
-      case "glass": audio.play("glass", at, { gain: g * 0.6, variant: 1 }); break;
-      case "can": audio.play("canClank", at, { gain: g }); break;
-      case "snow": audio.play("thump", at, { gain: g * 0.7, pitch: 1.7 }); break;
+      case "wood":
+        audio.play("woodKnock", at, { gain: g, pitch: 0.9 + Math.random() * 0.2 });
+        break;
+      case "metal":
+        audio.play("clunk", at, { gain: g, pitch: 1.1 });
+        break;
+      case "plastic":
+        audio.play("clack", at, { gain: g, pitch: 0.9 });
+        break;
+      case "soft":
+        audio.play("thump", at, { gain: g * 0.8, pitch: f.kind === "chicken" ? 2 : 1.3 });
+        if (f.kind === "chicken") audio.play("beep", at, { gain: 0.25, pitch: 0.55 });
+        break;
+      case "glass":
+        audio.play("glass", at, { gain: g * 0.6, variant: 1 });
+        break;
+      case "can":
+        audio.play("canClank", at, { gain: g });
+        break;
+      case "snow":
+        audio.play("thump", at, { gain: g * 0.7, pitch: 1.7 });
+        break;
     }
   }
 
@@ -1141,7 +1271,8 @@ export class ThrowGlue {
       return;
     }
     this.stats.landed++;
-    const p = f.obj.position, q = f.obj.quaternion;
+    const p = f.obj.position,
+      q = f.obj.quaternion;
     if (this.stats.last) this.stats.last.dist = Math.hypot(p.x - this.lastFrom.x, p.z - this.lastFrom.z);
     if (f.kind === "snowball") {
       f.restT = GHOST_KEEP;
@@ -1159,16 +1290,21 @@ export class ThrowGlue {
       f.landed = true;
       return;
     }
-    this.o.commands.push({ type: "crime", cmd: { a: "tossLand", w: f.kind as WeaponId, x: p.x, y: p.y, z: p.z, q: [q.x, q.y, q.z, q.w], dur: f.dur, interior: room } });
+    this.o.commands.push({
+      type: "crime",
+      cmd: { a: "tossLand", w: f.kind as WeaponId, x: p.x, y: p.y, z: p.z, q: [q.x, q.y, q.z, q.w], dur: f.dur, interior: room },
+    });
     f.landed = true;
   }
 
   // ------------------------------------------------------------------ hitting people
 
   private hitPeople(s: SimState, f: Flyer): boolean {
-    const p = f.obj.position, v = f.v;
+    const p = f.obj.position,
+      v = f.v;
     const hl = Math.hypot(v.x, v.z) || 1;
-    const fx = v.x / hl, fz = v.z / hl;
+    const fx = v.x / hl,
+      fz = v.z / hl;
     const sp = v.length();
     const mom = f.def.mass * sp;
     const rad = Math.min(0.4, Math.max(0.12, Math.max(f.half.x, f.half.y, f.half.z) * 0.6));
@@ -1179,7 +1315,9 @@ export class ThrowGlue {
       push: Math.max(0.6, Math.min(5.5, 0.5 + mom / 11)),
       burst: texts[Math.floor(Math.random() * texts.length)],
     };
-    let victim: Body | null = null, knocked = false, hitAny = false;
+    let victim: Body | null = null,
+      knocked = false,
+      hitAny = false;
     if (f.env.indoor) {
       const r = this.o.interiors.fight.throwHit(p.x, p.y, p.z, fx, fz, mod, rad, f.hit);
       if (r?.hit) {
@@ -1234,15 +1372,37 @@ export class ThrowGlue {
       const animal = victim.kind === "bear" || victim.kind === "moose" || victim.kind === "wild"; // (hunt) src/player/hunting.ts judges a wild animal
       if (!animal) {
         const heat = f.kind === "glass" || f.kind === "can" ? 4 : WEAPONS[f.kind as WeaponId].heat;
-        if (heat > 0) this.o.commands.push({ type: "crime", cmd: { a: "heat", amount: heat, reason: `throwing ${f.kind === "glass" || f.kind === "can" ? "drinks" : WEAPONS[f.kind as WeaponId].a.replace(/^an? /, "")} at people` } });
+        if (heat > 0)
+          this.o.commands.push({
+            type: "crime",
+            cmd: {
+              a: "heat",
+              amount: heat,
+              reason: `throwing ${f.kind === "glass" || f.kind === "can" ? "drinks" : WEAPONS[f.kind as WeaponId].a.replace(/^an? /, "")} at people`,
+            },
+          });
         if (f.env.indoor && s.interior) {
           const venueId = s.interior.id.split(":")[0];
           const venueName = this.o.world.features.venues.find((q) => q.id === venueId)?.name ?? null;
-          this.o.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: knocked, deer: false, venueId, venueName, indoor: true, weapon: true } });
+          this.o.commands.push({
+            type: "brawl",
+            cmd: { a: "landed", hit: true, knockedDown: knocked, deer: false, venueId, venueName, indoor: true, weapon: true },
+          });
         } else {
           const vn = this.o.world.venueNear(s.player.x, s.player.z, 28);
           const bar = vn && (vn.kind === "bar" || vn.kind === "club" || vn.kind === "restaurant");
-          this.o.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: knocked, deer: victim.kind === "deer", venueId: bar ? vn.id : null, venueName: bar ? vn.name : null, weapon: true } });
+          this.o.commands.push({
+            type: "brawl",
+            cmd: {
+              a: "landed",
+              hit: true,
+              knockedDown: knocked,
+              deer: victim.kind === "deer",
+              venueId: bar ? vn.id : null,
+              venueName: bar ? vn.name : null,
+              weapon: true,
+            },
+          });
         }
       }
     }
@@ -1272,7 +1432,8 @@ export class ThrowGlue {
     const it = s.interior;
     if (!it || it.seat >= 0 || (s.brawl?.downT ?? 0) > 0 || s.brawl?.eject) return null;
     if (s.carry?.hand && s.carry.hand.sips > 0) return null;
-    let best: { id: number; w: WeaponId } | null = null, bd = 1.4;
+    let best: { id: number; w: WeaponId } | null = null,
+      bd = 1.4;
     for (const g of s.crime?.ground ?? []) {
       if (g.interior !== it.id) continue;
       const d = Math.hypot(g.x - it.x, g.z - it.z);
@@ -1291,15 +1452,17 @@ export class ThrowGlue {
     if (key === this.indoorKey) return;
     this.indoorKey = key;
     const keep = new Set(list.map((g) => g.id));
-    for (const [id, o] of this.indoorObjs) if (!keep.has(id)) {
-      o.removeFromParent();
-      this.indoorObjs.delete(id);
-    }
-    for (const g of list) if (!this.indoorObjs.has(g.id)) {
-      const o = placeThrown(g.w, g.x, g.y!, g.z, g.q!);
-      this.indoorGroup.add(o);
-      this.indoorObjs.set(g.id, o);
-    }
+    for (const [id, o] of this.indoorObjs)
+      if (!keep.has(id)) {
+        o.removeFromParent();
+        this.indoorObjs.delete(id);
+      }
+    for (const g of list)
+      if (!this.indoorObjs.has(g.id)) {
+        const o = placeThrown(g.w, g.x, g.y!, g.z, g.q!);
+        this.indoorGroup.add(o);
+        this.indoorObjs.set(g.id, o);
+      }
   }
 
   /** a chair / stool picked up off its spot: cut it out of the room's merged furniture mesh */
@@ -1319,12 +1482,15 @@ export class ThrowGlue {
       const geo = o.geometry as THREE.BufferGeometry;
       const pos = geo.getAttribute("position") as THREE.BufferAttribute;
       const inside = (i: number) => Math.hypot(pos.getX(i) - st.x, pos.getZ(i) - st.z) < 0.36 && pos.getY(i) < fl + 1.02 && pos.getY(i) > fl - 0.05;
-      if (!this.hidden.has(geo)) this.hidden.set(geo, { index: geo.index ? geo.index.clone() : null, pos: geo.index ? null : (pos.array as Float32Array).slice() });
+      if (!this.hidden.has(geo))
+        this.hidden.set(geo, { index: geo.index ? geo.index.clone() : null, pos: geo.index ? null : (pos.array as Float32Array).slice() });
       if (geo.index) {
         const idx = geo.index;
         const keep: number[] = [];
         for (let t = 0; t < idx.count; t += 3) {
-          const a = idx.getX(t), b = idx.getX(t + 1), c = idx.getX(t + 2);
+          const a = idx.getX(t),
+            b = idx.getX(t + 1),
+            c = idx.getX(t + 2);
           if (inside(a) && inside(b) && inside(c)) continue;
           keep.push(a, b, c);
         }
@@ -1356,11 +1522,25 @@ export class ThrowGlue {
   // ------------------------------------------------------------------ debug / tests
 
   /** window.__leviThrow.debug() */
-  debug(): { wind: string | null; charge: number; flying: { kind: string; phase: string; x: number; y: number; z: number; speed: number; age: number; ghost: boolean }[]; stats: ThrowGlue["stats"] } {
+  debug(): {
+    wind: string | null;
+    charge: number;
+    flying: { kind: string; phase: string; x: number; y: number; z: number; speed: number; age: number; ghost: boolean }[];
+    stats: ThrowGlue["stats"];
+  } {
     return {
       wind: this.wind?.phase ?? null,
       charge: Math.round((this.wind?.charge ?? 0) * 100) / 100,
-      flying: this.flyers.map((f) => ({ kind: f.kind, phase: f.phase, x: +f.obj.position.x.toFixed(2), y: +f.obj.position.y.toFixed(2), z: +f.obj.position.z.toFixed(2), speed: +f.v.length().toFixed(2), age: +f.age.toFixed(2), ghost: f.ghost })),
+      flying: this.flyers.map((f) => ({
+        kind: f.kind,
+        phase: f.phase,
+        x: +f.obj.position.x.toFixed(2),
+        y: +f.obj.position.y.toFixed(2),
+        z: +f.obj.position.z.toFixed(2),
+        speed: +f.v.length().toFixed(2),
+        age: +f.age.toFixed(2),
+        ghost: f.ghost,
+      })),
       stats: this.stats,
     };
   }

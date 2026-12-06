@@ -82,7 +82,12 @@ html.touch .sc-b.dim{min-height:44px}
 `;
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const EMPTY = ["Nobody yet. It is yours for the taking.", "Empty. Even the reindeer haven't tried.", "No entries. Be the first.", "Blank, like a fresh piste at 9:00."];
+const EMPTY = [
+  "Nobody yet. It is yours for the taking.",
+  "Empty. Even the reindeer haven't tried.",
+  "No entries. Be the first.",
+  "Blank, like a fresh piste at 9:00.",
+];
 /** (lb2) the boards the landing shows the record of first (the rest: All boards) */
 const HEADLINE = ["ski.speed", "ski.jump", "ski.trick", "hunt.moose", "fish.big", "town.karaoke", "town.crawl", "town.fun", "tours.husky", "ski.slalom"];
 const RECORDS = 5;
@@ -249,7 +254,8 @@ export class ScoresApp {
         const k = Math.floor(Date.now() / 86_400_000) % open.length; // a different three each day
         const pick = [...open.slice(k), ...open.slice(0, k)].slice(0, 3);
         html += `<div class="ph-sec">${s ? "Up for grabs" : "Try next"}</div>`;
-        for (const def of pick) html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(def.how ?? "")}</small></span></button>`;
+        for (const def of pick)
+          html += `<button class="sc-b" data-b="${def.id}"><span class="n"><b>${esc(def.title)}</b><small>${esc(def.how ?? "")}</small></span></button>`;
       }
     }
     html += `<button class="sc-b more"><span>All ${BOARDS.length} boards</span><span>›</span></button>`;
@@ -298,7 +304,9 @@ export class ScoresApp {
       rows.innerHTML = `<div class="sc-empty">The scorekeeper is in the sauna. Try again in a moment.</div>`;
       return;
     }
-    you.innerHTML = r.me ? `You <b>#${r.me.rank}</b> · ${fmtScore(def, r.me.value)}` : `Not on it ${this.period === "a" ? "yet" : PERIOD_NAME[this.period].toLowerCase()}`;
+    you.innerHTML = r.me
+      ? `You <b>#${r.me.rank}</b> · ${fmtScore(def, r.me.value)}`
+      : `Not on it ${this.period === "a" ? "yet" : PERIOD_NAME[this.period].toLowerCase()}`;
     const add = (rank: number, nick: string, value: number, detail: string, me: boolean) => {
       const el = document.createElement("div");
       el.className = `sc-row${rank === 1 ? " p1" : ""}${me ? " me" : ""}`;

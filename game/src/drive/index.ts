@@ -61,8 +61,22 @@ type Target =
   /** another player's vehicle: seat 1.. (0 = full) */
   | { t: "ride"; o: RideOffer; seat: number };
 
-const PROP_KIND: Record<string, VehicleKind | undefined> = { car: "car", van: "van", pickup: "pickup", snowmobile: "snowmobile", kicksled: "kicksled", mound: "car" }; // (vehicles) + parked pickups
-const PROP_DIMS: Record<string, [number, number]> = { mound: [4.6, 2.0], car: [4.4, 1.8], van: [4.8, 1.8], pickup: [5.2, 1.9], snowmobile: [2.9, 1.1], kicksled: [2.0, 0.6] };
+const PROP_KIND: Record<string, VehicleKind | undefined> = {
+  car: "car",
+  van: "van",
+  pickup: "pickup",
+  snowmobile: "snowmobile",
+  kicksled: "kicksled",
+  mound: "car",
+}; // (vehicles) + parked pickups
+const PROP_DIMS: Record<string, [number, number]> = {
+  mound: [4.6, 2.0],
+  car: [4.4, 1.8],
+  van: [4.8, 1.8],
+  pickup: [5.2, 1.9],
+  snowmobile: [2.9, 1.1],
+  kicksled: [2.0, 0.6],
+};
 const DRIVER_SHOUTS = [
   "HEI! Se on mun auto!",
   "PERKELE! My car!",
@@ -80,7 +94,11 @@ const SLED_RIDER_SHOUTS = [
   "You don't even have a helmet!",
   "Fine. I'll ski. Like an animal.",
 ];
-const SLED_THROWN_SHOUTS = ["*face-first into the powder* …PERKELE!", "Mmmf! (There's snow in my everything!)", "I'm calling the poliisi! As soon as I find my phone in this snow!"];
+const SLED_THROWN_SHOUTS = [
+  "*face-first into the powder* …PERKELE!",
+  "Mmmf! (There's snow in my everything!)",
+  "I'm calling the poliisi! As soon as I find my phone in this snow!",
+];
 const TAXI_DRIVER_SHOUTS = ["My TAXI?! Who drives the drunk people home now?!", "Taksi on varattu! (The taxi is taken!)", "Meter's still running, you know!"];
 const DODGE_LINES = ["Hullu!", "Whoa!", "Varo! (Watch out!)", "Perkele!", "*dives into snowbank*", "Get off the pavement!"];
 const SPRITE_TEX = (() => {
@@ -112,15 +130,31 @@ function sledOnSkis(t: Target): boolean {
 
 /** Distance from a point to an oriented rectangle (sim yaw convention, forward = (-sin, -cos)). */
 function boxDist(px: number, pz: number, x: number, z: number, yaw: number, len: number, wid: number): number {
-  const dx = px - x, dz = pz - z;
+  const dx = px - x,
+    dz = pz - z;
   const lf = dx * -Math.sin(yaw) + dz * -Math.cos(yaw);
   const lr = dx * Math.cos(yaw) - dz * Math.sin(yaw);
-  const ox = Math.max(0, Math.abs(lf) - len / 2), oz = Math.max(0, Math.abs(lr) - wid / 2);
+  const ox = Math.max(0, Math.abs(lf) - len / 2),
+    oz = Math.max(0, Math.abs(lr) - wid / 2);
   return Math.hypot(ox, oz);
 }
 
-interface Fleer { r: Runner; x: number; z: number; dx: number; dz: number; t: number }
-interface Puff { s: THREE.Sprite; t: number; life: number; vx: number; vy: number; vz: number }
+interface Fleer {
+  r: Runner;
+  x: number;
+  z: number;
+  dx: number;
+  dz: number;
+  t: number;
+}
+interface Puff {
+  s: THREE.Sprite;
+  t: number;
+  life: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
 
 export class DriveSystem {
   readonly group = new THREE.Group();
@@ -183,7 +217,11 @@ export class DriveSystem {
     this.hud = new DriveHud(d.hudRoot);
     this.roost = new Roost(this.group); // (snowcar)
     // (remotecar) other players' vehicles: same models, placed on the terrain like ours
-    this.remoteCars = new RemoteCars(this.group, (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt), (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z));
+    this.remoteCars = new RemoteCars(
+      this.group,
+      (m, x, z, yaw, kind, steer, speed, dt) => this.place(m, x, z, yaw, kind, steer, speed, dt),
+      (x, z) => !d.world.isOnRoad(x, z) && !d.world.pisteAt(x, z),
+    );
     const mat = new THREE.SpriteMaterial({ map: SPRITE_TEX(), color: 0x55585e, transparent: true, depthWrite: false, opacity: 0 });
     for (let i = 0; i < 36; i++) {
       const s = new THREE.Sprite(mat.clone());
@@ -302,7 +340,8 @@ export class DriveSystem {
       const door = this.d.world.venueNear(p.x, p.z, 2.5);
       if (door) {
         const dd = Math.hypot(door.door[0] - p.x, door.door[1] - p.z);
-        const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
         const facing = ((bestRack.x - p.x) * fx + (bestRack.z - p.z) * fz) / (br || 1);
         if (br >= dd || facing < 0.3) bestRack = null;
       }
@@ -323,7 +362,9 @@ export class DriveSystem {
 
   /** HUD prompt for whatever is in reach (E / Hold E + info), or null to let main.ts decide. Kept for callers of the old API. */
   prompt(s: SimState): string | null {
-    const e = this.eLabel(s), b = this.brushLabel(s), i = this.info(s);
+    const e = this.eLabel(s),
+      b = this.brushLabel(s),
+      i = this.info(s);
     const parts = [e ? `<b>E</b> ${e}` : "", b ? `<b>Hold E</b> ${b}` : "", i?.text ?? ""].filter(Boolean);
     return parts.length ? parts.join(" · ") : e === null && !i ? null : "";
   }
@@ -352,7 +393,7 @@ export class DriveSystem {
       case "own": {
         if (t.v.buried) return ""; // hold E to dig
         if (t.v.flip) return ""; // (crash) hold E to push it back onto its wheels
-        const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
+        const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
         if (dirty > 0.15) return `Get in the ${esc(t.v.name)} anyway`;
         return `Drive the ${esc(t.v.name)}${t.v.damage >= 100 ? " (wrecked)" : ""}`;
       }
@@ -393,7 +434,11 @@ export class DriveSystem {
     const p = s.player;
     if (p.mode !== "walk" && p.mode !== "ski") return null;
     const t = this.findTarget(s);
-    const box = (x: number, z: number, yaw: number, len: number, wid: number) => ({ x, z, r: Math.max(0, Math.hypot(x - p.x, z - p.z) - boxDist(p.x, p.z, x, z, yaw, len, wid)) });
+    const box = (x: number, z: number, yaw: number, len: number, wid: number) => ({
+      x,
+      z,
+      r: Math.max(0, Math.hypot(x - p.x, z - p.z) - boxDist(p.x, p.z, x, z, yaw, len, wid)),
+    });
     switch (t?.t) {
       case "taxi": {
         const x = driveOf(s).taxi;
@@ -427,9 +472,10 @@ export class DriveSystem {
     if (s.blackout || (p.mode !== "walk" && p.mode !== "ski")) return null;
     const t = this.findTarget(s);
     if (t?.t === "own") {
-      if (t.v.flip?.rest) return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`; // (crash)
+      if (t.v.flip?.rest)
+        return `Push the ${esc(t.v.name)} back onto its wheels${(driveOf(s).pushHelpers ?? 0) > 0 ? ` (${driveOf(s).pushHelpers} helping)` : " (friends make it easier)"}`; // (crash)
       if (t.v.buried) return `Dig out the ${esc(t.v.name)} (it's in there somewhere)`;
-      const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? t.v.frost ?? 0 : 0);
+      const dirty = Math.max(t.v.snow ?? 0, t.v.screen ?? 0, VEHICLE_SPECS[t.v.kind].enclosed ? (t.v.frost ?? 0) : 0);
       return dirty > 0.15 ? "Brush off the snow" : null;
     }
     if (t?.t === "prop") {
@@ -442,13 +488,17 @@ export class DriveSystem {
   /** Hold E started next to something snowy: a parked prop first becomes a sim vehicle (brushing itself is the held SimInput.brush). */
   startBrush(s: SimState, commands: Command[]): void {
     const t = this.findTarget(s);
-    if (t?.t === "prop") commands.push({ type: "drive", cmd: { a: "claimProp", propId: t.p.id, kind: t.kind, x: t.p.x, z: t.p.z, yaw: t.p.yaw + Math.PI, color: t.p.color, mound: t.p.kind === "mound" } });
+    if (t?.t === "prop")
+      commands.push({
+        type: "drive",
+        cmd: { a: "claimProp", propId: t.p.id, kind: t.kind, x: t.p.x, z: t.p.z, yaw: t.p.yaw + Math.PI, color: t.p.color, mound: t.p.kind === "mound" },
+      });
   }
 
   /** At the wheel: the vehicle you control (for the horn / wipers), else null. */
   driving(s: SimState): VehicleState | null {
     const d = driveOf(s);
-    return s.player.mode === "drive" && d.current >= 0 ? currentVehicle(s) ?? null : null;
+    return s.player.mode === "drive" && d.current >= 0 ? (currentVehicle(s) ?? null) : null;
   }
 
   /** Q at the wheel. */
@@ -465,7 +515,8 @@ export class DriveSystem {
     if (d.ride && d.current < 0) return { text: `riding with ${esc(d.ride.nick)}` };
     const v = d.current >= 0 ? currentVehicle(s) : null;
     if (!v) return { text: "" };
-    if (d.police && d.police.phase === "chase") return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
+    if (d.police && d.police.phase === "chase")
+      return { text: "<b>POLIISI!</b> Stop the vehicle (<b>S</b>) to pull over · or floor it (bad idea)", only: true };
     if (v.flip) return { text: "" }; // (crash) tumbling / on its side: no driving hints
     if (v.stuckT > 2) return { text: "Stuck! <b>S</b> reverse" };
     return { text: "" }; // (minhud) no standing key hints at the wheel (E / Q prompts stay)
@@ -486,7 +537,8 @@ export class DriveSystem {
         this.hud.closePicker();
         return true;
       }
-      if (code === "Escape") { // (taxiphone) was: C or Esc
+      if (code === "Escape") {
+        // (taxiphone) was: C or Esc
         this.hud.closePicker();
         return true;
       }
@@ -558,8 +610,7 @@ export class DriveSystem {
         removeNpcCar(t.c);
         if (t.kind === "snowmobile") {
           if (t.c.look) this.evictRider(t.c); // (sled) pulled off the seat (or tipped off a rolling one); riderless wreck: just take it
-        }
-        else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
+        } else this.evictDriver(t.c, t.kind === "taxi" ? TAXI_DRIVER_SHOUTS : DRIVER_SHOUTS);
         return true;
       }
       case "steal":
@@ -574,7 +625,8 @@ export class DriveSystem {
         return true;
       case "ride": {
         const c = t.o.car;
-        if (t.seat && Math.abs(c.speed) <= 3) push({ a: "hopIn", driver: t.o.id, nick: t.o.nick, kind: c.kind, seat: t.seat, x: c.x, y: c.y, z: c.z, yaw: c.yaw });
+        if (t.seat && Math.abs(c.speed) <= 3)
+          push({ a: "hopIn", driver: t.o.id, nick: t.o.nick, kind: c.kind, seat: t.seat, x: c.x, y: c.y, z: c.z, yaw: c.yaw });
         return true;
       }
       default:
@@ -584,8 +636,10 @@ export class DriveSystem {
 
   private evictDriver(c: NpcCar, lines: string[]): void {
     const r = new Runner(["#2a3f66", "#7a1820", "#3a4a3a", "#5a4632", "#222"][Math.floor(Math.random() * 5)]);
-    const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
-    const x = c.x - rx * 1.8, z = c.z - rz * 1.8;
+    const rx = Math.cos(c.yaw),
+      rz = -Math.sin(c.yaw);
+    const x = c.x - rx * 1.8,
+      z = c.z - rz * 1.8;
     this.group.add(r.root);
     const a = Math.random() * 0.8 - 0.4;
     this.fleers.push({ r, x, z, dx: -rx * Math.cos(a) + rz * Math.sin(a), dz: -rz * Math.cos(a) - rx * Math.sin(a), t: 0 });
@@ -603,7 +657,8 @@ export class DriveSystem {
     this.evictDriver(c, rolling ? SLED_THROWN_SHOUTS : SLED_RIDER_SHOUTS);
     const f = this.fleers[before];
     if (!f) return;
-    const rx = Math.cos(c.yaw), rz = -Math.sin(c.yaw);
+    const rx = Math.cos(c.yaw),
+      rz = -Math.sin(c.yaw);
     // closer to the seat than a car door; thrown = a bit further and a later getaway (they lie there first)
     f.x = c.x - rx * (rolling ? 1.6 : 1.0);
     f.z = c.z - rz * (rolling ? 1.6 : 1.0);
@@ -632,11 +687,13 @@ export class DriveSystem {
     const y = v.y + (v.kind === "snowcat" ? 4 : 2.2);
     this.d.npcs.say(v.kind === "kicksled" ? "*ring ring*" : v.kind === "snowcat" ? "BWAAAAMP" : "TÖÖÖT!", v.x, y, v.z);
     // people in front jump aside
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     let replied = false;
     for (const b of npcBodies(this.d.npcs)) {
       if (b.r > 1.2) continue;
-      const dx = b.x - v.x, dz = b.z - v.z;
+      const dx = b.x - v.x,
+        dz = b.z - v.z;
       const along = dx * fx + dz * fz;
       const side = dx * -fz + dz * fx;
       if (along < 0 || along > 16 || Math.abs(side) > 4) continue;
@@ -689,7 +746,18 @@ export class DriveSystem {
       }
       const isCur = v === cur;
       m.body.visible = !(isCur && this.hood); // first-person: no car body in the way
-      this.place(m, isCur ? pos.x : v.x, isCur ? pos.z : v.z, v.yaw, v.kind, v.steer, isCur ? v.speed : 0, dt, isCur ? (v.wspin ?? 0) : 0, carTraits(v)?.drive ?? 2); // (snowcar) driven wheels spin up
+      this.place(
+        m,
+        isCur ? pos.x : v.x,
+        isCur ? pos.z : v.z,
+        v.yaw,
+        v.kind,
+        v.steer,
+        isCur ? v.speed : 0,
+        dt,
+        isCur ? (v.wspin ?? 0) : 0,
+        carTraits(v)?.drive ?? 2,
+      ); // (snowcar) driven wheels spin up
       m.tail.color.setHex(v.braking && isCur ? 0xff1a10 : isCur ? 0xb01010 : 0x5a0a0a);
       if ((v.alarm ?? 0) > 0 && Math.floor(v.alarm! * 2.5) % 2 === 0) m.tail.color.setHex(0xff6a18); // (crash) car alarm blink
       setModelLights(m, isCur, dark); // (vehicles)
@@ -711,7 +779,8 @@ export class DriveSystem {
       applyDamageLook(m, v, isCur ? pos.y : v.y, paused ? 0 : dt); // (crash) dents, bumpers, glass, airbag, rollover pose
       applySink(m, v, paused ? 0 : dt, (at, vx, vy, vz, life) => this.puff(at, vx, vy, vz, life)); // sinking into deep snow
       // (snowcar) roost from spinning wheels, spray from slides, bow wave in powder
-      if (!paused && isCur && !v.flip && !v.air && carTraits(v)) this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
+      if (!paused && isCur && !v.flip && !v.air && carTraits(v))
+        this.roost.emit(v, dt, w, w.isOnRoad(v.x, v.z), !!w.features.lakes?.length && !!lakeAt(w.features, v.x, v.z));
     }
     for (const [id, m] of this.models)
       if (!live.has(id)) {
@@ -837,14 +906,26 @@ export class DriveSystem {
     // (passfix) see-through cabins: hips (pose root + 0.25 lift + 0.42) 0.3 m under the seat base, so heads (+ hats) stay
     // at headrest height under the roof; used for our own driver body and for remote passengers in this car
     const seatY = om?.shape?.seatY;
-    this.ownPose = cur && om ? { x: om.root.position.x, y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0), z: om.root.position.z, yaw: cur.yaw, speed: cur.speed, kind: cur.kind, seatZ: om.shape?.seatZ } : null; // (remotecar) seatZ
+    this.ownPose =
+      cur && om
+        ? {
+            x: om.root.position.x,
+            y: om.root.position.y + (seatY !== undefined ? seatY - 0.97 : VEHICLE_SPECS[cur.kind].enclosed ? -0.15 : 0),
+            z: om.root.position.z,
+            yaw: cur.yaw,
+            speed: cur.speed,
+            kind: cur.kind,
+            seatZ: om.shape?.seatZ,
+          }
+        : null; // (remotecar) seatZ
 
     // avatar: hidden inside cars, standing on the kick sled / sitting on the snowmobile
     this.rider = null; // (passfix)
     if (p.mode === "drive" && d.ride && d.current < 0) {
       avatar.visible = true; // (passfix) passenger: seen through the windows too (was hidden in enclosed vehicles)
       avatar.rotation.y = d.ride.yaw - p.yaw; // (sled) the avatar body is already drawn at p.yaw: net facing = the vehicle's
-      if (d.ride.kind === "snowmobile") avatar.position.y += SLED_ANCHOR[1][0]; // (sled) up onto the seat (the sim seat is at track level)
+      if (d.ride.kind === "snowmobile")
+        avatar.position.y += SLED_ANCHOR[1][0]; // (sled) up onto the seat (the sim seat is at track level)
       else {
         this.rider = { av: avatar, r: d.ride, pyaw: p.yaw }; // (passfix) seated like remote passengers (src/net/remotes.ts)
         this.seatRider();
@@ -862,7 +943,8 @@ export class DriveSystem {
       else {
         const m = this.models.get(cur.id);
         if (m) {
-          if (cur.kind === "snowmobile") V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]); // (sled) the seat src/player/ridePose.ts poses for
+          if (cur.kind === "snowmobile")
+            V3.set(0, SLED_ANCHOR[0][0], SLED_ANCHOR[0][1]); // (sled) the seat src/player/ridePose.ts poses for
           else V3.set(0, 0.05, cur.kind === "kicksled" ? 0.95 : 0.45);
           m.root.localToWorld(V3);
           avatar.position.copy(V3);
@@ -880,7 +962,11 @@ export class DriveSystem {
       const face = Math.atan2(-(bv.x - pos.x), -(bv.z - pos.z));
       avatar.rotation.y = face;
       const sw = Math.sin(time * 9);
-      this.brush.position.set(pos.x - Math.sin(face) * 0.55 + Math.cos(face) * sw * 0.35, pos.y + 1.15 + Math.abs(sw) * 0.08, pos.z - Math.cos(face) * 0.55 - Math.sin(face) * sw * 0.35);
+      this.brush.position.set(
+        pos.x - Math.sin(face) * 0.55 + Math.cos(face) * sw * 0.35,
+        pos.y + 1.15 + Math.abs(sw) * 0.08,
+        pos.z - Math.cos(face) * 0.55 - Math.sin(face) * sw * 0.35,
+      );
       this.brush.rotation.set(0.9, face, sw * 0.7, "YXZ");
       if (!paused && Math.random() < dt * 22) {
         const sp = VEHICLE_SPECS[bv.kind];
@@ -901,7 +987,7 @@ export class DriveSystem {
       this.hud.setBrush(null);
     }
     const vis = cur && VEHICLE_SPECS[cur.kind].enclosed ? cur : null;
-    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? vis.frost ?? 0 : 0, time, driveOf(s).leanOut ?? 0);
+    this.hud.setVisibility(!!cur, this.hood, cur?.screen ?? 0, vis ? (vis.frost ?? 0) : 0, time, driveOf(s).leanOut ?? 0);
 
     if (!paused && cur) this.pushNpcs(s, cur, dt);
     this.hud.update(s);
@@ -972,13 +1058,18 @@ export class DriveSystem {
   private place(m: VehicleModel, x: number, z: number, yaw: number, kind: VehicleKind, steer: number, speed: number, dt: number, wspin = 0, drv = 2): void {
     const sp = VEHICLE_SPECS[kind];
     const w = this.d.world;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    const hl = sp.len * 0.42, hw = sp.wid * 0.45;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
+    const hl = sp.len * 0.42,
+      hw = sp.wid * 0.45;
     // (banks) wheels / skis ride up onto snowbanks (same rule as the sim: sim/snowBank.ts vehicleBankRide)
     const H = (px: number, pz: number) => w.heightAt(px, pz) + (w.snowBankAt ? vehicleBankRide(kind, w.snowBankAt(px, pz)) : 0);
-    const hf = H(x + fx * hl, z + fz * hl), hb = H(x - fx * hl, z - fz * hl);
-    const hr = H(x + rx * hw, z + rz * hw), hL = H(x - rx * hw, z - rz * hw);
+    const hf = H(x + fx * hl, z + fz * hl),
+      hb = H(x - fx * hl, z - fz * hl);
+    const hr = H(x + rx * hw, z + rz * hw),
+      hL = H(x - rx * hw, z - rz * hw);
     const y = Math.max((hf + hb) / 2, (hr + hL) / 2, H(x, z) - 0.05);
     m.root.position.set(x, y, z);
     E.set(Math.atan2(hf - hb, hl * 2), yaw, Math.atan2(hr - hL, hw * 2), "YXZ");
@@ -1024,13 +1115,15 @@ export class DriveSystem {
   /** Pedestrians dive aside; NPC traffic is solid. Mutates the sim vehicle like npcs.pushPlayer mutates the player. */
   private pushNpcs(s: SimState, v: VehicleState, dt: number): void {
     const sp = VEHICLE_SPECS[v.kind];
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
     const spd = v.speed;
     this.dodgeT -= dt;
     // people / reindeer: src/drive/impacts.ts takes over when installed (run-overs, dodging)
     for (const b of this.peopleHandled ? [] : npcBodies(this.d.npcs)) {
       if (b.r > 1.2) continue; // vehicles are handled below
-      const dx = b.x - v.x, dz = b.z - v.z;
+      const dx = b.x - v.x,
+        dz = b.z - v.z;
       if (Math.abs(dx) > 30 || Math.abs(dz) > 30) continue;
       const along = dx * fx + dz * fz;
       const side = dx * -fz + dz * fx;
@@ -1060,22 +1153,28 @@ export class DriveSystem {
     const r = sp.wid / 2;
     const off = Math.max(0, sp.len / 2 - r);
     for (const c of npcCars(this.d.npcs)) {
-      const cdx = c.x - v.x, cdz = c.z - v.z;
+      const cdx = c.x - v.x,
+        cdz = c.z - v.z;
       if (Math.abs(cdx) > 15 || Math.abs(cdz) > 15) continue;
-      const cfx = -Math.sin(c.yaw), cfz = -Math.cos(c.yaw);
+      const cfx = -Math.sin(c.yaw),
+        cfz = -Math.cos(c.yaw);
       const cr = Math.min(1.1, c.r * 0.7);
       const coff = Math.max(0, c.r * 1.2 - cr);
       let worst = 0;
       for (const o of [-off, 0, off])
         for (const co of [-coff, 0, coff]) {
-          const ax = v.x + fx * o, az = v.z + fz * o;
-          const bx = c.x + cfx * co, bz = c.z + cfz * co;
-          const dx = ax - bx, dz = az - bz;
+          const ax = v.x + fx * o,
+            az = v.z + fz * o;
+          const bx = c.x + cfx * co,
+            bz = c.z + cfz * co;
+          const dx = ax - bx,
+            dz = az - bz;
           const min = r + cr;
           const d2 = dx * dx + dz * dz;
           if (d2 >= min * min || d2 < 1e-6) continue;
           const dd = Math.sqrt(d2);
-          const nx = dx / dd, nz = dz / dd;
+          const nx = dx / dd,
+            nz = dz / dd;
           v.x += nx * (min - dd);
           v.z += nz * (min - dd);
           const vn = v.vx * nx + v.vz * nz;
@@ -1091,7 +1190,13 @@ export class DriveSystem {
         if (worst > 4) {
           registerImpact(s, v, worst);
           this.d.npcs.pow("CRUNCH!", (v.x + c.x) / 2, v.y + 1.2, (v.z + c.z) / 2, worst > 9);
-          if (Math.random() < 0.6) this.d.npcs.say(["PERKELE!", "My bumper!!", "Vakuutus! (Insurance!)", "Opettele ajamaan! (Learn to drive!)"][Math.floor(Math.random() * 4)], c.x, c.y + 2.2, c.z);
+          if (Math.random() < 0.6)
+            this.d.npcs.say(
+              ["PERKELE!", "My bumper!!", "Vakuutus! (Insurance!)", "Opettele ajamaan! (Learn to drive!)"][Math.floor(Math.random() * 4)],
+              c.x,
+              c.y + 2.2,
+              c.z,
+            );
         }
       }
     }
@@ -1125,8 +1230,8 @@ export class DriveSystem {
     const ride = !v && d.ride ? d.ride : null;
     const m = v ? this.models.get(v.id) : ride ? this.rideCam : this.taxi;
     // (snowcar) the chase camera follows halfway between the body and where the car is actually going, so a slide shows
-    const yaw = v ? v.yaw - (SNOWCAR_ENABLED ? THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : 0) : ride ? ride.yaw : d.taxi?.yaw ?? p.yaw;
-    const speed = v ? v.speed : ride ? ride.speed : d.taxi?.speed ?? 0;
+    const yaw = v ? v.yaw - (SNOWCAR_ENABLED ? THREE.MathUtils.clamp((v.slip ?? 0) * 0.5, -0.45, 0.45) : 0) : ride ? ride.yaw : (d.taxi?.yaw ?? p.yaw);
+    const speed = v ? v.speed : ride ? ride.speed : (d.taxi?.speed ?? 0);
     if (!m) return false;
     if (!this.wasDriving) {
       this.wasDriving = true;
@@ -1170,7 +1275,8 @@ export class DriveSystem {
       const [baseDist, baseH] = m.cam;
       let dist = baseDist * this.zoom;
       const cy = this.camYaw + this.orbit;
-      const sx = Math.sin(cy), sz = Math.cos(cy);
+      const sx = Math.sin(cy),
+        sz = Math.cos(cy);
       if (blocked) {
         for (let i = 2; i <= 6; i++) {
           const dd = (dist * i) / 6;
@@ -1203,7 +1309,8 @@ export class DriveSystem {
         if (this.camPos.y < ground) this.camPos.y = ground;
       }
       cam.position.copy(this.camPos);
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
       V3b.set(pos.x + fx * 3, by + 1.3, pos.z + fz * 3);
       cam.lookAt(V3b);
     }
@@ -1225,7 +1332,15 @@ export class DriveSystem {
 }
 
 function rideName(kind: VehicleKind): string {
-  return kind === "kicksled" ? "kick sled" : kind === "snowmobile" ? "snowmobile" : kind === "snowcat" ? "piste groomer" : kind === "police" ? "poliisi van" : kind;
+  return kind === "kicksled"
+    ? "kick sled"
+    : kind === "snowmobile"
+      ? "snowmobile"
+      : kind === "snowcat"
+        ? "piste groomer"
+        : kind === "police"
+          ? "poliisi van"
+          : kind;
 }
 
 function esc(s: string): string {

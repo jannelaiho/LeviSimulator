@@ -74,7 +74,12 @@ export class Overlay {
   card: CardReady | null = null;
   cardBeat: CardMomentDef | null = null;
 
-  constructor(container: HTMLElement, cards: CardDef[], private titleAt: number, touch: boolean) {
+  constructor(
+    container: HTMLElement,
+    cards: CardDef[],
+    private titleAt: number,
+    touch: boolean,
+  ) {
     this.style = document.createElement("style");
     this.style.textContent = CSS;
     document.head.appendChild(this.style);
@@ -158,7 +163,13 @@ export class Overlay {
         `<div class="bco-tag r${this.card.rarity}"></div>`;
       el.querySelector(".bco-tag")!.textContent = this.card.tag;
       this.root.insertBefore(el, this.fadeEl);
-      this.cm = { el, pack: el.querySelector(".bco-pack")!, flip: el.querySelector(".bco-flip")!, burst: el.querySelector(".bco-burst")!, tag: el.querySelector(".bco-tag")! };
+      this.cm = {
+        el,
+        pack: el.querySelector(".bco-pack")!,
+        flip: el.querySelector(".bco-flip")!,
+        burst: el.querySelector(".bco-burst")!,
+        tag: el.querySelector(".bco-tag")!,
+      };
     }
     const c = this.cm;
     const len = (b.t1 - b.t0) * (b.speed ?? 1);
@@ -170,7 +181,8 @@ export class Overlay {
     c.pack.style.opacity = (smooth(k / 0.12) * (1 - tear)).toFixed(3);
     c.pack.style.transform = `translateY(${(-tear * 45).toFixed(1)}%) scale(${(0.9 + 0.1 * smooth(k / 0.15) + 0.06 * tear).toFixed(3)}) rotate(${(shake - 2 * tear).toFixed(2)}deg)`;
     // the card: dealt face down with its rarity glow, then turned over
-    const deal = smooth((k - 0.6) / 0.25), turn = smooth((k - 0.85) / 0.35);
+    const deal = smooth((k - 0.6) / 0.25),
+      turn = smooth((k - 0.85) / 0.35);
     c.flip.style.opacity = deal.toFixed(3);
     c.flip.style.transform = `translateY(${((1 - deal) * 30).toFixed(1)}px) rotateY(${(turn * 180).toFixed(1)}deg) scale(${(1 + 0.04 * Math.sin(Math.min(1, Math.max(0, (k - 1.05) / 0.3)) * Math.PI)).toFixed(3)})`;
     const r = Math.max(0, k - 0.95);

@@ -17,7 +17,14 @@ try {
   await boot(P, { query: "&lowgfx=1" });
   const S = () => P.evaluate(() => window.__levi.state);
   const prompt = () => P.evaluate(() => (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "));
-  const tp = (x, z, yaw = 0) => P.evaluate((a) => { window.__levi.commands.push({ type: "teleport", ...a }); window.__levi.rig.yaw = a.yaw; }, { x, z, yaw });
+  const tp = (x, z, yaw = 0) =>
+    P.evaluate(
+      (a) => {
+        window.__levi.commands.push({ type: "teleport", ...a });
+        window.__levi.rig.yaw = a.yaw;
+      },
+      { x, z, yaw },
+    );
   const toasts = [];
   await P.exposeFunction("__sfToast", (t) => toasts.push(t));
   // every sim toast (s.events) as it is pushed
@@ -27,18 +34,35 @@ try {
       if (ev.__sf) return;
       const push = ev.push.bind(ev);
       // plus an in-page copy, counted without the binding round trip
-      ev.push = (...a) => { for (const e of a) { window.__sfToast(e.text); (window.__sfLines ??= []).push(e.text); } return push(...a); };
+      ev.push = (...a) => {
+        for (const e of a) {
+          window.__sfToast(e.text);
+          (window.__sfLines ??= []).push(e.text);
+        }
+        return push(...a);
+      };
       ev.__sf = true;
     };
     hook();
     setInterval(hook, 100);
   });
   const said = () => toasts.splice(0);
-  await P.evaluate(() => { const s = window.__levi.state; s.stats.money = 500; s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60; });
-  const venue = (pred) => P.evaluate((src) => { const f = new Function("v", "return " + src); const v = window.__levi.world.features.venues.find((v) => f(v) && window.__levi.interiors.entry(v.id)); return v ? { id: v.id, name: v.name, kind: v.kind, door: v.door, x: v.x, z: v.z } : null; }, pred);
+  await P.evaluate(() => {
+    const s = window.__levi.state;
+    s.stats.money = 500;
+    s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60;
+  });
+  const venue = (pred) =>
+    P.evaluate((src) => {
+      const f = new Function("v", "return " + src);
+      const v = window.__levi.world.features.venues.find((v) => f(v) && window.__levi.interiors.entry(v.id));
+      return v ? { id: v.id, name: v.name, kind: v.kind, door: v.door, x: v.x, z: v.z } : null;
+    }, pred);
   /** refused: a refusal line expected (the door stays shut) - stop at it (then 2 s more inside-or-not) instead of the 24 s entry timeout */
   async function enter(v, refused) {
-    const dx = v.door[0] - v.x, dz = v.door[1] - v.z, dl = Math.hypot(dx, dz) || 1;
+    const dx = v.door[0] - v.x,
+      dz = v.door[1] - v.z,
+      dl = Math.hypot(dx, dz) || 1;
     for (const k of [2, 1.2, 2.8]) {
       await tp(v.door[0] + (dx / dl) * k, v.door[1] + (dz / dl) * k, Math.atan2(dx, dz));
       await P.waitForTimeout(600);
@@ -55,15 +79,28 @@ try {
   }
   async function leave() {
     if (!(await S()).interior) return;
-    await P.evaluate(() => { const c = window.__levi.state.coat; if (c) c.at = null; window.__levi.commands.push({ type: "leave" }); });
+    await P.evaluate(() => {
+      const c = window.__levi.state.coat;
+      if (c) c.at = null;
+      window.__levi.commands.push({ type: "leave" });
+    });
     await until(P, () => !window.__levi.state.interior, null, 4000);
   }
   /** walk up to an interior point (kind) and look at it */
   async function goPoint(kind) {
-    const pt = await P.evaluate((kind) => { const L = window.__levi; const e = L.interiors.entry(L.state.interior.id); const p = e.lay.points.find((p) => p.kind === kind); return p ? { x: p.x, z: p.z, r: p.r, sp: e.lay.spawn } : null; }, kind);
+    const pt = await P.evaluate((kind) => {
+      const L = window.__levi;
+      const e = L.interiors.entry(L.state.interior.id);
+      const p = e.lay.points.find((p) => p.kind === kind);
+      return p ? { x: p.x, z: p.z, r: p.r, sp: e.lay.spawn } : null;
+    }, kind);
     if (!pt) return null;
-    const ax = pt.sp.x - pt.x, az = pt.sp.z - pt.z, al = Math.hypot(ax, az) || 1, off = Math.min(0.5, pt.r * 0.4);
-    const wx = pt.x + (ax / al) * off, wz = pt.z + (az / al) * off;
+    const ax = pt.sp.x - pt.x,
+      az = pt.sp.z - pt.z,
+      al = Math.hypot(ax, az) || 1,
+      off = Math.min(0.5, pt.r * 0.4);
+    const wx = pt.x + (ax / al) * off,
+      wz = pt.z + (az / al) * off;
     await P.evaluate((a) => window.__levi.commands.push({ type: "interiorWarp", ...a }), { x: wx, z: wz, yaw: Math.atan2(-(pt.x - wx), -(pt.z - wz)) });
     await P.waitForTimeout(900);
     return pt;
@@ -81,7 +118,13 @@ try {
     if (ci >= 9) {
       for (let i = 0; i <= ci; i++) await P.keyboard.press("ArrowDown");
       await P.waitForTimeout(200);
-      const sel = await P.evaluate(() => { const e = document.querySelector(".venue-menu .menu-item.sel"); if (!e) return null; const r = e.getBoundingClientRect(), l = e.parentElement.getBoundingClientRect(); return { t: e.textContent, inView: r.top >= l.top - 1 && r.bottom <= l.bottom + 1 }; });
+      const sel = await P.evaluate(() => {
+        const e = document.querySelector(".venue-menu .menu-item.sel");
+        if (!e) return null;
+        const r = e.getBoundingClientRect(),
+          l = e.parentElement.getBoundingClientRect();
+        return { t: e.textContent, inView: r.top >= l.top - 1 && r.bottom <= l.bottom + 1 };
+      });
       check(/Pohjant/.test(sel?.t ?? "") && sel.inView, `arrows highlight item #${ci + 1} and scroll it into view (${JSON.stringify(sel)})`);
       await shot(P, "menu_keyboard");
       const cigs0 = (await S()).carry?.cigs ?? 0;
@@ -92,7 +135,10 @@ try {
       await P.keyboard.press("KeyS");
       const m0 = (await S()).stats.money;
       await P.keyboard.press("KeyE");
-      check(!!(await until(P, (m) => window.__levi.state.stats.money < m, m0, 3000)) && (await P.evaluate(() => !!document.querySelector(".venue-menu.show"))), "W/S + E picks the highlight, the menu stays open");
+      check(
+        !!(await until(P, (m) => window.__levi.state.stats.money < m, m0, 3000)) && (await P.evaluate(() => !!document.querySelector(".venue-menu.show"))),
+        "W/S + E picks the highlight, the menu stays open",
+      );
       await P.keyboard.press("Escape");
       check(!!(await until(P, () => !document.querySelector(".venue-menu.show"), null, 2000)), "Esc leaves the menu");
       await P.keyboard.press("Digit2");
@@ -105,13 +151,17 @@ try {
   await tp(-1456, -1722, 0);
   await P.waitForTimeout(800);
   const light = await P.evaluate(async (slack) => {
-    const L = window.__levi, s = L.state;
+    const L = window.__levi,
+      s = L.state;
     s.stats.intox = 70; // drunk: plenty of misses (not so drunk that a blackout swallows the commands)
     // one light-up at a time: wait for the sim to take the command (lightSeq moves) instead of a fixed 300 ms,
     // which under load let the next try's reset (smoke = null) land before the last command ran and miscounted; each
     // miss is matched with the line pushed in the same tick
     const FAIL_LINE = /Click|lighter|wind|filter|fish it out|upside down/i;
-    let tries = 0, miss = 0, lines = 0, stuck = 0;
+    let tries = 0,
+      miss = 0,
+      lines = 0,
+      stuck = 0;
     for (let i = 0; i < 16; i++) {
       if (s.blackout || s.player.mode !== "walk") break;
       s.carry.smoke = null;
@@ -122,7 +172,10 @@ try {
       L.commands.push({ type: "carry", cmd: { a: "use", smoke: true } });
       const t0 = performance.now();
       while (s.carry.lightSeq === seq && performance.now() - t0 < 2000 * slack) await new Promise((r) => setTimeout(r, 20));
-      if (s.carry.lightSeq === seq) { stuck++; continue; }
+      if (s.carry.lightSeq === seq) {
+        stuck++;
+        continue;
+      }
       tries++;
       if (!s.carry.smoke) {
         miss++;
@@ -134,21 +187,39 @@ try {
     return { tries, miss, lines, stuck, mode: s.player.mode, blackout: !!s.blackout };
   }, SLACK);
   said();
-  check(light.tries >= 8 && light.miss >= 1 && light.lines === light.miss, `every failed light-up gives a line (${light.miss} misses / ${light.tries} tries, ${light.lines} with a line; ${JSON.stringify(light)})`);
+  check(
+    light.tries >= 8 && light.miss >= 1 && light.lines === light.miss,
+    `every failed light-up gives a line (${light.miss} misses / ${light.tries} tries, ${light.lines} with a line; ${JSON.stringify(light)})`,
+  );
 
   // ---------------------------------------------------------------- 3. Q without skis: butt-slide only on a slope
   const spots = await P.evaluate(() => {
-    const L = window.__levi, w = L.world;
-    let slope = null, road = null;
+    const L = window.__levi,
+      w = L.world;
+    let slope = null,
+      road = null;
     for (const pi of w.features.pistes) {
       if (pi.type !== "downhill" || pi.area) continue;
       const [x, z] = pi.points[Math.floor(pi.points.length / 2)];
-      if (!w.isOnRoad(x, z)) { slope = { x, z }; break; }
+      if (!w.isOnRoad(x, z)) {
+        slope = { x, z };
+        break;
+      }
     }
-    for (const r of w.features.roads) { const [x, z] = r.points[0]; if (w.isOnRoad(x, z) && !w.pisteAt(x, z)) { road = { x, z }; break; } }
+    for (const r of w.features.roads) {
+      const [x, z] = r.points[0];
+      if (w.isOnRoad(x, z) && !w.pisteAt(x, z)) {
+        road = { x, z };
+        break;
+      }
+    }
     return { slope, road };
   });
-  await P.evaluate(() => { const s = window.__levi.state; s.stats.hasSkis = false; s.carry.cigs = 0; });
+  await P.evaluate(() => {
+    const s = window.__levi.state;
+    s.stats.hasSkis = false;
+    s.carry.cigs = 0;
+  });
   if (spots.road) {
     await tp(spots.road.x, spots.road.z);
     await P.waitForTimeout(700);
@@ -167,11 +238,15 @@ try {
     await P.keyboard.press("KeyQ");
     await until(P, () => window.__levi.state.player.mode === "walk", null, 2000);
   }
-  await P.evaluate(() => { window.__levi.state.stats.hasSkis = true; });
+  await P.evaluate(() => {
+    window.__levi.state.stats.hasSkis = true;
+  });
 
   // ---------------------------------------------------------------- 4. slalom: Hold E gives up
   const sl = await P.evaluate(() => {
-    const L = window.__levi, r = L.events.rules, t0 = L.state.time;
+    const L = window.__levi,
+      r = L.events.rules,
+      t0 = L.state.time;
     for (let d = 0; d < 4; d++) {
       const day = Math.floor(t0 / 1440) + d;
       const h = r.plan(day).find((h) => h.kind === "slalom");
@@ -180,7 +255,9 @@ try {
     return null;
   });
   if (check(!!sl, "a slalom happening in the next days")) {
-    await P.evaluate((t) => { window.__levi.state.time = t + 2; }, sl.start);
+    await P.evaluate((t) => {
+      window.__levi.state.time = t + 2;
+    }, sl.start);
     await tp(sl.office[0] + 2, sl.office[1] + 2, Math.atan2(2, 2));
     await P.waitForTimeout(900);
     const pr = await prompt();
@@ -197,7 +274,11 @@ try {
       const gone = await until(P, () => !window.__levi.state.happenings?.run, null, 2000);
       check(!!gone && said().some((t) => /DNF/.test(t)), "Hold E: the run ends with a DNF line");
     }
-    await P.evaluate(() => { const s = window.__levi.state; s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60; if (s.player.mode === "ski") window.__levi.commands.push({ type: "toggleSkis" }); });
+    await P.evaluate(() => {
+      const s = window.__levi.state;
+      s.time = Math.floor(s.time / 1440) * 1440 + 14 * 60;
+      if (s.player.mode === "ski") window.__levi.commands.push({ type: "toggleSkis" });
+    });
     await P.waitForTimeout(400);
   }
 
@@ -210,12 +291,20 @@ try {
     await P.waitForTimeout(3500); // back on your feet
     const again = await enter(bar, /You again\? Ei/);
     check(!again && said().some((t) => /You again\? Ei/.test(t)), "walking straight back in: refused at the door");
-    await P.evaluate((id) => { const b = window.__levi.state.brawl; if (b?.barOut) delete b.barOut[id]; if (b?.bans) delete b.bans[id]; }, bar.id);
+    await P.evaluate((id) => {
+      const b = window.__levi.state.brawl;
+      if (b?.barOut) delete b.barOut[id];
+      if (b?.bans) delete b.bans[id];
+    }, bar.id);
   }
   await leave();
 
   // ---------------------------------------------------------------- 6. coat check: the second E at the exit leaves
-  const club = await P.evaluate(() => { const L = window.__levi; const v = L.world.features.venues.find((v) => L.interiors.entry(v.id)?.lay.points.some((p) => p.kind === "coat")); return v ? { id: v.id, name: v.name, door: v.door, x: v.x, z: v.z } : null; });
+  const club = await P.evaluate(() => {
+    const L = window.__levi;
+    const v = L.world.features.venues.find((v) => L.interiors.entry(v.id)?.lay.points.some((p) => p.kind === "coat"));
+    return v ? { id: v.id, name: v.name, door: v.door, x: v.x, z: v.z } : null;
+  });
   if (club && (await enter(club))) {
     await goPoint("coat");
     await P.keyboard.press("KeyE");
@@ -233,7 +322,11 @@ try {
   await leave();
 
   // ---------------------------------------------------------------- 7. hotel bed: E stands you up
-  const hotel = await P.evaluate(() => { const L = window.__levi; const v = L.world.features.venues.find((v) => L.interiors.entry(v.id)?.lay.points.some((p) => p.kind === "bed")); return v ? { id: v.id, name: v.name, door: v.door, x: v.x, z: v.z } : null; });
+  const hotel = await P.evaluate(() => {
+    const L = window.__levi;
+    const v = L.world.features.venues.find((v) => L.interiors.entry(v.id)?.lay.points.some((p) => p.kind === "bed"));
+    return v ? { id: v.id, name: v.name, door: v.door, x: v.x, z: v.z } : null;
+  });
   if (hotel && (await enter(hotel))) {
     await goPoint("bed");
     await P.keyboard.press("KeyE");
@@ -247,27 +340,53 @@ try {
   await leave();
 
   // ---------------------------------------------------------------- 8. (bum) bum a cigarette
-  await P.evaluate(() => { const s = window.__levi.state; s.time = Math.floor(s.time / 1440) * 1440 + 20 * 60; s.carry.cigs = 0; s.carry.smoke = null; s.carry.hand = null; });
+  await P.evaluate(() => {
+    const s = window.__levi.state;
+    s.time = Math.floor(s.time / 1440) * 1440 + 20 * 60;
+    s.carry.cigs = 0;
+    s.carry.smoke = null;
+    s.carry.hand = null;
+  });
   const barDoor = bar ?? (await venue('v.kind === "bar"'));
   await tp(barDoor.door[0] + 6, barDoor.door[1] + 6);
   await P.waitForTimeout(2500);
   // kids / the poliisi are never offered, never asked
   const never = await P.evaluate(() => {
-    const B = window.__leviBum, L = window.__levi;
+    const B = window.__leviBum,
+      L = window.__levi;
     const bad = L.npcs.bodies.filter((b) => b.kind === "kid" || b.role === "kid" || b.role === "police");
-    return { n: bad.length, smokers: bad.filter((b) => B.smoker(b)).length, kidAsk: bad.filter((b) => b.kind === "kid" || b.role === "kid").some((b) => B.bumFrom(b, L.state, [])) };
+    return {
+      n: bad.length,
+      smokers: bad.filter((b) => B.smoker(b)).length,
+      kidAsk: bad.filter((b) => b.kind === "kid" || b.role === "kid").some((b) => B.bumFrom(b, L.state, [])),
+    };
   });
   check(never.smokers === 0 && !never.kidAsk, `kids / poliisi never smokers here, kids never asked (${JSON.stringify(never)})`);
   // (bum2) the trait over 300 people per excluded type: never; adults: some
   const trait = await P.evaluate(() => {
-    const S = window.__leviSmoke, out = {};
-    for (const [role, kind] of [["police", "patrol"], ["patrol", "patrol"], ["bouncer", "bouncer"], ["kid", "kid"], ["bartender", "person"], ["liftop", "person"], ["instructor", "person"], ["local", "kid"], ["local", "person"], ["partier", "person"]])
+    const S = window.__leviSmoke,
+      out = {};
+    for (const [role, kind] of [
+      ["police", "patrol"],
+      ["patrol", "patrol"],
+      ["bouncer", "bouncer"],
+      ["kid", "kid"],
+      ["bartender", "person"],
+      ["liftop", "person"],
+      ["instructor", "person"],
+      ["local", "kid"],
+      ["local", "person"],
+      ["partier", "person"],
+    ])
       out[role + "/" + kind] = Array.from({ length: 300 }, (_, i) => ({ role, kind, seed: i * 1.37 + 0.11, x: 0, z: 0 })).filter((b) => S.isSmoker(b)).length;
     const live = window.__levi.npcs.bodies.filter((b) => S.smokingPose(b, S.smokeClock.t) > 0 && S.isSmoker(b)).length;
     return { out, live };
   });
   const bad = Object.entries(trait.out).filter(([k, n]) => !/^(local|partier)\/person$/.test(k) && n > 0);
-  check(!bad.length && trait.out["local/person"] > 30 && trait.out["partier/person"] > trait.out["local/person"], `smoker trait: excluded types never, adults some (${JSON.stringify(trait.out)})`);
+  check(
+    !bad.length && trait.out["local/person"] > 30 && trait.out["partier/person"] > trait.out["local/person"],
+    `smoker trait: excluded types never, adults some (${JSON.stringify(trait.out)})`,
+  );
   // walk up to a smoker: the prompt, E, an answer
   // a smoker (the fixed trait) standing near the bar is made to smoke right now with the debug hook
   // (__leviSmoke.force): who happens to be mid-cigarette follows a 5-10 min cycle per person, and a smoker found
@@ -275,12 +394,20 @@ try {
   let got = null;
   for (let tryN = 0; tryN < 6 && !got; tryN++) {
     const sm = await P.evaluate(() => {
-      const B = window.__leviBum, L = window.__levi, p = L.state.player;
+      const B = window.__leviBum,
+        L = window.__levi,
+        p = L.state.player;
       const tried = (window.__sfTried ??= new Set());
-      const list = L.npcs.bodies.filter((b) => B.smoker(b) && b.role && !b.fight && b.role !== "game" && b.onTalk && !tried.has(b)).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+      const list = L.npcs.bodies
+        .filter((b) => B.smoker(b) && b.role && !b.fight && b.role !== "game" && b.onTalk && !tried.has(b))
+        .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
       // prefer one with nobody else close to the spot in front of them: a bystander nearer to us there takes the
       // talk target (and so the bum prompt) instead
-      const clear = (b) => { const sx = b.x - Math.sin(b.yaw), sz = b.z - Math.cos(b.yaw); return !L.npcs.bodies.some((o) => o !== b && o.role && Math.hypot(o.x - sx, o.z - sz) < 1.4); };
+      const clear = (b) => {
+        const sx = b.x - Math.sin(b.yaw),
+          sz = b.z - Math.cos(b.yaw);
+        return !L.npcs.bodies.some((o) => o !== b && o.role && Math.hypot(o.x - sx, o.z - sz) < 1.4);
+      };
       const b = list.find(clear) ?? list[0];
       if (!b) return null;
       window.__sfBody = b;
@@ -296,34 +423,100 @@ try {
       continue;
     }
     // stand 1 m in front of them, facing them
-    const fx = -Math.sin(sm.yaw), fz = -Math.cos(sm.yaw);
+    const fx = -Math.sin(sm.yaw),
+      fz = -Math.cos(sm.yaw);
     await tp(sm.x + fx * 1.0, sm.z + fz * 1.0, Math.atan2(fx, fz));
-    await P.evaluate(() => { const b = window.__sfBody; b.onTalk?.(window.__levi.state.player.x, window.__levi.state.player.z); });
-    const pr = (await until(P, () => { const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "); return /Bum a cigarette/.test(t) ? t : null; }, null, 3000)) ?? (await prompt());
+    await P.evaluate(() => {
+      const b = window.__sfBody;
+      b.onTalk?.(window.__levi.state.player.x, window.__levi.state.player.z);
+    });
+    const pr =
+      (await until(
+        P,
+        () => {
+          const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " ");
+          return /Bum a cigarette/.test(t) ? t : null;
+        },
+        null,
+        3000,
+      )) ?? (await prompt());
     if (!/Bum a cigarette/.test(pr)) {
-      console.log(`  smoker try ${tryN + 1} (${sm.role}): no bum prompt (${JSON.stringify(pr)}; targets ${JSON.stringify(await P.evaluate(() => { const b = window.__sfBody, p = window.__levi.state.player; return { d: +Math.hypot(b.x - p.x, b.z - p.z).toFixed(2), inBodies: window.__levi.npcs.bodies.includes(b), t: window.__leviTargets?.() }; }))})`);
+      console.log(
+        `  smoker try ${tryN + 1} (${sm.role}): no bum prompt (${JSON.stringify(pr)}; targets ${JSON.stringify(
+          await P.evaluate(() => {
+            const b = window.__sfBody,
+              p = window.__levi.state.player;
+            return { d: +Math.hypot(b.x - p.x, b.z - p.z).toFixed(2), inBodies: window.__levi.npcs.bodies.includes(b), t: window.__leviTargets?.() };
+          }),
+        )})`,
+      );
       continue;
     }
     const seq0 = await P.evaluate(() => window.__levi.state.carry.bum?.seq ?? 0);
     await P.keyboard.press("KeyE");
-    got = await until(P, (q) => { const b = window.__levi.state.carry.bum; return b && b.seq > q ? { ok: b.ok, line: b.line } : null; }, seq0, 3000);
+    got = await until(
+      P,
+      (q) => {
+        const b = window.__levi.state.carry.bum;
+        return b && b.seq > q ? { ok: b.ok, line: b.line } : null;
+      },
+      seq0,
+      3000,
+    );
     check(!!got, `next to a smoker (${sm.role}) with no cigarettes: "Bum a cigarette" (${JSON.stringify(pr)}), E answers: ${JSON.stringify(got)}`);
   }
   if (!got) check(false, "found a smoker to bum from");
   else {
     const frag = got.line.replace(/["“”]/g, "").slice(0, 14);
-    const sub = await until(P, (f) => [...document.querySelectorAll(".sub-line")].map((e) => e.textContent).find((t) => t.replace(/["“”]/g, "").includes(f)) ?? null, frag, 3000);
+    const sub = await until(
+      P,
+      (f) => [...document.querySelectorAll(".sub-line")].map((e) => e.textContent).find((t) => t.replace(/["“”]/g, "").includes(f)) ?? null,
+      frag,
+      3000,
+    );
     check(!!sub, `the answer shows as the person's subtitle (${JSON.stringify(sub)})`);
-    const again = await P.evaluate(() => { const L = window.__levi; L.state.carry.cigs = 0; L.state.carry.smoke = null; window.__leviBum.bumFrom(window.__sfBody, L.state, L.commands); return L.state.carry.bum.seq; });
-    const r2 = await until(P, (q) => { const b = window.__levi.state.carry.bum; return b.seq > q ? { ok: b.ok, line: b.line } : null; }, again, 2000);
+    const again = await P.evaluate(() => {
+      const L = window.__levi;
+      L.state.carry.cigs = 0;
+      L.state.carry.smoke = null;
+      window.__leviBum.bumFrom(window.__sfBody, L.state, L.commands);
+      return L.state.carry.bum.seq;
+    });
+    const r2 = await until(
+      P,
+      (q) => {
+        const b = window.__levi.state.carry.bum;
+        return b.seq > q ? { ok: b.ok, line: b.line } : null;
+      },
+      again,
+      2000,
+    );
     check(r2 && !r2.ok, `asking the same person again is refused (${JSON.stringify(r2)})`);
   }
-  await P.evaluate(() => { window.__leviSmoke.force.b = null; });
+  await P.evaluate(() => {
+    window.__leviSmoke.force.b = null;
+  });
   // an NPC asks you for one: E gives it
-  const asked = await P.evaluate(() => { const L = window.__levi, c = L.state.carry; c.cigs = 3; c.smoke = { drags: 7, burn: 150 }; c.hand = null; return window.__leviBum.npcAsksPlayer(L.state, true); });
+  const asked = await P.evaluate(() => {
+    const L = window.__levi,
+      c = L.state.carry;
+    c.cigs = 3;
+    c.smoke = { drags: 7, burn: 150 };
+    c.hand = null;
+    return window.__leviBum.npcAsksPlayer(L.state, true);
+  });
   if (check(asked, "an NPC nearby asks you for a cigarette")) {
     // poll, not a fixed 400 ms
-    const pr = (await until(P, () => { const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " "); return /Give the .* a cigarette/.test(t) ? t : null; }, null, 3000)) ?? (await prompt());
+    const pr =
+      (await until(
+        P,
+        () => {
+          const t = (document.querySelector(".hud-prompt")?.innerText ?? "").replace(/\s+/g, " ");
+          return /Give the .* a cigarette/.test(t) ? t : null;
+        },
+        null,
+        3000,
+      )) ?? (await prompt());
     check(/Give the .* a cigarette/.test(pr), `prompt: ${JSON.stringify(pr)}`);
     await P.keyboard.press("KeyE");
     check(!!(await until(P, () => window.__levi.state.carry.cigs === 2, null, 2000)), "E gives one away (3 → 2)");

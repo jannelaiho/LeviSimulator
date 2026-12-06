@@ -16,14 +16,30 @@ import { propPhysicsRegistry } from "../world/propPhysics";
 import type { Knockable } from "../world/props";
 
 // keep in sync with src/npc/rig.ts
-const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2;
+const UARM = 0.29,
+  FARM = 0.27,
+  SHOULDER_X = 0.2;
 
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(), R = new THREE.Matrix4(), Pm = new THREE.Matrix4(), Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(), Em = new THREE.Matrix4();
-function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number, order: THREE.EulerOrder): THREE.Matrix4 {
+const R0 = new THREE.Matrix4(),
+  R = new THREE.Matrix4(),
+  Pm = new THREE.Matrix4(),
+  Tm = new THREE.Matrix4();
+const Sm = new THREE.Matrix4(),
+  Em = new THREE.Matrix4();
+function loc(
+  out: THREE.Matrix4,
+  parent: THREE.Matrix4,
+  tx: number,
+  ty: number,
+  tz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  order: THREE.EulerOrder,
+): THREE.Matrix4 {
   _e.set(rx, ry, rz, order);
   _t.makeRotationFromEuler(_e);
   _t.elements[12] = tx;
@@ -37,7 +53,9 @@ const mat = (c: string, o?: { opacity?: number; basic?: boolean }): THREE.Materi
   const k = c + (o?.opacity ?? "") + (o?.basic ? "b" : "");
   let m = mats.get(k);
   if (!m) {
-    m = o?.basic ? new THREE.MeshBasicMaterial({ color: c }) : new THREE.MeshLambertMaterial({ color: c, transparent: o?.opacity !== undefined, opacity: o?.opacity ?? 1 });
+    m = o?.basic
+      ? new THREE.MeshBasicMaterial({ color: c })
+      : new THREE.MeshLambertMaterial({ color: c, transparent: o?.opacity !== undefined, opacity: o?.opacity ?? 1 });
     mats.set(k, m);
   }
   return m;
@@ -132,13 +150,20 @@ export function weaponModel(id: WeaponId): WeaponModel {
     case "chair": {
       const wood = "#8a5a32";
       g.add(mesh(new THREE.BoxGeometry(0.44, 0.04, 0.42), wood, 0, 0.45));
-      for (const [x, z] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 5), "#333", x, 0.225, z));
+      for (const [x, z] of [
+        [-0.19, -0.18],
+        [0.19, -0.18],
+        [-0.19, 0.18],
+        [0.19, 0.18],
+      ])
+        g.add(mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.45, 5), "#333", x, 0.225, z));
       g.add(mesh(new THREE.BoxGeometry(0.44, 0.42, 0.035), wood, 0, 0.7, 0.2));
       return { obj: g, grip: new THREE.Vector3(0, 0.9, 0.2), axis: new THREE.Vector3(0, -1, -0.3).normalize(), rest: "stand" };
     }
     // (guns) built along +Y (muzzle up), the top of the gun (sights / scope) towards -Z, grip at the trigger
     case "rifle": {
-      const wood = "#6b4423", steel = "#2b2d31";
+      const wood = "#6b4423",
+        steel = "#2b2d31";
       const stock = mesh(new THREE.BoxGeometry(0.045, 0.36, 0.1), wood, 0, -0.2, 0.025);
       const butt = mesh(new THREE.BoxGeometry(0.05, 0.04, 0.13), "#1c1c1c", 0, -0.39, 0.03);
       const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
@@ -150,10 +175,19 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const bolt = mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.06, 6), steel, 0.04, 0.02, -0.02);
       bolt.rotation.z = Math.PI / 2;
       g.add(stock, butt, grip, fore, recv, barrel, scope, bell, bolt);
-      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.91, -0.02), twoHand: true };
+      return {
+        obj: g,
+        grip: new THREE.Vector3(0, -0.03, 0.04),
+        axis: Y,
+        rest: "flat",
+        hold: ALONG_FOREARM,
+        muzzle: new THREE.Vector3(0, 0.91, -0.02),
+        twoHand: true,
+      };
     }
     case "shotgun": {
-      const wood = "#4a3020", steel = "#232427";
+      const wood = "#4a3020",
+        steel = "#232427";
       const stock = mesh(new THREE.BoxGeometry(0.045, 0.34, 0.1), wood, 0, -0.19, 0.03);
       const grip = mesh(new THREE.BoxGeometry(0.04, 0.08, 0.06), wood, 0, -0.03, 0.06);
       const recv = mesh(new THREE.BoxGeometry(0.045, 0.2, 0.06), steel, 0, 0.08, -0.005);
@@ -161,7 +195,15 @@ export function weaponModel(id: WeaponId): WeaponModel {
       const tube = mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.4, 8), steel, 0, 0.38, 0.012);
       const pump = mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), "#3a2a1e", 0, 0.32, 0.012);
       g.add(stock, grip, recv, barrel, tube, pump);
-      return { obj: g, grip: new THREE.Vector3(0, -0.03, 0.04), axis: Y, rest: "flat", hold: ALONG_FOREARM, muzzle: new THREE.Vector3(0, 0.7, -0.02), twoHand: true };
+      return {
+        obj: g,
+        grip: new THREE.Vector3(0, -0.03, 0.04),
+        axis: Y,
+        rest: "flat",
+        hold: ALONG_FOREARM,
+        muzzle: new THREE.Vector3(0, 0.7, -0.02),
+        twoHand: true,
+      };
     }
     case "flaregun": {
       const body = mesh(new THREE.BoxGeometry(0.035, 0.12, 0.05), "#ff6a10", 0, 0.05, -0.01);
@@ -178,7 +220,14 @@ export function weaponModel(id: WeaponId): WeaponModel {
       grip.rotation.x = -0.25;
       g.add(slide, frame, grip);
       // (the aimed pistol pose in src/combat/weapons.ts bends the wrist: this is the barrel in the forearm frame there)
-      return { obj: g, grip: new THREE.Vector3(0, 0, 0.03), axis: Y, rest: "flat", hold: new THREE.Vector3(0.174, -0.941, 0.291).normalize(), muzzle: new THREE.Vector3(0, 0.17, -0.012) };
+      return {
+        obj: g,
+        grip: new THREE.Vector3(0, 0, 0.03),
+        axis: Y,
+        rest: "flat",
+        hold: new THREE.Vector3(0.174, -0.941, 0.291).normalize(),
+        muzzle: new THREE.Vector3(0, 0.17, -0.012),
+      };
     }
     case "sign": {
       g.add(mesh(new THREE.CylinderGeometry(0.022, 0.022, 1.45, 6), "#9aa0a6", 0, 0.72));
@@ -263,7 +312,9 @@ const NEAR: Knockable[] = [];
 
 /** Right forearm frame (into Em) for a rig drawn at (x, y, z, yaw) with pose / look (same chain as rig.ts). */
 function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): void {
-  const sc = look.scale ?? 1, bulk = look.bulk ?? 1, stoop = look.stoop ?? 0;
+  const sc = look.scale ?? 1,
+    bulk = look.bulk ?? 1,
+    stoop = look.stoop ?? 0;
   _e.set(0, yaw, 0, "YXZ");
   R0.makeRotationFromEuler(_e);
   R0.scale(_s.set(sc, sc, sc));
@@ -277,8 +328,15 @@ function handFrame(x: number, y: number, z: number, yaw: number, pose: Pose, loo
   loc(Em, Sm, 0, -UARM, 0, pose.elbowR, 0, 0, "XYZ");
 }
 
-const LSm = new THREE.Matrix4(), LEm = new THREE.Matrix4();
-const GA = new THREE.Vector3(), GU = new THREE.Vector3(), GX = new THREE.Vector3(), GZ = new THREE.Vector3(), GF = new THREE.Vector3(), GL = new THREE.Vector3(), GH = new THREE.Vector3();
+const LSm = new THREE.Matrix4(),
+  LEm = new THREE.Matrix4();
+const GA = new THREE.Vector3(),
+  GU = new THREE.Vector3(),
+  GX = new THREE.Vector3(),
+  GZ = new THREE.Vector3(),
+  GF = new THREE.Vector3(),
+  GL = new THREE.Vector3(),
+  GH = new THREE.Vector3();
 /**
  * Holder matrix for what is in the right fist (call right after handFrame). Improvised weapons hang off the
  * forearm frame. Guns are laid along the aim with the sights up: two-handed guns from the right hand through
@@ -297,7 +355,9 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
     const bulk = look.bulk ?? 1;
     loc(LSm, Tm, -SHOULDER_X * bulk, 0.48, 0, pose.shL, -(pose.twistL ?? 0), -pose.armOutL, "ZXY");
     loc(LEm, LSm, 0, -UARM, 0, pose.elbowL, 0, 0, "XYZ");
-    GL.set(0, -FARM - 0.03, 0).applyMatrix4(LEm).sub(GH);
+    GL.set(0, -FARM - 0.03, 0)
+      .applyMatrix4(LEm)
+      .sub(GH);
     const sc = look.scale ?? 1;
     const len = GL.length() / sc;
     // (only when the left hand is plausibly on the fore-end: other poses keep the forearm hold)
@@ -323,7 +383,10 @@ function placeHeld(h: Holder, pose: Pose, look: Look, aimAt: THREE.Vector3 | nul
   GZ.copy(GU).negate();
   GX.crossVectors(GA, GZ);
   const sc = look.scale ?? 1;
-  mat.makeBasis(GX, GA, GZ).scale(_s.set(sc, sc, sc)).setPosition(GH);
+  mat
+    .makeBasis(GX, GA, GZ)
+    .scale(_s.set(sc, sc, sc))
+    .setPosition(GH);
 }
 
 interface Holder {
@@ -342,7 +405,11 @@ export class WeaponView {
   readonly indoor = new THREE.Group();
   private indoorHeld = new Map<number, Holder>();
 
-  constructor(scene: THREE.Scene, private world: World, private avatar: Avatar) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+    private avatar: Avatar,
+  ) {
     this.group.name = "weapons";
     scene.add(this.group);
   }
@@ -505,7 +572,10 @@ export class WeaponView {
       s.rest = false;
       // momentum carries on along the surface, a fraction reflects off it, plus a random spray
       const vn = v.dot(n);
-      s.v.copy(v).addScaledVector(n, -vn * (1 + 0.25 * Math.random())).multiplyScalar(0.25 + Math.random() * 0.3);
+      s.v
+        .copy(v)
+        .addScaledVector(n, -vn * (1 + 0.25 * Math.random()))
+        .multiplyScalar(0.25 + Math.random() * 0.3);
       s.v.x += (Math.random() - 0.5) * (1.5 + sp * 0.15);
       s.v.y += Math.random() * (1 + sp * 0.12);
       s.v.z += (Math.random() - 0.5) * (1.5 + sp * 0.15);

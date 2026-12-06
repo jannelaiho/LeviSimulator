@@ -41,7 +41,7 @@ export function trackRemote(id: number, flags: number, inside: boolean, time: nu
   let e = seen.get(id);
   if (!e || e.sig !== sig) {
     // the move code may arrive one state after the swing bits: same swing, just more detail
-    const sameSwing = e && (e.sig >> 3) === sw && (e.sig & 7) === 0 && time - e.t0 < 0.25;
+    const sameSwing = e && e.sig >> 3 === sw && (e.sig & 7) === 0 && time - e.t0 < 0.25;
     const m = remoteMove(flags, inside).move;
     if (sameSwing && e) {
       e.sig = sig;

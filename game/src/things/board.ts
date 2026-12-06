@@ -42,8 +42,14 @@ export class BoardOverlay {
   }
 
   open(n: BoardNotice): void {
-    const rows = n.lines.map((l) => `<div style="margin:8px 0;padding:6px 8px;background:#fffaf0;border-left:4px solid #c9302c;box-shadow:1px 1px 0 rgba(0,0,0,.15)"><b>${esc(l.head)}</b><br>${esc(l.text)}</div>`).join("");
-    this.el.innerHTML = `<div style="font:bold 20px/1.2 system-ui,sans-serif;letter-spacing:.04em;border-bottom:2px solid #6b4a30;padding-bottom:6px;margin-bottom:6px">${esc(n.title)}</div>${rows}` +
+    const rows = n.lines
+      .map(
+        (l) =>
+          `<div style="margin:8px 0;padding:6px 8px;background:#fffaf0;border-left:4px solid #c9302c;box-shadow:1px 1px 0 rgba(0,0,0,.15)"><b>${esc(l.head)}</b><br>${esc(l.text)}</div>`,
+      )
+      .join("");
+    this.el.innerHTML =
+      `<div style="font:bold 20px/1.2 system-ui,sans-serif;letter-spacing:.04em;border-bottom:2px solid #6b4a30;padding-bottom:6px;margin-bottom:6px">${esc(n.title)}</div>${rows}` +
       `<div style="margin-top:10px;font-size:12px;opacity:.7">${esc(n.foot ?? "")} · E / Esc / tap to close</div>`;
     this.el.style.display = "block";
     this.isOpen = true;

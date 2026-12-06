@@ -19,15 +19,28 @@ const { parseFlagList, readFlags, transformFlags } = await import("data:text/jav
 const source = fs.readFileSync(root + "src/flags.ts", "utf8");
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
-const throws = (f) => { try { f(); return false; } catch { return true; } };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
+const throws = (f) => {
+  try {
+    f();
+    return false;
+  } catch {
+    return true;
+  }
+};
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 const known = ["things", "voice", "weather_events"];
 ok(same(parseFlagList("things", known), { set: { things: true }, unknown: [] }), "name turns a flag on");
 ok(same(parseFlagList("+things", known), { set: { things: true }, unknown: [] }), "+name turns a flag on");
 ok(same(parseFlagList("-voice", known), { set: { voice: false }, unknown: [] }), "-name turns a flag off");
-ok(same(parseFlagList(" Things , -VOICE,weather-events ", known), { set: { things: true, voice: false, weather_events: true } , unknown: [] }), "spaces, case and hyphens are tolerated");
+ok(
+  same(parseFlagList(" Things , -VOICE,weather-events ", known), { set: { things: true, voice: false, weather_events: true }, unknown: [] }),
+  "spaces, case and hyphens are tolerated",
+);
 ok(same(parseFlagList("", known), { set: {}, unknown: [] }), "an empty list changes nothing");
 ok(same(parseFlagList("things,nope,-gone", known).unknown, ["nope", "gone"]), "unknown names are reported");
 
@@ -35,11 +48,20 @@ const flags = readFlags(source);
 ok(flags.size >= 20 && flags.get("things") === false && flags.get("voice") === true, `src/flags.ts reads as ${flags.size} flags in the literal form`);
 
 ok(transformFlags(source, false, "") === null, "a plain build (no VITE_FLAGS) leaves src/flags.ts untouched");
-ok(throws(() => transformFlags(source, false, "nope")), "an unknown name in VITE_FLAGS fails the build");
+ok(
+  throws(() => transformFlags(source, false, "nope")),
+  "an unknown name in VITE_FLAGS fails the build",
+);
 
 const built = transformFlags(source, false, "things,-voice");
-ok(/^export const THINGS_ENABLED: boolean = true;$/m.test(built) && /^export const VOICE_ENABLED: boolean = false;$/m.test(built), "VITE_FLAGS swaps the literals");
-ok(/^export const YARDS_ENABLED: boolean = false;$/m.test(built) && /^export const LOOT_ENABLED: boolean = true;$/m.test(built), "flags not named keep their defaults");
+ok(
+  /^export const THINGS_ENABLED: boolean = true;$/m.test(built) && /^export const VOICE_ENABLED: boolean = false;$/m.test(built),
+  "VITE_FLAGS swaps the literals",
+);
+ok(
+  /^export const YARDS_ENABLED: boolean = false;$/m.test(built) && /^export const LOOT_ENABLED: boolean = true;$/m.test(built),
+  "flags not named keep their defaults",
+);
 ok(!/location|__flagOverride/.test(built), "an override build does not read the address");
 ok(built.includes("[flags] built with VITE_FLAGS=things,-voice"), "an override build says so in the console");
 
@@ -47,10 +69,16 @@ const malformed = [
   source + "\nexport const FOO_ENABLED = true;\n",
   source + "\nexport const FOO_ENABLED: boolean = !0;\n",
   source + "\nexport const FOO: boolean = true;\n",
-  source + "\nexport { FOO_ENABLED } from \"./foo\";\n",
+  source + '\nexport { FOO_ENABLED } from "./foo";\n',
 ];
-ok(malformed.every((code) => throws(() => transformFlags(code, false, ""))), "a malformed export fails a plain build too");
-ok(malformed.every((code) => throws(() => transformFlags(code, true, ""))), "a malformed export fails the dev server");
+ok(
+  malformed.every((code) => throws(() => transformFlags(code, false, ""))),
+  "a malformed export fails a plain build too",
+);
+ok(
+  malformed.every((code) => throws(() => transformFlags(code, true, ""))),
+  "a malformed export fails the dev server",
+);
 
 // The dev output is still TypeScript (": boolean"), so strip the types before running it.
 const dev = (await transform(transformFlags(source, true, "yards"), { loader: "ts", format: "esm" })).code;

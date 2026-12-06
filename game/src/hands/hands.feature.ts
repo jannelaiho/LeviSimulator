@@ -69,7 +69,8 @@ export default defineFeature("hands", {
     };
     const faceFrom = (from: number, to: number): number => {
       const s = ctx.state();
-      const a = at(s, from), b = at(s, to);
+      const a = at(s, from),
+        b = at(s, to);
       if (!a || !b || Math.hypot(b.x - a.x, b.z - a.z) < 0.05) return NaN;
       return Math.atan2(-(b.x - a.x), -(b.z - a.z));
     };
@@ -85,7 +86,8 @@ export default defineFeature("hands", {
         const m = id !== net.selfId ? handsFromWire(op, data) : null;
         if (m) remote.announced(id, m);
       } else if (qid === GIVE_QID) {
-        const peer = Number(data[0]), oid = Number(data[1]);
+        const peer = Number(data[0]),
+          oid = Number(data[1]);
         if (Number.isFinite(peer) && Number.isFinite(oid)) {
           if (op === "open" || op === "done") {
             const v = giveVessel(data[2], data[3]);
@@ -97,7 +99,10 @@ export default defineFeature("hands", {
             }
           } else if (op === "leave") {
             // either side may send it: whichever of the two was holding something out puts it away
-            for (const [giver, key] of [[id, `give:${id}:${oid}`], [peer, `give:${peer}:${oid}`]] as const) {
+            for (const [giver, key] of [
+              [id, `give:${id}:${oid}`],
+              [peer, `give:${peer}:${oid}`],
+            ] as const) {
               if (giver === net.selfId) local.endOffer(key);
               else remote.endOffer(giver, key);
             }

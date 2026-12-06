@@ -3,17 +3,24 @@ import * as THREE from "three";
 import { rng } from "./util";
 import { YARDS_ENABLED } from "../flags";
 
-const REUSE_Y0 = 608, REUSE_Y1 = 940; // (audit) the generic street / direction band, reused when real labels are given
-const W = 2048, H0 = 1024; // (audit) the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)
+const REUSE_Y0 = 608,
+  REUSE_Y1 = 940; // (audit) the generic street / direction band, reused when real labels are given
+const W = 2048,
+  H0 = 1024; // (audit) the fixed atlas; real-place labels are packed below it (buildSignAtlas grows the canvas)
 
 export const STREET_NAMES = [
-  "Levintie", "Tähtitie", "Hissitie", "Sirkantie", "Rakkavaarantie", "Eturinteentie",
-  "Kätkänrannantie", "Myllyjoentie", "Hiihtäjäntie", "Ounasvaarantie",
+  "Levintie",
+  "Tähtitie",
+  "Hissitie",
+  "Sirkantie",
+  "Rakkavaarantie",
+  "Eturinteentie",
+  "Kätkänrannantie",
+  "Myllyjoentie",
+  "Hiihtäjäntie",
+  "Ounasvaarantie",
 ];
-export const DIRECTIONS = [
-  "↑ Eturinne · Front Slope", "← Keskusta · Centre", "→ Gondoli", "↑ Hullu Porsas",
-  "← Hiihtobussi · Ski bus", "→ Levi Summit 6 km",
-];
+export const DIRECTIONS = ["↑ Eturinne · Front Slope", "← Keskusta · Centre", "→ Gondoli", "↑ Hullu Porsas", "← Hiihtobussi · Ski bus", "→ Levi Summit 6 km"];
 
 /** (yards) parody kiosk names: [name, sub line, background, text] */
 export const KIOSK_SIGNS: [string, string, string, string][] = [
@@ -56,20 +63,26 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
   let H = H0;
   if (labels) {
     const seen = new Set<string>();
-    const add = (key: string, w: number, h: number, draw: (x: number, y: number) => void) => { if (!seen.has(key)) { seen.add(key); items.push({ key, w, h, draw }); } };
+    const add = (key: string, w: number, h: number, draw: (x: number, y: number) => void) => {
+      if (!seen.has(key)) {
+        seen.add(key);
+        items.push({ key, w, h, draw });
+      }
+    };
     // 256 x 54 boards (a 1.5-1.7 m sign: ~160 px per metre), 96 px piste discs: keeps the atlas to ~2048 x 1600
     for (const n of labels.streets) add(labelKey.street(n), 256, 54, (x, y) => board(x, y, 256, 54, "#1a4ea8", n, 28));
     for (const d of labels.dirs) add(labelKey.dir(d.text), 256, 54, (x, y) => board(x, y, 256, 54, d.brown ? "#6b3a1e" : "#1a4ea8", d.text, 24));
     for (const l of labels.lifts) add(labelKey.lift(l), 256, 54, (x, y) => board(x, y, 256, 54, "#13233f", l, 26));
-    for (const pr of labels.pistes) add(labelKey.piste(pr.ref, pr.color), 96, 96, (x, y) => {
-      g.fillStyle = "#f4f4f4";
-      g.fillRect(x, y, 96, 96);
-      g.fillStyle = pr.color;
-      g.beginPath();
-      g.arc(x + 48, y + 48, 43, 0, Math.PI * 2);
-      g.fill();
-      text(pr.ref, x + 48, y + 50, pr.ref.length > 3 ? 26 : 36, "#fff", "center", 80);
-    });
+    for (const pr of labels.pistes)
+      add(labelKey.piste(pr.ref, pr.color), 96, 96, (x, y) => {
+        g.fillStyle = "#f4f4f4";
+        g.fillRect(x, y, 96, 96);
+        g.fillStyle = pr.color;
+        g.beginPath();
+        g.arc(x + 48, y + 48, 43, 0, Math.PI * 2);
+        g.fill();
+        text(pr.ref, x + 48, y + 50, pr.ref.length > 3 ? 26 : 36, "#fff", "center", 80);
+      });
     add(labelKey.banner, 1024, 160, (x, y) => {
       g.fillStyle = "#0b0b0d";
       g.fillRect(x, y, 1024, 160);
@@ -88,10 +101,20 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       text("TAXI", x + 48, y + 51, 28, "#fff");
     });
     // first into the band the generic street / direction boards used (y 608-940, not drawn with real labels), then below
-    let x = 0, y = REUSE_Y0, rowH = 0;
+    let x = 0,
+      y = REUSE_Y0,
+      rowH = 0;
     for (const it of items) {
-      if (x + it.w > W) { x = 0; y += rowH; rowH = 0; }
-      if (y < H0 && y + it.h > REUSE_Y1) { x = 0; y = H0; rowH = 0; }
+      if (x + it.w > W) {
+        x = 0;
+        y += rowH;
+        rowH = 0;
+      }
+      if (y < H0 && y + it.h > REUSE_Y1) {
+        x = 0;
+        y = H0;
+        rowH = 0;
+      }
       packed.push({ it, x, y });
       x += it.w;
       rowH = Math.max(rowH, it.h);
@@ -128,7 +151,10 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
 
   // ---- trail map (640 x 448)
   {
-    const x0 = 0, y0 = 0, w = 640, h = 448;
+    const x0 = 0,
+      y0 = 0,
+      w = 640,
+      h = 448;
     const sky = g.createLinearGradient(0, y0, 0, y0 + h);
     sky.addColorStop(0, "#9cc3ea");
     sky.addColorStop(1, "#eef4fb");
@@ -145,7 +171,8 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     // forest dots
     const r = rng(5);
     for (let i = 0; i < 900; i++) {
-      const fx = r() * w, fy = 160 + r() * 280;
+      const fx = r() * w,
+        fy = 160 + r() * 280;
       if (fy < 330 - Math.abs(fx - 330) * 0.25 && r() < 0.6) continue;
       g.fillStyle = `rgba(40,80,60,${0.35 + r() * 0.4})`;
       g.beginPath();
@@ -161,9 +188,11 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
       g.strokeStyle = col;
       g.lineWidth = 6;
       g.beginPath();
-      const sx = x0 + 300 + (i - 4) * 9, sy = y0 + 100;
+      const sx = x0 + 300 + (i - 4) * 9,
+        sy = y0 + 100;
       g.moveTo(sx, sy);
-      const ex = x0 + 40 + i * 70, ey = y0 + h - 30;
+      const ex = x0 + 40 + i * 70,
+        ey = y0 + h - 30;
       g.bezierCurveTo(sx + (i - 4) * 30, sy + 120, ex + (r() - 0.5) * 80, ey - 140, ex, ey);
       g.stroke();
     });
@@ -183,7 +212,12 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
     text("LEVI  ·  RINNEKARTTA / SLOPE MAP", x0 + w / 2, y0 + 33, 30, "#fff");
     g.fillStyle = "#fff";
     g.fillRect(x0 + 470, y0 + 370, 160, 70);
-    [["#2e9e44", "helppo"], ["#1f5fd1", "keskivaikea"], ["#d12a2a", "vaikea"], ["#111", "erittäin vaikea"]].forEach(([col, s], i) => {
+    [
+      ["#2e9e44", "helppo"],
+      ["#1f5fd1", "keskivaikea"],
+      ["#d12a2a", "vaikea"],
+      ["#111", "erittäin vaikea"],
+    ].forEach(([col, s], i) => {
       g.fillStyle = col;
       g.fillRect(x0 + 478, y0 + 376 + i * 16, 22, 10);
       g.font = font(12, false);
@@ -251,9 +285,15 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
 
   // ---- piste signs (128 x 128) at y=448, x from 768
   {
-    const cols: [string, string][] = [["green", "#2e9e44"], ["blue", "#1f5fd1"], ["red", "#d12a2a"], ["black", "#111111"]];
+    const cols: [string, string][] = [
+      ["green", "#2e9e44"],
+      ["blue", "#1f5fd1"],
+      ["red", "#d12a2a"],
+      ["black", "#111111"],
+    ];
     cols.forEach(([n, col], i) => {
-      const x = 768 + i * 128, y = 480;
+      const x = 768 + i * 128,
+        y = 480;
       g.fillStyle = "#f4f4f4";
       g.fillRect(x, y, 128, 128);
       g.fillStyle = col;
@@ -308,40 +348,46 @@ export function buildSignAtlas(labels?: SignLabels): SignAtlas {
 
   // ---- street name signs (384 x 80), Finnish style: blue with white text and border
   const real = !!labels && labels.streets.length > 0; // (audit) real labels replace the generic street / direction boards
-  if (!real) STREET_NAMES.forEach((s, i) => {
-    const x = (i % 5) * 384, y = 608 + Math.floor(i / 5) * 80;
-    g.fillStyle = "#1a4ea8";
-    g.fillRect(x, y, 384, 80);
-    g.strokeStyle = "#fff";
-    g.lineWidth = 4;
-    g.strokeRect(x + 6, y + 6, 372, 68);
-    text(s, x + 192, y + 42, 42, "#fff", "center", 350);
-    reg("street" + i, x, y, 384, 80);
-  });
+  if (!real)
+    STREET_NAMES.forEach((s, i) => {
+      const x = (i % 5) * 384,
+        y = 608 + Math.floor(i / 5) * 80;
+      g.fillStyle = "#1a4ea8";
+      g.fillRect(x, y, 384, 80);
+      g.strokeStyle = "#fff";
+      g.lineWidth = 4;
+      g.strokeRect(x + 6, y + 6, 372, 68);
+      text(s, x + 192, y + 42, 42, "#fff", "center", 350);
+      reg("street" + i, x, y, 384, 80);
+    });
   // ---- direction signs (384 x 80), brown "service" signs / blue route signs
-  if (!real) DIRECTIONS.forEach((s, i) => {
-    const x = (i % 5) * 384, y = 776 + Math.floor(i / 5) * 80;
-    g.fillStyle = i % 2 ? "#6b3a1e" : "#1a4ea8";
-    g.fillRect(x, y, 384, 80);
-    g.strokeStyle = "#fff";
-    g.lineWidth = 4;
-    g.strokeRect(x + 6, y + 6, 372, 68);
-    text(s, x + 192, y + 42, 32, "#fff", "center", 360);
-    reg("dir" + i, x, y, 384, 80);
-  });
+  if (!real)
+    DIRECTIONS.forEach((s, i) => {
+      const x = (i % 5) * 384,
+        y = 776 + Math.floor(i / 5) * 80;
+      g.fillStyle = i % 2 ? "#6b3a1e" : "#1a4ea8";
+      g.fillRect(x, y, 384, 80);
+      g.strokeStyle = "#fff";
+      g.lineWidth = 4;
+      g.strokeRect(x + 6, y + 6, 372, 68);
+      text(s, x + 192, y + 42, 32, "#fff", "center", 360);
+      reg("dir" + i, x, y, 384, 80);
+    });
 
   // (yards) closed kiosk / market-hut signs (384 x 80) for the open-area dressing (src/world/openYards/dress.ts)
-  if (YARDS_ENABLED) KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
-    const x = i * 384, y = 940;
-    g.fillStyle = bg;
-    g.fillRect(x, y, 384, 80);
-    g.strokeStyle = fg;
-    g.lineWidth = 4;
-    g.strokeRect(x + 6, y + 6, 372, 68);
-    text(s, x + 192, y + 32, 34, fg, "center", 360);
-    text(sub, x + 192, y + 62, 20, fg, "center", 360);
-    reg("kiosk" + i, x, y, 384, 80);
-  });
+  if (YARDS_ENABLED)
+    KIOSK_SIGNS.forEach(([s, sub, bg, fg], i) => {
+      const x = i * 384,
+        y = 940;
+      g.fillStyle = bg;
+      g.fillRect(x, y, 384, 80);
+      g.strokeStyle = fg;
+      g.lineWidth = 4;
+      g.strokeRect(x + 6, y + 6, 372, 68);
+      text(s, x + 192, y + 32, 34, fg, "center", 360);
+      text(sub, x + 192, y + 62, 20, fg, "center", 360);
+      reg("kiosk" + i, x, y, 384, 80);
+    });
 
   // (audit) the real-place labels
   for (const { it, x, y } of packed) {

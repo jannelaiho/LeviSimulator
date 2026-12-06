@@ -2,7 +2,9 @@
 import { HIP_H as HIP_H_, newPose, resetPose, type Pose } from "./rig"; // (gait) newPose: locoPose scratch
 
 /** Thigh / shin lengths of the rig (src/npc/rig.ts THIGH, SHIN) and hip height above the ankle. */
-const TH = 0.42, SH = 0.42, LEG = TH + SH;
+const TH = 0.42,
+  SH = 0.42,
+  LEG = TH + SH;
 
 /** Steps per second at a ground speed (m/s): ~1.9 Hz at a 1.4 m/s walk, ~2.5 jogging, ~3.3 sprinting. */
 export function stepHz(speed: number): number {
@@ -59,7 +61,9 @@ function smin(a: number, b: number, k: number): number {
   return b + (a - b) * h - k * h * (1 - h);
 }
 // (gait) boot sole points relative to the ankle (src/npc/rig.ts bootGeo: sole bottom 0.108 below, heel 0.088 behind, toe 0.212 ahead)
-const HEEL = 0.088, TOE = 0.212, SOLE = 0.108;
+const HEEL = 0.088,
+  TOE = 0.212,
+  SOLE = 0.108;
 const RK = { x: 0, y: 0 };
 /**
  * (gait) Foot rocker: ankle position (x ahead of the hip, y above its flat-foot height) of a planted foot whose flat
@@ -68,11 +72,13 @@ const RK = { x: 0, y: 0 };
  */
 function rocker(xr: number, a: number): void {
   if (a >= 0) {
-    const c = Math.cos(a), s = Math.sin(a);
+    const c = Math.cos(a),
+      s = Math.sin(a);
     RK.x = xr - HEEL + HEEL * c - SOLE * s;
     RK.y = HEEL * s + SOLE * c - SOLE;
   } else {
-    const c = Math.cos(-a), s = Math.sin(-a);
+    const c = Math.cos(-a),
+      s = Math.sin(-a);
     RK.x = xr + TOE - TOE * c + SOLE * s;
     RK.y = TOE * s + SOLE * c - SOLE;
   }
@@ -82,9 +88,18 @@ const reachH = (x: number, y: number, k: number) => Math.sqrt(Math.max(0, (LEG *
 /** last walkPose's planted feet (tests) */
 export const GAIT = { stance: [false, false] };
 // (runanim) scratch for the per-leg solve (no allocation per call: runs for every walking NPC each frame)
-interface LegS { x: number; y: number; st: boolean; v: number; hip: number; knee: number; foot: number }
+interface LegS {
+  x: number;
+  y: number;
+  st: boolean;
+  v: number;
+  hip: number;
+  knee: number;
+  foot: number;
+}
 const LEGS: LegS[] = [0, 1].map(() => ({ x: 0, y: 0, st: false, v: 0, hip: 0, knee: 0, foot: 0 }));
-const IKA = { hip: 0, knee: 0 }, IKB = { hip: 0, knee: 0 };
+const IKA = { hip: 0, knee: 0 },
+  IKB = { hip: 0, knee: 0 };
 /** current walkPose body lean (cos, sin) and hip drift, for solveLeg */
 const LN = { c: 1, s: 0, hx: 0, sy: 0 };
 /** (gait) lateral offset of a foot from the pelvis centre: the pelvis turn swings it fore-aft by this * sin(yaw) */
@@ -141,7 +156,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const acc = Math.max(-6, Math.min(6, o?.accel ?? 0));
   // (gait v2: understated run, ~10° total lean at 6.5 m/s with the trunk pitch below)
   const lean = ((0.03 + 0.015 * jr) * run + 0.02 * sprint) * amt + Math.max(-0.1, Math.min(0.1, 0.01 * acc * Math.min(1, sp)));
-  const cL = Math.cos(lean), sL = Math.sin(lean);
+  const cL = Math.cos(lean),
+    sL = Math.sin(lean);
   // ---- feet: planted (rocker) or swing, per leg
   let stanceCompress = 0;
   for (let leg = 0; leg < 2; leg++) {
@@ -166,9 +182,11 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   }
   // contact ankles: heel strike (ahead) and toe-off (behind)
   rocker(X0, th0);
-  const xT = RK.x, yT = RK.y;
+  const xT = RK.x,
+    yT = RK.y;
   rocker(X0 - S, -phiMax);
-  const xO = RK.x, yO = RK.y;
+  const xO = RK.x,
+    yO = RK.y;
   // ---- pelvis height (above the flat-foot ankle height)
   // walk: a smooth two-per-cycle sine, highest at mid-stance, lowest in double support where the front leg is
   // just straight at heel strike (the rear knee is already folding for push-off)
@@ -178,12 +196,14 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   let pelvisW = hDS + (hMid - hDS) * (0.5 - 0.5 * Math.cos(4 * Math.PI * (u0 - uDS)));
   pelvisW = hMid + (pelvisW - hMid) * amt;
   let pelvisH = pelvisW;
-  let hTO = pelvisW, hTD = pelvisW; // (run) pelvis height at toe-off / touchdown
+  let hTO = pelvisW,
+    hTD = pelvisW; // (run) pelvis height at toe-off / touchdown
   if (run > 0) {
     // run: dips at mid-stance (knees soak it up), then a ballistic flight; heights from the contact / flight
     // times so the bounce follows the cadence (~6-9 cm peak to peak)
     const tc = 2 / stepHz(sp); // cycle time
-    const tSt = duty * tc, tFl = Math.max(0, 0.5 - duty) * tc;
+    const tSt = duty * tc,
+      tFl = Math.max(0, 0.5 - duty) * tc;
     const P = Math.min(0.035, (9.81 * tFl * tFl) / 8) * 0.7; // flight rise (gait v2: less bounce)
     const C = Math.min(0.03, tFl > 0.02 ? (4 * P * tSt) / (Math.PI * tFl) : 0.02) * 0.6; // stance dip (gait: shallower, knees ~40-45°)
     // contact height: the leg just reaches at touchdown with a softly bent knee, nearly straight at toe-off
@@ -219,14 +239,16 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   const fold = (0.62 + 0.08 * clamp01((sp - 1) / 1.4)) * walk + ((0.75 + 0.15 * jr) * run + 0.15 * sprint) + 0.45 * soft;
   const kPow = 0.62 * walk + 0.72 * run;
   for (let li = 0; li < 2; li++) {
-    const r = LEGS[li], side = li ? 1 : -1;
+    const r = LEGS[li],
+      side = li ? 1 : -1;
     if (r.st) {
       solveLeg(r.x, r.y, pelvisH, IK, side);
       r.hip = IK.hip;
       r.knee = IK.knee;
       continue;
     }
-    const v = r.v, e = smooth(v);
+    const v = r.v,
+      e = smooth(v);
     // swing endpoints: the leg as the stance IK has it at toe-off / touchdown (at the contact pelvis height,
     // easing to the current one at the very ends so the hand-over to the stance IK is seamless)
     solveLeg(xO, yO, pelvisH + (hTO - pelvisH) * smooth(Math.min(1, v * 4)), IKA, side);
@@ -243,7 +265,8 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     const fe = smooth(Math.min(1, v * (1.9 - 0.6 * run)));
     r.foot = -phiMax + (th0 + phiMax) * fe + 0.1 * walk * amt * Math.sin(Math.PI * v);
   }
-  const L = LEGS[0], R = LEGS[1];
+  const L = LEGS[0],
+    R = LEGS[1];
   const k = amt;
   p.hipL = L.hip * k;
   p.hipR = R.hip * k;
@@ -261,13 +284,17 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
   p.legOutL = out0 - (L.st ? L.x : xO + (xT - xO) * smooth(L.v)) * LN.sy * 1.2 * k;
   p.legOutR = out0 + (R.st ? R.x : xO + (xT - xO) * smooth(R.v)) * LN.sy * 1.2 * k;
   // ---- arms: a pendulum against the opposite leg (right arm forward as the left foot strikes), lagging a touch
-  const fR = 0.5 + 0.5 * a, fL = 0.5 - 0.5 * a; // 0 back .. 1 front
+  const fR = 0.5 + 0.5 * a,
+    fL = 0.5 - 0.5 * a; // 0 back .. 1 front
   // walk: relaxed swing from the shoulder, bigger with speed, more forward than back, elbows soft and a bit more
   // bent in front; forearms turned in slightly
   const Aw = (0.16 + 0.1 * Math.min(2.4, sp)) * k;
-  let shL = 0.04 - Aw * a, shR = 0.04 + Aw * a;
-  let elL = 0.22 + 0.35 * fL * k, elR = 0.22 + 0.35 * fR * k;
-  let twL = 0.12, twR = 0.12;
+  let shL = 0.04 - Aw * a,
+    shR = 0.04 + Aw * a;
+  let elL = 0.22 + 0.35 * fL * k,
+    elR = 0.22 + 0.35 * fR * k;
+  let twL = 0.12,
+    twR = 0.12;
   // pelvis turns with the forward leg (left leg forward = left hip forward = -yaw), shoulders counter-rotate
   // shoulders counter-rotate against the pelvis (pelY above)
   let torY = -pelY * 2.1;
@@ -275,8 +302,10 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
     // run: the elbow holds ~90° and closes in front (hand to chest height), opens behind; reaches further back
     // than forward; the forearm comes in a little in front, but the hands don't cross the midline
     const A = (0.3 + 0.08 * jr + 0.12 * sprint) * k; // (gait v2: relaxed arm swing)
-    const sR = -0.12 + A * a, sLr = -0.12 - A * a;
-    const eB = 1.42 - 0.32 * sprint, eF = 0.3 + 0.4 * sprint;
+    const sR = -0.12 + A * a,
+      sLr = -0.12 - A * a;
+    const eB = 1.42 - 0.32 * sprint,
+      eF = 0.3 + 0.4 * sprint;
     shL += (sLr - shL) * run;
     shR += (sR - shR) * run;
     elL += (eB + eF * fL - elL) * run;
@@ -316,9 +345,11 @@ export function walkPose(p: Pose, phase: number, speed: number, o?: GaitOpts): P
 
 /** Blend pose b into a by w (numeric fields only). */
 export function mixPose(a: Pose, b: Pose, w: number): Pose {
-  const A = a as unknown as Record<string, unknown>, B = b as unknown as Record<string, unknown>;
+  const A = a as unknown as Record<string, unknown>,
+    B = b as unknown as Record<string, unknown>;
   for (const k in A) {
-    const x = A[k], y = B[k];
+    const x = A[k],
+      y = B[k];
     if (typeof x === "number" && typeof y === "number") A[k] = x + (y - x) * w;
   }
   return a;
@@ -383,7 +414,9 @@ export function gaitAdvance(g: Gait, dist: number, dYaw: number, dt: number, sof
   if (!(dt > 0)) return;
   if (!Number.isFinite(dist) || dist < 0) dist = 0;
   const v = Math.min(maxSpeed, dist / dt);
-  const n = Math.min(8, Math.ceil(dt / 0.017)), h = dt / n, w = 10;
+  const n = Math.min(8, Math.ceil(dt / 0.017)),
+    h = dt / n,
+    w = 10;
   for (let i = 0; i < n; i++) {
     g.acc += (w * w * (v - g.speed) - 2 * w * g.acc) * h;
     g.speed += g.acc * h;
@@ -480,15 +513,20 @@ export function jumpPose(p: Pose, g: Gait): void {
   const a = g.air;
   if (a > 0.002) {
     const q = Math.max(-1.3, Math.min(1, g.vy / Math.max(1, g.vy0))); // 1 takeoff, 0 apex, <0 falling
-    const up = Math.max(0, q), down = clamp01(-q);
+    const up = Math.max(0, q),
+      down = clamp01(-q);
     const tuck = smooth(clamp01(1 - Math.abs(q)));
     const r = smooth(clamp01((g.speed - 1) / 3)); // standing hop .. running leap
     const s = smooth(clamp01((1 - q) / 2)); // 0 takeoff .. 1 landing
     // standing: extend, tuck at the apex, reach down for the landing
-    const hS = 0.08 + 0.8 * tuck + 0.3 * down, kS = 0.1 + 1.25 * tuck + 0.35 * down;
+    const hS = 0.08 + 0.8 * tuck + 0.3 * down,
+      kS = 0.1 + 1.25 * tuck + 0.35 * down;
     const fS = -0.45 * up + 0.08 * down;
     // running: leading leg forward, trailing leg behind with the heel up; lead reaches for the ground, trail swings in
-    const hLd = 0.75 - 0.3 * s, kLd = 0.7 - 0.45 * s, hTr = -0.3 + 0.45 * s, kTr = 1.05 - 0.2 * s;
+    const hLd = 0.75 - 0.3 * s,
+      kLd = 0.7 - 0.45 * s,
+      hTr = -0.3 + 0.45 * s,
+      kTr = 1.05 - 0.2 * s;
     const right = g.lead > 0;
     JT.hipR = hS + ((right ? hLd : hTr) - hS) * r;
     JT.kneeR = kS + ((right ? kLd : kTr) - kS) * r;

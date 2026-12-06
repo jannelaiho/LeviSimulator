@@ -32,25 +32,38 @@ async function syncMs(what) {
   ds.sort((x, y) => x - y);
   const med = ds.length ? ds[Math.floor(ds.length / 2)] : null;
   const [a, b] = await Promise.all([ri(A), ri(B)]);
-  console.log(`${what}: A ${a.item} "${a.song}" ${a.songPos}s lag ${a.lagMs} ms · B ${b.item} "${b.song}" ${b.songPos}s lag ${b.lagMs} ms · diffs ${ds.map((d) => d.toFixed(1)).join(" ")} ms`);
+  console.log(
+    `${what}: A ${a.item} "${a.song}" ${a.songPos}s lag ${a.lagMs} ms · B ${b.item} "${b.song}" ${b.songPos}s lag ${b.lagMs} ms · diffs ${ds.map((d) => d.toFixed(1)).join(" ")} ms`,
+  );
   return { a, b, med };
 }
 // a song must be on air for the position check: seek both to just before the next song (same debug shift)
 async function toSong() {
-  const shift = await A.evaluate(() => { window.__leviRadio.seek("song", 1); return window.__leviRadio.debugShift; });
-  await B.evaluate((s) => { window.__leviRadio.debugShift = s; }, shift);
+  const shift = await A.evaluate(() => {
+    window.__leviRadio.seek("song", 1);
+    return window.__leviRadio.debugShift;
+  });
+  await B.evaluate((s) => {
+    window.__leviRadio.debugShift = s;
+  }, shift);
   await sleep(4000);
 }
 
 // ---- one car: A drives, B rides along
 const car = await A.evaluate(() => {
-  const L = window.__levi, p = L.state.player;
+  const L = window.__levi,
+    p = L.state.player;
   L.commands.push({ type: "drive", cmd: { a: "enterNpc", kind: "car", x: p.x + 3, z: p.z, yaw: p.yaw, color: "#2e8cc0" } });
   return { x: p.x + 3, z: p.z, yaw: p.yaw };
 });
 await until(A, () => window.__levi.state.player.mode === "drive", null, 10000);
 const aId = await A.evaluate(() => window.__leviNet.selfId);
-await B.evaluate(([c, id]) => { window.__levi.commands.push({ type: "drive", cmd: { a: "hopIn", driver: id, nick: "A", kind: "car", seat: 1, x: c.x, y: 0, z: c.z, yaw: c.yaw } }); }, [car, aId]);
+await B.evaluate(
+  ([c, id]) => {
+    window.__levi.commands.push({ type: "drive", cmd: { a: "hopIn", driver: id, nick: "A", kind: "car", seat: 1, x: c.x, y: 0, z: c.z, yaw: c.yaw } });
+  },
+  [car, aId],
+);
 const rode = await until(B, () => window.__levi.state.player.mode === "drive" && !!window.__levi.state.drive.ride, null, 10000);
 check(!!rode, "B rides along in A's car");
 const onA = await until(A, () => window.__leviRadio.info.car > 0.1, null, 8000);
@@ -69,7 +82,9 @@ for (let i = 0; i < 3; i++) {
 }
 check(vols.join() === "2,0,1", `K cycles the radio: loud, off, low (${vols.join()})`);
 // a crash cuts the radio for a moment
-await A.evaluate(() => { window.__levi.state.record.crashes++; });
+await A.evaluate(() => {
+  window.__levi.state.record.crashes++;
+});
 await sleep(200);
 const cut = await A.evaluate(() => window.__leviRadio.car.cut.gain.value);
 await sleep(2200);
@@ -79,16 +94,25 @@ check(cut < 0.1 && back > 0.7, `a crash cuts the radio for a moment (${cut.toFix
 // ---- one radio venue (the rental shop at 10:30): both inside
 await A.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "exit" } }));
 await B.evaluate(() => window.__levi.commands.push({ type: "drive", cmd: { a: "hopOut" } }));
-await Promise.all([until(A, () => window.__levi.state.player.mode !== "drive", null, 8000), until(B, () => window.__levi.state.player.mode !== "drive", null, 8000)]);
+await Promise.all([
+  until(A, () => window.__levi.state.player.mode !== "drive", null, 8000),
+  until(B, () => window.__levi.state.player.mode !== "drive", null, 8000),
+]);
 const vid = await A.evaluate(() => {
   const L = window.__levi;
-  const v = L.world.features.venues.filter((q) => q.kind === "rental" && L.interiors.layout(q.id)).sort((a, b) => Math.hypot(a.door[0] + 1450, a.door[1] + 1800) - Math.hypot(b.door[0] + 1450, b.door[1] + 1800))[0];
+  const v = L.world.features.venues
+    .filter((q) => q.kind === "rental" && L.interiors.layout(q.id))
+    .sort((a, b) => Math.hypot(a.door[0] + 1450, a.door[1] + 1800) - Math.hypot(b.door[0] + 1450, b.door[1] + 1800))[0];
   return v?.id ?? null;
 });
 check(!!vid, `a rental shop to stand in (${vid})`);
 if (vid) {
   for (const P of [A, B]) {
-    await P.evaluate((id) => { const L = window.__levi, v = L.world.features.venues.find((q) => q.id === id); L.commands.push({ type: "teleport", x: v.door[0], z: v.door[1] }); }, vid);
+    await P.evaluate((id) => {
+      const L = window.__levi,
+        v = L.world.features.venues.find((q) => q.id === id);
+      L.commands.push({ type: "teleport", x: v.door[0], z: v.door[1] });
+    }, vid);
     await sleep(1200);
     await P.evaluate((id) => window.__levi.commands.push({ type: "enter", venueId: id }), vid);
   }
@@ -102,9 +126,15 @@ if (vid) {
   check(s2.med !== null && Math.abs(s2.med) < 40 && s2.a.song === s2.b.song, `same song, same position in the shop (${s2.med?.toFixed(1)} ms apart)`);
 }
 // ---- nothing to hear: the feed stops
-await A.evaluate(() => { const L = window.__levi; L.commands.push({ type: "exit" }); });
+await A.evaluate(() => {
+  const L = window.__levi;
+  L.commands.push({ type: "exit" });
+});
 await sleep(1500);
-await A.evaluate(() => { const L = window.__levi; L.commands.push({ type: "teleport", x: 1500, z: -1500 }); });
+await A.evaluate(() => {
+  const L = window.__levi;
+  L.commands.push({ type: "teleport", x: 1500, z: -1500 });
+});
 const idle = await until(A, () => !window.__leviRadio.info.active, null, 12000);
 check(!!idle, "out in the forest with no radio around: nothing is synthesised");
 checkNoErrors("A", A);

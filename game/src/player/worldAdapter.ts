@@ -10,9 +10,15 @@ export function makeSimWorld(world: World): SimWorld {
   const paths = new Map<string, LiftPath | null>();
 
   // pisteAt / isOnRoad can be expensive: only re-query after moving a few metres.
-  let pX = 1e9, pZ = 1e9, pRes: PisteData | null = null;
-  let rX = 1e9, rZ = 1e9, rRes = false;
-  let fX = 1e9, fZ = 1e9, fRes = false; // (pathski)
+  let pX = 1e9,
+    pZ = 1e9,
+    pRes: PisteData | null = null;
+  let rX = 1e9,
+    rZ = 1e9,
+    rRes = false;
+  let fX = 1e9,
+    fZ = 1e9,
+    fRes = false; // (pathski)
 
   return {
     features: world.features,
@@ -40,7 +46,8 @@ export function makeSimWorld(world: World): SimWorld {
       }
       return rRes;
     },
-    isOnPath(x, z) { // (pathski)
+    isOnPath(x, z) {
+      // (pathski)
       if (Math.abs(x - fX) + Math.abs(z - fZ) > 2) {
         fX = x;
         fZ = z;

@@ -46,9 +46,12 @@ export const placedList = (): readonly PlacedProp[] => list;
 
 /** Nearest placed prop of these names within r of (x, z). */
 export function placedNear(x: number, z: number, r: number, names: readonly string[]): PlacedProp | null {
-  let best: PlacedProp | null = null, bd = r;
-  const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);
-  const j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
+  let best: PlacedProp | null = null,
+    bd = r;
+  const i0 = Math.floor((x - r) / CELL),
+    i1 = Math.floor((x + r) / CELL);
+  const j0 = Math.floor((z - r) / CELL),
+    j1 = Math.floor((z + r) / CELL);
   for (let j = j0; j <= j1; j++)
     for (let i = i0; i <= i1; i++) {
       const l = grid.get(key(i, j));

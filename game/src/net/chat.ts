@@ -67,7 +67,9 @@ export class ChatUi {
     this.status = document.createElement("div");
     this.status.className = "panel net-status";
     parent.append(this.log, this.inWrap, this.status);
-    this.log.addEventListener("mousedown", (e) => { if (this.isOpen) e.preventDefault(); }); // (chatfade) clicking the open log keeps the input focused
+    this.log.addEventListener("mousedown", (e) => {
+      if (this.isOpen) e.preventDefault();
+    }); // (chatfade) clicking the open log keeps the input focused
 
     // Keep keys away from the game while typing (keyup still bubbles so held keys get released).
     this.input.addEventListener("keydown", (e) => {

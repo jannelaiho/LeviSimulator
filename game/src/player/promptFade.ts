@@ -23,10 +23,21 @@ export interface PromptPart {
 
 /** standing E actions (by id); others are recognised by STANDING_RE on their label */
 const STANDING_E = new Set([
-  "seat", "liftexit", "ride:off", "sled:off", "conga:leave", "conga:stop", "conga:stop:in", "crime:buskStop",
-  "pee:busy", "sit:stand", "tours:husky", "shotski:leave",
+  "seat",
+  "liftexit",
+  "ride:off",
+  "sled:off",
+  "conga:leave",
+  "conga:stop",
+  "conga:stop:in",
+  "crime:buskStop",
+  "pee:busy",
+  "sit:stand",
+  "tours:husky",
+  "shotski:leave",
 ]);
-const STANDING_RE = /^(<b>[^<]*<\/b>:?\s*)*(Get out|Bail out|Jump out|Crawl out|Abandon the|Step (out|off|back)|Get off|Jump off|Get up|Stand up|Leave the|Stop the conga|Stop busking|Let go|Zip up|Give up)/i;
+const STANDING_RE =
+  /^(<b>[^<]*<\/b>:?\s*)*(Get out|Bail out|Jump out|Crawl out|Abandon the|Step (out|off|back)|Get off|Jump off|Get up|Stand up|Leave the|Stop the conga|Stop busking|Let go|Zip up|Give up)/i;
 
 /** E actions that are available almost anywhere outdoors (open snow): ambient, see PromptPart */
 const AMBIENT_E = new Set(["crime:snowball", "snowball:pack", "snowman:roll"]);
@@ -47,7 +58,13 @@ const SEEN_KEY = "levi.prompt.seen";
 
 /** kind of a label: tags, numbers and (…) asides removed ("Bail out (19 km/h!)" → "bail out") */
 const kindOf = (html: string): string =>
-  html.replace(/<[^>]+>/g, "").replace(/\([^)]*\)/g, "").replace(/[\d.,/%€+-]+/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/\([^)]*\)/g, "")
+    .replace(/[\d.,/%€+-]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
 
 export class PromptFade {
   private st = new Map<string, { seen: number; until: number; kind: string; reshown: boolean; stop?: boolean }>();

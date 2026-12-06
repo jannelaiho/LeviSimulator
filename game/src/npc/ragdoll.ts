@@ -57,9 +57,28 @@ export interface FallInput {
 type Phase = "air" | "tumble" | "fall" | "rest" | "up";
 type Num = Exclude<{ [K in keyof Pose]: number extends Pose[K] ? K : never }[keyof Pose], undefined>;
 const KEYS: Num[] = [
-  "crouch", "pelvisYaw", "torsoPitch", "torsoRoll", "torsoYaw", "headPitch", "headYaw",
-  "hipL", "hipR", "legOutL", "legOutR", "kneeL", "kneeR", "footPitch", "shL", "shR", "armOutL", "armOutR",
-  "elbowL", "elbowR", "twistL", "twistR",
+  "crouch",
+  "pelvisYaw",
+  "torsoPitch",
+  "torsoRoll",
+  "torsoYaw",
+  "headPitch",
+  "headYaw",
+  "hipL",
+  "hipR",
+  "legOutL",
+  "legOutR",
+  "kneeL",
+  "kneeR",
+  "footPitch",
+  "shL",
+  "shR",
+  "armOutL",
+  "armOutR",
+  "elbowL",
+  "elbowR",
+  "twistL",
+  "twistR",
 ];
 
 interface Key {
@@ -76,17 +95,152 @@ interface Key {
 
 // get-up from the back: roll up to sitting, swing a leg under onto one knee, stand
 const UP_BACK: Key[] = [
-  { u: 0.3, pitch: 0.25, h: 0.13, align: 1, pose: { torsoPitch: 0.35, headPitch: 0.25, hipL: 1.35, hipR: 1.4, kneeL: 1.2, kneeR: 0.5, legOutL: 0.15, legOutR: 0.2, shL: -0.55, shR: -0.55, armOutL: 0.35, armOutR: 0.35, elbowL: 0.1, elbowR: 0.1 } },
-  { u: 0.62, pitch: 0, h: 0.5, align: 0.3, pose: { crouch: HIP_H - 0.5, torsoPitch: 0.5, headPitch: 0.15, hipL: 1.5, kneeL: 1.6, hipR: -0.15, kneeR: 1.55, legOutL: 0.05, legOutR: 0.05, footPitch: 0, shL: 0.9, elbowL: 1.0, armOutL: 0.15, shR: 0.3, armOutR: 0.35, elbowR: 0.4 } },
-  { u: 0.85, pitch: 0, h: 0.78, align: 0, pose: { crouch: HIP_H - 0.78, torsoPitch: 0.35, hipL: 0.8, kneeL: 1.0, hipR: 0.45, kneeR: 0.75, legOutL: 0.06, legOutR: 0.06, shL: 0.5, elbowL: 0.5, shR: 0.3, elbowR: 0.3, armOutL: 0.2, armOutR: 0.25 } },
+  {
+    u: 0.3,
+    pitch: 0.25,
+    h: 0.13,
+    align: 1,
+    pose: {
+      torsoPitch: 0.35,
+      headPitch: 0.25,
+      hipL: 1.35,
+      hipR: 1.4,
+      kneeL: 1.2,
+      kneeR: 0.5,
+      legOutL: 0.15,
+      legOutR: 0.2,
+      shL: -0.55,
+      shR: -0.55,
+      armOutL: 0.35,
+      armOutR: 0.35,
+      elbowL: 0.1,
+      elbowR: 0.1,
+    },
+  },
+  {
+    u: 0.62,
+    pitch: 0,
+    h: 0.5,
+    align: 0.3,
+    pose: {
+      crouch: HIP_H - 0.5,
+      torsoPitch: 0.5,
+      headPitch: 0.15,
+      hipL: 1.5,
+      kneeL: 1.6,
+      hipR: -0.15,
+      kneeR: 1.55,
+      legOutL: 0.05,
+      legOutR: 0.05,
+      footPitch: 0,
+      shL: 0.9,
+      elbowL: 1.0,
+      armOutL: 0.15,
+      shR: 0.3,
+      armOutR: 0.35,
+      elbowR: 0.4,
+    },
+  },
+  {
+    u: 0.85,
+    pitch: 0,
+    h: 0.78,
+    align: 0,
+    pose: {
+      crouch: HIP_H - 0.78,
+      torsoPitch: 0.35,
+      hipL: 0.8,
+      kneeL: 1.0,
+      hipR: 0.45,
+      kneeR: 0.75,
+      legOutL: 0.06,
+      legOutR: 0.06,
+      shL: 0.5,
+      elbowL: 0.5,
+      shR: 0.3,
+      elbowR: 0.3,
+      armOutL: 0.2,
+      armOutR: 0.25,
+    },
+  },
   { u: 1, pitch: 0, h: HIP_H, align: 0, pose: {} },
 ];
 // get-up from the front: push up onto hands and knees, bring a foot forward, stand
 const UP_FRONT: Key[] = [
-  { u: 0.18, pitch: -Math.PI / 2 + 0.2, h: 0.2, align: 1, pose: { headPitch: -0.5, hipL: 0.5, hipR: 0.5, kneeL: 0.9, kneeR: 0.9, shL: 1.45, shR: 1.45, elbowL: 1.5, elbowR: 1.5, armOutL: 0.45, armOutR: 0.45 } },
-  { u: 0.42, pitch: -Math.PI / 2 + 0.18, h: 0.48, align: 0.9, pose: { headPitch: -0.55, hipL: 1.5, hipR: 1.5, kneeL: 1.55, kneeR: 1.55, legOutL: 0.08, legOutR: 0.08, footPitch: 0.6, shL: 1.4, shR: 1.4, elbowL: 0.1, elbowR: 0.1, armOutL: 0.12, armOutR: 0.12 } },
-  { u: 0.68, pitch: 0, h: 0.5, align: 0.3, pose: { crouch: HIP_H - 0.5, torsoPitch: 0.55, headPitch: 0.1, hipL: 1.5, kneeL: 1.6, hipR: -0.15, kneeR: 1.55, legOutL: 0.05, legOutR: 0.05, shL: 0.9, elbowL: 1.0, armOutL: 0.15, shR: 0.35, armOutR: 0.35, elbowR: 0.4 } },
-  { u: 0.88, pitch: 0, h: 0.8, align: 0, pose: { crouch: HIP_H - 0.8, torsoPitch: 0.35, hipL: 0.75, kneeL: 0.95, hipR: 0.45, kneeR: 0.7, legOutL: 0.06, legOutR: 0.06, shL: 0.45, elbowL: 0.5, shR: 0.3, elbowR: 0.3, armOutL: 0.2, armOutR: 0.25 } },
+  {
+    u: 0.18,
+    pitch: -Math.PI / 2 + 0.2,
+    h: 0.2,
+    align: 1,
+    pose: { headPitch: -0.5, hipL: 0.5, hipR: 0.5, kneeL: 0.9, kneeR: 0.9, shL: 1.45, shR: 1.45, elbowL: 1.5, elbowR: 1.5, armOutL: 0.45, armOutR: 0.45 },
+  },
+  {
+    u: 0.42,
+    pitch: -Math.PI / 2 + 0.18,
+    h: 0.48,
+    align: 0.9,
+    pose: {
+      headPitch: -0.55,
+      hipL: 1.5,
+      hipR: 1.5,
+      kneeL: 1.55,
+      kneeR: 1.55,
+      legOutL: 0.08,
+      legOutR: 0.08,
+      footPitch: 0.6,
+      shL: 1.4,
+      shR: 1.4,
+      elbowL: 0.1,
+      elbowR: 0.1,
+      armOutL: 0.12,
+      armOutR: 0.12,
+    },
+  },
+  {
+    u: 0.68,
+    pitch: 0,
+    h: 0.5,
+    align: 0.3,
+    pose: {
+      crouch: HIP_H - 0.5,
+      torsoPitch: 0.55,
+      headPitch: 0.1,
+      hipL: 1.5,
+      kneeL: 1.6,
+      hipR: -0.15,
+      kneeR: 1.55,
+      legOutL: 0.05,
+      legOutR: 0.05,
+      shL: 0.9,
+      elbowL: 1.0,
+      armOutL: 0.15,
+      shR: 0.35,
+      armOutR: 0.35,
+      elbowR: 0.4,
+    },
+  },
+  {
+    u: 0.88,
+    pitch: 0,
+    h: 0.8,
+    align: 0,
+    pose: {
+      crouch: HIP_H - 0.8,
+      torsoPitch: 0.35,
+      hipL: 0.75,
+      kneeL: 0.95,
+      hipR: 0.45,
+      kneeR: 0.7,
+      legOutL: 0.06,
+      legOutR: 0.06,
+      shL: 0.45,
+      elbowL: 0.5,
+      shR: 0.3,
+      elbowR: 0.3,
+      armOutL: 0.2,
+      armOutR: 0.25,
+    },
+  },
   { u: 1, pitch: 0, h: HIP_H, align: 0, pose: {} },
 ];
 const STAND = (() => {
@@ -167,13 +321,16 @@ export class FallAnim {
     dt = Math.min(dt, 0.1);
     this.t += dt;
     this.impact = 0;
-    const vx = fin(inp.vx), vz = fin(inp.vz);
+    const vx = fin(inp.vx),
+      vz = fin(inp.vz);
     const speed = Math.hypot(vx, vz);
     this.speed = speed;
     this.dist += speed * dt;
     this.lieYaw = fin(inp.lieYaw, this.lieYaw);
     this.hands = !!inp.hands;
-    const nx = fin(inp.nx ?? 0), ny = fin(inp.ny ?? 1, 1), nz = fin(inp.nz ?? 0);
+    const nx = fin(inp.nx ?? 0),
+      ny = fin(inp.ny ?? 1, 1),
+      nz = fin(inp.nz ?? 0);
     this.nVec.set(nx, ny, nz);
     if (this.nVec.lengthSq() < 1e-6) this.nVec.set(0, 1, 0);
     this.nVec.normalize();
@@ -239,7 +396,9 @@ export class FallAnim {
     if (_q2.w < 0) _q2.set(-_q2.x, -_q2.y, -_q2.z, -_q2.w);
     const ang = 2 * Math.acos(Math.min(1, _q2.w));
     if (ang > 1e-5) {
-      _w.set(_q2.x, _q2.y, _q2.z).normalize().multiplyScalar(ang / dt);
+      _w.set(_q2.x, _q2.y, _q2.z)
+        .normalize()
+        .multiplyScalar(ang / dt);
       _w.applyQuaternion(_qa.copy(this.q).invert()); // body frame
     } else _w.set(0, 0, 0);
     const tp = Math.max(-1.2, Math.min(1.2, _w.x * 0.06));
@@ -316,7 +475,7 @@ export class FallAnim {
     if (this.phase === "up" && this.up && this.upBlend) {
       const { a, b, f } = this.upBlend;
       for (const k of KEYS) {
-        const va = a ? a[k] ?? STAND[k] : this.up.pose[k] ?? STAND[k];
+        const va = a ? (a[k] ?? STAND[k]) : (this.up.pose[k] ?? STAND[k]);
         const vb = b[k] ?? STAND[k];
         p[k] = va + (vb - va) * f;
       }
@@ -380,7 +539,21 @@ export class FallAnim {
       // still upright: arms go out to break the fall
       const upr = 1 - lying;
       if (upr > 0) {
-        const brace = { shL: back ? 1.2 : 1.5, shR: back ? 1.0 : 1.4, armOutL: 0.9, armOutR: 0.95, elbowL: 0.3, elbowR: 0.4, kneeL: 0.45, kneeR: 0.3, hipL: 0.35, hipR: 0.15, headPitch: back ? 0.45 : -0.3, legOutL: 0.1, legOutR: 0.12 };
+        const brace = {
+          shL: back ? 1.2 : 1.5,
+          shR: back ? 1.0 : 1.4,
+          armOutL: 0.9,
+          armOutR: 0.95,
+          elbowL: 0.3,
+          elbowR: 0.4,
+          kneeL: 0.45,
+          kneeR: 0.3,
+          hipL: 0.35,
+          hipR: 0.15,
+          headPitch: back ? 0.45 : -0.3,
+          legOutL: 0.1,
+          legOutR: 0.12,
+        };
         for (const k of Object.keys(brace) as (keyof typeof brace)[]) p[k] += (brace[k] - p[k]) * upr;
       }
       if (this.phase === "rest") {

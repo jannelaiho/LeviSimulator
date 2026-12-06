@@ -57,7 +57,8 @@ export type BearEvent = "notice" | "calmLeave" | "deadLeave" | "scared" | "hurt"
 
 type State = "wander" | "sit" | "alert" | "watch" | "chase" | "swipe" | "sniff" | "leave" | "flee" | "down" | "killed"; // (hunt) killed: lies there for good
 
-export interface Bear extends Body, NavMem { // (solid) + steering memory
+export interface Bear extends Body, NavMem {
+  // (solid) + steering memory
   active: boolean;
   state: State;
   /** time in the current state */
@@ -126,9 +127,15 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   if (!m) throw new Error("bear merge failed");
   return m;
 }
-const FUR = 0x6b4a30, FUR_D = 0x4d3322, FUR_L = 0x8c6644, MUZZLE = 0xa8835e, NOSE = 0x141010, CLAW = 0xcfc4b0;
+const FUR = 0x6b4a30,
+  FUR_D = 0x4d3322,
+  FUR_L = 0x8c6644,
+  MUZZLE = 0xa8835e,
+  NOSE = 0x141010,
+  CLAW = 0xcfc4b0;
 /** hip pivot height above the ground and its z (the hind legs hang from here; the torso pivots here) */
-const HIP_Y = 0.68, HIP_Z = 0.42;
+const HIP_Y = 0.68,
+  HIP_Z = 0.42;
 
 /**
  * (vehicles/bear) Shaggy fur: push vertices out along the normal by a position hash (shared positions move together,
@@ -139,7 +146,9 @@ function shag(g: THREE.BufferGeometry, amp: number, tipLight = 0.18): THREE.Buff
   const n = g.getAttribute("normal") as THREE.BufferAttribute;
   const c = g.getAttribute("color") as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const x = p.getX(i),
+      y = p.getY(i),
+      z = p.getZ(i);
     const h = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
     const r = h - Math.floor(h);
     const d = (r - 0.35) * amp;
@@ -152,45 +161,90 @@ function shag(g: THREE.BufferGeometry, amp: number, tipLight = 0.18): THREE.Buff
 }
 /** torso, relative to the hip pivot (front = -z): long barrel body, big shoulder hump, sloping rump */
 function torsoGeo(): THREE.BufferGeometry {
-  const body = prep(new THREE.CapsuleGeometry(0.4, 0.85, 6, 14), FUR).rotateX(Math.PI / 2).scale(0.95, 1.08, 1).translate(0, 0.06, -0.52);
-  const rump = prep(new THREE.SphereGeometry(0.4, 12, 9), FUR).scale(1.0, 0.92, 1.05).translate(0, 0.06, -0.06);
-  const hump = prep(new THREE.SphereGeometry(0.34, 12, 9), FUR_L).scale(0.92, 0.95, 1.35).translate(0, 0.32, -0.86);
-  const chest = prep(new THREE.SphereGeometry(0.34, 10, 8), FUR_D).scale(0.92, 1.1, 0.85).translate(0, -0.04, -0.98);
-  const belly = prep(new THREE.SphereGeometry(0.32, 10, 7), FUR_D).scale(0.85, 0.62, 1.7).translate(0, -0.2, -0.5);
-  const neck = prep(new THREE.CylinderGeometry(0.22, 0.3, 0.42, 10, 2), FUR).rotateX(Math.PI / 2 - 0.35).translate(0, 0.2, -1.12);
-  const ruff = prep(new THREE.SphereGeometry(0.27, 10, 7), FUR_L).scale(1.05, 0.9, 0.8).translate(0, 0.14, -1.14);
-  const tail = prep(new THREE.SphereGeometry(0.06, 6, 5), FUR_D).scale(1, 0.8, 1.3).translate(0, 0.2, 0.32);
+  const body = prep(new THREE.CapsuleGeometry(0.4, 0.85, 6, 14), FUR)
+    .rotateX(Math.PI / 2)
+    .scale(0.95, 1.08, 1)
+    .translate(0, 0.06, -0.52);
+  const rump = prep(new THREE.SphereGeometry(0.4, 12, 9), FUR)
+    .scale(1.0, 0.92, 1.05)
+    .translate(0, 0.06, -0.06);
+  const hump = prep(new THREE.SphereGeometry(0.34, 12, 9), FUR_L)
+    .scale(0.92, 0.95, 1.35)
+    .translate(0, 0.32, -0.86);
+  const chest = prep(new THREE.SphereGeometry(0.34, 10, 8), FUR_D)
+    .scale(0.92, 1.1, 0.85)
+    .translate(0, -0.04, -0.98);
+  const belly = prep(new THREE.SphereGeometry(0.32, 10, 7), FUR_D)
+    .scale(0.85, 0.62, 1.7)
+    .translate(0, -0.2, -0.5);
+  const neck = prep(new THREE.CylinderGeometry(0.22, 0.3, 0.42, 10, 2), FUR)
+    .rotateX(Math.PI / 2 - 0.35)
+    .translate(0, 0.2, -1.12);
+  const ruff = prep(new THREE.SphereGeometry(0.27, 10, 7), FUR_L)
+    .scale(1.05, 0.9, 0.8)
+    .translate(0, 0.14, -1.14);
+  const tail = prep(new THREE.SphereGeometry(0.06, 6, 5), FUR_D)
+    .scale(1, 0.8, 1.3)
+    .translate(0, 0.2, 0.32);
   return shag(merge([body, rump, hump, chest, belly, neck, ruff, tail]), 0.045);
 }
 /** head, relative to the neck pivot: broad dished face, long tapering snout, small round ears set wide */
 function headGeo(): THREE.BufferGeometry {
-  const skull = prep(new THREE.SphereGeometry(0.21, 12, 9), FUR).scale(1.12, 0.85, 1.05).translate(0, 0.03, -0.1);
-  const cheeks = prep(new THREE.SphereGeometry(0.18, 10, 7), FUR_L).scale(1.35, 0.78, 0.85).translate(0, -0.06, -0.1);
-  const brow = prep(new THREE.SphereGeometry(0.12, 8, 6), FUR).scale(1.4, 0.55, 0.9).translate(0, 0.1, -0.24);
+  const skull = prep(new THREE.SphereGeometry(0.21, 12, 9), FUR)
+    .scale(1.12, 0.85, 1.05)
+    .translate(0, 0.03, -0.1);
+  const cheeks = prep(new THREE.SphereGeometry(0.18, 10, 7), FUR_L)
+    .scale(1.35, 0.78, 0.85)
+    .translate(0, -0.06, -0.1);
+  const brow = prep(new THREE.SphereGeometry(0.12, 8, 6), FUR)
+    .scale(1.4, 0.55, 0.9)
+    .translate(0, 0.1, -0.24);
   // snout: a frustum along -z, slightly drooping, lighter at the end
-  const snout = prep(new THREE.CylinderGeometry(0.065, 0.12, 0.3, 10, 2), MUZZLE).rotateX(-Math.PI / 2 - 0.12).translate(0, -0.06, -0.38);
-  const jaw = prep(new THREE.SphereGeometry(0.08, 8, 6), FUR_D).scale(1, 0.55, 2.0).translate(0, -0.13, -0.33);
-  const nose = prep(new THREE.SphereGeometry(0.048, 8, 6), NOSE).scale(1.3, 0.85, 0.9).translate(0, -0.04, -0.54);
+  const snout = prep(new THREE.CylinderGeometry(0.065, 0.12, 0.3, 10, 2), MUZZLE)
+    .rotateX(-Math.PI / 2 - 0.12)
+    .translate(0, -0.06, -0.38);
+  const jaw = prep(new THREE.SphereGeometry(0.08, 8, 6), FUR_D)
+    .scale(1, 0.55, 2.0)
+    .translate(0, -0.13, -0.33);
+  const nose = prep(new THREE.SphereGeometry(0.048, 8, 6), NOSE)
+    .scale(1.3, 0.85, 0.9)
+    .translate(0, -0.04, -0.54);
   const parts = [skull, cheeks, brow, snout, jaw, nose];
   for (const s of [-1, 1]) {
-    parts.push(prep(new THREE.SphereGeometry(0.06, 7, 5), FUR_D).scale(1, 1, 0.5).rotateZ(s * 0.5).translate(s * 0.2, 0.14, 0.0));
+    parts.push(
+      prep(new THREE.SphereGeometry(0.06, 7, 5), FUR_D)
+        .scale(1, 1, 0.5)
+        .rotateZ(s * 0.5)
+        .translate(s * 0.2, 0.14, 0.0),
+    );
     parts.push(prep(new THREE.SphereGeometry(0.018, 5, 4), NOSE).translate(s * 0.095, 0.06, -0.27));
   }
   return shag(merge(parts), 0.02, 0.12);
 }
 /** a leg hanging from its pivot (origin at the top, the paw at -len): furry "trousers", heavy paw, long pale claws */
 function legGeo(top: number, bot: number, len: number, front: boolean): THREE.BufferGeometry {
-  const upper = prep(new THREE.SphereGeometry(top * 1.25, 10, 7), FUR).scale(1, 1.6, 1.15).translate(0, -len * 0.18, 0.02);
+  const upper = prep(new THREE.SphereGeometry(top * 1.25, 10, 7), FUR)
+    .scale(1, 1.6, 1.15)
+    .translate(0, -len * 0.18, 0.02);
   const leg = prep(new THREE.CylinderGeometry(top, bot, len, 10, 3), FUR_D).translate(0, -len / 2, 0);
-  const paw = prep(new THREE.SphereGeometry(bot * 1.3, 9, 6), FUR_D).scale(1.05, 0.5, front ? 1.45 : 1.75).translate(0, -len + 0.03, -0.06);
+  const paw = prep(new THREE.SphereGeometry(bot * 1.3, 9, 6), FUR_D)
+    .scale(1.05, 0.5, front ? 1.45 : 1.75)
+    .translate(0, -len + 0.03, -0.06);
   const parts = [shag(merge([upper, leg]), 0.04), paw];
   const cl = front ? 0.1 : 0.06;
-  for (let k = -2; k <= 2; k++) parts.push(prep(new THREE.ConeGeometry(0.012, cl, 4), CLAW).rotateX(-Math.PI / 2 - 0.5).translate(k * 0.032, -len + 0.0, -0.2 - (front ? 0.02 : 0)));
+  for (let k = -2; k <= 2; k++)
+    parts.push(
+      prep(new THREE.ConeGeometry(0.012, cl, 4), CLAW)
+        .rotateX(-Math.PI / 2 - 0.5)
+        .translate(k * 0.032, -len + 0.0, -0.2 - (front ? 0.02 : 0)),
+    );
   return merge(parts);
 }
-const FRONT_LEN = 0.62, HIND_LEN = 0.62;
+const FRONT_LEN = 0.62,
+  HIND_LEN = 0.62;
 
-let GEO: { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; front: THREE.BufferGeometry; hind: THREE.BufferGeometry; mat: THREE.Material } | null = null;
+let GEO: { torso: THREE.BufferGeometry; head: THREE.BufferGeometry; front: THREE.BufferGeometry; hind: THREE.BufferGeometry; mat: THREE.Material } | null =
+  null;
 function makeMeshes(): BearMeshes {
   GEO ??= {
     torso: torsoGeo(),
@@ -268,7 +322,10 @@ export class Bears {
   /** debug: hold every bear in one animation, standing still ("walk" / "run" animate in place) */
   debugPose: "stand" | "sit" | "walk" | "run" | "swipe" | "down" | "sniff" | null = null;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.group.name = "bears";
     this.nextT = this.rng.range(BEAR_INTERVAL_MIN[0], BEAR_INTERVAL_MIN[1]) * 60;
@@ -276,9 +333,43 @@ export class Bears {
       const meshes = makeMeshes();
       this.group.add(meshes.root);
       const b: Bear = {
-        active: false, x: 0, y: 0, z: 0, r: 0.85, h: 1.3, yaw: 0, role: "bear", kind: "bear", fight: null, friends: null,
-        state: "wander", st: 0, v: 0, phase: 0, rear: 0, sit: 0, roll: 0, rollSide: 1, swipeT: -1, swipeHit: false, headYaw: 0, headPitch: 0,
-        hp: 6, wound: 0, kg: 0, fear: 0, calm: 0, dead: 0, swipes: 0, lvx: 0, lvz: 0, lastD: 1e9, tx: 0, tz: 0, life: 0, meshes,
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        r: 0.85,
+        h: 1.3,
+        yaw: 0,
+        role: "bear",
+        kind: "bear",
+        fight: null,
+        friends: null,
+        state: "wander",
+        st: 0,
+        v: 0,
+        phase: 0,
+        rear: 0,
+        sit: 0,
+        roll: 0,
+        rollSide: 1,
+        swipeT: -1,
+        swipeHit: false,
+        headYaw: 0,
+        headPitch: 0,
+        hp: 6,
+        wound: 0,
+        kg: 0,
+        fear: 0,
+        calm: 0,
+        dead: 0,
+        swipes: 0,
+        lvx: 0,
+        lvz: 0,
+        lastD: 1e9,
+        tx: 0,
+        tz: 0,
+        life: 0,
+        meshes,
       };
       b.react = this.reactFor(b);
       b.onTalk = () => {
@@ -359,13 +450,16 @@ export class Bears {
   private trySpawn(c: Ctx): boolean {
     const r = this.rng;
     for (let k = 0; k < 24; k++) {
-      const a = r.next() * Math.PI * 2, d = r.range(80, 140);
-      const x = c.px + Math.cos(a) * d, z = c.pz + Math.sin(a) * d;
+      const a = r.next() * Math.PI * 2,
+        d = r.range(80, 140);
+      const x = c.px + Math.cos(a) * d,
+        z = c.pz + Math.sin(a) * d;
       if (!this.okSpot(x, z, 0.35)) continue;
       if (!unseen(c, x, this.world.heightAt(x, z), z)) continue;
       // head for a point near the player (it doesn't know you're there yet)
       const off = r.range(-25, 25);
-      const px = c.px + Math.cos(a + Math.PI / 2) * off, pz = c.pz + Math.sin(a + Math.PI / 2) * off;
+      const px = c.px + Math.cos(a + Math.PI / 2) * off,
+        pz = c.pz + Math.sin(a + Math.PI / 2) * off;
       return !!this.spawnAt(x, z, px, pz);
     }
     return false;
@@ -374,7 +468,8 @@ export class Bears {
   /** Debug: a bear `dist` m in front of the player (or the camera), facing you. */
   spawnNear(c: Ctx, dist = 30): Bear | null {
     for (const b of this.list) if (b.active) b.active = false;
-    let fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    let fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     if (c.pmode === "drive") {
       fx = c.px - c.cam.x;
       fz = c.pz - c.cam.z;
@@ -382,7 +477,8 @@ export class Bears {
       fx /= l;
       fz /= l;
     }
-    const x = c.px + fx * dist, z = c.pz + fz * dist;
+    const x = c.px + fx * dist,
+      z = c.pz + fz * dist;
     const b = this.spawnAt(x, z, c.px, c.pz);
     if (b) b.lastD = dist;
     return b;
@@ -536,7 +632,8 @@ export class Bears {
     const r = this.rng;
     b.st += dt;
     b.life += dt;
-    const dx = c.px - b.x, dz = c.pz - b.z;
+    const dx = c.px - b.x,
+      dz = c.pz - b.z;
     const d = Math.hypot(dx, dz) || 1e-3;
     const toYaw = Math.atan2(-dx, -dz);
     const vr = b.lastD < 1e8 ? (d - b.lastD) / dt : 0; // + = player moving away
@@ -549,7 +646,8 @@ export class Bears {
 
     // loud noise: horn / shouting nearby
     for (const n of noises) {
-      if (Math.hypot(n.x - b.x, n.z - b.z) < n.r && b.state !== "flee" && b.state !== "down" && b.state !== "killed" && b.wound < 1.5) { // (hunt) a wounded bear isn't scared off
+      if (Math.hypot(n.x - b.x, n.z - b.z) < n.r && b.state !== "flee" && b.state !== "down" && b.state !== "killed" && b.wound < 1.5) {
+        // (hunt) a wounded bear isn't scared off
         b.fear += 3;
         if (b.fear >= 2.5 || engaged) this.toFlee(b, "scared");
       }
@@ -568,8 +666,10 @@ export class Bears {
     let want = 0; // target speed
     let face = b.yaw;
     let turn = 3;
-    let rearT = 0, sitT = 0;
-    let hp = 0, hy = 0;
+    let rearT = 0,
+      sitT = 0;
+    let hp = 0,
+      hy = 0;
     switch (b.state) {
       case "killed": {
         // (hunt) lies where it fell; gone eventually, out of sight
@@ -578,7 +678,8 @@ export class Bears {
         break;
       }
       case "wander": {
-        const tdx = b.tx - b.x, tdz = b.tz - b.z;
+        const tdx = b.tx - b.x,
+          tdz = b.tz - b.z;
         if (Math.hypot(tdx, tdz) < 4) {
           // pick a new point somewhere ahead (grumpy meander)
           const a = b.yaw + r.range(-1.2, 1.2);
@@ -636,8 +737,10 @@ export class Bears {
             this.setState(b, "chase");
             break;
           }
-        } else if (vr > 0.25 && pspeed < 4) b.calm += dt * 1.6; // backing away slowly
-        else if (pspeed < 0.4) b.calm += dt; // standing still
+        } else if (vr > 0.25 && pspeed < 4)
+          b.calm += dt * 1.6; // backing away slowly
+        else if (pspeed < 0.4)
+          b.calm += dt; // standing still
         else b.calm += dt * 0.4;
         if (b.calm > 3.5) sitT = 0.4; // relaxing a bit
         if (b.calm > 7 || d > 70 || b.st > 40) {
@@ -780,7 +883,8 @@ export class Bears {
     b.yaw += angDiff(b.yaw, face) * k(turn);
     if (b.sit > 0.3 || b.rear > 0.4) want = 0;
     b.v += (want - b.v) * k(want > b.v ? 2.2 : 4);
-    const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+    const fx = -Math.sin(b.yaw),
+      fz = -Math.cos(b.yaw);
     this.move(c, b, fx * b.v * dt, fz * b.v * dt);
     // gait: walk stride ~1.5 m, gallop ~3.2 m per cycle
     const stride = b.v > 4 ? 3.2 : 1.5;
@@ -791,14 +895,18 @@ export class Bears {
   private move(c: Ctx, b: Bear, mx: number, mz: number): void {
     if (!Number.isFinite(mx + mz)) return;
     // (solid) was World.collide alone (a bare push-out): animalMove = the same collision + the memory navFace() steers by, and no lake ice
-    const ox = b.x, oz = b.z;
+    const ox = b.x,
+      oz = b.z;
     animalMove(c.world, b, mx, mz, b.r, b, c.dt, false, true);
-    let x = b.x, z = b.z;
+    let x = b.x,
+      z = b.z;
     b.x = ox;
     b.z = oz;
     forestRegistry.current?.eachTrunk(x, z, 1.2, (tx, tz, tr) => {
-      const ddx = x - tx, ddz = z - tz;
-      const dd = Math.hypot(ddx, ddz), m = tr + 0.6;
+      const ddx = x - tx,
+        ddz = z - tz;
+      const dd = Math.hypot(ddx, ddz),
+        m = tr + 0.6;
       if (dd < m && dd > 1e-4) {
         x = tx + (ddx / dd) * m;
         z = tz + (ddz / dd) * m;
@@ -823,7 +931,8 @@ export class Bears {
       m.root.visible = true;
       if (Math.hypot(b.x - c.px, b.z - c.pz) < 60 && b.state !== "killed") BEAR_BLIPS.push({ x: b.x, z: b.z });
       const t = c.time;
-      const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
+      const fx = -Math.sin(b.yaw),
+        fz = -Math.cos(b.yaw);
       const w = this.world;
       const pitch = clamp(Math.atan2(w.heightAt(b.x + fx, b.z + fz) - w.heightAt(b.x - fx, b.z - fz), 2), -0.45, 0.45);
       const run = clamp((b.v - 2.5) / 4, 0, 1);

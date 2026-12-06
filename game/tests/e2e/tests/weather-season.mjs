@@ -12,10 +12,23 @@ async function player(q = "") {
   await sharedClock(page);
   return page;
 }
-const snap = (P) => P.evaluate(() => {
-  const w = window.__leviWx.wx, s = window.__leviSeason.season;
-  return { day: Math.floor(w.now / 1440) + 1, kind: w.kind, phase: w.phase, k: +w.k.toFixed(1), temp: Math.round(w.tempC), upper: w.upperClosed, today: w.today, tomorrow: w.tomorrow, season: s.id, date: s.dateKey };
-});
+const snap = (P) =>
+  P.evaluate(() => {
+    const w = window.__leviWx.wx,
+      s = window.__leviSeason.season;
+    return {
+      day: Math.floor(w.now / 1440) + 1,
+      kind: w.kind,
+      phase: w.phase,
+      k: +w.k.toFixed(1),
+      temp: Math.round(w.tempC),
+      upper: w.upperClosed,
+      today: w.today,
+      tomorrow: w.tomorrow,
+      season: s.id,
+      date: s.dateKey,
+    };
+  });
 const same = (a, b, keys) => keys.every((k) => a[k] === b[k]);
 
 let A, B;
@@ -25,18 +38,30 @@ try {
   const [a, b] = await Promise.all([snap(A), snap(B)]);
   console.log("A", JSON.stringify(a));
   console.log("B", JSON.stringify(b));
-  check(same(a, b, ["day", "kind", "phase", "today", "tomorrow", "season", "date", "upper"]), `same weather + season now (day ${a.day}, ${a.kind ?? "no event"}, ${a.season} ${a.date})`);
+  check(
+    same(a, b, ["day", "kind", "phase", "today", "tomorrow", "season", "date", "upper"]),
+    `same weather + season now (day ${a.day}, ${a.kind ?? "no event"}, ${a.season} ${a.date})`,
+  );
   // 2) both jump to 60 game minutes into the next blizzard (same offset on both clocks)
   const ev = await A.evaluate(() => window.__leviWx.next("blizzard"));
   check(!!ev, "a blizzard is scheduled within 400 world days");
   if (ev) {
     const shift = await A.evaluate((ev) => (ev.start + 60 - window.__leviWx.wx.now) * 1000, ev);
-    await Promise.all([A, B].map((P) => P.evaluate((ms) => { window.__leviClock.debugOffsetMs += ms; }, shift)));
+    await Promise.all(
+      [A, B].map((P) =>
+        P.evaluate((ms) => {
+          window.__leviClock.debugOffsetMs += ms;
+        }, shift),
+      ),
+    );
     await sleep(2500);
     const [a2, b2] = await Promise.all([snap(A), snap(B)]);
     console.log("A", JSON.stringify(a2));
     console.log("B", JSON.stringify(b2));
-    check(a2.kind === "blizzard" && same(a2, b2, ["day", "kind", "phase", "upper", "today"]), `both in the same blizzard (day ${a2.day}, upper lifts closed: ${a2.upper})`);
+    check(
+      a2.kind === "blizzard" && same(a2, b2, ["day", "kind", "phase", "upper", "today"]),
+      `both in the same blizzard (day ${a2.day}, upper lifts closed: ${a2.upper})`,
+    );
   }
   // 3) the same ?date= on a fresh pair: the New Year window on both
   await Promise.all([A, B].map((P) => P.evaluate(() => window.__leviSeason.setDate("2026-12-31T22:00"))));

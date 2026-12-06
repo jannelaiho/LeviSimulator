@@ -5,27 +5,30 @@
 import { defineFeature } from "../features/context";
 import { VOICE_ENABLED } from "../flags";
 
-export default defineFeature("voice", VOICE_ENABLED && {
-  after: ["net", "interiors", "profiles"],
-  mount(ctx) {
-    const interiors = ctx.get("interiors");
-    const profiles = ctx.get("profiles");
-    void import("./index")
-      .then((m) =>
-        m.installVoice({
-          net: ctx.get("net"),
-          getState: ctx.state,
-          active: ctx.active,
-          doorOf: (id) => interiors.interiorWorld(id)?.door ?? null,
-          camera: ctx.camera,
-          hudRoot: ctx.hud.root,
-          profileId: () => profiles.playing?.id ?? "",
-          // the phone is built after this mounts; calls only look for it once one rings
-          phone: () => ctx.maybe("phone") ?? null,
-        }),
-      )
-      // Do-not-disturb on the phone turns notification banners into badges
-      .then((v) => void (ctx.get("notifier").dnd = () => v.calls.dnd))
-      .catch((e) => console.warn("[voice] failed to load", e));
+export default defineFeature(
+  "voice",
+  VOICE_ENABLED && {
+    after: ["net", "interiors", "profiles"],
+    mount(ctx) {
+      const interiors = ctx.get("interiors");
+      const profiles = ctx.get("profiles");
+      void import("./index")
+        .then((m) =>
+          m.installVoice({
+            net: ctx.get("net"),
+            getState: ctx.state,
+            active: ctx.active,
+            doorOf: (id) => interiors.interiorWorld(id)?.door ?? null,
+            camera: ctx.camera,
+            hudRoot: ctx.hud.root,
+            profileId: () => profiles.playing?.id ?? "",
+            // the phone is built after this mounts; calls only look for it once one rings
+            phone: () => ctx.maybe("phone") ?? null,
+          }),
+        )
+        // Do-not-disturb on the phone turns notification banners into badges
+        .then((v) => void (ctx.get("notifier").dnd = () => v.calls.dnd))
+        .catch((e) => console.warn("[voice] failed to load", e));
+    },
   },
-});
+);

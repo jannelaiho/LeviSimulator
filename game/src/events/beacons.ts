@@ -141,7 +141,11 @@ export class Beacons {
       for (const r of reqs) {
         const tracked = !!track && Math.abs(r.x - track.x) < 2 && Math.abs(r.z - track.z) < 2;
         if (mode === "off" && !(tracked && track!.key === "race")) continue;
-        const beam = tracked ? fadeBand(r.d3, MARK.trackNear, MARK.trackFar) : r.strong ? fadeBand(r.d3, MARK.beamNear, MARK.beamFar) : fadeBand(r.d3, MARK.soonNear, MARK.soonFar);
+        const beam = tracked
+          ? fadeBand(r.d3, MARK.trackNear, MARK.trackFar)
+          : r.strong
+            ? fadeBand(r.d3, MARK.beamNear, MARK.beamFar)
+            : fadeBand(r.d3, MARK.soonNear, MARK.soonFar);
         const icon = fadeBand(r.d3, MARK.iconNear, MARK.iconFar);
         if (beam > 0.01 || icon > 0.01) keep.push({ r, beam, icon, tracked });
       }

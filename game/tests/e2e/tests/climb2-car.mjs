@@ -9,21 +9,38 @@ const { browser, A, tp, rec, stopRec, pstate, prompt, setTick, putOn } = await o
 const lane = await findLane(A);
 
 // ---- 1/3/5. a sim car (state.drive.vehicles) moved by script along the lane
-const car = lane && await A.evaluate((L) => {
-  const d = window.__levi.state.drive, w = window.__levi.world;
-  const q = d?.vehicles.find((v) => v.kind === "car" && v.id !== d.current && !v.flip) ?? d?.vehicles.find((v) => v.kind !== "snowmobile" && v.id !== d.current && !v.flip);
-  if (!q) return null;
-  q.x = L.x; q.z = L.z; q.yaw = -Math.PI / 2; q.y = w.heightAt(L.x, L.z); q.vx = q.vz = q.speed = 0;
-  window.__carQ = q;
-  return { id: q.id, kind: q.kind };
-}, lane);
+const car =
+  lane &&
+  (await A.evaluate((L) => {
+    const d = window.__levi.state.drive,
+      w = window.__levi.world;
+    const q =
+      d?.vehicles.find((v) => v.kind === "car" && v.id !== d.current && !v.flip) ??
+      d?.vehicles.find((v) => v.kind !== "snowmobile" && v.id !== d.current && !v.flip);
+    if (!q) return null;
+    q.x = L.x;
+    q.z = L.z;
+    q.yaw = -Math.PI / 2;
+    q.y = w.heightAt(L.x, L.z);
+    q.vx = q.vz = q.speed = 0;
+    window.__carQ = q;
+    return { id: q.id, kind: q.kind };
+  }, lane));
 if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   // baseline: next to it on the ground, E offers it
   await tp(lane.x, lane.z + 2.2, Math.PI);
-  await A.evaluate((L) => { const q = window.__carQ; q.x = L.x; q.z = L.z; q.yaw = -Math.PI / 2; }, lane);
+  await A.evaluate((L) => {
+    const q = window.__carQ;
+    q.x = L.x;
+    q.z = L.z;
+    q.yaw = -Math.PI / 2;
+  }, lane);
   await A.waitForTimeout(900);
   const pr0 = await prompt();
-  const top = await A.evaluate(() => { const q = window.__carQ; return q.y + ({ car: 1.45, taxi: 1.5, van: 2.0, pickup: 1.85, police: 2.05, snowcat: 3.0 }[q.kind] ?? 1.45); });
+  const top = await A.evaluate(() => {
+    const q = window.__carQ;
+    return q.y + ({ car: 1.45, taxi: 1.5, van: 2.0, pickup: 1.85, police: 2.05, snowcat: 3.0 }[q.kind] ?? 1.45);
+  });
   const id = await putOn(lane.x, lane.z, top);
   check(id === car.id, `put on the car roof: perched on it (${id})`);
   await A.waitForTimeout(700);
@@ -33,7 +50,9 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await shot(A, "ride_roof");
 
   // ride: accelerate 0 -> 5 m/s over 2 s, cruise; the player goes along
-  await A.evaluate(() => { window.__ride = { v: 0, t: 0, brake: false, turn: 0 }; });
+  await A.evaluate(() => {
+    window.__ride = { v: 0, t: 0, brake: false, turn: 0 };
+  });
   await setTick(`const q = window.__carQ, R = window.__ride; R.t += dt;
     if (R.brake) R.v = 0; else R.v = Math.min(R.vmax ?? 5, R.v + 2.5 * dt);
     q.yaw += R.turn * dt; q.x += -Math.sin(q.yaw) * R.v * dt; q.z += -Math.cos(q.yaw) * R.v * dt;
@@ -44,11 +63,17 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await A.waitForTimeout(3000);
   const s1 = await pstate();
   const c1 = await A.evaluate(() => ({ x: window.__carQ.x, z: window.__carQ.z }));
-  const moved = Math.hypot(c1.x - c0.x, c1.z - c0.z), went = Math.hypot(s1.x - s0.x, s1.z - s0.z);
+  const moved = Math.hypot(c1.x - c0.x, c1.z - c0.z),
+    went = Math.hypot(s1.x - s0.x, s1.z - s0.z);
   console.log(`ride: car moved ${moved.toFixed(2)} player ${went.toFixed(2)} perch ${s1.perch} up ${s1.up.toFixed(2)}`);
-  check(moved > 5 && Math.abs(moved - went) < 0.6 && s1.perch && s1.up > 1.2, `carried along on the moving roof (car ${moved.toFixed(1)} m, player ${went.toFixed(1)} m)`);
+  check(
+    moved > 5 && Math.abs(moved - went) < 0.6 && s1.perch && s1.up > 1.2,
+    `carried along on the moving roof (car ${moved.toFixed(1)} m, player ${went.toFixed(1)} m)`,
+  );
   // slam the brakes
-  await A.evaluate(() => { window.__ride.brake = true; });
+  await A.evaluate(() => {
+    window.__ride.brake = true;
+  });
   await A.waitForTimeout(2500);
   let r = await stopRec();
   let q = await pstate();
@@ -58,7 +83,13 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await A.waitForTimeout(4000);
 
   // hard turn at speed
-  await A.evaluate((L) => { const q = window.__carQ; q.x = L.x; q.z = L.z; q.yaw = -Math.PI / 2; window.__ride = { v: 0, t: 0, brake: false, turn: 0, vmax: 6 }; }, lane);
+  await A.evaluate((L) => {
+    const q = window.__carQ;
+    q.x = L.x;
+    q.z = L.z;
+    q.yaw = -Math.PI / 2;
+    window.__ride = { v: 0, t: 0, brake: false, turn: 0, vmax: 6 };
+  }, lane);
   await putOn(lane.x, lane.z, top);
   await setTick(`const q = window.__carQ, R = window.__ride; R.t += dt;
     R.v = Math.min(R.vmax, R.v + 3 * dt); if (R.t > 2.2) R.turn = 2.2;
@@ -74,9 +105,20 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   await A.waitForTimeout(4000);
 
   // 5. knocked down on the (parked) roof: lie there; shoved off it: a fall from the top
-  await A.evaluate((L) => { const q = window.__carQ; q.x = L.x; q.z = L.z; q.yaw = -Math.PI / 2; }, lane);
+  await A.evaluate((L) => {
+    const q = window.__carQ;
+    q.x = L.x;
+    q.z = L.z;
+    q.yaw = -Math.PI / 2;
+  }, lane);
   await putOn(lane.x, lane.z, top);
-  await A.evaluate(() => { const p = window.__levi.state.player; p.mode = "crashed"; p.crashT = 3.5; p.fall = null; p.vx = p.vz = 0; });
+  await A.evaluate(() => {
+    const p = window.__levi.state.player;
+    p.mode = "crashed";
+    p.crashT = 3.5;
+    p.fall = null;
+    p.vx = p.vz = 0;
+  });
   await A.waitForTimeout(900);
   q = await pstate();
   console.log(`down on the roof: ${q.mode} up ${q.up.toFixed(2)}`);
@@ -85,9 +127,19 @@ if (check(!!car, `a sim vehicle to ride (${car?.kind})`)) {
   q = await pstate();
   check(q.mode === "walk" && q.up > 1.2 && q.perch, `gets up on the roof (${q.mode}, up ${q.up.toFixed(2)})`);
   await rec();
-  await A.evaluate(() => { const p = window.__levi.state.player; p.mode = "crashed"; p.crashT = 5; p.fall = null; p.vx = 0; p.vz = 7; });
+  await A.evaluate(() => {
+    const p = window.__levi.state.player;
+    p.mode = "crashed";
+    p.crashT = 5;
+    p.fall = null;
+    p.vx = 0;
+    p.vz = 7;
+  });
   const ys = [];
-  for (let i = 0; i < 8; i++) { ys.push((await pstate()).up.toFixed(2)); await A.waitForTimeout(60); }
+  for (let i = 0; i < 8; i++) {
+    ys.push((await pstate()).up.toFixed(2));
+    await A.waitForTimeout(60);
+  }
   await A.waitForTimeout(800);
   r = await stopRec();
   q = await pstate();

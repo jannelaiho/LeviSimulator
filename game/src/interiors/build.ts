@@ -52,19 +52,28 @@ const WALL_T = 0.12;
 export const shade = (c: string, k: number) => "#" + new THREE.Color(c).multiplyScalar(k).getHexString();
 
 let sharedMats: Record<MatClass, THREE.Material> | null = null;
-export function mats(): Record<MatClass, THREE.Material> { // (clubs) exported for clubProps.ts
+export function mats(): Record<MatClass, THREE.Material> {
+  // (clubs) exported for clubProps.ts
   if (!sharedMats) {
     sharedMats = {
       solid: new THREE.MeshLambertMaterial({ vertexColors: true }),
       glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
       glass: new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.35, depthWrite: false }),
-      additive: new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
+      additive: new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
     };
   }
   return sharedMats;
 }
 
-export interface Ctx { // (clubs) exported for clubProps.ts
+export interface Ctx {
+  // (clubs) exported for clubProps.ts
   b: GeoBag;
   root: THREE.Group;
   anims: Animator[];
@@ -76,11 +85,26 @@ export interface Ctx { // (clubs) exported for clubProps.ts
 }
 
 /** Textured plane facing the prop's yaw (front = local -z). */
-export function plane(c: Ctx, map: THREE.Texture, x: number, y: number, z: number, yaw: number, w: number, h: number, opts: { transparent?: boolean; additive?: boolean; lit?: boolean } = {}): THREE.Mesh {
+export function plane(
+  c: Ctx,
+  map: THREE.Texture,
+  x: number,
+  y: number,
+  z: number,
+  yaw: number,
+  w: number,
+  h: number,
+  opts: { transparent?: boolean; additive?: boolean; lit?: boolean } = {},
+): THREE.Mesh {
   const g = new THREE.PlaneGeometry(w, h);
   const m = opts.lit
     ? new THREE.MeshLambertMaterial({ map, transparent: !!opts.transparent })
-    : new THREE.MeshBasicMaterial({ map, transparent: !!opts.transparent || !!opts.additive, depthWrite: !opts.additive && !opts.transparent, blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+    : new THREE.MeshBasicMaterial({
+        map,
+        transparent: !!opts.transparent || !!opts.additive,
+        depthWrite: !opts.additive && !opts.transparent,
+        blending: opts.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      });
   const mesh = new THREE.Mesh(g, m);
   mesh.position.set(x, y, z);
   mesh.rotation.y = yaw + Math.PI;
@@ -91,9 +115,11 @@ export function plane(c: Ctx, map: THREE.Texture, x: number, y: number, z: numbe
   return mesh;
 }
 /** World position of a local offset in a prop frame. */
-export function wpos(p: Prop, lx: number, lz: number): [number, number] { // (clubs) exported
+export function wpos(p: Prop, lx: number, lz: number): [number, number] {
+  // (clubs) exported
   const yaw = p.yaw ?? 0;
-  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw);
   return [p.x + lx * c + lz * s, p.z - lx * s + lz * c];
 }
 
@@ -108,24 +134,34 @@ function shell(c: Ctx, rm: Room): void {
   // floor
   if (rm.outdoor) {
     b.box(cx, -0.3, cz, w + 30, 0.3, d + 30, rm.floor);
-    for (let i = 0; i < 26; i++) b.sphere(x0 - 8 + c.r.next() * (w + 16), -0.05, z0 - 8 + c.r.next() * (d + 16), 0.6 + c.r.next() * 1.4, "#f4f8ff", 7, "solid", 0.25);
+    for (let i = 0; i < 26; i++)
+      b.sphere(x0 - 8 + c.r.next() * (w + 16), -0.05, z0 - 8 + c.r.next() * (d + 16), 0.6 + c.r.next() * 1.4, "#f4f8ff", 7, "solid", 0.25);
     return;
   }
   b.box(cx, -0.12, cz, w + WALL_T * 2, 0.12, d + WALL_T * 2, shade(rm.floor, 0.8));
-  if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") { // (venues) Grilli: fast-food / kiosk tiles
+  if (rm.floor === "#cfd6d8" || rm.name === "Toilets" || rm.name === "Kitchen" || rm.name === "Shop" || rm.name === "Grilli") {
+    // (venues) Grilli: fast-food / kiosk tiles
     // tiles
     const t = rm.name === "Shop" ? 1.0 : 0.5;
     for (let x = x0; x < x1 - 1e-3; x += t)
       for (let z = z0; z < z1 - 1e-3; z += t) {
         const odd = (Math.round((x - x0) / t) + Math.round((z - z0) / t)) & 1;
-        b.box(x + Math.min(t, x1 - x) / 2, -0.01, z + Math.min(t, z1 - z) / 2, Math.min(t, x1 - x) - 0.015, 0.012, Math.min(t, z1 - z) - 0.015, odd ? shade(rm.floor, 0.9) : rm.floor);
+        b.box(
+          x + Math.min(t, x1 - x) / 2,
+          -0.01,
+          z + Math.min(t, z1 - z) / 2,
+          Math.min(t, x1 - x) - 0.015,
+          0.012,
+          Math.min(t, z1 - z) - 0.015,
+          odd ? shade(rm.floor, 0.9) : rm.floor,
+        );
       }
   } else if (rm.name !== "Club") {
     // planks along z
     const pw = 0.22;
     let i = 0;
     for (let x = x0; x < x1 - 1e-3; x += pw, i++) {
-      const k = 0.88 + ((i * 7919) % 13) / 13 * 0.24;
+      const k = 0.88 + (((i * 7919) % 13) / 13) * 0.24;
       b.box(x + Math.min(pw, x1 - x) / 2, -0.01, cz, Math.min(pw, x1 - x) - 0.012, 0.012, d, shade(rm.floor, k));
     }
   } else b.box(cx, -0.01, cz, w, 0.012, d, rm.floor);
@@ -142,13 +178,19 @@ function shell(c: Ctx, rm: Room): void {
   ];
   for (const e of edges) {
     const ops = c.lay.openings
-      .filter((o) => o.axis === e.axis && Math.abs((e.axis === "x" ? o.z : o.x) - e.at) < 0.05 && (e.axis === "x" ? o.x : o.z) > e.a && (e.axis === "x" ? o.x : o.z) < e.bnd)
+      .filter(
+        (o) =>
+          o.axis === e.axis &&
+          Math.abs((e.axis === "x" ? o.z : o.x) - e.at) < 0.05 &&
+          (e.axis === "x" ? o.x : o.z) > e.a &&
+          (e.axis === "x" ? o.x : o.z) < e.bnd,
+      )
       .sort((p, q) => (e.axis === "x" ? p.x - q.x : p.z - q.z));
     const seg = (s0: number, s1: number, y0: number, y1: number, decor: boolean) => {
       if (s1 - s0 < 1e-3 || y1 - y0 < 1e-3) return;
       const m = (s0 + s1) / 2;
       const L = s1 - s0;
-      const off = e.at + e.out * WALL_T / 2;
+      const off = e.at + (e.out * WALL_T) / 2;
       if (e.axis === "x") b.box(m, y0, off, L, y1 - y0, WALL_T, rm.wall);
       else b.box(off, y0, m, WALL_T, y1 - y0, L, rm.wall);
       if (!decor) return;
@@ -184,7 +226,7 @@ function shell(c: Ctx, rm: Room): void {
       // frame
       const fr = rm.logs ? shade(rm.wall, 0.55) : "#5a4a3a";
       const fd = WALL_T + 0.06;
-      const off = e.at + e.out * WALL_T / 2;
+      const off = e.at + (e.out * WALL_T) / 2;
       const post = (s: number) => (e.axis === "x" ? b.box(s, o.y0, off, 0.08, o.y1 - o.y0, fd, fr) : b.box(off, o.y0, s, fd, o.y1 - o.y0, 0.08, fr));
       post(g0 + 0.04);
       post(g1 - 0.04);
@@ -195,7 +237,8 @@ function shell(c: Ctx, rm: Room): void {
         else b.box(off, o.y0 - 0.05, oc, fd + 0.2, 0.06, o.w + 0.1, fr);
       }
       // door leaf (only once: from the room the door's normal points into)
-      if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) { // (saunaseat) swing doors: swingDoors()
+      if (o.walk && o.color && !o.swing && rm === roomOwning(c.lay, o)) {
+        // (saunaseat) swing doors: swingDoors()
         if (o.exit) {
           // closed double door with frosty windows
           for (const s of [-1, 1]) {
@@ -248,7 +291,7 @@ function swingDoors(c: Ctx): SwingDoor[] {
     }
     const base = pivot.rotation.y;
     c.root.add(pivot);
-    out.push({ x: o.x, z: o.z, axis: o.axis, pivot, full: base - o.swing * Math.PI / 2, open: 0, held: 0, nagT: 0 });
+    out.push({ x: o.x, z: o.z, axis: o.axis, pivot, full: base - (o.swing * Math.PI) / 2, open: 0, held: 0, nagT: 0 });
     pivot.userData.base = base;
   }
   return out;
@@ -265,7 +308,13 @@ const BRIGHT = ["#e8412c", "#ff7a1a", "#ffd23a", "#2fb3e8", "#1d5fd6", "#3ac46a"
 
 function chairGeo(b: GeoBag, color: string, fur: boolean, arm = false): void {
   const leg = shade(color, 0.7);
-  for (const [lx, lz] of [[-0.19, -0.19], [0.19, -0.19], [-0.19, 0.19], [0.19, 0.19]]) b.box(lx, 0, lz, 0.045, 0.45, 0.045, leg);
+  for (const [lx, lz] of [
+    [-0.19, -0.19],
+    [0.19, -0.19],
+    [-0.19, 0.19],
+    [0.19, 0.19],
+  ])
+    b.box(lx, 0, lz, 0.045, 0.45, 0.045, leg);
   b.box(0, 0.43, 0, 0.46, 0.05, 0.46, color);
   b.box(0, 0.45, 0.21, 0.46, 0.5, 0.05, color);
   if (arm) for (const s of [-1, 1]) b.box(s * 0.24, 0.45, 0, 0.06, 0.22, 0.44, color);
@@ -296,7 +345,9 @@ const PROPS: Record<string, PropFn> = {
   },
   drumKit(c, p) {
     const b = c.b;
-    const red = "#b01828", chrome = "#a8acb4", brass = "#d8b040";
+    const red = "#b01828",
+      chrome = "#a8acb4",
+      brass = "#d8b040";
     b.push(p.x, p.y ?? 0, p.z, p.yaw ?? 0);
     b.box(0, 0, 0.3, 2.2, 0.06, 2.0, "#2a2a30"); // riser carpet
     b.cyl(0, 0.36, -0.22, 0.34, 0.45, red, 16, "solid", 1, Math.PI / 2);
@@ -305,7 +356,11 @@ const PROPS: Record<string, PropFn> = {
     b.cyl(0.4, 0.06, 0.5, 0.015, 0.55, chrome, 5);
     b.cyl(0.4, 0.6, 0.5, 0.17, 0.13, "#e8e8e8", 12);
     b.cyl(-0.5, 0.06, 0.45, 0.2, 0.5, red, 14);
-    for (const [cx, cz, ch] of [[0.7, 0.05, 1.2], [-0.65, -0.05, 1.3], [0.55, 0.6, 0.9]] as const) {
+    for (const [cx, cz, ch] of [
+      [0.7, 0.05, 1.2],
+      [-0.65, -0.05, 1.3],
+      [0.55, 0.6, 0.9],
+    ] as const) {
       b.cyl(cx, 0.06, cz, 0.015, ch, chrome, 5);
       b.cyl(cx, ch + 0.06, cz, 0.24, 0.012, brass, 14, "solid", 0.2);
     }
@@ -345,7 +400,9 @@ const PROPS: Record<string, PropFn> = {
   },
   counter(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, d = p.d ?? 0.7, h = p.h ?? 1.1;
+    const w = p.w ?? 3,
+      d = p.d ?? 0.7,
+      h = p.h ?? 1.1;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, -0.05, w, h - 0.06, d - 0.1, p.c ?? "#6a3f22");
     // vertical boards on the customer side
@@ -389,12 +446,14 @@ const PROPS: Record<string, PropFn> = {
     b.pop();
   },
   sign(c, p) {
-    const w = p.w ?? 1.5, h = p.h ?? 0.4;
+    const w = p.w ?? 1.5,
+      h = p.h ?? 0.4;
     const [x, z] = wpos(p, 0, 0);
     plane(c, signTexture(p.s ?? "", p.c ?? "#fff", p.c2 ?? "#222", w / h), x, p.y ?? 2, z, p.yaw ?? 0, w, h);
   },
   neon(c, p) {
-    const w = p.w ?? 1.5, h = p.h ?? 0.4;
+    const w = p.w ?? 1.5,
+      h = p.h ?? 0.4;
     const [x, z] = wpos(p, 0, -0.02);
     plane(c, signTexture(p.s ?? "", p.c ?? "#ff3fa4", "", w / h, true), x, p.y ?? 2.5, z, p.yaw ?? 0, w, h, { additive: true });
   },
@@ -414,7 +473,9 @@ const PROPS: Record<string, PropFn> = {
   },
   stage(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, d = p.d ?? 2.5, h = p.h ?? 0.35;
+    const w = p.w ?? 3,
+      d = p.d ?? 2.5,
+      h = p.h ?? 0.35;
     b.box(p.x, 0, p.z, w, h, d, "#2a1a12");
     for (let x = -w / 2 + 0.12; x < w / 2; x += 0.24) b.box(p.x + x, h, p.z, 0.22, 0.01, d - 0.02, x % 0.48 < 0.24 ? "#3a2618" : "#33200f");
     b.box(p.x, h - 0.05, p.z + d / 2, w, 0.04, 0.02, "#ffd27a", "glow");
@@ -437,7 +498,8 @@ const PROPS: Record<string, PropFn> = {
   },
   rug(c, p) {
     const b = c.b;
-    const w = p.w ?? 2, d = p.d ?? 1.5;
+    const w = p.w ?? 2,
+      d = p.d ?? 1.5;
     b.box(p.x, 0, p.z, w, 0.015, d, p.c ?? "#7a2a22");
     b.box(p.x, 0.001, p.z, w - 0.3, 0.016, d - 0.3, p.c2 ?? "#e8c27a");
     b.box(p.x, 0.002, p.z, w - 0.5, 0.017, d - 0.5, p.c ?? "#7a2a22");
@@ -520,8 +582,15 @@ const PROPS: Record<string, PropFn> = {
   },
   table(c, p) {
     const b = c.b;
-    const w = p.w ?? 0.9, d = p.d ?? 0.9;
-    for (const [lx, lz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) b.box(p.x + lx * (w / 2 - 0.06), 0, p.z + lz * (d / 2 - 0.06), 0.06, 0.72, 0.06, shade(p.c ?? "#7a5230", 0.7));
+    const w = p.w ?? 0.9,
+      d = p.d ?? 0.9;
+    for (const [lx, lz] of [
+      [-1, -1],
+      [1, -1],
+      [-1, 1],
+      [1, 1],
+    ])
+      b.box(p.x + lx * (w / 2 - 0.06), 0, p.z + lz * (d / 2 - 0.06), 0.06, 0.72, 0.06, shade(p.c ?? "#7a5230", 0.7));
     b.box(p.x, 0.72, p.z, w, 0.05, d, p.c ?? "#7a5230");
     PROPS.tableTop(c, p);
   },
@@ -548,7 +617,8 @@ const PROPS: Record<string, PropFn> = {
     c.b.pop();
   },
   tv(c, p) {
-    const w = p.w ?? 1.4, h = p.h ?? 0.8;
+    const w = p.w ?? 1.4,
+      h = p.h ?? 0.8;
     c.b.push(p.x, p.y ?? 2, p.z, p.yaw);
     c.b.box(0, -h / 2 - 0.04, 0.02, w + 0.08, h + 0.08, 0.06, "#111");
     c.b.pop();
@@ -573,7 +643,9 @@ const PROPS: Record<string, PropFn> = {
   },
   stringLights(c, p) {
     const b = c.b;
-    const w = p.w ?? 10, d = p.d ?? 8, y = p.y ?? 3;
+    const w = p.w ?? 10,
+      d = p.d ?? 8,
+      y = p.y ?? 3;
     const n = p.n ?? 4;
     const cols = [p.c ?? "#ffd27a", "#ff8a5a", "#ffe8a0"];
     for (let k = 0; k < n; k++) {
@@ -590,7 +662,9 @@ const PROPS: Record<string, PropFn> = {
   },
   window(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.2, h = p.h ?? 1.2, y = p.y ?? 1;
+    const w = p.w ?? 1.2,
+      h = p.h ?? 1.2,
+      y = p.y ?? 1;
     b.push(p.x, y, p.z, p.yaw);
     b.box(0, -0.06, -0.06, w + 0.2, 0.06, 0.16, "#e8e0d0"); // sill
     b.box(0, -0.02, -0.02, w + 0.12, 0.06, 0.05, "#5a3a22");
@@ -638,7 +712,8 @@ const PROPS: Record<string, PropFn> = {
     c.b.pop();
   },
   ledFloor(c, p) {
-    const w = Math.round(p.w ?? 6), d = Math.round(p.d ?? 5);
+    const w = Math.round(p.w ?? 6),
+      d = Math.round(p.d ?? 5);
     const g = new THREE.BoxGeometry(0.94, 0.04, 0.94);
     const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
     const im = new THREE.InstancedMesh(g, m, w * d);
@@ -663,14 +738,14 @@ const PROPS: Record<string, PropFn> = {
           let hue: number, l: number;
           if (mode === 0) {
             hue = ((a + k) * 0.08 + t * 0.15) % 1;
-            l = 0.15 + 0.4 * beat * (((a + k + Math.floor(bar)) & 1) ? 1 : 0.3);
+            l = 0.15 + 0.4 * beat * ((a + k + Math.floor(bar)) & 1 ? 1 : 0.3);
           } else if (mode === 1) {
             const rr = Math.hypot(a - w / 2 + 0.5, k - d / 2 + 0.5);
             hue = (rr * 0.1 + t * 0.2) % 1;
             l = 0.1 + 0.45 * Math.max(0, Math.sin(rr * 1.5 - t * 6));
           } else {
             hue = (Math.floor(bar) * 0.27 + a * 0.05) % 1;
-            l = 0.12 + 0.45 * (((a * 7 + k * 13 + Math.floor(t * 4)) % 5) === 0 ? 1 : 0.15) + 0.2 * beat;
+            l = 0.12 + 0.45 * ((a * 7 + k * 13 + Math.floor(t * 4)) % 5 === 0 ? 1 : 0.15) + 0.2 * beat;
           }
           im.setColorAt(j++, col.setHSL(hue, 1, l));
         }
@@ -712,13 +787,14 @@ const PROPS: Record<string, PropFn> = {
       groups.forEach((g, i) => {
         g.rotation.x = Math.sin(t * (0.7 + i * 0.13) + i) * 0.6;
         g.rotation.z = Math.cos(t * (0.9 + i * 0.11) + i * 2) * 0.6;
-        g.visible = ((Math.floor(t * 2) + i) % 4 !== 0) || beat > 0.5;
+        g.visible = (Math.floor(t * 2) + i) % 4 !== 0 || beat > 0.5;
       });
     });
   },
   djBooth(c, p) {
     const b = c.b;
-    const w = p.w ?? 5, d = p.d ?? 2.2;
+    const w = p.w ?? 5,
+      d = p.d ?? 2.2;
     b.box(p.x, 0, p.z, w, 0.5, d, "#141418");
     b.box(p.x, 0.5, p.z + d / 2 - 0.35, 2.6, 0.95, 0.6, "#1c1c22");
     b.box(p.x, 1.45, p.z + d / 2 - 0.35, 2.7, 0.05, 0.7, "#2a2a30");
@@ -732,17 +808,21 @@ const PROPS: Record<string, PropFn> = {
   },
   ledWall(c, p) {
     const lw = new LedWall();
-    const w = p.w ?? 6, h = p.h ?? 2.5;
+    const w = p.w ?? 6,
+      h = p.h ?? 2.5;
     plane(c, lw.texture, p.x, (p.y ?? 1) + h / 2, p.z, Math.PI, w, h);
     c.anims.push(({ dt, beat }) => lw.update(dt, beat));
   },
   vipArea(c, p) {
     const b = c.b;
-    const w = p.w ?? 4, d = p.d ?? 4, h = p.h ?? 0.3;
+    const w = p.w ?? 4,
+      d = p.d ?? 4,
+      h = p.h ?? 0.3;
     b.box(p.x, 0, p.z, w, h, d, "#2a0a18");
     b.box(p.x, h, p.z, w - 0.1, 0.01, d - 0.1, "#5a0a2a");
     // rope posts along the west and south edges
-    const x0 = p.x - w / 2, z1 = p.z + d / 2;
+    const x0 = p.x - w / 2,
+      z1 = p.z + d / 2;
     const posts: [number, number][] = [];
     for (let z = p.z - d / 2 + 0.4; z <= z1; z += 1.2) posts.push([x0 - 0.15, z]);
     for (let x = x0 + 1.0; x <= p.x + w / 2 - 0.3; x += 1.2) posts.push([x, z1 + 0.15]);
@@ -823,14 +903,18 @@ const PROPS: Record<string, PropFn> = {
     const lines: [string, string][] = styleMenu(style)
       .filter((e) => e.kind === "item")
       .map((e) => [ITEMS[e.id as keyof typeof ITEMS].name.replace(/ \(.*\)$/, ""), `€${e.price}`]);
-    const w = p.w ?? 2, h = p.h ?? 1;
+    const w = p.w ?? 2,
+      h = p.h ?? 1;
     const lit = p.c2 === "lit"; // fast-food lightbox
     c.b.push(p.x, p.y ?? 1.8, p.z, p.yaw);
     c.b.box(0, -0.05, 0.02, w + 0.1, h + 0.1, 0.04, lit ? "#1a1a1a" : "#5a3a22");
     if (lit) c.b.box(0, h + 0.05, -0.01, w + 0.1, 0.03, 0.03, p.c ?? "#ffd23a", "glow");
     c.b.pop();
     const [x, z] = wpos(p, 0, -0.01);
-    const title = (style.startsWith("club:") ? CLUB_COPY[style.slice(5) as ClubConcept]?.board : undefined) ?? (STYLE_COPY as Record<string, { board: string }>)[style]?.board ?? (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // (clubs) club boards
+    const title =
+      (style.startsWith("club:") ? CLUB_COPY[style.slice(5) as ClubConcept]?.board : undefined) ??
+      (STYLE_COPY as Record<string, { board: string }>)[style]?.board ??
+      (style === "cafe" ? "KAHVILA · CAFÉ" : "MENU · RUOKALISTA"); // (clubs) club boards
     plane(c, menuTexture(title, lines), x, (p.y ?? 1.8) + h / 2, z, p.yaw ?? 0, w, h);
   },
   pastryCase(c, p) {
@@ -896,8 +980,7 @@ const PROPS: Record<string, PropFn> = {
     const steel = p.s === "sauna" ? "#b07a40" : "#a8aeb4";
     b.box(0, 0, 0.02, 1.3, 2.3, 0.04, "#5a5e64");
     if (p.s === "sauna") b.box(0, 0.02, -0.01, 0.8, 2.0, 0.04, steel);
-    else
-      for (const s of [-1, 1]) b.box(s * 0.28, 0.02, -0.01, 0.54, 2.1, 0.04, steel);
+    else for (const s of [-1, 1]) b.box(s * 0.28, 0.02, -0.01, 0.54, 2.1, 0.04, steel);
     if (p.s !== "sauna" && p.s !== "room") {
       b.box(0.75, 1.1, -0.01, 0.1, 0.25, 0.03, "#333");
       b.box(0.75, 1.17, -0.03, 0.04, 0.04, 0.02, p.s === "broken" ? "#ff3030" : "#ffd23a", "glow");
@@ -942,7 +1025,8 @@ const PROPS: Record<string, PropFn> = {
   },
   bed(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.6, d = p.d ?? 2.1;
+    const w = p.w ?? 1.6,
+      d = p.d ?? 2.1;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w, 0.35, d, "#6a4428");
     b.box(0, 0.35, 0.02, w - 0.06, 0.18, d - 0.08, "#f4f2ee");
@@ -1047,7 +1131,8 @@ const PROPS: Record<string, PropFn> = {
   },
   lauteet(c, p) {
     const b = c.b;
-    const w = p.w ?? 4, d = p.d ?? 2;
+    const w = p.w ?? 4,
+      d = p.d ?? 2;
     const wood = "#d8a868";
     // upper bench (north half), lower bench + step (south half)
     b.box(p.x, 0, p.z - d / 4, w, 0.9, d / 2, shade(wood, 0.7));
@@ -1061,7 +1146,15 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0, p.z, 0.65, 0.75, 0.65, "#2a2a2c");
     b.box(p.x, 0.15, p.z - 0.33, 0.3, 0.2, 0.02, "#ff6a1a", "glow");
     b.box(p.x, 0.75, p.z, 0.75, 0.25, 0.75, "#3a3a3c");
-    for (let i = 0; i < 40; i++) b.sphere(p.x + c.r.range(-0.3, 0.3), 0.9 + c.r.range(0, 0.25), p.z + c.r.range(-0.3, 0.3), 0.07 + c.r.next() * 0.04, c.r.pick(["#5a5a5a", "#6e6a66", "#4a4846", "#7a7470"]), 5);
+    for (let i = 0; i < 40; i++)
+      b.sphere(
+        p.x + c.r.range(-0.3, 0.3),
+        0.9 + c.r.range(0, 0.25),
+        p.z + c.r.range(-0.3, 0.3),
+        0.07 + c.r.next() * 0.04,
+        c.r.pick(["#5a5a5a", "#6e6a66", "#4a4846", "#7a7470"]),
+        5,
+      );
     b.box(p.x, 0, p.z + 0.5, 0.9, 1.0, 0.05, "#3a3a3c"); // rail
   },
   bucket(c, p) {
@@ -1072,12 +1165,14 @@ const PROPS: Record<string, PropFn> = {
   },
   deck(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, d = p.d ?? 2;
+    const w = p.w ?? 3,
+      d = p.d ?? 2;
     for (let x = -w / 2; x < w / 2; x += 0.16) b.box(p.x + x + 0.07, 0, p.z, 0.14, 0.06, d, "#7a5a3a");
   },
   iceHole(c, p) {
     const b = c.b;
-    const w = p.w ?? 2, d = p.d ?? 1.4;
+    const w = p.w ?? 2,
+      d = p.d ?? 1.4;
     b.geo(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 20), p.x, 0.0, p.z, "#12303f", "solid", 0, w, 1, d); // open water (dark, faintly blue-green, not a black void)
     b.geo(new THREE.TorusGeometry(0.5, 0.08, 4, 20), p.x, 0.02, p.z, "#e8f4ff", "solid", 0, w + 0.05, d + 0.05, 1, Math.PI / 2);
     // ice blocks around
@@ -1092,8 +1187,12 @@ const PROPS: Record<string, PropFn> = {
   },
   fence(c, p) {
     const b = c.b;
-    const w = p.w ?? 10, d = p.d ?? 8;
-    const x0 = p.x - w / 2 - 0.3, x1 = p.x + w / 2, z0 = p.z - d / 2 - 0.3, z1 = p.z + d / 2 + 0.3;
+    const w = p.w ?? 10,
+      d = p.d ?? 8;
+    const x0 = p.x - w / 2 - 0.3,
+      x1 = p.x + w / 2,
+      z0 = p.z - d / 2 - 0.3,
+      z1 = p.z + d / 2 + 0.3;
     const run = (ax: number, az: number, bx: number, bz: number) => {
       const L = Math.hypot(bx - ax, bz - az);
       const n = Math.ceil(L / 0.22);
@@ -1122,7 +1221,8 @@ const PROPS: Record<string, PropFn> = {
     const h = p.h ?? 7;
     b.cyl(p.x, -0.1, p.z, 0.12, h, "#e8e4dc", 7, "solid", 0.4);
     for (let y = 0.5; y < h * 0.8; y += 0.45) b.box(p.x, y, p.z, 0.2, 0.05, 0.2, "#222", "solid", 0, y * 3);
-    for (let i = 0; i < 5; i++) b.sphere(p.x + c.r.range(-0.8, 0.8), h * (0.6 + c.r.next() * 0.35), p.z + c.r.range(-0.8, 0.8), 0.6, "#3a3028", 5, "solid", 1.4);
+    for (let i = 0; i < 5; i++)
+      b.sphere(p.x + c.r.range(-0.8, 0.8), h * (0.6 + c.r.next() * 0.35), p.z + c.r.range(-0.8, 0.8), 0.6, "#3a3028", 5, "solid", 1.4);
   },
   spruce(c, p) {
     const b = c.b;
@@ -1167,7 +1267,8 @@ const PROPS: Record<string, PropFn> = {
   },
   skiRack(c, p) {
     const b = c.b;
-    const w = p.w ?? 5, n = p.n ?? 16;
+    const w = p.w ?? 5,
+      n = p.n ?? 16;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0.1, w, 0.15, 0.4, "#555");
     b.box(0, 1.5, 0.15, w, 0.06, 0.2, "#555");
@@ -1183,7 +1284,8 @@ const PROPS: Record<string, PropFn> = {
   },
   boardRack(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, n = p.n ?? 8;
+    const w = p.w ?? 3,
+      n = p.n ?? 8;
     b.push(p.x, 0, p.z, p.yaw);
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + 0.2 + (i / (n - 1)) * (w - 0.4);
@@ -1224,7 +1326,9 @@ const PROPS: Record<string, PropFn> = {
   },
   tubeLights(c, p) {
     const b = c.b;
-    const w = p.w ?? 8, d = p.d ?? 6, n = p.n ?? 3;
+    const w = p.w ?? 8,
+      d = p.d ?? 6,
+      n = p.n ?? 3;
     for (let i = 0; i < n; i++) {
       const z = p.z - d / 2 + ((i + 0.5) / n) * d;
       for (let x = -w / 2 + 1; x < w / 2; x += 2.4) b.box(p.x + x, (p.y ?? 3) - 0.08, z, 1.8, 0.05, 0.15, "#f4fff8", "glow");
@@ -1284,11 +1388,18 @@ const PROPS: Record<string, PropFn> = {
     b.box(p.x, 0.35, p.z, 0.5, 0.45, 0.8, "#9aa0a6", "glass");
     b.box(p.x, 0.15, p.z, 0.5, 0.03, 0.8, "#9aa0a6");
     b.box(p.x, 0.9, p.z + 0.45, 0.5, 0.04, 0.04, "#d12a2a");
-    for (const [x, z] of [[-0.2, -0.35], [0.2, -0.35], [-0.2, 0.35], [0.2, 0.35]]) b.cyl(p.x + x, 0, p.z + z, 0.05, 0.08, "#222", 6);
+    for (const [x, z] of [
+      [-0.2, -0.35],
+      [0.2, -0.35],
+      [-0.2, 0.35],
+      [0.2, 0.35],
+    ])
+      b.cyl(p.x + x, 0, p.z + z, 0.05, 0.08, "#222", 6);
   },
   partyTable(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.8, d = p.d ?? 0.8;
+    const w = p.w ?? 1.8,
+      d = p.d ?? 0.8;
     b.box(p.x, 0, p.z, w - 0.1, 0.72, d - 0.1, "#5a3a22");
     b.box(p.x, 0.72, p.z, w, 0.05, d, "#7a5232");
     for (let i = 0; i < 14; i++) {
@@ -1337,13 +1448,14 @@ const PROPS: Record<string, PropFn> = {
   },
 };
 
-
 // ------------------------------------------------------------------ (venues) props for the establishment styles
 const VENUE_PROPS: Record<string, PropFn> = {
   /** beer-hall table (length w along local x) */
   longTable(c, p) {
     const b = c.b;
-    const w = p.w ?? 2.4, d = p.d ?? 0.8, col = p.c ?? "#7a5230";
+    const w = p.w ?? 2.4,
+      d = p.d ?? 0.8,
+      col = p.c ?? "#7a5230";
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0.72, 0, w, 0.05, d, col);
     for (const s of [-1, 1]) {
@@ -1361,7 +1473,9 @@ const VENUE_PROPS: Record<string, PropFn> = {
   /** high-backed wooden booth: table in the middle, benches on local ±z */
   booth(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.2, wood = p.c ?? "#4e3220", cush = p.c2 ?? "#2a1a10";
+    const w = p.w ?? 1.2,
+      wood = p.c ?? "#4e3220",
+      cush = p.c2 ?? "#2a1a10";
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0.72, 0, w - 0.1, 0.05, 0.7, shade(wood, 1.15));
     b.box(0, 0, 0, 0.12, 0.72, 0.12, shade(wood, 0.6));
@@ -1376,7 +1490,8 @@ const VENUE_PROPS: Record<string, PropFn> = {
   /** ski boots on the floor along a wall + a helmet / goggles shelf above (front = local -z) */
   bootRow(c, p) {
     const b = c.b;
-    const w = p.w ?? 2, n = p.n ?? 5;
+    const w = p.w ?? 2,
+      n = p.n ?? 5;
     b.push(p.x, 0, p.z, p.yaw);
     for (let i = 0; i < n; i++) {
       const x = -w / 2 + (i + 0.5) * (w / n);
@@ -1405,7 +1520,8 @@ const VENUE_PROPS: Record<string, PropFn> = {
   /** karaoke lyric screen: dark frame with a blue glow edge (text: a "sign" plane on top) */
   lyricScreen(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, h = p.h ?? 1.5;
+    const w = p.w ?? 3,
+      h = p.h ?? 1.5;
     b.push(p.x, p.y ?? 1.2, p.z, p.yaw);
     b.box(0, 0, 0.02, w + 0.16, h + 0.16, 0.06, "#0a0a10");
     b.box(0, -0.04, 0.0, w + 0.24, 0.04, 0.04, "#2fd6ff", "glow");
@@ -1423,7 +1539,8 @@ const VENUE_PROPS: Record<string, PropFn> = {
   /** truss with stage cans */
   stageLights(c, p) {
     const b = c.b;
-    const w = p.w ?? 4, y = p.y ?? 3.4;
+    const w = p.w ?? 4,
+      y = p.y ?? 3.4;
     b.box(p.x, y - 0.12, p.z, w, 0.1, 0.1, "#333");
     const cols = ["#ff3fa4", "#2fd6ff", "#ffd23a", "#9a4bff", "#36ff7a"];
     for (let i = 0; i < 5; i++) {
@@ -1523,7 +1640,8 @@ Object.assign(VENUE_PROPS, {
     b.box(0, 0.7, 0, 1.7, 0.08, 0.7, "#d8c8a0");
     b.box(0, 0.78, 0, 1.7, 0.85, 0.7, "#3a8ac8", "glass");
     for (let i = 0; i < 3; i++) {
-      const x = -0.55 + i * 0.55, z = (i % 2 ? 0.12 : -0.1);
+      const x = -0.55 + i * 0.55,
+        z = i % 2 ? 0.12 : -0.1;
       b.sphere(x, 0.86, z, 0.14, "#c8402a", 8, "solid", 0.45);
       for (let k = -2; k <= 2; k++) if (k) b.box(x + k * 0.09, 0.8, z, 0.03, 0.03, 0.42, "#a8301e", "solid", 0, k * 0.25);
     }
@@ -1535,7 +1653,8 @@ Object.assign(VENUE_PROPS, {
   /** fishing net with cork floats on a wall (front = local -z) */
   fishNet(c: Ctx, p: Prop) {
     const b = c.b;
-    const w = p.w ?? 2, hh = 1.0;
+    const w = p.w ?? 2,
+      hh = 1.0;
     b.push(p.x, p.y ?? 1.6, p.z, p.yaw);
     for (let x = -w / 2; x <= w / 2 + 1e-3; x += 0.2) b.box(x, -hh / 2, -0.02, 0.012, hh, 0.012, "#c8b890");
     for (let y = -hh / 2; y <= hh / 2 + 1e-3; y += 0.2) b.box(0, y, -0.02, w, 0.012, 0.012, "#c8b890");
@@ -1557,7 +1676,8 @@ Object.assign(VENUE_PROPS, {
   /** split fabric curtain at the kitchen pass (p.y = top) */
   noren(c: Ctx, p: Prop) {
     const b = c.b;
-    const w = p.w ?? 2.4, top = p.y ?? 2;
+    const w = p.w ?? 2.4,
+      top = p.y ?? 2;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, top, 0, w + 0.1, 0.04, 0.04, "#3a2416");
     for (let i = 0; i < 4; i++) b.box(-w / 2 + w / 8 + (i * w) / 4, top - 0.45, 0.0, w / 4 - 0.04, 0.45, 0.01, i % 2 ? "#1a2a5a" : "#22346a");
@@ -1567,7 +1687,8 @@ Object.assign(VENUE_PROPS, {
   /** finished wooden back for a free-standing back bar (hotel lobby) */
   backPanel(c: Ctx, p: Prop) {
     const b = c.b;
-    const w = p.w ?? 2, hh = p.h ?? 2.2;
+    const w = p.w ?? 2,
+      hh = p.h ?? 2.2;
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0, w + 0.1, hh, 0.05, p.c ?? "#4a2e1a");
     for (let x = -w / 2 + 0.3; x < w / 2; x += 0.6) b.box(x, 0.15, -0.03, 0.5, hh - 0.4, 0.02, shade(p.c ?? "#4a2e1a", 1.2));
@@ -1617,10 +1738,14 @@ export function buildInterior(lay: InteriorLayout): BuiltInterior {
   // exterior roof over the building when there is an outdoor area (sauna -> avanto)
   if (lay.rooms.some((r) => r.outdoor)) {
     const ins = lay.rooms.filter((r) => !r.outdoor);
-    const x0 = Math.min(...ins.map((r) => r.x0)) - 0.4, x1 = Math.max(...ins.map((r) => r.x1)) + 0.4;
-    const z0 = Math.min(...ins.map((r) => r.z0)) - 0.4, z1 = Math.max(...ins.map((r) => r.z1)) + 0.4;
+    const x0 = Math.min(...ins.map((r) => r.x0)) - 0.4,
+      x1 = Math.max(...ins.map((r) => r.x1)) + 0.4;
+    const z0 = Math.min(...ins.map((r) => r.z0)) - 0.4,
+      z1 = Math.max(...ins.map((r) => r.z1)) + 0.4;
     const top = Math.max(...ins.map((r) => r.h)) + 0.1;
-    const cx = (x0 + x1) / 2, w = x1 - x0, d = z1 - z0;
+    const cx = (x0 + x1) / 2,
+      w = x1 - x0,
+      d = z1 - z0;
     c.b.box(cx, top, (z0 + z1) / 2, w, 0.25, d, "#3a2416");
     for (const s of [-1, 1]) c.b.box(cx + s * w * 0.25, top + 0.2 + w * 0.12, (z0 + z1) / 2, w * 0.58, 0.18, d + 0.3, "#f4f8ff", "solid", 0, 0, -s * 0.45);
   }

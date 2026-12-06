@@ -28,58 +28,67 @@ export const GIVERS: Record<GiverId, GiverDef> = {
     name: "Jonna",
     label: "Jonna (bartender)",
     outfit: "street",
-    hello: ["\"Moi! Smoke break. Ten minutes. Don't tell the boss, I am the boss.\"", "\"You again. Good. I have a job for someone with no shame.\""],
-    idle: "\"Nothing for you right now. Go drink something, you're making the place look sober.\"",
+    hello: ['"Moi! Smoke break. Ten minutes. Don\'t tell the boss, I am the boss."', '"You again. Good. I have a job for someone with no shame."'],
+    idle: '"Nothing for you right now. Go drink something, you\'re making the place look sober."',
   },
   tourist: {
     name: "Günther",
     label: "Günther (lost tourist)",
     outfit: "ski",
-    hello: ["\"Hallo! Do you speak human? Everything here is dark and everything is a hotel.\"", "\"My phone died at −20. My map died with it. Can you help?\""],
-    idle: "\"I am fine now. I have accepted the darkness. Danke.\"",
+    hello: ['"Hallo! Do you speak human? Everything here is dark and everything is a hotel."', '"My phone died at −20. My map died with it. Can you help?"'],
+    idle: '"I am fine now. I have accepted the darkness. Danke."',
   },
   teemu: {
     name: "Teemu",
     label: "Teemu (mökki host)",
     outfit: "local",
-    hello: ["\"Tervetuloa! The sauna is almost warm. Ten more minutes.\" (He has said this for two hours.)", "\"My friend! You came! Quick, I need help with a very important thing.\""],
-    idle: "\"Everything is perfect. Sauna in ten minutes.\"",
+    hello: [
+      '"Tervetuloa! The sauna is almost warm. Ten more minutes." (He has said this for two hours.)',
+      '"My friend! You came! Quick, I need help with a very important thing."',
+    ],
+    idle: '"Everything is perfect. Sauna in ten minutes."',
   },
   instructor: {
     name: "Pirjo",
     label: "Pirjo (ski instructor)",
     outfit: "ski",
-    hello: ["\"Knees bent! Oh, you're not my student. Want to be?\"", "\"I have taught 3000 tourists to ski. 2000 of them are still alive.\""],
-    idle: "\"Lesson over. Go practise. Bend the knees.\"",
+    hello: ['"Knees bent! Oh, you\'re not my student. Want to be?"', '"I have taught 3000 tourists to ski. 2000 of them are still alive."'],
+    idle: '"Lesson over. Go practise. Bend the knees."',
   },
   sculptor: {
     name: "Veikko",
     label: "Veikko (snow sculptor)",
     outfit: "local",
-    hello: ["\"Art is pain. And snow. Mostly snow.\"", "\"This one is called 'Reindeer Contemplating Taxes'. You like it? You have taste.\""],
-    idle: "\"Shh. I am sculpting. In my head first.\"",
+    hello: ['"Art is pain. And snow. Mostly snow."', "\"This one is called 'Reindeer Contemplating Taxes'. You like it? You have taste.\""],
+    idle: '"Shh. I am sculpting. In my head first."',
   },
   herder: {
     name: "Jouni",
     label: "Jouni (reindeer herder)",
     outfit: "local",
-    hello: ["\"Mm.\" (A long pause.) \"You look like a person who can run in snow.\"", "\"Reindeer are smart. Smarter than tourists. Not smarter than me. Usually.\""],
-    idle: "\"Mm. All reindeer present. For now.\"",
+    hello: [
+      '"Mm." (A long pause.) "You look like a person who can run in snow."',
+      '"Reindeer are smart. Smarter than tourists. Not smarter than me. Usually."',
+    ],
+    idle: '"Mm. All reindeer present. For now."',
   },
   reception: {
     name: "Sanna",
     label: "Sanna (hotel reception)",
     outfit: "street",
-    hello: ["\"Good evening! It is always evening. How can I help?\"", "\"Welcome back! Your room has been cleaned and the minibar has been… restocked.\""],
-    idle: "\"Everything is in order. Enjoy the darkness!\"",
+    hello: ['"Good evening! It is always evening. How can I help?"', '"Welcome back! Your room has been cleaned and the minibar has been… restocked."'],
+    idle: '"Everything is in order. Enjoy the darkness!"',
   },
   // (content) snowmobile safari guide
   guide: {
     name: "Raimo",
     label: "Raimo (safari guide)",
     outfit: "local",
-    hello: ["\"Arctic Wilderness Xtreme Safari™. Twelve years, zero deaths. Some losses.\"", "\"Helmet, visor, mittens. Then you can cry. The tears freeze, so it's fine.\""],
-    idle: "\"Safari is over. Everyone is accounted for. I counted twice.\"",
+    hello: [
+      '"Arctic Wilderness Xtreme Safari™. Twelve years, zero deaths. Some losses."',
+      '"Helmet, visor, mittens. Then you can cry. The tears freeze, so it\'s fine."',
+    ],
+    idle: '"Safari is over. Everyone is accounted for. I counted twice."',
   },
 };
 
@@ -211,7 +220,7 @@ export interface QuestDef {
 
 const d2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 const giverT = (c: QCtx, id: GiverId, icon = "❗"): Target => ({ ...c.giver(id), label: `Talk to ${GIVERS[id].name}`, icon });
-const inVenue = (s: SimState, id: string) => s.player.venueId === id || !!s.interior?.id && s.interior.id.split(":")[0] === id;
+const inVenue = (s: SimState, id: string) => s.player.venueId === id || (!!s.interior?.id && s.interior.id.split(":")[0] === id);
 
 export const QUESTS: QuestDef[] = [
   // ------------------------------------------------------------------ Günther, the lost tourist
@@ -219,7 +228,7 @@ export const QUESTS: QuestDef[] = [
     id: "lost_tourist",
     giver: "tourist",
     title: "Lost in Sirkka",
-    pitch: "\"I am looking for the gondola for TWO HOURS. Please, walk me there? Slowly. My legs are frozen in the shape of a chair.\"",
+    pitch: '"I am looking for the gondola for TWO HOURS. Please, walk me there? Slowly. My legs are frozen in the shape of a chair."',
     steps: ["Walk Günther to the Express gondola. He follows you; don't run off."],
     reward: { money: 40, fun: 15 },
     escort: true,
@@ -229,19 +238,19 @@ export const QUESTS: QuestDef[] = [
       r.z = g.z;
     },
     tick(r, c) {
-      c.follow(r, 5.2, ["\"Hallo? HALLO? Wait for me!\"", "\"Too fast! I am German, not Finnish!\"", "\"Where did you go? It's so DARK.\""]);
+      c.follow(r, 5.2, ['"Hallo? HALLO? Wait for me!"', '"Too fast! I am German, not Finnish!"', '"Where did you go? It\'s so DARK."']);
       if (d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z) < 16) return "done";
     },
     target: (r, c) => ({ ...c.places.gondola, label: "Express gondola (with Günther)", icon: "🚡" }),
     progress: (r, c) => `${Math.round(d2(r.x, r.z, c.places.gondola.x, c.places.gondola.z))} m to go${r.k ? " · he lost you! go back" : ""}`,
-    done: "Günther hugs the gondola station. Then you. \"Danke! I will tell everyone in Bielefeld about you.\"",
+    done: 'Günther hugs the gondola station. Then you. "Danke! I will tell everyone in Bielefeld about you."',
   },
   // ------------------------------------------------------------------ Teemu at the mökki
   {
     id: "lonkero",
     giver: "teemu",
     title: "Lonkero emergency",
-    pitch: "\"Disaster. The sauna is warming and the fridge is EMPTY. Bring me one lonkero. To go, in your hand, from any bar. Do NOT drink it.\"",
+    pitch: '"Disaster. The sauna is warming and the fridge is EMPTY. Bring me one lonkero. To go, in your hand, from any bar. Do NOT drink it."',
     steps: ["Buy a lonkero to go at a bar (it stays in your hand)", "Bring it to Teemu at the mökki (E)"],
     reward: { money: 25, fun: 12 },
     turnIn: 1,
@@ -256,12 +265,20 @@ export const QUESTS: QuestDef[] = [
         c.toast("The lonkero is gone. Somewhere, Teemu felt a disturbance.", "bad");
       }
     },
-    target: (r, c) => (r.step === 0 ? (() => { const b = c.nearestBar(); return b ? { ...b, label: "Nearest bar (lonkero to go)", icon: "🍺" } : null; })() : giverT(c, "teemu", "🍋")),
+    target: (r, c) =>
+      r.step === 0
+        ? (() => {
+            const b = c.nearestBar();
+            return b ? { ...b, label: "Nearest bar (lonkero to go)", icon: "🍺" } : null;
+          })()
+        : giverT(c, "teemu", "🍋"),
     onTurnIn(r, c) {
       const h = c.s.carry?.hand;
       const sipped = !!h && h.sips < h.total;
       if (c.s.carry) c.s.carry.hand = null;
-      return sipped ? "\"Someone has been drinking this.\" Teemu looks at you. You look at the snow. He drinks it anyway." : "\"Still cold! You are family now.\" Teemu cracks it open with the sound of a man saved.";
+      return sipped
+        ? '"Someone has been drinking this." Teemu looks at you. You look at the snow. He drinks it anyway.'
+        : '"Still cold! You are family now." Teemu cracks it open with the sound of a man saved.';
     },
     done: "Lonkero delivered. The sauna can now legally be heated.",
   },
@@ -269,7 +286,8 @@ export const QUESTS: QuestDef[] = [
     id: "avanto",
     giver: "teemu",
     title: "Sauna law §1: the avanto",
-    pitch: "\"Sauna without avanto is just a hot room. Go dip in the ice hole behind the public sauna. Or fall through a lake, I don't judge. Then come tell me.\"",
+    pitch:
+      '"Sauna without avanto is just a hot room. Go dip in the ice hole behind the public sauna. Or fall through a lake, I don\'t judge. Then come tell me."',
     steps: ["Take an ice-hole dip: the avanto behind the public sauna (or a lake…)", "Tell Teemu you survived (E)"],
     reward: { money: 20, fun: 20 },
     turnIn: 1,
@@ -279,7 +297,8 @@ export const QUESTS: QuestDef[] = [
         c.toast("Your soul left your body and came back with a complaint. Go tell Teemu!", "good");
       }
     },
-    target: (r, c) => (r.step === 0 ? (c.places.sauna ? { ...c.places.sauna, label: "Public sauna (avanto out back)", icon: "🧊" } : null) : giverT(c, "teemu", "🧖")),
+    target: (r, c) =>
+      r.step === 0 ? (c.places.sauna ? { ...c.places.sauna, label: "Public sauna (avanto out back)", icon: "🧊" } : null) : giverT(c, "teemu", "🧖"),
     onTurnIn: () => "\"You did it! Now you are 4% Finnish.\" Teemu writes it in a notebook titled 'Tourists who are 4% Finnish'.",
     done: "Avanto survived. Your blood is now 30% löyly.",
   },
@@ -288,7 +307,8 @@ export const QUESTS: QuestDef[] = [
     id: "black_run",
     giver: "instructor",
     title: "Black diamond, white knuckles",
-    pitch: "\"You ski like a fridge on ice. Prove me wrong: 400 metres on a black run, no crashing. The black ones are on the far side of the fell, check the map.\"",
+    pitch:
+      '"You ski like a fridge on ice. Prove me wrong: 400 metres on a black run, no crashing. The black ones are on the far side of the fell, check the map."',
     steps: ["Ski 400 m on a black piste without crashing"],
     reward: { money: 60, fun: 25 },
     tick(r, c) {
@@ -302,14 +322,14 @@ export const QUESTS: QuestDef[] = [
     },
     target: (r, c) => (c.places.blackTop && r.n === 0 ? { ...c.places.blackTop, label: "Top of the black run", icon: "⚫" } : null),
     progress: (r) => `${Math.floor(r.n)} / 400 m clean`,
-    blocked: (c) => (c.s.stats.hasSkis ? null : "\"Skis first. Ski Rental is right behind me. I'll wait.\""),
+    blocked: (c) => (c.s.stats.hasSkis ? null : '"Skis first. Ski Rental is right behind me. I\'ll wait."'),
     done: "Clean black run! Pirjo nods slowly. From her, that's a medal.",
   },
   {
     id: "backflip",
     giver: "instructor",
     title: "Send it",
-    pitch: "\"Today's lesson: the backflip. Jump, hold S in the air to rotate back, let go, land on your feet. Skis or no skis. Insurance is your problem.\"",
+    pitch: '"Today\'s lesson: the backflip. Jump, hold S in the air to rotate back, let go, land on your feet. Skis or no skis. Insurance is your problem."',
     steps: ["Land a clean backflip (jump, hold S in the air)"],
     reward: { money: 35, fun: 20 },
     tick(r, c) {
@@ -325,7 +345,7 @@ export const QUESTS: QuestDef[] = [
     id: "butt_slide",
     giver: "instructor",
     title: "Bum boarding 101",
-    pitch: "\"Before skis, the basics. Sit down on a slope and slide 200 metres on your butt. Q without skis. Every Finn learns this before walking.\"",
+    pitch: '"Before skis, the basics. Sit down on a slope and slide 200 metres on your butt. Q without skis. Every Finn learns this before walking."',
     steps: ["Butt-slide 200 m down any slope"],
     reward: { money: 20, fun: 15 },
     tick(r, c) {
@@ -341,7 +361,8 @@ export const QUESTS: QuestDef[] = [
     id: "ski_pole",
     giver: "reception",
     title: "Lost property",
-    pitch: "\"A guest went up the mountain with ONE ski pole and left the other at my desk. She's waiting at the summit café. Take it up? The lifts are faster than walking. Trust me.\"",
+    pitch:
+      '"A guest went up the mountain with ONE ski pole and left the other at my desk. She\'s waiting at the summit café. Take it up? The lifts are faster than walking. Trust me."',
     steps: ["Take the ski pole up to the summit café (ride a lift)"],
     reward: { money: 45, fun: 15 },
     tick(r, c) {
@@ -350,13 +371,14 @@ export const QUESTS: QuestDef[] = [
       if (inVenue(c.s, cafe.id) || (!c.s.interior && d2(c.s.player.x, c.s.player.z, cafe.x, cafe.z) < 12)) return "done";
     },
     target: (r, c) => (c.places.summitCafe ? { ...c.places.summitCafe, label: "Summit café (deliver the pole)", icon: "🎿" } : null),
-    done: "\"MY POLE!\" She skis off at once with two poles and zero thanks. Sanna sends a tip anyway.",
+    done: '"MY POLE!" She skis off at once with two poles and zero thanks. Sanna sends a tip anyway.',
   },
   {
     id: "selfie",
     giver: "reception",
     title: "Paparazzi",
-    pitch: "\"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. The map (M) shows what's on today.\"",
+    pitch:
+      '"Some days a celebrity comes to town and the guests talk of nothing else. Get a selfie with them for the hotel wall. The map (M) shows what\'s on today."',
     steps: ["Get a selfie with the visiting celebrity (M · Today in Levi)"],
     reward: { money: 40, fun: 15 },
     tick(r, c) {
@@ -371,7 +393,7 @@ export const QUESTS: QuestDef[] = [
     id: "happy_hour",
     giver: "bartender",
     title: "Happy hour survivor",
-    pitch: "\"Happy hour: 15 to 18. Five drinks inside it, and you stay vertical. No blackout. Regulars do it every day. Respect the craft.\"",
+    pitch: '"Happy hour: 15 to 18. Five drinks inside it, and you stay vertical. No blackout. Regulars do it every day. Respect the craft."',
     steps: ["Have 5 drinks during happy hour (15:00–18:00) without blacking out"],
     reward: { money: 30, fun: 25 },
     tick(r, c) {
@@ -399,7 +421,8 @@ export const QUESTS: QuestDef[] = [
     id: "contest",
     giver: "bartender",
     title: "Under the table",
-    pitch: "\"See the locals at the bar? They think tourists can't drink. Pick 'Drinking contest' from any bar menu and win it. Make me proud. Or at least make me money.\"",
+    pitch:
+      "\"See the locals at the bar? They think tourists can't drink. Pick 'Drinking contest' from any bar menu and win it. Make me proud. Or at least make me money.\"",
     steps: ["Win a drinking contest (bar menu)"],
     reward: { money: 30, fun: 20 },
     tick(r, c) {
@@ -416,7 +439,7 @@ export const QUESTS: QuestDef[] = [
     id: "reindeer",
     giver: "herder",
     title: "The great reindeer escape",
-    pitch: "\"Poro number 47. Rudolf-Pekka. He jumped the fence again. He likes tourists and hates me. Find him and bring him back. Don't run at him.\"",
+    pitch: '"Poro number 47. Rudolf-Pekka. He jumped the fence again. He likes tourists and hates me. Find him and bring him back. Don\'t run at him."',
     steps: ["Find Rudolf-Pekka, the escaped reindeer", "Catch him (he's skittish: keep trying)", "Lead him back to Jouni"],
     reward: { money: 50, fun: 20 },
     deer: true,
@@ -426,7 +449,8 @@ export const QUESTS: QuestDef[] = [
       let best = { x: g.x + 150, z: g.z };
       for (let i = 0; i < 12; i++) {
         const aa = a + i * 0.52;
-        const x = g.x + Math.cos(aa) * 170, z = g.z + Math.sin(aa) * 170;
+        const x = g.x + Math.cos(aa) * 170,
+          z = g.z + Math.sin(aa) * 170;
         if (!c.world.isOnRoad(x, z) && Math.abs(c.world.heightAt(x, z) - c.world.heightAt(g.x, g.z)) < 40) {
           best = { x, z };
           break;
@@ -471,14 +495,15 @@ export const QUESTS: QuestDef[] = [
       }
     },
     target: (r, c) => (r.step < 2 ? { x: r.x, z: r.z, label: "Rudolf-Pekka (escaped reindeer)", icon: "🦌" } : giverT(c, "herder", "🦌")),
-    done: "Rudolf-Pekka is back. Jouni says \"Mm.\" It's the warmest \"Mm\" you've ever heard.",
+    done: 'Rudolf-Pekka is back. Jouni says "Mm." It\'s the warmest "Mm" you\'ve ever heard.',
   },
   // ------------------------------------------------------------------ Veikko, snow sculptor
   {
     id: "carrot",
     giver: "sculptor",
     title: "A nose for art",
-    pitch: "\"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is −22. It is not melting.)\"",
+    pitch:
+      '"My snowman has no nose. Without a nose he is just three balls. Get me a carrot from the supermarket. Hurry, the art is melting. (It is −22. It is not melting.)"',
     steps: ["Buy a carrot at a supermarket or kiosk (it's on the menu)", "Bring it to Veikko (E)"], // (carrot)
     reward: { money: 20, fun: 15 },
     turnIn: 1,
@@ -490,7 +515,9 @@ export const QUESTS: QuestDef[] = [
       } else if (r.step === 1 && (c.s.stats.carrots ?? 0) <= 0) r.step = 0;
     },
     target: (r, c) => (r.step === 0 ? (c.places.shop ? { ...c.places.shop, label: "Supermarket (carrot)", icon: "🥕" } : null) : giverT(c, "sculptor", "🥕")),
-    onTurnIn: (r, c) => ((c.s.stats.carrots = Math.max(0, (c.s.stats.carrots ?? 0) - 1)), "Veikko pushes the carrot in with the precision of a surgeon. \"Now… he SEES.\""),
+    onTurnIn: (r, c) => (
+      (c.s.stats.carrots = Math.max(0, (c.s.stats.carrots ?? 0) - 1)), 'Veikko pushes the carrot in with the precision of a surgeon. "Now… he SEES."'
+    ),
     done: "The snowman has a nose. Art history is made.",
   },
 
@@ -499,7 +526,8 @@ export const QUESTS: QuestDef[] = [
     id: "group_photo",
     giver: "tourist",
     title: "Group photo at the summit",
-    pitch: "\"My wife wants a photo of me with FRIENDS at the top. I have no friends here. Can you bring two more people? All of us at the summit cairn, at the same time.\"",
+    pitch:
+      '"My wife wants a photo of me with FRIENDS at the top. I have no friends here. Can you bring two more people? All of us at the summit cairn, at the same time."',
     steps: ["All members at the summit at the same time"],
     reward: { money: 35, fun: 30 },
     coop: { min: 3 },
@@ -509,7 +537,8 @@ export const QUESTS: QuestDef[] = [
     id: "relay",
     giver: "instructor",
     title: "Baton relay",
-    pitch: "\"Team exercise! One baton. Everybody skis at least 100 metres carrying it, hand it on with E, and the last one brings it to me at the Front Slope base.\"",
+    pitch:
+      '"Team exercise! One baton. Everybody skis at least 100 metres carrying it, hand it on with E, and the last one brings it to me at the Front Slope base."',
     steps: ["Every member skis 100 m with the baton (E: hand it on)", "Bring the baton to Pirjo at the Front Slope base"],
     reward: { money: 40, fun: 30 },
     coop: { min: 2 },
@@ -519,7 +548,8 @@ export const QUESTS: QuestDef[] = [
     id: "shared_round",
     giver: "bartender",
     title: "Shared round",
-    pitch: "\"Group discount, Finnish style: everybody in the same bar buys a drink within two minutes of each other. Synchronised drinking. It's basically a sport.\"",
+    pitch:
+      '"Group discount, Finnish style: everybody in the same bar buys a drink within two minutes of each other. Synchronised drinking. It\'s basically a sport."',
     steps: ["Everyone buys a drink in the same bar within 2 minutes"],
     reward: { money: 25, fun: 30 },
     coop: { min: 2 },
@@ -529,7 +559,8 @@ export const QUESTS: QuestDef[] = [
     id: "conga",
     giver: "sculptor",
     title: "Conga through the village",
-    pitch: "\"I am making living art. A conga line! Three people or more, walking close behind the leader, 150 metres through the village. Don't break the line.\"",
+    pitch:
+      '"I am making living art. A conga line! Three people or more, walking close behind the leader, 150 metres through the village. Don\'t break the line."',
     steps: ["Walk in a tight line (≤ 8 m apart) behind the leader for 150 m"],
     reward: { money: 30, fun: 35 },
     coop: { min: 3 },
@@ -539,7 +570,7 @@ export const QUESTS: QuestDef[] = [
     id: "carpool",
     giver: "teemu",
     title: "Car pool to the gig",
-    pitch: "\"Gig at the Areena tonight! Somebody drives, everybody else rides along, all in ONE car. Taxis are for people with money.\"",
+    pitch: '"Gig at the Areena tonight! Somebody drives, everybody else rides along, all in ONE car. Taxis are for people with money."',
     steps: ["One member drives, the others ride in that car, to the Areena"],
     reward: { money: 30, fun: 30 },
     coop: { min: 2, max: 4 }, // a car has 4 seats,
@@ -549,7 +580,7 @@ export const QUESTS: QuestDef[] = [
     id: "butt_race",
     giver: "instructor",
     title: "Tandem butt-slide race",
-    pitch: "\"Race! On your butts. You only score metres while another racer is sliding near you. First to 150 metres wins. No skis, no shame.\"",
+    pitch: '"Race! On your butts. You only score metres while another racer is sliding near you. First to 150 metres wins. No skis, no shame."',
     steps: ["Butt-slide 150 m while another member slides near you (first wins)"],
     reward: { money: 25, fun: 30 },
     coop: { min: 2 },
@@ -561,7 +592,8 @@ export const QUESTS: QuestDef[] = [
     id: "lost_boot",
     giver: "reception",
     title: "The one-booted man",
-    pitch: "\"A guest left for the gondola wearing one ski boot and one hotel slipper. Very confident man. He's hopping around at the TOP station now. Take him his boot? Don't crash: boots fly.\"",
+    pitch:
+      "\"A guest left for the gondola wearing one ski boot and one hotel slipper. Very confident man. He's hopping around at the TOP station now. Take him his boot? Don't crash: boots fly.\"",
     steps: ["Bring the ski boot to the guest at the top of the Express gondola", "You crashed and the boot flew off! Pick it up"],
     reward: { money: 45, fun: 20 },
     start(r, c) {
@@ -575,39 +607,54 @@ export const QUESTS: QuestDef[] = [
       if (r.step === 0 && c.crashed) {
         // the boot keeps your momentum and then some
         const sp = Math.hypot(p.vx, p.vz);
-        const ux = sp > 0.5 ? p.vx / sp : Math.cos(rand(c.s) * 6.283), uz = sp > 0.5 ? p.vz / sp : Math.sin(rand(c.s) * 6.283);
+        const ux = sp > 0.5 ? p.vx / sp : Math.cos(rand(c.s) * 6.283),
+          uz = sp > 0.5 ? p.vz / sp : Math.sin(rand(c.s) * 6.283);
         const far = 5 + Math.min(14, sp * 0.6) + rand(c.s) * 4;
         const b = c.free(p.x + ux * far, p.z + uz * far);
         r.x = b.x;
         r.z = b.z;
         r.step = 1;
         r.n++;
-        c.toast(r.n === 1 ? "The boot flies off on its own adventure. Go get it." : r.n < 4 ? `Boot overboard, again (${r.n}×). It's starting to like this.` : "The boot has filed for independence. Fetch it.", "bad");
+        c.toast(
+          r.n === 1
+            ? "The boot flies off on its own adventure. Go get it."
+            : r.n < 4
+              ? `Boot overboard, again (${r.n}×). It's starting to like this.`
+              : "The boot has filed for independence. Fetch it.",
+          "bad",
+        );
       }
       if (r.step === 1 && !c.s.interior && d2(p.x, p.z, r.x, r.z) < 2.6) {
         r.step = 0;
         if (r.n === 1) c.sayAt(p.x, p.z, "*recovers boot, brushes snow off it, pretends nothing happened*");
       }
       if (r.step === 0 && !c.s.interior && (p.mode === "walk" || p.mode === "ski") && d2(p.x, p.z, r.a, r.b) < 4.5) {
-        c.sayAt(r.a, r.b, r.n ? "\"Why is it full of snow? …Never mind. I accept it.\"" : "\"MY BOOT! I have been hopping for an hour. I have one very strong leg now.\"", "One-booted guest");
+        c.sayAt(
+          r.a,
+          r.b,
+          r.n ? '"Why is it full of snow? …Never mind. I accept it."' : '"MY BOOT! I have been hopping for an hour. I have one very strong leg now."',
+          "One-booted guest",
+        );
         return "done";
       }
     },
     extras: (r) => [{ key: "boot-guest", x: r.a, z: r.b, outfit: "ski", role: "tourist", act: r.step === 0 ? "wave" : "idle" }],
     boot: (r) => (r.step === 1 ? { x: r.x, z: r.z } : null),
-    target: (r, c) => (r.step === 1 ? { x: r.x, z: r.z, label: "Your flying ski boot", icon: "🥾" } : { x: r.a, z: r.b, label: "One-booted guest (gondola top)", icon: "🥾" }),
+    target: (r, c) =>
+      r.step === 1 ? { x: r.x, z: r.z, label: "Your flying ski boot", icon: "🥾" } : { x: r.a, z: r.b, label: "One-booted guest (gondola top)", icon: "🥾" },
     progress: (r, c) => (r.step === 1 ? "pick up the boot" : `${Math.round(d2(c.s.player.x, c.s.player.z, r.a, r.b))} m${r.n ? ` · dropped ${r.n}×` : ""}`),
-    done: "The guest now has two boots. He keeps the slipper on one of them anyway. \"For luck.\" Sanna sends a tip.",
+    done: 'The guest now has two boots. He keeps the slipper on one of them anyway. "For luck." Sanna sends a tip.',
   },
   {
     id: "bar_crawl",
     giver: "bartender",
     title: "Après-ski pub crawl",
-    pitch: "\"Market research. Go to THREE different bars, have a drink in each, and tell me if anyone is pouring bigger than me. You'll be paid in money and regret.\"",
+    pitch:
+      '"Market research. Go to THREE different bars, have a drink in each, and tell me if anyone is pouring bigger than me. You\'ll be paid in money and regret."',
     steps: ["Have a drink in 3 different bars", "Report back to Jonna (E)"],
     reward: { money: 35, fun: 30 },
     turnIn: 1,
-    blocked: (c) => (c.places.bars.length < 3 ? "\"This village has fewer than three bars? Then where am I?\"" : null),
+    blocked: (c) => (c.places.bars.length < 3 ? '"This village has fewer than three bars? Then where am I?"' : null),
     tick(r, c) {
       if (r.step !== 0 || c.drinks <= 0) return;
       const i = c.places.bars.findIndex((b) => inVenue(c.s, b.id));
@@ -622,7 +669,8 @@ export const QUESTS: QuestDef[] = [
     target: (r, c) => {
       if (r.step === 1) return giverT(c, "bartender", "📝");
       const p = c.s.player;
-      let best: Target | null = null, bd = 1e9;
+      let best: Target | null = null,
+        bd = 1e9;
       c.places.bars.forEach((b, i) => {
         if (r.k & (1 << i)) return;
         const d = d2(p.x, p.z, b.x, b.z);
@@ -644,7 +692,8 @@ export const QUESTS: QuestDef[] = [
     id: "style_points",
     giver: "instructor",
     title: "Style points",
-    pitch: "\"The judges at the Fun Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
+    pitch:
+      "\"The judges at the Fun Park want a chain. Land tricks one after another, no crash, a few seconds apart: the multiplier grows. 300 points in one combo. Then I'll stop calling you 'the fridge'.\"",
     steps: ["Score a 300-point trick combo (land flips/spins back to back, no crash)"],
     reward: { money: 50, fun: 30 },
     start(r, c) {
@@ -667,7 +716,8 @@ export const QUESTS: QuestDef[] = [
     id: "aurora_photo",
     giver: "tourist",
     title: "Aurora or it didn't happen",
-    pitch: "\"I paid for the Northern Lights Guarantee™ package. The guarantee is: no refunds. Please, get me ONE photo. Away from the village lights, and stand still: long exposure. And do NOT whistle at them.\"",
+    pitch:
+      '"I paid for the Northern Lights Guarantee™ package. The guarantee is: no refunds. Please, get me ONE photo. Away from the village lights, and stand still: long exposure. And do NOT whistle at them."',
     steps: ["When the northern lights are out: go 250 m+ from the village lights and stand still for 6 s"],
     reward: { money: 40, fun: 25 },
     tick(r, c) {
@@ -691,7 +741,8 @@ export const QUESTS: QuestDef[] = [
     },
     target: (r, c) => {
       if (c.aurora < 0.25) return null;
-      const p = c.s.player, v = c.places.village;
+      const p = c.s.player,
+        v = c.places.village;
       const d = d2(p.x, p.z, v.x, v.z);
       if (d > 250) return null;
       const l = d || 1;
@@ -702,14 +753,17 @@ export const QUESTS: QuestDef[] = [
         ? "sky is quiet: wait for night and the revontulet (check the sky)"
         : d2(c.s.player.x, c.s.player.z, c.places.village.x, c.places.village.z) <= 250
           ? "aurora is up! get away from the village lights"
-          : r.n > 0 ? `exposing… ${r.n.toFixed(1)} / 6 s` : "aurora is up! stand still",
-    done: "Click. A green sky, a black fell and a thumb. Günther cries. \"It is the most beautiful thumb I have ever seen.\"",
+          : r.n > 0
+            ? `exposing… ${r.n.toFixed(1)} / 6 s`
+            : "aurora is up! stand still",
+    done: 'Click. A green sky, a black fell and a thumb. Günther cries. "It is the most beautiful thumb I have ever seen."',
   },
   {
     id: "safari",
     giver: "guide",
     title: "Snowmobile safari: some assembly required",
-    pitch: "\"Small problem. I went over a bump and when I looked back the sleigh was empty. Three tourists, somewhere out there in the forest. Find them, point them back to my tracks. Take a snowmobile if you find one. Do not tell the agency.\"",
+    pitch:
+      '"Small problem. I went over a bump and when I looked back the sleigh was empty. Three tourists, somewhere out there in the forest. Find them, point them back to my tracks. Take a snowmobile if you find one. Do not tell the agency."',
     steps: ["Find the 3 tourists who fell off the safari sleigh", "Tell Raimo everyone is (mostly) fine (E)"],
     reward: { money: 60, fun: 30 },
     turnIn: 1,
@@ -737,16 +791,18 @@ export const QUESTS: QuestDef[] = [
     extras: (r, c) => {
       const out: QuestExtra[] = [];
       if (r.step === 0)
-        for (let i = 0; i < 3; i++) if (!(r.k & (1 << i))) {
-          const t = safariSpot(r, c, i);
-          out.push({ key: `safari-${i}`, x: t.x, z: t.z, outfit: "ski", role: "tourist", act: i === 0 ? "wave" : i === 1 ? "lie" : "phone" });
-        }
+        for (let i = 0; i < 3; i++)
+          if (!(r.k & (1 << i))) {
+            const t = safariSpot(r, c, i);
+            out.push({ key: `safari-${i}`, x: t.x, z: t.z, outfit: "ski", role: "tourist", act: i === 0 ? "wave" : i === 1 ? "lie" : "phone" });
+          }
       return out;
     },
     target: (r, c) => {
       if (r.step === 1) return giverT(c, "guide", "🛷");
       const p = c.s.player;
-      let best: Target | null = null, bd = 1e9;
+      let best: Target | null = null,
+        bd = 1e9;
       for (let i = 0; i < 3; i++) {
         if (r.k & (1 << i)) continue;
         const t = safariSpot(r, c, i);
@@ -772,22 +828,22 @@ function safariSpot(r: QuestRun, c: QCtx, i: number): Pt2 {
   for (let k = 0; k < 10; k++) {
     const a = r.a + i * 2.09 + k * 0.37;
     const rad = 120 + 110 * ((r.b * 7.31 + i * 0.618 + k * 0.17) % 1);
-    const x = g.x + Math.cos(a) * rad, z = g.z + Math.sin(a) * rad;
+    const x = g.x + Math.cos(a) * rad,
+      z = g.z + Math.sin(a) * rad;
     fb ??= { x, z };
     if (!c.world.isOnRoad(x, z) && Math.abs(c.world.heightAt(x, z) - gy) < 45) return c.free(x, z);
   }
   return c.free(fb!.x, fb!.z);
 }
 const SAFARI_LINES = [
-  "\"Finally! I have been waving at trees for an hour. They don't wave back.\"",
+  '"Finally! I have been waving at trees for an hour. They don\'t wave back."',
   "\"I'm fine! I'm just lying here. Becoming one with the snow. Is my leg still attached? Good.\"",
-  "\"I have zero bars of signal and one bar of chocolate. I am NOT sharing.\"",
+  '"I have zero bars of signal and one bar of chocolate. I am NOT sharing."',
 ];
 function isOn(s: SimState, kind: string): boolean {
   const d = s.drive;
   if (!d || d.current < 0 || s.player.mode !== "drive") return false;
   return d.vehicles.find((v) => v.id === d.current)?.kind === kind;
 }
-
 
 export const QUEST_BY_ID = new Map(QUESTS.map((q) => [q.id, q]));

@@ -44,13 +44,22 @@ interface Win {
   idx: number;
   venue: VenueFront["venue"];
   kind: VenueKind;
-  ax: number; az: number; ux: number; uz: number; nx: number; nz: number;
+  ax: number;
+  az: number;
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
   /** two window runs along the wall either side of the door: [a0,a1], [b0,b1] (empty = [0,0]) */
   segs: [number, number, number, number];
   doorS: number;
-  y0: number; y1: number; base: number;
+  y0: number;
+  y1: number;
+  base: number;
   depth: number;
-  cx: number; cz: number; radius: number;
+  cx: number;
+  cz: number;
+  radius: number;
   slots: Slot[];
 }
 
@@ -102,16 +111,14 @@ function venueSwitch(mat: THREE.Material, act: { value: Float32Array }, key: str
   const n = act.value.length;
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uVwAct = act;
-    sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\nattribute float aVen;\nuniform float uVwAct[${n}];`)
-      .replace(
-        "#include <begin_vertex>",
-        `float vwAct = uVwAct[int(aVen + 0.5)];
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", `#include <common>\nattribute float aVen;\nuniform float uVwAct[${n}];`).replace(
+      "#include <begin_vertex>",
+      `float vwAct = uVwAct[int(aVen + 0.5)];
 vec3 transformed = vwAct > 0.0 ? vec3(position) : vec3(0.0);
 #ifdef USE_COLOR
 vColor.rgb *= vwAct;
 #endif`,
-      );
+    );
     extra?.(sh);
   };
   mat.customProgramCacheKey = () => key;
@@ -126,7 +133,11 @@ function glassTexture(): THREE.CanvasTexture {
   // a couple of soft diagonal reflection streaks
   g.translate(64, 64);
   g.rotate(-0.6);
-  for (const [x, w, a] of [[-30, 26, 0.55], [8, 9, 0.4], [34, 16, 0.3]] as const) {
+  for (const [x, w, a] of [
+    [-30, 26, 0.55],
+    [8, 9, 0.4],
+    [34, 16, 0.3],
+  ] as const) {
     const gr = g.createLinearGradient(x - w, 0, x + w, 0);
     gr.addColorStop(0, "rgba(255,255,255,0)");
     gr.addColorStop(0.5, `rgba(255,255,255,${a})`);
@@ -159,7 +170,8 @@ export class VenueWindows {
   private roomSpan(id: string, lay: InteriorLayout): [number, number] {
     let r = this.spans.get(id);
     if (!r) {
-      let x0 = Infinity, x1 = -Infinity;
+      let x0 = Infinity,
+        x1 = -Infinity;
       for (const m of lay.rooms) {
         if (m.closed || m.outdoor || Math.abs((m.x0 + m.x1) / 2 - lay.spawn.x) > 25) continue;
         x0 = Math.min(x0, m.x0);
@@ -184,7 +196,9 @@ export class VenueWindows {
     }
     this.act = { value: new Float32Array(Math.max(1, this.wins.length)) };
 
-    const room = new Geo(), frame = new Geo(), glass = new Geo();
+    const room = new Geo(),
+      frame = new Geo(),
+      glass = new Geo();
     for (const w of this.wins) this.buildWin(w, room, frame, glass);
 
     this.roomMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -192,14 +206,15 @@ export class VenueWindows {
     const frameMat = new THREE.MeshLambertMaterial({ vertexColors: true });
     venueSwitch(frameMat, this.act, "vw-frame");
     this.glassMat = new THREE.MeshBasicMaterial({
-      color: "#b8d0e4", map: glassTexture(), transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide,
+      color: "#b8d0e4",
+      map: glassTexture(),
+      transparent: true,
+      opacity: 0.3,
+      depthWrite: false,
+      side: THREE.DoubleSide,
     });
     venueSwitch(this.glassMat, this.act, "vw-glass");
-    const meshes = [
-      new THREE.Mesh(room.geometry(), this.roomMat),
-      new THREE.Mesh(frame.geometry(), frameMat),
-      new THREE.Mesh(glass.geometry(), this.glassMat),
-    ];
+    const meshes = [new THREE.Mesh(room.geometry(), this.roomMat), new THREE.Mesh(frame.geometry(), frameMat), new THREE.Mesh(glass.geometry(), this.glassMat)];
     meshes[0].name = "venue-rooms";
     meshes[1].name = "venue-window-frames";
     meshes[2].name = "venue-glass";
@@ -212,10 +227,14 @@ export class VenueWindows {
     // other venues sharing a building (or lacking a usable front) show their guests behind the nearest storefront
     for (const v of venues) {
       if (this.byVenue.has(v.id)) continue;
-      let best: Win | null = null, bd = 40;
+      let best: Win | null = null,
+        bd = 40;
       for (const w of this.wins) {
         const d = Math.hypot(w.venue.door[0] - v.door[0], w.venue.door[1] - v.door[1]);
-        if (d < bd) { bd = d; best = w; }
+        if (d < bd) {
+          bd = d;
+          best = w;
+        }
       }
       if (best) this.byVenue.set(v.id, best);
     }
@@ -258,16 +277,23 @@ void main() {
     const [ax, az] = pts[f.edge];
     const [bx, bz] = pts[(f.edge + 1) % pts.length];
     const len = Math.hypot(bx - ax, bz - az);
-    const ux = (bx - ax) / len, uz = (bz - az) / len;
-    const nx = -uz, nz = ux;
+    const ux = (bx - ax) / len,
+      uz = (bz - az) / len;
+    const nx = -uz,
+      nz = ux;
     // building depth behind this wall
     let inward = 0;
     for (const [x, z] of pts) inward = Math.max(inward, -((x - ax) * nx + (z - az) * nz));
     if (inward < 2.2) return null;
     const depth = Math.min(3.2, Math.max(1.8, inward * 0.5), inward - 0.4);
-    const lo = Math.max(0.6, f.doorS - 8), hi = Math.min(len - 0.6, f.doorS + 8);
-    const g0 = f.doorS - 1.35, g1 = f.doorS + 1.35;
-    let a0 = lo, a1 = Math.min(g0, hi), b0 = Math.max(g1, lo), b1 = hi;
+    const lo = Math.max(0.6, f.doorS - 8),
+      hi = Math.min(len - 0.6, f.doorS + 8);
+    const g0 = f.doorS - 1.35,
+      g1 = f.doorS + 1.35;
+    let a0 = lo,
+      a1 = Math.min(g0, hi),
+      b0 = Math.max(g1, lo),
+      b1 = hi;
     if (a1 - a0 < 1.2) a0 = a1 = 0;
     if (b1 - b0 < 1.2) b0 = b1 = 0;
     if (a0 === a1 && b0 === b1) return null;
@@ -277,7 +303,10 @@ void main() {
     const kind = f.venue.kind;
     const r = new Rng(idx * 7919 + 17);
     const slots: Slot[] = [];
-    for (const [s0, s1] of [[a0, a1], [b0, b1]]) {
+    for (const [s0, s1] of [
+      [a0, a1],
+      [b0, b1],
+    ]) {
       if (s1 - s0 < 1) continue;
       const n = Math.max(1, Math.floor((s1 - s0) / 0.8));
       for (let k = 0; k < n; k++) {
@@ -298,9 +327,24 @@ void main() {
     }
     const mid = ((a0 === a1 ? b0 : a0) + (b0 === b1 ? a1 : b1)) / 2;
     return {
-      idx, venue: f.venue, kind, ax, az, ux, uz, nx, nz,
-      segs: [a0, a1, b0, b1], doorS: f.doorS, y0, y1, base: f.base, depth,
-      cx: ax + ux * mid, cz: az + uz * mid, radius: (hi - lo) / 2 + 2,
+      idx,
+      venue: f.venue,
+      kind,
+      ax,
+      az,
+      ux,
+      uz,
+      nx,
+      nz,
+      segs: [a0, a1, b0, b1],
+      doorS: f.doorS,
+      y0,
+      y1,
+      base: f.base,
+      depth,
+      cx: ax + ux * mid,
+      cz: az + uz * mid,
+      radius: (hi - lo) / 2 + 2,
       slots,
     };
   }
@@ -308,10 +352,13 @@ void main() {
   private buildWin(w: Win, room: Geo, frame: Geo, glass: Geo): void {
     room.v = frame.v = glass.v = w.idx;
     const pal = KIND_COLORS[w.kind];
-    const wallC = new THREE.Color(pal.wall), floorC = new THREE.Color(pal.floor);
-    const acc = new THREE.Color(pal.accent), acc2 = new THREE.Color(pal.accent2 ?? pal.accent);
+    const wallC = new THREE.Color(pal.wall),
+      floorC = new THREE.Color(pal.floor);
+    const acc = new THREE.Color(pal.accent),
+      acc2 = new THREE.Color(pal.accent2 ?? pal.accent);
     const P = (s: number, y: number, d: number) => [w.ax + w.ux * s - w.nx * d, y, w.az + w.uz * s - w.nz * d];
-    const yb = w.base - 0.05, yt = Math.max(w.y1 + 0.25, w.base + 2.7);
+    const yb = w.base - 0.05,
+      yt = Math.max(w.y1 + 0.25, w.base + 2.7);
     const D = w.depth;
     const dark = wallC.clone().multiplyScalar(0.45);
     const lit = wallC.clone().lerp(acc, 0.35).multiplyScalar(1.25);
@@ -319,9 +366,13 @@ void main() {
     const side = wallC.clone().multiplyScalar(0.7);
     const frameC = new THREE.Color(["#1e1a17", "#2a1e16", "#e9e4da", "#30343a"][w.idx % 4]);
     const nOut = [w.nx, 0, w.nz];
-    for (const [s0, s1] of [[w.segs[0], w.segs[1]], [w.segs[2], w.segs[3]]]) {
+    for (const [s0, s1] of [
+      [w.segs[0], w.segs[1]],
+      [w.segs[2], w.segs[3]],
+    ]) {
       if (s1 - s0 < 0.5) continue;
-      const e0 = s0 - 0.05, e1 = s1 + 0.05;
+      const e0 = s0 - 0.05,
+        e1 = s1 + 0.05;
       // floor, ceiling, side walls
       room.quad(P(e0, yb, 0), P(e1, yb, 0), P(e1, yb, D), P(e0, yb, D), floorC, floorC, floorC.clone().multiplyScalar(0.6), floorC.clone().multiplyScalar(0.6));
       room.quad(P(e0, yt, 0), P(e1, yt, 0), P(e1, yt, D), P(e0, yt, D), ceil);
@@ -330,7 +381,9 @@ void main() {
       // back wall in strips: light pools under each pendant
       const n = Math.max(1, Math.round((e1 - e0) / 1.6));
       for (let k = 0; k < n; k++) {
-        const sa = e0 + ((e1 - e0) * k) / n, sb = e0 + ((e1 - e0) * (k + 1)) / n, sm = (sa + sb) / 2;
+        const sa = e0 + ((e1 - e0) * k) / n,
+          sb = e0 + ((e1 - e0) * (k + 1)) / n,
+          sm = (sa + sb) / 2;
         const ym = w.base + 1.9;
         room.quad(P(sa, yb, D), P(sm, yb, D), P(sm, ym, D), P(sa, ym, D), dark, dark, lit, wallC);
         room.quad(P(sm, yb, D), P(sb, yb, D), P(sb, ym, D), P(sm, ym, D), dark, dark, wallC, lit);
@@ -338,7 +391,8 @@ void main() {
         room.quad(P(sm, ym, D), P(sb, ym, D), P(sb, yt, D), P(sm, yt, D), lit, wallC, ceil, ceil);
         // pendant lamp
         const lc = (k % 2 ? acc2 : acc).clone().multiplyScalar(2.2);
-        const ly = w.y1 - 0.12, ld = Math.min(1.1, D * 0.45);
+        const ly = w.y1 - 0.12,
+          ld = Math.min(1.1, D * 0.45);
         room.quad(P(sm - 0.16, ly, ld), P(sm + 0.16, ly, ld), P(sm + 0.12, ly + 0.14, ld), P(sm - 0.12, ly + 0.14, ld), lc);
         room.quad(P(sm - 0.01, ly + 0.14, ld), P(sm + 0.01, ly + 0.14, ld), P(sm + 0.01, yt, ld), P(sm - 0.01, yt, ld), ceil);
       }
@@ -346,12 +400,28 @@ void main() {
       if (w.kind !== "shop" && w.kind !== "rental") {
         const sh = acc.clone().multiplyScalar(w.kind === "club" ? 1.6 : 1.1);
         const sh2 = acc2.clone().multiplyScalar(w.kind === "club" ? 1.6 : 0.8);
-        room.quad(P(e0 + 0.2, w.base + 1.3, D - 0.03), P(e1 - 0.2, w.base + 1.3, D - 0.03), P(e1 - 0.2, w.base + 1.58, D - 0.03), P(e0 + 0.2, w.base + 1.58, D - 0.03), sh, sh2, sh2, sh);
+        room.quad(
+          P(e0 + 0.2, w.base + 1.3, D - 0.03),
+          P(e1 - 0.2, w.base + 1.3, D - 0.03),
+          P(e1 - 0.2, w.base + 1.58, D - 0.03),
+          P(e0 + 0.2, w.base + 1.58, D - 0.03),
+          sh,
+          sh2,
+          sh2,
+          sh,
+        );
       } else {
         // shelves with goods
         for (const y of [1.0, 1.5, 2.0]) {
           const c = acc.clone().multiplyScalar(0.9);
-          room.quad(P(e0 + 0.2, w.base + y, D - 0.05), P(e1 - 0.2, w.base + y, D - 0.05), P(e1 - 0.2, w.base + y + 0.3, D - 0.05), P(e0 + 0.2, w.base + y + 0.3, D - 0.05), c, c.clone().multiplyScalar(0.6));
+          room.quad(
+            P(e0 + 0.2, w.base + y, D - 0.05),
+            P(e1 - 0.2, w.base + y, D - 0.05),
+            P(e1 - 0.2, w.base + y + 0.3, D - 0.05),
+            P(e0 + 0.2, w.base + y + 0.3, D - 0.05),
+            c,
+            c.clone().multiplyScalar(0.6),
+          );
         }
       }
       // window counter just inside the glass (hides legs, holds drinks)
@@ -380,8 +450,12 @@ void main() {
       }
       // glass (2 cm proud of the wall plane)
       const gc = new THREE.Color(1, 1, 1);
-      glass.quad(P(s0, w.y0, -0.02), P(s1, w.y0, -0.02), P(s1, w.y1, -0.02), P(s0, w.y1, -0.02), gc, gc, gc, gc, nOut,
-        [[s0 / 2.2, (w.y0 - w.base) / 2.2], [s1 / 2.2, (w.y0 - w.base) / 2.2], [s1 / 2.2, (w.y1 - w.base) / 2.2], [s0 / 2.2, (w.y1 - w.base) / 2.2]]);
+      glass.quad(P(s0, w.y0, -0.02), P(s1, w.y0, -0.02), P(s1, w.y1, -0.02), P(s0, w.y1, -0.02), gc, gc, gc, gc, nOut, [
+        [s0 / 2.2, (w.y0 - w.base) / 2.2],
+        [s1 / 2.2, (w.y0 - w.base) / 2.2],
+        [s1 / 2.2, (w.y1 - w.base) / 2.2],
+        [s0 / 2.2, (w.y1 - w.base) / 2.2],
+      ]);
     }
   }
 
@@ -416,9 +490,18 @@ void main() {
       const occ = occupancy(w.kind, hour);
       act[w.idx] = 0.45 + 0.55 * Math.min(1, occ * 1.6); // closed-ish places are dimmer
       const o = i * 12;
-      cut[o] = w.ax; cut[o + 1] = w.az; cut[o + 2] = w.ux; cut[o + 3] = w.uz;
-      cut[o + 4] = w.segs[0]; cut[o + 5] = w.segs[1]; cut[o + 6] = w.segs[2]; cut[o + 7] = w.segs[3];
-      cut[o + 8] = w.y0; cut[o + 9] = w.y1; cut[o + 10] = 0; cut[o + 11] = 0;
+      cut[o] = w.ax;
+      cut[o + 1] = w.az;
+      cut[o + 2] = w.ux;
+      cut[o + 3] = w.uz;
+      cut[o + 4] = w.segs[0];
+      cut[o + 5] = w.segs[1];
+      cut[o + 6] = w.segs[2];
+      cut[o + 7] = w.segs[3];
+      cut[o + 8] = w.y0;
+      cut[o + 9] = w.y1;
+      cut[o + 10] = 0;
+      cut[o + 11] = 0;
     }
     this.cutN.value = near.length;
     this.stats.cut = near.length;
@@ -453,10 +536,13 @@ void main() {
         else if (dance) dancePose(p, t, sl.seed, Math.floor(sl.seed) % 3, 0);
         else idlePose(p, t, sl.th < occ * 0.4 ? 1 : 0, sl.seed);
         const s = sl.s + (sit ? 0 : Math.sin(t * 0.07 + sl.seed) * 0.25);
-        const x = w.ax + w.ux * s - w.nx * sl.d, z = w.az + w.uz * s - w.nz * sl.d;
+        const x = w.ax + w.ux * s - w.nx * sl.d,
+          z = w.az + w.uz * s - w.nz * sl.d;
         // facing: angle `face` from the outward normal (towards the street) around y
-        const c = Math.cos(sl.face), sn = Math.sin(sl.face);
-        const fx = w.nx * c + w.ux * sn, fz = w.nz * c + w.uz * sn;
+        const c = Math.cos(sl.face),
+          sn = Math.sin(sl.face);
+        const fx = w.nx * c + w.ux * sn,
+          fz = w.nz * c + w.uz * sn;
         b.add(x, w.base, z, Math.atan2(-fx, -fz), p, sl.look, lod);
       }
     }
@@ -478,7 +564,8 @@ void main() {
         // interior +x -> along the window runs (room width spread over them), +z (towards the entrance) -> towards the glass
         const [x0, x1] = this.roomSpan(c.interior, lay);
         const [a0, a1, b0, b1] = w.segs;
-        const la = Math.max(0, a1 - a0 - 0.6), lb = Math.max(0, b1 - b0 - 0.6);
+        const la = Math.max(0, a1 - a0 - 0.6),
+          lb = Math.max(0, b1 - b0 - 0.6);
         const k = Math.max(0, Math.min(1, (c.x - x0) / Math.max(1, x1 - x0))) * (la + lb);
         const s = k < la ? a0 + 0.3 + k : b0 + 0.3 + (k - la);
         const front = lay.spawn.z + 2.1;
@@ -492,9 +579,12 @@ void main() {
           walkPose(p, rp.phase, c.speed);
         } else idlePose(p, t, c.flags & NF.cup ? 1 : 0, r.id);
         // interior facing -> world facing (yaw 0 faces -z)
-        const ix = -Math.sin(c.yaw), iz = -Math.cos(c.yaw);
-        const fx = ix * w.ux + iz * w.nx, fz = ix * w.uz + iz * w.nz;
-        const x = w.ax + w.ux * s - w.nx * dep, z = w.az + w.uz * s - w.nz * dep;
+        const ix = -Math.sin(c.yaw),
+          iz = -Math.cos(c.yaw);
+        const fx = ix * w.ux + iz * w.nx,
+          fz = ix * w.uz + iz * w.nz;
+        const x = w.ax + w.ux * s - w.nx * dep,
+          z = w.az + w.uz * s - w.nz * dep;
         b.add(x, w.base, z, Math.atan2(-fx, -fz), p, r.look, 0);
         nr++;
       }

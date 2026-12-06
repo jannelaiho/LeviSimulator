@@ -14,10 +14,10 @@ import type * as THREE from "three";
 
 /** /world/meta.json */
 export interface WorldMeta {
-  size: number;            // metres, square (currently 5400)
-  heightGrid: number;      // N, e.g. 1025: height.bin holds N*N samples
-  heightMin: number;       // metres
-  heightMax: number;       // metres
+  size: number; // metres, square (currently 5400)
+  heightGrid: number; // N, e.g. 1025: height.bin holds N*N samples
+  heightMin: number; // metres
+  heightMax: number; // metres
   /** height.bin: Uint16 little-endian, row-major, row 0 = north edge (z=-size/2), col 0 = west edge (x=-size/2).
    *  elevation = heightMin + v / 65535 * (heightMax - heightMin) */
   heightFile: string;
@@ -46,10 +46,10 @@ export interface LiftData {
 export type Difficulty = "novice" | "easy" | "intermediate" | "advanced" | "expert" | "freeride" | "unknown";
 export interface PisteData {
   id: string;
-  name: string;            // may be "" when OSM has no name
+  name: string; // may be "" when OSM has no name
   type: "downhill" | "nordic" | "snow_park" | "sled" | "other";
   difficulty: Difficulty;
-  area: boolean;           // true = closed polygon area, false = centreline polyline
+  area: boolean; // true = closed polygon area, false = centreline polyline
   points: Pt[];
   /** (audit) OSM piste number ("ICE.1", "G.2") and floodlighting (lit=yes/no; absent = unknown) */
   ref?: string;
@@ -60,18 +60,18 @@ export type BuildingKind = "house" | "cabin" | "apartments" | "hotel" | "commerc
 export interface BuildingData {
   id: string;
   kind: BuildingKind;
-  height: number;          // metres above ground (wall height, excluding roof)
+  height: number; // metres above ground (wall height, excluding roof)
   levels: number;
-  points: Pt[];            // footprint polygon, closed implicitly (first point not repeated)
-  venueId?: string;        // set if this building hosts a venue
+  points: Pt[]; // footprint polygon, closed implicitly (first point not repeated)
+  venueId?: string; // set if this building hosts a venue
   // ---- appearance (tools/build_buildings.py; all optional so older data still loads)
-  roofLevels?: number;     // loft storeys inside the roof
+  roofLevels?: number; // loft storeys inside the roof
   roof?: RoofShape;
-  pitch?: number;          // roof pitch, degrees
-  roofColor?: string;      // hex, sampled from the orthophoto (shows at eaves, verges and bare strips)
-  wallColor?: string;      // hex
-  logs?: boolean;          // log-cabin walls
-  terrace?: boolean;       // terraced holiday block: one small gable per unit
+  pitch?: number; // roof pitch, degrees
+  roofColor?: string; // hex, sampled from the orthophoto (shows at eaves, verges and bare strips)
+  wallColor?: string; // hex
+  logs?: boolean; // log-cabin walls
+  terrace?: boolean; // terraced holiday block: one small gable per unit
   landmark?: "chapel" | "hotel" | "glass" | "station" | "hall" | "zeropoint" | "panorama" | "myllyn" | "hulluporo" | "oldpals" | "levintori" | "iihku"; // (looks) last seven
   /** (looks) appearance fields before a landmark rebuild: drawn into a throwaway sink so the shared random sequence stays */
   was?: Partial<Pick<BuildingData, "levels" | "roofLevels" | "height" | "roof" | "pitch" | "logs">> & { landmark?: BuildingData["landmark"] | null };
@@ -82,7 +82,7 @@ export type RoadKind = "main" | "street" | "service" | "path" | "track";
 export interface RoadData {
   id: string;
   kind: RoadKind;
-  width: number;           // metres
+  width: number; // metres
   points: Pt[];
   /** (audit) OSM street name (absent when unnamed) */
   name?: string;
@@ -119,11 +119,11 @@ export interface WorldFeatures {
 /** natural=water from OSM. The height model is flat at `level` over the water (winter ice surface). */
 export interface LakeData {
   id: string;
-  name: string;            // OSM name, or "Lake" / "Pond" / "River"
+  name: string; // OSM name, or "Lake" / "Pond" / "River"
   kind: "lake" | "pond" | "river";
-  level: number;           // ice surface elevation, metres
-  area: number;            // m^2
-  outline: Pt[];           // shoreline polygon (simplified ~5 m), closed implicitly
+  level: number; // ice surface elevation, metres
+  area: number; // m^2
+  outline: Pt[]; // shoreline polygon (simplified ~5 m), closed implicitly
   /** Shore points where another water body joins (currents: thin ice). */
   inlets: Pt[];
 }

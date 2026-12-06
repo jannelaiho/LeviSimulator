@@ -65,7 +65,17 @@ const SYNC_MAX_MS = 320;
 /** (fight2) a press this close (s) to the end of the current move is buffered, not dropped */
 const BUFFER_T = 0.22;
 /** (fight2) how far (m, victim's own position vs the attacker as drawn) a PvP blow can still land: lag slack included */
-const PVP_REACH: Record<MoveId, number> = { jab: 1.9, cross: 1.9, hook: 1.9, haymaker: 2.0, shove: 1.8, lowkick: 2.1, pushkick: 2.3, dropkick: 2.9, stomp: 1.8 };
+const PVP_REACH: Record<MoveId, number> = {
+  jab: 1.9,
+  cross: 1.9,
+  hook: 1.9,
+  haymaker: 2.0,
+  shove: 1.8,
+  lowkick: 2.1,
+  pushkick: 2.3,
+  dropkick: 2.9,
+  stomp: 1.8,
+};
 
 interface PendingHit {
   due: number;
@@ -124,7 +134,9 @@ export class BrawlGlue {
   /** (fight2) tests: extra bodies the sweep considers, and the reach of a move's limb */
   testBodies: Body[] | null = null;
   /** (freeze) knock props over (src/props/footKnock.ts): a fist / foot that met no body may still meet a prop */
-  knock: { meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean } | null = null;
+  knock: {
+    meleeHitProps(origin: { x: number; y?: number; z: number }, dir: { x: number; z: number }, reach: number, impulse: number, kind: string): boolean;
+  } | null = null;
   readonly reachOf = reachOf;
   readonly stats = { pvpSent: 0, pvpThrottled: 0, pvpFar: 0, pvpBlocked: 0, pvpSlipped: 0, pvpSyncMs: [] as number[], sweeps: 0, sweepHits: 0, props: 0 };
 
@@ -141,7 +153,18 @@ export class BrawlGlue {
         // (fight2) fists / feet: line the impact up with the wind-up we saw, then apply it (frame())
         // (the blow is relayed at once, the wind-up rides in their ~10 Hz state: it often shows up after the blow)
         const now = Date.now();
-        const h: PendingHit = { due: now + SYNC_MAX_MS, at: now, waiting: true, kind, nick, ax, az, attacker: attacker ?? -1, move: DEFAULT_MOVE[kind], weapon };
+        const h: PendingHit = {
+          due: now + SYNC_MAX_MS,
+          at: now,
+          waiting: true,
+          kind,
+          nick,
+          ax,
+          az,
+          attacker: attacker ?? -1,
+          move: DEFAULT_MOVE[kind],
+          weapon,
+        };
         if (attacker === undefined || !this.net?.remotes.map.get(attacker)?.visible) h.due = now; // nothing to line up with
         this.pending.push(h);
         this.syncPending(h, now);
@@ -163,7 +186,15 @@ export class BrawlGlue {
   }
 
   /** (fight2) Apply a blow from another player now (shots / throws / weapons straight away; fists after the sync). */
-  private applyPvp(kind: "punch" | "haymaker" | "shove" | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, move: MoveId | null, attacker: number): void {
+  private applyPvp(
+    kind: "punch" | "haymaker" | "shove" | "throw" | "shot",
+    nick: string,
+    ax: number,
+    az: number,
+    weapon: number,
+    move: MoveId | null,
+    attacker: number,
+  ): void {
     const st = this.getState();
     const p = st.player;
     // (barfight) indoors both positions are interior-local
@@ -174,7 +205,8 @@ export class BrawlGlue {
       ax = r.cur.x;
       az = r.cur.z;
     }
-    let dx = at.x - ax, dz = at.z - az;
+    let dx = at.x - ax,
+      dz = at.z - az;
     const d = Math.hypot(dx, dz) || 1;
     if (move && d > PVP_REACH[move]) {
       // out of reach on our own screen (we moved away; their picture of us was late): it whistles past
@@ -190,20 +222,30 @@ export class BrawlGlue {
     const def = wid ? WEAPONS[wid] : null;
     const zone: Zone = move === "lowkick" ? "leg" : move === "pushkick" || move === "shove" || move === "dropkick" || move === "stomp" ? "body" : "head";
     const side = md?.limb === "handL" ? -1 : md?.limb === "handR" ? 1 : 0;
-    const text = kind === "shot" // (guns) src/player/guns.ts
-      ? def ? `${nick} shoots you with ${def.a}. Everything goes very quiet for a moment.` : `${nick} shoots you.`
-      : def
-      ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}.`
-      : move === "dropkick" ? `${nick} dropkicks you. Now you're both lying in the snow.`
-      : move && isKick(move) ? `${nick} kicks you into the snow.`
-      : kind === "haymaker" ? `${nick} lands a haymaker on you.` : `${nick} sends you into the snow.`;
+    const text =
+      kind === "shot" // (guns) src/player/guns.ts
+        ? def
+          ? `${nick} shoots you with ${def.a}. Everything goes very quiet for a moment.`
+          : `${nick} shoots you.`
+        : def
+          ? `${nick} ${kind === "throw" ? "throws" : "clobbers you with"} ${def.a}${kind === "throw" ? " at you" : ""}.`
+          : move === "dropkick"
+            ? `${nick} dropkicks you. Now you're both lying in the snow.`
+            : move && isKick(move)
+              ? `${nick} kicks you into the snow.`
+              : kind === "haymaker"
+                ? `${nick} lands a haymaker on you.`
+                : `${nick} sends you into the snow.`;
     // what the sim will make of it (same state, same rules: src/sim/brawl.ts getHit) for the effects
     const b = st.brawl;
     const yaw = st.interior && p.mode === "inside" ? st.interior.yaw : p.yaw;
     const front = -(dx * -Math.sin(yaw) + dz * -Math.cos(yaw)) > 0.2;
     const slipped = !!md && !!b?.dodge && b.dodge.t >= DODGE_SLIP[0] && b.dodge.t <= DODGE_SLIP[1] && strength < 3;
     const blocked = !!md && !slipped && (b?.guard ?? 0) > 0.6 && front && !md.breaksGuard && strength < 3;
-    this.commands.push({ type: "brawl", cmd: { a: "getHit", strength, dx, dz, by: "person", text, zone, side, move: move ?? undefined, breaksGuard: md?.breaksGuard } });
+    this.commands.push({
+      type: "brawl",
+      cmd: { a: "getHit", strength, dx, dz, by: "person", text, zone, side, move: move ?? undefined, breaksGuard: md?.breaksGuard },
+    });
     if (slipped) {
       this.stats.pvpSlipped++;
       playFx("whoosh", 0.4);
@@ -235,9 +277,25 @@ export class BrawlGlue {
   ) {
     npcs.onPlayerHit = (h) => {
       if (h.by === "person" || h.by === "bouncer" || h.by === "patrol") this.fightAt = performance.now() / 1000; // (fighthint)
-      commands.push({ type: "brawl", cmd: { a: "getHit", strength: h.strength, dx: h.dx, dz: h.dz, by: h.by, text: h.text, zone: h.zone, side: h.side, move: h.move, breaksGuard: h.breaksGuard } });
+      commands.push({
+        type: "brawl",
+        cmd: {
+          a: "getHit",
+          strength: h.strength,
+          dx: h.dx,
+          dz: h.dz,
+          by: h.by,
+          text: h.text,
+          zone: h.zone,
+          side: h.side,
+          move: h.move,
+          breaksGuard: h.breaksGuard,
+        },
+      });
       // (fight2) effects follow what the sim will decide (guard / dodge, src/sim/brawl.ts getHit)
-      const s = this.getState(), b = s.brawl, p = s.player;
+      const s = this.getState(),
+        b = s.brawl,
+        p = s.player;
       const fight = h.by === "person" || h.by === "bouncer" || h.by === "patrol";
       const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
       const front = -(h.dx * -Math.sin(yaw) + h.dz * -Math.cos(yaw)) > 0.2;
@@ -264,9 +322,12 @@ export class BrawlGlue {
   /** A fight input went down (keyboard via main.ts, touch buttons, tests). */
   press(a: CombatAction): void {
     switch (a) {
-      case "punch": return this.swing("punch");
-      case "haymaker": return this.swing("haymaker");
-      case "shove": return this.swing("shove");
+      case "punch":
+        return this.swing("punch");
+      case "haymaker":
+        return this.swing("haymaker");
+      case "shove":
+        return this.swing("shove");
       case "kick":
         this.kickHold = 0;
         return;
@@ -319,10 +380,14 @@ export class BrawlGlue {
     const s = this.getState();
     const p = s.player;
     const yaw = s.interior && p.mode === "inside" ? s.interior.yaw : p.yaw;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     // the walking direction relative to the facing: a side component makes it a side step
-    const vx = p.vx, vz = p.vz, sp = Math.hypot(vx, vz);
-    let dx = -fx, dz = -fz;
+    const vx = p.vx,
+      vz = p.vz,
+      sp = Math.hypot(vx, vz);
+    let dx = -fx,
+      dz = -fz;
     if (sp > 0.8 && p.mode !== "inside") {
       const lat = (vx * -fz + vz * fx) / sp; // + = moving to the left
       if (Math.abs(lat) > 0.5) {
@@ -398,7 +463,8 @@ export class BrawlGlue {
     }
     if (this.rig && (this.camKick.yaw || this.camKick.pitch)) {
       const k = Math.min(1, dt * 7);
-      const ry = this.camKick.yaw * k, rp = this.camKick.pitch * k;
+      const ry = this.camKick.yaw * k,
+        rp = this.camKick.pitch * k;
       this.rig.yaw -= ry;
       this.rig.pitch -= rp;
       this.camKick.yaw -= ry;
@@ -464,7 +530,8 @@ export class BrawlGlue {
   /** (fight2) Metres to step in during the wind-up so the limb reaches someone just out of range (hit magnetism). */
   private closeGap(d: number, kind: SwingKind, move?: MoveId): number {
     const m = move ?? DEFAULT_MOVE[kind];
-    const ideal = m === "pushkick" ? 1.15 : m === "lowkick" ? 0.95 : m === "dropkick" ? 1.3 : m === "stomp" ? 0.8 : m === "shove" ? 0.75 : m === "haymaker" ? 0.85 : 0.8;
+    const ideal =
+      m === "pushkick" ? 1.15 : m === "lowkick" ? 0.95 : m === "dropkick" ? 1.3 : m === "stomp" ? 0.8 : m === "shove" ? 0.75 : m === "haymaker" ? 0.85 : 0.8;
     if (m === "dropkick") return 0;
     return Math.max(0, Math.min(0.6, d - ideal));
   }
@@ -473,10 +540,13 @@ export class BrawlGlue {
     const it = s.interior;
     const list = this.indoor?.targets;
     if (!it || !list) return 0;
-    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
+    const fx = -Math.sin(it.yaw),
+      fz = -Math.cos(it.yaw);
     let bd = 1.7;
     for (const b of list) {
-      const dx = b.x - it.x, dz = b.z - it.z, d = Math.hypot(dx, dz);
+      const dx = b.x - it.x,
+        dz = b.z - it.z,
+        d = Math.hypot(dx, dz);
       if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < 0.5 || (b.fight && b.fight.mode === "down")) continue;
       bd = d;
     }
@@ -489,19 +559,24 @@ export class BrawlGlue {
    * (distance, lying down); downed = prefer someone lying on the ground (a stomp).
    */
   private target(p: { x: number; z: number; yaw: number }, downed = false): { x: number; z: number; d: number; down: boolean } | null {
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    let best: { x: number; z: number; d: number; down: boolean } | null = null, bd = 2.6;
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    let best: { x: number; z: number; d: number; down: boolean } | null = null,
+      bd = 2.6;
     const consider = (x: number, z: number, down: boolean) => {
-      const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      const dx = x - p.x,
+        dz = z - p.z,
+        d = Math.hypot(dx, dz);
       const dd = downed && down ? d - 0.8 : d; // a stomp prefers whoever is lying there
       if (d < 0.3 || dd >= bd || (dx * fx + dz * fz) / d < -0.17) return;
       bd = dd;
       best = { x, z, d, down };
     };
-    if (this.net) for (const r of this.net.remotes.map.values()) {
-      const c = r.cur;
-      if (r.visible && c && !c.interior && (c.mode === "walk" || c.mode === "ski" || c.mode === "crashed") && !(c.flags & 32768)) consider(c.x, c.z, false);
-    }
+    if (this.net)
+      for (const r of this.net.remotes.map.values()) {
+        const c = r.cur;
+        if (r.visible && c && !c.interior && (c.mode === "walk" || c.mode === "ski" || c.mode === "crashed") && !(c.flags & 32768)) consider(c.x, c.z, false);
+      }
     for (const b of this.npcs.bodies) {
       if (!b.role || b.role === "driver" || b.kind === "deer") continue;
       const down = !!b.fight && (b.fight.mode === "down" || b.fight.mode === "air");
@@ -515,12 +590,17 @@ export class BrawlGlue {
   private aimIndoorRemote(s: SimState): number {
     const it = s.interior;
     if (!it || !this.net) return -1;
-    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
-    let best: { x: number; z: number } | null = null, bd = 1.6, bid = -1; // (barfix) bid: who, for the warning shove
+    const fx = -Math.sin(it.yaw),
+      fz = -Math.cos(it.yaw);
+    let best: { x: number; z: number } | null = null,
+      bd = 1.6,
+      bid = -1; // (barfix) bid: who, for the warning shove
     for (const r of this.net.remotes.map.values()) {
       const c = r.cur;
       if (!c || c.interior !== it.id || c.mode !== "inside") continue;
-      const dx = c.x - it.x, dz = c.z - it.z, d = Math.hypot(dx, dz);
+      const dx = c.x - it.x,
+        dz = c.z - it.z,
+        d = Math.hypot(dx, dz);
       if (d < 0.3 || d >= bd || (dx * fx + dz * fz) / d < 0.3) continue;
       bd = d;
       best = { x: c.x, z: c.z };
@@ -555,15 +635,30 @@ export class BrawlGlue {
       if (f && f.mode === "air" && (f.hy ?? 0) > 0.6) continue;
       if (b.kind === "kid" && f && (f.mode === "down" || f.mode === "air")) continue; // (fight2) no stomps on a downed kid
       const sc = (b as { look?: { scale?: number } }).look?.scale ?? 1;
-      TGT.push({ x: b.x, y: b.y, z: b.z, r: Math.max(0.22, Math.min(0.45, b.r)), h: Math.max(0.8, b.h - 0.1 * sc), down: !!f && (f.mode === "down" || f.mode === "air"), ref: b });
+      TGT.push({
+        x: b.x,
+        y: b.y,
+        z: b.z,
+        r: Math.max(0.22, Math.min(0.45, b.r)),
+        h: Math.max(0.8, b.h - 0.1 * sc),
+        down: !!f && (f.mode === "down" || f.mode === "air"),
+        ref: b,
+      });
     }
-    if (this.net) for (const [id, r] of this.net.remotes.map) {
-      const c = r.cur;
-      if (!c || (interior ? c.interior !== interior || c.mode !== "inside" : !r.visible || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed"))) continue;
-      if (c.flags & 32768) continue; // lying down: no PvP stomps
-      if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3) continue;
-      TGT.push({ x: c.x, y: c.y, z: c.z, r: 0.3, h: 1.8 * (r.look.scale ?? 1), slack: 0.22, ref: { remote: id } });
-    }
+    if (this.net)
+      for (const [id, r] of this.net.remotes.map) {
+        const c = r.cur;
+        if (
+          !c ||
+          (interior
+            ? c.interior !== interior || c.mode !== "inside"
+            : !r.visible || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed"))
+        )
+          continue;
+        if (c.flags & 32768) continue; // lying down: no PvP stomps
+        if (Math.abs(c.x - x) > 3 || Math.abs(c.z - z) > 3) continue;
+        TGT.push({ x: c.x, y: c.y, z: c.z, r: 0.3, h: 1.8 * (r.look.scale ?? 1), slack: 0.22, ref: { remote: id } });
+      }
     const b = s.brawl!;
     const sw = b.swing;
     const drunk = s.stats.intox / 100;
@@ -578,7 +673,17 @@ export class BrawlGlue {
   }
 
   /** (fight2) A fist / boot touched another player: send it and draw our side. */
-  private landPvp(s: SimState, id: number, kind: SwingKind, move: MoveId, wi: number, h: { x: number; y: number; z: number; zone: Zone }, fx: number, fz: number, indoor: boolean): void {
+  private landPvp(
+    s: SimState,
+    id: number,
+    kind: SwingKind,
+    move: MoveId,
+    wi: number,
+    h: { x: number; y: number; z: number; zone: Zone },
+    fx: number,
+    fz: number,
+    indoor: boolean,
+  ): void {
     const b = s.brawl!;
     const r = this.net!.remotes.map.get(id);
     const guarded = r?.cur ? moveCode(r.cur.flags, indoor) === STANCE.guard && !(r.cur.flags & 24576) && !MOVES[move].breaksGuard : false;
@@ -599,13 +704,19 @@ export class BrawlGlue {
       const it = s.interior!;
       const venueId = it.id.split(":")[0];
       const venueName = this.world.features.venues.find((v) => v.id === venueId)?.name ?? null;
-      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId, venueName, indoor: true, weapon: false, move } });
+      this.commands.push({
+        type: "brawl",
+        cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId, venueName, indoor: true, weapon: false, move },
+      });
       return;
     }
     const p = s.player;
     const v = this.world.venueNear(p.x, p.z, 28);
     const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
-    this.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null, move } });
+    this.commands.push({
+      type: "brawl",
+      cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null, move },
+    });
     void b;
   }
 
@@ -613,7 +724,8 @@ export class BrawlGlue {
   private strikeIndoor(s: SimState, wpn: { mod: AttackMod | null; wi: number; reach: number }): void {
     const b = s.brawl!;
     const it = s.interior!;
-    const fx = -Math.sin(it.yaw), fz = -Math.cos(it.yaw);
+    const fx = -Math.sin(it.yaw),
+      fz = -Math.cos(it.yaw);
     const venueId = it.id.split(":")[0];
     const venueName = this.world.features.venues.find((v) => v.id === venueId)?.name ?? null;
     const move = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
@@ -625,7 +737,21 @@ export class BrawlGlue {
       if (h && rem !== undefined) return this.landPvp(s, rem, b.strikeKind, move, 0, h, fx, fz, true);
       const r = this.indoor.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, null, { move, sweep: h, warn: this.soft }); // (barfix) warn
       if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
-      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: r.hit && !r.blocked && !r.warned, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: false, move, onDowned: r.onDowned } }); // (barfix) a warning shove: no ban
+      this.commands.push({
+        type: "brawl",
+        cmd: {
+          a: "landed",
+          hit: r.hit && !r.blocked && !r.warned,
+          knockedDown: r.knockedDown,
+          deer: false,
+          venueId,
+          venueName,
+          indoor: true,
+          weapon: false,
+          move,
+          onDowned: r.onDowned,
+        },
+      }); // (barfix) a warning shove: no ban
       return;
     }
     const pvp = !b.strikeMiss ? this.net?.strikeIndoor(b.strikeKind, it.id, it.x, it.z, it.yaw, wpn.wi, wpn.reach) : null;
@@ -633,12 +759,18 @@ export class BrawlGlue {
       this.hooks?.struck({ kind: b.strikeKind, hit: true, knockedDown: false, pvp: true, victim: null, x: pvp.x, y: pvp.y, z: pvp.z, fx, fz });
       playFx(b.strikeKind === "haymaker" ? "big" : "hit", 0.55);
       this.indoor?.notice();
-      this.commands.push({ type: "brawl", cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId, venueName, indoor: true, weapon: wpn.wi > 0 } });
+      this.commands.push({
+        type: "brawl",
+        cmd: { a: "landed", hit: true, knockedDown: false, deer: false, venueId, venueName, indoor: true, weapon: wpn.wi > 0 },
+      });
       return;
     }
     const r = this.indoor!.attack(b.strikeKind, it.x, it.z, it.yaw, b.strikeMiss, wpn.mod);
     this.hooks?.struck({ kind: b.strikeKind, hit: r.hit, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
-    this.commands.push({ type: "brawl", cmd: { a: "landed", hit: r.hit, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: r.hit && wpn.wi > 0 } });
+    this.commands.push({
+      type: "brawl",
+      cmd: { a: "landed", hit: r.hit, knockedDown: r.knockedDown, deer: false, venueId, venueName, indoor: true, weapon: r.hit && wpn.wi > 0 },
+    });
   }
 
   /** Call after the sim steps of a frame. */
@@ -652,13 +784,14 @@ export class BrawlGlue {
       this.seq = b.strikeSeq;
       const move = b.strikeMove ?? DEFAULT_MOVE[b.strikeKind];
       // (fight2) kicks never use the thing in your hand
-      const wpn = isKick(move) ? { mod: null, wi: 0, reach: 0 } : this.hooks?.weapon(b.strikeKind) ?? { mod: null, wi: 0, reach: 0 };
+      const wpn = isKick(move) ? { mod: null, wi: 0, reach: 0 } : (this.hooks?.weapon(b.strikeKind) ?? { mod: null, wi: 0, reach: 0 });
       if (p.mode === "inside") {
         // (barfight)
         if (s.interior && this.indoor) this.strikeIndoor(s, wpn);
         return;
       }
-      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
       // the run-up carries into the blow (momentum-based knockback, src/npc/fight.ts); minus the lunge itself
       const lunge = (b.strikeMove ? MOVES[b.strikeMove].lunge : b.strikeKind === "haymaker" ? 2.2 : b.strikeKind === "shove" ? 1.6 : 1.1) - punchBonus(s); // (profiles) Brawling: a bit more weight behind it
       this.npcs.brawl.attackerVx = Number.isFinite(p.vx) ? p.vx - fx * lunge : 0;
@@ -680,14 +813,34 @@ export class BrawlGlue {
         if (r.hit) impactSfx({ x: r.x, y: r.y, z: r.z }, r.zone ?? "body", MOVES[move].strength, !!r.blocked);
         // blood only from the face (and never on kids): other blows report as a shove (src/player/crime.ts)
         const face = r.zone === "head" && r.victim?.kind !== "kid" && !r.blocked;
-        this.hooks?.struck({ kind: face ? b.strikeKind : "shove", hit: r.hit && !r.blocked, knockedDown: r.knockedDown, pvp: false, victim: r.victim, x: r.x, y: r.y, z: r.z, fx, fz });
+        this.hooks?.struck({
+          kind: face ? b.strikeKind : "shove",
+          hit: r.hit && !r.blocked,
+          knockedDown: r.knockedDown,
+          pvp: false,
+          victim: r.victim,
+          x: r.x,
+          y: r.y,
+          z: r.z,
+          fx,
+          fz,
+        });
         const deer = r.victim?.kind === "deer";
         const landed = r.hit && !r.blocked;
         const v = landed && !deer ? this.world.venueNear(p.x, p.z, 28) : null;
         const servesDrinks = v && (v.kind === "bar" || v.kind === "club" || v.kind === "restaurant");
         this.commands.push({
           type: "brawl",
-          cmd: { a: "landed", hit: landed && r.victim?.kind !== "bear" && r.victim?.kind !== "moose", knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null, move, onDowned: r.onDowned },
+          cmd: {
+            a: "landed",
+            hit: landed && r.victim?.kind !== "bear" && r.victim?.kind !== "moose",
+            knockedDown: r.knockedDown,
+            deer,
+            venueId: servesDrinks ? v.id : null,
+            venueName: servesDrinks ? v.name : null,
+            move,
+            onDowned: r.onDowned,
+          },
         });
         return;
       }
@@ -711,7 +864,14 @@ export class BrawlGlue {
         this.commands.push({
           type: "brawl",
           // (bear) punching a bear (src/npc/bear.ts) is not brawling: no heat, no venue ban
-          cmd: { a: "landed", hit: r.hit && r.victim?.kind !== "bear" && r.victim?.kind !== "moose", /* (moose) */ knockedDown: r.knockedDown, deer, venueId: servesDrinks ? v.id : null, venueName: servesDrinks ? v.name : null },
+          cmd: {
+            a: "landed",
+            hit: r.hit && r.victim?.kind !== "bear" && r.victim?.kind !== "moose",
+            /* (moose) */ knockedDown: r.knockedDown,
+            deer,
+            venueId: servesDrinks ? v.id : null,
+            venueName: servesDrinks ? v.name : null,
+          },
         });
       }
     }

@@ -54,14 +54,18 @@ function rackList(): Rack[] {
   const out: Rack[] = [];
   for (const l of by.values()) {
     // items sit at lp + lx (cos, -sin) + 0.22 (sin, cos): project them on the rack axis for the centre of the line
-    const yaw = l[0].yaw, ax = Math.cos(yaw), az = -Math.sin(yaw);
-    let lo = Infinity, hi = -Infinity;
+    const yaw = l[0].yaw,
+      ax = Math.cos(yaw),
+      az = -Math.sin(yaw);
+    let lo = Infinity,
+      hi = -Infinity;
     for (const it of l) {
       const u = it.x * ax + it.z * az;
       lo = Math.min(lo, u);
       hi = Math.max(hi, u);
     }
-    const u0 = l[0].x * ax + l[0].z * az, mid = (lo + hi) / 2;
+    const u0 = l[0].x * ax + l[0].z * az,
+      mid = (lo + hi) / 2;
     out.push({ x: l[0].x + (mid - u0) * ax, z: l[0].z + (mid - u0) * az, ax, az, yaw });
   }
   if (out.length) racks = out;
@@ -72,11 +76,13 @@ function rackList(): Rack[] {
 export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rack: boolean } | null {
   if (!canStash(s)) return null;
   const p = s.player;
-  let best: { x: number; z: number; yaw: number; rack: boolean } | null = null, bd = RACK_NEAR;
+  let best: { x: number; z: number; yaw: number; rack: boolean } | null = null,
+    bd = RACK_NEAR;
   for (const r of rackList()) {
     if (Math.abs(r.x - p.x) > 6 || Math.abs(r.z - p.z) > 6) continue;
     const u = Math.max(-RACK_HALF, Math.min(RACK_HALF, (p.x - r.x) * r.ax + (p.z - r.z) * r.az));
-    const x = r.x + u * r.ax, z = r.z + u * r.az;
+    const x = r.x + u * r.ax,
+      z = r.z + u * r.az;
     const d = Math.hypot(p.x - x, p.z - z);
     if (d < bd) {
       bd = d;
@@ -85,7 +91,8 @@ export function stashSpot(s: SimState): { x: number; z: number; yaw: number; rac
   }
   if (best) return best;
   if (p.onRoad !== false) return null; // planted in snow, not in the road
-  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const fx = -Math.sin(p.yaw),
+    fz = -Math.cos(p.yaw);
   return { x: p.x + fx * 0.9, z: p.z + fz * 0.9, yaw: p.yaw, rack: false };
 }
 
@@ -261,7 +268,13 @@ export class SkiStashView {
     this.resendT -= dt;
     if (online && (sig !== this.sentSig || (st && this.resendT <= 0))) {
       const ok = st
-        ? net.sendQuest("mark", QID, [Math.round(st.x * 100), Math.round(st.z * 100), Math.round((((st.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * 4096) % 4096, st.rack ? 1 : 0, colorOf(st)])
+        ? net.sendQuest("mark", QID, [
+            Math.round(st.x * 100),
+            Math.round(st.z * 100),
+            Math.round(((((st.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2)) * 4096) % 4096,
+            st.rack ? 1 : 0,
+            colorOf(st),
+          ])
         : net.sendQuest("leave", QID, []);
       if (ok) {
         this.sentSig = sig;

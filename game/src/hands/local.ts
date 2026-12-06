@@ -146,7 +146,14 @@ export class LocalHands {
       const item = e.slice(c + 1);
       if (kind === "give" || kind === "take") {
         const target = s.interior ? null : this.partner(s);
-        this.start(kind, item, target ? this.faceTo(s, target.x, target.z) : NaN, undefined, target, kind === "take" && !!s.carry?.hand && s.carry.hand.item === item);
+        this.start(
+          kind,
+          item,
+          target ? this.faceTo(s, target.x, target.z) : NaN,
+          undefined,
+          target,
+          kind === "take" && !!s.carry?.hand && s.carry.hand.item === item,
+        );
       } else this.start(kind, item, NaN, undefined, null, kind === "drink" && !!s.carry?.hand && s.carry.hand.item === item);
     }
   }
@@ -189,11 +196,14 @@ export class LocalHands {
   private partner(s: SimState): Body | null {
     if (s.interior) return null;
     const p = s.player;
-    const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
-    let best: Body | null = null, bd = Infinity;
+    const fx = -Math.sin(p.yaw),
+      fz = -Math.cos(p.yaw);
+    let best: Body | null = null,
+      bd = Infinity;
     for (const b of this.d.bodies()) {
       if (!b.role || b.fight || b.kind === "deer" || b.kind === "bear" || b.kind === "moose" || b.kind === "wild") continue;
-      const dx = b.x - p.x, dz = b.z - p.z;
+      const dx = b.x - p.x,
+        dz = b.z - p.z;
       const d = Math.hypot(dx, dz);
       if (d > PARTNER_R) continue;
       // prefer whoever is in front: someone behind counts as twice as far
@@ -208,7 +218,8 @@ export class LocalHands {
 
   private faceTo(s: SimState, x: number, z: number): number {
     const p = s.player;
-    const dx = x - p.x, dz = z - p.z;
+    const dx = x - p.x,
+      dz = z - p.z;
     return Math.hypot(dx, dz) < 0.05 ? NaN : Math.atan2(-dx, -dz);
   }
 }

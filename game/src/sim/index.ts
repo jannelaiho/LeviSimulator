@@ -46,7 +46,8 @@ export function step(s: SimState, input: SimInput, commands: Command[], w: SimWo
     const swimming = stepIce(s, input, w, dt); // in a hole in the lake ice (sim/ice.ts)
     const peeing = stepPee(s, input, dt); // (pee) bladder; standing still while going (sim/pee.ts)
     if (s.blackout) stepBlackout(s, w, dt);
-    else if (!stunned && !swimming && !stepLiftDrop(s, w, dt)) { // (liftexit) mid-air off a lift: sim/liftExit.ts
+    else if (!stunned && !swimming && !stepLiftDrop(s, w, dt)) {
+      // (liftexit) mid-air off a lift: sim/liftExit.ts
       switch (p.mode) {
         case "walk":
           if (stepSit(s, input, w)) break; // (sit) seated on a bench / chair: pinned to it

@@ -72,11 +72,13 @@ export function pointInPoly(x: number, z: number, pts: [number, number][]): bool
 
 /** Distance to the shore and the index of the nearest outline segment. */
 export function shoreDist(x: number, z: number, pts: [number, number][]): { d: number; seg: number } {
-  let best = 1e9, seg = 0;
+  let best = 1e9,
+    seg = 0;
   for (let i = 0; i < pts.length; i++) {
     const [ax, az] = pts[i];
     const [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az;
+    const dx = bx - ax,
+      dz = bz - az;
     const L = dx * dx + dz * dz;
     const t = L < 1e-9 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L));
     const d = Math.hypot(x - ax - t * dx, z - az - t * dz);
@@ -94,7 +96,10 @@ function build(f: WorldFeatures): IceField {
     const pts = lake.outline;
     if (pts.length < 3) continue;
     const r = rng(hash(lake.id));
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    let minX = 1e9,
+      maxX = -1e9,
+      minZ = 1e9,
+      maxZ = -1e9;
     for (const [x, z] of pts) {
       minX = Math.min(minX, x);
       maxX = Math.max(maxX, x);
@@ -147,7 +152,8 @@ function build(f: WorldFeatures): IceField {
         const holes: [number, number][] = [];
         const n = 4 + Math.floor(r() * 4);
         for (let j = 0; j < n; j++) {
-          const a = r() * Math.PI * 2, d = 2.5 + r() * 9;
+          const a = r() * Math.PI * 2,
+            d = 2.5 + r() * 9;
           holes.push([at[0] + Math.cos(a) * d, at[1] + Math.sin(a) * d]);
         }
         camp = { x: at[0], z: at[1], yaw: r() * Math.PI * 2, holes };

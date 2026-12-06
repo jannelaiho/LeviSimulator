@@ -92,7 +92,8 @@ export const groundAt = (w: SledWorld, x: number, z: number): number => w.height
  * roads are gravel, powder off-piste is slow (and you sink).
  */
 export function surfaceMu(w: SledWorld, x: number, z: number, kind: SledKind): number {
-  const s = sOf(x, z), u = uOf(x, z);
+  const s = sOf(x, z),
+    u = uOf(x, z);
   if (onLanes(s, u)) return kind === TUBE ? 0.05 : 0.06;
   const ro = runoutAt(s, u);
   if (ro > 0) return (kind === TUBE ? 0.05 : 0.06) + ro * (s > BANK_S - 1 && u > RUNOUT_U0 && u < RUNOUT_U1 ? 0.9 : 0.24);
@@ -119,8 +120,10 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
     v = Math.hypot(b.vx, b.vz);
     if (!tube) {
       // ---- toboggan: heading, weak sideways grip, steering by leaning / dragging a hand
-      const fx = -Math.sin(b.heading), fz = -Math.cos(b.heading);
-      const rx = Math.cos(b.heading), rz = -Math.sin(b.heading);
+      const fx = -Math.sin(b.heading),
+        fz = -Math.cos(b.heading);
+      const rx = Math.cos(b.heading),
+        rz = -Math.sin(b.heading);
       let along = b.vx * fx + b.vz * fz;
       let lat = b.vx * rx + b.vz * rz;
       // the moulded runners bite a little: part of the sideways speed is scraped off, a bit redirected along the hull
@@ -169,7 +172,8 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
     }
     // ---- scooting with the hands when slow (a few metres to the edge of the hill)
     if (c.push > 0 && v < 2.2) {
-      const fx = tube ? -Math.sin(b.heading) : -Math.sin(b.heading), fz = -Math.cos(b.heading);
+      const fx = tube ? -Math.sin(b.heading) : -Math.sin(b.heading),
+        fz = -Math.cos(b.heading);
       b.vx += fx * 1.6 * c.push * dt;
       b.vz += fz * 1.6 * c.push * dt;
       v = Math.hypot(b.vx, b.vz);
@@ -183,7 +187,8 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   b.spin += b.spinRate * dt;
 
   // ---- move, follow the ground or fly off a lip
-  const ox = b.x, oz = b.z;
+  const ox = b.x,
+    oz = b.z;
   const h0 = groundAt(w, ox, oz);
   b.x += b.vx * dt;
   b.z += b.vz * dt;
@@ -232,7 +237,8 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
   P.z = b.z;
   const r = SLED_R[b.kind];
   if (w.collide(P, r)) {
-    let nx = P.x - b.x, nz = P.z - b.z;
+    let nx = P.x - b.x,
+      nz = P.z - b.z;
     const nl = Math.hypot(nx, nz);
     b.x = P.x;
     b.z = P.z;
@@ -248,7 +254,8 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
         const headOn = vin / sp;
         if (tube) {
           // rubber: bounces back, the glancing part sets it spinning
-          const tx = -nz, tz = nx;
+          const tx = -nz,
+            tz = nx;
           const vt = b.vx * tx + b.vz * tz;
           const e = vin > 0.8 ? 1.45 : 1; // resting against it: no jitter
           b.vx += nx * vin * e;
@@ -281,7 +288,8 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
     }
   }
   // the soft snow bank behind the bales swallows whatever gets past them
-  const s = sOf(b.x, b.z), u = uOf(b.x, b.z);
+  const s = sOf(b.x, b.z),
+    u = uOf(b.x, b.z);
   if (s > BANK_S - 0.5 && s < BANK_S + 6 && u > RUNOUT_U0 - 1 && u < RUNOUT_U1 + 1) {
     const sp = Math.hypot(b.vx, b.vz);
     if (sp > 5 && !ev.spill && rand() < dt * 6) {
@@ -306,15 +314,18 @@ export function stepSled(b: Sled, c: SledCtl, w: SledWorld, dt: number, ev: Sled
  * (m/s, 0 = not touching / moving apart). Tubes are bouncy (and pick up spin), toboggans clunk.
  */
 export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
-  const dx = b.x - a.x, dz = b.z - a.z;
+  const dx = b.x - a.x,
+    dz = b.z - a.z;
   const min = SLED_R[a.kind] + SLED_R[b.kind];
   const d2 = dx * dx + dz * dz;
   if (d2 >= min * min || d2 < 1e-8) return 0;
   const d = Math.sqrt(d2);
-  const nx = dx / d, nz = dz / d;
+  const nx = dx / d,
+    nz = dz / d;
   // separate
   const over = min - d;
-  const ka = mb / (ma + mb), kb = ma / (ma + mb);
+  const ka = mb / (ma + mb),
+    kb = ma / (ma + mb);
   a.x -= nx * over * ka;
   a.z -= nz * over * ka;
   b.x += nx * over * kb;
@@ -328,7 +339,8 @@ export function bounceSleds(a: Sled, ma: number, b: Sled, mb: number): number {
   b.vx += (j / mb) * nx;
   b.vz += (j / mb) * nz;
   // glancing contact spins tubes
-  const tx = -nz, tz = nx;
+  const tx = -nz,
+    tz = nx;
   const vt = (a.vx - b.vx) * tx + (a.vz - b.vz) * tz;
   if (a.kind === TUBE) a.spinRate += vt * 0.7;
   if (b.kind === TUBE) b.spinRate -= vt * 0.7;

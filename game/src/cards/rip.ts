@@ -44,7 +44,8 @@ defSfx("cardFlip", 3, 0.2, (e, t, out, g, p) => {
   tone(e, t + 0.05, out, "sine", 160 * p, 0.07 * g, 0.002, 0.05, 90 * p);
 });
 
-export const sfx = (name: string, gain = 1, delay = 0, variant = 0) => void audio.play(name, null, { bus: "ui", gain, delay, variant, pitch: 0.94 + Math.random() * 0.12 });
+export const sfx = (name: string, gain = 1, delay = 0, variant = 0) =>
+  void audio.play(name, null, { bus: "ui", gain, delay, variant, pitch: 0.94 + Math.random() * 0.12 });
 
 // ------------------------------------------------------------------ CSS (packrip)
 
@@ -179,7 +180,14 @@ export class PackRip {
   private hinted = 0;
   private nudging = false;
 
-  constructor(stage: HTMLElement, private stack: HTMLElement, img: string, count: number, private rm: boolean, private hk: RipHooks) {
+  constructor(
+    stage: HTMLElement,
+    private stack: HTMLElement,
+    img: string,
+    count: number,
+    private rm: boolean,
+    private hk: RipHooks,
+  ) {
     css();
     stage.classList.add("bco-packmode");
     const art = `<div class="bco-pk-art"><img src="${img}" alt="" draggable="false"><b>BUFO</b><small>BOOSTER · ${count} CARDS</small><i class="bco-pk-cut"></i><i class="bco-pk-notch l"></i><i class="bco-pk-notch r"></i></div>`;
@@ -212,7 +220,15 @@ export class PackRip {
     this.pk.addEventListener("pointerup", this.up);
     this.pk.addEventListener("pointercancel", this.up);
     this.pk.addEventListener("pointerleave", this.leave);
-    this.hk.hint(this.rm ? (TOUCH ? "Tap the pack to open it" : "Space / click: open the pack") : TOUCH ? "Swipe across the top to tear it open" : "Drag across the top to tear it · Space");
+    this.hk.hint(
+      this.rm
+        ? TOUCH
+          ? "Tap the pack to open it"
+          : "Space / click: open the pack"
+        : TOUCH
+          ? "Swipe across the top to tear it open"
+          : "Drag across the top to tear it · Space",
+    );
     if (!this.rm) this.later(() => this.st === "sealed" && !this.hinted && this.pid < 0 && this.nudge(), 5000);
   }
 
@@ -257,13 +273,16 @@ export class PackRip {
   }
   private tyAt(x: number): number {
     const i = Math.min(this.xs.length - 2, Math.max(0, Math.floor(x / (this.w / (this.xs.length - 1)))));
-    const a = this.xs[i], b = this.xs[i + 1];
+    const a = this.xs[i],
+      b = this.xs[i + 1];
     const k = Math.min(1, Math.max(0, (x - a) / (b - a || 1)));
     return this.ty[i] + (this.ty[i + 1] - this.ty[i]) * k;
   }
   /** points along the crimped top (from-side coords a..b), in screen px, on the crimp's own grid */
   private top(a: number, b: number, out: string[]): void {
-    const sa = this.X(a), sb = this.X(b), st = ZT / 2;
+    const sa = this.X(a),
+      sb = this.X(b),
+      st = ZT / 2;
     const pt = (x: number) => out.push(`${x.toFixed(1)}px ${this.zt(x).toFixed(1)}px`);
     pt(sa);
     if (sb >= sa) for (let x = Math.floor(sa / st + 1) * st; x < sb; x += st) pt(x);
@@ -344,7 +363,8 @@ export class PackRip {
   }
   private tilt(x: number, y: number): void {
     if (this.rm || this.st === "torn") return;
-    const u = Math.min(1, Math.max(0, x / this.w)), v = Math.min(1, Math.max(0, y / this.h));
+    const u = Math.min(1, Math.max(0, x / this.w)),
+      v = Math.min(1, Math.max(0, y / this.h));
     this.pk.classList.remove("idle");
     this.pk.style.setProperty("--ry", `${((u - 0.5) * 18).toFixed(1)}deg`);
     this.pk.style.setProperty("--rx", `${((0.5 - v) * 12).toFixed(1)}deg`);
@@ -469,16 +489,23 @@ export class PackRip {
     this.dir = 1;
     this.st = "auto";
     this.nudging = true;
-    this.tween(0, 1, 700, (k) => Math.sin(k * Math.PI), (v) => {
-      this.ext = v * this.w * 0.2;
-      this.lift = 0;
-      this.render();
-    }, () => {
-      this.nudging = false;
-      this.ext = 0;
-      this.render();
-      if (this.st === "auto") this.st = "sealed";
-    });
+    this.tween(
+      0,
+      1,
+      700,
+      (k) => Math.sin(k * Math.PI),
+      (v) => {
+        this.ext = v * this.w * 0.2;
+        this.lift = 0;
+        this.render();
+      },
+      () => {
+        this.nudging = false;
+        this.ext = 0;
+        this.render();
+        if (this.st === "auto") this.st = "sealed";
+      },
+    );
     sfx("foilCrinkle", 0.5);
   }
 
@@ -487,20 +514,27 @@ export class PackRip {
     const from = this.ext;
     this.flap.classList.add("spring");
     sfx("foilCrinkle", 0.45);
-    this.tween(from, 0, 220, (k) => 1 - (1 - k) * (1 - k), (v) => {
-      this.ext = v;
-      this.lift *= 0.8;
-      this.render();
-    }, () => {
-      this.flap.classList.remove("spring");
-      this.ext = 0;
-      this.lift = 0;
-      for (let i = 0; i < this.ty.length; i++) this.ty[i] = this.y0 + rnd(-1.5, 1.5);
-      this.render();
-      this.st = "sealed";
-      this.pk.querySelectorAll(".bco-pk-notch").forEach((n) => ((n as HTMLElement).style.opacity = ""));
-      this.hk.hint(TOUCH ? "All the way across!" : "All the way across! · or Space");
-    });
+    this.tween(
+      from,
+      0,
+      220,
+      (k) => 1 - (1 - k) * (1 - k),
+      (v) => {
+        this.ext = v;
+        this.lift *= 0.8;
+        this.render();
+      },
+      () => {
+        this.flap.classList.remove("spring");
+        this.ext = 0;
+        this.lift = 0;
+        for (let i = 0; i < this.ty.length; i++) this.ty[i] = this.y0 + rnd(-1.5, 1.5);
+        this.render();
+        this.st = "sealed";
+        this.pk.querySelectorAll(".bco-pk-notch").forEach((n) => ((n as HTMLElement).style.opacity = ""));
+        this.hk.hint(TOUCH ? "All the way across!" : "All the way across! · or Space");
+      },
+    );
   }
 
   private autoTear(): void {
@@ -513,14 +547,21 @@ export class PackRip {
   private finishFrom(from: number, ms: number): void {
     this.st = "auto";
     let chunk = from;
-    this.tween(from, this.w, ms, (k) => k * k * (3 - 2 * k), (v) => {
-      this.setExt(v);
-      if (v - chunk > this.w * 0.2) {
-        chunk = v;
-        sfx("foilTear", 0.6);
-      }
-      this.render();
-    }, () => this.complete());
+    this.tween(
+      from,
+      this.w,
+      ms,
+      (k) => k * k * (3 - 2 * k),
+      (v) => {
+        this.setExt(v);
+        if (v - chunk > this.w * 0.2) {
+          chunk = v;
+          sfx("foilTear", 0.6);
+        }
+        this.render();
+      },
+      () => this.complete(),
+    );
   }
 
   private complete(): void {

@@ -28,7 +28,36 @@ function place(s: SimState, w: World, x: number, z: number): void {
   s.player.y = w.heightAt(x, z);
 }
 
-const SFX_SEQ = ["cash", "glass", "gulp", "beep", "jingle", "toast", "door", "horn", "punch", "steal", "kippis", "laugh", "cheer", "raven", "treeCrack", "hiss", "splash", "groan", "clack", "clunk", "gondolaDoor", "creak", "engine", "brake", "snore", "whoosh", "land", "pole"];
+const SFX_SEQ = [
+  "cash",
+  "glass",
+  "gulp",
+  "beep",
+  "jingle",
+  "toast",
+  "door",
+  "horn",
+  "punch",
+  "steal",
+  "kippis",
+  "laugh",
+  "cheer",
+  "raven",
+  "treeCrack",
+  "hiss",
+  "splash",
+  "groan",
+  "clack",
+  "clunk",
+  "gondolaDoor",
+  "creak",
+  "engine",
+  "brake",
+  "snore",
+  "whoosh",
+  "land",
+  "pole",
+];
 
 export const SCENARIOS: Record<string, Scenario> = {
   // (audio polish) walk up to the après bar at night from 95 m and go in: muffled thump -> door -> full mix
@@ -293,8 +322,18 @@ export const SCENARIOS: Record<string, Scenario> = {
     seconds: 10,
     setup(s, w) {
       // highest terrain sample near the centre
-      let bx = 0, bz = 0, by = -1;
-      for (let x = -1500; x <= 1500; x += 50) for (let z = -1500; z <= 1500; z += 50) { const y = w.heightAt(x, z); if (y > by) { by = y; bx = x; bz = z; } }
+      let bx = 0,
+        bz = 0,
+        by = -1;
+      for (let x = -1500; x <= 1500; x += 50)
+        for (let z = -1500; z <= 1500; z += 50) {
+          const y = w.heightAt(x, z);
+          if (y > by) {
+            by = y;
+            bx = x;
+            bz = z;
+          }
+        }
       place(s, w, bx, bz);
       s.player.mode = "walk";
     },
@@ -355,7 +394,8 @@ export async function renderScenario(name: string, world: World, base: SimState,
     if (name === "sfx_showcase") {
       const i = Math.round(t / dt);
       const k = Math.round(1.6 / dt);
-      if (i % k === Math.round(0.3 / dt) && i / k < SFX_SEQ.length) ga.play(SFX_SEQ[Math.floor(i / k)], null, { variant: SFX_SEQ[Math.floor(i / k)] === "toast" ? 1 : 0 });
+      if (i % k === Math.round(0.3 / dt) && i / k < SFX_SEQ.length)
+        ga.play(SFX_SEQ[Math.floor(i / k)], null, { variant: SFX_SEQ[Math.floor(i / k)] === "toast" ? 1 : 0 });
     }
   };
   tick(0);
@@ -374,7 +414,9 @@ function wavBase64(b: AudioBuffer): string {
   const ch = b.numberOfChannels;
   const n = b.length;
   const data = new DataView(new ArrayBuffer(44 + n * ch * 2));
-  const w = (o: number, str: string) => { for (let i = 0; i < str.length; i++) data.setUint8(o + i, str.charCodeAt(i)); };
+  const w = (o: number, str: string) => {
+    for (let i = 0; i < str.length; i++) data.setUint8(o + i, str.charCodeAt(i));
+  };
   w(0, "RIFF");
   data.setUint32(4, 36 + n * ch * 2, true);
   w(8, "WAVE");
@@ -406,7 +448,14 @@ function wavBase64(b: AudioBuffer): string {
  * (audio polish) Render one procedural song to WAV (base64) through the real master chain (music bus, room
  * reverb, limiter, soft clipper). `from` = seconds into the song. Returns the song's facts for logging.
  */
-export async function renderSong(genre: GenreId, seed: number, seconds = 25, from = 20, live = false, sampleRate = 44100): Promise<{ wav: string; info: Record<string, unknown> }> {
+export async function renderSong(
+  genre: GenreId,
+  seed: number,
+  seconds = 25,
+  from = 20,
+  live = false,
+  sampleRate = 44100,
+): Promise<{ wav: string; info: Record<string, unknown> }> {
   const ctx = new OfflineAudioContext(2, Math.ceil(sampleRate * seconds), sampleRate);
   const e = new Engine(ctx);
   e.setDuck(1, 0.01);
@@ -432,8 +481,19 @@ export async function renderSong(genre: GenreId, seed: number, seconds = 25, fro
   return {
     wav: wavBase64(buf),
     info: {
-      id: song.id, genre: genreName(genre), title: song.title, bpm: song.bpm, key: NAMES[song.key] + (song.minor ? "m" : ""), bars: song.bars, dur: Math.round(song.dur),
-      lead: song.lead, chord: song.chord, bass: song.bass, v: song.v, sections: song.sections.map((q) => q.kind[0] + q.bars).join(" "), peakSources: musicStats.peak,
+      id: song.id,
+      genre: genreName(genre),
+      title: song.title,
+      bpm: song.bpm,
+      key: NAMES[song.key] + (song.minor ? "m" : ""),
+      bars: song.bars,
+      dur: Math.round(song.dur),
+      lead: song.lead,
+      chord: song.chord,
+      bass: song.bass,
+      v: song.v,
+      sections: song.sections.map((q) => q.kind[0] + q.bars).join(" "),
+      peakSources: musicStats.peak,
     },
   };
 }

@@ -122,10 +122,12 @@ export class CameraRig {
     if (aim > 0 || this.gunK > 0) {
       shA = (0.35 * this.gunK * (1 - aim) + 0.6 * aim) * this.sideK;
       if (blocked && Math.abs(shA) > 1e-3) {
-        const rx = Math.cos(this.yaw) * Math.sign(shA), rz = -Math.sin(this.yaw) * Math.sign(shA);
+        const rx = Math.cos(this.yaw) * Math.sign(shA),
+          rz = -Math.sin(this.yaw) * Math.sign(shA);
         const need = Math.abs(shA) + 0.3;
         for (let d = 0.1; d <= need + 1e-6; d += 0.1) {
-          if (blocked(px + rx * d, pz + rz * d, py + this.lookH)) { // (roofcam) at head height
+          if (blocked(px + rx * d, pz + rz * d, py + this.lookH)) {
+            // (roofcam) at head height
             shA = Math.sign(shA) * Math.min(Math.abs(shA), Math.max(0, d - 0.1 - 0.3));
             break;
           }
@@ -133,7 +135,8 @@ export class CameraRig {
       }
     }
     this.shoulder = shA;
-    const ox = px + Math.cos(this.yaw) * shA, oz = pz - Math.sin(this.yaw) * shA; // (shoot) where the orbit starts (= the player at aim 0)
+    const ox = px + Math.cos(this.yaw) * shA,
+      oz = pz - Math.sin(this.yaw) * shA; // (shoot) where the orbit starts (= the player at aim 0)
     // (skifun) skiing fast: a slightly lower, closer chase (eased, so it breathes with the speed)
     const skiing = SKIFUN_ENABLED && p.mode === "ski" && !p.butt && !this.indoors;
     {
@@ -181,7 +184,8 @@ export class CameraRig {
     // (skifun) at speed: look a little further down the slope and lead into the turn
     this.lead += ((skiing ? p.steer : 0) * sk - this.lead) * (1 - Math.exp(-3 * dt));
     if (sk > 0.001 || Math.abs(this.lead) > 0.001) {
-      const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+      const fx = -Math.sin(p.yaw),
+        fz = -Math.cos(p.yaw);
       this.target.x += fx * 2.2 * sk + Math.cos(p.yaw) * this.lead * 1.4;
       this.target.z += fz * 2.2 * sk - Math.sin(p.yaw) * this.lead * 1.4;
       this.target.y -= 0.2 * sk;
@@ -217,7 +221,8 @@ export class CameraRig {
 
     // Drunk sway of the camera position
     const d = intox / 100;
-    if (d > 0.15 && prefs.shake) { // (settings) "Camera sway" off = steady camera
+    if (d > 0.15 && prefs.shake) {
+      // (settings) "Camera sway" off = steady camera
       const a = (d - 0.15) * 1.2;
       cx += Math.sin(time * 0.9) * a;
       cy += Math.sin(time * 1.3 + 1) * a * 0.4;
@@ -235,7 +240,8 @@ export class CameraRig {
       this.pos.y += (cy - this.pos.y) * k;
       this.pos.z += (cz - this.pos.z) * k;
       // the smoothed position must not lag through a wall: never farther out than the free distance
-      const lx = this.pos.x - ox, lz = this.pos.z - oz;
+      const lx = this.pos.x - ox,
+        lz = this.pos.z - oz;
       const oh = Math.hypot(lx, lz);
       const maxH = Math.cos(pitch) * dist + 0.15;
       if (oh > maxH && oh > 1e-3) {
@@ -269,7 +275,11 @@ export class CameraRig {
       const k = Math.min(1, this.scope);
       const cp2 = Math.cos(pitch);
       this.camera.position.lerp(_eye.set(px, py + 1.62, pz), k);
-      this.target.set(this.camera.position.x - Math.sin(this.yaw) * cp2 * 50, this.camera.position.y - Math.sin(pitch) * 50, this.camera.position.z - Math.cos(this.yaw) * cp2 * 50);
+      this.target.set(
+        this.camera.position.x - Math.sin(this.yaw) * cp2 * 50,
+        this.camera.position.y - Math.sin(pitch) * 50,
+        this.camera.position.z - Math.cos(this.yaw) * cp2 * 50,
+      );
     }
     if (sh > 0) {
       // (guns / molkky) shift sideways: over the right shoulder (not smoothed: no lag when you turn)
@@ -282,7 +292,9 @@ export class CameraRig {
     this.roll += ((skiing && p.grounded ? -p.steer * sk * 0.045 : 0) - this.roll) * (1 - Math.exp(-4 * dt));
     if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
     if (skiing && p.grounded && sk > 0.01 && prefs.shake) {
-      const vx = p.vx, vz = p.vz, sp = Math.hypot(vx, vz);
+      const vx = p.vx,
+        vz = p.vz,
+        sp = Math.hypot(vx, vz);
       const slip = sp > 1 ? Math.abs(Math.sin(p.yaw) * vz - Math.cos(p.yaw) * vx) / sp : 0;
       const a = 0.0022 * sk * sk * (p.pisteId ? 1 : 1.8) * (1 + 2 * slip);
       this.camera.rotateX(a * (Math.sin(time * 71) * 0.6 + Math.sin(time * 113 + 1.3) * 0.4));
@@ -295,7 +307,8 @@ export class CameraRig {
       let f = this.fovBase * (1 - (1 - this.aimFov) * aim); // (shoot) per gun (was 0.72 for all)
       if (this.scope > 0) {
         // (shoot) scope: magnification against the base FOV, blended in tan space
-        const tS = Math.tan((f * Math.PI) / 360), tZ = Math.tan((this.fovBase * Math.PI) / 360) / this.scopeMag;
+        const tS = Math.tan((f * Math.PI) / 360),
+          tZ = Math.tan((this.fovBase * Math.PI) / 360) / this.scopeMag;
         f = (Math.atan(tS + (tZ - tS) * Math.min(1, this.scope)) * 360) / Math.PI;
       }
       if (Math.abs(this.camera.fov - f) > 0.01) {

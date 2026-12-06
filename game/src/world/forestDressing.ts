@@ -34,7 +34,20 @@ const DENS = LOW ? 0.6 : 1;
 const VILLAGE = { x: -1450, z: -1800, r: 230 };
 
 const enum K {
-  Shrub, Sapling, Mound, Log, Birch, Print, Groove, Hut, Tower, Post, Rail, Woodpile, Sign, N,
+  Shrub,
+  Sapling,
+  Mound,
+  Log,
+  Birch,
+  Print,
+  Groove,
+  Hut,
+  Tower,
+  Post,
+  Rail,
+  Woodpile,
+  Sign,
+  N,
 }
 const CAP: number[] = [];
 CAP[K.Shrub] = LOW ? 300 : 900;
@@ -67,11 +80,16 @@ function merge(gs: THREE.BufferGeometry[]): THREE.BufferGeometry {
   m.computeBoundingSphere();
   return m;
 }
-const SNOW = 0xedf2f9, SNOW2 = 0xdfe7f2;
+const SNOW = 0xedf2f9,
+  SNOW2 = 0xdfe7f2;
 /** a snow mound: flattened hemisphere */
-const mound = (r: number, h: number, c = SNOW, x = 0, z = 0) => prep(new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), c).scale(r, h, r).translate(x, -0.02, z);
+const mound = (r: number, h: number, c = SNOW, x = 0, z = 0) =>
+  prep(new THREE.SphereGeometry(1, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), c)
+    .scale(r, h, r)
+    .translate(x, -0.02, z);
 function twig(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r: number, c: number): THREE.BufferGeometry {
-  const a = new THREE.Vector3(x0, y0, z0), b = new THREE.Vector3(x1, y1, z1);
+  const a = new THREE.Vector3(x0, y0, z0),
+    b = new THREE.Vector3(x1, y1, z1);
   const len = a.distanceTo(b);
   const g = prep(new THREE.CylinderGeometry(r * 0.5, r, len, 3), c).translate(0, len / 2, 0);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
@@ -79,7 +97,7 @@ function twig(x0: number, y0: number, z0: number, x1: number, y1: number, z1: nu
 }
 function rr(seed: number): () => number {
   let s = seed >>> 0;
-  return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 
 /** willow / shrub tuft poking through the snow: reddish twigs fanning out of a small drift */
@@ -88,13 +106,20 @@ function shrubGeo(birch = false): THREE.BufferGeometry {
   const parts = [mound(birch ? 0.55 : 0.4, birch ? 0.16 : 0.2)];
   const n = birch ? 10 : 8;
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + r() * 0.6, lean = birch ? 0.5 + r() * 0.5 : 0.15 + r() * 0.35;
+    const a = (i / n) * Math.PI * 2 + r() * 0.6,
+      lean = birch ? 0.5 + r() * 0.5 : 0.15 + r() * 0.35;
     const h = birch ? 0.35 + r() * 0.35 : 0.7 + r() * 0.8;
     const c = birch ? (r() < 0.5 ? 0x4a3436 : 0x5c4040) : r() < 0.5 ? 0x6e3a26 : 0x84523a;
-    const tx = Math.cos(a) * lean * h, tz = Math.sin(a) * lean * h;
+    const tx = Math.cos(a) * lean * h,
+      tz = Math.sin(a) * lean * h;
     parts.push(twig(Math.cos(a) * 0.08, 0.05, Math.sin(a) * 0.08, tx, h, tz, birch ? 0.012 : 0.016, c));
     parts.push(twig(tx * 0.6, h * 0.6, tz * 0.6, tx * 0.6 + (r() - 0.5) * 0.3, h * 0.6 + 0.25, tz * 0.6 + (r() - 0.5) * 0.3, 0.008, c));
-    if (!birch && r() < 0.5) parts.push(prep(new THREE.SphereGeometry(0.06, 5, 3), SNOW).scale(1, 0.5, 1).translate(tx * 0.7, h * 0.7, tz * 0.7)); // snow caught in the twigs
+    if (!birch && r() < 0.5)
+      parts.push(
+        prep(new THREE.SphereGeometry(0.06, 5, 3), SNOW)
+          .scale(1, 0.5, 1)
+          .translate(tx * 0.7, h * 0.7, tz * 0.7),
+      ); // snow caught in the twigs
   }
   return merge(parts);
 }
@@ -105,7 +130,9 @@ function saplingGeo(): THREE.BufferGeometry {
   const tiers = 4;
   for (let t = 0; t < tiers; t++) {
     const f = t / tiers;
-    const w = 0.3 * (1 - f * 0.75), y0 = 0.05 + f * 0.78, h = 0.34 - f * 0.08;
+    const w = 0.3 * (1 - f * 0.75),
+      y0 = 0.05 + f * 0.78,
+      h = 0.34 - f * 0.08;
     const g = new THREE.ConeGeometry(w, h, 7, 1, true).translate(0, y0 + h / 2, 0);
     const pos = g.getAttribute("position");
     const col = new Float32Array(pos.count * 3);
@@ -138,9 +165,12 @@ function moundGeo(): THREE.BufferGeometry {
   out.computeVertexNormals();
   const nn = out.getAttribute("normal");
   const col = new Float32Array(nn.count * 3);
-  const rock = new THREE.Color(0x4c4a4a), snow = new THREE.Color(SNOW), c = new THREE.Color();
+  const rock = new THREE.Color(0x4c4a4a),
+    snow = new THREE.Color(SNOW),
+    c = new THREE.Color();
   for (let i = 0; i < nn.count; i++) {
-    const ny = nn.getY(i), nx = nn.getX(i);
+    const ny = nn.getY(i),
+      nx = nn.getX(i);
     c.copy(snow).lerp(rock, ny < 0.25 && nx > 0.1 ? 0.75 : ny < 0.45 ? 0.15 : 0);
     col.set([c.r, c.g, c.b], i * 3);
   }
@@ -151,27 +181,64 @@ function moundGeo(): THREE.BufferGeometry {
 /** a fallen spruce, snow along its top, along x, length 1 (scaled) */
 function logGeo(): THREE.BufferGeometry {
   return merge([
-    prep(new THREE.CylinderGeometry(0.16, 0.2, 1, 7), 0x4a3626).rotateZ(Math.PI / 2).translate(0, 0.12, 0),
-    prep(new THREE.CylinderGeometry(0.15, 0.19, 1.02, 7, 1, false, Math.PI * 0.75, Math.PI * 1.5), SNOW).rotateZ(Math.PI / 2).scale(1, 0.75, 1).translate(0, 0.22, 0),
-    prep(new THREE.CylinderGeometry(0.02, 0.03, 0.4, 4), 0x3e2c20).rotateZ(0.9).translate(0.2, 0.3, 0.05),
+    prep(new THREE.CylinderGeometry(0.16, 0.2, 1, 7), 0x4a3626)
+      .rotateZ(Math.PI / 2)
+      .translate(0, 0.12, 0),
+    prep(new THREE.CylinderGeometry(0.15, 0.19, 1.02, 7, 1, false, Math.PI * 0.75, Math.PI * 1.5), SNOW)
+      .rotateZ(Math.PI / 2)
+      .scale(1, 0.75, 1)
+      .translate(0, 0.22, 0),
+    prep(new THREE.CylinderGeometry(0.02, 0.03, 0.4, 4), 0x3e2c20)
+      .rotateZ(0.9)
+      .translate(0.2, 0.3, 0.05),
   ]);
 }
 /** wilderness hut (autiotupa / kämppä), ~4 x 3 m, door on -z */
 function hutGeo(): THREE.BufferGeometry {
-  const L = 0x5a3e2a, L2 = 0x4c3424;
+  const L = 0x5a3e2a,
+    L2 = 0x4c3424;
   const parts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 9; i++) {
-    parts.push(prep(new THREE.CylinderGeometry(0.12, 0.12, 4.3, 6), i % 2 ? L : L2).rotateZ(Math.PI / 2).translate(0, 0.12 + i * 0.24, -1.5));
-    parts.push(prep(new THREE.CylinderGeometry(0.12, 0.12, 4.3, 6), i % 2 ? L2 : L).rotateZ(Math.PI / 2).translate(0, 0.12 + i * 0.24, 1.5));
-    parts.push(prep(new THREE.CylinderGeometry(0.12, 0.12, 3.3, 6), i % 2 ? L : L2).rotateX(Math.PI / 2).translate(-2, 0.24 + i * 0.24, 0));
-    parts.push(prep(new THREE.CylinderGeometry(0.12, 0.12, 3.3, 6), i % 2 ? L2 : L).rotateX(Math.PI / 2).translate(2, 0.24 + i * 0.24, 0));
+    parts.push(
+      prep(new THREE.CylinderGeometry(0.12, 0.12, 4.3, 6), i % 2 ? L : L2)
+        .rotateZ(Math.PI / 2)
+        .translate(0, 0.12 + i * 0.24, -1.5),
+    );
+    parts.push(
+      prep(new THREE.CylinderGeometry(0.12, 0.12, 4.3, 6), i % 2 ? L2 : L)
+        .rotateZ(Math.PI / 2)
+        .translate(0, 0.12 + i * 0.24, 1.5),
+    );
+    parts.push(
+      prep(new THREE.CylinderGeometry(0.12, 0.12, 3.3, 6), i % 2 ? L : L2)
+        .rotateX(Math.PI / 2)
+        .translate(-2, 0.24 + i * 0.24, 0),
+    );
+    parts.push(
+      prep(new THREE.CylinderGeometry(0.12, 0.12, 3.3, 6), i % 2 ? L2 : L)
+        .rotateX(Math.PI / 2)
+        .translate(2, 0.24 + i * 0.24, 0),
+    );
   }
   // gables + roof with a heavy snow load
   const gable = new THREE.Shape([new THREE.Vector2(-1.6, 0), new THREE.Vector2(1.6, 0), new THREE.Vector2(0, 1.3)]);
-  for (const x of [-2.05, 2.05]) parts.push(prep(new THREE.ShapeGeometry(gable), L2).rotateY(Math.PI / 2).translate(x, 2.25, 0));
+  for (const x of [-2.05, 2.05])
+    parts.push(
+      prep(new THREE.ShapeGeometry(gable), L2)
+        .rotateY(Math.PI / 2)
+        .translate(x, 2.25, 0),
+    );
   for (const s of [-1, 1]) {
-    parts.push(prep(new THREE.BoxGeometry(4.9, 0.1, 2.3), 0x2e2622).rotateX(s * 0.68).translate(0, 2.85, s * 0.88));
-    parts.push(prep(new THREE.BoxGeometry(5.0, 0.32, 2.3), SNOW).rotateX(s * 0.68).translate(0, 3.02, s * 0.96));
+    parts.push(
+      prep(new THREE.BoxGeometry(4.9, 0.1, 2.3), 0x2e2622)
+        .rotateX(s * 0.68)
+        .translate(0, 2.85, s * 0.88),
+    );
+    parts.push(
+      prep(new THREE.BoxGeometry(5.0, 0.32, 2.3), SNOW)
+        .rotateX(s * 0.68)
+        .translate(0, 3.02, s * 0.96),
+    );
   }
   parts.push(prep(new THREE.BoxGeometry(0.4, 1.0, 0.4), 0x6a6460).translate(1.1, 3.4, 0.5)); // chimney
   parts.push(prep(new THREE.BoxGeometry(0.45, 0.12, 0.45), SNOW).translate(1.1, 3.95, 0.5));
@@ -182,9 +249,15 @@ function hutGeo(): THREE.BufferGeometry {
 }
 /** hunting tower (passitorni): splayed legs, a ladder, a small roofed cabin ~4 m up */
 function towerGeo(): THREE.BufferGeometry {
-  const W = 0x7a6450, W2 = 0x5e4a38;
+  const W = 0x7a6450,
+    W2 = 0x5e4a38;
   const parts: THREE.BufferGeometry[] = [];
-  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  for (const [x, z] of [
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+  ]) {
     const g = prep(new THREE.CylinderGeometry(0.07, 0.09, 4.4, 5), W2).translate(0, 2.2, 0);
     g.applyQuaternion(new THREE.Quaternion().setFromEuler(new THREE.Euler(z * 0.09, 0, -x * 0.09)));
     parts.push(g.translate(x * 0.75, 0, z * 0.75));
@@ -194,26 +267,58 @@ function towerGeo(): THREE.BufferGeometry {
   parts.push(prep(new THREE.BoxGeometry(1.5, 0.9, 0.06), W).translate(0, 4.7, 0.75));
   parts.push(prep(new THREE.BoxGeometry(0.06, 0.9, 1.5), W).translate(0.75, 4.7, 0), prep(new THREE.BoxGeometry(0.06, 0.9, 1.5), W).translate(-0.75, 4.7, 0));
   parts.push(prep(new THREE.BoxGeometry(1.5, 0.55, 0.06), W).translate(0, 4.52, -0.75));
-  for (const [x, z] of [[-0.72, -0.72], [0.72, -0.72]]) parts.push(prep(new THREE.BoxGeometry(0.06, 0.7, 0.06), W2).translate(x, 5.35, z));
-  parts.push(prep(new THREE.BoxGeometry(1.9, 0.08, 1.9), 0x2e2a28).rotateX(0.15).translate(0, 5.7, 0));
-  parts.push(prep(new THREE.BoxGeometry(1.95, 0.22, 1.95), SNOW).rotateX(0.15).translate(0, 5.82, 0));
+  for (const [x, z] of [
+    [-0.72, -0.72],
+    [0.72, -0.72],
+  ])
+    parts.push(prep(new THREE.BoxGeometry(0.06, 0.7, 0.06), W2).translate(x, 5.35, z));
+  parts.push(
+    prep(new THREE.BoxGeometry(1.9, 0.08, 1.9), 0x2e2a28)
+      .rotateX(0.15)
+      .translate(0, 5.7, 0),
+  );
+  parts.push(
+    prep(new THREE.BoxGeometry(1.95, 0.22, 1.95), SNOW)
+      .rotateX(0.15)
+      .translate(0, 5.82, 0),
+  );
   // ladder at the back
-  for (const x of [-0.25, 0.25]) parts.push(prep(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 4), W2).rotateX(-0.3).translate(x, 2.2, 1.35));
+  for (const x of [-0.25, 0.25])
+    parts.push(
+      prep(new THREE.CylinderGeometry(0.035, 0.035, 4.6, 4), W2)
+        .rotateX(-0.3)
+        .translate(x, 2.2, 1.35),
+    );
   for (let i = 0; i < 9; i++) parts.push(prep(new THREE.BoxGeometry(0.5, 0.04, 0.05), W).translate(0, 0.35 + i * 0.47, 1.98 - i * 0.14));
   parts.push(mound(1.3, 0.25, SNOW2));
   return merge(parts);
 }
 function postGeo(): THREE.BufferGeometry {
-  return merge([prep(new THREE.CylinderGeometry(0.05, 0.065, 1.5, 5), 0x6e6458).translate(0, 0.65, 0), prep(new THREE.SphereGeometry(0.07, 5, 3), SNOW).scale(1, 0.6, 1).translate(0, 1.42, 0), mound(0.25, 0.15, SNOW2)]);
+  return merge([
+    prep(new THREE.CylinderGeometry(0.05, 0.065, 1.5, 5), 0x6e6458).translate(0, 0.65, 0),
+    prep(new THREE.SphereGeometry(0.07, 5, 3), SNOW)
+      .scale(1, 0.6, 1)
+      .translate(0, 1.42, 0),
+    mound(0.25, 0.15, SNOW2),
+  ]);
 }
 /** a fence rail (unit length along x): a thin grey wire-mesh band */
 function railGeo(): THREE.BufferGeometry {
-  return merge([prep(new THREE.BoxGeometry(1, 0.03, 0.02), 0x5a5650).translate(0, 1.25, 0), prep(new THREE.BoxGeometry(1, 0.025, 0.02), 0x5a5650).translate(0, 0.8, 0), prep(new THREE.BoxGeometry(1, 0.03, 0.035), SNOW).translate(0, 1.28, 0)]);
+  return merge([
+    prep(new THREE.BoxGeometry(1, 0.03, 0.02), 0x5a5650).translate(0, 1.25, 0),
+    prep(new THREE.BoxGeometry(1, 0.025, 0.02), 0x5a5650).translate(0, 0.8, 0),
+    prep(new THREE.BoxGeometry(1, 0.03, 0.035), SNOW).translate(0, 1.28, 0),
+  ]);
 }
 function woodpileGeo(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   for (let r = 0; r < 4; r++)
-    for (let c = 0; c < 9 - r; c++) parts.push(prep(new THREE.CylinderGeometry(0.1, 0.1, 0.9, 6), c % 3 ? 0xa07850 : 0x8a6440).rotateX(Math.PI / 2).translate((c - (8 - r) / 2) * 0.21, 0.1 + r * 0.18, 0));
+    for (let c = 0; c < 9 - r; c++)
+      parts.push(
+        prep(new THREE.CylinderGeometry(0.1, 0.1, 0.9, 6), c % 3 ? 0xa07850 : 0x8a6440)
+          .rotateX(Math.PI / 2)
+          .translate((c - (8 - r) / 2) * 0.21, 0.1 + r * 0.18, 0),
+      );
   parts.push(prep(new THREE.BoxGeometry(2.0, 0.16, 1.0), SNOW).translate(0, 0.8, 0));
   parts.push(prep(new THREE.BoxGeometry(2.2, 0.06, 1.2), 0x3a3a40).translate(0, 0.74, 0)); // tarp
   return merge(parts);
@@ -223,10 +328,14 @@ function signGeo(): THREE.BufferGeometry {
   return merge([
     prep(new THREE.CylinderGeometry(0.05, 0.06, 2.0, 5), 0x6a5a48).translate(0, 1.0, 0),
     prep(new THREE.BoxGeometry(0.8, 0.2, 0.04), 0xe8d24a).translate(0.25, 1.7, 0.06),
-    prep(new THREE.ConeGeometry(0.13, 0.2, 3), 0xe8d24a).rotateZ(-Math.PI / 2).translate(0.74, 1.7, 0.06),
+    prep(new THREE.ConeGeometry(0.13, 0.2, 3), 0xe8d24a)
+      .rotateZ(-Math.PI / 2)
+      .translate(0.74, 1.7, 0.06),
     prep(new THREE.BoxGeometry(0.15, 0.2, 0.05), 0xe05a1a).translate(-0.1, 1.7, 0.07),
     prep(new THREE.BoxGeometry(0.85, 0.06, 0.08), SNOW).translate(0.25, 1.83, 0.06),
-    prep(new THREE.SphereGeometry(0.08, 5, 3), SNOW).scale(1, 0.6, 1).translate(0, 2.02, 0),
+    prep(new THREE.SphereGeometry(0.08, 5, 3), SNOW)
+      .scale(1, 0.6, 1)
+      .translate(0, 2.02, 0),
   ]);
 }
 /** a soft dimple decal (flat quad, unit) */
@@ -252,7 +361,13 @@ function dimpleTexture(): THREE.Texture {
 
 /** one cell's items: per kind, a flat list of 16-float matrices */
 type CellItems = Float32Array[];
-const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3(), E = new THREE.Euler(), N = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const M = new THREE.Matrix4(),
+  Q = new THREE.Quaternion(),
+  P = new THREE.Vector3(),
+  S = new THREE.Vector3(),
+  E = new THREE.Euler(),
+  N = new THREE.Vector3(),
+  UP = new THREE.Vector3(0, 1, 0);
 
 function hash(a: number, b: number, c: number): number {
   let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x27d4eb2f, 0x165667b1);
@@ -277,10 +392,24 @@ export class ForestDressing {
   readonly counts: Record<string, number> = {};
   private tmp: number[][] = [];
 
-  constructor(private hf: Heightfield, private q: WorldQueries, private forest: Forest, f: WorldFeatures) {
+  constructor(
+    private hf: Heightfield,
+    private q: WorldQueries,
+    private forest: Forest,
+    f: WorldFeatures,
+  ) {
     this.group.name = "forest-dressing";
     const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const decal = new THREE.MeshLambertMaterial({ color: 0x6f86a8, alphaMap: dimpleTexture(), transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const decal = new THREE.MeshLambertMaterial({
+      color: 0x6f86a8,
+      alphaMap: dimpleTexture(),
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
     const geos: THREE.BufferGeometry[] = [];
     geos[K.Shrub] = shrubGeo();
     geos[K.Sapling] = saplingGeo();
@@ -312,13 +441,16 @@ export class ForestDressing {
       if (rd.kind !== "path" && rd.kind !== "track") continue;
       let acc = 90;
       for (let i = 1; i < rd.points.length; i++) {
-        const [x0, z0] = rd.points[i - 1], [x1, z1] = rd.points[i];
+        const [x0, z0] = rd.points[i - 1],
+          [x1, z1] = rd.points[i];
         const l = Math.hypot(x1 - x0, z1 - z0);
         acc += l;
         if (acc < 180 || l < 1) continue;
         acc = 0;
-        const nx = -(z1 - z0) / l, nz = (x1 - x0) / l;
-        const x = x1 + nx * (rd.width / 2 + 1.2), z = z1 + nz * (rd.width / 2 + 1.2);
+        const nx = -(z1 - z0) / l,
+          nz = (x1 - x0) / l;
+        const x = x1 + nx * (rd.width / 2 + 1.2),
+          z = z1 + nz * (rd.width / 2 + 1.2);
         if (Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < VILLAGE.r + 150) continue;
         this.signs.push(x, z, Math.atan2(x1 - x0, z1 - z0) + Math.PI / 2);
         addThinPole(x, z, 0.06, "trailSign", true); // (solid2) the sign post
@@ -361,9 +493,11 @@ export class ForestDressing {
   private buildNear(cx: number, cz: number): CellItems {
     const out: number[][] = [];
     for (let k = 0; k < K.N; k++) out.push([]);
-    const x0 = cx * CELL, z0 = cz * CELL;
+    const x0 = cx * CELL,
+      z0 = cz * CELL;
     const h = (i: number) => hash(cx, cz, i);
-    const mx = x0 + CELL / 2, mz = z0 + CELL / 2;
+    const mx = x0 + CELL / 2,
+      mz = z0 + CELL / 2;
     const dens = this.forest.densityAt(mx, mz);
     const e = this.hf.heightAt(mx, mz);
     const fell = e > 430 ? Math.min(1, (e - 430) / 40) : 0;
@@ -371,30 +505,38 @@ export class ForestDressing {
     let id = 0;
     const tryPut = (k: K, p: number, r: number, f: (x: number, z: number, rnd: number) => void) => {
       if (h(id++) > p * DENS) return;
-      const x = x0 + h(id++) * CELL, z = z0 + h(id++) * CELL, rnd = h(id++);
+      const x = x0 + h(id++) * CELL,
+        z = z0 + h(id++) * CELL,
+        rnd = h(id++);
       if (!this.ok(x, z, r)) return;
       if (r > 0.3 && !this.clearOfTrunks(x, z, r)) return;
       f(x, z, rnd);
     };
     // willow tufts at edges / everywhere in the woods; saplings in the stand; snow mounds; the odd fallen log
-    for (let i = 0; i < 4; i++) tryPut(K.Shrub, 0.12 + woods * 0.45 * (1 - fell), 0.2, (x, z, r) => this.put(out, K.Shrub, x, z, r * 6.28, 0.7 + r * 0.8, 0.6 + r * 0.9, 0.7 + r * 0.8));
-    for (let i = 0; i < 3; i++) tryPut(K.Sapling, woods * 0.5 * (1 - fell * 0.6), 0.25, (x, z, r) => {
-      const s = 0.5 + r * r * 1.6;
-      this.put(out, K.Sapling, x, z, r * 6.28, s * (0.8 + r * 0.4), s, s * (0.8 + r * 0.4), 0, -0.08);
-    });
-    for (let i = 0; i < 2; i++) tryPut(K.Mound, 0.15 + woods * 0.3 + fell * 0.5, 0.6, (x, z, r) => {
-      const s = 0.35 + r * 0.9;
-      this.put(out, K.Mound, x, z, r * 6.28, s, s * (0.7 + r * 0.4), s * (0.8 + r * 0.5), 0.8, -0.05);
-    });
+    for (let i = 0; i < 4; i++)
+      tryPut(K.Shrub, 0.12 + woods * 0.45 * (1 - fell), 0.2, (x, z, r) => this.put(out, K.Shrub, x, z, r * 6.28, 0.7 + r * 0.8, 0.6 + r * 0.9, 0.7 + r * 0.8));
+    for (let i = 0; i < 3; i++)
+      tryPut(K.Sapling, woods * 0.5 * (1 - fell * 0.6), 0.25, (x, z, r) => {
+        const s = 0.5 + r * r * 1.6;
+        this.put(out, K.Sapling, x, z, r * 6.28, s * (0.8 + r * 0.4), s, s * (0.8 + r * 0.4), 0, -0.08);
+      });
+    for (let i = 0; i < 2; i++)
+      tryPut(K.Mound, 0.15 + woods * 0.3 + fell * 0.5, 0.6, (x, z, r) => {
+        const s = 0.35 + r * 0.9;
+        this.put(out, K.Mound, x, z, r * 6.28, s, s * (0.7 + r * 0.4), s * (0.8 + r * 0.5), 0.8, -0.05);
+      });
     tryPut(K.Log, woods * 0.28 * (1 - fell), 1.2, (x, z, r) => {
-      const L = 3 + r * 5, yaw = r * 31;
+      const L = 3 + r * 5,
+        yaw = r * 31;
       // both ends clear
-      const ex = Math.cos(yaw) * L * 0.5, ez = -Math.sin(yaw) * L * 0.5;
+      const ex = Math.cos(yaw) * L * 0.5,
+        ez = -Math.sin(yaw) * L * 0.5;
       if (!this.ok(x + ex, z + ez, 0.3) || !this.ok(x - ex, z - ez, 0.3)) return;
       this.put(out, K.Log, x, z, yaw, L, 1 + r * 0.4, 1 + r * 0.4, 0.9, -0.08);
     });
     // dwarf birch thickets on the open fell and at the treeline
-    for (let i = 0; i < 5; i++) tryPut(K.Birch, fell * 0.6 + (e > 380 ? 0.12 : 0), 0.3, (x, z, r) => this.put(out, K.Birch, x, z, r * 6.28, 0.8 + r, 0.7 + r * 0.7, 0.8 + r, 0, -0.04));
+    for (let i = 0; i < 5; i++)
+      tryPut(K.Birch, fell * 0.6 + (e > 380 ? 0.12 : 0), 0.3, (x, z, r) => this.put(out, K.Birch, x, z, r * 6.28, 0.8 + r, 0.7 + r * 0.7, 0.8 + r, 0, -0.04));
     const items: CellItems = [];
     for (let k = 0; k < K.N; k++) items.push(new Float32Array(out[k]));
     return items;
@@ -404,9 +546,11 @@ export class ForestDressing {
   private buildFar(cx: number, cz: number, key: number): CellItems {
     const out: number[][] = [];
     for (let k = 0; k < K.N; k++) out.push([]);
-    const x0 = cx * FAR_CELL, z0 = cz * FAR_CELL;
+    const x0 = cx * FAR_CELL,
+      z0 = cz * FAR_CELL;
     const h = (i: number) => hash(cx * 7 + 3, cz * 13 + 5, i);
-    const mx = x0 + FAR_CELL / 2, mz = z0 + FAR_CELL / 2;
+    const mx = x0 + FAR_CELL / 2,
+      mz = z0 + FAR_CELL / 2;
     const dens = this.forest.densityAt(mx, mz);
     const e = this.hf.heightAt(mx, mz);
     const woods = dens > 0.08 || e > 400;
@@ -415,16 +559,20 @@ export class ForestDressing {
     const lines = 1 + Math.floor(h(1) * 3 * DENS);
     for (let l = 0; l < lines; l++) {
       const kind = h(10 + l) < 0.5 ? 0 : h(10 + l) < 0.82 ? 1 : 2; // hare, fox, moose
-      let x = x0 + h(20 + l) * FAR_CELL, z = z0 + h(30 + l) * FAR_CELL, yaw = h(40 + l) * 6.28;
+      let x = x0 + h(20 + l) * FAR_CELL,
+        z = z0 + h(30 + l) * FAR_CELL,
+        yaw = h(40 + l) * 6.28;
       const len = 30 + h(50 + l) * 40;
       const stride = kind === 0 ? 1.6 : kind === 1 ? 0.55 : 1.1;
       for (let d = 0, n = 0; d < len; d += stride, n++) {
         yaw += (hash(cx + l, cz + n, 77) - 0.5) * (kind === 1 ? 0.25 : 0.4);
-        const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw);
         x += fx * stride;
         z += fz * stride;
         if (!this.ok(x, z, 0)) continue;
-        const rx = -fz, rz = fx;
+        const rx = -fz,
+          rz = fx;
         if (kind === 0) {
           // hare: the two big hind feet side by side in front of the two small fore feet
           this.put(out, K.Print, x + rx * 0.09, z + rz * 0.09, yaw, 0.1, 1, 0.19);
@@ -441,10 +589,15 @@ export class ForestDressing {
     }
     // --- an old ski track: two shallow parallel grooves, a little wavy
     if (h(60) < 0.18 * DENS) {
-      let x = x0 + h(61) * FAR_CELL, z = z0 + h(62) * FAR_CELL, yaw = h(63) * 6.28;
+      let x = x0 + h(61) * FAR_CELL,
+        z = z0 + h(62) * FAR_CELL,
+        yaw = h(63) * 6.28;
       for (let n = 0; n < 30; n++) {
         yaw += (hash(cx, cz + n, 88) - 0.5) * 0.12;
-        const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
+        const fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw),
+          rx = -fz,
+          rz = fx;
         x += fx * 1.6;
         z += fz * 1.6;
         if (!this.ok(x, z, 0)) continue;
@@ -453,12 +606,17 @@ export class ForestDressing {
     }
     // --- human traces (rare; never two big things in one cell)
     const r = h(70);
-    const ax = x0 + 8 + h(71) * (FAR_CELL - 16), az = z0 + 8 + h(72) * (FAR_CELL - 16), ayaw = h(73) * 6.28;
+    const ax = x0 + 8 + h(71) * (FAR_CELL - 16),
+      az = z0 + 8 + h(72) * (FAR_CELL - 16),
+      ayaw = h(73) * 6.28;
     if (r < 0.012) {
       if (this.ok(ax, az, 3.5) && this.clearOfTrunks(ax, az, 3.2) && this.flat(ax, az, 3)) {
         this.put(out, K.Hut, ax, az, ayaw, 1, 1, 1, 0, -0.1);
         this.put(out, K.Woodpile, ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, ayaw + Math.PI / 2, 1, 1, 1, 0, -0.05);
-        if (!this.solid.has(key)) this.q.addBox(ax, az, 2.2, 1.7, ayaw), this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2, 1.2), this.solid.add(key); // (solid) + its woodpile ((climb) 1.2 m)
+        if (!this.solid.has(key))
+          this.q.addBox(ax, az, 2.2, 1.7, ayaw),
+            this.q.addBox(ax + Math.cos(ayaw) * 3.4, az - Math.sin(ayaw) * 3.4, 1.0, 0.5, ayaw + Math.PI / 2, 1.2),
+            this.solid.add(key); // (solid) + its woodpile ((climb) 1.2 m)
       }
     } else if (r < 0.04) {
       if (this.ok(ax, az, 1.6) && this.clearOfTrunks(ax, az, 1.4)) {
@@ -469,9 +627,12 @@ export class ForestDressing {
       // a reindeer fence line across the cell
       const fenceNew = !this.solid.has(key); // (solid) the wire fence blocks (boxes added once per cell); walk round its end
       this.solid.add(key);
-      let x = ax, z = az;
-      const fx = Math.cos(ayaw), fz = -Math.sin(ayaw);
-      let px = NaN, pz = NaN;
+      let x = ax,
+        z = az;
+      const fx = Math.cos(ayaw),
+        fz = -Math.sin(ayaw);
+      let px = NaN,
+        pz = NaN;
       for (let n = 0; n < 16; n++) {
         x += fx * 3.2 + (hash(cx, cz, 300 + n) - 0.5) * 0.4;
         z += fz * 3.2;
@@ -482,7 +643,8 @@ export class ForestDressing {
         this.put(out, K.Post, x, z, 0, 1, 0.9 + hash(cx, cz, 400 + n) * 0.2, 1, 0, -0.1);
         if (Number.isFinite(px)) {
           const l = Math.hypot(x - px, z - pz);
-          const y0 = this.hf.heightAt(px, pz), y1 = this.hf.heightAt(x, z);
+          const y0 = this.hf.heightAt(px, pz),
+            y1 = this.hf.heightAt(x, z);
           P.set((x + px) / 2, (y0 + y1) / 2 - 0.1, (z + pz) / 2);
           Q.setFromEuler(E.set(0, Math.atan2(-(z - pz), x - px), Math.atan2(y1 - y0, l), "YXZ"));
           S.set(l, 1, 1);
@@ -503,7 +665,12 @@ export class ForestDressing {
   }
   private flat(x: number, z: number, r: number): boolean {
     const y = this.hf.heightAt(x, z);
-    return Math.abs(this.hf.heightAt(x + r, z) - y) < 1 && Math.abs(this.hf.heightAt(x - r, z) - y) < 1 && Math.abs(this.hf.heightAt(x, z + r) - y) < 1 && Math.abs(this.hf.heightAt(x, z - r) - y) < 1;
+    return (
+      Math.abs(this.hf.heightAt(x + r, z) - y) < 1 &&
+      Math.abs(this.hf.heightAt(x - r, z) - y) < 1 &&
+      Math.abs(this.hf.heightAt(x, z + r) - y) < 1 &&
+      Math.abs(this.hf.heightAt(x, z - r) - y) < 1
+    );
   }
   private pack(out: number[][]): CellItems {
     const items: CellItems = [];
@@ -514,14 +681,17 @@ export class ForestDressing {
   /** Rebuild the instance buffers when the camera crosses into a new cell. */
   update(camera: THREE.Camera): void {
     if (!FOREST_DRESSING) return;
-    const cx = Math.floor(camera.position.x / CELL), cz = Math.floor(camera.position.z / CELL);
-    const fcx = Math.floor(camera.position.x / FAR_CELL), fcz = Math.floor(camera.position.z / FAR_CELL);
+    const cx = Math.floor(camera.position.x / CELL),
+      cz = Math.floor(camera.position.z / CELL);
+    const fcx = Math.floor(camera.position.x / FAR_CELL),
+      fcz = Math.floor(camera.position.z / FAR_CELL);
     if (cx === this.ccx && cz === this.ccz && fcx === this.fcx && fcz === this.fcz) return;
     this.ccx = cx;
     this.ccz = cz;
     this.fcx = fcx;
     this.fcz = fcz;
-    const px = camera.position.x, pz = camera.position.z;
+    const px = camera.position.x,
+      pz = camera.position.z;
     const n = new Int32Array(K.N);
     const write = (k: number, a: Float32Array) => {
       const m = this.meshes[k];
@@ -533,8 +703,10 @@ export class ForestDressing {
     const R = Math.ceil(NEAR_R / CELL);
     for (let dz = -R; dz <= R; dz++)
       for (let dx = -R; dx <= R; dx++) {
-        const x = cx + dx, z = cz + dz;
-        const ccx = x * CELL + CELL / 2, ccz = z * CELL + CELL / 2;
+        const x = cx + dx,
+          z = cz + dz;
+        const ccx = x * CELL + CELL / 2,
+          ccz = z * CELL + CELL / 2;
         if (Math.hypot(ccx - px, ccz - pz) > NEAR_R) continue;
         const key = (x + 32768) * 65536 + (z + 32768);
         let it = this.near.get(key);
@@ -544,8 +716,10 @@ export class ForestDressing {
     const FR = Math.ceil(FAR_R / FAR_CELL);
     for (let dz = -FR; dz <= FR; dz++)
       for (let dx = -FR; dx <= FR; dx++) {
-        const x = fcx + dx, z = fcz + dz;
-        const ccx = x * FAR_CELL + FAR_CELL / 2, ccz = z * FAR_CELL + FAR_CELL / 2;
+        const x = fcx + dx,
+          z = fcz + dz;
+        const ccx = x * FAR_CELL + FAR_CELL / 2,
+          ccz = z * FAR_CELL + FAR_CELL / 2;
         const d = Math.hypot(ccx - px, ccz - pz);
         if (d > FAR_R + FAR_CELL * 0.7) continue;
         const key = (x + 32768) * 65536 + (z + 32768);

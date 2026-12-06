@@ -49,7 +49,8 @@ function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number,
     const pts = rd.points;
     const n = pts.length;
     const loop = oneWayLoops && n > 3 && Math.hypot(pts[0][0] - pts[n - 1][0], pts[0][1] - pts[n - 1][1]) < 0.5;
-    let fwd = true, back = true;
+    let fwd = true,
+      back = true;
     if (loop) {
       // signed area with z pointing south: > 0 = clockwise on the map
       let area = 0;
@@ -58,7 +59,8 @@ function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number,
       back = !fwd;
     }
     for (let i = 0; i < n - 1; i++) {
-      const a = node(pts[i][0], pts[i][1]), b = node(pts[i + 1][0], pts[i + 1][1]);
+      const a = node(pts[i][0], pts[i][1]),
+        b = node(pts[i + 1][0], pts[i + 1][1]);
       if (a === b) continue;
       const len = Math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]);
       if (fwd) g.adj[a].push(b, len, rd.width);
@@ -71,7 +73,8 @@ function roadGraph(roads: RoadData[], kinds: RoadKind[], cx: number, cz: number,
 
 /** Node nearest (x, z), or -1 beyond `max` m. */
 function nearestNode(g: Graph, x: number, z: number, max = 60): number {
-  let best = -1, bd = max;
+  let best = -1,
+    bd = max;
   for (let i = 0; i < g.x.length; i++) {
     const d = Math.hypot(g.x[i] - x, g.z[i] - z);
     if (d < bd) {
@@ -84,10 +87,18 @@ function nearestNode(g: Graph, x: number, z: number, max = 60): number {
 
 /** Add a node at the point of the network nearest (x, z) (within `max` m), linked both ways to its segment's ends. -1 = none. */
 function attach(g: Graph, x: number, z: number, max = 45): number {
-  let bd = max, ba = -1, bb = -1, bt = 0, bw = 6;
+  let bd = max,
+    ba = -1,
+    bb = -1,
+    bt = 0,
+    bw = 6;
   for (let i = 0; i < g.seg.length; i += 3) {
-    const a = g.seg[i], b = g.seg[i + 1];
-    const ax = g.x[a], az = g.z[a], dx = g.x[b] - ax, dz = g.z[b] - az;
+    const a = g.seg[i],
+      b = g.seg[i + 1];
+    const ax = g.x[a],
+      az = g.z[a],
+      dx = g.x[b] - ax,
+      dz = g.z[b] - az;
     const l2 = dx * dx + dz * dz;
     if (l2 < 1e-6) continue;
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2));
@@ -104,11 +115,13 @@ function attach(g: Graph, x: number, z: number, max = 45): number {
   if (bt < 0.02) return ba;
   if (bt > 0.98) return bb;
   const id = g.x.length;
-  const px = g.x[ba] + (g.x[bb] - g.x[ba]) * bt, pz = g.z[ba] + (g.z[bb] - g.z[ba]) * bt;
+  const px = g.x[ba] + (g.x[bb] - g.x[ba]) * bt,
+    pz = g.z[ba] + (g.z[bb] - g.z[ba]) * bt;
   g.x.push(px);
   g.z.push(pz);
   g.adj.push([]);
-  const la = Math.hypot(px - g.x[ba], pz - g.z[ba]), lb = Math.hypot(px - g.x[bb], pz - g.z[bb]);
+  const la = Math.hypot(px - g.x[ba], pz - g.z[ba]),
+    lb = Math.hypot(px - g.x[bb], pz - g.z[bb]);
   g.adj[id].push(ba, la, bw, bb, lb, bw);
   g.adj[ba].push(id, la, bw);
   g.adj[bb].push(id, lb, bw);
@@ -126,7 +139,8 @@ function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Ar
   dist[from] = 0;
   // the graphs are a few hundred nodes: a plain scan for the minimum is fine (runs once per route at start-up)
   for (;;) {
-    let u = -1, ud = Infinity;
+    let u = -1,
+      ud = Infinity;
     for (let i = 0; i < n; i++)
       if (!done[i] && dist[i] < ud) {
         ud = dist[i];
@@ -150,7 +164,8 @@ function dijkstra(g: Graph, from: number, skip?: Set<number>): { dist: Float64Ar
 }
 
 function trace(g: Graph, r: { prev: Int32Array; wid: Float32Array }, to: number): { pts: Pt[]; wid: number[] } {
-  const pts: Pt[] = [], wid: number[] = [];
+  const pts: Pt[] = [],
+    wid: number[] = [];
   for (let u = to, guard = 0; u >= 0 && guard < 5000; u = r.prev[u], guard++) {
     pts.push([g.x[u], g.z[u]]);
     wid.push(r.wid[u]);
@@ -187,7 +202,8 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     if (core.pts.length) {
       // join end to end whichever way round the data has it
       const e = core.pts[core.pts.length - 1];
-      const d0 = Math.hypot(p[0][0] - e[0], p[0][1] - e[1]), d1 = Math.hypot(p[p.length - 1][0] - e[0], p[p.length - 1][1] - e[1]);
+      const d0 = Math.hypot(p[0][0] - e[0], p[0][1] - e[1]),
+        d1 = Math.hypot(p[p.length - 1][0] - e[0], p[p.length - 1][1] - e[1]);
       if (Math.min(d0, d1) > 30) continue; // not connected: leave it out
       if (d1 < d0) p = p.slice().reverse();
       p = p.slice(1);
@@ -202,19 +218,25 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
     }
   }
   if (core.pts.length < 2) {
-    core.pts = [[village.x, village.z - 300], [village.x, village.z - 20]];
+    core.pts = [
+      [village.x, village.z - 300],
+      [village.x, village.z - 20],
+    ];
     core.wid = [7.5, 7.5];
   }
   // the stop: the point of the village stretch nearest the centre (sampled every 4 m, as before)
   const v0 = road("r1015672969")?.points[0];
   let i0 = 1;
   if (v0) for (let i = 0; i < core.pts.length; i++) if (Math.hypot(core.pts[i][0] - v0[0], core.pts[i][1] - v0[1]) < 0.5) i0 = Math.max(1, i + 1);
-  let stop: Pt = core.pts[core.pts.length - 1], sd = Infinity;
+  let stop: Pt = core.pts[core.pts.length - 1],
+    sd = Infinity;
   for (let i = i0; i < core.pts.length; i++) {
-    const a = core.pts[i - 1], b = core.pts[i];
+    const a = core.pts[i - 1],
+      b = core.pts[i];
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
     for (let s = 0; s < L; s += 4) {
-      const x = a[0] + ((b[0] - a[0]) * s) / L, z = a[1] + ((b[1] - a[1]) * s) / L;
+      const x = a[0] + ((b[0] - a[0]) * s) / L,
+        z = a[1] + ((b[1] - a[1]) * s) / L;
       const d = Math.hypot(x - village.x, z - village.z);
       if (d < sd) {
         sd = d;
@@ -235,7 +257,8 @@ export function busDrive(roads: RoadData[], village: { x: number; z: number }): 
       if (n >= 0 && n !== from) skip.add(n);
     }
     const r = dijkstra(g, from, skip);
-    let best = -1, bd = 0;
+    let best = -1,
+      bd = 0;
     for (let i = 0; i < g.x.length; i++) {
       // far enough to arrive from out of sight, no further: the coach has a timetable
       if (!Number.isFinite(r.dist[i]) || r.dist[i] > 1500) continue;
@@ -272,13 +295,16 @@ export function walkRoutes(roads: RoadData[], from: Pt, fwd: Pt, dests: { front:
   if (a < 0) return dests.map(() => null);
   const ends = dests.map((d) => attach(g, d.front[0], d.front[1], 60));
   const r = dijkstra(g, a);
-  return dests.map((d, i) => (ends[i] < 0 || !Number.isFinite(r.dist[ends[i]]) || r.dist[ends[i]] > maxLen ? null : edgeWalk(g, r, ends[i], from, fwd, d.front, d.door)));
+  return dests.map((d, i) =>
+    ends[i] < 0 || !Number.isFinite(r.dist[ends[i]]) || r.dist[ends[i]] > maxLen ? null : edgeWalk(g, r, ends[i], from, fwd, d.front, d.door),
+  );
 }
 
 function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: number, from: Pt, fwd: Pt, front: Pt, door: Pt): WalkRoute {
   const { pts: mid, wid } = trace(g, r, b);
   // drop vertices closer than 1 m (junction clusters) so the offsets below stay sane
-  const cl: Pt[] = [], cw: number[] = [];
+  const cl: Pt[] = [],
+    cw: number[] = [];
   for (let i = 0; i < mid.length; i++) {
     if (cl.length && i < mid.length - 1 && Math.hypot(mid[i][0] - cl[cl.length - 1][0], mid[i][1] - cl[cl.length - 1][1]) < 1) continue;
     cl.push(mid[i]);
@@ -287,13 +313,20 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
   const pts: Pt[] = [];
   if (cl.length >= 2) {
     // the door side of the coach's road: right of the coach = right of the walker if they set off the coach's way
-    const d0x = cl[1][0] - cl[0][0], d0z = cl[1][1] - cl[0][1];
+    const d0x = cl[1][0] - cl[0][0],
+      d0z = cl[1][1] - cl[0][1];
     const side = d0x * fwd[0] + d0z * fwd[1] >= 0 ? 1 : -1;
     for (let i = 0; i < cl.length; i++) {
-      const p = cl[i], q0 = cl[Math.max(0, i - 1)], q1 = cl[Math.min(cl.length - 1, i + 1)];
+      const p = cl[i],
+        q0 = cl[Math.max(0, i - 1)],
+        q1 = cl[Math.min(cl.length - 1, i + 1)];
       // unit directions of the segments either side, the mitre normal between them (right-hand = (-dz, dx))
-      let ax = p[0] - q0[0], az = p[1] - q0[1], bx = q1[0] - p[0], bz = q1[1] - p[1];
-      const al = Math.hypot(ax, az), bl = Math.hypot(bx, bz);
+      let ax = p[0] - q0[0],
+        az = p[1] - q0[1],
+        bx = q1[0] - p[0],
+        bz = q1[1] - p[1];
+      const al = Math.hypot(ax, az),
+        bl = Math.hypot(bx, bz);
       if (al > 1e-6) {
         ax /= al;
         az /= al;
@@ -311,7 +344,8 @@ function edgeWalk(g: Graph, r: { prev: Int32Array; wid: Float32Array }, b: numbe
         bx = ax;
         bz = az;
       }
-      let nx = -(az + bz), nz = ax + bx;
+      let nx = -(az + bz),
+        nz = ax + bx;
       const nl = Math.hypot(nx, nz);
       if (nl < 0.3) {
         // a hairpin: use the incoming segment's normal

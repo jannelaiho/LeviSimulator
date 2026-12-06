@@ -13,15 +13,33 @@ import { drinkModel, skiModel } from "./propModels"; // (vehicles/props)
 import type { World } from "../types";
 
 // keep in sync with src/npc/rig.ts (arm / neck lengths) and sim/carry.ts (animation lengths)
-const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2, NECK_Y = 0.6;
+const UARM = 0.29,
+  FARM = 0.27,
+  SHOULDER_X = 0.2,
+  NECK_Y = 0.6;
 const DRAG_T = 1.6;
 
 const _e = new THREE.Euler();
 const _t = new THREE.Matrix4();
 const _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(), R = new THREE.Matrix4(), Pm = new THREE.Matrix4(), Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(), Em = new THREE.Matrix4(), Hm = new THREE.Matrix4();
-function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number, order: THREE.EulerOrder): THREE.Matrix4 {
+const R0 = new THREE.Matrix4(),
+  R = new THREE.Matrix4(),
+  Pm = new THREE.Matrix4(),
+  Tm = new THREE.Matrix4();
+const Sm = new THREE.Matrix4(),
+  Em = new THREE.Matrix4(),
+  Hm = new THREE.Matrix4();
+function loc(
+  out: THREE.Matrix4,
+  parent: THREE.Matrix4,
+  tx: number,
+  ty: number,
+  tz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  order: THREE.EulerOrder,
+): THREE.Matrix4 {
   _e.set(rx, ry, rz, order);
   _t.makeRotationFromEuler(_e);
   _t.elements[12] = tx;
@@ -29,7 +47,6 @@ function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, 
   _t.elements[14] = tz;
   return out.multiplyMatrices(parent, _t);
 }
-
 
 function puffTexture(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -80,13 +97,20 @@ export class CarryView {
   private mouth = new THREE.Vector3();
   private fwd = new THREE.Vector3();
 
-  constructor(scene: THREE.Scene, private world: World, private avatar: Avatar) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+    private avatar: Avatar,
+  ) {
     this.group.name = "carried-items";
     scene.add(this.group);
     // cigarette: paper + filter + glowing tip, pointing forward from the fingers
     const paper = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.075, 6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#f4f1ea" }));
     paper.position.z = -0.045;
-    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.025, 6).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: "#d08a3a" }));
+    const filter = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.0095, 0.0095, 0.025, 6).rotateX(Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: "#d08a3a" }),
+    );
     filter.position.z = 0.0;
     this.tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.012, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#ff6a1a" }));
     this.tip.position.z = -0.088;
@@ -159,14 +183,32 @@ export class CarryView {
       this.emitAcc += dt * 7;
       while (this.emitAcc > 1) {
         this.emitAcc--;
-        this.spawnPuff(this.hand, 0.15 + Math.random() * 0.15, 0.06, 0.35, 1.6, (Math.random() - 0.5) * 0.08, 0.25 + Math.random() * 0.15, (Math.random() - 0.5) * 0.08);
+        this.spawnPuff(
+          this.hand,
+          0.15 + Math.random() * 0.15,
+          0.06,
+          0.35,
+          1.6,
+          (Math.random() - 0.5) * 0.08,
+          0.25 + Math.random() * 0.15,
+          (Math.random() - 0.5) * 0.08,
+        );
       }
       // exhale shortly after the drag
       if (this.exhaleAt > 0 && c && c.dragT < this.exhaleAt) {
         this.exhaleAt = -1;
         for (let i = 0; i < 12; i++) {
           const sp = 0.6 + Math.random() * 0.7;
-          this.spawnPuff(this.mouth, 0.1, 0.18, 0.55, 1.4 + Math.random(), this.fwd.x * sp + (Math.random() - 0.5) * 0.3, 0.05 + Math.random() * 0.2, this.fwd.z * sp + (Math.random() - 0.5) * 0.3);
+          this.spawnPuff(
+            this.mouth,
+            0.1,
+            0.18,
+            0.55,
+            1.4 + Math.random(),
+            this.fwd.x * sp + (Math.random() - 0.5) * 0.3,
+            0.05 + Math.random() * 0.2,
+            this.fwd.z * sp + (Math.random() - 0.5) * 0.3,
+          );
         }
       }
     }
@@ -202,8 +244,11 @@ export class CarryView {
   /** Torso / head / left forearm frames of the avatar (same chain as CharacterBatch.add, LOD 0). */
   private limbs(yaw: number): void {
     const av = this.avatar as unknown as { pose: Pose; look: Look; root: THREE.Group };
-    const pose = av.pose, look = av.look;
-    const sc = look.scale ?? 1, bulk = look.bulk ?? 1, stoop = look.stoop ?? 0;
+    const pose = av.pose,
+      look = av.look;
+    const sc = look.scale ?? 1,
+      bulk = look.bulk ?? 1,
+      stoop = look.stoop ?? 0;
     // the body may be turned on its feet (rootYaw: facing someone it hands something to, src/hands)
     _e.set(0, yaw + pose.rootYaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
@@ -314,7 +359,8 @@ export class CarryView {
       const drop = Math.max(0, this.flyFrom.y - this.flyTo.y);
       this.flyDur = Math.max(0.25, (vy0 + Math.sqrt(vy0 * vy0 + 2 * 9.81 * drop)) / 9.81);
       this.flyVy = vy0;
-      const dx = this.flyTo.x - this.flyFrom.x, dz = this.flyTo.z - this.flyFrom.z;
+      const dx = this.flyTo.x - this.flyFrom.x,
+        dz = this.flyTo.z - this.flyFrom.z;
       const d = Math.hypot(dx, dz) || 1;
       this.flyAxis.set(-dz / d, 0, dx / d);
       this.flyer.quaternion.identity();

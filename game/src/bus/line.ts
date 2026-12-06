@@ -42,16 +42,27 @@ const COLOR = new THREE.Color("#2f8f4e");
 const REACH = 6;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
-const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 const o4 = [0, 0, 0, 0];
 
-const BOARD_LINES = ["The driver nods at your lift pass like it personally owes him money.", "\"Sit down, hold on, no singing.\"", "The bus smells of wet wool and ambition.", "Someone's ski pole is in your seat. You sit carefully."];
+const BOARD_LINES = [
+  "The driver nods at your lift pass like it personally owes him money.",
+  '"Sit down, hold on, no singing."',
+  "The bus smells of wet wool and ambition.",
+  "Someone's ski pole is in your seat. You sit carefully.",
+];
 const PAY_LINES = ["You pay €4 in coins, slowly. The queue behind you ages visibly.", "€4. The driver gives change in Finnish."];
-const BROKE_LINE = "\"No money? Sit down. Don't tell anyone.\"";
-const OFF_LINES = ["\"Kiitos!\" The doors hiss shut behind you.", "You step off the bus like a returning astronaut."];
+const BROKE_LINE = '"No money? Sit down. Don\'t tell anyone."';
+const OFF_LINES = ['"Kiitos!" The doors hiss shut behind you.', "You step off the bus like a returning astronaut."];
 const SLEEP_LINES = ["Zzz… you wake up as the doors close. That WAS your stop.", "You nod off against the window and dream of glögi. Your stop waves goodbye."];
-const COACH_LINES = ["Driver: \"This coach goes back to the airport. You have no suitcase. Sit down, I'll put you off at the edge of town.\"", "Driver: \"Group 'Santa Experience Deluxe'? No? Sit at the back.\""];
-const COACH_OFF = ["Driver: \"Wrong day. Out you get.\" The coach rolls on to the airport without you.", "The coach stops at the roadside. \"Holiday not over yet. Walk.\""];
+const COACH_LINES = [
+  'Driver: "This coach goes back to the airport. You have no suitcase. Sit down, I\'ll put you off at the edge of town."',
+  "Driver: \"Group 'Santa Experience Deluxe'? No? Sit at the back.\"",
+];
+const COACH_OFF = [
+  'Driver: "Wrong day. Out you get." The coach rolls on to the airport without you.',
+  'The coach stops at the roadside. "Holiday not over yet. Walk."',
+];
 
 interface Coach {
   prop: PropVehicle;
@@ -103,7 +114,8 @@ type TourCoach = { phase: string; door: number; x: number; y: number; z: number;
 
 /** seat i inside the coach: [along (forward +), across (right +)] */
 function seatLocal(i: number, coach: boolean): [number, number] {
-  const row = Math.floor(i / 2), side = i % 2 ? 1 : -1;
+  const row = Math.floor(i / 2),
+    side = i % 2 ? 1 : -1;
   return [(coach ? 2.8 : 3.4) - row * 1.15, side * 0.72];
 }
 const SEATS = 14;
@@ -119,7 +131,21 @@ export class BusLine {
 
   constructor(private o: BusLineOpts) {
     for (let i = 0; i < 2; i++) {
-      const prop: PropVehicle = { active: false, type: 2, x: 0, y: 0, z: 0, yaw: 0, pitch: 0, v: 0, r: 2.5, color: COLOR, honkT: 0, fixed: true, box: this.box };
+      const prop: PropVehicle = {
+        active: false,
+        type: 2,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        pitch: 0,
+        v: 0,
+        r: 2.5,
+        color: COLOR,
+        honkT: 0,
+        fixed: true,
+        box: this.box,
+      };
       o.npcs.traffic.props.push(prop);
       this.coaches.push({ prop, s: 0, v: 0, init: false, hold: 0, hit: 0, door: -1, onTime: true, blockedT: 0, x: 0, y: 0, z: 0, yaw: 0 });
     }
@@ -141,7 +167,8 @@ export class BusLine {
     const sh = new Map<string, { x: number; z: number }>();
     for (const st of seatsNear(-1650, -1900, 1300)) if (st.key.startsWith("bus:")) sh.set(st.key, { x: st.x, z: st.z });
     // (audit) the real stops from OSM (most have no shelter, so no "bus:" seat); virtual Hissitie stops excluded
-    for (const b of this.o.world.features.busStops ?? []) if (!/^Hissitie [IL]$/.test(b.name) && Math.hypot(b.x + 1650, b.z + 1900) < 1300) sh.set(b.id, { x: b.x, z: b.z });
+    for (const b of this.o.world.features.busStops ?? [])
+      if (!/^Hissitie [IL]$/.test(b.name) && Math.hypot(b.x + 1650, b.z + 1900) < 1300) sh.set(b.id, { x: b.x, z: b.z });
     try {
       this.route = buildLine(this.o.world.features.roads, [...sh.values()]);
     } catch (e) {
@@ -172,19 +199,24 @@ export class BusLine {
   /** index of the next stop at / after unwrapped s */
   private nextStop(s: number): { j: number; at: number } {
     const L = this.route!;
-    const cyc = Math.floor(s / L.total), w = s - cyc * L.total;
+    const cyc = Math.floor(s / L.total),
+      w = s - cyc * L.total;
     for (let j = 0; j < L.stops.length; j++) if (L.stops[j].s >= w - 0.3) return { j, at: cyc * L.total + L.stops[j].s };
     return { j: 0, at: (cyc + 1) * L.total + L.stops[0].s };
   }
 
   private pose(c: Coach): void {
-    const L = this.route!, w = this.o.world;
+    const L = this.route!,
+      w = this.o.world;
     const sw = ((c.s % L.total) + L.total) % L.total; // the timetable's wrap (the polyline is up to DS longer)
     pathAt(L.pts, L.cum, sw + AXLE_F, o4);
-    const fx = o4[0], fz = o4[1];
+    const fx = o4[0],
+      fz = o4[1];
     pathAt(L.pts, L.cum, sw - AXLE_R, o4);
-    const rx = o4[0], rz = o4[1];
-    let dx = fx - rx, dz = fz - rz;
+    const rx = o4[0],
+      rz = o4[1];
+    let dx = fx - rx,
+      dz = fz - rz;
     const l = Math.hypot(dx, dz) || 1;
     dx /= l;
     dz /= l;
@@ -192,18 +224,22 @@ export class BusLine {
     c.x = rx + (fx - rx) * k;
     c.z = rz + (fz - rz) * k;
     c.yaw = yawOf(dx, dz);
-    const hf = w.heightAt(c.x + dx * AXLE_F, c.z + dz * AXLE_F), hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
+    const hf = w.heightAt(c.x + dx * AXLE_F, c.z + dz * AXLE_F),
+      hr = w.heightAt(c.x - dx * AXLE_R, c.z - dz * AXLE_R);
     c.y = hr + (hf - hr) * k;
     c.prop.pitch = Math.atan2(hf - hr, AXLE_F + AXLE_R);
   }
 
   /** free road ahead of the nose (m): the player (not riding), other players (not passengers), NPCs, cars */
   private freeAhead(c: Coach, s: SimState): number {
-    const fx = -Math.sin(c.yaw), fz = -Math.cos(c.yaw);
-    const hw = this.box[0], nose = this.box[1];
+    const fx = -Math.sin(c.yaw),
+      fz = -Math.cos(c.yaw);
+    const hw = this.box[0],
+      nose = this.box[1];
     let free = 60;
     const check = (x: number, z: number, r: number) => {
-      const dx = x - c.x, dz = z - c.z;
+      const dx = x - c.x,
+        dz = z - c.z;
       const along = dx * fx + dz * fz - nose;
       if (along < -1.2 || along > 40) return;
       if (Math.abs(dx * -fz + dz * fx) > hw + r + 0.1 + Math.max(0, along - 15) * 0.05) return;
@@ -343,7 +379,10 @@ export class BusLine {
 
   /** world door point of a coach pose (kerb side = right), `out` m out from the body */
   private doorAt(x: number, z: number, yaw: number, out: number, tour: boolean): [number, number] {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     const along = tour ? DOOR_Z : DOOR_Z;
     return [x + fx * along + rx * (this.box[0] + out), z + fz * along + rz * (this.box[0] + out)];
   }
@@ -417,7 +456,7 @@ export class BusLine {
         if (r.ci < 0) {
           const t = this.tourCoach();
           if (t && t.v < 0.5) this.alight(s, "You climb back out. The driver did not even look up.");
-          else this.o.toast("Driver: \"Next stop: the airport. Or the roadside. Sit.\"", "info");
+          else this.o.toast('Driver: "Next stop: the airport. Or the roadside. Sit."', "info");
           return;
         }
         const c = this.coaches[r.ci];
@@ -490,7 +529,10 @@ export class BusLine {
   private pin(s: SimState, x: number, z: number, yaw: number, seat: number, coach: boolean): void {
     const p = s.player;
     const [a, b] = seatLocal(seat, coach);
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw),
+      rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     p.x = x + fx * a + rx * b;
     p.z = z + fz * a + rz * b;
     p.y = this.o.world.heightAt(p.x, p.z);

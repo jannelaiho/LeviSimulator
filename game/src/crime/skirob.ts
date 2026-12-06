@@ -98,7 +98,7 @@ const BEATEN_S = 90;
 const GRUDGE_S = 60;
 
 let seq = 0;
-const rnd = (): number => (api.force ?? Math.random());
+const rnd = (): number => api.force ?? Math.random();
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 
 /** debug / tests (window.__leviSkirob) */
@@ -166,7 +166,8 @@ export function initSkiRob(d: SkiRobDeps): void {
   const takeFrom = (s: SimState, b: Body): StolenSkis => {
     const id = 900000 + (++seq % 99999);
     const m = isBoard(b) ? { itemId: id, ...skiLabel(id, true) } : b.kind === "kid" ? { ...KID_SKIS, itemId: id } : { ...pick(SKIS), itemId: id };
-    if (s.stats.hasSkis) setCarried(s, m); // your own pair stays yours (Q); this one is carried
+    if (s.stats.hasSkis)
+      setCarried(s, m); // your own pair stays yours (Q); this one is carried
     else {
       driveOf(s).skis = m;
       s.stats.hasSkis = true;
@@ -187,7 +188,8 @@ export function initSkiRob(d: SkiRobDeps): void {
     else if (o === "skier") {
       // on foot now: the run-out walk (skiers.ts runOut, out 3), away from the thief; despawns once unseen
       const p = s.player;
-      let ux = b.x - p.x, uz = b.z - p.z;
+      let ux = b.x - p.x,
+        uz = b.z - p.z;
       const l = Math.hypot(ux, uz) || 1;
       ux /= l;
       uz /= l;
@@ -206,7 +208,8 @@ export function initSkiRob(d: SkiRobDeps): void {
   };
 
   /** what to do with the pair now (after takeFrom) */
-  const hint = (s: SimState): string => (carriedOf(s) ? "You carry them beside your own pair: the guy behind the shop buys skis, Hold Q ditches them." : "Q to put them on.");
+  const hint = (s: SimState): string =>
+    carriedOf(s) ? "You carry them beside your own pair: the guy behind the shop buys skis, Hold Q ditches them." : "Q to put them on.";
 
   const giveBack = (b: Body) => {
     const q = b as B;
@@ -223,7 +226,8 @@ export function initSkiRob(d: SkiRobDeps): void {
   const downTarget = (s: SimState): Body | null => {
     if (!canTake(s, true)) return null;
     const p = s.player;
-    let best: Body | null = null, bd = 2.2;
+    let best: Body | null = null,
+      bd = 2.2;
     for (const b of npcs.bodies) {
       if (!hasSkis(b)) continue;
       const down = b.fight ? b.fight.mode === "down" : ((b as B).fallT ?? 0) > 0;
@@ -272,11 +276,15 @@ export function initSkiRob(d: SkiRobDeps): void {
     heat(c, h, kid ? "taking a child's skis" : `taking a ${label}'s ${gear(b)}`);
     say(b, kid ? "MUMMY! He took my skis!" : pick(DOWN_SAD));
     const fallen = !b.fight;
-    toast(s, kid
-      ? `You take a child's ${m.label}. They have a cartoon reindeer on them. Somewhere a ski school files a report, in triplicate. ${hint(s)}`
-      : fallen
-        ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not). ${hint(s)}`
-        : `You pull the ${m.label} off the dazed ${label}. ${hint(s)}`, kid ? "bad" : "drunk");
+    toast(
+      s,
+      kid
+        ? `You take a child's ${m.label}. They have a cartoon reindeer on them. Somewhere a ski school files a report, in triplicate. ${hint(s)}`
+        : fallen
+          ? `You pick the ${m.label} out of the snow before the ${label} can. Finders keepers (it's not). ${hint(s)}`
+          : `You pull the ${m.label} off the dazed ${label}. ${hint(s)}`,
+      kid ? "bad" : "drunk",
+    );
     api.stats.took++;
     api.last = { how: "down", ok: true, heat: h, label: m.label };
   };
@@ -284,7 +292,10 @@ export function initSkiRob(d: SkiRobDeps): void {
   const snatch = (s: SimState, b: Body, c: Command[]) => {
     const st = s.stats;
     const label = nameOf(b);
-    const chance = Math.max(0.15, Math.min(0.8, 0.55 - st.intox * 0.004 + (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0) - (s.player.speed > 2 ? 0.1 : 0)));
+    const chance = Math.max(
+      0.15,
+      Math.min(0.8, 0.55 - st.intox * 0.004 + (b.drunk ?? 0) * 0.25 - (b.role === "local" ? 0.1 : 0) - (s.player.speed > 2 ? 0.1 : 0)),
+    );
     if (rnd() < chance) {
       const m = takeFrom(s, b);
       const h = 12 + witnesses(b);
@@ -315,9 +326,13 @@ export function initSkiRob(d: SkiRobDeps): void {
       say(b, pick(HAND_OVER));
       npcs.brawl.scare(b, 8); // hands them over and runs (fight2 flee)
       heat(c, h, gun ? "armed robbery (skis)" : w ? "robbing a skier at weapon-point" : "shaking down a skier");
-      toast(s, w
-        ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away. ${hint(s)}`
-        : `The ${label} remembers the last round and hands over the ${m.label} without a word. ${hint(s)}`, "bad");
+      toast(
+        s,
+        w
+          ? `You wave ${WEAPONS[w].a} meaningfully. The ${label} hands over the ${m.label} and backs away. ${hint(s)}`
+          : `The ${label} remembers the last round and hands over the ${m.label} without a word. ${hint(s)}`,
+        "bad",
+      );
       api.stats.threatened++;
       api.last = { how: "threat", ok: true, chance, heat: h, label: m.label };
       return;
@@ -354,7 +369,8 @@ export function initSkiRob(d: SkiRobDeps): void {
 
   /** Hold variants on existing actions, present only while they have a target (getters), else the originals. */
   const decorate = (a: ContextAction, target: (s: SimState) => Body | null, label: (b: Body) => string, act: (s: SimState, b: Body, c: Command[]) => void) => {
-    let hold0 = a.hold, holdLabel0 = a.holdLabel;
+    let hold0 = a.hold,
+      holdLabel0 = a.holdLabel;
     const hold = (s: SimState, c: Command[]) => {
       const b = target(s);
       if (b) act(s, b, c);
@@ -373,15 +389,23 @@ export function initSkiRob(d: SkiRobDeps): void {
   const decorateAll = () => {
     decorated = true;
     const pp = actionById("crime:pickpocket");
-    if (pp) decorate(pp, (s) => snatchTarget(s, pp), (b) => `Snatch the ${gear(b)} and run`, snatch);
+    if (pp)
+      decorate(
+        pp,
+        (s) => snatchTarget(s, pp),
+        (b) => `Snatch the ${gear(b)} and run`,
+        snatch,
+      );
     const talk = actionById("talk");
     if (talk) decorate(talk, threatTarget, (b) => `Demand their ${gear(b)}`, threaten);
     // the fence buys the carried pair first (your worn stolen pair, if any, is the next E: crime.ts / sim fence)
     const fence = actionById("crime:fence");
     if (fence) {
-      const label0 = fence.label.bind(fence), run0 = fence.run.bind(fence);
+      const label0 = fence.label.bind(fence),
+        run0 = fence.run.bind(fence);
       fence.label = (s) => {
-        const l = label0(s), m = carriedOf(s);
+        const l = label0(s),
+          m = carriedOf(s);
         return l !== null && m ? `Sell the ${m.label} to the guy in the tracksuit` : l;
       };
       fence.run = (s, c) => {
@@ -389,7 +413,17 @@ export function initSkiRob(d: SkiRobDeps): void {
         if (!m || label0(s) === null) return run0(s, c);
         const price = Math.round((m.kind === "race" ? 90 : m.kind === "board" ? 70 : m.kind === "kids" ? 25 : 55) * (0.8 + Math.random() * 0.4));
         setCarried(s, null);
-        c.push({ type: "crime", cmd: { a: "gain", amount: price, crime: true, heat: 6, reason: "fencing stolen skis", text: `"Nice. Very nice." He hands you €${price} for the ${m.label}. Nobody saw anything. Especially not you.` } });
+        c.push({
+          type: "crime",
+          cmd: {
+            a: "gain",
+            amount: price,
+            crime: true,
+            heat: 6,
+            reason: "fencing stolen skis",
+            text: `"Nice. Very nice." He hands you €${price} for the ${m.label}. Nobody saw anything. Especially not you.`,
+          },
+        });
         audio.play("cash", null, { gain: 0.6 });
         return true;
       };
@@ -397,14 +431,27 @@ export function initSkiRob(d: SkiRobDeps): void {
     // Hold Q (the quiet put-down on the skis action) ditches the carried pair in the snow first
     const skisQ = actionById("skis");
     if (skisQ) {
-      let hold0 = skisQ.hold, holdLabel0 = skisQ.holdLabel;
+      let hold0 = skisQ.hold,
+        holdLabel0 = skisQ.holdLabel;
       const can = (s: SimState) => !!carriedOf(s) && !s.interior && (s.player.mode === "walk" || stoppedOnSkis(s));
       const hold = (s: SimState) => {
         const m = carriedOf(s);
         if (!m) return;
-        const p = s.player, fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+        const p = s.player,
+          fx = -Math.sin(p.yaw),
+          fz = -Math.cos(p.yaw);
         const c = carryOf(s);
-        c.ground.push({ id: c.nextId++, kind: "skis", x: p.x + fx * 1.1, y: p.y, z: p.z + fz * 1.1, yaw: p.yaw + Math.PI / 2, t: s.time, day: day(s), stolen: m });
+        c.ground.push({
+          id: c.nextId++,
+          kind: "skis",
+          x: p.x + fx * 1.1,
+          y: p.y,
+          z: p.z + fz * 1.1,
+          yaw: p.yaw + Math.PI / 2,
+          t: s.time,
+          day: day(s),
+          stolen: m,
+        });
         if (c.ground.length > 40) c.ground.shift();
         setCarried(s, null);
         toast(s, `You ditch the ${m.label} in the snow. Unattended skis in Lapland… bold.`);
@@ -418,7 +465,8 @@ export function initSkiRob(d: SkiRobDeps): void {
   const groundPair = (s: SimState) => {
     if (!s.stats.hasSkis || carriedOf(s) || s.interior || (s.player.mode !== "walk" && !stoppedOnSkis(s))) return null;
     const p = s.player;
-    let best = null as null | (ReturnType<typeof carryOf>["ground"][number]), bd = REACH;
+    let best = null as null | ReturnType<typeof carryOf>["ground"][number],
+      bd = REACH;
     for (const g of s.carry?.ground ?? []) {
       if (g.kind !== "skis" || !g.stolen) continue;
       const dd = Math.hypot(g.x - p.x, g.z - p.z);
@@ -491,7 +539,9 @@ export function initSkiRob(d: SkiRobDeps): void {
     /** NPCs within r m that still have skis (tests): [x, z, owner, role, fightMode, fallen] */
     carriers: (r = 40) => {
       const p = getState().player;
-      return npcs.bodies.filter((b) => hasSkis(b) && Math.hypot(b.x - p.x, b.z - p.z) < r).map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, owner: ownerOf(b), role: b.role, fight: b.fight?.mode ?? null, fallen: ((b as B).fallT ?? 0) > 0 }));
+      return npcs.bodies
+        .filter((b) => hasSkis(b) && Math.hypot(b.x - p.x, b.z - p.z) < r)
+        .map((b) => ({ x: b.x, z: b.z, yaw: b.yaw, owner: ownerOf(b), role: b.role, fight: b.fight?.mode ?? null, fallen: ((b as B).fallT ?? 0) > 0 }));
     },
     skiless: (b: Body) => !!(b as B).look && skiless.has((b as B).look!),
     carried: () => carriedOf(getState()),

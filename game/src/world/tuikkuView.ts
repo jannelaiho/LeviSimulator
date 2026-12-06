@@ -27,7 +27,8 @@ export function setTuikkuViewSource(s: ViewSource): void {
   src = s;
   // paint the view in the background, a few ms per idle slice, so walking in does not stall on it
   if (typeof window === "undefined") return;
-  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const ric = (window as unknown as { requestIdleCallback?: (cb: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number })
+    .requestIdleCallback;
   const tick = (dl?: { timeRemaining(): number }) => {
     if (tuikkuPanoramaStep(dl ? Math.min(10, Math.max(3, dl.timeRemaining())) : 4)) return;
     if (ric) ric(tick, { timeout: 250 });
@@ -45,11 +46,22 @@ export const PANO = { R: 60, y0: -40, y1: 45, eye: 1.6, W: 2048, H: 768 };
 /** far fells: [compass bearing °, distance km, height m, half-width °] */
 const FELLS: [number, number, number, number][] = [
   // Pallastunturit (Taivaskero 807 m and its neighbours), NW
-  [299, 50, 600, 3.2], [305, 46, 705, 2.4], [309.5, 45, 765, 2.0], [313.5, 44, 807, 2.4], [317.5, 45, 772, 2.0], [321.5, 47, 718, 2.4], [326, 50, 640, 2.8],
+  [299, 50, 600, 3.2],
+  [305, 46, 705, 2.4],
+  [309.5, 45, 765, 2.0],
+  [313.5, 44, 807, 2.4],
+  [317.5, 45, 772, 2.0],
+  [321.5, 47, 718, 2.4],
+  [326, 50, 640, 2.8],
   // Ounastunturi behind them, NNW
-  [338, 68, 723, 3.6], [344, 72, 680, 3.0],
+  [338, 68, 723, 3.6],
+  [344, 72, 680, 3.0],
   // Ylläs and its neighbours, SW; Aakenus nearer, SSW
-  [222, 38, 640, 2.8], [226, 37, 718, 2.6], [231, 39, 610, 3.0], [213, 22, 563, 3.2], [208, 24, 520, 2.6],
+  [222, 38, 640, 2.8],
+  [226, 37, 718, 2.6],
+  [231, 39, 610, 3.0],
+  [213, 22, 563, 3.2],
+  [208, 24, 520, 2.6],
 ];
 
 function smooth(e0: number, e1: number, x: number): number {
@@ -101,11 +113,16 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
   if (!src || typeof document === "undefined") return null;
   const { plan, heightAt, density, features, half } = src;
   const { W, H, R, y0, y1, eye } = PANO;
-  const day = new ImageData(W, H), night = new ImageData(W, H);
-  const dd = day.data, nd = night.data;
+  const day = new ImageData(W, H),
+    night = new ImageData(W, H);
+  const dd = day.data,
+    nd = night.data;
   const eyeY = plan.floor2 + eye;
-  const ex = plan.cx, ez = plan.cz;
-  const yaw = plan.doorYaw, cy = Math.cos(yaw), sy = Math.sin(yaw);
+  const ex = plan.cx,
+    ez = plan.cz;
+  const yaw = plan.doorYaw,
+    cy = Math.cos(yaw),
+    sy = Math.sin(yaw);
   const rowOf = (el: number) => ((y1 - (R * Math.tan(el) + eye)) / (y1 - y0)) * H;
   const elOf = (row: number) => Math.atan2(y1 - ((row + 0.5) / H) * (y1 - y0) - eye, R);
 
@@ -115,82 +132,117 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
   const key = (x: number, z: number) => (Math.floor((x + half) / CELL) << 12) | Math.floor((z + half) / CELL);
   for (const b of features.buildings) {
     if (b.id === plan.venue.id) continue;
-    const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length, cz = b.points.reduce((s, p) => s + p[1], 0) / b.points.length;
+    const cx = b.points.reduce((s, p) => s + p[0], 0) / b.points.length,
+      cz = b.points.reduce((s, p) => s + p[1], 0) / b.points.length;
     if (Math.hypot(cx - ex, cz - ez) < 40) continue;
     lightGrid.set(key(cx, cz), (lightGrid.get(key(cx, cz)) ?? 0) + (b.levels || 1));
   }
   for (const r of features.roads) {
     if (r.kind !== "main" && r.kind !== "street") continue;
     for (let i = 1; i < r.points.length; i++) {
-      const [ax, az] = r.points[i - 1], [bx, bz] = r.points[i];
+      const [ax, az] = r.points[i - 1],
+        [bx, bz] = r.points[i];
       const L = Math.hypot(bx - ax, bz - az);
-      for (let s = 0; s < L; s += 34) lightGrid.set(key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L), (lightGrid.get(key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L)) ?? 0) + 0.6);
+      for (let s = 0; s < L; s += 34)
+        lightGrid.set(
+          key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L),
+          (lightGrid.get(key(ax + ((bx - ax) * s) / L, az + ((bz - az) * s) / L)) ?? 0) + 0.6,
+        );
     }
   }
-  const PC = 12, pn = Math.ceil((half * 2) / PC);
+  const PC = 12,
+    pn = Math.ceil((half * 2) / PC);
   const pisteR = new Uint8Array(pn * pn);
   for (const p of features.pistes) {
     if (p.type !== "downhill" || p.area) continue;
     for (let i = 1; i < p.points.length; i++) {
-      const [ax, az] = p.points[i - 1], [bx, bz] = p.points[i];
+      const [ax, az] = p.points[i - 1],
+        [bx, bz] = p.points[i];
       const L = Math.hypot(bx - ax, bz - az);
       for (let s = 0; s <= L; s += 6) {
-        const x = ax + ((bx - ax) * s) / (L || 1), z = az + ((bz - az) * s) / (L || 1);
-        for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-          const gx = Math.floor((x + half) / PC) + ox, gz = Math.floor((z + half) / PC) + oz;
-          if (gx >= 0 && gz >= 0 && gx < pn && gz < pn) pisteR[gz * pn + gx] = 1;
-        }
+        const x = ax + ((bx - ax) * s) / (L || 1),
+          z = az + ((bz - az) * s) / (L || 1);
+        for (let ox = -1; ox <= 1; ox++)
+          for (let oz = -1; oz <= 1; oz++) {
+            const gx = Math.floor((x + half) / PC) + ox,
+              gz = Math.floor((z + half) / PC) + oz;
+            if (gx >= 0 && gz >= 0 && gx < pn && gz < pn) pisteR[gz * pn + gx] = 1;
+          }
       }
     }
   }
   const usedLight = new Set<number>();
 
   const put = (d: Uint8ClampedArray, i: number, r: number, g: number, b: number, a: number) => {
-    d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a;
+    d[i] = r;
+    d[i + 1] = g;
+    d[i + 2] = b;
+    d[i + 3] = a;
   };
-  const curv = (d: number) => (d * d) / (2 * 6371000) * 0.87;
+  const curv = (d: number) => ((d * d) / (2 * 6371000)) * 0.87;
   const farEl = Math.atan2(230 - eyeY - curv(30000), 30000);
 
   const col = (c: number): void => {
     // direction of this column: cylinder local (sin θ, cos θ) -> world through the interior frame's yaw
     const th = ((c + 0.5) / W) * Math.PI * 2;
-    const lx = Math.sin(th), lz = Math.cos(th);
-    const wx = lx * cy + lz * sy, wz = -lx * sy + lz * cy;
+    const lx = Math.sin(th),
+      lz = Math.cos(th);
+    const wx = lx * cy + lz * sy,
+      wz = -lx * sy + lz * cy;
     const bearing = ((Math.atan2(wx, -wz) * 180) / Math.PI + 360) % 360;
     // sky first (whole column), the land paints over it
     for (let row = 0; row < H; row++) {
-      const el = elOf(row), i = (row * W + c) * 4;
+      const el = elOf(row),
+        i = (row * W + c) * 4;
       const up = Math.max(0, el) / 0.6;
       const south = Math.max(0, Math.cos(((bearing - 180) * Math.PI) / 180));
       // day: the game's polar-noon twilight (lavender, as world/sky.ts), peach / pink glow low in the south
       const glow = Math.exp(-Math.max(0, el) * 7) * (0.35 + 0.65 * south);
-      let r = 0.5 + 0.42 * glow, g = 0.5 + 0.18 * glow, b = 0.74 - 0.02 * glow;
-      r = r * (1 - up) + 0.3 * up; g = g * (1 - up) + 0.33 * up; b = b * (1 - up) + 0.62 * up;
+      let r = 0.5 + 0.42 * glow,
+        g = 0.5 + 0.18 * glow,
+        b = 0.74 - 0.02 * glow;
+      r = r * (1 - up) + 0.3 * up;
+      g = g * (1 - up) + 0.33 * up;
+      b = b * (1 - up) + 0.62 * up;
       put(dd, i, r * 255, g * 255, b * 255, 255);
       // night: navy, stars, a faint aurora curtain in the north
       const h = Math.exp(-Math.max(0, el) * 5);
-      let nr = 0.02 + 0.07 * h, ng = 0.04 + 0.1 * h, nb = 0.11 + 0.18 * h;
+      let nr = 0.02 + 0.07 * h,
+        ng = 0.04 + 0.1 * h,
+        nb = 0.11 + 0.18 * h;
       const north = Math.cos(((bearing - 345) * Math.PI) / 180);
       if (north > 0.1 && el > 0.05 && el < 0.55) {
         const wave = Math.sin(bearing * 0.09 + Math.sin(bearing * 0.031) * 3);
         const band = Math.exp(-(((el - 0.22 - wave * 0.05) / 0.07) ** 2)) * (north - 0.1) * 0.55;
-        nr += band * 0.08; ng += band * 0.55; nb += band * 0.3;
+        nr += band * 0.08;
+        ng += band * 0.55;
+        nb += band * 0.3;
       }
-      if (el > 0.02 && hash(c, row) > 0.9965) { const k = 0.5 + hash(row, c) * 0.5; nr += k; ng += k; nb += k * 1.05; }
+      if (el > 0.02 && hash(c, row) > 0.9965) {
+        const k = 0.5 + hash(row, c) * 0.5;
+        nr += k;
+        ng += k;
+        nb += k * 1.05;
+      }
       put(nd, i, Math.min(1, nr) * 255, Math.min(1, ng) * 255, Math.min(1, nb) * 255, 255);
     }
 
     // far fells (behind everything on the map): exaggerated above the far horizon
     let ybuf = H;
-    let fellEl = -Infinity, fellD = 0;
+    let fellEl = -Infinity,
+      fellD = 0;
     for (const [fb, fd, fh, fw] of FELLS) {
       let db = Math.abs(bearing - fb);
       if (db > 180) db = 360 - db;
       if (db > fw * 2.2) continue;
       const k = Math.exp(-((db / fw) ** 2) * 1.2);
-      const d = fd * 1000, el = Math.atan2(230 + (fh - 230) * k - eyeY - curv(d), d);
+      const d = fd * 1000,
+        el = Math.atan2(230 + (fh - 230) * k - eyeY - curv(d), d);
       const ex3 = farEl + (el - farEl) * 3;
-      if (ex3 > fellEl) { fellEl = ex3; fellD = d; }
+      if (ex3 > fellEl) {
+        fellEl = ex3;
+        fellD = d;
+      }
     }
     // lowland horizon (the forested flats beyond the map edge)
     const lowRow = Math.max(0, Math.floor(rowOf(farEl)));
@@ -212,36 +264,58 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
 
     // the map: ray-march the heightfield from the window outwards, nearest first (each sample paints the rows it
     // newly reveals above everything nearer)
-    let d = 11, edge = false;
+    let d = 11,
+      edge = false;
     const order: { row0: number; row1: number; r: number; g: number; b: number; nr: number; ng: number; nb: number; a: number; light: number }[] = [];
     while (d < 9000) {
-      const x = ex + wx * d, z = ez + wz * d;
-      if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) { edge = true; break; }
+      const x = ex + wx * d,
+        z = ez + wz * d;
+      if (Math.abs(x) > half - 2 || Math.abs(z) > half - 2) {
+        edge = true;
+        break;
+      }
       const h = heightAt(x, z);
       const el = Math.atan2(h - eyeY - curv(d), d);
       const row = Math.floor(rowOf(el));
       if (row < ybuf) {
         // shading: slope toward the low southern light; forest from the mask; haze by distance
         const e = Math.max(3, d * 0.01);
-        const nx = heightAt(x - e, z) - heightAt(x + e, z), nz = heightAt(x, z - e) - heightAt(x, z + e);
+        const nx = heightAt(x - e, z) - heightAt(x + e, z),
+          nz = heightAt(x, z - e) - heightAt(x, z + e);
         const nl = Math.hypot(nx, 2 * e, nz);
         const lit = 0.72 + 0.28 * ((nz * 0.6 + 2 * e * 0.6 - nx * 0.2) / nl);
         const fo = Math.min(1, density(x, z) * 1.15);
         const speck = fo > 0.15 ? (hash(Math.floor(x / 3), Math.floor(z / 3)) < fo * 0.8 ? 1 : 0.45) : 0;
         const tree = Math.min(1, fo * 0.55 + speck * 0.4 * Math.min(1, 900 / d));
-        let r = (0.8 * (1 - tree) + 0.24 * tree) * lit, g = (0.81 * (1 - tree) + 0.28 * tree) * lit, b = (0.95 * (1 - tree) + 0.36 * tree) * lit;
+        let r = (0.8 * (1 - tree) + 0.24 * tree) * lit,
+          g = (0.81 * (1 - tree) + 0.28 * tree) * lit,
+          b = (0.95 * (1 - tree) + 0.36 * tree) * lit;
         const haze = 1 - Math.exp(-d / 4200);
-        r = r * (1 - haze) + 0.68 * haze; g = g * (1 - haze) + 0.68 * haze; b = b * (1 - haze) + 0.85 * haze;
+        r = r * (1 - haze) + 0.68 * haze;
+        g = g * (1 - haze) + 0.68 * haze;
+        b = b * (1 - haze) + 0.85 * haze;
         // night: moonlit blue snow, black forest, lit pistes
-        const gx = Math.floor((x + half) / PC), gz = Math.floor((z + half) / PC);
+        const gx = Math.floor((x + half) / PC),
+          gz = Math.floor((z + half) / PC);
         const onPiste = gx >= 0 && gz >= 0 && gx < pn && gz < pn && pisteR[gz * pn + gx] === 1;
-        let nr = (0.3 * (1 - tree) + 0.05 * tree) * lit, ng = (0.36 * (1 - tree) + 0.07 * tree) * lit, nb = (0.5 * (1 - tree) + 0.1 * tree) * lit;
-        if (onPiste && tree < 0.6) { nr = 0.62; ng = 0.64; nb = 0.72; }
+        let nr = (0.3 * (1 - tree) + 0.05 * tree) * lit,
+          ng = (0.36 * (1 - tree) + 0.07 * tree) * lit,
+          nb = (0.5 * (1 - tree) + 0.1 * tree) * lit;
+        if (onPiste && tree < 0.6) {
+          nr = 0.62;
+          ng = 0.64;
+          nb = 0.72;
+        }
         const nh = 1 - Math.exp(-d / 3000);
-        nr = nr * (1 - nh) + 0.08 * nh; ng = ng * (1 - nh) + 0.1 * nh; nb = nb * (1 - nh) + 0.17 * nh;
+        nr = nr * (1 - nh) + 0.08 * nh;
+        ng = ng * (1 - nh) + 0.1 * nh;
+        nb = nb * (1 - nh) + 0.17 * nh;
         const k = key(x, z);
         let light = 0;
-        if (!usedLight.has(k) && lightGrid.has(k)) { usedLight.add(k); light = lightGrid.get(k)!; }
+        if (!usedLight.has(k) && lightGrid.has(k)) {
+          usedLight.add(k);
+          light = lightGrid.get(k)!;
+        }
         order.push({ row0: row, row1: ybuf, r, g, b, nr, ng, nb, a: Math.min(1, d / 6000), light });
         ybuf = row;
         if (row <= 0) break;
@@ -261,7 +335,8 @@ function startPano(): { c: number; col: (c: number) => void; finish: () => Pano 
         // a warm cluster of lit windows / a lamp, a little above the ground point
         const n = Math.min(3, Math.ceil(s.light));
         for (let k = 0; k < n; k++) {
-          const row = s.row0 - 1 - k, i = (row * W + c) * 4;
+          const row = s.row0 - 1 - k,
+            i = (row * W + c) * 4;
           if (row < 0) break;
           const w = 0.75 + hash(c, k) * 0.25;
           put(nd, i, 255 * w, 205 * w, 130 * w, 255);

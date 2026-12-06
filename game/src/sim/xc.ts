@@ -96,8 +96,33 @@ export function xcOf(s: SimState): XcState {
   let x = s.xc;
   if (!x) {
     x = s.xc = {
-      tech: 0, phase: 0, leg: 1, sinceKick: 9, sincePole: 9, period: 0.8, push: 0, pushA: 0, q: 0, flow: 0, flash: 0, prevF: 0, prevJ: false, hold: 0,
-      stam: 100, heat: 0, sweat: 0, chill: 0, lock: 0, stepT: 0, relock: 0, lane: 0, lit: false, sink: 0, wob: 0, race: null, last: null,
+      tech: 0,
+      phase: 0,
+      leg: 1,
+      sinceKick: 9,
+      sincePole: 9,
+      period: 0.8,
+      push: 0,
+      pushA: 0,
+      q: 0,
+      flow: 0,
+      flash: 0,
+      prevF: 0,
+      prevJ: false,
+      hold: 0,
+      stam: 100,
+      heat: 0,
+      sweat: 0,
+      chill: 0,
+      lock: 0,
+      stepT: 0,
+      relock: 0,
+      lane: 0,
+      lit: false,
+      sink: 0,
+      wob: 0,
+      race: null,
+      last: null,
     };
   }
   return x;
@@ -174,7 +199,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
 
   // ---- heading: soft lock in the classic tracks, A/D steps out
   x.relock = Math.max(0, x.relock - dt);
-  const fx0 = -Math.sin(p.yaw), fz0 = -Math.cos(p.yaw);
+  const fx0 = -Math.sin(p.yaw),
+    fz0 = -Math.cos(p.yaw);
   if (hit && lane === 1 && style === "classic" && !x.lock && x.relock <= 0 && p.grounded) {
     const al = fx0 * hit.tx + fz0 * hit.tz;
     if (Math.abs(al) > 0.88) x.lock = al > 0 ? 1 : -1; // lined up with the tracks: drop into them
@@ -185,7 +211,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     const ty = Math.atan2(-hit.tx * x.lock, -hit.tz * x.lock);
     p.yaw += angleDiff(p.yaw, ty) * Math.min(1, 7 * dt);
     // the tracks hold the skis: pull onto the groove centre
-    const rx = -hit.tz, rz = hit.tx;
+    const rx = -hit.tz,
+      rz = hit.tx;
     const off = hit.uc - hit.u;
     const k = Math.min(1, 6 * dt);
     p.x += rx * off * k;
@@ -198,7 +225,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
         x.relock = 1.2;
         x.stepT = 0;
         const side = Math.sign(inp.right);
-        const sx = Math.cos(p.yaw) * side, sz = -Math.sin(p.yaw) * side; // right of the heading
+        const sx = Math.cos(p.yaw) * side,
+          sz = -Math.sin(p.yaw) * side; // right of the heading
         p.x += sx * 0.35;
         p.z += sz * 0.35;
         p.vx += sx * 0.8;
@@ -227,9 +255,12 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   }
 
   // ---- slope along the heading
-  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const fx = -Math.sin(p.yaw),
+    fz = -Math.cos(p.yaw);
   const fn = fx * N.x + fz * N.z;
-  let dx = fx - fn * N.x, dy = -fn * N.y, dz = fz - fn * N.z;
+  let dx = fx - fn * N.x,
+    dy = -fn * N.y,
+    dz = fz - fn * N.z;
   const dl = Math.hypot(dx, dy, dz) || 1;
   dx /= dl;
   dy /= dl;
@@ -250,7 +281,10 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   // ---- technique
   // steep enough to herringbone? the local normal plus a short look ahead along the skis (a short, steep
   // pitch reads early), with a little hysteresis so it doesn't flicker in and out on an uneven climb
-  const hx = p.x + fx * 2.5, hz = p.z + fz * 2.5, rbx = p.x - fx, rbz = p.z - fz;
+  const hx = p.x + fx * 2.5,
+    hz = p.z + fz * 2.5,
+    rbx = p.x - fx,
+    rbz = p.z - fz;
   const riseAhead = (w.heightAt(hx, hz) - w.heightAt(rbx, rbz)) / 3.5;
   // stalled on a climb with poor strokes (mashing, holding W): herringbone already from a gentler grade
   const stalled = v < 1 && x.q < 0.6;
@@ -272,7 +306,7 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   // ---- strokes
   const auto = !!inp.xcAuto;
   // held W: auto strokes (a shuffle on the keyboard; the touch stick strides properly)
-  const holdKick = wDown && !fastDown && x.hold > 0.45 && x.sinceKick > (auto ? IDEAL[tech] ?? 0.8 : 0.55);
+  const holdKick = wDown && !fastDown && x.hold > 0.45 && x.sinceKick > (auto ? (IDEAL[tech] ?? 0.8) : 0.55);
   if ((wTap && !fastDown) || holdKick) {
     const kt = tech === XT.glide || tech === XT.dpole || tech === XT.tuck || tech === XT.plough ? (style === "skate" ? XT.skate : XT.stride) : tech;
     let q = holdKick && !wTap ? (auto ? 0.82 : 0.5) : quality(x.sinceKick, IDEAL[kt]);
@@ -313,7 +347,9 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     p.vx -= vn * N.x;
     p.vy -= vn * N.y;
     p.vz -= vn * N.z;
-    let ax = G * N.y * N.x, ay = -G + G * N.y * N.y, az = G * N.y * N.z;
+    let ax = G * N.y * N.x,
+      ay = -G + G * N.y * N.y,
+      az = G * N.y * N.z;
     const stepping = tech === XT.herring || tech === XT.deep;
     if (stepping) {
       // herringbone / wading through powder: steps, not glide. Gravity along the slope is what the legs work against.
@@ -359,7 +395,9 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     v = Math.hypot(p.vx, p.vy, p.vz);
     if (v > 0.01) {
       const along = p.vx * dx + p.vy * dy + p.vz * dz;
-      const lx = p.vx - along * dx, ly = p.vy - along * dy, lz = p.vz - along * dz;
+      const lx = p.vx - along * dx,
+        ly = p.vy - along * dy,
+        lz = p.vz - along * dz;
       const grip = x.lock ? 14 : deep ? 9 : tech === XT.plough ? 7 : 5;
       const keep = Math.exp(-grip * dt);
       p.vx = along * dx + lx * keep;
@@ -416,7 +454,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
     crash(s, "Skinny skis meet plough bank.");
     return;
   }
-  const ox = p.x, oz = p.z;
+  const ox = p.x,
+    oz = p.z;
   p.x += p.vx * dt;
   p.z += p.vz * dt;
   const ny = p.y + p.vy * dt;
@@ -438,12 +477,15 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
   } else p.y = ny;
 
   // buildings
-  const bx = p.x, bz = p.z;
+  const bx = p.x,
+    bz = p.z;
   const pos = { x: p.x, y: p.y, z: p.z };
   if (w.collide(pos, 0.4)) {
     p.x = pos.x;
     p.z = pos.z;
-    const nx = p.x - bx, nz = p.z - bz, nl = Math.hypot(nx, nz);
+    const nx = p.x - bx,
+      nz = p.z - bz,
+      nl = Math.hypot(nx, nz);
     if (nl > 1e-6) {
       const into = -(p.vx * nx + p.vz * nz) / nl;
       if (into > 8) return crash(s, "Hiihto into a wall.");
@@ -471,7 +513,8 @@ export function stepXc(s: SimState, inp: SimInput, w: SimWorld, dt: number): voi
       quip(s, "The latu turned. You didn't.", "bad", 60);
       return crash(s, "The latu turned. You didn't.");
     }
-    if (deep && sp > 7.6 && x.sink > 0.3) { // (deepski) was 6.5: Shift-wading through powder now reaches ~7
+    if (deep && sp > 7.6 && x.sink > 0.3) {
+      // (deepski) was 6.5: Shift-wading through powder now reaches ~7
       x.lock = 0;
       quip(s, "Tips into the powder. A perfect lawn dart.", "bad", 60);
       return crash(s, "Lawn dart.");
@@ -583,14 +626,23 @@ export function tickXc(s: SimState, w: SimWorld, dt: number): void {
       x.last = { t, pappa: won, pb };
       x.race = null;
       const ts = fmtTime(t);
-      toast(s, r.pappa ? (won ? `You beat Pappa Pertti! ${ts}. He mutters about his wax.` : `Pappa Pertti wins. You: ${ts}. "Not bad for a tourist."`) : `Finish! ${ts} for ${(total / 1000).toFixed(1)} km${pb ? " · new personal best!" : ""}`, won === false ? "info" : "good");
+      toast(
+        s,
+        r.pappa
+          ? won
+            ? `You beat Pappa Pertti! ${ts}. He mutters about his wax.`
+            : `Pappa Pertti wins. You: ${ts}. "Not bad for a tourist."`
+          : `Finish! ${ts} for ${(total / 1000).toFixed(1)} km${pb ? " · new personal best!" : ""}`,
+        won === false ? "info" : "good",
+      );
     } else if (g === c.out) toast(s, "Turn! Back to the start.", "info");
   }
 }
 const TMP = { x: 0, z: 0, tx: 0, tz: 0 };
 
 export function fmtTime(t: number): string {
-  const m = Math.floor(t / 60), sec = t - m * 60;
+  const m = Math.floor(t / 60),
+    sec = t - m * 60;
   return `${m}:${sec < 10 ? "0" : ""}${sec.toFixed(1)}`;
 }
 
@@ -606,7 +658,7 @@ export function applyXcCommand(s: SimState, c: XcCommand, w: SimWorld): void {
       if (Math.hypot(p.x - co.start.x, p.z - co.start.z) > 30) return;
       x.race = { t: 0, next: 0, pappa: !!c.pappa, away: 0 };
       x.last = null;
-      toast(s, c.pappa ? "Pappa Pertti (82) nods once. \"Mennään.\" GO!" : `GO! ${((2 * co.out) / 1000).toFixed(1)} km: out to the turn and back.`, "good");
+      toast(s, c.pappa ? 'Pappa Pertti (82) nods once. "Mennään." GO!' : `GO! ${((2 * co.out) / 1000).toFixed(1)} km: out to the turn and back.`, "good");
       return;
     }
     case "abort":

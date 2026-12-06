@@ -78,7 +78,9 @@ export function buildScore(f: Form): { notes: Note[]; sweeps: Sweep[] } {
   // ---- the grooves
   const groove = (b0: number, b1: number, second: boolean) => {
     for (let b = b0; b < b1; b++) {
-      const r = b - b0, bar = Math.floor(r / 4), q = r % 4;
+      const r = b - b0,
+        bar = Math.floor(r / 4),
+        q = r % 4;
       const ch = PROG[bar % 4];
       drum(b, q === 0 && bar % 4 === 0 ? "kickBig" : "kick", q === 0 ? 1 : 0.9);
       if (q === 1 || q === 3) drum(b, "clap", 0.7);

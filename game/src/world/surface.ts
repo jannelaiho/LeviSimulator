@@ -26,18 +26,26 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
   pc.fillRect(0, 0, RES, RES);
   const enc = (dx: number, dz: number, cov = 1) => {
     const a = Math.atan2(dz, dx) * 2;
-    const r = Math.round(128 + 127 * Math.cos(a) * cov), g = Math.round(128 + 127 * Math.sin(a) * cov);
+    const r = Math.round(128 + 127 * Math.cos(a) * cov),
+      g = Math.round(128 + 127 * Math.sin(a) * cov);
     return `rgb(${r},${g},0)`;
   };
   for (const p of f.pistes) {
     if (p.type !== "downhill" && p.type !== "snow_park") continue;
     if (p.area) {
       // areas: groom along the polygon's long axis
-      let best = 0, ux = 1, uz = 0;
+      let best = 0,
+        ux = 1,
+        uz = 0;
       for (let i = 0; i < p.points.length; i++) {
-        const a = p.points[i], b = p.points[(i + 1) % p.points.length];
+        const a = p.points[i],
+          b = p.points[(i + 1) % p.points.length];
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        if (l > best) { best = l; ux = (b[0] - a[0]) / l; uz = (b[1] - a[1]) / l; }
+        if (l > best) {
+          best = l;
+          ux = (b[0] - a[0]) / l;
+          uz = (b[1] - a[1]) / l;
+        }
       }
       pc.fillStyle = enc(ux, uz);
       pc.beginPath();
@@ -47,7 +55,8 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
       continue;
     }
     for (let i = 1; i < p.points.length; i++) {
-      const [ax, az] = p.points[i - 1], [bx, bz] = p.points[i];
+      const [ax, az] = p.points[i - 1],
+        [bx, bz] = p.points[i];
       const l = Math.hypot(bx - ax, bz - az);
       if (l < 0.5) continue;
       pc.strokeStyle = enc((bx - ax) / l, (bz - az) / l);
@@ -68,7 +77,7 @@ export function buildSurfaceMask(f: WorldFeatures, half: number): THREE.DataText
     const steps = path ? 4 : 8;
     for (let k = 0; k < steps; k++) {
       const w = hw * (1 - k / steps);
-      const v = Math.round(255 * (k + 1) / steps);
+      const v = Math.round((255 * (k + 1)) / steps);
       rc.strokeStyle = path ? `rgb(0,${v},0)` : `rgb(${v},0,0)`;
       rc.lineWidth = Math.max(1, 2 * w * s);
       rc.beginPath();
@@ -110,7 +119,12 @@ export function buildLakeMask(hf: Heightfield): THREE.DataTexture {
       const v = h[i];
       if (!levels.has(v)) continue;
       let flat = true;
-      for (let dz = -1; dz <= 1 && flat; dz++) for (let dx = -1; dx <= 1; dx++) if (h[i + dz * n + dx] !== v) { flat = false; break; }
+      for (let dz = -1; dz <= 1 && flat; dz++)
+        for (let dx = -1; dx <= 1; dx++)
+          if (h[i + dz * n + dx] !== v) {
+            flat = false;
+            break;
+          }
       if (flat) data[i] = 255;
     }
   const t = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.UnsignedByteType);
@@ -137,7 +151,7 @@ export function buildYardMask(f: WorldFeatures, half: number, res = 2048): THREE
     const reach = b.kind === "house" || b.kind === "cabin" ? 4.5 : 7;
     for (let k = 0; k < STEPS; k++) {
       const w = reach * (1 - k / STEPS);
-      const v = Math.round(255 * (k + 1) / STEPS);
+      const v = Math.round((255 * (k + 1)) / STEPS);
       x.strokeStyle = x.fillStyle = `rgb(${v},${v},${v})`;
       x.lineWidth = Math.max(1, 2 * w * s);
       x.beginPath();

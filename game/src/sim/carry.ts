@@ -15,8 +15,28 @@ import type { ItemId, SimState, SimWorld } from "./types";
 
 /** Sips per take-away drink. Anything not listed (shots, stew…) is consumed at the counter as before. */
 export const SIPS: Partial<Record<ItemId, number>> = {
-  beer: 5, lonkero: 4, glogi: 4, coffee: 4, water: 3, cider: 5, vissy: 4, teraglogi: 4, minttu: 4, gambina: 4, kuohari: 6, flask: 8,
-  ipa: 5, stout: 5, gt: 4, revontuli: 4, vodkapatteri: 4, wine: 4, avec: 4, kaakao: 4, patteri: 3, whitewine: 4, // (venues)
+  beer: 5,
+  lonkero: 4,
+  glogi: 4,
+  coffee: 4,
+  water: 3,
+  cider: 5,
+  vissy: 4,
+  teraglogi: 4,
+  minttu: 4,
+  gambina: 4,
+  kuohari: 6,
+  flask: 8,
+  ipa: 5,
+  stout: 5,
+  gt: 4,
+  revontuli: 4,
+  vodkapatteri: 4,
+  wine: 4,
+  avec: 4,
+  kaakao: 4,
+  patteri: 3,
+  whitewine: 4, // (venues)
 };
 export const CIGS_PER_PACK = 10;
 export const DRAGS = 7; // (bum) exported
@@ -104,8 +124,22 @@ export type CarryCommand =
 export function carryOf(s: SimState): CarryState {
   if (!s.carry) {
     s.carry = {
-      hand: null, smoke: null, cigs: 0, ground: [], nextId: 1, sipT: 0, dragT: 0, sipSeq: 0, dragSeq: 0, lightSeq: 0, litSeq: 0,
-      coughSeq: 0, spillSeq: 0, fly: null, spillCd: 0, emptyT: 0,
+      hand: null,
+      smoke: null,
+      cigs: 0,
+      ground: [],
+      nextId: 1,
+      sipT: 0,
+      dragT: 0,
+      sipSeq: 0,
+      dragSeq: 0,
+      lightSeq: 0,
+      litSeq: 0,
+      coughSeq: 0,
+      spillSeq: 0,
+      fly: null,
+      spillCd: 0,
+      emptyT: 0,
     };
   }
   return s.carry;
@@ -113,12 +147,18 @@ export function carryOf(s: SimState): CarryState {
 
 export function drinkName(id: ItemId): string {
   switch (id) {
-    case "beer": return "beer";
-    case "lonkero": return "lonkero";
-    case "glogi": return "glögi";
-    case "coffee": return "coffee";
-    case "water": return "water";
-    default: return ITEMS[id]?.name ?? "drink";
+    case "beer":
+      return "beer";
+    case "lonkero":
+      return "lonkero";
+    case "glogi":
+      return "glögi";
+    case "coffee":
+      return "coffee";
+    case "water":
+      return "water";
+    default:
+      return ITEMS[id]?.name ?? "drink";
   }
 }
 
@@ -169,7 +209,12 @@ export function buyToHand(s: SimState, id: ItemId, price = ITEMS[id].price): boo
   c.hand = { item: id, sips: n, total: n };
   c.emptyT = 0;
   noteHand(s, "take", id);
-  const how = id === "kuohari" ? "Q: pop it (stand back) · hold Q: put it down." : id === "flask" ? "Q: a nip · hold Q: put it down. A Lapland survival tool." : "Q: sip · hold Q: put it down. Take-away terrace culture!";
+  const how =
+    id === "kuohari"
+      ? "Q: pop it (stand back) · hold Q: put it down."
+      : id === "flask"
+        ? "Q: a nip · hold Q: put it down. A Lapland survival tool."
+        : "Q: sip · hold Q: put it down. Take-away terrace culture!";
   say(s, `${def.name}, to go.${swap} ${how}`, "good");
   return true;
 }
@@ -188,7 +233,16 @@ export function applyCarryCommand(s: SimState, cmd: CarryCommand, w: SimWorld): 
   if (cmd.a === "tossLand") {
     // (throw) an intact glass / can lying in the snow: E picks it up again (empty)
     if (!ITEMS[cmd.item] || s.interior || ![cmd.x, cmd.y, cmd.z, cmd.yaw].every(Number.isFinite)) return;
-    addGround(s, { kind: "drink", x: cmd.x, y: cmd.y, z: cmd.z, yaw: cmd.yaw, item: cmd.item, sips: 0, total: Math.max(1, Math.min(10, Math.round(cmd.total) || 4)) });
+    addGround(s, {
+      kind: "drink",
+      x: cmd.x,
+      y: cmd.y,
+      z: cmd.z,
+      yaw: cmd.yaw,
+      item: cmd.item,
+      sips: 0,
+      total: Math.max(1, Math.min(10, Math.round(cmd.total) || 4)),
+    });
     return;
   }
   if (cmd.a === "use") {
@@ -218,10 +272,14 @@ function sip(s: SimState): void {
     c.spillSeq++;
     st.fun += 10 + (p.mode === "inside" ? 6 : 2);
     if (s.party) s.party.cheerSeq++;
-    toast(s, pick(s, [
-      "POP! You shake the kuohari and spray it like you just won the World Cup downhill. Everyone within 3 m is now sticky and happy.",
-      "POP! The cork hits a lamp. The foam hits a stranger. The stranger cheers. Podium finish!",
-    ]), "good");
+    toast(
+      s,
+      pick(s, [
+        "POP! You shake the kuohari and spray it like you just won the World Cup downhill. Everyone within 3 m is now sticky and happy.",
+        "POP! The cork hits a lamp. The foam hits a stranger. The stranger cheers. Podium finish!",
+      ]),
+      "good",
+    );
     if (s.party && !s.party.ach.includes("spray")) {
       s.party.ach.push("spray");
       st.fun += 5;
@@ -265,10 +323,12 @@ function fling(s: SimState, line: string): void {
   const p = s.player;
   if (!c.hand) return;
   const sp = Math.hypot(p.vx, p.vz);
-  const fx = sp > 1 ? p.vx / sp : -Math.sin(p.yaw), fz = sp > 1 ? p.vz / sp : -Math.cos(p.yaw);
+  const fx = sp > 1 ? p.vx / sp : -Math.sin(p.yaw),
+    fz = sp > 1 ? p.vz / sp : -Math.cos(p.yaw);
   const d = 3 + Math.min(8, sp * 0.4) + rand(s) * 2;
   const side = (rand(s) - 0.5) * 3;
-  const x = p.x + fx * d - fz * side, z = p.z + fz * d + fx * side;
+  const x = p.x + fx * d - fz * side,
+    z = p.z + fz * d + fx * side;
   const g = addGround(s, { kind: "drink", x, y: p.y, z, yaw: rand(s) * 6.28, item: c.hand.item, sips: 0, total: c.hand.total });
   c.fly = { seq: (c.fly?.seq ?? 0) + 1, id: g.id, x: p.x, y: p.y + 1.3, z: p.z };
   c.hand = null;
@@ -285,10 +345,7 @@ const LIGHT_FAIL = [
   "Click. You almost set your scarf on fire. Almost.",
 ];
 
-const LIGHT_FAIL_WIND = [
-  "Click. The wind blows it straight out. Cup your hands and try again.",
-  "Click, flame, gone. This wind has opinions about smoking.",
-];
+const LIGHT_FAIL_WIND = ["Click. The wind blows it straight out. Cup your hands and try again.", "Click, flame, gone. This wind has opinions about smoking."];
 const LIGHT_FAIL_DRUNK = [
   "Click. You light the filter end. Nope. Turn it round.",
   "Click… click… you are holding the lighter upside down.",
@@ -324,16 +381,24 @@ function smoke(s: SimState, w: SimWorld): void {
     const cough = 0.1 + st.hangover * 0.002 + (p.mode === "ski" ? 0.15 : 0) + (p.mode === "lift" ? 0.1 : 0);
     if (rand(s) < cough) {
       c.coughSeq++;
-      toast(s, pick(s, [
-        "*cough* *COUGH* The −20 °C air and the smoke disagree inside your lungs.",
-        "You cough so hard a reindeer looks up.",
-        "*cough* A passing Finn nods sympathetically. Then keeps walking. Very Finnish.",
-      ]), "bad");
+      toast(
+        s,
+        pick(s, [
+          "*cough* *COUGH* The −20 °C air and the smoke disagree inside your lungs.",
+          "You cough so hard a reindeer looks up.",
+          "*cough* A passing Finn nods sympathetically. Then keeps walking. Very Finnish.",
+        ]),
+        "bad",
+      );
     }
     if (c.smoke.drags <= 0) butt(s);
     return;
   }
-  if (c.cigs <= 0) return toast(s, c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.");
+  if (c.cigs <= 0)
+    return toast(
+      s,
+      c.hand ? "No smokes left. The shop sells them, at Lapland prices." : "Your hands are empty. Bars sell drinks to go, the shop sells smokes.",
+    );
   const inside = p.mode === "inside";
   const chance = lightChance(s); // (sweepfix) calm + sober mostly works; wind, deep cold and drink make it hard
   c.lightSeq++;
@@ -354,18 +419,21 @@ function smoke(s: SimState, w: SimWorld): void {
 function butt(s: SimState): void {
   const c = carryOf(s);
   c.smoke = null;
-  toast(s, pick(s, [
-    "You flick the butt… into the butt bin. Of course. This is Finland, someone was watching.",
-    "Cigarette finished. You bury the butt in the bin by the door like a responsible degenerate.",
-    "Done. You aim the butt at the bin, miss, pick it up, and put it in. Lapland is clean and so is your conscience.",
-  ]));
+  toast(
+    s,
+    pick(s, [
+      "You flick the butt… into the butt bin. Of course. This is Finland, someone was watching.",
+      "Cigarette finished. You bury the butt in the bin by the door like a responsible degenerate.",
+      "Done. You aim the butt at the bin, miss, pick it up, and put it in. Lapland is clean and so is your conscience.",
+    ]),
+  );
 }
 
 /** Lit up indoors: the staff walk you out to the smoking area (and the bar holds a grudge for a bit). */
 function throwOut(s: SimState, w: SimWorld): void {
   const p = s.player;
   const id = s.interior?.id ?? p.venueId;
-  const iw = s.interior ? w.interior?.(s.interior.id) ?? null : null;
+  const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
   const v = id ? w.features.venues.find((q) => q.id === id) : undefined;
   if (iw) p.yaw = iw.door.yaw;
   p.mode = "walk";
@@ -375,8 +443,12 @@ function throwOut(s: SimState, w: SimWorld): void {
   if (v) {
     brawlState(s).bans[v.id] = s.time + 30;
     const who = v.kind === "club" || v.kind === "bar" ? "The bouncer" : v.kind === "hotel" ? "The receptionist" : "The staff";
-    toast(s, `${who} has you by the collar in 0.3 seconds. "Smoking area is OUTSIDE. By the fire basket. Like a normal person." No service here for 30 min.`, "bad");
-  } else toast(s, "Teemu opens the door for you: \"Porch, my friend. The curtains are new.\"", "bad");
+    toast(
+      s,
+      `${who} has you by the collar in 0.3 seconds. "Smoking area is OUTSIDE. By the fire basket. Like a normal person." No service here for 30 min.`,
+      "bad",
+    );
+  } else toast(s, 'Teemu opens the door for you: "Porch, my friend. The curtains are new."', "bad");
 }
 
 // ------------------------------------------------------------------ drop / pick up
@@ -396,22 +468,35 @@ function drop(s: SimState, put = false): void {
   if (p.mode !== "walk" && p.mode !== "ski" && p.mode !== "inside") return;
   const g = put ? null : reachable(s);
   if (g) return pickUp(s, g);
-  const fx = -Math.sin(p.yaw), fz = -Math.cos(p.yaw);
+  const fx = -Math.sin(p.yaw),
+    fz = -Math.cos(p.yaw);
   if (c.hand) {
     const h = c.hand;
     c.hand = null;
     if (p.mode === "inside") {
-      toast(s, h.sips ? `You leave your ${drinkName(h.item)} on a table. Someone else's now.` : "You leave the empty glass on a table. The staff sigh in Finnish.");
+      toast(
+        s,
+        h.sips ? `You leave your ${drinkName(h.item)} on a table. Someone else's now.` : "You leave the empty glass on a table. The staff sigh in Finnish.",
+      );
       return;
     }
     addGround(s, { kind: "drink", x: p.x + fx * 0.8, y: p.y, z: p.z + fz * 0.8, yaw: p.yaw, item: h.item, sips: h.sips, total: h.total });
-    toast(s, h.sips ? `You plant your ${drinkName(h.item)} in the snow. It's a fridge out here anyway. (E near it: pick it up)` : "You put the empty glass on a snowbank. A tiny monument to your evening.");
+    toast(
+      s,
+      h.sips
+        ? `You plant your ${drinkName(h.item)} in the snow. It's a fridge out here anyway. (E near it: pick it up)`
+        : "You put the empty glass on a snowbank. A tiny monument to your evening.",
+    );
     return;
   }
   if (put && c.smoke) return butt(s); // hold Q: the cigarette goes before the skis do
   if (st.hasSkis) {
     // (skiinv) your own skis are inventory: they never go on the ground, you just carry them. Only stolen pairs get dropped.
-    if (!s.drive?.skis) return toast(s, p.mode === "ski" ? "Your skis stay with you. Tap Q to take them off." : "Your skis stay with you. Tap Q when you want them back on your feet.");
+    if (!s.drive?.skis)
+      return toast(
+        s,
+        p.mode === "ski" ? "Your skis stay with you. Tap Q to take them off." : "Your skis stay with you. Tap Q when you want them back on your feet.",
+      );
     if (p.mode === "inside") return toast(s, "Not in here. The cloakroom attendant guards your skis with her life.", "bad");
     if (p.mode === "ski") {
       if (p.speed > 1.5) return toast(s, "Stop first. Dropping your skis at speed is called a yard sale.", "bad");
@@ -450,7 +535,12 @@ function pickUp(s: SimState, g: GroundItem): void {
   c.hand = { item: g.item ?? "beer", sips: g.sips ?? 0, total: g.total ?? 4 };
   c.emptyT = 0;
   const cold = s.time - g.t > 10 ? " It's slightly frozen now. Slushie mode." : "";
-  toast(s, c.hand.sips ? `You pick your ${drinkName(c.hand.item)} back up.${cold} (${c.hand.sips} sip${c.hand.sips === 1 ? "" : "s"} left)` : "You pick up an empty glass. Why? Nobody knows.");
+  toast(
+    s,
+    c.hand.sips
+      ? `You pick your ${drinkName(c.hand.item)} back up.${cold} (${c.hand.sips} sip${c.hand.sips === 1 ? "" : "s"} left)`
+      : "You pick up an empty glass. Why? Nobody knows.",
+  );
 }
 
 // ------------------------------------------------------------------ per tick
@@ -476,7 +566,14 @@ export function tickCarry(s: SimState, w: SimWorld, dt: number): void {
   const down = (s.brawl?.downT ?? 0) > 0;
 
   if (c.hand) {
-    if (p.mode === "crashed") fling(s, pick(s, ["Your drink does a triple axel and lands somewhere in the snow. 5.9 from the Finnish judge.", "The glass flies further than you did. Respect."]));
+    if (p.mode === "crashed")
+      fling(
+        s,
+        pick(s, [
+          "Your drink does a triple axel and lands somewhere in the snow. 5.9 from the Finnish judge.",
+          "The glass flies further than you did. Respect.",
+        ]),
+      );
     else if (down) fling(s, "Your drink flies out of your hand. Nobody wins a fight like this.");
     else if (c.hand.sips > 0 && c.spillCd <= 0) {
       if (p.mode === "ski" && p.speed > 13 && rand(s) < dt * 0.6) spill(s, pick(s, SKI_SPILL));
@@ -485,7 +582,16 @@ export function tickCarry(s: SimState, w: SimWorld, dt: number): void {
     if (c.hand && c.hand.sips <= 0 && p.mode === "walk") {
       c.emptyT += dt;
       if (c.emptyT > 25) {
-        addGround(s, { kind: "drink", x: p.x - Math.cos(p.yaw) * 0.7, y: p.y, z: p.z + Math.sin(p.yaw) * 0.7, yaw: p.yaw, item: c.hand.item, sips: 0, total: c.hand.total });
+        addGround(s, {
+          kind: "drink",
+          x: p.x - Math.cos(p.yaw) * 0.7,
+          y: p.y,
+          z: p.z + Math.sin(p.yaw) * 0.7,
+          yaw: p.yaw,
+          item: c.hand.item,
+          sips: 0,
+          total: c.hand.total,
+        });
         c.hand = null;
         toast(s, "You put the empty glass on a snowbank. It joins the others.");
       }
@@ -517,7 +623,13 @@ export function tickCarry(s: SimState, w: SimWorld, dt: number): void {
         toast(s, "The rental company collected the skis you left lying around. They were due back anyway.");
       } else if (far && age > 90 && rand(s) < dt * 0.01) {
         gone = true;
-        toast(s, g.stolen ? `Somebody "borrowed" the ${g.stolen.label} you left lying around. Circle of life.` : "Somewhere in Levi, a stranger is now enjoying your skis. Unattended skis: a Lapland tradition.", "bad");
+        toast(
+          s,
+          g.stolen
+            ? `Somebody "borrowed" the ${g.stolen.label} you left lying around. Circle of life.`
+            : "Somewhere in Levi, a stranger is now enjoying your skis. Unattended skis: a Lapland tradition.",
+          "bad",
+        );
       }
       if (gone) c.ground.splice(i, 1);
     }

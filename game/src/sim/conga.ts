@@ -34,10 +34,14 @@ export function applyCongaCommand(s: SimState, c: CongaCommand): void {
     const fun = Math.min(40, len * 2 + secs / 8);
     st.fun += fun;
     const mins = secs >= 90 ? `${Math.round(secs / 60)} minutes` : `${Math.round(secs)} seconds`;
-    toast(s, len >= 10
-      ? `💃 Conga over: ${len} people, ${mins}. The village will talk about this for weeks.`
-      : len >= 4
-        ? `💃 Conga over: ${len} people, ${mins}. Respectable. Mildly legendary.`
-        : `💃 Conga over: ${len <= 1 ? "just you" : `${len} people`}, ${mins}. A conga of the mind.`, "good");
+    toast(
+      s,
+      len >= 10
+        ? `💃 Conga over: ${len} people, ${mins}. The village will talk about this for weeks.`
+        : len >= 4
+          ? `💃 Conga over: ${len} people, ${mins}. Respectable. Mildly legendary.`
+          : `💃 Conga over: ${len <= 1 ? "just you" : `${len} people`}, ${mins}. A conga of the mind.`,
+      "good",
+    );
   } else st.fun += Math.min(12, 2 + secs / 12);
 }

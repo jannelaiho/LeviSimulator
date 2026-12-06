@@ -14,7 +14,11 @@ import { CoreStreets, hashStr, lookRng } from "./looks";
 import { pointInPolygon } from "./util";
 
 const C = (h: string) => new THREE.Color(h);
-const SLATE = C("#3a3d41"), SLATE2 = C("#2f3236"), TIMBER = C("#6e5a44"), GREY = C("#7d8288"), BLACK = C("#1b1c1f");
+const SLATE = C("#3a3d41"),
+  SLATE2 = C("#2f3236"),
+  TIMBER = C("#6e5a44"),
+  GREY = C("#7d8288"),
+  BLACK = C("#1b1c1f");
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 
 export interface LooksExtra {
@@ -28,7 +32,14 @@ export interface LooksExtra {
 /** Extruded footprint (local x / z, front = +z) from h0 to h1. */
 function prism(poly: Pt[], h0: number, h1: number, bevel = 0): THREE.BufferGeometry {
   const sh = new THREE.Shape(poly.map(([x, z]) => new THREE.Vector2(x, -z)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: Math.max(0.01, h1 - h0 - bevel * 2), bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 1 });
+  const g = new THREE.ExtrudeGeometry(sh, {
+    depth: Math.max(0.01, h1 - h0 - bevel * 2),
+    bevelEnabled: bevel > 0,
+    bevelSize: bevel,
+    bevelThickness: bevel,
+    bevelSegments: 2,
+    curveSegments: 1,
+  });
   g.rotateX(-Math.PI / 2);
   g.translate(0, h0 + bevel, 0);
   return g;
@@ -65,8 +76,10 @@ function wingLampProto(): { body: Proto; glow: Proto } {
   const parts: Part[] = [{ geo: cyl(0.08, 0.11, 6.4, 8, 0, 3.2, 0), color: GREY }];
   for (const s of [-1, 1]) {
     for (let k = 0; k < 4; k++) {
-      const a0 = k / 4, a1 = (k + 1) / 4;
-      const p0 = V(s * (0.1 + a0 * 1.1), 6.2 + Math.sin(a0 * 2.2) * 0.35, 0), p1 = V(s * (0.1 + a1 * 1.1), 6.2 + Math.sin(a1 * 2.2) * 0.35, 0);
+      const a0 = k / 4,
+        a1 = (k + 1) / 4;
+      const p0 = V(s * (0.1 + a0 * 1.1), 6.2 + Math.sin(a0 * 2.2) * 0.35, 0),
+        p1 = V(s * (0.1 + a1 * 1.1), 6.2 + Math.sin(a1 * 2.2) * 0.35, 0);
       const g = new THREE.BoxGeometry(p0.distanceTo(p1) + 0.02, 0.04, 0.5);
       g.rotateZ(Math.atan2(p1.y - p0.y, p1.x - p0.x));
       g.translate((p0.x + p1.x) / 2, (p0.y + p1.y) / 2, 0);
@@ -74,7 +87,13 @@ function wingLampProto(): { body: Proto; glow: Proto } {
     }
     parts.push({ geo: box(0.9, 0.05, 0.4, s * 0.75, 6.3, 0), color: SNOW });
   }
-  return { body: new Proto(parts), glow: new Proto([{ geo: box(0.7, 0.03, 0.3, -0.7, 6.18, 0), color: C("#ffe7c0") }, { geo: box(0.7, 0.03, 0.3, 0.7, 6.18, 0), color: C("#ffe7c0") }]) };
+  return {
+    body: new Proto(parts),
+    glow: new Proto([
+      { geo: box(0.7, 0.03, 0.3, -0.7, 6.18, 0), color: C("#ffe7c0") },
+      { geo: box(0.7, 0.03, 0.3, 0.7, 6.18, 0), color: C("#ffe7c0") },
+    ]),
+  };
 }
 
 /** Black lantern-style street lamp on a post (the pedestrian core). */
@@ -85,7 +104,12 @@ function lanternProto(): { body: Proto; glow: Proto } {
     { geo: box(0.36, 0.05, 0.36, 0, 3.42, 0), color: BLACK },
     { geo: new THREE.ConeGeometry(0.34, 0.3, 4).rotateY(Math.PI / 4).translate(0, 4.08, 0), color: BLACK },
     { geo: new THREE.ConeGeometry(0.28, 0.12, 4).rotateY(Math.PI / 4).translate(0, 4.2, 0), color: SNOW },
-    ...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => ({ geo: box(0.035, 0.5, 0.035, x * 0.15, 3.7, z * 0.15), color: BLACK })),
+    ...[
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([x, z]) => ({ geo: box(0.035, 0.5, 0.035, x * 0.15, 3.7, z * 0.15), color: BLACK })),
   ]);
   return { body, glow: new Proto([{ geo: box(0.26, 0.46, 0.26, 0, 3.7, 0), color: C("#ffd9a0") }]) };
 }
@@ -117,10 +141,12 @@ function picnicProto(): Proto {
 }
 
 function fatBikeProto(paint: string): Proto {
-  const F = C(paint), T = C("#1a1a1a");
+  const F = C(paint),
+    T = C("#1a1a1a");
   const wheel = (x: number) => new THREE.TorusGeometry(0.33, 0.1, 5, 12).translate(x, 0.43, 0);
   return new Proto([
-    { geo: wheel(-0.55), color: T }, { geo: wheel(0.55), color: T },
+    { geo: wheel(-0.55), color: T },
+    { geo: wheel(0.55), color: T },
     { geo: rod(V(-0.55, 0.43, 0), V(0, 0.75, 0), 0.03, 4), color: F },
     { geo: rod(V(0, 0.75, 0), V(0.5, 0.95, 0), 0.03, 4), color: F },
     { geo: rod(V(-0.1, 0.45, 0), V(0.5, 0.95, 0), 0.03, 4), color: F },
@@ -133,7 +159,9 @@ function fatBikeProto(paint: string): Proto {
 
 /** Life-size reindeer statue painted like a cow (a parody touch on the square). */
 function cowDeerProto(): Proto {
-  const W = C("#f2f0ea"), K = C("#141414"), A = C("#8a7a62");
+  const W = C("#f2f0ea"),
+    K = C("#141414"),
+    A = C("#8a7a62");
   const parts: Part[] = [
     { geo: box(0.55, 0.6, 1.35, 0, 1.05, 0), color: W },
     { geo: box(0.56, 0.32, 0.4, 0, 1.18, 0.2), color: K },
@@ -142,7 +170,13 @@ function cowDeerProto(): Proto {
     { geo: box(0.24, 0.24, 0.5, 0, 1.78, 0.98), color: W },
     { geo: box(0.25, 0.12, 0.2, 0, 1.72, 1.2), color: K },
   ];
-  for (const [x, z] of [[-0.18, 0.5], [0.18, 0.5], [-0.18, -0.5], [0.18, -0.5]]) parts.push({ geo: box(0.13, 0.8, 0.13, x, 0.4, z), color: W });
+  for (const [x, z] of [
+    [-0.18, 0.5],
+    [0.18, 0.5],
+    [-0.18, -0.5],
+    [0.18, -0.5],
+  ])
+    parts.push({ geo: box(0.13, 0.8, 0.13, x, 0.4, z), color: W });
   for (const s of [-1, 1]) {
     parts.push({ geo: rod(V(s * 0.08, 1.88, 0.9), V(s * 0.35, 2.4, 0.78), 0.035, 4), color: A });
     parts.push({ geo: rod(V(s * 0.35, 2.4, 0.78), V(s * 0.42, 2.7, 0.95), 0.03, 4), color: A });
@@ -158,20 +192,26 @@ function tori(k: YardKit, x: LooksExtra): void {
   const home = k.f.spawns.find((s) => s.id === "village");
   if (!road || !home) return;
   const poly = road.points.slice(0, -1) as Pt[];
-  let cx = 0, cz = 0;
-  for (const p of poly) { cx += p[0]; cz += p[1]; }
-  cx /= poly.length; cz /= poly.length;
+  let cx = 0,
+    cz = 0;
+  for (const p of poly) {
+    cx += p[0];
+    cz += p[1];
+  }
+  cx /= poly.length;
+  cz /= poly.length;
   const r = lookRng("levintori", 1);
   const keep = (px: number, pz: number, rad: number): boolean => {
-    if (Math.hypot(px - home.x, pz - home.z) < 7 + rad) return false;                   // spawn / hotel door
-    if (k.q.nearBuilding(px, pz, rad + 3.2)) return false;                             // facades: doors, meeting-room door, rack
+    if (Math.hypot(px - home.x, pz - home.z) < 7 + rad) return false; // spawn / hotel door
+    if (k.q.nearBuilding(px, pz, rad + 3.2)) return false; // facades: doors, meeting-room door, rack
     for (const d of k.doors) if (Math.hypot(d.x - px, d.z - pz) < rad + 3.5) return false;
     return true;
   };
   const clear = (px: number, pz: number, rad: number): boolean => {
     if (!keep(px, pz, rad) || !pointInPolygon(px, pz, poly)) return false;
     for (let a = 0; a < 8; a++) {
-      const sx = px + Math.cos(a * 0.785) * rad, sz = pz + Math.sin(a * 0.785) * rad;
+      const sx = px + Math.cos(a * 0.785) * rad,
+        sz = pz + Math.sin(a * 0.785) * rad;
       if (k.q.isOnPath(sx, sz) && !pointInPolygon(sx, sz, poly)) return false;
       if (k.occ.hit(sx, sz, 0.3) || k.q.obstacleNear(sx, sz, 0.2)) return false;
     }
@@ -182,14 +222,19 @@ function tori(k: YardKit, x: LooksExtra): void {
   // ---- planters: up to three angular terraced beds where the square is free
   const spots: [number, number, number][] = [];
   for (const rad of [4.2, 3.4, 2.8]) {
-    let best: [number, number] | null = null, bs = -Infinity;
+    let best: [number, number] | null = null,
+      bs = -Infinity;
     for (let gz = -20; gz <= 20; gz += 1.5)
       for (let gx = -20; gx <= 20; gx += 1.5) {
-        const px = cx + gx, pz = cz + gz;
+        const px = cx + gx,
+          pz = cz + gz;
         if (spots.some((s) => Math.hypot(s[0] - px, s[1] - pz) < s[2] + rad + 2.2)) continue;
         if (!clear(px, pz, rad)) continue;
         const sc = -Math.hypot(gx, gz) * 0.2 + r() * 0.1;
-        if (sc > bs) { bs = sc; best = [px, pz]; }
+        if (sc > bs) {
+          bs = sc;
+          best = [px, pz];
+        }
       }
     if (best) spots.push([best[0], best[1], rad]);
   }
@@ -212,12 +257,18 @@ function tori(k: YardKit, x: LooksExtra): void {
     k.avoid.push(px, pz, rad + 1);
     // timber bench edges: one seat per long outer edge
     for (let j = 0; j < n; j++) {
-      const [ax, az] = p[j], [bx, bz] = p[(j + 1) % n];
+      const [ax, az] = p[j],
+        [bx, bz] = p[(j + 1) % n];
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 1.6) continue;
-      let nx = (bz - az) / len, nz = -(bx - ax) / len;
-      if (nx * (ax + bx) + nz * (az + bz) < 0) { nx = -nx; nz = -nz; }
-      const sx = px + (ax + bx) / 2 * 1.06 + nx * 0.28, sz = pz + (az + bz) / 2 * 1.06 + nz * 0.28;
+      let nx = (bz - az) / len,
+        nz = -(bx - ax) / len;
+      if (nx * (ax + bx) + nz * (az + bz) < 0) {
+        nx = -nx;
+        nz = -nz;
+      }
+      const sx = px + ((ax + bx) / 2) * 1.06 + nx * 0.28,
+        sz = pz + ((az + bz) / 2) * 1.06 + nz * 0.28;
       addSeat(`tori:${i}:${j}`, sx, sz, k.hf.heightAt(sx, sz), Math.atan2(-nx, -nz), h + 0.07, Math.min(2.4, len * 0.7));
     }
     if (upper && !statue) {
@@ -227,24 +278,54 @@ function tori(k: YardKit, x: LooksExtra): void {
     // a low ramp alongside the first planter (decorative, the bench edge stays sit-able)
     if (i === 0) {
       const a = Math.atan2(p[0][1] - p[1][1], p[0][0] - p[1][0]);
-      const L = 6, w = 1.5, rx = px + Math.cos(a + Math.PI / 2) * (rad + 1.2), rz = pz + Math.sin(a + Math.PI / 2) * (rad + 1.2);
+      const L = 6,
+        w = 1.5,
+        rx = px + Math.cos(a + Math.PI / 2) * (rad + 1.2),
+        rz = pz + Math.sin(a + Math.PI / 2) * (rad + 1.2);
       if (clear(rx, rz, 1)) {
         const wedge = new THREE.BufferGeometry();
-        const P = [[-w / 2, 0, -L / 2], [w / 2, 0, -L / 2], [w / 2, 0.32, L / 2], [-w / 2, 0.32, L / 2], [-w / 2, 0, L / 2], [w / 2, 0, L / 2]];
+        const P = [
+          [-w / 2, 0, -L / 2],
+          [w / 2, 0, -L / 2],
+          [w / 2, 0.32, L / 2],
+          [-w / 2, 0.32, L / 2],
+          [-w / 2, 0, L / 2],
+          [w / 2, 0, L / 2],
+        ];
         const idx = [0, 2, 1, 0, 3, 2, 3, 4, 2, 2, 4, 5, 0, 4, 3, 1, 2, 5];
-        wedge.setAttribute("position", new THREE.Float32BufferAttribute(idx.flatMap((q) => P[q]), 3));
+        wedge.setAttribute(
+          "position",
+          new THREE.Float32BufferAttribute(
+            idx.flatMap((q) => P[q]),
+            3,
+          ),
+        );
         wedge.computeVertexNormals();
-        k.put(new Proto([{ geo: wedge, color: SNOW }, { geo: box(0.08, 0.95, L, w / 2 + 0.05, 0.47, 0), color: GREY }]), rx, rz, a, { layer: "far" });
+        k.put(
+          new Proto([
+            { geo: wedge, color: SNOW },
+            { geo: box(0.08, 0.95, L, w / 2 + 0.05, 0.47, 0), color: GREY },
+          ]),
+          rx,
+          rz,
+          a,
+          { layer: "far" },
+        );
       }
     }
   });
   // ---- wing lamps, bins, heater post round the square
   const ring = (rad: number, n: number, fn: (px: number, pz: number) => boolean) => {
     for (let j = 0, done = 0; j < 24 && done < n; j++) {
-      const a = r() * Math.PI * 2, rr = rad * (0.6 + r() * 0.5);
-      const px = cx + Math.cos(a) * rr, pz = cz + Math.sin(a) * rr;
+      const a = r() * Math.PI * 2,
+        rr = rad * (0.6 + r() * 0.5);
+      const px = cx + Math.cos(a) * rr,
+        pz = cz + Math.sin(a) * rr;
       if (!clear(px, pz, 0.6)) continue;
-      if (fn(px, pz)) { done++; k.occ.add(px, pz, 1); }
+      if (fn(px, pz)) {
+        done++;
+        k.occ.add(px, pz, 1);
+      }
     }
   };
   const wl = wingLampProto();
@@ -257,9 +338,22 @@ function tori(k: YardKit, x: LooksExtra): void {
     x.lights.push({ x: px, y: k.hf.heightAt(px, pz) + 6, z: pz, color: C("#ffe7c0"), intensity: 60, distance: 20 });
     return true;
   });
-  ring(12, 2, (px, pz) => { k.put(k.P.bin, px, pz, r() * 6.28); k.q.addCircle(px, pz, 0.3); return true; });
+  ring(12, 2, (px, pz) => {
+    k.put(k.P.bin, px, pz, r() * 6.28);
+    k.q.addCircle(px, pz, 0.3);
+    return true;
+  });
   ring(10, 1, (px, pz) => {
-    k.put(new Proto([{ geo: box(0.3, 3.6, 0.3, 0, 1.8, 0), color: BLACK }, { geo: box(0.5, 0.3, 0.5, 0, 3.7, 0), color: BLACK }, { geo: box(0.52, 0.1, 0.52, 0, 3.9, 0), color: SNOW }]), px, pz, r() * 3);
+    k.put(
+      new Proto([
+        { geo: box(0.3, 3.6, 0.3, 0, 1.8, 0), color: BLACK },
+        { geo: box(0.5, 0.3, 0.5, 0, 3.7, 0), color: BLACK },
+        { geo: box(0.52, 0.1, 0.52, 0, 3.9, 0), color: SNOW },
+      ]),
+      px,
+      pz,
+      r() * 3,
+    );
     k.q.addCircle(px, pz, 0.25);
     return true;
   });
@@ -281,20 +375,34 @@ function pavingMesh(poly: Pt[], hf: { heightAt(x: number, z: number): number }):
       const worn = Math.sin(xx * 0.031 + y * 0.017) + Math.sin(xx * 0.011 - y * 0.027) + rr() * 0.9;
       if (worn < 0.6) continue;
       const t = Math.min(1, (worn - 0.6) / 1.2);
-      g.fillStyle = `rgba(${130 + rr() * 25 | 0},${132 + rr() * 25 | 0},${136 + rr() * 25 | 0},${0.35 + t * 0.5})`;
+      g.fillStyle = `rgba(${(130 + rr() * 25) | 0},${(132 + rr() * 25) | 0},${(136 + rr() * 25) | 0},${0.35 + t * 0.5})`;
       g.fillRect(xx + 0.6, y + 0.6, 11.6, 5.2);
     }
   const tex = new THREE.CanvasTexture(cv);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  const pos: number[] = [], uv: number[] = [];
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-  for (const [px, pz] of poly) { x0 = Math.min(x0, px); x1 = Math.max(x1, px); z0 = Math.min(z0, pz); z1 = Math.max(z1, pz); }
+  const pos: number[] = [],
+    uv: number[] = [];
+  let x0 = Infinity,
+    x1 = -Infinity,
+    z0 = Infinity,
+    z1 = -Infinity;
+  for (const [px, pz] of poly) {
+    x0 = Math.min(x0, px);
+    x1 = Math.max(x1, px);
+    z0 = Math.min(z0, pz);
+    z1 = Math.max(z1, pz);
+  }
   const S = 1.5;
   for (let z = z0; z < z1; z += S)
     for (let xx = x0; xx < x1; xx += S) {
       if (!pointInPolygon(xx + S / 2, z + S / 2, poly)) continue;
-      const q = [[xx, z], [xx + S, z], [xx + S, z + S], [xx, z + S]];
+      const q = [
+        [xx, z],
+        [xx + S, z],
+        [xx + S, z + S],
+        [xx, z + S],
+      ];
       for (const j of [0, 2, 1, 0, 3, 2]) {
         const [px, pz] = q[j];
         pos.push(px, hf.heightAt(px, pz) + 0.09, pz);
@@ -321,16 +429,22 @@ function core(k: YardKit, x: LooksExtra): void {
   const lan = lanternProto();
   const doorNear = (px: number, pz: number, d: number) => k.doors.some((q) => Math.hypot(q.x - px, q.z - pz) < d);
   // lanterns: every ~16 m along the core lanes, alternating sides
-  let n = 0, side = 1;
+  let n = 0,
+    side = 1;
   for (let i = 0; i < s.length; i += 5) {
-    const ax = s[i], az = s[i + 1], bx = s[i + 2], bz = s[i + 3];
+    const ax = s[i],
+      az = s[i + 1],
+      bx = s[i + 2],
+      bz = s[i + 3];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 4) continue;
-    const ux = (bx - ax) / len, uz = (bz - az) / len;
+    const ux = (bx - ax) / len,
+      uz = (bz - az) / len;
     for (let t = 6; t < len - 2; t += 16) {
       side = -side;
       for (const off of [3.2, 2.6, 4.0]) {
-        const px = ax + ux * t - uz * off * side, pz = az + uz * t + ux * off * side;
+        const px = ax + ux * t - uz * off * side,
+          pz = az + uz * t + ux * off * side;
         if (k.q.nearBuilding(px, pz, 0.7) || k.occ.hit(px, pz, 0.5) || k.q.obstacleNear(px, pz, 0.4) || doorNear(px, pz, 2.5)) continue;
         k.put(lan.body, px, pz, 0);
         k.put(lan.glow, px, pz, 0, { layer: "glow" });
@@ -349,24 +463,44 @@ function core(k: YardKit, x: LooksExtra): void {
   for (const d of k.doors) {
     if (!d.venue || cs.dist(d.x, d.z) > 7.5) continue;
     const h = hashStr(d.venue.id, 3);
-    const ax = -d.nz, az = d.nx; // along the wall
+    const ax = -d.nz,
+      az = d.nx; // along the wall
     const tryPut = (along: number, out: number, rad: number, fn: (px: number, pz: number, yaw: number) => void) => {
       for (const sgn of [1, -1]) {
-        const px = d.x + ax * along * sgn + d.nx * out, pz = d.z + az * along * sgn + d.nz * out;
-        if (k.q.nearBuilding(px, pz, rad * 0.5) || k.occ.hit(px, pz, rad) || k.q.obstacleNear(px, pz, rad) || k.q.isOnRoad(px, pz) && !k.q.isOnPath(px, pz)) continue;
+        const px = d.x + ax * along * sgn + d.nx * out,
+          pz = d.z + az * along * sgn + d.nz * out;
+        if (k.q.nearBuilding(px, pz, rad * 0.5) || k.occ.hit(px, pz, rad) || k.q.obstacleNear(px, pz, rad) || (k.q.isOnRoad(px, pz) && !k.q.isOnPath(px, pz)))
+          continue;
         fn(px, pz, Math.atan2(d.nx, d.nz));
         k.occ.add(px, pz, rad);
         return;
       }
     };
-    tryPut(1.6, 1.4, 0.5, (px, pz, yaw) => { k.put(aFrameProto(r), px, pz, yaw + Math.PI / 2); k.q.addCircle(px, pz, 0.3, 0.95); });
-    if (h % 3 === 0) tryPut(3.4, 0.55, 0.9, (px, pz, yaw) => { k.put(k.P.skiRack[h % k.P.skiRack.length], px, pz, yaw); k.takeRack(); k.q.addBox(px, pz, 0.9, 0.25, yaw, 1.1); });
-    if (h % 4 === 1) tryPut(3.5, 2.6, 1.3, (px, pz, yaw) => { k.put(picnicProto(), px, pz, yaw + Math.PI / 2); k.q.addBox(px, pz, 0.9, 0.9, yaw + Math.PI / 2, 0.8); });
-    if (h % 4 === 2) tryPut(2.8, 0.45, 0.8, (px, pz, yaw) => { k.put(fatBikeProto(["#c2362c", "#2f6fa8", "#e0a020", "#2b2b2b"][h % 4]), px, pz, yaw + Math.PI / 2); k.q.addBox(px, pz, 0.8, 0.2, yaw + Math.PI / 2, 1.0); });
+    tryPut(1.6, 1.4, 0.5, (px, pz, yaw) => {
+      k.put(aFrameProto(r), px, pz, yaw + Math.PI / 2);
+      k.q.addCircle(px, pz, 0.3, 0.95);
+    });
+    if (h % 3 === 0)
+      tryPut(3.4, 0.55, 0.9, (px, pz, yaw) => {
+        k.put(k.P.skiRack[h % k.P.skiRack.length], px, pz, yaw);
+        k.takeRack();
+        k.q.addBox(px, pz, 0.9, 0.25, yaw, 1.1);
+      });
+    if (h % 4 === 1)
+      tryPut(3.5, 2.6, 1.3, (px, pz, yaw) => {
+        k.put(picnicProto(), px, pz, yaw + Math.PI / 2);
+        k.q.addBox(px, pz, 0.9, 0.9, yaw + Math.PI / 2, 0.8);
+      });
+    if (h % 4 === 2)
+      tryPut(2.8, 0.45, 0.8, (px, pz, yaw) => {
+        k.put(fatBikeProto(["#c2362c", "#2f6fa8", "#e0a020", "#2b2b2b"][h % 4]), px, pz, yaw + Math.PI / 2);
+        k.q.addBox(px, pz, 0.8, 0.2, yaw + Math.PI / 2, 1.0);
+      });
     // a light string from above this door across the street to the facade opposite
     if (strings < 24) {
       for (let t = 4; t <= 16; t += 0.5) {
-        const px = d.x + d.nx * t, pz = d.z + d.nz * t;
+        const px = d.x + d.nx * t,
+          pz = d.z + d.nz * t;
         if (!k.q.nearBuilding(px, pz, 0.15)) continue;
         if (t > 5) {
           const y = d.y + 5.0;

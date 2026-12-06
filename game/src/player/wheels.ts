@@ -61,7 +61,8 @@ export interface WheelsOptions {
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"]);
 const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
-export interface EquipSlot extends WheelSlot { // (loot) exported for equipExtras
+export interface EquipSlot extends WheelSlot {
+  // (loot) exported for equipExtras
   run?: () => void;
   /** (wheelkeys) which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
   group?: string;
@@ -162,10 +163,13 @@ export class Wheels {
     const w = this.wheel();
     if (w) {
       const op = this.open!;
-      if ((code === "Escape" || code === "Backspace") && op.grp) this.back(); // (wheelkeys) a group: back to the groups
+      if ((code === "Escape" || code === "Backspace") && op.grp)
+        this.back(); // (wheelkeys) a group: back to the groups
       else if (code === "Escape") this.close(false);
-      else if (w.digit(code) >= 0) this.close(true); // (wheelkeys) a group drills in (stays open), an entry is used
-      else if ((code === "Enter" || code === "NumpadEnter" || (code === op.key && !op.held && !e.repeat)) && op.grp) { // (wheelkeys) I again / Enter
+      else if (w.digit(code) >= 0)
+        this.close(true); // (wheelkeys) a group drills in (stays open), an entry is used
+      else if ((code === "Enter" || code === "NumpadEnter" || (code === op.key && !op.held && !e.repeat)) && op.grp) {
+        // (wheelkeys) I again / Enter
         op.held = code === op.key;
         if (w.selected >= 0) this.close(true);
         else if (!this.repeatLast()) this.close(false);
@@ -173,9 +177,9 @@ export class Wheels {
       return true; // the wheel eats every key while open (number keys never leak)
     }
     const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
-    if (code === "KeyY") return this.openWheel("emote", code), true;
-    if (code === "Tab") return this.openWheel(shift ? "equip" : "emote", code), true; // old alias
-    if (code === "KeyI") return this.openWheel("equip", code), true;
+    if (code === "KeyY") return (this.openWheel("emote", code), true);
+    if (code === "Tab") return (this.openWheel(shift ? "equip" : "emote", code), true); // old alias
+    if (code === "KeyI") return (this.openWheel("equip", code), true);
     if (this.hotkey(code)) return true;
     if (this.cur && MOVE_KEYS.has(code)) this.stop();
     return false;
@@ -225,7 +229,13 @@ export class Wheels {
   // ------------------------------------------------------------------ (wheelkeys) grouped wheels
 
   private emoteEntries(s: SimState): EquipSlot[] {
-    const out: EquipSlot[] = EMOTES.map((d) => ({ icon: d.icon, label: d.name, sub: d.dur ? undefined : "until you move", group: "emote", run: () => this.start(d.id) }));
+    const out: EquipSlot[] = EMOTES.map((d) => ({
+      icon: d.icon,
+      label: d.name,
+      sub: d.dur ? undefined : "until you move",
+      group: "emote",
+      run: () => this.start(d.id),
+    }));
     for (const x of this.emoteExtras) out.push({ ...x.slot(s), group: "more", run: x.run });
     return out;
   }
@@ -265,7 +275,9 @@ export class Wheels {
   private topHint(): string {
     const op = this.open!;
     const n = this.shown.length;
-    return op.nodes ? `${keysHint(n)} · a group, then the thing` : `release ${op.key === "KeyI" ? "I" : op.key === "KeyY" ? "Y" : ""} · ${keysHint(n)} · click`.replace("  ", " ");
+    return op.nodes
+      ? `${keysHint(n)} · a group, then the thing`
+      : `release ${op.key === "KeyI" ? "I" : op.key === "KeyY" ? "Y" : ""} · ${keysHint(n)} · click`.replace("  ", " ");
   }
 
   private drill(id: string): void {
@@ -406,10 +418,13 @@ export class Wheels {
     const n = this.o.npcs.nearestTalkable(p.x, p.z, p.yaw, 9);
     if (!n || Math.random() < 0.25) return;
     const b = n.body;
-    window.setTimeout(() => {
-      const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
-      this.o.npcs.bubbles.say(pick(lines), pos, { who: n.label, seconds: 2.4, small: true, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
-    }, 600 + Math.random() * 500);
+    window.setTimeout(
+      () => {
+        const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
+        this.o.npcs.bubbles.say(pick(lines), pos, { who: n.label, seconds: 2.4, small: true, follow: () => pos.set(b.x, b.y + b.h + 0.25, b.z) });
+      },
+      600 + Math.random() * 500,
+    );
   }
 
   /** Every frame, before avatar.update(). */
@@ -482,7 +497,7 @@ export class Wheels {
       i = g.items[i - 1] ?? -1;
     } else if (pg.nodes) {
       const n = pg.nodes[i];
-      if (n?.kind === "group") return (pg.next = n.id), true;
+      if (n?.kind === "group") return ((pg.next = n.id), true);
       i = n ? n.item : -1;
     }
     const sl = pg.entries[i];
@@ -535,38 +550,69 @@ export class Wheels {
 
     const drink: EquipSlot = hand
       ? hand.sips > 0
-        ? { icon: "🍺", label: `Sip ${drinkName(hand.item)}`, sub: `${hand.sips}/${hand.total} sips`, disabled: busy, run: push({ type: "carry", cmd: { a: "use" } }) }
+        ? {
+            icon: "🍺",
+            label: `Sip ${drinkName(hand.item)}`,
+            sub: `${hand.sips}/${hand.total} sips`,
+            disabled: busy,
+            run: push({ type: "carry", cmd: { a: "use" } }),
+          }
         : { icon: "🥛", label: "Empty glass", sub: "put it down", disabled: busy, run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
       : { icon: "🍺", label: "No drink", sub: "bars sell drinks to go", disabled: true };
 
     const cig: EquipSlot = smoke
       ? { icon: "🚬", label: "Take a drag", sub: `${smoke.drags} left`, disabled: busy, run: push({ type: "carry", cmd: { a: "use", smoke: true } }) }
       : cigs > 0
-        ? { icon: "🚬", label: "Light up", sub: inside ? "…indoors? bold." : `${cigs} in the pack`, disabled: busy, run: push({ type: "carry", cmd: { a: "use", smoke: true } }) }
+        ? {
+            icon: "🚬",
+            label: "Light up",
+            sub: inside ? "…indoors? bold." : `${cigs} in the pack`,
+            disabled: busy,
+            run: push({ type: "carry", cmd: { a: "use", smoke: true } }),
+          }
         : { icon: "🚬", label: "No smokes", sub: "the shop sells them", disabled: true };
 
-    let weapon: EquipSlot = wp && wdef
-      ? wdef.throwable && (walk || ski)
-        ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
-        : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
-      : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
+    let weapon: EquipSlot =
+      wp && wdef
+        ? wdef.throwable && (walk || ski)
+          ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
+          : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
+        : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
     // (touch2) touch: an empty weapon slot scoops a snowball (the E button stays quiet about snow, src/player/crime.ts)
     const scoop = TOUCH && !wp ? actionById("crime:snowball") : null;
-    if (scoop && scoop.label(s) !== null) weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => void scoop.run(o.getState(), o.commands) };
+    if (scoop && scoop.label(s) !== null)
+      weapon = { icon: "", label: "Snowball", sub: "scoop one up", disabled: busy, run: () => void scoop.run(o.getState(), o.commands) };
     // (guns) src/player/guns.ts: draw an owned gun (the next one if one is drawn), or sling the only one
     const guns = ownedGuns(s);
     if (guns.length && (!wp || isGun(wp.id))) {
       const cur = wp && isGun(wp.id) ? guns.indexOf(wp.id) : -1;
       const next = guns[(cur + 1) % guns.length];
       const rounds = (id: typeof next) => `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
-      if (cur >= 0 && guns.length === 1) weapon = { icon: "🎯", label: `Sling the ${WEAPONS[next].name.toLowerCase()}`, sub: rounds(next), run: push({ type: "crime", cmd: { a: "gun", op: "holster", w: next } }) };
+      if (cur >= 0 && guns.length === 1)
+        weapon = {
+          icon: "🎯",
+          label: `Sling the ${WEAPONS[next].name.toLowerCase()}`,
+          sub: rounds(next),
+          run: push({ type: "crime", cmd: { a: "gun", op: "holster", w: next } }),
+        };
       else if (!(walk || ski)) weapon = { icon: "🎯", label: WEAPONS[next].name, sub: inside ? "not indoors" : "not now", disabled: true };
-      else weapon = { icon: "🎯", label: `${cur >= 0 ? "Swap to" : "Draw"} the ${WEAPONS[next].name.toLowerCase()}`, sub: `${rounds(next)} · RMB aim`, run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }) };
+      else
+        weapon = {
+          icon: "🎯",
+          label: `${cur >= 0 ? "Swap to" : "Draw"} the ${WEAPONS[next].name.toLowerCase()}`,
+          sub: `${rounds(next)} · RMB aim`,
+          run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }),
+        };
     }
 
     const handsFull = !!(wp || hand || smoke);
     const free: EquipSlot = handsFull
-      ? { icon: "🖐️", label: "Hands free", sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out", run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }) }
+      ? {
+          icon: "🖐️",
+          label: "Hands free",
+          sub: wp ? "put the weapon down" : hand ? "put the drink down" : "stub it out",
+          run: wp ? push({ type: "crime", cmd: { a: "drop" } }) : push({ type: "carry", cmd: { a: "drop", put: true } }),
+        }
       : { icon: "🖐️", label: "Hands free", sub: "already empty", disabled: true };
 
     const phone: EquipSlot = { icon: "📱", label: "Phone", sub: "taxi · friends · selfie · map", run: () => (o.openPhone ? o.openPhone() : o.toggleMap(true)) };
@@ -585,13 +631,13 @@ export class Wheels {
         ? { icon: "⛷️", label: "Pick up skis", sub: "right here", run: push({ type: "carry", cmd: { a: "drop" } }) }
         : stash && stash.type === "skiHire" && stash.a === "stash"
           ? { icon: "⛷️", label: stash.rack ? "Skis in the rack" : "Skis in the snow", sub: "stash them", run: push(stash) }
-        : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
-          ? { icon: "⛷️", label: "Skis in the snow", sub: "not here (road / indoors)", disabled: true }
-          : walk && hasSkis
-          ? handsFull
-            ? { icon: "⛷️", label: "Skis in the snow", sub: "hands full", disabled: true }
-            : { icon: "⛷️", label: "Skis in the snow", sub: "put them down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
-          : { icon: "⛷️", label: "Skis in the snow", sub: hasSkis ? "not now" : "no skis", disabled: true };
+          : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
+            ? { icon: "⛷️", label: "Skis in the snow", sub: "not here (road / indoors)", disabled: true }
+            : walk && hasSkis
+              ? handsFull
+                ? { icon: "⛷️", label: "Skis in the snow", sub: "hands full", disabled: true }
+                : { icon: "⛷️", label: "Skis in the snow", sub: "put them down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
+              : { icon: "⛷️", label: "Skis in the snow", sub: hasSkis ? "not now" : "no skis", disabled: true };
 
     const skis: EquipSlot = ski
       ? p.butt
@@ -605,7 +651,12 @@ export class Wheels {
     // (skistash) put your own pair away (owned, not on the shoulder; Q still puts them on) / carry them again
     const away = skisAwayPref(s);
     const skisAway: EquipSlot = canPutAway(s)
-      ? { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: away ? "back on your shoulder" : "Q still puts them on", run: push({ type: "skiHire", a: "away", on: !away }) }
+      ? {
+          icon: "🎒",
+          label: away ? "Carry skis" : "Put skis away",
+          sub: away ? "back on your shoulder" : "Q still puts them on",
+          run: push({ type: "skiHire", a: "away", on: !away }),
+        }
       : { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: s.drive?.skis ? "not the borrowed pair" : "no skis", disabled: true };
 
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)

@@ -93,8 +93,34 @@ const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 
 export function newHuskyRun(path: TPath): HuskyRun {
   const r: HuskyRun = {
-    phase: "ready", s: 0, v: 0, u: 0, uv: 0, lean: 0, brake: 1, roll: 0, t: 0, stam: 100, hype: 1, tired: false, pull: 0,
-    running: false, kickPh: -1, over: 0, runOver: 0, stall: 0, offT: 0, stopS: 0, falls: 0, why: null, time: 0, x: 0, z: 0, yaw: 0, grade: 0, ev: [],
+    phase: "ready",
+    s: 0,
+    v: 0,
+    u: 0,
+    uv: 0,
+    lean: 0,
+    brake: 1,
+    roll: 0,
+    t: 0,
+    stam: 100,
+    hype: 1,
+    tired: false,
+    pull: 0,
+    running: false,
+    kickPh: -1,
+    over: 0,
+    runOver: 0,
+    stall: 0,
+    offT: 0,
+    stopS: 0,
+    falls: 0,
+    why: null,
+    time: 0,
+    x: 0,
+    z: 0,
+    yaw: 0,
+    grade: 0,
+    ev: [],
   };
   place(r, path);
   return r;
@@ -106,7 +132,8 @@ function place(r: HuskyRun, path: TPath): void {
   r.z = P.z + P.tx * r.u;
   // the sled points a little along its sideways drift
   const k = r.v > 0.5 ? clamp(r.uv / Math.max(2, r.v), -0.35, 0.35) : 0;
-  const tx = P.tx - P.tz * k, tz = P.tz + P.tx * k;
+  const tx = P.tx - P.tz * k,
+    tz = P.tz + P.tx * k;
   r.yaw = Math.atan2(-tx, -tz);
 }
 

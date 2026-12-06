@@ -32,7 +32,8 @@ export const BUMP_LAG_M = 2.5;
 export const BUMP_LEAD_MAX_M = 6;
 
 const SKI = MODES.indexOf("ski");
-const int = (d: QuestData, i: number, lo: number, hi: number) => typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
+const int = (d: QuestData, i: number, lo: number, hi: number) =>
+  typeof d[i] === "number" && Number.isInteger(d[i]) && (d[i] as number) >= lo && (d[i] as number) <= hi;
 
 /** Riding a sled of one's own (not carrying it, not sitting behind someone), outdoors. */
 export function onSled(mode: number | string, flags: number, vcol: number, interior: string): boolean {
@@ -48,7 +49,8 @@ export function onSled(mode: number | string, flags: number, vcol: number, inter
  */
 export function pushedAway(px: number, pz: number, sx: number, sz: number, yaw: number, ahead: number, near: number, jx: number, jz: number): boolean {
   if (Math.hypot(px - sx, pz - sz) < near || (px - sx) * jx + (pz - sz) * jz > 0) return true;
-  const ex = sx - Math.sin(yaw) * ahead, ez = sz - Math.cos(yaw) * ahead;
+  const ex = sx - Math.sin(yaw) * ahead,
+    ez = sz - Math.cos(yaw) * ahead;
   return (px - ex) * jx + (pz - ez) * jz > 0;
 }
 
@@ -60,16 +62,25 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
  * Collision Detection 5.1.9). A segment may be a single point.
  */
 export function segGap(a0x: number, a0z: number, a1x: number, a1z: number, b0x: number, b0z: number, b1x: number, b1z: number): number {
-  const d1x = a1x - a0x, d1z = a1z - a0z, d2x = b1x - b0x, d2z = b1z - b0z, rx = a0x - b0x, rz = a0z - b0z;
-  const a = d1x * d1x + d1z * d1z, e = d2x * d2x + d2z * d2z, f = d2x * rx + d2z * rz;
-  let u = 0, v = 0;
+  const d1x = a1x - a0x,
+    d1z = a1z - a0z,
+    d2x = b1x - b0x,
+    d2z = b1z - b0z,
+    rx = a0x - b0x,
+    rz = a0z - b0z;
+  const a = d1x * d1x + d1z * d1z,
+    e = d2x * d2x + d2z * d2z,
+    f = d2x * rx + d2z * rz;
+  let u = 0,
+    v = 0;
   if (a > 1e-12 || e > 1e-12) {
     if (a <= 1e-12) v = clamp01(f / e);
     else {
       const c = d1x * rx + d1z * rz;
       if (e <= 1e-12) u = clamp01(-c / a);
       else {
-        const b = d1x * d2x + d1z * d2z, den = a * e - b * b;
+        const b = d1x * d2x + d1z * d2z,
+          den = a * e - b * b;
         u = den > 1e-12 ? clamp01((b * f - c * e) / den) : 0;
         v = (b * u + f) / e;
         if (v < 0) (v = 0), (u = clamp01(-c / a));
@@ -110,7 +121,18 @@ export const VEL_MIN = 0.5;
  * Server check of a "sled" quest message: both on sleds, next to each other, a bounded push, not too often. (sMx, sMz)
  * and (tMx, tMz) are the sender's and the target's last moves between two of their states (cm), 0 when not known.
  */
-export function validSledBump(op: string, d: QuestData, sender: number, s: WireState | null, t: WireState | null, sinceMs: number, sMx = 0, sMz = 0, tMx = 0, tMz = 0): boolean {
+export function validSledBump(
+  op: string,
+  d: QuestData,
+  sender: number,
+  s: WireState | null,
+  t: WireState | null,
+  sinceMs: number,
+  sMx = 0,
+  sMz = 0,
+  tMx = 0,
+  tMz = 0,
+): boolean {
   if (op !== "mark" || d.length !== 3 || !int(d, 0, 1, 1e7) || d[0] === sender) return false;
   const lim = BUMP_MAX * 100;
   if (!int(d, 1, -lim, lim) || !int(d, 2, -lim, lim) || Math.hypot(d[1] as number, d[2] as number) > lim) return false;
@@ -155,12 +177,16 @@ export function bumpPush(
   const w = sledFromWire(from.vcol)!;
   const d = Math.max(0, delayMs) / 1000;
   const ahead = Math.min(BUMP_LEAD_MAX_M, Math.abs(from.speed) * d) || 0;
-  const mv = Math.hypot(myVx, myVz), back = Math.min(BUMP_LEAD_MAX_M, mv * d) || 0, k0 = mv > 1e-6 ? back / mv : 0;
+  const mv = Math.hypot(myVx, myVz),
+    back = Math.min(BUMP_LEAD_MAX_M, mv * d) || 0,
+    k0 = mv > 1e-6 ? back / mv : 0;
   travelDir(fromVx, fromVz, VEL_MIN, from.yaw);
   const gap = segGap(from.x, from.z, from.x + DIR[0] * ahead, from.z + DIR[1] * ahead, px, pz, px - myVx * k0, pz - myVz * k0);
   if (!(gap <= SLED_R[myKind] + SLED_R[w.kind] + BUMP_LAG_M)) return null;
   if (!pushedAway(SEG[2], SEG[3], SEG[0], SEG[1], 0, 0, 0.3, dvxCm, dvzCm)) return null;
-  const dvx = dvxCm / 100, dvz = dvzCm / 100, v = Math.hypot(dvx, dvz);
+  const dvx = dvxCm / 100,
+    dvz = dvzCm / 100,
+    v = Math.hypot(dvx, dvz);
   const k = v > BUMP_MAX ? BUMP_MAX / v : 1;
   return { dvx: dvx * k, dvz: dvz * k };
 }

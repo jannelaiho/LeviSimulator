@@ -56,7 +56,12 @@ export class LootNet {
   private recv(from: number, op: string, d: number[]): void {
     const [day, room] = d;
     if (op === "prog") return this.onEvent?.(from, d[0], d.slice(1));
-    if (op === "mark") this.onTaken?.(day, room, d.slice(2).filter((i) => i >= 0 && i < 512));
+    if (op === "mark")
+      this.onTaken?.(
+        day,
+        room,
+        d.slice(2).filter((i) => i >= 0 && i < 512),
+      );
     else if (op === "roster") {
       const idx: number[] = [];
       for (let j = 0; j < MASKS; j++) {
@@ -97,7 +102,7 @@ export class LootNet {
     let any = false;
     for (const i of idx) {
       if (i < 0 || i >= ROSTER_SPOTS) continue;
-      m[Math.floor(i / BITS)] |= 1 << i % BITS;
+      m[Math.floor(i / BITS)] |= 1 << (i % BITS);
       any = true;
     }
     if (any) this.push("roster", [day, room, ...m]);

@@ -6,7 +6,14 @@ import { wx, WX_NAMES } from "./runtime";
 import type { SeasonId } from "../season/calendar";
 
 export interface WxReport {
-  event: null | { kind: "blizzard" | "cold" | "bluebird" | "powder"; name: string; phase: "warning" | "on" | "easing" | "powder"; k: number; startMin: number; endMin: number };
+  event: null | {
+    kind: "blizzard" | "cold" | "bluebird" | "powder";
+    name: string;
+    phase: "warning" | "on" | "easing" | "powder";
+    k: number;
+    startMin: number;
+    endMin: number;
+  };
   tempC: number;
   windMs: number;
   today: string;
@@ -20,7 +27,10 @@ export function wxReport(): WxReport {
   const ev = wx.ev;
   const kind = wx.kind ?? (wx.phase === "warning" && ev ? ev.kind : null);
   return {
-    event: ev && kind && wx.phase ? { kind, name: WX_NAMES[kind], phase: wx.phase, k: wx.k, startMin: ev.start, endMin: kind === "powder" ? ev.powderEnd : ev.end } : null,
+    event:
+      ev && kind && wx.phase
+        ? { kind, name: WX_NAMES[kind], phase: wx.phase, k: wx.k, startMin: ev.start, endMin: kind === "powder" ? ev.powderEnd : ev.end }
+        : null,
     tempC: Math.round(wx.tempC),
     windMs: Math.round(wx.windMs * 10) / 10,
     today: wx.today,

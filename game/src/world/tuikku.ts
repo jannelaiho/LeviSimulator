@@ -36,7 +36,12 @@ export function tuikkuSink(id: string, half: number): { walls: Builder; roofs: B
 
 // ------------------------------------------------------------------ geometry accumulator
 type V3 = [number, number, number];
-const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
+const _m = new THREE.Matrix4(),
+  _n = new THREE.Matrix3(),
+  _v = new THREE.Vector3(),
+  _q = new THREE.Quaternion(),
+  _s = new THREE.Vector3(),
+  _p = new THREE.Vector3();
 const _c = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 const UNIT_BOX = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed();
@@ -65,23 +70,36 @@ class G {
   /** quad a-b-c-d counter-clockwise seen from the front; uv = 8 numbers (a, b, c, d) */
   quad(a: V3, b: V3, c: V3, d: V3, color: THREE.ColorRepresentation, uv?: number[]): void {
     const col = _c.set(color);
-    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(_p.set(d[0] - a[0], d[1] - a[1], d[2] - a[2])).normalize();
+    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+      .cross(_p.set(d[0] - a[0], d[1] - a[1], d[2] - a[2]))
+      .normalize();
     const u = uv ?? [0, 0, 0, 0, 0, 0, 0, 0];
-    this.v(a, _v, col, u[0], u[1]); this.v(b, _v, col, u[2], u[3]); this.v(c, _v, col, u[4], u[5]);
-    this.v(a, _v, col, u[0], u[1]); this.v(c, _v, col, u[4], u[5]); this.v(d, _v, col, u[6], u[7]);
+    this.v(a, _v, col, u[0], u[1]);
+    this.v(b, _v, col, u[2], u[3]);
+    this.v(c, _v, col, u[4], u[5]);
+    this.v(a, _v, col, u[0], u[1]);
+    this.v(c, _v, col, u[4], u[5]);
+    this.v(d, _v, col, u[6], u[7]);
   }
   tri(a: V3, b: V3, c: V3, color: THREE.ColorRepresentation): void {
     const col = _c.set(color);
-    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(_p.set(c[0] - a[0], c[1] - a[1], c[2] - a[2])).normalize();
-    this.v(a, _v, col); this.v(b, _v, col); this.v(c, _v, col);
+    _v.set(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+      .cross(_p.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]))
+      .normalize();
+    this.v(a, _v, col);
+    this.v(b, _v, col);
+    this.v(c, _v, col);
   }
   geo(g: THREE.BufferGeometry, m: THREE.Matrix4, color: THREE.ColorRepresentation): void {
     const col = _c.set(color);
     _n.getNormalMatrix(m);
-    const pa = g.getAttribute("position"), na = g.getAttribute("normal");
+    const pa = g.getAttribute("position"),
+      na = g.getAttribute("normal");
     const e = m.elements;
     for (let i = 0; i < pa.count; i++) {
-      const x = pa.getX(i), y = pa.getY(i), z = pa.getZ(i);
+      const x = pa.getX(i),
+        y = pa.getY(i),
+        z = pa.getZ(i);
       this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
       _v.set(na.getX(i), na.getY(i), na.getZ(i)).applyMatrix3(_n).normalize();
       this.nor.push(_v.x, _v.y, _v.z);
@@ -103,7 +121,9 @@ class G {
   }
   /** a thin box between two points (rails, stringers), w across, t thick */
   beam(a: V3, b: V3, w: number, t: number, color: THREE.ColorRepresentation): void {
-    const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    const dx = b[0] - a[0],
+      dy = b[1] - a[1],
+      dz = b[2] - a[2];
     const len = Math.hypot(dx, dy, dz);
     _v.set(dx, dy, dz).normalize();
     _q.setFromUnitVectors(UP, _v);
@@ -137,7 +157,7 @@ function texOf(c: HTMLCanvasElement, repeat = true): THREE.CanvasTexture {
 }
 function lcg(seed: number): () => number {
   let s = seed >>> 0 || 1;
-  return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 /** rough fieldstone masonry: rounded grey / brown-grey stones in dark mortar (one tile = 1.6 m) */
 function stoneTexture(): THREE.CanvasTexture {
@@ -150,21 +170,25 @@ function stoneTexture(): THREE.CanvasTexture {
     let x = -r() * 20;
     const y = row * 29 + 4;
     while (x < 270) {
-      const w = 22 + r() * 30, h = 20 + r() * 9;
-      for (const ox of [0, 256, -256]) for (const oy of [0, 256, -256]) {
-        g.fillStyle = greys[Math.floor(r() * greys.length) % greys.length];
-        g.beginPath();
-        g.ellipse(x + w / 2 + ox, y + h / 2 + oy + (r() - 0.5) * 4, w / 2, h / 2, (r() - 0.5) * 0.4, 0, Math.PI * 2);
-        g.fill();
-      }
+      const w = 22 + r() * 30,
+        h = 20 + r() * 9;
+      for (const ox of [0, 256, -256])
+        for (const oy of [0, 256, -256]) {
+          g.fillStyle = greys[Math.floor(r() * greys.length) % greys.length];
+          g.beginPath();
+          g.ellipse(x + w / 2 + ox, y + h / 2 + oy + (r() - 0.5) * 4, w / 2, h / 2, (r() - 0.5) * 0.4, 0, Math.PI * 2);
+          g.fill();
+        }
       x += w + 2 + r() * 3;
     }
   }
   // light from above: a soft highlight on every stone's top, shade below
-  const img = g.getImageData(0, 0, 256, 256), d = img.data;
+  const img = g.getImageData(0, 0, 256, 256),
+    d = img.data;
   for (let y = 255; y > 0; y--)
     for (let x = 0; x < 256; x++) {
-      const i = (y * 256 + x) * 4, j = ((y - 1) * 256 + x) * 4;
+      const i = (y * 256 + x) * 4,
+        j = ((y - 1) * 256 + x) * 4;
       const dl = d[i] - d[j];
       if (dl > 30) for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, d[i + k] + 18);
       const n = (r() - 0.5) * 14;
@@ -212,7 +236,8 @@ function interiorTexture(): THREE.CanvasTexture {
   }
   // pendant lamps
   for (let i = 0; i < 7; i++) {
-    const x = 30 + i * 72 + r() * 10, y = 52 + r() * 14;
+    const x = 30 + i * 72 + r() * 10,
+      y = 52 + r() * 14;
     const gr = g.createRadialGradient(x, y, 0, x, y, 30);
     gr.addColorStop(0, "rgba(255,248,220,1)");
     gr.addColorStop(0.25, "rgba(255,220,150,0.7)");
@@ -227,7 +252,8 @@ function interiorTexture(): THREE.CanvasTexture {
   g.fillRect(0, 118, 512, 6);
   // people at the window tables: heads + shoulders, a few standing
   for (let i = 0; i < 14; i++) {
-    const x = r() * 512, stand = r() < 0.3;
+    const x = r() * 512,
+      stand = r() < 0.3;
     const y = stand ? 120 + r() * 10 : 150 + r() * 14;
     g.fillStyle = `rgba(${30 + r() * 30},${18 + r() * 14},${12 + r() * 10},0.92)`;
     g.beginPath();
@@ -261,7 +287,10 @@ function glassDayTexture(): THREE.CanvasTexture {
   g.fillRect(0, 0, 64, 64);
   g.fillStyle = "rgba(220,235,255,0.12)";
   g.beginPath();
-  g.moveTo(10, 0); g.lineTo(26, 0); g.lineTo(6, 64); g.lineTo(-10, 64);
+  g.moveTo(10, 0);
+  g.lineTo(26, 0);
+  g.lineTo(6, 64);
+  g.lineTo(-10, 64);
   g.fill();
   return texOf(c);
 }
@@ -300,11 +329,20 @@ function plateTexture(text: string, sub: string): THREE.CanvasTexture {
 
 // ------------------------------------------------------------------ colours
 const STONE_TINT = "#ffffff";
-const WOOD = "#3a2a1e", WOOD_D = "#24180f", WOOD_L = "#6b4e36", DECK = "#7a5c40";
-const ROOF = "#2a2c2f", FASCIA = "#1f2023", SNOW = "#f2f6fc", SNOW_SH = "#dde6f2", RAIL_W = "#e6e6de";
+const WOOD = "#3a2a1e",
+  WOOD_D = "#24180f",
+  WOOD_L = "#6b4e36",
+  DECK = "#7a5c40";
+const ROOF = "#2a2c2f",
+  FASCIA = "#1f2023",
+  SNOW = "#f2f6fc",
+  SNOW_SH = "#dde6f2",
+  RAIL_W = "#e6e6de";
 const METAL = "#8e9499";
 
-export interface TuikkuStats { tris: { shell: number; detail: number; glass: number; total: number } }
+export interface TuikkuStats {
+  tris: { shell: number; detail: number; glass: number; total: number };
+}
 
 export class TuikkuSite {
   readonly group = new THREE.Group();
@@ -319,7 +357,15 @@ export class TuikkuSite {
   private halo: THREE.Points;
   readonly stats: TuikkuStats;
 
-  static create(hf: Heightfield, f: WorldFeatures, q: WorldQueries, glow: GlowMap, lights: LightSource[], glowU: GlowUniforms, town: THREE.Group): TuikkuSite | null {
+  static create(
+    hf: Heightfield,
+    f: WorldFeatures,
+    q: WorldQueries,
+    glow: GlowMap,
+    lights: LightSource[],
+    glowU: GlowUniforms,
+    town: THREE.Group,
+  ): TuikkuSite | null {
     const plan = tuikkuPlan(f, (x, z) => hf.heightAt(x, z));
     return plan ? new TuikkuSite(plan, hf, q, glow, lights, glowU, town) : null;
   }
@@ -331,43 +377,63 @@ export class TuikkuSite {
     this.group.userData.plan = plan; // debug: deck / stair / seats for checks
     this.detail.name = "tuikku-detail";
     const H = (x: number, z: number) => hf.heightAt(x, z);
-    const stone = new G(), wood = new G(), solid = new G(), glass = new G(), glowG = new G(), det = new G();
+    const stone = new G(),
+      wood = new G(),
+      solid = new G(),
+      glass = new G(),
+      glowG = new G(),
+      det = new G();
     const haloPos: number[] = [];
 
     this.stoneMat = new THREE.MeshLambertMaterial({ map: stoneTexture(), vertexColors: true });
     this.woodMat = new THREE.MeshLambertMaterial({ map: boardTexture(), vertexColors: true });
     this.solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.glassMat = new THREE.MeshLambertMaterial({ map: glassDayTexture(), emissiveMap: interiorTexture(), emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0.8 });
+    this.glassMat = new THREE.MeshLambertMaterial({
+      map: glassDayTexture(),
+      emissiveMap: interiorTexture(),
+      emissive: new THREE.Color(1, 1, 1),
+      emissiveIntensity: 0.8,
+    });
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     for (const m of [this.stoneMat, this.woodMat, this.solidMat]) applyGlow(m, glowU, hf.half, { scale: 1.2 });
 
-    const P = plan, pts = P.pts, n = pts.length;
+    const P = plan,
+      pts = P.pts,
+      n = pts.length;
     const T = 1.6; // texture tile (m)
     // ================================================================ the octagon
     let along = 0;
     for (let i = 0; i < n; i++) {
-      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
+      const [ax, az] = pts[i],
+        [bx, bz] = pts[(i + 1) % n];
       const L = Math.hypot(bx - ax, bz - az);
       if (L < 0.3) continue;
-      const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+      const ux = (bx - ax) / L,
+        uz = (bz - az) / L,
+        nx = -uz,
+        nz = ux;
       const at = (s: number, y: number, out = 0): V3 => [ax + ux * s + nx * out, y, az + uz * s + nz * out];
-      const u0 = along / T, u1 = (along + L) / T;
+      const u0 = along / T,
+        u1 = (along + L) / T;
       along += L;
       const y0 = P.low - 0.5;
       // fieldstone ground floor
       stone.quad(at(0, y0), at(L, y0), at(L, P.floor2), at(0, P.floor2), STONE_TINT, [u0, y0 / T, u1, y0 / T, u1, P.floor2 / T, u0, P.floor2 / T]);
       // timber upper floor: spandrel, the window ribbon, the head band
-      const g0 = P.floor2 + 0.85, g1 = P.top - 0.42;
+      const g0 = P.floor2 + 0.85,
+        g1 = P.top - 0.42;
       wood.quad(at(0, P.floor2), at(L, P.floor2), at(L, g0), at(0, g0), "#ffffff", [u0, 0, u1, 0, u1, 0.85 / T, u0, 0.85 / T]);
       wood.quad(at(0, g1), at(L, g1), at(L, P.top), at(0, P.top), "#ffffff", [u0, 0, u1, 0, u1, 0.42 / T, u0, 0.42 / T]);
       // stone/timber joint: a dark beam
-      det.box(ax + ux * L / 2 + nx * 0.06, P.floor2 - 0.12, az + uz * L / 2 + nz * 0.06, L + 0.1, 0.18, 0.14, Math.atan2(ux, uz) - Math.PI / 2, WOOD_D);
+      det.box(ax + (ux * L) / 2 + nx * 0.06, P.floor2 - 0.12, az + (uz * L) / 2 + nz * 0.06, L + 0.1, 0.18, 0.14, Math.atan2(ux, uz) - Math.PI / 2, WOOD_D);
       // glass panels between mullions (texture: 6 m of room per repeat, offset per wall so it never lines up)
       const np = Math.max(2, Math.round(L / 1.45));
       const pw = L / np;
       for (let k = 0; k < np; k++) {
-        const s0 = k * pw + 0.06, s1 = (k + 1) * pw - 0.06;
-        const tu0 = (i * 1.7 + s0 / 6) % 4, tu1 = tu0 + (s1 - s0) / 6;
+        const s0 = k * pw + 0.06,
+          s1 = (k + 1) * pw - 0.06;
+        const tu0 = (i * 1.7 + s0 / 6) % 4,
+          tu1 = tu0 + (s1 - s0) / 6;
         glass.quad(at(s0, g0, -0.04), at(s1, g0, -0.04), at(s1, g1, -0.04), at(s0, g1, -0.04), "#ffffff", [tu0, 0, tu1, 0, tu1, 1, tu0, 1]);
       }
       // mullions, sill, head
@@ -376,9 +442,9 @@ export class TuikkuSite {
         const s = k * pw;
         solid.box(ax + ux * s + nx * 0.03, g0, az + uz * s + nz * 0.03, 0.13, g1 - g0, 0.12, yaw, WOOD_D);
       }
-      solid.box(ax + ux * L / 2 + nx * 0.08, g0 - 0.08, az + uz * L / 2 + nz * 0.08, L, 0.1, 0.22, yaw, WOOD_D);
-      solid.box(ax + ux * L / 2 + nx * 0.09, g0 + 0.02, az + uz * L / 2 + nz * 0.09, L, 0.05, 0.2, yaw, SNOW_SH);
-      solid.box(ax + ux * L / 2 + nx * 0.03, g1 - 0.04, az + uz * L / 2 + nz * 0.03, L, 0.1, 0.12, yaw, WOOD_D);
+      solid.box(ax + (ux * L) / 2 + nx * 0.08, g0 - 0.08, az + (uz * L) / 2 + nz * 0.08, L, 0.1, 0.22, yaw, WOOD_D);
+      solid.box(ax + (ux * L) / 2 + nx * 0.09, g0 + 0.02, az + (uz * L) / 2 + nz * 0.09, L, 0.05, 0.2, yaw, SNOW_SH);
+      solid.box(ax + (ux * L) / 2 + nx * 0.03, g1 - 0.04, az + (uz * L) / 2 + nz * 0.03, L, 0.1, 0.12, yaw, WOOD_D);
       // corner posts
       solid.box(ax + nx * 0.02, P.floor2, az + nz * 0.02, 0.22, P.top - P.floor2, 0.22, yaw, WOOD_D);
 
@@ -388,8 +454,19 @@ export class TuikkuSite {
         const nw = L > 7 ? 2 : 1;
         for (let k = 0; k < nw; k++) {
           const s = (L * (k + 1)) / (nw + 1);
-          const wy0 = P.ground + 0.85, wy1 = P.ground + 2.2, ww = 1.15;
-          glass.quad(at(s - ww / 2, wy0, 0.02), at(s + ww / 2, wy0, 0.02), at(s + ww / 2, wy1, 0.02), at(s - ww / 2, wy1, 0.02), "#ffffff", [0.1 + k * 0.3, 0.15, 0.32 + k * 0.3, 0.15, 0.32 + k * 0.3, 0.75, 0.1 + k * 0.3, 0.75]);
+          const wy0 = P.ground + 0.85,
+            wy1 = P.ground + 2.2,
+            ww = 1.15;
+          glass.quad(at(s - ww / 2, wy0, 0.02), at(s + ww / 2, wy0, 0.02), at(s + ww / 2, wy1, 0.02), at(s - ww / 2, wy1, 0.02), "#ffffff", [
+            0.1 + k * 0.3,
+            0.15,
+            0.32 + k * 0.3,
+            0.15,
+            0.32 + k * 0.3,
+            0.75,
+            0.1 + k * 0.3,
+            0.75,
+          ]);
           const [fx, , fz] = at(s, 0, 0.05);
           det.box(fx, wy0 - 0.1, fz, ww + 0.2, 0.1, 0.2, yaw, WOOD_D);
           det.box(fx, wy1, fz, ww + 0.2, 0.12, 0.16, yaw, WOOD_D);
@@ -399,7 +476,8 @@ export class TuikkuSite {
       }
       // the north side's own ground-floor door (as in the photos from the lift side)
       if (nz < -0.85) {
-        const s = L * 0.3, [fx, , fz] = at(s, 0, 0.06);
+        const s = L * 0.3,
+          [fx, , fz] = at(s, 0, 0.06);
         const gy = H(fx + nx, fz + nz);
         det.box(fx, gy, fz, 1.1, 2.15, 0.12, yaw, "#3a2618");
         det.box(fx, gy + 2.15, fz, 1.35, 0.14, 0.18, yaw, WOOD_D);
@@ -419,14 +497,28 @@ export class TuikkuSite {
 
     // ---- main entrance at the venue door: glass double door, timber canopy, two lamps, name plate
     {
-      const i = P.doorEdge, [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
-      const L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz, nz = ux;
+      const i = P.doorEdge,
+        [ax, az] = pts[i],
+        [bx, bz] = pts[(i + 1) % n];
+      const L = Math.hypot(bx - ax, bz - az),
+        ux = (bx - ax) / L,
+        uz = (bz - az) / L,
+        nx = -uz,
+        nz = ux;
       const s = Math.max(1.3, Math.min(L - 1.3, (P.door[0] - ax) * ux + (P.door[1] - az) * uz));
-      const x = ax + ux * s, z = az + uz * s;
+      const x = ax + ux * s,
+        z = az + uz * s;
       const y = H(x + nx * 0.8, z + nz * 0.8);
       const yaw = Math.atan2(ux, uz) - Math.PI / 2;
       det.box(x + nx * 0.05, y, z + nz * 0.05, 2.1, 2.5, 0.14, yaw, WOOD_D);
-      glass.quad([x - ux * 0.9 + nx * 0.14, y, z - uz * 0.9 + nz * 0.14], [x + ux * 0.9 + nx * 0.14, y, z + uz * 0.9 + nz * 0.14], [x + ux * 0.9 + nx * 0.14, y + 2.3, z + uz * 0.9 + nz * 0.14], [x - ux * 0.9 + nx * 0.14, y + 2.3, z - uz * 0.9 + nz * 0.14], "#ffffff", [0.4, 0.1, 0.7, 0.1, 0.7, 0.9, 0.4, 0.9]);
+      glass.quad(
+        [x - ux * 0.9 + nx * 0.14, y, z - uz * 0.9 + nz * 0.14],
+        [x + ux * 0.9 + nx * 0.14, y, z + uz * 0.9 + nz * 0.14],
+        [x + ux * 0.9 + nx * 0.14, y + 2.3, z + uz * 0.9 + nz * 0.14],
+        [x - ux * 0.9 + nx * 0.14, y + 2.3, z - uz * 0.9 + nz * 0.14],
+        "#ffffff",
+        [0.4, 0.1, 0.7, 0.1, 0.7, 0.9, 0.4, 0.9],
+      );
       det.box(x + nx * 0.16, y, z + nz * 0.16, 0.06, 2.3, 0.06, yaw, WOOD_D);
       // canopy on two posts with a snow load
       det.box(x + nx * 1.0, y + 2.75, z + nz * 1.0, 3.0, 0.16, 2.0, yaw, WOOD);
@@ -439,7 +531,10 @@ export class TuikkuSite {
       // a doormat of trodden snow and a step
       det.box(x + nx * 0.9, y - 0.25, z + nz * 0.9, 2.4, 0.3, 1.4, yaw, "#c9d2dc");
       // name plate over the canopy
-      const plate = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 0.62), new THREE.MeshBasicMaterial({ map: plateTexture("TUIKKUU", "panorama restaurant · après-ski"), toneMapped: false }));
+      const plate = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.0, 0.62),
+        new THREE.MeshBasicMaterial({ map: plateTexture("TUIKKUU", "panorama restaurant · après-ski"), toneMapped: false }),
+      );
       plate.position.set(x + nx * 0.1, y + 3.55, z + nz * 0.1);
       plate.rotation.y = Math.atan2(nx, nz);
       plate.name = "tuikku-plate";
@@ -449,12 +544,18 @@ export class TuikkuSite {
 
     // ================================================================ roof: low octagonal pyramid, snow-loaded
     const eave: [number, number][] = pts.map(([x, z]) => {
-      const dx = x - P.cx, dz = z - P.cz, d = Math.hypot(dx, dz) || 1;
+      const dx = x - P.cx,
+        dz = z - P.cz,
+        d = Math.hypot(dx, dz) || 1;
       return [x + (dx / d) * P.overhang * 1.08, z + (dz / d) * P.overhang * 1.08];
     });
-    const ey = P.top - 0.12, apex: V3 = [P.cx, P.apex, P.cz];
+    const ey = P.top - 0.12,
+      apex: V3 = [P.cx, P.apex, P.cz];
     for (let i = 0; i < n; i++) {
-      const a = eave[i], b = eave[(i + 1) % n], pa = pts[i], pb = pts[(i + 1) % n];
+      const a = eave[i],
+        b = eave[(i + 1) % n],
+        pa = pts[i],
+        pb = pts[(i + 1) % n];
       // soffit (underside of the overhang)
       solid.quad([pa[0], P.top, pa[1]], [pb[0], P.top, pb[1]], [b[0], ey - 0.38, b[1]], [a[0], ey - 0.38, a[1]], WOOD_D);
       // fascia board
@@ -464,20 +565,30 @@ export class TuikkuSite {
       const ia: V3 = [a[0] + (apex[0] - a[0]) * k, ey + (apex[1] - ey) * k + 0.06, a[1] + (apex[2] - a[1]) * k];
       const ib: V3 = [b[0] + (apex[0] - b[0]) * k, ey + (apex[1] - ey) * k + 0.06, b[1] + (apex[2] - b[1]) * k];
       solid.quad([a[0], ey + 0.06, a[1]], [b[0], ey + 0.06, b[1]], ib, ia, ROOF);
-      const sa: V3 = [ia[0], ia[1] + 0.2, ia[2]], sb: V3 = [ib[0], ib[1] + 0.2, ib[2]];
+      const sa: V3 = [ia[0], ia[1] + 0.2, ia[2]],
+        sb: V3 = [ib[0], ib[1] + 0.2, ib[2]];
       solid.tri(sa, sb, [apex[0], apex[1] + 0.22, apex[2]], i % 2 ? SNOW : SNOW_SH);
       solid.quad(ia, ib, sb, sa, SNOW_SH); // the snow layer's front edge
     }
     // vent / chimney boxes at the apex (as on the real roof)
-    for (const [dx, dz, w, h] of [[-0.9, 0.5, 0.8, 1.5], [0.8, -0.6, 0.7, 1.1]] as const) {
-      const x = P.cx + dx, z = P.cz + dz;
+    for (const [dx, dz, w, h] of [
+      [-0.9, 0.5, 0.8, 1.5],
+      [0.8, -0.6, 0.7, 1.1],
+    ] as const) {
+      const x = P.cx + dx,
+        z = P.cz + dz;
       solid.box(x, P.apex - 1.0, z, w, h + 1.0, w, 0, ROOF);
       solid.box(x, P.apex + h, z, w + 0.14, 0.1, w + 0.14, 0, FASCIA);
       solid.box(x, P.apex + h + 0.1, z, w + 0.1, 0.18, w + 0.1, 0, SNOW);
     }
     // the tall fieldstone chimney against the west wall
     {
-      const c = P.chimney, y0 = P.low - 0.5, x0 = c.x - c.w / 2, x1 = c.x + c.w / 2, z0 = c.z - c.d / 2, z1 = c.z + c.d / 2;
+      const c = P.chimney,
+        y0 = P.low - 0.5,
+        x0 = c.x - c.w / 2,
+        x1 = c.x + c.w / 2,
+        z0 = c.z - c.d / 2,
+        z1 = c.z + c.d / 2;
       const yt = c.top;
       const faces: [V3, V3, V3, V3, number][] = [
         [[x0, y0, z1], [x1, y0, z1], [x1, yt, z1], [x0, yt, z1], c.w],
@@ -495,11 +606,14 @@ export class TuikkuSite {
     {
       const r = lcg(4512);
       for (let i = 0; i < n; i++) {
-        const a = eave[i], b = eave[(i + 1) % n];
+        const a = eave[i],
+          b = eave[(i + 1) % n];
         const mz = (a[1] + b[1]) / 2 - P.cz;
         if (mz > -3) continue;
         for (let s = 0.2; s < 0.95; s += 0.05 + r() * 0.12) {
-          const x = a[0] + (b[0] - a[0]) * s, z = a[1] + (b[1] - a[1]) * s, len = 0.15 + r() * r() * 0.9;
+          const x = a[0] + (b[0] - a[0]) * s,
+            z = a[1] + (b[1] - a[1]) * s,
+            len = 0.15 + r() * r() * 0.9;
           det.cyl(x, ey - 0.38 - len, z, 0.05, len, "#dceaff", 4, 0.05);
         }
       }
@@ -507,32 +621,53 @@ export class TuikkuSite {
 
     // ---- the parody sign: blue letters standing on the roof edge, facing the road / car park (SE)
     {
-      let best = 0, bs = -Infinity;
+      let best = 0,
+        bs = -Infinity;
       for (let i = 0; i < n; i++) {
-        const a = eave[i], b = eave[(i + 1) % n];
-        const mx = (a[0] + b[0]) / 2 - P.cx, mz = (a[1] + b[1]) / 2 - P.cz;
+        const a = eave[i],
+          b = eave[(i + 1) % n];
+        const mx = (a[0] + b[0]) / 2 - P.cx,
+          mz = (a[1] + b[1]) / 2 - P.cz;
         const sc = (mx * 0.62 + mz * 0.78) / Math.hypot(mx, mz);
-        if (sc > bs) { bs = sc; best = i; }
+        if (sc > bs) {
+          bs = sc;
+          best = i;
+        }
       }
-      const a = eave[best], b = eave[(best + 1) % n];
-      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-      const nx = -uz, nz = ux;
-      const w = Math.min(L * 1.15, 8.2), h = w * 0.19;
-      this.signMat = new THREE.MeshBasicMaterial({ map: signTexture("TUIKKUU", "#2f6fe0"), transparent: true, alphaTest: 0.35, depthWrite: true, toneMapped: false, side: THREE.DoubleSide });
+      const a = eave[best],
+        b = eave[(best + 1) % n];
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]),
+        ux = (b[0] - a[0]) / L,
+        uz = (b[1] - a[1]) / L;
+      const nx = -uz,
+        nz = ux;
+      const w = Math.min(L * 1.15, 8.2),
+        h = w * 0.19;
+      this.signMat = new THREE.MeshBasicMaterial({
+        map: signTexture("TUIKKUU", "#2f6fe0"),
+        transparent: true,
+        alphaTest: 0.35,
+        depthWrite: true,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      });
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.signMat);
-      const mx = (a[0] + b[0]) / 2 - nx * 0.55, mz = (a[1] + b[1]) / 2 - nz * 0.55;
-      sign.position.set(mx, ey + 0.15 + h / 2 + (0.55 * (P.apex - ey)) / (Math.hypot(a[0] - P.cx, a[1] - P.cz)), mz);
+      const mx = (a[0] + b[0]) / 2 - nx * 0.55,
+        mz = (a[1] + b[1]) / 2 - nz * 0.55;
+      sign.position.set(mx, ey + 0.15 + h / 2 + (0.55 * (P.apex - ey)) / Math.hypot(a[0] - P.cx, a[1] - P.cz), mz);
       sign.rotation.y = Math.atan2(nx, nz);
       sign.name = "tuikku-sign";
       this.group.add(sign);
       // two dark posts behind the letters
-      for (const sg of [-0.3, 0.3]) solid.box(mx + ux * sg * w - nx * 0.08, ey, mz + uz * sg * w - nz * 0.08, 0.1, sign.position.y - ey + h * 0.3, 0.1, 0, FASCIA);
+      for (const sg of [-0.3, 0.3])
+        solid.box(mx + ux * sg * w - nx * 0.08, ey, mz + uz * sg * w - nz * 0.08, 0.1, sign.position.y - ey + h * 0.3, 0.1, 0, FASCIA);
     }
 
     // ================================================================ the raised sun deck (west)
     const D = P.deck;
     {
-      const y0 = Math.min(H(D.x0, D.z0), H(D.x0, D.z1), H(D.x1, D.z0), H(D.x1, D.z1)) - 0.5, yt = D.top - 0.32;
+      const y0 = Math.min(H(D.x0, D.z0), H(D.x0, D.z1), H(D.x1, D.z0), H(D.x1, D.z1)) - 0.5,
+        yt = D.top - 0.32;
       const sides: [V3, V3, number][] = [
         [[D.x0, 0, D.z0], [D.x0, 0, D.z1], D.z1 - D.z0], // west face
         [[D.x1, 0, D.z0], [D.x0, 0, D.z0], D.x1 - D.x0], // north
@@ -545,15 +680,18 @@ export class TuikkuSite {
       // lit windows of the ground-floor extension under the deck (big ones on the west, as in the night photos)
       const win = (x: number, z: number, ox: number, oz: number, w: number) => {
         const gy = H(x + ox, z + oz);
-        const wy0 = Math.max(gy + 0.5, D.top - 3.3), wy1 = D.top - 1.0;
+        const wy0 = Math.max(gy + 0.5, D.top - 3.3),
+          wy1 = D.top - 1.0;
         if (wy1 - wy0 < 0.8) return;
-        const tx = oz, tz = -ox; // along the wall (outward normal = (-tz, tx))
+        const tx = oz,
+          tz = -ox; // along the wall (outward normal = (-tz, tx))
         const p = (s: number, y: number): V3 => [x + tx * s + ox * 0.02, y, z + tz * s + oz * 0.02];
         glass.quad(p(-w / 2, wy0), p(w / 2, wy0), p(w / 2, wy1), p(-w / 2, wy1), "#ffffff", [0.05, 0.2, 0.05 + w / 6, 0.2, 0.05 + w / 6, 0.85, 0.05, 0.85]);
         const yaw = Math.atan2(tx, tz) - Math.PI / 2;
         det.box(x + ox * 0.05, wy0 - 0.12, z + oz * 0.05, w + 0.24, 0.12, 0.22, yaw, WOOD_D);
         det.box(x + ox * 0.05, wy1, z + oz * 0.05, w + 0.24, 0.12, 0.18, yaw, WOOD_D);
-        for (let s = -w / 2; s <= w / 2 + 0.01; s += w / Math.max(1, Math.round(w / 1.2))) det.box(x + tx * s + ox * 0.05, wy0, z + tz * s + oz * 0.05, 0.1, wy1 - wy0, 0.12, yaw, WOOD_D);
+        for (let s = -w / 2; s <= w / 2 + 0.01; s += w / Math.max(1, Math.round(w / 1.2)))
+          det.box(x + tx * s + ox * 0.05, wy0, z + tz * s + oz * 0.05, 0.1, wy1 - wy0, 0.12, yaw, WOOD_D);
         glow.add(x + ox * 3, z + oz * 3, 6, 0.35);
       };
       win(D.x0, D.z0 + 3.0, -1, 0, 3.2);
@@ -561,10 +699,20 @@ export class TuikkuSite {
       win(D.x0 + 4.5, D.z1, 0, 1, 2.4);
       // deck slab + planks (boards run east-west), a snow fringe in the corners
       solid.box((D.x0 + D.x1) / 2, D.top - 0.34, (D.z0 + D.z1) / 2, D.x1 - D.x0 + 0.3, 0.3, D.z1 - D.z0 + 0.3, 0, WOOD_D);
-      wood.quad([D.x0, D.top - 0.03, D.z1], [D.x1, D.top - 0.03, D.z1], [D.x1, D.top - 0.03, D.z0], [D.x0, D.top - 0.03, D.z0], "#c9a582", [0, 0, 0, (D.x1 - D.x0) / T, (D.z1 - D.z0) / T, (D.x1 - D.x0) / T, (D.z1 - D.z0) / T, 0]);
+      wood.quad([D.x0, D.top - 0.03, D.z1], [D.x1, D.top - 0.03, D.z1], [D.x1, D.top - 0.03, D.z0], [D.x0, D.top - 0.03, D.z0], "#c9a582", [
+        0,
+        0,
+        0,
+        (D.x1 - D.x0) / T,
+        (D.z1 - D.z0) / T,
+        (D.x1 - D.x0) / T,
+        (D.z1 - D.z0) / T,
+        0,
+      ]);
       const r = lcg(808);
       for (let i = 0; i < 9; i++) {
-        const along = r(), side = Math.floor(r() * 3);
+        const along = r(),
+          side = Math.floor(r() * 3);
         const x = side === 0 ? D.x0 + 0.5 : D.x0 + 0.5 + along * (D.x1 - D.x0 - 1);
         const z = side === 0 ? D.z0 + 0.5 + along * (D.z1 - D.z0 - 1) : side === 1 ? D.z0 + 0.45 : D.z1 - 0.45;
         det.box(x, D.top - 0.03, z, side === 0 ? 0.6 : 1.2 + r(), 0.07, side === 0 ? 1.2 + r() : 0.6, 0, SNOW);
@@ -574,10 +722,13 @@ export class TuikkuSite {
       const rail = (x0: number, z0: number, x1: number, z1: number) => {
         const L = Math.hypot(x1 - x0, z1 - z0);
         if (L < 0.2) return;
-        const ux = (x1 - x0) / L, uz = (z1 - z0) / L, yaw = Math.atan2(ux, uz) - Math.PI / 2;
+        const ux = (x1 - x0) / L,
+          uz = (z1 - z0) / L,
+          yaw = Math.atan2(ux, uz) - Math.PI / 2;
         const np = Math.max(1, Math.round(L / 1.5));
         for (let k = 0; k <= np; k++) det.box(x0 + (ux * L * k) / np, D.top - 0.3, z0 + (uz * L * k) / np, 0.12, railH + 0.32, 0.12, yaw, WOOD);
-        const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+        const mx = (x0 + x1) / 2,
+          mz = (z0 + z1) / 2;
         det.box(mx, D.top + 0.18, mz, L, 0.24, 0.05, yaw, WOOD);
         det.box(mx, D.top + 0.56, mz, L, 0.24, 0.05, yaw, WOOD);
         det.box(mx, D.top + railH - 0.06, mz, L + 0.1, 0.08, 0.16, yaw, WOOD_L);
@@ -591,7 +742,8 @@ export class TuikkuSite {
       rail(P.stair.landX1, D.z0, D.x1 - 0.2, D.z0); // north, east of the landing
       // string lights along the west railing (glow at night)
       for (let k = 0; k <= 12; k++) {
-        const z = D.z0 + ((D.z1 - D.z0) * k) / 12, sag = Math.sin((k % 3) / 3 * Math.PI) * 0.12;
+        const z = D.z0 + ((D.z1 - D.z0) * k) / 12,
+          sag = Math.sin(((k % 3) / 3) * Math.PI) * 0.12;
         glowG.box(D.x0, D.top + railH + 0.28 - sag, z, 0.09, 0.09, 0.09, 0, k % 2 ? "#ffd79a" : "#fff1c8");
         haloPos.push(D.x0, D.top + railH + 0.3 - sag, z);
       }
@@ -605,13 +757,16 @@ export class TuikkuSite {
 
     // ---- outside stair (north face of the deck), rising west onto a landing at deck level
     {
-      const S = P.stair, wz0 = S.z0, wz1 = S.z1;
+      const S = P.stair,
+        wz0 = S.z0,
+        wz1 = S.z1;
       for (const st of P.steps) {
         det.box(st.x, st.top - 0.07, st.z, st.hw * 2 + 0.02, 0.07, st.hd * 2, 0, WOOD);
         det.box(st.x, st.top - 0.005, st.z, st.hw * 2 - 0.08, 0.02, st.hd * 2 - 0.2, 0, SNOW_SH);
         q.addBox(st.x, st.z, st.hw, st.hd, 0, st.top - H(st.x, st.z), 0);
       }
-      const first = P.steps[0], last = P.steps[P.steps.length - 2];
+      const first = P.steps[0],
+        last = P.steps[P.steps.length - 2];
       const gb = H(S.x1, (wz0 + wz1) / 2);
       for (const z of [wz0 + 0.05, wz1 - 0.05]) {
         det.beam([S.x1, gb - 0.2, z], [last.x - last.hw, last.top - 0.1, z], 0.08, 0.28, WOOD_D);
@@ -640,8 +795,10 @@ export class TuikkuSite {
     // ================================================================ furniture, deck + terrace
     const deckchair = (x: number, y: number, z: number, yaw: number, cloth: string) => {
       // frame: two low side rails, a sling seat and a reclined back (front = facing direction)
-      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-      const sx = Math.cos(yaw), sz = -Math.sin(yaw);
+      const fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
+      const sx = Math.cos(yaw),
+        sz = -Math.sin(yaw);
       for (const s of [-1, 1]) det.box(x + sx * s * 0.29, y, z + sz * s * 0.29, 0.05, 0.3, 1.25, yaw, WOOD_L);
       det.box(x + fx * 0.15, y + 0.26, z + fz * 0.15, 0.56, 0.05, 0.62, yaw, cloth, 0.12);
       det.box(x - fx * 0.3, y + 0.28, z - fz * 0.3, 0.56, 0.05, 0.78, yaw, cloth, 0.95);
@@ -661,8 +818,10 @@ export class TuikkuSite {
       // long axis along local x
       det.box(x, y + 0.72, z, 1.9, 0.06, 0.78, yaw, WOOD_L);
       det.box(x, y + 0.78, z, 1.8, 0.04, 0.7, yaw, SNOW);
-      const cx = Math.cos(yaw), sz = -Math.sin(yaw); // local x axis in world
-      const px = Math.sin(yaw), pz = Math.cos(yaw); // local z axis
+      const cx = Math.cos(yaw),
+        sz = -Math.sin(yaw); // local x axis in world
+      const px = Math.sin(yaw),
+        pz = Math.cos(yaw); // local z axis
       for (const s of [-1, 1]) {
         det.box(x + cx * s * 0.7, y, z + sz * s * 0.7, 0.08, 0.72, 0.7, yaw, WOOD);
         det.box(x + px * s * 0.68, y + 0.42, z + pz * s * 0.68, 1.9, 0.05, 0.28, yaw, WOOD_L);
@@ -683,12 +842,25 @@ export class TuikkuSite {
     }
     // the little outside bar on the deck: counter, back shelf, a lean-to roof, a lamp
     {
-      const b = P.deckBar, y = D.top;
-      const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw), yaw = b.yaw;
+      const b = P.deckBar,
+        y = D.top;
+      const fx = -Math.sin(b.yaw),
+        fz = -Math.cos(b.yaw),
+        yaw = b.yaw;
       det.box(b.x, y, b.z, 2.6, 1.1, 0.7, yaw, WOOD);
       det.box(b.x + fx * 0.05, y + 1.1, b.z + fz * 0.05, 2.8, 0.06, 0.9, yaw, WOOD_L);
       det.box(b.x - fx * 1.0, y, b.z - fz * 1.0, 2.6, 1.6, 0.4, yaw, WOOD_D);
-      for (let k = 0; k < 9; k++) det.box(b.x - fx * 0.95 + Math.cos(yaw) * (-1.1 + k * 0.27), y + 1.6, b.z - fz * 0.95 - Math.sin(yaw) * (-1.1 + k * 0.27), 0.08, 0.28, 0.08, 0, ["#2e6b3a", "#c8a040", "#7a2a20", "#dfe6ee"][k % 4]);
+      for (let k = 0; k < 9; k++)
+        det.box(
+          b.x - fx * 0.95 + Math.cos(yaw) * (-1.1 + k * 0.27),
+          y + 1.6,
+          b.z - fz * 0.95 - Math.sin(yaw) * (-1.1 + k * 0.27),
+          0.08,
+          0.28,
+          0.08,
+          0,
+          ["#2e6b3a", "#c8a040", "#7a2a20", "#dfe6ee"][k % 4],
+        );
       for (const s of [-1, 1]) det.box(b.x + fx * 0.6 + Math.cos(yaw) * s * 1.3, y, b.z + fz * 0.6 - Math.sin(yaw) * s * 1.3, 0.12, 2.5, 0.12, yaw, WOOD_D);
       det.box(b.x + fx * 0.1, y + 2.5, b.z + fz * 0.1, 3.0, 0.12, 2.2, yaw, WOOD, -0.12);
       det.box(b.x + fx * 0.1, y + 2.64, b.z + fz * 0.1, 3.0, 0.16, 2.2, yaw, SNOW, -0.12);
@@ -702,30 +874,38 @@ export class TuikkuSite {
       const r = lcg(55);
       const skiCols = ["#e8412c", "#1d5fd6", "#f2c200", "#111111", "#ffffff", "#2e9e44", "#ff5fa2", "#7a3aff"];
       for (const rk of P.racks) {
-        const ax = Math.sin(rk.yaw), az = Math.cos(rk.yaw); // long axis
+        const ax = Math.sin(rk.yaw),
+          az = Math.cos(rk.yaw); // long axis
         const yaw = rk.yaw + Math.PI / 2;
         const gy = H(rk.x, rk.z);
         for (const s of [-0.5, 0.5]) det.box(rk.x + ax * s * rk.len, gy, rk.z + az * s * rk.len, 0.08, 1.15, 0.5, yaw, METAL);
         det.box(rk.x, gy + 1.05, rk.z, rk.len, 0.06, 0.06, yaw, METAL);
         det.box(rk.x, gy + 0.35, rk.z, rk.len, 0.05, 0.4, yaw, METAL);
-        const px = Math.cos(rk.yaw), pz = -Math.sin(rk.yaw); // across the rack
+        const px = Math.cos(rk.yaw),
+          pz = -Math.sin(rk.yaw); // across the rack
         for (let s = -rk.len / 2 + 0.3; s < rk.len / 2 - 0.2; s += 0.32) {
           if (r() < 0.35) continue;
-          const col = skiCols[Math.floor(r() * skiCols.length) % skiCols.length], side = r() < 0.5 ? 1 : -1;
-          for (const o of [0, 0.09]) det.box(rk.x + ax * (s + o) + px * side * 0.2, gy, rk.z + az * (s + o) + pz * side * 0.2, 0.08, 1.7, 0.02, rk.yaw + Math.PI / 2, col, side * 0.11);
+          const col = skiCols[Math.floor(r() * skiCols.length) % skiCols.length],
+            side = r() < 0.5 ? 1 : -1;
+          for (const o of [0, 0.09])
+            det.box(rk.x + ax * (s + o) + px * side * 0.2, gy, rk.z + az * (s + o) + pz * side * 0.2, 0.08, 1.7, 0.02, rk.yaw + Math.PI / 2, col, side * 0.11);
         }
         q.addBox(rk.x, rk.z, 0.25, rk.len / 2, rk.yaw, 1.15, 7);
       }
       const sledCols = ["#111111", "#f2c200", "#c8141c", "#1d5fd6", "#111111"];
       P.sleds.forEach((sl, i) => {
-        const gy = H(sl.x, sl.z), yaw = sl.yaw, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        const gy = H(sl.x, sl.z),
+          yaw = sl.yaw,
+          fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw);
         const col = sledCols[i % sledCols.length];
         det.box(sl.x, gy + 0.18, sl.z, 0.95, 0.4, 2.6, yaw, "#202226"); // track tunnel
         det.box(sl.x + fx * 0.7, gy + 0.32, sl.z + fz * 0.7, 1.0, 0.5, 1.1, yaw, col, 0.25); // hood
         det.box(sl.x - fx * 0.35, gy + 0.58, sl.z - fz * 0.35, 0.5, 0.2, 1.2, yaw, "#141414"); // seat
         det.box(sl.x + fx * 0.25, gy + 0.85, sl.z + fz * 0.25, 0.8, 0.35, 0.05, yaw, "#9fb4c8", -0.5); // windshield
         det.box(sl.x + fx * 0.15, gy + 0.85, sl.z + fz * 0.15, 0.9, 0.05, 0.05, yaw, "#2a2a2a"); // handlebar
-        for (const s of [-1, 1]) det.box(sl.x + fx * 1.25 + Math.cos(yaw) * s * 0.45, gy, sl.z + fz * 1.25 - Math.sin(yaw) * s * 0.45, 0.1, 0.08, 1.0, yaw, "#2a2a2a");
+        for (const s of [-1, 1])
+          det.box(sl.x + fx * 1.25 + Math.cos(yaw) * s * 0.45, gy, sl.z + fz * 1.25 - Math.sin(yaw) * s * 0.45, 0.1, 0.08, 1.0, yaw, "#2a2a2a");
         det.box(sl.x, gy + 0.56, sl.z, 0.9, 0.06, 2.0, yaw, SNOW);
         q.addBox(sl.x, sl.z, 0.55, 1.35, yaw, 1.0, 0);
       });
@@ -737,11 +917,17 @@ export class TuikkuSite {
         q.addCircle(x, z, 0.1, 8.0, 7);
       }
       // old gnarled pine, wind-bent towards the east
-      const [px, pz] = P.pine, gy = H(px, pz);
+      const [px, pz] = P.pine,
+        gy = H(px, pz);
       det.cyl(px, gy - 0.2, pz, 0.28, 3.2, "#4a3a2c", 6, 0.6, 0, 0.18);
       det.cyl(px - 0.55, gy + 2.8, pz, 0.17, 2.6, "#4a3a2c", 6, 0.6, 0.1, -0.35);
       det.cyl(px + 0.4, gy + 2.6, pz + 0.3, 0.12, 2.0, "#4a3a2c", 5, 0.5, -0.3, 0.6);
-      const crowns: [number, number, number, number][] = [[-1.1, 5.1, 0, 1.5], [0.9, 4.2, 0.5, 1.2], [-0.2, 6.0, -0.3, 1.1], [1.4, 5.4, -0.4, 0.9]];
+      const crowns: [number, number, number, number][] = [
+        [-1.1, 5.1, 0, 1.5],
+        [0.9, 4.2, 0.5, 1.2],
+        [-0.2, 6.0, -0.3, 1.1],
+        [1.4, 5.4, -0.4, 0.9],
+      ];
       for (const [dx, dy, dz, s] of crowns) {
         det.cyl(px + dx, gy + dy - 0.35 * s, pz + dz, s * 1.15, 0.7 * s, "#24382a", 7, 0.55);
         det.cyl(px + dx, gy + dy + 0.3 * s, pz + dz, s * 0.75, 0.3 * s, SNOW, 7, 0.4);
@@ -751,30 +937,46 @@ export class TuikkuSite {
 
     // ---- the green octagonal pavilion (the OSM shed west of the deck)
     if (P.pavilion) {
-      const pv = P.pavilion, gy = Math.min(...pv.pts.map((p) => H(p[0], p[1])));
+      const pv = P.pavilion,
+        gy = Math.min(...pv.pts.map((p) => H(p[0], p[1])));
       const R = Math.min(2.6, Math.min(...pv.pts.map((p) => Math.hypot(p[0] - pv.cx, p[1] - pv.cz))) * 0.98);
-      const wallTop = gy + 2.5, roofTop = wallTop + 2.2;
+      const wallTop = gy + 2.5,
+        roofTop = wallTop + 2.2;
       const ring = Array.from({ length: 8 }, (_, k) => {
         const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
         return [pv.cx + Math.cos(a) * R, pv.cz + Math.sin(a) * R] as [number, number];
       });
       for (let k = 0; k < 8; k++) {
-        const a = ring[k], b = ring[(k + 1) % 8];
+        const a = ring[k],
+          b = ring[(k + 1) % 8];
         // ring is counter-clockwise in (x, z) seen from above: (x right, z down) => winding for outward faces is b->a
         wood.quad([b[0], gy - 0.3, b[1]], [a[0], gy - 0.3, a[1]], [a[0], wallTop, a[1]], [b[0], wallTop, b[1]], "#5fae7c", [0, 0, 1.5, 0, 1.5, 1.7, 0, 1.7]);
-        const ea: [number, number] = [pv.cx + (a[0] - pv.cx) * 1.25, pv.cz + (a[1] - pv.cz) * 1.25], eb: [number, number] = [pv.cx + (b[0] - pv.cx) * 1.25, pv.cz + (b[1] - pv.cz) * 1.25];
+        const ea: [number, number] = [pv.cx + (a[0] - pv.cx) * 1.25, pv.cz + (a[1] - pv.cz) * 1.25],
+          eb: [number, number] = [pv.cx + (b[0] - pv.cx) * 1.25, pv.cz + (b[1] - pv.cz) * 1.25];
         solid.tri([eb[0], wallTop - 0.1, eb[1]], [ea[0], wallTop - 0.1, ea[1]], [pv.cx, roofTop, pv.cz], k % 2 ? "#2f7a4c" : "#2a6c44");
         solid.tri([eb[0], wallTop + 0.05, eb[1]], [ea[0], wallTop + 0.05, ea[1]], [pv.cx, roofTop + 0.12, pv.cz], SNOW);
         solid.quad([eb[0], wallTop - 0.25, eb[1]], [ea[0], wallTop - 0.25, ea[1]], [ea[0], wallTop + 0.05, ea[1]], [eb[0], wallTop + 0.05, eb[1]], "#f0f0ea");
         // windows on every other side, the door facing the deck (east)
-        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2, ox = mx - pv.cx, oz = mz - pv.cz, ol = Math.hypot(ox, oz);
+        const mx = (a[0] + b[0]) / 2,
+          mz = (a[1] + b[1]) / 2,
+          ox = mx - pv.cx,
+          oz = mz - pv.cz,
+          ol = Math.hypot(ox, oz);
         const yaw = Math.atan2(ox, oz);
         if (ox / ol > 0.85) {
           det.box(mx + (ox / ol) * 0.04, gy, mz + (oz / ol) * 0.04, 0.9, 2.0, 0.08, yaw, "#f0f0ea");
           det.box(mx + (ox / ol) * 0.06, gy, mz + (oz / ol) * 0.06, 0.75, 1.9, 0.08, yaw, "#2a5a3c");
         } else if (k % 2 === 0) {
-          const tx = -oz / ol, tz = ox / ol;
-          glass.quad([mx - tx * 0.4 + (ox / ol) * 0.05, gy + 1.0, mz - tz * 0.4 + (oz / ol) * 0.05], [mx + tx * 0.4 + (ox / ol) * 0.05, gy + 1.0, mz + tz * 0.4 + (oz / ol) * 0.05], [mx + tx * 0.4 + (ox / ol) * 0.05, gy + 1.8, mz + tz * 0.4 + (oz / ol) * 0.05], [mx - tx * 0.4 + (ox / ol) * 0.05, gy + 1.8, mz - tz * 0.4 + (oz / ol) * 0.05], "#ffffff", [0.6, 0.3, 0.75, 0.3, 0.75, 0.7, 0.6, 0.7]);
+          const tx = -oz / ol,
+            tz = ox / ol;
+          glass.quad(
+            [mx - tx * 0.4 + (ox / ol) * 0.05, gy + 1.0, mz - tz * 0.4 + (oz / ol) * 0.05],
+            [mx + tx * 0.4 + (ox / ol) * 0.05, gy + 1.0, mz + tz * 0.4 + (oz / ol) * 0.05],
+            [mx + tx * 0.4 + (ox / ol) * 0.05, gy + 1.8, mz + tz * 0.4 + (oz / ol) * 0.05],
+            [mx - tx * 0.4 + (ox / ol) * 0.05, gy + 1.8, mz - tz * 0.4 + (oz / ol) * 0.05],
+            "#ffffff",
+            [0.6, 0.3, 0.75, 0.3, 0.75, 0.7, 0.6, 0.7],
+          );
           det.box(mx + (ox / ol) * 0.06, gy + 0.95, mz + (oz / ol) * 0.06, 0.95, 0.08, 0.1, yaw, "#f0f0ea");
         }
       }
@@ -801,7 +1003,14 @@ export class TuikkuSite {
     this.halo.name = "tuikku-halo";
     this.detail.add(this.halo);
     this.group.add(this.detail);
-    this.stats = { tris: { shell: stone.tris + wood.tris + solid.tris, detail: det.tris + glowG.tris, glass: glass.tris, total: stone.tris + wood.tris + solid.tris + det.tris + glowG.tris + glass.tris + 4 } };
+    this.stats = {
+      tris: {
+        shell: stone.tris + wood.tris + solid.tris,
+        detail: det.tris + glowG.tris,
+        glass: glass.tris,
+        total: stone.tris + wood.tris + solid.tris + det.tris + glowG.tris + glass.tris + 4,
+      },
+    };
 
     // the generic venue sign town.ts hangs at the door: the roof letters and the door plate replace it
     const generic = town.getObjectByName("sign:" + P.venue.id);
@@ -810,7 +1019,8 @@ export class TuikkuSite {
 
   /** circles [x, z, r, …] the forest and the clutter keep clear of (deck, terrace, racks, sleds) */
   get clear(): number[] {
-    const P = this.plan, D = P.deck;
+    const P = this.plan,
+      D = P.deck;
     const out = [(D.x0 + D.x1) / 2, (D.z0 + D.z1) / 2, 9, D.x0 - 7, (D.z0 + D.z1) / 2 + 1, 10, (P.stair.x0 + P.stair.x1) / 2, P.stair.z0, 5];
     for (const r of P.racks) out.push(r.x, r.z, 3.5);
     out.push(P.sleds[2].x, P.sleds[2].z, 5.5, P.flags[1][0], P.flags[1][1], 4);

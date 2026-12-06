@@ -94,7 +94,13 @@ export function milestoneOf(streak: number, cards: boolean): Omit<DailyOwed, "wh
     { packs: 5, money: 0, pity: "l" as const },
   ][m];
 }
-export const PITY_TEXT = { r: "next card rare or better", e: "next card epic or better", l: "next card legendary", f: "next card with a special finish", "": "" };
+export const PITY_TEXT = {
+  r: "next card rare or better",
+  e: "next card epic or better",
+  l: "next card legendary",
+  f: "next card with a special finish",
+  "": "",
+};
 
 export type DailyEvent =
   | { e: "done"; i: number; tpl: Tpl; pick: Pick; owed: DailyOwed }
@@ -129,7 +135,15 @@ export class DailyBook {
     if (day < d.top) return false;
     d.top = day;
     const plan = this.gen.plan(day);
-    d.cur = { day, picks: plan.picks.map((p) => ({ ...p })), bonus: plan.bonus ? { ...plan.bonus } : null, done: plan.picks.map(() => false), bonusDone: false, all: false, told: false };
+    d.cur = {
+      day,
+      picks: plan.picks.map((p) => ({ ...p })),
+      bonus: plan.bonus ? { ...plan.bonus } : null,
+      done: plan.picks.map(() => false),
+      bonusDone: false,
+      all: false,
+      told: false,
+    };
     // a new day counts from zero (the engine's record is emptied in place: the engine holds it)
     for (const k of Object.keys(d.ach.m)) delete d.ach.m[k];
     for (const k of Object.keys(d.ach.s)) delete d.ach.s[k];
@@ -139,7 +153,7 @@ export class DailyBook {
 
   val(k: string): number {
     const s = this.d.ach.s[k];
-    return s ? s.length : this.d.ach.m[k] ?? 0;
+    return s ? s.length : (this.d.ach.m[k] ?? 0);
   }
   progress(p: Pick): number {
     const t = TPL_BY_ID.get(p.id);
@@ -192,7 +206,11 @@ export class DailyBook {
    * Hand over what fits. host.packs(n) returns how many packs fit (MAX_PACKS); pity(kind) bumps the receiving
    * character's next card. Returns what was handed over.
    */
-  pay(host: { packs: (n: number) => number; money: (n: number) => void; pity: (k: "r" | "e" | "l" | "f") => void }): { packs: number; money: number; waiting: number } {
+  pay(host: { packs: (n: number) => number; money: (n: number) => void; pity: (k: "r" | "e" | "l" | "f") => void }): {
+    packs: number;
+    money: number;
+    waiting: number;
+  } {
     const got = { packs: 0, money: 0, waiting: 0 };
     for (const o of [...this.d.owed]) {
       if (o.money > 0) {

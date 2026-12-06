@@ -22,8 +22,11 @@ interface Stat {
 }
 
 function stat(buf: AudioBuffer, t0: number, t1: number): Stat {
-  const a = Math.max(0, Math.floor(t0 * SR)), b = Math.min(buf.length, Math.ceil(t1 * SR));
-  let pk = 0, ss = 0, best = 0;
+  const a = Math.max(0, Math.floor(t0 * SR)),
+    b = Math.min(buf.length, Math.ceil(t1 * SR));
+  let pk = 0,
+    ss = 0,
+    best = 0;
   const W = Math.floor(SR * 0.1);
   const chans = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c));
   let win = 0;
@@ -53,7 +56,12 @@ async function renderIntro(cues: Cue[], segs: MusicSeg[], total: number, mode: "
   const ctx = new OfflineAudioContext(2, Math.ceil(SR * (total + 1.5)), SR);
   const e = new Engine(ctx);
   const settings = { ...SETTINGS, music: mode === "sfx" ? 0 : SETTINGS.music, sfx: mode === "music" ? 0 : SETTINGS.sfx };
-  const ia = new IntroAudio(cues.map((c) => ({ ...c })), segs, { ctx, bank: new Bank(ctx), dest: mode === "out" ? e.limiter : ctx.destination, settings, noise: e.white, engine: e }, score ?? undefined);
+  const ia = new IntroAudio(
+    cues.map((c) => ({ ...c })),
+    segs,
+    { ctx, bank: new Bank(ctx), dest: mode === "out" ? e.limiter : ctx.destination, settings, noise: e.white, engine: e },
+    score ?? undefined,
+  );
   ia.warm();
   ia.update(0);
   const dt = 1 / 30;
@@ -108,8 +116,19 @@ async function renderGameSong(): Promise<AudioBuffer> {
   return ctx.startRendering();
 }
 
-export async function measure(cues: Cue[], segs: MusicSeg[], shots: { name: string; start: number; dur: number }[], total: number, score: Score = null): Promise<Record<string, unknown>> {
-  const [music, sfx, mix, out] = [await renderIntro(cues, segs, total, "music", score), await renderIntro(cues, segs, total, "sfx", score), await renderIntro(cues, segs, total, "mix", score), await renderIntro(cues, segs, total, "out", score)];
+export async function measure(
+  cues: Cue[],
+  segs: MusicSeg[],
+  shots: { name: string; start: number; dur: number }[],
+  total: number,
+  score: Score = null,
+): Promise<Record<string, unknown>> {
+  const [music, sfx, mix, out] = [
+    await renderIntro(cues, segs, total, "music", score),
+    await renderIntro(cues, segs, total, "sfx", score),
+    await renderIntro(cues, segs, total, "mix", score),
+    await renderIntro(cues, segs, total, "out", score),
+  ];
   const perShot = shots.map((s) => ({
     shot: s.name,
     t: `${s.start.toFixed(1)}-${(s.start + s.dur).toFixed(1)}`,
@@ -124,9 +143,16 @@ export async function measure(cues: Cue[], segs: MusicSeg[], shots: { name: stri
   for (const c of cues)
     if (["thud", "splash", "shutter", "boom", "brake", "crunch", "snore", "siren", "chime", "rip", "chirp"].includes(c.sfx) || c.duck) {
       // (intro3) music under the hit vs. the same stretch one bar later (the groove is steady bar to bar)
-      const bar = 4 * 60 / 145;
-      const pre = stat(music, c.t + 0.04, c.t + 0.2).rms, post = stat(music, c.t + bar + 0.04, c.t + bar + 0.2).rms;
-      duck.push({ sfx: c.sfx === "game" ? c.name : c.sfx, t: Math.round(c.t * 100) / 100, musicUnder: pre, musicBarLater: post, dip: Math.round((pre - post) * 10) / 10 });
+      const bar = (4 * 60) / 145;
+      const pre = stat(music, c.t + 0.04, c.t + 0.2).rms,
+        post = stat(music, c.t + bar + 0.04, c.t + bar + 0.2).rms;
+      duck.push({
+        sfx: c.sfx === "game" ? c.name : c.sfx,
+        t: Math.round(c.t * 100) / 100,
+        musicUnder: pre,
+        musicBarLater: post,
+        dip: Math.round((pre - post) * 10) / 10,
+      });
     }
   // each one-shot alone (first cue of each kind, with its intro duration and volume)
   const seen = new Set<string>();
@@ -139,7 +165,8 @@ export async function measure(cues: Cue[], segs: MusicSeg[], shots: { name: stri
     oneShots[key] = { ...stat(b, 0, b.duration), dur: c.dur ?? 1 };
   }
   const game: Record<string, Stat> = {};
-  for (const n of ["splash", "brake", "engine", "snore", "whoosh", "cheer", "punch", "land", "horn", "glass", "door", "gunshot", "shatter", "kippis"]) game[n] = stat(await renderGameSfx(n), 0, 3);
+  for (const n of ["splash", "brake", "engine", "snore", "whoosh", "cheer", "punch", "land", "horn", "glass", "door", "gunshot", "shatter", "kippis"])
+    game[n] = stat(await renderGameSfx(n), 0, 3);
   const gs = await renderGameSong();
   game["music: schlager in a venue"] = stat(gs, 0.5, gs.duration);
   return { settings: SETTINGS, whole, perShot, duck, oneShots, game };

@@ -42,11 +42,30 @@ export interface JoinViewOpts {
 }
 
 const SEAT_H = 0.45;
-const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2;
-const _e = new THREE.Euler(), _t = new THREE.Matrix4(), _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(), R = new THREE.Matrix4(), Pm = new THREE.Matrix4(), Tm = new THREE.Matrix4(), Sm = new THREE.Matrix4(), Em = new THREE.Matrix4();
+const UARM = 0.29,
+  FARM = 0.27,
+  SHOULDER_X = 0.2;
+const _e = new THREE.Euler(),
+  _t = new THREE.Matrix4(),
+  _s = new THREE.Vector3();
+const R0 = new THREE.Matrix4(),
+  R = new THREE.Matrix4(),
+  Pm = new THREE.Matrix4(),
+  Tm = new THREE.Matrix4(),
+  Sm = new THREE.Matrix4(),
+  Em = new THREE.Matrix4();
 const V = new THREE.Vector3();
-function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number, order: THREE.EulerOrder): THREE.Matrix4 {
+function loc(
+  out: THREE.Matrix4,
+  parent: THREE.Matrix4,
+  tx: number,
+  ty: number,
+  tz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  order: THREE.EulerOrder,
+): THREE.Matrix4 {
   _e.set(rx, ry, rz, order);
   _t.makeRotationFromEuler(_e);
   _t.elements[12] = tx;
@@ -56,7 +75,9 @@ function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, 
 }
 /** the right fist in world space (same chain as src/player/weaponView.ts handFrame) */
 function fist(x: number, y: number, z: number, yaw: number, p: Pose, look: Partial<Look> | null, out: THREE.Vector3): THREE.Vector3 {
-  const sc = look?.scale ?? 1, bulk = look?.bulk ?? 1, stoop = look?.stoop ?? 0;
+  const sc = look?.scale ?? 1,
+    bulk = look?.bulk ?? 1,
+    stoop = look?.stoop ?? 0;
   _e.set(0, yaw, 0, "YXZ");
   R0.makeRotationFromEuler(_e);
   R0.scale(_s.set(sc, sc, sc));
@@ -162,7 +183,17 @@ export class JoinView {
   private sprite(i: number): THREE.Sprite {
     let s = this.flames[i];
     if (!s) {
-      s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: 0xffa040, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false }));
+      s = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: glowTex(),
+          color: 0xffa040,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          transparent: true,
+          opacity: 0.9,
+          fog: false,
+        }),
+      );
       this.flames.push(s);
       this.group.add(s);
     }
@@ -181,7 +212,8 @@ export class JoinView {
   /** Every frame, after the avatar and the remote players have been posed. */
   frame(dt: number, local: { x: number; y: number; z: number; yaw: number; pose: Pose | null; look: Look | null } | null): void {
     this.time += dt;
-    let n = 0, ns = 0;
+    let n = 0,
+      ns = 0;
     const draw = (x: number, y: number, z: number, kind: number, seed: number) => {
       const st = this.stick(ns++);
       st.visible = true;
@@ -215,7 +247,10 @@ export class JoinView {
       }
     };
     const l = this.o.local();
-    let lx = 0, ly = 0, lz = 0, lit = false;
+    let lx = 0,
+      ly = 0,
+      lz = 0,
+      lit = false;
     if (local && l && (l.kind === JK.torch || l.kind === JK.sparkler) && local.pose && this.o.avatar.root.visible) {
       fist(local.x, local.y, local.z, local.yaw, local.pose, local.look, V);
       draw(V.x, V.y, V.z, l.kind, 0);

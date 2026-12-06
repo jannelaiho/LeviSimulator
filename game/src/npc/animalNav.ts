@@ -35,10 +35,15 @@ export const NAV_DEBUG = { off: false, moves: 0, hits: 0, lake: 0 };
 (globalThis as { __animalNav?: typeof NAV_DEBUG }).__animalNav = NAV_DEBUG;
 
 const P = new THREE.Vector3();
-let qx = 0, qz = 0, qr = 0, qhit = false;
+let qx = 0,
+  qz = 0,
+  qr = 0,
+  qhit = false;
 const trunkCb = (tx: number, tz: number, tr: number): void => {
-  const dx = qx - tx, dz = qz - tz;
-  const d = Math.hypot(dx, dz), m = tr + qr;
+  const dx = qx - tx,
+    dz = qz - tz;
+  const d = Math.hypot(dx, dz),
+    m = tr + qr;
   if (d < m && d > 1e-4) {
     qx = tx + (dx / d) * m;
     qz = tz + (dz / d) * m;
@@ -49,19 +54,29 @@ const trunkCb = (tx: number, tz: number, tr: number): void => {
 // ---------------------------------------------------------------- lakes (a coarse mask, rasterised once)
 
 const LCELL = 5;
-interface LakeMask { x0: number; z0: number; w: number; h: number; bits: Uint8Array }
+interface LakeMask {
+  x0: number;
+  z0: number;
+  w: number;
+  h: number;
+  bits: Uint8Array;
+}
 const masks = new WeakMap<World, LakeMask[]>();
 function rasterise(l: LakeData): LakeMask | null {
   const pts = l.outline;
   if (!pts || pts.length < 3) return null;
-  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity;
   for (const [x, z] of pts) {
     if (x < x0) x0 = x;
     if (x > x1) x1 = x;
     if (z < z0) z0 = z;
     if (z > z1) z1 = z;
   }
-  const w = Math.max(1, Math.ceil((x1 - x0) / LCELL)), h = Math.max(1, Math.ceil((z1 - z0) / LCELL));
+  const w = Math.max(1, Math.ceil((x1 - x0) / LCELL)),
+    h = Math.max(1, Math.ceil((z1 - z0) / LCELL));
   const bits = new Uint8Array(w * h);
   const xs: number[] = [];
   // scanline fill along the cell centres
@@ -69,12 +84,14 @@ function rasterise(l: LakeData): LakeMask | null {
     const z = z0 + (r + 0.5) * LCELL;
     xs.length = 0;
     for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) {
-      const az = pts[j][1], bz = pts[k][1];
-      if ((bz > z) !== (az > z)) xs.push(pts[k][0] + ((z - bz) / (az - bz)) * (pts[j][0] - pts[k][0]));
+      const az = pts[j][1],
+        bz = pts[k][1];
+      if (bz > z !== az > z) xs.push(pts[k][0] + ((z - bz) / (az - bz)) * (pts[j][0] - pts[k][0]));
     }
     xs.sort((a, b) => a - b);
     for (let i = 0; i + 1 < xs.length; i += 2) {
-      const c0 = Math.max(0, Math.ceil((xs[i] - x0) / LCELL - 0.5)), c1 = Math.min(w - 1, Math.floor((xs[i + 1] - x0) / LCELL - 0.5));
+      const c0 = Math.max(0, Math.ceil((xs[i] - x0) / LCELL - 0.5)),
+        c1 = Math.min(w - 1, Math.floor((xs[i + 1] - x0) / LCELL - 0.5));
       for (let c = c0; c <= c1; c++) bits[r * w + c] = 1;
     }
   }
@@ -93,7 +110,8 @@ export function onLake(world: World, x: number, z: number): boolean {
   }
   for (let i = 0; i < ms.length; i++) {
     const m = ms[i];
-    const c = Math.floor((x - m.x0) / LCELL), r = Math.floor((z - m.z0) / LCELL);
+    const c = Math.floor((x - m.x0) / LCELL),
+      r = Math.floor((z - m.z0) / LCELL);
     if (c < 0 || r < 0 || c >= m.w || r >= m.h) continue;
     if (m.bits[r * m.w + c]) return true;
   }
@@ -110,7 +128,17 @@ export const NAV = { x: 0, z: 0, nx: 0, nz: 0 };
  * behaviour's desired yaw through navFace() before turning. trunks: collide with tree trunks too. noLake: the
  * species stays off the ice. Returns true when something was in the way.
  */
-export function animalMove(world: World, a: { x: number; z: number }, mx: number, mz: number, r: number, mem: NavMem | null, dt: number, trunks = true, noLake = false): boolean {
+export function animalMove(
+  world: World,
+  a: { x: number; z: number },
+  mx: number,
+  mz: number,
+  r: number,
+  mem: NavMem | null,
+  dt: number,
+  trunks = true,
+  noLake = false,
+): boolean {
   if (!Number.isFinite(mx + mz)) return false;
   if (mem && mem.navAge !== undefined) mem.navAge += dt;
   if (NAV_DEBUG.off) {
@@ -126,7 +154,8 @@ export function animalMove(world: World, a: { x: number; z: number }, mx: number
   return false;
 }
 function step(world: World, a: { x: number; z: number }, mx: number, mz: number, r: number, mem: NavMem | null, trunks: boolean, noLake: boolean): boolean {
-  const tx = a.x + mx, tz = a.z + mz;
+  const tx = a.x + mx,
+    tz = a.z + mz;
   NAV_DEBUG.moves++;
   P.set(tx, 0, tz);
   let hit = world.collide(P, r);
@@ -142,14 +171,16 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
       hit = true;
     }
   }
-  let nx = P.x - tx, nz = P.z - tz;
+  let nx = P.x - tx,
+    nz = P.z - tz;
   if (noLake && onLake(world, P.x, P.z) && !onLake(world, a.x, a.z)) {
     // the shore: stay put this step; normal = towards the dry cells around
     NAV_DEBUG.lake++;
     nx = 0;
     nz = 0;
     for (let k = 0; k < 8; k++) {
-      const cx = Math.cos(k * 0.7853981), cz = Math.sin(k * 0.7853981);
+      const cx = Math.cos(k * 0.7853981),
+        cz = Math.sin(k * 0.7853981);
       if (!onLake(world, a.x + cx * LCELL * 1.5, a.z + cz * LCELL * 1.5)) (nx += cx), (nz += cz);
     }
     if (nx * nx + nz * nz < 1e-6) (nx = -mx), (nz = -mz);
@@ -180,13 +211,15 @@ function step(world: World, a: { x: number; z: number }, mx: number, mz: number,
     // which way along it: the way it was already going; head-on = keep the side of a recent detour, else pick by seed-less parity of position
     const cr = (mx * nz - mz * nx) / len;
     let s = mem.navS ?? 0;
-    if (!((mem.navAge ?? 9) < 2.5 && s !== 0)) s = Math.abs(cr) > 0.12 ? (cr > 0 ? -1 : 1) : s !== 0 ? s : (Math.floor(a.x * 3) + Math.floor(a.z * 3)) & 1 ? 1 : -1;
+    if (!((mem.navAge ?? 9) < 2.5 && s !== 0))
+      s = Math.abs(cr) > 0.12 ? (cr > 0 ? -1 : 1) : s !== 0 ? s : (Math.floor(a.x * 3) + Math.floor(a.z * 3)) & 1 ? 1 : -1;
     mem.navS = s;
     mem.navNx = nx;
     mem.navNz = nz;
     mem.navAge = 0;
     // along the obstacle, leaning a little away from it so it peels off instead of rubbing
-    const hx = -nz * s + nx * 0.22, hz = nx * s + nz * 0.22;
+    const hx = -nz * s + nx * 0.22,
+      hz = nx * s + nz * 0.22;
     mem.navYaw = Math.atan2(-hx, -hz);
     mem.navT = 0.9;
   }
@@ -201,7 +234,8 @@ export function navFace(mem: NavMem, face: number, dt: number): number {
   const t = mem.navT ?? 0;
   if (t <= 0) return face;
   mem.navT = t - dt;
-  const fx = -Math.sin(face), fz = -Math.cos(face);
+  const fx = -Math.sin(face),
+    fz = -Math.cos(face);
   if (fx * (mem.navNx ?? 0) + fz * (mem.navNz ?? 0) > 0.25) {
     mem.navT = 0;
     return face;

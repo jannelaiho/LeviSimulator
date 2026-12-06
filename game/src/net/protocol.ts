@@ -257,7 +257,8 @@ export function validShotski(op: string, data: QuestData, sender: number, s: Wir
   const host = data[0] === sender;
   switch (op) {
     case "open":
-      if (!host || !s || data.length !== 7 || !n(2, -1e7, 1e7) || !n(3, -1e7, 1e7) || !n(4, 0, 4095) || !n(5, 4, 6) || typeof data[6] !== "string") return false;
+      if (!host || !s || data.length !== 7 || !n(2, -1e7, 1e7) || !n(3, -1e7, 1e7) || !n(4, 0, 4095) || !n(5, 4, 6) || typeof data[6] !== "string")
+        return false;
       return data[6] === s[11] && Math.hypot((data[2] as number) - s[0], (data[3] as number) - s[2]) <= SHOTSKI_RANGE_CM;
     case "join":
       return !host && data.length === 3 && n(2, 0, 5);
@@ -330,7 +331,17 @@ export const PARK_KEEP = 96;
 /** Validate a parked-car payload (the array after the tag). Null if malformed. */
 export function validParked(a: unknown[], from = 0): WireParked | null {
   if (a.length - from !== PARKED_LEN) return null;
-  const lim: [number, number][] = [[0, 100_000], [-1e7, 1e7], [-1e7, 1e7], [0, 4095], [0, 200], [0, 101 ** 4 - 1], [-700, 700], [-700, 700], [0, 0xfff]];
+  const lim: [number, number][] = [
+    [0, 100_000],
+    [-1e7, 1e7],
+    [-1e7, 1e7],
+    [0, 4095],
+    [0, 200],
+    [0, 101 ** 4 - 1],
+    [-700, 700],
+    [-700, 700],
+    [0, 0xfff],
+  ];
   const out: number[] = [];
   for (let i = 0; i < PARKED_LEN; i++) {
     const v = a[from + i];
@@ -359,7 +370,12 @@ export function cleanNick(raw: unknown): string {
 /** Strip control/format chars, collapse whitespace, clip to CHAT_MAX code points. */
 export function cleanChat(raw: unknown): string {
   if (typeof raw !== "string") return "";
-  const s = raw.slice(0, CHAT_MAX * 4).normalize("NFC").replace(BAD_CHARS, "").replace(/\s+/g, " ").trim();
+  const s = raw
+    .slice(0, CHAT_MAX * 4)
+    .normalize("NFC")
+    .replace(BAD_CHARS, "")
+    .replace(/\s+/g, " ")
+    .trim();
   const cps = [...s];
   return cps.length > CHAT_MAX ? cps.slice(0, CHAT_MAX).join("") : s;
 }
@@ -382,7 +398,8 @@ export function validLook(v: unknown): WireLook | null {
   if (!Array.isArray(v) || (v.length !== 7 && v.length !== 12)) return null; // (profiles) 12 = with the character extras
   for (let i = 0; i < 5; i++) if (!isInt(v[i], 0, 0xffffff)) return null;
   if (!isInt(v[5], 0, 15) || !isInt(v[6], 0, 2)) return null;
-  if (v.length === 12 && !(isInt(v[7], 0, 0xffffff) && isInt(v[8], 0, 0xffffff) && isInt(v[9], 0, 255) && isInt(v[10], 0, 255) && isInt(v[11], 0, 0xffffff))) return null;
+  if (v.length === 12 && !(isInt(v[7], 0, 0xffffff) && isInt(v[8], 0, 0xffffff) && isInt(v[9], 0, 255) && isInt(v[10], 0, 255) && isInt(v[11], 0, 0xffffff)))
+    return null;
   return v.slice() as WireLook;
 }
 
@@ -392,7 +409,7 @@ const clampInt = (v: unknown, lo: number, hi: number): number => {
 };
 
 /** Drop an out-of-range emote id from the flags. */
-const emoteSafe = (f: number): number => (((f & EMOTE_MASK) >>> EMOTE_SHIFT) > EMOTE_MAX ? f & ~EMOTE_MASK : f);
+const emoteSafe = (f: number): number => ((f & EMOTE_MASK) >>> EMOTE_SHIFT > EMOTE_MAX ? f & ~EMOTE_MASK : f);
 
 /**
  * (xc) Cross-country skiing on the wire: in mode "ski" (no vehicle) WireState.vcol is otherwise unused, so it carries
@@ -403,7 +420,11 @@ export const XC_TAG = 1 << 23;
 export const XC_SKATE = 1 << 22;
 export const XC_TECH_MAX = 7;
 export const xcToWire = (tech: number, skate: boolean, period: number, sink: number): number =>
-  XC_TAG | (skate ? XC_SKATE : 0) | (Math.max(0, Math.min(XC_TECH_MAX, tech | 0))) | (Math.max(0, Math.min(255, Math.round(period * 100))) << 8) | (Math.max(0, Math.min(15, Math.round(sink * 15))) << 16);
+  XC_TAG |
+  (skate ? XC_SKATE : 0) |
+  Math.max(0, Math.min(XC_TECH_MAX, tech | 0)) |
+  (Math.max(0, Math.min(255, Math.round(period * 100))) << 8) |
+  (Math.max(0, Math.min(15, Math.round(sink * 15))) << 16);
 export const xcFromWire = (v: number): { tech: number; skate: boolean; period: number; sink: number } | null =>
   v & XC_TAG ? { tech: v & 7, skate: (v & XC_SKATE) !== 0, period: ((v >> 8) & 255) / 100, sink: ((v >> 16) & 15) / 15 } : null;
 /** (xc) vcol sanity: an XC code only in mode "ski" with no vehicle, no stray bits, period >= 0.2 s */
@@ -460,7 +481,9 @@ export const MOUNT_TAG_MASK = 0xf00000;
 export const mountToWire = (scale: number, tint: number, buck: boolean, graze: boolean, hop = false): number =>
   MOUNT_TAG | Math.max(0, Math.min(15, Math.round((scale - 0.7) / 0.025))) | ((tint & 7) << 4) | (buck ? 128 : 0) | (graze ? 256 : 0) | (hop ? 512 : 0); // (ride) bit 9: jumping a fence / bank
 export const mountFromWire = (v: number): { scale: number; tint: number; buck: boolean; graze: boolean; hop: boolean } | null =>
-  (v & MOUNT_TAG_MASK) === MOUNT_TAG ? { scale: 0.7 + (v & 15) * 0.025, tint: (v >> 4) & 7, buck: (v & 128) !== 0, graze: (v & 256) !== 0, hop: (v & 512) !== 0 } : null;
+  (v & MOUNT_TAG_MASK) === MOUNT_TAG
+    ? { scale: 0.7 + (v & 15) * 0.025, tint: (v >> 4) & 7, buck: (v & 128) !== 0, graze: (v & 256) !== 0, hop: (v & 512) !== 0 }
+    : null;
 
 export const yawToWire = (yaw: number): number => {
   const t = yaw / (Math.PI * 2);
@@ -557,7 +580,8 @@ export const HUNT_RANGE_CM = 20000;
 /** (hunt) Server-side check of a hunt message on top of validQuest. */
 export function validHunt(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11] || op !== "mark" || data.length !== 3) return false;
-  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (!n(0, -1e7, 1e7) || !n(1, -1e7, 1e7) || !n(2, 0, HUNT_KINDS - 1)) return false;
   return Math.hypot((data[0] as number) - s[0], (data[1] as number) - s[2]) <= HUNT_RANGE_CM;
 }
@@ -575,7 +599,8 @@ export const TOURS_QID = "tours";
 /** (tours) Server-side check of a tours message on top of validQuest: outdoors, known shape, sane numbers. */
 export function validTours(op: string, data: QuestData, s: WireState | null): boolean {
   if (!s || s[11]) return false;
-  const n = (i: number, lo: number, hi: number) => typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
+  const n = (i: number, lo: number, hi: number) =>
+    typeof data[i] === "number" && Number.isInteger(data[i]) && (data[i] as number) >= lo && (data[i] as number) <= hi;
   if (op === "leave") return data.length === 1 && (n(0, 10, 15) || n(0, 40, 40));
   if (op !== "prog") return false;
   if (n(0, 40, 40)) return data.length === 2 && n(1, 0, 1);
@@ -586,7 +611,8 @@ export function validTours(op: string, data: QuestData, s: WireState | null): bo
 
 /** (pee) stroke point (dx, dz metres from the message origin) <-> 3 chars; null if out of range */
 export function peeEncode(dx: number, dz: number): string | null {
-  const ix = Math.round(dx * 50) + 256, iz = Math.round(dz * 50) + 256;
+  const ix = Math.round(dx * 50) + 256,
+    iz = Math.round(dz * 50) + 256;
   if (ix < 0 || ix > 511 || iz < 0 || iz > 511) return null;
   const v = (ix << 9) | iz;
   const A = PEE_ALPHABET;
@@ -594,7 +620,9 @@ export function peeEncode(dx: number, dz: number): string | null {
 }
 export function peeDecode(str: string, out: number[]): void {
   for (let i = 0; i + 2 < str.length; i += 3) {
-    const a = PEE_ALPHABET.indexOf(str[i]), b = PEE_ALPHABET.indexOf(str[i + 1]), c = PEE_ALPHABET.indexOf(str[i + 2]);
+    const a = PEE_ALPHABET.indexOf(str[i]),
+      b = PEE_ALPHABET.indexOf(str[i + 1]),
+      c = PEE_ALPHABET.indexOf(str[i + 2]);
     if (a < 0 || b < 0 || c < 0) continue;
     const v = (a << 12) | (b << 6) | c;
     out.push(((v >> 9) - 256) / 50, ((v & 511) - 256) / 50);

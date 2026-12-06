@@ -201,7 +201,8 @@ export function stepWalk(s: SimState, inp: SimInput, w: SimWorld, dt: number): v
   p.stumbleX *= decay;
   p.stumbleZ *= decay;
 
-  const bankOx = p.x, bankOz = p.z; // (banks)
+  const bankOx = p.x,
+    bankOz = p.z; // (banks)
   p.x += (p.vx + p.stumbleX) * dt;
   p.z += (p.vz + p.stumbleZ) * dt;
   const ux = p.x;
@@ -367,7 +368,11 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       const deepPole = !p.pisteId && !p.onRoad;
       // (pathski) a footpath: the stroke tops out a bit lower than on the piste (~5 m/s on W, ~7 on Shift)
       const pathPole = !p.pisteId && !!p.onPath;
-      const fade = deepPole ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1) : pathPole ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1) : clamp((8.5 - v) / 4, 0, 1);
+      const fade = deepPole
+        ? clamp(((inp.run ? 8.0 : 4.9) - v) / 3, 0, 1)
+        : pathPole
+          ? clamp(((inp.run ? 8.0 : 6.2) - v) / 4, 0, 1)
+          : clamp((8.5 - v) / 4, 0, 1);
       const pulse = Math.max(0, Math.sin(p.pole * Math.PI * 2)) * 2.2; // push phase of the stroke
       const push = (inp.run ? 4.6 : 3.4) * fade * pulse + 0.6 * fade; // + a little skating in between
       ax += dx * push;
@@ -416,7 +421,7 @@ export function stepSki(s: SimState, inp0: SimInput, w: SimWorld, dt: number): v
       }
       // a clean, committed carve on a slope pumps a little speed out of the turn
       if (SKIFUN_ENABLED && !p.butt && sk < 0.3 && Math.abs(steer) > 0.4 && v > 6 && v < 24 && along > 0) {
-        const pump = 0.3 * (Math.abs(steer) - 0.4) / 0.6 * (1 - sk / 0.3) * clamp(Math.sqrt(1 - N.y * N.y) / 0.12, 0, 1);
+        const pump = ((0.3 * (Math.abs(steer) - 0.4)) / 0.6) * (1 - sk / 0.3) * clamp(Math.sqrt(1 - N.y * N.y) / 0.12, 0, 1);
         p.vx += dx * pump * dt;
         p.vy += dy * pump * dt;
         p.vz += dz * pump * dt;
@@ -673,7 +678,7 @@ export function stepLift(s: SimState, w: SimWorld, dt: number): void {
 /** Walking around inside a building: flat floors (with steps), interior walls, drunk drift and stumbles. */
 export function stepInside(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
   const it = s.interior;
-  const iw = it ? w.interior?.(it.id) ?? null : null;
+  const iw = it ? (w.interior?.(it.id) ?? null) : null;
   const p = s.player;
   if (!it || !iw) return; // legacy menu-only venue
   const st = s.stats;

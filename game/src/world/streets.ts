@@ -27,7 +27,8 @@ import { STREETS_ENABLED } from "../flags";
 
 const RES = 1024;
 const SIZE = 1600;
-const X0 = -1500 - SIZE / 2, Z0 = -1900 - SIZE / 2;
+const X0 = -1500 - SIZE / 2,
+  Z0 = -1900 - SIZE / 2;
 const VILLAGE = { x: -1450, z: -1800 };
 
 export const streetUniforms = {
@@ -50,9 +51,19 @@ const hashStr = (s: string): number => {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return ((h >>> 0) % 10007) / 10007;
 };
-const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
 
-export interface StreetStats { junctions: number; crossings: number; busBays: number; doors: number; ms: number; hash: number }
+export interface StreetStats {
+  junctions: number;
+  crossings: number;
+  busBays: number;
+  doors: number;
+  ms: number;
+  hash: number;
+}
 
 /** Build the wear map (once, at load). Deterministic from world data. */
 export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorInfo[], bays: { x: number; z: number }[] = []): StreetStats {
@@ -60,7 +71,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   const stats: StreetStats = { junctions: 0, crossings: 0, busBays: 0, doors: 0, ms: 0, hash: 0 };
   if (!STREETS_ENABLED || typeof document === "undefined") return stats;
   const s = RES / SIZE;
-  const X = (x: number) => (x - X0) * s, Z = (z: number) => (z - Z0) * s;
+  const X = (x: number) => (x - X0) * s,
+    Z = (z: number) => (z - Z0) * s;
   const inBox = (x: number, z: number, m = 0) => x > X0 - m && x < X0 + SIZE + m && z > Z0 - m && z < Z0 + SIZE + m;
   const mk = () => {
     const c = document.createElement("canvas");
@@ -71,8 +83,10 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     x.lineCap = x.lineJoin = "round";
     return { c, x };
   };
-  const A = mk(), T = mk();
-  const a = A.x, t = T.x;
+  const A = mk(),
+    T = mk();
+  const a = A.x,
+    t = T.x;
   const roadKinds = new Set(["main", "street", "service"]);
   const isRoad = (k: string) => roadKinds.has(k);
   const deg = new Float32Array(f.roads.length);
@@ -113,7 +127,9 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   // ---- junction wear blobs + braking zones on the approach (R, additive)
   a.globalCompositeOperation = "lighter";
   const blob = (x: number, z: number, r: number, rv: number, bv: number) => {
-    const px = X(x), pz = Z(z), rr = Math.max(1.5, r * s);
+    const px = X(x),
+      pz = Z(z),
+      rr = Math.max(1.5, r * s);
     const g = a.createRadialGradient(px, pz, 0, px, pz, rr);
     g.addColorStop(0, `rgb(${rv},0,${bv})`);
     g.addColorStop(0.5, `rgb(${Math.round(rv * 0.6)},0,${Math.round(bv * 0.6)})`);
@@ -126,16 +142,20 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
     // braking zone: 28 m back along the road from the junction
     const pts = f.roads[j.owner].points;
     const seq = j.end ? [...pts].reverse() : pts;
-    let left = 28, px = seq[0][0], pz = seq[0][1];
+    let left = 28,
+      px = seq[0][0],
+      pz = seq[0][1];
     const line: [number, number][] = [[px, pz]];
     for (let k = 1; k < seq.length && left > 0; k++) {
       const [qx, qz] = seq[k];
       const l = Math.hypot(qx - px, qz - pz);
       const u = Math.min(1, left / Math.max(l, 1e-6));
-      px = px + (qx - px) * u; pz = pz + (qz - pz) * u;
+      px = px + (qx - px) * u;
+      pz = pz + (qz - pz) * u;
       line.push([px, pz]);
       left -= l * u;
-      px = qx; pz = qz;
+      px = qx;
+      pz = qz;
       if (u < 1) break;
     }
     const [ex, ez] = line[line.length - 1];
@@ -151,7 +171,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   // bus-stop bays: the seat faces the road; the bay is ~5.5 m in front of it
   for (const st of SEATS_DEBUG.list) {
     if (!st.key.startsWith("bus:")) continue;
-    const fx = -Math.sin(st.yaw), fz = -Math.cos(st.yaw);
+    const fx = -Math.sin(st.yaw),
+      fz = -Math.cos(st.yaw);
     blob(st.x + fx * 5.5, st.z + fz * 5.5, 10, 170, 70);
     stats.busBays++;
   }
@@ -169,27 +190,37 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   f.roads.forEach((r) => {
     if (r.kind !== "path" || r.points.length < 2) return;
     for (let k = 1; k < r.points.length; k++) {
-      const [ax, az] = r.points[k - 1], [bx, bz] = r.points[k];
+      const [ax, az] = r.points[k - 1],
+        [bx, bz] = r.points[k];
       const l = Math.hypot(bx - ax, bz - az);
       if (l < 0.5 || !inBox(ax, az, 10)) continue;
-      const dx = (bx - ax) / l, dz = (bz - az) / l;
+      const dx = (bx - ax) / l,
+        dz = (bz - az) / l;
       for (let m = 0; m <= l; m += 1) {
-        const x = ax + dx * m, z = az + dz * m;
+        const x = ax + dx * m,
+          z = az + dz * m;
         const hit = q.nearestRoad(x, z, -1, crossKinds);
         if (!hit || hit.edge > -hit.width / 2 + 0.6) continue;
         if (Math.abs(dx * hit.dx + dz * hit.dz) > 0.6) continue;
         if (cross.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < 144)) continue;
         cross.push([x, z]);
         // rectangle across the road (long axis = road normal), 3.6 m along the road
-        const nx = -hit.dz, nz = hit.dx;
+        const nx = -hit.dz,
+          nz = hit.dx;
         const half = hit.width / 2 + 0.6;
         for (let lv = 0; lv < 4; lv++) {
           const ha = 2.1 * (1 - lv / 4.5);
           const v = Math.round((255 * (lv + 1)) / 4);
           a.fillStyle = `rgb(0,${v},0)`;
           a.beginPath();
-          for (const [sa, sn] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-            const wx_ = x + hit.dx * ha * sa + nx * half * sn, wz = z + hit.dz * ha * sa + nz * half * sn;
+          for (const [sa, sn] of [
+            [-1, -1],
+            [1, -1],
+            [1, 1],
+            [-1, 1],
+          ]) {
+            const wx_ = x + hit.dx * ha * sa + nx * half * sn,
+              wz = z + hit.dz * ha * sa + nz * half * sn;
             a.lineTo(X(wx_), Z(wz));
           }
           a.closePath();
@@ -202,7 +233,8 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   stats.crossings = cross.length;
 
   // ---- pack
-  const ad = a.getImageData(0, 0, RES, RES).data, td = t.getImageData(0, 0, RES, RES).data;
+  const ad = a.getImageData(0, 0, RES, RES).data,
+    td = t.getImageData(0, 0, RES, RES).data;
   const out = new Uint8Array(RES * RES * 4);
   for (let i = 0; i < RES * RES; i++) {
     out[i * 4] = ad[i * 4];
@@ -225,7 +257,10 @@ export function buildStreetWear(f: WorldFeatures, q: WorldQueries, doors: DoorIn
   // debug handle (screenshots / tests): where the interesting bits are
   if (typeof window !== "undefined")
     (window as unknown as Record<string, unknown>).__leviStreets = {
-      stats, uniforms: streetUniforms, crossings: cross, junctions: junc.map((j) => [j.x, j.z]),
+      stats,
+      uniforms: streetUniforms,
+      crossings: cross,
+      junctions: junc.map((j) => [j.x, j.z]),
       bus: SEATS_DEBUG.list.filter((st) => st.key.startsWith("bus:")).map((st) => [st.x, st.z, st.yaw]),
       bays: bays.filter((b) => inBox(b.x, b.z)).map((b) => [b.x, b.z]),
     };
@@ -251,7 +286,9 @@ export function updateStreets(dt = 1 / 60): void {
 
 /** melt, fresh, ice, wet from the live weather (safe defaults: midwinter). */
 export function streetWxTarget(out: THREE.Vector4): THREE.Vector4 {
-  let melt = 0, fresh = 0, ice = 0.25;
+  let melt = 0,
+    fresh = 0,
+    ice = 0.25;
   const id = forced ?? wx.season?.id ?? "advent";
   if (id === "spring") melt = 0.45;
   else if (id === "vappu") melt = 0.8;

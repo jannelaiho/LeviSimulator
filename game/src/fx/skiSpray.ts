@@ -33,7 +33,10 @@ export class SkiSpray {
   private snowfall: THREE.Object3D | null | undefined;
   private live = 0;
 
-  constructor(private scene: THREE.Scene, private heightAt: (x: number, z: number) => number) {
+  constructor(
+    private scene: THREE.Scene,
+    private heightAt: (x: number, z: number) => number,
+  ) {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute("aSize", new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
@@ -94,8 +97,20 @@ export class SkiSpray {
     const i = this.nextS;
     this.nextS = (this.nextS + 1) % SPRAY;
     const sp = (1 + Math.random() * 2.8) * power;
-    const jx = (Math.random() - 0.5) * 1.6, jz = (Math.random() - 0.5) * 1.6;
-    this.spawn(i, x + (Math.random() - 0.5) * 0.5, y + 0.08, z + (Math.random() - 0.5) * 0.5, dirX * sp + carryX + jx, 1 + Math.random() * 2.6 * power, dirZ * sp + carryZ + jz, 0.4 + Math.random() * 0.6, 0.04 + Math.random() * 0.07, 0.3 + Math.random() * 0.3);
+    const jx = (Math.random() - 0.5) * 1.6,
+      jz = (Math.random() - 0.5) * 1.6;
+    this.spawn(
+      i,
+      x + (Math.random() - 0.5) * 0.5,
+      y + 0.08,
+      z + (Math.random() - 0.5) * 0.5,
+      dirX * sp + carryX + jx,
+      1 + Math.random() * 2.6 * power,
+      dirZ * sp + carryZ + jz,
+      0.4 + Math.random() * 0.6,
+      0.04 + Math.random() * 0.07,
+      0.3 + Math.random() * 0.3,
+    );
   }
 
   update(dt: number, s: SimState, camera: THREE.PerspectiveCamera, viewportH: number): void {
@@ -104,7 +119,8 @@ export class SkiSpray {
     const skiing = p.mode === "ski" && !p.butt && !s.interior && !s.stats.xcSkis;
     const sp = Math.hypot(p.vx, p.vz);
     if (skiing) {
-      const rx = Math.cos(p.yaw), rz = -Math.sin(p.yaw); // skier's right
+      const rx = Math.cos(p.yaw),
+        rz = -Math.sin(p.yaw); // skier's right
       const lat = sp > 0.5 ? (p.vx * rx + p.vz * rz) / sp : 0; // sideways slide, + = to the right
       const slip = Math.min(1, Math.max(0, (Math.abs(lat) - 0.12) / 0.3));
       const grounded = p.grounded;
@@ -115,7 +131,8 @@ export class SkiSpray {
         this.accS += amt * (LOW_END ? 130 : 480) * dt * (p.pisteId ? 1 : 1.5);
         // thrown the way the skis slide (outside of the turn)
         const side = Math.abs(lat) > 0.04 ? Math.sign(lat) : -Math.sign(p.steer || 1);
-        const ox = rx * side, oz = rz * side;
+        const ox = rx * side,
+          oz = rz * side;
         while (this.accS >= 1) {
           this.accS -= 1;
           this.spray(p.x + ox * 0.35 + Math.sin(p.yaw) * 0.4, p.y, p.z + oz * 0.35 + Math.cos(p.yaw) * 0.4, ox, oz, 0.6 + amt, p.vx * 0.8, p.vz * 0.8);
@@ -138,16 +155,30 @@ export class SkiSpray {
       const u = Math.min(1, Math.max(0, (sp - 9) / 14));
       if (u > 0 && sp > 1) {
         this.accD += u * (LOW_END ? 25 : 90) * dt;
-        const fx = p.vx / sp, fz = p.vz / sp;
+        const fx = p.vx / sp,
+          fz = p.vz / sp;
         const cam = camera.position;
         while (this.accD >= 1) {
           this.accD -= 1;
           const i = this.nextD;
           this.nextD = this.nextD + 1 >= N ? SPRAY : this.nextD + 1;
-          const ahead = 6 + Math.random() * 16, side = (Math.random() - 0.5) * 12;
-          const x = cam.x + fx * ahead - fz * side, z = cam.z + fz * ahead + fx * side;
+          const ahead = 6 + Math.random() * 16,
+            side = (Math.random() - 0.5) * 12;
+          const x = cam.x + fx * ahead - fz * side,
+            z = cam.z + fz * ahead + fx * side;
           const y = Math.max(this.heightAt(x, z) + 0.2, cam.y - 1.5 + Math.random() * 3.5);
-          this.spawn(i, x, y, z, (Math.random() - 0.5) * 0.6, -0.15 - Math.random() * 0.3, (Math.random() - 0.5) * 0.6, 1.4 + Math.random(), 0.02 + Math.random() * 0.03, 0.35 + Math.random() * 0.35);
+          this.spawn(
+            i,
+            x,
+            y,
+            z,
+            (Math.random() - 0.5) * 0.6,
+            -0.15 - Math.random() * 0.3,
+            (Math.random() - 0.5) * 0.6,
+            1.4 + Math.random(),
+            0.02 + Math.random() * 0.03,
+            0.35 + Math.random() * 0.35,
+          );
         }
       } else this.accD = 0;
     } else {

@@ -134,12 +134,13 @@ export class Brawl {
 
   /** Recruit friends / bouncers / ski patrol near a fight. */
   private escalate(c: Ctx, b: Body): void {
-    if (b.friends) for (const f of b.friends) {
-      if (f === b || f.fight) continue;
-      const m = this.reaction(f);
-      this.start(f, m, m === "flee" ? 6 : 20);
-      if (this.rng.chance(0.5)) this.say(c, f, m === "flee" ? this.rng.pick(FLEE) : this.rng.pick(ANGRY));
-    }
+    if (b.friends)
+      for (const f of b.friends) {
+        if (f === b || f.fight) continue;
+        const m = this.reaction(f);
+        this.start(f, m, m === "flee" ? 6 : 20);
+        if (this.rng.chance(0.5)) this.say(c, f, m === "flee" ? this.rng.pick(FLEE) : this.rng.pick(ANGRY));
+      }
     for (const o of c.bodies) {
       if (o.fight || (o.kind !== "bouncer" && o.kind !== "patrol")) continue;
       const d = Math.hypot(o.x - c.px, o.z - c.pz);
@@ -183,7 +184,8 @@ export class Brawl {
     }
     f.fa.kick(Math.min(6, 1.5 + hs * 0.4));
     f.hp = 0;
-    f.after = b.kind === "deer" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(0.3 + (b.drunk ?? 0) * 0.4) ? "angry" : "flee";
+    f.after =
+      b.kind === "deer" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(0.3 + (b.drunk ?? 0) * 0.4) ? "angry" : "flee";
     b.yaw = Math.atan2(-vx, -vz); // facing the thing that hit them
     this.lastFight = c.time;
     return true;
@@ -206,7 +208,8 @@ export class Brawl {
   provoke(c: Ctx, b: Body, text: string, fightBack = 0.6): void {
     if (b.react) return; // (bear)
     if (b.fight && (b.fight.mode === "down" || b.fight.mode === "air")) return;
-    const m: FightMode = b.kind === "kid" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(fightBack + (b.drunk ?? 0) * 0.3) ? "angry" : "flee";
+    const m: FightMode =
+      b.kind === "kid" ? "flee" : b.kind === "bouncer" || b.kind === "patrol" ? "angry" : this.rng.chance(fightBack + (b.drunk ?? 0) * 0.3) ? "angry" : "flee";
     this.start(b, m, m === "flee" ? 7 : 18);
     this.lastFight = c.time;
     this.say(c, b, text);
@@ -224,8 +227,18 @@ export class Brawl {
    * attacker and inside the swing's arc (a straight punch is narrow, a haymaker / weapon swing sweeps
    * wider); nothing is hit through a wall or across a parked car. mod = an improvised weapon (src/combat/weapons.ts).
    */
-  attack(c: Ctx, kind: AttackKind, px: number, pz: number, yaw: number, miss: boolean, mod?: AttackMod | null, opt?: { move?: MoveId; sweep?: SweepHit | null }): AttackResult {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+  attack(
+    c: Ctx,
+    kind: AttackKind,
+    px: number,
+    pz: number,
+    yaw: number,
+    miss: boolean,
+    mod?: AttackMod | null,
+    opt?: { move?: MoveId; sweep?: SweepHit | null },
+  ): AttackResult {
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     if (opt?.move && !mod) {
       // (fight2) fists and feet: the victim is whoever the swept limb touched (src/combat/hit.ts)
       const res: AttackResult = { hit: false, burst: "", x: px + fx, y: 0, z: pz + fz, knockedDown: false, victim: null };
@@ -242,12 +255,17 @@ export class Brawl {
       res.victim = v;
       res.zone = h.zone;
       if (MOVES[opt.move].downOnly) return this.nudgeDowned(c, v, h, res);
-      let hx = fx * 0.55 + h.fx * 0.45, hz = fz * 0.55 + h.fz * 0.45;
+      let hx = fx * 0.55 + h.fx * 0.45,
+        hz = fz * 0.55 + h.fz * 0.45;
       const n = Math.hypot(hx, hz) || 1;
       hx /= n;
       hz /= n;
       const av = this.attackerVx * hx + this.attackerVz * hz;
-      return this.strikeBody(c, v, kind, hx, hz, null, res, Number.isFinite(av) ? Math.max(0, Math.min(8, av)) : 0, { move: opt.move, zone: h.zone, side: h.side });
+      return this.strikeBody(c, v, kind, hx, hz, null, res, Number.isFinite(av) ? Math.max(0, Math.min(8, av)) : 0, {
+        move: opt.move,
+        zone: h.zone,
+        side: h.side,
+      });
     }
     // reach from the attacker's centre to the victim's surface: shoulder (~0.25 m) + arm / weapon
     const reach = mod ? Math.max(0.9, mod.range - 0.55) : kind === "haymaker" ? 1.05 : kind === "shove" ? 0.85 : 0.95;
@@ -258,7 +276,8 @@ export class Brawl {
       if (!b.role || b.role === "driver") continue;
       if (b.fight && b.fight.mode === "down") continue;
       if (b.fight && b.fight.mode === "air" && (b.fight.hy ?? 0) > 0.6) continue;
-      const dx = b.x - px, dz = b.z - pz;
+      const dx = b.x - px,
+        dz = b.z - pz;
       const dist = Math.hypot(dx, dz);
       const d = dist - b.r;
       if (d > reach || !Number.isFinite(d)) continue;
@@ -285,7 +304,8 @@ export class Brawl {
       return res;
     }
     // the blow travels along the swing, pushing the body away from the attacker
-    let hx = best.x - px, hz = best.z - pz;
+    let hx = best.x - px,
+      hz = best.z - pz;
     const hl = Math.hypot(hx, hz);
     if (hl > 1e-3) {
       hx = fx * 0.55 + (hx / hl) * 0.45;
@@ -303,7 +323,8 @@ export class Brawl {
 
   /** Nothing solid between (ax, az) and (bx, bz): no building footprint, no parked / moving car. */
   clearLine(c: Ctx, ax: number, az: number, bx: number, bz: number, skip: Body | null): boolean {
-    const dx = bx - ax, dz = bz - az;
+    const dx = bx - ax,
+      dz = bz - az;
     const L = Math.hypot(dx, dz);
     if (!Number.isFinite(L)) return false;
     const n = Math.ceil(L / 0.2);
@@ -331,7 +352,17 @@ export class Brawl {
    * impulse plus part of the attacker's run-up, divided by the victim's mass. A big enough shove puts
    * the victim on the ground even with hp left (off balance); a drunk one goes down easier.
    */
-  private strikeBody(c: Ctx, b: Body, kind: AttackKind, fx: number, fz: number, mod: AttackMod | null, res: AttackResult, run = 0, opt?: { move?: MoveId; zone?: Zone; side?: number }): AttackResult {
+  private strikeBody(
+    c: Ctx,
+    b: Body,
+    kind: AttackKind,
+    fx: number,
+    fz: number,
+    mod: AttackMod | null,
+    res: AttackResult,
+    run = 0,
+    opt?: { move?: MoveId; zone?: Zone; side?: number },
+  ): AttackResult {
     if (b.react) {
       // (bear) src/npc/bear.ts handles its own hits; a bare fist does 1 (and the bear doesn't care)
       res.hit = true;
@@ -386,7 +417,7 @@ export class Brawl {
     b.yaw = Math.atan2(fx, fz); // face the attacker
     // (fight2) footing: on skis there's no stance at all, a kicked leg gives way, drink makes it all worse
     const onSkis = b.role === "skier" || b.role === "instructor";
-    const offBalance = dv > 3.4 - (b.drunk ?? 0) * 1.2 - (onSkis ? 0.8 : 0) - (zone === "leg" ? 0.9 : 0) || (opt?.move === "dropkick");
+    const offBalance = dv > 3.4 - (b.drunk ?? 0) * 1.2 - (onSkis ? 0.8 : 0) - (zone === "leg" ? 0.9 : 0) || opt?.move === "dropkick";
     if (b.kind === "deer") {
       res.burst = "*snort*";
       f.after = "charge";
@@ -419,8 +450,8 @@ export class Brawl {
     res.x = b.x;
     res.y = b.y + 0.3;
     res.z = b.z;
-    f.vx += h.fx * 0.7 / massOf(b);
-    f.vz += h.fz * 0.7 / massOf(b);
+    f.vx += (h.fx * 0.7) / massOf(b);
+    f.vz += (h.fz * 0.7) / massOf(b);
     f.t = Math.min(f.t + 0.8, 12);
     f.hp -= 0.4;
     if (f.fa) f.fa.kick(1.2);
@@ -460,7 +491,8 @@ export class Brawl {
       }
       f.age += dt;
       f.t -= dt;
-      const dx = c.px - b.x, dz = c.pz - b.z;
+      const dx = c.px - b.x,
+        dz = c.pz - b.z;
       const d = Math.hypot(dx, dz) || 1e-3;
       const toYaw = Math.atan2(-dx, -dz);
       const airborne = f.mode === "air" && ((f.hy ?? 0) > 0.001 || (f.vy ?? 0) > 0);
@@ -497,7 +529,8 @@ export class Brawl {
         f.vz *= k;
       }
       if (!Number.isFinite(f.vx + f.vz)) f.vx = f.vz = 0;
-      let mx = f.vx * dt, mz = f.vz * dt;
+      let mx = f.vx * dt,
+        mz = f.vz * dt;
       switch (f.mode) {
         case "air": {
           if (airborne) {
@@ -606,13 +639,30 @@ export class Brawl {
               const by = b.kind === "bouncer" ? "bouncer" : b.kind === "patrol" ? "patrol" : "person";
               const hitReach = mv === "pushkick" ? 1.75 : mv === "lowkick" ? 1.5 : mv === "haymaker" ? 1.45 : 1.35;
               // the blow has to reach (arm's / leg's length) and nothing solid may be in between
-              if (d < hitReach && !this.playerDown && c.pmode !== "inside" && this.clearLine(c, b.x, b.z, c.px, c.pz, b) && (by !== "person" || !this.rng.chance(sk.miss))) {
+              if (
+                d < hitReach &&
+                !this.playerDown &&
+                c.pmode !== "inside" &&
+                this.clearLine(c, b.x, b.z, c.px, c.pz, b) &&
+                (by !== "person" || !this.rng.chance(sk.miss))
+              ) {
                 const strength = by === "bouncer" ? 3 : by === "patrol" ? 2 : md.strength;
                 const zone: Zone = mv === "lowkick" ? "leg" : mv === "pushkick" || mv === "shove" ? "body" : this.rng.chance(0.75) ? "head" : "body";
                 this.onPlayerHit?.({
-                  strength, dx: dx / d, dz: dz / d, by,
-                  text: by === "bouncer" ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank." : by === "patrol" ? "Ski patrol tackles you. Textbook technique, honestly." : "",
-                  zone, side: md.limb === "handL" ? -1 : md.limb === "handR" ? 1 : 0, move: mv, breaksGuard: md.breaksGuard || by !== "person",
+                  strength,
+                  dx: dx / d,
+                  dz: dz / d,
+                  by,
+                  text:
+                    by === "bouncer"
+                      ? "The bouncer lifts you like a sack of potatoes and throws you into a snowbank."
+                      : by === "patrol"
+                        ? "Ski patrol tackles you. Textbook technique, honestly."
+                        : "",
+                  zone,
+                  side: md.limb === "handL" ? -1 : md.limb === "handR" ? 1 : 0,
+                  move: mv,
+                  breaksGuard: md.breaksGuard || by !== "person",
                 });
                 if (by === "bouncer") {
                   f.mode = "flee"; // walk back to the door
@@ -633,7 +683,16 @@ export class Brawl {
             else {
               const kickP = sk.kick + (this.playerGuard ? 0.25 : 0);
               const r = this.rng.next();
-              mv = r < kickP ? (d > 1.2 ? "pushkick" : "lowkick") : r < kickP + 0.12 + (this.playerGuard ? 0.15 : 0) ? "haymaker" : this.rng.chance(0.5) ? "jab" : "cross";
+              mv =
+                r < kickP
+                  ? d > 1.2
+                    ? "pushkick"
+                    : "lowkick"
+                  : r < kickP + 0.12 + (this.playerGuard ? 0.15 : 0)
+                    ? "haymaker"
+                    : this.rng.chance(0.5)
+                      ? "jab"
+                      : "cross";
             }
             f.nmove = mv;
             f.mt = 0;
@@ -647,7 +706,8 @@ export class Brawl {
         }
       }
       if (!Number.isFinite(mx + mz)) mx = mz = 0;
-      const ox = b.x, oz = b.z;
+      const ox = b.x,
+        oz = b.z;
       if ((mx || mz) && dt > 0 && (f.mode === "flee" || f.mode === "angry" || f.mode === "charge")) {
         // (navcol) on foot: instead of grinding straight into a wall (away from / towards the player), follow it
         // round the corner (short wall-follow memory on the body). The resulting step then goes through the usual
@@ -662,10 +722,12 @@ export class Brawl {
         // walls: the body is pushed back out of building footprints, and a fast one bounces off with a thud
         const lying = f.mode === "down" || f.mode === "air";
         const rad = Math.max(0.3, b.r) * (lying ? 1.2 : 1);
-        const tx = b.x + mx, tz = b.z + mz;
+        const tx = b.x + mx,
+          tz = b.z + mz;
         AIR.set(tx, 0, tz);
         if (c.world.collide(AIR, rad) && Number.isFinite(AIR.x + AIR.z)) {
-          let nx = AIR.x - tx, nz = AIR.z - tz;
+          let nx = AIR.x - tx,
+            nz = AIR.z - tz;
           const nl = Math.hypot(nx, nz);
           if (nl > 1e-5 && b.fight) {
             nx /= nl;
@@ -693,11 +755,15 @@ export class Brawl {
         if (b.kind !== "deer" && "venueNear" in c.world) this.knockProps(c, b, b.fight); // (fight2) outdoors only
       }
       // (navcol) shoved by somebody else's momentum: still stops at the wall
-      if (b.fight && b.kind !== "deer" && wallsOf(c.world).pushOut(b.x, b.z, Math.max(0.3, b.r) * (b.fight.mode === "down" || b.fight.mode === "air" ? 1.2 : 1))) {
+      if (
+        b.fight &&
+        b.kind !== "deer" &&
+        wallsOf(c.world).pushOut(b.x, b.z, Math.max(0.3, b.r) * (b.fight.mode === "down" || b.fight.mode === "air" ? 1.2 : 1))
+      ) {
         b.x = WALL.x;
         b.z = WALL.z;
       }
-      b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? b.fight.hy ?? 0 : 0);
+      b.y = c.world.heightAt(b.x, b.z) + (b.fight?.mode === "air" ? (b.fight.hy ?? 0) : 0);
       if (b.fight === null) this.list.splice(i, 1);
     }
   }
@@ -765,12 +831,14 @@ export class Brawl {
     const mb = massOf(b);
     for (const o of c.bodies) {
       if (o === b) continue;
-      const dx = o.x - b.x, dz = o.z - b.z;
+      const dx = o.x - b.x,
+        dz = o.z - b.z;
       const reach = rb + o.r;
       if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
       const d = Math.hypot(dx, dz);
       if (d >= reach || d < 1e-4) continue;
-      const nx = dx / d, nz = dz / d;
+      const nx = dx / d,
+        nz = dz / d;
       const over = reach - d;
       if (o.r > 1.2) {
         // a vehicle: solid
@@ -784,7 +852,8 @@ export class Brawl {
       if (of && (of.mode === "down" || of.mode === "air") && lying) continue;
       const mo = massOf(o);
       // separate (by mass) so nobody ends up inside anybody
-      const sb = mo / (mb + mo), so = mb / (mb + mo);
+      const sb = mo / (mb + mo),
+        so = mb / (mb + mo);
       b.x -= nx * over * sb;
       b.z -= nz * over * sb;
       if (o.role !== "driver" && !(of && (of.mode === "down" || of.mode === "air"))) {
@@ -796,7 +865,8 @@ export class Brawl {
         }
       }
       if (v < 0.4) continue;
-      const ovx = of ? of.vx : 0, ovz = of ? of.vz : 0;
+      const ovx = of ? of.vx : 0,
+        ovz = of ? of.vz : 0;
       const rel = (f.vx - ovx) * nx + (f.vz - ovz) * nz;
       if (rel <= 0) continue;
       const e = 0.2;
@@ -843,7 +913,7 @@ export class Brawl {
       f.faT = t;
       FIN.vx = f.vx;
       FIN.vz = f.vz;
-      FIN.air = f.mode === "air" ? f.hy ?? 0 : 0;
+      FIN.air = f.mode === "air" ? (f.hy ?? 0) : 0;
       FIN.lieYaw = f.mode === "air" && Math.hypot(f.vx, f.vz) > 0.5 ? lieYawOf(f) : b.yaw;
       FIN.back = f.back ?? true;
       FIN.roll = f.mode === "air";
@@ -917,19 +987,27 @@ function lieYawOf(f: FightState): number {
 /** Body mass relative to an adult in winter gear (momentum sharing). */
 export function massOf(b: Body): number {
   switch (b.kind) {
-    case "kid": return 0.5;
-    case "bouncer": return 1.4;
-    case "patrol": return 1.1;
-    case "deer": return 2.4;
-    case "bear": return 5; // (bear) ~250 kg
-    case "moose": return 9; // (moose) ~450 kg
-    default: return 1;
+    case "kid":
+      return 0.5;
+    case "bouncer":
+      return 1.4;
+    case "patrol":
+      return 1.1;
+    case "deer":
+      return 2.4;
+    case "bear":
+      return 5; // (bear) ~250 kg
+    case "moose":
+      return 9; // (moose) ~450 kg
+    default:
+      return 1;
   }
 }
 
 /** Distance from (px, pz) to the segment (ax, az)-(bx, bz). */
 function segDist(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax, dz = bz - az;
+  const dx = bx - ax,
+    dz = bz - az;
   const l2 = dx * dx + dz * dz;
   const t = l2 > 1e-9 ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / l2)) : 0;
   return Math.hypot(px - (ax + dx * t), pz - (az + dz * t));

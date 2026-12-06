@@ -134,7 +134,12 @@ function makeDeer(): THREE.Group {
   head.rotation.x = Math.PI / 2 + 0.35;
   head.position.set(0, 1.55, -0.85);
   const legs: THREE.Mesh[] = [];
-  for (const [x, z] of [[-0.17, -0.42], [0.17, -0.42], [-0.17, 0.42], [0.17, 0.42]]) {
+  for (const [x, z] of [
+    [-0.17, -0.42],
+    [0.17, -0.42],
+    [-0.17, 0.42],
+    [0.17, 0.42],
+  ]) {
     const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.04, 0.85, 5), dark);
     l.geometry.translate(0, -0.42, 0);
     l.position.set(x, 0.85, z);
@@ -200,7 +205,20 @@ export class QuestSystem {
   private time = 0;
   private dlgGiver: GiverId | null = null;
   // per-frame observation baselines
-  private last = { x: 0, z: 0, mode: "", today: -1, pday: 0, plunge: -1, contest: false, money: 0, selfies: -1, blackout: false, flip: null as number | null, init: false };
+  private last = {
+    x: 0,
+    z: 0,
+    mode: "",
+    today: -1,
+    pday: 0,
+    plunge: -1,
+    contest: false,
+    money: 0,
+    selfies: -1,
+    blackout: false,
+    flip: null as number | null,
+    init: false,
+  };
 
   constructor(private o: QuestOptions) {
     const w = o.world;
@@ -210,7 +228,8 @@ export class QuestSystem {
     const front = sp("frontslope") ?? village;
     const summit = sp("summit") ?? { x: 554, z: 626 };
     const nearestVenue = (kinds: string[], x: number, z: number, max = 1e9) => {
-      let best: (typeof f.venues)[number] | null = null, bd = max;
+      let best: (typeof f.venues)[number] | null = null,
+        bd = max;
       for (const v of f.venues) {
         if (!kinds.includes(v.kind)) continue;
         const d = d2(v.door[0], v.door[1], x, z);
@@ -233,7 +252,8 @@ export class QuestSystem {
       }
     }
     const black = new Set<string>();
-    let blackTop: Pt2 | null = null, bestLen = 0;
+    let blackTop: Pt2 | null = null,
+      bestLen = 0;
     for (const p of f.pistes) {
       if (p.type !== "downhill" || (p.difficulty !== "advanced" && p.difficulty !== "expert")) continue;
       black.add(p.id);
@@ -242,14 +262,18 @@ export class QuestSystem {
       for (let i = 1; i < p.points.length; i++) len += d2(p.points[i][0], p.points[i][1], p.points[i - 1][0], p.points[i - 1][1]);
       if (len > bestLen) {
         bestLen = len;
-        const a = p.points[0], b = p.points[p.points.length - 1];
+        const a = p.points[0],
+          b = p.points[p.points.length - 1];
         const top = w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? a : b;
         blackTop = { x: top[0], z: top[1] };
       }
     }
     const P = o.events.places;
     // (content) bars for the pub crawl, the gondola top station, a terrain park
-    const bars = f.venues.filter((v) => v.kind === "bar").sort((a, b) => (a.id < b.id ? -1 : 1)).map((v) => ({ x: v.door[0], z: v.door[1], id: v.id }));
+    const bars = f.venues
+      .filter((v) => v.kind === "bar")
+      .sort((a, b) => (a.id < b.id ? -1 : 1))
+      .map((v) => ({ x: v.door[0], z: v.door[1], id: v.id }));
     let gondTop: Pt2 = summit;
     gd = 1e9;
     for (const l of f.lifts) {
@@ -262,7 +286,9 @@ export class QuestSystem {
       }
     }
     const park = f.pistes.find((q) => q.type === "snow_park" && q.points.length);
-    const funPark = park ? { x: park.points.reduce((a, q) => a + q[0], 0) / park.points.length, z: park.points.reduce((a, q) => a + q[1], 0) / park.points.length } : null;
+    const funPark = park
+      ? { x: park.points.reduce((a, q) => a + q[0], 0) / park.points.length, z: park.points.reduce((a, q) => a + q[1], 0) / park.points.length }
+      : null;
     this.places = {
       bars,
       gondolaTop: gondTop,
@@ -281,7 +307,8 @@ export class QuestSystem {
 
     // ---- giver spots
     /** Out of buildings and a few metres off roads (snowploughs and taxis bury people standing in the street). */
-    const nearRoad = (x: number, z: number) => w.isOnRoad(x, z) || [0, 1, 2, 3, 4, 5].some((i) => w.isOnRoad(x + Math.cos(i * 1.05) * 3.5, z + Math.sin(i * 1.05) * 3.5));
+    const nearRoad = (x: number, z: number) =>
+      w.isOnRoad(x, z) || [0, 1, 2, 3, 4, 5].some((i) => w.isOnRoad(x + Math.cos(i * 1.05) * 3.5, z + Math.sin(i * 1.05) * 3.5));
     const nudge = (x: number, z: number): Pt2 => {
       let fallback: Pt2 | null = null;
       for (let ring = 0; ring < 7; ring++) {
@@ -298,7 +325,8 @@ export class QuestSystem {
     const atDoor = (v: (typeof f.venues)[number] | null, out: number, side: number, fb: Pt2): { x: number; z: number; yaw: number } => {
       if (!v) return { ...nudge(fb.x, fb.z), yaw: 0 };
       const [fx, fz] = doorFront(v, out);
-      const ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+      const ox = v.door[0] - v.x,
+        oz = v.door[1] - v.z;
       const l = Math.hypot(ox, oz) || 1;
       const p = nudge(fx - (oz / l) * side, fz + (ox / l) * side);
       return { ...p, yaw: yawOf(ox, oz) };
@@ -314,7 +342,11 @@ export class QuestSystem {
       guide: { ...nudge(P.field.stand[0] - 18, P.field.stand[1] - 14), yaw: 2 }, // (content) next to the reindeer field
     };
     const md = o.mokkiDoor?.();
-    if (md) spots.teemu = { ...nudge(md.x - Math.sin(md.yaw) * 2.6 + Math.cos(md.yaw) * 1.2, md.z - Math.cos(md.yaw) * 2.6 - Math.sin(md.yaw) * 1.2), yaw: md.yaw + Math.PI };
+    if (md)
+      spots.teemu = {
+        ...nudge(md.x - Math.sin(md.yaw) * 2.6 + Math.cos(md.yaw) * 1.2, md.z - Math.cos(md.yaw) * 2.6 - Math.sin(md.yaw) * 1.2),
+        yaw: md.yaw + Math.PI,
+      };
     for (const id of Object.keys(GIVERS) as GiverId[]) {
       const s = spots[id];
       const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex("!"), depthTest: false, depthWrite: false, transparent: true, fog: false }));
@@ -343,7 +375,14 @@ export class QuestSystem {
       world: w,
       places: this.places,
       giver: (id) => this.giverHome(id),
-      drinks: 0, moved: 0, crashed: false, landed: 0, plunged: false, contestWon: false, selfie: false, blackout: false,
+      drinks: 0,
+      moved: 0,
+      crashed: false,
+      landed: 0,
+      plunged: false,
+      contestWon: false,
+      selfie: false,
+      blackout: false,
       celebToday: false,
       celebPos: null,
       nearestBar() {
@@ -396,7 +435,8 @@ export class QuestSystem {
     const s = c.s;
     const p = s.player;
     const outdoors = !s.interior && (p.mode === "walk" || p.mode === "ski" || p.mode === "crashed");
-    const dx = p.x - r.x, dz = p.z - r.z;
+    const dx = p.x - r.x,
+      dz = p.z - r.z;
     const d = Math.hypot(dx, dz);
     r.t -= c.dt;
     if (!outdoors || d > 45) {
@@ -419,7 +459,8 @@ export class QuestSystem {
     }
     this.cursor.set(r, cur);
     const tg = cur < end ? this.trail[cur - this.trailBase] : null;
-    const tx = tg ? tg.x - r.x : dx, tz = tg ? tg.z - r.z : dz;
+    const tx = tg ? tg.x - r.x : dx,
+      tz = tg ? tg.z - r.z : dz;
     const tl = Math.hypot(tx, tz) || 1;
     if (d > 3) {
       const v = Math.min(speed, (d - 3) * 1.6) * c.dt;
@@ -550,7 +591,8 @@ export class QuestSystem {
   private nearGiver(s: SimState): GiverSpot | null {
     const p = s.player;
     if (s.interior || (p.mode !== "walk" && p.mode !== "ski")) return null;
-    let best: GiverSpot | null = null, bd = TALK_R;
+    let best: GiverSpot | null = null,
+      bd = TALK_R;
     for (const g of this.givers) {
       const at = this.giverNow(g.id, s);
       const d = d2(at.x, at.z, p.x, p.z);
@@ -622,13 +664,19 @@ export class QuestSystem {
       if (def.giver !== id) continue;
       if (def.coop) {
         if (mine?.qid === def.id) entries.push({ kind: "action", id: `leave:${def.id}`, label: `Leave co-op: ${def.title}` });
-        else if (!this.coop.joinable(id).some((g) => g.qid === def.id)) entries.push({ kind: "action", id: `ask:${def.id}`, label: `👥 Co-op: ${def.title} (${def.coop.min}+ players)`, price: def.reward.money });
+        else if (!this.coop.joinable(id).some((g) => g.qid === def.id))
+          entries.push({ kind: "action", id: `ask:${def.id}`, label: `👥 Co-op: ${def.title} (${def.coop.min}+ players)`, price: def.reward.money });
         continue;
       }
       if (q.active.some((r) => r.id === def.id)) entries.push({ kind: "action", id: `drop:${def.id}`, label: `Give up: ${def.title}` });
       else if (this.available(s, def)) {
         const repeat = q.done[def.id] !== undefined;
-        entries.push({ kind: "action", id: `ask:${def.id}`, label: `📜 ${def.title}${repeat ? " (again)" : ""}`, price: Math.round(def.reward.money * (repeat ? 0.5 : 1)) });
+        entries.push({
+          kind: "action",
+          id: `ask:${def.id}`,
+          label: `📜 ${def.title}${repeat ? " (again)" : ""}`,
+          price: Math.round(def.reward.money * (repeat ? 0.5 : 1)),
+        });
         if (!lines.length) lines.push(def.pitch);
       }
     }
@@ -636,7 +684,9 @@ export class QuestSystem {
     const hello = gv.hello[Math.floor(Math.random() * gv.hello.length)];
     const offers = entries.some((e) => e.id.startsWith("ask:") || e.id.startsWith("join:"));
     this.dlgGiver = id;
-    this.o.dialog.open(gv.label, offers ? "quests · pick one to hear more" : "nothing new right now", entries, `${gv.name}: ${offers ? hello : gv.idle}`, (e) => this.pick(e));
+    this.o.dialog.open(gv.label, offers ? "quests · pick one to hear more" : "nothing new right now", entries, `${gv.name}: ${offers ? hello : gv.idle}`, (e) =>
+      this.pick(e),
+    );
     audio.play("jingle", null, { bus: "ui", gain: 0.3 });
   }
 
@@ -645,11 +695,22 @@ export class QuestSystem {
     const repeat = questsOf(s).done[def.id] !== undefined;
     const money = Math.round(def.reward.money * (def.coop || !repeat ? 1 : 0.5));
     const entries: MenuEntry[] = [
-      { kind: "action", id: `${def.coop ? "start" : "take"}:${def.id}`, label: def.coop ? `Start it (needs ${def.coop.min}+ players online)` : "Accept", price: money },
+      {
+        kind: "action",
+        id: `${def.coop ? "start" : "take"}:${def.id}`,
+        label: def.coop ? `Start it (needs ${def.coop.min}+ players online)` : "Accept",
+        price: money,
+      },
       { kind: "action", id: `back:${def.giver}`, label: "Not now" },
     ];
     const steps = def.steps.map((t, i) => `${i + 1}. ${t}`).join("  ");
-    this.o.dialog.open(`${def.coop ? "👥 " : "📜 "}${def.title}`, `${gv.label} · reward €${money} + ${def.reward.fun} fun`, entries, `${gv.name}: ${def.pitch}   —   ${steps}`, (e) => this.pick(e));
+    this.o.dialog.open(
+      `${def.coop ? "👥 " : "📜 "}${def.title}`,
+      `${gv.label} · reward €${money} + ${def.reward.fun} fun`,
+      entries,
+      `${gv.name}: ${def.pitch}   —   ${steps}`,
+      (e) => this.pick(e),
+    );
   }
 
   private pick(e: MenuEntry): void {
@@ -733,7 +794,13 @@ export class QuestSystem {
     for (const r of questsOf(s).active) {
       const def = QUEST_BY_ID.get(r.id);
       if (!def) continue;
-      out.push({ title: def.title, step: def.steps[Math.min(r.step, def.steps.length - 1)], prog: def.progress?.(r, c) ?? "", who: "", target: def.target?.(r, c) ?? null });
+      out.push({
+        title: def.title,
+        step: def.steps[Math.min(r.step, def.steps.length - 1)],
+        prog: def.progress?.(r, c) ?? "",
+        who: "",
+        target: def.target?.(r, c) ?? null,
+      });
     }
     const co = this.coop.lines(c);
     if (co) out.push(co);
@@ -791,7 +858,10 @@ export class QuestSystem {
     const views = this.views(s);
     if (q.focus >= views.length) q.focus = 0;
     const focus = views[q.focus] ?? null;
-    this.o.events.questTarget = focus?.target && !hidden ? { key: `quest:${focus.title}`, x: focus.target.x, z: focus.target.z, label: focus.target.label, icon: focus.target.icon } : null;
+    this.o.events.questTarget =
+      focus?.target && !hidden
+        ? { key: `quest:${focus.title}`, x: focus.target.x, z: focus.target.z, label: focus.target.label, icon: focus.target.icon }
+        : null;
 
     // givers
     this.actors.begin();
@@ -807,7 +877,8 @@ export class QuestSystem {
       const at = this.giverNow(g.id, s);
       const moving = d2(at.x, at.z, g.rx, g.rz);
       const spd = dt > 0 ? moving / dt : 0;
-      const mx = at.x - g.rx, mz = at.z - g.rz;
+      const mx = at.x - g.rx,
+        mz = at.z - g.rz;
       if (moving > 25) {
         g.rx = at.x;
         g.rz = at.z;
@@ -819,10 +890,15 @@ export class QuestSystem {
       const dc = d2(cam.x, cam.z, g.rx, g.rz);
       const gy = w.heightAt(g.rx, g.rz);
       if (dc < 260) {
-        const a = this.actors.get(`quest:${g.id}`, GIVERS[g.id].outfit, g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local", (l) => {
-          if (g.id === "guide") l.hatType = 1; // (content)
-          if (g.id === "herder") l.hatType = 2;
-        });
+        const a = this.actors.get(
+          `quest:${g.id}`,
+          GIVERS[g.id].outfit,
+          g.id === "tourist" ? "tourist" : g.id === "instructor" ? "instructor" : g.id === "bartender" ? "bartender" : "local",
+          (l) => {
+            if (g.id === "guide") l.hatType = 1; // (content)
+            if (g.id === "herder") l.hatType = 2;
+          },
+        );
         g.actor = a;
         const yaw = spd > 0.4 ? yawOf(mx, mz) : dp < 10 ? yawOf(p.x - g.rx, p.z - g.rz) : g.yaw;
         const act = spd > 0.4 ? "walk" : g.id === "sculptor" ? "shovel" : g.id === "tourist" && !mine ? "phone" : dp < 6 ? "wave" : "idle";
@@ -852,11 +928,20 @@ export class QuestSystem {
         // never sit on top of a HUD plate
         if (this.plates.length) {
           this.v.copy(g.sprite.position).project(camera);
-          const x = (this.v.x * 0.5 + 0.5) * innerWidth, y = (-this.v.y * 0.5 + 0.5) * innerHeight;
+          const x = (this.v.x * 0.5 + 0.5) * innerWidth,
+            y = (-this.v.y * 0.5 + 0.5) * innerHeight;
           if (this.plates.some((r) => x > r.left - 12 && x < r.right + 12 && y > r.top - 12 && y < r.bottom + 12)) g.sprite.visible = false;
         }
       }
-      if (mark && !hidden) eventMarkers.push({ x: g.rx, z: g.rz, icon: mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗", label: GIVERS[g.id].label, active: mark !== "!", kind: "quest" });
+      if (mark && !hidden)
+        eventMarkers.push({
+          x: g.rx,
+          z: g.rz,
+          icon: mark === "?" ? "❔" : mark === "👥" ? "👥" : "❗",
+          label: GIVERS[g.id].label,
+          active: mark !== "!",
+          kind: "quest",
+        });
     }
     // (content) quest extras: stranded safari tourists, the one-booted guest…
     if (!indoors) {
@@ -886,7 +971,8 @@ export class QuestSystem {
     this.deer.visible = !!deerRun && !indoors;
     if (deerRun) {
       const dg = this.deer;
-      const dx = deerRun.x - dg.position.x, dz = deerRun.z - dg.position.z;
+      const dx = deerRun.x - dg.position.x,
+        dz = deerRun.z - dg.position.z;
       const m = Math.hypot(dx, dz);
       if (m > 0.02 && m < 25) dg.rotation.y = yawOf(dx, dz);
       dg.position.set(deerRun.x, w.heightAt(deerRun.x, deerRun.z), deerRun.z);
@@ -905,7 +991,13 @@ export class QuestSystem {
       const doneN = QUESTS.filter((d) => q.done[d.id] !== undefined).length;
       this.tracker.set(
         focus && !hidden
-          ? { header: `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`, title: focus.title, step: focus.step, prog: focus.prog, who: focus.who }
+          ? {
+              header: `📜 Quest ${q.focus + 1}/${views.length} · ${doneN}/${QUESTS.length} done${views.length > 1 ? " · click: next" : ""}`,
+              title: focus.title,
+              step: focus.step,
+              prog: focus.prog,
+              who: focus.who,
+            }
           : null,
       );
       // keep the HUD "Today in Levi" panel clear of the taller top-left panel
@@ -923,4 +1015,3 @@ export class QuestSystem {
 function escape(s: string): string {
   return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 }
-

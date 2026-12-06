@@ -54,7 +54,11 @@ export class CallManager {
   private timer = 0;
   private listHtml = "";
 
-  constructor(private v: VoiceSystem, private phone: () => PhoneLike | null, private profileId: () => string) {
+  constructor(
+    private v: VoiceSystem,
+    private phone: () => PhoneLike | null,
+    private profileId: () => string,
+  ) {
     const style = document.createElement("style");
     style.textContent = CSS;
     document.head.append(style);
@@ -147,7 +151,8 @@ export class CallManager {
   // ------------------------------------------------------------------ wire
 
   onMessage(m: unknown[]): void {
-    const op = m[1], id = m[2];
+    const op = m[1],
+      id = m[2];
     if (typeof op !== "string" || typeof id !== "number") return;
     switch (op) {
       case "ring": {
@@ -166,7 +171,13 @@ export class CallManager {
         return;
       case "fail": {
         const why = String(m[3] ?? "");
-        const txt: Record<string, string> = { busy: "Busy. Try again later.", unavailable: "Not available right now.", declined: "They just declined. Give it a moment.", rate: "Slow down: one call every few seconds.", off: "Turn on voice chat (Sound & settings) to call." };
+        const txt: Record<string, string> = {
+          busy: "Busy. Try again later.",
+          unavailable: "Not available right now.",
+          declined: "They just declined. Give it a moment.",
+          rate: "Slow down: one call every few seconds.",
+          off: "Turn on voice chat (Sound & settings) to call.",
+        };
         if (this.st === "out") this.end(txt[why] ?? "Call failed.");
         return;
       }
@@ -185,7 +196,7 @@ export class CallManager {
         if (this.st === "out" && id === this.peer) this.end(m[3] === "u" ? "Not available right now." : "Declined.");
         return;
       case "cancel":
-        if (this.st === "in" && id === this.peer) (this.end(`Missed call from ${this.nick}`), this.missed()); // (notif)
+        if (this.st === "in" && id === this.peer) this.end(`Missed call from ${this.nick}`), this.missed(); // (notif)
         return;
       case "hangup":
         if (this.st !== "idle" && id === this.peer) this.end("Call ended");
@@ -251,15 +262,22 @@ export class CallManager {
     if (!show) return;
     const age = Math.floor((performance.now() - this.t0) / 1000);
     const clock = `${Math.floor(age / 60)}:${String(age % 60).padStart(2, "0")}`;
-    let st = this.line, btns = "", keys = "";
-    if (this.st === "in") (btns = `<button class="go" data-c="answer">Answer</button><button class="stop" data-c="decline">Decline</button>`), (keys = "Enter answer · Backspace decline");
+    let st = this.line,
+      btns = "",
+      keys = "";
+    if (this.st === "in")
+      (btns = `<button class="go" data-c="answer">Answer</button><button class="stop" data-c="decline">Decline</button>`),
+        (keys = "Enter answer · Backspace decline");
     else if (this.st === "out") (btns = `<button class="stop" data-c="hangup">Cancel</button>`), (keys = "Backspace cancel");
     else if (this.st === "live") {
       st = this.muted ? `${clock} · you are muted` : clock;
       btns = `<button data-c="mute">${this.muted ? "Unmute" : "Mute"}</button><button class="stop" data-c="hangup">Hang up</button>`;
       keys = "M mute · Backspace hang up";
     }
-    const warn = (this.st === "live" || this.st === "out") && !this.v.callCanSend() ? `<div class="warn">No microphone: they can't hear you (you can still listen).</div>` : "";
+    const warn =
+      (this.st === "live" || this.st === "out") && !this.v.callCanSend()
+        ? `<div class="warn">No microphone: they can't hear you (you can still listen).</div>`
+        : "";
     const html = `<div class="who">${esc(this.nick)}</div><div class="st">${esc(st)}</div>${warn}<div class="btns">${btns}</div><div class="keys">${keys}</div>`;
     if (this.el.innerHTML !== html) this.el.innerHTML = html;
   }
@@ -295,9 +313,11 @@ export class CallManager {
     const beat = () => {
       const e = audio.e;
       if (!e) return;
-      const c = e.ctx, t = c.currentTime + 0.02;
+      const c = e.ctx,
+        t = c.currentTime + 0.02;
       const note = (f: number, at: number, dur: number, vol: number) => {
-        const o = c.createOscillator(), g = c.createGain();
+        const o = c.createOscillator(),
+          g = c.createGain();
         o.type = kind === "ring" ? "square" : "sine";
         o.frequency.value = f;
         g.gain.setValueAtTime(0, at);
@@ -308,7 +328,8 @@ export class CallManager {
         o.start(at);
         o.stop(at + dur + 0.02);
       };
-      if (kind === "ring") for (let i = 0; i < 8; i++) note(i % 2 ? 1568 : 1318, t + i * 0.07, 0.065, 0.08); // a pocket-phone trill
+      if (kind === "ring")
+        for (let i = 0; i < 8; i++) note(i % 2 ? 1568 : 1318, t + i * 0.07, 0.065, 0.08); // a pocket-phone trill
       else note(425, t, 1, 0.12); // ring-back: 425 Hz, 1 s on, 4 s off
     };
     beat();

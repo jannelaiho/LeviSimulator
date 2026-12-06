@@ -20,12 +20,23 @@ import { notify } from "../ui/notif"; // (notif)
 import type { SimState } from "../sim";
 import type { Net } from "../net";
 import { boardOf, BOARDS, type BoardDef } from "./boards";
-import { better, cleanDetail, fmtScore, PERIOD_NAME, periodsAt, SCORES_BATCH, validScore, type BoardReply, type Period, type SubmitReply, type SummaryReply } from "./proto";
+import {
+  better,
+  cleanDetail,
+  fmtScore,
+  PERIOD_NAME,
+  periodsAt,
+  SCORES_BATCH,
+  validScore,
+  type BoardReply,
+  type Period,
+  type SubmitReply,
+  type SummaryReply,
+} from "./proto";
 import { onScore, reportScore, type ScoreReport } from "./report";
 import { ScoreStore, type CharScores, type Pb } from "./store";
 import { ScoreWatch } from "./watch";
 import { ScoresApp, type PhoneScoresApp } from "./app";
-
 
 export interface ScoresOptions {
   net: Net;
@@ -151,7 +162,8 @@ export class Scores {
       this.store.touch();
       this.log.push(`pb ${def.id} ${value}`);
       // worth a toast: the first mark, or a real step up (not 0.1 km/h more than yesterday)
-      if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) { // (cards) quiet boards: no toast
+      if (!def.quiet && (!old || Math.abs(value - old.v) >= Math.abs(old.v) * REAL)) {
+        // (cards) quiet boards: no toast
         this.notes.set(def.id, { def, v: value, old: this.notes.get(def.id)?.old ?? old?.v });
         // online, the server's answer (rank, #1) goes in the same toast: wait for it, but not for ever
         this.noteT = this.uploads && this.o.net.client.isOnline ? 7 : 1;
@@ -179,7 +191,13 @@ export class Scores {
       const was = n.old !== undefined ? ` (was ${fmtScore(n.def, n.old, false)})` : "";
       return this.o.toast(`New personal best: ${n.def.title}, ${fmtScore(n.def, n.v)}${was}.${n.rank ? ` ${n.rank}` : ""}`, "good");
     }
-    this.o.toast(`New personal bests: ${notes.slice(0, 4).map((n) => `${n.def.title} ${fmtScore(n.def, n.v)}${n.rank ? ` (${n.rank.replace(/(, sorry .*)?[.!]$/, "")})` : ""}`).join(", ")}.`, "good");
+    this.o.toast(
+      `New personal bests: ${notes
+        .slice(0, 4)
+        .map((n) => `${n.def.title} ${fmtScore(n.def, n.v)}${n.rank ? ` (${n.rank.replace(/(, sorry .*)?[.!]$/, "")})` : ""}`)
+        .join(", ")}.`,
+      "good",
+    );
   }
 
   // ------------------------------------------------------------------ per frame
@@ -254,7 +272,12 @@ export class Scores {
     if (this.pending.size) this.flushT = 2.5;
   }
 
-  private async api<T>(method: string, path: string, body?: unknown, q: Record<string, string> = {}): Promise<(T & { error?: string; status?: number }) | null> {
+  private async api<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    q: Record<string, string> = {},
+  ): Promise<(T & { error?: string; status?: number }) | null> {
     const qs = new URLSearchParams({ room: this.o.net.client.room, ...q }).toString();
     try {
       const res = await fetch(`${this.base}${path}?${qs}`, {
@@ -316,7 +339,11 @@ export class Scores {
           told = true; // one line per board: the all-time loss says it all
           const top = b.top[p];
           const scope = p === "a" ? "all time" : "this week";
-          out.push(was === 1 && top ? `${top[0]} took your #1 on ${def.title} (${fmtScore(def, top[1])}, ${scope}).` : `${now - was} passed you on ${def.title} (${scope}): you are #${now} now.`);
+          out.push(
+            was === 1 && top
+              ? `${top[0]} took your #1 on ${def.title} (${fmtScore(def, top[1])}, ${scope}).`
+              : `${now - was} passed you on ${def.title} (${scope}): you are #${now} now.`,
+          );
         }
         if (p === "a") seen.a = now ?? seen.a;
         else if (now) (seen.w = now), (seen.wk = wk);

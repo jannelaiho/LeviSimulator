@@ -45,9 +45,13 @@ export class Walls {
     for (let i = 0; i < n; i++) {
       const p = B[i].points;
       const f = new Float64Array(p.length * 2);
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
       for (let k = 0; k < p.length; k++) {
-        const x = p[k][0], z = p[k][1];
+        const x = p[k][0],
+          z = p[k][1];
         f[k * 2] = x;
         f[k * 2 + 1] = z;
         if (x < x0) x0 = x;
@@ -96,7 +100,8 @@ export class Walls {
       let any = false;
       for (let j = 0; j < l.length; j++) {
         const i = l[j];
-        const px = OUT.x, pz = OUT.z;
+        const px = OUT.x,
+          pz = OUT.z;
         if (px < this.x0[i] - r || px > this.x1[i] + r || pz < this.z0[i] - r || pz > this.z1[i] + r) continue;
         if (this.one(i, px, pz, r, true)) any = true;
       }
@@ -111,16 +116,25 @@ export class Walls {
   private one(i: number, px: number, pz: number, r: number, push: boolean): boolean {
     const f = this.pts[i];
     const n = f.length >> 1;
-    let bestD = Infinity, cx = 0, cz = 0, ex = 0, ez = 0;
+    let bestD = Infinity,
+      cx = 0,
+      cz = 0,
+      ex = 0,
+      ez = 0;
     let inside = false;
     for (let k = 0, j = n - 1; k < n; j = k++) {
-      const ax = f[j * 2], az = f[j * 2 + 1], bx = f[k * 2], bz = f[k * 2 + 1];
-      if ((bz > pz) !== (az > pz) && px < ((ax - bx) * (pz - bz)) / (az - bz) + bx) inside = !inside;
-      const dx = bx - ax, dz = bz - az;
+      const ax = f[j * 2],
+        az = f[j * 2 + 1],
+        bx = f[k * 2],
+        bz = f[k * 2 + 1];
+      if (bz > pz !== az > pz && px < ((ax - bx) * (pz - bz)) / (az - bz) + bx) inside = !inside;
+      const dx = bx - ax,
+        dz = bz - az;
       const len2 = dx * dx + dz * dz;
       let t = len2 > 0 ? ((px - ax) * dx + (pz - az) * dz) / len2 : 0;
       t = t < 0 ? 0 : t > 1 ? 1 : t;
-      const qx = ax + dx * t, qz = az + dz * t;
+      const qx = ax + dx * t,
+        qz = az + dz * t;
       const d = (px - qx) * (px - qx) + (pz - qz) * (pz - qz);
       if (d < bestD) {
         bestD = d;
@@ -132,7 +146,8 @@ export class Walls {
     }
     if (!inside && bestD >= r * r) return false;
     if (!push) return true;
-    let ox = px - cx, oz = pz - cz;
+    let ox = px - cx,
+      oz = pz - cz;
     const ol = Math.sqrt(ox * ox + oz * oz);
     if (ol > 1e-6) {
       ox /= ol;
@@ -162,8 +177,11 @@ export class Walls {
     const n = f.length >> 1;
     let c = false;
     for (let k = 0, j = n - 1; k < n; j = k++) {
-      const ax = f[j * 2], az = f[j * 2 + 1], bx = f[k * 2], bz = f[k * 2 + 1];
-      if ((bz > pz) !== (az > pz) && px < ((ax - bx) * (pz - bz)) / (az - bz) + bx) c = !c;
+      const ax = f[j * 2],
+        az = f[j * 2 + 1],
+        bx = f[k * 2],
+        bz = f[k * 2 + 1];
+      if (bz > pz !== az > pz && px < ((ax - bx) * (pz - bz)) / (az - bz) + bx) c = !c;
     }
     return c;
   }
@@ -211,18 +229,21 @@ export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number,
   const len = Math.sqrt(mx * mx + mz * mz);
   if (mem && (mem.wallT ?? 0) > 0) {
     mem.wallT! -= dt;
-    const nx = mem.wallNx ?? 0, nz = mem.wallNz ?? 0;
+    const nx = mem.wallNx ?? 0,
+      nz = mem.wallNz ?? 0;
     // the goal direction points away from the wall again: done
     if (len > 1e-6 && (mx * nx + mz * nz) / len > 0.2) mem.wallT = 0;
     else if (len > 1e-6) {
       const s = mem.wallS ?? 1;
       // along the wall, hugging it slightly
-      const tx = -nz * s, tz = nx * s;
+      const tx = -nz * s,
+        tz = nx * s;
       mx = (tx - nx * 0.15) * len;
       mz = (tz - nz * 0.15) * len;
     }
   }
-  const tx = b.x + mx, tz = b.z + mz;
+  const tx = b.x + mx,
+    tz = b.z + mz;
   if (!walls.pushOut(tx, tz, r)) {
     b.x = tx;
     b.z = tz;
@@ -234,9 +255,10 @@ export function slideMove(walls: Walls, b: { x: number; z: number }, mx: number,
   b.z = OUT.z;
   if (mem && len > 1e-4 && (mem.wallT ?? 0) <= 0 && moved < len * 0.5) {
     // head-on: pick the side of the wall the goal is on (cross product), else keep the old side
-    const nx = OUT.nx, nz = OUT.nz;
+    const nx = OUT.nx,
+      nz = OUT.nz;
     const cr = mx * nz - mz * nx;
-    mem.wallS = Math.abs(cr) > len * 0.1 ? (cr > 0 ? -1 : 1) : mem.wallS ?? 1;
+    mem.wallS = Math.abs(cr) > len * 0.1 ? (cr > 0 ? -1 : 1) : (mem.wallS ?? 1);
     mem.wallNx = nx;
     mem.wallNz = nz;
     mem.wallT = 1.1;

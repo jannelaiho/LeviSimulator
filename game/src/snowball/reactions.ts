@@ -80,7 +80,8 @@ export class Reactions {
     const rec = this.seen.get(b);
     const again = !!rec && this.time - rec.t < 30;
     this.seen.set(b, { n: (rec?.n ?? 0) + 1, t: this.time });
-    const kind = b.kind ?? "person", role = b.role;
+    const kind = b.kind ?? "person",
+      role = b.role;
     const push = big ? 1.6 : 0.9;
     // animals: startle (reindeer bolt; bears / moose / forest animals have their own reactions)
     if (kind === "deer") {

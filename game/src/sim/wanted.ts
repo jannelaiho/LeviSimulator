@@ -14,7 +14,20 @@
 import { POLICE_HEAT, brawlState, type BrawlState } from "./brawl";
 import { clamp, hourOfDay, pick, rand, toast } from "./state";
 import type { SimState, SimWorld } from "./types";
-import { WITNESS_DELAY, WITNESS_ERR, crimeScene, enteredDoor, newIntel, report, searchFor, seeing, sighted, sightRange, tickIntel, type Intel } from "./policeIntel"; // (policeintel)
+import {
+  WITNESS_DELAY,
+  WITNESS_ERR,
+  crimeScene,
+  enteredDoor,
+  newIntel,
+  report,
+  searchFor,
+  seeing,
+  sighted,
+  sightRange,
+  tickIntel,
+  type Intel,
+} from "./policeIntel"; // (policeintel)
 import { wx } from "../weather/state"; // (policeintel) blizzard / daylight for the view range
 
 export type WantedPhase = "none" | "chase" | "search" | "lost";
@@ -111,8 +124,18 @@ export function wantedOf(s: SimState): WantedState {
   const q = s as SimState & { wanted?: WantedState };
   if (!q.wanted) {
     q.wanted = {
-      phase: "none", level: 0, unseen: 0, lx: s.player.x, lz: s.player.z, t: 0, reason: "", driveHeat: 0, msgCd: 0,
-      liftMsg: false, handoff: null, arrests: 0,
+      phase: "none",
+      level: 0,
+      unseen: 0,
+      lx: s.player.x,
+      lz: s.player.z,
+      t: 0,
+      reason: "",
+      driveHeat: 0,
+      msgCd: 0,
+      liftMsg: false,
+      handoff: null,
+      arrests: 0,
     };
   }
   return q.wanted;
@@ -218,7 +241,7 @@ export function seen(s: SimState, x: number, z: number): void {
 export function fledOnFoot(s: SimState, x: number, z: number, yaw: number): void {
   const w = wantedOf(s);
   w.handoff = { x, z, yaw };
-  escalate(s, "Ran from the poliisi", "★★★ You bail out and run! \"SEIS! POLIISI!\" The doors of the poliisi car fly open.");
+  escalate(s, "Ran from the poliisi", '★★★ You bail out and run! "SEIS! POLIISI!" The doors of the poliisi car fly open.');
   startChase(s);
   w.level = 3;
   seen(s, s.player.x, s.player.z);
@@ -311,9 +334,13 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
   w.rangeT = (w.rangeT ?? 0) - dt;
   if (w.rangeT <= 0 || w.seeR === undefined) {
     w.rangeT = 0.5;
-    const h = hourOfDay(s), rise = 10 - 4.5 * wx.dayLen, set = 14 + 7 * wx.dayLen;
+    const h = hourOfDay(s),
+      rise = 10 - 4.5 * wx.dayLen,
+      set = 14 + 7 * wx.dayLen;
     w.seeR = sightRange({
-      night: h < rise || h > set, blizzard: wx.kind === "blizzard" ? wx.k : 0, driving: p.mode === "drive",
+      night: h < rise || h > set,
+      blizzard: wx.kind === "blizzard" ? wx.k : 0,
+      driving: p.mode === "drive",
       piste: (p.mode === "ski" || p.mode === "walk") && !w0.isOnRoad(p.x, p.z) && !!w0.pisteAt(p.x, p.z),
     });
   }
@@ -339,10 +366,20 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
       }
       if (!busy && p.mode !== "inside" && heatStars(b.heat) >= 2) {
         startChase(s);
-        if (w.talk) toast(s, `★★ A poliisi van pulls up${w.reason ? ` (${w.reason})` : ""}. Two officers stroll over. They look like they just want a word. (Or run…)`, "bad");
-        else toast(s, p.mode === "drive"
-          ? `★★ NII-NAU NII-NAU! The poliisi are after you${w.reason ? ` (${w.reason})` : ""}. Lose them — or pull over and face the music.`
-          : `★★ NII-NAU NII-NAU! A poliisi van is coming${w.reason ? ` (${w.reason})` : ""}. Run, hide indoors, or ride a lift up the fell.`, "bad");
+        if (w.talk)
+          toast(
+            s,
+            `★★ A poliisi van pulls up${w.reason ? ` (${w.reason})` : ""}. Two officers stroll over. They look like they just want a word. (Or run…)`,
+            "bad",
+          );
+        else
+          toast(
+            s,
+            p.mode === "drive"
+              ? `★★ NII-NAU NII-NAU! The poliisi are after you${w.reason ? ` (${w.reason})` : ""}. Lose them — or pull over and face the music.`
+              : `★★ NII-NAU NII-NAU! A poliisi van is coming${w.reason ? ` (${w.reason})` : ""}. Run, hide indoors, or ride a lift up the fell.`,
+            "bad",
+          );
       }
       break;
     case "chase":
@@ -359,10 +396,17 @@ export function tickWanted(s: SimState, w0: SimWorld, dt: number): void {
       if (w.phase === "chase" && w.unseen > SEARCH_AT) {
         w.phase = "search";
         w.t = 0;
-        toast(s, p.mode === "inside"
-          ? (w.level >= 3 ? "Searching… Two officers take up position outside the door with a thermos. They can wait. Can you?" : "Searching… The poliisi lost sight of you. Stay put and look innocent.")
-          : pick(s, SEARCH_LINES), "info");
-      } else if (w.phase === "search" && w.unseen > SEARCH_AT + searchFor(w.level)) { // (policeintel)
+        toast(
+          s,
+          p.mode === "inside"
+            ? w.level >= 3
+              ? "Searching… Two officers take up position outside the door with a thermos. They can wait. Can you?"
+              : "Searching… The poliisi lost sight of you. Stay put and look innocent."
+            : pick(s, SEARCH_LINES),
+          "info",
+        );
+      } else if (w.phase === "search" && w.unseen > SEARCH_AT + searchFor(w.level)) {
+        // (policeintel)
         lost(s, w0);
       }
       b.policeComing = true;
@@ -386,7 +430,8 @@ function lost(s: SimState, world: SimWorld): void {
     w.driveHeat = d.heat;
   }
   // flavour: the nearest named place (to where they last had you, (policeintel))
-  let place = "", bd = 260;
+  let place = "",
+    bd = 260;
   for (const v of world.features.venues) {
     const dd = Math.hypot(v.door[0] - w.lx, v.door[1] - w.lz);
     if (dd < bd && v.name) {
@@ -399,23 +444,24 @@ function lost(s: SimState, world: SimWorld): void {
   s.stats.fun += 6; // a story for the group chat
 }
 
-const SPOTTED = ["\"SIELLÄ SE ON!\" (There they are!) — they spotted you again.", "\"Seis! Poliisi!\" They found you. Run!", "A flashlight beam lands on your face. \"Hei! Sinä siellä!\""];
+const SPOTTED = [
+  '"SIELLÄ SE ON!" (There they are!) — they spotted you again.',
+  '"Seis! Poliisi!" They found you. Run!',
+  'A flashlight beam lands on your face. "Hei! Sinä siellä!"',
+];
 const SEARCH_LINES = [
   "Searching… The poliisi lost sight of you. Keep your head down.",
-  "Searching… Somewhere behind you an officer says \"Missä se on?\" (Where did they go?)",
+  'Searching… Somewhere behind you an officer says "Missä se on?" (Where did they go?)',
   "Searching… They are checking behind the snowbanks. You ARE the snowbank now.",
 ];
 const LIFT_LINES = [
   "The poliisi stop at the lift gate. No lift pass, no pursuit. Rules are rules.",
   "An officer shakes a fist at your chairlift. Nobody in the Finnish police rides a lift on duty.",
-  "\"Ei hissillä!\" The poliisi won't ride the lift. You wave from the chair. Bold.",
+  '"Ei hissillä!" The poliisi won\'t ride the lift. You wave from the chair. Bold.',
 ];
 const LOST_AT = [
   "You lost them behind {place}. Sirkka's finest go back to their coffee.",
-  "Lost them! Last seen near {place}, the poliisi file it under \"tourists, again\" and go for a munkki.",
+  'Lost them! Last seen near {place}, the poliisi file it under "tourists, again" and go for a munkki.',
   "The sirens fade somewhere past {place}. You got away with it. Probably. They know your hat.",
 ];
-const LOST = [
-  "You lost them. Sirkka's finest go back to their coffee.",
-  "The poliisi give up. It's −22 °C and their thermos is waiting.",
-];
+const LOST = ["You lost them. Sirkka's finest go back to their coffee.", "The poliisi give up. It's −22 °C and their thermos is waiting."];

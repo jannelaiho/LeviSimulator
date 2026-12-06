@@ -22,7 +22,8 @@ import { weather } from "../render/weather";
 import { PANO, panoramaMaterial } from "../world/tuikkuView";
 import { TUIKKU_NAME } from "../world/tuikkuPlan";
 
-const PI = Math.PI, H_PI = PI / 2;
+const PI = Math.PI,
+  H_PI = PI / 2;
 
 export const isTuikku = (name: string): boolean => name === TUIKKU_NAME;
 
@@ -37,12 +38,12 @@ const it = (id: ItemId, label: string, hh: boolean): MenuEntry => {
 };
 const COUNTER_LINES = [
   "Tray, cutlery, a doughnut still warm from the fryer. The queue moves at exactly ski-boot speed.",
-  "\"Soup's on, burgers in five, munkki fresh out.\" Behind you, the whole of western Lapland in the window.",
-  "The cashier nods at the window: \"Pallas is out today. You picked a good day.\"",
+  '"Soup\'s on, burgers in five, munkki fresh out." Behind you, the whole of western Lapland in the window.',
+  'The cashier nods at the window: "Pallas is out today. You picked a good day."',
 ];
 const BAR_LINES = [
-  "The bartender over the after-ski bass: \"Glögi, hot chocolate or the coffee with the green stuff in it?\"",
-  "\"After-ski starts when the sun goes behind the fell. In December that's 13:00. Ish.\"",
+  'The bartender over the after-ski bass: "Glögi, hot chocolate or the coffee with the green stuff in it?"',
+  '"After-ski starts when the sun goes behind the fell. In December that\'s 13:00. Ish."',
   "Someone in ski boots is standing on a bench conducting the DJ. The bartender doesn't even look up.",
 ];
 /** The two menus: the self-service food line and the après-ski bar (generic names; game items and prices). */
@@ -86,17 +87,23 @@ export function tuikkuMenu(kind: "bar" | "counter", hour: number, pick: (n: numb
 }
 
 // ------------------------------------------------------------------ layout
-const WALL = "#4e3626", FLOOR = "#8a6440", CEIL = "#3e2a1c";
+const WALL = "#4e3626",
+  FLOOR = "#8a6440",
+  CEIL = "#3e2a1c";
 export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorLayout {
   const l = new L(r);
-  const W = 18, D = 14, h = 3.6;
+  const W = 18,
+    D = 14,
+    h = 3.6;
   l.room("Panorama hall", -W / 2, -D / 2, W / 2, D / 2, h, FLOOR, WALL, CEIL);
   const doorX = 5.2;
   exitDoor(l, doorX, D, 1.5, "#2a1e16");
 
   // ---- the window wall (north) and the north halves of the side walls: glass, mullions, a window bar
-  const g0 = 0.72, g1 = 3.3;
-  const nX0 = -3.9, nX1 = W / 2 - 0.15;
+  const g0 = 0.72,
+    g1 = 3.3;
+  const nX0 = -3.9,
+    nX1 = W / 2 - 0.15;
   l.hatch((nX0 + nX1) / 2, -D / 2, "x", nX1 - nX0, g0, g1);
   l.hatch(-W / 2, -3.6, "z", 6.0, g0, g1);
   l.hatch(W / 2, -4.0, "z", 5.2, g0, g1);
@@ -105,7 +112,9 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.prop("tkGlassWall", -W / 2, -3.6, { yaw: H_PI, w: 6.0, y: g0, h: g1 - g0 });
   l.prop("tkGlassWall", W / 2, -4.0, { yaw: -H_PI, w: 5.2, y: g0, h: g1 - g0 });
   // window bar along the north glass: a high counter with stools, everyone facing the view
-  const wbx0 = nX0 + 0.3, wbx1 = nX1 - 0.4, wbz = -D / 2 + 0.42;
+  const wbx0 = nX0 + 0.3,
+    wbx1 = nX1 - 0.4,
+    wbz = -D / 2 + 0.42;
   l.prop("tkWindowBar", (wbx0 + wbx1) / 2, wbz, { w: wbx1 - wbx0, yaw: 0 });
   l.solid((wbx0 + wbx1) / 2, wbz - 0.05, wbx1 - wbx0, 0.55);
   for (let x = wbx0 + 0.45; x < wbx1 - 0.2; x += 0.78) {
@@ -114,7 +123,9 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   }
   l.point("window", (wbx0 + wbx1) / 2, wbz + 1.3, (wbx1 - wbx0) / 2, "Look at the view");
   // the east glass: a short window bar too
-  const ez0 = -6.4, ez1 = -1.6, ebx = W / 2 - 0.42;
+  const ez0 = -6.4,
+    ez1 = -1.6,
+    ebx = W / 2 - 0.42;
   l.prop("tkWindowBar", ebx, (ez0 + ez1) / 2, { w: ez1 - ez0, yaw: H_PI });
   l.solid(ebx + 0.05, (ez0 + ez1) / 2, 0.55, ez1 - ez0);
   for (let z = ez0 + 0.5; z < ez1 - 0.2; z += 0.8) {
@@ -125,13 +136,17 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   for (const z of [-5.4, -2.4]) l.table(-W / 2 + 1.5, z, 2, { round: false, top: "#6b4428", chair: "#4a2e1a", pBase: 0.1 });
 
   // ---- fieldstone fireplace in the north-west corner (the chimney stands outside on the west wall)
-  const fx = -6.4, fz = -D / 2 + 0.45;
+  const fx = -6.4,
+    fz = -D / 2 + 0.45;
   l.prop("tkStoneWall", fx, -D / 2 + 0.06, { w: 3.6, h, yaw: PI });
   l.prop("fireplace", fx, fz, { yaw: PI });
   l.solid(fx, fz, 1.8, 0.9);
   l.light(fx, 0.9, fz + 0.8, "#ff8a2a", 5, 9, "flicker");
   l.prop("rug", fx, fz + 2.0, { w: 2.6, d: 1.8, c: "#5a2a22", c2: "#c49a5a", y: 0.005 });
-  for (const [ax, yaw] of [[fx - 1.1, PI * 0.82], [fx + 1.1, -PI * 0.82]] as const) {
+  for (const [ax, yaw] of [
+    [fx - 1.1, PI * 0.82],
+    [fx + 1.1, -PI * 0.82],
+  ] as const) {
     l.prop("armchair", ax, fz + 2.3, { yaw, c: "#6b2f2a" });
     l.prop("fur", ax, fz + 2.3, { yaw, y: 0.45 });
     l.solid(ax, fz + 2.3, 0.75, 0.75);
@@ -149,13 +164,21 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
     l.spot(Math.sin(a) * 1.15, -0.6 + Math.cos(a) * 1.15, a + PI, k % 2 ? "drink" : "talk", 0.2 + k * 0.15, "skier", { outfit: "ski" });
   }
   // tables in the middle of the room
-  for (const [x, z] of [[-2.6, -3.7], [2.6, -3.7], [5.6, -3.5], [-4.2, 0.2], [3.4, 0.6]] as const) {
+  for (const [x, z] of [
+    [-2.6, -3.7],
+    [2.6, -3.7],
+    [5.6, -3.5],
+    [-4.2, 0.2],
+    [3.4, 0.6],
+  ] as const) {
     l.table(x, z, 4, { round: true, top: "#7a5230", chair: "#4a2e1a", pBase: 0.12 });
     l.prop("pendant", x, z, { y: h, c: "#ffcf80" });
   }
 
   // ---- self-service food line along the west wall (south half): soup, burgers, a tray of munkki, coffee
-  const cx = -W / 2 + 1.7, cz0 = 0.9, cz1 = 6.0;
+  const cx = -W / 2 + 1.7,
+    cz0 = 0.9,
+    cz1 = 6.0;
   l.prop("counter", cx, (cz0 + cz1) / 2, { w: cz1 - cz0, d: 0.75, h: 1.0, yaw: H_PI, c: "#5a3a22", c2: "#2c1a0e" });
   l.solid(cx, (cz0 + cz1) / 2, 0.8, cz1 - cz0);
   l.solid((-W / 2 + cx) / 2, cz0 - 0.2, cx + W / 2, 0.4);
@@ -173,7 +196,9 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   for (let k = 0; k < 4; k++) l.spot(cx + 1.05, cz1 - 0.6 - k * 1.0, PI, "queue", 0.15 + k * 0.2, "hungry skier", { outfit: "ski" });
 
   // ---- après-ski bar along the east wall (south half), the DJ corner by it
-  const bx = W / 2 - 2.0, bz0 = 0.4, bz1 = 5.4;
+  const bx = W / 2 - 2.0,
+    bz0 = 0.4,
+    bz1 = 5.4;
   l.prop("counter", bx, (bz0 + bz1) / 2, { w: bz1 - bz0, d: 0.75, h: 1.12, yaw: -H_PI, c: "#5a3a22", c2: "#2c1a0e" });
   l.solid(bx, (bz0 + bz1) / 2, 0.8, bz1 - bz0);
   l.solid((W / 2 + bx) / 2, bz0 - 0.2, W / 2 - bx, 0.4);
@@ -195,15 +220,24 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.spot(dj, D / 2 - 1.2, PI, "dj", 0.25, "after-ski DJ", { outfit: "street" });
   l.point("dj", dj, D / 2 - 2.4, 1.0, "Request a song");
   l.point("dance", dj, D / 2 - 3.6, 1.6, "Dance in ski boots");
-  for (let k = 0; k < 8; k++) l.spot(dj - 1.6 + (k % 4) * 1.05, D / 2 - 3.2 - Math.floor(k / 4) * 1.1, PI + r.range(-0.4, 0.4), "dance", 0.3 + k * 0.08, "après-skier", { outfit: "ski", dance: k % 3 ? 0 : 5 });
+  for (let k = 0; k < 8; k++)
+    l.spot(dj - 1.6 + (k % 4) * 1.05, D / 2 - 3.2 - Math.floor(k / 4) * 1.1, PI + r.range(-0.4, 0.4), "dance", 0.3 + k * 0.08, "après-skier", {
+      outfit: "ski",
+      dance: k % 3 ? 0 : 5,
+    });
   l.prop("speaker", dj - 1.8, D / 2 - 0.4, { yaw: 0 });
   l.prop("speaker", dj + 1.8, D / 2 - 0.4, { yaw: 0 });
 
   // ---- stairs down to the fell buffet, just west of the door
-  const sx = 3.0, sz = D / 2 - 1.2;
+  const sx = 3.0,
+    sz = D / 2 - 1.2;
   l.prop("tkStairwell", sx, sz, { w: 1.4, d: 2.2 });
   l.solid(sx, sz, 1.6, 2.4);
-  const BX = 0, BZ = 46, BW = 16, BD = 12, bh = 2.9;
+  const BX = 0,
+    BZ = 46,
+    BW = 16,
+    BD = 12,
+    bh = 2.9;
   l.point("lift", sx, sz - 1.55, 0.9, "Stairs down to the fell buffet", { x: BX + BW / 2 - 2.6, z: BZ + BD / 2 - 2.6, yaw: 0 });
 
   // ---- lighting: the hall
@@ -211,7 +245,10 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
 
   // ================================================================ downstairs: the fell buffet (stone ground floor)
   l.room("Fell buffet", BX - BW / 2, BZ - BD / 2, BX + BW / 2, BZ + BD / 2, bh, "#6d5038", "#86817a", "#4a3424");
-  const z0 = BZ - BD / 2, z1 = BZ + BD / 2, x0 = BX - BW / 2, x1 = BX + BW / 2;
+  const z0 = BZ - BD / 2,
+    z1 = BZ + BD / 2,
+    x0 = BX - BW / 2,
+    x1 = BX + BW / 2;
   for (const z of [BZ - 3, BZ + 1]) {
     l.hatch(x0, z, "z", 1.6, 0.95, 2.2);
     l.prop("tkGlassWall", x0, z, { yaw: H_PI, w: 1.6, y: 0.95, h: 1.25 });
@@ -226,13 +263,29 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.spot(BX - 3.5, z0 + 0.45, PI, "staff", 0.2, "cook", { outfit: "staff" });
   for (let k = 0; k < 3; k++) l.spot(BX - 3.6 + k * 1.3, z0 + 2.3, 0, "queue", 0.2 + k * 0.25, "hungry skier", { outfit: "ski" });
   // long tables with benches
-  for (const [x, z] of [[BX - 4.2, BZ + 0.6], [BX + 0.2, BZ + 0.6], [BX - 4.2, BZ + 3.6], [BX + 0.2, BZ + 3.6]] as const) {
+  for (const [x, z] of [
+    [BX - 4.2, BZ + 0.6],
+    [BX + 0.2, BZ + 0.6],
+    [BX - 4.2, BZ + 3.6],
+    [BX + 0.2, BZ + 3.6],
+  ] as const) {
     l.prop("longTable", x, z, { w: 3.0, d: 0.85, c: "#7a5230" });
     l.solid(x, z, 3.0, 0.85);
     for (const s of [-1, 1]) {
       l.prop("bench", x, z + s * 0.75, { w: 2.8, d: 0.35 });
       l.solid(x, z + s * 0.78, 2.8, 0.3);
-      for (const o of [-0.9, 0.9]) l.seatNpc(x + o, z + s * 0.72, s > 0 ? FACE.north : FACE.south, 0.45, "bench", 0.12 + r.next() * 0.7, "patron", "sit", r.chance(0.6) ? "ski" : undefined);
+      for (const o of [-0.9, 0.9])
+        l.seatNpc(
+          x + o,
+          z + s * 0.72,
+          s > 0 ? FACE.north : FACE.south,
+          0.45,
+          "bench",
+          0.12 + r.next() * 0.7,
+          "patron",
+          "sit",
+          r.chance(0.6) ? "ski" : undefined,
+        );
     }
     l.prop("pendant", x, z, { y: bh, c: "#ffd8a0" });
   }
@@ -243,18 +296,25 @@ export function tuikkuLayout(inp: LayoutInput, r: Rand, seed: number): InteriorL
   l.point("lift", x1 - 2.6, z1 - 2.7, 0.9, "Stairs up to the panorama hall", { x: sx, z: sz - 1.9, yaw: 0 });
   l.light(BX, bh - 0.4, BZ, "#ffd0a0", 4.5, 14);
 
-  return l.build("restaurant", inp.id, inp.name,
-    "Warm air, steamed-up goggles and a wall of glass: the fells of western Lapland to the horizon, Pallas far off on the right. Someone at the window is on their third munkki.", seed, {
-    hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
-    background: "#0b1224",
-    spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
-    music: "schlager",
-  });
+  return l.build(
+    "restaurant",
+    inp.id,
+    inp.name,
+    "Warm air, steamed-up goggles and a wall of glass: the fells of western Lapland to the horizon, Pallas far off on the right. Someone at the window is on their third munkki.",
+    seed,
+    {
+      hemi: { sky: "#ffdcb0", ground: "#3a2818", i: 0.85 },
+      background: "#0b1224",
+      spawn: { x: doorX, z: D / 2 - 2.1, yaw: 0 },
+      music: "schlager",
+    },
+  );
 }
 
 // ------------------------------------------------------------------ props
 type PropFn = (c: Ctx, p: Prop) => void;
-const DARK = "#2a1a10", OAK = "#7a5634";
+const DARK = "#2a1a10",
+  OAK = "#7a5634";
 
 function menuBoardTexture(): THREE.CanvasTexture {
   const cv = document.createElement("canvas");
@@ -272,7 +332,9 @@ function menuBoardTexture(): THREE.CanvasTexture {
   g.fillText("TUIKKUU", 256, 44);
   g.textAlign = "left";
   g.font = "21px 'Trebuchet MS', sans-serif";
-  const rows = tuikkuMenu("counter", 12, () => 0).items.filter((m) => m.id !== "water").slice(0, 7);
+  const rows = tuikkuMenu("counter", 12, () => 0)
+    .items.filter((m) => m.id !== "water")
+    .slice(0, 7);
   rows.forEach((m, i) => {
     g.fillStyle = "#f2ead8";
     const label = m.label.length > 36 ? m.label.slice(0, 35) + "…" : m.label;
@@ -322,7 +384,9 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
   /** glass wall: slim timber mullions every ~1.2 m, a deep sill, the head beam; faint reflections on the glass */
   tkGlassWall(c, p) {
     const b = c.b;
-    const w = p.w ?? 4, y = p.y ?? 0.75, h = p.h ?? 2.5;
+    const w = p.w ?? 4,
+      y = p.y ?? 0.75,
+      h = p.h ?? 2.5;
     b.push(p.x, 0, p.z, p.yaw);
     const n = Math.max(1, Math.round(w / 1.2));
     for (let k = 0; k <= n; k++) b.box(-w / 2 + (k * w) / n, y, 0, 0.09, h, 0.16, DARK);
@@ -354,18 +418,24 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
   /** the octagon's rafters radiating from the centre post, a ring purlin */
   tkBeams(c, p) {
     const b = c.b;
-    const h = p.y ?? 3.6, W = p.w ?? 18, D = p.d ?? 14;
+    const h = p.y ?? 3.6,
+      W = p.w ?? 18,
+      D = p.d ?? 14;
     for (let k = 0; k < 8; k++) {
       const a = (k / 8) * Math.PI * 2 + Math.PI / 8;
-      const ex = Math.sin(a), ez = Math.cos(a);
+      const ex = Math.sin(a),
+        ez = Math.cos(a);
       const len = Math.min(Math.abs(W / 2 / (ex || 1e-3)), Math.abs(D / 2 / (ez || 1e-3))) - 0.1;
       b.push(p.x, 0, p.z, a);
       b.box(0, h - 0.32, len / 2, 0.22, 0.3, len, DARK);
       b.pop();
     }
     for (let k = 0; k < 8; k++) {
-      const a0 = (k / 8) * Math.PI * 2 + Math.PI / 8, a1 = a0 + Math.PI / 4;
-      const R = 4.2, mx = (Math.sin(a0) + Math.sin(a1)) / 2 * R, mz = (Math.cos(a0) + Math.cos(a1)) / 2 * R;
+      const a0 = (k / 8) * Math.PI * 2 + Math.PI / 8,
+        a1 = a0 + Math.PI / 4;
+      const R = 4.2,
+        mx = ((Math.sin(a0) + Math.sin(a1)) / 2) * R,
+        mz = ((Math.cos(a0) + Math.cos(a1)) / 2) * R;
       b.push(p.x + mx, 0, p.z + mz, (a0 + a1) / 2 + Math.PI / 2);
       b.box(0, h - 0.5, 0, 2 * R * Math.sin(Math.PI / 8), 0.2, 0.18, DARK);
       b.pop();
@@ -387,12 +457,13 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
   /** fieldstone wall cladding (the fireplace wall upstairs, the ground floor's walls) */
   tkStoneWall(c, p) {
     const b = c.b;
-    const w = p.w ?? 3, h = p.h ?? 3;
+    const w = p.w ?? 3,
+      h = p.h ?? 3;
     const stones = ["#8e8a84", "#7a756f", "#9b958c", "#6c6862", "#857a6c", "#77716a"];
     b.push(p.x, 0, p.z, p.yaw);
     b.box(0, 0, 0.02, w, h, 0.03, "#3e3a36");
     for (let y = 0.05; y < h - 0.15; y += 0.26) {
-      let x = -w / 2 + (c.r.next() * 0.2);
+      let x = -w / 2 + c.r.next() * 0.2;
       while (x < w / 2 - 0.15) {
         const sw = 0.25 + c.r.next() * 0.35;
         b.box(Math.min(x + sw / 2, w / 2 - sw / 2), y, -0.02, sw - 0.04, 0.22, 0.06 + c.r.next() * 0.04, c.r.pick(stones));
@@ -413,7 +484,8 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
   },
   /** soup kettles with ladles */
   tkSoup(c, p) {
-    const b = c.b, y = p.y ?? 1.0;
+    const b = c.b,
+      y = p.y ?? 1.0;
     for (const o of [-0.3, 0.3]) {
       b.cyl(p.x, y, p.z + o, 0.2, 0.32, "#3a3a3e", 12);
       b.cyl(p.x, y + 0.32, p.z + o, 0.21, 0.03, "#e8a050", 12);
@@ -423,31 +495,37 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
   },
   /** a big tray of fresh sugar doughnuts under a dome */
   tkMunkki(c, p) {
-    const b = c.b, y = p.y ?? 1.0;
+    const b = c.b,
+      y = p.y ?? 1.0;
     b.box(p.x, y, p.z, 0.55, 0.03, 0.75, "#d8dcdf");
-    for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
-      const x = p.x - 0.18 + i * 0.12, z = p.z - 0.28 + j * 0.14;
-      b.cyl(x, y + 0.03, z, 0.055, 0.05, "#c8843a", 8, "solid", 0.85);
-      b.cyl(x, y + 0.08, z, 0.045, 0.006, "#fbf6ec", 8);
-    }
+    for (let i = 0; i < 4; i++)
+      for (let j = 0; j < 5; j++) {
+        const x = p.x - 0.18 + i * 0.12,
+          z = p.z - 0.28 + j * 0.14;
+        b.cyl(x, y + 0.03, z, 0.055, 0.05, "#c8843a", 8, "solid", 0.85);
+        b.cyl(x, y + 0.08, z, 0.045, 0.006, "#fbf6ec", 8);
+      }
     b.sphere(p.x, y + 0.03, p.z, 0.42, "#dcefff", 10, "glass", 0.5);
   },
   /** the Tuikkuu menu board over the food line */
   tkMenuBoard(c, p) {
-    const w = p.w ?? 2.6, h = p.h ?? 1.2;
+    const w = p.w ?? 2.6,
+      h = p.h ?? 1.2;
     c.b.push(p.x, p.y ?? 2, p.z, p.yaw);
     c.b.box(0, -h / 2 - 0.05, -0.01, w + 0.1, h + 0.1, 0.04, DARK);
     c.b.pop();
     const yaw = p.yaw ?? 0;
-    const x = p.x - Math.sin(yaw) * 0.04, z = p.z - Math.cos(yaw) * 0.04;
+    const x = p.x - Math.sin(yaw) * 0.04,
+      z = p.z - Math.cos(yaw) * 0.04;
     plane(c, menuBoardTexture(), x, p.y ?? 2, z, yaw, w, h);
   },
   /** a stair opening with a railing, steps going down into the dark */
   tkStairwell(c, p) {
     const b = c.b;
-    const w = p.w ?? 1.4, d = p.d ?? 2.2;
+    const w = p.w ?? 1.4,
+      d = p.d ?? 2.2;
     b.box(p.x, -0.02, p.z, w + 0.2, 0.03, d + 0.2, DARK);
-    for (let k = 0; k < 6; k++) b.box(p.x, -0.01, p.z - d / 2 + 0.2 + k * (d - 0.4) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
+    for (let k = 0; k < 6; k++) b.box(p.x, -0.01, p.z - d / 2 + 0.2 + (k * (d - 0.4)) / 6, w - 0.1, 0.02, 0.3, shade("#6d4a2e", 1 - k * 0.13));
     // railing on three sides, open to the north (the way in)
     for (const s of [-1, 1]) {
       b.box(p.x + s * (w / 2 + 0.05), 0, p.z, 0.05, 1.0, d, OAK);
@@ -468,9 +546,16 @@ export const TUIKKU_PROPS: Record<string, PropFn> = {
     for (let x = -w / 2 + 0.45; x < w / 2 - 0.3; x += 0.7) {
       const k = Math.floor((x + w / 2) / 0.7) % 4;
       if (k === 0) b.cyl(x, 0.92, 0, 0.2, 0.3, "#3a3a3e", 12);
-      else if (k === 1) { b.cyl(x, 0.92, 0, 0.24, 0.1, "#f4f4f0", 12); b.sphere(x, 1.0, 0, 0.16, "#5aa84a", 8, "solid", 0.4); }
-      else if (k === 2) { b.box(x, 0.92, 0, 0.5, 0.03, 0.4, "#c0c4c8"); b.box(x, 0.95, 0, 0.44, 0.02, 0.34, "#d8a050"); }
-      else { b.cyl(x, 0.92, 0, 0.22, 0.12, "#f4f4f0", 12); b.sphere(x, 1.02, 0, 0.14, "#e8b060", 8, "solid", 0.5); }
+      else if (k === 1) {
+        b.cyl(x, 0.92, 0, 0.24, 0.1, "#f4f4f0", 12);
+        b.sphere(x, 1.0, 0, 0.16, "#5aa84a", 8, "solid", 0.4);
+      } else if (k === 2) {
+        b.box(x, 0.92, 0, 0.5, 0.03, 0.4, "#c0c4c8");
+        b.box(x, 0.95, 0, 0.44, 0.02, 0.34, "#d8a050");
+      } else {
+        b.cyl(x, 0.92, 0, 0.22, 0.12, "#f4f4f0", 12);
+        b.sphere(x, 1.02, 0, 0.14, "#e8b060", 8, "solid", 0.5);
+      }
     }
     b.box(0, 1.6, 0.4, w * 0.6, 0.02, 0.06, "#ffd890", "glow");
     b.pop();

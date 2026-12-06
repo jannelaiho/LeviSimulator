@@ -133,25 +133,33 @@ export class Reticle {
       const R = Math.max(20, g + len + 6);
       this.ringBg.setAttribute("r", String(R));
       const a = Math.min(0.9999, Math.max(0, v.ring)) * Math.PI * 2;
-      const x = Math.sin(a) * R, y = -Math.cos(a) * R;
+      const x = Math.sin(a) * R,
+        y = -Math.cos(a) * R;
       this.ringArc.setAttribute("d", v.ring <= 0 ? "" : `M0 ${-R} A${R} ${R} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}`);
     }
     // where the bullet would really stop
     this.blockG.style.display = v.blocked ? "" : "none";
     if (v.blocked) {
-      const bx = Math.max(-190, Math.min(190, v.blocked.x)), by = Math.max(-190, Math.min(190, v.blocked.y));
+      const bx = Math.max(-190, Math.min(190, v.blocked.x)),
+        by = Math.max(-190, Math.min(190, v.blocked.y));
       this.blockG.setAttribute("transform", `translate(${bx.toFixed(1)} ${by.toFixed(1)})`);
     }
     // hit / kill ticks
     this.hitG.style.display = this.hitT > 0 ? "" : "none";
     if (this.hitT > 0) {
       const k = this.hitKill;
-      const r0 = Math.max(12, g + 3), r1 = r0 + (k ? 10 : 8);
+      const r0 = Math.max(12, g + 3),
+        r1 = r0 + (k ? 10 : 8);
       this.hitG.setAttribute("stroke", k ? "#ff5a3a" : "#ffd24a");
       this.hitG.setAttribute("stroke-width", k ? "3.5" : "3");
       this.hitG.setAttribute("opacity", String(Math.min(1, (this.hitT / this.hitDur) * 3)));
       const d = Math.SQRT1_2;
-      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy], i) => {
+      [
+        [-1, -1],
+        [1, -1],
+        [-1, 1],
+        [1, 1],
+      ].forEach(([sx, sy], i) => {
         const L = this.hitL[i];
         L.setAttribute("x1", String(sx * r0 * d)), L.setAttribute("y1", String(sy * r0 * d));
         L.setAttribute("x2", String(sx * r1 * d)), L.setAttribute("y2", String(sy * r1 * d));

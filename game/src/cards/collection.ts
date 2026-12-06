@@ -141,7 +141,17 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
   let list: number[] = [];
   let listPos = new Map<number, number>();
   // the live grid (draw-local; null once the view is left)
-  let live: { body: HTMLElement; grid: HTMLElement; cells: Map<number, HTMLElement>; cols: number; cw: number; rowH: number; fs: number; raf: number; c: CharCards } | null = null;
+  let live: {
+    body: HTMLElement;
+    grid: HTMLElement;
+    cells: Map<number, HTMLElement>;
+    cols: number;
+    cw: number;
+    rowH: number;
+    fs: number;
+    raf: number;
+    c: CharCards;
+  } | null = null;
 
   const newest = (cp: Copy[] | undefined) => (cp ? cp.reduce((a, x) => Math.max(a, x[0]), 0) : 0);
   /** the copy to show: the rarest finish among the ones the finish filter lets through */
@@ -184,11 +194,17 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     if (s === "dup") for (const i of out) key.set(i, c.c[k.ID[i]]?.length ?? 0);
     const names = s === "name" ? new Map(out.map((i) => [i, k.nameOf(i).toLowerCase()])) : null;
     out.sort((a, b) => {
-      const ha = has(a), hb = has(b);
+      const ha = has(a),
+        hb = has(b);
       if (ha !== hb) return ha ? -1 : 1; // missing cards last, in number order
       if (!ha) return a - b;
       if (s === "new" || s === "dup") return key.get(b)! - key.get(a)! || (s === "dup" ? newest(c.c[k.ID[b]]) - newest(c.c[k.ID[a]]) : 0) || a - b;
-      if (s === "rar") return k.RAR[b] - k.RAR[a] || (FINISHES[c.c[k.ID[b]][shown(c.c[k.ID[b]])]?.[1] ?? 0]?.mul ?? 1) - (FINISHES[c.c[k.ID[a]][shown(c.c[k.ID[a]])]?.[1] ?? 0]?.mul ?? 1) || a - b;
+      if (s === "rar")
+        return (
+          k.RAR[b] - k.RAR[a] ||
+          (FINISHES[c.c[k.ID[b]][shown(c.c[k.ID[b]])]?.[1] ?? 0]?.mul ?? 1) - (FINISHES[c.c[k.ID[a]][shown(c.c[k.ID[a]])]?.[1] ?? 0]?.mul ?? 1) ||
+          a - b
+        );
       if (s === "name") return names!.get(a)!.localeCompare(names!.get(b)!) || a - b;
       return k.SET[a] - k.SET[b] || a - b;
     });
@@ -199,8 +215,10 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
 
   /** compact = a short phone screen (landscape): one scrolling chip row (sort, rarity, finish, …), search behind a chip */
   function header(c: CharCards, compact: boolean): string {
-    let distinct = 0, copies = 0;
-    const per = [0, 0, 0, 0, 0], tot = [0, 0, 0, 0, 0];
+    let distinct = 0,
+      copies = 0;
+    const per = [0, 0, 0, 0, 0],
+      tot = [0, 0, 0, 0, 0];
     for (let i = 0; i < k.N; i++) {
       tot[k.RAR[i]]++;
       const n = c.c[k.ID[i]]?.length ?? 0;
@@ -211,9 +229,15 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     }
     const chip = (a: string, label: string, on: boolean) => `<button data-f="${a}"${on ? ' class="on"' : ""} aria-pressed="${on}">${label}</button>`;
     const rbtns = per
-      .map((n, r) => `<button class="rc${rar & (1 << r) ? " on" : ""}" data-r="${r}" style="--rc:${RCOL[r]}" title="${k.RNAME[r]}: ${n} / ${tot[r]}" aria-pressed="${!!(rar & (1 << r))}"><i></i>${RSHORT[r]} ${n}</button>`)
+      .map(
+        (n, r) =>
+          `<button class="rc${rar & (1 << r) ? " on" : ""}" data-r="${r}" style="--rc:${RCOL[r]}" title="${k.RNAME[r]}: ${n} / ${tot[r]}" aria-pressed="${!!(rar & (1 << r))}"><i></i>${RSHORT[r]} ${n}</button>`,
+      )
       .join("");
-    const fchips = FINISHES.slice(1).map((f, j) => chip(`f${j + 1}`, f.name, !!(fin & (1 << (j + 1))))).join("") + `<span class="sep"></span>${chip("dup", "Dupes", dup)}${chip("miss", "Missing", miss)}`;
+    const fchips =
+      FINISHES.slice(1)
+        .map((f, j) => chip(`f${j + 1}`, f.name, !!(fin & (1 << (j + 1)))))
+        .join("") + `<span class="sep"></span>${chip("dup", "Dupes", dup)}${chip("miss", "Missing", miss)}`;
     const sortBtn = `<button class="bk-sort" title="Sort (click to change)">↕ ${SORTS[sort][1]}</button>`;
     const input = `<input type="text" placeholder="Name or №" maxlength="30" aria-label="Search your cards">`;
     const l1 = `<div class="l1"><span>Owned <b>${distinct.toLocaleString("en")}</b> / ${k.N.toLocaleString("en")}</span><small>${copies.toLocaleString("en")} copies</small></div>`;
@@ -249,35 +273,41 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       q = input.value.trim();
       refresh(true);
     });
-    body.querySelectorAll<HTMLButtonElement>("button[data-r]").forEach((el) => (el.onclick = () => {
-      rar ^= 1 << Number(el.dataset.r);
-      if (rar === 31) rar = 0;
-      body.querySelectorAll<HTMLButtonElement>("button[data-r]").forEach((b) => {
-        const on = !!(rar & (1 << Number(b.dataset.r)));
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", String(on));
-      });
-      refresh(true);
-    }));
-    body.querySelectorAll<HTMLButtonElement>(".bk-chips button[data-f]").forEach((el) => (el.onclick = () => {
-      const f = el.dataset.f!;
-      if (f === "q") {
-        // compact: the search box sits behind this chip
-        const row = body.querySelector<HTMLElement>(".bk-row")!;
-        row.hidden = !row.hidden;
-        if (row.hidden && q) (q = ""), (input.value = ""), refresh(true);
-        el.classList.toggle("on", !row.hidden);
-        if (!row.hidden) input.focus();
-        return;
-      }
-      if (f === "dup") dup = !dup;
-      else if (f === "miss") miss = !miss;
-      else fin ^= 1 << Number(f.slice(1));
-      const on = f === "dup" ? dup : f === "miss" ? miss : !!(fin & (1 << Number(f.slice(1))));
-      el.classList.toggle("on", on);
-      el.setAttribute("aria-pressed", String(on));
-      refresh(true);
-    }));
+    body.querySelectorAll<HTMLButtonElement>("button[data-r]").forEach(
+      (el) =>
+        (el.onclick = () => {
+          rar ^= 1 << Number(el.dataset.r);
+          if (rar === 31) rar = 0;
+          body.querySelectorAll<HTMLButtonElement>("button[data-r]").forEach((b) => {
+            const on = !!(rar & (1 << Number(b.dataset.r)));
+            b.classList.toggle("on", on);
+            b.setAttribute("aria-pressed", String(on));
+          });
+          refresh(true);
+        }),
+    );
+    body.querySelectorAll<HTMLButtonElement>(".bk-chips button[data-f]").forEach(
+      (el) =>
+        (el.onclick = () => {
+          const f = el.dataset.f!;
+          if (f === "q") {
+            // compact: the search box sits behind this chip
+            const row = body.querySelector<HTMLElement>(".bk-row")!;
+            row.hidden = !row.hidden;
+            if (row.hidden && q) (q = ""), (input.value = ""), refresh(true);
+            el.classList.toggle("on", !row.hidden);
+            if (!row.hidden) input.focus();
+            return;
+          }
+          if (f === "dup") dup = !dup;
+          else if (f === "miss") miss = !miss;
+          else fin ^= 1 << Number(f.slice(1));
+          const on = f === "dup" ? dup : f === "miss" ? miss : !!(fin & (1 << Number(f.slice(1))));
+          el.classList.toggle("on", on);
+          el.setAttribute("aria-pressed", String(on));
+          refresh(true);
+        }),
+    );
     const sb = body.querySelector<HTMLButtonElement>(".bk-sort")!;
     sb.onclick = () => {
       sort = (sort + 1) % SORTS.length;
@@ -297,7 +327,7 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     const rowH = Math.ceil(fs * 14 + 2) + GAP;
     live = { body, grid, cells: new Map(), cols, cw, rowH, fs, raf: 0, c };
     body.onscroll = () => {
-      if (!live || live.body !== body || !grid.isConnected) return void (body.onscroll = null, stop());
+      if (!live || live.body !== body || !grid.isConnected) return void ((body.onscroll = null), stop());
       scroll = body.scrollTop;
       if (!live.raf) live.raf = requestAnimationFrame(() => (live && (live.raf = 0), paint()));
     };
@@ -324,7 +354,9 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     grid.style.height = `${Math.max(0, rows * rowH - GAP)}px`;
     const n = body.querySelector(".bk-n")!;
     const owned = list.filter((i) => c.c[k.ID[i]]?.length).length;
-    n.children[0].textContent = list.length ? `${list.length.toLocaleString("en")} ${list.length === 1 ? "card" : "cards"}${miss && owned < list.length ? ` · ${(list.length - owned).toLocaleString("en")} missing` : ""}` : "";
+    n.children[0].textContent = list.length
+      ? `${list.length.toLocaleString("en")} ${list.length === 1 ? "card" : "cards"}${miss && owned < list.length ? ` · ${(list.length - owned).toLocaleString("en")} missing` : ""}`
+      : "";
     n.children[1].textContent = list.length ? `by ${SORTS[sort][1].toLowerCase()}` : "";
     // empty states
     let empty = body.querySelector<HTMLElement>(".bk-empty");
@@ -345,7 +377,10 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     tr.style.display = opts.length ? "" : "none";
     tr.className = "bk-trade ba-trades";
     tr.innerHTML = opts
-      .map((o) => `<button class="ba-trade" data-tr="${o.t}">Trade ${o.def.need} spare ${k.RNAME[o.def.from].toLowerCase()}s for a new ${k.RNAME[o.def.to].toLowerCase()}<small>${o.spare} spare</small></button>`)
+      .map(
+        (o) =>
+          `<button class="ba-trade" data-tr="${o.t}">Trade ${o.def.need} spare ${k.RNAME[o.def.from].toLowerCase()}s for a new ${k.RNAME[o.def.to].toLowerCase()}<small>${o.spare} spare</small></button>`,
+      )
       .join("");
     tr.querySelectorAll<HTMLButtonElement>("[data-tr]").forEach((el) => (el.onclick = () => h.trade(Number(el.dataset.tr))));
     if (reset) {
@@ -364,11 +399,13 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
     const { body, grid, cells, cols, cw, rowH, fs, c } = live;
     if (!grid.isConnected) return stop();
     const gTop = grid.offsetTop; // body is the offsetParent (position:relative): layout px, right under CSS zoom too
-    const y0 = body.scrollTop - gTop, y1 = y0 + body.clientHeight;
+    const y0 = body.scrollTop - gTop,
+      y1 = y0 + body.clientHeight;
     const rows = Math.ceil(list.length / cols);
     const r0 = Math.max(0, Math.floor(y0 / rowH) - OVERSCAN);
     const r1 = Math.min(rows - 1, Math.floor(y1 / rowH) + OVERSCAN);
-    const k0 = r0 * cols, k1 = Math.min(list.length - 1, r1 * cols + cols - 1);
+    const k0 = r0 * cols,
+      k1 = Math.min(list.length - 1, r1 * cols + cols - 1);
     const focused = document.activeElement as HTMLElement | null;
     for (const [p, el] of cells) {
       if (p >= k0 && p <= k1) continue;
@@ -442,7 +479,20 @@ export function createCollection(k: CollKit, h: CollHost): Collection {
       if (!live) return false;
       const a = document.activeElement as HTMLElement | null;
       const inGrid = !!a?.classList.contains("bk-cell") && live.grid.contains(a);
-      const d = code === "ArrowRight" ? 1 : code === "ArrowLeft" ? -1 : code === "ArrowDown" ? live.cols : code === "ArrowUp" ? -live.cols : code === "PageDown" ? live.cols * 3 : code === "PageUp" ? -live.cols * 3 : 0;
+      const d =
+        code === "ArrowRight"
+          ? 1
+          : code === "ArrowLeft"
+            ? -1
+            : code === "ArrowDown"
+              ? live.cols
+              : code === "ArrowUp"
+                ? -live.cols
+                : code === "PageDown"
+                  ? live.cols * 3
+                  : code === "PageUp"
+                    ? -live.cols * 3
+                    : 0;
       if (code === "Home" || code === "End") {
         if (!list.length) return true;
         const p = code === "Home" ? 0 : list.length - 1;

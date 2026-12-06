@@ -38,7 +38,8 @@ export function applySit(s: SimState, cmd: SitCommand, w: SimWorld): void {
 }
 
 function pin(s: SimState, w: SimWorld): void {
-  const p = s.player, b = p.bench!;
+  const p = s.player,
+    b = p.bench!;
   p.x = b.x;
   p.z = b.z;
   p.y = w.heightAt(b.x, b.z);
@@ -53,7 +54,8 @@ function pin(s: SimState, w: SimWorld): void {
 
 /** Leave the seat to a free spot: in front, then the sides, then behind (a picnic bench has the table in front). */
 export function standUp(s: SimState, w: SimWorld): void {
-  const p = s.player, b = p.bench;
+  const p = s.player,
+    b = p.bench;
   p.bench = null;
   if (!b) return;
   standSpot(b.x, b.z, b.yaw, w, POS); // (npcsit) the placement is shared with NPC sitters (src/npc/sitters.ts)
@@ -68,13 +70,16 @@ export function standUp(s: SimState, w: SimWorld): void {
  * was clean (out = 0.75 m in front, the walking push-out sorts it). Also used by NPCs to walk up to a seat.
  */
 export function standSpot(x: number, z: number, yaw: number, w: Pick<SimWorld, "collide" | "collideThin" | "heightAt">, out: Vec3): boolean {
-  const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+  const fx = -Math.sin(yaw),
+    fz = -Math.cos(yaw);
+  const rx = Math.cos(yaw),
+    rz = -Math.sin(yaw);
   for (const [f, r] of STAND_TRIES) {
     out.x = x + fx * f + rx * r;
     out.y = 0;
     out.z = z + fz * f + rz * r;
-    const x0 = out.x, z0 = out.z;
+    const x0 = out.x,
+      z0 = out.z;
     w.collide(out, 0.4);
     w.collideThin?.(out, 0.4);
     if (Math.abs(out.x - x0) + Math.abs(out.z - z0) > 1e-3) continue;
@@ -86,11 +91,24 @@ export function standSpot(x: number, z: number, yaw: number, w: Pick<SimWorld, "
   out.z = z + fz * 0.75;
   return false;
 }
-const STAND_TRIES: [number, number][] = [[0.75, 0], [1.0, 0], [0.7, 0.6], [0.7, -0.6], [0, 0.95], [0, -0.95], [1.4, 0], [-0.75, 0], [-1.0, 0], [-0.7, 0.8], [-0.7, -0.8]];
+const STAND_TRIES: [number, number][] = [
+  [0.75, 0],
+  [1.0, 0],
+  [0.7, 0.6],
+  [0.7, -0.6],
+  [0, 0.95],
+  [0, -0.95],
+  [1.4, 0],
+  [-0.75, 0],
+  [-1.0, 0],
+  [-0.7, 0.8],
+  [-0.7, -0.8],
+];
 
 /** Walking step while seated. True = handled (skip stepWalk). */
 export function stepSit(s: SimState, inp: SimInput, w: SimWorld): boolean {
-  const p = s.player, b = p.bench;
+  const p = s.player,
+    b = p.bench;
   if (!b) return false;
   // moved by something else (teleport, knocked off, grabbed by the police): not sitting any more
   if (p.mode !== "walk" || s.interior || Math.hypot(p.x - b.x, p.z - b.z) > 0.5 || p.pee) {

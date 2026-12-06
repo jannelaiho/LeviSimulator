@@ -33,7 +33,9 @@ import { GIVERS, QUEST_BY_ID, type QCtx, type QuestDef, type Target } from "./de
 
 export interface CoopNet {
   selfId: number;
-  readonly remotes: { readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string; flags: number; veh: number; vcol: number } | null }> };
+  readonly remotes: {
+    readonly map: Map<number, { nick: string; cur: { x: number; z: number; interior: string; mode: string; flags: number; veh: number; vcol: number } | null }>;
+  };
   readonly client: { readonly isOnline: boolean };
   readonly chat: { line(kind: "chat" | "sys" | "err", text: string, nick?: string, color?: string): void };
   sendQuest?(op: string, qid: string, data: (number | string)[]): boolean;
@@ -123,7 +125,10 @@ export class Coop {
   private pending: { op: string; qid: string; t: number } | null = null;
   private known = new Set<number>();
 
-  constructor(private net: CoopNet | null, private h: CoopHooks) {
+  constructor(
+    private net: CoopNet | null,
+    private h: CoopHooks,
+  ) {
     if (net) net.onQuest = (id, nick, op, qid, data) => this.receive(id, nick, op, qid, data);
   }
 
@@ -146,7 +151,8 @@ export class Coop {
   /** Open groups for a giver that the local player could join. */
   joinable(giver: string): Group[] {
     const out: Group[] = [];
-    for (const g of this.groups.values()) if (g.def.giver === giver && !g.members.includes(this.self) && (!g.def.coop?.max || g.members.length < g.def.coop.max)) out.push(g);
+    for (const g of this.groups.values())
+      if (g.def.giver === giver && !g.members.includes(this.self) && (!g.def.coop?.max || g.members.length < g.def.coop.max)) out.push(g);
     return out;
   }
 
@@ -223,7 +229,8 @@ export class Coop {
   private resolve(host: number, qid: string, sender: number, alt: number): Group | undefined {
     const g = this.groups.get(`${host}:${qid}`);
     if (g) return g;
-    for (const o of this.groups.values()) if (o.qid === qid && (o.members.includes(sender) || o.members.includes(host) || (alt > 0 && o.members.includes(alt)))) return o;
+    for (const o of this.groups.values())
+      if (o.qid === qid && (o.members.includes(sender) || o.members.includes(host) || (alt > 0 && o.members.includes(alt)))) return o;
     return undefined;
   }
 
@@ -240,8 +247,30 @@ export class Coop {
     let g = op === "open" ? this.groups.get(key) : this.resolve(host, qid, id, op === "join" && typeof data[1] === "number" ? data[1] : 0);
     const mk = (): Group => {
       const ng: Group = {
-        key, qid, def, host, members: [host], nicks: new Map(), holder: host, legs: new Map(), myLeg: 0, marks: new Map(), prog: new Map(), myProg: 0, progT: 0,
-        congaBreak: 0, warnT: 0, warned: false, rosterT: 0, seen: now(), started: false, doneSent: false, doneT: 0, away: new Map(), rejoinT: 0, joinedAt: new Map(),
+        key,
+        qid,
+        def,
+        host,
+        members: [host],
+        nicks: new Map(),
+        holder: host,
+        legs: new Map(),
+        myLeg: 0,
+        marks: new Map(),
+        prog: new Map(),
+        myProg: 0,
+        progT: 0,
+        congaBreak: 0,
+        warnT: 0,
+        warned: false,
+        rosterT: 0,
+        seen: now(),
+        started: false,
+        doneSent: false,
+        doneT: 0,
+        away: new Map(),
+        rejoinT: 0,
+        joinedAt: new Map(),
       };
       this.groups.set(key, ng);
       return ng;
@@ -281,7 +310,12 @@ export class Coop {
         if (wasIn && !g.members.includes(self)) {
           this.bury(g);
           const full = g.def.coop?.max && list.length >= g.def.coop.max;
-          this.h.toast(full ? `👥 '${def.title}' is full (${g.def.coop!.max} max). Ask the group to finish first, or start your own.` : `👥 You're no longer in '${def.title}'. Talk to ${GIVERS[def.giver].name} to join again.`, "bad");
+          this.h.toast(
+            full
+              ? `👥 '${def.title}' is full (${g.def.coop!.max} max). Ask the group to finish first, or start your own.`
+              : `👥 You're no longer in '${def.title}'. Talk to ${GIVERS[def.giver].name} to join again.`,
+            "bad",
+          );
           return;
         }
         if (list.includes(self)) g.rejoinT = 0;
@@ -314,7 +348,12 @@ export class Coop {
         g.joinedAt.set(id, now());
         g.away.delete(id);
         if (!was && g.members.includes(self))
-          this.h.toast(id === self ? `👥 You joined ${this.name(g, g.host)}'s '${def.title}' (${g.members.length}/${def.coop.min}+).` : `👥 ${nick} joined '${def.title}' (${g.members.length}/${def.coop.min}+).`, "good");
+          this.h.toast(
+            id === self
+              ? `👥 You joined ${this.name(g, g.host)}'s '${def.title}' (${g.members.length}/${def.coop.min}+).`
+              : `👥 ${nick} joined '${def.title}' (${g.members.length}/${def.coop.min}+).`,
+            "good",
+          );
         if (g.host === self) this.send("roster", qid, [g.host, ...g.members]);
         this.checkStart(g);
         return;
@@ -364,7 +403,10 @@ export class Coop {
         if (g.members.includes(self)) {
           const all = g.members.every((q) => (g!.legs.get(q) ?? 0) >= RELAY_LEG);
           const next = all ? "Everyone has skied a leg: bring it to Pirjo at the Front Slope base!" : `Ski ${RELAY_LEG} m with it.`;
-          this.h.toast(target === self ? `🏃 ${nick} handed YOU the baton! ${next}` : `🏃 ${id === self ? "You" : nick} passed the baton to ${this.name(g, target)}.`, target === self ? "good" : "info");
+          this.h.toast(
+            target === self ? `🏃 ${nick} handed YOU the baton! ${next}` : `🏃 ${id === self ? "You" : nick} passed the baton to ${this.name(g, target)}.`,
+            target === self ? "good" : "info",
+          );
         }
         return;
       }
@@ -373,8 +415,18 @@ export class Coop {
         g.marks.set(id, { venue: data[1], t: now() });
         if (g.members.includes(self) && g.started) {
           const missing = g.members.filter((m) => m !== id && !g!.marks.has(m)).map((m) => this.name(g!, m));
-          if (id === self) this.h.toast(missing.length ? `🍻 Your drink counts for the shared round! Waiting for ${missing.join(", ")} (same bar, within 2 min).` : "🍻 Your drink counts for the shared round!", "info");
-          else this.h.toast(`🍻 ${nick} bought their drink for the shared round${missing.includes("you") ? ": your turn! Buy one in the same bar within 2 min." : "!"}`, "info");
+          if (id === self)
+            this.h.toast(
+              missing.length
+                ? `🍻 Your drink counts for the shared round! Waiting for ${missing.join(", ")} (same bar, within 2 min).`
+                : "🍻 Your drink counts for the shared round!",
+              "info",
+            );
+          else
+            this.h.toast(
+              `🍻 ${nick} bought their drink for the shared round${missing.includes("you") ? ": your turn! Buy one in the same bar within 2 min." : "!"}`,
+              "info",
+            );
         }
         return;
       }
@@ -408,7 +460,7 @@ export class Coop {
         x: riding ? d!.ride!.x : p.x,
         z: riding ? d!.ride!.z : p.z,
         mode: riding ? "ride" : p.mode,
-        interior: s.interior?.id ?? (p.mode === "inside" ? p.venueId ?? "" : ""),
+        interior: s.interior?.id ?? (p.mode === "inside" ? (p.venueId ?? "") : ""),
         butt: p.mode === "ski" && !!p.butt,
         driving: p.mode === "drive" && !!d && d.current >= 0,
         rideDriver: riding ? d!.ride!.driver : -1,
@@ -417,7 +469,10 @@ export class Coop {
     const c = this.net?.remotes.map.get(id)?.cur;
     if (!c) return null;
     return {
-      x: c.x, z: c.z, mode: c.mode, interior: c.interior,
+      x: c.x,
+      z: c.z,
+      mode: c.mode,
+      interior: c.interior,
       butt: c.mode === "ski" && (c.flags & F.seated) !== 0,
       driving: c.mode === "drive" && c.veh > 0,
       rideDriver: c.mode === "ride" ? c.vcol >> 2 : -1,
@@ -479,7 +534,11 @@ export class Coop {
     const t = now();
     for (const [k, tt] of this.tombs) if (t > tt) this.tombs.delete(k);
     if (this.pending && t - this.pending.t > 5) {
-      if (!this.mine()) this.h.toast(`No answer from the server for that ${this.pending.op === "open" ? "co-op start" : "join"}. Check the connection (top right) and try again.`, "bad");
+      if (!this.mine())
+        this.h.toast(
+          `No answer from the server for that ${this.pending.op === "open" ? "co-op start" : "join"}. Check the connection (top right) and try again.`,
+          "bad",
+        );
       this.pending = null;
     }
     if (!this.connection(t)) return;
@@ -602,14 +661,14 @@ export class Coop {
         if (g.holder !== self) break;
         const p = s.player;
         if (p.mode === "ski" && !p.butt) g.myLeg += c.moved;
-        const legs = g.members.map((m) => (m === self ? g.myLeg : g.legs.get(m) ?? 0));
+        const legs = g.members.map((m) => (m === self ? g.myLeg : (g.legs.get(m) ?? 0)));
         const fb = c.places.frontBase;
         if (legs.every((l) => l >= RELAY_LEG) && !s.interior && d2(p.x, p.z, fb.x, fb.z) < 30) this.done(g);
         break;
       }
       case "shared_round": {
         if (c.drinks > 0) {
-          const venue = (s.interior?.id ?? (s.player.mode === "inside" ? s.player.venueId ?? "" : "")).split(":")[0];
+          const venue = (s.interior?.id ?? (s.player.mode === "inside" ? (s.player.venueId ?? "") : "")).split(":")[0];
           if (venue) this.send("mark", g.qid, [g.host, venue.slice(0, 32)]);
         }
         if (!host) break;
@@ -620,7 +679,7 @@ export class Coop {
       }
       case "conga": {
         const chk = this.congaCheck(g);
-        const lead = host ? g.myProg : g.prog.get(g.host) ?? 0;
+        const lead = host ? g.myProg : (g.prog.get(g.host) ?? 0);
         this.warn(g, lead > 0 && !chk.ok, c.dt, `💃 The conga line is breaking: ${chk.why}! Close up within ${CONGA_GRACE} s or the count restarts.`);
         if (!host) break;
         if (chk.ok) {
@@ -683,7 +742,8 @@ export class Coop {
     const g = this.mine();
     if (!g || g.qid !== "relay" || !g.started || g.holder !== this.self || s.interior || !this.online) return null;
     const p = s.player;
-    let best: { id: number; nick: string } | null = null, bd = 6;
+    let best: { id: number; nick: string } | null = null,
+      bd = 6;
     for (const m of g.members) {
       if (m === this.self) continue;
       const o = this.member(m);
@@ -716,9 +776,30 @@ export class Coop {
     const giverT: Target = { ...c.giver(def.giver), label: GIVERS[def.giver].name, icon: "👥" };
     if (!this.online) return { title: def.title, step: "Paused: reconnecting to the server…", prog: "", who, target: null };
     if (g.rejoinT) return { title: def.title, step: "Rejoining your group…", prog: "", who, target: null };
-    if (!g.started) return { title: def.title, step: `Waiting for players: ${g.members.length}/${min}`, prog: `Friends join with E at ${GIVERS[def.giver].name}`, who, target: giverT };
-    if (g.members.length < min) return { title: def.title, step: `Paused: need ${min - g.members.length} more player${min - g.members.length > 1 ? "s" : ""}`, prog: `Others join with E at ${GIVERS[def.giver].name}`, who, target: giverT };
-    if (g.away.size) return { title: def.title, step: `Paused: waiting for ${[...g.away.keys()].map((m) => this.name(g, m)).join(", ")} to reconnect`, prog: "", who, target: null };
+    if (!g.started)
+      return {
+        title: def.title,
+        step: `Waiting for players: ${g.members.length}/${min}`,
+        prog: `Friends join with E at ${GIVERS[def.giver].name}`,
+        who,
+        target: giverT,
+      };
+    if (g.members.length < min)
+      return {
+        title: def.title,
+        step: `Paused: need ${min - g.members.length} more player${min - g.members.length > 1 ? "s" : ""}`,
+        prog: `Others join with E at ${GIVERS[def.giver].name}`,
+        who,
+        target: giverT,
+      };
+    if (g.away.size)
+      return {
+        title: def.title,
+        step: `Paused: waiting for ${[...g.away.keys()].map((m) => this.name(g, m)).join(", ")} to reconnect`,
+        prog: "",
+        who,
+        target: null,
+      };
     let step = def.steps[0];
     let prog = "";
     let target: Target | null = null;
@@ -735,11 +816,16 @@ export class Coop {
         break;
       }
       case "relay": {
-        const legs = g.members.map((m) => (m === this.self ? (g.holder === m ? g.myLeg : g.legs.get(m) ?? 0) : g.legs.get(m) ?? 0));
+        const legs = g.members.map((m) => (m === this.self ? (g.holder === m ? g.myLeg : (g.legs.get(m) ?? 0)) : (g.legs.get(m) ?? 0)));
         const doneLegs = legs.filter((l) => l >= RELAY_LEG).length;
         if (g.holder === this.self) {
           const mine = g.myLeg >= RELAY_LEG;
-          step = doneLegs === g.members.length ? def.steps[1] : mine ? "Leg done! Ski to a teammate who still needs a leg, then E" : `You have the baton! Ski ${RELAY_LEG} m on skis, then E near a teammate`;
+          step =
+            doneLegs === g.members.length
+              ? def.steps[1]
+              : mine
+                ? "Leg done! Ski to a teammate who still needs a leg, then E"
+                : `You have the baton! Ski ${RELAY_LEG} m on skis, then E near a teammate`;
           prog = `your leg ${Math.min(RELAY_LEG, Math.floor(g.myLeg))}/${RELAY_LEG} m · ${doneLegs}/${g.members.length} legs done${c.s.player.mode !== "ski" && !mine ? " · put skis on!" : ""}`;
           if (doneLegs === g.members.length) target = { ...c.places.frontBase, label: "Front Slope base (finish)", icon: "🏁" };
           else if (mine) {
@@ -769,7 +855,7 @@ export class Coop {
         break;
       }
       case "conga": {
-        const v = g.host === this.self ? g.myProg : g.prog.get(g.host) ?? 0;
+        const v = g.host === this.self ? g.myProg : (g.prog.get(g.host) ?? 0);
         const chk = this.congaCheck(g);
         prog = `${Math.floor(v)}/${CONGA_GOAL} m · leader ${this.name(g, g.host)}${chk.ok ? "" : ` · ⚠ ${chk.why}`}`;
         if (g.host !== this.self) {
@@ -788,7 +874,12 @@ export class Coop {
         prog = g.members.map((m, i) => (i === di ? "🚗" : ms[i]?.mode === "ride" ? "💺" : "🚶")).join(" ");
         if (di < 0) step = "Somebody take a car (E at a parked car) and drive; the others hop in with E";
         else if (out.length) {
-          step = driver === this.self ? `Wait for ${out.join(", ")} to hop in (stop near them)` : out.includes("you") ? `Hop into ${this.name(g, driver)}'s car: E right next to it` : `Waiting for ${out.join(", ")} to hop into ${this.name(g, driver)}'s car`;
+          step =
+            driver === this.self
+              ? `Wait for ${out.join(", ")} to hop in (stop near them)`
+              : out.includes("you")
+                ? `Hop into ${this.name(g, driver)}'s car: E right next to it`
+                : `Waiting for ${out.join(", ")} to hop into ${this.name(g, driver)}'s car`;
           if (driver !== this.self && out.includes("you")) {
             const o = ms[di];
             target = o ? { x: o.x, z: o.z, label: `${this.name(g, driver)}'s car`, icon: "🚗" } : null;

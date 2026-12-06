@@ -126,10 +126,10 @@ const LEVEL_LINES: Record<SkillId, string> = {
   rep: "people nod at you in the street.",
 };
 const REGULAR_LINES = [
-  "\"Oh, it's you again. The usual?\"",
-  "\"Our favourite tourist! Mind the step this time.\"",
-  "\"Saved your stool. Nobody else wanted it.\"",
-  "\"Back already? Respect.\"",
+  '"Oh, it\'s you again. The usual?"',
+  '"Our favourite tourist! Mind the step this time."',
+  '"Saved your stool. Nobody else wanted it."',
+  '"Back already? Respect."',
 ];
 
 function gain(s: SimState, p: ProgState, id: SkillId, xp: number): void {
@@ -184,7 +184,8 @@ export function progressAfter(s: SimState, pre: ProgPre, commands: Command[], dt
   for (const c of commands) {
     if (c.type === "brawl" && c.cmd.a === "landed" && c.cmd.hit) gain(s, p, "brawl", c.cmd.knockedDown ? 25 : 10);
     else if (c.type === "bargame") {
-      if (c.game === "darts") gain(s, p, "darts", c.outcome === "win" ? 60 : c.outcome === "lose" ? 25 : c.outcome === "practice" ? Math.min(20, (c.n ?? 0) / 15) : 0);
+      if (c.game === "darts")
+        gain(s, p, "darts", c.outcome === "win" ? 60 : c.outcome === "lose" ? 25 : c.outcome === "practice" ? Math.min(20, (c.n ?? 0) / 15) : 0);
       else gain(s, p, "brawl", c.outcome === "win" ? 30 : c.outcome === "lose" ? 10 : 0);
     } else if (c.type === "minigame") {
       const m = c.cmd;

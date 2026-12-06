@@ -83,7 +83,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
     case "leave": {
       if (p.mode !== "inside") return;
       if (coatStopsLeave(s, w)) return; // (coat) jacket still in the narikka: warned once at the door
-      const iw = s.interior ? w.interior?.(s.interior.id) ?? null : null;
+      const iw = s.interior ? (w.interior?.(s.interior.id) ?? null) : null;
       if (iw) p.yaw = iw.door.yaw;
       p.mode = "walk";
       p.venueId = null;
@@ -144,7 +144,15 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
         p.mode = "ski";
         p.vx = p.vy = p.vz = 0;
         p.steer = 0;
-        if (st.xcSkis) quip(s, st.xcSkis === "skate" ? "Tap W in rhythm to skate · Space double-pole · S plough" : "Tap W in rhythm to kick · Space double-pole · hold A/D to step out of the tracks", "info", 900); // (xc)
+        if (st.xcSkis)
+          quip(
+            s,
+            st.xcSkis === "skate"
+              ? "Tap W in rhythm to skate · Space double-pole · S plough"
+              : "Tap W in rhythm to kick · Space double-pole · hold A/D to step out of the tracks",
+            "info",
+            900,
+          ); // (xc)
         else quip(s, "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
       }
       break;
@@ -262,7 +270,7 @@ function buy(s: SimState, id: ItemId, w: SimWorld): void {
   const xcKind = id === "xcclassic" ? "classic" : id === "xcskate" ? "skate" : null; // (xc) cross-country rental
   if (xcKind && st.hasSkis && st.xcSkis === xcKind) return say(s, "You already have those. The teenager suggests 'actually using them'.");
   if (id !== "liftpass" && id !== "rental" && !xcKind && bannedAt(s, s.player.venueId))
-    return say(s, "\"You're the one who was punching people outside. Not tonight.\" The bartender serves the next person.", "bad");
+    return say(s, '"You\'re the one who was punching people outside. Not tonight." The bartender serves the next person.', "bad");
   const price = priceOf(s, id, w); // happy hour / regulars (sim/party.ts)
   if (st.money < price) return say(s, "Card declined. The bartender looks at you with deep Nordic pity.", "bad");
   if (buyToHand(s, id, price)) return onBought(s, id, w); // take-away drinks / smokes (sim/carry.ts)
@@ -336,9 +344,14 @@ function act(s: SimState, action: string, w: SimWorld): void {
       st.hangover = clamp(st.hangover - 20, 0, 100);
       st.fun += 8;
       skipTime(s, 5); // (clock)
-      if (wx.kind === "cold" && wx.k > 0.4) { // (wx) −30: the hole freezes over while you stand there
+      if (wx.kind === "cold" && wx.k > 0.4) {
+        // (wx) −30: the hole freezes over while you stand there
         st.fun += 10;
-        return say(s, "AVANTO AT −30. The hole has to be re-chopped first. You go in, your hair freezes into a helmet on the way out, the locals nod: you are one of them now.", "good");
+        return say(
+          s,
+          "AVANTO AT −30. The hole has to be re-chopped first. You go in, your hair freezes into a helmet on the way out, the locals nod: you are one of them now.",
+          "good",
+        );
       }
       return say(s, pick(s, AVANTO_LINES), "good");
     default:
@@ -348,7 +361,7 @@ function act(s: SimState, action: string, w: SimWorld): void {
 
 const AVANTO_LINES = [
   "You lower yourself into the ice hole. Your soul briefly leaves your body and files a complaint.",
-  "AVANTO! You make a sound only dolphins can hear. A Finn nods: \"Good for the blood.\"",
+  'AVANTO! You make a sound only dolphins can hear. A Finn nods: "Good for the blood."',
   "Into the black water at 0 °C. Every hangover cell in your body evacuates at once.",
 ];
 

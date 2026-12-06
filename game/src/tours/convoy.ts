@@ -11,8 +11,7 @@
  */
 import { curvatureAt, pathAt, pathNear, type PathHit, type PathPt, type TPath } from "./path";
 
-export type ConvoyEvent =
-  | "go" | "overtake" | "off" | "slow" | "close" | "break" | "resume" | "finish" | "kill" | "bump" | "back";
+export type ConvoyEvent = "go" | "overtake" | "off" | "slow" | "close" | "break" | "resume" | "finish" | "kill" | "bump" | "back";
 
 export interface ConvoySled {
   /** distance along the loop (not wrapped) */
@@ -93,9 +92,29 @@ function place(c: ConvoySled, path: TPath, side = 0): void {
 export function newConvoy(path: TPath, startS: number): ConvoyRun {
   const mk = (s: number): ConvoySled => ({ s, v: 0, x: 0, z: 0, yaw: 0, steer: 0 });
   const r: ConvoyRun = {
-    phase: "brief", t: 0, guide: mk(startS), tail: [mk(startS - START_GAP - TAIL_GAP), mk(startS - START_GAP - 2 * TAIL_GAP)],
-    ps: startS - START_GAP, pd: 0, pu: 0, gap: START_GAP, good: 0, total: 0, sampleT: 0, penalty: 0, overtakes: 0, offs: 0,
-    offT: 0, aheadT: 0, footT: 0, nagT: 3, breakT: 0, ate: false, holdT: 0, score: 0, ev: [],
+    phase: "brief",
+    t: 0,
+    guide: mk(startS),
+    tail: [mk(startS - START_GAP - TAIL_GAP), mk(startS - START_GAP - 2 * TAIL_GAP)],
+    ps: startS - START_GAP,
+    pd: 0,
+    pu: 0,
+    gap: START_GAP,
+    good: 0,
+    total: 0,
+    sampleT: 0,
+    penalty: 0,
+    overtakes: 0,
+    offs: 0,
+    offT: 0,
+    aheadT: 0,
+    footT: 0,
+    nagT: 3,
+    breakT: 0,
+    ate: false,
+    holdT: 0,
+    score: 0,
+    ev: [],
   };
   place(r.guide, path);
   for (const t of r.tail) place(t, path);

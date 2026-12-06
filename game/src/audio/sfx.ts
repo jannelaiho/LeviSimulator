@@ -55,7 +55,19 @@ function tone(e: Engine, t: number, out: AudioNode, type: OscillatorType, f: num
 }
 
 /** A crude voice: sawtooth through two formant filters. */
-function voice(e: Engine, t: number, out: AudioNode, f0: number, f0end: number, F1: number, F2: number, peak: number, dur: number, pulses = 0, pulseRate = 6): void {
+function voice(
+  e: Engine,
+  t: number,
+  out: AudioNode,
+  f0: number,
+  f0end: number,
+  F1: number,
+  F2: number,
+  peak: number,
+  dur: number,
+  pulses = 0,
+  pulseRate = 6,
+): void {
   const g = e.gain(0, out);
   const f1 = e.filter("bandpass", F1, 6, g);
   const f2 = e.filter("bandpass", F2, 8, g);
@@ -85,7 +97,8 @@ def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   if (v === 4) {
     // (banks) boot punching into a packed plough bank: a dull whump, then the crust and grains compacting
     burst(e, t, out, "lowpass", rnd(320, 480) * p, 0.8, 0.42 * g, 0.012, 0.16, true);
-    for (let i = 0; i < 4; i++) burst(e, t + 0.03 + i * rnd(0.018, 0.04), out, "bandpass", rnd(900, 2400) * p, 1.4, 0.12 * g * (1 - i * 0.18), 0.003, rnd(0.03, 0.07));
+    for (let i = 0; i < 4; i++)
+      burst(e, t + 0.03 + i * rnd(0.018, 0.04), out, "bandpass", rnd(900, 2400) * p, 1.4, 0.12 * g * (1 - i * 0.18), 0.003, rnd(0.03, 0.07));
     tone(e, t + 0.05, out, "triangle", rnd(900, 1300) * p, 0.02 * g, 0.01, 0.05, rnd(700, 1000) * p);
     return;
   }
@@ -110,7 +123,8 @@ def("step", 8, 0.35, (e, t, out, g, p, v, o) => {
   // cold packed snow (road 0, piste 3): a heel-to-toe roll of crunchy grains, plus the famous squeak on the road
   const roll = 0.13 - 0.07 * run;
   const n = 5;
-  const lo = v === 3 ? 1100 : 1500, hi = v === 3 ? 3000 : 4400;
+  const lo = v === 3 ? 1100 : 1500,
+    hi = v === 3 ? 3000 : 4400;
   burst(e, t, out, "lowpass", 380 * p, 0.7, (0.08 + 0.08 * run) * g, 0.003, 0.05, true); // heel
   for (let i = 0; i < n; i++) {
     const at = t + 0.008 + (roll * i) / n + rnd(0, 0.012);
@@ -427,7 +441,12 @@ def("steal", 4, 0.8, (e, t, out, g) => {
 def("cash", 5, 1.3, (e, t, out, g) => {
   burst(e, t, out, "bandpass", 1800, 2, 0.15 * g, 0.01, 0.12); // drawer
   tone(e, t + 0.05, out, "square", 180, 0.06 * g, 0.002, 0.06); // ka-
-  for (const [f, a] of [[2637, 0.18], [3520, 0.12], [5274, 0.06]] as const) tone(e, t + 0.16, out, "sine", f, a * g, 0.002, 1.0); // -ching
+  for (const [f, a] of [
+    [2637, 0.18],
+    [3520, 0.12],
+    [5274, 0.06],
+  ] as const)
+    tone(e, t + 0.16, out, "sine", f, a * g, 0.002, 1.0); // -ching
 });
 
 // (audio polish) two glasses touching: inharmonic glass partials (1 : 2.32 : 4.25) with fast upper decays,

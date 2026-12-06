@@ -21,8 +21,20 @@ const NEVER = new Set(["kid", "police", "bouncer", "bartender", "liftop", "drive
 const ON_DUTY = new Set(["police", "bouncer", "bartender", "liftop"]);
 /** Base willingness by role. */
 const BASE: Record<string, number> = {
-  tourist: 0.3, local: 0.2, drunk: 0.45, partier: 0.42, skier: 0.3, boarder: 0.32, instructor: 0.1, patrol: 0.08,
-  guide: 0.1, snowshoer: 0.3, photographer: 0.2, camper: 0.3, hunter: 0.12, herder: 0.1,
+  tourist: 0.3,
+  local: 0.2,
+  drunk: 0.45,
+  partier: 0.42,
+  skier: 0.3,
+  boarder: 0.32,
+  instructor: 0.1,
+  patrol: 0.08,
+  guide: 0.1,
+  snowshoer: 0.3,
+  photographer: 0.2,
+  camper: 0.3,
+  hunter: 0.12,
+  herder: 0.1,
 };
 
 /** Is this a person you can chat / give things to at all (not an animal, not your kill)? */
@@ -89,19 +101,33 @@ export function rapportAfter(r: number, what: "talk" | "drink" | "cig" | "drinkT
 // ------------------------------------------------------------------ lines
 
 export const ACCEPT: Record<InviteKind, string[]> = {
-  drink: ["One drink. Okay, two. Lead the way!", "You're buying? Then I'm coming.", "Kippis to new friends! Where to?", "Why not. My group went to bed at nine."],
+  drink: [
+    "One drink. Okay, two. Lead the way!",
+    "You're buying? Then I'm coming.",
+    "Kippis to new friends! Where to?",
+    "Why not. My group went to bed at nine.",
+  ],
   slopes: ["Sure! I'll try to keep up. I won't.", "Let's go. If I fall, you saw nothing.", "Okay! Which way is up again?"],
   sauna: ["Sauna? Now you're talking Finnish.", "Yes. Löyly fixes everything.", "I'll bring the beer. You bring the courage."],
 };
 export const REFUSE: Record<InviteKind, string[]> = {
-  drink: ["Thanks, but I'm pacing myself. Since 2019.", "No, my partner is waiting at the hotel. Angrily.", "Maybe later. Probably not.", "I don't know you. That's very Finnish of me, I know."],
+  drink: [
+    "Thanks, but I'm pacing myself. Since 2019.",
+    "No, my partner is waiting at the hotel. Angrily.",
+    "Maybe later. Probably not.",
+    "I don't know you. That's very Finnish of me, I know.",
+  ],
   slopes: ["No thanks. My legs filed a complaint this morning.", "Maybe tomorrow. Tomorrow-me is very sporty.", "Ski? I came here for the buffet."],
-  sauna: ["With a stranger? Okay, I'm not Finnish enough yet.", "I already did sauna today. Twice. I'm soup.", "No thanks, I'm still recovering from the last one."],
+  sauna: [
+    "With a stranger? Okay, I'm not Finnish enough yet.",
+    "I already did sauna today. Twice. I'm soup.",
+    "No thanks, I'm still recovering from the last one.",
+  ],
 };
 export const ON_DUTY_NO: Record<string, string> = {
   police: "\"Kiitos, but I'm on duty. And you know I'm on duty. We both know.\"",
-  bouncer: "\"I'm working. Also: no.\"",
-  bartender: "\"I'm literally at a bar. Working. But nice try.\"",
+  bouncer: '"I\'m working. Also: no."',
+  bartender: '"I\'m literally at a bar. Working. But nice try."',
   liftop: "\"Can't. Someone has to say 'next chair, please' all day.\"",
 };
 export const WITH_FRIENDS = ["Can't, I'm with my lot.", "My friends would kill me. Another time!", "We're on our way somewhere. Moi moi!"];
@@ -117,24 +143,49 @@ export const CONGA = ["CONGA! Obviously.", "Wait for me! Da-da-da-da-da-HEY!"];
 export const CHEER = ["Woo! You're amazing!", "ENCORE!", "That's my friend up there!", "Louder! Louder!"];
 export const BACK_UP = ["Hey! Leave my friend alone!", "Two of us now. Think about it.", "Come on then! …Actually, please don't."];
 export const FLEE = ["Nope. I don't do fights. Moi!", "I'll, um, call someone. Bye!", "This was nice until now. Bye!"];
-export const KIPPIS = ["Kippis!", "To us! And to Lapland!", "One more and I'm telling you my life story.", "This is the best holiday friendship I've had today."];
+export const KIPPIS = [
+  "Kippis!",
+  "To us! And to Lapland!",
+  "One more and I'm telling you my life story.",
+  "This is the best holiday friendship I've had today.",
+];
 export const LEAD_START = ["Come, I'll show you. It's just over here.", "Follow me! I know a shortcut. Probably."];
 export const LEAD_DONE = ["Here we are. Have fun!", "Voilà. Tell them I sent you. They won't care.", "There you go. I'll leave you to it."];
 
 export const GIVE_DRINK = {
-  police: "\"Kiitos, but no. Not on duty. Not in front of the van.\"",
+  police: '"Kiitos, but no. Not on duty. Not in front of the van."',
   staff: "\"Not while I'm working. But that's kind.\"",
-  ok: ["Oh! For me? You're a saint.", "Kiitos! A drink from a stranger. Very Lapland.", "Okay, you're my best friend now.", "Cheers! I'll remember you. Until tomorrow."],
+  ok: [
+    "Oh! For me? You're a saint.",
+    "Kiitos! A drink from a stranger. Very Lapland.",
+    "Okay, you're my best friend now.",
+    "Cheers! I'll remember you. Until tomorrow.",
+  ],
 };
 export const GIVE_CIG = {
-  police: "\"No thank you. And smoke over there, not here.\"",
+  police: '"No thank you. And smoke over there, not here."',
   quit: ["I quit. This is my third time this winter. Kiitos though.", "No thanks, I only smoke when I'm sad. I'm on holiday!"],
-  ok: ["Ah, kiitos. I left mine in the other jacket.", "You're a lifesaver. Got a light? …Never mind, I have one.", "Thanks! I owe you one. I won't pay it back."],
+  ok: [
+    "Ah, kiitos. I left mine in the other jacket.",
+    "You're a lifesaver. Got a light? …Never mind, I have one.",
+    "Thanks! I owe you one. I won't pay it back.",
+  ],
 };
 
 // ------------------------------------------------------------------ small talk
 
-const FROM = ["Tampere", "Oulu", "Helsinki (sorry)", "Manchester", "Hamburg", "Osaka", "Lyon", "a village you've never heard of", "Rovaniemi, but don't tell", "Kemi. We have a snow castle too."];
+const FROM = [
+  "Tampere",
+  "Oulu",
+  "Helsinki (sorry)",
+  "Manchester",
+  "Hamburg",
+  "Osaka",
+  "Lyon",
+  "a village you've never heard of",
+  "Rovaniemi, but don't tell",
+  "Kemi. We have a snow castle too.",
+];
 export interface TalkCtx {
   role: string;
   hour: number;
@@ -157,10 +208,28 @@ export function smallTalk(c: TalkCtx): string | null {
   const opts: (() => string)[] = [];
   if (c.tempC !== null) {
     const t = c.tempC;
-    opts.push(() => (t <= -25 ? `${t} degrees. My eyelashes are frozen together. Is this normal? Don't answer.` : t <= -15 ? `${t} °C. The locals call this "fresh".` : t <= -5 ? `Only ${t}. Practically a heatwave. Unbutton something.` : `${t} degrees. Slushy. The snow is crying.`));
+    opts.push(() =>
+      t <= -25
+        ? `${t} degrees. My eyelashes are frozen together. Is this normal? Don't answer.`
+        : t <= -15
+          ? `${t} °C. The locals call this "fresh".`
+          : t <= -5
+            ? `Only ${t}. Practically a heatwave. Unbutton something.`
+            : `${t} degrees. Slushy. The snow is crying.`,
+    );
   }
   if (c.wxName) opts.push(() => `${c.wxName}, they said on the radio. I'm staying near the bars, just in case.`);
-  opts.push(() => (h < 5 ? "It's the middle of the night. Why are we both outside?" : h < 10 ? "Morning! Too early for anything except coffee and regret." : h < 15 ? "Lunch first, then the slopes. Or the other way. Or a nap." : h < 19 ? "Après-ski time. The most honest hours of the day." : "The night is young. I am not. Let's go anyway."));
+  opts.push(() =>
+    h < 5
+      ? "It's the middle of the night. Why are we both outside?"
+      : h < 10
+        ? "Morning! Too early for anything except coffee and regret."
+        : h < 15
+          ? "Lunch first, then the slopes. Or the other way. Or a nap."
+          : h < 19
+            ? "Après-ski time. The most honest hours of the day."
+            : "The night is young. I am not. Let's go anyway.",
+  );
   if (c.role !== "local" && c.role !== "instructor" && c.role !== "patrol" && c.role !== "bouncer" && c.role !== "bartender" && c.role !== "liftop")
     opts.push(() => `I'm from ${pickR(FROM, c.roll2)}. First time this far north. The sun is shy here.`);
   else opts.push(() => "Born in Kittilä. Lived here all my life. Seen a lot of tourists. You're one of the better ones.");
@@ -173,16 +242,25 @@ export function smallTalk(c: TalkCtx): string | null {
 const COMPASS = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 /** "about 300 m north-east" from (x, z) to (tx, tz). World: x = east, z = south. */
 export function direction(x: number, z: number, tx: number, tz: number): { text: string; d: number } {
-  const dx = tx - x, dz = tz - z;
+  const dx = tx - x,
+    dz = tz - z;
   const d = Math.hypot(dx, dz);
   const ang = Math.atan2(dx, -dz); // 0 = north, clockwise
-  const i = (((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8);
-  const m = d < 60 ? "right here, a stone's throw" : d < 1000 ? `about ${Math.round(d / 50) * 50} m ${COMPASS[i]}` : `${(d / 1000).toFixed(1)} km ${COMPASS[i]}`;
+  const i = ((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8;
+  const m =
+    d < 60 ? "right here, a stone's throw" : d < 1000 ? `about ${Math.round(d / 50) * 50} m ${COMPASS[i]}` : `${(d / 1000).toFixed(1)} km ${COMPASS[i]}`;
   return { text: m, d };
 }
 export function wayLine(name: string, dir: { text: string; d: number }, role: string, r: number): string {
   if (dir.d < 60) return `${name}? It's right there. Behind you. No, the other behind.`;
-  if (role === "local" || role === "police") return pickR([`${name}: ${dir.text}. Follow the street, you can't miss it. People miss it.`, `${name}? ${dir.text}. Past the reindeer statue. There is no statue. Just walk.`], r);
+  if (role === "local" || role === "police")
+    return pickR(
+      [
+        `${name}: ${dir.text}. Follow the street, you can't miss it. People miss it.`,
+        `${name}? ${dir.text}. Past the reindeer statue. There is no statue. Just walk.`,
+      ],
+      r,
+    );
   if (role === "drunk") return `${name}! I love ${name}. It's… ${dir.text}? Or I was there yesterday. Same thing.`;
   return pickR([`I think ${name} is ${dir.text}. I think. My phone died at -20.`, `${name}? ${dir.text}, I'm fairly sure. Fairly.`], r);
 }

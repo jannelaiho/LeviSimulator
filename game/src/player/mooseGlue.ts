@@ -20,7 +20,7 @@ const FIRST_SIGHT = "A moose. Two metres of knees and indifference. It has seen 
 const LINES: Partial<Record<MooseEvent, [string, ToastKind]>> = {
   sight: ["Hirvi. A moose, browsing the birches like it pays rent here.", "info"],
   road: ["Moose on the road. That's what the yellow triangles were about. Slow down.", "bad"],
-  agitated: ["Ears back, hackles up. In moose, that means \"one more step\".", "bad"],
+  agitated: ['Ears back, hackles up. In moose, that means "one more step".', "bad"],
   charge: ["The moose charges. Running away is, for once, the right answer.", "bad"],
   bluff: ["A bluff charge. It stops two metres short. Your heart doesn't.", "info"],
   outran: ["The moose gives up and snorts. Moose don't do long chases. Bears do. Remember that.", "good"],
@@ -37,14 +37,16 @@ export class MooseGlue {
   private toastT = -99;
   private firstDone = false;
 
-  constructor(private o: {
-    npcs: NpcSystem;
-    drive: DriveSystem;
-    getState: () => SimState;
-    emote: () => number;
-    down: () => boolean;
-    toast: (text: string, kind: ToastKind) => void;
-  }) {
+  constructor(
+    private o: {
+      npcs: NpcSystem;
+      drive: DriveSystem;
+      getState: () => SimState;
+      emote: () => number;
+      down: () => boolean;
+      toast: (text: string, kind: ToastKind) => void;
+    },
+  ) {
     const herd = o.npcs.moose;
     herd.sense = () => this.sense();
     herd.onEvent = (e, m) => this.event(e, m);
@@ -130,10 +132,19 @@ export class MooseGlue {
  * the car takes a heavy frontal crash through the normal crash system (dents, bumper, airbag, glass), the body
  * comes over the bonnet into the windscreen, and at ~70+ km/h the car is wrecked. A snowmobile throws its rider.
  */
-export function mooseCarHit(o: { npcs: NpcSystem; drive: DriveSystem; simWorld: SimWorld }, s: SimState, v: VehicleState, b: Body, aspd: number, ux: number, uz: number): void {
+export function mooseCarHit(
+  o: { npcs: NpcSystem; drive: DriveSystem; simWorld: SimWorld },
+  s: SimState,
+  v: VehicleState,
+  b: Body,
+  aspd: number,
+  ux: number,
+  uz: number,
+): void {
   const kmh = aspd * 3.6;
   const sp = VEHICLE_SPECS[v.kind];
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const fx = -Math.sin(v.yaw),
+    fz = -Math.cos(v.yaw);
   // the moose: knocked along the road (it rolls, lies there a moment, gets up)
   o.npcs.launch(b, ux * aspd * 0.3, 1 + aspd * 0.05, uz * aspd * 0.3, 2.5);
   const at = { x: v.x + fx * sp.len * 0.5, y: v.y + 1.2, z: v.z + fz * sp.len * 0.5 };
@@ -159,7 +170,8 @@ export function mooseCarHit(o: { npcs: NpcSystem; drive: DriveSystem; simWorld: 
     const dent = v.dent ?? (v.dent = [0, 0, 0, 0]);
     dent[0] = Math.min(1, dent[0] + kmh / 90);
     const keep = v.kind === "snowmobile" ? 0.25 : v.kind === "snowcat" ? 0.85 : 0.45;
-    const pvx = v.vx, pvz = v.vz;
+    const pvx = v.vx,
+      pvz = v.vz;
     v.vx *= keep;
     v.vz *= keep;
     if (v.kind === "snowmobile" && kmh >= 25) deerThrowRider(s, o.simWorld, v, pvx * 0.7, pvz * 0.7, v.vx, v.vz);

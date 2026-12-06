@@ -17,11 +17,17 @@ export class Proto {
   readonly uv: Float32Array | null;
   readonly idx: Uint32Array;
   constructor(parts: Part[], keepUv = false) {
-    const pos: number[] = [], nor: number[] = [], col: number[] = [], uv: number[] = [], idx: number[] = [];
+    const pos: number[] = [],
+      nor: number[] = [],
+      col: number[] = [],
+      uv: number[] = [],
+      idx: number[] = [];
     for (const p of parts) {
       const g = p.geo;
       if (!g.getAttribute("normal")) g.computeVertexNormals();
-      const pa = g.getAttribute("position"), na = g.getAttribute("normal"), ua = g.getAttribute("uv");
+      const pa = g.getAttribute("position"),
+        na = g.getAttribute("normal"),
+        ua = g.getAttribute("uv");
       const base = pos.length / 3;
       for (let i = 0; i < pa.count; i++) {
         pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
@@ -53,8 +59,11 @@ export class MeshBuilder {
   col: number[] = [];
   uv: number[] = [];
   idx: number[] = [];
-  extra: number[] = [];   // optional per-vertex vec4 (e.g. flame base + seed)
-  constructor(readonly withUv = false, readonly withExtra = false) {}
+  extra: number[] = []; // optional per-vertex vec4 (e.g. flame base + seed)
+  constructor(
+    readonly withUv = false,
+    readonly withExtra = false,
+  ) {}
 
   get empty(): boolean {
     return this.idx.length === 0;
@@ -67,17 +76,27 @@ export class MeshBuilder {
     const base = this.pos.length / 3;
     const e = m.elements;
     for (let i = 0; i < p.pos.length; i += 3) {
-      const x = p.pos[i], y = p.pos[i + 1], z = p.pos[i + 2];
-      this.pos.push(
-        e[0] * x + e[4] * y + e[8] * z + e[12],
-        e[1] * x + e[5] * y + e[9] * z + e[13],
-        e[2] * x + e[6] * y + e[10] * z + e[14],
-      );
-      _v.set(p.nor[i], p.nor[i + 1], p.nor[i + 2]).applyMatrix3(_n).normalize();
+      const x = p.pos[i],
+        y = p.pos[i + 1],
+        z = p.pos[i + 2];
+      this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      _v.set(p.nor[i], p.nor[i + 1], p.nor[i + 2])
+        .applyMatrix3(_n)
+        .normalize();
       this.nor.push(_v.x, _v.y, _v.z);
-      let r = p.col[i], g = p.col[i + 1], b = p.col[i + 2];
-      if (paint && r === 1 && g === 0 && b === 1) { r = paint.r; g = paint.g; b = paint.b; }
-      if (tint) { r *= tint.r; g *= tint.g; b *= tint.b; }
+      let r = p.col[i],
+        g = p.col[i + 1],
+        b = p.col[i + 2];
+      if (paint && r === 1 && g === 0 && b === 1) {
+        r = paint.r;
+        g = paint.g;
+        b = paint.b;
+      }
+      if (tint) {
+        r *= tint.r;
+        g *= tint.g;
+        b *= tint.b;
+      }
       this.col.push(r, g, b);
       if (this.withExtra) this.extra.push(...(extra ?? [0, 0, 0, 0]));
     }
@@ -91,8 +110,12 @@ export class MeshBuilder {
   /** Raw triangle with explicit colour (normals computed per face). */
   tri(a: number[], b: number[], c: number[], color: THREE.Color): void {
     const base = this.pos.length / 3;
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    const ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      uz = b[2] - a[2];
+    const vx = c[0] - a[0],
+      vy = c[1] - a[1],
+      vz = c[2] - a[2];
     _v.set(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx).normalize();
     for (const p of [a, b, c]) {
       this.pos.push(p[0], p[1], p[2]);
@@ -139,8 +162,13 @@ export function bevelBox(w: number, h: number, d: number, r: number): THREE.Buff
   const key = `${w.toFixed(4)},${h.toFixed(4)},${d.toFixed(4)},${r.toFixed(4)}`;
   const hit = bevelCache.get(key);
   if (hit) return hit.clone();
-  const hx = w / 2, hy = h / 2, hz = d / 2;
-  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  const hx = w / 2,
+    hy = h / 2,
+    hz = d / 2;
+  const pos: number[] = [],
+    nor: number[] = [],
+    uv: number[] = [],
+    idx: number[] = [];
   // vertex id for corner (sx, sy, sz in {0,1}) on the face of axis a
   const vid = (sx: number, sy: number, sz: number, a: number) => ((sx * 2 + sy) * 2 + sz) * 3 + a;
   for (let sx = 0; sx < 2; sx++)
@@ -160,7 +188,9 @@ export function bevelBox(w: number, h: number, d: number, r: number): THREE.Buff
       }
   const P = (i: number) => new THREE.Vector3(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]);
   const tri = (a: number, b: number, c: number) => {
-    const pa = P(a), pb = P(b), pc = P(c);
+    const pa = P(a),
+      pb = P(b),
+      pc = P(c);
     const n = pb.clone().sub(pa).cross(pc.clone().sub(pa));
     const cen = pa.add(pb).add(pc);
     if (n.dot(cen) >= 0) idx.push(a, b, c);
@@ -184,9 +214,7 @@ export function bevelBox(w: number, h: number, d: number, r: number): THREE.Buff
       quad(vid(i, j, 0, 0), vid(i, j, 1, 0), vid(i, j, 1, 1), vid(i, j, 0, 1));
     }
   // corners
-  for (let sx = 0; sx < 2; sx++)
-    for (let sy = 0; sy < 2; sy++)
-      for (let sz = 0; sz < 2; sz++) tri(vid(sx, sy, sz, 0), vid(sx, sy, sz, 1), vid(sx, sy, sz, 2));
+  for (let sx = 0; sx < 2; sx++) for (let sy = 0; sy < 2; sy++) for (let sz = 0; sz < 2; sz++) tri(vid(sx, sy, sz, 0), vid(sx, sy, sz, 1), vid(sx, sy, sz, 2));
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
@@ -257,7 +285,12 @@ export function placeTilted(x: number, y: number, z: number, yaw: number, normal
 /** Spatial buckets of MeshBuilders so distant props can be culled/hidden per chunk. */
 export class Chunked {
   readonly map = new Map<number, MeshBuilder>();
-  constructor(readonly size: number, readonly half: number, readonly withUv = false, readonly withExtra = false) {}
+  constructor(
+    readonly size: number,
+    readonly half: number,
+    readonly withUv = false,
+    readonly withExtra = false,
+  ) {}
   key(x: number, z: number): number {
     const dim = Math.ceil((this.half * 2) / this.size);
     const cx = Math.max(0, Math.min(dim - 1, Math.floor((x + this.half) / this.size)));

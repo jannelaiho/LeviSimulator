@@ -14,20 +14,36 @@ async function player() {
 const [A, B] = await Promise.all([player(), player()]);
 const D = (P, f, a) => P.evaluate(f, a);
 const status = (P) => D(P, () => window.__leviDaily?.status() ?? null);
-const hook = (P) => D(P, () => {
-  window.__tl = [];
-  const h = window.__leviDaily.o.hud;
-  const f = h.toast.bind(h);
-  h.toast = (t) => { window.__tl.push(t.text); f(t); };
-});
+const hook = (P) =>
+  D(P, () => {
+    window.__tl = [];
+    const h = window.__leviDaily.o.hud;
+    const f = h.toast.bind(h);
+    h.toast = (t) => {
+      window.__tl.push(t.text);
+      f(t);
+    };
+  });
 const toast = (P, re, timeout = 5000) => until(P, (s) => window.__tl.find((x) => new RegExp(s).test(x)) ?? null, re.source, timeout);
-const finishOne = (P, i) => D(P, (i) => { const X = window.__leviDaily; const p = X.data.cur.picks[i]; X.bump(X.gen.pool.find((t) => t.id === p.id).m[0], p.n); }, i);
+const finishOne = (P, i) =>
+  D(
+    P,
+    (i) => {
+      const X = window.__leviDaily;
+      const p = X.data.cur.picks[i];
+      X.bump(X.gen.pool.find((t) => t.id === p.id).m[0], p.n);
+    },
+    i,
+  );
 
 await until(A, () => !!window.__leviDaily?.data.cur, null, 20000);
 await until(B, () => !!window.__leviDaily?.data.cur, null, 20000);
 await hook(A);
 let s = await status(A);
-check(s && s.list.length === 4 && s.list.slice(0, 3).every((x) => !x.done && x.v === 0), `A: three + bonus, none of the three done yet (${s?.list.map((x) => x.id)}; the bonus may be: two players online)`);
+check(
+  s && s.list.length === 4 && s.list.slice(0, 3).every((x) => !x.done && x.v === 0),
+  `A: three + bonus, none of the three done yet (${s?.list.map((x) => x.id)}; the bonus may be: two players online)`,
+);
 const sb = await status(B);
 check(sb && JSON.stringify(sb.list.map((x) => [x.id, x.n])) === JSON.stringify(s.list.map((x) => [x.id, x.n])), "B has the same challenges today");
 
@@ -37,14 +53,18 @@ const n = await A.$$eval(".ph-app", (els) => els.findIndex((e) => e.textContent.
 check(n >= 0 && /today 0\/3/.test(await A.$$eval(".ph-app", (els, n) => els[n].textContent, n)), "Achievements tile shows today 0/3");
 await (await A.$$(".ph-app"))[n].click();
 const sec = await until(A, () => document.querySelector("#dl-today")?.innerText ?? null, null, 5000);
-check(!!sec && /new three in \d/.test(sec) && s.list.slice(0, 3).every(() => true), `Today section with countdown (${sec?.split("\n").slice(0, 2).join(" | ")})`);
+check(
+  !!sec && /new three in \d/.test(sec) && s.list.slice(0, 3).every(() => true),
+  `Today section with countdown (${sec?.split("\n").slice(0, 2).join(" | ")})`,
+);
 await shot(A, "list");
 await D(A, () => window.__levi.phone.close());
 
 // --- one challenge: one toast, a pack + money
 const cid = await D(A, () => window.__leviDaily.o.char().id);
 const packs = () => D(A, (id) => window.__leviDaily.o.cards.store.of(id).packs, cid);
-const p0 = await packs(), m0 = await D(A, () => window.__levi.state.stats.money);
+const p0 = await packs(),
+  m0 = await D(A, () => window.__levi.state.stats.money);
 await finishOne(A, 0);
 const t1 = await toast(A, /^Challenge done/);
 check(!!t1, `toast: ${t1}`);
@@ -76,7 +96,11 @@ s = await status(A);
 check(s.list.slice(0, 3).every((x) => x.done) && s.streak === 1 && (await packs()) === before, "reload: still done, streak 1, no extra packs");
 
 // --- the next day (clock hook): a new list, the streak goes on
-await D(A, () => { const X = window.__leviDaily; const t = X.now() + 2 * 3600_000; X.offset += 86_400_000 - (t % 86_400_000) + 3_605_000; }); // past Helsinki midnight in winter (UTC+2) and summer (UTC+3)
+await D(A, () => {
+  const X = window.__leviDaily;
+  const t = X.now() + 2 * 3600_000;
+  X.offset += 86_400_000 - (t % 86_400_000) + 3_605_000;
+}); // past Helsinki midnight in winter (UTC+2) and summer (UTC+3)
 const t3 = await toast(A, /three challenges are up/);
 check(!!t3, "new-day line");
 const s2 = await status(A);

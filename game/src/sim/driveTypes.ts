@@ -106,7 +106,17 @@ export interface PoliceState {
   /** (police) "stop": pulled over, the van parked behind you while an officer walks up, talks, walks back */
   phase: "chase" | "stop" | "leave";
   /** (police) the roadside stop: stage, seconds in it, walk time each way, the car to impound once you're out */
-  seq?: { stage: "walk" | "talk" | "back"; t: number; walk: number; impound: number; carX: number; carZ: number; carYaw: number; carId?: number; foot?: boolean } | null;
+  seq?: {
+    stage: "walk" | "talk" | "back";
+    t: number;
+    walk: number;
+    impound: number;
+    carX: number;
+    carZ: number;
+    carYaw: number;
+    carId?: number;
+    foot?: boolean;
+  } | null;
   /** (police) seconds the player has stood still near the van on foot (-> a stop on foot) */
   footT?: number;
   /** (police) the car the player was in when the van started tailing them (for a stop on foot) */

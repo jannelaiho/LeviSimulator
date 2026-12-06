@@ -51,7 +51,14 @@ const RADIUS = 136;
 const STICK = 110;
 const DEAD = 24;
 const DIRS: Record<string, [number, number]> = {
-  KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0],
+  KeyW: [0, -1],
+  ArrowUp: [0, -1],
+  KeyS: [0, 1],
+  ArrowDown: [0, 1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
 };
 
 export class RadialWheel {
@@ -73,7 +80,11 @@ export class RadialWheel {
   /** (wheelkeys) the hub's big line while nothing is highlighted */
   idle = "…";
 
-  constructor(parent: HTMLElement, private title: string, private hint: string) {
+  constructor(
+    parent: HTMLElement,
+    private title: string,
+    private hint: string,
+  ) {
     if (!document.getElementById("rwheel-css")) {
       const st = document.createElement("style");
       st.id = "rwheel-css";
@@ -89,7 +100,8 @@ export class RadialWheel {
     this.stick = this.el.querySelector(".stick")!;
     this.el.addEventListener("mousedown", (e) => {
       const s = (e.target as HTMLElement).closest<HTMLElement>(".slot");
-      if (!s && this.onCentre && (e.target as HTMLElement).closest(".hub,.mid")) { // (wheelkeys)
+      if (!s && this.onCentre && (e.target as HTMLElement).closest(".hub,.mid")) {
+        // (wheelkeys)
         e.preventDefault();
         e.stopPropagation();
         return this.onCentre();
@@ -121,11 +133,13 @@ export class RadialWheel {
     const n = slots.length;
     // hairline spokes between the sectors
     const w = 360 / (n || 1);
-    (this.el.querySelector(".ring") as HTMLElement).style.background = `repeating-conic-gradient(from ${-w / 2}deg, rgba(244,241,232,.2) 0deg .7deg, transparent .7deg ${w}deg), var(--plate)`;
+    (this.el.querySelector(".ring") as HTMLElement).style.background =
+      `repeating-conic-gradient(from ${-w / 2}deg, rgba(244,241,232,.2) 0deg .7deg, transparent .7deg ${w}deg), var(--plate)`;
     this.slotsEl.innerHTML = slots
       .map((s, i) => {
         const a = (i / n) * Math.PI * 2;
-        const x = 200 + Math.sin(a) * RADIUS, y = 200 - Math.cos(a) * RADIUS;
+        const x = 200 + Math.sin(a) * RADIUS,
+          y = 200 - Math.cos(a) * RADIUS;
         return `<div class="slot${s.disabled ? " off" : ""}" data-i="${i}" style="left:${x}px;top:${y}px">${slotKey(i) ? `<span class="n">${slotKey(i)}</span>` : ""}${stripEmoji(s.icon) ? `<span class="ic">${s.icon}</span>` : ""}<span class="lb">${esc(s.label)}</span>${s.sub ? `<span class="sb">${esc(s.sub)}</span>` : ""}</div>`;
       })
       .join("");
@@ -152,7 +166,8 @@ export class RadialWheel {
     if (down) this.dirs.add(code);
     else this.dirs.delete(code);
     if (!down) return true;
-    let x = 0, y = 0;
+    let x = 0,
+      y = 0;
     for (const c of this.dirs) {
       x += DIRS[c][0];
       y += DIRS[c][1];

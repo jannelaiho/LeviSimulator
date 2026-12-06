@@ -17,7 +17,13 @@ await page.keyboard.press("KeyE");
 await until(page, () => !!window.__levi.sled.carry, null, 3000);
 let d = await sd();
 check(d.carrying === "toboggan" && d.mode === "walk", `E takes a toboggan (carrying ${d.carrying})`);
-check(await ev(() => { const v = window.__leviNet.sledBits?.() ?? 0; return (v & 0xf00000) === 0x600000 && (v & 2) === 2; }), "the wire carries the sled (vcol 0x600000, carried bit)");
+check(
+  await ev(() => {
+    const v = window.__leviNet.sledBits?.() ?? 0;
+    return (v & 0xf00000) === 0x600000 && (v & 2) === 2;
+  }),
+  "the wire carries the sled (vcol 0x600000, carried bit)",
+);
 
 // ---- sit at the top of the family lane, push off, through the trap, stop in the run-out
 await tp(1.5, -3.5);
@@ -47,7 +53,6 @@ await rideOut();
 await page.keyboard.up("KeyS");
 d = await sd();
 check(d.lastKmh < tob.kmh - 10, `S (heels in) is slower: ${d.lastKmh.toFixed(1)} km/h vs ${tob.kmh.toFixed(1)}`);
-
 
 errorsOk("offline", page, true); // the old sledhill's offline console-error check (the other offline parts guard it)
 await finish(browser);

@@ -52,7 +52,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   // ---------------------------------------------------------------- disco
   /** retro light-up dance floor: frosted tiles in a black grid, Saturday-night patterns that change every 4 bars */
   discoFloor(c, p) {
-    const w = Math.round(p.w ?? 8), d = Math.round(p.d ?? 6);
+    const w = Math.round(p.w ?? 8),
+      d = Math.round(p.d ?? 6);
     const g = new THREE.BoxGeometry(0.9, 0.05, 0.9);
     const m = new THREE.MeshBasicMaterial({ color: "#ffffff" });
     const im = new THREE.InstancedMesh(g, m, w * d);
@@ -101,7 +102,7 @@ export const CLUB_PROPS: Record<string, PropFn> = {
             l = 0.15 + 0.85 * Math.max(0, Math.sin(rr * 1.6 - t * 7));
           } else {
             // sparkle: random tiles on each 16th
-            const hsh = Math.imul(a * 73856093 ^ k * 19349663 ^ step * 83492791, 2654435761) >>> 0;
+            const hsh = Math.imul((a * 73856093) ^ (k * 19349663) ^ (step * 83492791), 2654435761) >>> 0;
             ci = hsh % pal.length;
             l = hsh % 5 === 0 ? 1 : 0.1 + 0.25 * beat;
           }
@@ -114,8 +115,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** light specks from the mirror ball, swept over walls / floor / ceiling (projected onto the room box) */
   ballSpecks(c, p) {
     const n = Math.round((p.n ?? 160) * (LOW_END ? 0.4 : 1));
-    const W = p.w ?? 20, D = p.d ?? 15, H = p.h ?? 4.5;
-    const bx = p.x, by = p.y ?? 3.5, bz = p.z;
+    const W = p.w ?? 20,
+      D = p.d ?? 15,
+      H = p.h ?? 4.5;
+    const bx = p.x,
+      by = p.y ?? 3.5,
+      bz = p.z;
     const dirs = new Float32Array(n * 3);
     const pos = new Float32Array(n * 3);
     const colA = new Float32Array(n * 3);
@@ -132,20 +137,35 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
     g.setAttribute("color", new THREE.BufferAttribute(colA, 3));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, H / 2, 0), Math.hypot(W, D, H));
-    const m = new THREE.PointsMaterial({ size: 0.12, map: dotTex(), vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
+    const m = new THREE.PointsMaterial({
+      size: 0.12,
+      map: dotTex(),
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      opacity: 0.9,
+    });
     const pts = new THREE.Points(g, m);
     pts.name = "club-specks";
     pts.renderOrder = 3;
     c.root.add(pts);
     c.geos.push(g);
     c.materials.push(m);
-    const x0 = -W / 2 + 0.05, x1 = W / 2 - 0.05, z0 = -D / 2 + 0.05, z1 = D / 2 - 0.05;
+    const x0 = -W / 2 + 0.05,
+      x1 = W / 2 - 0.05,
+      z0 = -D / 2 + 0.05,
+      z1 = D / 2 - 0.05;
     c.anims.push(({ t, beat }) => {
       const a = t * 0.8;
-      const ca = Math.cos(a), sa = Math.sin(a);
+      const ca = Math.cos(a),
+        sa = Math.sin(a);
       for (let i = 0; i < n; i++) {
-        const dx0 = dirs[i * 3], dy = dirs[i * 3 + 1], dz0 = dirs[i * 3 + 2];
-        const dx = dx0 * ca - dz0 * sa, dz = dx0 * sa + dz0 * ca;
+        const dx0 = dirs[i * 3],
+          dy = dirs[i * 3 + 1],
+          dz0 = dirs[i * 3 + 2];
+        const dx = dx0 * ca - dz0 * sa,
+          dz = dx0 * sa + dz0 * ca;
         let k = 1e9;
         if (dx > 1e-4) k = Math.min(k, (x1 - bx) / dx);
         else if (dx < -1e-4) k = Math.min(k, (x0 - bx) / dx);
@@ -176,16 +196,25 @@ export const CLUB_PROPS: Record<string, PropFn> = {
       ca.set([k, k, k], i * 3);
     }
     g.setAttribute("color", new THREE.BufferAttribute(ca, 3));
-    const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: p.s === "techno" ? 0.16 : 0.2, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+    const m = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: p.s === "techno" ? 0.16 : 0.2,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
     const im = new THREE.InstancedMesh(g, m, n);
     im.name = "club-beams";
     im.renderOrder = 2;
     im.frustumCulled = false;
     const heads: [number, number][] = [];
-    const W = p.w ?? 6, D = p.d ?? 4;
+    const W = p.w ?? 6,
+      D = p.d ?? 4;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * PI * 2 + 0.3;
-      const hx = p.x + Math.cos(a) * W / 2, hz = p.z + Math.sin(a) * D / 2;
+      const hx = p.x + (Math.cos(a) * W) / 2,
+        hz = p.z + (Math.sin(a) * D) / 2;
       heads.push([hx, hz]);
       im.setColorAt(i, new THREE.Color(cols[i % cols.length]));
       c.b.box(hx, (p.y ?? 4) - 0.28, hz, 0.26, 0.28, 0.26, "#1a1a1a");
@@ -199,10 +228,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.anims.push(({ t, beat, bar }) => {
       const b16 = Math.floor(bar * 4);
       for (let i = 0; i < n; i++) {
-        let rx: number, rz: number, on = true;
+        let rx: number,
+          rz: number,
+          on = true;
         if (techno) {
           // snap to a new pose every beat, pairs alternate; all in on the drop
-          const step = Math.floor(bar * 4 / 2) + i * 7;
+          const step = Math.floor((bar * 4) / 2) + i * 7;
           rx = Math.sin(step * 1.7) * 0.55;
           rz = Math.cos(step * 2.3) * 0.55;
           on = ((i + Math.floor(bar * 4)) & 1) === 0 || strobeLevel(bar, beat) > 0.5;
@@ -224,7 +255,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   karaokeScreen(c, p) {
     const [cv, g] = canvas(512, 256);
     const tx = canvasTex(cv);
-    const w = p.w ?? 4, h = p.h ?? 2;
+    const w = p.w ?? 4,
+      h = p.h ?? 2;
     const [x, z] = wpos(p, 0, -0.03);
     plane(c, tx, x, (p.y ?? 1) + h / 2, z, p.yaw ?? 0, w, h);
     const LYR = [
@@ -280,17 +312,28 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** neon tube bands round the walls + a black / white checker skirting (90s) */
   neonBands(c, p) {
     const b = c.b;
-    const W = p.w ?? 20, D = p.d ?? 15, y = p.y ?? 3;
-    const ca = p.c ?? "#ff2fae", cb = p.c2 ?? "#2fe6ff";
-    for (const [z, sgn] of [[-D / 2, 1], [D / 2, -1]] as const) {
+    const W = p.w ?? 20,
+      D = p.d ?? 15,
+      y = p.y ?? 3;
+    const ca = p.c ?? "#ff2fae",
+      cb = p.c2 ?? "#2fe6ff";
+    for (const [z, sgn] of [
+      [-D / 2, 1],
+      [D / 2, -1],
+    ] as const) {
       b.box(0, y, z + sgn * 0.04, W - 0.2, 0.05, 0.05, ca, "glow");
       b.box(0, y + 0.22, z + sgn * 0.04, W - 0.2, 0.05, 0.05, cb, "glow");
-      for (let x = -W / 2; x < W / 2 - 0.01; x += 0.3) b.box(x + 0.15, 0, z + sgn * 0.02, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+      for (let x = -W / 2; x < W / 2 - 0.01; x += 0.3)
+        b.box(x + 0.15, 0, z + sgn * 0.02, 0.3, 0.5, 0.02, Math.round((x + W / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
-    for (const [x, sgn] of [[-W / 2, 1], [W / 2, -1]] as const) {
+    for (const [x, sgn] of [
+      [-W / 2, 1],
+      [W / 2, -1],
+    ] as const) {
       b.box(x + sgn * 0.04, y, 0, 0.05, 0.05, D - 0.2, ca, "glow");
       b.box(x + sgn * 0.04, y + 0.22, 0, 0.05, 0.05, D - 0.2, cb, "glow");
-      for (let z = -D / 2; z < D / 2 - 0.01; z += 0.3) b.box(x + sgn * 0.02, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
+      for (let z = -D / 2; z < D / 2 - 0.01; z += 0.3)
+        b.box(x + sgn * 0.02, 0, z + 0.15, 0.02, 0.5, 0.3, Math.round((z + D / 2) / 0.3) % 2 ? "#111" : "#e8e8e8");
     }
   },
   /** a big pink neon pig face on the wall (local x-y plane, front = local -z) */
@@ -300,8 +343,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     b.push(p.x, p.y ?? 2.8, p.z, p.yaw);
     const ring = (cx: number, cy: number, rx: number, ry: number, n: number, th = 0.05) => {
       for (let i = 0; i < n; i++) {
-        const a0 = (i / n) * PI * 2, a1 = ((i + 1) / n) * PI * 2;
-        const x0 = cx + Math.cos(a0) * rx, y0 = cy + Math.sin(a0) * ry, x1 = cx + Math.cos(a1) * rx, y1 = cy + Math.sin(a1) * ry;
+        const a0 = (i / n) * PI * 2,
+          a1 = ((i + 1) / n) * PI * 2;
+        const x0 = cx + Math.cos(a0) * rx,
+          y0 = cy + Math.sin(a0) * ry,
+          x1 = cx + Math.cos(a1) * rx,
+          y1 = cy + Math.sin(a1) * ry;
         const len = Math.hypot(x1 - x0, y1 - y0);
         b.boxC((x0 + x1) / 2, (y0 + y1) / 2, -0.03, len + th * 0.6, th, th, col, "glow", 0, 0, Math.atan2(y1 - y0, x1 - x0));
       }
@@ -338,10 +385,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   retroBooth(c, p) {
     const b = c.b;
     const col = p.c ?? "#ff3a8a";
-    const cx = p.x + 0.15, cz = p.z;
+    const cx = p.x + 0.15,
+      cz = p.z;
     for (let i = 0; i < 9; i++) {
       const a = PI * 0.55 + (i / 8) * PI * 0.9;
-      const x = cx + Math.cos(a) * 1.05, z = cz + Math.sin(a) * 1.05;
+      const x = cx + Math.cos(a) * 1.05,
+        z = cz + Math.sin(a) * 1.05;
       b.boxC(x, 0.22, z, 0.5, 0.44, 0.42, shade(col, 0.8), "solid", 0, -a);
       b.boxC(x + Math.cos(a) * 0.22, 0.75, z + Math.sin(a) * 0.22, 0.4, 1.0, 0.16, col, "solid", 0, -a);
     }
@@ -381,13 +430,18 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** board-formed concrete: panel seams + tie holes on all four walls (p.w x p.d x p.h room) */
   concrete(c, p) {
     const b = c.b;
-    const W = p.w ?? 20, D = p.d ?? 15, H = p.h ?? 6;
-    const seam = "#2a2a2c", hole = "#1c1c1e";
+    const W = p.w ?? 20,
+      D = p.d ?? 15,
+      H = p.h ?? 6;
+    const seam = "#2a2a2c",
+      hole = "#1c1c1e";
     const wall = (along: "x" | "z", at: number, sgn: number, len: number) => {
-      for (let s = -len / 2 + 2.4; s < len / 2; s += 2.4) along === "x" ? b.box(s, 0, at + sgn * 0.015, 0.03, H, 0.02, seam) : b.box(at + sgn * 0.015, 0, s, 0.02, H, 0.03, seam);
+      for (let s = -len / 2 + 2.4; s < len / 2; s += 2.4)
+        along === "x" ? b.box(s, 0, at + sgn * 0.015, 0.03, H, 0.02, seam) : b.box(at + sgn * 0.015, 0, s, 0.02, H, 0.03, seam);
       for (let y = 1.2; y < H; y += 1.2) {
         along === "x" ? b.box(0, y, at + sgn * 0.015, len, 0.025, 0.02, seam) : b.box(at + sgn * 0.015, y, 0, 0.02, 0.025, len, seam);
-        for (let s = -len / 2 + 0.6; s < len / 2; s += 1.2) along === "x" ? b.box(s, y - 0.6, at + sgn * 0.02, 0.05, 0.05, 0.02, hole) : b.box(at + sgn * 0.02, y - 0.6, s, 0.02, 0.05, 0.05, hole);
+        for (let s = -len / 2 + 0.6; s < len / 2; s += 1.2)
+          along === "x" ? b.box(s, y - 0.6, at + sgn * 0.02, 0.05, 0.05, 0.02, hole) : b.box(at + sgn * 0.02, y - 0.6, s, 0.02, 0.05, 0.05, hole);
       }
     };
     wall("x", -D / 2, 1, W);
@@ -401,7 +455,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** ceiling truss grid with chains */
   truss(c, p) {
     const b = c.b;
-    const w = p.w ?? 16, d = p.d ?? 10, y = p.y ?? 5.5;
+    const w = p.w ?? 16,
+      d = p.d ?? 10,
+      y = p.y ?? 5.5;
     const tc = "#2a2a2e";
     for (const z of [-d / 2, 0, d / 2]) {
       b.box(p.x, y, p.z + z, w, 0.04, 0.04, tc);
@@ -428,15 +484,17 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** DJ deck on scaffolding (front = +z), p.h = deck height */
   scaffold(c, p) {
     const b = c.b;
-    const w = p.w ?? 5.6, d = p.d ?? 3, h = p.h ?? 1.5;
+    const w = p.w ?? 5.6,
+      d = p.d ?? 3,
+      h = p.h ?? 1.5;
     const pipe = "#8a8c90";
-    for (const x of [-w / 2, -w / 6, w / 6, w / 2])
-      for (const z of [-d / 2, d / 2]) b.cyl(p.x + x, 0, p.z + z, 0.035, h + 1.1, pipe, 6);
+    for (const x of [-w / 2, -w / 6, w / 6, w / 2]) for (const z of [-d / 2, d / 2]) b.cyl(p.x + x, 0, p.z + z, 0.035, h + 1.1, pipe, 6);
     for (const y of [0.15, h * 0.55, h - 0.05]) {
       b.box(p.x, y, p.z + d / 2, w, 0.06, 0.06, pipe);
       b.box(p.x, y, p.z - d / 2, w, 0.06, 0.06, pipe);
     }
-    for (let x = -w / 2; x < w / 2 - 0.1; x += w / 3) b.boxC(p.x + x + w / 6, h / 2, p.z + d / 2, Math.hypot(w / 3, h) * 0.98, 0.05, 0.05, pipe, "solid", 0, 0, Math.atan2(h, w / 3));
+    for (let x = -w / 2; x < w / 2 - 0.1; x += w / 3)
+      b.boxC(p.x + x + w / 6, h / 2, p.z + d / 2, Math.hypot(w / 3, h) * 0.98, 0.05, 0.05, pipe, "solid", 0, 0, Math.atan2(h, w / 3));
     b.box(p.x, h - 0.05, p.z, w, 0.08, d, "#3a2c20"); // deck boards
     b.box(p.x, h + 1.05, p.z + d / 2, w, 0.05, 0.05, pipe); // guard rail
     b.box(p.x, 0, p.z + d / 2 + 0.02, w, h - 0.05, 0.02, "#111", "solid"); // black scrim
@@ -454,7 +512,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   technoWall(c, p) {
     const [cv, g] = canvas(192, 64);
     const tx = canvasTex(cv, true);
-    const w = p.w ?? 12, h = p.h ?? 4;
+    const w = p.w ?? 12,
+      h = p.h ?? 4;
     const [x, z] = wpos(p, 0, -0.02);
     plane(c, tx, x, (p.y ?? 1) + h / 2, z, p.yaw ?? PI, w, h);
     c.b.box(p.x, (p.y ?? 1) - 0.08, p.z - 0.045, w + 0.2, h + 0.16, 0.03, "#050505"); // backing, behind the screen
@@ -510,7 +569,8 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   bassStack(c, p) {
     const b = c.b;
     const h = p.h ?? 3;
-    const n = 3, ch = h / n;
+    const n = 3,
+      ch = h / n;
     for (let i = 0; i < n; i++) {
       const y = i * ch;
       b.box(p.x, y, p.z, 1.4, ch - 0.03, 1.1, "#111113");
@@ -525,9 +585,12 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   strobes(c, p) {
     const n = p.n ?? 6;
     const bag = new GeoBag();
-    const w = p.w ?? 10, d = p.d ?? 6, y = p.y ?? 5;
+    const w = p.w ?? 10,
+      d = p.d ?? 6,
+      y = p.y ?? 5;
     for (let i = 0; i < n; i++) {
-      const x = p.x - w / 2 + (i + 0.5) * (w / n), z = p.z + (i % 2 ? -d / 2 : d / 2);
+      const x = p.x - w / 2 + (i + 0.5) * (w / n),
+        z = p.z + (i % 2 ? -d / 2 : d / 2);
       c.b.box(x, y - 0.05, z, 0.6, 0.2, 0.3, "#202022");
       bag.box(x, y - 0.12, z, 0.52, 0.08, 0.24, "#ffffff", "glow");
     }
@@ -546,12 +609,23 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   haze(c, p) {
     if (LOW_END) return;
     const n = p.n ?? 8;
-    const w = p.w ?? 14, d = p.d ?? 9;
-    const pos: number[] = [], unit: number[] = [], cor: number[] = [], idx: number[] = [];
+    const w = p.w ?? 14,
+      d = p.d ?? 9;
+    const pos: number[] = [],
+      unit: number[] = [],
+      cor: number[] = [],
+      idx: number[] = [];
     for (let i = 0; i < n; i++) {
-      const cx = p.x + (Math.random() - 0.5) * w, cz = p.z + (Math.random() - 0.5) * d, cy = 1.2 + Math.random() * 2.8;
+      const cx = p.x + (Math.random() - 0.5) * w,
+        cz = p.z + (Math.random() - 0.5) * d,
+        cy = 1.2 + Math.random() * 2.8;
       const sz = 3.5 + Math.random() * 3;
-      for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      for (const [u, v] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
         pos.push(cx, cy, cz);
         unit.push(u, v);
         cor.push(u * sz, v * sz * 0.6);
@@ -584,18 +658,27 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     c.root.add(mesh);
     c.geos.push(g);
     c.materials.push(m);
-    const base = new THREE.Color("#1e1a2c"), flash = new THREE.Color("#9a9aac");
+    const base = new THREE.Color("#1e1a2c"),
+      flash = new THREE.Color("#9a9aac");
     c.anims.push(({ t, bar, beat }) => {
       u.uT.value = t;
       const s = strobeLevel(bar, beat);
-      u.uCol.value.copy(base).lerp(flash, s * 0.6).multiplyScalar(0.8 + 0.4 * beat);
+      u.uCol.value
+        .copy(base)
+        .lerp(flash, s * 0.6)
+        .multiplyScalar(0.8 + 0.4 * beat);
     });
   },
   /** raised VIP gallery: dark deck, gold edge light, glass railing, 3 steps at x >= p.n down to the south */
   vipGallery(c, p) {
     const b = c.b;
-    const w = p.w ?? 5, d = p.d ?? 7, h = p.h ?? 1.2;
-    const x0 = p.x - w / 2, x1 = p.x + w / 2, z0 = p.z - d / 2, z1 = p.z + d / 2;
+    const w = p.w ?? 5,
+      d = p.d ?? 7,
+      h = p.h ?? 1.2;
+    const x0 = p.x - w / 2,
+      x1 = p.x + w / 2,
+      z0 = p.z - d / 2,
+      z1 = p.z + d / 2;
     const sx = p.n ?? x1 - 1.9;
     b.box(p.x, 0, p.z, w, h, d, "#18141a");
     b.box(p.x, h - 0.01, p.z, w - 0.05, 0.02, d - 0.05, "#2a1018");
@@ -615,7 +698,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   },
   /** mirror ceiling over the VIP: glossy dark panels with a gold grid (catches the lights' highlights) */
   mirrorCeiling(c, p) {
-    const w = p.w ?? 5, d = p.d ?? 7, y = p.y ?? 4;
+    const w = p.w ?? 5,
+      d = p.d ?? 7,
+      y = p.y ?? 4;
     const g = new THREE.PlaneGeometry(w, d);
     g.rotateX(PI / 2);
     const m = new THREE.MeshPhongMaterial({ color: "#1a1e26", specular: "#ffffff", shininess: 120, emissive: "#0a0a12" });
@@ -629,15 +714,17 @@ export const CLUB_PROPS: Record<string, PropFn> = {
     for (let x = -w / 2; x <= w / 2 + 1e-3; x += w / 5) b.box(p.x + x, y - 0.02, p.z, 0.03, 0.02, d, "#c9a23a");
     for (let z = -d / 2; z <= d / 2 + 1e-3; z += d / 6) b.box(p.x, y - 0.02, p.z + z, w, 0.02, 0.03, "#c9a23a");
     // reflected sparklers / candles: little warm points in the "mirror"
-    for (let i = 0; i < 14; i++) b.sphere(p.x + (Math.random() - 0.5) * w * 0.9, y - 0.01, p.z + (Math.random() - 0.5) * d * 0.9, 0.025, i % 3 ? "#ffd27a" : "#ffffff", 4, "glow");
+    for (let i = 0; i < 14; i++)
+      b.sphere(p.x + (Math.random() - 0.5) * w * 0.9, y - 0.01, p.z + (Math.random() - 0.5) * d * 0.9, 0.025, i % 3 ? "#ffd27a" : "#ffffff", 4, "glow");
     b.box(p.x, y, p.z, w + 0.2, 0.1, d + 0.2, "#0a0a0c"); // soffit (above the panel)
-    for (const s of [-1, 1]) b.box(p.x + s * w / 2, y, p.z, 0.05, 0.08, d, "#ffd27a", "glow");
+    for (const s of [-1, 1]) b.box(p.x + (s * w) / 2, y, p.z, 0.05, 0.08, d, "#ffd27a", "glow");
   },
   /** velvet rope between two brass posts along x */
   velvetRope(c, p) {
     const b = c.b;
     const w = p.w ?? 2;
-    const ax = p.x - w / 2 + 0.1, bx = p.x + w / 2 - 0.1;
+    const ax = p.x - w / 2 + 0.1,
+      bx = p.x + w / 2 - 0.1;
     for (const x of [ax, bx]) {
       b.cyl(x, 0, p.z, 0.14, 0.03, "#c9a23a", 10);
       b.cyl(x, 0, p.z, 0.03, 0.95, "#c9a23a", 6);
@@ -695,7 +782,9 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   },
   /** the lift cable across the room with chairs gliding along it (one mesh, loops through the walls) */
   liftCable(c, p) {
-    const w = p.w ?? 16, y = p.y ?? 3.5, n = p.n ?? 3;
+    const w = p.w ?? 16,
+      y = p.y ?? 3.5,
+      n = p.n ?? 3;
     c.b.box(p.x, y, p.z, w, 0.03, 0.03, "#6a6c70");
     for (const s of [-1, 1]) {
       c.b.cyl(p.x + s * (w / 2 - 0.3), y - 0.05, p.z, 0.3, 0.1, "#3a3a3e", 14, "solid", 1, PI / 2);
@@ -750,13 +839,21 @@ export const CLUB_PROPS: Record<string, PropFn> = {
   /** ice-block walls lining the ice bar (north, south, east walls), glowing blue seams */
   iceWalls(c, p) {
     const b = c.b;
-    const w = p.w ?? 5, d = p.d ?? 5, h = p.h ?? 3;
-    const x0 = p.x - w / 2, x1 = p.x + w / 2, z0 = p.z - d / 2, z1 = p.z + d / 2;
+    const w = p.w ?? 5,
+      d = p.d ?? 5,
+      h = p.h ?? 3;
+    const x0 = p.x - w / 2,
+      x1 = p.x + w / 2,
+      z0 = p.z - d / 2,
+      z1 = p.z + d / 2;
     const bh = 0.5;
     for (let y = 0; y < h - 0.2; y += bh) {
       const row = Math.round(y / bh);
       const off = row % 2 ? 0.4 : 0;
-      for (const [z, s] of [[z0, 1], [z1, -1]] as const)
+      for (const [z, s] of [
+        [z0, 1],
+        [z1, -1],
+      ] as const)
         for (let x = x0 + off; x < x1 - 0.05; x += 0.8) {
           const bw = Math.min(0.78, x1 - x - 0.02);
           b.box(x + bw / 2, y, z + s * 0.14, bw, bh - 0.02, 0.24, "#bfe6ff", "glass");

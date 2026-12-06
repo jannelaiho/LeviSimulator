@@ -74,7 +74,8 @@ function faceParts(kind: MachineKind): THREE.BufferGeometry[] {
 let tex: THREE.CanvasTexture | null = null;
 function atlas(): THREE.CanvasTexture {
   if (tex) return tex;
-  const W = 512, H = 512;
+  const W = 512,
+    H = 512;
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
@@ -107,7 +108,8 @@ function atlas(): THREE.CanvasTexture {
     for (let c = 0; c < 4; c++) {
       g.fillStyle = cols[(k++ * 3 + row) % cols.length];
       const x = W / 2 + 20 + c * 58;
-      if ((row + c) % 3 === 0) g.fillRect(x + 8, y + 6, 30, 52); // cans
+      if ((row + c) % 3 === 0)
+        g.fillRect(x + 8, y + 6, 30, 52); // cans
       else g.fillRect(x, y + 22, 46, 36); // packets
     }
   }

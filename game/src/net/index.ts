@@ -29,7 +29,24 @@ const xw = (weapon: number): number[] => (weapon > WEAPON_MAX ? [weaponWire(weap
 import type { WireInvite } from "./protocol"; // (social)
 import { xcToWire } from "./protocol"; // (xc)
 import { XC_ENABLED } from "../flags";
-import { cleanNick, cleanRoom, F, MODES, NICK_MAX, rideCode, rideDriver, rideSeat, ROOM_CAP, SWING_KINDS, HIT_CAR, HIT_SKI, VEHICLES, yawToWire, type WireLook, type WireState } from "./protocol";
+import {
+  cleanNick,
+  cleanRoom,
+  F,
+  MODES,
+  NICK_MAX,
+  rideCode,
+  rideDriver,
+  rideSeat,
+  ROOM_CAP,
+  SWING_KINDS,
+  HIT_CAR,
+  HIT_SKI,
+  VEHICLES,
+  yawToWire,
+  type WireLook,
+  type WireState,
+} from "./protocol";
 import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves"; // (fight2)
 import { climbToWire } from "../player/climbPose"; // (climb)
@@ -104,7 +121,14 @@ export class Net {
   /** (join) bus passenger / torch / sparkler / lying in the snow: JOIN_TAG 0x100000 code (src/bus/wire.ts), only when no other vcol code is set; 0 = none */
   joinBits?: () => number;
   /** Another player hit us (src/player/brawl turns this into a getHit command). */
-  onHitByPlayer?: (kind: (typeof SWING_KINDS)[number] | "throw" | "shot", nick: string, ax: number, az: number, weapon: number, /** (fight2) */ attacker?: number) => void;
+  onHitByPlayer?: (
+    kind: (typeof SWING_KINDS)[number] | "throw" | "shot",
+    nick: string,
+    ax: number,
+    az: number,
+    weapon: number,
+    /** (fight2) */ attacker?: number,
+  ) => void;
   /** Someone is robbing us while we're down (src/player/crime.ts answers with sendLoot). */
   onRobbed?: (robber: number, nick: string) => void;
   /** The player we robbed handed over euros. */
@@ -166,7 +190,11 @@ export class Net {
           if (!this.everOnline) for (const [nick, text, at] of w.chat) this.chat.line("chat", text, nick, undefined, at ?? null); // (chatts) server send time; none in old history = no stamp
           this.everOnline = true;
           // (minhud) only worth a line when somebody is there to talk to
-          if (w.players.length) this.chat.line("sys", `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`); // (voice) Enter when T is push-to-talk
+          if (w.players.length)
+            this.chat.line(
+              "sys",
+              `${w.players.length} other ${w.players.length === 1 ? "skier is" : "skiers are"} here. Press ${voiceTakesT() ? "Enter" : "T"} to chat.`,
+            ); // (voice) Enter when T is push-to-talk
         },
         join: (id, nick, look) => {
           // (mpsync) same id + nick again = they reconnected (the room replaced their stale socket): keep the avatar
@@ -197,7 +225,8 @@ export class Net {
             this.o.bubbles.say(text, pos, { who: nick, seconds: 5, follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null) });
           }
         },
-        look: (id, look) => { // (profiles) another player changed outfit
+        look: (id, look) => {
+          // (profiles) another player changed outfit
           const r = this.remotes.map.get(id);
           if (r) r.look = toLook(look);
         },
@@ -270,7 +299,8 @@ export class Net {
     if (!this.started || this.chat.isOpen) return this.chat.isOpen;
     if (blocked) return false;
     const enter = code === "Enter" || code === "NumpadEnter";
-    if ((code === "KeyT" && !voiceTakesT(e)) || enter || code === "Slash") { // (voice) with voice chat in the game, T = hold to talk (chat: Enter or /)
+    if ((code === "KeyT" && !voiceTakesT(e)) || enter || code === "Slash") {
+      // (voice) with voice chat in the game, T = hold to talk (chat: Enter or /)
       e.preventDefault();
       this.o.controls.enabled = false;
       this.o.controls.unlock();
@@ -286,7 +316,12 @@ export class Net {
       this.selfId = 0;
       if (!this.offlineToasted) {
         this.offlineToasted = true;
-        this.o.toast({ text: this.everOnline ? "Lost the connection to Sirkka. Reconnecting in the background…" : "Offline mode: the server is having a sauna break. Carry on solo, we'll keep trying.", kind: "info" });
+        this.o.toast({
+          text: this.everOnline
+            ? "Lost the connection to Sirkka. Reconnecting in the background…"
+            : "Offline mode: the server is having a sauna break. Carry on solo, we'll keep trying.",
+          kind: "info",
+        });
       }
       if (why && why !== "stopped") console.info("[net] offline:", why);
     } else if (s === "online") {
@@ -320,7 +355,10 @@ export class Net {
       }
       case "who": {
         if (!this.client.isOnline) return this.chat.line("sys", "Offline: it's just you (and a lot of reindeer).");
-        const names = [this.id.nick + " (you)", ...[...this.remotes.map.values()].map((r) => r.nick + (r.cur && (r.cur.mode === "inside" || r.cur.interior) ? " (inside)" : ""))];
+        const names = [
+          this.id.nick + " (you)",
+          ...[...this.remotes.map.values()].map((r) => r.nick + (r.cur && (r.cur.mode === "inside" || r.cur.interior) ? " (inside)" : "")),
+        ];
         return this.chat.line("sys", `${names.length} online in ${this.client.room}: ${names.join(", ")}`);
       }
       case "room": {
@@ -332,7 +370,10 @@ export class Net {
           this.remotes.clear();
           return this.client.switchRoom(r);
         }
-        return this.chat.line("sys", this.client.isOnline ? `You're in room ${this.client.room} (${this.playerCount}/${ROOM_CAP}). /room <name> to switch.` : "Offline mode.");
+        return this.chat.line(
+          "sys",
+          this.client.isOnline ? `You're in room ${this.client.room} (${this.playerCount}/${ROOM_CAP}). /room <name> to switch.` : "Offline mode.",
+        );
       }
       case "help":
       case "?":
@@ -346,16 +387,25 @@ export class Net {
    * The local player's swing reached its impact frame: is a remote player in the cone in front of us?
    * If so, tell the server (which checks distance and relays to everyone) and return the victim.
    */
-  strike(kind: (typeof SWING_KINDS)[number], px: number, pz: number, yaw: number, weapon = 0, reach = 0): { nick: string; x: number; y: number; z: number } | null {
+  strike(
+    kind: (typeof SWING_KINDS)[number],
+    px: number,
+    pz: number,
+    yaw: number,
+    weapon = 0,
+    reach = 0,
+  ): { nick: string; x: number; y: number; z: number } | null {
     if (!this.client.isOnline) return null;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     const range = (reach || (kind === "haymaker" ? 1.9 : kind === "shove" ? 1.5 : 1.6)) + 0.9; // + lag slack (remotes are drawn ~0.1 s late)
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
     let bd = Infinity;
     for (const [id, r] of this.remotes.map) {
       const c = r.cur;
       if (!r.visible || !c || c.interior || (c.mode !== "walk" && c.mode !== "ski" && c.mode !== "crashed")) continue;
-      const dx = c.x - px, dz = c.z - pz;
+      const dx = c.x - px,
+        dz = c.z - pz;
       const d = Math.hypot(dx, dz);
       if (d > range) continue;
       if (d > 0.4 && (dx * fx + dz * fz) / d < 0.25) continue;
@@ -379,9 +429,18 @@ export class Net {
    * (barfight) A swing inside an interior: the nearest other player in the same room (interior-local
    * positions, same layout for everyone) in front of us. The server checks both are in that room.
    */
-  strikeIndoor(kind: (typeof SWING_KINDS)[number], interior: string, px: number, pz: number, yaw: number, weapon = 0, reach = 0): { nick: string; x: number; y: number; z: number } | null {
+  strikeIndoor(
+    kind: (typeof SWING_KINDS)[number],
+    interior: string,
+    px: number,
+    pz: number,
+    yaw: number,
+    weapon = 0,
+    reach = 0,
+  ): { nick: string; x: number; y: number; z: number } | null {
     if (!this.client.isOnline) return null;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     const range = (reach || (kind === "haymaker" ? 1.5 : kind === "shove" ? 1.2 : 1.3)) + 0.5;
     const id = interior.slice(0, 40).replace(/[^\w:.\-]/g, "_");
     let best: { id: number; nick: string; x: number; y: number; z: number } | null = null;
@@ -389,7 +448,8 @@ export class Net {
     for (const [rid, r] of this.remotes.map) {
       const c = r.cur;
       if (!c || c.interior !== id || c.mode !== "inside") continue;
-      const dx = c.x - px, dz = c.z - pz;
+      const dx = c.x - px,
+        dz = c.z - pz;
       const d = Math.hypot(dx, dz);
       if (d > range) continue;
       if (d > 0.4 && (dx * fx + dz * fz) / d < 0.3) continue;
@@ -535,7 +595,8 @@ export class Net {
     if (attacker === this.selfId) return; // drawn locally already
     const r = this.remotes.map.get(target);
     const wb = k === "shot" ? "" : weapon ? this.weaponBurst?.(weapon) : null; // (guns) no comic text for a gunshot
-    if (r?.visible && r.cur) this.pow?.(wb ?? (k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!"), r.cur.x, r.head.y, r.cur.z, k === "haymaker");
+    if (r?.visible && r.cur)
+      this.pow?.(wb ?? (k === "shove" ? "SHOVE!" : k === "haymaker" ? "KA-BOOM!" : "POW!"), r.cur.x, r.head.y, r.cur.z, k === "haymaker");
   }
 
   // ---------------------------------------------------------------- riding together (src/drive uses these)
@@ -590,7 +651,10 @@ export class Net {
       for (const [id, nick] of this.passengers)
         if (!now.has(id)) {
           const fast = Math.abs(d.vehicles.find((q) => q.id === d.current)?.speed ?? 0) > 4.2;
-          this.o.toast({ text: !this.remotes.map.has(id) ? `${nick} vanished from the passenger seat.` : fast ? `${nick} jumped out of the moving car!` : `${nick} got out.`, kind: "info" });
+          this.o.toast({
+            text: !this.remotes.map.has(id) ? `${nick} vanished from the passenger seat.` : fast ? `${nick} jumped out of the moving car!` : `${nick} got out.`,
+            kind: "info",
+          });
         }
     }
     this.passengers = now;
@@ -599,10 +663,14 @@ export class Net {
   /** Snapshot of the local player in wire format. */
   private localWire(s: SimState): WireState {
     const p = s.player;
-    let x = p.x, y = p.y, z = p.z, yaw = p.yaw;
+    let x = p.x,
+      y = p.y,
+      z = p.z,
+      yaw = p.yaw;
     let mode = MODES.indexOf(p.mode as (typeof MODES)[number]);
     if (mode < 0) mode = 0;
-    let veh = 0, vcol = 0;
+    let veh = 0,
+      vcol = 0;
     const d = (s as SimState & { drive?: DriveState }).drive;
     if (d && d.current >= 0) {
       const v = d.vehicles.find((q) => q.id === d.current);
@@ -643,10 +711,25 @@ export class Net {
     if (p.mode === "walk" && p.bench) flags |= F.seated; // (sit) on a bench / chair outdoors (bit 16 is free on foot; old clients ignore it)
     if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
     const b = s.brawl;
-    if (b && (!s.interior || p.mode === "inside")) { // (barfight) swing / down bits indoors too (bits 13-15 don't clash with the indoor ones)
+    if (b && (!s.interior || p.mode === "inside")) {
+      // (barfight) swing / down bits indoors too (bits 13-15 don't clash with the indoor ones)
       if (b.swing) flags |= [F.swingA, F.swingB, F.swingA | F.swingB][SWING_KINDS.indexOf(b.swing.kind)] ?? 0;
       // (fight2) the detailed move / stance code (src/combat/moves.ts moveBits: free bits, old clients ignore them)
-      if (b.downT <= 0) flags |= moveBits(b.swing ? (b.swing.move ? MOVES[b.swing.move].code : 0) : b.dodge ? STANCE.dodge : (b.guard ?? 0) > 0.5 ? STANCE.guard : (b.groggy ?? 0) > 0.55 ? STANCE.groggy : 0, p.mode === "inside");
+      if (b.downT <= 0)
+        flags |= moveBits(
+          b.swing
+            ? b.swing.move
+              ? MOVES[b.swing.move].code
+              : 0
+            : b.dodge
+              ? STANCE.dodge
+              : (b.guard ?? 0) > 0.5
+                ? STANCE.guard
+                : (b.groggy ?? 0) > 0.55
+                  ? STANCE.groggy
+                  : 0,
+          p.mode === "inside",
+        );
       if (b.downT > 0) {
         flags |= F.down;
         if (b.downT < downGetUp(b.downTotal)) flags |= F.gettingUp;
@@ -673,21 +756,32 @@ export class Net {
     flags |= this.lampBits?.() ?? 0; // (loot) headlamp on
     if (!(this.serverFx & FX_LOOT)) flags &= ~(LOOT_EXT_MASK | LAMP_BIT); // (loot) an older server would clamp them into garbage
     // (xc) on XC skis: technique / stroke pace / sink in vcol (protocol.ts xcToWire; free in ski mode)
-    if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc) vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
+    if (XC_ENABLED && p.mode === "ski" && !veh && !interior && s.stats.xcSkis && s.stats.hasSkis && !p.butt && s.xc)
+      vcol = xcToWire(s.xc.tech, s.stats.xcSkis === "skate", s.xc.period, s.xc.sink);
     if (p.mode === "walk" && !veh && !interior) vcol = this.mountBits?.() || vcol; // (ride) on a reindeer (free in walk mode)
     if (CLIMB_ENABLED && (p.mode === "walk" || p.mode === "crashed") && !veh && !interior && !vcol) vcol = climbToWire(p); // (climb) climbing / up on a top (src/player/climbPose.ts CLIMB_TAG) (climb3) or knocked down up there
     if ((p.mode === "walk" || (p.mode === "ski" && p.butt)) && !veh && !interior) vcol = this.sledBits?.() || vcol; // (sled) toboggan / snow tube
     if ((p.mode === "walk" || p.mode === "ski") && !veh && !interior && !vcol) vcol = this.joinBits?.() || 0; // (join) only into an empty vcol: never over XC / reindeer / climb / sled codes
     return [
-      Math.round(x * 100), Math.round(y * 100), Math.round(z * 100), yawToWire(yaw), mode,
+      Math.round(x * 100),
+      Math.round(y * 100),
+      Math.round(z * 100),
+      yawToWire(yaw),
+      mode,
       Math.round(Math.min(300, Math.abs(veh ? (d?.vehicles.find((q) => q.id === d.current)?.speed ?? 0) : rideSpeed >= 0 ? rideSpeed : p.speed)) * 100),
-      Math.round(Math.max(0, Math.min(100, s.stats.intox))), flags, Math.round(Math.max(-1, Math.min(1, p.steer)) * 100), veh, vcol, interior,
+      Math.round(Math.max(0, Math.min(100, s.stats.intox))),
+      flags,
+      Math.round(Math.max(-1, Math.min(1, p.steer)) * 100),
+      veh,
+      vcol,
+      interior,
     ];
   }
 
   update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
     const now = performance.now();
-    if (this.started && this.client.isOnline && !this.holdSend) { // (spawnsel) holdSend
+    if (this.started && this.client.isOnline && !this.holdSend) {
+      // (spawnsel) holdSend
       this.sendT += dt * 1000;
       if (this.sendT >= SEND_MS) {
         this.sendT = Math.min(this.sendT - SEND_MS, SEND_MS); // (mpsync) steady 10 Hz cadence (was reset to 0: ~6-7 frame drift)

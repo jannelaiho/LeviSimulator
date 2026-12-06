@@ -190,7 +190,7 @@ export interface SimState {
   venueLine: string;
   /** Set while walking around inside a building (null/undefined otherwise; old saves lack it). */
   interior?: InteriorState | null;
-  cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number; /** flavour-text cooldown (game min), see quip() */ quip?: number };
+  cooldown: { patrol: number; cold: number; stumbleMsg: number; tired: number /** flavour-text cooldown (game min), see quip() */; quip?: number };
   record: { topSpeed: number; distanceSkied: number; drinks: number; crashes: number };
   /** Vehicles, poliisi, taxis, stolen skis (sim/vehicle.ts; old saves lack it) */
   drive?: import("./driveTypes").DriveState;
@@ -270,14 +270,51 @@ export type ItemId =
   | "pontikka"
   | "flask"
   // (venues) per-establishment menus (src/sim/items.ts, src/sim/venueStyle.ts)
-  | "lohikeitto" | "leipajuusto" | "nieria" | "poropizza" | "burger" | "kebab" | "makkaraperunat" | "atomi" | "makkara"
-  | "korvapuusti" | "munkki" | "mustikkapiirakka" | "pannukakku" | "karjalanpiirakka" | "kaakao" | "patteri"
-  | "ipa" | "stout" | "gt" | "revontuli" | "vodkapatteri" | "wine" | "lakka" | "avec"
-  | "kingcrab" | "muikku" | "loimulohi" | "whitewine" | "ramen" | "sushi" | "gyoza" | "baobun" | "sake"
+  | "lohikeitto"
+  | "leipajuusto"
+  | "nieria"
+  | "poropizza"
+  | "burger"
+  | "kebab"
+  | "makkaraperunat"
+  | "atomi"
+  | "makkara"
+  | "korvapuusti"
+  | "munkki"
+  | "mustikkapiirakka"
+  | "pannukakku"
+  | "karjalanpiirakka"
+  | "kaakao"
+  | "patteri"
+  | "ipa"
+  | "stout"
+  | "gt"
+  | "revontuli"
+  | "vodkapatteri"
+  | "wine"
+  | "lakka"
+  | "avec"
+  | "kingcrab"
+  | "muikku"
+  | "loimulohi"
+  | "whitewine"
+  | "ramen"
+  | "sushi"
+  | "gyoza"
+  | "baobun"
+  | "sake"
   // (xc) cross-country ski rental (sim/xc.ts)
-  | "xcclassic" | "xcskate"
+  | "xcclassic"
+  | "xcskate"
   // (clubs) club signature drinks (sim/clubs.ts, sim/items.ts)
-  | "haalarikalja" | "discopink" | "porsasshot" | "blacktaiga" | "matepakkanen" | "magnum" | "tuolihissi" | "jaalasi";
+  | "haalarikalja"
+  | "discopink"
+  | "porsasshot"
+  | "blacktaiga"
+  | "matepakkanen"
+  | "magnum"
+  | "tuolihissi"
+  | "jaalasi";
 
 export type ActionId = "dance" | "karaoke" | "sleep" | "sauna" | "avanto" | import("./party").PartyAction;
 

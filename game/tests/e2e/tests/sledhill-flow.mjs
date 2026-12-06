@@ -9,16 +9,25 @@ import { openSled } from "../helpers/sledhill.mjs";
 const { browser, page, ev, tp } = await openSled({ empty: false });
 
 // ---- the hill's NPCs flow for a while (1 real s = 1 game minute): runs, spills, no jam in the run-out
-await ev(() => { const L = window.__levi; L.state.time = 11 * 60; L.sled.npc.stats.jamT = 0; });
+await ev(() => {
+  const L = window.__levi;
+  L.state.time = 11 * 60;
+  L.sled.npc.stats.jamT = 0;
+});
 // (sled2) the hill must have its full NPC count before the camera cut (this part never empties it; a part that does
 // restores maxN first). Watched for >= 90 real s (= 90 game minutes, inside 10:00-15:00), counted on stats.trap
-const maxN = await ev(() => { const n = window.__levi.sled.npc; if (window.__maxN !== undefined) n.maxN = window.__maxN; return n.maxN; });
+const maxN = await ev(() => {
+  const n = window.__levi.sled.npc;
+  if (window.__maxN !== undefined) n.maxN = window.__maxN;
+  return n.maxN;
+});
 await tp(700, 700); // away and back: the camera cut fills the hill (as on arrival). (freeze) 400, 400 was only 530 m
 await until(page, () => !window.__levi.sled.npc.list.some((s) => s.on) || null, null, 8000); // from the hill (it empties beyond 650 m)
 await sleep(500);
 await tp(112, -14);
 const n0 = await ev(() => ({ ...window.__levi.sled.npc.stats, at: window.__levi.state.time % 1440, t: performance.now() }));
-let maxJam = 0, maxLoose = 0;
+let maxJam = 0,
+  maxLoose = 0;
 for (let i = 0; i < 18; i++) {
   await sleep(5000);
   const st = await ev(() => ({ jam: window.__levi.sled.npc.stats.jamT, loose: window.__levi.sled.npc.loose.length }));
@@ -26,8 +35,15 @@ for (let i = 0; i < 18; i++) {
   maxLoose = Math.max(maxLoose, st.loose);
 }
 const n1 = await ev(() => ({ ...window.__levi.sled.npc.stats, at: window.__levi.state.time % 1440, t: performance.now() }));
-console.log("npc flow", JSON.stringify(await ev(() => window.__levi.sled.debug().npc)), `maxN ${maxN}, game ${(n0.at / 60).toFixed(2)}h -> ${(n1.at / 60).toFixed(2)}h over ${((n1.t - n0.t) / 1000).toFixed(0)} real s`);
-check(n1.trap - n0.trap >= 5 && n1.t - n0.t >= 90000 && n0.at >= 600 && n1.at <= 900, `NPC sledders keep riding (${n1.trap - n0.trap} through the trap in ${((n1.t - n0.t) / 1000).toFixed(0)} s, ${(n0.at / 60).toFixed(1)}-${(n1.at / 60).toFixed(1)} h; ${n1.runs - n0.runs} runs)`);
+console.log(
+  "npc flow",
+  JSON.stringify(await ev(() => window.__levi.sled.debug().npc)),
+  `maxN ${maxN}, game ${(n0.at / 60).toFixed(2)}h -> ${(n1.at / 60).toFixed(2)}h over ${((n1.t - n0.t) / 1000).toFixed(0)} real s`,
+);
+check(
+  n1.trap - n0.trap >= 5 && n1.t - n0.t >= 90000 && n0.at >= 600 && n1.at <= 900,
+  `NPC sledders keep riding (${n1.trap - n0.trap} through the trap in ${((n1.t - n0.t) / 1000).toFixed(0)} s, ${(n0.at / 60).toFixed(1)}-${(n1.at / 60).toFixed(1)} h; ${n1.runs - n0.runs} runs)`,
+);
 check(maxJam < 12, `no jam in the run-out (longest crowd ${maxJam.toFixed(1)} s)`);
 check(maxLoose < 12, `loose sleds get picked up (max ${maxLoose})`);
 await shot(page, "npc_flow");

@@ -79,23 +79,74 @@ const yawTo = (fromX: number, fromZ: number, toX: number, toZ: number): number =
 // ---- control points (x east, z south). See the header for how they were chosen.
 const BASE: Pt = [-2505, -1612];
 const HUSKY: Pt[] = [
-  [-2533, -1572], [-2545, -1552], [-2562, -1540], [-2574, -1522], [-2560, -1502], [-2572, -1480], [-2596, -1466],
-  [-2604, -1440], [-2590, -1416], [-2596, -1390], [-2580, -1362], [-2552, -1338], [-2520, -1334], [-2496, -1350],
-  [-2490, -1380], [-2506, -1404], [-2498, -1432], [-2480, -1452], [-2488, -1480], [-2506, -1500], [-2498, -1526],
-  [-2484, -1548], [-2492, -1572], [-2506, -1590], [-2522, -1589],
+  [-2533, -1572],
+  [-2545, -1552],
+  [-2562, -1540],
+  [-2574, -1522],
+  [-2560, -1502],
+  [-2572, -1480],
+  [-2596, -1466],
+  [-2604, -1440],
+  [-2590, -1416],
+  [-2596, -1390],
+  [-2580, -1362],
+  [-2552, -1338],
+  [-2520, -1334],
+  [-2496, -1350],
+  [-2490, -1380],
+  [-2506, -1404],
+  [-2498, -1432],
+  [-2480, -1452],
+  [-2488, -1480],
+  [-2506, -1500],
+  [-2498, -1526],
+  [-2484, -1548],
+  [-2492, -1572],
+  [-2506, -1590],
+  [-2522, -1589],
 ];
 const SLEIGH: Pt[] = [
-  [-2538, -1622], [-2566, -1640], [-2594, -1630], [-2604, -1600], [-2586, -1578], [-2556, -1586], [-2536, -1602],
+  [-2538, -1622],
+  [-2566, -1640],
+  [-2594, -1630],
+  [-2604, -1600],
+  [-2586, -1578],
+  [-2556, -1586],
+  [-2536, -1602],
 ];
 const SAFARI: Pt[] = [
-  [-2470, -1650], [-2512, -1676], [-2570, -1676], [-2618, -1644], [-2636, -1584], [-2634, -1512], [-2624, -1442],
-  [-2606, -1374], [-2574, -1318], [-2522, -1286], [-2468, -1272], [-2426, -1252], [-2394, -1255], [-2386, -1284],
-  [-2410, -1318], [-2440, -1366], [-2456, -1430], [-2459, -1500], [-2456, -1570], [-2458, -1622],
+  [-2470, -1650],
+  [-2512, -1676],
+  [-2570, -1676],
+  [-2618, -1644],
+  [-2636, -1584],
+  [-2634, -1512],
+  [-2624, -1442],
+  [-2606, -1374],
+  [-2574, -1318],
+  [-2522, -1286],
+  [-2468, -1272],
+  [-2426, -1252],
+  [-2394, -1255],
+  [-2386, -1284],
+  [-2410, -1318],
+  [-2440, -1366],
+  [-2456, -1430],
+  [-2459, -1500],
+  [-2456, -1570],
+  [-2458, -1622],
 ];
 /** index of the SAFARI control point where the convoy stops for the break */
 const SAFARI_STOP = 12;
 const AURORA: Pt[] = [
-  [-2452, -1628], [-2456, -1570], [-2459, -1500], [-2456, -1430], [-2440, -1366], [-2410, -1318], [-2390, -1284], [-2386, -1262],
+  [-2452, -1628],
+  [-2456, -1570],
+  [-2459, -1500],
+  [-2456, -1430],
+  [-2440, -1366],
+  [-2410, -1318],
+  [-2390, -1284],
+  [-2386, -1262],
 ];
 
 const PR: Probe = { px: 0, pz: 0, clr: 0, cat: -1, id: -1 };
@@ -108,11 +159,15 @@ function route(obs: Obstacles, ctrl: Pt[], closed: boolean, hw: number): TPath {
     let moved = 0;
     const act = new Uint8Array(n);
     for (let i = 0; i < n; i++) {
-      const a = closed ? (i - 1 + n) % n : Math.max(0, i - 1), b = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
-      const tx = pts[b][0] - pts[a][0], tz = pts[b][1] - pts[a][1], tl = Math.hypot(tx, tz) || 1;
+      const a = closed ? (i - 1 + n) % n : Math.max(0, i - 1),
+        b = closed ? (i + 1) % n : Math.min(n - 1, i + 1);
+      const tx = pts[b][0] - pts[a][0],
+        tz = pts[b][1] - pts[a][1],
+        tl = Math.hypot(tx, tz) || 1;
       obs.probe(pts[i][0], pts[i][1], hw, tx / tl, tz / tl, 4, PR);
       if (PR.px || PR.pz) {
-        const pl = Math.hypot(PR.px, PR.pz), k = Math.min(pl, 2) / pl;
+        const pl = Math.hypot(PR.px, PR.pz),
+          k = Math.min(pl, 2) / pl;
         pts[i][0] += PR.px * 0.7 * k;
         pts[i][1] += PR.pz * 0.7 * k;
         moved++;
@@ -126,7 +181,8 @@ function route(obs: Obstacles, ctrl: Pt[], closed: boolean, hw: number): TPath {
     for (let pass = 0; pass < 2; pass++)
       for (let i = 0; i < n; i++) {
         if (!act[i] || (!closed && (i === 0 || i === n - 1))) continue;
-        const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n];
+        const a = pts[(i - 1 + n) % n],
+          b = pts[(i + 1) % n];
         pts[i][0] += 0.3 * (a[0] + b[0] - 2 * pts[i][0]);
         pts[i][1] += 0.3 * (a[1] + b[1] - 2 * pts[i][1]);
       }
@@ -181,8 +237,11 @@ export function tourSites(f: WorldFeatures): TourSites {
   clear.push(fire[0], fire[1], 11, spot.x, spot.z, 9, entrance.x, entrance.z, 8, start.x, start.z, 7, BASE[0], BASE[1], 14);
 
   const lamps: Pt[] = [
-    [entrance.x + 2.5, entrance.z + 3], [yard.x - 4, yard.z + 6], [-2534.5, -1618.5],
-    [kota.x - Math.sin(kota.yaw) * 3.6 + 1.8, kota.z - Math.cos(kota.yaw) * 3.6 + 1.2], [shed.x - 7, shed.z + 2.5],
+    [entrance.x + 2.5, entrance.z + 3],
+    [yard.x - 4, yard.z + 6],
+    [-2534.5, -1618.5],
+    [kota.x - Math.sin(kota.yaw) * 3.6 + 1.8, kota.z - Math.cos(kota.yaw) * 3.6 + 1.2],
+    [shed.x - 7, shed.z + 2.5],
   ];
   for (const l of lamps) clear.push(l[0], l[1], 2.5);
   const sites: TourSites = {
@@ -254,7 +313,8 @@ export interface TourAudit {
 export function auditTourSites(f: WorldFeatures, heightAt: (x: number, z: number) => number): TourAudit[] {
   const t = tourSites(f);
   const obs = new Obstacles(f);
-  const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 }, Q: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
+  const P: PathPt = { x: 0, z: 0, tx: 1, tz: 0 },
+    Q: PathPt = { x: 0, z: 0, tx: 1, tz: 0 };
   const one = (name: string, p: TPath, hw: number): TourAudit => {
     const a: TourAudit = { name, len: p.len, solid: 0, lake: 0, road: 0, edge: 0, maxGrade: 0, minRadius: Infinity };
     for (let s = 0; s < p.len; s += 1) {
@@ -274,5 +334,10 @@ export function auditTourSites(f: WorldFeatures, heightAt: (x: number, z: number
     }
     return a;
   };
-  return [one("husky", t.husky.loop, t.husky.hw), one("sleigh", t.reindeer.loop, t.reindeer.hw), one("safari", t.safari.loop, t.safari.hw), one("aurora", t.aurora.route, t.safari.hw)];
+  return [
+    one("husky", t.husky.loop, t.husky.hw),
+    one("sleigh", t.reindeer.loop, t.reindeer.hw),
+    one("safari", t.safari.loop, t.safari.hw),
+    one("aurora", t.aurora.route, t.safari.hw),
+  ];
 }

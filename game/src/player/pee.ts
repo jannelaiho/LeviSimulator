@@ -70,9 +70,24 @@ const CONTEST_R = 9;
 /** (pee) fresh yellow snow steams this long (s) */
 const WARM_S = 40;
 
-const WITNESS_LINES = ["Hyi!", "Ei täällä! (Not here!)", "Siis oikeesti? (Seriously?)", "No voi pyhä sylvi.", "Älä syö keltaista lunta. (Don't eat yellow snow.)", "Kuvaanks mä tän? (Should I film this?)", "Tsemppiä. (Hang in there.)", "Turisti…"];
+const WITNESS_LINES = [
+  "Hyi!",
+  "Ei täällä! (Not here!)",
+  "Siis oikeesti? (Seriously?)",
+  "No voi pyhä sylvi.",
+  "Älä syö keltaista lunta. (Don't eat yellow snow.)",
+  "Kuvaanks mä tän? (Should I film this?)",
+  "Tsemppiä. (Hang in there.)",
+  "Turisti…",
+];
 const POLICE_LINES = ["Hei! Järjestyslaki!", "Poliisi. Lopeta tuo. (Stop that.)", "No niin. Henkkarit. (ID, please.)"];
-const BURST_LINES = ["Vessa on tuolla. (The loo's over there.)", "Pissahätä? (Need to pee?)", "Pidätä, pidätä! (Hold it, hold it!)", "Ei se siitä naurata. (Not funny, is it.)", "Kohta tulee… (Any second now…)"];
+const BURST_LINES = [
+  "Vessa on tuolla. (The loo's over there.)",
+  "Pissahätä? (Need to pee?)",
+  "Pidätä, pidätä! (Hold it, hold it!)",
+  "Ei se siitä naurata. (Not funny, is it.)",
+  "Kohta tulee… (Any second now…)",
+];
 
 function blobTexture(): THREE.Texture {
   const c = document.createElement("canvas");
@@ -194,8 +209,15 @@ export class PeeGlue {
     this.group.name = "pee";
     o.scene.add(this.group);
     this.patchMat = new THREE.MeshLambertMaterial({
-      map: blobTexture(), color: 0xf2d455, emissive: 0x3a3006, transparent: true, opacity: 0.85, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+      map: blobTexture(),
+      color: 0xf2d455,
+      emissive: 0x3a3006,
+      transparent: true,
+      opacity: 0.85,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
     });
     const smap = steamTexture();
     for (let i = 0; i < STEAM; i++) {
@@ -207,8 +229,14 @@ export class PeeGlue {
 
     // (pee) snow-writing marks: one instanced mesh, per-mark alpha attribute for the fade
     const dotMat = new THREE.MeshLambertMaterial({
-      map: this.patchMat.map, color: 0xf2cc2c, emissive: 0x5c4700, transparent: true, depthWrite: false,
-      polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5,
+      map: this.patchMat.map,
+      color: 0xf2cc2c,
+      emissive: 0x5c4700,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
     });
     dotMat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader
@@ -263,7 +291,10 @@ export class PeeGlue {
       return null;
     };
     o.wheels?.emoteExtras.push({
-      slot: (s) => (s.player.pee && !s.interior ? { icon: "💦", label: "Zip up" } : { icon: "💦", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") }),
+      slot: (s) =>
+        s.player.pee && !s.interior
+          ? { icon: "💦", label: "Zip up" }
+          : { icon: "💦", label: "Pee", sub: why(s) ?? (bladderOf(s) >= PEE_URGENT ? "urgently" : "write your name") },
       run: () => {
         const s = o.getState();
         if (s.player.pee && !s.interior) {
@@ -278,7 +309,7 @@ export class PeeGlue {
 
     // wire: other players see the pose (wheels.ts owns emoteBits; chain it)
     const prev = o.net.emoteBits;
-    o.net.emoteBits = () => (o.getState().player.pee && !o.getState().interior ? emoteToBits(PEE_EMOTE) : prev?.() ?? 0);
+    o.net.emoteBits = () => (o.getState().player.pee && !o.getState().interior ? emoteToBits(PEE_EMOTE) : (prev?.() ?? 0));
 
     // (pee) strokes + contest results from other players (quest relay, qid "pee"); the rest goes on
     const prevQ = o.net.onQuest;
@@ -304,7 +335,8 @@ export class PeeGlue {
     if (o.interiors) {
       const life = o.interiors.lifeView;
       const prevP = life.pFight;
-      let lx = NaN, lz = NaN;
+      let lx = NaN,
+        lz = NaN;
       life.pFight = (pose, d, t, look) => {
         const snap = prevP ? prevP(pose, d, t, look) : false;
         const s = o.getState();
@@ -340,7 +372,7 @@ export class PeeGlue {
     if (!(dt > 0)) return;
     // local
     const p = s.player;
-    const act = !s.interior && p.mode === "walk" ? p.pee ?? null : null;
+    const act = !s.interior && p.mode === "walk" ? (p.pee ?? null) : null;
     if (act) {
       const [ax, az] = this.aimWorld(p.x, p.z, p.yaw, act);
       this.going(p.x, p.z, p.yaw, act.t, dt, act !== this.lastAct, () => (this.lastAct = act), 0, ax, az);
@@ -419,9 +451,12 @@ export class PeeGlue {
 
   /** (pee) aim point in the world for the local act (sim frame: ax right, az forward) */
   private aimWorld(x: number, z: number, yaw: number, a: PeeAct): [number, number] {
-    const az = a.az ?? 0.55, ax = a.ax ?? 0;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const az = a.az ?? 0.55,
+      ax = a.ax ?? 0;
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
+    const rx = Math.cos(yaw),
+      rz = -Math.sin(yaw);
     return [x + fx * az + rx * ax, z + fz * az + rz * ax];
   }
 
@@ -504,7 +539,9 @@ export class PeeGlue {
       st.line.visible = false;
       return;
     }
-    const sx = x - Math.sin(yaw) * 0.16, sz = z - Math.cos(yaw) * 0.16, sy = base + 0.86;
+    const sx = x - Math.sin(yaw) * 0.16,
+      sz = z - Math.cos(yaw) * 0.16,
+      sy = base + 0.86;
     const d = Math.hypot(gx - sx, gz - sz);
     const lift = 0.05 + 0.12 * d;
     const wob = Math.sin(performance.now() / 90) * 0.006;
@@ -606,7 +643,8 @@ export class PeeGlue {
       pts.length = 0;
       return;
     }
-    const ox = Math.round(x * 100), oz = Math.round(z * 100);
+    const ox = Math.round(x * 100),
+      oz = Math.round(z * 100);
     const strs: string[] = [];
     let cur = "";
     // too many points: thin them out evenly (keeps the shape)
@@ -637,13 +675,20 @@ export class PeeGlue {
     const reach = Math.round((a.reach ?? 0) * 100);
     if (reach <= 0) return;
     this.myDone = { id: 0, nick: "", x: p.x, z: p.z, reach: reach / 100, t: performance.now() };
-    if (this.o.net.selfId) this.o.net.sendQuest("done", PEE_QID, [Math.round(p.x * 100), Math.round(p.z * 100), Math.min(300, reach), Math.min(100_000, Math.round((a.drawn ?? 0) * 100))]);
+    if (this.o.net.selfId)
+      this.o.net.sendQuest("done", PEE_QID, [
+        Math.round(p.x * 100),
+        Math.round(p.z * 100),
+        Math.min(300, reach),
+        Math.min(100_000, Math.round((a.drawn ?? 0) * 100)),
+      ]);
     for (const d of this.dones) this.contest(d);
   }
 
   private receive(id: number, nick: string, op: string, data: unknown[]): void {
     if (id === this.o.net.selfId) return;
-    const x = Number(data[0]) / 100, z = Number(data[1]) / 100;
+    const x = Number(data[0]) / 100,
+      z = Number(data[1]) / 100;
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
     if (op === "mark") {
       const st = this.stream(id);
@@ -651,7 +696,7 @@ export class PeeGlue {
       for (let i = 2; i < data.length; i++) if (typeof data[i] === "string") peeDecode(data[i] as string, rel);
       if (st.q.length > 400) st.q.splice(0, st.q.length - 400);
       for (let i = 0; i < rel.length; i += 2) st.q.push(x + rel[i], z + rel[i + 1]);
-      st.rate = Math.max(10, (st.q.length / 2) / SEND_EVERY);
+      st.rate = Math.max(10, st.q.length / 2 / SEND_EVERY);
       st.seen = performance.now();
     } else if (op === "done") {
       const reach = Number(data[2]) / 100;
@@ -673,7 +718,8 @@ export class PeeGlue {
     st.acc += dt * st.rate;
     while (st.acc >= 1 && st.q.length >= 2) {
       st.acc -= 1;
-      const gx = st.q.shift()!, gz = st.q.shift()!;
+      const gx = st.q.shift()!,
+        gz = st.q.shift()!;
       st.rx = gx;
       st.rz = gz;
       this.trail(st, gx, gz, 0.02, false);
@@ -733,7 +779,9 @@ export class PeeGlue {
     }
     this.nextIcicle++;
     // on the post's surface, facing whoever made it, at knee height
-    const dx = fromX - x, dz = fromZ - z, d = Math.hypot(dx, dz) || 1;
+    const dx = fromX - x,
+      dz = fromZ - z,
+      d = Math.hypot(dx, dz) || 1;
     ic.m.position.set(x + (dx / d) * (r + 0.02), y + 0.42, z + (dz / d) * (r + 0.02));
     ic.m.visible = true;
     ic.age = 0;
@@ -772,7 +820,11 @@ export class PeeGlue {
     if (!best) return;
     const lines = best.cop ? POLICE_LINES : WITNESS_LINES;
     const b = best.b;
-    window.setTimeout(() => this.o.npcs.bubbles.say(lines[Math.floor(Math.random() * lines.length)], new THREE.Vector3(b.x, b.y + b.h + 0.3, b.z), { small: true, seconds: 2.8 }), 700);
+    window.setTimeout(
+      () =>
+        this.o.npcs.bubbles.say(lines[Math.floor(Math.random() * lines.length)], new THREE.Vector3(b.x, b.y + b.h + 0.3, b.z), { small: true, seconds: 2.8 }),
+      700,
+    );
   }
 
   /** bursting: now and then someone nearby comments */
@@ -789,6 +841,10 @@ export class PeeGlue {
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) (bd = d), (best = b);
     }
-    if (best) this.o.npcs.bubbles.say(BURST_LINES[Math.floor(Math.random() * BURST_LINES.length)], new THREE.Vector3(best.x, best.y + best.h + 0.3, best.z), { small: true, seconds: 2.6 });
+    if (best)
+      this.o.npcs.bubbles.say(BURST_LINES[Math.floor(Math.random() * BURST_LINES.length)], new THREE.Vector3(best.x, best.y + best.h + 0.3, best.z), {
+        small: true,
+        seconds: 2.6,
+      });
   }
 }

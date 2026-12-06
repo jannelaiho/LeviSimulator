@@ -59,7 +59,26 @@ export const seedT = (h: Happening) => h.start + (h.wofs ?? 0);
 export const seedDay = (h: Happening) => Math.floor(seedT(h) / 1440) + 1;
 
 const SEED = 0x1e71;
-const KINDS: HappeningKind[] = ["torch", "fireworks", "aurora", "reindeer", "slalom", "foam", "live", "sculpture", "sauna", "bus", "polttarit", "storm", "santa", "celeb", "bigair", "karaoke", "derby", "snowfight"]; // (snowball) append only: the index salts r()
+const KINDS: HappeningKind[] = [
+  "torch",
+  "fireworks",
+  "aurora",
+  "reindeer",
+  "slalom",
+  "foam",
+  "live",
+  "sculpture",
+  "sauna",
+  "bus",
+  "polttarit",
+  "storm",
+  "santa",
+  "celeb",
+  "bigair",
+  "karaoke",
+  "derby",
+  "snowfight",
+]; // (snowball) append only: the index salts r()
 const r = (day: number, kind: HappeningKind, salt = 0) => hash01(day * 7919 + SEED, KINDS.indexOf(kind) * 131 + salt, SEED);
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -68,8 +87,8 @@ export const weekday = (day: number) => (4 + day - 1) % 7;
 export const weekdayName = (day: number) => WEEKDAYS[weekday(day)];
 
 export const CELEBS = [
-  { name: "Teemu \"Turbo\" Sorakuja", what: "three-time Lapland rally champion" },
-  { name: "Jarkko \"Lentäjä\" Hyppönen", what: "ski-jump legend (longest jump: 2019, into a hot tub)" },
+  { name: 'Teemu "Turbo" Sorakuja', what: "three-time Lapland rally champion" },
+  { name: 'Jarkko "Lentäjä" Hyppönen', what: "ski-jump legend (longest jump: 2019, into a hot tub)" },
   { name: "Minna Mäkiraketti", what: "Olympic moguls silver medallist & reality-TV sauna judge" },
 ] as const;
 export const celebOf = (day: number) => CELEBS[Math.floor(r(day, "celeb", 9) * CELEBS.length) % CELEBS.length];
@@ -94,8 +113,22 @@ export function dayPlan(day: number, P: Places): Happening[] {
   const out: Happening[] = [];
   const wd = weekday(day);
   const add = (kind: HappeningKind, icon: string, title: string, place: string, blurb: string, at: Pt, h0: number, h1: number, lead = 45, surprise = false) => {
-    const start = D + Math.round(h0 * 60), end = D + Math.round(h1 * 60);
-    out.push({ id: `${day}:${kind}:${out.filter((e) => e.kind === kind).length}`, kind, icon, title, place, blurb, x: at[0], z: at[1], start, end, announce: surprise ? -1 : start - lead, surprise });
+    const start = D + Math.round(h0 * 60),
+      end = D + Math.round(h1 * 60);
+    out.push({
+      id: `${day}:${kind}:${out.filter((e) => e.kind === kind).length}`,
+      kind,
+      icon,
+      title,
+      place,
+      blurb,
+      x: at[0],
+      z: at[1],
+      start,
+      end,
+      announce: surprise ? -1 : start - lead,
+      surprise,
+    });
   };
   const storm = eventOfDay(day, season().id) || eventOfDay(day - 1, season().id)?.kind === "blizzard" ? null : stormOf(day); // (wx) no extra whiteout on a weather-event day / its powder morning
   if (storm) add("storm", "🌨️", "Whiteout warning", "on the whole fell", "lifts on hold, visibility: your own nose", P.square, storm[0] / 60, storm[1] / 60, 60);
@@ -105,18 +138,51 @@ export function dayPlan(day: number, P: Places): Happening[] {
   // off at one every couple of seconds, so the happening lasts 1 h 45 (was 36 min: the whole thing ran at 60 x speed)
   const wxe = eventOfDay(day, season().id); // (wx) a blizzard makes the tour bus 45 min late (the same for everyone)
   const late = (h: number) => (wxe?.kind === "blizzard" && D + h * 60 >= wxe.start - 60 && D + h * 60 < wxe.end ? 0.75 : 0);
-  const bus = (h: number, salt: number) => add("bus", "🚌", "Tour bus from Kittilä airport", "on the village main road", late(h) ? "running 45 min late (blizzard on the airport road)" : "brace for suitcases", P.bus.path.at(P.bus.stop) as unknown as Pt, h + late(h) + Math.floor(r(day, "bus", salt) * 3) * 0.25, h + late(h) + 1.75 + Math.floor(r(day, "bus", salt) * 3) * 0.25, 30);
+  const bus = (h: number, salt: number) =>
+    add(
+      "bus",
+      "🚌",
+      "Tour bus from Kittilä airport",
+      "on the village main road",
+      late(h) ? "running 45 min late (blizzard on the airport road)" : "brace for suitcases",
+      P.bus.path.at(P.bus.stop) as unknown as Pt,
+      h + late(h) + Math.floor(r(day, "bus", salt) * 3) * 0.25,
+      h + late(h) + 1.75 + Math.floor(r(day, "bus", salt) * 3) * 0.25,
+      30,
+    );
   bus(11.25, 1);
   bus(16.75, 2);
 
   if (day === 1 || r(day, "sculpture") < 0.55)
     add("sculpture", "☃️", "Snow sculpture contest", "at the village square", "carving all day, vote 16:00–17:00 (E)", P.sculptures[0] ?? P.square, 10, 17, 30);
-  add("derby", "🛷", "Reindeer sled derby", `on the ice of ${P.derby.name}`, "drive a reindeer yourself! Sign up at the herders' tent (E), a new heat every couple of minutes", P.derby.tent, 10.5, 12, 45);
-  add("snowfight", "❄️", "Lumisota: snowball fight", "at the village square", "Red vs Blue, forts and flags; walk up and join (E), locals fill the teams", P.square, 12.5, 17, 30); // (snowball) matches back to back (src/snowball)
+  add(
+    "derby",
+    "🛷",
+    "Reindeer sled derby",
+    `on the ice of ${P.derby.name}`,
+    "drive a reindeer yourself! Sign up at the herders' tent (E), a new heat every couple of minutes",
+    P.derby.tent,
+    10.5,
+    12,
+    45,
+  );
+  add(
+    "snowfight",
+    "❄️",
+    "Lumisota: snowball fight",
+    "at the village square",
+    "Red vs Blue, forts and flags; walk up and join (E), locals fill the teams",
+    P.square,
+    12.5,
+    17,
+    30,
+  ); // (snowball) matches back to back (src/snowball)
   add("santa", "🎅", "Joulupukki visits", "at the village square", "kids queue, adults get judged", P.santa, 12, 13.5, 40);
-  { // (season) Christmas: Joulupukki's evening round in December (advent + Christmas weeks), twice in the densest weeks
+  {
+    // (season) Christmas: Joulupukki's evening round in December (advent + Christmas weeks), twice in the densest weeks
     const xm = season().xmas;
-    if (xm >= 0.75) add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
+    if (xm >= 0.75)
+      add("santa", "🎅", "Joulupukki's evening round", "at the village square", "elves with gifts, the naughty list is out", P.santa, 17, 18.25, 40);
     if (xm >= 1) add("santa", "🎅", "Joulupukki's late round", "at the village square", "one more lap before the sleigh goes home", P.santa, 20, 21, 30);
   }
   add("slalom", "⛷️", "Slalom race", `on ${P.slalom.name}`, "register at the race office (E), €150 for the winner", P.slalom.office, 13, 15, 45);
@@ -127,16 +193,38 @@ export function dayPlan(day: number, P: Places): Happening[] {
   add("bigair", "🎿", "Big Air contest", `on ${P.kicker.name}`, "register at the judges' table (E), best jump wins €200", P.kicker.table, 15.5, 17, 45);
   if (P.foam) add("foam", "🫧", "Foam party & ski-boot disco", `at ${P.foam.name}`, "foam cannons at the door, boots on", doorFront(P.foam, 5), 16, 17.5, 40);
   add("torch", "🔥", "Torchlight descent", `on the ${P.torch.name}`, "free glögi at the bottom!", P.torch.base, 18, 20, 50);
-  if (P.karaoke) add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E), the crowd is the jury", P.karaoke.door, 19, 22.5, 40);
+  if (P.karaoke)
+    add("karaoke", "🎤", "Après-ski karaoke night", `at ${P.karaoke.name}`, "sign up on stage (E), the crowd is the jury", P.karaoke.door, 19, 22.5, 40);
   if (P.arena) add("live", "🎸", `Live tonight at ${P.arena.name}`, `at ${P.arena.name}`, "doors 21:00, queue starts early", doorFront(P.arena, 4), 21, 26, 60);
   if (wd === 4 || wd === 5 || r(day, "polttarit") < 0.35)
     add("polttarit", "👰", "Polttarit on the loose", "around the village bars", "a bachelor party in costumes; they have dares (E)", P.barRoute[0], 20, 25, 30);
   if (day === 1 || wd === 4 || wd === 5)
-    add("fireworks", "🎆", day === 1 ? "Welcome fireworks" : "Fireworks over Sirkka", "above the village square", "best seen from the square", P.square, 22, 22.75, 60);
+    add(
+      "fireworks",
+      "🎆",
+      day === 1 ? "Welcome fireworks" : "Fireworks over Sirkka",
+      "above the village square",
+      "best seen from the square",
+      P.square,
+      22,
+      22.75,
+      60,
+    );
   // surprises
   const ch = 13 + Math.floor(r(day, "celeb") * 7 * 4) / 4;
   const c = celebOf(day);
-  add("celeb", "🤳", `Celebrity sighting: ${c.name}`, "in the village", "get a selfie (E)!", P.barRoute[Math.floor(r(day, "celeb", 3) * P.barRoute.length) % P.barRoute.length], ch, ch + 0.9, 0, true);
+  add(
+    "celeb",
+    "🤳",
+    `Celebrity sighting: ${c.name}`,
+    "in the village",
+    "get a selfie (E)!",
+    P.barRoute[Math.floor(r(day, "celeb", 3) * P.barRoute.length) % P.barRoute.length],
+    ch,
+    ch + 0.9,
+    0,
+    true,
+  );
   if (r(day, "aurora") < 0.6 || day === 1) {
     let a0 = 19.5 + Math.floor(r(day, "aurora", 1) * 10) * 0.25;
     if (day === 1) a0 = 20.5;
@@ -149,7 +237,9 @@ export function dayPlan(day: number, P: Places): Happening[] {
 
 /** Aurora forecast line for the panel (honest-ish: it predicts tonight's surprise). */
 export function auroraForecast(plan: Happening[]): string {
-  return plan.some((h) => h.kind === "aurora") ? "Aurora forecast: KP 5 — good chance after dark, look north" : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";
+  return plan.some((h) => h.kind === "aurora")
+    ? "Aurora forecast: KP 5 — good chance after dark, look north"
+    : "Aurora forecast: KP 1 — cloudy with a chance of disappointment";
 }
 
 /** Who wins the reindeer race (deterministic per event). Underdogs win more than they should. */
@@ -168,7 +258,9 @@ export function sculptureWinner(h: Happening, n: number): number {
 export function slalomField(h: Happening, length: number): { name: string; t: number }[] {
   const names = ["Aatu Pujottelija", "Heidi Keppi", "Sven Svängen", "Moonika Mutka", "Kalle Kumpare", "Ski school Kevin"];
   const base = length / 10.5;
-  return names.map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(seedT(h), i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 })).sort((a, b) => a.t - b.t);
+  return names
+    .map((name, i) => ({ name, t: Math.round(base * (0.98 + hash01(seedT(h), i, 5) * 0.4 + (i === 5 ? 0.5 : 0)) * 100) / 100 }))
+    .sort((a, b) => a.t - b.t);
 }
 
 // ------------------------------------------------------------------ big air / karaoke / derby fields
@@ -176,7 +268,7 @@ export function slalomField(h: Happening, length: number): { name: string; t: nu
 /** NPC big-air jumpers for this event: name, trick and the judges' total (out of 30). */
 export function bigairField(h: Happening): { name: string; trick: string; score: number; spin: number }[] {
   const riders = [
-    { name: "Eetu \"Pipo\" Lumilauta", trick: "Back cork 720", spin: 4 },
+    { name: 'Eetu "Pipo" Lumilauta', trick: "Back cork 720", spin: 4 },
     { name: "Venla Volttinen", trick: "Frontflip", spin: 0 },
     { name: "Kalle Kumpare", trick: "360 (mostly)", spin: 2 },
     { name: "Snowpark Sami", trick: "Backflip", spin: 0 },
@@ -192,7 +284,11 @@ export function bigairField(h: Happening): { name: string; trick: string; score:
 export function karaokeField(h: Happening): { name: string; song: string; score: number }[] {
   const who = ["Tiina from accounting", "Three Swedes as one", "Seppo (sober, allegedly)", "Hen party from Oulu"];
   return who
-    .map((name, i) => ({ name, song: SONGS[(i * 3 + Math.floor(hash01(seedT(h), 60 + i, SEED) * SONGS.length)) % SONGS.length].title, score: Math.round(420 + hash01(seedT(h), 70 + i, SEED) * 430) }))
+    .map((name, i) => ({
+      name,
+      song: SONGS[(i * 3 + Math.floor(hash01(seedT(h), 60 + i, SEED) * SONGS.length)) % SONGS.length].title,
+      score: Math.round(420 + hash01(seedT(h), 70 + i, SEED) * 430),
+    }))
     .sort((a, b) => b.score - a.score);
 }
 
@@ -209,10 +305,58 @@ export interface Song {
 
 /** Parody Finnish schlager: invented songs, invented artists. */
 export const SONGS: Song[] = [
-  { title: "Lumihanki, rakkauteni (Snowdrift, My Love)", by: "Kari Karvalakki", bpm: 112, key: 0, lyrics: ["Oh lumihanki, you're so cold and white", "I fell in you at half past midnight", "My ski is gone, my heart is too", "Lumihanki, I'm stuck in you!"] },
-  { title: "Hiihtohissin hidas valssi (Slow Waltz of the T-Bar)", by: "Orkesteri Pakkasyö", bpm: 100, key: 5, lyrics: ["Between my knees the T-bar goes", "Up the fell where the north wind blows", "You on the left and me on the right", "Hold me close, don't let go tonight"] },
-  { title: "Kossu ja kyyneleet (Kossu & Tears)", by: "Tauno Tähtisumu", bpm: 120, key: 3, minor: true, lyrics: ["One more kossu, one more tear", "The bartender says: not in here", "I sing to the moon, the moon says no", "Kossu, kossu, where did you go"] },
-  { title: "Poro-rakkaus (Reindeer Romance)", by: "Sirkan Sydämet", bpm: 128, key: 7, lyrics: ["I saw your antlers across the bar", "You didn't need a ski or a car", "We danced till the herder came at four", "Poro, poro, I love you more!"] },
-  { title: "Pipo pois, sydän auki (Hat Off, Heart Open)", by: "Marja-Liisa ja Möhkäleet", bpm: 116, key: 2, lyrics: ["Take off your pipo, let me see", "The helmet hair you hide from me", "The sauna's hot, the night is long", "Pipo pois and sing this song!"] },
-  { title: "Mökkiyön tango (Cabin Night Tango)", by: "Reijo Revontuli", bpm: 104, key: 9, minor: true, lyrics: ["The cabin creaks, the fire is low", "Outside it's minus thirty-two below", "We tango slowly round the stove", "Mökkiyö, my frozen love"] },
+  {
+    title: "Lumihanki, rakkauteni (Snowdrift, My Love)",
+    by: "Kari Karvalakki",
+    bpm: 112,
+    key: 0,
+    lyrics: [
+      "Oh lumihanki, you're so cold and white",
+      "I fell in you at half past midnight",
+      "My ski is gone, my heart is too",
+      "Lumihanki, I'm stuck in you!",
+    ],
+  },
+  {
+    title: "Hiihtohissin hidas valssi (Slow Waltz of the T-Bar)",
+    by: "Orkesteri Pakkasyö",
+    bpm: 100,
+    key: 5,
+    lyrics: [
+      "Between my knees the T-bar goes",
+      "Up the fell where the north wind blows",
+      "You on the left and me on the right",
+      "Hold me close, don't let go tonight",
+    ],
+  },
+  {
+    title: "Kossu ja kyyneleet (Kossu & Tears)",
+    by: "Tauno Tähtisumu",
+    bpm: 120,
+    key: 3,
+    minor: true,
+    lyrics: ["One more kossu, one more tear", "The bartender says: not in here", "I sing to the moon, the moon says no", "Kossu, kossu, where did you go"],
+  },
+  {
+    title: "Poro-rakkaus (Reindeer Romance)",
+    by: "Sirkan Sydämet",
+    bpm: 128,
+    key: 7,
+    lyrics: ["I saw your antlers across the bar", "You didn't need a ski or a car", "We danced till the herder came at four", "Poro, poro, I love you more!"],
+  },
+  {
+    title: "Pipo pois, sydän auki (Hat Off, Heart Open)",
+    by: "Marja-Liisa ja Möhkäleet",
+    bpm: 116,
+    key: 2,
+    lyrics: ["Take off your pipo, let me see", "The helmet hair you hide from me", "The sauna's hot, the night is long", "Pipo pois and sing this song!"],
+  },
+  {
+    title: "Mökkiyön tango (Cabin Night Tango)",
+    by: "Reijo Revontuli",
+    bpm: 104,
+    key: 9,
+    minor: true,
+    lyrics: ["The cabin creaks, the fire is low", "Outside it's minus thirty-two below", "We tango slowly round the stove", "Mökkiyö, my frozen love"],
+  },
 ];

@@ -112,7 +112,7 @@ const hhmm = (m: number) => {
 /** Baseline temperature (°C) for a world minute when no event is on: −6 .. −18, coldest before dawn. */
 export function baseTemp(now: number, season: SeasonId | null): number {
   const day = Math.floor(now / 1440) + 1;
-  const h = ((now % 1440) + 1440) % 1440 / 60;
+  const h = (((now % 1440) + 1440) % 1440) / 60;
   const dayMean = -8 - hash01(day, 9, SALT) * 9;
   const diurnal = Math.cos(((h - 14) / 24) * Math.PI * 2) * 2.5;
   const shift = season === "spring" ? 10 : season === "vappu" ? 12 : season === "skiweek" ? 3 : season === "early" ? 4 : 0;
@@ -134,6 +134,15 @@ export function forecastLine(day: number, season: SeasonId | null): string {
   if (ev?.kind === "bluebird") return `Bluebird day: sun ${hhmm(ev.start)}–${hhmm(ev.end)}, ${t}, bring sunglasses`;
   if (prev?.kind === "blizzard") return `Fresh powder morning, calm, ${t}`;
   const r = hash01(day, 11, SALT);
-  const sky = season === "spring" || season === "vappu" ? (r < 0.5 ? "sunny spells, slush after lunch" : "bright, icy morning") : r < 0.35 ? "light snow" : r < 0.7 ? "cloudy" : "clear spells";
+  const sky =
+    season === "spring" || season === "vappu"
+      ? r < 0.5
+        ? "sunny spells, slush after lunch"
+        : "bright, icy morning"
+      : r < 0.35
+        ? "light snow"
+        : r < 0.7
+          ? "cloudy"
+          : "clear spells";
   return `${sky[0].toUpperCase()}${sky.slice(1)}, ${t}`;
 }

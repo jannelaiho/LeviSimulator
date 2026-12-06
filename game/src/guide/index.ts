@@ -138,10 +138,19 @@ export class Guide {
     const seen = this.seenPrompts;
     const o = this.o;
     return {
-      s, world: o.world, hour: hourOfDay(s), places: o.places,
+      s,
+      world: o.world,
+      hour: hourOfDay(s),
+      places: o.places,
       tourSpot: (id) => o.tourStart?.(id) ?? null,
-      tourDesk: o.tourDesk(), ice: o.ice(), molkky: o.molkky(), fightSpot: o.fightSpot(), fireworks: o.fireworks(), meet: o.meet(),
-      crime: this.crime, online: o.online(),
+      tourDesk: o.tourDesk(),
+      ice: o.ice(),
+      molkky: o.molkky(),
+      fightSpot: o.fightSpot(),
+      fireworks: o.fireworks(),
+      meet: o.meet(),
+      crime: this.crime,
+      online: o.online(),
       ach: (id) => {
         try {
           return o.ach(id);
@@ -202,7 +211,8 @@ export class Guide {
   }
 
   private distText(p: Pos, s: SimState): string {
-    const dx = p.x - s.player.x, dz = p.z - s.player.z;
+    const dx = p.x - s.player.x,
+      dz = p.z - s.player.z;
     const d = Math.hypot(dx, dz);
     const brg = Math.atan2(dx, -dz);
     const dir = COMPASS[((Math.round(brg / (Math.PI / 4)) % 8) + 8) % 8];
@@ -247,7 +257,8 @@ export class Guide {
     if (e) return this.drawEntry(body, e, c);
     this.sel = null;
     const list = activeEntries();
-    let done = 0, known = 0;
+    let done = 0,
+      known = 0;
     let html = "";
     for (const g of GROUPS) {
       const es = list.filter((q) => q.group === g.id);
@@ -259,12 +270,20 @@ export class Guide {
         if (dn) done++;
         const op = this.openOf(q, c);
         const p = this.posOf(q, c);
-        const m = op === false ? `<span class="gd-open no">closed</span>` : op === true ? `<span class="gd-open">open</span>` : p ? `<span class="m">${this.distText(p, c.s).replace(/ (\S+)$/, "")}</span>` : "";
+        const m =
+          op === false
+            ? `<span class="gd-open no">closed</span>`
+            : op === true
+              ? `<span class="gd-open">open</span>`
+              : p
+                ? `<span class="m">${this.distText(p, c.s).replace(/ (\S+)$/, "")}</span>`
+                : "";
         html += `<button class="ph-row" data-g="${q.id}" title="${esc(q.pitch)}"><span class="gd-tk${dn ? " on" : dn === null ? " na" : ""}"></span><span class="n">${esc(q.name)}</span>${m}</button>`;
       }
     }
     body.innerHTML =
-      `<div class="gd-hero"><b>Welcome to Sirkka</b><small>${list.length} things to do. You have done ${done} of the ${known} we can count. The tourist office believes in you. Mostly.</small></div>` + html;
+      `<div class="gd-hero"><b>Welcome to Sirkka</b><small>${list.length} things to do. You have done ${done} of the ${known} we can count. The tourist office believes in you. Mostly.</small></div>` +
+      html;
     body.querySelectorAll<HTMLButtonElement>("[data-g]").forEach((b) => {
       b.onclick = () => {
         this.sel = b.dataset.g ?? null;
@@ -293,8 +312,10 @@ export class Guide {
     ];
     let acts = "";
     if (p) acts += `<button class="ph-btn" data-a="map">${marked ? "Remove the map marker" : "Show on map"}</button>`;
-    if (p && far) acts += `<button class="ph-btn alt" data-a="taxi" ${canRide ? "" : "disabled"}>Taxi there · €${taxiFee(s, s.player.x, s.player.z, p.x, p.z)}</button>`;
-    if (p && far && !canRide) acts += `<div class="ph-foot" style="padding:0">${s.interior ? "Taxi: go outside first." : driveOf(s).taxi ? "Taxi: one at a time." : "Taxi: get out / off first."}</div>`;
+    if (p && far)
+      acts += `<button class="ph-btn alt" data-a="taxi" ${canRide ? "" : "disabled"}>Taxi there · €${taxiFee(s, s.player.x, s.player.z, p.x, p.z)}</button>`;
+    if (p && far && !canRide)
+      acts += `<div class="ph-foot" style="padding:0">${s.interior ? "Taxi: go outside first." : driveOf(s).taxi ? "Taxi: one at a time." : "Taxi: get out / off first."}</div>`;
     if (e.app) acts += `<button class="ph-btn alt" data-a="app">${esc(e.app.label)}</button>`;
     body.innerHTML =
       `<div class="gd-hero"><small>${esc(group?.name ?? "")}</small><b>${esc(e.name)}</b></div>` +
@@ -416,11 +437,13 @@ export class Guide {
     const w = this.o.world;
     const pl = w.placement;
     const V = new THREE.Vector3();
-    for (const loose of [false, true, null]) { // a busy doorstep: second pass only keeps it off roads and out of solids; last pass (null): only out of solids // (guide)
+    for (const loose of [false, true, null]) {
+      // a busy doorstep: second pass only keeps it off roads and out of solids; last pass (null): only out of solids // (guide)
       for (let r = r0; r <= r1; r += 1.5) {
         for (let k = 0; k < 16; k++) {
           const a = (k / 16) * Math.PI * 2 + r * 0.7;
-          const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+          const x = cx + Math.cos(a) * r,
+            z = cz + Math.sin(a) * r;
           if (loose === false && pl && (pl.nearBuilding(x, z, 1.2) || pl.roadEdge(x, z) < 1.5 || pl.occHit(x, z, 1) || pl.obstacleNear(x, z, 1))) continue;
           if (loose && pl && (pl.roadEdge(x, z) < 0.8 || pl.occHit(x, z, 0.6))) continue;
           if (loose !== null && (w.isOnRoad(x, z) || w.pisteAt(x, z))) continue;
@@ -500,7 +523,8 @@ export class Guide {
 
   private rackNear(s: SimState): { x: number; z: number; kind: "rack" | "hunt" } | null {
     const p = s.player;
-    let best: { x: number; z: number; kind: "rack" | "hunt" } | null = null, bd = 2.4;
+    let best: { x: number; z: number; kind: "rack" | "hunt" } | null = null,
+      bd = 2.4;
     for (const r of this.racks) {
       const d = Math.hypot(r.x - p.x, r.z - p.z);
       if (d < bd) (bd = d), (best = r);

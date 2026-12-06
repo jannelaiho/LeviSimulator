@@ -21,12 +21,18 @@ const { WEAPON_IDS, LOOT_WEAPON_IDS, LOOT_WIRE, LOOT_ALIAS, LOOT_N, WEAPON_MAX, 
 const { weaponToBits, weaponFromBits, weaponIndex, weaponWireIndex, weaponAt, weaponWire, weaponFull, lootFlagsSafe, validState } = M;
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 
 const BASE = WEAPON_IDS.slice(0, WEAPON_MAX);
 ok(BASE.length === 14 && BASE[13] === "pistol", "old range: 14 weapons, pistol last");
 ok(LOOT_WEAPON_IDS.length === LOOT_N && WEAPON_FULL_MAX === WEAPON_MAX + LOOT_N, "new range: LOOT_N found weapons after the pistol");
-ok(LOOT_WEAPON_IDS.every((id, i) => weaponIndex(LOOT_WIRE[id]) === LOOT_ALIAS[i]), "protocol LOOT_ALIAS agrees with loot/defs LOOT_WIRE");
+ok(
+  LOOT_WEAPON_IDS.every((id, i) => weaponIndex(LOOT_WIRE[id]) === LOOT_ALIAS[i]),
+  "protocol LOOT_ALIAS agrees with loot/defs LOOT_WIRE",
+);
 
 // old range: unchanged bits, round trip, no extension
 let oldOk = true;
@@ -58,7 +64,7 @@ ok(WEAPON_IDS[((panBits >>> 16) & 15) - 1] === "shovel", "old client sees the fr
 ok(weaponFromBits(panBits & ~LOOT_EXT_MASK).id === "shovel", "extension stripped -> look-alike");
 // a forged / wrong extension (ext of pike on top of the shovel) -> server drops it, client ignores it
 const forged = (weaponIndex("shovel") << 16) | (3 << 25);
-ok(lootFlagsSafe(forged) === (weaponIndex("shovel") << 16), "server drops an extension that disagrees with the look-alike");
+ok(lootFlagsSafe(forged) === weaponIndex("shovel") << 16, "server drops an extension that disagrees with the look-alike");
 ok(weaponFromBits(forged).id === "shovel", "client ignores a disagreeing extension");
 ok(lootFlagsSafe((1 << 16) | (12 << 25)) === 1 << 16, "server drops an out-of-range extension");
 ok(weaponFromBits(15 << 16).id === null, "base value 15 (old pistol slot past the table) is nothing");
@@ -67,7 +73,8 @@ ok(LAMP_BIT === 1 << 29 && FLAGS_MAX >= (LAMP_BIT | LOOT_EXT_MASK | 0xffffff), "
 ok(lootFlagsSafe(panBits | LAMP_BIT) === (panBits | LAMP_BIT), "headlamp bit kept");
 ok(weaponFromBits(LAMP_BIT).id === null, "headlamp alone is no weapon");
 // ["X"] / ["T"]: full index rides beside the look-alike
-const pan = weaponIndex("pan"), shovel = weaponIndex("shovel");
+const pan = weaponIndex("pan"),
+  shovel = weaponIndex("shovel");
 ok(weaponFull(shovel, pan) === pan, "X with the extension -> the frying pan");
 ok(weaponFull(shovel, undefined) === shovel, "X from an old server (no 8th element) -> the look-alike");
 ok(weaponFull(weaponIndex("bottle"), pan) === weaponIndex("bottle"), "X extension that disagrees -> the look-alike");

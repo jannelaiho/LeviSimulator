@@ -186,7 +186,7 @@ export class AchEngine {
 
   val(k: string): number {
     const set = this.c.s[k];
-    return set ? set.length : this.c.m[k] ?? 0;
+    return set ? set.length : (this.c.m[k] ?? 0);
   }
   add(k: string, n: number): void {
     if (!this.on || !(n > 0) || !this.keys.has(k)) return; // (daily) this.keys
@@ -249,7 +249,8 @@ export class AchEngine {
     // ---- distance, split by what is under you
     const old = "dist" in seen; // a save from before achievements: its whole distance counts once
     const dist = delta("dist", s.record.distanceSkied);
-    if (dist > 0 && !old) this.add(st.xcSkis ? "km_xc" : "km_down", dist); // an old save: what kind of skis is unknown, most of it was downhill
+    if (dist > 0 && !old)
+      this.add(st.xcSkis ? "km_xc" : "km_down", dist); // an old save: what kind of skis is unknown, most of it was downhill
     else if (dist > 0 && dist < 2000) {
       if (p.butt) this.add("butt_m", dist);
       else if (st.xcSkis) this.add("km_xc", dist);
@@ -395,7 +396,7 @@ export class AchEngine {
     // ---- outdoors: the sky and the summit
     if (outdoors && !s.blackout) {
       if (env.aurora >= 0.35) this.add("aurora_s", dt);
-      const h = ((s.time % 1440) + 1440) % 1440 / 60;
+      const h = (((s.time % 1440) + 1440) % 1440) / 60;
       if (env.summit && (h >= 22 || h < 4) && Math.hypot(p.x - env.summit.x, p.z - env.summit.z) < 120) this.flag("summit_night");
     }
 
@@ -504,7 +505,8 @@ export class AchEngine {
     this.c.at[d.id] = Date.now();
     this.c.pts += d.pts[t] ?? 0;
     const r: Reward = d.rw[t] ?? {};
-    if (r.packs || r.money || r.pass || r.look) this.c.owed.push({ id: d.id, tier: t, packs: r.packs ?? 0, money: r.money ?? 0, pass: !!r.pass, look: r.look ?? "" });
+    if (r.packs || r.money || r.pass || r.look)
+      this.c.owed.push({ id: d.id, tier: t, packs: r.packs ?? 0, money: r.money ?? 0, pass: !!r.pass, look: r.look ?? "" });
   }
 
   earnedCount(): number {
@@ -519,7 +521,10 @@ export class AchEngine {
    * Hand over what an owed reward can give now. host.packs(n) returns how many packs fit; pass() false = you already
    * hold one (it waits). Returns what was given; the entry is removed once empty.
    */
-  claim(o: Owed, host: { packs: (n: number) => number; money: (n: number) => void; pass: () => boolean; look: (id: string) => void }): { packs: number; money: number; pass: boolean; look: string } {
+  claim(
+    o: Owed,
+    host: { packs: (n: number) => number; money: (n: number) => void; pass: () => boolean; look: (id: string) => void },
+  ): { packs: number; money: number; pass: boolean; look: string } {
     const got = { packs: 0, money: 0, pass: false, look: "" };
     if (!this.c.owed.includes(o)) return got;
     if (o.money > 0) {

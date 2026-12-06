@@ -7,9 +7,9 @@ import { GlowMap, type LightSource } from "./lights";
 const STEP = 2; // resample spacing of cable lines (m)
 
 interface LiftSpec {
-  cable: number;   // cable height above ground at towers (m)
-  gap: number;     // half distance between up and down lines (m)
-  speed: number;   // m/s
+  cable: number; // cable height above ground at towers (m)
+  gap: number; // half distance between up and down lines (m)
+  speed: number; // m/s
   spacing: number; // distance between carriers (m)
   carrier: "chair" | "gondola" | "tbar" | "platter" | "bubble" | null; // (looks) bubble = chair with a bubble shell
   surface: boolean;
@@ -17,13 +17,19 @@ interface LiftSpec {
 
 function specFor(t: LiftType): LiftSpec {
   switch (t) {
-    case "gondola": return { cable: 11, gap: 3.2, speed: 5, spacing: 45, carrier: "gondola", surface: false };
-    case "chair_lift": return { cable: 9, gap: 3.0, speed: 4.5, spacing: 22, carrier: "chair", surface: false };
+    case "gondola":
+      return { cable: 11, gap: 3.2, speed: 5, spacing: 45, carrier: "gondola", surface: false };
+    case "chair_lift":
+      return { cable: 9, gap: 3.0, speed: 4.5, spacing: 22, carrier: "chair", surface: false };
     case "t-bar":
-    case "drag_lift": return { cable: 4.5, gap: 1.6, speed: 3, spacing: 16, carrier: "tbar", surface: true };
-    case "platter": return { cable: 4, gap: 1.2, speed: 2.5, spacing: 14, carrier: "platter", surface: true };
-    case "magic_carpet": return { cable: 0.3, gap: 0, speed: 1, spacing: 0, carrier: null, surface: true };
-    default: return { cable: 6, gap: 2, speed: 3, spacing: 20, carrier: "chair", surface: false };
+    case "drag_lift":
+      return { cable: 4.5, gap: 1.6, speed: 3, spacing: 16, carrier: "tbar", surface: true };
+    case "platter":
+      return { cable: 4, gap: 1.2, speed: 2.5, spacing: 14, carrier: "platter", surface: true };
+    case "magic_carpet":
+      return { cable: 0.3, gap: 0, speed: 1, spacing: 0, carrier: null, surface: true };
+    default:
+      return { cable: 6, gap: 2, speed: 3, spacing: 20, carrier: "chair", surface: false };
   }
 }
 
@@ -38,12 +44,16 @@ const LIFT_LOOKS: Record<string, { bubble?: string; groups?: [number, number]; t
 
 /** A polyline resampled at uniform STEP spacing (x,y,z triples). */
 class Line {
-  constructor(readonly p: Float32Array, readonly length: number) {}
+  constructor(
+    readonly p: Float32Array,
+    readonly length: number,
+  ) {}
   at(s: number, out: THREE.Vector3): THREE.Vector3 {
     const n = this.p.length / 3;
     let f = s / STEP;
     f = f < 0 ? 0 : f > n - 1 ? n - 1 : f;
-    const i = Math.min(n - 2, Math.floor(f)), t = f - i;
+    const i = Math.min(n - 2, Math.floor(f)),
+      t = f - i;
     const p = this.p;
     return out.set(
       p[i * 3] + (p[i * 3 + 3] - p[i * 3]) * t,
@@ -56,15 +66,15 @@ class Line {
 interface LiftRuntime {
   data: LiftData;
   spec: LiftSpec;
-  up: Line;      // bottom -> top (right-hand side)
-  down: Line;    // top -> bottom (other side)
+  up: Line; // bottom -> top (right-hand side)
+  down: Line; // top -> bottom (other side)
   towers: THREE.Vector3[];
   path: THREE.Vector3[];
   carrierStart: number; // first instance index in the carrier mesh
   carrierCount: number;
-  offset: number;       // loop position of carrier 0
+  offset: number; // loop position of carrier 0
   groups?: [number, number]; // (looks) [groups, cabins per group]: cabins bunched, groups evenly round the loop
-  tint?: string;             // (looks) bubble tint
+  tint?: string; // (looks) bubble tint
 }
 
 /** Ground track of a lift resampled every STEP metres: [x, z, groundY] triples. */
@@ -76,11 +86,14 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
     const [bx, bz] = pts[i];
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 1e-6) continue;
-    const dx = (bx - ax) / len, dz = (bz - az) / len;
+    const dx = (bx - ax) / len,
+      dz = (bz - az) / len;
     // offset sideways: right of travel direction is (-dz, dx)
-    const ox = -dz * side, oz = dx * side;
+    const ox = -dz * side,
+      oz = dx * side;
     for (let s = carry; s < len; s += STEP) {
-      const x = ax + dx * s + ox, z = az + dz * s + oz;
+      const x = ax + dx * s + ox,
+        z = az + dz * s + oz;
       out.push(x, z, hf.heightAt(x, z));
     }
     carry = STEP - ((len - carry) % STEP);
@@ -89,7 +102,8 @@ function groundTrack(pts: [number, number][], hf: Heightfield, side: number): nu
   const [lx, lz] = pts[pts.length - 1];
   const [px, pz] = pts[Math.max(0, pts.length - 2)];
   const l = Math.hypot(lx - px, lz - pz) || 1;
-  const x = lx + (-(lz - pz) / l) * side, z = lz + ((lx - px) / l) * side;
+  const x = lx + (-(lz - pz) / l) * side,
+    z = lz + ((lx - px) / l) * side;
   out.push(x, z, hf.heightAt(x, z));
   return out;
 }
@@ -105,10 +119,12 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Flo
   if (spec.surface) {
     // follow the ground, smoothed
     for (let i = 0; i < n; i++) {
-      let s = 0, c = 0;
+      let s = 0,
+        c = 0;
       for (let k = -3; k <= 3; k++) {
         const j = Math.min(n - 1, Math.max(0, i + k));
-        s += g(j); c++;
+        s += g(j);
+        c++;
       }
       y[i] = Math.max(s / c, g(i) + 0.3) + spec.cable;
     }
@@ -118,29 +134,42 @@ function cableHeights(track: number[], spec: LiftSpec, towerCount = 0): { y: Flo
   }
   const per = Math.round(60 / STEP);
   const towers: number[] = [0];
-  if (towerCount > 0) for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1))); // (looks) fixed count
+  if (towerCount > 0)
+    for (let t = 1; t <= towerCount; t++) towers.push(Math.round(((n - 1) * t) / (towerCount + 1))); // (looks) fixed count
   else for (let i = per; i < n - per / 2; i += per) towers.push(i);
   towers.push(n - 1);
   const minClear = spec.cable * 0.55;
   for (let iter = 0; iter < (towerCount > 0 ? 0 : 6); iter++) {
     let added = false;
     for (let t = 0; t < towers.length - 1; t++) {
-      const a = towers[t], b = towers[t + 1];
-      const ya = g(a) + spec.cable, yb = g(b) + spec.cable;
-      let worst = 0, wi = -1;
+      const a = towers[t],
+        b = towers[t + 1];
+      const ya = g(a) + spec.cable,
+        yb = g(b) + spec.cable;
+      let worst = 0,
+        wi = -1;
       for (let i = a + 1; i < b; i++) {
         const f = (i - a) / (b - a);
         const line = ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6;
         const clr = line - g(i);
-        if (clr < minClear && minClear - clr > worst) { worst = minClear - clr; wi = i; }
+        if (clr < minClear && minClear - clr > worst) {
+          worst = minClear - clr;
+          wi = i;
+        }
       }
-      if (wi > a + 3 && wi < b - 3) { towers.splice(t + 1, 0, wi); added = true; t++; }
+      if (wi > a + 3 && wi < b - 3) {
+        towers.splice(t + 1, 0, wi);
+        added = true;
+        t++;
+      }
     }
     if (!added) break;
   }
   for (let t = 0; t < towers.length - 1; t++) {
-    const a = towers[t], b = towers[t + 1];
-    const ya = g(a) + spec.cable, yb = g(b) + spec.cable;
+    const a = towers[t],
+      b = towers[t + 1];
+    const ya = g(a) + spec.cable,
+      yb = g(b) + spec.cable;
     for (let i = a; i <= b; i++) {
       const f = b > a ? (i - a) / (b - a) : 0;
       y[i] = Math.max(ya + (yb - ya) * f - Math.sin(f * Math.PI) * 0.6, g(i) + 2);
@@ -165,10 +194,14 @@ function makeLine(track: number[], y: Float32Array, reverse: boolean): Line {
 // ---------- carrier geometries (origin = cable grip point) ----------
 function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   // tiny merge for non-indexed position/normal only geometries
-  const pos: number[] = [], nor: number[] = [], col: number[] = [];
+  const pos: number[] = [],
+    nor: number[] = [],
+    col: number[] = [];
   for (const p of parts) {
     const g = p.index ? p.toNonIndexed() : p;
-    const pa = g.getAttribute("position"), na = g.getAttribute("normal"), ca = g.getAttribute("color");
+    const pa = g.getAttribute("position"),
+      na = g.getAttribute("normal"),
+      ca = g.getAttribute("color");
     for (let i = 0; i < pa.count; i++) {
       pos.push(pa.getX(i), pa.getY(i), pa.getZ(i));
       nor.push(na.getX(i), na.getY(i), na.getZ(i));
@@ -186,7 +219,11 @@ function colored(g: THREE.BufferGeometry, c: THREE.ColorRepresentation): THREE.B
   const col = new THREE.Color(c);
   const n = ng.getAttribute("position").count;
   const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) { a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; }
+  for (let i = 0; i < n; i++) {
+    a[i * 3] = col.r;
+    a[i * 3 + 1] = col.g;
+    a[i * 3 + 2] = col.b;
+  }
   ng.setAttribute("color", new THREE.BufferAttribute(a, 3));
   return ng;
 }
@@ -256,7 +293,8 @@ export class Lifts {
       const cu = cableHeights(centre, spec, look?.towers ?? 0);
       // both lines share the centreline heights so the cables stay parallel
       const n = Math.min(upTrack.length, downTrack.length, centre.length) / 3;
-      const yUp = cu.y.slice(0, n), yDown = cu.y.slice(0, n);
+      const yUp = cu.y.slice(0, n),
+        yDown = cu.y.slice(0, n);
       const up = makeLine(upTrack.slice(0, n * 3), yUp, false);
       const down = makeLine(downTrack.slice(0, n * 3), yDown, true);
       const path: THREE.Vector3[] = [];
@@ -269,8 +307,17 @@ export class Lifts {
       for (let t = 1; t < towers.length - 1; t++) liftTowers.push(towers[t].x, towers[t].z, spec.surface ? 0.25 : 0.45);
 
       const rt: LiftRuntime = {
-        data, spec, up, down, towers, path,
-        carrierStart: 0, carrierCount: 0, offset: Math.random() * 100, groups: look?.groups, tint: look?.bubble,
+        data,
+        spec,
+        up,
+        down,
+        towers,
+        path,
+        carrierStart: 0,
+        carrierCount: 0,
+        offset: Math.random() * 100,
+        groups: look?.groups,
+        tint: look?.bubble,
       };
       if (spec.carrier) {
         rt.carrierStart = counts[spec.carrier];
@@ -303,15 +350,14 @@ export class Lifts {
       for (const line of [up, down]) {
         const k = 5;
         for (let i = 0; i + k < n; i += k)
-          cablePts.push(
-            line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2],
-            line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2],
-          );
+          cablePts.push(line.p[i * 3], line.p[i * 3 + 1], line.p[i * 3 + 2], line.p[(i + k) * 3], line.p[(i + k) * 3 + 1], line.p[(i + k) * 3 + 2]);
       }
       // stations at both ends
       for (const end of [0, n - 1]) {
         const dir = this.dirAt(centre, end);
-        const x = centre[end * 3], z = centre[end * 3 + 1], g = centre[end * 3 + 2];
+        const x = centre[end * 3],
+          z = centre[end * 3 + 1],
+          g = centre[end * 3 + 2];
         const big = !spec.surface;
         const mm = new THREE.Matrix4().compose(
           new THREE.Vector3(x, g, z),
@@ -337,11 +383,7 @@ export class Lifts {
     );
     towerMats.forEach((mm, i) => towers.setMatrixAt(i, mm));
     towers.computeBoundingSphere();
-    const bars = new THREE.InstancedMesh(
-      new THREE.BoxGeometry(1, 0.25, 0.3),
-      new THREE.MeshLambertMaterial({ color: "#5c6066" }),
-      barMats.length,
-    );
+    const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.25, 0.3), new THREE.MeshLambertMaterial({ color: "#5c6066" }), barMats.length);
     barMats.forEach((mm, i) => bars.setMatrixAt(i, mm));
     bars.computeBoundingSphere();
     this.group.add(towers, bars);
@@ -382,13 +424,20 @@ export class Lifts {
     if (carpetPts.length) {
       const pos: number[] = [];
       for (let i = 0; i + 5 < carpetPts.length; i += 3) {
-        const ax = carpetPts[i], ay = carpetPts[i + 1], az = carpetPts[i + 2];
-        const bx = carpetPts[i + 3], by = carpetPts[i + 4], bz = carpetPts[i + 5];
+        const ax = carpetPts[i],
+          ay = carpetPts[i + 1],
+          az = carpetPts[i + 2];
+        const bx = carpetPts[i + 3],
+          by = carpetPts[i + 4],
+          bz = carpetPts[i + 5];
         if (isNaN(ax) || isNaN(bx)) continue;
         const l = Math.hypot(bx - ax, bz - az) || 1;
-        const ox = (-(bz - az) / l) * 0.6, oz = ((bx - ax) / l) * 0.6;
-        const a1 = [ax - ox, ay + 0.25, az - oz], a2 = [ax + ox, ay + 0.25, az + oz];
-        const b1 = [bx - ox, by + 0.25, bz - oz], b2 = [bx + ox, by + 0.25, bz + oz];
+        const ox = (-(bz - az) / l) * 0.6,
+          oz = ((bx - ax) / l) * 0.6;
+        const a1 = [ax - ox, ay + 0.25, az - oz],
+          a2 = [ax + ox, ay + 0.25, az + oz];
+        const b1 = [bx - ox, by + 0.25, bz - oz],
+          b2 = [bx + ox, by + 0.25, bz + oz];
         pos.push(...a1, ...a2, ...b2, ...a1, ...b2, ...b1);
       }
       const g = new THREE.BufferGeometry();
@@ -399,7 +448,11 @@ export class Lifts {
 
     // ---- carriers
     const geos: Record<string, () => THREE.BufferGeometry> = {
-      chair: chairGeo, gondola: gondolaGeo, tbar: tbarGeo, platter: platterGeo, bubble: chairGeo,
+      chair: chairGeo,
+      gondola: gondolaGeo,
+      tbar: tbarGeo,
+      platter: platterGeo,
+      bubble: chairGeo,
     };
     for (const k of Object.keys(counts)) {
       if (!counts[k]) continue;
@@ -417,12 +470,17 @@ export class Lifts {
       shellGeo.rotateX(-Math.PI / 2 + 0.35);
       shellGeo.scale(1.5, 1.0, 0.95);
       shellGeo.translate(0, -2.05, 0.05);
-      const shell = new THREE.InstancedMesh(shellGeo, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }), counts.bubble);
+      const shell = new THREE.InstancedMesh(
+        shellGeo,
+        new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+        counts.bubble,
+      );
       shell.frustumCulled = false;
       shell.renderOrder = 2;
       shell.name = "chair-bubbles";
       const c = new THREE.Color();
-      for (const rt of this.lifts) if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) shell.setColorAt(rt.carrierStart + k, c.set(rt.tint ?? "#555"));
+      for (const rt of this.lifts)
+        if (rt.spec.carrier === "bubble") for (let k = 0; k < rt.carrierCount; k++) shell.setColorAt(rt.carrierStart + k, c.set(rt.tint ?? "#555"));
       this.shell = shell;
       this.group.add(shell);
     }
@@ -434,7 +492,8 @@ export class Lifts {
 
   private dirAt(track: number[], i: number): THREE.Vector3 {
     const n = track.length / 3;
-    const a = Math.max(0, i - 2), b = Math.min(n - 1, i + 2);
+    const a = Math.max(0, i - 2),
+      b = Math.min(n - 1, i + 2);
     return new THREE.Vector3(track[b * 3] - track[a * 3], 0, track[b * 3 + 1] - track[a * 3 + 1]).normalize();
   }
 

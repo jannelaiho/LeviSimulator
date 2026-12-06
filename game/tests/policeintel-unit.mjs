@@ -2,14 +2,43 @@
 // confidence decay, behaviour states, view range, line of sight + view cone, the door they saw you take, and the
 // search plan.   node tests/policeintel-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
-  newIntel, tickIntel, sighted, crimeScene, report, applyReport, seeing, sinceSeen, confidence, enteredDoor, intelPhase,
-  searchFor, sightRange, canSeeFrom, searchPoints, SEE_GRACE, SEARCH_FOR, VIEW_MIN, VIEW_MAX, SP_LKP, SP_AHEAD, SP_DOOR, SP_CAR, SP_RING,
+  newIntel,
+  tickIntel,
+  sighted,
+  crimeScene,
+  report,
+  applyReport,
+  seeing,
+  sinceSeen,
+  confidence,
+  enteredDoor,
+  intelPhase,
+  searchFor,
+  sightRange,
+  canSeeFrom,
+  searchPoints,
+  SEE_GRACE,
+  SEARCH_FOR,
+  VIEW_MIN,
+  VIEW_MAX,
+  SP_LKP,
+  SP_AHEAD,
+  SP_DOOR,
+  SP_CAR,
+  SP_RING,
 } from "../src/sim/policeIntel.ts";
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 const near = (a, b, e = 1e-6) => Math.abs(a - b) <= e;
-const step = (it, s, dt = 0.1) => { let ch = false; for (let t = 0; t < s - 1e-9; t += dt) ch = tickIntel(it, dt) || ch; return ch; };
+const step = (it, s, dt = 0.1) => {
+  let ch = false;
+  for (let t = 0; t < s - 1e-9; t += dt) ch = tickIntel(it, dt) || ch;
+  return ch;
+};
 
 // --- crime scene + respond
 {
@@ -64,7 +93,10 @@ const step = (it, s, dt = 0.1) => { let ch = false; for (let t = 0; t < s - 1e-9
   step(it, 20);
   report(it, "witness", 50, 0, 10, Math.PI / 2, 3);
   const changed = step(it, 3.2);
-  ok(changed && near(it.x, 50, 1e-6) && near(it.z, 10, 1e-6) && it.src === "witness", `old sighting: witness report lands, offset by its error (${it.x.toFixed(1)}, ${it.z.toFixed(1)})`);
+  ok(
+    changed && near(it.x, 50, 1e-6) && near(it.z, 10, 1e-6) && it.src === "witness",
+    `old sighting: witness report lands, offset by its error (${it.x.toFixed(1)}, ${it.z.toFixed(1)})`,
+  );
   ok(intelPhase("chase", true, it) === "search", "a report doesn't count as seeing");
   // noise is weaker than a fresh witness
   ok(!applyReport(it, "noise", 200, 0, 20), "noise doesn't override a fresh witness report");
@@ -115,7 +147,10 @@ ok(searchFor(0) === searchFor(1) && searchFor(9) === searchFor(3), "level clampe
   const piste = sightRange({ night: false, blizzard: 0, driving: false, piste: true });
   const bliz = sightRange({ night: true, blizzard: 1, driving: false, piste: false });
   ok(night < day && piste > day && car > night, `range day ${day} / night ${night} / night car ${car.toFixed(0)} / piste ${piste.toFixed(0)}`);
-  ok(bliz >= VIEW_MIN && bliz < night && sightRange({ night: false, blizzard: 0, driving: true, piste: true }) <= VIEW_MAX, `blizzard night ${bliz} m, clamped`);
+  ok(
+    bliz >= VIEW_MIN && bliz < night && sightRange({ night: false, blizzard: 0, driving: true, piste: true }) <= VIEW_MAX,
+    `blizzard night ${bliz} m, clamped`,
+  );
 }
 
 // --- line of sight + cone
@@ -128,8 +163,14 @@ ok(searchFor(0) === searchFor(1) && searchFor(9) === searchFor(3), "level clampe
   ok(!canSeeFrom(0, 0, NaN, 2, 150, 0, 100, () => false), "out of range -> not seen");
   // yaw 0 faces -z; target at +z (behind)
   ok(!canSeeFrom(0, 0, 0, 1.9, 0, 40, 100, () => false), "behind them, far -> not seen");
-  ok(canSeeFrom(0, 0, 0, 1.9, 0, 10, 100, () => false), "behind them, close -> noticed");
-  ok(canSeeFrom(0, 0, 0, 1.9, 0, -40, 100, () => false), "in front -> seen");
+  ok(
+    canSeeFrom(0, 0, 0, 1.9, 0, 10, 100, () => false),
+    "behind them, close -> noticed",
+  );
+  ok(
+    canSeeFrom(0, 0, 0, 1.9, 0, -40, 100, () => false),
+    "in front -> seen",
+  );
   const post = (x, z) => Math.hypot(x - 40, z) < 0.8; // a lamp post right on the line
   ok(canSeeFrom(0, 0, NaN, 2, 80, 0, 100, post), "a lone lamp post doesn't hide you");
   const trees = (x, z) => [20, 40, 60].some((tx) => Math.hypot(x - tx, z) < 0.8); // three trees in a row
@@ -146,13 +187,16 @@ ok(searchFor(0) === searchFor(1) && searchFor(9) === searchFor(3), "level clampe
   step(it, 0.5);
   sighted(it, 3, 0); // running +x
   const cand = [20, 5, SP_DOOR, 7, -20, 5, SP_DOOR, 8, 10, -6, SP_CAR, 0, 500, 0, SP_DOOR, 9];
-  const out = [], scr = [];
+  const out = [],
+    scr = [];
   const n = searchPoints(it, cand, 8, 1, out, scr);
   ok(n === 8 && out.length === 32, "plan has the asked-for number of spots");
   ok(out[2] === SP_LKP && out[0] === 3 && out[1] === 0, "first spot = the LKP");
   ok(out[6] === SP_AHEAD && out[4] > 3, "then ahead along the way they ran");
-  const kinds = []; for (let i = 0; i < n; i++) kinds.push(out[i * 4 + 2]);
-  const subs = []; for (let i = 0; i < n; i++) subs.push(out[i * 4 + 3]);
+  const kinds = [];
+  for (let i = 0; i < n; i++) kinds.push(out[i * 4 + 2]);
+  const subs = [];
+  for (let i = 0; i < n; i++) subs.push(out[i * 4 + 3]);
   ok(subs.includes(7) && subs.includes(8) && !subs.includes(9), "nearby doors in, far door out");
   ok(subs.indexOf(7) < subs.indexOf(8), "the door ahead comes before the one behind");
   ok(kinds.includes(SP_CAR) && kinds.includes(SP_RING), "parked car + ring spots");

@@ -56,11 +56,17 @@ function wireOf(propId: number, v: VehicleState): WireParked {
   if (v.cracked) flags |= PK.cracked;
   flags |= ((bu[0] ?? 0) & 3) << 8;
   flags |= ((bu[1] ?? 0) & 3) << 10;
-  const ang = (a: number) => Math.max(-700, Math.min(700, Math.round((Math.atan2(Math.sin(a), Math.cos(a))) * 100)));
+  const ang = (a: number) => Math.max(-700, Math.min(700, Math.round(Math.atan2(Math.sin(a), Math.cos(a)) * 100)));
   return [
-    propId, Math.round(v.x * 100), Math.round(v.z * 100), yawToWire(v.yaw), Math.max(0, Math.min(200, Math.round(v.damage))),
+    propId,
+    Math.round(v.x * 100),
+    Math.round(v.z * 100),
+    yawToWire(v.yaw),
+    Math.max(0, Math.min(200, Math.round(v.damage))),
     q(0) + q(1) * B + q(2) * B * B + q(3) * B * B * B,
-    v.flip ? ang(v.flip.roll) : 0, v.flip ? ang(v.flip.pitch) : 0, flags,
+    v.flip ? ang(v.flip.roll) : 0,
+    v.flip ? ang(v.flip.pitch) : 0,
+    flags,
   ];
 }
 
@@ -74,7 +80,11 @@ export class ParkedSync {
   /** stats for debugging / tests (window.__levi?.impacts …) */
   readonly stats = { sent: 0, recv: 0, applied: 0 };
 
-  constructor(private net: Net, private world: World, private drive: DriveSystem) {
+  constructor(
+    private net: Net,
+    private world: World,
+    private drive: DriveSystem,
+  ) {
     // id 0 = the room's memory on join: that alarm went off long ago
     net.onParked = (id, p) => this.receive(id === 0 ? (p.map((n, i) => (i === 8 ? n & ~PK.alarm : n)) as WireParked) : p);
   }
@@ -123,7 +133,8 @@ export class ParkedSync {
       }
       const t = this.tracks.get(v.propId);
       if (t?.target) {
-        if (v.loose) t.target = null; // our own sim knocked it: we own it now (sent below)
+        if (v.loose)
+          t.target = null; // our own sim knocked it: we own it now (sent below)
         else {
           this.follow(v, t.target, dt);
           continue;
@@ -155,12 +166,14 @@ export class ParkedSync {
         continue;
       }
       const it = propsRegistry.current?.takeables()[propId];
-      if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) { // (vehicles) + parked pickups
+      if (!it || (it.kind !== "car" && it.kind !== "van" && it.kind !== "pickup" && it.kind !== "snowmobile")) {
+        // (vehicles) + parked pickups
         t.target = null;
         continue;
       }
       // (carfix) wake it where the pose says (a car left far from its spot), not only at its original spot
-      const tx = t.target[1] / 100, tz = t.target[2] / 100;
+      const tx = t.target[1] / 100,
+        tz = t.target[2] / 100;
       const away = Math.hypot(tx - it.x, tz - it.z) > 12;
       if (Math.hypot((away ? tx : it.x) - p.x, (away ? tz : it.z) - p.z) > WAKE_RANGE || this.time - t.wakeAt < 2) continue;
       t.wakeAt = this.time;
@@ -193,7 +206,9 @@ export class ParkedSync {
   /** Ease a woken car to a remote pose; damage / dents / flags apply at once. */
   private follow(v: VehicleState, r: WireParked, dt: number): void {
     const [, xc, zc, yq, dmg, dent, roll, pitch, flags] = r;
-    const tx = xc / 100, tz = zc / 100, tyaw = wireToYaw(yq);
+    const tx = xc / 100,
+      tz = zc / 100,
+      tyaw = wireToYaw(yq);
     const far = Math.hypot(tx - v.x, tz - v.z) > 12;
     const k = far ? 1 : 1 - Math.exp(-dt * 12);
     v.x += (tx - v.x) * k;

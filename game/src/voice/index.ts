@@ -109,7 +109,10 @@ class Peer {
   connected = false;
   sentAt = performance.now();
   closed = false;
-  constructor(readonly id: number, ice: RTCIceServer[]) {
+  constructor(
+    readonly id: number,
+    ice: RTCIceServer[],
+  ) {
     this.pc = new RTCPeerConnection({ iceServers: ice, iceTransportPolicy: "relay", bundlePolicy: "max-bundle", rtcpMuxPolicy: "require" });
   }
   close(): void {
@@ -267,7 +270,8 @@ export class VoiceSystem {
   }
   /** everyone talking right now (~300 ms): remote ids, plus our own id while we transmit voice */
   speaking(): ReadonlySet<number> {
-    const now = performance.now(), out = new Set<number>();
+    const now = performance.now(),
+      out = new Set<number>();
     for (const [id, p] of this.peers) if (now - p.speaking < 300) out.add(id);
     if (this.talkingNow && now - this.selfVoiceT < 300 && this.o.net.selfId) out.add(this.o.net.selfId);
     return out;
@@ -462,23 +466,31 @@ export class VoiceSystem {
     };
     // T = hold to talk (capture phase: game handlers further down may stop the event). Only real key presses
     // (the touch Chat button sends a synthetic KeyT: that stays chat), never while typing in a field.
-    addEventListener("keydown", (e) => {
-      if (e.code !== "KeyT" || typing(e) || !e.isTrusted) return;
-      const act = tKeyAction(true, e.isTrusted, this.settings.on && this.status !== "off", this.settings.mode, this.micDenied);
-      if (act === "chat") return;
-      e.preventDefault();
-      if (this.meetOpenHere && act === "talk") {
-        if (!e.repeat) this.meetMuted = !this.meetMuted; // (meetroom) T toggles mute while the room open mic is on
-        return;
-      }
-      if (act === "talk" && this.o.active()) {
-        this.ptt = true;
-        if (!e.repeat) this.tryTalk(); // (voice2) the first press asks for the microphone
-      }
-    }, true);
-    addEventListener("keyup", (e) => {
-      if (e.code === "KeyT") this.ptt = false;
-    }, true);
+    addEventListener(
+      "keydown",
+      (e) => {
+        if (e.code !== "KeyT" || typing(e) || !e.isTrusted) return;
+        const act = tKeyAction(true, e.isTrusted, this.settings.on && this.status !== "off", this.settings.mode, this.micDenied);
+        if (act === "chat") return;
+        e.preventDefault();
+        if (this.meetOpenHere && act === "talk") {
+          if (!e.repeat) this.meetMuted = !this.meetMuted; // (meetroom) T toggles mute while the room open mic is on
+          return;
+        }
+        if (act === "talk" && this.o.active()) {
+          this.ptt = true;
+          if (!e.repeat) this.tryTalk(); // (voice2) the first press asks for the microphone
+        }
+      },
+      true,
+    );
+    addEventListener(
+      "keyup",
+      (e) => {
+        if (e.code === "KeyT") this.ptt = false;
+      },
+      true,
+    );
     addEventListener("blur", () => (this.ptt = false));
     addEventListener("pagehide", () => (this.ptt = false));
     document.addEventListener("focusin", (e) => {
@@ -516,7 +528,8 @@ export class VoiceSystem {
       rmsSelf = Math.sqrt(rmsSelf / this.micBuf.length);
       if (rmsSelf > this.settings.gate) this.selfVoiceT = now;
     }
-    if (meetMicLive(inMeet, true, this.meetMuted, !!this.mic)) talk = true; // (meetroom) open mic in the room
+    if (meetMicLive(inMeet, true, this.meetMuted, !!this.mic))
+      talk = true; // (meetroom) open mic in the room
     else if (this.mic && this.settings.mode !== "listen") {
       if (this.settings.mode === "ptt") talk = this.ptt || this.touchTalk;
       else {
@@ -637,7 +650,8 @@ export class VoiceSystem {
     const ctx = audio.e?.ctx;
     const t = ctx?.currentTime ?? 0;
     const cam = this.o.camera;
-    const w = innerWidth, h = innerHeight;
+    const w = innerWidth,
+      h = innerHeight;
     for (const [id, p] of this.peers) {
       const g = this.dist(st, id);
       const call = id === this.calls.livePeer; // (call) the call partner: phone audio only, never doubled by the positional path
@@ -674,7 +688,10 @@ export class VoiceSystem {
           this.cueRoot.append(cue);
           this.cues.set(id, cue);
         }
-        this.v.copy(r.head).setY(r.head.y + 0.45).project(cam);
+        this.v
+          .copy(r.head)
+          .setY(r.head.y + 0.45)
+          .project(cam);
         if (this.v.z > 1 || this.v.z < -1) cue.style.display = "none";
         else {
           cue.style.display = "";
@@ -766,7 +783,9 @@ export class VoiceSystem {
         p.src.connect(p.an);
         p.src.connect(p.lp).connect(p.gain).connect(p.pan).connect(audio.e.master);
         // (call) phone path (silent unless this is the call partner): 300-3400 Hz, light compression, centred
-        const hp = ctx.createBiquadFilter(), lp2 = ctx.createBiquadFilter(), comp = ctx.createDynamicsCompressor();
+        const hp = ctx.createBiquadFilter(),
+          lp2 = ctx.createBiquadFilter(),
+          comp = ctx.createDynamicsCompressor();
         hp.type = "highpass";
         hp.frequency.value = 300;
         lp2.type = "lowpass";
@@ -857,7 +876,8 @@ export class VoiceSystem {
         }
         if (m[2] === 1) {
           this.voiceOn.add(id);
-          if (m[3] === 1) this.talkers.add(id); // (voice2) has a microphone open
+          if (m[3] === 1)
+            this.talkers.add(id); // (voice2) has a microphone open
           else this.talkers.delete(id);
         } else {
           this.voiceOn.delete(id);
@@ -897,7 +917,9 @@ export class VoiceSystem {
         return;
       }
       case "D": {
-        const from = m[1], kind = m[2], sdp = m[3];
+        const from = m[1],
+          kind = m[2],
+          sdp = m[3];
         if (typeof from !== "number" || typeof kind !== "string") return;
         if (!this.settings.on || !this.o.active()) return;
         if (kind === "b") return this.drop(from, false, 5000);
@@ -934,7 +956,8 @@ export class VoiceSystem {
     if (!this.peers.has(from) && from !== this.calls.livePeer) {
       const st = this.o.getState();
       const cands: VoiceCand[] = [];
-      for (const id of new Set([...this.voiceOn, from])) if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
+      for (const id of new Set([...this.voiceOn, from]))
+        if (!this.isMuted(id) && (this.isTalker || this.talkers.has(id) || id === from)) cands.push({ id, d: this.dist(st, id).d });
       const want = pickPeers(cands, new Set([...this.peers.keys(), from]), voicePeerLimit(st.interior?.id)); // (meetroom)
       if (!want.has(from) || this.dist(st, from).d > VOICE_DROP_M) return void this.o.net.client.send(["d", from, "b"]);
     }
@@ -979,12 +1002,15 @@ export class VoiceSystem {
   private facing(s: SimState): { id: number; nick: string } | null {
     if (!this.settings.on) return null;
     const p = s.interior ?? s.player;
-    let best: { id: number; nick: string } | null = null, bd = 3;
+    let best: { id: number; nick: string } | null = null,
+      bd = 3;
     for (const id of this.peers.keys()) {
       const r = this.o.net.remotes.map.get(id);
       const c = r?.cur;
       if (!r || !c || (c.interior ?? "") !== (s.interior?.id ?? "")) continue;
-      const dx = c.x - p.x, dz = c.z - p.z, d = Math.hypot(dx, dz);
+      const dx = c.x - p.x,
+        dz = c.z - p.z,
+        d = Math.hypot(dx, dz);
       const yaw = s.interior ? s.interior.yaw : s.player.yaw;
       const dot = d > 0 ? (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / d : 1;
       if (d < bd && dot > 0.8) (bd = d), (best = { id, nick: r.nick });

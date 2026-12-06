@@ -71,14 +71,17 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
 /** Leg s (-1 left, 1 right): hip / knee / legOut so the ankle reaches `a` (pelvis frame, rig units). */
 function legIK(t: Pose, s: number, ax: number, ay: number, az: number): void {
-  const dx = ax - s * HIP_X, dy = ay, dz = az;
+  const dx = ax - s * HIP_X,
+    dy = ay,
+    dz = az;
   const a = Math.atan2(dx, -dy); // abduction: the leg's bend plane contains the target
   const y2 = -dx * Math.sin(a) + dy * Math.cos(a);
   const L = clamp(Math.hypot(y2, dz), 0.1, THIGH + SHIN - 0.002);
   const phi = Math.atan2(-dz, -y2); // forward angle of the target from straight down
   const b = Math.acos(clamp((THIGH * THIGH + L * L - SHIN * SHIN) / (2 * THIGH * L), -1, 1));
   const g = Math.acos(clamp((SHIN * SHIN + L * L - THIGH * THIGH) / (2 * SHIN * L), -1, 1));
-  const hip = phi + b, knee = b + g;
+  const hip = phi + b,
+    knee = b + g;
   if (s < 0) {
     t.hipL = hip;
     t.kneeL = knee;
@@ -147,7 +150,9 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   const steer = clamp(o.steer, -1, 1);
   const seed = o.seed ?? 0;
   // sled frame -> root frame (rig units)
-  const rx = (x: number) => x / sc, ry = (y: number) => (y - rootY) / sc, rz = (z: number) => (z - rootZ) / sc;
+  const rx = (x: number) => x / sc,
+    ry = (y: number) => (y - rootY) / sc,
+    rz = (z: number) => (z - rootZ) / sc;
   // pelvis on the seat (hip joint ~0.1 m above the cushion), a little bounce over the bumps at speed
   const bounce = (Math.sin(o.time * 13 + seed * 5) * 0.6 + Math.sin(o.time * 7.3 + seed)) * 0.012 * spd;
   const pelvisY = ry(SEAT_TOP + 0.1 + bounce);
@@ -176,10 +181,13 @@ export function sledRidePose(t: Pose, o: RideOpts): Pose {
   // hands
   if (role === 0) {
     const th = -steer * 0.5; // handlebar yaw (src/drive/index.ts place(): frontWheels rotation.y)
-    const c = Math.cos(th), sn = Math.sin(th);
+    const c = Math.cos(th),
+      sn = Math.sin(th);
     for (const s of [-1, 1]) {
-      const gx = s * GRIP[0] - BAR_PIVOT[0], gz = GRIP[2] - BAR_PIVOT[2];
-      const x = BAR_PIVOT[0] + gx * c + gz * sn, z = BAR_PIVOT[2] - gx * sn + gz * c;
+      const gx = s * GRIP[0] - BAR_PIVOT[0],
+        gz = GRIP[2] - BAR_PIVOT[2];
+      const x = BAR_PIVOT[0] + gx * c + gz * sn,
+        z = BAR_PIVOT[2] - gx * sn + gz * c;
       armIK(t, s, rx(x), ry(GRIP[1]) - pelvisY, rz(z), o.bulk);
     }
   } else {

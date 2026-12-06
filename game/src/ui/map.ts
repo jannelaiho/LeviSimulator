@@ -52,7 +52,11 @@ export class TrailMap {
   guidePois: () => { x: number; z: number; icon: string; name: string }[] = () => [];
   private poiHover = -1;
 
-  constructor(parent: HTMLElement, private f: WorldFeatures, private meta: WorldMeta) {
+  constructor(
+    parent: HTMLElement,
+    private f: WorldFeatures,
+    private meta: WorldMeta,
+  ) {
     this.overlay = document.createElement("div");
     this.overlay.className = "overlay";
     const card = document.createElement("div");
@@ -65,12 +69,16 @@ export class TrailMap {
     legend.innerHTML =
       (["novice", "easy", "intermediate", "advanced"] as const)
         .map((d) => `<span><span class="dot" style="background:${DIFFICULTY_COLOR[d]}"></span> ${d}</span>`)
-        .join("") + `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // (xc) latu legend
+        .join("") +
+      `<span>— lifts</span>${XC_ENABLED ? `<span style="color:#7cc4ff">┄ latu (xc)</span>` : ""}<span>Scroll or + / − to zoom · drag to move · M to close</span>`; // (xc) latu legend
     const wrap = document.createElement("div");
     wrap.style.position = "relative";
     const zoomBox = document.createElement("div");
     zoomBox.className = "map-zoom";
-    for (const [label, dir] of [["+", -1], ["−", 1]] as const) {
+    for (const [label, dir] of [
+      ["+", -1],
+      ["−", 1],
+    ] as const) {
       const b = document.createElement("button");
       b.textContent = label;
       b.addEventListener("click", (e) => {
@@ -85,7 +93,11 @@ export class TrailMap {
     const side = document.createElement("div");
     side.className = "map-side";
     side.style.cssText = "width:270px;flex:none;display:flex;flex-direction:column;gap:4px;max-height:82vh;overflow:auto";
-    for (const [a, label] of [["taxi", "Call a taxi"], ["ping", "\"Meet me here\" ping"], ["arrow", "Point the arrow at the next happening"]] as const) {
+    for (const [a, label] of [
+      ["taxi", "Call a taxi"],
+      ["ping", '"Meet me here" ping'],
+      ["arrow", "Point the arrow at the next happening"],
+    ] as const) {
       const b = document.createElement("button");
       b.textContent = label;
       b.dataset.a = a;
@@ -144,7 +156,8 @@ export class TrailMap {
         this.redraw();
       }
     });
-    this.canvas.addEventListener("pointermove", (e) => { // (guide) hover names for the activity badges
+    this.canvas.addEventListener("pointermove", (e) => {
+      // (guide) hover names for the activity badges
       if (this.drag?.moved) return;
       const i = this.poiAt(e.offsetX, e.offsetY);
       if (i !== this.poiHover) {
@@ -212,30 +225,30 @@ export class TrailMap {
     {
       const net = xcNet(this.f);
       if (XC_ENABLED) {
-      c.setLineDash([5, 4]);
-      for (const t of net.trails) {
-        c.beginPath();
-        for (let i = 0; i < t.xs.length; i += 2) {
-          const [x, y] = this.toLayer(t.xs[i], t.zs[i]);
-          if (i) c.lineTo(x, y);
-          else c.moveTo(x, y);
+        c.setLineDash([5, 4]);
+        for (const t of net.trails) {
+          c.beginPath();
+          for (let i = 0; i < t.xs.length; i += 2) {
+            const [x, y] = this.toLayer(t.xs[i], t.zs[i]);
+            if (i) c.lineTo(x, y);
+            else c.moveTo(x, y);
+          }
+          const [ex, ey] = this.toLayer(t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]);
+          c.lineTo(ex, ey);
+          c.strokeStyle = t.lit ? "#7cc4ff" : "#3a8ff0";
+          c.lineWidth = t.lit ? 3 : 2.5;
+          c.stroke();
         }
-        const [ex, ey] = this.toLayer(t.xs[t.xs.length - 1], t.zs[t.zs.length - 1]);
-        c.lineTo(ex, ey);
-        c.strokeStyle = t.lit ? "#7cc4ff" : "#3a8ff0";
-        c.lineWidth = t.lit ? 3 : 2.5;
-        c.stroke();
-      }
-      c.setLineDash([]);
-      const dot = (x: number, z: number, col: string) => {
-        const [px, py] = this.toLayer(x, z);
-        c.fillStyle = col;
-        c.beginPath();
-        c.arc(px, py, 3.5, 0, Math.PI * 2);
-        c.fill();
-      };
-      if (net.course) dot(net.course.start.x, net.course.start.z, "#ff7a1a");
-      if (net.kota) dot(net.kota.x, net.kota.z, "#c98a4b");
+        c.setLineDash([]);
+        const dot = (x: number, z: number, col: string) => {
+          const [px, py] = this.toLayer(x, z);
+          c.fillStyle = col;
+          c.beginPath();
+          c.arc(px, py, 3.5, 0, Math.PI * 2);
+          c.fill();
+        };
+        if (net.course) dot(net.course.start.x, net.course.start.z, "#ff7a1a");
+        if (net.kota) dot(net.kota.x, net.kota.z, "#c98a4b");
       } // (xc) XC_ENABLED
     }
     for (const l of this.f.lifts) {
@@ -386,7 +399,8 @@ export class TrailMap {
   /** (guide) index of the activity badge under a canvas point, -1 = none */
   private poiAt(mx: number, my: number): number {
     const ps = this.guidePois();
-    let bi = -1, bd = 11;
+    let bi = -1,
+      bd = 11;
     ps.forEach((p, i) => {
       const [x, y] = this.toScreen(p.x, p.z);
       const d = Math.hypot(x - mx, y - my);

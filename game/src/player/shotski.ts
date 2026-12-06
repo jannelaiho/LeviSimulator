@@ -18,8 +18,27 @@ import type { MenuEntry } from "../sim/items";
 import { ITEMS } from "../sim/items";
 import type { ItemId } from "../sim/types";
 import {
-  GO_T, INVITE_LINES, SKI_AFTER, SKI_BEAT, SKI_GOOD, SKI_READY, SKI_LINES, SKI_MAX, SKI_MIN, SKI_MISS, SKI_SPACING, SKI_TIP_END,
-  glassPrice, lineIndex, outcomeOf, packRes, rowCentre, slotPos, unpackRes, type ShotRun, type SkiOutcome,
+  GO_T,
+  INVITE_LINES,
+  SKI_AFTER,
+  SKI_BEAT,
+  SKI_GOOD,
+  SKI_READY,
+  SKI_LINES,
+  SKI_MAX,
+  SKI_MIN,
+  SKI_MISS,
+  SKI_SPACING,
+  SKI_TIP_END,
+  glassPrice,
+  lineIndex,
+  outcomeOf,
+  packRes,
+  rowCentre,
+  slotPos,
+  unpackRes,
+  type ShotRun,
+  type SkiOutcome,
 } from "../sim/shotski";
 import type { World } from "../types";
 import type { NpcSystem } from "../npc";
@@ -141,12 +160,33 @@ export class ShotSkiGlue {
   private bubbles = new Bubbles(document.body);
   private hud: HTMLDivElement;
   /** the centred minigame overlay (get ready, 3 · 2 · 1 · KIPPIS, timing meter, result) */
-  private mg: { root: HTMLDivElement; kick: HTMLDivElement; big: HTMLDivElement; sub: HTMLDivElement; meter: HTMLDivElement; marker: HTMLDivElement; hit: HTMLDivElement; key: string; fade: number };
+  private mg: {
+    root: HTMLDivElement;
+    kick: HTMLDivElement;
+    big: HTMLDivElement;
+    sub: HTMLDivElement;
+    meter: HTMLDivElement;
+    marker: HTMLDivElement;
+    hit: HTMLDivElement;
+    key: string;
+    fade: number;
+  };
   /** the camera as it was before the round (restored after) */
   private cam: { yaw: number; pitch: number; dist: number; follow: boolean } | null = null;
   /** the last round this client ran (for "Toinen kierros?") */
-  private prev: { slots: number; me: number; x: number; z: number; yaw: number; inside: string; phase: string; host: number; from: { x: number; z: number } | null } | null = null;
-  private again: { slots: number; me: number; x: number; z: number; yaw: number; inside: string; until: number; from: { x: number; z: number } | null } | null = null;
+  private prev: {
+    slots: number;
+    me: number;
+    x: number;
+    z: number;
+    yaw: number;
+    inside: string;
+    phase: string;
+    host: number;
+    from: { x: number; z: number } | null;
+  } | null = null;
+  private again: { slots: number; me: number; x: number; z: number; yaw: number; inside: string; until: number; from: { x: number; z: number } | null } | null =
+    null;
   private remote = new Map<string, RemoteRun>();
   private data = new Map<string, ViewData>();
   private views: View[] = [];
@@ -169,7 +209,8 @@ export class ShotSkiGlue {
   constructor(private o: ShotSkiOptions) {
     this.hud = document.createElement("div");
     this.hud.className = "panel hud-shotski";
-    this.hud.style.cssText = "position:absolute;left:50%;bottom:124px;transform:translateX(-50%);padding:4px 12px;font:600 14px/20px var(--f-body);white-space:nowrap;display:none;letter-spacing:.02em;opacity:.92";
+    this.hud.style.cssText =
+      "position:absolute;left:50%;bottom:124px;transform:translateX(-50%);padding:4px 12px;font:600 14px/20px var(--f-body);white-space:nowrap;display:none;letter-spacing:.02em;opacity:.92";
     o.hudRoot.append(this.hud);
     this.mg = this.buildOverlay(o.hudRoot);
 
@@ -215,7 +256,8 @@ export class ShotSkiGlue {
       id: "shotski:bar",
       priority: PRIORITY.pickUp - 5,
       label: (s) => (!s.shotski?.run && this.counterNear(s) ? "Order at the bar" : null),
-      at: (s) => { // (prompt2) competing targets: the counter point (a venue door you walk into wins)
+      at: (s) => {
+        // (prompt2) competing targets: the counter point (a venue door you walk into wins)
         const b = this.counterNear(s) as (Body & { hx?: number; hz?: number }) | null;
         return b ? { x: b.hx ?? b.x, z: b.hz ?? b.z } : null;
       },
@@ -239,7 +281,8 @@ export class ShotSkiGlue {
         const v = this.joinable(s);
         if (!v) return false;
         const me = this.here(s);
-        let best = -1, bd = Infinity;
+        let best = -1,
+          bd = Infinity;
         for (let i = 0; i < v.slots; i++) {
           if (v.who[i] !== -1) continue;
           const sp = slotPos(v.x, v.z, v.yaw, v.slots, i);
@@ -283,7 +326,10 @@ export class ShotSkiGlue {
         const h = this.here(s);
         const yaw = s.interior ? s.interior.yaw : s.player.yaw;
         const c = rowCentre(h.x, h.z, yaw, inv.slots, me);
-        this.o.commands.push({ type: "shotski", cmd: { a: "accept", me, x: c.x, z: c.z, yaw, inside: s.interior?.id ?? "", mp: this.othersNear(s, c.x, c.z) } });
+        this.o.commands.push({
+          type: "shotski",
+          cmd: { a: "accept", me, x: c.x, z: c.z, yaw, inside: s.interior?.id ?? "", mp: this.othersNear(s, c.x, c.z) },
+        });
       },
     });
     // E right after a round you ran: same row, same ski, paid again
@@ -300,7 +346,10 @@ export class ShotSkiGlue {
         if (!a) return false;
         this.again = null;
         this.pendingFrom = a.from;
-        this.o.commands.push({ type: "shotski", cmd: { a: "order", slots: a.slots, me: a.me, x: a.x, z: a.z, yaw: a.yaw, inside: a.inside, mp: this.othersNear(s, a.x, a.z) } });
+        this.o.commands.push({
+          type: "shotski",
+          cmd: { a: "order", slots: a.slots, me: a.me, x: a.x, z: a.z, yaw: a.yaw, inside: a.inside, mp: this.othersNear(s, a.x, a.z) },
+        });
       },
     });
   }
@@ -342,11 +391,11 @@ export class ShotSkiGlue {
 
   private openOutdoorMenu(s: SimState): void {
     // the bar menu's drinks (same order as indoors; no happy-hour labels: the outdoor till charges list price) + the ski last
-    const items = ([
-      "beer", "lonkero", "cider", "kossu", "salmari", "fisu", "jager", "vissy", "teraglogi", "minttu", "kuohari", "metri", "water",
-    ] as ItemId[]).map((id): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price }));
+    const items = (
+      ["beer", "lonkero", "cider", "kossu", "salmari", "fisu", "jager", "vissy", "teraglogi", "minttu", "kuohari", "metri", "water"] as ItemId[]
+    ).map((id): MenuEntry => ({ kind: "item", id, label: ITEMS[id].name, price: ITEMS[id].price }));
     items.push(this.entry(s));
-    this.o.hooks.openMenu("Après-ski bar", "outdoor bar", items, "The bartender blows on her fingers. \"Quick, before the beer freezes.\"", (e) => {
+    this.o.hooks.openMenu("Après-ski bar", "outdoor bar", items, 'The bartender blows on her fingers. "Quick, before the beer freezes."', (e) => {
       if (this.onPick(e)) return;
       if (e.kind === "item") this.o.commands.push({ type: "buy", item: e.id as ItemId });
     });
@@ -365,8 +414,11 @@ export class ShotSkiGlue {
       if (bar) {
         from = { x: bar.x, z: bar.z };
         // the bar point is at the counter's edge: stand far enough back that the ski (held SKI_FWD out) clears it
-        const dx = h.x - bar.x, dz = h.z - bar.z, dd = Math.hypot(dx, dz);
-        const ux = dd > 0.2 ? dx / dd : Math.sin(yaw), uz = dd > 0.2 ? dz / dd : Math.cos(yaw);
+        const dx = h.x - bar.x,
+          dz = h.z - bar.z,
+          dd = Math.hypot(dx, dz);
+        const ux = dd > 0.2 ? dx / dd : Math.sin(yaw),
+          uz = dd > 0.2 ? dz / dd : Math.cos(yaw);
         if (dd < 1.05) {
           h.x = bar.x + ux * 1.05;
           h.z = bar.z + uz * 1.05;
@@ -375,7 +427,8 @@ export class ShotSkiGlue {
     } else {
       const b = this.counterNear(s) as (Body & { hx?: number; hz?: number; hyaw?: number }) | null;
       if (b) {
-        const hx = b.hx ?? b.x, hz = b.hz ?? b.z;
+        const hx = b.hx ?? b.x,
+          hz = b.hz ?? b.z;
         yaw = Math.atan2(-(hx - h.x), -(hz - h.z));
         from = { x: hx, z: hz };
       } else yaw = s.player.yaw;
@@ -383,7 +436,9 @@ export class ShotSkiGlue {
     const me = Math.floor((slots - 1) / 2);
     if (from && !s.interior) {
       // outdoors: step back from the counter a little, so the row doesn't stand in the counter crowd
-      const dx = h.x - from.x, dz = h.z - from.z, dd = Math.hypot(dx, dz);
+      const dx = h.x - from.x,
+        dz = h.z - from.z,
+        dd = Math.hypot(dx, dz);
       if (dd > 0.2 && dd < 2.7) {
         h.x = from.x + (dx / dd) * 2.7;
         h.z = from.z + (dz / dd) * 2.7;
@@ -391,7 +446,10 @@ export class ShotSkiGlue {
     }
     const c = rowCentre(h.x, h.z, yaw, slots, me);
     this.pendingFrom = from;
-    this.o.commands.push({ type: "shotski", cmd: { a: "order", slots, me, x: c.x, z: c.z, yaw, inside: s.interior?.id ?? "", mp: this.othersNear(s, c.x, c.z) } });
+    this.o.commands.push({
+      type: "shotski",
+      cmd: { a: "order", slots, me, x: c.x, z: c.z, yaw, inside: s.interior?.id ?? "", mp: this.othersNear(s, c.x, c.z) },
+    });
   }
   private pendingFrom: { x: number; z: number } | null = null;
 
@@ -416,11 +474,13 @@ export class ShotSkiGlue {
   private counterNear(s: SimState): Body | null {
     if (s.interior || (s.player.mode !== "walk" && s.player.mode !== "ski")) return null;
     const p = s.player;
-    let best: Body | null = null, bd = 3.4;
+    let best: Body | null = null,
+      bd = 3.4;
     for (const b of this.o.npcs.hittables(this.tmpBodies)) {
       if (b.role !== "bartender" || b.fight) continue;
       const q = b as Body & { hx?: number; hz?: number };
-      const dx = (q.hx ?? b.x) - p.x, dz = (q.hz ?? b.z) - p.z;
+      const dx = (q.hx ?? b.x) - p.x,
+        dz = (q.hz ?? b.z) - p.z;
       const d = Math.hypot(dx, dz);
       if (d > 1 && (dx * -Math.sin(p.yaw) + dz * -Math.cos(p.yaw)) / d < 0.35) continue; // not facing the counter
       if (d < bd) (bd = d), (best = b);
@@ -466,7 +526,8 @@ export class ShotSkiGlue {
 
   private receive(id: number, op: string, data: unknown[]): void {
     const self = this.o.net.selfId;
-    const host = Number(data[0]), rid = Number(data[1]);
+    const host = Number(data[0]),
+      rid = Number(data[1]);
     if (!Number.isFinite(host) || !Number.isFinite(rid)) return;
     const key = `${host}:${rid}`;
     const s = this.o.getState();
@@ -586,7 +647,8 @@ export class ShotSkiGlue {
         this.sent.free = free;
         if (free > 0 && run.fillAt > 0) this.onOpenSlots?.(run.x, run.z, run.inside || null, free);
       }
-      if (run.phase !== this.sent.phase && run.phase === "count") this.send("prog", [host, run.id, packRes(run.res.map((r, i) => (run.who[i] === 0 ? r : 0)) as SkiOutcome[])]);
+      if (run.phase !== this.sent.phase && run.phase === "count")
+        this.send("prog", [host, run.id, packRes(run.res.map((r, i) => (run.who[i] === 0 ? r : 0)) as SkiOutcome[])]);
     }
     this.sent.phase = run.phase;
     if (!this.sent.mark && run.res[run.me] !== 0) {
@@ -624,10 +686,26 @@ export class ShotSkiGlue {
       localKey = `${run.host || self || 0}:${run.id}`;
       const offs = run.who.map((w, i) => this.offFor(localKey, i, w, run.res[i], i === run.me ? run.off : null));
       const res = run.res.map((r, i) => (run.who[i] > 0 ? this.remoteRes(localKey, i, run.phase === "count" ? run.t : 0) : r));
-      views.push({ key: localKey, host: run.host || self, id: run.id, local: true, x: run.x, z: run.z, yaw: run.yaw, slots: run.slots, inside: run.inside, who: run.who.slice(), phase: run.phase, t: run.t, res, offs });
+      views.push({
+        key: localKey,
+        host: run.host || self,
+        id: run.id,
+        local: true,
+        x: run.x,
+        z: run.z,
+        yaw: run.yaw,
+        slots: run.slots,
+        inside: run.inside,
+        who: run.who.slice(),
+        phase: run.phase,
+        t: run.t,
+        res,
+        offs,
+      });
     }
     for (const [k, r] of this.remote) {
-      let phase: View["phase"] = "gather", rt = t - r.t0;
+      let phase: View["phase"] = "gather",
+        rt = t - r.t0;
       if (r.prog) {
         rt = t - r.prog;
         phase = "count";
@@ -646,7 +724,22 @@ export class ShotSkiGlue {
       if (k === localKey) continue;
       const res = r.who.map((w, i) => (w === 0 ? (r.prog ? unpackRes(r.npc, i) || 1 : 0) : w > 0 ? this.remoteRes(k, i, phase === "count" ? rt : 0) : 0));
       const offs = r.who.map((w, i) => this.offFor(k, i, w, res[i], null));
-      views.push({ key: k, host: r.host, id: r.id, local: false, x: r.x, z: r.z, yaw: r.yaw, slots: r.slots, inside: r.inside, who: r.who.map((w) => (w === self && self ? -2 : w)), phase, t: rt, res, offs });
+      views.push({
+        key: k,
+        host: r.host,
+        id: r.id,
+        local: false,
+        x: r.x,
+        z: r.z,
+        yaw: r.yaw,
+        slots: r.slots,
+        inside: r.inside,
+        who: r.who.map((w) => (w === self && self ? -2 : w)),
+        phase,
+        t: rt,
+        res,
+        offs,
+      });
     }
     this.views = views;
 
@@ -656,7 +749,8 @@ export class ShotSkiGlue {
     const lv = run ? views[0] : null;
     if (lv && run) this.local = { phase: run.phase, t: run.t, out: run.res[run.me] || (run.phase === "after" ? 3 : 0), off: run.off ?? 0.5, seed: 0.7 };
     for (const v of views)
-      for (let i = 0; i < v.slots; i++) if (v.who[i] > 0) remoteSki.set(v.who[i], { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: i * 1.7 + 0.3 });
+      for (let i = 0; i < v.slots; i++)
+        if (v.who[i] > 0) remoteSki.set(v.who[i], { phase: v.phase, t: v.t, out: v.res[i], off: v.offs[i], seed: i * 1.7 + 0.3 });
 
     // ---- meshes, walkers, bubbles
     const inside = s.interior?.id ?? "";
@@ -689,11 +783,23 @@ export class ShotSkiGlue {
     this.overlay(run, dt);
     this.camera(run, dt, s);
     // a round of yours just ended: offer another one for a few seconds
-    if (run) this.prev = { slots: run.slots, me: run.me, x: run.x, z: run.z, yaw: run.yaw, inside: run.inside, phase: run.phase, host: run.host, from: this.data.get(localKey)?.from ?? null };
+    if (run)
+      this.prev = {
+        slots: run.slots,
+        me: run.me,
+        x: run.x,
+        z: run.z,
+        yaw: run.yaw,
+        inside: run.inside,
+        phase: run.phase,
+        host: run.host,
+        from: this.data.get(localKey)?.from ?? null,
+      };
     else if (this.prev) {
       const q = this.prev;
       this.prev = null;
-      if (q.phase === "after" && !q.host) this.again = { slots: q.slots, me: q.me, x: q.x, z: q.z, yaw: q.yaw, inside: q.inside, from: q.from, until: now() + 9 };
+      if (q.phase === "after" && !q.host)
+        this.again = { slots: q.slots, me: q.me, x: q.x, z: q.z, yaw: q.yaw, inside: q.inside, from: q.from, until: now() + 9 };
     }
     // bubbles live in the current scene's frame (world outdoors, interior-local inside)
     if (this.bubblesWhere !== inside) {
@@ -754,10 +860,13 @@ export class ShotSkiGlue {
     // the bartender brings it over from the counter during the first second
     const age = v.local ? (v.phase === "gather" ? v.t : 99) : now() - d.born;
     const k = sm(0.2, 1.3, age);
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const ex = v.x + fx * SKI_FWD, ez = v.z + fz * SKI_FWD;
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const ex = v.x + fx * SKI_FWD,
+      ez = v.z + fz * SKI_FWD;
     const from = d.from ?? { x: v.x + fx * 1.6, z: v.z + fz * 1.6 };
-    const cx = from.x + (ex - from.x) * k, cz = from.z + (ez - from.z) * k;
+    const cx = from.x + (ex - from.x) * k,
+      cz = from.z + (ez - from.z) * k;
     const tip = skiTip(v.phase, v.t);
     const lower = v.phase === "after" ? sm(0.9, 1.8, v.t) : 0;
     m.group.position.set(cx - fx * 0.1 * tip, this.floorY(v) + SKI_Y - 0.12 * (1 - k) + 0.26 * tip - 0.18 * lower, cz - fz * 0.1 * tip);
@@ -804,7 +913,8 @@ export class ShotSkiGlue {
   }
 
   private nearestDoor(x: number, z: number): [number, number] | null {
-    let best: [number, number] | null = null, bd = 30;
+    let best: [number, number] | null = null,
+      bd = 30;
     for (const v of this.o.world.features.venues) {
       const d = Math.hypot(v.door[0] - x, v.door[1] - z);
       if (d < bd) (bd = d), (best = [v.door[0], v.door[1]]);
@@ -822,7 +932,8 @@ export class ShotSkiGlue {
       this.inviter.spot = undefined; // the guest who invited you comes first
       if (!taken.has(sp0)) return sp0;
     }
-    let best: Spot | undefined, bd = 14;
+    let best: Spot | undefined,
+      bd = 14;
     for (const q of this.o.interiors.lifeView.activeSpots) {
       if (taken.has(q) || !this.eligible(q)) continue;
       const dd = Math.hypot(q.x - sp.x, q.z - sp.z);
@@ -840,7 +951,9 @@ export class ShotSkiGlue {
     const t = now();
     if (w.back || !v) {
       const b = w.back!;
-      const dx = w.sx - b.x, dz = w.sz - b.z, L = Math.hypot(dx, dz);
+      const dx = w.sx - b.x,
+        dz = w.sz - b.z,
+        L = Math.hypot(dx, dz);
       const u = L < 0.05 ? 1 : Math.min(1, ((t - b.t0) * WALK) / L);
       out.x = b.x + dx * u;
       out.z = b.z + dz * u;
@@ -851,7 +964,9 @@ export class ShotSkiGlue {
       return true;
     }
     const sp = slotPos(v.x, v.z, v.yaw, v.slots, i);
-    const dx = sp.x - w.sx, dz = sp.z - w.sz, L = Math.hypot(dx, dz);
+    const dx = sp.x - w.sx,
+      dz = sp.z - w.sz,
+      L = Math.hypot(dx, dz);
     const u = L < 0.05 ? 1 : Math.min(1, ((t - w.t0) * WALK) / L);
     out.x = w.sx + dx * u;
     out.z = w.sz + dz * u;
@@ -870,7 +985,8 @@ export class ShotSkiGlue {
   private drawOutdoor(c: Ctx): void {
     const s = this.o.getState();
     if (s.interior) return;
-    const p = this.pose, o = { x: 0, z: 0, yaw: 0 };
+    const p = this.pose,
+      o = { x: 0, z: 0, yaw: 0 };
     for (const v of this.views) {
       if (v.inside) continue;
       const d = this.data.get(v.key);
@@ -952,7 +1068,8 @@ export class ShotSkiGlue {
     }
     b.begin();
     if (inside) {
-      const p = this.pose, o = { x: 0, z: 0, yaw: 0 };
+      const p = this.pose,
+        o = { x: 0, z: 0, yaw: 0 };
       for (const v of this.views) {
         if (v.inside !== inside) continue;
         const d = this.data.get(v.key);
@@ -974,7 +1091,9 @@ export class ShotSkiGlue {
       if (!d) continue;
       for (const [i, w] of d.walkers) {
         const sp = slotPos(v.x, v.z, v.yaw, v.slots, i);
-        const dx = sp.x - w.sx, dz = sp.z - w.sz, L = Math.hypot(dx, dz);
+        const dx = sp.x - w.sx,
+          dz = sp.z - w.sz,
+          L = Math.hypot(dx, dz);
         const u = L < 0.05 ? 1 : Math.min(1, ((now() - w.t0) * WALK) / L);
         const q = w as Walker & { lx?: number; lz?: number; lyaw?: number };
         q.lx = w.sx + dx * u;
@@ -1020,7 +1139,8 @@ export class ShotSkiGlue {
     if (!this.inviter) {
       this.inviter = { said: false };
       if (s.interior) {
-        let best: Spot | undefined, bd = 9;
+        let best: Spot | undefined,
+          bd = 9;
         for (const q of this.o.interiors.lifeView.activeSpots) {
           if (!this.eligible(q)) continue;
           const d = Math.hypot(q.x - s.interior.x, q.z - s.interior.z);
@@ -1028,7 +1148,8 @@ export class ShotSkiGlue {
         }
         this.inviter.spot = best;
       } else {
-        let best: Body | undefined, bd = 10;
+        let best: Body | undefined,
+          bd = 10;
         for (const b of this.o.npcs.hittables(this.tmpBodies)) {
           if (!b.role || /bartender|bouncer|police|patrol|reindeer|driver/.test(b.role) || b.fight || b.kind === "deer") continue;
           const d = Math.hypot(b.x - s.player.x, b.z - s.player.z);
@@ -1042,7 +1163,8 @@ export class ShotSkiGlue {
     if (I.said) return;
     I.said = true;
     const text = INVITE_LINES[inv.n % INVITE_LINES.length];
-    if (I.spot) this.bubbles.say(text, new THREE.Vector3(I.spot.x, (I.spot.y ?? 0) + (I.spot.act === "sit" ? 1.6 : 2.05), I.spot.z), { small: true, seconds: 5 });
+    if (I.spot)
+      this.bubbles.say(text, new THREE.Vector3(I.spot.x, (I.spot.y ?? 0) + (I.spot.act === "sit" ? 1.6 : 2.05), I.spot.z), { small: true, seconds: 5 });
     else if (I.body) {
       const b = I.body;
       const pos = new THREE.Vector3(b.x, b.y + b.h + 0.25, b.z);
@@ -1147,7 +1269,14 @@ export class ShotSkiGlue {
     if (out) {
       big = out === 1 ? "Clean!" : out === 2 ? `Spilled on ${this.neighbourName(run)}!` : "Down your chin!";
       cls = out === 1 ? "go" : "bad";
-      sub = out === 1 ? "Bottoms up with the whole ski" : out === 2 ? `Too early · ${Math.abs(run.off ?? 0).toFixed(2)} s` : run.off !== null && run.off < SKI_MISS - GO_T - 0.01 ? `Too late · ${run.off.toFixed(2)} s` : "Too late · you never pressed";
+      sub =
+        out === 1
+          ? "Bottoms up with the whole ski"
+          : out === 2
+            ? `Too early · ${Math.abs(run.off ?? 0).toFixed(2)} s`
+            : run.off !== null && run.off < SKI_MISS - GO_T - 0.01
+              ? `Too late · ${run.off.toFixed(2)} s`
+              : "Too late · you never pressed";
     } else if (t < SKI_READY) {
       big = "Shot ski!";
       cls = "ready";
@@ -1228,7 +1357,32 @@ export class ShotSkiGlue {
 
   /** debug / tests */
   get debug(): unknown {
-    return { e: available("E", this.o.getState()).map((x) => `${x.a.id}:${x.label}`), views: this.views.map((v) => ({ key: v.key, local: v.local, phase: v.phase, t: +v.t.toFixed(2), who: v.who, res: v.res, slots: v.slots, inside: v.inside })), remote: [...this.remote.keys()], leaving: this.leaving.length, walkers: [...this.data.values()].map((d) => [...d.walkers.entries()].map(([i, w]) => ({ i, sx: +w.sx.toFixed(1), sz: +w.sz.toFixed(1), age: +(now() - w.t0).toFixed(1), lx: (w as { lx?: number }).lx?.toFixed(1), lz: (w as { lz?: number }).lz?.toFixed(1) }))), p: [+this.o.getState().player.x.toFixed(1), +this.o.getState().player.z.toFixed(1)] };
+    return {
+      e: available("E", this.o.getState()).map((x) => `${x.a.id}:${x.label}`),
+      views: this.views.map((v) => ({
+        key: v.key,
+        local: v.local,
+        phase: v.phase,
+        t: +v.t.toFixed(2),
+        who: v.who,
+        res: v.res,
+        slots: v.slots,
+        inside: v.inside,
+      })),
+      remote: [...this.remote.keys()],
+      leaving: this.leaving.length,
+      walkers: [...this.data.values()].map((d) =>
+        [...d.walkers.entries()].map(([i, w]) => ({
+          i,
+          sx: +w.sx.toFixed(1),
+          sz: +w.sz.toFixed(1),
+          age: +(now() - w.t0).toFixed(1),
+          lx: (w as { lx?: number }).lx?.toFixed(1),
+          lz: (w as { lz?: number }).lz?.toFixed(1),
+        })),
+      ),
+      p: [+this.o.getState().player.x.toFixed(1), +this.o.getState().player.z.toFixed(1)],
+    };
   }
 }
 
@@ -1258,10 +1412,12 @@ class SkiMesh {
     this.group.name = "shotski";
     this.group.add(this.tilt);
     const L = slots * SKI_SPACING + 0.55;
-    const W = 0.074, T = 0.018;
+    const W = 0.074,
+      T = 0.018;
     // side profile: flat body, gentle camber, tail kick and the upturned shovel at the tip (+x)
     const sh = new THREE.Shape();
-    const x0 = -L / 2, x1 = L / 2;
+    const x0 = -L / 2,
+      x1 = L / 2;
     const tipL = 0.26;
     sh.moveTo(x0, 0.012);
     sh.quadraticCurveTo(x0 + 0.06, 0, x0 + 0.14, 0);

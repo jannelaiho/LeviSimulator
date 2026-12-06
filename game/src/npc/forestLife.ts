@@ -79,17 +79,38 @@ const TOWN = 3;
 const ENTER_V: Partial<Record<AnimalKind, number>> = { hare: 7.5, fox: 4.5, squirrel: 4.5, capercaillie: 2.5 };
 /** Minimap: laavu / wilderness hut icons when near (src/ui/minimap.ts). */
 export const FOREST_POIS: { x: number; z: number }[] = [];
-const POI_POOL = [{ x: 0, z: 0 }, { x: 0, z: 0 }, { x: 0, z: 0 }];
+const POI_POOL = [
+  { x: 0, z: 0 },
+  { x: 0, z: 0 },
+  { x: 0, z: 0 },
+];
 
 export type AnimalKind = "hare" | "fox" | "ptarmigan" | "jay" | "squirrel" | "owl" | "wolverine" | "raven" | "capercaillie" | "dog";
 export const ANIMAL_KINDS: AnimalKind[] = ["hare", "fox", "ptarmigan", "jay", "squirrel", "owl", "wolverine", "raven", "capercaillie", "dog"];
 export type SceneKind = "hunters" | "herder" | "snowshoe" | "photographers" | "lost" | "chase" | "scraps" | "mob" | "wolverine";
 export const SCENE_KINDS: SceneKind[] = ["hunters", "herder", "snowshoe", "photographers", "lost", "chase", "scraps", "mob", "wolverine"];
 export type ForestEvent =
-  | "huntersNear" | "makkara" | "jayTheft" | "lostAsk" | "lostFollow" | "lostWait" | "lostHome" | "wolverine" | "pounce"
-  | "owl" | "chase" | "ptarmigan" | "herder" | "photographers" | "dogVisit" | "shot"
+  | "huntersNear"
+  | "makkara"
+  | "jayTheft"
+  | "lostAsk"
+  | "lostFollow"
+  | "lostWait"
+  | "lostHome"
+  | "wolverine"
+  | "pounce"
+  | "owl"
+  | "chase"
+  | "ptarmigan"
+  | "herder"
+  | "photographers"
+  | "dogVisit"
+  | "shot"
   // (hunt) hunting (src/player/hunting.ts)
-  | "hunterTalk" | "dogFound" | "huntMoose" | "huntLeft";
+  | "hunterTalk"
+  | "dogFound"
+  | "huntMoose"
+  | "huntLeft";
 /** (hunt) a shot / killed animal, for the hunting glue (legality, meat, trophies) */
 export interface ForestKill {
   kind: AnimalKind;
@@ -119,7 +140,11 @@ const ANIMAL_W: Record<Daypart, Partial<Record<AnimalKind, number>>> = {
 };
 /** (forest v2) species by zone (the woods use ANIMAL_W): believable and occasional in town */
 const ZONE_W: Record<"edge" | "town" | "open", Record<Daypart, Partial<Record<AnimalKind, number>>>> = {
-  edge: { 0: { hare: 3, jay: 2, raven: 2, squirrel: 2, ptarmigan: 2, fox: 1 }, 1: { hare: 3, fox: 3, ptarmigan: 1.5, raven: 1, jay: 1, squirrel: 0.5 }, 2: { hare: 3, fox: 3, owl: 1.5 } },
+  edge: {
+    0: { hare: 3, jay: 2, raven: 2, squirrel: 2, ptarmigan: 2, fox: 1 },
+    1: { hare: 3, fox: 3, ptarmigan: 1.5, raven: 1, jay: 1, squirrel: 0.5 },
+    2: { hare: 3, fox: 3, owl: 1.5 },
+  },
   town: { 0: { hare: 2, raven: 2.5, jay: 1.5, squirrel: 1.5, ptarmigan: 0.6 }, 1: { hare: 2, fox: 2, raven: 1.5, jay: 0.5 }, 2: { fox: 3, hare: 2, owl: 0.4 } },
   open: { 0: { ptarmigan: 3, raven: 2, hare: 1 }, 1: { ptarmigan: 2, hare: 2, fox: 1, raven: 1 }, 2: { hare: 2, fox: 2 } },
 };
@@ -147,7 +172,8 @@ export interface ForestSense {
 
 // ---------------------------------------------------------------- entities
 
-interface Animal extends NavMem { // (solid) + steering memory
+interface Animal extends NavMem {
+  // (solid) + steering memory
   active: boolean;
   kind: AnimalKind;
   x: number;
@@ -192,11 +218,30 @@ interface Animal extends NavMem { // (solid) + steering memory
   kg: number;
 }
 /** (hunt) how much it takes (src/combat/weapons.ts GUNS dmg: rifle 6, shotgun 1.1 a pellet, pistol 3.2; a snowball 0.35) */
-const HP: Record<AnimalKind, number> = { hare: 0.75, fox: 1.6, ptarmigan: 0.4, jay: 0.4, squirrel: 0.4, owl: 0.7, wolverine: 3.5, raven: 0.6, capercaillie: 1.0, dog: 99 };
+const HP: Record<AnimalKind, number> = {
+  hare: 0.75,
+  fox: 1.6,
+  ptarmigan: 0.4,
+  jay: 0.4,
+  squirrel: 0.4,
+  owl: 0.7,
+  wolverine: 3.5,
+  raven: 0.6,
+  capercaillie: 1.0,
+  dog: 99,
+};
 /** (hunt) hit cylinder (radius, height, m at scale 1): a little generous, they are small and the camera is far */
 const HIT: Record<AnimalKind, [number, number]> = {
-  hare: [0.26, 0.5], fox: [0.3, 0.6], ptarmigan: [0.2, 0.32], jay: [0.17, 0.28], squirrel: [0.17, 0.32], owl: [0.22, 0.5],
-  wolverine: [0.4, 0.6], raven: [0.22, 0.36], capercaillie: [0.28, 0.65], dog: [0.4, 0.6],
+  hare: [0.26, 0.5],
+  fox: [0.3, 0.6],
+  ptarmigan: [0.2, 0.32],
+  jay: [0.17, 0.28],
+  squirrel: [0.17, 0.32],
+  owl: [0.22, 0.5],
+  wolverine: [0.4, 0.6],
+  raven: [0.22, 0.36],
+  capercaillie: [0.28, 0.65],
+  dog: [0.4, 0.6],
 };
 
 type PMode = "walk" | "stand" | "sit" | "ride" | "wave";
@@ -228,7 +273,8 @@ interface Person {
   lookUp: number;
 }
 
-interface Deer extends NavMem { // (solid)
+interface Deer extends NavMem {
+  // (solid)
   active: boolean;
   x: number;
   y: number;
@@ -281,7 +327,13 @@ interface Site {
   lit: number;
 }
 
-const TINTS = [new THREE.Color(1, 1, 1), new THREE.Color(0.85, 0.85, 0.85), new THREE.Color(1.15, 1.1, 1.05), new THREE.Color(0.7, 0.68, 0.66), new THREE.Color(1.5, 1.5, 1.5)];
+const TINTS = [
+  new THREE.Color(1, 1, 1),
+  new THREE.Color(0.85, 0.85, 0.85),
+  new THREE.Color(1.15, 1.1, 1.05),
+  new THREE.Color(0.7, 0.68, 0.66),
+  new THREE.Color(1.5, 1.5, 1.5),
+];
 const ORANGE = new THREE.Color("#ff6a10");
 const ORANGE2 = new THREE.Color("#ff8a1a");
 const HUNTER_GREEN = new THREE.Color("#3f4a2e");
@@ -302,14 +354,32 @@ const WINGS: Partial<Record<AnimalKind, { p: number[]; span: number; chord: numb
   owl: { p: [0.1, 0.3, 0], span: 0.6, chord: 0.6, col: new THREE.Color(0x8b8276) },
 };
 /** (solid) body radius for collision (m) */
-const NAV_R: Record<AnimalKind, number> = { hare: 0.2, fox: 0.25, ptarmigan: 0.14, jay: 0.1, squirrel: 0.12, owl: 0.15, wolverine: 0.35, raven: 0.15, capercaillie: 0.2, dog: 0.32 };
+const NAV_R: Record<AnimalKind, number> = {
+  hare: 0.2,
+  fox: 0.25,
+  ptarmigan: 0.14,
+  jay: 0.1,
+  squirrel: 0.12,
+  owl: 0.15,
+  wolverine: 0.35,
+  raven: 0.15,
+  capercaillie: 0.2,
+  dog: 0.32,
+};
 /** (owlfix) owl perch branches kept at once, and the colour of a dead snag under one where there is no tree */
 const MAX_PERCHES = 6;
 const SNAG_COL = new THREE.Color(0x4a3a2c);
 const BIRD = new Set<AnimalKind>(["ptarmigan", "jay", "raven", "capercaillie", "owl"]);
 
-const _M = new THREE.Matrix4(), _T = new THREE.Matrix4(), _S = new THREE.Matrix4(), _B = new THREE.Matrix4();
-const _P = new THREE.Vector3(), _Q = new THREE.Quaternion(), _E = new THREE.Euler(), _V = new THREE.Vector3(), _ONE = new THREE.Vector3(1, 1, 1);
+const _M = new THREE.Matrix4(),
+  _T = new THREE.Matrix4(),
+  _S = new THREE.Matrix4(),
+  _B = new THREE.Matrix4();
+const _P = new THREE.Vector3(),
+  _Q = new THREE.Quaternion(),
+  _E = new THREE.Euler(),
+  _V = new THREE.Vector3(),
+  _ONE = new THREE.Vector3(1, 1, 1);
 const _C = new THREE.Color();
 
 // ---------------------------------------------------------------- system
@@ -368,7 +438,19 @@ export class ForestLife {
   /** a wolverine passes (x, z): moose nearby may react (glue) */
   onWolverine: ((x: number, z: number) => void) | null = null;
   vehicles: Vehicles | null = null;
-  readonly stats = { spawned: {} as Record<string, number>, scenes: {} as Record<string, number>, active: 0, people: 0, scenesActive: 0, inWoods: false, woodsT: 0, lastMs: 0, zone: "none" as Zone, ambient: 0, bumps: 0 /* (solid) steps that ran into something */ };
+  readonly stats = {
+    spawned: {} as Record<string, number>,
+    scenes: {} as Record<string, number>,
+    active: 0,
+    people: 0,
+    scenesActive: 0,
+    inWoods: false,
+    woodsT: 0,
+    lastMs: 0,
+    zone: "none" as Zone,
+    ambient: 0,
+    bumps: 0 /* (solid) steps that ran into something */,
+  };
   private inWoods = false;
   private sense0: ForestSense = { vx: 0, vz: 0, vehicle: false, sprint: false };
   private frustum: THREE.Frustum | null = null;
@@ -378,7 +460,10 @@ export class ForestLife {
   private theftArmed = 0;
   private lostDone = 0;
 
-  constructor(private world: World, seed: number) {
+  constructor(
+    private world: World,
+    seed: number,
+  ) {
     this.rng = new Rng(seed);
     this.group.name = "forest-life";
     this.nextAnimal = this.rng.range(3, 8);
@@ -396,8 +481,16 @@ export class ForestLife {
       return im;
     };
     const geos: Record<AnimalKind, () => THREE.BufferGeometry> = {
-      hare: M.hareGeo, fox: M.foxGeo, ptarmigan: M.ptarmiganGeo, jay: M.jayGeo, squirrel: M.squirrelGeo, owl: M.owlGeo,
-      wolverine: M.wolverineGeo, raven: M.ravenGeo, capercaillie: M.capercaillieGeo, dog: M.dogGeo,
+      hare: M.hareGeo,
+      fox: M.foxGeo,
+      ptarmigan: M.ptarmiganGeo,
+      jay: M.jayGeo,
+      squirrel: M.squirrelGeo,
+      owl: M.owlGeo,
+      wolverine: M.wolverineGeo,
+      raven: M.ravenGeo,
+      capercaillie: M.capercaillieGeo,
+      dog: M.dogGeo,
     };
     for (const k of ANIMAL_KINDS) {
       this.kindMesh.set(k, mk(geos[k](), MAX_ANIMALS));
@@ -414,25 +507,94 @@ export class ForestLife {
     this.deerHead = mk(rd.head, MAX_DEER);
     this.deerLegs = mk(rd.leg, MAX_DEER * 4);
     this.props = [mk(M.rifleGeo(), MAX_PEOPLE), mk(M.stickGeo(), MAX_PEOPLE), mk(M.tripodGeo(), MAX_PEOPLE)];
-    const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff2d0, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xfff2d0,
+      transparent: true,
+      opacity: 0.07,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: true,
+    });
     this.beams = mk(M.beamGeo(), MAX_PEOPLE, beamMat, "forest-life-beams");
     for (let i = 0; i < MAX_ANIMALS; i++)
       this.animals.push({
-        active: false, kind: "hare", x: 0, y: 0, z: 0, yaw: 0, v: 0, alt: 0, vy: 0, pitch: 0, roll: 0, state: "", st: 0, life: 0, phase: 0,
-        tx: 0, tz: 0, ax: 0, az: 0, ay: 0, other: null, scene: null, seed: i * 0.37, flap: 0, sink: 0, printD: 0, zig: 0, cool: 0, scale: 1, flock: 0, body: null, amb: false, hp: 1, kg: 0,
+        active: false,
+        kind: "hare",
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        v: 0,
+        alt: 0,
+        vy: 0,
+        pitch: 0,
+        roll: 0,
+        state: "",
+        st: 0,
+        life: 0,
+        phase: 0,
+        tx: 0,
+        tz: 0,
+        ax: 0,
+        az: 0,
+        ay: 0,
+        other: null,
+        scene: null,
+        seed: i * 0.37,
+        flap: 0,
+        sink: 0,
+        printD: 0,
+        zig: 0,
+        cool: 0,
+        scale: 1,
+        flock: 0,
+        body: null,
+        amb: false,
+        hp: 1,
+        kg: 0,
       });
     // (hunt) each pool slot has a hit body: guns / throws (npcs.hitBody -> react.strike), cars (react.launch); a carcass is talkable (E: take it)
     this.animals.forEach((a, i) => {
       this.hitBodies[i] = {
-        x: 0, y: 0, z: 0, yaw: 0, r: 0.2, h: 0.4, role: null, kind: "wild", fight: null, friends: null,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        r: 0.2,
+        h: 0.4,
+        role: null,
+        kind: "wild",
+        fight: null,
+        friends: null,
         react: { strike: (dmg, fx, fz) => this.hurt(a, dmg, fx, fz), launch: (vx, _vy, vz) => (a.state === "dead" ? false : (this.hurt(a, 9, vx, vz), true)) },
         onTalk: () => this.take(a),
       };
     });
     for (let i = 0; i < MAX_PEOPLE; i++) {
       const p: Person = {
-        active: false, x: 0, y: 0, z: 0, yaw: 0, v: 0, tx: 0, tz: 0, mode: "stand", look: makeLook(this.rng, "local"), pose: newPose(), gait: newGait(i),
-        body: null as unknown as Body, seed: i * 0.61, prop: 0, px: 0, pz: 0, pyaw: 0, torch: false, scene: null, slot: 0, lookUp: 0,
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0,
+        v: 0,
+        tx: 0,
+        tz: 0,
+        mode: "stand",
+        look: makeLook(this.rng, "local"),
+        pose: newPose(),
+        gait: newGait(i),
+        body: null as unknown as Body,
+        seed: i * 0.61,
+        prop: 0,
+        px: 0,
+        pz: 0,
+        pyaw: 0,
+        torch: false,
+        scene: null,
+        slot: 0,
+        lookUp: 0,
       };
       p.body = { x: 0, y: 0, z: 0, yaw: 0, r: 0.4, h: 1.75, role: "hunter", fight: null, friends: null };
       p.body.onTalk = (px, pz) => this.talked(p, px, pz);
@@ -440,7 +602,25 @@ export class ForestLife {
     }
     for (let i = 0; i < MAX_DEER; i++) this.deer.push({ active: false, x: 0, y: 0, z: 0, yaw: 0, v: 0, phase: i, ox: 0, oz: 0, tint: TINTS[0], scale: 1 });
     for (let i = 0; i < MAX_SCENES + MAX_SITES; i++)
-      this.scenes.push({ active: false, kind: "chase", st: 0, x: 0, z: 0, dx: 0, dz: 0, a: 0, b: 0, c: 0, people: [], animals: [], site: null, told: false, joined: false, findT: 0, moose: false });
+      this.scenes.push({
+        active: false,
+        kind: "chase",
+        st: 0,
+        x: 0,
+        z: 0,
+        dx: 0,
+        dz: 0,
+        a: 0,
+        b: 0,
+        c: 0,
+        people: [],
+        animals: [],
+        site: null,
+        told: false,
+        joined: false,
+        findT: 0,
+        moose: false,
+      });
     for (let i = 0; i < 8; i++) this.noisePool.push({ x: 0, z: 0, r: 0 });
   }
 
@@ -469,7 +649,8 @@ export class ForestLife {
   /** (forest v2) buildings in the 3x3 block of 50 m cells around (x, z) */
   builtAt(x: number, z: number): number {
     if (!this.built) this.buildGrids();
-    const i = Math.floor(x / 50), j = Math.floor(z / 50);
+    const i = Math.floor(x / 50),
+      j = Math.floor(z / 50);
     let n = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) n += this.built!.get((i + a + 500) * 2000 + j + b + 500) ?? 0;
     return n;
@@ -480,7 +661,8 @@ export class ForestLife {
     for (const b of f.buildings) {
       const p = b.points;
       if (!p.length) continue;
-      let x = 0, z = 0;
+      let x = 0,
+        z = 0;
       for (const q of p) (x += q[0]), (z += q[1]);
       const k = (Math.floor(x / p.length / 50) + 500) * 2000 + Math.floor(z / p.length / 50) + 500;
       this.built.set(k, (this.built.get(k) ?? 0) + 1);
@@ -513,12 +695,14 @@ export class ForestLife {
   /** a spot dMin..dMax from the player, out of view; null if none found */
   private findSpot(c: Ctx, dMin: number, dMax: number, minForest = 0.05, needUnseen = true, aheadBias = 0): { x: number; z: number } | null {
     const r = this.rng;
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     for (let k = 0; k < 28; k++) {
       let a = r.next() * Math.PI * 2;
       if (aheadBias > 0 && r.chance(aheadBias)) a = Math.atan2(fz, fx) + r.range(-1.6, 1.6);
       const d = r.range(dMin, dMax);
-      const x = c.px + Math.cos(a) * d, z = c.pz + Math.sin(a) * d;
+      const x = c.px + Math.cos(a) * d,
+        z = c.pz + Math.sin(a) * d;
       if (!this.okSpot(x, z, minForest)) continue;
       if (needUnseen && !unseen(c, x, this.world.heightAt(x, z), z, 400)) continue;
       return SPOT.set(x, z);
@@ -685,7 +869,8 @@ export class ForestLife {
   spawnAnimal(c: Ctx, kind: AnimalKind, debug = false, dist = 0): Animal | null {
     let x: number, z: number;
     if (debug) {
-      const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+      const fx = -Math.sin(c.pyaw),
+        fz = -Math.cos(c.pyaw);
       const d = dist > 0 ? dist : kind === "owl" ? 14 : kind === "raven" || kind === "wolverine" ? 22 : kind === "ptarmigan" ? 11 : 7;
       // a little to the right of the player (not hidden behind them on screen)
       x = c.px + fx * d - fz * 2.2;
@@ -800,7 +985,7 @@ export class ForestLife {
     a.tz = (fz / l) * (a.alt > 0.05 ? Math.min(6, v0 + 2) : 0);
     a.amb = false;
     a.flock = 0;
-    for (const o of this.animals) if (o.active && o.other === a) (o.kind === "fox" ? this.giveUp(o) : (o.other = null));
+    for (const o of this.animals) if (o.active && o.other === a) o.kind === "fox" ? this.giveUp(o) : (o.other = null);
     if (!a.alt) this.onPrint?.(a.x, a.z, fx / l, fz / l, 2);
     this.onKill?.({ kind: a.kind, x: a.x, z: a.z, local, hunt: !!a.scene?.joined || this.joinedHunt() !== null, kg: a.kg, ref: a }); // (scores) kg, ref
   }
@@ -811,7 +996,8 @@ export class ForestLife {
   }
   /** (hunt) another player killed something here (relayed): drop the nearest live one of that kind, or a carcass */
   remoteKill(kind: AnimalKind, x: number, z: number): void {
-    let best: Animal | null = null, bd = 12;
+    let best: Animal | null = null,
+      bd = 12;
     for (const a of this.animals) {
       if (!a.active || a.kind !== kind || a.state === "dead") continue;
       const d = Math.hypot(a.x - x, a.z - z);
@@ -847,7 +1033,8 @@ export class ForestLife {
 
   /** (hunt) a hunter of the party nearest (x, z) within r says something (null: nobody near) */
   hunterSay(text: string, x: number, z: number, r = 90): boolean {
-    let best: Person | null = null, bd = r;
+    let best: Person | null = null,
+      bd = r;
     for (const p of this.people) {
       if (!p.active || p.body.role !== "hunter") continue;
       const d = Math.hypot(p.x - x, p.z - z);
@@ -860,7 +1047,8 @@ export class ForestLife {
 
   /** (hunt) the party the player joined: the line forms on you, the spitz ranges ahead and finds game now and then */
   private stepJoined(c: Ctx, s: Scene): void {
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     const moving = Math.hypot(this.sense0.vx, this.sense0.vz) > 0.6;
     s.x = c.px;
     s.z = c.pz;
@@ -888,11 +1076,14 @@ export class ForestLife {
     if (s.moose && this.moose) {
       // the moose drive: the dog has a bull moving; it crosses ahead of the line
       for (let k = 0; k < 16; k++) {
-        const side = this.rng.chance(0.5) ? 1 : -1, d = this.rng.range(80, 110);
+        const side = this.rng.chance(0.5) ? 1 : -1,
+          d = this.rng.range(80, 110);
         const a = Math.atan2(s.dz, s.dx) + side * this.rng.range(1.0, 1.5);
-        const x = c.px + Math.cos(a) * d, z = c.pz + Math.sin(a) * d;
+        const x = c.px + Math.cos(a) * d,
+          z = c.pz + Math.sin(a) * d;
         if (!this.okSpot(x, z, 0) || !spawnHidden(c, x, this.world.heightAt(x, z), z, 400, 60, 3)) continue;
-        const tx = c.px + (s.dx / l) * 45 - (x - c.px) * 0.8, tz = c.pz + (s.dz / l) * 45 - (z - c.pz) * 0.8;
+        const tx = c.px + (s.dx / l) * 45 - (x - c.px) * 0.8,
+          tz = c.pz + (s.dz / l) * 45 - (z - c.pz) * 0.8;
         if (this.moose.spawnAt(x, z, tx, tz, "bull", "walk")) {
           s.moose = false;
           if (dog) (dog.state = "bay"), (dog.st = 0), (dog.ax = x), (dog.az = z);
@@ -925,31 +1116,39 @@ export class ForestLife {
    * animals run in ("enter"), birds glide in and land ("glide"), ravens circle overhead. Null if no spot.
    */
   spawnAmbient(c: Ctx, kind: AnimalKind, zone: Zone): Animal | null {
-    const r = this.rng, w = this.world;
+    const r = this.rng,
+      w = this.world;
     const town = zone !== "woods";
     // the view direction: from the (third-person) camera to the player
-    const vx = c.px - c.cam.x, vz = c.pz - c.cam.z;
+    const vx = c.px - c.cam.x,
+      vz = c.pz - c.cam.z;
     const va = Math.hypot(vx, vz) > 0.5 ? Math.atan2(vz, vx) : Math.atan2(-Math.cos(c.pyaw), -Math.sin(c.pyaw));
     // town: a squirrel needs trees, ptarmigan a piste nearby
     if (kind === "squirrel" && zone === "town" && this.density(c.px, c.pz) < 0.03) kind = "hare";
     // 1) the spot in view it ends up at
     const minF = zone === "woods" && kind !== "ptarmigan" && kind !== "raven" ? 0.05 : 0;
-    let tx = 0, tz = 0, ok = false;
+    let tx = 0,
+      tz = 0,
+      ok = false;
     for (let k = 0; k < 14 && !ok; k++) {
-      const a = va + r.range(-0.42, 0.42), d = r.range(zone === "town" ? 14 : 18, zone === "town" ? 34 : 42);
+      const a = va + r.range(-0.42, 0.42),
+        d = r.range(zone === "town" ? 14 : 18, zone === "town" ? 34 : 42);
       tx = c.px + Math.cos(a) * d;
       tz = c.pz + Math.sin(a) * d;
-      ok = this.okSpot(tx, tz, minF, kind === "fox" || kind === "raven", town) && !(zone === "town" && w.isOnRoad(tx, tz) && kind !== "fox" && kind !== "raven");
+      ok =
+        this.okSpot(tx, tz, minF, kind === "fox" || kind === "raven", town) && !(zone === "town" && w.isOnRoad(tx, tz) && kind !== "fox" && kind !== "raven");
     }
     if (!ok) return null;
     if (kind === "ptarmigan" && zone === "town" && !w.pisteAt(tx, tz)) kind = "raven";
     const flier = BIRD.has(kind);
     const alt0 = kind === "raven" ? r.range(16, 22) : kind === "owl" ? 7 : flier ? 5 : 0;
     // 2) where it comes from: just outside the view, off to a side (a little behind at most)
-    let sx = 0, sz = 0;
+    let sx = 0,
+      sz = 0;
     ok = false;
     for (let k = 0; k < 18 && !ok; k++) {
-      const a = va + (r.chance(0.5) ? 1 : -1) * r.range(1.05, 2.0), d = r.range(zone === "town" ? 22 : 26, kind === "raven" ? 85 : 55);
+      const a = va + (r.chance(0.5) ? 1 : -1) * r.range(1.05, 2.0),
+        d = r.range(zone === "town" ? 22 : 26, kind === "raven" ? 85 : 55);
       sx = c.px + Math.cos(a) * d;
       sz = c.pz + Math.sin(a) * d;
       if (!flier && !this.okSpot(sx, sz, 0, true, true)) continue;
@@ -959,7 +1158,8 @@ export class ForestLife {
     const n = kind === "ptarmigan" ? (LOW ? 3 : 4 + r.int(3)) : kind === "jay" || kind === "raven" ? 1 + r.int(2) : 1;
     let lead: Animal | null = null;
     for (let i = 0; i < n; i++) {
-      const ox = i ? r.range(-3, 3) : 0, oz = i ? r.range(-3, 3) : 0;
+      const ox = i ? r.range(-3, 3) : 0,
+        oz = i ? r.range(-3, 3) : 0;
       const a = this.newAnimal(kind, sx + ox, sz + oz, flier ? "glide" : "enter");
       if (!a) break;
       a.amb = true;
@@ -999,13 +1199,27 @@ export class ForestLife {
     a.tx = a.x;
     a.tz = a.z;
     a.zig = 0;
-    a.state = a.kind === "hare" ? "sit" : a.kind === "fox" ? "listen" : a.kind === "squirrel" ? "situp" : a.kind === "owl" ? "perch" : a.kind === "jay" ? "flit" : "feed";
+    a.state =
+      a.kind === "hare"
+        ? "sit"
+        : a.kind === "fox"
+          ? "listen"
+          : a.kind === "squirrel"
+            ? "situp"
+            : a.kind === "owl"
+              ? "perch"
+              : a.kind === "jay"
+                ? "flit"
+                : "feed";
     if (a.kind === "jay" && a.cool <= 0) audio.play("jayCall", _V.set(a.x, a.y + 1, a.z), { gain: 0.6, ref: 12 }), (a.cool = 4);
   }
 
   /** put a perched bird on top of the nearest small tree (silhouette against the sky) */
   private perchOnTree(a: Animal, x: number, z: number, r: number): void {
-    let best = -1, bx = x, bz = z, bh = 6;
+    let best = -1,
+      bx = x,
+      bz = z,
+      bh = 6;
     forestRegistry.current?.eachTrunk(x, z, Math.max(6, r), (tx, tz, _tr, h) => {
       if (h < 3.5 || h > 11) return;
       const s = -Math.hypot(tx - x, tz - z) - Math.abs(h - 6) * 0.5;
@@ -1034,10 +1248,13 @@ export class ForestLife {
 
   /** head a mover so it crosses in front of the player at 20-45 m */
   private aimAcross(a: Animal, c: Ctx): void {
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     const d = this.rng.range(20, 45);
-    const cx = c.px + fx * d, cz = c.pz + fz * d;
-    const ex = cx + (cx - a.x), ez = cz + (cz - a.z);
+    const cx = c.px + fx * d,
+      cz = c.pz + fz * d;
+    const ex = cx + (cx - a.x),
+      ez = cz + (cz - a.z);
     a.tx = ex;
     a.tz = ez;
     a.yaw = Math.atan2(-(ex - a.x), -(ez - a.z));
@@ -1054,7 +1271,8 @@ export class ForestLife {
       if (old) this.endScene(old);
     }
     const r = this.rng;
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     // where: debug = in front of the player and in view; else out of view at a distance
     const near = (d: number, side = 0) => {
       if (debug) return SPOT.set(c.px + fx * d - fz * side, c.pz + fz * d + fx * side);
@@ -1080,7 +1298,7 @@ export class ForestLife {
         const fox = this.newAnimal("fox", sp.x + 1.2, sp.z, "scraps", s);
         for (let i = 0; i < 2; i++) {
           const rv = this.newAnimal("raven", sp.x + r.range(-2.5, 2.5), sp.z + r.range(-2.5, 2.5), "ground", s);
-          if (rv) rv.ax = sp.x, rv.az = sp.z;
+          if (rv) (rv.ax = sp.x), (rv.az = sp.z);
         }
         if (!fox) return this.fail(s);
         fox.ax = sp.x;
@@ -1118,7 +1336,7 @@ export class ForestLife {
         if (!sp) return null;
         // walking across the player's path, roughly
         const s = this.newScene(kind, sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
-        if (r.chance(0.5)) s.dx = -s.dx, s.dz = -s.dz;
+        if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
         const n = LOW ? 2 : 2 + r.int(2);
         for (let i = 0; i < n; i++) {
           const p = this.newPerson(s, "hunter", sp.x - s.dx * i * 4 + s.dz * (i - 1) * 6, sp.z - s.dz * i * 4 - s.dx * (i - 1) * 6, "hunter");
@@ -1128,7 +1346,7 @@ export class ForestLife {
           p.yaw = Math.atan2(-s.dx, -s.dz);
         }
         const dog = this.newAnimal("dog", sp.x + s.dx * 8, sp.z + s.dz * 8, "range", s);
-        if (dog) dog.ax = sp.x, dog.az = sp.z;
+        if (dog) (dog.ax = sp.x), (dog.az = sp.z);
         s.a = r.range(35, 70); // walk this long, then stand at the passi
         return s;
       }
@@ -1137,7 +1355,8 @@ export class ForestLife {
         if (!sp) return null;
         const s = this.newScene(kind, sp.x, sp.z, 0, 0)!;
         // drive across in front of the player
-        const tx = c.px + fx * (debug ? 35 : 40), tz = c.pz + fz * (debug ? 35 : 40);
+        const tx = c.px + fx * (debug ? 35 : 40),
+          tz = c.pz + fz * (debug ? 35 : 40);
         s.dx = tx - sp.x;
         s.dz = tz - sp.z;
         const l = Math.hypot(s.dx, s.dz) || 1;
@@ -1168,10 +1387,16 @@ export class ForestLife {
         const sp = near(debug ? 22 : 100);
         if (!sp) return null;
         const s = this.newScene(kind, sp.x, sp.z, -(sp.z - c.pz), sp.x - c.px)!;
-        if (r.chance(0.5)) s.dx = -s.dx, s.dz = -s.dz;
+        if (r.chance(0.5)) (s.dx = -s.dx), (s.dz = -s.dz);
         const n = LOW ? 3 : 4 + r.int(2);
         for (let i = 0; i < n; i++) {
-          const p = this.newPerson(s, i === 0 ? "guide" : "snowshoer", sp.x - s.dx * i * 2.2, sp.z - s.dz * i * 2.2, i === 0 ? "local" : r.chance(0.5) ? "ski" : "street");
+          const p = this.newPerson(
+            s,
+            i === 0 ? "guide" : "snowshoer",
+            sp.x - s.dx * i * 2.2,
+            sp.z - s.dz * i * 2.2,
+            i === 0 ? "local" : r.chance(0.5) ? "ski" : "street",
+          );
           if (!p) break;
           p.prop = 3;
           p.mode = "walk";
@@ -1198,7 +1423,13 @@ export class ForestLife {
         const n = LOW ? 2 : 2 + r.int(2);
         const face = r.next() * Math.PI * 2; // they all point the same way (north, where the aurora isn't)
         for (let i = 0; i < n; i++) {
-          const p = this.newPerson(s, "photographer", sp.x + Math.cos(i * 2.1) * (2 + i * 1.6), sp.z + Math.sin(i * 2.1) * (2 + i * 1.6), r.chance(0.5) ? "street" : "ski");
+          const p = this.newPerson(
+            s,
+            "photographer",
+            sp.x + Math.cos(i * 2.1) * (2 + i * 1.6),
+            sp.z + Math.sin(i * 2.1) * (2 + i * 1.6),
+            r.chance(0.5) ? "street" : "ski",
+          );
           if (!p) break;
           p.yaw = face + r.range(-0.3, 0.3);
           p.prop = 4;
@@ -1242,11 +1473,15 @@ export class ForestLife {
     for (const rd of w.features.roads) {
       if (rd.kind !== "path" && rd.kind !== "track") continue;
       for (let i = 1; i < rd.points.length; i += 3) {
-        const [x0, z0] = rd.points[i - 1], [x1, z1] = rd.points[i];
-        const dx = x1 - x0, dz = z1 - z0, l = Math.hypot(dx, dz);
+        const [x0, z0] = rd.points[i - 1],
+          [x1, z1] = rd.points[i];
+        const dx = x1 - x0,
+          dz = z1 - z0,
+          l = Math.hypot(dx, dz);
         if (l < 1) continue;
         const side = r.chance(0.5) ? 1 : -1;
-        const x = x1 - (dz / l) * 14 * side, z = z1 + (dx / l) * 14 * side;
+        const x = x1 - (dz / l) * 14 * side,
+          z = z1 + (dx / l) * 14 * side;
         const dv = Math.hypot(x - FOREST_VILLAGE.x, z - FOREST_VILLAGE.z);
         if (dv < 450 || dv > 2200) continue;
         if (!this.okSpot(x, z, 0.12)) continue;
@@ -1261,9 +1496,24 @@ export class ForestLife {
     const geo = M.laavuGeo();
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
     const fgeo = M.flameGeo();
-    const fmat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: true });
+    const fmat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.9,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: true,
+    });
     const ggeo = new THREE.CircleGeometry(3.2, 20).rotateX(-Math.PI / 2);
-    const gmat = new THREE.MeshBasicMaterial({ color: 0xff7a30, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, map: glowTexture(), fog: true });
+    const gmat = new THREE.MeshBasicMaterial({
+      color: 0xff7a30,
+      transparent: true,
+      opacity: 0.22,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      map: glowTexture(),
+      fog: true,
+    });
     for (const c of cand) {
       if (this.sites.length >= MAX_SITES) break;
       if (this.sites.some((s) => Math.hypot(s.x - c.x, s.z - c.z) < 500)) continue;
@@ -1336,12 +1586,15 @@ export class ForestLife {
     site.scene = s;
     const r = this.rng;
     const n = LOW ? 2 : 2 + r.int(2);
-    const cs = Math.cos(site.yaw), sn = Math.sin(site.yaw);
+    const cs = Math.cos(site.yaw),
+      sn = Math.sin(site.yaw);
     for (let i = 0; i < n; i++) {
       // on the bench logs either side of the fire (local x = +-1.9) or inside the shelter
       const side = i % 2 ? 1 : -1;
-      const lx = i < 2 ? side * 1.9 : 0.6, lz = i < 2 ? -0.2 + (i >> 1) * 0.6 : 2.85;
-      const x = site.x + lx * cs + lz * sn, z = site.z - lx * sn + lz * cs;
+      const lx = i < 2 ? side * 1.9 : 0.6,
+        lz = i < 2 ? -0.2 + (i >> 1) * 0.6 : 2.85;
+      const x = site.x + lx * cs + lz * sn,
+        z = site.z - lx * sn + lz * cs;
       const p = this.newPerson(s, "camper", x, z, r.chance(0.6) ? "local" : "street");
       if (!p) break;
       p.mode = "sit";
@@ -1441,9 +1694,23 @@ export class ForestLife {
         const hunters = this.scenes.some((q) => q.active && q.kind === "hunters");
         this.shotT = hunters ? this.rng.range(35, 100) : this.rng.range(150, 400);
         if (dp === 0 && (hunters || this.rng.chance(0.5))) {
-          const a = this.rng.next() * Math.PI * 2, d = this.rng.range(500, 900);
-          audio.play("shotEcho", _V.set(c.px + Math.cos(a) * d, c.py + 30, c.pz + Math.sin(a) * d), { gain: 1, ref: 260, reverb: 0.9, bus: "amb", pitch: this.rng.range(0.9, 1.1) });
-          if (this.rng.chance(0.4)) audio.play("shotEcho", _V.set(c.px + Math.cos(a) * d, c.py + 30, c.pz + Math.sin(a) * d), { gain: 0.8, ref: 260, reverb: 0.9, bus: "amb", delay: this.rng.range(1.5, 4) });
+          const a = this.rng.next() * Math.PI * 2,
+            d = this.rng.range(500, 900);
+          audio.play("shotEcho", _V.set(c.px + Math.cos(a) * d, c.py + 30, c.pz + Math.sin(a) * d), {
+            gain: 1,
+            ref: 260,
+            reverb: 0.9,
+            bus: "amb",
+            pitch: this.rng.range(0.9, 1.1),
+          });
+          if (this.rng.chance(0.4))
+            audio.play("shotEcho", _V.set(c.px + Math.cos(a) * d, c.py + 30, c.pz + Math.sin(a) * d), {
+              gain: 0.8,
+              ref: 260,
+              reverb: 0.9,
+              bus: "amb",
+              delay: this.rng.range(1.5, 4),
+            });
           this.onEvent?.("shot", c.px, c.pz);
         }
       }
@@ -1491,7 +1758,9 @@ export class ForestLife {
       }
       c.bodies.push(b);
     }
-    let n = 0, np = 0, ns = 0;
+    let n = 0,
+      np = 0,
+      ns = 0;
     for (const a of this.animals) if (a.active) n++;
     for (const p of this.people) if (p.active) np++;
     for (const q of this.scenes) if (q.active) ns++;
@@ -1536,11 +1805,16 @@ export class ForestLife {
     a.life += dt;
     a.cool -= dt;
     const w = this.world;
-    const dx = c.px - a.x, dz = c.pz - a.z;
+    const dx = c.px - a.x,
+      dz = c.pz - a.z;
     const d = Math.hypot(dx, dz) || 1e-3;
     const away = Math.atan2(dx, dz); // yaw facing away from the player
     const toP = Math.atan2(-dx, -dz);
-    let want = 0, face = a.yaw, turn = 4, pitchT = 0, rollT = 0;
+    let want = 0,
+      face = a.yaw,
+      turn = 4,
+      pitchT = 0,
+      rollT = 0;
     const k = a.kind;
     if (a.state === "dead") {
       // (hunt) a carcass: falls (out of the sky), lies still on its side; gone after a while, out of view
@@ -1560,7 +1834,9 @@ export class ForestLife {
     }
     if (a.state === "enter" || a.state === "glide") {
       // (forest v2) an ambient entrance from off-screen to a spot in view
-      const tdx = a.tx - a.x, tdz = a.tz - a.z, td = Math.hypot(tdx, tdz);
+      const tdx = a.tx - a.x,
+        tdz = a.tz - a.z,
+        td = Math.hypot(tdx, tdz);
       face = Math.atan2(-tdx, -tdz);
       if (a.state === "enter") {
         want = Math.min(ENTER_V[k] ?? 4, td * 1.5 + 0.8);
@@ -1588,497 +1864,500 @@ export class ForestLife {
         }
       }
     } else
-    switch (k) {
-      // ---------------------------------------------------------- hare
-      case "hare": {
-        const th = a.state === "bolt" ? 0 : this.threat(c, a, 14);
-        if (a.state === "sit" || a.state === "hop" || a.state === "freeze") {
-          if (th > 1.4 || (th > 0 && a.state === "freeze" && a.st > 1.5)) {
-            this.bolt(c, a);
-            break;
-          }
-          if (th > 0 && a.state !== "freeze" && d > 9) {
-            a.state = "freeze"; // real hares freeze first, trusting the white coat
-            a.st = 0;
-          }
-          // a skier / car right on top of it: a sideways leap
-          if (d < 4 && Math.hypot(this.sense0.vx, this.sense0.vz) > 4) {
-            this.bolt(c, a);
-            a.yaw = toP + (r.chance(0.5) ? 1.6 : -1.6);
-            break;
-          }
-        }
-        if (a.state === "sit") {
-          pitchT = 0.05 + Math.sin(a.life * 3 + a.seed * 9) * 0.03;
-          if (a.st > r.range(3, 9)) {
-            a.state = "hop";
-            a.st = 0;
-            const ang = a.yaw + r.range(-1.4, 1.4);
-            a.tx = a.x - Math.sin(ang) * r.range(3, 7);
-            a.tz = a.z - Math.cos(ang) * r.range(3, 7);
-          }
-        } else if (a.state === "freeze") {
-          pitchT = 0.18; // up on its haunches, ears up
-          if (th === 0 && a.st > 3) (a.state = "sit"), (a.st = 0);
-        } else if (a.state === "hop") {
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = 1.4;
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.6 || a.st > 6) (a.state = "sit"), (a.st = 0);
-        } else if (a.state === "bolt" || a.state === "flee") {
-          // zig-zag: a sharp change of direction every 0.4-0.9 s
-          const chaser = this.chaserOf(a);
-          const base = chaser ? Math.atan2(chaser.x - a.x, chaser.z - a.z) : away;
-          a.zig -= dt;
-          if (a.zig <= 0) {
-            a.zig = r.range(0.4, 0.9);
-            a.tx = base + (r.chance(0.5) ? 1 : -1) * r.range(0.35, 0.9);
-          }
-          face = a.tx;
-          turn = 14;
-          want = chaser ? 12.5 : 10;
-          if (a.st > 7 && d > 70 && !chaser) this.despawnIfUnseen(c, a, true);
-          if (a.st > 12 && !chaser) (a.state = "sit"), (a.st = 0);
-        }
-        break;
-      }
-      // ---------------------------------------------------------- fox
-      case "fox": {
-        const th = this.threat(c, a, 11);
-        const engaged = a.state === "stalk" || a.state === "chase";
-        if (th > 1.5 && a.state !== "flee") {
-          a.state = "flee";
-          a.st = 0;
-          if (a.other) this.giveUp(a);
-        }
-        if (a.state === "trot") {
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 25) {
-            const ang = a.yaw + r.range(-1.2, 1.2);
-            a.tx = a.x - Math.sin(ang) * 30;
-            a.tz = a.z - Math.cos(ang) * 30;
-            a.st = 0;
-          }
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) + Math.sin(a.life * 0.8) * 0.35;
-          want = 2.3;
-          pitchT = -0.12;
-          if (d < 32 && d > 12 && r.chance(dt * 0.25) && c.pmode !== "inside") (a.state = "stare"), (a.st = 0);
-          else if (r.chance(dt * 0.12)) (a.state = "listen"), (a.st = 0);
-        } else if (a.state === "listen") {
-          // stock still, head cocked, ears on a vole under the snow
-          pitchT = -0.32;
-          rollT = Math.sin(a.st * 2) * 0.12;
-          if (a.st > r.range(1.4, 2.6)) {
-            a.state = "pounce";
-            a.st = 0;
-            a.vy = 4.6;
-            a.alt = 0.01;
-            if (d < 60) this.onEvent?.("pounce", a.x, a.z);
-          }
-        } else if (a.state === "pounce") {
-          // the high arc, diving head-first into the snow
-          want = 1.6;
-          a.vy -= 11 * dt;
-          a.alt += a.vy * dt;
-          pitchT = a.vy > 0 ? 0.55 : -1.35;
-          turn = 0;
-          if (a.alt <= 0) {
-            a.alt = 0;
-            a.state = "buried";
-            a.st = 0;
-            a.v = 0;
-            this.onPrint?.(a.x - Math.sin(a.yaw) * 0.3, a.z - Math.cos(a.yaw) * 0.3, -Math.sin(a.yaw), -Math.cos(a.yaw), 2.2);
-          }
-        } else if (a.state === "buried") {
-          // nose in the snow, bottom and tail in the air, hind legs scrabbling
-          pitchT = -1.15;
-          a.sink = Math.min(0.12, a.sink + dt * 1.5);
-          if (a.st > 1.4) {
-            a.state = "shake";
-            a.st = 0;
-          }
-        } else if (a.state === "shake") {
-          a.sink = Math.max(0, a.sink - dt * 2);
-          rollT = Math.sin(a.st * 30) * 0.25 * (1 - a.st / 0.8);
-          if (a.st > 0.8) (a.state = "trot"), (a.st = 0);
-        } else if (a.state === "stare") {
-          face = toP;
-          pitchT = 0.05;
-          if (a.st > r.range(2, 4)) {
-            a.state = "leave";
-            a.st = 0;
-          }
-        } else if (a.state === "leave") {
-          face = away + Math.sin(a.life * 0.6) * 0.3;
-          want = 3;
-          if (a.st > 5 && d > 60) this.despawnIfUnseen(c, a, true);
-          if (a.st > 20) (a.state = "trot"), (a.st = 0);
-        } else if (a.state === "flee") {
-          face = away;
-          want = 9;
-          turn = 6;
-          if (a.st > 4 && d > 70) this.despawnIfUnseen(c, a, true);
-          if (a.st > 14) (a.state = "trot"), (a.st = 0);
-        } else if (a.state === "stalk") {
-          const h = a.other;
-          if (!h || !h.active) {
-            a.state = "trot";
-            break;
-          }
-          const hd = Math.hypot(h.x - a.x, h.z - a.z);
-          face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
-          want = 0.9; // creeping, belly low
-          pitchT = -0.15;
-          a.sink = 0.07;
-          if (hd < 9 || a.st > 14) {
-            a.state = "chase";
-            a.st = 0;
-            a.sink = 0;
-            if (h.state !== "bolt") this.bolt(c, h, a);
-            this.onEvent?.("chase", a.x, a.z);
-            if (a.cool <= 0) audio.play("foxBark", a, { gain: 0.5, ref: 12, variant: 0 }), (a.cool = 5);
-          }
-        } else if (a.state === "chase") {
-          const h = a.other;
-          if (!h || !h.active) {
-            this.giveUp(a);
-            break;
-          }
-          face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
-          turn = 5; // the hare out-turns it
-          want = 11.5;
-          if (a.st > r.range(5, 7) || Math.hypot(h.x - a.x, h.z - a.z) > 30) this.giveUp(a);
-        } else if (a.state === "scraps") {
-          // tugging at something in the snow, lunging at the ravens
-          face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
-          pitchT = -0.5 + Math.sin(a.st * 5) * 0.12;
-          if (Math.hypot(a.ax - a.x, a.az - a.z) > 1.2) want = 1;
-          if (r.chance(dt * 0.4)) {
-            // lunge at the nearest raven
-            for (const o of a.scene?.animals ?? EMPTY) {
-              if (o.kind === "raven" && o.active && o.state === "ground" && Math.hypot(o.x - a.x, o.z - a.z) < 4) {
-                o.state = "hopup";
-                o.st = 0;
-                o.vy = 3.5;
-                if (o.cool <= 0) audio.play("raven", o, { gain: 0.6, ref: 15 }), (o.cool = 3);
-                break;
-              }
+      switch (k) {
+        // ---------------------------------------------------------- hare
+        case "hare": {
+          const th = a.state === "bolt" ? 0 : this.threat(c, a, 14);
+          if (a.state === "sit" || a.state === "hop" || a.state === "freeze") {
+            if (th > 1.4 || (th > 0 && a.state === "freeze" && a.st > 1.5)) {
+              this.bolt(c, a);
+              break;
             }
-            a.yaw += r.range(-0.6, 0.6);
+            if (th > 0 && a.state !== "freeze" && d > 9) {
+              a.state = "freeze"; // real hares freeze first, trusting the white coat
+              a.st = 0;
+            }
+            // a skier / car right on top of it: a sideways leap
+            if (d < 4 && Math.hypot(this.sense0.vx, this.sense0.vz) > 4) {
+              this.bolt(c, a);
+              a.yaw = toP + (r.chance(0.5) ? 1.6 : -1.6);
+              break;
+            }
           }
-          if (a.st > 60) (a.state = "trot"), (a.st = 0);
-        }
-        if (engaged || a.state === "trot" || a.state === "leave") {
-          // fox at night: the occasional bark / scream
-          if (this.night && a.cool <= 0 && d < 160 && r.chance(dt * 0.05)) {
-            audio.play("foxBark", a, { gain: 0.6, ref: 25, reverb: 0.5, variant: r.chance(0.4) ? 1 : 0 });
-            a.cool = 20;
+          if (a.state === "sit") {
+            pitchT = 0.05 + Math.sin(a.life * 3 + a.seed * 9) * 0.03;
+            if (a.st > r.range(3, 9)) {
+              a.state = "hop";
+              a.st = 0;
+              const ang = a.yaw + r.range(-1.4, 1.4);
+              a.tx = a.x - Math.sin(ang) * r.range(3, 7);
+              a.tz = a.z - Math.cos(ang) * r.range(3, 7);
+            }
+          } else if (a.state === "freeze") {
+            pitchT = 0.18; // up on its haunches, ears up
+            if (th === 0 && a.st > 3) (a.state = "sit"), (a.st = 0);
+          } else if (a.state === "hop") {
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = 1.4;
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.6 || a.st > 6) (a.state = "sit"), (a.st = 0);
+          } else if (a.state === "bolt" || a.state === "flee") {
+            // zig-zag: a sharp change of direction every 0.4-0.9 s
+            const chaser = this.chaserOf(a);
+            const base = chaser ? Math.atan2(chaser.x - a.x, chaser.z - a.z) : away;
+            a.zig -= dt;
+            if (a.zig <= 0) {
+              a.zig = r.range(0.4, 0.9);
+              a.tx = base + (r.chance(0.5) ? 1 : -1) * r.range(0.35, 0.9);
+            }
+            face = a.tx;
+            turn = 14;
+            want = chaser ? 12.5 : 10;
+            if (a.st > 7 && d > 70 && !chaser) this.despawnIfUnseen(c, a, true);
+            if (a.st > 12 && !chaser) (a.state = "sit"), (a.st = 0);
           }
-        }
-        break;
-      }
-      // ---------------------------------------------------------- wolverine
-      case "wolverine": {
-        if (a.state === "lope") {
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = 6.5;
-          turn = 2;
-          if (a.st > 0.5 && a.st - dt <= 0.5) this.onWolverine?.(a.x, a.z);
-          if (r.chance(dt * 0.5)) this.onWolverine?.(a.x, a.z);
-          if (d < 50 && !a.scene?.told) {
-            if (a.scene) a.scene.told = true;
-            this.onEvent?.("wolverine", a.x, a.z);
-          }
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 5 || a.st > 40) (a.state = "flee"), (a.st = 0);
-          if (this.threat(c, a, 12) > 1.3) (a.state = "flee"), (a.st = 0);
-        } else {
-          face = away;
-          want = 7.5;
-          this.despawnIfUnseen(c, a, d > 60);
-        }
-        break;
-      }
-      // ---------------------------------------------------------- dog (hunters' spitz)
-      case "dog": {
-        const sc = a.scene;
-        const lead = sc?.people[0];
-        if (!sc || !lead) {
-          a.state = "flee";
-          face = away;
-          want = 6;
-          this.despawnIfUnseen(c, a, d > 40);
           break;
         }
-        if (a.state === "range") {
-          // casting about ahead of the hunters in loops
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 8) {
-            const ang = Math.atan2(sc.dx, sc.dz) + r.range(-1.4, 1.4);
-            const dd = r.range(15, 45);
-            a.tx = lead.x + Math.sin(ang) * dd;
-            a.tz = lead.z + Math.cos(ang) * dd;
+        // ---------------------------------------------------------- fox
+        case "fox": {
+          const th = this.threat(c, a, 11);
+          const engaged = a.state === "stalk" || a.state === "chase";
+          if (th > 1.5 && a.state !== "flee") {
+            a.state = "flee";
             a.st = 0;
+            if (a.other) this.giveUp(a);
           }
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = 5.5;
-          pitchT = -0.15;
-          if (r.chance(dt * 0.06)) {
-            // the barking bird dog: found a bird in a spruce, stands under it and barks
-            a.state = "bay";
-            a.st = 0;
-            a.ax = a.x + r.range(-2, 2);
-            a.az = a.z + r.range(-2, 2);
-          }
-          if (d < 45 && !sc.told && sc.b === 0 && r.chance(dt * 0.15)) {
-            a.state = "visit";
-            a.st = 0;
-            sc.b = 1;
-          }
-        } else if (a.state === "bay" && Math.hypot(a.ax - a.x, a.az - a.z) > 5) {
-          // (hunt) found something for the joined party: runs over to it first
-          face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
-          want = 6.5;
-          a.st = 0;
-        } else if (a.state === "bay") {
-          face = Math.atan2(-(a.ax - a.x), -(a.az - a.z)) + 0.3;
-          pitchT = 0.35; // looking up into the tree
-          if (a.cool <= 0) {
-            audio.play("dogBark", a, { gain: 0.8, ref: 18, reverb: 0.4, variant: 2 + r.int(3), pitch: r.range(0.95, 1.08) });
-            a.cool = r.range(1.2, 2.2);
-          }
-          if (a.st > r.range(7, 12)) (a.state = "range"), (a.st = 0);
-        } else if (a.state === "visit") {
-          // runs up to you, barks, wags, goes back to work
-          face = toP;
-          want = d > 2.5 ? 6.5 : 0;
-          if (d < 3 && a.cool <= 0) {
-            audio.play("dogBark", a, { gain: 0.8, ref: 6, variant: 1 });
-            a.cool = 1.5;
-            this.onEvent?.("dogVisit", a.x, a.z);
-          }
-          rollT = d < 3 ? Math.sin(a.st * 14) * 0.05 : 0;
-          if (a.st > 9 || d > 70) (a.state = "range"), (a.st = 0);
-        } else {
-          face = Math.atan2(-(lead.x - a.x), -(lead.z - a.z));
-          want = 6;
-          if (Math.hypot(lead.x - a.x, lead.z - a.z) < 6) (a.state = "range"), (a.st = 0);
-        }
-        break;
-      }
-      // ---------------------------------------------------------- squirrel
-      case "squirrel": {
-        const th = this.threat(c, a, 7);
-        if (th > 0 && a.state !== "climb") {
-          a.state = "climb"; // up the nearest tree and out of sight
-          a.st = 0;
-          let bx = a.x, bz = a.z, bd = 1e9;
-          forestRegistry.current?.eachTrunk(a.x, a.z, 10, (tx, tz) => {
-            const q = Math.hypot(tx - a.x, tz - a.z);
-            if (q < bd) (bd = q), (bx = tx), (bz = tz);
-          });
-          a.tx = bx;
-          a.tz = bz;
-          if (a.cool <= 0) audio.play("squirrelChatter", a, { gain: 0.6, ref: 8 }), (a.cool = 3);
-        }
-        if (a.state === "hop") {
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.8 || a.st > 5) {
-            const ang = r.next() * 6.28;
-            a.tx = a.x + Math.cos(ang) * r.range(3, 9);
-            a.tz = a.z + Math.sin(ang) * r.range(3, 9);
-            a.state = r.chance(0.5) ? "situp" : "hop";
-            a.st = 0;
-          }
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = 2.4;
-        } else if (a.state === "situp") {
-          // sitting up with a cone, scolding you
-          pitchT = 0.9;
-          face = d < 25 ? toP : a.yaw;
-          if (d < 22 && a.cool <= 0) {
-            audio.play("squirrelChatter", a, { gain: 0.55, ref: 7 });
-            a.cool = r.range(3, 6);
-          }
-          if (a.st > r.range(3, 7)) (a.state = "hop"), (a.st = 0);
-        } else if (a.state === "climb") {
-          const td = Math.hypot(a.tx - a.x, a.tz - a.z);
-          if (td > 0.3) {
-            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-            want = 5;
-          } else {
-            // spiral up the trunk
-            pitchT = 1.45;
-            a.alt += dt * 1.6;
-            a.yaw += dt * 2;
-            if (a.alt > 5 || a.st > 6) a.active = false;
-          }
-        }
-        break;
-      }
-      // ---------------------------------------------------------- birds
-      case "ptarmigan":
-      case "capercaillie": {
-        const flushR = k === "capercaillie" ? 18 : 16;
-        if (a.state === "feed") {
-          const th = this.threat(c, a, flushR);
-          if (th > 0) {
-            this.burst(c, a);
-            break;
-          }
-          // pecking about the flock centre
-          if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.3 || a.st > 3) {
-            a.tx = a.ax + r.range(-3, 3);
-            a.tz = a.az + r.range(-3, 3);
-            a.st = 0;
-          }
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = r.chance(0.5) ? 0.35 : 0;
-          pitchT = Math.sin(a.life * 4 + a.seed * 20) > 0.6 ? -0.5 : 0;
-        } else if (a.state === "fly" && a.st < 0) {
-          want = 0; // waiting for its turn to go up
-        } else if (a.state === "fly") {
-          // burst up steeply, then a long glide away and down
-          face = a.tx;
-          want = k === "capercaillie" ? 11 : 13;
-          turn = 2;
-          if (a.st < 1.2) {
-            a.vy += (4 - a.vy) * Math.min(1, dt * 3);
-            a.flap = 1;
-          } else {
-            a.vy += (-1.1 - a.vy) * Math.min(1, dt * 1.5);
-            a.flap = Math.max(0, a.flap - dt * 1.2);
-          }
-          a.alt = Math.max(0, a.alt + a.vy * dt);
-          pitchT = a.vy * 0.08;
-          if (a.st > 2 && a.alt < 0.05) {
-            // landed: feed again (somewhere else)
-            a.state = "feed";
-            a.st = 0;
-            a.ax = a.x;
-            a.az = a.z;
-            a.flap = 0;
-          }
-          if (a.st > 2 && d > 70) this.despawnIfUnseen(c, a, true);
-        }
-        break;
-      }
-      case "jay": {
-        // curious: drifts towards people and fires in short flits, perches on the snow
-        if (a.state === "flit" || a.state === "camp" || a.state === "thief") {
-          const thief = a.state === "thief";
-          const camp = a.state === "camp";
-          if (a.st > (camp ? r.range(3, 7) : r.range(2, 5)) && a.alt <= 0.02) {
-            // next hop: near the player (if still), the fire, or around
-            const still = Math.hypot(this.sense0.vx, this.sense0.vz) < 0.8;
-            const cx = camp ? a.ax : still && d < 40 ? c.px : a.x;
-            const cz = camp ? a.az : still && d < 40 ? c.pz : a.z;
-            const ang = r.next() * 6.28, dd = camp ? r.range(2, 4) : r.range(2.5, 5);
-            a.tx = cx + Math.cos(ang) * dd;
-            a.tz = cz + Math.sin(ang) * dd;
-            a.st = 0;
-            a.vy = 2.2;
-            if (a.cool <= 0 && d < 30) audio.play("jayCall", a, { gain: 0.5, ref: 8 }), (a.cool = r.range(4, 9));
-            audio.play("wingWhirr", a, { gain: 0.25, ref: 5, variant: 2 });
-          }
-          if (thief) {
-            a.tx = c.px;
-            a.tz = c.pz;
-            if (d < 1.5) {
-              a.state = "fly";
+          if (a.state === "trot") {
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 25) {
+              const ang = a.yaw + r.range(-1.2, 1.2);
+              a.tx = a.x - Math.sin(ang) * 30;
+              a.tz = a.z - Math.cos(ang) * 30;
               a.st = 0;
-              a.tx = r.next() * 6.28;
-              a.vy = 3;
-              audio.play("jayCall", a, { gain: 0.6, ref: 6 });
+            }
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) + Math.sin(a.life * 0.8) * 0.35;
+            want = 2.3;
+            pitchT = -0.12;
+            if (d < 32 && d > 12 && r.chance(dt * 0.25) && c.pmode !== "inside") (a.state = "stare"), (a.st = 0);
+            else if (r.chance(dt * 0.12)) (a.state = "listen"), (a.st = 0);
+          } else if (a.state === "listen") {
+            // stock still, head cocked, ears on a vole under the snow
+            pitchT = -0.32;
+            rollT = Math.sin(a.st * 2) * 0.12;
+            if (a.st > r.range(1.4, 2.6)) {
+              a.state = "pounce";
+              a.st = 0;
+              a.vy = 4.6;
+              a.alt = 0.01;
+              if (d < 60) this.onEvent?.("pounce", a.x, a.z);
+            }
+          } else if (a.state === "pounce") {
+            // the high arc, diving head-first into the snow
+            want = 1.6;
+            a.vy -= 11 * dt;
+            a.alt += a.vy * dt;
+            pitchT = a.vy > 0 ? 0.55 : -1.35;
+            turn = 0;
+            if (a.alt <= 0) {
+              a.alt = 0;
+              a.state = "buried";
+              a.st = 0;
+              a.v = 0;
+              this.onPrint?.(a.x - Math.sin(a.yaw) * 0.3, a.z - Math.cos(a.yaw) * 0.3, -Math.sin(a.yaw), -Math.cos(a.yaw), 2.2);
+            }
+          } else if (a.state === "buried") {
+            // nose in the snow, bottom and tail in the air, hind legs scrabbling
+            pitchT = -1.15;
+            a.sink = Math.min(0.12, a.sink + dt * 1.5);
+            if (a.st > 1.4) {
+              a.state = "shake";
+              a.st = 0;
+            }
+          } else if (a.state === "shake") {
+            a.sink = Math.max(0, a.sink - dt * 2);
+            rollT = Math.sin(a.st * 30) * 0.25 * (1 - a.st / 0.8);
+            if (a.st > 0.8) (a.state = "trot"), (a.st = 0);
+          } else if (a.state === "stare") {
+            face = toP;
+            pitchT = 0.05;
+            if (a.st > r.range(2, 4)) {
+              a.state = "leave";
+              a.st = 0;
+            }
+          } else if (a.state === "leave") {
+            face = away + Math.sin(a.life * 0.6) * 0.3;
+            want = 3;
+            if (a.st > 5 && d > 60) this.despawnIfUnseen(c, a, true);
+            if (a.st > 20) (a.state = "trot"), (a.st = 0);
+          } else if (a.state === "flee") {
+            face = away;
+            want = 9;
+            turn = 6;
+            if (a.st > 4 && d > 70) this.despawnIfUnseen(c, a, true);
+            if (a.st > 14) (a.state = "trot"), (a.st = 0);
+          } else if (a.state === "stalk") {
+            const h = a.other;
+            if (!h || !h.active) {
+              a.state = "trot";
+              break;
+            }
+            const hd = Math.hypot(h.x - a.x, h.z - a.z);
+            face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
+            want = 0.9; // creeping, belly low
+            pitchT = -0.15;
+            a.sink = 0.07;
+            if (hd < 9 || a.st > 14) {
+              a.state = "chase";
+              a.st = 0;
+              a.sink = 0;
+              if (h.state !== "bolt") this.bolt(c, h, a);
+              this.onEvent?.("chase", a.x, a.z);
+              if (a.cool <= 0) audio.play("foxBark", a, { gain: 0.5, ref: 12, variant: 0 }), (a.cool = 5);
+            }
+          } else if (a.state === "chase") {
+            const h = a.other;
+            if (!h || !h.active) {
+              this.giveUp(a);
+              break;
+            }
+            face = Math.atan2(-(h.x - a.x), -(h.z - a.z));
+            turn = 5; // the hare out-turns it
+            want = 11.5;
+            if (a.st > r.range(5, 7) || Math.hypot(h.x - a.x, h.z - a.z) > 30) this.giveUp(a);
+          } else if (a.state === "scraps") {
+            // tugging at something in the snow, lunging at the ravens
+            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+            pitchT = -0.5 + Math.sin(a.st * 5) * 0.12;
+            if (Math.hypot(a.ax - a.x, a.az - a.z) > 1.2) want = 1;
+            if (r.chance(dt * 0.4)) {
+              // lunge at the nearest raven
+              for (const o of a.scene?.animals ?? EMPTY) {
+                if (o.kind === "raven" && o.active && o.state === "ground" && Math.hypot(o.x - a.x, o.z - a.z) < 4) {
+                  o.state = "hopup";
+                  o.st = 0;
+                  o.vy = 3.5;
+                  if (o.cool <= 0) audio.play("raven", o, { gain: 0.6, ref: 15 }), (o.cool = 3);
+                  break;
+                }
+              }
+              a.yaw += r.range(-0.6, 0.6);
+            }
+            if (a.st > 60) (a.state = "trot"), (a.st = 0);
+          }
+          if (engaged || a.state === "trot" || a.state === "leave") {
+            // fox at night: the occasional bark / scream
+            if (this.night && a.cool <= 0 && d < 160 && r.chance(dt * 0.05)) {
+              audio.play("foxBark", a, { gain: 0.6, ref: 25, reverb: 0.5, variant: r.chance(0.4) ? 1 : 0 });
+              a.cool = 20;
             }
           }
-          this.flyTo(a, dt, thief ? 6 : 4);
-          face = a.v > 0.2 ? Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) : a.yaw;
-          want = -1; // flyTo moves it
-          if (!camp && !thief && (d > 80 || a.life > 70)) this.despawnIfUnseen(c, a, true);
-          if (this.threat(c, a, 3) > 1.6) this.leave(a);
-        } else if (a.state === "mob") {
-          // scolding an owl: flitting round it, calling harshly
-          const o = a.other;
-          if (!o || !o.active) {
-            this.leave(a);
+          break;
+        }
+        // ---------------------------------------------------------- wolverine
+        case "wolverine": {
+          if (a.state === "lope") {
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = 6.5;
+            turn = 2;
+            if (a.st > 0.5 && a.st - dt <= 0.5) this.onWolverine?.(a.x, a.z);
+            if (r.chance(dt * 0.5)) this.onWolverine?.(a.x, a.z);
+            if (d < 50 && !a.scene?.told) {
+              if (a.scene) a.scene.told = true;
+              this.onEvent?.("wolverine", a.x, a.z);
+            }
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 5 || a.st > 40) (a.state = "flee"), (a.st = 0);
+            if (this.threat(c, a, 12) > 1.3) (a.state = "flee"), (a.st = 0);
+          } else {
+            face = away;
+            want = 7.5;
+            this.despawnIfUnseen(c, a, d > 60);
+          }
+          break;
+        }
+        // ---------------------------------------------------------- dog (hunters' spitz)
+        case "dog": {
+          const sc = a.scene;
+          const lead = sc?.people[0];
+          if (!sc || !lead) {
+            a.state = "flee";
+            face = away;
+            want = 6;
+            this.despawnIfUnseen(c, a, d > 40);
             break;
           }
-          if (a.st > r.range(0.8, 2)) {
-            const ang = r.next() * 6.28;
-            a.tx = o.x + Math.cos(ang) * r.range(1, 3);
-            a.tz = o.z + Math.sin(ang) * r.range(1, 3);
-            a.ay = Math.max(0.5, o.alt + r.range(-1.5, 0.8));
+          if (a.state === "range") {
+            // casting about ahead of the hunters in loops
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 3 || a.st > 8) {
+              const ang = Math.atan2(sc.dx, sc.dz) + r.range(-1.4, 1.4);
+              const dd = r.range(15, 45);
+              a.tx = lead.x + Math.sin(ang) * dd;
+              a.tz = lead.z + Math.cos(ang) * dd;
+              a.st = 0;
+            }
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = 5.5;
+            pitchT = -0.15;
+            if (r.chance(dt * 0.06)) {
+              // the barking bird dog: found a bird in a spruce, stands under it and barks
+              a.state = "bay";
+              a.st = 0;
+              a.ax = a.x + r.range(-2, 2);
+              a.az = a.z + r.range(-2, 2);
+            }
+            if (d < 45 && !sc.told && sc.b === 0 && r.chance(dt * 0.15)) {
+              a.state = "visit";
+              a.st = 0;
+              sc.b = 1;
+            }
+          } else if (a.state === "bay" && Math.hypot(a.ax - a.x, a.az - a.z) > 5) {
+            // (hunt) found something for the joined party: runs over to it first
+            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+            want = 6.5;
             a.st = 0;
-            if (a.cool <= 0 && d < 60) audio.play("jayCall", a, { gain: 0.55, ref: 12, variant: 1 }), (a.cool = r.range(1.5, 3));
+          } else if (a.state === "bay") {
+            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z)) + 0.3;
+            pitchT = 0.35; // looking up into the tree
+            if (a.cool <= 0) {
+              audio.play("dogBark", a, { gain: 0.8, ref: 18, reverb: 0.4, variant: 2 + r.int(3), pitch: r.range(0.95, 1.08) });
+              a.cool = r.range(1.2, 2.2);
+            }
+            if (a.st > r.range(7, 12)) (a.state = "range"), (a.st = 0);
+          } else if (a.state === "visit") {
+            // runs up to you, barks, wags, goes back to work
+            face = toP;
+            want = d > 2.5 ? 6.5 : 0;
+            if (d < 3 && a.cool <= 0) {
+              audio.play("dogBark", a, { gain: 0.8, ref: 6, variant: 1 });
+              a.cool = 1.5;
+              this.onEvent?.("dogVisit", a.x, a.z);
+            }
+            rollT = d < 3 ? Math.sin(a.st * 14) * 0.05 : 0;
+            if (a.st > 9 || d > 70) (a.state = "range"), (a.st = 0);
+          } else {
+            face = Math.atan2(-(lead.x - a.x), -(lead.z - a.z));
+            want = 6;
+            if (Math.hypot(lead.x - a.x, lead.z - a.z) < 6) (a.state = "range"), (a.st = 0);
           }
-          a.alt += (a.ay - a.alt) * Math.min(1, dt * 3);
-          a.x += (a.tx - a.x) * Math.min(1, dt * 2);
-          a.z += (a.tz - a.z) * Math.min(1, dt * 2);
-          a.flap = Math.abs(a.tx - a.x) + Math.abs(a.tz - a.z) > 0.3 ? 1 : 0;
-          face = Math.atan2(-(o.x - a.x), -(o.z - a.z));
-          want = -1;
-          if (a.scene && a.scene.st > 50) this.leave(a);
-        } else this.flyAway(c, a, d, away);
-        if (a.state === "fly") want = -1;
-        break;
-      }
-      case "raven": {
-        if (a.state === "circle" || a.state === "follow") {
-          // soaring circles (following a fox / wolverine), croaking now and then
-          const o = a.other;
-          if (o && o.active) (a.ax = o.x), (a.az = o.z);
-          else if (a.state === "follow") a.state = "circle";
-          const ang = a.life * 0.35 + a.seed * 6;
-          a.tx = a.ax + Math.cos(ang) * 14;
-          a.tz = a.az + Math.sin(ang) * 14;
-          face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
-          want = 9;
-          turn = 1.5;
-          rollT = 0.35;
-          a.flap = Math.sin(a.life * 0.7 + a.seed) > 0.3 ? 1 : 0.15;
-          if (a.cool <= 0 && d < 150) {
-            audio.play("raven", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.7, ref: 25, reverb: 0.5, bus: "amb" });
-            a.cool = r.range(6, 14);
+          break;
+        }
+        // ---------------------------------------------------------- squirrel
+        case "squirrel": {
+          const th = this.threat(c, a, 7);
+          if (th > 0 && a.state !== "climb") {
+            a.state = "climb"; // up the nearest tree and out of sight
+            a.st = 0;
+            let bx = a.x,
+              bz = a.z,
+              bd = 1e9;
+            forestRegistry.current?.eachTrunk(a.x, a.z, 10, (tx, tz) => {
+              const q = Math.hypot(tx - a.x, tz - a.z);
+              if (q < bd) (bd = q), (bx = tx), (bz = tz);
+            });
+            a.tx = bx;
+            a.tz = bz;
+            if (a.cool <= 0) audio.play("squirrelChatter", a, { gain: 0.6, ref: 8 }), (a.cool = 3);
           }
-          if (!a.scene && (a.life > 60 || d > 160)) this.despawnIfUnseen(c, a, true);
-        } else if (a.state === "ground" || a.state === "hopup") {
-          // squabbling at the scraps: hop about, flap up when the fox lunges
-          if (a.state === "hopup") {
-            a.vy -= 9 * dt;
+          if (a.state === "hop") {
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.8 || a.st > 5) {
+              const ang = r.next() * 6.28;
+              a.tx = a.x + Math.cos(ang) * r.range(3, 9);
+              a.tz = a.z + Math.sin(ang) * r.range(3, 9);
+              a.state = r.chance(0.5) ? "situp" : "hop";
+              a.st = 0;
+            }
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = 2.4;
+          } else if (a.state === "situp") {
+            // sitting up with a cone, scolding you
+            pitchT = 0.9;
+            face = d < 25 ? toP : a.yaw;
+            if (d < 22 && a.cool <= 0) {
+              audio.play("squirrelChatter", a, { gain: 0.55, ref: 7 });
+              a.cool = r.range(3, 6);
+            }
+            if (a.st > r.range(3, 7)) (a.state = "hop"), (a.st = 0);
+          } else if (a.state === "climb") {
+            const td = Math.hypot(a.tx - a.x, a.tz - a.z);
+            if (td > 0.3) {
+              face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+              want = 5;
+            } else {
+              // spiral up the trunk
+              pitchT = 1.45;
+              a.alt += dt * 1.6;
+              a.yaw += dt * 2;
+              if (a.alt > 5 || a.st > 6) a.active = false;
+            }
+          }
+          break;
+        }
+        // ---------------------------------------------------------- birds
+        case "ptarmigan":
+        case "capercaillie": {
+          const flushR = k === "capercaillie" ? 18 : 16;
+          if (a.state === "feed") {
+            const th = this.threat(c, a, flushR);
+            if (th > 0) {
+              this.burst(c, a);
+              break;
+            }
+            // pecking about the flock centre
+            if (Math.hypot(a.tx - a.x, a.tz - a.z) < 0.3 || a.st > 3) {
+              a.tx = a.ax + r.range(-3, 3);
+              a.tz = a.az + r.range(-3, 3);
+              a.st = 0;
+            }
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = r.chance(0.5) ? 0.35 : 0;
+            pitchT = Math.sin(a.life * 4 + a.seed * 20) > 0.6 ? -0.5 : 0;
+          } else if (a.state === "fly" && a.st < 0) {
+            want = 0; // waiting for its turn to go up
+          } else if (a.state === "fly") {
+            // burst up steeply, then a long glide away and down
+            face = a.tx;
+            want = k === "capercaillie" ? 11 : 13;
+            turn = 2;
+            if (a.st < 1.2) {
+              a.vy += (4 - a.vy) * Math.min(1, dt * 3);
+              a.flap = 1;
+            } else {
+              a.vy += (-1.1 - a.vy) * Math.min(1, dt * 1.5);
+              a.flap = Math.max(0, a.flap - dt * 1.2);
+            }
             a.alt = Math.max(0, a.alt + a.vy * dt);
-            a.flap = a.vy > -1 ? 1 : 0.3;
-            if (a.alt <= 0 && a.st > 0.3) (a.state = "ground"), (a.st = 0), (a.flap = 0);
-          } else if (a.st > r.range(1, 3)) {
-            a.tx = a.ax + r.range(-3, 3);
-            a.tz = a.az + r.range(-3, 3);
-            a.st = 0;
-            if (a.cool <= 0 && d < 80) audio.play("raven", a, { gain: 0.5, ref: 14 }), (a.cool = r.range(3, 7));
+            pitchT = a.vy * 0.08;
+            if (a.st > 2 && a.alt < 0.05) {
+              // landed: feed again (somewhere else)
+              a.state = "feed";
+              a.st = 0;
+              a.ax = a.x;
+              a.az = a.z;
+              a.flap = 0;
+            }
+            if (a.st > 2 && d > 70) this.despawnIfUnseen(c, a, true);
           }
-          a.x += (a.tx - a.x) * Math.min(1, dt * 1.5);
-          a.z += (a.tz - a.z) * Math.min(1, dt * 1.5);
-          face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+          break;
+        }
+        case "jay": {
+          // curious: drifts towards people and fires in short flits, perches on the snow
+          if (a.state === "flit" || a.state === "camp" || a.state === "thief") {
+            const thief = a.state === "thief";
+            const camp = a.state === "camp";
+            if (a.st > (camp ? r.range(3, 7) : r.range(2, 5)) && a.alt <= 0.02) {
+              // next hop: near the player (if still), the fire, or around
+              const still = Math.hypot(this.sense0.vx, this.sense0.vz) < 0.8;
+              const cx = camp ? a.ax : still && d < 40 ? c.px : a.x;
+              const cz = camp ? a.az : still && d < 40 ? c.pz : a.z;
+              const ang = r.next() * 6.28,
+                dd = camp ? r.range(2, 4) : r.range(2.5, 5);
+              a.tx = cx + Math.cos(ang) * dd;
+              a.tz = cz + Math.sin(ang) * dd;
+              a.st = 0;
+              a.vy = 2.2;
+              if (a.cool <= 0 && d < 30) audio.play("jayCall", a, { gain: 0.5, ref: 8 }), (a.cool = r.range(4, 9));
+              audio.play("wingWhirr", a, { gain: 0.25, ref: 5, variant: 2 });
+            }
+            if (thief) {
+              a.tx = c.px;
+              a.tz = c.pz;
+              if (d < 1.5) {
+                a.state = "fly";
+                a.st = 0;
+                a.tx = r.next() * 6.28;
+                a.vy = 3;
+                audio.play("jayCall", a, { gain: 0.6, ref: 6 });
+              }
+            }
+            this.flyTo(a, dt, thief ? 6 : 4);
+            face = a.v > 0.2 ? Math.atan2(-(a.tx - a.x), -(a.tz - a.z)) : a.yaw;
+            want = -1; // flyTo moves it
+            if (!camp && !thief && (d > 80 || a.life > 70)) this.despawnIfUnseen(c, a, true);
+            if (this.threat(c, a, 3) > 1.6) this.leave(a);
+          } else if (a.state === "mob") {
+            // scolding an owl: flitting round it, calling harshly
+            const o = a.other;
+            if (!o || !o.active) {
+              this.leave(a);
+              break;
+            }
+            if (a.st > r.range(0.8, 2)) {
+              const ang = r.next() * 6.28;
+              a.tx = o.x + Math.cos(ang) * r.range(1, 3);
+              a.tz = o.z + Math.sin(ang) * r.range(1, 3);
+              a.ay = Math.max(0.5, o.alt + r.range(-1.5, 0.8));
+              a.st = 0;
+              if (a.cool <= 0 && d < 60) audio.play("jayCall", a, { gain: 0.55, ref: 12, variant: 1 }), (a.cool = r.range(1.5, 3));
+            }
+            a.alt += (a.ay - a.alt) * Math.min(1, dt * 3);
+            a.x += (a.tx - a.x) * Math.min(1, dt * 2);
+            a.z += (a.tz - a.z) * Math.min(1, dt * 2);
+            a.flap = Math.abs(a.tx - a.x) + Math.abs(a.tz - a.z) > 0.3 ? 1 : 0;
+            face = Math.atan2(-(o.x - a.x), -(o.z - a.z));
+            want = -1;
+            if (a.scene && a.scene.st > 50) this.leave(a);
+          } else this.flyAway(c, a, d, away);
+          if (a.state === "fly") want = -1;
+          break;
+        }
+        case "raven": {
+          if (a.state === "circle" || a.state === "follow") {
+            // soaring circles (following a fox / wolverine), croaking now and then
+            const o = a.other;
+            if (o && o.active) (a.ax = o.x), (a.az = o.z);
+            else if (a.state === "follow") a.state = "circle";
+            const ang = a.life * 0.35 + a.seed * 6;
+            a.tx = a.ax + Math.cos(ang) * 14;
+            a.tz = a.az + Math.sin(ang) * 14;
+            face = Math.atan2(-(a.tx - a.x), -(a.tz - a.z));
+            want = 9;
+            turn = 1.5;
+            rollT = 0.35;
+            a.flap = Math.sin(a.life * 0.7 + a.seed) > 0.3 ? 1 : 0.15;
+            if (a.cool <= 0 && d < 150) {
+              audio.play("raven", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.7, ref: 25, reverb: 0.5, bus: "amb" });
+              a.cool = r.range(6, 14);
+            }
+            if (!a.scene && (a.life > 60 || d > 160)) this.despawnIfUnseen(c, a, true);
+          } else if (a.state === "ground" || a.state === "hopup") {
+            // squabbling at the scraps: hop about, flap up when the fox lunges
+            if (a.state === "hopup") {
+              a.vy -= 9 * dt;
+              a.alt = Math.max(0, a.alt + a.vy * dt);
+              a.flap = a.vy > -1 ? 1 : 0.3;
+              if (a.alt <= 0 && a.st > 0.3) (a.state = "ground"), (a.st = 0), (a.flap = 0);
+            } else if (a.st > r.range(1, 3)) {
+              a.tx = a.ax + r.range(-3, 3);
+              a.tz = a.az + r.range(-3, 3);
+              a.st = 0;
+              if (a.cool <= 0 && d < 80) audio.play("raven", a, { gain: 0.5, ref: 14 }), (a.cool = r.range(3, 7));
+            }
+            a.x += (a.tx - a.x) * Math.min(1, dt * 1.5);
+            a.z += (a.tz - a.z) * Math.min(1, dt * 1.5);
+            face = Math.atan2(-(a.ax - a.x), -(a.az - a.z));
+            want = -1;
+            if (this.threat(c, a, 14) > 0) this.leave(a);
+          } else this.flyAway(c, a, d, away);
+          if (a.state === "fly") want = -1;
+          break;
+        }
+        case "owl": {
+          if (a.state === "perch") {
+            // the head (whole bird here) turns to follow you; hoots at night
+            face = d < 60 ? toP : a.yaw + Math.sin(a.life * 0.3) * 0.02;
+            turn = 1.2;
+            if (this.night && a.cool <= 0 && d < 160) {
+              audio.play("owlHoot", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.8, ref: 25, reverb: 0.6, bus: "amb" });
+              a.cool = r.range(7, 15);
+            }
+            if (this.night && d < 60 && !a.scene && a.flock === 0) {
+              a.flock = 1;
+              this.onEvent?.("owl", a.x, a.z);
+            }
+            if (this.threat(c, a, 9) > 0) this.leave(a);
+            if (!a.scene && a.life > 150) this.despawnIfUnseen(c, a, true);
+          } else this.flyAway(c, a, d, away);
           want = -1;
-          if (this.threat(c, a, 14) > 0) this.leave(a);
-        } else this.flyAway(c, a, d, away);
-        if (a.state === "fly") want = -1;
-        break;
+          break;
+        }
       }
-      case "owl": {
-        if (a.state === "perch") {
-          // the head (whole bird here) turns to follow you; hoots at night
-          face = d < 60 ? toP : a.yaw + Math.sin(a.life * 0.3) * 0.02;
-          turn = 1.2;
-          if (this.night && a.cool <= 0 && d < 160) {
-            audio.play("owlHoot", _V.set(a.x, a.y + a.alt, a.z), { gain: 0.8, ref: 25, reverb: 0.6, bus: "amb" });
-            a.cool = r.range(7, 15);
-          }
-          if (this.night && d < 60 && !a.scene && a.flock === 0) {
-            a.flock = 1;
-            this.onEvent?.("owl", a.x, a.z);
-          }
-          if (this.threat(c, a, 9) > 0) this.leave(a);
-          if (!a.scene && a.life > 150) this.despawnIfUnseen(c, a, true);
-        } else this.flyAway(c, a, d, away);
-        want = -1;
-        break;
-      }
-    }
     // (forest v2) an ambient animal that has been around for a while moves on (so a player standing still also
     // sees comings and goings): birds fly off, the flock bursts up, a hare or fox lopes away, a squirrel climbs
     if (a.active && a.amb && !a.scene && a.life > 40 + a.seed * 35 && a.st > 3) {
@@ -2114,8 +2393,10 @@ export class ForestLife {
     if (turn > 0) a.yaw += angDiff(a.yaw, face) * kr(turn);
     if (want >= 0) {
       a.v += (want - a.v) * kr(want > a.v ? 4 : 5);
-      const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
-      const mx = fx * a.v * dt, mz = fz * a.v * dt;
+      const fx = -Math.sin(a.yaw),
+        fz = -Math.cos(a.yaw);
+      const mx = fx * a.v * dt,
+        mz = fz * a.v * dt;
       if (Number.isFinite(mx + mz)) {
         if (ground && a.v > 0.02) {
           // (solid) buildings, fences, props, parked cars; trunks (not the squirrel: it is going up one); no ice for the tree / ground birds
@@ -2134,7 +2415,24 @@ export class ForestLife {
     }
     a.y = w.heightAt(a.x, a.z);
     // gait phase and tracks
-    const stride = k === "hare" ? (a.v > 4 ? 2.6 : 0.9) : k === "fox" ? (a.v > 4 ? 2.2 : 0.75) : k === "wolverine" ? 1.6 : k === "dog" ? (a.v > 3 ? 1.8 : 0.8) : k === "squirrel" ? 0.5 : 0.25;
+    const stride =
+      k === "hare"
+        ? a.v > 4
+          ? 2.6
+          : 0.9
+        : k === "fox"
+          ? a.v > 4
+            ? 2.2
+            : 0.75
+          : k === "wolverine"
+            ? 1.6
+            : k === "dog"
+              ? a.v > 3
+                ? 1.8
+                : 0.8
+              : k === "squirrel"
+                ? 0.5
+                : 0.25;
     const step = Math.max(0, a.v) * dt;
     a.phase = (a.phase + (step * Math.PI * 2) / stride) % (Math.PI * 200);
     if (a.alt < 0.05 && !BIRD.has(k) && k !== "squirrel") {
@@ -2142,7 +2440,8 @@ export class ForestLife {
       const gap = k === "hare" ? stride : stride * 0.5;
       if (a.printD > gap && this.onPrint && Math.hypot(a.x - this.cam.x, a.z - this.cam.z) < 90) {
         a.printD = 0;
-        const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+        const fx = -Math.sin(a.yaw),
+          fz = -Math.cos(a.yaw);
         this.onPrint(a.x, a.z, fx, fz, k === "hare" ? 1.1 : k === "wolverine" ? 1.3 : 1);
       }
     }
@@ -2154,7 +2453,8 @@ export class ForestLife {
     a.st = 0;
     a.zig = 0;
     if (from) a.other = null;
-    const fx = -Math.sin(c.pyaw), fz = -Math.cos(c.pyaw);
+    const fx = -Math.sin(c.pyaw),
+      fz = -Math.cos(c.pyaw);
     a.tx = from ? Math.atan2(from.x - a.x, from.z - a.z) : Math.atan2(c.px - a.x - fx * 20, c.pz - a.z - fz * 20);
     a.yaw = a.tx;
   }
@@ -2179,7 +2479,12 @@ export class ForestLife {
       o.tx = Math.atan2(-Math.sin(dir), -Math.cos(dir)) + this.rng.range(-0.25, 0.25);
       o.vy = 0;
       if (first) {
-        audio.play("wingWhirr", _V.set(o.x, o.y + 0.5, o.z), { gain: 0.9, ref: 10, variant: a.kind === "capercaillie" ? 1 : 0, pitch: this.rng.range(0.92, 1.08) });
+        audio.play("wingWhirr", _V.set(o.x, o.y + 0.5, o.z), {
+          gain: 0.9,
+          ref: 10,
+          variant: a.kind === "capercaillie" ? 1 : 0,
+          pitch: this.rng.range(0.92, 1.08),
+        });
         if (a.kind === "ptarmigan") audio.play("wingWhirr", _V.set(o.x, o.y + 0.5, o.z), { gain: 0.6, ref: 10, variant: 0, delay: 0.15, pitch: 1.1 });
         first = false;
         if (Math.hypot(o.x - c.px, o.z - c.pz) < 30) this.onEvent?.("ptarmigan", o.x, o.z);
@@ -2188,7 +2493,8 @@ export class ForestLife {
   }
   /** a short flight towards (tx, tz): up, across, down */
   private flyTo(a: Animal, dt: number, speed: number): void {
-    const dx = a.tx - a.x, dz = a.tz - a.z;
+    const dx = a.tx - a.x,
+      dz = a.tz - a.z;
     const dd = Math.hypot(dx, dz);
     if (dd > 0.15) {
       const v = Math.min(speed, dd * 3);
@@ -2278,7 +2584,7 @@ export class ForestLife {
           const side = (i - (s.people.length - 1) / 2) * 7;
           p.tx = lead.x + s.dx * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) - s.dz * side;
           p.tz = lead.z + s.dz * (i === 0 ? 30 : 30 - Math.abs(side) * 0.3) + s.dx * side;
-          if (p.mode === "stand") p.tx = p.x, p.tz = p.z;
+          if (p.mode === "stand") (p.tx = p.x), (p.tz = p.z);
         }
         break;
       }
@@ -2294,7 +2600,8 @@ export class ForestLife {
         lead.tx = lead.x + s.dx * 20;
         lead.tz = lead.z + s.dz * 20;
         for (let i = 1; i < s.people.length; i++) {
-          const p = s.people[i], f = s.people[i - 1];
+          const p = s.people[i],
+            f = s.people[i - 1];
           // single file in the leader's footsteps
           p.tx = f.x - s.dx * 2.2;
           p.tz = f.z - s.dz * 2.2;
@@ -2307,7 +2614,8 @@ export class ForestLife {
         if (!h) break;
         // slow, weaving behind the herd, pushing it along
         const weave = Math.sin(s.st * 0.25) * 0.5;
-        const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz, hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
+        const hx = Math.cos(weave) * s.dx - Math.sin(weave) * s.dz,
+          hz = Math.sin(weave) * s.dx + Math.cos(weave) * s.dz;
         const v = 3.2;
         // (solid) the sled steers along whatever is in its way (and the herd's course with it)
         if (animalMove(this.world, h, hx * v * dt, hz * v * dt, 0.8, null, dt)) {
@@ -2338,7 +2646,9 @@ export class ForestLife {
           // each deer keeps its place ahead of the sled, loosely
           const tx = h.x + s.dx * dr.oz - s.dz * dr.ox + Math.sin(s.st * 0.3 + dr.phase) * 2;
           const tz = h.z + s.dz * dr.oz + s.dx * dr.ox + Math.cos(s.st * 0.27 + dr.phase) * 2;
-          const mx = tx - dr.x, mz = tz - dr.z, md = Math.hypot(mx, mz);
+          const mx = tx - dr.x,
+            mz = tz - dr.z,
+            md = Math.hypot(mx, mz);
           const want = Math.min(6 * scare, md * 0.9 + 2.6);
           dr.v += (want - dr.v) * Math.min(1, dt * 2);
           // (solid) the herd goes round cabins, fences and trunks instead of through them
@@ -2347,7 +2657,8 @@ export class ForestLife {
           animalMove(this.world, dr, -Math.sin(dr.yaw) * dr.v * dt, -Math.cos(dr.yaw) * dr.v * dt, 0.45, dr, dt);
           dr.y = this.world.heightAt(dr.x, dr.z);
           dr.phase += dr.v * dt * 4.2;
-          if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80) this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
+          if (this.onPrint && Math.sin(dr.phase) > 0.98 && Math.hypot(dr.x - c.px, dr.z - c.pz) < 80)
+            this.onPrint(dr.x, dr.z, -Math.sin(dr.yaw), -Math.cos(dr.yaw), 1.6);
         }
         break;
       }
@@ -2434,17 +2745,21 @@ export class ForestLife {
     const dt = c.dt;
     if (p.mode === "ride") return; // the herder is moved by its scene
     if (p.mode === "walk") {
-      const mx = p.tx - p.x, mz = p.tz - p.z;
+      const mx = p.tx - p.x,
+        mz = p.tz - p.z;
       const md = Math.hypot(mx, mz);
       const sp = p.body.role === "lost" ? 1.4 : p.body.role === "hunter" ? 1.15 : 1.0;
       const want = md > 0.4 ? sp : 0;
       p.v += (want - p.v) * Math.min(1, dt * 3);
       if (md > 0.2) p.yaw += angDiff(p.yaw, Math.atan2(-mx, -mz)) * Math.min(1, dt * 3);
-      let nx = p.x - Math.sin(p.yaw) * p.v * dt, nz = p.z - Math.cos(p.yaw) * p.v * dt;
+      let nx = p.x - Math.sin(p.yaw) * p.v * dt,
+        nz = p.z - Math.cos(p.yaw) * p.v * dt;
       // round tree trunks
       forestRegistry.current?.eachTrunk(nx, nz, 0.5, (tx, tz, tr) => {
-        const ddx = nx - tx, ddz = nz - tz;
-        const dd = Math.hypot(ddx, ddz), m = tr + 0.4;
+        const ddx = nx - tx,
+          ddz = nz - tz;
+        const dd = Math.hypot(ddx, ddz),
+          m = tr + 0.4;
         if (dd < m && dd > 1e-4) {
           nx = tx + (ddx / dd) * m;
           nz = tz + (ddz / dd) * m;
@@ -2470,8 +2785,12 @@ export class ForestLife {
   render(c: Ctx): void {
     const show = !this.paused;
     for (const k of ANIMAL_KINDS) this.kindN.set(k, 0);
-    let nl = 0, nw = 0, nd = 0, nb = 0;
-    let nof = 0, npr = 0; // (owlfix) flying owls, perch branches
+    let nl = 0,
+      nw = 0,
+      nd = 0,
+      nb = 0;
+    let nof = 0,
+      npr = 0; // (owlfix) flying owls, perch branches
     const np = [0, 0, 0];
     const t = c.time;
     if (show) {
@@ -2482,7 +2801,9 @@ export class ForestLife {
         const im = owlFlying ? this.owlFly : this.kindMesh.get(a.kind)!;
         const i = owlFlying ? nof : this.kindN.get(a.kind)!;
         // body pose: hops arc, trots bob, the pounce is its own arc (a.alt)
-        let bob = 0, pitch = a.pitch, stretch = 1;
+        let bob = 0,
+          pitch = a.pitch,
+          stretch = 1;
         if (a.kind === "hare" && a.v > 0.2) {
           const f = (a.phase / (Math.PI * 2)) % 1;
           const fast = a.v > 4;
@@ -2505,7 +2826,8 @@ export class ForestLife {
         _V.set(a.scale, a.scale, a.scale * stretch);
         _M.compose(_P, _Q, _V);
         im.setMatrixAt(i, _M);
-        if (owlFlying) nof++; // (owlfix)
+        if (owlFlying)
+          nof++; // (owlfix)
         else this.kindN.set(a.kind, i + 1);
         // legs
         const L = LEGS[a.kind];
@@ -2513,10 +2835,11 @@ export class ForestLife {
           const run = clamp((a.v - 3) / 3, 0, 1);
           const amp = a.v < 0.05 ? 0 : 0.45 * (1 - run) + 0.85 * run;
           for (let lg = 0; lg < 4; lg++) {
-            const front = lg < 2, side = lg % 2 ? 1 : -1;
+            const front = lg < 2,
+              side = lg % 2 ? 1 : -1;
             const o = front ? 0 : 3;
             // trot: diagonal pairs; gallop / lope: front pair then hind pair
-            const ph = a.phase + (run > 0.5 ? (front ? 0 : Math.PI) + (side > 0 ? 0.5 : 0) : (front === (side > 0) ? 0 : Math.PI));
+            const ph = a.phase + (run > 0.5 ? (front ? 0 : Math.PI) + (side > 0 ? 0.5 : 0) : front === side > 0 ? 0 : Math.PI);
             let sw = Math.sin(ph) * amp;
             if (a.state === "buried") sw = Math.sin(t * 22 + lg) * 0.5 * (front ? 0.2 : 1); // scrabbling
             if (a.state === "pounce") sw = front ? -0.9 * (a.vy < 0 ? 1 : -0.5) : 0.8; // stretched out in the dive
@@ -2532,8 +2855,12 @@ export class ForestLife {
         }
         // wings (only spread in flight)
         const W = WINGS[a.kind];
-        if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) { // (owlfix) a perched owl (alt = its tree top) has its wings folded
-          const flapA = a.flap > 0.5 ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9 : 0.12 - (1 - a.flap) * 0.1;
+        if (W && nw + 2 <= MAX_ANIMALS * 2 && (a.flap > 0.02 || a.alt > 0.05) && !(a.kind === "owl" && a.state === "perch")) {
+          // (owlfix) a perched owl (alt = its tree top) has its wings folded
+          const flapA =
+            a.flap > 0.5
+              ? Math.sin(t * (a.kind === "raven" || a.kind === "owl" ? 7 : a.kind === "capercaillie" ? 14 : 24) + a.seed * 10) * 0.9
+              : 0.12 - (1 - a.flap) * 0.1;
           for (const side of [1, -1]) {
             _T.makeRotationZ(side * flapA).setPosition(side * W.p[0], W.p[1], W.p[2]);
             _S.makeScale(side * W.span, 1, W.chord);
@@ -2560,7 +2887,8 @@ export class ForestLife {
         this.deerHead.setMatrixAt(nd, _B);
         this.deerHead.setColorAt(nd, dr.tint);
         for (let lg = 0; lg < 4; lg++) {
-          const front = lg < 2, side = lg % 2 ? 1 : -1;
+          const front = lg < 2,
+            side = lg % 2 ? 1 : -1;
           const ph = dr.phase + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0);
           _T.makeRotationX(Math.sin(ph) * 0.5 * Math.min(1, dr.v / 2)).setPosition(side * 0.17, 0.82, front ? -0.45 : 0.5);
           _B.multiplyMatrices(_M, _T);
@@ -2627,12 +2955,16 @@ export class ForestLife {
           if (p.prop === 1) {
             // slung over the right shoulder, barrel up behind it
             _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
-            _P.set(0.16, 1.12 * p.look.scale, 0.17).applyQuaternion(_Q).add(_V.set(p.x, p.y, p.z));
+            _P.set(0.16, 1.12 * p.look.scale, 0.17)
+              .applyQuaternion(_Q)
+              .add(_V.set(p.x, p.y, p.z));
             _Q.setFromEuler(_E.set(1.25, p.yaw, -0.2, "YXZ"));
           } else if (p.prop === 2) {
             // the stick from the right hand out over the fire
             _Q.setFromEuler(_E.set(0, p.yaw, 0, "YXZ"));
-            _P.set(0.24, 0.78, -0.3).applyQuaternion(_Q).add(_V.set(p.x, p.y, p.z));
+            _P.set(0.24, 0.78, -0.3)
+              .applyQuaternion(_Q)
+              .add(_V.set(p.x, p.y, p.z));
             _Q.setFromEuler(_E.set(-0.22, p.yaw, 0, "YXZ"));
           } else {
             _Q.setFromEuler(_E.set(0, p.pyaw, 0, "YXZ"));
@@ -2669,7 +3001,10 @@ export class ForestLife {
     // (owlfix) owl perches: drawn wherever they are, owl or no owl; a branch goes once no owl uses it and it is out of view
     for (const pr of this.perches) {
       if (!pr.live) continue;
-      if (!this.animals.some((a) => a.active && a.kind === "owl" && Math.abs(a.ax - pr.x) < 0.3 && Math.abs(a.az - pr.z) < 0.3) && unseen(c, pr.x, pr.y, pr.z, 400)) {
+      if (
+        !this.animals.some((a) => a.active && a.kind === "owl" && Math.abs(a.ax - pr.x) < 0.3 && Math.abs(a.az - pr.z) < 0.3) &&
+        unseen(c, pr.x, pr.y, pr.z, 400)
+      ) {
         pr.live = false;
         continue;
       }
@@ -2703,7 +3038,8 @@ export class ForestLife {
   /** the nearest active animal within r m that is on screen (selfies) */
   animalInFrame(r = 25): string | null {
     if (!this.frustum) return null;
-    let best: string | null = null, bd = r;
+    let best: string | null = null,
+      bd = r;
     for (const a of this.animals) {
       if (!a.active || a.state === "dead") continue; // (hunt) a kill: src/player/hunting.ts has its own selfie lines
       const d = Math.hypot(a.x - this.cam.x, a.z - this.cam.z);
@@ -2727,7 +3063,8 @@ export class ForestLife {
     let best: Scene | null = null;
     for (const q of this.scenes) if (q.active && q.kind !== "laavu" && (!best || q.st < best.st)) best = q;
     if (!best) return null;
-    let x = best.x, z = best.z;
+    let x = best.x,
+      z = best.z;
     if (best.kind === "herder") {
       // the middle between the sled and its herd
       let n = 1;
@@ -2739,9 +3076,12 @@ export class ForestLife {
   }
   /** debug: the most open view direction (yaw) from (x, z): fewest trunks in a 4 m wide corridor 3-22 m out */
   openYaw(x: number, z: number): number {
-    let best = 0, bn = 1e9;
+    let best = 0,
+      bn = 1e9;
     for (let i = 0; i < 24; i++) {
-      const yaw = (i / 24) * Math.PI * 2, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const yaw = (i / 24) * Math.PI * 2,
+        fx = -Math.sin(yaw),
+        fz = -Math.cos(yaw);
       let n = 0;
       for (let d = 3; d <= 22; d += 2.5) forestRegistry.current?.eachTrunk(x + fx * d, z + fz * d, 2, () => n++);
       // and behind (the camera)
@@ -2764,7 +3104,8 @@ export class ForestLife {
 
   /** (ride) the herder's grown reindeer nearest (x, z) within r; tint = index into the herd tints */
   rideMountable(x: number, z: number, r: number): { ref: object; x: number; z: number; yaw: number; v: number; scale: number; tint: number } | null {
-    let best: Deer | null = null, bd = r * r;
+    let best: Deer | null = null,
+      bd = r * r;
     for (const d of this.deer) {
       if (!d.active || d.ridden || d.scale < 0.8) continue;
       const q = (d.x - x) ** 2 + (d.z - z) ** 2;
@@ -2810,7 +3151,9 @@ export class ForestLife {
   }
   /** debug: the current state of every active animal */
   get list(): { kind: string; state: string; x: number; z: number; alt: number; yaw: number }[] {
-    return this.animals.filter((a) => a.active).map((a) => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), z: +a.z.toFixed(2), alt: +a.alt.toFixed(2), yaw: +a.yaw.toFixed(2) }));
+    return this.animals
+      .filter((a) => a.active)
+      .map((a) => ({ kind: a.kind, state: a.state, x: +a.x.toFixed(2), z: +a.z.toFixed(2), alt: +a.alt.toFixed(2), yaw: +a.yaw.toFixed(2) }));
   }
 }
 
@@ -2825,9 +3168,25 @@ const SPOT = {
 };
 const SPH = new THREE.Sphere();
 const EMPTY: Animal[] = [];
-const DOG_BODIES: Body[] = [0, 1].map(() => ({ x: 0, y: 0, z: 0, yaw: 0, r: 0.4, h: 0.6, role: "dog" as Role, kind: "wild" as const, fight: null, friends: null })); // (hunt) kind wild: shots hit its react
+const DOG_BODIES: Body[] = [0, 1].map(() => ({
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  r: 0.4,
+  h: 0.6,
+  role: "dog" as Role,
+  kind: "wild" as const,
+  fight: null,
+  friends: null,
+})); // (hunt) kind wild: shots hit its react
 const LOST_CALLS = ["Hello? Anyone? HELLO?", "Excuse me! Which way is… anywhere?", "Is that a person? Please be a person!", "Village? Glögi? Help?"];
-const PHOTO_MUTTER = ["Cloud. Of course. Cloud.", "Kp five and I'm photographing fog.", "Come on, come on… no.", "Twenty seconds… don't breathe… fine, breathe."];
+const PHOTO_MUTTER = [
+  "Cloud. Of course. Cloud.",
+  "Kp five and I'm photographing fog.",
+  "Come on, come on… no.",
+  "Twenty seconds… don't breathe… fine, breathe.",
+];
 
 function pickW<K extends string>(r: Rng, w: Partial<Record<K, number>>): K | null {
   let sum = 0;

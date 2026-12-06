@@ -37,7 +37,9 @@ export const BIG: BallSpec = { r: 0.09, draw: 0.075, mass: 0.5, k: 0.0095, vmin:
 /** One integration step (deterministic: the same inputs give the same numbers on every client). */
 export function stepBall(b: { x: number; y: number; z: number; vx: number; vy: number; vz: number }, k: number, wx: number, wz: number): void {
   // drag acts on the velocity relative to the air
-  let ux = b.vx - wx, uy = b.vy, uz = b.vz - wz;
+  let ux = b.vx - wx,
+    uy = b.vy,
+    uz = b.vz - wz;
   const sp = Math.sqrt(ux * ux + uy * uy + uz * uz);
   const f = 1 / (1 + k * sp * H);
   ux *= f;
@@ -134,9 +136,14 @@ export interface BallOptions {
 
 const MAX = 96;
 const MAX_AGE = 6;
-const _n = new THREE.Vector3(), _p = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
+const _n = new THREE.Vector3(),
+  _p = new THREE.Vector3(),
+  _m = new THREE.Matrix4(),
+  _q = new THREE.Quaternion(),
+  _s = new THREE.Vector3();
 const NEAR: Knockable[] = [];
-const roofH = (k: string): number => (k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45);
+const roofH = (k: string): number =>
+  k === "van" || k === "police" ? 1.95 : k === "snowcat" ? 2.8 : k === "snowmobile" ? 0.95 : k === "kicksled" ? 0.85 : k === "pickup" ? 1.7 : 1.45;
 
 export class Balls {
   readonly list: Ball[] = [];
@@ -241,10 +248,13 @@ export class Balls {
 
   private collide(b: Ball, s: SimState): BallHit | null {
     const r = b.spec.r;
-    const x = b.x, y = b.y, z = b.z;
+    const x = b.x,
+      y = b.y,
+      z = b.z;
     const sp = Math.hypot(b.vx, b.vy, b.vz);
     const hl = Math.hypot(b.vx, b.vz) || 1;
-    const bx = -b.vx / hl, bz = -b.vz / hl;
+    const bx = -b.vx / hl,
+      bz = -b.vz / hl;
     const mk = (kind: HitKind, nx: number, ny: number, nz: number, head = false): BallHit => ({ kind, x, y, z, nx, ny, nz, head, speed: sp });
     const fresh = b.steps < 6; // leaving the hand: not the thrower
     // the local player (not their own ball)
@@ -293,20 +303,25 @@ export class Balls {
     const g = this.o.world.heightAt(x, z);
     // cars (sides; roofs count as the car too)
     const cars = s.drive?.vehicles;
-    if (cars) for (const v of cars) {
-      if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
-      const spc = VEHICLE_SPECS[v.kind];
-      if (!spc || y > v.y + roofH(v.kind) + r) continue;
-      const dx = x - v.x, dz = z - v.z;
-      const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-      const a = dx * fx + dz * fz, c = dx * -fz + dz * fx;
-      const ha = spc.len / 2 + r, hc = spc.wid / 2 + r;
-      if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
-      // which face: the roof when coming down onto it, else the nearest side
-      if (y > v.y + roofH(v.kind) - 0.2 && b.vy < 0) return mk(v.kind === "police" ? "police" : "car", 0, 1, 0);
-      if (ha - Math.abs(a) < hc - Math.abs(c)) return mk(v.kind === "police" ? "police" : "car", fx * Math.sign(a || 1), 0, fz * Math.sign(a || 1));
-      return mk(v.kind === "police" ? "police" : "car", -fz * Math.sign(c || 1), 0, fx * Math.sign(c || 1));
-    }
+    if (cars)
+      for (const v of cars) {
+        if (Math.abs(v.x - x) > 4 || Math.abs(v.z - z) > 4) continue;
+        const spc = VEHICLE_SPECS[v.kind];
+        if (!spc || y > v.y + roofH(v.kind) + r) continue;
+        const dx = x - v.x,
+          dz = z - v.z;
+        const fx = -Math.sin(v.yaw),
+          fz = -Math.cos(v.yaw);
+        const a = dx * fx + dz * fz,
+          c = dx * -fz + dz * fx;
+        const ha = spc.len / 2 + r,
+          hc = spc.wid / 2 + r;
+        if (Math.abs(a) >= ha || Math.abs(c) >= hc) continue;
+        // which face: the roof when coming down onto it, else the nearest side
+        if (y > v.y + roofH(v.kind) - 0.2 && b.vy < 0) return mk(v.kind === "police" ? "police" : "car", 0, 1, 0);
+        if (ha - Math.abs(a) < hc - Math.abs(c)) return mk(v.kind === "police" ? "police" : "car", fx * Math.sign(a || 1), 0, fz * Math.sign(a || 1));
+        return mk(v.kind === "police" ? "police" : "car", -fz * Math.sign(c || 1), 0, fx * Math.sign(c || 1));
+      }
     for (const v of this.vans) {
       if (Math.abs(v.x - x) > 3 || Math.abs(v.z - z) > 3) continue;
       if (Math.hypot(v.x - x, v.z - z) < 1.6 && y < this.o.world.heightAt(v.x, v.z) + 2.1) {
@@ -318,7 +333,9 @@ export class Balls {
     if (y < g + 12 && !(T && T.inFort(x, z))) {
       _p.set(x, 0, z);
       if (this.o.world.collide(_p, r)) {
-        const nx = _p.x - x, nz = _p.z - z, l = Math.hypot(nx, nz) || 1;
+        const nx = _p.x - x,
+          nz = _p.z - z,
+          l = Math.hypot(nx, nz) || 1;
         // a parked poliisi van's own solid: that's the van
         for (const v of this.vans) if (Math.hypot(v.x - x, v.z - z) < 3.6 && y < this.o.world.heightAt(v.x, v.z) + 2.3) return mk("police", nx / l, 0, nz / l);
         return mk("wall", nx / l, 0, nz / l);
@@ -330,7 +347,9 @@ export class Balls {
       for (const k of pp.near(x, z, r, NEAR)) {
         const top = k.kind === "lamp" ? 5 : k.kind === "sign" || k.kind === "heater" ? 2.4 : 1.1;
         if (y > g + top) continue;
-        const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz) || 1e-3;
+        const dx = x - k.x,
+          dz = z - k.z,
+          d = Math.hypot(dx, dz) || 1e-3;
         if (k.hw > 0 || d < k.r + r) return mk("prop", dx / d, 0, dz / d);
       }
     }

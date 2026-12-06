@@ -57,25 +57,32 @@ export interface DrinkTilt {
 
 /** Fills `out` for vessel `v` and returns it (posed every frame: no allocation). */
 export function drinkTilt(v: Vessel, out: DrinkTilt): DrinkTilt {
-  let tilt = 1.0, head = 0.3;
+  let tilt = 1.0,
+    head = 0.3;
   switch (v) {
     case VESSEL.shot:
-      tilt = 1.7; head = 0.55;
+      tilt = 1.7;
+      head = 0.55;
       break;
     case VESSEL.mug:
-      tilt = 0.55; head = 0.12;
+      tilt = 0.55;
+      head = 0.12;
       break;
     case VESSEL.thermos:
-      tilt = 0.75; head = 0.2;
+      tilt = 0.75;
+      head = 0.2;
       break;
     case VESSEL.bottle:
-      tilt = 1.35; head = 0.4;
+      tilt = 1.35;
+      head = 0.4;
       break;
     case VESSEL.sparkling:
-      tilt = 1.5; head = 0.5;
+      tilt = 1.5;
+      head = 0.5;
       break;
     case VESSEL.can:
-      tilt = 1.15; head = 0.35;
+      tilt = 1.15;
+      head = 0.35;
       break;
   }
   out.tilt = tilt;
@@ -101,7 +108,19 @@ const MUGS = new Set(["coffee", "glogi", "teraglogi", "minttu", "kaakao", "avec"
 const CANS = new Set(["patteri", "lonkero", "matepakkanen", "vodkapatteri"]);
 const BOTTLES = new Set(["beer", "cider", "gambina", "ipa", "stout"]);
 const SPARKLING = new Set(["kuohari", "magnum"]);
-const BUNS = new Set(["korvapuusti", "munkki", "pulla", "karjalanpiirakka", "leipajuusto", "baobun", "pannukakku", "mustikkapiirakka", "joulutorttu", "atomi", "burger"]);
+const BUNS = new Set([
+  "korvapuusti",
+  "munkki",
+  "pulla",
+  "karjalanpiirakka",
+  "leipajuusto",
+  "baobun",
+  "pannukakku",
+  "mustikkapiirakka",
+  "joulutorttu",
+  "atomi",
+  "burger",
+]);
 const SAUSAGES = new Set(["makkara", "sausage", "makkaraperunat", "kebab"]);
 const MEALS = new Set(["stew", "lohikeitto", "nieria", "poropizza", "kingcrab", "muikku", "loimulohi", "ramen", "sushi", "gyoza"]);
 const CARDS = new Set(["liftpass", "rental", "xcclassic", "xcskate", "card"]);

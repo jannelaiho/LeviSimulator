@@ -6,10 +6,58 @@ import type { Rng } from "./rng";
 const C = (h: string) => new THREE.Color(h);
 // Palettes picked from real resort crowds: technical shells in slightly dusty brights, lots of black /
 // navy / charcoal / olive / sand parkas, dark or neutral pants. (The crowd shader also grades colours.)
-const SKI_JACKETS = ["#c23a2c", "#d8662a", "#d9a92e", "#2e8cc0", "#24509e", "#3a8a58", "#a8336a", "#5c3f96", "#e6e4de", "#17807c", "#d4587e", "#7fa63a", "#1c1f26", "#2b3a52", "#8a2a2e", "#46525e"].map(C);
-const PARKAS = ["#17191e", "#1c1f26", "#262b33", "#2b3340", "#3a4436", "#4a3a2c", "#5e636b", "#6a1f28", "#1f3550", "#b8ae98", "#4a3f6e", "#24302a", "#5a4632", "#2e2e30", "#8a7a5e"].map(C);
+const SKI_JACKETS = [
+  "#c23a2c",
+  "#d8662a",
+  "#d9a92e",
+  "#2e8cc0",
+  "#24509e",
+  "#3a8a58",
+  "#a8336a",
+  "#5c3f96",
+  "#e6e4de",
+  "#17807c",
+  "#d4587e",
+  "#7fa63a",
+  "#1c1f26",
+  "#2b3a52",
+  "#8a2a2e",
+  "#46525e",
+].map(C);
+const PARKAS = [
+  "#17191e",
+  "#1c1f26",
+  "#262b33",
+  "#2b3340",
+  "#3a4436",
+  "#4a3a2c",
+  "#5e636b",
+  "#6a1f28",
+  "#1f3550",
+  "#b8ae98",
+  "#4a3f6e",
+  "#24302a",
+  "#5a4632",
+  "#2e2e30",
+  "#8a7a5e",
+].map(C);
 const PANTS = ["#141519", "#1b1d22", "#22262e", "#2c3444", "#383c44", "#1d2a40", "#46494f", "#d8d6d0", "#3b2e22", "#2e3a2c"].map(C);
-const HATS = ["#b0302c", "#e2dfd8", "#1f3352", "#2a7d74", "#c9a456", "#c98656", "#5e4e6a", "#1a1a1a", "#c43a6e", "#6e8a34", "#3a6ab0", "#6e4e36", "#8a8a86", "#3a3a3a"].map(C);
+const HATS = [
+  "#b0302c",
+  "#e2dfd8",
+  "#1f3352",
+  "#2a7d74",
+  "#c9a456",
+  "#c98656",
+  "#5e4e6a",
+  "#1a1a1a",
+  "#c43a6e",
+  "#6e8a34",
+  "#3a6ab0",
+  "#6e4e36",
+  "#8a8a86",
+  "#3a3a3a",
+].map(C);
 const HELMETS = ["#e8e8e6", "#161616", "#a83030", "#2a5aa8", "#3a3a3a", "#d0782a", "#8e9092", "#2c3a2c"].map(C);
 const FURS = ["#5b4636", "#3a2e26", "#7a6a58", "#2a2624", "#9a8a78", "#6a5440"].map(C);
 const GLOVES = ["#141414", "#1e1e1e", "#3a2a1a", "#9a2a26", "#1d2d48", "#4a4a4a", "#5a4430"].map(C);
@@ -30,7 +78,11 @@ const _hsl = { h: 0, s: 0, l: 0 };
 /** a per-person copy of a palette colour: dye lot, fading, dirt (small hue / saturation / lightness jitter) */
 function vary(r: Rng, c: THREE.Color, amt = 1): THREE.Color {
   c.getHSL(_hsl);
-  return new THREE.Color().setHSL((_hsl.h + r.range(-0.012, 0.012) * amt + 1) % 1, Math.min(1, Math.max(0, _hsl.s * r.range(0.85, 1.05))), Math.min(0.95, Math.max(0.02, _hsl.l * r.range(0.9, 1.08) ** amt)));
+  return new THREE.Color().setHSL(
+    (_hsl.h + r.range(-0.012, 0.012) * amt + 1) % 1,
+    Math.min(1, Math.max(0, _hsl.s * r.range(0.85, 1.05))),
+    Math.min(0.95, Math.max(0.02, _hsl.l * r.range(0.9, 1.08) ** amt)),
+  );
 }
 
 /** Make a look. Colors are shared Color objects (never mutate them). */
@@ -84,7 +136,8 @@ export function makeLook(r: Rng, outfit: Outfit): Look {
   const m = r.next();
   const mouth = m < 0.6 ? FEAT.SMILE : m < 0.9 ? FEAT.FLAT : FEAT.MOUTH_O;
 
-  const look: Look = { // (wx) (season) named so lookTweak can dress it for the weather / season
+  const look: Look = {
+    // (wx) (season) named so lookTweak can dress it for the weather / season
     jacket: vary(r, jacket),
     pants: vary(r, ski && r.chance(0.3) ? r.pick(SKI_JACKETS) : r.pick(PANTS)),
     hat: vary(r, hat),

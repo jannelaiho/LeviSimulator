@@ -39,7 +39,10 @@ export interface FindInput {
 
 /** One cluster grid. Cell flags: bit0 inside region, bit1 open (placeable ground), bit2 occupied, bit3 empty. */
 export interface Grid {
-  x0: number; z0: number; nx: number; nz: number;
+  x0: number;
+  z0: number;
+  nx: number;
+  nz: number;
   flags: Uint8Array;
   /** distance to the nearest building cell (m, chamfer) */
   dB: Float32Array;
@@ -57,15 +60,20 @@ export interface Area {
   cells: number[];
   /** m² */
   area: number;
-  cx: number; cz: number;
+  cx: number;
+  cz: number;
   /** principal axis (unit) and half extents along / across it (m) */
-  ax: number; az: number; halfL: number; halfW: number;
+  ax: number;
+  az: number;
+  halfL: number;
+  halfW: number;
   /** cell distance from the area's edge (m), parallel to cells */
   dEdge: Float32Array;
   /** largest dEdge: the radius of the biggest disc that fits */
   inR: number;
   /** centre of that disc */
-  inX: number; inZ: number;
+  inX: number;
+  inZ: number;
 }
 
 const BIG = 1e9;
@@ -73,14 +81,20 @@ const BIG = 1e9;
 /** Spatial hash of keep-out circles (flat x, z, r triples). */
 export class CircleSet {
   private cells = new Map<number, number[]>();
-  constructor(c: number[], private size = 16) {
+  constructor(
+    c: number[],
+    private size = 16,
+  ) {
     for (let t = 0; t + 2 < c.length; t += 3) {
-      const x = c[t], z = c[t + 1], r = c[t + 2];
+      const x = c[t],
+        z = c[t + 1],
+        r = c[t + 2];
       for (let j = Math.floor((z - r) / size); j <= Math.floor((z + r) / size); j++)
         for (let i = Math.floor((x - r) / size); i <= Math.floor((x + r) / size); i++) {
           const k = j * 100003 + i;
           const l = this.cells.get(k);
-          if (l) l.push(x, z, r); else this.cells.set(k, [x, z, r]);
+          if (l) l.push(x, z, r);
+          else this.cells.set(k, [x, z, r]);
         }
     }
   }
@@ -97,20 +111,34 @@ export class CircleSet {
 
 /** Group buildings into clusters whose regions touch, so each grid stays small. */
 function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1: number }[] {
-  const boxes = bs.filter((b) => b.points.length >= 3).map((b) => {
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const [x, z] of b.points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
-    return { x0: x0 - REGION_R - 4, z0: z0 - REGION_R - 4, x1: x1 + REGION_R + 4, z1: z1 + REGION_R + 4 };
-  });
+  const boxes = bs
+    .filter((b) => b.points.length >= 3)
+    .map((b) => {
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
+      for (const [x, z] of b.points) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
+      }
+      return { x0: x0 - REGION_R - 4, z0: z0 - REGION_R - 4, x1: x1 + REGION_R + 4, z1: z1 + REGION_R + 4 };
+    });
   // merge overlapping boxes until stable (a few hundred buildings: quadratic is fine)
   let merged = true;
   while (merged) {
     merged = false;
     for (let i = 0; i < boxes.length && !merged; i++)
       for (let j = i + 1; j < boxes.length; j++) {
-        const a = boxes[i], b = boxes[j];
+        const a = boxes[i],
+          b = boxes[j];
         if (a.x0 > b.x1 || b.x0 > a.x1 || a.z0 > b.z1 || b.z0 > a.z1) continue;
-        a.x0 = Math.min(a.x0, b.x0); a.z0 = Math.min(a.z0, b.z0); a.x1 = Math.max(a.x1, b.x1); a.z1 = Math.max(a.z1, b.z1);
+        a.x0 = Math.min(a.x0, b.x0);
+        a.z0 = Math.min(a.z0, b.z0);
+        a.x1 = Math.max(a.x1, b.x1);
+        a.z1 = Math.max(a.z1, b.z1);
         boxes.splice(j, 1);
         merged = true;
         break;
@@ -121,7 +149,8 @@ function clusters(bs: BuildingData[]): { x0: number; z0: number; x1: number; z1:
 
 /** Two-pass chamfer distance (m) from seed cells (dist 0) over an nx x nz grid. */
 function chamfer(d: Float32Array, nx: number, nz: number): void {
-  const a = CELL, b = CELL * Math.SQRT2;
+  const a = CELL,
+    b = CELL * Math.SQRT2;
   for (let j = 0; j < nz; j++)
     for (let i = 0; i < nx; i++) {
       const k = j * nx + i;
@@ -151,26 +180,56 @@ function chamfer(d: Float32Array, nx: number, nz: number): void {
 export function buildGrids(inp: FindInput): Grid[] {
   const out: Grid[] = [];
   const lakes = (inp.lakes ?? []).map((l) => {
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (const [x, z] of l.outline) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of l.outline) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
     return { l, x0, z0, x1, z1 };
   });
   const ko = new CircleSet(inp.keepOut ?? []);
   for (const c of clusters(inp.buildings)) {
-    const nx = Math.ceil((c.x1 - c.x0) / CELL), nz = Math.ceil((c.z1 - c.z0) / CELL);
+    const nx = Math.ceil((c.x1 - c.x0) / CELL),
+      nz = Math.ceil((c.z1 - c.z0) / CELL);
     const n = nx * nz;
-    const g: Grid = { x0: c.x0, z0: c.z0, nx, nz, flags: new Uint8Array(n), dB: new Float32Array(n).fill(BIG), dO: new Float32Array(n).fill(BIG), dR: new Float32Array(n).fill(15), road: new Int32Array(n).fill(-1) };
+    const g: Grid = {
+      x0: c.x0,
+      z0: c.z0,
+      nx,
+      nz,
+      flags: new Uint8Array(n),
+      dB: new Float32Array(n).fill(BIG),
+      dO: new Float32Array(n).fill(BIG),
+      dR: new Float32Array(n).fill(15),
+      road: new Int32Array(n).fill(-1),
+    };
     // building cells: rasterise each footprint inside this cluster
     for (const b of inp.buildings) {
       if (b.points.length < 3) continue;
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (const [x, z] of b.points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
+      for (const [x, z] of b.points) {
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        z0 = Math.min(z0, z);
+        z1 = Math.max(z1, z);
+      }
       if (x1 < c.x0 || x0 > c.x1 || z1 < c.z0 || z0 > c.z1) continue;
-      const i0 = Math.max(0, Math.floor((x0 - c.x0) / CELL)), i1 = Math.min(nx - 1, Math.floor((x1 - c.x0) / CELL));
-      const j0 = Math.max(0, Math.floor((z0 - c.z0) / CELL)), j1 = Math.min(nz - 1, Math.floor((z1 - c.z0) / CELL));
+      const i0 = Math.max(0, Math.floor((x0 - c.x0) / CELL)),
+        i1 = Math.min(nx - 1, Math.floor((x1 - c.x0) / CELL));
+      const j0 = Math.max(0, Math.floor((z0 - c.z0) / CELL)),
+        j1 = Math.min(nz - 1, Math.floor((z1 - c.z0) / CELL));
       for (let j = j0; j <= j1; j++)
         for (let i = i0; i <= i1; i++) {
-          const x = c.x0 + (i + 0.5) * CELL, z = c.z0 + (j + 0.5) * CELL;
+          const x = c.x0 + (i + 0.5) * CELL,
+            z = c.z0 + (j + 0.5) * CELL;
           if (pointInPolygon(x, z, b.points)) g.dB[j * nx + i] = 0;
         }
     }
@@ -180,10 +239,14 @@ export function buildGrids(inp: FindInput): Grid[] {
         const k = j * nx + i;
         if (g.dB[k] > REGION_R) continue;
         g.flags[k] |= 1;
-        const x = c.x0 + (i + 0.5) * CELL, z = c.z0 + (j + 0.5) * CELL;
+        const x = c.x0 + (i + 0.5) * CELL,
+          z = c.z0 + (j + 0.5) * CELL;
         if (g.dB[k] < 1.5) continue; // (chamfer distance: walls are within a cell of it)
         const rd = inp.q.nearestRoad(x, z);
-        if (rd) { g.dR[k] = Math.max(-5, Math.min(15, rd.edge)); g.road[k] = rd.owner; }
+        if (rd) {
+          g.dR[k] = Math.max(-5, Math.min(15, rd.edge));
+          g.road[k] = rd.owner;
+        }
         if (rd && rd.edge < 0.8) continue;
         if (inp.q.pisteAt(x, z)) continue;
         if (inp.forest && inp.forest(x, z) > 0.45) continue;
@@ -191,7 +254,11 @@ export function buildGrids(inp: FindInput): Grid[] {
         const sl = Math.max(Math.abs(inp.heightAt(x + 1.5, z) - inp.heightAt(x - 1.5, z)), Math.abs(inp.heightAt(x, z + 1.5) - inp.heightAt(x, z - 1.5))) / 3;
         if (sl > 0.22) continue;
         let wet = false;
-        for (const L of lakes) if (x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1 && h < L.l.level + 1.5 && pointInPolygon(x, z, L.l.outline)) { wet = true; break; }
+        for (const L of lakes)
+          if (x >= L.x0 && x <= L.x1 && z >= L.z0 && z <= L.z1 && h < L.l.level + 1.5 && pointInPolygon(x, z, L.l.outline)) {
+            wet = true;
+            break;
+          }
         if (wet) continue;
         if (ko.hit(x, z)) continue;
         g.flags[k] |= 2;
@@ -210,12 +277,19 @@ export function markEmpty(g: Grid, inp: Pick<FindInput, "occHit" | "q">, emptyR 
       const k = j * nx + i;
       g.flags[k] &= ~(4 | 8);
       if (!(g.flags[k] & 1)) continue;
-      if (only && !only[k]) { g.dO[k] = 0; continue; } // outside the cells of interest: counts as occupied
-      const x = g.x0 + (i + 0.5) * CELL, z = g.z0 + (j + 0.5) * CELL;
-      if (inp.occHit(x, z, CELL * 0.5) || inp.q.obstacleNear(x, z, CELL * 0.5)) { g.flags[k] |= 4; g.dO[k] = 0; }
+      if (only && !only[k]) {
+        g.dO[k] = 0;
+        continue;
+      } // outside the cells of interest: counts as occupied
+      const x = g.x0 + (i + 0.5) * CELL,
+        z = g.z0 + (j + 0.5) * CELL;
+      if (inp.occHit(x, z, CELL * 0.5) || inp.q.obstacleNear(x, z, CELL * 0.5)) {
+        g.flags[k] |= 4;
+        g.dO[k] = 0;
+      }
     }
   chamfer(g.dO, nx, nz);
-  for (let k = 0; k < g.flags.length; k++) if ((g.flags[k] & 2) && g.dO[k] >= emptyR) g.flags[k] |= 8;
+  for (let k = 0; k < g.flags.length; k++) if (g.flags[k] & 2 && g.dO[k] >= emptyR) g.flags[k] |= 8;
 }
 
 /** Flood-fill the cells with `bit` set into areas of at least minArea m². */
@@ -232,9 +306,14 @@ export function areasOf(g: Grid, bit = 8, minArea = MIN_AREA, idBase = 0): Area[
     while (stack.length) {
       const k = stack.pop()!;
       cells.push(k);
-      const i = k % nx, j = (k - i) / nx;
+      const i = k % nx,
+        j = (k - i) / nx;
       const nb = [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, j > 0 ? k - nx : -1, j < nz - 1 ? k + nx : -1];
-      for (const m of nb) if (m >= 0 && !seen[m] && g.flags[m] & bit) { seen[m] = 1; stack.push(m); }
+      for (const m of nb)
+        if (m >= 0 && !seen[m] && g.flags[m] & bit) {
+          seen[m] = 1;
+          stack.push(m);
+        }
     }
     const area = cells.length * CELL * CELL;
     if (area < minArea) continue;
@@ -245,41 +324,98 @@ export function areasOf(g: Grid, bit = 8, minArea = MIN_AREA, idBase = 0): Area[
 
 function shape(g: Grid, cells: number[], id: number, bit: number): Area {
   const { nx } = g;
-  let sx = 0, sz = 0;
-  for (const k of cells) { const i = k % nx; sx += g.x0 + (i + 0.5) * CELL; sz += g.z0 + ((k - i) / nx + 0.5) * CELL; }
-  const cx = sx / cells.length, cz = sz / cells.length;
-  let xx = 0, xz = 0, zz = 0;
+  let sx = 0,
+    sz = 0;
   for (const k of cells) {
     const i = k % nx;
-    const dx = g.x0 + (i + 0.5) * CELL - cx, dz = g.z0 + ((k - i) / nx + 0.5) * CELL - cz;
-    xx += dx * dx; xz += dx * dz; zz += dz * dz;
+    sx += g.x0 + (i + 0.5) * CELL;
+    sz += g.z0 + ((k - i) / nx + 0.5) * CELL;
+  }
+  const cx = sx / cells.length,
+    cz = sz / cells.length;
+  let xx = 0,
+    xz = 0,
+    zz = 0;
+  for (const k of cells) {
+    const i = k % nx;
+    const dx = g.x0 + (i + 0.5) * CELL - cx,
+      dz = g.z0 + ((k - i) / nx + 0.5) * CELL - cz;
+    xx += dx * dx;
+    xz += dx * dz;
+    zz += dz * dz;
   }
   const th = 0.5 * Math.atan2(2 * xz, xx - zz);
-  const ax = Math.cos(th), az = Math.sin(th);
-  let l0 = Infinity, l1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+  const ax = Math.cos(th),
+    az = Math.sin(th);
+  let l0 = Infinity,
+    l1 = -Infinity,
+    w0 = Infinity,
+    w1 = -Infinity;
   for (const k of cells) {
     const i = k % nx;
-    const dx = g.x0 + (i + 0.5) * CELL - cx, dz = g.z0 + ((k - i) / nx + 0.5) * CELL - cz;
-    const u = dx * ax + dz * az, v = -dx * az + dz * ax;
-    l0 = Math.min(l0, u); l1 = Math.max(l1, u); w0 = Math.min(w0, v); w1 = Math.max(w1, v);
+    const dx = g.x0 + (i + 0.5) * CELL - cx,
+      dz = g.z0 + ((k - i) / nx + 0.5) * CELL - cz;
+    const u = dx * ax + dz * az,
+      v = -dx * az + dz * ax;
+    l0 = Math.min(l0, u);
+    l1 = Math.max(l1, u);
+    w0 = Math.min(w0, v);
+    w1 = Math.max(w1, v);
   }
   // distance from the area's edge (chamfer over a local box)
-  let i0 = Infinity, i1 = -1, j0 = Infinity, j1 = -1;
-  for (const k of cells) { const i = k % nx, j = (k - i) / nx; i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
-  const lw = i1 - i0 + 3, lh = j1 - j0 + 3;
+  let i0 = Infinity,
+    i1 = -1,
+    j0 = Infinity,
+    j1 = -1;
+  for (const k of cells) {
+    const i = k % nx,
+      j = (k - i) / nx;
+    i0 = Math.min(i0, i);
+    i1 = Math.max(i1, i);
+    j0 = Math.min(j0, j);
+    j1 = Math.max(j1, j);
+  }
+  const lw = i1 - i0 + 3,
+    lh = j1 - j0 + 3;
   const d = new Float32Array(lw * lh).fill(0);
-  for (const k of cells) { const i = k % nx, j = (k - i) / nx; d[(j - j0 + 1) * lw + (i - i0 + 1)] = BIG; }
+  for (const k of cells) {
+    const i = k % nx,
+      j = (k - i) / nx;
+    d[(j - j0 + 1) * lw + (i - i0 + 1)] = BIG;
+  }
   chamfer(d, lw, lh);
   const dEdge = new Float32Array(cells.length);
-  let inR = 0, inX = cx, inZ = cz;
+  let inR = 0,
+    inX = cx,
+    inZ = cz;
   cells.forEach((k, n) => {
-    const i = k % nx, j = (k - i) / nx;
+    const i = k % nx,
+      j = (k - i) / nx;
     const v = d[(j - j0 + 1) * lw + (i - i0 + 1)];
     dEdge[n] = v;
-    if (v > inR) { inR = v; inX = g.x0 + (i + 0.5) * CELL; inZ = g.z0 + (j + 0.5) * CELL; }
+    if (v > inR) {
+      inR = v;
+      inX = g.x0 + (i + 0.5) * CELL;
+      inZ = g.z0 + (j + 0.5) * CELL;
+    }
   });
   void bit;
-  return { id, grid: g, cells, area: cells.length * CELL * CELL, cx, cz, ax, az, halfL: (l1 - l0) / 2 + CELL / 2, halfW: (w1 - w0) / 2 + CELL / 2, dEdge, inR, inX, inZ };
+  return {
+    id,
+    grid: g,
+    cells,
+    area: cells.length * CELL * CELL,
+    cx,
+    cz,
+    ax,
+    az,
+    halfL: (l1 - l0) / 2 + CELL / 2,
+    halfW: (w1 - w0) / 2 + CELL / 2,
+    dEdge,
+    inR,
+    inX,
+    inZ,
+  };
 }
 
 /** All empty areas, biggest first. */

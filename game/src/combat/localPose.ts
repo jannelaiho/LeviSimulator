@@ -23,8 +23,12 @@ export function localFightPose(t: Pose, b: BrawlState, time: number): number | n
     rate = 24;
   } else if (b.calm < 2.5) {
     // fists up, bouncing on the toes
-    t.shL = 1.15; t.elbowL = 2.1; t.armOutL = 0.25;
-    t.shR = 0.95; t.elbowR = 2.2; t.armOutR = 0.25;
+    t.shL = 1.15;
+    t.elbowL = 2.1;
+    t.armOutL = 0.25;
+    t.shR = 0.95;
+    t.elbowR = 2.2;
+    t.armOutR = 0.25;
     t.crouch = Math.max(t.crouch, 0.1 + 0.05 * Math.sin(time * 9));
     t.torsoPitch += 0.1;
     rate = 16;

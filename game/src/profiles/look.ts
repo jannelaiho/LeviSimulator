@@ -17,7 +17,10 @@ export const SKIN_TONES = [0xf3d2bd, 0xeac0a2, 0xdca587, 0xc68863, 0xa8704c, 0x7
 export const SKIN_ORDER = [6, 0, 1, 7, 2, 3, 8, 4, 9, 5, 10, 11];
 export const HAIR_COLOURS = [0x151515, 0x2a1c14, 0x3a2a1e, 0x4a3426, 0x6b4a2e, 0x8a6038, 0xb89060, 0xd4b47a, 0x7a3a1e, 0xa4532a, 0x8a8a88, 0xd6d4d0];
 /** dusty technical brights + muted parkas (same mood as the NPC crowd) */
-export const JACKET_COLOURS = [0xc23a2c, 0xd8662a, 0xd9a92e, 0x2e8cc0, 0x24509e, 0x3a8a58, 0xa8336a, 0x5c3f96, 0xe6e4de, 0x17807c, 0x1c1f26, 0x2b3a52, 0x8a2a2e, 0x46525e, 0x3a4436, 0xb8ae98];
+export const JACKET_COLOURS = [
+  0xc23a2c, 0xd8662a, 0xd9a92e, 0x2e8cc0, 0x24509e, 0x3a8a58, 0xa8336a, 0x5c3f96, 0xe6e4de, 0x17807c, 0x1c1f26, 0x2b3a52, 0x8a2a2e, 0x46525e, 0x3a4436,
+  0xb8ae98,
+];
 export const PANTS_COLOURS = [0x141519, 0x22262e, 0x2c3444, 0x1d2a40, 0x383c44, 0x46494f, 0xd8d6d0, 0x3b2e22, 0x2e3a2c, 0xc23a2c];
 export const HAT_COLOURS = [0xb0302c, 0xe2dfd8, 0x1f3352, 0x2a7d74, 0xc9a456, 0xc98656, 0x5e4e6a, 0x1a1a1a, 0xc43a6e, 0x6e8a34, 0x3a6ab0, 0x6e4e36, 0x8a8a86];
 export const ACCENT_COLOURS = [0xe6e4de, 0x161616, 0xd9a92e, 0xc23a2c, 0x2e8cc0, 0x3a8a58, 0xd4587e, 0x24509e, 0xd8662a, 0x5e636b];
@@ -105,7 +108,8 @@ export function cleanCharLook(v: unknown): CharLook {
 }
 
 /** What each reward changes (applied over the base look while worn). */
-export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "scarf" | "gear"; apply: (l: CharLook) => void }> = { // (achv) + "gear" (skis / poles colour)
+export const REWARD_LOOKS: Record<string, { slot: "suit" | "jacket" | "hat" | "scarf" | "gear"; apply: (l: CharLook) => void }> = {
+  // (achv) + "gear" (skis / poles colour)
   gold_suit: { slot: "suit", apply: (l) => ((l.jacket = 0xc9a23a), (l.pants = 0xb8922f), (l.accent = 0x1c1f26), (l.jacketStyle = 2)) },
   fur_hat: { slot: "hat", apply: (l) => ((l.hatType = 2), (l.hat = 0x7a5a3e)) },
   leather: { slot: "jacket", apply: (l) => ((l.jacket = 0x1e1714), (l.jacketStyle = 0)) },

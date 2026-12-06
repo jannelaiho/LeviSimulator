@@ -26,7 +26,11 @@ export class SnowBankField {
   buildMs = 0;
 
   /** sources: groups whose meshes named in `names` are bank surfaces (world-space vertex positions). */
-  constructor(private hf: Heightfield, sources: THREE.Object3D[], names = ["snowbanks", "wall-drifts"]) {
+  constructor(
+    private hf: Heightfield,
+    sources: THREE.Object3D[],
+    names = ["snowbanks", "wall-drifts"],
+  ) {
     const t0 = performance.now();
     for (const src of sources)
       src.traverse((o) => {
@@ -56,12 +60,14 @@ export class SnowBankField {
     // height above the bare terrain per vertex
     const H = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const x = P[i * st], y = P[i * st + 1], z = P[i * st + 2];
+      const x = P[i * st],
+        y = P[i * st + 1],
+        z = P[i * st + 2];
       H[i] = y - this.hf.heightAt(x, z);
     }
     const idx = g.getIndex();
-    const tri = (a: number, b: number, c: number) => this.raster(
-      P[a * st], P[a * st + 2], H[a], P[b * st], P[b * st + 2], H[b], P[c * st], P[c * st + 2], H[c]);
+    const tri = (a: number, b: number, c: number) =>
+      this.raster(P[a * st], P[a * st + 2], H[a], P[b * st], P[b * st + 2], H[b], P[c * st], P[c * st + 2], H[c]);
     if (idx) {
       const I = idx.array;
       for (let i = 0; i + 2 < I.length; i += 3) tri(I[i], I[i + 1], I[i + 2]);
@@ -74,8 +80,10 @@ export class SnowBankField {
     if (Math.abs(det) < 1e-6) return;
     this.tris++;
     // inclusive sample range, one sample of margin so the bilinear read reaches the edges
-    const i0 = Math.floor(Math.min(ax, bx, cx) / CELL) - 1, i1 = Math.ceil(Math.max(ax, bx, cx) / CELL) + 1;
-    const j0 = Math.floor(Math.min(az, bz, cz) / CELL) - 1, j1 = Math.ceil(Math.max(az, bz, cz) / CELL) + 1;
+    const i0 = Math.floor(Math.min(ax, bx, cx) / CELL) - 1,
+      i1 = Math.ceil(Math.max(ax, bx, cx) / CELL) + 1;
+    const j0 = Math.floor(Math.min(az, bz, cz) / CELL) - 1,
+      j1 = Math.ceil(Math.max(az, bz, cz) / CELL) + 1;
     for (let j = j0; j <= j1; j++) {
       const z = j * CELL;
       for (let i = i0; i <= i1; i++) {
@@ -91,7 +99,8 @@ export class SnowBankField {
   }
 
   private put(i: number, j: number, h: number): void {
-    const tx = Math.floor(i / TN), tz = Math.floor(j / TN);
+    const tx = Math.floor(i / TN),
+      tz = Math.floor(j / TN);
     const k = tkey(tx, tz);
     let t = this.tiles.get(k);
     if (t === undefined) {
@@ -113,7 +122,8 @@ export class SnowBankField {
   private cT: number | undefined;
 
   private sample(i: number, j: number): number {
-    const tx = Math.floor(i / TN), tz = Math.floor(j / TN);
+    const tx = Math.floor(i / TN),
+      tz = Math.floor(j / TN);
     const k = tkey(tx, tz);
     let t: number | undefined;
     if (k === this.cK) t = this.cT;
@@ -128,19 +138,26 @@ export class SnowBankField {
   /** Metres of bank snow above the bare terrain at (x, z); 0 where there is no bank. */
   depthAt(x: number, z: number): number {
     if (!Number.isFinite(x + z)) return 0;
-    const gx = x / CELL, gz = z / CELL;
-    const i = Math.floor(gx), j = Math.floor(gz);
+    const gx = x / CELL,
+      gz = z / CELL;
+    const i = Math.floor(gx),
+      j = Math.floor(gz);
     // fast reject: whole tile missing (the common case away from roads)
-    const tx = Math.floor(i / TN), tz = Math.floor(j / TN);
+    const tx = Math.floor(i / TN),
+      tz = Math.floor(j / TN);
     const k = tkey(tx, tz);
     if (k !== this.cK) {
       this.cK = k;
       this.cT = this.tiles.get(k);
     }
-    const fi = gx - i, fj = gz - j;
+    const fi = gx - i,
+      fj = gz - j;
     // samples on the far edge may live in the neighbouring tile
     if (this.cT === undefined && (i + 1) % TN !== 0 && (j + 1) % TN !== 0) return 0;
-    const a = this.sample(i, j), b = this.sample(i + 1, j), c = this.sample(i, j + 1), d = this.sample(i + 1, j + 1);
+    const a = this.sample(i, j),
+      b = this.sample(i + 1, j),
+      c = this.sample(i, j + 1),
+      d = this.sample(i + 1, j + 1);
     if (a + b + c + d === 0) return 0;
     return ((a + (b - a) * fi) * (1 - fj) + (c + (d - c) * fi) * fj) / 100;
   }

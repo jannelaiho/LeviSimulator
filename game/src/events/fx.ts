@@ -16,7 +16,11 @@ export class Sprites {
   private size: Float32Array;
   private n = 0;
   private mat: THREE.ShaderMaterial;
-  constructor(private cap: number, additive: boolean, name: string) {
+  constructor(
+    private cap: number,
+    additive: boolean,
+    name: string,
+  ) {
     const g = new THREE.BufferGeometry();
     this.pos = new Float32Array(cap * 3);
     this.col = new Float32Array(cap * 4);
@@ -77,7 +81,9 @@ export class Sprites {
 }
 
 // ---------------------------------------------------------------- fireworks
-const SHELLS = 28, PER = 110, TRAIL = 10;
+const SHELLS = 28,
+  PER = 110,
+  TRAIL = 10;
 const PALETTE = [
   [1, 0.25, 0.2],
   [1, 0.8, 0.2],
@@ -189,9 +195,12 @@ export class Fireworks {
         continue;
       }
       // random direction on a sphere (or a flat ring)
-      const u = Math.random() * 2 - 1, th = Math.random() * Math.PI * 2;
+      const u = Math.random() * 2 - 1,
+        th = Math.random() * Math.PI * 2;
       const rr = Math.sqrt(1 - u * u);
-      let dx = rr * Math.cos(th), dy = u, dz = rr * Math.sin(th);
+      let dx = rr * Math.cos(th),
+        dy = u,
+        dz = rr * Math.sin(th);
       if (ring) {
         dy = (Math.random() - 0.5) * 0.1;
         const l = Math.hypot(dx, dz) || 1;
@@ -262,7 +271,10 @@ export class Aurora {
     this.mesh.name = "ev-aurora";
   }
   private geometry(): THREE.BufferGeometry {
-    const pos: number[] = [], uv: number[] = [], rib: number[] = [], idx: number[] = [];
+    const pos: number[] = [],
+      uv: number[] = [],
+      rib: number[] = [],
+      idx: number[] = [];
     const R = 85;
     // big curtains arcing across the northern half of the sky, one almost overhead
     const rs = [
@@ -272,13 +284,16 @@ export class Aurora {
       { a0: -1.0, a1: 1.0, el: 0.12, h: 0.6, w: 0.08, f: 5.0 },
     ];
     rs.forEach((r, k) => {
-      const segs = 200, start = pos.length / 3;
+      const segs = 200,
+        start = pos.length / 3;
       for (let i = 0; i <= segs; i++) {
-        const u = i / segs, a = r.a0 + (r.a1 - r.a0) * u;
+        const u = i / segs,
+          a = r.a0 + (r.a1 - r.a0) * u;
         const bend = Math.sin(u * r.f * Math.PI + k * 1.7) * r.w;
         for (let j = 0; j < 2; j++) {
           const e = Math.min(1.5, r.el + Math.sin(u * 4 + k) * 0.05 + j * r.h);
-          const rr = R * (1 + bend), ce = Math.cos(e);
+          const rr = R * (1 + bend),
+            ce = Math.cos(e);
           pos.push(Math.sin(a) * ce * rr, Math.sin(e) * R, -Math.cos(a) * ce * rr);
           uv.push(u, j);
           rib.push(k);

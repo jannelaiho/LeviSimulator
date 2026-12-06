@@ -69,7 +69,9 @@ export class Roost {
   emit(v: VehicleState, dt: number, ground: { heightAt(x: number, z: number): number }, road: boolean, ice: boolean): void {
     if (!SNOWCAR_ENABLED || dt <= 0) return;
     const tr = carTraits(v);
-    const wspin = v.wspin ?? 0, drift = v.drift ?? 0, sink = v.sink ?? 0;
+    const wspin = v.wspin ?? 0,
+      drift = v.drift ?? 0,
+      sink = v.sink ?? 0;
     const spd = Math.hypot(v.vx, v.vz);
     const surf = ice ? 0.25 : road ? 0.45 : 1;
     const iSpin = Math.min(1, Math.max(0, (wspin - 0.6) / 6));
@@ -80,8 +82,10 @@ export class Roost {
     this.acc += RATE * k * dt;
     if (this.acc < 1) return;
     wheelPositions(v, WP);
-    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw);
+    const fx = -Math.sin(v.yaw),
+      fz = -Math.cos(v.yaw);
+    const rx = Math.cos(v.yaw),
+      rz = -Math.sin(v.yaw);
     const vs = v.vx * rx + v.vz * rz;
     // which wheels throw: the driven ones when spinning (FWD front, RWD rear, AWD all), all four when sliding
     const drive = tr ? tr.drive : 2;
@@ -92,11 +96,15 @@ export class Roost {
       n++;
       const spin = iSpin >= iSlide;
       let wi = (this.next + n) & 3;
-      if (spin && drive === 0) wi &= 1; // front pair
+      if (spin && drive === 0)
+        wi &= 1; // front pair
       else if (spin && drive === 1) wi |= 2; // rear pair
-      const x = WP[wi * 2], z = WP[wi * 2 + 1];
+      const x = WP[wi * 2],
+        z = WP[wi * 2 + 1];
       const p = this.ps[this.next++ % POOL];
-      const r1 = Math.random() - 0.5, r2 = Math.random() - 0.5, r3 = Math.random();
+      const r1 = Math.random() - 0.5,
+        r2 = Math.random() - 0.5,
+        r3 = Math.random();
       // roost: thrown back off the tyre (harder the faster it spins); slide: sprayed out the side it's sliding to
       const back = spin ? (1.2 + wspin * 0.55) * sgn : 0.6;
       const side = spin ? 0 : Math.sign(vs) * (0.8 + drift * 0.35);

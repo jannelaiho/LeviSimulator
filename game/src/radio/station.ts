@@ -57,27 +57,175 @@ export interface RadioSong {
 
 /** The record library. Every melody is a random motif from the generator: nothing here imitates a real song. */
 export const LIBRARY: RadioSong[] = [
-  { genre: "schlager", seed: 1101, target: 158, title: "Hissijonossa (In the Lift Queue)", artist: "Duo Pakkasraja", voice: "m", lyrics: ["I waited forty minutes just to see your face", "The T-bar took my heart and then it took my knees"] },
-  { genre: "schlager", seed: 1207, target: 150, title: "Après Amore", artist: "Kaarina & the Kelohonka Band", voice: "f", lyrics: ["One more glögi and I will tell you everything", "My boots are on the table and my heart is on the floor"] },
-  { genre: "humppa", seed: 2203, target: 136, title: "Pulkkamäki Humppa", artist: "Orkesteri Poronkusema", voice: "m", lyrics: ["Down the sled hill sideways, nobody has brakes", "Grandma overtook us and she waved"] },
-  { genre: "humppa", seed: 2311, target: 128, title: "Humppa at Minus Thirty", artist: "Humppa-Heikki", voice: "m", lyrics: ["My moustache is frozen but the rhythm isn't", "Dance faster, it is the only heating we have"] },
-  { genre: "jenkka", seed: 3307, target: 134, title: "Jenkka for a Lost Mitten", artist: "Napapiirin Pojat", voice: "m", lyrics: ["Left, left, hop, where is my left mitten", "It was on the chairlift, now it is a legend"] },
-  { genre: "tango", seed: 4409, target: 166, title: "Tango of the Frozen Windscreen", artist: "Teuvo Tuiskula", voice: "m", lyrics: ["You scraped my windscreen once, and then you were gone", "Now I drive with my head out of the window"] },
-  { genre: "tango", seed: 4517, target: 158, title: "Kaamostango", artist: "Lumikki Lindström", voice: "f", lyrics: ["The sun left in November and so did you", "At least the sun said it would come back"] },
-  { genre: "iskelma", seed: 5501, target: 164, title: "Viimeinen Rinne (The Last Slope)", artist: "Lumikki Lindström", voice: "f", lyrics: ["The last lift leaves at four, my love, and you are not on it", "I kept your lift pass. It still beeps for you"] },
-  { genre: "iskelma", seed: 5623, target: 152, title: "Sinun Pipossasi (In Your Beanie)", artist: "Raimo Routa", voice: "m", lyrics: ["I found a hair in your beanie and I kept it", "It is not romantic. It is very cold"] },
-  { genre: "eurodance", seed: 6607, target: 168, title: "Revontuli Rave", artist: "DJ Kelo feat. Aurora-Anni", voice: "f", lyrics: ["Lights in the sky, KP five", "Look north, look north, it's only a streetlight"] },
-  { genre: "eurodance", seed: 6719, target: 172, title: "Snowplough of Love", artist: "Lumipallo Disco Project", voice: "f", lyrics: ["Clear the road to my heart before six a.m.", "Beep beep beep, I am reversing into your life"] },
-  { genre: "polka", seed: 7703, target: 132, title: "Oompah on the Ski Bus", artist: "Rinnebändi Ohoo", voice: "m", lyrics: ["Everybody's skis are in my face", "Next stop the gondola, last stop regret"] },
+  {
+    genre: "schlager",
+    seed: 1101,
+    target: 158,
+    title: "Hissijonossa (In the Lift Queue)",
+    artist: "Duo Pakkasraja",
+    voice: "m",
+    lyrics: ["I waited forty minutes just to see your face", "The T-bar took my heart and then it took my knees"],
+  },
+  {
+    genre: "schlager",
+    seed: 1207,
+    target: 150,
+    title: "Après Amore",
+    artist: "Kaarina & the Kelohonka Band",
+    voice: "f",
+    lyrics: ["One more glögi and I will tell you everything", "My boots are on the table and my heart is on the floor"],
+  },
+  {
+    genre: "humppa",
+    seed: 2203,
+    target: 136,
+    title: "Pulkkamäki Humppa",
+    artist: "Orkesteri Poronkusema",
+    voice: "m",
+    lyrics: ["Down the sled hill sideways, nobody has brakes", "Grandma overtook us and she waved"],
+  },
+  {
+    genre: "humppa",
+    seed: 2311,
+    target: 128,
+    title: "Humppa at Minus Thirty",
+    artist: "Humppa-Heikki",
+    voice: "m",
+    lyrics: ["My moustache is frozen but the rhythm isn't", "Dance faster, it is the only heating we have"],
+  },
+  {
+    genre: "jenkka",
+    seed: 3307,
+    target: 134,
+    title: "Jenkka for a Lost Mitten",
+    artist: "Napapiirin Pojat",
+    voice: "m",
+    lyrics: ["Left, left, hop, where is my left mitten", "It was on the chairlift, now it is a legend"],
+  },
+  {
+    genre: "tango",
+    seed: 4409,
+    target: 166,
+    title: "Tango of the Frozen Windscreen",
+    artist: "Teuvo Tuiskula",
+    voice: "m",
+    lyrics: ["You scraped my windscreen once, and then you were gone", "Now I drive with my head out of the window"],
+  },
+  {
+    genre: "tango",
+    seed: 4517,
+    target: 158,
+    title: "Kaamostango",
+    artist: "Lumikki Lindström",
+    voice: "f",
+    lyrics: ["The sun left in November and so did you", "At least the sun said it would come back"],
+  },
+  {
+    genre: "iskelma",
+    seed: 5501,
+    target: 164,
+    title: "Viimeinen Rinne (The Last Slope)",
+    artist: "Lumikki Lindström",
+    voice: "f",
+    lyrics: ["The last lift leaves at four, my love, and you are not on it", "I kept your lift pass. It still beeps for you"],
+  },
+  {
+    genre: "iskelma",
+    seed: 5623,
+    target: 152,
+    title: "Sinun Pipossasi (In Your Beanie)",
+    artist: "Raimo Routa",
+    voice: "m",
+    lyrics: ["I found a hair in your beanie and I kept it", "It is not romantic. It is very cold"],
+  },
+  {
+    genre: "eurodance",
+    seed: 6607,
+    target: 168,
+    title: "Revontuli Rave",
+    artist: "DJ Kelo feat. Aurora-Anni",
+    voice: "f",
+    lyrics: ["Lights in the sky, KP five", "Look north, look north, it's only a streetlight"],
+  },
+  {
+    genre: "eurodance",
+    seed: 6719,
+    target: 172,
+    title: "Snowplough of Love",
+    artist: "Lumipallo Disco Project",
+    voice: "f",
+    lyrics: ["Clear the road to my heart before six a.m.", "Beep beep beep, I am reversing into your life"],
+  },
+  {
+    genre: "polka",
+    seed: 7703,
+    target: 132,
+    title: "Oompah on the Ski Bus",
+    artist: "Rinnebändi Ohoo",
+    voice: "m",
+    lyrics: ["Everybody's skis are in my face", "Next stop the gondola, last stop regret"],
+  },
   { genre: "ambient", seed: 8807, target: 170, title: "Kaamos Drift No. 3", artist: "Tunturi Sound System", voice: "f", lyrics: [] },
   { genre: "ambient", seed: 8911, target: 162, title: "The Fell at Four O'Clock", artist: "Tunturi Sound System", voice: "m", lyrics: [] },
-  { genre: "schlager", seed: 1319, target: 146, title: "Sauna Saturday", artist: "Duo Pakkasraja", voice: "m", lyrics: ["Throw the water, throw some more", "Somebody's uncle is singing in the hot tub again"] },
-  { genre: "rockpub", seed: 9907, target: 150, title: "Hire Car on Its Roof", artist: "Ruska Rockers", voice: "m", lyrics: ["The wheels are spinning but the road is up there", "I did not tick the insurance box"] },
+  {
+    genre: "schlager",
+    seed: 1319,
+    target: 146,
+    title: "Sauna Saturday",
+    artist: "Duo Pakkasraja",
+    voice: "m",
+    lyrics: ["Throw the water, throw some more", "Somebody's uncle is singing in the hot tub again"],
+  },
+  {
+    genre: "rockpub",
+    seed: 9907,
+    target: 150,
+    title: "Hire Car on Its Roof",
+    artist: "Ruska Rockers",
+    voice: "m",
+    lyrics: ["The wheels are spinning but the road is up there", "I did not tick the insurance box"],
+  },
   // Christmas-style (from December 1st to New Year): original tunes, no carol melodies
-  { genre: "joulu", seed: 10103, target: 148, title: "Glögi by the Window", artist: "Kaarina Kaamos", voice: "f", lyrics: ["Cinnamon and frost on the window glass", "The candles are electric, the feelings are real"], xmas: true },
-  { genre: "joulu", seed: 10211, target: 140, title: "Santa Took the Night Bus", artist: "Joulupukki Big Band", voice: "m", lyrics: ["His reindeer are on strike again", "He paid the driver in gingerbread"], xmas: true },
-  { genre: "joulu", seed: 10307, target: 152, title: "Christmas in the Ski Hire Queue", artist: "Napapiirin Pojat", voice: "m", lyrics: ["Boot size forty-three, but my heart is forty-four", "All I want for Christmas is my own helmet"], xmas: true },
-  { genre: "joulu", seed: 10433, target: 136, title: "Seven Kinds of Biscuit", artist: "Lumikki Lindström", voice: "f", lyrics: ["Seven kinds of biscuit, eight kinds of regret", "Grandma counts them twice and still she is upset"], xmas: true },
+  {
+    genre: "joulu",
+    seed: 10103,
+    target: 148,
+    title: "Glögi by the Window",
+    artist: "Kaarina Kaamos",
+    voice: "f",
+    lyrics: ["Cinnamon and frost on the window glass", "The candles are electric, the feelings are real"],
+    xmas: true,
+  },
+  {
+    genre: "joulu",
+    seed: 10211,
+    target: 140,
+    title: "Santa Took the Night Bus",
+    artist: "Joulupukki Big Band",
+    voice: "m",
+    lyrics: ["His reindeer are on strike again", "He paid the driver in gingerbread"],
+    xmas: true,
+  },
+  {
+    genre: "joulu",
+    seed: 10307,
+    target: 152,
+    title: "Christmas in the Ski Hire Queue",
+    artist: "Napapiirin Pojat",
+    voice: "m",
+    lyrics: ["Boot size forty-three, but my heart is forty-four", "All I want for Christmas is my own helmet"],
+    xmas: true,
+  },
+  {
+    genre: "joulu",
+    seed: 10433,
+    target: 136,
+    title: "Seven Kinds of Biscuit",
+    artist: "Lumikki Lindström",
+    voice: "f",
+    lyrics: ["Seven kinds of biscuit, eight kinds of regret", "Grandma counts them twice and still she is upset"],
+    xmas: true,
+  },
 ];
 
 const songCache = new Map<number, Song>();
@@ -110,7 +258,8 @@ export type RadioSeason = "xmas" | "nye" | "plain";
 /** From the real date in Europe/Helsinki (fixed UTC+2 is close enough in winter; the shared clock gives the same answer to everyone). */
 export function seasonAt(serverSec: number): RadioSeason {
   const d = new Date((serverSec + 2 * 3600) * 1000);
-  const m = d.getUTCMonth() + 1, day = d.getUTCDate();
+  const m = d.getUTCMonth() + 1,
+    day = d.getUTCDate();
   if (m === 12 && day >= 27) return "nye";
   if (m === 1 && day === 1) return "nye";
   if (m === 12) return "xmas";
@@ -168,7 +317,8 @@ function rotation(day: number, season: RadioSeason): number[] {
   let pool = rotations.get(key);
   if (pool) return pool;
   const r = rng(hashStr("rotation:" + key));
-  const xmas: number[] = [], plain: number[] = [];
+  const xmas: number[] = [],
+    plain: number[] = [];
   LIBRARY.forEach((s, i) => (s.xmas ? xmas : plain).push(i));
   const shuffle = (a: number[]) => {
     for (let i = a.length - 1; i > 0; i--) {
@@ -262,7 +412,14 @@ function buildBlock(k: number): Item[] {
       }
     } else {
       const sp = SPECIALS[(k * 3 + slot) % SPECIALS.length];
-      push({ kind: "special", dur: 22 + Math.floor(r() * 8), special: sp, prev, next: peek, bed: sp === "traffic" || sp === "reindeer" ? "techno" : "ambient" });
+      push({
+        kind: "special",
+        dur: 22 + Math.floor(r() * 8),
+        special: sp,
+        prev,
+        next: peek,
+        bed: sp === "traffic" || sp === "reindeer" ? "techno" : "ambient",
+      });
     }
   }
   // remainder: an advert break (the last item stretches to the block end)

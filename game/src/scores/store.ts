@@ -70,7 +70,7 @@ export class ScoreStore {
 
   /** Forget characters that no longer exist (deleted in the title screen). */
   keepOnly(ids: readonly string[]): void {
-    for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) (delete this.d.chars[id], (this.dirty = true));
+    for (const id of Object.keys(this.d.chars)) if (!ids.includes(id)) delete this.d.chars[id], (this.dirty = true);
   }
 
   touch(): void {

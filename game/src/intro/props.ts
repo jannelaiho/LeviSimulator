@@ -7,11 +7,31 @@ import { HIP_H, type Look, type Pose } from "../npc/rig";
 
 // ------------------------------------------------------------------ the arm chain (copied, see header)
 
-const UARM = 0.29, FARM = 0.27, SHOULDER_X = 0.2;
-const _e = new THREE.Euler(), _t = new THREE.Matrix4(), _s = new THREE.Vector3();
-const R0 = new THREE.Matrix4(), R = new THREE.Matrix4(), Pm = new THREE.Matrix4(), Tm = new THREE.Matrix4();
-const Sm = new THREE.Matrix4(), Em = new THREE.Matrix4(), LSm = new THREE.Matrix4(), LEm = new THREE.Matrix4();
-function loc(out: THREE.Matrix4, parent: THREE.Matrix4, tx: number, ty: number, tz: number, rx: number, ry: number, rz: number, order: THREE.EulerOrder): THREE.Matrix4 {
+const UARM = 0.29,
+  FARM = 0.27,
+  SHOULDER_X = 0.2;
+const _e = new THREE.Euler(),
+  _t = new THREE.Matrix4(),
+  _s = new THREE.Vector3();
+const R0 = new THREE.Matrix4(),
+  R = new THREE.Matrix4(),
+  Pm = new THREE.Matrix4(),
+  Tm = new THREE.Matrix4();
+const Sm = new THREE.Matrix4(),
+  Em = new THREE.Matrix4(),
+  LSm = new THREE.Matrix4(),
+  LEm = new THREE.Matrix4();
+function loc(
+  out: THREE.Matrix4,
+  parent: THREE.Matrix4,
+  tx: number,
+  ty: number,
+  tz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  order: THREE.EulerOrder,
+): THREE.Matrix4 {
   _e.set(rx, ry, rz, order);
   _t.makeRotationFromEuler(_e);
   _t.elements[12] = tx;
@@ -28,7 +48,9 @@ export class Hands {
   readonly up = new THREE.Vector3();
   private sc = 1;
   set(x: number, y: number, z: number, yaw: number, pose: Pose, look: Look): this {
-    const sc = (this.sc = look.scale ?? 1), bulk = look.bulk ?? 1, stoop = look.stoop ?? 0;
+    const sc = (this.sc = look.scale ?? 1),
+      bulk = look.bulk ?? 1,
+      stoop = look.stoop ?? 0;
     _e.set(0, yaw, 0, "YXZ");
     R0.makeRotationFromEuler(_e);
     R0.scale(_s.set(sc, sc, sc));
@@ -65,12 +87,19 @@ export class Hands {
     const Z = V4.copy(U).negate();
     const X = V5.crossVectors(A, Z);
     o.matrixAutoUpdate = false;
-    o.matrix.makeBasis(X, A, Z).scale(_s.set(this.sc, this.sc, this.sc)).setPosition(this.r);
+    o.matrix
+      .makeBasis(X, A, Z)
+      .scale(_s.set(this.sc, this.sc, this.sc))
+      .setPosition(this.r);
     o.matrixWorldNeedsUpdate = true;
     o.visible = true;
   }
 }
-const V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), V3 = new THREE.Vector3(), V4 = new THREE.Vector3(), V5 = new THREE.Vector3();
+const V1 = new THREE.Vector3(),
+  V2 = new THREE.Vector3(),
+  V3 = new THREE.Vector3(),
+  V4 = new THREE.Vector3(),
+  V5 = new THREE.Vector3();
 
 // ------------------------------------------------------------------ poses (copied from the game: see each)
 
@@ -101,7 +130,8 @@ export function gunPose(p: Pose, kind: "rifle" | "pistol", pc: number): void {
   let i = 0;
   while (i < 3 && c > PITCH[i + 1]) i++;
   const k = (c - PITCH[i]) / (PITCH[i + 1] - PITCH[i]);
-  const a = rows[i], b = rows[i + 1];
+  const a = rows[i],
+    b = rows[i + 1];
   const r = (j: number) => a[j] + (b[j] - a[j]) * k;
   p.shR = r(0);
   p.elbowR = r(1);
@@ -263,7 +293,14 @@ export class Drinks {
   readonly ski = new THREE.Group();
   readonly bottle: THREE.Group;
   constructor(parent: THREE.Object3D) {
-    const glassMat = new THREE.MeshLambertMaterial({ color: 0xdfeaf2, emissive: 0x334048, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    const glassMat = new THREE.MeshLambertMaterial({
+      color: 0xdfeaf2,
+      emissive: 0x334048,
+      transparent: true,
+      opacity: 0.55,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
     for (let i = 0; i < 6; i++) {
       const s = shotGlass(DRINK[i], glassMat);
       this.shots.push(s);
@@ -311,7 +348,9 @@ export class Guns {
   readonly flareBall: THREE.Sprite;
   readonly flareCore: THREE.Sprite;
   constructor(parent: THREE.Object3D) {
-    const wood = lam("#6b4426", 0.15), metal = lam("#2a2c30", 0.1), orange = lam("#ff6a1a", 0.3);
+    const wood = lam("#6b4426", 0.15),
+      metal = lam("#2a2c30", 0.1),
+      orange = lam("#ff6a1a", 0.3);
     const box = (w: number, l: number, h: number, y: number, z: number, m: THREE.Material) => {
       const b = new THREE.Mesh(new THREE.BoxGeometry(w, l, h), m);
       b.position.set(0, y, z);
@@ -334,7 +373,11 @@ export class Guns {
     this.flare.add(fb, box(0.03, 0.04, 0.1, 0.0, 0.03, orange));
     this.flare.userData.muzzle = 0.2;
     // a little over life size: they are a few pixels on a phone otherwise
-    for (const [g, k] of [[this.rifle, 1.1], [this.pistol, 1.6], [this.flare, 1.4]] as const) {
+    for (const [g, k] of [
+      [this.rifle, 1.1],
+      [this.pistol, 1.6],
+      [this.flare, 1.4],
+    ] as const) {
       const inner = new THREE.Group();
       inner.add(...g.children);
       inner.scale.setScalar(k);
@@ -369,7 +412,10 @@ export class Moose {
   private legs: THREE.Group[] = [];
   private head = new THREE.Group();
   constructor(parent: THREE.Object3D) {
-    const fur = lam("#3b2a1f", 0.22), legC = lam("#8a7a66", 0.22), ant = lam("#cdb88e", 0.25), dark = lam("#1c130d", 0.1);
+    const fur = lam("#3b2a1f", 0.22),
+      legC = lam("#8a7a66", 0.22),
+      ant = lam("#cdb88e", 0.25),
+      dark = lam("#1c130d", 0.1);
     const m = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0) => {
       const o = new THREE.Mesh(g, mat);
       o.position.set(x, y, z);
@@ -406,7 +452,8 @@ export class Moose {
     }
     this.root.add(this.head);
     for (let k = 0; k < 4; k++) {
-      const front = k < 2, side = k % 2 ? 1 : -1;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
       const leg = new THREE.Group();
       leg.position.set(side * 0.28, 1.2, front ? -0.6 : 0.65);
       leg.add(m(new THREE.CylinderGeometry(0.09, 0.06, 1.2, 6).translate(0, -0.6, 0), legC, 0, 0, 0));
@@ -424,7 +471,8 @@ export class Moose {
     r.rotation.set(Math.sin(phase) * 0.06 * gait, yaw, 0, "YXZ");
     this.head.rotation.set(-0.25 * toss + Math.sin(phase + 1) * 0.1 * gait, 0, 0);
     for (let k = 0; k < 4; k++) {
-      const front = k < 2, side = k % 2 ? 1 : -1;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
       const ph = phase + (front ? 0 : Math.PI * 0.9) + (side > 0 ? 0.35 : 0);
       this.legs[k].rotation.set(Math.sin(ph) * 0.7 * gait, 0, 0);
     }
@@ -458,7 +506,11 @@ export class Jet {
   private lights: THREE.Sprite[] = [];
   private beacon: THREE.Sprite;
   constructor(parent: THREE.Object3D) {
-    const white = lam("#eef1f5", 0.18), blue = lam("#1b3c78", 0.2), grey = lam("#9aa2ab", 0.15), dark = lam("#20242a", 0.05), win = lam("#1a2230", 0.4);
+    const white = lam("#eef1f5", 0.18),
+      blue = lam("#1b3c78", 0.2),
+      grey = lam("#9aa2ab", 0.15),
+      dark = lam("#20242a", 0.05),
+      win = lam("#1a2230", 0.4);
     const add = (g: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, to: THREE.Object3D = this.root) => {
       const o = new THREE.Mesh(g, mat);
       o.position.set(x, y, z);
@@ -480,7 +532,7 @@ export class Jet {
     for (const s of [-1, 1]) {
       const q = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.1), name);
       q.position.set(s * 2.03, 1.25, -4);
-      q.rotation.y = s * Math.PI / 2; // reads nose-wards from either side
+      q.rotation.y = (s * Math.PI) / 2; // reads nose-wards from either side
       this.root.add(q);
     }
     // cockpit windows
@@ -498,9 +550,14 @@ export class Jet {
     add(new THREE.BoxGeometry(0.4, 6.5, 4.8), blue, 0, 4.6, 18.2, -0.45);
     add(new THREE.BoxGeometry(0.42, 1.2, 2.2), white, 0, 4.8, 18.0, -0.45, 0, 0);
     // landing gear (the group: shown on approach and on the runway)
-    for (const [x, z] of [[-2.8, 1.8], [2.8, 1.8], [0, -11.5]] as const) {
+    for (const [x, z] of [
+      [-2.8, 1.8],
+      [2.8, 1.8],
+      [0, -11.5],
+    ] as const) {
       add(new THREE.CylinderGeometry(0.16, 0.16, 2.1, 6), grey, x, -2.6, z, 0, 0, 0, this.gear);
-      for (const dx of x === 0 ? [-0.25, 0.25] : [-0.38, 0.38]) add(new THREE.CylinderGeometry(0.55, 0.55, 0.36, 12), dark, x + dx, -3.55, z, 0, 0, Math.PI / 2, this.gear);
+      for (const dx of x === 0 ? [-0.25, 0.25] : [-0.38, 0.38])
+        add(new THREE.CylinderGeometry(0.55, 0.55, 0.36, 12), dark, x + dx, -3.55, z, 0, 0, Math.PI / 2, this.gear);
     }
     this.root.add(this.gear);
     // lights
@@ -540,7 +597,10 @@ export class Jet {
 export class Runway {
   readonly root = new THREE.Group();
   constructor(parent: THREE.Object3D, len: number, wid: number) {
-    const strip = new THREE.Mesh(new THREE.PlaneGeometry(wid, len).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x8a9099, emissive: 0x15181c }));
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(wid, len).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({ color: 0x8a9099, emissive: 0x15181c }),
+    );
     strip.receiveShadow = true;
     strip.renderOrder = -1;
     this.root.add(strip);

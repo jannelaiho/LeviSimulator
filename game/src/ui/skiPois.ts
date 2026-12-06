@@ -40,7 +40,11 @@ export function drawSkiIcon(c: CanvasRenderingContext2D, x: number, y: number, s
 
 /** Draw the rental points (+ the courier). toXY maps world x/z to canvas px; px = dpr; range = only within this of (mx, mz). */
 export function drawSkiPois(
-  c: CanvasRenderingContext2D, toXY: (x: number, z: number) => [number, number], px: number, w: number, h: number,
+  c: CanvasRenderingContext2D,
+  toXY: (x: number, z: number) => [number, number],
+  px: number,
+  w: number,
+  h: number,
   o: { labels?: boolean; range?: number; mx?: number; mz?: number; size?: number } = {},
 ): void {
   const size = (o.size ?? 5) * px;

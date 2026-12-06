@@ -56,7 +56,8 @@ export function strideHz(v: number): number {
 /** gait weights (walk, trot, gallop) at speed v */
 export function gaitW(v: number): [number, number, number] {
   v = Math.abs(v);
-  const w = 1 - smooth(1.8, 2.8, v), g = smooth(6.5, 8.5, v);
+  const w = 1 - smooth(1.8, 2.8, v),
+    g = smooth(6.5, 8.5, v);
   return [w, Math.max(0, 1 - w - g), g];
 }
 
@@ -157,7 +158,8 @@ export class DeerFigure {
     let bob = (ww * 0.012 + tw * 0.035) * Math.cos(2 * ph) * mv + gw * 0.07 * Math.sin(ph);
     let rock = gw * 0.085 * Math.sin(ph + 1.2) + tw * 0.012 * Math.sin(2 * ph);
     // bucking: rears (nose up about the hind hooves), then kicks (rump up about the front hooves), hopping
-    const b = g.buck, sb = Math.sin(g.bt);
+    const b = g.buck,
+      sb = Math.sin(g.bt);
     let buckP = 0;
     if (b > 0.01) {
       buckP = b * (sb > 0 ? 0.42 * sb : 0.33 * sb);
@@ -165,7 +167,8 @@ export class DeerFigure {
       rock *= 1 - b;
     }
     // jumping: up and over, nose up on take-off, down for the landing, legs folded
-    const hp = g.hop >= 0 && g.hop <= 1 ? g.hop : -1, hh = hp >= 0 ? Math.sin(Math.PI * hp) : 0;
+    const hp = g.hop >= 0 && g.hop <= 1 ? g.hop : -1,
+      hh = hp >= 0 ? Math.sin(Math.PI * hp) : 0;
     if (hp >= 0) {
       bob += (g.hopH ?? 0.5) * hh; // (deerhit) the jump's own height
       rock = rock * (1 - hh) + 0.32 * Math.cos(Math.PI * hp) * hh;
@@ -173,7 +176,8 @@ export class DeerFigure {
     const pitch = clamp(slope, -0.4, 0.4) + rock;
     this.pitch = pitch + buckP;
     this.buckP = buckP;
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     // origin behind the saddle
     P.set(x + fx * SADDLE.z * s, y + bob * s, z + fz * SADDLE.z * s);
     E.set(pitch, yaw, -g.turn * 0.08 * Math.min(1, Math.abs(g.v) / 6), "YXZ");
@@ -197,8 +201,10 @@ export class DeerFigure {
     this.head.matrix.multiplyMatrices(M, T);
     // legs
     for (let k = 0; k < 4; k++) {
-      const front = k < 2, side = k % 2 ? 1 : -1;
-      let a = 0, l = 0;
+      const front = k < 2,
+        side = k % 2 ? 1 : -1;
+      let a = 0,
+        l = 0;
       const ws = [ww, tw, gw];
       for (let i = 0; i < 3; i++) {
         if (ws[i] < 1e-3) continue;
@@ -248,10 +254,12 @@ export interface AstrideOpts {
 /** Sitting astride on the reindeer, hands in the mane at the base of the neck. Overwrites the pose; returns the smoothing rate. */
 export function astridePose(t: Pose, o: AstrideOpts): number {
   resetPose(t);
-  const sc = o.sc > 0.2 ? o.sc : 1, ds = o.ds;
+  const sc = o.sc > 0.2 ? o.sc : 1,
+    ds = o.ds;
   const g = o.gait;
   const [, tw, gw] = gaitW(g.v);
-  const b = g.buck, sb = Math.sin(g.bt);
+  const b = g.buck,
+    sb = Math.sin(g.bt);
   // the rider follows the back's pitch partly (the spine soaks up the rest); much less of a rear / kick, which the
   // rider counters by leaning into it (forward over the neck when it rears, back when the rump goes up)
   const bp = o.fig.buckP;
@@ -260,13 +268,15 @@ export function astridePose(t: Pose, o: AstrideOpts): number {
   t.rootRoll = g.turn * 0.06 * Math.min(1, Math.abs(g.v) / 6);
   // pelvis onto the saddle: root = saddle - R(yaw, rp) (0, HIP_H, 0)
   const H = HIP_H * sc;
-  const wx = Math.sin(o.yaw) * H * Math.sin(rp), wz = Math.cos(o.yaw) * H * Math.sin(rp);
+  const wx = Math.sin(o.yaw) * H * Math.sin(rp),
+    wz = Math.cos(o.yaw) * H * Math.sin(rp);
   t.rootX = o.fig.saddle.x - o.x - wx;
   t.rootZ = o.fig.saddle.z - o.z - wz;
   t.rootY = o.fig.saddle.y - o.y - H * Math.cos(rp);
   t.crouch = 0;
   // torso: forward over the withers, jockey-low at the gallop; whipped about while it bucks
-  t.torsoPitch = 0.46 + 0.16 * gw + 0.04 * tw - (o.fig.pitch - bp) * 0.32 + bp * (bp > 0 ? 1.15 : 0.7) - b * 0.1 * sb + (g.hop >= 0 ? 0.25 * Math.sin(Math.PI * g.hop) : 0);
+  t.torsoPitch =
+    0.46 + 0.16 * gw + 0.04 * tw - (o.fig.pitch - bp) * 0.32 + bp * (bp > 0 ? 1.15 : 0.7) - b * 0.1 * sb + (g.hop >= 0 ? 0.25 * Math.sin(Math.PI * g.hop) : 0);
   t.torsoRoll = -g.turn * 0.12 * Math.min(1, Math.abs(g.v) / 4) + b * 0.15 * Math.sin(g.bt * 0.5 + 1);
   t.headPitch = -t.torsoPitch * 0.7;
   t.headYaw = g.turn * 0.3 + (g.v < 0.3 && !b ? Math.sin(o.time * 0.3 + o.seed * 3) * 0.4 : 0);
@@ -276,7 +286,9 @@ export function astridePose(t: Pose, o: AstrideOpts): number {
   for (const s of [-1, 1]) rideLegIK(t, s, s * 0.54 * ds * u, -0.6 * ds * u, (-0.08 + 0.06 * b * sb) * u);
   t.footPitch = -0.15;
   // hands in the mane (left always; right flies up like a rodeo rider while it bucks)
-  const hx = 0.13 * ds * u, hy = -0.07 * ds * u, hz = -0.42 * ds * u;
+  const hx = 0.13 * ds * u,
+    hy = -0.07 * ds * u,
+    hz = -0.42 * ds * u;
   rideArmIK(t, -1, -hx, hy, hz, o.bulk);
   rideArmIK(t, 1, hx, hy, hz, o.bulk);
   if (b > 0.3) {

@@ -80,7 +80,18 @@ export const touchPad = {
   },
 };
 
-const KEY_OF: Record<string, string> = { Space: " ", Escape: "Escape", Enter: "Enter", Tab: "Tab", ShiftLeft: "Shift", Backspace: "Backspace", ArrowUp: "ArrowUp", ArrowDown: "ArrowDown", ArrowLeft: "ArrowLeft", ArrowRight: "ArrowRight" };
+const KEY_OF: Record<string, string> = {
+  Space: " ",
+  Escape: "Escape",
+  Enter: "Enter",
+  Tab: "Tab",
+  ShiftLeft: "Shift",
+  Backspace: "Backspace",
+  ArrowUp: "ArrowUp",
+  ArrowDown: "ArrowDown",
+  ArrowLeft: "ArrowLeft",
+  ArrowRight: "ArrowRight",
+};
 const keyOf = (code: string): string => (/^Key[A-Z]$/.test(code) ? code[3].toLowerCase() : /^Digit\d$/.test(code) ? code[5] : (KEY_OF[code] ?? code));
 
 const held = new Set<string>();
@@ -272,7 +283,17 @@ export class TouchControls {
   private phBtn: HTMLDivElement; // (touch2) the phone
   private fanEl: HTMLDivElement; // (touch2)
   /** (touch2) the open fan: which page, the anchor (button centre), slots + their centres, the finger driving it */
-  private fan: { page: FanPage; ax: number; ay: number; slots: WheelSlot[]; pos: { x: number; y: number; r: number; tab?: FanPage }[]; sel: number; tap: boolean; id: number; from: HTMLElement } | null = null;
+  private fan: {
+    page: FanPage;
+    ax: number;
+    ay: number;
+    slots: WheelSlot[];
+    pos: { x: number; y: number; r: number; tab?: FanPage }[];
+    sel: number;
+    tap: boolean;
+    id: number;
+    from: HTMLElement;
+  } | null = null;
   private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
   private wordsT = 0; // (touch2) keyboard wording sweep
   private jumpLabel = "Jump"; // (touch2)
@@ -297,8 +318,20 @@ export class TouchControls {
   private eDanger = false;
   private eConf = 0;
 
-  constructor(private o: { controls: Controls; canvas: HTMLCanvasElement; ctx: () => TouchCtx; wheels?: TouchWheels;
-    /* (touch3) */ guns?: TouchGuns; tags?: (n: number) => TouchTag[]; pickTag?: (t: TouchTag) => boolean; indoors?: () => boolean; camera?: () => THREE.Camera | null; heightAt?: (x: number, z: number) => number }) {
+  constructor(
+    private o: {
+      controls: Controls;
+      canvas: HTMLCanvasElement;
+      ctx: () => TouchCtx;
+      wheels?: TouchWheels;
+      /* (touch3) */ guns?: TouchGuns;
+      tags?: (n: number) => TouchTag[];
+      pickTag?: (t: TouchTag) => boolean;
+      indoors?: () => boolean;
+      camera?: () => THREE.Camera | null;
+      heightAt?: (x: number, z: number) => number;
+    },
+  ) {
     const st = document.createElement("style");
     st.id = "touch-css";
     st.textContent = CSS;
@@ -338,20 +371,32 @@ export class TouchControls {
     this.fanButton(this.hBtn, "equip");
     this.fanButton(this.emoBtn, "emote");
     this.phBtn.addEventListener("touchstart", (e) => (e.preventDefault(), e.stopPropagation(), this.phBtn.classList.add("dn")), { passive: false });
-    this.phBtn.addEventListener("touchend", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (!this.phBtn.classList.contains("dn")) return;
-      this.phBtn.classList.remove("dn");
-      tapKey("KeyO");
-    }, { passive: false });
+    this.phBtn.addEventListener(
+      "touchend",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!this.phBtn.classList.contains("dn")) return;
+        this.phBtn.classList.remove("dn");
+        tapKey("KeyO");
+      },
+      { passive: false },
+    );
     this.phBtn.addEventListener("touchcancel", () => this.phBtn.classList.remove("dn"));
     this.fanEl.addEventListener("touchstart", this.onFanTap, { passive: false });
     this.fanEl.addEventListener("touchend", this.onFanTapEnd, { passive: false });
     this.pad = div("tc-pad", this.el);
     // (touch3) mode layouts: pedals, gun cluster, ride / derby buttons, minigame pads, world tags
     this.m3 = new TouchModes({
-      root: this.el, send: sendKey, tap: tapKey, guns: o.guns, tags: o.tags, pickTag: o.pickTag, camera: o.camera, heightAt: o.heightAt, indoors: o.indoors,
+      root: this.el,
+      send: sendKey,
+      tap: tapKey,
+      guns: o.guns,
+      tags: o.tags,
+      pickTag: o.pickTag,
+      camera: o.camera,
+      heightAt: o.heightAt,
+      indoors: o.indoors,
       look: (dx, dy) => {
         const k = LOOK * this.m3.lookScale();
         this.o.controls.mouseDX += dx * k;
@@ -402,7 +447,9 @@ export class TouchControls {
       for (const r of recs)
         for (const n of r.addedNodes) {
           const el = n instanceof HTMLElement ? n : null;
-          if (el && /\bT to chat\b/.test(el.textContent ?? "")) for (const t of textNodes(el)) t.textContent = t.textContent!.replace(/Press T to chat/g, "Tap Chat to talk").replace(/\bT to chat\b/g, "Chat button to talk");
+          if (el && /\bT to chat\b/.test(el.textContent ?? ""))
+            for (const t of textNodes(el))
+              t.textContent = t.textContent!.replace(/Press T to chat/g, "Tap Chat to talk").replace(/\bT to chat\b/g, "Chat button to talk");
         }
     }).observe(document.body, { childList: true, subtree: true });
   }
@@ -448,9 +495,26 @@ export class TouchControls {
       // (touch2) "Hold <b>Space</b> to …" counts too
       const pr = document.querySelector<HTMLElement>(".hud-prompt");
       const keys = new Set(["e", "q", "space", this.jumpLabel.toLowerCase()]); // (touch2) touchWords() may have renamed Space already
-      const dup = !!pr && pr.innerHTML.split(" · ").every((h) => { const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h); return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h); });
+      const dup =
+        !!pr &&
+        pr.innerHTML.split(" · ").every((h) => {
+          const m = /^\s*(?:Hold )?<b>(?:Hold )?([^<]+)<\/b>/i.exec(h);
+          return (!!m && keys.has(m[1].trim().toLowerCase())) || /^\s*<strong>Wheel<\/strong>/i.test(h);
+        });
       document.documentElement.classList.toggle("tc-dup", dup);
-      const jl = c.shotski ? "Drink" : c.xc ? "Pole" : c.mode === "lift" ? "▶▶" : mode === "conga" ? "Kick" : mode === "husky" ? "Brake" : c.mode === "drive" ? "Brake" : "Jump"; // (touch3) Kick / Brake
+      const jl = c.shotski
+        ? "Drink"
+        : c.xc
+          ? "Pole"
+          : c.mode === "lift"
+            ? "▶▶"
+            : mode === "conga"
+              ? "Kick"
+              : mode === "husky"
+                ? "Brake"
+                : c.mode === "drive"
+                  ? "Brake"
+                  : "Jump"; // (touch3) Kick / Brake
       if (this.jumpBtn.textContent !== jl) this.jumpBtn.textContent = jl;
       this.jumpBtn.classList.toggle("drink", !!c.shotski);
       this.jumpLabel = jl;
@@ -499,8 +563,10 @@ export class TouchControls {
       if (b === this.eBtn && (this.eConf || !held.has(code))) return this.cancelConfirm(); // (touch3)
       if (kind === "hold") sendKey(code, false);
       else if (!code) document.querySelector<HTMLElement>(".snd-btn")?.click();
-      else if (b === this.xBtn && !this.c.overlay && sndOpen()) closeSnd(); // (menuclose)
-      else if (kind === "tap") tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code); // (touch2) × closes the phone in one tap
+      else if (b === this.xBtn && !this.c.overlay && sndOpen())
+        closeSnd(); // (menuclose)
+      else if (kind === "tap")
+        tapKey(code === "Escape" && document.querySelector(".ph.show") ? "KeyO" : code); // (touch2) × closes the phone in one tap
       else this.wheel(code);
       if (parent === this.top) this.setMenu(false); // (declutter)
     };
@@ -535,7 +601,6 @@ export class TouchControls {
     clearTimeout(this.menuT);
     if (on) this.menuT = window.setTimeout(() => this.setMenu(false), 6000);
   }
-
 
   // ------------------------------------------------------------------ (touch2) E plate, HANDS, fan
 
@@ -580,23 +645,38 @@ export class TouchControls {
 
   /** A fan button: tap = its own action, hold (or slide off) = the fan under the thumb, lift on a slot = use it. */
   private fanButton(b: HTMLDivElement, page: FanPage): void {
-    b.addEventListener("touchstart", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const t = e.changedTouches[0];
-      if (this.press || this.fan) return;
-      b.classList.add("dn");
-      if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true); // the horn: a plain hold key
-      this.press = { id: t.identifier, x0: t.clientX, y0: t.clientY, page, el: b, timer: window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS) };
-    }, { passive: false });
-    b.addEventListener("touchmove", (e) => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        const p = this.press;
-        if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openFan(p.page, b, p.id, false);
-        if (this.fan && !this.fan.tap && t.identifier === this.fan.id) this.selectAt(t.clientX, t.clientY);
-      }
-    }, { passive: false });
+    b.addEventListener(
+      "touchstart",
+      (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const t = e.changedTouches[0];
+        if (this.press || this.fan) return;
+        b.classList.add("dn");
+        if (page === "equip" && this.c.mode === "drive") return void sendKey("KeyQ", true); // the horn: a plain hold key
+        this.press = {
+          id: t.identifier,
+          x0: t.clientX,
+          y0: t.clientY,
+          page,
+          el: b,
+          timer: window.setTimeout(() => this.openFan(page, b, t.identifier, false), HOLD_MS),
+        };
+      },
+      { passive: false },
+    );
+    b.addEventListener(
+      "touchmove",
+      (e) => {
+        e.preventDefault();
+        for (const t of e.changedTouches) {
+          const p = this.press;
+          if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openFan(p.page, b, p.id, false);
+          if (this.fan && !this.fan.tap && t.identifier === this.fan.id) this.selectAt(t.clientX, t.clientY);
+        }
+      },
+      { passive: false },
+    );
     const up = (e: TouchEvent) => {
       e.preventDefault();
       e.stopPropagation();
@@ -638,8 +718,10 @@ export class TouchControls {
       from.classList.remove("dn");
       return;
     }
-    const r = from.getBoundingClientRect(), root = this.el.getBoundingClientRect();
-    const ax = r.left + r.width / 2 - root.left, ay = r.top + r.height / 2 - root.top;
+    const r = from.getBoundingClientRect(),
+      root = this.el.getBoundingClientRect();
+    const ax = r.left + r.width / 2 - root.left,
+      ay = r.top + r.height / 2 - root.top;
     // the other page's tab (emotes from the equipment fan and back), when it can open now
     const other: FanPage = page === "equip" ? "emote" : "equip";
     const tab = !!this.o.wheels?.touchSlots(other) && !(page === "equip" && this.c.mode !== "walk" && this.c.mode !== "inside");
@@ -654,7 +736,7 @@ export class TouchControls {
       d.style.width = `${q.tab ? 84 : q.r * 2}px`;
       d.style.height = `${q.tab ? 40 : q.r * 2}px`;
       if (q.tab) d.innerHTML = `<b>${q.tab === "emote" ? "Emotes ›" : "‹ Items"}</b>`;
-      else d.innerHTML = `<span class="ic">${ICON[slotIcon(slots[i].label)]}</span><b></b>`, (d.querySelector("b")!.textContent = stripEmoji(slots[i].label));
+      else (d.innerHTML = `<span class="ic">${ICON[slotIcon(slots[i].label)]}</span><b></b>`), (d.querySelector("b")!.textContent = stripEmoji(slots[i].label));
     });
     const cap = div("cap", this.fanEl);
     cap.innerHTML = `<b></b><span></span>`;
@@ -670,7 +752,8 @@ export class TouchControls {
     const root = this.el.getBoundingClientRect();
     x -= root.left;
     y -= root.top;
-    let best = -1, bd = 1e9;
+    let best = -1,
+      bd = 1e9;
     f.pos.forEach((q, i) => {
       const d = Math.hypot(q.x - x, q.y - y);
       if (d < q.r + 16 && d < bd) (best = i), (bd = d);
@@ -690,7 +773,15 @@ export class TouchControls {
     const sl = q && !q.tab ? f.slots[f.sel] : null;
     const cap = this.fanEl.querySelector(".cap")!;
     const title = q?.tab ? (q.tab === "emote" ? "Emotes" : "Items") : sl ? stripEmoji(sl.label) : f.page === "emote" ? "Emotes" : "Hands";
-    const sub = q?.tab ? "lift to switch" : sl ? (sl.disabled ? fix(sl.sub || "not now") : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}`) : f.tap ? "tap one · tap outside to close" : "slide onto one · lift here to keep it open";
+    const sub = q?.tab
+      ? "lift to switch"
+      : sl
+        ? sl.disabled
+          ? fix(sl.sub || "not now")
+          : `${sl.sub ? fix(stripEmoji(sl.sub)) + " · " : ""}${f.tap ? "tap" : "lift"} to ${f.page === "emote" ? "do it" : "use"}`
+        : f.tap
+          ? "tap one · tap outside to close"
+          : "slide onto one · lift here to keep it open";
     cap.querySelector("b")!.textContent = title;
     cap.querySelector("span")!.textContent = sub;
   }
@@ -744,7 +835,8 @@ export class TouchControls {
   /** the phone button sits just left of the money plate (top right; the toasts hang below it) */
   private placePhone(): void {
     const tr = document.querySelector<HTMLElement>(".hud-tr");
-    const r = tr?.getBoundingClientRect(), root = this.el.getBoundingClientRect();
+    const r = tr?.getBoundingClientRect(),
+      root = this.el.getBoundingClientRect();
     // (touch3) never off screen: a money plate that is momentarily wide (a long line in it) leaves the button where it was
     const right = r && r.width ? Math.round(root.right - r.left + 8) : 12;
     if (right > Math.min(220, root.width * 0.4)) return;
@@ -775,8 +867,19 @@ export class TouchControls {
     let keys: PadKey[];
     const req = [...touchPad.reqs.values()].pop();
     if (req) keys = req;
-    else if (c.game === "karaoke") keys = [{ code: "ArrowLeft", label: "←" }, { code: "ArrowDown", label: "↓" }, { code: "ArrowUp", label: "↑" }, { code: "ArrowRight", label: "→" }, { code: "Escape", label: "Quit" }];
-    else keys = [{ code: "Escape", label: "Quit" }, { code: "Space", label: "Go" }];
+    else if (c.game === "karaoke")
+      keys = [
+        { code: "ArrowLeft", label: "←" },
+        { code: "ArrowDown", label: "↓" },
+        { code: "ArrowUp", label: "↑" },
+        { code: "ArrowRight", label: "→" },
+        { code: "Escape", label: "Quit" },
+      ];
+    else
+      keys = [
+        { code: "Escape", label: "Quit" },
+        { code: "Space", label: "Go" },
+      ];
     const sig = `${touchPad.rev}|${keys.map((k) => k.code + k.label).join(",")}`;
     if (sig === this.padSig) return;
     this.padSig = sig;
@@ -808,13 +911,15 @@ export class TouchControls {
     this.dropLost(e); // (touch3) touches the browser forgot to end
     const r = this.el.getBoundingClientRect();
     for (const t of e.changedTouches) {
-      const x = t.clientX - r.left, y = t.clientY - r.top;
+      const x = t.clientX - r.left,
+        y = t.clientY - r.top;
       // (touch3) palm rejection: a big contact patch, or a third finger on the view, is a hand resting, not a thumb
       if ((t.radiusX || 0) > PALM_R || (t.radiusY || 0) > PALM_R) continue;
       if (this.looks.size >= 2 && !(x < r.width * 0.42 && !this.stick)) continue;
       if (!this.stick && x < r.width * 0.42) {
         // floating stick: centred where the thumb lands (kept on screen)
-        const cx = Math.max(60, Math.min(r.width * 0.42, x)), cy = Math.max(60, Math.min(r.height - 60, y));
+        const cx = Math.max(60, Math.min(r.width * 0.42, x)),
+          cy = Math.max(60, Math.min(r.height - 60, y));
         this.stick = { id: t.identifier, x0: cx, y0: cy, keys: new Set() };
         this.stickEl.style.left = `${cx}px`;
         this.stickEl.style.top = `${cy}px`;
@@ -835,7 +940,8 @@ export class TouchControls {
   private onMove = (e: TouchEvent): void => {
     e.preventDefault();
     const r = this.el.getBoundingClientRect();
-    let dx = 0, dy = 0;
+    let dx = 0,
+      dy = 0;
     for (const t of e.changedTouches) {
       if (this.stick && t.identifier === this.stick.id) {
         this.moveStick(t.clientX - r.left, t.clientY - r.top);
@@ -850,7 +956,8 @@ export class TouchControls {
       if (Math.abs(l.x - l.x0) + Math.abs(l.y - l.y0) > 10) l.moved = true;
     }
     if (!dx && !dy) return;
-    if (this.c.game) mouse("mousemove", document, 0, 0, { movementX: dx * GAME_AIM, movementY: dy * GAME_AIM }); // minigame aim (applies lookDelta itself)
+    if (this.c.game)
+      mouse("mousemove", document, 0, 0, { movementX: dx * GAME_AIM, movementY: dy * GAME_AIM }); // minigame aim (applies lookDelta itself)
     else {
       const k = LOOK * this.m3.lookScale(); // (touch3) slower while aimed / scoped
       this.o.controls.mouseDX += dx * k;
@@ -878,7 +985,8 @@ export class TouchControls {
 
   private moveStick(x: number, y: number): void {
     const s = this.stick!;
-    let vx = (x - s.x0) / R, vy = (y - s.y0) / R;
+    let vx = (x - s.x0) / R,
+      vy = (y - s.y0) / R;
     const raw = Math.hypot(vx, vy);
     if (raw > 1) {
       vx /= raw;
@@ -888,7 +996,8 @@ export class TouchControls {
     this.knob.style.transform = `translate(${vx * R}px,${vy * R}px)`;
     const run = raw > 0.92;
     this.stickEl.classList.toggle("run", run && !this.c.game && (this.m3.mode === "foot" || this.m3.mode === "ski")); // (touch3) only where the rim means "run"
-    if (this.c.game || this.m3.stickKeys) { // (touch3) the derby sled reads keys too
+    if (this.c.game || this.m3.stickKeys) {
+      // (touch3) the derby sled reads keys too
       this.stickV = null;
       this.restick();
       // minigame: the stick presses direction keys
@@ -973,7 +1082,8 @@ export class TouchControls {
     } else if (this.pinch > 0) {
       const d = this.pinchDist();
       const pts = [...this.mapT.values()];
-      const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+      const cx = (pts[0].x + pts[1].x) / 2,
+        cy = (pts[0].y + pts[1].y) / 2;
       const deltaY = Math.max(-200, Math.min(200, -Math.log(d / this.pinch) / 0.0025));
       if (Math.abs(deltaY) > 4) {
         map.closest(".overlay")?.dispatchEvent(new WheelEvent("wheel", { deltaY, clientX: cx, clientY: cy, bubbles: true, cancelable: true }));
@@ -1052,10 +1162,13 @@ const HOLD_MS = 260;
 
 /** "<b>E</b>: Enter Hotel · <b>Hold E</b>: knock" → { label: "Enter Hotel", hold: "knock" } (raw labels as they are) */
 function parsePrompt(html: string): { label: string; hold: string } {
-  let label = "", hold = "";
+  let label = "",
+    hold = "";
   if (!html) return { label, hold };
   for (const part of html.split(" · ")) {
-    const t = stripEmoji(part.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
+    const t = stripEmoji(part.replace(/<[^>]*>/g, ""))
+      .replace(/\s+/g, " ")
+      .trim();
     const m = /^Hold\s+[EQ]\s*:\s*(.*)$/i.exec(t);
     if (m) hold ||= m[1];
     else if (!label) label = t.replace(/^[EQ]\s*:\s*/, "");
@@ -1082,7 +1195,9 @@ const ICON = {
   talk: svg('<path d="M4 5h16v11H9.5L5 20v-4H4z"/>'),
   buy: svg('<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4.2 4.2 0 1 0 0 6.8M7 11h6.5M7 13.5h6.5"/>'),
   seat: svg('<path d="M7 3v9h10V3M5 12h14M7 12v9M17 12v9"/>'),
-  hand: svg('<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>'),
+  hand: svg(
+    '<path d="M8 13V6a1.5 1.5 0 0 1 3 0v5V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8.5c0 3.8-2.4 6.5-5.8 6.5-2.4 0-3.8-1.2-5-3.2L4.3 14a1.5 1.5 0 0 1 2.6-1.5z"/>',
+  ),
   drink: svg('<path d="M6 3h12l-1.6 17.5H7.6zM6.5 8.5h11"/>'),
   smoke: svg('<path d="M2.5 15h15v3h-15zM20 15v3M19.5 12c0-2-2-2-2-4s2-2 2-4"/>'),
   ski: svg('<path d="M5 21L18 3M10 21L21 6"/><path d="M3.5 18.5l3 1M8.5 18.5l3 1"/>'),
@@ -1139,10 +1254,12 @@ function slotIcon(label: string): IconName {
  */
 function fanLayout(n: number, ax: number, ay: number, tab: boolean, w: number): { x: number; y: number; r: number; tab?: FanPage }[] {
   const out: { x: number; y: number; r: number; tab?: FanPage }[] = [];
-  const inner = n <= 4 ? n : Math.ceil(n / 2), outer = n - inner;
+  const inner = n <= 4 ? n : Math.ceil(n / 2),
+    outer = n - inner;
   // (touch3) down-left … up-left (screen y grows down): was 0.98π … 1.52π, whose top slot sat by the phone button now
   // that HANDS is further right; the same spread, turned down a little
-  const a0 = Math.PI * 0.86, a1 = Math.PI * 1.4;
+  const a0 = Math.PI * 0.86,
+    a1 = Math.PI * 1.4;
   const ring = (k: number, R: number, r: number) => {
     for (let i = 0; i < k; i++) {
       const a = k === 1 ? (a0 + a1) / 2 : a0 + ((a1 - a0) * i) / (k - 1);
@@ -1167,14 +1284,14 @@ const KEYTOK = String.raw`(?:[A-Z]|[A-Z]\/[A-Z]|Space|SPACE|Shift|SHIFT|Esc|ESC|
 const KEYHINT = new RegExp(String.raw`^(?:Hold |HOLD )?${KEYTOK}(?:\s*(?:\/|or)\s*${KEYTOK})*:?\s+\S`);
 function fix(t: string): string {
   return t
-      .replace(/Shift\+LMB: throw/g, "THROW: throw")
-      .replace(/\bLMB: throw/g, "THROW: throw")
-      .replace(/with LMB\b/g, "with the HIT button")
-      .replace(/\bLMB\b/g, "HIT")
-      .replace(/\bRMB aim\b/g, "AIM to aim")
-      .replace(/\bRMB\b/g, "AIM")
-      .replace(/\bClick\b/g, "Tap")
-      .replace(/\bclick\b/g, "tap");
+    .replace(/Shift\+LMB: throw/g, "THROW: throw")
+    .replace(/\bLMB: throw/g, "THROW: throw")
+    .replace(/with LMB\b/g, "with the HIT button")
+    .replace(/\bLMB\b/g, "HIT")
+    .replace(/\bRMB aim\b/g, "AIM to aim")
+    .replace(/\bRMB\b/g, "AIM")
+    .replace(/\bClick\b/g, "Tap")
+    .replace(/\bclick\b/g, "tap");
 }
 function touchWords(jump: string): void {
   for (const el of document.querySelectorAll<HTMLElement>(".toast, .hud-prompt, .ph-foot, .so-line")) {
@@ -1226,7 +1343,7 @@ function patchTexts(): void {
       ["Left thumb", "Move · push to the rim to run"],
       ["Right thumb", "Drag to look around"],
       ["Jump", "Jump (Pole / Kick / Brake when that is what it does)"],
-      ["Yellow button", "Says what it does right now · \"hold:\" for the second action · a red ring = hold to confirm"],
+      ["Yellow button", 'Says what it does right now · "hold:" for the second action · a red ring = hold to confirm'],
       ["Hands", "Tap: use what you hold · hold and slide: items and emotes"],
       ["Labels in the world", "Tap one to use that thing"],
       ["Car / snowmobile", "Stick steers · Gas and Brake pedals (hold Brake to reverse)"],

@@ -19,12 +19,15 @@ export class Path {
     s = Math.max(0, Math.min(this.total, s));
     let i = 1;
     while (i < this.pts.length - 1 && this.cum[i] < s) i++;
-    const a = this.pts[i - 1], b = this.pts[Math.min(i, this.pts.length - 1)];
+    const a = this.pts[i - 1],
+      b = this.pts[Math.min(i, this.pts.length - 1)];
     const L = this.cum[i] - this.cum[i - 1] || 1;
     const t = (s - this.cum[i - 1]) / L;
     out[0] = a[0] + (b[0] - a[0]) * t;
     out[1] = a[1] + (b[1] - a[1]) * t;
-    const dx = b[0] - a[0], dz = b[1] - a[1], dl = Math.hypot(dx, dz) || 1;
+    const dx = b[0] - a[0],
+      dz = b[1] - a[1],
+      dl = Math.hypot(dx, dz) || 1;
     out[2] = dx / dl;
     out[3] = dz / dl;
     return out;
@@ -81,14 +84,16 @@ function free(w: World, x: number, z: number, r: number): boolean {
 }
 /** Step out from a door along the venue's outward normal. */
 function outside(v: VenueData, d: number): Pt {
-  const ox = v.door[0] - v.x, oz = v.door[1] - v.z;
+  const ox = v.door[0] - v.x,
+    oz = v.door[1] - v.z;
   const l = Math.hypot(ox, oz) || 1;
   return [v.door[0] + (ox / l) * d, v.door[1] + (oz / l) * d];
 }
 export { outside as doorFront };
 
 function downhill(w: World, pts: Pt[]): Pt[] {
-  const a = pts[0], b = pts[pts.length - 1];
+  const a = pts[0],
+    b = pts[pts.length - 1];
   return w.heightAt(a[0], a[1]) >= w.heightAt(b[0], b[1]) ? pts.slice() : pts.slice().reverse();
 }
 
@@ -97,7 +102,8 @@ function nearPiste(w: World, id: string, x: number, z: number, minLen: number): 
   const byId = f.pistes.find((p) => p.id === id && !p.area);
   if (byId) return { pts: downhill(w, byId.points), name: byId.name };
   // fallback: the downhill centreline that ends nearest (x, z) and is long enough
-  let best = f.pistes[0], bd = Infinity;
+  let best = f.pistes[0],
+    bd = Infinity;
   for (const p of f.pistes) {
     if (p.area || p.type !== "downhill") continue;
     const path = new Path(p.points);
@@ -135,7 +141,8 @@ export function buildPlaces(w: World): Places {
     const s = 25 + ((sPath.total - 45) * i) / (n - 1);
     sPath.at(s, o);
     const side = i % 2 ? 1 : -1;
-    const ox = -o[3], oz = o[2];
+    const ox = -o[3],
+      oz = o[2];
     gates.push({ x: o[0] + ox * side * 3.2, z: o[1] + oz * side * 3.2, ox, oz, red: i % 2 === 0 });
   }
   const sFin = sp.pts[sp.pts.length - 1];
@@ -148,15 +155,21 @@ export function buildPlaces(w: World): Places {
   for (let r = 160; r <= 700; r += 40)
     for (let k = 0; k < 24; k++) {
       const a = (k / 24) * Math.PI * 2;
-      const ax = village.x + Math.cos(a) * r, az = village.z + Math.sin(a) * r;
+      const ax = village.x + Math.cos(a) * r,
+        az = village.z + Math.sin(a) * r;
       for (let dk = 0; dk < 4; dk++) {
         const d = (dk / 4) * Math.PI;
-        const bx = ax + Math.cos(d) * 150, bz = az + Math.sin(d) * 150;
-        let ok = true, hmin = Infinity, hmax = -Infinity;
+        const bx = ax + Math.cos(d) * 150,
+          bz = az + Math.sin(d) * 150;
+        let ok = true,
+          hmin = Infinity,
+          hmax = -Infinity;
         for (let i = 0; i <= 10 && ok; i++) {
-          const x = ax + ((bx - ax) * i) / 10, z = az + ((bz - az) * i) / 10;
+          const x = ax + ((bx - ax) * i) / 10,
+            z = az + ((bz - az) * i) / 10;
           for (const lat of [-9, 0, 9]) {
-            const px = x - Math.sin(d) * lat, pz = z + Math.cos(d) * lat;
+            const px = x - Math.sin(d) * lat,
+              pz = z + Math.cos(d) * lat;
             if (!free(w, px, pz, 2) || w.pisteAt(px, pz)) ok = false;
           }
           const h = w.heightAt(x, z);
@@ -173,7 +186,9 @@ export function buildPlaces(w: World): Places {
     }
 
   // ---- bars in a walkable chain from the square
-  const bars = f.venues.filter((v) => (v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - sq[0], v.door[1] - sq[1]) < 450).map((v) => outside(v, 3));
+  const bars = f.venues
+    .filter((v) => (v.kind === "bar" || v.kind === "club") && Math.hypot(v.door[0] - sq[0], v.door[1] - sq[1]) < 450)
+    .map((v) => outside(v, 3));
   const route: Pt[] = [];
   if (bars.length) {
     let cur = bars.reduce((b, p) => (Math.hypot(p[0] - sq[0], p[1] - sq[1]) < Math.hypot(b[0] - sq[0], b[1] - sq[1]) ? p : b));
@@ -193,7 +208,8 @@ export function buildPlaces(w: World): Places {
   // the stop itself is where it always was
   const drive = busDrive(f.roads, village);
   const bus = new Path(drive.pts);
-  let stop = bus.total * 0.6, sd = Infinity;
+  let stop = bus.total * 0.6,
+    sd = Infinity;
   for (let s = 0; s < bus.total; s += 1) {
     bus.at(s, o);
     const d = Math.hypot(o[0] - drive.stop[0], o[1] - drive.stop[1]);
@@ -210,7 +226,8 @@ export function buildPlaces(w: World): Places {
     for (let r = r0; r < r0 + 30 && out.length < count; r += 3)
       for (let k = 0; k < 36 && out.length < count; k++) {
         const a = (k / 36) * Math.PI * 2 + r * 0.1;
-        const x = sq[0] + Math.cos(a) * r, z = sq[1] + Math.sin(a) * r;
+        const x = sq[0] + Math.cos(a) * r,
+          z = sq[1] + Math.sin(a) * r;
         if (!free(w, x, z, 2.6) || (ok && !ok(x, z))) continue;
         if (out.some((p) => Math.hypot(p[0] - x, p[1] - z) < spacing)) continue;
         out.push([x, z]);
@@ -219,26 +236,42 @@ export function buildPlaces(w: World): Places {
   };
   const santa = ring(10, 1, 1)[0] ?? [sq[0] + 10, sq[1]];
   // (solid2) the sculptures and their snow blocks (x + 2.4, z + 1.2) are solid while built and NPC traffic does not dodge: off the roads
-  const offRoad = (x: number, z: number) => [[0, 0], [2.2, 0], [-2.2, 0], [0, 2.2], [0, -2.2], [2.4, 1.2], [3.2, 1.2], [2.4, 2], [3.2, 2]].every(([dx, dz]) => !w.isOnRoad(x + dx, z + dz));
+  const offRoad = (x: number, z: number) =>
+    [
+      [0, 0],
+      [2.2, 0],
+      [-2.2, 0],
+      [0, 2.2],
+      [0, -2.2],
+      [2.4, 1.2],
+      [3.2, 1.2],
+      [2.4, 2],
+      [3.2, 2],
+    ].every(([dx, dz]) => !w.isOnRoad(x + dx, z + dz));
   const sculptures = ring(19, 4, 9, offRoad).filter((p) => Math.hypot(p[0] - santa[0], p[1] - santa[1]) > 8);
 
   // ---- big air kicker: on the Fun Park run where a ~70 m in-run meets a steeper landing
   const kp = nearPiste(w, "piste1378406771", front.x, front.z, 250);
   const kPath = new Path(kp.pts);
   const grade = (s0: number, s1: number) => {
-    const a = kPath.at(s0), b = kPath.at(s1);
+    const a = kPath.at(s0),
+      b = kPath.at(s1);
     return (w.heightAt(a[0], a[1]) - w.heightAt(b[0], b[1])) / Math.max(1, s1 - s0);
   };
   // straight approach line from 50 m up the run to the lip
   const approach = (s: number): [number, number] => {
-    const a = kPath.at(s - 50), b = kPath.at(s);
+    const a = kPath.at(s - 50),
+      b = kPath.at(s);
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
   };
-  let kS = Math.min(kPath.total - 45, 90), kBest = -Infinity;
+  let kS = Math.min(kPath.total - 45, 90),
+    kBest = -Infinity;
   for (let s = 60; s < kPath.total - 45; s += 5) {
-    const inrun = grade(s - 50, s), landing = grade(s + 6, s + 34);
-    const a = kPath.at(s), [ux, uz] = approach(s);
+    const inrun = grade(s - 50, s),
+      landing = grade(s + 6, s + 34);
+    const a = kPath.at(s),
+      [ux, uz] = approach(s);
     const out = kPath.at(s + 25);
     const bend = 1 - (ux * out[2] + uz * out[3]); // 0 = the run keeps going straight after the lip
     // in-run steep enough to get going, landing steeper than the take-off, straight, nothing in the way
@@ -265,16 +298,22 @@ export function buildPlaces(w: World): Places {
 
   // ---- reindeer sled derby: an oval on the nearest frozen lake with solid ice, else around the field
   let derby: Places["derby"] | null = null;
-  const lakes = iceField(f).lakes
-    .filter((L) => L.lake.kind !== "river" && L.lake.area > 4000)
-    .sort((a, b) => Math.hypot((a.minX + a.maxX) / 2 - village.x, (a.minZ + a.maxZ) / 2 - village.z) - Math.hypot((b.minX + b.maxX) / 2 - village.x, (b.minZ + b.maxZ) / 2 - village.z));
+  const lakes = iceField(f)
+    .lakes.filter((L) => L.lake.kind !== "river" && L.lake.area > 4000)
+    .sort(
+      (a, b) =>
+        Math.hypot((a.minX + a.maxX) / 2 - village.x, (a.minZ + a.maxZ) / 2 - village.z) -
+        Math.hypot((b.minX + b.maxX) / 2 - village.x, (b.minZ + b.maxZ) / 2 - village.z),
+    );
   for (const L of lakes.slice(0, 4)) {
     if (derby) break;
-    const cx = (L.minX + L.maxX) / 2, cz = (L.minZ + L.maxZ) / 2;
+    const cx = (L.minX + L.maxX) / 2,
+      cz = (L.minZ + L.maxZ) / 2;
     const wide = L.maxX - L.minX >= L.maxZ - L.minZ;
     for (let k = 0; k < 8 && !derby; k++) {
       const shrink = 1 - k * 0.07;
-      let ra = ((wide ? L.maxX - L.minX : L.maxZ - L.minZ) / 2 - 16) * shrink, rb = ((wide ? L.maxZ - L.minZ : L.maxX - L.minX) / 2 - 12) * shrink;
+      let ra = ((wide ? L.maxX - L.minX : L.maxZ - L.minZ) / 2 - 16) * shrink,
+        rb = ((wide ? L.maxZ - L.minZ : L.maxX - L.minX) / 2 - 12) * shrink;
       ra = Math.min(ra, 70);
       rb = Math.min(rb, 35);
       if (ra < 20 || rb < 9) break;
@@ -283,11 +322,16 @@ export function buildPlaces(w: World): Places {
       const N = 28;
       for (let i = 0; i <= N && ok; i++) {
         const a = (i / N) * Math.PI * 2;
-        const u = Math.cos(a) * ra, v = Math.sin(a) * rb;
-        const x = cx + (wide ? u : v), z = cz + (wide ? v : u);
+        const u = Math.cos(a) * ra,
+          v = Math.sin(a) * rb;
+        const x = cx + (wide ? u : v),
+          z = cz + (wide ? v : u);
         for (const lat of [-6, 0, 6]) {
-          const nx = Math.cos(a) / ra, nz = Math.sin(a) / rb, nl = Math.hypot(nx, nz) || 1;
-          const qx = x + ((wide ? nx : nz) / nl) * lat, qz = z + ((wide ? nz : nx) / nl) * lat;
+          const nx = Math.cos(a) / ra,
+            nz = Math.sin(a) / rb,
+            nl = Math.hypot(nx, nz) || 1;
+          const qx = x + ((wide ? nx : nz) / nl) * lat,
+            qz = z + ((wide ? nz : nx) / nl) * lat;
           if (!pointInPoly(qx, qz, L.lake.outline) || shoreDist(qx, qz, L.lake.outline).d < 4 || thicknessAt(L, qx, qz).t < 20) ok = false;
         }
         pts.push([x, z]);
@@ -296,14 +340,27 @@ export function buildPlaces(w: World): Places {
       const loop = new Path(pts);
       const st = loop.at(0);
       // tent on the shore side of the start line
-      const ox = st[0] - cx, oz = st[1] - cz, ol = Math.hypot(ox, oz) || 1;
+      const ox = st[0] - cx,
+        oz = st[1] - cz,
+        ol = Math.hypot(ox, oz) || 1;
       const tent: Pt = [st[0] + (ox / ol) * 9, st[1] + (oz / ol) * 9];
-      derby = { name: L.lake.name && L.lake.name !== "Lake" ? L.lake.name : "the village lake", loop, tent, start: [st[0], st[1]], dir: [st[2], st[3]], lake: true };
+      derby = {
+        name: L.lake.name && L.lake.name !== "Lake" ? L.lake.name : "the village lake",
+        loop,
+        tent,
+        start: [st[0], st[1]],
+        dir: [st[2], st[3]],
+        lake: true,
+      };
     }
   }
   if (!derby) {
-    const [ax, az] = field.a, [bx, bz] = field.b;
-    const mx = (ax + bx) / 2, mz = (az + bz) / 2, ux = (bx - ax) / 150, uz = (bz - az) / 150;
+    const [ax, az] = field.a,
+      [bx, bz] = field.b;
+    const mx = (ax + bx) / 2,
+      mz = (az + bz) / 2,
+      ux = (bx - ax) / 150,
+      uz = (bz - az) / 150;
     const pts: Pt[] = [];
     for (let i = 0; i <= 28; i++) {
       const a = (i / 28) * Math.PI * 2;

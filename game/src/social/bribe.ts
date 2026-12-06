@@ -60,19 +60,19 @@ export interface BribeOut {
 
 const pick = <T>(a: T[], r: number): T => a[Math.min(a.length - 1, Math.floor(r * a.length))];
 const REFUSED = [
-  "The officer looks at the money. Then at you. Then writes for a long time. \"Lahjonnan yritys.\" (Attempted bribery.)",
-  "\"We have a word for this in Finland,\" he says. \"It is a long word. It is on your fine now.\"",
-  "His partner stops sipping her coffee. \"Did he just…\" \"He did.\" More paperwork. For you.",
-  "\"Put that away. Slowly.\" He photographs it for the report. You are now in a report.",
+  'The officer looks at the money. Then at you. Then writes for a long time. "Lahjonnan yritys." (Attempted bribery.)',
+  '"We have a word for this in Finland," he says. "It is a long word. It is on your fine now."',
+  'His partner stops sipping her coffee. "Did he just…" "He did." More paperwork. For you.',
+  '"Put that away. Slowly." He photographs it for the report. You are now in a report.',
 ];
 const TOO_MUCH = "\"That's not coffee money. That's a bribe.\" The tired officer suddenly looks very awake.";
 const COFFEE = [
-  "It's 4 am. The officer looks at the note, then at the thermos. \"…For the coffee fund. This time.\" He nods you away.",
-  "\"Kahvikassa,\" (the coffee fund) he mumbles, folding the note. \"Go home. Drink water. I never saw you.\"",
+  'It\'s 4 am. The officer looks at the note, then at the thermos. "…For the coffee fund. This time." He nods you away.',
+  '"Kahvikassa," (the coffee fund) he mumbles, folding the note. "Go home. Drink water. I never saw you."',
 ];
 const ARREST = [
-  "\"For THAT? With money?\" The handcuffs come out before you finish the sentence.",
-  "Offering cash after that. Bold. \"Putka.\" (Cell.) The partner is already opening the van.",
+  '"For THAT? With money?" The handcuffs come out before you finish the sentence.',
+  'Offering cash after that. Bold. "Putka." (Cell.) The partner is already opening the van.',
 ];
 
 export function bribeOutcome(b: BribeIn): BribeOut {
@@ -92,11 +92,13 @@ export function bribeOutcome(b: BribeIn): BribeOut {
 /** The officer the player is talking to (nearest on foot): its seed, for tiredOfficer(). NaN if none. */
 export function nearestOfficerSeed(police: unknown, x: number, z: number): number {
   const vans = (police as { vans?: { officers: { x: number; z: number; seed: number; mode?: string }[] }[] }).vans ?? [];
-  let best = NaN, bd = Infinity;
-  for (const v of vans) for (const o of v.officers) {
-    if (o.mode === "ride") continue;
-    const d = Math.hypot(o.x - x, o.z - z);
-    if (d < bd) (bd = d), (best = o.seed);
-  }
+  let best = NaN,
+    bd = Infinity;
+  for (const v of vans)
+    for (const o of v.officers) {
+      if (o.mode === "ride") continue;
+      const d = Math.hypot(o.x - x, o.z - z);
+      if (d < bd) (bd = d), (best = o.seed);
+    }
   return best;
 }

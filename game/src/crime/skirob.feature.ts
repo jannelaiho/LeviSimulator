@@ -6,9 +6,12 @@ import { defineFeature } from "../features/context";
 import { initSkiRob } from "./skirob";
 import { SKIROB_ENABLED } from "../flags";
 
-export default defineFeature("skirob", SKIROB_ENABLED && {
-  after: ["crime"],
-  mount(ctx) {
-    initSkiRob({ npcs: ctx.npcs, getState: ctx.state });
+export default defineFeature(
+  "skirob",
+  SKIROB_ENABLED && {
+    after: ["crime"],
+    mount(ctx) {
+      initSkiRob({ npcs: ctx.npcs, getState: ctx.state });
+    },
   },
-});
+);

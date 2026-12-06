@@ -34,7 +34,10 @@ const { startNpcHand, stepNpcHands, npcHandPose, npcHandCount } = M;
 const { VESSEL, ACT, HANDS_QID, validHands, handsToWire, handsFromWire, handPose, validQuest, ITEMS, POCKET, GiveNet, noteHand, HAND_RING } = M;
 
 let bad = 0;
-const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+const ok = (c, m) => {
+  console.log(`${c ? "PASS" : "FAIL"} ${m}`);
+  if (!c) bad++;
+};
 
 // ---------------------------------------------------------------- what is in the hand
 const NOT_CONSUMED = new Set(["carrot", "liftpass", "rental", "xcclassic", "xcskate", "smokes"]);
@@ -54,22 +57,38 @@ ok(vesselOf("beer") === VESSEL.bottle && vesselOf("kuohari") === VESSEL.sparklin
 ok(vesselOf("wine") === VESSEL.glass && vesselOf("gt") === VESSEL.glass, "glasses");
 ok(vesselOf("makkara") === VESSEL.sausage && vesselOf("korvapuusti") === VESSEL.bun && vesselOf("stew") === VESSEL.meal, "sausage, bun, a meal");
 const lootFood = ["thermos", "sausage", "pulla"].filter((id) => POCKET[id]);
-ok(lootFood.length === 3 && consumeKind("thermos") === "drink" && consumeKind("sausage") === "eat" && consumeKind("pulla") === "eat", "found food: thermos drunk, makkara and pulla eaten");
-ok(vesselOf("cig") === VESSEL.cig && vesselOf("pack") === VESSEL.pack && vesselOf("eur") === VESSEL.cash && vesselOf("gift") === VESSEL.gift && vesselOf("coal") === VESSEL.coal, "hand-over things");
+ok(
+  lootFood.length === 3 && consumeKind("thermos") === "drink" && consumeKind("sausage") === "eat" && consumeKind("pulla") === "eat",
+  "found food: thermos drunk, makkara and pulla eaten",
+);
+ok(
+  vesselOf("cig") === VESSEL.cig &&
+    vesselOf("pack") === VESSEL.pack &&
+    vesselOf("eur") === VESSEL.cash &&
+    vesselOf("gift") === VESSEL.gift &&
+    vesselOf("coal") === VESSEL.coal,
+  "hand-over things",
+);
 
 // ---------------------------------------------------------------- durations
 ok(GIVE_S >= 0.8 && GIVE_S <= 1.2 && TAKE_S >= 0.8 && TAKE_S <= 1.2, `a hand-over takes ~1 s (${GIVE_S} / ${TAKE_S})`);
 const eats = [VESSEL.bun, VESSEL.sausage, VESSEL.meal].map((v) => actDur("eat", v));
-ok(eats.every((d) => d >= 1.5 && d <= 2.5), `eating 1.5–2.5 s (${eats.join(", ")})`);
+ok(
+  eats.every((d) => d >= 1.5 && d <= 2.5),
+  `eating 1.5–2.5 s (${eats.join(", ")})`,
+);
 const drinks = [VESSEL.shot, VESSEL.mug, VESSEL.thermos, VESSEL.can, VESSEL.glass, VESSEL.bottle, VESSEL.sparkling].map((v) => actDur("drink", v));
 ok(drinks.every((d) => d >= 0.6 && d <= 1.8) && drinks[0] === Math.min(...drinks), `drinking 0.6–1.8 s by vessel, a shot quickest (${drinks.join(", ")})`);
 
 // ---------------------------------------------------------------- the hand-over: one hand lets go as the other closes
-const release = RELEASE_AT * GIVE_S, grip = GRIP_AT * TAKE_S;
+const release = RELEASE_AT * GIVE_S,
+  grip = GRIP_AT * TAKE_S;
 ok(Math.abs(release - grip) <= 0.1, `giver lets go at ${release.toFixed(2)} s, taker grips at ${grip.toFixed(2)} s`);
-let both = 0, none = 0;
+let both = 0,
+  none = 0;
 for (let t = 0; t <= 1.2; t += 0.01) {
-  const g = heldAt("give", t, GIVE_S, true), k = heldAt("take", t, TAKE_S, true);
+  const g = heldAt("give", t, GIVE_S, true),
+    k = heldAt("take", t, TAKE_S, true);
   if (g && k) both++;
   if (!g && !k && t > release && t < grip) none++;
 }
@@ -80,7 +99,9 @@ ok(!heldAt("take", 0.98 * TAKE_S, TAKE_S, true) && heldAt("take", 0.98 * TAKE_S,
 {
   const q = new ActQueue();
   const started = [];
-  const a1 = newAct("drink", VESSEL.shot), a2 = newAct("drink", VESSEL.shot), a3 = newAct("eat", VESSEL.bun);
+  const a1 = newAct("drink", VESSEL.shot),
+    a2 = newAct("drink", VESSEL.shot),
+    a3 = newAct("eat", VESSEL.bun);
   if (q.push(a1)) started.push(a1);
   ok(q.push(a2) === null && q.push(a3) === null && q.wait.length === 2, "eating / drinking while busy waits its turn");
   let t = 0;
@@ -110,28 +131,102 @@ ok(!heldAt("take", 0.98 * TAKE_S, TAKE_S, true) && heldAt("take", 0.98 * TAKE_S,
 
 // ---------------------------------------------------------------- when it may play
 const G = (o) => ({ mode: "walk", speed: 0, grounded: true, fighting: false, down: false, busy: false, ...o });
-ok(canPlay(G({})) && canPlay(G({ speed: 2.5 })) && canPlay(G({ mode: "inside" })) && canPlay(G({ mode: "lift" })), "standing, walking, indoors, on a chairlift: yes");
+ok(
+  canPlay(G({})) && canPlay(G({ speed: 2.5 })) && canPlay(G({ mode: "inside" })) && canPlay(G({ mode: "lift" })),
+  "standing, walking, indoors, on a chairlift: yes",
+);
 ok(canPlay(G({ mode: "ski", speed: 0.5 })) && !canPlay(G({ mode: "ski", speed: 8 })), "standing on skis yes, skiing at speed no");
 ok(!canPlay(G({ speed: 7 })) && !canPlay(G({ grounded: false })), "running or in the air: no");
 ok(!canPlay(G({ mode: "drive" })) && !canPlay(G({ mode: "ride" })) && !canPlay(G({ mode: "crashed" })), "driving, riding, crashed: no");
 ok(!canPlay(G({ fighting: true })) && !canPlay(G({ down: true })) && !canPlay(G({ busy: true })), "fighting, knocked down, climbing / riding a reindeer: no");
 // indoors the gate's busy comes from the room animation (src/hands/local.ts, src/interiors/life.ts)
 const inRoom = (anim) => canPlay(G({ mode: "inside", busy: roomBusy(anim) }));
-ok(inRoom("") && inRoom("loyly") && !inRoom("dance") && !inRoom("sleep") && !inRoom("plunge"), "indoors: free or throwing löyly plays a sip; dancing, sleeping, a plunge do not");
+ok(
+  inRoom("") && inRoom("loyly") && !inRoom("dance") && !inRoom("sleep") && !inRoom("plunge"),
+  "indoors: free or throwing löyly plays a sip; dancing, sleeping, a plunge do not",
+);
 const lugeSrc = readFileSync(new URL("../src/interiors/clubFx.ts", import.meta.url), "utf8");
 const luge = lugeSrc.slice(lugeSrc.indexOf('case "luge"'), lugeSrc.indexOf("return true", lugeSrc.indexOf('case "luge"')));
-ok(consumeKind("jaalasi") === "drink" && luge.includes('item: "jaalasi"') && !/startAnim\(/.test(luge), "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation");
+ok(
+  consumeKind("jaalasi") === "drink" && luge.includes('item: "jaalasi"') && !/startAnim\(/.test(luge),
+  "the ice luge is a bought shot, drunk by the hand pose and not held off by a room animation",
+);
 const tiltOut = { tilt: 0, head: 0 };
 const shotTip = drinkTilt(VESSEL.shot, tiltOut).tilt;
-ok(drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt, "drink tilt fills the caller's object (no allocation per frame); a shot tips further than a mug");
+ok(
+  drinkTilt(VESSEL.mug, tiltOut) === tiltOut && shotTip > tiltOut.tilt,
+  "drink tilt fills the caller's object (no allocation per frame); a shot tips further than a mug",
+);
 
 // ---------------------------------------------------------------- poses
-const base0 = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0, rootZ: 0, crouch: 0, pelvisYaw: 0, torsoPitch: 0, torsoRoll: 0, torsoYaw: 0, headPitch: 0, headYaw: 0, hipL: 0, hipR: 0, legOutL: 0, legOutR: 0, kneeL: 0, kneeR: 0, footPitch: 0, footL: 0, footR: 0, shL: 0.1, shR: 0.1, armOutL: 0.12, armOutR: 0.12, elbowL: 0.15, elbowR: 0.15, twistL: 0, twistR: 0, poleL: 0, poleR: 0, skiYawL: 0, skiYawR: 0, skis: 0, poles: false, board: false, sled: false, cup: true, badge: false, akja: false, shovel: false, phone: false, flag: false, counter: false, expr: 0, xc: false, xcSkiL: 0, xcSkiR: 0, held: 0, heldL: false, heldTilt: 0 });
+const base0 = () => ({
+  rootPitch: 0,
+  rootRoll: 0,
+  rootY: 0,
+  rootYaw: 0,
+  rootX: 0,
+  rootZ: 0,
+  crouch: 0,
+  pelvisYaw: 0,
+  torsoPitch: 0,
+  torsoRoll: 0,
+  torsoYaw: 0,
+  headPitch: 0,
+  headYaw: 0,
+  hipL: 0,
+  hipR: 0,
+  legOutL: 0,
+  legOutR: 0,
+  kneeL: 0,
+  kneeR: 0,
+  footPitch: 0,
+  footL: 0,
+  footR: 0,
+  shL: 0.1,
+  shR: 0.1,
+  armOutL: 0.12,
+  armOutR: 0.12,
+  elbowL: 0.15,
+  elbowR: 0.15,
+  twistL: 0,
+  twistR: 0,
+  poleL: 0,
+  poleR: 0,
+  skiYawL: 0,
+  skiYawR: 0,
+  skis: 0,
+  poles: false,
+  board: false,
+  sled: false,
+  cup: true,
+  badge: false,
+  akja: false,
+  shovel: false,
+  phone: false,
+  flag: false,
+  counter: false,
+  expr: 0,
+  xc: false,
+  xcSkiL: 0,
+  xcSkiR: 0,
+  held: 0,
+  heldL: false,
+  heldTilt: 0,
+});
 {
   const base = base0;
   const F = { yaw: 0, turn: true };
-  let finite = true, mouth = 0, tipped = 0;
-  for (const [kind, v] of [["give", VESSEL.cash], ["take", VESSEL.pack], ["eat", VESSEL.bun], ["drink", VESSEL.shot], ["drink", VESSEL.mug], ["offer", VESSEL.cig]]) {
+  let finite = true,
+    mouth = 0,
+    tipped = 0;
+  for (const [kind, v] of [
+    ["give", VESSEL.cash],
+    ["take", VESSEL.pack],
+    ["eat", VESSEL.bun],
+    ["drink", VESSEL.shot],
+    ["drink", VESSEL.mug],
+    ["offer", VESSEL.cig],
+  ]) {
     const a = newAct(kind, v, Math.PI / 2);
     for (let t = 0; t < Math.min(a.dur, 3); t += 0.05) {
       a.t = t;
@@ -149,7 +244,10 @@ const base0 = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0
   const a = newAct("give", VESSEL.cash, Math.PI / 2);
   a.t = 0.5;
   handPose(p, a, F);
-  ok(p.held === VESSEL.cash && p.shR > 1 && p.cup === false && Math.abs(p.rootYaw - Math.PI / 2) < 0.05, "giving: the note is in the reaching hand, the body turns to the other");
+  ok(
+    p.held === VESSEL.cash && p.shR > 1 && p.cup === false && Math.abs(p.rootYaw - Math.PI / 2) < 0.05,
+    "giving: the note is in the reaching hand, the body turns to the other",
+  );
   const l = base();
   const b = newAct("eat", VESSEL.bun);
   b.side = -1;
@@ -163,12 +261,17 @@ const base0 = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0
   c.side = roomSide("loyly", 1);
   c.t = 0.6;
   handPose(ly, c, { yaw: 0, turn: false });
-  ok(roomSide("", 1) === 1 && roomSide("", -1) === -1 && c.side === -1 && ly.heldL === true && ly.shR === 1.4 && ly.shL > 0.5, "throwing löyly: the sip is in the left hand and the right arm keeps throwing");
+  ok(
+    roomSide("", 1) === 1 && roomSide("", -1) === -1 && c.side === -1 && ly.heldL === true && ly.shR === 1.4 && ly.shL > 0.5,
+    "throwing löyly: the sip is in the left hand and the right arm keeps throwing",
+  );
 }
 
 // ---------------------------------------------------------------- NPC halves
 {
-  const nA = { yaw: 0 }, nB = { yaw: 1 }, nC = { yaw: 2 };
+  const nA = { yaw: 0 },
+    nB = { yaw: 1 },
+    nC = { yaw: 2 };
   startNpcHand(nA, newAct("take", VESSEL.cig, NaN, true));
   startNpcHand(nB, newAct("give", VESSEL.cash));
   startNpcHand(nC, newAct("take", VESSEL.glass));
@@ -189,24 +292,47 @@ const base0 = () => ({ rootPitch: 0, rootRoll: 0, rootY: 0, rootYaw: 0, rootX: 0
 {
   const s = { carry: undefined };
   for (let i = 0; i < 6; i++) noteHand(s, i % 2 ? "eat" : "drink", `x${i}`);
-  ok(s.carry.act.seq === 6 && s.carry.act.ring[6 % HAND_RING] === "eat:x5" && s.carry.act.ring[5 % HAND_RING] === "drink:x4", "noteHand keeps the last few in a ring");
+  ok(
+    s.carry.act.seq === 6 && s.carry.act.ring[6 % HAND_RING] === "eat:x5" && s.carry.act.ring[5 % HAND_RING] === "drink:x4",
+    "noteHand keeps the last few in a ring",
+  );
 }
 
 // ---------------------------------------------------------------- the wire
 const msg = { act: "drink", vessel: VESSEL.bottle, face: 1.25, pocket: false };
 const w = handsToWire(msg);
 const back = handsFromWire("pass", w);
-ok(w.length === 4 && w[0] === ACT.drink && back && back.act === "drink" && back.vessel === VESSEL.bottle && Math.abs(back.face - 1.25) < 0.002 && !back.pocket, `round trip ${JSON.stringify(w)}`);
-ok(handsToWire({ act: "take", vessel: VESSEL.pack, face: NaN, pocket: true })[2] === -1 && Number.isNaN(handsFromWire("pass", [2, 12, -1, 1]).face), "no facing: -1");
-const walk = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""], inside = [0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, "v1"], drive = [0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, ""];
+ok(
+  w.length === 4 && w[0] === ACT.drink && back && back.act === "drink" && back.vessel === VESSEL.bottle && Math.abs(back.face - 1.25) < 0.002 && !back.pocket,
+  `round trip ${JSON.stringify(w)}`,
+);
+ok(
+  handsToWire({ act: "take", vessel: VESSEL.pack, face: NaN, pocket: true })[2] === -1 && Number.isNaN(handsFromWire("pass", [2, 12, -1, 1]).face),
+  "no facing: -1",
+);
+const walk = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""],
+  inside = [0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, "v1"],
+  drive = [0, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, ""];
 ok(validHands("pass", w, walk) && validHands("pass", w, inside), "new server: accepted on foot and indoors");
 ok(!validHands("pass", w, drive) && !validHands("pass", w, null), "new server: refused while driving / without a state");
-ok(!validHands("mark", w, walk) && !validHands("pass", [1, 2, 3], walk) && !validHands("pass", [9, 1, 0, 0], walk) && !validHands("pass", [1, 99, 0, 0], walk) && !validHands("pass", [1, 1, 5000, 0], walk) && !validHands("pass", [1, 1, 0, 2], walk) && !validHands("pass", [1.5, 1, 0, 0], walk), "new server: malformed ones refused");
+ok(
+  !validHands("mark", w, walk) &&
+    !validHands("pass", [1, 2, 3], walk) &&
+    !validHands("pass", [9, 1, 0, 0], walk) &&
+    !validHands("pass", [1, 99, 0, 0], walk) &&
+    !validHands("pass", [1, 1, 5000, 0], walk) &&
+    !validHands("pass", [1, 1, 0, 2], walk) &&
+    !validHands("pass", [1.5, 1, 0, 0], walk),
+  "new server: malformed ones refused",
+);
 // new client -> old server: the generic quest check alone relays it unchanged
 const vq = validQuest("pass", HANDS_QID, w);
 ok(!!vq && vq.qid === HANDS_QID && JSON.stringify(vq.data) === JSON.stringify(w), "old server: relays it as a plain quest message");
 // old server relays junk too: the new client drops what it cannot read
-ok(handsFromWire("pass", [7, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null, "new client: ignores what it does not know");
+ok(
+  handsFromWire("pass", [7, 1, 0, 0]) === null && handsFromWire("pass", [1, 40, 0, 0]) === null && handsFromWire("open", w) === null,
+  "new client: ignores what it does not know",
+);
 // old client <- new client: an unknown quest id falls through its handlers (the give relay ignores it, nothing else reads it)
 const gn = new GiveNet({ send: () => true, selfId: () => 1, getState: () => ({}), toast: () => {} });
 ok(gn.receive(2, "B", "pass", HANDS_QID, w) === false, "old client: the hand-over handler ignores the new quest id");

@@ -82,17 +82,24 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         html += `<label class="vc-row">Microphone<select data-vc="dev"><option value="">Default</option>${devs
           .map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === s.deviceId ? "selected" : ""}>${esc(d.label || `Microphone ${i + 1}`)}</option>`)
           .join("")}</select></label>`;
-      if (v.inMeet && s.mode !== "listen") // (meetroom) only while inside the meeting room
+      if (v.inMeet && s.mode !== "listen")
+        // (meetroom) only while inside the meeting room
         html += `<label class="vc-row">Open mic in this room<input type="checkbox" data-vc="meet" ${s.meetOpen ? "checked" : ""}></label>`;
       const list = v.roster();
       if (list.length)
         html += `<div class="vc-list">${list
-          .map((r) => `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${r.id}" ${r.muted ? "checked" : ""}></span></label>`)
+          .map(
+            (r) =>
+              `<label class="vc-row"><span>${esc(r.nick)}${r.connected ? " ·))" : ""}</span><span>Mute <input type="checkbox" data-vc-mute="${r.id}" ${r.muted ? "checked" : ""}></span></label>`,
+          )
           .join("")}</div>`;
     }
     if (st) html += `<div class="vc-st">${esc(st)}</div>`;
     box.innerHTML = html;
-    if (fetchDevs && on && s.mode !== "listen") void v.devices().then((d) => { if (d.length !== devs.length) (devs = d), render(); });
+    if (fetchDevs && on && s.mode !== "listen")
+      void v.devices().then((d) => {
+        if (d.length !== devs.length) (devs = d), render();
+      });
   };
 
   box.addEventListener("input", (e) => {
@@ -103,7 +110,8 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
       else v.disable();
     } else if (k === "mode") void v.setMode(el.value as VoiceMode).then(() => render(true));
     else if (k === "dev") void v.setDevice(el.value);
-    else if (k === "meet") v.setMeetOpen((el as HTMLInputElement).checked); // (meetroom)
+    else if (k === "meet")
+      v.setMeetOpen((el as HTMLInputElement).checked); // (meetroom)
     else if (el.dataset.vcMute) v.setMuted(Number(el.dataset.vcMute), (el as HTMLInputElement).checked);
   });
 
@@ -112,7 +120,8 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
   hintEl.className = "vc-hint";
   document.body.append(hintEl);
   let hinted = false;
-  let shown = false, liveNow = false;
+  let shown = false,
+    liveNow = false;
   return {
     hint(text) {
       if (hinted) return; // one line per session is enough
@@ -134,7 +143,17 @@ export function mountVoiceUi(v: VoiceSystem): VoiceUi {
         chip.classList.toggle("live", on);
       }
       const k = TOUCH ? "Talk" : "T";
-      const txt = !v.canTalk ? "Listening" : v.meetOpenHere && v.isTalker ? (on ? `Room mic live · ${k} mutes` : `Room mic muted · ${k}`) /* (meetroom) */ : on ? "Mic live" : v.settings.mode === "ptt" && !TOUCH ? "Mic · hold T" : "Mic";
+      const txt = !v.canTalk
+        ? "Listening"
+        : v.meetOpenHere && v.isTalker
+          ? on
+            ? `Room mic live · ${k} mutes`
+            : `Room mic muted · ${k}` /* (meetroom) */
+          : on
+            ? "Mic live"
+            : v.settings.mode === "ptt" && !TOUCH
+              ? "Mic · hold T"
+              : "Mic";
       if (chipText.textContent !== txt) chipText.textContent = txt;
     },
   };

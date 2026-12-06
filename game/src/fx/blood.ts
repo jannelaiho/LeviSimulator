@@ -12,13 +12,19 @@ const MAX_SPLATS = 110;
 const SPLAT_LIFE = 180; // s (≈ 3 game minutes)
 
 interface Drop {
-  x: number; y: number; z: number;
-  vx: number; vy: number; vz: number;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
   s: number;
   life: number;
 }
 interface Splat {
-  x: number; y: number; z: number;
+  x: number;
+  y: number;
+  z: number;
   rot: number;
   size: number;
   age: number;
@@ -83,12 +89,22 @@ export class BloodFx {
   private dirty = true;
   enabled = bloodEnabled();
 
-  constructor(scene: THREE.Scene, private world: World) {
+  constructor(
+    scene: THREE.Scene,
+    private world: World,
+  ) {
     this.group.name = "blood";
     this.dropMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 5, 4), new THREE.MeshLambertMaterial({ color: "#5e0a0d" }), MAX_DROPS);
     this.dropMesh.frustumCulled = false;
     this.dropMesh.count = 0;
-    const sm = new THREE.MeshBasicMaterial({ map: splatTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const sm = new THREE.MeshBasicMaterial({
+      map: splatTexture(),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
     this.splatMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), sm, MAX_SPLATS);
     this.splatMesh.frustumCulled = false;
     this.splatMesh.count = 0;
@@ -119,7 +135,9 @@ export class BloodFx {
       if (this.drops.length >= MAX_DROPS) this.drops.shift();
       const sp = 0.6 + Math.random() * 1.1 * Math.min(2, amount);
       this.drops.push({
-        x, y, z,
+        x,
+        y,
+        z,
         vx: dx * sp + (Math.random() - 0.5) * 1.0,
         vy: 0.4 + Math.random() * 1.2,
         vz: dz * sp + (Math.random() - 0.5) * 1.0,
@@ -142,7 +160,15 @@ export class BloodFx {
   splat(x: number, z: number, size = 0.4): void {
     if (!this.enabled) return;
     if (this.splats.length >= MAX_SPLATS) this.splats.shift();
-    this.splats.push({ x, y: this.world.heightAt(x, z) + 0.03, z, rot: Math.random() * Math.PI * 2, size: size * (0.8 + Math.random() * 0.5), age: 0, tone: 0.75 + Math.random() * 0.25 });
+    this.splats.push({
+      x,
+      y: this.world.heightAt(x, z) + 0.03,
+      z,
+      rot: Math.random() * Math.PI * 2,
+      size: size * (0.8 + Math.random() * 0.5),
+      age: 0,
+      tone: 0.75 + Math.random() * 0.25,
+    });
     this.dirty = true;
   }
 
@@ -184,7 +210,16 @@ export class BloodFx {
       while (b.acc > 1) {
         b.acc--;
         if (this.drops.length >= MAX_DROPS) this.drops.shift();
-        this.drops.push({ x: p.x + (Math.random() - 0.5) * 0.05, y: p.y, z: p.z + (Math.random() - 0.5) * 0.05, vx: 0, vy: -0.3, vz: 0, s: 0.008 + Math.random() * 0.008, life: 2 });
+        this.drops.push({
+          x: p.x + (Math.random() - 0.5) * 0.05,
+          y: p.y,
+          z: p.z + (Math.random() - 0.5) * 0.05,
+          vx: 0,
+          vy: -0.3,
+          vz: 0,
+          s: 0.008 + Math.random() * 0.008,
+          life: 2,
+        });
       }
       // a trail of tiny spots where they walk
       if (Math.hypot(p.x - b.lastX, p.z - b.lastZ) > 1.4) {

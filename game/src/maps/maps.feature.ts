@@ -9,7 +9,7 @@ import { defineFeature } from "../features/context";
 import { MAPREWORK_ENABLED } from "../flags";
 import { weather } from "../render/weather";
 import { HOP_BLOCK_TEXT, hopBlock, hopWait } from "../sim/hop";
-import { hopSpots } from "../sim/hopSpots";
+import { hopSpots, landingFree } from "../sim/hopSpots";
 import { mapNight, waitText } from "./mapMath";
 import { mapTiles } from "./tiles";
 import type { BigMap } from "./bigMap";
@@ -120,6 +120,13 @@ export default defineFeature(
         get hotspots() {
           return big.hotspots();
         },
+        /** each hotspot's landing now: free of solids and placed things, metres to the nearest vehicle, ground height */
+        landings: () =>
+          big.hotspots().map((h) => {
+            let car = Infinity;
+            for (const v of ctx.state().drive?.vehicles ?? []) car = Math.min(car, Math.hypot(v.x - h.x, v.z - h.z));
+            return { id: h.id, free: landingFree(ctx.simWorld, h.x, h.z), car, y: ctx.simWorld.heightAt(h.x, h.z) };
+          }),
       });
     },
   },

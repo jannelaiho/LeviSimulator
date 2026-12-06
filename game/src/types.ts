@@ -72,7 +72,9 @@ export interface BuildingData {
   wallColor?: string;      // hex
   logs?: boolean;          // log-cabin walls
   terrace?: boolean;       // terraced holiday block: one small gable per unit
-  landmark?: "chapel" | "hotel" | "glass" | "station" | "hall";
+  landmark?: "chapel" | "hotel" | "glass" | "station" | "hall" | "zeropoint" | "panorama" | "myllyn" | "hulluporo" | "oldpals" | "levintori" | "iihku"; // (looks) last seven
+  /** (looks) appearance fields before a landmark rebuild: drawn into a throwaway sink so the shared random sequence stays */
+  was?: Partial<Pick<BuildingData, "levels" | "roofLevels" | "height" | "roof" | "pitch" | "logs">> & { landmark?: BuildingData["landmark"] | null };
 }
 export type RoofShape = "gabled" | "hipped" | "flat" | "skillion" | "pyramidal";
 

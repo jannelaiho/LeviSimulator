@@ -331,6 +331,14 @@ function pitched(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: numbe
   c.info.ridgeY = Math.max(c.info.ridgeY, ridgeY + T);
 }
 
+/** (looks) One extra gabled roof over a rectangle in the frame A = (ax, az) along the ridge, B = (bx, bz) across it
+ * (a / b are dot products with A / B), e.g. a landmark's row of parallel gables on top of its main roof. */
+export function gableSection(roofB: Builder, wallsB: Builder, info: RoofInfo, f: { ax: number; az: number; bx: number; bz: number },
+  a0: number, a1: number, b0: number, b1: number, y: number, rise: number, st: RoofStyle): void {
+  const snowT = st.pitch > 38 ? 0.22 : st.pitch > 20 ? 0.3 : 0.4;
+  pitched({ roof: roofB, walls: wallsB, st, info, snowT }, f, a0, a1, b0, b1, y, rise, ["gable", "gable"], { bare: st.bare });
+}
+
 /** Lean-to: one slope across the rectangle, high along b1 (or b0 if `highAtB0`). */
 function skillion(c: Ctx, f: Frame, a0: number, a1: number, b0: number, b1: number, y: number, rise: number, highAtB0: boolean, topClamp = Infinity): void {
   const { roof, walls, st } = c;

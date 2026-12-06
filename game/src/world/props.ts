@@ -2,6 +2,7 @@
 // snowbanks, parked cars, benches, bins, signs, bus stops, ski racks, fires, Christmas lights, kick sleds,
 // snowmobiles, snowmen, fences, lift-base dressing, snow cannons and the village square centrepiece.
 // Everything static is merged per 300 m chunk and per material (vertex colours), so draw calls stay low.
+import { placeLooks } from "./looksProps"; // (looks)
 import * as THREE from "three";
 import type { LiftData, PisteData, RoadData, WorldFeatures } from "../types";
 import type { Heightfield } from "./terrain";
@@ -610,7 +611,7 @@ export class Props {
     this.addLampKnockables();
     // (yards) with the open-area dressing on, build() waits for finishOpenYards() (world/index.ts, after yards.ts)
     if (YARDS_ENABLED) this.yardGlowU = glowU;
-    else this.build(glowU);
+    else { placeLooks(this.yardKit(), { group: this.group, lights: this.lights }); this.build(glowU); } // (looks) after every other prop
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
   }
@@ -623,6 +624,7 @@ export class Props {
     if (!g) return;
     this.yardGlowU = null;
     dressOpenYards(this.yardKit());
+    placeLooks(this.yardKit(), { group: this.group, lights: this.lights }); // (looks) after every other prop: no id moves
     this.build(g);
   }
 
@@ -1105,10 +1107,12 @@ export class Props {
   // ---------------------------------------------------------------- village square
   private placeSquare(): [number, number] {
     // find the most open spot near the centre (far from buildings and roads)
-    let best: [number, number] = [VILLAGE[0], VILLAGE[1]], bestScore = -1;
-    for (let dz = -160; dz <= 160; dz += 4)
-      for (let dx = -160; dx <= 160; dx += 4) {
-        const x = VILLAGE[0] + 10 + dx, z = VILLAGE[1] + 20 + dz;
+    // (looks) anchored at Zero Point (audit B5): the open square east of it, towards the front slopes and the Express
+    const ZP: [number, number] = [-1345, -1668];
+    let best: [number, number] = [ZP[0], ZP[1]], bestScore = -1;
+    for (let dz = -48; dz <= 48; dz += 3)
+      for (let dx = -48; dx <= 48; dx += 3) {
+        const x = ZP[0] + dx, z = ZP[1] + dz;
         if (this.q.pisteAt(x, z)) continue;
         let clear = 14;
         for (let rr = 2; rr <= 14; rr += 2) {
@@ -1119,7 +1123,7 @@ export class Props {
           }
           if (!ok) { clear = rr - 2; break; }
         }
-        const score = clear - Math.hypot(dx, dz) * 0.02;
+        const score = clear - Math.hypot(dx, dz) * 0.06; // (looks) stay close to Zero Point
         if (score > bestScore) { bestScore = score; best = [x, z]; }
       }
     const [x, z] = best;

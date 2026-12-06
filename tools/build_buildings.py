@@ -52,24 +52,33 @@ WALLS = {
 # Hand-tuned landmarks (OSM way id -> overrides). Looks from general public knowledge only; the game shows
 # parody venue names, never these real names.
 LANDMARKS = {
-    # Marian kappeli: small log chapel, steep gable, bell tower, big glazed gable towards the fell
-    392939441: dict(landmark="chapel", kind="other", levels=1, roofLevels=1, height=4.6, roof="gabled", pitch=52,
-                    wallColor="#4b3424", roofColor="#2c2e31", logs=True),
+    # Marian kappeli: white rendered walls, dark standing-seam roof planes sweeping almost to the ground, no ridge
+    # belfry (a free-standing white lattice bell tower is drawn by town.ts), big glazed gable towards the fell  # (looks)
+    392939441: dict(landmark="chapel", kind="other", levels=1, roofLevels=0, height=2.4, roof="gabled", pitch=60,
+                    wallColor="#e9e7e1", roofColor="#3a3d41", logs=False,
+                    was=dict(levels=1, roofLevels=1, height=4.6, roof="gabled", pitch=52, logs=True, landmark="chapel")),
     # big village hotels: 3-5 storeys, pitched roofs, light render or dark timber
-    262829640: dict(landmark="hotel", levels=4, roofLevels=1, roof="hipped", pitch=26, wallColor="#cfc3a6", roofColor="#3a3d42"),
-    392937989: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=28, wallColor="#5a3524", roofColor="#2d2f33"),
-    392938036: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=28, wallColor="#5a3524", roofColor="#2d2f33"),
+    392937989: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",  # (looks) white, red bands
+                was=dict(levels=3, roofLevels=1, roof="gabled", pitch=28, landmark="hotel")),
+    392938036: dict(landmark="hulluporo", levels=3, roofLevels=1, roof="gabled", pitch=20, wallColor="#e6e2da", roofColor="#34363a",  # (looks) white, red bands
+                was=dict(levels=3, roofLevels=1, roof="gabled", pitch=28, landmark="hotel")),
     392938018: dict(landmark="hotel", levels=2, roofLevels=1, roof="gabled", pitch=30, wallColor="#4e3020", roofColor="#2d2f33", logs=True),
     392972631: dict(landmark="glass", levels=4, roof="flat", wallColor="#2e2c2b", roofColor="#3a3d42"),
     385245596: dict(landmark="hotel", levels=3, roofLevels=1, roof="hipped", pitch=24, wallColor="#d8cfbd", roofColor="#3c4046"),
     257182597: dict(landmark="hotel", levels=3, roof="hipped", pitch=20, wallColor="#c9b997", roofColor="#3b3e43"),
-    170492640: dict(landmark="glass", levels=3, roofLevels=1, roof="gabled", pitch=24, wallColor="#4a3a2e", roofColor="#2e3034"),
+    # Hotel Levi Panorama on the front-slope ridge: 6 storeys, flat roof, dark timber, glazed stair core (town.ts)  # (looks)
+    170492640: dict(landmark="panorama", levels=6, roofLevels=0, roof="flat", wallColor="#2d2925", roofColor="#2e3034",
+                    was=dict(levels=3, roofLevels=1, height=9.9, roof="gabled", pitch=24, landmark="glass")),
     321501896: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=27, wallColor="#6a4a34", roofColor="#34373b"),
     392937991: dict(landmark="hotel", levels=3, roofLevels=1, roof="gabled", pitch=27, wallColor="#6a4a34", roofColor="#34373b"),
-    385245602: dict(landmark="hotel", levels=3, roofLevels=1, roof="hipped", pitch=25, wallColor="#bfb39a", roofColor="#3a3d42"),
+    # Myllyn Pappa (parody venue): dark shingle roof, square sign cupola with a weather vane, red door columns (town.ts)  # (looks)
+    385245602: dict(landmark="myllyn", levels=3, roofLevels=1, roof="hipped", pitch=25, wallColor="#bfb39a", roofColor="#2a2421"),
     1297324615: dict(landmark="hotel", levels=3, roof="gabled", pitch=22, wallColor="#3c3c3e", roofColor="#2b2d30"),
     # shopping / après-ski centre blocks on the main street: 2 storeys, glazed ground floor, low roofs
-    385245599: dict(landmark="glass", levels=2, roof="hipped", pitch=14, wallColor="#8d8579", roofColor="#3a3d42"),
+    # Zero Point (parody venue "Cafe Nolla"): dark vertical boards, three parallel gables facing the lift street, red
+    # accents, lit name sign and the balcony (town.ts)  # (looks)
+    385245599: dict(landmark="zeropoint", levels=2, roof="flat", wallColor="#2e2e30", roofColor="#2a2c2f",
+                    was=dict(levels=2, roofLevels=0, height=7.4, roof="hipped", pitch=14, landmark="glass")),
     392939495: dict(landmark="glass", levels=2, roofLevels=1, roof="gabled", pitch=26, wallColor="#5b4636"),
     27718370: dict(landmark="glass", levels=2, roof="hipped", pitch=14, wallColor="#6e5440"),
     299638522: dict(landmark="glass", levels=1, height=5.4, roof="flat", wallColor="#b8b2a6", roofColor="#9a9c9e"),
@@ -83,7 +92,28 @@ LANDMARKS = {
     170492646: dict(landmark="station", kind="commercial", levels=2, height=7.0, roof="gabled", pitch=18, wallColor="#5a5c5f", roofColor="#3b3e42"),
     394316248: dict(landmark="station", levels=1, height=6.5, roof="gabled", pitch=14, wallColor="#5a5c5f", roofColor="#3b3e42"),
     378960979: dict(landmark="glass", levels=2, roof="gabled", pitch=18, wallColor="#4a3a2e"),
+    # Levin tori (the square in front of the spawn hotel, user reference photo 2019): 4-5 storeys, low-pitched gables
+    # with deep eaves and dark fascias, facades banded in warm brown timber / white panel / dark slate over a split-stone
+    # ground floor, glass-panel balconies (town.ts `levintori`)  # (looks)
+    262829640: dict(landmark="levintori", levels=5, roofLevels=0, height=16.1, roof="gabled", pitch=16, wallColor="#7a4a2a", roofColor="#2c2e31",
+                    was=dict(levels=4, roofLevels=1, height=13.0, roof="hipped", pitch=26, landmark="hotel")),
+    262829638: dict(landmark="levintori", levels=4, roofLevels=0, height=12.2, roof="gabled", pitch=16, wallColor="#7d4c2b", roofColor="#2c2e31",
+                    was=dict(levels=2, roofLevels=0, height=6.4, roof="gabled", pitch=22.0, landmark=None)),
+    262829639: dict(landmark="levintori", levels=4, roofLevels=0, height=12.8, roof="gabled", pitch=16, wallColor="#764828", roofColor="#2c2e31",
+                    was=dict(levels=2, roofLevels=0, height=7.4, roof="hipped", pitch=14.0, landmark=None)),
+    262829631: dict(landmark="levintori", levels=4, roofLevels=0, height=12.2, roof="gabled", pitch=16, wallColor="#7a4a2a", roofColor="#2c2e31",
+                    was=dict(levels=2, roofLevels=0, height=6.4, roof="gabled", pitch=22.0, landmark=None)),
+    # Old Pals (parody pub, corner of Keskuskuja; user reference photo 2023): 2.5 storeys, dark brown logs, wide steep gable
+    # with deep white eaves, black-and-gold pub front, slate corner pier, white balconies (town.ts `oldpals`)  # (looks)
+    392939477: dict(landmark="oldpals", levels=2, roofLevels=1, height=6.6, roof="gabled", pitch=40, wallColor="#4b3121", roofColor="#3a3c40", logs=True,
+                    was=dict(levels=2, roofLevels=0, height=7.4, roof="gabled", pitch=15.5, logs=False, landmark=None)),
+    # Bar Iihku (parody of the corner bar at the start of the pedestrian street; user reference photo 2023): 3 storeys,
+    # steep gable with deep white eaves, falu-red timber over a stone-speckled white ground floor (town.ts `iihku`)  # (looks)
+    392939450: dict(landmark="iihku", levels=3, roofLevels=0, height=8.9, roof="gabled", pitch=38, wallColor="#7a2620", roofColor="#3a3c40",
+                    was=dict(levels=2, roofLevels=0, height=7.4, roof="gabled", pitch=15.6, landmark=None)),
 }
+# (looks) `was`: the appearance fields a landmark had before its (looks) rebuild. town.ts draws that old shape into a
+# throwaway sink first so the village's shared random sequence (doors, icicles, trim, props) stays exactly as it was.
 
 
 def h01(s: str, salt: str = "") -> float:
@@ -311,6 +341,10 @@ def enrich_one(b, tags, ortho):
         b["landmark"] = lm["landmark"]
     else:
         b.pop("landmark", None)
+    if lm.get("was"):  # (looks)
+        b["was"] = lm["was"]
+    else:
+        b.pop("was", None)
 
 
 def load_tags():

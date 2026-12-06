@@ -61,7 +61,9 @@ export class RoadSurface {
     f.roads.forEach((r, i) => {
       if (r.points.length < 2) return;
       const k = KIND[r.kind] ?? 2;
-      const km = this.ribbon(r.points, k, r.width / 2 + (k <= 2 ? 0.25 : 0), i) / 1000;
+      // (looks) the pedestrian core is packed snow from wall to wall: its named lanes are drawn ~8 m wide (drawing only)
+      const wide = k === 3 && (r.name === "Keskuskuja" || r.name === "Torikuja" || r.name === "Mariankuja" || r.name === "Hiihtäjänkuja") && Math.hypot(r.points[0][0] + 1460, r.points[0][1] + 1770) < 330;
+      const km = this.ribbon(r.points, k, (wide ? Math.max(r.width, 8) : r.width) / 2 + (k <= 2 ? 0.25 : 0), i) / 1000;
       if (k <= 2) this.counts.roadKm += km; else this.counts.pathKm += km;
     });
     // trodden paths from front doors to the nearest road

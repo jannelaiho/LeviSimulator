@@ -9,7 +9,7 @@
 #   E2E_RETRY=1                       a test that fails is run once more; passing then = "flaky" (CI)
 #   E2E_LOWGFX=1                      every test in low graphics, also the visual ones (CI: no GPU)
 #   E2E_RENDER=software, E2E_SLOW=<n> software WebGL / all time limits times n: see lib.mjs and the README
-# Ends with "SUITE OK" (exit 0) or "SUITE FAILED: ..." (exit 1).
+# Ends with "SUITE OK: tests: <n> passed, 0 failed, <n> skipped" (exit 0) or "SUITE FAILED: tests: ..." (exit 1).
 HERE=$(cd "$(dirname "$0")" && pwd)
 V='^(\[[0-9.]+s\] )?' # log lines carry an elapsed-time prefix
 
@@ -21,7 +21,7 @@ if [ "$1" = "--one" ]; then # worker: --one name gfx script
   start=$(date +%s)
   echo "[$(date +%H:%M:%S)] start: $n" # (fix3)
   once() { (cd "$HERE" && E2E_NAME=$n E2E_ROOM="e2e-$n-$$-$1" E2E_GFX=$g node --import ./preload.mjs "tests/$f" > "$log" 2>&1); rc=$?; }
-  good() { [ "$rc" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$log" && grep -q -E "${V}(ALL OK|SKIP )" "$log"; }
+  good() { [ "$rc" = "0" ] && ! grep -q -E "${V}(FAIL|SOME FAILED)" "$log" && { grep -q -E "${V}SKIP " "$log" || { grep -q -E "${V}ALL OK" "$log" && grep -q -E "${V}PASS " "$log"; }; }; }
   once 1; tries=1
   if ! good && [ "${E2E_RETRY:-0}" -ge 1 ]; then mv "$log" "$E2E_OUT/$n.try1.log"; once 2; tries=2; fi
   echo "$n rc=$rc $(( $(date +%s) - start ))s tries=$tries" >> "$E2E_OUT/times.txt"
@@ -97,10 +97,11 @@ xargs -P "$WORKERS" -L 1 sh "$HERE/run.sh" --one < "$JOBS"
 TOTAL=$(( $(date +%s) - T0 ))
 echo "total ${TOTAL}s" >> "$E2E_OUT/times.txt"
 cat "$E2E_OUT/times.txt"
-# ---- verdict. A test is good only if it exited 0, printed no FAIL line and ended with its "ALL OK" summary
-#      (or said "SKIP <reason>": it cannot run here). Only lines that START with FAIL count: the 429 "Failed to
+# ---- verdict. A test passed only if it exited 0, printed no FAIL line, at least one PASS line and its "ALL OK"
+#      summary. One that exited 0 with "SKIP <reason>" is skipped: counted apart, never as a pass. Anything else,
+#      such as exit 0 with no verdict at all, is a failure. Only lines that START with FAIL count: the 429 "Failed to
 #      load resource" that the feed test provokes on purpose shows up inside its PASS lines, never as a FAIL line.
-bad=""; crashed=""; mute=""; skipped=""; flaky=""
+bad=""; crashed=""; mute=""; skipped=""; flaky=""; npass=0; nfail=0; nskip=0
 SUM=$E2E_OUT/summary.md
 { echo "| Test | Result | Time | Runs |"; echo "| --- | --- | --- | --- |"; } > "$SUM"
 while read -r n rest; do
@@ -116,14 +117,21 @@ while read -r n rest; do
   elif ! grep -q -E "${V}ALL OK" "$log" 2>/dev/null || ! grep -q -E "${V}PASS " "$log" 2>/dev/null; then mute="$mute $n"; res="NO VERDICT"
   elif [ "$tries" = "2" ]; then flaky="$flaky $n"; res="flaky (failed once, passed on the second run)"
   else res="ok"; fi
+  case $res in
+    ok | flaky*) npass=$((npass + 1)) ;;
+    skipped*) nskip=$((nskip + 1)) ;;
+    *) nfail=$((nfail + 1)) ;;
+  esac
   echo "| $n | $res | ${secs:-?} | ${tries:-?} |" >> "$SUM"
 done < "$ALL"
 logs=$(while read -r n rest; do [ -n "$n" ] && printf '%s.log ' "$n"; done < "$ALL")
 counts="checks: $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}PASS ") passed, $(cd "$E2E_OUT" && cat $logs 2>/dev/null | grep -c -E "${V}FAIL ") failed"
 echo "$counts"
-[ -n "$skipped" ] && (cd "$E2E_OUT" && grep -H -E "${V}SKIP " $logs 2>/dev/null | cut -c1-320)
+# a skip is not a pass: each one is listed with its reason
+for n in $skipped; do echo "skipped: $n: $(grep -m1 -E "${V}SKIP " "$E2E_OUT/$n.log" | sed -E "s/${V}SKIP //" | cut -c1-300)"; done
+tests="tests: $npass passed, $nfail failed, $nskip skipped"
 [ -n "$flaky" ] && echo "flaky (failed once, passed on the second run):$flaky"
-{ echo; echo "$counts, total ${TOTAL} s, $WORKERS workers."; } >> "$SUM"
+{ echo; echo "$tests; $counts, total ${TOTAL} s, $WORKERS workers."; } >> "$SUM"
 if [ -n "$flaky" ]; then
   { echo; echo "First (failed) run of the flaky tests:"; echo '```'; for n in $flaky; do grep -H -E "${V}FAIL " "$E2E_OUT/$n.try1.log" 2>/dev/null | sed "s|^$E2E_OUT/||" | cut -c1-320; done; echo '```'; } >> "$SUM"
 fi
@@ -132,9 +140,10 @@ if [ -n "$bad$crashed$mute" ]; then
   echo "$fails"
   { echo; echo "Failed checks:"; echo '```'; echo "$fails"; echo '```'; } >> "$SUM"
   for c in $crashed $mute; do n=${c%%\(*}; echo "--- $n.log (last lines)"; tail -n 12 "$E2E_OUT/$n.log" | cut -c1-300; done
-  echo "SUITE FAILED: failed checks:${bad:- none}  crashed:${crashed:- none}  no verdict:${mute:- none}"
-  { echo; echo "**SUITE FAILED**: failed checks:${bad:- none}; crashed:${crashed:- none}; no verdict:${mute:- none}"; } >> "$SUM"
+  why="failed checks:${bad:- none}; crashed:${crashed:- none}; no verdict:${mute:- none}"
+  echo "SUITE FAILED: $tests; $why"
+  { echo; echo "**SUITE FAILED**: $tests; $why"; } >> "$SUM"
   exit 1
 fi
-echo "SUITE OK"
-{ echo; echo "**SUITE OK**"; } >> "$SUM"
+echo "SUITE OK: $tests"
+{ echo; echo "**SUITE OK**: $tests"; } >> "$SUM"

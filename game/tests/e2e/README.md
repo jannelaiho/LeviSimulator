@@ -26,8 +26,9 @@ npx wrangler dev --port 8787 --ip 127.0.0.1     # terminal 1: local Worker + roo
 npm run test:e2e -- http://127.0.0.1:8787       # terminal 2
 ```
 
-`sh tests/e2e/run.sh [BASE] [WORKERS]` is the same thing. It ends with `SUITE OK` (exit 0) or
-`SUITE FAILED: …` (exit 1) and lists the failed checks.
+`sh tests/e2e/run.sh [BASE] [WORKERS]` is the same thing. It lists the failed checks and each skipped test with
+its reason, and ends with `SUITE OK: tests: <n> passed, 0 failed, <n> skipped` (exit 0) or
+`SUITE FAILED: tests: <n> passed, <n> failed, <n> skipped; …` (exit 1).
 
 | Setting | Argument | Environment | Default |
 | --- | --- | --- | --- |
@@ -149,8 +150,8 @@ The software-rendering settings are still here for a machine without a GPU (slow
 
 A test that cannot mean anything on the machine prints `SKIP <reason>` and stops (`skip()` in `lib.mjs`):
 `ios` when WebKit has no WebGL 2 there, `music` when there is no running audio clock, and `clock` and `music`
-(they measure real time) when the game draws fewer than 10 frames a second (`needRealTime()`). A skip is listed in the
-summary; it is never counted as a pass.
+(they measure real time) when the game draws fewer than 10 frames a second (`needRealTime()`). A skip is listed with
+its reason and counted as skipped in the summary; it is never counted as a pass.
 
 ```sh
 E2E_RENDER=software E2E_LOWGFX=1 E2E_AUDIO=null E2E_SLOW=4 E2E_WORKERS=1 E2E_RETRY=1 npm run test:e2e -- http://127.0.0.1:8787
@@ -166,7 +167,9 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
 
 - `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then the serial jobs
   (`SERIAL` in run.sh: tests that are not reliable with other tests running, none today) one at a time, then gives the
-  verdict: a test is good only if it exited 0, printed no line starting with `FAIL`, and ended with `ALL OK`.
+  verdict: a test passed only if it exited 0, printed no line starting with `FAIL`, at least one `PASS` line, and
+  ended with `ALL OK`. One that exited 0 after `SKIP <reason>` is skipped; anything else (a non-zero exit, or exit 0
+  with no verdict) failed.
 - `preload.mjs` is loaded into every test with `node --import`. It gives each test its own multiplayer room
   (`&room=`), makes `page.goto` wait for the response instead of the load event, stamps log lines with the
   elapsed seconds, and stops a test that hangs. Tests marked `low` in the job list (logic tests) also get

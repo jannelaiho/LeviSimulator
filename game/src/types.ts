@@ -37,6 +37,9 @@ export interface LiftData {
   type: LiftType;
   /** Polyline from BOTTOM station to TOP station (already ordered by elevation). */
   points: Pt[];
+  /** (audit) official lift ref ("N", "GE", "7B") and short map name, from OSM / the resort's piste map */
+  ref?: string;
+  label?: string;
 }
 
 /** OSM piste:difficulty. Finnish colours: novice=green, easy=blue, intermediate=red, advanced/expert=black. */
@@ -48,6 +51,9 @@ export interface PisteData {
   difficulty: Difficulty;
   area: boolean;           // true = closed polygon area, false = centreline polyline
   points: Pt[];
+  /** (audit) OSM piste number ("ICE.1", "G.2") and floodlighting (lit=yes/no; absent = unknown) */
+  ref?: string;
+  lit?: boolean;
 }
 
 export type BuildingKind = "house" | "cabin" | "apartments" | "hotel" | "commercial" | "industrial" | "other";
@@ -76,6 +82,8 @@ export interface RoadData {
   kind: RoadKind;
   width: number;           // metres
   points: Pt[];
+  /** (audit) OSM street name (absent when unnamed) */
+  name?: string;
 }
 
 export type VenueKind = "bar" | "club" | "restaurant" | "cafe" | "hotel" | "shop" | "rental" | "sauna";
@@ -101,6 +109,9 @@ export interface WorldFeatures {
   spawns: { id: string; name: string; x: number; z: number }[];
   /** Frozen lakes / ponds / river stretches (tools/build_lakes.py; absent in old data). */
   lakes?: LakeData[];
+  /** (audit) real ski-bus / bus stops and taxi stands from OSM (tools/augment_features.py; absent in old data) */
+  busStops?: { id: string; name: string; x: number; z: number; shelter: boolean }[];
+  taxiStands?: { id: string; x: number; z: number }[];
 }
 
 /** natural=water from OSM. The height model is flat at `level` over the water (winter ice surface). */

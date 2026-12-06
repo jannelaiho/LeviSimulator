@@ -239,7 +239,13 @@ export class Wheels {
       if (code === "KeyY" || code === "KeyI" || code === "Tab") {
         const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
         const tab = openTab(code, shift, null);
-        if (!this.one.open(tab, code) && tab === "emotes" && !this.o.getState().blackout) this.warn();
+        const s = this.o.getState();
+        // Y asks for an emote: where none can play (skis, a lift) it only says so and keeps the controls
+        if (tab === "emotes" && !this.canEmote(s)) {
+          if (!s.blackout) this.warn();
+          return true;
+        }
+        this.one.open(tab, code);
         return true;
       }
     }
@@ -622,6 +628,7 @@ export class Wheels {
 
   /** The one wheel from a touch button (it opens in place of the fan). False = it is off or can't open now. */
   touchOne(page: "equip" | "emote"): boolean {
+    if (page === "emote" && !this.canEmote(this.o.getState())) return false;
     return !!this.one && this.one.open(page === "emote" ? "emotes" : "gear", "");
   }
 

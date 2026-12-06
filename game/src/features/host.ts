@@ -170,25 +170,24 @@ export class FeatureHost {
   }
 
   private contextFor(id: string): AppContext {
-    const host = this;
     const opt = (o?: FrameHookOptions) => o?.after ?? [];
     return {
       ...this.core,
-      get: (name) => host.get(name),
-      maybe: (name) => host.maybe(name),
+      get: (name) => this.get(name),
+      maybe: (name) => this.maybe(name),
       provide: (name, value) => {
-        if (host.handles.has(name)) throw new Error(`"${name}" is published twice`);
-        host.handles.set(name, value);
-        host.log.push(`=${name}`);
-        host.mountReady();
+        if (this.handles.has(name)) throw new Error(`"${name}" is published twice`);
+        this.handles.set(name, value);
+        this.log.push(`=${name}`);
+        this.mountReady();
       },
-      onFrame: (phase, fn, o) => host.addHook(host.frameHooks, phase, { id, after: opt(o), fn }),
-      onTick: (phase, fn, o) => host.addHook(host.tickHooks, phase, { id, after: opt(o), fn }),
-      onPromptOverride: (fn) => void host.prompts.push(fn),
-      onPisteName: (fn) => void host.pistes.push(fn),
-      debug: (name, value) => void host.debugProps.push([name, value]),
-      debugGlobal: (name, value) => void host.debugGlobals.push([name, value]),
-      onDispose: (fn) => void host.disposers.push(fn),
+      onFrame: (phase, fn, o) => this.addHook(this.frameHooks, phase, { id, after: opt(o), fn }),
+      onTick: (phase, fn, o) => this.addHook(this.tickHooks, phase, { id, after: opt(o), fn }),
+      onPromptOverride: (fn) => void this.prompts.push(fn),
+      onPisteName: (fn) => void this.pistes.push(fn),
+      debug: (name, value) => void this.debugProps.push([name, value]),
+      debugGlobal: (name, value) => void this.debugGlobals.push([name, value]),
+      onDispose: (fn) => void this.disposers.push(fn),
     };
   }
 }

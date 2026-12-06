@@ -38,12 +38,19 @@ export function inWearBox(x: number, z: number, m = 0): boolean {
   return x > WEAR_X0 - m && x < WEAR_X0 + WEAR_SIZE + m && z > WEAR_Z0 - m && z < WEAR_Z0 + WEAR_SIZE + m;
 }
 
-/** Traffic of a road 0.06..1: its class, how far it is from the village (m), how many junctions it has and a stable per-road wobble. */
+/**
+ * Traffic of a road 0.06..1: its class, how far it is from the village (m), how many junctions it has and a
+ * stable per-road wobble. Outside the map the shader uses the class default (TRAFFIC_DEFAULT), which this
+ * approaches far from the village.
+ */
 export function roadTraffic(kind: string, villageDist: number, degree: number, id: string): number {
   const base = kind === "main" ? 0.8 : kind === "street" ? 0.48 : 0.2;
   const t = base * (1 - 0.45 * smoothstep(250, 900, villageDist)) + 0.04 * Math.min(degree, 5) + (hash01(id) - 0.5) * 0.14;
   return Math.min(1, Math.max(0.06, t));
 }
+
+/** Class default traffic where the map has no data: a two-junction road 1 km out. Keep in step with streets.ts FRAG. */
+export const TRAFFIC_DEFAULT = { main: 0.52, street: 0.34, service: 0.19 } as const;
 
 /** The first `len` metres of a polyline from its start (end = 0) or from its end (end = 1). */
 export function brakingLine(pts: readonly Pt[], end: 0 | 1, len = BRAKE_LEN): [number, number][] {

@@ -298,9 +298,14 @@ const FRAG = `
 float stWet = 0.0, stIce = 0.0, stBare = 0.0;
 if (uStreetBox.w > 0.5 && kind != 4) {
   vec2 suv = (wp - uStreetBox.xy) * uStreetBox.z;
-  vec4 sw = (suv.x > 0.0 && suv.x < 1.0 && suv.y > 0.0 && suv.y < 1.0) ? texture2D(uStreetWear, suv) : vec4(0.0);
+  // fade the map out over its last ~60 m so a road leaving it shows no step (half-drawn junctions included)
+  float edgeK = smoothstep(0.0, 0.04, min(min(suv.x, suv.y), min(1.0 - suv.x, 1.0 - suv.y)));
+  vec4 sw = edgeK > 0.0 ? texture2D(uStreetWear, suv) : vec4(0.0);
   float melt = uStreetWx.x, fresh = uStreetWx.y, iceA = uStreetWx.z, wetA = uStreetWx.w;
-  float tr = sw.a > 0.03 ? sw.a : (kind == 0 ? 0.5 : kind == 1 ? 0.28 : 0.14);
+  // class default where the map has no data: TRAFFIC_DEFAULT in streetWear.ts
+  float trD = kind == 0 ? 0.52 : kind == 1 ? 0.34 : 0.19;
+  float tr = mix(trD, sw.a > 0.03 ? sw.a : trD, edgeK);
+  sw.rgb *= edgeK;
   float glw = texture2D(uGlowMap, (wp + uHalf) / (2.0 * uHalf)).r;
   // the village (VILLAGE_X / VILLAGE_Z in streetWear.ts): sanded pavements and manholes stop at its edge
   float inV = 1.0 - smoothstep(500.0, 800.0, length(wp - vec2(-1450.0, -1800.0)));

@@ -3,6 +3,7 @@
 //   node tests/streets-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
 import {
   BRAKE_LEN,
+  TRAFFIC_DEFAULT,
   VILLAGE_X,
   VILLAGE_Z,
   WEAR_RES,
@@ -45,6 +46,13 @@ ok(
   new Set(wobble).size > 1 && wobble.every((t) => Math.abs(t - wobble[0]) <= 0.14) && hash01("r1") >= 0 && hash01("r1") < 1,
   "a small stable wobble per road id",
 );
+// far from the village the map meets the shader's class default, so a road leaving the map shows no step
+for (const k of ["main", "street", "service"]) {
+  let sum = 0;
+  for (let i = 0; i < 200; i++) sum += roadTraffic(k, 1000, 2, `id${i}`);
+  const avg = sum / 200;
+  ok(Math.abs(avg - TRAFFIC_DEFAULT[k]) < 0.06, `${k}: traffic at the map's edge (${avg.toFixed(2)}) ≈ class default (${TRAFFIC_DEFAULT[k]})`);
+}
 
 // ---- braking zone
 const pts = [

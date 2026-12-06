@@ -112,6 +112,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `sledhill-mp` | `sledhill-mp.mjs` | (sled) Two players on tubes: each sees the other's sled, they bump |
 | `clock` | `clock.mjs` | Shared world clock: same time of day, no time skips online, day rollover; offline skips |
 | `flow` | `flow.mjs` | New player, full graphics: title, character, intro plays, Space skips it, populated village |
+| `title-intro` | `title-intro.mjs` | Watch the intro from the title, full graphics: I starts it, Space skips it, back on the title with storage, sim state, clock and connection unchanged; a click replays it, a stretch plays unskipped and it ends by itself; then the same by tap on a phone in landscape |
 | `conga` | `conga.mjs` | Conga line for two clients: start, join, follow, leave, stop |
 | `climb` | `climb.mjs` | (climb) Climbing: vault a fence, leap + hang + pull up onto a parked car, stand on it, walk off, a tall wall only gets a slap; B sees A up on the car |
 | `jump` | `jump.mjs` | The charged jump, on foot and on skis: holding Space never jumps (2 s, 3 s, key repeat, through a landing), letting go jumps once; a tap is the plain hop, a 1 s and a 3 s hold reach the same cap; a blur or Help opened while held drops it |

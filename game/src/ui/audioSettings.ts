@@ -138,6 +138,8 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     audio.start();
     panel.classList.toggle("show");
     audio.play("click", null, { bus: "ui" });
+    // a focused speaker button keeps every key from the game (see above), and Space would toggle the panel again
+    btn.blur();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
   // Esc closes the panel before anything else takes it, as Help promises; capture runs ahead of the panel's own stopPropagation
@@ -147,6 +149,9 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
       if (e.code !== "Escape" || !shown()) return;
       e.stopImmediatePropagation();
       panel.classList.remove("show");
+      // a control left focused in the closed panel would go on taking the game's keys
+      const a = document.activeElement;
+      if (a instanceof HTMLElement && panel.contains(a)) a.blur();
     },
     true,
   );

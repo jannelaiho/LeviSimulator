@@ -21,7 +21,6 @@ import { clamp, pick, toast } from "./state";
 import { lakeAt } from "./iceField";
 import { MASS } from "./carPhysics";
 import { driveOf } from "./vehicle";
-import { SNOWCAR_ENABLED } from "../flags";
 
 const G = 9.81;
 /** same arcade brake multiplier as sim/vehicle.ts */
@@ -104,7 +103,6 @@ let cV: VehicleState | null = null,
   cT: CarTraits = CAR_TRAITS.saloon;
 /** Driving traits of a wheeled vehicle (snowmobiles / sleds / the groomer: null). */
 export function carTraits(v: { kind: VehicleKind; color: string; name: string }): CarTraits | null {
-  if (!SNOWCAR_ENABLED) return null;
   switch (v.kind) {
     case "taxi":
       return CAR_TRAITS.taxi;

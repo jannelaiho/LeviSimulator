@@ -22,7 +22,6 @@ import { CONE_VAN, SEARCH_R, VIEW_BASE, canSeeFrom, searchPoints } from "./polic
 import { MASS, obbContact, resolve, type Body } from "./carPhysics"; // (crash) rigid-body car collisions
 import { callTow, crashHit, crashPre, groundFollow, pushFlipped, tickCrash } from "./carCrash"; // (crash) rollovers, dents, tow
 import { CAR_IN, carTraits, onLakeIce, stepSnowCar } from "./snowCar";
-import { SNOWCAR_ENABLED } from "../flags";
 
 /** arcade brakes: multiplier on each spec's brake decel (stops from 50 km/h in ~2 s on a road) */
 const BRAKE_MUL = 2.2;
@@ -871,8 +870,8 @@ function driveVehicle(s: SimState, v: VehicleState, inp: SimInput, w: SimWorld, 
     POS.z = v.z;
     if (w.collide(POS, 9)) v.offD = 3;
   }
-  // (snowcar) frozen lakes: thin wind-swept snow over ice, no powder to plough (and no ditch to trip in)
-  const lakeIce = SNOWCAR_ENABLED && !onRoad && !onPiste && onLakeIce(w, v.x, v.z);
+  // frozen lakes: thin wind-swept snow over ice, no powder to plough (and no ditch to trip in)
+  const lakeIce = !onRoad && !onPiste && onLakeIce(w, v.x, v.z);
   if (lakeIce) v.offD = Math.min(v.offD, 8);
   // how deep the powder is: the ploughed verge (offD < 8 m) is fine, ~60 m into a field it's knee-deep
   const depth = !onRoad && !onPiste ? clamp((v.offD - 8) / 50, 0, 1) : 0;

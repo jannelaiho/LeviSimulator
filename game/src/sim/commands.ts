@@ -283,6 +283,7 @@ function teleport(s: SimState, cmd: { x: number; z: number; yaw?: number }, w: S
   p.y = w.heightAt(cmd.x, cmd.z);
   p.vx = p.vy = p.vz = 0;
   p.grounded = true;
+  p.trick = null; // set down on the ground: a trick begun in the air ends here, unscored
   if (cmd.yaw !== undefined) p.yaw = cmd.yaw;
 }
 

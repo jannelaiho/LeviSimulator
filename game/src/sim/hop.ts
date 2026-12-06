@@ -66,7 +66,8 @@ export function hopBlock(s: SimState): HopBlock | null {
   if (br?.eject) return "carried";
   if ((br?.downT ?? 0) > 0 || p.fall) return "down";
   if (br?.swing || br?.dodge) return "fight";
-  if (p.liftDrop || (p.mode !== "inside" && (!p.grounded || p.trick))) return "air";
+  // a trick lives only in the air: a leftover one on the ground (teleported mid-jump) is no reason to refuse
+  if (p.liftDrop || (p.mode !== "inside" && !p.grounded)) return "air";
   if (p.bench) return "seated";
   if (racing(s)) return "race";
   if (hopWait(s) > 0) return "cooldown";

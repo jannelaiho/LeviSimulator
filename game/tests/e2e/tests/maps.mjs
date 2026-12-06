@@ -178,7 +178,7 @@ try {
     !!standing,
     `standing on the ground before the map opens (${await page.evaluate(() => {
       const p = window.__levi.state.player;
-      return `${p.mode}, grounded ${p.grounded}, y ${p.y.toFixed(2)} over ${window.__levi.world.heightAt(p.x, p.z).toFixed(2)}, vy ${p.vy.toFixed(2)}`;
+      return `${p.mode}, grounded ${p.grounded}, trick ${!!p.trick}, lift drop ${!!p.liftDrop}, y ${p.y.toFixed(2)} over ${window.__levi.world.heightAt(p.x, p.z).toFixed(2)}, vy ${p.vy.toFixed(2)}`;
     })})`,
   );
   await page.keyboard.press("KeyM");

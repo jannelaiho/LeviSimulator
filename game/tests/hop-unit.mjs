@@ -98,7 +98,16 @@ ok(hopBlock(bust) === "wanted", "being cuffed and booked: refused");
 ok(hopBlock(st((s) => (s.player.fall = { t: 0.3 }))) === "down", "falling or sliding after a fall: refused");
 ok(hopBlock(st((s) => (s.player.liftDrop = { t: 0.2 }))) === "air", "dropping off a lift: refused (the landing would be skipped)");
 ok(hopBlock(st((s) => (s.player.grounded = false))) === "air", "in mid-air: refused");
-ok(hopBlock(st((s) => (s.player.trick = { t: 0.1 }))) === "air", "mid-trick: refused");
+ok(
+  hopBlock(
+    st((s) => {
+      s.player.grounded = false;
+      s.player.trick = { t: 0.1 };
+    }),
+  ) === "air",
+  "mid-trick: refused",
+);
+ok(hopBlock(st((s) => (s.player.trick = { t: 0.1 }))) === null, "a trick left over on the ground: allowed (it is not a jump in progress)");
 ok(
   hopBlock(
     st((s) => {
@@ -170,6 +179,15 @@ ok(Math.hypot(car.player.x - hotel.x, car.player.z - hotel.z) >= 3.2, "a car par
 const t = st();
 applyCommand(t, { type: "teleport", x: 5, z: 6 }, W);
 ok(t.player.x === 5 && t.cooldown.hop === undefined, "the debug teleport is untouched: no refusal, no recharge");
+const mid = st((q) => {
+  q.player.grounded = false;
+  q.player.trick = { flip: 1, spin: 0, fv: 0, sv: 0, armF: true, armR: true };
+});
+applyCommand(mid, { type: "teleport", x: 5, z: 6 }, W);
+ok(
+  mid.player.grounded && mid.player.trick === null && hopBlock(mid) === null,
+  "teleported mid-jump: set down with no trick left over, so a teleport is not refused as in the air",
+);
 ok(hopStart(st()) === true, "hopStart says go when nothing stops it");
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

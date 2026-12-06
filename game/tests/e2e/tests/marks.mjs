@@ -1,15 +1,15 @@
 // Interaction marks by the village square: walking up to the Rahaa ATM, the tours kiosk and the SkiBuddy hut shows a
 // quiet mark over each, the mark is gone wherever that thing's E prompt shows (at arm's length for the ATM, from
 // over 5 m for the hut), never more than a handful show, and all of them vanish while the phone is open and come
-// back when it closes. Needs a build with VITE_FLAGS=marks.
+// back when it closes. The marks are on in every build.
 import { chromium } from "playwright";
-import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, skipFlagOff, until, watchErrors } from "../lib.mjs";
+import { GPU_ARGS, boot, check, checkNoErrors, exception, finish, shot, until, watchErrors } from "../lib.mjs";
 
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const page = watchErrors(await browser.newPage({ viewport: { width: 1280, height: 720 } }));
   await boot(page);
-  if (!(await page.evaluate(() => !!window.__levi.marks))) await skipFlagOff(browser, "marks");
+  if (!(await page.evaluate(() => !!window.__levi.marks))) throw new Error("no interaction marks in this build (window.__levi.marks)");
   // short of cash, so the ATM is worth a full-strength mark
   await page.evaluate(() => {
     window.__levi.state.stats.money = 20;

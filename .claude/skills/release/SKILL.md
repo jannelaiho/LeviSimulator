@@ -26,8 +26,8 @@ git worktree remove <path> && git branch -D <branch>
 ```
 
 - CI must be green on the exact commit you push to `main`.
-- A pull request that changes code needs an independent review comment with **no blocking findings** for the
-  commit being merged (the `review` skill). A rebase that changed nothing but the base does not need a new
+- A pull request that changes code needs an independent review (a pull request review whose summary says
+  **no blocking findings**) for the commit being merged (the `review` skill). A rebase that changed nothing but the base does not need a new
   one; any other change after the review does. You do not review your own change.
 - If the push is rejected, `main` moved: rebase again and wait for CI again. Never force-push `main`.
 - Merging does not deploy. Only publishing a release does.

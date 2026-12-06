@@ -24,9 +24,11 @@ export function climbToWire(p: PlayerState): number {
   if (!a && !on) return 0;
   let v = CLIMB_TAG | (on ? 1 << 16 : 0);
   if (a) {
-    const u = a.k === CA.hang ? 0 : Math.max(0, Math.min(63, Math.round(Math.min(1, a.t / a.dur) * 63)));
+    const u = a.k === CA.hang || a.k === CA.ladder ? 0 : Math.max(0, Math.min(63, Math.round(Math.min(1, a.t / a.dur) * 63)));
     const rel = Math.max(0, Math.min(127, Math.round((a.ey - p.y) * 10)));
-    v |= (a.k + 1) | (u << 3) | (rel << 9) | (a.fail ? 1 << 17 : 0);
+    // the act kind has three bits on the wire and the ladder would need a fourth: others see a ladder as a hang
+    const k = a.k === CA.ladder ? CA.hang : a.k;
+    v |= (k + 1) | (u << 3) | (rel << 9) | (a.fail ? 1 << 17 : 0);
   }
   return v;
 }
@@ -157,6 +159,25 @@ export function climbPose(t: Pose, k: number, u: number, rel: number, time: numb
       t.kneeL = t.kneeR = 0.35;
       t.expr = 2;
       return 30;
+    }
+    case CA.ladder: {
+      // hand over hand, the opposite foot stepping up a rung with each hand
+      const c = Math.sin(time * 7);
+      t.crouch = 0;
+      t.torsoPitch = 0.06;
+      t.headPitch = -0.3;
+      t.shL = 2.35 + 0.35 * c;
+      t.shR = 2.35 - 0.35 * c;
+      t.elbowL = 0.55 - 0.3 * c;
+      t.elbowR = 0.55 + 0.3 * c;
+      t.armOutL = t.armOutR = 0.15;
+      t.hipL = 0.6 - 0.45 * c;
+      t.hipR = 0.6 + 0.45 * c;
+      t.kneeL = 0.8 - 0.6 * c;
+      t.kneeR = 0.8 + 0.6 * c;
+      t.footPitch = 0;
+      t.expr = drunk > 0.4 ? 2 : 1;
+      return 20;
     }
     case CA.slip: {
       // boots go: arms windmill, falling backwards off the edge

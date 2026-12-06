@@ -128,6 +128,7 @@ cd tests/e2e && E2E_BASE=http://127.0.0.1:8787 node tests/feed.mjs
 | `shotski` | `shotski.mjs` | Shot ski outdoors and at the bar (the Party group of the bar's wheel), full graphics |
 | `choicewheel` | `choicewheel.mjs` | The choice wheel by key and by touch: a tap of E opens a quest giver, her pitch on the prompt line, Accept / Not now, Esc and the hub go back, a blocked Accept is answered on the prompt line, S + E commits, E with nothing highlighted leaves, the touch buttons step aside; a bar's counter: the wheel of groups (prices on the group slots), a kossu bought by number key and by tap and the same again with the wheel open, greyed out when the money runs short, Esc / the hub back, × leaves |
 | `feed` | `feed.mjs` | Frostagram: post, live pill, like, rate limit, report, offline, delete |
+| `feedtags` | `feedtags.mjs` | Frostagram tags and post banners, three players: a muted author rings nothing, your own post nothing, a line waits while the phone is open; tagging a room-mate with a number key, the tagged player's line names the author and goes before (and drops) the plain line, the others get the plain line, O opens the post with its tag; a second post at once is quiet; a row stored without tags loads. Runs alone after the pool. SKIP unless `frostatag` is on (`VITE_FLAGS=frostatag`). Unit checks: `node tests/feedtags-unit.mjs` |
 | `ios` | `ios.mjs` | WebKit + iPhone 13 profile: boots, renders on the phone budget, no errors |
 | `clock2` | `clock-happenings.mjs` | Shared happenings and weather for clients on different trip days |
 | `celeb` | `celeb-arrive.mjs` | A celebrity sighting that starts in full view, offline: the crowd walks in from out of sight (nobody pops up), the selfie is offered only at a drawn celebrity within 6 m, the marker follows the drawn celebrity. Unit checks for the route: `node tests/barwalk-unit.mjs` |
@@ -174,7 +175,7 @@ that shows up as flaky more than once is a bug in the test or the game: fix it, 
 ## How it works
 
 - `run.sh` runs the job list through a pool of workers (`xargs -P`), longest tests first, then the serial jobs
-  (`SERIAL` in run.sh: tests that are not reliable with other tests running, none today) one at a time, then gives the
+  (`SERIAL` in run.sh: tests that must not overlap others: `feedtags`, which posts to the shared feed) one at a time, then gives the
   verdict: a test passed only if it exited 0, printed no line starting with `FAIL`, at least one `PASS` line, and
   ended with `ALL OK`. One that exited 0 after `SKIP <reason>` is skipped; anything else (a non-zero exit, or exit 0
   with no verdict) failed.

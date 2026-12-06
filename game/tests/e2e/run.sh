@@ -91,10 +91,12 @@ things         low  things.mjs
 skirob         low  skirob.mjs
 wheels         low  wheels.mjs
 JOBS
-# serial jobs: one at a time AFTER the pool, with nothing else running (none today). music used to be one: under load
+# serial jobs: one at a time AFTER the pool, with nothing else running. music used to be one: under load
 # B's conga join failed and every check after it. The causes were an après-ski crowd member beating "Join the conga"
 # for E and A's line ending by itself after 12 s standing still before B got there (both fixed), not the load itself.
+# feedtags posts to the one global Frostagram feed, which allows one post per 10 s per IP: it must not overlap feed.
 grep -E "^(${ONLY:-.*})(-[a-z0-9]+)* " > "$SERIAL" <<'SERIAL'
+feedtags       low  feedtags.mjs
 SERIAL
 cat "$JOBS" "$SERIAL" > "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi

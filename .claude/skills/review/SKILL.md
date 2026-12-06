@@ -51,9 +51,23 @@ Not a plain comment, and not several reviews.
 Each finding is an inline comment on the line (or range) where the problem is, on the changed side of the diff:
 
 - Start with **Blocking:** or **Non-blocking:**.
-- Then, in two to four sentences: what is wrong, the input or situation that triggers it, and what happens. Add
-  a suggested fix only if it is short.
+- Then say it in **one or two sentences, about 40 words at most**: what is wrong and the situation that
+  triggers it. The reader is looking at the code, so do not describe the code back to them, do not explain
+  how you found it, and do not list what you ruled out.
+- A fix is optional and one line. If it is a small change to the commented lines, give it as a GitHub
+  suggestion block so it can be applied with a click.
 - One finding per comment. Do not repeat it in the summary.
+
+Too long:
+
+> **Non-blocking:** The receiver's range is fixed at both radii plus 2.5 m, but the sender is drawn late by
+> its render delay, which can be anywhere from 110 to 700 ms, so a fast sender is shown too far back. At
+> 12 m/s with a 250 ms delay that is about 3.9 m, so a real bump is silently refused. I suggest adding…
+
+Right:
+
+> **Non-blocking:** A fast sender is drawn up to ~4 m behind its real position, outside this fixed range,
+> so a real bump at speed is refused. Add speed × render delay to the margin.
 
 A finding that has no line (a missing server check, a missing test, a claim in the description that the diff
 does not support) goes in the summary instead, as one bullet. If the line you need is not part of the diff,

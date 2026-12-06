@@ -40,7 +40,7 @@ import { SinkSmoother, skiSinkAt, snowSinkAt, snowSoftness } from "../fx/snowDep
 import { benchPose } from "../player/sit"; // (sit)
 import { remoteFightPose } from "../combat/remotePose"; // (fight2)
 import { seatHeightAt } from "../world/seats"; // (sit)
-import { climbFromWire, remoteClimbPose } from "../player/climbPose"; // (climb)
+import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose"; // (climb)
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -398,6 +398,10 @@ export class RemotePlayer {
   private xcAnim: XcAnim | null = null; // (xc) cross-country pose blend + free-running stroke phase
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
   readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
+  /** the climb act they are drawn in (CA; a hang on a wall ladder is drawn as the ladder climb), -1 = none */
+  get climbKind(): number {
+    return remoteClimbKind(this.id);
+  }
   /** (guns, src/player/guns.ts) shouldered until this performance.now()/1000 (set when they fire); aim pitch (rad) */
   aimUntil = 0;
   aimPitch = 0;
@@ -755,7 +759,7 @@ export class RemotePlayer {
     if (mounted != null) rate = mounted;
     if (mode === "walk" && s.veh === 0 && !s.interior && !(flags & F.down)) {
       // (climb) vault / hang / pull-up (src/player/climbPose.ts)
-      const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk);
+      const cr = remoteClimbPose(this.id, s.vcol, tp, time, dt, drunk, world, s.x, y, s.z);
       if (cr != null) rate = cr;
     }
     if (s.veh === 0 && !s.interior && (mode === "ski" || mode === "walk")) {

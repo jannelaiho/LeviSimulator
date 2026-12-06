@@ -68,6 +68,8 @@ const REACH = 1.5;
 /** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
+/** what a log can go on */
+const FIRE_KINDS: HeatSource["kind"][] = ["basket", "firepit", "laavu", "kota", "grill"];
 const hh = (m: number) =>
   `${String(Math.floor((((m % 1440) + 1440) % 1440) / 60)).padStart(2, "0")}:${String(Math.floor(((m % 60) + 60) % 60)).padStart(2, "0")}`;
 
@@ -612,7 +614,7 @@ export class ThingsGlue {
 
   private fireNear(s: SimState): HeatSource | null {
     const p = s.player;
-    const h = heatNear(p.x, p.z, 3.2, ["basket", "firepit", "laavu", "kota", "grill"]);
+    const h = heatNear(p.x, p.z, 3.2, FIRE_KINDS);
     return h;
   }
 

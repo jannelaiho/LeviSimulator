@@ -149,10 +149,7 @@ export class BarGames {
   readonly arm: ArmWrestle;
   private last: SimState | null = null;
 
-  constructor(
-    private ctx: BarCtx,
-    parent: HTMLElement,
-  ) {
+  constructor(ctx: BarCtx, parent: HTMLElement) {
     this.ui = new BarUi(parent);
     this.darts = new DartsGame(ctx, this.ui);
     this.arm = new ArmWrestle(ctx, this.ui);

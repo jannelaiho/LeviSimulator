@@ -111,7 +111,6 @@ export class SeasonWx {
   private sunT = 0;
   private elfNear: { key: string; x: number; z: number } | null = null;
   private time = 0;
-  private s: SimState | null = null;
   readonly t = { fwMs: 0, fxMs: 0 };
 
   constructor(private o: SeasonDeps) {
@@ -568,7 +567,6 @@ export class SeasonWx {
   // ------------------------------------------------------------------ per frame
   update(dt: number, s: SimState, camera: THREE.Camera, viewportH: number, paused: boolean): void {
     const t0 = performance.now();
-    this.s = s;
     this.time += dt;
     this.camPos.copy(camera.position);
     const sea = season();

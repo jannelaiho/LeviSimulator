@@ -171,7 +171,7 @@ export class Nature {
 
   constructor(
     private hf: Heightfield,
-    private f: WorldFeatures,
+    f: WorldFeatures,
     private q: WorldQueries,
     forest: Forest,
     glowU: GlowUniforms,

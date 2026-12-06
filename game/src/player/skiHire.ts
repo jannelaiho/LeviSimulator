@@ -268,7 +268,6 @@ export class SkiHire {
   private clerkLooks: Look[] = [];
   private clerkPose: Pose = newPose();
   private remotes = new Map<number, RemoteCourier>();
-  private rng = new Rng(4711);
   private lastHutLine = 0;
 
   constructor(private o: SkiHireOptions) {

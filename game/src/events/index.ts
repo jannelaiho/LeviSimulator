@@ -138,7 +138,6 @@ export class EventSystem {
   private ui: EventsUi;
   private camPos = new THREE.Vector3();
   private time = 0;
-  private sayT = 0;
   private targetIdx = -1; // -1 = auto (nearest)
   private targets: ArrowTarget[] = [];
   private pings: Ping[] = [];

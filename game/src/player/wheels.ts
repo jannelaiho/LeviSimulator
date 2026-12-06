@@ -98,7 +98,6 @@ export class Wheels {
   private shown: WheelSlot[] = [];
   /** (wheelkeys) "equip:skis" → label of what was last used from that group */
   private lastIn = new Map<string, string>();
-  private equip: EquipSlot[] = [];
   private refreshT = 0;
   /** the local player's emote */
   private cur: { id: number; t0: number } | null = null;
@@ -215,7 +214,7 @@ export class Wheels {
     } else {
       const m = s.player.mode;
       if (!s.interior && m !== "walk" && m !== "ski" && m !== "lift") return;
-      this.equip = this.entries = this.equipSlots(s);
+      this.entries = this.equipSlots(s);
       this.refreshT = 0;
     }
     this.open = { w: which, key, nodes: this.layout(which, this.entries), grp: null, held: true };
@@ -444,7 +443,7 @@ export class Wheels {
         else {
           // (wheelkeys) refresh the ring shown; a group that went away (or the wheel back to flat) → the top ring
           const op = this.open;
-          this.equip = this.entries = this.equipSlots(s);
+          this.entries = this.equipSlots(s);
           const nodes = this.layout("equip", this.entries);
           const regroup = !op.nodes !== !nodes || (op.nodes?.length ?? 0) !== (nodes?.length ?? 0) || (op.grp !== null && !this.groupNode(nodes, op.grp));
           op.nodes = nodes;

@@ -160,7 +160,6 @@ export class VenueWindows {
   private cutN = { value: 0 };
   private roomMat: THREE.MeshBasicMaterial;
   private glassMat: THREE.MeshBasicMaterial;
-  private night = 1;
   private remotePoses = new Map<number, { pose: Pose; phase: number }>();
   private frustum = new THREE.Frustum();
   private pv = new THREE.Matrix4();
@@ -460,7 +459,6 @@ void main() {
   }
 
   setNight(n: number): void {
-    this.night = n;
     // rooms read darker than the snow by day, warm and bright at night
     this.roomMat.color.setScalar(0.5 + 0.85 * n);
     this.glassMat.opacity = 0.32 - 0.2 * n;

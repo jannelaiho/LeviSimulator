@@ -415,7 +415,6 @@ export class ForestLife {
   sceneT = 0;
   nextScene: number;
   private shotT = 60;
-  private ambT = 8;
   /** (forest v2) the player's zone (re-checked twice a second) and the built-up / lake-shore grids */
   private zone: Zone = "none";
   /** (hunt) hit bodies by animal pool slot */

@@ -236,7 +236,6 @@ export class CongaGlue {
   private tvz = 0;
   private lastTX = NaN;
   private lastTZ = 0;
-  private tSpeed = 0;
   private dt = 0;
   // rhythm
   private combo = 0;
@@ -492,7 +491,6 @@ export class CongaGlue {
       return;
     }
     const tv = Math.hypot(this.tvx, this.tvz);
-    this.tSpeed = tv;
     const base = s.interior ? 2.4 : 3.0;
     const want = Math.min(3.3, dist > 0.06 ? tv + dist * 2.6 : 0);
     inp.run = false;

@@ -96,7 +96,6 @@ const PROPS: Knockable[] = [];
 
 export class BrawlGlue {
   private seq = -1;
-  private wasDown = false;
   /** set once multiplayer is up: swings can land on other players */
   net: Net | null = null;
   /** weapons / blood (src/player/crime.ts) */
@@ -875,8 +874,6 @@ export class BrawlGlue {
         });
       }
     }
-    const down = b.downT > 0;
-    this.wasDown = down;
 
     // the poliisi: driven by the wanted level (src/sim/wanted.ts, src/player/police.ts)
   }

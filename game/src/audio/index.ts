@@ -240,9 +240,6 @@ export class GameAudio {
   private toastObs: MutationObserver | null = null;
   private toastPending: number[] = [];
   private lastUiSound = 0;
-  private lastX = 0;
-  private lastZ = 0;
-  private lastY = 0;
   /** last update cost (ms), for profiling */
   updateMs = 0;
 
@@ -789,9 +786,6 @@ export class GameAudio {
     }
 
     this.lastMode = mode;
-    this.lastX = p.x;
-    this.lastZ = p.z;
-    this.lastY = p.y;
     this.updateMs = performance.now() - t0;
   }
 

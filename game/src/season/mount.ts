@@ -16,6 +16,7 @@
  * Everything is derived from the shared world clock + the real date, so every player in a room sees the same.
  */
 import * as THREE from "three";
+import { cueHand } from "../hands/cue";
 import type { SimState } from "../sim/types";
 import type { World } from "../types";
 import { Actors, type Actor } from "../events/actors";
@@ -464,6 +465,7 @@ export class SeasonWx {
     r.seasonGifts = [...(r.seasonGifts ?? []).slice(-20), e.key];
     if (s.stats.intox > 45) {
       s.events.push({ text: "The tonttu checks a list, then your breath, then hands you a lump of coal. \"Joulupukki sees the bar tab.\"", kind: "bad" });
+      cueHand({ kind: "take", item: "coal", at: e, pocket: true });
       this.o.achieve?.(s, "coal");
       return;
     }
@@ -477,6 +479,7 @@ export class SeasonWx {
     const g = gifts[Math.floor(hash01(e.key.length * 31 + Math.floor(this.time), 2) * gifts.length)];
     s.stats.fun += g[1];
     s.stats.money += g[2];
+    cueHand({ kind: "take", item: g[2] ? "eur" : "gift", at: e, pocket: true });
     s.events.push({ text: `🎁 ${g[0]}`, kind: "good" });
     audio.play("jingle", null, { bus: "ui" });
   }

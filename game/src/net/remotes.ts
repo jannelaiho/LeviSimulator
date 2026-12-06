@@ -6,7 +6,8 @@
 import * as THREE from "three";
 import { bankSupport, skiBankSupport } from "../sim/snowBank"; // (banks)
 import type { World } from "../types";
-import { CharacterBatch, newPose, type Look, type Pose } from "../npc/rig";
+import { CharacterBatch, newPose, type HandPose, type Look, type Pose } from "../npc/rig";
+import type { GateIn } from "../hands/timing";
 import { buttPose, crashPose, drunkOverlay, gaitAir, gaitReset, gaitTrack, jumpPose, idlePose, locoPose, locoWeight, newGait, seatedPose, skiPose, skisOnShoulder } from "../npc/anim"; // (gait) shared Gait driver
 import { F, MODES, rideDriver, rideSeat, ROOM_CAP, VEHICLES, wireToYaw, type WireLook, type WireState } from "./protocol";
 import { xcFromWire } from "./protocol"; // (xc)
@@ -231,6 +232,22 @@ function makeTag(nick: string, jacket: THREE.Color): { sprite: THREE.Sprite; red
 // ---------------------------------------------------------------- one remote player
 /** (throw) pose overlay for a remote player who just threw what they carried (src/player/throwables.ts sets it) */
 export const remoteToss: { pose: ((id: number, p: Pose) => number | null) | null } = { pose: null };
+/** What a remote player is doing, for its hand actions (one object, refilled per player per frame). */
+export interface RemoteHandGate extends GateIn {
+  yaw: number;
+  /** the whole body may turn to face someone (standing still on foot) */
+  turn: boolean;
+  /** an improvised weapon / gun in the right hand: the left hand does it */
+  armed: boolean;
+  /** carrying a drink (in the right hand) */
+  cup: boolean;
+}
+/**
+ * Hand actions of a remote player (src/hands): handing over, eating, drinking. Returns the smoothing rate, or null
+ * when its hands are free.
+ */
+export const remoteHands: { pose: ((id: number, p: Pose, g: RemoteHandGate) => number | null) | null } = { pose: null };
+const HAND_GATE: RemoteHandGate = { mode: "", speed: 0, grounded: true, fighting: false, down: false, busy: false, yaw: 0, turn: false, armed: false, cup: false };
 
 export class RemotePlayer {
   look: Look;
@@ -628,6 +645,7 @@ export class RemotePlayer {
       this.fallKey = "";
       this.lastYaw = s.yaw;
     }
+    let fightOn = false;
     if (fallen) {
       /* posed above */
     } else if (mode === "walk" || mode === "ski") {
@@ -644,12 +662,31 @@ export class RemotePlayer {
       }
       const fr = remoteFightPose(this.id, flags, tp, time); // (fight2) the real move (kicks, the 1-2-3, guard) over the generic one
       if (fr != null) rate = fr;
+      fightOn = fr != null || sw !== 0;
       if (this.held.at >= 0 && this.held.at < THROW_TOTAL) {
         throwPose(tp, this.held.at);
         rate = 24;
       }
       const tr = remoteToss.pose?.(this.id, tp); // (throw) they just threw something (src/player/throwables.ts)
       if (tr != null) rate = tr;
+    }
+    const tph = tp as HandPose;
+    tph.held = 0;
+    tph.heldTilt = 0;
+    if (remoteHands.pose) {
+      const g = HAND_GATE;
+      g.mode = mode;
+      g.speed = s.speed;
+      g.grounded = grounded || mode === "lift";
+      g.down = fallen;
+      g.fighting = fightOn;
+      g.busy = mounted != null || (this.held.at >= 0 && this.held.at < THROW_TOTAL) || (mode === "walk" && climbFromWire(s.vcol) != null) || (mode === "walk" && (flags >>> 20 & 15) !== 0);
+      g.yaw = s.yaw;
+      g.turn = mode === "walk" && s.speed < 0.4 && !(flags & F.seated);
+      g.armed = armed;
+      g.cup = (flags & F.cup) !== 0;
+      const hr = remoteHands.pose(this.id, tp, g);
+      if (hr != null) rate = Math.max(rate, hr);
     }
 
     const cur = this.pose as unknown as Record<string, number>;
@@ -663,6 +700,10 @@ export class RemotePlayer {
     this.pose.cup = tp.cup;
     this.pose.expr = tp.expr;
     this.pose.xc = tp.xc; // (xc)
+    const ph = this.pose as HandPose;
+    ph.held = tph.held;
+    ph.heldL = tph.heldL;
+    ph.heldTilt = tph.heldTilt;
 
     // ---- props
     if (seated && !gondola && !this.chair) this.group.add((this.chair = chairProp()));

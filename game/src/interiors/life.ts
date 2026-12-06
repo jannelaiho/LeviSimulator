@@ -6,6 +6,7 @@
 import { wx } from "../weather/state"; // (wx) (season)
 import * as THREE from "three";
 import { CharacterBatch, HIP_H, newPose, type Look, type Pose } from "../npc/rig";
+import { clearHeld } from "../hands/pose";
 import { drunkOverlay, idlePose, seatedPose, walkPose, crashPose, stridePhase } from "../npc/anim"; // (crowd) stridePhase
 import { bareLook, makeLook, playerLook } from "../npc/look";
 import { shirtLook } from "../npc/shirt"; // (coat)
@@ -24,19 +25,6 @@ function clubOccupancy(c: ClubConcept, hour: number, o: number): number {
 }
 
 /** How busy a place is (0..1) by kind and game hour. Après 15-18, night 22-03. */
-/** (venues) eating: left hand holds the plate / bun, right hand brings bites up three times, head dips to meet them */
-export function eatOverlay(p: Pose, at: number): void {
-  const k = Math.min(1, at * 3) * Math.min(1, Math.max(0, (3 - at) * 3));
-  const bite = Math.min(1, 1.4 * Math.max(0, Math.sin(at * Math.PI * 1.1))) * k;
-  p.shL = 0.55 * k + p.shL * (1 - k);
-  p.elbowL = 1.3 * k + p.elbowL * (1 - k);
-  p.shR = (0.6 + bite * 1.0) * k + p.shR * (1 - k);
-  p.elbowR = (1.4 + bite * 0.95) * k + p.elbowR * (1 - k);
-  p.armOutR = 0.12 * k + p.armOutR * (1 - k);
-  p.headPitch = p.headPitch + bite * 0.25;
-  p.cup = false;
-}
-
 /** (venues) pizza / grill / kiosk: lunch, dinner, and packed after the bars close */
 function lateNight(hour: number): number {
   const h = ((hour % 24) + 24) % 24;
@@ -450,6 +438,11 @@ export class InteriorLife {
   pPlungeAt: { x: number; z: number } | null = null;
   /** extra layer on the player's pose when standing / walking (emotes: src/player/wheels.ts) */
   pOverlay: ((p: Pose) => void) | null = null;
+  /**
+   * hand actions on the player's pose (src/hands: handing over, eating, drinking), standing, walking or seated;
+   * gets the body yaw and whether the whole body may turn
+   */
+  pHand: ((p: Pose, yaw: number, turn: boolean) => void) | null = null;
   /** held-weapon arm pose when standing / walking (src/player/crime.ts), applied under the emote layer */
   pHold: ((p: Pose) => void) | null = null;
   /** (bargames) minigame layer on the player's pose + drawn position (last word, darts / arm wrestling) */
@@ -1009,18 +1002,12 @@ export class InteriorLife {
       }
     } else {
       idlePose(p, t, hasCup ? 1 : drunk > 0.4 ? 3 : 0, 1.3);
-      if (anim === "drink") {
-        const s = Math.sin(Math.min(Math.PI, at * 1.6));
-        p.cup = true;
-        p.shR = 0.4 + s * 1.0;
-        p.elbowR = 1.5 + s * 0.8;
-        p.headPitch = -s * 0.4;
-      }
     }
-    if (anim === "eat" && speed <= 0.25) eatOverlay(p, at); // (venues)
     if (anim !== "sleep" && seatType !== "bed") drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, t, 0.7);
     if (this.pHold && seatY === null && !anim) this.pHold(p);
     if (this.pOverlay && seatY === null && !anim) this.pOverlay(p);
+    clearHeld(p);
+    if (this.pHand && (!anim || anim === "loyly")) this.pHand(p, ryaw, seatY === null && speed <= 0.25);
     if (this.pGame) {
       // (bargames)
       const d = this.gd;
@@ -1041,7 +1028,8 @@ export class InteriorLife {
     const tgt = p as unknown as Record<string, number | boolean>;
     for (const k of Object.keys(tgt)) {
       const v = tgt[k];
-      if (typeof v === "number") cur[k] = snap ? v : (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
+      // held = which thing is in the hand (a code, not a quantity): never blended
+      if (typeof v === "number" && k !== "held") cur[k] = snap ? v : (cur[k] as number) + (v - (cur[k] as number)) * 0.35;
       else cur[k] = v;
     }
     this.pDrawn.x = rx;

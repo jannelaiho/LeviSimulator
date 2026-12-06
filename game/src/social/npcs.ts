@@ -34,6 +34,7 @@ import {
   pickR, rapportAfter, smallTalk, wayLine, type InviteKind,
 } from "./rules";
 import { isAlcohol, takeFrom } from "./give";
+import { cueHand } from "../hands/cue";
 import { drinkName } from "../sim";
 
 export interface NpcSocialDeps {
@@ -270,6 +271,7 @@ export class NpcSocial {
     if (role === "police") return this.say(b, GIVE_DRINK.police), false;
     if (STAFF.has(role) && isAlcohol(h.item)) return this.say(b, GIVE_DRINK.staff), false;
     if (!takeFrom(s, { kind: "drink", item: h.item, n: 1 })) return false;
+    cueHand({ kind: "give", item: h.item, body: b, carried: true });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "drink"));
     s.stats.fun += 2;
     this.say(b, pickR(GIVE_DRINK.ok, this.rng()));
@@ -284,6 +286,7 @@ export class NpcSocial {
     // some people just don't smoke (deterministic per person)
     if (hashBody(b) < 0.3) return this.say(b, pickR(GIVE_CIG.quit, this.rng())), false;
     this.d.commands.push({ type: "carry", cmd: { a: "giveCig" } }); // (bum) sim/bum.ts: one fewer, the smoking-area friendship
+    cueHand({ kind: "give", item: "cig", body: b });
     this.rapport.set(b, rapportAfter(this.rapport.get(b) ?? 0, "cig"));
     this.say(b, pickR(GIVE_CIG.ok, this.rng()));
     return true;

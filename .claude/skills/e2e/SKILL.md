@@ -24,9 +24,9 @@ set: `sanity`, `ios`, `touch`, `feed`, `social`), `FULL` or `NONE`. Run exactly 
 - **A release candidate (T2):** its `ONLY=` value against the last release tag, then the live sanity check
   after the deploy (the `release` skill).
 - **Full suite (T3):** when it prints `FULL` (the harness, the sim step or the world pipeline changed), and at
-  most once a day otherwise: with the first release of the day. Shared files such as `main.ts` or
-  `net/protocol.ts` get the smoke set, and turning on a flag gets that feature's tests; neither needs the full
-  suite.
+  most once a day otherwise: with the first release of the day. None of these needs the full suite: shared
+  files such as `main.ts` or `net/protocol.ts` get the smoke set plus a few fixed tests, a new job in `run.sh`
+  gets that job, and turning on a flag gets that feature's tests.
 - **After a rebase:** run again only if the rebase brought in changes to the same area.
 - **Reviewers** do not run e2e tests.
 

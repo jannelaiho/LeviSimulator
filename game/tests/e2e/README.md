@@ -13,8 +13,8 @@ Each stage runs its tier once (the tiers are in `CLAUDE.md`, "Checks before you 
 
 - **Before a pull request:** the affected tests plus the smoke set.
 - **A release:** the affected tests since the last release tag plus the smoke set, then the live sanity check.
-- **The full suite:** at most once a day, with the first release of the day, or when the harness (`run.sh`,
-  `gate.sh`, `lib.mjs`, `preload.mjs`), the sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world
+- **The full suite:** at most once a day, with the first release of the day, or when the harness (`run.sh` beyond its
+  job lists, `gate.sh`, `lib.mjs`, `preload.mjs`), the sim step (`src/sim/index.ts`, `src/sim/state.ts`) or the world
   pipeline (`tools/`, `public/world/`, the world loader) changed. Turning on a flag runs that feature's tests.
 
 `npm run test:affected [base]` picks them. It compares `<base>...HEAD` (default `origin/main`; give the last
@@ -27,8 +27,10 @@ ends with one of:
 
 The map is [covers.json](covers.json): each test's job name, its script and the files it covers (a path ending
 in `/` covers the folder). The shared files (`main.ts`, `net/index.ts`, `net/protocol.ts`, `sim/types.ts`,
-`ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set only, a flag turned on in `src/flags.ts` gets
-the tests listed for it, and a changed test script or helper gets the tests that use it. A file the map does not
+`ui/screens.ts`, `worker/room.ts` and a few more) get the smoke set plus the few tests listed for each (`flow`
+for `main.ts`; `pvp` and `sledhill-mp` for the network and the room), a flag turned on in `src/flags.ts` gets the
+tests listed for it, and a changed test script or helper gets the tests that use it. A change to `run.sh` that
+only adds or removes job lines gets the jobs it adds; any other change to it means the full suite. A file the map does not
 know is listed with the smoke set: add it to the test that covers it. `node tests/covers-unit.mjs` (part of
 `npm run test:unit`) fails when a test has no entry, a mapped path is gone or a job name differs from `run.sh`.
 

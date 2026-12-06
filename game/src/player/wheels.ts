@@ -73,7 +73,19 @@ export interface EquipSlot extends WheelSlot {
   id?: string;
   /** (wheelkeys) which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
   group?: string;
+  /** which inventory entry the slot is about, for dropping it (src/drops/sim.ts DropWhat) */
+  what?: string;
 }
+
+/** Dropping the highlighted slot's thing (src/drops): G on the wheel, a long touch on a fan slot. */
+export interface WheelDrop {
+  /** the hint for that entry ("drop it", or why not), null = no drop route */
+  label(s: SimState, what: string): string | null;
+  run(what: string): void;
+}
+
+/** the key that drops the highlighted thing while the equipment wheel is open */
+export const DROP_KEY = "KeyG";
 
 // (wheelkeys) groups of a wheel with more than ten entries (src/ui/wheelKeys.ts); the last is where the rest go
 const EQUIP_GROUPS: WheelGroup[] = [
@@ -109,6 +121,8 @@ export class Wheels {
   private equipW: RadialWheel;
   /** (loot) extra equipment-wheel slots after the fixed ones (src/loot: the things in your pockets); called on open / refresh */
   readonly equipExtras: ((s: SimState) => EquipSlot[])[] = [];
+  /** set by src/drops when DROPS_ENABLED */
+  drop: WheelDrop | null = null;
   /** which wheel is open and the key that opened it (release = choose)
    *  (wheelkeys) nodes = the group ring (null = flat), grp = the group shown (null = the top ring), held = the key is still down */
   private open: { w: "emote" | "equip"; key: string; nodes: WheelNode[] | null; grp: string | null; held: boolean } | null = null;
@@ -252,7 +266,8 @@ export class Wheels {
     const w = this.wheel();
     if (w) {
       const op = this.open!;
-      if ((code === "Escape" || code === "Backspace") && op.grp)
+      if (code === DROP_KEY && op.w === "equip" && this.drop) this.dropHighlighted();
+      else if ((code === "Escape" || code === "Backspace") && op.grp)
         this.back(); // (wheelkeys) a group: back to the groups
       else if (code === "Escape") this.close(false);
       else if (w.digit(code) >= 0)
@@ -431,6 +446,23 @@ export class Wheels {
     if (i === undefined) return false;
     this.finish(i);
     return true;
+  }
+
+  /** G with the equipment wheel open: drop the highlighted entry's thing (a group or a slot without one: nothing). */
+  private dropHighlighted(): void {
+    const op = this.open!;
+    const w = this.wheel()!;
+    const sel = w.selected;
+    if (sel < 0 || !this.drop) return;
+    const g = this.groupNode(op.nodes, op.grp);
+    const n = !op.nodes || g ? null : op.nodes[sel];
+    const i = !op.nodes ? sel : g ? (g.items[sel] ?? -1) : n?.kind === "item" ? n.item : -1;
+    const what = this.entries[i]?.what;
+    if (!what || !this.drop.label(this.o.getState(), what)) return;
+    this.open = null;
+    w.close();
+    this.o.controls.enabled = true;
+    this.drop.run(what);
   }
 
   /** Close the wheel and use entry i (of this.entries), remembering it for its group. */
@@ -647,6 +679,22 @@ export class Wheels {
     return this.one?.slotPoint(i) ?? null;
   }
 
+  /** A long touch on slot i of a touch fan page: drop its thing. True = dropped. */
+  touchDrop(which: "equip" | "emote", i: number): boolean {
+    const pg = this.touchPg[which];
+    if (which !== "equip" || !this.drop) return false;
+    const g = this.groupNode(pg.nodes, pg.grp);
+    if (g) i = i === 0 ? -1 : (g.items[i - 1] ?? -1);
+    else if (pg.nodes) {
+      const n = pg.nodes[i];
+      i = n?.kind === "item" ? n.item : -1;
+    }
+    const what = pg.entries[i]?.what;
+    if (!what || !this.drop.label(this.o.getState(), what)) return false;
+    this.drop.run(what);
+    return true;
+  }
+
   /** What the touch HANDS button shows. */
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none" {
     const s = this.o.getState();
@@ -731,6 +779,7 @@ export class Wheels {
             sub: `${hand.sips}/${hand.total} sips`,
             disabled: busy,
             run: push({ type: "carry", cmd: { a: "use" } }),
+            what: "drink",
           }
         : { icon: "🥛", label: "Empty glass", sub: "put it down", disabled: busy, run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
       : { icon: "🍺", label: "No drink", sub: "bars sell drinks to go", disabled: true };
@@ -746,6 +795,7 @@ export class Wheels {
             run: push({ type: "carry", cmd: { a: "use", smoke: true } }),
           }
         : { icon: "🚬", label: "No smokes", sub: "the shop sells them", disabled: true };
+    if (cigs > 0) cig.what = "cigs";
 
     let weapon: EquipSlot =
       wp && wdef
@@ -753,6 +803,7 @@ export class Wheels {
           ? { icon: "🎯", label: `Throw the ${wdef.name.toLowerCase()}`, sub: `${wdef.name} in hand`, run: () => o.brawl.swing("haymaker") }
           : { icon: "🏏", label: `Put the ${wdef.name.toLowerCase()} down`, sub: `${wdef.name} in hand`, run: push({ type: "crime", cmd: { a: "drop" } }) }
         : { icon: "🏏", label: "No weapon", sub: "find something to swing", disabled: true };
+    if (wp && !isGun(wp.id)) weapon.what = "weapon";
     // (touch2) touch: an empty weapon slot scoops a snowball (the E button stays quiet about snow, src/player/crime.ts)
     const scoop = TOUCH && !wp ? actionById("crime:snowball") : null;
     if (scoop && scoop.label(s) !== null)
@@ -778,6 +829,7 @@ export class Wheels {
           sub: `${rounds(next)} · RMB aim`,
           run: push({ type: "crime", cmd: { a: "gun", op: "draw", w: next } }),
         };
+      weapon.what = `gun:${cur >= 0 ? guns[cur] : next}`;
     }
 
     const handsFull = !!(wp || hand || smoke);
@@ -814,6 +866,7 @@ export class Wheels {
                 : { icon: "⛷️", label: "Skis in the snow", sub: "put them down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
               : { icon: "⛷️", label: "Skis in the snow", sub: hasSkis ? "not now" : "no skis", disabled: true };
 
+    if (hasSkis) skisDown.what = s.drive?.skis ? "skis" : "skis:own";
     const skis: EquipSlot = ski
       ? p.butt
         ? { icon: "🎿", label: "Skis", sub: "get up first", disabled: true }
@@ -837,6 +890,12 @@ export class Wheels {
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped
     for (const x of this.equipExtras) all.push(...x(s)); // (loot) pocket things after the fixed slots (wheel / fan only)
+    const drop = this.drop;
+    if (drop)
+      for (const x of all) {
+        const l = x.what ? drop.label(s, x.what) : null;
+        if (l) x.alt = { key: "G", text: l };
+      }
     return all;
   }
 }

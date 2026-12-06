@@ -541,6 +541,8 @@ export class LootGlue {
           run: () => this.cmd({ a: "use", i }),
         });
       else out.push({ icon: def.icon, label: def.name, sub: `${def.verb}${left}`, group, disabled: busy, run: () => this.cmd({ a: "use", i }) });
+      // which pocket it is, for dropping it (src/drops)
+      out[out.length - 1].what = `pocket:${i}`;
     }
     return out;
   }

@@ -1,6 +1,7 @@
 /** Command layer: every player intent goes through applyCommand (later: also run on a server). */
 import { applyLootCommand } from "../loot/sim"; // (loot)
-import { LOOT_ENABLED, THINGS_ENABLED } from "../flags";
+import { DROPS_ENABLED, LOOT_ENABLED, THINGS_ENABLED } from "../flags";
+import { applyDropCommand } from "../drops/sim";
 import { applyThingsCommand } from "../things/sim";
 import { wx } from "../weather/state"; // (wx) braver avanto at −30
 import { applyClimbCommand } from "./climb"; // (climb)
@@ -261,6 +262,10 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
       teleport(s, { x: at[0], z: at[1], yaw: h.yaw }, w);
       break;
     }
+
+    case "drops":
+      if (DROPS_ENABLED) applyDropCommand(s, cmd.cmd);
+      break;
 
     case "teleport":
       teleport(s, cmd, w);

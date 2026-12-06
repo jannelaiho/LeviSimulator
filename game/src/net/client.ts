@@ -4,6 +4,8 @@ import { validInvite, type WireInvite } from "./protocol"; // (social)
 import { validLook } from "./protocol"; // (profiles)
 import { validThrown } from "./protocol"; // (throw)
 import { FX_LOOT, weaponFull } from "./protocol"; // (loot)
+import { FX_DROPS } from "./protocol";
+import { DROPS_ENABLED } from "../flags";
 import { LOW_END, PHONE, TOUCH } from "../ui/device"; // (stats)
 
 export type NetStatus = "idle" | "connecting" | "online" | "offline";
@@ -47,6 +49,12 @@ export interface NetHandlers {
 
 /** (voice) receiver for the voice messages "A" / "I" / "D", set by the lazy-loaded src/voice module */
 export const voiceHook: { on: ((m: unknown[]) => void) | null } = { on: null };
+
+/** receiver for dropped things ("M" and Welcome.drops), set by src/drops when DROPS_ENABLED */
+export const dropsHook: { on: ((m: unknown[]) => void) | null; welcome: ((w: Welcome) => void) | null } = { on: null, welcome: null };
+
+/** capability bits this client announces in its hello */
+const FX = FX_LOOT | (DROPS_ENABLED ? FX_DROPS : 0);
 
 const BACKOFF = [1, 3, 6, 12, 25, 45, 60]; // (mpsync) first retry quickly: a dropped socket is usually a blip
 /** (mpsync) a ping unanswered for this long (with nothing else received) = the connection is dead even if the socket never closed (half-open TCP) */
@@ -200,7 +208,7 @@ export class NetClient {
     ws.onopen = () => {
       clearTimeout(this.openTimer);
       const [nick, look] = this.hello();
-      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX_LOOT])); // (stats) helloInfo (loot) capability bits
+      ws.send(JSON.stringify(["h", PROTO, nick, look, SESSION, helloInfo(), FX])); // (stats) helloInfo (loot) capability bits
       this.lastRx = performance.now();
       this.pingOut = 0;
       this.pingTimer = window.setInterval(() => {
@@ -259,6 +267,7 @@ export class NetClient {
         this.fails = 0;
         this.setStatus("online", "");
         h.welcome(w);
+        dropsHook.welcome?.(w);
         this.pingSent = performance.now();
         this.ws?.send("ping");
         break;
@@ -353,6 +362,9 @@ export class NetClient {
       case "D":
       case "Z": // (call) phone calls (src/voice/calls.ts)
         voiceHook.on?.(m);
+        break;
+      case "M":
+        dropsHook.on?.(m);
         break;
       case "e":
         if (m[1] === "version") this.fatal = true;

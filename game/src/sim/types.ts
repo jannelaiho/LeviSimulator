@@ -231,6 +231,8 @@ export interface SimState {
   tours?: import("../tours/state").ToursState;
   /** fires you fed / grills you lit (local), hand warmers, the Rahaa ATM account, a jammed vending machine (src/things/sim.ts; old saves lack it) */
   things?: import("../things/sim").ThingsState;
+  /** things just dropped for others to pick up, and the line about it (src/drops/sim.ts; old saves lack it) */
+  drops?: import("../drops/sim").DropsState;
 }
 
 /** Continuous input sampled each tick. */
@@ -382,4 +384,6 @@ export type Command =
   /** (skis) SkiBuddy delivery handover / re-issue lost rental skis (sim/skiHire.ts) */
   | import("./skiHire").SkiHireCommand
   /** (climb) an officer saw you up on a car / roof (sim/climb.ts) */
-  | import("./climb").ClimbCommand;
+  | import("./climb").ClimbCommand
+  /** drop a thing for anyone to pick up / a thing picked up (src/drops/sim.ts) */
+  | { type: "drops"; cmd: import("../drops/sim").DropCommand };

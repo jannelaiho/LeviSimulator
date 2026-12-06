@@ -33,6 +33,8 @@ export interface WheelSlot {
   held?: boolean;
   /** one of several things sharing the slot: which (1-based) of how many, drawn as "‹ 2/3 ›" */
   stack?: { at: number; of: number };
+  /** a second thing the highlighted slot can do, on its own key (the equipment wheel: G drops it) */
+  alt?: { key: string; text: string };
 }
 
 /** Size of a wheel in CSS pixels: the box, the hub (the middle plate) and the radii the slots sit on. */
@@ -84,6 +86,7 @@ const CSS = `
 .rwheel .mid .c{font:700 22px/1 var(--f-display);text-transform:uppercase;margin-top:5px;min-height:22px;color:var(--sign)}
 .rwheel .mid .s{font:600 13px/1.2 var(--f-body);color:var(--paper);margin-top:4px}
 .rwheel .mid .w{font:600 11px/1.2 var(--f-body);color:var(--muted);margin-top:4px}
+.rwheel .mid .k{display:inline-block;min-width:14px;padding:1px 3px 0;margin-right:4px;background:var(--paper);color:var(--ink);border-radius:2px;font:700 11px/12px var(--f-body)}
 .rwheel .mid .h{font-size:10px;line-height:1.2;color:var(--muted);margin-top:5px}
 .rwheel .stick{position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;background:var(--sign);box-shadow:0 0 0 1px var(--ink)}
 `;
@@ -463,8 +466,9 @@ export class RadialWheel {
     const s = this.sel >= 0 ? this.slots[this.sel] : null;
     const big = s ? (s.full ?? s.label) : this.idle;
     const sub = s && this.opts.hover && s.sub ? `<div class="s">${esc(s.sub)}</div>` : "";
+    const alt = s?.alt ? `<div class="w"><span class="k">${esc(s.alt.key)}</span>${esc(s.alt.text)}</div>` : "";
     const foot = this.foot ? `<div class="w">${esc(this.foot)}</div>` : "";
-    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${esc(big)}</div>${sub}${foot}<div class="h">${esc(this.hint)}</div>`;
+    this.mid.innerHTML = `<div class="t">${esc(this.title)}</div><div class="c">${esc(big)}</div>${sub}${alt}${foot}<div class="h">${esc(this.hint)}</div>`;
   }
 }
 

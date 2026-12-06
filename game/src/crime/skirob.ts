@@ -472,7 +472,17 @@ export function initSkiRob(d: SkiRobDeps): void {
     if (!m) return NO_SLOTS;
     const ok = canDitch(s);
     // "skis in the snow" in the label: the touch fan picks its icon from the words (the put-down arrow)
-    return [{ icon: "⛷️", label: "Stolen skis in the snow", sub: ok ? `ditch the ${m.label}` : "not here", group: "skis", disabled: !ok, run: ditchNow }];
+    return [
+      {
+        icon: "⛷️",
+        label: "Stolen skis in the snow",
+        sub: ok ? `ditch the ${m.label}` : "not here",
+        group: "skis",
+        disabled: !ok,
+        run: ditchNow,
+        what: "carried",
+      },
+    ];
   });
 
   /** a stolen pair lying in the snow while you have your own: E carries it (sim pick-up only takes skis with none) */

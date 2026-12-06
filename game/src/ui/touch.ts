@@ -254,6 +254,10 @@ export interface TouchWheels {
   touchRun(which: "equip" | "emote", i: number): boolean | void; // (wheelkeys) true = a group / back: open the page again
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none";
   canEmoteNow(): boolean;
+  /** the tabbed wheel (src/player/tabWheel.ts) in place of the fan; false = it is off or can't open now */
+  touchOne?(page: FanPage): boolean;
+  touchSlide?(x: number, y: number): void;
+  touchLift?(x: number, y: number): boolean;
 }
 type FanPage = "equip" | "emote";
 
@@ -283,6 +287,8 @@ export class TouchControls {
     from: HTMLElement;
   } | null = null;
   private press: { id: number; x0: number; y0: number; timer: number; page: FanPage; el: HTMLElement } | null = null;
+  /** the finger that opened the one wheel from a button and has not lifted yet (-1 = none) */
+  private oneId = -1;
   private wordsT = 0; // (touch2) keyboard wording sweep
   private jumpLabel = "Jump"; // (touch2)
   private gBtn: HTMLDivElement;
@@ -685,6 +691,7 @@ export class TouchControls {
           const p = this.press;
           if (p && t.identifier === p.id && Math.hypot(t.clientX - p.x0, t.clientY - p.y0) > 14) this.openFan(p.page, b, p.id, false);
           if (this.fan && !this.fan.tap && t.identifier === this.fan.id) this.selectAt(t.clientX, t.clientY);
+          if (t.identifier === this.oneId) this.o.wheels?.touchSlide?.(t.clientX, t.clientY);
         }
       },
       { passive: false },
@@ -702,6 +709,12 @@ export class TouchControls {
         if (e.type === "touchcancel") return;
         if (page === "equip" && parsePrompt(this.c.q).label) tapKey("KeyQ");
         else this.openFan(page, b, -1, true);
+        return;
+      }
+      const one = this.oneId >= 0 ? [...e.changedTouches].find((t) => t.identifier === this.oneId) : undefined;
+      if (one) {
+        this.oneId = -1;
+        if (e.type !== "touchcancel") this.o.wheels?.touchLift?.(one.clientX, one.clientY);
         return;
       }
       const f = this.fan;
@@ -724,6 +737,11 @@ export class TouchControls {
     if (this.press) {
       clearTimeout(this.press.timer);
       this.press = null;
+    }
+    if (this.o.wheels?.touchOne?.(page)) {
+      from.classList.remove("dn");
+      this.oneId = tap ? -1 : id;
+      return;
     }
     const slots = this.o.wheels?.touchSlots(page) ?? null;
     if (!slots) {
@@ -1182,8 +1200,8 @@ function shortQ(label: string): string {
 }
 
 /** line icons (the HUD is emoji-free, src/ui/theme.ts stripEmoji) */
-const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
-const ICON = {
+export const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+export const ICON = {
   door: svg('<path d="M6 21V3h12v18M3 21h18M14.5 12h.5"/>'),
   car: svg('<path d="M3 16v-4l2.2-5h13.6L21 12v4zM3 12h18"/><circle cx="7" cy="16.5" r="1.8"/><circle cx="17" cy="16.5" r="1.8"/>'),
   lift: svg('<path d="M2 4l20 3M12 5.6V11M7 11h10v4H7zM8.5 15v4M15.5 15v4"/>'),
@@ -1208,7 +1226,7 @@ const ICON = {
   horn: svg('<path d="M3 10v4h3l7 4.5v-13L6 10zM16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
   dot: svg('<circle cx="12" cy="12" r="4"/>'),
 };
-type IconName = keyof typeof ICON;
+export type IconName = keyof typeof ICON;
 const E_ICONS: [RegExp, IconName][] = [
   [/\b(jump off|let go|get off|stand up|bail out|step down)\b/, "down"], // (touch3) get off / stand up too
   [/\b(get in|get out|drive|hop in|steal|ride along|taxi|take the wheel|bonnet|brush)\b/, "car"],
@@ -1228,7 +1246,7 @@ function iconFor(label: string): IconName {
   for (const [re, n] of E_ICONS) if (re.test(l)) return n;
   return "dot";
 }
-function slotIcon(label: string): IconName {
+export function slotIcon(label: string): IconName {
   const l = label.toLowerCase();
   if (/snowball/.test(l)) return "ball";
   if (/phone/.test(l)) return "phone";

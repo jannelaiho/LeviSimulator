@@ -37,6 +37,8 @@ export const MEETUP_ENABLED: boolean = true;
 export const ROOFSTAIRS_ENABLED: boolean = false;
 /** Frostagram tags and post banners (src/feedtags): tag room-mates when posting; a banner tells the tagged and the others, O opens the post. */
 export const FROSTATAG_ENABLED: boolean = true;
+/** One wheel with Gear and Emotes tabs and stacks of similar gear (src/player/tabWheel.ts): Y, I and the touch buttons open it. Off = two wheels that swap in place. */
+export const ONEWHEEL_ENABLED: boolean = false;
 
 // ---- Live: on in production
 

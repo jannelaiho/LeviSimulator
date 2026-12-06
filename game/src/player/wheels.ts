@@ -40,6 +40,9 @@ import { applyEmote, emoteDef, emoteEvents, emoteToBits, EMOTES } from "./emotes
 import { TOUCH } from "../ui/device"; // (touch2)
 import { actionById } from "./actions"; // (touch2) the snowball slot
 import { confirmsHighlight, keysHint, layoutWheel, type WheelGroup, type WheelNode } from "../ui/wheelKeys";
+import { ONEWHEEL_ENABLED } from "../flags";
+import { TabWheel } from "./tabWheel";
+import { openTab } from "../ui/tabWheelLayout";
 
 export interface WheelsOptions {
   hudRoot: HTMLElement;
@@ -66,6 +69,8 @@ const pick = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 export interface EquipSlot extends WheelSlot {
   // (loot) exported for equipExtras
   run?: () => void;
+  /** what it is, where the label changes with its state (a gun: "gun:rifle") */
+  id?: string;
   /** (wheelkeys) which group it sits in once the wheel is grouped (EQUIP_GROUPS id; none / unknown = "pockets") */
   group?: string;
 }
@@ -84,8 +89,21 @@ const EMOTE_GROUPS: WheelGroup[] = [{ id: "emote", label: "Emotes", icon: "👋"
 const EMOTE_REST: WheelGroup = { id: "more", label: "More", icon: "💃" };
 const BACK_SLOT: WheelSlot = { icon: "", label: "‹ Back" }; // (wheelkeys) touch fan: first slot of a group's page
 
+/** What window.__levi.wheels.info reports: the ring on screen. The tabbed wheel adds its tab and the number keys. */
+export interface WheelsInfo {
+  open: "emote" | "equip" | "tabs" | null;
+  group: string | null;
+  labels: string[];
+  off: boolean[];
+  sel: number;
+  focus?: "gear" | "emotes";
+  keys?: string[];
+}
+
 export class Wheels {
   private emoteW: RadialWheel;
+  /** equipment and emotes on one wheel with two tabs (ONEWHEEL_ENABLED), in place of the two wheels */
+  private one: TabWheel | null = null;
   /** (conga) extra emote-wheel entries after the emotes (src/player/conga.ts: start / stop a conga); slot() is called on open */
   readonly emoteExtras: { slot: (s: SimState) => WheelSlot; run: () => void }[] = [];
   private equipW: RadialWheel;
@@ -113,6 +131,22 @@ export class Wheels {
     this.emoteW.onClick = () => this.close(true);
     this.equipW.onClick = () => this.close(true);
     this.emoteW.onCentre = this.equipW.onCentre = () => (this.open?.grp ? this.back() : this.close(false)); // (wheelkeys)
+    if (ONEWHEEL_ENABLED) {
+      this.one = new TabWheel({
+        hudRoot: o.hudRoot,
+        getState: o.getState,
+        gear: (s) => this.equipSlots(s),
+        fixedCount: FIXED_GROUPS.length,
+        emotes: (s) => this.emoteEntries(s),
+        canEmote: (s) => this.canEmote(s),
+        canGear: (s) => this.allowed("equip", s),
+        playing: () => this.cur?.id ?? 0,
+        setInput: (on) => {
+          o.controls.enabled = on;
+        },
+        guns: (s) => this.gunEntries(s),
+      });
+    }
 
     o.avatar.emote = (t, mode) => {
       const c = this.cur;
@@ -126,10 +160,28 @@ export class Wheels {
     o.net.emoteBits = () => (this.cur ? emoteToBits(this.cur.id) : 0);
     emoteEvents.onRemote = (id, em) => this.remoteBubble(id, em);
 
+    // the tabbed wheel: a right click switches the tab, locked or not. Taken at pointerdown, before the wheel's own
+    // press handling, and cancelled there, so no mousedown follows to aim a gun or shove
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!this.one?.isOpen || e.button !== 2) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.one.toggleTab();
+      },
+      true,
+    );
     // locked pointer: any click chooses the highlighted slot
     document.addEventListener(
       "mousedown",
       (e) => {
+        if (this.one?.isOpen && (o.controls.locked || e.button === 2)) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.button === 0) this.one.click();
+          return;
+        }
         if (!this.open || !o.controls.locked) return;
         e.preventDefault();
         e.stopPropagation();
@@ -137,15 +189,24 @@ export class Wheels {
       },
       true,
     );
-    window.addEventListener("blur", () => this.close(false));
+    window.addEventListener("blur", () => {
+      this.close(false);
+      this.one?.close();
+    });
+  }
+
+  /** For tests: which wheel Y and I open. */
+  get variant(): "tabs" | "two" {
+    return this.one ? "tabs" : "two";
   }
 
   get isOpen(): boolean {
-    return !!this.open;
+    return !!this.open || !!this.one?.isOpen;
   }
 
   /** For tests (window.__levi.wheels): the ring on screen and its highlight. */
-  get info(): { open: "emote" | "equip" | null; group: string | null; labels: string[]; off: boolean[]; sel: number } {
+  get info(): WheelsInfo {
+    if (this.one?.isOpen) return this.one.info;
     const op = this.open;
     return {
       open: op ? op.w : null,
@@ -173,6 +234,15 @@ export class Wheels {
 
   /** Key down. True = consumed. */
   onPress(code: string, e: KeyboardEvent): boolean {
+    if (this.one) {
+      if (this.one.isOpen) return this.one.onPress(code, e.repeat);
+      if (code === "KeyY" || code === "KeyI" || code === "Tab") {
+        const shift = e.shiftKey || this.o.controls.down("ShiftLeft") || this.o.controls.down("ShiftRight");
+        const tab = openTab(code, shift, null);
+        if (!this.one.open(tab, code) && tab === "emotes" && !this.o.getState().blackout) this.warn();
+        return true;
+      }
+    }
     const w = this.wheel();
     if (w) {
       const op = this.open!;
@@ -205,6 +275,7 @@ export class Wheels {
   }
 
   onRelease(code: string): void {
+    if (this.one?.isOpen) return this.one.onRelease(code);
     const w = this.wheel();
     if (!w) return;
     const op = this.open!;
@@ -217,6 +288,11 @@ export class Wheels {
 
   /** Feed the frame's mouse deltas: while a wheel is open they steer it and the camera stays still. */
   filterMouse<M extends { dx: number; dy: number }>(m: M): M {
+    if (this.one?.isOpen) {
+      this.one.move(m.dx, m.dy);
+      m.dx = m.dy = 0;
+      return m;
+    }
     const w = this.wheel();
     if (w) {
       w.move(m.dx, m.dy);
@@ -467,6 +543,7 @@ export class Wheels {
 
   /** Every frame, before avatar.update(). */
   update(dt: number): void {
+    this.one?.update(dt);
     const s = this.o.getState();
     if (this.cur) {
       const def = emoteDef(this.cur.id);
@@ -543,6 +620,26 @@ export class Wheels {
     return false;
   }
 
+  /** The one wheel from a touch button (it opens in place of the fan). False = it is off or can't open now. */
+  touchOne(page: "equip" | "emote"): boolean {
+    return !!this.one && this.one.open(page === "emote" ? "emotes" : "gear", "");
+  }
+
+  /** The finger that opened the one wheel from a button moves: highlight the slot under it. */
+  touchSlide(x: number, y: number): void {
+    this.one?.slide(x, y);
+  }
+
+  /** That finger lifts: true = it chose a slot (otherwise the wheel stays open for a tap). */
+  touchLift(x: number, y: number): boolean {
+    return !!this.one?.lift(x, y);
+  }
+
+  /** For tests: the screen point of slot i of the one wheel (-1 = its hub), or null when it is not open. */
+  oneSlotPoint(i: number): { x: number; y: number } | null {
+    return this.one?.slotPoint(i) ?? null;
+  }
+
   /** What the touch HANDS button shows. */
   touchHand(): "drink" | "smoke" | "gun" | "weapon" | "skis" | "none" {
     const s = this.o.getState();
@@ -562,11 +659,44 @@ export class Wheels {
   private hotkey(code: string): boolean {
     const m = /^(?:Digit|Numpad)([1-8])$/.exec(code);
     if (!m || this.o.digitsBusy?.()) return false;
-    const slot = this.equipSlots(this.o.getState())[Number(m[1]) - 1];
+    // the tabbed wheel: what its Gear slot n shows, so a number means the same with the wheel open or closed
+    const slot = this.one?.hotkeyEntry ? this.one.hotkeyEntry(Number(m[1])) : this.equipSlots(this.o.getState())[Number(m[1]) - 1];
     if (!slot) return false;
     if (slot.disabled || !slot.run) this.o.toast(slot.sub ? `${slot.label}: ${slot.sub}` : slot.label);
     else slot.run();
     return true;
+  }
+
+  /** One entry per gun you own: draw it, swap to it, or sling the one drawn (the tabbed wheel stacks them). */
+  private gunEntries(s: SimState): EquipSlot[] {
+    const guns = ownedGuns(s);
+    if (!guns.length) return [];
+    const o = this.o;
+    const p = s.player;
+    const inside = !!s.interior || p.mode === "inside";
+    const free = (p.mode === "walk" || p.mode === "ski") && !inside;
+    const wp = s.crime?.weapon ?? null;
+    const drawn = wp && isGun(wp.id);
+    return guns.map((id): EquipSlot => {
+      const name = WEAPONS[id].name.toLowerCase();
+      const rounds = `${s.crime?.guns?.[id] ?? 0} ${GUNS[id].ammoName}`;
+      if (wp?.id === id)
+        return {
+          icon: "🎯",
+          id: `gun:${id}`,
+          label: `Sling the ${name}`,
+          sub: rounds,
+          run: () => void o.commands.push({ type: "crime", cmd: { a: "gun", op: "holster", w: id } }),
+        };
+      if (!free) return { icon: "🎯", id: `gun:${id}`, label: WEAPONS[id].name, sub: inside ? "not indoors" : "not now", disabled: true };
+      return {
+        icon: "🎯",
+        id: `gun:${id}`,
+        label: `${drawn ? "Swap to" : "Draw"} the ${name}`,
+        sub: `${rounds} · RMB aim`,
+        run: () => void o.commands.push({ type: "crime", cmd: { a: "gun", op: "draw", w: id } }),
+      };
+    });
   }
 
   /** What you can equip / use right now (greyed when you don't have it). Only existing commands. */

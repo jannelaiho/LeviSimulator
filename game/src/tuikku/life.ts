@@ -188,6 +188,7 @@ export function mountTuikkuLife(o: { world: World; extras: ((c: Ctx) => void)[] 
       const k = u / 10;
       const x = door[0] + (rack[0] + 0.8 - door[0]) * k,
         z = door[1] + (rack[1] - door[1]) * k;
+      if (!may(key, x, W.heightAt(x, z), z)) return;
       const a = actors.get(key, "ski", "skier");
       actors.set(a, x, W.heightAt(x, z), z, Math.atan2(-(rack[0] - door[0]), -(rack[1] - door[1])), "walk", 1.2);
     } else if (u < 14) {

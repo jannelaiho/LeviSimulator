@@ -19,7 +19,8 @@ import { hourOfDay } from "../sim";
 import type { MenuEntry } from "../sim/items";
 import type { Choice, ChoiceWheel } from "../ui/choiceWheel";
 import { counterChoices } from "../ui/counterChoices";
-import { registerAction, PRIORITY, aimAt } from "../player/actions";
+import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actions";
+import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { spawnTaken } from "../sim/crime";
 import type { loadWorld } from "../world";
 import { registerHeat, heatNear, burningAt, heatSources, type HeatSource } from "../world/heat";
@@ -38,7 +39,7 @@ import { MachineView, type MachineSpot } from "./models";
 import { BoardOverlay, type BoardNotice } from "./board";
 import { FedFlame } from "./fedFlame";
 import * as T from "./sim";
-import { BOARD_REACH, FIRE_REACH, MACHINE_FRONT, MACHINE_REACH } from "../player/reach";
+import { BOARD_REACH, FIRE_REACH } from "../player/reach";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -65,6 +66,9 @@ interface Board {
   name: string;
 }
 
+/** a machine is used from its front: this far out, and this much wider than its body each side (m) */
+const MACHINE_REACH_M = 1.4;
+const MACHINE_SIDE_M = 0.25;
 /** metres from a fire's centre to its edge (a kota or laavu is fed through its opening, a basket over its rim) */
 const FIRE_SIZE: Partial<Record<HeatSource["kind"], number>> = { kota: 1.6, laavu: 1.2, firepit: 0.6, basket: 0.4, grill: 0.4 };
 const _fireAt = { x: 0, z: 0, r: 0 };
@@ -241,25 +245,41 @@ export class ThingsGlue {
       const hw = m.kind === "atm" ? 0.42 : 0.52,
         hd = m.kind === "atm" ? 0.33 : 0.42;
       P?.addBox(m.x, m.z, hw, hd, m.yaw, m.kind === "atm" ? 1.75 : 1.95);
+      const fx = Math.sin(m.yaw),
+        fz = Math.cos(m.yaw);
+      const sp = interactionSpots.add(
+        makeSpot({
+          kind: "machine",
+          ref: m.id,
+          name: m.name,
+          room: "",
+          x: m.x + fx * hd,
+          z: m.z + fz * hd,
+          y: m.y,
+          nx: fx,
+          nz: fz,
+          half: hw + MACHINE_SIDE_M,
+          depth: MACHINE_REACH_M,
+          back: COUNTER_LEAN_M,
+          aim: 0,
+        }),
+      );
+      (m.kind === "atm" ? this.atmSpots : this.vendSpots).push(sp);
+      this.machineBySpot.set(sp, m);
     }
   }
 
+  /** the machine of this kind whose front the player stands at, or null */
   private machineNear(s: SimState, kind: MachineSpot["kind"]): MachineSpot | null {
     const p = s.player;
-    let best: MachineSpot | null = null,
-      bd = MACHINE_REACH;
-    for (const m of this.machines) {
-      if (m.kind !== kind) continue;
-      const fx = m.x + Math.sin(m.yaw) * MACHINE_FRONT,
-        fz = m.z + Math.cos(m.yaw) * MACHINE_FRONT;
-      const d = Math.hypot(fx - p.x, fz - p.z);
-      if (d < bd) {
-        bd = d;
-        best = m;
-      }
-    }
-    return best;
+    const sp = (kind === "atm" ? this.atmReach : this.vendReach).pick(p.x, p.z, p.yaw, currentViewYaw());
+    return sp ? (this.machineBySpot.get(sp) ?? null) : null;
   }
+  private atmSpots: InteractionSpot[] = [];
+  private vendSpots: InteractionSpot[] = [];
+  private machineBySpot = new Map<InteractionSpot, MachineSpot>();
+  private atmReach = new SpotReach(() => this.atmSpots);
+  private vendReach = new SpotReach(() => this.vendSpots);
 
   /** (fight2) the machine a kick / shove at (x, z) hits, if any: then call kicked(m) */
   machineAt(x: number, z: number, r = 1.2): MachineSpot | null {
@@ -340,15 +360,48 @@ export class ThingsGlue {
 
   private findBoards(): void {
     const f = this.o.world.features;
-    for (const b of propsRegistry.current?.slopeMaps ?? []) this.boards.push({ kind: "map", x: b.x, z: b.z, name: "Slope map" });
-    if (XC_ENABLED) for (const b of xcNet(f).boards) this.boards.push({ kind: "xcmap", x: b.x, z: b.z, name: "Ski trail map" });
+    // a slope map's face looks along +z of its frame and stands 0.25 m out from its post; it is 3 m wide
+    for (const b of propsRegistry.current?.slopeMaps ?? [])
+      this.addBoard({ kind: "map", x: b.x, z: b.z, name: "Slope map" }, Math.sin(b.yaw), Math.cos(b.yaw), 0.25, 1.5);
+    // a ski trail map's face looks along -z of its frame (world/xcTracks.ts); 1.84 m wide
+    if (XC_ENABLED)
+      for (const b of xcNet(f).boards) this.addBoard({ kind: "xcmap", x: b.x, z: b.z, name: "Ski trail map" }, -Math.sin(b.yaw), -Math.cos(b.yaw), 0.05, 0.92);
   }
 
+  private addBoard(b: Board, nx: number, nz: number, out: number, half: number): void {
+    this.boards.push(b);
+    const sp = interactionSpots.add(
+      makeSpot({
+        kind: "board",
+        ref: `${b.kind}:${Math.round(b.x)}:${Math.round(b.z)}`,
+        name: b.name,
+        room: "",
+        x: b.x + nx * out,
+        z: b.z + nz * out,
+        nx,
+        nz,
+        half: half + MACHINE_SIDE_M,
+        depth: BOARD_REACH,
+        back: COUNTER_LEAN_M,
+        aim: 0,
+      }),
+    );
+    this.boardSpots.push(sp);
+    this.boardBySpot.set(sp, b);
+  }
+  private boardSpots: InteractionSpot[] = [];
+  private boardBySpot = new Map<InteractionSpot, Board>();
+  private boardReach = new SpotReach(() => this.boardSpots);
+
+  /** the map board the player stands in front of, else a notice board close by */
   private boardNear(s: SimState): Board | null {
     const p = s.player;
+    const sp = this.boardReach.pick(p.x, p.z, p.yaw, currentViewYaw());
+    if (sp) return this.boardBySpot.get(sp) ?? null;
     let best: Board | null = null,
       bd = BOARD_REACH;
     for (const b of this.boards) {
+      if (b.kind !== "notice") continue;
       const d = Math.hypot(b.x - p.x, b.z - p.z);
       if (d < bd) {
         bd = d;

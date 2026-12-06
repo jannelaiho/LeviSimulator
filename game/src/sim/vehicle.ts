@@ -305,6 +305,14 @@ export function applyDriveCommand(s: SimState, c: DriveCommand, w: SimWorld): vo
       return callTaxi(s, c.name, c.x, c.z, w);
     case "arriveTaxi":
       return arriveTaxi(s, c.name, c.x, c.z, w);
+    case "cancelTaxi": { // (taxiphone) nothing paid before boarding; the car drives off (same as the meet-up cancel)
+      const t = d.taxi;
+      if (t && (t.phase === "coming" || t.phase === "waiting")) {
+        t.phase = "leaving";
+        t.t = 0;
+      }
+      return;
+    }
     case "boardTaxi": {
       const t = d.taxi;
       if (!t || t.phase !== "waiting" || Math.hypot(t.x - p.x, t.z - p.z) > 8) return;

@@ -20,13 +20,13 @@ import type { NpcSystem } from "../npc";
 import type { CameraRig } from "../player/cameraRig";
 import { hourOfDay, type Command, type SimState } from "../sim";
 import type { RideState, VehicleKind, VehicleState } from "../sim/driveTypes"; // (passfix) RideState
-import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, taxiFee, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
+import { currentVehicle, driveOf, licenceBanned, propSnow, registerImpact, RIDE_SEATS, skiLabel, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle"; // (taxiphone) taxiFee dropped (openTaxi removed)
 import type { Net, RideOffer } from "../net";
 import { carSeat, remoteCarModel, type CarPose } from "../net/remotes"; // (remotecar) carSeat, remoteCarModel
 import { RemoteCars } from "./remoteCars"; // (remotecar)
 import { propsRegistry, type Takeable } from "../world/props";
 import { horn, siren, stealSound } from "./audio";
-import { DriveHud, type TaxiDest } from "./hud";
+import { DriveHud } from "./hud"; // (taxiphone) TaxiDest no longer needed here (openTaxi removed)
 import { disposeModel, makeVehicleModel, Runner, setModelLights, setModelSnow, type VehicleModel } from "./models";
 import { skyNight, vehicleLighting } from "./vehicleLook"; // (vehicles)
 import { npcBodies, npcCars, npcKind, NPC_REFUSALS, removeNpcCar, setNpcSolids, type NpcCar } from "./npcBridge";
@@ -470,21 +470,9 @@ export class DriveSystem {
     return { text: "" }; // (minhud) no standing key hints at the wheel (E / Q prompts stay)
   }
 
-  /** The taxi phone (map screen button, C alias). */
-  openTaxi(s: SimState): boolean {
-    const p = s.player;
-    if (p.mode !== "walk" && p.mode !== "ski") return false;
-    const dests: TaxiDest[] = this.d.world.features.spawns
-      .filter((q) => Math.hypot(q.x - p.x, q.z - p.z) > 120)
-      .slice(0, 10)
-      .map((q) => ({ name: q.name, x: q.x, z: q.z }));
-    this.hud.openPicker(dests, (q) => taxiFee(s, p.x, p.z, q.x, q.z), s.stats.money);
-    return true;
-  }
-
   /**
    * Key presses: the taxi picker's number keys, plus hidden aliases from the old scheme (V hood cam, R horn,
-   * C taxi, B brush). E and Q go through src/player/actions.ts (eRun / brushLabel / hornNow). Returns true if consumed.
+   * B brush). The taxi is called from the phone (Ruber), no longer with C (taxiphone). E and Q go through src/player/actions.ts (eRun / brushLabel / hornNow). Returns true if consumed.
    */
   onKey(code: string, s: SimState, commands: Command[]): boolean {
     const p = s.player;
@@ -497,7 +485,7 @@ export class DriveSystem {
         this.hud.closePicker();
         return true;
       }
-      if (code === "KeyC" || code === "Escape") {
+      if (code === "Escape") { // (taxiphone) was: C or Esc
         this.hud.closePicker();
         return true;
       }
@@ -516,7 +504,7 @@ export class DriveSystem {
       // no punching / fast-forward / map hotkeys that make no sense at the wheel
       return code === "KeyC" || code === "KeyF" || code === "KeyG" || code === "KeyQ";
     }
-    if (code === "KeyC" && (p.mode === "walk" || p.mode === "ski")) return this.openTaxi(s);
+    // (taxiphone) C no longer calls a taxi: phone → Ruber
     if (code === "KeyB" && (p.mode === "walk" || p.mode === "ski")) {
       this.startBrush(s, commands);
       return true;

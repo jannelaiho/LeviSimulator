@@ -45,6 +45,7 @@ import { voiceApi } from "./flag";
 import { CallManager, type PhoneLike } from "./calls"; // (call)
 import { SPEAK_LEVEL, newOnsetState, openMicStep } from "./speaking";
 import { TalkIcons } from "./talkIcon";
+import { voiceMutesKey } from "./mutes";
 
 export type VoiceMode = "ptt" | "open" | "listen";
 export type VoiceStatus = "off" | "starting" | "on" | "unavailable" | "resting" | "nomic" | "offline";
@@ -1065,7 +1066,7 @@ export class VoiceSystem {
   }
 
   private mutesKey(): string {
-    return `levi.voice.mutes.${this.o.profileId() || "default"}`;
+    return voiceMutesKey(this.o.profileId());
   }
   private loadMutes(): Set<string> {
     const k = this.mutesKey();

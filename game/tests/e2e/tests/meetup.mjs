@@ -9,7 +9,7 @@
 //  - A leaves the room while B's next taxi is coming: it drives off, nothing paid.
 // SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
 import { chromium } from "playwright";
-import { GPU_ARGS, check, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, skipFlagOff, skipIntro, sleep, SLACK } from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, skipFlagOff, skipIntro, sleep, SLACK } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
@@ -339,6 +339,6 @@ try {
   check(!(await B.evaluate(() => window.__levi.social.meetup.trip)), "no trip left booked");
   checkNoErrors("B", B);
 } catch (e) {
-  check(false, "exception: " + e.message);
+  await exception(e);
 }
 await finish(browser);

@@ -11,6 +11,7 @@ const COLOURS: Record<SpotKind, string> = {
   lift: "#20c060",
   booth: "#ff9a20",
   hut: "#20a0ff",
+  shack: "#20a0ff",
   kiosk: "#20a0ff",
   stand: "#ff4040",
   counter: "#ffd020",

@@ -222,7 +222,7 @@ export class IceFishing implements Minigame {
       this.hutSpots.push(
         interactionSpots.add(
           makeSpot({
-            kind: "hut",
+            kind: "shack",
             ref: "pilkki",
             name: "Pilkki-Pekka",
             room: "",

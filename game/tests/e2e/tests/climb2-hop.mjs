@@ -50,6 +50,7 @@ if (check(!!bench, "a bench to stand beside")) {
 if (bench) {
   let fails = 0,
     stuck = 0;
+  const stuckAt = [];
   for (let i = 0; i < 6; i++) {
     const b = bench;
     await tp(b.x + b.nx * b.d, b.z + b.nz * b.d, Math.atan2(b.nx, b.nz));
@@ -73,10 +74,27 @@ if (bench) {
     const p = await pstate();
     console.log(`drunk vault ${i}: acts ${r.kinds} fail ${r.fail} crashed ${r.crashed}`);
     if (r.fail) fails++;
-    if (p.clm >= 0) stuck++;
+    if (p.clm >= 0) {
+      stuck++;
+      // which act is still running, and how long into it: enough to tell a slow act from one that never ends
+      stuckAt.push({
+        i,
+        ...(await A.evaluate(() => {
+          const a = window.__levi.state.player.clm;
+          return a
+            ? {
+                k: a.k,
+                t: +a.t.toFixed(2),
+                dur: a.dur,
+                up: +(window.__levi.state.player.y - window.__levi.world.heightAt(window.__levi.state.player.x, window.__levi.state.player.z)).toFixed(2),
+              }
+            : {};
+        })),
+      });
+    }
   }
   console.log(`drunk vaults: ${fails}/6 failed, ${stuck} stuck`);
-  check(stuck === 0, "drunk vaults never get stuck mid-act");
+  check(stuck === 0, `drunk vaults never get stuck mid-act${stuck ? ` (${JSON.stringify(stuckAt)})` : ""}`);
   if (!fails) console.log("note: no drunk vault failed this run (random, ~35% each at intox 84)");
   await A.evaluate(() => {
     window.__levi.state.stats.intox = 0;

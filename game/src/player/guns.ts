@@ -1041,7 +1041,7 @@ export class GunGlue {
     // (huntheat) a crowd (a dozen people within 35 m: a forest party, a race) makes any place a public one
     const settled = place !== "" || crowd >= 12;
     const heard = settled && (village || near > 0);
-    const danger = !people && !!dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
+    const danger = !people && dir && id !== "flaregun" ? this.endangers(p.x, p.z, dir, reach, spread) : "";
     const fire = (c: Omit<Extract<CrimeCommand, { a: "fired" }>, "a" | "w">, tag: string) => {
       this.cmd({ a: "fired", w: id, ...c });
       this.last = { gun: id, hits, heat: tag, place: place || (settled ? "crowd" : "wild"), danger }; // (huntheat) place / danger: tests / debug

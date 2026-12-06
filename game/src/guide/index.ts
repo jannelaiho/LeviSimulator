@@ -19,7 +19,8 @@ import type { loadWorld } from "../world";
 type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import { crimeSpots, type CrimeSpots } from "../player/crimeSpots";
-import { registerAction, PRIORITY, aimAt } from "../player/actions";
+import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actions";
+import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../tours/defs";
@@ -58,6 +59,8 @@ export interface MapPoi {
   name: string;
 }
 
+/** a brochure rack or a sign is used from this far in front of it (m) */
+const RACK_REACH_M = 1.8;
 const STORE = "levi.guide.v1";
 const HINT_KEY = "levi.guide.hint";
 const FIRST_S = 120;
@@ -516,21 +519,42 @@ export class Guide {
         s.add(box, lf);
       }
       g.add(s);
-      this.racks.push({ x: sp.x, z: sp.z, kind: sp.kind });
+      const rack = { x: sp.x, z: sp.z, kind: sp.kind };
+      this.racks.push(rack);
+      // the board faces away from what it stands next to; the brochure box is 0.2 m out from the post, 1 m wide
+      const fx = Math.sin(s.rotation.y),
+        fz = Math.cos(s.rotation.y);
+      const spot = interactionSpots.add(
+        makeSpot({
+          kind: "board",
+          ref: `${sp.kind}:${Math.round(sp.x)}:${Math.round(sp.z)}`,
+          name: sp.kind === "rack" ? "Visit Sirkka" : "Erä-Pöllö",
+          room: "",
+          x: sp.x + fx * 0.2,
+          z: sp.z + fz * 0.2,
+          nx: fx,
+          nz: fz,
+          half: 0.75,
+          depth: RACK_REACH_M,
+          back: COUNTER_LEAN_M,
+          aim: 0,
+        }),
+      );
+      this.rackSpots.push(spot);
+      this.rackBySpot.set(spot, rack);
     }
     this.o.scene.add(g);
   }
 
+  /** the rack or sign the player stands in front of */
   private rackNear(s: SimState): { x: number; z: number; kind: "rack" | "hunt" } | null {
     const p = s.player;
-    let best: { x: number; z: number; kind: "rack" | "hunt" } | null = null,
-      bd = 2.4;
-    for (const r of this.racks) {
-      const d = Math.hypot(r.x - p.x, r.z - p.z);
-      if (d < bd) (bd = d), (best = r);
-    }
-    return best;
+    const sp = this.rackReach.pick(p.x, p.z, p.yaw, currentViewYaw());
+    return sp ? (this.rackBySpot.get(sp) ?? null) : null;
   }
+  private rackSpots: InteractionSpot[] = [];
+  private rackBySpot = new Map<InteractionSpot, { x: number; z: number; kind: "rack" | "hunt" }>();
+  private rackReach = new SpotReach(() => this.rackSpots);
 
   private registerActions(): void {
     registerAction({

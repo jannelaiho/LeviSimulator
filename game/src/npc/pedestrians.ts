@@ -826,6 +826,9 @@ export class Pedestrians {
     s.onTalk = () => {
       s.talkT = 6;
     };
+    s.holdTalk = (t) => {
+      s.talkT = Math.max(s.talkT, t);
+    };
     return s;
   }
 
@@ -1157,7 +1160,7 @@ export class Pedestrians {
       f.lifeT = 0;
       f.fight = null;
       f.friends = null;
-      f.onTalk = undefined;
+      f.onTalk = f.holdTalk = undefined;
       f.active = true;
       p = f;
     } else {
@@ -1282,7 +1285,7 @@ export class Pedestrians {
     f.trail = null;
     f.trailD = 0;
     f.speed = 1.3;
-    f.onTalk = undefined;
+    f.onTalk = f.holdTalk = undefined;
     f.soc = { x, z, spd: 0, face: true };
     f.active = true;
     return f;
@@ -1458,6 +1461,11 @@ export class Pedestrians {
           pp.talkT = 5;
           if (pp.leader) pp.leader.talkT = 5;
           for (const q of this.peds) if (q.leader === pp) q.talkT = 5;
+        };
+        p.holdTalk = (t) => {
+          pp.talkT = Math.max(pp.talkT, t);
+          if (pp.leader) pp.leader.talkT = Math.max(pp.leader.talkT, t);
+          for (const q of this.peds) if (q.leader === pp) q.talkT = Math.max(q.talkT, t);
         };
       }
       c.bodies.push(p);

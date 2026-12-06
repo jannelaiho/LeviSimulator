@@ -68,6 +68,8 @@ export interface Body {
   role: Role | null;
   /** called when the player talks to it (e.g. to stop and face the player) */
   onTalk?: (px: number, pz: number) => void;
+  /** after onTalk: keep standing there, facing the player, for at least this many more seconds */
+  holdTalk?: (seconds: number) => void;
   /** pushable bodies yield to the player (pedestrians), static ones don't move */
   /**
    * (bear) Bodies with their own hit reactions (src/npc/bear.ts). When set, the brawl system never gives

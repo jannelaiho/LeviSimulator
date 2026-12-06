@@ -40,6 +40,8 @@ async function reset(at) {
       s.time = 12 * 60;
       s.stats.money = 2000;
       L.forest.clear();
+      // a bear left from an earlier case (the wounded one charges) would walk into the next case's line of fire
+      for (const b of L.npcs.bears.list) b.active = false;
       if (s.brawl) s.brawl.heat = 0;
       if (s.wanted) Object.assign(s.wanted, { phase: "none", level: 0, unseen: 0, t: 0, handoff: null, bust: null });
       if ("policeComing" in s) s.policeComing = false;

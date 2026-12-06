@@ -100,6 +100,10 @@ const LADDER_STAND = 0.38;
 const LADDER_SPEED = 0.9;
 /** horizontal speed cap on stair treads and landings (m/s): a brisk run up, not a sprint */
 const STAIR_PACE = 3.6;
+/** on a ladder this long (s) before Space lets go or S turns you round: the press that grabbed it is not a let-go */
+const LADDER_GRIP = 0.25;
+/** Space lets go of a ladder only this close above its foot (m): a hop down, not a fall */
+const LADDER_DROP = 1.6;
 
 const SH: ClimbShape[] = [];
 let shN = 0;
@@ -664,6 +668,29 @@ function runAct(s: SimState, inp: SimInput, w: SimWorld, dt: number): void {
       return;
     }
     case CA.ladder: {
+      const foot = w.heightAt(a.x1, a.z1);
+      if (a.t > LADDER_GRIP) {
+        // Space near the bottom: let go and drop to the ground
+        if (inp.jump && p.y - foot < LADDER_DROP) {
+          p.x = a.x1;
+          p.z = a.z1;
+          p.vx = a.nx * 0.8;
+          p.vz = a.nz * 0.8;
+          p.perch = null;
+          end(s);
+          return;
+        }
+        // back (S) on the way up: climb down from where you are
+        if (inp.forward < -0.5 && a.y1 > a.y0 && p.y - foot > 0.05) {
+          a.x0 = p.x;
+          a.y0 = p.y;
+          a.z0 = p.z;
+          a.y1 = foot;
+          a.t = 0;
+          a.dur = ((p.y - foot) / (LADDER_SPEED * 1.25)) * (1 + 0.8 * Math.max(0, s.stats.intox / 100 - 0.2)) + 0.05;
+          return;
+        }
+      }
       // onto the ladder's line in the first moments, then rung by rung
       const k = ease(Math.min(1, u * 4));
       p.x = a.x0 + (a.x1 - a.x0) * k;

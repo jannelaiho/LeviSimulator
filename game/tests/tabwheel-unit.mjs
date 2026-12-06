@@ -181,6 +181,14 @@ ok(
 );
 ok(!movedOffTap({ held: true, key: "KeyI", player: { mode: "walk", speed: 3 } }), "a held key keeps it open while moving");
 ok(!movedOffTap({ held: false, key: "", player: { mode: "walk", speed: 3 } }), "a wheel opened by touch stays (the stick is a separate thumb)");
+const drag = { from: 2, to: 2, stacked: true, swipe: false, moved: 50 };
+ok(swallowsDrag(drag), "a slanted drag that ends on the stack it began on uses nothing");
+ok(!swallowsDrag({ ...drag, to: 4 }), "a drag from a stack onto another slot chooses that slot");
+ok(!swallowsDrag({ ...drag, to: -2 }) && !swallowsDrag({ ...drag, to: -3 }), "one ending on the middle or off the wheel is the wheel's own business");
+ok(
+  !swallowsDrag({ ...drag, moved: 10 }) && !swallowsDrag({ ...drag, swipe: true }) && !swallowsDrag({ ...drag, stacked: false }),
+  "a short press, a swipe or a plain slot: not this rule",
+);
 
 console.log(bad ? "SOME FAILED" : "ALL OK");
 process.exit(bad ? 1 : 0);

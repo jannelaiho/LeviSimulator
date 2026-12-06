@@ -228,7 +228,8 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
 - Wait for conditions, not for time: `await until(page, () => window.__levi.state.…)`. Fixed sleeps make the
   suite slow on a quiet machine and flaky on a busy one. `until()` never throws; turn its result into a `check()`.
 - When something has to happen for a while (a key held, the world left to run), wait on sim time, not wall time:
-  `await simWait(page, 1.5)` returns once the game's simulation has run 1.5 s, however slowly the machine draws.
+  `await simWait(page, 1.5)` returns once the game's simulation has run 1.5 s, however slowly the machine draws;
+  a sim that does not run (paused, or a stalled page) throws, so the test fails with "the sim stalled".
   `window.__levi.simClock.ticks` counts the fixed sim steps; a function pushed onto `window.__levi.simClock.probes`
   runs on every step (take it off again when done), for recording something that lasts only a few steps.
   `untilSim(page, fn, arg, seconds)` is `until()` with its limit in sim seconds, for what the game does in its own time

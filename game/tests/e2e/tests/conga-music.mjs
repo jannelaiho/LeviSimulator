@@ -14,6 +14,8 @@ async function player() {
   return page;
 }
 const [A, B] = await Promise.all([player(), player()]);
+// B's game messages (why B left a line, if it does), printed with the kick tries
+await B.evaluate(() => { window.__toasts = []; setInterval(() => { const ev = window.__levi.state.events; if (ev.__t) return; const push = ev.push.bind(ev); ev.push = (...a) => { for (const e of a) window.__toasts.push(e.text.slice(0, 90)); return push(...a); }; ev.__t = true; }, 100); });
 await needRealTime(browser, [A, B], "music");
 const ids = { A: await A.evaluate(() => window.__leviNet.selfId), B: await B.evaluate(() => window.__leviNet.selfId) };
 const ci = (P) => P.evaluate(() => window.__leviAudio.congaInfo);
@@ -52,6 +54,11 @@ const near = ({ x, z }) => { const r = [...window.__leviNet.remotes.map.values()
 const placed = await Promise.all([until(A, near, bSpot, 15000), until(B, near, spot, 15000)]);
 check(placed[0] && placed[1], "A at the bar door, B 2.2 m behind");
 
+// A line ends by itself after 12 s standing still (STILL_END in src/player/conga.ts). A stands still until B has
+// joined, and on a busy machine the steps before the join took longer than that, so the line had ended before B
+// pressed E. The debug switch holds it until B is in the line; walking is tested after the join.
+const keepLine = (on) => A.evaluate((on) => { window.__levi.conga.holdStill = on; }, on);
+await keepLine(true);
 // A starts the conga; sample the gain of A's own tune while it fades in
 const fade = await A.evaluate(async ([me, slack]) => {
   const L = window.__levi, au = window.__leviAudio;
@@ -105,6 +112,7 @@ console.log("B conga", JSON.stringify(await info(B)), "B tune", JSON.stringify(o
 // (split) why a join failed (seen only with other tests running in parallel: run.sh runs this job alone)
 if (!joined || !own) console.log("join diag B:", JSON.stringify(await B.evaluate(() => { const L = window.__levi, n = window.__leviNet, p = L.state.player, r = [...n.remotes.map.values()][0]?.cur; return { prompt: window.__leviPromptAll?.() ?? "", heads: [...(L.conga.heads ?? new Map()).entries()].map(([k, h]) => [k, h.run, h.members, Math.round(performance.now() - h.seen)]), dA: r ? +Math.hypot(r.x - p.x, r.z - p.z).toFixed(2) : null, mode: L.conga.mode, tok: n.questTok }; })), "A:", JSON.stringify(await A.evaluate(() => ({ mode: window.__levi.conga.mode, roster: window.__levi.conga.roster, tok: window.__leviNet.questTok, p: [window.__levi.state.player.x, window.__levi.state.player.z].map((v) => +v.toFixed(1)) }))));
 check(!!joined && !!own, `B joined: the tune is B's own now (target ${bBefore} → ${own?.target}, duck ${own?.duck})`);
+await keepLine(false);
 
 // A leads a bit; still in phase
 for (let i = 0; i < 3; i++) { await A.keyboard.down("KeyW"); await sleep(1200); await A.keyboard.up("KeyW"); }
@@ -132,7 +140,7 @@ const kick = (tg) => B.evaluate(([tg, id, slack]) => new Promise((res) => {
       L.conga.onKey("Space");
       // (congasync) where the kick clock judged it (ms from the kick beat, - = early) vs where on the heard beat it was
       const judgedMs = Math.round(((g - (Math.round((g - 1) / 2) * 2 + 1)) / 2.2) * 1000), heardMs = Math.round(((fr - 1) / 2.2) * 1000);
-      res({ cue: document.querySelector(".conga-cue")?.textContent ?? "", combo: L.conga.info.combo, idx: L.conga.pressedIdx, heard: idx, tuneAheadMs: Math.round((d / 2.2) * 1000), judgedMs, heardMs, lagMs: s.lagMs });
+      res({ cue: document.querySelector(".conga-cue")?.textContent ?? "", mode: L.conga.info.mode, pmode: L.state.player.mode, combo: L.conga.info.combo, idx: L.conga.pressedIdx, heard: idx, tuneAheadMs: Math.round((d / 2.2) * 1000), judgedMs, heardMs, lagMs: s.lagMs });
     } else setTimeout(f, 2);
   };
   f();
@@ -142,6 +150,7 @@ const tries = [];
 const kickOn = async (tg) => { let k = null; for (let i = 0; i < 3 && !/HEY/.test(k?.cue ?? ""); i++) tries.push((k = await kick(tg))); return k; };
 const k1 = await kickOn(0.99), k2 = await kickOn(0.9), k0 = await kickOn(1.0);
 console.log("B kick tries:", JSON.stringify(tries));
+console.log("B messages:", JSON.stringify(await B.evaluate(() => window.__toasts.slice(-8))));
 console.log("B kick 0.01 beat before the heard kick:", JSON.stringify(k1), "| 0.10 before:", JSON.stringify(k2), "| on it:", JSON.stringify(k0));
 // (congasync) the heard tune and the kick clock agree: a kick on the heard beat is judged centred (was: the tune read
 // 67-71 ms ahead, so a kick right on it scored "Good"); output latency as the browser reports it

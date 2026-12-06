@@ -8,6 +8,7 @@ import { isGun } from "../combat/weapons"; // (police)
 import { stepWalk } from "./physics"; // (police) the escort walk
 import { BLACKOUT_FADE } from "./stats";
 import { slideBody } from "./fall";
+import { confiscateStolenSkis } from "./stolenSkis";
 import { WEAPONS } from "../combat/weapons";
 import { clamp, day, hourOfDay, pick, rand, toast } from "./state";
 import type { InteriorWorld, SimInput, SimState, SimWorld } from "./types";
@@ -722,6 +723,7 @@ function bookIt(s: SimState): void {
   b.knockdowns = 0;
   st.fun += 2;
   toast(s, `Fined €${q.fine} for ${q.why.toLowerCase()}${paid < q.fine ? ` (€${q.fine - paid} invoiced)` : ""}.`, "bad");
+  confiscateStolenSkis(s);
   if (st.intox >= 45) st.intox = Math.max(0, st.intox - 10);
 }
 

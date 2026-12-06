@@ -72,7 +72,11 @@ Things to know before changing code:
    in commits or pull requests.
 5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it, or to
    tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge button.
-6. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
+6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
+   a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
+   verdict on the pull request. Blocking findings are fixed and the fix is reviewed again. Pull requests that
+   change only documentation or agent rules are exempt.
+7. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
    so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
    pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
 
@@ -149,4 +153,5 @@ Procedures that are too long for this file live in `.claude/skills/` and load wh
 | Skill | Use it when |
 |---|---|
 | `e2e` | Running end-to-end tests for a change, or working out why one failed |
+| `review` | Asked to review a pull request or branch you did not write |
 | `release` | Asked to merge a pull request or publish a release |

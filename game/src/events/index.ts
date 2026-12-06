@@ -27,7 +27,7 @@ import { Beacons } from "./beacons";
 import { TourBus } from "./bus"; // (busfix)
 import { MARK, fadeBand, markerCtx, markerMode } from "../ui/markers"; // (markers)
 import { Aurora, Fireworks, Sprites, Storm } from "./fx";
-import { BAR_GROUP } from "./barWalk";
+import { ENTOURAGE, STAG } from "./barWalk";
 import { eventMarkers } from "./markers";
 import { buildPlaces, doorFront, Path, type Places } from "./places";
 import { EventProps, type InstBatch } from "./props";
@@ -41,6 +41,7 @@ import {
   derbyHeat,
   derbyNpcS,
   JUDGES,
+  entourageAt,
   livePos,
   polttaritAt,
   RACE_BETS,
@@ -95,6 +96,14 @@ const C = (h: string) => new THREE.Color(h);
 const SKIN = [C("#f1c9a5"), C("#e0ac8a"), C("#c68863")];
 const o4 = [0, 0, 0, 0];
 const o6 = [0, 0, 0, 0, 0, 0];
+/** the celebrity: gold jacket, black trousers, white hat */
+const starLook = (l: Look) => {
+  l.jacket = C("#d4af37");
+  l.pants = C("#111111");
+  l.hatType = 1;
+  l.hat = C("#ffffff");
+  l.scale = 1.05;
+};
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
@@ -1279,7 +1288,7 @@ export class EventSystem {
 
   private polttarit(h: Happening, now: number, pos: number[]): void {
     const [x, z] = pos;
-    for (let i = 0; i < BAR_GROUP; i++) {
+    for (let i = 0; i < STAG.n; i++) {
       const groom = i === 0;
       const a = this.actors.get(`${h.id}:p${i}`, "street", groom ? "drunk" : "partier", (l, r) => {
         if (groom) {
@@ -1312,32 +1321,24 @@ export class EventSystem {
   }
 
   private celeb(h: Happening, now: number, pos: number[]): void {
-    const [x, z, dx, dz] = pos;
-    const moving = dx !== 0 || dz !== 0;
-    const c = this.actors.get(`${h.id}:star`, "ski", "skier", (l) => {
-      l.jacket = C("#d4af37");
-      l.pants = C("#111111");
-      l.hatType = 1;
-      l.hat = C("#ffffff");
-      l.scale = 1.05;
-    });
-    const fyaw = moving ? yawOf(dx, dz) : this.time * 0.3;
-    this.actors.set(c, x, this.y(x, z), z, fyaw, moving ? "walk" : "wave", 1.2);
-    const fx = -Math.sin(fyaw),
-      fz = -Math.cos(fyaw);
-    for (let i = 0; i < 12; i++) {
-      const a = this.actors.get(`${h.id}:f${i}`, i % 3 ? "street" : "kid", i % 3 ? "tourist" : "kid");
-      const ang = (i / 12) * Math.PI * 2 + 0.3;
-      const r = 2.6 + (i % 3) * 0.9;
-      let px = x + Math.cos(ang) * r,
-        pz = z + Math.sin(ang) * r;
-      if (moving) {
-        px -= fx * 2.5;
-        pz -= fz * 2.5;
+    const [x, z] = pos;
+    // the celebrity leads, the fans crowd round at a bar and follow in pairs along the road (src/events/barWalk.ts)
+    for (let i = 0; i < ENTOURAGE.n; i++) {
+      const star = i === 0;
+      const k = i - 1;
+      const a = star
+        ? this.actors.get(`${h.id}:star`, "ski", "skier", starLook)
+        : this.actors.get(`${h.id}:f${k}`, k % 3 ? "street" : "kid", k % 3 ? "tourist" : "kid");
+      const m = entourageAt(this.P, h, now, i, o6);
+      const px = m[0],
+        pz = m[1];
+      if (m[2] !== 0 || m[3] !== 0) this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[2], m[3]), "walk", 1.2);
+      else if (star) this.actors.set(a, px, this.y(px, pz), pz, this.time * 0.3, "wave", 1.2);
+      else {
+        this.actors.set(a, px, this.y(px, pz), pz, yawOf(m[4] - px, m[5] - pz), "phone", 1.2);
+        // camera flashes
+        if (Math.sin(this.time * 3.1 + k * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
       }
-      this.actors.set(a, px, this.y(px, pz), pz, yawOf(x - px, z - pz), moving ? "walk" : "phone", 1.2);
-      // camera flashes
-      if (!moving && Math.sin(this.time * 3.1 + i * 2.7) > 0.97) this.flames.add(px, this.y(px, pz) + 1.9, pz, 1.6, 1, 1, 1, 1);
     }
     const ce = celebOf(seedDay(h)); // (clock)
     this.chant(

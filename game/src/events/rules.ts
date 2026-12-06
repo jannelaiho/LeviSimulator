@@ -6,10 +6,9 @@
 import type { Command, SimState } from "../sim";
 import { clamp } from "../sim/state";
 import { hash01 } from "../npc/rng";
-import type { Pt } from "../types";
 import { reportScore } from "../scores/report"; // (scores) slalom / big air / derby / karaoke results
 import { Path, type Places } from "./places";
-import { barFirst, barMember } from "./barWalk";
+import { barFirst, barMember, ENTOURAGE, STAG } from "./barWalk";
 import {
   bigairField,
   karaokeField,
@@ -194,26 +193,6 @@ const dayOfTime = (t: number) => Math.floor(t / 1440) + 1;
 
 const o4 = [0, 0, 0, 0];
 
-/** Where moving happenings are at game time `now` (shared by sim + render, deterministic). */
-export function routePos(route: Pt[], h: Happening, now: number, slot: number, out: number[] = [0, 0, 0, 0]): number[] {
-  const n = route.length;
-  const k = Math.max(0, now - h.start) / slot;
-  const i = Math.floor(k),
-    f = k - i;
-  const off = Math.floor(hash01(seedT(h), 3) * n); // (clock) world-seeded
-  const a = route[(i + off) % n],
-    b = route[(i + 1 + off) % n];
-  const w = clamp((f - 0.7) / 0.3, 0, 1); // stand 70 % of the slot, walk the rest
-  out[0] = a[0] + (b[0] - a[0]) * w;
-  out[1] = a[1] + (b[1] - a[1]) * w;
-  const dx = b[0] - a[0],
-    dz = b[1] - a[1],
-    l = Math.hypot(dx, dz) || 1;
-  out[2] = w > 0 && w < 1 ? dx / l : 0;
-  out[3] = w > 0 && w < 1 ? dz / l : 0;
-  return out;
-}
-
 /** Torch descent: lead skier distance along the path. */
 export const torchS = (P: Places, h: Happening, now: number) => clamp((now - h.start) / ((h.end - h.start) * 0.75), 0, 1) * P.torch.path.total;
 
@@ -223,7 +202,12 @@ export const RACE_BETS = 20,
 
 /** Member i of the polttarit group (0 = the groom, who leads): [x, z, dirX, dirZ, ringX, ringZ], see barMember. */
 export function polttaritAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
-  return barMember(P.barWalk, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
+  return barMember(P.barWalk, STAG, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
+}
+/** Member i of a celebrity sighting (0 = the celebrity, then the fans), as polttaritAt. Starts at the bar the
+ * straight-line round started at. */
+export function entourageAt(P: Places, h: Happening, now: number, i: number, out: number[]): number[] {
+  return barMember(P.barWalk, ENTOURAGE, barFirst(P.barWalk, hash01(seedT(h), 3)), Math.max(0, now - h.start), i, out);
 }
 const o6 = [0, 0, 0, 0, 0, 0];
 
@@ -235,7 +219,9 @@ export function livePos(P: Places, h: Happening, now: number, out: number[] = [0
       for (let k = 0; k < 4; k++) out[k] = o6[k];
       return out;
     case "celeb":
-      return routePos(P.barRoute, h, now, 14, out);
+      entourageAt(P, h, now, 0, o6);
+      for (let k = 0; k < 4; k++) out[k] = o6[k];
+      return out;
     case "torch":
       P.torch.path.at(torchS(P, h, now), out);
       return out;

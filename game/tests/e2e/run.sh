@@ -65,6 +65,7 @@ police         low  police.mjs
 climb2-hop     low  climb2-hop.mjs
 touch          full touch.mjs
 title-intro    full title-intro.mjs
+title-hotel    full title-hotel.mjs
 hunt           low  hunt.mjs
 snowball       full snowball.mjs
 ride-basic     low  ride-basic.mjs

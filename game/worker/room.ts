@@ -155,6 +155,8 @@ interface Conn {
   dirty: boolean;
   /** (voice) signalling / credential state (worker/voice.ts) */
   voice?: VoiceConn;
+  /** (reloadclone) when this in-memory record was made (connect or wake from hibernation): grace for the silence check */
+  born: number;
 }
 
 const STATE_RATE = 15; // per second, burst 15
@@ -162,13 +164,17 @@ const CHAT_RATE = 1; // per second, burst 3
 const CHAT_BURST = 3;
 const NICK_COOLDOWN_MS = 10_000;
 const MAX_STRIKES = 300;
+/** (reloadclone) a joined socket with no message and no auto-answered "ping" for this long is a ghost whose close never
+ * reached us. Clients ping every 4 s; a hidden tab's timers can slow to one a minute, hence the margin. */
+const SILENT_MS = 90_000;
+const REAP_EVERY_MS = 10_000;
 const HIT_RATE = 3; // per second, burst 3
 const DRIVE_MODE = MODES.indexOf("drive");
 const INSIDE_MODE = MODES.indexOf("inside"); // (barfight)
 const INDOOR_HIT_RANGE_CM = 400; // (barfight) interior-local, + lag slack
 const BRAWL_MODES = new Set([MODES.indexOf("walk"), MODES.indexOf("ski"), MODES.indexOf("crashed")]);
 
-const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, hitTok: HIT_RATE, hitT: Date.now(), strikes: 0, dirty: false });
+const newConn = (a: Attachment): Conn => ({ a, stateTok: STATE_RATE, stateT: Date.now(), chatTok: CHAT_BURST, chatT: Date.now(), nickT: 0, hitTok: HIT_RATE, hitT: Date.now(), strikes: 0, dirty: false, born: Date.now() }); // (reloadclone) born
 
 export class Room extends DurableObject<Env> {
   private conns = new Map<WebSocket, Conn>();
@@ -182,6 +188,8 @@ export class Room extends DurableObject<Env> {
   private st: StatsPend;
   private roomName = "";
   private stHolder: WebSocket | null = null;
+  /** (reloadclone) last silent-ghost sweep (ms) */
+  private reapT = 0;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -255,6 +263,7 @@ export class Room extends DurableObject<Env> {
     if (!Array.isArray(m) || typeof m[0] !== "string") return this.strike(ws, c, 2);
     const now = Date.now();
     this.statsTick(); // (stats) at most one report a minute, piggybacked on traffic
+    if (now - this.reapT > REAP_EVERY_MS) this.reap(ws); // (reloadclone) piggybacked on traffic too
 
     if (c.a.id === 0) {
       if (m[0] !== "h") return this.strike(ws, c, 1);
@@ -644,6 +653,35 @@ export class Room extends DurableObject<Env> {
     this.send(ws, ["w", welcome]);
     this.broadcast(["j", id, c.a.nick, look], ws);
     this.statsTick(); // (stats)
+    this.reap(ws); // (reloadclone) after the welcome: a silent ghost the newcomer was just told about gets its "l" now
+  }
+
+  /**
+   * (reloadclone) drop joined sockets that have gone silent (SILENT_MS without a message or an auto-answered ping): their
+   * page is gone but the close never reached us (reload / tab closed on a flaky link), so everyone kept seeing a frozen
+   * clone. Tell the others they left; the late close event must not announce it twice.
+   */
+  private reap(self: WebSocket): void {
+    const now = Date.now();
+    this.reapT = now;
+    for (const [w, o] of [...this.conns]) {
+      if (w === self || o.a.id <= 0) continue;
+      let last = Math.max(o.born, o.a.rx);
+      try {
+        last = Math.max(last, this.ctx.getWebSocketAutoResponseTimestamp(w)?.getTime() ?? 0);
+      } catch {
+        /* closed */
+      }
+      if (now - last < SILENT_MS) continue;
+      this.st.f("reaped"); // (stats)
+      this.leave(w);
+      try {
+        w.serializeAttachment({ ...o.a, id: 0 });
+        w.close(4004, "No sign of life");
+      } catch {
+        /* already gone */
+      }
+    }
   }
 
   private uniqueNick(nick: string, self: WebSocket): string {

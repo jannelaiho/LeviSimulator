@@ -141,11 +141,13 @@ export class Meetup {
     return out;
   }
 
-  /** Short offer text: "taxi €14 · beam €60" / "taxi €14 (nearest road, 300 m from them) · beam: they're on a lift". */
-  offerText(m: MeetPlan): string {
-    const t = m.taxi ? `taxi €${m.taxi.fee}${m.taxi.note ? ` (${m.taxi.note})` : ""}` : `no taxi: ${m.taxiWhy}`;
-    const b = m.beam ? `beam €${BEAM_FEE}` : `no beam: ${m.beamWhy}`;
-    return `${t} · ${b}`;
+  /** What the keys cannot say: why an option is missing, where the taxi stops ("" = nothing to add). */
+  offerNote(m: MeetPlan): string {
+    const notes: string[] = [];
+    if (m.taxi?.note) notes.push(m.taxi.note);
+    if (!m.taxi) notes.push(`no taxi: ${m.taxiWhy}`);
+    if (!m.beam) notes.push(`no beam: ${m.beamWhy}`);
+    return notes.join(" · ");
   }
 
   /** Taxi to a player in the room by id (phone: Ruber's Friends, Together). */
@@ -165,7 +167,7 @@ export class Meetup {
     // the person, not the prompt's label ("Aino", not "Aino: Sauna at Hullu Poro")
     const nick = this.o.net.remotes.map.get(dest.follow || dest.who[0])?.nick ?? dest.label;
     if (kind === "taxi") {
-      if (!m.taxi) return this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false;
+      if (!m.taxi) return (this.o.toast(`No taxi: ${m.taxiWhy}.`, "info"), false);
       const name = m.taxi.note ? `the road nearest ${nick}` : nick;
       this.o.commands.push({ type: "drive", cmd: { a: "callTaxi", name, x: m.taxi.x, z: m.taxi.z } });
       this.ride = { dest, name, nick, obj: null, t0: now() };
@@ -206,7 +208,8 @@ export class Meetup {
       return;
     }
     const rp = this.roadPoint(w.x, w.z);
-    if (rp && rp.d <= ROAD_MAX && Math.hypot(rp.x - t.dest.x, rp.z - t.dest.z) > 1) this.o.commands.push({ type: "drive", cmd: { a: "moveTaxiDrop", x: rp.x, z: rp.z } });
+    if (rp && rp.d <= ROAD_MAX && Math.hypot(rp.x - t.dest.x, rp.z - t.dest.z) > 1)
+      this.o.commands.push({ type: "drive", cmd: { a: "moveTaxiDrop", x: rp.x, z: rp.z } });
   }
 
   /** Debug / tests: the player a booked taxi is following, if any. */

@@ -171,6 +171,7 @@ html.touch .so-line .k b{pointer-events:auto;min-width:52px;padding:10px 8px 8px
 .ph-tg .ph-btn{padding:5px 7px 3px;font-size:13px}
 .ph-tg:has(+ .ph-tg.mt){border-bottom:0}
 .ph-tg.mt{padding:0 4px 5px} /* (meetup) taxi / beam row under a Together row */
+html.phone .so-line.meet{max-width:470px} /* three keys: end left of the thumb buttons (the line is zoomed to .66 on phones) */
 `;
 
 /** Tunable timings (seconds). Tests shorten them via social.tune(). */
@@ -465,12 +466,14 @@ export class SocialSystem {
     if (!m) return false;
     const plan = m.plan(dest, this.o.getState());
     if (!plan.taxi && !plan.beam) return false;
-    const keys = `${plan.taxi ? `<span class="k"><b>U</b>taxi</span>` : ""}${plan.beam ? `<span class="k"><b>B</b>beam</span>` : ""}<span class="k"><b>K</b>${no}</span>`;
+    // the prices sit on the keys: on a phone the text is cut short, the keys never are
+    const keys = `${plan.taxi ? `<span class="k"><b>U</b>taxi €${plan.taxi.fee}</span>` : ""}${plan.beam ? `<span class="k"><b>B</b>beam €${BEAM_FEE}</span>` : ""}<span class="k"><b>K</b>${no}</span>`;
+    const note = m.offerNote(plan);
     this.line = null;
     this.show({
       kind: "meet",
       key: "meet",
-      html: `${escapeHtml(head)}<em> · ${escapeHtml(m.offerText(plan))}</em>`,
+      html: `${escapeHtml(head)}${note ? `<em> · ${escapeHtml(note)}</em>` : ""}`,
       until: now() + 12,
       ids: dest.who,
       meet: dest,

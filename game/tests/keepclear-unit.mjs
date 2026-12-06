@@ -66,6 +66,7 @@ export { placeHuts } from "./src/player/skiHire.ts";
 export { seasonSpots } from "./src/season/mount.ts";
 export { default as seasonFeature } from "./src/season/season.feature.ts";
 export { XC_ENABLED, YARDS_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
+export { TuikkuSite } from "./src/world/tuikku.ts";
 `,
     resolveDir: ROOT,
     loader: "ts",
@@ -140,7 +141,7 @@ const ok = (c, m) => {
   console.info = noop;
   // the same steps, in the same order, as loadWorld (src/world/index.ts) up to the queries the placement reads
   const town = new M.Town(hf, f, q, glow, lights, terrain.uniforms);
-  ok(!M.TUIKKU_ENABLED, "the panorama restaurant is off (this test does not build its deck)");
+  if (M.TUIKKU_ENABLED) M.TuikkuSite.create(hf, f, q, glow, lights, terrain.uniforms, town.group);
   const xc = M.XC_ENABLED ? new M.XcTracks(hf, f, glow, lights, terrain.uniforms, terrain.heightTex, terrain.detailTex) : null;
   if (xc)
     for (let i = 0, l = xc.solids; i + 4 < l.length; i += 5)

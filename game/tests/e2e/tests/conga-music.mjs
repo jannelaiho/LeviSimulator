@@ -159,7 +159,7 @@ const own = await until(
   ([id, t]) => {
     const c = window.__leviAudio.congaInfo;
     const s = c?.slots.find((q) => q.id === id);
-    return !!s && s.target > t && c.duck < 0.9 ? { target: s.target, duck: c.duck } : null;
+    return s && s.target > t && c.duck < 0.9 ? { target: s.target, duck: c.duck } : null;
   },
   [lineId, bBefore],
   8000,
@@ -365,7 +365,7 @@ const ducked = await until(
   (me) => {
     const c = window.__leviAudio.congaInfo;
     const s = c.slots.find((q) => q.id.startsWith(`p:${me}:`));
-    return window.__levi.conga.info.mode === 1 && !!s && s.gain > 0.5 && c.duck < 0.5 ? { duck: c.duck, gain: s.gain, title: s.title } : null;
+    return window.__levi.conga.info.mode === 1 && s && s.gain > 0.5 && c.duck < 0.5 ? { duck: c.duck, gain: s.gain, title: s.title } : null;
   },
   ids.A,
   10000,

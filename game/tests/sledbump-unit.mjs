@@ -1,0 +1,77 @@
+// Node unit checks for the sled bump message (src/sledhill/proto.ts): the server check, the receiver check, and what
+// an old server / old client does with it.
+//   node tests/sledbump-unit.mjs     Ends with "ALL OK" (exit 0) or "SOME FAILED" (exit 1).
+// The sources import without extensions, so they are bundled in memory with esbuild (a vite dependency).
+import { build } from "esbuild";
+
+const out = await build({
+  stdin: {
+    contents: `export * from "./src/sledhill/proto.ts"; export { sledToWire } from "./src/sledhill/wire.ts"; export { F, MODES, validQuest, QUEST_OPS } from "./src/net/protocol.ts";`,
+    resolveDir: new URL("..", import.meta.url).pathname,
+    loader: "ts",
+  },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  write: false,
+  logLevel: "silent",
+});
+const M = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
+const { SLED_QID, SLED_R, BUMP_MAX, BUMP_RANGE_CM, BUMP_GAP_MS, BUMP_LAG_M, validSledBump, bumpPush, onSled, sledToWire, F, MODES, validQuest } = M;
+
+let bad = 0;
+const ok = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) bad++; };
+
+const SKI = MODES.indexOf("ski"), WALK = MODES.indexOf("walk");
+const tob = sledToWire({ kind: 0 }), tube = sledToWire({ kind: 1 });
+// WireState: [x, y, z, yaw, mode, speed, intox, flags, steer, veh, vcol, interior] (cm)
+const st = (x, z, o = {}) => [x, 0, z, 0, o.mode ?? SKI, 500, 0, o.flags ?? F.seated, 0, 0, o.vcol ?? tob, o.interior ?? ""];
+const A = st(0, 0), B = st(150, 0);
+const D = (to = 2, dx = 300, dz = -100) => [to, dx, dz];
+const v = (op, d, s, t, since = 10_000) => validSledBump(op, d, 1, s, t, since);
+
+// --- server
+ok(v("mark", D(), A, B), "two sleds side by side: a bump is relayed");
+ok(!v("prog", D(), A, B) && !v("join", D(), A, B), "only op mark");
+ok(!v("mark", [2, 300], A, B) && !v("mark", [2, 300, 0, 0], A, B), "exactly [to, dvx, dvz]");
+ok(!v("mark", D(1), A, B), "not at yourself");
+ok(!v("mark", D(0), A, B) && !v("mark", ["2", 300, 0], A, B), "the target is a player id");
+ok(!v("mark", D(2, 1.5, 0), A, B), "whole cm/s only");
+ok(v("mark", D(2, BUMP_MAX * 100, 0), A, B) && !v("mark", D(2, BUMP_MAX * 100 + 1, 0), A, B), `a push up to ${BUMP_MAX} m/s on an axis`);
+ok(!v("mark", D(2, 1000, 1000), A, B), "and up to that in all");
+ok(!v("mark", D(), null, B) && !v("mark", D(), A, null), "both players' states are known");
+ok(!v("mark", D(), A, st(BUMP_RANGE_CM + 1, 0)), `the target within ${BUMP_RANGE_CM / 100} m of the sender (a stranger across the hill is refused)`);
+ok(v("mark", D(), A, st(BUMP_RANGE_CM, 0)), "at the edge of that range: relayed");
+ok(!v("mark", D(), st(0, 0, { mode: WALK, flags: 0 }), B), "the sender on foot: refused");
+ok(!v("mark", D(), A, st(150, 0, { flags: 0, vcol: 0 })), "the target skiing (no sled): refused");
+ok(!v("mark", D(), A, st(150, 0, { vcol: sledToWire({ kind: 0, passenger: true, driver: 5 }) })), "the target sitting behind someone: refused");
+ok(!v("mark", D(), st(0, 0, { mode: WALK, vcol: sledToWire({ kind: 0, carry: true }) }), B), "the sender carrying a sled: refused");
+ok(!v("mark", D(), A, st(150, 0, { interior: "bar" })), "the target indoors: refused");
+ok(v("mark", D(), A, st(150, 0, { vcol: tube })), "a tube counts as a sled");
+ok(!v("mark", D(), A, B, BUMP_GAP_MS - 1) && v("mark", D(), A, B, BUMP_GAP_MS), `at most one bump per ${BUMP_GAP_MS} ms from a sender`);
+
+// --- receiver
+const cur = (x, z, o = {}) => ({ mode: o.mode ?? "ski", flags: o.flags ?? F.seated, vcol: o.vcol ?? tob, interior: o.interior ?? "", x, z });
+const lim = SLED_R[0] + SLED_R[0] + BUMP_LAG_M;
+const p = bumpPush(cur(1, 0), 0, 0, 0, 300, -100);
+ok(!!p && Math.abs(p.dvx - 3) < 1e-9 && Math.abs(p.dvz + 1) < 1e-9, "a sled next to ours: the push is taken (cm/s to m/s)");
+ok(bumpPush(cur(lim - 0.01, 0), 0, 0, 0, 100, 0) && !bumpPush(cur(lim + 0.01, 0), 0, 0, 0, 100, 0), `from at most both radii + ${BUMP_LAG_M} m`);
+ok(!bumpPush(null, 0, 0, 0, 100, 0), "a sender we do not see: nothing");
+ok(!bumpPush(cur(1, 0, { mode: "walk", flags: 0 }), 0, 0, 0, 100, 0), "a sender on foot: nothing");
+ok(!bumpPush(cur(1, 0, { vcol: sledToWire({ kind: 0, passenger: true, driver: 3 }) }), 0, 0, 0, 100, 0), "a sender sitting behind someone: nothing");
+const big = bumpPush(cur(1, 0), 0, 0, 0, 1e7, 1e7);
+ok(!!big && Math.abs(Math.hypot(big.dvx, big.dvz) - BUMP_MAX) < 1e-9, `a huge push is clamped to ${BUMP_MAX} m/s`);
+ok(!bumpPush(cur(1, 0), 0, 0, 0, "300", 0) && !bumpPush(cur(1, 0), 0, 0, 0, NaN, 0), "a push that is not a number: nothing");
+ok(onSled("ski", F.seated, tube, "") && !onSled("ski", 0, tube, ""), "riding = mode ski, seated, the sled tag");
+
+// --- old / new
+// an old server checks only the shape: it relays a stranger's push from across the hill, and the receiver check refuses it
+const far = ["mark", SLED_QID, [2, 1200, 0]];
+ok(!!validQuest(...far), "an old server relays the message (a quest op, a valid quest id, small ints)");
+ok(!bumpPush(cur(300, 0), 0, 0, 0, 1200, 0), "a push relayed unchecked by an old server from a sled 300 m away: refused on arrival");
+// an old client: "sled" is not a quest id any older client handles, so its quest code drops the message unread;
+// it never sends one either, so a new server only ever sees these from new clients
+ok(SLED_QID === "sled" && /^[a-z0-9_]{1,24}$/.test(SLED_QID), "the quest id is a valid one an old client has no handler for");
+
+console.log(bad ? "SOME FAILED" : "ALL OK");
+process.exit(bad ? 1 : 0);

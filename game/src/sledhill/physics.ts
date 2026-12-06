@@ -12,11 +12,12 @@
  */
 import { Vector3 } from "three";
 import { bumpAt, onLanes, runoutAt, sOf, uOf, BANK_S, RUNOUT_U0, RUNOUT_U1 } from "./site";
+import { SLED_R } from "./proto";
 
 export type SledKind = 0 | 1;
 export const TOBOGGAN: SledKind = 0;
 export const TUBE: SledKind = 1;
-export const SLED_R = [0.45, 0.62] as const;
+export { SLED_R };
 
 export interface V3 {
   x: number;

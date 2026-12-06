@@ -12,6 +12,7 @@
 import { pruneChat } from "./chatKeep"; // (chatfade)
 import { DurableObject } from "cloudflare:workers";
 import { FIGHT_QID, SNOW_QID, validFight, validSnowball } from "../src/snowball/proto"; // (snowball)
+import { SLED_QID, validSledBump } from "../src/sledhill/proto";
 import { budgetFetch, voiceMessage, voiceOff, VOICE_SERVER_ON, type VoiceConn, type VoiceEnv, type VoiceRoom } from "./voice"; // (voice)
 import { VOICE_MSG_MAX } from "../src/voice/proto"; // (voice)
 import { StatsPend, statsAdd, statsGet, statsVoice, type StatsEnv, type StatsSnap } from "./stats"; // (stats)
@@ -132,6 +133,8 @@ interface Conn {
   /** quest message token bucket (src/quests) */
   questTok?: number;
   questT?: number;
+  /** last sled bump relayed (ms) */
+  sledT?: number;
   /** (guns) last shot relayed (ms) */
   shotT?: number;
   /** (throw) last thrown thing relayed */
@@ -450,6 +453,13 @@ export class Room extends DurableObject<Env> {
         if (q.qid === TOURS_QID && !validTours(q.op, q.data, c.a.s ?? null)) return; // (tours) convoy / aurora-watch state of a rider, outdoors
         if (q.qid === SNOW_QID && !validSnowball(q.op, q.data, c.a.s ?? null)) return; // (snowball) throws / hits / scoops next to the sender, outdoors
         if (q.qid === FIGHT_QID && !validFight(q.op, q.data, c.a.s ?? null)) return; // (snowball) Lumisota match open / join / leave / events
+        if (q.qid === SLED_QID) {
+          // a push on another player: both on sleds and next to each other in the states we have
+          let t: Conn | null = null;
+          for (const o of this.conns.values()) if (o.a.id === q.data[0]) t = o;
+          if (!validSledBump(q.op, q.data, c.a.id, c.a.s ?? null, t?.a.s ?? null, now - (c.sledT ?? 0))) return;
+          c.sledT = now;
+        }
         c.questTok -= 1;
         this.st.f(`q:${q.qid}`); // (stats) quest / co-op relays by quest id (+ open / join / done separately)
         if (q.op === "open" || q.op === "join" || q.op === "done") this.st.f(`q:${q.qid}.${q.op}`);

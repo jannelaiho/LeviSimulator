@@ -165,6 +165,18 @@ async function main(): Promise<void> {
       controls.lock();
     },
   });
+  // what a pick brings (a purchase, a refused shift, a card pack that does not fit) is said on the wheel's line:
+  // the toasts are held while a wheel is open
+  let answered = 0;
+  hud.onWheel = (t) => {
+    const pick = choice.recentPick;
+    if (!pick) return false;
+    const text = stripEmoji(t.text);
+    const line = state.venueLine;
+    if (!line.includes(text)) state.venueLine = answered === pick ? `${line} ${text}` : text;
+    answered = pick;
+    return true;
+  };
   const map = new TrailMap(hud.root, f, world.meta);
   const help = new HelpScreen(hud.root);
   mountAudioSettings();

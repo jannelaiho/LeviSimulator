@@ -485,13 +485,13 @@ export class DriveSystem {
     return null;
   }
 
-  /** Hold E started next to something snowy: a parked prop first becomes a sim vehicle (brushing itself is the held SimInput.brush). */
   /** B does something here: on foot or skis next to a vehicle (the old brush key; the sim brushes while B is held). */
   usesB(s: SimState): boolean {
     const m = s.player.mode;
     return (m === "walk" || m === "ski") && !!this.findTarget(s);
   }
 
+  /** Hold E started next to something snowy: a parked prop first becomes a sim vehicle (brushing itself is the held SimInput.brush). */
   startBrush(s: SimState, commands: Command[]): void {
     const t = this.findTarget(s);
     if (t?.t === "prop")

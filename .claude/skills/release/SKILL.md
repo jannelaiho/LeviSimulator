@@ -1,0 +1,93 @@
+---
+name: release
+description: Merge a finished pull request into main, or publish a release of main to production. Use only when the person you are working for asks for that merge or release in the current session.
+---
+
+# Merging and releasing
+
+Both actions are outward-facing. Do them only on an explicit request in this session; one go-ahead covers one
+merge or one release. If anything below fails, stop and report: do not improvise around it.
+
+## Merging a pull request
+
+The squash and merge buttons rewrite the commit's author and committer with the account's primary email. Do
+not use them, and do not use `gh pr merge`. Merge by fast-forward so the commits land exactly as written.
+
+```sh
+git fetch origin
+git rebase origin/main                       # on the pull request's branch, in its worktree
+# type-check again if the rebase changed anything
+git push --force-with-lease origin <branch>
+gh pr checks <number> --watch                # wait for CI on the rebased commit
+git log --format='%ae %ce %s' origin/main..HEAD    # every line: the contributor's own address, no AI attribution
+git push origin <branch>:main                # fast-forward; GitHub marks the pull request merged
+git push origin --delete <branch>
+git worktree remove <path> && git branch -D <branch>
+```
+
+- CI must be green on the exact commit you push to `main`.
+- If the push is rejected, `main` moved: rebase again and wait for CI again. Never force-push `main`.
+- Merging does not deploy. Only publishing a release does.
+
+## Publishing a release
+
+### Before
+
+1. `main` contains what is meant to ship and nothing unfinished that is not behind a flag. List the commits
+   since the last release: `git log --oneline $(gh release view --json tagName -q .tagName)..origin/main`.
+2. The checks in `CLAUDE.md` have been run on that commit: type-checks, build, unit tests, the e2e tests for
+   what changed and the smoke set (the `e2e` skill). A release that turns on flagged features gets the full suite.
+3. Write the notes to a file. One line per player-visible change, in plain language, no file names, under
+   these headings in this order, leaving out any that are empty:
+
+   ```markdown
+   ## Features
+   ## Fixes
+   ## Technical improvements
+   ## Known issues
+   ```
+
+   Known issues are honest: include what was found and not fixed, and what was not tested on real devices.
+
+### Publish
+
+The tag is `vYYYY.MM.DD.N`: today's date and the next free number for the day, starting at 1.
+
+```sh
+SHA=$(git rev-parse origin/main)             # the full 40-character hash; a short one is rejected
+gh release create vYYYY.MM.DD.N --target "$SHA" --title vYYYY.MM.DD.N --notes-file notes.md
+```
+
+Publishing triggers the deploy workflow. Watch that run, not an earlier one:
+
+```sh
+sleep 10
+gh run list --event release --limit 1 --json databaseId,headSha,status
+gh run watch <databaseId> --exit-status
+```
+
+Check that `headSha` is the commit you released before trusting the result.
+
+### After
+
+```sh
+cd game
+node tests/headers.mjs https://levi-simulator.rotsi.workers.dev
+ONLY=sanity E2E_OUT=/tmp/levi-live npm run test:e2e -- https://levi-simulator.rotsi.workers.dev 2
+```
+
+Then tell the person, in this order: the version and that it is live; the result of the deploy and the two
+live checks; what shipped, grouped as in the notes; what was not verified; and any step they must do
+themselves (for example a secret to set).
+
+### If the release is bad
+
+Do not delete the release or the tag, and do not force anything. Report what is wrong. The remedy, on the
+person's word, is a new release: either a fix on `main`, or a revert commit of the offending change, released
+with the next number.
+
+## Never
+
+- Never run `wrangler deploy` by hand; the workflow deploys.
+- Never read or print the production secrets, and never set one. A secret the release needs is set by the owner.
+- Never release from a branch other than `main` or from an unpushed commit.

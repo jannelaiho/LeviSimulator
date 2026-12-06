@@ -10,7 +10,7 @@ import { build } from "esbuild";
 const root = new URL("..", import.meta.url).pathname;
 const out = await build({
   stdin: {
-    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts";`,
+    contents: `export * from "./src/maps/mapMath.ts"; export { buildMapData } from "./src/maps/mapData.ts"; export { stopShown } from "./src/bus/stopNames.ts";`,
     resolveDir: root,
     loader: "ts",
   },
@@ -37,6 +37,7 @@ const {
   LabelBoxes,
   pickBand,
   buildMapData,
+  stopShown,
 } = M;
 
 let bad = 0;
@@ -159,6 +160,26 @@ ok(near(uprightAngle(-1, 0), 0) && near(uprightAngle(0, -1), Math.PI / 2) && nea
   for (let i = 1; i < d.labels.length; i++) if (d.labels[i].prio > d.labels[i - 1].prio) sorted = false;
   ok(sorted, "labels are tried in priority order");
   ok(d.places.filter((p) => p.kind === "bus").length === (f.busStops ?? []).length, "every bus stop has an icon");
+  // names come from what the game shows, never a raw OpenStreetMap name of a business
+  const stops = d.places.filter((p) => p.kind === "bus");
+  ok(
+    stops.every((p, i) => p.name === stopShown(f.busStops[i].name)),
+    "bus stops are named as the ski bus names them (src/bus/stopNames.ts)",
+  );
+  const renamed = f.busStops.map((b) => b.name).filter((n) => stopShown(n) !== n);
+  const shown = [...d.places.map((p) => p.name), ...d.labels.map((l) => l.text), d.home?.name, d.home?.what];
+  const raw = renamed.filter((n) => shown.includes(n));
+  ok(renamed.length > 0 && raw.length === 0, `no stop's raw business name is drawn (${raw.join(", ") || "none"} of ${renamed.length} renamed)`);
+  const venueNames = new Set(f.venues.map((v) => v.name));
+  ok(
+    d.places.every((p) => (p.kind === "bus" ? true : p.kind === "taxi" ? p.name === "Taxi stand" : venueNames.has(p.name))),
+    "every other place is named with the venue's in-game name, or not named from the data at all",
+  );
+  const src = fs.readFileSync(root + "src/maps/mapData.ts", "utf8");
+  ok(
+    /from "\.\.\/bus\/stopNames"/.test(src) && /name: stopShown\(b\.name\)/.test(src) && !/name: b\.name/.test(src),
+    "the map's stop labels are read through stopShown, not the stop's raw name",
+  );
   ok(
     d.shapes.every((s) => s.x0 <= s.x1 && s.z0 <= s.z1 && s.pts.length >= 4),
     "every shape has points and a box",

@@ -8,6 +8,7 @@ import type { Difficulty, Pt, RoadKind, VenueKind, WorldFeatures } from "../type
 import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { uprightAngle } from "./mapMath";
+import { stopShown } from "../bus/stopNames";
 
 export type ShapeKind = "lake" | "pisteArea" | "piste" | "latu" | "road" | "building" | "lift";
 
@@ -261,7 +262,8 @@ export function buildMapData(f: WorldFeatures, size: number): MapData {
     }
     places.push({ kind: VENUE_PLACE[v.kind] ?? "food", x: v.door[0], z: v.door[1], name: v.name, what: VENUE_WHAT[v.kind] ?? "" });
   }
-  for (const b of f.busStops ?? []) places.push({ kind: "bus", x: b.x, z: b.z, name: b.name, what: "Bus stop" });
+  // a stop is called what the ski bus calls it: OpenStreetMap names some after the business beside them
+  for (const b of f.busStops ?? []) places.push({ kind: "bus", x: b.x, z: b.z, name: stopShown(b.name), what: "Bus stop" });
   for (const t of f.taxiStands ?? []) places.push({ kind: "taxi", x: t.x, z: t.z, name: "Taxi stand", what: "Taxis wait here" });
 
   return { shapes, labels, places, home: homePlace, stations: new Float32Array(stations), half: size / 2, size };

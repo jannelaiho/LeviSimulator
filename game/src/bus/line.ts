@@ -1,7 +1,8 @@
 /**
  * (join) Board the buses: the village ski bus line and the tour coach from Kittilä airport.
  *
- * Ski bus ("Skibussi 1", src/bus/route.ts): two coaches run the line half a cycle apart. Where each one is comes
+ * Ski bus ("Skibussi 1", src/bus/route.ts): three coaches run the line a third of a cycle apart (the
+ * cycle is about 23 minutes, so one comes every 8 or so). Where each one is comes
  * from the timetable and the clock: online the server clock (RemotePlayers.serverNow), offline Date.now(), so
  * every client has them at the same place at the same moment. They are scripted traffic vehicles
  * (Vehicles.props, like the tour coach): drawn with the traffic bus model, solid, climbable (src/player/climb.ts),
@@ -31,7 +32,8 @@ import type { PropVehicle } from "../npc/vehicles";
 import type { Net } from "../net";
 import { registerAction, PRIORITY } from "../player/actions";
 import { seatsNear } from "../world/seats";
-import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute } from "./route";
+import { AXLE_F, AXLE_R, buildLine, DOOR_Z, DWELL, pathAt, timetable, type BusLineRoute, type StopSpot } from "./route";
+import { isVirtualStop, stopKerb } from "../world/busStopKerb";
 import { joinFromWire, JK } from "./wire";
 
 export const FARE = 4;
@@ -40,6 +42,8 @@ export const BUS_FLOOR = 0.42;
 export const COACH_FLOOR = 0.95;
 const COLOR = new THREE.Color("#2f8f4e");
 const REACH = 6;
+/** coaches on the line, evenly spread over the timetable */
+const COACHES = 3;
 const yawOf = (dx: number, dz: number) => Math.atan2(-dx, -dz);
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
@@ -130,7 +134,7 @@ export class BusLine {
   private box: [number, number, number] = [1.28, 6.5, 6.1];
 
   constructor(private o: BusLineOpts) {
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < COACHES; i++) {
       const prop: PropVehicle = {
         active: false,
         type: 2,
@@ -164,13 +168,21 @@ export class BusLine {
     } catch {
       /* defaults */
     }
-    const sh = new Map<string, { x: number; z: number }>();
-    for (const st of seatsNear(-1650, -1900, 1300)) if (st.key.startsWith("bus:")) sh.set(st.key, { x: st.x, z: st.z });
-    // (audit) the real stops from OSM (most have no shelter, so no "bus:" seat); virtual Hissitie stops excluded
-    for (const b of this.o.world.features.busStops ?? [])
-      if (!/^Hissitie [IL]$/.test(b.name) && Math.hypot(b.x + 1650, b.z + 1900) < 1300) sh.set(b.id, { x: b.x, z: b.z });
+    const roads = this.o.world.features.roads;
+    const benches = seatsNear(-1650, -1900, 1500).filter((st) => st.key.startsWith("bus:"));
+    const stops: StopSpot[] = [];
+    for (const b of this.o.world.features.busStops ?? []) {
+      if (isVirtualStop(b.name)) continue;
+      const kerb = stopKerb(roads, b.x, b.z);
+      if (!kerb) continue;
+      // people wait on the shelter bench where there is one, else by the sign
+      let wx = kerb.signX,
+        wz = kerb.signZ;
+      for (const st of benches) if (Math.hypot(st.x - b.x, st.z - b.z) < 14) (wx = st.x), (wz = st.z);
+      stops.push({ name: b.name, x: b.x, z: b.z, nx: kerb.nx, nz: kerb.nz, wx, wz });
+    }
     try {
-      this.route = buildLine(this.o.world.features.roads, [...sh.values()]);
+      this.route = buildLine(roads, stops);
     } catch (e) {
       console.warn("[join] bus line", e);
       this.route = null;
@@ -188,7 +200,7 @@ export class BusLine {
   /** timetable time of coach i */
   private ttOf(i: number): number {
     const L = this.route!;
-    return this.clock() + i * (L.cycle / 2);
+    return this.clock() + i * (L.cycle / COACHES);
   }
 
   private stopName(j: number): string {

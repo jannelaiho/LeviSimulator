@@ -145,7 +145,9 @@ export class Actors {
         a.z = WALL.z;
         a.y = c.world.heightAt(a.x, a.z);
       }
-      if (a.act !== "ski" && a.act !== "lie") c.bodies.push(a);
+      // skiing past on a scripted line (the torchlight descent too) they are not bodies: a player skiing with them is
+      // not knocked down by an instructor who cannot step aside
+      if (a.act !== "ski" && a.act !== "torch" && a.act !== "lie") c.bodies.push(a);
       const lod = lodFor(c, a.x, a.y, a.z);
       if (lod < 0) continue;
       if (this.brawl && this.brawl.pose(a, pose, c.time)) {

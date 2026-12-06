@@ -1,11 +1,14 @@
 // Runs every tests/*-unit.mjs at once (no unit test shares a port or a file), prints each one's output whole, in
-// name order, and exits 1 if any failed.   node tests/unit.mjs [jobs]   (npm run test:unit)
+// name order, and exits 1 if any failed. A test still running after 120 s is stopped and fails.
+//   node tests/unit.mjs [jobs]   (npm run test:unit)
 import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const dir = path.dirname(new URL(import.meta.url).pathname);
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const LIMIT_MS = 120000;
 const files = fs
   .readdirSync(dir)
   .filter((f) => f.endsWith("-unit.mjs"))
@@ -19,7 +22,16 @@ const run = (f) =>
     const p = spawn(process.execPath, [path.join(dir, f)], { cwd: path.join(dir, "..") });
     p.stdout.on("data", (d) => out.push(d));
     p.stderr.on("data", (d) => out.push(d));
-    p.on("close", (code) => done({ f, code, out: Buffer.concat(out).toString(), s: (Date.now() - t0) / 1000 }));
+    let late = false;
+    const timer = setTimeout(() => {
+      late = true;
+      p.kill("SIGKILL");
+    }, LIMIT_MS);
+    p.on("close", (code) => {
+      clearTimeout(timer);
+      if (late) out.push(Buffer.from(`FAIL still running after ${LIMIT_MS / 1000} s: stopped\n`));
+      done({ f, code: late ? 124 : code, out: Buffer.concat(out).toString(), s: (Date.now() - t0) / 1000 });
+    });
   });
 
 const results = new Array(files.length);

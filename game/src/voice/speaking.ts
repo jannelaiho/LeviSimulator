@@ -11,6 +11,8 @@ export const SPEAK_LEVEL = 0.01;
 export const SPEAK_ATTACK_MS = 60;
 /** before the mark shows, a quiet stretch longer than this (ms) restarts the attack, so separate clicks never add up */
 export const SPEAK_GAP_MS = 40;
+/** at low frame rates the gap stretches to 1.5 frames, so a single quiet reading does not restart the attack; this caps it */
+export const SPEAK_GAP_MAX_MS = 120;
 /** the mark stays this long (ms) after the last voiced reading, so it does not flicker between words */
 export const SPEAK_HOLD_MS = 500;
 /** received level (RMS) above which the mark shows two sound arcs, and three */
@@ -31,10 +33,17 @@ export interface OnsetState {
   /** the last voiced reading (ms) */
   last: number;
   on: boolean;
+  /** the previous reading (ms), -1 before any: the frame time sets the gap */
+  prev: number;
 }
 
 export function newOnsetState(): OnsetState {
-  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false };
+  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1 };
+}
+
+/** the quiet stretch that restarts the attack, for a reading `frameMs` after the previous one */
+export function onsetGap(frameMs: number): number {
+  return Math.min(SPEAK_GAP_MAX_MS, Math.max(SPEAK_GAP_MS, 1.5 * frameMs));
 }
 
 /** Feed one reading (voiced or not at `now` ms); returns whether the run counts as voice, held for `holdMs`. */
@@ -43,7 +52,8 @@ export function onsetStep(s: OnsetState, voiced: boolean, now: number, holdMs: n
     // a pause longer than the hold ends the run: the next voice starts a new one, with its own attack
     if (s.since < 0 || now - s.last >= holdMs) s.since = now;
     s.last = now;
-  } else if (!s.on && s.since >= 0 && now - s.last > SPEAK_GAP_MS) s.since = -1;
+  } else if (!s.on && s.since >= 0 && now - s.last > onsetGap(s.prev < 0 ? 0 : now - s.prev)) s.since = -1;
+  s.prev = now;
   s.on = s.since >= 0 && now - s.last < holdMs && s.last - s.since >= SPEAK_ATTACK_MS;
   return s.on;
 }
@@ -69,7 +79,7 @@ export interface SpeakState extends OnsetState {
 }
 
 export function newSpeakState(): SpeakState {
-  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, t: -1, env: 0, arcs: 1, arcsT: Number.NEGATIVE_INFINITY };
+  return { since: -1, last: Number.NEGATIVE_INFINITY, on: false, prev: -1, t: -1, env: 0, arcs: 1, arcsT: Number.NEGATIVE_INFINITY };
 }
 
 /** Feed one reading (level RMS 0..1 at `now` ms); returns whether the player counts as speaking. */

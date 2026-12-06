@@ -80,6 +80,9 @@ ok(
 r = pick([RUN_SH], { runSh: runShChange("@@ -105 +105 @@\n-xargs -P 1\n+xargs -P 2\n") });
 ok(r.full.length === 1, "any other change to run.sh means the full suite");
 ok(runShChange("@@ -50 +50 @@\n-sit            low  sit.mjs\n").added.length === 0, "a removed job line needs nothing run");
+const comment = runShChange("@@ -9,2 +9,2 @@\n-# old words\n+# new words\n-  # an indented one\n+  # reworded\n");
+ok(!comment.other && comment.added.length === 0, "a changed comment line in run.sh runs nothing");
+ok(runShChange("@@ -105 +105 @@\n-xargs -P 1 # one\n+xargs -P 2 # one\n").other, "a code line with a comment after it is still a change");
 r = pick([RUN_SH]);
 ok(r.full.length === 1, "run.sh with no diff to read means the full suite");
 r = pick(["game/src/player/actions.ts"]);

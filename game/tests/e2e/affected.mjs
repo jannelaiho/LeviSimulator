@@ -20,13 +20,15 @@ const JOB = /^([a-z0-9-]+)\s+(?:low|full)\s+\S+\.mjs\s*$/;
 
 /**
  * The changed lines of run.sh (a `git diff -U0` of it) -> { added: [job names], other: true when anything but
- * job lines changed }. Removed job lines need nothing run.
+ * job lines and comment lines changed }. Removed job lines need nothing run.
  */
 export function runShChange(diff) {
   const added = [];
   let other = false;
   for (const l of diff.split("\n")) {
     if (!/^[+-]/.test(l) || /^(\+\+\+|---) /.test(l)) continue;
+    // a comment line runs nothing
+    if (/^\s*#/.test(l.slice(1))) continue;
     const job = JOB.exec(l.slice(1));
     if (!job) other = true;
     else if (l[0] === "+") added.push(job[1]);

@@ -10,6 +10,7 @@ import {
   SPEAK_ARC2_LEVEL,
   SPEAK_ARC3_LEVEL,
   SPEAK_ARC_STEP_MS,
+  SPEAK_GAP_MS,
 } from "../src/voice/speaking.ts";
 
 let bad = 0;
@@ -150,6 +151,36 @@ const VOICE = 0.05;
   ok(p.on && p.arcs === 1, "a pause within the hold: still speaking, arcs settle to one");
   run(p, () => 0, 600 + SPEAK_HOLD_MS - 50, 600 + SPEAK_HOLD_MS + 100);
   ok(!p.on && p.arcs === 1, "after the hold: off, one arc");
+}
+
+{
+  // separate clicks must not add up to an attack (a double key tap, a knock)
+  const inClicks = (starts, len) => (t) => (starts.some((a) => t >= a && t < a + len) ? 0.4 : 0);
+  for (const step of [8, 16]) {
+    const r = run(newSpeakState(), inClicks([0, 80], 16), 0, 1500, step);
+    ok(r.flips === 0, `two 16 ms clicks 80 ms apart show nothing (${step} ms frames)`);
+    const r3 = run(newSpeakState(), inClicks([0, 150, 300], 16), 0, 1500, step);
+    ok(r3.flips === 0, `three clicks spread over 300 ms show nothing (${step} ms frames)`);
+    const rk = run(newSpeakState(), inClicks([0, 70, 140, 210, 280], 16), 0, 1500, step);
+    ok(rk.flips === 0, `knocking (16 ms knocks every 70 ms, gaps over ${SPEAK_GAP_MS} ms) shows nothing (${step} ms frames)`);
+  }
+  // continuous speech still shows quickly, at 60 fps and at 15 fps
+  for (const step of [16, 66]) {
+    const r = run(newSpeakState(), () => VOICE, 0, 600, step);
+    const first = r.out.find(([, on]) => on)?.[0];
+    ok(
+      first !== undefined && first >= SPEAK_ATTACK_MS && first <= Math.max(100, SPEAK_ATTACK_MS + step),
+      `continuous speech shows at ${first} ms (${step} ms frames)`,
+    );
+  }
+  // speech with natural 30 ms dips between syllables still shows, and stays on
+  const dips = (t) => (t % 110 < 80 ? VOICE : 0);
+  const rd = run(newSpeakState(), dips, 0, 1500);
+  const firstD = rd.out.find(([, on]) => on)?.[0];
+  ok(firstD !== undefined && firstD <= 100 && rd.flips === 1, `speech with 30 ms dips shows at ${firstD} ms and stays on (${rd.flips} changes)`);
+  // once on, a pause longer than the gap but shorter than the hold keeps it on
+  const rp = run(newSpeakState(), (t) => (t < 300 || (t >= 500 && t < 800) ? VOICE : 0), 0, 800);
+  ok(rp.flips === 1, "once speaking, a 200 ms pause does not restart the attack");
 }
 
 console.log(bad ? "SOME FAILED" : "ALL OK");

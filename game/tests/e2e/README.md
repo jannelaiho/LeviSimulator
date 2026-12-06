@@ -230,6 +230,8 @@ than once is a bug in the test or the game: fix it, do not raise the retry count
   `await simWait(page, 1.5)` returns once the game's simulation has run 1.5 s, however slowly the machine draws.
   `window.__levi.simClock.ticks` counts the fixed sim steps; a function pushed onto `window.__levi.simClock.probes`
   runs on every step (take it off again when done), for recording something that lasts only a few steps.
+  `untilSim(page, fn, arg, seconds)` is `until()` with its limit in sim seconds, for what the game does in its own time
+  (a taxi driving up, a ride).
 - The page exposes debug handles with `?debug`: `window.__levi` (state, commands, world, npcs, …),
   `window.__leviNet`, `window.__leviClock`, `window.__leviAudio`.
 - Online, `state.time` follows the shared world clock (one game day per 24 real minutes). Use `worldTo()` to

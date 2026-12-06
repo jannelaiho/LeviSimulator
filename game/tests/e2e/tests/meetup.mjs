@@ -9,7 +9,23 @@
 //  - A leaves the room while B's next taxi is coming: it drives off, nothing paid.
 // SKIP unless the build has `meetup` on (VITE_FLAGS=meetup).
 import { chromium } from "playwright";
-import { GPU_ARGS, check, exception, finish, until, untilNode, shot, watchErrors, checkNoErrors, boot, skipFlagOff, skipIntro, sleep, SLACK } from "../lib.mjs";
+import {
+  GPU_ARGS,
+  check,
+  exception,
+  finish,
+  until,
+  untilNode,
+  untilSim,
+  shot,
+  watchErrors,
+  checkNoErrors,
+  boot,
+  skipFlagOff,
+  skipIntro,
+  sleep,
+  SLACK,
+} from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 try {
   const player = async () => watchErrors(await (await browser.newContext({ viewport: { width: 1100, height: 650 } })).newPage());
@@ -169,12 +185,13 @@ try {
   // ---- A invites B (lifts the block), B accepts and beams over
   await A.evaluate((to) => window.__levi.social.offer("meet", -1433.3, -1826.6, "", { label: "Meet at the hotel", to }), idB);
   check(!!(await lineIs(B, "invite", "invites you")), "B gets A's invite");
+  // read before the line comes up: it lasts 12 s of wall time, and on a busy machine every round trip eats into it
+  const here = await pos(B);
+  const m0 = here.money;
   await key(B, "KeyU");
   const meet = await lineIs(B, "meet", "beam €60");
   check(!!meet && /Utaxi €\d+Bbeam €60Kwalk$/.test(meet), `U: B's line offers U taxi · B beam · K walk, prices on the keys: "${meet}"`);
   await shot(B, "meet-line");
-  const m0 = (await pos(B)).money;
-  const here = await pos(B);
   // the beam is paid at once: the first B only asks
   await key(B, "KeyB");
   const ask = await lineIs(B, "meet", "B again");
@@ -182,13 +199,15 @@ try {
   check(d2(await pos(B), here) < 1 && (await pos(B)).money === m0, "nothing paid, nobody moved yet");
   await shot(B, "beam-ask");
   await key(B, "KeyB");
-  const beamed = await untilNode(
-    async () => {
-      const p = await pos(B);
-      return d2(p, HOTEL) < 25 && p;
+  const beamed = await untilSim(
+    B,
+    (h) => {
+      const s = window.__levi.state,
+        p = s.player;
+      return Math.hypot(p.x - h.x, p.z - h.z) < 25 && { x: p.x, z: p.z, money: s.stats.money };
     },
-    8000,
-    100,
+    HOTEL,
+    8,
   );
   check(!!beamed, `B: beamed next to A (${beamed && d2(beamed, HOTEL).toFixed(1)} m)`);
   check(beamed && m0 - beamed.money === 60, `B paid €60 (${m0} -> ${beamed?.money})`);
@@ -271,7 +290,7 @@ try {
   check(!!fol, `A moved ${d2(MOVED, HOTEL).toFixed(0)} m: B's drop follows (${fol && d2(fol, MOVED).toFixed(0)} m from A)`);
 
   // ---- the taxi comes, B walks up to it and gets in (E), and is dropped next to A
-  const waiting = await until(B, () => window.__levi.state.drive?.taxi?.phase === "waiting", null, 60000);
+  const waiting = await untilSim(B, () => window.__levi.state.drive?.taxi?.phase === "waiting", null, 60);
   check(!!waiting, "the taxi pulls up at B");
   await B.evaluate(() => {
     const t = window.__levi.state.drive.taxi,
@@ -299,13 +318,14 @@ try {
   const m2 = (await pos(B)).money;
   await key(B, "KeyE");
   check(!!(await until(B, () => window.__levi.state.drive?.taxi?.phase === "riding", null, 5000)), "E: B gets in");
-  const dropped = await untilNode(
-    async () => {
-      const p = await B.evaluate(() => ({ x: window.__levi.state.player.x, z: window.__levi.state.player.z, mode: window.__levi.state.player.mode }));
-      return p.mode === "walk" && d2(p, MOVED) < 40 && p;
+  const dropped = await untilSim(
+    B,
+    (m) => {
+      const p = window.__levi.state.player;
+      return p.mode === "walk" && Math.hypot(p.x - m.x, p.z - m.z) < 40 && { x: p.x, z: p.z };
     },
-    15000,
-    200,
+    MOVED,
+    15,
   );
   check(!!dropped, `B is dropped next to A (${dropped && d2(dropped, MOVED).toFixed(0)} m)`);
   const paid = m2 - (await pos(B)).money;

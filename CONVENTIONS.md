@@ -13,7 +13,7 @@ are already changing it. Do not mix a clean-up into an unrelated pull request.
 |---|---|---|
 | Game state and rules | `game/src/sim` | Plain serialisable data, advanced on the fixed `TICK` by commands. No three.js, no DOM, no `Date.now()`, no `Math.random()` without the sim's seeded source. It must run in Node |
 | What the player sees and presses | `game/src/player`, `ui`, `render`, `fx`, `world`, `npc`, … | Reads sim state; changes it only by pushing a command |
-| A feature's wiring | the feature's own folder | A feature is added in its own folder and registers itself. `main.ts` is not where features are wired up |
+| A feature's wiring | the feature's own folder | A feature is added in its own folder as a `*.feature.ts` file and registers itself (see `game/src/features/README.md`). `main.ts` is not where features are wired up |
 | Messages between players | `game/src/net/protocol.ts`, checked in `game/worker/room.ts` | See "The wire protocol" |
 | Server | `game/worker` | Imports nothing from the client except modules written to be shared, which import nothing from three.js or the DOM |
 | Generated data | `game/public/world` | Written by `tools/`, never by hand |
@@ -91,7 +91,8 @@ The game runs on phones. Code that runs every frame or every tick is held to a s
 ## Errors
 
 - Fail loudly while starting up and in tests; fail soft while a player is playing. One broken feature must
-  not stop the frame loop: catch at the feature's boundary, log once, and carry on without it.
+  not stop the frame loop: catch at the feature's boundary, log once, and carry on without it. The feature
+  host already does this for every frame and tick hook a `*.feature.ts` registers.
 - Never swallow an error silently. An empty `catch` carries a comment saying why nothing needs doing.
 - No `console.log` left in shipped code. Warnings and errors are for things someone should act on.
 

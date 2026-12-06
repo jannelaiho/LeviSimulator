@@ -145,7 +145,7 @@ function dynPush(): void {
         rz = pz - oz;
       if (Math.abs(rx) > hw + hd + 1.5 || Math.abs(rz) > hw + hd + 1.5) continue;
       if (hd <= 0) {
-        trunkCb(ox, oz, hw);
+        if (hw >= pMin) trunkCb(ox, oz, hw);
         continue;
       }
       const c = Math.cos(l[i + 4]),
@@ -184,14 +184,20 @@ let px = 0,
   pr = 0,
   phit = false;
 let pf = NaN; // (climb) feet height of the walker (NaN = not on foot / unknown)
+/** posts (circles) thinner than this radius are left out (m) */
+let pMin = 0;
 
-/** (solid2) Push a circle of radius r out of the switchable solids (setThinSolids). Mutates pos; true if it moved. */
-export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number): boolean {
+/**
+ * Push a circle of radius r out of the switchable solids (setThinSolids). Mutates pos; true if it moved.
+ * minPost: leave out posts thinner than this radius (m), as the camera does.
+ */
+export function collideDyn(pos: { x: number; z: number }, r: number, feetY?: number, minPost = 0): boolean {
   if (!dyn.size || THIN_DEBUG.off) return false;
   px = pos.x;
   pz = pos.z;
   pr = r;
   pf = feetY ?? NaN; // (climb)
+  pMin = minPost;
   phit = false;
   dynPush();
   if (!phit || !Number.isFinite(px + pz)) return false;

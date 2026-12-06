@@ -1259,13 +1259,15 @@ async function main(): Promise<void> {
 
   const camProbe = new THREE.Vector3();
   const pushProbe = new THREE.Vector3();
+  // a banner or stall pole this thin hides nothing: pulling the camera in for one as it sweeps past was a jolt (m)
+  const CAM_MIN_POST = 0.15;
   const camBlocked = (x: number, z: number, y?: number) => {
     const sp = state.player; // (sit) seated: the bench / table the player sits in is no wall for the camera
     if (sp.bench && Math.abs(x - sp.x) < 1 && Math.abs(z - sp.z) < 1) return false;
     camProbe.set(x, 0, z);
     // (roofcam) y = the boom's height there: skip what it passes over with 0.3 m to spare (collide()'s feetY skips a top
     // up to its 0.45 m step below the feet, hence the 0.75)
-    return world.collide(camProbe, 0.3, y === undefined ? undefined : y - 0.75);
+    return world.collide(camProbe, 0.3, y === undefined ? undefined : y - 0.75, CAM_MIN_POST);
   };
 
   // ---- Loop

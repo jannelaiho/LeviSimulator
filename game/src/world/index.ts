@@ -281,11 +281,11 @@ export async function loadWorld(scene: THREE.Scene, renderer: THREE.WebGLRendere
     pisteAt: (x, z) => queries.pisteAt(x, z),
     isOnRoad: (x, z) => queries.isOnRoad(x, z),
     isOnPath: (x, z) => queries.isOnPath(x, z), // (pathski)
-    collide: (pos, radius, feetY?: number) => {
+    collide: (pos, radius, feetY?: number, minPost?: number) => {
       let hit = queries.collide(pos, radius, feetY); // (climb) feetY
       // (solid2) event stalls / huts / banners / sculptures while drawn (thinSolids.ts setThinSolids); not for the big
       // "anything near?" probes (ploughed-yard test, spawn spots): those are about permanent things
-      if (radius <= 3 && collideDyn(pos, radius, feetY)) {
+      if (radius <= 3 && collideDyn(pos, radius, feetY, minPost)) {
         // (climb) feetY
         queries.collide(pos, radius, feetY); // pushed into a wall: the wall wins
         hit = true;

@@ -106,9 +106,10 @@ load. A plain `npm run build` ignores both.
 
 ## Sharing a machine
 
-`sh tests/e2e/gate.sh <command>` runs a browser script once one of a few machine-wide slots is free
-(`E2E_GATE_SLOTS`, default 3). Use it for every script that opens a browser when more than one person or agent
-tests on the same machine.
+`sh tests/e2e/gate.sh <command>` runs a browser script once enough of the machine-wide browser slots are free
+(`E2E_GATE_SLOTS`, default 5). A look script takes one slot; a suite run (`npm run test:e2e -- <base> <workers>` or
+`run.sh`) takes one per worker, all at once. The gate logs how long the command waited. Use it for every script that
+opens a browser when more than one person or agent tests on the same machine.
 
 ## Run one test
 

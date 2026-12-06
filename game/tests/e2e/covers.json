@@ -476,7 +476,7 @@
     },
     "yards": {
       "script": "yards.mjs",
-      "covers": ["game/src/world/openYards/", "game/src/world/takenSpots.ts"]
+      "covers": ["game/src/world/openYards/", "game/src/world/takenSpots.ts", "game/src/world/props.ts"]
     }
   }
 }

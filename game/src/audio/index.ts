@@ -5,7 +5,6 @@
  * `audio.play(name, pos?, opts?)` (see README.md). Everything is procedural; no assets.
  */
 import { wx } from "../weather/state"; // (wx) wind bed + squeaky cold snow
-import { SKIFUN_ENABLED } from "../flags";
 import type * as THREE from "three";
 import type { SimState } from "../sim/types";
 import type { LiftType, VenueData, VenueKind, World } from "../types";
@@ -695,7 +694,8 @@ export class GameAudio {
     L.wind.set(out * (0.04 + 0.06 * fell + 0.07 * fell * gust + (onLift ? 0.04 : 0) + 0.02 * gust) * wg + (inside && wg > 1.5 ? 0.02 * (wg - 1) : 0));
     L.windBP.set(inside ? 250 : 380 + 500 * gust * (0.4 + fell) + (wg > 1.2 ? 300 * (wg - 1) * gust : 0));
     L.rumble.set(out * (0.04 + 0.08 * fell * gust));
-    const skiRush = SKIFUN_ENABLED && mode === "ski" && !p.butt; // (skifun) downhill: the wind rush rises sooner and higher with speed
+    // downhill: the wind rush rises sooner and higher with speed
+    const skiRush = mode === "ski" && !p.butt;
     const rushAmt = skiRush ? Math.pow(clamp01((spd - 4) / 21), 1.3) * 1.15 : Math.pow(clamp01((spd - 3) / 28), 1.5) + (onLift ? 0.06 + 0.1 * fell : 0);
     L.rush.set(out * 0.32 * rushAmt);
     L.rushF.set(skiRush ? 650 + spd * 85 : 900 + spd * 50);
@@ -968,8 +968,8 @@ export class GameAudio {
         scrape = hard * sN * (0.08 + turn * 0.5) + (p.plough ? 0.28 * clamp01(spd / 8) : 0);
         scrapeF = p.plough ? 1500 : 2600 + spd * 30;
         chatter = Math.min(0.9, hard * turn * 1.2);
-        if (SKIFUN_ENABLED && mode === "ski" && !p.butt && spd > 1) {
-          // (skifun) edge load: a clean carve hisses brighter the harder it's loaded; a skid scrapes and chatters
+        if (mode === "ski" && !p.butt && spd > 1) {
+          // edge load: a clean carve hisses brighter the harder it's loaded; a skid scrapes and chatters
           const sl = clamp01((Math.abs(Math.sin(p.yaw) * p.vz - Math.cos(p.yaw) * p.vx) / spd - 0.12) / 0.3);
           const carve = turn * sN * (1 - sl);
           hiss += 0.14 * carve * (offPiste ? 0.3 : 1);

@@ -80,8 +80,6 @@ export const RIDE_ENABLED: boolean = true;
 export const CLIMB_ENABLED: boolean = true;
 /** Cross-country skiing: rental items, tracks, XC movement, NPCs, wire bits (src/sim/xcTrack.ts). */
 export const XC_ENABLED: boolean = true;
-/** Downhill speed feel: physics, camera, audio, spray, HUD top speed, denser piste poles. */
-export const SKIFUN_ENABLED: boolean = true;
 /** Driving on snow (src/sim/snowCar.ts): roost, camera, audio and HUD. Off = the old driving model. */
 export const SNOWCAR_ENABLED: boolean = true;
 /** Deterministic weather events: blizzard, cold snap, bluebird day. */

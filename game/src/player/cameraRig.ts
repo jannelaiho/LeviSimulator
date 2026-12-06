@@ -1,6 +1,5 @@
 /** Third-person orbit camera with drunk sway. */
 import { prefs } from "../ui/prefs"; // (settings)
-import { SKIFUN_ENABLED } from "../flags";
 import * as THREE from "three";
 import type { PlayerState } from "../sim";
 
@@ -137,8 +136,8 @@ export class CameraRig {
     this.shoulder = shA;
     const ox = px + Math.cos(this.yaw) * shA,
       oz = pz - Math.sin(this.yaw) * shA; // (shoot) where the orbit starts (= the player at aim 0)
-    // (skifun) skiing fast: a slightly lower, closer chase (eased, so it breathes with the speed)
-    const skiing = SKIFUN_ENABLED && p.mode === "ski" && !p.butt && !this.indoors;
+    // skiing fast: a slightly lower, closer chase (eased, so it breathes with the speed)
+    const skiing = p.mode === "ski" && !p.butt && !this.indoors;
     {
       const u = THREE.MathUtils.clamp(((skiing ? p.speed : 0) - 6) / 15, 0, 1); // ≈ 22 → 76 km/h
       this.spdK += (u * u * (3 - 2 * u) - this.spdK) * (1 - Math.exp(-1.6 * dt));
@@ -319,8 +318,8 @@ export class CameraRig {
       this.camera.fov = this.fovBase;
       this.camera.updateProjectionMatrix();
       this.fovBase = 0;
-    } else if (SKIFUN_ENABLED) {
-      // (skifun) field of view widens gently with speed (+11° at ~75 km/h) on top of the player's FOV setting
+    } else {
+      // field of view widens gently with speed (+11° at ~75 km/h) on top of the player's FOV setting
       this.fovAdd += (11 * sk - this.fovAdd) * (1 - Math.exp(-2 * dt));
       const add = this.fovAdd > 0.02 ? this.fovAdd : 0;
       if (add !== this.fovSet) {

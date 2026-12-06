@@ -8,25 +8,9 @@
 // clock, clear of the touch buttons and the money plate, that a tap turns into the big map and that steps aside for
 // the phone and a wheel; Menu → Map opens the big map, a one-finger drag pans, a pinch zooms, the + button zooms,
 // the × closes it.
-// SKIP unless `maprework` is on (VITE_FLAGS=maprework). Unit checks: node tests/maps-unit.mjs
+// Unit checks: node tests/maps-unit.mjs
 import { chromium, devices } from "playwright";
-import {
-  GPU_ARGS,
-  check,
-  exception,
-  finish,
-  until,
-  shot,
-  watchErrors,
-  checkNoErrors,
-  boot,
-  skipFlagOff,
-  startNew,
-  skipIntro,
-  waitTitle,
-  BASE,
-  OUT,
-} from "../lib.mjs";
+import { GPU_ARGS, check, exception, finish, until, shot, watchErrors, checkNoErrors, boot, startNew, skipIntro, waitTitle, BASE, OUT } from "../lib.mjs";
 const browser = await chromium.launch({ args: GPU_ARGS });
 
 /** in-page: the big map's view */
@@ -44,7 +28,6 @@ const setHour = (page, h) =>
 try {
   const page = watchErrors(await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage());
   await boot(page);
-  if (!(await page.evaluate(() => !!window.__levi.maps))) await skipFlagOff(browser, "maprework");
   // the village square at noon, so the places around and the palette are the same every run
   await page.evaluate(() => window.__levi.commands.push({ type: "teleport", x: -1440, z: -1800 }));
   await setHour(page, 12);

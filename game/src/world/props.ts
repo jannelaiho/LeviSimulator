@@ -31,7 +31,7 @@ import { xcNet } from "../sim/xcTrack";
 import { XC_ENABLED } from "../flags";
 import { SNOWMAN } from "../sim/climbShape"; // (climb)
 import { isVirtualStop, stopKerb } from "./busStopKerb";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot } from "./spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, ANY_FACING } from "./spots";
 /** (roadfeet) parking pads are drawn this far above the terrain (roads.ts LIFT[PARK]); World.heightAt includes it */
 const PAD_DECK = 0.075;
 /** Half the width a ticket booth's customer can be served from: its front wall is 2.6 m wide. */
@@ -1743,7 +1743,7 @@ export class Props {
               half: BOOTH_HALF_M,
               depth: COUNTER_REACH_M,
               back: COUNTER_LEAN_M,
-              aim: 0,
+              aim: ANY_FACING,
             }),
           );
           this.glow.add(px + Math.sin(yawDown) * 2, pz + Math.cos(yawDown) * 2, 5, 0.45);

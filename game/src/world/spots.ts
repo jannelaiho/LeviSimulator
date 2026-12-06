@@ -33,9 +33,14 @@ export interface InteractionSpot {
   depth: number;
   /** how far behind the face line it still reaches: a step into a gate, a lean over a counter (m) */
   back: number;
-  /** 0..1: how directly the customer must face the thing to be offered it (0 = any way) */
+  /** the least cosine between the customer's facing and the way to the face (ANY_FACING = any way) */
   aim: number;
 }
+
+/** A spot that is offered whichever way the customer faces. */
+export const ANY_FACING = -1;
+/** Faster than this (m/s) someone is arriving: a skier sliding in sideways or backwards is not asked to face it. */
+export const ARRIVING_SPEED = 1;
 
 /** Extra metres the shown spot keeps all round, so its prompt does not flicker at the zone's edge. */
 export const SPOT_SLACK = 0.5;
@@ -72,9 +77,9 @@ export function inSpot(sp: InteractionSpot, x: number, z: number, slack = 0): bo
   return Math.abs(spotAcross(sp, x, z)) <= sp.half + slack;
 }
 
-/** 0..1: how directly someone facing `yaw` looks at the face (1 = square on, 0 = side on or away). */
+/** -1..1: how directly someone facing `yaw` looks at the face (1 = square on, 0 = side on, -1 = back to it). */
 export function spotFacing(sp: InteractionSpot, yaw: number): number {
-  return Math.max(0, Math.sin(yaw) * sp.nx + Math.cos(yaw) * sp.nz);
+  return Math.sin(yaw) * sp.nx + Math.cos(yaw) * sp.nz;
 }
 
 /** Distance from (x, z) to the nearest point of the face. */
@@ -86,11 +91,12 @@ export function spotDistance(sp: InteractionSpot, x: number, z: number): number 
 
 /**
  * Is the spot on offer to someone at (x, z) facing `yaw` (or looking along `viewYaw`, the camera)? `held`: it is
- * the spot already shown, which keeps it a little past the edge and whichever way the person turns.
+ * the spot already shown, which keeps it a little past the edge and whichever way the person turns. `moving`:
+ * arriving (faster than ARRIVING_SPEED), which does not ask for facing either.
  */
-export function spotOffers(sp: InteractionSpot, x: number, z: number, yaw: number, viewYaw: number | null, held: boolean): boolean {
+export function spotOffers(sp: InteractionSpot, x: number, z: number, yaw: number, viewYaw: number | null, held: boolean, moving = false): boolean {
   if (!inSpot(sp, x, z, held ? (sp.kind === "lift" ? LIFT_SLACK : SPOT_SLACK) : 0)) return false;
-  if (held || sp.aim <= 0 || spotAhead(sp, x, z) < SPOT_TOUCH) return true;
+  if (held || moving || sp.aim <= ANY_FACING || spotAhead(sp, x, z) < SPOT_TOUCH) return true;
   return spotFacing(sp, yaw) >= sp.aim || (viewYaw !== null && spotFacing(sp, viewYaw) >= sp.aim);
 }
 
@@ -107,8 +113,8 @@ export class SpotReach {
   private cur: InteractionSpot | null = null;
   constructor(private readonly spots: () => readonly InteractionSpot[]) {}
 
-  /** The spot on offer at (x, z) facing `yaw` (and camera `viewYaw`), or null. */
-  pick(x: number, z: number, yaw: number, viewYaw: number | null = null): InteractionSpot | null {
+  /** The spot on offer at (x, z) facing `yaw` (and camera `viewYaw`), or null; `moving`: arriving at speed. */
+  pick(x: number, z: number, yaw: number, viewYaw: number | null = null, moving = false): InteractionSpot | null {
     const cur = this.cur;
     if (cur && spotOffers(cur, x, z, yaw, viewYaw, true)) return cur;
     let best: InteractionSpot | null = null,
@@ -116,7 +122,7 @@ export class SpotReach {
     const list = this.spots();
     for (let i = 0; i < list.length; i++) {
       const sp = list[i];
-      if (!spotOffers(sp, x, z, yaw, viewYaw, false)) continue;
+      if (!spotOffers(sp, x, z, yaw, viewYaw, false, moving)) continue;
       const d = spotDistance(sp, x, z);
       if (d < bd) {
         bd = d;
@@ -159,8 +165,11 @@ export function liftStation(type: string): { halfL: number; half: number; depth:
   return { halfL, half, depth };
 }
 
-/** Minimum facing for a lift entrance: roughly towards the station (within about 75°). */
-export const LIFT_AIM = 0.25;
+/**
+ * Least facing for a lift entrance when standing still: not turned away from the station (within about 107°), so
+ * someone who stopped side-on in the queue still gets it; someone walking past it backwards does not.
+ */
+export const LIFT_AIM = -0.3;
 
 /** A lift's queue is never cut shorter than this by a building in its way (m). */
 const LIFT_MIN_DEPTH = 4;
@@ -220,7 +229,7 @@ const OUTDOOR_COUNTER_HALF_M = 0.95 + 0.25;
 
 /** A spot to reuse with outdoorCounter() (the counters come and go with their bartenders). */
 export function scratchSpot(kind: SpotKind): InteractionSpot {
-  return makeSpot({ kind, ref: "", name: "", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 0, depth: 0, back: 0, aim: 0 });
+  return makeSpot({ kind, ref: "", name: "", room: "", x: 0, z: 0, nx: 0, nz: 1, half: 0, depth: 0, back: 0, aim: ANY_FACING });
 }
 
 /** The customer side of the outdoor bar counter at a bartender's post (x, z) facing `yaw`, written into `out`. */

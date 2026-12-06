@@ -70,7 +70,7 @@ import { benchPose, mushPose, TOUR_MUSH_EMOTE, TOUR_SEAT_EMOTE } from "./pose";
 import { REKI, SLED, SLEIGH } from "./models";
 import { ToursView } from "./view";
 import { AURORA_SEND_S, CONVOY_SEND_S, encodeConvoy, TourRemotes, TOURS_QID } from "./remote";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 
 type GameWorld = Awaited<ReturnType<typeof loadWorld>>;
 
@@ -232,7 +232,7 @@ export class ToursGlue {
             half: 1.3,
             depth: COUNTER_REACH_M,
             back: COUNTER_LEAN_M,
-            aim: 0,
+            aim: ANY_FACING,
           }),
         ),
       );

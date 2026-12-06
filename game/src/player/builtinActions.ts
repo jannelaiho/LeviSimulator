@@ -17,7 +17,7 @@ import type { EventSystem } from "../events";
 import type { InteriorSystem } from "../interiors";
 import { escapeHtml } from "../ui/hud";
 import { registerAction, PRIORITY, aimAt, currentViewYaw } from "./actions";
-import { interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { ARRIVING_SPEED, interactionSpots, liftEntrySpot, SpotReach, type InteractionSpot } from "../world/spots";
 import { visibilityLoss } from "../sim/vehicle";
 import { livePos } from "../events/rules"; // (prompt2)
 import { stashCommand, stashLabel } from "./skiStash"; // (skistash) Hold Q: stash the skis in a rack / the snow
@@ -159,7 +159,10 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
   const boothSpots = interactionSpots.of("booth");
   const liftReach = new SpotReach(() => liftSpots);
   const boothReach = new SpotReach(() => boothSpots);
-  const liftEntry = (s: SimState): InteractionSpot | null => (onFoot(s) ? liftReach.pick(s.player.x, s.player.z, s.player.yaw, currentViewYaw()) : null);
+  const liftEntry = (s: SimState): InteractionSpot | null => {
+    const p = s.player;
+    return onFoot(s) ? liftReach.pick(p.x, p.z, p.yaw, currentViewYaw(), p.speed > ARRIVING_SPEED) : null;
+  };
   const liftHere = (s: SimState): LiftData | null => {
     const sp = liftEntry(s);
     return sp ? (liftById.get(sp.ref) ?? null) : null;

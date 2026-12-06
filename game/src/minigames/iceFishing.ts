@@ -23,7 +23,7 @@ import { makeLook } from "../npc/look";
 import { Rng } from "../npc/rng";
 import { clamp, mgPanel, pickR, rnd, TAU, type MgCtx, type Minigame } from "./common";
 import { biteMul } from "../sim/progress"; // (profiles) Fishing skill
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { setThinSolids } from "../world/thinSolids"; // (solid2) the hut blocks a walker
 
 const HOLE_LIFE = 900; // s
@@ -234,7 +234,7 @@ export class IceFishing implements Minigame {
             half: 1.2,
             depth: COUNTER_REACH_M,
             back: COUNTER_LEAN_M,
-            aim: 0,
+            aim: ANY_FACING,
           }),
         ),
       );

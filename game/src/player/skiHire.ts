@@ -33,7 +33,7 @@ import type { Net } from "../net";
 import type { InteriorSystem } from "../interiors";
 import type { EventSystem } from "../events";
 import { registerAction, PRIORITY, currentViewYaw } from "./actions";
-import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, COUNTER_REACH_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { spawnHidden, unseen, lodFor, type Ctx } from "../npc/common";
 import { makeLook } from "../npc/look";
 import { newPose, type Look, type Pose } from "../npc/rig";
@@ -426,7 +426,7 @@ export function placeHuts(w: GameWorld): Hut[] {
         half: HUT_SERVE_HALF,
         depth: COUNTER_REACH_M,
         back: COUNTER_LEAN_M,
-        aim: 0,
+        aim: ANY_FACING,
       }),
     );
   }

@@ -20,7 +20,7 @@ type World = Awaited<ReturnType<typeof loadWorld>>;
 import type { Places } from "../events/places";
 import { crimeSpots, type CrimeSpots } from "../player/crimeSpots";
 import { registerAction, PRIORITY, aimAt, currentViewYaw } from "../player/actions";
-import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot } from "../world/spots";
+import { COUNTER_LEAN_M, interactionSpots, makeSpot, SpotReach, type InteractionSpot, ANY_FACING } from "../world/spots";
 import { notify } from "../ui/notif";
 import type { PhoneScoresApp } from "../scores/app";
 import type { TourId } from "../tours/defs";
@@ -537,7 +537,7 @@ export class Guide {
           half: 0.75,
           depth: RACK_REACH_M,
           back: COUNTER_LEAN_M,
-          aim: 0,
+          aim: ANY_FACING,
         }),
       );
       this.rackSpots.push(spot);

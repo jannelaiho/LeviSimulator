@@ -162,6 +162,34 @@ try {
     /outhouse/i,
   );
   await tryProp("woodpiles", 0.95, null, () => window.__levi.state.things?.logs === 1, /log/i);
+  // with the log in hand, the fire only takes E when it is the thing you face. The nearest basket stands by the
+  // Bistro door: facing the door from in front of it, E enters and the log is the Hold E choice.
+  const door = await A.evaluate((f) => {
+    const v = window.__levi.world.features.venues
+      .filter((q) => Math.hypot(q.door[0] - f.x, q.door[1] - f.z) < 4)
+      .sort((a, b) => Math.hypot(a.door[0] - f.x, a.door[1] - f.z) - Math.hypot(b.door[0] - f.x, b.door[1] - f.z))[0];
+    return v ? { x: v.door[0], z: v.door[1], out: Math.atan2(v.door[0] - v.x, v.door[1] - v.z), name: v.name } : null;
+  }, fire);
+  if (check(!!door, `a venue door beside the fire basket (${door?.name})`)) {
+    await standAt(door.x, door.z, door.out, 1.5);
+    const dp = await prompt();
+    check(
+      /^E: Enter\b/.test(dp) && /HOLD E: Throw the log on the fire/i.test(dp),
+      `facing the door with a log: E enters, Hold E is the log (${JSON.stringify(dp)})`,
+    );
+  }
+  // the fire's reach is measured from its rim: 2.9 m from the basket, facing a bench with the fire behind, E sits
+  // down. Counting the fire's whole warmth radius as its size made it the nearest target here, and it took E.
+  const benchA = 5.498;
+  await tp(fire.x + Math.sin(benchA) * 2.9, fire.z + Math.cos(benchA) * 2.9, 0);
+  await A.waitForTimeout(700);
+  const bp = await prompt();
+  const feedT = await A.evaluate(() => window.__leviTargets().find((q) => q.id === "things:feed") ?? null);
+  check(!!feedT && feedT.d > 2, `the fire's reach is from its rim (${JSON.stringify(feedT)})`);
+  check(
+    /^E: Sit down/.test(bp) && /HOLD E: Throw the log on the fire/i.test(bp),
+    `facing a bench near the fire: E sits, Hold E is the log (${JSON.stringify(bp)})`,
+  );
   // the log onto the fire basket: it burns bigger (fed). Face the fire, as a player would: baskets flank bar doors,
   // and facing the door from beside the basket rightly offers "Enter" on E and the fire only on Hold E.
   await standAt(fire.x, fire.z, Math.PI / 2, 1.6);

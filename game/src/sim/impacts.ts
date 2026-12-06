@@ -118,6 +118,20 @@ export function skiCrash(s: SimState, into: string, vx: number, vz: number, pers
 }
 
 /**
+ * (deerhit) Riding a reindeer into somebody (src/drive/impacts.ts ridePeople): the skier's consequences (skiCrash's heat /
+ * dignity / fun for knocking a person down, a patrol more), scaled by k (a trot bump ~0.5, bowled over at the gallop 1).
+ * The rider stays up (the reindeer's own spook / buck rules decide that). Not car-level heat.
+ */
+export function rideInto(s: SimState, what: HitWhat, k: number): void {
+  const b = brawlState(s);
+  b.dignity = clamp(b.dignity - 4 * k, 0, 100);
+  s.stats.fun += 3 * k;
+  if (what === "deer") return;
+  b.heat = clamp(b.heat + (what === "patrol" ? 12 : 3) * k, 0, 100);
+  b.calm = 0;
+}
+
+/**
  * The player (on foot / skis) got hit by a vehicle (NPC traffic or another player's car).
  * Skiers tumble ("crashed"), walkers get flattened like a brawl knockdown. Velocity (vx, vz) = the launch.
  */

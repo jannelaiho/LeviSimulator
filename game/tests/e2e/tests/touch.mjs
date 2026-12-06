@@ -76,7 +76,7 @@ try {
   if (ex) { await touch("touchStart", [{ ...ex, id: 3 }]); await sleep(80); await touch("touchEnd", []); }
   check(await until(page, () => window.__levi.state.player.mode === "walk", null, 5000), "the small USE pill gets out");
 
-  // a reindeer: GALLOP button, HANDS = pat, no JUMP / HIT
+  // a reindeer: GALLOP and JUMP buttons, HANDS = pat, no HIT
   if (await page.evaluate(() => !!window.__levi.ride)) {
     await page.evaluate(() => { const L = window.__levi, R = L.npcs.rideDeer; const d = R.deer.find((q) => q.active && q.scale >= 0.8 && !q.crash); window.__deer = d; if (d) L.commands.push({ type: "teleport", x: d.x + 1.5, z: d.z + 1.5 }); });
     await sleep(2000);
@@ -84,7 +84,7 @@ try {
     await sleep(700);
     if (await page.evaluate(() => window.__levi.ride.riding)) {
       check((await layoutOk("reindeer")) === "mount", "mounted layout");
-      check(!!(await center(".x3.mnt")) && !(await center(".tc-jump")), "GALLOP shown, JUMP hidden");
+      check(!!(await center(".x3.mnt")) && !!(await center(".tc-jump")), "GALLOP and JUMP shown"); // (deerhit) the reindeer jumps
       await page.evaluate(() => { const L = window.__levi; L.ride.ride.v = 0; });
       await sleep(300);
       const off = await center(".tc-e");

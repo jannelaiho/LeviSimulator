@@ -36,8 +36,17 @@ export interface DeerGait {
   turn: number;
   /** jumping a fence / snowbank: 0..1 through the jump, < 0 = not jumping (set by the ride, not advanceGait) */
   hop: number;
+  /** (deerhit) the jump's top height (m, before the deer's scale); fence / bank hops 0.5 */
+  hopH: number;
+  /** (deerhit) 0..1 the landing's knees-bend (set by the ride after a jump) */
+  land: number;
 }
-export const newGait = (): DeerGait => ({ phase: Math.random(), v: 0, buck: 0, bt: 0, graze: 0, turn: 0, hop: -1 });
+export const newGait = (): DeerGait => ({ phase: Math.random(), v: 0, buck: 0, bt: 0, graze: 0, turn: 0, hop: -1, hopH: 0.5, land: 0 });
+
+/** (deerhit) a ridden jump: top height (m) at forward speed v (a hop at a walk ~0.35, trot ~0.6, gallop ~1.15) */
+export const jumpHeight = (v: number): number => Math.min(1.2, Math.max(0.25, 0.22 + Math.max(0, v) * 0.085));
+/** (deerhit) seconds in the air for a jump of height h (a reindeer's floaty g ~12) */
+export const jumpTime = (h: number): number => 2 * Math.sqrt((2 * h) / 12);
 
 /** stride frequency (Hz) at speed v: walk ~1.0 Hz, trot ~1.5, gallop ~1.9 */
 export function strideHz(v: number): number {
@@ -158,9 +167,9 @@ export class DeerFigure {
     // jumping: up and over, nose up on take-off, down for the landing, legs folded
     const hp = g.hop >= 0 && g.hop <= 1 ? g.hop : -1, hh = hp >= 0 ? Math.sin(Math.PI * hp) : 0;
     if (hp >= 0) {
-      bob += 0.5 * hh;
+      bob += (g.hopH ?? 0.5) * hh; // (deerhit) the jump's own height
       rock = rock * (1 - hh) + 0.32 * Math.cos(Math.PI * hp) * hh;
-    }
+    } else if (g.land > 0) bob -= 0.1 * Math.sin(Math.PI * g.land); // (deerhit) knees bend on landing
     const pitch = clamp(slope, -0.4, 0.4) + rock;
     this.pitch = pitch + buckP;
     this.buckP = buckP;

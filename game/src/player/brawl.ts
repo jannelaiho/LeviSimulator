@@ -97,6 +97,8 @@ export class BrawlGlue {
   toast: ((text: string) => void) | null = null;
   /** (fight2) a gun is drawn (src/player/guns.ts): G aims, no guard */
   gunDrawn: () => boolean = () => false;
+  /** (deerhit) no punches / kicks / shoves right now (riding a reindeer: main.ts) */
+  busy: () => boolean = () => false;
   /** (fight2) the camera rig (a small kick when you're hit) */
   rig: { yaw: number; pitch: number } | null = null;
   /** (fight2) held keys: seconds held (-1 = not held / already fired) */
@@ -295,6 +297,7 @@ export class BrawlGlue {
 
   /** Kick: the move depends on what's going on (running / airborne, somebody lying in front, tap or hold). */
   kick(hold: boolean): void {
+    if (this.busy()) return; // (deerhit)
     const s = this.getState();
     const p = s.player;
     const inside = p.mode === "inside";
@@ -419,6 +422,7 @@ export class BrawlGlue {
 
   /** Swing request from input (LMB / F = punch, Shift = haymaker, RMB / G = shove; (fight2) move = a specific move). */
   swing(kind: SwingKind, move?: MoveId): void {
+    if (this.busy()) return; // (deerhit) e.g. in the saddle: no energy spent, no step-in that would end the ride
     const s = this.getState();
     const p = s.player;
     // (fight2) pressed in the last moments of the current move: keep it and throw it as soon as that one ends

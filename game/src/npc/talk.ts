@@ -405,6 +405,8 @@ export class Bubbles {
   private list: Bubble[] = [];
   private cam = new THREE.Vector3();
   private hasCam = false;
+  private viewportW = 0;
+  private viewportH = 0;
   /** say() is ignored until then (this set was just cleared, e.g. outdoor speech while inside a building) */
   private mutedUntil = 0;
 
@@ -478,6 +480,15 @@ export class Bubbles {
     this.cam.setFromMatrixPosition(camera.matrixWorld);
     this.hasCam = true;
     subtitles.tick();
+    if (w !== this.viewportW || h !== this.viewportH) {
+      this.viewportW = w;
+      this.viewportH = h;
+      for (const b of this.list)
+        if (b.width) {
+          b.width = b.el.offsetWidth;
+          b.height = b.el.offsetHeight;
+        }
+    }
     for (let i = this.list.length - 1; i >= 0; i--) {
       const b = this.list[i];
       const s = b.sub;

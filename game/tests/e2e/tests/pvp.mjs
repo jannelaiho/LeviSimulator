@@ -23,6 +23,9 @@ await A.evaluate(({ x, z }) => {
 }, sp);
 await B.evaluate(({ x, z }) => {
   window.__levi.commands.push({ type: "teleport", x, z: z - 1.2 });
+  const p = window.__levi.state.player;
+  p.yaw = Math.PI;
+  p.vx = p.vz = 0;
 }, sp);
 // wait until A's picture of B (the interpolated remote) has arrived at B's spot and is standing still
 const placed = await until(
@@ -46,7 +49,14 @@ const mutual = await until(
 );
 check(!!placed && !!mutual, "A and B see each other 1.2 m apart");
 const chatMessage = "Kippis from the front of the queue!";
-await A.evaluate((text) => window.__leviNet.client.send(["c", text]), chatMessage);
+const sent = await A.evaluate((text) => window.__leviNet.client.send(["c", text]), chatMessage);
+const delivered = await until(
+  B,
+  (text) => [...document.querySelectorAll(".net-chat .ln.chat")].some((line) => line.textContent?.endsWith(text)),
+  chatMessage,
+  8000,
+);
+check(sent && !!delivered, "B receives A's chat message");
 const bubbleResults = await Promise.all(
   [A, B].map((P) =>
     until(

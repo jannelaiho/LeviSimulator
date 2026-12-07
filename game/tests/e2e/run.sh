@@ -109,6 +109,7 @@ drops          low  drops.mjs
 streets        low  streets.mjs
 yards          low  yards.mjs
 JOBS
+[ -s "$JOBS" ] || { echo "SUITE FAILED: no tests match ONLY=${ONLY:-.*}" >&2; exit 1; }
 cp "$JOBS" "$ALL"
 if ! curl -s -o /dev/null --max-time 10 "$E2E_BASE/"; then echo "SUITE FAILED: no server at $E2E_BASE"; exit 1; fi
 echo "e2e: $(wc -l < "$ALL" | tr -d ' ') tests against $E2E_BASE, $WORKERS workers, output in $E2E_OUT"

@@ -51,5 +51,12 @@ expect_issue_required() {
 expect_issue_required tools/open-pr.sh --confirm --repo owner/repo --title title --body-file body.md
 expect_issue_required tools/update-pr.sh 1 --confirm --repo owner/repo --body-file body.md
 
+if (cd "$repo_root/game" && ONLY=__no_such_test__ E2E_OUT="$tmp/e2e" sh tests/e2e/run.sh) >"$tmp/output" 2>&1; then
+  printf 'FAIL an unmatched E2E selector passed\n' >&2
+  exit 1
+fi
+grep -Fq 'SUITE FAILED: no tests match' "$tmp/output"
+
 printf '%s\n' "PASS write workflows require explicit confirmation"
 printf '%s\n' "PASS pull request workflows require an issue"
+printf '%s\n' "PASS unmatched E2E selectors fail"

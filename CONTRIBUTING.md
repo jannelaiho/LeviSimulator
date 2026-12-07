@@ -56,14 +56,17 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
    pointed at the fork, set `--repo` to this upstream repository, and set `--head-owner` to the fork owner; it
    defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
    `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
-8. Request independent review with `tools/review-pr.sh handoff PR`. The reviewer inspects the exact head and makes
+8. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
    the judgment; to post their completed COMMENT review JSON, they use
-   `tools/review-pr.sh post PR --review-file PATH --confirm`.
+   `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
 9. After the review has no blocking findings and the combined batch e2e tests pass, merge with
    `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead of `--batch-e2e-passed`. It fast-forwards `main`
    and removes the upstream branch, worktree and local branch. Fork branches are left for their owner to clean up.
-   Run it from the target repository checkout. Do not use it without the owner’s go-ahead.
+   Run it from the target repository checkout. If an independent agent posted under a contributor's account,
+   verify its independence, ensure the review body includes `Independent agent review:` and pass
+   `--same-account-agent-review`. The helper cannot verify agent independence automatically. Do not use it
+   without the owner’s go-ahead.
 10. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.

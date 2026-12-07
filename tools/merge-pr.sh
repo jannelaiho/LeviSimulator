@@ -10,6 +10,8 @@ Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
 Use only after the combined batch e2e run and an independent no-blocking-findings review.
+If an independent agent posted under a contributor's account, pass --same-account-agent-review
+only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and CI checks.
 Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
 their branches are left for the fork owner to clean up.
@@ -27,6 +29,7 @@ reviewed_sha=
 confirm=false
 batch_e2e_passed=false
 docs_only=false
+same_account_agent_review=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --worktree)
@@ -45,6 +48,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --docs-only)
       docs_only=true
+      shift
+      ;;
+    --same-account-agent-review)
+      same_account_agent_review=true
       shift
       ;;
     --confirm)
@@ -74,15 +81,17 @@ if [ "${worktree#/}" = "$worktree" ]; then
   worktree="$PWD/$worktree"
 fi
 [ -d "$worktree" ] || fail "worktree not found: $worktree"
+worktree=$(cd "$worktree" && pwd -P)
 
-root=$(git rev-parse --show-toplevel)
+root=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
 [ "$root" != "$worktree" ] || fail "run this command outside the PR worktree"
-worktree_root=$(git -C "$worktree" rev-parse --show-toplevel)
-[ "$worktree_root" = "$root" ] || fail "worktree must belong to this repository"
+common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
+worktree_common_dir=$(cd "$worktree" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
+[ "$worktree_common_dir" = "$common_dir" ] || fail "worktree must belong to this repository"
 [ -z "$(git -C "$worktree" status --porcelain)" ] || fail "PR worktree must be clean"
 
 repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
-pr_json=$(gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid)
+pr_json=$(gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid,author)
 state=$(printf '%s\n' "$pr_json" | jq -r .state)
 base=$(printf '%s\n' "$pr_json" | jq -r .baseRefName)
 branch=$(printf '%s\n' "$pr_json" | jq -r .headRefName)
@@ -118,9 +127,17 @@ remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$remote_sha" = "$head_sha" ] || fail "remote PR branch does not match the reviewed head"
 
 if [ "$docs_only" != true ]; then
-  reviews=$(gh api "repos/$repo/pulls/$pr/reviews")
-  review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$head_sha" \
-    '[.[] | select(.commit_id == $sha and .state == "COMMENTED" and ((.body // "") | contains("Verdict: no blocking findings")))] | length')
+  contributors=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/commits" |
+    jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.author.login')" \
+      '[ $author, (.[][] | .author.login // "") ] | map(ascii_downcase) | unique')
+  reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
+  review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$head_sha" --argjson contributors "$contributors" \
+    --argjson same_account "$same_account_agent_review" \
+    '[.[][] | select(.commit_id == $sha and .state == "COMMENTED"
+      and ((.body // "") | contains("Verdict: no blocking findings"))
+      and (((.user.login // "" | ascii_downcase) as $login |
+        ($login != "" and ($contributors | index("") == null) and ($contributors | index($login) == null)))
+        or ($same_account and ((.body // "") | contains("Independent agent review:")))))] | length')
   [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $head_sha"
   gh pr checks "$pr" --repo "$repo" --watch
 fi

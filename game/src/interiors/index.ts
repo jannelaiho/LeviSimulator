@@ -1337,7 +1337,9 @@ export class InteriorSystem {
     this.lastLocal.z = fp.z;
     const localDraw = this.life.pDrawn;
     this.lastLocalHead.x = localDraw.x;
-    this.lastLocalHead.y = localDraw.y + (seat ? seat.y + 1.2 : s.brawl && s.brawl.downT > 0 ? 0.9 : 2.0);
+    this.lastLocalHead.y =
+      localDraw.y +
+      (this.anim.kind === "sleep" || seat?.type === "bed" || this.anim.kind === "surf" ? 0.8 : seat ? seat.y + 1.2 : s.brawl && s.brawl.downT > 0 ? 0.9 : 2.0);
     this.lastLocalHead.z = localDraw.z;
     this.updateRemotes(dt, clock, beat, e.lay);
     if (this.afterDraw) {
@@ -1503,7 +1505,17 @@ export class InteriorSystem {
       seen.add(r.id);
       let rp = this.remotePoses.get(r.id);
       if (!rp) {
-        rp = { pose: newPose(), tag: makeTag(r.nick, r.look.jacket), phase: 0, x: 0, y: 0, z: 0, yaw: 0, look: r.look, flags: 0 };
+        rp = {
+          pose: newPose(),
+          tag: makeTag(r.nick, r.look.jacket),
+          phase: 0,
+          x: 0,
+          y: 0,
+          z: 0,
+          yaw: 0,
+          look: r.look,
+          flags: 0,
+        };
         this.remotePoses.set(r.id, rp);
         this.scene.add(rp.tag);
       }
@@ -1547,6 +1559,7 @@ export class InteriorSystem {
           cz = hole.z;
           y = c.y - 1.25;
         }
+        headY = y + 2.0;
       }
       const look = bare ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
@@ -1595,7 +1608,7 @@ export class InteriorSystem {
       rp.yaw = c.yaw;
       rp.look = look;
       rp.flags = c.flags;
-      rp.tag.position.set(c.x, headY, c.z);
+      rp.tag.position.set(cx, headY, cz);
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
       rp.tag.visible = true;

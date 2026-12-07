@@ -9,6 +9,7 @@
  */
 import { clamp, rand } from "./state";
 import { CK, type ClimbShape, onStairs, STAIR_ID, surfaceAt } from "./climbShape";
+import { skisAway } from "./skiStash";
 import type { SimState, SimWorld, Vec3 } from "./types";
 import { bankAt, bankSupport } from "./snowBank"; // (banks)
 
@@ -18,6 +19,10 @@ const STAIR_STEP = 0.45;
 const STAIRS: ClimbShape[] = [];
 const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
+
+function wearingSkis(s: SimState): boolean {
+  return s.stats.hasSkis && !skisAway(s);
+}
 
 export interface FallState {
   /** seconds since the fall started */
@@ -160,7 +165,7 @@ function startFall(s: SimState): FallState {
     phase: 0,
     pt: 0,
     lie: 0.35 + 1.3 * sev + 0.8 * drunk,
-    up: 1.0 + 0.8 * sev + 0.5 * drunk + (st.hasSkis ? 0.25 : 0),
+    up: 1.0 + 0.8 * sev + 0.5 * drunk + (wearingSkis(s) ? 0.25 : 0),
     back,
     feet,
     roll: v > 7.5,
@@ -172,6 +177,7 @@ function startFall(s: SimState): FallState {
 /** Player mode "crashed". */
 export function stepFall(s: SimState, w: SimWorld, dt: number): void {
   const p = s.player;
+  const hasSkisOn = wearingSkis(s);
   let f = p.fall;
   if (!f || p.crashT > f.ct + 0.05) f = p.fall = startFall(s); // new fall, or hit again mid-fall
   f.t += dt;
@@ -196,7 +202,7 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
     if (f.phase === 1 && f.pt >= f.lie) {
       f.phase = 2;
       f.pt = 0;
-      if (s.stats.hasSkis) {
+      if (hasSkisOn) {
         // on skis you get up with the skis across the slope (or you'd just slide off again)
         w.normalAt(p.x, p.z, N);
         if (Math.hypot(N.x, N.z) > 0.05) {
@@ -216,7 +222,7 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
   f.ct = p.crashT;
   p.speed = Math.hypot(p.vx, p.vz);
   if (f.phase === 2 && f.pt >= f.up) {
-    p.mode = s.stats.hasSkis ? "ski" : "walk"; // no skis: e.g. bailed out of a moving car
+    p.mode = hasSkisOn ? "ski" : "walk";
     p.vx = p.vy = p.vz = 0;
     p.steer = 0;
     p.crashT = 0;

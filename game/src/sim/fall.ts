@@ -21,7 +21,7 @@ const N: Vec3 = { x: 0, y: 1, z: 0 };
 const POS: Vec3 = { x: 0, y: 0, z: 0 };
 
 function wearingSkis(s: SimState): boolean {
-  return s.stats.hasSkis && !skisAway(s);
+  return s.stats.hasSkis && (s.player.fallWearingSkis ?? !skisAway(s));
 }
 
 export interface FallState {
@@ -227,5 +227,6 @@ export function stepFall(s: SimState, w: SimWorld, dt: number): void {
     p.steer = 0;
     p.crashT = 0;
     p.fall = null;
+    delete p.fallWearingSkis;
   }
 }

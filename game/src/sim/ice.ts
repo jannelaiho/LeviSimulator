@@ -311,6 +311,7 @@ function climbOut(s: SimState, sw: SwimState, w: SimWorld): void {
   p.x = sw.x + fx * r;
   p.z = sw.z + fz * r;
   p.y = w.heightAt(p.x, p.z);
+  delete p.fallWearingSkis;
   p.mode = "crashed"; // lying flat on the ice, gasping (lying flat spreads your weight: accidentally correct)
   p.crashT = 2.5;
   p.vx = fx * 0.6;

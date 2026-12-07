@@ -373,14 +373,17 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
       (await until(A, (k) => window.__npcsit.snapshot().some((q) => q.slot === k && q.phase === 2) || null, npc, 4000)) !== null,
       "the NPC settles into the hot tub",
     );
-    check(await until(A, (k) => window.__levi.npcs.pedestrians.sitterLookBare(k) || null, npc, 3000), "the seated NPC uses the sauna look in the hot tub");
+    check(
+      await until(A, (k) => window.__levi.npcs.pedestrians.renderedSitterBare(k) || null, npc, 3000),
+      "the seated NPC is rendered in the sauna look in the hot tub",
+    );
     await A.evaluate((seat) => window.__npcsit.upAll(seat), tub.key);
     check(
       await until(
         A,
         (k) => {
           const exiting = window.__npcsit.snapshot().some((q) => q.slot === k && q.phase === 3);
-          return exiting && !window.__levi.npcs.pedestrians.sitterLookBare(k) ? true : null;
+          return exiting && !window.__levi.npcs.pedestrians.renderedSitterBare(k) ? true : null;
         },
         npc,
         3000,

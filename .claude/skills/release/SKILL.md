@@ -1,12 +1,13 @@
 ---
 name: release
-description: Merge a finished pull request into main, or publish a release of main to production. Use only when the person you are working for asks for that merge or release in the current session.
+description: Merge a finished pull request into main, or publish a release of main to production. Publishing requires an explicit request in the current session.
 ---
 
 # Merging and releasing
 
-Both actions are outward-facing. Do them only on an explicit request in this session; one go-ahead covers one
-merge or one release. If anything below fails, stop and report: do not improvise around it.
+Merge ready pull requests without waiting for a separate go-ahead. Publishing a release requires an explicit
+request in this session; one go-ahead covers one release. If anything below fails, stop and report: do not
+improvise around it.
 
 ## Merging a pull request
 

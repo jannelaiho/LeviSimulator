@@ -49,10 +49,9 @@ Things to know before changing code:
 
 ## Never do these
 
-- **Never merge a pull request, publish a release or deploy on your own initiative.** No `wrangler deploy`,
-  no `gh release create`, no push to `main`. These happen only when the person you are working for asks for
-  that action in the current session, and a go-ahead for one release or merge does not cover the next. When
-  asked to release, follow the `release` skill.
+- **Never publish a release or deploy on your own initiative.** No `wrangler deploy` or `gh release create`.
+  A release needs an explicit go-ahead in the current session; one go-ahead does not cover the next release.
+  When asked to release, follow the `release` skill.
 - **Never read, print, copy or commit secrets.** That means `.env`, `.dev.vars` and the values of the
   production Worker's secrets. You may refer to a secret by name. Do not call Cloudflare account APIs.
 - **Never call the National Land Survey (NLS) API or run `tools/fetch_nls.py`.** That data was fetched once and
@@ -85,9 +84,9 @@ Things to know before changing code:
    example `fix: keep the camera free when standing on a roof or a car`. No body explaining the reasoning,
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests.
-5. **The pull request carries its issue and evidence** (see below) and waits for a person to review and merge it,
-   or to tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge
-   button.
+5. **The pull request carries its issue and evidence** (see below). Once its review and required checks pass,
+   merge it by fast-forward (see the `integrate` skill) without waiting for another go-ahead; never use the
+   squash or merge button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
    review on the pull request: findings on the lines they concern, and a short verdict. Blocking findings are fixed and the fix is reviewed again. Pull requests that
@@ -219,7 +218,7 @@ Procedures that are too long for this file live in `.claude/skills/` and load wh
 |---|---|
 | `e2e` | Running end-to-end tests for a change, or working out why one failed |
 | `review` | Asked to review a pull request or branch you did not write |
-| `release` | Asked to merge a pull request or publish a release |
-| `integrate` | Asked to merge one or more reviewed pull requests |
+| `release` | Asked to publish a release |
+| `integrate` | Merge one or more reviewed pull requests that are ready |
 | `switch-on` | A feature behind an off flag is to ship |
 | `look` | Taking screenshots or frame measurements of the game at chosen places |

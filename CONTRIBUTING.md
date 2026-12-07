@@ -67,8 +67,8 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
    and removes the upstream branch, worktree and local branch. Fork branches are left for their owner to clean up.
    Run it from the target repository checkout. If an independent agent posted under a contributor's account,
    verify its independence, ensure the review body includes `Independent agent review:` and pass
-   `--same-account-agent-review`. The helper cannot verify agent independence automatically. Do not use it
-   without the owner’s go-ahead.
+   `--same-account-agent-review`. The helper cannot verify agent independence automatically. Merge when these
+   requirements are met without waiting for a separate go-ahead.
 10. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.

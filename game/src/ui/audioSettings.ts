@@ -8,9 +8,9 @@ import { TOUCH } from "./device";
 const CSS = `
 .snd-btn{position:fixed;left:16px;bottom:164px;z-index:60;width:34px;height:34px;border-radius:0;border:0;
   background:var(--plate);color:var(--paper);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
-.snd-btn{opacity:.35;transition:opacity .2s}
-.snd-btn:hover{background:var(--sign);color:var(--ink);opacity:1}
-.snd-btn svg{width:18px;height:18px}
+.snd-btn{opacity:.65;transition:opacity .2s}
+.snd-btn:hover,.snd-btn:focus-visible{background:var(--sign);color:var(--ink);opacity:1}
+.snd-btn svg{width:20px;height:20px}
 .snd-panel{position:fixed;left:16px;bottom:206px;z-index:60;min-width:240px;padding:12px 14px;border-radius:0;background:var(--plate-solid);border-top:4px solid var(--sign);
   color:var(--paper);font:400 13px/1.3 var(--f-body);display:none}
 .snd-panel.show{display:block}
@@ -29,8 +29,18 @@ html:not(.touch) .snd-panel{box-sizing:border-box;max-width:340px;max-height:cal
 .snd-flash.show{opacity:1}
 `;
 
-const ICON_ON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>`;
-const ICON_OFF = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>`;
+const SETTINGS_ICON = `<svg data-icon="settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.7 3.3 9 5a7.8 7.8 0 0 0-1.5.9l-1.8-.2-1.9 3.2 1.1 1.4a8.3 8.3 0 0 0 0 1.7l-1.1 1.4 1.9 3.2 1.8-.2A7.8 7.8 0 0 0 9 17.3l.7 1.7h3.7l.7-1.7a7.8 7.8 0 0 0 1.5-.9l1.8.2 1.9-3.2-1.1-1.4a8.3 8.3 0 0 0 0-1.7l1.1-1.4-1.9-3.2-1.8.2a7.8 7.8 0 0 0-1.5-.9l-.7-1.7H9.7Z" transform="translate(.5 1)"/><circle cx="12" cy="12" r="3"/></svg>`;
+
+export function closeAudioSettings(): boolean {
+  const panel = document.querySelector<HTMLElement>(".snd-panel");
+  if (!panel?.classList.contains("show")) return false;
+  panel.classList.remove("show");
+  const btn = document.querySelector<HTMLButtonElement>(".snd-btn");
+  btn?.setAttribute("aria-expanded", "false");
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && panel.contains(active)) active.blur();
+  return true;
+}
 
 /** Add a checkbox row to the settings panel (after Mute). */
 export function addSettingToggle(label: string, get: () => boolean, set: (on: boolean) => void): void {
@@ -100,7 +110,11 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
 
   const btn = document.createElement("button");
   btn.className = "snd-btn";
+  btn.type = "button";
   btn.title = "Sound & settings";
+  btn.setAttribute("aria-label", btn.title);
+  btn.setAttribute("aria-expanded", "false");
+  btn.innerHTML = SETTINGS_ICON;
   const panel = document.createElement("div");
   panel.className = "snd-panel";
   const flash = document.createElement("div");
@@ -121,7 +135,6 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   const sync = (s: AudioSettings) => {
     for (const [k] of rows) (panel.querySelector(`[data-k=${k}]`) as HTMLInputElement).value = String(Math.round((s[k] as number) * 100));
     (panel.querySelector("[data-k=muted]") as HTMLInputElement).checked = s.muted;
-    btn.innerHTML = s.muted ? ICON_OFF : ICON_ON;
   };
   sync(audio.getSettings());
   audio.onSettings(sync);
@@ -148,9 +161,12 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
   });
   btn.addEventListener("click", () => {
     audio.start();
-    panel.classList.toggle("show");
+    const opening = !panel.classList.contains("show");
+    if (opening) panel.classList.add("show");
+    else closeAudioSettings();
+    btn.setAttribute("aria-expanded", String(opening));
     audio.play("click", null, { bus: "ui" });
-    // a focused speaker button keeps every key from the game (see above), and Space would toggle the panel again
+    // A focused settings button keeps every key from the game (see above), and Space would toggle the panel again.
     btn.blur();
   });
   const shown = () => panel.classList.contains("show") && panel.style.visibility !== "hidden";
@@ -160,10 +176,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
     (e) => {
       if (e.code !== "Escape" || !shown()) return;
       e.stopImmediatePropagation();
-      panel.classList.remove("show");
-      // a control left focused in the closed panel would go on taking the game's keys
-      const a = document.activeElement;
-      if (a instanceof HTMLElement && panel.contains(a)) a.blur();
+      closeAudioSettings();
     },
     true,
   );
@@ -175,7 +188,7 @@ export function mountAudioSettings(parent: HTMLElement = document.body): void {
         const t = e.target as Node;
         // the mic chip beside the speaker button belongs to the sound controls: using it leaves the panel open
         const own = t instanceof Element && !!t.closest(".snd-btn, .vc-chip");
-        if (shown() && !panel.contains(t) && !own) panel.classList.remove("show");
+        if (shown() && !panel.contains(t) && !own) closeAudioSettings();
       },
       true,
     );

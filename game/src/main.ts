@@ -1271,7 +1271,8 @@ async function main(): Promise<void> {
     if (brawl.down) return "";
     const info = drive.info(state);
     if (info?.only) return info.text;
-    const parts = [promptFor("E", state), promptFor("Q", state), info?.text ?? ""];
+    const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
+    const parts = [sideDrivingGuide ? "" : promptFor("E", state), sideDrivingGuide ? "" : promptFor("Q", state), info?.text ?? ""];
     if (p.mode === "lift") parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return parts.filter(Boolean).join(" · ");
     // (prompt2) desktop: standing controls (at the wheel, on a lift, seated, Q for what is in your hand…) show when the

@@ -522,7 +522,10 @@ export class BrawlGlue {
     }
     if (p.mode !== "walk" && p.mode !== "ski") return;
     const t = this.target(p, move === "stomp");
-    if (t && (move !== "stomp" || t.down)) p.yaw = Math.atan2(-(t.x - p.x), -(t.z - p.z));
+    if (t && (move !== "stomp" || t.down)) {
+      const rendered = this.hooks?.attackYaw() ?? p.yaw;
+      p.yaw += Math.atan2(-(t.x - p.x), -(t.z - p.z)) - rendered;
+    }
     if (!kick && this.hooks?.swing(kind)) return;
     this.fightAt = performance.now() / 1000; // (fighthint)
     this.commands.push({ type: "brawl", cmd: { a: "swing", kind, move, step: t ? this.closeGap(t.d, kind, move) : 0 } });

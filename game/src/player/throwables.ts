@@ -727,7 +727,7 @@ export class ThrowGlue {
   /** where the local player is (interior-local inside) */
   private me(s: SimState): { x: number; y: number; z: number; yaw: number } {
     const it = s.interior;
-    return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: s.player.yaw };
+    return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: this.o.avatar.renderedYaw };
   }
 
   private launchPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {

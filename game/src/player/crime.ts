@@ -501,11 +501,12 @@ export class CrimeGlue implements StrikeHooks {
   private throwNow(w: WeaponId, s: SimState): void {
     const p = s.player;
     this.cmd({ a: "throw" });
-    const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
+    const yaw = this.o.avatar.renderedYaw;
+    const from = this.view.handPos(new THREE.Vector3(), yaw);
     from.y = Math.max(from.y, p.y + 1.5);
-    if (w === "snowball" && this.snowballThrow?.(s, from, p.yaw)) return; // (snowball)
-    const best = this.aimAssist(p.x, p.z, p.yaw, null);
-    this.view.throwFrom(w, from, p.yaw, best);
+    if (w === "snowball" && this.snowballThrow?.(s, from, yaw)) return; // (snowball)
+    const best = this.aimAssist(p.x, p.z, yaw, null);
+    this.view.throwFrom(w, from, yaw, best);
     audio.play("whoosh", null, { gain: 0.5, pitch: w === "snowball" ? 1.3 : 1 });
   }
 
@@ -1209,9 +1210,10 @@ export class CrimeGlue implements StrikeHooks {
         !s.interior &&
         (p.mode === "walk" || p.mode === "ski")
       ) {
-        const from = this.view.handPos(new THREE.Vector3(), this.o.avatar.renderedYaw);
+        const yaw = this.o.avatar.renderedYaw;
+        const from = this.view.handPos(new THREE.Vector3(), yaw);
         from.y = Math.max(from.y, p.y + 1.5);
-        this.arc.show(hw, from, p.yaw, this.aimAssist(p.x, p.z, p.yaw, null), performance.now() / 1000);
+        this.arc.show(hw, from, yaw, this.aimAssist(p.x, p.z, yaw, null), performance.now() / 1000);
       } else this.arc.hide();
     }
     // weapon in hand + poses

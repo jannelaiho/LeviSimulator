@@ -25,8 +25,31 @@ expect_no_confirmation() {
 
 expect_no_confirmation tools/pr-assets.sh feature branch screenshot.png
 expect_no_confirmation tools/create_issue.sh --type Task --title task
-expect_no_confirmation tools/open-pr.sh --title title --body-file body.md
+expect_no_confirmation tools/open-pr.sh --repo owner/repo --issue 1 --title title --body-file body.md
+expect_no_confirmation tools/update-pr.sh 1 --repo owner/repo --push
 expect_no_confirmation tools/review-pr.sh post 1 --review-file review.json
 expect_no_confirmation tools/merge-pr.sh 1 --worktree wt --reviewed-sha abc --batch-e2e-passed
 
+expect_issue_required() {
+  local script=$1
+  shift
+  local status=0
+  if (cd "$tmp" && "$repo_root/$script" "$@") >"$tmp/output" 2>&1; then
+    printf 'FAIL %s accepted a PR operation without an issue\n' "$script" >&2
+    exit 1
+  else
+    status=$?
+  fi
+  [[ $status -eq 2 ]] || {
+    cat "$tmp/output" >&2
+    printf 'FAIL %s returned %s while checking its issue requirement\n' "$script" "$status" >&2
+    exit 1
+  }
+  grep -Fq -- '--issue' "$tmp/output"
+}
+
+expect_issue_required tools/open-pr.sh --confirm --repo owner/repo --title title --body-file body.md
+expect_issue_required tools/update-pr.sh 1 --confirm --repo owner/repo --body-file body.md
+
 printf '%s\n' "PASS write workflows require explicit confirmation"
+printf '%s\n' "PASS pull request workflows require an issue"

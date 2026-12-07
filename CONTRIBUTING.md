@@ -49,15 +49,21 @@ Run `tools/tests/run.sh` to test the contributor helpers without making GitHub c
    `tools/run-e2e.sh --affected` once on the combined head; if it reports `FULL`, pass `--full-selection` for the
    changed files' tests. The script adds the smoke set, starts an isolated local Worker and uses the browser gate.
 7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
-   then use
-   `tools/open-pr.sh --confirm --title TITLE --body-file PATH` to push the clean branch and open it.
+   identify the issue it addresses, then use
+   `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`
+   to push the clean branch and open it. The helper adds `Closes #NUMBER` to link the issue. Use
+   `--relation related` when the PR is related to, but does not complete, the issue. For a fork, keep `origin`
+   pointed at the fork, set `--repo` to this upstream repository, and set `--head-owner` to the fork owner; it
+   defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
+   `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
 8. Request independent review with `tools/review-pr.sh handoff PR`. The reviewer inspects the exact head and makes
    the judgment; to post their completed COMMENT review JSON, they use
    `tools/review-pr.sh post PR --review-file PATH --confirm`.
 9. After the review has no blocking findings and the combined batch e2e tests pass, merge with
    `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead of `--batch-e2e-passed`. It fast-forwards `main`
-   and removes the remote branch, worktree and local branch. Do not use it without the owner’s go-ahead.
+   and removes the upstream branch, worktree and local branch. Fork branches are left for their owner to clean up.
+   Run it from the target repository checkout. Do not use it without the owner’s go-ahead.
 10. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.

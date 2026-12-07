@@ -14,8 +14,14 @@ A comedic multiplayer browser game set in the real village of Sirkka and the Lev
 | `game/worker` | The server: a Cloudflare Worker with Durable Objects (`room.ts` per multiplayer room, `feed.ts`, `scores.ts`, `stats.ts`) |
 | `game/tests` | Unit tests (`*-unit.mjs`), the live header check (`headers.mjs`) and the Playwright suite (`e2e/`) |
 | `game/public/world` | Generated world data. Never edit by hand; change the tool that writes it |
-| `tools` | The Python pipeline that turns open map data into world data |
+| `tools` | The Python world-data pipeline and reusable contributor commands |
 | `data/raw` | Downloaded map data. Not in git |
+
+Contributor workflows have human- and agent-runnable commands in `tools/`, documented in
+[CONTRIBUTING.md](CONTRIBUTING.md). Use those scripts as the implementation rather than duplicating their logic in
+agent instructions. Any external write requires its script's `--confirm` flag. Project status is managed by the
+enabled GitHub Project workflows; do not override it manually. Pull request helpers accept the canonical target
+repository explicitly, so contributors can push from a fork without targeting their fork's main branch.
 
 Things to know before changing code:
 
@@ -63,9 +69,10 @@ Things to know before changing code:
 
 ## How work flows
 
-1. **One task, one branch, one pull request.** Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`,
-   `chore/…`. Work in a git worktree when other work is going on in the same checkout. Finished work is
-   committed and pushed; it is never left uncommitted in a working tree.
+1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue.
+   Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. Work in a git worktree when other work
+   is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
+   working tree.
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=things npx vite build`, or `?flags=things` on the dev server) instead of editing the file.
@@ -78,15 +85,17 @@ Things to know before changing code:
    example `fix: keep the camera free when standing on a roof or a car`. No body explaining the reasoning,
    no "release" wording, and **no AI attribution**: no `Co-Authored-By` line and no "generated with" footer,
    in commits or pull requests.
-5. **The pull request carries its evidence** (see below) and waits for a person to review and merge it, or to
-   tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge button.
+5. **The pull request carries its issue and evidence** (see below) and waits for a person to review and merge it,
+   or to tell you to merge it. Merge by fast-forward (see the `release` skill), never with the squash or merge
+   button.
 6. **Code is reviewed by someone who did not write it.** Before a pull request that changes code is merged,
    a person or an agent with no part in writing it reviews the head commit (the `review` skill) and posts a
    review on the pull request: findings on the lines they concern, and a short verdict. Blocking findings are fixed and the fix is reviewed again. Pull requests that
    change only documentation or agent rules are exempt.
-7. **Branches do not linger.** A branch is deleted, locally and on the remote, as soon as it is merged, and
-   so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
-   pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
+7. **Branches do not linger.** An upstream branch is deleted, locally and remotely, as soon as it is merged, and
+   so is its worktree. A fork branch is left to its owner or GitHub's automatic cleanup. A branch with no commits
+   for two weeks is either finished or deleted; say which in the pull request or to its owner. `pr-assets` is the
+   one permanent branch besides `main`.
 
 ## Coding conventions
 
@@ -106,19 +115,23 @@ allocated in code that runs every frame.
 
 ## Checks before you open a pull request
 
-Run from `game/`:
+Run `tools/check.sh` from the repository root before opening a pull request. It runs the checks below and the
+contributor-helper tests:
 
 ```sh
-npm run format               # Biome formats in place; run it again if check still reports formatting
-npm run check                # formatting and lint, as CI runs it
-npx tsc --noEmit -p .        # the client
-npx tsc -p worker --noEmit   # the Worker
+cd game
+npm run format
+npm run check
+npx tsc --noEmit -p .
+npx tsc -p worker --noEmit
 npm run build
-npm run test:unit            # every tests/*-unit.mjs at once, no browser
+npm run test:unit
 ```
 
-Then the end-to-end tests, which play the built game in a browser against a local server. The `e2e` skill has
-the procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has every setting and the list of tests.
+The sequence above documents what the script runs. For browser tests, use
+`tools/run-e2e.sh --tests '<feature-test-regex>'` for T1 or `tools/run-e2e.sh --affected` for a reviewed batch.
+The `e2e` skill has the tier rules and failure procedure; [game/tests/e2e/README.md](game/tests/e2e/README.md) has
+every setting and the list of tests.
 
 Testing comes in four tiers. Each stage runs its tier once:
 

@@ -1,6 +1,7 @@
 ## What changed
 
 <!-- Plain language a player would understand. One change per pull request. -->
+<!-- Every pull request must reference its issue. The PR helper adds this reference above the template. -->
 
 ## Screenshots
 

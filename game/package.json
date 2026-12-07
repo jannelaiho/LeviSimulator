@@ -19,7 +19,8 @@
     "test:affected": "sh tests/e2e/affected.sh",
     "lint": "biome lint .",
     "format": "biome format --write .",
-    "check": "biome ci ."
+    "check": "biome ci .",
+    "release": "sh ../tools/release.sh"
   },
   "dependencies": {
     "three": "^0.187.0"

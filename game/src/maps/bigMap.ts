@@ -24,8 +24,11 @@ import { type Hotspot, hotspotNear } from "../sim/hopSpots";
 /** metres per CSS pixel when the map first opens (about a kilometre across a laptop screen) */
 const OPEN_MPP = 0.9;
 const MIN_MPP = 0.18;
+const MAP_DPR_MAX = 1.5;
 /** the moving layer's redraws per second while open (the sim is paused; players and pulses still move) */
 const DYN_HZ = 15;
+/** during a pan / zoom the compositor moves the old image; full canvas uploads are capped to this rate */
+const BASE_HZ = 30;
 /** tiles drawn per frame while the view settles: the rest borrow a coarser tile until the next frame */
 const TILE_BUDGET = 6;
 /** place icons up to this many metres per pixel; their names up to NAME_MPP */
@@ -44,7 +47,7 @@ const SCALES = [10, 20, 50, 100, 200, 500, 1000, 2000];
 const CSS = `
 .overlay.map2{align-items:stretch;justify-content:stretch;gap:12px;padding:16px;box-sizing:border-box;background:rgba(8,11,15,.6)}
 .map2-stage{position:relative;flex:1;min-width:0;background:${PAL.snow};border-top:6px solid var(--sign);overflow:hidden;user-select:none;-webkit-user-select:none}
-.map2-stage>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.map2-stage>canvas{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:grab;will-change:transform}
 .map2-stage>canvas.drag{cursor:grabbing}
 .map2-stage>canvas.dyn{pointer-events:none}
 .map2-ctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
@@ -165,6 +168,11 @@ export class BigMap {
   private maxMpp = 8;
   private dirty = true;
   private dynAt = 0;
+  private baseAt = 0;
+  private drawnCx = NaN;
+  private drawnCz = NaN;
+  private drawnMpp = NaN;
+  private baseDraws = 0;
   private px = 0;
   private pz = 0;
   private pyaw = 0;
@@ -206,7 +214,7 @@ export class BigMap {
       document.head.append(st);
     }
     this.tiles = mapTiles(world);
-    this.pr = this.tiles.pr;
+    this.pr = Math.min(this.tiles.pr, MAP_DPR_MAX);
     this.fonts = new LabelFonts(this.pr);
     this.fontName = `700 ${Math.round(13 * this.pr)}px ${FONT}`;
     this.fontEvent = `600 ${Math.round(12 * this.pr)}px ${FONT}`;
@@ -355,6 +363,8 @@ export class BigMap {
     this.view.mpp = Math.min(this.maxMpp, this.view.mpp);
     clampView(this.view, this.tiles.data.half);
     this.pick(null);
+    this.drawnCx = this.drawnCz = this.drawnMpp = NaN;
+    this.baseAt = 0;
     this.dirty = true;
     this.frame();
   }
@@ -382,12 +392,14 @@ export class BigMap {
     zoomAt(this.view, f, sx, sy, MIN_MPP, this.maxMpp);
     clampView(this.view, this.tiles.data.half);
     this.dirty = true;
+    this.preview();
   }
 
   pan(dx: number, dy: number): void {
     panBy(this.view, dx, dy);
     clampView(this.view, this.tiles.data.half);
     this.dirty = true;
+    this.preview();
   }
 
   centre(): void {
@@ -395,6 +407,7 @@ export class BigMap {
     this.view.cz = this.pz;
     clampView(this.view, this.tiles.data.half);
     this.dirty = true;
+    this.preview();
   }
 
   debugState(): {
@@ -406,6 +419,8 @@ export class BigMap {
     h: number;
     picked: string | null;
     hits: number;
+    /** full base-canvas rasterizations since this page opened */
+    baseDraws: number;
     tiles: number;
     night: boolean;
     hop: string | null;
@@ -426,6 +441,7 @@ export class BigMap {
       h: v.h,
       picked: p?.name ?? null,
       hits: this.hits,
+      baseDraws: this.baseDraws,
       tiles: this.tiles.held,
       night: this.tiles.night,
       hop: p?.hop?.id ?? null,
@@ -468,6 +484,8 @@ export class BigMap {
       cv.width = Math.round(w * this.pr);
       cv.height = Math.round(h * this.pr);
     }
+    this.drawnCx = this.drawnCz = this.drawnMpp = NaN;
+    this.baseAt = 0;
     this.maxMpp = fitMpp(this.tiles.data.size, w, h) * 1.15;
     this.dirty = true;
   }
@@ -475,6 +493,8 @@ export class BigMap {
   private frame(): void {
     if (!this.isOpen) return;
     if (this.dirty) {
+      const now = performance.now();
+      if (Number.isFinite(this.drawnMpp) && now - this.baseAt < 1000 / BASE_HZ) return;
       this.dirty = false;
       this.drawBase();
       this.drawDyn();
@@ -485,6 +505,7 @@ export class BigMap {
   }
 
   private drawBase(): void {
+    this.baseDraws++;
     const c = this.bctx;
     const v = this.view;
     const pr = this.pr;
@@ -542,6 +563,22 @@ export class BigMap {
       }
     }
     this.updateScale();
+    this.drawnCx = v.cx;
+    this.drawnCz = v.cz;
+    this.drawnMpp = v.mpp;
+    this.baseAt = performance.now();
+    this.base.style.transform = this.dyn.style.transform = "";
+  }
+
+  /** Keep pointer and wheel input smooth with compositor transforms until the next bounded canvas upload. */
+  private preview(): void {
+    if (!Number.isFinite(this.drawnMpp) || this.drawnMpp <= 0) return;
+    const v = this.view;
+    const scale = this.drawnMpp / v.mpp;
+    const tx = (this.drawnCx - v.cx) / v.mpp;
+    const ty = (this.drawnCz - v.cz) / v.mpp;
+    const transform = `translate(${tx.toFixed(3)}px,${ty.toFixed(3)}px) scale(${scale.toFixed(5)})`;
+    this.base.style.transform = this.dyn.style.transform = transform;
   }
 
   private placeIcon(kind: PlaceKind, wx: number, wz: number, name: string, what: string, r: number): void {

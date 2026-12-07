@@ -136,6 +136,7 @@ export class Avatar {
   readonly root = new THREE.Group();
   private batch = new CharacterBatch(1, "player");
   look = playerLook();
+  private renderedHead = new THREE.Vector3();
   private target: Pose = newPose();
   pose: Pose = newPose();
   /** Current outdoor hot-tub state, exposed for the debug handle's rendered avatar. */
@@ -248,6 +249,11 @@ export class Avatar {
   /** (xc) set by src/player/xc.ts while on XC skis: technique, phase, sink, fatigue (null = not XC) */
   xc: { tech: number; phase: number; sink: number; tired: number } | null = null;
   private xcAnim: XcAnim = newXcAnim(); // (xc)
+
+  headAt(out: THREE.Vector3): THREE.Vector3 {
+    out.copy(this.renderedHead);
+    return this.root.localToWorld(out);
+  }
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
@@ -553,7 +559,7 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0); // (coat) jacket in the narikka; hot tubs temporarily use the towel look
+    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0, this.renderedHead); // (coat) jacket in the narikka; hot tubs temporarily use the towel look
     this.batch.end();
   }
 

@@ -114,6 +114,10 @@ const YARD_TAKEABLES = 2645;
 const YARD_TAKEABLE_FP = "8a5fe0ae";
 const YARD_KNOCKABLES = 1150;
 const YARD_KNOCKABLE_FP = "d52c0c7f";
+const FELL_TAKEABLES = 265;
+const FELL_TAKEABLE_FP = "7a83cc36";
+const FELL_KNOCKABLES = 30;
+const FELL_KNOCKABLE_FP = "0f516236";
 const fnv = (str) => {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) {
@@ -311,23 +315,39 @@ const forest = await M.decodeGrayPng(new Uint8Array(forestPng));
   );
   const yardTakeFp = fnv(
     tk
-      .slice(TAKEABLES)
+      .slice(TAKEABLES, TAKEABLES + YARD_TAKEABLES)
       .map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`)
       .join("|"),
   );
   const yardKnockFp = fnv(
     kn
-      .slice(KNOCKABLES)
+      .slice(KNOCKABLES, KNOCKABLES + YARD_KNOCKABLES)
       .map((k) => `${k.id}:${k.kind}`)
       .join("|"),
   );
   ok(
-    tk.length - TAKEABLES === YARD_TAKEABLES && yardTakeFp === YARD_TAKEABLE_FP,
-    `the open-area dressing's takeable ids, kinds and colours as before (${tk.length - TAKEABLES} ${yardTakeFp}, want ${YARD_TAKEABLES} ${YARD_TAKEABLE_FP})`,
+    yardTakeFp === YARD_TAKEABLE_FP,
+    `the open-area dressing's takeable ids, kinds and colours as before (${YARD_TAKEABLES} ${yardTakeFp}, want ${YARD_TAKEABLES} ${YARD_TAKEABLE_FP})`,
   );
   ok(
-    kn.length - KNOCKABLES === YARD_KNOCKABLES && yardKnockFp === YARD_KNOCKABLE_FP,
-    `the open-area dressing's knockable ids and kinds as before (${kn.length - KNOCKABLES} ${yardKnockFp}, want ${YARD_KNOCKABLES} ${YARD_KNOCKABLE_FP})`,
+    yardKnockFp === YARD_KNOCKABLE_FP,
+    `the open-area dressing's knockable ids and kinds as before (${YARD_KNOCKABLES} ${yardKnockFp}, want ${YARD_KNOCKABLES} ${YARD_KNOCKABLE_FP})`,
+  );
+  const fellTake = tk.slice(TAKEABLES + YARD_TAKEABLES);
+  const fellKnock = kn.slice(KNOCKABLES + YARD_KNOCKABLES);
+  const fellTakeFp = fnv(fellTake.map((t) => `${t.id}:${t.kind}:${t.color}:${t.rack}`).join("|"));
+  const fellKnockFp = fnv(fellKnock.map((k) => `${k.id}:${k.kind}`).join("|"));
+  ok(
+    fellTake.length === FELL_TAKEABLES && fellTakeFp === FELL_TAKEABLE_FP && fellTake.every((t) => t.kind === "skis" || t.kind === "board"),
+    `upper-fell ski racks append takeable skis (${fellTake.length} ${fellTakeFp}, want ${FELL_TAKEABLES} ${FELL_TAKEABLE_FP})`,
+  );
+  ok(
+    fellKnock.length === FELL_KNOCKABLES && fellKnockFp === FELL_KNOCKABLE_FP,
+    `upper-fell ski racks append knockables (${fellKnock.length} ${fellKnockFp}, want ${FELL_KNOCKABLES} ${FELL_KNOCKABLE_FP})`,
+  );
+  ok(
+    props.counts.fellLiftSkiRacks === 23 && (props.counts.fellVenueSkiRacks ?? 0) >= 7,
+    `upper-fell racks cover lift tops and remote venues (${props.counts.fellLiftSkiRacks ?? 0} lift, ${props.counts.fellVenueSkiRacks ?? 0} venue)`,
   );
   ok((props.counts.carsMovedFromDoors ?? 0) > 0, `cars dealt a bay at a door were moved (${props.counts.carsMovedFromDoors ?? 0})`);
 

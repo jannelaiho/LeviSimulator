@@ -870,12 +870,12 @@ export class Wheels {
         : stash && stash.type === "skiHire" && stash.a === "stash"
           ? { icon: "⛷️", label: stash.rack ? `${gear} in the rack` : `${gear} in the snow`, sub: "stash it", run: push(stash) }
           : walk && hasSkis && !s.drive?.skis // (sweepfix) your own skis are inventory (sim/carry.ts drop refuses): not offered
-            ? { icon: "⛷️", label: "Skis in the snow", sub: "not here (road / indoors)", disabled: true }
+            ? { icon: gearIcon, label: `${gear} in the snow`, sub: "not here (road / indoors)", disabled: true }
             : walk && hasSkis
               ? handsFull
-                ? { icon: "⛷️", label: "Skis in the snow", sub: "hands full", disabled: true }
-                : { icon: "⛷️", label: "Skis in the snow", sub: "put them down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
-              : { icon: "⛷️", label: "Skis in the snow", sub: hasSkis ? "not now" : "no skis", disabled: true };
+                ? { icon: gearIcon, label: `${gear} in the snow`, sub: "hands full", disabled: true }
+                : { icon: gearIcon, label: `${gear} in the snow`, sub: "put it down", run: push({ type: "carry", cmd: { a: "drop", put: true } }) }
+              : { icon: gearIcon, label: `${gear} in the snow`, sub: hasSkis ? "not now" : "no equipment", disabled: true };
 
     if (hasSkis) skisDown.what = s.drive?.skis ? "skis" : "skis:own";
     const skis: EquipSlot = ski
@@ -892,11 +892,16 @@ export class Wheels {
     const skisAway: EquipSlot = canPutAway(s)
       ? {
           icon: "🎒",
-          label: away ? "Carry skis" : "Put skis away",
+          label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
           sub: away ? "back on your shoulder" : "Q still puts them on",
           run: push({ type: "skiHire", a: "away", on: !away }),
         }
-      : { icon: "🎒", label: away ? "Carry skis" : "Put skis away", sub: s.drive?.skis ? "not the borrowed pair" : "no skis", disabled: true };
+      : {
+          icon: "🎒",
+          label: away ? `Carry ${gear.toLowerCase()}` : `Put ${gear.toLowerCase()} away`,
+          sub: s.drive?.skis ? "not the borrowed gear" : "no skis",
+          disabled: true,
+        };
 
     const all: EquipSlot[] = [drink, cig, weapon, free, phone, butt, skisDown, skis, skisAway]; // (skistash) + skisAway (9th: wheel / fan only, no digit key)
     all.forEach((x, i) => (x.group ??= FIXED_GROUPS[i])); // (wheelkeys) where each sits once the wheel is grouped

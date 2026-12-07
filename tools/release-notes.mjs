@@ -1,0 +1,75 @@
+import fs from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const categories = ["Features", "Fixes", "Technical improvements", "Known issues"];
+
+const section = (body, heading) => {
+  const lines = body.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === `## ${heading}`);
+  if (start < 0) return [];
+  const result = [];
+  for (const line of lines.slice(start + 1)) {
+    if (/^##\s/.test(line)) break;
+    result.push(line);
+  }
+  return result;
+};
+
+const parsePullRequest = (pr) => {
+  const releaseLines = section(pr.body ?? "", "Release notes");
+  if (releaseLines.length === 0) throw new Error(`PR #${pr.number} has no Release notes section`);
+
+  const notes = Object.fromEntries(categories.map((category) => [category, []]));
+  let category = "";
+  for (const line of releaseLines) {
+    const heading = /^\*\*(.+)\*\*$/.exec(line)?.[1];
+    if (categories.includes(heading)) {
+      category = heading;
+      continue;
+    }
+    const note = /^\s*-\s+(.+?)\s*$/.exec(line)?.[1];
+    if (category && note && !/^none\.?$/i.test(note)) notes[category].push(note);
+  }
+
+  const images = section(pr.body ?? "", "Screenshots").flatMap(
+    (line) => line.match(/!\[[^\]]*\]\(https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/blob\/pr-assets\/[^)\s]+\)/g) ?? [],
+  );
+  return { notes, images };
+};
+
+export function buildReleaseNotes(pullRequests, commits) {
+  const commitOrder = new Map(commits.map((commit, index) => [commit, index]));
+  const included = pullRequests
+    .filter((pr) => commitOrder.has(pr.mergeCommit?.oid))
+    .sort((a, b) => commitOrder.get(a.mergeCommit.oid) - commitOrder.get(b.mergeCommit.oid))
+    .map((pr) => ({ number: pr.number, ...parsePullRequest(pr) }));
+  const sections = [];
+  const screenshotsAdded = new Set();
+
+  for (const category of categories) {
+    const lines = [];
+    for (const pr of included) {
+      const notes = pr.notes[category];
+      for (const [index, note] of notes.entries()) {
+        lines.push(`- ${note}`);
+        if (!screenshotsAdded.has(pr.number) && index === notes.length - 1 && pr.images.length > 0) {
+          lines.push("", ...pr.images);
+          screenshotsAdded.add(pr.number);
+        }
+      }
+    }
+    if (lines.length > 0) sections.push(`## ${category}\n\n${lines.join("\n")}`);
+  }
+
+  return sections.join("\n\n") || "## Technical improvements\n\n- No player-visible changes in this release.";
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [commitsPath, pullRequestsPath] = process.argv.slice(2);
+  if (!commitsPath || !pullRequestsPath) {
+    throw new Error("Usage: node tools/release-notes.mjs <commits-file> <pull-requests-file>");
+  }
+  const commits = fs.readFileSync(commitsPath, "utf8").trim().split(/\s+/).filter(Boolean);
+  const pullRequests = JSON.parse(fs.readFileSync(pullRequestsPath, "utf8"));
+  process.stdout.write(`${buildReleaseNotes(pullRequests, commits)}\n`);
+}

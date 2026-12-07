@@ -13,6 +13,10 @@ import {
   buttPose,
   crashPose,
   drunkOverlay,
+  boardOnShoulder,
+  boardPose,
+  equipmentBoardYaw,
+  equipmentPose,
   gaitAir,
   gaitReset,
   gaitTrack,
@@ -136,6 +140,9 @@ export class Avatar {
   private lean = 0;
   private tuckAmt = 0;
   private prevMode = "";
+  private equipmentT = 1;
+  private equipmentOn = false;
+  private prevButt = false;
   /** falls / knockdowns (src/npc/ragdoll.ts) */
   private fall: FallAnim | null = null;
   private fallKey = "";
@@ -156,6 +163,8 @@ export class Avatar {
   gearOff = false;
   /** (skistash) set by main.ts each frame: your skis are put away (owned, not on the shoulder; src/sim/skiStash.ts) */
   skisAway = false;
+  /** true when the pair in the player's equipment is a snowboard */
+  board = false;
   /** legacy: how long the crash tumble lasted (the ragdoll now follows the sim's slide speed) */
   rollFor = 0.45;
   private chair = chairProp();
@@ -202,6 +211,11 @@ export class Avatar {
     return this.look.gear;
   }
 
+  /** Current rendered snow equipment for the debug handle / browser tests. */
+  get equipment(): { skis: 0 | 1 | 2 | 3; poles: boolean; board: boolean; boardCarry: boolean } {
+    return { skis: this.pose.skis, poles: this.pose.poles, board: this.pose.board, boardCarry: this.pose.boardCarry };
+  }
+
   /** Raise in the dark so the player stays readable (0..1). */
   setNight(n: number): void {
     this.batch.glow.value = 0.1 + 0.25 * n;
@@ -236,8 +250,17 @@ export class Avatar {
     const liftType = mode === "lift" && p.liftId ? (this.liftTypes.get(p.liftId) ?? "chair_lift") : "";
     // snap the pose only between unrelated modes (lifts, interiors, vehicles); falls and get-ups blend
     const soft = (m: string) => m === "walk" || m === "ski" || m === "crashed";
-    const snap = mode !== this.prevMode && !(soft(mode) && soft(this.prevMode));
+    const previousMode = this.prevMode;
+    const snap = mode !== previousMode && !(soft(mode) && soft(previousMode));
+    const equipmentChange =
+      st.hasSkis && ((mode === "ski" && !p.butt && previousMode === "walk") || (mode === "walk" && previousMode === "ski" && !this.prevButt));
+    if (equipmentChange) {
+      this.equipmentT = 0;
+      this.equipmentOn = mode === "ski";
+    }
+    if (!st.hasSkis || (mode !== "walk" && mode !== "ski")) this.equipmentT = 1;
     this.prevMode = mode;
+    this.prevButt = !!p.butt;
     // landing: knees soak up the impact (bigger drop = deeper)
     if (!p.grounded) this.airVy = Math.min(this.airVy, p.vy);
     else if (!this.wasGrounded && (mode === "walk" || mode === "ski")) {
@@ -267,7 +290,10 @@ export class Avatar {
       jumpPose(t, this.gt);
       // the cycle is already smooth (speed-blended above): lagging it would make the planted foot skate
       rate = 22 + 400 * locoWeight(this.gt.speed) ** 4;
-      if (st.hasSkis && !this.skisAway) skisOnShoulder(t); // (skistash) put away: owned, not carried
+      if (st.hasSkis && !this.skisAway) {
+        if (this.board) boardOnShoulder(t);
+        else skisOnShoulder(t); // (skistash) put away: owned, not carried
+      }
       // drunk: sway, plus lean into stumbles
       drunkOverlay(t, Math.max(0, drunk - 0.2) * 1.3, time, 0.7);
       const fx = -Math.sin(p.yaw),
@@ -311,19 +337,23 @@ export class Avatar {
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 40;
     } else if (mode === "ski") {
-      skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
-      if (p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
+      if (this.board) boardPose(t, this.lean, slopePitch, time, 0.3);
+      else skiPose(t, this.lean, this.tuckAmt, p.plough ? 1 : 0, slopePitch, time, 0.3);
+      if (!this.board && p.pole !== undefined && p.grounded) poleStroke(t, p.pole);
       if (!p.grounded) airPose(t, p.airTime, time);
       drunkOverlay(t, Math.max(0, drunk - 0.3), time, 0.2);
       rate = 12;
     } else if (mode === "crashed") {
       if (fallen) rate = 16;
       else crashPose(t, 0, time, 0.15);
-      t.skis = this.gearOff || !st.hasSkis ? 0 : 3;
+      t.skis = this.gearOff || !st.hasSkis || this.board ? 0 : 3;
+      t.board = !this.gearOff && st.hasSkis && this.board;
+      t.boardCarry = false;
       t.poles = false;
     } else if (mode === "lift") {
       if (liftType === "chair_lift" || liftType === "gondola" || liftType === "other" || liftType === "") {
-        seatedPose(t, time, 0.9, st.hasSkis);
+        seatedPose(t, time, 0.9, st.hasSkis && !this.board);
+        if (st.hasSkis && this.board && !this.gearOff && liftType !== "gondola") t.board = true;
         t.crouch = 0.85;
         if (liftType === "gondola") {
           t.crouch = 1.15;
@@ -332,10 +362,12 @@ export class Avatar {
         }
       } else {
         // T-bar / platter / carpet: standing, towed, leaning back slightly, one hand up on the bar
-        skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
-        if (!st.hasSkis) {
+        if (this.board && st.hasSkis) boardPose(t, 0, slopePitch, time, 0.5);
+        else skiPose(t, 0, 0, 0, slopePitch, time, 0.5);
+        if (!st.hasSkis || this.gearOff) {
           t.skis = 0;
           t.poles = false;
+          t.board = false;
         }
         t.rootPitch = 0.12;
         t.shR = 2.6;
@@ -419,9 +451,11 @@ export class Avatar {
     if (fr && (mode === "walk" || mode === "ski") && !fallen) rate = this.fightPose(t, fr, time, rate);
     if (fallen && this.fall) {
       // falling / lying / getting up: the ragdoll owns the whole pose
-      const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
+      const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
       this.fall.apply(t, p.yaw, 1, time);
       t.skis = skis;
+      t.board = !this.gearOff && st.hasSkis && this.board;
+      t.boardCarry = false;
       t.poles = false;
       rate = 16;
     }
@@ -467,6 +501,11 @@ export class Avatar {
       if (hr != null) rate = Math.max(rate, hr);
     }
     if (p.pee && mode === "walk" && !fallen) rate = peePose(t, p.pee.t); // (pee) src/sim/pee.ts
+    const equipmentActive = this.equipmentT < 1;
+    if (equipmentActive && !fallen && !p.butt && st.hasSkis && (mode === "walk" || mode === "ski")) {
+      equipmentPose(t, this.board, this.equipmentOn, this.equipmentT);
+      this.equipmentT = Math.min(1, this.equipmentT + dt / 0.82);
+    }
 
     // smooth towards the target pose (snaps on mode change)
     const cur = this.pose as unknown as Record<string, number>;
@@ -477,6 +516,7 @@ export class Avatar {
     this.pose.skis = t.skis;
     this.pose.poles = t.poles;
     this.pose.board = t.board;
+    this.pose.boardCarry = t.boardCarry;
     this.pose.sled = t.sled;
     this.pose.cup = t.cup;
     this.pose.expr = t.expr;
@@ -486,7 +526,12 @@ export class Avatar {
     hp.heldL = ht.heldL;
     hp.heldTilt = ht.heldTilt;
 
-    const yaw = p.yaw;
+    let yaw = p.yaw;
+    if (this.board && !p.butt) {
+      const boardRiding = mode === "ski" || (mode === "lift" && liftType && liftType !== "chair_lift" && liftType !== "gondola" && liftType !== "other");
+      if (equipmentActive) yaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
+      else if (boardRiding) yaw += Math.PI / 2;
+    }
     this.chair.rotation.y = this.gondola.rotation.y = yaw;
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);

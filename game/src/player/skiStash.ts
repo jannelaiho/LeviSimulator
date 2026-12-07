@@ -114,7 +114,9 @@ const colorOf = (st: SkiStash): number => (st.stolen ? 3 : st.xc === "classic" ?
 // ---------------------------------------------------------------- model
 
 const SKI = new THREE.BoxGeometry(0.085, 1.72, 0.022);
+const BOARD = new THREE.BoxGeometry(0.28, 1.45, 0.022);
 const BIND = new THREE.BoxGeometry(0.1, 0.22, 0.06);
+const BOARD_BIND = new THREE.BoxGeometry(0.2, 0.11, 0.06);
 const POLE = new THREE.CylinderGeometry(0.011, 0.011, 1.25, 5);
 const BASKET = new THREE.CylinderGeometry(0.05, 0.05, 0.012, 8);
 const GRIP = new THREE.CylinderGeometry(0.018, 0.018, 0.14, 6);
@@ -131,9 +133,16 @@ function mesh(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, 
 }
 
 /** A pair (+ poles) in the group's frame: rack = leaning on the rack bar (local -z), else planted upright, crossed. */
-function buildPair(rack: boolean, color: number): THREE.Group {
+function buildPair(rack: boolean, color: number, board: boolean): THREE.Group {
   const g = new THREE.Group();
   const mat = MATS[color] ?? MATS[0];
+  if (board) {
+    const lean = rack ? -0.45 : -0.15;
+    const z = rack ? 0.2 : 0;
+    g.add(mesh(BOARD, mat, 0, 0.78 - (rack ? 0 : 0.08), z, lean));
+    for (const y of [0.57, 1.02]) g.add(mesh(BOARD_BIND, MAT_DARK, 0, y - (rack ? 0 : 0.08), z + 0.05, lean));
+    return g;
+  }
   if (rack) {
     const lean = -0.45;
     for (const dx of [-0.045, 0.045]) {
@@ -213,8 +222,8 @@ export class SkiStashView {
       if (id === o.net.selfId) return;
       if (op === "leave") return this.dropRemote(id);
       if (op !== "mark" || !Array.isArray(data) || data.length < 5 || !data.every((v) => typeof v === "number")) return;
-      const [xc, zc, yq, rk, col] = data as number[];
-      this.place(id, xc / 100, zc / 100, (yq / 4096) * Math.PI * 2, rk === 1, col | 0);
+      const [xc, zc, yq, rk, col, bd = 0] = data as number[];
+      this.place(id, xc / 100, zc / 100, (yq / 4096) * Math.PI * 2, rk === 1, col | 0, bd === 1);
     };
   }
 
@@ -226,12 +235,12 @@ export class SkiStashView {
     return Math.hypot(st.x - p.x, st.z - p.z) < STASH_REACH ? st : null;
   }
 
-  private place(id: number, x: number, z: number, yaw: number, rack: boolean, color: number): void {
-    const sig = `${Math.round(x * 10)}|${Math.round(z * 10)}|${Math.round(yaw * 100)}|${rack}|${color}`;
+  private place(id: number, x: number, z: number, yaw: number, rack: boolean, color: number, board: boolean): void {
+    const sig = `${Math.round(x * 10)}|${Math.round(z * 10)}|${Math.round(yaw * 100)}|${rack}|${color}|${board}`;
     const cur = this.remote.get(id);
     if (cur?.sig === sig) return;
     if (cur) this.group.remove(cur.g);
-    const g = this.build(x, z, yaw, rack, color);
+    const g = this.build(x, z, yaw, rack, color, board);
     this.remote.set(id, { g, sig });
   }
 
@@ -242,8 +251,8 @@ export class SkiStashView {
     this.remote.delete(id);
   }
 
-  private build(x: number, z: number, yaw: number, rack: boolean, color: number): THREE.Group {
-    const g = buildPair(rack, color);
+  private build(x: number, z: number, yaw: number, rack: boolean, color: number, board: boolean): THREE.Group {
+    const g = buildPair(rack, color, board);
     g.position.set(x, this.o.world.heightAt(x, z), z);
     g.rotation.y = yaw;
     this.group.add(g);
@@ -255,12 +264,21 @@ export class SkiStashView {
     const s = this.o.getState();
     const st = stashOf(s);
     // own pair in the world
-    const sig = st ? `${st.x}|${st.z}|${st.yaw}|${st.rack}|${colorOf(st)}` : "";
+    const board = st?.stolen?.kind === "board";
+    const sig = st ? `${st.x}|${st.z}|${st.yaw}|${st.rack}|${colorOf(st)}|${board}` : "";
     if ((this.mine?.sig ?? "") !== sig) {
       if (this.mine) this.group.remove(this.mine.g);
-      this.mine = st ? { g: this.build(st.x, st.z, st.yaw, st.rack, colorOf(st)), sig } : null;
+      this.mine = st ? { g: this.build(st.x, st.z, st.yaw, st.rack, colorOf(st), board), sig } : null;
     }
-    if (st) eventMarkers.push({ x: st.x, z: st.z, icon: "🎿", label: `Your skis${st.rack ? " (rack)" : ""}`, active: false, kind: "ping" });
+    if (st)
+      eventMarkers.push({
+        x: st.x,
+        z: st.z,
+        icon: board ? "🏂" : "🎿",
+        label: `Your ${board ? "snowboard" : "skis"}${st.rack ? " (rack)" : ""}`,
+        active: false,
+        kind: "ping",
+      });
 
     // relay: on change, then every STASH_RESEND_S for joiners
     const net = this.o.net;
@@ -274,6 +292,7 @@ export class SkiStashView {
             Math.round(((((st.yaw % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2)) * 4096) % 4096,
             st.rack ? 1 : 0,
             colorOf(st),
+            board ? 1 : 0,
           ])
         : net.sendQuest("leave", QID, []);
       if (ok) {

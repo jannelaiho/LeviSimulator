@@ -158,7 +158,7 @@ export function applyCommand(s: SimState, cmd: Command, w: SimWorld): void {
             "info",
             900,
           ); // (xc)
-        else quip(s, "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
+        else quip(s, s.drive?.skis?.kind === "board" ? "W push · A/D carve · S brake · Space jump" : "W pole · A/D carve · S plough · Space jump", "info", 900); // controls hint, rarely
       }
       break;
 

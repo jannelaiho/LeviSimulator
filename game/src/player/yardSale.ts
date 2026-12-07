@@ -1,5 +1,5 @@
 /**
- * Yard sale: when the player crashes on skis, the skis and poles release and scatter on the snow along
+ * Yard sale: when the player crashes on snow gear, the skis and poles or snowboard release and scatter along
  * the crash line while the body tumbles; they stay where they landed and are gone (picked up, as far as
  * the game is concerned) once the player is back up. Render-only (reads SimState.player.mode / crashT);
  * also plays the crash sounds and kicks up a little powder.
@@ -43,6 +43,7 @@ export class YardSale {
   private prevVz = 0;
   private prevSpeed = 0;
   private skiGeo = new THREE.BoxGeometry(0.09, 0.03, 1.65).translate(0, 0.015, 0);
+  private boardGeo = new THREE.BoxGeometry(0.3, 0.03, 1.4).translate(0, 0.015, 0);
   private poleGeo = new THREE.CylinderGeometry(0.012, 0.012, 1.2, 5).rotateX(Math.PI / 2);
   private mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
   private poleMat = new THREE.MeshLambertMaterial({ color: 0x2a2d33 });
@@ -196,10 +197,10 @@ export class YardSale {
     const fx = sp > 0.5 ? this.prevVx / sp : -Math.sin(p.yaw),
       fz = sp > 0.5 ? this.prevVz / sp : -Math.cos(p.yaw);
     const color = this.avatar.gearColor;
-    const make = (pole: boolean): void => {
+    const make = (pole: boolean, board: boolean): void => {
       const mat = pole ? this.poleMat.clone() : this.mat.clone();
       if (!pole) (mat as THREE.MeshLambertMaterial).color.copy(color);
-      const mesh = new THREE.Mesh(pole ? this.poleGeo : this.skiGeo, mat);
+      const mesh = new THREE.Mesh(pole ? this.poleGeo : board ? this.boardGeo : this.skiGeo, mat);
       // scatter: some keep going down the line, some fly off sideways
       const along = (0.35 + Math.random() * 0.6) * Math.min(sp, 22);
       const side = (Math.random() - 0.5) * (2 + sp * 0.25);
@@ -222,10 +223,13 @@ export class YardSale {
       this.group.add(mesh);
       this.pieces.push(pc);
     };
-    make(false);
-    make(false);
-    make(true);
-    make(true);
+    if (s.drive?.skis?.kind === "board") make(false, true);
+    else {
+      make(false, false);
+      make(false, false);
+      make(true, false);
+      make(true, false);
+    }
   }
 
   private clear(): void {

@@ -1,5 +1,6 @@
 /** Procedural animation: fills a Pose for common activities. Shared by NPCs and the player avatar. */
 import { HIP_H as HIP_H_, newPose, resetPose, type Pose } from "./rig"; // (gait) newPose: locoPose scratch
+export { boardOnShoulder, equipmentBoardYaw, equipmentPose, skisOnShoulder } from "./equipment";
 
 /** Thigh / shin lengths of the rig (src/npc/rig.ts THIGH, SHIN) and hip height above the ankle. */
 const TH = 0.42,
@@ -671,15 +672,6 @@ export function idlePose(p: Pose, t: number, variant: number, seed: number): Pos
       break;
   }
   return p;
-}
-
-/** Skis carried on the right shoulder (pose.skis = 2): the right hand comes up and holds them. */
-export function skisOnShoulder(p: Pose): void {
-  p.skis = 2;
-  p.shR = 0.55;
-  p.elbowR = 2.35;
-  p.armOutR = 0.15;
-  p.twistR = 0.2;
 }
 
 /** Ski stance. lean: roll into the turn (+ left). tuck 0..1. plough: snowplough (beginners). */

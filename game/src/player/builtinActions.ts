@@ -264,10 +264,11 @@ export function registerBuiltinActions(d: BuiltinDeps): void {
     priority: PRIORITY.skis,
     label: (s) => {
       const p = s.player;
-      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? "Skis off" : "";
+      const board = s.drive?.skis?.kind === "board";
+      if (p.mode === "ski") return p.butt ? "Get up" : p.speed < 0.5 ? (board ? "Snowboard off" : "Skis off") : "";
       if (p.mode !== "walk") return null;
       if (!s.stats.hasSkis) return buttSlope(world, p.x, p.z) ? "Butt-slide" : ""; // (sweepfix) no skis on a slope: say what Q does ("" keeps hold Q = light up)
-      return p.onRoad === false || p.onPath ? (s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc) (pathski) footpaths are ski snow too
+      return p.onRoad === false || p.onPath ? (board ? "Snowboard on" : s.stats.xcSkis ? "XC skis on" : "Skis on") : ""; // (xc) (pathski) footpaths are ski snow too
     },
     run: (s, c) => void c.push({ type: "toggleSkis" }),
     holdLabel: (s) => {

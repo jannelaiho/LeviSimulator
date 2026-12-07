@@ -69,6 +69,17 @@
     "yards": ["yards", "sit", "molkky", "things"]
   },
   "tests": {
+    "equipment": {
+      "script": "equipment.mjs",
+      "covers": [
+        "game/src/npc/equipment.ts",
+        "game/src/npc/anim.ts",
+        "game/src/npc/rig.ts",
+        "game/src/player/avatar.ts",
+        "game/src/player/yardSale.ts",
+        "game/src/player/skiStash.ts"
+      ]
+    },
     "control-hints": {
       "script": "control-hints.mjs",
       "covers": ["game/src/controlHints/"]

@@ -49,6 +49,7 @@ const NEUTRAL: Pose = {
   skis: 0,
   poles: false,
   board: false,
+  boardCarry: false,
   sled: false,
   cup: false,
   badge: false,

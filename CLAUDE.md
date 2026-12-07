@@ -172,6 +172,10 @@ Testing comes in four tiers. Each stage runs its tier once:
   or three stacked together on `main`'s tip) are rebased together, and `npm run test:affected` plus the smoke set
   run once on the combined head before the fast-forward. If the batch run fails, rerun the failing test alone on
   each branch's own head to find the branch; that branch leaves the batch.
+- Use `tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm PR:WORKTREE ...` to restack a
+  reviewed batch once. A verified base-only rebase preserves the review; the merge helper compares the reviewed
+  and rebased stable patch ids. Review follow-ups cover the delta since the prior reviewed commit, not the
+  unchanged PR again.
 - **The full suite is never run routinely:** not daily, not for the first release of the day, and not when the
   harness, the sim step or the world pipeline change. It runs only when the owner asks for it. When
   `npm run test:affected` answers `FULL`, run the tests whose files changed plus the smoke set, and say in the

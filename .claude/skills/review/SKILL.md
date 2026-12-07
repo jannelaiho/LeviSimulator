@@ -14,15 +14,19 @@ wrong with it, not to confirm that it is fine. If you wrote any of it, stop and 
   pull request's summary. Then compare: anything the summary claims that the diff does not do is a finding.
 - **Do not fix anything.** No commits, no pushes to the branch. You report; the author fixes.
 - **Do not merge.** Your verdict is an input to whoever merges.
-- Review the exact commit at the head of the pull request and name it in your verdict. A later push needs a
-  new review of what changed.
+- Review the exact commit at the head of the pull request and name it in your verdict. On a follow-up, review
+  the delta from the previous reviewed commit rather than rereading unchanged files, and recheck every
+  unresolved blocking finding. A base-only rebase with the same patch does not make previously reviewed code
+  new again.
 
 ## Steps
 
 ```sh
-gh pr view <number> --json headRefOid,files,title
-git fetch origin && git diff origin/main...<headRefOid>      # in a worktree of that commit if you need to run it
+tools/review-pr.sh handoff <number> --repo <owner>/<repo>
 ```
+
+The handoff chooses full-review scope initially. For a later push it names the previous reviewed commit and
+prints the delta command. Pass `--previous-reviewed-sha <sha>` when a specific review round should be resumed.
 
 1. **Correctness.** Read every changed line with enough of its surroundings to understand it. Look for wrong
    conditions, state that is never reset, missed cases (touch, low graphics, indoors, riding, driving,
@@ -81,6 +85,7 @@ comment on the nearest changed line and name the real location.
 ## Independent review of <short commit hash>
 
 **Verdict: blocking findings | no blocking findings**
+**Scope:** full PR | delta from `<previous short hash>`
 <N> blocking, <M> non-blocking, inline.
 
 **Not tied to a line**

@@ -73,17 +73,25 @@ instead of silently leaving the board unchanged. Project access and the `project
    defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
    `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
 8. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
-   the judgment; to post their completed COMMENT review JSON, they use
+   the judgment. On a follow-up, the handoff automatically names the prior reviewed commit and scopes the
+   review to that delta while rechecking unresolved blocking findings. To post their completed COMMENT review JSON, they use
    `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
-9. After the review has no blocking findings and the combined batch e2e tests pass, merge with
+9. Stack one to three reviewed PR worktrees once with
+   `tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm PR:WORKTREE ...`.
+   It first verifies each original head's independent no-blocking review, rebases in argument order, stops on
+   conflicts, and prints the one T0 and T1b command set for the combined head. Push the resulting branches with
+   `--force-with-lease`; a base-only rebase keeps the existing review valid because the merge helper verifies
+   that its patch is unchanged.
+10. After the review has no blocking findings and the combined batch e2e tests pass, merge with
    `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead of `--batch-e2e-passed`. It fast-forwards `main`
    and removes the upstream branch, worktree and local branch. Fork branches are left for their owner to clean up.
+   If the preparation helper rebased a reviewed branch, use the `--rebased-after-review` flag it prints.
    Run it from the target repository checkout. If an independent agent posted under a contributor's account,
    verify its independence, ensure the review body includes `Independent agent review:` and pass
    `--same-account-agent-review`. The helper cannot verify agent independence automatically. Merge when these
    requirements are met without waiting for a separate go-ahead.
-10. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
+11. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.
 

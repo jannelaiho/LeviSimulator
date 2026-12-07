@@ -6,10 +6,12 @@ usage() {
 Prepare an independent-review handoff or post a review written by the reviewer.
 
 Usage:
-  tools/review-pr.sh handoff PR --repo OWNER/REPO
+  tools/review-pr.sh handoff PR --repo OWNER/REPO [--previous-reviewed-sha SHA]
   tools/review-pr.sh post PR --repo OWNER/REPO --review-file PATH --confirm
 
 Reviews are always posted as COMMENT events. This tool does not make review judgments.
+For a follow-up, the handoff identifies the previous reviewed commit and limits
+the review scope to that delta while requiring the old blocking findings to be rechecked.
 EOF
 }
 
@@ -27,12 +29,48 @@ shift
 
 case "$mode" in
   handoff)
-    [ "$#" -eq 3 ] && [ "$2" = "--repo" ] || fail "handoff requires PR --repo OWNER/REPO"
+    [ "$#" -ge 1 ] || fail "handoff requires a pull request number"
     pr=$1
-    repo=$3
+    shift
+    repo=
+    previous=
+    while [ "$#" -gt 0 ]; do
+      case "$1" in
+        --repo)
+          [ "$#" -ge 2 ] || fail "--repo requires OWNER/REPO"
+          repo=$2
+          shift 2
+          ;;
+        --previous-reviewed-sha)
+          [ "$#" -ge 2 ] || fail "--previous-reviewed-sha requires a commit hash"
+          previous=$2
+          shift 2
+          ;;
+        *)
+          fail "unknown option: $1"
+          ;;
+      esac
+    done
     case "$repo" in */*) ;; *) fail "--repo must be OWNER/REPO" ;; esac
-    gh pr view "$pr" --repo "$repo" --json title,url,state,baseRefName,headRefName,headRefOid,files
-    printf '\nReview that exact head commit independently; do not modify it.\n'
+    pr_json=$(gh pr view "$pr" --repo "$repo" \
+      --json title,url,state,baseRefName,headRefName,headRefOid,files)
+    head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
+    if [ -z "$previous" ]; then
+      previous=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" --jq \
+        '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
+    fi
+    printf '%s\n' "$pr_json"
+    if [ -n "$previous" ] && [ "$previous" != "$head_sha" ]; then
+      printf '\nFollow-up review after %s.\n' "$previous"
+      printf 'Review `git diff %s %s` and recheck every unresolved blocking finding.\n' \
+        "$previous" "$head_sha"
+      printf 'Read enough surrounding code to verify each changed fix; do not rereview unchanged files.\n'
+    elif [ "$previous" = "$head_sha" ]; then
+      printf '\nThe latest review already names the current head %s.\n' "$head_sha"
+      printf 'Do not create another review unless the scope or evidence changed.\n'
+    else
+      printf '\nInitial independent review of %s; review the full PR diff.\n' "$head_sha"
+    fi
     ;;
   post)
     [ "$#" -ge 1 ] || fail "post requires a pull request number"

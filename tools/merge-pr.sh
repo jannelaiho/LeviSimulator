@@ -7,9 +7,13 @@ Fast-forward merge a reviewed pull request and remove its branch and worktree.
 
 Usage:
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm
+  tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --rebased-after-review --batch-e2e-passed --confirm
   tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --docs-only --confirm
 
 Use only after the combined batch e2e run and an independent no-blocking-findings review.
+--rebased-after-review permits a base-only rebase when the old reviewed patch and the
+current PR patch have the same stable patch id. Any substantive code change still
+requires a review of the current head.
 If an independent agent posted under a contributor's account, pass --same-account-agent-review
 only after verifying its independence and the review's "Independent agent review:" attestation.
 --docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and CI checks.
@@ -29,6 +33,7 @@ reviewed_sha=
 confirm=false
 batch_e2e_passed=false
 docs_only=false
+rebased_after_review=false
 same_account_agent_review=false
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -48,6 +53,10 @@ while [ "$#" -gt 0 ]; do
       ;;
     --docs-only)
       docs_only=true
+      shift
+      ;;
+    --rebased-after-review)
+      rebased_after_review=true
       shift
       ;;
     --same-account-agent-review)
@@ -101,7 +110,6 @@ head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
 head_repo=$(gh api "repos/$repo/pulls/$pr" --jq '.head.repo.full_name // ""')
 [ "$state" = OPEN ] || fail "pull request is not open"
 [ "$base" = main ] || fail "pull request base must be main"
-[ "$head_sha" = "$reviewed_sha" ] || fail "reviewed SHA does not match the current PR head"
 
 pr_files=$(gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path')
 if [ "$docs_only" = true ]; then
@@ -124,6 +132,19 @@ git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" ||
   fail "PR branch is behind origin/main; rebase and rerun checks"
+if [ "$head_sha" != "$reviewed_sha" ]; then
+  [ "$rebased_after_review" = true ] ||
+    fail "reviewed SHA does not match the current PR head; review the new head"
+  git -C "$worktree" cat-file -e "$reviewed_sha^{commit}" 2>/dev/null ||
+    fail "reviewed commit is unavailable locally; fetch it before verifying the rebase"
+  reviewed_base=$(git -C "$worktree" merge-base "$main_sha" "$reviewed_sha")
+  reviewed_patch=$(git -C "$worktree" diff --binary "$reviewed_base" "$reviewed_sha" |
+    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  current_patch=$(git -C "$worktree" diff --binary "$main_sha" "$head_sha" |
+    git -C "$worktree" patch-id --stable | cut -d' ' -f1)
+  [ -n "$reviewed_patch" ] && [ "$reviewed_patch" = "$current_patch" ] ||
+    fail "current PR patch differs from the reviewed patch; review the rebased head"
+fi
 [ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
 remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$remote_sha" = "$head_sha" ] || fail "remote PR branch does not match the reviewed head"
@@ -133,14 +154,14 @@ if [ "$docs_only" != true ]; then
     jq --arg author "$(printf '%s\n' "$pr_json" | jq -r '.author.login')" \
       '[ $author, (.[][] | .author.login // "") ] | map(ascii_downcase) | unique')
   reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
-  review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$head_sha" --argjson contributors "$contributors" \
+  review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$reviewed_sha" --argjson contributors "$contributors" \
     --argjson same_account "$same_account_agent_review" \
     '[.[][] | select(.commit_id == $sha and .state == "COMMENTED"
       and ((.body // "") | contains("Verdict: no blocking findings"))
       and (((.user.login // "" | ascii_downcase) as $login |
         ($login != "" and ($contributors | index("") == null) and ($contributors | index($login) == null)))
         or ($same_account and ((.body // "") | contains("Independent agent review:")))))] | length')
-  [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $head_sha"
+  [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $reviewed_sha"
   gh pr checks "$pr" --repo "$repo" --watch
 fi
 

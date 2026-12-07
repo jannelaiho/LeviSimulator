@@ -88,6 +88,11 @@ Things to know before changing code:
    so is its worktree. A branch with no commits for two weeks is either finished or deleted; say which in the
    pull request or to its owner. `pr-assets` is the one permanent branch besides `main`.
 
+When the user asks to implement an issue, implementation plus passing T0 is not done. Keep going in the same
+turn through the applicable T1 checks, commit, push and pull request, stopping only for an unavailable
+external action, denied confirmation or a genuine unresolved decision that needs input. Before reporting
+done, state remaining external gates such as independent review or an owner merge.
+
 ## Coding conventions
 
 [CONVENTIONS.md](CONVENTIONS.md) says how code here is written: where things go, TypeScript, performance,

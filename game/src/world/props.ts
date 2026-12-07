@@ -813,7 +813,10 @@ export class Props {
     placeLooks(this.yardKit(), { group: this.group, lights: this.lights });
     // with the open-area dressing on, build() waits for finishOpenYards() (world/index.ts, after yards.ts)
     if (YARDS_ENABLED) this.yardGlowU = glowU;
-    else this.build(glowU);
+    else {
+      this.placeFellSkiRacks();
+      this.build(glowU);
+    }
     propsRegistry.current = this;
     console.info("[world] props", Math.round(performance.now() - t0), "ms", this.counts);
   }
@@ -826,6 +829,7 @@ export class Props {
     if (!g) return;
     this.yardGlowU = null;
     dressOpenYards(this.yardKit(true));
+    this.placeFellSkiRacks();
     this.build(g);
   }
 
@@ -1821,6 +1825,73 @@ export class Props {
       }
       // --- slow-zone banners where pistes arrive at this base
       if (big) this.placeSlowBanners(lift);
+    }
+  }
+
+  /** Extra takeable gear at the lift tops and at the venues away from the village. Placed after the open yards so
+   * every existing takeable id remains stable. */
+  private placeFellSkiRacks(): void {
+    const r = rng(37);
+    const putRack = (x: number, z: number, yaw: number, kind: "lift" | "venue"): boolean => {
+      if (!this.free(x, z, 1.7, 0.3, true)) return false;
+      this.kBegin(x, z);
+      this.put(P.skiRack[Math.floor(r() * P.skiRack.length)], x, z, yaw);
+      this.takeRack();
+      this.q.addBox(x, z, 1.6, 0.35, yaw, 1.25);
+      this.kEnd("rack", 0.4, yaw, 1.5);
+      this.occ.add(x, z, 1.8);
+      this.avoid.push(x, z, 2.5);
+      this.count("fellSkiRacks");
+      this.count(kind === "lift" ? "fellLiftSkiRacks" : "fellVenueSkiRacks");
+      return true;
+    };
+
+    for (const lift of this.f.lifts) {
+      if (lift.type === "magic_carpet" || lift.points.length < 2) continue;
+      const [tx, tz] = lift.points[lift.points.length - 1];
+      const [px, pz] = lift.points[lift.points.length - 2];
+      const l = Math.hypot(tx - px, tz - pz) || 1;
+      const dx = (tx - px) / l,
+        dz = (tz - pz) / l;
+      const sx = -dz,
+        sz = dx;
+      const width = lift.type === "gondola" ? 12 : lift.type === "chair_lift" ? 10 : 7;
+      let placed = false;
+      for (const side of lift.id.length % 2 ? [1, -1] : [-1, 1]) {
+        for (const along of [0, -4, 4]) {
+          const x = tx + sx * side * width + dx * along,
+            z = tz + sz * side * width + dz * along;
+          if (putRack(x, z, Math.atan2(-dx, -dz), "lift")) {
+            placed = true;
+            break;
+          }
+        }
+        if (placed) break;
+      }
+    }
+
+    let venueIndex = 0;
+    for (const d of this.town.doors) {
+      if (!d.venue || Math.hypot(d.x - VILLAGE[0], d.z - VILLAGE[1]) < 900) continue;
+      const tx = -d.nz,
+        tz = d.nx;
+      const yaw = Math.atan2(d.nx, d.nz);
+      const preferred = venueIndex++ % 2 ? -1 : 1;
+      let placed = false;
+      for (const side of [preferred, -preferred]) {
+        for (const along of [7.2, 9.5, 11.5]) {
+          for (const out of [2.2, 3.2, 4.2, 6.2, 8.2]) {
+            const x = d.x + tx * side * along + d.nx * out,
+              z = d.z + tz * side * along + d.nz * out;
+            if (putRack(x, z, yaw, "venue")) {
+              placed = true;
+              break;
+            }
+          }
+          if (placed) break;
+        }
+        if (placed) break;
+      }
     }
   }
 

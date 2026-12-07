@@ -76,6 +76,9 @@ try {
       }),
   );
   check(raster.draws <= raster.frames * 0.6, `pan limits full map redraws to about 30 Hz (${raster.draws} redraws in ${raster.frames} frames)`);
+  await page.evaluate(() => window.__levi.maps.big.centre());
+  await until(page, () => window.__levi.maps.big.debugState().settled);
+  v = await page.evaluate(view);
 
   // ---- pan with a mouse drag
   const mx = stage.x + stage.width / 2,
@@ -393,26 +396,15 @@ try {
     await tap(await centreWhen(".tc-x"));
     await until(ph, () => !window.__levi.phone.isOpen);
     check(await until(ph, () => window.__levi.maps.mini.debugState().visible), "phone: and comes back");
-    // a wheel: the emote wheel on foot, else the equipment wheel (in a car there is no emote wheel)
-    const key = (type, code) =>
-      ph.evaluate(([t, c]) => document.dispatchEvent(new KeyboardEvent(t, { code: c, key: c.slice(3).toLowerCase(), bubbles: true })), [type, code]);
-    let wheelKey = null;
-    for (const code of ["KeyY", "KeyI"]) {
-      await key("keydown", code);
-      if (await until(ph, () => !!document.querySelector(".rwheel.show"), undefined, 3000)) {
-        wheelKey = code;
-        break;
-      }
-      await key("keyup", code);
-    }
-    check(!!wheelKey, `phone: a wheel opens (${wheelKey})`);
-    if (wheelKey) {
+    await tap(await centreWhen(".tc-h"));
+    const wheelOpen = await until(ph, () => window.__levi.wheels.info.open !== null);
+    check(!!wheelOpen, `phone: the Hands button opens a wheel (${wheelOpen})`);
+    if (wheelOpen) {
       check(await until(ph, () => !window.__levi.maps.mini.debugState().visible), "phone: the minimap steps aside for a wheel");
       await shot(ph, "phone-wheel");
-      await key("keyup", wheelKey);
       await ph.evaluate(() => document.dispatchEvent(new KeyboardEvent("keydown", { code: "Escape", key: "Escape", bubbles: true })));
       check(
-        await until(ph, () => !document.querySelector(".rwheel.show") && window.__levi.maps.mini.debugState().visible),
+        await until(ph, () => window.__levi.wheels.info.open === null && window.__levi.maps.mini.debugState().visible),
         "phone: and comes back when it closes",
       );
     }

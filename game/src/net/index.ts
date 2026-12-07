@@ -100,6 +100,7 @@ export class Net {
   private lastSent = "";
   private lastSentAt = 0;
   private liftTypes = new Map<string, string>();
+  private localChatPos = new THREE.Vector3();
   private everOnline = false;
   private offlineToasted = false;
   private hudT = 0;
@@ -219,19 +220,26 @@ export class Net {
           if (id === this.selfId && o.avatar) {
             const root = o.avatar.root;
             const pos = new THREE.Vector3();
-            this.o.bubbles.say(text, pos.copy(root.position).setY(root.position.y + 2.1), {
-              who: nick,
-              seconds: 5,
-              worldBubble: true,
-              follow: () => (root.visible ? pos.copy(root.position).setY(root.position.y + 2.1) : null),
-            });
-          } else if (r?.visible) {
-            const pos = r.head.clone().setY(r.head.y + 0.15);
+            pos.copy(root.visible ? root.position : this.localChatPos);
+            pos.y += 2.1;
             this.o.bubbles.say(text, pos, {
               who: nick,
               seconds: 5,
               worldBubble: true,
-              follow: () => (r.visible ? pos.copy(r.head).setY(r.head.y + 0.15) : null),
+              follow: () => pos.copy(root.visible ? root.position : this.localChatPos).setY(pos.y + 2.1),
+            });
+          } else if (r?.cur && !r.cur.interior && r.cur.mode !== "inside") {
+            const pos = r.head.clone();
+            if (!r.visible) pos.set(r.cur.x, r.cur.y, r.cur.z);
+            pos.y += 0.15;
+            this.o.bubbles.say(text, pos, {
+              who: nick,
+              seconds: 5,
+              worldBubble: true,
+              follow: () => {
+                if (!r.cur || r.cur.interior || r.cur.mode === "inside") return null;
+                return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);
+              },
             });
           }
         },
@@ -797,6 +805,12 @@ export class Net {
 
   update(dt: number, s: SimState, camera: THREE.Camera, time: number): void {
     const now = performance.now();
+    this.localChatPos.set(s.player.x, s.player.y, s.player.z);
+    const drive = (s as SimState & { drive?: DriveState }).drive;
+    if (drive && drive.current >= 0) {
+      const vehicle = drive.vehicles.find((v) => v.id === drive.current);
+      if (vehicle) this.localChatPos.set(vehicle.x, vehicle.y, vehicle.z);
+    }
     if (this.started && this.client.isOnline && !this.holdSend) {
       // (spawnsel) holdSend
       this.sendT += dt * 1000;

@@ -197,9 +197,25 @@ try {
         () =>
           new Promise((resolve) => {
             const { renderer, scene } = window.__levi;
-            const roots = scene.children.filter((root) => root.visible);
+            const roots = [];
+            for (const root of scene.children.filter((root) => root.visible)) {
+              roots.push({ objects: [root], name: root.name || `${root.type}#${roots.length}` });
+              if (root.name === "world") {
+                for (const child of root.children.filter((child) => child.visible))
+                  roots.push({ objects: [child], name: `world/${child.name || child.type + "#" + roots.length}` });
+                const props = root.children.find((child) => child.name === "props");
+                if (props) {
+                  const names = [...new Set(props.children.map((child) => child.name || child.type))];
+                  for (const name of names)
+                    roots.push({
+                      objects: props.children.filter((child) => (child.name || child.type) === name),
+                      name: `world/props/${name}`,
+                    });
+                }
+              }
+            }
             const result = [];
-            let visible = false;
+            let parents = [];
             const count = () => {
               const r = renderer.info.render;
               return { calls: r.calls, triangles: r.triangles };
@@ -210,26 +226,28 @@ try {
             };
             let all = null;
             const next = () => {
-              const root = roots.shift();
-              if (!root) {
+              const entry = roots.shift();
+              if (!entry) {
                 resolve(result);
                 return;
               }
-              visible = root.visible;
-              root.visible = false;
+              const { objects, name } = entry;
+              parents = objects.map((object) => object.parent);
+              for (const object of objects) object.removeFromParent();
               afterFrames(2, () => {
                 let meshes = 0;
-                root.traverse((o) => {
-                  if (o.isMesh) meshes++;
-                });
+                for (const object of objects)
+                  object.traverse((o) => {
+                    if (o.isMesh) meshes++;
+                  });
                 const hidden = count();
                 result.push({
-                  name: root.name || `${root.type}#${result.length}`,
+                  name,
                   meshes,
                   calls: Math.max(0, all.calls - hidden.calls),
                   triangles: Math.max(0, all.triangles - hidden.triangles),
                 });
-                root.visible = visible;
+                for (let i = 0; i < objects.length; i++) parents[i]?.add(objects[i]);
                 afterFrames(2, next);
               });
             };

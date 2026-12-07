@@ -237,7 +237,7 @@ export class Net {
               seconds: 5,
               worldBubble: true,
               follow: () => {
-                if (!r.cur || r.cur.interior || r.cur.mode === "inside") return null;
+                if (this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
                 return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);
               },
             });

@@ -108,7 +108,7 @@ export class MiniMap {
 
   constructor(
     parent: HTMLElement,
-    private world: World,
+    world: World,
     private net: RemotesLike,
     doorOf: DoorOf,
   ) {

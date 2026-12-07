@@ -730,7 +730,6 @@ export class Props {
   flameMat!: THREE.MeshBasicMaterial;
   private flameTime = { value: 0 };
   private chunks: PropChunk[] = [];
-  private xmas: THREE.Points | null = null;
   private xmasMat: THREE.PointsMaterial | null = null;
 
   private solid: Chunked; // small props: hidden beyond NEAR_RANGE
@@ -2870,7 +2869,7 @@ export class Props {
         bulbs.add(o);
         return o;
       };
-      if (this.xmasPos.length) this.xmas = points(this.xmasPos, this.xmasCol);
+      if (this.xmasPos.length) points(this.xmasPos, this.xmasCol);
       if (this.yardBulbs && this.yardB)
         for (const [k, l] of this.yardBulbs) {
           const [cx, cz] = this.yardB.centre(k);

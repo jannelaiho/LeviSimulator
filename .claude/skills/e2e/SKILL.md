@@ -8,7 +8,14 @@ description: Run the game's end-to-end browser tests for a change (the feature's
 The tests are Playwright scripts that play the built game against a local Worker. They are heavy: each one is
 a browser running a WebGL game. Run the few that matter, once per stage.
 
-All commands run from `game/` in the checkout or worktree of the branch under test.
+Manual commands run from `game/` in the checkout or worktree of the branch under test. Invoke the standard
+helper from the repository root.
+
+For standard runs, use the repository-root helper: `tools/run-e2e.sh --tests '<feature-test-regex>'` for T1, or
+`tools/run-e2e.sh --affected` for a batch. For a release selection, add `--base <last-tag>`; if it prints `FULL`,
+pass `--full-selection <tests-for-changed-files>`. The helper type-checks and builds, starts an isolated Worker,
+runs the header check and sends browsers through the gate. The manual steps below are for feature-flag overrides,
+custom setups and diagnosis.
 
 ## 1. Decide what to run
 

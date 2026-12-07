@@ -11,6 +11,8 @@ Usage:
 
 Use only after the combined batch e2e run and an independent no-blocking-findings review.
 --docs-only is limited to Markdown, .claude/ and docs/ changes; it skips code review and CI checks.
+Run from the target repository checkout. Fork PRs are fetched through GitHub's pull ref;
+their branches are left for the fork owner to clean up.
 EOF
 }
 
@@ -79,16 +81,18 @@ worktree_root=$(git -C "$worktree" rev-parse --show-toplevel)
 [ "$worktree_root" = "$root" ] || fail "worktree must belong to this repository"
 [ -z "$(git -C "$worktree" status --porcelain)" ] || fail "PR worktree must be clean"
 
-pr_json=$(gh pr view "$pr" --json state,baseRefName,headRefName,headRefOid)
+repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+pr_json=$(gh pr view "$pr" --repo "$repo" --json state,baseRefName,headRefName,headRefOid)
 state=$(printf '%s\n' "$pr_json" | jq -r .state)
 base=$(printf '%s\n' "$pr_json" | jq -r .baseRefName)
 branch=$(printf '%s\n' "$pr_json" | jq -r .headRefName)
 head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
+head_repo=$(gh api "repos/$repo/pulls/$pr" --jq '.head.repo.full_name // ""')
 [ "$state" = OPEN ] || fail "pull request is not open"
 [ "$base" = main ] || fail "pull request base must be main"
 [ "$head_sha" = "$reviewed_sha" ] || fail "reviewed SHA does not match the current PR head"
 
-pr_files=$(gh pr view "$pr" --json files --jq '.files[].path')
+pr_files=$(gh pr view "$pr" --repo "$repo" --json files --jq '.files[].path')
 if [ "$docs_only" = true ]; then
   printf '%s\n' "$pr_files" | while IFS= read -r file; do
     case "$file" in
@@ -109,30 +113,38 @@ git -C "$worktree" fetch origin
 main_sha=$(git -C "$worktree" rev-parse origin/main)
 git -C "$worktree" merge-base --is-ancestor "$main_sha" "$head_sha" ||
   fail "PR branch is behind origin/main; rebase and rerun checks"
-remote_sha=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+[ "$head_repo" = "$repo" ] && remote_ref="refs/heads/$branch" || remote_ref="refs/pull/$pr/head"
+remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
 [ "$remote_sha" = "$head_sha" ] || fail "remote PR branch does not match the reviewed head"
 
-repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
 if [ "$docs_only" != true ]; then
   reviews=$(gh api "repos/$repo/pulls/$pr/reviews")
   review_count=$(printf '%s\n' "$reviews" | jq --arg sha "$head_sha" \
     '[.[] | select(.commit_id == $sha and .state == "COMMENTED" and ((.body // "") | contains("Verdict: no blocking findings")))] | length')
   [ "$review_count" -gt 0 ] || fail "no independent no-blocking-findings review exists for $head_sha"
-  gh pr checks "$pr" --watch
+  gh pr checks "$pr" --repo "$repo" --watch
 fi
 
 current_main=$(git -C "$worktree" ls-remote origin refs/heads/main | cut -f1)
 [ "$current_main" = "$main_sha" ] || fail "origin/main moved while checks were running; rebase and rerun the batch"
+current_head=$(gh pr view "$pr" --repo "$repo" --json headRefOid --jq .headRefOid)
+remote_sha=$(git -C "$worktree" ls-remote origin "$remote_ref" | cut -f1)
+[ "$current_head" = "$head_sha" ] && [ "$remote_sha" = "$head_sha" ] ||
+  fail "PR head moved while checks were running; review and rerun checks"
 
 git -C "$worktree" push origin "$branch:main"
-merged_state=$(gh pr view "$pr" --json state --jq .state)
+merged_state=$(gh pr view "$pr" --repo "$repo" --json state --jq .state)
 [ "$merged_state" = MERGED ] || fail "the fast-forward push completed but GitHub did not mark the PR merged"
 
-remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
-if [ -n "$remote_branch" ]; then
-  git -C "$worktree" push origin --delete "$branch"
+if [ "$head_repo" = "$repo" ]; then
+  remote_branch=$(git -C "$worktree" ls-remote origin "refs/heads/$branch" | cut -f1)
+  if [ -n "$remote_branch" ]; then
+    git -C "$worktree" push origin --delete "$branch"
+  else
+    printf 'merge-pr: remote branch %s was already removed\n' "$branch"
+  fi
 else
-  printf 'merge-pr: remote branch %s was already removed\n' "$branch"
+  printf 'merge-pr: left fork branch %s/%s for its owner to clean up\n' "$head_repo" "$branch"
 fi
 git -C "$root" worktree remove "$worktree"
 git -C "$root" branch -D "$branch"

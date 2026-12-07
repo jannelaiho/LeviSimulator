@@ -34,7 +34,7 @@
     "^\\.claude/",
     "^\\.github/",
     "^docs/",
-    "^tools/(create_issue|pr-assets|check|run-e2e|open-pr|review-pr|merge-pr)\\.sh$",
+    "^tools/(create_issue|pr-assets|check|run-e2e|open-pr|update-pr|review-pr|merge-pr)\\.sh$",
     "^tools/tests/.*_test\\.sh$",
     "^tools/tests/run\\.sh$",
     "^game/tests/[^/]+-unit\\.mjs$",

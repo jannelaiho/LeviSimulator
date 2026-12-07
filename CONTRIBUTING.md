@@ -54,17 +54,18 @@ instead of silently leaving the board unchanged. Project access and the `project
 
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).
-3. Keep the change focused: one fix or feature per pull request.
-4. Follow the [coding conventions](CONVENTIONS.md).
-5. Before opening the pull request, run `tools/check.sh`. It formats and checks the code, type-checks the client and
+3. Run `npm install` in `game/` to install dependencies and the repository's Git commit-message hook. The hook rejects AI or agent attribution trailers; CI checks pull request commits too.
+4. Keep the change focused: one fix or feature per pull request.
+5. Follow the [coding conventions](CONVENTIONS.md).
+6. Before opening the pull request, run `tools/check.sh`. It formats and checks the code, type-checks the client and
    Worker, builds the game, runs unit tests and tests the contributor helpers.
    The check, e2e and release helpers run `npm ci` from the lockfile if game dependencies are missing, including
    in fresh worktrees; this requires network access.
-6. While the branch is in review, run only the end-to-end test(s) of the feature it changes:
+7. While the branch is in review, run only the end-to-end test(s) of the feature it changes:
    `tools/run-e2e.sh --tests 'TEST_NAME_REGEX'`. For a reviewed batch, run
    `tools/run-e2e.sh --affected` once on the combined head; if it reports `FULL`, pass `--full-selection` for the
    changed files' tests. The script adds the smoke set, starts an isolated local Worker and uses the browser gate.
-7. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
+8. Prepare the pull request body from `.github/pull_request_template.md` in a temporary file outside the checkout,
    identify the issue it addresses, then use
    `tools/open-pr.sh --confirm --repo jannelaiho/LeviSimulator --issue NUMBER --title TITLE --body-file PATH`
    to push the clean branch and open it. The helper adds `Closes #NUMBER` to link the issue. Use
@@ -72,17 +73,17 @@ instead of silently leaving the board unchanged. Project access and the `project
    pointed at the fork, set `--repo` to this upstream repository, and set `--head-owner` to the fork owner; it
    defaults to your GitHub login. Never open a PR without an issue. To push later commits or update the PR body, use
    `tools/update-pr.sh PR --confirm --repo jannelaiho/LeviSimulator --push --body-file PATH --issue NUMBER`.
-8. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
+9. Request independent review with `tools/review-pr.sh handoff PR --repo jannelaiho/LeviSimulator`. The reviewer inspects the exact head and makes
    the judgment. On a follow-up, the handoff automatically names the prior reviewed commit and scopes the
    review to that delta while rechecking unresolved blocking findings. To post their completed COMMENT review JSON, they use
    `tools/review-pr.sh post PR --repo jannelaiho/LeviSimulator --review-file PATH --confirm`.
-9. Stack one to three reviewed PR worktrees once with
+10. Stack one to three reviewed PR worktrees once with
    `tools/prepare-merge-batch.sh --repo jannelaiho/LeviSimulator --confirm PR:WORKTREE ...`.
    It first verifies each original head's independent no-blocking review, rebases in argument order, stops on
    conflicts, and prints the one T0 and T1b command set for the combined head. Push the resulting branches with
    `--force-with-lease`; a base-only rebase keeps the existing review valid because the merge helper verifies
    that its patch is unchanged.
-10. After the review has no blocking findings and the combined batch e2e tests pass, merge with
+11. After the review has no blocking findings and the combined batch e2e tests pass, merge with
    `tools/merge-pr.sh PR --worktree PATH --reviewed-sha SHA --batch-e2e-passed --confirm`. For a Markdown-only,
    `.claude/` or `docs/` pull request, use `--docs-only` instead of `--batch-e2e-passed`. It fast-forwards `main`
    and removes the upstream branch, worktree and local branch. Fork branches are left for their owner to clean up.
@@ -91,7 +92,7 @@ instead of silently leaving the board unchanged. Project access and the `project
    verify its independence, ensure the review body includes `Independent agent review:` and pass
    `--same-account-agent-review`. The helper cannot verify agent independence automatically. Merge when these
    requirements are met without waiting for a separate go-ahead.
-11. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
+12. For screenshots, use `tools/pr-assets.sh --confirm BRANCH FILE...`; it publishes only to `pr-assets`.
     `tools/release.sh` runs the release preflight. Draft release notes are maintained automatically by the
     repository workflow.
 

@@ -566,6 +566,7 @@ export class InteriorSystem {
   private activate(id: string, s: SimState, rig: CameraRig): void {
     const e = this.entry(id)!;
     const b = this.ensureBuilt(id)!;
+    this.bubbles.clear();
     for (const [k, v] of this.built) v.root.visible = k === id;
     this.cur = id;
     this.roomGeneration++;

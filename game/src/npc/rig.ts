@@ -1885,6 +1885,7 @@ export class CharacterBatch {
       // far: one low-poly figure
       loc(Xm, R, 0, Math.min(0, HIP_H * 0.4 - pose.crouch * 0.6), 0, -pose.torsoPitch * 0.5, 0, 0, "XYZ");
       this.put(PART.LowFull, Xm, look.jacket);
+      if (head) head.set(0, 1.73, 0).applyMatrix4(R);
       if (pose.akja) {
         loc(Xm, R0, 0, 0, 2.7, 0, 0, 0, "XYZ");
         this.put(PART.Akja, Xm, look.gear);

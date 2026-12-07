@@ -342,7 +342,13 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await prompt(A))})`);
     await shot(A, "hot_tub");
     await A.keyboard.press("KeyE");
-    check(!!(await until(A, () => !window.__levi.state.player.bench, null, 4000)), "E gets the player out of the hot tub");
+    const stood = await until(
+      A,
+      () => (!window.__levi.state.player.bench ? { x: window.__levi.state.player.x, z: window.__levi.state.player.z } : null),
+      null,
+      4000,
+    );
+    check(!!stood && (stood.x - tub.x) * -fx + (stood.z - tub.z) * -fz > 0.8, "E gets the player out of the hot tub to a clear spot outside");
     const npc = await plantOn(A, tub, 0, "rest");
     check(npc === `${tub.key}:0`, `an NPC can use the same hot-tub place (${npc})`);
     check(

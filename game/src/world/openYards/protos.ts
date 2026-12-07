@@ -95,8 +95,8 @@ export function hotTubProto(): Proto {
     );
   }
   for (const y of [0.2, 0.75]) p.push(pt(new THREE.TorusGeometry(1.07, 0.025, 3, 16).rotateX(Math.PI / 2).translate(0, y, 0), DARK));
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * Math.PI * 2;
+  for (let i = 0; i < 3; i++) {
+    const a = Math.PI / 3 + (i / 3) * Math.PI * 2;
     p.push(
       pt(
         box(0.52, 0.08, 0.42)

@@ -71,6 +71,7 @@ export { XC_ENABLED, TUIKKU_ENABLED } from "./src/flags.ts";
 export { TuikkuSite } from "./src/world/tuikku.ts";
 export { seatsNear, slotsOf, slotAt, slotHeight, sittable, SEAT_H_MIN, SEAT_H_MAX } from "./src/world/seats.ts";
 export { benchLegs, HIP_ON_SEAT, SEAT_FRONT } from "./src/player/sit.ts";
+export { standSpot } from "./src/sim/sit.ts";
 export { kindOf } from "./src/npc/sitSchedule.ts";
 export { newPose, HIP_H, THIGH, SHIN } from "./src/npc/rig.ts";
 export * as THREE from "three";
@@ -291,7 +292,18 @@ const openYard = [...families].filter(([k]) => k.startsWith("open yard")).reduce
 ok(openYard > 500, `the open-area dressing offers its fire stools, picnic tables and swings as seats (${openYard} slots)`);
 const hotTubs = families.get("open yard hotTubs");
 ok(!!hotTubs && hotTubs.taken >= 4 && hotTubs.offSeat === 0, `the open-yard hot tubs have sittable, water-covered places (${hotTubs?.taken ?? 0})`);
-ok(M.kindOf("y:hotTubs:oy1:0:0") === "tub", "hot-tub seats get the NPC hot-tub schedule");
+ok(M.kindOf("y:hotTubs:oy:0:0") === "tub", "hot-tub seats get the NPC hot-tub schedule");
+const exit = { x: 0, y: 0, z: 0 };
+let tubExits = 0;
+let tubExitsBlocked = 0;
+for (const s of seats.filter((q) => q.key.startsWith("y:hotTubs:"))) {
+  const p = M.slotAt(s, 0);
+  if (!M.sittable(M.slotHeight(s, heightAt(p.x, p.z)))) continue;
+  tubExits++;
+  if (!M.standSpot(p.x, p.z, s.yaw, world, exit)) tubExitsBlocked++;
+  if (/:oy\d/.test(s.key)) tubExitsBlocked++;
+}
+ok(tubExits > 0 && tubExitsBlocked === 0, `every hot-tub place has a stable id and a clear stand-up spot (${tubExits} checked)`);
 const tori = families.get("tori");
 ok(
   M.sittable(M.SEAT_H_MIN) && M.sittable(M.SEAT_H_MAX) && M.sittable(M.SEAT_H_MAX + 1e-9) && !M.sittable(M.SEAT_H_MAX + 0.01),

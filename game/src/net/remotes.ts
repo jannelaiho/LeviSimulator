@@ -818,7 +818,7 @@ export class RemotePlayer {
       this.fall.update(dt, FIN);
       this.fall.apply(tp, s.yaw, this.look.scale ?? 1, time);
       tp.skis = hasSkis && !(flags & F.board) && (mode === "crashed" || mode === "ski") ? 3 : 0;
-      tp.board = mode !== "crashed" && hasSkis && (flags & F.board) !== 0;
+      tp.board = false;
       tp.boardCarry = false;
       tp.poles = false;
       rate = 16;

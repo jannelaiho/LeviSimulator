@@ -454,7 +454,7 @@ export class Avatar {
       const skis = mode === "crashed" ? (this.gearOff || !st.hasSkis || this.board ? 0 : 3) : t.skis === 1 ? 3 : t.skis;
       this.fall.apply(t, p.yaw, 1, time);
       t.skis = skis;
-      t.board = !this.gearOff && st.hasSkis && this.board;
+      t.board = false;
       t.boardCarry = false;
       t.poles = false;
       rate = 16;

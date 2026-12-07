@@ -15,7 +15,7 @@
  */
 import { hash01 } from "./rng";
 
-export type SeatKind = "bench" | "bus" | "picnic" | "swing" | "hide" | "log" | "chair";
+export type SeatKind = "bench" | "bus" | "picnic" | "swing" | "hide" | "log" | "chair" | "tub";
 export type SitAct = "rest" | "phone" | "snack" | "drink" | "watch" | "talk" | "slump" | "wait" | "swing";
 export type SitRole = "tourist" | "local" | "skier" | "partier" | "drunk" | "kid";
 export type SitOutfit = "street" | "ski" | "local" | "kid";
@@ -61,6 +61,7 @@ export function kindOf(key: string): SeatKind {
   if (key.startsWith("y:picnicTables")) return "picnic";
   if (key.startsWith("y:swings")) return "swing";
   if (key.startsWith("y:hideBenches")) return "hide";
+  if (key.startsWith("y:hotTubs")) return "tub";
   if (key.startsWith("xc:") || key.startsWith("tours:")) return "log";
   return "bench";
 }
@@ -98,6 +99,7 @@ function persona(kind: SeatKind, hour: number, r: (salt: number) => number): Per
 export function appetite(kind: SeatKind, h: number, p: Persona): number {
   const drunk = p.drunk > 0.3;
   if (kind === "swing") return h >= 9 && h < 18 ? 1.4 : 0; // kids: daytime only
+  if (kind === "tub") return 1.5;
   const deep = h >= 1.5 && h < 6.5;
   if (deep) return drunk && (kind === "bench" || kind === "bus") ? 0.9 : 0.03;
   let a: number;
@@ -132,7 +134,8 @@ export function stormy(w: WxSample): boolean {
   return (w.snow > 0.7 && w.wind > 5) || w.snow > 0.85;
 }
 /** 1 = fine; few sit in a storm / cold snap / heavy snow; more on a bluebird day or a mild one; the drunk doesn't care */
-export function weatherFactor(w: WxSample, drunk: number): number {
+export function weatherFactor(w: WxSample, drunk: number, kind?: SeatKind): number {
+  if (kind === "tub") return 1;
   const storm = stormy(w);
   if (drunk > 0.6) return storm ? 0.5 : 1;
   if (storm) return 0.1;
@@ -147,6 +150,7 @@ export function weatherFactor(w: WxSample, drunk: number): number {
 
 function actFor(kind: SeatKind, h: number, p: Persona, pair: boolean, r: number): SitAct {
   if (kind === "swing") return "swing";
+  if (kind === "tub") return pair ? "talk" : r < 0.75 ? "rest" : "drink";
   if (p.drunk > 0.5 && (h >= 22 || h < 6.5) && r < 0.6) return "slump";
   if (pair) return "talk";
   if (kind === "bus") return "wait";
@@ -174,7 +178,7 @@ function durFor(act: SitAct, kind: SeatKind, r: number, storm: boolean): number 
   const [a, b] = range[act];
   let d = a + (b - a) * r;
   if (kind === "log") d *= 1.3;
-  if (storm && act !== "slump") d = Math.min(d * 0.25, 20);
+  if (storm && act !== "slump" && kind !== "tub") d = Math.min(d * 0.25, 20);
   return Math.min(d, WIN - 2 * EDGE - 2);
 }
 
@@ -198,7 +202,7 @@ export function visitsFor(seat: string, slots: number, k: number, wxAt: (t: numb
     if (mate >= 0 && p.role === "kid") return null;
     // a street bench at a keen hour: somebody on a slot ~1/6 of the time (at most one visit of up to ~110 s per
     // slot per 120 s window); a terrace chair in the evening about twice that
-    const pAt = Math.min(0.75, (mate >= 0 ? 0.22 : 0.32) * appetite(kind, h0, p) * weatherFactor(w, p.drunk));
+    const pAt = Math.min(0.75, (mate >= 0 ? 0.22 : 0.32) * appetite(kind, h0, p) * weatherFactor(w, p.drunk, kind));
     if (r(2) >= pAt) return null;
     const act = actFor(kind, h0, p, mate >= 0, r(3));
     const dur = Math.min(durFor(act, kind, r(4), stormy(w)), t0 + WIN - EDGE - s0);

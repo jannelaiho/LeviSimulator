@@ -1,7 +1,7 @@
 /**
  * (npcsit) Village pedestrians sit down on the outdoor seats the player can use (src/world/seats.ts: street /
- * square / venue benches, bus-shelter benches, yard picnic tables, hide benches and swings, the XC kota and aurora
- * logs) and on the terrace chairs outside the bars (src/player/crimeSpots.ts).
+ * square / venue benches, bus-shelter benches, yard picnic tables, hide benches and swings, hot tubs, the XC kota
+ * and aurora logs) and on the terrace chairs outside the bars (src/player/crimeSpots.ts).
  *
  * Choosing (npcsit2): nobody decides on their own. Who sits on which slot, when, looking like whom and doing what
  * comes from the shared schedule (src/npc/sitSchedule.ts: seat key + slot + time window + the shared world clock +
@@ -418,6 +418,7 @@ export class Sitters {
     const h = ((c.hour % 24) + 24) % 24,
       r = this.rng.next();
     if (kind === "swing") return "swing";
+    if (kind === "tub") return pair ? "talk" : r < 0.75 ? "rest" : "drink";
     if ((p.drunk ?? 0) > 0.5 && (h >= 22 || h < 6.5) && r < 0.6) return "slump";
     if (pair) return "talk";
     if (kind === "bus") return "wait";
@@ -462,7 +463,7 @@ export class Sitters {
         d = r.range(20, 60);
     }
     if (kind === "log") d *= 1.3;
-    return this.stormy() && act !== "slump" ? Math.min(d * 0.25, 20) : d;
+    return this.stormy() && act !== "slump" && kind !== "tub" ? Math.min(d * 0.25, 20) : d;
   }
   /** world yaw from the seat to the nearest lift bottom within ~500 m in front of it (NaN = none: nothing to watch) */
   private lookYaw(x: number, z: number, yaw: number): number {

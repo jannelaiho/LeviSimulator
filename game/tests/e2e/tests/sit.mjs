@@ -319,6 +319,43 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
   await A.evaluate(() => window.__npcsit.clear());
 }
 
+// --- hot tubs are seats for players and NPCs, with the same occupancy as every other outdoor seat
+{
+  await A.evaluate(() => window.__npcsit.clear());
+  const tub = await A.evaluate(() => {
+    const p = window.__levi.state.player;
+    const S = window.__seats;
+    const l = S.seatsNear(p.x, p.z, 1e4).filter((s) => s.key.startsWith("y:hotTubs:"));
+    l.sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+    return l[0] ? { ...l[0] } : null;
+  });
+  if (check(!!tub, "a village hot tub has usable places")) {
+    const fx = -Math.sin(tub.yaw),
+      fz = -Math.cos(tub.yaw);
+    await tp(A, tub.x - fx * 1.0, tub.z - fz * 1.0, tub.yaw);
+    await A.waitForTimeout(800);
+    check(/Get in the hot tub/.test(await prompt(A)), `the tub offers its player action (${JSON.stringify(await prompt(A))})`);
+    await A.keyboard.press("KeyE");
+    const sat = await until(A, () => window.__levi.state.player.bench, null, 4000);
+    check(sat?.key === `${tub.key}:0`, `E gets the player into the water (${sat?.key})`);
+    const out = await until(A, () => (document.querySelector(".hud-prompt")?.innerText.includes("Get out of the hot tub") ? true : null), null, 3000);
+    check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await prompt(A))})`);
+    await A.keyboard.press("KeyE");
+    check(!!(await until(A, () => !window.__levi.state.player.bench, null, 4000)), "E gets the player out of the hot tub");
+    const npc = await plantOn(A, tub, 0, "rest");
+    check(npc === `${tub.key}:0`, `an NPC can use the same hot-tub place (${npc})`);
+    check(
+      (await until(A, (k) => window.__npcsit.snapshot().some((q) => q.slot === k && q.phase === 2) || null, npc, 4000)) !== null,
+      "the NPC settles into the hot tub",
+    );
+    check(
+      !(await A.evaluate((key) => window.__sit.find(window.__levi.state, true)?.key === `${key}:0`, tub.key)),
+      "a player is not offered the NPC's occupied hot-tub place",
+    );
+    await A.evaluate(() => window.__npcsit.clear());
+  }
+}
+
 // --- (npcsit2) the shared seat schedule: on both clients the same person sits on the same slot doing the same thing
 {
   for (const P of [A, B]) await P.evaluate(() => window.__npcsit.clear());

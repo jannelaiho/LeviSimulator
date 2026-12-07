@@ -1193,9 +1193,10 @@ export class SnowballGlue {
       this.arcDots.count = 0;
       return;
     }
-    const from = this.o.crime.view.handPos(_v, p.yaw);
+    const yaw = this.o.crime.attackYaw();
+    const from = this.o.crime.view.handPos(_v, yaw);
     from.y = Math.max(from.y, p.y + 1.5);
-    const v = this.velocity(s, 0.55, from, p.yaw, _v2);
+    const v = this.velocity(s, 0.55, from, yaw, _v2);
     const [wx, wz] = this.wind(this.now());
     const b = { x: from.x, y: from.y, z: from.z, vx: v.x, vy: v.y, vz: v.z };
     const k = (this.big ? BIG : SMALL).k;

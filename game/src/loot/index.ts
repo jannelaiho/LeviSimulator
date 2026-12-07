@@ -598,11 +598,12 @@ export class LootGlue {
     if (p.mode !== "walk" && p.mode !== "ski") return false;
     if (this.slingCd > 0) return true;
     this.slingCd = 0.6; // over the throw relay's 250 ms per player (protocol.ts THROWN_MIN_MS)
-    const from = this.o.crime.view.handPos(new THREE.Vector3(), p.yaw);
+    const yaw = this.o.crime.attackYaw();
+    const from = this.o.crime.view.handPos(new THREE.Vector3(), yaw);
     from.y = Math.max(from.y, p.y + 1.45);
     // aim: the person nearest the line of sight within ~12°, out to 35 m (else straight ahead)
-    const fx = -Math.sin(p.yaw),
-      fz = -Math.cos(p.yaw);
+    const fx = -Math.sin(yaw),
+      fz = -Math.cos(yaw);
     let best: THREE.Vector3 | null = null,
       bs = 0.2;
     for (const b of this.o.npcs.bodies) {
@@ -614,8 +615,8 @@ export class LootGlue {
       const off = 1 - (dx * fx + dz * fz) / d;
       if (off < 0.022 && off < bs) (bs = off), (best = V.set(b.x, b.y + b.h * 0.72, b.z).clone());
     }
-    this.o.crime.view.throwFrom("pebble", from, p.yaw, best);
-    const v = throwVelocity("pebble", from, p.yaw, best, new THREE.Vector3());
+    this.o.crime.view.throwFrom("pebble", from, yaw, best);
+    const v = throwVelocity("pebble", from, yaw, best, new THREE.Vector3());
     this.o.net.sendThrow(weaponIndex("pebble"), from.x, from.y, from.z, v.x, v.y, v.z);
     this.cmd({ a: "pebble" });
     audio.play("whoosh", null, { gain: 0.45, pitch: 2.2 });

@@ -116,6 +116,7 @@
         "game/src/player/avatar.ts",
         "game/src/sim/sit.ts",
         "game/src/npc/sitters.ts",
+        "game/src/npc/look.ts",
         "game/src/npc/sitSchedule.ts",
         "game/src/player/npcSitSync.ts",
         "game/src/player/npcSitSync.feature.ts",

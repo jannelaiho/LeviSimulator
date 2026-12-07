@@ -101,6 +101,7 @@ export class Graphics {
   private sunDir = new THREE.Vector3(0, 1, 0);
   private flagT = 0;
   private time = 0;
+  private mediumShadowFrame = 0;
   private shadowCadence = new ShadowCadence();
   /** 0 day .. 1 night (set by main from the world clock) */
   night = 0;
@@ -331,7 +332,7 @@ export class Graphics {
     L.position.copy(f).addScaledVector(this.sunDir, 450);
     this.lastSet.copy(L.position);
     L.shadow.intensity = 0.85;
-    L.shadow.autoUpdate = this.shadowCadence.due(dt);
+    L.shadow.autoUpdate = s.shadow >= 2048 ? this.shadowCadence.due(dt) : ++this.mediumShadowFrame % 2 === 0;
     if (!L.shadow.autoUpdate) L.shadow.needsUpdate = false;
   }
 

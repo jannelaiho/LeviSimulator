@@ -95,6 +95,8 @@ export const F = {
   /** double-poling (mode "ski" outdoors only; reuses the indoor-only dance bit, so no server change is needed) */
   pole: 256,
   cup: 4096,
+  /** outdoors on foot: sitting in a village hot tub (reuses the indoor plunge bit; old clients ignore it) */
+  bathing: 2048,
   // brawling (outdoors): 2-bit swing code (1 punch, 2 haymaker, 3 shove) and knocked down
   // (crash) mode "drive" outdoors only (reuse the indoor-only sing/sleep/plunge bits; no server change):
   // 2-bit damage bucket (0 <25, 1 <60, 2 <100, 3 wrecked) and "rolled over / tumbling"

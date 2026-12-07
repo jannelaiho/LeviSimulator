@@ -45,6 +45,7 @@ import { benchPose } from "../player/sit"; // (sit)
 import { remoteFightPose } from "../combat/remotePose"; // (fight2)
 import { seatHeightAt } from "../world/seats"; // (sit)
 import { climbFromWire, remoteClimbKind, remoteClimbPose } from "../player/climbPose"; // (climb)
+import { bareLook } from "../npc/look";
 
 /** A drivable vehicle's rendered transform (a remote driver's car, or the local player's car). */
 export interface CarPose {
@@ -421,6 +422,12 @@ export class RemotePlayer {
   }
   /** this player's car this frame (when driving), for passengers to sit in */
   car: CarPose | null = null;
+
+  /** The latest interpolated state's visual outfit, including hot-tub clothing state. */
+  get renderedLook(): Look {
+    const s = this.cur;
+    return s?.mode === "walk" && (s.flags & F.bathing) !== 0 ? bareLook(this.look) : this.look;
+  }
 
   constructor(
     readonly id: number,
@@ -976,7 +983,7 @@ export class RemotePlayer {
       if (equipmentActive) poseYaw += equipmentBoardYaw(this.equipmentOn, this.equipmentT);
       else if (boardRiding) poseYaw += Math.PI / 2;
     }
-    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.look, lod); // (crash) upside down: the driver hangs inside, out of sight
+    if (!(mode === "drive" && s.flags & F.carFlip)) batch.add(bx, cy, bz, poseYaw, this.pose, this.renderedLook, lod); // (crash) upside down: the driver hangs inside, out of sight
     this.held.far = lod > 0; // too far to see what's in the hand
     this.held.x = bx;
     this.held.y = cy;

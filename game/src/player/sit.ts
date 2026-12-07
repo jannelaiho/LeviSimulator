@@ -15,7 +15,7 @@ import type { SimState } from "../sim";
 import { spawnTaken } from "../sim";
 import type { World } from "../types";
 import { available, PRIORITY, registerAction } from "./actions";
-import { seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
+import { isHotTubSeat, seatsNear, sittable, slotAt, slotHeight, slotsOf, type SeatSpot } from "../world/seats";
 import { npcSeated, seatUse } from "../world/seats"; // (npcsit) slots NPCs sit on
 import { crimeSpots, type WeaponSpot } from "./crimeSpots";
 import { F, MODES } from "../net/protocol";
@@ -49,8 +49,6 @@ interface Cand {
   h: number;
   chair: boolean;
 }
-
-const hotTubSeat = (key: string): boolean => key.startsWith("y:hotTubs:");
 
 /** hip joint above the seat surface (m, at scale 1) */
 export const HIP_ON_SEAT = 0.1;
@@ -200,7 +198,7 @@ export function initSitting(o: SitOpts): void {
         if (!canSit(s)) return null;
         const c = find(s);
         if (!c || (close && Math.hypot(c.x - s.player.x, c.z - s.player.z) > CLOSE)) return null;
-        return c.chair ? "Sit on the chair" : hotTubSeat(c.key) ? "Get in the hot tub" : "Sit down";
+        return c.chair ? "Sit on the chair" : isHotTubSeat(c.key) ? "Get in the hot tub" : "Sit down";
       },
       at: (s) => {
         // (touch3) world tag over the seat
@@ -242,7 +240,8 @@ export function initSitting(o: SitOpts): void {
     id: "sit:stand",
     priority: PRIORITY.seat, // like getting out of a car
     focus: "static",
-    label: (s) => (s.player.bench && s.player.mode === "walk" && !s.interior ? (hotTubSeat(s.player.bench.key) ? "Get out of the hot tub" : "Stand up") : null),
+    label: (s) =>
+      s.player.bench && s.player.mode === "walk" && !s.interior ? (isHotTubSeat(s.player.bench.key) ? "Get out of the hot tub" : "Stand up") : null,
     run: (s, commands) => {
       if (!s.player.bench) return false;
       commands.push({ type: "benchSit", seat: null });

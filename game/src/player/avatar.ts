@@ -32,7 +32,7 @@ import {
 } from "../npc/anim"; // (gait) Gait driver
 import { snowSoftness } from "../fx/snowDepth";
 import { newXcAnim, xcPose, type XcAnim } from "../npc/xcAnim"; // (xc) cross-country poses
-import { playerLook } from "../npc/look";
+import { bareLook, playerLook } from "../npc/look";
 import { playerShirt, shirtLook } from "../npc/shirt"; // (coat)
 import { FallAnim, groundNormal, type FallInput } from "../npc/ragdoll";
 import { downGetUp } from "../sim/fall";
@@ -41,6 +41,7 @@ import { peePose } from "./emotes"; // (pee)
 import { benchPose } from "./sit"; // (sit)
 import { kickSledPose, sledRidePose } from "./ridePose"; // (sled)
 import { climbPoseLocal } from "./climbPose"; // (climb)
+import { isHotTubSeat } from "../world/seats";
 
 const NUM_KEYS = [
   "rootPitch",
@@ -137,6 +138,8 @@ export class Avatar {
   private look = playerLook();
   private target: Pose = newPose();
   private pose: Pose = newPose();
+  /** Current outdoor hot-tub state, exposed for the debug handle's rendered avatar. */
+  private bathing = false;
   private lean = 0;
   private tuckAmt = 0;
   private drawYaw = 0;
@@ -222,6 +225,12 @@ export class Avatar {
     return this.drawYaw;
   }
 
+  /** The local character's current visual outfit, including temporary states such as coat check and hot tub. */
+  get renderedLook() {
+    const look = playerShirt.on ? shirtLook(this.look) : this.look;
+    return this.bathing ? bareLook(look) : look;
+  }
+
   /** Raise in the dark so the player stays readable (0..1). */
   setNight(n: number): void {
     this.batch.glow.value = 0.1 + 0.25 * n;
@@ -242,6 +251,7 @@ export class Avatar {
 
   update(p: PlayerState, st: Stats, dt: number, slopePitch: number, time: number): void {
     const mode = p.mode;
+    this.bathing = mode === "walk" && !!p.bench && isHotTubSeat(p.bench.key);
     this.root.visible = mode !== "inside";
     // orientation a mid-air trick left the body in (main.ts applyTrickRotation): a crash starts from it
     const trickQ = _fq2.copy(this.root.quaternion);
@@ -543,7 +553,7 @@ export class Avatar {
     this.chair.position.set(0, 0.0, 0);
     this.gondola.position.set(0, 0.2, 0);
     this.batch.begin();
-    this.batch.add(0, 0, 0, yaw, this.pose, playerShirt.on ? shirtLook(this.look) : this.look, 0); // (coat) jacket in the narikka
+    this.batch.add(0, 0, 0, yaw, this.pose, this.renderedLook, 0); // (coat) jacket in the narikka; hot tubs temporarily use the towel look
     this.batch.end();
   }
 

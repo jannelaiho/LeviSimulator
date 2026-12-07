@@ -53,6 +53,7 @@ import { MOVES, STANCE, moveBits } from "../combat/moves"; // (fight2)
 import { climbToWire } from "../player/climbPose"; // (climb)
 import { CLIMB_ENABLED } from "../flags";
 import { voiceTakesT } from "../voice/flag"; // (voice)
+import { isHotTubSeat } from "../world/seats";
 
 /** A remote driver you could hop in with (src/drive target picking). */
 export interface RideOffer {
@@ -715,7 +716,10 @@ export class Net {
     // falls (sim/fall.ts): while down, tuck = lying face down, plough = caught on hands and knees (remotes pose the same fall)
     if (p.mode === "crashed" && p.fall && !p.fall.back) flags |= F.tuck;
     if (p.mode === "ski" && p.butt) flags |= F.seated; // butt-sliding (seated while skiing)
-    if (p.mode === "walk" && p.bench) flags |= F.seated; // (sit) on a bench / chair outdoors (bit 16 is free on foot; old clients ignore it)
+    if (p.mode === "walk" && p.bench) {
+      flags |= F.seated; // (sit) on a bench / chair outdoors (bit 16 is free on foot; old clients ignore it)
+      if (isHotTubSeat(p.bench.key)) flags |= F.bathing;
+    }
     if (p.mode === "ski" && !s.interior && p.pole !== undefined && p.grounded && !p.butt) flags |= F.pole; // double-poling (remotes animate the stroke)
     const b = s.brawl;
     if (b && (!s.interior || p.mode === "inside")) {

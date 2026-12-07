@@ -347,6 +347,11 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
     await A.keyboard.press("KeyE");
     const sat = await until(A, () => window.__levi.state.player.bench, null, 4000);
     check(sat?.key === `${tub.key}:0`, `E gets the player into the water (${sat?.key})`);
+    const bareA = await until(A, () => window.__levi.avatar.renderedLook.bare || null, null, 3000);
+    check(!!bareA, "the local player changes from winter clothes to the bathing outfit in the tub");
+    const aId = await A.evaluate(() => window.__leviNet.selfId);
+    const bareB = await until(B, (id) => window.__leviNet.remotes.map.get(id)?.renderedLook.bare || null, aId, 4000);
+    check(!!bareB, "the other multiplayer client sees the same bathing outfit");
     const out = await until(A, () => (document.querySelector(".hud-prompt")?.innerText.includes("Get out of the hot tub") ? true : null), null, 3000);
     check(!!out, `the occupied tub offers a matching way out (${JSON.stringify(await prompt(A))})`);
     await shot(A, "hot_tub");
@@ -358,6 +363,10 @@ if (check(!!bench2, "a two-seat bench for the NPC checks")) {
       4000,
     );
     check(!!stood && (stood.x - tub.x) * -fx + (stood.z - tub.z) * -fz > 0.8, "E gets the player out of the hot tub to a clear spot outside");
+    const dressedA = await until(A, () => (!window.__levi.avatar.renderedLook.bare ? true : null), null, 3000);
+    check(!!dressedA, "the local player's normal outfit comes back after getting out");
+    const dressedB = await until(B, (id) => (!window.__leviNet.remotes.map.get(id)?.renderedLook.bare ? true : null), aId, 4000);
+    check(!!dressedB, "the multiplayer client sees the normal outfit restored too");
     const npc = await plantOn(A, tub, 0, "rest");
     check(npc === `${tub.key}:0`, `an NPC can use the same hot-tub place (${npc})`);
     check(

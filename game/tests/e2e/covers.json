@@ -109,6 +109,7 @@
       "covers": [
         "game/src/player/sit.ts",
         "game/src/player/sit.feature.ts",
+        "game/src/player/avatar.ts",
         "game/src/sim/sit.ts",
         "game/src/npc/sitters.ts",
         "game/src/npc/sitSchedule.ts",

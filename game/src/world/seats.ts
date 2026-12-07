@@ -26,6 +26,11 @@ export interface SeatSpot {
   flat?: boolean;
 }
 
+/** Stable yard-seat ids distinguish hot tubs from ordinary benches and chairs. */
+export function isHotTubSeat(key: string): boolean {
+  return key.startsWith("y:hotTubs:");
+}
+
 /** room per sitter along a bench (m) */
 export const SEAT_ROOM = 0.6;
 /** seat heights above the ground somebody can sit at with their feet on the ground (m) */

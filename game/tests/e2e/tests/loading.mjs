@@ -31,8 +31,9 @@ check(await page.locator(".loading .status").textContent(), "loading status is v
 const active = await page.locator(".loading .plane").evaluate((bar) => ({
   animation: getComputedStyle(bar, "::after").animationName,
   width: bar.getBoundingClientRect().width,
+  decorative: bar.getAttribute("aria-hidden") === "true",
 }));
-check(active.animation === "fly" && active.width >= 300, "the desktop loading indicator is clearly animated");
+check(active.animation === "fly" && active.width >= 300 && active.decorative, "the desktop loading indicator is clearly animated and decorative");
 await shot(page, "desktop");
 
 await page.setViewportSize({ width: 844, height: 390 });

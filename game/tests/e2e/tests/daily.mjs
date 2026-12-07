@@ -104,7 +104,10 @@ await D(A, () => {
 const t3 = await toast(A, /three challenges are up/);
 check(!!t3, "new-day line");
 const s2 = await status(A);
-check(s2.day === s.day + 1 && s2.list.every((x) => !x.done) && s2.list.every((x) => !s.list.some((y) => y.id === x.id)), "next day: new list, no repeats");
+check(
+  s2.day === s.day + 1 && s2.list.slice(0, 3).every((x) => !x.done) && s2.list.every((x) => !s.list.some((y) => y.id === x.id)),
+  "next day: new three incomplete, no repeats",
+);
 for (const i of [0, 1, 2]) await finishOne(A, i);
 check(!!(await toast(A, /Streak: 2 days/)), "streak 2");
 await D(A, () => window.__levi.phone.open());

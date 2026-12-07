@@ -241,7 +241,7 @@ export function playIntro(opts: PlayIntroOptions): Promise<void> {
       stage.setPointScale(renderer.domElement.height);
       world.update(dt, cam);
       if (gfx) {
-        gfx.update(0, focus); // shadow box on the action; dt 0 keeps the quality probe out of the intro
+        gfx.update(dt, focus, false); // shadow cadence follows real frames without letting the intro select a quality tier
         capFog(scene); // (mobile) phone budget, no-ops on desktop
         distanceCull(scene, cam);
         gfx.render(scene, cam, true);

@@ -10,6 +10,27 @@ Open an issue with:
 - your browser and device (desktop or phone)
 - a screenshot or short clip, if you can
 
+## Creating an issue with the GitHub CLI
+
+Use `tools/create_issue.sh` to create a repository issue with one of its required types:
+
+```sh
+tools/create_issue.sh --type Feature --title "Add a feature" --body "Describe what players should be able to do."
+```
+
+Types are `Bug`, `Feature`, and `Task`. To also add the issue to a GitHub Project as Todo, pass its owner and
+project number. This is optional because contributors may not have access to the maintainers' project:
+
+```sh
+tools/create_issue.sh --type Task --title "Update the guide" --project OWNER/1
+```
+
+The script requires an authenticated GitHub CLI (`gh auth login`). Project placement also requires access to
+that project and the `project` scope (`gh auth refresh --hostname github.com --scopes project`). Use
+`--body-file PATH` instead of `--body` for a longer description.
+
+Run `bash tools/tests/create_issue_test.sh` to test the helper without making GitHub changes.
+
 ## Making a change
 
 1. Fork the repo and create a branch.

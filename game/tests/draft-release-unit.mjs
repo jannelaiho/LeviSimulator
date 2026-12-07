@@ -21,7 +21,7 @@ case "$*" in
     ;;
   *"releases/42"*) cat "$DRAFT_STATUS" ;;
   *"releases/tags/"*) echo 'looked up draft by tag' >&2; exit 1 ;;
-  "pr list"*) printf '%s\\n' '[{"number":9,"mergeCommit":{"oid":"deadbeef"},"body":"## Release notes\\n\\n**Features**\\n\\n- A player-facing feature.\\n\\n## Screenshots\\n\\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)"}]' ;;
+  "pr list"*) printf '%s\\n' '[{"number":9,"mergeCommit":{"oid":"deadbeef"},"closingIssuesReferences":[{"number":42,"url":"https://github.com/owner/repo/issues/42"}],"body":"Closes #42\\n\\n## Release notes\\n\\n**Features**\\n\\n- A player-facing feature.\\n\\n## Screenshots\\n\\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)"}]' ;;
   "release edit"*)
     while [ "$#" -gt 0 ]; do
       if [ "$1" = --notes-file ]; then shift; cat "$1" > "$NOTES_CAPTURE"; fi
@@ -105,24 +105,33 @@ try {
       {
         number: 2,
         mergeCommit: { oid: "two" },
-        body: "## Release notes\n\n**Fixes**\n\n- A fix.\n\n## Screenshots\n\n![Fix](https://github.com/owner/repo/blob/pr-assets/pr/fix/example/fix.png?raw=true)",
+        body: "Related to #23\n\n## Release notes\n\n**Fixes**\n\n- A fix.\n\n## Screenshots\n\n![Fix](https://github.com/owner/repo/blob/pr-assets/pr/fix/example/fix.png?raw=true)",
       },
       {
         number: 1,
         mergeCommit: { oid: "one" },
-        body: "## Release notes\n\n**Features**\n\n- A feature.\n\n**Known issues**\n\n- One issue.\n\n## Screenshots\n\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)",
+        closingIssuesReferences: [
+          { number: 10, url: "https://github.com/owner/repo/issues/10" },
+          { number: 20, url: "https://github.com/other/repo/issues/20" },
+        ],
+        body: "Closes #10\n\n## Release notes\n\n**Features**\n\n- A feature.\n\n**Known issues**\n\n- One issue.\n\n## Screenshots\n\n![Feature](https://github.com/owner/repo/blob/pr-assets/pr/feat/example/feature.png?raw=true)",
       },
       { number: 3, mergeCommit: { oid: "outside-range" }, body: "No release notes section." },
     ],
     ["one", "two"],
+    "owner/repo",
   );
   check(
     formatted.indexOf("## Features") < formatted.indexOf("## Fixes") &&
-      formatted.includes("- One issue.") &&
+      formatted.includes("- One issue. ([#10](https://github.com/owner/repo/issues/10), [#20](https://github.com/other/repo/issues/20))") &&
       formatted.includes("pr/feat/example/feature.png") &&
       formatted.includes("pr/fix/example/fix.png") &&
       !formatted.includes("outside-range"),
     "release notes and screenshots are grouped in the published category order and limited to this commit range",
+  );
+  check(
+    formatted.includes("- A fix. ([#23](https://github.com/owner/repo/issues/23))") && (formatted.match(/\[#10\]/g) ?? []).length === 2,
+    "closing and related issue links are included once per note, including across categories",
   );
 
   const missingTag = run();
@@ -134,8 +143,10 @@ try {
   );
   check(!missingTag.calls.includes("releases/tags/"), "the draft is not looked up by tag");
   check(
-    missingTag.notes.includes("- A player-facing feature.") && missingTag.notes.includes("blob/pr-assets/pr/feat/example/feature.png"),
-    "release notes and pr-assets screenshots are copied from merged PRs",
+    missingTag.notes.includes("- A player-facing feature. ([#42](https://github.com/owner/repo/issues/42))") &&
+      missingTag.notes.includes("blob/pr-assets/pr/feat/example/feature.png") &&
+      missingTag.calls.includes("--json body,closingIssuesReferences,mergeCommit,number"),
+    "release notes, issue links and pr-assets screenshots are copied from merged PRs",
   );
   check(
     missingTag.calls.includes("gh release edit v2026.12.07.1 --repo owner/repo --target deadbeef --title v2026.12.07.1"),

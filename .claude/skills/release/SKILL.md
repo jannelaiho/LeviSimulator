@@ -64,8 +64,8 @@ update workflow succeeds, click **Publish release** in GitHub; that triggers the
    ## Known issues
    ```
 
-   The workflow combines these lines automatically. Known issues should include what was found and not fixed,
-   and what was not tested on real devices.
+   The workflow combines these lines automatically and links each one to the PR's associated issues. Known
+   issues should include what was found and not fixed, and what was not tested on real devices.
 
    Put screenshots in the PR's **Screenshots** section using the `pr-assets` branch. The workflow includes
    those images in the draft automatically.

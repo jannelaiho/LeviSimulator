@@ -15,7 +15,7 @@ const section = (body, heading) => {
   return result;
 };
 
-const parsePullRequest = (pr) => {
+const parsePullRequest = (pr, repo) => {
   const releaseLines = section(pr.body ?? "", "Release notes");
   if (releaseLines.length === 0) throw new Error(`PR #${pr.number} has no Release notes section`);
 
@@ -34,15 +34,20 @@ const parsePullRequest = (pr) => {
   const images = section(pr.body ?? "", "Screenshots").flatMap(
     (line) => line.match(/!\[[^\]]*\]\(https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/blob\/pr-assets\/[^)\s]+\)/g) ?? [],
   );
-  return { notes, images };
+  const issues = new Map((pr.closingIssuesReferences ?? []).map((issue) => [issue.url, issue.number]));
+  for (const match of (pr.body ?? "").matchAll(/(?:closes|fixes|resolves|related to|refs)\s+#(\d+)\b/gi)) {
+    issues.set(`https://github.com/${repo}/issues/${match[1]}`, Number(match[1]));
+  }
+  const issueLinks = [...issues].map(([url, number]) => `[#${number}](${url})`).join(", ");
+  return { notes, images, issueLinks };
 };
 
-export function buildReleaseNotes(pullRequests, commits) {
+export function buildReleaseNotes(pullRequests, commits, repo) {
   const commitOrder = new Map(commits.map((commit, index) => [commit, index]));
   const included = pullRequests
     .filter((pr) => commitOrder.has(pr.mergeCommit?.oid))
     .sort((a, b) => commitOrder.get(a.mergeCommit.oid) - commitOrder.get(b.mergeCommit.oid))
-    .map((pr) => ({ number: pr.number, ...parsePullRequest(pr) }));
+    .map((pr) => ({ number: pr.number, ...parsePullRequest(pr, repo) }));
   const sections = [];
   const screenshotsAdded = new Set();
 
@@ -51,7 +56,7 @@ export function buildReleaseNotes(pullRequests, commits) {
     for (const pr of included) {
       const notes = pr.notes[category];
       for (const [index, note] of notes.entries()) {
-        lines.push(`- ${note}`);
+        lines.push(`- ${note}${pr.issueLinks ? ` (${pr.issueLinks})` : ""}`);
         if (!screenshotsAdded.has(pr.number) && index === notes.length - 1 && pr.images.length > 0) {
           lines.push("", ...pr.images);
           screenshotsAdded.add(pr.number);
@@ -65,11 +70,11 @@ export function buildReleaseNotes(pullRequests, commits) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [commitsPath, pullRequestsPath] = process.argv.slice(2);
-  if (!commitsPath || !pullRequestsPath) {
-    throw new Error("Usage: node tools/release-notes.mjs <commits-file> <pull-requests-file>");
+  const [commitsPath, pullRequestsPath, repo] = process.argv.slice(2);
+  if (!commitsPath || !pullRequestsPath || !repo) {
+    throw new Error("Usage: node tools/release-notes.mjs <commits-file> <pull-requests-file> <owner/repo>");
   }
   const commits = fs.readFileSync(commitsPath, "utf8").trim().split(/\s+/).filter(Boolean);
   const pullRequests = JSON.parse(fs.readFileSync(pullRequestsPath, "utf8"));
-  process.stdout.write(`${buildReleaseNotes(pullRequests, commits)}\n`);
+  process.stdout.write(`${buildReleaseNotes(pullRequests, commits, repo)}\n`);
 }

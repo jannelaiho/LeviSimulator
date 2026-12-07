@@ -751,7 +751,7 @@ class Dresser {
    * ground its height above the ground differs from place to place (seats.ts slotHeight). */
   private seat(name: string, x: number, z: number, yaw: number, h: number, w: number, prop: Proto, px = x, pz = z): void {
     // keys share the yards.ts prefixes so NPC sitters (src/npc/sitSchedule.ts kindOf) know what kind of seat it is
-    const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : "y:hideBenches";
+    const pre = name === "picnic" ? "y:picnicTables" : name === "swing" ? "y:swings" : name === "tubstool" ? "y:hotTubs" : "y:hideBenches";
     const y = this.y(px, pz) + this.sink(prop, px, pz, 1);
     addSeat(`${pre}:oy${this.seatN++}:${Math.round(x * 10)}:${Math.round(z * 10)}`, x, z, y, yaw, h, w, true);
   }

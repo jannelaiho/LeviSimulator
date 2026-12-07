@@ -15,7 +15,7 @@
  */
 import { hash01 } from "./rng";
 
-export type SeatKind = "bench" | "bus" | "picnic" | "swing" | "hide" | "log" | "chair";
+export type SeatKind = "bench" | "bus" | "picnic" | "swing" | "hide" | "log" | "chair" | "tub";
 export type SitAct = "rest" | "phone" | "snack" | "drink" | "watch" | "talk" | "slump" | "wait" | "swing";
 export type SitRole = "tourist" | "local" | "skier" | "partier" | "drunk" | "kid";
 export type SitOutfit = "street" | "ski" | "local" | "kid";
@@ -61,6 +61,7 @@ export function kindOf(key: string): SeatKind {
   if (key.startsWith("y:picnicTables")) return "picnic";
   if (key.startsWith("y:swings")) return "swing";
   if (key.startsWith("y:hideBenches")) return "hide";
+  if (key.startsWith("y:hotTubs")) return "tub";
   if (key.startsWith("xc:") || key.startsWith("tours:")) return "log";
   return "bench";
 }

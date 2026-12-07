@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { FEAT, type Look } from "./rig";
 import type { Rng } from "./rng";
+import type { SeatKind } from "./sitSchedule";
 
 const C = (h: string) => new THREE.Color(h);
 // Palettes picked from real resort crowds: technical shells in slightly dusty brights, lots of black /
@@ -221,4 +222,9 @@ export function bareLook(look: Look): Look {
   };
   bareCache.set(look, b);
   return b;
+}
+
+/** Hot-tub sitters use the sauna look; ordinary outdoor seats keep their clothes. */
+export function lookForSeat(look: Look, seatKind: SeatKind): Look {
+  return seatKind === "tub" ? bareLook(look) : look;
 }

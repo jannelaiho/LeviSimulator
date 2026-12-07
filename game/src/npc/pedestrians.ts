@@ -10,7 +10,7 @@ import type { RoadKind, VenueData, World } from "../types";
 import { crashPose, idlePose, drunkOverlay, stridePhase, gaitTrack, locoPose, newGait, type Gait } from "./anim"; // (gait) Gait driver
 import { isApres, isNightlife, lodFor, spawnHidden, streetLife, unseen, unseenR, type Body, type BodyKind, type Ctx } from "./common"; // (popin) spawnHidden, unseenR
 import type { Brawl } from "./fight";
-import { makeLook, type Outfit } from "./look";
+import { lookForSeat, makeLook, type Outfit } from "./look";
 import { newPose, type Look } from "./rig";
 import { RoadNet, type Cursor } from "./roads";
 import { angDiff, clamp, hash01, Rng } from "./rng";
@@ -1629,7 +1629,7 @@ export class Pedestrians {
         if (c.dt > 0) gaitTrack((p.gait ??= newGait(p.phase)), p.x / gs, p.z / gs, p.yaw, c.dt, 0, 2.2);
         this.sit.pose(p, pose, c, lod);
         const hand = npcHandPose(p, pose); // handing the player something / taking it (src/hands)
-        c.batch.add(p.x, p.y, p.z, p.yaw, pose, p.look, lod);
+        c.batch.add(p.x, p.y, p.z, p.yaw, pose, lookForSeat(p.look, p.st.kind), lod);
         if (hand) clearHeld(pose);
         continue;
       }

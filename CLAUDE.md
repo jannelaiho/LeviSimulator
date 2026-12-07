@@ -20,8 +20,9 @@ A comedic multiplayer browser game set in the real village of Sirkka and the Lev
 Contributor workflows have human- and agent-runnable commands in `tools/`, documented in
 [CONTRIBUTING.md](CONTRIBUTING.md). Use those scripts as the implementation rather than duplicating their logic in
 agent instructions. Any external write requires its script's `--confirm` flag. Project status is managed by the
-enabled GitHub Project workflows; do not override it manually. Pull request helpers accept the canonical target
-repository explicitly, so contributors can push from a fork without targeting their fork's main branch.
+enabled GitHub Project workflows, except for the start-work checkpoint in [CONTRIBUTING.md](CONTRIBUTING.md).
+Pull request helpers accept the canonical target repository explicitly, so contributors can push from a fork
+without targeting their fork's main branch.
 
 Things to know before changing code:
 
@@ -71,7 +72,8 @@ Things to know before changing code:
 1. **One issue, one task, one branch, one pull request.** Never open a pull request without a linked issue.
    Branch from `main`: `feat/…`, `fix/…`, `test/…`, `docs/…`, `chore/…`. Work in a git worktree when other work
    is going on in the same checkout. Finished work is committed and pushed; it is never left uncommitted in a
-   working tree.
+   working tree. Before starting work on a tracked issue, follow the start-work checkpoint in
+   [CONTRIBUTING.md](CONTRIBUTING.md); report any failure to update its project status.
 2. **Unfinished features go behind a flag**: an `…_ENABLED` constant in `game/src/flags.ts`, off by default.
    `main` must always be releasable. Do not flip another feature's flag in your branch; to try one, override it
    for your build (`VITE_FLAGS=things npx vite build`, or `?flags=things` on the dev server) instead of editing the file.

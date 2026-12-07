@@ -19,16 +19,16 @@ tools/create_issue.sh --confirm --type Feature --title "Add a feature" --body "D
 ```
 
 Types are `Bug`, `Feature`, and `Task`. To also add the issue to a GitHub Project, pass its owner and project number.
-Project workflows manage its status automatically. Project placement is optional because contributors may not have
-access to the maintainers' project:
+Project workflows manage later status transitions. Project placement is optional because contributors may not
+have access to the maintainers' project:
 
 ```sh
 tools/create_issue.sh --confirm --type Task --title "Update the guide" --project OWNER/1
 ```
 
 The Levi Simulator project has enabled built-in workflows including `Item added to project`, `Item closed`,
-`Pull request linked to issue`, and `Pull request merged`. Let those workflows manage the `Status` field; scripts
-should not set it manually.
+`Pull request linked to issue`, and `Pull request merged`. Let those workflows manage the `Status` field, except
+for the start-work checkpoint below.
 
 The script requires an authenticated GitHub CLI (`gh auth login`). Project placement also requires access to
 that project and the `project` scope (`gh auth refresh --hostname github.com --scopes project`). Use
@@ -37,6 +37,20 @@ that project and the `project` scope (`gh auth refresh --hostname github.com --s
 Run `tools/tests/run.sh` to test the contributor helpers without making GitHub changes.
 
 ## Making a change
+
+Before starting work on a tracked issue, check its status in the
+[Levi Simulator project](https://github.com/users/jannelaiho/projects/1). Move it from **Todo** to
+**In Progress** on the board, or run:
+
+```sh
+gh project item-edit 1 --owner jannelaiho \
+  --url https://github.com/jannelaiho/LeviSimulator/issues/ISSUE_NUMBER \
+  --field "Status" --value "In Progress"
+```
+
+Replace `ISSUE_NUMBER` with the issue number. If it is already **In Progress**, leave it there; do not move an
+issue back from a later status. If the issue is not on the project or you cannot update it, report the problem
+instead of silently leaving the board unchanged. Project access and the `project` scope are required for the CLI.
 
 1. Fork the repo and create a branch.
 2. Run the game locally (see the [README](README.md#running-locally)).

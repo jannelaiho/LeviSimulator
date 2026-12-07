@@ -2,25 +2,47 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-const TRAILER_PATTERN = /^([A-Za-z0-9-]+):[ \t]*(.+)$/;
-const GENERATED_FOOTER_PATTERN = /^\s*(?:\u{1f916}\s*)?(?:generated|created|written|assisted)\s+(?:with|by)\b/iu;
+const TRAILER_PATTERN = /^([A-Za-z0-9-]+):[ \t]*(.*)$/;
+const GENERATED_FOOTER_PATTERN = /^\s*(?:\u{1f916}\s*)?(?:generated|created|written|assisted)\s+(?:with|by)\s*(.*)$/iu;
 const AGENT_PATTERN =
   /\b(?:copilot|claude|codex|chatgpt|openai|gemini|cursor|aider|devin|windsurf|agent|assistant|bot|artificial intelligence|ai)\b/i;
+const AUTOMATED_TOOL_PATTERN = /\bautomated(?: coding)? tool\b/i;
 const DISALLOWED_KEYS = new Set(["co-authored-by", "co-created-by", "authored-by", "generated-by", "generated-with"]);
+
+function isAttributionKey(key) {
+  return key.endsWith("-by") || key === "agent" || key === "assistant" || key === "bot";
+}
 
 export function disallowedCommitTrailers(message) {
   const matches = [];
   const lines = message.replace(/\r\n?/g, "\n").split("\n");
+  while (lines.length > 0 && lines[lines.length - 1].trim() === "") lines.pop();
+  const finalParagraphStart = lines.findLastIndex((line) => line.trim() === "") + 1;
+  let activeTrailer = null;
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     const trailer = TRAILER_PATTERN.exec(line);
-    if (trailer) {
-      const key = trailer[1].toLowerCase();
-      if (DISALLOWED_KEYS.has(key) || (index > 0 && AGENT_PATTERN.test(trailer[2]))) {
+    if (!trailer) {
+      const generatedFooter = GENERATED_FOOTER_PATTERN.exec(line);
+      if (index >= finalParagraphStart && generatedFooter && (AGENT_PATTERN.test(generatedFooter[1]) || AUTOMATED_TOOL_PATTERN.test(generatedFooter[1]))) {
         matches.push({ line: index + 1, text: line.trim() });
+      } else if (index >= finalParagraphStart && activeTrailer && /^\s+\S/.test(line)) {
+        if (!activeTrailer.disallowed && isAttributionKey(activeTrailer.key) && AGENT_PATTERN.test(line)) {
+          matches.push(activeTrailer.match);
+        }
+      } else {
+        activeTrailer = null;
       }
-    } else if (GENERATED_FOOTER_PATTERN.test(line) && index > 0) {
-      matches.push({ line: index + 1, text: line.trim() });
+      continue;
+    }
+
+    const key = trailer[1].toLowerCase();
+    if (index !== 0 && index < finalParagraphStart) continue;
+    const match = { line: index + 1, text: line.trim() };
+    const disallowed = DISALLOWED_KEYS.has(key) || (index > 0 && isAttributionKey(key) && AGENT_PATTERN.test(trailer[2]));
+    activeTrailer = { disallowed, key, match };
+    if (disallowed) {
+      matches.push(match);
     }
   }
   return matches;

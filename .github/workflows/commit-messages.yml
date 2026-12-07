@@ -1,7 +1,7 @@
 name: Commit messages
 
 on:
-  pull_request:
+  pull_request_target:
 
 permissions:
   contents: read
@@ -14,9 +14,12 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.base.sha }}
       - name: Reject agent attribution trailers
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node tools/checkCommitTrailers.mjs --range "$BASE_SHA..$HEAD_SHA"
+          PULL_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          git fetch --no-tags origin "+refs/pull/$PULL_NUMBER/head:refs/remotes/origin/pull/$PULL_NUMBER"
+          node tools/checkCommitTrailers.mjs --range "$BASE_SHA..$HEAD_SHA"

@@ -404,7 +404,7 @@ export class RemotePlayer {
   private polePhase = 0;
   private xcAnim: XcAnim | null = null; // (xc) cross-country pose blend + free-running stroke phase
   /** improvised weapon in the right hand (flags bits 16..19), where the body was drawn this frame; at = seconds into a throw (-1 = none) */
-  readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0 };
+  readonly held = { id: null as WeaponId | null, at: -1, far: false, x: 0, y: 0, z: 0, yaw: 0, aimYaw: 0 };
   /** the climb act they are drawn in (CA; a hang on a wall ladder is drawn as the ladder climb), -1 = none */
   get climbKind(): number {
     return remoteClimbKind(this.id);
@@ -412,6 +412,7 @@ export class RemotePlayer {
   /** (guns, src/player/guns.ts) shouldered until this performance.now()/1000 (set when they fire); aim pitch (rad) */
   aimUntil = 0;
   aimPitch = 0;
+  aimYaw = 0;
   private throwT0 = -1;
   private throwSeen = false;
   /** the smoothed pose drawn this frame (for hand-held props: src/player/crime.ts) */
@@ -760,7 +761,14 @@ export class RemotePlayer {
       tp.elbowR = 1.15;
       tp.armOutR = 0.25;
       // (guns) low ready, shouldered for a moment around each shot they fire
-      if (isGun(wb.id)) gunPose(tp, wb.id, performance.now() / 1000 < this.aimUntil ? 1 : 0, this.aimPitch);
+      if (isGun(wb.id)) {
+        const aiming = performance.now() / 1000 < this.aimUntil;
+        gunPose(tp, wb.id, aiming ? 1 : 0, this.aimPitch);
+        if (aiming) {
+          const bodyYaw = s.yaw + (flags & F.board && mode === "ski" && !butt ? Math.PI / 2 : 0);
+          tp.torsoYaw += lerpAngle(bodyYaw, this.aimYaw, 1) - bodyYaw;
+        }
+      }
     }
     // a throw plays out in full on our clock once its first sample arrives (10 Hz updates would clip it)
     const now = performance.now() / 1000;
@@ -974,6 +982,7 @@ export class RemotePlayer {
     this.held.y = cy;
     this.held.z = bz;
     this.held.yaw = poseYaw;
+    this.held.aimYaw = s.yaw;
 
     // ---- nametag: roughly constant screen size, fades with distance
     const headY = cy + (mounted != null ? this.pose.rootY : 0) + (seated ? 1.25 : mode === "crashed" ? 0.9 : mode === "drive" || mode === "ride" ? 1.5 : 2.0); // (ride) the tag above the rider

@@ -1162,7 +1162,7 @@ export class CrimeGlue implements StrikeHooks {
         this.view.updateOther(pid, h.id, h.x, h.y, h.z, h.yaw, r.drawnPose, r.look, V2);
         this.view.updateOther(pid, null, 0, 0, 0, 0, r.drawnPose, r.look);
         V2.y = Math.max(V2.y, h.y + 1.5);
-        this.view.throwFrom(h.id, V2, h.yaw, this.aimAssist(h.x, h.z, h.yaw, this.o.getState().player), true);
+        this.view.throwFrom(h.id, V2, h.aimYaw, this.aimAssist(h.x, h.z, h.aimYaw, this.o.getState().player), true);
         audio.play("whoosh", { x: V2.x, y: V2.y, z: V2.z }, { gain: 0.4, pitch: h.id === "snowball" ? 1.3 : 1 });
       }
     }

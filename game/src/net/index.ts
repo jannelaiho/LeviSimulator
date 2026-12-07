@@ -48,7 +48,7 @@ import {
   type WireLook,
   type WireState,
 } from "./protocol";
-import { RemotePlayers, sampleFrom, type CarPose } from "./remotes";
+import { type RemotePlayer, RemotePlayers, sampleFrom, type CarPose } from "./remotes";
 import { MOVES, STANCE, moveBits } from "../combat/moves"; // (fight2)
 import { climbToWire } from "../player/climbPose"; // (climb)
 import { CLIMB_ENABLED } from "../flags";
@@ -101,6 +101,7 @@ export class Net {
   private lastSentAt = 0;
   private liftTypes = new Map<string, string>();
   private localChatPos = new THREE.Vector3();
+  private pendingRemoteChat: { id: number; nick: string; text: string }[] = [];
   private everOnline = false;
   private offlineToasted = false;
   private hudT = 0;
@@ -228,20 +229,11 @@ export class Net {
               worldBubble: true,
               follow: () => (root.visible && o.avatar?.headAt ? o.avatar.headAt(pos) : pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1)),
             });
-          } else if (r?.cur && !r.cur.interior && r.cur.mode !== "inside") {
-            const sceneGeneration = r.sceneGeneration;
-            const pos = r.head.clone();
-            if (!r.visible) pos.set(r.cur.x, r.cur.y, r.cur.z);
-            pos.y += 0.15;
-            this.o.bubbles.say(text, pos, {
-              who: nick,
-              seconds: 5,
-              worldBubble: true,
-              follow: () => {
-                if (r.sceneGeneration !== sceneGeneration || this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
-                return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);
-              },
-            });
+          } else if (r?.cur) {
+            if (!r.cur.interior && r.cur.mode !== "inside") this.sayRemoteChat(id, r, nick, text);
+          } else if (r) {
+            this.pendingRemoteChat.push({ id, nick, text });
+            if (this.pendingRemoteChat.length > 8) this.pendingRemoteChat.shift();
           }
         },
         look: (id, look) => {
@@ -828,6 +820,7 @@ export class Net {
     }
     const localHidden = s.player.mode === "inside" || !!s.interior;
     this.remotes.update(dt, time, camera, hourOfDay(s), localHidden);
+    this.flushRemoteChat();
     this.afterRemotes?.(); // (passfix)
     this.watchPassengers(s);
 
@@ -842,6 +835,34 @@ export class Net {
             ? "🟡 Connecting…"
             : "⚪ Offline mode";
       this.chat.setStatus(text, this.started && st === "online" && this.playerCount > 1); // clean HUD: no "offline" / "connecting" pill; (minhud) nothing when you are alone
+    }
+  }
+
+  private sayRemoteChat(id: number, r: RemotePlayer, nick: string, text: string): void {
+    const sceneGeneration = r.sceneGeneration;
+    const pos = r.head.clone();
+    this.o.bubbles.say(text, pos, {
+      who: nick,
+      seconds: 5,
+      worldBubble: true,
+      follow: () => {
+        if (r.sceneGeneration !== sceneGeneration || this.remotes.map.get(id) !== r || !r.cur || r.cur.interior || r.cur.mode === "inside") return null;
+        return pos.copy(r.visible ? r.head : r.cur).setY((r.visible ? r.head.y : r.cur.y) + 0.15);
+      },
+    });
+  }
+
+  private flushRemoteChat(): void {
+    for (let i = this.pendingRemoteChat.length - 1; i >= 0; i--) {
+      const pending = this.pendingRemoteChat[i];
+      const r = this.remotes.map.get(pending.id);
+      if (!r) {
+        this.pendingRemoteChat.splice(i, 1);
+        continue;
+      }
+      if (!r.cur) continue;
+      this.pendingRemoteChat.splice(i, 1);
+      if (!r.cur.interior && r.cur.mode !== "inside") this.sayRemoteChat(pending.id, r, pending.nick, pending.text);
     }
   }
 

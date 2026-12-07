@@ -106,6 +106,7 @@ EOF
 
 git -C "$root" fetch origin
 validated=
+top_worktree=
 printf '%s\n' "Preparing $count-PR batch against $(git -C "$root" rev-parse origin/main)"
 while IFS='	' read -r pr worktree; do
   [ -n "$pr" ] || continue
@@ -135,6 +136,7 @@ while IFS='	' read -r pr worktree; do
     fail "PR #$pr has no independent no-blocking-findings review for $old_head"
   validated="${validated}${validated:+
 }$pr	$worktree	$branch	$old_head"
+  top_worktree=$worktree
 done <<EOF
 $records
 EOF
@@ -178,8 +180,8 @@ done <"$manifest"
 
 printf '\nBatch head: %s\n' "$previous"
 printf '\nRun once on the combined head before pushing:\n'
-printf '  (cd %s && tools/check.sh)\n' "$worktree"
-printf '  (cd %s && tools/run-e2e.sh --affected)\n' "$worktree"
+printf '  (cd %s && tools/check.sh)\n' "$top_worktree"
+printf '  (cd %s && tools/run-e2e.sh --affected)\n' "$top_worktree"
 printf '\nThen push each branch in this order with --force-with-lease. After CI is green,\n'
 printf 'merge each with tools/merge-pr.sh, passing its reviewed head and candidate head:\n'
 while IFS='	' read -r pr path branch old new; do

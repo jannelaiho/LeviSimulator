@@ -19,6 +19,8 @@
  */
 // ---- Held back: off in production until the feature is finished
 
+/** Contextual movement guides outside vehicles. */
+export const CONTEXT_HINTS_ENABLED: boolean = false;
 /** Open-area dressing (src/world/openYards): seeded furniture and life in courtyards, squares, car parks and village gaps. */
 export const YARDS_ENABLED: boolean = true;
 /** Worn winter street surfaces (src/world/streets.ts: wear map and road shader layer). */

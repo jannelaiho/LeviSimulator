@@ -39,6 +39,7 @@ import { Minimap } from "./ui/minimap";
 import { BigMap } from "./maps/bigMap";
 import { MiniMap } from "./maps/miniMap";
 import { MAPREWORK_ENABLED } from "./flags";
+import { CONTEXT_HINTS_ENABLED } from "./flags";
 import { EventSystem } from "./events";
 import { QuestSystem } from "./quests";
 import { HelpScreen, LoadingScreen, TitleScreen } from "./ui/screens";
@@ -745,6 +746,7 @@ async function main(): Promise<void> {
     wheels,
     toast: (text, kind = "info") => hud.toast({ text, kind }),
   }); // (conga) wheels: "Start a conga" on the emote wheel
+  host.provide("conga", conga);
   // ---- phone (O / equipment wheel): src/player/phone.ts
   const phone = new Phone({
     hudRoot: hud.root,
@@ -1030,6 +1032,7 @@ async function main(): Promise<void> {
         seasonStars: () => host.get("season").stats.stars,
       })
     : null;
+  host.provide("join", join);
   // (meetup) taxi / beam to the player a suggestion / invite / ping / the phone points at (src/social/meetup.ts). After join: reads its bus
   if (MEETUP_ENABLED) {
     const meetup = new Meetup({
@@ -1273,7 +1276,7 @@ async function main(): Promise<void> {
     if (info?.only) return info.text;
     const sideDrivingGuide = !TOUCH && drive.driving(state) !== null;
     const parts = [sideDrivingGuide ? "" : promptFor("E", state), sideDrivingGuide ? "" : promptFor("Q", state), info?.text ?? ""];
-    if (p.mode === "lift") parts.push("Hold <b>Space</b> to fast-forward ▶▶");
+    if (p.mode === "lift" && (!CONTEXT_HINTS_ENABLED || TOUCH)) parts.push("Hold <b>Space</b> to fast-forward ▶▶");
     if (TOUCH) return parts.filter(Boolean).join(" · ");
     // (prompt2) desktop: standing controls (at the wheel, on a lift, seated, Q for what is in your hand…) show when the
     // state begins, then fade; contextual targets stay while relevant (src/player/promptFade.ts)

@@ -12,8 +12,8 @@ case "$*" in
   'pr view 42 --repo upstream/project --json headRefOid --jq .headRefOid') echo abc ;;
   'pr view 42 --repo upstream/project --json title,url,state,baseRefName,headRefName,headRefOid,files')
     printf '%s\n' '{"headRefOid":"abc"}' ;;
-  'api --paginate --slurp repos/upstream/project/pulls/42/reviews --jq '*)
-    echo old ;;
+  'api --paginate --slurp repos/upstream/project/pulls/42/reviews')
+    echo '[[{"state":"COMMENTED","commit_id":"old","body":"Verdict: blocking findings"}]]' ;;
   'api repos/upstream/project/pulls/42/reviews --input '*) echo '{}' ;;
   *) echo "unexpected gh command: $*" >&2; exit 1 ;;
 esac

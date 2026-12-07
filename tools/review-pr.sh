@@ -56,7 +56,8 @@ case "$mode" in
       --json title,url,state,baseRefName,headRefName,headRefOid,files)
     head_sha=$(printf '%s\n' "$pr_json" | jq -r .headRefOid)
     if [ -z "$previous" ]; then
-      previous=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews" --jq \
+      reviews=$(gh api --paginate --slurp "repos/$repo/pulls/$pr/reviews")
+      previous=$(printf '%s\n' "$reviews" | jq -r \
         '[.[][] | select(.state == "COMMENTED" and ((.body // "") | contains("Verdict:")) and ((.commit_id // "") != ""))][-1].commit_id // ""')
     fi
     printf '%s\n' "$pr_json"

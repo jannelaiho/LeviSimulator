@@ -45,10 +45,20 @@ try {
   check(await until(page, () => !window.__levi.maps.mini.debugState().shown), "the minimap is hidden under the big map");
   await shot(page, "open");
   const preview = await page.evaluate(() => {
-    window.__levi.maps.big.pan(40, 20);
-    return document.querySelector(".map2-stage canvas").style.transform;
+    const big = window.__levi.maps.big;
+    const p = big.placesOnScreen()[0];
+    big.pan(40, 20);
+    const canvas = document.querySelector(".map2-stage canvas");
+    const m = new DOMMatrix(canvas.style.transform);
+    const v = big.debugState();
+    const x = v.w / 2 + m.a * (p.x - v.w / 2) + m.e;
+    const y = v.h / 2 + m.d * (p.y - v.h / 2) + m.f;
+    const tapped = big.tapAt(x, y);
+    big.tapAt(-1000, -1000);
+    return { transform: canvas.style.transform, expected: p.name, tapped };
   });
-  check(preview.includes("translate") && preview.includes("scale"), `pan moves the canvas as a compositor preview (${preview})`);
+  check(preview.transform.includes("translate") && preview.transform.includes("scale"), `pan moves the canvas as a compositor preview (${preview.transform})`);
+  check(preview.tapped === preview.expected, `a transformed place stays tappable (${preview.expected})`);
   await page.evaluate(() => window.__levi.maps.big.centre());
   await until(page, () => window.__levi.maps.big.debugState().settled);
   const raster = await page.evaluate(

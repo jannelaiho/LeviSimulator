@@ -729,6 +729,13 @@ export class BigMap {
   // ------------------------------------------------------------------ picking and the card
 
   private tap(sx: number, sy: number): void {
+    if (Number.isFinite(this.drawnMpp) && this.drawnMpp > 0) {
+      const scale = this.drawnMpp / this.view.mpp;
+      const tx = (this.drawnCx - this.view.cx) / this.view.mpp;
+      const ty = (this.drawnCz - this.view.cz) / this.view.mpp;
+      sx = this.view.w / 2 + (sx - this.view.w / 2 - tx) / scale;
+      sy = this.view.h / 2 + (sy - this.view.h / 2 - ty) / scale;
+    }
     let best = -1;
     let bd = PICK_PX;
     for (let i = 0; i < this.hits; i++) {

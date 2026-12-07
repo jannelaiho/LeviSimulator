@@ -44,13 +44,12 @@ for (const [kind, variant] of variants) {
   const expectedRims = parts.filter((p) => p.role === "rim").length;
   check(tyres === expectedTyres && rims === expectedRims, `${kind} ${variant}: all tyres and rims remain`);
   check(triangles(low) <= 650, `${kind} ${variant}: low parked geometry stays under 650 triangles`);
-  check(
-    kept.some((p) => p.role === "plate") && kept.some((p) => p.role === "head") && kept.some((p) => p.role === "tail"),
-    `${kind} ${variant}: plates and lights remain`,
-  );
+  for (const role of ["plate", "plateBlue", "plateText", "head", "tail", "amber", "white"]) {
+    check(kept.filter((p) => p.role === role).length === parts.filter((p) => p.role === role).length, `${kind} ${variant}: every ${role} part remains`);
+  }
 }
 check(worst <= 1400, `simplified parked vehicles stay under 1400 triangles (worst ${worst})`);
 const saved = Math.round((fullTriangles - parkedTriangles) / variants.length);
-check(saved >= 200, `parked filtering saves at least 200 triangles per vehicle (average ${saved})`);
+check(saved >= 150, `parked filtering saves at least 150 triangles per vehicle (average ${saved})`);
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

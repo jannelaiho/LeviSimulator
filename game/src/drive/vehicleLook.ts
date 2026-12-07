@@ -79,7 +79,7 @@ export interface VPart {
 }
 
 const PARKED_PART_MIN_VOLUME_M3 = 0.04;
-const PARKED_VISIBLE_ROLES = new Set<Role>(["paint", "tint", "head", "tail", "snow", "plate", "amber", "white"]);
+const PARKED_VISIBLE_ROLES = new Set<Role>(["paint", "tint", "head", "tail", "snow", "plate", "plateBlue", "plateText", "amber", "white"]);
 
 /** Parked meshes keep their readable silhouette, but do not need loose trim and badges from the drivable model. */
 export function keepParkedPart(p: VPart, lowEnd: boolean): boolean {

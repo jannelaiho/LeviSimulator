@@ -573,6 +573,7 @@ export class InteriorLife {
   private pPose = newPose();
   /** where / how the player figure was drawn this frame (hand-held props: src/player/weaponView.ts) */
   readonly pDrawn = { x: 0, y: 0, z: 0, yaw: 0 };
+  readonly pHead = new THREE.Vector3();
   get playerPose(): Pose {
     return this.pPose;
   }
@@ -1272,7 +1273,7 @@ export class InteriorLife {
     this.pDrawn.z = rz;
     this.pDrawn.yaw = ryaw;
     this.playerBatch.begin();
-    this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pBare ? bareLook(this.pLook) : this.pLook, 0);
+    this.playerBatch.add(rx, ry, rz, ryaw, this.pPose, this.pBare ? bareLook(this.pLook) : this.pLook, 0, this.pHead);
     this.playerBatch.end();
   }
 }

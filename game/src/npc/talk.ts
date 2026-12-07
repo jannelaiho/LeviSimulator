@@ -375,6 +375,9 @@ interface Bubble {
   world: boolean;
   measure: boolean;
   sub: Sub;
+  subLive: boolean;
+  ttl: number;
+  life: number;
   pos: THREE.Vector3;
   /** follow this getter while alive (NPC may move) */
   follow: (() => THREE.Vector3 | null) | null;
@@ -448,7 +451,11 @@ export class Bubbles {
     const sub = subtitles.offer(text, who, prio, opts.seconds ?? 0);
     if (!sub) return;
     // one cue per speaker position: retire the older line from (almost) the same spot
-    for (const b of this.list) if (b.pos.distanceToSquared(pos) < 1 && b.sub.ttl > 0.25) b.sub.ttl = 0.25;
+    for (const b of this.list)
+      if (b.pos.distanceToSquared(pos) < 1) {
+        if (b.world) b.ttl = Math.min(b.ttl, 0.25);
+        else b.sub.ttl = Math.min(b.sub.ttl, 0.25);
+      }
     const el = document.createElement("div");
     el.className = opts.worldBubble ? "chat-bubble" : "sub-cue";
     if (opts.worldBubble && who) {
@@ -466,6 +473,9 @@ export class Bubbles {
       world: !!opts.worldBubble,
       measure: false,
       sub,
+      subLive: true,
+      ttl: sub.life,
+      life: sub.life,
       pos: pos.clone(),
       follow: opts.follow ?? null,
     });
@@ -474,7 +484,7 @@ export class Bubbles {
   clear(): void {
     for (const b of this.list) {
       b.el.remove();
-      subtitles.drop(b.sub);
+      if (b.subLive) subtitles.drop(b.sub);
     }
     this.list.length = 0;
     this.mutedUntil = performance.now() + 300;
@@ -493,9 +503,14 @@ export class Bubbles {
       const b = this.list[i];
       const s = b.sub;
       s.ttl -= dt;
-      if (s.ttl <= 0) {
-        b.el.remove();
+      if (b.world) b.ttl -= dt;
+      if (b.subLive && s.ttl <= 0) {
         subtitles.drop(s);
+        b.subLive = false;
+      }
+      if ((b.world ? b.ttl : s.ttl) <= 0) {
+        b.el.remove();
+        if (b.subLive) subtitles.drop(s);
         this.list.splice(i, 1);
         continue;
       }
@@ -516,11 +531,13 @@ export class Bubbles {
           b.measure = false;
         }
       }
-      const a = Math.min(1, s.ttl * 2.5, (s.life - s.ttl) * 8);
-      s.el.style.opacity = String(a * (s.el.classList.contains("old") ? 0.8 : 1));
+      const ttl = b.world ? b.ttl : s.ttl;
+      const life = b.world ? b.life : s.life;
+      const a = Math.min(1, ttl * 2.5, (life - ttl) * 8);
+      if (b.subLive) s.el.style.opacity = String(a * (s.el.classList.contains("old") ? 0.8 : 1));
       v.copy(b.pos).project(camera);
       const dist = this.cam.distanceTo(b.pos);
-      if (v.z > 1 || v.z < -1 || dist > 60 || s.dying || (!b.world && s.el.offsetParent === null)) {
+      if (v.z > 1 || v.z < -1 || dist > 60 || (!b.world && (s.dying || s.el.offsetParent === null))) {
         b.el.style.display = "none";
         continue;
       }

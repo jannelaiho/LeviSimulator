@@ -74,7 +74,7 @@ export interface NetOptions {
   /** Element on the title screen where the nickname / online controls go. */
   titleSlot?: HTMLElement | null;
   /** The local Avatar: its colours are set to the chosen outfit. */
-  avatar?: { root: THREE.Object3D };
+  avatar?: { root: THREE.Object3D; headAt?: (out: THREE.Vector3) => THREE.Vector3 };
 }
 
 const SEND_MS = 100;
@@ -220,13 +220,13 @@ export class Net {
           if (id === this.selfId && o.avatar) {
             const root = o.avatar.root;
             const pos = new THREE.Vector3();
-            pos.copy(root.visible ? root.position : this.localChatPos);
-            pos.y += 2.1;
+            if (root.visible && o.avatar.headAt) o.avatar.headAt(pos);
+            else pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1);
             this.o.bubbles.say(text, pos, {
               who: nick,
               seconds: 5,
               worldBubble: true,
-              follow: () => pos.copy(root.visible ? root.position : this.localChatPos).setY(pos.y + 2.1),
+              follow: () => (root.visible && o.avatar?.headAt ? o.avatar.headAt(pos) : pos.copy(this.localChatPos).setY(this.localChatPos.y + 2.1)),
             });
           } else if (r?.cur && !r.cur.interior && r.cur.mode !== "inside") {
             const pos = r.head.clone();

@@ -294,7 +294,7 @@ export class InteriorSystem {
   private selfId: () => number = () => -1;
   private headPos = new THREE.Vector3();
   private lastLocal = { x: 0, y: 0, z: 0 };
-  private lastLocalHead = { x: 0, y: 0, z: 0 };
+  private lastLocalHead = new THREE.Vector3();
   /** (bargames) darts (interiors/bargames.ts) */
   readonly bar: BarGames;
   /** (barfight) bar fights (interiors/fight.ts) */
@@ -1174,14 +1174,15 @@ export class InteriorSystem {
   /** Chat bubble while inside (returns true if handled, i.e. the local player is inside). */
   chatBubble(id: number, nick: string, text: string, self: boolean): boolean {
     if (!this.cur) return false;
+    const room = this.cur;
     if (self) {
       const pos = new THREE.Vector3();
-      pos.set(this.lastLocalHead.x, this.lastLocalHead.y + 0.15, this.lastLocalHead.z);
+      pos.copy(this.lastLocalHead);
       this.bubbles.say(text, pos, {
         who: nick,
         seconds: 5,
         worldBubble: true,
-        follow: () => (this.cur ? pos.set(this.lastLocalHead.x, this.lastLocalHead.y + 0.15, this.lastLocalHead.z) : null),
+        follow: () => (this.cur === room ? pos.copy(this.lastLocalHead) : null),
       });
       return true;
     }
@@ -1193,10 +1194,10 @@ export class InteriorSystem {
         seconds: 5,
         worldBubble: true,
         follow: () => {
-          if (this.remoteById(id) !== r || !r.cur || r.cur.interior !== this.cur) return null;
+          if (this.cur !== room || this.remoteById(id) !== r || !r.cur || r.cur.interior !== room) return null;
           const figure = this.remotePoses.get(id);
           if (!figure) return null;
-          return pos.copy(figure.tag.position).setY(figure.tag.position.y + 0.15);
+          return pos.copy(figure.tag.position);
         },
       });
     }
@@ -1335,12 +1336,7 @@ export class InteriorSystem {
     this.lastLocal.x = fp.x;
     this.lastLocal.y = seat ? fp.y - seat.y : fp.y;
     this.lastLocal.z = fp.z;
-    const localDraw = this.life.pDrawn;
-    this.lastLocalHead.x = localDraw.x;
-    this.lastLocalHead.y =
-      localDraw.y +
-      (this.anim.kind === "sleep" || seat?.type === "bed" || this.anim.kind === "surf" ? 0.8 : seat ? seat.y + 1.2 : s.brawl && s.brawl.downT > 0 ? 0.9 : 2.0);
-    this.lastLocalHead.z = localDraw.z;
+    this.lastLocalHead.copy(this.life.pHead);
     this.updateRemotes(dt, clock, beat, e.lay);
     if (this.afterDraw) {
       // hand-held props: local figure + remotes in this room
@@ -1522,7 +1518,6 @@ export class InteriorSystem {
       const p = rp.pose;
       let y = c.y;
       const drunk = c.intox / 100;
-      let headY = c.y + 2.0;
       if (c.flags & NF.dance) dancePose(p, time, r.id * 0.37, Math.floor(time / 3) % 3, beat);
       else if (c.flags & NF.sing) {
         idlePose(p, time, 0, 1);
@@ -1543,7 +1538,6 @@ export class InteriorSystem {
         }
         sitPose(p, time, r.id, sy, (c.flags & NF.cup) !== 0);
         y = c.y - sy;
-        headY = y + sy + 1.2;
       } else if (c.speed > 0.25) {
         rp.phase = (rp.phase + stridePhase(dt * c.speed, c.speed)) % (Math.PI * 200); // distance-driven (src/npc/anim.ts)
         walkPose(p, rp.phase, c.speed);
@@ -1559,7 +1553,6 @@ export class InteriorSystem {
           cz = hole.z;
           y = c.y - 1.25;
         }
-        headY = y + 2.0;
       }
       const look = bare ? bareLook(r.look) : r.look;
       drunkOverlay(p, Math.max(0, drunk - 0.2) * 1.2, time, r.id);
@@ -1598,17 +1591,14 @@ export class InteriorSystem {
         rb.add(c.x, c.y, c.z, c.yaw + Math.PI, k.pose, (BOUNCER_LOOK ??= toLook([0x1c1f26, 0x15171c, 0x111111, 0x111111, 0x2a2a2a, 3, 0])), 0);
         cx += Math.sin(c.yaw) * 0.25;
         cz += Math.cos(c.yaw) * 0.25;
-        headY = c.y + 2.25;
       } else if (rp.carrier) rp.carrier = undefined;
-      if (c.flags & 32768 && !(c.flags & 32)) headY = y + 0.9; // (mpsync) knocked down: tag just above the body, not in the air
-      rb.add(cx, y, cz, c.yaw, p, look, 0);
+      rb.add(cx, y, cz, c.yaw, p, look, 0, rp.tag.position);
       rp.x = cx;
       rp.y = y;
       rp.z = cz;
       rp.yaw = c.yaw;
       rp.look = look;
       rp.flags = c.flags;
-      rp.tag.position.set(cx, headY, cz);
       const h = Math.max(0.13, Math.min(0.45, this.camPos.distanceTo(rp.tag.position) * 0.045));
       rp.tag.scale.set(h * 4, h, 1);
       rp.tag.visible = true;

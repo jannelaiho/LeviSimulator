@@ -669,7 +669,7 @@ export class GunGlue {
     }
     this.legYaw += (leg - this.legYaw) * (1 - Math.exp(-dt / 0.15));
     av.legYaw = this.legYaw;
-    const ff = id && rig ? wrapA(rig.yaw - p.yaw) * k : 0;
+    const ff = id && rig ? wrapA(rig.yaw - this.o.avatar.renderedYaw) * k : 0;
     // the barrel's error, from this frame's gun (the hand frame is rebuilt from the pose just drawn)
     if (id && !paused && dt > 0 && this.aim > 0.6 && this.lowK < 0.2 && this.probeSol) {
       const m = this.o.view.muzzlePos(BM);

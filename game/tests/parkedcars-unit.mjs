@@ -50,6 +50,6 @@ for (const [kind, variant] of variants) {
 }
 check(worst <= 1400, `simplified parked vehicles stay under 1400 triangles (worst ${worst})`);
 const saved = Math.round((fullTriangles - parkedTriangles) / variants.length);
-check(saved >= 150, `parked filtering saves at least 150 triangles per vehicle (average ${saved})`);
+check(saved >= 200, `parked filtering saves at least 200 triangles per vehicle (average ${saved})`);
 console.log(failed ? "SOME FAILED" : "ALL OK");
 process.exit(failed ? 1 : 0);

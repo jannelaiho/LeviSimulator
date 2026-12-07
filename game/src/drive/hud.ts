@@ -1,10 +1,15 @@
 /** Driving HUD: speedometer, vehicle name, damage, heat, poliisi warning and the taxi fade. */
 import type { SimState } from "../sim";
-import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS } from "../sim/vehicle";
+import { driveOf, currentVehicle, licenceBanned, VEHICLE_SPECS, visibilityLoss } from "../sim/vehicle";
 import { carTraits } from "../sim/snowCar"; // (snowcar) drivetrain tag
 
 const CSS = `
 .drv-panel{position:absolute;left:16px;bottom:16px;min-width:190px;padding:10px 14px 12px;text-align:left;display:none}
+.drv-controls{position:absolute;right:16px;top:32%;transform:translateY(-50%);padding:9px 11px;color:var(--paper);background:rgba(17,22,28,.48);border:1px solid rgba(244,241,232,.16);border-radius:6px;opacity:.68;pointer-events:none;display:none;font:500 11px/1.6 var(--f-body)}
+.drv-control-title{font:600 10px/1.2 var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:5px}
+.drv-control-row{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.drv-control-row kbd{min-width:27px;padding:1px 4px 0;box-sizing:border-box;text-align:center;background:rgba(244,241,232,.12);border-radius:3px;color:var(--paper);font:600 10px/1.5 var(--f-display)}
+html.touch .drv-controls{display:none!important}
 .drv-speed{font:700 48px/.9 var(--f-display);font-variant-numeric:tabular-nums;padding-top:4px}
 .drv-speed small{font:600 14px var(--f-display);letter-spacing:.08em;color:var(--muted);margin-left:4px}
 .drv-name{font:600 12px/1 var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
@@ -24,6 +29,7 @@ const CSS = `
 
 export class DriveHud {
   private panel: HTMLDivElement;
+  private controls: HTMLDivElement;
   private speed: HTMLDivElement;
   private name: HTMLDivElement;
   private dmg: HTMLDivElement;
@@ -41,6 +47,7 @@ export class DriveHud {
   private snowTex: HTMLCanvasElement | null = null;
   private frostTex: HTMLCanvasElement | null = null;
   private frostLayer: HTMLCanvasElement | null = null;
+  private controlFlags = -1;
 
   constructor(root: HTMLElement) {
     if (!document.getElementById("drive-css")) {
@@ -56,6 +63,8 @@ export class DriveHud {
       return e;
     };
     this.panel = mk("panel drv-panel");
+    this.controls = mk("drv-controls");
+    this.controls.setAttribute("aria-label", "In-car controls");
     this.speed = mk("drv-speed", this.panel);
     this.name = mk("drv-name", this.panel);
     const d = mk("drv-dmg", this.panel);
@@ -272,6 +281,29 @@ export class DriveHud {
       this.panel.style.display = "block";
     } else this.panel.style.display = "none";
     this.last = key;
+
+    let controlFlags = 0;
+    if (v && !document.documentElement.classList.contains("touch")) {
+      controlFlags = 1;
+      if (VEHICLE_SPECS[v.kind].enclosed) controlFlags |= 2 | 8;
+      if (visibilityLoss(v) > 0.05) controlFlags |= 4;
+    }
+    if (controlFlags !== this.controlFlags) {
+      this.controlFlags = controlFlags;
+      this.controls.style.display = controlFlags & 1 ? "block" : "none";
+      if (controlFlags & 1) {
+        const rows = [
+          `<div class="drv-control-row"><kbd>W/S</kbd><span>Drive / reverse</span></div>`,
+          `<div class="drv-control-row"><kbd>A/D</kbd><span>Steer</span></div>`,
+          `<div class="drv-control-row"><kbd>Space</kbd><span>Handbrake</span></div>`,
+          `<div class="drv-control-row"><kbd>Q</kbd><span>${controlFlags & 4 ? "Horn / hold: wipers" : "Horn"}</span></div>`,
+          `<div class="drv-control-row"><kbd>E</kbd><span>Get out</span></div>`,
+        ];
+        if (controlFlags & 2) rows.push(`<div class="drv-control-row"><kbd>K</kbd><span>Radio: low / loud / off</span></div>`);
+        if (controlFlags & 8) rows.push(`<div class="drv-control-row"><kbd>V</kbd><span>Hood view</span></div>`);
+        this.controls.innerHTML = `<div class="drv-control-title">Controls</div>${rows.join("")}`;
+      }
+    }
 
     const stars = d.heat < 8 ? 0 : Math.ceil(d.heat / 20);
     const ban = licenceBanned(s);

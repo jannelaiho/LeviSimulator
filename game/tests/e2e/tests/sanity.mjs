@@ -88,6 +88,17 @@ await page.evaluate(() => {
 });
 const inCar = await until(page, () => window.__levi.state.player.mode === "drive", null, 8000);
 const nameShown = await until(page, () => document.querySelector(".drv-name")?.classList.contains("show"), null, 5000);
+const controlGuide = await page.evaluate(() => {
+  const el = document.querySelector(".drv-controls");
+  return {
+    visible: !!el && getComputedStyle(el).display !== "none",
+    keys: [...(el?.querySelectorAll("kbd") ?? [])].map((key) => key.textContent),
+  };
+});
+check(
+  controlGuide.visible && ["W/S", "A/D", "Space", "Q", "E", "K", "V"].every((key) => controlGuide.keys.includes(key)),
+  `desktop driving guide shows available car controls (${controlGuide.keys.join(", ")})`,
+);
 const vkmh = () =>
   page.evaluate(() => {
     const d = window.__levi.state.drive;

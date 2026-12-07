@@ -42,6 +42,10 @@ try {
     )),
     "riding renders the snowboard at the feet without ski props or poles",
   );
+  check(
+    !!(await until(page, () => document.querySelector(".context-guide")?.textContent?.includes("Snowboarding"), null, 5000)),
+    "desktop controls switch from skiing to snowboard wording",
+  );
 
   await page.evaluate(() => {
     const L = window.__levi;

@@ -85,6 +85,8 @@ worktree=$(cd "$worktree" && pwd -P)
 
 root=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
 [ "$root" != "$worktree" ] || fail "run this command outside the PR worktree"
+worktree_root=$(cd "$(git -C "$worktree" rev-parse --show-toplevel)" && pwd -P)
+[ "$worktree" = "$worktree_root" ] || fail "--worktree must be a worktree root"
 common_dir=$(cd "$(git rev-parse --git-common-dir)" && pwd -P)
 worktree_common_dir=$(cd "$worktree" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
 [ "$worktree_common_dir" = "$common_dir" ] || fail "worktree must belong to this repository"

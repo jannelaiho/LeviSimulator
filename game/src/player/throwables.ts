@@ -727,16 +727,17 @@ export class ThrowGlue {
   /** where the local player is (interior-local inside) */
   private me(s: SimState): { x: number; y: number; z: number; yaw: number } {
     const it = s.interior;
-    return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: this.o.avatar.renderedYaw };
+    return it ? { x: it.x, y: it.y, z: it.z, yaw: it.yaw } : { x: s.player.x, y: s.player.y, z: s.player.z, yaw: s.player.yaw };
   }
 
   private launchPoint(s: SimState, k: ThrowKind, out: THREE.Vector3): THREE.Vector3 {
     const m = this.me(s);
-    const fx = -Math.sin(m.yaw),
-      fz = -Math.cos(m.yaw);
+    const handYaw = s.interior ? m.yaw : this.o.avatar.renderedYaw;
+    const fx = -Math.sin(handYaw),
+      fz = -Math.cos(handYaw);
     const big = THROW[k].big;
     if (!s.interior && !big) {
-      this.o.crime.view.handPos(out, m.yaw);
+      this.o.crime.view.handPos(out, handYaw);
       // (render position ≈ sim position; keep it at shoulder height or above so it clears the body)
       out.y = Math.max(out.y, this.o.avatar.root.position.y + 1.45);
       out.x += fx * 0.2;
